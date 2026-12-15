@@ -41,3 +41,30 @@ func TestCleanNumberRefusesAPlusElsewhere(t *testing.T) {
 		}
 	}
 }
+
+// Click to call places phone numbers, never dial codes (P147a), and every
+// form of an emergency number is a phone number, also after the code that
+// hides or shows the caller's number.
+func TestDialCodesAreNoPhoneNumbers(t *testing.T) {
+	for _, code := range []string{"*63", "*62700", "*32*7", "#31#*30", "*31#*35", "#", "*"} {
+		if !DialCode(code) {
+			t.Errorf("DialCode(%q) is false", code)
+		}
+	}
+	for _, c := range numbering.Countries() {
+		p, err := numbering.Get(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for form := range p.EmergencyForms() {
+			if DialCode(CleanNumber(form)) {
+				t.Errorf("%s: the emergency form %q is taken for a dial code", c, form)
+			}
+		}
+	}
+	for _, n := range []string{"+493023125000", "03023125000", "#31#03023125000", "*31#+493023125000", "201"} {
+		if DialCode(n) {
+			t.Errorf("DialCode(%q) is true", n)
+		}
+	}
+}

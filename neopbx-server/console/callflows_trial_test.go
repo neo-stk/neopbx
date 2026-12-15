@@ -104,8 +104,16 @@ func TestCallMyPhoneRingsAndHoldsOneTrialAtATime(t *testing.T) {
 			t.Fatalf("a trial with no phone online: %d %s", a.status, a.raw)
 		}
 		devices(true)
-		callMe().want(t, 200, "trial once the phone is back")
+		third := callMe().want(t, 200, "trial once the phone is back").data()["call_id"].(string)
 		ringing(true)
+		// The person's own trial is their own call (P147a)
+		var handedOn bool
+		if err := svc.WithCall(context.Background(), third, func(c *engine.Call) error { handedOn = c.HandedOn(); return nil }); err != nil {
+			t.Fatal(err)
+		}
+		if handedOn {
+			t.Error("Call my phone is not the person's own call")
+		}
 		phone.HangUp()
 	})
 }

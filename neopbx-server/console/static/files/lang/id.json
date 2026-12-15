@@ -410,6 +410,7 @@
     "device_not_found": "Perangkat ini tidak ada.",
     "device_not_own": "Perangkat ini dikelola administrator. Minta mereka mengubah atau menghapusnya.",
     "dial_code_invalid": "Kode diawali * atau # dan berisi hingga tujuh angka, * atau # lagi, dan tidak ada kode yang boleh mengawali kode lain.",
+    "click_to_call_dial_code": "Klik untuk menelepon hanya memanggil nomor telepon. Nomor dengan * atau # adalah kode panggil: panggil dari telepon Anda.",
     "dial_number_invalid": "Ini bukan nomor yang bisa dihubungi.",
     "did_not_found": "Nomor ini tidak ada.",
     "did_range_invalid": "Rentang butuh dua nomor dengan jumlah digit yang sama, yang pertama tidak lebih besar dari yang terakhir, dan paling banyak 1000 nomor.",

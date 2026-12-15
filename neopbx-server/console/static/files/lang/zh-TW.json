@@ -410,6 +410,7 @@
     "device_not_found": "這個裝置不存在。",
     "device_not_own": "此裝置由管理員管理。請管理員變更或移除它。",
     "dial_code_invalid": "撥號代碼以 * 或 # 開頭，之後最多再接七個數字、* 或 #，且任何代碼都不能是另一個代碼的開頭。",
+    "click_to_call_dial_code": "點擊撥號只撥打電話號碼。含 * 或 # 的號碼是撥號代碼：請在電話上撥打。",
     "dial_number_invalid": "這不是可以撥打的號碼。",
     "did_not_found": "這個號碼不存在。",
     "did_range_invalid": "範圍需要兩個位數相同的號碼，第一個不大於最後一個，且最多 1000 個號碼。",

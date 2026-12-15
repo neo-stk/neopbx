@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -138,7 +139,7 @@ func TestFeatureCodesSwitchOfficeHoursForThoseWhoMay(t *testing.T) {
 // dialled them (P147a): a plain user calls the receptionist, who may
 // switch the hours, and transfers the receptionist blind to *32*7. The
 // office stays open, and the transferred call ends refused.
-func TestAnOfficeHoursCodeReachedByATransferChangesNothing(t *testing.T) {
+func TestAnOfficeHoursCodeReachedByAHandOverChangesNothing(t *testing.T) {
 	ctx := context.Background()
 	db := storetest.SQLite(t)
 	if _, err := db.Migrate(ctx); err != nil {
@@ -189,7 +190,8 @@ func TestAnOfficeHoursCodeReachedByATransferChangesNothing(t *testing.T) {
 	ids := 0
 	eng, err := engine.New(engine.Config{Asterisk: ast, Directory: calls.Directory(), Routing: calls.Directory(), Journal: journal,
 		Clock: clk, Destinations: dests, Logger: slog.New(slog.DiscardHandler),
-		NewID: func() string { ids++; return fmt.Sprintf("c%d", ids) }})
+		Announcements: engine.AnnouncementsFunc(func(c *engine.Call, prompt string) []string { return []string{"sound:" + prompt} }),
+		NewID:         func() string { ids++; return fmt.Sprintf("c%d", ids) }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,8 +238,30 @@ func TestAnOfficeHoursCodeReachedByATransferChangesNothing(t *testing.T) {
 	if x, _ := schedules.Get(ctx, db, sched); x.Override != nil {
 		t.Errorf("override %+v after the transfer", x.Override)
 	}
-	r, ok := journal.Get("c1")
-	if !ok || r.EndedAt.IsZero() || r.Segments[len(r.Segments)-1].Result != "refused" {
-		t.Errorf("the transferred call %+v", r)
+	r, _ := journal.Get("c1")
+	refused := false
+	for _, seg := range r.Segments {
+		refused = refused || (seg.Kind == schedules.SegmentOverride && seg.Result == "refused")
+	}
+	if !refused {
+		t.Errorf("the transferred call's segments %+v", r.Segments)
+	}
+	if !strings.Contains(strings.Join(ast.Actions(), "\n"), "sound:"+engine.PromptNotFromThisCall) {
+		t.Errorf("the receptionist did not hear that this is not possible from this call: %v", ast.Actions())
+	}
+
+	// The receptionist calls the plain user, who diverts the ringing call
+	// to the code: the office stays open too.
+	rec.Dial("202")
+	settle()
+	if err := eng.Divert(ctx, "c2", "*32*7", userExt); err != nil {
+		t.Fatalf("divert: %v", err)
+	}
+	settle()
+	if st := state(); st != engine.HoursOpen {
+		t.Errorf("office hours %s after the divert to *32*7, want open", st)
+	}
+	if x, _ := schedules.Get(ctx, db, sched); x.Override != nil {
+		t.Errorf("override %+v after the divert", x.Override)
 	}
 }

@@ -104,12 +104,13 @@ number are not offered a callback.
 ### Agents
 
 - Feature codes: `*62` logs the calling extension into every queue it is an agent of, `*63` out of
-  every one; `*62700` and `*63700` change queue 700 alone. They act only for the extension whose
-  own phone dials them, on a call that reaches them directly. A call that was transferred,
-  forwarded, picked up or parked on the way, or that the server placed for the extension without
-  its own request, changes nobody's log-in: the caller hears "You are not allowed to use this
-  feature" and the call ends. The caller hears a confirmation tone (or prompt) and the change is
-  written with an audit entry that names the extension and the call.
+  every one; `*62700` and `*63700` change queue 700 alone. The caller hears a confirmation tone
+  (or prompt) and the change is written with an audit entry that names the extension and the
+  call.
+- The codes act only for the extension whose own phone dials them, on a call that reaches them
+  directly. A call that was transferred, diverted, forwarded, picked up or parked on the way, or
+  that the server placed for the extension without the person's own request, changes nobody's
+  log-in: the caller hears "You are not allowed to use this feature", and the call ends.
 - In the console: My queues (`/phone/queues`, under **Phone**) for one's own queues, logins and break; the live view of
   a queue for supervisors with `queue.agents`.
 - Agent states: `available`, `ringing`, `busy` (on any call), `wrap_up`, `on_break`, `logged_out`.

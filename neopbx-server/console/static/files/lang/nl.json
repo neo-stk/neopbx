@@ -410,6 +410,7 @@
     "device_not_found": "Dit apparaat bestaat niet.",
     "device_not_own": "Een beheerder beheert dit apparaat. Vraag hem het te wijzigen of te verwijderen.",
     "dial_code_invalid": "Een kiescode begint met * of # en heeft tot zeven extra cijfers, * of #, en geen code mag een andere inleiden.",
+    "click_to_call_dial_code": "Klik om te bellen belt alleen telefoonnummers. Een nummer met * of # is een kiescode: kies die op je telefoon.",
     "dial_number_invalid": "Dit is geen nummer dat je kunt bellen.",
     "did_not_found": "Dit nummer bestaat niet.",
     "did_range_invalid": "Een reeks heeft twee nummers met evenveel cijfers nodig, het eerste niet boven het laatste, en hoogstens 1000 nummers.",

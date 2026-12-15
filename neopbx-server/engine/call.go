@@ -265,8 +265,11 @@ type Call struct {
 	// devices; the caller leg is then the first of them.
 	precall bool
 	// handedOn is set once someone else put the call where it is: a
-	// transfer, a pick-up, a park, a forward, or a call the server
-	// placed for the extension without its own request (DialledBy).
+	// transfer (also into a park slot), a join, a divert, a pick-up by
+	// another extension, or a call the server placed for the extension
+	// without its own request (DialledBy). A forward counts by forwards. A
+	// woken phone app of the called extension that answers is a plain
+	// answer, no hand-over.
 	handedOn bool
 	// callerFor is the extension the caller calls for (setCaller), also
 	// when the caller's leg is no device of it, such as a meeting's

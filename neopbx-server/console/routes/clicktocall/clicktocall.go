@@ -371,6 +371,22 @@ var dialable = sync.OnceValue(func() *regexp.Regexp {
 	return regexp.MustCompile(`^(?:` + strings.Join(alt, "|") + `)?[0-9*#]{1,32}$`)
 })
 
+// DialCode reports whether a cleaned number is a dial code rather than a
+// phone number: it holds * or # after the code that hides or shows the
+// caller's number, if it starts with one ("#31#+49112" is a number,
+// "*32*7" and "*63" are dial codes). Click to call places phone numbers
+// only, so a link or a token never runs a dial code (P147a).
+func DialCode(number string) bool {
+	rest := number
+	for _, p := range numbering.PlusPrefixes() {
+		if r, ok := strings.CutPrefix(number, p); ok && r != "" {
+			rest = r
+			break
+		}
+	}
+	return strings.ContainsAny(rest, "*#")
+}
+
 // CleanNumber takes away what people write numbers with (spaces,
 // dashes, dots, slashes, parentheses) and a tel: in front; "" when what
 // is left is no number to dial.
@@ -411,6 +427,10 @@ func (h *handlers) call(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.dial_number_invalid", "dial_number_invalid")
 		return
 	}
+	if DialCode(number) {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.click_to_call_dial_code", "click_to_call_dial_code")
+		return
+	}
 	ctx := r.Context()
 	x, found, err := ownExtension(r, h.d.Store)
 	if err != nil {
@@ -440,7 +460,8 @@ func (h *handlers) call(w http.ResponseWriter, r *http.Request) {
 		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.pbx_asterisk_off", nil), "asterisk_off")
 		return
 	}
-	id, err := h.d.PBX.MakeCall(ctx, engine.CallRequest{ExtensionID: routeutil.IDText(x.ID), DeviceID: in.DeviceID, Number: number, Own: true})
+	id, err := h.d.PBX.MakeCall(ctx, engine.CallRequest{ExtensionID: routeutil.IDText(x.ID), DeviceID: in.DeviceID, Number: number,
+		Own: authn.SignedIn(r)})
 	switch {
 	case errors.Is(err, engine.ErrNoDevice):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_device_online", "no_device_online")

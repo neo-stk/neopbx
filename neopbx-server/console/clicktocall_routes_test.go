@@ -211,3 +211,84 @@ func TestClickToCallTokenPlacesACallFromItsOwnExtension(t *testing.T) {
 		}
 	})
 }
+
+// A call counts as the person's own (P147a) only when they place it
+// signed in: their click to call and their own call from the console. A
+// call made for them by someone with call.control, and a call by an API
+// token (the browser extension's), are not, and click to call places no
+// dial code at all.
+func TestOnlyASignedInPersonsOwnCallIsTheirs(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		dir := t.TempDir()
+		src := &controlSource{dir: dir}
+		ast := fake.New(intclock.Real(), fake.Options{})
+		svc, err := pbx.New(pbx.Options{ConfigDir: dir, Source: src, Control: &pbxControl{}, Link: controlLink{ast}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		svc.Start(context.Background())
+		t.Cleanup(svc.Stop)
+		s := newServerWith(t, db, nil, func(o *Options) { o.PBX = svc })
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		ben := s.addUser(owner, "ben", main, "user")
+		x301 := owner.do("POST", "/api/extensions", map[string]any{"number": "301", "name": "Ben Schulz", "account_id": ben}).want(t, 201, "extension").data()["id"].(string)
+		src.mu.Lock()
+		src.users = []engine.Extension{{ID: x301, Number: "301", Name: "Ben Schulz", DepartmentID: main}}
+		src.devices = []engine.Device{{ID: "b1", ExtensionID: x301}}
+		src.mu.Unlock()
+		if _, err := svc.Apply(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		phone := ast.AddPhone("dev-b1", asterisk.Party{Name: "Ben Schulz", Number: "301"}, fake.Behaviour{})
+		benC := s.login("ben", "ben-password", "192.0.2.64")
+		token := extensionClient(s, pair(t, s, benC))
+		handedOn := func(id string) bool {
+			t.Helper()
+			deadline := time.Now().Add(5 * time.Second)
+			for !phone.Ringing() {
+				if time.Now().After(deadline) {
+					t.Fatal("Ben's phone does not ring")
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			var got bool
+			if err := svc.WithCall(context.Background(), id, func(c *engine.Call) error { got = c.HandedOn(); return nil }); err != nil {
+				t.Fatal(err)
+			}
+			phone.HangUp()
+			for phone.Ringing() {
+				time.Sleep(10 * time.Millisecond)
+			}
+			time.Sleep(50 * time.Millisecond)
+			return got
+		}
+		for _, tc := range []struct {
+			name string
+			call func() answer
+			own  bool
+		}{
+			{"Ben's click to call, signed in", func() answer { return benC.do("POST", "/api/clicktocall/call", map[string]any{"number": "302"}) }, true},
+			{"Ben's own call from the console", func() answer { return benC.do("POST", "/api/calls", map[string]any{"number": "302"}) }, true},
+			{"a call for Ben by someone with call.control", func() answer {
+				return owner.do("POST", "/api/calls", map[string]any{"extension_id": x301, "number": "302"})
+			}, false},
+			{"the browser extension's token", func() answer { return token.do("POST", "/api/clicktocall/call", map[string]any{"number": "302"}) }, false},
+		} {
+			a := tc.call()
+			if a.status != 201 {
+				t.Fatalf("%s: %d %s", tc.name, a.status, a.raw)
+			}
+			if got := handedOn(a.data()["id"].(string)); got == tc.own {
+				t.Errorf("%s: handed on %v, want %v", tc.name, got, !tc.own)
+			}
+		}
+		for _, code := range []string{"*63", "*32*7", "#31#*30"} {
+			for _, c := range []*client{benC, token} {
+				if a := c.do("POST", "/api/clicktocall/call", map[string]any{"number": code}); a.status != 400 || a.code() != "click_to_call_dial_code" {
+					t.Errorf("click to call %s: %d %s", code, a.status, a.raw)
+				}
+			}
+		}
+	})
+}

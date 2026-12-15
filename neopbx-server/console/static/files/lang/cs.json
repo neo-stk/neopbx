@@ -410,6 +410,7 @@
     "device_not_found": "Toto zařízení neexistuje.",
     "device_not_own": "Toto zařízení spravuje administrátor. Požádejte ho o změnu nebo odebrání.",
     "dial_code_invalid": "Kód začíná * nebo # a má až sedm dalších číslic, * nebo #, a žádný kód nesmí začínat jiný.",
+    "click_to_call_dial_code": "Klik pro volání vytáčí jen telefonní čísla. Číslo s * nebo # je volací kód: vytočte ho na telefonu.",
     "dial_number_invalid": "Toto není číslo, které lze vytočit.",
     "did_not_found": "Toto číslo neexistuje.",
     "did_range_invalid": "Rozsah potřebuje dvě čísla se stejným počtem číslic, první nesmí být větší než poslední a nejvýše 1000 čísel.",

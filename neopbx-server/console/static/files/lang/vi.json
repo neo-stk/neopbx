@@ -410,6 +410,7 @@
     "device_not_found": "Thiết bị này không tồn tại.",
     "device_not_own": "Quản trị viên quản lý thiết bị này. Hãy nhờ họ thay đổi hoặc gỡ nó.",
     "dial_code_invalid": "Mã quay số bắt đầu bằng * hoặc # và có thêm tối đa bảy chữ số, * hoặc #, và không mã nào được là phần đầu của mã khác.",
+    "click_to_call_dial_code": "Nhấp để gọi chỉ gọi số điện thoại. Số có * hoặc # là mã quay số: hãy bấm trên điện thoại của bạn.",
     "dial_number_invalid": "Đây không phải số có thể gọi.",
     "did_not_found": "Số này không tồn tại.",
     "did_range_invalid": "Một dải cần hai số có cùng số chữ số, số đầu không lớn hơn số cuối, và tối đa 1000 số.",

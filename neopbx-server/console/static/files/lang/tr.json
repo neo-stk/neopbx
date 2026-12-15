@@ -410,6 +410,7 @@
     "device_not_found": "Bu cihaz yok.",
     "device_not_own": "Bu cihazı bir yönetici yönetiyor. Değiştirmesini veya kaldırmasını ondan iste.",
     "dial_code_invalid": "Bir kod * veya # ile başlar ve en fazla yedi rakam, * veya # daha içerir; hiçbir kod başka bir kodu başlatamaz.",
+    "click_to_call_dial_code": "Tıkla ve ara yalnızca telefon numaralarını arar. * veya # içeren numara bir arama kodudur: telefonunuzdan tuşlayın.",
     "dial_number_invalid": "Bu, aranabilecek bir numara değil.",
     "did_not_found": "Bu numara yok.",
     "did_range_invalid": "Bir aralık için aynı sayıda haneye sahip iki numara gerekir; ilki sonuncudan büyük olmamalı ve en fazla 1000 numara olmalı.",

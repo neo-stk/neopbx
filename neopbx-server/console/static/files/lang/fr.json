@@ -410,6 +410,7 @@
     "device_not_found": "Cet appareil n'existe pas.",
     "device_not_own": "Un administrateur gère cet appareil. Demandez-lui de le modifier ou de le retirer.",
     "dial_code_invalid": "Un code commence par * ou # et compte jusqu'à sept chiffres, * ou # de plus, et aucun code ne peut en commencer un autre.",
+    "click_to_call_dial_code": "Le clic pour appeler ne compose que des numéros de téléphone. Un numéro avec * ou # est un code de numérotation : composez-le sur votre téléphone.",
     "dial_number_invalid": "Ce n'est pas un numéro que l'on peut composer.",
     "did_not_found": "Ce numéro n'existe pas.",
     "did_range_invalid": "Une plage demande deux numéros avec autant de chiffres, le premier pas au-dessus du dernier, et au plus 1000 numéros.",

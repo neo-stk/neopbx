@@ -68,7 +68,7 @@ func (h *handlers) callMe(w http.ResponseWriter, r *http.Request) {
 	// only guards against an engine that stopped answering.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), placeTimeout)
 	defer cancel()
-	id, err := h.d.PBX.MakeCall(ctx, engine.CallRequest{ExtensionID: routeutil.IDText(x.ID), Number: f.Number, Own: true,
+	id, err := h.d.PBX.MakeCall(ctx, engine.CallRequest{ExtensionID: routeutil.IDText(x.ID), Number: f.Number, Own: authn.SignedIn(r),
 		Then: h.s.Runtime.Draft(f.ID)})
 	if err != nil {
 		h.trials.failed(account)

@@ -410,6 +410,7 @@
     "device_not_found": "Este dispositivo no existe.",
     "device_not_own": "Un administrador gestiona este dispositivo. Pídele que lo cambie o lo quite.",
     "dial_code_invalid": "Un código empieza por * o # y tiene hasta siete cifras, * o # más, y ningún código puede empezar otro.",
+    "click_to_call_dial_code": "Clic para llamar solo marca números de teléfono. Un número con * o # es un código de marcación: márcalo en tu teléfono.",
     "dial_number_invalid": "Este no es un número que se pueda marcar.",
     "did_not_found": "Este número no existe.",
     "did_range_invalid": "Un rango necesita dos números con la misma cantidad de dígitos, el primero no mayor que el último, y como mucho 1000 números.",

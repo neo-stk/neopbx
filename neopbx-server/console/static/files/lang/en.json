@@ -410,6 +410,7 @@
     "device_not_found": "This device does not exist.",
     "device_not_own": "An administrator manages this device. Ask them to change or remove it.",
     "dial_code_invalid": "A dial code starts with * or # and has up to seven more digits, * or #, and no code may start another.",
+    "click_to_call_dial_code": "Click to call places phone numbers only. A number with * or # is a dial code: dial it on your phone.",
     "dial_number_invalid": "This is not a number that can be dialled.",
     "did_not_found": "This number does not exist.",
     "did_range_invalid": "A range needs two numbers with the same number of digits, the first not above the last, and at most 1000 numbers.",

@@ -410,6 +410,7 @@
     "device_not_found": "Denne enhed findes ikke.",
     "device_not_own": "En administrator styrer denne enhed. Bed vedkommende om at ændre eller fjerne den.",
     "dial_code_invalid": "En kode starter med * eller # og har op til syv cifre, * eller # mere, og ingen kode må starte en anden.",
+    "click_to_call_dial_code": "Klik for at ringe ringer kun til telefonnumre. Et nummer med * eller # er en opkaldskode: tast den på din telefon.",
     "dial_number_invalid": "Dette er ikke et nummer, der kan ringes til.",
     "did_not_found": "Dette nummer findes ikke.",
     "did_range_invalid": "Et interval skal have to numre med lige mange cifre, det første ikke over det sidste, og højst 1000 numre.",

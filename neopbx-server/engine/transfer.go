@@ -241,6 +241,16 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 		return ErrNotParty
 	}
 	f := c.e.features()
+	// The destination resolves for a call someone else hands on (P147a):
+	// a resolver that refuses such calls sees it. A refused transfer
+	// leaves the call as it was.
+	was, taken := c.handedOn, false
+	c.handedOn = true
+	defer func() {
+		if !taken {
+			c.handedOn = was
+		}
+	}()
 	var app Application
 	switch d.Kind {
 	case DecideInternal:
@@ -277,7 +287,7 @@ func (t *plannedTransfer) carryOut(phone bool) error {
 	}
 
 	// The transfer is taken.
-	c.handedOn = true
+	taken = true
 	if phone {
 		c.progress(x, asterisk.TransferAnswered)
 	}

@@ -410,6 +410,7 @@
     "device_not_found": "Dieses Gerät gibt es nicht.",
     "device_not_own": "Dieses Gerät verwaltet ein Administrator. Bitte ihn, es zu ändern oder zu entfernen.",
     "dial_code_invalid": "Ein Wählcode beginnt mit * oder # und hat bis zu sieben weitere Ziffern, * oder #, und kein Code darf einen anderen einleiten.",
+    "click_to_call_dial_code": "Click to call wählt nur Rufnummern. Eine Nummer mit * oder # ist ein Wählcode: Wähle ihn am Telefon.",
     "dial_number_invalid": "Das ist keine Nummer, die gewählt werden kann.",
     "did_not_found": "Diese Rufnummer gibt es nicht.",
     "did_range_invalid": "Ein Bereich braucht zwei Nummern mit gleich vielen Ziffern, die erste nicht größer als die letzte, und höchstens 1000 Nummern.",

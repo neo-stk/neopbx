@@ -239,7 +239,8 @@ func newEngineWorld(t *testing.T) *engineWorld {
 		return nil, nil
 	})
 	eng, err := engine.New(engine.Config{Asterisk: w.ast, Directory: f.s.Directory(f.calls.Directory()), Journal: engine.NewMemoryJournal(),
-		Clock: w.clk, Destinations: dests, Logger: slog.New(slog.DiscardHandler)})
+		Clock: w.clk, Destinations: dests, Logger: slog.New(slog.DiscardHandler),
+		Announcements: engine.AnnouncementsFunc(func(c *engine.Call, prompt string) []string { return []string{"sound:" + prompt} })})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -434,5 +435,40 @@ func TestTheDialCodeFollowsTheFeatureCodeTable(t *testing.T) {
 	}
 	if code, on, _, _ := forwarding.FeatureCodeOf(f.ctx, f.db, Feature); code != "*66*" || on {
 		t.Errorf("the table keeps %q on=%v", code, on)
+	}
+}
+
+// The log-in code acts only on a phone's own call (P147a): Bob calls
+// Alice and transfers her, on her phone, to the code. The transfer is
+// taken, Alice hears that this is not possible from this call, and no
+// phone logs anybody in.
+func TestALogInCodeReachedByATransferLogsNobodyIn(t *testing.T) {
+	w := newEngineWorld(t)
+	aliceDev := w.device(w.alice, "Alice's phone", "desk_phone")
+	bobDev := w.device(w.bob, "Bob's phone", "desk_phone")
+	alice := w.ast.AddPhone("dev-"+idText(aliceDev), asterisk.Party{Number: "201"}, fake.Behaviour{})
+	bob := w.ast.AddPhone("dev-"+idText(bobDev), asterisk.Party{Number: "202"}, fake.Behaviour{})
+	w.calls.Changed()
+	alice.Dial("202")
+	w.settle()
+	if !bob.Answer() {
+		t.Fatal("Bob's phone did not ring")
+	}
+	w.settle()
+	calls, err := w.eng.Calls(w.ctx)
+	if err != nil || len(calls) != 1 {
+		t.Fatalf("calls %v %v", calls, err)
+	}
+	if err := w.eng.Transfer(w.ctx, calls[0].ID, idText(w.bob), "*77*201"); err != nil {
+		t.Fatalf("transfer: %v", err)
+	}
+	w.settle()
+	if !strings.Contains(strings.Join(w.ast.Actions(), "\n"), "sound:"+engine.PromptNotFromThisCall) {
+		t.Errorf("Alice did not hear that this is not possible from this call: %v", w.ast.Actions())
+	}
+	for _, dev := range []string{w.deskID, idText(aliceDev), idText(bobDev)} {
+		if got := w.s.LoggedIn(w.ctx, dev); got != "" {
+			t.Errorf("device %s: %q logged in", dev, got)
+		}
 	}
 }

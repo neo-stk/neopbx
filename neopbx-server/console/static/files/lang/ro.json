@@ -410,6 +410,7 @@
     "device_not_found": "Acest dispozitiv nu există.",
     "device_not_own": "Un administrator gestionează acest dispozitiv. Roagă-l să îl modifice sau să îl elimine.",
     "dial_code_invalid": "Un cod începe cu * sau # și mai are până la șapte cifre, * sau #, iar niciun cod nu poate începe altul.",
+    "click_to_call_dial_code": "Clic pentru apel formează doar numere de telefon. Un număr cu * sau # este un cod de apelare: formează-l pe telefon.",
     "dial_number_invalid": "Acesta nu este un număr care poate fi format.",
     "did_not_found": "Acest număr nu există.",
     "did_range_invalid": "Un interval are nevoie de două numere cu același număr de cifre, primul nu mai mare decât ultimul, și cel mult 1000 de numere.",

@@ -360,7 +360,8 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 	}
 	var x calling.Extension
 	// A call for someone else's extension changes none of their
-	// settings (P147a): only the person's own call counts as theirs.
+	// settings (P147a): only the person's own call, placed by them signed
+	// in (never by an API token), counts as theirs.
 	mine := false
 	if in.ExtensionID == "" {
 		own, ok := h.ownExtension(r)
@@ -394,7 +395,8 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 		off(w, r)
 		return
 	}
-	id, err := h.d.PBX.MakeCall(r.Context(), engine.CallRequest{ExtensionID: idText(x.ID), DeviceID: in.DeviceID, Number: in.Number, Anonymous: in.Anonymous, Own: mine})
+	id, err := h.d.PBX.MakeCall(r.Context(), engine.CallRequest{ExtensionID: idText(x.ID), DeviceID: in.DeviceID, Number: in.Number, Anonymous: in.Anonymous,
+		Own: mine && authn.SignedIn(r)})
 	switch {
 	case errors.Is(err, engine.ErrNoDevice):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_device_online", "no_device_online")

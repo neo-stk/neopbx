@@ -410,6 +410,7 @@
     "device_not_found": "Ez az eszköz nem létezik.",
     "device_not_own": "Ezt az eszközt egy rendszergazda kezeli. Kérd meg, hogy módosítsa vagy távolítsa el.",
     "dial_code_invalid": "A kód * vagy # jellel kezdődik, legfeljebb hét további számjegy, * vagy # követi, és egyik kód sem kezdhet egy másikat.",
+    "click_to_call_dial_code": "A kattintásos hívás csak telefonszámokat tárcsáz. A * vagy # jelet tartalmazó szám tárcsázási kód: tárcsázd a telefonodon.",
     "dial_number_invalid": "Ez nem tárcsázható szám.",
     "did_not_found": "Ez a szám nem létezik.",
     "did_range_invalid": "Egy tartományhoz két, azonos számjegyű szám kell, az első nem lehet nagyobb az utolsónál, és legfeljebb 1000 szám.",

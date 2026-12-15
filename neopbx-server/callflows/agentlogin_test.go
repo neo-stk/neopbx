@@ -3,6 +3,7 @@ package callflows
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -93,18 +94,67 @@ func TestAgentLoginIsCheckedAtTheStep(t *testing.T) {
 
 // The step acts only for the extension whose own phone dialled the flow,
 // on a call that came there directly (P147a): Bob dialling it himself logs
-// Bob out. Bob transferred in by Alice who called him, and the person
-// outside Alice called and transfers in, log nobody out: someone else put
-// them there.
+// Bob out. Nobody is logged in or out when someone else put the call
+// there: Bob transferred in by Alice who called him, the person outside
+// Alice called and transfers in, Alice transferred back by Bob whom she
+// called, and Alice's ringing call that Bob diverts to the flow.
 func TestAgentLoginActsOnlyForWhoDialledTheFlow(t *testing.T) {
+	ctx := context.Background()
 	for _, tc := range []struct {
 		name string
 		want []string
 		port string
+		act  func(t *testing.T, h *harness)
 	}{
-		{name: "dialled directly", want: []string{"bob"}, port: "done"},
-		{name: "a colleague transferred in", port: "not_agent"},
-		{name: "an outside party transferred in", port: "not_agent"},
+		{name: "dialled directly", want: []string{"bob"}, port: "done", act: func(t *testing.T, h *harness) {
+			h.bob.Dial("700")
+		}},
+		{name: "a colleague transferred in", port: "not_agent", act: func(t *testing.T, h *harness) {
+			h.alice.Dial("202")
+			h.settle()
+			if !h.bob.Answer() {
+				t.Fatal("Bob's phone did not ring")
+			}
+			h.settle()
+			if err := h.eng.Transfer(ctx, "c1", "alice", "700"); err != nil {
+				t.Fatalf("transfer: %v", err)
+			}
+		}},
+		{name: "an outside party transferred in", port: "not_agent", act: func(t *testing.T, h *harness) {
+			// Alice calls a number of the test plan through the fake
+			// provider
+			tr := h.routing.Trunks["1"]
+			tr.MainNumber, tr.Numbers, tr.CallerIDFormat, tr.DialFormat = "+493023125100", []string{"+493023125100"}, numbering.FormatE164, numbering.FormatE164
+			h.routing.Trunks["1"] = tr
+			h.routing.Outbound = []engine.OutboundRule{{ID: "r1", TrunkIDs: []string{"1"}}}
+			h.alice.Dial("+493023125017")
+			h.settle()
+			if !h.trunk.Answer() {
+				t.Fatalf("the provider did not ring: %v", h.ast.Actions())
+			}
+			h.settle()
+			if err := h.eng.Transfer(ctx, "c1", "alice", "700"); err != nil {
+				t.Fatalf("transfer: %v", err)
+			}
+		}},
+		{name: "the one who dialled transferred back", port: "not_agent", act: func(t *testing.T, h *harness) {
+			h.bob.Dial("201")
+			h.settle()
+			if !h.alice.Answer() {
+				t.Fatal("Alice's phone did not ring")
+			}
+			h.settle()
+			if err := h.eng.Transfer(ctx, "c1", "alice", "700"); err != nil {
+				t.Fatalf("transfer: %v", err)
+			}
+		}},
+		{name: "diverted", port: "not_agent", act: func(t *testing.T, h *harness) {
+			h.bob.Dial("201")
+			h.settle()
+			if err := h.eng.Divert(ctx, "c1", "700", "alice"); err != nil {
+				t.Fatalf("divert: %v", err)
+			}
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t, agentLoginFlow(AgentLoginConfig{Action: "logout"}))
@@ -113,48 +163,22 @@ func TestAgentLoginActsOnlyForWhoDialledTheFlow(t *testing.T) {
 				acted = append(acted, ext)
 				return true
 			}
-			switch tc.name {
-			case "dialled directly":
-				h.bob.Dial("700")
-				h.settle()
-				if want := "start.next login." + tc.port; h.ports() != want {
-					t.Errorf("ports %s, want %s", h.ports(), want)
-				}
-				if !slices.Equal(acted, tc.want) {
-					t.Errorf("the step acted on %v, want %v", acted, tc.want)
-				}
-				h.advance(5 * time.Second)
-				h.clean()
-				return
-			case "a colleague transferred in":
-				h.alice.Dial("202")
-				h.settle()
-				if !h.bob.Answer() {
-					t.Fatal("Bob's phone did not ring")
-				}
-			default:
-				// Alice calls a number of the test plan through the fake
-				// provider
-				tr := h.routing.Trunks["1"]
-				tr.MainNumber, tr.Numbers, tr.CallerIDFormat, tr.DialFormat = "+493023125100", []string{"+493023125100"}, numbering.FormatE164, numbering.FormatE164
-				h.routing.Trunks["1"] = tr
-				h.routing.Outbound = []engine.OutboundRule{{ID: "r1", TrunkIDs: []string{"1"}}}
-				h.alice.Dial("+493023125017")
-				h.settle()
-				if !h.trunk.Answer() {
-					t.Fatalf("the provider did not ring: %v", h.ast.Actions())
-				}
-			}
-			h.settle()
-			if err := h.eng.Transfer(context.Background(), "c1", "alice", "700"); err != nil {
-				t.Fatalf("transfer: %v", err)
-			}
+			tc.act(t, h)
 			h.settle()
 			if want := "start.next login." + tc.port; h.ports() != want {
 				t.Errorf("ports %s, want %s", h.ports(), want)
 			}
 			if !slices.Equal(acted, tc.want) {
 				t.Errorf("the step acted on %v, want %v", acted, tc.want)
+			}
+			if tc.want == nil && tc.name != "an outside party transferred in" {
+				handedOn := false
+				for _, ev := range h.traces {
+					handedOn = handedOn || (ev.NodeID == "login" && strings.Contains(ev.Detail, "handed on"))
+				}
+				if !handedOn {
+					t.Errorf("the trace does not say the call was handed on: %+v", h.traces)
+				}
 			}
 			h.advance(5 * time.Second)
 			h.clean()

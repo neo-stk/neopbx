@@ -214,7 +214,6 @@ func (c *Call) pendingAnswerEvent(pa *pendingAnswer, _ asterisk.Event) {
 		leg.up(c.e.now())
 		c.syncLeg(leg)
 		c.pickedUp = true
-		c.handedOn = true
 		c.Logger().Info("answered pending call", "device", leg.Device.ID, "extension", leg.Device.ExtensionID)
 		if p, ok := c.app.(Pickable); ok {
 			p.PickedUp(c, leg)

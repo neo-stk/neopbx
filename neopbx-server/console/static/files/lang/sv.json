@@ -410,6 +410,7 @@
     "device_not_found": "Enheten finns inte.",
     "device_not_own": "En administratör hanterar den här enheten. Be hen att ändra eller ta bort den.",
     "dial_code_invalid": "En kod börjar med * eller # och har upp till sju siffror, * eller # till, och ingen kod får inleda en annan.",
+    "click_to_call_dial_code": "Klicka för att ringa ringer bara telefonnummer. Ett nummer med * eller # är en kod: slå den på telefonen.",
     "dial_number_invalid": "Det här är inget nummer som går att ringa.",
     "did_not_found": "Numret finns inte.",
     "did_range_invalid": "Ett intervall behöver två nummer med lika många siffror, det första inte över det sista, och högst 1000 nummer.",
