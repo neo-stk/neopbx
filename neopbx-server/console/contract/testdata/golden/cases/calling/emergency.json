@@ -103,6 +103,8 @@
         "trunk_id": "<id>"
        }
       ],
+      "dial_code_clashes": [],
+      "number_clashes": [],
       "numbers": [
        "110",
        "112"
@@ -172,6 +174,8 @@
       "callers_total": 0,
       "country": "DE",
       "departments": [],
+      "dial_code_clashes": [],
+      "number_clashes": [],
       "numbers": [
        "110",
        "112"
@@ -234,6 +238,8 @@
         "trunk_id": "{inbound}"
        }
       ],
+      "dial_code_clashes": [],
+      "number_clashes": [],
       "numbers": [
        "110",
        "112"
@@ -309,6 +315,8 @@
         "trunk_id": "<id>"
        }
       ],
+      "dial_code_clashes": [],
+      "number_clashes": [],
       "numbers": [
        "110",
        "112"

@@ -258,12 +258,36 @@ func (h *Hub) engineEvent(ev engine.LiveEvent) {
 	}
 	h.mu.Unlock()
 	audience := Audience{Permission: "call.view", Department: c.Department(), Extensions: c.Extensions()}
+	if had && ev.Type == engine.LiveCallEnded {
+		// Nobody is on an ended call: its end goes to whoever had it
+		for _, id := range before.Extensions() {
+			if !slices.Contains(audience.Extensions, id) {
+				audience.Extensions = append(audience.Extensions, id)
+			}
+		}
+	}
 	if m := ev.Call.Monitor; m != nil {
 		// A supervisor listening in: only those who may listen in, and
 		// the supervisor, learn of it (docs/supervisor.md).
 		audience = Audience{Permission: "call.listen", Department: parseID(m.DepartmentID), Extensions: []string{c.From.ExtensionID}}
 	}
 	h.publish(&Message{Type: string(ev.Type), Call: &c, Audience: audience, CallLine: line})
+	if had && ev.Call.Monitor == nil {
+		// Whoever the call left (a person who handed it on) gets it taken
+		// off their own views, as they last saw it, and nothing more
+		var left []string
+		for _, id := range before.Extensions() {
+			if !slices.Contains(audience.Extensions, id) {
+				left = append(left, id)
+			}
+		}
+		if len(left) > 0 && ev.Type != engine.LiveCallEnded {
+			gone := before
+			gone.State = string(engine.CallEnded)
+			h.publish(&Message{Type: TypeCallEnded, Call: &gone, CallLine: line,
+				Audience: Audience{Extensions: left, UnlessPermission: "call.view", Department: before.Department()}})
+		}
+	}
 	if c.TrunkID != "" || (had && before.TrunkID != "") {
 		if had && before.TrunkID != c.TrunkID {
 			h.trunkCalls(ctx, before.TrunkID, c.TrunkID)
@@ -479,17 +503,17 @@ func (h *Hub) presenceOf(ctx context.Context, ext string) {
 	}
 	ringing, talking, held := false, false, false
 	for _, c := range h.calls {
-		answered := c.AnsweredBy != nil && c.AnsweredBy.ExtensionID == ext
 		switch {
-		case c.From.ExtensionID == ext || answered:
-			// Calling out counts as busy from the first moment.
+		case c.OnCall(ext):
+			// Calling out counts as busy from the first moment; whoever
+			// handed the call on is no longer on it.
 			p.Calls++
 			if c.OnHold {
 				held = true
 			} else {
 				talking = true
 			}
-		case c.To.ExtensionID == ext && c.State != string(engine.CallTalking):
+		case c.RingsFor(ext):
 			p.Calls++
 			ringing = true
 		}

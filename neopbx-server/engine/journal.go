@@ -158,6 +158,11 @@ type CallRecord struct {
 	// number (E.164). Empty for a call that never went out (#461).
 	OutsideFor    string
 	OutsideNumber string
+	// EmergencyTime is how long the answered call talked with the
+	// emergency service: all of its talk for a dialled emergency number,
+	// the stretch after a transfer, join or merge to one until the service
+	// left. The daily minutes leave it out.
+	EmergencyTime time.Duration
 }
 
 // LegRecord is one channel of a call.

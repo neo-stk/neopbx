@@ -154,7 +154,20 @@ Parking and hot desking resolve their codes in the engine's directory instead of
 A status code answers, plays a short tone (1400 Hz) and hangs up; the call is journalled with the
 outcome `feature`. An admin changes a code or switches it off (`PATCH /api/feature-codes/{id}`,
 server.config); a code starts with `*` or `#`, has 2 to 8 characters, and no code may start
-another one.
+another one. The engine reads emergency numbers and the codes that hide or show the caller's number
+(`#31#`, `*31#`) before any dial code, so a code is refused (`feature_code_invalid`) when it:
+
+- is an emergency number of the server's country in any of its forms (`*31#112`, for instance);
+- takes digits after it (pickup, park, voicemail, listening in, hot desking) and the start of such
+  a form: pickup on `#3` would read `#31#112` as a pickup of extension `1#112`;
+- is `#31#` or `*31#`, or starts with one of them;
+- is the start of `#31#` (`#3`, `#31`), whatever it takes: a phone's digit map cannot tell a
+  finished `#31` from the start of `#31#`.
+
+A code saved before these checks, or one a server holds when it starts, never runs as itself: the
+emergency number wins. `GET /api/feature-codes` marks it with `emergency_clash`, the Emergency calls
+page names it, and Admin Home shows the attention item `dial_code_emergency` until the code changes
+(`neopbx dial-codes set`).
 
 ## The API
 

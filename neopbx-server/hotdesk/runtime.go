@@ -150,6 +150,10 @@ func (s *Store) LoggedIn(ctx context.Context, deviceID string) string {
 // registry; speak plays its prompts.
 func (s *Store) Register(d *engine.Destinations, speak engine.Speaker) {
 	d.Register(KindCode, engine.ResolverFunc(func(c *engine.Call, ref engine.Ref) (engine.Application, error) {
+		if c.HandedOn() {
+			// Someone else put the call here (P147a).
+			return engine.NotFromThisCall(), nil
+		}
 		if c.State() == engine.CallTalking || len(c.Legs()) != 1 || c.Caller().Device.ID == "" {
 			// Not a phone's own call (a transfer, a call from outside).
 			return nil, engine.ErrUnknown

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -150,6 +151,17 @@ func TestTheEnginesLogoutIsStoredWithAnAuditEntry(t *testing.T) {
 		q1, _ = Get(f.ctx, db, ids[0])
 		if !q1.Agents[0].LoggedIn {
 			t.Fatal("not logged in again")
+		}
+		// A call flow's step: the entry names the extension, the call and
+		// the flow (P147).
+		f.s.write(f.ctx, queues.AgentChange{QueueID: strconv.FormatInt(ids[1], 10), ExtensionID: strconv.FormatInt(a, 10),
+			LoggedIn: &out, Reason: "call_flow", CallID: "c42", FlowID: "7"})
+		var actor string
+		if err := db.QueryRow(f.ctx, `SELECT actor_name, details FROM audit_log ORDER BY id DESC LIMIT 1`).Scan(&actor, &details); err != nil {
+			t.Fatal(err)
+		}
+		if actor != "201 Ext 201" || !strings.Contains(details, `"call_id":"c42"`) || !strings.Contains(details, `"call_flow_id":"7"`) {
+			t.Errorf("the entry does not name the extension, the call and the flow: %q %s", actor, details)
 		}
 		select {
 		case <-f.s.wake:

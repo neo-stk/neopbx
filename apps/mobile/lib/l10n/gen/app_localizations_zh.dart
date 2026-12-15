@@ -1647,6 +1647,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopFaxStateBusy => '正在设置打印机';
 
   @override
+  String desktopFaxStateMove(String name) {
+    return '$name 照常工作。管理员需要再设置一次以完成更新。';
+  }
+
+  @override
   String get desktopFaxStateNeedsAdmin => '你的账户不能添加打印机。管理员可以允许一次。';
 
   @override
@@ -6005,6 +6010,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopFaxStateBusy => '正在設定印表機';
+
+  @override
+  String desktopFaxStateMove(String name) {
+    return '$name 照常運作。系統管理員需要再設定一次以完成更新。';
+  }
 
   @override
   String get desktopFaxStateNeedsAdmin => '你的帳戶不能新增印表機。管理員可以允許一次。';

@@ -114,7 +114,9 @@ export const FeatureCode = v.object({
 	feature: v.string(),
 	code: v.string(),
 	enabled: v.boolean(),
-	updated_at: v.string()
+	updated_at: v.string(),
+	/** Dialling the code calls the emergency services, so it never runs */
+	emergency_clash: v.boolean()
 });
 export type FeatureCode = v.InferOutput<typeof FeatureCode>;
 export const FeatureCodePage = pageOf(FeatureCode);

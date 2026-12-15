@@ -73,9 +73,21 @@ type Leg struct {
 	// bargeInto is the call a snoop channel speaks into (a barge), ""
 	// for every other leg.
 	bargeInto string
+	// anonymous: the outside caller of this leg hid their number; it
+	// stays hidden wherever the leg goes (Call.LineCaller). e164 is the
+	// outside number of a trunk leg in E.164, mobileOf the extension whose
+	// own mobile the leg rang (TrunkChoice.MobileOf).
+	anonymous bool
+	e164      string
+	mobileOf  Extension
 	call      *Call
 	bridge    asterisk.BridgeID
 	index     int // position in the call record's Legs
+	// onTrunk counts the leg against its trunk's call limit, and against
+	// trunkDept's share of the trunk, while it is not gone
+	// (Engine.trunkCalls).
+	onTrunk   bool
+	trunkDept string
 	// left is set when the channel left the application, or Asterisk
 	// stopped telling the application about it. Asterisk may then send
 	// no ChannelDestroyed: it sends one after StasisEnd only for
@@ -264,14 +276,17 @@ type Call struct {
 	// precall is set while a call the API made rings the extension's own
 	// devices; the caller leg is then the first of them.
 	precall bool
+	// handedOn is set once someone else put the call where it is: a
+	// transfer (also into a park slot), a join, a divert, a pick-up by
+	// another extension, or a call the server placed for the extension
+	// without its own request (DialledBy). A forward counts by forwards. A
+	// woken phone app of the called extension that answers is a plain
+	// answer, no hand-over.
+	handedOn bool
 	// callerFor is the extension the caller calls for (setCaller), also
 	// when the caller's leg is no device of it, such as a meeting's
 	// dial-out (CallerExtensionID).
 	callerFor string
-	// trunks counts the call against the trunks and departments its
-	// legs use, for the call limits.
-	trunk     string
-	trunkDept string
 	// forget waits for the ChannelDestroyed events of legs that left the
 	// application (see Engine.maybeRemove); forgetDue is set when it
 	// fired.
@@ -291,6 +306,9 @@ type Call struct {
 	enterAfterHold Application
 	// onEnd runs once when the call ends (OnEnd).
 	onEnd []func(*Call)
+	// emergencyFrom is when a call that was no emergency call became one
+	// (becomeEmergency); zero for a call that was one from its start.
+	emergencyFrom time.Time
 	// nameShown is set once an application chose the caller's name
 	// (ShowCallerAs); a lookup that answers later leaves it.
 	nameShown bool
@@ -434,7 +452,7 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 	code := e.pickupCode(pctx)
 	// An emergency number is never a pickup, also when it starts like the
 	// code ("#31#112" and a code "#3").
-	pickup := code != "" && strings.HasPrefix(ch.Dialplan.Extension, code) && !e.emergencyNumber(pctx, ch.Dialplan.Extension)
+	pickup := code != "" && strings.HasPrefix(ch.Dialplan.Extension, code) && !e.emergencyNumber(pctx, ch.Dialplan.Extension, from.DepartmentID)
 	pcancel()
 	if pickup {
 		e.pickup(c, from, ch.Dialplan.Extension, strings.TrimPrefix(ch.Dialplan.Extension, code))
@@ -582,6 +600,9 @@ func (c *Call) toFailsafe(number string, why error) {
 	c.End(OutcomeFailsafe, EndedBySystem, 0)
 }
 
+// countOnTrunk counts the leg against its trunk for department dept.
+func (l *Leg) countOnTrunk(dept string) { l.onTrunk, l.trunkDept = true, dept }
+
 // routing returns the current routing data; nil without a RoutingSource.
 func (e *Engine) routing(ctx context.Context) (*Routing, error) {
 	if e.cfg.Routing == nil {
@@ -637,6 +658,43 @@ func (c *Call) CallerExtensionID() string {
 
 // Caller returns the caller's leg.
 func (c *Call) Caller() *Leg { return c.caller }
+
+// LineExtensionID is the extension of the person on the line now: the
+// caller's leg when it is a device of the phone system, "" for a caller
+// from outside (a provider) or none. After a transfer it is the party who
+// stayed, never whoever started the call (P147): a feature or a flow step
+// that acts for "the caller" acts for this extension.
+func (c *Call) LineExtensionID() string {
+	l := c.caller
+	if l == nil || l.Gone || l.Trunk != "" {
+		return ""
+	}
+	return l.Device.ExtensionID
+}
+
+// DialledBy is the extension whose own phone dialled the number this call
+// runs now, on a call that reached it directly (P147a): the caller's leg
+// is a device of that extension and the one that started the call, and
+// nobody transferred, forwarded, picked up or parked the call on the way.
+// It is "" for every other call, and for a caller from outside. Anything a
+// call can do to a person's settings (queue log-in and log-out, office
+// hours, forwarding, hot desk, the own voicemail box without a PIN) acts
+// only for this extension.
+func (c *Call) DialledBy() string {
+	l := c.caller
+	if l == nil || l.Gone || l.Trunk != "" || c.handedOn || c.forwards > 0 || c.precall {
+		return ""
+	}
+	if ext := l.Device.ExtensionID; ext != "" && ext == c.rec.From.ExtensionID {
+		return ext
+	}
+	return ""
+}
+
+// HandedOn reports whether someone else put the call where it is (a
+// transfer, a forward, a pick-up, a park, or a call the server placed for
+// the extension without its own request): DialledBy is "" then.
+func (c *Call) HandedOn() bool { return c.handedOn || c.forwards > 0 }
 
 // Legs returns every leg of the call, the caller's first.
 func (c *Call) Legs() []*Leg { return append([]*Leg(nil), c.legs...) }
@@ -1211,6 +1269,7 @@ func (c *Call) End(outcome Outcome, by EndedBy, cause asterisk.Cause) {
 	c.rec.EndedBy = by
 	c.rec.Cause = cause
 	c.rec.EndedAt = now
+	c.closeEmergencyTime(now)
 	if c.caller.Result == "" && !c.caller.Gone {
 		c.caller.Result = callerResult(outcome)
 		c.syncLeg(c.caller)
@@ -1398,6 +1457,17 @@ func (c *Call) snapshot() CallSnapshot {
 			if l.Role == RoleCallee && !l.Gone {
 				s.Ringing = append(s.Ringing, l.Device.ID)
 			}
+		}
+	}
+	for _, l := range c.legs {
+		if l.Gone || l.Device.ExtensionID == "" {
+			continue
+		}
+		switch {
+		case l.State == LegUp && c.state != CallTalking:
+			s.OnCallIDs = append(s.OnCallIDs, l.Device.ExtensionID)
+		case l.Role == RoleCallee && (l.State == LegNew || l.State == LegRinging):
+			s.RingingForIDs = append(s.RingingForIDs, l.Device.ExtensionID)
 		}
 	}
 	if c.state == CallTalking {

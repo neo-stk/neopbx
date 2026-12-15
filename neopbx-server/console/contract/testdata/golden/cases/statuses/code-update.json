@@ -127,6 +127,7 @@
     "json": {
      "data": {
       "code": "*70",
+      "emergency_clash": false,
       "enabled": true,
       "feature": "park",
       "id": "{code}",

@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 398 |
-| done | 82 |
+| planned | 397 |
+| done | 83 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -29,7 +29,7 @@ it names exist and pass.
 | 6 | Reports and logs | 29 | 20 |
 | 7 | Security and system | 40 | 5 |
 | 8 | Chat and messaging | 26 | 0 |
-| 9 | Call flows and API | 31 | 0 |
+| 9 | Call flows and API | 31 | 1 |
 | 10 | Speech and AI | 28 | 5 |
 | 11 | Video meetings | 26 | 5 |
 | 12 | Apps | 19 | 1 |
@@ -297,7 +297,7 @@ it names exist and pass.
 | IVR-15 | Holiday call script | planned | 9 |  | Not built: a holiday script is a call flow behind office hours today (date and time component plus office hours component); no 3CX-style holiday script type yet. |
 | IVR-16 | Visual call flow designer | planned | 9 | `go:TestTheNewDocumentHasNoProblems`<br>`go:TestTheJSONSchemaTakesValidDocuments`<br>`e2e:the keyboard goes from step to step, opens one, and undo takes a change back`<br>`e2e:a step added after another is checked at the step, and removed again`<br>`web:names every node, describes its outputs and problems, and gives one tab stop` | Call flow designer page with an SVG canvas, outline, properties panel, keyboard use, live check, import and export (docs/call-flows.md); drafts with published versions and rollback. |
 | IVR-17 | Call flow call components | planned | 9 | `go:TestAMenuKeyFollowsItsPortAndKeepsTheKey`<br>`go:TestInputTakesDigitsUntilTheStopKeyAndChecksThem`<br>`go:TestARecordingRunsAfterThePromptAndCanBePlayedBack`<br>`go:TestATransferByNumberReachesAnExtensionOrAnOutsideNumber`<br>`go:TestCallFlowAsksTheShopAndTransfersTheCaller` | Play, menu, input, record, transfer, disconnect and speech input; speech input needs a speech engine, which is not built (it takes its error output). |
-| IVR-18 | Call flow phone system components | planned | 9 | `go:TestOfficeHoursTakeThePortOfTheirState`<br>`go:TestMakeCallPlacesACallNowOrAfterTheCaller`<br>`go:TestExtensionStatusGoesIntoAVariable` | Office hours, make a call and extension status; queue status and agent login components are open. |
+| IVR-18 | Call flow phone system components | done | 9 | `go:TestOfficeHoursTakeThePortOfTheirState`<br>`go:TestMakeCallPlacesACallNowOrAfterTheCaller`<br>`go:TestExtensionStatusGoesIntoAVariable`<br>`go:TestCallFlowChecksTheQueueAndGoesOnByItsAgents`<br>`go:TestAgentLoginLogsTheCallerInAndOut`<br>`go:TestACallFlowLogsTheCallingAgentOutOnAsterisk` | Office hours, make a call, extension status, queue status, and agent login, which logs the calling extension in to a queue or out of it as the agent codes do. |
 | IVR-19 | Call flow tool components | planned | 9 | `go:TestAnHTTPRequestFillsVariablesAndKeepsItsSecretOutOfTheTrace`<br>`go:TestRequestsGoThroughTheGuard`<br>`go:TestALookupFindsTheCallerInThePhonebook`<br>`go:TestAMailGoesThroughTheMailerWithinItsLimit` | HTTP requests through the SSRF guard with sealed secrets, phonebook lookup, mail through the mail queue and log; mail attachments and database queries are open. |
 | IVR-20 | Call flow logic and variables | planned | 9 | `go:TestConditionsTakeTheFirstTrueBranch`<br>`go:TestSetAndLoopCountRounds`<br>`go:TestEvaluation`<br>`go:TestCanonicalFormParsesToTheSameTree` | Typed variables and a safe expression language with its own parser, fuzzed; conditions, date and time, set and loop components. |
 | IVR-21 | Call flow online speech | planned | 10 | `go:TestSpeechGoesThroughTheSpeechSeam`<br>`go:TestSpeechInputWithoutAnEngineTakesTheErrorPort`<br>`go:TestCallFlowsSpeakAndListenThroughTheSpeechSettings`<br>`go:TestSpeechInputThatCannotListenTakesTheErrorPortAtOnce` | Text items and speech input use the engines of Settings › Speech (speech.md): the online service for text to speech, local or online for recognition; a local text-to-speech engine is #603. |

@@ -507,3 +507,105 @@ func TestACallerWhoHangsUpInTheMenuLeavesNothing(t *testing.T) {
 	}
 	h.clean()
 }
+
+// A menu sends a call on only within its own company, also a call without
+// a company of its own (one the server's default destination or a call
+// flow of another department handed over): a key whose destination lies
+// in another company ends the call instead.
+func TestAMenuSendsACallOnOnlyWithinItsCompany(t *testing.T) {
+	for _, where := range []string{"own company", "another company"} {
+		t.Run(where, func(t *testing.T) {
+			h := newHarness(t, mainMenu())
+			bobs := "1"
+			if where == "another company" {
+				bobs = "2"
+			}
+			h.routing.MultiCompany = true
+			h.routing.Departments = map[engine.Ref]string{
+				{Kind: Kind, ID: "1"}:                          "1",
+				{Kind: engine.DestinationExtension, ID: "bob"}: bobs,
+			}
+			h.routing.DepartmentKinds = map[engine.DestinationKind]bool{Kind: true, engine.DestinationExtension: true}
+			// A number of the fake provider whose calls belong to no
+			// department, to the menu
+			h.routing.DIDs["+493023125101"] = engine.DID{Number: "+493023125101", TrunkID: "1", Destination: engine.Ref{Kind: Kind, ID: "1"}}
+			h.trunk.CallIn("+493023125101", asterisk.Party{Number: "+493023125017"}, nil)
+			h.settle()
+			h.advance(time.Second)
+			h.trunk.SendDTMF("1")
+			h.settle()
+			if h.bob.Ringing() != (where == "own company") {
+				t.Fatalf("Bob in the %s rings: %v", where, h.bob.Ringing())
+			}
+			if where == "another company" {
+				// The menu answered the caller: they hear why before the
+				// end, as a queue's caller does (#1484)
+				h.advance(5 * time.Second)
+				if !strings.Contains(strings.Join(h.ast.Actions(), "\n"), "tone:congestion") {
+					t.Errorf("the refused caller heard nothing: %v", h.plays())
+				}
+				if rec := h.record("c1"); rec.EndedAt.IsZero() || rec.Outcome != engine.OutcomeNoRoute {
+					t.Fatalf("the call did not end: %s", rec.Outcome)
+				}
+			} else {
+				h.trunk.HangUp()
+				h.settle()
+			}
+			h.clean()
+		})
+	}
+}
+
+// Every way a menu hands a call on keeps it in the menu's company, for a
+// call without a company of its own: office hours, direct dial, the
+// timeout destination and a language key's destination, besides the key
+// above. Bob lies in another company, so none of them rings him, and the
+// call ends refused.
+func TestEveryMenuHandOverStaysInItsCompany(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		menu  func(m *Menu)
+		hours bool
+		act   func(h *harness)
+	}{
+		{name: "office hours", hours: true, menu: func(m *Menu) { m.ScheduleID, m.ClosedDestination = "7", toExt("bob") },
+			act: func(h *harness) {}},
+		{name: "direct dial", menu: func(m *Menu) { m.DirectDial = true },
+			act: func(h *harness) { h.trunk.SendDTMF("202"); h.advance(5 * time.Second) }},
+		{name: "timeout", menu: func(m *Menu) { m.TimeoutDestination = toExt("bob") },
+			act: func(h *harness) { h.advance(time.Minute) }},
+		{name: "language key", menu: func(m *Menu) {
+			m.Greetings = []Greeting{{Prompt: "ivr.welcome"}, {Language: "de", Prompt: "ivr.welcome"}}
+			m.Options = []Option{{Key: "8", Action: ActionLanguage, Language: "de", Destination: toExt("bob")}}
+		}, act: func(h *harness) { h.trunk.SendDTMF("8") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := mainMenu()
+			tc.menu(&m)
+			h := newHarness(t, m)
+			if tc.hours {
+				h.hours["7"] = engine.HoursClosed
+			}
+			h.routing.MultiCompany = true
+			h.routing.Departments = map[engine.Ref]string{
+				{Kind: Kind, ID: "1"}:                          "1",
+				{Kind: engine.DestinationExtension, ID: "bob"}: "2",
+			}
+			h.routing.DepartmentKinds = map[engine.DestinationKind]bool{Kind: true, engine.DestinationExtension: true}
+			h.routing.DIDs["+493023125101"] = engine.DID{Number: "+493023125101", TrunkID: "1", Destination: engine.Ref{Kind: Kind, ID: "1"}}
+			h.trunk.CallIn("+493023125101", asterisk.Party{Number: "+493023125017"}, nil)
+			h.settle()
+			h.advance(time.Second)
+			tc.act(h)
+			h.settle()
+			if h.bob.Ringing() || h.bob.Calls() != 0 {
+				t.Fatal("Bob in another company rings")
+			}
+			h.advance(10 * time.Second)
+			if rec := h.record("c1"); rec.EndedAt.IsZero() || rec.Outcome != engine.OutcomeNoRoute {
+				t.Fatalf("the call did not end refused: %s", rec.Outcome)
+			}
+			h.clean()
+		})
+	}
+}

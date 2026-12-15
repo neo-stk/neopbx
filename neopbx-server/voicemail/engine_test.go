@@ -303,3 +303,56 @@ func TestATransferToAnExtensionThatDoesNotAnswerEndsInItsBox(t *testing.T) {
 	a1.HangUp()
 	h.until("the message", func() bool { return len(h.messages(h.box(carol))) == 1 })
 }
+
+// A message left by someone who was transferred to the box is theirs, not
+// of whoever started the call (P147): Alice calls Carol and transfers her
+// to Bob, who does not answer; Carol's message names Carol.
+func TestAMessageNamesThePersonWhoWasTransferredIn(t *testing.T) {
+	h := newHarness(t)
+	alice, a1 := h.extension("201", "Alice Example", "a1", fake.Behaviour{})
+	bob, _ := h.extension("202", "Bob Example", "b1", fake.Behaviour{})
+	carol, c1 := h.extension("203", "Carol Example", "c1", fake.Behaviour{AnswerAfter: time.Second})
+	a1.Dial("203")
+	h.advance(2 * time.Second)
+	if !a1.TalksTo(c1) {
+		t.Fatal("Alice does not talk to Carol")
+	}
+	if err := h.eng.Transfer(t.Context(), "c1", idText(alice.id), "202"); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(40 * time.Second)
+	if !h.recordingStarted("c1") {
+		t.Fatalf("no recording in Bob's box: %v", h.ast.Actions())
+	}
+	h.advance(4 * time.Second)
+	c1.HangUp()
+	h.until("the message", func() bool { return len(h.messages(h.box(bob))) == 1 })
+	m := h.messages(h.box(bob))[0]
+	if m.CallerNumber != "203" || m.CallerExtensionID == nil || *m.CallerExtensionID != carol.id || m.CallerName != "Carol Example" {
+		t.Fatalf("the message names %q %q %v, not Carol", m.CallerNumber, m.CallerName, m.CallerExtensionID)
+	}
+}
+
+// The operator key reaches only an operator in the box's company, also
+// for a call without a company of its own (#1783): an operator that moved
+// to another company does not ring, and the caller stays at the greeting.
+func TestTheOperatorKeyStaysInTheBoxsCompany(t *testing.T) {
+	r := &engine.Routing{MultiCompany: true, Departments: map[engine.Ref]string{},
+		DepartmentKinds: map[engine.DestinationKind]bool{engine.DestinationExtension: true}}
+	h := newHarnessWith(t, func(c *engine.Config) { c.Routing = engine.StaticRouting{R: r} })
+	alice, a1 := h.extension("201", "Alice Example", "a1", fake.Behaviour{})
+	bob, _ := h.extension("202", "Bob Example", "b1", fake.Behaviour{})
+	carol, c1 := h.extension("203", "Carol Example", "c1", fake.Behaviour{})
+	// Alice's call has no company of its own; Carol is in another one
+	h.dir.AddExtension(engine.Extension{ID: idText(alice.id), Number: "201", Name: "Alice Example"})
+	r.Departments[engine.Ref{Kind: engine.DestinationExtension, ID: idText(bob.id)}] = "1"
+	r.Departments[engine.Ref{Kind: engine.DestinationExtension, ID: idText(carol.id)}] = "2"
+	h.patch(h.box(bob), Patch{Operator: &destination{Kind: "extension", ID: idText(carol.id)}})
+	a1.Dial("*4202")
+	h.advance(300 * time.Millisecond)
+	h.dtmf(a1, "*")
+	h.advance(time.Second)
+	if c1.Ringing() || c1.Calls() != 0 {
+		t.Fatal("the operator of another company rings")
+	}
+}

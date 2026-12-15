@@ -43,21 +43,6 @@ func leftovers(t *testing.T, dir string) []string {
 	return out
 }
 
-// prepared stages and prepares a's backup on b and closes b's database,
-// as a start does before it swaps.
-func prepared(t *testing.T, b *install, path string) {
-	t.Helper()
-	ctx := context.Background()
-	s, err := Stage(ctx, b.env, path, StageOptions{Passphrase: testPassphrase})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Prepare(ctx, b.env, s, ""); err != nil {
-		t.Fatal(err)
-	}
-	b.close()
-}
-
 // backupWithCustomFiles makes a backup of an install with a custom
 // Asterisk file and timezone Europe/Berlin.
 func backupWithCustomFiles(t *testing.T, dialect string) string {

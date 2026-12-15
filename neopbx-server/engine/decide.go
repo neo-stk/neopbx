@@ -65,6 +65,10 @@ type TrunkChoice struct {
 	// the caller's company may use, and the emergency service may see its
 	// number (decision P71).
 	LastResort bool
+	// MobileOf is the extension whose own mobile the leg rings ("my
+	// mobile"): flows, voicemail and webhooks name that extension as the
+	// party, never the private number (Call.LineCaller).
+	MobileOf Extension
 }
 
 // Decision is what happens to a number one extension dials.
@@ -107,9 +111,10 @@ func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		_, d.HelpLine = r.Plan.HelpLine(dialled)
 		// Emergency numbers come first: from any device, in any state,
 		// past every rule, block and barring. The forms include those
-		// after an anonymous prefix; the whole dialled string is matched,
-		// as the failsafe matches it.
-		if n, ok := r.Plan.Emergency(dialled); ok {
+		// after an anonymous prefix, and after the digits an outbound rule
+		// takes off (an outside-line 9, P152); the whole dialled string is
+		// matched, as the failsafe matches it.
+		if n, ok := r.Plan.EmergencyVia(dialled, OutsideLines(r.Outbound, u.DepartmentID)); ok {
 			return emergencyDecision(r, u, dev, d, n), nil
 		}
 	}

@@ -149,3 +149,81 @@ func TestAClickToCallThatNobodyAnswersPlaysNoPrompt(t *testing.T) {
 	}
 	h.assertClean()
 }
+
+// answerThenDial answers the caller as a voice menu does and then dials an
+// outside number for them, as the voicemail menu's call-back does
+// (Call.DialAs).
+type answerThenDial struct{ number string }
+
+func (a answerThenDial) Name() string                               { return "menu_then_callback" }
+func (a answerThenDial) Event(c *Call, leg *Leg, ev asterisk.Event) {}
+func (a answerThenDial) Timer(c *Call, name string)                 {}
+func (a answerThenDial) Leave(c *Call)                              {}
+func (a answerThenDial) Enter(c *Call) {
+	if err := c.AnswerAsService(); err != nil {
+		c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
+		return
+	}
+	c.DialAs(c.Caller().Device, Extension{ID: "alice", Number: "201", Name: "Alice"}, a.number)
+}
+
+// The prompt is for callers a menu, a flow or a queue answered and whom
+// nobody took (#1484), not for a call-back they place from there: Alice,
+// answered by a menu, calls back an outside number from the voicemail
+// menu, and nobody answers. Her call ends without "nobody is available".
+// The same holds for a caller who was up already, such as a person's own
+// click to call to a menu's number: the menu marks nobody.
+func TestNoPromptForACallBackOrACallerWhoWasUp(t *testing.T) {
+	setup := func(t *testing.T, app func(h *routingHarness) Application) *routingHarness {
+		dests := NewDestinations(30 * time.Second)
+		h := newRoutingHarness(t, func(r *Routing) { r.AreaCode = "30" })
+		dests.Register("menu", ResolverFunc(func(c *Call, ref Ref) (Application, error) { return app(h), nil }))
+		h.stopEngine()
+		h.cfg.Destinations, h.cfg.Route = dests, nil
+		h.cfg.Directory = probeMenu{h.cfg.Directory}
+		h.cfg.Announcements = AnnouncementsFunc(func(c *Call, prompt string) []string { return []string{"sound:" + prompt} })
+		h.startEngine()
+		h.carrierA.SetNumber("+493023125030", fake.Behaviour{})
+		h.carrierB.SetNumber("+493023125030", fake.Behaviour{})
+		return h
+	}
+	quiet := func(t *testing.T, h *routingHarness, what string) {
+		t.Helper()
+		h.advance(5 * time.Minute)
+		if heard(h.harness, PromptNobodyAvailable) || heard(h.harness, PromptPersonUnavailable) || heard(h.harness, PromptTryLater) {
+			t.Fatalf("%s heard a prompt: %v", what, h.ast.Actions())
+		}
+	}
+	t.Run("a call-back from the voicemail menu", func(t *testing.T) {
+		h := setup(t, func(h *routingHarness) Application { return answerThenDial{number: "03023125030"} })
+		h.a1.Dial("500")
+		h.settle()
+		if d := h.carrierA.Dials(); len(d) != 1 {
+			t.Fatalf("dials %+v", d)
+		}
+		quiet(t, h, "the call-back nobody answered")
+	})
+	t.Run("a caller who was up already", func(t *testing.T) {
+		h := setup(t, func(h *routingHarness) Application { return answerThenRing{to: h.bob} })
+		if _, err := h.eng.MakeCall(context.Background(), CallRequest{ExtensionID: "alice", DeviceID: "a1", Number: "500"}); err != nil {
+			t.Fatal(err)
+		}
+		h.settle()
+		h.a1.Answer()
+		h.settle()
+		if !h.b1.Ringing() {
+			t.Fatal("Bob does not ring")
+		}
+		quiet(t, h, "a caller who was up already")
+	})
+}
+
+// probeMenu gives 500 to the "menu" destination.
+type probeMenu struct{ Directory }
+
+func (d probeMenu) ResolveNumber(ctx context.Context, number string) (Destination, error) {
+	if number == "500" {
+		return Destination{Kind: "menu", ID: "1", Number: number}, nil
+	}
+	return d.Directory.ResolveNumber(ctx, number)
+}

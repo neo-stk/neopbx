@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -51,7 +52,7 @@ func TestAdminStepUsesTheAccountsQueueNotANameFromState(t *testing.T) {
 		}
 	}
 	office := "ipp://127.0.0.1:23456/printers/office"
-	cups.queues["NeoPBX_Fax_Archive"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": office}
+	cups.queues["NeoPBX_Fax_Archive"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": office, "job-hold-until-default": "indefinite"}
 	add("clara", "NeoPBX_Fax_Archive", "NeoPBX_Fax")
 	if cups.queues["NeoPBX_Fax_Archive"]["device-uri"] != office {
 		t.Fatal("setup changed the office printer")
@@ -125,7 +126,7 @@ func TestTheAdminStepAddsTheQueueOfTheAccountAtThePromptAndNothingElse(t *testin
 		t.Fatalf("office %v, said %s", f.queues["Office"], out.String())
 	}
 	delete(f.queues, "Office")
-	f.queues["NeoPBX_Fax_bob_2"] = map[string]string{"requesting-user-name-allowed": "bob", "device-uri": "ipp://127.0.0.1:23460/ipp/print"}
+	f.queues["NeoPBX_Fax_bob_2"] = map[string]string{"requesting-user-name-allowed": "bob", "device-uri": "ipp://127.0.0.1:23460/ipp/print", "job-hold-until-default": "indefinite"}
 	// Bob's removal takes out his queue and leaves Clara's
 	if err := bob.Remove(); err != nil {
 		t.Fatal(err)
@@ -280,7 +281,7 @@ func TestAStandardAccountsQueueStaysAtSignOut(t *testing.T) {
 	f, sock := startCUPSD(t)
 	// Clara is a standard account: cupsd lets her change no queue
 	delete(f.admins, "clara")
-	f.queues["NeoPBX_Fax"] = map[string]string{"device-uri": "ipp://fax:" + testSecret + "@127.0.0.1:23456/ipp/print", "printer-info": "NeoPBX Fax", "requesting-user-name-allowed": "clara"}
+	f.queues["NeoPBX_Fax"] = map[string]string{"device-uri": "ipp://fax:" + testSecret + "@127.0.0.1:23456/ipp/print", "printer-info": "NeoPBX Fax", "requesting-user-name-allowed": "clara", "job-hold-until-default": "indefinite"}
 	c := &Control{Setup: &CUPS{Socket: sock, IsAdmin: func(string) bool { return false }},
 		Reg: Registration{User: "clara", Port: 23456, Secret: testSecret, Queue: "NeoPBX_Fax"}, Manage: true}
 	if st := c.Apply(true, false); st.State != StateReady {
@@ -297,5 +298,137 @@ func TestAStandardAccountsQueueStaysAtSignOut(t *testing.T) {
 	f.queues = map[string]map[string]string{}
 	if st := c.Apply(true, false); st.State != StateNeedsAdmin {
 		t.Fatalf("a standard account added a queue itself: %+v", st)
+	}
+}
+
+// Prints wait in the queue when the person signs out: the queue stays,
+// also for an account that may take it out, and they are offered at the
+// next sign-in. An empty one goes as before.
+func TestAQueueWithWaitingPrintsStaysAtSignOutForAnyAccount(t *testing.T) {
+	f, sock := startCUPSD(t)
+	// Clara may manage printers (lpadmin, a Mac administrator)
+	f.admins["clara"] = true
+	c := &Control{Setup: adminsOf(f, sock), Reg: Registration{User: "clara", Port: 23456, Secret: testSecret}, Manage: true}
+	if st := c.Apply(true, false); st.State != StateReady {
+		t.Fatalf("in: %+v", st)
+	}
+	queue := c.Reg.Queue
+	// Every print is held from the moment it is made (P149)
+	if got := f.queues[queue]["job-hold-until-default"]; got != "indefinite" {
+		t.Fatalf("the queue holds no print by default: %q", got)
+	}
+	f.jobs = map[string][]int32{queue: {1796900000, 1796800000}}
+	if st := c.Leave(false); st.State != StateKept || f.queues[queue] == nil {
+		t.Fatalf("sign-out with two prints waiting: %+v, queue %v", st, f.queues[queue])
+	}
+	if st := c.Apply(true, false); st.State != StateReady || st.Waiting == nil || st.Waiting.Count != 2 {
+		t.Fatalf("back: %+v", st)
+	}
+	f.jobs = nil
+	if st := c.Leave(false); st.State != StateOff || f.queues[queue] != nil {
+		t.Fatalf("sign-out with nothing waiting: %+v, queue %v", st, f.queues[queue])
+	}
+}
+
+// A queue whose waiting prints cannot be read is not kept for them: it
+// goes at sign-out as before (on Windows a printer still being deleted).
+func TestAQueueThatCannotBeReadGoesAtSignOut(t *testing.T) {
+	f, sock := startCUPSD(t)
+	f.admins["clara"] = true
+	c := &Control{Setup: adminsOf(f, sock), Reg: Registration{User: "clara", Port: 23456, Secret: testSecret}, Manage: true}
+	if st := c.Apply(true, false); st.State != StateReady {
+		t.Fatalf("in: %+v", st)
+	}
+	queue := c.Reg.Queue
+	f.mu.Lock()
+	f.before = func(operation uint16) int {
+		if operation == opGetJobs {
+			return 0x0500
+		}
+		return 0
+	}
+	f.mu.Unlock()
+	if st := c.Leave(false); st.State != StateOff || f.queues[queue] != nil {
+		t.Fatalf("sign-out with an unreadable queue: %+v, queue %v", st, f.queues[queue])
+	}
+}
+
+// Another program took the queue's port, and the program moved to another
+// (P149): a standard account learns that only the set-up step with the
+// admin prompt points the queue there, and its queue and prints stay at
+// sign-out. An account that may manage printers points it there itself.
+// The program knows it from CUPS's queue, not from its own start, so a later
+// session that starts on the new port says the same (P149a).
+func TestAMovedPortIsSaidAndItsQueueKept(t *testing.T) {
+	f, sock := startCUPSD(t)
+	delete(f.admins, "clara")
+	f.queues["NeoPBX_Fax"] = map[string]string{"device-uri": "ipp://fax:" + testSecret + "@127.0.0.1:23456/ipp/print", "printer-info": "NeoPBX Fax", "requesting-user-name-allowed": "clara", "job-hold-until-default": "indefinite"}
+	c := &Control{Setup: &CUPS{Socket: sock, IsAdmin: func(string) bool { return false }},
+		Reg: Registration{User: "clara", Port: 34567, Secret: testSecret, Queue: "NeoPBX_Fax"}, Manage: true}
+	if st := c.Apply(true, false); st.State != StatePortTaken {
+		t.Fatalf("in: %+v", st)
+	}
+	f.jobs = map[string][]int32{"NeoPBX_Fax": {1796900000}}
+	if st := c.Leave(false); st.State != StateKept || f.queues["NeoPBX_Fax"] == nil {
+		t.Fatalf("sign-out with a print waiting: %+v, queue %v", st, f.queues["NeoPBX_Fax"])
+	}
+	f.admins["clara"] = true
+	c.Setup = adminsOf(f, sock)
+	if st := c.Apply(true, false); st.State != StateReady || !strings.Contains(f.queues["NeoPBX_Fax"]["device-uri"], ":34567/") {
+		t.Fatalf("an account that manages printers: %+v, %v", st, f.queues["NeoPBX_Fax"])
+	}
+}
+
+// A queue made before every print was held by default (P149a): an account
+// that may manage printers gives it the default at once; a standard account
+// learns that the printer needs setting up again, and its queue and prints
+// stay at sign-out.
+func TestAQueueFromBeforeTheHoldDefaultIsSetUpAgain(t *testing.T) {
+	f, sock := startCUPSD(t)
+	delete(f.admins, "clara")
+	f.queues["NeoPBX_Fax"] = map[string]string{"device-uri": "ipp://fax:" + testSecret + "@127.0.0.1:23456/ipp/print", "printer-info": "NeoPBX Fax", "requesting-user-name-allowed": "clara"}
+	c := &Control{Setup: &CUPS{Socket: sock, IsAdmin: func(string) bool { return false }},
+		Reg: Registration{User: "clara", Port: 23456, Secret: testSecret, Queue: "NeoPBX_Fax"}, Manage: true}
+	if st := c.Apply(true, false); st.State != StateSetUpAgain {
+		t.Fatalf("a standard account: %+v", st)
+	}
+	f.jobs = map[string][]int32{"NeoPBX_Fax": {1796900000}}
+	if st := c.Leave(false); st.State != StateKept || f.queues["NeoPBX_Fax"] == nil {
+		t.Fatalf("sign-out with a print waiting: %+v", st)
+	}
+	f.jobs = nil
+	f.admins["clara"] = true
+	c.Setup = adminsOf(f, sock)
+	if st := c.Apply(true, false); st.State != StateReady || f.queues["NeoPBX_Fax"]["job-hold-until-default"] != "indefinite" {
+		t.Fatalf("an account that manages printers: %+v, %v", st, f.queues["NeoPBX_Fax"])
+	}
+}
+
+// After a program that ended without its cleanup (a crash, a kill), the
+// queue gets a new secret at the next set-up where the account may change
+// it itself (P149a); a standard account's queue keeps its secret.
+func TestAnUncleanEndGivesTheQueueANewSecretWhereTheAccountMay(t *testing.T) {
+	const fresh = "a-new-secret-after-the-unclean-end-0123456789"
+	for _, admin := range []bool{true, false} {
+		f, sock := startCUPSD(t)
+		if !admin {
+			delete(f.admins, "clara")
+		}
+		f.queues["NeoPBX_Fax"] = map[string]string{"device-uri": "ipp://fax:" + testSecret + "@127.0.0.1:23456/ipp/print", "printer-info": "NeoPBX Fax", "requesting-user-name-allowed": "clara", "job-hold-until-default": "indefinite"}
+		var served []string
+		c := &Control{Setup: adminsOf(f, sock), Reg: Registration{User: "clara", Port: 23456, Secret: testSecret, Queue: "NeoPBX_Fax"}, Manage: true,
+			Rotate: true, Fresh: func() string { return fresh }, SetSecret: func(s string) { served = append(served, s) }}
+		if st := c.Apply(true, false); st.State != StateReady {
+			t.Fatalf("admin %v: %+v", admin, st)
+		}
+		uri := f.queues["NeoPBX_Fax"]["device-uri"]
+		if admin != strings.Contains(uri, fresh) || admin != slices.Contains(served, fresh) {
+			t.Fatalf("admin %v: the queue sends to %s, the program serves %v", admin, uri, served)
+		}
+		// Once: the next look keeps the secret
+		served = nil
+		if st := c.Apply(true, false); st.State != StateReady || len(served) != 0 {
+			t.Fatalf("admin %v, next look: %+v, %v", admin, st, served)
+		}
 	}
 }

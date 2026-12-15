@@ -1647,6 +1647,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopFaxStateBusy => '프린터를 설정하는 중';
 
   @override
+  String desktopFaxStateMove(String name) {
+    return '$name은(는) 이전처럼 작동합니다. 업데이트를 마치려면 관리자가 한 번 더 설정합니다.';
+  }
+
+  @override
   String get desktopFaxStateNeedsAdmin => '이 계정은 프린터를 추가할 수 없습니다. 관리자가 한 번 허용할 수 있습니다.';
 
   @override
