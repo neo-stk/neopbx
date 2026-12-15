@@ -3151,6 +3151,30 @@ abstract class AppLocalizations {
   /// **'Keep running in the tray when you close the window'**
   String get desktopKeepInTray;
 
+  /// Product key mobile.desktop.key_alt
+  ///
+  /// In en, this message translates to:
+  /// **'Alt'**
+  String get desktopKeyAlt;
+
+  /// Product key mobile.desktop.key_ctrl
+  ///
+  /// In en, this message translates to:
+  /// **'Ctrl'**
+  String get desktopKeyCtrl;
+
+  /// Product key mobile.desktop.key_shift
+  ///
+  /// In en, this message translates to:
+  /// **'Shift'**
+  String get desktopKeyShift;
+
+  /// Product key mobile.desktop.key_space
+  ///
+  /// In en, this message translates to:
+  /// **'Space'**
+  String get desktopKeySpace;
+
   /// Product key mobile.desktop.link_emergency
   ///
   /// In en, this message translates to:

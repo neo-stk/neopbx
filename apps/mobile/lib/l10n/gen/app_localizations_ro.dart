@@ -1713,6 +1713,18 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopKeepInTray => 'Rămâi activ în zona de notificare când închizi fereastra';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'Spațiu';
+
+  @override
   String get desktopLinkEmergency => 'Acesta este un număr de urgență. Verifică-l înainte să suni.';
 
   @override

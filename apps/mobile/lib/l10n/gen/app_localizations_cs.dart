@@ -1706,6 +1706,18 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopKeepInTray => 'Po zavření okna běžet dál v oznamovací oblasti';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'Mezerník';
+
+  @override
   String get desktopLinkEmergency => 'Toto je tísňové číslo. Před voláním ho zkontrolujte.';
 
   @override

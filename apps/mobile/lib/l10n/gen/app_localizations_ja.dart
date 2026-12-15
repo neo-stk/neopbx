@@ -1692,6 +1692,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopKeepInTray => 'ウィンドウを閉じてもトレイで動作を続ける';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'スペース';
+
+  @override
   String get desktopLinkEmergency => 'これは緊急番号です。発信する前に確認してください。';
 
   @override

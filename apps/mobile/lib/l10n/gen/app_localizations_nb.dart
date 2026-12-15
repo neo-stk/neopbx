@@ -1708,6 +1708,18 @@ class AppLocalizationsNb extends AppLocalizations {
   String get desktopKeepInTray => 'Fortsett å kjøre i systemstatusfeltet når du lukker vinduet';
 
   @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Skift';
+
+  @override
+  String get desktopKeySpace => 'Mellomrom';
+
+  @override
   String get desktopLinkEmergency => 'Dette er et nødnummer. Sjekk det før du ringer.';
 
   @override
