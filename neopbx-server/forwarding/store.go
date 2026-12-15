@@ -1157,18 +1157,6 @@ func updateFeatureCode(ctx context.Context, tx *store.Tx, c FeatureCodeRow, now 
 	if !reCode.MatchString(c.Code) {
 		return ErrFeatureCodeInvalid
 	}
-	// The engine takes an emergency number in any of its forms before any
-	// dial code (#1235), and a number after a code that hides or shows the
-	// caller's number never runs one: such a code would never run, and
-	// dialling it, or it with the digits it takes, would call the
-	// emergency services.
-	plan, err := calling.Plan(ctx, tx)
-	if err != nil {
-		return err
-	}
-	if plan.CodeClash(c.Code, calling.FeatureTakesDigits(c.Feature)) {
-		return ErrFeatureCodeInvalid
-	}
 	all, err := ListFeatureCodes(ctx, tx)
 	if err != nil {
 		return err
@@ -1183,6 +1171,18 @@ func updateFeatureCode(ctx context.Context, tx *store.Tx, c FeatureCodeRow, now 
 		if strings.HasPrefix(o.Code, c.Code) || strings.HasPrefix(c.Code, o.Code) {
 			return ErrFeatureCodeInvalid
 		}
+	}
+	// The engine takes an emergency number in any of its forms before any
+	// dial code (#1235), and a number after a code that hides or shows the
+	// caller's number never runs one: such a code would never run, and
+	// dialling it, or it with the digits it takes, would call the
+	// emergency services.
+	plan, err := calling.Plan(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if plan.CodeClash(c.Code, calling.FeatureTakesDigits(c.Feature)) {
+		return ErrFeatureCodeInvalid
 	}
 	_, err = tx.Exec(ctx, `UPDATE feature_codes SET code = ?, enabled = ?, updated_at = ? WHERE id = ?`,
 		c.Code, boolInt(c.Enabled), store.TimeValue(now), c.ID)
