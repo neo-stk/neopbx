@@ -6486,6 +6486,7 @@
       "fax_settings_title": "Faxnyomtató",
       "fax_setup": "Nyomtató beállítása",
       "fax_state_busy": "A nyomtató beállítása folyamatban",
+      "fax_state_move": "A(z) {name} a korábbiak szerint működik. Egy frissítés befejezéséhez egy rendszergazda még egyszer beállítja.",
       "fax_state_needs_admin": "A fiókod nem adhat hozzá nyomtatót. Egy rendszergazda egyszer engedélyezheti.",
       "fax_state_no_spooler": "Ezen a számítógépen nincs nyomtatási rendszer. A faxnyomtatóhoz telepítsd a CUPS-ot.",
       "fax_state_policy_off": "A rendszergazda kikapcsolta a faxnyomtatót.",

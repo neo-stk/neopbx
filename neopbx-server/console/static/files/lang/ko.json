@@ -6486,6 +6486,7 @@
       "fax_settings_title": "팩스 프린터",
       "fax_setup": "프린터 설정",
       "fax_state_busy": "프린터를 설정하는 중",
+      "fax_state_move": "{name}은(는) 이전처럼 작동합니다. 업데이트를 마치려면 관리자가 한 번 더 설정합니다.",
       "fax_state_needs_admin": "이 계정은 프린터를 추가할 수 없습니다. 관리자가 한 번 허용할 수 있습니다.",
       "fax_state_no_spooler": "이 컴퓨터에는 인쇄 시스템이 없습니다. 팩스 프린터를 쓰려면 CUPS를 설치하세요.",
       "fax_state_policy_off": "관리자가 팩스 프린터를 껐습니다.",

@@ -489,6 +489,7 @@
   "desktopFaxSettingsTitle": "Faxskrivare",
   "desktopFaxSetup": "Konfigurera skrivaren",
   "desktopFaxStateBusy": "Konfigurerar skrivaren",
+  "desktopFaxStateMove": "{name} fungerar som förut. En administratör konfigurerar den en gång till för att slutföra en uppdatering.",
   "desktopFaxStateNeedsAdmin": "Ditt konto får inte lägga till skrivare. En administratör kan tillåta det en gång.",
   "desktopFaxStateNoSpooler": "Den här datorn har inget utskriftssystem. Installera CUPS för att använda faxskrivaren.",
   "desktopFaxStatePolicyOff": "Din administratör har stängt av faxskrivaren.",

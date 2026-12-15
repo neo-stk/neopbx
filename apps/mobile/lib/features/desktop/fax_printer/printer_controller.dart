@@ -381,6 +381,11 @@ class FaxPrinterController extends Notifier<PrinterView> {
     if (before != _status.state && const {'stuck', 'needs-admin', 'no-spooler', 'failed'}.contains(_status.state)) {
       _notice = (reason: _status.state, max: null);
     }
+    // The printer from before waits for the administrator's move (P140b): said once, ever; after that
+    // Settings has the row and its action
+    if (_status.state == 'ready' && _status.move && !admin && await _tellMoveOnce()) {
+      _notice = (reason: 'move', max: null);
+    }
     if (!want && (_status.state == 'off' || _status.state == 'kept')) {
       _removed = _status.state == 'off';
       _draining = _status;
@@ -426,6 +431,20 @@ class FaxPrinterController extends Notifier<PrinterView> {
     _queue = PrintoutQueue();
     unawaited(_events?.cancel());
     await link.stop();
+  }
+
+  static const _moveAskedKey = 'desktop.fax_printer.move_asked';
+
+  /// True the first time only.
+  Future<bool> _tellMoveOnce() async {
+    final prefs = ref.read(preferencesProvider);
+    try {
+      if (await prefs.getString(_moveAskedKey) != null) return false;
+      await prefs.setString(_moveAskedKey, '1');
+      return true;
+    } on Object {
+      return false;
+    }
   }
 
   Future<void> setup() {

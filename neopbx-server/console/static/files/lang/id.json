@@ -6486,6 +6486,7 @@
       "fax_settings_title": "Printer faks",
       "fax_setup": "Siapkan printer",
       "fax_state_busy": "Menyiapkan printer",
+      "fax_state_move": "{name} berfungsi seperti sebelumnya. Administrator menyiapkannya sekali lagi untuk menyelesaikan pembaruan.",
       "fax_state_needs_admin": "Akun Anda tidak boleh menambahkan printer. Administrator dapat mengizinkannya sekali.",
       "fax_state_no_spooler": "Komputer ini tidak punya sistem cetak. Pasang CUPS untuk memakai printer faks.",
       "fax_state_policy_off": "Administrator Anda mematikan printer faks.",

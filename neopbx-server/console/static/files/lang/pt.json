@@ -6486,6 +6486,7 @@
       "fax_settings_title": "Impressora de fax",
       "fax_setup": "Configurar a impressora",
       "fax_state_busy": "A configurar a impressora",
+      "fax_state_move": "{name} funciona como antes. Um administrador configura-a mais uma vez para concluir uma atualização.",
       "fax_state_needs_admin": "A sua conta não pode adicionar impressoras. Um administrador pode permiti-lo uma vez.",
       "fax_state_no_spooler": "Este computador não tem sistema de impressão. Instale o CUPS para usar a impressora de fax.",
       "fax_state_policy_off": "O seu administrador desativou a impressora de fax.",

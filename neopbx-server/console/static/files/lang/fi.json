@@ -6486,6 +6486,7 @@
       "fax_settings_title": "Faksitulostin",
       "fax_setup": "Ota tulostin käyttöön",
       "fax_state_busy": "Tulostinta otetaan käyttöön",
+      "fax_state_move": "{name} toimii kuten ennenkin. Järjestelmänvalvoja määrittää sen vielä kerran päivityksen viimeistelemiseksi.",
       "fax_state_needs_admin": "Tilisi ei saa lisätä tulostimia. Ylläpitäjä voi sallia sen kerran.",
       "fax_state_no_spooler": "Tässä tietokoneessa ei ole tulostusjärjestelmää. Asenna CUPS käyttääksesi faksitulostinta.",
       "fax_state_policy_off": "Ylläpitäjä on poistanut faksitulostimen käytöstä.",

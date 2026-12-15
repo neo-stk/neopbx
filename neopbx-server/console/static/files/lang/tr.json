@@ -6486,6 +6486,7 @@
       "fax_settings_title": "Faks yazıcısı",
       "fax_setup": "Yazıcıyı kur",
       "fax_state_busy": "Yazıcı kuruluyor",
+      "fax_state_move": "{name} eskisi gibi çalışıyor. Bir güncellemeyi tamamlamak için bir yönetici onu bir kez daha kurar.",
       "fax_state_needs_admin": "Hesabın yazıcı ekleyemez. Bir yönetici buna bir kez izin verebilir.",
       "fax_state_no_spooler": "Bu bilgisayarda yazdırma sistemi yok. Faks yazıcısını kullanmak için CUPS kur.",
       "fax_state_policy_off": "Yöneticin faks yazıcısını kapattı.",

@@ -1647,6 +1647,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopFaxStateBusy => 'プリンターを設定しています';
 
   @override
+  String desktopFaxStateMove(String name) {
+    return '$name はこれまでどおり動作します。更新を完了するため、管理者がもう一度設定します。';
+  }
+
+  @override
   String get desktopFaxStateNeedsAdmin => 'このアカウントはプリンターを追加できません。管理者が一度許可できます。';
 
   @override

@@ -6486,6 +6486,7 @@
       "fax_settings_title": "Faxová tiskárna",
       "fax_setup": "Nastavit tiskárnu",
       "fax_state_busy": "Nastavuje se tiskárna",
+      "fax_state_move": "{name} funguje jako dřív. Správce ho jednou znovu nastaví, aby dokončil aktualizaci.",
       "fax_state_needs_admin": "Váš účet nesmí přidávat tiskárny. Správce to může jednou povolit.",
       "fax_state_no_spooler": "Tento počítač nemá tiskový systém. Nainstalujte CUPS, abyste mohli používat faxovou tiskárnu.",
       "fax_state_policy_off": "Správce faxovou tiskárnu vypnul.",
