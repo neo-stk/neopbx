@@ -341,6 +341,10 @@ type Call struct {
 	listen      *faxListen
 	fax         bool
 	refusalTone bool
+	// byService is set when a voice menu, a call flow or a queue answered
+	// the caller (AnswerAsService): only such a caller hears why GiveUp
+	// ends the call.
+	byService bool
 	// faxCall is what the fax call is and how far it got, nil for a call
 	// that is no fax (faxprogress.go).
 	faxCall *FaxCall
@@ -443,6 +447,9 @@ func (c *Call) setCaller(dev Device, from Extension) {
 // routeNumber places a call of a device to a dialled number: an internal
 // number, an emergency number or an outside number, as Decide says.
 func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string, anonymous bool) {
+	// The caller dials on their own now (a voicemail call-back from the
+	// menu): no menu, flow or queue answered this call for them.
+	c.byService = false
 	if e.isHelpLine(number) {
 		c.markHelpLine()
 	} else {
@@ -810,6 +817,21 @@ func (c *Call) StartRecording(leg *Leg, req asterisk.RecordRequest) error {
 	return err
 }
 
+// AnswerAsService answers the caller for a voice menu, a call flow or a
+// queue. A caller it answered, whom nobody then takes, hears why GiveUp
+// ends the call (#1484). A caller who was up already (a person's own
+// click to call, a queue callback, a dial-out) is not marked.
+func (c *Call) AnswerAsService() error {
+	up := c.caller.State == LegUp
+	if err := c.Answer(); err != nil {
+		return err
+	}
+	if !up {
+		c.byService = true
+	}
+	return nil
+}
+
 // Answer answers the caller's channel if it is not up yet.
 func (c *Call) Answer() error {
 	if c.caller.State == LegUp {
@@ -936,7 +958,31 @@ func (c *Call) GiveUp(outcome Outcome, cause asterisk.Cause) {
 			return
 		}
 	}
+	if c.giveUpWithTone(outcome) {
+		c.refusalTone = true
+		c.Enter(&refusalTone{outcome: outcome, cause: cause})
+		return
+	}
 	c.End(outcome, EndedBySystem, cause)
+}
+
+// giveUpWithTone reports whether a call that GiveUp ends hears why first:
+// a caller whose channel a voice menu, a call flow or a queue answered
+// (AnswerAsService), whom nobody took and nobody told why. Nobody else
+// does: a person's own click to call, a queue callback, a voicemail
+// call-back or a meeting's dial-out ends as before. An answered call that ends in
+// silence tells the caller nothing, because their network plays no tone
+// for it (#1484). They hear the same as a caller of a listening line:
+// that the person or nobody is available, or the busy or congestion tone.
+func (c *Call) giveUpWithTone(outcome Outcome) bool {
+	if !c.byService || c.refusalTone || c.saidWhy || c.fax || !c.rec.AnsweredAt.IsZero() || !refusalSounds(outcome) {
+		return false
+	}
+	if c.caller == nil || c.caller.Gone || c.caller.left || c.caller.State != LegUp {
+		return false
+	}
+	_, refusing := c.app.(*refusalTone)
+	return !refusing
 }
 
 // PickedUp reports whether a call pickup took this call while it rang.

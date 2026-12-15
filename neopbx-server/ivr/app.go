@@ -134,7 +134,7 @@ func (a *menuApp) Enter(c *engine.Call) {
 		c.SendTo(other)
 		return
 	}
-	if err := c.Answer(); err != nil {
+	if err := c.AnswerAsService(); err != nil {
 		c.End(engine.OutcomeFailed, engine.EndedBySystem, asterisk.CauseFailure)
 		return
 	}
