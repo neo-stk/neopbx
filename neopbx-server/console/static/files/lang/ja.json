@@ -497,7 +497,7 @@
     "fax_upload_too_large": "ファイルが大きすぎてファクスで送れません。",
     "fax_upload_too_many_pages": "ページ数が多すぎるか、ページが大きすぎるため、ファクスで送れません。",
     "fax_upload_unsupported": "PDF か画像（PNG、JPEG、GIF、WebP、BMP、TIFF）を送ってください。",
-    "feature_code_invalid": "ダイヤルコードは * か # で始まる 2 から 8 文字で、ほかのコードの先頭と重なってはいけません。",
+    "feature_code_invalid": "ダイヤルコードは * か # で始まる 2 から 8 文字で、ほかのコードの先頭と重なってはいけません。 緊急番号にすることも、番号を非通知にするコードで始めることもできません。",
     "feature_code_not_found": "このダイヤルコードはありません。",
     "feature_code_taken": "このダイヤルコードはほかの機能が使っています。",
     "field_required": "必須項目がありません。",

@@ -497,7 +497,7 @@
     "fax_upload_too_large": "Filen er for stor til at sende som fax.",
     "fax_upload_too_many_pages": "Filen har for mange sider, eller en for stor side, til at sende som fax.",
     "fax_upload_unsupported": "Send en pdf eller et billede: PNG, JPEG, GIF, WebP, BMP eller TIFF.",
-    "feature_code_invalid": "En opkaldskode starter med * eller #, har 2 til 8 tegn og må ikke være starten på en anden kode.",
+    "feature_code_invalid": "En opkaldskode starter med * eller #, har 2 til 8 tegn og må ikke være starten på en anden kode. Den må ikke være et nødnummer eller begynde med koden, der skjuler dit nummer.",
     "feature_code_not_found": "Denne opkaldskode findes ikke.",
     "feature_code_taken": "En anden funktion bruger allerede denne opkaldskode.",
     "field_required": "Et obligatorisk felt mangler.",

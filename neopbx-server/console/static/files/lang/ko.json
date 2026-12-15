@@ -497,7 +497,7 @@
     "fax_upload_too_large": "파일이 너무 커서 팩스로 보낼 수 없습니다.",
     "fax_upload_too_many_pages": "페이지가 너무 많거나 너무 큰 페이지가 있어 팩스로 보낼 수 없습니다.",
     "fax_upload_unsupported": "PDF나 이미지를 보내세요: PNG, JPEG, GIF, WebP, BMP 또는 TIFF.",
-    "feature_code_invalid": "다이얼 코드는 * 또는 #로 시작하는 2~8자이며, 다른 코드의 앞부분과 겹치면 안 됩니다.",
+    "feature_code_invalid": "다이얼 코드는 * 또는 #로 시작하는 2~8자이며, 다른 코드의 앞부분과 겹치면 안 됩니다. 긴급 번호이거나 번호를 숨기는 코드로 시작할 수 없습니다.",
     "feature_code_not_found": "이 다이얼 코드가 없습니다.",
     "feature_code_taken": "다른 기능이 이미 이 다이얼 코드를 씁니다.",
     "field_required": "필수 항목이 비어 있습니다.",

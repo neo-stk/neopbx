@@ -497,7 +497,7 @@
     "fax_upload_too_large": "Il file è troppo grande per essere inviato come fax.",
     "fax_upload_too_many_pages": "Il file ha troppe pagine, o una pagina troppo grande, per essere inviato come fax.",
     "fax_upload_unsupported": "Invia un PDF o un'immagine: PNG, JPEG, GIF, WebP, BMP o TIFF.",
-    "feature_code_invalid": "Un codice di selezione inizia con * o #, ha da 2 a 8 caratteri e non deve iniziare un altro codice.",
+    "feature_code_invalid": "Un codice di selezione inizia con * o #, ha da 2 a 8 caratteri e non deve iniziare un altro codice. Non può essere un numero di emergenza né iniziare con il codice che nasconde il tuo numero.",
     "feature_code_not_found": "Questo codice di selezione non esiste.",
     "feature_code_taken": "Un'altra funzione usa già questo codice di selezione.",
     "field_required": "Manca un campo obbligatorio.",

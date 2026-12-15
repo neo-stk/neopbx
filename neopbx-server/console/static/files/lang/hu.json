@@ -497,7 +497,7 @@
     "fax_upload_too_large": "A fájl túl nagy ahhoz, hogy faxként menjen el.",
     "fax_upload_too_many_pages": "A fájlnak túl sok oldala vagy túl nagy oldala van ahhoz, hogy faxként menjen el.",
     "fax_upload_unsupported": "Küldj PDF-et vagy képet: PNG, JPEG, GIF, WebP, BMP vagy TIFF.",
-    "feature_code_invalid": "A tárcsázási kód * vagy # jellel kezdődik, 2–8 karakteres, és nem lehet egy másik kód eleje.",
+    "feature_code_invalid": "A tárcsázási kód * vagy # jellel kezdődik, 2–8 karakteres, és nem lehet egy másik kód eleje. Nem lehet segélyhívószám, és nem kezdődhet a számod elrejtő kóddal.",
     "feature_code_not_found": "Ez a tárcsázási kód nem létezik.",
     "feature_code_taken": "Ezt a tárcsázási kódot már egy másik funkció használja.",
     "field_required": "Hiányzik egy kötelező mező.",

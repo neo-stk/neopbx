@@ -497,7 +497,7 @@
     "fax_upload_too_large": "Die Datei ist zu groß, um sie als Fax zu senden.",
     "fax_upload_too_many_pages": "Die Datei hat zu viele Seiten oder eine zu große Seite, um sie als Fax zu senden.",
     "fax_upload_unsupported": "Sende ein PDF oder ein Bild: PNG, JPEG, GIF, WebP, BMP oder TIFF.",
-    "feature_code_invalid": "Ein Wählcode beginnt mit * oder #, hat 2 bis 8 Zeichen und darf keinen anderen Code einleiten.",
+    "feature_code_invalid": "Ein Wählcode beginnt mit * oder #, hat 2 bis 8 Zeichen und darf keinen anderen Code einleiten. Er darf keine Notrufnummer sein und nicht mit dem Code beginnen, der deine Nummer unterdrückt.",
     "feature_code_not_found": "Diesen Wählcode gibt es nicht.",
     "feature_code_taken": "Eine andere Funktion nutzt diesen Wählcode schon.",
     "field_required": "Ein Pflichtfeld fehlt.",

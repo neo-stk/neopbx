@@ -497,7 +497,7 @@
     "fax_upload_too_large": "Soubor je příliš velký na odeslání faxem.",
     "fax_upload_too_many_pages": "Soubor má příliš mnoho stran nebo příliš velkou stranu na odeslání faxem.",
     "fax_upload_unsupported": "Pošli PDF nebo obrázek: PNG, JPEG, GIF, WebP, BMP nebo TIFF.",
-    "feature_code_invalid": "Volací kód začíná * nebo #, má 2 až 8 znaků a nesmí být začátkem jiného kódu.",
+    "feature_code_invalid": "Volací kód začíná * nebo #, má 2 až 8 znaků a nesmí být začátkem jiného kódu. Nesmí to být tísňové číslo ani začínat kódem, který skrývá vaše číslo.",
     "feature_code_not_found": "Tento volací kód neexistuje.",
     "feature_code_taken": "Tento volací kód už používá jiná funkce.",
     "field_required": "Chybí povinné pole.",

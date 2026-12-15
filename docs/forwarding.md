@@ -153,7 +153,9 @@ Parking and hot desking resolve their codes in the engine's directory instead of
 A status code answers, plays a short tone (1400 Hz) and hangs up; the call is journalled with the
 outcome `feature`. An admin changes a code or switches it off (`PATCH /api/feature-codes/{id}`,
 server.config); a code starts with `*` or `#`, has 2 to 8 characters, and no code may start
-another one.
+another one. A code is never an emergency number of the server's country in any of its forms
+(`*31#112`, for instance) nor starts with the prefix that hides the caller's number (`#31#`): the
+engine reads those first, so such a code would never run (`feature_code_invalid`).
 
 ## The API
 

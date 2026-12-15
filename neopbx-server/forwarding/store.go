@@ -1093,7 +1093,9 @@ func GetFeatureCode(ctx context.Context, q store.Querier, id int64) (FeatureCode
 
 // UpdateFeatureCode changes a code or switches it on or off. A code
 // starts with * or # and has 2 to 8 characters; no two features share one,
-// and no code starts another (*3 would hide *30).
+// no code starts another (*3 would hide *30), and none is an emergency
+// number of the server's country or starts with its prefix that hides the
+// caller's number.
 func (s *Store) UpdateFeatureCode(ctx context.Context, tx *store.Tx, c FeatureCodeRow) error {
 	return updateFeatureCode(ctx, tx, c, s.now())
 }
@@ -1130,6 +1132,20 @@ func SetFeatureCodeOf(ctx context.Context, tx *store.Tx, feature, code string, n
 
 func updateFeatureCode(ctx context.Context, tx *store.Tx, c FeatureCodeRow, now time.Time) error {
 	if !reCode.MatchString(c.Code) {
+		return ErrFeatureCodeInvalid
+	}
+	// The engine takes an emergency number in any of its forms before any
+	// dial code (#1235), and a number after the prefix that hides the
+	// caller's number never runs one: such a code would never run, and
+	// dialling it would call the emergency services.
+	plan, err := calling.Plan(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if _, emergency := plan.Emergency(c.Code); emergency {
+		return ErrFeatureCodeInvalid
+	}
+	if _, hidden := plan.StripAnonymous(c.Code); hidden {
 		return ErrFeatureCodeInvalid
 	}
 	all, err := ListFeatureCodes(ctx, tx)
