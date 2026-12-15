@@ -830,8 +830,9 @@ test('macOS: an app moved to the Bin keeps its printer at the next start, and ta
 		await expect.poll(async () => !!(await agent()), { timeout: 30_000 }).toBe(true);
 		expect(printers()).toContain(`device for ${queue}:`);
 		expect(startsAtSignIn()).toBe(true);
-		// Missing at every start for 14 days: the next start takes the printer out
-		fs.writeFileSync(missing, new Date(Date.now() - 15 * 24 * 3600_000).toISOString().replace(/\.\d{3}Z$/, 'Z'));
+		// Starts found it missing on 13 days before: the next start, the 14th day, takes the printer out
+		const days = Array.from({ length: 13 }, (_, i) => new Date(Date.now() - (i + 1) * 24 * 3600_000).toLocaleDateString('en-CA'));
+		fs.writeFileSync(missing, days.join('\n') + '\n');
 		execFileSync('launchctl', ['kickstart', '-k', `gui/${process.getuid!()}/org.neopbx.fax-printer`]);
 		await expect.poll(() => printers().includes(`device for ${queue}:`), { timeout: 120_000 }).toBe(false);
 		await expect.poll(startsAtSignIn, { timeout: 30_000 }).toBe(false);

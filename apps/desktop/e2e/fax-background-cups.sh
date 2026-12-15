@@ -311,6 +311,38 @@ for _ in $(seq 1 60); do [ "$(api /printouts | jq length)" = 1 ] && break; sleep
 kill "$follower"
 page=$(api /printouts | jq -r '.[0].id')
 curl -sf -X DELETE -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/printouts/$page" >/dev/null
+# A queue made before every print was held by default (P149a): the account, which may not change its
+# queue, learns that it needs setting up again; the set-up step gives it the default
+sudo lpadmin -p "$queue" -o job-hold-until-default=no-hold
+[ "$(signed_in_app)" = set-up-again ] || fail "a queue without the hold default is not set up again"
+printf '%s\n' "$secret" | sudo env PKEXEC_UID="$(id -u "$u")" "$prog" cups-setup add --dir "$dir" >/dev/null
+[ "$(signed_in_app)" = ready ] || fail "not ready after the set-up step gave the queue its default"
+sudo -u "$u" lp -d "$queue" /tmp/neopbx-fax-background.txt </dev/null >/dev/null
+for _ in $(seq 1 10); do [ "$(held)" = 1 ] && break; sleep 0.5; done
+[ "$(held)" = 1 ] || fail "the queue does not hold prints after the set-up step"
+cancel -a "$queue" 2>/dev/null || sudo cancel -a "$queue"
+# The program ends (a sign-out, an update) while a released print of many pages is on its way: it holds
+# that print before it goes, and another account on the free port gets nothing
+python3 -c 'print("\f".join("Page %d of a long fax\n" % (i + 1) + "line\n" * 40 for i in range(40)))' >/tmp/neopbx-fax-long.txt
+chmod 644 /tmp/neopbx-fax-long.txt
+signed_in_app >/dev/null
+curl -sN -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/events" >/dev/null &
+follower=$!
+sudo -u "$u" lp -d "$queue" /tmp/neopbx-fax-long.txt </dev/null >/dev/null
+on_its_way() { lpstat -o "$queue" 2>/dev/null | grep -q . && [ "$(held)" = 0 ]; }
+for _ in $(seq 1 100); do on_its_way && break; sleep 0.05; done
+on_its_way || fail "the long print was not released"
+queue_port=$port
+squat "$queue_port"
+sudo kill -TERM "$pid"
+for _ in $(seq 1 50); do sudo kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
+kill "$follower" 2>/dev/null || true
+sleep 10
+got_nothing "a print on its way when the program ended"
+[ "$(held)" = 1 ] || fail "the print on its way was not held when the program ended: $(lpstat -l -o "$queue")"
+unsquat
+cancel -a "$queue" 2>/dev/null || sudo cancel -a "$queue"
+start_program
 # Off: the entry goes and the program ends
 as "$prog" background off --dir "$dir" >/dev/null || fail "background off failed"
 sudo test -f "$entry" && fail "the autostart entry stayed"
