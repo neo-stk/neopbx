@@ -34,6 +34,15 @@ func CheckInternalNumber(ctx context.Context, q store.Querier, number string, de
 		// Dialling a help line must reach the help line (decision P86).
 		return ErrNumberInvalid
 	}
+	// Nor may it read as one behind an outside line of a rule for those
+	// who can dial it (P153).
+	nr, err := newNumberReader(ctx, q, plan, nil)
+	if err != nil {
+		return err
+	}
+	if _, emergency := nr.emergency(number, departmentID); emergency {
+		return ErrNumberEmergency
+	}
 	multi, err := access.MultiCompany(ctx, q)
 	if err != nil {
 		return err
@@ -257,11 +266,15 @@ func FreeNumbers(ctx context.Context, q store.Querier, departmentID int64, n int
 	if err != nil {
 		return nil, err
 	}
+	nr, err := newNumberReader(ctx, q, plan, nil)
+	if err != nil {
+		return nil, err
+	}
 	out := []string{}
 	for i := lo; i <= hi && len(out) < n; i++ {
 		s := fmt.Sprintf("%0*d", len(start), i)
 		_, help := plan.HelpLine(s)
-		if _, emergency := plan.Emergency(s); taken[s] || emergency || help || strings.HasPrefix(s, "0") {
+		if _, emergency := nr.emergency(s, departmentID); taken[s] || emergency || help || strings.HasPrefix(s, "0") {
 			continue
 		}
 		out = append(out, s)

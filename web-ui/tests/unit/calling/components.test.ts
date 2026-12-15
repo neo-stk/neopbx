@@ -272,6 +272,25 @@ describe('EmergencyTab', () => {
 		expect(screen.queryByText(/No line is chosen/)).toBeNull();
 	});
 
+	test('an internal number that calls the emergency services is named', async () => {
+		serve(
+			at('GET', '/api/emergency', () => ({
+				...emergency,
+				data: {
+					...emergency.data,
+					number_clashes: [{ number: '9112', kind: 'extension', department_id: '1', emergency: '112' }]
+				}
+			})),
+			at('GET', '/api/destinations', () => destinations)
+		);
+		render(EmergencyTab, { trunks, departments: [] });
+		expect(
+			await screen.findByText(
+				'Dialling 9112 calls the emergency services (112), so nobody reaches what has this number. Give it another number.'
+			)
+		).toBeInTheDocument();
+	});
+
 	test('without a chosen line it says the calls go out on whichever line is on', async () => {
 		const on = trunks.map((x) => ({ ...x, enabled: true, outbound: true }));
 		serve(

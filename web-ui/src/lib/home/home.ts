@@ -271,6 +271,15 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				actionLabel: t('home.att_mail_action')
 			};
 		}
+		case 'number_emergency':
+			return {
+				title: tn('home.att_number_emergency_title_one', 'home.att_number_emergency_title_other', item.count),
+				detail: t('home.att_number_emergency_detail', {
+					number: d.number ?? '',
+					emergency: d.emergency ?? ''
+				}),
+				actionLabel: t('home.att_emergency_action')
+			};
 		case 'rtp_blocked_port':
 			return {
 				title: t('home.att_rtp_blocked_title'),

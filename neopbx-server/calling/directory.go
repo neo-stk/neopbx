@@ -590,7 +590,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		}
 		ad := astconf.Device{
 			ID: id, Extension: x.Number, DisplayName: x.Name, Password: password, Transport: astconf.Transport(d.Transport),
-			Codecs: []string{"g722", "alaw", "ulaw"},
+			Codecs: []string{"g722", "alaw", "ulaw"}, Company: idText(x.DepartmentID),
 		}
 		if d.loginChange != "" {
 			if snap.model.logins == nil {
@@ -661,8 +661,16 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		r.Outbound = append(r.Outbound, er)
 	}
 	// The failsafe reads emergency numbers after the same outside-line
-	// digits as the engine (P152)
-	snap.model.emergency.OutsideLines = engine.OutsideLines(r.Outbound)
+	// digits as the engine, a company's own rules for its devices only
+	// (P152, P153)
+	snap.model.emergency.OutsideLines = engine.OutsideLines(r.Outbound, "")
+	snap.model.emergency.CompanyLines = nil
+	for _, d := range engine.OutsideLineDepartments(r.Outbound) {
+		if snap.model.emergency.CompanyLines == nil {
+			snap.model.emergency.CompanyLines = map[string][]numbering.OutsideLine{}
+		}
+		snap.model.emergency.CompanyLines[d] = engine.OutsideLines(r.Outbound, d)
+	}
 	blocks, _, err := ListBlockedNumbers(ctx, q, all, 1000000, 0)
 	if err != nil {
 		return nil, err

@@ -110,7 +110,7 @@ func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		// after an anonymous prefix, and after the digits an outbound rule
 		// takes off (an outside-line 9, P152); the whole dialled string is
 		// matched, as the failsafe matches it.
-		if n, ok := r.Plan.EmergencyVia(dialled, OutsideLines(r.Outbound)); ok {
+		if n, ok := r.Plan.EmergencyVia(dialled, OutsideLines(r.Outbound, u.DepartmentID)); ok {
 			return emergencyDecision(r, u, dev, d, n), nil
 		}
 	}

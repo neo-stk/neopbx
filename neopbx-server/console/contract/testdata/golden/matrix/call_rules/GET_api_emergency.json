@@ -105,6 +105,7 @@
         "trunk_id": "<id>"
        }
       ],
+      "number_clashes": [],
       "numbers": [
        "110",
        "112"
@@ -174,6 +175,7 @@
       "callers_total": 0,
       "country": "DE",
       "departments": [],
+      "number_clashes": [],
       "numbers": [
        "110",
        "112"

@@ -258,11 +258,33 @@ they may be an emergency number, and keep them for when the server cannot be rea
 lines and caller IDs behind the numbers stay behind route.view (`GET /api/emergency`).
 
 An outbound rule that takes digits off the front of what people dial (an outside-line 9) makes
-each of these forms after those digits an emergency number too: with a rule that takes a 9 off,
-`9112`, `90112` and `9+49112` are emergency calls to 112, whatever the rule's department,
-extensions or lengths. The emergency reading comes before every rule, block and barring, so no
-rule turns such a number into an ordinary call (`numbering.Plan.EmergencyVia`). The failsafe takes
-the same forms (`engine.OutsideLines`, `numbering.Plan.EmergencyFormsVia`).
+each of these forms after those digits an emergency number too, for the callers the rule applies
+to: a rule without a department for everyone, a department's rule for that department's callers.
+With a rule that takes a 9 off, `9112`, `90112`, `9+49112` and `#31#9112` are emergency calls to
+112, whatever the rule's extensions or lengths and whatever it would put before the rest (an area
+code, a carrier code). A rule that takes off more digits than its prefix names reads every digit
+there: with a rule that takes two digits off, `12112` is 112. The emergency reading comes before
+every rule, block and barring, so no rule turns such a number into an ordinary call
+(`numbering.Plan.EmergencyVia`, `engine.OutsideLines`).
+
+The failsafe takes the same forms (`numbering.Plan.EmergencyFormsVia`). It writes the digits a
+rule takes off without naming them as a pattern (`_XX112`), so its dialplan does not grow with
+them. A department with rules of its own gets a failsafe context of its own
+(`neopbx-failsafe-devices-<department>`): its devices name it on their endpoint
+(`NPBX_FAILSAFE_CONTEXT`), and the dispatch context `neopbx-failsafe-dispatch`, where the device
+entry and the engine hand calls over, sends them there. Other devices read the rules for everyone
+only.
+
+No internal number may read as an emergency number for those who can dial it: in multi-company
+mode a company's callers through the rules for everyone and the company's own, else every caller
+through every rule. An extension, group, queue or any other internal number is refused with
+`number_emergency`; a dial code that reads as one for any caller with `feature_code_invalid`. A rule
+that would make existing internal numbers read as emergency numbers is refused with
+`rule_numbers_emergency`, and a change of country with `country_numbers_taken`; both name the
+numbers. The list of free numbers and the number space leave such numbers out. A server that
+already holds one (saved before the check) starts as usual and the emergency number wins:
+`GET /api/emergency` lists it in `number_clashes`, the Emergency calls page names it, and Admin Home
+shows the attention item `number_emergency`.
 
 Only these whole forms match, and a number with any other character is no emergency number
 (`112,1`, `11x2`). `1120`, `112112`, `+491120`, `+4930112`, `049112` (which reads as a national

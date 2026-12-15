@@ -711,7 +711,21 @@ func (h *handlers) getEmergency(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "emergency plan", err)
 		return
 	}
-	kit.OK(w, r, emergencyAnswer{EmergencySettings: e, EmergencyPlanAnswer: plan.Answer, CallersTotal: plan.CallersTotal})
+	// Internal numbers that call the emergency services, in the
+	// departments the person sees (P153)
+	all, err := calling.NumberClashes(r.Context(), h.d.Store)
+	if err != nil {
+		routeutil.Internal(w, r, "number clashes", err)
+		return
+	}
+	clashes := []calling.NumberClash{}
+	for _, c := range all {
+		if scope.Contains(c.DepartmentID) {
+			clashes = append(clashes, c)
+		}
+	}
+	kit.OK(w, r, emergencyAnswer{EmergencySettings: e, EmergencyPlanAnswer: plan.Answer, CallersTotal: plan.CallersTotal,
+		NumberClashes: clashes})
 }
 
 // emergencyNumbers is what every signed-in person learns of the server's
@@ -753,6 +767,9 @@ type emergencyAnswer struct {
 	calling.EmergencySettings
 	lines.EmergencyPlanAnswer
 	CallersTotal int `json:"callers_total"`
+	// NumberClashes are internal numbers that call the emergency services
+	// when dialled, so nobody reaches what they belong to.
+	NumberClashes []calling.NumberClash `json:"number_clashes"`
 }
 
 // emergencyPlanned is lines.Plan's answer for one person, with the number

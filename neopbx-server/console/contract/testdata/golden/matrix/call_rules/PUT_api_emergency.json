@@ -107,6 +107,7 @@
         "trunk_id": "<id>"
        }
       ],
+      "number_clashes": [],
       "numbers": [
        "110",
        "112"

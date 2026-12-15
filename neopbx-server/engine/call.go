@@ -434,7 +434,7 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 	code := e.pickupCode(pctx)
 	// An emergency number is never a pickup, also when it starts like the
 	// code ("#31#112" and a code "#3").
-	pickup := code != "" && strings.HasPrefix(ch.Dialplan.Extension, code) && !e.emergencyNumber(pctx, ch.Dialplan.Extension)
+	pickup := code != "" && strings.HasPrefix(ch.Dialplan.Extension, code) && !e.emergencyNumber(pctx, ch.Dialplan.Extension, from.DepartmentID)
 	pcancel()
 	if pickup {
 		e.pickup(c, from, ch.Dialplan.Extension, strings.TrimPrefix(ch.Dialplan.Extension, code))
@@ -564,7 +564,7 @@ func (c *Call) toFailsafe(number string, why error) {
 	c.Logger().Warn("no data to route with, the failsafe takes the call", "number", c.e.loggable(number), "err", why)
 	ch := c.caller.Channel
 	err := c.Do("continue in the failsafe", func(ctx context.Context, p asterisk.Port) error {
-		return p.Continue(ctx, ch, asterisk.DialplanTarget{Context: astconf.FailsafeDeviceContext, Extension: number, Priority: 1})
+		return p.Continue(ctx, ch, asterisk.DialplanTarget{Context: astconf.FailsafeDispatchContext, Extension: number, Priority: 1})
 	})
 	if err != nil {
 		c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)

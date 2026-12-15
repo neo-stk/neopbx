@@ -13,9 +13,11 @@
 // ARI application and user are both "neopbx".
 package astconf
 
-import "github.com/neodeskapp/neopbx/neopbx-server/numbering"
+import (
+	"net/netip"
 
-import "net/netip"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+)
 
 // Names shared with the call engine and the tests (decision P8).
 const (
@@ -50,6 +52,15 @@ const (
 	MessageContext = "neopbx-messages"
 	// FailsafeDeviceContext takes calls from devices when Stasis fails.
 	FailsafeDeviceContext = "neopbx-failsafe-devices"
+	// FailsafeDispatchContext sends a device's call on to its company's
+	// failsafe context (FailsafeCompanyContext, named in the endpoint's
+	// FailsafeContextVar) or else to FailsafeDeviceContext: the engine
+	// hands calls over here, and so do the device entry and a device that
+	// may call emergency numbers only.
+	FailsafeDispatchContext = "neopbx-failsafe-dispatch"
+	// FailsafeContextVar names a device's company failsafe context, set on
+	// its endpoint when the company has outside lines of its own.
+	FailsafeContextVar = "NPBX_FAILSAFE_CONTEXT"
 	// FailsafeEmergencyContext sends emergency calls to the emergency trunk.
 	FailsafeEmergencyContext = "neopbx-failsafe-emergency"
 	// FailsafeInboundContext rings the fallback destination for inbound
@@ -395,6 +406,10 @@ type Device struct {
 	// (TLS required, but it registers over UDP) gets this instead of being
 	// left out, so it can always reach the emergency services.
 	EmergencyOnly bool
+	// Company is the id of the department the device's extension belongs
+	// to; with outside lines of its own (Emergency.CompanyLines) the
+	// failsafe reads emergency numbers through them for this device.
+	Company string
 	// WebRTC turns on everything a browser needs: ICE, DTLS-SRTP, AVPF
 	// and RTCP multiplexing.
 	WebRTC bool
@@ -546,11 +561,25 @@ type Emergency struct {
 	// plans ("0112", "+49112" and the rest of numbering.Plan.EmergencyForms
 	// for Germany).
 	Aliases map[string]string
-	// OutsideLines are the rewrites of the outbound rules that take digits
-	// off (engine.OutsideLines): the countries' forms after each of them
-	// are emergency numbers too ("9112" with an outside-line 9), as the
-	// engine reads them (numbering.Plan.EmergencyFormsVia).
+	// OutsideLines are the rewrites of the outbound rules for every caller
+	// that take digits off (engine.OutsideLines): the countries' forms
+	// after each of them are emergency numbers too ("9112" with an
+	// outside-line 9), as the engine reads them
+	// (numbering.Plan.EmergencyFormsVia). Unnamed digits are written as
+	// patterns, so the dialplan does not grow with them.
 	OutsideLines []numbering.OutsideLine
+	// CompanyLines are, for each company (department) with outbound rules
+	// of its own that take digits off, every outside line its callers read
+	// emergency numbers through: OutsideLines and its own. Its devices
+	// (Device.Company) get a failsafe context of their own; no company's
+	// lines change how another company's dialled digits read.
+	CompanyLines map[string][]numbering.OutsideLine
+}
+
+// FailsafeCompanyContext is the failsafe context of the devices of a
+// company with outside lines of its own (Emergency.CompanyLines).
+func FailsafeCompanyContext(company string) string {
+	return FailsafeDeviceContext + "-" + company
 }
 
 // EmergencyHop is one trunk of an emergency route, with the caller ID

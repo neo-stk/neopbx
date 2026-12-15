@@ -86,11 +86,17 @@ func TestFailsafeEmergencyNumbersComeFromTheCountries(t *testing.T) {
 // every other line.
 func failsafeDevices(t *testing.T, conf string) (map[string]string, []string) {
 	t.Helper()
-	i := strings.Index(conf, "["+FailsafeDeviceContext+"]")
+	return failsafeContext(t, conf, FailsafeDeviceContext)
+}
+
+// failsafeContext is failsafeDevices for any failsafe device context.
+func failsafeContext(t *testing.T, conf, context string) (map[string]string, []string) {
+	t.Helper()
+	i := strings.Index(conf, "["+context+"]")
 	if i < 0 {
-		t.Fatal("no failsafe device context")
+		t.Fatalf("no context %s", context)
 	}
-	sec := conf[i+len(FailsafeDeviceContext)+2:]
+	sec := conf[i+len(context)+2:]
 	if j := strings.Index(sec, "\n["); j >= 0 {
 		sec = sec[:j]
 	}
@@ -354,29 +360,86 @@ func TestAHintWithoutDevicesFollowsTheCustomState(t *testing.T) {
 }
 
 // With outbound rules that take an outside line off, the failsafe takes
-// exactly the strings the engine reads as emergency numbers through them
-// (numbering.Plan.EmergencyVia, P152): its literal extensions are
-// EmergencyFormsVia, each to the same number.
+// the forms the engine reads as emergency numbers through them
+// (numbering.Plan.EmergencyFormsVia, P152): a literal extension for each,
+// and a pattern for the digits a rule takes off without naming them, so
+// the dialplan does not grow with those digits (P153).
 func TestFailsafeTakesTheEmergencyNumbersAfterAnOutsideLine(t *testing.T) {
-	lines := []numbering.OutsideLine{{Strip: "9"}, {Strip: "8"}, {Strip: "99"}}
-	for _, country := range numbering.Countries() {
-		plan, err := numbering.Get(country)
-		if err != nil {
-			t.Fatal(err)
-		}
+	render := func(country string, lines []numbering.OutsideLine) map[string]string {
 		cfg := sampleConfig()
 		cfg.Emergency.Countries = []string{country}
 		cfg.Emergency.Numbers, cfg.Emergency.Aliases = nil, nil
 		cfg.Emergency.OutsideLines = lines
 		lit, _ := failsafeDevices(t, extensionsOf(t, cfg))
-		want := plan.EmergencyFormsVia(lines)
-		if !maps.Equal(lit, want) {
-			t.Errorf("%s: the failsafe takes %d forms, the engine %d", country, len(lit), len(want))
+		return lit
+	}
+	for _, country := range numbering.Countries() {
+		plan, err := numbering.Get(country)
+		if err != nil {
+			t.Fatal(err)
 		}
-		for _, f := range []string{"9112", "990112", "8+" + plan.CountryCode + "112"} {
-			if _, ok := want[f]; !ok {
-				t.Errorf("%s: %s is no form", country, f)
+		plain := render(country, nil)
+		lines := []numbering.OutsideLine{{Prefix: "9"}, {Prefix: "8", Prepend: "030"}, {Digits: 2}}
+		lit := render(country, lines)
+		want := maps.Clone(plain)
+		for _, v := range plan.EmergencyFormsVia(lines) {
+			exten := v.Prefix + v.Rest
+			if v.Digits > 0 {
+				exten = "_" + v.Prefix + strings.Repeat("X", v.Digits) + v.Rest
+			} else if _, own := plain[exten]; own {
+				continue
+			}
+			if _, dup := want[exten]; !dup {
+				want[exten] = v.Number
 			}
 		}
+		if !maps.Equal(lit, want) {
+			t.Errorf("%s: the failsafe takes %d forms, the engine's are %d", country, len(lit), len(want))
+		}
+		for f, n := range map[string]string{"9112": "112", "8112": "112", "_XX112": "112", "_#31#XX112": "112"} {
+			if lit[f] != n {
+				t.Errorf("%s: %s goes to %q", country, f, lit[f])
+			}
+		}
+		// Five unnamed digits write as many extensions as two.
+		if wide := render(country, []numbering.OutsideLine{{Prefix: "9"}, {Prefix: "8", Prepend: "030"}, {Digits: 5}}); len(wide) != len(lit) {
+			t.Errorf("%s: %d extensions with five unnamed digits, %d with two", country, len(wide), len(lit))
+		}
+	}
+}
+
+// A company with outside lines of its own gets a failsafe context of its
+// own, which its devices reach through the dispatch: another company's
+// devices and the server's context never read its lines (P153).
+func TestACompanysOutsideLinesStayInItsOwnFailsafeContext(t *testing.T) {
+	cfg := sampleConfig()
+	cfg.Emergency.Countries = []string{"DE"}
+	cfg.Emergency.OutsideLines = []numbering.OutsideLine{{Prefix: "9"}}
+	cfg.Emergency.CompanyLines = map[string][]numbering.OutsideLine{"7": {{Prefix: "9"}, {Digits: 2}}}
+	cfg.Devices[0].Company = "7"
+	cfg.Devices[1].Company = "8"
+	files, err := Render(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conf := string(files[FileExtensions])
+	base, _ := failsafeDevices(t, conf)
+	own, _ := failsafeContext(t, conf, FailsafeCompanyContext("7"))
+	if base["9112"] != "112" || own["9112"] != "112" || own["_XX112"] != "112" {
+		t.Errorf("9112 in the server's %q, the company's %q, _XX112 %q", base["9112"], own["9112"], own["_XX112"])
+	}
+	if _, ok := base["_XX112"]; ok {
+		t.Error("the server's failsafe reads the company's lines")
+	}
+	if !strings.Contains(conf, "exten => _[0-9*#+(]!,1,Stasis(neopbx,device)\n same => n,GotoIf($[\"${STASISSTATUS}\" = \"FAILED\"]?"+FailsafeDispatchContext+",") {
+		t.Errorf("the device entry does not go to the dispatch:\n%s", conf)
+	}
+	if !strings.Contains(conf, `exten => _[0-9*#+(]!,1,GotoIf($["${`+FailsafeContextVar+`}" != ""]?${`+FailsafeContextVar+`},`) {
+		t.Errorf("no dispatch on the company's context:\n%s", conf)
+	}
+	pjsip := string(files[FilePJSIPDevices])
+	own7 := "set_var = " + FailsafeContextVar + "=" + FailsafeCompanyContext("7")
+	if strings.Count(pjsip, own7) != 1 || strings.Contains(pjsip, FailsafeCompanyContext("8")) {
+		t.Errorf("the endpoints name the company contexts wrongly:\n%s", pjsip)
 	}
 }

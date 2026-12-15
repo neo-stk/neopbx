@@ -171,3 +171,9 @@ has a line at all: `none` (critical) to everyone with route.view, a gap of the s
 to someone with trunk.edit of a system role (the only one who can change it), and
 `department_trunk_off` (with the first department's name and the count) to someone with
 route.edit in a department whose own line is off.
+
+`number_clashes` lists the internal numbers in the departments the person sees that call the
+emergency services when dialled, also behind an outside line of an outbound rule (number, kind,
+department and the emergency number; [calling.md](calling.md#emergency-calls)). The page names each
+one, and Admin home shows them to everyone with route.view as the attention item
+`number_emergency` (the first number, its emergency number and the count).

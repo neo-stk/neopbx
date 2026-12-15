@@ -4,8 +4,6 @@ import (
 	"context"
 	"slices"
 	"strings"
-
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"testing"
 	"time"
 
@@ -16,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
 
@@ -639,16 +638,25 @@ func TestTheEngineKnowsTheUsersALineSignsInWith(t *testing.T) {
 }
 
 // The failsafe reads emergency numbers after the outside-line digits the
-// outbound rules take off, as the engine does (P152): a rule that takes a
-// 9 off reaches Asterisk's configuration as such a line, and 9112 is a
-// literal extension of the failsafe.
+// outbound rules take off, as the engine does (P152): a rule for everyone
+// that takes a 9 off reaches Asterisk's configuration as such a line, and
+// 9112 is a literal extension of the failsafe. A rule of Sales that takes
+// two digits off is a line of Sales' own failsafe context only, which
+// Sales' devices name (P153).
 func TestTheFailsafeKnowsTheOutsideLinesOfTheRules(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		a := f.genericTrunk("Carrier A")
 		f.extension("201", f.main)
+		desk := f.extension("302", f.sales)
 		f.tx(func(tx *store.Tx) error {
-			_, err := f.s.CreateOutboundRule(f.ctx, tx, OutboundRule{Name: "Outside line 9", Prefix: "9", StripDigits: 1, TrunkIDs: []string{idText(a)}})
+			if _, _, err := f.s.CreateDevice(f.ctx, tx, Device{ExtensionID: desk, Name: "Desk", Kind: DeviceDeskPhone, Enabled: true}); err != nil {
+				return err
+			}
+			if _, err := f.s.CreateOutboundRule(f.ctx, tx, OutboundRule{Name: "Outside line 9", Prefix: "9", StripDigits: 1, TrunkIDs: []string{idText(a)}}); err != nil {
+				return err
+			}
+			_, err := f.s.CreateOutboundRule(f.ctx, tx, OutboundRule{Name: "Sales carrier code", DepartmentID: &f.sales, MinLength: 12, StripDigits: 2, TrunkIDs: []string{idText(a)}})
 			return err
 		})
 		m := pbx.Model{Asterisk: astconf.Defaults()}
@@ -657,15 +665,22 @@ func TestTheFailsafeKnowsTheOutsideLinesOfTheRules(t *testing.T) {
 		if err := f.s.Part().Fill(f.ctx, &m); err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Contains(m.Asterisk.Emergency.OutsideLines, numbering.OutsideLine{Strip: "9"}) {
-			t.Fatalf("outside lines %+v", m.Asterisk.Emergency.OutsideLines)
+		sales := idText(f.sales)
+		if !slices.Equal(m.Asterisk.Emergency.OutsideLines, []numbering.OutsideLine{{Prefix: "9"}}) ||
+			!slices.Equal(m.Asterisk.Emergency.CompanyLines[sales], []numbering.OutsideLine{{Prefix: "9"}, {Digits: 2}}) || len(m.Asterisk.Emergency.CompanyLines) != 1 {
+			t.Fatalf("outside lines %+v, company lines %+v", m.Asterisk.Emergency.OutsideLines, m.Asterisk.Emergency.CompanyLines)
 		}
 		files, err := astconf.Render(m.Asterisk)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(files[astconf.FileExtensions]), "exten => 9112,1,Goto(") {
-			t.Error("the failsafe has no extension 9112")
+		conf := string(files[astconf.FileExtensions])
+		if !strings.Contains(conf, "exten => 9112,1,Goto(") || !strings.Contains(conf, "["+astconf.FailsafeCompanyContext(sales)+"]") ||
+			!strings.Contains(conf, "exten => _XX112,1,Goto(") {
+			t.Errorf("the failsafe lacks 9112 or Sales' context:\n%s", conf)
+		}
+		if !strings.Contains(string(files[astconf.FilePJSIPDevices]), astconf.FailsafeContextVar+"="+astconf.FailsafeCompanyContext(sales)) {
+			t.Error("Sales' device does not name its failsafe context")
 		}
 	})
 }

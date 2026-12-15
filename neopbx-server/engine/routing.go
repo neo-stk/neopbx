@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -265,52 +266,64 @@ func inExtensions(list, number string) bool {
 	return false
 }
 
-// matches reports whether an outbound rule takes a dialled number from an
-// extension.
-// OutsideLines are the rewrites of the outbound rules that take digits off
-// the front, for the emergency reading (numbering.Plan.EmergencyVia,
-// P152): whatever a rule would make an emergency number of is one, for
-// every caller, whatever the rule's department, extensions or lengths. A
-// rule that takes off more digits than its prefix names stands for every
-// digit there, up to two of them.
-func OutsideLines(rules []OutboundRule) []numbering.OutsideLine {
+// OutsideLines are the rewrites of the outbound rules that apply to the
+// callers of a department, for the emergency reading
+// (numbering.Plan.EmergencyVia, P152, P153): the rules for every caller and
+// the department's own. Whatever such a rule would make an emergency number
+// of is one, whatever its extensions or lengths. Another department's rule
+// never changes how this department's dialled digits read. A rule that
+// takes off more digits than its prefix names takes the rest as digits of
+// any value.
+func OutsideLines(rules []OutboundRule, department string) []numbering.OutsideLine {
+	return outsideLines(rules, func(r OutboundRule) bool { return r.DepartmentID == "" || r.DepartmentID == department })
+}
+
+// AllOutsideLines are the rewrites of every outbound rule that takes
+// digits off, whatever its department: how a number reads for some caller
+// when callers of every department can dial it.
+func AllOutsideLines(rules []OutboundRule) []numbering.OutsideLine {
+	return outsideLines(rules, func(OutboundRule) bool { return true })
+}
+
+func outsideLines(rules []OutboundRule, applies func(OutboundRule) bool) []numbering.OutsideLine {
 	var out []numbering.OutsideLine
 	seen := map[numbering.OutsideLine]bool{}
-	add := func(l numbering.OutsideLine) {
-		if l.Strip != "" && !seen[l] {
+	for _, r := range rules {
+		if r.StripDigits <= 0 || !applies(r) {
+			continue
+		}
+		l := numbering.OutsideLine{Prefix: r.Prefix, Prepend: r.Prepend}
+		if len(r.Prefix) >= r.StripDigits {
+			l.Prefix = r.Prefix[:r.StripDigits]
+		} else {
+			l.Digits = r.StripDigits - len(r.Prefix)
+		}
+		if !seen[l] {
 			seen[l] = true
 			out = append(out, l)
-		}
-	}
-	for _, r := range rules {
-		if r.StripDigits <= 0 {
-			continue
-		}
-		if len(r.Prefix) >= r.StripDigits {
-			add(numbering.OutsideLine{Strip: r.Prefix[:r.StripDigits], Prepend: r.Prepend})
-			continue
-		}
-		missing := r.StripDigits - len(r.Prefix)
-		if missing > 2 {
-			continue
-		}
-		strips := []string{r.Prefix}
-		for i := 0; i < missing; i++ {
-			var next []string
-			for _, s := range strips {
-				for d := '0'; d <= '9'; d++ {
-					next = append(next, s+string(d))
-				}
-			}
-			strips = next
-		}
-		for _, s := range strips {
-			add(numbering.OutsideLine{Strip: s, Prepend: r.Prepend})
 		}
 	}
 	return out
 }
 
+// OutsideLineDepartments are the departments with outbound rules of their
+// own that take digits off: their callers read emergency numbers through
+// more outside lines than the rest.
+func OutsideLineDepartments(rules []OutboundRule) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, r := range rules {
+		if r.StripDigits > 0 && r.DepartmentID != "" && !seen[r.DepartmentID] {
+			seen[r.DepartmentID] = true
+			out = append(out, r.DepartmentID)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// matches reports whether an outbound rule takes a dialled number from an
+// extension.
 func (o OutboundRule) matches(dialled string, u Extension) bool {
 	if o.DepartmentID != "" && o.DepartmentID != u.DepartmentID {
 		return false
