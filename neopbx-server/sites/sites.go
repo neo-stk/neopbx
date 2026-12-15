@@ -243,16 +243,21 @@ func Create(ctx context.Context, tx *store.Tx, s Site) (id int64, err error) {
 	if err := checkStore(ctx, tx, s); err != nil {
 		return 0, err
 	}
-	if s.Country, err = calling.CheckSiteCountry(ctx, tx, 0, s.DepartmentID, s.Country); err != nil {
+	if s.Country, err = calling.CheckSiteCountry(ctx, tx, s.DepartmentID, s.Country); err != nil {
 		return 0, err
 	}
 	now := store.TimeValue(time.Now())
-	return tx.Insert(ctx, `INSERT INTO sites (name, department_id, country, enabled, settings, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+	id, err = tx.Insert(ctx, `INSERT INTO sites (name, department_id, country, enabled, settings, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		s.Name, deptValue(s.DepartmentID), s.Country, boolInt(s.Enabled), settingsJSON(s.Settings), now, now)
+	if err != nil {
+		return 0, err
+	}
+	return id, setDepartmentCountry(ctx, tx, s.DepartmentID, s.Country)
 }
 
 // Update saves the name, department, country, switch and settings. A new
-// department must still hold every device of the site.
+// department must still hold every device of the site. The country goes
+// to every site of the department.
 func Update(ctx context.Context, tx *store.Tx, s Site) error {
 	s.Normalize()
 	if err := s.check(); err != nil {
@@ -271,9 +276,17 @@ func Update(ctx context.Context, tx *store.Tx, s Site) error {
 			return ErrDeviceDepartment
 		}
 	}
-	var err error
-	if s.Country, err = calling.CheckSiteCountry(ctx, tx, s.ID, s.DepartmentID, s.Country); err != nil {
+	before, err := Get(ctx, tx, s.ID)
+	if err != nil {
 		return err
+	}
+	// A site whose department lost its emergency line can still be
+	// renamed, switched off or set up (P156a): the country is checked
+	// when it or the department changes.
+	if s.Country != before.Country || deptValue(s.DepartmentID) != deptValue(before.DepartmentID) {
+		if s.Country, err = calling.CheckSiteCountry(ctx, tx, s.DepartmentID, s.Country); err != nil {
+			return err
+		}
 	}
 	res, err := tx.Exec(ctx, `UPDATE sites SET name = ?, department_id = ?, country = ?, enabled = ?, settings = ?, updated_at = ? WHERE id = ?`,
 		s.Name, deptValue(s.DepartmentID), s.Country, boolInt(s.Enabled), settingsJSON(s.Settings), store.TimeValue(time.Now()), s.ID)
@@ -283,7 +296,19 @@ func Update(ctx context.Context, tx *store.Tx, s Site) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
 	}
-	return nil
+	return setDepartmentCountry(ctx, tx, s.DepartmentID, s.Country)
+}
+
+// setDepartmentCountry gives every site of a department the country one
+// of them was saved with: they share the department's emergency line
+// (P156a).
+func setDepartmentCountry(ctx context.Context, tx *store.Tx, department *int64, country string) error {
+	if department == nil {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `UPDATE sites SET country = ?, updated_at = ? WHERE department_id = ? AND country <> ?`,
+		country, store.TimeValue(time.Now()), *department, country)
+	return err
 }
 
 // Delete deletes a site; its devices and phones go with it.

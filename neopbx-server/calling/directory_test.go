@@ -555,12 +555,13 @@ func TestFailsafeEmergencyRoutesTryTheCompanysOwnTrunksFirst(t *testing.T) {
 	})
 }
 
-// A device at a site with its own country (P156): the failsafe reads the
-// emergency numbers of the server's country and the site's for every
-// device, and the site device's route never shows the server's emergency
-// caller ID (the head office's address): without a number of the
-// department's own, each line shows its own. A head office device of the
-// same department shows the server's, as before.
+// Where the phone is decides (P156a): with the main department's site in
+// Austria and its own Austrian line, the failsafe reads the emergency
+// numbers of Germany and Austria for every device. The Vienna phone, a
+// phone of the main department at no site, and a phone at the Vienna site
+// whose extension moved to Sales all try the Austrian line first and never
+// show the server's emergency caller ID (the head office's address); a
+// phone of Sales at no site keeps the server's route and number.
 func TestTheFailsafeKnowsASitesCountryAndNeverShowsTheServersNumberForIt(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
@@ -568,14 +569,16 @@ func TestTheFailsafeKnowsASitesCountryAndNeverShowsTheServersNumberForIt(t *test
 		b := f.genericTrunk("Carrier AT")
 		x := f.extension("201", f.main)
 		y := f.extension("202", f.main)
-		var vienna, office int64
+		z := f.extension("301", f.sales)
+		w := f.extension("302", f.sales)
+		devs := map[string]int64{}
 		f.tx(func(tx *store.Tx) error {
-			var err error
-			if vienna, _, err = f.s.CreateDevice(f.ctx, tx, Device{ExtensionID: x, Name: "Desk", Kind: DeviceDeskPhone, Enabled: true}); err != nil {
-				return err
-			}
-			if office, _, err = f.s.CreateDevice(f.ctx, tx, Device{ExtensionID: y, Name: "Desk", Kind: DeviceDeskPhone, Enabled: true}); err != nil {
-				return err
+			for name, ext := range map[string]int64{"vienna": x, "office": y, "moved": z, "sales": w} {
+				id, _, err := f.s.CreateDevice(f.ctx, tx, Device{ExtensionID: ext, Name: "Desk", Kind: DeviceDeskPhone, Enabled: true})
+				if err != nil {
+					return err
+				}
+				devs[name] = id
 			}
 			if err := f.s.SetServerEmergency(f.ctx, tx, "DE", "", idText(a), "+493023125000"); err != nil {
 				return err
@@ -589,8 +592,12 @@ func TestTheFailsafeKnowsASitesCountryAndNeverShowsTheServersNumberForIt(t *test
 			if err != nil {
 				return err
 			}
-			_, err = tx.Exec(f.ctx, `INSERT INTO site_devices (device_id, site_id) VALUES (?, ?)`, vienna, site)
-			return err
+			for _, d := range []string{"vienna", "moved"} {
+				if _, err := tx.Exec(f.ctx, `INSERT INTO site_devices (device_id, site_id) VALUES (?, ?)`, devs[d], site); err != nil {
+					return err
+				}
+			}
+			return nil
 		})
 		m := pbx.Model{Asterisk: astconf.Defaults()}
 		m.Asterisk.System.ARIPassword = "test-only-ari-password"
@@ -608,17 +615,30 @@ func TestTheFailsafeKnowsASitesCountryAndNeverShowsTheServersNumberForIt(t *test
 		for _, d := range m.Asterisk.Devices {
 			routes[d.ID] = d.EmergencyRoute
 		}
-		v, o := routes[idText(vienna)], routes[idText(office)]
-		if len(v) == 0 || v[0].TrunkID != idText(b) || len(o) == 0 || o[0].TrunkID != idText(b) {
-			t.Fatalf("routes: Vienna %+v, head office %+v", v, o)
-		}
-		for _, h := range v {
-			if h.CallerID == "+493023125000" {
-				t.Fatalf("the site's route shows the server's number: %+v", v)
+		for _, name := range []string{"vienna", "office", "moved"} {
+			route := routes[idText(devs[name])]
+			if len(route) == 0 || route[0].TrunkID != idText(b) {
+				t.Fatalf("%s's route %+v", name, route)
+			}
+			for _, h := range route {
+				if h.CallerID == "+493023125000" {
+					t.Fatalf("%s's route shows the server's number: %+v", name, route)
+				}
 			}
 		}
-		if o[0].CallerID != "+493023125000" {
-			t.Fatalf("the head office's route: %+v", o)
+		if r := routes[idText(devs["sales"])]; len(r) != 0 {
+			t.Fatalf("the Sales phone has a route of its own: %+v", r)
+		}
+		view, err := f.s.Directory().Fresh(f.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := view.Routing(f.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.DepartmentCountry[idText(f.main)] != "AT" || r.DepartmentCountry[idText(f.sales)] != "" {
+			t.Fatalf("department countries %v", r.DepartmentCountry)
 		}
 	})
 }

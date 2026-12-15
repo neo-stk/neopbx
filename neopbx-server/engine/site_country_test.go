@@ -34,7 +34,7 @@ func TestADeviceAtASiteWithItsOwnCountryReadsItsEmergencyNumbers(t *testing.T) {
 		Emergency:           EmergencyRoute{TrunkID: "1", CallerID: "+493023125000"},
 		DepartmentEmergency: map[string]EmergencyRoute{"d1": {TrunkID: "2"}},
 	}
-	vienna := Device{ID: "v1", ExtensionID: "x", Country: "AT"}
+	vienna := Device{ID: "v1", ExtensionID: "x", Country: "AT", EmergencyDepartment: "d1"}
 	office := Device{ID: "o1", ExtensionID: "x"}
 	u := Extension{ID: "x", Number: "201", DepartmentID: "d1", OutboundCalls: OutboundInternal}
 	decide := func(dev Device, dialled string) Decision {
@@ -77,6 +77,39 @@ func TestADeviceAtASiteWithItsOwnCountryReadsItsEmergencyNumbers(t *testing.T) {
 		if d := decide(office, n); d.Kind != DecideEmergency {
 			t.Fatalf("%s from the head office: %+v", n, d)
 		}
+	}
+	// Where the phone is decides (P156a): the extension of the Vienna
+	// phone moved to the head office's department d0, or someone of d0
+	// logged in at it as a hot desk. Its calls still take d1's line
+	// first and d1's number, never the visitor's own number.
+	r.DepartmentEmergency["d0"] = EmergencyRoute{CallerID: "+493023125100"}
+	for _, visitor := range []Extension{
+		{ID: "y", Number: "202", DepartmentID: "d0", OutboundCalls: OutboundInternal},
+		{ID: "z", Number: "203", DepartmentID: "d0", OutboundCalls: OutboundInternal, EmergencyCallerID: "+493023125203"},
+	} {
+		for _, n := range []string{"133", "144", "112"} {
+			d, err := Decide(context.Background(), NewMemoryDirectory(), r, visitor, vienna, n, false)
+			if err != nil || d.Kind != DecideEmergency || d.Trunks[0].TrunkID != "2" || d.Trunks[0].CallerIDE164 != "+43123456789" ||
+				d.Trunks[1].CallerIDE164 != "+43123456789" {
+				t.Fatalf("%s from the Vienna phone with %s on it: %+v %v", n, visitor.ID, d.Trunks, err)
+			}
+		}
+	}
+	// An extension of d1 with its own number keeps it on the Vienna phone.
+	own := Extension{ID: "w", Number: "204", DepartmentID: "d1", OutboundCalls: OutboundInternal, EmergencyCallerID: "+43123456204"}
+	if d, _ := Decide(context.Background(), NewMemoryDirectory(), r, own, vienna, "133", false); d.Trunks[0].CallerIDE164 != "+43123456204" {
+		t.Fatalf("the department's own extension number: %+v", d.Trunks)
+	}
+	// A phone app of a d1 person, at no site, takes d1's country and line
+	// (P156a); the Routing knows d1's country for the page.
+	r.DepartmentCountry = map[string]string{"d1": "AT"}
+	app := r.DepartmentDevice("d1")
+	app.ID, app.ExtensionID = "app1", "x"
+	if d := decide(app, "133"); d.Kind != DecideEmergency || d.Trunks[0].TrunkID != "2" || d.Trunks[0].CallerIDE164 != "+43123456789" {
+		t.Fatalf("133 from the phone app of a d1 person: %+v", d)
+	}
+	if d := decide(app, "112"); d.Trunks[0].TrunkID != "2" || d.Trunks[0].CallerIDE164 == "+493023125000" {
+		t.Fatalf("112 from the phone app shows the server's number: %+v", d.Trunks)
 	}
 	// A site in the server's own country reads as the head office.
 	if d := decide(Device{ID: "b1", ExtensionID: "x", Country: "DE"}, "133"); d.Kind == DecideEmergency {

@@ -735,6 +735,9 @@ func (h *handlers) getEmergency(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	allSites, err := calling.SiteEmergencies(r.Context(), h.d.Store)
+	if err == nil {
+		err = lines.Reader{PBX: h.d.PBX, Live: h.d.Live}.SiteLines(r.Context(), h.d.Store, allSites)
+	}
 	if err != nil {
 		routeutil.Internal(w, r, "site countries", err)
 		return

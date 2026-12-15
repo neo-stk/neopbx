@@ -110,7 +110,6 @@ var (
 var Refusals = []error{
 	ErrSiteCountryUnknown,
 	ErrSiteCountryDepartment,
-	ErrSiteCountryMixed,
 	ErrSiteCountryNumbersTaken,
 	ErrNumberInvalid,
 	ErrNumberTaken,

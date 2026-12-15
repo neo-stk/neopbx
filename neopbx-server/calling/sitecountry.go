@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
@@ -21,7 +22,6 @@ import (
 var (
 	ErrSiteCountryUnknown    = invalid("site_country_unknown")
 	ErrSiteCountryDepartment = conflict("site_country_department")
-	ErrSiteCountryMixed      = conflict("site_country_mixed")
 )
 
 // SiteCountries lists the countries of the sites that have their own, by
@@ -43,13 +43,18 @@ func SiteCountries(ctx context.Context, q store.Querier) ([]string, error) {
 	return out, rows.Err()
 }
 
-// CheckSiteCountry checks the country a site is saved with (siteID 0 for a
-// new one) and returns it as it is stored: "" for the server's. Another
+// CheckSiteCountry checks the country the sites of a department are saved
+// with and returns it as it is stored: "" for the server's. Every site of
+// a department has its department's country or none, because they share
+// its emergency line (P156a): the save sets them together. Another
 // country than the server's needs a department with an emergency line of
-// its own, no other country on another site of that department (they
-// share its emergency line), and no internal number or dial code that
-// would read as one of its emergency numbers (the refusal names them).
-func CheckSiteCountry(ctx context.Context, tx *store.Tx, siteID int64, department *int64, country string) (string, error) {
+// its own and no internal number or dial code that would read as one of
+// its emergency numbers (the refusal names them). The checks run under
+// the numbering lock.
+func CheckSiteCountry(ctx context.Context, tx *store.Tx, department *int64, country string) (string, error) {
+	if err := lockNumbering(ctx, tx); err != nil {
+		return "", err
+	}
 	server, err := Plan(ctx, tx)
 	if err != nil {
 		return "", err
@@ -70,14 +75,6 @@ func CheckSiteCountry(ctx context.Context, tx *store.Tx, siteID int64, departmen
 	if department == nil {
 		return "", ErrSiteCountryDepartment
 	}
-	var n int
-	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM sites WHERE department_id = ? AND id <> ? AND country <> '' AND country <> ? AND country <> ?`,
-		*department, siteID, country, server.Country).Scan(&n); err != nil {
-		return "", err
-	}
-	if n > 0 {
-		return "", ErrSiteCountryMixed
-	}
 	var trunk sql.NullInt64
 	err = tx.QueryRow(ctx, `SELECT trunk_id FROM department_emergency WHERE department_id = ?`, *department).Scan(&trunk)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -85,9 +82,6 @@ func CheckSiteCountry(ctx context.Context, tx *store.Tx, siteID int64, departmen
 	}
 	if !trunk.Valid {
 		return "", ErrSiteCountryDepartment
-	}
-	if err := lockNumbering(ctx, tx); err != nil {
-		return "", err
 	}
 	before, err := newNumberReader(ctx, tx, server, nil)
 	if err != nil {
@@ -103,6 +97,14 @@ func CheckSiteCountry(ctx context.Context, tx *store.Tx, siteID int64, departmen
 	return country, nil
 }
 
+// DepartmentSiteCountry is the country the sites of a department have,
+// "" for none or the server's.
+func DepartmentSiteCountry(ctx context.Context, q store.Querier, department int64) (string, error) {
+	var c string
+	err := q.QueryRow(ctx, `SELECT COALESCE(MAX(country), '') FROM sites WHERE department_id = ?`, department).Scan(&c)
+	return c, err
+}
+
 // SiteEmergency is a site with its own country (P156): its emergency
 // numbers and the emergency line of its department.
 type SiteEmergency struct {
@@ -115,7 +117,22 @@ type SiteEmergency struct {
 	// any more: the site's emergency calls then take the server's lines,
 	// which may not reach its country's emergency services.
 	TrunkID string `json:"trunk_id"`
+	// Unreached are the site's emergency numbers the server's country
+	// does not share: without the department's line they reach nobody.
+	Unreached []string `json:"unreached"`
+	// Line is whether the department's line carries the site's emergency
+	// calls: ok, none (it has none), off (off or no outside calls) or
+	// down (its sign-in fails); lines.Reader.SiteLines fills it.
+	Line string `json:"line"`
 }
+
+// The states of a site's emergency line (SiteEmergency.Line).
+const (
+	SiteLineOK   = "ok"
+	SiteLineNone = "none"
+	SiteLineOff  = "off"
+	SiteLineDown = "down"
+)
 
 // SiteEmergencies lists the sites with another country than the server's,
 // by name.
@@ -145,9 +162,18 @@ func SiteEmergencies(ctx context.Context, q store.Querier) ([]SiteEmergency, err
 		if trunk.Valid {
 			e.TrunkID = idText(trunk.Int64)
 		}
-		e.Numbers = []string{}
+		e.Numbers, e.Unreached = []string{}, []string{}
 		if p, err := numbering.Get(e.Country); err == nil {
 			e.Numbers = append(e.Numbers, p.EmergencyPlan.Numbers...)
+		}
+		for _, n := range e.Numbers {
+			if !slices.Contains(server.EmergencyPlan.Numbers, n) {
+				e.Unreached = append(e.Unreached, n)
+			}
+		}
+		e.Line = SiteLineOK
+		if e.TrunkID == "" {
+			e.Line = SiteLineNone
 		}
 		out = append(out, e)
 	}

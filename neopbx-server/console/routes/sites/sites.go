@@ -251,6 +251,9 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	var id int64
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
 		var err error
+		if s.Country, err = departmentCountry(r.Context(), tx, in.Country, s); err != nil {
+			return err
+		}
 		if id, err = sites.Create(r.Context(), tx, s); err != nil {
 			return err
 		}
@@ -283,6 +286,12 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
+		if dept(before) != dept(s) {
+			var err error
+			if s.Country, err = departmentCountry(r.Context(), tx, in.Country, s); err != nil {
+				return err
+			}
+		}
 		if err := sites.Update(r.Context(), tx, s); err != nil {
 			return err
 		}
@@ -718,4 +727,17 @@ func (h *handlers) countries(w http.ResponseWriter, r *http.Request) {
 		out.Items = append(out.Items, siteCountry{Country: p.Country, EmergencyNumbers: slices.Clone(p.EmergencyPlan.Numbers)})
 	}
 	kit.OK(w, r, out)
+}
+
+// departmentCountry is the country a site saved into a department takes
+// when the request names none: the one the department's sites have
+// (P156a). A named one goes to all of them.
+func departmentCountry(ctx context.Context, tx *store.Tx, given *string, s sites.Site) (string, error) {
+	if given != nil {
+		return s.Country, nil
+	}
+	if s.DepartmentID == nil {
+		return "", nil
+	}
+	return calling.DepartmentSiteCountry(ctx, tx, *s.DepartmentID)
 }

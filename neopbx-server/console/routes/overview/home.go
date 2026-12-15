@@ -1637,20 +1637,39 @@ func (h *homeHandlers) dialCodeAttention(ctx context.Context) (AttentionItem, bo
 // whose department has no emergency line of its own (P156).
 func (h *homeHandlers) siteLineAttention(ctx context.Context, scope access.Scope) (AttentionItem, bool, error) {
 	all, err := calling.SiteEmergencies(ctx, h.d.Store)
+	if err == nil {
+		err = lines.Reader{PBX: h.d.PBX, Live: h.d.Live}.SiteLines(ctx, h.d.Store, all)
+	}
 	if err != nil {
 		return AttentionItem{}, false, err
 	}
-	var names []string
+	var cut []calling.SiteEmergency
 	for _, s := range all {
-		if s.TrunkID == "" && (s.DepartmentID == nil || scope.Contains(*s.DepartmentID)) {
-			names = append(names, s.Name)
+		if s.Line != calling.SiteLineOK && (s.DepartmentID == nil || scope.Contains(*s.DepartmentID)) {
+			cut = append(cut, s)
 		}
 	}
-	if len(names) == 0 {
+	if len(cut) == 0 {
 		return AttentionItem{}, false, nil
 	}
-	return AttentionItem{Kind: AttentionSiteEmergencyLine, Severity: SeverityCritical, Count: len(names),
-		Href: "/admin/lines/emergency", Details: map[string]string{"site": names[0]}}, true, nil
+	// The first site: its line's state, the line and department by name,
+	// and its numbers that now reach nobody (P156a).
+	first := cut[0]
+	details := map[string]string{"site": first.Name, "line_state": first.Line, "numbers": strings.Join(first.Unreached, ", ")}
+	if first.DepartmentID != nil {
+		if names, err := departmentNames(ctx, h.d.Store, []string{idText(*first.DepartmentID)}); err == nil {
+			details["department"] = names[0]
+		}
+	}
+	if first.TrunkID != "" {
+		if id, err := strconv.ParseInt(first.TrunkID, 10, 64); err == nil {
+			if t, err := calling.GetTrunk(ctx, h.d.Store, id); err == nil {
+				details["line"] = t.Name
+			}
+		}
+	}
+	return AttentionItem{Kind: AttentionSiteEmergencyLine, Severity: SeverityCritical, Count: len(cut),
+		Href: "/admin/lines/emergency", Details: details}, true, nil
 }
 
 // departmentNames are the names of departments, by their ids as text, in

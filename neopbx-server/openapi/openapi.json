@@ -73334,7 +73334,7 @@
             "description": "The sites with their own country: their emergency numbers leave through their department's own emergency line.",
             "items": {
               "type": "object",
-              "required": ["site_id", "name", "country", "numbers", "department_id", "trunk_id"],
+              "required": ["site_id", "name", "country", "numbers", "department_id", "trunk_id", "unreached", "line"],
               "additionalProperties": false,
               "properties": {
                 "site_id": { "type": "string", "description": "An id: digits as text." },
@@ -73342,7 +73342,9 @@
                 "country": { "type": "string" },
                 "numbers": { "type": "array", "items": { "type": "string" }, "description": "The country's emergency numbers." },
                 "department_id": { "type": ["string", "null"] },
-                "trunk_id": { "type": "string", "description": "The department's own emergency line; empty when it has none any more, so the site's emergency calls take the server's lines." }
+                "trunk_id": { "type": "string", "description": "The department's own emergency line; empty when it has none any more, so the site's emergency calls take the server's lines." },
+                "unreached": { "type": "array", "items": { "type": "string" }, "description": "The site's emergency numbers the server's country does not share: without the department's line they reach nobody." },
+                "line": { "type": "string", "enum": ["ok", "none", "off", "down"], "description": "Whether the department's line carries the site's emergency calls: none when the department has no line of its own, off when it is off or carries no outside calls, down when its sign-in fails." }
               }
             }
           }

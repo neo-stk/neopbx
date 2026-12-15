@@ -13,8 +13,7 @@ import (
 // without a number plan, for a site without a department, and for a
 // department without an emergency line of its own; refused while an
 // internal number would read as one of its emergency numbers (named); the
-// server's own country is stored as none. Once a site is in Austria, no
-// other site of its department may be in a third country, no internal number or dial
+// server's own country is stored as none. Once a site is in Austria, no internal number or dial
 // code may be one of Austria's emergency numbers anywhere on the server,
 // and the site is listed with its department's line, or without one when
 // the line went away.
@@ -38,7 +37,8 @@ func TestASiteGetsItsOwnCountryOnlyWithItsDepartmentsOwnEmergencyLine(t *testing
 			var got string
 			err := f.try(func(tx *store.Tx) error {
 				var err error
-				got, err = CheckSiteCountry(f.ctx, tx, id, dept, country)
+				_ = id
+				got, err = CheckSiteCountry(f.ctx, tx, dept, country)
 				return err
 			})
 			return got, err
@@ -75,9 +75,6 @@ func TestASiteGetsItsOwnCountryOnlyWithItsDepartmentsOwnEmergencyLine(t *testing
 			_, err := tx.Exec(f.ctx, `UPDATE sites SET country = 'AT' WHERE id = ?`, vienna)
 			return err
 		})
-		if _, err := check(graz, &f.main, "CH"); !errors.Is(err, ErrSiteCountryMixed) {
-			t.Fatalf("Graz in Switzerland beside Vienna in Austria: %v", err)
-		}
 		if got, err := check(graz, &f.main, "AT"); err != nil || got != "AT" {
 			t.Fatalf("Graz in Austria too: %q %v", got, err)
 		}
