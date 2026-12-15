@@ -13,6 +13,12 @@ set -euo pipefail
 prog=$1
 fail() {
 	echo "FAIL: $*"
+	# What the program said, and which copies of it run (nothing of the secret or a printout is in them)
+	if [ -n "${home:-}" ]; then
+		sudo tail -n 40 "$home/program.log" 2>/dev/null || true
+		sudo tail -n 20 "$dir/agent.log" 2>/dev/null || true
+		pgrep -a -f 'neopbx-fax-printer run' || true
+	fi
 	exit 1
 }
 check_elevated() {
@@ -101,11 +107,15 @@ for _ in $(seq 1 30); do [ "$(api /printer | jq .waiting.count)" = 1 ] && break;
 apipost /printer '{"keep":true}' | jq -e '.state == "kept"' >/dev/null || fail "the queue did not stay at sign-out with a print in it"
 opened=$(sudo cat "$home/opened" | wc -l)
 sudo kill -TERM "$pid"
-for _ in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
-kill -0 "$pid" 2>/dev/null && fail "the program did not end at the session's end"
+for _ in $(seq 1 50); do sudo kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+sudo kill -0 "$pid" 2>/dev/null && fail "the program did not end at the session's end"
 [ "$(held)" = 1 ] || fail "the waiting print is not held after the program ended"
 id faxsq >/dev/null 2>&1 || sudo useradd -m faxsq
-heard=$(mktemp)
+# In a folder of its own: /tmp's sticky bit (fs.protected_regular) keeps another account from writing a file it does not own
+heard_dir=$(mktemp -d)
+chmod 777 "$heard_dir"
+heard=$heard_dir/heard
+: >"$heard"
 chmod 666 "$heard"
 
 sudo -u faxsq python3 -c '
@@ -203,7 +213,7 @@ sleep 5
 start_program
 [ "$port" != "$queue_port" ] || fail "the program answers on the other account's port"
 sleep 3
-kill -0 "$pid" 2>/dev/null || fail "the program ended with its port taken"
+sudo kill -0 "$pid" 2>/dev/null || fail "the program ended with its port taken"
 sudo -u "$u" lp -d "$queue" /tmp/neopbx-fax-background.txt </dev/null >/dev/null
 [ "$(signed_in_app)" = port-taken ] || fail "the app is not told that the port is taken"
 curl -sN -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/events" >/dev/null &
@@ -216,7 +226,8 @@ got_nothing "after kill -9"
 # The set-up step points the queue at the program's new port: the prints come, one at a time
 unsquat
 printf '%s\n' "$secret" | sudo env PKEXEC_UID="$(id -u "$u")" "$prog" cups-setup add --dir "$dir" >/dev/null
-lpstat -v "$queue" | grep -q ":$port/" || fail "the set-up step did not point the queue at port $port: $(lpstat -v "$queue")"
+# As the account: cupsd shows a queue only to who may print to it
+as lpstat -v "$queue" | grep -q ":$port/" || fail "the set-up step did not point the queue at port $port: $(as lpstat -v "$queue")"
 [ "$(signed_in_app)" = ready ] || fail "not ready after the set-up step"
 curl -sN -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/events" >/dev/null &
 follower=$!
@@ -262,7 +273,7 @@ sleep 5
 [ "$(held)" = 1 ] || fail "the print is not held with the setting off"
 [ "$(sudo cat "$home/opened" | wc -l)" = "$opened" ] || fail "the app was opened with the setting off"
 sudo kill -TERM "$pid"
-for _ in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+for _ in $(seq 1 50); do sudo kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
 start_program
 [ "$(held)" = 1 ] || fail "the print did not outlive the program with the setting off"
 apipost /agent/mode '{"open_app":true}' >/dev/null
@@ -283,12 +294,12 @@ as cp "$prog" "$appimage"
 sudo -u "$u" env HOME="$home" XDG_CONFIG_HOME="$home/.config" APPIMAGE="$appimage" "$prog" background on --dir "$dir" </dev/null >/dev/null || fail "background on from the AppImage failed"
 sudo -u "$u" lp -d "$queue" /tmp/neopbx-fax-background.txt </dev/null >/dev/null
 sudo kill -TERM "$pid"
-for _ in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+for _ in $(seq 1 50); do sudo kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
 as mv "$appimage" "$home/Apps/NeoPBX-1.0.1.AppImage"
 start_program
 sleep 3
-kill -0 "$pid" 2>/dev/null || fail "the program ended at the first start without its AppImage"
-lpstat -v "$queue" >/dev/null 2>&1 || fail "the queue went with the renamed AppImage"
+sudo kill -0 "$pid" 2>/dev/null || fail "the program ended at the first start without its AppImage"
+as lpstat -v "$queue" >/dev/null 2>&1 || fail "the queue went with the renamed AppImage"
 [ "$(held)" = 1 ] || fail "the waiting print went with the renamed AppImage"
 sudo test -f "$dir/state.json" || fail "the printer's state went with the renamed AppImage"
 sudo test -f "$entry" || fail "the entry went with the renamed AppImage"
@@ -303,8 +314,8 @@ curl -sf -X DELETE -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app
 # Off: the entry goes and the program ends
 as "$prog" background off --dir "$dir" >/dev/null || fail "background off failed"
 sudo test -f "$entry" && fail "the autostart entry stayed"
-for _ in $(seq 1 30); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
-kill -0 "$pid" 2>/dev/null && fail "the program still runs"
+for _ in $(seq 1 30); do sudo kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+sudo kill -0 "$pid" 2>/dev/null && fail "the program still runs"
 sudo test -f "$dir/agent.json" && fail "agent.json stayed"
 sudo test -f "$dir/secret" && fail "the sign-in copy of the queue value stayed"
 # Its log says nothing of the secret or the printout
