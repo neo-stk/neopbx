@@ -222,8 +222,9 @@ windows() {
   [ -f "$program_files/neopbx.exe" ] || fail "the MSI put no neopbx.exe in $program_files"
   [ "$(tr -d '\r\n' <"$program_files/package-kind")" = msi ] || fail "the MSI's package kind is not msi"
   # The server where the app reads it at every start, for administrators only.
-  reg query 'HKLM\SOFTWARE\NeoPBX' //v Server //reg:64 | grep -q 'https://pbx.fernhill.example' ||
-    fail "the MSI did not keep the preset server"
+  local preset
+  preset="$(reg query 'HKLM\SOFTWARE\NeoPBX' //v Server //reg:64 || true)"
+  grep -q 'https://pbx.fernhill.example' <<<"$preset" || fail "the MSI did not keep the preset server: $preset"
   start "$program_files/neopbx.exe" MSI
   add_printer "$program_files"
   code="$(ask_windows "(Start-Process msiexec -ArgumentList '/x','$(cygpath -w "$msi")','/qn' -Wait -PassThru).ExitCode")"
