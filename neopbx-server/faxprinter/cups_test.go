@@ -425,6 +425,16 @@ func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 		!strings.Contains(remove, "([int64]$_.AccessMask -band 0x10008) -eq 0x10008") || strings.Contains(remove, "Get-Printer -Name") {
 		t.Fatal(remove)
 	}
+	// #1722 A3: every elevated step, removal too, tries the old port again once nothing uses it
+	if !strings.Contains(remove, "$oldPort = OldPortOf 'S-1-5-21-1'") || !strings.Contains(remove, "-and -not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort }); $i++) {\n    try { Remove-PrinterPort -Name $oldPort") {
+		t.Fatalf("the removal leaves the old port: %s", remove)
+	}
+	// #1722 A6: the move takes only a NeoPBX Fax printer, and an inherit-only ACE of the account does not make
+	// a printer the account's
+	if !strings.Contains(script, "$moving = @(Get-Printer -Full | Where-Object { $_.Name -like 'NeoPBX Fax*' -and ") ||
+		!strings.Contains(script, "-and ([int]$_.AceFlags -band 8) -eq 0 -and") {
+		t.Fatalf("the move's choice of printer: %s", script)
+	}
 	// P140b: the account's printer from before is pointed at the local folder, never deleted and added
 	// again, and only one whose descriptor is the account's; any other goes the way of a new set-up
 	repoint := "  if ($moving) {\n    if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }\n" +

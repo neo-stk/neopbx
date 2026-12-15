@@ -310,6 +310,10 @@ func runCmd(args []string) int {
 			stop, done = make(chan struct{}), make(chan struct{})
 			go func(sp *faxprinter.Spool, stop, done chan struct{}) { sp.Run(stop); close(done) }(sp, stop, done)
 		}
+		// Already on the local file: a printout or folder an earlier move left in the old place goes along now
+		if w := s.Control.Setup.(faxprinter.Windows); !w.MovePending() {
+			faxprinter.SettleSpool(*dir, w.Spool, func(line string) { fmt.Fprintln(os.Stderr, line) })
+		}
 		run(s.Control.Setup.(faxprinter.Windows).Spool)
 		told := s.Control.OnRegistered
 		s.Control.OnRegistered = func(in bool, queue string) error {
