@@ -31,12 +31,25 @@
 		kind?: string;
 		/** Room for a form beside a preview: a wide box in the middle, over a scrim */
 		wide?: boolean;
+		/** A wide box at the form's width while its preview has nothing to show yet */
+		narrow?: boolean;
 		onclose: () => void;
 		children: Snippet;
 		foot?: Snippet;
 	}
 
-	let { open, title, mode, anchor = null, kind, wide = false, onclose, children, foot }: Props = $props();
+	let {
+		open,
+		title,
+		mode,
+		anchor = null,
+		kind,
+		wide = false,
+		narrow = false,
+		onclose,
+		children,
+		foot
+	}: Props = $props();
 
 	const uid = `np-sheet-${Math.random().toString(36).slice(2, 8)}`;
 	let element = $state<HTMLElement | null>(null);
@@ -122,7 +135,7 @@
 	<div class={['np-sheet-layer', mode, wide && 'wide']} bind:this={layer} {@attach portal}>
 		<div
 			bind:this={element}
-			class={['np-sheet', mode, wide && 'wide']}
+			class={['np-sheet', mode, wide && 'wide', wide && narrow && 'narrow']}
 			role="dialog"
 			aria-modal="true"
 			aria-labelledby="{uid}-title"
@@ -189,6 +202,9 @@
 	.np-sheet.popover.wide {
 		width: min(960px, calc(100vw - 48px));
 		padding: var(--np-space-2) var(--np-space-5) var(--np-space-5);
+	}
+	.np-sheet.popover.wide.narrow {
+		width: min(440px, calc(100vw - 48px));
 	}
 	.np-sheet.bottom.wide {
 		max-height: calc(100% - 24px);

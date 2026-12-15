@@ -399,6 +399,24 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'site_emergency_line',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/lines/emergency',
+				details: {
+					site: 'Vienna office',
+					line_state: 'off',
+					line: 'A1 Telekom Austria',
+					numbers: '122, 133, 144'
+				}
+			},
+			title: 'Emergency calls from Vienna office may not reach anyone',
+			detail:
+				'Its emergency line A1 Telekom Austria is off. Until it is on, dialling 122, 133, and 144 reaches nobody.',
+			action: 'Open emergency calls'
+		},
+		{
+			item: {
 				kind: 'rtp_blocked_port',
 				severity: 'warning',
 				count: 1,
