@@ -161,30 +161,65 @@ func TestATokensRelayChangeIsToldThroughTheOldRelay(t *testing.T) {
 		if got := notices(admins, before); got != 1 {
 			t.Errorf("mail off by a token: the owners got %d notices", got)
 		}
-		// With mail off there is no relay to tell the owners through: a
-		// token sets the first one, and the notice goes out through it
-		// (decision P151a)
-		before = len(tokens.Mails())
-		script.do("PUT", "/api/settings/mail", toTokens).want(t, 200, "the first relay by a token")
-		if host() != tokens.Host {
-			t.Errorf("the first relay: %s", host())
+		// Mail switched off is not a new server: no relay to tell the
+		// owners through, so a token sets none (decision P151b)
+		if a := script.do("PUT", "/api/settings/mail", toTokens); a.status != 409 || a.code() != "relay_notice_not_sent" {
+			t.Errorf("a token's relay after mail was switched off: %d %s", a.status, a.raw)
 		}
-		s.deliver()
-		if got := notices(tokens, before); got != 1 {
-			t.Errorf("the first relay's notice: %d", got)
+		if host() != "" || len(tokens.Mails()) != 0 {
+			t.Errorf("a token set a relay on a server whose mail was off: %q", host())
 		}
 
 		// With a relay but no owner with an address the owners cannot be
 		// told, so a token does not change the relay
+		owner.stepUp(ownerPassword)
+		configureMail(t, owner, admins)
 		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = '' WHERE username = 'olivia'`); err != nil {
 			t.Fatal(err)
 		}
-		if a := script.do("PUT", "/api/settings/mail", map[string]any{"host": admins.Host, "port": admins.Port, "security": "starttls",
-			"username": "pbx", "password": "relay password", "from_address": "pbx@fernhill-it.example"}); a.status != 409 || a.code() != "relay_notice_not_sent" {
+		if a := script.do("PUT", "/api/settings/mail", toTokens); a.status != 409 || a.code() != "relay_notice_not_sent" {
 			t.Errorf("a relay change no owner can be told of: %d %s", a.status, a.raw)
 		}
-		if host() != tokens.Host {
+		if host() != admins.Host {
 			t.Errorf("the relay changed although no owner could be told: %s", host())
+		}
+	})
+}
+
+// A server on which no relay was ever saved has none to tell the owners
+// through: a token with the setting on sets the first relay, and the
+// notice goes out through it. Switching mail off afterwards does not make
+// it a new server again (decisions P151a and P151b).
+func TestATokenSetsOnlyTheFirstRelayOfAServer(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, _ := mailServer(t, db)
+		tokens := mailtest.Start(t, mailtest.Options{NoStartTLS: true})
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.fernhill-it.example"}).want(t, 200, "console address")
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1 WHERE username = 'olivia'`); err != nil {
+			t.Fatal(err)
+		}
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"api_tokens_change_sign_in": true}).want(t, 200, "allow tokens")
+		script := s.client("192.0.2.142")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "provisioning",
+			"permissions": []string{"server.config"}}).want(t, 201, "token").data()["token"].(string)
+		toTokens := map[string]any{"host": tokens.Host, "port": tokens.Port, "security": "none", "username": "",
+			"from_address": "pbx@fernhill-it.example"}
+		script.do("PUT", "/api/settings/mail", toTokens).want(t, 200, "the first relay by a token")
+		s.deliver()
+		told := 0
+		for _, m := range tokens.Mails() {
+			if got := readMail(t, m); got.to == "olivia@fernhill-it.example" && got.subject == "An API token changed where sign-ins go" {
+				told++
+			}
+		}
+		if told != 1 {
+			t.Errorf("the first relay's notice through it: %d", told)
+		}
+		script.do("PUT", "/api/settings/mail", map[string]any{"host": "", "from_address": "pbx@fernhill-it.example"}).want(t, 200, "mail off by the token")
+		if a := script.do("PUT", "/api/settings/mail", toTokens); a.status != 409 || a.code() != "relay_notice_not_sent" {
+			t.Errorf("the token's relay again after mail was off: %d %s", a.status, a.raw)
 		}
 	})
 }

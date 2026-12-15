@@ -80,6 +80,11 @@ type Settings struct {
 	FromName    string `json:"from_name"`
 	// Off lists the notices an admin switched off.
 	Off []string `json:"notices_off"`
+	// RelaySaved is set once a relay was saved on this server and stays
+	// set when mail is switched off. A token may set the first relay of a
+	// server without it, and only that one, with the owners told through
+	// it afterwards (decision P151b).
+	RelaySaved bool `json:"relay_saved"`
 }
 
 // Configured reports whether mails can be sent with these settings: a
@@ -133,7 +138,7 @@ func Check(s Settings) (Settings, error) {
 		s.Security = SecurityStartTLS
 	}
 	if s.Host == "" {
-		return Settings{Off: s.Off, Security: s.Security}, checkNotices(s.Off)
+		return Settings{Off: s.Off, Security: s.Security, RelaySaved: s.RelaySaved}, checkNotices(s.Off)
 	}
 	if !validHost(s.Host) {
 		return s, ErrHost
@@ -218,6 +223,14 @@ func Load(ctx context.Context, q store.Querier, sealer *auth.Sealer) (Settings, 
 	if err := json.Unmarshal([]byte(raw), &s); err != nil {
 		return Settings{}, err
 	}
+	// Settings stored before the mark may have had a relay: they count as
+	// having had one
+	var mark struct {
+		RelaySaved *bool `json:"relay_saved"`
+	}
+	if json.Unmarshal([]byte(raw), &mark) == nil && mark.RelaySaved == nil {
+		s.RelaySaved = true
+	}
 	if s.Password != "" {
 		if s.Password, err = sealer.Open(s.Password); err != nil {
 			return Settings{}, err
@@ -238,6 +251,7 @@ func Store(ctx context.Context, q store.Querier, sealer *auth.Sealer, s Settings
 	if s.Off == nil {
 		s.Off = []string{}
 	}
+	s.RelaySaved = s.RelaySaved || s.Host != ""
 	raw, err := json.Marshal(s)
 	if err != nil {
 		return err
