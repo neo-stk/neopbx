@@ -555,7 +555,9 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
   app container Windows also checks the account's own rights, so these grant nothing beyond what
   the account itself may). The elevated move of P140b
   takes a printer from before only when no other account may print to it, these and the
-  administrators of a cut-off step aside.
+  administrators of a cut-off step aside, and only such a printer counts as ready before the move.
+  One another account may print to stays as it is, neither moved nor replaced, and is not ready
+  until an administrator removes it or gives it the account's descriptor.
 - On Windows the printouts go into the account's own local AppData folder, and the program moves each one away
   from the spooler at once. The spooler writes that file as the account, so a junction in the
   folder leads nowhere the account could not write itself, and other accounts cannot reach the

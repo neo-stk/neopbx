@@ -949,13 +949,23 @@ test("Windows: a standard account's printer from before keeps working until an a
 			.poll(async () => (await asAccount('faxold', pw, ownJobs(name, false))).match(/jobs (\d+)/)?.[1], { timeout: 90_000 })
 			.toBe('1');
 		console.log(await asAccount('faxold', pw, `New-Item -ItemType Directory -Force -Path '${path.dirname(local)}' | Out-Null; 'made'`));
-		// A printer from before that lets another account print as well is not the account's: the step
-		// leaves it as it is, and the account's own printer keeps working until an administrator sorts it out
+		// A printer from before that lets another account print as well is not the account's (P149a): it is
+		// not ready, since another account's print would be taken as the account's, and the step leaves it as
+		// it is, neither moved nor replaced, until an administrator sorts it out
 		const account = `O:BAG:SYD:(A;;LCSWSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)(A;;LCSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRCSD;;;${sid})(A;CIIO;GX;;;${sid})(A;OIIO;RPWPSDRC;;;${sid})(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)`;
 		setPrinterAccess(name, account + '(A;;SWRC;;;BU)');
-		const shared = execFileSync(program, ['add', '--dir', dir, '--account', 'faxold'], { encoding: 'utf8' });
+		let shared = '';
+		let code = 0;
+		try {
+			shared = execFileSync(program, ['add', '--dir', dir, '--account', 'faxold'], { encoding: 'utf8' });
+		} catch (e) {
+			const failed = e as { status?: number; stdout?: string; stderr?: string };
+			code = failed.status ?? -1;
+			shared = `${failed.stdout ?? ''}${failed.stderr ?? ''}`;
+		}
 		console.log(shared);
-		expect(shared).toContain('"move":true');
+		expect(code).toBe(3);
+		expect(shared).not.toContain('"state":"ready"');
 		expect(printers()).toContain(old);
 		expect(printers()).not.toContain(local);
 		setPrinterAccess(name, account);
