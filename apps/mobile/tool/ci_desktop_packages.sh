@@ -272,6 +272,22 @@ windows() {
   args="$(ask_windows "(New-Object -ComObject WScript.Shell).CreateShortcut(\"\$env:ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\NeoPBX.lnk\").Arguments")"
   [ "${args//[$'\r\n']/}" = "--server=https://pbx.fernhill.example" ] || fail "the Start menu entry has no preset server: $args"
   start "$program_files/neopbx.exe" MSI
+  # The administrator's raised update step (P155) refuses a package whose list the release key did not
+  # sign, in a folder only administrators can write, before anything is installed
+  local raised_src raised_out
+  raised_src="$(mktemp -d)"
+  cp "$msi" "$raised_src/"
+  printf '{"schema_version":1,"product":"neopbx-desktop","version":"%s","files":[]}' "$version" >"$raised_src/manifest.json"
+  head -c 64 /dev/zero >"$raised_src/manifest.json.sig"
+  dart run tool/update_install_script.dart raised 1 "$(cygpath -w "$program_files")" "$(cygpath -w "$raised_src")" \
+    "$(basename "$msi")" "$version" "$(cygpath -w "$raised_src")\\result" >"$raised_src/raised.ps1"
+  raised_out="$(ask_windows "& powershell -NoProfile -ExecutionPolicy Bypass -File '$(cygpath -w "$raised_src/raised.ps1")'; \$LASTEXITCODE")"
+  [ "${raised_out//[$'\r\n ']/}" = 3 ] || fail "the raised update step took an unsigned package: $raised_out"
+  local acl
+  acl="$(ask_windows "(Get-Acl (Join-Path \$env:ProgramData 'NeoPBX\\updates')).Access | ForEach-Object { \$_.IdentityReference.Value }")"
+  grep -qi 'Users' <<<"$acl" && fail "accounts may change the raised step's folder: $acl"
+  [ -z "$(ls -A "$(cygpath -u "$PROGRAMDATA")/NeoPBX/updates" 2>/dev/null)" ] || fail "the refused package stayed in the raised step's folder"
+  echo "MSI: the raised update step refused an unsigned package"
   add_printer "$program_files"
   code="$(ask_windows "(Start-Process msiexec -ArgumentList '/x','$(cygpath -w "$msi")','/qn' -Wait -PassThru).ExitCode")"
   [ "${code//[$'\r\n ']/}" = 0 ] || fail "msiexec /x ended with $code"
