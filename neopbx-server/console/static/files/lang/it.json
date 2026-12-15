@@ -7459,6 +7459,7 @@
     "unknown": "non ancora noto"
   },
   "people": {
+    "actions_for": "Azioni per {name}",
     "add": "Aggiungi una persona",
     "all_forwarding_menu": "Tutti gli stati e le regole di inoltro",
     "band_disabled": "Account disattivato",

@@ -7459,6 +7459,7 @@
     "unknown": "încă necunoscut"
   },
   "people": {
+    "actions_for": "Acțiuni pentru {name}",
     "add": "Adaugă o persoană",
     "all_forwarding_menu": "Toate stările și regulile de redirecționare",
     "band_disabled": "Cont dezactivat",

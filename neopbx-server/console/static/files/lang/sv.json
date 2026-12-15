@@ -7459,6 +7459,7 @@
     "unknown": "inte känt än"
   },
   "people": {
+    "actions_for": "Åtgärder för {name}",
     "add": "Lägg till en person",
     "all_forwarding_menu": "Alla statusar och vidarekopplingsregler",
     "band_disabled": "Kontot inaktiverat",

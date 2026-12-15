@@ -7459,6 +7459,7 @@
     "unknown": "jeszcze nieznane"
   },
   "people": {
+    "actions_for": "Działania dla {name}",
     "add": "Dodaj osobę",
     "all_forwarding_menu": "Wszystkie statusy i reguły przekierowań",
     "band_disabled": "Konto wyłączone",

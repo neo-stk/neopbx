@@ -7459,6 +7459,7 @@
     "unknown": "尚不清楚"
   },
   "people": {
+    "actions_for": "{name} 的動作",
     "add": "新增人員",
     "all_forwarding_menu": "所有狀態和轉接規則",
     "band_disabled": "帳戶已停用",

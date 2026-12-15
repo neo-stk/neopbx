@@ -7459,6 +7459,7 @@
     "unknown": "belum diketahui"
   },
   "people": {
+    "actions_for": "Tindakan untuk {name}",
     "add": "Tambah orang",
     "all_forwarding_menu": "Semua status dan aturan pengalihan",
     "band_disabled": "Akun dinonaktifkan",

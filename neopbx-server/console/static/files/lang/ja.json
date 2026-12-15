@@ -7459,6 +7459,7 @@
     "unknown": "まだ不明"
   },
   "people": {
+    "actions_for": "{name} の操作",
     "add": "メンバーを追加",
     "all_forwarding_menu": "すべてのステータスと転送ルール",
     "band_disabled": "アカウントは無効です",

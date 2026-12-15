@@ -7459,6 +7459,7 @@
     "unknown": "henüz bilinmiyor"
   },
   "people": {
+    "actions_for": "{name} için işlemler",
     "add": "Kişi ekle",
     "all_forwarding_menu": "Tüm durumlar ve yönlendirme kuralları",
     "band_disabled": "Hesap devre dışı",

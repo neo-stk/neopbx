@@ -7459,6 +7459,7 @@
     "unknown": "ikke kendt endnu"
   },
   "people": {
+    "actions_for": "Handlinger for {name}",
     "add": "Tilføj en person",
     "all_forwarding_menu": "Alle statusser og viderestillingsregler",
     "band_disabled": "Konto deaktiveret",
