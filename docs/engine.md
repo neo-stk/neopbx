@@ -306,7 +306,8 @@ for with `StopRecordingLater` is not answered, the engine holds the change back 
 once every answer is in (`Engine.guarded`), up to three times; the loop serves every other call
 meanwhile, and the API request or the phone's transfer waits for the result. A guard that answers
 false refuses the change. An emergency call, a transfer to an emergency number and a join or merge
-with an emergency call are never held back or refused. A snoop channel enters the application with the arguments `snoop` and the call id; the
+with an emergency call are never held back or refused. A companion that is an `engine.MoveGuard` is asked the
+same way when a call moves to a phone number, before the person who answered there is bridged. A snoop channel enters the application with the arguments `snoop` and the call id; the
 engine hands it to its companion, never starts a call for it, and the orphan check leaves it alone.
 Snoops and companion media still running when the call ends are cleaned up with it.
 `Engine.WithCall` runs a function on a live call inside the loop, for an API that acts on a call.
