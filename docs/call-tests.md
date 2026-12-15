@@ -112,8 +112,9 @@ output and the log files the spec names, read from the stopped container too. As
 `core_pattern` is a bare `core`, in `/tmp` with CI's `/tmp/core.%e.%p.%t` (a pattern that pipes to
 apport keeps it out of the container). The report saves it to `NEOPBX_CALLS_CORES` (default
 `neopbx-calls-cores` in the temporary folder; the test container writes it to the host), and
-`.github/test-stack/backtrace.sh IMAGE DIR` prints every thread's backtrace with gdb in a throwaway
-container of the same image. The image keeps its symbol tables, so the frames name Asterisk's
+`.github/test-stack/backtrace.sh IMAGE DIR` prints every thread's backtrace with gdb in a Debian
+container that reads the image's exported files as its sysroot, so the core meets exactly the
+libraries it came from. The image keeps its symbol tables, so the frames name Asterisk's
 functions, without line numbers. The calls job does both on a failure and keeps the cores as an
 artifact for a week. With `NEOPBX_CALLS_CORE_ON_FAILURE=1` a failed test's report first sends
 SIGABRT to an Asterisk that still runs, so a hang leaves a core that shows where each thread
