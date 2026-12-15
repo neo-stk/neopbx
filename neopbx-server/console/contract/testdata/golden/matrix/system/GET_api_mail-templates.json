@@ -225,7 +225,7 @@
        },
        {
         "changed": 0,
-        "keys": 7,
+        "keys": 8,
         "name": "settings_by_token",
         "subject": "An API token changed where sign-ins go"
        },
