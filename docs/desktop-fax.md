@@ -553,11 +553,18 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
   said once, never offered), and the account's own app containers (`AC`, Windows' default for
   printers, and the printing capability Windows adds to a new printer, `S-1-15-3-1024-…`; within an
   app container Windows also checks the account's own rights, so these grant nothing beyond what
-  the account itself may). The elevated move of P140b
-  takes a printer from before only when no other account may print to it, these and the
-  administrators of a cut-off step aside, and only such a printer counts as ready before the move.
-  One another account may print to stays as it is, neither moved nor replaced, and is not ready
-  until an administrator removes it or gives it the account's descriptor.
+  the account itself may). Only a printer that no other account may print to counts as ready.
+- A printer of the account that other accounts may print to (one from an earlier build, or one
+  whose descriptor someone changed) is "set up again" (`set-up-again`): the app says once that "The
+  fax printer needs setting up again by an administrator" and shows it in Settings, with the
+  step, while it lasts. The step repairs it in place: the printer on the account's own spool file
+  (the local one, or the roaming one from before the move) keeps its name and its queue, is pointed
+  at the local folder and gets the account's descriptor; prints of other accounts waiting in its
+  queue are taken out, so none becomes the account's printout. It never adds a second printer.
+  The program's `remove` takes such a printer out as well.
+- A step that fails says what to do in the person's language: another printer has the fax
+  printer's name (`name_taken`), or try again and restart the computer if that does not help
+  (`step`). Windows' own words go into the program's log, never to the person.
 - On Windows the printouts go into the account's own local AppData folder, and the program moves each one away
   from the spooler at once. The spooler writes that file as the account, so a junction in the
   folder leads nowhere the account could not write itself, and other accounts cannot reach the

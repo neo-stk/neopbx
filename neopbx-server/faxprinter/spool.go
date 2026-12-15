@@ -394,7 +394,11 @@ func (s *Spool) Run(stop <-chan struct{}) {
 			if work == nil {
 				// The file waits until the person is signed in, and the folder
 				// stays for it: every other job is held meanwhile, or the next
-				// print would write over it
+				// print would write over it. A print of the system is not held
+				// by the account but cannot write over it either: Windows does not
+				// write a print of the system into the account's spool folder (its
+				// job stays in the queue with an error until the next look takes
+				// it out; the runner case in fax-installed.spec.ts, P146b (6))
 				if gate {
 					hold()
 				}

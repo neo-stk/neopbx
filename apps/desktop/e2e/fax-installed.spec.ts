@@ -288,6 +288,33 @@ test.afterAll(async () => {
 	fake?.server.close();
 });
 
+// P146b: the account's printer that other accounts may print to is repaired by each set-up in place:
+// never a second printer, the account's queue kept (here the plain-named printer of the first account)
+test("Windows: a printer others may print to is repaired in place by each set-up, with the account's queue", async () => {
+	test.skip(!win, 'Windows only');
+	test.setTimeout(300_000);
+	const program = path.join(path.dirname(exe), 'resources', 'fax-printer', 'neopbx-fax-printer.exe');
+	const dir = path.join(userData(), 'fax-printer');
+	const sid = ps('([System.Security.Principal.WindowsIdentity]::GetCurrent()).User.Value').trim();
+	const account = `O:BAG:SYD:(A;;LCSWSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)(A;;LCSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRCSD;;;${sid})(A;CIIO;GX;;;${sid})(A;OIIO;RPWPSDRC;;;${sid})(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)`;
+	pausePrinter('NeoPBX Fax', true);
+	try {
+		ps(`'Waits through the repair' | Out-Printer -Name 'NeoPBX Fax'`);
+		await expect.poll(() => jobsIn('NeoPBX Fax'), { timeout: 60_000 }).toBe(1);
+		for (const press of [1, 2]) {
+			setPrinterAccess('NeoPBX Fax', account + '(A;;SWRC;;;BU)');
+			const out = execFileSync(program, ['add', '--dir', dir], { encoding: 'utf8' });
+			console.log(`set-up ${press}: ${out}`);
+			expect(out).toContain('"state":"ready"');
+			expect(printers().split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('NeoPBX Fax'))).toEqual([`NeoPBX Fax | ${path.join(ownSpool(), 'printout.pdf')}`]);
+			expect(jobsIn('NeoPBX Fax')).toBe(1);
+		}
+	} finally {
+		ps(`Get-PrintJob -PrinterName 'NeoPBX Fax' -ErrorAction SilentlyContinue | Remove-PrintJob`);
+		pausePrinter('NeoPBX Fax', false);
+	}
+});
+
 test('the installed app puts NeoPBX Fax into the system, with no driver to install', async () => {
 	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(true);
 	// The printer program runs from here on
@@ -521,7 +548,25 @@ test('Windows: a print of the system, and a file a program of the system writes 
 		await expect
 			.poll(() => Number(ps("@(Get-Process -Name 'neopbx-fax-printer' -ErrorAction SilentlyContinue).Count").trim()), { timeout: 60_000 })
 			.toBe(0);
+		// P146b (6): a printout waits in the account's folder (for sign-in) and the system prints to the
+		// account's printer, with nothing of the program's running to take that print out. Windows does not
+		// write the system's print into the account's folder: its job stays in the queue with an error, and
+		// the waiting printout stays as it was
 		fs.mkdirSync(ownSpool(), { recursive: true });
+		const waiting = testPdf(2);
+		fs.writeFileSync(own, waiting);
+		systemPrint();
+		const landed = () => {
+			if (Buffer.compare(fs.readFileSync(own), waiting) !== 0) return 'written into the folder';
+			const failed = ps(`@(Get-PrintJob -PrinterName 'NeoPBX Fax' -ErrorAction SilentlyContinue | Where-Object { "$($_.JobStatus)" -like '*Error*' }).Count`).trim();
+			return failed === '0' ? 'not yet' : 'refused by Windows';
+		};
+		await expect.poll(landed, { timeout: 120_000 }).not.toBe('not yet');
+		await new Promise((r) => setTimeout(r, 30_000));
+		console.log(ps(`Get-PrintJob -PrinterName 'NeoPBX Fax' -ErrorAction SilentlyContinue | Format-Table Id,JobStatus,UserName -AutoSize | Out-String -Width 200`));
+		expect(landed()).toBe('refused by Windows');
+		ps(`Get-PrintJob -PrinterName 'NeoPBX Fax' -ErrorAction SilentlyContinue | Remove-PrintJob`);
+		fs.rmSync(own, { force: true });
 		asSystem(writer);
 		await expect.poll(() => fs.existsSync(own), { timeout: 60_000 }).toBe(true);
 		await expect.poll(() => jobsIn('NeoPBX Fax'), { timeout: 60_000 }).toBe(0);
@@ -1003,6 +1048,29 @@ test("Windows: a standard account's printer from before keeps working until an a
 			expect(fixed).toContain('"state":"ready"');
 			expect(adminPrint(name)).toMatch(/^refused/);
 		}
+		// P146b: a printer from before on the account's earlier file that other accounts may print to. The
+		// account's own program says it needs setting up again; the administrator's step repairs it in place:
+		// moved, the account's job kept, another account's print taken out, one printer
+		setPrinterAccess(name, account + '(A;;LCSWSDRCWDWO;;;BA)');
+		ps(`if (-not (Get-PrinterPort -Name '${old}' -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name '${old}' }; Set-Printer -Name '${name}' -PortName '${old}'`);
+		setPrinterAccess(name, account + '(A;;SWRC;;;BU)');
+		// No folder from before: both jobs wait in the queue
+		fs.rmSync(path.dirname(old), { recursive: true, force: true });
+		console.log(await asAccount('faxold', pw, `'The account waits' | Out-Printer -Name '${name}'; 'printed'`));
+		ps(`'Another account prints' | Out-Printer -Name '${name}'`);
+		const jobs = async () => (await asAccount('faxold', pw, ownJobs(name, false))).match(/jobs (\d+)/)?.[1];
+		await expect.poll(jobs, { timeout: 90_000 }).toBe('2');
+		const sharedOwn = await asAccount('faxold', pw, `& '${program}' add --dir '${dir}' | Write-Output; 'exit ' + $LASTEXITCODE`);
+		console.log(sharedOwn);
+		expect(sharedOwn).toContain('"state":"set-up-again"');
+		const repaired = execFileSync(program, ['add', '--dir', dir, '--account', 'faxold'], { encoding: 'utf8' });
+		console.log(repaired);
+		expect(repaired).toContain('"state":"ready"');
+		expect(printers()).toContain(local);
+		expect(printers()).not.toContain(old);
+		expect(printers().split(/\r?\n/).filter((l) => l.trim().startsWith(name))).toHaveLength(1);
+		expect(await jobs()).toBe('1');
+		expect(adminPrint(name)).toMatch(/^refused/);
 	} finally {
 		removeTestPrinters('NeoPBX Fax (faxold)*');
 		ps('Remove-LocalUser -Name faxold -ErrorAction SilentlyContinue');
@@ -1054,8 +1122,15 @@ test("the elevated step removes the account's own printer", async () => {
 	test.skip(!win, 'Windows only');
 	const program = path.join(path.dirname(exe), 'resources', 'fax-printer', 'neopbx-fax-printer.exe');
 	const dir = path.join(userData(), 'fax-printer');
-	// Remove the printer in Settings when the account's own rights do not do it: the elevated step finds the
-	// account's own security descriptor on the printer and takes it out
+	// Remove the printer in Settings when the account's own rights do not do it: the elevated step takes out
+	// the account's printer by its port, also one other accounts may print to (P146b (4)): here Windows'
+	// default descriptor, which gives the account no right of its own to delete it
+	if (win) {
+		setPrinterAccess(
+			'NeoPBX Fax',
+			'O:BAG:SYD:(A;;LCSWSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRC;;;WD)(A;CIIO;GX;;;WD)(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)(A;;LCSWDTSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)'
+		);
+	}
 	const out = execFileSync(program, ['remove', '--dir', dir, '--admin'], { encoding: 'utf8' });
 	expect(out).toContain('"state":"off"');
 	await expect.poll(hasPrinter, { timeout: 60_000 }).toBe(false);
