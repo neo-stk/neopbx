@@ -501,3 +501,80 @@ func TestFailsafeWithoutOutsideLinesHasNoLineContext(t *testing.T) {
 		t.Errorf("a failsafe without lines:\n%s", conf)
 	}
 }
+
+// With one country the failsafe holds no pass of its own country; with
+// Germany and Austria a form only one of them has is taken on the first
+// pass only from a device of that country, the other country being the
+// only one named in its condition, and the device carries its country
+// (P156a). A form both have (112) stays as it was.
+func TestFailsafeReadsTheDevicesOwnCountryFirst(t *testing.T) {
+	cfg := sampleConfig()
+	if conf := extensionsOf(t, cfg); strings.Contains(conf, FailsafeOtherContext) || strings.Contains(conf, "NPBX_EMERGENCY_PASS") {
+		t.Fatalf("one country:\n%s", conf)
+	}
+	cfg.Emergency.Countries = []string{"DE", "AT"}
+	cfg.Devices[0].EmergencyCountry = "AT"
+	conf := extensionsOf(t, cfg)
+	for _, want := range []string{
+		`exten => 133,1,GotoIf($["${NPBX_EMERGENCY_PASS}" != "all" & ("${NPBX_EMERGENCY_COUNTRY}" = "DE")]?other)`,
+		`exten => 110,1,GotoIf($["${NPBX_EMERGENCY_PASS}" != "all" & ("${NPBX_EMERGENCY_COUNTRY}" = "AT")]?other)`,
+		"exten => 112,1,Goto(" + FailsafeEmergencyContext + ",${EXTEN},1)",
+		"[" + FailsafeOtherContext + "]",
+	} {
+		if !strings.Contains(conf, want) {
+			t.Errorf("missing %q in\n%s", want, conf)
+		}
+	}
+	files, err := Render(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(files["pjsip_devices.conf"]), "set_var = NPBX_EMERGENCY_COUNTRY=AT") {
+		t.Errorf("the device's country is not on its endpoint")
+	}
+	cfg.Devices[0].EmergencyCountry = "at"
+	if _, err := Render(cfg); err == nil {
+		t.Error("a country in small letters was taken")
+	}
+}
+
+// A string that is no form on the device's own pass is read again over
+// every country once the lines and codes are read: the lines' last step
+// goes to the other countries' context on the own pass only, and that
+// context's s starts the dialled string from scratch with no line or code
+// taken off (P156a). Without it a Swiss phone loses 110 and 9110 with the
+// server down, and a head office phone every site's number.
+func TestFailsafeReadsAgainOverEveryCountryAfterTheOwnPass(t *testing.T) {
+	cfg := sampleConfig()
+	cfg.Emergency.Countries = []string{"DE", "CH"}
+	cfg.Devices[0].EmergencyCountry = "CH"
+	for _, lines := range []bool{false, true} {
+		cfg.Emergency.OutsideLines = nil
+		if lines {
+			cfg.Emergency.OutsideLines = []numbering.OutsideLine{{Prefix: "9"}}
+		}
+		conf := extensionsOf(t, cfg)
+		other := conf[strings.Index(conf, "["+FailsafeOtherContext+"]"):]
+		if i := strings.Index(other[1:], "\n["); i >= 0 {
+			other = other[:i+1]
+		}
+		want := []string{
+			"exten => s,1,Set(" + passVar + "=all)",
+			" same => n,Set(" + lineNextVar + "=)",
+			" same => n,Set(" + lineCodeVar + "=)",
+			" same => n,Goto(" + FailsafeDeviceContext + ",${" + origVar + "},1)",
+		}
+		if !strings.Contains(other, strings.Join(want, "\n")) {
+			t.Errorf("lines %v: the pass over every country does not start afresh:\n%s", lines, other)
+		}
+		if lines {
+			step := ` same => n(none),GotoIf($["${` + passVar + `}" = "own"]?` + FailsafeOtherContext + ",s,1)"
+			linesCtx := conf[strings.Index(conf, "["+FailsafeLinesContext+"]"):]
+			if !strings.Contains(linesCtx, step+"\n same => n,Hangup(34)") {
+				t.Errorf("the lines' last step does not read again over every country:\n%s", linesCtx)
+			}
+		} else if !strings.Contains(other, " same => n(go),Goto("+FailsafeOtherContext+",s,1)") {
+			t.Errorf("without lines the other countries' context does not read again:\n%s", other)
+		}
+	}
+}

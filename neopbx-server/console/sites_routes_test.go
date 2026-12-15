@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -237,7 +238,7 @@ func TestEverySiteRefusalIsInEveryLanguage(t *testing.T) {
 		if err := json.Unmarshal(raw, &doc); err != nil {
 			t.Fatal(err)
 		}
-		for _, e := range sites.Refusals {
+		for _, e := range append(slices.Clone(sites.Refusals), calling.ErrSiteCountryMove, calling.ErrSiteCountryDepartment, calling.ErrSiteCountryUnknown) {
 			p, ok := calling.AsProblem(e)
 			if !ok {
 				t.Fatalf("%v is no problem", e)

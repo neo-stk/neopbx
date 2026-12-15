@@ -4,6 +4,7 @@ package calls_test
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -167,6 +168,214 @@ func TestNumbersThatOnlyLookLikeAnEmergencyNumberAreNotOne(t *testing.T) {
 			must(t, err)
 			if len(recs) != 0 {
 				t.Errorf("the carrier saw %+v", recs)
+			}
+			pbx.AssertIdle(ctx)
+		})
+	}
+}
+
+// A phone at a site in Austria on a German server (P156): Austria's
+// emergency numbers in their forms reach the emergency sink as the bare
+// number with the engine and through the failsafe, and so do the server's
+// own 110 and 112. A phone of the head office that dials 133 makes an
+// ordinary call with the engine (here blocked); through the failsafe,
+// which reads the numbers of every country in use for every phone, it
+// reaches the emergency sink too.
+func TestASitesOwnEmergencyNumbersReachTheEmergencySink(t *testing.T) {
+	t.Parallel()
+	for _, mode := range []string{"engine", "failsafe"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+			setup := emergencyFormsSetup(mode == "failsafe")
+			setup.Extensions[0].Devices[0].Country = "AT"
+			setup.Carrier = &carriersim.Options{EmergencyNumbers: []string{"110", "112", "122", "133", "144"}}
+			setup.Configure = func(_ *calls.PBX, cfg *astconf.Config) error {
+				cfg.Emergency.Countries = append(cfg.Emergency.Countries, "AT")
+				return nil
+			}
+			pbx := calls.Start(t, setup)
+			ctx := pbx.Context()
+			a1, b1 := pbx.Phone("a1"), pbx.Phone("b1")
+			seen := 0
+			for _, c := range []struct{ dialled, want string }{
+				{"133", "133"}, {"+43133", "133"}, {"0043133", "133"}, {"#31#144", "144"}, {"122", "122"}, {"112", "112"}, {"110", "110"},
+			} {
+				out, err := a1.Dial(ctx, c.dialled)
+				must(t, err)
+				if err := out.WaitAnswered(ctx); err != nil {
+					t.Fatalf("%s from the site: %v", c.dialled, err)
+				}
+				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
+				must(t, out.Hangup(ctx))
+				seen++
+				recs, err := pbx.Carrier.Records(ctx)
+				must(t, err)
+				if r := recs[len(recs)-1]; len(recs) != seen || !r.Emergency() || r.Number != c.want {
+					t.Errorf("%s from the site reached the carrier as %+v", c.dialled, recs)
+				}
+			}
+			out, err := b1.Dial(ctx, "133")
+			must(t, err)
+			if mode == "engine" {
+				if _, err := out.WaitFailed(ctx); err != nil {
+					t.Fatalf("133 from the head office: %v", err)
+				}
+			} else {
+				if err := out.WaitAnswered(ctx); err != nil {
+					t.Fatalf("133 from the head office through the failsafe: %v", err)
+				}
+				must(t, out.Hangup(ctx))
+				seen++
+			}
+			recs, err := pbx.Carrier.Records(ctx)
+			must(t, err)
+			if len(recs) != seen {
+				t.Errorf("the carrier saw %d calls, want %d: %+v", len(recs), seen, recs)
+			}
+			pbx.AssertIdle(ctx)
+		})
+	}
+}
+
+// With sites in Switzerland and France on a German server, an outside
+// line 9 and a line that takes two digits off (in that order of the
+// failsafe's steps after the two-digit one), 9117 reads in the device's
+// own country first (P156a): 117 (Swiss police) from a Swiss phone, 17
+// (French police) from a French one, with the engine and through the
+// failsafe. A phone whose country the failsafe does not know (Italy), and
+// one without the variable, read every country as before and still reach
+// the emergency sink.
+func TestTheDevicesOwnCountryReadsFirst(t *testing.T) {
+	t.Parallel()
+	rules := []engine.OutboundRule{
+		{ID: "r2", MinLength: 12, StripDigits: 2, TrunkIDs: []string{calls.TrunkAddress}},
+		{ID: "r9", Prefix: "9", StripDigits: 1, TrunkIDs: []string{calls.TrunkAddress}},
+	}
+	for _, c := range []struct {
+		mode         string
+		alice, bob   string
+		wantA, wantB []string
+	}{
+		{"engine", "CH", "FR", []string{"117"}, []string{"17"}},
+		{"failsafe", "CH", "FR", []string{"117"}, []string{"17"}},
+		{"failsafe", "IT", "", []string{"117", "17"}, []string{"117", "17"}},
+	} {
+		t.Run(c.mode+"-"+c.alice+c.bob, func(t *testing.T) {
+			t.Parallel()
+			setup := emergencyFormsSetup(c.mode == "failsafe")
+			setup.Extensions[0].Devices[0].Country = c.alice
+			setup.Extensions[1].Devices[0].Country = c.bob
+			setup.Carrier = &carriersim.Options{EmergencyNumbers: []string{"110", "112", "117", "118", "144", "15", "17", "18"}}
+			base := setup.Routing
+			setup.Routing = func(p *calls.PBX) *engine.Routing {
+				r := base(p)
+				r.Outbound = append(append([]engine.OutboundRule(nil), rules...), r.Outbound...)
+				return r
+			}
+			setup.Configure = func(p *calls.PBX, cfg *astconf.Config) error {
+				cfg.Emergency.Countries = []string{"DE", "CH", "FR"}
+				cfg.Emergency.OutsideLines = engine.AllOutsideLines(rules)
+				for i := range cfg.Devices {
+					switch cfg.Devices[i].ID {
+					case "a1":
+						cfg.Devices[i].EmergencyCountry = c.alice
+					case "b1":
+						cfg.Devices[i].EmergencyCountry = c.bob
+					}
+				}
+				return nil
+			}
+			pbx := calls.Start(t, setup)
+			ctx := pbx.Context()
+			for i, d := range []struct {
+				phone string
+				want  []string
+			}{{"a1", c.wantA}, {"b1", c.wantB}} {
+				out, err := pbx.Phone(d.phone).Dial(ctx, "9117")
+				must(t, err)
+				if err := out.WaitAnswered(ctx); err != nil {
+					t.Fatalf("9117 from %s: %v", d.phone, err)
+				}
+				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
+				must(t, out.Hangup(ctx))
+				recs, err := pbx.Carrier.Records(ctx)
+				must(t, err)
+				if r := recs[len(recs)-1]; len(recs) != i+1 || !r.Emergency() || !slices.Contains(d.want, r.Number) {
+					t.Errorf("9117 from %s reached the carrier as %+v, want %v", d.phone, recs, d.want)
+				}
+			}
+			pbx.AssertIdle(ctx)
+		})
+	}
+}
+
+// A string that is no form of the phone's own country is read again over
+// every country (P156a): a Swiss phone reaches 110, the server's police
+// number, directly and after the outside line 9, and 17 of the French
+// site; a head office phone (variable DE) reaches the Swiss 117 and 9117.
+// With the engine the Swiss phone's 110 and 9110 reach too; the engine
+// reads no other site's numbers for a head office phone (P156).
+func TestAFormTheOwnCountryLacksIsReadOverEveryCountry(t *testing.T) {
+	t.Parallel()
+	rules := []engine.OutboundRule{
+		{ID: "r2", MinLength: 12, StripDigits: 2, TrunkIDs: []string{calls.TrunkAddress}},
+		{ID: "r9", Prefix: "9", StripDigits: 1, TrunkIDs: []string{calls.TrunkAddress}},
+	}
+	type dial struct {
+		phone, dialled string
+		want           []string
+	}
+	swiss := []dial{{"a1", "110", []string{"110"}}, {"a1", "9110", []string{"110"}}, {"a1", "112", []string{"112"}}}
+	for _, c := range []struct {
+		mode  string
+		dials []dial
+	}{
+		{"engine", swiss},
+		{"failsafe", append(append([]dial(nil), swiss...),
+			dial{"a1", "17", []string{"17"}},
+			dial{"b1", "117", []string{"117"}},
+			dial{"b1", "9117", []string{"117", "17"}})},
+	} {
+		t.Run(c.mode, func(t *testing.T) {
+			t.Parallel()
+			setup := emergencyFormsSetup(c.mode == "failsafe")
+			setup.Extensions[0].Devices[0].Country = "CH"
+			setup.Extensions[1].Devices[0].Country = "DE"
+			setup.Carrier = &carriersim.Options{EmergencyNumbers: []string{"110", "112", "117", "118", "144", "15", "17", "18"}}
+			base := setup.Routing
+			setup.Routing = func(p *calls.PBX) *engine.Routing {
+				r := base(p)
+				r.Outbound = append(append([]engine.OutboundRule(nil), rules...), r.Outbound...)
+				return r
+			}
+			setup.Configure = func(p *calls.PBX, cfg *astconf.Config) error {
+				cfg.Emergency.Countries = []string{"DE", "CH", "FR"}
+				cfg.Emergency.OutsideLines = engine.AllOutsideLines(rules)
+				for i := range cfg.Devices {
+					switch cfg.Devices[i].ID {
+					case "a1":
+						cfg.Devices[i].EmergencyCountry = "CH"
+					case "b1":
+						cfg.Devices[i].EmergencyCountry = "DE"
+					}
+				}
+				return nil
+			}
+			pbx := calls.Start(t, setup)
+			ctx := pbx.Context()
+			for i, d := range c.dials {
+				out, err := pbx.Phone(d.phone).Dial(ctx, d.dialled)
+				must(t, err)
+				if err := out.WaitAnswered(ctx); err != nil {
+					t.Fatalf("%s from %s: %v", d.dialled, d.phone, err)
+				}
+				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
+				must(t, out.Hangup(ctx))
+				recs, err := pbx.Carrier.Records(ctx)
+				must(t, err)
+				if r := recs[len(recs)-1]; len(recs) != i+1 || !r.Emergency() || !slices.Contains(d.want, r.Number) {
+					t.Errorf("%s from %s reached the carrier as %+v, want %v", d.dialled, d.phone, recs, d.want)
+				}
 			}
 			pbx.AssertIdle(ctx)
 		})

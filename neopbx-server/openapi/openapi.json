@@ -53375,6 +53375,10 @@
                     "type": "string",
                     "description": "The department whose devices the site may carry; empty for every department. Required in multi-company mode."
                   },
+                  "country": {
+                    "type": "string",
+                    "description": "The country for emergency numbers and phone tones (ISO 3166-1 alpha-2) of every site of the site's department; empty or the server's own for the server's. Another country needs a department with an emergency line of its own. Left out, a site saved into a department takes the country its sites have."
+                  },
                   "enabled": {
                     "type": "boolean",
                     "description": "false refuses the site's gateway."
@@ -53509,6 +53513,37 @@
         }
       }
     },
+    "/api/sites/countries": {
+      "get": {
+        "operationId": "listSiteCountries",
+        "tags": ["sites"],
+        "summary": "List the countries a site can take",
+        "description": "The server's country and every country with a number plan, each with its emergency numbers. A site's own country sets its emergency numbers and its phones' tones.",
+        "x-permission": "trunk.view",
+        "security": [{ "session": [] }, { "apiToken": [] }],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/SiteCountries" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/sites/{id}": {
       "get": {
         "operationId": "getSite",
@@ -53617,6 +53652,10 @@
                   "department_id": {
                     "type": "string",
                     "description": "The department whose devices the site may carry; empty for every department. Required in multi-company mode."
+                  },
+                  "country": {
+                    "type": "string",
+                    "description": "The country for emergency numbers and phone tones (ISO 3166-1 alpha-2) of every site of the site's department; empty or the server's own for the server's. Another country needs a department with an emergency line of its own. Left out, a site saved into a department takes the country its sites have."
                   },
                   "enabled": {
                     "type": "boolean",
@@ -73303,7 +73342,7 @@
       },
       "Emergency": {
         "type": "object",
-        "required": ["country", "area_code", "numbers", "trunk_id", "caller_id", "departments", "routes", "callers", "callers_total", "dial_code_clashes", "number_clashes"],
+        "required": ["country", "area_code", "numbers", "trunk_id", "caller_id", "departments", "routes", "callers", "callers_total", "dial_code_clashes", "number_clashes", "sites"],
         "additionalProperties": false,
         "properties": {
           "country": { "type": "string" },
@@ -73355,6 +73394,25 @@
               "properties": {
                 "feature": { "type": "string", "description": "What the code starts, such as status.away." },
                 "code": { "type": "string" }
+              }
+            }
+          },
+          "sites": {
+            "type": "array",
+            "description": "The sites with their own country: their emergency numbers leave through their department's own emergency line.",
+            "items": {
+              "type": "object",
+              "required": ["site_id", "name", "country", "numbers", "department_id", "trunk_id", "unreached", "line"],
+              "additionalProperties": false,
+              "properties": {
+                "site_id": { "type": "string", "description": "An id: digits as text." },
+                "name": { "type": "string" },
+                "country": { "type": "string" },
+                "numbers": { "type": "array", "items": { "type": "string" }, "description": "The country's emergency numbers." },
+                "department_id": { "type": ["string", "null"] },
+                "trunk_id": { "type": "string", "description": "The department's own emergency line; empty when it has none any more, so the site's emergency calls take the server's lines." },
+                "unreached": { "type": "array", "items": { "type": "string" }, "description": "The site's emergency numbers the server's country does not share: without the department's line they reach nobody." },
+                "line": { "type": "string", "enum": ["ok", "none", "off", "down"], "description": "Whether the department's line carries the site's emergency calls: none when the department has no line of its own, off when it is off or carries no outside calls, down when its sign-in fails." }
               }
             }
           }
@@ -77230,6 +77288,7 @@
               "rtp_too_small",
               "call_flow_messages_capped",
               "dial_code_emergency",
+              "site_emergency_line",
               "number_emergency",
               "phone_config_not_loaded"
             ]
@@ -87537,6 +87596,27 @@
           }
         }
       },
+      "SiteCountries": {
+        "type": "object",
+        "required": ["server_country", "server_emergency_numbers", "items"],
+        "additionalProperties": false,
+        "properties": {
+          "server_country": { "type": "string" },
+          "server_emergency_numbers": { "type": "array", "items": { "type": "string" } },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["country", "emergency_numbers"],
+              "additionalProperties": false,
+              "properties": {
+                "country": { "type": "string" },
+                "emergency_numbers": { "type": "array", "items": { "type": "string" } }
+              }
+            }
+          }
+        }
+      },
       "SiteSettings": {
         "type": "object",
         "required": [
@@ -87588,6 +87668,7 @@
           "id",
           "name",
           "department_id",
+          "country",
           "enabled",
           "settings",
           "paired",
@@ -87621,6 +87702,10 @@
               "null"
             ],
             "description": "The department whose devices the site may carry; null for every department."
+          },
+          "country": {
+            "type": "string",
+            "description": "The country of the site's department for emergency numbers and phone tones (ISO 3166-1 alpha-2), the same on every site of that department; empty for the server's."
           },
           "enabled": {
             "type": "boolean"

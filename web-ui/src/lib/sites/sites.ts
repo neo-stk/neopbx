@@ -7,7 +7,7 @@
 
 import type { Device } from '#lib/api/extensions.ts';
 import type { Extension } from '#lib/api/extensions.ts';
-import type { RefusalReason, Site, SiteState } from '#lib/api/sites.ts';
+import type { RefusalReason, Site, SiteCountries, SiteState } from '#lib/api/sites.ts';
 
 export const STATE_KEY: Readonly<Record<SiteState, string>> = {
 	connected: 'sites.state_connected',
@@ -132,4 +132,50 @@ export function gatewayParts(
 	site: Pick<Site, 'gateway_host' | 'gateway_version' | 'gateway_arch'>
 ): string[] {
 	return [site.gateway_host, site.gateway_version, site.gateway_arch].filter((s) => s !== '');
+}
+
+/** The emergency numbers of a site's country ("" for the server's) */
+export function emergencyNumbersOf(countries: SiteCountries, country: string): string[] {
+	if (!country || country === countries.server_country) return countries.server_emergency_numbers;
+	return countries.items.find((c) => c.country === country)?.emergency_numbers ?? [];
+}
+
+/**
+ * What a save changes about the countries of sites, for the sheet to
+ * confirm first (P156b, P156c). "move": an existing site moved into a
+ * department whose sites have another country takes theirs. "country":
+ * a country set on a site goes to every site of its department. null
+ * when no site's country changes.
+ */
+export interface CountryChange {
+	kind: 'move' | 'country';
+	/** The sites whose country changes, the saved one first */
+	sites: string[];
+	country: string;
+	lost: string[];
+	gained: string[];
+}
+
+export function countryChange(
+	countries: SiteCountries | null,
+	before: { country: string; department_id: string | null } | null,
+	after: { name: string; country: string; department_id: string },
+	others: { name: string; country: string }[]
+): CountryChange | null {
+	if (!countries || !before || before.country === after.country) return null;
+	const old = emergencyNumbersOf(countries, before.country);
+	const now = emergencyNumbersOf(countries, after.country);
+	const lost = old.filter((n) => !now.includes(n));
+	const gained = now.filter((n) => !old.includes(n));
+	// No department is null on a site and '' in the form
+	if ((before.department_id ?? '') !== (after.department_id ?? '')) {
+		return { kind: 'move', sites: [after.name], country: after.country, lost, gained };
+	}
+	return {
+		kind: 'country',
+		sites: [after.name, ...others.filter((o) => o.country !== after.country).map((o) => o.name)],
+		country: after.country,
+		lost,
+		gained
+	};
 }
