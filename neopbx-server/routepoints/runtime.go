@@ -154,7 +154,9 @@ func (a *app) Timer(c *engine.Call, name string) {
 		c.End(engine.OutcomeNoAnswer, engine.EndedBySystem, asterisk.CauseNoAnswer)
 		return
 	}
-	c.SendTo(engine.Ref{Kind: engine.DestinationKind(a.p.Fallback.Kind), ID: a.p.Fallback.ID})
+	// The fallback lies in the route point's company, also for a call
+	// without one of its own
+	c.SendToFrom(a.p.DepartmentID, engine.Ref{Kind: engine.DestinationKind(a.p.Fallback.Kind), ID: a.p.Fallback.ID})
 }
 
 func (a *app) Leave(c *engine.Call) {

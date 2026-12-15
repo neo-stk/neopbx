@@ -211,20 +211,6 @@ type linkAnswer struct {
 	MailQueued bool `json:"mail_queued"`
 }
 
-// baseURL is the console's address for links.
-func (h *handlers) baseURL(r *http.Request) string {
-	set, err := h.a.Settings(r.Context())
-	if err != nil {
-		return routeutil.BaseURL(r, "")
-	}
-	return routeutil.BaseURL(r, set.PublicURL)
-}
-
-// linkURL is the address of a password link on this server.
-func (h *handlers) linkURL(r *http.Request, token string) string {
-	return h.baseURL(r) + passwordlinks.Path + "#" + token
-}
-
 // create adds an account to a department with a department role. Without
 // a password the answer carries a password link for the person.
 // accountFields are the fields of a new account.
@@ -246,10 +232,11 @@ type accountFields struct {
 // newAccount is a new account that passed the checks of a create: the
 // department and role the actor may give, and the password's hash.
 type newAccount struct {
-	in   accountFields
-	dept int64
-	role string
-	hash string
+	publicURL string
+	in        accountFields
+	dept      int64
+	role      string
+	hash      string
 }
 
 // checkAccount checks a new account before anything is written: the
@@ -308,7 +295,23 @@ func (h *handlers) checkAccount(w http.ResponseWriter, r *http.Request, in accou
 			return newAccount{}, false
 		}
 	}
-	return newAccount{in: in, dept: dept, role: role, hash: hash}, true
+	account := newAccount{in: in, dept: dept, role: role, hash: hash}
+	if hash == "" {
+		account.publicURL = h.a.MailURL(ctx)
+		if account.publicURL == "" && strings.TrimSpace(in.Email) != "" && (in.SendMail == nil || *in.SendMail) {
+			ready := false
+			if h.d.Mail != nil {
+				if _, ready, err = h.d.Mail.Ready(ctx, nil); err != nil {
+					routeutil.Internal(w, r, "mail settings", err)
+					return newAccount{}, false
+				}
+			}
+			if (ready || in.SendMail != nil) && !routeutil.RequireMailAddress(w, r, account.publicURL) {
+				return newAccount{}, false
+			}
+		}
+	}
+	return account, true
 }
 
 // insertAccount writes a checked account in the transaction: the account,
@@ -340,14 +343,14 @@ func (h *handlers) insertAccount(r *http.Request, tx *store.Tx, n newAccount, se
 		if err != nil {
 			return 0, nil, err
 		}
-		link = &linkAnswer{URL: h.linkURL(r, token), ExpiresAt: httpx.TimeOf(end)}
-		if in.SendMail == nil || *in.SendMail {
+		link = &linkAnswer{URL: routeutil.BaseURL(r, n.publicURL) + passwordlinks.Path + "#" + token, ExpiresAt: httpx.TimeOf(end)}
+		if n.publicURL != "" && (in.SendMail == nil || *in.SendMail) {
 			created, _, err := authn.GetAccount(ctx, tx, id)
 			if err != nil {
 				return 0, nil, err
 			}
 			if link.MailQueued, err = sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindWelcome, Account: created,
-				BaseURL: h.baseURL(r), Link: link.URL, LinkExpires: end}); err != nil {
+				BaseURL: n.publicURL, Link: link.URL, LinkExpires: end}); err != nil {
 				return 0, nil, err
 			}
 		}
@@ -661,6 +664,10 @@ func (h *handlers) passwordLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	publicURL := h.a.MailURL(ctx)
+	if in.SendMail && !routeutil.RequireMailAddress(w, r, publicURL) {
+		return
+	}
 	var out linkAnswer
 	sender := securitymail.New(h.d)
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
@@ -668,10 +675,10 @@ func (h *handlers) passwordLink(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		out = linkAnswer{URL: h.linkURL(r, token), ExpiresAt: httpx.TimeOf(end)}
+		out = linkAnswer{URL: routeutil.BaseURL(r, publicURL) + passwordlinks.Path + "#" + token, ExpiresAt: httpx.TimeOf(end)}
 		if in.SendMail {
 			if out.MailQueued, err = sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindPasswordLink, Account: a,
-				BaseURL: h.baseURL(r), Link: out.URL, LinkExpires: end}); err != nil {
+				BaseURL: publicURL, Link: out.URL, LinkExpires: end}); err != nil {
 				return err
 			}
 		}
@@ -704,7 +711,7 @@ func (h *handlers) removeFactor(w http.ResponseWriter, r *http.Request) {
 		}
 		if a.SecondFactor != "" {
 			if _, err := sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindFactorRemoved, Account: a, Method: securitymail.MethodAdmin,
-				BaseURL: h.baseURL(r), At: h.a.Now()}); err != nil {
+				BaseURL: h.a.MailURL(ctx), At: h.a.Now()}); err != nil {
 				return err
 			}
 		}

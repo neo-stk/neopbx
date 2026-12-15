@@ -44,6 +44,7 @@
 	import { link } from '#lib/nav.ts';
 	import { assignableRoles, roleName } from '#lib/people/people.ts';
 	import { suggestUsername } from '#lib/people/add-person.ts';
+	import { mailAddressSetting } from '#lib/people/mail-address.ts';
 	import InvitationCard from '#lib/people/InvitationCard.svelte';
 	import PasswordLinkView from '#lib/people/PasswordLinkView.svelte';
 	import { roleList } from '#lib/people/roles-cache.svelte.ts';
@@ -89,11 +90,13 @@
 	);
 	const departmentOptions = $derived(departments.map((d) => ({ value: d.id, label: d.name })));
 
+	let addressSetting = $state('');
 	const form = createForm({
 		initial: untrack(() => ({
 			first_name: '',
 			last_name: '',
 			email: '',
+			mail: true,
 			username: '',
 			department_id: departments.find((d) => d.is_default)?.id ?? departments[0]?.id ?? '',
 			number: '',
@@ -117,6 +120,7 @@
 			password: v.sign_in === 'password' && v.password.length < 8 ? t('users.password_short') : undefined
 		}),
 		submit: async (v) => {
+			addressSetting = '';
 			const name = `${v.first_name.trim()} ${v.last_name.trim()}`.trim();
 			// A number the server would refuse stops here, before the account exists
 			if (canExtension) {
@@ -145,13 +149,19 @@
 				first_name: v.first_name.trim(),
 				last_name: v.last_name.trim(),
 				email: v.email.trim(),
+				...(v.sign_in === 'link' && !v.mail ? { send_mail: false } : {}),
 				department_id: v.department_id || departments[0]?.id || '',
 				role: v.role,
 				...(v.sign_in === 'password' ? { password: v.password } : {}),
 				...(extension ? { extension } : {})
 			};
 			// A desk phone hands out a SIP login: the server asks for the password first
-			const answer = await (extension?.desk_phone ? withStepUp(() => addPerson(body)) : addPerson(body));
+			const answer = await (
+				extension?.desk_phone ? withStepUp(() => addPerson(body)) : addPerson(body)
+			).catch((error) => {
+				addressSetting = mailAddressSetting(error);
+				throw error;
+			});
 			onsaved(answer.user);
 			const out: Done = {
 				user: answer.user,
@@ -400,6 +410,16 @@
 					choices={signInChoices}
 					bind:value={form.values.sign_in}
 				/>
+				{#if form.values.sign_in === 'link' && form.values.email.trim() && session.mailReady}
+					<Switch
+						label={t('people.invite_mail', { email: form.values.email.trim() })}
+						hint={t('people.invite_mail_hint')}
+						bind:checked={form.values.mail}
+					/>
+					{#if addressSetting && form.values.mail}
+						<a href={link(addressSetting)}>{t('settings.public_url')}</a>
+					{/if}
+				{/if}
 				<ShowWhen id="person-password-field" when={form.values.sign_in === 'password'}>
 					<Field label={t('users.password')} hint={t('users.password_hint')} error={form.errors.password}>
 						{#snippet children(f)}<Input

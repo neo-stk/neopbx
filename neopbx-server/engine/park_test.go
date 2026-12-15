@@ -408,3 +408,36 @@ func TestAnotherDepartmentMayNotParkOnASlot(t *testing.T) {
 		t.Fatal("bob lost his call")
 	}
 }
+
+// A park slot's return lies in the slot's company, also for a call
+// without a company of its own (#1783): a return that moved to another
+// company does not ring, and the parker's phone rings instead, as for a
+// slot without a return.
+func TestAParkedCallReturnsOnlyWithinTheSlotsCompany(t *testing.T) {
+	slots := twoSlots()
+	slots[0].DepartmentID = "d1"
+	slots[0].Return = Ref{Kind: DestinationExtension, ID: "carol"}
+	w := newParkWorld(t, slots)
+	bob := w.bob
+	bob.DepartmentID = "d1"
+	w.dir.AddExtension(bob)
+	w.stopEngine()
+	w.cfg.Routing = StaticRouting{R: &Routing{MultiCompany: true,
+		Departments:     map[Ref]string{{Kind: DestinationExtension, ID: "carol"}: "d2", {Kind: DestinationExtension, ID: "bob"}: "d1"},
+		DepartmentKinds: map[DestinationKind]bool{DestinationExtension: true}}}
+	w.startEngine()
+	w.talking()
+	w.b1.Transfer("701")
+	w.settle()
+	w.b1.SetBehaviour(fake.Behaviour{})
+	w.advance(61 * time.Second)
+	if w.c1.Ringing() || w.c1.Calls() != 0 {
+		t.Fatal("the return of another company rings")
+	}
+	if !w.b1.Ringing() {
+		t.Fatal("the parker does not ring instead")
+	}
+	w.a1.HangUp()
+	w.settle()
+	w.assertClean()
+}

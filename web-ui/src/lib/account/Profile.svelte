@@ -24,8 +24,10 @@
 	} from '#lib/api/me.ts';
 	import type { AvatarState } from '#lib/api/users.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { link } from '#lib/nav.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { membershipLine } from '#lib/people/people.ts';
+	import { mailAddressSetting } from '#lib/people/mail-address.ts';
 	import PictureEdit from '#lib/people/PictureEdit.svelte';
 	import { session } from '#lib/state/session.svelte.ts';
 	import AttentionRow from '#lib/ui/AttentionRow.svelte';
@@ -39,6 +41,7 @@
 
 	let { me, onchange }: { me: Me; onchange: (me: Me) => void } = $props();
 
+	let addressSetting = $state('');
 	const form = createForm({
 		id: 'profile-form',
 		initial: untrack(() => ({ first_name: me.first_name, last_name: me.last_name, email: me.email })),
@@ -47,7 +50,13 @@
 			const email = v.email.trim();
 			const change = { first_name: v.first_name.trim(), last_name: v.last_name.trim(), email };
 			// A new address needs the password again; names do not
-			const saved = email === me.email ? await updateMe(change) : await withStepUp(() => updateMe(change));
+			addressSetting = '';
+			const saved = await (email === me.email ? updateMe(change) : withStepUp(() => updateMe(change))).catch(
+				(error) => {
+					addressSetting = mailAddressSetting(error);
+					throw error;
+				}
+			);
 			onchange(saved);
 			if (email !== saved.email && saved.email_pending === email) {
 				toast.info(t('account.email_confirm_sent', { email }));
@@ -62,12 +71,14 @@
 	let busy = $state<'' | 'send' | 'cancel'>('');
 
 	async function send() {
+		addressSetting = '';
 		busy = 'send';
 		try {
 			const saved = await sendEmailConfirmation();
 			onchange(saved);
 			toast.info(t('account.email_confirm_sent', { email: saved.email_pending || saved.email }));
 		} catch (err) {
+			addressSetting = mailAddressSetting(err);
 			const text = failureText(err, t('errors.network'));
 			if (text) toast.error(text);
 		} finally {
@@ -155,6 +166,9 @@
 				action={t('account.email_confirm_send')}
 				onclick={() => void send()}
 			/>
+		{/if}
+		{#if addressSetting}
+			<a href={link(addressSetting)}>{t('settings.public_url')}</a>
 		{/if}
 		<SaveBar {form} label={t('account.save_profile')} />
 	</form>

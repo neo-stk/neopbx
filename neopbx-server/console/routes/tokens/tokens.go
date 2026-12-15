@@ -179,12 +179,8 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 	_ = auditlog.Write(ctx, h.d.Store, authn.Actor(r), auditlog.Entry{Action: "token.created", TargetType: "token", TargetID: tok.ID,
 		Details: map[string]any{"name": tok.Name, "full": tok.Full, "read_only": tok.ReadOnly, "permissions": tok.Permissions}})
 	sender := securitymail.New(h.d)
-	base := routeutil.BaseURL(r, "")
-	if set, err := h.a.Settings(ctx); err == nil {
-		base = routeutil.BaseURL(r, set.PublicURL)
-	}
 	if _, err := sender.Queue(ctx, h.d.Store, securitymail.Notice{Kind: securitymail.KindTokenCreated, Account: p.Account, Name: tok.Name,
-		BaseURL: base, At: h.a.Now()}); err != nil {
+		BaseURL: h.a.MailURL(ctx), At: h.a.Now()}); err != nil {
 		logging.Logf("api", "WARN: queue the token notice: %v", err)
 	}
 	sender.Wake()
