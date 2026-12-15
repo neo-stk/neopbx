@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -906,6 +907,20 @@ func TestTheAddressListDoesNotReloadTheSIPModuleWhileCallsAreUp(t *testing.T) {
 	if n := reloadsOf("res_pjsip.so"); n != 0 {
 		t.Fatalf("res_pjsip.so reloaded %d times while a call was up", n)
 	}
+	// The held reload stays owed on disk, so a restart does not forget it,
+	// and it is no failure: no error and no failure retry
+	if p, err := astconf.ReadPending(h.dir); err != nil || !slices.Contains(p.Reload, "res_pjsip.so") {
+		t.Fatalf("the held reload is not owed on disk: %+v, %v", p, err)
+	}
+	if st := h.status(); st.Config.LastError != nil {
+		t.Fatalf("a held reload reports %+v", st.Config.LastError)
+	}
+	h.svc.cmu.Lock()
+	retry := h.svc.reloadRetry
+	h.svc.cmu.Unlock()
+	if !retry.IsZero() {
+		t.Fatalf("a held reload set the failure retry for %v", retry)
+	}
 	// The recheck finds the call still up: no reload
 	n := h.svc.applies.Load()
 	h.clk.Advance(aclRecheck)
@@ -925,6 +940,9 @@ func TestTheAddressListDoesNotReloadTheSIPModuleWhileCallsAreUp(t *testing.T) {
 	h.waitApplies(n + 1)
 	if n := reloadsOf("res_pjsip.so"); n != 1 {
 		t.Fatalf("res_pjsip.so reloaded %d times after the call ended, want 1", n)
+	}
+	if p, err := astconf.ReadPending(h.dir); err != nil || slices.Contains(p.Reload, "res_pjsip.so") {
+		t.Errorf("res_pjsip.so is still owed after its reload: %+v, %v", p, err)
 	}
 	// Nothing held any more: a later recheck time does nothing
 	if _, ok := h.svc.due(); ok {

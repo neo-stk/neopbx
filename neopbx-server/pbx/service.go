@@ -1100,8 +1100,10 @@ type reloader struct {
 
 func (r *reloader) ReloadModule(ctx context.Context, name string) error {
 	if name == "res_pjsip.so" && r.holdPJSIP {
+		// It stays owed in Asterisk's configuration folder, so a restart of
+		// the server does not forget it
 		r.held = true
-		return nil
+		return astconf.ErrReloadHeld
 	}
 	if name == "res_pjsip.so" && !r.current() {
 		r.failed = append(r.failed, name)
