@@ -631,6 +631,13 @@ func (h *handlers) releaseEntry(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// Only the server's local command binds the account again, so letting
+	// its entry go takes the right to administer accounts on the whole
+	// server, not a department's (decision P151)
+	if !authn.Grants(r).Scope("account.edit").All {
+		routeutil.Forbidden(w, r)
+		return
+	}
 	_, err := identity.ReleaseEntry(r.Context(), h.d.Store, a.Username, authn.Actor(r), h.a.Now())
 	switch {
 	case errors.Is(err, identity.ErrNotDirectoryAccount):

@@ -81,7 +81,9 @@ A DN belongs to one directory account, in every spelling of it: the server keeps
 0071), and the job's follow, the sign-in and `forget-directory-entry` compare by it. The job does not
 move an account to a DN another account has, and a sign-in that would do so is refused with
 `account_signs_in_otherwise`. When the account that holds the DN is disabled (the gone account
-above), an admin lets its entry go: on the person's page, **Let the directory entry go** (a step-up),
+above), an admin whose `account.edit` reaches the whole server (a system role, not a department
+manager, since only the server's local command binds the account again) lets its entry go: on the
+person's page, **Let the directory entry go** (a step-up),
 or on the server `neopbx-server forget-directory-entry USERNAME --release`. The account's DN and id
 are cleared, it stays disabled, the audit log says `account.directory_entry_released`, and the next
 sign-in of the person whose entry moved there takes the DN. An active account keeps its entry

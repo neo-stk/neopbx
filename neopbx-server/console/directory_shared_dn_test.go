@@ -1,6 +1,7 @@
 package console
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
@@ -169,4 +170,34 @@ func TestEveryMoveOfADNMovesItsKey(t *testing.T) {
 			})
 		})
 	}
+}
+
+// Letting a directory entry go takes the right to administer accounts on
+// the whole server: only the server's local command binds the account
+// again. A department manager may disable their member, not release its
+// entry (decision P151).
+func TestOnlyAServerAdminReleasesADirectoryEntry(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		app, _ := ownershipDirectory(t, db, 2)
+		owner := app.login("olivia", ownerPassword, "192.0.2.220")
+		owner.stepUp(ownerPassword)
+		sales := app.department(owner, "Sales")
+		app.addUser(owner, "mia", sales, "manager")
+		member := ownerIDOf(t, db, "u0001")
+		owner.do("PUT", fmt.Sprintf("/api/departments/%s/members/%d", sales, member), map[string]any{"role": "user"}).want(t, 200, "u0001 into Sales")
+		owner.do("POST", fmt.Sprintf("/api/users/%d/disable", member), nil).want(t, 200, "disable u0001")
+		mia := app.login("mia", "mia-password", "192.0.2.221")
+		mia.stepUp("mia-password")
+		path := fmt.Sprintf("/api/users/%d/directory-entry/release", member)
+		if a := mia.do("POST", path, nil); a.status != 403 {
+			t.Errorf("a manager of the member's department releases its entry: %d %s", a.status, a.raw)
+		}
+		if dn, _ := dnOf(t, db, "u0001"); dn == "" {
+			t.Fatal("the entry was released")
+		}
+		owner.do("POST", path, nil).want(t, 200, "the owner releases it")
+		if dn, _ := dnOf(t, db, "u0001"); dn != "" {
+			t.Errorf("after the owner's release the account keeps %q", dn)
+		}
+	})
 }
