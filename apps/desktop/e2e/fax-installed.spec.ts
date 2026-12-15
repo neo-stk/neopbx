@@ -262,7 +262,7 @@ test('Windows: an administrator\'s app points the printer from before at the loc
 		await expect(w.getByText(/^1 printout waiting since /)).toBeVisible({ timeout: 180_000 });
 	} finally {
 		// What the queue did with the job, for a run where it never arrives
-		console.log(ps(`Get-PrintJob -PrinterName 'NeoPBX Fax' -ErrorAction SilentlyContinue | Format-Table Id,JobStatus,UserName,DocumentName -AutoSize | Out-String -Width 300; Get-WinEvent -LogName Microsoft-Windows-PrintService/Operational -MaxEvents 15 -ErrorAction SilentlyContinue | Format-Table TimeCreated,Id,Message -AutoSize -Wrap | Out-String -Width 300`));
+		console.log(ps(`Get-PrintJob -PrinterName 'NeoPBX Fax' -ErrorAction SilentlyContinue | Format-Table Id,JobStatus,UserName,DocumentName -AutoSize | Out-String -Width 300; Get-WinEvent -LogName Microsoft-Windows-PrintService/Operational -MaxEvents 40 -ErrorAction SilentlyContinue | Format-Table TimeCreated,Id,Message -AutoSize -Wrap | Out-String -Width 300`));
 	}
 	await w.getByRole('button', { name: 'Discard' }).click();
 	await expect(w.locator('#offer')).toBeHidden();
