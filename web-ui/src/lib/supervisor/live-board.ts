@@ -297,6 +297,8 @@ export function applyBoardEvent(
 		};
 	}
 
+	if (board.sessions.some((session) => session.call_id === c.id)) return board;
+
 	const prev = board.calls.find((x) => x.id === c.id);
 	const prevWait = board.waiting.find((w) => w.call_id === c.id);
 	const matchedQueue =

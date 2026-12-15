@@ -222,11 +222,16 @@ func audible(p *fake.Phone) string {
 	return strings.ReplaceAll(strings.Join(p.Audible(), ","), "PJSIP/"+engine.EndpointPrefix, "PJSIP/")
 }
 
+func (h *harness) waitForStart(supervisor *fake.Phone) {
+	h.t.Helper()
+	h.settleAsync(func() bool { return audible(supervisor) != "" && len(h.changeKinds()) > 0 })
+}
+
 func TestListenHearsBothAndNobodyHearsTheSupervisor(t *testing.T) {
 	h := newHarness(t)
 	caller, agent, sup := h.talking()
 	sup.Dial("*80201")
-	h.settleAsync(func() bool { return audible(sup) != "" })
+	h.waitForStart(sup)
 	if got := audible(sup); got != "PJSIP/da,PJSIP/dk" {
 		t.Fatalf("supervisor hears %q, want both parties", got)
 	}
@@ -284,7 +289,7 @@ func TestWhisperReachesOnlyTheAgent(t *testing.T) {
 	h := newHarness(t)
 	caller, agent, sup := h.talking()
 	sup.Dial("*81201")
-	h.settleAsync(func() bool { return audible(sup) != "" })
+	h.waitForStart(sup)
 	if got := audible(sup); got != "PJSIP/da,PJSIP/dk" {
 		t.Fatalf("supervisor hears %q", got)
 	}
@@ -310,7 +315,7 @@ func TestBargeJoinsAllThree(t *testing.T) {
 	h := newHarness(t)
 	caller, agent, sup := h.talking()
 	sup.Dial("*82201")
-	h.settleAsync(func() bool { return audible(sup) != "" })
+	h.waitForStart(sup)
 	if got := audible(sup); got != "PJSIP/da,PJSIP/dk" {
 		t.Fatalf("supervisor hears %q", got)
 	}
@@ -332,7 +337,7 @@ func TestSupervisorSwitchesModesWithKeys(t *testing.T) {
 	h := newHarness(t)
 	caller, agent, sup := h.talking()
 	sup.Dial("*80201")
-	h.settleAsync(func() bool { return audible(sup) != "" })
+	h.waitForStart(sup)
 	sup.SendDTMF("5")
 	h.settle()
 	if got := audible(agent); got != "PJSIP/dk,PJSIP/ds" {
@@ -581,7 +586,7 @@ func TestListeningFollowsTheAgentToAnotherDevice(t *testing.T) {
 	h.dir.AddDevice(engine.Device{ID: "da2", ExtensionID: "a"})
 	agent2 := h.ast.AddPhone(engine.EndpointPrefix+"da2", asterisk.Party{Name: "Ext 201", Number: "201"}, fake.Behaviour{})
 	sup.Dial("*80201")
-	h.settleAsync(func() bool { return audible(sup) != "" })
+	h.waitForStart(sup)
 	if _, err := h.eng.MoveCall(context.Background(), engine.MoveRequest{CallID: "c1", ExtensionID: "a", DeviceID: "da2"}); err != nil {
 		t.Fatal(err)
 	}

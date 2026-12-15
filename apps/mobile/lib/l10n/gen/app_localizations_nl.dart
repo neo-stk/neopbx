@@ -1597,6 +1597,32 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'De printerinstellingen konden niet worden opgeslagen. Stel de printer opnieuw in.';
+
+  @override
+  String get desktopFaxPopupAdd => 'Pagina’s toevoegen';
+
+  @override
+  String get desktopFaxPopupAnother => 'Er is nog een afdruk binnengekomen';
+
+  @override
+  String get desktopFaxPopupCancelled => 'Het afdrukken is geannuleerd.';
+
+  @override
+  String get desktopFaxPopupGetting => 'Pagina’s ophalen';
+
+  @override
+  String get desktopFaxPopupMore => 'Meer opties';
+
+  @override
+  String get desktopFaxPrintoutsLostOne => '1 afdruk ging verloren toen NeoPBX sloot. Druk hem opnieuw af.';
+
+  @override
+  String desktopFaxPrintoutsLostOther(String count) {
+    return '$count afdrukken gingen verloren toen NeoPBX sloot. Druk ze opnieuw af.';
+  }
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 afdruk wacht';
 
   @override
@@ -1648,6 +1674,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Je beheerder heeft de faxprinter uitgeschakeld.';
+
+  @override
+  String get desktopFaxStateProfileMismatch =>
+      'De faxprinter kan de map waarin NeoPBX zijn gegevens bewaart niet gebruiken. Neem contact op met je beheerder.';
 
   @override
   String desktopFaxStateReady(String name) {

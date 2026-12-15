@@ -3,7 +3,9 @@ package console
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"encoding/json"
+	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/pictures"
 	"io"
 	"net"
@@ -106,6 +108,7 @@ func newServerWith(t *testing.T, db *store.DB, env map[string]string, edit func(
 	if edit != nil {
 		edit(&o)
 	}
+	engineFlows(t, &o)
 	srv, err := New(o)
 	if err != nil {
 		t.Fatal(err)
@@ -125,6 +128,9 @@ type client struct {
 	// noCSRF sends writes without fetching a token
 	noCSRF bool
 	https  bool
+	// deadline ends each request's context after this long, so a request
+	// that waits on a lock fails instead of holding the test (0: none)
+	deadline time.Duration
 }
 
 func (s *server) client(ip string) *client {
@@ -171,6 +177,11 @@ func (c *client) send(method, path string, body any, csrfToken string) answer {
 		target = "https://pbx.example" + path
 	}
 	r := httptest.NewRequest(method, target, rd)
+	if c.deadline > 0 {
+		ctx, cancel := context.WithTimeout(r.Context(), c.deadline)
+		defer cancel()
+		r = r.WithContext(ctx)
+	}
 	r.RemoteAddr = net.JoinHostPort(c.ip, "40000")
 	if body != nil {
 		r.Header.Set("Content-Type", "application/json")
@@ -315,4 +326,21 @@ func consoleLanguages(t *testing.T) *i18n.Bundle {
 		t.Fatal(langFiles.err)
 	}
 	return langFiles.bundle
+}
+
+// engineFlows gives a console with a phone system the call flow store the
+// engine would run flows from, as serve does.
+func engineFlows(t *testing.T, o *Options) {
+	t.Helper()
+	if o.PBX == nil || o.CallFlows != nil {
+		return
+	}
+	flows, err := callflows.New(o.Store, o.Secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt := &callflows.Runtime{Flows: flows}
+	rt.Drafts = flows.DraftRunning
+	flows.Runtime = rt
+	o.CallFlows = flows
 }

@@ -264,6 +264,30 @@ func TestFaxBoxesFaxesAndTheirRules(t *testing.T) {
 	})
 }
 
+func TestFaxSendTokenSendsFromItsAccountsOwnBox(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		server := newServer(t, db, map[string]string{"NEOPBX_MEDIA_DIR": t.TempDir(), "NEOPBX_ASTERISK_SPOOL_DIR": t.TempDir()})
+		owner := server.setup()
+		owner.stepUp(ownerPassword)
+		owner.do("POST", "/api/roles", map[string]any{"key": "fax_sender", "name": "Fax sender", "base_role": "receptionist",
+			"permissions": []string{"token.create", "fax.send"}}).want(t, 201, "a role that can make a send-only token")
+		account := server.addUser(owner, "sam", defaultDepartment(t, owner), "fax_sender")
+		extension := owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Sam", "account_id": account}).
+			want(t, 201, "Sam's extension").data()
+		box := owner.do("POST", "/api/fax/boxes", map[string]any{"name": "Sam's fax", "kind": "user", "extension_id": extension["id"]}).
+			want(t, 201, "Sam's box").data()
+		sam := server.login("sam", "sam-password", "192.0.2.194")
+		script := server.client("192.0.2.195")
+		script.bearer = sam.do("POST", "/api/tokens", map[string]any{"name": "sender", "permissions": []string{"fax.send"}}).
+			want(t, 201, "a token limited to fax.send").data()["token"].(string)
+		queued := script.sendFax(map[string]string{"box_id": box["id"].(string), "number": "03023125950"}, faxPNG()).
+			want(t, 201, "send from Sam's box").data()
+		if queued["status"] != "queued" || queued["box_id"] != box["id"] {
+			t.Fatalf("expected a fax queued in Sam's box, got %v", queued)
+		}
+	})
+}
+
 // The boxes a person may send from (GET /api/fax/boxes?sendable=true), in
 // two departments: the ones they read themselves and those fax.send
 // reaches, and not the ones fax.view alone shows them. The desktop app's

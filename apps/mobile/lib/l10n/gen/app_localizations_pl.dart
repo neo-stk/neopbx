@@ -1597,6 +1597,32 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'Nie udało się zapisać ustawień drukarki. Skonfiguruj drukarkę ponownie.';
+
+  @override
+  String get desktopFaxPopupAdd => 'Dodaj strony';
+
+  @override
+  String get desktopFaxPopupAnother => 'Nadszedł kolejny wydruk';
+
+  @override
+  String get desktopFaxPopupCancelled => 'Drukowanie zostało anulowane.';
+
+  @override
+  String get desktopFaxPopupGetting => 'Pobieranie stron';
+
+  @override
+  String get desktopFaxPopupMore => 'Więcej opcji';
+
+  @override
+  String get desktopFaxPrintoutsLostOne => '1 wydruk przepadł po zamknięciu NeoPBX. Wydrukuj go ponownie.';
+
+  @override
+  String desktopFaxPrintoutsLostOther(String count) {
+    return 'Wydruki utracone po zamknięciu NeoPBX: $count. Wydrukuj je ponownie.';
+  }
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 wydruk czeka';
 
   @override
@@ -1648,6 +1674,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Administrator wyłączył drukarkę faksu.';
+
+  @override
+  String get desktopFaxStateProfileMismatch =>
+      'Drukarka faksowa nie może użyć folderu, w którym NeoPBX przechowuje dane. Skontaktuj się z administratorem.';
 
   @override
   String desktopFaxStateReady(String name) {

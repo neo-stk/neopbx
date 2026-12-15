@@ -1,17 +1,24 @@
 # Installs Ubuntu packages from a cache of their .deb files, so a job does
 # not wait for the archive mirror. The mirror of the runners sends at times
-# 45 kB/s, and a list of 35 MB then takes 13 minutes or ends the job.
+# 40 kB/s, and a list of 35 MB then takes 13 minutes or ends the job. On a
+# cache miss the download gets download-seconds; when it runs out, apt
+# fetches once more from archive.ubuntu.com (mirror.sh), keeping the files
+# it already has.
 #
 # The cache is saved by runs on main (the nightly run, a run by hand) and
-# only read by pull requests, so their runs do not fill the repository's
-# 10 GB of caches. Its key is the package list, the system and the week:
-# a new week starts from last week's files and downloads what changed.
+# only read by pull requests and other branches, so they do not fill the
+# repository's 10 GB of caches. Its key is the package list, the system and
+# the week: a new week starts from last week's files and downloads what
+# changed.
 name: apt install from a cache
 description: apt-get install with the .deb files kept in the Actions cache
 inputs:
   packages:
     description: The packages, separated by spaces or new lines
     required: true
+  download-seconds:
+    description: How long each of the two downloads may take
+    default: '240'
 runs:
   using: composite
   steps:
@@ -46,6 +53,7 @@ runs:
       shell: bash
       env:
         RETRY: ${{ github.action_path }}/../../retry.sh
+        SECONDS_PER_DOWNLOAD: ${{ inputs.download-seconds }}
       run: |
         dir="$RUNNER_TEMP/apt-archives"
         sudo mkdir -p "$dir/partial"
@@ -55,9 +63,26 @@ runs:
         opts=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o "Dir::Cache::Archives=$dir")
         bash "$GITHUB_ACTION_PATH/sources.sh"
         "$RETRY" 3 180 sudo apt-get "${opts[@]}" -q update
-        # shellcheck disable=SC2046
-        "$RETRY" 2 900 sudo DEBIAN_FRONTEND=noninteractive apt-get "${opts[@]}" -q install -y --no-install-recommends \
-          $(cat "$RUNNER_TEMP/apt-packages.txt")
+        packages=$(cat "$RUNNER_TEMP/apt-packages.txt")
+        # Only the download has a time limit: stopping dpkg halfway would
+        # leave the system broken
+        download() {
+          # shellcheck disable=SC2086
+          timeout -k 10 "$SECONDS_PER_DOWNLOAD" sudo DEBIAN_FRONTEND=noninteractive apt-get "${opts[@]}" -q \
+            install -y --no-install-recommends --download-only $packages
+        }
+        if ! download; then
+          echo "::warning::The packages' download did not finish within $SECONDS_PER_DOWNLOAD s; trying once more from archive.ubuntu.com."
+          bash "$GITHUB_ACTION_PATH/mirror.sh"
+          "$RETRY" 3 180 sudo apt-get "${opts[@]}" -q update
+          if ! download; then
+            echo "::error::The packages' download did not finish within $SECONDS_PER_DOWNLOAD s from either mirror. Run the job again."
+            exit 1
+          fi
+        fi
+        # shellcheck disable=SC2086
+        "$RETRY" 2 600 sudo DEBIAN_FRONTEND=noninteractive apt-get "${opts[@]}" -q install -y --no-install-recommends \
+          --no-download $packages
         # Keep only the files of the versions now installed
         sudo rm -rf "$dir/partial" "$dir/lock"
         for f in "$dir"/*.deb; do
@@ -71,7 +96,7 @@ runs:
         sudo chmod -R a+rX "$dir"
 
     - name: Keep the packages' files for the next runs
-      if: github.event_name != 'pull_request' && steps.restore.outputs.cache-hit != 'true'
+      if: github.ref == 'refs/heads/main' && steps.restore.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/apt-archives

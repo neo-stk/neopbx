@@ -1596,6 +1596,33 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved =>
+      'Non è stato possibile salvare le impostazioni della stampante. Configura di nuovo la stampante.';
+
+  @override
+  String get desktopFaxPopupAdd => 'Aggiungi pagine';
+
+  @override
+  String get desktopFaxPopupAnother => 'È arrivata un’altra stampa';
+
+  @override
+  String get desktopFaxPopupCancelled => 'La stampa è stata annullata.';
+
+  @override
+  String get desktopFaxPopupGetting => 'Caricamento delle pagine';
+
+  @override
+  String get desktopFaxPopupMore => 'Altre opzioni';
+
+  @override
+  String get desktopFaxPrintoutsLostOne => '1 stampa è andata persa alla chiusura di NeoPBX. Stampala di nuovo.';
+
+  @override
+  String desktopFaxPrintoutsLostOther(String count) {
+    return '$count stampe sono andate perse alla chiusura di NeoPBX. Stampale di nuovo.';
+  }
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 stampa in attesa';
 
   @override
@@ -1647,6 +1674,10 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Il tuo amministratore ha disattivato la stampante fax.';
+
+  @override
+  String get desktopFaxStateProfileMismatch =>
+      'La stampante fax non può usare la cartella in cui NeoPBX conserva i suoi dati. Rivolgiti all’amministratore.';
 
   @override
   String desktopFaxStateReady(String name) {

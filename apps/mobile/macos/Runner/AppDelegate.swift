@@ -9,12 +9,51 @@ import UserNotifications
 
 @main
 class AppDelegate: FlutterAppDelegate {
+  /// Only when the main window was closed: AppKit asks this too when the
+  /// app hides its last window (to the tray, or behind the fax window).
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-    return true
+    return DesktopWindowPlugin.closed
   }
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
     return true
+  }
+
+  /// When macOS said the session ends (logout, restart, shutdown). A quit
+  /// within 30 seconds is the session's; after a logout another program
+  /// cancelled, a later Quit asks again.
+  private var sessionEndingAt: Date?
+
+  override func applicationWillFinishLaunching(_ notification: Notification) {
+    super.applicationWillFinishLaunching(notification)
+    NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      self?.sessionEndingAt = Date()
+    }
+  }
+
+  /// NeoPBX never holds or delays the end of the session (P141). Flutter's
+  /// own answer cancels the quit to ask the Dart side, and a cancelled quit
+  /// cancels the logout, so at the session's end the app quits at once,
+  /// unasked. The fax printer program loses its standard input with the
+  /// app and takes nothing more: what the print system still queues stays
+  /// there, printouts it held are said lost at the next start.
+  override func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    let powerOff = sessionEndingAt.map { Date().timeIntervalSince($0) < 30 } ?? false
+    if powerOff || AppDelegate.endsSession(NSAppleEventManager.shared().currentAppleEvent) {
+      return .terminateNow
+    }
+    return super.applicationShouldTerminate(sender)
+  }
+
+  /// loginwindow's quit event names why: logout, restart or shutdown.
+  static func endsSession(_ event: NSAppleEventDescriptor?) -> Bool {
+    guard let event, event.eventClass == AEEventClass(kCoreEventClass),
+      event.eventID == AEEventID(kAEQuitApplication),
+      let reason = event.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason))?.enumCodeValue
+    else { return false }
+    return [kAELogOut, kAEReallyLogOut, kAERestart, kAEShutDown].map { OSType($0) }.contains(reason)
   }
 
   // Links from other programs (tel:, callto:, sip:, neopbx://, the identity
@@ -354,10 +393,12 @@ final class CallNotificationsPlugin: NSObject, FlutterPlugin, UNUserNotification
 /// the strip at a screen edge as a borderless window over others on every
 /// Space. macOS keeps no screen edge free for an app, so other windows can
 /// go under it; the settings say so.
-final class DesktopWindowPlugin: NSObject, FlutterPlugin {
+final class DesktopWindowPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
   static weak var window: NSWindow?
   /// The tray is there: closing the window asks the app (onClose).
   static var closeToTray = false
+  /// The main window was closed, not hidden (MainFlutterWindow.close).
+  static var closed = false
   private static var windowChannel: FlutterMethodChannel?
   /// The power assertion that keeps the Mac awake during a call.
   private var awake: IOPMAssertionID = 0
@@ -385,6 +426,37 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin {
   }
 
   private var right = true
+  /// The fax window (lib/features/desktop/fax_printer/fax_popup.dart) keeps
+  /// its engine between printouts: closing only hides it.
+  private var faxWindow: NSWindow?
+
+  private func faxPopup(width: CGFloat, height: CGFloat) {
+    if let window = faxWindow {
+      window.level = .floating
+      NSApp.activate(ignoringOtherApps: true)
+      window.makeKeyAndOrderFront(nil)
+      return
+    }
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
+                          styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.title = "NeoPBX Fax"
+    window.contentViewController = FlutterViewController()
+    window.contentMinSize = NSSize(width: 320, height: 440)
+    window.setContentSize(NSSize(width: width, height: height))
+    window.level = .floating
+    window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+    window.delegate = self
+    window.center()
+    faxWindow = window
+    NSApp.activate(ignoringOtherApps: true)
+    window.makeKeyAndOrderFront(nil)
+  }
+
+  func windowShouldClose(_ sender: NSWindow) -> Bool {
+    Self.windowChannel?.invokeMethod("onFaxClose", arguments: nil)
+    return false
+  }
 
   /// The small incoming-call window at the lower corner on the strip's side,
   /// over other programs, without taking the keyboard.
@@ -487,6 +559,14 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin {
       let l = v("left"), t = v("top"), r = v("right"), b = v("bottom")
       w.setFrame(NSRect(x: l, y: Self.top - b, width: r - l, height: b - t), display: true)
       result(nil)
+    case "faxPopup":
+      let args = call.arguments as? [String: Any] ?? [:]
+      faxPopup(width: CGFloat((args["width"] as? NSNumber)?.doubleValue ?? 392),
+               height: CGFloat((args["height"] as? NSNumber)?.doubleValue ?? 720))
+      result(nil)
+    case "closeFaxPopup":
+      faxWindow?.orderOut(nil)
+      result(nil)
     case "popup":
       let args = call.arguments as? [String: Any] ?? [:]
       popup(width: CGFloat((args["width"] as? NSNumber)?.doubleValue ?? 360),
@@ -497,6 +577,7 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin {
       result(w != nil && w!.isVisible && !w!.isMiniaturized)
     case "show":
       if let w = Self.window {
+        faxWindow?.level = .normal
         if w.isMiniaturized { w.deminiaturize(nil) }
         NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)

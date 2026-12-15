@@ -408,8 +408,10 @@ func (c *checker) configs() {
 				c.template("message", x.Message, false)
 			}
 		case *HTTPConfig:
+			c.prompts("while_waiting", x.WhileWaiting, false)
 			c.http(x)
 		case *LookupConfig:
+			c.prompts("while_waiting", x.WhileWaiting, false)
 			if c.required("provider", x.Provider) && !slices.Contains(c.env.Providers, x.Provider) {
 				c.err(FindProvider, "provider", map[string]string{"provider": clip(x.Provider)})
 			}

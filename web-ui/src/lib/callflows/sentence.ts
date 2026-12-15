@@ -282,6 +282,10 @@ export function sentence(node: FlowNode, names: Names, t: Translate): string {
 /** What a step says, for the line under its sentence; '' when it says nothing or the sentence has it */
 export function saysLine(node: FlowNode, names: Names, t: Translate): string {
 	if (node.type === 'play') return '';
+	if (node.type === 'http_request' || node.type === 'lookup') {
+		const what = sayText(node.config.while_waiting, names, t);
+		return what ? t('callflows.story.while_waiting', { what }) : '';
+	}
 	const what = sayText(node.config.prompts, names, t);
 	return what ? t('callflows.story.says', { what }) : '';
 }

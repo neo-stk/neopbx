@@ -174,7 +174,7 @@ func (h *handlers) control(w http.ResponseWriter, r *http.Request, in controlIn,
 	}
 	details["extension"] = x.Number
 	dept, _ := routeutil.ParseID(call.DepartmentID)
-	_ = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+	routeutil.AuditAfter(r, h.d, action, call.ID, func(tx *store.Tx) error {
 		switch action {
 		case "call.held":
 			return audit(r, tx, auditlog.Entry{Action: "call.held", TargetType: "call", TargetID: call.ID, DepartmentID: dept, Details: details})
@@ -337,7 +337,7 @@ func (h *handlers) takeAsFax(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dept, _ := routeutil.ParseID(call.DepartmentID)
-	_ = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+	routeutil.AuditAfter(r, h.d, "call.taken_as_fax", call.ID, func(tx *store.Tx) error {
 		return audit(r, tx, auditlog.Entry{Action: "call.taken_as_fax", TargetType: "call", TargetID: call.ID, DepartmentID: dept,
 			Details: map[string]any{"extension": own.Number, "fax_box": box.ID}})
 	})

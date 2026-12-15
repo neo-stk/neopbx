@@ -230,6 +230,8 @@ the step reads in the story.
 - **Figures of real calls**: per step how many calls came through in the last 7 or 30 days, and
   per way on how many took it; where calls left the flow (hung up, transferred, failed). The
   journal already keeps each call's path through the flow; the figures are counted from it.
+  The figures follow the flow: after it moves to another department, the people there see its
+  whole history, also the calls from before the move.
 
 ## Where it lives
 
@@ -267,8 +269,10 @@ What Asterisk as it is cannot do:
   speech interface that NeoPBX uses; a flow listens after the prompt, as today.
 - Detecting an answering machine on a make-call reliably: Asterisk's AMD application guesses
   from silence patterns; it is not offered.
-- Parallel branches that run at the same time (#543): one call is one channel in one place;
-  "ring two things at once" stays a ring group.
+- Independent branches that compete for a call's audio or decide different destinations.
+  An HTTP request or lookup can play a prompt in parallel (#543): choose **Play while waiting**
+  in **More settings**. One step waits for both tasks and takes one exit. To ring several
+  phones at once, use a ring group.
 
 ## Tests
 

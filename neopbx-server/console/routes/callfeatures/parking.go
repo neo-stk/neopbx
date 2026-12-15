@@ -344,7 +344,7 @@ func (h *handlers) park(w http.ResponseWriter, r *http.Request) {
 		engineFailed(w, r, err)
 		return
 	}
-	_ = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+	routeutil.AuditAfter(r, h.d, "call.parked", callID, func(tx *store.Tx) error {
 		return audit(r, tx, auditlog.Entry{Action: "call.parked", TargetType: "call", TargetID: callID, DepartmentID: x.DepartmentID,
 			Details: map[string]any{"extension": x.Number, "slot_id": pc.SlotID}})
 	})
@@ -400,7 +400,7 @@ func (h *handlers) retrieve(w http.ResponseWriter, r *http.Request) {
 		engineFailed(w, r, err)
 		return
 	}
-	_ = h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+	routeutil.AuditAfter(r, h.d, "call.retrieved", callID, func(tx *store.Tx) error {
 		return audit(r, tx, auditlog.Entry{Action: "call.retrieved", TargetType: "call", TargetID: callID, DepartmentID: x.DepartmentID,
 			Details: map[string]any{"extension": x.Number, "slot_id": slot.ID}})
 	})

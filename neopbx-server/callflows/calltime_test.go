@@ -6,6 +6,7 @@ import (
 	"io"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -314,7 +315,7 @@ func checkMessageAtFlowLimit(t *testing.T, hangUp, holdRead bool) {
 	t.Helper()
 	doc := newFlow().variable("message", "string", "").variable("who", "string", "").node("start", TypeStart, StartConfig{}).
 		node("rec", TypeRecord, RecordConfig{Prompts: prompt("flow.record_after_tone"), Beep: true, Variable: "message", MaxSeconds: 30}).
-		node("find", TypeLookup, LookupConfig{Provider: "phonebook", Number: "caller.number", NameVariable: "who"}).
+		node("find", TypeLookup, LookupConfig{Provider: "phonebook", Number: "caller.number", NameVariable: "who", WhileWaiting: prompt("ivr.welcome")}).
 		node("mail", TypeEmail, EmailConfig{To: "office@fernhill.example", Subject: "Message from {{who}}", Body: "{{message}}"}).
 		node("person", TypeTransfer, TransferConfig{Target: "destination", Destination: toBob()}).
 		edge("start", "next", "rec").edge("rec", "recorded", "find").edge("rec", "empty", "person").
@@ -430,4 +431,65 @@ func TestACallsTimeInAllItsFlowsEndsAtTheLongestLimit(t *testing.T) {
 		t.Errorf("%d flow segments, the last %+v", n, last)
 	}
 	h.clean()
+}
+
+// A queue that gives up on its caller sends them to a flow that says
+// goodbye. Asterisk lets the caller out of the queue's holding bridge a
+// moment after it answered the request to destroy it; a prompt asked for
+// in that moment is lost (#1643). The flow's prompt plays all the same.
+func TestAFlowAfterAQueuePlaysOnceTheCallerLeftTheHoldingBridge(t *testing.T) {
+	first := newFlow().node("start", TypeStart, StartConfig{}).
+		node("queue", TypeTransfer, TransferConfig{Target: "destination", Destination: &calling.Destination{Kind: queues.Kind, ID: "1"}}).
+		edge("start", "next", "queue").Document
+	second := newFlow().node("start", TypeStart, StartConfig{}).node("bye", TypeDisconnect, bye()).edge("start", "next", "bye").Document
+	harness := newHarness(t, first, second)
+	harness.ast.SetHoldLeaveDelay(300 * time.Millisecond)
+	addWaitingQueue(t, harness, 5*time.Second, "2")
+	harness.callIn()
+	// The queue gives up after 5 s; the caller is out of its bridge 300 ms
+	// later, and the goodbye starts then, not only after Enter's longest
+	// wait
+	harness.advance(5500 * time.Millisecond)
+	if !slices.Contains(harness.plays(), "1100") {
+		t.Fatalf("the caller did not hear the goodbye after the queue: %v", harness.ast.Actions())
+	}
+	harness.advance(10 * time.Second)
+	harness.clean()
+}
+
+// A call blind-transferred to a flow waits with music while it is routed;
+// the flow stops it before it talks, so the caller hears the flow alone
+// (as after a parked call comes back, #1643).
+func TestAFlowStopsTheMusicOfATransferBeforeItTalks(t *testing.T) {
+	flow := newFlow().node("start", TypeStart, StartConfig{}).node("hello", TypePlay, PlayConfig{Prompts: prompt("ivr.welcome")}).
+		node("bye", TypeDisconnect, bye()).edge("start", "next", "hello").edge("hello", "next", "bye").Document
+	harness := newHarness(t, flow)
+	harness.alice.Dial("202")
+	harness.settle()
+	harness.bob.Answer()
+	harness.advance(time.Second)
+	if !harness.alice.TalksTo(harness.bob) {
+		t.Fatal("alice and bob do not talk")
+	}
+	if !harness.bob.Transfer("700") {
+		t.Fatal("bob could not transfer")
+	}
+	harness.settle()
+	actions := harness.ast.Actions()
+	moh, stop, play := -1, -1, -1
+	for i, a := range actions {
+		switch {
+		case strings.HasPrefix(a, "bridge-moh c1 "):
+			moh = i
+		case strings.HasPrefix(a, "bridge-stop-moh c1"):
+			stop = i
+		case strings.HasPrefix(a, "play ") && strings.Contains(a, "/1000") && play < 0:
+			play = i
+		}
+	}
+	if moh < 0 || play < 0 || stop < moh || stop > play {
+		t.Fatalf("the transfer's music did not stop before the flow played (music %d, stop %d, play %d): %v", moh, stop, play, actions)
+	}
+	harness.advance(10 * time.Second)
+	harness.clean()
 }

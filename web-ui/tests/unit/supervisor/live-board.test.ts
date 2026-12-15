@@ -308,6 +308,37 @@ describe('live-board helpers', () => {
 		expect(b.waiting).toHaveLength(0);
 	});
 
+	test('joining a monitored call does not put the listening leg above it as a new call', () => {
+		const board = emptyBoard();
+		const target = sampleCall({ state: 'talking' });
+		const supervisor = { extension_id: '10', number: '200', name: 'Clara Fernhill' };
+		board.calls = [target];
+		board.sessions = [
+			{
+				call_id: 'monitor',
+				mode: 'barge',
+				supervisor,
+				target_call_id: target.id,
+				party: { extension_id: '11', number: '201', name: 'Jonas Weber' },
+				department_id: '1',
+				started_at: target.started_at,
+				own: true
+			}
+		];
+		const call = sampleCall({ id: 'monitor', state: 'talking' });
+		const permissions = { canControl: true, canListen: true };
+		const joined = applyBoardEvent(board, { type: 'call.changed', call }, permissions);
+		expect(joined.calls).toEqual([target]);
+		expect(joined.sessions).toHaveLength(1);
+		const stopped = applyBoardEvent(
+			joined,
+			{ type: 'call.ended', call: { ...call, state: 'ended' } },
+			permissions
+		);
+		expect(stopped.sessions).toHaveLength(0);
+		expect(stopped.calls).toEqual([target]);
+	});
+
 	test('applyBoardEvent updates presence, status and pbx link in-place', () => {
 		let b = emptyBoard();
 		b = applyBoardEvent(
