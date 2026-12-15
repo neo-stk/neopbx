@@ -354,7 +354,7 @@ describe('attentionCopy describes each condition', () => {
 				severity: 'critical',
 				count: 1,
 				href: '/admin/settings/network#phone-engine',
-				details: { since: '2026-12-15T10:00:00.000Z' }
+				details: {}
 			},
 			title: 'The phone system could not load its new dialling rules',
 			detail:
@@ -383,6 +383,18 @@ describe('attentionCopy describes each condition', () => {
 			},
 			title: '2 dial codes call the emergency services',
 			detail: 'Dialling *31#5, #5 calls the emergency services instead of their features.',
+			action: 'Open emergency calls'
+		},
+		{
+			item: {
+				kind: 'dial_code_emergency',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/lines/emergency',
+				details: { code: '*31#5', feature: 'status.away', codes: '*31#5' }
+			},
+			title: 'A dial code calls the emergency services',
+			detail: 'Dialling *31#5 calls the emergency services instead of its feature.',
 			action: 'Open emergency calls'
 		},
 		{

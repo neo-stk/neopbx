@@ -305,7 +305,7 @@ describe('EmergencyTab', () => {
 		render(EmergencyTab, { trunks, departments: [] });
 		expect(
 			await screen.findByText(
-				'These dial codes call the emergency services, so their features never run: *31#5 (status.away). Give them other codes with neopbx dial-codes set.'
+				'The dial code *31#5 (status.away) calls the emergency services, so its feature never runs. Give it another code with neopbx dial-codes set.'
 			)
 		).toBeInTheDocument();
 	});

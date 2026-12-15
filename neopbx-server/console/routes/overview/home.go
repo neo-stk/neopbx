@@ -313,7 +313,7 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			if e := h.d.PBX.Status(ctx).Config.LastError; e != nil && e.Code == pbx.ErrCodeReload {
 				attention = append(attention, AttentionItem{
 					Kind: AttentionPhoneConfigNotLoaded, Severity: SeverityCritical, Count: 1,
-					Href: "/admin/settings/network#phone-engine", Details: map[string]string{"since": httpx.ISOTime(e.At)},
+					Href: "/admin/settings/network#phone-engine", Details: map[string]string{},
 				})
 			}
 		}

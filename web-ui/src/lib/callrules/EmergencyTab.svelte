@@ -179,17 +179,27 @@
 		{#if emergency.number_clashes.length}
 			<Notice
 				tone="warning"
-				message={t('lines.emergency_number_clashes', {
-					numbers: firstTen(emergency.number_clashes.map((c) => `${c.number} (${c.emergency})`))
-				})}
+				message={tn(
+					'lines.emergency_number_clashes_one',
+					'lines.emergency_number_clashes_other',
+					emergency.number_clashes.length,
+					{
+						numbers: firstTen(emergency.number_clashes.map((c) => `${c.number} (${c.emergency})`))
+					}
+				)}
 			/>
 		{/if}
 		{#if emergency.dial_code_clashes.length}
 			<Notice
 				tone="warning"
-				message={t('lines.emergency_dial_code_clashes', {
-					codes: firstTen(emergency.dial_code_clashes.map((c) => `${c.code} (${c.feature})`))
-				})}
+				message={tn(
+					'lines.emergency_dial_code_clashes_one',
+					'lines.emergency_dial_code_clashes_other',
+					emergency.dial_code_clashes.length,
+					{
+						codes: firstTen(emergency.dial_code_clashes.map((c) => `${c.code} (${c.feature})`))
+					}
+				)}
 			/>
 		{/if}
 		{#if gap === 'none' || !statement?.top}
