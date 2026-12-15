@@ -10,6 +10,11 @@
       "title": "Yealink SIP-T44U, SIP-T44W and SIP-T34W Datasheets: the codecs, without Opus",
       "version": "pages of 2026-07-20",
       "url": "https://support.yealink.com/docs/sip-t44u/yealink-sip-t44u-datasheet/dd2fdcc927d849248e0090617450c448"
+    },
+    {
+      "title": "Yealink Support documentation: features.key_as_send (\"Key As Send\", 0 disabled, 1 # key, 2 * key; all phones except CP925/CP935W)",
+      "version": "firmware 86, page of 2026-12-03",
+      "url": "https://support.yealink.com/docs/cp925/display/d9eae50668b7471fb89f488178f9db7a"
     }
   ],
   "settings": [
@@ -56,6 +61,7 @@
     "expansion_module.X.key.X.line",
     "expansion_module.X.key.X.type",
     "expansion_module.X.key.X.value",
+    "features.key_as_send",
     "features.remote_phonebook.enable",
     "features.remote_phonebook.flash_time",
     "lang.gui",

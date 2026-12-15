@@ -5,6 +5,11 @@
       "title": "Administrator's Guide for SIP-T2 & T3 & T4 & T5 & CP92X & CP935W IP Phones: the parameter tables, \"Supported Audio Codecs\" per phone model",
       "version": "86.60, November 2022",
       "url": "https://support.yealink.com/docs/sip-t26p/administrators-guide-for-sip-t2-t3-t4-t5-cp92x-cp935w-ip-phones-v86-60-pdf/5668c336f8264079b3311d6facbb5754"
+    },
+    {
+      "title": "Yealink Support documentation: features.key_as_send (\"Key As Send\", 0 disabled, 1 # key, 2 * key; all phones except CP925/CP935W)",
+      "version": "firmware 86, page of 2026-12-03",
+      "url": "https://support.yealink.com/docs/cp925/display/d9eae50668b7471fb89f488178f9db7a"
     }
   ],
   "settings": [
@@ -53,6 +58,7 @@
     "expansion_module.X.key.X.line",
     "expansion_module.X.key.X.type",
     "expansion_module.X.key.X.value",
+    "features.key_as_send",
     "features.remote_phonebook.enable",
     "features.remote_phonebook.flash_time",
     "lang.gui",

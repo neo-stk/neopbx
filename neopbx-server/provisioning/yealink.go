@@ -122,13 +122,17 @@ type yealinkSettingSet struct {
 	// Guide is the guide whose chapters the files' sections name; ""
 	// is the desk phones' Administrator's Guide V86.60
 	Guide string
+	// NoSendKey turns # and * off as send keys (features.key_as_send 0),
+	// where Yealink documents the setting: the firmware 86 phones ("All
+	// phones except CP925/CP935W"), #1846
+	NoSendKey bool
 }
 
 var yealinkSettingSets = map[string]yealinkSettingSet{
 	// The current models, the T4S, T5S, T3 and the T27G
-	"86": {Codecs: yealinkCodec},
+	"86": {Codecs: yealinkCodec, NoSendKey: true},
 	// T44U, T44W, T34W: firmware 86 without Opus (their datasheets)
-	"86-noopus": {Codecs: []string{"g722", "pcmu", "pcma", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "g723_53", "g723_63", "ilbc_15_2kpbs", "ilbc_13_33kpbs"}},
+	"86-noopus": {NoSendKey: true, Codecs: []string{"g722", "pcmu", "pcma", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "g723_53", "g723_63", "ilbc_15_2kpbs", "ilbc_13_33kpbs"}},
 	// T48G, T46G, T42G, T41P, T29G: last firmware 83, no Opus
 	"83": {LangPrefix: "static.", NoLanguages: []string{"Arabic", "Czech"},
 		Codecs: []string{"g722", "pcmu", "pcma", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "g723_53", "g723_63", "ilbc_15_2kpbs", "ilbc_13_33kpbs"}},
@@ -141,6 +145,11 @@ var yealinkSettingSets = map[string]yealinkSettingSet{
 	"84": {NoLanguages: []string{"Arabic", "Czech"},
 		Codecs: []string{"opus", "g722", "pcmu", "pcma", "g729", "g726_16", "g726_24", "g726_32", "g726_40", "ilbc_15_2kpbs", "ilbc_13_33kpbs"}},
 }
+
+// yealinkSendKeyless are the firmware 86 models Yealink leaves out of
+// features.key_as_send ("All phones except CP925/CP935W"): NeoPBX sets
+// nothing on them (P157).
+var yealinkSendKeyless = map[string]bool{"yealink-cp925": true, "yealink-cp935w": true}
 
 // yealinkSettingsOf is the setting set of a model's firmware line.
 func yealinkSettingsOf(m *Model) (yealinkSettingSet, bool) {
@@ -186,6 +195,7 @@ type yealinkData struct {
 	UnusedAccounts                             []int
 	Handsets                                   []yealinkHandset
 	NoLangGUI, NoAutoAnswer, ClearUnused       bool
+	NoSendKey                                  bool
 	TimeZoneOffset, TimeZoneName               string
 	LanguageName, Tones, LangPrefix, Guide     string
 	SSLMethod                                  int
@@ -219,7 +229,7 @@ func yealinkView(v *Vendor, spec FileSpec, in RenderInput, warn func(string, ...
 	if guide == "" {
 		guide = "Administrator's Guide V86.60"
 	}
-	d := yealinkData{Guide: guide, LangPrefix: set.LangPrefix, NoLangGUI: set.NoLangGUI, NoAutoAnswer: set.NoAutoAnswer, ClearUnused: set.ClearUnused, ModelName: m.Name, MACColons: FormatMAC(in.MAC), PhoneURL: in.PhoneURL,
+	d := yealinkData{Guide: guide, LangPrefix: set.LangPrefix, NoLangGUI: set.NoLangGUI, NoAutoAnswer: set.NoAutoAnswer, ClearUnused: set.ClearUnused, NoSendKey: set.NoSendKey && !yealinkSendKeyless[m.ID], ModelName: m.Name, MACColons: FormatMAC(in.MAC), PhoneURL: in.PhoneURL,
 		CommonFile: m.Vars["common_file"], MACFile: in.MAC + ".cfg"}
 	if spec.Kind != FileConfig {
 		return d, nil
