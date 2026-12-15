@@ -377,3 +377,13 @@ func (q *winQueue) Has(id uint32) (bool, error) {
 	}
 	return false, nil
 }
+
+// printerDescriptor is a printer's access list as SDDL, by its name: the
+// account may read its own printer's (P146a, RC).
+func printerDescriptor(name string) (string, error) {
+	sd, err := windows.GetNamedSecurityInfo(name, windows.SE_PRINTER, windows.DACL_SECURITY_INFORMATION)
+	if err != nil {
+		return "", err
+	}
+	return sd.String(), nil
+}

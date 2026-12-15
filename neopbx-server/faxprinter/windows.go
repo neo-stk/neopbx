@@ -43,6 +43,8 @@ type Windows struct {
 	// list, and running a script with the account's rights or elevated
 	lister func() []winPrinter
 	runner func(script string, admin bool) error
+	// descriptor stands in for reading a printer's access list
+	descriptor func(name string) (string, error)
 }
 
 // MovePending reports a printer that still writes into the earlier folder.
@@ -51,7 +53,9 @@ func (w Windows) MovePending() bool {
 }
 
 // Moved is the set-up once the printer writes into the local folder.
-func (w Windows) Moved() Setup { return Windows{Spool: w.target(), lister: w.lister, runner: w.runner} }
+func (w Windows) Moved() Setup {
+	return Windows{Spool: w.target(), lister: w.lister, runner: w.runner, descriptor: w.descriptor}
+}
 
 // target is the spool file a set-up points the printer at: the local one,
 // also while the printer still writes into the earlier folder. The
@@ -74,7 +78,7 @@ func (w Windows) OnTarget(r Registration) bool {
 // account's own rights or, with admin, in the elevated step (asking once).
 // The printer itself stays, with its queue and whatever waits in it.
 func (w Windows) Move(r Registration, admin bool) error {
-	to := Windows{Spool: w.Target, lister: w.lister, runner: w.runner}
+	to := Windows{Spool: w.Target, lister: w.lister, runner: w.runner, descriptor: w.descriptor}
 	to.prepare(r)
 	script, err := to.addScript(r)
 	if err != nil {
@@ -409,10 +413,20 @@ func (w Windows) DisplayName(r Registration) string {
 
 // State says whether the account's printer is there.
 func (w Windows) State(r Registration) (string, error) {
-	if w.own(w.rows(), r) != nil {
-		return StateReady, nil
+	p := w.own(w.rows(), r)
+	if p == nil {
+		return StateMissing, nil
 	}
-	return StateMissing, nil
+	// An elevated step that was cut off left the administrators their rights: the printer is set up
+	// again, which puts the account's descriptor back as its last step (P146a)
+	read := w.descriptor
+	if read == nil {
+		read = printerDescriptor
+	}
+	if sddl, err := read(p.Name); err == nil && AdminsLeftOn(sddl, r.SID) {
+		return StateMissing, nil
+	}
+	return StateReady, nil
 }
 
 func readResult(out, errOut string, _ int) error {
