@@ -51,7 +51,10 @@ abstract interface class SoundPlayer {
 /// macOS: an AVAudioEngine on the chosen output (`DesktopSoundPlugin` in
 /// `macos/Runner/AppDelegate.swift`, #1502). Both on one channel.
 class ChannelSoundPlayer implements SoundPlayer {
-  ChannelSoundPlayer([MethodChannel? channel]) : _channel = channel ?? defaultChannel {
+  /// [quietWithoutRunner]: a host without the runner's player plays nothing
+  /// and says nothing (Windows); otherwise [play] throws, for a backup to
+  /// take over (macOS, [BackedSoundPlayer]).
+  ChannelSoundPlayer([MethodChannel? channel, this.quietWithoutRunner = true]) : _channel = channel ?? defaultChannel {
     // The runner says when a ring on the chosen output went over to the
     // system's own (unplugged during the ring), or could not go on at all.
     _channel.setMethodCallHandler((call) async {
@@ -60,9 +63,15 @@ class ChannelSoundPlayer implements SoundPlayer {
           _fellBack.value = true;
         case 'failed':
           _ringFailed(call.arguments);
+          await onFailed?.call(call.arguments is int ? call.arguments as int : -1);
       }
     });
   }
+
+  final bool quietWithoutRunner;
+
+  /// Told when a ring stopped and the runner could not play it on again.
+  Future<void> Function(int code)? onFailed;
 
   /// A ring that does not sound goes into the log with the system's code.
   static void _ringFailed(Object? code) => appLog?.log('ring_failed', {'error': code is int ? code : -1});
@@ -80,7 +89,8 @@ class ChannelSoundPlayer implements SoundPlayer {
       final answer = await _channel.invokeMethod<Object?>('play', {'path': path, 'loop': loop, 'device': ?device});
       _fellBack.value = answer is Map && answer['fallback'] == true;
     } on MissingPluginException {
-      // A host without the runner: silent.
+      // A host without the runner: silent, or the backup's turn.
+      if (!quietWithoutRunner) rethrow;
     } on PlatformException catch (e) {
       // The system's own output refused it too: logged, then said.
       _ringFailed(e.details);

@@ -952,20 +952,34 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
     engine.attach(player)
     engine.connect(player, to: engine.mainMixerNode, format: file.processingFormat)
     try engine.start()
-    player.scheduleBuffer(buffer, at: nil, options: loop ? .loops : [], completionHandler: nil)
+    // A sound played once is over when its buffer is: nothing to play on again after that
+    player.scheduleBuffer(buffer, at: nil, options: loop ? .loops : []) { [weak self] in
+      DispatchQueue.main.async {
+        if let self = self, self.player === player { self.playing = nil }
+      }
+    }
     player.play()
     self.engine = engine
     self.player = player
     playing = (path, loop)
-    // The chosen output unplugged during the ring: the engine stops; the ring goes on on the default
+    // The engine stops when its output changes: the chosen one unplugged, the default switched. The
+    // ring goes on, on the chosen output while it is there, else on the default, and the app hears
+    // when it went over to the default or could not go on at all (the app's backup takes it then)
     observer = NotificationCenter.default.addObserver(
       forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
     ) { [weak self] _ in
-      guard let self = self, let now = self.playing, uid != nil, !engine.isRunning else { return }
-      if (try? self.play(path: now.path, loop: now.loop, uid: nil)) != nil {
-        self.channel?.invokeMethod("fellBack", arguments: nil)
-      } else {
-        self.channel?.invokeMethod("failed", arguments: -1)
+      guard let self = self, let now = self.playing, !engine.isRunning else { return }
+      do {
+        if try self.play(path: now.path, loop: now.loop, uid: uid) {
+          self.channel?.invokeMethod("fellBack", arguments: nil)
+        }
+      } catch {
+        if uid != nil, (try? self.play(path: now.path, loop: now.loop, uid: nil)) != nil {
+          self.channel?.invokeMethod("fellBack", arguments: nil)
+        } else {
+          self.stop()
+          self.channel?.invokeMethod("failed", arguments: (error as NSError).code)
+        }
       }
     }
     return fallback

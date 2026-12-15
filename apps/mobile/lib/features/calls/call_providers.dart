@@ -14,6 +14,7 @@ import '../../core/phone_systems/phone_system.dart';
 import '../../core/platform/app_permissions.dart';
 import '../../core/platform/desktop_platform.dart';
 import '../../core/platform/phone_platform.dart';
+import '../desktop/backed_sound_player.dart';
 import '../desktop/desktop_tone_player.dart';
 import '../desktop/system_do_not_disturb.dart';
 import '../recent/recent_providers.dart';
@@ -56,7 +57,9 @@ final connectivityMonitorProvider = Provider<ce.ConnectivityMonitor>((ref) {
 /// outputs they can ring on); none on a phone.
 final soundPlayerProvider = Provider<SoundPlayer?>(
   (ref) => switch (defaultTargetPlatform) {
-    TargetPlatform.windows || TargetPlatform.macOS => ChannelSoundPlayer(),
+    TargetPlatform.windows => ChannelSoundPlayer(),
+    // The chosen output through the runner, just_audio on the system's own when that cannot play
+    TargetPlatform.macOS => BackedSoundPlayer(primary: ChannelSoundPlayer(null, false), backup: JustAudioSoundPlayer()),
     TargetPlatform.linux => LinuxSoundPlayer(),
     _ => null,
   },
