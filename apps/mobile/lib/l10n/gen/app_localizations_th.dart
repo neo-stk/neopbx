@@ -1660,6 +1660,10 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'มีเครื่องพิมพ์อื่นในคอมพิวเตอร์นี้ใช้ชื่อของเครื่องพิมพ์แฟกซ์อยู่แล้ว ผู้ดูแลระบบจะเปลี่ยนชื่อหรือลบเครื่องพิมพ์นั้น แล้วตั้งค่าเครื่องพิมพ์แฟกซ์';
+
+  @override
   String get desktopFaxStateNeedsAdmin => 'บัญชีของคุณเพิ่มเครื่องพิมพ์ไม่ได้ ผู้ดูแลระบบอนุญาตได้หนึ่งครั้ง';
 
   @override
@@ -1676,6 +1680,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name พร้อมแล้ว งานพิมพ์จะรอในคิวพิมพ์ระหว่างที่ NeoPBX ปิดอยู่';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'ผู้ดูแลระบบต้องตั้งค่าเครื่องพิมพ์แฟกซ์ใหม่อีกครั้ง';
 
   @override
   String get desktopFaxStateSignedOut => 'เครื่องพิมพ์จะปรากฏเมื่อคุณลงชื่อเข้าใช้ระบบโทรศัพท์ที่คุณส่งแฟกซ์ได้';

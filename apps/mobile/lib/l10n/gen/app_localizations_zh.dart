@@ -1655,6 +1655,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken => '这台电脑上的另一台打印机已经使用了传真打印机的名称。管理员先将其重命名或删除，再设置传真打印机。';
+
+  @override
   String get desktopFaxStateNeedsAdmin => '你的账户不能添加打印机。管理员可以允许一次。';
 
   @override
@@ -1670,6 +1673,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name 已就绪。NeoPBX 关闭时，打印件会在打印队列中等待。';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => '需要管理员重新设置传真打印机。';
 
   @override
   String get desktopFaxStateSignedOut => '登录到可以发送传真的电话系统后，打印机就会出现。';
@@ -6023,6 +6029,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get desktopFaxStateNameTaken => '這台電腦上的另一台印表機已經使用傳真印表機的名稱。管理員先將它重新命名或移除，再設定傳真印表機。';
+
+  @override
   String get desktopFaxStateNeedsAdmin => '你的帳戶不能新增印表機。管理員可以允許一次。';
 
   @override
@@ -6038,6 +6047,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String desktopFaxStateReady(String name) {
     return '$name 已就緒。NeoPBX 關閉時，列印件會在列印佇列中等待。';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => '需要管理員重新設定傳真印表機。';
 
   @override
   String get desktopFaxStateSignedOut => '登入可傳送傳真的電話系統後，印表機就會出現。';

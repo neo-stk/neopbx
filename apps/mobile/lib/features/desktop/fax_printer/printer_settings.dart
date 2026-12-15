@@ -41,13 +41,16 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
       'storage' => l10n.desktopFaxStorage,
       'failed' when view.status.registrationNotSaved => l10n.desktopFaxNotSaved,
       'failed' when view.status.profileMismatch => l10n.desktopFaxStateProfileMismatch,
-      'failed' => [l10n.desktopFaxUnavailable, ?view.status.message].join(' '),
+      // The step's own words stay in the log: the person reads what to do (P146b (3))
+      'failed' when view.status.message == 'name_taken' => l10n.desktopFaxStateNameTaken,
+      'failed' => l10n.desktopFaxUnavailable,
       _ when fixed == false => l10n.desktopFaxStatePolicyOff,
       _ when !enabled => null,
       _ when view.busy => l10n.desktopFaxStateBusy,
       'ready' when view.status.move => l10n.desktopFaxStateMove(name),
       'ready' => l10n.desktopFaxStateReady(name),
       'needs-admin' || 'cancelled' => l10n.desktopFaxStateNeedsAdmin,
+      'set-up-again' => l10n.desktopFaxStateSetUpAgain,
       'no-spooler' when !windows => l10n.desktopFaxStateNoSpooler,
       'offline' => l10n.errorNetwork,
       'off' || 'kept' => l10n.desktopFaxStateSignedOut,
@@ -55,7 +58,8 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
     };
     final admin =
         view.status.supportsAdmin &&
-        (const {'needs-admin', 'cancelled', 'stuck'}.contains(state) || state == 'ready' && view.status.move);
+        (const {'needs-admin', 'cancelled', 'stuck', 'set-up-again'}.contains(state) ||
+            state == 'ready' && view.status.move);
     // Trying again cannot help while the app's folder is not the one the printer may write to
     final retry =
         const {'missing', 'failed', 'offline', 'no-spooler', 'storage'}.contains(state) && !view.status.profileMismatch;

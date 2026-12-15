@@ -1667,6 +1667,10 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'Một máy in khác trên máy tính này đã dùng tên của máy in fax. Quản trị viên đổi tên hoặc gỡ máy in đó, rồi thiết lập máy in fax.';
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'Tài khoản của bạn không được thêm máy in. Quản trị viên có thể cho phép một lần.';
 
@@ -1684,6 +1688,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name đã sẵn sàng. Bản in chờ trong hàng đợi in khi NeoPBX đóng.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'Quản trị viên cần thiết lập lại máy in fax.';
 
   @override
   String get desktopFaxStateSignedOut =>

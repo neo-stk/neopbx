@@ -1669,6 +1669,10 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'इस कंप्यूटर पर किसी दूसरे प्रिंटर का नाम पहले से फ़ैक्स प्रिंटर का नाम है। एक व्यवस्थापक उसका नाम बदलता है या उसे हटाता है, फिर फ़ैक्स प्रिंटर सेट अप करता है।';
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'आपका खाता प्रिंटर नहीं जोड़ सकता। कोई व्यवस्थापक एक बार इसकी अनुमति दे सकता है।';
 
@@ -1687,6 +1691,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name तैयार है। NeoPBX बंद होने पर प्रिंट, प्रिंट कतार में इंतज़ार करते हैं।';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'किसी व्यवस्थापक को फ़ैक्स प्रिंटर फिर से सेट अप करना होगा।';
 
   @override
   String get desktopFaxStateSignedOut =>

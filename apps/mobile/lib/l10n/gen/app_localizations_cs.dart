@@ -1665,6 +1665,10 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'Jiná tiskárna na tomto počítači už má název faxové tiskárny. Správce ji přejmenuje nebo odebere a pak faxovou tiskárnu nastaví.';
+
+  @override
   String get desktopFaxStateNeedsAdmin => 'Váš účet nesmí přidávat tiskárny. Správce to může jednou povolit.';
 
   @override
@@ -1682,6 +1686,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name je připravena. Výtisky čekají ve frontě tisku, dokud je NeoPBX zavřený.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'Správce musí faxovou tiskárnu nastavit znovu.';
 
   @override
   String get desktopFaxStateSignedOut =>

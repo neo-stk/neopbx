@@ -1655,6 +1655,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'このコンピューターの別のプリンターが、すでに FAX プリンターの名前を使っています。管理者がその名前を変えるか削除してから、FAX プリンターを設定します。';
+
+  @override
   String get desktopFaxStateNeedsAdmin => 'このアカウントはプリンターを追加できません。管理者が一度許可できます。';
 
   @override
@@ -1670,6 +1674,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name の準備ができました。NeoPBX を閉じている間、印刷は印刷キューで待ちます。';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'FAX プリンターを管理者がもう一度設定する必要があります。';
 
   @override
   String get desktopFaxStateSignedOut => 'ファクスを送れる電話システムにサインインすると、プリンターが表示されます。';

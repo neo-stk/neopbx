@@ -1667,6 +1667,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'Another printer on this computer already has the fax printer\'s name. An administrator renames or removes it, then sets up the fax printer.';
+
+  @override
   String get desktopFaxStateNeedsAdmin => 'Your account may not add printers. An administrator can allow it once.';
 
   @override
@@ -1683,6 +1687,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name is ready. Printouts wait in the print queue while NeoPBX is closed.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'The fax printer needs setting up again by an administrator.';
 
   @override
   String get desktopFaxStateSignedOut =>

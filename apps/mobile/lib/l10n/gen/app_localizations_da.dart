@@ -1668,6 +1668,10 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'En anden printer på denne computer har allerede faxprinterens navn. En administrator omdøber eller fjerner den og sætter derefter faxprinteren op.';
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'Din konto må ikke tilføje printere. En administrator kan tillade det én gang.';
 
@@ -1686,6 +1690,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name er klar. Udskrifter venter i udskriftskøen, mens NeoPBX er lukket.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'En administrator skal sætte faxprinteren op igen.';
 
   @override
   String get desktopFaxStateSignedOut =>

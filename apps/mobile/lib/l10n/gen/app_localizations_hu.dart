@@ -1672,6 +1672,10 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'A számítógép egy másik nyomtatója már a faxnyomtató nevét viseli. Egy rendszergazda átnevezi vagy eltávolítja, majd beállítja a faxnyomtatót.';
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'A fiókod nem adhat hozzá nyomtatót. Egy rendszergazda egyszer engedélyezheti.';
 
@@ -1690,6 +1694,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name kész. A nyomatok a nyomtatási sorban várnak, amíg a NeoPBX be van zárva.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'Egy rendszergazdának újra be kell állítania a faxnyomtatót.';
 
   @override
   String get desktopFaxStateSignedOut =>

@@ -1674,6 +1674,10 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'Inna drukarka na tym komputerze ma już nazwę drukarki faksu. Administrator zmienia jej nazwę lub ją usuwa, a potem konfiguruje drukarkę faksu.';
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'Twoje konto nie może dodawać drukarek. Administrator może raz na to zezwolić.';
 
@@ -1692,6 +1696,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name jest gotowa. Wydruki czekają w kolejce drukowania, gdy NeoPBX jest zamknięty.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'Administrator musi ponownie skonfigurować drukarkę faksu.';
 
   @override
   String get desktopFaxStateSignedOut =>

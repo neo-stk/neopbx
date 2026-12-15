@@ -1667,6 +1667,10 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'Bu bilgisayardaki başka bir yazıcı zaten faks yazıcısının adını taşıyor. Bir yönetici onu yeniden adlandırır veya kaldırır, ardından faks yazıcısını kurar.';
+
+  @override
   String get desktopFaxStateNeedsAdmin => 'Hesabın yazıcı ekleyemez. Bir yönetici buna bir kez izin verebilir.';
 
   @override
@@ -1684,6 +1688,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name hazır. NeoPBX kapalıyken çıktılar yazdırma kuyruğunda bekler.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'Faks yazıcısının bir yönetici tarafından yeniden kurulması gerekiyor.';
 
   @override
   String get desktopFaxStateSignedOut =>

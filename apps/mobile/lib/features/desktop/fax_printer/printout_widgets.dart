@@ -53,6 +53,7 @@ class _PrinterHostState extends ConsumerState<PrinterHost> {
       'unreadable' => l10n.desktopFaxUnreadable,
       'cancelled' => l10n.desktopFaxPopupCancelled,
       'needs-admin' => l10n.desktopFaxStateNeedsAdmin,
+      'set-up-again' => l10n.desktopFaxStateSetUpAgain,
       'move' => l10n.desktopFaxStateMove(next.status.name ?? 'NeoPBX Fax'),
       'no-spooler' => l10n.desktopFaxStateNoSpooler,
       'stuck' => l10n.desktopFaxStateStuck(next.status.name ?? 'NeoPBX Fax'),
@@ -61,6 +62,7 @@ class _PrinterHostState extends ConsumerState<PrinterHost> {
       'lost' => l10n.desktopFaxPrintoutsLostOther('${notice?.max ?? 0}'),
       'failed' when next.status.registrationNotSaved => l10n.desktopFaxNotSaved,
       'failed' when next.status.profileMismatch => l10n.desktopFaxStateProfileMismatch,
+      'failed' when next.status.message == 'name_taken' => l10n.desktopFaxStateNameTaken,
       null => waitingText(l10n, next),
       _ => l10n.desktopFaxUnavailable,
     };
@@ -82,7 +84,7 @@ class _PrinterHostState extends ConsumerState<PrinterHost> {
                   }
                 },
               )
-            : notice?.reason == 'needs-admin'
+            : notice?.reason == 'needs-admin' || notice?.reason == 'set-up-again'
             ? SnackBarAction(
                 label: l10n.desktopTraySettings,
                 onPressed: () {

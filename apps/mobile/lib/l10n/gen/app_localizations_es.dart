@@ -1673,6 +1673,10 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'Otra impresora de este ordenador ya tiene el nombre de la impresora de fax. Un administrador le cambia el nombre o la elimina y luego configura la impresora de fax.';
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'Tu cuenta no puede añadir impresoras. Un administrador puede permitirlo una vez.';
 
@@ -1691,6 +1695,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name está lista. Las impresiones esperan en la cola de impresión mientras NeoPBX está cerrado.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'Un administrador tiene que volver a configurar la impresora de fax.';
 
   @override
   String get desktopFaxStateSignedOut =>

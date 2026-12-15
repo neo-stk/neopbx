@@ -1655,6 +1655,10 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      '이 컴퓨터의 다른 프린터가 이미 팩스 프린터의 이름을 쓰고 있습니다. 관리자가 그 프린터의 이름을 바꾸거나 제거한 다음 팩스 프린터를 설정합니다.';
+
+  @override
   String get desktopFaxStateNeedsAdmin => '이 계정은 프린터를 추가할 수 없습니다. 관리자가 한 번 허용할 수 있습니다.';
 
   @override
@@ -1670,6 +1674,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name이 준비되었습니다. NeoPBX가 닫혀 있는 동안 인쇄물은 인쇄 대기열에서 기다립니다.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => '관리자가 팩스 프린터를 다시 설정해야 합니다.';
 
   @override
   String get desktopFaxStateSignedOut => '팩스를 보낼 수 있는 전화 시스템에 로그인하면 프린터가 나타납니다.';

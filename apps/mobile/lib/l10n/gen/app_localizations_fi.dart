@@ -1669,6 +1669,10 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'Toisella tämän tietokoneen tulostimella on jo faksitulostimen nimi. Järjestelmänvalvoja nimeää sen uudelleen tai poistaa sen ja ottaa sitten faksitulostimen käyttöön.';
+
+  @override
   String get desktopFaxStateNeedsAdmin => 'Tilisi ei saa lisätä tulostimia. Ylläpitäjä voi sallia sen kerran.';
 
   @override
@@ -1686,6 +1690,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name on valmis. Tulosteet odottavat tulostusjonossa, kun NeoPBX on suljettu.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'Järjestelmänvalvojan on otettava faksitulostin käyttöön uudelleen.';
 
   @override
   String get desktopFaxStateSignedOut =>

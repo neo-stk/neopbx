@@ -3085,6 +3085,12 @@ abstract class AppLocalizations {
   /// **'{name} works as before. An administrator sets it up once more to finish an update.'**
   String desktopFaxStateMove(String name);
 
+  /// Product key mobile.desktop.fax_state_name_taken
+  ///
+  /// In en, this message translates to:
+  /// **'Another printer on this computer already has the fax printer\'s name. An administrator renames or removes it, then sets up the fax printer.'**
+  String get desktopFaxStateNameTaken;
+
   /// Product key mobile.desktop.fax_state_needs_admin
   ///
   /// In en, this message translates to:
@@ -3114,6 +3120,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} is ready. Printouts wait in the print queue while NeoPBX is closed.'**
   String desktopFaxStateReady(String name);
+
+  /// Product key mobile.desktop.fax_state_set_up_again
+  ///
+  /// In en, this message translates to:
+  /// **'The fax printer needs setting up again by an administrator.'**
+  String get desktopFaxStateSetUpAgain;
 
   /// Product key mobile.desktop.fax_state_signed_out
   ///

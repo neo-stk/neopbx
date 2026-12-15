@@ -1671,6 +1671,10 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'En annan skrivare på den här datorn har redan faxskrivarens namn. En administratör byter namn på den eller tar bort den och konfigurerar sedan faxskrivaren.';
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'Ditt konto får inte lägga till skrivare. En administratör kan tillåta det en gång.';
 
@@ -1689,6 +1693,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name är klar. Utskrifter väntar i utskriftskön medan NeoPBX är stängt.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'En administratör behöver konfigurera faxskrivaren igen.';
 
   @override
   String get desktopFaxStateSignedOut =>
