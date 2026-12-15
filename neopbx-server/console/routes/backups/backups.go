@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -301,6 +302,50 @@ type lastRestore struct {
 	RestoredEnvFile      *string     `json:"restored_env_file"`
 	RequestedBy          string      `json:"requested_by"`
 	BackupProductVersion string      `json:"backup_product_version"`
+	// Outcome is "pending" while the restore waits for the restart,
+	// "restored", or for a restore the start could not swap in
+	// "rolled_back" (the server runs on its data from before) or
+	// "stopped" (the server waits for the cause to be fixed).
+	Outcome string `json:"outcome"`
+	// ErrorCode and Error say why it did not go through and what to do
+	// next, null when it went through.
+	ErrorCode *string `json:"error_code"`
+	Error     *string `json:"error"`
+	// SkippedPostgresLines counts the lines of a PostgreSQL backup the
+	// restore left out, by kind; AdjustedPostgresSequences are the
+	// sequences it moved past restored IDs.
+	SkippedPostgresLines      map[string]int `json:"skipped_postgres_lines"`
+	AdjustedPostgresSequences []string       `json:"adjusted_postgres_sequences"`
+}
+
+// lastRestoreOf is the latest restore: the one that waits for the
+// restart, else the latest attempt when it did not go through, else the
+// last one that did.
+func lastRestoreOf(r *http.Request, dataDir string) *lastRestore {
+	if p, _ := backup.Pending(dataDir); p != nil {
+		return &lastRestore{BackupID: p.Backup.ID, BackupCreatedAt: httpx.TimeOf(p.Backup.CreatedAt),
+			SafetyBackupID: optional(p.SafetyBackup), RestartPending: true, RequestedBy: p.RequestedBy, BackupProductVersion: p.Backup.ProductVersion,
+			Outcome: "pending", SkippedPostgresLines: map[string]int{}, AdjustedPostgresSequences: []string{}}
+	}
+	res := backup.LastResult(dataDir)
+	if a := backup.LastAttempt(dataDir); a != nil && a.Outcome != "restored" && (res == nil || !a.At.Before(res.RestoredAt)) {
+		return &lastRestore{BackupID: a.BackupID, BackupCreatedAt: httpx.TimeOf(a.BackupCreatedAt), RequestedBy: a.RequestedBy,
+			Outcome: a.Outcome, ErrorCode: optional(a.Code), Error: optional(kit.T(r, "api_errors."+a.Code, nil)),
+			SkippedPostgresLines: map[string]int{}, AdjustedPostgresSequences: []string{}}
+	}
+	if res == nil {
+		return nil
+	}
+	out := &lastRestore{BackupID: res.Backup.ID, BackupCreatedAt: httpx.TimeOf(res.Backup.CreatedAt),
+		RestoredAt: routeutil.TimeOrNil(res.RestoredAt), SafetyBackupID: optional(res.SafetyBackup), RequestedBy: res.RequestedBy,
+		BackupProductVersion: res.Backup.ProductVersion, Outcome: "restored",
+		SkippedPostgresLines: map[string]int{}, AdjustedPostgresSequences: []string{}}
+	maps.Copy(out.SkippedPostgresLines, res.Backup.SkippedPostgresLines)
+	out.AdjustedPostgresSequences = append(out.AdjustedPostgresSequences, res.Backup.AdjustedPostgresSequences...)
+	if _, err := os.Stat(filepath.Join(dataDir, backup.RestoredEnvFile)); err == nil {
+		out.RestoredEnvFile = optional(filepath.Join(dataDir, backup.RestoredEnvFile))
+	}
+	return out
 }
 
 type statusAnswer struct {
@@ -335,17 +380,7 @@ func (h *handlers) status(w http.ResponseWriter, r *http.Request) {
 		}
 		out.Contents = append(out.Contents, gs)
 	}
-	if p, _ := backup.Pending(h.d.Config.DataDir); p != nil {
-		out.LastRestore = &lastRestore{BackupID: p.Backup.ID, BackupCreatedAt: httpx.TimeOf(p.Backup.CreatedAt),
-			SafetyBackupID: optional(p.SafetyBackup), RestartPending: true, RequestedBy: p.RequestedBy, BackupProductVersion: p.Backup.ProductVersion}
-	} else if res := backup.LastResult(h.d.Config.DataDir); res != nil {
-		out.LastRestore = &lastRestore{BackupID: res.Backup.ID, BackupCreatedAt: httpx.TimeOf(res.Backup.CreatedAt),
-			RestoredAt: routeutil.TimeOrNil(res.RestoredAt), SafetyBackupID: optional(res.SafetyBackup), RequestedBy: res.RequestedBy,
-			BackupProductVersion: res.Backup.ProductVersion}
-		if _, err := os.Stat(filepath.Join(h.d.Config.DataDir, backup.RestoredEnvFile)); err == nil {
-			out.LastRestore.RestoredEnvFile = optional(filepath.Join(h.d.Config.DataDir, backup.RestoredEnvFile))
-		}
-	}
+	out.LastRestore = lastRestoreOf(r, h.d.Config.DataDir)
 	kit.OK(w, r, out)
 }
 

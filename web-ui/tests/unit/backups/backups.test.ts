@@ -9,6 +9,7 @@ import type { BackupOperation, BackupSchedule, BackupTarget } from '../../../src
 import {
 	operationFailed,
 	operationLine,
+	leftOut,
 	passphraseProblem,
 	scheduleBody,
 	scheduleProblems,
@@ -179,6 +180,15 @@ describe('a target', () => {
 		});
 		expect(targetState({ ...nas, last_error: 'no space' }).key).toBe('backups.target_failing');
 		expect(targetState({ ...nas, enabled: false, last_error: 'no space' }).key).toBe('backups.target_off');
+	});
+});
+
+describe('a restore that left lines out', () => {
+	test('names them by kind', () => {
+		expect(leftOut({})).toBe('');
+		expect(leftOut({ CREATE: 12, COMMENT: 3, table_rows: 1250 })).toBe(
+			'COMMENT 3, CREATE 12, table_rows 1,250'
+		);
 	});
 });
 
