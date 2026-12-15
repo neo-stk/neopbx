@@ -330,10 +330,28 @@ func (r *Routing) EmergencyCallerID(u Extension, dev Device) string {
 		}
 		return r.DepartmentEmergency[dept].CallerID
 	}
+	if dev.AtSite && !r.samePlace(u.DepartmentID, dev.EmergencyDepartment) {
+		// A site in the server's country (P156b): someone whose
+		// department calls from elsewhere (a line or country of its own)
+		// shows the site's number, its department's or the server's.
+		return r.emergencyRoute(dev.EmergencyDepartment).CallerID
+	}
 	if u.EmergencyCallerID != "" {
 		return u.EmergencyCallerID
 	}
 	return r.emergencyRoute(u.DepartmentID).CallerID
+}
+
+// samePlace reports whether an extension of the department calls from
+// the place of a site of the department site ("" for a site of no
+// department): the same department, or a department with neither an
+// emergency line nor a country of its own at a site of no department,
+// whose calls go out as the head office's do anyway.
+func (r *Routing) samePlace(department, site string) bool {
+	if department == site {
+		return true
+	}
+	return site == "" && r.DepartmentEmergency[department].TrunkID == "" && r.DepartmentCountry[department] == ""
 }
 
 // DepartmentDevice is a device of the department at no site: it has the
@@ -353,9 +371,14 @@ func (r *Routing) siteCountry(dev Device) bool {
 }
 
 // EmergencyDepartment is the department whose emergency line an emergency
-// call of u from dev takes: the device's own when it has another country
-// than the server's (its site's, P156a), else the extension's.
+// call of u from dev takes: at a site the site's department, "" (the
+// server's line) for a site of no department, whoever's extension is on
+// the device (P156b); at no site the department whose country the device
+// has, else the extension's.
 func (r *Routing) EmergencyDepartment(u Extension, dev Device) string {
+	if dev.AtSite {
+		return dev.EmergencyDepartment
+	}
 	if r.siteCountry(dev) && dev.EmergencyDepartment != "" {
 		return dev.EmergencyDepartment
 	}

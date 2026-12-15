@@ -116,3 +116,85 @@ func TestADeviceAtASiteWithItsOwnCountryReadsItsEmergencyNumbers(t *testing.T) {
 		t.Fatalf("133 from a site in Germany: %+v", d)
 	}
 }
+
+// Where the phone is decides for every site (P156b): a German server, a
+// Vienna department V (Austria, Carrier AT, caller ID +43123456100), a
+// head office department HQ with no line of its own and the Berlin site
+// of no department, and a Hamburg site of department H with its own
+// caller ID. A desk phone or hot desk at Berlin with a V extension or a V
+// visitor dials as Berlin does: 112 and 110 over the server's line first
+// with the server's caller ID, 133 no emergency number. An HQ extension
+// at Berlin keeps its own caller ID. At Hamburg any extension takes H's
+// line and caller ID, H's own extension its own. Only a phone at no site
+// follows its extension's department.
+func TestWhereThePhoneIsDecidesForEverySite(t *testing.T) {
+	de, err := numbering.Get("DE")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &Routing{
+		Plan: de,
+		Trunks: map[string]Trunk{
+			"1": {ID: "1", Name: "Carrier DE", Enabled: true, Outbound: true, MainNumber: "+493023125000",
+				CallerIDFormat: numbering.FormatE164, DialFormat: numbering.FormatNational},
+			"2": {ID: "2", Name: "Carrier AT", Enabled: true, Outbound: true, MainNumber: "+43123456000",
+				CallerIDFormat: numbering.FormatE164, DialFormat: numbering.FormatNational},
+			"3": {ID: "3", Name: "Carrier HH", Enabled: true, Outbound: true, MainNumber: "+494012345000",
+				CallerIDFormat: numbering.FormatE164, DialFormat: numbering.FormatNational},
+		},
+		Outbound:  []OutboundRule{{ID: "r1", TrunkIDs: []string{"1"}}},
+		Emergency: EmergencyRoute{TrunkID: "1", CallerID: "+493023125000"},
+		DepartmentEmergency: map[string]EmergencyRoute{
+			"V": {TrunkID: "2", CallerID: "+43123456100"},
+			"H": {TrunkID: "3", CallerID: "+494012345100"},
+		},
+		DepartmentCountry: map[string]string{"V": "AT"},
+	}
+	vExt := Extension{ID: "v", Number: "301", DepartmentID: "V", EmergencyCallerID: "+43123456201", OutboundCalls: OutboundInternal}
+	hqExt := Extension{ID: "q", Number: "201", DepartmentID: "HQ", EmergencyCallerID: "+493023125201", OutboundCalls: OutboundInternal}
+	hExt := Extension{ID: "h", Number: "401", DepartmentID: "H", EmergencyCallerID: "+494012345201", OutboundCalls: OutboundInternal}
+	berlin := Device{ID: "b1", AtSite: true}
+	hamburg := Device{ID: "h1", AtSite: true, EmergencyDepartment: "H"}
+	app := r.DepartmentDevice("V")
+	for _, c := range []struct {
+		name     string
+		u        Extension
+		dev      Device
+		dialled  string
+		emerg    bool
+		trunks   []string
+		callerID string
+	}{
+		{"Berlin desk, V extension, 112", vExt, berlin, "112", true, []string{"1", "2", "3"}, "+493023125000"},
+		{"Berlin desk, V extension, 110", vExt, berlin, "110", true, []string{"1", "2", "3"}, "+493023125000"},
+		{"Berlin desk, V extension, 133", vExt, berlin, "133", false, nil, ""},
+		{"Berlin desk, HQ extension, 112", hqExt, berlin, "112", true, []string{"1", "2", "3"}, "+493023125201"},
+		{"Hamburg desk, V extension, 112", vExt, hamburg, "112", true, []string{"3", "1", "2"}, "+494012345100"},
+		{"Hamburg desk, HQ extension, 112", hqExt, hamburg, "112", true, []string{"3", "1", "2"}, "+494012345100"},
+		{"Hamburg desk, H extension, 112", hExt, hamburg, "112", true, []string{"3", "1", "2"}, "+494012345201"},
+		{"V app at no site, 133", vExt, app, "133", true, []string{"2", "1", "3"}, "+43123456201"},
+		{"V desk at no site, 112", vExt, Device{ID: "n1"}, "112", true, []string{"2", "1", "3"}, "+43123456201"},
+	} {
+		d, err := Decide(context.Background(), NewMemoryDirectory(), r, c.u, c.dev, c.dialled, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (d.Kind == DecideEmergency) != c.emerg {
+			t.Errorf("%s: %s, want emergency %v", c.name, d.Kind, c.emerg)
+			continue
+		}
+		if !c.emerg {
+			continue
+		}
+		var ids []string
+		for _, x := range d.Trunks {
+			ids = append(ids, x.TrunkID)
+			if x.CallerIDE164 != c.callerID {
+				t.Errorf("%s: caller ID %s on trunk %s, want %s", c.name, x.CallerIDE164, x.TrunkID, c.callerID)
+			}
+		}
+		if !slices.Equal(ids, c.trunks) {
+			t.Errorf("%s: trunks %v, want %v", c.name, ids, c.trunks)
+		}
+	}
+}

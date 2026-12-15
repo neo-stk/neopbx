@@ -600,12 +600,12 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			continue
 		}
 		id := idText(d.ID)
-		place, ok := atSite[d.ID]
-		if !ok && deptCountry[idText(x.DepartmentID)] != "" {
+		place, at := atSite[d.ID]
+		if !at && deptCountry[idText(x.DepartmentID)] != "" {
 			place = siteEmergency{deptCountry[idText(x.DepartmentID)], idText(x.DepartmentID)}
 		}
 		ed := engine.Device{ID: id, ExtensionID: idText(x.ID), Name: d.Name, EmergencyCallerID: d.EmergencyCallerID,
-			Country: place.country, EmergencyDepartment: place.department}
+			Country: place.country, EmergencyDepartment: place.department, AtSite: at}
 		snap.devices[id] = ed
 		snap.model.engDevs = append(snap.model.engDevs, ed)
 		password, err := s.RevealPassword(d)
@@ -630,10 +630,11 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		}
 		// The caller ID and route the engine gives the device's emergency
 		// calls: its own caller ID, else its extension's, its department's
-		// or the server's; a device of a site or department with its own
-		// country takes the site department's line and never the server's
-		// caller ID (P156a). A device whose route is the server's takes it
-		// from the dialplan; the others carry their own.
+		// or the server's; a device at a site takes the site department's
+		// line and a caller ID of the site (P156b), and a device of a site
+		// or department with its own country never the server's caller ID
+		// (P156a). A device whose route is the server's takes it from the
+		// dialplan; the others carry their own.
 		ext := engine.Extension{DepartmentID: idText(x.DepartmentID), EmergencyCallerID: x.EmergencyCallerID}
 		cid := r.EmergencyCallerID(ext, ed)
 		if own := route(r.EmergencyDepartment(ext, ed), cid); !slices.Equal(own, serverRoute) {
@@ -749,11 +750,11 @@ func sortedKeys[V any](m map[string]V) []string {
 type siteEmergency struct{ country, department string }
 
 // emergencyPlaces works out where each device is for emergency calls
-// (P156a): a device at a site with its own country takes that country
-// and the site's department; a device at a site without one takes
-// nothing; a device at no site takes the country of its extension's
-// department, when that department's sites have one. departments maps
-// each department to that country. The server's own country is left out.
+// (P156a, P156b): a device at a site takes the site's department, and
+// the site's country when it has its own; a device at no site takes the
+// country of its extension's department, when that department's sites
+// have one. departments maps each department to that country. The
+// server's own country is left out.
 func emergencyPlaces(ctx context.Context, q store.Querier, server string) (atSite map[int64]siteEmergency, departments map[string]string, err error) {
 	rows, err := q.Query(ctx, `SELECT sd.device_id, s.country, s.department_id FROM site_devices sd JOIN sites s ON s.id = sd.site_id`)
 	if err != nil {
@@ -770,8 +771,11 @@ func emergencyPlaces(ctx context.Context, q store.Querier, server string) (atSit
 			return nil, nil, err
 		}
 		e := siteEmergency{}
+		if dept != nil {
+			e.department = idText(*dept)
+		}
 		if c != "" && c != server && dept != nil {
-			e = siteEmergency{c, idText(*dept)}
+			e.country = c
 		}
 		atSite[id] = e
 	}

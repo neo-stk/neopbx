@@ -561,7 +561,9 @@ func TestFailsafeEmergencyRoutesTryTheCompanysOwnTrunksFirst(t *testing.T) {
 // phone of the main department at no site, and a phone at the Vienna site
 // whose extension moved to Sales all try the Austrian line first and never
 // show the server's emergency caller ID (the head office's address); a
-// phone of Sales at no site keeps the server's route and number.
+// phone of Sales at no site keeps the server's route and number. A phone
+// of the main department at the head office's site of no department
+// dials as the head office does (P156b).
 func TestTheFailsafeKnowsASitesCountryAndNeverShowsTheServersNumberForIt(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
@@ -573,7 +575,7 @@ func TestTheFailsafeKnowsASitesCountryAndNeverShowsTheServersNumberForIt(t *test
 		w := f.extension("302", f.sales)
 		devs := map[string]int64{}
 		f.tx(func(tx *store.Tx) error {
-			for name, ext := range map[string]int64{"vienna": x, "office": y, "moved": z, "sales": w} {
+			for name, ext := range map[string]int64{"vienna": x, "office": y, "moved": z, "sales": w, "berlin": x} {
 				id, _, err := f.s.CreateDevice(f.ctx, tx, Device{ExtensionID: ext, Name: "Desk", Kind: DeviceDeskPhone, Enabled: true})
 				if err != nil {
 					return err
@@ -597,7 +599,14 @@ func TestTheFailsafeKnowsASitesCountryAndNeverShowsTheServersNumberForIt(t *test
 					return err
 				}
 			}
-			return nil
+			// The head office's gateway: a site of no department and no
+			// country of its own, with a phone of the main department.
+			berlin, err := tx.Insert(f.ctx, `INSERT INTO sites (name, country, created_at, updated_at) VALUES ('Berlin', '', ?, ?)`, now, now)
+			if err != nil {
+				return err
+			}
+			_, err = tx.Exec(f.ctx, `INSERT INTO site_devices (device_id, site_id) VALUES (?, ?)`, devs["berlin"], berlin)
+			return err
 		})
 		m := pbx.Model{Asterisk: astconf.Defaults()}
 		m.Asterisk.System.ARIPassword = "test-only-ari-password"
@@ -618,7 +627,7 @@ func TestTheFailsafeKnowsASitesCountryAndNeverShowsTheServersNumberForIt(t *test
 			countries[d.ID] = d.EmergencyCountry
 		}
 		// Each device names the country the failsafe reads first (P156a)
-		for name, want := range map[string]string{"vienna": "AT", "office": "AT", "moved": "AT", "sales": "DE"} {
+		for name, want := range map[string]string{"vienna": "AT", "office": "AT", "moved": "AT", "sales": "DE", "berlin": "DE"} {
 			if got := countries[idText(devs[name])]; got != want {
 				t.Fatalf("%s reads %q first, want %s", name, got, want)
 			}
@@ -637,6 +646,12 @@ func TestTheFailsafeKnowsASitesCountryAndNeverShowsTheServersNumberForIt(t *test
 		if r := routes[idText(devs["sales"])]; len(r) != 0 {
 			t.Fatalf("the Sales phone has a route of its own: %+v", r)
 		}
+		// Where the phone is decides for every site (P156b): the main
+		// department's phone at Berlin takes the server's route and
+		// number, not the Austrian line.
+		if r := routes[idText(devs["berlin"])]; len(r) != 0 {
+			t.Fatalf("the Berlin phone of the main department has a route of its own: %+v", r)
+		}
 		view, err := f.s.Directory().Fresh(f.ctx)
 		if err != nil {
 			t.Fatal(err)
@@ -647,6 +662,21 @@ func TestTheFailsafeKnowsASitesCountryAndNeverShowsTheServersNumberForIt(t *test
 		}
 		if r.DepartmentCountry[idText(f.main)] != "AT" || r.DepartmentCountry[idText(f.sales)] != "" {
 			t.Fatalf("department countries %v", r.DepartmentCountry)
+		}
+		for name, want := range map[string]engine.Device{
+			"berlin": {AtSite: true},
+			"vienna": {AtSite: true, Country: "AT", EmergencyDepartment: idText(f.main)},
+			"office": {Country: "AT", EmergencyDepartment: idText(f.main)},
+			"sales":  {},
+		} {
+			got, err := view.DeviceByResource(f.ctx, engine.EndpointPrefix+idText(devs[name]))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.AtSite != want.AtSite || got.Country != want.Country || got.EmergencyDepartment != want.EmergencyDepartment {
+				t.Errorf("%s: at site %v, country %q, department %q; want %v, %q, %q", name, got.AtSite, got.Country,
+					got.EmergencyDepartment, want.AtSite, want.Country, want.EmergencyDepartment)
+			}
 		}
 	})
 }
