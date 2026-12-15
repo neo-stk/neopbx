@@ -519,3 +519,44 @@ func TestFailsafeReadsTheDevicesOwnCountryFirst(t *testing.T) {
 		t.Error("a country in small letters was taken")
 	}
 }
+
+// A string that is no form on the device's own pass is read again over
+// every country once the lines and codes are read: the lines' last step
+// goes to the other countries' context on the own pass only, and that
+// context's s starts the dialled string from scratch with no line or code
+// taken off (P156a). Without it a Swiss phone loses 110 and 9110 with the
+// server down, and a head office phone every site's number.
+func TestFailsafeReadsAgainOverEveryCountryAfterTheOwnPass(t *testing.T) {
+	cfg := sampleConfig()
+	cfg.Emergency.Countries = []string{"DE", "CH"}
+	cfg.Devices[0].EmergencyCountry = "CH"
+	for _, lines := range []bool{false, true} {
+		cfg.Emergency.OutsideLines = nil
+		if lines {
+			cfg.Emergency.OutsideLines = []numbering.OutsideLine{{Prefix: "9"}}
+		}
+		conf := extensionsOf(t, cfg)
+		other := conf[strings.Index(conf, "["+FailsafeOtherContext+"]"):]
+		if i := strings.Index(other[1:], "\n["); i >= 0 {
+			other = other[:i+1]
+		}
+		want := []string{
+			"exten => s,1,Set(" + passVar + "=all)",
+			" same => n,Set(" + lineNextVar + "=)",
+			" same => n,Set(" + lineCodeVar + "=)",
+			" same => n,Goto(" + FailsafeDeviceContext + ",${" + origVar + "},1)",
+		}
+		if !strings.Contains(other, strings.Join(want, "\n")) {
+			t.Errorf("lines %v: the pass over every country does not start afresh:\n%s", lines, other)
+		}
+		if lines {
+			step := ` same => n(none),GotoIf($["${` + passVar + `}" = "own"]?` + FailsafeOtherContext + ",s,1)"
+			linesCtx := conf[strings.Index(conf, "["+FailsafeLinesContext+"]"):]
+			if !strings.Contains(linesCtx, step+"\n same => n,Hangup(34)") {
+				t.Errorf("the lines' last step does not read again over every country:\n%s", linesCtx)
+			}
+		} else if !strings.Contains(other, " same => n(go),Goto("+FailsafeOtherContext+",s,1)") {
+			t.Errorf("without lines the other countries' context does not read again:\n%s", other)
+		}
+	}
+}
