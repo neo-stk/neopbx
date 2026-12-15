@@ -185,6 +185,7 @@ void main() {
       container.dispose();
     });
     if (_timeline.isNotEmpty) File(_timeline).writeAsStringSync(cases.map(jsonEncode).join('\n'));
-    dir.deleteSync(recursive: true);
+    // The tone player removes its folder (this one) when it ends
+    if (dir.existsSync()) dir.deleteSync(recursive: true);
   });
 }
