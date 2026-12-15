@@ -24,7 +24,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="0.0.385"
+VERSION="0.0.386"
 # The script's folder; the current one when it comes through a pipe
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd) || SCRIPT_DIR=$PWD
 
