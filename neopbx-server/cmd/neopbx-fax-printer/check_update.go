@@ -24,6 +24,16 @@ import (
 //go:embed release-key.pub
 var releaseKeyPEM []byte
 
+// testReleaseKeyPEM is a key the CI's package job adds for its own signed
+// test update (-ldflags -X); empty in every release build, which the
+// release workflow's check keeps so.
+var testReleaseKeyPEM string
+
+// updateKeys are the keys an update's signed list is checked against.
+func updateKeys() []ed25519.PublicKey {
+	return releaseKeys(append(append([]byte{}, releaseKeyPEM...), testReleaseKeyPEM...))
+}
+
 // releaseKeys reads the release keys of releaseKeyPEM; none when the build has none.
 func releaseKeys(text []byte) []ed25519.PublicKey {
 	var keys []ed25519.PublicKey
@@ -61,7 +71,7 @@ func checkUpdateCmd(args []string) int {
 	if *dir == "" || *name == "" || *version == "" {
 		usage()
 	}
-	if err := checkUpdate(*dir, *name, *version, releaseKeys(releaseKeyPEM)); err != nil {
+	if err := checkUpdate(*dir, *name, *version, updateKeys()); err != nil {
 		fmt.Fprintln(os.Stderr, "check-update:", err)
 		return 3
 	}
