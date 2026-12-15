@@ -250,6 +250,11 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	return out, nil
 }
 
+func (s *Service) MailURL(ctx context.Context) string {
+	settings, _ := s.Settings(ctx)
+	return settings.PublicURL
+}
+
 // SettingsChanged drops the settings read into memory, so the next
 // request reads the saved ones.
 func (s *Service) SettingsChanged() {

@@ -10501,6 +10501,10 @@
                   "last_name": { "type": "string" },
                   "language": { "type": "string" },
                   "department_name": { "type": "string" },
+                  "public_url": {
+                    "type": "string",
+                    "description": "Console address for links in mail and QR codes. An HTTP or HTTPS origin, or empty to leave it unset. An already configured address wins."
+                  },
                   "setup_code": {
                     "type": "string",
                     "description": "The code the VM image shows on its console; case, spaces and dashes do not count. Needed when the state says setup_code_required."
@@ -67146,6 +67150,10 @@
         "additionalProperties": false,
         "properties": {
           "setup_needed": { "type": "boolean" },
+          "setup_public_url": {
+            "type": "boolean",
+            "description": "Present and true only during first-run setup when no console address is configured."
+          },
           "signed_in": { "type": "boolean" },
           "must_enrol": {
             "type": "boolean",
@@ -67626,6 +67634,7 @@
               { "type": "null" }
             ]
           },
+          "mail_ready": { "type": "boolean", "description": "The server can send mail. The console offers to send links by mail only then." },
           "server_name": { "type": "string", "description": "Settings › General's server name, \"\" for none." },
           "default_formats": {
             "type": "string",

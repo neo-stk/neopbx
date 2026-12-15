@@ -62,6 +62,7 @@ func newHarnessWith(t *testing.T, env map[string]string, seams Seams, edit func(
 	if edit != nil {
 		edit(&o)
 	}
+	engineFlows(t, &o)
 	srv, err := New(o)
 	if err != nil {
 		t.Fatal(err)

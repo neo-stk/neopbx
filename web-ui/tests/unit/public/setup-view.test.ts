@@ -42,10 +42,32 @@ async function fill(password = 'long-enough-1', again = password) {
 }
 
 describe('first-run setup', () => {
+	test.each([location.origin, 'https://console.example', ''])(
+		'offers the browser address and sends the chosen value %s',
+		async (address) => {
+			server.reply('GET /api/auth/state', authState({ setup_needed: true, setup_public_url: true }));
+			server.reply('POST /api/setup', { status: 201, body: owner.body });
+			const go = await form();
+			const input = field('settings.public_url');
+			expect(input).toHaveValue(location.origin);
+			if (address !== location.origin) {
+				await userEvent.clear(input);
+				if (address) await userEvent.type(input, address);
+			}
+			await fill();
+			await userEvent.click(screen.getByRole('button', { name: 'setup.save' }));
+			await waitFor(() => expect(go).toHaveBeenCalledWith('/'));
+			expect(server.sent.find((request) => request.url === '/api/setup')?.body).toMatchObject({
+				public_url: address
+			});
+		}
+	);
+
 	test('makes the owner with the page language and opens the console', async () => {
 		server.reply('GET /api/auth/state', authState({ setup_needed: true, csrf_token: 'csrf-setup' }));
 		server.reply('POST /api/setup', { status: 201, body: owner.body });
 		const go = await form();
+		expect(screen.queryByLabelText(/^settings\.public_url/)).toBeNull();
 		await fill();
 		await userEvent.click(screen.getByRole('button', { name: 'setup.save' }));
 		await waitFor(() => expect(go).toHaveBeenCalledWith('/'));

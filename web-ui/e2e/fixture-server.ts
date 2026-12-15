@@ -2,7 +2,8 @@
  * A stand-in for the NeoPBX server, for the kit's browser tests and
  * screenshots: it serves the build in build/ and answers the addresses
  * API-NEEDS.md lists with the answers in tests/fixtures, as a signed-in
- * owner. It writes /console-boot.js the way the server must: the head in
+ * owner; a browser with the cookie neopbx_fixture_session=signed-out sees
+ * a server without a session instead, so the sign-in page draws. It writes /console-boot.js the way the server must: the head in
  * boot/console-boot.js, the boot object as JSON, and ");".
  *
  *   node e2e/fixture-server.ts [port]     (Node 22.18 or newer runs it as it is)
@@ -49,8 +50,28 @@ function strings(lang: string): Tree {
 	return known && lang !== 'en' ? merge(read('en'), read(lang)) : read('en');
 }
 
+/** The languages the sign-in page offers, from the meta block of each language file */
+function languages(): { languages: unknown[]; default: string } {
+	const list = fs
+		.readdirSync(LANG)
+		.filter((f) => f.endsWith('.json'))
+		.map(
+			(f) =>
+				(JSON.parse(fs.readFileSync(path.join(LANG, f), 'utf8')) as { meta: Record<string, string> }).meta
+		)
+		.map((m) => ({ code: m.lang, name: m.name, native_name: m.native_name, rtl: m.direction === 'rtl' }))
+		.sort((a, b) => String(a.code).localeCompare(String(b.code)));
+	return { languages: list, default: 'en' };
+}
+
+/** Whether the browser asked for a server without a session (signedOutCookie) */
+const signedOutCookie = 'neopbx_fixture_session=signed-out';
+function signedOut(req: http.IncomingMessage): boolean {
+	return (req.headers.cookie ?? '').split(/;\s*/).includes(signedOutCookie);
+}
+
 /** The boot object of /console-boot.js; `lang` from the neopbx_lang cookie, English by default */
-function bootObject(lang: string): Record<string, unknown> {
+function bootObject(lang: string, signedIn = true): Record<string, unknown> {
 	const rtl = lang === 'ar';
 	return {
 		lang,
@@ -59,15 +80,15 @@ function bootObject(lang: string): Record<string, unknown> {
 		palettes,
 		branding_revision: '1',
 		app_name: 'NeoPBX',
-		signed_in: true,
+		signed_in: signedIn,
 		strings_url: `/api/console/strings/${lang}`,
 		public_paths: ['/login', '/setup', '/error']
 	};
 }
 
-function bootScript(lang: string): string {
+function bootScript(lang: string, signedIn = true): string {
 	const head = fs.readFileSync(path.join(UI, 'boot', 'console-boot.js'), 'utf8').trimEnd();
-	return `${head}(${JSON.stringify(bootObject(lang)).replaceAll('<', '\\u003c')});\n`;
+	return `${head}(${JSON.stringify(bootObject(lang, signedIn)).replaceAll('<', '\\u003c')});\n`;
 }
 
 /** The palettes as the variables tokens.css reads */
@@ -117,6 +138,23 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
 	}
 	const lang = /^\/api\/console\/strings\/([\w-]+)$/.exec(p);
 	if (lang) return json(res, 200, strings(lang[1] ?? 'en'));
+	// What the sign-in page asks, as a server without mail, passkeys or other providers answers it
+	if (p === '/api/auth/state')
+		return json(res, 200, {
+			success: true,
+			data: {
+				setup_needed: false,
+				signed_in: !signedOut(req),
+				must_enrol: false,
+				csrf_token: 'fixture-csrf-token',
+				password_reset: false,
+				passkey_sign_in: false,
+				setup_code_required: false
+			}
+		});
+	if (p === '/api/auth/sign-in-options')
+		return json(res, 200, { success: true, data: { providers: [], directory: false } });
+	if (p === '/api/i18n/languages') return json(res, 200, { success: true, data: languages() });
 	const answers: Record<string, string> = {
 		'/api/console/bootstrap': 'bootstrap.json',
 		'/api/notifications': 'notifications.json',
@@ -156,7 +194,8 @@ const server = http.createServer((req, res) => {
 	// As the server answers it; the browser tests wait for it
 	if (url.pathname === '/api/health')
 		return send(res, 200, TYPES['.json']!, JSON.stringify({ success: true, data: { status: 'ok' } }));
-	if (url.pathname === '/console-boot.js') return send(res, 200, TYPES['.js']!, bootScript(langOf(req)));
+	if (url.pathname === '/console-boot.js')
+		return send(res, 200, TYPES['.js']!, bootScript(langOf(req), !signedOut(req)));
 	if (url.pathname === '/css/branding.css') return send(res, 200, TYPES['.css']!, brandingCss());
 	if (url.pathname === '/branding/favicon.svg')
 		return send(

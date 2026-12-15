@@ -236,7 +236,7 @@ func (h *handlers) test(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	m, err := sender.Render(securitymail.Notice{Kind: securitymail.KindTest, Account: acct, By: p.Account.Username,
-		BaseURL: routeutil.BaseURL(r, set2.PublicURL)})
+		BaseURL: set2.PublicURL})
 	if err != nil {
 		routeutil.Internal(w, r, "render", err)
 		return

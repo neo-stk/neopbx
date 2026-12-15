@@ -247,11 +247,11 @@ func (h *handlers) confirmationBase(w http.ResponseWriter, r *http.Request) (str
 		routeutil.Internal(w, r, "settings", err)
 		return "", false
 	}
-	if !ready || set.PublicURL == "" {
+	if !ready {
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.email_confirmation_unavailable", "email_confirmation_unavailable")
 		return "", false
 	}
-	return set.PublicURL, true
+	return set.PublicURL, routeutil.RequireMailAddress(w, r, set.PublicURL)
 }
 
 // cooledDown answers 429 itself when the account's last confirmation mail
@@ -421,7 +421,7 @@ func (h *handlers) password(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if _, err := sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindPasswordChanged, Account: p.Account,
-			Method: securitymail.PasswordBySelf, BaseURL: h.baseURL(r), At: h.a.Now()}); err != nil {
+			Method: securitymail.PasswordBySelf, BaseURL: h.a.MailURL(ctx), At: h.a.Now()}); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "profile.password_changed", TargetType: "account",
@@ -563,7 +563,7 @@ func (h *handlers) confirmTOTP(w http.ResponseWriter, r *http.Request) {
 	sender := securitymail.New(h.d)
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if _, err := sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindFactorAdded, Account: a, Method: securitymail.MethodTOTP,
-			BaseURL: h.baseURL(r), At: h.a.Now()}); err != nil {
+			BaseURL: h.a.MailURL(ctx), At: h.a.Now()}); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE accounts SET second_factor = ?, totp_secret = ?, totp_pending_secret = '', totp_last_step = ?,
@@ -615,7 +615,7 @@ func (h *handlers) removeFactor(w http.ResponseWriter, r *http.Request) {
 		}
 		if a.TOTPSecret != "" {
 			if _, err := sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindFactorRemoved, Account: a,
-				Method: securitymail.MethodTOTP, BaseURL: h.baseURL(r), At: now}); err != nil {
+				Method: securitymail.MethodTOTP, BaseURL: h.a.MailURL(ctx), At: now}); err != nil {
 				return err
 			}
 		}
@@ -879,13 +879,4 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		h.d.Bus.SettingsChanged(events.SettingsAccounts)
 	}
 	h.settings(w, r)
-}
-
-// baseURL is the console's address for links in mails.
-func (h *handlers) baseURL(r *http.Request) string {
-	set, err := h.a.Settings(r.Context())
-	if err != nil {
-		return routeutil.BaseURL(r, "")
-	}
-	return routeutil.BaseURL(r, set.PublicURL)
 }
