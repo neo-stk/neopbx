@@ -29,111 +29,13 @@ type SignInUnderWay struct{ RetryAfter time.Duration }
 func (e SignInUnderWay) Error() string { return ErrSignInUnderWay.Error() }
 func (e SignInUnderWay) Unwrap() error { return ErrSignInUnderWay }
 
-// signInLimit is how long a sign-in holds the trunk at most: longer than
-// the 64 seconds Asterisk's patch waits for an unregister's final answer
-// (docker/asterisk/defer-register.patch) before it registers anyway.
-const signInLimit = 70 * time.Second
-
-// signIn is a sign-in sent with "pjsip send register" and not yet
-// answered. Asterisk sends an unregister first and the REGISTER after
-// it; a second "pjsip send register" for the same trunk while they are
-// under way could start a second unregister in the moment between
-// pjsip's callback for the first one's answer and Asterisk's handling of
-// it, and that answer would end the patch's wait early (#1867). So the
-// trunk takes no other sign-in until Asterisk shows the answer, as the
-// connection test tells it (lines.freshness): the state changed since
-// the send and is final (Registered or Rejected), or the next
-// registration moved far past what the send scheduled (1 to 11 seconds)
-// to an expiry or a retry, which an answer sets. A trunk that was
-// unregistered before shows no change of state; the fresh expiry tells
-// its answer. signInLimit lets go of a sign-in nobody answers.
-type signIn struct {
-	sent     time.Time
-	prev     RegistrationLine
-	changed  bool
-	low      time.Time
-	answered bool
-}
-
-// look takes what Asterisk shows at at.
-func (in *signIn) look(at time.Time, r RegistrationLine) {
-	if !r.Known {
-		in.answered = true
-		return
-	}
-	if r.Status != in.prev.Status {
-		in.changed = true
-	}
-	in.prev = r
-	next := at.Add(time.Duration(r.Next) * time.Second)
-	final := r.Status == "Registered" || r.Status == "Rejected"
-	moved := next.After(in.low.Add(2*time.Second)) && next.After(in.sent.Add(registrationUnderWay))
-	if next.Before(in.low) {
-		in.low = next
-	}
-	if final && (in.changed || moved) {
-		in.answered = true
-	}
-}
-
-// now is the service's time.
-func (s *Service) now() time.Time {
-	if s.clock == nil {
-		return time.Now()
-	}
-	return s.clock.Now()
-}
-
-// observeSignIns takes a look at every sign-in under way.
-func (s *Service) observeSignIns(lines map[string]RegistrationLine) {
-	at := s.now()
-	s.signMu.Lock()
-	defer s.signMu.Unlock()
-	for resource, in := range s.signIns {
-		in.look(at, lines[resource])
-	}
-}
-
-// signInLeft is how long the trunk's sign-in under way still holds it,
-// 0 when there is none; one that was answered or ran out is let go.
-func (s *Service) signInLeft(resource string) time.Duration {
-	s.signMu.Lock()
-	defer s.signMu.Unlock()
-	in := s.signIns[resource]
-	if in == nil {
-		return 0
-	}
-	left := signInLimit - s.now().Sub(in.sent)
-	if in.answered || left <= 0 {
-		delete(s.signIns, resource)
-		return 0
-	}
-	return left
-}
-
-// SignInUnderWay returns a SignInUnderWay while the trunk's last sign-in
-// still waits for its answer, nil otherwise. It takes a fresh look.
-func (s *Service) SignInUnderWay(ctx context.Context, resource string) error {
-	if s == nil || s.o.Control == nil {
-		return nil
-	}
-	if s.signInLeft(resource) == 0 {
-		return nil
-	}
-	if _, err := s.RegistrationNow(ctx, resource); err != nil {
-		return nil
-	}
-	if left := s.signInLeft(resource); left > 0 {
-		return SignInUnderWay{RetryAfter: left}
-	}
-	return nil
-}
-
 // RefreshRegistration has Asterisk send the trunk's REGISTER again now,
 // over the control socket, and forget the last state it polled, so the
 // next status shows the new answer. resource is the trunk's endpoint
-// name, trk-<id>. While the trunk's last sign-in waits for its answer it
-// sends nothing and returns a SignInUnderWay (signIn).
+// name, trk-<id>. One sign-in of a trunk goes out at a time. On an
+// Asterisk with the sign-in guard's patch (signin.go), it sends nothing
+// while the trunk's last sign-in waits for its answer and returns a
+// SignInUnderWay.
 func (s *Service) RefreshRegistration(ctx context.Context, resource string) error {
 	if s == nil {
 		return ErrOff
@@ -144,19 +46,30 @@ func (s *Service) RefreshRegistration(ctx context.Context, resource string) erro
 	if !strings.HasPrefix(resource, engine.TrunkEndpointPrefix) || strings.ContainsAny(resource, " \t\r\n\x00") {
 		return ErrNoRegistration
 	}
-	// One sign-in at a time, also across the connection test, Register
-	// again and the watch
-	s.sendMu.Lock()
-	defer s.sendMu.Unlock()
-	if err := s.SignInUnderWay(ctx, resource); err != nil {
+	unlock, err := s.lockTrunk(ctx, resource)
+	if err != nil {
 		return err
+	}
+	defer unlock()
+	guarded := s.signInGuarded(ctx)
+	if guarded {
+		if err := s.SignInUnderWay(ctx, resource); err != nil {
+			return err
+		}
 	}
 	before, err := s.RegistrationNow(ctx, resource)
 	if err != nil {
 		return err
 	}
+	// The look right before the send updates the record too: a sign-in
+	// that one failed look above did not show still holds the trunk
+	if guarded {
+		if left := s.signInLeft(resource); left > 0 {
+			return SignInUnderWay{RetryAfter: left}
+		}
+	}
 	sent := s.now()
-	out, err := s.o.Control.Command(ctx, "pjsip send register "+resource)
+	out, err := s.sendSignIn(ctx, resource)
 	if err != nil {
 		return err
 	}
@@ -165,13 +78,9 @@ func (s *Service) RefreshRegistration(ctx context.Context, resource string) erro
 	if strings.Contains(out, "Unable to retrieve registration") {
 		return ErrNoRegistration
 	}
-	in := &signIn{sent: sent, prev: before, low: sent.Add(time.Duration(before.Next) * time.Second)}
-	s.signMu.Lock()
-	if s.signIns == nil {
-		s.signIns = map[string]*signIn{}
+	if guarded {
+		s.keepSignIn(resource, sent, before)
 	}
-	s.signIns[resource] = in
-	s.signMu.Unlock()
 	return nil
 }
 

@@ -4,7 +4,10 @@ package calls_test
 
 import (
 	"context"
+	"errors"
 	"net"
+	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -24,11 +27,13 @@ import (
 // Asterisk sends at once and holds every packet the simulator sends for
 // delay, as a slow provider's network does. The answers to the first
 // unregister (a REGISTER with Expires: 0, and the same again with the
-// password) it holds for unregisterDelay.
+// password) it holds for unregisterDelay; with holdEvery, the answers to
+// every unregister.
 type slowRelay struct {
 	front, back     *net.UDPConn
 	delay           time.Duration
 	unregisterDelay time.Duration
+	holdEvery       bool
 	mu              sync.Mutex
 	peer            *net.UDPAddr
 	unregisters     map[string]bool
@@ -98,7 +103,7 @@ func (r *slowRelay) forward() {
 		if strings.HasPrefix(msg, "REGISTER ") && sipHeader(msg, "Expires") == "0" {
 			tx := transaction(msg)
 			if _, seen := r.unregisters[tx]; !seen {
-				r.unregisters[tx] = len(r.unregisters) < 2
+				r.unregisters[tx] = r.holdEvery || len(r.unregisters) < 2
 			}
 		} else if strings.HasPrefix(msg, "REGISTER ") && !r.unregistered.IsZero() && r.registerAfter.IsZero() {
 			r.registerAfter = time.Now()
@@ -155,6 +160,13 @@ type slowLine struct {
 // is registered through the relay.
 func startSlowLine(t *testing.T, unregisterDelay time.Duration) *slowLine {
 	t.Helper()
+	return startSlowLineHolding(t, unregisterDelay, false)
+}
+
+// startSlowLineHolding is startSlowLine whose relay holds the answers to
+// every unregister when holdEvery is set.
+func startSlowLineHolding(t *testing.T, unregisterDelay time.Duration, holdEvery bool) *slowLine {
+	t.Helper()
 	sb := sandbox.Get(t)
 	l := &slowLine{resource: engine.TrunkEndpointPrefix + calls.TrunkRegistration}
 	l.p = calls.Start(t, calls.Setup{
@@ -167,6 +179,9 @@ func startSlowLine(t *testing.T, unregisterDelay time.Duration) *slowLine {
 		},
 		Configure: func(p *calls.PBX, cfg *astconf.Config) error {
 			l.relay = newSlowRelay(t, sb.IP, p.Carrier.Addr(), 1500*time.Millisecond, unregisterDelay)
+			l.relay.mu.Lock()
+			l.relay.holdEvery = holdEvery
+			l.relay.mu.Unlock()
 			for i := range cfg.Trunks {
 				if cfg.Trunks[i].ID == calls.TrunkRegistration {
 					cfg.Trunks[i].Host, cfg.Trunks[i].Port = sb.IP, l.relay.Port()
@@ -334,4 +349,41 @@ func TestChangingThePasswordWhileTheUnregisterWaits(t *testing.T) {
 	change(l.p.Carrier.RegistrationPassword())
 	must(t, l.svc.RefreshRegistration(l.ctx, l.resource))
 	l.waitRegistered(t, 60*time.Second)
+}
+
+// Register again at a provider that holds the answers to every unregister
+// 16 s, as the server does it: one sign-in, then the watch. The line is
+// signed in again on every Asterisk the server meets: on NeoPBX's build
+// (level 1 and up) the guard holds the line's next sign-ins until the
+// answer and the patched Asterisk sends the REGISTER after the
+// unregister's answer; on an older one (a stock Asterisk) the guard is off
+// and the watch's re-sends bring it back, as before (P159). The calls
+// job's slow part runs it on the checkout's image and on stock 24.0.0
+// (NEOPBX_ASTERISK_LEVEL says which level to expect).
+func TestRegisterAgainBringsBackALineAtAnAlwaysSlowProvider(t *testing.T) {
+	l := startSlowLineHolding(t, 16*time.Second, true)
+	build, err := l.svc.AsteriskBuild(l.ctx)
+	must(t, err)
+	t.Logf("Asterisk build %q, level %d", build.User, build.Level)
+	if want := os.Getenv("NEOPBX_ASTERISK_LEVEL"); want != "" && strconv.Itoa(build.Level) != want {
+		t.Fatalf("Asterisk says level %d, want %s", build.Level, want)
+	}
+	start := time.Now()
+	must(t, l.svc.RefreshRegistration(l.ctx, l.resource))
+	l.svc.WatchRegistration(l.resource)
+	under := l.svc.SignInUnderWay(l.ctx, l.resource)
+	if guarded := build.Level >= pbx.LevelSignInGuard; guarded != errors.Is(under, pbx.ErrSignInUnderWay) {
+		t.Errorf("level %d: the sign-in holds the line: %v", build.Level, under)
+	}
+	for time.Since(start) < 120*time.Second {
+		reg, err := l.svc.RegistrationNow(l.ctx, l.resource)
+		must(t, err)
+		if reg.Status == "Registered" && reg.Next > 12 {
+			t.Logf("level %d: registered again after %.1f s, %d unregister transactions", build.Level, time.Since(start).Seconds(), l.unregisters())
+			return
+		}
+		time.Sleep(time.Second)
+	}
+	reg, _ := l.svc.RegistrationNow(l.ctx, l.resource)
+	t.Errorf("level %d: not registered again after 120 s: %+v, %d unregister transactions", build.Level, reg, l.unregisters())
 }

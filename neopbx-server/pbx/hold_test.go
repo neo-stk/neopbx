@@ -87,17 +87,42 @@ func TestRegistrationAndContactLinesAreRead(t *testing.T) {
 }
 
 // scriptControl answers "pjsip show registrations" from a script, one
-// answer per look (the last one stays), and counts the sign-ins sent.
+// answer per look (the last one stays), and counts the sign-ins sent. It
+// says it is the build in version, NeoPBX's level 1 when empty; failLooks
+// looks fail before the script goes on, and a send fails while failSend
+// is set.
 type scriptControl struct {
 	commandControl
-	looks []string
-	sent  int
+	looks     []string
+	sent      int
+	version   string
+	failLooks int
+	failSend  bool
 }
+
+// patchedVersion and stockVersion are what "core show version" says on
+// NeoPBX's build of level 1 and on a stock Asterisk.
+const (
+	patchedVersion = "Asterisk 24.0.0 built by neopbx level 1 24.0.0-b8bd3c992d89 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n"
+	stockVersion   = "Asterisk 24.0.0 built by neopbx @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n"
+)
 
 func (c *scriptControl) Command(ctx context.Context, command string) (string, error) {
 	c.mu.Lock()
 	switch command {
+	case "core show version":
+		v := c.version
+		c.mu.Unlock()
+		if v == "" {
+			v = patchedVersion
+		}
+		return v, nil
 	case "pjsip show registrations":
+		if c.failLooks > 0 {
+			c.failLooks--
+			c.mu.Unlock()
+			return "", errors.New("test: the look failed")
+		}
 		answer := c.looks[0]
 		if len(c.looks) > 1 {
 			c.looks = c.looks[1:]
@@ -105,6 +130,10 @@ func (c *scriptControl) Command(ctx context.Context, command string) (string, er
 		c.mu.Unlock()
 		return answer, nil
 	case "pjsip send register trk-1":
+		if c.failSend {
+			c.mu.Unlock()
+			return "", errors.New("test: the send failed")
+		}
 		c.sent++
 	}
 	c.mu.Unlock()
@@ -119,24 +148,27 @@ func registration(status, exp string) string {
 // Asterisk shows it overdue (it dropped it, #898), not while it is still
 // due, and stops once Asterisk has the provider's answer, also a refusal
 // with its own retry, or at its end. A send takes one look before it
-// (RefreshRegistration), and the next send waits until the last one is
-// answered or signInLimit is over (#1867): three in the watch's three
-// minutes when none is ever answered.
+// (RefreshRegistration). On NeoPBX's Asterisk the next send waits until
+// the last one is answered or signInLimit is over (#1867): three in the
+// watch's three minutes when none is ever answered. On an older Asterisk
+// the watch sends again every 15 seconds, five times, as before (P159).
 func TestWatchRegistrationSendsADroppedSignInAgain(t *testing.T) {
 	for _, c := range []struct {
-		name  string
-		looks []string
-		sends int
-		steps int
+		name    string
+		looks   []string
+		version string
+		sends   int
+		steps   int
 	}{
 		{"dropped, then answered", []string{registration("Unregistered", "30s ago"), registration("Unregistered", "30s ago"),
-			registration("Unregistered", "4s"), registration("Unregistered", "2s ago"), registration("Registered", "118s")}, 1, 3},
+			registration("Unregistered", "4s"), registration("Unregistered", "2s ago"), registration("Registered", "118s")}, "", 1, 3},
 		{"due in a few seconds", []string{registration("Registered", "9s"), registration("Unregistered", "3s"),
-			registration("Registered", "119s")}, 0, 2},
-		{"refused, Asterisk retries", []string{registration("Rejected", "300s")}, 0, 0},
-		{"dropped every time", []string{registration("Unregistered", "40s ago")}, 3, 0},
+			registration("Registered", "119s")}, "", 0, 2},
+		{"refused, Asterisk retries", []string{registration("Rejected", "300s")}, "", 0, 0},
+		{"dropped every time", []string{registration("Unregistered", "40s ago")}, "", 3, 0},
+		{"dropped every time, an older Asterisk", []string{registration("Unregistered", "40s ago")}, stockVersion, 5, 0},
 	} {
-		ctrl := &scriptControl{looks: c.looks}
+		ctrl := &scriptControl{looks: c.looks, version: c.version}
 		s := NewControlOnly(ctrl, nil)
 		manual := clock.NewManual(time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC))
 		s.clock = manual
@@ -221,6 +253,9 @@ func TestASignInHoldsItsTrunkUntilItsAnswer(t *testing.T) {
 			t.Fatalf("%s: the first sign-in: %v", c.name, err)
 		}
 		for look := 1; ; look++ {
+			if look > 100 {
+				t.Fatalf("%s: still held after 100 looks", c.name)
+			}
 			manual.Advance(time.Second)
 			err := s.RefreshRegistration(ctx, "trk-1")
 			if c.free != 0 && look >= c.free {
@@ -249,6 +284,7 @@ func TestASignInHoldsItsTrunkUntilItsAnswer(t *testing.T) {
 // One trunk's sign-in holds no other trunk.
 func TestASignInHoldsOnlyItsTrunk(t *testing.T) {
 	ctrl := &commandControl{answers: map[string]string{
+		"core show version": patchedVersion,
 		"pjsip show registrations": registration("Registered", "3500s") +
 			" trk-2/sip:sip.example.org   trk-2   Registered   (exp. 3500s)\n",
 	}}

@@ -113,6 +113,10 @@ type Options struct {
 	// Next picks what follows when an application gives up (voicemail
 	// after no answer); nil ends the call.
 	Next engine.Next
+	// Outdated, when set, hears once per start that the Asterisk the
+	// server talks to is an older build than it expects (the event log
+	// writes it).
+	Outdated func(AsteriskBuild)
 }
 
 // RestartWhen says when Asterisk restarts.
@@ -308,12 +312,15 @@ type Service struct {
 	// ends those watches (Start sets it).
 	watching map[string]bool
 	life     context.Context
-	// sendMu lets one sign-in through at a time; signIns holds the
-	// sign-ins still waiting for their answer, by endpoint name, under
-	// signMu (register.go, #1867).
-	sendMu  sync.Mutex
-	signMu  sync.Mutex
-	signIns map[string]*signIn
+	// trunkLocks let one sign-in of a trunk through at a time; signIns
+	// holds the sign-ins still waiting for their answer. Both by endpoint
+	// name, under signMu (signin.go, #1867).
+	signMu     sync.Mutex
+	trunkLocks map[string]chan struct{}
+	signIns    map[string]*signIn
+	// outdatedSaid is set once the server said an older Asterisk build
+	// (Options.Outdated): once per start.
+	outdatedSaid bool
 
 	// Counters for the tests.
 	applies  atomic.Int64
@@ -330,6 +337,9 @@ type state struct {
 	reconnects    int64
 	linkError     string
 	info          *ari.Info
+	// build is the running Asterisk's build (AsteriskBuild), read again
+	// after every connect.
+	build AsteriskBuild
 
 	revision        string
 	appliedAt       time.Time
@@ -983,6 +993,7 @@ func (s *Service) OweReload(module string) {
 func (s *Service) onConnect(ctx context.Context) {
 	ictx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
+	s.readBuild(ictx)
 	info, err := s.o.Link.Info(ictx)
 	if err != nil {
 		logging.Logf("pbx", "WARN: Asterisk did not say when it started: %v", err)

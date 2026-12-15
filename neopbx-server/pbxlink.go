@@ -24,11 +24,13 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/ivrmenus"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/ivr"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/lookup"
 	"github.com/neodeskapp/neopbx/neopbx-server/mediaconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/meetings"
@@ -229,6 +231,13 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 			pres.Observe(ev)
 			vm.Observe(ev)
 			rec.Observe(ev)
+		},
+		// An Asterisk older than this server expects goes into the event
+		// log once per start (P159); Admin Home shows it while it lasts.
+		Outdated: func(b pbx.AsteriskBuild) {
+			if err := eventlog.Write(ctx, db, eventlog.CodeAsteriskOutdated, map[string]string{"build": b.User}, time.Now()); err != nil {
+				logging.Logf("pbx", "WARN: could not write the outdated Asterisk to the event log: %v", err)
+			}
 		},
 		Pickup:     engine.Pickup{Code: presence.PickupCode, Allowed: pres.MayPickUp},
 		Companions: rec.Companions,

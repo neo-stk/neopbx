@@ -89,7 +89,7 @@ are up stay up.
 The answer to the new sign-in is told from a stale state two ways: Asterisk first answers
 Unregistered (the unregister) and then Registered or Rejected, and each answer sets the time of the
 next registration (the provider's expiry, or the retry after a refusal) beyond the initial
-delay of the sign-in (`lines.freshness`).
+delay of the sign-in (`pbx.SignInAnswer`, the same rule the sign-in guard below uses).
 
 Stock Asterisk 24.0.0 can lose the scheduled sign-in while the unregister is under way (#898,
 #1314), in two ways. When its timer fires while the unregister's request is still waiting for an
@@ -135,18 +135,30 @@ watch runs per line.
 One sign-in of a line is under way at a time (#1867). A second `pjsip send register` while the
 first one's unregister waits for its answer could start a second unregister in the moment before
 Asterisk handles that answer, and the answer would then end early the wait our Asterisk patch
-adds (#1807). So after the server sends a sign-in (the test's, Register again's or the watch's), it sends
-none for that line until Asterisk shows the answer, and at most for 70 seconds, longer than the 64
-seconds the patched Asterisk waits for an unregister's answer. Asterisk shows the answer when the
-registration is Registered or Rejected and either its state changed since the send or its next
-registration moved more than 12 seconds past the send: Asterisk sets the next registration 1 to 11
-seconds ahead when told to sign in, so only the provider's expiry or a retry after a refusal puts
-it further. The second rule is what lets a line go that was already Rejected or Unregistered
-before, where the state may not change. Meanwhile Test connection and Register again answer 409
-`trunk_sign_in_under_way` with `Retry-After`, the seconds until the 70 are over, and the line's
-page shows that sentence instead of an error. The watch looks again instead: when a sign-in it
-sent again is never answered, it sends the next one only after the 70 seconds, so up to three
-in its 3 minutes.
+adds (#1807). So on NeoPBX's Asterisk, after the server sends a sign-in (the test's, Register
+again's or the watch's), it sends none for that line until Asterisk shows the answer, and at most
+for 70 seconds, longer than the 64 seconds the patched Asterisk waits for an unregister's answer.
+Asterisk shows the answer when the registration is Registered or Rejected and either its state
+changed since the send or its next registration moved more than 12 seconds past the send:
+Asterisk sets the next registration 1 to 11 seconds ahead when told to sign in, so only the
+provider's expiry or a retry after a refusal puts it further. The second rule is what lets a line
+go that was already Rejected or Unregistered before, where the state may not change. A look at
+Asterisk that fails counts as "still under way". Meanwhile Test connection and Register again
+answer 409 `trunk_sign_in_under_way` with `Retry-After`, the seconds until the 70 are over; the
+line's page says that the line signs in by itself and when to try again at the latest, instead of
+an error. The watch looks again instead: when a sign-in it sent again is never answered, it sends
+the next one only after the 70 seconds, so up to three in its 3 minutes. Each line has its own
+turn; a line does not wait for another's sign-in.
+
+The guard is only right on an Asterisk with the patch (P159). The server reads which build it
+talks to from Asterisk's build user, `neopbx level <level> <recipe ref>` ([asterisk-build.md](asterisk-build.md)),
+after every connect, and turns the guard on from level 1. On an older or unknown build (a stock
+Asterisk, or ours from before the level) it sends sign-ins as before: there the watch's
+overlapping re-sends are what brings a line at a slow provider back (36.5 s against a provider that
+holds every unregister's answers 16 s, where the guard would have left the line signed out). A
+build older than the server expects shows on Admin Home as `asterisk_outdated` and goes into the
+event log once per server start: run the update again at a moment without calls, since the Docker
+and the native update replace Asterisk only while no call is up.
 
 One test of a line runs at a time (409 `trunk_test_running`); a line is tested again only 10
 seconds after its last test started, and at most 4 tests run on the server at once (429

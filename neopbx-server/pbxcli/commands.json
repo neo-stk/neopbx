@@ -6167,7 +6167,7 @@
       "summary": "Have Asterisk send a trunk's registration again now.",
       "route": "POST /api/trunks/{id}/register",
       "permission": "trunk.edit",
-      "description": "The provider answers after the command returns; neopbx trunks status shows the result.",
+      "description": "The provider answers after the command returns; neopbx trunks status shows the result. On NeoPBX's Asterisk a trunk takes one sign-in at a time: while its last one waits for the provider's answer, at most 70 seconds, the command is refused with trunk_sign_in_under_way (exit 6) and the trunk signs in by itself.",
       "args": [
         {
           "name": "id",

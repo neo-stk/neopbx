@@ -91,7 +91,11 @@ const (
 	// system's configuration (its dialplan among it) and runs the one
 	// before; the server retries on its own.
 	AttentionPhoneConfigNotLoaded = "phone_config_not_loaded"
-	AttentionLinesDown            = "lines_down"
+	// AttentionAsteriskOutdated: the Asterisk the server talks to is an
+	// older build than the server expects (pbx.ExpectedAsteriskLevel, P159);
+	// what needs the newer one stays off until it is updated.
+	AttentionAsteriskOutdated = "asterisk_outdated"
+	AttentionLinesDown        = "lines_down"
 	// AttentionEmergency: emergency calls have no line (critical) or no
 	// chosen line (warning); details gap is lines.EmergencyGap's word.
 	AttentionEmergency         = "emergency"
@@ -327,6 +331,12 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 				attention = append(attention, AttentionItem{
 					Kind: AttentionPhoneConfigNotLoaded, Severity: SeverityCritical, Count: 1,
 					Href: "/admin/settings/network#phone-engine", Details: map[string]string{},
+				})
+			}
+			if b, ok := h.d.PBX.AsteriskOutdated(); ok {
+				attention = append(attention, AttentionItem{
+					Kind: AttentionAsteriskOutdated, Severity: SeverityWarning, Count: 1,
+					Href: "/admin/settings/network#phone-engine", Details: map[string]string{"build": b.User},
 				})
 			}
 		}
@@ -697,7 +707,7 @@ func kindRank(kind string) int {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
 	case AttentionLinesDown, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort,
-		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionPhoneLoginPending:
+		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionPhoneLoginPending, AttentionAsteriskOutdated:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
