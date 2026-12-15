@@ -419,6 +419,7 @@
     "did_range_invalid": "范围需要两个位数相同的号码，第一个不大于最后一个，且最多 1000 个号码。",
     "did_taken": "该号码已在某个中继上。",
     "directory_bind_failed": "目录拒绝了服务账户。请检查其 DN 和密码。",
+    "directory_password_required": "要测试已保存服务器以外的服务器，请输入绑定密码。已保存的密码只会发送到保存时对应的服务器。",
     "directory_settings_invalid": "某项目录设置无效。请检查主机、端口、安全、过滤器和超时。",
     "directory_unavailable": "目录没有响应。请稍后再试或联系管理员。",
     "directory_unreachable": "服务器无法连接目录。请检查主机、端口和安全。",

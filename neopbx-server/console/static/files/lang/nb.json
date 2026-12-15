@@ -419,6 +419,7 @@
     "did_range_invalid": "Et område trenger to numre med like mange sifre, det første ikke over det siste, og høyst 1000 numre.",
     "did_taken": "Dette nummeret ligger allerede på en trunk.",
     "directory_bind_failed": "Katalogen avviste tjenestekontoen. Sjekk DN og passord.",
+    "directory_password_required": "Skriv inn bind-passordet for å teste en annen server enn den lagrede. Det lagrede passordet går bare til serveren det ble lagret for.",
     "directory_settings_invalid": "En kataloginnstilling er ugyldig. Sjekk vert, port, sikkerhet, filtrene og tidsavbruddet.",
     "directory_unavailable": "Katalogen svarer ikke. Prøv igjen senere, eller spør en administrator.",
     "directory_unreachable": "Serveren nådde ikke katalogen. Sjekk vert, port og sikkerhet.",

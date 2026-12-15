@@ -419,6 +419,7 @@
     "did_range_invalid": "Bir aralık için aynı sayıda haneye sahip iki numara gerekir; ilki sonuncudan büyük olmamalı ve en fazla 1000 numara olmalı.",
     "did_taken": "Bu numara zaten bir trunk üzerinde.",
     "directory_bind_failed": "Dizin hizmet hesabını reddetti. DN'yi ve parolayı kontrol et.",
+    "directory_password_required": "Kayıtlı sunucudan başka bir sunucuyu sınamak için bağlama parolasını yazın. Kayıtlı parola yalnızca kaydedildiği sunucuya gider.",
     "directory_settings_invalid": "Bir dizin ayarı geçersiz. Sunucuyu, bağlantı noktasını, güvenliği, filtreleri ve zaman aşımını kontrol et.",
     "directory_unavailable": "Dizin yanıt vermiyor. Daha sonra tekrar dene veya bir yöneticiye sor.",
     "directory_unreachable": "Sunucu dizine ulaşamadı. Sunucuyu, bağlantı noktasını ve güvenliği kontrol et.",

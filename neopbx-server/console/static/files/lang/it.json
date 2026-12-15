@@ -419,6 +419,7 @@
     "did_range_invalid": "Un intervallo richiede due numeri con lo stesso numero di cifre, il primo non maggiore dell'ultimo, e al massimo 1000 numeri.",
     "did_taken": "Questo numero è già su un trunk.",
     "directory_bind_failed": "La directory ha rifiutato l'account di servizio. Controlla DN e password.",
+    "directory_password_required": "Digita la password di bind per provare un server diverso da quello salvato. La password salvata va solo al server per cui è stata salvata.",
     "directory_settings_invalid": "Un'impostazione della directory non è valida. Controlla host, porta, sicurezza, filtri e timeout.",
     "directory_unavailable": "La directory non risponde. Riprova più tardi o chiedi a un amministratore.",
     "directory_unreachable": "Il server non ha raggiunto la directory. Controlla host, porta e sicurezza.",

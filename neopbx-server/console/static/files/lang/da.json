@@ -419,6 +419,7 @@
     "did_range_invalid": "Et interval skal have to numre med lige mange cifre, det første ikke over det sidste, og højst 1000 numre.",
     "did_taken": "Dette nummer er allerede på en trunk.",
     "directory_bind_failed": "Kataloget afviste tjenestekontoen. Tjek dens DN og adgangskode.",
+    "directory_password_required": "Skriv bind-adgangskoden for at teste en anden server end den gemte. Den gemte adgangskode sendes kun til den server, den blev gemt til.",
     "directory_settings_invalid": "En katalogindstilling er ugyldig. Tjek vært, port, sikkerhed, filtrene og timeout.",
     "directory_unavailable": "Kataloget svarer ikke. Prøv igen senere, eller spørg en administrator.",
     "directory_unreachable": "Serveren kunne ikke nå kataloget. Tjek vært, port og sikkerhed.",

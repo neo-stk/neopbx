@@ -419,6 +419,7 @@
     "did_range_invalid": "Zakres wymaga dwóch numerów o tej samej liczbie cyfr, pierwszy nie większy niż ostatni, i najwyżej 1000 numerów.",
     "did_taken": "Ten numer jest już na trunku.",
     "directory_bind_failed": "Katalog odrzucił konto usługowe. Sprawdź jego DN i hasło.",
+    "directory_password_required": "Wpisz hasło powiązania, aby przetestować inny serwer niż zapisany. Zapisane hasło trafia tylko do serwera, dla którego je zapisano.",
     "directory_settings_invalid": "Ustawienie katalogu jest nieprawidłowe. Sprawdź host, port, zabezpieczenia, filtry i limit czasu.",
     "directory_unavailable": "Katalog nie odpowiada. Spróbuj później albo zapytaj administratora.",
     "directory_unreachable": "Serwer nie połączył się z katalogiem. Sprawdź host, port i zabezpieczenia.",

@@ -419,6 +419,7 @@
     "did_range_invalid": "Ein Bereich braucht zwei Nummern mit gleich vielen Ziffern, die erste nicht größer als die letzte, und höchstens 1000 Nummern.",
     "did_taken": "Diese Rufnummer liegt schon auf einem Trunk.",
     "directory_bind_failed": "Der Verzeichnisdienst hat das Dienstkonto abgelehnt. Prüfe DN und Passwort.",
+    "directory_password_required": "Gib das Bind-Passwort ein, um einen anderen Server als den gespeicherten zu testen. Das gespeicherte Passwort geht nur an den Server, für den es gespeichert wurde.",
     "directory_settings_invalid": "Eine Verzeichnis-Einstellung ist ungültig. Prüfe Host, Port, Sicherheit, die Filter und die Zeitüberschreitung.",
     "directory_unavailable": "Der Verzeichnisdienst antwortet nicht. Versuch es später noch einmal oder frag eine Administratorin oder einen Administrator.",
     "directory_unreachable": "Der Server hat den Verzeichnisdienst nicht erreicht. Prüfe Host, Port und Sicherheit.",

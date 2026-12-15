@@ -419,6 +419,7 @@
     "did_range_invalid": "Een reeks heeft twee nummers met evenveel cijfers nodig, het eerste niet boven het laatste, en hoogstens 1000 nummers.",
     "did_taken": "Dit nummer staat al op een trunk.",
     "directory_bind_failed": "De directory weigerde het serviceaccount. Controleer de DN en het wachtwoord.",
+    "directory_password_required": "Typ het bind-wachtwoord om een andere server dan de opgeslagen te testen. Het opgeslagen wachtwoord gaat alleen naar de server waarvoor het is opgeslagen.",
     "directory_settings_invalid": "Een directory-instelling klopt niet. Controleer host, poort, beveiliging, de filters en de time-out.",
     "directory_unavailable": "De directory reageert niet. Probeer het later opnieuw of vraag het een beheerder.",
     "directory_unreachable": "De server kon de directory niet bereiken. Controleer host, poort en beveiliging.",

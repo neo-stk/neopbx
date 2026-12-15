@@ -419,6 +419,7 @@
     "did_range_invalid": "A range needs two numbers with the same number of digits, the first not above the last, and at most 1000 numbers.",
     "did_taken": "This number is on a trunk already.",
     "directory_bind_failed": "The directory refused the service account. Check its DN and password.",
+    "directory_password_required": "Type the bind password to test a server other than the saved one. The stored password goes only to the server it was saved for.",
     "directory_settings_invalid": "A directory setting does not read. Check host, port, security, the filters and the timeout.",
     "directory_unavailable": "The directory does not answer. Try again later or ask an administrator.",
     "directory_unreachable": "The server could not reach the directory. Check host, port and security.",

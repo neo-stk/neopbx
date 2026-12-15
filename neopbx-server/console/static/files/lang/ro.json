@@ -419,6 +419,7 @@
     "did_range_invalid": "Un interval are nevoie de două numere cu același număr de cifre, primul nu mai mare decât ultimul, și cel mult 1000 de numere.",
     "did_taken": "Acest număr este deja atribuit unui trunchi.",
     "directory_bind_failed": "Directorul a refuzat contul de serviciu. Verifică DN-ul și parola.",
+    "directory_password_required": "Tastează parola de legare pentru a testa alt server decât cel salvat. Parola salvată merge doar la serverul pentru care a fost salvată.",
     "directory_settings_invalid": "O setare a directorului nu este validă. Verifică gazda, portul, securitatea, filtrele și timpul de așteptare.",
     "directory_unavailable": "Directorul nu răspunde. Încearcă mai târziu sau întreabă un administrator.",
     "directory_unreachable": "Serverul nu a ajuns la director. Verifică gazda, portul și securitatea.",

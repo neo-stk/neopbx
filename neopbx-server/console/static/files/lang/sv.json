@@ -419,6 +419,7 @@
     "did_range_invalid": "Ett intervall behöver två nummer med lika många siffror, det första inte över det sista, och högst 1000 nummer.",
     "did_taken": "Numret finns redan på en trunk.",
     "directory_bind_failed": "Katalogen nekade tjänstekontot. Kontrollera DN och lösenord.",
+    "directory_password_required": "Skriv bind-lösenordet för att testa en annan server än den sparade. Det sparade lösenordet skickas bara till servern det sparades för.",
     "directory_settings_invalid": "En kataloginställning är ogiltig. Kontrollera värd, port, säkerhet, filtren och tidsgränsen.",
     "directory_unavailable": "Katalogen svarar inte. Försök igen senare eller fråga en administratör.",
     "directory_unreachable": "Servern nådde inte katalogen. Kontrollera värd, port och säkerhet.",

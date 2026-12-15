@@ -419,6 +419,7 @@
     "did_range_invalid": "Rozsah potřebuje dvě čísla se stejným počtem číslic, první nesmí být větší než poslední a nejvýše 1000 čísel.",
     "did_taken": "Toto číslo už je na trunku.",
     "directory_bind_failed": "Adresář odmítl servisní účet. Zkontrolujte jeho DN a heslo.",
+    "directory_password_required": "Pro test jiného serveru, než je uložený, zadejte heslo pro připojení. Uložené heslo jde jen na server, pro který bylo uloženo.",
     "directory_settings_invalid": "Nastavení adresáře je neplatné. Zkontrolujte hostitele, port, zabezpečení, filtry a časový limit.",
     "directory_unavailable": "Adresář neodpovídá. Zkuste to později nebo se zeptejte správce.",
     "directory_unreachable": "Server se k adresáři nepřipojil. Zkontrolujte hostitele, port a zabezpečení.",

@@ -419,6 +419,7 @@
     "did_range_invalid": "Um intervalo precisa de dois números com a mesma quantidade de dígitos, o primeiro não acima do último, e no máximo 1000 números.",
     "did_taken": "Este número já está atribuído a um tronco.",
     "directory_bind_failed": "O diretório recusou a conta de serviço. Verifique o DN e a palavra-passe.",
+    "directory_password_required": "Digite a senha de vinculação para testar um servidor diferente do salvo. A senha salva só vai para o servidor para o qual foi salva.",
     "directory_settings_invalid": "Uma definição do diretório não é válida. Verifique o host, a porta, a segurança, os filtros e o tempo limite.",
     "directory_unavailable": "O diretório não responde. Tente mais tarde ou fale com um administrador.",
     "directory_unreachable": "O servidor não conseguiu chegar ao diretório. Verifique o host, a porta e a segurança.",

@@ -773,10 +773,18 @@ func (h *handlers) testDirectory(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "directory", err)
 		return
 	}
+	saved := d
 	if _, err := in.apply(&d, h.id.Sealer().Seal); err != nil {
 		if !settingError(w, r, err) {
 			routeutil.Internal(w, r, "directory", err)
 		}
+		return
+	}
+	// A test of another server than the saved one carries its own bind
+	// password: the stored one goes only to the server it was saved for,
+	// for every caller (decision P151b)
+	if saved.SealedBindPassword != "" && in.BindPassword == nil && !identity.SameServer(saved, d) {
+		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.directory_password_required", "directory_password_required")
 		return
 	}
 	d.Enabled = true

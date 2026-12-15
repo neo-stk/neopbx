@@ -419,6 +419,7 @@
     "did_range_invalid": "Một dải cần hai số có cùng số chữ số, số đầu không lớn hơn số cuối, và tối đa 1000 số.",
     "did_taken": "Số này đã ở trên một trunk.",
     "directory_bind_failed": "Thư mục đã từ chối tài khoản dịch vụ. Hãy kiểm tra DN và mật khẩu.",
+    "directory_password_required": "Nhập mật khẩu liên kết để kiểm tra một máy chủ khác máy chủ đã lưu. Mật khẩu đã lưu chỉ được gửi đến máy chủ mà nó được lưu cho.",
     "directory_settings_invalid": "Một thiết lập thư mục không hợp lệ. Hãy kiểm tra máy chủ, cổng, bảo mật, bộ lọc và thời gian chờ.",
     "directory_unavailable": "Thư mục không trả lời. Hãy thử lại sau hoặc hỏi quản trị viên.",
     "directory_unreachable": "Máy chủ không kết nối được tới thư mục. Hãy kiểm tra máy chủ, cổng và bảo mật.",

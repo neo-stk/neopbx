@@ -419,6 +419,7 @@
     "did_range_invalid": "Un rango necesita dos números con la misma cantidad de dígitos, el primero no mayor que el último, y como mucho 1000 números.",
     "did_taken": "Este número ya está asignado a una troncal.",
     "directory_bind_failed": "El directorio rechazó la cuenta de servicio. Revisa su DN y su contraseña.",
+    "directory_password_required": "Escribe la contraseña de enlace para probar un servidor distinto del guardado. La contraseña guardada solo va al servidor para el que se guardó.",
     "directory_settings_invalid": "Un ajuste del directorio no es válido. Revisa el host, el puerto, la seguridad, los filtros y el tiempo de espera.",
     "directory_unavailable": "El directorio no responde. Inténtalo más tarde o pregunta a un administrador.",
     "directory_unreachable": "El servidor no pudo llegar al directorio. Revisa el host, el puerto y la seguridad.",

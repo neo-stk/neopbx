@@ -419,6 +419,7 @@
     "did_range_invalid": "範圍需要兩個位數相同的號碼，第一個不大於最後一個，且最多 1000 個號碼。",
     "did_taken": "這個號碼已在某條中繼上。",
     "directory_bind_failed": "目錄拒絕了服務帳戶。請檢查其 DN 和密碼。",
+    "directory_password_required": "要測試已儲存伺服器以外的伺服器，請輸入繫結密碼。已儲存的密碼只會傳送到儲存時對應的伺服器。",
     "directory_settings_invalid": "某項目錄設定無效。請檢查主機、連接埠、安全性、篩選器和逾時。",
     "directory_unavailable": "目錄沒有回應。請稍後再試或洽詢管理員。",
     "directory_unreachable": "伺服器無法連線到目錄。請檢查主機、連接埠和安全性。",

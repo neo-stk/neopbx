@@ -419,6 +419,7 @@
     "did_range_invalid": "Alue tarvitsee kaksi numeroa, joissa on yhtä monta numeroa, ensimmäinen ei suurempi kuin viimeinen, ja enintään 1000 numeroa.",
     "did_taken": "Tämä numero on jo liitetty runkolinjaan.",
     "directory_bind_failed": "Hakemisto hylkäsi palvelutilin. Tarkista sen DN ja salasana.",
+    "directory_password_required": "Kirjoita sidontasalasana, jos testaat muuta kuin tallennettua palvelinta. Tallennettu salasana lähetetään vain palvelimelle, jolle se tallennettiin.",
     "directory_settings_invalid": "Jokin hakemiston asetus on virheellinen. Tarkista palvelin, portti, suojaus, suodattimet ja aikakatkaisu.",
     "directory_unavailable": "Hakemisto ei vastaa. Yritä myöhemmin uudelleen tai kysy ylläpitäjältä.",
     "directory_unreachable": "Palvelin ei tavoittanut hakemistoa. Tarkista palvelin, portti ja suojaus.",

@@ -419,6 +419,7 @@
     "did_range_invalid": "Une plage demande deux numéros avec autant de chiffres, le premier pas au-dessus du dernier, et au plus 1000 numéros.",
     "did_taken": "Ce numéro est déjà sur un trunk.",
     "directory_bind_failed": "L'annuaire a refusé le compte de service. Vérifiez son DN et son mot de passe.",
+    "directory_password_required": "Saisissez le mot de passe de liaison pour tester un autre serveur que celui enregistré. Le mot de passe enregistré ne va qu'au serveur pour lequel il a été enregistré.",
     "directory_settings_invalid": "Un réglage de l'annuaire n'est pas valide. Vérifiez l'hôte, le port, la sécurité, les filtres et le délai.",
     "directory_unavailable": "L'annuaire ne répond pas. Réessayez plus tard ou demandez à un administrateur.",
     "directory_unreachable": "Le serveur n'a pas pu joindre l'annuaire. Vérifiez l'hôte, le port et la sécurité.",

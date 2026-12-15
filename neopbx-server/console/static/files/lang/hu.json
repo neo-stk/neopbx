@@ -419,6 +419,7 @@
     "did_range_invalid": "Egy tartományhoz két, azonos számjegyű szám kell, az első nem lehet nagyobb az utolsónál, és legfeljebb 1000 szám.",
     "did_taken": "Ez a szám már egy trönkön van.",
     "directory_bind_failed": "A címtár elutasította a szolgáltatásfiókot. Ellenőrizd a DN-t és a jelszót.",
+    "directory_password_required": "Másik szerver teszteléséhez, mint a mentett, írd be a kötési jelszót. A tárolt jelszó csak ahhoz a szerverhez megy, amelyhez mentették.",
     "directory_settings_invalid": "Egy címtárbeállítás érvénytelen. Ellenőrizd a gazdagépet, a portot, a biztonságot, a szűrőket és az időkorlátot.",
     "directory_unavailable": "A címtár nem válaszol. Próbáld újra később, vagy kérdezz meg egy rendszergazdát.",
     "directory_unreachable": "A szerver nem érte el a címtárat. Ellenőrizd a gazdagépet, a portot és a biztonságot.",

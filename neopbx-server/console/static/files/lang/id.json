@@ -419,6 +419,7 @@
     "did_range_invalid": "Rentang butuh dua nomor dengan jumlah digit yang sama, yang pertama tidak lebih besar dari yang terakhir, dan paling banyak 1000 nomor.",
     "did_taken": "Nomor ini sudah ada di sebuah trunk.",
     "directory_bind_failed": "Direktori menolak akun layanan. Periksa DN dan kata sandinya.",
+    "directory_password_required": "Ketik kata sandi bind untuk menguji server selain yang tersimpan. Kata sandi yang tersimpan hanya dikirim ke server tempat kata sandi itu disimpan.",
     "directory_settings_invalid": "Sebuah pengaturan direktori tidak valid. Periksa host, port, keamanan, filter, dan batas waktu.",
     "directory_unavailable": "Direktori tidak menjawab. Coba lagi nanti atau tanyakan kepada administrator.",
     "directory_unreachable": "Server tidak dapat menjangkau direktori. Periksa host, port, dan keamanan.",
