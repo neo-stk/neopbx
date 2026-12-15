@@ -56,7 +56,9 @@ failed fax again and stops one in the queue. Nobody but the person reads or send
 box through `fax.view` or `fax.send`; an assistant who reads someone's faxes uses a shared box or the
 box's mail addresses. A box the request may not reach answers 404 on every route, and the lists
 leave it out. Sending also needs an extension of one's own, whose outbound rules decide whether the
-number may be dialled, and for an API token on a box one reads `fax.send`.
+number may be dialled. A limited API token needs `fax.send` even for the person's own box.
+Someone without `fax.send` can send from their own box when signed in or with a full token,
+but cannot give a limited token that permission.
 
 Every box answer (`GET /api/fax/boxes`, `GET/POST/PATCH /api/fax/boxes/{id}`) carries `allowed`: what
 the request may do with that box and its faxes (`read`, `send`, `retry`, `cancel`, `delete`,

@@ -201,6 +201,7 @@ async function main(): Promise<void> {
 		missing: 'desktop.fax_state_missing',
 		'needs-admin': 'desktop.fax_state_needs_admin',
 		'no-spooler': 'desktop.fax_state_no_spooler',
+		'profile-mismatch': 'desktop.fax_state_profile_mismatch',
 		'signed-out': 'desktop.fax_state_signed_out',
 		'policy-off': 'desktop.fax_state_policy_off',
 		'storage-error': 'desktop.fax_state_storage_error',

@@ -1,0 +1,60 @@
+{
+ "id": "who-can-manage/restore-departments",
+ "request": {
+  "method": "PATCH",
+  "path": "/api/settings/accounts",
+  "body": {
+   "multi_company": false
+  },
+  "notes": [
+   "sent as owner in every role's turn"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "group_admin",
+    "manager"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "address_max_failures": 100000,
+      "console_allow_from": [],
+      "login_lockout_seconds": 900,
+      "login_max_failures": 10,
+      "multi_company": false,
+      "passkey_sign_in": true,
+      "pictures_from_sign_in": true,
+      "public_url": "<base>",
+      "remember_me_seconds": 2592000,
+      "require_second_factor": false,
+      "session_idle_seconds": 1800,
+      "session_max_age_seconds": 43200,
+      "sessions_per_account": 1000,
+      "your_address": "<client-ip>"
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

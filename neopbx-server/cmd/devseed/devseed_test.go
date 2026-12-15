@@ -12,12 +12,14 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/passwordlinks"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/hotdesk"
 	"github.com/neodeskapp/neopbx/neopbx-server/mediaconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/supervisor"
 )
@@ -101,6 +103,22 @@ func TestSeedFillsFernhillIT(t *testing.T) {
 		var out bytes.Buffer
 		if err := seed(ctx, db, testSecret, dir, &out); err != nil {
 			t.Fatal(err)
+		}
+		calls, err := calling.New(db, testSecret)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if count, err := hotdesk.For(calls).AutoLogout(ctx, time.Now().Add(26*time.Hour)); err != nil || count != 0 {
+			t.Fatalf("automatic logout changed the seeded desks: %d logged out, error %v", count, err)
+		}
+		desks, total, err := hotdesk.ListDevices(ctx, db, access.Scope{All: true}, 2, 0)
+		if err != nil || total != 2 {
+			t.Fatalf("shared phones: %d, error %v", total, err)
+		}
+		for _, desk := range desks {
+			if (desk.Name == "Desk by the window") != (desk.ExtensionID != nil) || desk.LogoutTime != "" {
+				t.Errorf("unexpected login or automatic logout time at %s", desk.Name)
+			}
 		}
 		password := readSecret(t, dir, PasswordFile)
 		totp := readSecret(t, dir, TOTPFile)

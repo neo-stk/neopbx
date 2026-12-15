@@ -75,7 +75,13 @@ class PrinterStatus {
   final int? pending;
   bool get supportsAdmin => defaultTargetPlatform == TargetPlatform.windows || pending != null;
   bool get registrationNotSaved => state == 'failed' && message == 'registration_not_saved';
+
+  /// Windows: the app's data folder is not the one the elevated step takes from the account's profile.
+  bool get profileMismatch => state == 'failed' && message == 'profile_mismatch';
 }
+
+/// How many printouts the program before this one held when it ended (#1566): 0 when none.
+int printerLost(Object? value) => value is int && value > 0 ? value : 0;
 
 class PrinterStoreFailure implements Exception {
   const PrinterStoreFailure();
@@ -161,6 +167,9 @@ enum PrinterQuit { pause, resume, discard }
 abstract interface class PrinterLink {
   bool get registered;
   PrinterWaiting? get waiting;
+
+  /// Printouts the program before this one held when it ended without a decision.
+  int get lost;
   Stream<PrinterEvent> get events;
   Future<PrinterStatus> status();
   Future<int?> quit(PrinterQuit action);
@@ -176,7 +185,16 @@ abstract interface class PrinterLink {
 }
 
 class LocalPrinter implements PrinterLink {
-  LocalPrinter._(this._child, this._port, this._token, this.registered, this.waiting, this._handshake, this._timeout) {
+  LocalPrinter._(
+    this._child,
+    this._port,
+    this._token,
+    this.registered,
+    this.waiting,
+    this.lost,
+    this._handshake,
+    this._timeout,
+  ) {
     unawaited(
       _child.exitCode.then((_) {
         _ended = true;
@@ -220,6 +238,7 @@ class LocalPrinter implements PrinterLink {
         token,
         hello['registered'] != false,
         printerWaiting(hello['waiting']),
+        printerLost(hello['lost']),
         handshake,
         timeout,
       );
@@ -253,6 +272,8 @@ class LocalPrinter implements PrinterLink {
   final bool registered;
   @override
   final PrinterWaiting? waiting;
+  @override
+  final int lost;
   final Duration _timeout;
   final _pending = <Completer<Never>>{};
   HttpClient? _events;

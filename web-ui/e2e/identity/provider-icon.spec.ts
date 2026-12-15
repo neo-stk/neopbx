@@ -1,4 +1,3 @@
-import type { Locator, Page } from '@playwright/test';
 import { expect, expectNoAxeViolations, test } from '../fixtures.ts';
 import { confirm, dialog, open, rowMenu, stepUp } from '../people/actions.ts';
 import { authFile, e2ePassword, UI } from '../roles.ts';
@@ -17,14 +16,6 @@ test.use({
 	allowProblems: /http 403: (PUT|DELETE) .*\/api\/settings\/oidc\/providers\/\d+\/icon|status of 403/
 });
 
-/** Waits for done, giving the password when the console asks for it */
-async function afterStepUp(page: Page, done: Locator) {
-	const asked = dialog(page, 'Confirm it is you');
-	await expect(done.or(asked).first()).toBeVisible();
-	if (await asked.isVisible()) await stepUp(page, e2ePassword());
-	await expect(done).toBeVisible();
-}
-
 test('uploads, previews, displays and removes the sign-in icon', async ({ page, browser, baseURL }) => {
 	test.setTimeout(60_000);
 	const owner = await keptSession(baseURL!, authFile('owner'));
@@ -38,6 +29,19 @@ test('uploads, previews, displays and removes the sign-in icon', async ({ page, 
 		enabled: true
 	});
 	const signedOut = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+	async function changeIcon(method: 'PUT' | 'DELETE', action: () => Promise<void>) {
+		const reply = () =>
+			page.waitForResponse(
+				(response) =>
+					response.request().method() === method &&
+					new URL(response.url()).pathname === `${settings}/${provider.id}/icon`
+			);
+		let [response] = await Promise.all([reply(), action()]);
+		if (response.status() === 403) {
+			[response] = await Promise.all([reply(), stepUp(page, e2ePassword())]);
+		}
+		expect(response.ok(), `${method} icon: ${response.status()}`).toBe(true);
+	}
 	try {
 		const login = await signedOut.newPage();
 		const violations: string[] = [];
@@ -58,13 +62,15 @@ test('uploads, previews, displays and removes the sign-in icon', async ({ page, 
 		await open(page, '/settings?tab=sso', 'Settings');
 		await rowMenu(page, `Actions for ${name}`, 'Edit');
 		const sheet = dialog(page, 'Edit provider');
-		await sheet.getByLabel('Sign-in button icon', { exact: true }).setInputFiles({
-			name: 'diamond.svg',
-			mimeType: 'image/svg+xml',
-			buffer: Buffer.from(svg)
-		});
+		await changeIcon('PUT', () =>
+			sheet.getByLabel('Sign-in button icon', { exact: true }).setInputFiles({
+				name: 'diamond.svg',
+				mimeType: 'image/svg+xml',
+				buffer: Buffer.from(svg)
+			})
+		);
 		const preview = sheet.getByRole('img', { name: 'Sign-in button icon preview' });
-		await afterStepUp(page, preview);
+		await expect(preview).toBeVisible();
 		await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 
 		await login.reload();
@@ -77,8 +83,8 @@ test('uploads, previews, displays and removes the sign-in icon', async ({ page, 
 		await expectNoAxeViolations(login);
 
 		await sheet.getByRole('button', { name: 'Remove icon…' }).click();
-		await confirm(page, 'Remove the icon from this sign-in button?', 'Remove');
-		await afterStepUp(page, sheet.getByText('Icon removed.'));
+		await changeIcon('DELETE', () => confirm(page, 'Remove the icon from this sign-in button?', 'Remove'));
+		await expect(sheet.getByText('Icon removed.')).toBeVisible();
 		await expect(preview).toHaveCount(0);
 		await sheet.getByRole('button', { name: 'Cancel' }).click();
 

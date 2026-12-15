@@ -111,12 +111,14 @@ class _Popup extends FaxPopupWindow {
 }
 
 class _Printer implements PrinterLink {
-  _Printer({this.registered = false, this.waiting});
+  _Printer({this.registered = false, this.waiting, this.lost = 0});
 
   @override
   final bool registered;
   @override
   final PrinterWaiting? waiting;
+  @override
+  final int lost;
   PrinterWaiting? resuming;
   final changes = StreamController<PrinterEvent>.broadcast();
   final items = <Printout>[];
@@ -532,6 +534,70 @@ void main() {
     expect(printer.removed, ['letter']);
   }, variant: linux);
 
+  testWidgets('popup closed while sending keeps the printout until the send ends', (tester) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final repo = _DelayedSend();
+    final container = await _desktop(tester, printer, repo, popup: popup);
+    popup.mount(tester);
+    printer.printPage('letter');
+    await _settle(tester);
+    popup.act({'action': 'send', 'number': '030 23125999'});
+    await _settle(tester);
+    expect(find.text('Sending'), findsOneWidget);
+    popup.act({'action': 'close'});
+    await _settle(tester);
+    expect(popup.visible, isFalse);
+    expect(container.read(faxPrinterProvider).waiting, isEmpty);
+    await container.read(faxPrinterProvider.notifier).take();
+    await _settle(tester);
+    expect(popup.opened, 1);
+    repo.reply.complete();
+    await _settle(tester);
+    expect(printer.removed, ['letter']);
+    expect(container.read(faxPrinterProvider).count, 0);
+  }, variant: linux);
+
+  testWidgets('popup closed while sending gives the printout back when the send fails', (tester) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final repo = _DelayedSend();
+    final container = await _desktop(tester, printer, repo, popup: popup);
+    popup.mount(tester);
+    printer.printPage('letter');
+    await _settle(tester);
+    popup.act({'action': 'send', 'number': '030 23125999'});
+    await _settle(tester);
+    popup.act({'action': 'close'});
+    await _settle(tester);
+    expect(container.read(faxPrinterProvider).waiting, isEmpty);
+    repo.reply.completeError(const ApiException(ApiFailure.network));
+    await _settle(tester);
+    expect(printer.removed, isEmpty);
+    expect(container.read(faxPrinterProvider).waiting.single.id, 'letter');
+    await container.read(faxPrinterProvider.notifier).take();
+    await _settle(tester);
+    expect(popup.opened, 2);
+  }, variant: linux);
+
+  testWidgets('popup More options, then closing New fax, keeps the printout in Fax', (tester) async {
+    final printer = _Printer();
+    final popup = _Popup(more: true);
+    final repo = FakeFaxRepository();
+    final container = await _desktop(tester, printer, repo, popup: popup);
+    printer.printPage('invoice');
+    await _settle(tester);
+    expect(repo.previews.last.documents.single.name, 'invoice.tif');
+    expect(popup.visible, isFalse);
+    await tester.tap(find.byKey(const ValueKey('fax-sender-close')));
+    await _settle(tester);
+    expect(printer.removed, isEmpty);
+    expect(container.read(faxPrinterProvider).waiting.single.id, 'invoice');
+    await container.read(faxPrinterProvider.notifier).take();
+    await _settle(tester);
+    expect(popup.opened, 2);
+  }, variant: linux);
+
   testWidgets('popup leaves a second print waiting unless Add pages is chosen', (tester) async {
     final printer = _Printer();
     final popup = _Popup();
@@ -748,6 +814,45 @@ void main() {
     expect(find.descendant(of: row, matching: find.textContaining('NeoPBX Fax is ready')), findsOneWidget);
   }, variant: linux);
 
+  testWidgets('printer settings say the data folder is unusable instead of the raw code, with no retry', (
+    tester,
+  ) async {
+    final printer = _Printer()
+      ..result = 'failed'
+      ..message = 'profile_mismatch';
+    final container = await _desktop(tester, printer, FakeFaxRepository());
+    container.read(stripProvider.notifier).show(StripSection.settings);
+    await _settle(tester);
+    await openSettingsTopic(tester, 'fax');
+    final row = find.byKey(const ValueKey('desktop-fax-printer'));
+    await tester.dragUntilVisible(row, find.byType(SettingsScreen), const Offset(0, -200));
+    await _settle(tester);
+    expect(
+      find.descendant(of: row, matching: find.textContaining('cannot use the folder where NeoPBX keeps its data')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('profile_mismatch'), findsNothing);
+    expect(find.text('Retry'), findsNothing);
+  }, variant: linux);
+
+  testWidgets('a program that ended with printouts held says once how many were lost', (tester) async {
+    final printer = _Printer(lost: 2);
+    await _desktop(tester, printer, FakeFaxRepository());
+    await _settle(tester);
+    expect(find.text('2 printouts were lost when NeoPBX closed. Print them again.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    await _settle(tester);
+    expect(find.textContaining('were lost when NeoPBX closed'), findsNothing);
+  }, variant: linux);
+
+  test('the first line counts lost printouts only as a positive number', () {
+    expect(printerLost(2), 2);
+    expect(printerLost(0), 0);
+    expect(printerLost(-1), 0);
+    expect(printerLost('2'), 0);
+    expect(printerLost(null), 0);
+  });
+
   testWidgets('wait for policy and keep a fixed printer off without overwriting the personal choice', (tester) async {
     final file = Completer<PolicyFile>();
     final printer = _Printer();
@@ -801,7 +906,7 @@ void main() {
     expect(printer.removed, isEmpty);
   }, variant: linux);
 
-  testWidgets('a call and Settings keep the printed draft until the person closes it', (tester) async {
+  testWidgets('a call and Settings keep the printed draft, and closing it keeps the printout in Fax', (tester) async {
     final calls = StreamController<CallViewState?>.broadcast();
     addTearDown(calls.close);
     final printer = _Printer();
@@ -827,7 +932,8 @@ void main() {
     expect(printer.removed, isEmpty);
     await tester.tap(find.byKey(const ValueKey('fax-sender-close')));
     await _settle(tester);
-    expect(printer.removed, ['invoice']);
+    expect(printer.removed, isEmpty);
+    expect(container.read(faxPrinterProvider).waiting.single.id, 'invoice');
   }, variant: linux);
 
   testWidgets('a printout preserves a draft on a different tab', (tester) async {
@@ -1291,7 +1397,7 @@ void main() {
     }, variant: linux);
   }
 
-  testWidgets('a late send cannot delete twice or release a different draft', (tester) async {
+  testWidgets('a late send removes its printout closed back into Fax but never a different draft', (tester) async {
     final printer = _Printer()..onSignOut = 'off';
     final repo = _DelayedSend();
     final container = await _desktop(tester, printer, repo);
@@ -1299,7 +1405,8 @@ void main() {
     await _reopen(tester, container);
     await tester.tap(find.byKey(const ValueKey('fax-sender-close')));
     await _settle(tester);
-    expect(printer.removed, ['outgoing']);
+    expect(printer.removed, isEmpty);
+    expect(container.read(faxPrinterProvider).waiting.single.id, 'outgoing');
     printer.printPage('other');
     await _settle(tester);
     expect(container.read(faxPrinterProvider).held, 'other');
@@ -1761,10 +1868,10 @@ cat >/dev/null
     expect(repo.previews.single.documents.single.name, 'fresh.tif');
   }, variant: linux);
 
-  testWidgets('a new TIFF opens Fax, joins only on request, and close releases the next printout', (tester) async {
+  testWidgets('a new TIFF opens Fax, joins only on request, and close keeps both printouts waiting', (tester) async {
     final printer = _Printer();
     final repo = FakeFaxRepository();
-    await _desktop(tester, printer, repo);
+    final container = await _desktop(tester, printer, repo);
     printer.printPage('invoice');
     await _settle(tester);
     expect(find.text('invoice.tif'), findsOneWidget);
@@ -1780,8 +1887,8 @@ cat >/dev/null
     await _settle(tester);
     await tester.tap(find.byKey(const ValueKey('fax-sender-close')));
     await _settle(tester);
-    expect(printer.removed, ['invoice']);
-    expect(find.text('letter.tif'), findsOneWidget);
+    expect(printer.removed, isEmpty);
+    expect([for (final item in container.read(faxPrinterProvider).waiting) item.id], ['invoice', 'letter']);
     expect(repo.sent, isEmpty);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 

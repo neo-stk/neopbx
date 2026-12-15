@@ -53,6 +53,6 @@ if [ -d "$FROM/sounds" ]; then
 	cp "$FROM"/sounds/*.tar.gz "$stage/dist/sounds/" 2>/dev/null || true
 fi
 rmdir "$stage/dist/sounds" 2>/dev/null || true
-cp -r "$here/apply.sh" "$here/rootfs" "$stage/appliance/"
+cp -R "$here/apply.sh" "$here/rootfs" "$stage/appliance/"
 rm -f "$OUT"
 "$BIN" bundle -dir "$stage" -version "$version" -commit "$COMMIT" -arch amd64 -out "$OUT"

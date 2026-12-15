@@ -2,7 +2,13 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FaxClient, faxLink } from '../../src/fax/fax-client.ts';
 import { programPath } from '../../src/fax/fax-printer-link.ts';
+import { faxSetupFailure } from '../../src/fax/fax-view.ts';
 import { policyPath, readPolicy } from '../../src/managed-policy.ts';
+
+it('gives a redirected profile its own guidance instead of offering elevation again', () => {
+	expect(faxSetupFailure('profile_mismatch')).toEqual({ state: 'profile-mismatch' });
+	expect(faxSetupFailure('printer unavailable')).toEqual({ state: 'failed', message: 'printer unavailable' });
+});
 
 describe("the administrator's policy", () => {
 	it('turns the fax printer off with fax_printer false, and anything else is no policy', () => {

@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/middleware"
 	"github.com/neodeskapp/neopbx/neopbx-server/metrics"
 )
 
@@ -42,11 +43,23 @@ type Route struct {
 type Router struct {
 	mux    *http.ServeMux
 	routes []Route
+	bodies Middleware
 }
 
 // NewRouter returns an empty route table.
 func NewRouter() *Router {
 	return &Router{mux: http.NewServeMux()}
+}
+
+// ReadJSONBodies makes every write route read its JSON body, up to limit,
+// before the handler: after the route's sign-in and permission guards
+// when it has any, so a refused request is answered unread. It is called
+// before the first route is added.
+func (rt *Router) ReadJSONBodies(limit int64) {
+	if len(rt.routes) > 0 {
+		panic("kit: ReadJSONBodies after routes were added")
+	}
+	rt.bodies = middleware.BodiesWhen(limit, func(r *http.Request) bool { return !rt.TakesUploadOf(r) })
 }
 
 // Get adds a GET route (it answers HEAD too). The middleware runs in the
@@ -88,10 +101,16 @@ func (rt *Router) Handle(method, pattern string, h http.Handler, mw ...Middlewar
 	}
 	var needs, uploads []string
 	machine := false
+	guarded := false
+	endpoint := &struct{ http.Handler }{h}
+	h = endpoint
 	for i := len(mw) - 1; i >= 0; i-- {
 		h = mw[i](h)
 		switch g := h.(type) {
+		case *authGuard:
+			guarded = true
 		case *permissionGuard:
+			guarded = true
 			needs = append([]string{g.need}, needs...)
 		case *uploadMark:
 			uploads = append(uploads, g.types...)
@@ -99,6 +118,13 @@ func (rt *Router) Handle(method, pattern string, h http.Handler, mw ...Middlewar
 			uploads = append(uploads, "multipart/form-data")
 		case *machineMark:
 			machine = true
+		}
+	}
+	if rt.bodies != nil && method != http.MethodGet {
+		if guarded {
+			endpoint.Handler = rt.bodies(endpoint.Handler)
+		} else {
+			h = rt.bodies(h)
 		}
 	}
 	full := method + " " + pattern
