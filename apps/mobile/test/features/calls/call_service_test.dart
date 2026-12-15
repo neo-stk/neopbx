@@ -799,19 +799,11 @@ void main() {
       for (final n in ['113', '114', '115', '118', '1530']) {
         expect(EmergencyNumbers.match(n, countryIso: 'IT'), n);
       }
-      for (final n in [
-        '365115',
-        '3651 17',
-        '3651 0 18',
-        '#31#3651112',
-        '3651 0033 15',
-        '+15',
-        '0015',
-        '0033 0 116117',
-      ]) {
+      for (final n in ['365115', '3651 17', '3651 0 18', '3651 0033 15', '+15', '0015', '0033 0 116117']) {
         expect(EmergencyNumbers.match(n, countryIso: 'FR'), isNotNull, reason: n);
       }
-      for (final n in ['36510', '3651', '3651 0199001234', '3651 116111', '150', '+33 150', '0015 5']) {
+      // Two codes before the number are no emergency number for the server
+      for (final n in ['36510', '3651', '3651 0199001234', '3651 116111', '150', '+33 150', '0015 5', '#31#3651112']) {
         expect(EmergencyNumbers.match(n, countryIso: 'FR'), isNull, reason: n);
       }
       expect(EmergencyNumbers.match('365115', countryIso: 'DE'), isNull);
@@ -837,13 +829,21 @@ void main() {
       expect(EmergencyNumbers.match('callto://112'), '112');
       expect(EmergencyNumbers.match('112,1'), '112');
       expect(EmergencyNumbers.match('112;9'), '112');
-      expect(EmergencyNumbers.match('112p4'), '112');
-      expect(EmergencyNumbers.match('112w4'), '112');
-      expect(EmergencyNumbers.match('112 ext 5'), '112');
+      // The server refuses a p, w or "ext" after the number, so the app does
+      // too (P157b): tones go after a comma.
+      expect(EmergencyNumbers.match('112p4'), isNull);
+      expect(EmergencyNumbers.match('112w4'), isNull);
+      expect(EmergencyNumbers.match('112 ext 5'), isNull);
+      expect(EmergencyNumbers.match('112#'), '112');
+      expect(EmergencyNumbers.match('112##'), '112');
+      expect(EmergencyNumbers.match('#31#112#'), '112');
+      expect(EmergencyNumbers.match('112:1'), '112');
+      expect(EmergencyNumbers.match('#31#*31#112'), isNull);
       expect(EmergencyNumbers.match('#31#112'), '112');
       expect(EmergencyNumbers.match('#31#+49 112'), '112');
       expect(EmergencyNumbers.match('*31#0112'), '112');
-      expect(EmergencyNumbers.match('*67 911'), '911');
+      expect(EmergencyNumbers.match('*67 911', countryIso: 'US'), '911');
+      expect(EmergencyNumbers.match('*67 911', countryIso: 'DE'), isNull);
       expect(EmergencyNumbers.match('19222', countryIso: 'DE', extraNumbers: const ['19222']), '19222');
       expect(EmergencyNumbers.isEmergency('+49 30 23125 201', countryIso: 'DE'), isFalse);
       expect(EmergencyNumbers.isEmergency('+49 30 112000', countryIso: 'DE'), isFalse);
@@ -1107,6 +1107,15 @@ void main() {
       expect(service.registrationStateOf('fernhill'), ce.RegistrationState.registered);
     });
 
+    // Handed to the phone's dialer before the app looks at its phone
+    // systems: also signed out, with the send key pressed twice (P157b).
+    test('112## goes to the phone dialer while signed out', () async {
+      await service.call('112##');
+      await _pumpMicrotasks();
+      expect(dialer.openedNumbers, ['112']);
+      expect(notices.where((n) => n.kind == CallNoticeKind.signedOut), isEmpty);
+    });
+
     test('emergency numbers NEVER dial SIP across call, transfer, addPerson or car intent in any format', () async {
       final s1 = _system('fernhill');
       callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
@@ -1119,12 +1128,16 @@ void main() {
       await service.call('112,1');
       await service.call('sip:110@pbx.fernhill.example');
       await service.call('#31#+49 112');
+      // A phone's send key, also pressed more than once (P157b)
+      await service.call('112#');
+      await service.call('112##');
+      await service.call('#31#110###');
       await _pumpMicrotasks();
 
-      expect(dialer.openedNumbers, ['112', '112', '112', '112', '112', '110', '112']);
+      expect(dialer.openedNumbers, ['112', '112', '112', '112', '112', '110', '112', '112', '112', '110']);
       expect(uas['fernhill']!.dialedTargets, isEmpty);
       expect(telecom.activeCalls, isEmpty);
-      expect(notices.where((n) => n.kind == CallNoticeKind.emergencyHandedToDialer).length, 7);
+      expect(notices.where((n) => n.kind == CallNoticeKind.emergencyHandedToDialer).length, 10);
 
       // Car / CallKit system-initiated outgoing emergency call also hands off and ends the system call cleanly.
       telecom.simulateSystemOutgoingCall(callId: 'car-emg-1', handle: '+49 112');
@@ -1324,6 +1337,12 @@ void main() {
       ('a German phone without the server\'s list, 17', 'DE', null, '17', 'placed'),
       ('a German phone without the server\'s list, 0039 1530', 'DE', null, '0039 1530', 'placed'),
       ('a phone without a country or the server\'s list, 144', null, null, '144', 'placed'),
+      // A run of # is the send key, as the server reads it (P157b)
+      ('a German phone on a German server, 112##', 'DE', const ['110', '112'], '112##', 'dialer'),
+      ('a French phone on a German server, 115#', 'FR', const ['110', '112'], '115#', 'dialer'),
+      ('a German phone on a French server, 17##', 'DE', frenchServer, '17##', 'placed'),
+      ('a German phone without the server\'s list, 0039 1530#', 'DE', null, '0039 1530#', 'placed'),
+      ('a German phone on a German server, 11##2', 'DE', const ['110', '112'], '11##2', 'refused'),
     ]) {
       test('emergency numbers on a phone abroad: $label is $outcome (P83, P90)', () async {
         final localTelecom = tc.FakeTelecom();

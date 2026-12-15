@@ -64,6 +64,11 @@ class EmergencyNumbers {
     'FR': ['3651'],
   };
 
+  /// Countries of [serverCountries] whose numbers have no national prefix
+  /// (their plans' national_prefix is empty): after their calling code a
+  /// 0 belongs to the number, so "+39 0112" is no form of 112 there.
+  static const Set<String> withoutNationalPrefix = {'IT', 'LU'};
+
   static final Set<String> _anonymousPrefixDigits = {for (final p in anonymousPrefixes.values) ...p};
 
   /// ITU-T E.164 country calling codes mapped to ISO 3166-1 alpha-2 countries
@@ -218,8 +223,10 @@ class EmergencyNumbers {
     Iterable<String> countries = const <String>[],
     Iterable<String> extraNumbers = const <String>[],
   }) {
-    final cleaned = normalize(input);
-    if (cleaned.isEmpty) return null;
+    // Read as the server reads it (serverKey): a string it refuses is no
+    // emergency number here either.
+    final cleaned = serverKey(input);
+    if (cleaned == null || cleaned.isEmpty) return null;
 
     final iso = _cleanIso(countryIso);
     final scope = <String>{?iso, for (final c in countries) ?_cleanIso(c)};
@@ -229,7 +236,21 @@ class EmergencyNumbers {
     };
     final localAllowed = _allowedFor(scope, extras);
     final anonymous = [for (final c in scope) ...?anonymousPrefixes[c]];
-    return _matchWithOutsideLine(cleaned, iso, extras, localAllowed, anonymous);
+    final direct = _matchWithOutsideLine(cleaned, iso, extras, localAllowed, anonymous);
+    if (direct != null) return direct;
+    // One code that hides or shows the caller's number for this call, as
+    // the server takes it: never two ("#31#*31#112" is no emergency
+    // number). *67 and *82 are North America's.
+    for (final code in [
+      '#31#',
+      '*31#',
+      if (iso == 'US' || iso == 'CA') ...['*67', '*82'],
+    ]) {
+      if (cleaned.length > code.length && cleaned.startsWith(code)) {
+        return _matchWithOutsideLine(cleaned.substring(code.length), iso, extras, localAllowed, const []);
+      }
+    }
+    return null;
   }
 
   // An outside-line '0' may come before any form, also an international
@@ -316,8 +337,9 @@ class EmergencyNumbers {
         if (ccAllowed.contains(national)) {
           return national;
         }
-        // Trunk '0' after country code (e.g. "+49 0112" -> "112").
-        if (national.startsWith('0') && national.length > 1) {
+        // Trunk '0' after country code (e.g. "+49 0112" -> "112"), where
+        // the country has one.
+        if (national.startsWith('0') && national.length > 1 && !countries.any(withoutNationalPrefix.contains)) {
           final stripped = national.substring(1);
           if (ccAllowed.contains(stripped)) {
             return stripped;
@@ -345,21 +367,48 @@ class EmergencyNumbers {
         (e) => e.key.length <= maxFormLength && e.value is String && (e.value! as String).length <= maxFormLength,
       );
 
-  /// [input] without the separators the server drops before it compares a
-  /// dialled string with its emergency forms (Go `numbering.EmergencyKey`:
-  /// spaces, tabs, hyphens, dots, slashes and brackets), or null when it
-  /// holds anything but digits, *, # and +.
+  /// [input] as the server compares it with its emergency forms (Go
+  /// `numbering.EmergencyKey`), or null when the server refuses it: a
+  /// `tel:`, `callto:` or `sip:` link is taken apart first; the number ends
+  /// at the first `;`, `,`, `:`, `x` or `X` (tones, URI parameters); the
+  /// separators (spaces, tabs, hyphens, dots, slashes, brackets) are
+  /// dropped, anything but digits, *, # and + refuses it; a run of # after
+  /// the last digit is a phone's send key and is dropped ("112##" is 112).
   static String? serverKey(String input) {
+    var s = input.replaceAll(_bidiControls, '').trim();
+    final schemeMatch = _uriScheme.firstMatch(s);
+    if (schemeMatch != null) {
+      final scheme = schemeMatch.group(1)!.toLowerCase();
+      s = s.substring(schemeMatch.end);
+      final queryIdx = s.indexOf('?');
+      if (queryIdx >= 0) s = s.substring(0, queryIdx);
+      if (scheme == 'sip' || scheme == 'sips') {
+        final atIdx = s.indexOf('@');
+        if (atIdx >= 0) s = s.substring(0, atIdx);
+      }
+      s = _percentDecode(s).replaceAll(_bidiControls, '').trim();
+    }
+    final end = s.indexOf(_numberEnds);
+    if (end >= 0) s = s.substring(0, end);
     final out = StringBuffer();
-    for (final ch in input.split('')) {
+    for (final ch in s.split('')) {
       if ('0123456789*#+'.contains(ch)) {
         out.write(ch);
       } else if (!' \t\n\v\f\r-./()\u00a0'.contains(ch)) {
         return null;
       }
     }
-    return out.toString();
+    final key = out.toString();
+    final rest = key.replaceFirst(_sendKey, '');
+    if (rest != key && rest.isNotEmpty && '0123456789'.contains(rest[rest.length - 1])) return rest;
+    return key;
   }
+
+  /// Where a dialled number ends for the server (Go `numbering.NumberEnds`)
+  static final RegExp _numberEnds = RegExp('[;,:xX]');
+
+  /// A run of # at the end, a phone's send key when a digit comes before it
+  static final RegExp _sendKey = RegExp(r'#+$');
 
   /// True when [number], as [match] returns it, is an emergency number in
   /// [countryIso] itself: one of [universal] or the country's own. "+44 999"

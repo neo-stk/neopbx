@@ -90,11 +90,18 @@ const EMERGENCY_NUMBERS = new Set([
 	'10111'
 ]);
 
+/**
+ * Calling codes of the server's countries whose numbers have no national
+ * prefix (Italy, Luxembourg): a 0 after them belongs to the number.
+ */
+const KEEP_ZERO = new Set(PLAN_FILES.filter((p) => !p.national_prefix).map((p) => p.country_code));
+
 /** What people write numbers with goes; null when what is left is no number. */
 export function cleanNumber(text: string): string | null {
 	let t = text.trim();
-	// "+49 (0)30 ...": the national prefix in parentheses is not dialled
-	t = t.replace(/^(\+\d{1,3})\s*\(0\)/, '$1');
+	// "+49 (0)30 ...": the national prefix in parentheses is not dialled,
+	// where the country has one ("+39 (0)6 ..." keeps it, as the server does)
+	t = t.replace(/^\+(\d{1,3})\s*\(0\)/, (all, cc: string) => (KEEP_ZERO.has(cc) ? all : `+${cc}`));
 	t = t.replace(/[\s\u00a0()./-]/g, '');
 	return NUMBER.test(t) ? t : null;
 }
@@ -180,10 +187,21 @@ export function parseEmergencyList(data: unknown): EmergencyList | null {
 export function isEmergencyNumber(input: string, lists: readonly (EmergencyList | null)[] = []): boolean {
 	const cleaned = cleanNumber(input);
 	if (!cleaned) return false;
+	const key = emergencyKey(cleaned);
 	if (lists.length > 0 && lists.every((l) => l !== null))
-		return lists.some((l) => Object.hasOwn(l!.forms, cleaned));
-	const bare = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned;
+		return lists.some((l) => Object.hasOwn(l!.forms, key));
+	const bare = key.startsWith('+') ? key.slice(1) : key;
 	return EMERGENCY_NUMBERS.has(bare);
+}
+
+/**
+ * A cleaned number as the server compares it with its emergency forms (Go
+ * numbering.EmergencyKey): a run of # after the last digit is a phone's
+ * send key and goes ("112##" is 112, P157b).
+ */
+export function emergencyKey(cleaned: string): string {
+	const rest = cleaned.replace(/#+$/, '');
+	return rest !== cleaned && /[0-9]$/.test(rest) ? rest : cleaned;
 }
 
 /** Formats a dialable number for display with single spaces (Quiet rules). */

@@ -21,6 +21,18 @@ final Map<String, Map<String, String>> _formsByCountry = {
 
 Map<String, String> _serverForms(Map<String, Object?> plan) => _formsByCountry[plan['country']]!;
 
+/// How the server reads dialled strings, each country's forms with what
+/// phones, links and people add after them and strings that only look like
+/// one, mapped to the number it sends or "" (numbering/testdata/
+/// emergency_readings.json, which TestEmergencyReadingsFileIsCurrent keeps
+/// current, P157b). The app reads each one the same way.
+final Map<String, Map<String, String>> _readingsByCountry = {
+  for (final MapEntry(:key, :value) in (jsonDecode(
+    File('../../neopbx-server/numbering/testdata/emergency_readings.json').readAsStringSync(),
+  ) as Map<String, Object?>).entries)
+    key: (value! as Map<String, Object?>).cast<String, String>(),
+};
+
 void main() {
   final plans = {
     for (final f in Directory(_plansDir).listSync().whereType<File>().where((f) => f.path.endsWith('.json')))
@@ -30,6 +42,10 @@ void main() {
 
   test('the app knows every country a server can be in', () {
     expect(plans.keys.toSet(), EmergencyNumbers.serverCountries);
+    expect({
+      for (final MapEntry(:key, :value) in plans.entries)
+        if ((value['national_prefix'] ?? '') == '') key,
+    }, EmergencyNumbers.withoutNationalPrefix);
   });
 
   for (final MapEntry(key: iso, value: plan) in plans.entries) {
@@ -55,6 +71,22 @@ void main() {
         }
       }
       expect(missed, isEmpty);
+    });
+
+    test('$iso: the app reads every dialled string as the server does', () {
+      final forms = _serverForms(plan);
+      final wrong = <String>[];
+      for (final MapEntry(key: dialled, value: want) in _readingsByCountry[iso]!.entries) {
+        final expected = want.isEmpty ? null : want;
+        // A phone in that country, by the app's own numbers
+        final own = EmergencyNumbers.match(dialled, countryIso: iso);
+        if (own != expected) wrong.add('"$dialled" on a phone in $iso: $own, the server: $expected');
+        // By the server's list, as the app keeps it
+        final key = EmergencyNumbers.serverKey(dialled);
+        final listed = key == null ? null : forms[key];
+        if (listed != expected) wrong.add('"$dialled" by the list: $listed, the server: $expected');
+      }
+      expect(wrong, isEmpty, reason: '${wrong.length} readings differ');
     });
   }
 }

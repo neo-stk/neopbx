@@ -37,9 +37,12 @@ class Rules(unittest.TestCase):
         self.assertEqual(run("CHANGELOG.md", "THIRD_PARTY_NOTICES.md"), {"checks"})
 
     def test_the_emergency_forms_file_runs_every_client_that_reads_it(self):
-        got = run("neopbx-server/numbering/testdata/emergency_forms.json")
-        for job in ("go", "web", "apps", "mobile", "mobile-call-engine"):
-            self.assertIn(job, got)
+        for f in ("neopbx-server/numbering/testdata/emergency_forms.json",
+                  "neopbx-server/numbering/testdata/emergency_readings.json"):
+            got = run(f)
+            for job in ("go", "web", "apps", "mobile", "mobile-call-engine"):
+                with self.subTest(f=f, job=job):
+                    self.assertIn(job, got)
 
     def test_a_number_plan_runs_every_client_that_reads_the_plans(self):
         got = run("neopbx-server/numbering/countries/fr.json")

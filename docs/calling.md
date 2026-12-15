@@ -282,7 +282,13 @@ the phone and desktop apps, the browser extension and `neopbx calls make` keep a
 `#31#`, `*31#` or a plan's anonymous prefix (`3651 +33 17`). Each of their tests reads every form
 from `numbering/testdata/emergency_forms.json`, which the server's own code writes
 (`NEOPBX_UPDATE_FORMS=1 go test ./numbering`; `TestEmergencyFormsFileIsCurrent` fails while it is
-stale), and fails when one is refused. Every signed-in person reads the server's
+stale), and fails when one is refused. The phone and desktop apps and the browser extension also
+read every dialled string of `numbering/testdata/emergency_readings.json` (written the same way,
+`TestEmergencyReadingsFileIsCurrent`): each country's forms with a run of `#`, tones, URI
+parameters and separators after them, and strings that only look like one (`11##2`,
+`#31#*31#112`, `112a`), each with the number the server sends or none. They read each string as
+the server does, so a phone that hands `112##` to its own dialer and a server that places it agree.
+Every signed-in person reads the server's
 country, its emergency numbers and these forms at `GET /api/emergency/numbers` (`neopbx emergency
 numbers`): the apps decide by them which calls go out with the microphone off and which links say
 they may be an emergency number, and keep them for when the server cannot be reached. The routes,

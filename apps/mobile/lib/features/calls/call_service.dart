@@ -1344,10 +1344,11 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     final countryIso = await _currentCountry();
     final checkSlot = slot ?? _activeSlot();
     // Every form the servers take, as they listed them.
+    // Read as the servers read it (EmergencyNumbers.serverKey): a link,
+    // tones after the number and a run of # as the send key.
     final key = EmergencyNumbers.serverKey(trimmed);
-    final normalized = EmergencyNumbers.normalize(trimmed);
     for (final s in {..._slots.values, ?checkSlot}) {
-      final n = (key == null ? null : s.emergencyForms[key]) ?? s.emergencyForms[normalized];
+      final n = key == null ? null : s.emergencyForms[key];
       if (n != null) return n;
     }
     final extraEmergency = <String>{
