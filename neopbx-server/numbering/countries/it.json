@@ -30,6 +30,10 @@
     {"number": "116117", "note": "On-call medical service for non-urgent care (AGCOM delibera 8/15/CIR, Allegato A, art. 14)"},
     {"number": "116123", "note": "Emotional support helpline (AGCOM delibera 8/15/CIR, Allegato A, art. 14)"}
   ],
+  "short_numbers": [
+    {"prefix": "1", "digits": 3, "note": "Short service numbers (1XY), such as 117 and 187"},
+    {"prefix": "1", "digits": 4, "note": "Short service numbers (1XYZ), such as 1515"}
+  ],
   "anonymous_prefixes": [],
   "refused_by_default": [
     {"prefix": "+39892", "note": "Premium rate services (892)"},
