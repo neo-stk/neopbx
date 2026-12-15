@@ -23414,7 +23414,7 @@
         "operationId": "setCallingSettings",
         "tags": ["call_rules"],
         "summary": "Change the calling settings",
-        "description": "A new country is refused with 409 (country_numbers_taken) while an internal number is one of its emergency numbers.",
+        "description": "A new country is refused with 409 (country_numbers_taken) while an internal number is one of its emergency numbers, and with 409 (country_feature_codes) when a saved dial code would call one of its emergency numbers.",
         "x-permission": "server.config",
         "security": [
           { "session": [] },
@@ -25716,7 +25716,7 @@
           "statuses"
         ],
         "summary": "Change a dial code",
-        "description": "Codes: feature_code_invalid (the form, or a code that starts another one), feature_code_taken. A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26).",
+        "description": "Codes: feature_code_invalid (the form, a code that starts another one, an emergency number in any form, the start of one for a code that takes digits after it, or a code that starts with #31# or *31#), feature_code_taken. A browser session needs a step-up first (403 `step_up_required`); an API token with the permission does not (decision P26).",
         "x-permission": "server.config",
         "security": [
           {
@@ -73153,7 +73153,7 @@
       },
       "Emergency": {
         "type": "object",
-        "required": ["country", "area_code", "numbers", "trunk_id", "caller_id", "departments", "routes", "callers", "callers_total"],
+        "required": ["country", "area_code", "numbers", "trunk_id", "caller_id", "departments", "routes", "callers", "callers_total", "dial_code_clashes"],
         "additionalProperties": false,
         "properties": {
           "country": { "type": "string" },
@@ -73179,7 +73179,20 @@
             "items": { "$ref": "#/components/schemas/EmergencyCaller" },
             "description": "The extensions that are on, and their devices, in departments the person may see with route.view, whose emergency calls show another number than their department's; at most 200. Only extensions the person may also see with extension.view are named, and their devices only with device.view."
           },
-          "callers_total": { "type": "integer", "description": "How many such callers there are, also those past the first 200." }
+          "callers_total": { "type": "integer", "description": "How many such callers there are, also those past the first 200." },
+          "dial_code_clashes": {
+            "type": "array",
+            "description": "Saved dial codes that call the emergency services when dialled, so their feature never runs: saved before such a code was refused.",
+            "items": {
+              "type": "object",
+              "required": ["feature", "code"],
+              "additionalProperties": false,
+              "properties": {
+                "feature": { "type": "string", "description": "What the code starts, such as status.away." },
+                "code": { "type": "string" }
+              }
+            }
+          }
         }
       },
       "EmergencyRoute": {
@@ -74797,7 +74810,8 @@
           "feature",
           "code",
           "enabled",
-          "updated_at"
+          "updated_at",
+          "emergency_clash"
         ],
         "additionalProperties": false,
         "properties": {
@@ -74808,6 +74822,10 @@
           "feature": {
             "type": "string",
             "description": "What the code starts, such as status.dnd."
+          },
+          "emergency_clash": {
+            "type": "boolean",
+            "description": "Dialling the code calls the emergency services, so it never runs: it was saved before such a code was refused."
           },
           "code": {
             "type": "string",
@@ -77044,7 +77062,8 @@
               "directory_check_held",
               "directory_accounts_unchecked",
               "rtp_blocked_port",
-              "call_flow_messages_capped"
+              "call_flow_messages_capped",
+              "dial_code_emergency"
             ]
           },
           "severity": {
