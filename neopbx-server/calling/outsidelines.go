@@ -242,12 +242,10 @@ func featureCodeClashes(ctx context.Context, q store.Querier, plan *numbering.Pl
 	return out, rows.Err()
 }
 
-// outsideLineCount is how many different outside lines (prefix and the
-// digits it takes off) rules make; the failsafe holds one step for each.
+// outsideLineCount is how many different outside lines rules make: a
+// prefix, the digits a rule takes off and what it puts in front. The
+// failsafe writes each of them once (P153b), so this is the number the
+// cap, the refusal and the docs speak of.
 func outsideLineCount(rules []engine.OutboundRule) int {
-	seen := map[[2]any]bool{}
-	for _, l := range engine.AllOutsideLines(rules) {
-		seen[[2]any{l.Prefix, l.Digits}] = true
-	}
-	return len(seen)
+	return len(engine.AllOutsideLines(rules))
 }

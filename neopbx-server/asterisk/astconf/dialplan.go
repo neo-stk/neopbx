@@ -34,6 +34,9 @@ const failsafeVar = "NPBX_FAILSAFE_EXTEN"
 const (
 	lineRestVar = "NPBX_LINE_REST"
 	lineNextVar = "NPBX_LINE_NEXT"
+	// lineCodeVar is set once a code that hides or shows the number was
+	// taken off: the failsafe takes one, as the engine does.
+	lineCodeVar = "NPBX_LINE_CODE"
 )
 
 // linesPattern matches the clean strings the outside lines read: digits,
@@ -233,9 +236,9 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 // that takes the line's digits off and tries the rest, then the rest
 // after the line's prepend, as a form of the device context. A rest that
 // is no form comes back through the device context's last step and goes
-// on with the next step. After the last line the codes that hide or show
-// the caller's number are taken off and the lines tried again. Its size
-// is the number of lines, never the forms.
+// on with the next step. After the last line one code that hides or
+// shows the caller's number is taken off and the lines tried again. Its
+// size is the number of lines, never the forms.
 func renderOutsideLines(w *confWriter, e Emergency) {
 	w.section(FailsafeLinesContext,
 		"Failsafe: an emergency number after the outside line of an outbound rule, of",
@@ -270,13 +273,17 @@ func renderOutsideLines(w *confWriter, e Emergency) {
 		w.dialplan(fmt.Sprintf(" same => n,GotoIf($[%s]?%s,%s,1)", s.cond, FailsafeDeviceContext, s.rest))
 	}
 	codes := presentationCodes(e.Countries)
+	// One code, as the engine reads it: after a code is taken off, the
+	// lines are read again and nothing more is taken off.
 	w.dialplan(" same => n(codes),NoOp(codes that hide or show the number)")
+	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s}" != ""]?none)`, lineCodeVar))
 	for i, c := range codes {
 		w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${EXTEN:0:%d}" = "%s" & ${LEN(${EXTEN})} > %d]?code%d)`, len(c), c, len(c), i+1))
 	}
-	w.dialplan(" same => n,Hangup(34)")
+	w.dialplan(" same => n(none),Hangup(34)")
 	for i, c := range codes {
-		w.dialplan(fmt.Sprintf(" same => n(code%d),Set(%s=${EXTEN:%d})", i+1, lineRestVar, len(c)))
+		w.dialplan(fmt.Sprintf(" same => n(code%d),Set(%s=1)", i+1, lineCodeVar))
+		w.dialplan(fmt.Sprintf(" same => n,Set(%s=${EXTEN:%d})", lineRestVar, len(c)))
 		w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${%s},s1)", FailsafeLinesContext, lineRestVar))
 	}
 }

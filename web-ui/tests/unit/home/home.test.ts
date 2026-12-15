@@ -350,14 +350,27 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'phone_config_not_loaded',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/settings/network#phone-engine',
+				details: { since: '2026-12-15T10:00:00.000Z' }
+			},
+			title: "The phone system's configuration could not be loaded",
+			detail:
+				'Asterisk refused the new configuration, its dialplan among it, and runs the one before. The server tries again on its own.',
+			action: 'Open phone engine'
+		},
+		{
+			item: {
 				kind: 'number_emergency',
 				severity: 'warning',
 				count: 2,
 				href: '/admin/lines/emergency',
-				details: { number: '9112', emergency: '112' }
+				details: { number: '9112', emergency: '112', numbers: '9112, 9110' }
 			},
 			title: '2 internal numbers call the emergency services',
-			detail: 'Dialling 9112 calls 112.',
+			detail: 'Dialling 9112, 9110 calls the emergency services.',
 			action: 'Open emergency calls'
 		},
 		{
@@ -366,10 +379,10 @@ describe('attentionCopy describes each condition', () => {
 				severity: 'warning',
 				count: 2,
 				href: '/admin/lines/emergency',
-				details: { code: '*31#5', feature: 'status.away' }
+				details: { code: '*31#5', feature: 'status.away', codes: '*31#5, #5' }
 			},
 			title: '2 dial codes call the emergency services',
-			detail: 'Dialling *31#5 calls the emergency services instead of status.away.',
+			detail: 'Dialling *31#5, #5 calls the emergency services instead of their features.',
 			action: 'Open emergency calls'
 		},
 		{

@@ -172,9 +172,14 @@ func TestARuleSaveChecksDialCodesAndTheCapOfOutsideLines(t *testing.T) {
 			return err
 		}), ErrTooManyOutsideLines)
 		f.tx(func(tx *store.Tx) error {
-			_, err := f.s.CreateOutboundRule(f.ctx, tx, OutboundRule{Name: "Line 1 again", Prefix: "60", StripDigits: 2, Prepend: "0", TrunkIDs: []string{idText(a)}})
+			_, err := f.s.CreateOutboundRule(f.ctx, tx, OutboundRule{Name: "Line 1 again", Prefix: "60", StripDigits: 2, TrunkIDs: []string{idText(a)}})
 			return err
 		})
+		// What a rule puts in front makes another line the failsafe writes.
+		wantProblem(t, f.try(func(tx *store.Tx) error {
+			_, err := f.s.CreateOutboundRule(f.ctx, tx, OutboundRule{Name: "Line 1 with a 0", Prefix: "60", StripDigits: 2, Prepend: "0", TrunkIDs: []string{idText(a)}})
+			return err
+		}), ErrTooManyOutsideLines)
 	})
 	numbers := []string{"9101", "9102", "9103", "9104", "9105", "9106", "9107", "9108", "9109", "9110", "9111", "9112"}
 	p, _ := AsProblem(numbersProblem("rule_numbers_emergency", numbers))
@@ -230,4 +235,44 @@ func mustPlan(t *testing.T, f *fixture) *numbering.Plan {
 		t.Fatal(err)
 	}
 	return p
+}
+
+// An extension whose number clashes since a rule came stays editable: it
+// can be renamed, and given a number that clashes no more; it cannot be
+// given another number that clashes (P153b).
+func TestAnExtensionWithAHeldClashStaysEditable(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		f.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(f.ctx, `UPDATE departments SET number_range_start = '9100', number_range_end = '9120' WHERE id = ?`, f.main)
+			return err
+		})
+		id := f.extension("9112", f.main)
+		now := store.TimeValue(time.Now())
+		f.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(f.ctx, `INSERT INTO outbound_rules (department_id, position, name, prefix, min_length, max_length, extensions,
+				strip_digits, prepend, trunk_ids, created_at, updated_at) VALUES (NULL, 0, 'Outside line 9', '9', 0, 0, '', 1, '', '[]', ?, ?)`, now, now)
+			return err
+		})
+		update := func(number, name string) error {
+			return f.try(func(tx *store.Tx) error {
+				x, err := GetExtension(f.ctx, tx, id)
+				if err != nil {
+					return err
+				}
+				x.Number, x.Name = number, name
+				_, err = f.s.UpdateExtension(f.ctx, tx, x)
+				return err
+			})
+		}
+		if err := update("9112", "Renamed"); err != nil {
+			t.Fatalf("renaming the held 9112: %v", err)
+		}
+		if err := update("9110", "Renamed"); !errors.Is(err, ErrNumberEmergency) {
+			t.Fatalf("moving to 9110: %v", err)
+		}
+		if err := update("9101", "Renamed"); err != nil {
+			t.Fatalf("moving to 9101: %v", err)
+		}
+	})
 }

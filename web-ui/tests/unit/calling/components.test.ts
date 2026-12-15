@@ -278,7 +278,10 @@ describe('EmergencyTab', () => {
 				...emergency,
 				data: {
 					...emergency.data,
-					number_clashes: [{ number: '9112', kind: 'extension', department_id: '1', emergency: '112' }]
+					number_clashes: [
+						{ number: '9112', kind: 'extension', department_id: '1', emergency: '112' },
+						{ number: '9110', kind: 'queue', department_id: '1', emergency: '110' }
+					]
 				}
 			})),
 			at('GET', '/api/destinations', () => destinations)
@@ -286,7 +289,7 @@ describe('EmergencyTab', () => {
 		render(EmergencyTab, { trunks, departments: [] });
 		expect(
 			await screen.findByText(
-				'Dialling 9112 calls the emergency services (112), so nobody reaches what has this number. Give it another number.'
+				'Dialling these internal numbers calls the emergency services, so nobody reaches what has them: 9112 (112), 9110 (110). Give them other numbers.'
 			)
 		).toBeInTheDocument();
 	});
@@ -302,7 +305,7 @@ describe('EmergencyTab', () => {
 		render(EmergencyTab, { trunks, departments: [] });
 		expect(
 			await screen.findByText(
-				'Dialling *31#5 calls the emergency services, so this dial code for status.away never runs. Give it another code with neopbx dial-codes set.'
+				'These dial codes call the emergency services, so their features never run: *31#5 (status.away). Give them other codes with neopbx dial-codes set.'
 			)
 		).toBeInTheDocument();
 	});
