@@ -187,7 +187,11 @@ func partyLegOf(c *Call, extensionID string) *Leg {
 // whisper the direction the snoop channel's own audio goes into that
 // channel (out: to the party's phone only; both: also into the party's
 // call). The target is checked again, so a call that ended or turned into
-// an emergency call in the meantime is refused.
+// an emergency call in the meantime is refused. A barge (whisper both)
+// ends the call's recording first: call Snoop inside Guarded, which runs
+// it again once a recording stop is answered; a recording that does not
+// stop refuses the barge (ErrRecordingNotStopped) without a word to the
+// call.
 func (c *Call) Snoop(t Target, spy, whisper asterisk.Direction) (*Leg, error) {
 	if c.ended {
 		return nil, ErrCallNotFound
@@ -204,8 +208,9 @@ func (c *Call) Snoop(t Target, spy, whisper asterisk.Direction) (*Leg, error) {
 		into = c.e.calls[cur.CallID]
 	}
 	if into != nil {
-		if err := into.beforePartyChange(false); err != nil {
-			into.partiesChanged()
+		// A refusal is told to the supervisor, not into the call
+		if err := into.guardParties(PartyChange{Quiet: true}); err != nil {
+			refusedChange(err, into)
 			return nil, err
 		}
 	}

@@ -259,7 +259,9 @@ func (r *recorder) BeforePartyChange(c *engine.Call, change engine.PartyChange) 
 		return true
 	}
 	c.Logger().Error("a recording could not be stopped before another party joins the call", "tracks", r.stuck)
-	r.play(c, "recording.not_stopped")
+	if !change.Quiet {
+		r.play(c, "recording.not_stopped")
+	}
 	return false
 }
 

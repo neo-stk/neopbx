@@ -50,11 +50,17 @@ of its own:
   events socket (the engine's `CallSnapshot.Monitor`).
 - **A barge and the recording.** Barging puts the supervisor's voice into the call, so the
   recorder treats it like someone joining: the recording of the call ends before the supervisor
-  is heard, and while they barge in the call is recorded only if a rule of the supervisor's own
-  records them without asking (neither the other parties' rules nor a caller's yes cover them).
-  When they leave or switch to listening or whispering, the rules decide again. While a recording
-  cannot be stopped, the barge is refused ([recording.md](recording.md)). Listening and whispering
-  put no voice into the call and change nothing.
+  is heard, and while they barge in the call is recorded only if the rules record the supervisor
+  without asking, as the first rule that applies to them alone decides: their extension's rule,
+  else a rule of the call's trunk, their department's or the whole server's (neither the other
+  parties' rules nor a caller's yes cover them). Nobody starts a recording on demand meanwhile.
+  When they leave or switch to listening or whispering, the rules decide again; a recording the
+  parties had paused stays paused. The barge waits until Asterisk has answered the stop of the
+  recording, without holding up anything else. When the recording cannot be stopped, the barge
+  is refused: only the supervisor hears `status.monitor_refused` (the API answers
+  `recording_not_stopped`), the call hears nothing, and a supervisor who was listening or
+  whispering goes on doing so ([recording.md](recording.md)). Listening and whispering put no
+  voice into the call or its recording and change nothing.
 - **Never an emergency call**, and never a call the supervisor takes part in or another listen-in
   call. The engine refuses them in `Call.TargetOf` and again when it makes the snoop channel, so a
   call that became an emergency call in between is refused too.
@@ -224,7 +230,8 @@ list|get|create|update|delete|live|kiosk-link|kiosk-revoke`, `neopbx switchboard
 cd neopbx-server
 go test ./monitor/ ./engine/ -run 'Listen|Whisper|Barge|Mode|Refused|Emergency|Tone|Divert|Target|NoCall|OwnCall'
 go test ./console/ -run 'Supervisor|Wallboard|ListenIn|Switchboard'
-go test -tags calls -run 'TestListenLets|TestWhisperReaches|TestBargeLets' ./calls/
+go test ./recording/ -run 'Barge|Barging'
+go test -tags calls -run 'TestListenLets|TestWhisperReaches|TestBargeLets|TestAWhisperIsNotInTheRecording' ./calls/
 cd ../web-ui && npx vitest run tests/unit/supervisor
 ```
 
@@ -235,7 +242,11 @@ API's session that rings first, and that the call listened to never changes. `ca
 places the calls through the real Asterisk with the phone farm and checks by frequency that in
 listen the supervisor hears both and nobody hears the supervisor, in whisper only the agent hears
 the supervisor, and in barge all three hear each other; each test fails when the snoop directions
-are wrong. The route tests check the rights of supervisors and departments, the kiosk token and
+are wrong; `TestAWhisperIsNotInTheRecording` records a whispered call, mixed and stereo, and finds
+the supervisor's tone in neither file. `recording/barge_test.go` and `recording/bargestop_test.go`
+check who a barge records, a barge the recording refuses (only the supervisor hears it, the
+listening goes on), a pause that lasts through a barge and that nothing starts on demand during
+one. The route tests check the rights of supervisors and departments, the kiosk token and
 the step-ups; the contract group `supervision` records every route's answers.
 
 ## Not built yet

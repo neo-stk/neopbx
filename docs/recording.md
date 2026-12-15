@@ -172,8 +172,9 @@ start again, and on-demand recording answers `call_is_fax`
   (`engine.MoveGuard`), the move waits for Asterisk's answer, and a stop that fails refuses the
   move: the person at the number is hung up, the move ends `failed`, the call stays where it was
   and hears `recording.not_stopped`. A recording by a rule or on demand goes on across the move.
-- A supervisor who barges in is recorded only if a rule of their own records them without asking
-  ([supervisor.md](supervisor.md)).
+- A supervisor who barges in is recorded only if the rules record them, taken alone, without
+  asking ([supervisor.md](supervisor.md)). A barge the recording refuses is told to the supervisor
+  only.
 - **Emergency calls are matched only by rules with the direction `emergency`.** No other rule
   records them, on demand neither, and without such a rule nobody may start a recording of one,
   not through the API with `call.control` either.
