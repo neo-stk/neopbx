@@ -185,7 +185,7 @@ func names(display string) (string, string) {
 	display = strings.TrimSpace(display)
 	// A name with a link is never stored: it would reach sign-in mails
 	// (P151). The account keeps the name it has.
-	if linktext.Has(display) {
+	if linktext.InName(display) {
 		return "", ""
 	}
 	if utf8.RuneCountInString(display) > 200 {

@@ -210,7 +210,7 @@ func (s *Sender) Render(n Notice) (pbxmail.Mail, error) {
 	t := func(key string, vars i18n.Vars) string { return s.I18n.T(lang, key, vars) }
 	// A token's or an app's name from before names were checked may hold
 	// a link: the mail leaves it out (decision P151a)
-	n.Name = linktext.Free(n.Name, t("server.mail.name_left_out", nil))
+	n.Name = linktext.FreeName(n.Name, t("server.mail.name_left_out", nil))
 	user := i18n.Vars{"username": n.Account.Username, "name": n.Name}
 	c := brandmail.Content{Lang: lang, RTL: rtl(lang),
 		Greeting: t("server.mail.greeting", i18n.Vars{"name": n.Account.MailName()}),

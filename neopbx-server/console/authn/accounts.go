@@ -81,7 +81,7 @@ type Account struct {
 // display name, or its username when the name holds a link, which an
 // account saved before names were checked may still have (P151).
 func (a Account) MailName() string {
-	return linktext.Free(a.DisplayName(), a.Username)
+	return linktext.FreeName(a.DisplayName(), a.Username)
 }
 
 // DisplayName is the first and last name, else the username.
@@ -206,7 +206,7 @@ func (p Profile) Check() error {
 	if utf8.RuneCountInString(p.FirstName) > 100 || utf8.RuneCountInString(p.LastName) > 100 {
 		return ErrName
 	}
-	if linktext.Has(p.FirstName) || linktext.Has(p.LastName) {
+	if linktext.InName(p.FirstName) || linktext.InName(p.LastName) {
 		return ErrNameLink
 	}
 	if p.Language != "" && !i18n.Known(p.Language) {
@@ -247,7 +247,9 @@ type NewAccount struct {
 // CreateAccount adds an account and returns its id.
 func CreateAccount(ctx context.Context, tx *store.Tx, n NewAccount, now time.Time) (int64, error) {
 	name := NormalizeUsername(n.Username)
-	if !usernameShape.MatchString(name) {
+	// A username shows in sign-in mails as it is: none a mail program
+	// turns into a link (P151b)
+	if !usernameShape.MatchString(name) || linktext.InName(name) {
 		return 0, ErrUsername
 	}
 	if err := n.Profile.Check(); err != nil {

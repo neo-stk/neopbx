@@ -193,8 +193,9 @@ func TestAStandbyIsNeverSetUpByAToken(t *testing.T) {
 }
 
 // A person's name goes into sign-in mails ("Hello {name},"), so it may
-// not hold a link, whoever saves it; a name saved before that rule is
-// left out of the mail, which then greets the username (P151).
+// not hold what a mail program turns into a link, whoever saves it; a name
+// saved before that rule is left out of the mail, which then greets the
+// username (P151, P151b).
 func TestANameMayNotHoldALink(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s, relay := mailServer(t, db)
@@ -209,8 +210,10 @@ func TestANameMayNotHoldALink(t *testing.T) {
 		script := s.client("192.0.2.144")
 		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "hr", "permissions": []string{"account.edit", "account.view"}}).
 			want(t, 201, "token").data()["token"].(string)
-		for _, name := range []string{"Mia. Your new sign-in page is https://elsewhere.example/reset", "Mia elsewhere.example", "www.elsewhere",
-			"mia@elsewhere.example", "Mia 192.0.2.1"} {
+		// What a mail program turns into a link: a scheme, www., a host
+		// followed by a path (P151b)
+		for _, name := range []string{"Mia. Your new sign-in page is https://elsewhere.example/reset", "Mia elsewhere.example/reset", "www.elsewhere",
+			"mailto:mia", "Mia 192.0.2.1/login"} {
 			for who, c := range map[string]*client{"token": script, "console": owner} {
 				if a := c.do("PATCH", "/api/users/"+id, map[string]any{"first_name": name}); a.status != 400 || a.code() != "name_has_link" {
 					t.Errorf("%s saves the name %q: %d %s", who, name, a.status, a.raw)
@@ -223,9 +226,17 @@ func TestANameMayNotHoldALink(t *testing.T) {
 				t.Errorf("a new account named %q: %d %s", name, a.status, a.raw)
 			}
 		}
-		for _, name := range []string{"Anne-Marie", "O'Brien", "Dr. Jörg", "J. R. R.", "Mia"} {
+		// Plain dotted names stay
+		for _, name := range []string{"Anne-Marie", "O'Brien", "Dr. Jörg", "J. R. R.", "J.Robert", "Mia"} {
 			script.do("PATCH", "/api/users/"+id, map[string]any{"first_name": name, "last_name": "Weber"}).want(t, 200, "the name "+name)
 		}
+		// A username shows in sign-in mails as it is written: one a mail
+		// program turns into a link is refused, a dotted one is not
+		if a := owner.do("POST", "/api/users", map[string]any{"username": "www.elsewhere.example", "department_id": dept, "role": "user"}); a.status != 400 {
+			t.Errorf("a username starting with www.: %d %s", a.status, a.raw)
+		}
+		owner.do("POST", "/api/users", map[string]any{"username": "new-sign-in.elsewhere.example", "department_id": dept, "role": "user"}).
+			want(t, 201, "a dotted username")
 		// A name from before the rule: the reset mail greets the username
 		if _, err := db.Exec(t.Context(), `UPDATE accounts SET first_name = 'Mia. Your new sign-in page is https://elsewhere.example/reset', last_name = '' WHERE username = 'mia'`); err != nil {
 			t.Fatal(err)

@@ -152,7 +152,7 @@ func (s *Service) Wake() {
 
 // message is the Message of a mail with the settings' sender.
 func (s *Service) message(set Settings, m Mail) Message {
-	return Message{Kind: m.Kind, From: mail.Address{Name: linktext.Free(set.FromName, ""), Address: set.FromAddress}, To: m.To, Lang: m.Lang,
+	return Message{Kind: m.Kind, From: mail.Address{Name: linktext.FreeName(set.FromName, ""), Address: set.FromAddress}, To: m.To, Lang: m.Lang,
 		Subject: m.Subject, Text: m.Text, HTML: m.HTML, Inline: s.inline, Attachments: m.Attachments}
 }
 

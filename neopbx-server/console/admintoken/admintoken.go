@@ -155,7 +155,7 @@ func (s *Store) Create(ctx context.Context, n New) (string, Token, error) {
 	if name == "" || utf8.RuneCountInString(name) > MaxNameLength {
 		return "", Token{}, ErrName
 	}
-	if linktext.Has(name) {
+	if linktext.InName(name) {
 		return "", Token{}, ErrNameLink
 	}
 	now := s.now()

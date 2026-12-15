@@ -33,6 +33,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/admintoken"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/linktext"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -316,7 +317,9 @@ func (s *Store) Poll(ctx context.Context, id, secret string) (Polled, error) {
 		return Polled{Status: StatusExpired, Pairing: p}, nil
 	}
 	full, tok, err := s.tokens.Create(ctx, admintoken.New{
-		AccountID: p.AccountID, Name: "Click to call: " + p.ClientName,
+		// A name the server builds from the client's text is cleaned, never
+		// refused: the pairing never fails on it (P151b)
+		AccountID: p.AccountID, Name: linktext.FreeName("Click to call: "+p.ClientName, "Click to call"),
 		Purpose: admintoken.PurposeClickToCall, ExpiresAt: now.Add(TokenLifetime),
 	})
 	if err != nil {

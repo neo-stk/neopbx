@@ -164,7 +164,7 @@ func Check(s Settings) (Settings, error) {
 	if utf8.RuneCountInString(s.FromName) > 100 || strings.ContainsAny(s.FromName, "\r\n") {
 		return s, ErrFromName
 	}
-	if linktext.Has(s.FromName) {
+	if linktext.InName(s.FromName) {
 		return s, ErrFromNameLink
 	}
 	return s, checkNotices(s.Off)
