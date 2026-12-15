@@ -199,8 +199,21 @@ service fills it; `POST /api/speech/speak` speaks a text as a WAV file for the s
   existing text for encrypted recordings in the background. It reads and rewrites up to 250
   recordings per transaction. Large collections take longer and add database and disk work.
   You can read and search transcripts during the conversion. If the server stops, it resumes
-  from the last committed batch. A new backup finishes the conversion before copying the database.
-  Stop all servers running an older version before upgrading so they cannot write more plain text.
+  from the last committed batch. A new backup finishes the conversion before copying the database,
+  and shows how far it got: the backup's step says "Converting recording transcripts: 250 of 1,000"
+  in the console (`speech` with `done` and `total` in `GET /api/backups/status`), and the local
+  commands `neopbx-server backup` and `restore` print a line at the start, at most every 10 seconds,
+  and at the end.
+- Stop every server of an older release before the new one starts. The conversion runs once: a
+  finished pass does not look again for plain text an older server writes afterwards. A server on
+  the same data folder cannot start while another holds it, and says so; a server of the old
+  release on another machine against the same PostgreSQL database must be stopped by hand.
+- When the same recordings change during five tries in a row (something else keeps writing them),
+  the conversion stops with the last committed checkpoint intact and tries again a minute later;
+  the server's log names the cause. A backup that waits for it fails with
+  `backup_speech_stalled` and copies nothing; one whose conversion fails or is stopped fails with
+  `backup_speech_failed`. Both say why and to try again, and the next try goes on from the
+  checkpoint.
 - The conversion leaves unreadable protected fields unchanged and logs how many recordings it affected.
   A legacy transcript starting with the literal encryption marker is also unreadable. You can transcribe the audio again.
   A summary request for an unreadable result leaves the previous summary and the queue alone.

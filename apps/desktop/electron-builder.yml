@@ -33,6 +33,9 @@ electronFuses:
 protocols:
   - name: Phone numbers
     schemes: [tel, callto, sip]
+  # The fax printer opens the app with it when a printout waits (docs/desktop-fax.md)
+  - name: NeoPBX Fax printouts
+    schemes: [neopbx-fax]
 publish: null
 linux:
   target: [AppImage, deb, rpm]

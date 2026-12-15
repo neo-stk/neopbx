@@ -19,12 +19,16 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"os/user"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/faxprinter"
 )
@@ -41,7 +45,9 @@ func main() {
 	}
 	switch os.Args[1] {
 	case "run":
-		os.Exit(runCmd(os.Args[2:]))
+		code := runCmd(os.Args[2:])
+		flushLog()
+		os.Exit(code)
 	case "serve":
 		os.Exit(serveCmd(os.Args[2:]))
 	case "remove":
@@ -50,12 +56,14 @@ func main() {
 		os.Exit(addCmd(os.Args[2:]))
 	case "cups-setup":
 		os.Exit(cupsSetupCmd(os.Args[2:]))
+	case "background":
+		os.Exit(backgroundCmd(os.Args[2:]))
 	}
 	usage()
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: neopbx-fax-printer run --dir DIR | add --dir DIR [--admin] [--account NAME] | remove --dir DIR [--admin] | serve --port N --secret S | cups-setup add|remove --dir DIR (as root, from the admin prompt)")
+	fmt.Fprintln(os.Stderr, "usage: neopbx-fax-printer run --dir DIR | add --dir DIR [--admin] [--account NAME] | remove --dir DIR [--admin] [--discard] | serve --port N --secret S | background on|off --dir DIR | cups-setup add|remove --dir DIR (as root, from the admin prompt)")
 	os.Exit(2)
 }
 
@@ -63,7 +71,7 @@ func usage() {
 // CUPS's queue carries the secret in its address: a new one each time the
 // queue goes in, none while it is out.
 func control(dir string, st *faxprinter.State, reg faxprinter.Registration, manage bool, serve func(string), fresh func() string) *faxprinter.Control {
-	c := &faxprinter.Control{Setup: setup(dir), Reg: reg, Manage: manage,
+	c := &faxprinter.Control{Setup: setup(dir, reg.SID), Reg: reg, Manage: manage,
 		OnRegistered: func(in bool, queue string) error {
 			if st.Registered == in && st.Queue == queue && (!in || faxprinter.HasState(dir)) {
 				return nil
@@ -172,11 +180,23 @@ func account() string {
 	return name
 }
 
-func setup(dir string) faxprinter.Setup {
+func setup(dir, sid string) faxprinter.Setup {
 	if runtime.GOOS == "windows" {
-		return faxprinter.Windows{Spool: faxprinter.SpoolFile(dir)}
+		current, target := windowsSpools(dir, sid)
+		return faxprinter.Windows{Spool: current, Target: target}
 	}
 	return &faxprinter.CUPS{Socket: faxprinter.FindCUPSSocket(), Darwin: runtime.GOOS == "darwin", Program: adminProgram(dir), Dir: dir}
+}
+
+// windowsSpools are the Windows printer's spool files for a printer
+// folder and an account (P140, P140b): the one it writes to now, and the
+// one in the local AppData that an administrator's step points it at. A
+// printer set up under the earlier folder goes on writing there until then.
+func windowsSpools(dir, sid string) (current, target string) {
+	roaming, local := faxprinter.AccountAppData(sid)
+	target = faxprinter.LocalSpoolFile(dir, roaming, local)
+	place := faxprinter.SpoolPlace{Dir: dir, New: target, Printers: faxprinter.Windows{}.Printers, Redirected: faxprinter.RoamingRedirected(sid)}
+	return place.Current(), target
 }
 
 // adminProgram is this program as the admin step runs it as root. An
@@ -241,22 +261,59 @@ func runCmd(args []string) int {
 	media := fs.String("media", "a4", "a4 or letter: the paper the printer starts with")
 	iconDir := fs.String("icons", "", "a folder with the printer's icons 48x48.png, 128x128.png and 512x512.png")
 	debug := fs.Bool("debug", false, "log every request the printer gets, without its secret")
+	background := fs.Bool("background", false, "run from the account's sign-in, apart from the app (P94)")
 	_ = fs.Parse(args)
 	if *dir == "" {
 		usage()
+	}
+	if *background && !canStartAgent() {
+		return refuseElevatedStart()
+	}
+	if *background {
+		// One program at sign-in a folder, decided by the folder's lock alone: launchd's and the one the
+		// app starts can start at once, and whatever answers on a port says nothing about who runs
+		locked, err := lockAgent(*dir)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		if !locked {
+			return 0
+		}
+		// No program of the account runs: an agent.json left behind (a crash, a sign-out) goes
+		_ = os.Remove(agentFile(*dir))
+		logToFolder(*dir)
+		// The app went without its uninstaller (moved to the bin, deleted) and stayed away: the printer
+		// goes with it. Missing at one start (an update, a renamed AppImage, a disk not mounted yet) is
+		// not gone (P149)
+		if days, gone := appMissingDays(*dir, time.Now()); gone && days >= appGoneDays && leaveWithApp(*dir) {
+			return 0
+		}
 	}
 	st, err := faxprinter.LoadState(*dir)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	// The app's first line is the secret it keeps for the printer's address
-	// (in the system's key store), never an argument: {"secret": "..."}
 	stdin := bufio.NewReader(os.Stdin)
-	secret := readSecretLine(stdin)
+	secret := ""
+	if !*background {
+		secret = readSecretLine(stdin)
+	} else if st.Registered && runtime.GOOS != "windows" {
+		secret = keyStore(*dir).Load()
+	}
 	if !st.Registered {
 		secret = ""
 	}
+	// A program that ends cleanly takes its mark away: one left behind means the program before ended
+	// without its cleanup
+	mark := runningMark(*dir)
+	_, markErr := os.Stat(mark)
+	unclean := markErr == nil
+	if err := faxprinter.WriteOwnFile(mark, []byte(strconv.Itoa(os.Getpid()))); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+	}
+	quit := make(chan struct{})
 	jobs := faxprinter.NewJobs()
 	// Printouts an earlier program held when it ended are lost: the app says how many
 	lost := jobs.KeepHeld(*dir, func(err error) { fmt.Fprintln(os.Stderr, err) })
@@ -266,6 +323,16 @@ func runCmd(args []string) int {
 		s = newServer(st, secret, *media, *iconDir, jobs, jobs.Add)
 		s.Debug = *debug
 		s.Control = control(*dir, &st, registration(st, secret), *manage, s.SetSecret, faxprinter.NewSecret)
+		s.Dir = *dir
+		if *background {
+			s.Background = true
+			s.Wake = wakeApp
+			var once sync.Once
+			s.Quit = func() { once.Do(func() { close(quit) }) }
+			if s.Control.Fresh != nil {
+				keepForSignIn(s.Control, keyStore(*dir))
+			}
+		}
 		port, err = s.Listen(st.Port)
 		if err == nil {
 			break
@@ -274,41 +341,151 @@ func runCmd(args []string) int {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
-		// Another program took the port: the printer moves, and the system learns the new address
+		if *background && st.Registered && runtime.GOOS != "windows" {
+			// The queue sends to this port: what waits in it stays held, and nothing is released until the
+			// queue sends to the port this program moves to, which the set-up step does (P149)
+			if err := s.Control.HoldWaiting(); err != nil {
+				fmt.Fprintln(os.Stderr, "the waiting prints were not held:", err)
+			}
+			fmt.Fprintf(os.Stderr, "%s the printer's port %d is taken by another program; the printer moves to another port\n", time.Now().UTC().Format(time.RFC3339), st.Port)
+		}
+		// Another program took the port: the printer moves, and the system learns the new address at the next set-up
 		st.Port = faxprinter.RandomPort()
 		if err := faxprinter.SaveState(*dir, st); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
 	}
+	// The program before this one ended without its cleanup (a crash, a kill): a print on its way then
+	// could take the queue's secret to another program, so the queue gets a new one where the account
+	// may change it itself (P149a)
+	s.Control.Rotate = unclean
+	// Before the program ends, however it was asked to, CUPS holds what waits: no print goes to the port
+	// while nothing of the account answers on it (P149)
+	holdWaiting := func() {
+		if err := s.Control.HoldWaiting(); err != nil {
+			fmt.Fprintln(os.Stderr, "the waiting prints were not held:", err)
+		}
+	}
+	// Linux and macOS: CUPS sends the account's prints one at a time, only to this program, only for an app (P149)
+	stopGate := func() {}
+	if runtime.GOOS != "windows" {
+		stop, done := make(chan struct{}), make(chan struct{})
+		go func() { s.RunGate(stop); close(done) }()
+		stopGate = func() { close(stop); <-done }
+	}
 	stopSpool := func() {}
 	if runtime.GOOS == "windows" {
 		// Windows' printer writes PDFs into the account's folder, one job at a time (faxprinter.Spool)
 		var name atomic.Value
 		name.Store(cmp.Or(st.Queue, faxprinter.PrinterName))
-		sp := &faxprinter.Spool{File: faxprinter.SpoolFile(*dir), Dir: filepath.Join(*dir, "taken"), Jobs: jobs,
-			Render: faxprinter.RenderWithWindows, Log: func(line string) { fmt.Fprintln(os.Stderr, line) },
-			Queue: faxprinter.WindowsQueue(func() string { return name.Load().(string) })}
-		s.Control.AttachSpool(sp)
+		var mu sync.Mutex
+		var sp *faxprinter.Spool
+		var stop, done chan struct{}
+		run := func(file string) {
+			sp = &faxprinter.Spool{File: file, Dir: faxprinter.SpoolTaken(file), Jobs: jobs,
+				Render: faxprinter.RenderWithWindows, Log: func(line string) { fmt.Fprintln(os.Stderr, line) },
+				Queue: faxprinter.WindowsQueue(func() string { return name.Load().(string) })}
+			s.Control.AttachSpool(sp)
+			if *background {
+				// Jobs stay held in the spooler until an app shows them; meanwhile the app is opened
+				sp.Ready, sp.Knock = s.AppConnected, s.Knock
+			}
+			stop, done = make(chan struct{}), make(chan struct{})
+			go func(sp *faxprinter.Spool, stop, done chan struct{}) { sp.Run(stop); close(done) }(sp, stop, done)
+		}
+		// Already on the local file: a printout or folder an earlier move left in the old place goes along now
+		if w := s.Control.Setup.(faxprinter.Windows); !w.MovePending() {
+			faxprinter.SettleSpool(*dir, w.Spool, func(line string) { fmt.Fprintln(os.Stderr, line) })
+		}
+		run(s.Control.Setup.(faxprinter.Windows).Spool)
 		told := s.Control.OnRegistered
 		s.Control.OnRegistered = func(in bool, queue string) error {
 			if queue != "" {
 				name.Store(queue)
 			}
+			mu.Lock()
 			sp.Tidy()
+			mu.Unlock()
 			return told(in, queue)
 		}
-		stop, done := make(chan struct{}), make(chan struct{})
-		go func() { sp.Run(stop); close(done) }()
+		// An administrator pointed the printer at the local folder (P140b): the spool follows it there
+		s.Control.OnMoved = func(setup faxprinter.Setup) {
+			mu.Lock()
+			defer mu.Unlock()
+			close(stop)
+			<-done
+			file := setup.(faxprinter.Windows).Spool
+			faxprinter.SettleSpool(*dir, file, func(line string) { fmt.Fprintln(os.Stderr, line) })
+			run(file)
+		}
 		// The spool folder goes when the program does, so the spooler keeps what is printed meanwhile
-		stopSpool = func() { close(stop); <-done }
+		stopSpool = func() {
+			mu.Lock()
+			defer mu.Unlock()
+			close(stop)
+			<-done
+		}
+	}
+	if *background {
+		// Found by the app in the account's own folder
+		info, _ := json.Marshal(agentInfo{PID: os.Getpid(), Port: port, Token: s.AppToken, Version: selfVersion()})
+		if err := faxprinter.WriteOwnFile(agentFile(*dir), info); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			stopGate()
+			stopSpool()
+			s.Close()
+			return 1
+		}
+		s.Lost.Store(int64(lost))
+		fmt.Fprintf(os.Stderr, "%s the printer at sign-in takes printouts on port %d\n", time.Now().UTC().Format(time.RFC3339), port)
+		sig := make(chan os.Signal, 1)
+		signal.Notify(sig, endSignals(runtime.GOOS)...)
+		code := 0
+		select {
+		case <-quit:
+		case <-sig:
+			// Ended from outside (sign-out, shutdown, a kill): the system starts it again unless the session ends
+			code = signalExit
+		}
+		stopGate()
+		holdWaiting()
+		stopSpool()
+		s.Close()
+		_ = os.Remove(agentFile(*dir))
+		_ = os.Remove(mark)
+		return code
 	}
 	fmt.Println(hello(port, s.AppToken, st.Registered, s.Control.Waiting(), lost))
 	_, _ = io.Copy(io.Discard, stdin)
 	jobs.WaitForDecision()
+	stopGate()
+	holdWaiting()
 	stopSpool()
 	s.Close()
+	_ = os.Remove(mark)
 	return 0
+}
+
+// runningMark is the file a running program keeps in the printer's folder
+// and takes away when it ends cleanly.
+func runningMark(dir string) string { return filepath.Join(dir, "running") }
+
+// signalExit is the program at sign-in's code when something ended it
+// from outside: not 0, so systemd's Restart=on-failure and launchd's
+// KeepAlive SuccessfulExit=false start it again.
+const signalExit = 1
+
+// endSignals are the signals the program at sign-in ends on, holding what
+// waits first. Not on Windows: Go's runtime answers a log-off or shutdown
+// for a program that waits for SIGTERM by holding Windows until it ends,
+// and the session's end must never wait (P141). Without it Windows ends
+// the program at once, and the Windows spooler keeps what waits anyway.
+func endSignals(goos string) []os.Signal {
+	if goos == "windows" {
+		return []os.Signal{os.Interrupt}
+	}
+	return []os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP}
 }
 
 func hello(port int, token string, registered bool, waiting *faxprinter.Waiting, lost int) string {
@@ -355,6 +532,7 @@ func removeCmd(args []string) int {
 	fs := flag.NewFlagSet("remove", flag.ExitOnError)
 	dir := fs.String("dir", "", "the printer's folder in the app's data")
 	admin := fs.Bool("admin", false, "ask for the system's admin prompt")
+	discard := fs.Bool("discard", false, "also end the printer at sign-in when it holds printouts (the uninstaller)")
 	_ = fs.Parse(args)
 	if *dir == "" {
 		usage()
@@ -368,14 +546,42 @@ func removeCmd(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	out := control(*dir, &st, registration(st, ""), true, func(string) {}, faxprinter.NewSecret).Apply(false, *admin)
+	// The printer at sign-in goes with the printer
+	if err := stopAgent(*dir, *discard); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	if err := autostart(*dir).Disable(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	c := control(*dir, &st, registration(st, ""), true, func(string) {}, faxprinter.NewSecret)
+	out := c.Apply(false, *admin)
 	if out.State != faxprinter.StateOff {
 		return report(out, faxprinter.StateOff)
 	}
 	// The printer is out: its secret and spool go too
+	if runtime.GOOS != "windows" {
+		if err := keyStore(*dir).Delete(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+	}
 	if err := faxprinter.Forget(*dir); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
+	}
+	if w, ok := c.Setup.(faxprinter.Windows); ok {
+		// Both folders: the one it wrote to, and the local one it was to move to
+		for _, spool := range []string{w.Spool, w.Target} {
+			if spool == "" {
+				continue
+			}
+			if err := faxprinter.ForgetSpool(spool); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				return 1
+			}
+		}
 	}
 	return report(out, faxprinter.StateOff)
 }

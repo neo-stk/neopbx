@@ -1665,6 +1665,11 @@ class AppLocalizationsPl extends AppLocalizations {
   String get desktopFaxStateBusy => 'Konfigurowanie drukarki';
 
   @override
+  String desktopFaxStateMove(String name) {
+    return '$name działa jak wcześniej. Administrator skonfiguruje ją jeszcze raz, aby dokończyć aktualizację.';
+  }
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'Twoje konto nie może dodawać drukarek. Administrator może raz na to zezwolić.';
 

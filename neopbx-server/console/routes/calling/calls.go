@@ -299,7 +299,7 @@ func (h *handlers) liveCalls(w http.ResponseWriter, r *http.Request) {
 	}
 	names := h.trunkNames(r)
 	for _, c := range calls {
-		if !h.mayRead(r, c.DepartmentID, callExtensions(c)...) {
+		if !h.mayRead(r, c.DepartmentID, c.Audience()...) {
 			continue
 		}
 		if c.Monitor != nil && !h.mayReadMonitor(r, c) {
@@ -359,13 +359,17 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var x calling.Extension
+	// A call for someone else's extension changes none of their
+	// settings (P147a): only the person's own call, placed by them signed
+	// in (never by an API token), counts as theirs.
+	mine := false
 	if in.ExtensionID == "" {
 		own, ok := h.ownExtension(r)
 		if !ok {
 			problem(w, r, calling.ErrExtensionNotFound)
 			return
 		}
-		x = own
+		x, mine = own, true
 	} else {
 		id, ok := routeutil.ParseID(in.ExtensionID)
 		if !ok {
@@ -378,7 +382,8 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		own, isOwn := h.ownExtension(r)
-		if !(isOwn && own.ID == x.ID) && !reach(w, r, "call.view", "call.control", x.DepartmentID, calling.ErrExtensionNotFound) {
+		mine = isOwn && own.ID == x.ID
+		if !mine && !reach(w, r, "call.view", "call.control", x.DepartmentID, calling.ErrExtensionNotFound) {
 			return
 		}
 	}
@@ -390,7 +395,8 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 		off(w, r)
 		return
 	}
-	id, err := h.d.PBX.MakeCall(r.Context(), engine.CallRequest{ExtensionID: idText(x.ID), DeviceID: in.DeviceID, Number: in.Number, Anonymous: in.Anonymous})
+	id, err := h.d.PBX.MakeCall(r.Context(), engine.CallRequest{ExtensionID: idText(x.ID), DeviceID: in.DeviceID, Number: in.Number, Anonymous: in.Anonymous,
+		Own: mine && authn.SignedIn(r)})
 	switch {
 	case errors.Is(err, engine.ErrNoDevice):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_device_online", "no_device_online")
@@ -436,11 +442,29 @@ func (h *handlers) hangUp(w http.ResponseWriter, r *http.Request) {
 	own, isOwn := h.ownExtension(r)
 	mine := false
 	if isOwn {
-		for _, e := range ownedBy(*call) {
+		for _, e := range call.PresentExtensions() {
 			mine = mine || e == idText(own.ID)
 		}
 	}
 	dept, _ := routeutil.ParseID(call.DepartmentID)
+	// The person a call rings for (after a transfer, in a group or a
+	// queue) declines it: their devices stop ringing, the call goes on
+	if isOwn && !mine && slices.Contains(call.RingsFor(), idText(own.ID)) {
+		if err := h.d.PBX.Engine().HangUpRinging(r.Context(), id, idText(own.ID)); err != nil {
+			if errors.Is(err, engine.ErrCallNotFound) || errors.Is(err, engine.ErrNotParty) {
+				notFound()
+				return
+			}
+			routeutil.Internal(w, r, "decline", err)
+			return
+		}
+		routeutil.AuditAfter(r, h.d, "call.declined", id, func(tx *store.Tx) error {
+			return audit(r, tx, auditlog.Entry{Action: "call.declined", TargetType: "call", TargetID: id, DepartmentID: dept,
+				Details: map[string]any{"extension": own.Number}})
+		})
+		kit.OK(w, r, nil)
+		return
+	}
 	if !mine {
 		if !h.mayRead(r, call.DepartmentID) {
 			notFound()

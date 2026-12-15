@@ -34,6 +34,7 @@ export const PORT_KEY: Readonly<Record<string, string>> = {
 	available: 'callflows.port.available',
 	busy: 'callflows.port.busy',
 	nobody: 'callflows.port.nobody',
+	not_agent: 'callflows.port.not_agent',
 	after_call: 'callflows.port.after_call'
 };
 
@@ -73,6 +74,7 @@ export const TYPE_KEY: Readonly<Record<string, string>> = {
 	extension_status: 'callflows.type.extension_status',
 	set_language: 'callflows.type.set_language',
 	queue_status: 'callflows.type.queue_status',
+	agent_login: 'callflows.type.agent_login',
 	record_call: 'callflows.type.record_call',
 	send_sms: 'callflows.type.send_sms',
 	chat_post: 'callflows.type.chat_post',
@@ -106,6 +108,7 @@ export const TYPE_ABOUT_KEY: Readonly<Record<string, string>> = {
 	extension_status: 'callflows.type_about.extension_status',
 	set_language: 'callflows.type_about.set_language',
 	queue_status: 'callflows.type_about.queue_status',
+	agent_login: 'callflows.type_about.agent_login',
 	record_call: 'callflows.type_about.record_call',
 	send_sms: 'callflows.type_about.send_sms',
 	chat_post: 'callflows.type_about.chat_post',
@@ -189,6 +192,7 @@ export const FIELD_KEY: Readonly<Record<string, string>> = {
 	while_waiting: 'callflows.field.while_waiting',
 	language: 'callflows.field.language',
 	queue_id: 'callflows.field.queue_id',
+	action: 'callflows.field.action',
 	waiting_variable: 'callflows.field.waiting_variable',
 	longest_variable: 'callflows.field.longest_variable',
 	record: 'callflows.field.record',
@@ -235,7 +239,9 @@ export const CHOICE_KEY: Readonly<Record<string, string>> = {
 	phonebook: 'callflows.choice.phonebook',
 	providers: 'callflows.choice.providers',
 	yes: 'callflows.choice.yes',
-	no: 'callflows.choice.no'
+	no: 'callflows.choice.no',
+	login: 'callflows.choice.login',
+	logout: 'callflows.choice.logout'
 };
 
 export const choiceLabel = (v: string) => textOf(CHOICE_KEY, v);
@@ -302,6 +308,7 @@ export const ADD_KEY: Readonly<Record<string, string>> = {
 	log: 'callflows.story.add.log',
 	set_language: 'callflows.story.add.set_language',
 	queue_status: 'callflows.story.add.queue_status',
+	agent_login: 'callflows.story.add.agent_login',
 	record_call: 'callflows.story.add.record_call',
 	send_sms: 'callflows.story.add.send_sms',
 	chat_post: 'callflows.story.add.chat_post',

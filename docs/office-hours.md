@@ -91,7 +91,10 @@ holds `officehours.override` in the schedule's department:
 | `*32*<code>` | closed until taken back |
 | `*33*<code>` | follow the schedule again |
 
-The call is answered and ends at once; a caller who may not is refused with cause 21. The audit
+The codes act only for the extension whose own phone dials them, on a call that reaches them
+directly: a call that was transferred, diverted, forwarded, picked up or parked on the way changes nothing,
+and the caller hears "You are not allowed to use this feature". The call is answered and ends at
+once; a caller who may not is refused with cause 21. The audit
 entry names the account and the extension. The engine's directory knows the codes
 (`schedules.CodeNumbers`); their destination kind is `schedule_override`.
 

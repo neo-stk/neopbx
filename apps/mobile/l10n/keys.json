@@ -488,6 +488,7 @@
   "desktopFaxSettingsTitle": "mobile.desktop.fax_settings_title",
   "desktopFaxSetup": "mobile.desktop.fax_setup",
   "desktopFaxStateBusy": "mobile.desktop.fax_state_busy",
+  "desktopFaxStateMove": "mobile.desktop.fax_state_move",
   "desktopFaxStateNeedsAdmin": "mobile.desktop.fax_state_needs_admin",
   "desktopFaxStateNoSpooler": "mobile.desktop.fax_state_no_spooler",
   "desktopFaxStatePolicyOff": "mobile.desktop.fax_state_policy_off",

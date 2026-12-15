@@ -31,12 +31,16 @@ func TestAFaxHeardDuringAVoicemailMessageLeavesNoMessage(t *testing.T) {
 		busy bool
 		// shared sends the number to a shared box Bob is a member of.
 		shared bool
+		// group sends the number to a ring group, which names the call
+		// and leads to Bob's box (#1555).
+		group bool
 	}{
-		{"recording, a fax with pages", "3", false, "recording", false, false},
-		{"recording, no page", "0", true, "recording", false, false},
-		{"greeting, no page", "0", true, "greeting", false, false},
-		{"greeting after a busy phone, no page", "0", true, "greeting", true, false},
-		{"a shared box, no page", "0", true, "greeting", false, true},
+		{"recording, a fax with pages", "3", false, "recording", false, false, false},
+		{"recording, no page", "0", true, "recording", false, false, false},
+		{"greeting, no page", "0", true, "greeting", false, false, false},
+		{"greeting after a busy phone, no page", "0", true, "greeting", true, false, false},
+		{"a shared box, no page", "0", true, "greeting", false, true, false},
+		{"a ring group into his box, no page", "0", true, "greeting", false, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			plan, err := numbering.Get("DE")
@@ -49,8 +53,12 @@ func TestAFaxHeardDuringAVoicemailMessageLeavesNoMessage(t *testing.T) {
 				DIDs: map[string]engine.DID{},
 			}
 			var results []engine.FaxResult
+			var box Box
 			h := newHarnessWith(t, func(c *engine.Config) {
 				c.Routing = engine.StaticRouting{R: routing}
+				c.Destinations.Register(testGroup, engine.ResolverFunc(func(*engine.Call, engine.Ref) (engine.Application, error) {
+					return &namingGroup{name: "Sales team", to: engine.Ref{Kind: KindVoicemail, ID: idText(box.ID)}}, nil
+				}))
 				c.Destinations.Register(engine.DestinationFax, engine.ResolverFunc(func(*engine.Call, engine.Ref) (engine.Application, error) {
 					return engine.NewFaxReceive(engine.FaxReceiveSpec{File: "/var/spool/asterisk/fax/in-1.tif",
 						Done: func(r engine.FaxResult) { results = append(results, r) }}), nil
@@ -58,7 +66,7 @@ func TestAFaxHeardDuringAVoicemailMessageLeavesNoMessage(t *testing.T) {
 			})
 			h.setSettings(func(s *Settings) { s.MinMessageSeconds = 0 })
 			bob, _ := h.extension("202", "Bob Example", "b1", fake.Behaviour{Busy: tc.busy})
-			box := h.box(bob)
+			box = h.box(bob)
 			if tc.shared {
 				var id int64
 				tx(t, h, func(tx txT) error {
@@ -77,6 +85,9 @@ func TestAFaxHeardDuringAVoicemailMessageLeavesNoMessage(t *testing.T) {
 			dest := engine.Ref{Kind: KindVoicemail, ID: idText(box.ID)}
 			if tc.busy {
 				dest = engine.Ref{Kind: engine.DestinationExtension, ID: idText(bob.id)}
+			}
+			if tc.group {
+				dest = engine.Ref{Kind: testGroup, ID: "1"}
 			}
 			routing.DIDs["+493023125002"] = engine.DID{Number: "+493023125002", TrunkID: "1", DepartmentID: "1",
 				Destination: dest,
@@ -146,6 +157,11 @@ func TestAFaxHeardDuringAVoicemailMessageLeavesNoMessage(t *testing.T) {
 			if rec.To.ExtensionID != wantFor {
 				t.Fatalf("the call is for %q, want %q", rec.To.ExtensionID, wantFor)
 			}
+			// The person becomes the whole target, name too, also after a
+			// ring group named the call (#1555)
+			if wantFor != "" && (rec.To.Name != "Bob Example" || rec.To.Extension != "202") {
+				t.Fatalf("the missed call names %q (%s), want Bob Example (202)", rec.To.Name, rec.To.Extension)
+			}
 			for _, s := range rec.Segments {
 				if s.Kind == SegmentKind && s.Result == "message" {
 					t.Fatalf("the journal says a message was left: %+v", rec.Segments)
@@ -156,3 +172,25 @@ func TestAFaxHeardDuringAVoicemailMessageLeavesNoMessage(t *testing.T) {
 		})
 	}
 }
+
+// testGroup is a destination that does what a ring group does to the
+// call's target: it names the call, then leads it to a box.
+const testGroup = "test_group"
+
+type namingGroup struct {
+	name string
+	to   engine.Ref
+}
+
+func (g *namingGroup) Name() string { return "test_group" }
+
+func (g *namingGroup) Enter(c *engine.Call) {
+	c.NameCallee(g.name)
+	c.SendTo(g.to)
+}
+
+func (g *namingGroup) Event(*engine.Call, *engine.Leg, asterisk.Event) {}
+
+func (g *namingGroup) Timer(*engine.Call, string) {}
+
+func (g *namingGroup) Leave(*engine.Call) {}
