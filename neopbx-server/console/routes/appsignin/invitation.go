@@ -148,7 +148,7 @@ func (h *handlers) redeemInvitation(w http.ResponseWriter, r *http.Request) {
 			}
 			signIn.AccountID, signIn.AuthVersion = a.ID, a.AppAuthVersion
 			_, err = sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindAppInvitationUsed, Account: a,
-				Method: securitymail.InvitationInApp, Name: install.Name, IP: ip, At: now, BaseURL: h.baseURL(r)})
+				Method: securitymail.InvitationInApp, Name: install.Name, IP: ip, At: now, BaseURL: h.a.MailURL(ctx)})
 			return err
 		})
 	if errors.Is(err, invitations.ErrInvalid) {
@@ -163,14 +163,6 @@ func (h *handlers) redeemInvitation(w http.ResponseWriter, r *http.Request) {
 	}
 	sender.Wake()
 	kit.OK(w, r, pair)
-}
-
-func (h *handlers) baseURL(r *http.Request) string {
-	set, err := h.a.Settings(r.Context())
-	if err != nil {
-		return routeutil.BaseURL(r, "")
-	}
-	return routeutil.BaseURL(r, set.PublicURL)
 }
 
 type setupAnswer struct {
@@ -416,7 +408,7 @@ func (h *handlers) setupPasskey(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if _, err := sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindFactorAdded, Account: p.Account,
-			Method: securitymail.MethodPasskey, Name: added.Name, BaseURL: h.baseURL(r), At: now}); err != nil {
+			Method: securitymail.MethodPasskey, Name: added.Name, BaseURL: h.a.MailURL(ctx), At: now}); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "app_invitation.setup_finished", TargetType: "app_session",

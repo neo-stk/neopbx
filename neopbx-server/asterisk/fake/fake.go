@@ -51,6 +51,8 @@ type Fake struct {
 	faxScript *FaxScript // plays every fax that enters a fax helper (PlayFaxes)
 	events    chan asterisk.Event
 	connected bool
+	// observe sees every event before the engine does (SetObserver).
+	observe func(asterisk.Event)
 
 	seq        int
 	channels   map[asterisk.ChannelID]*channel
@@ -79,6 +81,7 @@ type Fake struct {
 	// MediaLength is how long each media URI of a playback plays.
 	mediaLength time.Duration
 	lengthOf    func(uri string) time.Duration
+	holdLeave   time.Duration
 	// snoopEnterDelay delays a new snoop channel entering Stasis.
 	snoopEnterDelay time.Duration
 	// silentRecordings writes recordings as silence.
@@ -115,6 +118,11 @@ type Options struct {
 	// Operations on the channel in between fail with
 	// asterisk.ErrNotInApplication.
 	ExternalEnterDelay time.Duration
+	// HoldLeaveDelay delays the channels of a holding bridge leaving it
+	// after DestroyBridge returns, as Asterisk answers the request before
+	// each channel has left. A playback asked for on such a channel in
+	// between is answered and never starts, as the phone farm saw (#1643).
+	HoldLeaveDelay time.Duration
 }
 
 // New returns a connected fake that uses clk for every delay.
@@ -138,6 +146,7 @@ func New(clk clock.Clock, opts Options) *Fake {
 		quiet:       map[asterisk.ChannelID]bool{},
 		mediaLength: opts.MediaLength,
 		lengthOf:    opts.MediaLengthOf,
+		holdLeave:   opts.HoldLeaveDelay,
 
 		noEndpointSub:      opts.NoEndpointSubscription,
 		snoopEnterDelay:    opts.SnoopEnterDelay,
@@ -151,20 +160,23 @@ var _ asterisk.Port = (*Fake)(nil)
 
 type channel struct {
 	asterisk.Channel
-	inApp     bool
-	bridge    asterisk.BridgeID
-	phone     *Phone
-	outgoing  bool
-	dialing   bool // dial started and not finished
-	caller    asterisk.ChannelID
-	timers    []clock.Timer
-	vars      map[string]string
-	held      bool
-	phoneHeld bool // the phone put the call on hold
-	muted     asterisk.Direction
-	moh       string
-	ringing   bool // the far end hears ringing from us (Ring)
-	snoopOf   asterisk.ChannelID
+	inApp  bool
+	bridge asterisk.BridgeID
+	// leavingHold is set while the channel leaves a destroyed holding
+	// bridge (Options.HoldLeaveDelay)
+	leavingHold bool
+	phone       *Phone
+	outgoing    bool
+	dialing     bool // dial started and not finished
+	caller      asterisk.ChannelID
+	timers      []clock.Timer
+	vars        map[string]string
+	held        bool
+	phoneHeld   bool // the phone put the call on hold
+	muted       asterisk.Direction
+	moh         string
+	ringing     bool // the far end hears ringing from us (Ring)
+	snoopOf     asterisk.ChannelID
 	// external is the host of an external media channel, format its
 	// format.
 	external  string
@@ -219,6 +231,15 @@ func (f *Fake) Pending() int { return len(f.events) }
 // emitLocked sends an event, or drops it while the connection is down
 // and when the application no longer watches the channel it is about.
 // Bridge events come through the bridge's subscription and always arrive.
+// SetObserver hands every event to fn as it is sent, as the server's
+// pbx.Options.Observe sees each event before the engine. fn must not call
+// the fake.
+func (f *Fake) SetObserver(fn func(asterisk.Event)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.observe = fn
+}
+
 func (f *Fake) emitLocked(ev asterisk.Event) {
 	if !f.connected {
 		return
@@ -229,6 +250,9 @@ func (f *Fake) emitLocked(ev asterisk.Event) {
 		default:
 			return
 		}
+	}
+	if f.observe != nil {
+		f.observe(ev)
 	}
 	select {
 	case f.events <- ev:

@@ -484,7 +484,7 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	srv, err := console.New(console.Options{
 		Config: cfg, Store: db, Bus: bus, I18n: bundle, WebUI: ui, Metrics: mc, Jobs: registry, PBX: link, Live: hub, Calling: calls, Forwarding: statuses, Presence: pres, Queues: queueService, Supervisor: sup, Voicemail: vm, Fax: faxes, Certs: certManager, Media: mediaFolder, Push: push, MobilePush: mobile, Notifier: notifier, Recording: rec, Lookup: lookups,
 		Security: sec, CallLimits: callLimits, Webhooks: webhookService, RoutePoints: points, Sites: siteSrv.svc, Widgets: widgets,
-		PhoneStore: phones, Meetings: meetingService, Discord: discordService, Secret: secret, Version: version(), Commit: Commit, BuildDate: BuildDate, Restart: askRestart,
+		PhoneStore: phones, Meetings: meetingService, CallFlows: flows, Discord: discordService, Secret: secret, Version: version(), Commit: Commit, BuildDate: BuildDate, Restart: askRestart,
 	})
 	if err != nil {
 		log.Printf("FATAL: %v", err)

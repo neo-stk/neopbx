@@ -127,6 +127,8 @@ export const Bootstrap = v.object({
 	server_time_zone: v.string(),
 	/** Settings › General: the server's name ('' for none), default formats and clock ('' for none) */
 	server_name: v.string(),
+	/** The server can send mail; links go by mail only then */
+	mail_ready: v.optional(v.boolean(), false),
 	default_formats: v.string(),
 	default_clock: v.string(),
 	/** The Formats locales Your account › Preferences offers */

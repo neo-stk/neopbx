@@ -74,17 +74,23 @@ func (e *Engine) partyLeg(callID, extensionID string) (*Leg, error) {
 func (e *Engine) control(ctx context.Context, callID, extensionID string, fn func(c *Call, l *Leg) error) error {
 	out := make(chan error, 1)
 	if !e.post(func() {
-		if c, ok := e.calls[callID]; ok && !c.ended && c.fax {
-			// A fax is only ended, never held or handed on.
-			out <- ErrFaxCall
-			return
-		}
-		l, err := e.partyLeg(callID, extensionID)
-		if err == nil {
-			err = fn(l.call, l)
-		}
-		e.saveDirty()
-		out <- err
+		// A change of parties may wait for a recording to stop; it then
+		// runs again, from the lookup of the call on (guarded), unless
+		// the request ended meanwhile.
+		e.guarded(ctx, func() error {
+			if c, ok := e.calls[callID]; ok && !c.ended && c.fax {
+				// A fax is only ended, never held or handed on.
+				return ErrFaxCall
+			}
+			l, err := e.partyLeg(callID, extensionID)
+			if err != nil {
+				return err
+			}
+			return fn(l.call, l)
+		}, func(err error) {
+			e.saveDirty()
+			out <- err
+		})
 	}) {
 		return ErrStopped
 	}
@@ -92,8 +98,31 @@ func (e *Engine) control(ctx context.Context, callID, extensionID string, fn fun
 	case err := <-out:
 		return err
 	case <-ctx.Done():
-		return ctx.Err()
+		// The request ended: a round still to come carries nothing out
+		// (guarded). One the loop ran meanwhile has its answer in out.
+		return e.settleAfter(ctx, out)
 	case <-e.done:
 		return ErrStopped
+	}
+}
+
+// settleAfter answers a request whose context ended while it waited for
+// the loop: once the loop has handled everything before, the answer it
+// gave stands; without one, ctx's error, and nothing more is carried out
+// for the request.
+func (e *Engine) settleAfter(ctx context.Context, out chan error) error {
+	synced := make(chan struct{})
+	if e.post(func() { close(synced) }) {
+		select {
+		case <-synced:
+		case <-e.done:
+			return ErrStopped
+		}
+	}
+	select {
+	case err := <-out:
+		return err
+	default:
+		return ctx.Err()
 	}
 }
