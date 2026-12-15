@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# The fax printer at sign-in with a real cupsd (#1081, docs/desktop-fax.md):
+# The fax printer at sign-in with a real cupsd (#1081, P149, docs/desktop-fax.md):
 # the program starts as the account with the secret from the account's key
-# store; with no app, a printout stays in CUPS's queue and the program opens
-# the app's link; once an app follows the program's channel, CUPS hands the
-# printout over. Nothing of the secret or the printout goes into its log.
+# store; every print is held in CUPS's queue from the moment it is made;
+# with no app the program opens the app's link and releases nothing; once
+# an app follows the program's channel, the program releases the prints
+# one at a time to itself. Another account that takes the port (a kill, a
+# restart, before the program starts) gets nothing. Nothing of the secret
+# or the printout goes into its log.
 #
 #   fax-background-cups.sh <the printer program>     (as an administrator with sudo)
 set -euo pipefail
@@ -75,21 +78,24 @@ for _ in $(seq 1 60); do sudo test -s "$home/opened" && break; sleep 1; done
 sudo grep -qx "neopbx-fax://printouts" "$home/opened" || fail "the app was not opened: $(sudo cat "$home/opened" 2>/dev/null)"
 [ "$(api /printouts | jq length)" = 0 ] || fail "the program took a printout with no app there"
 lpstat -o "$queue" | grep -q . || fail "the printout is not in CUPS's queue"
+held() { lpstat -l -o "$queue" | grep -c "job-hold-until-specified" || true; }
+[ "$(held)" = 1 ] || fail "the print is not held in CUPS: $(lpstat -l -o "$queue")"
 [ "$(api /printer | jq .waiting.count)" = 1 ] || fail "the program does not say what waits"
-# An app follows the channel: CUPS's next try hands the printout over
+# An app follows the channel: the program releases the print to itself
 curl -sf -H "Authorization: Bearer $token" -d '{"want":true}' "http://127.0.0.1:$port/app/printer" | jq -e '.state == "ready" and .waiting.count == 1' > /dev/null || fail "the waiting job was not offered on activation"
 curl -sN -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/events" >/dev/null &
 follower=$!
 for _ in $(seq 1 120); do [ "$(api /printouts | jq length)" = 1 ] && break; sleep 1; done
 [ "$(api /printouts | jq length)" = 1 ] || fail "the printout did not come once the app was there"
-api /printouts | jq -e '.[0].offer_only == true' >/dev/null || fail "the waiting printout could open by itself"
+# The print that opened the app opens the fax window (P149)
+api /printouts | jq -e '.[0].offer_only == false' >/dev/null || fail "the print that opened the app is only offered"
 kill "$follower"
 if as "$prog" background off --dir "$dir" >/dev/null 2>&1; then fail "the program stopped with a page still waiting"; fi
 sudo test -f "$entry" || fail "the entry went away with a page still waiting"
 page=$(api /printouts | jq -r '.[0].id')
 curl -sf -X DELETE -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/printouts/$page" >/dev/null
-# Signed out of every phone system with a print waiting, the app closed, the session ends (P145): the
-# program holds the print in CUPS before it goes, and another account on the free port gets nothing
+# Signed out of every phone system with a print waiting, the app closed, the session ends: the print
+# stays held in CUPS, and another account on the free port gets nothing
 sudo -u "$u" lp -d "$queue" /tmp/neopbx-fax-background.txt </dev/null >/dev/null
 for _ in $(seq 1 30); do [ "$(api /printer | jq .waiting.count)" = 1 ] && break; sleep 1; done
 apipost /printer '{"keep":true}' | jq -e '.state == "kept"' >/dev/null || fail "the queue did not stay at sign-out with a print in it"
@@ -97,10 +103,11 @@ opened=$(sudo cat "$home/opened" | wc -l)
 sudo kill -TERM "$pid"
 for _ in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
 kill -0 "$pid" 2>/dev/null && fail "the program did not end at the session's end"
-sudo test -s "$dir/held-jobs.json" || fail "the waiting print was not held before the program ended"
+[ "$(held)" = 1 ] || fail "the waiting print is not held after the program ended"
 id faxsq >/dev/null 2>&1 || sudo useradd -m faxsq
 heard=$(mktemp)
 chmod 666 "$heard"
+
 sudo -u faxsq python3 -c '
 import socket, sys
 s = socket.socket()
@@ -127,16 +134,169 @@ info=$(sudo cat "$dir/agent.json")
 pid=$(jq -r .pid <<<"$info")
 token=$(jq -r .token <<<"$info")
 [ "$(jq -r .port <<<"$info")" = "$port" ] || fail "the program moved off the queue's port"
-for _ in $(seq 1 30); do sudo test -e "$dir/held-jobs.json" || break; sleep 1; done
-sudo test -e "$dir/held-jobs.json" && fail "the held print was not released"
 sleep 15
 [ "$(sudo cat "$home/opened" | wc -l)" = "$opened" ] || fail "the app was opened while the person was signed out"
+[ "$(held)" = 1 ] || fail "the print was released while the person was signed out"
 apipost /printer '{"want":true}' >/dev/null
 curl -sN -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/events" >/dev/null &
 follower=$!
 for _ in $(seq 1 120); do [ "$(api /printouts | jq length)" = 1 ] && break; sleep 1; done
 [ "$(api /printouts | jq length)" = 1 ] || fail "the held print did not come after sign-in"
 api /printouts | jq -e '.[0].offer_only == true' >/dev/null || fail "the held print could open by itself"
+kill "$follower"
+page=$(api /printouts | jq -r '.[0].id')
+curl -sf -X DELETE -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/printouts/$page" >/dev/null
+lpstat -o "$queue" | grep -q . && fail "a print stayed in the queue: $(lpstat -l -o "$queue")"
+start_program() {
+	sudo rm -f "$dir/agent.json"
+	sudo -u "$u" env HOME="$home" XDG_CONFIG_HOME="$home/.config" PATH="$home/bin:$PATH" ${APPIMAGE:+APPIMAGE=$APPIMAGE} sh -c 'exec "$0" run --background --dir "$1" 2>>"$2"' "$prog" "$dir" "$home/program.log" </dev/null >/dev/null &
+	for _ in $(seq 1 50); do sudo test -f "$dir/agent.json" && break; sleep 0.2; done
+	info=$(sudo cat "$dir/agent.json")
+	pid=$(jq -r .pid <<<"$info")
+	port=$(jq -r .port <<<"$info")
+	token=$(jq -r .token <<<"$info")
+}
+# Another account that binds a port as soon as it is free, and notes every request it gets
+squat() {
+	: >"$heard"
+	sudo -u faxsq python3 -I -c '
+import socket, sys, time
+port, out = int(sys.argv[1]), sys.argv[2]
+while True:
+    s = socket.socket()
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        s.bind(("127.0.0.1", port))
+        break
+    except OSError:
+        s.close()
+        time.sleep(0.001)
+s.listen(8)
+open(out, "a").write("bound\n")
+while True:
+    c, _ = s.accept()
+    data = c.recv(65536)
+    c.sendall(b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"x\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+    open(out, "ab").write(data or b"a connection\n")
+    c.close()
+' "$1" "$heard" &
+	squatter=$!
+}
+unsquat() { sudo pkill -u faxsq -f "socket.socket" 2>/dev/null || true; sleep 0.3; }
+got_nothing() { [ "$(grep -cv '^bound$' "$heard" || true)" = 0 ] || fail "$1: another account got $(grep -v '^bound$' "$heard" | head -c 300 | tr -cd '[:print:]\n')"; }
+signed_in_app() {
+	apipost /printer '{"want":true}' | jq -r .state
+}
+# Killed (kill -9, a crash) with a print waiting: another account binds the port at once, and gets
+# nothing, then or with the next print. The program the system starts again moves to another port and
+# runs on; a standard account learns that the set-up step points the queue there (P149)
+queue_port=$port
+apipost /printer '{"want":true}' >/dev/null
+sudo -u "$u" lp -d "$queue" /tmp/neopbx-fax-background.txt </dev/null >/dev/null
+for _ in $(seq 1 10); do [ "$(held)" = 1 ] && break; sleep 0.5; done
+[ "$(held)" = 1 ] || fail "a print made with no app there is not held"
+squat "$queue_port"
+sudo kill -KILL "$pid"
+for _ in $(seq 1 50); do grep -q bound "$heard" && break; sleep 0.1; done
+grep -q bound "$heard" || fail "the other account did not get the port"
+sleep 5
+start_program
+[ "$port" != "$queue_port" ] || fail "the program answers on the other account's port"
+sleep 3
+kill -0 "$pid" 2>/dev/null || fail "the program ended with its port taken"
+sudo -u "$u" lp -d "$queue" /tmp/neopbx-fax-background.txt </dev/null >/dev/null
+[ "$(signed_in_app)" = port-taken ] || fail "the app is not told that the port is taken"
+curl -sN -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/events" >/dev/null &
+follower=$!
+sleep 15
+kill "$follower"
+got_nothing "after kill -9"
+[ "$(held)" = 2 ] || fail "the prints are not held while the port is another's: $(lpstat -l -o "$queue")"
+[ "$(api /printouts | jq length)" = 0 ] || fail "a print came while the queue sends to another account"
+# The set-up step points the queue at the program's new port: the prints come, one at a time
+unsquat
+printf '%s\n' "$secret" | sudo env PKEXEC_UID="$(id -u "$u")" "$prog" cups-setup add --dir "$dir" >/dev/null
+lpstat -v "$queue" | grep -q ":$port/" || fail "the set-up step did not point the queue at port $port: $(lpstat -v "$queue")"
+[ "$(signed_in_app)" = ready ] || fail "not ready after the set-up step"
+curl -sN -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/events" >/dev/null &
+follower=$!
+for _ in $(seq 1 60); do [ "$(api /printouts | jq length)" = 2 ] && break; sleep 1; done
+[ "$(api /printouts | jq length)" = 2 ] || fail "the held prints did not come after the set-up step"
+kill "$follower"
+for page in $(api /printouts | jq -r '.[].id'); do
+	curl -sf -X DELETE -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/printouts/$page" >/dev/null
+done
+# The restart race: the program ends (an app update restarts it) and another account wins the free port
+# before the new one listens; the next print goes nowhere
+queue_port=$port
+squat "$queue_port"
+sudo kill -TERM "$pid"
+for _ in $(seq 1 50); do grep -q bound "$heard" && break; sleep 0.1; done
+start_program
+[ "$port" != "$queue_port" ] || fail "the restarted program answers on the other account's port"
+sudo -u "$u" lp -d "$queue" /tmp/neopbx-fax-background.txt </dev/null >/dev/null
+signed_in_app >/dev/null
+curl -sN -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/events" >/dev/null &
+follower=$!
+sleep 15
+kill "$follower"
+got_nothing "after a restart"
+[ "$(held)" = 1 ] || fail "the print is not held after a restart: $(lpstat -l -o "$queue")"
+unsquat
+printf '%s\n' "$secret" | sudo env PKEXEC_UID="$(id -u "$u")" "$prog" cups-setup add --dir "$dir" >/dev/null
+signed_in_app >/dev/null
+curl -sN -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/events" >/dev/null &
+follower=$!
+for _ in $(seq 1 60); do [ "$(api /printouts | jq length)" = 1 ] && break; sleep 1; done
+[ "$(api /printouts | jq length)" = 1 ] || fail "the held print did not come after the restart"
+kill "$follower"
+page=$(api /printouts | jq -r '.[0].id')
+curl -sf -X DELETE -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/printouts/$page" >/dev/null
+# "Take printouts while NeoPBX is closed" off, the app closed: the print stays in CUPS, not in the
+# program's memory, and outlives the program's end
+apipost /agent/mode '{"open_app":false}' >/dev/null || fail "the mode was not set"
+opened=$(sudo cat "$home/opened" | wc -l)
+sudo -u "$u" lp -d "$queue" /tmp/neopbx-fax-background.txt </dev/null >/dev/null
+sleep 5
+[ "$(api /printouts | jq length)" = 0 ] || fail "the program took a print with the setting off"
+[ "$(held)" = 1 ] || fail "the print is not held with the setting off"
+[ "$(sudo cat "$home/opened" | wc -l)" = "$opened" ] || fail "the app was opened with the setting off"
+sudo kill -TERM "$pid"
+for _ in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+start_program
+[ "$(held)" = 1 ] || fail "the print did not outlive the program with the setting off"
+apipost /agent/mode '{"open_app":true}' >/dev/null
+signed_in_app >/dev/null
+curl -sN -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/events" >/dev/null &
+follower=$!
+for _ in $(seq 1 60); do [ "$(api /printouts | jq length)" = 1 ] && break; sleep 1; done
+[ "$(api /printouts | jq length)" = 1 ] || fail "the print kept with the setting off did not come"
+api /printouts | jq -e '.[0].offer_only == true' >/dev/null || fail "a print from before could open by itself"
+kill "$follower"
+page=$(api /printouts | jq -r '.[0].id')
+curl -sf -X DELETE -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/printouts/$page" >/dev/null
+# An AppImage renamed between two sessions (an update by hand) is not an app that went: the queue, the
+# print waiting in it, the printer's state and the entry stay, and the program runs (P149)
+appimage=$home/Apps/NeoPBX-1.0.0.AppImage
+as mkdir -p "$home/Apps"
+as cp "$prog" "$appimage"
+sudo -u "$u" env HOME="$home" XDG_CONFIG_HOME="$home/.config" APPIMAGE="$appimage" "$prog" background on --dir "$dir" </dev/null >/dev/null || fail "background on from the AppImage failed"
+sudo -u "$u" lp -d "$queue" /tmp/neopbx-fax-background.txt </dev/null >/dev/null
+sudo kill -TERM "$pid"
+for _ in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+as mv "$appimage" "$home/Apps/NeoPBX-1.0.1.AppImage"
+start_program
+sleep 3
+kill -0 "$pid" 2>/dev/null || fail "the program ended at the first start without its AppImage"
+lpstat -v "$queue" >/dev/null 2>&1 || fail "the queue went with the renamed AppImage"
+[ "$(held)" = 1 ] || fail "the waiting print went with the renamed AppImage"
+sudo test -f "$dir/state.json" || fail "the printer's state went with the renamed AppImage"
+sudo test -f "$entry" || fail "the entry went with the renamed AppImage"
+as mv "$home/Apps/NeoPBX-1.0.1.AppImage" "$appimage"
+signed_in_app >/dev/null
+curl -sN -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/events" >/dev/null &
+follower=$!
+for _ in $(seq 1 60); do [ "$(api /printouts | jq length)" = 1 ] && break; sleep 1; done
 kill "$follower"
 page=$(api /printouts | jq -r '.[0].id')
 curl -sf -X DELETE -H "Authorization: Bearer $token" "http://127.0.0.1:$port/app/printouts/$page" >/dev/null
