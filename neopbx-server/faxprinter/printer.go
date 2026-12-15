@@ -56,12 +56,14 @@ const (
 	statusFormatError            = 0x0411
 	statusOperationNotSupported  = 0x0501
 	statusVersionNotSupported    = 0x0503
+	statusServerBusy             = 0x0507
 	statusMultipleDocuments      = 0x0509
 )
 
 // Job states of RFC 8011.
 const (
 	jobPending    = 3
+	jobHeld       = 4
 	jobProcessing = 5
 	jobCanceled   = 7
 	jobAborted    = 8
@@ -180,6 +182,16 @@ func (p *Printer) Handle(body []byte, ctx RequestContext) []byte {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.dispatch(m, ctx)
+}
+
+// Busy answers a request with server-error-busy: CUPS keeps the job and
+// tries again, and nothing of it is taken.
+func (p *Printer) Busy(raw []byte) []byte {
+	m, err := Decode(raw)
+	if err != nil {
+		m = &Message{Major: 2}
+	}
+	return p.answer(m, statusServerBusy, "The fax printer waits for the NeoPBX app.", nil, nil)
 }
 
 func (p *Printer) answer(req *Message, status uint16, message string, groups []Group, unsupported []Attr) []byte {
