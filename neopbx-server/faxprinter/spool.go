@@ -326,6 +326,9 @@ func (s *Spool) Run(stop <-chan struct{}) {
 			}
 			return false
 		}
+		if lastErr != "" {
+			s.log("spool: the queue answers again")
+		}
 		lastErr = ""
 		return true
 	}
@@ -449,6 +452,10 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		}
 		all, err := s.Queue.Waiting()
 		if err != nil {
+			if msg := err.Error(); msg != lastErr {
+				lastErr = msg
+				s.log("spool: %v", err)
+			}
 			continue
 		}
 		if s.Ready != nil && !s.Ready() {
