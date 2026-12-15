@@ -365,7 +365,7 @@ func TestAPersonListsTheDiscordChannelsTheyMayCall(t *testing.T) {
 		// A token reaches only what its permissions allow.
 		owner.stepUp(ownerPassword)
 		token := func(perms ...string) *client {
-			tok := owner.do("POST", "/api/tokens", map[string]any{"name": "car " + strings.Join(perms, " "), "permissions": perms}).
+			tok := owner.do("POST", "/api/tokens", map[string]any{"name": "car " + strings.ReplaceAll(strings.Join(perms, " "), ".", " "), "permissions": perms}).
 				want(t, 201, "token").data()["token"].(string)
 			c := s.client("192.0.2.198")
 			c.bearer = tok
