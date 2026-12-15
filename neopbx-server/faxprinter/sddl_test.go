@@ -2,6 +2,7 @@ package faxprinter
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -70,6 +71,20 @@ func TestOnlyADescriptorThatLetsTheAccountAlonePrintIsReady(t *testing.T) {
 			t.Errorf("%s: %s", c.name, st)
 		}
 	}
+	// A read the spooler refuses a moment is tried again: the printer is not taken out with its queue
+	descriptorRetry = 0
+	fails := 2
+	w.descriptor = func(string) (string, error) {
+		if fails > 0 {
+			fails--
+			return "", errors.New("the printer name is invalid")
+		}
+		return account, nil
+	}
+	if st, err := w.State(Registration{SID: sid}); st != StateReady || err != nil || fails != 0 {
+		t.Errorf("a read refused twice: %s %v", st, err)
+	}
+	w.descriptor = func(string) (string, error) { return sddl, readErr }
 	// A printer from before on its earlier port: ready with the account's descriptor (it works until the
 	// administrator's move), set up again with the descriptor from before, which lets the administrators print
 	rows = []winPrinter{{Name: "NeoPBX Fax", Port: old}}
@@ -81,5 +96,29 @@ func TestOnlyADescriptorThatLetsTheAccountAlonePrintIsReady(t *testing.T) {
 	sddl = before
 	if st, _ := moving.State(Registration{SID: sid}); st != StateMissing {
 		t.Errorf("the printer from before with the descriptor from before: %s", st)
+	}
+}
+
+// Why a printer that is there is set up again goes into the program's log,
+// once while the reason lasts: the set-up takes the printer out with its queue.
+func TestWhyAPrinterIsSetUpAgainIsLoggedOnce(t *testing.T) {
+	descriptorRetry = 0
+	spool := `C:\Users\clara\AppData\Local\NeoPBX\fax-printer\spool\printout.pdf`
+	f := &fakePrinters{rows: []winPrinter{{PrinterName, spool}}}
+	w := f.windows(spool, "")
+	sddl := "O:BAG:SYD:(A;;LCSWSDRCWDWO;;;BA)(A;;SWRC;;;WD)(A;;LCSWDTSDRCWDWO;;;SY)"
+	w.descriptor = func(string) (string, error) { return sddl, nil }
+	var lines []string
+	c := &Control{Manage: true, Reg: Registration{SID: "S-1-5-21-1", User: "clara", Queue: PrinterName}, Setup: w,
+		Log: func(line string) { lines = append(lines, line) }}
+	c.Apply(true, true)
+	c.Apply(true, true)
+	if len(lines) != 1 || !strings.Contains(lines[0], "lets others print") || len(f.scripts) != 2 {
+		t.Fatalf("logged %q after %d set-ups", lines, len(f.scripts))
+	}
+	sddl, _ = PrinterSDDL("S-1-5-21-1")
+	c.Apply(true, true)
+	if len(lines) != 1 || len(f.scripts) != 2 {
+		t.Fatalf("a printer that is the account's: logged %q after %d set-ups", lines, len(f.scripts))
 	}
 }

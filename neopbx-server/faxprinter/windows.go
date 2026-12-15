@@ -428,11 +428,28 @@ func (w Windows) State(r Registration) (string, error) {
 	if read == nil {
 		read = printerDescriptor
 	}
-	if sddl, err := read(p.Name); err != nil || !OnlyAccountPrints(sddl, r.SID) {
-		return StateMissing, nil
+	// The spooler refuses a read now and then while it starts a job: a set-up again would take the
+	// printer out with its queue, so a read is tried a few times before it counts as unreadable
+	sddl, err := read(p.Name)
+	for i := 0; err != nil && i < 4; i++ {
+		time.Sleep(descriptorRetry)
+		sddl, err = read(p.Name)
+	}
+	if err != nil {
+		return StateMissing, fmt.Errorf("%w: the descriptor of %q cannot be read: %v", ErrNotAccounts, p.Name, err)
+	}
+	if !OnlyAccountPrints(sddl, r.SID) {
+		return StateMissing, fmt.Errorf("%w: the descriptor of %q lets others print", ErrNotAccounts, p.Name)
 	}
 	return StateReady, nil
 }
+
+// descriptorRetry is the wait between reads of a printer's descriptor.
+var descriptorRetry = 250 * time.Millisecond
+
+// ErrNotAccounts is why the account's printer is set up again: its
+// descriptor cannot be read or is not the account's.
+var ErrNotAccounts = errors.New("faxprinter: the printer is set up again")
 
 func readResult(out, errOut string, _ int) error {
 	lines := strings.Split(strings.TrimSpace(out), "\n")

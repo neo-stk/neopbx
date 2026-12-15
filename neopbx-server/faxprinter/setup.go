@@ -129,8 +129,11 @@ type Control struct {
 	SetSecret    func(string)
 	// OnMoved is told that the printer now writes into the local folder (P140b), with the set-up from now on.
 	OnMoved func(Setup)
+	// Log is told why a printer that is there is set up again, once while the reason lasts.
+	Log func(line string)
 
 	mu          sync.Mutex
+	toldWhy     string
 	status      Status
 	attempted   bool
 	apply       sync.Mutex
@@ -408,6 +411,15 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 	state, err := c.Setup.State(c.Reg)
 	if err != nil && !errors.Is(err, ErrNoSpooler) {
 		state = StateMissing
+	}
+	if why := ""; c.Log != nil {
+		if errors.Is(err, ErrNotAccounts) {
+			why = err.Error()
+		}
+		if why != "" && why != c.toldWhy {
+			c.Log(why)
+		}
+		c.toldWhy = why
 	}
 	if errors.Is(err, ErrNoSpooler) {
 		return c.set(Status{State: StateNoSpooler})

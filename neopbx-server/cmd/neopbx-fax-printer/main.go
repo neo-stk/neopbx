@@ -72,6 +72,7 @@ func usage() {
 // queue goes in, none while it is out.
 func control(dir string, st *faxprinter.State, reg faxprinter.Registration, manage bool, serve func(string), fresh func() string) *faxprinter.Control {
 	c := &faxprinter.Control{Setup: setup(dir, reg.SID), Reg: reg, Manage: manage,
+		Log: func(line string) { fmt.Fprintf(os.Stderr, "%s %s\n", time.Now().UTC().Format(time.RFC3339), line) },
 		OnRegistered: func(in bool, queue string) error {
 			if st.Registered == in && st.Queue == queue && (!in || faxprinter.HasState(dir)) {
 				return nil
