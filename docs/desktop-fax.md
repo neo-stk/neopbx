@@ -203,9 +203,15 @@ which works for an administrator without a prompt; a standard account sees once,
 notification at the first start after the update, "NeoPBX Fax works as before. An administrator
 sets it up once more to finish an update.", and after that the same sentence in Settings with
 **Set up the printer**, which asks for elevation once. Cancelled, the printer goes on as it was.
-Once moved, a printout left in the old folder moves along and is taken first, the old folders go,
-and the step removes the old port when no printer and no job uses it any more; one that a job
-held through the move still names stays, unused. Only where the roaming AppData is redirected to a share, where
+Once moved, a printout left in the old folder moves along and is taken first, and the old folders
+go; a program that starts after the move does the same with what is still in the old place. A
+running program also follows a move another step made (an administrator's `add --account`, the
+app in another session): its next set-up finds the printer on the local file and its spool goes
+there. With a move pending, setting the printer up again (off and on) sets it up for the local
+file. The step removes the old port once no printer uses it (on the runner it went also with a job
+held through the move); where the spooler still held it, the next elevated step, set-up or
+removal, removes it. The account's own attempt runs once a run of the program, the elevated one
+whenever Settings asks for it. Only where the roaming AppData is redirected to a share, where
 the old printer never worked, the printer counts as not set up yet, and the administrator's set-up
 points that old printer at the local folder too instead of adding a second one.
 `neopbx-fax-printer serve --port N --secret S` runs only the printer, for the conformance tests.

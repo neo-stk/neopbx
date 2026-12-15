@@ -199,8 +199,8 @@ test('Windows: an administrator\'s app points the printer from before at the loc
 	await w.getByRole('button', { name: 'Discard' }).click();
 	await expect(w.locator('#offer')).toBeHidden();
 	expect(jobsIn('NeoPBX Fax')).toBe(0);
-	// The old port stays while the job held through the move still names it: Windows does not delete a port a
-	// job uses, and an unused port prints nothing
+	// The step removes the old port once no printer uses it; where the spooler still held it, the next
+	// elevated step does, so it is logged here and not required
 	console.log(ps(`if (Get-PrinterPort -Name '${old}' -ErrorAction SilentlyContinue) { 'old port: stayed' } else { 'old port: gone' }`).trim());
 	expect(printers()).not.toContain(old);
 });
