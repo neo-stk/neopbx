@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/flate"
 	"compress/gzip"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -527,7 +528,7 @@ func TestTheServerListensOnLoopbackAndTakesPrintoutsOnlyWithTheSecret(t *testing
 
 func TestFailedSetupDoesNotReplaceTheSavedQueueSecret(t *testing.T) {
 	queues, socket := startCUPSD(t)
-	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://fax:" + testSecret + "@127.0.0.1:23456/ipp/print"}
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://fax:" + testSecret + "@127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
 	delete(queues.admins, "clara")
 	server, _ := startServer(t, 10<<20)
 	server.SetSecret("")
@@ -571,7 +572,7 @@ func TestUnavailableCUPSPreservesRegistrationUntilRemoval(t *testing.T) {
 	for _, keep := range []bool{true, false} {
 		t.Run(fmt.Sprintf("keep=%t", keep), func(t *testing.T) {
 			queues, socket := startCUPSD(t)
-			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara"}
+			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "job-hold-until-default": "indefinite"}
 			server, _ := startServer(t, 10<<20)
 			registered := true
 			cups := adminsOf(queues, "")
@@ -608,12 +609,16 @@ func TestUnavailableCUPSPreservesRegistrationUntilRemoval(t *testing.T) {
 func TestPrinterReportsEmptyAndWaitingQueuesOnReturnFromKept(t *testing.T) {
 	queues, socket := startCUPSD(t)
 	delete(queues.admins, "clara")
-	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
 	server, _ := startServer(t, 10<<20)
 	server.Control.Setup = adminsOf(queues, socket)
 	server.Control.Manage = true
 	server.Control.Reg = Registration{User: "clara", Port: 23456, Queue: "NeoPBX_Fax", Secret: testSecret}
 	for _, count := range []int{0, 2} {
+		// Signing out counts the queue too (a queue with prints waiting stays): before the hook below
+		queues.mu.Lock()
+		queues.before = nil
+		queues.mu.Unlock()
 		if status := server.Control.Leave(false); status.State != StateKept {
 			t.Fatal(status)
 		}
@@ -647,7 +652,7 @@ func TestActivationCountsAfterQueueChecksAndBeforeDelivery(t *testing.T) {
 	for _, previous := range []string{StateOff, StateKept, StateStuck, StateNoSpooler} {
 		t.Run(previous, func(t *testing.T) {
 			queues, socket := startCUPSD(t)
-			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
 			server, _ := startServer(t, 10<<20)
 			server.Control.Setup = adminsOf(queues, socket)
 			server.Control.Manage = true
@@ -703,7 +708,7 @@ func TestActivationCountsAfterQueueChecksAndBeforeDelivery(t *testing.T) {
 
 func TestActivationRechecksAJobAttemptedDuringAnEmptyCount(t *testing.T) {
 	queues, socket := startCUPSD(t)
-	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
 	server, _ := startServer(t, 10<<20)
 	server.Control.Setup = adminsOf(queues, socket)
 	server.Control.Manage = true
@@ -738,7 +743,7 @@ func TestActivationRechecksAJobAttemptedDuringAnEmptyCount(t *testing.T) {
 
 func TestFailedActivationCountStaysUnknown(t *testing.T) {
 	queues, socket := startCUPSD(t)
-	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
 	server, _ := startServer(t, 10<<20)
 	server.Control.Setup = adminsOf(queues, socket)
 	server.Control.Manage = true
@@ -761,7 +766,7 @@ func TestJobQueuedAcrossActivationWithoutDeliveryAttempt(t *testing.T) {
 	for _, initial := range []int32{jobPending, 4} {
 		t.Run(map[int32]string{jobPending: "ordinary", 4: "held"}[initial], func(t *testing.T) {
 			queues, socket := startCUPSD(t)
-			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
 			server, jobs := startServer(t, 10<<20)
 			server.Control.Setup = adminsOf(queues, socket)
 			server.Control.Manage = true
@@ -807,7 +812,7 @@ func TestWaitingJobIDSurvivesClockRollback(t *testing.T) {
 	for _, snapshot := range []string{"hello", "activation", "later", "delivery"} {
 		t.Run(snapshot, func(t *testing.T) {
 			queues, socket := startCUPSD(t)
-			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+			queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
 			now := time.Unix(1796800000, 0)
 			control := Control{Manage: true, Setup: adminsOf(queues, socket), clock: func() time.Time { return now },
 				Reg: Registration{User: "clara", Port: 23456, Queue: "NeoPBX_Fax", Secret: testSecret}}
@@ -854,12 +859,34 @@ func TestWaitingJobIDSurvivesClockRollback(t *testing.T) {
 	}
 }
 
+func TestAgentOffersJobsCreatedWhileTheAppWasAway(t *testing.T) {
+	queues, socket := startCUPSD(t)
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
+	server, _ := startServer(t, 10<<20)
+	server.Background = true
+	server.Control.Setup = adminsOf(queues, socket)
+	server.Control.Manage = true
+	server.Control.Reg = Registration{User: "clara", Port: 23456, Queue: "NeoPBX_Fax", Secret: testSecret}
+	server.Control.set(Status{State: StateReady})
+	server.Control.activatedAt = time.Now().Add(-time.Hour)
+	queues.jobs = map[string][]int32{"NeoPBX_Fax": {int32(time.Now().Add(-time.Minute).Unix())}}
+	queues.states = []int32{jobProcessing}
+	response := post(t, server, "/app/printer", []byte(`{"want":true}`), map[string]string{"Authorization": "Bearer " + server.AppToken})
+	var status Status
+	if err := json.NewDecoder(response.Body).Decode(&status); err != nil || status.State != StateReady {
+		t.Fatalf("resume: %+v, %v", status, err)
+	}
+	if delivery := server.Control.delivery(); delivery == nil || !delivery.OfferOnly || delivery.QueuedAt == "" {
+		t.Fatalf("waiting job on reconnect: %+v", delivery)
+	}
+}
+
 // CUPS gives a job number out again (#1651): a new job under the number of
 // one taken as waiting is fresh, and the program keeps only so many numbers
 // in mind.
 func TestAReusedJobNumberIsANewJob(t *testing.T) {
 	queues, socket := startCUPSD(t)
-	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
 	now := time.Unix(1796800010, 0)
 	control := Control{Manage: true, Setup: adminsOf(queues, socket), clock: func() time.Time { return now },
 		Reg: Registration{User: "clara", Port: 23456, Queue: "NeoPBX_Fax", Secret: testSecret}}
@@ -903,7 +930,7 @@ func TestAReusedJobNumberIsANewJob(t *testing.T) {
 
 func TestWaitingDeliverySurvivesAJobArrivingOutOfOrder(t *testing.T) {
 	queues, socket := startCUPSD(t)
-	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print"}
+	queues.queues["NeoPBX_Fax"] = map[string]string{"requesting-user-name-allowed": "clara", "device-uri": "ipp://127.0.0.1:23456/ipp/print", "job-hold-until-default": "indefinite"}
 	queues.jobs = map[string][]int32{"NeoPBX_Fax": {1796800000}}
 	server, jobs := startServer(t, 10<<20)
 	now := time.Unix(1796800010, 0)
@@ -1119,5 +1146,218 @@ func TestNewSecretsHaveNoCaseToLoseAndNeverShowInTheLog(t *testing.T) {
 	}
 	if got := redact("printer-uri=ipp://127.0.0.1:1/ipp/print/"+strings.ToUpper(s), s); strings.Contains(strings.ToLower(got), s) {
 		t.Fatalf("the secret shows: %s", got)
+	}
+}
+
+// Running at sign-in (P94): with no app to show a printout, the printer
+// takes none. The job is answered busy and stays in the system's queue,
+// and the app is opened, once a minute at most; with the app there, the
+// printer takes printouts again.
+func TestSignInAgentRefusesToQuitWhileHoldingPages(t *testing.T) {
+	server, jobs := startServer(t, 10<<20)
+	server.Background = true
+	quit := make(chan struct{}, 2)
+	server.Quit = func() { quit <- struct{}{} }
+	jobs.put(&Printout{ID: "held"})
+	if got := app(t, server, http.MethodPost, "/agent/quit").StatusCode; got != http.StatusConflict || len(quit) != 0 {
+		t.Fatalf("quit with pages: %d", got)
+	}
+	jobs.Delete("held")
+	work := jobs.begin()
+	if work == nil {
+		t.Fatal("the agent stopped taking jobs after a refused quit")
+	}
+	if got := app(t, server, http.MethodPost, "/agent/quit").StatusCode; got != http.StatusConflict || len(quit) != 0 {
+		t.Fatalf("quit during conversion: %d", got)
+	}
+	jobs.finish(work, nil, "", "")
+	if got := app(t, server, http.MethodPost, "/agent/quit").StatusCode; got != http.StatusNoContent || len(quit) != 1 {
+		t.Fatalf("quit after discard: %d", got)
+	}
+}
+
+func TestWithoutTheAppThePrinterTakesNoPrintoutAndOpensTheApp(t *testing.T) {
+	s, jobs := startServer(t, 10<<20)
+	s.Background = true
+	s.Control.Manage = true
+	var mu sync.Mutex
+	woken := 0
+	s.Wake = func() { mu.Lock(); woken++; mu.Unlock() }
+	doc := request(opPrintJob, []Attr{aName("job-name", "Offer")}, nil, pwgRaster([]testPage{framedPage(1, 1, 100, 0)}, "sgray_8"))
+	status := func(res *http.Response) uint16 {
+		b, _ := io.ReadAll(res.Body)
+		m, err := Decode(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m.Code
+	}
+	for range 2 {
+		if st := status(post(t, s, "/ipp/print/"+testSecret, doc, nil)); st != statusServerBusy {
+			t.Fatalf("no app: 0x%04x", st)
+		}
+	}
+	time.Sleep(50 * time.Millisecond)
+	mu.Lock()
+	if woken != 1 || len(jobs.List()) != 0 {
+		t.Fatalf("woken %d times, %d printouts", woken, len(jobs.List()))
+	}
+	mu.Unlock()
+	// The app follows the events
+	s.Control.set(Status{State: StateReady})
+	ctx, cancel := context.WithCancel(context.Background())
+	req, _ := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("http://127.0.0.1:%d/app/events", s.Port()), nil)
+	req.Header.Set("Authorization", "Bearer "+s.AppToken)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st := status(post(t, s, "/ipp/print/"+testSecret, doc, nil)); st != statusOK {
+		t.Fatalf("with the app: 0x%04x", st)
+	}
+	cancel()
+	res.Body.Close()
+	for deadline := time.Now().Add(2 * time.Second); s.AppConnected() && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if st := status(post(t, s, "/ipp/print/"+testSecret, doc, nil)); st != statusServerBusy {
+		t.Fatalf("after the app went: 0x%04x", st)
+	}
+}
+
+// Any local program can reach the printer's loopback port, another
+// account's too: without the queue's secret its print is refused and never
+// opens the app.
+func TestAPrintWithoutTheSecretNeverOpensTheApp(t *testing.T) {
+	s, jobs := startServer(t, 10<<20)
+	s.Background = true
+	s.Control.Manage = true
+	var mu sync.Mutex
+	woken := 0
+	s.Wake = func() { mu.Lock(); woken++; mu.Unlock() }
+	doc := request(opPrintJob, []Attr{aName("job-name", "Stranger")}, nil, pwgRaster([]testPage{framedPage(1, 1, 100, 0)}, "sgray_8"))
+	for _, path := range []string{"/ipp/print", "/ipp/print/" + strings.Repeat("x", len(testSecret))} {
+		res := post(t, s, path, doc, nil)
+		_, _ = io.ReadAll(res.Body)
+		res.Body.Close()
+	}
+	time.Sleep(50 * time.Millisecond)
+	mu.Lock()
+	defer mu.Unlock()
+	if woken != 0 || len(jobs.List()) != 0 {
+		t.Fatalf("without the secret: woken %d times, %d printouts", woken, len(jobs.List()))
+	}
+}
+
+// Without an app, CUPS's backend is held at Validate-Job, which it repeats
+// every ten seconds while it keeps the job: only with the queue's secret,
+// and that request opens the app.
+func TestWithoutTheAppValidateJobWaitsForTheApp(t *testing.T) {
+	s, _ := startServer(t, 10<<20)
+	s.Background = true
+	s.Control.Manage = true
+	var mu sync.Mutex
+	woken := 0
+	s.Wake = func() { mu.Lock(); woken++; mu.Unlock() }
+	validate := request(opValidateJob, []Attr{aName("job-name", "Offer")}, nil, nil)
+	answer := func(res *http.Response) uint16 {
+		t.Helper()
+		b, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		m, err := Decode(b)
+		if err != nil {
+			t.Fatalf("HTTP %d: %v", res.StatusCode, err)
+		}
+		return m.Code
+	}
+	// Without the secret CUPS is asked for it and nothing opens
+	if res := post(t, s, "/ipp/print", validate, nil); res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("without the secret: HTTP %d", res.StatusCode)
+	}
+	if st := answer(post(t, s, "/ipp/print/"+testSecret, validate, nil)); st != statusServerBusy {
+		t.Fatalf("no app: 0x%04x", st)
+	}
+	time.Sleep(50 * time.Millisecond)
+	mu.Lock()
+	if woken != 1 {
+		t.Fatalf("woken %d times", woken)
+	}
+	mu.Unlock()
+	// The app follows the events: the backend goes on to the job
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("http://127.0.0.1:%d/app/events", s.Port()), nil)
+	req.Header.Set("Authorization", "Bearer "+s.AppToken)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	for deadline := time.Now().Add(2 * time.Second); !s.AppConnected() && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if st := answer(post(t, s, "/ipp/print", validate, nil)); st != statusOK {
+		t.Fatalf("with the app: 0x%04x", st)
+	}
+}
+
+// Refused requests come from any program of the computer: the log names
+// their kind only, never a text the client chose, and a few a minute.
+func TestRefusedRequestsLogNoClientTextAndFewAMinute(t *testing.T) {
+	s, _ := startServer(t, 10<<20)
+	var mu sync.Mutex
+	var lines []string
+	s.Log = func(line string) { mu.Lock(); lines = append(lines, line); mu.Unlock() }
+	agent := "client-" + strings.Repeat("x", 60<<10)
+	doc := request(opPrintJob, []Attr{aName("job-name", "Stranger")}, nil, nil)
+	for range 20 {
+		req, _ := http.NewRequest(http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d/ipp/print", s.Port()), bytes.NewReader(doc))
+		req.Header.Set("Content-Type", "application/ipp")
+		req.Header.Set("User-Agent", agent)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.Copy(io.Discard, res.Body)
+		res.Body.Close()
+	}
+	mu.Lock()
+	if len(lines) != refusedPerMinute {
+		t.Fatalf("%d refusals logged of 20", len(lines))
+	}
+	for _, line := range lines {
+		if strings.Contains(line, "client-") || len(line) > 200 {
+			t.Fatalf("the client's text in the log: %.120q", line)
+		}
+	}
+	// A minute later the next one says how many were left out
+	s.refusedMu.Lock()
+	s.refusedSince = time.Now().Add(-2 * time.Minute)
+	s.refusedMu.Unlock()
+	mu.Unlock()
+	res := post(t, s, "/ipp/print", doc, nil)
+	res.Body.Close()
+	mu.Lock()
+	defer mu.Unlock()
+	if last := lines[len(lines)-1]; !strings.Contains(last, "(and 15 more refused before)") {
+		t.Fatalf("the next minute: %q", last)
+	}
+}
+
+// The uninstaller removes the app: the program at sign-in ends with the
+// printouts it holds, and their count is not a loss to report later.
+func TestUninstallingEndsTheProgramAtSignInWithItsPrintouts(t *testing.T) {
+	dir := t.TempDir()
+	server, jobs := startServer(t, 10<<20)
+	server.Background = true
+	jobs.KeepHeld(dir, nil)
+	quit := make(chan struct{}, 2)
+	server.Quit = func() { quit <- struct{}{} }
+	jobs.put(&Printout{ID: "held"})
+	if got := app(t, server, http.MethodPost, "/agent/quit?discard=1").StatusCode; got != http.StatusNoContent || len(quit) != 1 {
+		t.Fatalf("quit with discard: %d, quit %d", got, len(quit))
+	}
+	if lost := TakeLost(dir); lost != 0 {
+		t.Fatalf("the discarded printouts count as %d lost", lost)
 	}
 }

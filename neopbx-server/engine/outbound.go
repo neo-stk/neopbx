@@ -158,7 +158,6 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	}
 	// The trunk's leg is gone without an answer.
 	o.leg = nil
-	c.trunk, c.trunkDept = "", ""
 	// An emergency call tries every trunk it has, whatever the last one
 	// answered; an outside call tries the next after a refusal on a trunk
 	// a connection test holds.
@@ -274,7 +273,7 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 			vars["PJSIP_HEADER(add,"+BridgePathHeader+")"] = c.bridgePathOut(t.Bridge.LocalID)
 		}
 	}
-	c.trunk, c.trunkDept = choice.TrunkID, c.rec.DepartmentID
+	l.countOnTrunk(c.rec.DepartmentID)
 	timeout := c.e.cfg.OutboundRingTimeout
 	err := c.Do("originate", func(ctx context.Context, p asterisk.Port) error {
 		_, err := p.Originate(ctx, asterisk.OriginateRequest{
@@ -289,7 +288,6 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 		return err
 	})
 	if err != nil {
-		c.trunk, c.trunkDept = "", ""
 		l.Result = LegUnavailable
 		l.gone(now)
 		l.Destroyed = true
@@ -304,6 +302,13 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 // its department's is reached, or it is not registered. An emergency call
 // ignores both.
 func (e *Engine) trunkUnusable(c *Call, trunkID string, emergency bool) string {
+	return e.trunkUnusableExcept(c, trunkID, emergency, nil)
+}
+
+// trunkUnusableExcept is trunkUnusable without counting the legs of
+// except: the ringing consultation call a transfer ends before it dials
+// (#1237).
+func (e *Engine) trunkUnusableExcept(c *Call, trunkID string, emergency bool, except *Call) string {
 	if emergency {
 		return ""
 	}
@@ -317,10 +322,10 @@ func (e *Engine) trunkUnusable(c *Call, trunkID string, emergency bool) string {
 	if !ok {
 		return SkipUnknown
 	}
-	if t.CallLimit > 0 && e.trunkCalls(trunkID, "") >= t.CallLimit {
+	if t.CallLimit > 0 && e.trunkCallsExcept(trunkID, "", except) >= t.CallLimit {
 		return "call_limit"
 	}
-	if limit := t.Departments[c.rec.DepartmentID]; limit > 0 && e.trunkCalls(trunkID, c.rec.DepartmentID) >= limit {
+	if limit := t.Departments[c.rec.DepartmentID]; limit > 0 && e.trunkCallsExcept(trunkID, c.rec.DepartmentID, except) >= limit {
 		return "department_call_limit"
 	}
 	if e.cfg.TrunkDown != nil && e.cfg.TrunkDown(trunkID) {
@@ -329,21 +334,35 @@ func (e *Engine) trunkUnusable(c *Call, trunkID string, emergency bool) string {
 	return ""
 }
 
-// trunkCalls counts the live calls that use a trunk, of one department
-// when department is not "".
+// trunkCalls counts the legs that use a trunk now, of one department
+// when department is not "". Each leg counts: a call that came in on a
+// trunk and was sent on to an outside number holds two, on one trunk or
+// on two (#1236). A leg counts from when the engine took it in or dialled
+// it until it is gone.
 func (e *Engine) trunkCalls(trunkID, department string) int {
+	return e.trunkCallsExcept(trunkID, department, nil)
+}
+
+// trunkCallsExcept is trunkCalls without the legs of the call except.
+func (e *Engine) trunkCallsExcept(trunkID, department string, except *Call) int {
 	n := 0
-	for _, c := range e.order {
-		if !c.ended && c.trunk == trunkID && (department == "" || c.trunkDept == department) {
+	for _, l := range e.legs {
+		if l.counts(trunkID) && (except == nil || l.call != except) && (department == "" || l.trunkDept == department) {
 			n++
 		}
 	}
 	return n
 }
 
+// counts reports whether the leg counts against the trunk now.
+func (l *Leg) counts(trunkID string) bool {
+	return l.onTrunk && l.Trunk == trunkID && !l.Gone && l.call != nil && !l.call.ended
+}
+
 // TrunkState is what the engine knows of a trunk now.
 type TrunkState struct {
-	// Calls counts the live calls on the trunk.
+	// Calls counts the live legs on the trunk: a call that came in on it
+	// and was sent on to an outside number through it counts twice.
 	Calls int
 	// LastFailure is why the trunk last could not take a call, with
 	// when; empty when it never failed.
@@ -365,11 +384,11 @@ func (e *Engine) TrunkStates(ctx context.Context) (map[string]TrunkState, error)
 	out := make(chan map[string]TrunkState, 1)
 	if !e.post(func() {
 		m := map[string]TrunkState{}
-		for _, c := range e.order {
-			if !c.ended && c.trunk != "" {
-				s := m[c.trunk]
+		for _, l := range e.legs {
+			if l.counts(l.Trunk) {
+				s := m[l.Trunk]
 				s.Calls++
-				m[c.trunk] = s
+				m[l.Trunk] = s
 			}
 		}
 		for id, f := range e.trunkFailures {

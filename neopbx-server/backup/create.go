@@ -54,6 +54,10 @@ type CreateOptions struct {
 	EnvFile []byte
 	// Dir is where the file goes; "" is the backup folder.
 	Dir string
+	// Speech is told how far the conversion of recording transcripts got,
+	// when the backup waits for it before it copies the database; nil
+	// for none.
+	Speech func(storage.Converted)
 }
 
 // ErrLeaveOut is the error of a group that cannot be left out.
@@ -125,7 +129,7 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 		return nil, err
 	}
 	m.SecretFingerprint = Fingerprint(secret)
-	if err := protectSpeech(ctx, env.Store, secret); err != nil {
+	if err := protectSpeech(ctx, env.Store, secret, o.Speech); err != nil {
 		return nil, err
 	}
 
@@ -283,10 +287,19 @@ func syncDir(dir string) {
 // recordings: this server protects them only on the current schema.
 var errSpeechNeedsUpgrade = errors.New("this database is from an older NeoPBX and holds transcripts of encrypted recordings in plain text; start the current server once so it protects them, then make the backup")
 
+// ErrSpeechStalled ends a backup whose wait for the conversion of
+// recording transcripts made no progress: the database was not copied.
+var ErrSpeechStalled = errors.New("the database was not copied, as the transcripts of encrypted recordings could not be converted: the same recordings kept changing during the conversion. If a NeoPBX server of an older release still runs on this database, stop it. Then make the backup again; the conversion goes on from where it stopped")
+
+// ErrSpeechFailed ends a backup whose wait for the conversion of
+// recording transcripts failed or was stopped: the database was not
+// copied, and the conversion goes on from its last checkpoint.
+var ErrSpeechFailed = errors.New("the database was not copied, as the transcripts of encrypted recordings could not be converted. Make the backup again in a few minutes; the conversion goes on from where it stopped")
+
 // protectSpeech protects the transcripts, segments and summaries of
-// encrypted recordings before the database is copied. A database from
-// before recordings has none.
-func protectSpeech(ctx context.Context, db *store.DB, secret string) error {
+// encrypted recordings before the database is copied, and tells report
+// how far it got. A database from before recordings has none.
+func protectSpeech(ctx context.Context, db *store.DB, secret string, report func(storage.Converted)) error {
 	recordings, err := db.TableExists(ctx, "recordings")
 	if err != nil || !recordings {
 		return err
@@ -309,10 +322,14 @@ func protectSpeech(ctx context.Context, db *store.DB, secret string) error {
 	}
 	key, err := storage.NewSpeechKey(secret)
 	if err == nil {
-		err = key.ProtectExisting(ctx, db, slog.Default())
+		err = key.ProtectExistingReporting(ctx, db, slog.Default(), report)
 	}
-	if err != nil {
-		return fmt.Errorf("transcripts of encrypted recordings are still being protected; try again shortly: %w", err)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, storage.ErrStalled):
+		return fmt.Errorf("%w (%v)", ErrSpeechStalled, err)
+	default:
+		return fmt.Errorf("%w: %w", ErrSpeechFailed, err)
 	}
-	return nil
 }

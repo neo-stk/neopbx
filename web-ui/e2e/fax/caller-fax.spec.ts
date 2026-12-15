@@ -557,8 +557,18 @@ test.describe('the sender', () => {
 		);
 		await sender.getByRole('button', { name: 'Remove first.png' }).click();
 		await expect(sender.getByRole('button', { name: 'Send 1 page' })).toBeEnabled();
+		// The cover and then the note each ask for a preview (the note after a
+		// pause in typing), and Send is disabled while one runs. When it comes
+		// back, its text turns white at once and its dark background fades in,
+		// so axe running meanwhile read white text on a half-faded background (#1594):
+		// wait for the note's own preview first.
+		const preview = () => page.waitForResponse((r) => r.ok() && r.url().endsWith('/api/faxes/preview'));
+		const coverPreview = preview();
 		await sender.getByRole('switch', { name: 'Cover page' }).click();
+		await coverPreview;
+		const notePreview = preview();
 		await sender.getByLabel('Note on the cover page').fill('Signed order attached.');
+		await notePreview;
 		await expect(sender.getByRole('button', { name: 'Send 2 pages' })).toBeEnabled();
 		await expectNoAxeViolations(page);
 

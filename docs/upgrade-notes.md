@@ -3,6 +3,14 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Stop the old servers before the new one starts
+
+An update converts the transcripts of encrypted recordings once ([speech.md](speech.md)). Stop
+every NeoPBX server of the old release before the new one starts, including one on another machine
+that uses the same PostgreSQL database: the finished conversion does not look again for plain text
+an old server writes afterwards. A backup waits for the conversion and shows how far it got; if
+the conversion makes no progress, the backup says so and copies nothing.
+
 ## Fax without setup, and one fax entry in the console (migration 0063)
 
 Every person with an extension and every department now has a fax box of its own, and the console

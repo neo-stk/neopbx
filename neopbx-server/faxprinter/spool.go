@@ -40,6 +40,11 @@ type Spool struct {
 	Queue SpoolQueue
 	// Tick is how often the spool looks; 0 is 100 ms.
 	Tick time.Duration
+	// Ready reports whether an app shows printouts (nil: always): until
+	// one does, the jobs stay held in the spooler and Knock opens the app.
+	Ready func() bool
+	// Knock opens the app; true when it did
+	Knock func() bool
 
 	tidy    atomic.Bool
 	control *Control
@@ -99,6 +104,9 @@ func (c *Control) spoolDelivery(id uint32, submitted time.Time) *Delivery {
 	}
 	old, seen := c.spoolOffers[id]
 	offer := seen && (old.IsZero() || old.Equal(submitted)) || !submitted.After(c.activatedAt) || submitted.After(c.now())
+	if c.wokeByJob(int64(id)) && !submitted.After(c.now()) {
+		offer = false
+	}
 	return &Delivery{OfferOnly: offer, QueuedAt: submitted.UTC().Format(StampLayout)}
 }
 
@@ -224,6 +232,9 @@ func (s *Spool) Run(stop <-chan struct{}) {
 			_ = os.Remove(folder)
 		}
 	}
+	// The jobs looked at so far: those of the first look waited before this program ran
+	seen := map[uint32]bool{}
+	looked := false
 	// hold holds every job but the released one, and says an error once, not ten times a second
 	hold := func() bool {
 		if err := s.Queue.Hold(released); err != nil {
@@ -243,6 +254,16 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		case <-t.C:
 		}
 		if fi, err := os.Stat(s.File); err == nil {
+			if s.Ready != nil && !s.Ready() {
+				if s.Knock != nil {
+					s.Knock()
+				}
+				// The file waits for the app: every other job stays held, or it writes over it
+				if gate {
+					hold()
+				}
+				continue
+			}
 			if fi.Size() != lastSize || !fi.ModTime().Equal(lastMod) {
 				lastSize, lastMod, sameSince = fi.Size(), fi.ModTime(), time.Now()
 			}
@@ -317,6 +338,23 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		}
 		all, err := s.Queue.Waiting()
 		if err != nil {
+			continue
+		}
+		if s.Ready != nil && !s.Ready() {
+			// The print that opens the app, made since this program runs, opens the fax window (P149)
+			if len(all) > 0 && s.Knock != nil && s.Knock() && looked {
+				for _, id := range all {
+					if !seen[id] {
+						s.control.wokeBy(int64(id))
+					}
+				}
+			}
+		}
+		for _, id := range all {
+			seen[id] = true
+		}
+		looked = true
+		if s.Ready != nil && !s.Ready() {
 			continue
 		}
 		var waiting []uint32

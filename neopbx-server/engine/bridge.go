@@ -213,7 +213,7 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 		}
 	}
 	c.rec.DepartmentID = dept
-	c.trunk, c.trunkDept = t.ID, dept
+	c.caller.countOnTrunk(dept)
 	if routing.blocked(caller, "inbound", dept) {
 		c.End(OutcomeBlocked, EndedBySystem, asterisk.CauseRejected)
 		return

@@ -146,6 +146,11 @@ type Fax struct {
 	// checks the route runs (#1576). The console's routes set it; it is
 	// absent where nobody asks (events, webhooks).
 	Retryable *bool `json:"retryable,omitempty"`
+	// ErrorText is the reason in error as a sentence in the reader's
+	// language, the one the console and the delivery report show (#1558).
+	// The console's routes set it; it is absent where nobody asks and for
+	// a fax without a reason.
+	ErrorText string `json:"error_text,omitempty"`
 
 	file string
 }
