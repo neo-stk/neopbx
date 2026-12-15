@@ -107,8 +107,9 @@ func (h *handlers) withAllowed(r *http.Request, boxes []fax.Box) error {
 	return nil
 }
 
-// withRetryable sets retryable on faxes the request reads: true where
-// POST /api/faxes/{id}/retry would go through, from the same checks
+// withRetryable sets, on faxes the request reads, their reason as a
+// sentence in the request's language (error_text) and retryable: true
+// where POST /api/faxes/{id}/retry would go through, from the same checks
 // (writes, mayResend on the box as the route runs it, then
 // fax.RetryCheck, each sender and box asked once).
 // Whether a colleague who sent a fax may still send is told only to a
@@ -121,6 +122,11 @@ func (h *handlers) withRetryable(r *http.Request, faxes []fax.Fax) ([]fax.Fax, e
 	check := h.s.RetryChecks(accountID(r))
 	for i := range faxes {
 		f := &faxes[i]
+		if f.Error != "" {
+			// The page a line dropped at is the one after those that went
+			// over whole, as the delivery report says it
+			f.ErrorText = kit.T(r, fax.ErrorKey(f.Error), kit.Vars{"page": f.PagesDone + 1})
+		}
 		yes := false
 		f.Retryable = &yes
 		// A read-only token is refused the route before it runs
