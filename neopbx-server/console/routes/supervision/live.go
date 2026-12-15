@@ -445,7 +445,7 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 								wc.From = partyOf(c.From)
 								callDept, _ := routeutil.ParseID(c.DepartmentID)
 								wc.DepartmentID = c.DepartmentID
-								wc.MayDivert = g.HasIn("call.control", callDept) || (ownID != "" && c.To.ExtensionID == ownID)
+								wc.MayDivert = g.HasIn("call.control", callDept) || mayDivertOwn(c, ownID)
 							}
 						}
 						out.Waiting = append(out.Waiting, wc)
@@ -1034,14 +1034,10 @@ func isAgentFree(ma monitorAgent, pe presence.Entry, isLive bool) bool {
 	return false
 }
 
+// isOwnedCall reports whether the call is the extension's own by the
+// shared rule (decision P144): it is on it or the call rings for it.
 func isOwnedCall(c engine.CallSnapshot, ownID string) bool {
-	if ownID == "" {
-		return false
-	}
-	if c.AnsweredBy == nil {
-		return c.From.ExtensionID == ownID || c.To.ExtensionID == ownID
-	}
-	return slices.ContainsFunc(c.Parties, func(p engine.Party) bool { return p.ExtensionID == ownID })
+	return ownID != "" && slices.Contains(c.Audience(), ownID)
 }
 
 func listenTargetExtension(c engine.CallSnapshot, ownID string) string {

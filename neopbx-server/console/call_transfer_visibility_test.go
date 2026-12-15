@@ -327,3 +327,67 @@ func TestThePersonATransferRingsForDeclinesOnlyTheirPart(t *testing.T) {
 	}
 	owner.do("POST", path+"/hangup", nil).want(t, 200, "hang up")
 }
+
+// Divert follows the shared rule (decision P144): once Ben handed the call
+// on, it is no longer his to send anywhere; Kim, whom it rings for now,
+// sends it on as her own, and Alice, the caller, sees it but has no
+// divert of her own.
+func TestOnlyThePersonACallRingsForDivertsIt(t *testing.T) {
+	db := storetest.Migrated(t)
+	source := &controlSource{dir: t.TempDir()}
+	phones := fake.New(intclock.Real(), fake.Options{})
+	service, err := pbx.New(pbx.Options{ConfigDir: source.dir, Source: source, Control: &pbxControl{}, Link: controlLink{phones},
+		Journal: calling.NewJournal(db)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.Start(t.Context())
+	t.Cleanup(service.Stop)
+	server := newServerWith(t, db, nil, func(options *Options) { options.PBX = service })
+	owner := server.setup()
+	department := defaultDepartment(t, owner)
+	desk := func(name, number, address string, b fake.Behaviour) (*client, *fake.Phone) {
+		t.Helper()
+		account := server.addUser(owner, name, department, "user")
+		body := map[string]any{"number": number, "name": name, "department_id": department, "account_id": account}
+		id := owner.do("POST", "/api/extensions", body).want(t, 201, "extension").data()["id"].(string)
+		source.mu.Lock()
+		source.users = append(source.users, engine.Extension{ID: id, Number: number, DepartmentID: department})
+		source.devices = append(source.devices, engine.Device{ID: number, ExtensionID: id})
+		source.mu.Unlock()
+		return server.login(name, name+"-password", address), phones.AddPhone("dev-"+number, asterisk.Party{Number: number}, b)
+	}
+	alice, caller := desk("alice", "201", "192.0.2.66", fake.Behaviour{})
+	ben, benPhone := desk("ben", "202", "192.0.2.67", fake.Behaviour{AnswerAfter: time.Millisecond})
+	kim, kimPhone := desk("kim", "203", "192.0.2.68", fake.Behaviour{})
+	_, maxPhone := desk("max", "204", "192.0.2.69", fake.Behaviour{})
+	if _, err := service.Apply(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	caller.Dial("202")
+	id := waitLive(t, ben, func(call map[string]any) bool { return call["state"] == "talking" })["id"].(string)
+	path := "/api/calls/" + id
+	ben.do("POST", path+"/transfer", map[string]any{"number": "203"}).want(t, 200, "blind transfer")
+	for deadline := time.Now().Add(5 * time.Second); !kimPhone.Ringing(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("Kim's phone does not ring")
+		}
+	}
+	benPhone.SetBehaviour(fake.Behaviour{})
+	if a := ben.do("POST", path+"/divert", map[string]any{"number": "202"}); a.status != 404 {
+		t.Errorf("Ben's divert after he handed the call on: %d %s", a.status, a.raw)
+	}
+	if a := alice.do("POST", path+"/divert", map[string]any{"number": "204"}); a.status != 403 {
+		t.Errorf("the caller's divert: %d %s", a.status, a.raw)
+	}
+	if !kimPhone.Ringing() || maxPhone.Ringing() || benPhone.Ringing() {
+		t.Fatalf("a refused divert moved the call: kim %v, max %v, ben %v", kimPhone.Ringing(), maxPhone.Ringing(), benPhone.Ringing())
+	}
+	kim.do("POST", path+"/divert", map[string]any{"number": "204"}).want(t, 200, "Kim sends the call to Max")
+	for deadline := time.Now().Add(5 * time.Second); !maxPhone.Ringing(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("Max's phone does not ring after Kim's divert")
+		}
+	}
+	owner.do("POST", path+"/hangup", nil).want(t, 200, "hang up")
+}

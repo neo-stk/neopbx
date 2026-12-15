@@ -164,7 +164,7 @@ func (h *handlers) switchboard(w http.ResponseWriter, r *http.Request) {
 		// A fax call waits for no one: it goes to its box or its number
 		if (c.State == engine.CallRinging || c.State == engine.CallRouting) && !c.Emergency && c.Fax == nil {
 			wc := waitingCall{CallID: c.ID, Kind: "ringing", From: partyOf(c.From), To: partyOf(c.To), DepartmentID: c.DepartmentID,
-				Since: httpx.TimeOf(c.StartedAt), MayDivert: g.HasIn("call.control", dept) || (ownID != "" && c.To.ExtensionID == ownID)}
+				Since: httpx.TimeOf(c.StartedAt), MayDivert: g.HasIn("call.control", dept) || mayDivertOwn(c, ownID)}
 			if q, ok := queueByNumber[c.To.Number]; ok && c.To.ExtensionID == "" {
 				wc.Kind = "queue"
 				wc.Queue = &boardQueueRef{ID: idText(q.ID), Number: q.Number, Name: q.Name}
