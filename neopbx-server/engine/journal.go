@@ -55,6 +55,9 @@ const (
 	// handed the call to Asterisk's failsafe, which passes emergency
 	// numbers and refuses the rest.
 	OutcomeFailsafe Outcome = "failsafe"
+	// OutcomeInterrupted: the server stopped while the call ran; the
+	// record ends where it last knew the call (#1470).
+	OutcomeInterrupted Outcome = "interrupted"
 )
 
 // Direction says where a call comes from and goes to.

@@ -341,6 +341,9 @@ func TestACallbackTheCallerDoesNotAnswerFails(t *testing.T) {
 	h.settle()
 	k[0].HangUp() // declines the callback
 	h.settle()
+	// The agent's own phone answered the callback: no menu, flow or queue
+	// answered them, so the callback fails at once without a prompt
+	// (#1484)
 	if c := h.counters("q1"); c.CallbacksFailed != 1 || c.CallbacksAnswered != 0 {
 		t.Fatalf("counters %+v", c)
 	}
@@ -421,6 +424,50 @@ func TestFeatureCodesLogAgentsInAndOut(t *testing.T) {
 		t.Fatalf("persisted %v, want %v", got, want)
 	}
 	k[0].HangUp()
+	h.assertClean()
+}
+
+// A call flow's agent login logs an agent in to or out of a queue by the
+// queue's id, or of all its queues, and says whether the extension is an
+// agent there (#544).
+func TestACallFlowLogsAnAgentInByTheQueuesID(t *testing.T) {
+	h := newHarness(t)
+	h.agents(1, fake.Behaviour{})
+	q1 := h.queue("q1", "801", RingAll, 1)
+	q2 := h.queue("q2", "802", RingAll, 1)
+	h.load(q1, q2)
+	login := func(ext, queue string, in bool) bool {
+		t.Helper()
+		var ok bool
+		if err := h.eng.Exec(t.Context(), func() { ok = h.m.AgentLogin(ext, queue, in, "f1", "c9") }); err != nil {
+			t.Fatal(err)
+		}
+		h.settle()
+		return ok
+	}
+	if !login("a1", "", false) || h.live("q1").Members[0].State != AgentLoggedOut || h.live("q2").Members[0].State != AgentLoggedOut {
+		t.Fatal("the agent was not logged out of all queues")
+	}
+	if !login("a1", "q2", true) || h.live("q1").Members[0].State != AgentLoggedOut || h.live("q2").Members[0].State != AgentAvailable {
+		t.Fatal("the agent was not logged in to q2 alone")
+	}
+	if login("nobody", "q1", true) {
+		t.Fatal("someone who is no agent was logged in")
+	}
+	if login("a1", "q9", true) {
+		t.Fatal("a queue that does not exist answered")
+	}
+	h.mu.Lock()
+	var got []string
+	for _, c := range h.changes {
+		got = append(got, fmt.Sprintf("%s %s %v %s %s %s", c.QueueID, c.ExtensionID, *c.LoggedIn, c.Reason, c.FlowID, c.CallID))
+	}
+	h.mu.Unlock()
+	slices.Sort(got)
+	want := []string{"q1 a1 false call_flow f1 c9", "q2 a1 false call_flow f1 c9", "q2 a1 true call_flow f1 c9"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("persisted %v, want %v", got, want)
+	}
 	h.assertClean()
 }
 

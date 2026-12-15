@@ -524,6 +524,16 @@ func (s *Service) StartSession(w http.ResponseWriter, r *http.Request, a Account
 
 func itoa(n int64) string { return strconvFormat(n) }
 
+// SignedIn reports whether a person signed in made the request for
+// themselves, in the console (a session) or in an app (an app session):
+// never an API token, also a full one, and never an administrator signed
+// in as someone else. Only such a request places a call as the person's
+// own (engine.CallRequest.Own, P147a).
+func SignedIn(r *http.Request) bool {
+	p := From(r)
+	return p != nil && p.Token == nil && p.Impersonator == nil && (p.Session != nil || p.App != nil)
+}
+
 // CookieSession reports whether a session cookie made the request's
 // principal.
 func CookieSession(r *http.Request) bool {

@@ -145,7 +145,7 @@ func (a *waitApp) leaveAt(c *engine.Call, ref engine.Ref, why string) {
 	c.OpenSegmentFor(SegmentWait, a.cl.q.ref(), "", "")
 	c.CloseSegment(why)
 	a.m.publish(a.cl.q)
-	if ref.IsZero() || a.m.dests == nil {
+	if ref.IsZero() || a.m.dests == nil || !c.MayReachFrom(a.cl.q.cfg.DepartmentID, ref) {
 		c.GiveUp(engine.OutcomeNoAnswer, causeNoAnswer)
 		return
 	}
@@ -453,7 +453,14 @@ func (a *waitApp) Leave(c *engine.Call) {
 			ag.offer = nil
 		}
 	}
+	rang := len(cl.ringers) > 0
 	clear(cl.ringers)
+	if rang && cl.gone {
+		// The caller left the queue (and the queue published) before the
+		// agents' phones stopped: they are free again now, not busy with
+		// a call that goes on elsewhere.
+		defer m.republish()
+	}
 	if a.playback != "" {
 		pb := a.playback
 		_ = c.Do("stop playback", func(ctx context.Context, p asterisk.Port) error { return p.StopPlayback(ctx, pb) })

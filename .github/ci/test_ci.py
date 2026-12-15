@@ -599,6 +599,7 @@ class Workflow(unittest.TestCase):
             with self.subTest(job=job):
                 heavy = job.startswith(("apps", "desktop-", "mobile", "sip-core-")) or job in {
                     "asterisk", "calls", "browser-calls", "e2e", "meetings",
+                    "install", "native-install", "vm-image", "helm", "contract", "sbc",
                 }
                 needs = "[changes, static]" if heavy else "changes"
                 want = "  %s:\n    needs: %s\n    if: contains(fromJSON(needs.changes.outputs.jobs), '%s')\n" % (job, needs, job)

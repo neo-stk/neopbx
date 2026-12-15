@@ -56,6 +56,11 @@ const (
 	// as a call flow asked them: "yes" records the call once it is
 	// answered, "no" records nothing on it, whatever the rules say.
 	ValueRecording = "recording"
+	// ValueRecordingAsked lists the seats (Leg.Seat) of the people a yes
+	// in ValueRecording covers: those on the call when it was given, and
+	// those who gave it in a call that was joined to this one. The
+	// recorder fills it; a join carries it over.
+	ValueRecordingAsked = "recording_asked"
 )
 
 // StringValue returns a text value kept with the call (Value), "" when

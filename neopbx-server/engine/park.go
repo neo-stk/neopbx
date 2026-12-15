@@ -356,8 +356,15 @@ func (a *parkApp) Timer(c *Call, name string) {
 	}
 	c.closeSegment("timeout")
 	var app Application
-	if !a.slot.Return.IsZero() {
-		dest := Destination{Kind: a.slot.Return.Kind, ID: a.slot.Return.ID}
+	ret := a.slot.Return
+	if !ret.IsZero() && !c.MayReachFrom(a.slot.DepartmentID, Ref{Kind: ret.Kind, ID: ret.ID}) {
+		// The slot's return lies in another company (#1783): the call
+		// rings the parker instead, as a slot without one does.
+		c.Logger().Warn("the park slot's return lies in another company", "slot", a.slot.Number, "kind", ret.Kind, "id", ret.ID)
+		ret = Ref{}
+	}
+	if !ret.IsZero() {
+		dest := Destination{Kind: ret.Kind, ID: ret.ID}
 		if dest.Kind == DestinationExtension {
 			ctx, cancel := c.e.command()
 			if x, err := c.Directory().Extension(ctx, dest.ID); err == nil {

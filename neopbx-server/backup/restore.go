@@ -422,9 +422,7 @@ func Apply(ctx context.Context, env Env) (*Result, error) {
 			}
 		}
 		if !committed {
-			rollback(p)
-			cleanup(cfg.DataDir, p)
-			return nil, ErrInterrupted
+			return nil, undo(cfg.DataDir, p, ErrInterrupted)
 		}
 		p.Postgres.Committed = true
 		if err := swapFiles(p, cfg.DataDir); err != nil {
@@ -436,23 +434,17 @@ func Apply(ctx context.Context, env Env) (*Result, error) {
 			return nil, err
 		}
 		if err := swapFiles(p, cfg.DataDir); err != nil {
-			rollback(p)
-			cleanup(cfg.DataDir, p)
-			return nil, err
+			return nil, undo(cfg.DataDir, p, err)
 		}
 		if p.Postgres != nil {
 			if err := hit("before database"); err != nil {
-				rollback(p)
-				cleanup(cfg.DataDir, p)
-				return nil, err
+				return nil, undo(cfg.DataDir, p, err)
 			}
 			if err := restorePostgres(ctx, env, p); err != nil {
 				if errors.Is(err, errCommitUnknown) {
 					return nil, err
 				}
-				rollback(p)
-				cleanup(cfg.DataDir, p)
-				return nil, fmt.Errorf("restore the database: %w", err)
+				return nil, undo(cfg.DataDir, p, fmt.Errorf("restore the database: %w", err))
 			}
 			if err := hit("after database"); err != nil {
 				return nil, err
@@ -550,6 +542,9 @@ func swapFiles(p *Plan, dataDir string) error {
 		if err := os.Rename(pt.Target+stagedSuffix, pt.Target); err != nil {
 			return err
 		}
+		if err := hit("moved " + pt.Name); err != nil {
+			return err
+		}
 		pt.Swapped = true
 		if err := writePlan(dataDir, p); err != nil {
 			return err
@@ -559,26 +554,57 @@ func swapFiles(p *Plan, dataDir string) error {
 	return nil
 }
 
-// rollback puts back what a swap moved, in reverse order.
-func rollback(p *Plan) {
+// rollback puts back what a swap moved, in reverse order. It goes by the
+// files on disk rather than by the plan alone, so a rollback that a crash
+// interrupts runs again safely at the next start: a part's old copy exists
+// until it is back in place, and its staged copy until the swap moved it
+// in. It reports the first step that failed; the caller then keeps the
+// plan and both sets of files.
+func rollback(p *Plan) error {
+	var errs []error
+	keep := func(err error) {
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			errs = append(errs, err)
+		}
+	}
 	for i := len(p.Parts) - 1; i >= 0; i-- {
 		pt := p.Parts[i]
 		old := pt.Target + oldSuffix
-		if pt.Swapped {
-			_ = os.RemoveAll(pt.Target)
-		}
-		if _, err := os.Lstat(old); err == nil {
-			_ = os.RemoveAll(pt.Target)
-			_ = os.Rename(old, pt.Target)
+		staged := pt.Target + stagedSuffix
+		switch {
+		case present(old):
+			// The install's copy waits beside the backup's: it goes back
+			keep(os.RemoveAll(pt.Target))
+			keep(os.Rename(old, pt.Target))
+			_ = hit("rolled back " + pt.Name)
+		case !pt.HadTarget && (pt.Swapped || !present(staged)):
+			// Nothing was there before the swap, and the staged copy was
+			// moved in (also when a crash came before the plan said so):
+			// what is there is the backup's
+			keep(os.RemoveAll(pt.Target))
 		}
 		for _, c := range pt.Companions {
-			if _, err := os.Lstat(c + oldSuffix); err == nil {
-				_ = os.RemoveAll(c)
-				_ = os.Rename(c+oldSuffix, c)
+			if present(c + oldSuffix) {
+				keep(os.RemoveAll(c))
+				keep(os.Rename(c+oldSuffix, c))
 			}
 		}
-		_ = os.RemoveAll(pt.Target + stagedSuffix)
+		keep(os.RemoveAll(staged))
 	}
+	return errors.Join(errs...)
+}
+
+// undo rolls a swap back and removes the plan, and answers cause. When
+// the rollback cannot finish, it keeps the plan and both sets of files, so
+// the next start tries again, and says so.
+func undo(dataDir string, p *Plan, cause error) error {
+	if err := rollback(p); err != nil {
+		// Not wrapping cause: the start must stop, not run on half the
+		// files (ErrInterrupted lets it run)
+		return fmt.Errorf("%v; rolling the restore back failed too (%w). The plan and both sets of files are kept: fix the cause and start the server again, which tries again", cause, err)
+	}
+	cleanup(dataDir, p)
+	return cause
 }
 
 // cleanup removes the copies a restore left and its folder, but the
@@ -660,6 +686,12 @@ func writeFileAtomic(path string, data []byte) error {
 	}
 	syncDir(filepath.Dir(path))
 	return nil
+}
+
+// present reports whether a file or a folder is there.
+func present(path string) bool {
+	_, err := os.Lstat(path)
+	return err == nil
 }
 
 func fileExists(path string) bool {

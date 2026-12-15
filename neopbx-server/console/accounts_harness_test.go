@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/pictures"
 	"io"
 	"net"
@@ -107,6 +108,7 @@ func newServerWith(t *testing.T, db *store.DB, env map[string]string, edit func(
 	if edit != nil {
 		edit(&o)
 	}
+	engineFlows(t, &o)
 	srv, err := New(o)
 	if err != nil {
 		t.Fatal(err)
@@ -324,4 +326,21 @@ func consoleLanguages(t *testing.T) *i18n.Bundle {
 		t.Fatal(langFiles.err)
 	}
 	return langFiles.bundle
+}
+
+// engineFlows gives a console with a phone system the call flow store the
+// engine would run flows from, as serve does.
+func engineFlows(t *testing.T, o *Options) {
+	t.Helper()
+	if o.PBX == nil || o.CallFlows != nil {
+		return
+	}
+	flows, err := callflows.New(o.Store, o.Secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt := &callflows.Runtime{Flows: flows}
+	rt.Drafts = flows.DraftRunning
+	flows.Runtime = rt
+	o.CallFlows = flows
 }

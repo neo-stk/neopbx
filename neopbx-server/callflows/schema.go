@@ -97,7 +97,12 @@ func Schemas(ref func(name string) string) map[string]any {
 		for _, f := range c.Fields {
 			props[f.Name] = fieldSchema(f, r, nullable)
 		}
-		out[name] = object("The settings of a "+strings.ReplaceAll(c.Type, "_", " ")+" component.", props)
+		what := strings.ReplaceAll(c.Type, "_", " ")
+		article := "a "
+		if strings.ContainsRune("aeiou", rune(what[0])) {
+			article = "an "
+		}
+		out[name] = object("The settings of "+article+what+" component.", props)
 		configs = append(configs, r(name))
 		types = append(types, c.Type)
 	}

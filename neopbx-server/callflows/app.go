@@ -95,6 +95,9 @@ func (a *app) trace(c *engine.Call, event, port, detail string) {
 }
 
 func (a *app) Enter(c *engine.Call) {
+	// The music of a transfer or a parked call stops: the caller hears the
+	// flow alone
+	c.StopBridgeMusic()
 	visits, _ := strconv.Atoi(c.StringValue(valueVisits))
 	visits++
 	c.SetValue(valueVisits, strconv.Itoa(visits))
@@ -122,7 +125,7 @@ func (a *app) Enter(c *engine.Call) {
 		a.notAvailable(c)
 		return
 	}
-	if err := c.Answer(); err != nil {
+	if err := c.AnswerAsService(); err != nil {
 		c.CloseSegmentWith(ResultError, "answer")
 		c.End(engine.OutcomeFailed, engine.EndedBySystem, asterisk.CauseFailure)
 		return
@@ -477,6 +480,8 @@ func (a *app) goTo(c *engine.Call, id string) {
 		a.makeCall(c, cfg)
 	case *QueueStatusConfig:
 		a.queueStatus(c, cfg)
+	case *AgentLoginConfig:
+		a.agentLogin(c, cfg)
 	case *RecordCallConfig:
 		if cfg.Record == "no" || c.StringValue(engine.ValueRecording) != "no" || c.StringValue(valueConsent) == "yes" {
 			c.SetValue(engine.ValueRecording, cfg.Record)
@@ -1218,7 +1223,7 @@ func (a *app) fallback(c *engine.Call) (engine.Ref, bool) {
 // the service is not available.
 func (a *app) notAvailable(c *engine.Call) {
 	a.st = stDone
-	if err := c.Answer(); err != nil {
+	if err := c.AnswerAsService(); err != nil {
 		c.End(engine.OutcomeFailed, engine.EndedBySystem, asterisk.CauseFailure)
 		return
 	}
@@ -2137,6 +2142,38 @@ func (a *app) queueStatus(c *engine.Call, cfg *QueueStatusConfig) {
 			a.leave(c, "nobody", detail)
 		}
 	})
+}
+
+// agentLogin logs an extension in to a queue or out of it, or in to or
+// out of every queue it is an agent of, as the agents' codes *62 and *63
+// do: it needs nothing but to be an agent there (#544). It acts only for
+// the extension whose own phone dialled the flow, on a call that came
+// here directly (P147a): a call that was transferred, forwarded, picked
+// up or parked on the way, or that the server placed for someone, changes
+// nobody's log-in, and an outside caller never does. Those calls, and a
+// call from an extension that is no agent there, take "not_agent". A queue out of the flow's reach is treated as one the
+// caller is no agent of. A try in the designer changes no login.
+func (a *app) agentLogin(c *engine.Call, cfg *AgentLoginConfig) {
+	in := cfg.Action == "login"
+	if cfg.QueueID != "" && !a.allowed(c, engine.Ref{Kind: "queue", ID: cfg.QueueID}) {
+		a.trace(c, "request", "", "queue refused: it is in another company")
+		a.leave(c, "not_agent", "out of reach")
+		return
+	}
+	ext := c.DialledBy()
+	switch {
+	case a.r.DryCalls:
+		a.trace(c, "request", "", "a try logs nobody in or out")
+		a.leave(c, "done", cfg.Action)
+	case c.HandedOn():
+		a.leave(c, "not_agent", "not from this call: the call was handed on")
+	case ext == "":
+		a.leave(c, "not_agent", "not from an extension")
+	case a.r.AgentLogin == nil || !a.r.AgentLogin(ext, cfg.QueueID, in, a.ref.ID, c.ID):
+		a.leave(c, "not_agent", "no agent there")
+	default:
+		a.leave(c, "done", cfg.Action)
+	}
 }
 
 // waiting tells the runtime's Waiting that the call waits for the caller.

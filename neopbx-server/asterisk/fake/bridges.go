@@ -2,6 +2,7 @@ package fake
 
 import (
 	"context"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 )
@@ -115,9 +116,15 @@ func (f *Fake) DestroyBridge(ctx context.Context, id asterisk.BridgeID) error {
 	}
 	f.recordLocked("bridge-destroy %s", id)
 	for _, ch := range append([]asterisk.ChannelID(nil), b.Channels...) {
-		if c, ok := f.channels[ch]; ok {
-			f.leaveBridgeLocked(c)
+		c, ok := f.channels[ch]
+		if !ok {
+			continue
 		}
+		if b.Type == asterisk.BridgeHolding && f.holdLeave > 0 {
+			f.leaveHoldLaterLocked(c, b)
+			continue
+		}
+		f.leaveBridgeLocked(c)
 	}
 	for pid, p := range f.playbacks {
 		if p.bridge == id {
@@ -161,4 +168,31 @@ func (f *Fake) StopBridgeMOH(ctx context.Context, id asterisk.BridgeID) error {
 	f.recordLocked("bridge-stop-moh %s", id)
 	b.moh = ""
 	return nil
+}
+
+// leaveHoldLaterLocked takes a channel out of a holding bridge that is
+// being destroyed after Options.HoldLeaveDelay, the way Asterisk lets it
+// go after the request returned.
+func (f *Fake) leaveHoldLaterLocked(c *channel, b *bridge) {
+	snap := b.snapshot()
+	c.bridge, c.leavingHold = "", true
+	f.clock.AfterFunc(f.holdLeave, func() {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		c.leavingHold = false
+		for i, id := range snap.Channels {
+			if id == c.ID {
+				snap.Channels = append(snap.Channels[:i:i], snap.Channels[i+1:]...)
+				break
+			}
+		}
+		f.emitLocked(asterisk.ChannelLeftBridge{At: f.at(), Bridge: snap, Channel: c.Channel})
+	})
+}
+
+// SetHoldLeaveDelay sets Options.HoldLeaveDelay on a fake that runs.
+func (f *Fake) SetHoldLeaveDelay(d time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.holdLeave = d
 }

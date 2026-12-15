@@ -44,15 +44,6 @@ func (h *handlers) resetBase(r *http.Request) (string, error) {
 	return set.PublicURL, nil
 }
 
-// baseURL is the console's address for links in mails.
-func (h *handlers) baseURL(r *http.Request) string {
-	set, err := h.a.Settings(r.Context())
-	if err != nil {
-		return routeutil.BaseURL(r, "")
-	}
-	return routeutil.BaseURL(r, set.PublicURL)
-}
-
 func (h *handlers) requestReset(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	var in struct {

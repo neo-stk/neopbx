@@ -489,6 +489,7 @@
   "desktopFaxSettingsTitle": "Máy in fax",
   "desktopFaxSetup": "Thiết lập máy in",
   "desktopFaxStateBusy": "Đang thiết lập máy in",
+  "desktopFaxStateMove": "{name} vẫn hoạt động như trước. Quản trị viên thiết lập lại một lần nữa để hoàn tất bản cập nhật.",
   "desktopFaxStateNeedsAdmin": "Tài khoản của bạn không được thêm máy in. Quản trị viên có thể cho phép một lần.",
   "desktopFaxStateNoSpooler": "Máy tính này không có hệ thống in. Hãy cài CUPS để dùng máy in fax.",
   "desktopFaxStatePolicyOff": "Quản trị viên đã tắt máy in fax.",

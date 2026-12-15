@@ -489,6 +489,7 @@
   "desktopFaxSettingsTitle": "ファクスプリンター",
   "desktopFaxSetup": "プリンターを設定",
   "desktopFaxStateBusy": "プリンターを設定しています",
+  "desktopFaxStateMove": "{name} はこれまでどおり動作します。更新を完了するため、管理者がもう一度設定します。",
   "desktopFaxStateNeedsAdmin": "このアカウントはプリンターを追加できません。管理者が一度許可できます。",
   "desktopFaxStateNoSpooler": "このコンピューターには印刷システムがありません。ファクスプリンターを使うには CUPS をインストールしてください。",
   "desktopFaxStatePolicyOff": "管理者がファクスプリンターをオフにしました。",
