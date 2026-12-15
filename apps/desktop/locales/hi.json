@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "उन्हें भेजने या हटाने के लिए फ़ैक्स टैब खोलें।",
 	"desktop.fax_quit_waiting_one": "1 प्रिंटआउट इंतज़ार में है और हटा दिया जाएगा।",
 	"desktop.fax_quit_waiting_other": "{count} प्रिंटआउट इंतज़ार में हैं और हटा दिए जाएंगे।",
+	"desktop.fax_quit_unknown": "हो सकता है कि कुछ प्रिंटआउट इंतज़ार में हों। प्रिंटर देखने के लिए वापस जाएँ या ऐप बंद करके उन्हें हटा दें।",
 	"desktop.fax_quit_back": "वापस जाएं",
 	"desktop.fax_quit_discard": "बंद करें और हटाएं",
 	"desktop.fax_printout_too_many": "प्रिंट में {max} से ज़्यादा पेज हैं, जितने फ़ैक्स में हो सकते हैं उससे ज़्यादा।",

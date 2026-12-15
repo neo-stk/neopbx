@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "開啟傳真分頁以傳送或捨棄。",
 	"desktop.fax_quit_waiting_one": "1 份列印文件正在等待，將會捨棄。",
 	"desktop.fax_quit_waiting_other": "{count} 份列印文件正在等待，將會捨棄。",
+	"desktop.fax_quit_unknown": "可能有列印文件正在等候。請返回檢查印表機，或結束並捨棄這些文件。",
 	"desktop.fax_quit_back": "返回",
 	"desktop.fax_quit_discard": "結束並捨棄",
 	"desktop.fax_printout_too_many": "列印件超過 {max} 頁，超出一份傳真的上限。",

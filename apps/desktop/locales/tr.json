@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "Göndermek veya atmak için Faks sekmesini açın.",
 	"desktop.fax_quit_waiting_one": "1 çıktı bekliyor ve atılacak.",
 	"desktop.fax_quit_waiting_other": "{count} çıktı bekliyor ve atılacak.",
+	"desktop.fax_quit_unknown": "Bekleyen çıktılar olabilir. Yazıcıyı kontrol etmek için geri dön veya çıktıları silip uygulamadan çık.",
 	"desktop.fax_quit_back": "Geri dön",
 	"desktop.fax_quit_discard": "Çık ve at",
 	"desktop.fax_printout_too_many": "Çıktı {max} sayfadan fazla, bir faksın alabileceğinden fazla.",

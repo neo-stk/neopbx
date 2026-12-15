@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "Nyissa meg a Fax lapot a küldéshez vagy az elvetéshez.",
 	"desktop.fax_quit_waiting_one": "1 nyomat vár, és el lesz vetve.",
 	"desktop.fax_quit_waiting_other": "{count} nyomat vár, és el lesz vetve.",
+	"desktop.fax_quit_unknown": "Lehet, hogy nyomatok várakoznak. Lépj vissza a nyomtató ellenőrzéséhez, vagy lépj ki, és vesd el a nyomatokat.",
 	"desktop.fax_quit_back": "Vissza",
 	"desktop.fax_quit_discard": "Kilépés és elvetés",
 	"desktop.fax_printout_too_many": "A nyomat több mint {max} oldalas, több, mint amennyi egy faxban lehet.",

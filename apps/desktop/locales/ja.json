@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "ファクスタブを開いて送信するか破棄してください。",
 	"desktop.fax_quit_waiting_one": "印刷物 1 件が待機中で、破棄されます。",
 	"desktop.fax_quit_waiting_other": "印刷物 {count} 件が待機中で、破棄されます。",
+	"desktop.fax_quit_unknown": "待機中の印刷データがある可能性があります。戻ってプリンターを確認するか、印刷データを破棄して終了してください。",
 	"desktop.fax_quit_back": "戻る",
 	"desktop.fax_quit_discard": "終了して破棄",
 	"desktop.fax_printout_too_many": "印刷が {max} ページを超えています。ファクスに入るページ数を超えています。",

@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "Abre la pestaña Fax para enviarlas o descartarlas.",
 	"desktop.fax_quit_waiting_one": "1 impresión está en espera y se descartará.",
 	"desktop.fax_quit_waiting_other": "{count} impresiones están en espera y se descartarán.",
+	"desktop.fax_quit_unknown": "Puede haber impresiones pendientes. Vuelve para comprobar la impresora o sal y descártalas.",
 	"desktop.fax_quit_back": "Volver",
 	"desktop.fax_quit_discard": "Salir y descartar",
 	"desktop.fax_printout_too_many": "La impresión tiene más de {max} páginas, más de las que puede tener un fax.",

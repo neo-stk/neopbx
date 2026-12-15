@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "Otwórz kartę Faks, aby je wysłać lub odrzucić.",
 	"desktop.fax_quit_waiting_one": "1 wydruk czeka i zostanie odrzucony.",
 	"desktop.fax_quit_waiting_other": "Czekające wydruki ({count}) zostaną odrzucone.",
+	"desktop.fax_quit_unknown": "Mogą czekać wydruki. Wróć, by sprawdzić drukarkę, albo zamknij aplikację i odrzuć wydruki.",
 	"desktop.fax_quit_back": "Wróć",
 	"desktop.fax_quit_discard": "Zakończ i odrzuć",
 	"desktop.fax_printout_too_many": "Wydruk ma ponad {max} stron, więcej niż może mieć faks.",

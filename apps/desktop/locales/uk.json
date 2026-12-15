@@ -87,6 +87,7 @@
 	"desktop.fax_printouts_open": "Відкрийте вкладку Факс, щоб надіслати їх або відкинути.",
 	"desktop.fax_quit_waiting_one": "1 роздруківка чекає і буде відкинута.",
 	"desktop.fax_quit_waiting_other": "Роздруківки, що чекають ({count}), буде відкинуто.",
+	"desktop.fax_quit_unknown": "Можливо, є роздруківки в черзі. Повернися, щоб перевірити принтер, або вийди й відкинь їх.",
 	"desktop.fax_quit_back": "Повернутися",
 	"desktop.fax_quit_discard": "Вийти й відкинути",
 	"desktop.fax_printout_too_many": "Друк має понад {max} сторінок, більше, ніж може мати факс.",
