@@ -32,7 +32,7 @@
 	import SettingsMore from '../SettingsMore.svelte';
 	import { PartlySaved, SettingsDraft, saveAndConfirm } from '#lib/ui/settings/draft.svelte.ts';
 	import { checkPublicUrl } from './general.ts';
-	import { generalChange, generalValues, type GeneralValues } from './server-values.ts';
+	import { accountChange, generalChange, generalValues, type GeneralValues } from './server-values.ts';
 
 	const languageName = (code: string) => {
 		const l = i18n.available.find((x) => x.code === code);
@@ -111,14 +111,8 @@
 				await withStepUp(() => saveGeneralSettings(general));
 				saved.push(...Object.keys(general));
 			}
-			const account = {
-				...(fields.includes('public_url') ? { public_url: draft.values.public_url.trim() } : {}),
-				...(fields.includes('multi_company') ? { multi_company: draft.values.multi_company } : {}),
-				...(fields.includes('api_tokens_change_sign_in')
-					? { api_tokens_change_sign_in: draft.values.api_tokens_change_sign_in }
-					: {})
-			};
-			if (Object.keys(account).length) {
+			const account = accountChange(draft.values, fields);
+			if (account) {
 				try {
 					const s = await withStepUp(() => saveAccountSettings(account));
 					draft.values.public_url = s.public_url;
