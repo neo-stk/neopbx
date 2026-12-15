@@ -95,13 +95,22 @@ func TestThePrinterStartsAtSignInAndStopsWithThePrinter(t *testing.T) {
 				t.Fatalf("Run %q", run["NeoPBX Fax"])
 			}
 		}
+		// The entry's file goes before the system ends the program, which may be the one asking
+		if goos == "darwin" {
+			a.Launchctl = func(args ...string) error {
+				if _, err := os.Stat(a.plistFile()); args[0] == "bootout" && err == nil {
+					t.Error("booted out with the agent's file still there")
+				}
+				return nil
+			}
+		}
 		if err := a.Disable(); err != nil {
 			t.Fatal(system, err)
 		}
 		if a.Enabled() || len(run) != 0 {
 			t.Fatalf("%s: still there", system)
 		}
-		if systemd && !strings.Contains(fmt.Sprint(systemctl), "[disable --now "+UnitName+"]") {
+		if systemd && !strings.HasSuffix(fmt.Sprint(systemctl), "[disable "+UnitName+"] [daemon-reload] [stop "+UnitName+"]]") {
 			t.Fatalf("the service was not stopped: %v", systemctl)
 		}
 	}
