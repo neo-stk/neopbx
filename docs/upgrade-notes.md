@@ -6,8 +6,8 @@ release notes of each version repeat its paragraph.
 ## API tokens and the settings that decide where a sign-in goes
 
 API tokens no longer change the settings that decide where a sign-in, a password reset or a sign-in
-mail goes, unless the server allows it (decisions P148, P148a, P151, P151a). Scripts that set up
-servers have to allow it once; the rest notice nothing. What changes:
+mail goes, unless the server allows it (decisions P148, P148a, P151, P151a, P151b). Scripts that set
+up servers have to allow it once; the rest notice little. What changes:
 
 - A new setting, **API tokens may change sign-in and mail server settings** under Settings,
   Server, is off on every server, an updated one too. Only the console switches it, after a
@@ -15,19 +15,35 @@ servers have to allow it once; the rest notice nothing. What changes:
   sign-on providers, the directory connection, the mail server (host, port, connection type, user
   name, password), the texts of sign-in mails, the certificate's host name, the phone and desktop
   apps' sign-in settings, and the backup target of a standby server with automatic take-over.
-  While it is on, each such change is mailed to every active owner.
-- A token's change of the mail server is told to the owners through the mail server as it was,
-  before the change; when that mail cannot go out it is refused with 409
-  `relay_notice_not_sent`. The first mail server of a new server a token may set.
+- While it is on, the owners with an email address are mailed of each such change by a token. Of a
+  change of the mail server, which decides where mail goes, they are told before it, through the
+  mail server as it is; when that mail cannot go out (mail is off, no owner has an address, the
+  server refuses it), the change is refused with 409 `relay_notice_not_sent`. Of every other
+  change they are told after it. The one exception is a server on which no mail server was ever
+  saved: a token may set the first one, and the owners are told through it afterwards. A server
+  whose mail was switched off is not such a server.
+- In the console, changing or deleting the backup target of a standby server with automatic
+  take-over now needs a step-up, like the other settings in this list.
+- A test of the directory connection that names another host, port, connection type,
+  certificate check or certificate authority than the saved one needs the bind password in the
+  request, from the console and from scripts alike (400 `directory_password_required`): the stored
+  password goes only to the server it was saved for. A mail server change without the password
+  answers 400 `mail_password_required` before anything else, as it did for the console.
 - A restore, the standby server's settings and a takeover are started only in the console or on
   the server (`neopbx-server restore`), never by a token: 403 `restore_needs_console` or
   `standby_needs_console`. The command line has no `neopbx backups restore`, `standby update`
   or `standby take-over` any more.
-- A person's name, a token's name and the mail sender's name may not hold a web or mail address
-  (400 `name_has_link`), and the texts of sign-in mails carry no link of their own
-  (400 `mail_template_link`). Values saved before stay, but mails leave them out: a person is
-  greeted by username, a token's name is replaced, the sender shows the address alone, and a text
-  with a link falls back to its default.
+- A person's name, a token's name and the mail sender's name may not hold what a mail program
+  turns into a link: anything with a scheme such as `https://` or `mailto:`, with `www.`, or a host
+  name followed by a path (400 `name_has_link`). Plain dotted names such as "J.Robert" or "backup.sh"
+  stay, and so do mail addresses; a sign-in mail shows names as the account holder wrote them. A new
+  username may not start with `www.`. The texts of sign-in mails carry no link, address or host name
+  of their own (400 `mail_template_link`). Values saved before stay, and a save that keeps them goes
+  through, but mails leave out one that holds a link: a person is greeted by username, a token's
+  name is replaced, the sender shows the address alone, and a text with a link falls back to its
+  default.
+- The name of a click-to-call token comes from the browser extension's name; a part that holds a
+  link is left out of it, and the pairing always goes through.
 
 ## Stop the old servers before the new one starts
 

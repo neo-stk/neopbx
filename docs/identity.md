@@ -417,6 +417,12 @@ fields that changed, never their values.
 | `GET /api/settings/ldap` | integration.view |
 | `PATCH /api/settings/ldap`, `POST /api/settings/ldap/test` | integration.edit |
 
+A test of the directory connection (`POST /api/settings/ldap/test`) lays the settings in the request
+over the saved ones and connects. When it names another host, port, connection type, certificate
+check or certificate authority than the saved one, it needs the bind password in the request (400
+`directory_password_required`), for a browser session and a token alike: the stored password goes
+only to the server it was saved for (decision P151b).
+
 Changes need a step-up in a browser session. An API token with the permission, as the command line
 uses (`neopbx oidc ...`, `neopbx ldap ...`), changes single sign-on providers and the directory
 connection, and the texts of sign-in mails ([system.md](system.md#the-texts-of-the-mails)), only
@@ -432,9 +438,24 @@ on a server with HTTPS and no console address of its own ([certificates.md](cert
 phone and desktop apps' sign-in settings (`PATCH /api/settings/apps`: return addresses, team ID,
 bundle ID, package name, fingerprints), and the backup target of a standby server with automatic
 take-over ([failover.md](failover.md)).
-A person's name, a token's name and the mail sender's name may not hold a web or mail address
-(400 `name_has_link`), since sign-in and security mails carry them; a directory or provider that sends such a name leaves the account's name as it
-was, and a mail to an account whose name still holds one greets the username (decision P151). A provider accounts still sign in through cannot be removed
+
+The owners are told of a token's change of the mail server before it, through the mail server as it
+is, because it decides where mail goes; of every other change after it. None of the other settings
+changes where mail goes or who the owners are.
+
+Every route that writes or tests one of these settings says so where it is registered
+(`signinsettings.Changes`, `ChangesPart` or `Tests`), and one piece of code applies the setting for
+tokens, the step-up and the notice to all of them (decision P151b). A test of the server's code
+fails for a route that reaches the stores of these settings without saying so.
+
+A person's name, a token's name and the mail sender's name may not hold what a mail program turns
+into a link: anything with a scheme such as `https://` or `mailto:`, with `www.`, or a host name
+followed by a path (400 `name_has_link`), since sign-in and security mails carry them. Plain dotted
+names such as "J.Robert" and mail addresses stay; a sign-in mail shows names as the account holder
+wrote them. A new username may not start with `www.`. A directory or provider that sends a name with
+a link leaves the account's name as it was, and a mail to an account whose name still holds one
+greets the username (decisions P151, P151b). A name the server builds itself, such as a
+click-to-call token's from the browser extension's name, leaves such a part out instead. A provider accounts still sign in through cannot be removed
 (`provider_in_use`).
 
 The directory's settings are the row `ldap.directory` of `server_config`; the providers are rows

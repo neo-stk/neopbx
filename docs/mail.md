@@ -21,9 +21,11 @@ sign-in and mail server settings** is on under Settings, Server. Then every acti
 address is mailed through the mail server as it was, before the change takes effect, also when the
 token turns mail off. When that mail cannot go out (mail is off, the mail server refuses it, or no
 owner has an address), the change is refused with 409 `relay_notice_not_sent` and the mail server
-stays as it was ([identity.md](identity.md#routes), decisions P148 and P151). The first mail server
-of a server without one a token may set; the notice then goes out through it (P151a). The sender's
-name may not hold a web or mail address (400 `name_has_link`).
+stays as it was ([identity.md](identity.md#routes), decisions P148 and P151). On a server on which
+no mail server was ever saved, a token may set the first one; the notice then goes out through it
+after the change (P151a, P151b). A server whose mail was switched off is not such a server. The
+sender's name may not hold what a mail program turns into a link (400 `name_has_link`,
+[identity.md](identity.md#routes)).
 
 | Field | What it holds |
 |---|---|
