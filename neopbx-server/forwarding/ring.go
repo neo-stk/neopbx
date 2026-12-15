@@ -188,7 +188,6 @@ func (r *ringer) dialMobile(c *engine.Call) {
 			break
 		}
 		if err != nil {
-			c.ReleaseTrunk()
 			continue
 		}
 		r.mobileLeg = leg
@@ -255,10 +254,7 @@ func (r *ringer) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 				others = append(others, r.mobileLeg)
 			}
 			engine.DeclineElsewhere(c, others)
-			if r.mobileLeg != nil {
-				r.mobileLeg = nil
-				c.ReleaseTrunk()
-			}
+			r.mobileLeg = nil
 		}
 		r.check(c)
 		return
@@ -273,7 +269,6 @@ func (r *ringer) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 func (r *ringer) mobileEvent(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 	if leg.Gone {
 		r.mobileLeg = nil
-		c.ReleaseTrunk()
 		if leg.State != engine.LegUp && engine.Failover(leg.Cause, leg.DialStatus) {
 			r.dialMobile(c)
 			if r.mobileLeg != nil {
