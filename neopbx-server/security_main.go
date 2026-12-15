@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net"
+	"net/netip"
 	"strconv"
 	"time"
 
@@ -90,4 +91,37 @@ func (a amiFaxSessions) FaxSession(ctx context.Context, channel string) (engine.
 		done = st.PagesRecv
 	}
 	return engine.FaxSessionState{Page: st.Page, PagesDone: done, RateBPS: st.RateBPS, Negotiated: st.Negotiated}, nil
+}
+
+// startSIPBlocker starts the job that keeps the firewall set of blocked
+// SIP addresses in step with the block list (decision P154), where the
+// server may change the firewall: nft is installed and the server has
+// CAP_NET_ADMIN, which the installer and the compose file grant only on
+// request. Elsewhere, or with NEOPBX_SIP_FIREWALL=off, Asterisk's ACL
+// keeps them out and the status says why.
+func startSIPBlocker(ctx context.Context, cfg *config.Config, sec *security.Service, contacts func(context.Context) ([]netip.Addr, error),
+	registry *jobs.Registry) *security.SIPBlocker {
+	b := &security.SIPBlocker{S: sec, Contacts: contacts}
+	switch {
+	case cfg.SIPFirewall == "off":
+		b.Reason = security.FirewallOff
+	case cfg.AsteriskSimulated:
+		// A simulated Asterisk listens on no SIP port
+		b.Reason = security.FirewallOff
+	default:
+		fw, reason := security.DetectNFTables(ctx)
+		if fw == nil {
+			b.Reason = reason
+		} else {
+			b.Firewall = fw
+		}
+	}
+	sec.SetSIPBlocker(b)
+	if b.Firewall == nil {
+		log.Printf("Blocked SIP addresses: Asterisk rejects them (firewall: %s)", b.Reason)
+		return b
+	}
+	log.Printf("Blocked SIP addresses: the firewall drops them (nftables table inet %s)", security.FirewallTable)
+	registry.Add("sip firewall", b.Run)
+	return b
 }

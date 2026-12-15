@@ -1,6 +1,7 @@
 package pbx
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -268,6 +269,8 @@ type Service struct {
 	dir   *directory
 	tap   *tap
 	eng   *engine.Engine
+	// busy replaces callsUp in tests.
+	busy func(context.Context) bool
 
 	changed  chan struct{}
 	requests chan applyRequest
@@ -282,11 +285,14 @@ type Service struct {
 	// The pending change: when the first and the last change since the
 	// last apply came. Changed sets them, the loop reads them, so the
 	// debounce depends only on when changes came.
-	cmu          sync.Mutex
-	dirty        bool
-	firstDirty   time.Time
-	lastDirty    time.Time
-	loginRetry   time.Time
+	cmu        sync.Mutex
+	dirty      bool
+	firstDirty time.Time
+	lastDirty  time.Time
+	loginRetry time.Time
+	// aclRetry is when to look again whether the calls a held ACL reload
+	// waits for have ended (holdACL).
+	aclRetry     time.Time
 	loginBackoff time.Duration
 
 	// regMu serializes registration queries so an older background poll
@@ -329,7 +335,10 @@ type state struct {
 	lastError       *ApplyError
 	pending         map[string]bool
 	pendingAt       time.Time
-	loginPending    int
+	// aclHeld says the pending res_pjsip.so reload is one the address
+	// list alone asked for, held while calls are up (holdACL).
+	aclHeld      bool
+	loginPending int
 
 	restartFiles []string
 	restartSince time.Time
@@ -519,17 +528,20 @@ func (s *Service) Changed() {
 func (s *Service) due() (time.Time, bool) {
 	s.cmu.Lock()
 	defer s.cmu.Unlock()
-	if !s.dirty {
-		return s.loginRetry, !s.loginRetry.IsZero()
+	at, ok := s.loginRetry, !s.loginRetry.IsZero()
+	if s.dirty {
+		at, ok = s.lastDirty.Add(s.o.Debounce), true
+		if latest := s.firstDirty.Add(s.o.MaxDelay); latest.Before(at) {
+			at = latest
+		}
+		if !s.loginRetry.IsZero() && s.loginRetry.Before(at) {
+			at = s.loginRetry
+		}
 	}
-	at := s.lastDirty.Add(s.o.Debounce)
-	if latest := s.firstDirty.Add(s.o.MaxDelay); latest.Before(at) {
-		at = latest
+	if !s.aclRetry.IsZero() && (!ok || s.aclRetry.Before(at)) {
+		at, ok = s.aclRetry, true
 	}
-	if !s.loginRetry.IsZero() && s.loginRetry.Before(at) {
-		at = s.loginRetry
-	}
-	return at, true
+	return at, ok
 }
 
 // take marks the pending change as being applied. Changes after this
@@ -538,6 +550,7 @@ func (s *Service) take() {
 	s.cmu.Lock()
 	s.dirty = false
 	s.loginRetry = time.Time{}
+	s.aclRetry = time.Time{}
 	s.cmu.Unlock()
 }
 
@@ -833,10 +846,18 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	if !s.lockFiles(ctx) {
 		return fail(ErrCodeWrite, ctx.Err())
 	}
+	// A new block in the address list changes pjsip_acl.conf alone. Its
+	// reload of res_pjsip waits while calls are up (decision P154): the
+	// firewall set, where the server manages one, already drops the
+	// address, and a reload of the SIP module touches every call.
+	busy := s.callsUp(ctx)
 	s.mu.Lock()
 	before := s.st.applied
+	aclOnly := len(model.LoginChanges) == 0 && before != nil && pjsipOthersEqual(before, files) &&
+		(s.st.aclHeld || (!s.st.pending["res_pjsip.so"] && !bytes.Equal(before[astconf.FilePJSIPACL], files[astconf.FilePJSIPACL])))
+	hold := aclOnly && busy
 	var opts astconf.Options
-	if s.st.pending["res_pjsip.so"] || len(model.LoginChanges) > 0 {
+	if (s.st.pending["res_pjsip.so"] && !(s.st.aclHeld && hold)) || len(model.LoginChanges) > 0 {
 		opts.Reload = append(opts.Reload, "res_pjsip.so")
 		if s.st.pending["pbx_config.so"] {
 			opts.Reload = append(opts.Reload, "pbx_config.so")
@@ -852,7 +873,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 			}
 		}
 	}
-	rl := &reloader{s: s, current: func() bool {
+	rl := &reloader{s: s, holdPJSIP: hold, current: func() bool {
 		return model.PublicationsCurrent == nil || model.PublicationsCurrent(ctx, model.LoginChanges)
 	}}
 	if !rl.current() {
@@ -892,14 +913,29 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	if err == nil {
 		for _, module := range res.Reloaded {
 			delete(s.st.pending, module)
+			if module == "res_pjsip.so" {
+				s.st.aclHeld = false
+			}
 		}
+	}
+	if rl.held || (hold && s.st.aclHeld) {
+		s.st.pending["res_pjsip.so"] = true
+		s.st.aclHeld = true
+		s.st.pendingAt = time.Now()
 	}
 	for _, m := range rl.skipped {
 		s.st.pending[m] = true
 		// Compared with Asterisk's start time, so the wall clock.
 		s.st.pendingAt = time.Now()
 	}
+	held := s.st.aclHeld
 	s.mu.Unlock()
+	if held {
+		s.cmu.Lock()
+		s.aclRetry = s.clock.Now().Add(aclRecheck)
+		s.cmu.Unlock()
+		logging.Logf("pbx", "The address list's reload of res_pjsip.so waits until no call is up")
+	}
 	s.recheckRestart()
 	if len(res.Changes) > 0 || res.CustomCreated {
 		logging.Logf("pbx", "Applied Asterisk's configuration %s (%s): %s", rev, why, res.Summary())
@@ -1049,9 +1085,17 @@ type reloader struct {
 	current func() bool
 	failed  []string
 	skipped []string
+	// holdPJSIP leaves res_pjsip.so's reload out, held tells it was
+	// (holdACL).
+	holdPJSIP bool
+	held      bool
 }
 
 func (r *reloader) ReloadModule(ctx context.Context, name string) error {
+	if name == "res_pjsip.so" && r.holdPJSIP {
+		r.held = true
+		return nil
+	}
 	if name == "res_pjsip.so" && !r.current() {
 		r.failed = append(r.failed, name)
 		return errGeneration
@@ -1206,4 +1250,31 @@ func (s *Service) observe(ev asterisk.Event) {
 		}
 		s.mu.Unlock()
 	}
+}
+
+// aclRecheck is how often a held ACL reload looks whether the calls have
+// ended.
+const aclRecheck = 30 * time.Second
+
+// callsUp reports whether the engine has a call now.
+func (s *Service) callsUp(ctx context.Context) bool {
+	if s.busy != nil {
+		return s.busy(ctx)
+	}
+	if s.eng == nil {
+		return false
+	}
+	calls, err := s.eng.Calls(ctx)
+	return err == nil && len(calls) > 0
+}
+
+// pjsipOthersEqual reports whether the files res_pjsip.so reads, but for
+// pjsip_acl.conf, are the same in the applied and the new files.
+func pjsipOthersEqual(before, after astconf.Files) bool {
+	for _, name := range []string{astconf.FilePJSIP, astconf.FilePJSIPDevices, astconf.FilePJSIPTrunks} {
+		if !bytes.Equal(before[name], after[name]) {
+			return false
+		}
+	}
+	return true
 }

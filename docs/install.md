@@ -178,7 +178,9 @@ You can also upload a certificate and key, or name files another tool renews.
 [certificates.md](certificates.md) describes the sources, the checks and the renewal.
 
 The server container keeps one capability, `NET_BIND_SERVICE`, so it can open 80 and 443 as its
-own user (`compose.yml` adds it, the entrypoint passes it on as an ambient capability).
+own user (`compose.yml` adds it, the entrypoint passes it on as an ambient capability). Add
+`NET_ADMIN` to `cap_add` to let the server drop blocked addresses' SIP packets in the firewall; the
+entrypoint passes it on the same way ([security.md](security.md#where-the-server-may-change-the-firewall)).
 
 ### Behind your own reverse proxy
 
@@ -539,10 +541,15 @@ or control groups, only IP, Unix and netlink sockets, no new namespaces, no writ
 executable memory, and the system call filter `@system-service`. It holds no capability, unless
 it listens on a port below 1024 (`NEOPBX_PORT`, and with `NEOPBX_HTTPS` on `NEOPBX_HTTPS_PORT`
 and `NEOPBX_HTTP_PORT`): then it gets `CAP_NET_BIND_SERVICE` as its one ambient capability. The
-install checks the same ports before it starts.
+install checks the same ports before it starts. `install --sip-firewall` and `update
+--sip-firewall` add `CAP_NET_ADMIN`, so the server keeps its firewall set of blocked SIP addresses
+([security.md](security.md#where-the-server-may-change-the-firewall)); updates keep the choice and
+`--no-sip-firewall` takes it away.
 
 `neopbx-asterisk.service` runs `/opt/neopbx/asterisk/sbin/asterisk -f -n -C
-/etc/asterisk/asterisk.conf` as `asterisk`, in UTC. That is the tarball's launcher, which sets
+/etc/asterisk/asterisk.conf` as `asterisk`, in UTC. That is the tarball's launcher, which keeps the
+lines of SIP packets Asterisk's ACL rejects out of the journal and counts them instead
+([security.md](security.md#without-the-firewall)), and sets
 the bundled OpenSSL's configuration before it starts `asterisk.bin`. Without
 `/etc/asterisk/asterisk.conf` the start fails at once (`AssertPathExists`). It restarts always,
 may write only its four folders under `/var`, has the same sandbox as the server except the

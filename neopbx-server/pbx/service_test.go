@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -814,5 +815,65 @@ func TestStatusSaysWhenTheFirstEmergencyTrunkHidesTheCallerID(t *testing.T) {
 	h.change(func(m *Model) { m.Asterisk.Trunks[len(m.Asterisk.Trunks)-1].SendPAI = true })
 	if e := h.status().Emergency; e == nil || e.TrunkID != "7" || !e.CarriesCallerID {
 		t.Fatalf("the trunk with send_pai: %+v", e)
+	}
+}
+
+// A new block changes pjsip_acl.conf alone: its reload of res_pjsip
+// waits while calls are up and comes once they ended (decision P154). A
+// change of another SIP file still reloads at once.
+func TestTheAddressListDoesNotReloadTheSIPModuleWhileCallsAreUp(t *testing.T) {
+	h := newHarness(t)
+	var up atomic.Bool
+	h.svc.busy = func(context.Context) bool { return up.Load() }
+	h.start()
+	h.connect(time.Now())
+	reloadsOf := func(module string) int {
+		n := 0
+		for _, m := range h.link.Reloads() {
+			if m == module {
+				n++
+			}
+		}
+		return n
+	}
+
+	up.Store(true)
+	h.change(func(m *Model) { m.Asterisk.ACL = astconf.ACL{Deny: []string{"192.0.2.66/32"}} })
+	if !strings.Contains(h.file(astconf.FilePJSIPACL), "192.0.2.66/32") {
+		t.Fatalf("the new block is not in the file:\n%s", h.file(astconf.FilePJSIPACL))
+	}
+	if n := reloadsOf("res_pjsip.so"); n != 0 {
+		t.Fatalf("res_pjsip.so reloaded %d times while a call was up", n)
+	}
+	// The recheck finds the call still up: no reload
+	n := h.svc.applies.Load()
+	h.clk.Advance(aclRecheck)
+	h.waitApplies(n + 1)
+	if n := reloadsOf("res_pjsip.so"); n != 0 {
+		t.Fatalf("res_pjsip.so reloaded %d times at the recheck while the call was still up", n)
+	}
+	// Another block while the call is up: still held
+	h.change(func(m *Model) { m.Asterisk.ACL = astconf.ACL{Deny: []string{"192.0.2.66/32", "192.0.2.67/32"}} })
+	if n := reloadsOf("res_pjsip.so"); n != 0 {
+		t.Fatalf("a second block reloaded res_pjsip.so %d times", n)
+	}
+	// The call ends: the next recheck reloads once
+	up.Store(false)
+	n = h.svc.applies.Load()
+	h.clk.Advance(aclRecheck)
+	h.waitApplies(n + 1)
+	if n := reloadsOf("res_pjsip.so"); n != 1 {
+		t.Fatalf("res_pjsip.so reloaded %d times after the call ended, want 1", n)
+	}
+	// Nothing held any more: a later recheck time does nothing
+	if _, ok := h.svc.due(); ok {
+		t.Error("a recheck is still due after the reload")
+	}
+
+	// A device change during a call reloads at once, as before
+	up.Store(true)
+	h.change(func(m *Model) { m.Asterisk.System.UserAgent = "NeoPBX test" })
+	if n := reloadsOf("res_pjsip.so"); n != 2 {
+		t.Fatalf("a change of pjsip.conf during a call reloaded res_pjsip.so %d times in all, want 2", n)
 	}
 }

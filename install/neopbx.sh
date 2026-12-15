@@ -103,6 +103,9 @@ FOLLOW=false
 TAIL=200
 HEALTH_TIMEOUT=240
 WITH_DATABASE=false
+# SIP_FIREWALL: true or false from --sip-firewall and --no-sip-firewall;
+# empty keeps what the installed unit grants (sip_firewall_wanted).
+SIP_FIREWALL=
 WORK=""
 REALNET_ACTION=""
 NEW_SOUNDS=""
@@ -165,6 +168,9 @@ Options:
   --owner NAME            User name of the owner account the install makes (default owner)
   --force                 update: replace Asterisk even while calls are up; stop: without asking
   --with-database         rollback: also put back the database from before the update
+  --sip-firewall          install, update: let the server drop blocked addresses' SIP
+                          packets in the firewall (CAP_NET_ADMIN, nftables); kept by updates
+  --no-sip-firewall       install, update: take that right away again
   --purge                 uninstall: also delete the data, the settings and the system users
   --yes, -y               Answer yes to every question
   --follow, -f            logs: keep following
@@ -193,6 +199,8 @@ parse_args() {
 		--owner) OWNER=${2:?--owner needs a name}; shift ;;
 		--force) FORCE=true ;;
 		--with-database) WITH_DATABASE=true ;;
+		--sip-firewall) SIP_FIREWALL=true ;;
+		--no-sip-firewall) SIP_FIREWALL=false ;;
 		--purge) PURGE=true ;;
 		--yes | -y) ASSUME_YES=true ;;
 		--follow | -f) FOLLOW=true ;;
@@ -915,13 +923,28 @@ low_ports() {
 	return 1
 }
 
+# sip_firewall_wanted: whether the server may manage its firewall set of
+# blocked SIP addresses (CAP_NET_ADMIN, docs/security.md): as
+# --sip-firewall or --no-sip-firewall say, else as the installed unit
+# grants it, so an update keeps the choice.
+sip_firewall_wanted() {
+	case "$SIP_FIREWALL" in
+	true) return 0 ;;
+	false) return 1 ;;
+	esac
+	grep -qs 'CAP_NET_ADMIN' "$(at "$UNIT_DIR/$SERVER_UNIT")"
+}
+
 # server_unit prints neopbx-server.service. The unit asks for nothing of
 # Asterisk: stopping, restarting or failing the server never touches it.
 server_unit() {
+	local list=
+	low_ports && list="CAP_NET_BIND_SERVICE"
+	sip_firewall_wanted && list="${list:+$list }CAP_NET_ADMIN"
 	local caps="CapabilityBoundingSet="
-	if low_ports; then
-		caps="AmbientCapabilities=CAP_NET_BIND_SERVICE
-CapabilityBoundingSet=CAP_NET_BIND_SERVICE"
+	if [ -n "$list" ]; then
+		caps="AmbientCapabilities=$list
+CapabilityBoundingSet=$list"
 	fi
 	cat <<EOF
 # Written by neopbx.sh $VERSION; an update writes it again.
@@ -1265,6 +1288,9 @@ cmd_realnet_timer() {
 
 # write_system_files: units, rotation, the command line, and systemd told
 write_system_files() {
+	if sip_firewall_wanted && ! command -v nft >/dev/null 2>&1; then
+		warn "The server may manage the firewall, but nft is missing: install nftables (apt-get install nftables). Until then Asterisk rejects blocked SIP addresses (docs/security.md)."
+	fi
 	server_unit | write_file "$UNIT_DIR/$SERVER_UNIT" 0644
 	asterisk_unit | write_file "$UNIT_DIR/$ASTERISK_UNIT" 0644
 	logrotate_conf | write_file "$LOGROTATE" 0644

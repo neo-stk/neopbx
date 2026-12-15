@@ -31,7 +31,8 @@ import {
 	toDepartmentValues,
 	toLimitValues,
 	toProtectionChange,
-	toProtectionValues
+	toProtectionValues,
+	sipBlockKey
 } from '../../../src/lib/security/security.ts';
 import addresses from '../../fixtures/security/addresses.json';
 import callLimits from '../../fixtures/security/call-limits.json';
@@ -168,4 +169,12 @@ describe('the call limits', () => {
 		});
 		expect(sales.effective.max_outbound_calls).toBe(2);
 	});
+});
+
+test('the security page says whether the firewall drops blocked SIP addresses or Asterisk rejects them, and why', () => {
+	expect(sipBlockKey({ mode: 'firewall', reason: '' })).toBe('security.sip_block_firewall');
+	expect(sipBlockKey({ mode: 'acl', reason: 'no_permission' })).toBe('security.sip_block_acl_no_permission');
+	expect(sipBlockKey({ mode: 'acl', reason: 'no_nft' })).toBe('security.sip_block_acl_no_nft');
+	expect(sipBlockKey({ mode: 'acl', reason: 'failed' })).toBe('security.sip_block_acl_failed');
+	expect(sipBlockKey({ mode: 'acl', reason: 'off' })).toBe('security.sip_block_acl_off');
 });

@@ -1,0 +1,187 @@
+package security
+
+import (
+	"context"
+	"errors"
+	"net/netip"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+)
+
+// recordingFirewall is a Firewall that keeps what it was asked to do.
+type recordingFirewall struct {
+	mu      sync.Mutex
+	entries []netip.Prefix
+	ports   []int
+	applies int
+	cleared int
+	fail    error
+}
+
+func (f *recordingFirewall) Apply(_ context.Context, entries []netip.Prefix, ports []int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.fail != nil {
+		return f.fail
+	}
+	f.entries, f.ports = entries, ports
+	f.applies++
+	return nil
+}
+
+func (f *recordingFirewall) Clear(context.Context) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.cleared++
+	f.entries = nil
+	return nil
+}
+
+func (f *recordingFirewall) holds(a netip.Addr) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, e := range f.entries {
+		if e.Contains(a) {
+			return true
+		}
+	}
+	return false
+}
+
+func rule(t *testing.T, action, network string) Rule {
+	t.Helper()
+	return Rule{Action: action, Prefix: prefixes(t, network)[0], EntryID: "1"}
+}
+
+// The set drops the block list's networks on the SIP ports only, and
+// never an allowed network, a trunk's address (also one behind a host
+// name), an address a phone registered from in the last day, or the
+// server's own address (decision P154).
+func TestTheSIPBlockerKeepsTrunksPhonesAndAllowedAddressesOut(t *testing.T) {
+	s := New(Options{})
+	s.matcher.Store(NewMatcher([]Rule{
+		rule(t, ActionBlock, "198.51.100.0/24"),
+		rule(t, ActionBlock, "203.0.113.0/24"),
+		rule(t, ActionBlock, "192.0.2.66"),
+		rule(t, ActionAllow, "198.51.100.200/30"),
+	}))
+	cfg := astconf.Config{
+		System: astconf.System{UDP: astconf.Listener{Enabled: true, Port: 5060}, TCP: astconf.Listener{Enabled: true, Port: 5060},
+			TLS: astconf.Listener{Enabled: true, Port: 5061}, ExternalAddress: "203.0.113.250"},
+		Trunks: []astconf.Trunk{{Host: "198.51.100.10"}, {Host: "sip.provider.example", Match: []string{"203.0.113.64/29"}}},
+	}
+	lastSIP.Store(sipModelOf(cfg, nil))
+	t.Cleanup(func() { lastSIP.Store(nil) })
+	fw := &recordingFirewall{}
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	contacts := []netip.Addr{netip.MustParseAddr("198.51.100.77"), netip.MustParseAddr("192.0.2.66")}
+	b := &SIPBlocker{S: s, Firewall: fw, Now: func() time.Time { return now },
+		Contacts: func(context.Context) ([]netip.Addr, error) { return contacts, nil },
+		Resolve: func(_ context.Context, host string) ([]netip.Addr, error) {
+			if host != "sip.provider.example" {
+				return nil, errors.New("unknown host")
+			}
+			return []netip.Addr{netip.MustParseAddr("203.0.113.20")}, nil
+		}}
+	if err := b.Sync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(fw.ports) != 2 || fw.ports[0] != 5060 || fw.ports[1] != 5061 {
+		t.Errorf("ports %v, want the SIP ports 5060 and 5061", fw.ports)
+	}
+	for _, kept := range []string{
+		"198.51.100.200", "198.51.100.203", // allowed network
+		"198.51.100.10",                // trunk by address
+		"203.0.113.20",                 // trunk by host name
+		"203.0.113.64", "203.0.113.71", // trunk match network
+		"198.51.100.77", "192.0.2.66", // registered phones
+		"203.0.113.250", // the server's own address
+	} {
+		if fw.holds(netip.MustParseAddr(kept)) {
+			t.Errorf("the set holds %s", kept)
+		}
+	}
+	for _, dropped := range []string{"198.51.100.1", "198.51.100.199", "203.0.113.1", "203.0.113.249"} {
+		if !fw.holds(netip.MustParseAddr(dropped)) {
+			t.Errorf("the set does not hold blocked %s", dropped)
+		}
+	}
+	if st := b.Status(); st.Mode != SIPBlockFirewall || st.Entries == 0 || st.AppliedAt == nil || st.Error != "" {
+		t.Errorf("status %+v", st)
+	}
+
+	// The phone stops registering: its address stays protected for a day
+	contacts = nil
+	now = now.Add(23 * time.Hour)
+	if err := b.Sync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if fw.holds(netip.MustParseAddr("198.51.100.77")) {
+		t.Error("a phone gone for 23 hours lost its protection")
+	}
+	now = now.Add(2 * time.Hour)
+	if err := b.Sync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if !fw.holds(netip.MustParseAddr("198.51.100.77")) {
+		t.Error("an address no phone used for a day stays out of the block")
+	}
+
+	// A failure keeps the last set's count and says why
+	fw.fail = errors.New("nft: busy")
+	if err := b.Sync(t.Context()); err == nil {
+		t.Fatal("no error")
+	}
+	if st := b.Status(); st.Error == "" || st.Entries == 0 {
+		t.Errorf("status after a failure %+v", st)
+	}
+}
+
+// Without the SIP ports of a configuration the set is left alone, and the
+// status names the reason the server does not manage a firewall.
+func TestTheSIPBlockerWaitsForTheConfigurationAndSaysWhyItIsOff(t *testing.T) {
+	lastSIP.Store(nil)
+	s := New(Options{})
+	s.matcher.Store(NewMatcher([]Rule{rule(t, ActionBlock, "198.51.100.0/24")}))
+	fw := &recordingFirewall{}
+	b := &SIPBlocker{S: s, Firewall: fw}
+	if err := b.Sync(t.Context()); err != nil || fw.applies != 0 {
+		t.Errorf("applied %d times before the configuration named the ports (%v)", fw.applies, err)
+	}
+	off := &SIPBlocker{S: s, Reason: FirewallNoPermission}
+	if st := off.Status(); st.Mode != SIPBlockACL || st.Reason != FirewallNoPermission {
+		t.Errorf("status without a firewall %+v", st)
+	}
+}
+
+// The set follows the list at once and is emptied when the server stops.
+func TestTheSIPBlockerFollowsTheListAndEmptiesTheSetAtTheEnd(t *testing.T) {
+	s := New(Options{})
+	lastSIP.Store(&sipModel{ports: []int{5060}})
+	t.Cleanup(func() { lastSIP.Store(nil) })
+	fw := &recordingFirewall{}
+	b := &SIPBlocker{S: s, Firewall: fw}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { b.Run(ctx); close(done) }()
+	wait := func(what string, ok func() bool) {
+		t.Helper()
+		for deadline := time.Now().Add(5 * time.Second); !ok(); time.Sleep(5 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("waiting for %s", what)
+			}
+		}
+	}
+	wait("the first sync", func() bool { fw.mu.Lock(); defer fw.mu.Unlock(); return fw.applies == 1 })
+	s.matcher.Store(NewMatcher([]Rule{rule(t, ActionBlock, "192.0.2.9")}))
+	s.fire()
+	wait("the new block in the set", func() bool { return fw.holds(netip.MustParseAddr("192.0.2.9")) })
+	cancel()
+	<-done
+	if fw.cleared != 1 || fw.holds(netip.MustParseAddr("192.0.2.9")) {
+		t.Errorf("the set was not emptied at the end: cleared %d", fw.cleared)
+	}
+}

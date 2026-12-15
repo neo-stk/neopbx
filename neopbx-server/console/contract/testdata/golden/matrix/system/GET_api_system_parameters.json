@@ -677,6 +677,17 @@
         "value": "<volatile>"
        },
        {
+        "about": "Drop SIP packets of blocked addresses in the firewall (nftables): auto (where the server may change the firewall: CAP_NET_ADMIN and nft) or off.",
+        "default": "auto",
+        "name": "NEOPBX_SIP_FIREWALL",
+        "restart": true,
+        "saved_key": "",
+        "secret": false,
+        "set": false,
+        "source": "<volatile>",
+        "value": "<volatile>"
+       },
+       {
         "about": "The one IP address SIP and audio listen on; empty for every address.",
         "default": "",
         "name": "NEOPBX_SIP_BIND",

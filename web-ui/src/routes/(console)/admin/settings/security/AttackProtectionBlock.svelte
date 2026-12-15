@@ -41,6 +41,7 @@
 		entryStatus,
 		eventTone,
 		expiresAt,
+		sipBlockKey,
 		type ExpiryChoice
 	} from '#lib/security/security.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -336,6 +337,10 @@
 <div id="attack-protection" class="attack-block">
 	<h3 class="attack-title">{t('settings.attack_protection')}</h3>
 	{#if status}
+		<p class="sip-block">{t(sipBlockKey(status.sip_block))}</p>
+		{#if status.sip_block.error}
+			<Notice tone="warning" message={t('security.sip_block_error', { error: status.sip_block.error })} />
+		{/if}
 		{#if status.sip_events === 'disconnected'}
 			<Notice tone="warning" message={t('security.sip_events_disconnected')} />
 		{:else if status.sip_events === 'off'}
@@ -726,6 +731,12 @@
 		font-size: 13px;
 		font-weight: var(--strong);
 		line-height: 1.35;
+		color: var(--np-ink-2);
+	}
+	.sip-block {
+		margin: 0;
+		font-size: 13px;
+		line-height: 1.45;
 		color: var(--np-ink-2);
 	}
 </style>

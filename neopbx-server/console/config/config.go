@@ -89,6 +89,7 @@ var Settings = []Setting{
 	{Env: "NEOPBX_SIP_PORT", Default: "5060", About: "Port of SIP over UDP and TCP.", Saved: "sip.port"},
 	{Env: "NEOPBX_SIP_TLS_PORT", Default: "5061", About: "Port of SIP over TLS.", Saved: "sip.tls_port"},
 	{Env: "NEOPBX_SIP_IPV6", Default: "off", About: "SIP and audio over IPv6 too: on, off, or auto (on when the machine has a public IPv6 address)."},
+	{Env: "NEOPBX_SIP_FIREWALL", Default: "auto", About: "Drop SIP packets of blocked addresses in the firewall (nftables): auto (where the server may change the firewall: CAP_NET_ADMIN and nft) or off."},
 	{Env: "NEOPBX_SIP_BIND", About: "The one IP address SIP and audio listen on; empty for every address.", Saved: "sip.bind_address"},
 	{Env: "NEOPBX_SIP_TLS_CIPHERS", About: "TLS 1.2 cipher suites of SIP over TLS in OpenSSL's names, comma separated; empty for ECDHE with AEAD only.", Saved: "sip.tls_ciphers"},
 	{Env: "NEOPBX_RTP_PORT_START", Default: "10082", About: "First UDP port for audio and video; the range must not hold 10080, which browsers never send to.", Saved: "rtp.port_start"},
@@ -237,6 +238,10 @@ type Config struct {
 	SIPTLSPort int
 	// SIPIPv6 is "on", "off" or "auto" (NEOPBX_SIP_IPV6).
 	SIPIPv6 string
+	// SIPFirewall is "auto" or "off" (NEOPBX_SIP_FIREWALL): whether the
+	// server drops blocked addresses' SIP packets in the firewall where it
+	// may (decision P154).
+	SIPFirewall string
 	// SIPBind is the one address SIP and audio listen on, "" for every
 	// address (NEOPBX_SIP_BIND, #278); SIPTLSCiphers the TLS 1.2 suites of
 	// SIP over TLS, "" for astconf's AEAD list (NEOPBX_SIP_TLS_CIPHERS,
@@ -618,6 +623,7 @@ func Load(getenv func(string) string, saved map[string]string) (*Config, error) 
 		SIPPort:           int(r.number("NEOPBX_SIP_PORT", 1, 65535)),
 		SIPTLSPort:        int(r.number("NEOPBX_SIP_TLS_PORT", 1, 65535)),
 		SIPIPv6:           r.oneOf("NEOPBX_SIP_IPV6", "on", "off", "auto"),
+		SIPFirewall:       r.oneOf("NEOPBX_SIP_FIREWALL", "auto", "off"),
 		SIPBind:           r.text("NEOPBX_SIP_BIND"),
 		SIPTLSCiphers:     r.text("NEOPBX_SIP_TLS_CIPHERS"),
 		RTPPortStart:      int(r.number("NEOPBX_RTP_PORT_START", 1024, 65535)),

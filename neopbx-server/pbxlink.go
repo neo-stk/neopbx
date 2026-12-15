@@ -299,6 +299,9 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		return err
 	})
 	svc.Start(ctx)
+	if sec != nil {
+		startSIPBlocker(ctx, cfg, sec, svc.ContactAddresses, registry)
+	}
 	points.Attach(svc.Engine())
 	sup.Monitor.Attach(svc.Engine())
 	if dialIn != nil {

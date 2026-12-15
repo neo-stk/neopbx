@@ -47,7 +47,8 @@ another process (the local command below) reaches a running server within 15 sec
 1. **Asterisk's SIP ACL.** `security.Part` writes the blocked networks into `pjsip_acl.conf` as a
    PJSIP `type=acl` section (`neopbx-addresses`), followed by the allowed networks and every literal
    address of a trunk's host and match entries as `permit`. Asterisk takes the last rule that holds
-   an address, so allow entries and providers always pass. `res_pjsip.so` reloads; requests from a
+   an address, so allow entries and providers always pass. `res_pjsip.so` reloads (held while calls
+   are up, see below); requests from a
    denied address get 403 before any authentication. The file stays in Asterisk when the server
    stops, so blocks hold while the server is down or restarting. The ACL holds at most 20000
    networks: entries first, then feed networks until it is full; the status page counts what was
@@ -58,20 +59,52 @@ another process (the local command below) reaches a running server within 15 sec
    under `/api` and a plain 403 elsewhere. The web caller's and the console's WebSockets are checked
    the same way before the upgrade.
 
-nftables sets were considered and left out: they need root or `CAP_NET_ADMIN`, the server runs
-unprivileged and in Docker shares Asterisk's network namespace without those rights, and a
-privileged helper would be a new way into the machine. Asterisk's ACL refuses a scanner's request
-after parsing it, which costs little, and survives a server stop. An admin who wants the kernel to
-drop the packets can feed the list to their own firewall (#405).
+3. **The firewall set**, where the server may change the firewall (decision P154). The server keeps
+   one nftables table of its own, `inet neopbx_sip`: a set of the blocked networks and one input
+   chain that drops what they send to the SIP ports (the UDP, TCP and TLS listeners' ports), without
+   an answer and without a log line. Nothing else of the firewall is touched. The set never holds an
+   allowed network, a trunk's address (literal, or its host name looked up), an address a phone or
+   trunk was registered from in the last day (Asterisk's contacts), the server's own addresses, or
+   loopback: such an address is cut out of a blocked network, which then becomes the smallest
+   number of CIDR networks around it. The server rebuilds the table at start, after every change
+   of the list and every 30 seconds for the phones' addresses, and removes it when it stops. The
+   ACL above stays as the second wall.
 
-The ACL cannot refuse a packet before Asterisk logs it. Each refused request writes two lines, a
-warning of `res_pjsip_acl.c` ("did not pass ACL test") and a notice of `acl.c` ("SIP ACL:
-Rejecting"), and a scanner that keeps sending after its block makes hundreds a second. Asterisk's
-logger chooses lines by level, not by module, so they cannot be left out on their own. The installs
-keep the volume within a limit ([asterisk-config.md](asterisk-config.md#logs)); only a firewall on
-the host stops the packets before Asterisk sees them. On Linux that is nftables: a set of the
-blocked networks that drops UDP and TCP to the SIP ports, or a per-address rate limit on them. It
-must never drop the trunks' addresses or the admin's own.
+### Where the server may change the firewall
+
+The server manages the table only where it has the right and the tool, both granted on request:
+
+- **Docker**: add `NET_ADMIN` to the server's `cap_add` in `compose.yml`. The image carries `nft`;
+  the entrypoint keeps `NET_ADMIN` as the only extra capability of the unprivileged `neopbx` user.
+  The server shares the host's network namespace (`network_mode: host`), so its table is in the
+  host's firewall.
+- **Native install**: `neopbx.sh install --sip-firewall` (or `update --sip-firewall`) gives the
+  server unit `CAP_NET_ADMIN` as an ambient capability; updates keep the choice, and
+  `--no-sip-firewall` takes it away. Install `nftables` if `nft` is missing; the installer says so.
+
+`NEOPBX_SIP_FIREWALL=off` keeps the server out of the firewall even with the right. At the start
+the server tries to put an empty table in; if `nft` is missing or refuses for want of the right,
+it says so in the log and falls back.
+
+| What runs | With which rights |
+|---|---|
+| The server | `CAP_NET_ADMIN` (and `CAP_NET_BIND_SERVICE` for ports below 1024) as user `neopbx`, only where granted |
+| `nft -f -` | started by the server, inherits that capability; changes only `inet neopbx_sip` |
+| Asterisk | unchanged: no capability, and its ACL as before |
+
+### Without the firewall
+
+Where the server may not change the firewall, Asterisk's ACL rejects blocked addresses with 403,
+and Asterisk's launcher keeps the two lines Asterisk writes for each rejected packet ("SIP ACL:
+Rejecting" and "did not pass ACL test") out of the log: it writes one line when an address is first
+rejected and one with the count once it has been quiet for a minute. Asterisk's remote console
+(`asterisk -r`) still shows every line. The Security page says which of the two is in
+effect and, without the firewall, why (`sip_block` in `GET /api/security/status`).
+
+A new block changes `pjsip_acl.conf` alone. While calls are up, its reload of `res_pjsip.so`
+waits and comes within 30 seconds of the last call's end, so a block never touches running calls.
+With the firewall the new address is dropped at once all the same; without it, Asterisk rejects
+it from that reload on. A change of another SIP file reloads at once as before.
 
 ### The admin's own address
 

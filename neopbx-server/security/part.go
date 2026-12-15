@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"net/netip"
+	"slices"
 	"sync/atomic"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
@@ -67,7 +68,32 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 	deny, permit, left := p.S.Matcher().acl(astconf.MaxACLEntries, own, trunkNetworks(m.Asterisk.Trunks))
 	m.Asterisk.ACL = astconf.ACL{Deny: deny, Permit: permit}
 	lastACL.Store(&aclState{deny: len(deny), permit: len(permit), left: left})
+	lastSIP.Store(sipModelOf(m.Asterisk, own))
 	return nil
+}
+
+// sipModelOf is what the firewall set needs of the configuration: the
+// ports of the SIP listeners, the trunks' hosts and match entries, and
+// the server's own addresses.
+func sipModelOf(c astconf.Config, own []netip.Addr) *sipModel {
+	out := &sipModel{own: slices.Clone(own)}
+	s := c.System
+	for _, l := range []astconf.Listener{s.UDP, s.TCP, s.TLS} {
+		if l.Enabled && l.Port > 0 && !slices.Contains(out.ports, l.Port) {
+			out.ports = append(out.ports, l.Port)
+		}
+	}
+	slices.Sort(out.ports)
+	if a, err := netip.ParseAddr(s.ExternalAddress); err == nil {
+		out.own = append(out.own, a.Unmap())
+	}
+	for _, t := range c.Trunks {
+		if t.Host != "" {
+			out.trunkHosts = append(out.trunkHosts, t.Host)
+		}
+		out.trunkHosts = append(out.trunkHosts, t.Match...)
+	}
+	return out
 }
 
 // trunkNetworks are the literal addresses and networks of the trunks'

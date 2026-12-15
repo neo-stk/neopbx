@@ -3,6 +3,7 @@ package pbx
 import (
 	"context"
 	"errors"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -129,6 +130,58 @@ func ParseContacts(text string) map[string][]string {
 			continue
 		}
 		out[aor] = append(out[aor], f[3])
+	}
+	return out
+}
+
+// ContactAddresses are the IP addresses of Asterisk's contacts now: the
+// addresses phones registered from and the trunks' contacts. The
+// firewall set of blocked SIP addresses never holds them (#1187).
+func (s *Service) ContactAddresses(ctx context.Context) ([]netip.Addr, error) {
+	if s.o.Control == nil {
+		return nil, ErrNotRunning
+	}
+	text, err := s.o.Control.Command(ctx, "pjsip show contacts")
+	if err != nil {
+		return nil, err
+	}
+	return ParseContactAddresses(text), nil
+}
+
+// ParseContactAddresses reads the IP addresses of the contacts in the
+// output of "pjsip show contacts" (see ParseContacts); a contact with a
+// host name gives none.
+func ParseContactAddresses(text string) []netip.Addr {
+	var out []netip.Addr
+	for _, line := range strings.Split(text, "\n") {
+		f := strings.Fields(line)
+		if len(f) < 4 || f[0] != "Contact:" {
+			continue
+		}
+		_, uri, ok := strings.Cut(f[1], "/")
+		if !ok || strings.HasPrefix(f[1], "<") {
+			continue
+		}
+		// sip:user@host:port;params, sips:..., host may be [IPv6]
+		_, rest, ok := strings.Cut(uri, ":")
+		if !ok {
+			continue
+		}
+		if _, after, found := strings.Cut(rest, "@"); found {
+			rest = after
+		}
+		rest, _, _ = strings.Cut(rest, ";")
+		host := rest
+		if strings.HasPrefix(host, "[") {
+			if end := strings.Index(host, "]"); end > 0 {
+				host = host[1:end]
+			}
+		} else if h, _, found := strings.Cut(host, ":"); found {
+			host = h
+		}
+		if a, err := netip.ParseAddr(host); err == nil {
+			out = append(out, a.Unmap().WithZone(""))
+		}
 	}
 	return out
 }

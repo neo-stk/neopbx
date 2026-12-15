@@ -79,6 +79,7 @@ type Service struct {
 
 	notifier   atomic.Pointer[notifierBox]
 	sipWatcher atomic.Pointer[func() bool]
+	sipBlocker atomic.Pointer[SIPBlocker]
 
 	feedMu sync.Mutex
 	// listMu orders the readings of the list (Load) and the blocks added
@@ -133,6 +134,18 @@ func (s *Service) SIPWatching() (configured, connected bool) {
 		return false, false
 	}
 	return true, (*f)()
+}
+
+// SetSIPBlocker gives the service the firewall set's keeper, for the
+// status (SIPBlockStatus).
+func (s *Service) SetSIPBlocker(b *SIPBlocker) { s.sipBlocker.Store(b) }
+
+// SIPBlockStatus says how blocked SIP addresses are kept out now.
+func (s *Service) SIPBlockStatus() SIPBlockStatus {
+	if b := s.sipBlocker.Load(); b != nil {
+		return b.Status()
+	}
+	return SIPBlockStatus{Mode: SIPBlockACL, Reason: FirewallOff}
 }
 
 // OnChange runs fn after every change of the list: the link to Asterisk
