@@ -6607,10 +6607,10 @@
       "tray_call": "Ring {name}",
       "tray_call_from": "Ring fra {system}",
       "tray_keep_running": "Fortsett",
-      "update_install": "Installer versjon {version}",
-      "update_failed": "Versjon {version} kunne ikke installeres. NeoPBX kjører videre som før.",
-      "update_not_writable": "NeoPBX kan ikke erstatte seg selv i mappen sin. Flytt AppImage-filen til en mappe du kan endre, for å få oppdateringer.",
       "update_by_admin": "Versjon {version} er ute. Administratoren din installerer den på denne datamaskinen.",
+      "update_failed": "Versjon {version} kunne ikke installeres. NeoPBX kjører videre som før.",
+      "update_install": "Installer versjon {version}",
+      "update_not_writable": "NeoPBX kan ikke erstatte seg selv i mappen sin. Flytt AppImage-filen til en mappe du kan endre, for å få oppdateringer.",
       "update_others_open": "Noen andre på denne datamaskinen har NeoPBX åpen. Installer oppdateringen når de har lukket den.",
       "voicemail_mic_denied": "NeoPBX trenger mikrofonen for å spille inn en hilsen. Tillat mikrofonen for NeoPBX i datamaskinens innstillinger, og prøv igjen."
     },

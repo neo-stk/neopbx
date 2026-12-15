@@ -6607,10 +6607,10 @@
       "tray_call": "Gọi {name}",
       "tray_call_from": "Gọi từ {system}",
       "tray_keep_running": "Tiếp tục chạy",
-      "update_install": "Cài đặt phiên bản {version}",
-      "update_failed": "Không thể cài phiên bản {version}. NeoPBX vẫn chạy như trước.",
-      "update_not_writable": "NeoPBX không thể tự thay thế trong thư mục của nó. Để nhận bản cập nhật, hãy chuyển AppImage sang thư mục bạn có thể thay đổi.",
       "update_by_admin": "Đã có phiên bản {version}. Quản trị viên của bạn cài nó trên máy tính này.",
+      "update_failed": "Không thể cài phiên bản {version}. NeoPBX vẫn chạy như trước.",
+      "update_install": "Cài đặt phiên bản {version}",
+      "update_not_writable": "NeoPBX không thể tự thay thế trong thư mục của nó. Để nhận bản cập nhật, hãy chuyển AppImage sang thư mục bạn có thể thay đổi.",
       "update_others_open": "Một người khác đang mở NeoPBX trên máy tính này. Hãy cài bản cập nhật sau khi họ đóng nó.",
       "voicemail_mic_denied": "NeoPBX cần micrô để ghi lời chào. Cho phép micrô cho NeoPBX trong cài đặt của máy tính, rồi thử lại."
     },

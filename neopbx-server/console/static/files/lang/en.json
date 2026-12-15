@@ -6607,10 +6607,10 @@
       "tray_call": "Call {name}",
       "tray_call_from": "Call from {system}",
       "tray_keep_running": "Keep running",
-      "update_install": "Install version {version}",
-      "update_failed": "Version {version} could not be installed. NeoPBX keeps running as it is.",
-      "update_not_writable": "NeoPBX can't replace itself in its folder. To get updates, move the AppImage to a folder you can change.",
       "update_by_admin": "Version {version} is out. Your administrator installs it on this computer.",
+      "update_failed": "Version {version} could not be installed. NeoPBX keeps running as it is.",
+      "update_install": "Install version {version}",
+      "update_not_writable": "NeoPBX can't replace itself in its folder. To get updates, move the AppImage to a folder you can change.",
       "update_others_open": "Someone else on this computer has NeoPBX open. Install the update once they have closed it.",
       "voicemail_mic_denied": "NeoPBX needs the microphone to record a greeting. Allow the microphone for NeoPBX in the computer's settings, then try again."
     },

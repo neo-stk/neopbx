@@ -6607,10 +6607,10 @@
       "tray_call": "Apelează {name}",
       "tray_call_from": "Apelează din {system}",
       "tray_keep_running": "Rămâi activ",
-      "update_install": "Instalează versiunea {version}",
-      "update_failed": "Versiunea {version} nu a putut fi instalată. NeoPBX funcționează în continuare ca până acum.",
-      "update_not_writable": "NeoPBX nu se poate înlocui în propriul folder. Pentru actualizări, mută AppImage-ul într-un folder pe care îl poți modifica.",
       "update_by_admin": "A apărut versiunea {version}. Pe acest computer o instalează administratorul.",
+      "update_failed": "Versiunea {version} nu a putut fi instalată. NeoPBX funcționează în continuare ca până acum.",
+      "update_install": "Instalează versiunea {version}",
+      "update_not_writable": "NeoPBX nu se poate înlocui în propriul folder. Pentru actualizări, mută AppImage-ul într-un folder pe care îl poți modifica.",
       "update_others_open": "Altcineva are NeoPBX deschis pe acest computer. Instalează actualizarea după ce l-a închis.",
       "voicemail_mic_denied": "NeoPBX are nevoie de microfon pentru a înregistra un mesaj de întâmpinare. Permite microfonul pentru NeoPBX în setările computerului, apoi încearcă din nou."
     },

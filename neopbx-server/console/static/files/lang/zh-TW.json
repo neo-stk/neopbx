@@ -6607,10 +6607,10 @@
       "tray_call": "撥打 {name}",
       "tray_call_from": "透過 {system} 撥打",
       "tray_keep_running": "繼續執行",
-      "update_install": "安裝版本 {version}",
-      "update_failed": "無法安裝版本 {version}。NeoPBX 會照常運作。",
-      "update_not_writable": "NeoPBX 無法在其資料夾中取代自身。若要取得更新，請將 AppImage 移到你可以修改的資料夾。",
       "update_by_admin": "版本 {version} 已推出。此電腦上由管理員安裝。",
+      "update_failed": "無法安裝版本 {version}。NeoPBX 會照常運作。",
+      "update_install": "安裝版本 {version}",
+      "update_not_writable": "NeoPBX 無法在其資料夾中取代自身。若要取得更新，請將 AppImage 移到你可以修改的資料夾。",
       "update_others_open": "此電腦上有其他人開啟了 NeoPBX。請在對方關閉後再安裝更新。",
       "voicemail_mic_denied": "NeoPBX 需要麥克風來錄製問候語。請在電腦設定中允許 NeoPBX 使用麥克風，然後再試一次。"
     },

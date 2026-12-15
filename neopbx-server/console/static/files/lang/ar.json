@@ -6607,10 +6607,10 @@
       "tray_call": "الاتصال بـ {name}",
       "tray_call_from": "الاتصال عبر {system}",
       "tray_keep_running": "مواصلة العمل",
-      "update_install": "تثبيت الإصدار {version}",
-      "update_failed": "تعذّر تثبيت الإصدار {version}. يستمر NeoPBX في العمل كما هو.",
-      "update_not_writable": "لا يستطيع NeoPBX استبدال نفسه في مجلده. لتلقي التحديثات، انقل ملف AppImage إلى مجلد يمكنك تعديله.",
       "update_by_admin": "صدر الإصدار {version}. يثبّته المسؤول على هذا الكمبيوتر.",
+      "update_failed": "تعذّر تثبيت الإصدار {version}. يستمر NeoPBX في العمل كما هو.",
+      "update_install": "تثبيت الإصدار {version}",
+      "update_not_writable": "لا يستطيع NeoPBX استبدال نفسه في مجلده. لتلقي التحديثات، انقل ملف AppImage إلى مجلد يمكنك تعديله.",
       "update_others_open": "هناك شخص آخر فتح NeoPBX على هذا الكمبيوتر. ثبّت التحديث بعد أن يغلقه.",
       "voicemail_mic_denied": "يحتاج NeoPBX إلى الميكروفون لتسجيل رسالة ترحيب. اسمح باستخدام الميكروفون لـ NeoPBX في إعدادات الكمبيوتر، ثم حاول مرة أخرى."
     },
