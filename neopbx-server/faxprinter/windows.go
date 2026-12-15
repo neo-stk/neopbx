@@ -126,20 +126,25 @@ func PSQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + 
 
 var sidRE = regexp.MustCompile(`^S-1-[0-9-]+$`)
 
-// PrinterSDDL is Windows' default security descriptor of a printer with
-// Everyone (WD) replaced by the account: only it, the system and the
-// administrators (who manage printers) may print to it. The account may
-// also delete it (SD), so turning the printer off, signing out and
-// uninstalling take it out without an administrator; it may not change it.
+// PrinterSDDL is the security descriptor of the account's printer (P146):
+// only the account may print to it (SW, PRINTER_ACCESS_USE), and it may
+// manage every document on it (an inheriting ACE for documents with
+// RP, JOB_ACCESS_ADMINISTER), so the program can take out a print that is
+// not its own. The system and the administrators keep managing and
+// removing the printer (LC, SD, WD, WO) and its documents, without the
+// right to print. The account may also delete the printer (SD), so turning
+// the printer off, signing out and uninstalling take it out without an
+// administrator; it may not change it. App containers of the account (AC)
+// print with it, as Windows' default descriptor lets them.
 func PrinterSDDL(sid string) (string, error) {
 	if !sidRE.MatchString(sid) {
 		return "", errors.New("faxprinter: not a security identifier")
 	}
 	return "O:BAG:SYD:" +
-		"(A;;LCSWSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)" +
-		"(A;;LCSWSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)" +
+		"(A;;LCSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)" +
+		"(A;;LCSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)" +
 		"(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)" +
-		"(A;;SWRCSD;;;" + sid + ")(A;CIIO;GX;;;" + sid + ")" +
+		"(A;;SWRCSD;;;" + sid + ")(A;CIIO;GX;;;" + sid + ")(A;OIIO;RPWPSDRC;;;" + sid + ")" +
 		"(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)", nil
 }
 

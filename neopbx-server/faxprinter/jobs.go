@@ -35,7 +35,7 @@ type Event struct {
 	ID     string    `json:"id,omitempty"`
 	Replay bool      `json:"replay,omitempty"`
 	Jobs   []jobView `json:"jobs"`
-	// For "refused": why (unreadable, too_many_pages, full) and the document's name
+	// For "refused": why (unreadable, too_many_pages, full, foreign) and the document's name
 	Reason string `json:"reason,omitempty"`
 	Name   string `json:"name,omitempty"`
 	Max    int    `json:"max,omitempty"`
@@ -463,6 +463,16 @@ func (j *Jobs) emit(e Event) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.notify(e)
+}
+
+// Removed tells the app, once for each, that a print of another account
+// was taken out of the account's queue (P146, "foreign").
+func (j *Jobs) Removed(n int) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	for range n {
+		j.notify(Event{Type: "refused", Reason: "foreign"})
+	}
 }
 
 func (j *Jobs) notify(e Event) {

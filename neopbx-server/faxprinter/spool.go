@@ -146,6 +146,9 @@ type SpoolQueue interface {
 	// the queue or is marked printed. A job the spooler restarts does not
 	// keep its file open while it writes, so the file alone does not say.
 	Printed(id uint32) (bool, error)
+	// Removed is how many prints of another account the queue took out
+	// since it was last asked (P146): they are never the account's printouts.
+	Removed() int
 }
 
 // spoolSettled is how long a released job's file must stay the same to be
@@ -235,6 +238,12 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		case <-stop:
 			return
 		case <-t.C:
+		}
+		if gate {
+			if n := s.Queue.Removed(); n > 0 {
+				s.log("spool: %d prints of another account removed", n)
+				s.Jobs.Removed(n)
+			}
 		}
 		if fi, err := os.Stat(s.File); err == nil {
 			if fi.Size() != lastSize || !fi.ModTime().Equal(lastMod) {
@@ -329,10 +338,15 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		submitted = entries[waiting[0]]
 		_ = os.MkdirAll(folder, 0o700)
 		if err := s.Queue.Release(waiting[0]); err != nil {
-			s.log("spool: job %d: %v", waiting[0], err)
+			// Said once while it lasts: a print of another account can wait a long time
+			if msg := err.Error(); msg != lastErr {
+				lastErr = msg
+				s.log("spool: job %d: %v", waiting[0], err)
+			}
 			_ = os.Remove(folder)
 			continue
 		}
+		lastErr = ""
 		released, releasedAt = waiting[0], time.Now()
 		s.log("spool: released job %d of %d waiting", released, len(waiting))
 	}

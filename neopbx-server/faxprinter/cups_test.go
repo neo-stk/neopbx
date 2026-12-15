@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -371,9 +372,20 @@ func TestTheWindowsScriptsParse(t *testing.T) {
 
 func TestOnlyTheAccountMayPrintToItsWindowsPrinter(t *testing.T) {
 	sddl, err := PrinterSDDL("S-1-5-21-1-2-3-1001")
-	// The account prints and may delete its printer (SD), nothing more; nobody else prints
-	if err != nil || !strings.Contains(sddl, "(A;;SWRCSD;;;S-1-5-21-1-2-3-1001)") || strings.Contains(sddl, ";;;WD)") {
+	// The account prints and may delete its printer (SD), nothing more; nobody else prints (P146): the
+	// system and the administrators manage the printer without the print right (SW)
+	if err != nil || !strings.Contains(sddl, "(A;;SWRCSD;;;S-1-5-21-1-2-3-1001)") || strings.Contains(sddl, ";;;WD)") ||
+		!strings.Contains(sddl, "(A;;LCSDRCWDWO;;;SY)") || !strings.Contains(sddl, "(A;;LCSDRCWDWO;;;BA)") {
 		t.Fatalf("%s %v", sddl, err)
+	}
+	for _, ace := range regexp.MustCompile(`\(A;([A-Z]*);([A-Z]*);;;([A-Z]+|S-[0-9-]+)\)`).FindAllStringSubmatch(sddl, -1) {
+		if ace[1] == "" && strings.Contains(ace[2], "SW") && ace[3] != "S-1-5-21-1-2-3-1001" && ace[3] != "AC" {
+			t.Fatalf("%s may print: %s", ace[3], sddl)
+		}
+	}
+	// The account manages the documents on its printer, so the program can take out another's print
+	if !strings.Contains(sddl, "(A;OIIO;RPWPSDRC;;;S-1-5-21-1-2-3-1001)") {
+		t.Fatalf("the account may not manage the documents: %s", sddl)
 	}
 	if _, err := PrinterSDDL("S-1-5-21; rm"); err == nil {
 		t.Error("a bad identifier")
@@ -722,6 +734,16 @@ type fakeSpooler struct {
 	printed map[uint32]bool
 	// holds counts the calls that hold the queue
 	holds int
+	// removed is how many prints of another account the queue took out
+	removed int
+}
+
+func (f *fakeSpooler) Removed() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := f.removed
+	f.removed = 0
+	return n
 }
 
 func (f *fakeSpooler) Printed(id uint32) (bool, error) {

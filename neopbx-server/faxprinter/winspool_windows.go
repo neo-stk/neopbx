@@ -31,27 +31,6 @@ const (
 	accessDelete     = 0x10000
 )
 
-// The commands of SetJob without a structure.
-const (
-	jobControlPause   = 1
-	jobControlResume  = 2
-	jobControlRestart = 4
-	jobControlDelete  = 5
-)
-
-// The job states the queue needs.
-const (
-	jobStatusPaused   = 0x1
-	jobStatusError    = 0x2
-	jobStatusDeleting = 0x4
-	jobStatusPrinting = 0x10
-	jobStatusPrinted  = 0x80
-	jobStatusDeleted  = 0x100
-	jobStatusComplete = 0x1000
-	// done is a job that will not print again
-	jobDone = jobStatusDeleting | jobStatusPrinted | jobStatusDeleted | jobStatusComplete
-)
-
 type printerDefaults struct {
 	Datatype      *uint16
 	DevMode       uintptr
@@ -83,20 +62,6 @@ type jobInfo2 struct {
 	Submitted          windows.Systemtime
 	Time               uint32
 	PagesPrinted       uint32
-}
-
-// SpoolJob is a job in a printer's queue.
-type SpoolJob struct {
-	Submitted time.Time `json:"-"`
-	ID        uint32    `json:"id"`
-	Document  string    `json:"document"`
-	User      string    `json:"user"`
-	Status    uint32    `json:"status"`
-	StartTime uint32    `json:"start"`
-	UntilTime uint32    `json:"until"`
-	Position  uint32    `json:"position"`
-	Pages     uint32    `json:"pages"`
-	Size      uint32    `json:"size"`
 }
 
 // spoolPrinter is an open printer handle.
@@ -224,14 +189,19 @@ func deletePrinter(name, account string) error {
 // while the program is not running finds no spool folder, waits in the
 // spooler with an error, and is restarted once the program runs.
 func WindowsQueue(printer func() string) SpoolQueue {
-	return &winQueue{printer: printer, restarted: map[uint32]time.Time{}}
+	return &winQueue{printer: printer, restarted: map[uint32]time.Time{},
+		foreign: foreignJobs{denied: func(err error) bool { return errors.Is(err, windows.ERROR_ACCESS_DENIED) }}}
 }
 
 type winQueue struct {
 	printer   func() string
 	restarted map[uint32]time.Time
+	// foreign are jobs of another account (P146), blocked while one of them waits
+	foreign foreignJobs
+	blocked bool
 }
 
+// jobs are the account's own jobs in the queue, in the order they print.
 func (q *winQueue) jobs() (*spoolPrinter, []SpoolJob, error) {
 	p, err := openSpoolPrinter(q.printer(), printerAccessUse)
 	if err != nil {
@@ -242,9 +212,12 @@ func (q *winQueue) jobs() (*spoolPrinter, []SpoolJob, error) {
 		p.Close()
 		return nil, nil, err
 	}
+	jobs, q.blocked = q.foreign.own(jobs)
 	sort.Slice(jobs, func(a, b int) bool { return jobs[a].Position < jobs[b].Position })
 	return p, jobs, nil
 }
+
+func (q *winQueue) Removed() int { return q.foreign.takeRemoved() }
 
 func (q *winQueue) Snapshot() (map[uint32]time.Time, error) {
 	printer, jobs, err := q.jobs()
@@ -273,7 +246,7 @@ func (q *winQueue) HoldAll() error {
 		if j.Status&(jobStatusPaused|jobDone) != 0 {
 			continue
 		}
-		if err := p.ControlJob(j.ID, jobControlPause); err != nil {
+		if err := q.foreign.pause(p, j.ID); err != nil {
 			return err
 		}
 	}
@@ -294,7 +267,7 @@ func (q *winQueue) Hold(except uint32) error {
 		if j.ID == except || writing || j.Status&(jobStatusPaused|jobDone) != 0 {
 			continue
 		}
-		if err := p.ControlJob(j.ID, jobControlPause); err != nil {
+		if err := q.foreign.pause(p, j.ID); err != nil {
 			return err
 		}
 	}
@@ -333,6 +306,10 @@ func (q *winQueue) Release(id uint32) error {
 		return err
 	}
 	defer p.Close()
+	// Nothing prints into the account's file while another's print could follow it there
+	if q.blocked {
+		return errAnotherAccountsPrint
+	}
 	if err := p.ControlJob(id, jobControlResume); err != nil {
 		return err
 	}
