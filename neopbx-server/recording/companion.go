@@ -180,6 +180,17 @@ func partyKey(c *engine.Call) string {
 func (r *recorder) facts(c *engine.Call) Facts {
 	rec := c.Record()
 	f := Facts{Direction: string(rec.Direction), Emergency: rec.Emergency, TrunkID: rec.TrunkID, DepartmentID: rec.DepartmentID}
+	if rec.Direction == engine.DirectionEmergency && !rec.Emergency {
+		// An emergency call the emergency service left while people stay
+		// on it is an ordinary call again (P138b): outbound when someone
+		// outside is on it, internal otherwise
+		f.Direction = string(engine.DirectionInternal)
+		for _, l := range c.Parties() {
+			if !l.Gone && l.Trunk != "" {
+				f.Direction = string(engine.DirectionOutbound)
+			}
+		}
+	}
 	if r.svc.queuesOf != nil {
 		f.QueueIDs = r.svc.queuesOf(rec)
 	}
@@ -542,6 +553,7 @@ func (r *recorder) startSpan(c *engine.Call) {
 			m.Extensions = append(m.Extensions, l.Device.ExtensionID)
 		}
 	}
+	r.svc.saveStart(&m)
 	r.svc.enqueue(m)
 	r.svc.publish(c, "recording.started", sp.id)
 }
@@ -904,6 +916,8 @@ func (r *recorder) endSpan(c *engine.Call, result string) {
 		e.LimitMS = max(1, now.Sub(first).Milliseconds())
 	}
 	c.UpdateSpan(sp.segment, func(s *engine.Segment) { s.EndedAt, s.Result = now, result })
+	// The cut reaches the row before anything else runs (P138b)
+	r.svc.saveEnd(&e)
 	r.svc.enqueue(e)
 	r.svc.publish(c, "recording.stopped", sp.id)
 }

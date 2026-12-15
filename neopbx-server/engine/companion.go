@@ -208,13 +208,19 @@ const maxGuardRounds = 3
 // up the loop meanwhile; after maxGuardRounds the change is refused.
 // The calls whose guards ended their recordings for a change that did not
 // happen look at their parties again.
-func (e *Engine) guarded(op func() error, report func(error)) {
-	e.guardRound(op, report, 0, nil)
+//
+// The wait belongs to the request (P138b): once ctx ends, no round runs
+// any more, nothing is carried out and report gets ctx's error.
+func (e *Engine) guarded(ctx context.Context, op func() error, report func(error)) {
+	e.guardRound(ctx, op, report, 0, nil)
 }
 
-func (e *Engine) guardRound(op func() error, report func(error), round int, asked []*Call) {
+func (e *Engine) guardRound(ctx context.Context, op func() error, report func(error), round int, asked []*Call) {
 	e.guardAgain, e.guardWaits = round > 0, nil
-	err := op()
+	var err error
+	if err = ctx.Err(); err == nil {
+		err = op()
+	}
 	waits := e.guardWaits
 	e.guardAgain, e.guardWaits = false, nil
 	for _, c := range waits {
@@ -224,7 +230,7 @@ func (e *Engine) guardRound(op func() error, report func(error), round int, aske
 	}
 	if errors.Is(err, errStopPending) {
 		if round < maxGuardRounds {
-			e.afterStops(waits, func() { e.guardRound(op, report, round+1, asked) })
+			e.afterStops(waits, func() { e.guardRound(ctx, op, report, round+1, asked) })
 			return
 		}
 		err = ErrRecordingNotStopped
