@@ -54,6 +54,10 @@ started() { docker inspect -f '{{.State.StartedAt}}' "$1"; }
 restarts() { docker inspect -f '{{.RestartCount}}' "$1"; }
 health() { docker inspect -f '{{.State.Health.Status}}' "$1" 2>/dev/null || echo missing; }
 ast() { docker exec "$ASTERISK" asterisk -rx "$1"; }
+# moh_files: how many files Asterisk lists in the default music on hold
+# class
+moh_files() { ast "moh show files" | awk '/^Class: /{c=($2=="default")} c && /File:/{n++} END{print n+0}'; }
+moh_listed() { [ "$(moh_files)" -gt 0 ]; }
 
 # wait_for WHAT SECONDS COMMAND...: until the command succeeds
 wait_for() {
@@ -128,6 +132,10 @@ step "folders, owners and modes"
 # Asterisk reads the default music on hold class the server set up (#79)
 docker exec "$ASTERISK" sh -c 'ls -L /var/lib/neopbx/media/moh/default/ | grep -q "\.ulaw$"' || fail "Asterisk sees no music on hold file"
 grep -q 'No music on hold classes configured' <<<"$(docker logs "$ASTERISK" 2>&1)" && fail "Asterisk has no music on hold class"
+[ "$(moh_files)" -gt 0 ] || fail "Asterisk lists no file of the default music on hold: $(ast 'moh show files')"
+music=$(docker exec "$SERVER" readlink -f /var/lib/neopbx/media/moh/default)
+[ "$(docker exec "$SERVER" stat -c '%u:%g %a' "$music")" = "5061:5060 2750" ] ||
+	fail "the music folder is $(docker exec "$SERVER" stat -c '%u:%g %a' "$music")"
 [ "$(mode $DIR/data/asterisk/etc/asterisk.conf)" = "5061:5060 640" ] || fail "asterisk.conf is $(mode $DIR/data/asterisk/etc/asterisk.conf)"
 [ "$(mode $DIR/data/asterisk/etc/custom)" = "5061:5060 2750" ] || fail "custom/ is $(mode $DIR/data/asterisk/etc/custom)"
 [ "$(mode $DIR/data/neopbx/first-owner-password)" = "5061:5061 600" ] || fail "the password file is $(mode $DIR/data/neopbx/first-owner-password)"
@@ -179,6 +187,11 @@ ast "pjsip show transports" | grep 'transport-tls' >/dev/null || fail "Asterisk 
 pass "HTTPS on 443 and the redirect on 80; Asterisk's TLS transport with the certificate the server wrote"
 
 step "update with a new server image: the server is recreated, Asterisk keeps running"
+# A music folder as a sound pack unpacked before #359 left it: the server's
+# own group, mode 750. Asterisk cannot list it and plays no music (#1885)
+docker exec -u 0 "$SERVER" sh -c "chgrp -R 5061 '$music' && chmod 750 '$music'"
+ast "moh reload" >/dev/null
+[ "$(moh_files)" = 0 ] || fail "Asterisk still lists music it cannot read: $(ast 'moh show files')"
 keep_logs
 server_before=$(cid $SERVER)
 asterisk_before=$(cid $ASTERISK)
@@ -192,6 +205,12 @@ bash "$manager" update --images-from "$work/update1" 2>&1 | tee "$work/update1.o
 grep -q "Asterisk's image is unchanged" "$work/update1.out" || fail "the update does not say Asterisk stays"
 wait_for "the link after the server's update" 60 connected
 pass "the server runs its new image, Asterisk ran on"
+# The server's start gave the folder Asterisk's group back and had Asterisk
+# load the music again
+[ "$(docker exec "$SERVER" stat -c '%u:%g %a' "$music")" = "5061:5060 2750" ] ||
+	fail "the music folder after the start is $(docker exec "$SERVER" stat -c '%u:%g %a' "$music")"
+wait_for "the music on hold back in Asterisk" 30 moh_listed
+pass "a music folder Asterisk could not read is put right by the server's next start"
 
 step "update with a new Asterisk image while no call is up: Asterisk is recreated"
 keep_logs
