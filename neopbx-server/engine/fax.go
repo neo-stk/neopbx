@@ -727,7 +727,6 @@ func (a *faxSend) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		return
 	}
 	a.leg = nil
-	c.trunk, c.trunkDept = "", ""
 	if failover(leg.Cause, leg.DialStatus) {
 		c.e.noteTrunkFailure(leg.Trunk, fmt.Sprintf("cause_%d", leg.Cause))
 		a.tryNext(c)

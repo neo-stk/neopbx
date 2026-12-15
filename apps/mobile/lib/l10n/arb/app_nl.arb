@@ -490,6 +490,7 @@
   "desktopFaxSettingsTitle": "Faxprinter",
   "desktopFaxSetup": "Printer instellen",
   "desktopFaxStateBusy": "Printer wordt ingesteld",
+  "desktopFaxStateMove": "{name} werkt zoals voorheen. Een beheerder stelt hem nog één keer in om een update af te ronden.",
   "desktopFaxStateNeedsAdmin": "Je account mag geen printers toevoegen. Een beheerder kan het één keer toestaan.",
   "desktopFaxStateNoSpooler": "Deze computer heeft geen afdruksysteem. Installeer CUPS om de faxprinter te gebruiken.",
   "desktopFaxStatePolicyOff": "Je beheerder heeft de faxprinter uitgeschakeld.",

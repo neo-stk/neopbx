@@ -2430,6 +2430,15 @@
   "@desktopFaxStateBusy": {
     "description": "Product key mobile.desktop.fax_state_busy"
   },
+  "desktopFaxStateMove": "{name} works as before. An administrator sets it up once more to finish an update.",
+  "@desktopFaxStateMove": {
+    "description": "Product key mobile.desktop.fax_state_move",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "desktopFaxStateNeedsAdmin": "Your account may not add printers. An administrator can allow it once.",
   "@desktopFaxStateNeedsAdmin": {
     "description": "Product key mobile.desktop.fax_state_needs_admin"

@@ -1664,6 +1664,11 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopFaxStateBusy => 'Tulostinta otetaan käyttöön';
 
   @override
+  String desktopFaxStateMove(String name) {
+    return '$name toimii kuten ennenkin. Järjestelmänvalvoja määrittää sen vielä kerran päivityksen viimeistelemiseksi.';
+  }
+
+  @override
   String get desktopFaxStateNeedsAdmin => 'Tilisi ei saa lisätä tulostimia. Ylläpitäjä voi sallia sen kerran.';
 
   @override

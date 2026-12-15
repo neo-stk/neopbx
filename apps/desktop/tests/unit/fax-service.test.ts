@@ -41,6 +41,26 @@ function fixture() {
 	return { state, pages, deps, service, apply };
 }
 
+it('brings up the active system on a printer wake without opening the sender', async () => {
+	const { state, service, deps } = fixture();
+	state.signedIn = true;
+	await service.woken();
+	expect(deps.bringUp).toHaveBeenCalledWith('office');
+	expect(deps.toPage).not.toHaveBeenCalled();
+});
+
+it('asks at quit only about pages that would be lost with the app', async () => {
+	const { state, service } = fixture();
+	state.running = true;
+	await service.handoff.changed([page('held')]);
+	const quit = vi.spyOn(PrinterLink.prototype, 'quit').mockResolvedValue({ listed: 1, pending: 0 });
+	const ask = vi.fn().mockResolvedValue(false);
+	vi.spyOn(PrinterLink.prototype, 'background', 'get').mockReturnValue(true);
+	expect(await service.confirmQuit(ask)).toBe(true);
+	expect(quit).not.toHaveBeenCalled();
+	expect(ask).not.toHaveBeenCalled();
+});
+
 it.each([false, true])('keeps the signed-out queue offline and removes it on switch-off (held page: %s)', async (held) => {
 	const { state, pages, service, apply, deps } = fixture();
 	if (held) {
@@ -292,6 +312,39 @@ it('asks about listed and converting jobs from the paused program and resumes on
 	expect(apply).toHaveBeenCalledExactlyOnceWith(true, false);
 });
 
+// #1652: a printer program of another version (no quit route, 404) or one that does not answer
+// leaves the count unknown: the app asks with that, and the person can quit or go back
+it.each([
+	['another version', 'Could not pause the printer: HTTP 404'],
+	['no answer', 'fetch failed']
+])('asks with an unknown count when the program cannot pause (%s)', async (_name, message) => {
+	const { state, service } = fixture();
+	state.signedIn = true;
+	await service.refresh();
+	const actions: string[] = [];
+	service['link'].quit = async (action) => {
+		actions.push(action);
+		if (action === 'pause') throw new Error(message);
+		return { listed: 0, pending: 0 };
+	};
+	const ask = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+	expect(await service.confirmQuit(ask)).toBe(false);
+	expect(ask).toHaveBeenLastCalledWith(null);
+	expect(await service.confirmQuit(ask)).toBe(true);
+	expect(ask).toHaveBeenLastCalledWith(null);
+	expect(actions.filter((a) => a === 'discard')).toEqual([]);
+});
+
+it('quits without asking when a program of the same version says nothing waits', async () => {
+	const { state, service } = fixture();
+	state.signedIn = true;
+	await service.refresh();
+	service['link'].quit = async () => ({ listed: 0, pending: 0 });
+	const ask = vi.fn();
+	expect(await service.confirmQuit(ask)).toBe(true);
+	expect(ask).not.toHaveBeenCalled();
+});
+
 it('stays not ready after Go back until the program acknowledges resume', async () => {
 	vi.useFakeTimers();
 	const { state, service } = fixture();
@@ -386,12 +439,12 @@ it('says once, ever, that an administrator finishes moving the Windows printer f
 	vi.restoreAllMocks();
 	shown = true;
 	const first = await run();
-	expect(first.service.printerStatus()).toEqual({ state: 'ready', name: 'NeoPBX Fax', move: true });
+	expect(first.service.printerStatus()).toEqual({ state: 'ready', name: 'NeoPBX Fax', background: false, move: true });
 	expect(first.notify.mock.calls.map((c) => c[1])).toEqual(['desktop.fax_state_move']);
 	// The next start: only Settings says it
 	vi.restoreAllMocks();
 	const next = await run();
-	expect(next.service.printerStatus()).toEqual({ state: 'ready', name: 'NeoPBX Fax', move: true });
+	expect(next.service.printerStatus()).toEqual({ state: 'ready', name: 'NeoPBX Fax', background: false, move: true });
 	expect(next.notify).not.toHaveBeenCalled();
 });
 
@@ -444,4 +497,11 @@ it('looks once more for every call made while a look runs, keeping a removal as 
 	expect(apply).toHaveBeenCalledTimes(2);
 	expect(apply).toHaveBeenLastCalledWith(false, true, false);
 	expect(service.printerStatus().state).toBe('off');
+});
+
+it('hands the wake from the printer at sign-in to the handoff, so the print that opened the app opens its sender', async () => {
+	const { service } = fixture();
+	const woken = vi.spyOn(service.handoff, 'woken');
+	await service.woken();
+	expect(woken).toHaveBeenCalledOnce();
 });

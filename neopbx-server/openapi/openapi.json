@@ -69154,7 +69154,8 @@
           "safety_backup_id",
           "error_code",
           "error",
-          "uploads"
+          "uploads",
+          "speech"
         ],
         "additionalProperties": false,
         "properties": {
@@ -69167,7 +69168,7 @@
           },
           "step": {
             "type": "string",
-            "description": "What runs: database, upload, retention, check, safety_backup, prepare."
+            "description": "What runs: database, upload, retention, check, safety_backup, prepare, and speech while the backup waits for the conversion of recording transcripts (see speech)."
           },
           "started_at": { "type": "string", "format": "date-time" },
           "finished_at": { "type": ["string", "null"], "format": "date-time" },
@@ -69191,6 +69192,16 @@
                 "error": { "type": ["string", "null"] }
               }
             }
+          },
+          "speech": {
+            "type": ["object", "null"],
+            "description": "How far the conversion of recording transcripts got that the backup waits for before it copies the database; null when it did not wait. A stalled conversion fails the backup with backup_speech_stalled, a failed or stopped one with backup_speech_failed; the database is not copied then.",
+            "required": ["done", "total"],
+            "properties": {
+              "done": {"type": "integer"},
+              "total": {"type": "integer"}
+            },
+            "additionalProperties": false
           }
         }
       },
@@ -69235,7 +69246,12 @@
                   "restart_pending",
                   "restored_env_file",
                   "requested_by",
-                  "backup_product_version"
+                  "backup_product_version",
+                  "outcome",
+                  "error_code",
+                  "error",
+                  "skipped_postgres_lines",
+                  "adjusted_postgres_sequences"
                 ],
                 "additionalProperties": false,
                 "properties": {
@@ -69253,7 +69269,30 @@
                     "description": "Where the backup's settings file was put; it is never swapped in."
                   },
                   "requested_by": { "type": "string" },
-                  "backup_product_version": { "type": "string" }
+                  "backup_product_version": { "type": "string" },
+                  "outcome": {
+                    "type": "string",
+                    "enum": ["pending", "restored", "rolled_back", "stopped"],
+                    "description": "pending while the restore waits for the restart; restored; for a restore the start could not swap in rolled_back (the server runs on its data from before) or stopped (the plan and both sets of files are kept and the server does not start until the cause is fixed). A failed restore after a good one shows here, not the earlier success."
+                  },
+                  "error_code": {
+                    "type": ["string", "null"],
+                    "description": "restore_interrupted, restore_failed, restore_commit_unknown or restore_stopped; null when it went through."
+                  },
+                  "error": {
+                    "type": ["string", "null"],
+                    "description": "Why it did not go through and what to do next, in the request's language; never the backup's data or the database's address."
+                  },
+                  "skipped_postgres_lines": {
+                    "type": "object",
+                    "additionalProperties": {"type": "integer"},
+                    "description": "The lines of a PostgreSQL backup the restore left out, counted by kind; empty otherwise."
+                  },
+                  "adjusted_postgres_sequences": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "The sequences the restore moved past restored IDs."
+                  }
                 }
               }
             ]
@@ -79145,6 +79184,23 @@
           }
         }
       },
+      "CallFlowConfigAgentLogin": {
+        "additionalProperties": false,
+        "description": "The settings of an agent login component.",
+        "properties": {
+          "action": {
+            "enum": [
+              "login",
+              "logout"
+            ]
+          },
+          "queue_id": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
       "CallFlowConfigChatPost": {
         "additionalProperties": false,
         "description": "The settings of a chat post component.",
@@ -79213,7 +79269,7 @@
       },
       "CallFlowConfigEmail": {
         "additionalProperties": false,
-        "description": "The settings of a email component.",
+        "description": "The settings of an email component.",
         "properties": {
           "body": {
             "type": "string"
@@ -79230,7 +79286,7 @@
       },
       "CallFlowConfigExtensionStatus": {
         "additionalProperties": false,
-        "description": "The settings of a extension status component.",
+        "description": "The settings of an extension status component.",
         "properties": {
           "extension_id": {
             "type": "string"
@@ -79311,7 +79367,7 @@
       },
       "CallFlowConfigInput": {
         "additionalProperties": false,
-        "description": "The settings of a input component.",
+        "description": "The settings of an input component.",
         "properties": {
           "digit_timeout_seconds": {
             "maximum": 30,
@@ -79498,7 +79554,7 @@
       },
       "CallFlowConfigOfficeHours": {
         "additionalProperties": false,
-        "description": "The settings of a office hours component.",
+        "description": "The settings of an office hours component.",
         "properties": {
           "schedule_id": {
             "type": "string"
@@ -80258,6 +80314,9 @@
                 "$ref": "#/components/schemas/CallFlowConfigQueueStatus"
               },
               {
+                "$ref": "#/components/schemas/CallFlowConfigAgentLogin"
+              },
+              {
                 "$ref": "#/components/schemas/CallFlowConfigExtensionStatus"
               }
             ],
@@ -80301,6 +80360,7 @@
               "show_caller_as",
               "record_call",
               "queue_status",
+              "agent_login",
               "extension_status"
             ]
           },
@@ -85749,6 +85809,10 @@
           "retryable": {
             "type": "boolean",
             "description": "Whether Send again (POST /api/faxes/{id}/retry) would go through for this request: a sent fax that failed or was cancelled, which the request may send again (whoever may send from its box, and fax.edit in its department), whose sender may still send from the box and has an extension, and whose pages are still there. From the same checks the route runs. Set on the answers of the fax routes; absent elsewhere, such as in events."
+          },
+          "error_text": {
+            "type": "string",
+            "description": "The reason in error as a sentence in the reader's language, as the console and the delivery report show it. Set on the answers of the fax routes for a fax with a reason; absent otherwise."
           }
         },
         "description": "A fax received or sent."

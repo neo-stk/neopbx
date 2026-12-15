@@ -490,6 +490,7 @@
   "desktopFaxSettingsTitle": "Faxová tiskárna",
   "desktopFaxSetup": "Nastavit tiskárnu",
   "desktopFaxStateBusy": "Nastavuje se tiskárna",
+  "desktopFaxStateMove": "{name} funguje jako dřív. Správce ho jednou znovu nastaví, aby dokončil aktualizaci.",
   "desktopFaxStateNeedsAdmin": "Váš účet nesmí přidávat tiskárny. Správce to může jednou povolit.",
   "desktopFaxStateNoSpooler": "Tento počítač nemá tiskový systém. Nainstalujte CUPS, abyste mohli používat faxovou tiskárnu.",
   "desktopFaxStatePolicyOff": "Správce faxovou tiskárnu vypnul.",

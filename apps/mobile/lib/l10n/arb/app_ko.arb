@@ -490,6 +490,7 @@
   "desktopFaxSettingsTitle": "팩스 프린터",
   "desktopFaxSetup": "프린터 설정",
   "desktopFaxStateBusy": "프린터를 설정하는 중",
+  "desktopFaxStateMove": "{name}은(는) 이전처럼 작동합니다. 업데이트를 마치려면 관리자가 한 번 더 설정합니다.",
   "desktopFaxStateNeedsAdmin": "이 계정은 프린터를 추가할 수 없습니다. 관리자가 한 번 허용할 수 있습니다.",
   "desktopFaxStateNoSpooler": "이 컴퓨터에는 인쇄 시스템이 없습니다. 팩스 프린터를 쓰려면 CUPS를 설치하세요.",
   "desktopFaxStatePolicyOff": "관리자가 팩스 프린터를 껐습니다.",

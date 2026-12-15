@@ -33,6 +33,13 @@ describe('quitting while printouts wait', () => {
 		]);
 	});
 
+	it('the printer program could not say how many wait: asked, never taken as none', async () => {
+		const a = asker(0);
+		expect(await quitWithPrintouts(null, tr, a.ask)).toBe(false);
+		expect(a.asked[0]!.message).toBe('desktop.fax_quit_unknown');
+		expect(await quitWithPrintouts(null, tr, asker(1).ask)).toBe(true);
+	});
+
 	it('the person chooses to discard: the app quits', async () => {
 		const a = asker(1);
 		expect(await quitWithPrintouts(1, tr, a.ask)).toBe(true);

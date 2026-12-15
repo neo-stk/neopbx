@@ -490,6 +490,7 @@
   "desktopFaxSettingsTitle": "เครื่องพิมพ์แฟกซ์",
   "desktopFaxSetup": "ตั้งค่าเครื่องพิมพ์",
   "desktopFaxStateBusy": "กำลังตั้งค่าเครื่องพิมพ์",
+  "desktopFaxStateMove": "{name} ทำงานได้เหมือนเดิม ผู้ดูแลระบบจะตั้งค่าอีกครั้งเพื่อให้การอัปเดตเสร็จสมบูรณ์",
   "desktopFaxStateNeedsAdmin": "บัญชีของคุณเพิ่มเครื่องพิมพ์ไม่ได้ ผู้ดูแลระบบอนุญาตได้หนึ่งครั้ง",
   "desktopFaxStateNoSpooler": "คอมพิวเตอร์นี้ไม่มีระบบการพิมพ์ ติดตั้ง CUPS เพื่อใช้เครื่องพิมพ์แฟกซ์",
   "desktopFaxStatePolicyOff": "ผู้ดูแลระบบปิดเครื่องพิมพ์แฟกซ์แล้ว",

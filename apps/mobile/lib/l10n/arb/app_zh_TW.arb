@@ -490,6 +490,7 @@
   "desktopFaxSettingsTitle": "傳真印表機",
   "desktopFaxSetup": "設定印表機",
   "desktopFaxStateBusy": "正在設定印表機",
+  "desktopFaxStateMove": "{name} 照常運作。系統管理員需要再設定一次以完成更新。",
   "desktopFaxStateNeedsAdmin": "你的帳戶不能新增印表機。管理員可以允許一次。",
   "desktopFaxStateNoSpooler": "這台電腦沒有列印系統。請安裝 CUPS 以使用傳真印表機。",
   "desktopFaxStatePolicyOff": "管理員已關閉傳真印表機。",

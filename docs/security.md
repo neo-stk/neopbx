@@ -218,7 +218,7 @@ gives the admission back: it no longer counts and has no longest duration.
 | Limit | Per | What happens |
 |---|---|---|
 | Allowed countries | server, department | an international number of another country is refused before any trunk (`country_refused`, outcome `blocked`). The server's own country is always allowed; an empty list allows all |
-| Outside calls at once | extension | a call beyond it ends with outcome `limited`, after the prompt `error.call_limit` |
+| Outside calls at once | extension | counts calls, not trunk legs: a call that holds two outside legs (an inbound call transferred to an outside number) is one. A call beyond it ends with outcome `limited`, after the prompt `error.call_limit` |
 | Longest outside call | extension | an answered outside call ends after it, the talk segment closes with `max_duration`; internal calls have no limit yet (#406) |
 | Minutes per day to national, mobile and foreign numbers | extension | once spent, the next call of that kind is refused (`limited`) until midnight in the server's time zone |
 

@@ -490,6 +490,7 @@
   "desktopFaxSettingsTitle": "Drukarka faksu",
   "desktopFaxSetup": "Skonfiguruj drukarkę",
   "desktopFaxStateBusy": "Konfigurowanie drukarki",
+  "desktopFaxStateMove": "{name} działa jak wcześniej. Administrator skonfiguruje ją jeszcze raz, aby dokończyć aktualizację.",
   "desktopFaxStateNeedsAdmin": "Twoje konto nie może dodawać drukarek. Administrator może raz na to zezwolić.",
   "desktopFaxStateNoSpooler": "Ten komputer nie ma systemu drukowania. Zainstaluj CUPS, aby używać drukarki faksu.",
   "desktopFaxStatePolicyOff": "Administrator wyłączył drukarkę faksu.",

@@ -490,6 +490,7 @@
   "desktopFaxSettingsTitle": "Faxprinter",
   "desktopFaxSetup": "Opsæt printeren",
   "desktopFaxStateBusy": "Printeren sættes op",
+  "desktopFaxStateMove": "{name} virker som før. En administrator sætter den op én gang til for at gøre en opdatering færdig.",
   "desktopFaxStateNeedsAdmin": "Din konto må ikke tilføje printere. En administrator kan tillade det én gang.",
   "desktopFaxStateNoSpooler": "Denne computer har intet udskriftssystem. Installer CUPS for at bruge faxprinteren.",
   "desktopFaxStatePolicyOff": "Din administrator har slået faxprinteren fra.",

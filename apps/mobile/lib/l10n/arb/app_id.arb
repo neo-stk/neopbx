@@ -490,6 +490,7 @@
   "desktopFaxSettingsTitle": "Printer faks",
   "desktopFaxSetup": "Siapkan printer",
   "desktopFaxStateBusy": "Menyiapkan printer",
+  "desktopFaxStateMove": "{name} berfungsi seperti sebelumnya. Administrator menyiapkannya sekali lagi untuk menyelesaikan pembaruan.",
   "desktopFaxStateNeedsAdmin": "Akun Anda tidak boleh menambahkan printer. Administrator dapat mengizinkannya sekali.",
   "desktopFaxStateNoSpooler": "Komputer ini tidak punya sistem cetak. Pasang CUPS untuk memakai printer faks.",
   "desktopFaxStatePolicyOff": "Administrator Anda mematikan printer faks.",

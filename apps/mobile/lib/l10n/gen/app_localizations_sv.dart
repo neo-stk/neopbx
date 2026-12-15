@@ -1666,6 +1666,11 @@ class AppLocalizationsSv extends AppLocalizations {
   String get desktopFaxStateBusy => 'Konfigurerar skrivaren';
 
   @override
+  String desktopFaxStateMove(String name) {
+    return '$name fungerar som förut. En administratör konfigurerar den en gång till för att slutföra en uppdatering.';
+  }
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'Ditt konto får inte lägga till skrivare. En administratör kan tillåta det en gång.';
 

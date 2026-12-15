@@ -1655,6 +1655,11 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopFaxStateBusy => 'กำลังตั้งค่าเครื่องพิมพ์';
 
   @override
+  String desktopFaxStateMove(String name) {
+    return '$name ทำงานได้เหมือนเดิม ผู้ดูแลระบบจะตั้งค่าอีกครั้งเพื่อให้การอัปเดตเสร็จสมบูรณ์';
+  }
+
+  @override
   String get desktopFaxStateNeedsAdmin => 'บัญชีของคุณเพิ่มเครื่องพิมพ์ไม่ได้ ผู้ดูแลระบบอนุญาตได้หนึ่งครั้ง';
 
   @override

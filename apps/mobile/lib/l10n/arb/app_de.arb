@@ -490,6 +490,7 @@
   "desktopFaxSettingsTitle": "Faxdrucker",
   "desktopFaxSetup": "Drucker einrichten",
   "desktopFaxStateBusy": "Der Drucker wird eingerichtet",
+  "desktopFaxStateMove": "{name} funktioniert wie bisher. Ein Administrator richtet ihn einmal neu ein, um ein Update abzuschließen.",
   "desktopFaxStateNeedsAdmin": "Dein Konto darf keine Drucker hinzufügen. Eine Administratorin oder ein Administrator kann es einmal erlauben.",
   "desktopFaxStateNoSpooler": "Dieser Computer hat kein Drucksystem. Installiere CUPS, um den Faxdrucker zu nutzen.",
   "desktopFaxStatePolicyOff": "Deine Administration hat den Faxdrucker ausgeschaltet.",

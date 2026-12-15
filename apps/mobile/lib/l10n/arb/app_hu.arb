@@ -490,6 +490,7 @@
   "desktopFaxSettingsTitle": "Faxnyomtató",
   "desktopFaxSetup": "Nyomtató beállítása",
   "desktopFaxStateBusy": "A nyomtató beállítása folyamatban",
+  "desktopFaxStateMove": "A(z) {name} a korábbiak szerint működik. Egy frissítés befejezéséhez egy rendszergazda még egyszer beállítja.",
   "desktopFaxStateNeedsAdmin": "A fiókod nem adhat hozzá nyomtatót. Egy rendszergazda egyszer engedélyezheti.",
   "desktopFaxStateNoSpooler": "Ezen a számítógépen nincs nyomtatási rendszer. A faxnyomtatóhoz telepítsd a CUPS-ot.",
   "desktopFaxStatePolicyOff": "A rendszergazda kikapcsolta a faxnyomtatót.",

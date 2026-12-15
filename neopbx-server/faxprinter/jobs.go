@@ -216,6 +216,16 @@ func (j *Jobs) quit(action string) (listed, pending int, ok bool) {
 	return len(j.list), len(j.pending), true
 }
 
+func (j *Jobs) stopIfIdle() bool {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if len(j.list) != 0 || len(j.pending) != 0 {
+		return false
+	}
+	j.eof = true
+	return true
+}
+
 func (j *Jobs) WaitForDecision() {
 	events, done := j.Subscribe()
 	defer done()

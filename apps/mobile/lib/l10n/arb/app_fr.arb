@@ -490,6 +490,7 @@
   "desktopFaxSettingsTitle": "Imprimante fax",
   "desktopFaxSetup": "Installer l'imprimante",
   "desktopFaxStateBusy": "Installation de l'imprimante",
+  "desktopFaxStateMove": "{name} fonctionne comme avant. Un administrateur la configure encore une fois pour terminer une mise à jour.",
   "desktopFaxStateNeedsAdmin": "Votre compte ne peut pas ajouter d'imprimantes. Un administrateur peut l'autoriser une fois.",
   "desktopFaxStateNoSpooler": "Cet ordinateur n'a pas de système d'impression. Installez CUPS pour utiliser l'imprimante fax.",
   "desktopFaxStatePolicyOff": "Votre administrateur a désactivé l'imprimante fax.",

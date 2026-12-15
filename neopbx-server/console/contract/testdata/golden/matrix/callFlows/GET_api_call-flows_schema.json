@@ -140,6 +140,23 @@
         ],
         "type": "object"
        },
+       "CallFlowConfigAgentLogin": {
+        "additionalProperties": false,
+        "description": "The settings of an agent login component.",
+        "properties": {
+         "action": {
+          "enum": [
+           "login",
+           "logout"
+          ]
+         },
+         "queue_id": {
+          "type": "string"
+         }
+        },
+        "required": [],
+        "type": "object"
+       },
        "CallFlowConfigChatPost": {
         "additionalProperties": false,
         "description": "The settings of a chat post component.",
@@ -208,7 +225,7 @@
        },
        "CallFlowConfigEmail": {
         "additionalProperties": false,
-        "description": "The settings of a email component.",
+        "description": "The settings of an email component.",
         "properties": {
          "body": {
           "type": "string"
@@ -225,7 +242,7 @@
        },
        "CallFlowConfigExtensionStatus": {
         "additionalProperties": false,
-        "description": "The settings of a extension status component.",
+        "description": "The settings of an extension status component.",
         "properties": {
          "extension_id": {
           "type": "string"
@@ -306,7 +323,7 @@
        },
        "CallFlowConfigInput": {
         "additionalProperties": false,
-        "description": "The settings of a input component.",
+        "description": "The settings of an input component.",
         "properties": {
          "digit_timeout_seconds": {
           "maximum": 30,
@@ -493,7 +510,7 @@
        },
        "CallFlowConfigOfficeHours": {
         "additionalProperties": false,
-        "description": "The settings of a office hours component.",
+        "description": "The settings of an office hours component.",
         "properties": {
          "schedule_id": {
           "type": "string"
@@ -1002,6 +1019,9 @@
             "$ref": "#/$defs/CallFlowConfigQueueStatus"
            },
            {
+            "$ref": "#/$defs/CallFlowConfigAgentLogin"
+           },
+           {
             "$ref": "#/$defs/CallFlowConfigExtensionStatus"
            }
           ],
@@ -1045,6 +1065,7 @@
            "show_caller_as",
            "record_call",
            "queue_status",
+           "agent_login",
            "extension_status"
           ]
          },

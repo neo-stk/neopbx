@@ -1658,6 +1658,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopFaxStateBusy => 'جارٍ إعداد الطابعة';
 
   @override
+  String desktopFaxStateMove(String name) {
+    return 'يعمل $name كما كان. يُعدّه المسؤول مرة أخرى لإكمال تحديث.';
+  }
+
+  @override
   String get desktopFaxStateNeedsAdmin => 'لا يحق لحسابك إضافة طابعات. يمكن للمسؤول السماح بذلك مرة واحدة.';
 
   @override

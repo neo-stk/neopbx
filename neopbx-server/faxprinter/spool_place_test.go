@@ -23,10 +23,27 @@ func TestTheSpoolFileIsInTheLocalAppDataForTheAppsOwnFolder(t *testing.T) {
 	if got, want := LocalSpoolFile(own, "", ""), filepath.Join(local, "NeoPBX", "fax-printer", "spool", "printout.pdf"); got != want {
 		t.Fatalf("unknown AppData: %s, want %s", got, want)
 	}
-	// Another account's folder in its profile (an administrator acting for it): that profile's local folder
+	// Another account's folder in its profile (an administrator acting for it): that profile's local folder,
+	// from the profile when known, else from the folder's own path
 	other := filepath.Join("C", "Users", "sam", "AppData", "Roaming", "NeoPBX", "fax-printer")
-	if got, want := LocalSpoolFile(other, roaming, local), filepath.Join("C", "Users", "sam", "AppData", "Local", "NeoPBX", "fax-printer", "spool", "printout.pdf"); got != want {
-		t.Fatalf("another account's folder: %s, want %s", got, want)
+	samLocal := filepath.Join("C", "Users", "sam", "AppData", "Local")
+	for _, local := range []string{samLocal, ""} {
+		if got, want := LocalSpoolFile(other, filepath.Join("C", "Users", "sam", "AppData", "Roaming"), local), filepath.Join(samLocal, "NeoPBX", "fax-printer", "spool", "printout.pdf"); got != want {
+			t.Fatalf("another account's folder (profile's local %q): %s, want %s", local, got, want)
+		}
+	}
+	// An administrator naming another account's folder without the account: that folder's profile, never
+	// the administrator's own local folder (which would point the step at the administrator's printer)
+	adminLocal := filepath.Join("C", "Users", "admin", "AppData", "Local")
+	if got, want := LocalSpoolFile(other, filepath.Join("C", "Users", "admin", "AppData", "Roaming"), adminLocal), filepath.Join(samLocal, "NeoPBX", "fax-printer", "spool", "printout.pdf"); got != want {
+		t.Fatalf("another account's folder named by an administrator: %s, want %s", got, want)
+	}
+	// #1765: a roaming folder on a share, named for another account by an administrator: the account's
+	// local folder in its profile, the one the elevated step takes, never one on the share
+	shared := filepath.Join("server", "homes", "bob", "AppData", "Roaming", "NeoPBX", "fax-printer")
+	bobLocal := filepath.Join("C", "Users", "bob", "AppData", "Local")
+	if got, want := LocalSpoolFile(shared, filepath.Join("C", "Users", "bob", "AppData", "Roaming"), bobLocal), filepath.Join(bobLocal, "NeoPBX", "fax-printer", "spool", "printout.pdf"); got != want {
+		t.Fatalf("a shared roaming folder: %s, want %s", got, want)
 	}
 	if got := SpoolTaken(LocalSpoolFile(own, roaming, local)); got != filepath.Join(local, "NeoPBX", "fax-printer", "taken") {
 		t.Fatalf("taken: %s", got)

@@ -53,6 +53,7 @@ class _PrinterHostState extends ConsumerState<PrinterHost> {
       'unreadable' => l10n.desktopFaxUnreadable,
       'cancelled' => l10n.desktopFaxPopupCancelled,
       'needs-admin' => l10n.desktopFaxStateNeedsAdmin,
+      'move' => l10n.desktopFaxStateMove(next.status.name ?? 'NeoPBX Fax'),
       'no-spooler' => l10n.desktopFaxStateNoSpooler,
       'stuck' => l10n.desktopFaxStateStuck(next.status.name ?? 'NeoPBX Fax'),
       'storage' => l10n.desktopFaxStorage,

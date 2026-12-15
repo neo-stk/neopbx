@@ -1665,6 +1665,11 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopFaxStateBusy => 'Menyiapkan printer';
 
   @override
+  String desktopFaxStateMove(String name) {
+    return '$name berfungsi seperti sebelumnya. Administrator menyiapkannya sekali lagi untuk menyelesaikan pembaruan.';
+  }
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'Akun Anda tidak boleh menambahkan printer. Administrator dapat mengizinkannya sekali.';
 
