@@ -213,7 +213,11 @@ held through the move); where the spooler still held it, the next elevated step,
 removal, removes it. The account's own attempt runs once a run of the program, the elevated one
 whenever Settings asks for it. Only where the roaming AppData is redirected to a share, where
 the old printer never worked, the printer counts as not set up yet, and the administrator's set-up
-points that old printer at the local folder too instead of adding a second one.
+points that old printer at the local folder too instead of adding a second one. The step
+re-points only a printer whose descriptor gives the account the rights to print and to delete it
+and lets no other account print (besides the system, the account's app containers and the
+administrators); a printer whose descriptor it cannot read, or whose port is a local AppData's
+spool file, it leaves where it is.
 `neopbx-fax-printer serve --port N --secret S` runs only the printer, for the conformance tests.
 
 ## How to print to fax
