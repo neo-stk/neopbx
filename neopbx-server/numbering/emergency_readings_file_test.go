@@ -11,9 +11,10 @@ import (
 // emergencyReadingsFile is how the server reads dialled strings as
 // emergency numbers, for the clients' tests to read: each country's forms
 // with what phones, links and people add after them (a run of # as the
-// send key, tones after a comma, colon or x, URI parameters, separators)
-// and strings that only look like one, each with the number the server
-// sends, or "" when it is no emergency number. The phone and desktop app
+// send key, tones after a comma, colon, p, w, x or "ext", URI parameters,
+// separators), any number of codes that hide or show the caller's number
+// before them, and strings that only look like one, each with the number
+// the server sends, or "" when it is no emergency number. The phone and desktop app
 // and the browser extension check that they read every string the same
 // way, so none of them can drift from the server (P157b).
 const emergencyReadingsFile = "testdata/emergency_readings.json"
@@ -22,12 +23,18 @@ const emergencyReadingsFile = "testdata/emergency_readings.json"
 var readingEndings = []string{
 	"", "#", "##", "###", strings.Repeat("#", 20), " #", " # #",
 	",1", ",,5", ",5#", "x5", "X", "x", ":1", ";user=phone", "#;user=phone", "##,1", "#x5",
+	// A phone's pause and wait, an extension written down (P158)
+	"p4", "P", "pp1", "w5", "W", "pw1", "#p4", " ext 5", "ext5", "EXT5", "Ext. 5",
 	// Something that is no separator, a digit too many
 	"a", "0", " 5",
 }
 
 // readingStarts are put before a form: they make it no emergency number.
-var readingStarts = []string{"x", "##", "#31#*31#", "#31##31#", "a"}
+var readingStarts = []string{"x", "##", "a", "ext", "p"}
+
+// readingCodes are codes that hide or show the caller's number, put before
+// a form: any number of them leave it an emergency number (P158).
+var readingCodes = []string{"#31#*31#", "#31##31#", "*31#*31#*31#"}
 
 func emergencyReadingsJSON(t *testing.T) []byte {
 	t.Helper()
@@ -68,6 +75,15 @@ func emergencyReadingsJSON(t *testing.T) []byte {
 			for _, s := range readingStarts {
 				add(s + n)
 				add(s + n + "#")
+			}
+			for _, c := range readingCodes {
+				add(c + n)
+				add(c + n + "#")
+				add(c + n + "p1")
+			}
+			for _, pre := range p.AnonymousPrefixes {
+				add(pre + "#31#" + n)
+				add("#31#" + pre + n)
 			}
 			if len(n) > 2 {
 				add(n[:2] + "#" + n[2:])
@@ -113,7 +129,9 @@ func TestEmergencyReadingsHoldTheHardCases(t *testing.T) {
 	for in, want := range map[string]string{
 		"112#": "112", "112##": "112", "112" + strings.Repeat("#", 20): "112", "#31#112##": "112", "112,1": "112",
 		"112:1": "112", "112x5": "112", "112;user=phone": "112", "+49 (0) 112 #": "112",
-		"11##2#": "", "##112": "", "#31#*31#112": "", "x112": "", "112a": "", "1120": "",
+		"112p4": "112", "112w5": "112", "112 ext 5": "112", "112Ext. 5": "112", "#31#*31#112": "112",
+		"*31#*31#*31#112#": "112",
+		"11##2#": "", "##112": "", "x112": "", "ext112": "", "112a": "", "1120": "",
 	} {
 		if got, ok := de[in]; !ok || got != want {
 			t.Errorf("DE %q: %q (in the file: %v), want %q", in, got, ok, want)

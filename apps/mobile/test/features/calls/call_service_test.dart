@@ -799,11 +799,20 @@ void main() {
       for (final n in ['113', '114', '115', '118', '1530']) {
         expect(EmergencyNumbers.match(n, countryIso: 'IT'), n);
       }
-      for (final n in ['365115', '3651 17', '3651 0 18', '3651 0033 15', '+15', '0015', '0033 0 116117']) {
+      for (final n in [
+        '365115',
+        '3651 17',
+        '3651 0 18',
+        '#31#3651112',
+        '3651#31#17',
+        '3651 0033 15',
+        '+15',
+        '0015',
+        '0033 0 116117',
+      ]) {
         expect(EmergencyNumbers.match(n, countryIso: 'FR'), isNotNull, reason: n);
       }
-      // Two codes before the number are no emergency number for the server
-      for (final n in ['36510', '3651', '3651 0199001234', '3651 116111', '150', '+33 150', '0015 5', '#31#3651112']) {
+      for (final n in ['36510', '3651', '3651 0199001234', '3651 116111', '150', '+33 150', '0015 5']) {
         expect(EmergencyNumbers.match(n, countryIso: 'FR'), isNull, reason: n);
       }
       expect(EmergencyNumbers.match('365115', countryIso: 'DE'), isNull);
@@ -829,16 +838,19 @@ void main() {
       expect(EmergencyNumbers.match('callto://112'), '112');
       expect(EmergencyNumbers.match('112,1'), '112');
       expect(EmergencyNumbers.match('112;9'), '112');
-      // The server refuses a p, w or "ext" after the number, so the app does
-      // too (P157b): tones go after a comma.
-      expect(EmergencyNumbers.match('112p4'), isNull);
-      expect(EmergencyNumbers.match('112w4'), isNull);
-      expect(EmergencyNumbers.match('112 ext 5'), isNull);
+      // The number ends at a phone's pause or wait and at "ext", as for the
+      // server (P158).
+      expect(EmergencyNumbers.match('112p4'), '112');
+      expect(EmergencyNumbers.match('112w4'), '112');
+      expect(EmergencyNumbers.match('112 ext 5'), '112');
+      expect(EmergencyNumbers.match('112EXT5'), '112');
       expect(EmergencyNumbers.match('112#'), '112');
       expect(EmergencyNumbers.match('112##'), '112');
       expect(EmergencyNumbers.match('#31#112#'), '112');
       expect(EmergencyNumbers.match('112:1'), '112');
-      expect(EmergencyNumbers.match('#31#*31#112'), isNull);
+      // Any number of codes that hide or show the number (P158)
+      expect(EmergencyNumbers.match('#31#*31#112'), '112');
+      expect(EmergencyNumbers.match('*31#*31#*31#112#'), '112');
       expect(EmergencyNumbers.match('#31#112'), '112');
       expect(EmergencyNumbers.match('#31#+49 112'), '112');
       expect(EmergencyNumbers.match('*31#0112'), '112');
@@ -1132,12 +1144,28 @@ void main() {
       await service.call('112#');
       await service.call('112##');
       await service.call('#31#110###');
+      // Codes, a pause, an extension written down (P158)
+      await service.call('#31#*31#110p1');
+      await service.call('112 ext 5');
       await _pumpMicrotasks();
 
-      expect(dialer.openedNumbers, ['112', '112', '112', '112', '112', '110', '112', '112', '112', '110']);
+      expect(dialer.openedNumbers, [
+        '112',
+        '112',
+        '112',
+        '112',
+        '112',
+        '110',
+        '112',
+        '112',
+        '112',
+        '110',
+        '110',
+        '112',
+      ]);
       expect(uas['fernhill']!.dialedTargets, isEmpty);
       expect(telecom.activeCalls, isEmpty);
-      expect(notices.where((n) => n.kind == CallNoticeKind.emergencyHandedToDialer).length, 10);
+      expect(notices.where((n) => n.kind == CallNoticeKind.emergencyHandedToDialer).length, 12);
 
       // Car / CallKit system-initiated outgoing emergency call also hands off and ends the system call cleanly.
       telecom.simulateSystemOutgoingCall(callId: 'car-emg-1', handle: '+49 112');

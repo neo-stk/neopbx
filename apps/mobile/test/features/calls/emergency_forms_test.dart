@@ -83,7 +83,7 @@ void main() {
         if (own != expected) wrong.add('"$dialled" on a phone in $iso: $own, the server: $expected');
         // By the server's list, as the app keeps it
         final key = EmergencyNumbers.serverKey(dialled);
-        final listed = key == null ? null : forms[key];
+        final listed = key == null ? null : EmergencyNumbers.readForms(key, forms, iso);
         if (listed != expected) wrong.add('"$dialled" by the list: $listed, the server: $expected');
       }
       expect(wrong, isEmpty, reason: '${wrong.length} readings differ');

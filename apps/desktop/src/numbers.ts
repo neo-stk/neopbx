@@ -189,9 +189,38 @@ export function isEmergencyNumber(input: string, lists: readonly (EmergencyList 
 	if (!cleaned) return false;
 	const key = emergencyKey(cleaned);
 	if (lists.length > 0 && lists.every((l) => l !== null))
-		return lists.some((l) => Object.hasOwn(l!.forms, key));
-	const bare = key.startsWith('+') ? key.slice(1) : key;
-	return EMERGENCY_NUMBERS.has(bare);
+		return lists.some((l) =>
+			readAfterCodes(key, presentationCodes(l!.country), (k) => Object.hasOwn(l!.forms, k))
+		);
+	return readAfterCodes(key, presentationCodes(null), (k) =>
+		EMERGENCY_NUMBERS.has(k.startsWith('+') ? k.slice(1) : k)
+	);
+}
+
+/** Codes of a country beside #31# and *31# that hide the caller's number for one call ("3651 17"). */
+const ANONYMOUS_PREFIXES: Record<string, readonly string[]> = { FR: ['3651'] };
+
+/**
+ * The codes that hide or show the caller's number for one call before a
+ * number, in a country or, without one, in every country a server can be
+ * in (Go Plan.PresentationCodes).
+ */
+function presentationCodes(country: string | null): readonly string[] {
+	const own =
+		country === null ? Object.values(ANONYMOUS_PREFIXES).flat() : (ANONYMOUS_PREFIXES[country] ?? []);
+	return ['#31#', '*31#', ...own];
+}
+
+/**
+ * Whether a key is a form, also after any number of codes come off its
+ * front, as the server reads it (Go Plan.EmergencyReading, P158):
+ * "#31#*31#112" is 112.
+ */
+function readAfterCodes(key: string, codes: readonly string[], isForm: (k: string) => boolean): boolean {
+	if (isForm(key)) return true;
+	return codes.some(
+		(c) => key.length > c.length && key.startsWith(c) && readAfterCodes(key.slice(c.length), codes, isForm)
+	);
 }
 
 /**

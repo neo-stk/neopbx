@@ -236,21 +236,28 @@ class EmergencyNumbers {
     };
     final localAllowed = _allowedFor(scope, extras);
     final anonymous = [for (final c in scope) ...?anonymousPrefixes[c]];
-    final direct = _matchWithOutsideLine(cleaned, iso, extras, localAllowed, anonymous);
-    if (direct != null) return direct;
-    // One code that hides or shows the caller's number for this call, as
-    // the server takes it: never two ("#31#*31#112" is no emergency
-    // number). *67 and *82 are North America's.
-    for (final code in [
+    // Codes that hide or show the caller's number for this call come off
+    // any number of times, as the server takes them (P158): "#31#*31#112"
+    // is 112. *67 and *82 are North America's.
+    final codes = [
       '#31#',
       '*31#',
+      ...anonymous,
       if (iso == 'US' || iso == 'CA') ...['*67', '*82'],
-    ]) {
-      if (cleaned.length > code.length && cleaned.startsWith(code)) {
-        return _matchWithOutsideLine(cleaned.substring(code.length), iso, extras, localAllowed, const []);
+    ];
+    String? read(String k) {
+      final direct = _matchWithOutsideLine(k, iso, extras, localAllowed, anonymous);
+      if (direct != null) return direct;
+      for (final code in codes) {
+        if (k.length > code.length && k.startsWith(code)) {
+          final n = read(k.substring(code.length));
+          if (n != null) return n;
+        }
       }
+      return null;
     }
-    return null;
+
+    return read(cleaned);
   }
 
   // An outside-line '0' may come before any form, also an international
@@ -370,7 +377,8 @@ class EmergencyNumbers {
   /// [input] as the server compares it with its emergency forms (Go
   /// `numbering.EmergencyKey`), or null when the server refuses it: a
   /// `tel:`, `callto:` or `sip:` link is taken apart first; the number ends
-  /// at the first `;`, `,`, `:`, `x` or `X` (tones, URI parameters); the
+  /// at the first `;`, `,`, `:`, `p`, `w`, `x` or the word `ext`, in any
+  /// case (tones, a phone's pause and wait, URI parameters); the
   /// separators (spaces, tabs, hyphens, dots, slashes, brackets) are
   /// dropped, anything but digits, *, # and + refuses it; a run of # after
   /// the last digit is a phone's send key and is dropped ("112##" is 112).
@@ -404,8 +412,30 @@ class EmergencyNumbers {
     return key;
   }
 
-  /// Where a dialled number ends for the server (Go `numbering.NumberEnds`)
-  static final RegExp _numberEnds = RegExp('[;,:xX]');
+  /// The number a server's [forms] give [key] (as [serverKey] returns it),
+  /// also after any number of codes that hide or show the caller's number
+  /// come off its front, as that server reads it (Go
+  /// `Plan.EmergencyReading`, P158): #31#, *31# and the anonymous prefixes
+  /// of the server's [country]. Null when none.
+  static String? readForms(String key, Map<String, String> forms, String? country) {
+    final codes = ['#31#', '*31#', ...?anonymousPrefixes[_cleanIso(country)]];
+    String? read(String k) {
+      final n = forms[k];
+      if (n != null) return n;
+      for (final code in codes) {
+        if (k.length > code.length && k.startsWith(code)) {
+          final r = read(k.substring(code.length));
+          if (r != null) return r;
+        }
+      }
+      return null;
+    }
+
+    return read(key);
+  }
+
+  /// Where a dialled number ends for the server (Go `numbering.NumberEnd`)
+  static final RegExp _numberEnds = RegExp('[;,:xXpPwW]|[eE][xX][tT]');
 
   /// A run of # at the end, a phone's send key when a digit comes before it
   static final RegExp _sendKey = RegExp(r'#+$');
