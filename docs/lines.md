@@ -106,9 +106,11 @@ cancels the pending work.
 
 The server also watches the line itself. On a build without the patch this is a best effort and no
 more: each sign-in it sends again is another unregister followed by a REGISTER, which meets the same
-fault, so against a provider that takes more than about a second to answer an unregister the line
-stays unregistered (in the stock run of #1314 all 20 lines still were after 5 sign-ins sent again).
-On this build the watch is not needed and does no harm. After a test that got no answer, and
+fault. In the runs of #1314 against a provider that held the unregister's answers 16 s, it brought
+the line back in 10 of 10 runs with Asterisk's default delay before the sign-in, and in none of 20
+with a delay of 1 s (all 20 still unregistered after 5 sign-ins sent again). Without the watch (a
+sign-in sent from Asterisk's own command line) stock Asterisk lost the line in every run. On this
+build the watch is not needed and does no harm. After a test that got no answer, and
 after Register again (`POST /api/trunks/{id}/register`), the server looks at the registration
 every 2 seconds for up to 3 minutes. When it is more than 5 seconds overdue it sends the sign-in
 again, at most 5 times and 15 seconds apart; it stops once Asterisk has the provider's answer (the
