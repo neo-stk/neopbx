@@ -346,23 +346,82 @@ func TestAFeatureCodeIsNeverAnEmergencyNumber(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		f := newFixture(t, db)
 		rows, _ := forwarding.ListFeatureCodes(f.ctx, db)
+		byFeature := map[string]forwarding.FeatureCodeRow{}
+		for _, r := range rows {
+			byFeature[r.Feature] = r
+			if r.EmergencyClash {
+				t.Errorf("the default %s clashes", r.Code)
+			}
+		}
+		away, pickup := byFeature["status.away"], byFeature["pickup"]
+		if away.Code != "*31" || pickup.Code != "*20*" {
+			t.Fatalf("away %+v, pickup %+v", away, pickup)
+		}
+		for _, c := range []struct {
+			row  forwarding.FeatureCodeRow
+			code string
+			want error
+		}{
+			// Another feature's code is taken first, also when it would
+			// clash for a code that takes digits.
+			{pickup, "*31", forwarding.ErrFeatureCodeTaken},
+			{away, "*31#112", forwarding.ErrFeatureCodeInvalid},
+			{away, "*31#110", forwarding.ErrFeatureCodeInvalid},
+			{away, "#31#112", forwarding.ErrFeatureCodeInvalid},
+			{away, "#31#5", forwarding.ErrFeatureCodeInvalid},
+			{away, "*31#5", forwarding.ErrFeatureCodeInvalid},
+			{away, "#31#", forwarding.ErrFeatureCodeInvalid},
+			{away, "*31#", forwarding.ErrFeatureCodeInvalid},
+			{away, "*39#5", nil},
+			// Pick-up takes an extension after it: #3 and 1#112 would be
+			// an emergency call. A status code takes nothing after it.
+			{pickup, "#3", forwarding.ErrFeatureCodeInvalid},
+			{pickup, "#31", forwarding.ErrFeatureCodeInvalid},
+			{pickup, "*31#1", forwarding.ErrFeatureCodeInvalid},
+			{pickup, "*22*", nil},
+			// The start of the code that hides the number, whatever the
+			// code takes: a digit map cannot tell #31 from the start of
+			// #31#.
+			{away, "#3", forwarding.ErrFeatureCodeInvalid},
+			{away, "#31", forwarding.ErrFeatureCodeInvalid},
+			{away, "#30", nil},
+		} {
+			r := c.row
+			r.Code = c.code
+			if err := f.try(func(tx *store.Tx) error { return f.s.UpdateFeatureCode(f.ctx, tx, r) }); !errors.Is(err, c.want) {
+				t.Errorf("%s %s: %v, want %v", r.Feature, c.code, err, c.want)
+			}
+		}
+	})
+}
+
+// A code saved before the check, which clashes with an emergency number,
+// is listed with the clash; it never runs as itself.
+func TestASavedClashIsListed(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		f.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(f.ctx, `UPDATE feature_codes SET code = '*31#5' WHERE feature = 'status.away'`)
+			return err
+		})
+		rows, err := forwarding.ListFeatureCodes(f.ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
 		var away forwarding.FeatureCodeRow
 		for _, r := range rows {
-			if r.Code == "*31" {
+			if r.Feature == "status.away" {
 				away = r
+			} else if r.EmergencyClash {
+				t.Errorf("%s %s clashes", r.Feature, r.Code)
 			}
 		}
-		if away.ID == 0 {
-			t.Fatal("no *31")
+		if !away.EmergencyClash {
+			t.Fatalf("away %+v", away)
 		}
-		for code, want := range map[string]error{"*31#112": forwarding.ErrFeatureCodeInvalid, "*31#110": forwarding.ErrFeatureCodeInvalid,
-			"#31#112": forwarding.ErrFeatureCodeInvalid, "#31#5": forwarding.ErrFeatureCodeInvalid, "*31#5": forwarding.ErrFeatureCodeInvalid,
-			"*39#5": nil} {
-			r := away
-			r.Code = code
-			if err := f.try(func(tx *store.Tx) error { return f.s.UpdateFeatureCode(f.ctx, tx, r) }); !errors.Is(err, want) {
-				t.Errorf("%s: %v, want %v", code, err, want)
-			}
+		one, err := forwarding.GetFeatureCode(f.ctx, db, away.ID)
+		if err != nil || !one.EmergencyClash {
+			t.Fatalf("one %+v %v", one, err)
 		}
 	})
 }

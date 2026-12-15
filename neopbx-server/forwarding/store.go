@@ -1055,6 +1055,10 @@ type FeatureCodeRow struct {
 	Code      string     `json:"code"`
 	Enabled   bool       `json:"enabled"`
 	UpdatedAt httpx.Time `json:"updated_at"`
+	// EmergencyClash says the code clashes with the server's emergency
+	// numbers (numbering.Plan.CodeClash): saved before the check or under
+	// another country. It never runs as itself; emergency wins.
+	EmergencyClash bool `json:"emergency_clash"`
 }
 
 var reCode = regexp.MustCompile(`^[*#][0-9*#]{1,7}$`)
@@ -1076,7 +1080,18 @@ func ListFeatureCodes(ctx context.Context, q store.Querier) ([]FeatureCodeRow, e
 		c.Enabled = on != 0
 		out = append(out, c)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	plan, err := calling.Plan(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].EmergencyClash = plan.CodeClash(out[i].Code, calling.FeatureTakesDigits(out[i].Feature))
+	}
+	return out, nil
 }
 
 // GetFeatureCode reads one row.
@@ -1087,8 +1102,16 @@ func GetFeatureCode(ctx context.Context, q store.Querier, id int64) (FeatureCode
 	if errors.Is(err, sql.ErrNoRows) {
 		return c, ErrFeatureCodeMissing
 	}
+	if err != nil {
+		return c, err
+	}
 	c.Enabled = on != 0
-	return c, err
+	plan, err := calling.Plan(ctx, q)
+	if err != nil {
+		return c, err
+	}
+	c.EmergencyClash = plan.CodeClash(c.Code, calling.FeatureTakesDigits(c.Feature))
+	return c, nil
 }
 
 // UpdateFeatureCode changes a code or switches it on or off. A code
@@ -1134,20 +1157,6 @@ func updateFeatureCode(ctx context.Context, tx *store.Tx, c FeatureCodeRow, now 
 	if !reCode.MatchString(c.Code) {
 		return ErrFeatureCodeInvalid
 	}
-	// The engine takes an emergency number in any of its forms before any
-	// dial code (#1235), and a number after a code that hides or shows the
-	// caller's number (#31#, *31#) never runs one: such a code would never
-	// run, and dialling it would call the emergency services or a number.
-	plan, err := calling.Plan(ctx, tx)
-	if err != nil {
-		return err
-	}
-	if _, emergency := plan.Emergency(c.Code); emergency {
-		return ErrFeatureCodeInvalid
-	}
-	if _, _, presentation := plan.StripPresentation(c.Code); presentation {
-		return ErrFeatureCodeInvalid
-	}
 	all, err := ListFeatureCodes(ctx, tx)
 	if err != nil {
 		return err
@@ -1162,6 +1171,18 @@ func updateFeatureCode(ctx context.Context, tx *store.Tx, c FeatureCodeRow, now 
 		if strings.HasPrefix(o.Code, c.Code) || strings.HasPrefix(c.Code, o.Code) {
 			return ErrFeatureCodeInvalid
 		}
+	}
+	// The engine takes an emergency number in any of its forms before any
+	// dial code (#1235), and a number after a code that hides or shows the
+	// caller's number never runs one: such a code would never run, and
+	// dialling it, or it with the digits it takes, would call the
+	// emergency services.
+	plan, err := calling.Plan(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if plan.CodeClash(c.Code, calling.FeatureTakesDigits(c.Feature)) {
+		return ErrFeatureCodeInvalid
 	}
 	_, err = tx.Exec(ctx, `UPDATE feature_codes SET code = ?, enabled = ?, updated_at = ? WHERE id = ?`,
 		c.Code, boolInt(c.Enabled), store.TimeValue(now), c.ID)

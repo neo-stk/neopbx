@@ -9399,7 +9399,8 @@
         "id",
         "code",
         "feature",
-        "enabled"
+        "enabled",
+        "emergency_clash"
       ],
       "examples": [
         "neopbx dial-codes list"
