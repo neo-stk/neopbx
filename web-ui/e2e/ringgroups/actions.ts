@@ -64,5 +64,5 @@ export async function noAnswerTo(scope: Locator, kind: string, target: string): 
 }
 
 export async function expectToast(page: Page, text: string | RegExp): Promise<void> {
-	await expect(page.getByText(text).first()).toBeVisible();
+	await expect(page.locator('.toast-message', { hasText: text })).toBeVisible();
 }

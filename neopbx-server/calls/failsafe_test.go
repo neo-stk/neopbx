@@ -3,7 +3,6 @@
 package calls_test
 
 import (
-	"context"
 	"strings"
 	"testing"
 
@@ -205,12 +204,8 @@ func TestFailsafeInboundThroughTheRegistrationTrunk(t *testing.T) {
 // are told apart by the line parameter of its contact.
 func wantInboundTrunk(t *testing.T, pbx *calls.PBX, trunk string) {
 	t.Helper()
-	full, err := pbx.Asterisk.ReadFile(context.Background(), "/var/log/asterisk/full.log")
-	must(t, err)
 	want := `Stasis("PJSIP/` + astconf.TrunkEndpoint(trunk) + `-`
-	if !strings.Contains(full, want) {
-		t.Errorf("the inbound call did not come in on the trunk %s", trunk)
-	}
+	full := waitForLogEntries(t, t.Context(), pbx.Asterisk, want)
 	for _, other := range []string{calls.TrunkAddress, calls.TrunkRegistration} {
 		if other != trunk && strings.Contains(full, `Stasis("PJSIP/`+astconf.TrunkEndpoint(other)+`-`) {
 			t.Errorf("the inbound call came in on the trunk %s", other)

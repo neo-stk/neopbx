@@ -89,11 +89,6 @@ func workflowWritesOnPullRequests(text string) []string {
 	var problems []string
 	for _, j := range jobs {
 		for _, w := range j.writes {
-			// The CI summary job files an issue when a scheduled run fails;
-			// issues are not code or packages.
-			if w == "issues" {
-				continue
-			}
 			if !onMainOnly.MatchString(j.cond) {
 				problems = append(problems, "job "+j.name+" gets "+w+": write on pull requests")
 			}
@@ -118,11 +113,12 @@ jobs:
     permissions:
       contents: write
       packages: write
+      issues: write
     steps:
       - run: echo
 `
-	if got := workflowWritesOnPullRequests(bad); len(got) != 2 {
-		t.Errorf("found %q, want contents and packages of build", got)
+	if got := workflowWritesOnPullRequests(bad); len(got) != 3 {
+		t.Errorf("found %q, want contents, packages and issues of build", got)
 	}
 	good := strings.Replace(bad, "    runs-on:", "    if: github.ref == 'refs/heads/main'\n    runs-on:", 1)
 	if got := workflowWritesOnPullRequests(good); len(got) != 0 {

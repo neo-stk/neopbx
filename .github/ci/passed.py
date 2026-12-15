@@ -27,6 +27,7 @@ def verdict(needs):
         return ["the changes job named no jobs"]
     if not isinstance(expected, list) or not expected:
         return ["the changes job named no jobs"]
+    expected.append("static")
     for job in expected:
         if job not in needs:
             problems.append("%s: named by the changes job, but CI passed does not wait for it" % job)

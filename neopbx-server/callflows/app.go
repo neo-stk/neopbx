@@ -113,9 +113,9 @@ func (a *app) Enter(c *engine.Call) {
 		// per call and never in a call flow: two flows whose fallbacks are
 		// each other would send the call between them without end
 		if a.duration > 0 && c.StringValue(valueLimitFallback) == "" {
-			if fb := a.run.Program.Doc.Fallback; fb != nil && fb.Kind != Kind {
+			if fb, ok := a.fallback(c); ok && fb.Kind != Kind {
 				c.SetValue(valueLimitFallback, "1")
-				c.SendTo(engine.Ref{Kind: engine.DestinationKind(fb.Kind), ID: fb.ID})
+				c.SendTo(fb)
 				return
 			}
 		}
@@ -1176,11 +1176,38 @@ func (a *app) stop(c *engine.Call, result, detail string) {
 		// The caller is gone: nobody to send to the fallback or to tell
 		return
 	}
-	if f := a.p.Doc.Fallback; f != nil && !(result == ResultLimit && detail == "call_seconds") {
-		c.SendTo(engine.Ref{Kind: engine.DestinationKind(f.Kind), ID: f.ID})
+	if result == ResultLimit && detail == "call_seconds" {
+		a.sayThenEnd(c, "flow.not_available")
+		return
+	}
+	if f, ok := a.fallback(c); ok {
+		c.SendTo(f)
 		return
 	}
 	a.sayThenEnd(c, "flow.not_available")
+}
+
+// fallback is where the flow sends a call it cannot finish. It is checked
+// like a transfer (allowed): a fallback of another company, for the call
+// or for the flow, is no fallback, and the caller hears that the service
+// is not available instead.
+func (a *app) fallback(c *engine.Call) (engine.Ref, bool) {
+	var doc *Document
+	switch {
+	case a.p != nil:
+		doc = &a.p.Doc
+	case a.run != nil && a.run.Program != nil:
+		doc = &a.run.Program.Doc
+	}
+	if doc == nil || doc.Fallback == nil {
+		return engine.Ref{}, false
+	}
+	ref := engine.Ref{Kind: engine.DestinationKind(doc.Fallback.Kind), ID: doc.Fallback.ID}
+	if a.run == nil || !a.allowed(c, ref) {
+		c.Logger().Warn("the call flow's fallback lies in another company", "flow", a.ref.ID, "kind", ref.Kind, "id", ref.ID)
+		return engine.Ref{}, false
+	}
+	return ref, true
 }
 
 // notAvailable answers a call the flow does not run and tells the caller

@@ -78,14 +78,15 @@ test.describe('Music on hold', () => {
 			buffer: tone(440)
 		});
 		await s.getByRole('button', { name: 'Upload' }).click();
-		await expectToast(page, 'e2e-first.wav was added.');
+		const status = s.getByRole('status');
+		await expect(status).toHaveText('e2e-first.wav was added.');
 		await s.getByLabel('File', { exact: true }).setInputFiles({
 			name: 'e2e-second.wav',
 			mimeType: 'audio/wav',
 			buffer: tone(523)
 		});
 		await s.getByRole('button', { name: 'Upload' }).click();
-		await expectToast(page, 'e2e-second.wav was added.');
+		await expect(status).toHaveText('e2e-second.wav was added.');
 		const files = s.getByRole('list', { name: 'Files' });
 		await expect(files.getByRole('listitem')).toHaveCount(2);
 		await expect(s.getByLabel('Listen to e2e-first.wav')).toBeVisible();
@@ -99,7 +100,7 @@ test.describe('Music on hold', () => {
 		const sorted = nextRequest(page, 'PATCH', /^\/api\/music\/classes\/e2e-hold$/);
 		await s.getByRole('radio', { name: /Shuffled/ }).check();
 		expect(bodyOf(await sorted)).toEqual({ sort: 'random' });
-		await expectToast(page, 'The class plays shuffled now.');
+		await expect(status).toHaveText('The class plays shuffled now.');
 		await s.getByRole('button', { name: 'Done' }).click();
 		await expect(classRow(page, 'e2e-hold')).toContainText('2 files');
 	});
