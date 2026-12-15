@@ -111,9 +111,10 @@ func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		_, d.HelpLine = r.Plan.HelpLine(dialled)
 		// Emergency numbers come first: from any device, in any state,
 		// past every rule, block and barring. The forms include those
-		// after an anonymous prefix; the whole dialled string is matched,
-		// as the failsafe matches it.
-		if n, ok := r.Plan.Emergency(dialled); ok {
+		// after an anonymous prefix, and after the digits an outbound rule
+		// takes off (an outside-line 9, P152); the whole dialled string is
+		// matched, as the failsafe matches it.
+		if n, ok := r.Plan.EmergencyVia(dialled, OutsideLines(r.Outbound, u.DepartmentID)); ok {
 			return emergencyDecision(r, u, dev, d, n), nil
 		}
 	}

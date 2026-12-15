@@ -452,7 +452,7 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 	code := e.pickupCode(pctx)
 	// An emergency number is never a pickup, also when it starts like the
 	// code ("#31#112" and a code "#3").
-	pickup := code != "" && strings.HasPrefix(ch.Dialplan.Extension, code) && !e.emergencyNumber(pctx, ch.Dialplan.Extension)
+	pickup := code != "" && strings.HasPrefix(ch.Dialplan.Extension, code) && !e.emergencyNumber(pctx, ch.Dialplan.Extension, from.DepartmentID)
 	pcancel()
 	if pickup {
 		e.pickup(c, from, ch.Dialplan.Extension, strings.TrimPrefix(ch.Dialplan.Extension, code))
