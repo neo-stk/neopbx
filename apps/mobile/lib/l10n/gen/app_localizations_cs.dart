@@ -2024,9 +2024,16 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopTrayShow => 'Zobrazit NeoPBX';
 
   @override
+  String get desktopUpdateBadSignature =>
+      'Aktualizace neprošla kontrolou: její podpis není od NeoPBX. Nic se nenainstalovalo.';
+
+  @override
   String desktopUpdateByAdmin(String version) {
     return 'Vyšla verze $version. Na tomto počítači ji instaluje váš správce.';
   }
+
+  @override
+  String get desktopUpdateCheckFailed => 'NeoPBX nemohl vyhledat aktualizace. Zkusí to znovu později.';
 
   @override
   String desktopUpdateFailed(String version) {

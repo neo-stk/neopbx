@@ -2027,9 +2027,16 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopTrayShow => 'Näytä NeoPBX';
 
   @override
+  String get desktopUpdateBadSignature =>
+      'Päivitys ei läpäissyt tarkistusta: sen allekirjoitus ei ole NeoPBX:n. Mitään ei asennettu.';
+
+  @override
   String desktopUpdateByAdmin(String version) {
     return 'Versio $version on julkaistu. Ylläpitäjä asentaa sen tähän tietokoneeseen.';
   }
+
+  @override
+  String get desktopUpdateCheckFailed => 'NeoPBX ei voinut etsiä päivityksiä. Se yrittää myöhemmin uudelleen.';
 
   @override
   String desktopUpdateFailed(String version) {

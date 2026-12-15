@@ -2001,9 +2001,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopTrayShow => '显示 NeoPBX';
 
   @override
+  String get desktopUpdateBadSignature => '有一个更新未通过检查：其签名不属于 NeoPBX。未安装任何内容。';
+
+  @override
   String desktopUpdateByAdmin(String version) {
     return '版本 $version 已发布。此电脑上由管理员安装。';
   }
+
+  @override
+  String get desktopUpdateCheckFailed => 'NeoPBX 无法检查更新，稍后会再次检查。';
 
   @override
   String desktopUpdateFailed(String version) {
@@ -6421,9 +6427,15 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get desktopTrayShow => '顯示 NeoPBX';
 
   @override
+  String get desktopUpdateBadSignature => '有一個更新未通過檢查：其簽章不屬於 NeoPBX。未安裝任何內容。';
+
+  @override
   String desktopUpdateByAdmin(String version) {
     return '版本 $version 已推出。此電腦上由管理員安裝。';
   }
+
+  @override
+  String get desktopUpdateCheckFailed => 'NeoPBX 無法檢查更新，稍後會再次檢查。';
 
   @override
   String desktopUpdateFailed(String version) {

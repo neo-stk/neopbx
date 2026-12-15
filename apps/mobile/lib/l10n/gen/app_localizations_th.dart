@@ -2014,9 +2014,15 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopTrayShow => 'แสดง NeoPBX';
 
   @override
+  String get desktopUpdateBadSignature => 'การอัปเดตไม่ผ่านการตรวจสอบ: ลายเซ็นไม่ใช่ของ NeoPBX ไม่มีการติดตั้งสิ่งใด';
+
+  @override
   String desktopUpdateByAdmin(String version) {
     return 'เวอร์ชัน $version ออกแล้ว ผู้ดูแลระบบของคุณเป็นผู้ติดตั้งบนคอมพิวเตอร์เครื่องนี้';
   }
+
+  @override
+  String get desktopUpdateCheckFailed => 'NeoPBX ค้นหาการอัปเดตไม่ได้ จะลองค้นหาอีกครั้งภายหลัง';
 
   @override
   String desktopUpdateFailed(String version) {

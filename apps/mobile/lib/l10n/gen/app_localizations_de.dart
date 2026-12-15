@@ -2040,9 +2040,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get desktopTrayShow => 'NeoPBX zeigen';
 
   @override
+  String get desktopUpdateBadSignature =>
+      'Ein Update hat die Prüfung nicht bestanden: Seine Signatur stammt nicht von NeoPBX. Es wurde nichts installiert.';
+
+  @override
   String desktopUpdateByAdmin(String version) {
-    return 'Version $version ist erschienen. Deine Administration installiert sie auf diesem Computer.';
+    return 'Version $version ist erschienen. Eine Administratorin oder ein Administrator dieses Computers installiert sie.';
   }
+
+  @override
+  String get desktopUpdateCheckFailed => 'NeoPBX konnte nicht nach Updates suchen. Es sucht später erneut.';
 
   @override
   String desktopUpdateFailed(String version) {

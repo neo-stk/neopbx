@@ -2926,6 +2926,10 @@
   "@desktopTrayShow": {
     "description": "Product key desktop.tray_show"
   },
+  "desktopUpdateBadSignature": "An update did not check: its signature is not NeoPBX's. Nothing was installed.",
+  "@desktopUpdateBadSignature": {
+    "description": "Product key mobile.desktop.update_bad_signature"
+  },
   "desktopUpdateByAdmin": "Version {version} is out. Your administrator installs it on this computer.",
   "@desktopUpdateByAdmin": {
     "description": "Product key mobile.desktop.update_by_admin",
@@ -2934,6 +2938,10 @@
         "type": "String"
       }
     }
+  },
+  "desktopUpdateCheckFailed": "NeoPBX could not look for updates. It looks again later.",
+  "@desktopUpdateCheckFailed": {
+    "description": "Product key mobile.desktop.update_check_failed"
   },
   "desktopUpdateFailed": "Version {version} could not be installed. NeoPBX keeps running as it is.",
   "@desktopUpdateFailed": {

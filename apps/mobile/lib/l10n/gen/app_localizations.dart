@@ -3733,11 +3733,23 @@ abstract class AppLocalizations {
   /// **'Show NeoPBX'**
   String get desktopTrayShow;
 
+  /// Product key mobile.desktop.update_bad_signature
+  ///
+  /// In en, this message translates to:
+  /// **'An update did not check: its signature is not NeoPBX\'s. Nothing was installed.'**
+  String get desktopUpdateBadSignature;
+
   /// Product key mobile.desktop.update_by_admin
   ///
   /// In en, this message translates to:
   /// **'Version {version} is out. Your administrator installs it on this computer.'**
   String desktopUpdateByAdmin(String version);
+
+  /// Product key mobile.desktop.update_check_failed
+  ///
+  /// In en, this message translates to:
+  /// **'NeoPBX could not look for updates. It looks again later.'**
+  String get desktopUpdateCheckFailed;
 
   /// Product key mobile.desktop.update_failed
   ///

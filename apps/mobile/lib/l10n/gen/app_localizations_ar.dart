@@ -2015,9 +2015,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopTrayShow => 'إظهار NeoPBX';
 
   @override
+  String get desktopUpdateBadSignature => 'لم يجتز أحد التحديثات الفحص: توقيعه ليس من NeoPBX. لم يُثبَّت أي شيء.';
+
+  @override
   String desktopUpdateByAdmin(String version) {
     return 'صدر الإصدار $version. يثبّته المسؤول على هذا الكمبيوتر.';
   }
+
+  @override
+  String get desktopUpdateCheckFailed => 'تعذر على NeoPBX البحث عن تحديثات. سيبحث مرة أخرى لاحقًا.';
 
   @override
   String desktopUpdateFailed(String version) {

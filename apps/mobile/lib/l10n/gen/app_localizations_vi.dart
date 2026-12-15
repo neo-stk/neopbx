@@ -2025,9 +2025,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopTrayShow => 'Hiện NeoPBX';
 
   @override
+  String get desktopUpdateBadSignature =>
+      'Một bản cập nhật không qua được kiểm tra: chữ ký của nó không phải của NeoPBX. Không có gì được cài đặt.';
+
+  @override
   String desktopUpdateByAdmin(String version) {
     return 'Đã có phiên bản $version. Quản trị viên của bạn cài nó trên máy tính này.';
   }
+
+  @override
+  String get desktopUpdateCheckFailed => 'NeoPBX không thể tìm bản cập nhật. Ứng dụng sẽ thử lại sau.';
 
   @override
   String desktopUpdateFailed(String version) {

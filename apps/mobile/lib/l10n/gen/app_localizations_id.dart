@@ -2027,9 +2027,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopTrayShow => 'Tampilkan NeoPBX';
 
   @override
+  String get desktopUpdateBadSignature =>
+      'Sebuah pembaruan tidak lolos pemeriksaan: tanda tangannya bukan milik NeoPBX. Tidak ada yang dipasang.';
+
+  @override
   String desktopUpdateByAdmin(String version) {
     return 'Versi $version sudah tersedia. Administrator Anda yang memasangnya di komputer ini.';
   }
+
+  @override
+  String get desktopUpdateCheckFailed => 'NeoPBX tidak dapat mencari pembaruan. NeoPBX akan mencoba lagi nanti.';
 
   @override
   String desktopUpdateFailed(String version) {

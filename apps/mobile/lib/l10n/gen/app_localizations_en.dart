@@ -2021,9 +2021,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopTrayShow => 'Show NeoPBX';
 
   @override
+  String get desktopUpdateBadSignature =>
+      'An update did not check: its signature is not NeoPBX\'s. Nothing was installed.';
+
+  @override
   String desktopUpdateByAdmin(String version) {
     return 'Version $version is out. Your administrator installs it on this computer.';
   }
+
+  @override
+  String get desktopUpdateCheckFailed => 'NeoPBX could not look for updates. It looks again later.';
 
   @override
   String desktopUpdateFailed(String version) {

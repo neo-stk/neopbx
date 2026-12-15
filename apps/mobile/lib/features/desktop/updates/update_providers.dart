@@ -484,8 +484,13 @@ class Updates extends Notifier<UpdateState> {
       }
       final update = await updater.check(prerelease: policy.updateChannel == 'prerelease');
       // An app installed for the whole computer is updated by an administrator, not from a person's
-      // account: without those rights Settings only says that a version is out and who installs it (P155)
-      if (update != null && updater.kind == 'msi' && !await ref.read(windowsAdministratorProvider)()) {
+      // account: without those rights Settings only says that a version is out and who installs it (P155).
+      // deb, rpm and the disk image have no raised step of the app's: always only said, nothing downloaded
+      // and no installer offered (P155a (5))
+      final saidOnly =
+          const {'deb', 'rpm', 'dmg'}.contains(updater.kind) ||
+          updater.kind == 'msi' && !await ref.read(windowsAdministratorProvider)();
+      if (update != null && saidOnly) {
         final ready = state.ready;
         if (ready != null) await _remove(ready.file);
         state = UpdateState(byAdministrator: update.version, checkedAt: DateTime.now());
@@ -512,9 +517,12 @@ class Updates extends Notifier<UpdateState> {
         rethrow;
       }
     } on UpdateException catch (e) {
+      // Said in Settings, a bad signature with its own sentence, and logged (P155a (6))
       state = UpdateState(problem: e.problem, checkedAt: DateTime.now());
-    } on Object {
+      _log('check_failed', problem: e.problem);
+    } on Object catch (e) {
       state = UpdateState(problem: UpdateProblem.badDownload, checkedAt: DateTime.now());
+      _log('check_failed', problem: UpdateProblem.badDownload, reason: '${e.runtimeType}');
     } finally {
       _checking = false;
     }

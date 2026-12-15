@@ -2001,9 +2001,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopTrayShow => 'NeoPBX 보기';
 
   @override
+  String get desktopUpdateBadSignature => '업데이트가 확인을 통과하지 못했습니다. 서명이 NeoPBX의 것이 아닙니다. 아무것도 설치되지 않았습니다.';
+
+  @override
   String desktopUpdateByAdmin(String version) {
     return '버전 $version이(가) 나왔습니다. 이 컴퓨터에서는 관리자가 설치합니다.';
   }
+
+  @override
+  String get desktopUpdateCheckFailed => 'NeoPBX가 업데이트를 확인할 수 없습니다. 나중에 다시 확인합니다.';
 
   @override
   String desktopUpdateFailed(String version) {

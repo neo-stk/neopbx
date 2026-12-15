@@ -7,6 +7,7 @@ import 'package:ed25519_edwards/ed25519_edwards.dart' as ed;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neopbx/core/logging/app_log.dart';
 import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/storage/stores.dart';
@@ -840,6 +841,21 @@ void main() {
       },
     );
 
+    // P155a (5): deb, rpm and the disk image are installed for the whole computer and have no raised step
+    // of the app's: a new version is only said, nothing is downloaded and no installer is offered
+    for (final kind in ['deb', 'rpm', 'dmg']) {
+      test('a $kind install only says that a version is out', () async {
+        source = _Releases()..release('1.1.0', kind: kind);
+        final c = start(kind: kind);
+        await c.read(updatesProvider.notifier).check();
+        expect(c.read(updatesProvider).byAdministrator, AppVersion.parse('1.1.0'));
+        expect(c.read(updatesProvider).ready, isNull);
+        expect(source.fetched.where((u) => !u.contains('api.github.com') && !u.contains('manifest')), isEmpty);
+        expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+        expect(installed, isEmpty);
+      });
+    }
+
     test('an AppImage the account cannot replace is not offered', () async {
       final c = start(kind: 'appimage', replaceable: false);
       await c.read(updatesProvider.notifier).check();
@@ -947,11 +963,26 @@ void main() {
       expect(c.read(updatesProvider).problem, UpdateProblem.badDownload);
     });
 
-    test('a refused release is said, not installed', () async {
+    test('a refused release is said and logged as a bad signature, not installed (P155a (6))', () async {
+      // The log's folder is made as on the computer the test runs on
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      final logs = await Directory.systemTemp.createTemp('neopbx-update-log');
+      final log = appLog = AppLog(logs.path);
+      addTearDown(() async {
+        appLog = null;
+        await log.close();
+        await logs.delete(recursive: true);
+      });
       source.files[source.files.keys.firstWhere((k) => k.endsWith('.sig'))] = Uint8List(64);
       final c = start();
       await c.read(updatesProvider.notifier).check();
       expect(c.read(updatesProvider).problem, UpdateProblem.badSignature);
+      await log.flush(limit: const Duration(minutes: 1));
+      final records = [for (final l in File(log.path).readAsLinesSync()) jsonDecode(l) as Map<String, Object?>];
+      expect(
+        records.where((r) => r['event'] == 'update' && r['step'] == 'check_failed').single['problem'],
+        'badSignature',
+      );
       expect(c.read(updatesProvider).ready, isNull);
       expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
     });

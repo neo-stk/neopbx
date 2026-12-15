@@ -13,6 +13,7 @@ import 'desktop_providers.dart';
 import 'policy.dart';
 import 'strip/strip_state.dart';
 import 'tray/tray_providers.dart';
+import 'updates/desktop_updater.dart';
 import 'updates/update_providers.dart';
 import 'window/window_layout.dart';
 
@@ -85,6 +86,9 @@ class DesktopSettingsSection extends ConsumerWidget {
               UpdateState(failed: final v?) => l10n.desktopUpdateFailed('$v'),
               UpdateState(byAdministrator: final v?) => l10n.desktopUpdateByAdmin('$v'),
               UpdateState(cannotReplace: true) => l10n.desktopUpdateNotWritable,
+              UpdateState(problem: UpdateProblem.badSignature) => l10n.desktopUpdateBadSignature,
+              UpdateState(problem: UpdateProblem.badManifest || UpdateProblem.badDownload || UpdateProblem.unreachable) =>
+                l10n.desktopUpdateCheckFailed,
               _ => null,
             }
             case final note?)

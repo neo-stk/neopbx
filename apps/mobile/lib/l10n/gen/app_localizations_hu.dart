@@ -2032,9 +2032,16 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopTrayShow => 'A NeoPBX megjelenítése';
 
   @override
+  String get desktopUpdateBadSignature =>
+      'Egy frissítés nem ment át az ellenőrzésen: az aláírása nem a NeoPBX-é. Semmi sem lett telepítve.';
+
+  @override
   String desktopUpdateByAdmin(String version) {
     return 'Megjelent a(z) $version verzió. Ezen a számítógépen a rendszergazda telepíti.';
   }
+
+  @override
+  String get desktopUpdateCheckFailed => 'A NeoPBX nem tudott frissítéseket keresni. Később újra megpróbálja.';
 
   @override
   String desktopUpdateFailed(String version) {

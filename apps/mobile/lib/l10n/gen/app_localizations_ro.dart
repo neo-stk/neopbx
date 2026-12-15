@@ -2032,9 +2032,16 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopTrayShow => 'Arată NeoPBX';
 
   @override
+  String get desktopUpdateBadSignature =>
+      'O actualizare nu a trecut verificarea: semnătura ei nu este de la NeoPBX. Nu s-a instalat nimic.';
+
+  @override
   String desktopUpdateByAdmin(String version) {
     return 'A apărut versiunea $version. Pe acest computer o instalează administratorul.';
   }
+
+  @override
+  String get desktopUpdateCheckFailed => 'NeoPBX nu a putut căuta actualizări. Încearcă din nou mai târziu.';
 
   @override
   String desktopUpdateFailed(String version) {

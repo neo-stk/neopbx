@@ -2027,9 +2027,16 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopTrayShow => 'Показати NeoPBX';
 
   @override
+  String get desktopUpdateBadSignature =>
+      'Оновлення не пройшло перевірку: його підпис не від NeoPBX. Нічого не встановлено.';
+
+  @override
   String desktopUpdateByAdmin(String version) {
     return 'Вийшла версія $version. На цьому комп\'ютері її встановлює ваш адміністратор.';
   }
+
+  @override
+  String get desktopUpdateCheckFailed => 'NeoPBX не зміг пошукати оновлення. Він спробує пізніше.';
 
   @override
   String desktopUpdateFailed(String version) {
