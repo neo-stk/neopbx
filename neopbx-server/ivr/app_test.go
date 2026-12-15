@@ -507,3 +507,45 @@ func TestACallerWhoHangsUpInTheMenuLeavesNothing(t *testing.T) {
 	}
 	h.clean()
 }
+
+// A menu sends a call on only within its own company, also a call without
+// a company of its own (one the server's default destination or a call
+// flow of another department handed over): a key whose destination lies
+// in another company ends the call instead.
+func TestAMenuSendsACallOnOnlyWithinItsCompany(t *testing.T) {
+	for _, where := range []string{"own company", "another company"} {
+		t.Run(where, func(t *testing.T) {
+			h := newHarness(t, mainMenu())
+			bobs := "1"
+			if where == "another company" {
+				bobs = "2"
+			}
+			h.routing.MultiCompany = true
+			h.routing.Departments = map[engine.Ref]string{
+				{Kind: Kind, ID: "1"}:                          "1",
+				{Kind: engine.DestinationExtension, ID: "bob"}: bobs,
+			}
+			h.routing.DepartmentKinds = map[engine.DestinationKind]bool{Kind: true, engine.DestinationExtension: true}
+			// A number of the fake provider whose calls belong to no
+			// department, to the menu
+			h.routing.DIDs["+493023125101"] = engine.DID{Number: "+493023125101", TrunkID: "1", Destination: engine.Ref{Kind: Kind, ID: "1"}}
+			h.trunk.CallIn("+493023125101", asterisk.Party{Number: "+493023125017"}, nil)
+			h.settle()
+			h.advance(time.Second)
+			h.trunk.SendDTMF("1")
+			h.settle()
+			if h.bob.Ringing() != (where == "own company") {
+				t.Fatalf("Bob in the %s rings: %v", where, h.bob.Ringing())
+			}
+			if where == "another company" {
+				if rec := h.record("c1"); rec.EndedAt.IsZero() || rec.Outcome != engine.OutcomeNoRoute {
+					t.Fatalf("the call did not end: %s", rec.Outcome)
+				}
+			} else {
+				h.trunk.HangUp()
+				h.settle()
+			}
+			h.clean()
+		})
+	}
+}

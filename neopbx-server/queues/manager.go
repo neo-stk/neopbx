@@ -758,7 +758,7 @@ func (m *Manager) overflow(cl *caller, ref engine.Ref, why string) {
 		c.GiveUp(engine.OutcomeNoAnswer, causeNoAnswer)
 		return
 	}
-	if !reaches(c, cl.q, ref) {
+	if !c.MayReachFrom(cl.q.cfg.DepartmentID, ref) {
 		m.log.Warn("queue destination lies in another company", "queue", cl.q.cfg.ID, "kind", ref.Kind, "id", ref.ID)
 		c.GiveUp(engine.OutcomeNoAnswer, causeNoAnswer)
 		return
@@ -770,21 +770,6 @@ func (m *Manager) overflow(cl *caller, ref engine.Ref, why string) {
 		return
 	}
 	c.Enter(app)
-}
-
-// reaches reports whether the queue may send the call on to ref: within
-// the call's company (Call.MayReach) and within the queue's own. A call
-// without a company of its own, such as one a call flow of another
-// department handed over, so stays in the queue's company too.
-func reaches(c *engine.Call, q *queueState, ref engine.Ref) bool {
-	if !c.MayReach(ref) {
-		return false
-	}
-	r, err := c.Routing()
-	if err != nil {
-		return false
-	}
-	return r.Reaches(q.cfg.DepartmentID, ref)
 }
 
 // answered connects a caller with the agent whose leg answered.

@@ -146,9 +146,12 @@ It is asked on every internal call path:
 - `Call.Forward`: the forward is refused with the segment result `refused`;
 - ring groups, paging groups and queues leave out members and agents of another company, and a
   paging group or intercom scope "everyone" means everyone of the company;
-- a queue sends a caller on (maximum wait, full, no agents) only to a destination of its own
-  company, also a call without a company of its own, such as one a call flow handed over; else
-  the call ends as without a destination.
+- a queue (maximum wait, full, no agents), a menu (its keys, timeouts, office hours and direct
+  dialling) and a route point (its fallback) send a call on only to a destination of their own
+  company, also a call without a company of its own, such as one a call flow handed over or one
+  from the server's default destination (`Call.SendToFrom`, `Call.MayReachFrom`). A destination
+  in another company ends the call: a queue's caller as without a destination, a menu's or route
+  point's as one that does not resolve.
 - a fax sent to the internal number of another company's fax box is refused
   (`fax_recipient_invalid`).
 

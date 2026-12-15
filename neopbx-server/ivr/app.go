@@ -131,7 +131,7 @@ func (a *menuApp) Enter(c *engine.Call) {
 	// The menu's office hours come first: outside them the call goes
 	// where they say without a greeting.
 	if _, other := c.Hours(a.m.OfficeHours.Engine()); !other.IsZero() {
-		c.SendTo(other)
+		c.SendToFrom(a.dept(), other)
 		return
 	}
 	if err := c.Answer(); err != nil {
@@ -422,12 +422,21 @@ func (a *menuApp) wrong(c *engine.Call) {
 func (a *menuApp) leave(c *engine.Call, result string, dest *calling.Destination, goodbye string) {
 	c.CloseSegmentWith(result, strings.Join(a.entries, ","))
 	if ref := refOf(dest); !ref.IsZero() {
-		c.SendTo(ref)
+		c.SendToFrom(a.dept(), ref)
 		return
 	}
 	a.notice(c, goodbye, func(c *engine.Call) {
 		c.End(engine.OutcomeAnswered, engine.EndedBySystem, asterisk.CauseNormal)
 	})
+}
+
+// dept is the menu's department: every destination the menu sends a call
+// to lies in its company, also for a call without one of its own.
+func (a *menuApp) dept() string {
+	if a.m.DepartmentID == 0 {
+		return ""
+	}
+	return strconv.FormatInt(a.m.DepartmentID, 10)
 }
 
 func refOf(d *calling.Destination) engine.Ref {
@@ -445,7 +454,7 @@ func (a *menuApp) choose(c *engine.Call, o Option) {
 	switch o.Action {
 	case ActionDestination:
 		c.CloseSegmentWith(ResultKey, detail)
-		c.SendTo(refOf(o.Destination))
+		c.SendToFrom(a.dept(), refOf(o.Destination))
 	case ActionRepeat:
 		a.noInput, a.invalid = 0, 0
 		a.greet(c)
@@ -458,17 +467,17 @@ func (a *menuApp) choose(c *engine.Call, o Option) {
 		c.SetValue(engine.ValueLanguage, o.Language)
 		c.CloseSegmentWith(ResultLanguage, detail)
 		if o.Destination != nil {
-			c.SendTo(refOf(o.Destination))
+			c.SendToFrom(a.dept(), refOf(o.Destination))
 			return
 		}
-		c.SendTo(a.ref)
+		c.SendToFrom(a.dept(), a.ref)
 	case ActionBack:
 		c.CloseSegmentWith(ResultBack, detail)
 		path := strings.Split(c.StringValue(valuePath), ",")
 		if len(path) >= 2 {
 			prev := path[len(path)-2]
 			c.SetValue(valuePath, strings.Join(path[:len(path)-1], ","))
-			c.SendTo(engine.Ref{Kind: Kind, ID: prev})
+			c.SendToFrom(a.dept(), engine.Ref{Kind: Kind, ID: prev})
 			return
 		}
 		// The first menu of the call has none to go back to: play it
@@ -485,5 +494,5 @@ func (a *menuApp) dial(c *engine.Call, number string) {
 	a.entries = append(a.entries, number)
 	a.digits = ""
 	c.CloseSegmentWith(ResultDirectDial, strings.Join(a.entries, ","))
-	c.SendTo(engine.Ref{Kind: engine.DestinationExtension, ID: u.ID})
+	c.SendToFrom(a.dept(), engine.Ref{Kind: engine.DestinationExtension, ID: u.ID})
 }
