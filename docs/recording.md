@@ -179,8 +179,11 @@ start again, and on-demand recording answers `call_is_fax`
   number ([own-devices.md](own-devices.md)): whoever answers there was not asked, also when the
   person who moved it gave the yes. The recording the yes started stops before they are bridged
   (`engine.MoveGuard`), the move waits for Asterisk's answer, and a stop that fails refuses the
-  move: the person at the number is hung up, the move ends `failed`, the call stays where it was
-  and hears `recording.not_stopped`. A recording by a rule or on demand goes on across the move.
+  move: the person at the number hears `unavailable.try_later` and is hung up, the move ends
+  `failed` (the record's move segment says `recording_not_stopped`), and the call stays where it
+  was and hears `recording.not_stopped`. Hanging up the old device while the move waits leaves
+  the call to the move. An emergency call's move never waits. A recording by a rule or on demand
+  goes on across the move as one recording.
 - **Emergency calls are matched only by rules with the direction `emergency`.** No other rule
   records them, on demand neither, and without such a rule nobody may start a recording of one,
   not through the API with `call.control` either.
