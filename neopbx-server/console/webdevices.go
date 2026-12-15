@@ -40,14 +40,19 @@ func webDeviceErr(err error) error {
 	return err
 }
 
-// Issue implements sipws.Devices. The credentials route writes the audit
-// entry of a new password itself.
-func (w webDevices) Issue(ctx context.Context, accountID int64, client sipws.Client) (sipws.Credential, error) {
+// Issue implements sipws.Devices.
+func (w webDevices) Issue(ctx context.Context, accountID int64, client sipws.Client, audit func(*store.Tx, sipws.Credential) error) (sipws.Credential, error) {
 	max := 0
 	if w.max != nil {
 		max = w.max()
 	}
-	c, err := w.s.IssueWebCredential(ctx, accountID, calling.Client{ID: client.ID, Kind: client.Kind, Name: client.Name}, max, nil)
+	var write func(*store.Tx, calling.WebCredential) error
+	if audit != nil {
+		write = func(tx *store.Tx, credential calling.WebCredential) error {
+			return audit(tx, sipCredential(credential))
+		}
+	}
+	c, err := w.s.IssueWebCredential(ctx, accountID, calling.Client{ID: client.ID, Kind: client.Kind, Name: client.Name}, max, write)
 	if err != nil {
 		return sipws.Credential{}, webDeviceErr(err)
 	}
@@ -80,16 +85,18 @@ func (w webDevices) IssueApp(ctx context.Context, sess appsession.Session, audit
 	if w.max != nil {
 		max = w.max()
 	}
-	c, err := w.s.IssueAppCredential(ctx, sess, max, func(tx *store.Tx, c calling.WebCredential) error {
-		return audit(tx, sipCredential(c))
-	})
+	var write func(*store.Tx, calling.WebCredential) error
+	if audit != nil {
+		write = func(tx *store.Tx, c calling.WebCredential) error { return audit(tx, sipCredential(c)) }
+	}
+	c, err := w.s.IssueAppCredential(ctx, sess, max, write)
 	return sipCredential(c), webDeviceErr(err)
 }
 
 func sipCredential(c calling.WebCredential) sipws.Credential {
 	return sipws.Credential{DeviceID: c.DeviceID, Username: c.Username, Password: c.Password, Extension: c.Extension,
 		DisplayName: c.DisplayName, ExpiresAt: c.ExpiresAt, Issued: c.Issued, Created: c.Created,
-		DeviceName: c.DeviceName, ClientKind: c.ClientKind}
+		DepartmentID: c.DepartmentID, DeviceName: c.DeviceName, ClientKind: c.ClientKind}
 }
 
 // AppDevice checks the association of the socket and the calling device.

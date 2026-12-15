@@ -510,14 +510,17 @@ action and setting is left out.
   change asks `POST /api/faxes/preview`, which shows the pages as the recipient gets them and every
   refusal before anything is dialled, in words that say what to do. An emergency number is refused
   in the app and never handed to the phone's dialer. A person who may send from no box (no
-  extension) is told so once. A printout (`faxSenderSeedProvider`) opens the sender with its pages.
-- **Print to fax on a computer**: choose **NeoPBX Fax** in any program. The native sender opens
-  with the printed TIFF; enter a number and send as usual. Another printout waits, with **Add its
-  pages to this fax**. Only sending or deliberately closing releases that printout. Calls, Settings
-  and switching tabs leave the draft in place. Printouts from while the app was
+  extension) is told so once.
+- **Print to fax on a computer**: choose **NeoPBX Fax** in any program. A window opens in front
+  with the first page, even when the app is in the tray. Type a number or choose a fax contact or
+  recent recipient. Choose **From** if you have several lines. Press Enter or **Send fax**.
+  **More options** opens the full sender with the pages, recipient and line (`faxSenderSeedProvider`).
+  **Discard** deletes the printout. Closing the preview or pressing Escape keeps it in **Fax**.
+  Another printout waits unless you choose **Add pages**. Calls, Settings and switching tabs leave
+  a draft in the full sender in place. Printouts from while the app was
   closed or the person signed out wait in **Fax** with their count, time, **Open** and **Discard**.
-  **Settings → Fax → Fax printer** shows the state and, on Windows, **Set up the printer** when
-  Windows needs an administrator. On Linux and macOS the app never changes CUPS group membership.
+  **Settings → Fax → Fax printer** shows the state and **Set up the printer** when the computer
+  needs an administrator. On Linux and macOS the app never changes CUPS group membership.
   See [Print to fax](desktop-fax.md) for the channel and what stays on the computer.
 - **The scan** (`fax_scan.dart`, `fax_image.dart`): behind `FaxScanner`. On iOS VisionKit's
   document camera (`org.neopbx.app/fax_scanner` in `AppDelegate.swift`) takes several pages and
@@ -1562,6 +1565,8 @@ The repository holds no keys. A build with push needs:
   the Google services plugin and compiles in Firebase Messaging (`packages/telecom`,
   `TelecomFirebaseMessagingService`); without the file both stay out. The relay needs a service
   account of the same project with permission to send FCM messages.
+  CI builds a second debug APK with placeholder project data and checks the merged debug and
+  release manifests. It never installs or publishes that APK. The saved APK has no push project.
 - iOS: an App ID with Push Notifications, an APNs key (`.p8`) with its key id and team id for the
   relay, the `aps-environment` entitlement and your signing team, set in Xcode or an untracked
   xcconfig. `Info.plist` already has the `voip` and `audio` background modes.

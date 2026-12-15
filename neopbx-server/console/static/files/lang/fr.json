@@ -589,6 +589,7 @@
     "mail_notice_invalid": "L'une des notifications n'existe pas.",
     "mail_password_required": "Saisissez à nouveau le mot de passe si vous changez l'hôte, le port ou le nom d'utilisateur. Celui qui est enregistré ne va qu'au serveur pour lequel il a été saisi.",
     "mail_port_invalid": "Le port doit être un nombre de 1 à 65535.",
+    "mail_relay_needs_console": "Un jeton d’API ne peut modifier que l’expéditeur et les notifications. Modifiez le serveur de messagerie, le port, le type de connexion, le nom d’utilisateur et le mot de passe dans la console.",
     "mail_security_invalid": "La connexion doit être STARTTLS, TLS ou aucune.",
     "mail_template_key_invalid": "Ce texte ne fait pas partie de ce message.",
     "mail_template_no_variables": "Ce texte ne peut pas utiliser de variables.",
@@ -984,6 +985,7 @@
     "speech_not_playable": "Cet enregistrement n'a pas d'audio à transcrire.",
     "speech_query_invalid": "Saisissez de 2 à 200 caractères pour rechercher.",
     "speech_queue_full": "Trop de tâches vocales sont en attente. Réessayez plus tard.",
+    "speech_rate_limited": "Vous avez demandé plusieurs transcriptions ou résumés. Attendez quelques minutes et réessayez.",
     "speech_service_failed": "Le service vocal n'a pas répondu comme prévu (statut {status}).",
     "speech_service_not_set": "Aucun service vocal n'est configuré. Saisissez d'abord son adresse.",
     "speech_setting_invalid": "Le réglage vocal {field} n'est pas valide.",
@@ -2230,7 +2232,8 @@
       "variable": "Le garder dans",
       "variables": "Envoyer ces variables",
       "waiting_variable": "Garder les appelants en attente dans",
-      "when": "Quand"
+      "when": "Quand",
+      "while_waiting": "Lire pendant l’attente"
     },
     "figures_30": "Appels des 30 derniers jours",
     "figures_7": "Appels des 7 derniers jours",
@@ -2647,7 +2650,8 @@
       "ways": "Où cela continue",
       "webhook_event": "Signaler {event} aux webhooks",
       "webhook_event_none": "Signaler aux webhooks (pas encore de nom)",
-      "went_on_at": "Continue à {step}."
+      "went_on_at": "Continue à {step}.",
+      "while_waiting": "Pendant l’attente, dire {what}"
     },
     "target_option": "{name} ({id})",
     "template": {
@@ -6465,6 +6469,14 @@
       "dock_where_text": "D'autres écrans commencent des deux côtés de celui-ci. Choisissez un écran et un bord.",
       "enrol_account_note": "Vérifiez que vous faites confiance à ce système téléphonique avant de continuer. Il connectera cet ordinateur au compte qui a créé le code.",
       "enrol_replace_note": "Cet ordinateur est déjà connecté à ce système téléphonique avec {account}. Continuer remplace cette connexion.",
+      "fax_not_saved": "Les réglages de l’imprimante n’ont pas pu être enregistrés. Configurez à nouveau l’imprimante.",
+      "fax_popup_add": "Ajouter les pages",
+      "fax_popup_another": "Une autre impression est arrivée",
+      "fax_popup_cancelled": "L’impression a été annulée.",
+      "fax_popup_getting": "Chargement des pages",
+      "fax_popup_more": "Plus d’options",
+      "fax_printouts_lost_one": "1 impression a été perdue à la fermeture de NeoPBX. Imprimez-la à nouveau.",
+      "fax_printouts_lost_other": "{count} impressions ont été perdues à la fermeture de NeoPBX. Imprimez-les à nouveau.",
       "fax_printouts_waiting_one": "1 impression en attente",
       "fax_printouts_waiting_other": "{count} impressions en attente",
       "fax_quit_back": "Revenir",
@@ -6480,6 +6492,7 @@
       "fax_state_needs_admin": "Votre compte ne peut pas ajouter d'imprimantes. Un administrateur peut l'autoriser une fois.",
       "fax_state_no_spooler": "Cet ordinateur n'a pas de système d'impression. Installez CUPS pour utiliser l'imprimante fax.",
       "fax_state_policy_off": "Votre administrateur a désactivé l'imprimante fax.",
+      "fax_state_profile_mismatch": "L’imprimante fax ne peut pas utiliser le dossier où NeoPBX enregistre ses données. Contactez votre administrateur.",
       "fax_state_ready": "{name} est prête. Les impressions attendent dans la file d'impression tant que NeoPBX est fermé.",
       "fax_state_signed_out": "L'imprimante apparaît dès que vous êtes connecté à un système téléphonique où vous pouvez envoyer des fax.",
       "fax_state_stuck": "Ton compte ne peut pas supprimer {name}. Demande à un administrateur de la supprimer dans les réglages des imprimantes de cet ordinateur.",
@@ -9846,6 +9859,19 @@
       "more_schedule": "Plus d’options de sauvegarde",
       "more_system": "Plus de paramètres système",
       "retention_targets": "Durée de conservation et cibles de copie"
+    },
+    "call_flow_limits": {
+      "applies": "S'applique au prochain message.",
+      "description": "Au-delà d'une limite, un flux n'envoie plus rien jusqu'à la fin de l'heure ou du jour, et la fiche de l'appel l'indique. Chaque message qu'un flux tente d'envoyer compte, même s'il n'est pas remis.",
+      "invalid": "Saisissez un nombre entier de 1 à {max}.",
+      "mails_per_flow_hour": "E-mails par flux et par heure",
+      "mails_per_recipient_day": "E-mails vers une adresse par service et par jour",
+      "more": "Messages des flux d'appels",
+      "posts_per_flow_hour": "Messages du chat d'équipe et événements webhook par flux et par heure",
+      "range": "De 1 à {max}. Un nouveau serveur a {default}.",
+      "sms_per_flow_hour": "SMS par flux et par heure",
+      "sms_per_recipient_day": "SMS vers un numéro par service et par jour",
+      "title": "Messages des flux d'appels"
     },
     "calling": {
       "applies_now": "S'applique tout de suite",

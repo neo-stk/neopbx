@@ -589,6 +589,7 @@
     "mail_notice_invalid": "Una dintre notificări nu există.",
     "mail_password_required": "Tastează din nou parola când schimbi gazda, portul sau numele de utilizator. Parola salvată merge doar la serverul pentru care a fost introdusă.",
     "mail_port_invalid": "Portul trebuie să fie un număr de la 1 la 65535.",
+    "mail_relay_needs_console": "Un token API poate schimba doar expeditorul și notificările. Schimbă serverul de e-mail, portul, tipul conexiunii, numele de utilizator și parola în consolă.",
     "mail_security_invalid": "Conexiunea trebuie să fie STARTTLS, TLS sau niciuna.",
     "mail_template_key_invalid": "Acest text nu face parte din acest e-mail.",
     "mail_template_no_variables": "Acest text nu poate folosi variabile.",
@@ -984,6 +985,7 @@
     "speech_not_playable": "Această înregistrare nu are sunet de transcris.",
     "speech_query_invalid": "Introdu între 2 și 200 de caractere pentru căutare.",
     "speech_queue_full": "Prea multe sarcini de vorbire așteaptă. Încearcă din nou mai târziu.",
+    "speech_rate_limited": "Ai cerut mai multe transcrieri sau rezumate. Așteaptă câteva minute și încearcă din nou.",
     "speech_service_failed": "Serviciul de vorbire nu a răspuns cum era de așteptat (stare {status}).",
     "speech_service_not_set": "Nu este configurat niciun serviciu de vorbire. Introdu mai întâi adresa lui.",
     "speech_setting_invalid": "Setarea de vorbire {field} nu este validă.",
@@ -2230,7 +2232,8 @@
       "variable": "Păstrează în",
       "variables": "Trimite aceste variabile",
       "waiting_variable": "Păstrează apelanții care așteaptă în",
-      "when": "Când"
+      "when": "Când",
+      "while_waiting": "Redă în timpul așteptării"
     },
     "figures_30": "Apelurile din ultimele 30 de zile",
     "figures_7": "Apelurile din ultimele 7 zile",
@@ -2647,7 +2650,8 @@
       "ways": "Unde continuă",
       "webhook_event": "Anunță webhook-urile: {event}",
       "webhook_event_none": "Anunță webhook-urile (încă fără nume)",
-      "went_on_at": "Continuă la {step}."
+      "went_on_at": "Continuă la {step}.",
+      "while_waiting": "În timpul așteptării, spune {what}"
     },
     "target_option": "{name} ({id})",
     "template": {
@@ -6465,6 +6469,14 @@
       "dock_where_text": "De ambele părți ale acestui ecran încep alte monitoare. Alege un ecran și o margine.",
       "enrol_account_note": "Asigură-te că ai încredere în acest sistem telefonic înainte de a continua. Acest computer va fi conectat la contul care a creat codul.",
       "enrol_replace_note": "Pe acest computer este deja conectat {account} la acest sistem telefonic. Dacă continui, această conectare este înlocuită.",
+      "fax_not_saved": "Nu s-au putut salva setările imprimantei. Configurează din nou imprimanta.",
+      "fax_popup_add": "Adaugă pagini",
+      "fax_popup_another": "A sosit un alt document tipărit",
+      "fax_popup_cancelled": "Imprimarea a fost anulată.",
+      "fax_popup_getting": "Se încarcă paginile",
+      "fax_popup_more": "Mai multe opțiuni",
+      "fax_printouts_lost_one": "1 imprimare s-a pierdut la închiderea NeoPBX. Imprim-o din nou.",
+      "fax_printouts_lost_other": "Imprimări pierdute la închiderea NeoPBX: {count}. Imprimă-le din nou.",
       "fax_printouts_waiting_one": "1 imprimare așteaptă",
       "fax_printouts_waiting_other": "Imprimări în așteptare: {count}",
       "fax_quit_back": "Înapoi",
@@ -6480,6 +6492,7 @@
       "fax_state_needs_admin": "Contul tău nu are voie să adauge imprimante. Un administrator poate permite asta o dată.",
       "fax_state_no_spooler": "Acest computer nu are un sistem de imprimare. Instalează CUPS ca să folosești imprimanta de fax.",
       "fax_state_policy_off": "Administratorul a dezactivat imprimanta de fax.",
+      "fax_state_profile_mismatch": "Imprimanta de fax nu poate folosi folderul în care NeoPBX își păstrează datele. Contactează administratorul.",
       "fax_state_ready": "{name} este gata. Imprimările așteaptă în coada de imprimare cât timp NeoPBX este închis.",
       "fax_state_signed_out": "Imprimanta apare de îndată ce te conectezi la un sistem telefonic din care poți trimite faxuri.",
       "fax_state_stuck": "Contul tău nu poate elimina imprimanta {name}. Roagă un administrator să o elimine din setările imprimantelor de pe acest computer.",
@@ -9847,6 +9860,19 @@
       "more_schedule": "Mai multe opțiuni de rezervă",
       "more_system": "Mai multe setări de sistem",
       "retention_targets": "Limită de vechime și destinații de copiere"
+    },
+    "call_flow_limits": {
+      "applies": "Se aplică de la următorul mesaj.",
+      "description": "Peste o limită, un flux nu mai trimite nimic până la sfârșitul orei sau al zilei, iar fișa apelului o spune. Contează fiecare mesaj pe care un flux încearcă să-l trimită, chiar și unul care nu ajunge.",
+      "invalid": "Introduceți un număr întreg de la 1 la {max}.",
+      "mails_per_flow_hour": "E-mailuri pe flux și oră",
+      "mails_per_recipient_day": "E-mailuri către o adresă pe departament și zi",
+      "more": "Mesaje din fluxurile de apel",
+      "posts_per_flow_hour": "Postări în chatul echipei și evenimente webhook pe flux și oră",
+      "range": "De la 1 la {max}. Un server nou are {default}.",
+      "sms_per_flow_hour": "SMS-uri pe flux și oră",
+      "sms_per_recipient_day": "SMS-uri către un număr pe departament și zi",
+      "title": "Mesaje din fluxurile de apel"
     },
     "calling": {
       "applies_now": "Se aplică imediat",

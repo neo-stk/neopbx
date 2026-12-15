@@ -589,6 +589,7 @@
     "mail_notice_invalid": "En av aviseringarna finns inte.",
     "mail_password_required": "Skriv lösenordet igen när du ändrar värd, port eller användarnamn. Det sparade skickas bara till servern det skrevs in för.",
     "mail_port_invalid": "Porten måste vara ett tal från 1 till 65535.",
+    "mail_relay_needs_console": "En API-token kan bara ändra avsändare och aviseringar. Ändra e-postserver, port, anslutningstyp, användarnamn och lösenord i konsolen.",
     "mail_security_invalid": "Anslutningen måste vara STARTTLS, TLS eller ingen.",
     "mail_template_key_invalid": "Den här texten hör inte till det här mejlet.",
     "mail_template_no_variables": "Den här texten får inte använda variabler.",
@@ -984,6 +985,7 @@
     "speech_not_playable": "Den här inspelningen har inget ljud att transkribera.",
     "speech_query_invalid": "Ange 2 till 200 tecken för att söka.",
     "speech_queue_full": "För många taljobb väntar. Försök igen senare.",
+    "speech_rate_limited": "Du har begärt flera transkriptioner eller sammanfattningar. Vänta några minuter och försök igen.",
     "speech_service_failed": "Taltjänsten svarade inte som väntat (status {status}).",
     "speech_service_not_set": "Ingen taltjänst är inställd. Ange dess adress först.",
     "speech_setting_invalid": "Talinställningen {field} är inte giltig.",
@@ -2230,7 +2232,8 @@
       "variable": "Spara i",
       "variables": "Skicka med dessa variabler",
       "waiting_variable": "Spara väntande samtal i",
-      "when": "När"
+      "when": "När",
+      "while_waiting": "Spela upp under väntetiden"
     },
     "figures_30": "Samtal de senaste 30 dagarna",
     "figures_7": "Samtal de senaste 7 dagarna",
@@ -2647,7 +2650,8 @@
       "ways": "Vart det går vidare",
       "webhook_event": "Berätta {event} för webhooks",
       "webhook_event_none": "Berätta för webhooks (inget namn än)",
-      "went_on_at": "Fortsätter vid {step}."
+      "went_on_at": "Fortsätter vid {step}.",
+      "while_waiting": "Säg {what} under väntetiden"
     },
     "target_option": "{name} ({id})",
     "template": {
@@ -6465,6 +6469,14 @@
       "dock_where_text": "Andra skärmar börjar på båda sidor av den här skärmen. Välj en skärm och en kant.",
       "enrol_account_note": "Se till att du litar på det här telefonsystemet innan du fortsätter. Den här datorn loggas in på kontot som skapade koden.",
       "enrol_replace_note": "Den här datorn har redan {account} på det här telefonsystemet. Om du fortsätter ersätts den inloggningen.",
+      "fax_not_saved": "Det gick inte att spara skrivarinställningarna. Ställ in skrivaren igen.",
+      "fax_popup_add": "Lägg till sidor",
+      "fax_popup_another": "En till utskrift har kommit",
+      "fax_popup_cancelled": "Utskriften avbröts.",
+      "fax_popup_getting": "Hämtar sidor",
+      "fax_popup_more": "Fler alternativ",
+      "fax_printouts_lost_one": "1 utskrift gick förlorad när NeoPBX stängdes. Skriv ut den igen.",
+      "fax_printouts_lost_other": "{count} utskrifter gick förlorade när NeoPBX stängdes. Skriv ut dem igen.",
       "fax_printouts_waiting_one": "1 utskrift väntar",
       "fax_printouts_waiting_other": "{count} utskrifter väntar",
       "fax_quit_back": "Gå tillbaka",
@@ -6480,6 +6492,7 @@
       "fax_state_needs_admin": "Ditt konto får inte lägga till skrivare. En administratör kan tillåta det en gång.",
       "fax_state_no_spooler": "Den här datorn har inget utskriftssystem. Installera CUPS för att använda faxskrivaren.",
       "fax_state_policy_off": "Din administratör har stängt av faxskrivaren.",
+      "fax_state_profile_mismatch": "Faxskrivaren kan inte använda mappen där NeoPBX sparar sina data. Kontakta din administratör.",
       "fax_state_ready": "{name} är klar. Utskrifter väntar i utskriftskön medan NeoPBX är stängt.",
       "fax_state_signed_out": "Skrivaren visas så snart du är inloggad på ett telefonsystem där du får skicka fax.",
       "fax_state_stuck": "Ditt konto får inte ta bort {name}. Be en administratör att ta bort den i datorns skrivarinställningar.",
@@ -9846,6 +9859,19 @@
       "more_schedule": "Fler säkerhetskopieringsval",
       "more_system": "Fler systeminställningar",
       "retention_targets": "Åldersgräns och kopieringsmål"
+    },
+    "call_flow_limits": {
+      "applies": "Gäller från nästa meddelande.",
+      "description": "Över en gräns skickar ett flöde inget mer förrän timmen eller dagen är slut, och samtalets post säger det. Varje meddelande ett flöde försöker skicka räknas, även ett som inte levereras.",
+      "invalid": "Ange ett heltal från 1 till {max}.",
+      "mails_per_flow_hour": "E-post per flöde och timme",
+      "mails_per_recipient_day": "E-post till en adress per avdelning och dag",
+      "more": "Meddelanden från samtalsflöden",
+      "posts_per_flow_hour": "Teamchattinlägg och webhook-händelser per flöde och timme",
+      "range": "Från 1 till {max}. En ny server har {default}.",
+      "sms_per_flow_hour": "Sms per flöde och timme",
+      "sms_per_recipient_day": "Sms till ett nummer per avdelning och dag",
+      "title": "Meddelanden från samtalsflöden"
     },
     "calling": {
       "applies_now": "Gäller direkt",

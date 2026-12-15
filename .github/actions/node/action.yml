@@ -1,0 +1,40 @@
+# Node of .node-version, with npm's download cache through
+# ./.github/actions/cache: runs on main save it, pull requests restore
+# main's (#1687). setup-node's own cache would save a copy into every pull
+# request's scope.
+#
+#   - uses: ./.github/actions/node
+#     with:
+#       lockfiles: web-ui/package-lock.json
+name: Node
+description: actions/setup-node with npm's cache saved by main only
+inputs:
+  lockfiles:
+    description: The package-lock.json files whose packages the job installs, one per line
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      with:
+        node-version-file: .node-version
+        package-manager-cache: false
+
+    - name: npm's cache folder and the lock files' hash
+      id: npm
+      shell: bash
+      env:
+        LOCKFILES: ${{ inputs.lockfiles }}
+      run: |
+        hash=$(while read -r f; do [ -z "$f" ] || sha256sum "$f"; done <<<"$LOCKFILES" | sha256sum | cut -c1-16)
+        {
+          echo "path=$(npm config get cache)"
+          echo "hash=$hash"
+        } >>"$GITHUB_OUTPUT"
+
+    - name: npm's downloads from the cache
+      uses: ./.github/actions/cache
+      with:
+        path: ${{ steps.npm.outputs.path }}
+        key: npm-${{ runner.os }}-${{ runner.arch }}-${{ steps.npm.outputs.hash }}
+        restore-keys: npm-${{ runner.os }}-${{ runner.arch }}-

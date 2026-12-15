@@ -66,6 +66,8 @@ runs:
       uses: ./.github/actions/apt
       with:
         packages: ${{ steps.pw.outputs.packages }}
+        # About 55 MB, seconds from a mirror that works
+        download-seconds: '120'
 
     - name: Get the browsers from the cache
       id: restore
@@ -83,10 +85,10 @@ runs:
         BROWSERS: ${{ inputs.browsers }}
         RETRY: ${{ github.action_path }}/../../retry.sh
       # shellcheck disable=SC2086
-      run: '"$RETRY" 3 300 npx playwright install $BROWSERS'
+      run: '"$RETRY" 2 180 npx playwright install $BROWSERS'
 
     - name: Keep the browsers for the next runs
-      if: inputs.packages-only != 'true' && github.event_name != 'pull_request' && steps.restore.outputs.cache-hit != 'true'
+      if: inputs.packages-only != 'true' && github.ref == 'refs/heads/main' && steps.restore.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/ms-playwright

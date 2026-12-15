@@ -92,21 +92,40 @@ func TestEmergencyCallToAnOutsideTrunkCannotLeave(t *testing.T) {
 	call, err := phone.Dial(pctx, "112")
 	must(t, err)
 	code, err := call.WaitFailed(pctx)
+	elapsed := time.Since(dialled)
 	must(t, err)
 	if code < 400 {
 		t.Errorf("the call got %d", code)
 	}
-	full, err := a.ReadFile(ctx, "/var/log/asterisk/full.log")
-	must(t, err)
-	if !strings.Contains(full, "PJSIP/112@trk-real") {
-		t.Errorf("the failsafe did not try the trunk:\n%s", full)
-	}
 	// The INVITE could not be sent at all: the dial failed at once. With
 	// a route out it would have left and waited for an answer.
-	if !strings.Contains(full, "Everyone is busy/congested") {
-		t.Errorf("the dial to the outside trunk did not fail at once:\n%s", full)
+	if elapsed > 3*time.Second {
+		t.Errorf("the call took %v to fail, want at once", elapsed)
 	}
-	if d := time.Since(dialled); d > 3*time.Second {
-		t.Errorf("the call took %v to fail, want at once", d)
+	waitForLogEntries(t, ctx, a, "PJSIP/112@trk-real", "Everyone is busy/congested")
+}
+
+func waitForLogEntries(t *testing.T, ctx context.Context, server *sandbox.Asterisk, entries ...string) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	for {
+		full, err := server.ReadFile(ctx, sandbox.LogDir+"/full.log")
+		must(t, err)
+		missing := ""
+		for _, entry := range entries {
+			if !strings.Contains(full, entry) {
+				missing = entry
+				break
+			}
+		}
+		if missing == "" {
+			return full
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("Asterisk did not log %q:\n%s", missing, full)
+		case <-time.After(50 * time.Millisecond):
+		}
 	}
 }

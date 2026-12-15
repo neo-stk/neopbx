@@ -10,7 +10,7 @@
 	import { ApiError } from '#lib/api/client.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import { listQueues, type QueueListItem } from '#lib/api/queues.ts';
-	import { deleteWallboard, listWallboards, type Wallboard } from '#lib/api/supervisor.ts';
+	import { deleteWallboard, listMonitorQueues, listWallboards, type Wallboard } from '#lib/api/supervisor.ts';
 	import { formatWords } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
@@ -33,6 +33,9 @@
 
 	let rows = $state.raw<Wallboard[]>([]);
 	let queues = $state.raw<QueueListItem[]>([]);
+	// The queues the person may watch, for the names of the board's queues
+	// when they may not edit boards (queue.view or a queue's supervisor)
+	let watched = $state.raw<{ id: string; name: string }[]>([]);
 	let departments = $state.raw<Department[]>([]);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
@@ -58,14 +61,23 @@
 		}
 	}
 
+	async function loadWatched() {
+		try {
+			watched = await listMonitorQueues();
+		} catch {
+			// The names of queues show as their ids
+		}
+	}
+
 	$effect(() => {
 		untrack(() => {
 			void load();
 			if (canEdit) void loadChoices();
+			else void loadWatched();
 		});
 	});
 
-	const queueName = $derived(new Map(queues.map((q) => [q.id, q.name])));
+	const queueName = $derived(new Map([...watched, ...queues].map((q) => [q.id, q.name])));
 
 	let editing = $state<{ board: Wallboard | null } | null>(null);
 	let kiosk = $state.raw<Wallboard | null>(null);

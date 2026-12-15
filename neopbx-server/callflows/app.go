@@ -113,9 +113,9 @@ func (a *app) Enter(c *engine.Call) {
 		// per call and never in a call flow: two flows whose fallbacks are
 		// each other would send the call between them without end
 		if a.duration > 0 && c.StringValue(valueLimitFallback) == "" {
-			if fb := a.run.Program.Doc.Fallback; fb != nil && fb.Kind != Kind {
+			if fb, ok := a.fallback(c); ok && fb.Kind != Kind {
 				c.SetValue(valueLimitFallback, "1")
-				c.SendTo(engine.Ref{Kind: engine.DestinationKind(fb.Kind), ID: fb.ID})
+				c.SendTo(fb)
 				return
 			}
 		}
@@ -575,6 +575,12 @@ func (a *app) items(c *engine.Call, list []Item) ([]SayItem, error) {
 // say plays a list of items and runs then when it finished (or at once
 // when there is nothing to play).
 func (a *app) say(c *engine.Call, list []Item, st state, then func(c *engine.Call)) {
+	a.preparePrompts(c, list, func(items []SayItem) {
+		a.playItems(c, items, st, then)
+	})
+}
+
+func (a *app) preparePrompts(c *engine.Call, list []Item, ready func([]SayItem)) {
 	items, err := a.items(c, list)
 	if err != nil {
 		if a.question {
@@ -591,10 +597,10 @@ func (a *app) say(c *engine.Call, list []Item, st state, then func(c *engine.Cal
 		}
 	}
 	if texts > 0 && a.r.speech() != nil {
-		a.synthesize(c, items, st, then)
+		a.synthesize(c, items, ready)
 		return
 	}
-	a.playItems(c, items, st, then)
+	ready(items)
 }
 
 func (a *app) playItems(c *engine.Call, items []SayItem, st state, then func(c *engine.Call)) {
@@ -660,7 +666,7 @@ func promptNames(items []SayItem) []string {
 }
 
 // synthesize asks the speech engine for the text items, then plays.
-func (a *app) synthesize(c *engine.Call, items []SayItem, st state, then func(c *engine.Call)) {
+func (a *app) synthesize(c *engine.Call, items []SayItem, ready func([]SayItem)) {
 	lang, sp := a.languages[0], a.r.speech()
 	a.async(c, func(ctx context.Context) any {
 		out := make([]SayItem, len(items))
@@ -677,7 +683,7 @@ func (a *app) synthesize(c *engine.Call, items []SayItem, st state, then func(c 
 		}
 		return out
 	}, func(c *engine.Call, res any) {
-		a.playItems(c, res.([]SayItem), st, then)
+		ready(res.([]SayItem))
 	})
 }
 
@@ -1026,7 +1032,7 @@ func (a *app) Timer(c *engine.Call, name string) {
 			a.cancel()
 			a.cancel = nil
 		}
-		a.asyncFailed(c, "timeout")
+		a.joinPlayback(c, func(call *engine.Call) { a.asyncFailed(call, "timeout") })
 	}
 }
 
@@ -1170,11 +1176,38 @@ func (a *app) stop(c *engine.Call, result, detail string) {
 		// The caller is gone: nobody to send to the fallback or to tell
 		return
 	}
-	if f := a.p.Doc.Fallback; f != nil && !(result == ResultLimit && detail == "call_seconds") {
-		c.SendTo(engine.Ref{Kind: engine.DestinationKind(f.Kind), ID: f.ID})
+	if result == ResultLimit && detail == "call_seconds" {
+		a.sayThenEnd(c, "flow.not_available")
+		return
+	}
+	if f, ok := a.fallback(c); ok {
+		c.SendTo(f)
 		return
 	}
 	a.sayThenEnd(c, "flow.not_available")
+}
+
+// fallback is where the flow sends a call it cannot finish. It is checked
+// like a transfer (allowed): a fallback of another company, for the call
+// or for the flow, is no fallback, and the caller hears that the service
+// is not available instead.
+func (a *app) fallback(c *engine.Call) (engine.Ref, bool) {
+	var doc *Document
+	switch {
+	case a.p != nil:
+		doc = &a.p.Doc
+	case a.run != nil && a.run.Program != nil:
+		doc = &a.run.Program.Doc
+	}
+	if doc == nil || doc.Fallback == nil {
+		return engine.Ref{}, false
+	}
+	ref := engine.Ref{Kind: engine.DestinationKind(doc.Fallback.Kind), ID: doc.Fallback.ID}
+	if a.run == nil || !a.allowed(c, ref) {
+		c.Logger().Warn("the call flow's fallback lies in another company", "flow", a.ref.ID, "kind", ref.Kind, "id", ref.ID)
+		return engine.Ref{}, false
+	}
+	return ref, true
 }
 
 // notAvailable answers a call the flow does not run and tells the caller
@@ -1345,6 +1378,12 @@ func (a *app) async2(c *engine.Call, timeout time.Duration, work func(ctx contex
 // asyncFailed takes the error port of a node whose request did not come
 // back in time.
 func (a *app) asyncFailed(c *engine.Call, why string) {
+	if a.next != nil {
+		next := a.next
+		a.next = nil
+		next(c)
+		return
+	}
 	switch a.node.Config.(type) {
 	case *HTTPConfig:
 		a.leave(c, "error", why)
@@ -1359,15 +1398,35 @@ func (a *app) asyncFailed(c *engine.Call, why string) {
 	case *QueueStatusConfig:
 		a.leave(c, "error", why)
 	default:
-		// A synthesis that never came: play without it.
-		if a.next != nil {
-			next := a.next
-			a.next = nil
-			next(c)
-			return
-		}
 		a.fail(c, errors.New(why))
 	}
+}
+
+func (a *app) joinPlayback(call *engine.Call, next func(*engine.Call)) {
+	if a.playback != "" {
+		a.st, a.next = stPlaying, next
+		return
+	}
+	next(call)
+}
+
+func (a *app) request(call *engine.Call, prompts []Item, timeout time.Duration, work func(context.Context) any, done func(*engine.Call, any)) {
+	if len(prompts) == 0 || a.afterCall != "" {
+		a.async2(call, timeout, work, done)
+		return
+	}
+	start := func(items []SayItem) {
+		a.next = nil
+		a.playItems(call, items, stAsync, func(*engine.Call) {})
+		if a.expire(call) {
+			return
+		}
+		a.async2(call, timeout, work, func(call *engine.Call, result any) {
+			a.joinPlayback(call, func(call *engine.Call) { done(call, result) })
+		})
+	}
+	a.next = func(*engine.Call) { start(nil) }
+	a.preparePrompts(call, prompts, start)
 }
 
 func (a *app) http(c *engine.Call, cfg *HTTPConfig) {
@@ -1437,7 +1496,7 @@ func (a *app) http(c *engine.Call, cfg *HTTPConfig) {
 		return
 	}
 	requests, node := a.r.Requests, a.node.ID
-	a.async2(c, req.Timeout, func(ctx context.Context) any {
+	a.request(c, cfg.WhileWaiting, req.Timeout, func(ctx context.Context) any {
 		return requests.Do(context.WithValue(ctx, nodeKey{}, node), req)
 	}, func(c *engine.Call, res any) {
 		a.httpDone(c, cfg, res.(Response))
@@ -1560,7 +1619,7 @@ func (a *app) lookup(c *engine.Call, cfg *LookupConfig) {
 		r     LookupResult
 		found bool
 	}
-	a.async2(c, 5*time.Second, func(ctx context.Context) any {
+	a.request(c, cfg.WhileWaiting, 5*time.Second, func(ctx context.Context) any {
 		r, found, err := provider.Lookup(ctx, dept, number)
 		return result{r, found && err == nil}
 	}, func(c *engine.Call, res any) {

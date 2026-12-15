@@ -1593,6 +1593,32 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'Pengaturan printer tidak dapat disimpan. Siapkan ulang printer.';
+
+  @override
+  String get desktopFaxPopupAdd => 'Tambahkan halaman';
+
+  @override
+  String get desktopFaxPopupAnother => 'Ada hasil cetak baru';
+
+  @override
+  String get desktopFaxPopupCancelled => 'Pencetakan dibatalkan.';
+
+  @override
+  String get desktopFaxPopupGetting => 'Memuat halaman';
+
+  @override
+  String get desktopFaxPopupMore => 'Opsi lainnya';
+
+  @override
+  String get desktopFaxPrintoutsLostOne => '1 cetakan hilang saat NeoPBX ditutup. Cetak lagi.';
+
+  @override
+  String desktopFaxPrintoutsLostOther(String count) {
+    return '$count cetakan hilang saat NeoPBX ditutup. Cetak lagi.';
+  }
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 cetakan menunggu';
 
   @override
@@ -1644,6 +1670,10 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Administrator Anda mematikan printer faks.';
+
+  @override
+  String get desktopFaxStateProfileMismatch =>
+      'Printer faks tidak dapat menggunakan folder tempat NeoPBX menyimpan datanya. Hubungi administrator Anda.';
 
   @override
   String desktopFaxStateReady(String name) {

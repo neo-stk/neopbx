@@ -289,7 +289,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		defer func() {
 			if !work.queued {
-				s.Jobs.finish(nil)
+				s.Jobs.finish(work, nil, "", "")
 			}
 		}()
 	}
@@ -346,8 +346,30 @@ type printoutView struct {
 	*Delivery
 }
 
+type jobView struct {
+	ID       string `json:"id"`
+	State    string `json:"state"`
+	Received string `json:"received_at"`
+	*Delivery
+}
+
+func (j *Jobs) viewsLocked() []jobView {
+	views := make([]jobView, 0, len(j.list)+len(j.pending))
+	for _, page := range j.list {
+		views = append(views, jobView{ID: page.ID, State: "listed", Received: viewOf(page).Received, Delivery: page.Delivery})
+	}
+	for _, work := range j.pending {
+		state := "receiving"
+		if work.queued {
+			state = "pending"
+		}
+		views = append(views, jobView{ID: work.id, State: state, Received: work.received.UTC().Format(StampLayout), Delivery: work.marker()})
+	}
+	return views
+}
+
 func viewOf(p *Printout) printoutView {
-	return printoutView{ID: p.ID, Name: p.Name, Pages: len(p.Pages), Bytes: len(p.tiff), Received: p.Received.UTC().Format("2006-01-02T15:04:05.000Z"), Delivery: p.Delivery}
+	return printoutView{ID: p.ID, Name: p.Name, Pages: len(p.Pages), Bytes: len(p.tiff), Received: p.Received.UTC().Format(StampLayout), Delivery: p.Delivery}
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -367,6 +389,11 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case path == "/events" && r.Method == http.MethodGet:
 		s.events(w, r)
+	case path == "/jobs" && r.Method == http.MethodGet:
+		s.Jobs.mu.Lock()
+		views := s.Jobs.viewsLocked()
+		s.Jobs.mu.Unlock()
+		writeJSON(w, 200, views)
 	case path == "/printouts" && r.Method == http.MethodGet:
 		list, pending := s.Jobs.snapshot()
 		w.Header().Set("X-NeoPBX-Pending", strconv.Itoa(pending))
@@ -500,7 +527,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		plain(w, 500, "No streaming.")
 		return
 	}
-	ch, done := s.Jobs.Subscribe()
+	initial, wake, take, done := s.Jobs.subscribe()
 	defer done()
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
@@ -511,8 +538,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		fl.Flush()
 		return err == nil
 	}
-	// What is there already
-	if !send(Event{Type: "printouts"}) {
+	if !send(initial) {
 		return
 	}
 	tick := time.NewTicker(25 * time.Second)
@@ -521,8 +547,14 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done():
 			return
-		case e := <-ch:
-			if !send(e) {
+		case <-wake:
+			events, open := take()
+			for _, e := range events {
+				if !send(e) {
+					return
+				}
+			}
+			if !open {
 				return
 			}
 		case <-tick.C:

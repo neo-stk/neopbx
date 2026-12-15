@@ -1,0 +1,33 @@
+# Go of neopbx-server/go.mod, with the module and build caches through
+# ./.github/actions/cache: runs on main save them, pull requests restore
+# main's (#1687). setup-go's own cache would save about 100 MB into every
+# pull request's scope.
+#
+#   - uses: ./.github/actions/go
+name: Go
+description: actions/setup-go with its caches saved by main only
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+      with:
+        go-version-file: neopbx-server/go.mod
+        cache: false
+
+    - name: Go's cache folders
+      id: go
+      shell: bash
+      run: |
+        {
+          echo "key=go-${RUNNER_OS}-${RUNNER_ARCH}-${ImageOS:-image}-$(go env GOVERSION)-"
+          echo "paths<<EOF"
+          go env GOMODCACHE GOCACHE
+          echo "EOF"
+        } >>"$GITHUB_OUTPUT"
+
+    - name: Go's modules and builds from the cache
+      uses: ./.github/actions/cache
+      with:
+        path: ${{ steps.go.outputs.paths }}
+        key: ${{ steps.go.outputs.key }}${{ hashFiles('neopbx-server/go.sum') }}
+        restore-keys: ${{ steps.go.outputs.key }}

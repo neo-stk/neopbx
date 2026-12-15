@@ -87,6 +87,10 @@ type Status struct {
 	Waiting *Waiting `json:"waiting,omitempty"`
 }
 
+// StampLayout is how the program writes every time: UTC, RFC 3339, with
+// milliseconds, also when the source has whole seconds only (CUPS).
+const StampLayout = "2006-01-02T15:04:05.000Z"
+
 type Waiting struct {
 	Count int    `json:"count"`
 	Since string `json:"since,omitempty"`
@@ -116,7 +120,20 @@ type Control struct {
 	apply       sync.Mutex
 	activatedAt time.Time
 	offerIDs    map[int32]bool
-	clock       func() time.Time
+	spool       *Spool
+	spoolOffers map[uint32]time.Time
+	// spoolKnown: the spooler's jobs at the last activation are known
+	spoolKnown bool
+	clock      func() time.Time
+}
+
+func (c *Control) AttachSpool(spool *Spool) {
+	if !c.Manage {
+		return
+	}
+	spool.Jobs.pause(true, false)
+	c.spool = spool
+	spool.control = c
 }
 
 func (c *Control) now() time.Time {
@@ -149,6 +166,9 @@ func (c *Control) Waiting() *Waiting {
 }
 
 func (c *Control) waiting() *Waiting {
+	if c.spool != nil {
+		return c.spoolWaiting()
+	}
 	cups, ok := c.Setup.(*CUPS)
 	if !ok || cups.Socket == "" || c.Reg.Queue == "" {
 		return nil
@@ -163,7 +183,7 @@ func (c *Control) waiting() *Waiting {
 	}
 	waiting := &Waiting{Count: count}
 	if waiting.Count > 0 {
-		waiting.Since = since.UTC().Format(time.RFC3339)
+		waiting.Since = since.UTC().Format(StampLayout)
 	}
 	return waiting
 }
@@ -235,7 +255,7 @@ func (c *Control) delivery() *Delivery {
 		return &Delivery{OfferOnly: true}
 	}
 	offer := c.offerIDs[id] || !created.After(c.activatedAt) || created.After(c.now())
-	return &Delivery{OfferOnly: offer, QueuedAt: created.UTC().Format(time.RFC3339)}
+	return &Delivery{OfferOnly: offer, QueuedAt: created.UTC().Format(StampLayout)}
 }
 
 func (c *Control) set(s Status) Status {

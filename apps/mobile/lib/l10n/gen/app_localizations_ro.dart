@@ -1595,6 +1595,32 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxNotSaved => 'Nu s-au putut salva setările imprimantei. Configurează din nou imprimanta.';
+
+  @override
+  String get desktopFaxPopupAdd => 'Adaugă pagini';
+
+  @override
+  String get desktopFaxPopupAnother => 'A sosit un alt document tipărit';
+
+  @override
+  String get desktopFaxPopupCancelled => 'Imprimarea a fost anulată.';
+
+  @override
+  String get desktopFaxPopupGetting => 'Se încarcă paginile';
+
+  @override
+  String get desktopFaxPopupMore => 'Mai multe opțiuni';
+
+  @override
+  String get desktopFaxPrintoutsLostOne => '1 imprimare s-a pierdut la închiderea NeoPBX. Imprim-o din nou.';
+
+  @override
+  String desktopFaxPrintoutsLostOther(String count) {
+    return 'Imprimări pierdute la închiderea NeoPBX: $count. Imprimă-le din nou.';
+  }
+
+  @override
   String get desktopFaxPrintoutsWaitingOne => '1 imprimare așteaptă';
 
   @override
@@ -1646,6 +1672,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Administratorul a dezactivat imprimanta de fax.';
+
+  @override
+  String get desktopFaxStateProfileMismatch =>
+      'Imprimanta de fax nu poate folosi folderul în care NeoPBX își păstrează datele. Contactează administratorul.';
 
   @override
   String desktopFaxStateReady(String name) {

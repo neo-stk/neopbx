@@ -87,15 +87,16 @@ type jobInfo2 struct {
 
 // SpoolJob is a job in a printer's queue.
 type SpoolJob struct {
-	ID        uint32 `json:"id"`
-	Document  string `json:"document"`
-	User      string `json:"user"`
-	Status    uint32 `json:"status"`
-	StartTime uint32 `json:"start"`
-	UntilTime uint32 `json:"until"`
-	Position  uint32 `json:"position"`
-	Pages     uint32 `json:"pages"`
-	Size      uint32 `json:"size"`
+	Submitted time.Time `json:"-"`
+	ID        uint32    `json:"id"`
+	Document  string    `json:"document"`
+	User      string    `json:"user"`
+	Status    uint32    `json:"status"`
+	StartTime uint32    `json:"start"`
+	UntilTime uint32    `json:"until"`
+	Position  uint32    `json:"position"`
+	Pages     uint32    `json:"pages"`
+	Size      uint32    `json:"size"`
 }
 
 // spoolPrinter is an open printer handle.
@@ -147,7 +148,12 @@ func (p *spoolPrinter) Jobs() ([]SpoolJob, error) {
 	infos := unsafe.Slice((*jobInfo2)(unsafe.Pointer(&buf[0])), count)
 	out := make([]SpoolJob, 0, count)
 	for _, j := range infos {
-		out = append(out, SpoolJob{ID: j.JobID, Document: windows.UTF16PtrToString(j.Document), User: windows.UTF16PtrToString(j.UserName),
+		stamp := j.Submitted
+		var submitted time.Time
+		if stamp.Year != 0 {
+			submitted = time.Date(int(stamp.Year), time.Month(stamp.Month), int(stamp.Day), int(stamp.Hour), int(stamp.Minute), int(stamp.Second), int(stamp.Milliseconds)*int(time.Millisecond), time.UTC)
+		}
+		out = append(out, SpoolJob{ID: j.JobID, Submitted: submitted, Document: windows.UTF16PtrToString(j.Document), User: windows.UTF16PtrToString(j.UserName),
 			Status: j.Status, StartTime: j.StartTime, UntilTime: j.UntilTime, Position: j.Position, Pages: j.TotalPages, Size: j.Size})
 	}
 	return out, nil
@@ -238,6 +244,21 @@ func (q *winQueue) jobs() (*spoolPrinter, []SpoolJob, error) {
 	}
 	sort.Slice(jobs, func(a, b int) bool { return jobs[a].Position < jobs[b].Position })
 	return p, jobs, nil
+}
+
+func (q *winQueue) Snapshot() (map[uint32]time.Time, error) {
+	printer, jobs, err := q.jobs()
+	if err != nil {
+		return nil, err
+	}
+	defer printer.Close()
+	entries := make(map[uint32]time.Time)
+	for _, job := range jobs {
+		if job.Status&jobDone == 0 {
+			entries[job.ID] = job.Submitted
+		}
+	}
+	return entries, nil
 }
 
 // HoldAll pauses every job, also one the spooler failed to write while the

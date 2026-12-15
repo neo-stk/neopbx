@@ -589,6 +589,7 @@
     "mail_notice_invalid": "Uma das notificações não existe.",
     "mail_password_required": "Digite a senha de novo ao mudar o host, a porta ou o nome de usuário. A senha salva só vai para o servidor para o qual foi digitada.",
     "mail_port_invalid": "A porta tem de ser um número de 1 a 65535.",
+    "mail_relay_needs_console": "Um token de API só pode alterar o remetente e os avisos. Altere o servidor de email, a porta, o tipo de ligação, o nome de utilizador e a palavra-passe na consola.",
     "mail_security_invalid": "A ligação tem de ser STARTTLS, TLS ou nenhuma.",
     "mail_template_key_invalid": "Este texto não faz parte deste email.",
     "mail_template_no_variables": "Este texto não pode usar variáveis.",
@@ -984,6 +985,7 @@
     "speech_not_playable": "Esta gravação não tem áudio para transcrever.",
     "speech_query_invalid": "Indique de 2 a 200 caracteres para pesquisar.",
     "speech_queue_full": "Há demasiadas tarefas de voz em espera. Tente mais tarde.",
+    "speech_rate_limited": "Pediu várias transcrições ou resumos. Aguarde alguns minutos e tente novamente.",
     "speech_service_failed": "O serviço de voz não respondeu como esperado (estado {status}).",
     "speech_service_not_set": "Nenhum serviço de voz está configurado. Indique primeiro o endereço.",
     "speech_setting_invalid": "A configuração de voz {field} não é válida.",
@@ -2230,7 +2232,8 @@
       "variable": "Guardar em",
       "variables": "Enviar estas variáveis",
       "waiting_variable": "Guardar as chamadas em espera em",
-      "when": "Quando"
+      "when": "Quando",
+      "while_waiting": "Reproduzir durante a espera"
     },
     "figures_30": "Chamadas dos últimos 30 dias",
     "figures_7": "Chamadas dos últimos 7 dias",
@@ -2647,7 +2650,8 @@
       "ways": "Para onde segue",
       "webhook_event": "Avisar os webhooks de {event}",
       "webhook_event_none": "Avisar os webhooks (ainda sem nome)",
-      "went_on_at": "Continua em {step}."
+      "went_on_at": "Continua em {step}.",
+      "while_waiting": "Durante a espera, dizer {what}"
     },
     "target_option": "{name} ({id})",
     "template": {
@@ -6465,6 +6469,14 @@
       "dock_where_text": "Há outros monitores dos dois lados deste ecrã. Escolha um ecrã e uma margem.",
       "enrol_account_note": "Confirme que confia neste sistema telefónico antes de continuar. Este computador iniciará sessão na conta que criou o código.",
       "enrol_replace_note": "Este computador já tem {account} neste sistema telefónico. Continuar substitui essa sessão.",
+      "fax_not_saved": "Não foi possível guardar as definições da impressora. Configure a impressora novamente.",
+      "fax_popup_add": "Adicionar páginas",
+      "fax_popup_another": "Chegou outra impressão",
+      "fax_popup_cancelled": "A impressão foi cancelada.",
+      "fax_popup_getting": "A carregar páginas",
+      "fax_popup_more": "Mais opções",
+      "fax_printouts_lost_one": "1 impressão foi perdida quando o NeoPBX fechou. Imprima-a de novo.",
+      "fax_printouts_lost_other": "{count} impressões foram perdidas quando o NeoPBX fechou. Imprima-as de novo.",
       "fax_printouts_waiting_one": "1 impressão aguardando",
       "fax_printouts_waiting_other": "{count} impressões aguardando",
       "fax_quit_back": "Voltar",
@@ -6480,6 +6492,7 @@
       "fax_state_needs_admin": "A sua conta não pode adicionar impressoras. Um administrador pode permiti-lo uma vez.",
       "fax_state_no_spooler": "Este computador não tem sistema de impressão. Instale o CUPS para usar a impressora de fax.",
       "fax_state_policy_off": "O seu administrador desativou a impressora de fax.",
+      "fax_state_profile_mismatch": "A impressora de fax não consegue usar a pasta onde o NeoPBX guarda os dados. Fale com o administrador.",
       "fax_state_ready": "{name} está pronta. As impressões esperam na fila de impressão enquanto o NeoPBX está fechado.",
       "fax_state_signed_out": "A impressora aparece assim que iniciar sessão num sistema telefónico onde pode enviar faxes.",
       "fax_state_stuck": "A tua conta não pode remover {name}. Pede a um administrador que a remova nas definições de impressoras deste computador.",
@@ -9846,6 +9859,19 @@
       "more_schedule": "Mais opções de cópia de segurança",
       "more_system": "Mais definições do sistema",
       "retention_targets": "Limite de retenção e destinos de cópia"
+    },
+    "call_flow_limits": {
+      "applies": "Aplica-se à próxima mensagem.",
+      "description": "Acima de um limite, um fluxo não envia mais nada até a hora ou o dia terminar, e o registo da chamada indica-o. Conta cada mensagem que um fluxo tenta enviar, também uma que não é entregue.",
+      "invalid": "Introduza um número inteiro de 1 a {max}.",
+      "mails_per_flow_hour": "E-mails por fluxo e hora",
+      "mails_per_recipient_day": "E-mails para um endereço por departamento e dia",
+      "more": "Mensagens dos fluxos de chamada",
+      "posts_per_flow_hour": "Publicações no chat da equipa e eventos de webhook por fluxo e hora",
+      "range": "De 1 a {max}. Um servidor novo tem {default}.",
+      "sms_per_flow_hour": "SMS por fluxo e hora",
+      "sms_per_recipient_day": "SMS para um número por departamento e dia",
+      "title": "Mensagens dos fluxos de chamada"
     },
     "calling": {
       "applies_now": "Aplica-se de imediato",

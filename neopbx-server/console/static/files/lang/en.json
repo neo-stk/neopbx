@@ -589,6 +589,7 @@
     "mail_notice_invalid": "One of the notices does not exist.",
     "mail_password_required": "Type the password again when you change the host name, port or user name. The stored one goes only to the server it was typed for.",
     "mail_port_invalid": "The port must be a number from 1 to 65535.",
+    "mail_relay_needs_console": "An API token can change only the sender and the notices. Change the mail server, port, connection type, user name and password in the console.",
     "mail_security_invalid": "The connection must be STARTTLS, TLS or none.",
     "mail_template_key_invalid": "This text is not part of this mail.",
     "mail_template_no_variables": "This text may not use variables.",
@@ -984,6 +985,7 @@
     "speech_not_playable": "This recording has no audio to transcribe.",
     "speech_query_invalid": "Enter 2 to 200 characters to search.",
     "speech_queue_full": "Too many speech jobs are waiting. Try again later.",
+    "speech_rate_limited": "You have requested several transcripts or summaries. Wait a few minutes and try again.",
     "speech_service_failed": "The speech service did not answer as expected (status {status}).",
     "speech_service_not_set": "No speech service is set up. Enter its address first.",
     "speech_setting_invalid": "The speech setting {field} is not valid.",
@@ -2230,7 +2232,8 @@
       "variable": "Keep it in",
       "variables": "Send these variables",
       "waiting_variable": "Keep the callers waiting in",
-      "when": "When"
+      "when": "When",
+      "while_waiting": "Play while waiting"
     },
     "figures_30": "Calls of the last 30 days",
     "figures_7": "Calls of the last 7 days",
@@ -2647,7 +2650,8 @@
       "ways": "Where it goes on",
       "webhook_event": "Tell the webhooks {event}",
       "webhook_event_none": "Tell the webhooks (no name yet)",
-      "went_on_at": "Goes on at {step}."
+      "went_on_at": "Goes on at {step}.",
+      "while_waiting": "While waiting, say {what}"
     },
     "target_option": "{name} ({id})",
     "template": {
@@ -6465,6 +6469,14 @@
       "dock_where_text": "Other monitors begin at both sides of this screen. Pick a screen and an edge.",
       "enrol_account_note": "Make sure you trust this phone system before continuing. It will sign this computer into the account that created the code.",
       "enrol_replace_note": "This computer already has {account} on this phone system. Continuing replaces that sign-in.",
+      "fax_not_saved": "The printer settings could not be saved. Set up the printer again.",
+      "fax_popup_add": "Add pages",
+      "fax_popup_another": "Another printout arrived",
+      "fax_popup_cancelled": "The print was cancelled.",
+      "fax_popup_getting": "Getting pages",
+      "fax_popup_more": "More options",
+      "fax_printouts_lost_one": "A printout was lost when NeoPBX closed. Print it again.",
+      "fax_printouts_lost_other": "{count} printouts were lost when NeoPBX closed. Print them again.",
       "fax_printouts_waiting_one": "1 printout waiting",
       "fax_printouts_waiting_other": "{count} printouts waiting",
       "fax_quit_back": "Go back",
@@ -6480,6 +6492,7 @@
       "fax_state_needs_admin": "Your account may not add printers. An administrator can allow it once.",
       "fax_state_no_spooler": "This computer has no print system. Install CUPS to use the fax printer.",
       "fax_state_policy_off": "Your administrator turned the fax printer off.",
+      "fax_state_profile_mismatch": "The fax printer cannot use the folder where NeoPBX keeps its data. Ask your administrator.",
       "fax_state_ready": "{name} is ready. Printouts wait in the print queue while NeoPBX is closed.",
       "fax_state_signed_out": "The printer appears once you are signed in to a phone system where you may send faxes.",
       "fax_state_stuck": "Your account cannot remove {name}. Ask an administrator to remove it in this computer’s printer settings.",
@@ -9846,6 +9859,19 @@
       "more_schedule": "More backup options",
       "more_system": "More system settings",
       "retention_targets": "Age limit and copy targets"
+    },
+    "call_flow_limits": {
+      "applies": "Applies to the next message.",
+      "description": "Above a limit a flow sends nothing more until the hour or the day is over, and the call's record says so. Every message a flow tries counts, also one that is not delivered.",
+      "invalid": "Enter a whole number from 1 to {max}.",
+      "mails_per_flow_hour": "Mails per flow and hour",
+      "mails_per_recipient_day": "Mails to one address per department and day",
+      "more": "Call flow messages",
+      "posts_per_flow_hour": "Team chat posts and webhook events per flow and hour",
+      "range": "From 1 to {max}. A new server has {default}.",
+      "sms_per_flow_hour": "Texts per flow and hour",
+      "sms_per_recipient_day": "Texts to one number per department and day",
+      "title": "Messages from call flows"
     },
     "calling": {
       "applies_now": "Applies right away",

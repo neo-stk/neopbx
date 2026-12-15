@@ -589,6 +589,7 @@
     "mail_notice_invalid": "Salah satu notifikasi tidak ada.",
     "mail_password_required": "Ketik kata sandi lagi saat Anda mengubah host, port, atau nama pengguna. Kata sandi yang tersimpan hanya dikirim ke server tempat kata sandi itu diketik.",
     "mail_port_invalid": "Port harus berupa angka dari 1 sampai 65535.",
+    "mail_relay_needs_console": "Token API hanya dapat mengubah pengirim dan pemberitahuan. Ubah server email, port, jenis koneksi, nama pengguna, dan kata sandi di konsol.",
     "mail_security_invalid": "Koneksi harus STARTTLS, TLS, atau tanpa enkripsi.",
     "mail_template_key_invalid": "Teks ini bukan bagian dari email ini.",
     "mail_template_no_variables": "Teks ini tidak boleh memakai variabel.",
@@ -984,6 +985,7 @@
     "speech_not_playable": "Rekaman ini tidak memiliki audio untuk ditranskripsi.",
     "speech_query_invalid": "Masukkan 2 sampai 200 karakter untuk mencari.",
     "speech_queue_full": "Terlalu banyak tugas suara yang menunggu. Coba lagi nanti.",
+    "speech_rate_limited": "Anda telah meminta beberapa transkrip atau ringkasan. Tunggu beberapa menit lalu coba lagi.",
     "speech_service_failed": "Layanan suara tidak menjawab seperti yang diharapkan (status {status}).",
     "speech_service_not_set": "Belum ada layanan suara yang disiapkan. Masukkan alamatnya terlebih dahulu.",
     "speech_setting_invalid": "Pengaturan suara {field} tidak valid.",
@@ -2230,7 +2232,8 @@
       "variable": "Simpan di",
       "variables": "Kirim variabel ini",
       "waiting_variable": "Simpan jumlah penelepon yang menunggu di",
-      "when": "Kapan"
+      "when": "Kapan",
+      "while_waiting": "Putar saat menunggu"
     },
     "figures_30": "Panggilan 30 hari terakhir",
     "figures_7": "Panggilan 7 hari terakhir",
@@ -2647,7 +2650,8 @@
       "ways": "Ke mana lanjutnya",
       "webhook_event": "Beri tahu webhook {event}",
       "webhook_event_none": "Beri tahu webhook (belum ada nama)",
-      "went_on_at": "Lanjut di {step}."
+      "went_on_at": "Lanjut di {step}.",
+      "while_waiting": "Saat menunggu, ucapkan {what}"
     },
     "target_option": "{name} ({id})",
     "template": {
@@ -6465,6 +6469,14 @@
       "dock_where_text": "Monitor lain dimulai di kedua sisi layar ini. Pilih layar dan tepi.",
       "enrol_account_note": "Pastikan Anda memercayai sistem telepon ini sebelum melanjutkan. Komputer ini akan masuk ke akun yang membuat kode tersebut.",
       "enrol_replace_note": "Komputer ini sudah masuk sebagai {account} di sistem telepon ini. Melanjutkan akan menggantikan sesi masuk tersebut.",
+      "fax_not_saved": "Pengaturan printer tidak dapat disimpan. Siapkan ulang printer.",
+      "fax_popup_add": "Tambahkan halaman",
+      "fax_popup_another": "Ada hasil cetak baru",
+      "fax_popup_cancelled": "Pencetakan dibatalkan.",
+      "fax_popup_getting": "Memuat halaman",
+      "fax_popup_more": "Opsi lainnya",
+      "fax_printouts_lost_one": "1 cetakan hilang saat NeoPBX ditutup. Cetak lagi.",
+      "fax_printouts_lost_other": "{count} cetakan hilang saat NeoPBX ditutup. Cetak lagi.",
       "fax_printouts_waiting_one": "1 cetakan menunggu",
       "fax_printouts_waiting_other": "{count} cetakan menunggu",
       "fax_quit_back": "Kembali",
@@ -6480,6 +6492,7 @@
       "fax_state_needs_admin": "Akun Anda tidak boleh menambahkan printer. Administrator dapat mengizinkannya sekali.",
       "fax_state_no_spooler": "Komputer ini tidak punya sistem cetak. Pasang CUPS untuk memakai printer faks.",
       "fax_state_policy_off": "Administrator Anda mematikan printer faks.",
+      "fax_state_profile_mismatch": "Printer faks tidak dapat menggunakan folder tempat NeoPBX menyimpan datanya. Hubungi administrator Anda.",
       "fax_state_ready": "{name} siap. Cetakan menunggu di antrean cetak selama NeoPBX ditutup.",
       "fax_state_signed_out": "Printer muncul setelah Anda masuk ke sistem telepon tempat Anda boleh mengirim faks.",
       "fax_state_stuck": "Akunmu tidak dapat menghapus {name}. Minta administrator menghapusnya di pengaturan printer komputer ini.",
@@ -9846,6 +9859,19 @@
       "more_schedule": "Opsi pencadangan lainnya",
       "more_system": "Pengaturan sistem lainnya",
       "retention_targets": "Batas usia dan tujuan salinan"
+    },
+    "call_flow_limits": {
+      "applies": "Berlaku untuk pesan berikutnya.",
+      "description": "Di atas batas, alur tidak mengirim apa pun lagi sampai jam atau hari berakhir, dan catatan panggilan menyebutkannya. Setiap pesan yang dicoba dikirim oleh alur dihitung, juga yang tidak terkirim.",
+      "invalid": "Masukkan bilangan bulat dari 1 sampai {max}.",
+      "mails_per_flow_hour": "Email per alur per jam",
+      "mails_per_recipient_day": "Email ke satu alamat per departemen per hari",
+      "more": "Pesan dari alur panggilan",
+      "posts_per_flow_hour": "Posting obrolan tim dan peristiwa webhook per alur per jam",
+      "range": "Dari 1 sampai {max}. Server baru memakai {default}.",
+      "sms_per_flow_hour": "SMS per alur per jam",
+      "sms_per_recipient_day": "SMS ke satu nomor per departemen per hari",
+      "title": "Pesan dari alur panggilan"
     },
     "calling": {
       "applies_now": "Berlaku segera",

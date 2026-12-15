@@ -183,11 +183,11 @@ Tables `call_flows`, `call_flow_versions` and `call_flow_secrets` (migration 002
   cannot send them to a host of their own.
 - Deleting a flow releases its number and removes it as the destination of DIDs, rules and options.
 - A flow, or any other destination, that a published flow points at (a transfer, the fallback, a
-  sub-flow, an extension it calls or checks) is not deleted: the delete answers
+  sub-flow, an extension it calls or checks, a queue its `queue_status` step checks) is not deleted: the delete answers
   `destination_in_use` until that flow publishes a version without it or is deleted itself (#592).
   Drafts do not hold it; their check names the step once it is gone.
 - In multi-company mode a flow moves to another department only when what its published version
-  points at (destinations, extensions, office hours) lies there, and a record moves to another
+  points at (destinations, extensions, queues it checks, office hours) lies there, and a record moves to another
   department only while no published flow of the one it leaves points at it (#585). Both are
   refused with `used_by_another_company`.
 
@@ -207,6 +207,12 @@ loads the published version through a cache that a publish clears, and enters th
   warns about it).
 - Blocking work (HTTP requests, lookups, mails) runs outside the engine loop and hands its result
   back through `Engine.Exec`; a result that arrives after the call moved on is dropped.
+- In an HTTP request or lookup, **More settings** lets you choose **Play while waiting**
+  (`while_waiting`). The flow prepares any speech first, then plays up to 20 items while it
+  asks for the answer. It takes one exit once both finish. An early answer or request timeout
+  waits for the prompt to end. If the prompt cannot play, the request still runs. Hanging up
+  or reaching the flow's time limit stops the wait. Work after a recorded message can still
+  run without a caller and skips the prompts.
 - A transfer to a destination checks it against the flow's department. A transfer to a number
   resolves internal numbers through the directory; anything else becomes E.164 through the
   server's number plan and goes out as `external_number` through the call rules.
@@ -214,7 +220,9 @@ loads the published version through a cache that a publish clears, and enters th
   ([calling.md](calling.md)) for every kind of destination (#584): what they reach must lie in the
   call's department and in the flow's, also for a call without a department. Anything else is an
   error, which takes the fallback.
-- An error or a limit that allows a fallback sends the call there. Without a fallback the
+- An error or a limit that allows a fallback sends the call there. The fallback follows the same
+  reach rule as a transfer: in multi-company mode it must lie in the call's department and in the
+  flow's, also for a call without a department. Without a fallback, or with one out of reach, the
   caller hears that the service is not available and the call ends.
 - The call's journal gets a segment `call_flow` with the flow as target, the result (`transfer`,
   `disconnect`, `error`, `limit`, `loop_limit`, `not_published`, `left`) and the path of node ids as
@@ -241,8 +249,9 @@ webhook events of flows have caps of their own, in the same settings:
 | `mails_per_recipient_day` | 100 | Mail attempts to one address by all flows in a department in 24 hours |
 | `posts_per_flow_hour` | 120 | Team chat posts and webhook events of one flow together in an hour |
 
-Each limit is 1 to 10000. An attempt counts as soon as the server admits it, even if queueing or
-delivery fails. Deleting a flow does not reset the department's daily recipient totals.
+Each limit is 1 to 10000. People with `server.config` set them in the console under Settings,
+Server, More, **Call flow messages**; a save needs a step-up. An attempt counts as soon as the
+server admits it, even if queueing or delivery fails. Deleting a flow does not reset the department's daily recipient totals.
 A message over a cap is not sent: the step takes `failed` (a webhook event
 goes on at `next`), the call's record gets a segment of kind `call_flow_message` with the result
 `refused` and the kind and reason as its detail (`sms:flow_hour`), and the home page lists the flow

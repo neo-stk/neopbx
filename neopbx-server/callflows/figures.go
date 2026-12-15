@@ -54,20 +54,32 @@ func CountFigures(ctx context.Context, q store.Querier, flowID int64, days int, 
 		return out, err
 	}
 	defer rows.Close()
-	type call struct {
-		steps map[string]bool
-		ways  map[[2]string]bool
+	// The rows come call by call: only the call being read keeps its
+	// steps and ways, and they count once each when the next call starts,
+	// so memory stays the same however many calls the days hold.
+	current := ""
+	steps := map[string]bool{}
+	callWays := map[[2]string]bool{}
+	ways := map[[2]string]int{}
+	flush := func() {
+		for n := range steps {
+			out.Steps[n]++
+		}
+		for w := range callWays {
+			ways[w]++
+		}
+		clear(steps)
+		clear(callWays)
 	}
-	calls := map[string]*call{}
 	for rows.Next() {
 		var id, result, detail string
 		if err := rows.Scan(&id, &result, &detail); err != nil {
 			return out, err
 		}
-		c := calls[id]
-		if c == nil {
-			c = &call{steps: map[string]bool{}, ways: map[[2]string]bool{}}
-			calls[id] = c
+		if id != current {
+			flush()
+			current = id
+			out.Calls++
 		}
 		if result != "" {
 			out.Results[result]++
@@ -81,25 +93,16 @@ func CountFigures(ctx context.Context, q store.Querier, flowID int64, days int, 
 			if n == "" {
 				continue
 			}
-			c.steps[n] = true
+			steps[n] = true
 			if i > 0 && path[i-1] != "" {
-				c.ways[[2]string{path[i-1], n}] = true
+				callWays[[2]string{path[i-1], n}] = true
 			}
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
-	ways := map[[2]string]int{}
-	for _, c := range calls {
-		for n := range c.steps {
-			out.Steps[n]++
-		}
-		for w := range c.ways {
-			ways[w]++
-		}
-	}
-	out.Calls = len(calls)
+	flush()
 	for w, n := range ways {
 		out.Ways = append(out.Ways, WayFigure{From: w[0], To: w[1], Calls: n})
 	}
