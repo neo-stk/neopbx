@@ -77215,11 +77215,11 @@
               "directory_check_held",
               "directory_accounts_unchecked",
               "rtp_blocked_port",
+              "rtp_too_small",
               "call_flow_messages_capped",
               "dial_code_emergency",
               "site_emergency_line",
               "number_emergency",
-              "rtp_too_small",
               "phone_config_not_loaded"
             ]
           },
