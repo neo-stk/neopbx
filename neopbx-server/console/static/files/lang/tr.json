@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "Bu hazır akış yok.",
     "call_flow_test_script_invalid": "Test çalıştırmasının ayarları geçerli değil.",
     "call_flow_too_many_secrets": "Bir çağrı akışı en fazla 20 gizli değer tutar.",
+    "call_flow_trial_running": "Telefonunuzda hâlâ bir deneme sürüyor. Önce kapatın.",
     "call_flow_version_not_found": "Çağrı akışının bu sürümü yok.",
     "call_has_three_parties": "Bu, üç kişilik bir görüşmede çalışmaz.",
     "call_held_by_other": "Bu aramayı başka bir taraf beklemeye aldı.",

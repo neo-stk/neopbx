@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "Alur siap pakai ini tidak ada.",
     "call_flow_test_script_invalid": "Pengaturan uji coba tidak valid.",
     "call_flow_too_many_secrets": "Satu alur panggilan menyimpan paling banyak 20 rahasia.",
+    "call_flow_trial_running": "Masih ada uji coba yang berjalan di telepon Anda. Tutup dulu panggilannya.",
     "call_flow_version_not_found": "Versi alur panggilan ini tidak ada.",
     "call_has_three_parties": "Ini tidak berlaku dalam panggilan bertiga.",
     "call_held_by_other": "Pihak lain sedang menahan panggilan ini.",

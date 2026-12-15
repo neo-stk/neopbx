@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "Ten gotowy przepływ nie istnieje.",
     "call_flow_test_script_invalid": "Ustawienia testu są nieprawidłowe.",
     "call_flow_too_many_secrets": "Przepływ połączeń przechowuje najwyżej 20 sekretów.",
+    "call_flow_trial_running": "Na Twoim telefonie nadal trwa próba. Najpierw się rozłącz.",
     "call_flow_version_not_found": "Ta wersja przepływu połączeń nie istnieje.",
     "call_has_three_parties": "To nie działa w połączeniu trzech osób.",
     "call_held_by_other": "Inny uczestnik zawiesił to połączenie.",

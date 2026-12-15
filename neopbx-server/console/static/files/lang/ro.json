@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "Acest flux gata făcut nu există.",
     "call_flow_test_script_invalid": "Setările testului nu sunt valide.",
     "call_flow_too_many_secrets": "Un flux de apeluri păstrează cel mult 20 de secrete.",
+    "call_flow_trial_running": "Pe telefonul dvs. rulează încă un test. Închideți mai întâi.",
     "call_flow_version_not_found": "Această versiune a fluxului de apeluri nu există.",
     "call_has_three_parties": "Acest lucru nu funcționează într-un apel în trei.",
     "call_held_by_other": "Alt participant ține acest apel în așteptare.",

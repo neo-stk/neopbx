@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "Tätä valmista kulkua ei ole.",
     "call_flow_test_script_invalid": "Testiajon asetukset eivät ole kelvollisia.",
     "call_flow_too_many_secrets": "Puhelunkulku säilyttää enintään 20 salaisuutta.",
+    "call_flow_trial_running": "Puhelimessasi on vielä kokeilu käynnissä. Lopeta puhelu ensin.",
     "call_flow_version_not_found": "Tätä puhelunkulun versiota ei ole.",
     "call_has_three_parties": "Tämä ei toimi kolmen hengen puhelussa.",
     "call_held_by_other": "Toinen osapuoli pitää puhelua pidossa.",

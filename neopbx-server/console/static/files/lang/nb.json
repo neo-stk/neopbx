@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "Denne ferdige flyten finnes ikke.",
     "call_flow_test_script_invalid": "Innstillingene for testkjøringen er ikke gyldige.",
     "call_flow_too_many_secrets": "En samtaleflyt lagrer høyst 20 hemmeligheter.",
+    "call_flow_trial_running": "Det kjører fortsatt en test på telefonen din. Legg på først.",
     "call_flow_version_not_found": "Denne versjonen av samtaleflyten finnes ikke.",
     "call_has_three_parties": "Dette virker ikke i en samtale med tre.",
     "call_held_by_other": "En annen part har satt anropet på vent.",

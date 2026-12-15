@@ -316,6 +316,10 @@ published version. It needs `callflow.edit`, an extension of one's own with a de
 (`no_extension`, `no_device_online`) and the phone system on. The audit log has
 `call_flow.tested` with the call's id, and the call is in the call log like any other.
 
+A person has one trial at a time. While their trial rings or runs, another one is refused with
+`call_flow_trial_running`, and the designer says to hang up first. A trial whose call never came
+up (no device rang, the attempt failed) frees the person at once. There is no other waiting time.
+
 ## Figures
 
 `GET /api/call-flows/{id}/figures?days=7` (or 30) counts the calls that ran the flow from the call

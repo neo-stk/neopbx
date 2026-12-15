@@ -282,6 +282,7 @@
     "call_flow_template_not_found": "هذا التدفق الجاهز غير موجود.",
     "call_flow_test_script_invalid": "إعدادات التشغيل التجريبي غير صالحة.",
     "call_flow_too_many_secrets": "يحتفظ تدفق المكالمات بـ 20 سرًا على الأكثر.",
+    "call_flow_trial_running": "لا تزال تجربة قيد التشغيل على هاتفك. أنهِ المكالمة أولاً.",
     "call_flow_version_not_found": "هذه النسخة من تدفق المكالمات غير موجودة.",
     "call_has_three_parties": "لا يعمل هذا في مكالمة ثلاثية.",
     "call_held_by_other": "طرف آخر يضع هذه المكالمة في الانتظار.",
