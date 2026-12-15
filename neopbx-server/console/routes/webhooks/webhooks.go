@@ -300,7 +300,9 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		// its deliveries go elsewhere (address, networks), else the ones
 		// added: whoever decides where the events go must be allowed to
 		// read all of them, now (P151)
-		check := input.Events
+		// The events the webhook carried and carries: changing where they
+		// go needs the permission over both (P151a)
+		check := append(slices.Clone(old.Events), input.Events...)
 		if input.DepartmentID == old.Department() && input.URL == old.URL && slices.Equal(input.AllowedNetworks, old.AllowedNetworks) {
 			check = nil
 			for _, typ := range input.Events {
@@ -494,6 +496,16 @@ func (h *handlers) redeliver(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !mayEvents(w, r, wh.Events, wh.Department()) {
+		return
+	}
+	// And over the delivery's own event, which the webhook may no longer
+	// carry (P151a)
+	old, err := webhooks.GetDelivery(r.Context(), h.d.Store, hook, id)
+	if err != nil {
+		problem(w, r, "read delivery", err)
+		return
+	}
+	if !mayEvents(w, r, []string{old.EventType}, wh.Department()) {
 		return
 	}
 	d, err := h.s.Redeliver(r.Context(), hook, id)

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -260,8 +261,32 @@ func (s *Service) Update(ctx context.Context, tx *store.Tx, id int64, in Input) 
 		if err := s.cancelPending(ctx, tx, id); err != nil {
 			return old, err
 		}
+	} else if in.URL != old.URL || !slices.Equal(in.AllowedNetworks, old.AllowedNetworks) || in.DepartmentID != old.Department() {
+		// What waits for a retry was meant for the old receiver: it never
+		// goes to a new one (decision P151a)
+		if err := s.cancelPending(ctx, tx, id); err != nil {
+			return old, err
+		}
+	} else if err := s.cancelPendingNotIn(ctx, tx, id, in.Events); err != nil {
+		return old, err
 	}
 	return Get(ctx, tx, id)
+}
+
+// cancelPendingNotIn cancels the waiting deliveries of event types the
+// webhook no longer carries; a test delivery stays.
+func (s *Service) cancelPendingNotIn(ctx context.Context, q store.Querier, id int64, events []string) error {
+	args := []any{store.TimeValue(s.o.Now()), id, TypeWebhookTest}
+	cond := ""
+	if len(events) > 0 {
+		cond = ` AND event_type NOT IN (` + strings.TrimSuffix(strings.Repeat("?,", len(events)), ",") + `)`
+		for _, e := range events {
+			args = append(args, e)
+		}
+	}
+	_, err := q.Exec(ctx, `UPDATE webhook_deliveries SET status = 'cancelled', locked_until = NULL, updated_at = ?
+		WHERE webhook_id = ? AND status = 'pending' AND event_type <> ?`+cond, args...)
+	return err
 }
 
 // Delete removes a webhook with its delivery log.
@@ -510,9 +535,14 @@ func (s *Service) attempt(ctx context.Context, id int64) {
 		a = attemptResult{err: "the webhook is switched off", final: true}
 	default:
 		e, err := loadEvent(ctx, s.o.DB, eventID)
-		if err != nil {
+		switch {
+		case err != nil:
 			a = attemptResult{err: "the event is gone", final: true}
-		} else {
+		case e.ev.Type != TypeWebhookTest && !slices.Contains(w.Events, e.ev.Type):
+			// The webhook stopped carrying the event's type since it was
+			// queued (decision P151a)
+			a = attemptResult{err: "the webhook no longer carries this event", final: true}
+		default:
 			a = s.send(ctx, w, id, e.ev)
 		}
 	}

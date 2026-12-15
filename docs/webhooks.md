@@ -56,8 +56,13 @@ A webhook belongs to its department, not to the person who made it: it keeps its
 person loses a permission, leaves the department or is deleted, and whoever has the integration
 permission there may change it. Deciding where its events go needs the permission over every event
 type it carries, checked at that moment (decision P151): changing its address or allowed networks,
-moving it to another department, making a new secret and redelivering a delivery. A new webhook or
-an added event type needs it for the types it names. Without it the change answers 403
+moving it to another department, making a new secret and redelivering a delivery. A change of where
+it delivers is checked against the event types it carried before and those it carries after, so
+swapping its events in the same request does not get around it, and a redelivery is checked
+against the delivery's own event type too (decision P151a). A new webhook or an added event type
+needs it for the types it names. Deliveries that wait for a retry are dropped when the address,
+the allowed networks or the department change, and when their event type leaves the webhook: they
+never reach a receiver they were not made for. Without it the change answers 403
 `webhook_events_not_allowed`. A new name, switching it on or off and the test button need only the
 integration permission. The delivery log still shows deliveries of a type the person may not read,
 with their status, attempts, times and the receiver's status, but without the bodies
