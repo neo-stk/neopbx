@@ -59,6 +59,14 @@ var emergencyForms = map[string]string{
 	"112x":                  "112",
 	"112,p":                 "112",
 	"112x5p":                "112",
+	// A run of # is the send key too (P157b): apps, softphones and
+	// phones that do not send on # pass every # on.
+	"112##":         "112",
+	"112###":        "112",
+	"#31#112##":     "112",
+	"0112##":        "112",
+	"112%23%23":     "112",
+	"*31#110%23%23": "110",
 }
 
 func emergencyFormsSetup(noEngine bool) calls.Setup {
@@ -121,7 +129,7 @@ func TestNumbersThatOnlyLookLikeAnEmergencyNumberAreNotOne(t *testing.T) {
 		// E.164 without its plus is a local number with an area code.
 		"49112", "490110",
 		// Something that is no separator, and two codes before 112.
-		"11x2", "11,2", "112a", "112%23%23", "#31#*31#112",
+		"11x2", "11,2", "112a", "11##2", "##112", "#31#*31#112",
 		// With an outside-line 9: two codes before it, and two lines.
 		"#31#*31#9112", "#31##31#9112", "99112"}
 	rules := []engine.OutboundRule{{ID: "r9", Prefix: "9", StripDigits: 1, TrunkIDs: []string{calls.TrunkAddress}}}
@@ -203,7 +211,7 @@ func TestAnEmergencyNumberAfterAnOutsideLineReachesTheEmergencySink(t *testing.T
 			// With the endings a phone or a link adds (#1233): the
 			// failsafe cleans them off before it reads the outside lines.
 			for i, dialled := range []string{"9112", "90112", "9110", "8112", "#31#9112", "47112",
-				"9112#", "9112,5", "9112x5", "#31#9112#", "*31#9112,5"} {
+				"9112#", "9112,5", "9112x5", "#31#9112#", "*31#9112,5", "9112##", "#31#9112###"} {
 				out, err := a1.Dial(ctx, dialled)
 				must(t, err)
 				if err := out.WaitAnswered(ctx); err != nil {

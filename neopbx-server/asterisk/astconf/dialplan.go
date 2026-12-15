@@ -209,8 +209,8 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 	// stands for a comma, colon or x; Asterisk has dropped URI parameters
 	// after a semicolon (ignore_uri_user_options). What is left must be
 	// digits and separators, or the call is refused, as the engine refuses
-	// it ("11a2"). The separators are dropped, then a # after the last
-	// digit. SHIFT returns the part before the first x (and leaves the
+	// it ("11a2"). The separators are dropped, then the # after the last
+	// digit, also a run of them. SHIFT returns the part before the first x (and leaves the
 	// rest in the variable it reads, which Set then overwrites). The
 	// lengths are compared, so the dialled string never goes into an
 	// expression; the REGEX only reads digits, *, # and +.
@@ -221,7 +221,10 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${FILTER(%s,${%s})})} != ${LEN(${%s})}]?refuse)",
 		digits+filterChars(numbering.EmergencySeparators), dialledVar, dialledVar))
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${FILTER(%s,${%s})})", dialledVar, digits, dialledVar))
-	w.dialplan(fmt.Sprintf(` same => n,Set(%s=${%s:0:$[${LEN(${%s})} - ${REGEX("[0-9]#$" ${%s})}]})`, dialledVar, dialledVar, dialledVar, dialledVar))
+	// One # after the last digit per pass, until none is left: a run of
+	// them is the send key too ("112##"), as the engine reads it.
+	w.dialplan(fmt.Sprintf(` same => n(send),Set(%s=${%s:0:$[${LEN(${%s})} - ${REGEX("[0-9]#+$" ${%s})}]})`, dialledVar, dialledVar, dialledVar, dialledVar))
+	w.dialplan(fmt.Sprintf(` same => n,GotoIf($[${REGEX("[0-9]#+$" ${%s})}]?send)`, dialledVar))
 	if !lines {
 		w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${%s})} = 0 | ${LEN(${%s})} = ${LEN(${%s})}]?refuse)", dialledVar, dialledVar, failsafeVar))
 		w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${%s},1)", FailsafeDeviceContext, dialledVar))
