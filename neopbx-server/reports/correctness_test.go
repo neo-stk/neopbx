@@ -272,7 +272,9 @@ func runScript(t *testing.T) (played, error) {
 		func() error {
 			until(at("11m"))
 			carrier.CallIn("03023125002", asterisk.Party{Number: "04066969126"}, nil)
-			until(at("12m1s"))
+			// After the maximum wait the caller hears why the queue lets
+			// them go (#1484), then the call ends.
+			until(at("12m30s"))
 			return check(carrier.Calls() == 0, "C7 timed out")
 		},
 		// C8

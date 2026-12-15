@@ -9,9 +9,10 @@ import (
 
 // A caller who reaches the maximum wait while an agent rings leaves the
 // agent's ringing leg on the call for a moment, so the summary the queue
-// sends then says busy. Once the call is over the queue says again that
-// the agent is available, so the wallboard and the reports do not keep a
-// busy agent who is free.
+// sends then says busy. Once the agent's phone stops, the queue says again
+// that the agent is available, also while the caller still hears why the
+// queue let them go (#1484), so the wallboard and the reports do not keep
+// a busy agent who is free.
 func TestTheQueueSaysAnAgentIsFreeOnceTheCallIsOver(t *testing.T) {
 	h := newHarness(t)
 	ag := h.agents(1, fake.Behaviour{})
@@ -33,7 +34,7 @@ func TestTheQueueSaysAnAgentIsFreeOnceTheCallIsOver(t *testing.T) {
 	if got := last.Members["a1"]; got != AgentAvailable {
 		t.Errorf("the last summary says the agent is %s", got)
 	}
-	if !last.At.Equal(h.clk.Now().Add(-time.Second)) {
-		t.Errorf("the last summary is from %s", last.At)
+	if want := h.clk.Now().Add(-5 * time.Second); !last.At.Equal(want) {
+		t.Errorf("the last summary is from %s, not from the end of the wait at %s", last.At, want)
 	}
 }
