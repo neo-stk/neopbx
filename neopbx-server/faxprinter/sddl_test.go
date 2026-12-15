@@ -132,7 +132,7 @@ func TestWhyAPrinterIsSetUpAgainIsLoggedOnce(t *testing.T) {
 		}}
 	c.Apply(true, true)
 	c.Apply(true, true)
-	if len(lines) != 1 || !strings.Contains(lines[0], "lets others print") || len(f.scripts) != 2 {
+	if len(lines) != 1 || !strings.Contains(lines[0], "is not only S-1-5-21-1's: O:BAG:SYD:") || len(f.scripts) != 2 {
 		t.Fatalf("logged %q after %d set-ups", lines, len(f.scripts))
 	}
 	sddl, _ = PrinterSDDL("S-1-5-21-1")

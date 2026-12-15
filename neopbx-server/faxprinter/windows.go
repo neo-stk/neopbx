@@ -451,7 +451,7 @@ func (w Windows) State(r Registration) (string, error) {
 		return StateMissing, fmt.Errorf("%w: the descriptor of %q cannot be read: %v", ErrNotAccounts, p.Name, err)
 	}
 	if !OnlyAccountPrints(sddl, r.SID) {
-		return StateMissing, fmt.Errorf("%w: the descriptor of %q lets others print", ErrNotAccounts, p.Name)
+		return StateMissing, fmt.Errorf("%w: the descriptor of %q is not only %s's: %s", ErrNotAccounts, p.Name, r.SID, sddl)
 	}
 	return StateReady, nil
 }
