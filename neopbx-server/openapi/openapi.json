@@ -8663,6 +8663,87 @@
         }
       }
     },
+    "/api/me/parked": {
+      "get": {
+        "operationId": "listMyParkedCalls",
+        "tags": [
+          "parking"
+        ],
+        "summary": "List the parked calls you may take back",
+        "description": "The calls parked now on the slots your extension may take a call back from, the same rule as POST /api/park-slots/{id}/retrieve and the retrieve code: in multi-company mode your own department's slots, otherwise every slot. Oldest first, with the slot each waits on. Needs no permission. 404 extension_not_found without an extension, 409 asterisk_off while the server runs without Asterisk.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many items, 1 to the route's maximum."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MyParkedCallPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/me/calls": {
       "get": {
         "operationId": "listMyLiveCalls",
@@ -71717,6 +71798,70 @@
           }
         },
         "description": "A live call of yours as your devices show it."
+      },
+      "MyParkedCall": {
+        "type": "object",
+        "required": [
+          "call_id",
+          "slot_id",
+          "party",
+          "parker",
+          "parked_at",
+          "returns_at",
+          "slot_number",
+          "slot_name"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "description": "The call's id in the live calls and the journal."
+          },
+          "slot_id": {
+            "type": "string",
+            "description": "An id: digits as text."
+          },
+          "party": {
+            "$ref": "#/components/schemas/ParkedParty"
+          },
+          "parker": {
+            "$ref": "#/components/schemas/ParkedParty"
+          },
+          "parked_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "returns_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the call comes back to the parker or the slot's return destination."
+          },
+          "slot_number": {
+            "type": "string",
+            "description": "The number of the slot the call waits on."
+          },
+          "slot_name": {
+            "type": "string"
+          }
+        },
+        "description": "A parked call the signed-in person may take back, with the slot it waits on."
+      },
+      "MyParkedCallPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          }
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MyParkedCall"
+            }
+          }
+        },
+        "unevaluatedProperties": false
       },
       "OwnCallPage": {
         "allOf": [

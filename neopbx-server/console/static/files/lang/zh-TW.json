@@ -2014,6 +2014,11 @@
       "take_here": "在這裡接聽",
       "title": "移動這通電話"
     },
+    "park": {
+      "on_slot": "由 {name} 停泊於 {slot}",
+      "take": "取回",
+      "waiting": "{name}，等待 {time}"
+    },
     "pick": {
       "colleagues": "同事",
       "find": "尋找同事或輸入號碼",

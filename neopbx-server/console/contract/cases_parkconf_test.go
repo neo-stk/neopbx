@@ -77,6 +77,7 @@ func init() {
 		revoke,
 		contract.Case{Name: "park", Method: "POST", Path: "/api/calls/c1/park", Body: map[string]any{"slot_id": "{slot}"}},
 		contract.Case{Name: "retrieve", Method: "POST", Path: "/api/park-slots/{slot}/retrieve", Body: map[string]any{}},
+		contract.Case{Name: "mine", Path: "/api/me/parked", Query: url.Values{"limit": {"10"}}},
 	)
 
 	contract.Group("conferences",

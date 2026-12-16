@@ -22,6 +22,7 @@ import {
 import { getWebCallerProfile, type WebCallerProfile } from '#lib/api/webcaller.ts';
 import { liveCalls, mergeCalls } from '#lib/api/calls.ts';
 import { getForwarding } from '#lib/api/forwarding.ts';
+import { parkCall, type ParkedCall } from '#lib/api/parking.ts';
 import { listSMSNumbers } from '#lib/api/chat.ts';
 import {
 	listMyCalls,
@@ -464,6 +465,15 @@ class Caller {
 		const id = engineCallFor(call, (await liveCalls()).items, device);
 		if (!id) throw new ApiError('', 404, { code: 'call_not_found' });
 		return (await controlCallRecording(id, on ? 'start' : 'stop')).recording;
+	}
+
+	/** Parks the other party of one of the softphone's calls on the first free slot (POST /api/calls/{id}/park) */
+	async park(call: CallSnapshot): Promise<ParkedCall> {
+		const device = this.deviceId;
+		if (!device) throw new ApiError('', 0, { code: 'no_device' });
+		const id = engineCallFor(call, (await liveCalls()).items, device);
+		if (!id) throw new ApiError('', 404, { code: 'call_not_found' });
+		return parkCall(id);
 	}
 
 	/** Remembers the ring tone and plays it from the next call on. */

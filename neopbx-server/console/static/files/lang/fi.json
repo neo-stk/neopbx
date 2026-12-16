@@ -2014,6 +2014,11 @@
       "take_here": "Ota tähän",
       "title": "Siirrä tämä puhelu"
     },
+    "park": {
+      "on_slot": "Pysäköity paikkaan {slot}, pysäköijä {name}",
+      "take": "Ota takaisin",
+      "waiting": "{name}, odottaa {time}"
+    },
     "pick": {
       "colleagues": "Kollegat",
       "find": "Etsi kollega tai kirjoita numero",

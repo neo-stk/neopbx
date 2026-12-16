@@ -2014,6 +2014,11 @@
       "take_here": "Átvétel ide",
       "title": "Hívás áthelyezése"
     },
+    "park": {
+      "on_slot": "Parkolva itt: {slot}, parkoltatta: {name}",
+      "take": "Visszavétel",
+      "waiting": "{name}, vár: {time}"
+    },
     "pick": {
       "colleagues": "Kollégák",
       "find": "Keress kollégát, vagy írj be egy számot",

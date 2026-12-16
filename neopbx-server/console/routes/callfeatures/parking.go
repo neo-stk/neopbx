@@ -3,6 +3,7 @@ package callfeatures
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -27,6 +28,65 @@ func (h *handlers) registerParking() {
 	d.Router.Get("/api/parking/settings", h.getParkingSettings, d.RequirePermission("parking.view"))
 	d.Router.Patch("/api/parking/settings", h.setParkingSettings, d.RequirePermission("server.config"), h.a.StepUpForSessions)
 	d.Router.Post("/api/calls/{id}/park", h.park, d.RequireAuth)
+	d.Router.Get("/api/me/parked", h.myParked, d.RequireAuth)
+}
+
+// myParkedCall is a parked call the signed-in person may take back, with
+// the slot it waits on.
+type myParkedCall struct {
+	parking.ParkedCall
+	SlotNumber string `json:"slot_number"`
+	SlotName   string `json:"slot_name"`
+}
+
+// myParked lists the calls parked now that the signed-in person's
+// extension may take back (parking.Reaches, the rule of the retrieve
+// route and code), oldest first: the web caller's Parked list. Needs no
+// permission beyond an extension (decision of #932).
+func (h *handlers) myParked(w http.ResponseWriter, r *http.Request) {
+	limit, offset, ok := kit.PageParams(w, r, 50, 500)
+	if !ok {
+		return
+	}
+	eng := h.engineOf()
+	if eng == nil {
+		off(w, r)
+		return
+	}
+	x, ok := h.actor(w, r, "")
+	if !ok {
+		return
+	}
+	multi, err := access.MultiCompany(r.Context(), h.d.Store)
+	if err != nil {
+		fail(w, r, "read", err)
+		return
+	}
+	slots, err := h.parking.ParkSlots(r.Context())
+	if err != nil {
+		fail(w, r, "read", err)
+		return
+	}
+	parked, err := eng.Parked(r.Context())
+	if err != nil {
+		engineFailed(w, r, err)
+		return
+	}
+	all := []myParkedCall{}
+	for _, s := range slots {
+		if !parking.Reaches(multi, idText(x.DepartmentID), s.DepartmentID) {
+			continue
+		}
+		for _, pc := range parked[s.ID] {
+			all = append(all, myParkedCall{ParkedCall: parkedView(pc), SlotNumber: s.Number, SlotName: s.Name})
+		}
+	}
+	slices.SortStableFunc(all, func(a, b myParkedCall) int { return a.ParkedAt.Time.Compare(b.ParkedAt.Time) })
+	items := []myParkedCall{}
+	if offset < len(all) {
+		items = all[offset:min(len(all), offset+limit)]
+	}
+	kit.OK(w, r, page(items, len(all), limit, offset))
 }
 
 // withCalls fills in the calls parked on the slots now.
@@ -305,7 +365,7 @@ func (h *handlers) usableSlot(w http.ResponseWriter, r *http.Request, id int64, 
 		fail(w, r, "read", err)
 		return parking.Slot{}, false
 	}
-	if multi && parseID(s.DepartmentID) != x.DepartmentID {
+	if !parking.Reaches(multi, idText(x.DepartmentID), s.DepartmentID) {
 		fail(w, r, "read", parking.ErrSlotNotFound)
 		return parking.Slot{}, false
 	}
