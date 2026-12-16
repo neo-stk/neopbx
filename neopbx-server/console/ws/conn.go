@@ -50,6 +50,7 @@ var ErrInvalidText = errors.New("ws: text message that is not UTF-8")
 // else. Every goroutine of the socket ends when it ends.
 type Conn struct {
 	ws         *websocket.Conn
+	server     context.Context
 	ctx        context.Context
 	cancel     context.CancelFunc
 	out        chan outgoing
@@ -83,7 +84,7 @@ func newConn(parent context.Context, c *websocket.Conn, maxPayload int64, protoc
 	c.SetReadLimit(-1)
 	ctx, cancel := context.WithCancel(parent)
 	conn := &Conn{
-		ws: c, ctx: ctx, cancel: cancel, out: make(chan outgoing, sendQueue),
+		ws: c, server: parent, ctx: ctx, cancel: cancel, out: make(chan outgoing, sendQueue),
 		maxPayload: maxPayload, protocol: protocol, ended: make(chan struct{}),
 		room: make(chan struct{}, 1),
 	}
@@ -91,6 +92,11 @@ func newConn(parent context.Context, c *websocket.Conn, maxPayload int64, protoc
 	go conn.writer()
 	return conn
 }
+
+// ServerStopping reports whether the socket ends because the server
+// stops, for a handler whose other side should outlive the server (the
+// web caller's connection to the SIP keeper, #2016).
+func (c *Conn) ServerStopping() bool { return c.server.Err() != nil }
 
 // Context ends when the socket ends or the server stops.
 func (c *Conn) Context() context.Context { return c.ctx }

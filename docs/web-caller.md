@@ -96,6 +96,31 @@ Metrics (with `NEOPBX_METRICS_ASTERISK`): `neopbx_asterisk_ws_sockets` (open now
 `neopbx_asterisk_ws_refused_total` and `neopbx_asterisk_ws_closed_total` by reason. The log
 names a socket's device when it opens and closes, and why; it never logs a message.
 
+### Across a server restart: the SIP keeper
+
+A server restart or update closes the browser's socket, and the web caller connects again within
+seconds. Asterisk keeps the call, but the dialog is bound to the WebSocket connection it came on:
+a new connection is a new transport, so Asterisk's requests in the dialog (the far end's BYE, a
+hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keeper`, package
+`sipkeep`) holds that connection instead of the server (#2016):
+
+- It runs as its own unit or container under the server's user, in the server's network
+  namespace (it reaches Asterisk's transport where the server would), and answers that user alone
+  on its Unix socket (`/run/neopbx-sip-keeper/sock`, mode 0600, checked with `SO_PEERCRED`).
+- The socket's checks stay in the server. The server attaches each checked browser socket to the
+  keeper by its device; the keeper holds the Asterisk connection and the device it is for, never a
+  session or a token.
+- A browser that leaves (tab closed, sign-out, a broken rule) closes its side normally, and the
+  keeper closes the Asterisk connection at once, as before. A server that stops closes its side
+  with "going away" (1001), and one that dies just drops it: the keeper then keeps the Asterisk
+  connection for 30 seconds, holding Asterisk's messages (at most 64 or 256 KiB). The browser's
+  reconnect, checked again by the new server, takes the same connection over and gets what waited.
+  A browser that does not come back within the 30 seconds ends as before.
+- `neopbx-server sip-keeper status` prints how many connections the keeper holds; an update
+  replaces the keeper only at 0.
+- Without a keeper at its socket the server opens Asterisk's transport itself, and a restart ends
+  the web callers' calls. Guests of the website widget (`/ws/widget-sip`) always go straight to Asterisk.
+
 ## Credentials of a web device
 
 `POST /api/webcaller/credentials` requires the person's own browser session. An administrator
