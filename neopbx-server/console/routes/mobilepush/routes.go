@@ -207,7 +207,10 @@ func (h *handlers) pendingAccount(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	credential, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Device ")
+	credential, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Device ")
+	if !ok {
+		credential = ""
+	}
 	items, total, err := h.s.PendingAccount(r.Context(), credential, r.URL.Query().Get("handle"), limit, offset)
 	if err != nil {
 		h.fail(w, r, err)
@@ -328,6 +331,10 @@ func (h *handlers) fail(w http.ResponseWriter, r *http.Request, err error) {
 		routeutil.Fail(w, r, http.StatusBadGateway, "api_errors.mobile_push_register_failed", "mobile_push_register_failed")
 	case errors.Is(err, mobilepush.ErrDevice):
 		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.mobile_push_device_not_found", "mobile_push_device_not_found")
+	case errors.Is(err, mobilepush.ErrHasDevice):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.mobile_push_has_device", "mobile_push_has_device")
+	case errors.Is(err, mobilepush.ErrCredentialTaken):
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.mobile_push_credential_taken", "mobile_push_credential_taken")
 	case errors.Is(err, mobilepush.ErrCredential):
 		routeutil.Fail(w, r, http.StatusUnauthorized, "api_errors.mobile_push_credential_invalid", "mobile_push_credential_invalid")
 	case errors.Is(err, mobilepush.ErrToken):

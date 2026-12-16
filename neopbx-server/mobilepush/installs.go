@@ -25,6 +25,24 @@ import (
 // calls wake only a calling device.
 var ErrCallsNeedDevice = errors.New("mobile push: calls need a calling device")
 
+// ErrHasDevice refuses an account registration for a sign-in that has an
+// active calling device: that device takes the phone's wakes, calls with
+// them (#1614).
+var ErrHasDevice = errors.New("mobile push: the sign-in has a calling device")
+
+// lockToken serializes the registrations of one push token on PostgreSQL
+// for the rest of the transaction. Register and RegisterAccount each take
+// the token from the other's table; without the lock two at once would
+// both keep it, and the phone would get each wake twice. SQLite runs one
+// writer at a time already.
+func lockToken(ctx context.Context, tx *store.Tx, platform protocol.Platform, tokenHash string) error {
+	if tx.Dialect() != store.Postgres {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended(?, 0))`, "mobile push token "+string(platform)+" "+tokenHash)
+	return err
+}
+
 const installJoins = ` FROM mobile_push_installs p
 	JOIN accounts a ON a.id = p.account_id
 	LEFT JOIN sessions s ON s.id = p.session_id AND s.account_id = a.id
@@ -58,14 +76,46 @@ func (s *Service) RegisterAccount(ctx context.Context, account int64, owner Owne
 		return err
 	}
 	credential := digest(in.DeviceCredential)
+	tookFromDevice := false
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
+		if err := lockToken(ctx, tx, in.Platform, tokenHash); err != nil {
+			return err
+		}
 		column, value := "session_id", any(owner.SessionID)
 		if owner.AppSessionID != "" {
 			column, value = "app_session_id", any(owner.AppSessionID)
 		}
+		// A sign-in with an active calling device registers there: an app
+		// that does not know its device yet must not take the phone's
+		// token from it
+		now := store.TimeValue(s.now())
+		var devices int
+		if err := tx.QueryRow(ctx, `SELECT COUNT(*)`+deviceJoins+`WHERE `+deviceActive+` AND p.`+column+` = ?`, now, now, value).Scan(&devices); err != nil {
+			return err
+		}
+		if devices > 0 {
+			return ErrHasDevice
+		}
 		var id int64
 		var stored string
 		err := tx.QueryRow(ctx, `SELECT id, credential_hash FROM mobile_push_installs WHERE `+column+` = ?`, value).Scan(&id, &stored)
+		if err == nil || errors.Is(err, sql.ErrNoRows) {
+			// A credential is one registration's. The account's earlier
+			// sign-in on the phone, which the app keeps its credential
+			// across, gives it up; another account's keeps it
+			var others int
+			if qerr := tx.QueryRow(ctx, `SELECT COUNT(*) FROM mobile_push_installs WHERE credential_hash = ? AND `+column+` IS DISTINCT FROM ? AND account_id <> ?`,
+				credential, value, account).Scan(&others); qerr != nil {
+				return qerr
+			}
+			if others > 0 {
+				return ErrCredentialTaken
+			}
+			if _, qerr := tx.Exec(ctx, `DELETE FROM mobile_push_installs WHERE credential_hash = ? AND `+column+` IS DISTINCT FROM ? AND account_id = ?`,
+				credential, value, account); qerr != nil {
+				return qerr
+			}
+		}
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 			if id, err = tx.Insert(ctx, `INSERT INTO mobile_push_installs (account_id, `+column+`, credential_hash, alert_message, alert_voicemail, alert_fax)
@@ -90,8 +140,12 @@ func (s *Service) RegisterAccount(ctx context.Context, account int64, owner Owne
 		if _, err := tx.Exec(ctx, `DELETE FROM mobile_push_install_tokens WHERE platform = ? AND token_hash = ? AND install_id <> ?`, in.Platform, tokenHash, id); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `DELETE FROM mobile_push_tokens WHERE platform = ? AND token_hash = ?`, in.Platform, tokenHash); err != nil {
+		res, err := tx.Exec(ctx, `DELETE FROM mobile_push_tokens WHERE platform = ? AND token_hash = ?`, in.Platform, tokenHash)
+		if err != nil {
 			return err
+		}
+		if n, err := res.RowsAffected(); err == nil && n > 0 {
+			tookFromDevice = true
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO mobile_push_install_tokens (install_id, platform, kind, app_version, app_id, sealed_token, token_hash)
 			VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (install_id, platform) DO UPDATE SET kind = excluded.kind,
@@ -104,8 +158,16 @@ func (s *Service) RegisterAccount(ctx context.Context, account int64, owner Owne
 		}
 		return nil
 	})
+	if err == nil && tookFromDevice {
+		// The device may not take calls by push any more: the engine's
+		// wakeable list follows now, not at its next reload
+		s.TriggerRefresh()
+	}
 	return err
 }
+
+// ErrCredentialTaken refuses a credential another registration holds.
+var ErrCredentialTaken = errors.New("mobile push: the credential is taken")
 
 // RemoveAccount ends the account registration of the sign-in and
 // reports whether there was one.

@@ -8,7 +8,8 @@ CREATE TABLE mobile_push_installs (
     account_id INTEGER NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
     session_id INTEGER UNIQUE REFERENCES sessions (id) ON DELETE CASCADE,
     app_session_id TEXT UNIQUE REFERENCES app_sessions (id) ON DELETE CASCADE,
-    credential_hash TEXT NOT NULL,
+    -- the pending route finds the install by its credential
+    credential_hash TEXT NOT NULL UNIQUE,
     alert_message INTEGER NOT NULL DEFAULT 1,
     alert_voicemail INTEGER NOT NULL DEFAULT 1,
     alert_fax INTEGER NOT NULL DEFAULT 1,

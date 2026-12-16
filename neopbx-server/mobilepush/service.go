@@ -215,6 +215,9 @@ func (s *Service) Register(ctx context.Context, calls *calling.Store, account in
 		return err
 	}
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
+		if err := lockToken(ctx, tx, in.Platform, tokenHash); err != nil {
+			return err
+		}
 		if err := verifyDevice(ctx, tx, calls, account, owner, device, sipPassword, s.now()); err != nil {
 			return err
 		}
