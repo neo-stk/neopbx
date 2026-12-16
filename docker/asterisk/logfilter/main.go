@@ -7,18 +7,19 @@
 //
 // The launcher runs it between Asterisk and standard output. It reads
 // Asterisk's output, never runs or evaluates any of it, and touches only
-// lines that start the way Asterisk's own two lines start:
+// lines that are, from start to end, Asterisk's own two lines, as Asterisk
+// 24 writes them (testdata holds lines captured from it):
 //
-//	[<time>] NOTICE[<thread>]: acl.c:<line> ast_apply_acl_internal: SIP ACL: Rejecting '<address>' due to a failure to pass ACL '<list>'
-//	[<time>] NOTICE[<thread>]: res_pjsip/pjsip_distributor.c:<line> apply_acl: Incoming SIP message from <address> did not pass ACL test
+//	[<time>] NOTICE[<thread>]: acl.c:<line> ast_apply_acl_internal: SIP ACL: Rejecting '<address>' due to a failure to pass ACL '(BASELINE)'
+//	[<time>] WARNING[<thread>]: res_pjsip_acl.c:<line> apply_acl: Incoming SIP message from <address>:<port> did not pass ACL test
 //
 // From such a line it takes the address alone, and only when it reads as an
 // IP address; what it writes names that address as the IP parser prints
 // it. Every other line passes unchanged, byte for byte. It keeps at most
-// maxAddresses addresses: lines of further ones pass. A line more than
-// maxLag behind the clock passes as well, so the log flows even when
-// the filter cannot keep up; and when the filter stops, the launcher's cat
-// takes over the rest of the output.
+// maxAddresses addresses: lines of further ones pass. A line whose time is
+// more than maxLag off the clock, behind or ahead, passes as well, so the
+// log flows even when the filter cannot keep up; and when the filter ends,
+// the launcher's cat takes over the rest of the output.
 package main
 
 import (
@@ -46,11 +47,12 @@ const (
 )
 
 // The two lines, anchored at the start and the end. The time is the one
-// NeoPBX's logger.conf writes (UTC with milliseconds and Z).
+// NeoPBX's logger.conf writes (UTC with milliseconds and Z). The list is
+// "(BASELINE)" for the address list of res_pjsip_acl, or a named ACL.
 var (
-	stamp     = `^\[([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z)\] NOTICE\[[0-9]{1,10}\]: `
-	aclLine   = regexp.MustCompile(stamp + `acl\.c:[0-9]{1,6} ast_apply_acl_internal: SIP ACL: Rejecting '([0-9A-Fa-f:.\[\]]{1,64})' due to a failure to pass ACL '[A-Za-z0-9_.-]{0,80}'\r?$`)
-	pjsipLine = regexp.MustCompile(stamp + `res_pjsip/pjsip_distributor\.c:[0-9]{1,6} apply_acl: Incoming SIP message from ([0-9A-Fa-f:.\[\]]{1,64}) did not pass ACL test\r?$`)
+	stamp     = `^\[([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z)\] `
+	aclLine   = regexp.MustCompile(stamp + `NOTICE\[[0-9]{1,10}\]: acl\.c:[0-9]{1,6} ast_apply_acl_internal: SIP ACL: Rejecting '([0-9A-Fa-f:.]{1,64})' due to a failure to pass ACL '(?:\(BASELINE\)|[A-Za-z0-9_.-]{1,80})'\r?$`)
+	pjsipLine = regexp.MustCompile(stamp + `WARNING\[[0-9]{1,10}\]: res_pjsip_acl\.c:[0-9]{1,6} apply_acl: Incoming SIP message from ([0-9A-Fa-f:.\[\]]{1,72}) did not pass ACL test\r?$`)
 )
 
 type entry struct {
@@ -65,6 +67,9 @@ type filter struct {
 	table map[netip.Addr]*entry
 	// order is the table's addresses by first rejection, for the flush
 	order []netip.Addr
+	// open is set while a line is only partly written out: no line of the
+	// filter's own goes in between
+	open bool
 }
 
 func newFilter(out io.Writer, now func() time.Time) *filter {
@@ -89,8 +94,18 @@ func (f *filter) line(b []byte) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if !f.take(b) {
-		f.out.Write(b)
+		f.write(b)
 	}
+}
+
+// write passes a part of Asterisk's output on and notes whether it ended a
+// line.
+func (f *filter) write(b []byte) {
+	if len(b) == 0 {
+		return
+	}
+	f.out.Write(b)
+	f.open = b[len(b)-1] != '\n'
 }
 
 // take reports whether the line is a rejection the filter counts.
@@ -110,7 +125,7 @@ func (f *filter) take(b []byte) bool {
 	}
 	at, err := time.Parse(time.RFC3339Nano, string(m[1]))
 	now := f.now()
-	if err != nil || now.Sub(at) > maxLag {
+	if err != nil || now.Sub(at) > maxLag || at.Sub(now) > maxLag {
 		return false
 	}
 	addr, ok := address(m[2])
@@ -140,13 +155,27 @@ func (f *filter) take(b []byte) bool {
 func (f *filter) flush(all bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.open {
+		if !all {
+			// Inside a line: the counts wait for its end
+			f.out.Flush()
+			return
+		}
+		// Asterisk's output ended inside a line: end it first
+		f.out.WriteByte('\n')
+		f.open = false
+	}
 	now := f.now()
 	kept := f.order[:0]
 	for _, addr := range f.order {
 		e := f.table[addr]
 		if all || now.Sub(e.last) >= quiet {
-			fmt.Fprintf(f.out, "[%s] NOTICE[neopbx]: SIP from %s: %d messages rejected by the address list\n",
-				now.UTC().Format("2006-01-02T15:04:05.000Z"), addr, e.count)
+			messages := "messages"
+			if e.count == 1 {
+				messages = "message"
+			}
+			fmt.Fprintf(f.out, "[%s] NOTICE[neopbx]: SIP from %s: %d %s rejected by the address list\n",
+				now.UTC().Format("2006-01-02T15:04:05.000Z"), addr, e.count, messages)
 			delete(f.table, addr)
 			continue
 		}
@@ -179,7 +208,7 @@ func (f *filter) run(in io.Reader, tick <-chan time.Time) error {
 		b, err := r.ReadSlice('\n')
 		if err == bufio.ErrBufferFull || (long && len(b) > 0) {
 			f.mu.Lock()
-			f.out.Write(b)
+			f.write(b)
 			f.mu.Unlock()
 			long = err == bufio.ErrBufferFull
 			if long {

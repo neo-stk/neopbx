@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -12,12 +14,13 @@ var clock = time.Date(2026, 12, 15, 9, 19, 33, 0, time.UTC)
 
 func at(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
 
+// The two lines as Asterisk 24 writes them (testdata/asterisk-24.0.0.log)
 func aclRejected(t time.Time, addr string) string {
-	return fmt.Sprintf("[%s] NOTICE[34]: acl.c:820 ast_apply_acl_internal: SIP ACL: Rejecting '%s' due to a failure to pass ACL 'neopbx-addresses'\n", at(t), addr)
+	return fmt.Sprintf("[%s] NOTICE[48]: acl.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '%s' due to a failure to pass ACL '(BASELINE)'\n", at(t), addr)
 }
 
 func pjsipRejected(t time.Time, addr string) string {
-	return fmt.Sprintf("[%s] NOTICE[34]: res_pjsip/pjsip_distributor.c:687 apply_acl: Incoming SIP message from %s did not pass ACL test\n", at(t), addr)
+	return fmt.Sprintf("[%s] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from %s did not pass ACL test\n", at(t), addr)
 }
 
 // run filters the input with the clock standing at now and returns the
@@ -53,7 +56,7 @@ func TestTheTwoRejectionLinesAreCountedAndEveryOtherLinePasses(t *testing.T) {
 		"NOTICE[neopbx]: SIP from 203.0.113.9 is rejected by the address list; its messages are counted, not logged\n",
 		"NOTICE[neopbx]: SIP from 203.0.113.9: 3 messages rejected by the address list\n",
 		"NOTICE[neopbx]: SIP from 2001:db8::9 is rejected by the address list",
-		"NOTICE[neopbx]: SIP from 2001:db8::9: 1 messages rejected",
+		"NOTICE[neopbx]: SIP from 2001:db8::9: 1 message rejected",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q in:\n%s", want, out)
@@ -136,7 +139,7 @@ func TestTheCountIsWrittenOnceTheAddressIsQuiet(t *testing.T) {
 	}
 	now = now.Add(61 * time.Second)
 	f.flush(false)
-	if !strings.Contains(out.String(), "SIP from 203.0.113.9: 1 messages rejected by the address list") {
+	if !strings.Contains(out.String(), "SIP from 203.0.113.9: 1 message rejected by the address list") {
 		t.Errorf("no count after a quiet minute:\n%s", out.String())
 	}
 }
@@ -161,5 +164,85 @@ func TestTheFilterKeepsUpWithAFlood(t *testing.T) {
 		t.Errorf("%.0f lines a second, want at least 20,000", rate)
 	} else {
 		t.Logf("%.0f lines a second with 2,000 addresses", rate)
+	}
+}
+
+// The lines of the Asterisk the recipe builds, captured from it: both are
+// counted and every other line passes. When docker/asterisk/versions.env
+// names another Asterisk, this fails until its lines are captured again.
+func TestTheLinesOfTheShippedAsteriskAreCounted(t *testing.T) {
+	env, err := os.ReadFile("../versions.env")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^ASTERISK_VERSION=(\S+)$`).FindSubmatch(env)
+	if m == nil {
+		t.Fatal("versions.env names no ASTERISK_VERSION")
+	}
+	name := "testdata/asterisk-" + string(m[1]) + ".log"
+	raw, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatalf("no lines captured from Asterisk %s: capture the two rejection lines into %s (%v)", m[1], name, err)
+	}
+	var in, others strings.Builder
+	var last time.Time
+	for _, line := range strings.SplitAfter(string(raw), "\n") {
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		in.WriteString(line)
+		if !strings.Contains(line, "SIP ACL: Rejecting") && !strings.Contains(line, "did not pass ACL test") {
+			others.WriteString(line)
+		}
+		if ts, err := time.Parse(time.RFC3339Nano, line[1:strings.Index(line, "]")]); err == nil {
+			last = ts
+		}
+	}
+	out := run(t, in.String(), last)
+	for _, gone := range []string{"did not pass ACL test", "SIP ACL: Rejecting"} {
+		if strings.Contains(out, gone) {
+			t.Errorf("%q of Asterisk %s reached the log:\n%s", gone, m[1], out)
+		}
+	}
+	if !strings.HasPrefix(out, others.String()) {
+		t.Errorf("the other lines changed:\n%s", out)
+	}
+	for _, want := range []string{
+		"NOTICE[neopbx]: SIP from 127.0.0.2 is rejected by the address list",
+		"NOTICE[neopbx]: SIP from 127.0.0.2: 3 messages rejected by the address list\n",
+		"NOTICE[neopbx]: SIP from ::1 is rejected by the address list",
+		"NOTICE[neopbx]: SIP from ::1: 2 messages rejected by the address list\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in:\n%s", want, out)
+		}
+	}
+}
+
+// A line stamped in the future is no line of Asterisk's: it passes.
+func TestALineAheadOfTheClockPasses(t *testing.T) {
+	ahead := pjsipRejected(clock.Add(time.Hour), "192.0.2.77:5060")
+	if out := run(t, ahead, clock); out != ahead {
+		t.Errorf("a line an hour ahead was taken:\n%s", out)
+	}
+}
+
+// Output that ends inside a line gets its newline before the counts, and
+// no count goes into the middle of a line.
+func TestNoCountIsWrittenInsideALine(t *testing.T) {
+	in := pjsipRejected(clock, "203.0.113.9:5060") + "[2026-12-15T09:19:33.000Z] NOTICE[34]: cut off"
+	out := run(t, in, clock)
+	if !strings.Contains(out, "NOTICE[34]: cut off\n[") {
+		t.Errorf("the count was glued onto the cut line:\n%q", out)
+	}
+	var buf bytes.Buffer
+	now := clock
+	f := newFilter(&buf, func() time.Time { return now })
+	f.line([]byte(pjsipRejected(clock, "203.0.113.9:5060")))
+	f.write([]byte("[2026-12-15T09:19:33.000Z] NOTICE[34]: a long line, half"))
+	now = clock.Add(2 * quiet)
+	f.flush(false)
+	if strings.Contains(buf.String(), "half[") || strings.Contains(buf.String(), " rejected by the address list\n") {
+		t.Errorf("a count went into a line:\n%q", buf.String())
 	}
 }

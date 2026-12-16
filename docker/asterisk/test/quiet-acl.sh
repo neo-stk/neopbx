@@ -59,17 +59,17 @@ chmod +x "$tmp/sbin/asterisk" "$tmp/sbin/asterisk.bin"
 # of the run, as Asterisk's lines have it.
 cat >"$tmp/logs.txt" <<'LOGS'
 [@NOW@] NOTICE[1]: indications.c:424 ast_set_indication_country: Setting default indication country to 'de'
-[@NOW@] NOTICE[34]: acl.c:820 ast_apply_acl_internal: SIP ACL: Rejecting '203.0.113.9' due to a failure to pass ACL 'neopbx-addresses'
-[@NOW@] NOTICE[34]: res_pjsip/pjsip_distributor.c:687 apply_acl: Incoming SIP message from 203.0.113.9:5060 did not pass ACL test
-[@NOW@] NOTICE[34]: acl.c:820 ast_apply_acl_internal: SIP ACL: Rejecting '203.0.113.9' due to a failure to pass ACL 'neopbx-addresses'
-[@NOW@] NOTICE[34]: res_pjsip/pjsip_distributor.c:687 apply_acl: Incoming SIP message from 203.0.113.9:5060 did not pass ACL test
-[@NOW@] NOTICE[34]: res_pjsip/pjsip_distributor.c:687 apply_acl: Incoming SIP message from [2001:db8::9]:5060 did not pass ACL test
+[@NOW@] NOTICE[48]: acl.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '203.0.113.9' due to a failure to pass ACL '(BASELINE)'
+[@NOW@] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from 203.0.113.9:5060 did not pass ACL test
+[@NOW@] NOTICE[48]: acl.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '203.0.113.9' due to a failure to pass ACL '(BASELINE)'
+[@NOW@] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from 203.0.113.9:5060 did not pass ACL test
+[@NOW@] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from [2001:db8::9]:5060 did not pass ACL test
 [@NOW@] NOTICE[34]: res_pjsip/pjsip_distributor.c:676 log_failed_request: Request 'INVITE' from '"Incoming SIP message from $(touch /tmp/ran1) did not pass ACL test" <sip:100@203.0.113.5>' failed for '203.0.113.5:5060' (callid: x) - No matching endpoint found
 [@NOW@] NOTICE[34]: res_pjsip/pjsip_distributor.c:676 log_failed_request: Request 'INVITE' from '"x" <sip:100@203.0.113.51>' failed for '203.0.113.51:5060' (callid: `touch /tmp/ran2` Incoming SIP message from 203.0.113.51 did not pass ACL test) - No matching endpoint found
 Incoming SIP message from $(touch /tmp/ran3) did not pass ACL test
 Call-ID: x Incoming SIP message from $(touch /tmp/ran4) did not pass ACL test
-[@NOW@] NOTICE[34]: res_pjsip/pjsip_distributor.c:687 apply_acl: Incoming SIP message from $(touch /tmp/ran5) did not pass ACL test
-[@NOW@] NOTICE[34]: acl.c:820 ast_apply_acl_internal: SIP ACL: Rejecting '`touch /tmp/ran6`' due to a failure to pass ACL 'neopbx-addresses'
+[@NOW@] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from $(touch /tmp/ran5) did not pass ACL test
+[@NOW@] NOTICE[48]: acl.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '`touch /tmp/ran6`' due to a failure to pass ACL '(BASELINE)'
 [@NOW@] WARNING[40]: chan_pjsip.c:2823 request: Failed to create outgoing session to endpoint 'dev-1' %s %n
 LOGS
 # The lines that must reach the log as they are
@@ -93,7 +93,7 @@ for system in "${systems[@]}"; do
 	grep -q 'apply_acl: Incoming SIP message from 203.0.113.9:5060' <<<"$out" && bad "Asterisk's rejection line reached the log"
 	grep -q "SIP ACL: Rejecting '203.0.113.9'" <<<"$out" && bad "Asterisk's ACL line reached the log"
 	grep -q 'NOTICE\[neopbx\]: SIP from 203.0.113.9: 2 messages rejected by the address list$' <<<"$out" || bad "no count of 203.0.113.9"
-	grep -q 'NOTICE\[neopbx\]: SIP from 2001:db8::9: 1 messages rejected by the address list$' <<<"$out" || bad "no count of 2001:db8::9"
+	grep -q 'NOTICE\[neopbx\]: SIP from 2001:db8::9: 1 message rejected by the address list$' <<<"$out" || bad "no count of 2001:db8::9"
 	[ "$(grep -c 'NOTICE\[neopbx\]' <<<"$out")" = 4 ] || bad "the filter wrote other lines than the two addresses' (a line forged)"
 	grep -qx 'args: -f -n -C /etc/asterisk/asterisk.conf' <<<"$out" || bad "standard error did not pass"
 	[ "$(grep -c 'is rejected by the address list' <<<"$out")" = 2 ] || bad "not one first line per address"
