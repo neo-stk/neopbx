@@ -267,6 +267,14 @@ type ContainerSpec struct {
 	GroupAdd []string
 	// Tmpfs maps a path to its mount options.
 	Tmpfs map[string]string
+	// Ulimits are the container's resource limits, such as core.
+	Ulimits []Ulimit
+}
+
+// Ulimit is one resource limit of a container; -1 is unlimited.
+type Ulimit struct {
+	Name       string
+	Soft, Hard int64
 }
 
 // CreateContainer makes a container without starting it and returns its id.
@@ -280,6 +288,9 @@ func (c *Client) CreateContainer(ctx context.Context, s ContainerSpec) (string, 
 		"GroupAdd":    s.GroupAdd,
 		"Tmpfs":       s.Tmpfs,
 		"Init":        true,
+	}
+	if len(s.Ulimits) > 0 {
+		host["Ulimits"] = s.Ulimits
 	}
 	endpoint := map[string]any{}
 	if s.IP != "" {
@@ -349,6 +360,12 @@ type Container struct {
 		Status   string
 		Running  bool
 		ExitCode int
+		// OOMKilled says the kernel's out-of-memory killer ended it,
+		// Error is Docker's own word on why it stopped.
+		OOMKilled  bool
+		Error      string
+		StartedAt  string
+		FinishedAt string
 	}
 	NetworkSettings struct {
 		Networks map[string]struct {

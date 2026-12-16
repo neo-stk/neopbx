@@ -159,10 +159,16 @@ func runInside(o Options) (int, error) {
 		return 0, fmt.Errorf("network %s is not internal", network)
 	}
 
-	env := []string{envInside + "=" + network + "/" + run, EnvImage + "=" + image}
+	// The cores of a crashed Asterisk (Report) outlive the container: the
+	// test container writes them to a folder of the host
+	cores := CoreDir()
+	if err := os.MkdirAll(cores, 0o755); err != nil {
+		return 0, fmt.Errorf("the folder for Asterisk's cores: %w", err)
+	}
+	env := []string{envInside + "=" + network + "/" + run, EnvImage + "=" + image, envCores + "=" + cores}
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
-		if name == envInside || name == EnvImage || name == "DOCKER_HOST" {
+		if name == envInside || name == EnvImage || name == envCores || name == "DOCKER_HOST" {
 			continue
 		}
 		if strings.HasPrefix(name, "NEOPBX_") || passEnv[name] {
@@ -187,7 +193,7 @@ func runInside(o Options) (int, error) {
 	}
 	// Folders the test binary writes to (profiles, coverage) must exist
 	// inside with the same path.
-	for _, dir := range writableDirs(os.Args[1:]) {
+	for _, dir := range append(writableDirs(os.Args[1:]), cores) {
 		binds = append(binds, dir+":"+dir)
 	}
 	spec := docker.ContainerSpec{
