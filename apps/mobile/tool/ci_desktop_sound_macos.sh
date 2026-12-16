@@ -91,7 +91,8 @@ echo "ok   the recorders' start shows in TCC's log ($(wc -l <<<"$control") lines
 # here have an input side, as a headset has; just_audio, macOS' player before, plays one part for
 # comparison. Our player must not ask where just_audio does not.
 ours=0
-before=-1
+before=0
+compared=0
 while IFS=$'\t' read -r name from to; do
   lines=$(asks "$(local_time "$from")" "$(local_time "$((to + 1000))")" | grep 'service=kTCCServiceMicrophone, preflight=no' || true)
   n=$(grep -c . <<<"$lines" || true)
@@ -104,7 +105,7 @@ while IFS=$'\t' read -r name from to; do
     done
   fi
   case "$name" in
-    just_audio*) before=$n ;;
+    just_audio*) before=$((before + n)) compared=1 ;;
     # Settings' list, no ring: said, not counted as the ring's
     "the outputs listed"*) ;;
     *) ours=$((ours + n)) ;;
@@ -116,13 +117,13 @@ for line in open(sys.argv[1]):
     if c.get("quiet"):
         print(c["case"], c["from"], c["to"], sep="\t")
 ' "$work/timeline.jsonl")
-[ "$before" -ge 0 ] || { echo "FAIL the test played no quiet parts" >&2; exit 1; }
+[ "$compared" = 1 ] || { echo "FAIL the test played no quiet parts" >&2; exit 1; }
 if [ "$ours" -gt 0 ] && [ "$before" -eq 0 ]; then
   echo "FAIL our player asked for the microphone where just_audio did not" >&2
   exit 1
 fi
 if [ "$ours" -gt 0 ]; then
-  echo "ok   our player asks only where just_audio asks too: macOS asks for a player on an output with an input side"
+  echo "ok   coreaudiod checks just_audio too ($before for just_audio, $ours for ours): not our player's own"
 else
   echo "ok   our player made no microphone request"
 fi

@@ -97,14 +97,17 @@ void main() {
           await Future<void>.delayed(const Duration(seconds: 3));
         }
 
+        // just_audio first, then ours, then just_audio again: whether macOS checks the first players of a
+        // process, whichever they are, or ours
+        final before = JustAudioSoundPlayer();
+        await quiet('just_audio on the default, first', () => before.play(tone.path, loop: true), before.stop);
+        await quiet('our player on the default, BlackHole 16ch', () => player.play(tone.path, loop: true), player.stop);
         await quiet(
           'our player on the chosen output, BlackHole 2ch',
           () => player.play(tone.path, loop: true, device: chosen.id),
           player.stop,
         );
-        await quiet('our player on the default, BlackHole 16ch', () => player.play(tone.path, loop: true), player.stop);
-        final before = JustAudioSoundPlayer();
-        await quiet('just_audio on the default, BlackHole 16ch', () => before.play(tone.path, loop: true), before.stop);
+        await quiet('just_audio on the default, last', () => before.play(tone.path, loop: true), before.stop);
         // Settings' list of outputs alone, no sound: whether reading the devices makes macOS ask
         await quiet('the outputs listed, no sound', () async => player.devices(), () async {});
         File('$_sync/quiet-done').writeAsStringSync('');
