@@ -11,6 +11,7 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../dialpad/number_format.dart';
 import '../fax/fax_widgets.dart';
+import '../team/pictures.dart';
 import 'recent_detail_screen.dart';
 import 'recent_models.dart';
 import 'recent_providers.dart';
@@ -219,7 +220,11 @@ class _RecentListPane extends ConsumerWidget {
   }
 }
 
-class _RecentRow extends StatelessWidget {
+/// Concept B of #1102 (a branch for the owner's pick, not for main): the
+/// colleague's picture in front where there is one, the kind in words.
+bool debugRecentPictureConcept = false;
+
+class _RecentRow extends ConsumerWidget {
   const _RecentRow({required this.call, required this.selected, required this.onPressed});
 
   final RecentCallItem call;
@@ -227,7 +232,7 @@ class _RecentRow extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final tag = Localizations.localeOf(context).toLanguageTag();
     final time = intl.DateFormat.Hm(tag).format(call.startedAt);
@@ -278,7 +283,12 @@ class _RecentRow extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: NeoText.body.copyWith(color: context.neo.ink2),
           )
+        : debugRecentPictureConcept
+        ? NumberLine(number: number, before: kind, after: lineOrQueue)
         : (number.isEmpty && lineOrQueue.isEmpty ? null : NumberLine(number: number, after: lineOrQueue));
+    final picture = debugRecentPictureConcept && !call.fax
+        ? ref.watch(personPictureProvider((accountId: null, number: call.number, small: true)))
+        : null;
     final spoken = [
       if (call.fax && !call.missedAsFax) call.kind == RecentCallKind.outgoing ? l10n.faxSent : l10n.faxReceived,
       kind,
@@ -288,7 +298,7 @@ class _RecentRow extends StatelessWidget {
     ].join(', ');
 
     return NeoRow(
-      leading: Icon(icon),
+      leading: picture != null ? Avatar(name: title, picture: picture) : Icon(icon),
       title: title,
       subtitleWidget: second,
       trailing: Text(time, textDirection: TextDirection.ltr),
