@@ -101,10 +101,17 @@ class AppLocalizationsPl extends AppLocalizations {
   String get callElsewhereTaking => 'Przejmowanie połączenia…';
 
   @override
+  String get callEmergencyNotPlaced => 'Połączenie alarmowe nie zostało wykonane. Użyj innego telefonu.';
+
+  @override
   String get callEmergencyOpen => 'Otwórz aplikację Telefon';
 
   @override
   String get callEmergencyText => 'Numery alarmowe są zawsze wybierane przez aplikację Telefon, nigdy przez NeoPBX.';
+
+  @override
+  String get callEmergencyThroughPbx =>
+      'To urządzenie nie ma aplikacji do dzwonienia, więc połączenie alarmowe idzie przez NeoPBX.';
 
   @override
   String get callEmergencyTitle => 'Połączenie alarmowe';

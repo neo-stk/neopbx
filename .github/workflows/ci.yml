@@ -30,7 +30,7 @@
 #                           apps/browser-extension,
 #                           apps/mobile/l10n/keys.json,
 #                           neopbx-server/numbering/countries,
-#                           neopbx-server/numbering/testdata/emergency_forms.json
+#                           neopbx-server/numbering/testdata/emergency_*.json
 #   calls                   neopbx-server
 #   browser-calls           neopbx-server, web-ui
 #   e2e                     neopbx-server, web-ui
@@ -49,7 +49,7 @@
 #   sbc                     neopbx-server, install
 #   mobile-call-engine      apps/mobile/packages/call_engine, @calls,
 #                           neopbx-server/numbering/countries,
-#                           neopbx-server/numbering/testdata/emergency_forms.json
+#                           neopbx-server/numbering/testdata/emergency_*.json
 #   mobile-car-android      apps/mobile/packages/car, (not for shared files)
 #   mobile-car-ios          apps/mobile/packages/car, (not for shared files)
 #   desktop-calls           neopbx-server, web-ui, apps/desktop
@@ -68,7 +68,7 @@
 #   mobile                  apps/mobile,
 #                           neopbx-server/console/contract/testdata/golden/cases,
 #                           neopbx-server/numbering/countries,
-#                           neopbx-server/numbering/testdata/emergency_forms.json,
+#                           neopbx-server/numbering/testdata/emergency_*.json,
 #                           web-ui/tests/fixtures/smart-paste.json, @sign-in
 #   mobile-ios              @ios, (not for shared files)
 #   mobile-calling-android  apps/mobile, @calls
