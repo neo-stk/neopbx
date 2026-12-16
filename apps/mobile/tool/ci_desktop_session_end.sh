@@ -17,7 +17,7 @@ for signal in TERM HUP; do
   state="$(mktemp -d)"
   XDG_STATE_HOME="$state" XDG_DATA_HOME="$(mktemp -d)" XDG_CONFIG_HOME="$(mktemp -d)" "$app" &
   pid=$!
-  log="$state/neopbx/neopbx.log"
+  log="$state/neopbx/logs/neopbx.log"
   for _ in $(seq 1 120); do
     if grep -q '"event":"start"' "$log" 2>/dev/null; then break; fi
     sleep 0.5
