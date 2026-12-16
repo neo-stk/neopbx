@@ -302,6 +302,20 @@ func TestAFailedStepGivesTheAppACodeAndTheLogItsWords(t *testing.T) {
 	if !strings.Contains(strings.Join(lines, "\n"), "the remove step failed: The printer is in use") {
 		t.Fatalf("the remove's log: %q", lines)
 	}
+	// A closed admin prompt: the app hears it was closed, and the log has Windows' words
+	f.apply = func(*fakePrinters, string, bool) error {
+		return readResult("CANCELLED The operation was canceled by the user", "", 1)
+	}
+	lines = nil
+	if st := c.Apply(false, true); st.State != StateStuck {
+		t.Fatalf("a closed prompt: %+v", st)
+	}
+	if !errors.Is(readResult("CANCELLED The operation was canceled by the user", "", 1), ErrCancelled) {
+		t.Error("a closed prompt with Windows' words is not a closed prompt")
+	}
+	if !strings.Contains(strings.Join(lines, "\n"), "The operation was canceled by the user") {
+		t.Fatalf("the log of a closed prompt: %q", lines)
+	}
 }
 
 // The elevated steps fit on a Windows command line: the add and remove

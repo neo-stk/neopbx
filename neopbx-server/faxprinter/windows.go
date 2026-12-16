@@ -484,6 +484,9 @@ func readResult(out, errOut string, _ int) error {
 		return ErrNeedsAdmin
 	case last == "CANCELLED":
 		return ErrCancelled
+	case strings.HasPrefix(last, "CANCELLED "):
+		// Windows' words for the closed prompt, for the log
+		return fmt.Errorf("%w (%s)", ErrCancelled, strings.TrimPrefix(last, "CANCELLED "))
 	}
 	msg := strings.TrimSpace(strings.TrimPrefix(last, "FAILED "))
 	if msg == "" {
@@ -586,7 +589,7 @@ func elevatedCommand(script string) (string, error) {
 		"  $p = Start-Process -FilePath powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand',$inner",
 		"  if ($p.ExitCode -eq 0) { Write-Output 'OK' } elseif ($p.ExitCode -eq 2) { Write-Output 'FAILED profile_mismatch' } else { Write-Output ('FAILED the elevated step ended with ' + $p.ExitCode) }",
 		"} catch {",
-		"  if ($_.Exception.Message -match 'canceled|cancelled|1223') { Write-Output 'CANCELLED' } else { Write-Output ('FAILED ' + $_.Exception.Message) }",
+		"  if ($_.Exception.Message -match 'canceled|cancelled|1223') { Write-Output ('CANCELLED ' + $_.Exception.Message) } else { Write-Output ('FAILED ' + $_.Exception.Message) }",
 		"}",
 	}, "\n")
 	// powershell.exe -NoProfile ... -EncodedCommand <outer>, and the elevated one's with the unpacking

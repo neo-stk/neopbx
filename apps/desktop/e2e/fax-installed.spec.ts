@@ -987,7 +987,7 @@ test("Windows: a standard account's printer from before keeps working until an a
 		await expect.poll(() => fs.existsSync(old), { timeout: 60_000 }).toBe(true);
 		// Without its folder the next job waits in the queue (the spooler keeps it with an error); the
 		// administrator's step points the printer at the local folder, and the job prints there
-		fs.rmSync(path.dirname(old), { recursive: true, force: true });
+		fs.rmSync(path.dirname(old), { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
 		console.log(await asAccount('faxold', pw, `'Waits through the move' | Out-Printer -Name '${name}'; 'printed'`));
 		// Counted by the account: its descriptor leaves administrators no right to read the queue
 		await expect
@@ -1044,7 +1044,7 @@ test("Windows: a standard account's printer from before keeps working until an a
 		ps(`if (-not (Get-PrinterPort -Name '${old}' -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name '${old}' }; Set-Printer -Name '${name}' -PortName '${old}'`);
 		setPrinterAccess(name, account + '(A;;SWRC;;;BU)');
 		// No folder from before: both jobs wait in the queue
-		fs.rmSync(path.dirname(old), { recursive: true, force: true });
+		fs.rmSync(path.dirname(old), { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
 		console.log(await asAccount('faxold', pw, `'The account waits' | Out-Printer -Name '${name}'; 'printed'`));
 		ps(`'Another account prints' | Out-Printer -Name '${name}'`);
 		const jobs = async () => (await asAccount('faxold', pw, ownJobs(name, false))).match(/jobs (\d+)/)?.[1];
@@ -1157,9 +1157,20 @@ test("from an administrator's filtered token the remove asks Windows for elevati
 	const cmd = path.join('C:\\Users\\Public', 'neopbx-raised.cmd');
 	fs.rmSync(out, { force: true });
 	fs.writeFileSync(cmd, `@"${program}" remove --dir "${dir}" --admin > "${out}" 2>&1\r\n`);
-	execFileSync('runas', ['/trustlevel:0x20000', cmd], { stdio: 'ignore' });
-	await expect.poll(() => (fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : ''), { timeout: 120_000 }).toContain('"state"');
-	const said = fs.readFileSync(out, 'utf8');
+	// Nobody can answer a prompt on the runner: administrators elevate without one for this case
+	const uac = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System';
+	const before = ps(`$p = Get-ItemProperty '${uac}'; [string]$p.EnableLUA + ' ' + [string]$p.ConsentPromptBehaviorAdmin`).trim();
+	console.log(`UAC (EnableLUA ConsentPromptBehaviorAdmin): ${before}`);
+	ps(`Set-ItemProperty '${uac}' -Name ConsentPromptBehaviorAdmin -Value 0 -Type DWord`);
+	let said = '';
+	try {
+		execFileSync('runas', ['/trustlevel:0x20000', cmd], { stdio: 'ignore' });
+		await expect.poll(() => (fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : ''), { timeout: 120_000 }).toContain('"state"');
+		said = fs.readFileSync(out, 'utf8');
+	} finally {
+		const consent = before.split(' ')[1];
+		if (consent) ps(`Set-ItemProperty '${uac}' -Name ConsentPromptBehaviorAdmin -Value ${Number(consent)} -Type DWord`);
+	}
 	console.log(`raised remove: ${said}`);
 	expect(said).toContain('"state":"off"');
 	await expect.poll(hasPrinter, { timeout: 60_000 }).toBe(false);
