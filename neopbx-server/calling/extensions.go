@@ -209,6 +209,50 @@ func RegisterExtensionReassignment(fn ExtensionReassignment) {
 	extensionReassignments = append(extensionReassignments, fn)
 }
 
+// DevicesLeaving hears, inside the transaction, of calling devices about to
+// leave the sign-ins that use them: those of an extension that changes
+// hands or is deleted, and a deleted device whose sign-in stays. Mobile
+// push moves the phone's alert token to the sign-in's account registration
+// then (#1917), so the person's phone keeps its message, voicemail and fax
+// wakes while the app is closed.
+type DevicesLeaving func(ctx context.Context, tx *store.Tx, devices []int64, now time.Time) error
+
+var devicesLeaving []DevicesLeaving
+
+func RegisterDevicesLeaving(fn DevicesLeaving) {
+	devicesLeaving = append(devicesLeaving, fn)
+}
+
+// leaving tells the DevicesLeaving hooks of the devices the query selects.
+func (s *Store) leaving(ctx context.Context, tx *store.Tx, query string, args ...any) error {
+	if len(devicesLeaving) == 0 {
+		return nil
+	}
+	rows, err := tx.Query(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil || len(ids) == 0 {
+		return err
+	}
+	for _, fn := range devicesLeaving {
+		if err := fn(ctx, tx, ids, s.now()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // UpdateExtension saves an extension and moves its number with it. When
 // the linked account changes or is cleared, calling devices bound to the
 // previous account's app sessions are detached and removed. A move to
@@ -243,6 +287,9 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 	}
 	reassigned := prevAccount == nil && x.AccountID != nil || prevAccount != nil && (x.AccountID == nil || *prevAccount != *x.AccountID)
 	if prevAccount != nil && reassigned {
+		if err := s.leaving(ctx, tx, `SELECT id FROM devices WHERE extension_id = ?`, x.ID); err != nil {
+			return MoveEffect{}, err
+		}
 		if _, err := tx.Exec(ctx, `DELETE FROM devices WHERE extension_id = ? AND app_session_id IS NOT NULL`, x.ID); err != nil {
 			return MoveEffect{}, err
 		}
@@ -270,6 +317,9 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 func (s *Store) DeleteExtension(ctx context.Context, tx *store.Tx, id int64) (Released, error) {
 	rel, err := ReleaseDestination(ctx, tx, Destination{Kind: KindExtension, ID: idText(id)})
 	if err != nil {
+		return rel, err
+	}
+	if err := s.leaving(ctx, tx, `SELECT id FROM devices WHERE extension_id = ?`, id); err != nil {
 		return rel, err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM devices WHERE extension_id = ?`, id); err != nil {
