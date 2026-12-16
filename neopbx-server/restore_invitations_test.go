@@ -17,10 +17,7 @@ import (
 // been used since, and the account in the backup would take it again.
 func TestARestoreWithdrawsOpenAppInvitations(t *testing.T) {
 	ctx := context.Background()
-	db := storetest.SQLite(t)
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t)
 	now := store.TimeValue(time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC))
 	later := store.TimeValue(time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC))
 	id, err := db.Insert(ctx, `INSERT INTO accounts (username, created_at, updated_at) VALUES ('nora', ?, ?)`, now, now)

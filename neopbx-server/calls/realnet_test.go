@@ -173,14 +173,11 @@ func syncConfig(ctx context.Context, dir string, ast *sandbox.Asterisk) error {
 func startRealnetServer(t *testing.T, password string, change ...func(*carriersim.ProviderTrunk)) *realnetServer {
 	t.Helper()
 	ctx := context.Background()
-	s := &realnetServer{t: t, db: storetest.SQLite(t), log: &lockedBuffer{}}
+	s := &realnetServer{t: t, db: storetest.Migrated(t), log: &lockedBuffer{}}
 	// The process log, kept to search it for the password
 	prev := log.Writer()
 	log.SetOutput(io.MultiWriter(prev, s.log))
 	t.Cleanup(func() { log.SetOutput(prev) })
-	if _, err := s.db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
 	const secret = "test-only-server-secret-of-the-realnet-test"
 	var err error
 	if s.calls, err = calling.New(s.db, secret); err != nil {

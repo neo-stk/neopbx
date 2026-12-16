@@ -106,9 +106,6 @@ func newWorld(t *testing.T, db *store.DB) *world {
 	t.Helper()
 	w := &world{t: t, ctx: context.Background(), db: db, clock: &clock{t: time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)},
 		note: &notifier{online: map[int64]bool{}}, ch: &fakeChannel{ready: true}, bus: events.NewBus()}
-	if _, err := db.Migrate(w.ctx); err != nil {
-		t.Fatal(err)
-	}
 	var err error
 	if w.main, err = access.DefaultDepartment(w.ctx, db); err != nil {
 		t.Fatal(err)
@@ -198,7 +195,7 @@ func ids(list []Conversation) []string {
 }
 
 func TestTeamConversationsArePrivateToTheirMembers(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		ada, ben, carl := w.account("ada", w.main, "user"), w.account("ben", w.main, "user"), w.account("carl", w.main, "user")
 		av, bv, cv := w.viewer(ada), w.viewer(ben), w.viewer(carl)
@@ -266,7 +263,7 @@ func must2(t *testing.T, list func(context.Context, Viewer, Filter, int, int) ([
 }
 
 func TestNobodyChatsAcrossCompanies(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		ada, mira := w.account("ada", w.main, "user"), w.account("mira", w.support, "user")
 		if _, err := db.Exec(w.ctx, `UPDATE departments SET published = 1`); err != nil {
@@ -298,7 +295,7 @@ func TestNobodyChatsAcrossCompanies(t *testing.T) {
 }
 
 func TestGroupRolesDecideWhoManagesTheGroup(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		ada, ben, carl, dora := w.account("ada", w.main, "user"), w.account("ben", w.main, "user"), w.account("carl", w.main, "user"), w.account("dora", w.main, "user")
 		av, bv, cv := w.viewer(ada), w.viewer(ben), w.viewer(carl)
@@ -358,7 +355,7 @@ func TestGroupRolesDecideWhoManagesTheGroup(t *testing.T) {
 }
 
 func TestTheDepartmentConversationFollowsMemberships(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		ada, mira := w.account("ada", w.main, "user"), w.account("mira", w.support, "user")
 		av, mv := w.viewer(ada), w.viewer(mira)
@@ -383,7 +380,7 @@ func TestTheDepartmentConversationFollowsMemberships(t *testing.T) {
 }
 
 func TestTheAuthorEditsWithinTheWindowAndModeratorsDelete(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		ada, ben, carl := w.account("ada", w.main, "user"), w.account("ben", w.main, "user"), w.account("carl", w.main, "user")
 		av, bv, cv := w.viewer(ada), w.viewer(ben), w.viewer(carl)
@@ -433,7 +430,7 @@ func TestTheAuthorEditsWithinTheWindowAndModeratorsDelete(t *testing.T) {
 }
 
 func TestNotificationsGoToReadersWithoutATabUnlessTheyMuted(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		ada, ben, carl, dora := w.account("ada", w.main, "user"), w.account("ben", w.main, "user"), w.account("carl", w.main, "user"), w.account("dora", w.main, "user")
 		av := w.viewer(ada)
@@ -461,7 +458,7 @@ func TestNotificationsGoToReadersWithoutATabUnlessTheyMuted(t *testing.T) {
 }
 
 func TestLiveEventsReachOnlyTheConversationsReaders(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		ada, ben := w.account("ada", w.main, "user"), w.account("ben", w.main, "user")
 		sub := w.bus.SubscribeBuffered(live.BusType, 64)
@@ -582,7 +579,7 @@ func (w *smsWorld) only(v Viewer, show string) []Conversation {
 }
 
 func TestAnSMSWaitsForTheRingGroupAndTheFirstAnswerTakesIt(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newSMSWorld(t, db)
 		bv, cv, mv, dv := w.viewer(w.ben), w.viewer(w.carl), w.viewer(w.mia), w.viewer(w.dan)
 		w.inbound("493023125831", "Is my order ready?")
@@ -677,7 +674,7 @@ func TestAnSMSWaitsForTheRingGroupAndTheFirstAnswerTakesIt(t *testing.T) {
 // A provider that sends its webhook again (it got no answer in time)
 // must not store the message twice (#555).
 func TestARetriedWebhookStoresTheMessageOnce(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newSMSWorld(t, db)
 		receive := func(providerID, text string) {
 			t.Helper()
@@ -722,7 +719,7 @@ func TestARetriedWebhookStoresTheMessageOnce(t *testing.T) {
 }
 
 func TestARingGroupMemberWithoutChatViewIsNotOffered(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newSMSWorld(t, db)
 		w.tx(func(tx *store.Tx) error {
 			return access.CreateCustomRole(w.ctx, tx, "phone_only", "Phone only", "", "user", []string{"presence.view"})
@@ -747,7 +744,7 @@ func TestARingGroupMemberWithoutChatViewIsNotOffered(t *testing.T) {
 }
 
 func TestStopEndsTheMessagesToAContactUntilStart(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newSMSWorld(t, db)
 		bv := w.viewer(w.ben)
 		w.inbound("+493023125832", "Hello")
@@ -804,7 +801,7 @@ func TestStopEndsTheMessagesToAContactUntilStart(t *testing.T) {
 }
 
 func TestTheOutboxRetriesAndGivesUp(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newSMSWorld(t, db)
 		bv := w.viewer(w.ben)
 		w.inbound("+493023125834", "Hello")
@@ -835,7 +832,7 @@ func TestTheOutboxRetriesAndGivesUp(t *testing.T) {
 }
 
 func TestSearchFindsOnlyWhatTheViewerReads(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		ada, ben, carl := w.account("ada", w.main, "user"), w.account("ben", w.main, "user"), w.account("carl", w.main, "user")
 		c, _, _ := w.s.Create(w.ctx, w.viewer(ada), act, CreateInput{Kind: KindDirect, AccountID: idText(ben)})
@@ -863,7 +860,7 @@ func must2s(t *testing.T, s *Service, v Viewer, q string) ([]SearchResult, int) 
 }
 
 func TestTranscriptsAndExportsHoldEveryMessage(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		ada, ben := w.account("ada", w.main, "user"), w.account("ben", w.main, "user")
 		c, _, _ := w.s.Create(w.ctx, w.viewer(ada), act, CreateInput{Kind: KindDirect, AccountID: idText(ben)})
@@ -897,7 +894,7 @@ func (d *digests) QueueDigest(_ context.Context, _ *store.Tx, a DigestAccount, i
 }
 
 func TestDigestsMailUnreadMessagesOnceAfterTheWait(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		ada, ben, carl := w.account("ada", w.main, "user"), w.account("ben", w.main, "user"), w.account("carl", w.main, "user")
 		c, _, _ := w.s.Create(w.ctx, w.viewer(ada), act, CreateInput{Kind: KindGroup, Title: "Team", AccountIDs: []string{idText(ben), idText(carl)}})
@@ -935,7 +932,7 @@ func TestDigestsMailUnreadMessagesOnceAfterTheWait(t *testing.T) {
 }
 
 func TestCloseIdleClosesOnlyQuietExternalConversations(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newSMSWorld(t, db)
 		w.inbound("+493023125835", "Hello")
 		w.tx(func(tx *store.Tx) error {
@@ -985,7 +982,7 @@ func TestMentionedNames(t *testing.T) {
 }
 
 func TestAnSMSBelongsToTheDepartmentThatAnswersIt(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newSMSWorld(t, db)
 		// The support line moves to Support with a new member, eva.
 		eva := w.account("eva", w.support, "user")
@@ -1025,7 +1022,7 @@ func must2n(t *testing.T, s *Service, v Viewer) []SMSNumber {
 }
 
 func TestQuickRepliesFollowChatEditInTheirDepartment(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		mia, mira, ben := w.account("mia", w.main, "manager"), w.account("mira", w.support, "manager"), w.account("ben", w.main, "user")
 		boss := w.account("boss", w.main, "user")
@@ -1061,7 +1058,7 @@ func TestQuickRepliesFollowChatEditInTheirDepartment(t *testing.T) {
 }
 
 func TestAReaderWhoLostAConversationIsToldItIsGone(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newSMSWorld(t, db)
 		w.inbound("+493023125838", "Hello")
 		id := mustID(w.only(w.viewer(w.ben), "waiting")[0].ID)
