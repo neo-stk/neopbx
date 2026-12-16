@@ -141,6 +141,10 @@ func DecideOwn(ctx context.Context, dir Directory, r *Routing, u Extension, dev 
 
 func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Device, dialled string, anonymous, own bool) (Decision, error) {
 	number, tones, tonesOK := numbering.SplitDialled(dialled)
+	// Extensions and rules read the number without its separators, as
+	// the apps send it: " 202" and "(202" are extension 202, and a rule
+	// for 0 takes " 030 23125100" (#1971)
+	number = numbering.WithoutSeparators(number)
 	d := Decision{Dialled: number, Anonymous: anonymous}
 	// shown: *31# asks to show the number on this call
 	shown := false
