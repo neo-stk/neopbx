@@ -37,6 +37,31 @@ export function setRelayOnly(on: boolean) {
 	relayOnly = on;
 }
 
+/** An IPv4 address a candidate line names, when it names one and not an mDNS host name */
+const CANDIDATE_IPV4 = /^a=candidate:\S+ \d+ \S+ \d+ (\d{1,3}(?:\.\d{1,3}){3}) \d+ typ /;
+
+/**
+ * Our SDP with a real connection address. A Firefox that hides its host
+ * addresses behind mDNS names (only .local candidates) writes
+ * c=IN IP4 0.0.0.0, which Asterisk reads as an old-style hold: it answers
+ * recvonly and no audio reaches the page (#930). The call does not need
+ * that address, since ICE finds the path, so it becomes the first IPv4
+ * candidate's or, without one, the loopback address. Holding is the
+ * direction attribute (a=sendonly), which stays as it is.
+ */
+export function withConnectionAddress(sdp: string): string {
+	if (!/^c=IN IP4 0\.0\.0\.0\s*$/m.test(sdp)) return sdp;
+	let address = '127.0.0.1';
+	for (const line of sdp.split(/\r?\n/)) {
+		const ip = CANDIDATE_IPV4.exec(line)?.[1];
+		if (ip && ip !== '0.0.0.0') {
+			address = ip;
+			break;
+		}
+	}
+	return sdp.replace(/^c=IN IP4 0\.0\.0\.0(?=\s*$)/gm, `c=IN IP4 ${address}`);
+}
+
 /** RTCConfiguration of a call. */
 export function pcConfig(relay = relayOnly): RTCConfiguration {
 	return {
@@ -105,6 +130,9 @@ class JsSIPSession implements SipSession {
 		rtc.on('progress', (e: { response?: { status_code?: number; body?: string } }) =>
 			this.on_.get('progress')?.(e.response?.status_code === 183 && !!e.response.body)
 		);
+		rtc.on('sdp', (e: { originator: string; sdp: string }) => {
+			if (e.originator === 'local') e.sdp = withConnectionAddress(e.sdp);
+		});
 		rtc.on('accepted', () => this.on_.get('accepted')?.());
 		rtc.on('confirmed', () => this.on_.get('confirmed')?.());
 		const end = (e: { originator: string; cause: string; message?: unknown }) => {
