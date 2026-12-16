@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/netip"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -24,6 +26,7 @@ const (
 	OpApply   = "apply"   // replace the table with these networks and ports
 	OpRemove  = "remove"  // remove the table
 	OpPresent = "present" // is the table there
+	OpWatch   = "watch"   // answer, then hold the connection while the helper runs
 )
 
 // Request is a message to the helper.
@@ -79,6 +82,9 @@ type Helper struct {
 	// inet tables; nil runs the nft on the path.
 	Run  func(ctx context.Context, script string) error
 	List func(ctx context.Context) ([]byte, error)
+
+	// mu keeps one change of the table at a time
+	mu sync.Mutex
 }
 
 func (h *Helper) table() string {
@@ -123,8 +129,10 @@ func (h *Helper) present(ctx context.Context) (bool, error) {
 	return false, nil
 }
 
-// Check reports whether the helper can keep its table: nft is there and an
-// empty table goes in, which needs CAP_NET_ADMIN. It answers the code.
+// Check reports whether the helper can keep its table: nft is there and
+// the table can be written, which needs CAP_NET_ADMIN. A table that is
+// there keeps what it holds; one that is not is added and taken away in
+// one go. It answers the code.
 func (h *Helper) Check(ctx context.Context) (code string, err error) {
 	if _, ok := TableName(h.Instance); !ok {
 		return CodeRefused, fmt.Errorf("the instance %q is not 1 to 32 lower-case letters and digits", h.Instance)
@@ -134,7 +142,12 @@ func (h *Helper) Check(ctx context.Context) (code string, err error) {
 			return CodeNoNFT, err
 		}
 	}
-	if err := h.run(ctx, Script(h.table(), nil, nil)); err != nil {
+	script := Script(h.table(), nil, nil)
+	if there, err := h.present(ctx); err == nil && there {
+		// "add" of a table that is there changes nothing in it
+		script = "add table inet " + h.table() + "\n"
+	}
+	if err := h.run(ctx, script); err != nil {
 		if strings.Contains(err.Error(), "Operation not permitted") || strings.Contains(err.Error(), "Permission denied") {
 			return CodeNoPermission, err
 		}
@@ -152,7 +165,12 @@ func (h *Helper) Handle(ctx context.Context, req Request) Response {
 	if req.Instance != h.Instance {
 		return refused("this helper keeps the table of %q, not %q", h.Instance, req.Instance)
 	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	switch req.Op {
+	case OpWatch:
+		// The connection stays open while the helper runs (conn)
+		return Response{OK: true}
 	case OpHello:
 		if code, err := h.Check(ctx); err != nil {
 			return Response{Code: code, Error: err.Error()}
@@ -294,8 +312,11 @@ func HostAddrs() ([]netip.Addr, error) {
 	return out, nil
 }
 
-// Serve answers on the listener until ctx ends, then removes the table: a
-// helper that stops leaves no block in the firewall.
+// Serve answers on the listener until ctx ends. The table stays when the
+// helper stops or starts again, as at an update, so what is blocked stays
+// dropped; it goes only when the server asks (remove), or at the switch-off
+// and the uninstall, which remove it themselves (decision P154c). The
+// connections the server watches close when it stops.
 func (h *Helper) Serve(ctx context.Context, ln *net.UnixListener) error {
 	go func() {
 		<-ctx.Done()
@@ -305,9 +326,7 @@ func (h *Helper) Serve(ctx context.Context, ln *net.UnixListener) error {
 		c, err := ln.AcceptUnix()
 		if err != nil {
 			if ctx.Err() != nil {
-				clear, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-				defer cancel()
-				return h.run(clear, Script(h.table(), nil, nil))
+				return nil
 			}
 			return err
 		}
@@ -316,7 +335,8 @@ func (h *Helper) Serve(ctx context.Context, ln *net.UnixListener) error {
 }
 
 // conn answers one connection: one request, one answer, from the server's
-// user only.
+// user only. After a watch it holds the connection until the helper stops
+// or the server closes it.
 func (h *Helper) conn(ctx context.Context, c *net.UnixConn) {
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(2 * time.Minute))
@@ -337,7 +357,14 @@ func (h *Helper) conn(ctx context.Context, c *net.UnixConn) {
 			resp = h.Handle(ctx, req)
 		}
 	}
-	_ = json.NewEncoder(c).Encode(resp)
+	if json.NewEncoder(c).Encode(resp) != nil || req.Op != OpWatch || !resp.OK {
+		return
+	}
+	_ = c.SetDeadline(time.Time{})
+	stop := context.AfterFunc(ctx, func() { c.Close() })
+	defer stop()
+	// Nothing more comes: the read ends when the server closes its side
+	_, _ = io.Copy(io.Discard, c)
 }
 
 func peerUID(c *net.UnixConn) (int, error) {
@@ -374,13 +401,22 @@ type Error struct {
 func (e *Error) Error() string { return e.Message }
 
 func (c Client) do(ctx context.Context, req Request) (Response, error) {
+	conn, resp, err := c.open(ctx, req)
+	if conn != nil {
+		conn.Close()
+	}
+	return resp, err
+}
+
+// open sends one request and reads the answer. The connection is open
+// when the helper said yes, and nil otherwise.
+func (c Client) open(ctx context.Context, req Request) (net.Conn, Response, error) {
 	req.Instance = c.Instance
 	var d net.Dialer
 	conn, err := d.DialContext(ctx, "unix", c.Socket)
 	if err != nil {
-		return Response{}, err
+		return nil, Response{}, err
 	}
-	defer conn.Close()
 	if dl, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(dl)
 	} else {
@@ -391,15 +427,39 @@ func (c Client) do(ctx context.Context, req Request) (Response, error) {
 	werr := json.NewEncoder(conn).Encode(req)
 	var resp Response
 	if err := json.NewDecoder(bufio.NewReader(conn)).Decode(&resp); err != nil {
+		conn.Close()
 		if werr != nil {
-			return Response{}, werr
+			return nil, Response{}, werr
 		}
-		return Response{}, fmt.Errorf("the firewall helper's answer: %w", err)
+		return nil, Response{}, fmt.Errorf("the firewall helper's answer: %w", err)
 	}
 	if !resp.OK {
-		return resp, &Error{Code: resp.Code, Message: resp.Error}
+		conn.Close()
+		return nil, resp, &Error{Code: resp.Code, Message: resp.Error}
 	}
-	return resp, nil
+	return conn, resp, nil
+}
+
+// Watch asks the helper to hold a connection while it runs. The channel
+// closes when the helper goes (it stopped or starts again) or ctx ends.
+func (c Client) Watch(ctx context.Context) (<-chan struct{}, error) {
+	ask, cancel := context.WithTimeout(ctx, 10*time.Second)
+	conn, _, err := c.open(ask, Request{Op: OpWatch})
+	cancel()
+	if err != nil {
+		return nil, err
+	}
+	_ = conn.SetDeadline(time.Time{})
+	gone := make(chan struct{})
+	go func() {
+		defer close(gone)
+		stop := context.AfterFunc(ctx, func() { conn.Close() })
+		defer stop()
+		// The helper sends nothing more: the read ends when it closes
+		_, _ = io.Copy(io.Discard, conn)
+		conn.Close()
+	}()
+	return gone, nil
 }
 
 // Hello asks whether the helper is there and may keep the table.

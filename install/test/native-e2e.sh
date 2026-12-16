@@ -403,6 +403,11 @@ systemctl is-active --quiet "$FIREWALL" || fail "an update without the switch dr
 wait_for "the link after the update" 60 connected
 wait_for "the blocked address in the table after the update" 60 fw_listed helper_table
 pass "an update without the switch keeps the helper and its table"
+helper_stop() { systemctl stop "$FIREWALL"; }
+helper_start() { systemctl start "$FIREWALL"; }
+spid=$(pid "$SERVER")
+fw_stop_check helper_stop helper_start helper_table
+[ "$(pid "$SERVER")" = "$spid" ] || fail "the server was restarted with the helper"
 
 step "uninstall: the data stays"
 journalctl -u "$SERVER" -u "$ASTERISK" -u "$FIREWALL" --no-pager --since "$since" >"$work/journal-1.log" 2>&1 || true

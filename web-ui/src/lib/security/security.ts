@@ -315,6 +315,8 @@ export function sipBlockKey(s: { mode: 'firewall' | 'acl'; reason: string }): st
 	switch (s.reason) {
 		case 'no_helper':
 			return 'security.sip_block_acl_no_helper';
+		case 'helper_gone':
+			return 'security.sip_block_acl_helper_gone';
 		case 'no_nft':
 			return 'security.sip_block_acl_no_nft';
 		case 'no_permission':

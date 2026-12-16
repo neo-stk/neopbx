@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -27,6 +28,41 @@ type recordingFirewall struct {
 	// leaves are left out of every apply, as the helper leaves out a
 	// network that holds one of the host's own addresses
 	leaves []netip.Prefix
+	// away says no helper answers a watch; watches counts them, and
+	// closing watching ends the one held now, as a helper that stops
+	away     bool
+	watches  int
+	watching chan struct{}
+}
+
+func (f *recordingFirewall) Watch(context.Context) (<-chan struct{}, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.away {
+		return nil, errors.New("dial unix /run/neopbx-sip-firewall/sock: connect: no such file or directory")
+	}
+	f.watches++
+	f.watching = make(chan struct{})
+	return f.watching, nil
+}
+
+// stop is the helper stopping: its connection closes, its table stays,
+// and it answers no more until start.
+func (f *recordingFirewall) stop() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.away = true
+	f.fail = errors.New("dial unix /run/neopbx-sip-firewall/sock: connect: no such file or directory")
+	if f.watching != nil {
+		close(f.watching)
+		f.watching = nil
+	}
+}
+
+func (f *recordingFirewall) start() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.away, f.fail = false, nil
 }
 
 func (f *recordingFirewall) Apply(_ context.Context, entries []netip.Prefix, ports []SIPPort) ([]netip.Prefix, error) {
@@ -262,8 +298,9 @@ func TestTheSIPBlockerWaitsForTheConfigurationAndSaysWhyItIsOff(t *testing.T) {
 	}
 }
 
-// The set follows the list at once and is emptied when the server stops.
-func TestTheSIPBlockerFollowsTheListAndEmptiesTheSetAtTheEnd(t *testing.T) {
+// The set follows the list at once and stays when the server stops, so a
+// restart of the server leaves no gap (decision P154c).
+func TestTheSIPBlockerFollowsTheListAndKeepsTheSetWhenTheServerStops(t *testing.T) {
 	s := New(Options{})
 	lastSIP.Store(&sipModel{ports: []SIPPort{{Proto: "udp", Port: 5060}}})
 	t.Cleanup(func() { lastSIP.Store(nil) })
@@ -286,8 +323,89 @@ func TestTheSIPBlockerFollowsTheListAndEmptiesTheSetAtTheEnd(t *testing.T) {
 	wait("the new block in the set", func() bool { return fw.holds(netip.MustParseAddr("192.0.2.9")) })
 	cancel()
 	<-done
-	if fw.cleared != 1 || fw.holds(netip.MustParseAddr("192.0.2.9")) {
-		t.Errorf("the set was not emptied at the end: cleared %d", fw.cleared)
+	if fw.cleared != 0 || !fw.holds(netip.MustParseAddr("192.0.2.9")) {
+		t.Errorf("the server's stop emptied the set: cleared %d", fw.cleared)
+	}
+}
+
+// runBlocker runs b until the test ends.
+func runBlocker(t *testing.T, b *SIPBlocker) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { b.Run(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+}
+
+func waitFor(t *testing.T, within time.Duration, what string, ok func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(within); !ok(); time.Sleep(2 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("waiting %v for %s", within, what)
+		}
+	}
+}
+
+// When the helper stops, as at every update, its table stays and keeps
+// dropping the block, and the server hears it at once, not at its next
+// look: no block counts as dropped by the firewall, so a reload of
+// Asterisk's list that waited for the firewall goes out now, and the page
+// says the helper went. When the helper is back, the server takes it up
+// again by itself within seconds (decision P154c).
+func TestTheServerHearsAtOnceThatTheHelperWentAndTakesItUpAgain(t *testing.T) {
+	s := New(Options{})
+	lastSIP.Store(&sipModel{ports: []SIPPort{{Proto: "udp", Port: 5060}}})
+	t.Cleanup(func() { lastSIP.Store(nil) })
+	s.matcher.Store(NewMatcher([]Rule{rule(t, ActionBlock, "192.0.2.9")}))
+	fw := &recordingFirewall{}
+	b := &SIPBlocker{S: s, Firewall: fw}
+	var fired atomic.Int32
+	s.OnChange(func() { fired.Add(1) })
+	runBlocker(t, b)
+	p := netip.MustParsePrefix("192.0.2.9/32")
+	waitFor(t, 5*time.Second, "the firewall to drop the block", func() bool { return b.Covers(p) })
+
+	before := fired.Load()
+	fw.stop()
+	// Far below the 30 seconds of the regular look
+	waitFor(t, time.Second, "the server to hear the helper went", func() bool { return !b.Covers(p) })
+	if fired.Load() == before {
+		t.Error("nobody heard that the firewall no longer drops the block")
+	}
+	if st := b.Status(); st.Mode != SIPBlockACL || st.Reason != FirewallHelperGone {
+		t.Errorf("with the helper gone: %+v", st)
+	}
+	if !fw.holds(p.Addr()) {
+		t.Error("the table went with the helper")
+	}
+
+	fw.start()
+	waitFor(t, 5*time.Second, "the server to take the helper up again", func() bool { return b.Covers(p) })
+	if st := b.Status(); st.Mode != SIPBlockFirewall {
+		t.Errorf("with the helper back: %+v", st)
+	}
+}
+
+// A helper that starts after the server is taken up without a restart of
+// the server; until then the page says none answers.
+func TestAHelperThatStartsAfterTheServerIsTakenUp(t *testing.T) {
+	s := New(Options{})
+	lastSIP.Store(&sipModel{ports: []SIPPort{{Proto: "udp", Port: 5060}}})
+	t.Cleanup(func() { lastSIP.Store(nil) })
+	s.matcher.Store(NewMatcher([]Rule{rule(t, ActionBlock, "192.0.2.9")}))
+	fw := &recordingFirewall{}
+	fw.stop()
+	b := &SIPBlocker{S: s, Firewall: fw, Reason: FirewallNoHelper}
+	runBlocker(t, b)
+	time.Sleep(100 * time.Millisecond)
+	if st := b.Status(); st.Mode != SIPBlockACL || st.Reason != FirewallNoHelper {
+		t.Errorf("before the helper answers: %+v", st)
+	}
+	fw.start()
+	p := netip.MustParsePrefix("192.0.2.9/32")
+	waitFor(t, 5*time.Second, "the late helper to be taken up", func() bool { return b.Covers(p) })
+	if st := b.Status(); st.Mode != SIPBlockFirewall {
+		t.Errorf("with the helper: %+v", st)
 	}
 }
 

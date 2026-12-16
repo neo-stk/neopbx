@@ -109,6 +109,9 @@ type Firewall interface {
 	// Present reports whether the table is there: a reload of the host's
 	// firewall rules (flush ruleset) removes it.
 	Present(ctx context.Context) (bool, error)
+	// Watch holds a connection to the firewall's keeper: the channel
+	// closes the moment it goes (the helper stopped or starts again).
+	Watch(ctx context.Context) (<-chan struct{}, error)
 }
 
 // Helper is the firewall helper, which alone may change the firewall,
@@ -142,34 +145,38 @@ func (h Helper) Clear(ctx context.Context) error { return h.C.Clear(ctx) }
 // Present implements Firewall.
 func (h Helper) Present(ctx context.Context) (bool, error) { return h.C.Present(ctx) }
 
+// Watch implements Firewall.
+func (h Helper) Watch(ctx context.Context) (<-chan struct{}, error) { return h.C.Watch(ctx) }
+
 // Why the server does not manage the firewall.
 const (
 	FirewallOff          = "off"           // NEOPBX_SIP_FIREWALL=off
 	FirewallNoHelper     = "no_helper"     // the firewall helper does not run
+	FirewallHelperGone   = "helper_gone"   // the firewall helper answered, then went
 	FirewallNoNFT        = "no_nft"        // nft is not installed where the helper runs
 	FirewallNoPermission = "no_permission" // the helper may not change the firewall
 	FirewallFailed       = "failed"        // nft refused the table
 )
 
 // DetectHelper asks the firewall helper whether it runs for this instance
-// and may keep its table. It answers the reason when not.
+// and may keep its table. It answers the helper's side of the socket in
+// any case, since a helper that starts later is taken up then
+// (SIPBlocker.Run), and the reason when it does not answer yes now.
 func DetectHelper(ctx context.Context, socket, instance string) (Firewall, string) {
 	c := sipfirewall.Client{Socket: socket, Instance: instance}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	err := c.Hello(ctx)
-	var refusal *sipfirewall.Error
-	switch {
-	case err == nil:
-		return Helper{C: c}, ""
-	case errors.As(err, &refusal):
-		switch refusal.Code {
-		case sipfirewall.CodeNoNFT:
-			return nil, FirewallNoNFT
-		case sipfirewall.CodeNoPermission:
-			return nil, FirewallNoPermission
-		}
-		return nil, FirewallFailed
+	if err := c.Hello(ctx); err != nil {
+		return Helper{C: c}, reasonOf(err)
 	}
-	return nil, FirewallNoHelper
+	return Helper{C: c}, ""
+}
+
+// RemoveTable asks the helper, where one answers, to remove its table: a
+// server with the switch off no longer keeps it in step, so it must not
+// keep dropping what was blocked once.
+func RemoveTable(ctx context.Context, socket, instance string) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	return sipfirewall.Client{Socket: socket, Instance: instance}.Clear(ctx)
 }

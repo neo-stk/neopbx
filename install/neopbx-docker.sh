@@ -237,7 +237,7 @@ sip_firewall_wanted() {
 # the server image's binary as root with NET_ADMIN alone, a read-only root
 # and no volume but its socket's; its group is the server's, so the socket
 # is too, and it answers the server's user alone. It keeps the table inet
-# neopbx_sip_neopbx and removes it when it stops.
+# neopbx_sip_neopbx, also when it stops or starts again (decision P154c).
 firewall_compose() {
 	cat <<EOF
 # Written by neopbx-docker.sh --sip-firewall; an update writes it again,
@@ -270,8 +270,8 @@ services:
 EOF
 }
 
-# apply_sip_firewall writes or removes the helper's file as wanted; a
-# removed helper takes its table with it. FIREWALL_CHANGED says whether the
+# apply_sip_firewall writes or removes the helper's file as wanted; the
+# table of a removed helper is removed after it. FIREWALL_CHANGED says whether the
 # helper came or went: the server looks for it when it starts.
 FIREWALL_CHANGED=false
 apply_sip_firewall() {
@@ -291,8 +291,8 @@ apply_sip_firewall() {
 	rm -f "$DIR/$FIREWALL_FILE"
 }
 
-# remove_firewall_table removes a table that a helper killed without a
-# chance left, through a one-off container with NET_ADMIN alone
+# remove_firewall_table removes the helper's table, which it keeps when it
+# stops, through a one-off container with NET_ADMIN alone
 remove_firewall_table() {
 	local image
 	image=$(image_of server)
@@ -1082,7 +1082,7 @@ cmd_uninstall() {
 	if [ -f "$DIR/compose.yml" ]; then
 		server=$(image_of server)
 		asterisk=$(image_of asterisk)
-		# The firewall helper removes its table when it stops
+		# The firewall helper keeps its table when it stops: removed after it
 		compose down --volumes --remove-orphans
 		[ -f "$DIR/$FIREWALL_FILE" ] && remove_firewall_table
 	else

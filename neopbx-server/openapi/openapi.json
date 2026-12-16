@@ -78086,8 +78086,8 @@
               },
               "reason": {
                 "type": "string",
-                "enum": ["", "off", "no_helper", "no_nft", "no_permission", "failed"],
-                "description": "Why Asterisk's ACL is in effect and not the firewall, also when the helper stopped answering; empty in firewall mode."
+                "enum": ["", "off", "no_helper", "helper_gone", "no_nft", "no_permission", "failed"],
+                "description": "Why Asterisk's ACL is in effect and not the firewall; empty in firewall mode. helper_gone: the helper answered since the server started and went; its table keeps dropping what was blocked until it is back."
               },
               "entries": {
                 "type": "integer",
@@ -78106,7 +78106,7 @@
               "left": {
                 "type": "array",
                 "items": { "type": "string" },
-                "description": "Blocked networks the firewall left out because they hold one of the host's own addresses; Asterisk's ACL rejects them."
+                "description": "Blocked networks the firewall left out because they hold one of the host's own addresses; Asterisk's ACL rejects them, but for the host's own addresses."
               }
             }
           },

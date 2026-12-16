@@ -76,6 +76,24 @@ fw_api() {
 # fw_mode: the Security page's mode of blocked SIP addresses, firewall or acl
 fw_mode() { fw_api GET /api/security/status | sed -n 's/.*"sip_block":{"mode":"\([a-z]*\)".*/\1/p'; }
 fw_in_mode() { [ "$(fw_mode)" = "$1" ]; }
+fw_reason() { fw_api GET /api/security/status | sed -n 's/.*"sip_block":{"mode":"[a-z]*","reason":"\([a-z_]*\)".*/\1/p'; }
+fw_with_reason() { [ "$(fw_reason)" = "$1" ]; }
+
+# fw_stop_check STOP START LISTER...: the helper stops and starts again, as
+# at an update. Its table keeps the blocked address meanwhile, the server
+# hears at once that it went, and takes it up again by itself (P154c).
+fw_stop_check() {
+	local stop=$1 start=$2
+	shift 2
+	step "the firewall helper: its table stays when it stops, and the server takes it up again"
+	$stop
+	fw_listed "$@" || fail "the helper's stop took the blocked address out of the firewall"
+	wait_for "the Security page to say the helper went" 5 fw_with_reason helper_gone
+	$start
+	wait_for "the Security page in firewall mode again" 30 fw_in_mode firewall
+	fw_listed "$@" || fail "the blocked address is not in the table after the helper came back"
+	pass "the table kept the blocked address while the helper was away; the server heard it went and took it up again without a restart"
+}
 fw_answered() { [ "$(fw_options "$1")" = answered ]; }
 
 # fw_hello UID GID: the helper's answer to a hello from that user and

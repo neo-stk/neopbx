@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // procNet writes socket tables in which uid 5060 has UDP bound on 5060
@@ -143,9 +144,9 @@ func TestTheHelperAnswersOnlyTheServersUser(t *testing.T) {
 		if err := <-done; err != nil {
 			t.Fatal(err)
 		}
-		// The helper removes its table when it stops
-		if last := (*scripts)[len(*scripts)-1]; strings.Contains(last, "chain") || !strings.Contains(last, "delete table inet neopbx_sip_fernhill") {
-			t.Errorf("the stop left %q", last)
+		// The helper keeps its table when it stops (P154c)
+		if len(*scripts) != applied {
+			t.Errorf("the stop wrote %q", (*scripts)[applied:])
 		}
 		if own && applied != 1 || !own && applied != 0 {
 			t.Errorf("own %v: %d tables written", own, applied)
@@ -264,5 +265,130 @@ func TestTheHelperRefusesTooManyNetworks(t *testing.T) {
 	}
 	if resp := h.Handle(t.Context(), Request{Op: OpApply, Instance: "fernhill", Networks: many[:MaxNetworks], Ports: []Port{{"udp", 5060}}}); !resp.OK {
 		t.Errorf("%d networks: %+v", MaxNetworks, resp)
+	}
+}
+
+// The helper keeps its table when it stops and when it starts again, as
+// at an update: its check at the start and at each hello adds nothing and
+// removes nothing of a table that is there (decision P154c). Without a
+// table the check leaves none behind.
+func TestTheHelperKeepsItsTableWhenItStopsOrStartsAgain(t *testing.T) {
+	for _, there := range []bool{true, false} {
+		h, scripts := newHelper(t)
+		if !there {
+			h.List = func(context.Context) ([]byte, error) { return []byte("table inet filter\n"), nil }
+		}
+		if code, err := h.Check(t.Context()); err != nil {
+			t.Fatalf("check: %s %v", code, err)
+		}
+		if r := h.Handle(t.Context(), Request{Op: OpHello, Instance: "fernhill"}); !r.OK {
+			t.Fatalf("hello: %+v", r)
+		}
+		for _, s := range *scripts {
+			deletes := strings.Contains(s, "delete table")
+			if there && (deletes || s != "add table inet neopbx_sip_fernhill\n") {
+				t.Errorf("a check with the table there wrote %q", s)
+			}
+			if !there && !deletes {
+				t.Errorf("a check without a table left one: %q", s)
+			}
+		}
+		sock := filepath.Join(t.TempDir(), "sock")
+		ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: sock, Net: "unix"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan error, 1)
+		go func() { done <- h.Serve(ctx, ln) }()
+		before := len(*scripts)
+		cancel()
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		if len(*scripts) != before {
+			t.Errorf("the stop wrote %q", (*scripts)[before:])
+		}
+	}
+}
+
+// A watch holds its connection while the helper runs: the server hears
+// the moment the helper stops. Another user gets no watch.
+func TestAWatchEndsTheMomentTheHelperStops(t *testing.T) {
+	h, _ := newHelper(t)
+	sock := filepath.Join(t.TempDir(), "sock")
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: sock, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- h.Serve(ctx, ln) }()
+	c := Client{Socket: sock, Instance: "fernhill"}
+	gone, err := c.Watch(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-gone:
+		t.Fatal("the watch ended while the helper runs")
+	case <-time.After(300 * time.Millisecond):
+	}
+	// Other requests go on meanwhile
+	if _, err := c.Present(t.Context()); err != nil {
+		t.Fatalf("a request during the watch: %v", err)
+	}
+	cancel()
+	select {
+	case <-gone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the watch did not end when the helper stopped")
+	}
+	<-done
+	if _, err := c.Watch(t.Context()); err == nil {
+		t.Error("a watch without a helper")
+	}
+
+	other, _ := newHelper(t)
+	other.PeerUID = os.Getuid() + 1
+	sock = filepath.Join(t.TempDir(), "sock")
+	ln, err = net.ListenUnix("unix", &net.UnixAddr{Name: sock, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	octx, ocancel := context.WithCancel(t.Context())
+	defer ocancel()
+	go func() { _ = other.Serve(octx, ln) }()
+	var refusal *Error
+	if _, err := (Client{Socket: sock, Instance: "fernhill"}).Watch(t.Context()); !errors.As(err, &refusal) || refusal.Code != CodeRefused {
+		t.Errorf("another user's watch: %v", err)
+	}
+}
+
+// The client hands on the networks the helper says it left out, so the
+// server does not count them as dropped.
+func TestTheClientReadsTheNetworksTheHelperLeftOut(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "sock")
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: sock, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		var req Request
+		if json.NewDecoder(c).Decode(&req) == nil {
+			_ = json.NewEncoder(c).Encode(Response{OK: true, Left: []string{"10.0.0.0/8"}})
+		}
+	}()
+	left, err := Client{Socket: sock, Instance: "fernhill"}.Apply(t.Context(),
+		[]netip.Prefix{netip.MustParsePrefix("10.0.0.0/8"), netip.MustParsePrefix("192.0.2.9/32")}, []Port{{"udp", 5060}})
+	if err != nil || len(left) != 1 || left[0] != netip.MustParsePrefix("10.0.0.0/8") {
+		t.Errorf("left %v, %v", left, err)
 	}
 }

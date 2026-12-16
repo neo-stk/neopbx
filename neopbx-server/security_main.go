@@ -105,28 +105,33 @@ func startSIPBlocker(ctx context.Context, cfg *config.Config, sec *security.Serv
 	switch {
 	case cfg.SIPFirewall == "off":
 		b.Reason = security.FirewallOff
+		// A table a helper still keeps would no longer follow the list
+		go func() {
+			if removeFirewallTable(ctx, cfg.SIPFirewallSocket, cfg.Instance) == nil {
+				log.Printf("Blocked SIP addresses: the firewall helper removed its table (NEOPBX_SIP_FIREWALL=off)")
+			}
+		}()
 	case cfg.AsteriskSimulated:
 		// A simulated Asterisk listens on no SIP port
 		b.Reason = security.FirewallOff
 	default:
-		fw, reason := detectFirewall(ctx, cfg.SIPFirewallSocket, cfg.Instance)
-		if fw == nil {
-			b.Reason = reason
-		} else {
-			b.Firewall = fw
-		}
+		b.Firewall, b.Reason = detectFirewall(ctx, cfg.SIPFirewallSocket, cfg.Instance)
 	}
 	sec.SetSIPBlocker(b)
 	// In both modes the job keeps the addresses that are never blocked up
 	// to date; with the firewall it keeps the table too
 	registry.Add("sip firewall", b.Run)
-	if b.Firewall == nil {
-		log.Printf("Blocked SIP addresses: Asterisk rejects them (firewall: %s)", b.Reason)
+	if b.Firewall == nil || b.Reason != "" {
+		log.Printf("Blocked SIP addresses: Asterisk rejects them (firewall: %s); the server takes the firewall helper up when it answers", b.Reason)
 		return b
 	}
 	log.Printf("Blocked SIP addresses: the firewall drops them (the firewall helper's table inet neopbx_sip_%s)", cfg.Instance)
 	return b
 }
 
-// detectFirewall asks the firewall helper; tests replace it.
-var detectFirewall = security.DetectHelper
+// detectFirewall asks the firewall helper, removeFirewallTable asks it to
+// remove its table; tests replace them.
+var (
+	detectFirewall      = security.DetectHelper
+	removeFirewallTable = security.RemoveTable
+)

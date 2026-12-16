@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net"
 	"net/netip"
@@ -51,9 +52,10 @@ type SIPBlockStatus struct {
 	// Mode is SIPBlockFirewall or SIPBlockACL.
 	Mode string `json:"mode"`
 	// Reason says why Asterisk's list is in effect and not the firewall
-	// (FirewallOff, FirewallNoHelper, FirewallNoNFT, FirewallNoPermission,
-	// FirewallFailed), "" in firewall mode. It holds at every moment: when
-	// the helper stops answering, the mode turns to SIPBlockACL at once.
+	// (FirewallOff, FirewallNoHelper, FirewallHelperGone, FirewallNoNFT,
+	// FirewallNoPermission, FirewallFailed), "" in firewall mode. It holds
+	// at every moment: when the helper goes, the mode turns to SIPBlockACL
+	// at once.
 	Reason string `json:"reason"`
 	// Entries is how many networks the set holds; Protected how many
 	// addresses were kept out of it.
@@ -91,8 +93,14 @@ type SIPBlocker struct {
 	lastFingerprint atomic.Pointer[string]
 	// lastError is the text of the last failure, logged once
 	lastError atomic.Pointer[string]
-	wake      chan struct{}
+	// answered says the helper answered once since the server started, so
+	// a helper that does not answer now went away (FirewallHelperGone)
+	answered atomic.Bool
+	wake     chan struct{}
 }
+
+// errHelperGone is the end of the connection the server watches.
+var errHelperGone = errors.New("the firewall helper went away")
 
 // Covers reports whether the firewall drops every SIP packet from the
 // network now: the set as applied holds it whole. Asterisk's reload for a
@@ -140,7 +148,7 @@ func (b *SIPBlocker) status0() SIPBlockStatus {
 	if s := b.status.Load(); s != nil {
 		return *s
 	}
-	if b.Firewall == nil {
+	if b.Firewall == nil || b.Reason != "" {
 		return SIPBlockStatus{Mode: SIPBlockACL, Reason: b.Reason}
 	}
 	return SIPBlockStatus{Mode: SIPBlockFirewall}
@@ -306,6 +314,11 @@ func (b *SIPBlocker) fail(err error) {
 	b.lastFingerprint.Store(nil)
 	b.forget()
 	reason := reasonOf(err)
+	if reason == FirewallNoHelper && b.answered.Load() {
+		// The table stays when the helper goes: it keeps dropping what
+		// was blocked, and an unblock waits for the helper (P154c)
+		reason = FirewallHelperGone
+	}
 	b.status.Store(&SIPBlockStatus{Mode: SIPBlockACL, Reason: reason, Left: []string{}})
 	text := err.Error()
 	if last := b.lastError.Swap(&text); last == nil || *last != text {
@@ -322,10 +335,18 @@ func (b *SIPBlocker) forget() {
 	}
 }
 
+// lookAgain is how soon the server looks for a helper that went: it is
+// back within seconds when it starts again, as at an update. The wait
+// doubles up to syncEvery while it stays away.
+const lookAgain = time.Second
+
 // Run keeps the set in step until ctx ends: at once, after every change
-// of the list, and every syncEvery for the phones' addresses. At the end
-// it empties the set, so a server that stops for good leaves no block in
-// the firewall.
+// of the list, and every syncEvery for the phones' addresses. It holds a
+// connection to the helper (Watch): the moment the helper goes, no block
+// counts as dropped by the firewall any more, and it looks for the helper
+// again by itself, so a helper that starts later is taken up without a
+// restart of the server. The table stays when the server stops, so a
+// restart of the server leaves no gap (decision P154c).
 func (b *SIPBlocker) Run(ctx context.Context) {
 	b.wake = make(chan struct{}, 1)
 	b.S.OnChange(func() {
@@ -336,6 +357,9 @@ func (b *SIPBlocker) Run(ctx context.Context) {
 	})
 	t := time.NewTicker(syncEvery)
 	defer t.Stop()
+	var gone <-chan struct{}
+	var retry <-chan time.Time
+	wait := lookAgain
 	for {
 		before := b.Exceptions()
 		if b.Firewall == nil {
@@ -343,8 +367,23 @@ func (b *SIPBlocker) Run(ctx context.Context) {
 			// its exceptions are kept up to date all the same
 			b.refresh(ctx)
 		} else {
-			// A failure is logged once and turns the status to Asterisk's list
-			_ = b.Sync(ctx)
+			if gone == nil {
+				g, err := b.Firewall.Watch(ctx)
+				if err != nil {
+					// Logged once; the status says Asterisk's list is in effect
+					b.fail(err)
+					b.refresh(ctx)
+					retry = time.After(wait)
+					wait = min(2*wait, syncEvery)
+				} else {
+					gone, retry, wait = g, nil, lookAgain
+					b.answered.Store(true)
+				}
+			}
+			if gone != nil {
+				// A failure is logged once and turns the status to Asterisk's list
+				_ = b.Sync(ctx)
+			}
 		}
 		if !slices.Equal(before, b.Exceptions()) {
 			// Asterisk's list permits them: write it again
@@ -352,18 +391,16 @@ func (b *SIPBlocker) Run(ctx context.Context) {
 		}
 		select {
 		case <-ctx.Done():
-			if b.Firewall == nil {
-				return
-			}
-			b.applied.Store(nil)
-			clear, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			if err := b.Firewall.Clear(clear); err != nil {
-				logging.Logf("security", "WARN: empty the firewall set of blocked SIP addresses: %v", err)
-			}
-			cancel()
 			return
 		case <-b.wake:
 		case <-t.C:
+		case <-retry:
+			retry = nil
+		case <-gone:
+			gone = nil
+			if ctx.Err() == nil {
+				b.fail(errHelperGone)
+			}
 		}
 	}
 }

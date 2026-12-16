@@ -306,6 +306,11 @@ bash "$manager" update --images-from "$work/update1" >"$work/update-keep.out" 2>
 [ "$(docker inspect -f '{{.State.Running}}' $HELPER)" = true ] || fail "an update without the switch dropped the helper"
 wait_for "the blocked address in the table after the update" 60 fw_listed helper_table
 pass "an update without the switch keeps the helper and its table"
+helper_stop() { docker stop $HELPER >/dev/null; }
+helper_start() { docker start $HELPER >/dev/null; }
+server_started=$(docker inspect -f '{{.State.StartedAt}}' $SERVER)
+fw_stop_check helper_stop helper_start helper_table
+[ "$(docker inspect -f '{{.State.StartedAt}}' $SERVER)" = "$server_started" ] || fail "the server was restarted with the helper"
 
 step "uninstall: the data stays"
 keep_logs

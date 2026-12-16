@@ -341,7 +341,7 @@
 		{#if status.sip_block.left.length > 0}
 			<Notice
 				tone="warning"
-				message={t('security.sip_block_left', { count: formatNumber(status.sip_block.left.length) })}
+				message={t('security.sip_block_left', { networks: status.sip_block.left.join(', ') })}
 			/>
 		{/if}
 		{#if status.sip_events === 'disconnected'}

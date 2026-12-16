@@ -73,9 +73,20 @@ another process (the local command below) reaches a running server within 15 sec
    smallest number of CIDR networks around it. The server works out the networks and ports and
    sends them to the helper at start and whenever the list, one of these addresses or a port
    changes; every 30 seconds it looks again and, when nothing changed, only asks whether the table
-   is still there (a reload of the host's firewall rules removes it). The server asks the helper to
-   remove the table when it stops, and the helper removes it when it stops itself. The ACL above
+   is still there (a reload of the host's firewall rules removes it). The table stays when the
+   helper or the server stops or starts again, as at an update, so what is blocked stays dropped
+   meanwhile; it goes when nothing is blocked any more, with `--no-sip-firewall`, with `uninstall`,
+   and when the server starts with `NEOPBX_SIP_FIREWALL=off` (decision P154c). The ACL above
    stays as the second wall.
+
+   The server holds a connection to the helper and hears the moment it goes. From then on it
+   counts nothing as dropped by the firewall, so a reload of Asterisk's list that waited for the
+   firewall goes out at once, and the Security page says the helper went: its table keeps dropping
+   what was blocked, and an unblock reaches the firewall when the helper is back. The server looks
+   for the helper again by itself, at once and then at growing intervals up to 30 seconds, so a
+   helper that starts after the server, or again after an update, is taken up without a restart of
+   the server. At its own start the server reloads what Asterisk still owes, the address list
+   included.
 
    The same addresses are permitted in Asterisk's ACL, after its denies, with or without the
    firewall: a registered phone or a trunk is never blocked, also inside a blocked network.
@@ -93,8 +104,8 @@ the installer's `--sip-firewall` turned it on (decision P154b). The helper is th
   in its bounding set alike, and the server unit's hardening (`NoNewPrivileges`,
   `ProtectSystem=strict`, no home folders, kernel settings, modules, logs or clock, Unix and
   netlink sockets only). The server unit starts after it and holds no `CAP_NET_ADMIN`. Updates
-  keep the choice; `--no-sip-firewall` stops the helper, which removes its table, and removes the
-  unit, and so does `uninstall`. Install `nftables` if `nft` is missing; the installer says so.
+  keep the choice; `--no-sip-firewall` stops the helper and removes the unit and the table, and so
+  does `uninstall`. Install `nftables` if `nft` is missing; the installer says so.
 - **Docker**: `neopbx-docker.sh install --sip-firewall` (or `update --sip-firewall`) writes
   `compose.sip-firewall.yml` next to `compose.yml`, and every later `docker compose` call of the
   script takes both. It adds the container `neopbx-sip-firewall`: the server image's binary as root
@@ -130,13 +141,15 @@ The installers set up one server per host, named `neopbx`. A second server on th
 `NEOPBX_INSTANCE` set to a name of its own, for the server and its helper, so each keeps its own
 table.
 
-`NEOPBX_SIP_FIREWALL=off` keeps the server from asking the helper. Where no helper answers, `nft` is
-missing, or the helper may not change the firewall, Asterisk's ACL rejects blocked addresses, and
-the Security page says so, with the reason in one sentence in the reader's language; the log has
-the error once. This holds at every moment: when a running helper stops answering or its table is
-gone, the server counts nothing as dropped by the firewall any more, so a reload of Asterisk's list
-that waited for the firewall goes out at once, and the page says Asterisk's list is in effect. When
-the helper answers again, the firewall takes over again.
+`NEOPBX_SIP_FIREWALL=off` keeps the server from using the helper; it only asks a helper that still
+runs to remove its table once, at its start, since the table would no longer follow the list.
+Where no helper answers, `nft` is missing, or the helper may not change the firewall, Asterisk's
+ACL rejects blocked addresses, and the Security page says so, with the reason in one sentence in
+the reader's language; the log has the error once. This holds at every moment: when the helper
+goes or its table is gone, the server counts nothing as dropped by the firewall any more, so a
+reload of Asterisk's list that waited for the firewall goes out at once, and the page says
+Asterisk's list is in effect. When the helper answers again, the firewall takes over again,
+without a restart of the server.
 
 | What runs | With which rights |
 |---|---|

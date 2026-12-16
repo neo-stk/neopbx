@@ -947,7 +947,7 @@ uid_of() {
 # firewall_unit prints neopbx-sip-firewall.service: the helper that alone
 # holds CAP_NET_ADMIN and keeps the table inet neopbx_sip_neopbx. It
 # answers the server's user alone on its socket, in the server's group, and
-# removes its table when it stops (decision P154b).
+# keeps its table when it stops or starts again (decisions P154b, P154c).
 firewall_unit() {
 	cat <<EOF
 # Written by neopbx.sh $VERSION; an update writes it again, --no-sip-firewall removes it.
@@ -995,8 +995,8 @@ WantedBy=multi-user.target
 EOF
 }
 
-# remove_firewall stops the helper, which removes its table, takes its unit
-# away, and removes a table that a helper killed without a chance left
+# remove_firewall stops the helper, takes its unit away and removes its
+# table, which the helper keeps when it stops (decision P154c)
 remove_firewall() {
 	if [ -f "$(at "$UNIT_DIR/$FIREWALL_UNIT")" ]; then
 		systemctl disable --now "$FIREWALL_UNIT" >/dev/null 2>&1 || true
@@ -2130,7 +2130,7 @@ cmd_uninstall() {
 			die "Nothing removed."
 	fi
 	local unit
-	# The helper removes its table when it stops
+	# The helper and its table
 	remove_firewall
 	for unit in "$UPDATE_PATH" "$UPDATE_SERVICE" "$REALNET_TIMER" "$REALNET_SERVICE" "$LOGROTATE_TIMER" "$LOGROTATE_SERVICE" "$SERVER_UNIT" "$ASTERISK_UNIT"; do
 		systemctl disable --now "$unit" >/dev/null 2>&1 || true

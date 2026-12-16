@@ -20,8 +20,9 @@ import (
 // own container, both only where the installer's --sip-firewall is on. It
 // answers the server's user alone on a Unix socket, checks every value of
 // a request itself and writes nothing but the table named after its
-// instance; when it stops it removes the table. The server itself holds
-// no right to the firewall.
+// instance. It keeps the table when it stops or starts again, as at an
+// update; the server's "remove", the switch-off and the uninstall remove
+// it (decision P154c). The server itself holds no right to the firewall.
 
 func init() {
 	subcommands["sip-firewall"] = subcommand{
