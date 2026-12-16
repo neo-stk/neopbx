@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
@@ -61,6 +62,54 @@ func TestAWriteSeesASystemRoleGivenWhileItRuns(t *testing.T) {
 		}
 		if role != "system_admin" || email == "it-help@elsewhere.example" {
 			t.Errorf("carl is %q with %q", role, email)
+		}
+	})
+}
+
+// What a department role grants is written under a lock on the role: an
+// account with a system role that takes the role in a transaction still
+// open when the write starts is seen by it, so the role's panel access is
+// not changed without proof (decision P151f).
+func TestARoleTakenWhileWhatItGrantsChangesIsSeen(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		var bea, dept int64
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			var err error
+			if bea, err = authn.CreateAccount(ctx, tx, signinproof.ForTest(), authn.NewAccount{Username: "bea", SystemRole: "system_admin"}, time.Now()); err != nil {
+				return err
+			}
+			dept, err = access.DefaultDepartment(ctx, tx)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		taken, release := make(chan struct{}), make(chan struct{})
+		member := make(chan error, 1)
+		go func() {
+			member <- db.InTx(ctx, func(tx *store.Tx) error {
+				if err := access.SetMembership(ctx, tx, signinproof.ForTest(), bea, dept, "manager"); err != nil {
+					return err
+				}
+				close(taken)
+				<-release
+				return nil
+			})
+		}()
+		<-taken
+		write := make(chan error, 1)
+		go func() {
+			write <- db.InTx(ctx, func(tx *store.Tx) error {
+				return access.SetPanelRows(ctx, tx, signinproof.Proof{}, access.RoleSubject("manager"), map[string]string{"settings": "write"})
+			})
+		}()
+		time.Sleep(300 * time.Millisecond)
+		close(release)
+		if err := <-member; err != nil {
+			t.Fatal(err)
+		}
+		if err := <-write; !errors.Is(err, signinproof.ErrNoProof) {
+			t.Errorf("the manager role's panel access written without proof while a system admin took the role: %v", err)
 		}
 	})
 }

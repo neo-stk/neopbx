@@ -56,11 +56,15 @@ func FromContext(ctx context.Context) *Principal {
 // this package says who a request is from, since a person's own proof
 // rests on it (signinsettings.Own, decision P151e).
 func WithPrincipal(ctx context.Context, p *Principal) context.Context {
-	if !testing.Testing() {
+	if !inTestBinary() {
 		panic("authn: WithPrincipal outside a test")
 	}
 	return withPrincipal(ctx, p)
 }
+
+// inTestBinary reports whether this runs in a test binary; a test of the
+// panic replaces it.
+var inTestBinary = testing.Testing
 
 func withPrincipal(ctx context.Context, p *Principal) context.Context {
 	return context.WithValue(ctx, principalKey{}, p)
