@@ -209,12 +209,19 @@ calls to it.
 - `neopbx-devices` and `neopbx-trunks` match every dialled string that starts with a digit, `*`, `#`
   or `+` (and `s` for trunks) and run `Stasis(neopbx,device)` or `Stasis(neopbx,trunk)`. The
   pattern does not match Asterisk's special extensions such as `h`.
-- Before `Stasis` they check that the dialled string is valid UTF-8 (#1933). Each byte becomes the
-  letter of its class (`REPLACE` with `\\xNN` escapes, so no locale is involved) and `REGEX` reads
-  the letters. A string that is not valid UTF-8 cannot reach the engine, so it goes to the
-  failsafe in both modes: an emergency number in it is still one there, and the rest is refused
-  at once. Valid UTF-8, such as the typographic dashes and spaces a phone sends percent-encoded,
-  still goes to the engine.
+- Before `Stasis` they check, in the shared `neopbx-utf8-check` context, that the strings the
+  channel hands to the engine are valid UTF-8 (#1933, a fault in Asterisk, details with the lead).
+  Each byte becomes the letter of its class (`REPLACE` with `\\xNN` escapes, so no locale is
+  involved) and `REGEX` reads the letters. The dialled string and the Call-ID must be valid: a bad
+  one is refused, the device side through its failsafe (an emergency number in it is still one,
+  and the rest is refused), the trunk side with a hang-up (an inbound call needs no emergency
+  reading). A caller-identity field (caller name and number, connected line, redirecting number)
+  that is not valid UTF-8 is cleared, so the call still goes through, without it. Valid UTF-8,
+  such as the typographic dashes and spaces a phone sends percent-encoded, reaches the engine.
+  A quick `REGEX("^.*$")` on the raw string runs first, so a bad string is refused before it is set
+  into any variable (Asterisk logs a warning for each variable set to invalid UTF-8); the server
+  writes one line of its own per refused call, naming the channel only. The Call-ID is read only
+  on PJSIP channels; a Local channel of a transfer has none.
 - A provider sends calls to the contact a registration trunk registered, so they arrive with its
   contact user as the extension. `neopbx-trunks` has an entry for each contact user the pattern
   does not match, such as sipgate's `inbound-calls`. Asterisk ignores dashes when it compares

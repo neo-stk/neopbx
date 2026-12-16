@@ -299,9 +299,52 @@ func TestFallbackNumberIsNotAnOwnNumber(t *testing.T) {
 	}
 }
 
-// entryCheck begins every entry into the engine: the dialled string's check
-// for valid UTF-8 (#1933).
-var entryCheck = "Set(" + utf8Var + "=${EXTEN})"
+// entryCheck begins every entry into the engine: the quick UTF-8 check of
+// the dialled string (#1933).
+var entryCheck = "GotoIf($[" + utf8Quick("${EXTEN}") + "]?:bad)"
+
+// TestEveryEngineEntryChecksUTF8 (review #1935 finding 4): every entry that
+// runs Stasis for a device or a trunk calls the UTF-8 check first, so a
+// re-recorded golden cannot drop it from one entry unseen.
+func TestEveryEngineEntryChecksUTF8(t *testing.T) {
+	ext := string(renderSample(t, nil)[FileExtensions])
+	gosub := "Gosub(" + UTF8CheckContext + ",s,1)"
+	entries := 0
+	// Walk each extension block (exten => ... up to the next exten => or
+	// section header) and check that one running a device or trunk Stasis
+	// also calls the check.
+	var block strings.Builder
+	check := func(b string) {
+		if !strings.Contains(b, "Stasis("+ARIApplication+",device)") && !strings.Contains(b, "Stasis("+ARIApplication+",trunk)") {
+			return
+		}
+		entries++
+		if !strings.Contains(b, gosub) {
+			t.Errorf("an entry runs Stasis for the engine without %s:\n%s", gosub, b)
+		}
+	}
+	for _, line := range strings.Split(ext, "\n") {
+		if strings.HasPrefix(line, "exten => ") || strings.HasPrefix(line, "[") {
+			check(block.String())
+			block.Reset()
+		}
+		block.WriteString(line + "\n")
+	}
+	check(block.String())
+	if entries < 2 {
+		t.Errorf("checked %d device/trunk entries, want at least the device and trunk patterns", entries)
+	}
+	// A bad string on the trunk entry is refused at once, never handed to
+	// the inbound failsafe, which rings the fallback (#1935 review).
+	trunks := ext[strings.Index(ext, "["+TrunkContext+"]"):]
+	trunks = trunks[:strings.Index(trunks[1:], "\n[")+1]
+	if strings.Count(trunks, "n(bad),Log(") == 0 || strings.Contains(trunks, "n(bad),Log(NOTICE,Refused a call whose number or Call-ID is not valid UTF-8 on ${CHANNEL})\n same => n,Goto(") {
+		t.Errorf("the trunk entry does not hang up a bad string at once:\n%s", trunks)
+	}
+	if !strings.Contains(trunks, "Log(NOTICE,Refused a call whose number or Call-ID is not valid UTF-8 on ${CHANNEL})\n same => n,Hangup(1)") {
+		t.Errorf("the trunk entry's bad path is not Hangup(1):\n%s", trunks)
+	}
+}
 
 // TestContactUserReachesTheEngine checks #34: calls to a registered
 // contact carry its user as the extension, so a contact user the number

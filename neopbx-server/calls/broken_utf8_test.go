@@ -12,11 +12,11 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
-// A dialled string that is not valid UTF-8 does not reach the engine
-// through Asterisk; it goes to the failsafe instead (#1933). The failsafe
-// reads it in both modes alike: an emergency number in it is still one
-// (a lone 0xC2 is half of a no-break space, which the server drops), and
-// the rest is refused at once. Valid UTF-8 still reaches the engine.
+// A dialled string from a device that is not valid UTF-8 is refused at the
+// entry and read through the failsafe (#1933): an emergency number in it is
+// still one (a lone 0xC2 is half of a no-break space, which the server
+// drops), and the rest is refused at once, in both modes alike. Valid
+// UTF-8 reaches the engine.
 func TestADialledStringThatIsNotUTF8GoesToTheFailsafe(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"engine", "failsafe"} {
