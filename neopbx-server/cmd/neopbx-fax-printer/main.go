@@ -196,14 +196,28 @@ const notMine = "printer: the folder is not in this account's own folders, or a 
 // with it (P140): a program with the administrators' rights only in its own
 // account's folders, with no link on the way.
 func mayChange(dir string) bool {
-	paths := []string{dir}
+	var roaming, local string
 	if runtime.GOOS == "windows" {
-		roaming, local := faxprinter.AccountAppData(faxprinter.WindowsSID())
+		roaming, local = faxprinter.AccountAppData(faxprinter.WindowsSID())
+	}
+	return allMayChange(changePaths(dir, runtime.GOOS == "windows", roaming, local), faxprinter.MayChange)
+}
+
+// changePaths are the folders a printer folder's commands write and delete
+// in: the folder and, on Windows, the spool and taken folders of its spool
+// file, which may be in the local AppData (P140).
+func changePaths(dir string, windows bool, roaming, local string) []string {
+	paths := []string{dir}
+	if windows {
 		spool := faxprinter.LocalSpoolFile(dir, roaming, local)
 		paths = append(paths, filepath.Dir(spool), faxprinter.SpoolTaken(spool))
 	}
+	return paths
+}
+
+func allMayChange(paths []string, may func(string) bool) bool {
 	for _, p := range paths {
-		if !faxprinter.MayChange(p) {
+		if !may(p) {
 			return false
 		}
 	}
