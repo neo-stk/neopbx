@@ -67206,7 +67206,7 @@
           },
           "lines_that_cannot_hide": {
             "type": "array",
-            "description": "Only in the answer of GET for one department, and only when there are any: the lines its outbound rules use whose provider has no way to hide a number, so a hidden call never uses them. The id and name are empty for a line the viewer may not see.",
+            "description": "Only in the answers of GET and PATCH for one department, and only when there are any: the lines its outbound rules use that it may use, that are on and take outbound calls, and whose provider has no way to hide a number, so a hidden call never uses them. The id and name are empty for a line the viewer may not see.",
             "items": {
               "type": "object",
               "required": ["id", "name"],
@@ -71274,7 +71274,7 @@
           },
           "lines_that_cannot_hide": {
             "type": "array",
-            "description": "Only in the answer of GET for one extension, and only when there are any: the lines its outbound rules use whose provider has no way to hide a number, so a hidden call never uses them. The id and name are empty for a line the viewer may not see.",
+            "description": "Only in the answer of GET for one extension, and only when there are any: the lines its outbound rules use that it may use, that are on and take outbound calls, and whose provider has no way to hide a number, so a hidden call never uses them. The id and name are empty for a line the viewer may not see.",
             "items": {
               "type": "object",
               "required": ["id", "name"],

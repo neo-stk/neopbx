@@ -42,7 +42,10 @@ func TestOnlyAPersonsOwnCallHidesTheirNumber(t *testing.T) {
 		server := newServerWith(t, db, nil, func(options *Options) { options.PBX = service })
 		owner := server.setup()
 		department := defaultDepartment(t, owner)
-		account := server.addUser(owner, "ben", department, "user")
+		// Ben is a user who may make API tokens for his own scripts
+		owner.do("POST", "/api/roles", map[string]any{"key": "scripting_user", "name": "Scripting user", "base_role": "user",
+			"permissions": []string{"presence.view", "phonebook.view", "chat.view", "meeting.view", "token.create"}}).want(t, 201, "role")
+		account := server.addUser(owner, "ben", department, "scripting_user")
 		ids := map[string]string{}
 		for _, number := range []string{"201", "202"} {
 			body := map[string]any{"number": number, "name": "Desk " + number, "department_id": department}
@@ -64,6 +67,10 @@ func TestOnlyAPersonsOwnCallHidesTheirNumber(t *testing.T) {
 		// The desktop app's click to call, through the token ben paired:
 		// no session, so only the route itself makes the call ben's
 		app := extensionClient(server, pair(t, server, ben))
+		// A script with ben's own API token: no session either, so only
+		// the route's own check makes a call for his extension his
+		token := ben.do("POST", "/api/tokens", map[string]any{"name": "ben's script", "full": true}).want(t, 201, "token").data()["token"].(string)
+		script := extensionClient(server, token)
 		presented := func(what string, call func() string) string {
 			t.Helper()
 			before := len(carrier.Dials())
@@ -95,6 +102,9 @@ func TestOnlyAPersonsOwnCallHidesTheirNumber(t *testing.T) {
 			}, "prohib"},
 			{"ben's click to call through his paired token", func() string {
 				return app.do("POST", "/api/clicktocall/call", map[string]any{"number": "040 66969128"}).want(t, 201, "paired").data()["id"].(string)
+			}, "prohib"},
+			{"ben's own API token for his own extension", func() string {
+				return script.do("POST", "/api/calls", map[string]any{"number": "04066969129"}).want(t, 201, "token").data()["id"].(string)
 			}, "prohib"},
 			{"the owner's call for someone else's extension", func() string {
 				return owner.do("POST", "/api/calls", map[string]any{"extension_id": ids["202"], "number": "04066969126"}).want(t, 201, "for 202").data()["id"].(string)

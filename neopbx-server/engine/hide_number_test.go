@@ -199,4 +199,71 @@ func TestTheSheetsKnowTheLinesThatCannotHide(t *testing.T) {
 	if g := got("d1", "201"); g != "" {
 		t.Errorf("with every line able to hide: %q, want none", g)
 	}
+	// Multi-company: a server-wide rule lists the lines of two companies
+	// and one of none; a company's list holds only the lines it may use,
+	// and none that is off or takes no outbound calls (#1934 recheck)
+	h.r.MultiCompany = true
+	h.r.Outbound = []OutboundRule{{ID: "all", TrunkIDs: []string{"a", "b", "c", "off", "in"}}}
+	for _, tr := range []Trunk{
+		{ID: "a", Departments: map[string]int{"d1": 0}},
+		{ID: "b", Departments: map[string]int{"d2": 0}},
+		{ID: "c"},
+		{ID: "off", Departments: map[string]int{"d1": 0}},
+		{ID: "in", Departments: map[string]int{"d1": 0}},
+	} {
+		tr.Enabled, tr.Outbound, tr.HideMode = tr.ID != "off", tr.ID != "in", HideNone
+		h.r.Trunks[tr.ID] = tr
+	}
+	if g := got("d1", ""); g != "a" {
+		t.Errorf("company d1: %q, want only its own line a", g)
+	}
+	if g := got("d2", "201"); g != "b" {
+		t.Errorf("extension 201 of company d2: %q, want only its own line b", g)
+	}
+}
+
+// handedOnThenCallBack is a voicemail menu that a caller reached by a
+// transfer, a forward or a park and logged in to with the box's PIN: it
+// answers and calls back an outside number as the box's extension
+// (Call.DialAs).
+type handedOnThenCallBack struct {
+	from   Extension
+	number string
+}
+
+func (a handedOnThenCallBack) Name() string                               { return "menu_logged_in" }
+func (a handedOnThenCallBack) Event(c *Call, leg *Leg, ev asterisk.Event) {}
+func (a handedOnThenCallBack) Timer(c *Call, name string)                 {}
+func (a handedOnThenCallBack) Leave(c *Call)                              {}
+func (a handedOnThenCallBack) Enter(c *Call) {
+	c.handedOn = true
+	if err := c.AnswerAsService(); err != nil {
+		c.End(OutcomeFailed, EndedBySystem, asterisk.CauseFailure)
+		return
+	}
+	c.DialAs(c.Caller().Device, a.from, a.number)
+}
+
+// A call back from the person's own voicemail menu is their own call, also
+// when the call reached the menu by a transfer or a forward: it hides the
+// number their extension hides (P161a (4), #1934 recheck).
+func TestACallBackFromTheOwnVoicemailMenuHidesTheNumber(t *testing.T) {
+	dests := NewDestinations(30 * time.Second)
+	h := newRoutingHarness(t, func(r *Routing) { r.AreaCode = "30" })
+	alice := h.alice
+	alice.HideNumber = true
+	dests.Register("menu", ResolverFunc(func(c *Call, ref Ref) (Application, error) {
+		return handedOnThenCallBack{from: alice, number: "03023125030"}, nil
+	}))
+	h.stopEngine()
+	h.cfg.Destinations, h.cfg.Route = dests, nil
+	h.cfg.Directory = probeMenu{h.cfg.Directory}
+	h.startEngine()
+	h.carrierA.SetNumber("+493023125030", fake.Behaviour{})
+	h.b1.Dial("500")
+	h.settle()
+	dials := h.carrierA.Dials()
+	if len(dials) != 1 || dials[0].Variables["CALLERID(pres)"] != "prohib" {
+		t.Fatalf("the call back went out as %+v, want the number hidden", dials)
+	}
 }

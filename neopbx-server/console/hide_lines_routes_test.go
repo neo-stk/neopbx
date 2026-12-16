@@ -50,6 +50,21 @@ func TestTheSheetsNameTheLinesThatCannotHide(t *testing.T) {
 		}
 		named("the extension", owner.do("GET", "/api/extensions/"+ext, nil).want(t, 200, "extension").data())
 		named("the department", owner.do("GET", "/api/departments/"+dept, nil).want(t, 200, "department").data())
+		// Someone who may read the extension and the department but not
+		// the lines learns that there is such a line, not which one
+		owner.do("POST", "/api/roles", map[string]any{"key": "sheet_reader", "name": "Sheet reader", "base_role": "group_admin",
+			"permissions": []string{"extension.view", "department.view"}}).want(t, 201, "role")
+		s.addUser(owner, "rea", dept, "sheet_reader")
+		reader := s.login("rea", "rea-password", "192.0.2.188")
+		unnamed := func(what string, data map[string]any) {
+			t.Helper()
+			lines, _ := data["lines_that_cannot_hide"].([]any)
+			if len(lines) != 1 || lines[0].(map[string]any)["id"] != "" || lines[0].(map[string]any)["name"] != "" {
+				t.Errorf("%s shows a reader without trunk.view %v, want one entry with no id or name", what, data["lines_that_cannot_hide"])
+			}
+		}
+		unnamed("the extension", reader.do("GET", "/api/extensions/"+ext, nil).want(t, 200, "reader's extension").data())
+		unnamed("the department", reader.do("GET", "/api/departments/"+dept, nil).want(t, 200, "reader's department").data())
 		owner.do("PATCH", "/api/extensions/"+ext, map[string]any{"show_number": "never"}).want(t, 200, "never")
 		d := owner.do("POST", "/api/outbound-rules/dry-run", map[string]any{"extension_id": ext, "number": "030 23125999"}).want(t, 200, "dry run").data()
 		if d["kind"] != "cannot_hide" || d["anonymous"] != true {

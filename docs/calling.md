@@ -93,11 +93,12 @@ department's range, else 100 to 999), `GET /api/numbers/{number}` says who owns 
   shows the number as before (`engine.Decide`): a forward, Send elsewhere, a transfer's new leg,
   a queue callback, a call flow's call, a phone participant a meeting adds (P161a (4)), a call
   someone else or an integration places through the console or API for their extension, and a
-  fax, which has its own sender number that the setting must not touch (P161 (1)). Calls inside the phone system always show it, and an
-  emergency call always carries it, whatever is set and dialled. In the console it is Show the
-  number on outside calls on the extension and Hide the number on outside calls on the
-  department. While hiding is on, both sheets name the lines a hidden call never uses because
-  their provider cannot hide a number (`lines_that_cannot_hide` on `GET /api/extensions/{id}`
+  fax, which has its own sender number that the setting must not touch (P161 (1)). Calls inside
+  the phone system always show it, and an emergency call always carries it, whatever is set and
+  dialled. In the console it is Show the number on outside calls on the extension and Hide the
+  number on outside calls on the department. While hiding is on, both sheets name the lines a
+  hidden call never uses because their provider cannot hide a number, among the lines the
+  extension or department may use (`lines_that_cannot_hide` on `GET /api/extensions/{id}`
   and `GET /api/departments/{id}`, the lines the extension's or the department's outbound rules
   use; P161a (5)).
 
@@ -244,8 +245,9 @@ country-specific is data in `numbering/countries/<country>.json`:
 - the prefixes that hide the caller's number for one call (`#31#`; France also `3651`, digits
   that can begin an internal number, which then wins). In every country `#31#` hides the number
   and `*31#` shows it for one call (3GPP TS 22.030), also for an extension that hides its number
-  (`show_number`); `*31#` does not override an API call that asks to hide it. Other countries' codes (`*67`, `*82`) are no codes here: Paste in the web
-  caller and the phone app turns `*67` into `#31#` and drops `*82`. A desk phone that dials as
+  (`show_number`); `*31#` does not override an API call that asks to hide it. Other countries'
+  codes (`*67`, `*82`) are no codes here: Paste in the web caller and the phone app turns `*67`
+  into `#31#` and drops `*82`. A desk phone that dials as
   soon as `#` is pressed sends `*31` when someone types `*31#030...`, which is the Away code, and
   `#31` for `#31#...`: showing or hiding the number by prefix needs a phone that does not dial on
   `#`. Every desk phone that dials on `#` cuts `#31#` and `*31#` short this way, and Yealink and
