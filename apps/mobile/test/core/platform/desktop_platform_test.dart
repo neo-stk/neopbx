@@ -10,9 +10,11 @@ import 'package:neopbx/core/platform/desktop_permissions.dart';
 import 'package:neopbx/core/platform/desktop_platform.dart';
 import 'package:neopbx/core/platform/enrolment_platform.dart';
 import 'package:neopbx/core/platform/secret_install_key.dart';
+import 'package:neopbx/core/platform/windows_registry.dart';
 import 'package:neopbx/core/storage/stores.dart';
 
 import '../../../tool/src/ecdsa_p256.dart';
+import '../../support/fake_registry.dart';
 
 void main() {
   group('desktop platform', () {
@@ -120,56 +122,44 @@ void main() {
   });
 
   group('DesktopAppPermissions', () {
-    const denied = '\r\nHKEY_CURRENT_USER\\...\\microphone\\NonPackaged\r\n    Value    REG_SZ    Deny\r\n';
-    const allowed = '\r\nHKEY_CURRENT_USER\\...\\microphone\r\n    Value    REG_SZ    Allow\r\n';
-
-    test('reads the Windows privacy switch', () {
-      expect(DesktopAppPermissions.saysDeny(denied), isTrue);
-      expect(DesktopAppPermissions.saysDeny(allowed), isFalse);
-      expect(DesktopAppPermissions.saysDeny(''), isFalse);
-    });
+    const store = r'Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone';
 
     test('Windows: off for desktop apps means denied, and the page opens', () async {
       final ran = <String>[];
+      final registry = FakeRegistry()
+        ..set(RegistryHive.currentUser, store, 'Value', 'Allow')
+        ..set(RegistryHive.currentUser, '$store\\NonPackaged', 'Value', 'Deny');
       final p = DesktopAppPermissions(
         platform: TargetPlatform.windows,
+        registry: registry,
         run: (exe, args) async {
           ran.add('$exe ${args.join(' ')}');
-          final nonPackaged = args.length > 1 && args[1].endsWith(r'\NonPackaged');
-          return (exitCode: 0, stdout: nonPackaged ? denied : allowed);
+          return (exitCode: 0, stdout: '');
         },
       );
       expect(await p.microphoneStatus(), PermissionState.denied);
       expect(await p.openAppSettings(), isTrue);
-      expect(ran.last, 'explorer.exe ms-settings:privacy-microphone');
+      expect(ran, ['explorer.exe ms-settings:privacy-microphone']);
     });
 
     test('Windows: off for the whole computer means denied (#1159)', () async {
-      final asked = <String>[];
-      final p = DesktopAppPermissions(
-        platform: TargetPlatform.windows,
-        run: (exe, args) async {
-          asked.add(args[1].split(r'\').first);
-          return (
-            exitCode: 0,
-            stdout: args[1].startsWith('HKLM') && !args[1].endsWith('NonPackaged') ? denied : allowed,
-          );
-        },
-      );
+      final registry = FakeRegistry()
+        ..set(RegistryHive.currentUser, store, 'Value', 'Allow')
+        ..set(RegistryHive.localMachine, store, 'Value', 'Deny');
+      final p = DesktopAppPermissions(platform: TargetPlatform.windows, registry: registry);
       expect(await p.microphoneStatus(), PermissionState.denied);
-      expect(asked, contains('HKLM'));
+      // The account's own switch alone does not say it
+      registry.set(RegistryHive.localMachine, store, 'Value', 'Allow');
+      expect(await p.microphoneStatus(), PermissionState.granted);
     });
 
     test('Windows: on, or no answer from the registry, means granted', () async {
       final on = DesktopAppPermissions(
         platform: TargetPlatform.windows,
-        run: (_, _) async => (exitCode: 0, stdout: allowed),
+        registry: FakeRegistry()..set(RegistryHive.currentUser, store, 'Value', 'Allow'),
       );
       expect(await on.microphoneStatus(), PermissionState.granted);
-      final none = DesktopAppPermissions(
-        platform: TargetPlatform.windows,
-        run: (_, _) async => throw const OSError('no reg'),
-      );
+      final none = DesktopAppPermissions(platform: TargetPlatform.windows, registry: FakeRegistry()..failing = true);
       expect(await none.microphoneStatus(), PermissionState.granted);
     });
 

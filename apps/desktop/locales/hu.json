@@ -97,6 +97,7 @@
 	"desktop.fax_quit_discard": "Kilépés és elvetés",
 	"desktop.fax_printout_too_many": "A nyomat több mint {max} oldalas, több, mint amennyi egy faxban lehet.",
 	"desktop.fax_refused_full": "A nyomat nem lett átvéve: túl sok oldal vár. Előbb küldd el vagy töröld őket.",
+	"desktop.fax_refused_foreign": "Egy másik fiókból érkező nyomtatás el lett távolítva. A NeoPBX Fax csak a te fiókodból fogad nyomtatást.",
 	"desktop.fax_note_title": "Fax ide: {number}",
 	"desktop.fax_note_queued": "Küldésre vár.",
 	"desktop.fax_note_sent": "Elküldve, {pages} oldal.",
@@ -129,5 +130,7 @@
 	"desktop.fax_state_policy_off": "A rendszergazda kikapcsolta a faxnyomtatót.",
 	"desktop.fax_state_busy": "A nyomtató beállítása folyamatban",
 	"desktop.fax_state_storage_error": "A NeoPBX nem tudta menteni a nyomtató beállításainak módosítását. Állítsd be újra a nyomtatót.",
-	"desktop.fax_state_failed": "A nyomtatót nem sikerült beállítani: {reason}"
+	"desktop.fax_state_failed": "A faxnyomtatót nem sikerült beállítani. Próbáld újra; ha ez nem segít, indítsd újra a számítógépet, és próbáld meg még egyszer.",
+	"desktop.fax_state_set_up_again": "Egy rendszergazdának újra be kell állítania a faxnyomtatót.",
+	"desktop.fax_state_name_taken": "A számítógép egy másik nyomtatója már a faxnyomtató nevét viseli. Egy rendszergazda átnevezi vagy eltávolítja, majd beállítja a faxnyomtatót."
 }

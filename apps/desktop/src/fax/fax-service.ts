@@ -171,6 +171,31 @@ export class FaxService {
 		}
 	}
 
+	private setUpAgainTold(): string {
+		return path.join(this.d.dataDir, 'fax-printer', 'set-up-again-told');
+	}
+
+	/** Says once that the printer waits for an administrator's set-up (P146b); kept until it is ready again. */
+	private tellSetUpAgainOnce(): void {
+		const told = this.setUpAgainTold();
+		if (fs.existsSync(told)) return;
+		if (!this.notify(this.d.tr()('desktop.fax_settings_title'), this.d.tr()('desktop.fax_state_set_up_again'), () => this.d.openSettings())) return;
+		try {
+			fs.mkdirSync(path.dirname(told), { recursive: true });
+			fs.writeFileSync(told, '');
+		} catch {
+			/* said again at the next start */
+		}
+	}
+
+	private forgetSetUpAgain(): void {
+		try {
+			fs.rmSync(this.setUpAgainTold(), { force: true });
+		} catch {
+			/* said once more the next time */
+		}
+	}
+
 	async start(): Promise<void> {
 		this.refreshTimer = setInterval(() => void this.refresh(), 10 * 60_000);
 		this.refreshTimer.unref();
@@ -533,6 +558,13 @@ export class FaxService {
 		// The printer from before works and waits for an administrator's step (P140b): said once, ever;
 		// after that Settings has the row and its action
 		if (st.state === 'ready' && st.move && !admin) this.tellMoveOnce(st.name ?? PRINTER_NAME);
+		// A printer others may print to waits for an administrator's step (P146b): said once when it comes
+		// up, in Settings while it lasts; said again only once it was gone and comes back
+		if (st.state === 'set-up-again') {
+			if (!admin) this.tellSetUpAgainOnce();
+		} else if (st.state === 'ready') {
+			this.forgetSetUpAgain();
+		}
 		this.d.info('fax.printer', `state=${st.state}${st.message ? ` message=${st.message.slice(0, 300)}` : ''}`);
 	}
 
@@ -573,7 +605,9 @@ export class FaxService {
 					? tr('desktop.fax_printout_too_many', { max: e.max ?? 200 })
 					: e.reason === 'full'
 						? tr('desktop.fax_refused_full')
-						: tr('desktop.fax_unreadable')
+						: e.reason === 'foreign'
+							? tr('desktop.fax_refused_foreign')
+							: tr('desktop.fax_unreadable')
 			);
 			return;
 		}

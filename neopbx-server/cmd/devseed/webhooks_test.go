@@ -43,7 +43,7 @@ func TestTheSeedHasWebhooksAndRoutePoints(t *testing.T) {
 		t.Fatalf("webhooks %+v", hooks)
 	}
 	id, _ := strconv.ParseInt(running.ID, 10, 64)
-	log, n, err := webhooks.Deliveries(ctx, db, id, "", 50, 0)
+	log, n, err := webhooks.Deliveries(ctx, db, &access.Grants{Owner: true}, id, "", 50, 0)
 	if err != nil || n != 5 {
 		t.Fatalf("%d deliveries, %v", n, err)
 	}

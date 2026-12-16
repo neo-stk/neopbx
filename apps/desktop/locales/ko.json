@@ -97,6 +97,7 @@
 	"desktop.fax_quit_discard": "종료 후 삭제",
 	"desktop.fax_printout_too_many": "인쇄물이 {max}페이지를 넘어 팩스에 담을 수 있는 양보다 많습니다.",
 	"desktop.fax_refused_full": "인쇄물을 받지 않았습니다. 기다리는 페이지가 너무 많습니다. 먼저 보내거나 취소하세요.",
+	"desktop.fax_refused_foreign": "다른 계정에서 보낸 인쇄를 삭제했습니다. NeoPBX Fax는 내 계정의 인쇄만 받습니다.",
 	"desktop.fax_note_title": "{number}(으)로 보내는 팩스",
 	"desktop.fax_note_queued": "보내기를 기다리는 중입니다.",
 	"desktop.fax_note_sent": "보냈습니다. {pages}페이지.",
@@ -129,5 +130,7 @@
 	"desktop.fax_state_policy_off": "관리자가 팩스 프린터를 껐습니다.",
 	"desktop.fax_state_busy": "프린터를 설정하는 중",
 	"desktop.fax_state_storage_error": "프린터 설정 변경 사항을 저장하지 못했습니다. 프린터를 다시 설정하세요.",
-	"desktop.fax_state_failed": "프린터를 설정할 수 없습니다: {reason}"
+	"desktop.fax_state_failed": "팩스 프린터를 설정할 수 없습니다. 다시 시도하세요. 그래도 안 되면 컴퓨터를 다시 시작한 후 한 번 더 시도하세요.",
+	"desktop.fax_state_set_up_again": "관리자가 팩스 프린터를 다시 설정해야 합니다.",
+	"desktop.fax_state_name_taken": "이 컴퓨터의 다른 프린터가 이미 팩스 프린터의 이름을 쓰고 있습니다. 관리자가 그 프린터의 이름을 바꾸거나 제거한 다음 팩스 프린터를 설정합니다."
 }

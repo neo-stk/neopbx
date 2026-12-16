@@ -108,6 +108,12 @@ func SettleSpool(dir, newFile string, log func(string)) {
 			}
 			return
 		}
+		// The account's printer from before wrote it, before the program marked its releases: it is
+		// marked as released when it was written, so the next start takes it (Spool.leftByRelease)
+		mark := filepath.Join(filepath.Dir(filepath.Dir(newFile)), "released")
+		if _, err := os.Stat(mark); os.IsNotExist(err) {
+			_ = os.WriteFile(mark, []byte(fmt.Sprintf("%d %d", 1, fi.ModTime().UnixNano())), 0o600)
+		}
 	}
 	_ = os.RemoveAll(filepath.Dir(old))
 	_ = os.RemoveAll(filepath.Join(dir, "taken"))

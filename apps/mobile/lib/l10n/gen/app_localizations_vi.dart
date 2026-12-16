@@ -1654,6 +1654,10 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'Đã xóa một bản in từ tài khoản khác. NeoPBX Fax chỉ nhận bản in từ tài khoản của bạn.';
+
+  @override
   String get desktopFaxRefusedFull =>
       'Bản in không được nhận: có quá nhiều trang đang chờ. Hãy gửi hoặc hủy chúng trước.';
 
@@ -1689,6 +1693,10 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'Một máy in khác trên máy tính này đã dùng tên của máy in fax. Quản trị viên đổi tên hoặc gỡ máy in đó, rồi thiết lập máy in fax.';
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'Tài khoản của bạn không được thêm máy in. Quản trị viên có thể cho phép một lần.';
 
@@ -1710,6 +1718,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name đã sẵn sàng. Bản in chờ trong hàng đợi in khi NeoPBX đóng.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'Quản trị viên cần thiết lập lại máy in fax.';
 
   @override
   String get desktopFaxStateSignedOut =>
@@ -1845,6 +1856,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get desktopRingDeviceGone => 'Chưa kết nối: đổ chuông ở đầu ra của máy tính';
+
+  @override
+  String get desktopRingNeedsMicrophone => 'Để đổ chuông trên tai nghe, NeoPBX cần quyền dùng micrô.';
 
   @override
   String get desktopRingToneSystem => 'Mặc định';
@@ -3478,9 +3492,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'Gỡ $name?';
   }
-
-  @override
-  String get settingsRingMacOutput => 'Máy Mac đổ chuông ở đầu ra âm thanh của chính nó.';
 
   @override
   String get settingsRingTone => 'Nhạc chuông';

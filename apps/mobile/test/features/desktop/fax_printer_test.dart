@@ -908,6 +908,62 @@ void main() {
     expect(find.text('Retry'), findsNothing);
   }, variant: linux);
 
+  // P146b (3): a failed set-up step is said in the person's words, never in the step's own
+  for (final (message, words) in [
+    ('name_taken', 'Another printer on this computer already has the fax printer'),
+    ('step', 'The fax printer is unavailable.'),
+    ('The RPC server is unavailable.', 'The fax printer is unavailable.'),
+  ]) {
+    testWidgets('printer settings say a failed step "$message" in the person\'s words', (tester) async {
+      final printer = _Printer()
+        ..result = 'failed'
+        ..message = message;
+      final container = await _desktop(tester, printer, FakeFaxRepository());
+      container.read(stripProvider.notifier).show(StripSection.settings);
+      await _settle(tester);
+      await openSettingsTopic(tester, 'fax');
+      final row = find.byKey(const ValueKey('desktop-fax-printer'));
+      await tester.dragUntilVisible(row, find.byType(SettingsScreen), const Offset(0, -200));
+      await _settle(tester);
+      expect(find.descendant(of: row, matching: find.textContaining(words)), findsOneWidget);
+      if (message != 'step') expect(find.textContaining(message), findsNothing);
+      expect(find.textContaining('RPC'), findsNothing);
+    }, variant: linux);
+  }
+
+  // P146b (2): a printer others may print to needs an administrator's step: said once when it comes up,
+  // in Settings with the step while it lasts, said again only after it was ready in between
+  testWidgets('a printer others may print to says once that it needs setting up again, with the step', (tester) async {
+    final printer = _Printer()..result = 'set-up-again';
+    final container = await _desktop(tester, printer, FakeFaxRepository());
+    await _settle(tester);
+    const words = 'The fax printer needs setting up again by an administrator.';
+    expect(find.text(words), findsOneWidget);
+    void clear() => ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first)).clearSnackBars();
+    clear();
+    await _settle(tester);
+    container.read(faxPrinterProvider.notifier).refresh();
+    await _settle(tester);
+    expect(find.text(words), findsNothing, reason: 'said once while it lasts');
+    container.read(stripProvider.notifier).show(StripSection.settings);
+    await _settle(tester);
+    await openSettingsTopic(tester, 'fax');
+    final row = find.byKey(const ValueKey('desktop-fax-printer'));
+    await tester.dragUntilVisible(row, find.byType(SettingsScreen), const Offset(0, -200));
+    await _settle(tester);
+    expect(find.descendant(of: row, matching: find.text(words)), findsOneWidget);
+    expect(find.text('Set up the printer'), findsOneWidget);
+    // Ready in between, then again: said again
+    clear();
+    printer.result = 'ready';
+    container.read(faxPrinterProvider.notifier).refresh();
+    await _settle(tester);
+    printer.result = 'set-up-again';
+    container.read(faxPrinterProvider.notifier).refresh();
+    await _settle(tester);
+    expect(find.text(words), findsNWidgets(2), reason: 'the row and the notice');
+  }, variant: const TargetPlatformVariant(<TargetPlatform>{TargetPlatform.windows}));
+
   testWidgets('a program that ended with printouts held says once how many were lost', (tester) async {
     final printer = _Printer(lost: 2);
     await _desktop(tester, printer, FakeFaxRepository());
@@ -1894,21 +1950,26 @@ void main() {
     expect(container.read(faxPrinterProvider).status.state, 'kept');
   }, variant: linux);
 
-  testWidgets('refused printouts explain the page limit, full queue and unreadable document', (tester) async {
-    final printer = _Printer();
-    await _desktop(tester, printer, FakeFaxRepository());
-    for (final (reason, words) in [
-      ('too_many_pages', 'at most 17 pages'),
-      ('full', 'too many pages are waiting'),
-      ('unreadable', 'Print it again'),
-    ]) {
-      printer.changes.add(PrinterEvent('refused', reason: reason, max: 17));
-      await _settle(tester);
-      expect(find.textContaining(words), findsOneWidget);
-      await tester.pump(const Duration(seconds: 6));
-      await _settle(tester);
-    }
-  }, variant: linux);
+  testWidgets(
+    'refused printouts explain the page limit, full queue, unreadable document and another account\'s print',
+    (tester) async {
+      final printer = _Printer();
+      await _desktop(tester, printer, FakeFaxRepository());
+      for (final (reason, words) in [
+        ('too_many_pages', 'at most 17 pages'),
+        ('full', 'too many pages are waiting'),
+        ('unreadable', 'Print it again'),
+        ('foreign', 'NeoPBX Fax takes prints from your account only.'),
+      ]) {
+        printer.changes.add(PrinterEvent('refused', reason: reason, max: 17));
+        await _settle(tester);
+        expect(find.textContaining(words), findsOneWidget);
+        await tester.pump(const Duration(seconds: 6));
+        await _settle(tester);
+      }
+    },
+    variant: linux,
+  );
 
   test('Windows uses the Roaming spool the administrator step checks, never Local', () {
     expect(
