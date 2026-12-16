@@ -50,6 +50,7 @@
     "clock_24": "24 uur",
     "clock_auto": "Zoals de notaties zeggen",
     "description": "Je naam, taal, wachtwoord, tweede factor en sessies.",
+    "email_confirm_for_reset": "Bevestig je adres, zodat een wachtwoordherstel je kan bereiken.",
     "email_confirm_send": "Bevestigingslink sturen",
     "email_confirm_sent": "Er ging een link naar {email}. Open die om het adres te bevestigen.",
     "email_pending": "{email} wordt je adres zodra je de link opent die ernaartoe is gestuurd.",
@@ -6432,6 +6433,8 @@
       "emergency_through_pbx": "Dit toestel heeft geen telefoon-app, dus het noodnummer wordt gebeld via NeoPBX.",
       "emergency_title": "Noodoproep",
       "find_colleague": "Collega zoeken",
+      "hand_over": "Overdragen",
+      "hand_over_to": "{name} overdragen aan {target}",
       "hang_up": "Ophangen",
       "here_now": "Dit gesprek is nu hier",
       "hold_answer": "In de wacht zetten en opnemen",
@@ -9497,7 +9500,7 @@
         "subject_ok": "Gesprekken worden weer opgenomen"
       },
       "role_by_mapping": {
-        "lead": "De groepskoppeling van {cause} heeft een account een systeemrol gegeven bij een aanmelding of een run van de directory.",
+        "lead": "De groepskoppeling van {cause} heeft een account een systeemrol gegeven bij een aanmelding.",
         "not_you": "Als je dit niet verwachtte, controleer dan de groepskoppeling in de console.",
         "subject": "Een groepskoppeling heeft een account een systeemrol gegeven"
       },
@@ -11350,6 +11353,7 @@
     "tab_storage": "Opslag",
     "tab_updates": "Updates",
     "updates": {
+      "asterisk_waits": "Er liepen gesprekken, dus Asterisk houdt de vorige build; de nieuwe komt met de volgende update.",
       "available": "NeoPBX {version} is beschikbaar.",
       "bad_signature": "Er is een release gevonden, maar de handtekening klopt niet. Er wordt niets geïnstalleerd.",
       "cancel": "Aanvraag intrekken…",
@@ -11375,6 +11379,7 @@
       "go_back_failed": "Terugzetten is niet gelukt.",
       "go_back_message": "De updatedienst zet {version} terug, met de database zoals die was voor de laatste update. Alles wat sinds die update is gewijzigd, gaat verloren. Lopende gesprekken eindigen.",
       "go_back_title": "Terug naar NeoPBX {version}?",
+      "incomplete": "De nieuwe server draait, maar een latere stap van de update is niet afgerond (Asterisk of de bestanden van de VM-image); het log van de updatedienst zegt welke.",
       "install": "{version} installeren…",
       "install_appliance_message": "De updatedienst controleert de release, maakt een back-up, installeert hem en herstart de server. Lopende gesprekken eindigen. Antwoordt de nieuwe versie niet, dan komt de oude terug met zijn database.",
       "install_confirm": "Installeren en herstarten",

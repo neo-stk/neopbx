@@ -193,6 +193,14 @@ class AppLocalizationsTh extends AppLocalizations {
   String get callFindColleague => 'ค้นหาเพื่อนร่วมงาน';
 
   @override
+  String get callHandOver => 'ส่งต่อ';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return 'ส่ง $name ต่อให้ $target';
+  }
+
+  @override
   String get callHangUp => 'วางสาย';
 
   @override

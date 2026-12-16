@@ -50,6 +50,7 @@
     "clock_24": "24 timmar",
     "clock_auto": "Som formaten anger",
     "description": "Ditt namn, språk, lösenord, andra faktor och sessioner.",
+    "email_confirm_for_reset": "Bekräfta din adress så att en återställning av lösenordet kan nå dig.",
     "email_confirm_send": "Skicka en bekräftelselänk",
     "email_confirm_sent": "En länk gick till {email}. Öppna den för att bekräfta adressen.",
     "email_pending": "{email} blir din adress när du öppnar länken som skickades till den.",
@@ -6432,6 +6433,8 @@
       "emergency_through_pbx": "Den här enheten har ingen telefonapp, så nödsamtalet går via NeoPBX.",
       "emergency_title": "Nödsamtal",
       "find_colleague": "Hitta en kollega",
+      "hand_over": "Lämna över",
+      "hand_over_to": "Lämna över {name} till {target}",
       "hang_up": "Lägg på",
       "here_now": "Det här samtalet är här nu",
       "hold_answer": "Parkera och svara",
@@ -9497,7 +9500,7 @@
         "subject_ok": "Samtal spelas in igen"
       },
       "role_by_mapping": {
-        "lead": "Gruppmappningen i {cause} gav ett konto en systemroll vid en inloggning eller en körning av katalogen.",
+        "lead": "Gruppmappningen i {cause} gav ett konto en systemroll vid en inloggning.",
         "not_you": "Om du inte väntade dig detta, kontrollera gruppmappningen i konsolen.",
         "subject": "En gruppmappning gav ett konto en systemroll"
       },
@@ -11350,6 +11353,7 @@
     "tab_storage": "Lagring",
     "tab_updates": "Uppdateringar",
     "updates": {
+      "asterisk_waits": "Samtal pågick, så Asterisk behåller bygget från förut; det nya kommer med nästa uppdatering.",
       "available": "NeoPBX {version} finns tillgänglig.",
       "bad_signature": "En release hittades, men dess signatur stämmer inte. Inget installeras.",
       "cancel": "Ta tillbaka begäran…",
@@ -11375,6 +11379,7 @@
       "go_back_failed": "Det gick inte att gå tillbaka.",
       "go_back_message": "Uppdateringstjänsten sätter tillbaka {version}, med databasen som den var före den senaste uppdateringen. Allt som ändrats sedan dess går förlorat. Pågående samtal avslutas.",
       "go_back_title": "Gå tillbaka till NeoPBX {version}?",
+      "incomplete": "Den nya servern körs, men ett senare steg i uppdateringen blev inte klart (Asterisk eller VM-avbildningens filer); uppdateringstjänstens logg säger vilket.",
       "install": "Installera {version}…",
       "install_appliance_message": "Uppdateringstjänsten kontrollerar utgåvan, gör en säkerhetskopia, installerar den och startar om servern. Pågående samtal avslutas. Svarar inte den nya versionen kommer den gamla tillbaka med sin databas.",
       "install_confirm": "Installera och starta om",

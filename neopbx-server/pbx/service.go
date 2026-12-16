@@ -984,6 +984,11 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 			strings.Join(overwritten, ", "), filepath.Join(s.o.ConfigDir, astconf.CustomDir))
 	}
 	s.dir.set(model.Extensions, model.Devices)
+	// The first device or line makes the PJSIP endpoint event source
+	// that a fresh server's subscription waits for (#175).
+	if r, ok := s.o.Link.(interface{ Resubscribe() }); ok {
+		r.Resubscribe()
+	}
 	s.mu.Lock()
 	if before == nil && !s.st.pending["res_pjsip.so"] {
 		// Asterisk reads the files at hand

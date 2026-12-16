@@ -253,6 +253,12 @@ func (g *codeGraph) index(path string) {
 						return true
 					}
 					g.calls[key][fn.Origin().FullName()] = true
+				case *ast.BinaryExpr:
+					// SQL put together from literals and constants counts
+					// as the text the compiler makes of it
+					if tv, ok := info.Types[n]; ok && tv.Value != nil && tv.Value.Kind() == constant.String {
+						g.strings[key] = append(g.strings[key], constant.StringVal(tv.Value))
+					}
 				case *ast.BasicLit:
 					if n.Kind == token.STRING {
 						if v := constant.MakeFromLiteral(n.Value, token.STRING, 0); v.Kind() == constant.String {

@@ -50,6 +50,7 @@
     "clock_24": "24 小时制",
     "clock_auto": "按格式",
     "description": "你的姓名、语言、密码、第二因素和会话。",
+    "email_confirm_for_reset": "请确认你的地址，重置密码的邮件才能发到你这里。",
     "email_confirm_send": "发送确认链接",
     "email_confirm_sent": "链接已发送到 {email}。打开它以确认该地址。",
     "email_pending": "打开发送到 {email} 的链接后，它就会成为你的地址。",
@@ -6432,6 +6433,8 @@
       "emergency_through_pbx": "这台设备没有拨号程序，因此紧急电话会通过 NeoPBX 拨出。",
       "emergency_title": "紧急呼叫",
       "find_colleague": "查找同事",
+      "hand_over": "交接",
+      "hand_over_to": "将 {name} 交给 {target}",
       "hang_up": "挂断",
       "here_now": "此通话现在在这里",
       "hold_answer": "保持并接听",
@@ -9497,7 +9500,7 @@
         "subject_ok": "通话已恢复录音"
       },
       "role_by_mapping": {
-        "lead": "{cause} 的群组映射在登录或目录运行时授予了某个账户系统角色。",
+        "lead": "{cause} 的群组映射在登录时授予了某个账户系统角色。",
         "not_you": "如果这出乎你的预期,请在控制台中检查群组映射。",
         "subject": "群组映射授予了某个账户系统角色"
       },
@@ -11350,6 +11353,7 @@
     "tab_storage": "存储",
     "tab_updates": "更新",
     "updates": {
+      "asterisk_waits": "当时有通话进行中，所以 Asterisk 保留之前的版本；新版本会在下次更新时应用。",
       "available": "NeoPBX {version} 已可用。",
       "bad_signature": "找到了一个发布版本，但其签名不符。不会安装任何内容。",
       "cancel": "撤回请求…",
@@ -11375,6 +11379,7 @@
       "go_back_failed": "无法回退。",
       "go_back_message": "更新服务会恢复 {version}，数据库也回到上次更新前的状态。自那次更新以来的所有更改都会丢失。进行中的通话会结束。",
       "go_back_title": "要回到 NeoPBX {version} 吗？",
+      "incomplete": "新的服务器正在运行，但更新的后续步骤未完成（Asterisk 或 VM 镜像的文件）；是哪一步请看更新服务的日志。",
       "install": "安装 {version}…",
       "install_appliance_message": "更新服务会检查该版本，先做备份，再安装并重启服务器。进行中的通话会结束。如果新版本没有响应，旧版本会连同其数据库一起恢复。",
       "install_confirm": "安装并重启",

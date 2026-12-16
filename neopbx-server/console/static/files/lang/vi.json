@@ -50,6 +50,7 @@
     "clock_24": "24 giờ",
     "clock_auto": "Theo định dạng",
     "description": "Tên, ngôn ngữ, mật khẩu, yếu tố thứ hai và phiên của bạn.",
+    "email_confirm_for_reset": "Hãy xác nhận địa chỉ của bạn để thư đặt lại mật khẩu có thể đến được với bạn.",
     "email_confirm_send": "Gửi liên kết xác nhận",
     "email_confirm_sent": "Đã gửi một liên kết đến {email}. Hãy mở nó để xác nhận địa chỉ.",
     "email_pending": "{email} sẽ thành địa chỉ của bạn khi bạn mở liên kết gửi đến đó.",
@@ -6432,6 +6433,8 @@
       "emergency_through_pbx": "Thiết bị này không có ứng dụng gọi điện, nên cuộc gọi khẩn cấp đi qua NeoPBX.",
       "emergency_title": "Cuộc gọi khẩn cấp",
       "find_colleague": "Tìm đồng nghiệp",
+      "hand_over": "Bàn giao",
+      "hand_over_to": "Bàn giao {name} cho {target}",
       "hang_up": "Gác máy",
       "here_now": "Cuộc gọi này hiện ở đây",
       "hold_answer": "Giữ và trả lời",
@@ -9497,7 +9500,7 @@
         "subject_ok": "Cuộc gọi lại được ghi âm"
       },
       "role_by_mapping": {
-        "lead": "Ánh xạ nhóm của {cause} đã cấp cho một tài khoản vai trò hệ thống khi đăng nhập hoặc khi thư mục chạy.",
+        "lead": "Ánh xạ nhóm của {cause} đã cấp cho một tài khoản vai trò hệ thống khi đăng nhập.",
         "not_you": "Nếu bạn không mong đợi điều này, hãy kiểm tra ánh xạ nhóm trong bảng điều khiển.",
         "subject": "Một ánh xạ nhóm đã cấp cho tài khoản một vai trò hệ thống"
       },
@@ -11350,6 +11353,7 @@
     "tab_storage": "Lưu trữ",
     "tab_updates": "Cập nhật",
     "updates": {
+      "asterisk_waits": "Có cuộc gọi đang diễn ra nên Asterisk giữ bản dựng trước; bản mới sẽ có trong lần cập nhật tiếp theo.",
       "available": "Đã có NeoPBX {version}.",
       "bad_signature": "Tìm thấy bản phát hành nhưng chữ ký không khớp. Sẽ không cài gì.",
       "cancel": "Rút lại yêu cầu…",
@@ -11375,6 +11379,7 @@
       "go_back_failed": "Không thể quay lại.",
       "go_back_message": "Dịch vụ cập nhật đưa {version} trở lại, cùng cơ sở dữ liệu như trước lần cập nhật gần nhất. Mọi thay đổi từ lần cập nhật đó sẽ mất. Các cuộc gọi đang diễn ra sẽ kết thúc.",
       "go_back_title": "Quay lại NeoPBX {version}?",
+      "incomplete": "Máy chủ mới đang chạy, nhưng một bước sau của bản cập nhật chưa xong (Asterisk hoặc các tệp của image VM); nhật ký của dịch vụ cập nhật cho biết bước nào.",
       "install": "Cài {version}…",
       "install_appliance_message": "Dịch vụ cập nhật kiểm tra bản phát hành, tạo bản sao lưu, cài đặt và khởi động lại máy chủ. Các cuộc gọi đang diễn ra sẽ kết thúc. Nếu phiên bản mới không phản hồi, phiên bản cũ quay lại cùng cơ sở dữ liệu của nó.",
       "install_confirm": "Cài và khởi động lại",

@@ -115,9 +115,7 @@ function emptyBoard(): SupervisorLiveBoard {
 				abandoned: 0,
 				service_level_percent: null,
 				free_agents: 1,
-				total_agents: 2,
-				callers: [],
-				agents: []
+				total_agents: 2
 			}
 		],
 		ring_groups: [],
@@ -135,7 +133,8 @@ function emptyBoard(): SupervisorLiveBoard {
 				calls: [],
 				free: true,
 				queues: [member({ answered: 2, free: true })],
-				may_open_status: true
+				may_open_status: true,
+				call_id: null
 			},
 			{
 				extension_id: '12',
@@ -150,7 +149,8 @@ function emptyBoard(): SupervisorLiveBoard {
 				calls: [],
 				free: false,
 				queues: [member({ on_break: true, state: 'on_break', answered: 1 })],
-				may_open_status: true
+				may_open_status: true,
+				call_id: null
 			}
 		],
 		people_calls: {},
@@ -306,6 +306,18 @@ describe('live-board helpers', () => {
 		);
 		expect(b.calls).toHaveLength(0);
 		expect(b.waiting).toHaveLength(0);
+	});
+
+	test('a call that ends leaves the agent who talked in it (#873)', () => {
+		const board = emptyBoard();
+		const call = sampleCall({ id: 'c7', state: 'talking' });
+		board.agents = board.agents.map((a, i) => ({ ...a, call_id: i === 0 ? 'c7' : 'c8' }));
+		const b = applyBoardEvent(
+			board,
+			{ type: 'call.ended', call: { ...call, state: 'ended' } },
+			{ canControl: true, canListen: true }
+		);
+		expect(b.agents.map((a) => a.call_id)).toEqual([null, 'c8']);
 	});
 
 	test('joining a monitored call does not put the listening leg above it as a new call', () => {

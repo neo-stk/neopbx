@@ -247,11 +247,13 @@ void main() {
     expect(find.text('Lea Brandt, Jonas Weber and Lukas Meyer'), findsOneWidget);
   });
 
-  testWidgets('after Ask first the Transfer key hands the held call over', (tester) async {
+  testWidgets('after Ask first the Transfer key says Hand over and hands the held call over (#1034)', (tester) async {
     final actions = _Actions();
     await _pump(tester, CallSamples.transferAskFirst, actions: actions);
     expect(_key(tester, 'Add person').onPressed, isNull);
-    await tester.tap(find.bySemanticsLabel('Transfer'));
+    expect(find.text('Transfer'), findsNothing);
+    expect(find.text('Hand over'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Hand Nordlicht Bäckerei over to Lea Brandt'));
     expect(actions.asked, ['completeTransfer']);
 
     // While the colleague's phone still rings the person may hand over
@@ -269,7 +271,7 @@ void main() {
       ),
       actions: actions,
     );
-    await tester.tap(find.bySemanticsLabel('Transfer'));
+    await tester.tap(find.bySemanticsLabel('Hand Nordlicht Bäckerei over to Lea Brandt'));
     expect(actions.asked, ['completeTransfer']);
   });
 

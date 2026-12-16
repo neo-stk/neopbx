@@ -56,6 +56,8 @@
   "callFaxPage": "Sida {page}",
   "callFaxTaken": "Faxet går till din faxlåda.",
   "callFindColleague": "Hitta en kollega",
+  "callHandOver": "Lämna över",
+  "callHandOverTo": "Lämna över {name} till {target}",
   "callHangUp": "Lägg på",
   "callHereNow": "Det här samtalet är här nu",
   "callHoldAnswer": "Parkera och svara",

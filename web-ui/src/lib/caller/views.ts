@@ -83,15 +83,23 @@ export function parkedView(c: CallSnapshot, x: ViewContext): ParkedView {
 	};
 }
 
-export function ringingView(c: CallSnapshot, nameOf: (call: CallSnapshot) => string): RingingView {
+/**
+ * A ringing call. called is the line, queue or ring group it was dialled
+ * to, from the server's own calls ("Incoming on the Support line"); a call
+ * straight to one's extension has none and shows no line.
+ */
+export function ringingView(
+	c: CallSnapshot,
+	nameOf: (call: CallSnapshot) => string,
+	called: { number: string; name: string } | null = null
+): RingingView {
 	const name = nameOf(c);
+	const calledName = called ? called.name || (called.number ? formatPhone(called.number) : '') : '';
 	return {
 		id: c.id,
 		name: name || shownNumber(c.remote.number),
 		detail: name && c.remote.number ? formatPhone(c.remote.number) : '',
-		// Which number or queue was called is not known to the softphone yet; the
-		// generic "Incoming call" said nothing the ringing screen does not
-		line: '',
+		line: calledName ? t('caller.recent.line_incoming_on', { line: calledName }) : '',
 		number: c.remote.number
 	};
 }

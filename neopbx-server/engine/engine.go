@@ -218,6 +218,12 @@ type Engine struct {
 	// adopted is set once the engine looked for calls a former engine
 	// left talking (adopt.go).
 	adopted bool
+	// contacts are the registered contacts of PJSIP endpoints as the
+	// ContactStatusChange events tell them, by resource and URI;
+	// offlineChecked is the device endpointState last found offline,
+	// for the Dial that follows it (#255).
+	contacts       map[string]map[string]asterisk.ContactStatus
+	offlineChecked string
 	// scanTimer is the orphan scan's next tick (scheduleOrphanScan). It is
 	// not in timers, which count what calls hold, and stops with the
 	// engine. scanUnknown holds the channels the last scan did not know,
@@ -546,6 +552,9 @@ func (e *Engine) now() time.Time { return e.clock.Now() }
 
 // handle is the entry for every event.
 func (e *Engine) handle(ev asterisk.Event) {
+	if cs, ok := ev.(asterisk.ContactStatusChange); ok {
+		e.noteContact(cs)
+	}
 	switch ev := ev.(type) {
 	case asterisk.ConnectionLost:
 		e.connected = false

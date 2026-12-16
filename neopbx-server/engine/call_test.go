@@ -253,6 +253,32 @@ func TestADeviceAsteriskReportsOfflineStillRings(t *testing.T) {
 	s.assertClean()
 }
 
+// A device that is offline with no contact is not dialled at all:
+// Asterisk would refuse it with two errors in its log, and the server
+// would warn, on every call (#255). A device whose new registration
+// Asterisk has not checked yet still rings (above).
+func TestAnOfflineDeviceWithoutAContactIsNotDialled(t *testing.T) {
+	s := newTwoUsers(t, fake.Behaviour{AnswerAfter: time.Second}, fake.Behaviour{})
+	s.b2.SetOnline(false)
+	s.a1.Dial("202")
+	s.settle()
+	for _, a := range s.ast.Actions() {
+		if strings.HasPrefix(a, "originate ") && strings.HasSuffix(a, s.b2.Endpoint()) {
+			t.Fatalf("the offline device was dialled: %v", s.ast.Actions())
+		}
+	}
+	if !s.b1.Ringing() {
+		t.Fatal("the online device does not ring")
+	}
+	s.advance(time.Second)
+	s.a1.HangUp()
+	s.settle()
+	if rec := s.call("c1"); len(rec.Legs) != 2 || rec.Outcome != OutcomeAnswered {
+		t.Errorf("record %+v", rec)
+	}
+	s.assertClean()
+}
+
 func TestCalleeWithNoDevicesAtAll(t *testing.T) {
 	h := newHarness(t)
 	alice := h.user("alice", "201", "Alice")

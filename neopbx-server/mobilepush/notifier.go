@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -455,6 +456,7 @@ func (s *Service) sendOnce(ctx context.Context, d delivery, callState string) pr
 	w := protocol.Wake{Token: value, Platform: d.token.platform, Kind: d.kind, Handle: d.handle}
 	result, err := s.client(st.url()).Send(ctx, protocol.Credential{ServerID: st.ServerID, Key: key}, w, s.now())
 	s.count(result)
+	s.noteWake(d.token, result)
 	if err != nil {
 		logging.Logf("push", "mobile wake %s %s: %s (%s)", d.kind, d.token.platform, result, d.token.hash[:12])
 	}
@@ -464,6 +466,38 @@ func (s *Service) sendOnce(ctx context.Context, d delivery, callState string) pr
 		}
 	}
 	return result
+}
+
+// noteWake keeps whether the relay sent the last wake to a token.
+func (s *Service) noteWake(t token, result protocol.Result) {
+	if t.hash == "" {
+		return
+	}
+	key := string(t.platform) + "|" + t.hash
+	switch result {
+	case protocol.Sent:
+		s.wakeFailures.Delete(key)
+	case protocol.Invalid:
+		// The relay refused the request itself, not the way to the phone.
+	default:
+		s.wakeFailures.Store(key, struct{}{})
+	}
+}
+
+// WakesFailing reports whether the last wake to the token of in did not go
+// out (the relay has no keys for its platform, the provider refused or
+// dropped the token): an app then stays registered over SIP instead of
+// waiting for wakes that do not come (#903).
+func (s *Service) WakesFailing(in Registration) bool {
+	if s == nil {
+		return false
+	}
+	value := in.Token
+	if in.Platform != protocol.Android {
+		value = strings.ToLower(value)
+	}
+	_, failing := s.wakeFailures.Load(string(in.Platform) + "|" + digest(value))
+	return failing
 }
 
 func Retention() time.Duration { return retention }

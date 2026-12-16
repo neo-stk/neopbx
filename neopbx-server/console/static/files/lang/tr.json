@@ -50,6 +50,7 @@
     "clock_24": "24 saat",
     "clock_auto": "Biçimlere göre",
     "description": "Adın, dilin, parolan, ikinci faktörün ve oturumların.",
+    "email_confirm_for_reset": "Parola sıfırlamanın sana ulaşabilmesi için adresini onayla.",
     "email_confirm_send": "Onay bağlantısı gönder",
     "email_confirm_sent": "{email} adresine bir bağlantı gitti. Adresi onaylamak için aç.",
     "email_pending": "{email}, ona gönderilen bağlantıyı açtığında adresin olur.",
@@ -6432,6 +6433,8 @@
       "emergency_through_pbx": "Bu cihazda telefon uygulaması yok, bu yüzden acil arama NeoPBX üzerinden yapılıyor.",
       "emergency_title": "Acil arama",
       "find_colleague": "İş arkadaşı bul",
+      "hand_over": "Devret",
+      "hand_over_to": "{name} kişisini {target} kişisine devret",
       "hang_up": "Kapat",
       "here_now": "Bu arama artık burada",
       "hold_answer": "Beklet ve yanıtla",
@@ -9497,7 +9500,7 @@
         "subject_ok": "Aramalar yeniden kaydediliyor"
       },
       "role_by_mapping": {
-        "lead": "{cause} grup eşlemesi, bir oturum açmada veya dizin çalışmasında bir hesaba sistem rolü verdi.",
+        "lead": "{cause} grup eşlemesi, bir oturum açmada bir hesaba sistem rolü verdi.",
         "not_you": "Bunu beklemiyorsanız konsolda grup eşlemesini kontrol edin.",
         "subject": "Bir grup eşlemesi bir hesaba sistem rolü verdi"
       },
@@ -11350,6 +11353,7 @@
     "tab_storage": "Depolama",
     "tab_updates": "Güncellemeler",
     "updates": {
+      "asterisk_waits": "Süren aramalar vardı, bu yüzden Asterisk önceki derlemede kalıyor; yenisini bir sonraki güncellemeyle alacak.",
       "available": "NeoPBX {version} kullanılabilir.",
       "bad_signature": "Bir sürüm bulundu ama imzası tutmuyor. Hiçbir şey kurulmayacak.",
       "cancel": "İsteği geri al…",
@@ -11375,6 +11379,7 @@
       "go_back_failed": "Geri dönülemedi.",
       "go_back_message": "Güncelleme hizmeti {version} sürümünü, veritabanı son güncellemeden önceki haliyle geri getirir. O güncellemeden beri değişen her şey kaybolur. Süren görüşmeler biter.",
       "go_back_title": "NeoPBX {version} sürümüne dönülsün mü?",
+      "incomplete": "Yeni sunucu çalışıyor, ancak güncellemenin sonraki bir adımı bitmedi (Asterisk ya da VM imajının dosyaları); hangisi olduğunu güncelleme hizmetinin günlüğü söyler.",
       "install": "{version} sürümünü kur…",
       "install_appliance_message": "Güncelleme hizmeti sürümü denetler, yedek alır, kurar ve sunucuyu yeniden başlatır. Süren görüşmeler biter. Yeni sürüm yanıt vermezse eski sürüm veritabanıyla birlikte geri gelir.",
       "install_confirm": "Kur ve yeniden başlat",

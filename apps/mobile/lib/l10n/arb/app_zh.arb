@@ -56,6 +56,8 @@
   "callFaxPage": "第 {page} 页",
   "callFaxTaken": "传真将进入你的传真箱。",
   "callFindColleague": "查找同事",
+  "callHandOver": "交接",
+  "callHandOverTo": "将 {name} 交给 {target}",
   "callHangUp": "挂断",
   "callHereNow": "此通话现在在这里",
   "callHoldAnswer": "保持并接听",

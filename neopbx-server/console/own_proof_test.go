@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/admintoken"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
@@ -73,4 +74,36 @@ func TestAPersonsOwnProofCoversOnlyTheirOwnSignIn(t *testing.T) {
 			t.Errorf("his role is %q (%v)", role, err)
 		}
 	})
+}
+
+// A person's own proof is for the account the request was signed in as
+// when it came in: code that changes the request's principal afterwards
+// makes no proof for another account, and the principal of an API token
+// or "sign in as" made into a session's makes none at all.
+func TestAPersonsOwnProofFollowsTheSignInNotThePrincipal(t *testing.T) {
+	const ben, olga = 41, 42
+	r := httptest.NewRequest("GET", "/", nil)
+	p := &authn.Principal{Account: authn.Account{ID: ben}, Session: &session.Session{}}
+	r = r.WithContext(authn.WithPrincipal(r.Context(), p))
+	p.Account.ID = olga
+	own := signinsettings.Own(r, nil, true)
+	if err := signinproof.RequireOwnSignIn(own, olga); !errors.Is(err, signinproof.ErrNoProof) {
+		t.Errorf("a proof for the account the principal was changed to: %v, want ErrNoProof", err)
+	}
+	if err := signinproof.RequireOwnSignIn(own, ben); err != nil {
+		t.Errorf("a proof for the account the request came as: %v", err)
+	}
+
+	for what, p := range map[string]*authn.Principal{
+		"an API token":      {Account: authn.Account{ID: ben}, Token: &admintoken.Token{}},
+		"sign in as":        {Account: authn.Account{ID: ben}, Session: &session.Session{}, Impersonator: &authn.Account{ID: olga}},
+		"no sign-in at all": {Account: authn.Account{ID: ben}},
+	} {
+		r := httptest.NewRequest("GET", "/", nil)
+		r = r.WithContext(authn.WithPrincipal(r.Context(), p))
+		p.Token, p.Impersonator, p.Session = nil, nil, &session.Session{}
+		if signinsettings.Own(r, nil, true).Valid() {
+			t.Errorf("%s made into a session afterwards holds an own proof", what)
+		}
+	}
 }

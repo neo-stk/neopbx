@@ -100,11 +100,12 @@ func (r *RingExtension) Enter(c *Call) {
 // when Asterisk does not know the endpoint; such a device is not dialled.
 // on is false when Asterisk reports it offline.
 //
-// An offline device is dialled all the same: Asterisk 24 reports a device
-// that just registered as offline until the first OPTIONS to it is
-// answered (#125), and dials its contact anyway. A device with no contact
-// fails the dial at once. Any other error counts as online, so the dial
-// decides.
+// An offline device is dialled only while it has a contact Asterisk has
+// not checked yet: Asterisk 24 reports a device that just registered as
+// offline until the first OPTIONS to it is answered (#125), and dials its
+// contact anyway. Dial refuses one without such a contact before Asterisk
+// would log an error for it (#255). Any other error counts as online, so
+// the dial decides.
 func endpointState(c *Call, dev Device) (known, on bool) {
 	var ep asterisk.Endpoint
 	err := c.Do("get endpoint", func(ctx context.Context, p asterisk.Port) error {
@@ -112,13 +113,48 @@ func endpointState(c *Call, dev Device) (known, on bool) {
 		ep, err = p.Endpoint(ctx, "PJSIP", dev.Resource())
 		return err
 	})
+	c.e.offlineChecked = ""
 	switch {
 	case errors.Is(err, asterisk.ErrNotFound):
 		return false, false
 	case err != nil:
 		return true, true
 	}
+	if ep.State == asterisk.EndpointOffline {
+		c.e.offlineChecked = dev.Resource()
+	}
 	return true, ep.State != asterisk.EndpointOffline
+}
+
+// noteContact keeps the contacts of PJSIP endpoints from the
+// ContactStatusChange events.
+func (e *Engine) noteContact(ev asterisk.ContactStatusChange) {
+	res := ev.Endpoint.Resource
+	if ev.Contact.Status == asterisk.ContactRemoved {
+		delete(e.contacts[res], ev.Contact.URI)
+		return
+	}
+	if e.contacts == nil {
+		e.contacts = map[string]map[string]asterisk.ContactStatus{}
+	}
+	if e.contacts[res] == nil {
+		e.contacts[res] = map[string]asterisk.ContactStatus{}
+	}
+	e.contacts[res][ev.Contact.URI] = ev.Contact.Status
+}
+
+// waitsForQualify reports whether an endpoint has a contact Asterisk has
+// not checked yet (a new registration before the first OPTIONS answer, or
+// one that is never checked): Asterisk dials it although it reports the
+// endpoint offline (#125). A contact that is unreachable or removed does
+// not count.
+func (e *Engine) waitsForQualify(resource string) bool {
+	for _, st := range e.contacts[resource] {
+		if st != asterisk.ContactReachable && st != asterisk.ContactUnreachable {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *RingExtension) alive() int {
@@ -160,6 +196,12 @@ func (r *RingExtension) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		c.Hangup(leg, asterisk.CauseNormal, resultFor(leg))
 	}
 	if leg.Gone {
+		if leg.Result == LegUnavailable && r.winner == nil && !r.declined && c.OfferWake(leg.Device) {
+			// The device went away between the choice and the dial, such as
+			// a phone app that unregistered to sleep: it gets a wake (#903).
+			r.wake = true
+			c.publish(LiveCallChanged)
+		}
 		if leg.Result == LegRejected && r.winner == nil && !r.declined {
 			// The person declined on one device: declined for all of them.
 			r.declined = true

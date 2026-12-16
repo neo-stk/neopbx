@@ -181,7 +181,13 @@ class _FakeMediaEngine implements ce.MediaEngine {
 }
 
 class _FakeSipSession implements ce.SipCallSession {
-  _FakeSipSession({required this.id, required this.direction, required this.remote, this.takeCallId});
+  _FakeSipSession({
+    required this.id,
+    required this.direction,
+    required this.remote,
+    this.takeCallId,
+    this.serverCallId,
+  });
 
   @override
   final String id;
@@ -193,6 +199,8 @@ class _FakeSipSession implements ce.SipCallSession {
   String? get initialRemoteSdp => 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n';
   @override
   final String? takeCallId;
+  @override
+  final String? serverCallId;
 
   @override
   ce.SipReplacesTarget? get replacesTarget => ce.SipReplacesTarget(callId: id, remoteTag: 'rtag', localTag: 'ltag');
@@ -374,12 +382,19 @@ class _FakeSipUa implements ce.SipUserAgent {
     return session;
   }
 
-  _FakeSipSession simulateIncoming({required String number, String displayName = '', String? id, String? takeCallId}) {
+  _FakeSipSession simulateIncoming({
+    required String number,
+    String displayName = '',
+    String? id,
+    String? takeCallId,
+    String? serverCallId,
+  }) {
     final session = _FakeSipSession(
       id: id ?? 'in-${++_seq}',
       direction: ce.CallDirection.incoming,
       remote: ce.CallParty(number: number, displayName: displayName),
       takeCallId: takeCallId,
+      serverCallId: serverCallId ?? takeCallId,
     );
     sessions.add(session);
     onIncomingCall?.call(session);
@@ -687,16 +702,17 @@ class _FakePushApi implements PushServerApi {
   /// What `GET .../push/pending?handle=` answers, by handle.
   final Map<String, List<PushItem>> items = <String, List<PushItem>>{};
   String serverId = 'srv-fernhill';
+  bool wakesFailing = false;
   Future<void> Function()? beforeReply;
 
   @override
-  Future<String> register({
+  Future<PushRegistrationAnswer> register({
     required String deviceId,
     required String sipPassword,
     required PushRegistration registration,
   }) async {
     registered.add((deviceId: deviceId, sipPassword: sipPassword, registration: registration));
-    return serverId;
+    return PushRegistrationAnswer(serverId: serverId, wakesFailing: wakesFailing);
   }
 
   @override
@@ -3083,6 +3099,7 @@ void main() {
       Future<void> startPush({
         Set<String> signedIn = const {'fernhill'},
         Duration ringPoll = const Duration(milliseconds: 20),
+        DateTime Function()? clock,
       }) async {
         push = PushService(
           telecom: telecom,
@@ -3092,6 +3109,7 @@ void main() {
           recordSecretKey: (id, key) async => recordedKeys.add((id, key)),
           alerts: alerts,
           ringPoll: ringPoll,
+          clock: clock,
         );
         push.syncSystems(signedIn);
         await push.start();
@@ -3280,6 +3298,43 @@ void main() {
         expect(service.registrationStateOf('fernhill'), ce.RegistrationState.registered);
       });
 
+      test('an app whose wakes stopped going out stays registered off the screen (#903)', () async {
+        await sync([_system('fernhill')]);
+        await startPush();
+        service
+          ..pushReachable = push.isRegistered
+          ..confirmPushReach = push.confirmReach;
+        expect(push.isRegistered('fernhill'), isTrue);
+
+        // The relay starts refusing this phone's wakes while the app runs.
+        pushApi.wakesFailing = true;
+        final before = pushApi.registered.length;
+        service.setScreenShown(false);
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        expect(pushApi.registered.length, greaterThan(before), reason: 'asked again before leaving SIP');
+        expect(push.isRegistered('fernhill'), isFalse);
+        expect(service.registrationStateOf('fernhill'), ce.RegistrationState.registered);
+
+        // Wakes go out again: the next time it leaves the screen it sleeps.
+        pushApi.wakesFailing = false;
+        service.setScreenShown(true);
+        service.setScreenShown(false);
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        expect(service.registrationStateOf('fernhill'), ce.RegistrationState.off);
+      });
+
+      test('push turned off while the app runs keeps it registered off the screen (#903)', () async {
+        await sync([_system('fernhill')]);
+        await startPush();
+        service
+          ..pushReachable = push.isRegistered
+          ..confirmPushReach = push.confirmReach;
+        pushApi.serverId = '';
+        service.setScreenShown(false);
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        expect(service.registrationStateOf('fernhill'), ce.RegistrationState.registered);
+      });
+
       test('a push call the server also rings over SIP shows once and Answer takes the SIP call (#868)', () async {
         final api = _FakeApiCaller();
         callers['fernhill'] = api;
@@ -3297,6 +3352,46 @@ void main() {
         await _pumpMicrotasks();
         expect(sip.answered, isTrue);
         expect(api.requests.where((r) => r.path.endsWith('/answer')), isEmpty);
+      });
+
+      test('a withheld caller rung by push and over SIP shows once, paired by the call id (#902)', () async {
+        final api = _FakeApiCaller();
+        callers['fernhill'] = api;
+        await sync([_system('fernhill')]);
+        await startPush();
+
+        final sip = uas['fernhill']!.simulateIncoming(number: '', serverCallId: 'pending-81');
+        await _pumpMicrotasks();
+        pushApi.items['h-5'] = [_ringing('h-5', 'pending-81', name: '', number: '')];
+        final provisional = await wake('h-5');
+        expect(telecom.calls[provisional]?.state, tc.FakeCallState.ended);
+        expect(telecom.activeCalls, hasLength(1));
+        telecom.simulateSystemAnswer(telecom.activeCalls.single.callId);
+        await _pumpMicrotasks();
+        expect(sip.answered, isTrue);
+      });
+
+      test('two calls from one number pair with their own push call by the call id (#902)', () async {
+        final api = _FakeApiCaller()
+          ..answerPendingError = const ApiException(ApiFailure.refused, status: 409, code: 'answer_in_progress');
+        callers['fernhill'] = api;
+        await sync([_system('fernhill')]);
+        await startPush();
+
+        // The company's main number calls twice; the push is for the second.
+        final first = uas['fernhill']!.simulateIncoming(number: '+493023125417', serverCallId: 'pending-82');
+        await _pumpMicrotasks();
+        pushApi.items['h-6'] = [_ringing('h-6', 'pending-83')];
+        final provisional = await wake('h-6');
+        expect(telecom.calls[provisional]?.state, isNot(tc.FakeCallState.ended), reason: 'not the first call');
+        telecom.simulateSystemAnswer(provisional);
+        await _pumpMicrotasks(12);
+        expect(first.answered, isFalse);
+
+        final second = uas['fernhill']!.simulateIncoming(number: '+493023125417', serverCallId: 'pending-83');
+        await _pumpMicrotasks();
+        expect(second.answered, isTrue);
+        expect(first.answered, isFalse);
       });
 
       test('Answer on a push call the server rings over SIP already waits for that INVITE (#868)', () async {
@@ -3419,7 +3514,7 @@ void main() {
         expect(telecom.config.pushServerIds, isEmpty);
       });
 
-      Future<void> Function({required bool offline}) controlReplies() {
+      Future<void> Function({required bool offline, ApiException? error}) controlReplies() {
         final requests = StreamController<Completer<void>>();
         final pending = StreamIterator(requests.stream);
         addTearDown(() async {
@@ -3432,10 +3527,10 @@ void main() {
           requests.add(reply);
           return reply.future;
         };
-        return ({required bool offline}) async {
+        return ({required bool offline, ApiException? error}) async {
           expect(await pending.moveNext(), isTrue);
           if (offline) {
-            pending.current.completeError(const ApiException(ApiFailure.network));
+            pending.current.completeError(error ?? const ApiException(ApiFailure.network));
           } else {
             pending.current.complete();
           }
@@ -3443,20 +3538,25 @@ void main() {
         };
       }
 
-      test('a pushed call stops ringing after three reads without contact and says so (#870)', () async {
+      test('a pushed call stops ringing after 20 seconds without contact and says so (#870, #904)', () async {
+        var now = DateTime.utc(2026, 12, 16, 9);
         await sync([_system('fernhill')]);
-        await startPush();
+        await startPush(clock: () => now);
         pushApi.items['h-1'] = [_ringing('h-1', 'pending-77')];
         final provisional = await wake('h-1');
         expect(telecom.calls[provisional]?.state, tc.FakeCallState.ringing);
 
-        // The phone loses the network: two failed reads keep it ringing.
+        // The phone moves from Wi-Fi to mobile data: 15 seconds of failed
+        // reads keep it ringing.
         final reply = controlReplies();
-        await reply(offline: true);
-        await reply(offline: true);
+        for (var i = 0; i < 4; i++) {
+          now = now.add(const Duration(seconds: 4));
+          await reply(offline: true);
+        }
         expect(telecom.calls[provisional]?.state, tc.FakeCallState.ringing);
         expect(alerts.endedOffline, isEmpty);
 
+        now = now.add(const Duration(seconds: 5));
         await reply(offline: true);
         expect(telecom.calls[provisional]?.state, tc.FakeCallState.ended);
         expect(telecom.calls[provisional]?.endReason, tc.TelecomEndReason.unanswered);
@@ -3464,19 +3564,54 @@ void main() {
         expect(missedCalls, isEmpty, reason: 'the server lists the missed call');
       });
 
-      test('a read that comes through again starts the count anew (#870)', () async {
+      test('a read that comes through again starts the time anew (#870)', () async {
+        var now = DateTime.utc(2026, 12, 16, 9);
         await sync([_system('fernhill')]);
-        await startPush();
+        await startPush(clock: () => now);
         pushApi.items['h-2'] = [_ringing('h-2', 'pending-78')];
         final provisional = await wake('h-2');
         final reply = controlReplies();
         for (var round = 0; round < 3; round++) {
-          await reply(offline: true);
+          now = now.add(const Duration(seconds: 15));
           await reply(offline: true);
           await reply(offline: false);
         }
         expect(telecom.calls[provisional]?.state, tc.FakeCallState.ringing);
         expect(alerts.endedOffline, isEmpty);
+      });
+
+      test('a phone system that answers with an error is not taken for no network (#904)', () async {
+        var now = DateTime.utc(2026, 12, 16, 9);
+        await sync([_system('fernhill')]);
+        await startPush(clock: () => now);
+        pushApi.items['h-3'] = [_ringing('h-3', 'pending-79')];
+        final provisional = await wake('h-3');
+        final reply = controlReplies();
+        for (var i = 0; i < 4; i++) {
+          now = now.add(const Duration(seconds: 10));
+          await reply(offline: true, error: const ApiException(ApiFailure.badAnswer, status: 503));
+        }
+        expect(telecom.calls[provisional]?.state, tc.FakeCallState.ringing);
+        expect(alerts.endedOffline, isEmpty);
+      });
+
+      test('a pushed call the person tapped Answer on does not end as offline (#904)', () async {
+        var now = DateTime.utc(2026, 12, 16, 9);
+        await sync([_system('fernhill')]);
+        await startPush(clock: () => now);
+        pushApi.items['h-4'] = [_ringing('h-4', 'pending-80')];
+        // The first read of the call hangs on a network change; the person
+        // taps Answer meanwhile.
+        final reply = controlReplies();
+        final provisional = await wake('h-4');
+        telecom.simulateSystemAnswer(provisional);
+        await _pumpMicrotasks(12);
+        now = now.add(const Duration(seconds: 30));
+        await reply(offline: true);
+        now = now.add(const Duration(seconds: 4));
+        await reply(offline: true);
+        expect(alerts.endedOffline, isEmpty);
+        expect(telecom.calls[provisional]?.state, isNot(tc.FakeCallState.ended));
       });
 
       test('a call that ended, was answered elsewhere or was missed never rings on', () async {

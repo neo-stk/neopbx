@@ -56,6 +56,8 @@
   "callFaxPage": "{page}. oldal",
   "callFaxTaken": "A fax a faxfiókodba kerül.",
   "callFindColleague": "Kolléga keresése",
+  "callHandOver": "Átkapcsolás",
+  "callHandOverTo": "{name} átkapcsolása: {target}",
   "callHangUp": "Hívás bontása",
   "callHereNow": "Ez a hívás most itt van",
   "callHoldAnswer": "Tartás és fogadás",

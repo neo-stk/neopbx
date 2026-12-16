@@ -21,6 +21,7 @@ package mailtemplates
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
@@ -140,9 +141,17 @@ func Find(b *i18n.Bundle, name string) (Template, bool) {
 // with a link, saved before the rule, is left out: the mail uses its
 // default, and the next save drops it.
 func Changed(ctx context.Context, db *store.DB, lang string) (map[string]string, error) {
+	return changed(ctx, db, lang)
+}
+
+func changed(ctx context.Context, q store.Querier, lang string) (map[string]string, error) {
 	out := map[string]string{}
-	raw, ok, err := db.GetConfig(ctx, configKey(lang))
-	if err != nil || !ok {
+	var raw string
+	err := q.QueryRow(ctx, `SELECT value FROM server_config WHERE key = ?`, configKey(lang)).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return out, nil
+	}
+	if err != nil {
 		return out, err
 	}
 	if err := json.Unmarshal([]byte(raw), &out); err != nil {
@@ -230,8 +239,19 @@ func Check(b *i18n.Bundle, t Template, lang string, texts map[string]string) err
 // changed texts after the save; the caller hands them to the bundle after
 // the commit. A change of a sign-in mail's text is a sign-in setting and
 // needs the proof of the check (decisions P148a, P151d); the other texts
-// share the row and are saved without one.
-func Save(ctx context.Context, q store.Querier, proof signinproof.Proof, current map[string]string, texts map[string]string, lang string, now time.Time) (map[string]string, error) {
+// share the row and are saved without one. It reads the language's texts
+// on q, after the lock on PostgreSQL, so a save of another text never
+// writes an older sign-in text back.
+func Save(ctx context.Context, q store.Querier, proof signinproof.Proof, texts map[string]string, lang string, now time.Time) (map[string]string, error) {
+	if q.Dialect() == store.Postgres {
+		if _, err := q.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended(?, 0))`, "mail texts "+lang); err != nil {
+			return nil, err
+		}
+	}
+	current, err := changed(ctx, q, lang)
+	if err != nil {
+		return nil, err
+	}
 	next := map[string]string{}
 	for k, v := range current {
 		next[k] = v

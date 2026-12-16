@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,11 +14,15 @@ import 'core/storage/stores.dart';
 import 'features/car/car_wiring.dart';
 import 'features/desktop/desktop_providers.dart';
 import 'features/desktop/fax_printer/fax_popup.dart';
+import 'features/desktop/fax_printer/fax_popup_session.dart';
+import 'features/desktop/fax_printer/fax_process.dart';
 import 'features/desktop/strip/strip_state.dart';
 import 'features/desktop/window/window_place.dart';
 import 'features/push/push_providers.dart';
+import 'features/shell/app_icon_badge.dart';
 
-Future<void> main() async {
+Future<void> main([List<String> args = const []]) async {
+  if (Platform.isWindows && isFaxWindowProcess(args)) return runFaxWindowProcess();
   if (isDesktopPlatform && runFaxPopup()) return;
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicences();
@@ -35,6 +40,10 @@ Future<void> main() async {
     ]).timeout(const Duration(seconds: 3)).catchError((Object _) => <Object?>[]);
   }
   runApp(UncontrolledProviderScope(container: container, child: const NeoPbxApp()));
+  // The fax window's process starts with the app and waits hidden, so a print shows at once
+  if (Platform.isWindows) {
+    unawaited(Future<void>.delayed(const Duration(seconds: 3), () => container.read(faxWindowProcessProvider).start()));
+  }
   if (isDesktopPlatform) {
     // From the value there is already: the systems can load before this.
     container.listen(phoneSystemsProvider, (_, next) {
@@ -62,6 +71,7 @@ ProviderContainer createAppContainer() {
   // Listened, not read: a provider nobody listens to is paused, and the car
   // must follow the app all the time.
   container.listen(carServiceProvider, (_, _) {});
+  container.listen(phoneIconBadgeKeeperProvider, (_, _) {});
   // The log first, so that it has what desktop integration does.
   if (isDesktopPlatform) startAppLog(desktopAppDirectory());
   startDesktopIntegration(container);

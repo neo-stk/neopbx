@@ -50,6 +50,7 @@
     "clock_24": "24 tuntia",
     "clock_auto": "Muotojen mukaan",
     "description": "Nimesi, kielesi, salasanasi, toinen tunnistustekijäsi ja istuntosi.",
+    "email_confirm_for_reset": "Vahvista osoitteesi, jotta salasanan palautus tavoittaa sinut.",
     "email_confirm_send": "Lähetä vahvistuslinkki",
     "email_confirm_sent": "Linkki lähti osoitteeseen {email}. Avaa se vahvistaaksesi osoitteen.",
     "email_pending": "{email} tulee osoitteeksesi, kun avaat sinne lähetetyn linkin.",
@@ -6432,6 +6433,8 @@
       "emergency_through_pbx": "Tässä laitteessa ei ole soittosovellusta, joten hätäpuhelu kulkee NeoPBX:n kautta.",
       "emergency_title": "Hätäpuhelu",
       "find_colleague": "Etsi kollega",
+      "hand_over": "Yhdistä",
+      "hand_over_to": "Yhdistä {name} ja {target}",
       "hang_up": "Lopeta puhelu",
       "here_now": "Tämä puhelu on nyt täällä",
       "hold_answer": "Pito ja vastaa",
@@ -9497,7 +9500,7 @@
         "subject_ok": "Puheluita tallennetaan taas"
       },
       "role_by_mapping": {
-        "lead": "Kohteen {cause} ryhmävastaavuus antoi tilille järjestelmäroolin kirjautumisessa tai hakemiston ajossa.",
+        "lead": "Kohteen {cause} ryhmävastaavuus antoi tilille järjestelmäroolin kirjautumisessa.",
         "not_you": "Jos et odottanut tätä, tarkista ryhmävastaavuus konsolissa.",
         "subject": "Ryhmävastaavuus antoi tilille järjestelmäroolin"
       },
@@ -11350,6 +11353,7 @@
     "tab_storage": "Tallennustila",
     "tab_updates": "Päivitykset",
     "updates": {
+      "asterisk_waits": "Puheluja oli käynnissä, joten Asterisk pitää edellisen koontiversion; uuden se saa seuraavassa päivityksessä.",
       "available": "NeoPBX {version} on saatavilla.",
       "bad_signature": "Julkaisu löytyi, mutta sen allekirjoitus ei täsmää. Mitään ei asenneta.",
       "cancel": "Peru pyyntö…",
@@ -11375,6 +11379,7 @@
       "go_back_failed": "Paluu ei onnistunut.",
       "go_back_message": "Päivityspalvelu palauttaa version {version} ja tietokannan sellaisena kuin se oli ennen viimeisintä päivitystä. Kaikki sen päivityksen jälkeen tehdyt muutokset menetetään. Käynnissä olevat puhelut päättyvät.",
       "go_back_title": "Palataanko NeoPBX-versioon {version}?",
+      "incomplete": "Uusi palvelin on käynnissä, mutta päivityksen myöhempi vaihe ei valmistunut (Asterisk tai VM-levykuvan tiedostot); päivityspalvelun loki kertoo, mikä.",
       "install": "Asenna {version}…",
       "install_appliance_message": "Päivityspalvelu tarkistaa julkaisun, tekee varmuuskopion, asentaa julkaisun ja käynnistää palvelimen uudelleen. Käynnissä olevat puhelut päättyvät. Jos uusi versio ei vastaa, vanha palaa tietokantoineen.",
       "install_confirm": "Asenna ja käynnistä uudelleen",

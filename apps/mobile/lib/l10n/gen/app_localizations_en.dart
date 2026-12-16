@@ -193,6 +193,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callFindColleague => 'Find a colleague';
 
   @override
+  String get callHandOver => 'Hand over';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return 'Hand $name over to $target';
+  }
+
+  @override
   String get callHangUp => 'Hang up';
 
   @override

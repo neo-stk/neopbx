@@ -63,7 +63,7 @@ const signInChangesSQL = `SELECT MAX(at), actor_name, via, action, email_changed
 		OR (action = 'account.updated' AND (actor_id IS NULL OR actor_id <> ?)
 			AND (details LIKE '%"email_changed":true%' OR details LIKE '%"email_confirmed":true%'))))
 	OR (target_type = 'app_session' AND action = 'app_invitation.setup_finished'
-		AND target_id IN (SELECT id FROM app_sessions WHERE account_id = ?))) c
+		AND (details LIKE ? OR target_id IN (SELECT id FROM app_sessions WHERE account_id = ?)))) c
 	GROUP BY action, email_changed, actor_id, actor_name, via
 	ORDER BY MAX(at) DESC, MAX(id) DESC`
 
@@ -86,7 +86,9 @@ var changeKinds = map[string]string{
 // names them (decisions P151e, P151f).
 func SignInChanges(ctx context.Context, q store.Querier, id int64) ([]SignInChange, error) {
 	key := strconv.FormatInt(id, 10)
-	rows, err := q.Query(ctx, signInChangesSQL, key, id, id, id, id)
+	// The set-up names its account, so it is found after a first system
+	// role ended the app sign-in it was made through
+	rows, err := q.Query(ctx, signInChangesSQL, key, id, id, id, `%"account_id":"`+key+`"%`, id)
 	if err != nil {
 		return nil, err
 	}

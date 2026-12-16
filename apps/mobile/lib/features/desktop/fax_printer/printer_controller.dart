@@ -61,7 +61,9 @@ final printerAccessProvider = FutureProvider<PrinterAccess>((ref) async {
         : unknown
         ? null
         : false,
-    active: allowed.any((answer) => answer.id == systems.activeId) ? systems.activeId : null,
+    // A system that did not answer (a network gap) stays the one prints are for: its prints show,
+    // and a send that fails says so, instead of every print waiting without a word
+    active: answers.any((answer) => answer.id == systems.activeId && answer.allowed != false) ? systems.activeId : null,
   );
 });
 
@@ -260,7 +262,9 @@ class FaxPrinterController extends Notifier<PrinterView> {
     });
     ref.listen(printerAccessProvider, (_, next) {
       _generation++;
-      if (next.isReloading || (!next.isLoading && _access.active != next.value?.active)) {
+      // A check again that comes back with the same system changes nothing: the window the person
+      // fills in stays, and so does what counts as a new print
+      if (!next.isLoading && _access.active != next.value?.active) {
         _activeSince = DateTime.now();
         if (_jobs case final jobs?) {
           _offerOnly.addAll(jobs.keys);
@@ -434,7 +438,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
     final access = _access;
     final want = access.want;
     if (want == null) {
-      if (_status.state != 'kept') _status = const PrinterStatus('offline');
+      // No answer from the phone system: a program that runs keeps its state, and its prints show
+      if (_status.state != 'kept' && _link == null) _status = const PrinterStatus('offline');
       return;
     }
     if (!want && _link == null && _removed) {
@@ -864,7 +869,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
   String? get _active {
     if (_disposed) return null;
     final current = ref.read(printerAccessProvider);
-    return current.isLoading ? null : current.value?.active;
+    // While it checks again, the system it had stays the one prints are for
+    return current.value?.active;
   }
 
   Future<void> take() => _run(() => _open(asked: true));

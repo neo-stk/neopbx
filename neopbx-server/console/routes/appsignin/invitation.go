@@ -269,7 +269,7 @@ func (h *handlers) setupPassword(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "app_invitation.setup_finished", TargetType: "app_session",
-			TargetID: p.App.ID, Details: map[string]any{"method": "password"}})
+			TargetID: p.App.ID, Details: map[string]any{"method": "password", "account_id": routeutil.IDText(p.Account.ID)}})
 	})
 	h.answerSetup(w, r, p, err, nil)
 }
@@ -419,7 +419,8 @@ func (h *handlers) setupPasskey(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "app_invitation.setup_finished", TargetType: "app_session",
-			TargetID: p.App.ID, Details: map[string]any{"method": "passkey", "passkey_id": added.ID, "passkey": added.Name}})
+			TargetID: p.App.ID, Details: map[string]any{"method": "passkey", "passkey_id": added.ID, "passkey": added.Name,
+				"account_id": routeutil.IDText(p.Account.ID)}})
 	})
 	if errors.Is(err, passkeys.ErrKnown) || errors.Is(err, passkeys.ErrTooMany) {
 		fail(w, r, http.StatusBadRequest, "passkey_not_accepted")

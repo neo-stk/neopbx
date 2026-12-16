@@ -56,6 +56,8 @@
   "callFaxPage": "Página {page}",
   "callFaxTaken": "O fax vai para sua caixa de fax.",
   "callFindColleague": "Procurar um colega",
+  "callHandOver": "Passar",
+  "callHandOverTo": "Passar {name} para {target}",
   "callHangUp": "Desligar",
   "callHereNow": "Esta chamada está agora aqui",
   "callHoldAnswer": "Pôr em espera e atender",

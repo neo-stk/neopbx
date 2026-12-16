@@ -56,6 +56,8 @@
   "callFaxPage": "Trang {page}",
   "callFaxTaken": "Fax sẽ vào hộp fax của bạn.",
   "callFindColleague": "Tìm đồng nghiệp",
+  "callHandOver": "Bàn giao",
+  "callHandOverTo": "Bàn giao {name} cho {target}",
   "callHangUp": "Gác máy",
   "callHereNow": "Cuộc gọi này hiện ở đây",
   "callHoldAnswer": "Giữ và trả lời",

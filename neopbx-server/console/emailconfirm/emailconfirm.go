@@ -20,6 +20,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -44,8 +45,43 @@ type Pending struct {
 }
 
 // Create makes a link that gives the account the address, and ends the
-// account's older ones. It returns the token and the link's end.
-func Create(ctx context.Context, tx *store.Tx, accountID int64, email string, now time.Time) (string, time.Time, error) {
+// account's older ones. It returns the token and the link's end. A link
+// sets how one signs in as the account, so it takes the proof of the
+// account's own sign-in or the check's.
+func Create(ctx context.Context, tx *store.Tx, proof signinproof.Proof, accountID int64, email string, now time.Time) (string, time.Time, error) {
+	if err := signinproof.RequireOwnSignIn(proof, accountID); err != nil {
+		return "", time.Time{}, err
+	}
+	token, err := auth.NewToken()
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	if err := Cancel(ctx, tx, accountID); err != nil {
+		return "", time.Time{}, err
+	}
+	end := now.Add(Lifetime)
+	_, err = tx.Exec(ctx, `INSERT INTO email_confirmations (token_hash, account_id, email, created_at, expires_at) VALUES (?, ?, ?, ?, ?)`,
+		auth.HashToken(token), accountID, email, store.TimeValue(now), store.TimeValue(end))
+	return token, end, err
+}
+
+// ErrNotWaiting is an address that is neither the account's own nor one
+// that waits for its link.
+var ErrNotWaiting = errors.New("emailconfirm: the address is not the account's and waits for no link")
+
+// Again makes a new link for an address the account has already, or one
+// that waits for its link, and ends the older one: the mail again. It
+// needs no proof, since the address was set or asked for with one.
+func Again(ctx context.Context, tx *store.Tx, accountID int64, email string, now time.Time) (string, time.Time, error) {
+	var n int
+	if err := tx.QueryRow(ctx, `SELECT (SELECT COUNT(*) FROM accounts WHERE id = ? AND email = ? AND email <> '')
+		+ (SELECT COUNT(*) FROM email_confirmations WHERE account_id = ? AND email = ? AND expires_at > ?)`,
+		accountID, email, accountID, email, store.TimeValue(now)).Scan(&n); err != nil {
+		return "", time.Time{}, err
+	}
+	if n == 0 {
+		return "", time.Time{}, ErrNotWaiting
+	}
 	token, err := auth.NewToken()
 	if err != nil {
 		return "", time.Time{}, err

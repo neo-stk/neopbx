@@ -50,6 +50,7 @@
     "clock_24": "24 horas",
     "clock_auto": "Conforme os formatos",
     "description": "O seu nome, idioma, palavra-passe, segundo fator e sessões.",
+    "email_confirm_for_reset": "Confirme seu endereço para que uma redefinição de senha possa chegar até você.",
     "email_confirm_send": "Enviar um link de confirmação",
     "email_confirm_sent": "Um link foi enviado para {email}. Abra-o para confirmar o endereço.",
     "email_pending": "{email} passa a ser seu endereço quando você abrir o link enviado a ele.",
@@ -6432,6 +6433,8 @@
       "emergency_through_pbx": "Este dispositivo não tem marcador telefónico, por isso a chamada de emergência passa pelo NeoPBX.",
       "emergency_title": "Chamada de emergência",
       "find_colleague": "Procurar um colega",
+      "hand_over": "Passar",
+      "hand_over_to": "Passar {name} para {target}",
       "hang_up": "Desligar",
       "here_now": "Esta chamada está agora aqui",
       "hold_answer": "Pôr em espera e atender",
@@ -9497,7 +9500,7 @@
         "subject_ok": "As chamadas voltaram a ser gravadas"
       },
       "role_by_mapping": {
-        "lead": "O mapeamento de grupos de {cause} deu a uma conta uma função de sistema num início de sessão ou numa execução do diretório.",
+        "lead": "O mapeamento de grupos de {cause} deu a uma conta uma função de sistema num início de sessão.",
         "not_you": "Se não esperava isto, verifique o mapeamento de grupos na consola.",
         "subject": "Um mapeamento de grupos deu a uma conta uma função de sistema"
       },
@@ -11350,6 +11353,7 @@
     "tab_storage": "Armazenamento",
     "tab_updates": "Atualizações",
     "updates": {
+      "asterisk_waits": "Havia chamadas em andamento, então o Asterisk mantém a versão anterior; a nova vem com a próxima atualização.",
       "available": "O NeoPBX {version} está disponível.",
       "bad_signature": "Foi encontrada uma versão, mas a assinatura não confere. Nada será instalado.",
       "cancel": "Retirar o pedido…",
@@ -11375,6 +11379,7 @@
       "go_back_failed": "Não foi possível voltar.",
       "go_back_message": "O serviço de atualização repõe {version}, com a base de dados como estava antes da última atualização. Perde-se tudo o que mudou desde essa atualização. As chamadas em curso terminam.",
       "go_back_title": "Voltar ao NeoPBX {version}?",
+      "incomplete": "O novo servidor está em execução, mas uma etapa posterior da atualização não terminou (Asterisk ou os arquivos da imagem de VM); o log do serviço de atualização diz qual.",
       "install": "Instalar {version}…",
       "install_appliance_message": "O serviço de atualização verifica a versão, faz uma cópia de segurança, instala-a e reinicia o servidor. As chamadas em curso terminam. Se a nova versão não responder, a anterior volta com a sua base de dados.",
       "install_confirm": "Instalar e reiniciar",

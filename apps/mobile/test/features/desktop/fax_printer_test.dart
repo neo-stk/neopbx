@@ -62,6 +62,16 @@ class _Boxes extends FakeFaxRepository {
   Future<List<FaxBoxInfo>> sendableBoxes() async => allowed ? [...boxes] : [];
 }
 
+class _Unreachable extends FakeFaxRepository {
+  bool down = false;
+
+  @override
+  Future<List<FaxBoxInfo>> sendableBoxes() async {
+    if (down) throw const SocketException('no route to the phone system');
+    return [...boxes];
+  }
+}
+
 class _DelayedSend extends FakeFaxRepository {
   final reply = Completer<void>();
 
@@ -372,6 +382,32 @@ void main() {
     await _settle(tester);
     expect(printer.previews.last, ('new', 2));
     expect(find.text('Page 2 of 2'), findsOneWidget);
+  }, variant: linux);
+
+  testWidgets('the periodic access check keeps the fax window open and later prints shown while the system is away', (
+    tester,
+  ) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final repo = _Unreachable();
+    final container = await _desktop(tester, printer, repo, popup: popup);
+    popup.mount(tester);
+    printer.printPage('first');
+    await _settle(tester);
+    expect(popup.opened, 1);
+    expect(popup.visible, isTrue);
+    // The phone system does not answer when the app checks again: nothing about the printer changed
+    repo.down = true;
+    container.read(faxPrinterProvider.notifier).refresh();
+    await _settle(tester);
+    expect(popup.visible, isTrue, reason: 'the check closed the window the person was filling in');
+    popup.act({'action': 'close'});
+    await _settle(tester);
+    expect(popup.visible, isFalse);
+    printer.printPage('second');
+    await _settle(tester);
+    expect(popup.opened, 2, reason: 'a print after the check did not open the window');
+    expect(popup.visible, isTrue);
   }, variant: linux);
 
   testWidgets('popup ignores replay, unknown freshness, waiting jobs and their listing', (tester) async {
@@ -2428,6 +2464,27 @@ cat >/dev/null
     expect(find.text('backlog.tif'), findsOneWidget);
     expect(repo.sent, isEmpty);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('the waiting notice counts printouts that arrive while it shows', (tester) async {
+    final printer = _Printer(registered: true, waiting: (count: 1, since: DateTime.now()));
+    await _desktop(tester, printer, FakeFaxRepository());
+    printer.printPage('first');
+    await _settle(tester);
+    Finder notice(String text) => find.descendant(of: find.byType(SnackBar), matching: find.textContaining(text));
+    expect(notice('1 printout waiting since'), findsOneWidget);
+    printer.items.add(
+      Printout.fromJson({
+        'id': '0000000000000002',
+        'pages': 1,
+        'name': 'second',
+        'received_at': DateTime.now().toUtc().toIso8601String(),
+        'offer_only': true,
+      }),
+    );
+    printer.changes.add(const PrinterEvent('printouts'));
+    await _settle(tester);
+    expect(notice('2 printouts waiting since'), findsOneWidget);
+  }, variant: linux);
 
   testWidgets('signing out of the same system closes the sender but keeps its pages for the next sign-in', (
     tester,

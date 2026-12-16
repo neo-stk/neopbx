@@ -39301,12 +39301,17 @@
                     "data": {
                       "type": "object",
                       "required": [
-                        "server_id"
+                        "server_id",
+                        "wakes_failing"
                       ],
                       "additionalProperties": false,
                       "properties": {
                         "server_id": {
                           "type": "string"
+                        },
+                        "wakes_failing": {
+                          "type": "boolean",
+                          "description": "The last wake to this token did not go out (no keys for its platform at the relay, the provider refused it): the app stays registered over SIP."
                         }
                       }
                     }
@@ -67272,7 +67277,8 @@
           "email_pending",
           "email_pending_until",
           "avatar_version",
-          "avatar_source"
+          "avatar_source",
+          "email_confirm_for_reset"
         ],
         "properties": {
           "recovery_codes_left": { "type": "integer" },
@@ -67310,6 +67316,10 @@
           "avatar_source": {
             "enum": ["", "upload", "admin", "provider", "directory"],
             "description": "Where the picture came from; empty without one."
+          },
+          "email_confirm_for_reset": {
+            "type": "boolean",
+            "description": "A password reset does not reach the address until its holder confirms it through the mailed link (POST /api/me/email-confirmation): an account with a system role that signs in with a password, whose address someone else confirmed or nobody did."
           }
         },
         "unevaluatedProperties": false
@@ -71601,6 +71611,7 @@
           "device_name",
           "ringing_device_ids",
           "remote",
+          "called",
           "on_hold",
           "emergency", "help_line",
           "movable",
@@ -71638,6 +71649,17 @@
           },
           "remote": {
             "$ref": "#/components/schemas/LiveParty"
+          },
+          "called": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LiveParty"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The line, queue or ring group a call to the person was dialled to; null for a call to their own extension and for calls they placed."
           },
           "on_hold": {
             "type": "boolean"
@@ -92526,8 +92548,8 @@
             "format": "date-time"
           },
           "reason": {
-            "enum": ["", "no_space"],
-            "description": "Why it failed when the page can say it: no_space, the disk had no room and nothing changed; empty otherwise."
+            "enum": ["", "no_space", "incomplete", "asterisk_waits"],
+            "description": "What the page says besides the outcome: no_space, the disk had no room and nothing changed; incomplete, the new server runs but a later step failed; asterisk_waits, calls were up and Asterisk keeps the build before; empty otherwise."
           },
           "need_bytes": {
             "type": "integer",
@@ -93450,7 +93472,8 @@
           "calls",
           "may_open_status",
           "free",
-          "queues"
+          "queues",
+          "call_id"
         ],
         "additionalProperties": false,
         "properties": {
@@ -93501,6 +93524,13 @@
             "items": {
               "$ref": "#/components/schemas/SupervisorLiveAgentQueue"
             }
+          },
+          "call_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The queue call the agent talks in now, when the person may see or listen to it."
           }
         },
         "description": "One agent on the supervisor live board: a member of a queue the person may watch."
@@ -93758,9 +93788,7 @@
           "abandoned",
           "service_level_percent",
           "free_agents",
-          "total_agents",
-          "callers",
-          "agents"
+          "total_agents"
         ],
         "additionalProperties": false,
         "properties": {
@@ -93820,21 +93848,9 @@
           },
           "total_agents": {
             "type": "integer"
-          },
-          "callers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MonitorCaller"
-            }
-          },
-          "agents": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MonitorAgent"
-            }
           }
         },
-        "description": "One queue on the supervisor live board."
+        "description": "One queue on the supervisor live board. Its agents are in the board's agents and its callers in waiting."
       },
       "SupervisorLiveCall": {
         "type": "object",

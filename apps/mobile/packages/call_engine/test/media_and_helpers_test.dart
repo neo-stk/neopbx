@@ -308,6 +308,12 @@ void main() {
         ),
       ];
       expect(matchEngineCall(snap, duplicate, 'dev-1'), isNull);
+      // The INVITE named the call (X-NeoPBX-Call): that one, even when two
+      // calls come from the same number (#761).
+      expect(
+          matchEngineCall(
+              snap.copyWith(serverCallId: 'srv-match-2'), duplicate, 'dev-1'),
+          'srv-match-2');
     });
   });
 }

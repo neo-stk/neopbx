@@ -359,6 +359,34 @@ func TestASilentRegisteredDeviceRingsAndIsOfferedAWake(t *testing.T) {
 	}
 }
 
+// An app that leaves SIP to sleep in the moment a call reaches the server
+// was still registered when the call chose its devices: its leg fails, and it
+// gets a wake instead of a lost call (#903).
+func TestAnAppThatUnregisteredAsTheCallCameIsWoken(t *testing.T) {
+	registered := true
+	h := newHarness(t, func(c *Config) {
+		c.Wakeable = func(id string) bool { return id == "b-app" && !registered }
+	})
+	alice := Extension{ID: "alice", Number: "201", Name: "Alice", DepartmentID: "d1"}
+	bob := Extension{ID: "bob", Number: "202", Name: "Bob", DepartmentID: "d1"}
+	h.dir.AddExtension(alice)
+	h.dir.AddExtension(bob)
+	a1 := h.device(alice, "a1", fake.Behaviour{})
+	h.device(bob, "b-app", fake.Behaviour{Unreachable: true, UnreachableAfter: 200 * time.Millisecond})
+
+	a1.Dial("202")
+	h.settle()
+	if live := h.liveCalls(); len(live) != 1 || len(live[0].WakeDevices) != 0 {
+		t.Fatalf("a registered app got a wake at once: %+v", live)
+	}
+	registered = false
+	h.advance(time.Second)
+	live := h.liveCalls()
+	if len(live) != 1 || live[0].State != CallRinging || !slices.Equal(live[0].WakeDevices, []string{"b-app"}) {
+		t.Fatalf("after the app left SIP = %+v, want ringing with a wake for b-app", live)
+	}
+}
+
 func TestDecliningOnAWokenPhoneStopsOnlyThatPhone(t *testing.T) {
 	h := newHarness(t, func(c *Config) {
 		c.Wakeable = func(id string) bool { return id == "b-app" }

@@ -193,6 +193,14 @@ class AppLocalizationsCs extends AppLocalizations {
   String get callFindColleague => 'Najít kolegu';
 
   @override
+  String get callHandOver => 'Předat';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return 'Předat $name k $target';
+  }
+
+  @override
   String get callHangUp => 'Zavěsit';
 
   @override

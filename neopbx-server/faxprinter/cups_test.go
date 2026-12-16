@@ -3,6 +3,7 @@ package faxprinter
 import (
 	"bytes"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"image"
 	"image/png"
@@ -1058,5 +1059,37 @@ func closeOnce(c chan struct{}) {
 	case <-c:
 	default:
 		close(c)
+	}
+}
+
+// A document Windows' renderer fails on once is drawn again before the
+// printout is refused; one it fails on twice is refused.
+func TestAPrintoutTheRendererFailsOnOnceIsDrawnAgain(t *testing.T) {
+	page := pngPage(t, framedPage(1, 1, SpoolDPI, 1))
+	for _, failures := range []int{1, 2} {
+		dir := t.TempDir()
+		jobs := NewJobs()
+		calls := 0
+		spool := &Spool{Dir: dir, Jobs: jobs, Render: func(pdf, out string) ([]string, error) {
+			calls++
+			if calls <= failures {
+				return nil, errors.New("faxprinter: One or more errors occurred.")
+			}
+			file := filepath.Join(out, "page-0000.png")
+			return []string{file}, os.WriteFile(file, page, 0o600)
+		}}
+		pdf := filepath.Join(dir, "printout-1-1.pdf")
+		if err := os.WriteFile(pdf, []byte("%PDF"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		work := jobs.begin()
+		jobs.accept(work, nil)
+		spool.take(pdf, work)
+		if got, want := len(jobs.List()), 2-failures; got != want {
+			t.Errorf("renderer failing %d times: %d printouts, want %d", failures, got, want)
+		}
+		if calls != 2 {
+			t.Errorf("renderer failing %d times: drawn %d times, want 2", failures, calls)
+		}
 	}
 }

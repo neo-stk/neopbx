@@ -56,6 +56,8 @@
   "callFaxPage": "{page}페이지",
   "callFaxTaken": "팩스가 내 팩스함으로 갑니다.",
   "callFindColleague": "동료 찾기",
+  "callHandOver": "넘기기",
+  "callHandOverTo": "{name}을(를) {target}에게 넘기기",
   "callHangUp": "통화 종료",
   "callHereNow": "이 통화는 이제 여기 있습니다",
   "callHoldAnswer": "보류하고 받기",

@@ -154,6 +154,19 @@ func TestATestCallWakesOnlyThePersonsOwnApp(t *testing.T) {
 			return pendingState(t, device2, "/api/me/devices/"+second+"/push/pending", handle2) == mobilepush.TestFailed
 		})
 
+		// The next registration of each phone says whether its wakes go
+		// out, so a phone whose wakes fail stays on SIP (#903).
+		again := phone.do("PUT", "/api/me/devices/"+second+"/push", pushRegistration(protocol.Android, strings.Repeat("m", 64), cred2)).want(t, 200, "tablet again").data()
+		if again["wakes_failing"] != true {
+			t.Fatalf("the tablet's refused wake is not reported: %v", again)
+		}
+		phone.headers["X-Neopbx-Sip-Password"] = password
+		first := phone.do("PUT", "/api/me/devices/"+id+"/push", pushRegistration(protocol.Android, strings.Repeat("n", 64), cred)).want(t, 200, "phone again").data()
+		if first["wakes_failing"] != false {
+			t.Fatalf("the phone's sent wake is reported as failing: %v", first)
+		}
+		phone.headers["X-Neopbx-Sip-Password"] = secondPassword
+
 		owner.do("PATCH", pushSettingsPath, map[string]any{"mode": "off"}).want(t, 200, "push off")
 		if a := phone.do("POST", "/api/me/devices/"+second+"/push/test", map[string]any{}).want(t, 409, "push off"); a.code() != "mobile_push_off" {
 			t.Fatalf("code %q", a.code())

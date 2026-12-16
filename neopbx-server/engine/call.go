@@ -822,7 +822,10 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 	now := c.e.now()
 	// The engine carries out the phone's transfers (REFER); the caller's
 	// variables come on top.
-	dialVars := map[string]string{asterisk.TransferHandlingVar: asterisk.TransferHandlingARI}
+	dialVars := map[string]string{
+		asterisk.TransferHandlingVar:           asterisk.TransferHandlingARI,
+		"PJSIP_HEADER(add," + CallHeader + ")": c.ID,
+	}
 	if c.rec.Emergency {
 		// No orphan clean-up ends a channel of an emergency call (#2016).
 		dialVars[EmergencyVar] = emergencyMark(c.ID, RoleCallee)
@@ -849,6 +852,16 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 	var caller asterisk.ChannelID
 	if c.caller != nil && c.caller != l {
 		caller = c.caller.Channel
+	}
+	if res := dev.Resource(); c.e.offlineChecked == res && !c.e.waitsForQualify(res) {
+		// Offline with no contact to dial: Asterisk would refuse it with
+		// two errors in its log (#255).
+		c.e.offlineChecked = ""
+		l.Result = LegUnavailable
+		l.gone(now)
+		l.Destroyed = true
+		c.syncLeg(l)
+		return l, ErrNotRegistered
 	}
 	err := c.Do("originate", func(ctx context.Context, p asterisk.Port) error {
 		_, err := p.Originate(ctx, asterisk.OriginateRequest{

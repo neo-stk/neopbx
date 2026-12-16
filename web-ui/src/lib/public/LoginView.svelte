@@ -32,6 +32,7 @@
   of a refusal is an alert, the notice why a session ended a status.
 -->
 <script lang="ts">
+	import { markSignedIn } from '#lib/account/address-prompt.ts';
 	import { onMount, tick, untrack } from 'svelte';
 	import { ApiError, setCsrfToken } from '#lib/api/client.ts';
 	import {
@@ -120,6 +121,7 @@
 	);
 
 	function done() {
+		markSignedIn();
 		go(query.returnPath ?? '/');
 	}
 

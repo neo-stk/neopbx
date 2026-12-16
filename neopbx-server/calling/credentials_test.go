@@ -183,3 +183,58 @@ func TestPasswordsAnAdminSetsDoNotExpire(t *testing.T) {
 		}
 	})
 }
+
+// The first browser with a client id takes over the device the web caller
+// made before clients had ids, keys and all; a new browser's device gets
+// the account's favourites. Copying the favourites onto the taken-over
+// device answered 500 (a key position twice) once the account had
+// favourites of its own.
+func TestATakenOverWebDeviceKeepsItsKeysAndANewOneGetsTheFavourites(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		ben := f.account("ben", f.main)
+		f.tx(func(tx *store.Tx) error {
+			_, err := f.s.CreateExtension(f.ctx, tx, Extension{Number: "201", DepartmentID: f.main, AccountID: &ben, Name: "Ben", Enabled: true})
+			return err
+		})
+		lea, jonas := f.extension("202", f.main), f.extension("203", f.main)
+		old, err := f.s.IssueWebCredential(f.ctx, ben, Client{}, 0, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.tx(func(tx *store.Tx) error {
+			for i, x := range []int64{lea, jonas} {
+				if _, err := tx.Exec(f.ctx, `INSERT INTO device_keys (device_id, position, kind, label, extension_id, value, line) VALUES (?, ?, 'blf', '', ?, '', 1)`,
+					old.DeviceID, i+1, x); err != nil {
+					return err
+				}
+				if _, err := tx.Exec(f.ctx, `INSERT INTO account_favourites (account_id, position, extension_id, label) VALUES (?, ?, ?, '')`,
+					ben, i+1, x); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		keys := func(dev string) int {
+			var n int
+			if err := db.QueryRow(f.ctx, `SELECT COUNT(*) FROM device_keys WHERE device_id = ?`, dev).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		taken, err := f.s.IssueWebCredential(f.ctx, ben, Client{ID: "browser-0000000001", Kind: "web", Name: "Browser"}, 0, nil)
+		if err != nil || taken.DeviceID != old.DeviceID {
+			t.Fatalf("the first browser should take over device %s: %+v %v", old.DeviceID, taken, err)
+		}
+		if n := keys(taken.DeviceID); n != 2 {
+			t.Errorf("the taken-over device has %d keys, want its 2", n)
+		}
+		fresh, err := f.s.IssueWebCredential(f.ctx, ben, Client{ID: "browser-0000000002", Kind: "web", Name: "Browser"}, 0, nil)
+		if err != nil || fresh.DeviceID == old.DeviceID {
+			t.Fatalf("a second browser should get a device of its own: %+v %v", fresh, err)
+		}
+		if n := keys(fresh.DeviceID); n != 2 {
+			t.Errorf("the new device has %d keys, want the account's 2 favourites", n)
+		}
+	})
+}

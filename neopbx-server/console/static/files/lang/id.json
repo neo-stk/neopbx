@@ -50,6 +50,7 @@
     "clock_24": "24 jam",
     "clock_auto": "Sesuai format",
     "description": "Nama, bahasa, kata sandi, faktor kedua, dan sesi kamu.",
+    "email_confirm_for_reset": "Konfirmasi alamat Anda agar atur ulang kata sandi dapat sampai kepada Anda.",
     "email_confirm_send": "Kirim tautan konfirmasi",
     "email_confirm_sent": "Tautan dikirim ke {email}. Buka tautan itu untuk mengonfirmasi alamat.",
     "email_pending": "{email} menjadi alamat Anda setelah Anda membuka tautan yang dikirim ke sana.",
@@ -6432,6 +6433,8 @@
       "emergency_through_pbx": "Perangkat ini tidak memiliki aplikasi telepon, jadi panggilan darurat melalui NeoPBX.",
       "emergency_title": "Panggilan darurat",
       "find_colleague": "Cari rekan",
+      "hand_over": "Serahkan",
+      "hand_over_to": "Serahkan {name} ke {target}",
       "hang_up": "Tutup telepon",
       "here_now": "Panggilan ini sekarang di sini",
       "hold_answer": "Tahan dan jawab",
@@ -9497,7 +9500,7 @@
         "subject_ok": "Panggilan direkam lagi"
       },
       "role_by_mapping": {
-        "lead": "Pemetaan grup {cause} memberi akun peran sistem saat masuk atau saat direktori dijalankan.",
+        "lead": "Pemetaan grup {cause} memberi akun peran sistem saat masuk.",
         "not_you": "Jika Anda tidak mengharapkannya, periksa pemetaan grup di konsol.",
         "subject": "Pemetaan grup memberi akun peran sistem"
       },
@@ -11350,6 +11353,7 @@
     "tab_storage": "Penyimpanan",
     "tab_updates": "Pembaruan",
     "updates": {
+      "asterisk_waits": "Ada panggilan yang berlangsung, jadi Asterisk tetap memakai build sebelumnya; build baru dipasang pada pembaruan berikutnya.",
       "available": "NeoPBX {version} tersedia.",
       "bad_signature": "Rilis ditemukan, tetapi tanda tangannya tidak cocok. Tidak ada yang akan dipasang.",
       "cancel": "Tarik permintaan…",
@@ -11375,6 +11379,7 @@
       "go_back_failed": "Tidak bisa kembali.",
       "go_back_message": "Layanan pembaruan mengembalikan {version} dengan basis data seperti sebelum pembaruan terakhir. Semua yang berubah sejak pembaruan itu hilang. Panggilan yang sedang berjalan berakhir.",
       "go_back_title": "Kembali ke NeoPBX {version}?",
+      "incomplete": "Server baru berjalan, tetapi langkah pembaruan berikutnya tidak selesai (Asterisk atau berkas image VM); log layanan pembaruan menyebutkan yang mana.",
       "install": "Pasang {version}…",
       "install_appliance_message": "Layanan pembaruan memeriksa rilis, membuat cadangan, memasangnya, lalu memulai ulang server. Panggilan yang sedang berjalan berakhir. Jika versi baru tidak menjawab, versi lama kembali bersama basis datanya.",
       "install_confirm": "Pasang dan mulai ulang",

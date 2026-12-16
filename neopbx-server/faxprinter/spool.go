@@ -536,6 +536,16 @@ func (s *Spool) take(pdf string, work *admission) {
 	}
 	defer os.RemoveAll(out)
 	files, err := s.Render(pdf, out)
+	if err != nil && !errors.Is(err, ErrSpoolTooManyPages) {
+		// Windows' renderer fails now and then on a document it draws the next time: once more before the printout is refused
+		s.log("spool: the PDF was not drawn, drawing it again: %v", err)
+		_ = os.RemoveAll(out)
+		if err := os.MkdirAll(out, 0o700); err != nil {
+			s.log("spool: %v", err)
+			return
+		}
+		files, err = s.Render(pdf, out)
+	}
 	if errors.Is(err, ErrSpoolTooManyPages) {
 		reason = "too_many_pages"
 		return
@@ -603,7 +613,8 @@ func WindowsRenderScript(pdf, out string, maxPages int) string {
 		"    $page.Dispose()",
 		"  }",
 		"  Write-Output ('PAGES ' + $doc.PageCount)",
-		"} catch { Write-Output ('FAILED ' + $_.Exception.Message) }",
+		// The innermost exception says why: the outer ones only that a call failed
+		"} catch { Write-Output ('FAILED ' + $_.Exception.GetBaseException().Message) }",
 	}, "\n")
 }
 

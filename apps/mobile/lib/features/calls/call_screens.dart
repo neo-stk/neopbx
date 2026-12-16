@@ -518,10 +518,12 @@ class _Key {
     this.on,
     this.labelWidget,
     this.whyOff,
+    this.semanticLabel,
   });
 
   final IconData icon;
   final String label;
+  final String? semanticLabel;
   final bool? on;
 
   /// False draws it dimmed in its place: it works again in a moment.
@@ -639,10 +641,14 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
         ),
       // After Ask first the same key hands the held call over: one Transfer,
       // in its place, rather than a second one on the other call's row. As
-      // in the web caller, also while the colleague's phone still rings.
+      // in the web caller, also while the colleague's phone still rings. It
+      // says "Hand over", since one tap now ends the transfer (#1034).
       _Key(
         icon: NeoIcons.transfer,
-        label: l10n.callTransfer,
+        label: state.consulting ? l10n.callHandOver : l10n.callTransfer,
+        semanticLabel: state.consulting && state.onHoldCall != null
+            ? l10n.callHandOverTo(state.onHoldCall!.name, state.party.name)
+            : null,
         enabled: state.consulting ? !reconnecting : answered && state.transferAllowed && !two,
         whyOff: two && !state.consulting ? l10n.callKeyOffTwoCalls : (why() ?? l10n.callKeyOffUntilAnswered),
         onPressed: (anchor) => state.consulting
@@ -1060,6 +1066,7 @@ class _Keys extends StatelessWidget {
                                 child: CallControl(
                                   icon: k.icon,
                                   label: k.label,
+                                  semanticLabel: k.semanticLabel,
                                   size: size,
                                   labelWidth: labelWidth,
                                   on: k.on,

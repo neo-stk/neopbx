@@ -50,6 +50,7 @@
     "clock_24": "24 hodin",
     "clock_auto": "Podle formátů",
     "description": "Tvoje jméno, jazyk, heslo, druhý faktor a relace.",
+    "email_confirm_for_reset": "Potvrďte svou adresu, aby vás mohl zastihnout odkaz pro obnovení hesla.",
     "email_confirm_send": "Poslat potvrzovací odkaz",
     "email_confirm_sent": "Odkaz šel na {email}. Otevřete ho a adresu tím potvrdíte.",
     "email_pending": "{email} se stane vaší adresou, až otevřete odkaz, který na ni přišel.",
@@ -6432,6 +6433,8 @@
       "emergency_through_pbx": "Toto zařízení nemá vlastní vytáčení, proto tísňové volání jde přes NeoPBX.",
       "emergency_title": "Tísňové volání",
       "find_colleague": "Najít kolegu",
+      "hand_over": "Předat",
+      "hand_over_to": "Předat {name} k {target}",
       "hang_up": "Zavěsit",
       "here_now": "Tento hovor je teď tady",
       "hold_answer": "Podržet a přijmout",
@@ -9498,7 +9501,7 @@
         "subject_ok": "Hovory se znovu nahrávají"
       },
       "role_by_mapping": {
-        "lead": "Mapování skupin v {cause} dalo účtu systémovou roli při přihlášení nebo běhu adresáře.",
+        "lead": "Mapování skupin v {cause} dalo účtu systémovou roli při přihlášení.",
         "not_you": "Pokud jste to nečekali, zkontrolujte mapování skupin v konzoli.",
         "subject": "Mapování skupin dalo účtu systémovou roli"
       },
@@ -11352,6 +11355,7 @@
     "tab_storage": "Úložiště",
     "tab_updates": "Aktualizace",
     "updates": {
+      "asterisk_waits": "Probíhaly hovory, proto Asterisk zůstal u předchozího sestavení; nové převezme s příští aktualizací.",
       "available": "NeoPBX {version} je k dispozici.",
       "bad_signature": "Bylo nalezeno vydání, ale jeho podpis nesouhlasí. Nic se nenainstaluje.",
       "cancel": "Vzít žádost zpět…",
@@ -11377,6 +11381,7 @@
       "go_back_failed": "Vrátit se nepodařilo.",
       "go_back_message": "Aktualizační služba vrátí {version} s databází ve stavu před poslední aktualizací. Vše, co se od té aktualizace změnilo, se ztratí. Probíhající hovory skončí.",
       "go_back_title": "Vrátit se na NeoPBX {version}?",
+      "incomplete": "Nový server běží, ale pozdější krok aktualizace se nedokončil (Asterisk nebo soubory obrazu VM); který, uvádí protokol aktualizační služby.",
       "install": "Nainstalovat {version}…",
       "install_appliance_message": "Aktualizační služba zkontroluje vydání, vytvoří zálohu, nainstaluje ho a restartuje server. Probíhající hovory skončí. Když nová verze neodpoví, vrátí se stará i s databází.",
       "install_confirm": "Nainstalovat a restartovat",

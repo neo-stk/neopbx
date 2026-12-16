@@ -1629,7 +1629,9 @@ in one sentence that calls arrive only while the app is open (`pushAvailableProv
    answered elsewhere when the item is gone.
 4. Answer on the call screen, the notification or the lock screen calls `handleWake`: SIP
    registers, `POST /api/me/calls/{id}/answer` asks the server to ring this device with
-   `X-NeoPBX-Take`, and that INVITE is answered at once and bound to the ringing call. When the
+   `X-NeoPBX-Take`, and that INVITE is answered at once and bound to the ringing call. A SIP call
+   and a push call are one call when the INVITE's `X-NeoPBX-Call` names the push item's call id
+   (the caller's number only when one of them has no id). When the
    ring time ends while that device connects, nothing moves on at "no answer" until it answered or
    its own ring time is over: not the person's forward on no answer or voicemail, not a ring
    group's next member, no-answer destination or live state, not a queue's missed offer or
@@ -1640,9 +1642,11 @@ in one sentence that calls arrive only while the app is open (`pushAvailableProv
    `engine.Call.AwaitPendingAnswer`.
 5. While it rings, the app asks for the item every 4 seconds and ends the call when it stops
    ringing (the `ended_elsewhere` wake does the same at once on Android); after 90 seconds
-   without news it ends as unanswered. When three reads in a row reach no server (about 12
-   seconds: airplane mode, a tunnel, a server that does not answer), the call cannot be answered
-   any more: it ends as unanswered, which the phone's call list shows as missed, and a
+   without news it ends as unanswered. When no read reached the server for 20 seconds
+   (`offlineEndAfter`: airplane mode, a tunnel, a server that does not answer; long enough for a
+   move from Wi-Fi to mobile data), the call cannot be answered any more. A server that answers
+   with an error does not count, nor a call the person already tapped Answer on. Such a call
+   ends as unanswered, which the phone's call list shows as missed, and a
    notification says "The call ended while this phone was offline." (Settings, Notifications,
    Missed calls), without the caller; tapping it opens Recent.
 
@@ -1664,6 +1668,10 @@ SIP socket open and answers nothing, so the server would ring it there and send 
 therefore unregisters 5 seconds after it left the screen, when no call is up and push reaches that
 phone system (`MobileCallService.checkIdle`), and registers again when it is back on the screen or
 a wake needs SIP. A build without push stays registered: that is its only way to get calls.
+Before it leaves SIP the app registers its push token once more (`PushService.confirmReach`, once
+per time off the screen): when the answer has no relay id (push turned off) or says
+`wakes_failing` (the last wake to this token did not go out, such as a relay without keys for the
+platform or a token the provider dropped), it stays registered.
 
 The server does not trust a registration it cannot hear either. The app sends a keep-alive every 25
 seconds; an app device whose socket carried nothing for 40 seconds (`sipws.SilentAfter`) still rings
@@ -1671,7 +1679,12 @@ over SIP and gets a wake as well, because the phone may have frozen the app befo
 unregister. Asking the app first (a qualify) would hold up every ring to such a device by the time
 the question takes, while ringing both costs nothing: the app shows a SIP call and a push call from
 the same caller as one, and Answer on the push call waits for the SIP call when the server says it
-rings this device already (`answer_in_progress`).
+rings this device already (`answer_in_progress`). The app pairs the two by the call id in
+`X-NeoPBX-Call`.
+
+An app that unregisters in the moment a call reaches the server was still registered when the call
+chose its devices: its SIP leg fails as unavailable, and the server then offers it a wake instead
+(`RingExtension.Event`).
 
 ### Message, voicemail and fax wakes
 
@@ -1694,6 +1707,13 @@ The three switches also go to every signed-in phone system with the push registr
 so a phone system sends no wake at all for a kind that is off. On iOS that matters because the
 system shows an alert wake (`push_message`, `push_voicemail`, `push_fax`) by itself until a
 notification service extension exists (#861).
+
+The app's icon carries the count of missed calls, new voicemail and unread chat, the sum the
+tabs show (`phoneIconBadgeKeeperProvider`, `lib/features/shell/app_icon_badge.dart`). It is
+set whenever the count changes while the app runs, a wake's run in the background included,
+and once more when the app leaves the screen, through `setBadge` on `org.neopbx.app/phone`:
+iOS sets the icon's badge (`setBadgeCount`), Android keeps the number for the app's
+notifications (`Notification.Builder.setNumber`), which launchers that show a number read.
 
 ### Locked phones, Doze and Do Not Disturb
 

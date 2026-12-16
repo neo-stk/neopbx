@@ -1,6 +1,7 @@
 package ari
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -977,4 +978,72 @@ func TestSetVariableSendsAJSONBody(t *testing.T) {
 	if err := json.Unmarshal([]byte(got.Body), &body); err != nil || body["variable"] != "NEOPBX_ADOPT" || body["value"] != value {
 		t.Fatalf("body %q: %v", got.Body, err)
 	}
+}
+
+// A server without devices and lines has no PJSIP endpoint, and Asterisk
+// refuses the subscription to endpoint:PJSIP. That is expected: the client
+// says so once at info level, without a warning, and tries again at once
+// when Resubscribe is called after an apply instead of waiting out its
+// pause (#175).
+func TestARefusedEndpointSubscriptionIsQuietAndTriesAgainOnResubscribe(t *testing.T) {
+	s := newARIServer(t)
+	const path = "/applications/neopbx/subscription"
+	s.answer("POST", path, http.StatusUnprocessableEntity, `{"message":"Event source does not exist"}`)
+	var logged syncBuffer
+	c, err := New(Config{
+		URL: s.srv.URL + "/ari", Username: "neopbx", Password: "example-secret",
+		Logger:     slog.New(slog.NewTextHandler(&logged, nil)),
+		MinBackoff: time.Hour, MaxBackoff: time.Hour, PingInterval: time.Second,
+		Subscriptions: []string{"endpoint:PJSIP"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, c)
+	accept(t, s)
+	if ev := next(t, c); ev.Kind() != "ConnectionRestored" {
+		t.Fatalf("got %s, want ConnectionRestored", ev.Kind())
+	}
+	subs := func() int {
+		n := 0
+		for _, r := range s.recorded() {
+			if r.Path == path {
+				n++
+			}
+		}
+		return n
+	}
+	if n := subs(); n != 1 {
+		t.Fatalf("%d subscription attempts before the pause, want 1", n)
+	}
+	out := logged.String()
+	if strings.Contains(out, "level=WARN") || !strings.Contains(out, "no PJSIP endpoint yet") {
+		t.Errorf("the log says:\n%s", out)
+	}
+
+	s.answer("POST", path, http.StatusNoContent, "")
+	c.Resubscribe()
+	for deadline := time.Now().Add(5 * time.Second); subs() < 2; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("Resubscribe did not try again before the pause ran out")
+		}
+	}
+}
+
+// syncBuffer is a bytes.Buffer for a logger that writes from goroutines.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.b.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.b.String()
 }

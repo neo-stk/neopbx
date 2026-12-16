@@ -50,6 +50,7 @@
     "clock_24": "24 órás",
     "clock_auto": "A formátumok szerint",
     "description": "A neved, nyelved, jelszavad, második faktorod és munkameneteid.",
+    "email_confirm_for_reset": "Erősítsd meg a címed, hogy a jelszó-visszaállítás elérhessen.",
     "email_confirm_send": "Megerősítő link küldése",
     "email_confirm_sent": "Egy link ment a(z) {email} címre. Nyisd meg a cím megerősítéséhez.",
     "email_pending": "A(z) {email} akkor lesz a címed, amikor megnyitod a neki küldött linket.",
@@ -6432,6 +6433,8 @@
       "emergency_through_pbx": "Ezen az eszközön nincs tárcsázó, ezért a segélyhívás a NeoPBX-en keresztül megy.",
       "emergency_title": "Segélyhívás",
       "find_colleague": "Kolléga keresése",
+      "hand_over": "Átkapcsolás",
+      "hand_over_to": "{name} átkapcsolása: {target}",
       "hang_up": "Hívás bontása",
       "here_now": "Ez a hívás most itt van",
       "hold_answer": "Tartás és fogadás",
@@ -9497,7 +9500,7 @@
         "subject_ok": "A hívásokat újra rögzítjük"
       },
       "role_by_mapping": {
-        "lead": "A(z) {cause} csoportleképezése rendszerszerepkört adott egy fióknak egy bejelentkezéskor vagy címtárfuttatáskor.",
+        "lead": "A(z) {cause} csoportleképezése rendszerszerepkört adott egy fióknak egy bejelentkezéskor.",
         "not_you": "Ha erre nem számított, ellenőrizze a csoportleképezést a konzolon.",
         "subject": "Egy csoportleképezés rendszerszerepkört adott egy fióknak"
       },
@@ -11350,6 +11353,7 @@
     "tab_storage": "Tárhely",
     "tab_updates": "Frissítések",
     "updates": {
+      "asterisk_waits": "Hívások zajlottak, ezért az Asterisk az előző buildet tartja meg; az újat a következő frissítéssel kapja meg.",
       "available": "Elérhető a NeoPBX {version}.",
       "bad_signature": "Találtunk egy kiadást, de az aláírása nem stimmel. Semmi sem lesz telepítve.",
       "cancel": "Kérés visszavonása…",
@@ -11375,6 +11379,7 @@
       "go_back_failed": "A visszaállás nem sikerült.",
       "go_back_message": "A frissítőszolgáltatás visszaállítja a(z) {version} verziót, az adatbázissal együtt a legutóbbi frissítés előtti állapotban. Minden, ami azóta változott, elvész. A folyamatban lévő hívások véget érnek.",
       "go_back_title": "Vissza a NeoPBX {version} verzióra?",
+      "incomplete": "Az új szerver fut, de a frissítés egy későbbi lépése nem fejeződött be (Asterisk vagy a VM-lemezkép fájljai); hogy melyik, azt a frissítési szolgáltatás naplója mondja meg.",
       "install": "{version} telepítése…",
       "install_appliance_message": "A frissítőszolgáltatás ellenőrzi a kiadást, biztonsági mentést készít, telepíti és újraindítja a szervert. A folyamatban lévő hívások véget érnek. Ha az új verzió nem válaszol, a régi visszatér az adatbázisával együtt.",
       "install_confirm": "Telepítés és újraindítás",

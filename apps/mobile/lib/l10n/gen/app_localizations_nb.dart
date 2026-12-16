@@ -194,6 +194,14 @@ class AppLocalizationsNb extends AppLocalizations {
   String get callFindColleague => 'Finn en kollega';
 
   @override
+  String get callHandOver => 'Overlever';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return 'Overlever $name til $target';
+  }
+
+  @override
   String get callHangUp => 'Legg på';
 
   @override

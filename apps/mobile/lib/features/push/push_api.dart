@@ -83,11 +83,22 @@ class PushItem {
   bool get isTestCall => kind == 'incoming_call' && itemId == 'test' && state.startsWith('test_');
 }
 
+/// What the server answers a calling device's push registration.
+class PushRegistrationAnswer {
+  const PushRegistrationAnswer({required this.serverId, this.wakesFailing = false});
+
+  /// The relay's server id, empty while push is off or not registered yet.
+  final String serverId;
+
+  /// The last wake to this token did not go out (#903).
+  final bool wakesFailing;
+}
+
 /// The push routes of one phone system.
 abstract interface class PushServerApi {
   /// Saves [registration] for this install's calling device and answers the
-  /// relay's server id (empty while the relay is off or not registered yet).
-  Future<String> register({
+  /// relay's server id and whether wakes to it go out.
+  Future<PushRegistrationAnswer> register({
     required String deviceId,
     required String sipPassword,
     required PushRegistration registration,
@@ -132,7 +143,7 @@ class ServerPushApi implements PushServerApi {
   }
 
   @override
-  Future<String> register({
+  Future<PushRegistrationAnswer> register({
     required String deviceId,
     required String sipPassword,
     required PushRegistration registration,
@@ -143,7 +154,11 @@ class ServerPushApi implements PushServerApi {
       sipPassword,
       body: registration.toJson(),
     );
-    return data is Map<String, Object?> ? (data['server_id'] as String? ?? '') : '';
+    if (data is! Map<String, Object?>) return const PushRegistrationAnswer(serverId: '');
+    return PushRegistrationAnswer(
+      serverId: data['server_id'] as String? ?? '',
+      wakesFailing: data['wakes_failing'] == true,
+    );
   }
 
   @override

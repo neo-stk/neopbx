@@ -50,6 +50,7 @@
     "clock_24": "24 Stunden",
     "clock_auto": "Wie im Format",
     "description": "Dein Name, deine Sprache, dein Passwort, dein zweiter Faktor und deine Sitzungen.",
+    "email_confirm_for_reset": "Bestätige deine Adresse, damit dich das Zurücksetzen des Passworts erreichen kann.",
     "email_confirm_send": "Bestätigungslink senden",
     "email_confirm_sent": "Ein Link ging an {email}. Öffne ihn, um die Adresse zu bestätigen.",
     "email_pending": "{email} wird deine Adresse, wenn du den Link öffnest, der an sie ging.",
@@ -6432,6 +6433,8 @@
       "emergency_through_pbx": "Dieses Gerät hat keine eigene Telefon-App, daher geht der Notruf über NeoPBX.",
       "emergency_title": "Notruf",
       "find_colleague": "Kollegen suchen",
+      "hand_over": "Übergeben",
+      "hand_over_to": "{name} an {target} übergeben",
       "hang_up": "Auflegen",
       "here_now": "Dieser Anruf ist jetzt hier",
       "hold_answer": "Halten und annehmen",
@@ -9497,7 +9500,7 @@
         "subject_ok": "Gespräche werden wieder aufgezeichnet"
       },
       "role_by_mapping": {
-        "lead": "Die Gruppenzuordnung von {cause} hat einem Konto bei einer Anmeldung oder einem Verzeichnislauf eine Systemrolle gegeben.",
+        "lead": "Die Gruppenzuordnung von {cause} hat einem Konto bei einer Anmeldung eine Systemrolle gegeben.",
         "not_you": "Wenn du das nicht erwartet hast, prüfe die Gruppenzuordnung in der Konsole.",
         "subject": "Eine Gruppenzuordnung hat einem Konto eine Systemrolle gegeben"
       },
@@ -11350,6 +11353,7 @@
     "tab_storage": "Speicher",
     "tab_updates": "Updates",
     "updates": {
+      "asterisk_waits": "Es liefen Anrufe, deshalb behält Asterisk den Build davor; den neuen bekommt es mit dem nächsten Update.",
       "available": "NeoPBX {version} ist verfügbar.",
       "bad_signature": "Ein Release wurde gefunden, aber seine Signatur stimmt nicht. Es wird nichts installiert.",
       "cancel": "Anforderung zurücknehmen…",
@@ -11375,6 +11379,7 @@
       "go_back_failed": "Zurückholen hat nicht geklappt.",
       "go_back_message": "Der Update-Dienst holt {version} zurück, mit der Datenbank wie vor dem letzten Update. Alles, was seit diesem Update geändert wurde, geht verloren. Laufende Gespräche enden.",
       "go_back_title": "Zurück zu NeoPBX {version}?",
+      "incomplete": "Der neue Server läuft, aber ein späterer Schritt des Updates wurde nicht fertig (Asterisk oder die Dateien des VM-Images); welcher, steht im Log des Update-Dienstes.",
       "install": "{version} installieren…",
       "install_appliance_message": "Der Update-Dienst prüft das Release, legt eine Sicherung an, installiert es und startet den Server neu. Laufende Gespräche enden. Antwortet die neue Version nicht, kommt die alte mit ihrer Datenbank zurück.",
       "install_confirm": "Installieren und neu starten",

@@ -50,6 +50,7 @@
     "clock_24": "24 hours",
     "clock_auto": "As the formats say",
     "description": "Your name, language, password, second factor and sessions.",
+    "email_confirm_for_reset": "Confirm your address so a password reset can reach you.",
     "email_confirm_send": "Send a confirmation link",
     "email_confirm_sent": "A link went to {email}. Open it to confirm the address.",
     "email_pending": "{email} becomes your address when you open the link mailed to it.",
@@ -6432,6 +6433,8 @@
       "emergency_through_pbx": "This device has no phone dialer, so the emergency call goes through NeoPBX.",
       "emergency_title": "Emergency call",
       "find_colleague": "Find a colleague",
+      "hand_over": "Hand over",
+      "hand_over_to": "Hand {name} over to {target}",
       "hang_up": "Hang up",
       "here_now": "This call is here now",
       "hold_answer": "Hold and answer",
@@ -9497,7 +9500,7 @@
         "subject_ok": "Calls are recorded again"
       },
       "role_by_mapping": {
-        "lead": "The group mapping of {cause} gave an account a system role at a sign-in or a directory run.",
+        "lead": "The group mapping of {cause} gave an account a system role at a sign-in.",
         "not_you": "If you did not expect this, check the group mapping in the console.",
         "subject": "A group mapping gave an account a system role"
       },
@@ -11350,6 +11353,7 @@
     "tab_storage": "Storage",
     "tab_updates": "Updates",
     "updates": {
+      "asterisk_waits": "Calls were up, so Asterisk keeps the build before; it takes the new one with the next update.",
       "available": "NeoPBX {version} is available.",
       "bad_signature": "A release was found, but its signature does not check. Nothing will be installed.",
       "cancel": "Take back the request…",
@@ -11375,6 +11379,7 @@
       "go_back_failed": "Could not go back.",
       "go_back_message": "The update service puts {version} back, with the database as it was before the last update. Everything changed since that update is lost. Calls in progress end.",
       "go_back_title": "Go back to NeoPBX {version}?",
+      "incomplete": "The new server runs, but a later step of the update did not finish (Asterisk or the VM image's files); the update service's log says which.",
       "install": "Install {version}…",
       "install_appliance_message": "The update service checks the release, makes a backup, installs it and restarts the server. Calls in progress end. If the new version does not answer, the old one comes back with its database.",
       "install_confirm": "Install and restart",

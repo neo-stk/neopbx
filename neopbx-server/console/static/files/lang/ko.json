@@ -50,6 +50,7 @@
     "clock_24": "24시간제",
     "clock_auto": "형식에 따름",
     "description": "이름, 언어, 비밀번호, 2단계 인증, 세션.",
+    "email_confirm_for_reset": "비밀번호 재설정이 전달될 수 있도록 주소를 확인하세요.",
     "email_confirm_send": "확인 링크 보내기",
     "email_confirm_sent": "{email}(으)로 링크를 보냈습니다. 링크를 열어 주소를 확인하세요.",
     "email_pending": "{email}(으)로 보낸 링크를 열면 그 주소가 내 주소가 됩니다.",
@@ -6432,6 +6433,8 @@
       "emergency_through_pbx": "이 기기에는 전화 앱이 없어 긴급 전화가 NeoPBX를 통해 연결됩니다.",
       "emergency_title": "긴급 통화",
       "find_colleague": "동료 찾기",
+      "hand_over": "넘기기",
+      "hand_over_to": "{name}을(를) {target}에게 넘기기",
       "hang_up": "통화 종료",
       "here_now": "이 통화는 이제 여기 있습니다",
       "hold_answer": "보류하고 받기",
@@ -9497,7 +9500,7 @@
         "subject_ok": "통화가 다시 녹음됩니다"
       },
       "role_by_mapping": {
-        "lead": "{cause}의 그룹 매핑이 로그인 또는 디렉터리 실행 중에 계정에 시스템 역할을 주었습니다.",
+        "lead": "{cause}의 그룹 매핑이 로그인 중에 계정에 시스템 역할을 주었습니다.",
         "not_you": "예상하지 못한 일이라면 콘솔에서 그룹 매핑을 확인하세요.",
         "subject": "그룹 매핑이 계정에 시스템 역할을 주었습니다"
       },
@@ -11350,6 +11353,7 @@
     "tab_storage": "저장 공간",
     "tab_updates": "업데이트",
     "updates": {
+      "asterisk_waits": "통화가 진행 중이어서 Asterisk는 이전 빌드를 유지합니다. 새 빌드는 다음 업데이트 때 적용됩니다.",
       "available": "NeoPBX {version}을(를) 사용할 수 있습니다.",
       "bad_signature": "릴리스를 찾았지만 서명이 맞지 않습니다. 아무것도 설치하지 않습니다.",
       "cancel": "요청 취소…",
@@ -11375,6 +11379,7 @@
       "go_back_failed": "되돌리지 못했습니다.",
       "go_back_message": "업데이트 서비스가 {version}을(를) 마지막 업데이트 전 상태의 데이터베이스와 함께 되돌립니다. 그 업데이트 이후의 모든 변경은 사라집니다. 진행 중인 통화는 끝납니다.",
       "go_back_title": "NeoPBX {version}(으)로 되돌릴까요?",
+      "incomplete": "새 서버는 실행 중이지만 업데이트의 이후 단계가 끝나지 않았습니다(Asterisk 또는 VM 이미지 파일). 어느 단계인지는 업데이트 서비스 로그에 있습니다.",
       "install": "{version} 설치…",
       "install_appliance_message": "업데이트 서비스가 릴리스를 확인하고 백업을 만든 뒤 설치하고 서버를 다시 시작합니다. 진행 중인 통화는 끝납니다. 새 버전이 응답하지 않으면 이전 버전이 데이터베이스와 함께 돌아옵니다.",
       "install_confirm": "설치 후 다시 시작",

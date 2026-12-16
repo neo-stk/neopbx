@@ -1,6 +1,9 @@
 package console
 
 import (
+	"go/ast"
+	"go/token"
+	"go/types"
 	"regexp"
 	"slices"
 	"sort"
@@ -37,6 +40,8 @@ var (
 	proofTables = regexp.MustCompile("(?is)\\b(?:INSERT\\s+(?:OR\\s+\\w+\\s+)?INTO|UPDATE|DELETE\\s+FROM|REPLACE\\s+INTO)\\s+[\"`]?(server_config|oidc_providers|backup_targets|memberships|panel_access|role_permissions|custom_roles|passkeys|password_links|app_invitations)\\b")
 	// accountRows are a new account or one removed
 	accountRows = regexp.MustCompile("(?is)\\b(?:INSERT\\s+INTO|DELETE\\s+FROM)\\s+[\"`]?accounts\\b")
+	// confirmations are an address waiting for its holder's link
+	confirmations = regexp.MustCompile("(?is)\\bINSERT\\s+INTO\\s+[\"`]?email_confirmations\\b")
 	// endsSessions end an account's browser or app sign-ins
 	endsSessions = regexp.MustCompile("(?is)\\bDELETE\\s+FROM\\s+[\"`]?(sessions|app_sessions)\\b")
 	// accountUpdate is an UPDATE of accounts, with what it sets
@@ -75,6 +80,7 @@ var ownWrites = map[string]bool{
 	"accounts.password_changed_at": true, "accounts.second_factor": true, "accounts.totp_secret": true,
 	"accounts.totp_pending_secret": true, "accounts.recovery_codes": true, "accounts.app_auth_version": true,
 	"table passkeys": true, "sign-ins ended (sessions)": true, "sign-ins ended (app_sessions)": true,
+	"an address waiting for its link": true,
 }
 
 // stateWrites write state only, each with why.
@@ -99,6 +105,7 @@ var stateWrites = map[string]string{
 	"(*" + modulePath + "/backup.Service).CreateTarget":                  "a new target, which no standby restores from yet",
 	"(*" + modulePath + "/console/identity.Service).noteAuthTime":        "whether a provider's ID tokens carry auth_time",
 	modulePath + "/console/access.CreateCustomRole":                      "a new role, which no account holds yet",
+	modulePath + "/console/emailconfirm.Again":                           "the link again for the address the account has or waits for, set or asked for with proof",
 }
 
 // kindPackages are the packages that may name each server kind.
@@ -194,6 +201,32 @@ func TestEveryWriteOfASignInSettingDemandsAProof(t *testing.T) {
 		}
 	}
 
+	// A check counts only where its error stops the write: returned, or
+	// tested and returned on at once
+	all := map[string]bool{}
+	for c := range require {
+		all[c] = true
+	}
+	for _, h := range append(slices.Clone(proofHelpers), ownHelpers...) {
+		all[h] = true
+	}
+	for _, at := range g.droppedChecks(all, proofPkg) {
+		t.Errorf("a proof check whose error does not stop what follows (return it, or test it and return at once): %s", at)
+	}
+
+	// A proof lives in a request or a call, never in a package variable,
+	// where other code could take it up
+	for path, pkg := range g.pkgs {
+		if path == proofPkg {
+			continue
+		}
+		for _, name := range pkg.Scope().Names() {
+			if v, ok := pkg.Scope().Lookup(name).(*types.Var); ok && strings.TrimPrefix(v.Type().String(), "*") == proofPkg+".Proof" {
+				t.Errorf("%s.%s is a package variable that holds a proof", path, name)
+			}
+		}
+	}
+
 	// Who mints, who names a server kind, who uses the test proof
 	for fn, calls := range g.calls {
 		pkg := g.pkg[fn]
@@ -245,6 +278,9 @@ func proofWrites(texts []string) []string {
 		if accountRows.MatchString(s) {
 			out = append(out, "an account added or removed")
 		}
+		if confirmations.MatchString(s) {
+			out = append(out, "an address waiting for its link")
+		}
 		for _, m := range endsSessions.FindAllStringSubmatch(s, -1) {
 			out = append(out, "sign-ins ended ("+m[1]+")")
 		}
@@ -257,4 +293,111 @@ func proofWrites(texts []string) []string {
 		}
 	}
 	return out
+}
+
+// droppedChecks are the calls of the checkers whose error the calling
+// function lets go: not returned, and not tested with a return at once
+// (if err := check(); err != nil { return ... }, or err := check()
+// followed by that if).
+func (g *codeGraph) droppedChecks(checkers map[string]bool, skip string) []string {
+	var out []string
+	for path, files := range g.files {
+		if path == skip {
+			continue
+		}
+		info := g.infos[path]
+		isCheck := func(e ast.Expr) bool {
+			call, ok := ast.Unparen(e).(*ast.CallExpr)
+			if !ok {
+				return false
+			}
+			var id *ast.Ident
+			switch f := ast.Unparen(call.Fun).(type) {
+			case *ast.Ident:
+				id = f
+			case *ast.SelectorExpr:
+				id = f.Sel
+			}
+			fn, ok := info.Uses[id].(*types.Func)
+			return ok && checkers[fn.Origin().FullName()]
+		}
+		// returnsOn: the statement tests name != nil and returns in its body
+		returnsOn := func(st ast.Stmt, name string) bool {
+			is, ok := st.(*ast.IfStmt)
+			if !ok {
+				return false
+			}
+			b, ok := is.Cond.(*ast.BinaryExpr)
+			if !ok || b.Op != token.NEQ {
+				return false
+			}
+			x, ok := b.X.(*ast.Ident)
+			if !ok || x.Name != name {
+				return false
+			}
+			if y, ok := b.Y.(*ast.Ident); !ok || y.Name != "nil" {
+				return false
+			}
+			for _, s := range is.Body.List {
+				if _, ok := s.(*ast.ReturnStmt); ok {
+					return true
+				}
+			}
+			return false
+		}
+		for _, f := range files {
+			ok := map[ast.Expr]bool{}
+			ast.Inspect(f, func(n ast.Node) bool {
+				switch n := n.(type) {
+				case *ast.ReturnStmt:
+					for _, r := range n.Results {
+						if isCheck(r) {
+							ok[ast.Unparen(r)] = true
+						}
+					}
+				case *ast.IfStmt:
+					// if ... && check() == nil { write }
+					for _, c := range conjuncts(n.Cond) {
+						if b, isBin := c.(*ast.BinaryExpr); isBin && b.Op == token.EQL && isCheck(b.X) {
+							if y, isID := b.Y.(*ast.Ident); isID && y.Name == "nil" {
+								ok[ast.Unparen(b.X)] = true
+							}
+						}
+					}
+					if as, isAssign := n.Init.(*ast.AssignStmt); isAssign && len(as.Lhs) == 1 && len(as.Rhs) == 1 && isCheck(as.Rhs[0]) {
+						if id, isID := as.Lhs[0].(*ast.Ident); isID && returnsOn(n, id.Name) {
+							ok[ast.Unparen(as.Rhs[0])] = true
+						}
+					}
+				case *ast.BlockStmt:
+					for i, st := range n.List {
+						as, isAssign := st.(*ast.AssignStmt)
+						if !isAssign || len(as.Lhs) != 1 || len(as.Rhs) != 1 || !isCheck(as.Rhs[0]) || i+1 >= len(n.List) {
+							continue
+						}
+						if id, isID := as.Lhs[0].(*ast.Ident); isID && id.Name != "_" && returnsOn(n.List[i+1], id.Name) {
+							ok[ast.Unparen(as.Rhs[0])] = true
+						}
+					}
+				}
+				return true
+			})
+			ast.Inspect(f, func(n ast.Node) bool {
+				if call, isCall := n.(*ast.CallExpr); isCall && isCheck(call) && !ok[call] {
+					out = append(out, g.fset.Position(call.Pos()).String())
+				}
+				return true
+			})
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// conjuncts are the operands of a chain of &&.
+func conjuncts(e ast.Expr) []ast.Expr {
+	if b, ok := ast.Unparen(e).(*ast.BinaryExpr); ok && b.Op == token.LAND {
+		return append(conjuncts(b.X), conjuncts(b.Y)...)
+	}
+	return []ast.Expr{ast.Unparen(e)}
 }

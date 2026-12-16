@@ -19,7 +19,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="0.0.470"
+VERSION="0.0.482"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -1919,6 +1919,14 @@ update_server() {
 		"Look at the log: sudo bash $OPT/neopbx.sh logs server"
 }
 
+# note_update NOTE: tells the caller of an update what it did besides
+# succeeding, one word a line, in the file NEOPBX_UPDATE_NOTES names (the
+# VM image's update service, which shows it on the Updates page)
+note_update() {
+	[ -n "${NEOPBX_UPDATE_NOTES:-}" ] || return 0
+	echo "$1" >>"$NEOPBX_UPDATE_NOTES"
+}
+
 # update_asterisk: the new tarball when it changed and no call is up
 update_asterisk() {
 	local want have is_running=false calls=0 shown plan
@@ -1950,6 +1958,7 @@ update_asterisk() {
 			warn "Asterisk has a new build, but $calls call(s) are up, so the old one keeps running."
 		fi
 		say "  Update again once the calls are over, or end them now: neopbx.sh update --force"
+		note_update asterisk_waits
 		return
 		;;
 	esac

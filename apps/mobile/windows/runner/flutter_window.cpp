@@ -8,6 +8,7 @@
 #include "desktop_sound.h"
 #include "desktop_tray.h"
 #include "desktop_window.h"
+#include "fax_process.h"
 #include "install_key.h"
 #include "single_instance.h"
 
@@ -39,6 +40,7 @@ bool FlutterWindow::OnCreate() {
   RegisterDesktopTrayChannel(flutter_controller_->engine()->messenger(), GetHandle());
   RegisterDesktopShortcutsChannel(flutter_controller_->engine()->messenger(), GetHandle());
   RegisterDesktopHeadsetChannel(flutter_controller_->engine()->messenger(), GetHandle());
+  RegisterFaxProcessChannel(flutter_controller_->engine()->messenger(), GetHandle());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -60,6 +62,7 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   CloseDesktopFaxWindow();
+  StopFaxProcess();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -71,6 +74,9 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (auto handled = HandleFaxProcessMessage(hwnd, message, wparam, lparam)) {
+    return *handled;
+  }
   // A close that keeps the app in the tray never reaches the engine: it would
   // ask the app to quit, which lets the fax printer go, and then only hide
   // the window (#1978).

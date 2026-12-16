@@ -189,7 +189,11 @@
 	{#if status?.last_result}
 		<span class="stack">
 			<Status
-				tone={status.last_result.outcome === 'installed' ? 'good' : 'danger'}
+				tone={status.last_result.outcome !== 'installed'
+					? 'danger'
+					: status.last_result.reason
+						? 'warning'
+						: 'good'}
 				label={t(OUTCOME_KEY[status.last_result.outcome], {
 					from: status.last_result.from,
 					to: status.last_result.to
@@ -203,6 +207,10 @@
 						need: formatBytes(status.last_result.need_bytes)
 					})}
 				</span>
+			{:else if status.last_result.reason === 'incomplete'}
+				<span>{t('system.updates.incomplete')}</span>
+			{:else if status.last_result.reason === 'asterisk_waits'}
+				<span>{t('system.updates.asterisk_waits')}</span>
 			{/if}
 		</span>
 	{/if}

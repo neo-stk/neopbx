@@ -149,7 +149,7 @@ class FakeJsUA extends EventEmitter {
 
 vi.mock('jssip', () => ({ UA: FakeJsUA, WebSocketInterface: FakeSocket }));
 
-const { createJsSIPUA, hasRelay, pcConfig, setICEServers, setRelayOnly } =
+const { createJsSIPUA, hasRelay, pcConfig, setICEServers, setRelayOnly, withConnectionAddress } =
 	await import('#lib/softphone/jssip.ts');
 
 const config = {
@@ -317,6 +317,46 @@ describe('the JsSIP adapter', () => {
 			{ by: 'local', status: 0, cause: 'terminated' },
 			{ by: 'system', status: 0, cause: 'request_timeout' }
 		]);
+	});
+
+	test('an offer with only mDNS candidates gets a connection address, so Asterisk does not hear a hold (#930)', () => {
+		const mdns = [
+			'v=0',
+			'o=mozilla...THIS_IS_SDPARTA-99.0 1 0 IN IP4 0.0.0.0',
+			's=-',
+			't=0 0',
+			'm=audio 9 UDP/TLS/RTP/SAVPF 109 0',
+			'c=IN IP4 0.0.0.0',
+			'a=candidate:0 1 UDP 2122187007 0d9e4f2c-1b7a-4c1e-9d3e-1f2a3b4c5d6e.local 51234 typ host',
+			'a=sendrecv',
+			''
+		].join('\r\n');
+		const out = withConnectionAddress(mdns);
+		expect(out).toContain('c=IN IP4 127.0.0.1\r\n');
+		expect(out).not.toMatch(/^c=IN IP4 0\.0\.0\.0/m);
+		// The origin line and the direction stay as they were
+		expect(out).toContain('o=mozilla...THIS_IS_SDPARTA-99.0 1 0 IN IP4 0.0.0.0');
+		expect(out).toContain('a=sendrecv');
+		// A real candidate's address is the better one
+		const withSrflx = mdns.replace(
+			'a=sendrecv',
+			'a=candidate:1 1 UDP 1685987327 203.0.113.7 51234 typ srflx raddr 0.0.0.0 rport 0\r\na=sendrecv'
+		);
+		expect(withConnectionAddress(withSrflx)).toContain('c=IN IP4 203.0.113.7\r\n');
+		// An offer with a real address is left alone
+		const chrome = mdns.replace('c=IN IP4 0.0.0.0', 'c=IN IP4 192.0.2.10');
+		expect(withConnectionAddress(chrome)).toBe(chrome);
+
+		// Applied to our SDP only, offers and answers alike
+		const ua = createJsSIPUA(config);
+		const s = ua.call('202', {} as MediaStream);
+		const rtc = (s as unknown as { rtc: FakeRTC }).rtc;
+		const local = { originator: 'local', type: 'offer', sdp: mdns };
+		const remote = { originator: 'remote', type: 'answer', sdp: mdns };
+		rtc.emit('sdp', local);
+		rtc.emit('sdp', remote);
+		expect(local.sdp).toContain('c=IN IP4 127.0.0.1');
+		expect(remote.sdp).toBe(mdns);
 	});
 
 	test('says whether a 183 brought early media, and passes the far end holding', () => {

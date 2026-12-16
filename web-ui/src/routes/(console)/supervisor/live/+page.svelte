@@ -469,14 +469,14 @@
 	function agentSupervisedCallId(a: SupervisorLiveAgent): string | null {
 		if (!board || board.sections.calls) return null;
 		const ownId = board.own_extension?.extension_id ?? '';
-		if (!ownId || a.extension_id === ownId) return null;
-		for (const q of board.queues) {
-			if (!q.may_listen) continue;
-			if (queueFilter !== 'all' && q.id !== queueFilter) continue;
-			const ma = q.agents.find((x) => x.extension_id === a.extension_id && !!x.call_id);
-			if (ma?.call_id) return ma.call_id;
-		}
-		return null;
+		if (!ownId || a.extension_id === ownId || !a.call_id) return null;
+		const listens = board.queues.some(
+			(q) =>
+				q.may_listen &&
+				(queueFilter === 'all' || q.id === queueFilter) &&
+				a.queues.some((m) => m.queue_id === q.id)
+		);
+		return listens ? a.call_id : null;
 	}
 
 	/* ── Actions ── */

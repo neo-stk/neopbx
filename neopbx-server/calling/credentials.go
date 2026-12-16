@@ -133,12 +133,14 @@ func (s *Store) IssueWebCredential(ctx context.Context, accountID int64, client 
 		if !d.Enabled || d.Transport != string(astconf.TransportWS) {
 			return ErrWebDeviceDisabled
 		}
+		// A new web device gets the account's favourites as its keys; one
+		// the web caller made before clients had ids keeps the keys it has
 		if created && d.Kind == DeviceWeb {
 			if _, err := tx.Exec(ctx, `INSERT INTO device_keys (device_id, position, kind, label, extension_id, value, line)
 				SELECT ?, position, 'blf', label, extension_id, '', 1
 				FROM account_favourites
-				WHERE account_id = ?
-				ORDER BY position`, d.ID, accountID); err != nil {
+				WHERE account_id = ? AND NOT EXISTS (SELECT 1 FROM device_keys WHERE device_id = ?)
+				ORDER BY position`, d.ID, accountID, d.ID); err != nil {
 				return err
 			}
 		}

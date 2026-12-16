@@ -1,7 +1,7 @@
 package users
 
 import (
-	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/http"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -126,7 +126,9 @@ func (h *handlers) confirmEmails(w http.ResponseWriter, r *http.Request) {
 				skip(skipElsewhere)
 				continue
 			}
-			if err := authn.SetEmail(ctx, tx, signinsettings.ProofOf(r), id, a.Email, true, now); err != nil {
+			// The route is not declared and skips accounts with a system
+			// role: it holds no proof, and needs none for the others
+			if err := authn.SetEmail(ctx, tx, signinproof.Proof{}, id, a.Email, true, now); err != nil {
 				return err
 			}
 			if err := auditAccount(r, tx, id, auditlog.Entry{Action: "account.updated", TargetType: "account",

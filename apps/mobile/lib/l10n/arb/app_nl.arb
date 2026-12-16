@@ -56,6 +56,8 @@
   "callFaxPage": "Pagina {page}",
   "callFaxTaken": "De fax gaat naar je faxbox.",
   "callFindColleague": "Collega zoeken",
+  "callHandOver": "Overdragen",
+  "callHandOverTo": "{name} overdragen aan {target}",
   "callHangUp": "Ophangen",
   "callHereNow": "Dit gesprek is nu hier",
   "callHoldAnswer": "In de wacht zetten en opnemen",

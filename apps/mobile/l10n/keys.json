@@ -55,6 +55,8 @@
   "callFaxPage": "caller.call.fax_page",
   "callFaxTaken": "caller.call.fax_taken",
   "callFindColleague": "mobile.call.find_colleague",
+  "callHandOver": "mobile.call.hand_over",
+  "callHandOverTo": "mobile.call.hand_over_to",
   "callHangUp": "mobile.call.hang_up",
   "callHereNow": "mobile.call.here_now",
   "callHoldAnswer": "mobile.call.hold_answer",

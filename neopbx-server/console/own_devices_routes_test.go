@@ -115,6 +115,10 @@ func TestOwnDevicesRoutes(t *testing.T) {
 		if len(ringing) != 1 || len(ringing[0].(map[string]any)["ringing_device_ids"].([]any)) != 3 {
 			t.Fatalf("ringing %v", ringing)
 		}
+		// Called straight at the extension: no line to name
+		if c, ok := ringing[0].(map[string]any)["called"]; !ok || c != nil {
+			t.Errorf("a call to the extension itself names a line: %v", ringing[0])
+		}
 		phones[desk].Answer()
 		var call map[string]any
 		waitFor(t, func() bool {

@@ -50,6 +50,7 @@
     "clock_24": "24 timer",
     "clock_auto": "Som formatene sier",
     "description": "Navnet ditt, språk, passord, annen faktor og økter.",
+    "email_confirm_for_reset": "Bekreft adressen din, så en tilbakestilling av passordet kan nå deg.",
     "email_confirm_send": "Send en bekreftelseslenke",
     "email_confirm_sent": "En lenke gikk til {email}. Åpne den for å bekrefte adressen.",
     "email_pending": "{email} blir adressen din når du åpner lenken som ble sendt til den.",
@@ -6432,6 +6433,8 @@
       "emergency_through_pbx": "Denne enheten har ingen ringeapp, så nødanropet går gjennom NeoPBX.",
       "emergency_title": "Nødanrop",
       "find_colleague": "Finn en kollega",
+      "hand_over": "Overlever",
+      "hand_over_to": "Overlever {name} til {target}",
       "hang_up": "Legg på",
       "here_now": "Dette anropet er her nå",
       "hold_answer": "Parker og svar",
@@ -9497,7 +9500,7 @@
         "subject_ok": "Samtaler tas opp igjen"
       },
       "role_by_mapping": {
-        "lead": "Gruppetilordningen i {cause} ga en konto en systemrolle ved en pålogging eller en kjøring av katalogen.",
+        "lead": "Gruppetilordningen i {cause} ga en konto en systemrolle ved en pålogging.",
         "not_you": "Hvis du ikke ventet dette, sjekk gruppetilordningen i konsollen.",
         "subject": "En gruppetilordning ga en konto en systemrolle"
       },
@@ -11350,6 +11353,7 @@
     "tab_storage": "Lagring",
     "tab_updates": "Oppdateringer",
     "updates": {
+      "asterisk_waits": "Det var samtaler i gang, så Asterisk beholder bygget fra før; det nye kommer med neste oppdatering.",
       "available": "NeoPBX {version} er tilgjengelig.",
       "bad_signature": "En utgivelse ble funnet, men signaturen stemmer ikke. Ingenting blir installert.",
       "cancel": "Trekk tilbake forespørselen…",
@@ -11375,6 +11379,7 @@
       "go_back_failed": "Kunne ikke gå tilbake.",
       "go_back_message": "Oppdateringstjenesten setter tilbake {version}, med databasen slik den var før siste oppdatering. Alt som er endret siden den oppdateringen, går tapt. Pågående samtaler avsluttes.",
       "go_back_title": "Gå tilbake til NeoPBX {version}?",
+      "incomplete": "Den nye serveren kjører, men et senere trinn i oppdateringen ble ikke ferdig (Asterisk eller VM-bildets filer); oppdateringstjenestens logg sier hvilket.",
       "install": "Installer {version}…",
       "install_appliance_message": "Oppdateringstjenesten sjekker utgivelsen, tar en sikkerhetskopi, installerer den og starter serveren på nytt. Pågående samtaler avsluttes. Svarer ikke den nye versjonen, kommer den gamle tilbake med databasen sin.",
       "install_confirm": "Installer og start på nytt",
