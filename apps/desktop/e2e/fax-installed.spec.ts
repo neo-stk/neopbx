@@ -1258,7 +1258,15 @@ test("both of the printer's names taken by other printers: said as such, through
 		for (const [i, name] of taken.entries()) expect(printers()).toContain(`${name} | ${path.join(folder, `${i}.pdf`)}`);
 	} finally {
 		ps(taken.map((name) => `Remove-Printer -Name '${name}' -ErrorAction SilentlyContinue`).join('\n'));
-		ps(`Get-PrinterPort | Where-Object { $_.Name -like '${folder}*' } | Remove-PrinterPort -ErrorAction SilentlyContinue`);
+		// The spooler lets go of a port a moment after its printer: tried for a few seconds, and a port left
+		// behind fails nothing (it names a folder that goes next)
+		ps(
+			[
+				`foreach ($p in @(Get-PrinterPort | Where-Object { $_.Name -like '${folder}*' })) {`,
+				'  for ($i = 0; $i -lt 20; $i++) { try { Remove-PrinterPort -Name $p.Name -ErrorAction Stop; break } catch { Start-Sleep -Milliseconds 500 } }',
+				'}'
+			].join('\n')
+		);
 		fs.rmSync(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
 		fake.state.signedIn = true;
 		await reloadSystem();
