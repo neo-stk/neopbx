@@ -1327,7 +1327,7 @@ Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/updates.md
 Type=oneshot
 Environment=NEOPBX_ENV_FILE=$ENV_FILE
 Environment=NEOPBX_INSTALL_KIND=native
-ExecStart=$OPT/bin/neopbx-server update install --request --systemd-unit $SERVER_UNIT
+ExecStart=$OPT/bin/neopbx-server update install --request --systemd-unit $SERVER_UNIT --sip-keeper-unit $KEEPER_UNIT
 TimeoutStartSec=20min
 EOF
 }

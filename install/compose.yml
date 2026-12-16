@@ -23,7 +23,7 @@ name: neopbx
 
 services:
   server:
-    image: ${SERVER_IMAGE:-ghcr.io/neodeskapp/neopbx}:${SERVER_TAG:-0.0.533}
+    image: &server-image ${SERVER_IMAGE:-ghcr.io/neodeskapp/neopbx}:${SERVER_TAG:-0.0.533}
     container_name: neopbx-server
     network_mode: host
     restart: unless-stopped
@@ -39,6 +39,9 @@ services:
       # The firewall helper's socket, where neopbx-docker.sh --sip-firewall
       # runs the helper (compose.sip-firewall.yml); empty otherwise
       - sip-firewall:/run/neopbx-sip-firewall:ro
+      # The SIP keeper's socket (#2016): the server hands the web caller's
+      # calls to it, so they stay up while the server restarts
+      - sip-keeper:/run/neopbx-sip-keeper
     # The entrypoint starts as root only to give the folders above their
     # owner and mode (CHOWN, FOWNER, FSETID for the setgid bit), then runs
     # the server as neopbx (SETUID, SETGID) with one capability left:
@@ -64,6 +67,32 @@ services:
       options:
         max-size: 10m
         max-file: "5"
+
+
+  # The SIP keeper (#2016): the server's image, as the server's user, holds
+  # Asterisk's side of the web caller's calls while the server restarts or
+  # is updated. neopbx-docker.sh update recreates it only while it holds no
+  # call; its tag moves with the server's.
+  sip-keeper:
+    image: *server-image
+    container_name: neopbx-sip-keeper
+    command: [neopbx-server, sip-keeper]
+    user: "5061:5061"
+    network_mode: host
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - sip-keeper:/run/neopbx-sip-keeper
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    # The image's health check asks the server, which this is not
+    healthcheck:
+      disable: true
+    stop_grace_period: 10s
+    logging: *logging
 
   asterisk:
     image: ${ASTERISK_IMAGE:-ghcr.io/neodeskapp/neopbx-asterisk}:${ASTERISK_TAG:-24.0.0-4b9ae9a1162c}
@@ -184,6 +213,13 @@ services:
     logging: *logging
 
 volumes:
+  # The SIP keeper's socket folder: in memory, the server's user alone
+  sip-keeper:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: uid=5061,gid=5061,mode=0700,size=1m
   # The control socket's folder: in memory, emptied at each boot, shared by
   # both containers
   asterisk-run:

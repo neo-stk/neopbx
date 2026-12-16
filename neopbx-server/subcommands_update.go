@@ -92,6 +92,7 @@ func runUpdateInstall(ctx context.Context, cfg *config.Config, src updater.Sourc
 	fs.SetOutput(stderr)
 	fromRequest := fs.Bool("request", false, "install the version the console asked for, if it asked")
 	unit := fs.String("systemd-unit", "", "restart this unit and wait for the new version")
+	keeper := fs.String("sip-keeper-unit", "", "after an install, restart the SIP keeper's unit too once it holds no call")
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
 	}
@@ -128,9 +129,13 @@ func runUpdateInstall(ctx context.Context, cfg *config.Config, src updater.Sourc
 		}
 		a.Running = func(ctx context.Context) string { return runningVersion(ctx, cfg) }
 	}
-	if _, err := a.Run(ctx, cfg.UpdateChannel, want); err != nil {
+	res, err := a.Run(ctx, cfg.UpdateChannel, want)
+	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed
+	}
+	if *keeper != "" && res.Outcome == updater.OutcomeInstalled {
+		keeperRenewal{Unit: *keeper, Binary: exe, Logf: a.Logf}.Do(ctx)
 	}
 	return exitOK
 }

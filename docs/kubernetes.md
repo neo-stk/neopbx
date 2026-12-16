@@ -178,7 +178,8 @@ kubectl -n neopbx get pod neopbx-0 -w
 ```
 
 The kubelet restarts the server container in place. The console is briefly unavailable and
-the server reconnects to Asterisk after it starts. Check `GET /api/health` for
+the server reconnects to Asterisk after it starts. The chart runs no SIP keeper, so the web
+caller's calls end at a server restart ([web-caller.md](web-caller.md#across-a-server-restart-the-sip-keeper)). Check `GET /api/health` for
 `"asterisk":"connected"` and check the Asterisk start time in the console. The live Pod
 can change its container image. Environment, mounts and other Pod settings take effect
 only when the Pod is replaced. A server release that changes the Asterisk startup

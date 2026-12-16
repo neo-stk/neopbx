@@ -67,11 +67,13 @@ puts `.prev` back and ends with status 3 again, so the old version runs.
 
 **Native.** The server cannot and must not write `/opt/neopbx/bin` (the unit has
 `ProtectSystem=strict`). The root unit runs the installed binary:
-`neopbx-server update install --request --systemd-unit neopbx-server.service`. It takes the
+`neopbx-server update install --request --systemd-unit neopbx-server.service --sip-keeper-unit neopbx-sip-keeper.service`. It takes the
 request once, downloads and checks the release itself next to the binary (it never trusts files
 the server wrote, and never lets the server's account reach the download between its check and
 the swap), swaps the binary the same way, restarts the unit and waits two minutes for `/api/health` to name
-the new version. When it does not, it puts the old binary back and restarts again. A request for
+the new version. When it does not, it puts the old binary back and restarts again. After an
+install it restarts the SIP keeper's unit too, only while the keeper holds no web caller call; it
+waits up to a minute for that, and otherwise the keeper keeps the binary before until the next update. A request for
 a version that is not newer is refused. The request must be a regular file in the updates
 folder. Neither the file nor that folder can be a symbolic link.
 

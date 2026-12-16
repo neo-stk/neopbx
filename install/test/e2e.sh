@@ -26,6 +26,7 @@ logs=$work/logs
 mkdir -p "$logs"
 SERVER=neopbx-server
 ASTERISK=neopbx-asterisk
+KEEPER=neopbx-sip-keeper
 BASE=http://127.0.0.1:3376
 
 step() { printf '\n=== %s\n' "$*"; }
@@ -102,6 +103,26 @@ failsafe_loaded() {
 # mode PATH: owner:group and mode as stat prints them
 mode() { stat -c '%u:%g %a' "$1"; }
 
+# hold_keeper: one connection of the SIP keeper held, as for a web caller's
+# call, until release_keeper. The holder enters the keeper's volume as root
+# and connects as the server's user.
+hold_keeper() {
+	local folder
+	folder=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/run/neopbx-sip-keeper"}}{{.Source}}{{end}}{{end}}' "$KEEPER")
+	python3 "$here/keeper-hold.py" "$folder/sock" 5061 >"$work/hold.out" 2>&1 &
+	holder=$!
+	for _ in $(seq 1 15); do
+		grep -qx held "$work/hold.out" && return
+		sleep 1
+	done
+	fail "the SIP keeper took no connection: $(cat "$work/hold.out")"
+}
+release_keeper() {
+	kill "$holder"
+	wait "$holder" 2>/dev/null || true
+}
+keeper_held() { docker exec "$KEEPER" neopbx-server sip-keeper status; }
+
 # rebuilt IMAGE OUT: the image with one more label, under the same name, saved to OUT
 rebuilt() {
 	printf 'FROM %s\nLABEL io.neopbx.test.rebuilt="%s"\n' "$1" "$(date +%s%N)" |
@@ -119,6 +140,12 @@ pass "both containers are healthy"
 [ "$(restarts $SERVER)" = 0 ] || fail "the server restarted $(restarts $SERVER) times on the first start"
 grep -q 'asterisk.conf is missing' <<<"$(docker logs "$ASTERISK" 2>&1)" && fail "Asterisk started before its configuration existed"
 pass "first start without restarts"
+[ "$(docker inspect -f '{{.State.Running}}' $KEEPER)" = true ] || fail "the SIP keeper does not run after the install"
+[ "$(docker inspect -f '{{.Config.Image}}' $KEEPER)" = "$(docker inspect -f '{{.Config.Image}}' $SERVER)" ] ||
+	fail "the SIP keeper does not run the server's image"
+[ "$(docker inspect -f '{{.Config.User}}' $KEEPER)" = 5061:5061 ] || fail "the SIP keeper does not run as the server's user"
+[ "$(keeper_held)" = 0 ] || fail "the SIP keeper does not say it holds 0 connections: $(keeper_held 2>&1)"
+pass "the SIP keeper runs the server's image as its user and holds nothing"
 
 wait_for "the server's link to Asterisk" 60 connected
 pass "GET /api/health says asterisk connected"
@@ -199,15 +226,24 @@ keep_logs
 server_before=$(cid $SERVER)
 asterisk_before=$(cid $ASTERISK)
 asterisk_started=$(started $ASTERISK)
+keeper_before=$(cid $KEEPER)
+keeper_pid=$(docker inspect -f '{{.State.Pid}}' $KEEPER)
 mkdir -p "$work/update1"
 rebuilt "$(docker inspect -f '{{.Config.Image}}' $SERVER)" "$work/update1/server.tar"
-bash "$manager" update --images-from "$work/update1" 2>&1 | tee "$work/update1.out"
+hold_keeper
+KEEPER_WAIT=4 bash "$manager" update --images-from "$work/update1" 2>&1 | tee "$work/update1.out"
 [ "$(cid $SERVER)" != "$server_before" ] || fail "the server was not recreated with its new image"
 [ "$(cid $ASTERISK)" = "$asterisk_before" ] || fail "Asterisk was recreated although its image did not change"
 [ "$(started $ASTERISK)" = "$asterisk_started" ] || fail "Asterisk was restarted by the server's update"
 grep -q "Asterisk's image is unchanged" "$work/update1.out" || fail "the update does not say Asterisk stays"
 wait_for "the link after the server's update" 60 connected
 pass "the server runs its new image, Asterisk ran on"
+[ "$(cid $KEEPER)" = "$keeper_before" ] || fail "the SIP keeper was recreated while it held a connection"
+[ "$(docker inspect -f '{{.State.Pid}}' $KEEPER)" = "$keeper_pid" ] || fail "the SIP keeper was restarted while it held a connection"
+[ "$(keeper_held)" = 1 ] || fail "the SIP keeper lost the connection it held over the server's update"
+grep -q "The SIP keeper holds 1 web caller call" "$work/update1.out" || fail "the update does not say the SIP keeper stays"
+release_keeper
+pass "the SIP keeper with a call ran on through the server's update, with the same process"
 # The server's start gave the folder Asterisk's group back and had Asterisk
 # load the music again
 [ "$(mode "$music")" = "5061:5060 2750" ] || fail "the music folder after the start is $(mode "$music")"
@@ -224,6 +260,12 @@ bash "$manager" update --images-from "$work/update2" 2>&1 | tee "$work/update2.o
 [ "$(health $ASTERISK)" = healthy ] || fail "Asterisk is not healthy after its update"
 wait_for "the link after Asterisk's update" 60 connected
 pass "Asterisk runs its new image and the server is connected again"
+# The connection dropped above waited for its browser for 30 s; this update
+# waited for that and then gave the keeper the server's new image
+[ "$(cid $KEEPER)" != "$keeper_before" ] || fail "the SIP keeper still runs the old image once it holds nothing"
+[ "$(docker inspect -f '{{.Image}}' $KEEPER)" = "$(docker inspect -f '{{.Image}}' $SERVER)" ] ||
+	fail "the SIP keeper does not run the server's new image"
+pass "the SIP keeper takes the server's new image once it holds nothing"
 
 step "stop the server only: Asterisk keeps running with the failsafe"
 keep_logs
@@ -318,6 +360,8 @@ server_image=$(docker inspect -f '{{.Config.Image}}' $SERVER)
 bash "$manager" uninstall --yes
 docker inspect $SERVER >/dev/null 2>&1 && fail "the server container is still there"
 docker inspect $ASTERISK >/dev/null 2>&1 && fail "the Asterisk container is still there"
+docker inspect $KEEPER >/dev/null 2>&1 && fail "the SIP keeper's container is still there"
+grep -q 'sip-keeper$' <<<"$(docker volume ls -q)" && fail "the SIP keeper's volume is still there"
 docker inspect $HELPER >/dev/null 2>&1 && fail "the firewall helper's container is still there"
 docker run --rm --network host --cap-drop ALL --cap-add NET_ADMIN --entrypoint nft "$server_image" \
 	list table inet "$FW_TABLE" >/dev/null 2>&1 && fail "the uninstall left the table inet $FW_TABLE"

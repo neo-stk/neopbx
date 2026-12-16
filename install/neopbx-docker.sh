@@ -28,6 +28,10 @@ ASTERISK_ID=5060
 SERVER_ID=5061
 SERVER_CONTAINER=neopbx-server
 ASTERISK_CONTAINER=neopbx-asterisk
+# The SIP keeper (#2016) holds the web caller's calls while the server
+# restarts; an update waits this long for it to hold none
+KEEPER_CONTAINER=neopbx-sip-keeper
+KEEPER_WAIT=${KEEPER_WAIT:-60}
 FIRST_PASSWORD_FILE=first-owner-password
 # The real-network smoke test (docs/real-network-test.md), off until
 # realnet-timer on. Tests point UNIT_DIR at a scratch folder.
@@ -910,6 +914,47 @@ wait_link() {
 	warn "The server is not connected to Asterisk yet: ${health:-no answer}"
 }
 
+# keeper_held: how many web caller connections the SIP keeper holds. It
+# fails when the keeper does not say: callers must then assume some.
+keeper_held() {
+	local n
+	n=$(compose exec -T sip-keeper neopbx-server sip-keeper status 2>/dev/null | tr -d '[:space:]') || return 1
+	[[ "$n" =~ ^[0-9]+$ ]] || return 1
+	echo "$n"
+}
+
+# renew_keeper: after the server's update the SIP keeper takes the new image
+# only while it holds no web caller call, since recreating it ends them. It
+# waits up to KEEPER_WAIT seconds for them to end; otherwise the old keeper
+# keeps running and the next update tries again.
+renew_keeper() {
+	local want have held i
+	if ! running "$KEEPER_CONTAINER"; then
+		step "Starting the SIP keeper"
+		compose up -d --no-deps sip-keeper
+		return
+	fi
+	held=$(keeper_held) || held=unknown
+	want=$(docker image inspect -f '{{.Id}}' "$(image_of sip-keeper)" 2>/dev/null || true)
+	have=$(docker inspect -f '{{.Image}}' "$KEEPER_CONTAINER" 2>/dev/null || true)
+	if [ "$held" != 0 ] && [ -n "$want" ] && [ "$want" = "$have" ]; then
+		ok "The SIP keeper's image is unchanged; it keeps running"
+		return
+	fi
+	i=0
+	while [ "$held" != 0 ] && [ "$i" -lt "$KEEPER_WAIT" ]; do
+		sleep 2
+		i=$((i + 2))
+		held=$(keeper_held) || held=unknown
+	done
+	if [ "$held" = 0 ]; then
+		step "Updating the SIP keeper"
+		compose up -d --no-deps sip-keeper
+	else
+		warn "The SIP keeper holds $held web caller call(s), so it keeps running the old image; the next update replaces it."
+	fi
+}
+
 # asterisk_plan WANT HAVE RUNNING CALLS FORCE: what an update does with
 # Asterisk, from the image compose names (WANT), the one the container runs
 # (HAVE), whether it runs, the calls it has up and --force: start (it does
@@ -988,6 +1033,7 @@ cmd_update() {
 	esac
 	wait_healthy "$ASTERISK_CONTAINER"
 	wait_link
+	renew_keeper
 	warn_setup_open
 	ok "Updated. Console: $(console_url)"
 }
@@ -1004,6 +1050,11 @@ cmd_status() {
 	say "Health:   $(api /api/health 2>/dev/null || echo 'no answer')"
 	if running "$ASTERISK_CONTAINER"; then
 		say "Calls:    $(active_calls || echo unknown) up"
+	fi
+	if running "$KEEPER_CONTAINER"; then
+		say "Keeper:   running, $(keeper_held || echo unknown) web caller call(s) held"
+	else
+		say "Keeper:   $(health_of "$KEEPER_CONTAINER")"
 	fi
 	say "Console:  $(console_url)"
 	warn_setup_open
@@ -1086,7 +1137,7 @@ cmd_uninstall() {
 		compose down --volumes --remove-orphans
 		[ -f "$DIR/$FIREWALL_FILE" ] && remove_firewall_table
 	else
-		docker rm -f "$SERVER_CONTAINER" "$ASTERISK_CONTAINER" "$FIREWALL_CONTAINER" >/dev/null 2>&1 || true
+		docker rm -f "$SERVER_CONTAINER" "$ASTERISK_CONTAINER" "$KEEPER_CONTAINER" "$FIREWALL_CONTAINER" >/dev/null 2>&1 || true
 	fi
 	rm -f "$DIR/compose.yml" "$DIR/compose.yml.prev" "$DIR/neopbx-docker.sh" "$DIR/$FIREWALL_FILE"
 	if [ "$PURGE" = true ]; then
