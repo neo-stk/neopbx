@@ -39054,6 +39054,19 @@
                   "device_credential": {
                     "type": "string",
                     "writeOnly": true
+                  },
+                  "alerts_off": {
+                    "type": "array",
+                    "description": "The alert wakes the app's notification settings turned off, each named once. The server sends none of them to this device and keeps no pending item for them. Left out, every alert is on.",
+                    "maxItems": 3,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "message",
+                        "voicemail",
+                        "fax"
+                      ]
+                    }
                   }
                 }
               }
@@ -77289,11 +77302,12 @@
               "directory_accounts_unchecked",
               "rtp_blocked_port",
               "rtp_too_small",
+              "music_unreadable",
               "call_flow_messages_capped",
               "dial_code_emergency",
-              "site_emergency_line",
               "number_emergency",
-              "phone_config_not_loaded"
+              "phone_config_not_loaded",
+              "site_emergency_line"
             ]
           },
           "severity": {

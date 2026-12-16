@@ -34,9 +34,6 @@ const failsafeVar = "NPBX_FAILSAFE_EXTEN"
 const (
 	lineRestVar = "NPBX_LINE_REST"
 	lineNextVar = "NPBX_LINE_NEXT"
-	// lineCodeVar is set once a code that hides or shows the number was
-	// taken off: the failsafe takes one, as the engine does.
-	lineCodeVar = "NPBX_LINE_CODE"
 	// passVar is the failsafe's pass with more than one country in use
 	// (P156a): "own" reads the device's own country first, "all" every
 	// country; origVar keeps the clean dialled string for the pass over
@@ -224,7 +221,10 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 	}
 	if emergency {
 		for _, n := range numbers {
-			form(n, "${EXTEN}")
+			// The number itself, never ${EXTEN}: Asterisk skips a hyphen
+			// while it matches ("11-2" is this extension), and EXTEN keeps
+			// it (P158a)
+			form(n, n)
 		}
 		// The other forms people dial (an outside-line 0 before 112) go
 		// out as the number itself.
@@ -237,7 +237,7 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 	// with tones after it ("112,1") or a phone's send key ("112#") matches
 	// nothing above: it is tried once more as the engine reads it
 	// (numbering.EmergencyKey). The number ends at the first x, which
-	// stands for a comma, colon or x; Asterisk has dropped URI parameters
+	// stands for a comma, colon, x, p, w or "ext"; Asterisk has dropped URI parameters
 	// after a semicolon (ignore_uri_user_options). What is left must be
 	// digits and separators, or the call is refused, as the engine refuses
 	// it ("11a2"). The separators are dropped, then the # after the last
@@ -248,6 +248,11 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 	digits := filterChars(numbering.EmergencyDigits)
 	w.dialplan(fmt.Sprintf("exten => %s,1,Set(%s=%s)", anyNumber, failsafeVar, safeExten))
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${%s})", dialledVar, failsafeVar))
+	// A p or w (a phone's pause and wait) and the word "ext" end the
+	// number too (P158): in small letters, "ext" and both become an x.
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${TOLOWER(${%s})})", dialledVar, dialledVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${STRREPLACE(%s,ext,x)})", dialledVar, dialledVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${REPLACE(%s,pw,x)})", dialledVar, dialledVar))
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${SHIFT(%s,x)})", dialledVar, dialledVar))
 	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${FILTER(%s,${%s})})} != ${LEN(${%s})}]?refuse)",
 		digits+filterChars(numbering.EmergencySeparators), dialledVar, dialledVar))
@@ -256,9 +261,21 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 	// them is the send key too ("112##"), as the engine reads it.
 	w.dialplan(fmt.Sprintf(` same => n(send),Set(%s=${%s:0:$[${LEN(${%s})} - ${REGEX("[0-9]#+$" ${%s})}]})`, dialledVar, dialledVar, dialledVar, dialledVar))
 	w.dialplan(fmt.Sprintf(` same => n,GotoIf($[${REGEX("[0-9]#+$" ${%s})}]?send)`, dialledVar))
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${%s})} = 0]?refuse)", dialledVar))
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${%s})} != ${LEN(${%s})}]?%s,${%s},1)", dialledVar, failsafeVar, FailsafeDeviceContext, dialledVar))
+	// Any number of codes that hide or show the number may come before an
+	// emergency number (P158): one is taken off and the rest read again.
+	// With outside lines the lines are read first (P158a) and only inside
+	// a line's rest are codes taken off here; the lines' last step takes
+	// them off the whole string.
+	codeSteps := func() {
+		for _, c := range presentationCodes(e.Countries) {
+			w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s:0:%d}" = "%s" & ${LEN(${%s})} > %d]?%s,${%s:%d},1)`,
+				dialledVar, len(c), c, dialledVar, len(c), FailsafeDeviceContext, dialledVar, len(c)))
+		}
+	}
 	if !lines {
-		w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${%s})} = 0 | ${LEN(${%s})} = ${LEN(${%s})}]?refuse)", dialledVar, dialledVar, failsafeVar))
-		w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${%s},1)", FailsafeDeviceContext, dialledVar))
+		codeSteps()
 		w.dialplan(" same => n(refuse),Hangup(34)")
 		if multi {
 			renderOtherCountries(w, false)
@@ -268,9 +285,10 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 	// With outside lines (P152, P153a) a clean string that is no form
 	// goes on to them: from the first line, or from the one after the line
 	// whose rest was no form either.
-	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${%s})} = 0]?refuse)", dialledVar))
-	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${%s})} != ${LEN(${%s})}]?%s,${%s},1)", dialledVar, failsafeVar, FailsafeDeviceContext, dialledVar))
-	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s}" != ""]?%s,${%s},${%s})`, lineNextVar, FailsafeLinesContext, lineRestVar, lineNextVar))
+	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s}" = ""]?lines)`, lineNextVar))
+	codeSteps()
+	w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${%s},${%s})", FailsafeLinesContext, lineRestVar, lineNextVar))
+	w.dialplan(" same => n(lines),NoOp(the outside lines)")
 	if multi {
 		// The first pass reads the device's own country (P156a); the
 		// string is kept for the pass over every country.
@@ -310,7 +328,6 @@ func renderOtherCountries(w *confWriter, lines bool) {
 	}
 	w.dialplan(fmt.Sprintf("exten => s,1,Set(%s=all)", passVar))
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=)", lineNextVar))
-	w.dialplan(fmt.Sprintf(" same => n,Set(%s=)", lineCodeVar))
 	w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${%s},1)", FailsafeDeviceContext, origVar))
 }
 
@@ -400,11 +417,11 @@ func renderOutsideLines(w *confWriter, e Emergency, multi bool) {
 		w.dialplan(fmt.Sprintf(" same => n(s%d),Set(%s=%s)", i+1, lineNextVar, next))
 		w.dialplan(fmt.Sprintf(" same => n,GotoIf($[%s]?%s,%s,1)", s.cond, FailsafeDeviceContext, s.rest))
 	}
+	// No line took it: a code that hides or shows the number comes off
+	// and the rest is read again from the start, lines and all, any
+	// number of times (P158a).
+	w.dialplan(" same => n(codes),NoOp(no line took it)")
 	codes := presentationCodes(e.Countries)
-	// One code, as the engine reads it: after a code is taken off, the
-	// lines are read again and nothing more is taken off.
-	w.dialplan(" same => n(codes),NoOp(codes that hide or show the number)")
-	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s}" != ""]?none)`, lineCodeVar))
 	for i, c := range codes {
 		w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${EXTEN:0:%d}" = "%s" & ${LEN(${EXTEN})} > %d]?code%d)`, len(c), c, len(c), i+1))
 	}
@@ -417,9 +434,8 @@ func renderOutsideLines(w *confWriter, e Emergency, multi bool) {
 		w.dialplan(" same => n(none),Hangup(34)")
 	}
 	for i, c := range codes {
-		w.dialplan(fmt.Sprintf(" same => n(code%d),Set(%s=1)", i+1, lineCodeVar))
-		w.dialplan(fmt.Sprintf(" same => n,Set(%s=${EXTEN:%d})", lineRestVar, len(c)))
-		w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${%s},s1)", FailsafeLinesContext, lineRestVar))
+		w.dialplan(fmt.Sprintf(" same => n(code%d),Set(%s=)", i+1, lineNextVar))
+		w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${EXTEN:%d},1)", FailsafeDeviceContext, len(c)))
 	}
 }
 

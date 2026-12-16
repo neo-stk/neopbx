@@ -1591,6 +1591,12 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundOff => 'Udskrifter venter i udskriftskøen, indtil du åbner NeoPBX.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'Åbn NeoPBX, når noget udskrives';
+
+  @override
   String get desktopFaxNotSaved => 'Printerindstillingerne kunne ikke gemmes. Indstil printeren igen.';
 
   @override
@@ -1656,7 +1662,21 @@ class AppLocalizationsDa extends AppLocalizations {
   String get desktopFaxSetup => 'Opsæt printeren';
 
   @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Genstart NeoPBX uden administratorrettigheder for at udskrive i baggrunden.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name er klar.';
+  }
+
+  @override
   String get desktopFaxStateBusy => 'Printeren sættes op';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'Faxprinteren er i brug på $host.';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -1673,6 +1693,10 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Din administrator har slået faxprinteren fra.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Et andet program bruger faxprinterens port. Konfigurer printeren for at flytte den til en ledig port.';
 
   @override
   String get desktopFaxStateProfileMismatch =>

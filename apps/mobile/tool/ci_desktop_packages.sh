@@ -221,15 +221,29 @@ windows() {
   program_files="$(cygpath -u "$PROGRAMFILES")/NeoPBX"
   [ -f "$program_files/neopbx.exe" ] || fail "the MSI put no neopbx.exe in $program_files"
   [ "$(tr -d '\r\n' <"$program_files/package-kind")" = msi ] || fail "the MSI's package kind is not msi"
-  local args
-  args="$(ask_windows "(New-Object -ComObject WScript.Shell).CreateShortcut(\"\$env:ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\NeoPBX.lnk\").Arguments")"
-  [ "${args//[$'\r\n']/}" = "--server=https://pbx.fernhill.example" ] || fail "the Start menu entry has no preset server: $args"
+  # The server where the app reads it at every start, for administrators only.
+  local preset
+  preset="$(reg query 'HKLM\SOFTWARE\NeoPBX' //v Server //reg:64 || true)"
+  grep -q 'https://pbx.fernhill.example' <<<"$preset" || fail "the MSI did not keep the preset server: $preset"
   start "$program_files/neopbx.exe" MSI
+  # A newer MSI without SERVER (an administrator's roll-out of the update) keeps the preset server
+  local next next_msi
+  next="${version%.*}.$((${version##*.} + 1))"
+  bash tool/package_windows.sh "$next" >/dev/null
+  next_msi="$(ls "$packages"/neopbx-desktop-"$next"-windows-x64.msi)"
+  code="$(ask_windows "(Start-Process msiexec -ArgumentList '/i','$(cygpath -w "$next_msi")','/qn' -Wait -PassThru).ExitCode")"
+  [ "${code//[$'\r\n ']/}" = 0 ] || fail "the upgrade to $next ended with $code"
+  preset="$(reg query 'HKLM\SOFTWARE\NeoPBX' //v Server //reg:64 || true)"
+  grep -q 'https://pbx.fernhill.example' <<<"$preset" || fail "the upgrade without SERVER lost the preset server: $preset"
+  msi="$next_msi"
   add_printer "$program_files"
   code="$(ask_windows "(Start-Process msiexec -ArgumentList '/x','$(cygpath -w "$msi")','/qn' -Wait -PassThru).ExitCode")"
   [ "${code//[$'\r\n ']/}" = 0 ] || fail "msiexec /x ended with $code"
   [ ! -e "$program_files" ] || fail "$program_files is still there after uninstalling the MSI"
   printer_removed MSI
+  if reg query 'HKLM\SOFTWARE\NeoPBX' //v Server //reg:64 >/dev/null 2>&1; then
+    fail "the preset server is still there after uninstalling the MSI"
+  fi
   echo "MSI: installed with a preset server, started and removed"
 }
 

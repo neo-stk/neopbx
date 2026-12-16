@@ -298,6 +298,11 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		_, err := svc.Apply(ctx)
 		return err
 	})
+	// Music on hold Asterisk could not read until this start put the media
+	// folder right: it loads the files again once connected (#1885)
+	if folder != nil && folder.Repaired() > 0 {
+		svc.OweReload("res_musiconhold.so")
+	}
 	svc.Start(ctx)
 	points.Attach(svc.Engine())
 	sup.Monitor.Attach(svc.Engine())

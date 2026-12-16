@@ -16,6 +16,7 @@ class PushRegistration {
     required this.deviceCredential,
     this.appVersion = http.appVersion,
     this.appId = 'org.neopbx.app',
+    this.alertsOff = const [],
   });
 
   /// `android`, `ios_voip` or `ios_alert`.
@@ -24,6 +25,10 @@ class PushRegistration {
   final String deviceCredential;
   final String appVersion;
   final String appId;
+
+  /// The alert wakes the notification settings turned off (`message`,
+  /// `voicemail`, `fax`): the server sends none of them to this install.
+  final List<String> alertsOff;
 
   /// `voip` for `ios_voip`, `alert` for the others.
   String get kind => platform == 'ios_voip' ? 'voip' : 'alert';
@@ -35,6 +40,9 @@ class PushRegistration {
     'app_version': appVersion,
     'app_id': appId,
     'device_credential': deviceCredential,
+    // Left out when every alert is on, so the body stays the one every
+    // server takes.
+    if (alertsOff.isNotEmpty) 'alerts_off': alertsOff,
   };
 }
 

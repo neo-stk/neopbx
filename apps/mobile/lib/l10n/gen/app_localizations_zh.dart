@@ -1581,6 +1581,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundOff => '打印内容会在打印队列中等待，直到你打开 NeoPBX。';
+
+  @override
+  String get desktopFaxBackgroundSwitch => '打印时打开 NeoPBX';
+
+  @override
   String get desktopFaxNotSaved => '无法保存打印机设置。请重新设置打印机。';
 
   @override
@@ -1644,7 +1650,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopFaxSetup => '设置打印机';
 
   @override
+  String get desktopFaxStateBackgroundElevated => '如需在后台打印，请以非管理员身份重新启动 NeoPBX。';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name 已就绪。';
+  }
+
+  @override
   String get desktopFaxStateBusy => '正在设置打印机';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return '传真打印机正在 $host 上使用。';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -1659,6 +1678,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => '管理员已关闭传真打印机。';
+
+  @override
+  String get desktopFaxStatePortTaken => '另一个程序正在使用传真打印机的端口。请设置打印机，将其移到空闲端口。';
 
   @override
   String get desktopFaxStateProfileMismatch => '传真打印机无法使用 NeoPBX 存放数据的文件夹。请联系管理员。';
@@ -5958,6 +5980,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get desktopFaxBackgroundOff => '列印內容會在列印佇列中等待，直到你開啟 NeoPBX。';
+
+  @override
+  String get desktopFaxBackgroundSwitch => '列印時開啟 NeoPBX';
+
+  @override
   String get desktopFaxNotSaved => '無法儲存印表機設定。請重新設定印表機。';
 
   @override
@@ -6021,7 +6049,20 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get desktopFaxSetup => '設定印表機';
 
   @override
+  String get desktopFaxStateBackgroundElevated => '如要在背景列印，請以非系統管理員身分重新啟動 NeoPBX。';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name 已就緒。';
+  }
+
+  @override
   String get desktopFaxStateBusy => '正在設定印表機';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return '傳真印表機正在 $host 上使用。';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -6036,6 +6077,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopFaxStatePolicyOff => '管理員已關閉傳真印表機。';
+
+  @override
+  String get desktopFaxStatePortTaken => '另一個程式正在使用傳真印表機的連接埠。請設定印表機，將它移到可用的連接埠。';
 
   @override
   String get desktopFaxStateProfileMismatch => '傳真印表機無法使用 NeoPBX 存放資料的資料夾。請聯絡管理員。';
