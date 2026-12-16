@@ -99,7 +99,7 @@
       "sip_block": {
        "applied_at": null,
        "entries": 0,
-       "error": "",
+       "left": [],
        "mode": "acl",
        "protected": 0,
        "reason": "off"

@@ -126,6 +126,14 @@ func (b *SIPBlocker) now() time.Time {
 
 // Status is the set's state now.
 func (b *SIPBlocker) Status() SIPBlockStatus {
+	st := b.status0()
+	if st.Left == nil {
+		st.Left = []string{}
+	}
+	return st
+}
+
+func (b *SIPBlocker) status0() SIPBlockStatus {
 	if b == nil {
 		return SIPBlockStatus{Mode: SIPBlockACL, Reason: FirewallOff}
 	}

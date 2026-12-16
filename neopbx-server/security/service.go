@@ -145,7 +145,7 @@ func (s *Service) SIPBlockStatus() SIPBlockStatus {
 	if b := s.sipBlocker.Load(); b != nil {
 		return b.Status()
 	}
-	return SIPBlockStatus{Mode: SIPBlockACL, Reason: FirewallOff}
+	return SIPBlockStatus{Mode: SIPBlockACL, Reason: FirewallOff, Left: []string{}}
 }
 
 // OnChange runs fn after every change of the list: the link to Asterisk
