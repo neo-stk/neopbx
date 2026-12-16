@@ -2,6 +2,7 @@ package astconf
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -128,7 +129,7 @@ const callerAtVar = "NPBX_CALLER_AT"
 
 // callerMax is the longest caller number the cut reads; a longer one is
 // cut there.
-const callerMax = 64
+const callerMax = 79
 
 // callerEntry writes the trunk entry's step for the caller number: an
 // ASCII number goes on to Stasis at once, any other is cut first. Neither
@@ -690,8 +691,128 @@ func renderFailsafe(w *confWriter, cfg Config) {
 	if ring == 0 {
 		ring = 60
 	}
-	w.dialplan(fmt.Sprintf("exten => s,1,Dial(%s,%d)", strings.Join(targets, "&"), ring))
+	if len(fb.Blocks.Patterns) == 0 {
+		w.dialplan(fmt.Sprintf("exten => s,1,Dial(%s,%d)", strings.Join(targets, "&"), ring))
+		w.dialplan(" same => n,Hangup()")
+		return
+	}
+	renderCallerBlocks(w, cfg)
+	w.dialplan(fmt.Sprintf(" same => n(ring),Dial(%s,%d)", strings.Join(targets, "&"), ring))
 	w.dialplan(" same => n,Hangup()")
+	w.dialplan(" same => n(blocked),Hangup(21)")
+}
+
+// The inbound failsafe's variables: the position its reading has reached,
+// the caller number it read and that number in E.164.
+const (
+	blockAtVar     = "NPBX_FS_AT"
+	blockCallerVar = "NPBX_FS_CALLER"
+	blockE164Var   = "NPBX_FS_E164"
+)
+
+// blockStepBytes bounds the regular expression of one step of the block
+// check, so a long list stays within what Asterisk reads in one line.
+const blockStepBytes = 4000
+
+// renderCallerBlocks writes the inbound failsafe's block check, the steps
+// before its Dial (label ring). It reads the caller number as the engine
+// does (callerBlocked): the number at the start of what the line sent, up
+// to the first byte that is neither a digit, a separator nor a plus in
+// front, without its separators, read into E.164 with the server's plan.
+// A caller without such a number is anonymous. Each block pattern is a
+// regular expression on the E.164 number with numbering.Match's meaning;
+// a match ends the call with cause 21, as the engine refuses a blocked
+// caller. Every value that goes into an expression is digits and a
+// leading plus by then, and the caller's bytes go through FILTER one at
+// a time, as in CallerNumberContext.
+func renderCallerBlocks(w *confWriter, cfg Config) {
+	bl := cfg.InboundFallback.Blocks
+	num := "CALLERID(num)"
+	digitsSeps := filterChars("0123456789" + numbering.EmergencySeparators)
+	// What may not come before the plus: anything but the spaces in front
+	notSpace := filterChars("0123456789+-./()")
+	w.dialplan(fmt.Sprintf("exten => s,1,Set(%s=0)", blockAtVar))
+	w.dialplan(fmt.Sprintf(" same => n(lead),GotoIf($[${%s} >= ${LEN(${%s})} | ${%s} >= %d]?cut)", blockAtVar, num, blockAtVar, callerMax))
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${FILTER(%s,${%s:${%s}:1})})} = 0]?plus)", digitsSeps, num, blockAtVar))
+	w.dialplan(fmt.Sprintf(" same => n(on),Set(%s=$[${%s} + 1])", blockAtVar, blockAtVar))
+	w.dialplan(" same => n,Goto(lead)")
+	w.dialplan(fmt.Sprintf(" same => n(plus),GotoIf($[${LEN(${FILTER(+,${%s:${%s}:1})})} = 0]?cut)", num, blockAtVar))
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${FILTER(%s,${%s:0:${%s}})})} = 0]?on)", notSpace, num, blockAtVar))
+	w.dialplan(fmt.Sprintf(" same => n(cut),Set(%s=${FILTER(0-9+,${%s:0:${%s}})})", blockCallerVar, num, blockAtVar))
+	// Into E.164, in numbering.Plan.Received's order
+	caller := "${" + blockCallerVar + "}"
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=)", blockE164Var))
+	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s:0:1}" = "+"]?e164)`, blockCallerVar))
+	if len(bl.TrunksWithoutPlus) > 0 {
+		var is []string
+		for _, id := range bl.TrunksWithoutPlus {
+			is = append(is, fmt.Sprintf(`"${CHANNEL(endpoint)}" = "%s"`, TrunkEndpoint(id)))
+		}
+		w.dialplan(fmt.Sprintf(` same => n,GotoIf($[("${%s:0:1}" != "0") & (%s)]?noplus)`, blockCallerVar, strings.Join(is, " | ")))
+	}
+	ip, np := bl.InternationalPrefix, bl.NationalPrefix
+	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s:0:%d}" = "%s"]?international)`, blockCallerVar, len(ip), ip))
+	if np != "" {
+		w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s:0:%d}" = "%s"]?national)`, blockCallerVar, len(np), np))
+		w.dialplan(" same => n,Goto(read)")
+	} else {
+		w.dialplan(" same => n,Goto(national)")
+	}
+	w.dialplan(fmt.Sprintf(" same => n(e164),Set(%s=%s)", blockE164Var, caller))
+	w.dialplan(" same => n,Goto(read)")
+	if len(bl.TrunksWithoutPlus) > 0 {
+		w.dialplan(fmt.Sprintf(" same => n(noplus),Set(%s=+%s)", blockE164Var, caller))
+		w.dialplan(" same => n,Goto(read)")
+	}
+	w.dialplan(fmt.Sprintf(" same => n(international),Set(%s=+${%s:%d})", blockE164Var, blockCallerVar, len(ip)))
+	w.dialplan(" same => n,Goto(read)")
+	w.dialplan(fmt.Sprintf(" same => n(national),Set(%s=+%s${%s:%d})", blockE164Var, bl.CountryCode, blockCallerVar, len(np)))
+	// A plus alone, or nothing, is no number
+	anonymous := "ring"
+	if slices.Contains(bl.Patterns, numbering.Anonymous) {
+		anonymous = "blocked"
+	}
+	w.dialplan(fmt.Sprintf(" same => n(read),GotoIf($[${LEN(${%s})} < 2]?%s)", blockE164Var, anonymous))
+	var step []string
+	size := 0
+	flush := func() {
+		if len(step) > 0 {
+			w.dialplan(fmt.Sprintf(` same => n,GotoIf($[${REGEX("%s" ${%s})}]?blocked)`, strings.Join(step, "|"), blockE164Var))
+		}
+		step, size = nil, 0
+	}
+	for _, p := range bl.Patterns {
+		re := blockRegex(p)
+		if re == "" {
+			continue
+		}
+		if size > 0 && size+1+len(re) > blockStepBytes {
+			flush()
+		}
+		step = append(step, re)
+		size += 1 + len(re)
+	}
+	flush()
+}
+
+// blockRegex is a block pattern as a regular expression on an E.164
+// number, with numbering.Match's meaning; "" for "anonymous", which is no
+// number. The plus is written as a set: a backslash means something to
+// the dialplan's reader.
+func blockRegex(pattern string) string {
+	if pattern == numbering.Anonymous {
+		return ""
+	}
+	body := strings.Trim(pattern, "*")
+	body = strings.ReplaceAll(body, "+", "[+]")
+	first, last := strings.HasPrefix(pattern, "*"), strings.HasSuffix(pattern, "*")
+	if !first {
+		body = "^" + body
+	}
+	if !last {
+		body += "$"
+	}
+	return body
 }
 
 // sortedEndpoints returns "PJSIP/dev-<id>" for each device, sorted.

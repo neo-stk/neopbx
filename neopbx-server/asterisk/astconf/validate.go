@@ -6,11 +6,14 @@ import (
 	"net/netip"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // FieldError is one problem with one field of a Config.
@@ -34,6 +37,12 @@ func (v ValidationError) Error() string {
 }
 
 // reCipherList is a list of OpenSSL cipher names.
+// The number plan of the failsafe's blocks (CallerBlocks)
+var (
+	reBlockCountry = regexp.MustCompile(`^[1-9][0-9]{0,2}$`)
+	reBlockPrefix  = regexp.MustCompile(`^[0-9]{0,4}$`)
+)
+
 var reCipherList = regexp.MustCompile(`^[A-Za-z0-9_+!:-]+(,[A-Za-z0-9_+!:-]+)*$`)
 
 var (
@@ -371,6 +380,30 @@ func Validate(cfg Config) error {
 	}
 	if len(fb.DeviceIDs) > MaxRingDevices {
 		c.add("inbound_fallback.device_ids", "rings at most %d devices", MaxRingDevices)
+	}
+	// The patterns and prefixes go into the dialplan's regular
+	// expressions and comparisons: digits and the pattern's + and * only
+	bl := fb.Blocks
+	for i, p := range bl.Patterns {
+		if !numbering.ValidPattern(p) || p == "*" {
+			c.add(fmt.Sprintf("inbound_fallback.blocks.patterns[%d]", i), "%q is no block pattern", p)
+		}
+	}
+	if len(bl.Patterns) > 0 {
+		if !reBlockCountry.MatchString(bl.CountryCode) {
+			c.add("inbound_fallback.blocks.country_code", "%q must be 1 to 3 digits", bl.CountryCode)
+		}
+		if !reBlockPrefix.MatchString(bl.InternationalPrefix) || bl.InternationalPrefix == "" {
+			c.add("inbound_fallback.blocks.international_prefix", "%q must be 1 to 4 digits", bl.InternationalPrefix)
+		}
+		if !reBlockPrefix.MatchString(bl.NationalPrefix) {
+			c.add("inbound_fallback.blocks.national_prefix", "%q must be up to 4 digits", bl.NationalPrefix)
+		}
+	}
+	for i, id := range bl.TrunksWithoutPlus {
+		if !slices.ContainsFunc(cfg.Trunks, func(t Trunk) bool { return t.ID == id }) {
+			c.add(fmt.Sprintf("inbound_fallback.blocks.trunks_without_plus[%d]", i), "no trunk %q", id)
+		}
 	}
 	if fb.Number != "" {
 		for _, t := range cfg.Trunks {

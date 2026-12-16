@@ -225,7 +225,7 @@ calls to it.
   the channel only. The Call-ID is read on PJSIP channels only; a Local channel of a transfer has
   none. Caller name and number, connected line and redirecting number are not checked.
 - The trunk entry then cuts the caller number at its first byte that is not ASCII, in the shared
-  `neopbx-caller-number` context, one byte a step up to 64 (#1944). Asterisk hands the engine no
+  `neopbx-caller-number` context, one byte a step up to 79 (#1944). Asterisk hands the engine no
   caller number at all when it holds such a byte, so a blocked number with one added would reach
   the engine as an anonymous caller; cut, it is the number, and the engine checks it against the
   block list. The phones, the call log and webhooks show that number in front of the byte, where
@@ -282,7 +282,16 @@ When the server is down, no application is connected to ARI. `Stasis` then fails
   itself, so emergency calls go out the same way.
 - From a trunk (`neopbx-failsafe-inbound`): the call rings the fallback destination, the listed
   devices together and an outside number through a trunk, for the set time. Without a fallback the
-  call is refused with cause 34.
+  call is refused with cause 34. Before it rings, the failsafe checks the server's blocks of
+  inbound callers (`InboundFallback.Blocks`, the blocks without a department whose direction is
+  inbound or both) and refuses a blocked caller with cause 21, as the engine does. It reads the
+  caller number as the engine does: the number at the start of what the line sent, up to the
+  first byte that is neither a digit, a separator nor a plus in front, without its separators, in
+  E.164 with the server's number plan (a trunk whose provider leaves out the plus is named in
+  `TrunksWithoutPlus`). A caller without such a number is anonymous. Each block is a `REGEX` on
+  the E.164 number, in the form it was written and in E.164; the patterns go into steps of at most
+  4,000 bytes. A department's blocks are not applied: the failsafe does not know the DID's
+  department, and must never refuse a caller for a department that did not block them.
 
 Every call that takes the failsafe makes Asterisk 24 log two warnings, and they are expected while
 the server is down:
