@@ -159,7 +159,7 @@ func TestEveryVariableInTheCodeIsASetting(t *testing.T) {
 	}
 	// Variables of the test tools, not of the server
 	for _, v := range []string{"NEOPBX_TEST_POSTGRES_DSN", "NEOPBX_LOGGING_FATAL_CHILD", "NEOPBX_ASTERISK_IMAGE", "NEOPBX_SANDBOX",
-		"NEOPBX_ASTERISK_LEVEL"} {
+		"NEOPBX_CALLS_CORES", "NEOPBX_CALLS_CORE_ON_FAILURE", "NEOPBX_ASTERISK_LEVEL"} {
 		known[v] = true
 	}
 	// The command line's own variables (the server's address and token

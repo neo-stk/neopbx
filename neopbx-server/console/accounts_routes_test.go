@@ -118,6 +118,9 @@ var publicRoutes = map[string]bool{
 	// credential (docs/push-relay.md)
 	"GET /api/me/devices/{id}/push/pending":  true,
 	"POST /api/me/devices/{id}/push/decline": true,
+	// and the account registration's items with that registration's
+	// device credential
+	"GET /api/me/push/pending": true,
 }
 
 // Every route that needs a sign-in answers 401 signed out, every route

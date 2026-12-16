@@ -105,8 +105,22 @@ Asterisk starts, it waits until Asterisk is fully booted, checks the route table
 container when the test ends. `Sandbox.NewIP` hands out an address for `AsteriskSpec.IP` when the
 configuration has to name the container's address before it starts, as NeoPBX's ARI does: astconf
 takes only a loopback or, with `AllowPrivateAddress`, a private address for Asterisk's HTTP
-server. A failed test prints the container's warnings and errors first, then
-its console output and the log files the spec names. Asterisk runs with `TZ=UTC`.
+server. A failed test prints the container's state first (running, or the exit code and the
+signal it died of, out of memory or not, and when), then its warnings and errors, its console
+output and the log files the spec names, read from the stopped container too. Asterisk runs with
+`TZ=UTC` and `-g`, so a crash can leave a core in the container.
+
+Cores and backtraces are taken by hand on a private machine, never in CI: a backtrace of a fault
+in Asterisk can say more than should be public before Asterisk's maintainers have it. On a machine
+whose kernel `core_pattern` is a bare `core` (the core lands in `/var/lib/asterisk`) or an absolute
+path under `/tmp`, the report saves the core to `NEOPBX_CALLS_CORES` (default `neopbx-calls-cores`
+in the temporary folder; the test container writes it to the host). With
+`NEOPBX_CALLS_CORE_ON_FAILURE=1` a failed test's report first sends SIGABRT to an Asterisk that
+still runs, so a hang leaves a core too. `.github/test-stack/backtrace.sh IMAGE DIR` then prints
+every thread's backtrace with gdb in a Debian container that reads the image's exported files as
+its sysroot. The image keeps its symbol tables, so the frames name Asterisk's functions, without
+line numbers. A pattern that pipes to a program, as on GitHub's runners, keeps the core out of the
+container, and the report says so.
 
 ## The harness
 
