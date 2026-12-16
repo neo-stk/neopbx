@@ -178,3 +178,14 @@ func TestNFTablesRunsTheScript(t *testing.T) {
 		t.Errorf("scripts %q", scripts)
 	}
 }
+
+// Present finds its own table by its whole name among the inet tables.
+func TestNFTablesFindsItsOwnTable(t *testing.T) {
+	list := "table inet filter\ntable inet neopbx_sip_abcd\ntable inet neopbx_sip_ab\n"
+	for table, want := range map[string]bool{"neopbx_sip_ab": true, "neopbx_sip_abcd": true, "neopbx_sip_abc": false, "neopbx_sip_x": false} {
+		n := NFTables{Table: table, List: func(context.Context) ([]byte, error) { return []byte(list), nil }}
+		if got, err := n.Present(t.Context()); err != nil || got != want {
+			t.Errorf("Present(%s) = %v, %v; want %v", table, got, err, want)
+		}
+	}
+}

@@ -2,9 +2,14 @@ package security
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"net"
 	"net/netip"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -77,7 +82,9 @@ type SIPBlocker struct {
 	status atomic.Pointer[SIPBlockStatus]
 	// applied are the networks of the set as the firewall holds it now
 	applied atomic.Pointer[[]netip.Prefix]
-	wake    chan struct{}
+	// lastFingerprint is fingerprint of what the applied set was made of
+	lastFingerprint atomic.Pointer[string]
+	wake            chan struct{}
 }
 
 // Covers reports whether the firewall drops every SIP packet from the
@@ -209,8 +216,22 @@ func (b *SIPBlocker) Sync(ctx context.Context) error {
 		}
 	}
 	protected := b.protected(ctx, m, rules)
+	// The cut costs seconds with a large list: only when the list, an
+	// exception or a port changed, or the table went; otherwise a look
+	// at the table's name is all (decision P154a)
+	fp := fingerprint(blocked, protected, m.ports)
+	if b.lastFingerprint.Load() != nil && *b.lastFingerprint.Load() == fp {
+		if present, perr := b.Firewall.Present(ctx); perr == nil && present {
+			return nil
+		}
+	}
 	entries := FirewallEntries(blocked, protected)
 	err := b.Firewall.Apply(ctx, entries, slices.Clone(m.ports))
+	if err == nil {
+		b.lastFingerprint.Store(&fp)
+	} else {
+		b.lastFingerprint.Store(nil)
+	}
 	st := SIPBlockStatus{Mode: SIPBlockFirewall, Entries: len(entries), Protected: len(protected)}
 	if err != nil {
 		st.Error = err.Error()
@@ -260,4 +281,25 @@ func (b *SIPBlocker) Run(ctx context.Context) {
 		case <-t.C:
 		}
 	}
+}
+
+// fingerprint stands for what a set is made of: the blocked and the
+// protected networks and the ports, in any order.
+func fingerprint(blocked, protected []netip.Prefix, ports []SIPPort) string {
+	h := sha256.New()
+	for _, list := range [][]netip.Prefix{blocked, protected} {
+		ps := make([]string, 0, len(list))
+		for _, p := range list {
+			ps = append(ps, p.String())
+		}
+		slices.Sort(ps)
+		fmt.Fprintf(h, "%d\n%s\n", len(ps), strings.Join(ps, "\n"))
+	}
+	pp := make([]string, 0, len(ports))
+	for _, p := range ports {
+		pp = append(pp, p.Proto+"/"+strconv.Itoa(p.Port))
+	}
+	slices.Sort(pp)
+	fmt.Fprintf(h, "%s\n", strings.Join(pp, ","))
+	return hex.EncodeToString(h.Sum(nil))
 }

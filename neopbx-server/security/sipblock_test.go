@@ -20,6 +20,8 @@ type recordingFirewall struct {
 	applies int
 	cleared int
 	fail    error
+	// gone says the table was removed behind the server's back
+	gone bool
 }
 
 func (f *recordingFirewall) Apply(_ context.Context, entries []netip.Prefix, ports []SIPPort) error {
@@ -31,6 +33,12 @@ func (f *recordingFirewall) Apply(_ context.Context, entries []netip.Prefix, por
 	f.entries, f.ports = entries, ports
 	f.applies++
 	return nil
+}
+
+func (f *recordingFirewall) Present(context.Context) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return !f.gone, nil
 }
 
 func (f *recordingFirewall) Clear(context.Context) error {
@@ -131,7 +139,9 @@ func TestTheSIPBlockerKeepsTrunksPhonesAndAllowedAddressesOut(t *testing.T) {
 		t.Error("an address no phone used for a day stays out of the block")
 	}
 
-	// A failure keeps the last set's count and says why
+	// A failure keeps the last set's count and says why: the table went
+	// and the rebuild fails
+	fw.gone = true
 	fw.fail = errors.New("nft: busy")
 	if err := b.Sync(t.Context()); err == nil {
 		t.Fatal("no error")
@@ -267,4 +277,41 @@ func TestAFailedLookupKeepsTheTrunksLastAddressesOut(t *testing.T) {
 	if held() {
 		t.Errorf("after a failed lookup the trunk's last address is in the set: %v", fw.entries)
 	}
+}
+
+// The set is rebuilt when the list, an exception or a port changes, or
+// when the table went; otherwise the blocker only looks that it is there
+// (decision P154a).
+func TestTheSetIsRebuiltOnlyWhenWhatItIsMadeOfChanges(t *testing.T) {
+	s := New(Options{})
+	s.matcher.Store(NewMatcher([]Rule{rule(t, ActionBlock, "203.0.113.0/24")}))
+	cfg := astconf.Config{System: astconf.System{UDP: astconf.Listener{Enabled: true, Port: 5060}}}
+	lastSIP.Store(sipModelOf(cfg, nil))
+	t.Cleanup(func() { lastSIP.Store(nil) })
+	fw := &recordingFirewall{}
+	var contacts []netip.Addr
+	b := &SIPBlocker{S: s, Firewall: fw, Contacts: func(context.Context) ([]netip.Addr, error) { return contacts, nil }}
+	sync := func(what string, want int) {
+		t.Helper()
+		if err := b.Sync(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if fw.applies != want {
+			t.Fatalf("%s: %d rebuilds, want %d", what, fw.applies, want)
+		}
+	}
+	sync("the first sync", 1)
+	sync("nothing changed", 1)
+	sync("nothing changed again", 1)
+	s.matcher.Store(NewMatcher([]Rule{rule(t, ActionBlock, "203.0.113.0/24"), rule(t, ActionBlock, "198.51.100.0/24")}))
+	sync("a new block", 2)
+	contacts = []netip.Addr{netip.MustParseAddr("203.0.113.9")}
+	sync("a new phone address", 3)
+	cfg.System.TLS = astconf.Listener{Enabled: true, Port: 5061}
+	lastSIP.Store(sipModelOf(cfg, nil))
+	sync("a new port", 4)
+	fw.gone = true
+	sync("the table went", 5)
+	fw.gone = false
+	sync("back to nothing changed", 5)
 }

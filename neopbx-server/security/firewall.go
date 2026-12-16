@@ -182,6 +182,9 @@ type Firewall interface {
 	Apply(ctx context.Context, entries []netip.Prefix, ports []SIPPort) error
 	// Clear removes the table.
 	Clear(ctx context.Context) error
+	// Present reports whether the table is there: a reload of the host's
+	// firewall rules (flush ruleset) removes it.
+	Present(ctx context.Context) (bool, error)
 }
 
 // NFTables runs the nft command on one table.
@@ -191,6 +194,9 @@ type NFTables struct {
 	// Run runs nft with the script on its standard input; nil runs the
 	// nft on the path.
 	Run func(ctx context.Context, script string) error
+	// List lists the inet tables as "nft list tables inet" does; nil runs
+	// the nft on the path.
+	List func(ctx context.Context) ([]byte, error)
 }
 
 func (n NFTables) run(ctx context.Context, script string) error {
@@ -210,6 +216,27 @@ func (n NFTables) run(ctx context.Context, script string) error {
 // Apply implements Firewall.
 func (n NFTables) Apply(ctx context.Context, entries []netip.Prefix, ports []SIPPort) error {
 	return n.run(ctx, FirewallScript(n.Table, entries, ports))
+}
+
+// Present implements Firewall. It lists the tables' names only, not
+// their sets.
+func (n NFTables) Present(ctx context.Context) (bool, error) {
+	var out []byte
+	var err error
+	if n.List != nil {
+		out, err = n.List(ctx)
+	} else {
+		out, err = exec.CommandContext(ctx, "nft", "list", "tables", "inet").Output()
+	}
+	if err != nil {
+		return false, fmt.Errorf("nft list tables: %w", err)
+	}
+	for line := range strings.SplitSeq(string(out), "\n") {
+		if strings.TrimSpace(line) == "table inet "+n.Table {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // Clear implements Firewall.
