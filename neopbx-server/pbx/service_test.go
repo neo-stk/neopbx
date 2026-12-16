@@ -966,6 +966,59 @@ func TestTheAddressListDoesNotReloadTheSIPModuleWhileCallsAreUp(t *testing.T) {
 	}
 }
 
+// A reload held for the firewall reaches Asterisk when the server
+// restarts with Asterisk still running and calls still up, whether the
+// firewall still drops the block then or not: the new server does not take
+// Asterisk's list to be the file (decision P154c).
+func TestAReloadHeldForTheFirewallGoesOutWhenTheServerRestarts(t *testing.T) {
+	for _, firewallAfter := range []bool{false, true} {
+		t.Run(fmt.Sprintf("firewall after the restart %v", firewallAfter), func(t *testing.T) {
+			acl := func(deny ...string) func(m *Model) {
+				return func(m *Model) { m.Asterisk.ACL = astconf.ACL{Deny: deny} }
+			}
+			busy := func(context.Context) bool { return true }
+			first := newHarness(t)
+			first.svc.busy = busy
+			first.svc.SetFirewallCovers(func(p netip.Prefix) bool { return p.String() == "192.0.2.67/32" })
+			first.start()
+			started := time.Now().Add(-2 * time.Hour)
+			first.connect(started)
+			first.change(acl("192.0.2.66/32"))
+			before := len(first.link.Reloads())
+			first.change(acl("192.0.2.66/32", "192.0.2.67/32"))
+			if len(first.link.Reloads()) != before {
+				t.Fatalf("the block the firewall drops was not held: %v", first.link.Reloads())
+			}
+			first.svc.Stop()
+
+			h := newHarnessIn(t, first.dir)
+			h.svc.busy = busy
+			h.svc.SetFirewallCovers(func(p netip.Prefix) bool { return firewallAfter && p.String() == "192.0.2.67/32" })
+			h.src.edit(acl("192.0.2.66/32", "192.0.2.67/32"))
+			h.start()
+			h.connect(started)
+			pjsip := func() int {
+				n := 0
+				for _, m := range h.link.Reloads() {
+					if m == "res_pjsip.so" {
+						n++
+					}
+				}
+				for _, c := range h.control.got() {
+					if c == "module reload res_pjsip.so" {
+						n++
+					}
+				}
+				return n
+			}
+			h.eventually("the new server's reload of res_pjsip.so", func() bool { return pjsip() > 0 })
+			if p, err := astconf.ReadPending(h.dir); err != nil || slices.Contains(p.Reload, "res_pjsip.so") {
+				t.Errorf("res_pjsip.so is still owed after the new server's reload: %+v, %v", p, err)
+			}
+		})
+	}
+}
+
 // Only new blocks the firewall drops already wait for a moment without
 // calls. A removed block, a new allowed network, a block without the
 // firewall, or one the firewall does not hold yet reloads res_pjsip at
