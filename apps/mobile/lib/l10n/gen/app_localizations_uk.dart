@@ -4013,6 +4013,11 @@ class AppLocalizationsUk extends AppLocalizations {
   String get stepUpProviderContinue => 'Продовжити';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return 'Жоден браузер на цьому пристрої не зміг відкрити $name. Установіть або ввімкніть браузер і спробуйте ще раз.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name не попросив вас увійти знову, тому не зміг підтвердити, що це ви. Вийдіть із $name, увійдіть там знову і спробуйте ще раз.';
   }

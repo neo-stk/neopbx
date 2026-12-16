@@ -4017,6 +4017,11 @@ class AppLocalizationsFi extends AppLocalizations {
   String get stepUpProviderContinue => 'Jatka';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return 'Mikään tämän laitteen selain ei voinut avata palvelua $name. Asenna tai ota käyttöön selain ja yritä uudelleen.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name ei pyytänyt sinua kirjautumaan uudelleen, joten se ei voinut vahvistaa, että olet sinä. Kirjaudu ulos palvelusta $name, kirjaudu sinne uudelleen ja yritä vielä kerran.';
   }

@@ -1199,6 +1199,7 @@
   "stepUpPasswordRequired": "Indtast din adgangskode.",
   "stepUpProvider": "Bekræft hos {name}, at det er dig. Det åbner i din browser, og bagefter kommer du tilbage til appen.",
   "stepUpProviderContinue": "Fortsæt",
+  "stepUpProviderNoBrowser": "Ingen browser på denne enhed kunne åbne {name}. Installer eller slå en browser til, og prøv igen.",
   "stepUpProviderNotAgain": "{name} bad dig ikke om at logge ind igen og kunne derfor ikke bekræfte, at det er dig. Log ud hos {name}, log ind der igen, og prøv en gang til.",
   "stepUpProviderOtherPerson": "Du loggede ind hos {name} som en anden. Log ind der som dig selv, og prøv igen.",
   "stepUpProviderRefused": "{name} bekræftede ikke, at det er dig. Login der blev annulleret eller afvist.",

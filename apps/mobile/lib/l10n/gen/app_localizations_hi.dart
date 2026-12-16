@@ -4006,6 +4006,11 @@ class AppLocalizationsHi extends AppLocalizations {
   String get stepUpProviderContinue => 'जारी रखें';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return 'इस डिवाइस का कोई भी ब्राउज़र $name नहीं खोल सका। कोई ब्राउज़र इंस्टॉल करें या चालू करें और फिर से कोशिश करें।';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name ने आपसे दोबारा साइन इन करने को नहीं कहा, इसलिए वह पुष्टि नहीं कर सका कि यह आप हैं। $name से साइन आउट करें, वहाँ फिर से साइन इन करें और एक बार और कोशिश करें।';
   }

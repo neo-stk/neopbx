@@ -1199,6 +1199,7 @@
   "stepUpPasswordRequired": "Inserisci la tua password.",
   "stepUpProvider": "Conferma presso {name} che sei tu. Si apre nel browser e poi torni all'app.",
   "stepUpProviderContinue": "Continua",
+  "stepUpProviderNoBrowser": "Nessun browser su questo dispositivo ha potuto aprire {name}. Installa o attiva un browser e riprova.",
   "stepUpProviderNotAgain": "{name} non ti ha chiesto di accedere di nuovo, quindi non ha potuto confermare che sei tu. Esci da {name}, accedi di nuovo e riprova.",
   "stepUpProviderOtherPerson": "Hai effettuato l'accesso a {name} come un'altra persona. Accedi con il tuo account e riprova.",
   "stepUpProviderRefused": "{name} non ha confermato che sei tu. L'accesso è stato annullato o rifiutato.",

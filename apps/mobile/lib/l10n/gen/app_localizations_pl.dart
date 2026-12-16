@@ -4022,6 +4022,11 @@ class AppLocalizationsPl extends AppLocalizations {
   String get stepUpProviderContinue => 'Dalej';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return 'Żadna przeglądarka na tym urządzeniu nie mogła otworzyć $name. Zainstaluj lub włącz przeglądarkę i spróbuj ponownie.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name nie poprosił cię o ponowne zalogowanie, więc nie mógł potwierdzić, że to ty. Wyloguj się z $name, zaloguj się tam ponownie i spróbuj jeszcze raz.';
   }

@@ -4026,6 +4026,11 @@ class AppLocalizationsRo extends AppLocalizations {
   String get stepUpProviderContinue => 'Continuă';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return 'Niciun browser de pe acest dispozitiv nu a putut deschide $name. Instalați sau activați un browser și încercați din nou.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name nu ți-a cerut să te conectezi din nou, așa că nu a putut confirma că ești tu. Deconectează-te de la $name, conectează-te din nou acolo și mai încearcă o dată.';
   }

@@ -7002,6 +7002,7 @@
       "setup_save_password": "儲存密碼",
       "setup_text": "從現在起你用它登入。其他人都不會知道，包括管理員。",
       "setup_title": "選擇登入方式",
+      "step_up_no_browser": "此裝置上沒有瀏覽器能開啟 {name}。請安裝或啟用瀏覽器後再試一次。",
       "step_up_provider": "請在 {name} 確認是你本人。這會在瀏覽器中開啟，之後你會回到 App。",
       "title": "登入 {name}",
       "use_app_code": "使用 App 中的驗證碼",

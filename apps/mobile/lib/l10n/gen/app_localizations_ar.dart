@@ -3985,6 +3985,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get stepUpProviderContinue => 'متابعة';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return 'لم يتمكن أي متصفح على هذا الجهاز من فتح $name. ثبّت متصفحًا أو فعّله ثم حاول مرة أخرى.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return 'لم يطلب منك $name تسجيل الدخول مرة أخرى، لذا لم يستطع التأكد من أنك أنت. سجّل الخروج من $name ثم سجّل الدخول هناك مجددًا وحاول مرة أخرى.';
   }

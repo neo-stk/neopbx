@@ -3946,6 +3946,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get stepUpProviderContinue => '続ける';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return 'この端末のブラウザーで $name を開けませんでした。ブラウザーをインストールするか有効にして、もう一度お試しください。';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name が再サインインを求めなかったため、本人であることを確認できませんでした。$name からサインアウトし、もう一度サインインしてから再度お試しください。';
   }

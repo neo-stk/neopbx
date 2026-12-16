@@ -20,6 +20,15 @@ abstract interface class BrowserSignIn {
   Future<Uri?> authenticate(Uri start);
 }
 
+/// No browser could open the sign-in page: none is installed or turned on
+/// (Android answers `no_browser`), or the computer has no default browser.
+class NoBrowserException implements Exception {
+  const NoBrowserException();
+
+  @override
+  String toString() => 'NoBrowserException: no browser opened the sign-in page';
+}
+
 /// [BrowserSignIn] through the app's platform channel
 /// `org.neopbx.app/browser_sign_in` (ios/Runner/BrowserSignIn.swift,
 /// android/.../BrowserSignIn.kt).
@@ -30,10 +39,16 @@ class PlatformBrowserSignIn implements BrowserSignIn {
 
   @override
   Future<Uri?> authenticate(Uri start) async {
-    final result = await channel.invokeMethod<String>('authenticate', {
-      'url': start.toString(),
-      'callbackScheme': appRedirectScheme,
-    });
+    final String? result;
+    try {
+      result = await channel.invokeMethod<String>('authenticate', {
+        'url': start.toString(),
+        'callbackScheme': appRedirectScheme,
+      });
+    } on PlatformException catch (e) {
+      if (e.code == 'no_browser') throw const NoBrowserException();
+      rethrow;
+    }
     return result == null ? null : Uri.tryParse(result);
   }
 }

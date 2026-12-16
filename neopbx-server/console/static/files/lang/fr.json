@@ -7002,6 +7002,7 @@
       "setup_save_password": "Enregistrer le mot de passe",
       "setup_text": "Désormais, vous vous connectez avec ceci. Personne d'autre ne le connaît, pas même votre administrateur.",
       "setup_title": "Choisissez comment vous connecter",
+      "step_up_no_browser": "Aucun navigateur de cet appareil n'a pu ouvrir {name}. Installez ou activez un navigateur, puis réessayez.",
       "step_up_provider": "Confirmez chez {name} que c'est bien vous. Cela s'ouvre dans votre navigateur, puis vous revenez dans l'application.",
       "title": "Se connecter à {name}",
       "use_app_code": "Utiliser le code de l’application",

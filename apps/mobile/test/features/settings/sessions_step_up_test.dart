@@ -47,6 +47,7 @@ class _FakeStepUp implements AppStepUp {
   final List<ProviderStepUpResult> providerResults;
   int providerRuns = 0;
   final List<(String, String)> passwords = [];
+  int signInsAgain = 0;
 
   @override
   Future<AppStepUpNeeds> needs() async => AppStepUpNeeds(password: provider.isEmpty, code: code, provider: provider);
@@ -69,6 +70,9 @@ class _FakeStepUp implements AppStepUp {
 
   @override
   Future<bool> withPasskey() async => false;
+
+  @override
+  Future<void> signInAgain() async => signInsAgain++;
 }
 
 SessionsAndDevicesSnapshot _snapshot() => FakeAccountSecurityRepository.defaultSnapshot(
@@ -228,6 +232,40 @@ void main() {
     expect(find.text('Confirm it is you'), findsNothing);
     expect(stepUp.providerRuns, 3);
     expect(server.endedSessionIds, ['sess-desktop']);
+  });
+
+  testWidgets('no browser says so; signed out meanwhile leads to the sign-in, not Try again (#1422)', (tester) async {
+    final server = _StepUpServer(initial: _snapshot());
+    final stepUp = _FakeStepUp(
+      server,
+      provider: 'Fernhill Login',
+      providerResults: const [
+        ProviderStepUpResult(ProviderStepUpOutcome.failed, ProviderStepUpReason.noBrowser),
+        ProviderStepUpResult(ProviderStepUpOutcome.failed, ProviderStepUpReason.signedOut),
+      ],
+    );
+    await pumpApp(tester, accountSecurityRepository: server, overrides: [appStepUpProvider.overrideWithValue(stepUp)]);
+    await _openSessions(tester);
+    await _confirmEnd(tester, const ValueKey('end-browser-session-sess-desktop'));
+
+    await tester.tap(find.byKey(const ValueKey('step-up-provider')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('No browser on this device could open Fernhill Login. Set up or turn on a browser and try again.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('cancelled or refused'), findsNothing);
+
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('You were signed out meanwhile. Sign in again and make the change once more.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('step-up-provider')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('step-up-sign-in')));
+    await tester.pumpAndSettle();
+    expect(find.text('Confirm it is you'), findsNothing);
+    expect(stepUp.signInsAgain, 1);
+    expect(stepUp.providerRuns, 2);
+    expect(server.endedSessionIds, isEmpty);
   });
 
   testWidgets('ending this phone needs no step-up', (tester) async {

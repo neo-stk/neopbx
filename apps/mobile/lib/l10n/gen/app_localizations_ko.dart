@@ -3947,6 +3947,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get stepUpProviderContinue => '계속';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return '이 기기의 어떤 브라우저도 $name을(를) 열 수 없습니다. 브라우저를 설치하거나 켠 다음 다시 시도하세요.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name이(가) 다시 로그인하라고 요청하지 않아 본인임을 확인할 수 없었습니다. $name에서 로그아웃한 뒤 다시 로그인하고 한 번 더 시도하세요.';
   }

@@ -7002,6 +7002,7 @@
       "setup_save_password": "Tallenna salasana",
       "setup_text": "Tästä lähtien kirjaudut tällä. Kukaan muu ei saa sitä tietää, ei edes ylläpitäjäsi.",
       "setup_title": "Valitse, miten kirjaudut",
+      "step_up_no_browser": "Mikään tämän laitteen selain ei voinut avata palvelua {name}. Asenna tai ota käyttöön selain ja yritä uudelleen.",
       "step_up_provider": "Vahvista palvelussa {name}, että olet sinä. Se avautuu selaimeesi, ja sen jälkeen palaat sovellukseen.",
       "title": "Kirjaudu: {name}",
       "use_app_code": "Käytä sovelluksen koodia",

@@ -4012,6 +4012,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get stepUpProviderContinue => 'Devam';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return 'Bu cihazdaki hiçbir tarayıcı $name sayfasını açamadı. Bir tarayıcı kurun veya etkinleştirin ve tekrar deneyin.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name senden yeniden giriş yapmanı istemedi, bu yüzden sen olduğunu onaylayamadı. $name oturumunu kapat, orada yeniden giriş yap ve bir kez daha dene.';
   }

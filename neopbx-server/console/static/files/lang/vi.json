@@ -7002,6 +7002,7 @@
       "setup_save_password": "Lưu mật khẩu",
       "setup_text": "Từ giờ bạn đăng nhập bằng cách này. Không ai khác biết, kể cả quản trị viên.",
       "setup_title": "Chọn cách bạn đăng nhập",
+      "step_up_no_browser": "Không trình duyệt nào trên thiết bị này mở được {name}. Hãy cài đặt hoặc bật một trình duyệt rồi thử lại.",
       "step_up_provider": "Hãy xác nhận ở {name} rằng đó là bạn. Việc này mở trong trình duyệt, sau đó bạn quay lại ứng dụng.",
       "title": "Đăng nhập vào {name}",
       "use_app_code": "Dùng mã từ ứng dụng",

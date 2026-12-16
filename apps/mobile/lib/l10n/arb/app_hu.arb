@@ -1199,6 +1199,7 @@
   "stepUpPasswordRequired": "Add meg a jelszavad.",
   "stepUpProvider": "Erősítsd meg itt: {name}, hogy te vagy az. A böngésződben nyílik meg, utána visszatérsz az alkalmazásba.",
   "stepUpProviderContinue": "Tovább",
+  "stepUpProviderNoBrowser": "Ezen az eszközön egyetlen böngésző sem tudta megnyitni ezt: {name}. Telepítsen vagy kapcsoljon be egy böngészőt, és próbálja újra.",
   "stepUpProviderNotAgain": "{name} nem kért újra bejelentkezést, ezért nem tudta megerősíteni, hogy te vagy az. Jelentkezz ki itt: {name}, jelentkezz be újra, és próbáld meg még egyszer.",
   "stepUpProviderOtherPerson": "Itt: {name}, valaki más nevében jelentkeztél be. Jelentkezz be a saját fiókoddal, és próbáld újra.",
   "stepUpProviderRefused": "{name} nem erősítette meg, hogy te vagy az. Az ottani bejelentkezést megszakították vagy elutasították.",

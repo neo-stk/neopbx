@@ -7002,6 +7002,7 @@
       "setup_save_password": "Zapisz hasło",
       "setup_text": "Od teraz logujesz się w ten sposób. Nikt inny tego nie pozna, także twój administrator.",
       "setup_title": "Wybierz, jak będziesz się logować",
+      "step_up_no_browser": "Żadna przeglądarka na tym urządzeniu nie mogła otworzyć {name}. Zainstaluj lub włącz przeglądarkę i spróbuj ponownie.",
       "step_up_provider": "Potwierdź u {name}, że to ty. Otworzy się to w przeglądarce, a potem wrócisz do aplikacji.",
       "title": "Zaloguj się do {name}",
       "use_app_code": "Użyj kodu z aplikacji",

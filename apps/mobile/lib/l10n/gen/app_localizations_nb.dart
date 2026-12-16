@@ -4011,6 +4011,11 @@ class AppLocalizationsNb extends AppLocalizations {
   String get stepUpProviderContinue => 'Fortsett';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return 'Ingen nettleser på denne enheten kunne åpne $name. Installer eller slå på en nettleser og prøv igjen.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name ba deg ikke logge inn på nytt og kunne derfor ikke bekrefte at det er deg. Logg ut hos $name, logg inn der igjen og prøv en gang til.';
   }

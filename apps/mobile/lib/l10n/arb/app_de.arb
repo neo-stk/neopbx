@@ -1199,6 +1199,7 @@
   "stepUpPasswordRequired": "Gib dein Passwort ein.",
   "stepUpProvider": "Bestätige bei {name}, dass du es bist. Das öffnet sich in deinem Browser, danach kommst du zurück in die App.",
   "stepUpProviderContinue": "Weiter",
+  "stepUpProviderNoBrowser": "Kein Browser auf diesem Gerät konnte {name} öffnen. Richte einen Browser ein oder schalte ihn ein und versuch es noch einmal.",
   "stepUpProviderNotAgain": "{name} hat dich nicht erneut nach der Anmeldung gefragt und konnte deshalb nicht bestätigen, dass du es bist. Melde dich bei {name} ab, dort wieder an und versuche es noch einmal.",
   "stepUpProviderOtherPerson": "Du hast dich bei {name} als jemand anderes angemeldet. Melde dich dort mit deinem Konto an und versuche es noch einmal.",
   "stepUpProviderRefused": "{name} hat nicht bestätigt, dass du es bist. Die Anmeldung dort wurde abgebrochen oder abgelehnt.",

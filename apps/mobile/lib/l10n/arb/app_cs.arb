@@ -1199,6 +1199,7 @@
   "stepUpPasswordRequired": "Zadej heslo.",
   "stepUpProvider": "Potvrďte u {name}, že jste to vy. Otevře se to v prohlížeči a potom se vrátíte do aplikace.",
   "stepUpProviderContinue": "Pokračovat",
+  "stepUpProviderNoBrowser": "Žádný prohlížeč v tomto zařízení nemohl otevřít {name}. Nainstalujte nebo zapněte prohlížeč a zkuste to znovu.",
   "stepUpProviderNotAgain": "{name} vás nepožádal o nové přihlášení, a proto nemohl potvrdit, že jste to vy. Odhlaste se u {name}, znovu se tam přihlaste a zkuste to ještě jednou.",
   "stepUpProviderOtherPerson": "U {name} jste se přihlásili jako někdo jiný. Přihlaste se tam svým účtem a zkuste to znovu.",
   "stepUpProviderRefused": "{name} nepotvrdil, že jste to vy. Přihlášení tam bylo zrušeno nebo odmítnuto.",

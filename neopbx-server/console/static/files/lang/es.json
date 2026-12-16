@@ -7002,6 +7002,7 @@
       "setup_save_password": "Guardar contraseña",
       "setup_text": "A partir de ahora inicias sesión con esto. Nadie más lo sabrá, tampoco tu administrador.",
       "setup_title": "Elige cómo inicias sesión",
+      "step_up_no_browser": "Ningún navegador de este dispositivo pudo abrir {name}. Instala o activa un navegador y vuelve a intentarlo.",
       "step_up_provider": "Confirma en {name} que eres tú. Se abre en tu navegador y después vuelves a la app.",
       "title": "Iniciar sesión en {name}",
       "use_app_code": "Usar el código de la app",

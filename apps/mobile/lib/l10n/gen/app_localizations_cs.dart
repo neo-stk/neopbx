@@ -4004,6 +4004,11 @@ class AppLocalizationsCs extends AppLocalizations {
   String get stepUpProviderContinue => 'Pokračovat';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return 'Žádný prohlížeč v tomto zařízení nemohl otevřít $name. Nainstalujte nebo zapněte prohlížeč a zkuste to znovu.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name vás nepožádal o nové přihlášení, a proto nemohl potvrdit, že jste to vy. Odhlaste se u $name, znovu se tam přihlaste a zkuste to ještě jednou.';
   }

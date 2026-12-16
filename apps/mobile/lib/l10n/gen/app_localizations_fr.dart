@@ -4044,6 +4044,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get stepUpProviderContinue => 'Continuer';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return 'Aucun navigateur de cet appareil n\'a pu ouvrir $name. Installez ou activez un navigateur, puis réessayez.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name ne vous a pas demandé de vous reconnecter et n\'a donc pas pu confirmer que c\'est bien vous. Déconnectez-vous de $name, reconnectez-vous et réessayez.';
   }

@@ -4029,6 +4029,11 @@ class AppLocalizationsNl extends AppLocalizations {
   String get stepUpProviderContinue => 'Doorgaan';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return 'Geen browser op dit apparaat kon $name openen. Installeer of activeer een browser en probeer het opnieuw.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name vroeg je niet om opnieuw aan te melden en kon dus niet bevestigen dat jij het bent. Meld je af bij $name, meld je daar opnieuw aan en probeer het nog een keer.';
   }

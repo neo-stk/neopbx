@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neopbx/core/platform/browser_sign_in.dart';
 import 'package:neopbx/core/platform/desktop_links.dart';
 import 'package:neopbx/core/platform/desktop_platform.dart';
 import 'package:neopbx/core/platform/windows_registry.dart';
@@ -68,12 +70,20 @@ void main() {
       expect(browser.complete(Uri.parse('org.neopbx.app:/sign-in#code=again')), isFalse, reason: 'nobody waits');
     });
 
-    test('gives up after its time, and when no browser opens', () async {
+    test('gives up after its time with a timeout, not a cancel, and says when no browser opens (#1422)', () async {
       final browser = DesktopBrowserSignIn(open: (_) async => true, timeout: const Duration(milliseconds: 20));
-      expect(await browser.authenticate(Uri.parse('https://pbx.fernhill.example/x')), isNull);
+      await expectLater(
+        browser.authenticate(Uri.parse('https://pbx.fernhill.example/x')),
+        throwsA(isA<TimeoutException>()),
+      );
       expect(browser.waiting, isFalse);
+      // As long as the server's sign-in waits
+      expect(DesktopBrowserSignIn().timeout, const Duration(minutes: 10));
       final none = DesktopBrowserSignIn(open: (_) async => false);
-      await expectLater(none.authenticate(Uri.parse('https://pbx.fernhill.example/x')), throwsStateError);
+      await expectLater(
+        none.authenticate(Uri.parse('https://pbx.fernhill.example/x')),
+        throwsA(isA<NoBrowserException>()),
+      );
     });
 
     test('a new sign-in ends the one that still waits', () async {

@@ -4008,6 +4008,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get stepUpProviderContinue => 'Tiếp tục';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return 'Không trình duyệt nào trên thiết bị này mở được $name. Hãy cài đặt hoặc bật một trình duyệt rồi thử lại.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name không yêu cầu bạn đăng nhập lại nên không thể xác nhận đó là bạn. Hãy đăng xuất khỏi $name, đăng nhập lại ở đó rồi thử thêm lần nữa.';
   }

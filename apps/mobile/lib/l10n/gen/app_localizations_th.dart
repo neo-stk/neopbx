@@ -3983,6 +3983,11 @@ class AppLocalizationsTh extends AppLocalizations {
   String get stepUpProviderContinue => 'ดำเนินการต่อ';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return 'ไม่มีเบราว์เซอร์ในอุปกรณ์นี้ที่เปิด $name ได้ ติดตั้งหรือเปิดใช้เบราว์เซอร์ แล้วลองอีกครั้ง';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name ไม่ได้ขอให้คุณลงชื่อเข้าใช้อีกครั้ง จึงยืนยันไม่ได้ว่าเป็นคุณ ออกจากระบบ $name แล้วลงชื่อเข้าใช้ที่นั่นอีกครั้ง จากนั้นลองใหม่';
   }

@@ -4017,6 +4017,11 @@ class AppLocalizationsSv extends AppLocalizations {
   String get stepUpProviderContinue => 'Fortsätt';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return 'Ingen webbläsare på den här enheten kunde öppna $name. Installera eller aktivera en webbläsare och försök igen.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name bad dig inte logga in igen och kunde därför inte bekräfta att det är du. Logga ut hos $name, logga in där igen och försök en gång till.';
   }

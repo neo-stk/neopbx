@@ -7002,6 +7002,7 @@
       "setup_save_password": "保存密码",
       "setup_text": "从现在起你用它登录。其他人都不会知道，包括管理员。",
       "setup_title": "选择登录方式",
+      "step_up_no_browser": "此设备上没有浏览器能打开 {name}。请安装或启用浏览器后重试。",
       "step_up_provider": "请在 {name} 确认是你本人。这会在浏览器中打开，之后你会回到应用。",
       "title": "登录到 {name}",
       "use_app_code": "使用应用中的验证码",

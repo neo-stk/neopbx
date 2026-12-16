@@ -1199,6 +1199,7 @@
   "stepUpPasswordRequired": "Ange ditt lösenord.",
   "stepUpProvider": "Bekräfta hos {name} att det är du. Det öppnas i din webbläsare, och sedan kommer du tillbaka till appen.",
   "stepUpProviderContinue": "Fortsätt",
+  "stepUpProviderNoBrowser": "Ingen webbläsare på den här enheten kunde öppna {name}. Installera eller aktivera en webbläsare och försök igen.",
   "stepUpProviderNotAgain": "{name} bad dig inte logga in igen och kunde därför inte bekräfta att det är du. Logga ut hos {name}, logga in där igen och försök en gång till.",
   "stepUpProviderOtherPerson": "Du loggade in hos {name} som någon annan. Logga in där som dig själv och försök igen.",
   "stepUpProviderRefused": "{name} bekräftade inte att det är du. Inloggningen där avbröts eller nekades.",

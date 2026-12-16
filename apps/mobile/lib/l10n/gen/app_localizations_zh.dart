@@ -3945,6 +3945,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stepUpProviderContinue => '继续';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return '此设备上没有浏览器能打开 $name。请安装或启用浏览器后重试。';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name 没有要求你重新登录，因此无法确认是你本人。请退出 $name，再在那里重新登录，然后再试一次。';
   }
@@ -8425,6 +8430,11 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get stepUpProviderContinue => '繼續';
+
+  @override
+  String stepUpProviderNoBrowser(String name) {
+    return '此裝置上沒有瀏覽器能開啟 $name。請安裝或啟用瀏覽器後再試一次。';
+  }
 
   @override
   String stepUpProviderNotAgain(String name) {

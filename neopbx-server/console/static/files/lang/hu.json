@@ -7002,6 +7002,7 @@
       "setup_save_password": "Jelszó mentése",
       "setup_text": "Mostantól ezzel jelentkezel be. Senki más nem tudja meg, a rendszergazdád sem.",
       "setup_title": "Válaszd ki, hogyan jelentkezel be",
+      "step_up_no_browser": "Ezen az eszközön egyetlen böngésző sem tudta megnyitni ezt: {name}. Telepítsen vagy kapcsoljon be egy böngészőt, és próbálja újra.",
       "step_up_provider": "Erősítsd meg itt: {name}, hogy te vagy az. A böngésződben nyílik meg, utána visszatérsz az alkalmazásba.",
       "title": "Bejelentkezés: {name}",
       "use_app_code": "Az alkalmazás kódjának használata",

@@ -39,6 +39,10 @@ abstract interface class AppStepUp {
 
   /// Confirms at the account's identity provider in the system browser.
   Future<ProviderStepUpResult> withProvider();
+
+  /// The app session ended meanwhile: the phone system goes to its
+  /// sign-in, as the console sends a person to its sign-in page.
+  Future<void> signInAgain();
 }
 
 /// Server-backed [AppStepUp] on the active phone system.
@@ -69,6 +73,13 @@ class ServerAppStepUp implements AppStepUp {
   Future<ProviderStepUpResult> withProvider() async {
     final c = await _connection();
     return ProviderStepUp(_ref.read(browserSignInProvider)).run(c);
+  }
+
+  @override
+  Future<void> signInAgain() async {
+    final system = _ref.read(activeSystemProvider);
+    if (system == null) return;
+    await _ref.read(phoneSystemsProvider.notifier).markSignedOut(system.id);
   }
 
   @override
@@ -147,6 +158,10 @@ class _StepUpSheetState extends State<_StepUpSheet> {
   bool _busy = false;
   String? _problem;
 
+  /// The app session ended during a confirmation at the provider: trying
+  /// again cannot work, the way on is the sign-in.
+  bool _signedOut = false;
+
   @override
   void initState() {
     super.initState();
@@ -201,7 +216,13 @@ class _StepUpSheetState extends State<_StepUpSheet> {
     setState(() {
       _busy = false;
       _problem = result.outcome == ProviderStepUpOutcome.cancelled ? null : _providerProblem(result.reason);
+      _signedOut = result.reason == ProviderStepUpReason.signedOut;
     });
+  }
+
+  Future<void> _signInAgain() async {
+    Navigator.of(context).pop(false);
+    await widget.stepUp.signInAgain();
   }
 
   String _providerProblem(ProviderStepUpReason? reason) {
@@ -213,6 +234,7 @@ class _StepUpSheetState extends State<_StepUpSheet> {
       ProviderStepUpReason.tooLate => l10n.stepUpProviderTooLate,
       ProviderStepUpReason.unavailable => l10n.stepUpProviderUnavailable(name),
       ProviderStepUpReason.signedOut => l10n.stepUpProviderSignedOut,
+      ProviderStepUpReason.noBrowser => l10n.stepUpProviderNoBrowser(name),
       ProviderStepUpReason.refused || null => l10n.stepUpProviderRefused(name),
     };
   }
@@ -302,7 +324,15 @@ class _StepUpSheetState extends State<_StepUpSheet> {
       ),
       actions: [
         NeoButton(label: l10n.cancel, height: height, onPressed: _busy ? null : () => Navigator.of(context).pop(false)),
-        if (_needs.provider.isNotEmpty)
+        if (_needs.provider.isNotEmpty && _signedOut)
+          NeoButton(
+            key: const ValueKey('step-up-sign-in'),
+            label: l10n.signIn,
+            kind: NeoButtonKind.primary,
+            height: height,
+            onPressed: _signInAgain,
+          )
+        else if (_needs.provider.isNotEmpty)
           NeoButton(
             key: const ValueKey('step-up-provider'),
             label: _problem != null ? l10n.errorTryAgain : l10n.stepUpProviderContinue,

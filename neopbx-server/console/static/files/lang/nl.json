@@ -7002,6 +7002,7 @@
       "setup_save_password": "Wachtwoord opslaan",
       "setup_text": "Hiermee meld je je vanaf nu aan. Niemand anders komt het te weten, ook je beheerder niet.",
       "setup_title": "Kies hoe je je aanmeldt",
+      "step_up_no_browser": "Geen browser op dit apparaat kon {name} openen. Installeer of activeer een browser en probeer het opnieuw.",
       "step_up_provider": "Bevestig bij {name} dat jij het bent. Dit opent in je browser, daarna kom je terug in de app.",
       "title": "Aanmelden bij {name}",
       "use_app_code": "Code uit de app gebruiken",
