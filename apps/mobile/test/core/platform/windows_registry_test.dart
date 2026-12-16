@@ -53,10 +53,7 @@ void main() {
     const current = r'SOFTWARE\Microsoft\Windows NT\CurrentVersion';
     expect(r.readDword(RegistryHive.localMachine, current, 'CurrentMajorVersionNumber'), greaterThanOrEqualTo(10));
     expect(r.readString(RegistryHive.localMachine, current, 'ProductName', view64: true), isNotEmpty);
-    expect(
-      () => r.readDword(RegistryHive.localMachine, current, 'ProductName'),
-      throwsA(isA<RegistryException>()),
-    );
+    expect(() => r.readDword(RegistryHive.localMachine, current, 'ProductName'), throwsA(isA<RegistryException>()));
     expect(r.readDword(hkcu, key, 'Missing'), isNull);
   }, skip: skip);
 }
