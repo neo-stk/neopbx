@@ -38,6 +38,7 @@
     "json": {
      "data": {
       "address_max_failures": 100000,
+      "api_tokens_change_sign_in": true,
       "console_allow_from": [],
       "login_lockout_seconds": 900,
       "login_max_failures": 10,

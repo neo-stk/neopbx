@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -98,10 +99,8 @@ func (key *SpeechKey) ProtectExistingReporting(ctx context.Context, db *store.DB
 		}
 		unreadable := 0
 		err = db.InTx(ctx, func(tx *store.Tx) error {
-			if err := changedOne(tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-				ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
-				WHERE server_config.value = ?`, ProgressSetting, next, store.TimeValue(time.Now()), cursor)); err != nil {
-				return err
+			if swapped, err := store.SwapConfig(ctx, tx, ProgressSetting, string(cursor), string(next), time.Now()); err != nil || !swapped {
+				return cmp.Or(err, errChanged)
 			}
 			for _, row := range batch {
 				damaged, err := key.protectRow(ctx, tx, row)

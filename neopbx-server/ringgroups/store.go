@@ -685,9 +685,7 @@ func (s *Store) SetIntercom(ctx context.Context, tx *store.Tx, set IntercomSetti
 		return ErrIntercomScopeInvalid
 	}
 	for k, v := range map[string]string{KeyIntercomCode: set.Code, KeyIntercomScope: set.Scope} {
-		if _, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-			ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-			k, v, store.TimeValue(s.now())); err != nil {
+		if err := store.PutConfig(ctx, tx, k, v, s.now()); err != nil {
 			return err
 		}
 	}

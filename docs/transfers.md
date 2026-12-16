@@ -78,6 +78,12 @@ with `call_id`, "connect these two calls").
   record keeps the moved leg with the result `transferred`; the first call's record has it again
   with the role `transfer`.
 - Both phones are told who they talk to now. Music for a hold the extension's phone started stops.
+- From a phone, the call its Replaces names (the extension's second leg) is hung up 2 seconds after
+  the engine told the phone the transfer was taken, not at once, unless the phone ends it first.
+  Asterisk sends the phone the NOTIFYs about the transfer on its own schedule, and phones end that
+  call themselves after the final one; hanging it up while they were still going out sometimes left
+  the phone's other call without answers (#1270). The record shows the leg with the result
+  `transferred` from the moment of the transfer.
 - When the second call still rings (the extension transfers before the target answers), the ringing
   call ends and the first call is transferred blind to the number it rang. Everything that can refuse
   that transfer is checked before the ringing call ends, so a refused transfer leaves both calls:

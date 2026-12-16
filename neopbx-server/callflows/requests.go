@@ -143,9 +143,7 @@ func SaveSettings(ctx context.Context, q store.Querier, s Settings, now time.Tim
 		pairs = append(pairs, [2]string{c.key, strconv.Itoa(*c.val)})
 	}
 	for _, kv := range pairs {
-		if _, err := q.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-			ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-			kv[0], kv[1], store.TimeValue(now)); err != nil {
+		if err := store.PutConfig(ctx, q, kv[0], kv[1], now); err != nil {
 			return err
 		}
 	}

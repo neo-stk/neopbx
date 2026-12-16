@@ -65,3 +65,38 @@ export async function fetchEmergencyList(
 		return null;
 	}
 }
+
+/**
+ * Whether the server places a number as an emergency call for the signed-in
+ * person (POST /api/emergency/check): it reads the number with the outside
+ * lines of their department and their site's country, which the list does
+ * not hold (9112 behind an outside line 9). True or false, or null when it
+ * gives no answer in time (#1916).
+ */
+export async function checkEmergency(
+	origin: string,
+	fetchFn: (url: string, init: RequestInit) => Promise<Response>,
+	number: string,
+	timeoutMs = 1_500
+): Promise<boolean | null> {
+	try {
+		const signal = AbortSignal.timeout(timeoutMs);
+		const stateRes = await fetchFn(`${origin}/api/auth/state`, { redirect: 'error', signal });
+		if (!stateRes.ok) return null;
+		const state = (await stateRes.json()) as { data?: { csrf_token?: unknown } };
+		const csrf = typeof state.data?.csrf_token === 'string' ? state.data.csrf_token : '';
+		if (!csrf || csrf.length > 256 || /[\r\n\0]/.test(csrf)) return null;
+		const res = await fetchFn(`${origin}/api/emergency/check`, {
+			method: 'POST',
+			redirect: 'error',
+			headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+			body: JSON.stringify({ number }),
+			signal
+		});
+		if (!res.ok) return null;
+		const body = (await res.json()) as { data?: { emergency?: unknown } };
+		return typeof body.data?.emergency === 'boolean' ? body.data.emergency : null;
+	} catch {
+		return null;
+	}
+}

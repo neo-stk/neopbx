@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/appsession"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/linktext"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -74,6 +75,13 @@ type Account struct {
 	DisabledAt   httpx.Time
 	CreatedAt    httpx.Time
 	UpdatedAt    httpx.Time
+}
+
+// MailName is the name a mail about signing in uses for the account: its
+// display name, or its username when the name holds a link, which an
+// account saved before names were checked may still have (P151).
+func (a Account) MailName() string {
+	return linktext.FreeName(a.DisplayName(), a.Username)
 }
 
 // DisplayName is the first and last name, else the username.
@@ -161,10 +169,13 @@ var (
 	ErrUsernameTaken = errors.New("authn: another account has this username")
 	ErrEmail         = errors.New("authn: not an email address")
 	ErrName          = errors.New("authn: a name is at most 100 characters")
-	ErrLanguage      = errors.New("authn: not a language of the console")
-	ErrTimeZone      = errors.New("authn: not a time zone")
-	ErrFormats       = errors.New("authn: not a formats locale")
-	ErrClock         = errors.New("authn: the clock is 12h, 24h or empty")
+	// ErrNameLink refuses a name that holds a link: the name goes into
+	// sign-in mails ("Hello {name},"), next to the server's own link (P151).
+	ErrNameLink = errors.New("authn: a name may not hold a web address")
+	ErrLanguage = errors.New("authn: not a language of the console")
+	ErrTimeZone = errors.New("authn: not a time zone")
+	ErrFormats  = errors.New("authn: not a formats locale")
+	ErrClock    = errors.New("authn: the clock is 12h, 24h or empty")
 )
 
 var usernameShape = regexp.MustCompile(`^[a-z0-9][a-z0-9._@-]{0,63}$`)
@@ -194,6 +205,9 @@ func (p Profile) Check() error {
 	}
 	if utf8.RuneCountInString(p.FirstName) > 100 || utf8.RuneCountInString(p.LastName) > 100 {
 		return ErrName
+	}
+	if linktext.InName(p.FirstName) || linktext.InName(p.LastName) {
+		return ErrNameLink
 	}
 	if p.Language != "" && !i18n.Known(p.Language) {
 		return ErrLanguage
@@ -233,7 +247,9 @@ type NewAccount struct {
 // CreateAccount adds an account and returns its id.
 func CreateAccount(ctx context.Context, tx *store.Tx, n NewAccount, now time.Time) (int64, error) {
 	name := NormalizeUsername(n.Username)
-	if !usernameShape.MatchString(name) {
+	// A username shows in sign-in mails as it is: none a mail program
+	// turns into a link (P151b)
+	if !usernameShape.MatchString(name) || linktext.InName(name) {
 		return 0, ErrUsername
 	}
 	if err := n.Profile.Check(); err != nil {

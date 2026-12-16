@@ -64,6 +64,11 @@ class EmergencyNumbers {
     'FR': ['3651'],
   };
 
+  /// Countries of [serverCountries] whose numbers have no national prefix
+  /// (their plans' national_prefix is empty): after their calling code a
+  /// 0 belongs to the number, so "+39 0112" is no form of 112 there.
+  static const Set<String> withoutNationalPrefix = {'IT', 'LU'};
+
   static final Set<String> _anonymousPrefixDigits = {for (final p in anonymousPrefixes.values) ...p};
 
   /// ITU-T E.164 country calling codes mapped to ISO 3166-1 alpha-2 countries
@@ -167,7 +172,9 @@ class EmergencyNumbers {
         final atIdx = s.indexOf('@');
         if (atIdx >= 0) s = s.substring(0, atIdx);
       }
-      s = _percentDecode(s).replaceAll(_bidiControls, '').trim();
+      final decoded = _percentDecode(s);
+      if (decoded == null) return '';
+      s = decoded.replaceAll(_bidiControls, '').trim();
     }
 
     final pauseMatch = _postDialSuffix.firstMatch(s);
@@ -218,8 +225,10 @@ class EmergencyNumbers {
     Iterable<String> countries = const <String>[],
     Iterable<String> extraNumbers = const <String>[],
   }) {
-    final cleaned = normalize(input);
-    if (cleaned.isEmpty) return null;
+    // Read as the server reads it (serverKey): a string it refuses is no
+    // emergency number here either.
+    final cleaned = serverKey(input);
+    if (cleaned == null || cleaned.isEmpty) return null;
 
     final iso = _cleanIso(countryIso);
     final scope = <String>{?iso, for (final c in countries) ?_cleanIso(c)};
@@ -229,7 +238,43 @@ class EmergencyNumbers {
     };
     final localAllowed = _allowedFor(scope, extras);
     final anonymous = [for (final c in scope) ...?anonymousPrefixes[c]];
-    return _matchWithOutsideLine(cleaned, iso, extras, localAllowed, anonymous);
+    // Codes that hide or show the caller's number for this call come off
+    // any number of times, as the server takes them (P158): "#31#*31#112"
+    // is 112. *67 is read before an emergency number on every phone, as
+    // before; *82 only in North America, since elsewhere it is NeoPBX's
+    // barge code (P158c (2)). A phone whose country is not known counts as
+    // outside North America: *82 then goes to the server, which reads it
+    // by its own plan (P158d (5)).
+    final codes = ['#31#', '*31#', '*67', ...anonymous, if (iso == 'US' || iso == 'CA') '*82'];
+    return _afterCodes(cleaned, codes, (k) => _matchWithOutsideLine(k, iso, extras, localAllowed, anonymous));
+  }
+
+  /// The longest string any reading here can take as an emergency number:
+  /// a form of at most [maxFormLength] with an outside line, a code and a
+  /// calling code before it.
+  static const _longestReading = 64;
+
+  /// What [read] gives [key], also after any number of [codes] come off
+  /// its front. At most one code fits at each place, so this is a loop over
+  /// the string, not a recursion: a link of any length is read (P158c (5)),
+  /// and only its last [_longestReading] characters are tried as a form.
+  static String? _afterCodes(String key, List<String> codes, String? Function(String) read) {
+    var i = 0;
+    while (true) {
+      if (key.length - i <= _longestReading) {
+        final n = read(key.substring(i));
+        if (n != null) return n;
+      }
+      String? code;
+      for (final c in codes) {
+        if (key.length - i > c.length && key.startsWith(c, i)) {
+          code = c;
+          break;
+        }
+      }
+      if (code == null) return null;
+      i += code.length;
+    }
   }
 
   // An outside-line '0' may come before any form, also an international
@@ -316,8 +361,9 @@ class EmergencyNumbers {
         if (ccAllowed.contains(national)) {
           return national;
         }
-        // Trunk '0' after country code (e.g. "+49 0112" -> "112").
-        if (national.startsWith('0') && national.length > 1) {
+        // Trunk '0' after country code (e.g. "+49 0112" -> "112"), where
+        // the country has one.
+        if (national.startsWith('0') && national.length > 1 && !countries.any(withoutNationalPrefix.contains)) {
           final stripped = national.substring(1);
           if (ccAllowed.contains(stripped)) {
             return stripped;
@@ -345,21 +391,102 @@ class EmergencyNumbers {
         (e) => e.key.length <= maxFormLength && e.value is String && (e.value! as String).length <= maxFormLength,
       );
 
-  /// [input] without the separators the server drops before it compares a
-  /// dialled string with its emergency forms (Go `numbering.EmergencyKey`:
-  /// spaces, tabs, hyphens, dots, slashes and brackets), or null when it
-  /// holds anything but digits, *, # and +.
+  /// [input] as the server compares it with its emergency forms (Go
+  /// `numbering.EmergencyKey`), or null when the server refuses it: a
+  /// `tel:`, `callto:` or `sip:` link is taken apart first; the number ends
+  /// at the first `;`, `,`, `:`, `p`, `w`, `x` or the word `ext`, in any
+  /// case (tones, a phone's pause and wait, URI parameters); the
+  /// separators (spaces, tabs, hyphens, dots, slashes, brackets) are
+  /// dropped, anything but digits, *, # and + refuses it; a run of # after
+  /// the last digit is a phone's send key and is dropped ("112##" is 112).
+  ///
+  /// Where the phone app read more before, it still does (P158c (2)): a
+  /// link's host goes for every scheme (`tel:112@host`), a `?` ends the
+  /// number, typographic dashes and spaces are separators, and a plus
+  /// anywhere but at the start or right after a code is dropped (`112+`).
+  /// A link with bad percent-encoding is refused (P158c (5)).
   static String? serverKey(String input) {
+    var s = input.replaceAll(_bidiControls, '').trim();
+    final schemeMatch = _uriScheme.firstMatch(s);
+    if (schemeMatch != null) {
+      s = s.substring(schemeMatch.end);
+      final queryIdx = s.indexOf('?');
+      if (queryIdx >= 0) s = s.substring(0, queryIdx);
+      final atIdx = s.indexOf('@');
+      if (atIdx >= 0) s = s.substring(0, atIdx);
+      final decoded = _percentDecode(s);
+      if (decoded == null) return null;
+      s = decoded.replaceAll(_bidiControls, '').trim();
+    }
+    // A ? before the number is dropped, as the app read it before
+    // (P158d (5)); after the number it ends it
+    s = s.replaceFirst(_leadingQuestion, '');
+    final end = s.indexOf(_numberEnds);
+    if (end >= 0) s = s.substring(0, end);
     final out = StringBuffer();
-    for (final ch in input.split('')) {
-      if ('0123456789*#+'.contains(ch)) {
+    for (final raw in s.split('')) {
+      final ch = _asciiSymbols[raw] ?? raw;
+      if (ch == '+') {
+        final sofar = out.toString();
+        if (sofar.isEmpty || _plusAfter.any(sofar.endsWith)) out.write(ch);
+      } else if ('0123456789*#'.contains(ch)) {
         out.write(ch);
-      } else if (!' \t\n\v\f\r-./()\u00a0'.contains(ch)) {
+      } else if (!_separators.contains(ch)) {
         return null;
       }
     }
-    return out.toString();
+    final key = out.toString().replaceFirst(_trailingPlus, '');
+    final rest = key.replaceFirst(_sendKey, '');
+    if (rest != key && rest.isNotEmpty && '0123456789'.contains(rest[rest.length - 1])) return rest;
+    return key;
   }
+
+  /// Separators in a dialled number: the server's (spaces, tabs, hyphens,
+  /// dots, slashes, brackets, no-break space) and the typographic dashes
+  /// and spaces text carries (en and em dash, non-breaking hyphen, minus
+  /// sign, soft hyphen, figure and thin spaces).
+  static const _separators =
+      ' \t\n\v\f\r-./()\u00a0\u00ad\u2010\u2011\u2012\u2013\u2014\u2015\u2212'
+      '\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000';
+
+  /// What a plus may follow in a dialled number: the codes that hide or
+  /// show the caller's number ("#31#+49112", "3651+3317").
+  static const _plusAfter = ['#31#', '*31#', '*67', '*82', '3651'];
+
+  /// Full-width and heavy forms of the dial pad's symbols, which text and
+  /// keyboards carry, read as the symbols themselves, as the app did before.
+  static const _asciiSymbols = {'\uff03': '#', '\uff0a': '*', '\uff0b': '+', '\u2795': '+'};
+
+  static final RegExp _leadingQuestion = RegExp(r'^[\s?]*\?\s*');
+
+  static final RegExp _trailingPlus = RegExp(r'\++$');
+
+  /// The number a server's [forms] give [key] (as [serverKey] returns it),
+  /// also after any number of codes that hide or show the caller's number
+  /// come off its front, as that server reads it (Go
+  /// `Plan.EmergencyReading`, P158): #31#, *31# and the anonymous prefixes
+  /// of the server's [country]. Null when none.
+  ///
+  /// *67 comes off too, and *82 on a phone in North America ([phoneIso]),
+  /// as [match] reads them (P158c (2)).
+  static String? readForms(String key, Map<String, String> forms, String? country, {String? phoneIso}) {
+    final iso = _cleanIso(phoneIso);
+    final codes = [
+      '#31#',
+      '*31#',
+      '*67',
+      ...?anonymousPrefixes[_cleanIso(country)],
+      if (iso == 'US' || iso == 'CA') '*82',
+    ];
+    return _afterCodes(key, codes, (k) => forms[k]);
+  }
+
+  /// Where a dialled number ends for the server (Go `numbering.NumberEnd`),
+  /// and at a `?` (`112?` from text), where the app reads more
+  static final RegExp _numberEnds = RegExp('[;,:?xXpPwW]|[eE][xX][tT]');
+
+  /// A run of # at the end, a phone's send key when a digit comes before it
+  static final RegExp _sendKey = RegExp(r'#+$');
 
   /// True when [number], as [match] returns it, is an emergency number in
   /// [countryIso] itself: one of [universal] or the country's own. "+44 999"
@@ -386,12 +513,16 @@ class EmergencyNumbers {
     ...extras,
   };
 
-  static String _percentDecode(String value) {
+  /// [value] with its percent-encoding decoded; null when that is broken
+  /// (`%FF`, a cut-off sequence), so the link is refused (P158c (5)).
+  static String? _percentDecode(String value) {
     if (!value.contains('%')) return value;
     try {
       return Uri.decodeComponent(value);
     } on ArgumentError {
-      return value;
+      return null;
+    } on FormatException {
+      return null;
     }
   }
 }

@@ -184,8 +184,7 @@ func (s Settings) Changed(o Settings) []string {
 // saveSettings writes the rows in a transaction.
 func saveSettings(ctx context.Context, tx *store.Tx, s Settings, now time.Time) error {
 	for k, v := range s.rows() {
-		if _, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-			ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, k, v, store.TimeValue(now)); err != nil {
+		if err := store.PutConfig(ctx, tx, k, v, now); err != nil {
 			return fmt.Errorf("security: save %s: %w", k, err)
 		}
 	}

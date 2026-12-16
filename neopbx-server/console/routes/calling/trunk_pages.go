@@ -221,6 +221,8 @@ func (h *handlers) orderOutbound(w http.ResponseWriter, r *http.Request) {
 // answer comes before the provider's; GET /api/trunks/{id}/status shows
 // it once Asterisk has it. The server watches the sign-in meanwhile and
 // sends it again when Asterisk drops it (pbx.Service.WatchRegistration).
+// While the last sign-in still waits for its answer it sends none and
+// answers 409 trunk_sign_in_under_way (signInUnderWay).
 func (h *handlers) registerTrunk(w http.ResponseWriter, r *http.Request) {
 	t, ok := h.trunk(w, r, "trunk.edit")
 	if !ok {
@@ -231,6 +233,9 @@ func (h *handlers) registerTrunk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err := h.d.PBX.RefreshRegistration(r.Context(), "trk-"+idText(t.ID))
+	if signInUnderWay(w, r, err) {
+		return
+	}
 	switch {
 	case errors.Is(err, pbx.ErrNoRegistration):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.trunk_not_registering", "trunk_not_registering")

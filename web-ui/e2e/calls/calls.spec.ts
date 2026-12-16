@@ -116,6 +116,17 @@ test('keys go both ways: RFC 4733 from the browser, tones from the phone', async
 	// the phone plays its keys in the audio and the browser hears them.
 	await far.do('dtmf-inband', { keys: '47*' });
 	await browserHeardKeys(page, id, '47*');
+	// A block lost in the middle of a tone is no second key; a key pressed
+	// twice with the phone's gap is two (#479)
+	const count = (blocks: string[]) =>
+		page.evaluate(
+			(b) => (window as unknown as { __countKeys: (keys: string[]) => string }).__countKeys(b),
+			blocks
+		);
+	expect(
+		await count(['4', '4', '', '4', '4', '', '', '', '7', '7', '7', '', '7', '7', '', '', '', '*', '*'])
+	).toBe('47*');
+	expect(await count(['7', '7', '7', '7', '7', '', '', '7', '7', '7', '7', '7'])).toBe('77');
 	await far.do('hangup');
 	await expectCallState(page, id, 'ended');
 });

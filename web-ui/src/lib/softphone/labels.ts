@@ -58,6 +58,7 @@ export const ERROR_KEY: Record<ErrorCode, string> = {
 	microphone_denied: 'softphone.error.microphone_denied',
 	microphone_unavailable: 'softphone.error.microphone_unavailable',
 	network: 'softphone.error.network',
+	emergency_unavailable: 'softphone.error.emergency_unavailable',
 	device_limit: 'softphone.error.device_limit',
 	server: 'softphone.error.server'
 };

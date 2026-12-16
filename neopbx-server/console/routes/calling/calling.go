@@ -53,6 +53,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	h.registerTrunkPages()
 	h.registerLines()
 	h.registerControl()
+	h.registerEmergencyCheck()
 }
 
 // fail answers an error: a refusal of the store with its code, anything

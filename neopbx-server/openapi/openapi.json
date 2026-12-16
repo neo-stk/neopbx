@@ -10441,6 +10441,7 @@
                     "type": "boolean",
                     "description": "Off removes the pictures taken from the provider and the directory."
                   },
+                  "api_tokens_change_sign_in": { "type": "boolean", "description": "Lets API tokens change single sign-on, the directory and the mail relay. This route takes a browser session with a step-up only." },
                   "public_url": {
                     "type": "string",
                     "description": "http:// or https:// with a host and no path; empty uses each request's address."
@@ -11832,6 +11833,7 @@
           "401": { "$ref": "#/components/responses/SignInRequired" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
           "413": { "$ref": "#/components/responses/PayloadTooLarge" },
           "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
           "429": { "$ref": "#/components/responses/RateLimited" }
@@ -13579,7 +13581,7 @@
         "operationId": "saveMailSettings",
         "tags": ["mail"],
         "summary": "Change the mail settings",
-        "description": "Sessions need a step-up. An API token with server.config may change from_address, from_name and notices only; a change of host, port, security, username or password from a token answers 403 `mail_relay_needs_console`. Without host the stored relay (host, port, security, username) stays and only the sender and the notices change. A password left out keeps the stored one, an empty one removes it; 400 `mail_password_required` when it is left out while the host, port or user name changes. An empty host turns mail off. The connection is STARTTLS or TLS with the certificate checked; \"none\" refuses a user name.",
+        "description": "Sessions need a step-up. An API token with server.config may change from_address, from_name and notices; a change of host, port, security, username or password from a token answers 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on, and each such change by a token is mailed to the owners (decision P148). Without host the stored relay (host, port, security, username) stays and only the sender and the notices change. A password left out keeps the stored one, an empty one removes it; 400 `mail_password_required` when it is left out while the host, port or user name changes. An empty host turns mail off. The connection is STARTTLS or TLS with the certificate checked; \"none\" refuses a user name.",
         "x-permission": "server.config",
         "security": [
           { "session": [] },
@@ -14400,7 +14402,7 @@
         "operationId": "createOIDCProvider",
         "tags": ["identity"],
         "summary": "Add an OpenID Connect provider",
-        "description": "A browser session needs a step-up; an API token with the permission does not. name, issuer_url and client_id are required. Rules that give a system role need the owner (403 `only_owner_assigns`).",
+        "description": "A browser session needs a step-up; an API token with the permission does not. name, issuer_url and client_id are required. Rules that give a system role need the owner (403 `only_owner_assigns`). An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -14624,7 +14626,7 @@
         "operationId": "updateOIDCProvider",
         "tags": ["identity"],
         "summary": "Change an OpenID Connect provider",
-        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. Rules that give a system role change only with the owner (403 `only_owner_assigns`).",
+        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. Rules that give a system role change only with the owner (403 `only_owner_assigns`). An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -14746,7 +14748,7 @@
         "operationId": "deleteOIDCProvider",
         "tags": ["identity"],
         "summary": "Remove an OpenID Connect provider",
-        "description": "A browser session needs a step-up; an API token with the permission does not. A provider accounts sign in through is refused (409 `provider_in_use`).",
+        "description": "A browser session needs a step-up; an API token with the permission does not. A provider accounts sign in through is refused (409 `provider_in_use`). An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -14826,7 +14828,7 @@
         "operationId": "setOIDCProviderIcon",
         "tags": ["identity"],
         "summary": "Upload a sign-in button icon",
-        "description": "Send the image as the entire request body. The limit is 131072 bytes. The server checks the bytes for SVG, PNG or WebP regardless of the request Content-Type. A browser session needs a step-up.",
+        "description": "Send the image as the entire request body. The limit is 131072 bytes. The server checks the bytes for SVG, PNG or WebP regardless of the request Content-Type. A browser session needs a step-up. An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -14869,7 +14871,7 @@
         "operationId": "removeOIDCProviderIcon",
         "tags": ["identity"],
         "summary": "Remove a sign-in button icon",
-        "description": "Clears the icon if present. A browser session needs a step-up.",
+        "description": "Clears the icon if present. A browser session needs a step-up. An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -14935,7 +14937,7 @@
         "operationId": "saveLDAPSettings",
         "tags": ["identity"],
         "summary": "Change the directory's settings",
-        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. An enabled directory needs a host and a base DN or a direct bind DN. Rules that give a system role change only with the owner.",
+        "description": "A browser session needs a step-up; an API token with the permission does not. Only the members sent change. An enabled directory needs a host and a base DN or a direct bind DN. Rules that give a system role change only with the owner. An API token gets 403 `token_sign_in_settings_off` unless the account setting `api_tokens_change_sign_in` is on; each change by a token is mailed to the owners (decision P148).",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -15056,7 +15058,7 @@
         "operationId": "testLDAPSettings",
         "tags": ["identity"],
         "summary": "Test the directory",
-        "description": "Connects with the settings sent over the saved ones, binds the service account and, with a username, finds that person and their groups. Nothing is saved. 502 `target_not_allowed`, `target_tls_failed`, `directory_bind_failed` or `directory_unreachable`, 504 `target_timeout`.",
+        "description": "Connects with the settings sent over the saved ones, binds the service account and, with a username, finds that person and their groups. Nothing is saved. A test of another host, port, connection type, certificate check or certificate authority than the saved one needs `bind_password` in the request, else 400 `directory_password_required`: the stored password goes only to the server it was saved for (decision P151b). 502 `target_not_allowed`, `target_tls_failed`, `directory_bind_failed` or `directory_unreachable`, 504 `target_timeout`.",
         "x-permission": "integration.edit",
         "security": [
           { "session": [] },
@@ -15605,7 +15607,7 @@
         "operationId": "restoreBackup",
         "tags": ["backups"],
         "summary": "Restore a backup",
-        "description": "Checks the backup in the background (manifest, version, checksums, passphrase, the server secret), makes a safety backup of a server that has accounts, prepares the swap and restarts the server, which swaps the backup in at its start, updates the database and ends every session. A backup of a newer NeoPBX, of another database kind or with a wrong passphrase fails the operation and changes nothing. `secret` is the old server's secret for a backup without keys made by another server. A browser session needs a step-up first (403 `step_up_required`); an API token does not (decision P26). Needs `backup.restore`, which only the owner holds by default.",
+        "description": "Checks the backup in the background (manifest, version, checksums, passphrase, the server secret), makes a safety backup of a server that has accounts, prepares the swap and restarts the server, which swaps the backup in at its start, updates the database and ends every session. A backup of a newer NeoPBX, of another database kind or with a wrong passphrase fails the operation and changes nothing. `secret` is the old server's secret for a backup without keys made by another server. Only a signed-in person after a step-up (403 `step_up_required`) starts a restore; an API token or an app gets 403 `restore_needs_console`, as a restore replaces every account and setting (decision P148a). On the server, `neopbx-server restore` restores without the console. Needs `backup.restore`, which only the owner holds by default.",
         "x-permission": "backup.restore",
         "security": [
           { "session": [] },
@@ -20594,7 +20596,7 @@
           "trunks"
         ],
         "summary": "Test a line's connection",
-        "description": "Tries the line: the phone engine, the line being on, the provider's address (looked up unless it is an IP address), then the sign-in, which Asterisk sends again now, or for a line that does not sign in whether the provider answers. It asks the provider with an OPTIONS request first. A line that signs in is held while Asterisk sends the sign-in again (Asterisk drops the registration first): its state reads testing, the engine keeps using it, and the drop is no outage in its state, since or history. The test waits for the provider's answer to the new sign-in, up to 30 seconds, and names the first thing that failed (result). One test of a line runs at a time (409 trunk_test_running); a line is tested again 10 seconds after its last test started at the earliest, and at most 4 tests run at once (429 trunk_test_too_soon, with Retry-After). Nothing is dialled.",
+        "description": "Tries the line: the phone engine, the line being on, the provider's address (looked up unless it is an IP address), then the sign-in, which Asterisk sends again now, or for a line that does not sign in whether the provider answers. It asks the provider with an OPTIONS request first. A line that signs in is held while Asterisk sends the sign-in again (Asterisk drops the registration first): its state reads testing, the engine keeps using it, and the drop is no outage in its state, since or history. The test waits for the provider's answer to the new sign-in, up to 30 seconds, and names the first thing that failed (result). One test of a line runs at a time (409 trunk_test_running); a line is tested again 10 seconds after its last test started at the earliest, and at most 4 tests run at once (429 trunk_test_too_soon, with Retry-After). While the line's last sign-in (a test's, Register again's or the watch's) still waits for its answer, the test starts none (409 trunk_sign_in_under_way, with Retry-After: the seconds until it is let go at the latest, 70 after it was sent). Nothing is dialled.",
         "x-permission": "trunk.edit",
         "security": [
           {
@@ -20916,7 +20918,7 @@
           "trunks"
         ],
         "summary": "Send a trunk's registration again",
-        "description": "Asterisk sends the trunk's REGISTER now. The answer comes before the provider's; GET /api/trunks/{id}/status shows the result once Asterisk has it. The server then watches the sign-in for up to 3 minutes and sends it again when Asterisk dropped it. A trunk that is off or does not register is refused (trunk_not_registering).",
+        "description": "Asterisk sends the trunk's REGISTER now. The answer comes before the provider's; GET /api/trunks/{id}/status shows the result once Asterisk has it. The server then watches the sign-in for up to 3 minutes and sends it again when Asterisk dropped it. A trunk that is off or does not register is refused (trunk_not_registering). One sign-in of a trunk is under way at a time: until Asterisk shows the answer to the last one (a test's, Register again's or the watch's), or 70 seconds after it was sent, another is refused (409 trunk_sign_in_under_way, with Retry-After: the seconds until it is let go at the latest).",
         "x-permission": "trunk.edit",
         "security": [
           {
@@ -23388,6 +23390,59 @@
             }
           },
           "401": { "$ref": "#/components/responses/SignInRequired" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/api/emergency/check": {
+      "post": {
+        "operationId": "checkEmergencyNumber",
+        "tags": ["call_rules"],
+        "summary": "Say whether a dialled string is an emergency call",
+        "description": "Whether the server places the dialled string as an emergency call when the signed-in person dials it from one of their devices, and to which number. It reads the string as the call engine does: the outside lines of the person's department, the country of the device's site or department and the server's country, codes that hide or show the number, pauses and the send key. The web caller asks before it places a call without a microphone. device_id is one of the person's own devices; without it the person's extension decides. A string over 80 characters is none. Needs no permission; at most 60 a minute per person.",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["number"],
+                "additionalProperties": false,
+                "properties": {
+                  "number": { "type": "string", "description": "The string as dialled" },
+                  "device_id": { "type": "string", "description": "One of the person's own devices" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/EmergencyCheck" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
           "429": { "$ref": "#/components/responses/RateLimited" }
         }
       }
@@ -62401,7 +62456,7 @@
           "system"
         ],
         "summary": "Change a mail's texts",
-        "description": "Changes the texts named in `texts` in one language; an empty text goes back to the default. A text may use only the variables of its default. Mails sent from now on use it. A browser session needs a step-up first; an API token with `server.config` does not.",
+        "description": "Changes the texts named in `texts` in one language; an empty text goes back to the default. A text may use only the variables of its default. Mails sent from now on use it. The texts of sign-in mails (every mail but voicemail, fax, live chat, backup, storage, system alert and test mails) carry no link, web or mail address or host name of their own (400 `mail_template_link`), and an API token changes them only while the server lets tokens change sign-in settings (403 `token_sign_in_settings_off`; each change is mailed to the owners, decision P148a). A browser session needs a step-up first; an API token with `server.config` does not.",
         "x-permission": "server.config",
         "security": [
           {
@@ -62507,7 +62562,7 @@
           "system"
         ],
         "summary": "Take back a mail's changed texts",
-        "description": "Every text of the mail in the language goes back to the default. A browser session needs a step-up first; an API token with `server.config` does not.",
+        "description": "Every text of the mail in the language goes back to the default. For a sign-in mail, an API token needs the server to let tokens change sign-in settings (403 `token_sign_in_settings_off`, P148a). A browser session needs a step-up first; an API token with `server.config` does not.",
         "x-permission": "server.config",
         "security": [
           {
@@ -67756,7 +67811,8 @@
           "your_address",
           "passkey_sign_in",
           "pictures_from_sign_in",
-          "public_url"
+          "public_url",
+          "api_tokens_change_sign_in"
         ],
         "additionalProperties": false,
         "properties": {
@@ -67782,6 +67838,7 @@
             "type": "boolean",
             "description": "People's pictures come from the sign-in provider's picture claim and the directory's photo (on by default)."
           },
+          "api_tokens_change_sign_in": { "type": "boolean", "description": "API tokens may change single sign-on providers, the directory connection and the mail relay (decision P148). Off on a new server." },
           "public_url": {
             "type": "string",
             "description": "The console's address as people reach it, for links in mails and passkeys; empty uses each request's address."
@@ -68489,9 +68546,42 @@
               {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["version", "started_at", "reloaded_at", "uptime_seconds"],
+                "required": ["version", "started_at", "reloaded_at", "uptime_seconds", "build", "expected_level"],
                 "properties": {
                   "version": { "type": "string", "description": "Asterisk's version." },
+                  "build": {
+                    "oneOf": [
+                      { "type": "null" },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["level", "recipe", "user", "expected"],
+                        "properties": {
+                          "level": {
+                            "type": "integer",
+                            "description": "NeoPBX's level of the build (docs/asterisk-build.md); 0 for any other build."
+                          },
+                          "recipe": {
+                            "type": ["string", "null"],
+                            "description": "The recipe's tag of NeoPBX's build, such as 24.0.0-b8bd3c992d89; null for another build."
+                          },
+                          "user": {
+                            "type": ["string", "null"],
+                            "description": "The build user Asterisk names in its version; null when it names none."
+                          },
+                          "expected": {
+                            "type": "boolean",
+                            "description": "Whether it is the build this server expects (level expected_level or newer). When not, Admin Home shows asterisk_outdated and sign-ins are not held one at a time."
+                          }
+                        }
+                      }
+                    ],
+                    "description": "The build the server read from Asterisk at the connect; null until it read one."
+                  },
+                  "expected_level": {
+                    "type": "integer",
+                    "description": "The level of NeoPBX's Asterisk build this server expects."
+                  },
                   "started_at": {
                     "type": ["string", "null"],
                     "format": "date-time",
@@ -73628,6 +73718,15 @@
           "caller_id": { "type": "string" }
         }
       },
+      "EmergencyCheck": {
+        "type": "object",
+        "required": ["emergency", "number"],
+        "additionalProperties": false,
+        "properties": {
+          "emergency": { "type": "boolean", "description": "The server places the string as an emergency call" },
+          "number": { "type": ["string", "null"], "description": "The emergency number the call goes to, null for none" }
+        }
+      },
       "EmergencyNumbers": {
         "type": "object",
         "required": ["country", "numbers", "forms"],
@@ -77593,7 +77692,8 @@
               "dial_code_emergency",
               "number_emergency",
               "phone_config_not_loaded",
-              "site_emergency_line"
+              "site_emergency_line",
+              "asterisk_outdated"
             ]
           },
           "severity": {

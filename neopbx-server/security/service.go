@@ -414,8 +414,7 @@ func LocalUnblock(ctx context.Context, db *store.DB, now time.Time, actor auditl
 
 // setRevision renews the revision row in a transaction.
 func setRevision(ctx context.Context, tx *store.Tx, now time.Time) error {
-	_, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, keyRevision, newRevision(), store.TimeValue(now))
+	err := store.PutConfig(ctx, tx, keyRevision, newRevision(), now)
 	return err
 }
 

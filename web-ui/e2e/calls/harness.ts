@@ -87,7 +87,7 @@ export async function openWebCaller(page: Page, state = 'registered'): Promise<v
 	// the engine rings only devices that are online.
 	if (state === 'registered')
 		await expect
-			.poll(() => deviceState('web1'), { timeout: 20_000, message: 'the web device is online' })
+			.poll(() => deviceState('7001'), { timeout: 20_000, message: 'the web device is online' })
 			.toBe('online');
 }
 
@@ -338,8 +338,42 @@ async function tap(page: Page, callId: string): Promise<void> {
 				}
 				return s1 * s1 + s2 * s2 - k * s1 * s2;
 			};
-			let lastKey = '';
-			let run = 0;
+			// A key counts after two blocks in a row. The same key counts again
+			// only after at least two blocks without one: the phone's keys
+			// have 60 ms gaps, while a block lost in the middle of a tone
+			// (jitter, concealment) is one block, and counted twice gave 477*
+			// for 47* (#479).
+			const counter = { lastKey: '', run: 0, quiet: 0, gapBefore: 0, counted: '' };
+			const count = (key: string) => {
+				const c = counter;
+				if (!key) {
+					c.quiet++;
+					c.run = 0;
+				} else {
+					if (key === c.lastKey && c.run > 0) c.run++;
+					else {
+						c.run = 1;
+						c.gapBefore = c.quiet;
+					}
+					c.quiet = 0;
+					if (c.run === 2 && (key !== c.counted || c.gapBefore >= 2)) {
+						t.keys += key;
+						c.counted = key;
+					}
+				}
+				c.lastKey = key;
+			};
+			// For the spec: the same counting over keys the test makes up
+			(w as unknown as { __countKeys: (keys: string[]) => string }).__countKeys = (keys) => {
+				const saved = { ...counter, keys: t.keys };
+				Object.assign(counter, { lastKey: '', run: 0, quiet: 9, gapBefore: 0, counted: '' });
+				t.keys = '';
+				for (const k of keys) count(k);
+				const heard = t.keys;
+				Object.assign(counter, saved);
+				t.keys = saved.keys;
+				return heard;
+			};
 			proc.onaudioprocess = (e) => {
 				const d = e.inputBuffer.getChannelData(0);
 				for (const v of d) pending.push(v);
@@ -358,11 +392,7 @@ async function tap(page: Page, callId: string): Promise<void> {
 						const ci = c.indexOf(Math.max(...c));
 						if (r[ri]! > 0.25 && c[ci]! > 0.25) key = pad[ri]![ci]!;
 					}
-					if (key && key === lastKey) {
-						run++;
-						if (run === 2) t.keys += key;
-					} else run = key ? 1 : 0;
-					lastKey = key;
+					count(key);
 					t.blocks.push({ db, share, key });
 					if (t.blocks.length > 50) t.blocks.shift();
 				}

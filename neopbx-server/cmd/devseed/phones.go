@@ -128,9 +128,7 @@ func seedPhones(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 	}
 	settings, _ := json.Marshal(map[string]any{"base_url": "https://pbx.fernhill.example", "transport": "tls", "srtp": "optional",
 		"tls_min_version": "1.2", "first_contact": "window", "window_seconds": 86400, "client_certificates": "verify"})
-	if _, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-		"provisioning.settings", string(settings), store.TimeValue(now)); err != nil {
+	if err := store.PutConfig(ctx, tx, "provisioning.settings", string(settings), now); err != nil {
 		return "", err
 	}
 	if err := auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "devseed.phones_seeded", TargetType: "phone",

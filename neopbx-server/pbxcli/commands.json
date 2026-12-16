@@ -294,7 +294,7 @@
     },
     {
       "name": "standby",
-      "summary": "The standby server: the role, the settings, a sync and a takeover."
+      "summary": "The standby server: its role, settings and state, and a sync."
     },
     {
       "name": "discord",
@@ -1558,7 +1558,7 @@
     {
       "name": "settings mail-set",
       "summary": "Change the mail sender or which security notices go out.",
-      "description": "An API token can change the sender's address and name and the notice switches; settings you leave out stay as they are. The mail server, port, connection type, user name and password decide where password reset links go, so they are changed in the console only (Settings, Mail, after a step-up).",
+      "description": "An API token can change the sender's address and name and the notice switches; settings you leave out stay as they are. The mail server, port, connection type, user name and password decide where password reset links go: they are changed in the console (Settings, Mail, after a step-up), or with a token only while the server allows it under Settings, Server, API tokens.",
       "route": "PUT /api/settings/mail",
       "permission": "server.config",
       "merge": "data",
@@ -2735,6 +2735,7 @@
     {
       "name": "oidc set-icon",
       "summary": "Upload a sign-in button icon as SVG, PNG or WebP, up to 128 KiB.",
+      "description": "The server must allow it: Settings, Server, API tokens (off on a new server); each change is mailed to the owners.",
       "route": "PUT /api/settings/oidc/providers/{id}/icon",
       "permission": "integration.edit",
       "changes_access": true,
@@ -2752,6 +2753,7 @@
     {
       "name": "oidc remove-icon",
       "summary": "Remove a provider's sign-in button icon.",
+      "description": "The server must allow it: Settings, Server, API tokens (off on a new server); each change is mailed to the owners.",
       "route": "DELETE /api/settings/oidc/providers/{id}/icon",
       "permission": "integration.edit",
       "changes_access": true,
@@ -2769,7 +2771,7 @@
     {
       "name": "oidc add",
       "summary": "Add an OpenID Connect provider.",
-      "description": "PKCE is on unless --use-pkce false is given. Rules that give a system role need the owner's token.",
+      "description": "PKCE is on unless --use-pkce false is given. Rules that give a system role need the owner's token. The server must allow it: Settings, Server, API tokens (off on a new server); each change is mailed to the owners.",
       "route": "POST /api/settings/oidc/providers",
       "permission": "integration.edit",
       "changes_access": true,
@@ -2957,6 +2959,7 @@
     {
       "name": "oidc change",
       "summary": "Change an OpenID Connect provider; only the flags given change.",
+      "description": "The server must allow it: Settings, Server, API tokens (off on a new server); each change is mailed to the owners.",
       "route": "PATCH /api/settings/oidc/providers/{id}",
       "permission": "integration.edit",
       "changes_access": true,
@@ -3148,6 +3151,7 @@
     {
       "name": "oidc remove",
       "summary": "Remove an OpenID Connect provider no account signs in through.",
+      "description": "The server must allow it: Settings, Server, API tokens (off on a new server); each change is mailed to the owners.",
       "route": "DELETE /api/settings/oidc/providers/{id}",
       "permission": "integration.edit",
       "changes_access": true,
@@ -3236,7 +3240,7 @@
     {
       "name": "ldap change",
       "summary": "Change the directory's settings; only the flags given change.",
-      "description": "Certificates are verified unless --skip-verify true is given. Rules that give a system role need the owner's token.",
+      "description": "Certificates are verified unless --skip-verify true is given. Rules that give a system role need the owner's token. The server must allow it: Settings, Server, API tokens (off on a new server); each change is mailed to the owners.",
       "route": "PATCH /api/settings/ldap",
       "permission": "integration.edit",
       "changes_access": true,
@@ -3726,41 +3730,6 @@
       "secrets": true,
       "examples": [
         "neopbx backups download neopbx-20261205-023000-scheduled-1a2b3c -o backup.tar"
-      ]
-    },
-    {
-      "name": "backups restore",
-      "summary": "Restore a backup: the server checks it, makes a safety backup and restarts with it.",
-      "description": "Every session ends and the accounts, settings and keys are the backup's. A backup of a newer NeoPBX or with a wrong passphrase changes nothing; neopbx backups status says why.",
-      "route": "POST /api/backups/{id}/restore",
-      "permission": "backup.restore",
-      "args": [
-        {
-          "name": "id",
-          "help": "the backup's id, from neopbx backups list"
-        }
-      ],
-      "destructive": true,
-      "exec": true,
-      "changes_access": true,
-      "flags": [
-        {
-          "name": "passphrase",
-          "in": "body",
-          "type": "string",
-          "help": "the backup's passphrase",
-          "secret": true
-        },
-        {
-          "name": "secret",
-          "in": "body",
-          "type": "string",
-          "help": "the old server's secret, for a backup without keys from another server",
-          "secret": true
-        }
-      ],
-      "examples": [
-        "neopbx backups restore neopbx-20261205-023000-scheduled-1a2b3c --passphrase-stdin --yes < passphrase.txt"
       ]
     },
     {
@@ -6167,7 +6136,7 @@
       "summary": "Have Asterisk send a trunk's registration again now.",
       "route": "POST /api/trunks/{id}/register",
       "permission": "trunk.edit",
-      "description": "The provider answers after the command returns; neopbx trunks status shows the result.",
+      "description": "The provider answers after the command returns; neopbx trunks status shows the result. On NeoPBX's Asterisk a trunk takes one sign-in at a time: while its last one waits for the provider's answer, at most 70 seconds, the command is refused with trunk_sign_in_under_way (exit 6) and the trunk signs in by itself.",
       "args": [
         {
           "name": "id",
@@ -7263,6 +7232,31 @@
       "route": "GET /api/emergency/numbers",
       "examples": [
         "neopbx emergency numbers"
+      ]
+    },
+    {
+      "name": "emergency check",
+      "summary": "Say whether a dialled number is an emergency call for you.",
+      "route": "POST /api/emergency/check",
+      "description": "Reads the number as the call engine does when you dial it: your department's outside lines, the country of your device's site and the server's. Nothing is dialled.",
+      "flags": [
+        {
+          "name": "number",
+          "in": "body",
+          "type": "string",
+          "help": "the number as dialled",
+          "required": true
+        },
+        {
+          "name": "device",
+          "in": "body",
+          "type": "string",
+          "help": "one of your devices, for the country of its site",
+          "field": "device_id"
+        }
+      ],
+      "examples": [
+        "neopbx emergency check --number 9112"
       ]
     },
     {
@@ -21750,6 +21744,7 @@
     {
       "name": "mail-templates update",
       "summary": "Change a mail's texts in one language; an empty text goes back to the default.",
+      "description": "The texts of sign-in mails (password reset, invitation, confirmation, security notices and the texts every mail shares) change by API token only while Settings, Server allows tokens to change sign-in settings; each such change is mailed to the owners. Those texts carry no links of their own: the server puts in the link to itself.",
       "route": "PUT /api/mail-templates/{name}",
       "permission": "server.config",
       "args": [
@@ -21776,12 +21771,13 @@
         }
       ],
       "examples": [
-        "neopbx mail-templates update welcome --lang de --texts '{\"server.mail.welcome.subject\": \"Willkommen bei Fernhill\"}'"
+        "neopbx mail-templates update voicemail --lang de --texts '{\"server.mail.voicemail.subject\": \"Neue Sprachnachricht\"}'"
       ]
     },
     {
       "name": "mail-templates reset",
       "summary": "Take back every changed text of a mail in one language.",
+      "description": "A sign-in mail's texts change by API token only while Settings, Server allows tokens to change sign-in settings.",
       "route": "DELETE /api/mail-templates/{name}",
       "permission": "server.config",
       "destructive": true,
@@ -21800,7 +21796,7 @@
         }
       ],
       "examples": [
-        "neopbx mail-templates reset welcome --lang de --yes"
+        "neopbx mail-templates reset voicemail --lang de --yes"
       ]
     },
     {
@@ -21881,103 +21877,12 @@
       ]
     },
     {
-      "name": "standby update",
-      "summary": "Change the role and the standby's settings. Give only what changes.",
-      "route": "PUT /api/system/standby",
-      "permission": "backup.restore",
-      "flags": [
-        {
-          "name": "role",
-          "in": "body",
-          "type": "string",
-          "help": "active or standby",
-          "enum": [
-            "active",
-            "standby"
-          ],
-          "field": "role"
-        },
-        {
-          "name": "active-url",
-          "in": "body",
-          "type": "string",
-          "help": "the active server's console address",
-          "field": "active_url"
-        },
-        {
-          "name": "target",
-          "in": "body",
-          "type": "string",
-          "help": "the backup target the active server copies to, from neopbx backups targets",
-          "field": "target_id"
-        },
-        {
-          "name": "sync-minutes",
-          "in": "body",
-          "type": "int",
-          "help": "how often to look for a backup, 5 to 1440",
-          "field": "sync_minutes"
-        },
-        {
-          "name": "probe-seconds",
-          "in": "body",
-          "type": "int",
-          "help": "how often to ask the active server, 10 to 600",
-          "field": "probe_seconds"
-        },
-        {
-          "name": "failures",
-          "in": "body",
-          "type": "int",
-          "help": "failed checks in a row that count as down, 2 to 100",
-          "field": "failures_to_take_over"
-        },
-        {
-          "name": "auto",
-          "in": "body",
-          "type": "bool",
-          "help": "take over by itself once the active server is down",
-          "field": "auto_take_over"
-        },
-        {
-          "name": "hook",
-          "in": "body",
-          "type": "string",
-          "help": "absolute path of a script run before a takeover",
-          "field": "hook"
-        },
-        {
-          "name": "passphrase",
-          "in": "body",
-          "type": "string",
-          "help": "the passphrase of the active server's backups; prefer --passphrase-stdin",
-          "field": "passphrase",
-          "secret": true
-        }
-      ],
-      "changes_access": true,
-      "examples": [
-        "neopbx standby update --role standby --active-url https://pbx.example.com --target 2 --passphrase-stdin < pass.txt"
-      ]
-    },
-    {
       "name": "standby sync",
       "summary": "Take and check the newest backup of the active server now.",
       "route": "POST /api/system/standby/sync",
       "permission": "server.config",
       "examples": [
         "neopbx standby sync"
-      ]
-    },
-    {
-      "name": "standby take-over",
-      "summary": "Take over from the active server: restore its newest backup and restart.",
-      "route": "POST /api/system/standby/take-over",
-      "permission": "backup.restore",
-      "destructive": true,
-      "exec": true,
-      "examples": [
-        "neopbx standby take-over --yes"
       ]
     },
     {
@@ -22492,6 +22397,18 @@
     }
   ],
   "excluded": [
+    {
+      "route": "POST /api/backups/{id}/restore",
+      "reason": "A restore replaces every account and setting, so an API token cannot start one: restore in the console (Settings, Backup) or with neopbx-server restore on the server."
+    },
+    {
+      "route": "PUT /api/system/standby",
+      "reason": "A standby with automatic takeover restores the newest backup by itself, so an API token cannot change the standby's settings: change them in the console (Settings, Backup)."
+    },
+    {
+      "route": "POST /api/system/standby/take-over",
+      "reason": "A takeover restores the newest backup, so an API token cannot start one: take over in the console (Settings, Backup)."
+    },
     {
       "route": "GET /api/faxes/{id}/pages/{page}",
       "reason": "Pictures of a fax's pages for the web caller's reader; neopbx fax download saves the whole fax as PDF."

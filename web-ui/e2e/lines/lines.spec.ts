@@ -342,6 +342,31 @@ test.describe("A line's page", () => {
 		await expectNoAxeViolations(page);
 	});
 
+	test('a test while the line signs in says when to try again, as no failure', async ({
+		page,
+		baseURL,
+		problems
+	}) => {
+		problems.allow.push(/http 409: POST .*\/api\/trunks\/\d+\/test|status of 409/);
+		const words =
+			'This line is signing in with its provider. Try again once the provider has answered, in a minute at the latest.';
+		await page.route(/\/api\/trunks\/\d+\/test$/, (route) =>
+			route.fulfill({
+				status: 409,
+				headers: { 'Retry-After': '64' },
+				json: { success: false, error: words, code: 'trunk_sign_in_under_way' }
+			})
+		);
+		const api = await ownerApi(baseURL!);
+		const id = await trunkId(api, 'Fernhill backup line');
+		await open(page, `/admin/lines/providers/${id}`, 'Fernhill backup line');
+		const band = page.getByRole('status').filter({ hasText: 'Not known' });
+		await band.getByRole('button', { name: 'Test connection' }).click();
+		const line = band.locator('.test-line');
+		await expect(line).toHaveText(words);
+		await expect(line).toHaveClass(/is-neutral/);
+	});
+
 	test('the old address of a trunk opens its page', async ({ page, baseURL }) => {
 		const api = await ownerApi(baseURL!);
 		const id = await trunkId(api, 'Fernhill backup line');

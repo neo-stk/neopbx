@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page, type Request } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs';
 import { authFile, type Role } from './roles.ts';
@@ -22,7 +22,28 @@ export const SW_INTERCEPT_FAILED =
 
 const HTTP_RESOURCE_FAILED = /^Failed to load resource: the server responded with a status of (\d{3})\b/;
 
-export const test = base.extend<{ problems: Problems; role: Role | 'anonymous'; allowProblems: Allowed }>({
+/** One line of a failed test's timeline: ms since the test began, then what happened */
+type Moment = { at: number; text: string };
+
+/**
+ * Where a request went, without its query: a query can carry a token (a
+ * password link's), and the timeline is kept as a CI artifact
+ */
+function where(url: string): string {
+	try {
+		const u = new URL(url);
+		return u.protocol === 'data:' || u.protocol === 'blob:' ? u.protocol : u.origin + u.pathname;
+	} catch {
+		return '(not a URL)';
+	}
+}
+
+export const test = base.extend<{
+	problems: Problems;
+	timeline: undefined;
+	role: Role | 'anonymous';
+	allowProblems: Allowed;
+}>({
 	/** Whose kept session the page has; 'anonymous' for none (the public pages) */
 	role: ['owner', { option: true }],
 	allowProblems: [[], { option: true }],
@@ -38,6 +59,48 @@ export const test = base.extend<{ problems: Problems; role: Role | 'anonymous'; 
 		info.skip(!available.includes(role), `no e2e session for ${role}`);
 		await use(authFile(role));
 	},
+	/**
+	 * A failed test leaves timeline.txt next to its screenshot: the page's
+	 * navigations, requests (method, address without the query, status and
+	 * time; no headers or bodies) and console messages, in order. The CI
+	 * keeps test-results but not the traces, which hold the sign-ins'
+	 * passwords.
+	 */
+	timeline: [
+		async ({ page }, use, info) => {
+			const start = Date.now();
+			const moments: Moment[] = [];
+			const note = (text: string) => moments.push({ at: Date.now() - start, text });
+			const began = new Map<Request, number>();
+			page.on('framenavigated', (f) => {
+				if (f === page.mainFrame()) note(`navigated ${where(f.url())}`);
+			});
+			page.on('request', (r) => {
+				began.set(r, Date.now());
+				note(`→ ${r.method()} ${where(r.url())}`);
+			});
+			const took = (r: Request) => {
+				const t = began.get(r);
+				began.delete(r);
+				return t === undefined ? '' : ` ${Date.now() - t} ms`;
+			};
+			page.on('requestfinished', async (r) => {
+				const status = (await r.response().catch(() => null))?.status() ?? '-';
+				note(`← ${status} ${r.method()} ${where(r.url())}${took(r)}`);
+			});
+			page.on('requestfailed', (r) =>
+				note(`✗ ${r.method()} ${where(r.url())} ${r.failure()?.errorText ?? ''}${took(r)}`)
+			);
+			page.on('console', (m) => note(`console ${m.type()}: ${m.text()}`));
+			page.on('pageerror', (e) => note(`pageerror: ${e.message}`));
+			await use(undefined);
+			if (info.status === info.expectedStatus) return;
+			for (const r of began.keys()) note(`… still open: ${r.method()} ${where(r.url())}`);
+			const lines = moments.map((m) => `${String(m.at).padStart(7)} ${m.text}`);
+			fs.writeFileSync(info.outputPath('timeline.txt'), lines.join('\n') + '\n');
+		},
+		{ auto: true }
+	],
 	problems: [
 		async ({ page, allowProblems }, use) => {
 			const problems: Problems = {

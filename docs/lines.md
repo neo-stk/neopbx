@@ -89,7 +89,7 @@ are up stay up.
 The answer to the new sign-in is told from a stale state two ways: Asterisk first answers
 Unregistered (the unregister) and then Registered or Rejected, and each answer sets the time of the
 next registration (the provider's expiry, or the retry after a refusal) beyond the initial
-delay of the sign-in (`lines.freshness`).
+delay of the sign-in (`pbx.SignInAnswer`, the same rule the sign-in guard below uses).
 
 Stock Asterisk 24.0.0 can lose the scheduled sign-in while the unregister is under way (#898,
 #1314), in two ways. When its timer fires while the unregister's request is still waiting for an
@@ -121,16 +121,54 @@ more: each sign-in it sends again is another unregister followed by a REGISTER, 
 fault. In the runs of #1314 against a provider that held the unregister's answers 16 s, it brought
 the line back in 10 of 10 runs with Asterisk's default delay before the sign-in, and in none of 20
 with a delay of 1 s (all 20 still unregistered after 5 sign-ins sent again). Without the watch (a
-sign-in sent from Asterisk's own command line) stock Asterisk lost the line in every run. On this
-build the watch is not needed. Its re-send can still start a second unregister in the few
-microseconds between pjsip's callback for the first unregister's answer and Asterisk's handling of
-it; the mark then ends early (#1867). After a test that got no answer, and
+sign-in sent from Asterisk's own command line) stock Asterisk lost the line in every run. Those
+runs were before one sign-in at a time (below): the re-sends that brought the line back overlapped
+an earlier unregister, which the server no longer does on NeoPBX's Asterisk (level 1 and up), so a
+slow provider needs the patched build.
+On this build the watch is not needed. After a test that got no answer, and
 after Register again (`POST /api/trunks/{id}/register`), the server looks at the registration
 every 2 seconds for up to 3 minutes. When it is more than 5 seconds overdue it sends the sign-in
 again, at most 5 times and 15 seconds apart; it stops once Asterisk has the provider's answer (the
 next registration more than 12 seconds away: the provider's expiry, or Asterisk's own retry after
 a refusal or a timeout). Each look updates the line's state as the background poll does. One
 watch runs per line.
+
+One sign-in of a line is under way at a time (#1867). A second `pjsip send register` while the
+first one's unregister waits for its answer could start a second unregister in the moment before
+Asterisk handles that answer, and the answer would then end early the wait our Asterisk patch
+adds (#1807). So on NeoPBX's Asterisk, after the server sends a sign-in (the test's, Register
+again's or the watch's), it sends none for that line until Asterisk shows the answer, and at most
+for 70 seconds, longer than the 64 seconds the patched Asterisk waits for an unregister's answer.
+Asterisk shows the answer when the registration is Registered or Rejected and either its state
+changed since the send or its next registration moved more than 12 seconds past the send:
+Asterisk sets the next registration 1 to 11 seconds ahead when told to sign in, so only the
+provider's expiry or a retry after a refusal puts it further. The second rule is what lets a line
+go that was already Rejected or Unregistered before, where the state may not change. A look at
+Asterisk that fails counts as "still under way". Meanwhile Test connection and Register again
+answer 409 `trunk_sign_in_under_way` with `Retry-After`, the seconds until the 70 are over; the
+line's page says that the line signs in by itself and when to try again at the latest, instead of
+an error. The watch looks again instead: when a sign-in it sent again is never answered, it sends
+the next one only after the 70 seconds, so up to three in its 3 minutes. Each line has its own
+turn; a line does not wait for another's sign-in.
+
+The guard is only right on an Asterisk with the patch (P159). The server reads which build it
+talks to from Asterisk's build user, `neopbx level <level> <recipe ref>` ([asterisk-build.md](asterisk-build.md)),
+after every connect, and turns the guard on from level 1. When the connection is lost it forgets
+the build, and until the next connect has read it, it asks Asterisk again before a sign-in. On an
+older or unknown build (a stock Asterisk, ours from before the level, or one whose version names
+no build) and when the build can't be read, it sends sign-ins as before: there the watch's
+overlapping re-sends are what brings a line at a slow provider back (36.5 s against a provider that
+holds every unregister's answers 16 s, where the guard would have left the line signed out).
+
+An Asterisk that is not the build the server expects, older or unnamed, shows on Admin Home as
+`asterisk_outdated` ("This Asterisk is not the build this server expects") while the server is
+connected to it, and goes into the event log and the server log once per server start. The fix is
+to update NeoPBX at a moment without calls: the Docker and the native update replace Asterisk only
+while no call is up. If the Asterisk image is pinned (`ASTERISK_TAG` in `.env`, or
+`asteriskImage.tag` in the Helm values), remove the pin first, since the update keeps a pinned
+image. The notice links to the phone engine in Settings, which shows the build Asterisk names (its
+level and recipe, or its build user) next to the version, and the expected level when it is
+another. `GET /api/pbx/status` has both in `asterisk.build` and `asterisk.expected_level`.
 
 One test of a line runs at a time (409 `trunk_test_running`); a line is tested again only 10
 seconds after its last test started, and at most 4 tests run on the server at once (429

@@ -605,6 +605,12 @@ func TestProviderSettingsTakeAnAPITokenWithoutStepUp(t *testing.T) {
 		tok := owner.do("POST", "/api/tokens", map[string]any{"name": "script", "full": true}).want(t, 201, "token").data()["token"].(string)
 		script := s.client("192.0.2.95")
 		script.bearer = tok
+		// A token changes providers only while the server lets it (decision P148)
+		if a := script.do("POST", "/api/settings/oidc/providers", body); a.status != 403 || a.code() != "token_sign_in_settings_off" {
+			t.Fatalf("token while the server does not allow it: %d %s", a.status, a.raw)
+		}
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"api_tokens_change_sign_in": true}).want(t, 200, "allow tokens")
 		v := script.do("POST", "/api/settings/oidc/providers", body).want(t, 201, "token adds").data()
 		if v["use_pkce"] != true || v["auto_provision"] != false || v["enabled"] != false {
 			t.Errorf("defaults: %v", v)

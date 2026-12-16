@@ -117,7 +117,7 @@ func (h *handlers) createInvitation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor := authn.Actor(r)
-	by := authn.From(r).Account.DisplayName()
+	by := authn.From(r).Account.MailName()
 	var out invitationAnswer
 	sender := securitymail.New(h.d)
 	now := h.a.Now()

@@ -179,9 +179,7 @@ func (h *handlers) updateSettings(w http.ResponseWriter, r *http.Request) {
 	raw, err := json.Marshal(s)
 	if err == nil {
 		err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-			if _, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-				ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-				settingsKey, string(raw), store.TimeValue(h.a.Now())); err != nil {
+			if err := store.PutConfig(ctx, tx, settingsKey, string(raw), h.a.Now()); err != nil {
 				return err
 			}
 			return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "app_settings.updated", TargetType: "settings"})

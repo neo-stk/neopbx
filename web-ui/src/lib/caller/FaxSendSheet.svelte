@@ -19,9 +19,10 @@
 
 	const send = $derived(callerFax.draft ? new FaxSend(callerFax.draft, callerFax) : null);
 	const wide = $derived(viewport.sheetMode === 'popover');
-	// The preview takes room only once there is something in it: before the first pages the dialog is
-	// the fields' width, and nothing empty is announced
-	const pages = $derived(!!(send?.preview || send?.previewing));
+	// The preview takes room only once there is something for it: before the first pages the dialog is
+	// the fields' width, and nothing empty is announced. Pages in the fax count before their preview is
+	// drawn (printouts the desktop app hands over come that way), so Send stays beside them in view
+	const pages = $derived(!!(send && (send.files.length > 0 || send.preview || send.previewing)));
 
 	$effect(() => {
 		const s = send;

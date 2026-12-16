@@ -45,6 +45,28 @@ export function generalChange(v: GeneralValues, changed: readonly string[]): Par
 	return Object.keys(out).length ? out : null;
 }
 
+/** The account settings of Settings › General, as the page holds them */
+export interface AccountValues {
+	public_url: string;
+	multi_company?: boolean;
+	api_tokens_change_sign_in: boolean;
+}
+
+/** The changed account settings for PATCH /api/settings/accounts, or null */
+export function accountChange(
+	v: AccountValues,
+	changed: readonly string[]
+): { public_url?: string; multi_company?: boolean; api_tokens_change_sign_in?: boolean } | null {
+	const out = {
+		...(changed.includes('public_url') ? { public_url: v.public_url.trim() } : {}),
+		...(changed.includes('multi_company') ? { multi_company: v.multi_company } : {}),
+		...(changed.includes('api_tokens_change_sign_in')
+			? { api_tokens_change_sign_in: v.api_tokens_change_sign_in }
+			: {})
+	};
+	return Object.keys(out).length ? out : null;
+}
+
 export interface NetworkValues {
 	[field: string]: unknown;
 	sip_port: number;

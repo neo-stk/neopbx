@@ -32,6 +32,7 @@ func TestAttendedTransferWhoseReferToNamesTheTarget(t *testing.T) {
 			if got := s.b1.TransferStates(); !reflect.DeepEqual(got, []asterisk.TransferState{asterisk.TransferAnswered}) {
 				t.Errorf("bob's phone was told %v", got)
 			}
+			s.advance(replacedLegGrace)
 			if s.b1.Calls() != 0 {
 				t.Errorf("bob still has %d calls", s.b1.Calls())
 			}
@@ -151,6 +152,7 @@ func TestAttendedTransferToACallThatStillRings(t *testing.T) {
 			if got := s.b1.TransferStates(); !reflect.DeepEqual(got, []asterisk.TransferState{asterisk.TransferAnswered}) {
 				t.Errorf("bob's phone was told %v", got)
 			}
+			s.advance(replacedLegGrace)
 			if s.b1.Calls() != 0 {
 				t.Errorf("bob still has %d calls", s.b1.Calls())
 			}

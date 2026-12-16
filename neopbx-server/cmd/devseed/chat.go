@@ -170,8 +170,7 @@ func seedChat(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 	}
 	// SMS through the test provider on the support hotline's number.
 	for k, v := range map[string]string{sms.KeyProvider: sms.ProviderTest, "chat.digest_minutes": "60"} {
-		if _, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-			ON CONFLICT (key) DO UPDATE SET value = excluded.value`, k, v, at(0)); err != nil {
+		if err := store.PutConfig(ctx, tx, k, v, s.now); err != nil {
 			return "", err
 		}
 	}

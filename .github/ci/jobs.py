@@ -57,9 +57,10 @@ APP_KEYS = "apps/mobile/l10n/keys.json"
 # every emergency form from them and fail when a client refuses or misses
 # one, so a change to a plan runs them in its own pull request.
 PLANS = "neopbx-server/numbering/countries/**"
-# Every emergency form of the plans, as the server writes them; the same
-# client tests read it (#1361)
-FORMS = "neopbx-server/numbering/testdata/emergency_forms.json"
+# Every emergency form of every plan and how the server reads dialled
+# strings (emergency_forms.json, emergency_readings.json): the clients' tests
+# read both
+FORMS = "neopbx-server/numbering/testdata/emergency_*.json"
 # Server parts a pull request tests where they are read. The jobs that
 # install, package or start the whole server (the docker and native
 # installs, the chart, the meetings, the Electron app and extension, the web
