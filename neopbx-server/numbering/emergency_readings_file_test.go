@@ -100,6 +100,10 @@ func emergencyReadingsJSON(t *testing.T) []byte {
 			add(strings.Join(strings.Split(n, ""), "\u2013"))
 			add("\u2212" + n)
 			add(n + "\u2009")
+			// Every one of them inside the number, so each reader must know all of them
+			for _, sep := range TypographicSeparators {
+				add(n[:1] + sep + n[1:])
+			}
 			// France's 3651 is a code on a French server only
 			add("3651" + n)
 			add("#31#3651" + n)

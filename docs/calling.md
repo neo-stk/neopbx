@@ -278,7 +278,9 @@ drops the dashes and spaces text carries between the digits (en and em dash, hyp
 non-breaking hyphen, minus sign, soft hyphen, the narrow and wide spaces): `*67112`,
 `#31#*67 110`, `1–1–2` and `−112` are emergency calls, as the phone app reads them (#1916). The
 failsafe takes each such character off as the whole character it is. `*82` stays no such code: it
-is NeoPBX's barge code. An ordinary number takes none of these.
+is NeoPBX's barge code. An ordinary number other than a help line takes none of these. Help lines
+read the same way, so `116117` with an en space after it is the help line, where it went out as a
+local number before.
 
 Some international forms also read as an outside-line 0 followed by a number of the country
 (`0049112` as 0 + `049112`, `0033 0 116117` as 0 + `03 30 11 61 17`). The emergency reading wins:

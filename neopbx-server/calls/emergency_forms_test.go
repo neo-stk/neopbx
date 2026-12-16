@@ -567,9 +567,10 @@ func TestTheFailsafeWithTheCapOfOutsideLinesLoadsInSeconds(t *testing.T) {
 
 // The server reads what the phone app reads before an emergency number:
 // North America's *67 on every server (P158c (4), #1916), through the
-// engine and through the failsafe alike. The dashes and spaces text
-// carries are no SIP phone's: a request line with them reaches no
-// dialplan, so numbering's and astconf's tests hold those.
+// engine and through the failsafe alike, and the dashes and spaces text
+// carries. A phone sends those percent-encoded in the request line, and
+// Asterisk hands the dialplan the decoded bytes; raw in the request line
+// they get no answer at all, before any dialplan.
 func TestTheServerReadsStarSixtySevenBeforeAnEmergencyNumber(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"engine", "failsafe"} {
@@ -579,6 +580,8 @@ func TestTheServerReadsStarSixtySevenBeforeAnEmergencyNumber(t *testing.T) {
 			a1 := pbx.Phone("a1")
 			for i, d := range []struct{ dialled, want string }{
 				{"*67112", "112"}, {"#31#*67110", "110"}, {"*670112", "112"},
+				// An en dash between the digits, a thin space after them, a soft hyphen inside
+				{"1%E2%80%931%E2%80%932", "112"}, {"112%E2%80%89", "112"}, {"1%C2%AD10", "110"},
 			} {
 				ctx := pbx.Context()
 				out, err := a1.Dial(ctx, d.dialled)

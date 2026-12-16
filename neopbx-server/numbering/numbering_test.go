@@ -175,6 +175,9 @@ func TestGermanEmergencyNumbers(t *testing.T) {
 		// app reads them (P158c (4), #1916)
 		"*67112": "112", "*67 0112": "112", "#31#*67 110": "110", "1\u20131\u20132": "112", "\u2212112": "112",
 		"1\u00ad12": "112", "112\u2009": "112", "1\u202f12": "112", "+49\u2011112": "112",
+		// They go before the end of the number is found: a dash inside "ext" still ends it, as in the
+		// failsafe (review35 M8)
+		"112e\u2013xt5": "112", "110\u2009p\u20094": "110",
 	} {
 		if got, ok := p.Emergency(in); !ok || got != want {
 			t.Errorf("Emergency(%q) = %q, %v; want %q", in, got, ok, want)
