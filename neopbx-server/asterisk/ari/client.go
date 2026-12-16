@@ -121,6 +121,8 @@ type Client struct {
 	log    *slog.Logger
 	clock  clock.Clock
 	events chan asterisk.Event
+	// kick wakes a waiting resubscribe at once (Resubscribe).
+	kick chan struct{}
 
 	mu      sync.Mutex
 	running bool
@@ -175,6 +177,7 @@ func New(cfg Config) (*Client, error) {
 		log:    cfg.Logger,
 		clock:  cfg.Clock,
 		events: make(chan asterisk.Event, cfg.EventBuffer),
+		kick:   make(chan struct{}, 1),
 	}, nil
 }
 
@@ -343,28 +346,66 @@ func (c *Client) subscribe(ctx context.Context, warn bool) bool {
 			pause = min(pause*2, 100*time.Millisecond)
 			continue
 		}
-		if warn {
+		switch {
+		case !warn:
+		case noEventSource(err):
+			// Expected on a server without devices and lines (#175).
+			c.log.Info("no PJSIP endpoint yet: registration events start once the first device or line is set up",
+				"sources", c.cfg.Subscriptions)
+		default:
 			c.log.Warn("could not subscribe to event sources; trying again while connected", "sources", c.cfg.Subscriptions, "err", err)
 		}
 		return false
 	}
 }
 
-// resubscribe tries the subscription again with a growing pause until it
-// works or ctx ends, so registration events start once the first PJSIP
-// endpoint exists.
+// resubscribe tries the subscription again until it works or ctx ends, so
+// registration events start once the first PJSIP endpoint exists. It tries
+// at once when Resubscribe is called, as after a change of Asterisk's
+// configuration, and otherwise with a pause that grows to five times
+// MaxBackoff: each refusal is a line in Asterisk's log (#175).
 func (c *Client) resubscribe(ctx context.Context) {
 	pause := c.cfg.MinBackoff
 	for {
-		if !c.sleep(ctx, pause) {
+		if !c.sleepOrKick(ctx, pause) {
 			return
 		}
 		if c.subscribe(ctx, false) {
 			c.log.Info("subscribed to event sources", "sources", c.cfg.Subscriptions)
 			return
 		}
-		pause = min(pause*2, c.cfg.MaxBackoff)
+		pause = min(pause*2, 5*c.cfg.MaxBackoff)
 	}
+}
+
+// Resubscribe asks a connection whose subscription Asterisk refused to try
+// again now: the pbx service calls it after each apply, which may have
+// made the first PJSIP endpoint. It does nothing otherwise.
+func (c *Client) Resubscribe() {
+	select {
+	case c.kick <- struct{}{}:
+	default:
+	}
+}
+
+// sleepOrKick is sleep that a Resubscribe ends early.
+func (c *Client) sleepOrKick(ctx context.Context, d time.Duration) bool {
+	t := c.clock.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C():
+		return true
+	case <-c.kick:
+		return true
+	case <-ctx.Done():
+		return false
+	}
+}
+
+// noEventSource reports Asterisk's refusal of a subscription to a source
+// that does not exist yet, such as endpoint:PJSIP without any endpoint.
+func noEventSource(err error) bool {
+	return errors.Is(err, asterisk.ErrInvalid) && strings.Contains(strings.ToLower(err.Error()), "does not exist")
 }
 
 // read reads events until the connection breaks or ctx ends. A ping
