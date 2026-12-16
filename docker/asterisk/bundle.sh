@@ -25,9 +25,12 @@ is_glibc() {
 	return 1
 }
 
+# elf_files: the tree's dynamically linked ELF files. A static executable
+# (the log filter, a Go program without cgo) needs no library, RPATH or
+# strip of its own.
 elf_files() {
 	find "$root" -type f | while read -r f; do
-		if file -b "$f" | grep -q '^ELF'; then
+		if file -b "$f" | grep -q '^ELF' && ! file -b "$f" | grep -q 'statically linked'; then
 			echo "$f"
 		fi
 	done
