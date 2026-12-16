@@ -227,6 +227,9 @@ printf '%s\n' $modules > "$root/share/neopbx/modules.txt"
 
 mv "$root/sbin/asterisk" "$root/sbin/asterisk.bin"
 install -m 0755 "$recipe/asterisk-launcher.sh" "$root/sbin/asterisk"
+install -m 0755 "$recipe/logfilter-build/neopbx-asterisk-log" "$root/sbin/neopbx-asterisk-log"
+mkdir -p "$root/share/licenses/neopbx-asterisk-log"
+install -m 0644 "$recipe/logfilter-build/go-LICENSE" "$root/share/licenses/neopbx-asterisk-log/Go-LICENSE"
 install -m 0644 "$recipe/openssl.cnf" "$root/share/neopbx/openssl.cnf"
 mkdir -p "$root/lib/ossl-modules"
 
