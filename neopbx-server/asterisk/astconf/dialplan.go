@@ -24,6 +24,45 @@ const dialledVar = "NPBX_DIALLED"
 // (numbering.NumberEnds), and the failsafe ends it at the first x.
 const safeExten = `${REPLACE(EXTEN,\,:X,x)}`
 
+// utf8Classes sort the bytes of a dialled string for the dialplan's check
+// of valid UTF-8 (#1933): each range of bytes becomes one ASCII letter
+// (REPLACE, which reads \xNN escapes), and utf8Sequence then reads the
+// letters. A call whose dialled string is not valid UTF-8 does not reach
+// the engine through Asterisk, so it goes to the failsafe. The check needs
+// no locale: Asterisk's REGEX reads bytes as the process's locale says.
+var utf8Classes = []struct {
+	letter byte
+	lo, hi byte
+}{
+	{'z', 0x01, 0x7f},                                       // ASCII first, so the letters below stay as they are
+	{'a', 0x80, 0x8f}, {'b', 0x90, 0x9f}, {'c', 0xa0, 0xbf}, // continuation bytes
+	{'x', 0xc0, 0xc1}, {'d', 0xc2, 0xdf}, // a two-byte lead, overlong ones never
+	{'e', 0xe0, 0xe0}, {'f', 0xe1, 0xec}, {'g', 0xed, 0xed}, {'f', 0xee, 0xef},
+	{'h', 0xf0, 0xf0}, {'i', 0xf1, 0xf3}, {'j', 0xf4, 0xf4}, {'x', 0xf5, 0xff},
+}
+
+// utf8Sequence holds for the letters of valid UTF-8 as jansson checks it:
+// no lone or overlong sequence, no surrogate, nothing above U+10FFFF.
+const utf8Sequence = "^(z|d[abc]|ec[abc]|f[abc][abc]|g[ab][abc]|h[bc][abc][abc]|i[abc][abc][abc]|ja[abc][abc])*$"
+
+// utf8Var holds the letters of the dialled string while the entry checks
+// it.
+const utf8Var = "NPBX_UTF8"
+
+// utf8Steps are the dialplan steps of the check: they leave the letters
+// of EXTEN in utf8Var.
+func utf8Steps() []string {
+	steps := []string{fmt.Sprintf("Set(%s=${EXTEN})", utf8Var)}
+	for _, c := range utf8Classes {
+		var find strings.Builder
+		for b := int(c.lo); b <= int(c.hi); b++ {
+			fmt.Fprintf(&find, `\\x%02x`, b)
+		}
+		steps = append(steps, fmt.Sprintf("Set(%s=${REPLACE(%s,%s,%c)})", utf8Var, utf8Var, find.String(), c.letter))
+	}
+	return steps
+}
+
 // failsafeVar holds the dialled string in the failsafe, with safeExten's
 // replacements, so no comma splits a function's arguments.
 const failsafeVar = "NPBX_FAILSAFE_EXTEN"
@@ -73,12 +112,23 @@ func renderExtensions(cfg Config) *confWriter {
 	// Entry into the call engine. When the engine has not registered the
 	// Stasis application, Stasis sets STASISSTATUS to FAILED right away and
 	// the call goes on to the failsafe. When the engine is done with a call
-	// and hands it back without a new place in the dialplan, it ends.
+	// and hands it back without a new place in the dialplan, it ends. A
+	// dialled string that is not valid UTF-8 never reaches the engine
+	// (utf8Classes): the failsafe reads it, so an emergency number in it
+	// is still one, and refuses the rest.
 	entry := func(context, kind, failsafe, failsafeExten string, extens ...string) {
 		w.section(context, fmt.Sprintf("Calls from %ss enter the call engine. The failsafe takes them when", kind),
-			"the engine is not connected.")
+			"the engine is not connected, and those whose number is not valid UTF-8.")
 		for _, e := range extens {
-			w.dialplan(fmt.Sprintf("exten => %s,1,Stasis(%s,%s)", e, ARIApplication, kind))
+			for i, step := range utf8Steps() {
+				if i == 0 {
+					w.dialplan(fmt.Sprintf("exten => %s,1,%s", e, step))
+				} else {
+					w.dialplan(" same => n," + step)
+				}
+			}
+			w.dialplan(fmt.Sprintf(` same => n,GotoIf($[${REGEX("%s" ${%s})}]?:%s,%s,1)`, utf8Sequence, utf8Var, failsafe, failsafeExten))
+			w.dialplan(fmt.Sprintf(" same => n,Stasis(%s,%s)", ARIApplication, kind))
 			w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${STASISSTATUS}" = "FAILED"]?%s,%s,1)`, failsafe, failsafeExten))
 			w.dialplan(" same => n,Hangup()")
 		}

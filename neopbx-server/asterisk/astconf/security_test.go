@@ -299,6 +299,10 @@ func TestFallbackNumberIsNotAnOwnNumber(t *testing.T) {
 	}
 }
 
+// entryCheck begins every entry into the engine: the dialled string's check
+// for valid UTF-8 (#1933).
+var entryCheck = "Set(" + utf8Var + "=${EXTEN})"
+
 // TestContactUserReachesTheEngine checks #34: calls to a registered
 // contact carry its user as the extension, so a contact user the number
 // pattern does not match gets an entry of its own in the trunks' context.
@@ -312,14 +316,14 @@ func TestContactUserReachesTheEngine(t *testing.T) {
 	} {
 		files := renderSample(t, func(c *Config) { c.Trunks[1].ContactUser = tc.user })
 		ext := string(files[FileExtensions])
-		has := strings.Contains(ext, "exten => "+tc.user+",1,Stasis(neopbx,trunk)")
+		has := strings.Contains(ext, "exten => "+tc.user+",1,"+entryCheck)
 		if has != tc.entry {
 			t.Errorf("contact user %q: entry %v, want %v", tc.user, has, tc.entry)
 		}
 	}
 	// "s" is the entry for calls without a number already.
 	files := renderSample(t, func(c *Config) { c.Trunks[1].ContactUser = "s" })
-	if n := strings.Count(string(files[FileExtensions]), "exten => s,1,Stasis(neopbx,trunk)"); n != 1 {
+	if n := strings.Count(string(files[FileExtensions]), "exten => s,1,"+entryCheck); n != 1 {
 		t.Errorf("contact user s: %d entries", n)
 	}
 	// Two trunks whose users differ only in dashes share one entry, which
@@ -329,7 +333,7 @@ func TestContactUserReachesTheEngine(t *testing.T) {
 		c.Trunks = append(c.Trunks, Trunk{ID: "t5", Mode: TrunkRegister, Host: "198.51.100.9", Transport: TransportUDP,
 			Username: "u", Password: "test-only-secret", ContactUser: "inboundcalls", Codecs: []string{"alaw"}})
 	})
-	if n := strings.Count(string(files[FileExtensions]), ",1,Stasis(neopbx,trunk)"); n != 3 {
+	if n := strings.Count(string(files[FileExtensions]), " same => n,Stasis(neopbx,trunk)"); n != 3 {
 		t.Errorf("%d trunk entries, want 3 (pattern, s, inbound-calls)", n)
 	}
 	for _, u := range []string{"_X.", "h", "t", "T", "i", "---"} {

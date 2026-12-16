@@ -209,6 +209,12 @@ calls to it.
 - `neopbx-devices` and `neopbx-trunks` match every dialled string that starts with a digit, `*`, `#`
   or `+` (and `s` for trunks) and run `Stasis(neopbx,device)` or `Stasis(neopbx,trunk)`. The
   pattern does not match Asterisk's special extensions such as `h`.
+- Before `Stasis` they check that the dialled string is valid UTF-8 (#1933). Each byte becomes the
+  letter of its class (`REPLACE` with `\\xNN` escapes, so no locale is involved) and `REGEX` reads
+  the letters. A string that is not valid UTF-8 cannot reach the engine, so it goes to the
+  failsafe in both modes: an emergency number in it is still one there, and the rest is refused
+  at once. Valid UTF-8, such as the typographic dashes and spaces a phone sends percent-encoded,
+  still goes to the engine.
 - A provider sends calls to the contact a registration trunk registered, so they arrive with its
   contact user as the extension. `neopbx-trunks` has an entry for each contact user the pattern
   does not match, such as sipgate's `inbound-calls`. Asterisk ignores dashes when it compares
