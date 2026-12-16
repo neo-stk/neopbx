@@ -46,3 +46,10 @@ runs:
         path: ${{ env.NEOPBX_GO_CACHE_PATHS }}
         key: ${{ steps.go.outputs.key }}${{ hashFiles('neopbx-server/go.sum') }}
         restore-keys: ${{ steps.go.outputs.key }}
+
+    # The module download on its own, tried again when the proxy drops it
+    # (proxy.golang.org answered a stream error INTERNAL_ERROR), as the other
+    # downloads are; with the cache restored it fetches nothing
+    - name: Go's modules
+      shell: bash
+      run: .github/retry.sh 3 300 bash -c 'cd neopbx-server && go mod download'
