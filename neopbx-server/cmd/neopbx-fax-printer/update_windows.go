@@ -132,11 +132,19 @@ func (winUpdate) elevate(exe string, args []string) (int, error) {
 
 // adminDirSDDL lets administrators and the system do everything and the
 // accounts read (they read the result, and the account's waiting program
-// runs from there); nothing is inherited from the parent.
-const adminDirSDDL = "O:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;BU)"
+// runs from there); nothing is inherited from the parent. privateDirSDDL
+// leaves the accounts out, until what is in the folder is checked.
+const (
+	adminDirSDDL   = "O:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;BU)"
+	privateDirSDDL = "O:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)"
+)
 
-func (winUpdate) makeAdminDir(path string) error {
-	sd, err := windows.SecurityDescriptorFromString(adminDirSDDL)
+func (winUpdate) makeAdminDir(path string, readable bool) error {
+	sddl := privateDirSDDL
+	if readable {
+		sddl = adminDirSDDL
+	}
+	sd, err := windows.SecurityDescriptorFromString(sddl)
 	if err != nil {
 		return err
 	}
@@ -148,6 +156,20 @@ func (winUpdate) makeAdminDir(path string) error {
 	}
 	// Fails when the folder exists: only a folder made now can be this step's
 	return windows.CreateDirectory(p, &sa)
+}
+
+// letAccountsRead gives the folder adminDirSDDL's access list; Windows
+// carries the accounts' read on to what is in it.
+func (winUpdate) letAccountsRead(path string) error {
+	sd, err := windows.SecurityDescriptorFromString(adminDirSDDL)
+	if err != nil {
+		return err
+	}
+	dacl, _, err := sd.DACL()
+	if err != nil {
+		return err
+	}
+	return windows.SetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, dacl, nil)
 }
 
 // The rights that change a folder or what is in it.

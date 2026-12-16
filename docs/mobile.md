@@ -1359,9 +1359,11 @@ Who else can use the install key and the session on the same computer:
     folder, asks for the system's prompt once and runs `update raised` from there. The raised step
     makes its own folder inside the install folder (`updates\<a new name>`, which only
     administrators can make there), with a descriptor that lets only administrators and the system
-    write, reads its owner and every entry back, and refuses a link or junction anywhere on the
-    way. It copies the package and its signed list there, checks them against the release key the
-    program carries, and refuses while NeoPBX or its fax printer runs in another person's session
+    read and write, reads its owner and every entry back, and refuses a link or junction anywhere on
+    the way. It copies the signed list there first and checks it against the release key the
+    program carries, then only the package the list names, no larger than its signed size, and
+    checks that; only then may the accounts read the folder (the account's waiting step runs from
+    there). It refuses while NeoPBX or its fax printer runs in another person's session
     ("Someone else on this computer has NeoPBX open."). It then hands over to a copy of itself in
     that folder (`update finish`), which waits for the app and its fax printer programs, checks
     again that nobody opened NeoPBX meanwhile and that the copy is still the checked one, and runs

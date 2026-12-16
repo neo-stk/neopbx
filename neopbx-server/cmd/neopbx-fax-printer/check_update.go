@@ -85,27 +85,33 @@ func checkUpdateCmd(args []string) int {
 
 // desktopManifest is what the check reads of a desktop release's signed list.
 type desktopManifest struct {
-	Schema  int    `json:"schema_version"`
-	Product string `json:"product"`
-	Version string `json:"version"`
-	Files   []struct {
-		Name   string `json:"name"`
-		Size   int64  `json:"size_bytes"`
-		SHA256 string `json:"sha256"`
-	} `json:"files"`
+	Schema  int            `json:"schema_version"`
+	Product string         `json:"product"`
+	Version string         `json:"version"`
+	Files   []manifestFile `json:"files"`
 }
 
-func checkUpdate(dir, name, version string, keys []ed25519.PublicKey) error {
+// manifestFile is one package of a release's signed list.
+type manifestFile struct {
+	Name   string `json:"name"`
+	Size   int64  `json:"size_bytes"`
+	SHA256 string `json:"sha256"`
+}
+
+// signedEntry reads the release's list in dir, checks its signature with
+// keys and that it is this product's version, and gives the entry for the
+// package name.
+func signedEntry(dir, name, version string, keys []ed25519.PublicKey) (manifestFile, error) {
 	if name != filepath.Base(name) || strings.ContainsAny(name, `\/:`) {
-		return errors.New("not a file name")
+		return manifestFile{}, errors.New("not a file name")
 	}
 	manifest, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
 	if err != nil {
-		return err
+		return manifestFile{}, err
 	}
 	sig, err := os.ReadFile(filepath.Join(dir, "manifest.json.sig"))
 	if err != nil {
-		return err
+		return manifestFile{}, err
 	}
 	signed := false
 	for _, k := range keys {
@@ -114,33 +120,41 @@ func checkUpdate(dir, name, version string, keys []ed25519.PublicKey) error {
 		}
 	}
 	if !signed {
-		return errors.New("the list is not signed with the release key")
+		return manifestFile{}, errors.New("the list is not signed with the release key")
 	}
 	var m desktopManifest
 	if err := json.Unmarshal(manifest, &m); err != nil {
-		return err
+		return manifestFile{}, err
 	}
 	if m.Schema != 1 || m.Product != "neopbx-desktop" || m.Version != version {
-		return fmt.Errorf("the list is for %s %s", m.Product, m.Version)
+		return manifestFile{}, fmt.Errorf("the list is for %s %s", m.Product, m.Version)
 	}
 	for _, f := range m.Files {
-		if f.Name != name {
-			continue
+		if f.Name == name {
+			return f, nil
 		}
-		file, err := os.Open(filepath.Join(dir, name))
-		if err != nil {
-			return err
-		}
-		defer file.Close()
-		h := sha256.New()
-		n, err := io.Copy(h, io.LimitReader(file, f.Size+1))
-		if err != nil {
-			return err
-		}
-		if n != f.Size || hex.EncodeToString(h.Sum(nil)) != strings.ToLower(f.SHA256) {
-			return errors.New("the package is not the one the list names")
-		}
-		return nil
 	}
-	return errors.New("the list names no such package")
+	return manifestFile{}, errors.New("the list names no such package")
+}
+
+func checkUpdate(dir, name, version string, keys []ed25519.PublicKey) error {
+	f, err := signedEntry(dir, name, version, keys)
+	if err != nil {
+		return err
+	}
+	file, err := os.Open(filepath.Join(dir, name))
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	h := sha256.New()
+	n, err := io.Copy(h, io.LimitReader(file, f.Size+1))
+	if err != nil {
+		return err
+	}
+	// The whole hash, every digit
+	if n != f.Size || hex.EncodeToString(h.Sum(nil)) != strings.ToLower(f.SHA256) {
+		return errors.New("the package is not the one the list names")
+	}
+	return nil
 }

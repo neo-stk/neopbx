@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -29,6 +30,9 @@ type fakeUpdate struct {
 	elevated [][]string
 	started  [][]string
 	ran      [][]string
+	startErr error
+	// folders: what was done to folders, in order ("private <path>", "readable <path>", "open <path>")
+	folders []string
 }
 
 func (f *fakeUpdate) alive(pid int) bool {
@@ -49,7 +53,15 @@ func (f *fakeUpdate) elevate(exe string, args []string) (int, error) {
 	return f.code, f.err
 }
 
-func (f *fakeUpdate) makeAdminDir(path string) error { return os.Mkdir(path, 0o755) }
+func (f *fakeUpdate) makeAdminDir(path string, readable bool) error {
+	f.folders = append(f.folders, map[bool]string{true: "readable ", false: "private "}[readable]+path)
+	return os.Mkdir(path, 0o755)
+}
+
+func (f *fakeUpdate) letAccountsRead(path string) error {
+	f.folders = append(f.folders, "open "+path)
+	return nil
+}
 
 func (f *fakeUpdate) proveAdminDir(path string, _ bool) error {
 	if f.prove != nil {
@@ -67,7 +79,7 @@ func (f *fakeUpdate) noLinks(path string) error {
 
 func (f *fakeUpdate) start(exe string, args []string) (int, error) {
 	f.started = append(f.started, append([]string{exe}, args...))
-	return 4242, nil
+	return 4242, f.startErr
 }
 
 func (f *fakeUpdate) run(exe string, args []string) (int, error) {
@@ -83,13 +95,19 @@ const testMSI = "neopbx-desktop-1.1.0-windows-x64.msi"
 // key the build takes as the test key, and gives their folder.
 func signedRelease(t *testing.T, body []byte) string {
 	t.Helper()
+	return signedReleaseSum(t, body, func(sum string) string { return sum })
+}
+
+// signedReleaseSum is signedRelease with the list's hash as sum makes it.
+func signedReleaseSum(t *testing.T, body []byte, sum func(string) string) string {
+	t.Helper()
 	pub, priv, _ := ed25519.GenerateKey(nil)
 	old := testReleaseKey
 	testReleaseKey = hex.EncodeToString(pub)
 	t.Cleanup(func() { testReleaseKey = old })
-	sum := sha256.Sum256(body)
+	digest := sha256.Sum256(body)
 	manifest, _ := json.Marshal(map[string]any{"schema_version": 1, "product": "neopbx-desktop", "version": "1.1.0", "prerelease": false,
-		"files": []map[string]any{{"name": testMSI, "os": "windows", "arch": "x64", "size_bytes": len(body), "sha256": hex.EncodeToString(sum[:])}}})
+		"files": []map[string]any{{"name": testMSI, "os": "windows", "arch": "x64", "size_bytes": len(body), "sha256": sum(hex.EncodeToString(digest[:]))}}})
 	dir := t.TempDir()
 	for name, b := range map[string][]byte{"manifest.json": manifest, "manifest.json.sig": ed25519.Sign(priv, manifest), testMSI: body} {
 		if err := os.WriteFile(filepath.Join(dir, name), b, 0o600); err != nil {
@@ -209,6 +227,66 @@ func TestTheRaisedStepWorksOnlyInAFolderItMadeAndProved(t *testing.T) {
 	refused("an install for one account", raisedFailed, func(dir string, _ *fakeUpdate) {
 		_ = os.WriteFile(filepath.Join(dir, "package-kind"), []byte("exe"), 0o644)
 	})
+	refused("a junction in the install folder", raisedFolder, func(dir string, f *fakeUpdate) {
+		f.links = func(path string) error {
+			if path == dir {
+				return errors.New("a junction")
+			}
+			return nil
+		}
+	})
+	// The whole hash: one that differs only in its last digit is another package
+	lastDigit := signedReleaseSum(t, []byte("the msi of 1.1.0"), func(sum string) string {
+		return sum[:len(sum)-1] + map[bool]string{true: "1", false: "0"}[sum[len(sum)-1] == '0']
+	})
+	refused("a hash that differs in its last digit", raisedCheck, func(string, *fakeUpdate) {}, raisedArgs(lastDigit)...)
+}
+
+// The raised step reads the signed list before it takes anything else the
+// asker names: only a package the list names is copied, no more of it than
+// its signed size, into a folder only administrators and the system read
+// until all of it is checked.
+func TestTheRaisedStepCopiesOnlyWhatTheSignedListNames(t *testing.T) {
+	fastUpdates(t)
+	var copied []string
+	old := copyInto
+	copyInto = func(src, dst string, max int64) error {
+		copied = append(copied, fmt.Sprintf("%s %d", filepath.Base(src), max))
+		return copyNew(src, dst, max)
+	}
+	t.Cleanup(func() { copyInto = old })
+	body := []byte("the msi of 1.1.0")
+	source := signedRelease(t, body)
+	dir := installFolder(t, "msi")
+	f := &fakeUpdate{}
+	if code := runUpdate(raisedArgs(source), f); code != raisedOK {
+		t.Fatalf("the signed package: %d", code)
+	}
+	if want := fmt.Sprintf("%s %d", testMSI, len(body)); len(copied) != 3 || copied[2] != want {
+		t.Fatalf("copied %q, the package last and at its signed size %q", copied, want)
+	}
+	work := filepath.Join(dir, "updates", nonce)
+	if len(f.folders) == 0 || f.folders[len(f.folders)-1] != "open "+work || !slices.Contains(f.folders, "private "+work) {
+		t.Fatalf("folders %q: private until checked, open last", f.folders)
+	}
+	// A list not signed with the release key: the package is never opened, the folder never opened to accounts
+	unsigned := signedRelease(t, body)
+	_ = os.WriteFile(filepath.Join(unsigned, "manifest.json.sig"), make([]byte, 64), 0o600)
+	copied, f = nil, &fakeUpdate{}
+	installFolder(t, "msi")
+	if code := runUpdate(raisedArgs(unsigned), f); code != raisedCheck {
+		t.Fatalf("an unsigned list: %d", code)
+	}
+	for _, c := range copied {
+		if strings.HasPrefix(c, testMSI) {
+			t.Fatalf("the package was copied before its list was checked: %q", copied)
+		}
+	}
+	for _, d := range f.folders {
+		if strings.HasPrefix(d, "open ") {
+			t.Fatalf("a folder was opened to the accounts: %q", f.folders)
+		}
+	}
 }
 
 // finishing prepares the raised step's folder as the raised step leaves it
@@ -401,6 +479,14 @@ func TestTheAccountsHelperForTheMSIRaisesTheStepAndSaysWhy(t *testing.T) {
 		if got := resultOf(t, filepath.Join(folder, "status")); got != c.status || len(f.started) != 0 {
 			t.Errorf("%d %v: %q, started %q", c.code, c.err, got, f.started)
 		}
+	}
+	// The raised step went well but the account's waiting step does not start: nothing would start the app
+	// again after the install, so the hand-over is cancelled and the raised step's finish stops at it
+	stuck := t.TempDir()
+	g := &fakeUpdate{startErr: errors.New("no program")}
+	_ = runUpdate(helperArgs("msi", dir, filepath.Join(stuck, testMSI), stuck, false), g)
+	if resultOf(t, filepath.Join(stuck, "status")) != "refused failed" || !exists(filepath.Join(stuck, "cancel")) {
+		t.Fatalf("a waiting step that did not start: %q, cancelled %v", resultOf(t, filepath.Join(stuck, "status")), exists(filepath.Join(stuck, "cancel")))
 	}
 	folder := t.TempDir()
 	f := &fakeUpdate{}
