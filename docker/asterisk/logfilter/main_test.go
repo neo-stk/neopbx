@@ -14,7 +14,7 @@ var clock = time.Date(2026, 12, 15, 9, 19, 33, 0, time.UTC)
 
 func at(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
 
-// The two lines as Asterisk 24 writes them (testdata/asterisk-24.0.0.log)
+// The two lines as Asterisk 24 writes them (testdata/asterisk-24.0.0.txt)
 func aclRejected(t time.Time, addr string) string {
 	return fmt.Sprintf("[%s] NOTICE[48]: acl.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '%s' due to a failure to pass ACL '(BASELINE)'\n", at(t), addr)
 }
@@ -179,7 +179,7 @@ func TestTheLinesOfTheShippedAsteriskAreCounted(t *testing.T) {
 	if m == nil {
 		t.Fatal("versions.env names no ASTERISK_VERSION")
 	}
-	name := "testdata/asterisk-" + string(m[1]) + ".log"
+	name := "testdata/asterisk-" + string(m[1]) + ".txt"
 	raw, err := os.ReadFile(name)
 	if err != nil {
 		t.Fatalf("no lines captured from Asterisk %s: capture the two rejection lines into %s (%v)", m[1], name, err)
