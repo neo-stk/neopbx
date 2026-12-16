@@ -81,7 +81,12 @@ type adoptSnapshot struct {
 	Flags     adoptFlags    `json:"flags"`
 	Limit     time.Duration `json:"limit,omitempty"`
 	LimitEnds time.Time     `json:"limit_ends,omitzero"`
-	EmergFrom time.Time     `json:"emergency_from,omitzero"`
+	// Dest is where a ringing call goes, and RingEnds when its ring time
+	// runs out: a call nobody answered goes on as it would have (to
+	// voicemail).
+	Dest      *Destination `json:"dest,omitempty"`
+	RingEnds  time.Time    `json:"ring_ends,omitzero"`
+	EmergFrom time.Time    `json:"emergency_from,omitzero"`
 }
 
 // adoptRecord is the call record in Go's plain JSON form: CallRecord's
@@ -144,13 +149,26 @@ func (c *Call) snapshotLegs() ([]*Leg, string) {
 	if c.adoptable() {
 		return c.parties, adoptTalking
 	}
-	if c.ended || !c.rec.Emergency || c.state == CallTalking || c.caller == nil || c.caller.Gone {
+	if c.ended || c.state == CallTalking || c.caller == nil || c.caller.Gone {
 		return nil, ""
 	}
 	legs := []*Leg{c.caller}
-	for _, l := range c.legs {
-		if l != c.caller && !l.Gone && l.Role == RoleCallee {
-			legs = append(legs, l)
+	if r, ok := c.app.(*RingExtension); ok && !c.rec.Emergency {
+		// A call that rings an extension's devices, as it came or after a
+		// menu or a flow (#2016)
+		if c.state != CallRinging || r.winner != nil || r.declined || c.precall || c.bridgeMOH {
+			return nil, ""
+		}
+		for _, l := range r.legs {
+			if !l.Gone {
+				legs = append(legs, l)
+			}
+		}
+	} else if c.rec.Emergency {
+		for _, l := range c.legs {
+			if l != c.caller && !l.Gone && l.Role == RoleCallee {
+				legs = append(legs, l)
+			}
 		}
 	}
 	if len(legs) < 2 {
@@ -183,6 +201,10 @@ func (c *Call) keepForAdoption() {
 	if c.segment >= 0 && c.segment < len(c.rec.Segments) {
 		seg := c.rec.Segments[c.segment]
 		s.OpenSeg = &seg
+	}
+	if r, ok := c.app.(*RingExtension); ok && state == adoptRinging {
+		dest := c.dest
+		s.Dest, s.RingEnds = &dest, r.ends
 	}
 	for _, l := range legs {
 		s.Legs = append(s.Legs, adoptLeg{
@@ -517,12 +539,24 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		c.state = CallRinging
 		ring := &adoptedRing{}
 		c.app = ring
-		c.Logger().Info("took over an emergency call that rang at the start", "lines", len(legs)-1)
+		if s.Dest != nil {
+			c.dest = *s.Dest
+			ring.extension = s.Dest.Extension.ID
+		}
+		c.Logger().Info("took over a call that rang at the start", "legs", len(legs)-1, "emergency", c.rec.Emergency)
 		for _, l := range legs[1:] {
 			if l.State == LegUp {
+				ring.winner = l
 				c.Connect(l)
 				break
 			}
+		}
+		if !c.ended && c.app == ring && !s.RingEnds.IsZero() {
+			left := s.RingEnds.Sub(e.now())
+			if left < 0 {
+				left = 0
+			}
+			c.After("ring", left)
 		}
 		if !c.ended {
 			c.dirty = true
@@ -658,17 +692,24 @@ func (e *Engine) adoptRecordOf(s adoptSnapshot, legs []*Leg) (CallRecord, int) {
 	return rec, s.Seg
 }
 
-// adoptedRing is the application of an emergency call that rang on its
-// lines at the start: the first line that answers is connected, the
-// caller's hang-up ends the call, and a line that fails ends it once none
-// is left, so the caller can dial again.
-type adoptedRing struct{}
+// adoptedRing is the application of a call that rang at the start: an
+// extension's devices, or an emergency call's lines. The first leg that
+// answers is connected and the others stop as answered elsewhere; the
+// caller's hang-up ends the call. An extension's call whose ring time runs
+// out, or whose devices all fail, goes on as one nobody answered (to the
+// voicemail box where there is one); an emergency call whose lines all
+// fail ends, so the caller can dial again.
+type adoptedRing struct {
+	extension string
+	winner    *Leg
+	noAnswer  bool
+}
 
 func (*adoptedRing) Name() string { return "adopted_ring" }
 
 func (*adoptedRing) Enter(*Call) {}
 
-func (*adoptedRing) Event(c *Call, leg *Leg, ev asterisk.Event) {
+func (a *adoptedRing) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	if leg == nil {
 		return
 	}
@@ -678,17 +719,25 @@ func (*adoptedRing) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		}
 		return
 	}
-	if leg.State == LegUp && !leg.Gone {
+	if leg.State == LegUp && !leg.Gone && a.winner == nil {
+		a.winner = leg
 		c.Connect(leg)
 		return
 	}
 	if !leg.Gone {
+		if _, ok := ev.(asterisk.ChannelStateChange); ok && leg.State == LegRinging && a.extension != "" {
+			c.SetRinging(a.extension)
+		}
 		return
 	}
 	for _, l := range c.legs {
 		if l != c.caller && !l.Gone {
 			return
 		}
+	}
+	if !c.rec.Emergency {
+		c.GiveUp(OutcomeNoAnswer, asterisk.CauseNoAnswer)
+		return
 	}
 	cause := leg.Cause
 	if cause == 0 {
@@ -697,9 +746,30 @@ func (*adoptedRing) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	c.End(OutcomeFailed, EndedBySystem, cause)
 }
 
-func (*adoptedRing) Timer(*Call, string) {}
+func (a *adoptedRing) Timer(c *Call, name string) {
+	if name != "ring" {
+		return
+	}
+	a.noAnswer = true
+	c.GiveUp(OutcomeNoAnswer, asterisk.CauseNoAnswer)
+}
 
-func (*adoptedRing) Leave(*Call) {}
+// Leave stops the legs that still ring.
+func (a *adoptedRing) Leave(c *Call) {
+	for _, l := range c.legs {
+		if l == c.caller || l == a.winner || l.Gone {
+			continue
+		}
+		switch {
+		case a.winner != nil:
+			c.Hangup(l, asterisk.CauseAnsweredElsewhere, LegAnsweredElsewhere)
+		case a.noAnswer:
+			c.Hangup(l, asterisk.CauseNormal, LegNoAnswer)
+		default:
+			c.Hangup(l, asterisk.CauseNormal, LegCancelled)
+		}
+	}
+}
 
 // adoptBridgeKept reports whether the orphan clean-up must leave a bridge:
 // one that holds a channel of an emergency call.

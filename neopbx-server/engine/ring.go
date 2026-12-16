@@ -30,6 +30,8 @@ type RingExtension struct {
 	// IVR menu answered it): Asterisk then plays the ringing tone into the
 	// call, which must stop when the application leaves.
 	tones bool
+	// ends is when the ring time runs out, for the adoption snapshot.
+	ends time.Time
 }
 
 // NewRingExtension returns the application that rings u's devices for timeout.
@@ -93,6 +95,7 @@ func (r *RingExtension) Enter(c *Call) {
 		})
 	}
 	c.SetRinging(r.Extension.ID)
+	r.ends = c.e.now().Add(r.Timeout)
 	c.After("ring", r.Timeout)
 }
 
