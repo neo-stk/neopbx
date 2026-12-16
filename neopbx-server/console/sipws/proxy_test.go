@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -131,7 +132,8 @@ func newRigWith(t *testing.T, now func() time.Time) *rig {
 	}
 	reg := ws.New(ws.Options{Subject: func(*http.Request) string { return "account:1" }})
 	d := &kit.Deps{Router: kit.NewRouter(), Sockets: reg, Metrics: r.metrics}
-	r.proxy = Register(d, nil, Options{Devices: r.devices, Upstream: r.ast.url(), CheckEvery: 20 * time.Millisecond, Sessions: r.sessions, Now: now})
+	r.proxy = Register(d, nil, Options{Devices: r.devices, Upstream: r.ast.url(), CheckEvery: 20 * time.Millisecond, Sessions: r.sessions, Now: now,
+		Keeper: filepath.Join(t.TempDir(), "no-keeper")})
 	r.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if reg.Serves(req) {
 			reg.ServeHTTP(w, req)
