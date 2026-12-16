@@ -2014,6 +2014,11 @@
       "take_here": "Tomarla aquí",
       "title": "Mover esta llamada"
     },
+    "park": {
+      "on_slot": "Aparcada en {slot} por {name}",
+      "take": "Recuperar",
+      "waiting": "{name}, esperando {time}"
+    },
     "pick": {
       "colleagues": "Compañeros",
       "find": "Busca un compañero o escribe un número",

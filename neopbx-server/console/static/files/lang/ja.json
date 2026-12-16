@@ -2014,6 +2014,11 @@
       "take_here": "ここで受ける",
       "title": "この通話を移す"
     },
+    "park": {
+      "on_slot": "{name} が {slot} にパーク",
+      "take": "取り戻す",
+      "waiting": "{name}、待機 {time}"
+    },
     "pick": {
       "colleagues": "同僚",
       "find": "同僚を探すか番号を入力",

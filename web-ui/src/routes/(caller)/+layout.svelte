@@ -38,6 +38,7 @@
 	import { mini } from '#lib/caller/mini.svelte.ts';
 	import { missed } from '#lib/caller/missed.svelte.ts';
 	import NoMicrophone from '#lib/caller/NoMicrophone.svelte';
+	import { PARKED_POLL_MS, parked } from '#lib/caller/parked.svelte.ts';
 	import { recent } from '#lib/caller/recent.svelte.ts';
 	import ReturnStrip from '#lib/caller/ReturnStrip.svelte';
 	import SearchBox from '#lib/caller/SearchBox.svelte';
@@ -60,7 +61,7 @@
 		type RecentNumber
 	} from '#lib/desktop/bridge.ts';
 	import { desktopSystems } from '#lib/desktop/systems.svelte.ts';
-	import { formatClock } from '#lib/i18n/format.ts';
+	import { formatClock, formatPhone } from '#lib/i18n/format.ts';
 	import { savedLanguage, t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import { rateLimitedText } from '#lib/i18n/loading.ts';
 	import { link } from '#lib/nav.ts';
@@ -411,8 +412,30 @@
 	const hasStrip = $derived(
 		reg === 'other_tab' ||
 			(reg === 'failed' && !!snap?.error) ||
-			(!ui.firstRun && !!caller.profile?.features.move && caller.own.elsewhere.length > 0)
+			(!ui.firstRun && !!caller.profile?.features.move && caller.own.elsewhere.length > 0) ||
+			(!ui.firstRun && parked.items.length > 0)
 	);
+
+	// Parked calls one may take back: read with the extension, after one's
+	// own call events and every 15 seconds while the page shows
+	$effect(() => {
+		if (!caller.profile?.extension?.id) {
+			parked.reset();
+			return;
+		}
+		let soon: ReturnType<typeof setTimeout> | null = null;
+		const stopPoll = poll(() => parked.load(), { every: PARKED_POLL_MS });
+		const stopEvents = onConsoleEvents((ev) => {
+			if (!ev.type.startsWith('call.') && ev.type !== 'resync') return;
+			if (soon) clearTimeout(soon);
+			soon = setTimeout(() => void parked.load(), 500);
+		});
+		return () => {
+			stopPoll();
+			stopEvents();
+			if (soon) clearTimeout(soon);
+		};
+	});
 
 	// A call that ended loads the recent calls again
 	let lastUp = 0;
@@ -740,6 +763,30 @@
 											: '')}
 								error={!!err || failed}
 								ontake={() => void ui.takeHere(oc.id, device)}
+							/>
+						{/each}
+					{/if}
+					{#if !ui.firstRun}
+						{#each parked.items as p (p.call_id)}
+							{@const who =
+								caller.nameOf(p.party.extension || p.party.number, p.party.name) ||
+								formatPhone(p.party.extension || p.party.number) ||
+								t('webcaller.history.hidden_number')}
+							{@const by = p.parker.name || p.parker.extension || p.parker.number}
+							<DeskCallStrip
+								device=""
+								glyph="pause"
+								title={t('caller.park.on_slot', { slot: parked.slotOf(p), name: by })}
+								name={t('caller.park.waiting', {
+									name: who,
+									time: formatClock(Math.max(0, Math.floor((secondNow() - Date.parse(p.parked_at)) / 1000)), {
+										pad: true
+									})
+								})}
+								action={t('caller.park.take')}
+								busy={parked.taking === p.call_id}
+								disabled={snap?.registration !== 'registered'}
+								ontake={() => void parked.take(p).catch((err: unknown) => ui.say(ui.errorText(err)))}
 							/>
 						{/each}
 					{/if}

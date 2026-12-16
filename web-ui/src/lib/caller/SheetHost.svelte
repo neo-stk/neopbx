@@ -275,6 +275,15 @@
 	{#if kind === 'transfer'}
 		<Btn
 			variant="plain"
+			disabled={!call}
+			onclick={() => {
+				const c = call;
+				ui.closeSheet();
+				if (c) void ui.park(c);
+			}}>{t('supervisor.live_park')}</Btn
+		>
+		<Btn
+			variant="plain"
 			disabled={!target}
 			onclick={() => {
 				if (call && target) ui.sendNow(call, target.number, target.name);

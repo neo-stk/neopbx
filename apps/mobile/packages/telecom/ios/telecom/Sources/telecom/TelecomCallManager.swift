@@ -875,6 +875,9 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
 
   func providerDidActivateAudioSession() {
     isAudioSessionActive = true
+    // CallKit activates the session again after hold and after another
+    // call; the speaker override does not survive that (#797).
+    audioSession.reapplyChosenRoute()
     if let tone = pendingTone {
       pendingTone = nil
       tonePlayer.play(tone)

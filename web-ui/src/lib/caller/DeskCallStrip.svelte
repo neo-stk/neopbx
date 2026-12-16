@@ -2,14 +2,22 @@
   "In a call on your desk phone, take it here": one of your other devices
   has a call, and this one can take it over. A plain row with the
   device, the other party and one lime action. The several devices part
-  fills it (docs/caller-design.md); nothing on main has this state yet.
+  fills it (docs/caller-design.md). A parked call the person may take
+  back is the same row with its own title, glyph and action.
 -->
 <script lang="ts">
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Glyph from './Glyph.svelte';
 
+	import type { GlyphName } from './Glyph.svelte';
+
 	interface Props {
 		device: string;
+		/** The first line; "In a call on {device}" by default */
+		title?: string;
+		/** The action's word; "Take it here" by default */
+		action?: string;
+		glyph?: GlyphName;
 		name: string;
 		/** The call is being taken right now */
 		busy?: boolean;
@@ -22,18 +30,30 @@
 		ontake: () => void;
 	}
 
-	let { device, name, busy = false, disabled = false, status = '', error = false, ontake }: Props = $props();
+	let {
+		device,
+		title,
+		action,
+		glyph = 'deskphone',
+		name,
+		busy = false,
+		disabled = false,
+		status = '',
+		error = false,
+		ontake
+	}: Props = $props();
+	const heading = $derived(title ?? t('caller.move.on_device', { device }));
 </script>
 
-<div class="np-desk-call" role="group" aria-label={t('caller.move.on_device', { device })}>
-	<Glyph name="deskphone" />
+<div class="np-desk-call" role="group" aria-label={heading}>
+	<Glyph name={glyph} />
 	<span class="copy">
-		<strong>{t('caller.move.on_device', { device })}</strong>
+		<strong>{heading}</strong>
 		<span>{name}</span>
 		{#if status}<span class={['status', error && 'err']} role="status">{status}</span>{/if}
 	</span>
 	<button type="button" class="take" disabled={busy || disabled} onclick={ontake}
-		><Glyph name="call" size={20} /><span>{t('caller.move.take_here')}</span></button
+		><Glyph name="call" size={20} /><span>{action ?? t('caller.move.take_here')}</span></button
 	>
 </div>
 

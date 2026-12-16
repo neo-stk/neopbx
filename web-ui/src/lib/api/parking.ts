@@ -85,6 +85,22 @@ export function deleteSlot(id: string): Promise<unknown> {
 	return api(v.unknown(), `/api/park-slots/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
+/** A parked call the signed-in person may take back, with its slot (GET /api/me/parked) */
+export const MyParkedCall = v.object({
+	...ParkedCall.entries,
+	slot_number: v.string(),
+	slot_name: v.string()
+});
+export type MyParkedCall = v.InferOutput<typeof MyParkedCall>;
+export const MyParkedCallPage = pageOf(MyParkedCall);
+
+/** The calls parked now that one's extension may take back, oldest first */
+export function listMyParked(signal?: AbortSignal): Promise<MyParkedCall[]> {
+	return api(wrapped(MyParkedCallPage), '/api/me/parked', { query: { limit: 500 }, signal }).then(
+		(p) => p.items
+	);
+}
+
 /** Rings the person's own extension with a call parked on the slot */
 export function retrieveCall(slotId: string, callId: string): Promise<{ call_id: string }> {
 	return api(

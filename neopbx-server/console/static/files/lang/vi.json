@@ -2014,6 +2014,11 @@
       "take_here": "Nhận ở đây",
       "title": "Chuyển cuộc gọi này"
     },
+    "park": {
+      "on_slot": "Đã giữ ở {slot} bởi {name}",
+      "take": "Lấy lại",
+      "waiting": "{name}, đang chờ {time}"
+    },
     "pick": {
       "colleagues": "Đồng nghiệp",
       "find": "Tìm đồng nghiệp hoặc nhập số",

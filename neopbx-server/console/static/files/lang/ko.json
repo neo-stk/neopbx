@@ -2014,6 +2014,11 @@
       "take_here": "여기서 받기",
       "title": "이 통화 옮기기"
     },
+    "park": {
+      "on_slot": "{name}님이 {slot}에 파킹",
+      "take": "다시 받기",
+      "waiting": "{name}, 대기 {time}"
+    },
     "pick": {
       "colleagues": "동료",
       "find": "동료를 찾거나 번호를 입력하세요",

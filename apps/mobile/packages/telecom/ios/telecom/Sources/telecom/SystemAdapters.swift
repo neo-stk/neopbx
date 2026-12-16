@@ -247,6 +247,10 @@ final class SystemAudioSession: AudioSessionProtocol {
 
   private let session: AVAudioSession
   private var routeToken: NotificationToken?
+  private var interruptionToken: NotificationToken?
+  /// The route the person chose for the call, kept so it can be applied
+  /// again when iOS drops it (#797).
+  private var chosenRouteId: String?
   var onRouteChanged: (() -> Void)?
 
   init(session: AVAudioSession = .sharedInstance()) {
@@ -255,26 +259,61 @@ final class SystemAudioSession: AudioSessionProtocol {
       forName: AVAudioSession.routeChangeNotification,
       object: session,
       queue: .main
-    ) { [weak self] _ in
+    ) { [weak self] note in
+      let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+      let reason = raw.flatMap(AVAudioSession.RouteChangeReason.init(rawValue:))
       runOnMainActor {
+        if reason == .override || reason == .categoryChange {
+          self?.reapplyChosenRoute()
+        }
         self?.onRouteChanged?()
       }
     }
     self.routeToken = NotificationToken(observer)
+    // CallKit's didDeactivate covers its own calls, not Siri or an alarm:
+    // after such an interruption the chosen route comes back.
+    let interruptions = NotificationCenter.default.addObserver(
+      forName: AVAudioSession.interruptionNotification,
+      object: session,
+      queue: .main
+    ) { [weak self] note in
+      let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+      let ended = raw.flatMap(AVAudioSession.InterruptionType.init(rawValue:)) == .ended
+      runOnMainActor {
+        if ended {
+          self?.reapplyChosenRoute()
+          self?.onRouteChanged?()
+        }
+      }
+    }
+    self.interruptionToken = NotificationToken(interruptions)
   }
 
   func configureForVoiceChat() throws {
     // Configure category and mode only; CallKit activates and deactivates the audio session.
+    // Bluetooth as a headset (HFP) only: A2DP has no microphone (#797).
     try session.setCategory(
       .playAndRecord,
       mode: .voiceChat,
-      options: [.allowBluetooth, .allowBluetoothA2DP]
+      options: [.allowBluetooth]
     )
   }
 
   func resetVoiceChatOverrides() {
+    chosenRouteId = nil
     try? session.overrideOutputAudioPort(.none)
     try? session.setPreferredInput(nil)
+  }
+
+  func reapplyChosenRoute() {
+    // Only the speaker needs it, and only when iOS fell back to the
+    // earpiece: a headset or car the person took meanwhile stays.
+    guard chosenRouteId == Self.speakerRouteId,
+      session.currentRoute.outputs.first?.portType == .builtInReceiver
+    else {
+      return
+    }
+    try? session.overrideOutputAudioPort(.speaker)
   }
 
   func availableRoutes() -> [WireAudioRoute] {
@@ -355,11 +394,15 @@ final class SystemAudioSession: AudioSessionProtocol {
 
   func selectRoute(id: String) throws {
     if id == Self.speakerRouteId {
-      try session.overrideOutputAudioPort(.speaker)
+      // Kept also while the session is not active yet (ringing out): the
+      // activation applies it (#797).
+      chosenRouteId = id
+      try? session.overrideOutputAudioPort(.speaker)
       return
     }
 
     if id == Self.earpieceRouteId {
+      chosenRouteId = id
       try session.overrideOutputAudioPort(.none)
       if let builtInMic = session.availableInputs?.first(where: { $0.portType == .builtInMic }) {
         try session.setPreferredInput(builtInMic)
@@ -372,6 +415,7 @@ final class SystemAudioSession: AudioSessionProtocol {
     guard let matchingInput = session.availableInputs?.first(where: { $0.uid == id }) else {
       throw TelecomNativeError.routeNotFound(id)
     }
+    chosenRouteId = id
     try session.overrideOutputAudioPort(.none)
     try session.setPreferredInput(matchingInput)
   }

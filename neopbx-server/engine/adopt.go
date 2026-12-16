@@ -36,10 +36,10 @@ import (
 // and the orphan scan leave marked channels to that.
 
 // AdoptVar is the channel variable that holds a call's adoption snapshot.
-const AdoptVar = "NEOPBX_ADOPT"
+const AdoptVar = "NPBX_ADOPT"
 
 // EmergencyVar marks a channel of an emergency call: "<call id>:<role>".
-const EmergencyVar = "NEOPBX_EMERGENCY"
+const EmergencyVar = "NPBX_EMERGENCY"
 
 // adoptVersion is the snapshot's format; a fresh engine skips other ones.
 const adoptVersion = 2
