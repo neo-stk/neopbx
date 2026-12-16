@@ -5627,6 +5627,7 @@
     "raw_yes": "Kyllä",
     "reason_engine_lost": "Puhelinmoottori ei ole yhteydessä",
     "reason_engine_off": "Puhelinmoottori on pois päältä tällä palvelimella",
+    "reason_host_is_local": "Linjan isäntänimi johtaa nyt tähän palvelimeen itseensä",
     "reason_not_registered": "Ei vastausta kirjautumiseen",
     "reason_rejected": "Operaattori hylkäsi kirjautumisen",
     "reason_unreachable": "Operaattori ei vastaa",

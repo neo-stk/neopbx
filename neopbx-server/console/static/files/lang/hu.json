@@ -5627,6 +5627,7 @@
     "raw_yes": "Igen",
     "reason_engine_lost": "A telefonmotor nincs csatlakoztatva",
     "reason_engine_off": "A telefonmotor ki van kapcsolva ezen a szerveren",
+    "reason_host_is_local": "A vonal gépneve most erre a szerverre mutat",
     "reason_not_registered": "Nincs válasz a bejelentkezésre",
     "reason_rejected": "A szolgáltató elutasította a bejelentkezést",
     "reason_unreachable": "A szolgáltató nem válaszol",

@@ -5627,6 +5627,7 @@
     "raw_yes": "Sim",
     "reason_engine_lost": "O motor telefónico não está ligado",
     "reason_engine_off": "O motor telefónico está desligado neste servidor",
+    "reason_host_is_local": "O nome de host da linha agora leva a este próprio servidor",
     "reason_not_registered": "Sem resposta ao registo",
     "reason_rejected": "O fornecedor recusou o registo",
     "reason_unreachable": "O fornecedor não responde",

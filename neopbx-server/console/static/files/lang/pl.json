@@ -5627,6 +5627,7 @@
     "raw_yes": "Tak",
     "reason_engine_lost": "Silnik telefonii nie jest połączony",
     "reason_engine_off": "Silnik telefonii jest wyłączony na tym serwerze",
+    "reason_host_is_local": "Nazwa hosta linii prowadzi teraz do tego serwera",
     "reason_not_registered": "Brak odpowiedzi na logowanie",
     "reason_rejected": "Operator odrzucił logowanie",
     "reason_unreachable": "Operator nie odpowiada",

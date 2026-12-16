@@ -5627,6 +5627,7 @@
     "raw_yes": "Ja",
     "reason_engine_lost": "Telefonmotorn är inte ansluten",
     "reason_engine_off": "Telefonmotorn är avstängd på den här servern",
+    "reason_host_is_local": "Linjens värdnamn leder nu till den här servern själv",
     "reason_not_registered": "Inget svar på inloggningen",
     "reason_rejected": "Operatören nekade inloggningen",
     "reason_unreachable": "Operatören svarar inte",

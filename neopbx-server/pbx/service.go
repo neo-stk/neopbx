@@ -320,6 +320,9 @@ type Service struct {
 	regMu sync.Mutex
 	// regs holds the outbound registrations' states, by endpoint name.
 	regs atomic.Pointer[map[string]string]
+	// leftOut holds the trunks the last written apply left out, with the
+	// refused address their host name led to (#112).
+	leftOut atomic.Pointer[map[string]netip.Addr]
 	// testing counts the connection tests running on each trunk, by
 	// endpoint name (HoldTrunk).
 	testMu  sync.Mutex
@@ -854,6 +857,16 @@ func (s *Service) apply(ctx context.Context, why string) (ApplyResult, error) {
 	return s.loginFailure(errFence)
 }
 
+// LeftOut returns the trunks the last written apply left out because a
+// host name of theirs led to the server itself, with the address it led
+// to (#112). They are not in Asterisk: not registered and not dialled.
+func (s *Service) LeftOut() map[string]netip.Addr {
+	if m := s.leftOut.Load(); m != nil {
+		return *m
+	}
+	return nil
+}
+
 func (s *Service) loginFailure(err error) (ApplyResult, error) {
 	s.retryLogins()
 	logging.Logf("pbx", "WARN: login change pending: %s", err)
@@ -878,11 +891,34 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	if sourceErr != nil {
 		return fail(ErrCodeSource, sourceErr)
 	}
+	// A line whose host name now leads to the server itself is left out
+	// of this apply, and the rest applies: one provider's DNS must not
+	// hold back every change (#112). The line's state says why, and it
+	// comes back at the first apply that finds the name right again.
+	leftOut := map[string]netip.Addr{}
+	wasOut := s.LeftOut()
+	for _, p := range astconf.TrunkNameProblems(ctx, model.Asterisk, s.o.Lookup) {
+		if _, seen := leftOut[p.TrunkID]; !seen {
+			leftOut[p.TrunkID] = p.Address
+			if _, was := wasOut[p.TrunkID]; !was {
+				logging.Logf("pbx", "WARN: trunk %s is left out of Asterisk's configuration: %s %s", p.TrunkID, p.Field, p.Problem)
+			}
+		}
+	}
+	for id := range wasOut {
+		if _, still := leftOut[id]; !still {
+			logging.Logf("pbx", "trunk %s is back in Asterisk's configuration: its host names no longer lead to the server", id)
+		}
+	}
+	if len(leftOut) > 0 {
+		out := map[string]bool{}
+		for id := range leftOut {
+			out[id] = true
+		}
+		model.Asterisk = astconf.WithoutTrunks(model.Asterisk, out)
+	}
 	files, err := astconf.Render(model.Asterisk)
 	if err != nil {
-		return fail(ErrCodeInvalid, err)
-	}
-	if err := astconf.CheckTrunkNames(ctx, model.Asterisk, s.o.Lookup); err != nil {
 		return fail(ErrCodeInvalid, err)
 	}
 	rev := revision(files)
@@ -955,6 +991,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	}
 	s.st.applied, s.st.revision = files, rev
 	s.st.emergency = emergencyStatus(model.Asterisk)
+	s.leftOut.Store(&leftOut)
 	s.st.natConfigured = model.Asterisk.System.ExternalAddress != ""
 	s.st.natMediaWarning = model.Asterisk.System.NATMayAdvertisePrivateMedia()
 	if len(res.Changes) > 0 || s.st.appliedAt.IsZero() {

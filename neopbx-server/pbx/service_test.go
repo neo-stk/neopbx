@@ -1162,35 +1162,53 @@ func TestAsteriskThatStartsAgainEndsAHeldReload(t *testing.T) {
 	}
 }
 
-// The trunks' host names are resolved before every apply: a name that
-// came to lead to the loopback address since the trunk was saved stops
-// the apply and is reported, and the old files stay (#112).
-func TestAnApplyRefusesATrunkNameThatLeadsToTheServer(t *testing.T) {
+// A line whose host name came to lead to the loopback address since it
+// was saved is left out of the next apply, and the rest still applies:
+// one provider's DNS does not hold back every change (#112). The engine
+// takes the line as down, and the line comes back by itself once the
+// name leads elsewhere again.
+func TestAnApplyLeavesOutALineWhoseNameLeadsToTheServer(t *testing.T) {
 	h := newHarness(t)
 	var loop atomic.Bool
 	h.svc.o.Lookup = func(_ context.Context, name string) ([]netip.Addr, error) {
-		if loop.Load() {
+		if loop.Load() && name == "sip.example.net" {
 			return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
 		}
 		return []netip.Addr{netip.MustParseAddr("203.0.113.20")}, nil
 	}
 	h.start()
 	h.change(func(m *Model) {
-		m.Asterisk.Trunks = append(m.Asterisk.Trunks, astconf.Trunk{
-			ID: "7", Mode: astconf.TrunkAddress, Host: "sip.example.net", Transport: astconf.TransportUDP, Codecs: []string{"alaw"},
-		})
+		m.Asterisk.Trunks = append(m.Asterisk.Trunks,
+			astconf.Trunk{ID: "7", Mode: astconf.TrunkAddress, Host: "sip.example.net", Transport: astconf.TransportUDP, Codecs: []string{"alaw"}},
+			astconf.Trunk{ID: "8", Mode: astconf.TrunkAddress, Host: "other.example.net", Transport: astconf.TransportUDP, Codecs: []string{"alaw"}})
+		m.Asterisk.Emergency.Route = []astconf.EmergencyHop{{TrunkID: "7", CallerID: "+493023125000"}, {TrunkID: "8", CallerID: "+493023125000"}}
 	})
-	if st := h.status(); st.Config.LastError != nil {
-		t.Fatalf("a name that leads to the provider: %+v", st.Config.LastError)
+	if !strings.Contains(h.file(astconf.FilePJSIPTrunks), "[trk-7]") || len(h.svc.LeftOut()) != 0 {
+		t.Fatal("the line is missing while its name leads to the provider")
 	}
-	rev := h.status().Config.Revision
+
 	loop.Store(true)
 	h.change(func(m *Model) { m.Asterisk.System.RTPPortEnd = 12002 })
 	st := h.status()
-	if st.Config.LastError == nil || st.Config.LastError.Code != ErrCodeInvalid || !strings.Contains(st.Config.LastError.Detail, "trunks[0].host: resolves to 127.0.0.1") {
-		t.Fatalf("last error %+v", st.Config.LastError)
+	if st.Config.LastError != nil {
+		t.Fatalf("the apply stopped: %+v", st.Config.LastError)
 	}
-	if st.Config.Revision != rev {
-		t.Error("the refused model changed the files")
+	if !strings.Contains(h.file(astconf.FileRTP), "rtpend = 12002") {
+		t.Error("the other change did not apply")
+	}
+	if strings.Contains(h.file(astconf.FilePJSIPTrunks), "[trk-7]") || !strings.Contains(h.file(astconf.FilePJSIPTrunks), "[trk-8]") {
+		t.Error("the left-out line is still in pjsip.conf, or the other line went with it")
+	}
+	if a, out := h.svc.LeftOut()["7"]; !out || a.String() != "127.0.0.1" || !h.svc.trunkDown("7") || h.svc.trunkDown("8") {
+		t.Errorf("left out %v; down 7 %v, 8 %v", h.svc.LeftOut(), h.svc.trunkDown("7"), h.svc.trunkDown("8"))
+	}
+	if e := st.Emergency; e == nil || e.TrunkID != "8" {
+		t.Errorf("the failsafe's emergency route still starts on the left-out line: %+v", e)
+	}
+
+	loop.Store(false)
+	h.change(func(m *Model) { m.Asterisk.System.RTPPortEnd = 12004 })
+	if !strings.Contains(h.file(astconf.FilePJSIPTrunks), "[trk-7]") || len(h.svc.LeftOut()) != 0 || h.svc.trunkDown("7") {
+		t.Error("the line did not come back once its name was right")
 	}
 }

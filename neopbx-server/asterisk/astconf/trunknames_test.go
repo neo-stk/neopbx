@@ -76,3 +76,38 @@ func TestCheckTrunkNamesRefusesNamesThatLeadToTheServer(t *testing.T) {
 		t.Errorf("without a resolver: %v", err)
 	}
 }
+
+// A configuration without a left-out trunk still passes Validate and
+// renders: no emergency hop, inbound fallback number or failsafe block
+// names the trunk any more, and the original is not changed (#112).
+func TestWithoutTrunksLeavesAConfigThatRenders(t *testing.T) {
+	cfg := sampleConfig()
+	cfg.InboundFallback.Blocks.TrunksWithoutPlus = []string{"t1"}
+	before := len(cfg.Trunks)
+	out := WithoutTrunks(cfg, map[string]bool{"t1": true})
+	if _, err := Render(out); err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	for _, tr := range out.Trunks {
+		if tr.ID == "t1" {
+			t.Error("t1 is still a trunk")
+		}
+	}
+	routes := [][]EmergencyHop{out.Emergency.Route}
+	for _, d := range out.Devices {
+		routes = append(routes, d.EmergencyRoute)
+	}
+	for _, r := range routes {
+		for _, h := range r {
+			if h.TrunkID == "t1" {
+				t.Errorf("an emergency route still names t1: %v", r)
+			}
+		}
+	}
+	if out.InboundFallback.TrunkID != "" || out.InboundFallback.Number != "" || len(out.InboundFallback.Blocks.TrunksWithoutPlus) != 0 {
+		t.Errorf("inbound fallback %+v", out.InboundFallback)
+	}
+	if len(cfg.Trunks) != before || cfg.Emergency.Route[0].TrunkID != "t1" || cfg.Devices[0].EmergencyRoute[0].TrunkID != "t1" {
+		t.Error("the original changed")
+	}
+}

@@ -194,10 +194,13 @@ The names the call engine relies on (decision P8):
   multicast and reserved addresses, IPv4-mapped IPv6 addresses, networks wider than /16 (IPv4) or
   /32 (IPv6), `localhost`, and any network that holds the address of Asterisk's HTTP server: the
   server proxies the web callers' WebSocket from there. Host names are resolved when a trunk is
-  saved and again before every apply: a name with one of those addresses is refused at the save
-  (`trunk_host_is_local`) and stops the apply, which keeps the old files. A name that does not
-  resolve within three seconds passes, and Asterisk resolves names again when it loads them, so
-  this check guards against mistakes and can't promise what DNS answers later.
+  saved and again before every apply. At the save, a name with one of those addresses is refused
+  (`trunk_host_is_local`). At an apply, the trunk is left out (no endpoint, registration, DIDs,
+  emergency hop or inbound fallback number) and everything else applies; the line shows as down
+  with the reason `host_is_local` ([lines.md](lines.md)) and comes back at the first apply that
+  finds the name right again. A name that does not resolve within three seconds passes, and
+  Asterisk resolves names again when it loads them, so this check guards against mistakes and
+  can't promise what DNS answers later.
 - The From user is looked at before the address (`endpoint_identifier_order = username,ip` in
   `pjsip.conf`). A request that names a device gets that device's challenge, also when it comes
   from a trunk's address. Asterisk sorts its identifiers when their modules load, so this order

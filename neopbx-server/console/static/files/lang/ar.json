@@ -5627,6 +5627,7 @@
     "raw_yes": "نعم",
     "reason_engine_lost": "محرك الهاتف غير متصل",
     "reason_engine_off": "محرك الهاتف متوقف على هذا الخادم",
+    "reason_host_is_local": "يؤدي اسم مضيف الخط الآن إلى هذا الخادم نفسه",
     "reason_not_registered": "لا رد على تسجيل الدخول",
     "reason_rejected": "رفض المزوّد تسجيل الدخول",
     "reason_unreachable": "المزوّد لا يرد",
