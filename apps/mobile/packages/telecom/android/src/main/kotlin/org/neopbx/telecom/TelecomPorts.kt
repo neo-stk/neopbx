@@ -152,6 +152,7 @@ interface NotificationPort {
         callerName: String,
         handle: String,
         hasVideo: Boolean,
+        picture: ByteArray? = null,
     )
     fun showOngoingCallNotification(
         callId: String,
@@ -159,6 +160,7 @@ interface NotificationPort {
         handle: String,
         isHeld: Boolean,
         isMuted: Boolean,
+        picture: ByteArray? = null,
     )
     fun cancelCallNotification(callId: String)
     fun stopForegroundIfIdle()

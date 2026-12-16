@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:meta/meta.dart';
 
 /// Address kind for a call's remote party.
@@ -207,6 +209,7 @@ class CallUpdate {
     this.supportsHolding,
     this.supportsGrouping,
     this.supportsDtmf,
+    this.picture,
   });
 
   final String callId;
@@ -217,6 +220,10 @@ class CallUpdate {
   final bool? supportsHolding;
   final bool? supportsGrouping;
   final bool? supportsDtmf;
+
+  /// The caller's picture (PNG or JPEG, about 96 px): Android shows it in
+  /// the call notification; CallKit takes none.
+  final Uint8List? picture;
 
   @override
   bool operator ==(Object other) {
@@ -229,7 +236,8 @@ class CallUpdate {
             other.hasVideo == hasVideo &&
             other.supportsHolding == supportsHolding &&
             other.supportsGrouping == supportsGrouping &&
-            other.supportsDtmf == supportsDtmf;
+            other.supportsDtmf == supportsDtmf &&
+            identical(other.picture, picture);
   }
 
   @override
@@ -242,6 +250,7 @@ class CallUpdate {
     supportsHolding,
     supportsGrouping,
     supportsDtmf,
+    picture,
   );
 }
 

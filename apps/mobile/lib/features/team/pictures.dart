@@ -113,6 +113,22 @@ final pictureBytesProvider = FutureProvider.autoDispose.family<Uint8List?, Pictu
   }
 });
 
+/// The 96 px picture of the colleague behind an extension [number] on the
+/// phone system [systemId], for the system's call notification (#1101);
+/// null for none, for another system than the active one, or offline.
+Future<Uint8List?> callerPicture(Ref ref, String systemId, String number) async {
+  final dir = await ref.read(pictureDirectoryProvider.future);
+  if (dir.systemId != systemId) return null;
+  final found = dir.find(number: number);
+  if (found == null) return null;
+  final sub = ref.listen(pictureBytesProvider(found.sized(true)).future, (_, _) {});
+  try {
+    return await sub.read();
+  } finally {
+    sub.close();
+  }
+}
+
 /// The picture of a person by account id or extension number, null while
 /// it loads or when there is none.
 final personPictureProvider = Provider.autoDispose

@@ -464,7 +464,12 @@ data class WireCallUpdate (
   val hasVideo: Boolean? = null,
   val supportsHolding: Boolean? = null,
   val supportsGrouping: Boolean? = null,
-  val supportsDtmf: Boolean? = null
+  val supportsDtmf: Boolean? = null,
+  /**
+   * The caller's picture (PNG or JPEG, about 96 px) for the call
+   * notification; Android shows it, CallKit takes none.
+   */
+  val picture: ByteArray? = null
 )
  {
   companion object {
@@ -477,7 +482,8 @@ data class WireCallUpdate (
       val supportsHolding = pigeonVar_list[5] as Boolean?
       val supportsGrouping = pigeonVar_list[6] as Boolean?
       val supportsDtmf = pigeonVar_list[7] as Boolean?
-      return WireCallUpdate(callId, displayName, handle, handleType, hasVideo, supportsHolding, supportsGrouping, supportsDtmf)
+      val picture = pigeonVar_list[8] as ByteArray?
+      return WireCallUpdate(callId, displayName, handle, handleType, hasVideo, supportsHolding, supportsGrouping, supportsDtmf, picture)
     }
   }
   fun toList(): List<Any?> {
@@ -490,6 +496,7 @@ data class WireCallUpdate (
       supportsHolding,
       supportsGrouping,
       supportsDtmf,
+      picture,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -500,7 +507,7 @@ data class WireCallUpdate (
       return true
     }
     val other = other as WireCallUpdate
-    return MessagesPigeonUtils.deepEquals(this.callId, other.callId) && MessagesPigeonUtils.deepEquals(this.displayName, other.displayName) && MessagesPigeonUtils.deepEquals(this.handle, other.handle) && MessagesPigeonUtils.deepEquals(this.handleType, other.handleType) && MessagesPigeonUtils.deepEquals(this.hasVideo, other.hasVideo) && MessagesPigeonUtils.deepEquals(this.supportsHolding, other.supportsHolding) && MessagesPigeonUtils.deepEquals(this.supportsGrouping, other.supportsGrouping) && MessagesPigeonUtils.deepEquals(this.supportsDtmf, other.supportsDtmf)
+    return MessagesPigeonUtils.deepEquals(this.callId, other.callId) && MessagesPigeonUtils.deepEquals(this.displayName, other.displayName) && MessagesPigeonUtils.deepEquals(this.handle, other.handle) && MessagesPigeonUtils.deepEquals(this.handleType, other.handleType) && MessagesPigeonUtils.deepEquals(this.hasVideo, other.hasVideo) && MessagesPigeonUtils.deepEquals(this.supportsHolding, other.supportsHolding) && MessagesPigeonUtils.deepEquals(this.supportsGrouping, other.supportsGrouping) && MessagesPigeonUtils.deepEquals(this.supportsDtmf, other.supportsDtmf) && MessagesPigeonUtils.deepEquals(this.picture, other.picture)
   }
 
   override fun hashCode(): Int {
@@ -513,10 +520,11 @@ data class WireCallUpdate (
     result = 31 * result + MessagesPigeonUtils.deepHash(this.supportsHolding)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.supportsGrouping)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.supportsDtmf)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.picture)
     return result
   }
   override fun toString(): String {
-    return "WireCallUpdate(callId=$callId, displayName=$displayName, handle=$handle, handleType=$handleType, hasVideo=$hasVideo, supportsHolding=$supportsHolding, supportsGrouping=$supportsGrouping, supportsDtmf=$supportsDtmf)"
+    return "WireCallUpdate(callId=$callId, displayName=$displayName, handle=$handle, handleType=$handleType, hasVideo=$hasVideo, supportsHolding=$supportsHolding, supportsGrouping=$supportsGrouping, supportsDtmf=$supportsDtmf, picture=${picture?.contentToString()})"
   }
 }
 

@@ -1101,6 +1101,7 @@ void main() {
     late List<(String, CallParty)> missedCalls;
     late List<String> signedOutSystems;
     late int vibrateCount;
+    late Map<String, Uint8List> pictures;
     late List<CallNotice> notices;
     late MobileCallService service;
     StreamSubscription<CallNotice>? noticeSub;
@@ -1132,6 +1133,7 @@ void main() {
       missedCalls = <(String, CallParty)>[];
       signedOutSystems = <String>[];
       vibrateCount = 0;
+      pictures = {};
       notices = <CallNotice>[];
 
       service = MobileCallService(
@@ -1150,6 +1152,7 @@ void main() {
         onMissedCall: (sysId, party) async => missedCalls.add((sysId, party)),
         onSignedOut: (sysId, _) async => signedOutSystems.add(sysId),
         onVibrate: () async => vibrateCount++,
+        callerPicture: (sysId, number) async => pictures['$sysId/$number'],
         engineBuilder: (systemId, config) => ce.CallEngine(
           ce.CallEngineConfig(
             socketBase: config.socketBase,
@@ -1179,6 +1182,24 @@ void main() {
       await connectivity.dispose();
       await telecom.dispose();
       await tones.dispose();
+    });
+
+    test("the call system's notification gets the colleague's picture after the call rings (#1101)", () async {
+      callers['fernhill'] = _FakeApiCaller()..deviceId = 'dev-1';
+      await sync([_system('fernhill')]);
+      final picture = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 1, 2, 3]);
+      pictures['fernhill/201'] = picture;
+
+      uas['fernhill']!.simulateIncoming(number: '201', displayName: 'Anna Weber');
+      await _pumpMicrotasks();
+      expect(telecom.activeCalls.single.displayName, 'Anna Weber');
+      expect(telecom.activeCalls.single.picture, same(picture));
+
+      // A caller without a picture keeps the initials: nothing is sent.
+      uas['fernhill']!.simulateIncoming(number: '+493023125417', displayName: 'Nordlicht Bäckerei');
+      await _pumpMicrotasks();
+      final outside = telecom.activeCalls.firstWhere((c) => c.handle == '+493023125417');
+      expect(outside.picture, isNull);
     });
 
     test('registers all signed-in systems as mobile app devices, dials active, takes incoming on non-active, and unregisters on sign-out', () async {

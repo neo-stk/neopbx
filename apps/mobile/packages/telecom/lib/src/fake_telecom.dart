@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'events.dart';
 import 'telecom.dart';
@@ -41,6 +42,9 @@ class FakeCallRecord {
   bool muted;
   String? groupWithCallId;
   TelecomEndReason? endReason;
+
+  /// The caller's picture the last update gave.
+  Uint8List? picture;
 }
 
 /// In-memory [Telecom] implementation for widget and unit tests.
@@ -227,6 +231,9 @@ class FakeTelecom implements Telecom {
     }
     if (update.hasVideo != null) {
       call.hasVideo = update.hasVideo!;
+    }
+    if (update.picture != null) {
+      call.picture = update.picture;
     }
   }
 
