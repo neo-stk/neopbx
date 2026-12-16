@@ -2863,7 +2863,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get forwardingQueues => 'قوائم الانتظار';
 
   @override
-  String get forwardingQueuesHint => 'ما تفعله هذه الحالة بتسجيل دخولك في قوائم الانتظار.';
+  String get forwardingQueuesHint =>
+      'ما تفعله هذه الحالة بتسجيلات دخولك إلى قوائم الانتظار. تسجيل الخروج يخرجك من قوائمك ويعيدك إليها عند اختيار حالة لا تسجّل الخروج.';
 
   @override
   String get forwardingQueuesKeep => 'إبقاؤها كما هي';

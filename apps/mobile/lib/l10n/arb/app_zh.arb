@@ -848,7 +848,7 @@
   "forwardingNoExtension": "你的账户没有分机，因此没有状态和转接。请向管理员申请一个分机。",
   "forwardingPush": "向应用推送来电通知",
   "forwardingQueues": "队列",
-  "forwardingQueuesHint": "此状态如何处理你的队列登录。",
+  "forwardingQueuesHint": "此状态如何处理你的队列登录。登出会让你离开队列，并在你选择不登出的状态时重新登录。",
   "forwardingQueuesKeep": "保持不变",
   "forwardingQueuesLogIn": "登录我的队列",
   "forwardingQueuesLogOut": "退出我的队列",

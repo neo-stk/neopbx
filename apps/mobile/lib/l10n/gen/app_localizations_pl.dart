@@ -2890,7 +2890,8 @@ class AppLocalizationsPl extends AppLocalizations {
   String get forwardingQueues => 'Kolejki';
 
   @override
-  String get forwardingQueuesHint => 'Co ten status robi z Twoimi logowaniami w kolejkach.';
+  String get forwardingQueuesHint =>
+      'Co ten status robi z twoimi logowaniami do kolejek. Wyloguj zabiera cię z kolejek i loguje ponownie, gdy wybierzesz status, który nie wylogowuje.';
 
   @override
   String get forwardingQueuesKeep => 'Bez zmian';

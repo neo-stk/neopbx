@@ -4197,7 +4197,7 @@
   "@forwardingQueues": {
     "description": "Product key forwarding.queues"
   },
-  "forwardingQueuesHint": "What this status does to your queue logins.",
+  "forwardingQueuesHint": "What this status does to your queue logins. Log out takes you out of your queues and back in once you pick a status that does not log out.",
   "@forwardingQueuesHint": {
     "description": "Product key forwarding.queues_hint"
   },

@@ -2874,7 +2874,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get forwardingQueues => 'Queues';
 
   @override
-  String get forwardingQueuesHint => 'What this status does to your queue logins.';
+  String get forwardingQueuesHint =>
+      'What this status does to your queue logins. Log out takes you out of your queues and back in once you pick a status that does not log out.';
 
   @override
   String get forwardingQueuesKeep => 'Keep as they are';

@@ -848,7 +848,7 @@
   "forwardingNoExtension": "A sua conta não tem ramal, por isso não tem status nem reencaminhamento. Peça um a um administrador.",
   "forwardingPush": "Avisar as apps de chamadas recebidas",
   "forwardingQueues": "Filas",
-  "forwardingQueuesHint": "O que este status faz às suas entradas nas filas.",
+  "forwardingQueuesHint": "O que este estado faz aos teus inícios de sessão nas filas. Terminar sessão tira-te das filas e volta a ligar-te quando escolhes um estado que não termina sessão.",
   "forwardingQueuesKeep": "Deixar como estão",
   "forwardingQueuesLogIn": "Entrar nas minhas filas",
   "forwardingQueuesLogOut": "Sair das minhas filas",

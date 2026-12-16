@@ -848,7 +848,7 @@
   "forwardingNoExtension": "你的帳戶沒有分機，因此沒有狀態和轉接。請向管理員申請一個分機。",
   "forwardingPush": "向應用程式推送來電通知",
   "forwardingQueues": "佇列",
-  "forwardingQueuesHint": "此狀態如何處理你的佇列登入。",
+  "forwardingQueuesHint": "此狀態如何處理你的佇列登入。登出會讓你離開佇列，並在你選擇不登出的狀態時重新登入。",
   "forwardingQueuesKeep": "保持不變",
   "forwardingQueuesLogIn": "登入我的佇列",
   "forwardingQueuesLogOut": "登出我的佇列",

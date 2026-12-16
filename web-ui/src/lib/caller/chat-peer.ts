@@ -10,7 +10,7 @@ import {
 	type ChatConversation,
 	type ChatPersonResult
 } from '#lib/api/chat.ts';
-import { listPhonebook, type NumberKind } from '#lib/api/phonebook.ts';
+import { listPhonebook, type NumberKind, type PhonebookEntry } from '#lib/api/phonebook.ts';
 import { systemText } from '#lib/chat/logic.ts';
 import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
 
@@ -104,12 +104,17 @@ export function callerChatPreview(
 
 /** Reports whether the number is already stored in the personal or company phonebook. */
 export async function isNumberInPhonebook(number: string, signal?: AbortSignal): Promise<boolean> {
+	return (await phonebookEntryOf(number, signal)) !== null;
+}
+
+/** The entry of the person's or the company's phonebook that has a number, else null. */
+export async function phonebookEntryOf(number: string, signal?: AbortSignal): Promise<PhonebookEntry | null> {
 	const q = number.trim();
-	if (!q) return false;
+	if (!q) return null;
 	const digits = phoneDigits(q);
 	const search = digits.length >= 6 ? digits : q;
 	const page = await listPhonebook({ search, limit: 20 }, signal);
-	return page.items.some((e) => e.numbers.some((n) => samePhoneNumber(n.number, q)));
+	return page.items.find((e) => e.numbers.some((n) => samePhoneNumber(n.number, q))) ?? null;
 }
 
 /**

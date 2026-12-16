@@ -848,7 +848,7 @@
   "forwardingNoExtension": "A fiókodnak nincs mellékállomása, így állapota és átirányítása sincs. Kérj egyet egy rendszergazdától.",
   "forwardingPush": "Értesítsd az alkalmazásokat a bejövő hívásokról",
   "forwardingQueues": "Várólisták",
-  "forwardingQueuesHint": "Mit tesz ez az állapot a várólistás bejelentkezéseiddel.",
+  "forwardingQueuesHint": "Mit tesz ez az állapot a sorbejelentkezéseiddel. A kijelentkezés kivesz a soraidból, és visszavesz, amint olyan állapotot választasz, amely nem jelentkeztet ki.",
   "forwardingQueuesKeep": "Maradjanak, ahogy vannak",
   "forwardingQueuesLogIn": "Bejelentkezés a várólistáimba",
   "forwardingQueuesLogOut": "Kijelentkezés a várólistáimból",

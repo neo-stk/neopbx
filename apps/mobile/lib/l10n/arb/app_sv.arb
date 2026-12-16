@@ -848,7 +848,7 @@
   "forwardingNoExtension": "Ditt konto har ingen anknytning och därför ingen status eller vidarekoppling. Be en administratör om en.",
   "forwardingPush": "Meddela apparna om inkommande samtal",
   "forwardingQueues": "Köer",
-  "forwardingQueuesHint": "Vad den här statusen gör med dina inloggningar i köer.",
+  "forwardingQueuesHint": "Vad statusen gör med dina köinloggningar. Logga ut tar dig ur dina köer och in igen när du väljer en status som inte loggar ut.",
   "forwardingQueuesKeep": "Låt dem vara",
   "forwardingQueuesLogIn": "Logga in mig i mina köer",
   "forwardingQueuesLogOut": "Logga ut mig ur mina köer",
