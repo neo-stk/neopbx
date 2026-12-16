@@ -56,7 +56,7 @@ export const SecurityStatus = v.object({
 	sip_events: v.picklist(['connected', 'disconnected', 'off']),
 	sip_block: v.object({
 		mode: v.picklist(['firewall', 'acl']),
-		reason: v.picklist(['', 'off', 'no_nft', 'no_permission', 'failed']),
+		reason: v.picklist(['', 'off', 'no_helper', 'no_nft', 'no_permission', 'failed']),
 		entries: v.number(),
 		protected: v.number(),
 		applied_at: v.nullable(v.string()),

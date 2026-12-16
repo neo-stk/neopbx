@@ -77624,7 +77624,7 @@
               },
               "reason": {
                 "type": "string",
-                "enum": ["", "off", "no_nft", "no_permission", "failed"],
+                "enum": ["", "off", "no_helper", "no_nft", "no_permission", "failed"],
                 "description": "Why the server does not manage the firewall; empty in firewall mode."
               },
               "entries": {

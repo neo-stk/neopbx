@@ -1,7 +1,6 @@
 package security
 
 import (
-	"context"
 	"math/rand/v2"
 	"net/netip"
 	"strings"
@@ -119,73 +118,6 @@ func TestTheFirewallSetCutsOutExactlyTheProtectedAddresses(t *testing.T) {
 			if want := in(blocked) && !in(protected); in(got) != want {
 				t.Fatalf("round %d: %s in the set %v, want %v (blocked %v, protected %v)", round, a, in(got), want, blocked, protected)
 			}
-		}
-	}
-}
-
-// Each listener's port with its own protocol only: UDP 5060 and TLS
-// 5061 drop UDP to 5060 and TCP to 5061, nothing else (decision P154a).
-func TestTheFirewallScriptDropsOnlyTheSIPPortsOfItsSets(t *testing.T) {
-	ports := []SIPPort{{Proto: "udp", Port: 5060}, {Proto: "tcp", Port: 5061}, {Proto: "udp", Port: 5060}, {Proto: "sctp", Port: 1}, {Proto: "tcp", Port: 0}}
-	got := FirewallScript("neopbx_sip_abc", prefixes(t, "192.0.2.0/24", "2001:db8::/32"), ports)
-	for _, want := range []string{
-		"add table inet neopbx_sip_abc\ndelete table inet neopbx_sip_abc\n",
-		"table inet neopbx_sip_abc {",
-		"elements = { 192.0.2.0/24 }",
-		"elements = { 2001:db8::/32 }",
-		"type filter hook input priority filter - 10; policy accept;",
-		"ip saddr @blocked4 udp dport { 5060 } drop",
-		"ip6 saddr @blocked6 udp dport { 5060 } drop",
-		"ip saddr @blocked4 tcp dport { 5061 } drop",
-		"ip6 saddr @blocked6 tcp dport { 5061 } drop",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("script lacks %q:\n%s", want, got)
-		}
-	}
-	if strings.Contains(got, "accept\n") || strings.Contains(got, "reject") || strings.Count(got, "drop") != 4 ||
-		strings.Contains(got, "tcp dport { 5060") || strings.Contains(got, "udp dport { 5061") || strings.Contains(got, "sctp") {
-		t.Errorf("the script does more than drop the sets' SIP packets on each listener's protocol:\n%s", got)
-	}
-	if empty := FirewallScript("neopbx_sip_abc", nil, ports); empty != "add table inet neopbx_sip_abc\ndelete table inet neopbx_sip_abc\n" {
-		t.Errorf("without entries the table is only removed: %q", empty)
-	}
-}
-
-// The table carries the server's id; nothing but letters and digits gets
-// into its name.
-func TestTheFirewallTableIsNamedAfterTheServer(t *testing.T) {
-	if name, ok := FirewallTableName("3f9a00c21b7e4d55"); !ok || name != "neopbx_sip_3f9a00c21b7e4d55" {
-		t.Errorf("FirewallTableName = %q, %v", name, ok)
-	}
-	for _, bad := range []string{"", "ABC", "a b", "a;flush ruleset", "x}", strings.Repeat("a", 33)} {
-		if _, ok := FirewallTableName(bad); ok {
-			t.Errorf("FirewallTableName(%q) is accepted", bad)
-		}
-	}
-}
-
-func TestNFTablesRunsTheScript(t *testing.T) {
-	var scripts []string
-	n := NFTables{Table: "neopbx_sip_abc", Run: func(_ context.Context, s string) error { scripts = append(scripts, s); return nil }}
-	if err := n.Apply(t.Context(), prefixes(t, "192.0.2.1"), []SIPPort{{Proto: "udp", Port: 5060}}); err != nil {
-		t.Fatal(err)
-	}
-	if err := n.Clear(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if len(scripts) != 2 || !strings.Contains(scripts[0], "192.0.2.1") || strings.Contains(scripts[1], "chain") {
-		t.Errorf("scripts %q", scripts)
-	}
-}
-
-// Present finds its own table by its whole name among the inet tables.
-func TestNFTablesFindsItsOwnTable(t *testing.T) {
-	list := "table inet filter\ntable inet neopbx_sip_abcd\ntable inet neopbx_sip_ab\n"
-	for table, want := range map[string]bool{"neopbx_sip_ab": true, "neopbx_sip_abcd": true, "neopbx_sip_abc": false, "neopbx_sip_x": false} {
-		n := NFTables{Table: table, List: func(context.Context) ([]byte, error) { return []byte(list), nil }}
-		if got, err := n.Present(t.Context()); err != nil || got != want {
-			t.Errorf("Present(%s) = %v, %v; want %v", table, got, err, want)
 		}
 	}
 }

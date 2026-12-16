@@ -174,6 +174,7 @@ describe('the call limits', () => {
 test('the security page says whether the firewall drops blocked SIP addresses or Asterisk rejects them, and why', () => {
 	expect(sipBlockKey({ mode: 'firewall', reason: '' })).toBe('security.sip_block_firewall');
 	expect(sipBlockKey({ mode: 'acl', reason: 'no_permission' })).toBe('security.sip_block_acl_no_permission');
+	expect(sipBlockKey({ mode: 'acl', reason: 'no_helper' })).toBe('security.sip_block_acl_no_helper');
 	expect(sipBlockKey({ mode: 'acl', reason: 'no_nft' })).toBe('security.sip_block_acl_no_nft');
 	expect(sipBlockKey({ mode: 'acl', reason: 'failed' })).toBe('security.sip_block_acl_failed');
 	expect(sipBlockKey({ mode: 'acl', reason: 'off' })).toBe('security.sip_block_acl_off');

@@ -313,6 +313,8 @@ export function hasOwnLimits(d: DepartmentLimits): boolean {
 export function sipBlockKey(s: { mode: 'firewall' | 'acl'; reason: string }): string {
 	if (s.mode === 'firewall') return 'security.sip_block_firewall';
 	switch (s.reason) {
+		case 'no_helper':
+			return 'security.sip_block_acl_no_helper';
 		case 'no_nft':
 			return 'security.sip_block_acl_no_nft';
 		case 'no_permission':

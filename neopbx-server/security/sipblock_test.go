@@ -99,7 +99,7 @@ func TestTheSIPBlockerKeepsTrunksPhonesAndAllowedAddressesOut(t *testing.T) {
 	if err := b.Sync(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if want := []SIPPort{{"udp", 5060}, {"tcp", 5060}, {"tcp", 5061}}; !slices.Equal(fw.ports, want) {
+	if want := []SIPPort{{Proto: "udp", Port: 5060}, {Proto: "tcp", Port: 5060}, {Proto: "tcp", Port: 5061}}; !slices.Equal(fw.ports, want) {
 		t.Errorf("ports %v, want each listener's port with its protocol %v", fw.ports, want)
 	}
 	for _, kept := range []string{

@@ -107,9 +107,13 @@
 //	                                                 fc00::/7 or link-local one). Asterisk then gets an IPv6
 //	                                                 transport per SIP listener; the NAT settings stay on IPv4.
 //	NEOPBX_SIP_FIREWALL          auto                Drop the SIP packets of blocked addresses in the firewall: auto,
-//	                                                 where the server may (nft installed, CAP_NET_ADMIN, which the
-//	                                                 installer and the compose file grant only on request), or off.
-//	                                                 Elsewhere Asterisk's ACL rejects them (docs/security.md).
+//	                                                 where the firewall helper runs (the installer's
+//	                                                 --sip-firewall; the server itself holds no right to the
+//	                                                 firewall), or off. Elsewhere Asterisk's ACL rejects them
+//	                                                 (docs/security.md).
+//	NEOPBX_SIP_FIREWALL_SOCKET   /run/neopbx-sip-firewall/sock  The firewall helper's socket.
+//	NEOPBX_INSTANCE              neopbx              This server's name on its host, 1 to 32 lower-case letters and
+//	                                                 digits: the firewall table is neopbx_sip_<name>.
 //	NEOPBX_SIP_BIND              (none)              Saved sip.bind_address. The one IP address SIP and audio listen
 //	                                                 on, for a machine with several addresses; empty for every
 //	                                                 address. It replaces the IPv6 transports. A change needs a

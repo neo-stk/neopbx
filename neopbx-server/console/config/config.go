@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -89,7 +90,9 @@ var Settings = []Setting{
 	{Env: "NEOPBX_SIP_PORT", Default: "5060", About: "Port of SIP over UDP and TCP.", Saved: "sip.port"},
 	{Env: "NEOPBX_SIP_TLS_PORT", Default: "5061", About: "Port of SIP over TLS.", Saved: "sip.tls_port"},
 	{Env: "NEOPBX_SIP_IPV6", Default: "off", About: "SIP and audio over IPv6 too: on, off, or auto (on when the machine has a public IPv6 address)."},
-	{Env: "NEOPBX_SIP_FIREWALL", Default: "auto", About: "Drop SIP packets of blocked addresses in the firewall (nftables): auto (where the server may change the firewall: CAP_NET_ADMIN and nft) or off."},
+	{Env: "NEOPBX_SIP_FIREWALL", Default: "auto", About: "Drop SIP packets of blocked addresses in the firewall (nftables): auto (where the firewall helper runs: the installer's --sip-firewall) or off."},
+	{Env: "NEOPBX_SIP_FIREWALL_SOCKET", Default: "/run/neopbx-sip-firewall/sock", About: "The firewall helper's socket."},
+	{Env: "NEOPBX_INSTANCE", Default: "neopbx", About: "The name of this server on its host, 1 to 32 lower-case letters and digits: the firewall table is neopbx_sip_<name>."},
 	{Env: "NEOPBX_SIP_BIND", About: "The one IP address SIP and audio listen on; empty for every address.", Saved: "sip.bind_address"},
 	{Env: "NEOPBX_SIP_TLS_CIPHERS", About: "TLS 1.2 cipher suites of SIP over TLS in OpenSSL's names, comma separated; empty for ECDHE with AEAD only.", Saved: "sip.tls_ciphers"},
 	{Env: "NEOPBX_RTP_PORT_START", Default: "10082", About: "First UDP port for audio and video; the range must not hold 10080, which browsers never send to.", Saved: "rtp.port_start"},
@@ -242,6 +245,11 @@ type Config struct {
 	// server drops blocked addresses' SIP packets in the firewall where it
 	// may (decision P154).
 	SIPFirewall string
+	// SIPFirewallSocket is the firewall helper's socket and Instance this
+	// server's name on its host (NEOPBX_SIP_FIREWALL_SOCKET,
+	// NEOPBX_INSTANCE, decision P154b).
+	SIPFirewallSocket string
+	Instance          string
 	// SIPBind is the one address SIP and audio listen on, "" for every
 	// address (NEOPBX_SIP_BIND, #278); SIPTLSCiphers the TLS 1.2 suites of
 	// SIP over TLS, "" for astconf's AEAD list (NEOPBX_SIP_TLS_CIPHERS,
@@ -442,6 +450,18 @@ func (r *reader) number(env string, min, max int64) int64 {
 }
 
 // absPath reads an absolute path.
+// instance reads a name of 1 to 32 lower-case letters and digits.
+func (r *reader) instance(env string) string {
+	v := r.text(env)
+	if !instanceName.MatchString(v) {
+		r.fail(env, "%q is not 1 to 32 lower-case letters and digits", v)
+		return setting(env).Default
+	}
+	return v
+}
+
+var instanceName = regexp.MustCompile(`^[a-z0-9]{1,32}$`)
+
 func (r *reader) absPath(env string) string {
 	v := r.text(env)
 	if !filepath.IsAbs(v) {
@@ -624,6 +644,8 @@ func Load(getenv func(string) string, saved map[string]string) (*Config, error) 
 		SIPTLSPort:        int(r.number("NEOPBX_SIP_TLS_PORT", 1, 65535)),
 		SIPIPv6:           r.oneOf("NEOPBX_SIP_IPV6", "on", "off", "auto"),
 		SIPFirewall:       r.oneOf("NEOPBX_SIP_FIREWALL", "auto", "off"),
+		SIPFirewallSocket: r.absPath("NEOPBX_SIP_FIREWALL_SOCKET"),
+		Instance:          r.instance("NEOPBX_INSTANCE"),
 		SIPBind:           r.text("NEOPBX_SIP_BIND"),
 		SIPTLSCiphers:     r.text("NEOPBX_SIP_TLS_CIPHERS"),
 		RTPPortStart:      int(r.number("NEOPBX_RTP_PORT_START", 1024, 65535)),
