@@ -322,8 +322,12 @@ adopts the calls it can rebuild instead of ending them (#2016):
   restart. The device that answers is connected and the others stop as answered elsewhere. A
   decline stops the others and ends the call busy. When the ring time runs out, the status rules
   decide what follows (a forward, the voicemail box).
-- Anything else is an orphan as before: a call that waited in a queue or a menu, or was in a
-  transfer, conference or park when the server stopped. A recording that ran keeps writing its
+- An application can hand its call over too (`AppTakeover`): it names the destination that makes
+  it again and the little state it needs, and the new engine resolves that destination and lets a
+  fresh application `Resume` with the caller (in its holding bridge, which Asterisk kept playing)
+  and the legs it had. A caller waiting in a queue does so ([queues.md](queues.md#across-a-restart)).
+- Anything else is an orphan as before: a call that waited in a menu, or was in a transfer,
+  conference or park when the server stopped. A recording that ran keeps writing its
   file in Asterisk, which the new server does not know.
 - Emergency calls are never ended as orphans and never left stuck. Their channels carry
   `NPBX_EMERGENCY=<call id>:<role>` from the moment the call becomes one (set on the legs that are

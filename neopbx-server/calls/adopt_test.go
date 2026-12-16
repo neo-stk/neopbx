@@ -3,6 +3,7 @@
 package calls_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
+	"github.com/neodeskapp/neopbx/neopbx-server/queues"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
 
@@ -191,5 +193,105 @@ func TestANewEngineAdoptsATalkingCallWithTheServersDestinations(t *testing.T) {
 	rec, err := pbx.WaitEnded(ctx, "c1")
 	must(t, err)
 	wantOutcome(t, rec, engine.OutcomeAnswered, engine.EndedByCallee)
+	pbx.AssertIdle(ctx)
+}
+
+// queueRestartSetup is the server's set-up for queue calls: extensions rung
+// by their status (package forwarding) and a queue Manager. Each engine
+// start makes a new Manager, as a new server process does.
+func queueRestartSetup(t *testing.T, q queues.Queue) calls.Setup {
+	s := forwardingSetup(t, forwarding.NewMemorySource())
+	s.Extensions = append(s.Extensions, calls.Extension{ID: "dave", Number: "204", Name: "Dave Example", DepartmentID: "d1",
+		Devices: []calls.Device{{ID: "d1"}}})
+	s.Destinations = nil
+	s.RunInEngine = func(cfg *engine.Config) func(*engine.Engine) {
+		m := queues.New(queues.Options{RetryPause: time.Second})
+		dests := engine.NewDestinations(20 * time.Second)
+		forwarding.Register(dests, forwarding.Options{Source: forwarding.NewMemorySource()})
+		m.Register(dests)
+		cfg.Destinations = dests
+		cfg.Directory = m.Directory(cfg.Directory)
+		return func(eng *engine.Engine) {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			if err := m.Attach(ctx, eng); err != nil {
+				t.Fatal(err)
+			}
+			if err := m.Load(ctx, queues.Snapshot{Queues: []queues.Queue{q}}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	return s
+}
+
+// Callers waiting in a queue go on across a server restart (#2016): one the
+// queue offers to bob and one waiting behind them. Both keep hearing the
+// wait music, are answered after the restart in their old order, and the
+// waiting in the call log covers the restart.
+func TestQueueCallersGoOnAcrossARestart(t *testing.T) {
+	t.Parallel()
+	q := queues.Queue{ID: "q1", Number: "801", Name: "Support", Strategy: queues.Hunt, Ring: 60 * time.Second,
+		StatsReset: queues.ResetNever, Agents: []queues.Agent{{ExtensionID: "bob", Skill: 1, LoggedIn: true}}}
+	pbx := calls.Start(t, queueRestartSetup(t, q))
+	ctx := pbx.WaitRegistered()
+	a1, b1, d1 := pbx.Phone("a1"), pbx.Phone("b1"), pbx.Phone("d1")
+
+	first, err := a1.Dial(ctx, "801")
+	must(t, err)
+	must(t, first.WaitAnswered(ctx))
+	offer, err := b1.WaitCall(ctx)
+	must(t, err)
+	must(t, offer.Ring(ctx))
+	second, err := d1.Dial(ctx, "801")
+	must(t, err)
+	must(t, second.WaitAnswered(ctx))
+	must(t, second.Hears(ctx, calls.MusicOnHoldTones[0]))
+	time.Sleep(time.Second)
+
+	restartAt := time.Now()
+	pbx.StopEngine()
+	must(t, second.Hears(ctx, calls.MusicOnHoldTones[0]))
+	pbx.StartEngine()
+	must(t, first.Hears(ctx, calls.MusicOnHoldTones[0]))
+	must(t, second.Hears(ctx, calls.MusicOnHoldTones[0]))
+
+	// The first caller is offered to bob again, and answered first
+	again, err := b1.WaitCall(ctx)
+	must(t, err)
+	must(t, again.Answer(ctx))
+	must(t, first.HearsOnly(ctx, b1.Tone()))
+	must(t, again.HearsOnly(ctx, a1.Tone()))
+	must(t, again.Hangup(ctx))
+	must(t, first.WaitEnded(ctx))
+
+	// Then the second
+	next, err := b1.WaitCall(ctx)
+	must(t, err)
+	must(t, next.Answer(ctx))
+	must(t, second.HearsOnly(ctx, b1.Tone()))
+	must(t, next.HearsOnly(ctx, d1.Tone()))
+	must(t, second.Hangup(ctx))
+	must(t, next.WaitEnded(ctx))
+
+	for _, id := range []string{"c1", "c2"} {
+		rec, err := pbx.WaitEnded(ctx, id)
+		must(t, err)
+		if rec.Outcome != engine.OutcomeAnswered || rec.AnsweredBy == nil || rec.AnsweredBy.ExtensionID != "bob" {
+			t.Errorf("%s: record %+v", id, rec)
+		}
+		spans := false
+		for _, s := range rec.Segments {
+			if (s.Kind == queues.SegmentWait || s.Kind == queues.SegmentOffer) && s.StartedAt.Before(restartAt) && s.EndedAt.After(restartAt) {
+				spans = true
+			}
+		}
+		if id == "c2" && !spans {
+			t.Errorf("%s: no wait segment covers the restart: %+v", id, rec.Segments)
+		}
+		if rec.From.Extension == "201" && id != "c1" || rec.From.Extension == "204" && id != "c2" {
+			t.Errorf("%s came from %s", id, rec.From.Extension)
+		}
+	}
 	pbx.AssertIdle(ctx)
 }

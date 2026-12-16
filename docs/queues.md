@@ -132,6 +132,17 @@ caller later gets through to the queue (a call from the same number that went th
 and was answered), or when the days pass. A caller who hid their number shows no number and no
 name, and offers no call back. The CLI has `neopbx queue-missed list` and `handle`.
 
+## Across a restart
+
+A caller waiting in a queue goes on when the server restarts or updates (#2016). They wait in the
+queue's holding bridge, so Asterisk keeps playing the wait music, and the new engine gives the call
+back to the queue: the caller keeps their place (their arrival time and priority) and their
+waiting time, the longest wait, the service level and the callback offer count from their arrival,
+and the queue offers them again at once. Agents that rang for them at the restart stop and are
+rung again by the strategy. The call log's waiting covers the restart. A caller whose callback is
+booked, who is being sent on or whom an agent had answered is not handed over this way (an answered
+one is a talking call and goes on as one).
+
 ## The journal
 
 The engine writes the stretches of a queue call into `call_segments`, each with `target`

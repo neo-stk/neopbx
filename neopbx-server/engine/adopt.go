@@ -52,6 +52,9 @@ const emergencyPairWait = 10 * time.Second
 const (
 	adoptTalking = "talking"
 	adoptRinging = "ringing"
+	// adoptApp is a call in an application that hands itself over
+	// (AppTakeover), such as a caller waiting in a queue.
+	adoptApp = "app"
 )
 
 // JournalReader is a Journal that can give back a call's legs and segments
@@ -86,6 +89,13 @@ type adoptSnapshot struct {
 	// voicemail).
 	Dest     *Destination `json:"dest,omitempty"`
 	RingEnds time.Time    `json:"ring_ends,omitzero"`
+	// App names the application of an AppTakeover call and AppState what
+	// it needs to go on; HoldBridge is the holding bridge the caller waits
+	// in, CallState the call's state.
+	App        *Ref            `json:"app,omitempty"`
+	AppState   json.RawMessage `json:"app_state,omitempty"`
+	HoldBridge string          `json:"hold_bridge,omitempty"`
+	CallState  CallState       `json:"call_state,omitempty"`
 	// Tones is set when the caller hears the ringing tone inside the call
 	// (a menu answered it), so it stops when the ringing does.
 	Tones     bool      `json:"tones,omitempty"`
@@ -156,6 +166,18 @@ func (c *Call) snapshotLegs() ([]*Leg, string) {
 		return nil, ""
 	}
 	legs := []*Leg{c.caller}
+	if t, ok := c.app.(AppTakeover); ok && !c.rec.Emergency {
+		_, _, others, ok := t.TakeoverSnapshot()
+		if !ok {
+			return nil, ""
+		}
+		for _, l := range others {
+			if !l.Gone {
+				legs = append(legs, l)
+			}
+		}
+		return legs, adoptApp
+	}
 	if r, ok := c.app.(RingTakeover); ok && !c.rec.Emergency {
 		// A call that rings an extension's devices, as it came or after a
 		// menu or a flow (#2016)
@@ -205,6 +227,13 @@ func (c *Call) keepForAdoption() {
 	if c.segment >= 0 && c.segment < len(c.rec.Segments) {
 		seg := c.rec.Segments[c.segment]
 		s.OpenSeg = &seg
+	}
+	if t, ok := c.app.(AppTakeover); ok && state == adoptApp {
+		ref, st, _, _ := t.TakeoverSnapshot()
+		s.App, s.AppState, s.CallState = &ref, st, c.state
+		if c.holdBridgeAlive {
+			s.HoldBridge = string(c.holdBridge)
+		}
 	}
 	if r, ok := c.app.(RingTakeover); ok && state == adoptRinging {
 		_, ends, tones, _ := r.RingingLegs()
@@ -476,7 +505,10 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	if _, taken := e.calls[s.Call]; taken {
 		return "the call id is taken"
 	}
-	if len(s.Legs) < 2 || (s.State == adoptRinging && s.Legs[0].Role != RoleCaller) {
+	if s.State == adoptApp && (len(s.Legs) < 1 || s.Legs[0].Role != RoleCaller || s.App == nil) {
+		return "no caller or application"
+	}
+	if s.State != adoptApp && (len(s.Legs) < 2 || (s.State == adoptRinging && s.Legs[0].Role != RoleCaller)) {
 		return "no caller and callee"
 	}
 	if s.State == adoptTalking {
@@ -501,14 +533,14 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	for _, sl := range s.Legs {
 		l, why := e.adoptLegOf(sl, s.State)
 		if why != "" {
-			if s.State == adoptRinging && sl.Role == RoleCallee {
-				continue // a line leg that is gone; the others may still answer
+			if (s.State == adoptRinging || s.State == adoptApp) && sl.Role == RoleCallee {
+				continue // a leg that is gone; the others may still answer
 			}
 			return why
 		}
 		legs = append(legs, l)
 	}
-	if len(legs) < 2 {
+	if len(legs) < 2 && s.State != adoptApp {
 		return "no line leg left"
 	}
 
@@ -540,6 +572,14 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		c.markEmergency()
 	}
 
+	if s.State == adoptApp {
+		if why := e.adoptApp(c, s, legs, app); why != "" {
+			// Not the engine's after all: the orphan clean-up decides
+			e.unadopt(c)
+			return why
+		}
+		return ""
+	}
 	if s.State == adoptRinging {
 		c.state = CallRinging
 		if s.Dest != nil {
@@ -713,6 +753,77 @@ func (e *Engine) adoptRecordOf(s adoptSnapshot, legs []*Leg) (CallRecord, int) {
 		s.Seg = -1
 	}
 	return rec, s.Seg
+}
+
+// AppTakeover is an application that can hand a call over a restart
+// (#2016): a caller waiting in a queue. TakeoverSnapshot returns the
+// destination that makes the application again, the little it needs to go
+// on and the legs besides the caller that belong to it; ok is false while
+// it cannot be handed over. Resume makes a fresh application of that
+// destination go on with the caller (waiting in its holding bridge where it
+// had one) and those legs.
+type AppTakeover interface {
+	Application
+	TakeoverSnapshot() (ref Ref, state []byte, legs []*Leg, ok bool)
+	Resume(c *Call, state []byte, legs []*Leg)
+}
+
+// adoptApp gives a call back to its application (AppTakeover). The caller
+// may wait in a holding bridge, which must hold it still.
+func (e *Engine) adoptApp(c *Call, s adoptSnapshot, legs []*Leg, app asterisk.Application) string {
+	if s.HoldBridge != "" {
+		id := asterisk.BridgeID(s.HoldBridge)
+		if !slices.Contains(app.Bridges, id) {
+			return "the holding bridge is gone"
+		}
+		ctx, cancel := e.command()
+		br, err := e.port.Bridge(ctx, id)
+		cancel()
+		if err != nil || !slices.Contains(br.Channels, c.caller.Channel) {
+			return "the caller is not in the holding bridge"
+		}
+		c.holdBridge, c.holdBridgeAlive = id, true
+		e.bridges[id] = c
+	}
+	if e.dests == nil {
+		return "no destinations"
+	}
+	a, err := e.dests.Application(c, *s.App)
+	if err != nil || a == nil {
+		return "the application cannot be made again"
+	}
+	t, ok := a.(AppTakeover)
+	if !ok {
+		return "the application cannot take the call over"
+	}
+	if s.CallState != "" {
+		c.state = s.CallState
+	}
+	c.app = t
+	c.Logger().Info("took over a call in its application at the start", "app", t.Name(), "legs", len(legs)-1)
+	t.Resume(c, s.AppState, legs[1:])
+	if !c.ended {
+		c.dirty = true
+		c.publish(LiveCallChanged)
+		c.save()
+	}
+	return ""
+}
+
+// unadopt forgets a call whose adoption failed half way.
+func (e *Engine) unadopt(c *Call) {
+	delete(e.calls, c.ID)
+	e.order = slices.DeleteFunc(e.order, func(o *Call) bool { return o == c })
+	for _, l := range c.legs {
+		if e.legs[l.Channel] == l {
+			delete(e.legs, l.Channel)
+		}
+	}
+	for id, o := range e.bridges {
+		if o == c {
+			delete(e.bridges, id)
+		}
+	}
 }
 
 // RingTakeover is an application that rings an extension's devices and can
