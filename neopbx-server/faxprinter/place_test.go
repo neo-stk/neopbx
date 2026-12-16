@@ -117,3 +117,36 @@ func TestAFolderIsTheProgramsToChangeOnlyInsideItsOwnAccountsFoldersWithNoLinkOn
 		t.Error("a folder counted as the program's own without any root")
 	}
 }
+
+// A folder that another account swaps for a junction between two looks of
+// the check is not the program's own: every folder is plain at the moment
+// it is opened, but the one after the swap is no longer inside the one
+// opened before it.
+func TestAFolderSwappedForAJunctionBetweenTwoLooksIsNotTheProgramsOwn(t *testing.T) {
+	j := filepath.Join
+	root := string(filepath.Separator)
+	admin := j(root, "Users", "admin")
+	adminRoaming := j(admin, "AppData", "Roaming")
+	swapped := j(root, "Users", "bob", "Desktop", "a")
+	dir := j(swapped, "Roaming", "NeoPBX", "fax-printer")
+	f := folders{}
+	for p := dir; ; p = filepath.Dir(p) {
+		f[p] = struct {
+			final string
+			link  bool
+		}{}
+		if filepath.Dir(p) == p {
+			break
+		}
+	}
+	// Opened after the swap, through the junction: each a plain folder in the administrator's profile
+	for _, rel := range []string{"Roaming", j("Roaming", "NeoPBX"), j("Roaming", "NeoPBX", "fax-printer")} {
+		f[j(swapped, rel)] = struct {
+			final string
+			link  bool
+		}{final: j(admin, "AppData", rel)}
+	}
+	if placeIsOwn(dir, []string{admin, adminRoaming}, f.look) {
+		t.Errorf("%s counts as the program's own after a swap on the way", dir)
+	}
+}

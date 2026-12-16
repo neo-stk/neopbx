@@ -24,7 +24,7 @@ func placeIsOwn(path string, roots []string, look placeLook) bool {
 			break
 		}
 	}
-	below := false
+	below, prev := false, ""
 	for i := len(chain) - 1; i >= 0; i-- {
 		final, exists, plain := look(chain[i])
 		if !exists {
@@ -33,6 +33,11 @@ func placeIsOwn(path string, roots []string, look placeLook) bool {
 		if !plain {
 			return false
 		}
+		// Each folder's own path is its parent's, as opened a moment before: nothing was swapped on the way
+		if prev != "" && !strings.EqualFold(filepath.Dir(filepath.Clean(final)), filepath.Clean(prev)) {
+			return false
+		}
+		prev = final
 		for _, r := range roots {
 			if r != "" && strings.EqualFold(filepath.Clean(final), filepath.Clean(r)) {
 				below = true

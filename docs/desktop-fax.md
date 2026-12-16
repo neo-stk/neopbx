@@ -262,8 +262,9 @@ On Windows an administrator can set the printer up for another account with
 administrators' rights. The program only reads that account's folder and writes nothing there,
 whoever owns it; that account's own app records the printer at its next start. With the
 administrators' rights the program writes and deletes only in its own account's profile and AppData
-folders, and only where every folder on the way is a plain folder (no link or junction); `add`,
-`remove`, `run` and `background` refuse any other folder with exit code 2 and change nothing.
+folders, and only where every folder on the way is a plain folder (no link or junction) that sits
+inside the one before it; `add` without `--account`, `remove`, `run` and `background` refuse any
+other folder with exit code 2 and change nothing.
 Through the admin prompt the step acts only for the account that asked; the step reads that from
 the program that started it, and a process that started after the step does not count as it.
 With `NEOPBX_FAX_PRINTER_ASK_WINDOWS=1` the program asks Windows' prompt for its administrator's step
@@ -554,7 +555,8 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
   them. An account removes its printer by uninstalling NeoPBX or with
   `neopbx-fax-printer remove --dir <its folder> --admin`; an administrator removes another account's
   printer with `neopbx-fax-printer admin-step remove --sid <that account's SID>`, run from a program
-  that has the administrators' rights. The administrator's set-up step adds the
+  that has the administrators' rights; that account's app asks for the printer again at its next
+  start. The administrator's set-up step adds the
   printer with the account's descriptor from its first moment and sets it again as its last step,
   after re-pointing the printer; a repair first gives the printer the account's descriptor with full
   rights for the administrators, which cuts every other account off before their waiting prints are
