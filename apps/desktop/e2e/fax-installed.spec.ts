@@ -64,7 +64,7 @@ function ourQueue(): string {
 		return '';
 	}
 }
-const hasPrinter = () => (win ? printers().includes('NeoPBX Fax') : !!ourQueue() && printers().includes(`device for ${ourQueue()}:`));
+const hasPrinter = () => (win ? printers().split(/\r?\n/).some((l) => l.startsWith('NeoPBX Fax | ')) : !!ourQueue() && printers().includes(`device for ${ourQueue()}:`));
 
 function userData(): string {
 	return win ? path.join(process.env.APPDATA!, 'NeoPBX') : path.join(os.homedir(), 'Library', 'Application Support', 'NeoPBX');
@@ -79,21 +79,85 @@ const oldSpool = () => path.join(userData(), 'fax-printer', 'spool');
  * writing into the roaming AppData (port), with the account's rights as the
  * program gives them. sid '' is the runner's own account.
  */
-function oldPrinter(name: string, port: string, sid = ''): void {
+function oldPrinter(name: string, port: string, sid = '', descriptor: 'before' | 'account' = 'before'): void {
 	ps(
 		[
 			"$ErrorActionPreference = 'Stop'",
 			sid ? `$sid = '${sid}'` : '$sid = ([System.Security.Principal.WindowsIdentity]::GetCurrent()).User.Value',
-			"$sddl = 'O:BAG:SYD:(A;;LCSWSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)(A;;LCSWSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRCSD;;;' + $sid + ')(A;CIIO;GX;;;' + $sid + ')(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)'",
 			`Add-PrinterPort -Name '${port}'`,
-			`Add-Printer -Name '${name}' -DriverName 'Microsoft Print To PDF' -PortName '${port}'`,
-			`Set-Printer -Name '${name}' -PermissionSDDL $sddl`
+			...(descriptor === 'before'
+				? [
+						"$sddl = 'O:BAG:SYD:(A;;LCSWSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)(A;;LCSWSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRCSD;;;' + $sid + ')(A;CIIO;GX;;;' + $sid + ')(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)'",
+						`Add-Printer -Name '${name}' -DriverName 'Microsoft Print To PDF' -PortName '${port}'`,
+						`Set-Printer -Name '${name}' -PermissionSDDL $sddl`
+					]
+				: [
+						// The account's descriptor of P146a, which leaves administrators no right to change the printer
+						"$sddl = 'O:BAG:SYD:(A;;LCSWSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)(A;;LCSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRCSD;;;' + $sid + ')(A;CIIO;GX;;;' + $sid + ')(A;OIIO;RPWPSDRC;;;' + $sid + ')(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)'",
+						`Add-Printer -Name '${name}' -DriverName 'Microsoft Print To PDF' -PortName '${port}' -PermissionSDDL $sddl`
+					])
+		].join('\n')
+	);
+	// Windows adds the administrator who added the printer to its descriptor: the set-up step of P146a
+	// sets the account's descriptor whole as its last line, and so does this
+	if (descriptor === 'account') {
+		const who = sid || ps('([System.Security.Principal.WindowsIdentity]::GetCurrent()).User.Value').trim();
+		setPrinterAccess(
+			name,
+			`O:BAG:SYD:(A;;LCSWSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)(A;;LCSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRCSD;;;${who})(A;CIIO;GX;;;${who})(A;OIIO;RPWPSDRC;;;${who})(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)`
+		);
+	}
+}
+/**
+ * Windows: sets a printer's access list by its name, which the administrators' rights to change the
+ * descriptor allow where Set-Printer is refused (the account's descriptor of P146a).
+ */
+function setPrinterAccess(name: string, sddl: string): void {
+	ps(
+		[
+			"$ErrorActionPreference = 'Stop'",
+			"Add-Type -TypeDefinition @'",
+			'using System;',
+			'using System.ComponentModel;',
+			'using System.Runtime.InteropServices;',
+			'public static class E2ePrinterAccess {',
+			'  [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] static extern uint SetNamedSecurityInfo(string name, int type, int info, IntPtr owner, IntPtr group, IntPtr dacl, IntPtr sacl);',
+			'  [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool ConvertStringSecurityDescriptorToSecurityDescriptor(string text, int revision, out IntPtr sd, out int length);',
+			'  [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetSecurityDescriptorDacl(IntPtr sd, out bool present, out IntPtr dacl, out bool defaulted);',
+			'  public static void Set(string name, string sddl) {',
+			'    IntPtr sd, dacl; int length; bool present, defaulted;',
+			'    if (!ConvertStringSecurityDescriptorToSecurityDescriptor(sddl, 1, out sd, out length)) throw new Win32Exception();',
+			'    if (!GetSecurityDescriptorDacl(sd, out present, out dacl, out defaulted) || !present) throw new Win32Exception();',
+			'    uint r = SetNamedSecurityInfo(name, 3, 4, IntPtr.Zero, IntPtr.Zero, dacl, IntPtr.Zero);',
+			'    if (r != 0) throw new Win32Exception((int)r);',
+			'  }',
+			'}',
+			"'@",
+			`[E2ePrinterAccess]::Set('${name.replace(/'/g, "''")}', '${sddl}')`
 		].join('\n')
 	);
 }
+/** Windows: removes a test account's printers, whose descriptor (P146a) leaves the administrators no right to remove them until they take it. */
+function removeTestPrinters(like: string): void {
+	const names = ps(`Get-Printer | Where-Object { $_.Name -like '${like}' } | ForEach-Object { $_.Name }`).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+	for (const name of names) {
+		try {
+			setPrinterAccess(name, 'O:BAG:SYD:(A;;LCSWSDRCWDWO;;;SY)(A;;LCSWSDRCWDWO;;;BA)');
+		} catch (e) {
+			console.log(`taking the rights on ${name}: ${e}`);
+		}
+		ps(`Remove-Printer -Name '${name.replace(/'/g, "''")}'`);
+	}
+}
+/** Windows: prints a page to a printer as this (elevated) administrator: "printed", or "refused: <why>". */
+function adminPrint(name: string): string {
+	return ps(`try { 'Page of an administrator' | Out-Printer -Name '${name.replace(/'/g, "''")}' -ErrorAction Stop; 'printed' } catch { 'refused: ' + $_.Exception.Message }`).trim();
+}
 /** Windows: pauses or resumes a printer's whole queue, as an administrator. */
 function pausePrinter(name: string, pause: boolean): void {
-	ps(`Invoke-CimMethod -InputObject (Get-CimInstance Win32_Printer -Filter "Name='${name.replace(/'/g, "''")}'") -MethodName ${pause ? 'Pause' : 'Resume'} | Out-Null`);
+	// Windows answers a refused pause or resume with a code, not an error
+	const code = ps(`(Invoke-CimMethod -InputObject (Get-CimInstance Win32_Printer -Filter "Name='${name.replace(/'/g, "''")}'") -MethodName ${pause ? 'Pause' : 'Resume'}).ReturnValue`).trim();
+	if (code !== '0') throw new Error(`${pause ? 'pausing' : 'resuming'} ${name}: ${code}`);
 }
 const jobsIn = (name: string) => Number(ps(`@(Get-PrintJob -PrinterName '${name.replace(/'/g, "''")}' -ErrorAction SilentlyContinue).Count`).trim());
 
@@ -170,6 +234,8 @@ test.beforeAll(async () => {
 	fs.writeFileSync(path.join(work, 'offer.pdf'), testPdf(2));
 	fs.writeFileSync(path.join(work, 'offer.txt'), ['Fernhill IT', '', 'Offer for Hotel am See', '', ...Array.from({ length: 40 }, (_, i) => `Line ${i + 1}`)].join('\r\n'));
 	if (win) {
+		// The spooler's own record of each job, read when a printout does not arrive
+		ps('wevtutil sl Microsoft-Windows-PrintService/Operational /e:true');
 		// A printout left waiting in its folder, and a job held in its paused queue
 		const old = path.join(oldSpool(), 'printout.pdf');
 		fs.mkdirSync(oldSpool(), { recursive: true });
@@ -201,7 +267,12 @@ test('Windows: an administrator\'s app points the printer from before at the loc
 	await expect(w.locator('#offer')).toBeHidden();
 	// The held job prints into the local folder once the queue goes on
 	pausePrinter('NeoPBX Fax', false);
-	await expect(w.getByText(/^1 printout waiting since /)).toBeVisible({ timeout: 180_000 });
+	try {
+		await expect(w.getByText(/^1 printout waiting since /)).toBeVisible({ timeout: 180_000 });
+	} finally {
+		// What the queue did with the job, for a run where it never arrives
+		console.log(ps(`Get-PrintJob -PrinterName 'NeoPBX Fax' -ErrorAction SilentlyContinue | Format-Table Id,JobStatus,UserName,DocumentName -AutoSize | Out-String -Width 300; Get-WinEvent -LogName Microsoft-Windows-PrintService/Operational -MaxEvents 40 -ErrorAction SilentlyContinue | Format-Table TimeCreated,Id,Message -AutoSize -Wrap | Out-String -Width 300`));
+	}
 	await w.getByRole('button', { name: 'Discard' }).click();
 	await expect(w.locator('#offer')).toBeHidden();
 	expect(jobsIn('NeoPBX Fax')).toBe(0);
@@ -215,6 +286,33 @@ test.afterAll(async () => {
 	await browser?.close().catch(() => undefined);
 	child?.kill();
 	fake?.server.close();
+});
+
+// P146b: the account's printer that other accounts may print to is repaired by each set-up in place:
+// never a second printer, the account's queue kept (here the plain-named printer of the first account)
+test("Windows: a printer others may print to is repaired in place by each set-up, with the account's queue", async () => {
+	test.skip(!win, 'Windows only');
+	test.setTimeout(300_000);
+	const program = path.join(path.dirname(exe), 'resources', 'fax-printer', 'neopbx-fax-printer.exe');
+	const dir = path.join(userData(), 'fax-printer');
+	const sid = ps('([System.Security.Principal.WindowsIdentity]::GetCurrent()).User.Value').trim();
+	const account = `O:BAG:SYD:(A;;LCSWSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)(A;;LCSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRCSD;;;${sid})(A;CIIO;GX;;;${sid})(A;OIIO;RPWPSDRC;;;${sid})(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)`;
+	pausePrinter('NeoPBX Fax', true);
+	try {
+		ps(`'Waits through the repair' | Out-Printer -Name 'NeoPBX Fax'`);
+		await expect.poll(() => jobsIn('NeoPBX Fax'), { timeout: 60_000 }).toBe(1);
+		for (const press of [1, 2]) {
+			setPrinterAccess('NeoPBX Fax', account + '(A;;SWRC;;;BU)');
+			const out = execFileSync(program, ['add', '--dir', dir], { encoding: 'utf8' });
+			console.log(`set-up ${press}: ${out}`);
+			expect(out).toContain('"state":"ready"');
+			expect(printers().split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('NeoPBX Fax'))).toEqual([`NeoPBX Fax | ${path.join(ownSpool(), 'printout.pdf')}`]);
+			expect(jobsIn('NeoPBX Fax')).toBe(1);
+		}
+	} finally {
+		ps(`Get-PrintJob -PrinterName 'NeoPBX Fax' -ErrorAction SilentlyContinue | Remove-PrintJob`);
+		pausePrinter('NeoPBX Fax', false);
+	}
 });
 
 test('the installed app puts NeoPBX Fax into the system, with no driver to install', async () => {
@@ -383,6 +481,110 @@ function printText(file: string): void {
 	} else execFileSync('lp', ['-d', ourQueue(), file]);
 }
 
+test("Windows: a print of the system on the account's printer is taken out and said, never offered", async () => {
+	test.skip(!win, 'Windows only');
+	test.setTimeout(300_000);
+	const log = path.join(userData(), 'logs', 'desktop.log');
+	const before = fs.existsSync(log) ? fs.statSync(log).size : 0;
+	const said = () => (fs.existsSync(log) ? fs.readFileSync(log).subarray(before).toString('utf8') : '');
+	// A service prints: SYSTEM keeps the print right, which Windows needs for the printer to exist (P146a)
+	const script = path.join('C:\\Users\\Public', 'neopbx-system-print.ps1');
+	fs.writeFileSync(script, "'Printed by a service' | Out-Printer -Name 'NeoPBX Fax'\r\n");
+	ps(
+		[
+			`schtasks /create /tn neopbx-system-print /tr "powershell -NoProfile -ExecutionPolicy Bypass -File ${script}" /sc once /st 23:59 /ru SYSTEM /f | Out-Null`,
+			'schtasks /run /tn neopbx-system-print | Out-Null'
+		].join('\n')
+	);
+	try {
+		await expect.poll(() => said().includes('fax.event refused foreign'), { timeout: 120_000 }).toBe(true);
+		await expect.poll(() => jobsIn('NeoPBX Fax'), { timeout: 60_000 }).toBe(0);
+		expect(said()).not.toContain('took the printout');
+		expect(await senderOpen()).toBe(false);
+	} finally {
+		ps('schtasks /delete /tn neopbx-system-print /f | Out-Null');
+	}
+});
+
+test('Windows: a print of the system, and a file a program of the system writes into the spool folder, are each said once, never a printout', async () => {
+	test.skip(!win, 'Windows only');
+	test.setTimeout(360_000);
+	const log = path.join(userData(), 'logs', 'desktop.log');
+	const own = path.join(ownSpool(), 'printout.pdf');
+	const script = path.join('C:\\Users\\Public', 'neopbx-system-print.ps1');
+	fs.writeFileSync(script, "'Printed by a service into the open folder' | Out-Printer -Name 'NeoPBX Fax'\r\n");
+	const asSystem = (file: string) =>
+		ps(
+			[
+				`schtasks /create /tn neopbx-system-print /tr "powershell -NoProfile -ExecutionPolicy Bypass -File ${file}" /sc once /st 23:59 /ru SYSTEM /f | Out-Null`,
+				'schtasks /run /tn neopbx-system-print | Out-Null'
+			].join('\n')
+		);
+	const systemPrint = () => asSystem(script);
+	// A program of the system that writes a document into the account's folder itself
+	const pdf = path.join('C:\\Users\\Public', 'neopbx-system.pdf');
+	fs.writeFileSync(pdf, testPdf(1));
+	const writer = path.join('C:\\Users\\Public', 'neopbx-system-write.ps1');
+	fs.writeFileSync(writer, `Copy-Item -LiteralPath '${pdf}' -Destination '${own}'\r\n`);
+	const refusals = (from: number) => (fs.existsSync(log) ? fs.readFileSync(log).subarray(from).toString('utf8').split('fax.event refused foreign').length - 1 : 0);
+	try {
+		// While the app runs: the folder is there (as while a job of the account is released), and the
+		// system prints. Taken out of the queue or written into the file, it is said once and never offered
+		let from = fs.existsSync(log) ? fs.statSync(log).size : 0;
+		fs.mkdirSync(ownSpool(), { recursive: true });
+		systemPrint();
+		await expect.poll(() => refusals(from), { timeout: 120_000 }).toBe(1);
+		await expect.poll(() => jobsIn('NeoPBX Fax'), { timeout: 60_000 }).toBe(0);
+		await expect.poll(() => fs.existsSync(own), { timeout: 30_000 }).toBe(false);
+		await new Promise((r) => setTimeout(r, 15_000));
+		expect(refusals(from)).toBe(1);
+		expect(await senderOpen()).toBe(false);
+		// While the app is closed a print of the system does not land in the account's folder: Windows
+		// fails to write it there and it waits in the queue. A program of the system can still write the
+		// file itself. The next start deletes the file nobody released and says so once
+		await browser.close().catch(() => undefined);
+		child.kill();
+		// The printer program ends once the app is gone; until then it would delete the file at once
+		await expect
+			.poll(() => Number(ps("@(Get-Process -Name 'neopbx-fax-printer' -ErrorAction SilentlyContinue).Count").trim()), { timeout: 60_000 })
+			.toBe(0);
+		// P146b (6): a printout waits in the account's folder (for sign-in) and the system prints to the
+		// account's printer, with nothing of the program's running to take that print out. Windows does not
+		// write the system's print into the account's folder: its job stays in the queue with an error, and
+		// the waiting printout stays as it was
+		fs.mkdirSync(ownSpool(), { recursive: true });
+		const waiting = testPdf(2);
+		fs.writeFileSync(own, waiting);
+		systemPrint();
+		const landed = () => {
+			if (Buffer.compare(fs.readFileSync(own), waiting) !== 0) return 'written into the folder';
+			const failed = ps(`@(Get-PrintJob -PrinterName 'NeoPBX Fax' -ErrorAction SilentlyContinue | Where-Object { "$($_.JobStatus)" -like '*Error*' }).Count`).trim();
+			return failed === '0' ? 'not yet' : 'refused by Windows';
+		};
+		await expect.poll(landed, { timeout: 120_000 }).not.toBe('not yet');
+		await new Promise((r) => setTimeout(r, 30_000));
+		console.log(ps(`Get-PrintJob -PrinterName 'NeoPBX Fax' -ErrorAction SilentlyContinue | Format-Table Id,JobStatus,UserName -AutoSize | Out-String -Width 200`));
+		expect(landed()).toBe('refused by Windows');
+		ps(`Get-PrintJob -PrinterName 'NeoPBX Fax' -ErrorAction SilentlyContinue | Remove-PrintJob`);
+		fs.rmSync(own, { force: true });
+		asSystem(writer);
+		await expect.poll(() => fs.existsSync(own), { timeout: 60_000 }).toBe(true);
+		await expect.poll(() => jobsIn('NeoPBX Fax'), { timeout: 60_000 }).toBe(0);
+		from = fs.existsSync(log) ? fs.statSync(log).size : 0;
+		await launch();
+		const w = await systemPage();
+		await expect.poll(() => refusals(from), { timeout: 120_000 }).toBe(1);
+		await expect.poll(() => fs.existsSync(own), { timeout: 30_000 }).toBe(false);
+		quietAt = Date.now() + 22_000;
+		await new Promise((r) => setTimeout(r, 15_000));
+		expect(refusals(from)).toBe(1);
+		expect(await senderOpen()).toBe(false);
+		await expect(w.locator('#offer')).toBeHidden();
+	} finally {
+		ps('schtasks /delete /tn neopbx-system-print /f | Out-Null');
+	}
+});
+
 test('three documents printed in a row arrive as three printouts', async () => {
 	test.setTimeout(240_000);
 	// Windows writes every printout into the same file: the printer program
@@ -538,7 +740,54 @@ test('documents printed while the app is closed wait for the app, which starts w
 	if (background) expect((await agent())?.pid).toBe(before.pid);
 });
 
+/**
+ * A script that counts the running account's jobs on a printer through winspool (OpenPrinter, EnumJobs), and
+ * with drop deletes them (SetJob): the account's descriptor leaves administrators no right to them through CIM.
+ */
+function ownJobs(printer: string, drop: boolean, control: 'pause' | 'resume' | null = null): string {
+	// SetJob's commands: 1 pauses, 2 resumes, 5 deletes; pausing and resuming only the account's own jobs
+	const command = drop ? 5 : control === 'pause' ? 1 : control === 'resume' ? 2 : 0;
+	return [
+		"Add-Type -TypeDefinition @'",
+		'using System;',
+		'using System.ComponentModel;',
+		'using System.Runtime.InteropServices;',
+		'public static class E2eOwnJobs {',
+		'  [StructLayout(LayoutKind.Sequential)] struct Defaults { public IntPtr Datatype; public IntPtr DevMode; public int Access; }',
+		'  [StructLayout(LayoutKind.Sequential)] struct JobInfo1 { public int JobId; public IntPtr Printer, Machine, User, Document, Datatype, Status; public int StatusCode, Priority, Position, TotalPages, PagesPrinted; public long Submitted1, Submitted2; }',
+		'  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool OpenPrinter(string name, out IntPtr h, ref Defaults d);',
+		'  [DllImport("winspool.drv", SetLastError = true)] static extern bool ClosePrinter(IntPtr h);',
+		'  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool EnumJobs(IntPtr h, int first, int count, int level, IntPtr buf, int size, out int needed, out int returned);',
+		'  [DllImport("winspool.drv", SetLastError = true)] static extern bool SetJob(IntPtr h, int id, int level, IntPtr job, int command);',
+		'  public static int Jobs(string name, int command) {',
+		'    var d = new Defaults { Access = 8 };',
+		'    IntPtr h;',
+		'    if (!OpenPrinter(name, out h, ref d)) throw new Win32Exception();',
+		'    try {',
+		'      int needed, count;',
+		'      EnumJobs(h, 0, 100, 1, IntPtr.Zero, 0, out needed, out count);',
+		'      if (needed == 0) return 0;',
+		'      IntPtr buf = Marshal.AllocHGlobal(needed);',
+		'      try {',
+		'        if (!EnumJobs(h, 0, 100, 1, buf, needed, out needed, out count)) throw new Win32Exception();',
+		'        int size = Marshal.SizeOf(typeof(JobInfo1));',
+		'        for (int i = 0; i < count; i++) {',
+		'          var job = (JobInfo1)Marshal.PtrToStructure(new IntPtr(buf.ToInt64() + i * size), typeof(JobInfo1));',
+		'          if ((command == 1 || command == 2) && !string.Equals(Marshal.PtrToStringUni(job.User), Environment.UserName, StringComparison.OrdinalIgnoreCase)) continue;',
+		'          if (command != 0 && !SetJob(h, job.JobId, 0, IntPtr.Zero, command)) throw new Win32Exception();',
+		'        }',
+		'        return count;',
+		'      } finally { Marshal.FreeHGlobal(buf); }',
+		'    } finally { ClosePrinter(h); }',
+		'  }',
+		'}',
+		"'@",
+		`'${drop ? 'deleted' : (control ?? 'jobs')} ' + [E2eOwnJobs]::Jobs('${printer.replace(/'/g, "''")}', ${command})`
+	].join('\r\n');
+}
+
 /** Runs a PowerShell script as another local account (a scheduled task) and returns what it printed. */
+
 async function asAccount(name: string, pw: string, body: string): Promise<string> {
 	const id = Math.random().toString(36).slice(2, 10);
 	const out = path.join('C:\\Users\\Public', `neopbx-${id}.txt`);
@@ -588,15 +837,12 @@ test('a second, standard account gets its own printer from an administrator, pri
 		// A junction the account puts in its folder does not lead the administrator's step elsewhere
 		const elsewhere = 'C:\\neopbx-elsewhere';
 		console.log(await asAccount('faxstd', pw, `Remove-Item -Recurse -Force '${spoolDir}' -ErrorAction SilentlyContinue; cmd /c mklink /J "${spoolDir}" "${elsewhere}"`));
-		const led = (() => {
-			try {
-				return execFileSync(program, ['add', '--dir', dir, '--account', 'faxstd'], { encoding: 'utf8' });
-			} catch (e) {
-				return String((e as { stdout?: string }).stdout ?? e);
-			}
-		})();
-		console.log('Windows setup with a junction (expected refusal):', led);
-		expect(led).toContain('not a plain folder');
+		const led = spawnSync(program, ['add', '--dir', dir, '--account', 'faxstd'], { encoding: 'utf8' });
+		console.log('Windows setup with a junction (expected refusal):', led.stdout, led.stderr);
+		// Refused; the app gets the code it says in the person's words, the program's log says why (P146b (3))
+		expect(led.stdout).toContain('"message":"step"');
+		expect(led.stdout).not.toContain('not a plain folder');
+		expect(led.stderr).toContain('not a plain folder');
 		expect(printers()).not.toContain('NeoPBX Fax (faxstd)');
 		expect(fs.existsSync(elsewhere)).toBe(false);
 		const restored = await asAccount('faxstd', pw, [
@@ -610,6 +856,23 @@ test('a second, standard account gets its own printer from an administrator, pri
 		].join('\n'));
 		expect(restored).toBe('plain directory restored');
 		expect(fs.lstatSync(spoolDir).isDirectory()).toBe(true);
+		// The printer's name in the account's own state file is one of its two names, or the administrator's
+		// step refuses before any change (P146c (1))
+		const stateFile = path.join(dir, 'state.json');
+		const stateBefore = fs.readFileSync(stateFile, 'utf8');
+		const marker = 'C:\\Users\\Public\\neopbx-queue-marker.txt';
+		fs.writeFileSync(
+			stateFile,
+			JSON.stringify({ ...JSON.parse(stateBefore), queue: `NeoPBX Fax\u2019; New-Item -ItemType File '${marker}'; \u2019` })
+		);
+		const odd = spawnSync(program, ['add', '--dir', dir, '--account', 'faxstd'], { encoding: 'utf8' });
+		console.log(`a queue name that is not the printer's: exit ${odd.status}\n${odd.stdout}\n${odd.stderr}`);
+		expect(odd.status).toBe(3);
+		expect(odd.stdout).toContain('"message":"step"');
+		expect(odd.stderr).toContain("the queue name is not one of the printer's two names");
+		expect(printers()).not.toContain('NeoPBX Fax (faxstd)');
+		expect(fs.existsSync(marker)).toBe(false);
+		fs.writeFileSync(stateFile, stateBefore);
 		// What the admin prompt does: an administrator sets it up for the account
 		const admin = execFileSync(program, ['add', '--dir', dir, '--account', 'faxstd'], { encoding: 'utf8' });
 		console.log('Windows setup after restoring the plain folder:', admin);
@@ -619,6 +882,10 @@ test('a second, standard account gets its own printer from an administrator, pri
 		expect(printers()).toContain(path.join(ownSpool(), 'printout.pdf'));
 		expect(printers()).toContain(path.join(spoolDir, 'printout.pdf'));
 		const name = printers().split('\n').find((l) => l.includes(spoolDir))!.split(' | ')[0]!.trim();
+		// Only the account prints to it (P146): this elevated administrator is refused too
+		const asAdmin = adminPrint(name);
+		console.log(`an administrator's print: ${asAdmin}`);
+		expect(asAdmin).toMatch(/^refused/);
 		for (const flags of [[], ['--admin']]) {
 			const result = spawnSync(program, ['remove', '--dir', dir, ...flags], { encoding: 'utf8' });
 			expect(result.status, result.stdout + result.stderr).toBe(3);
@@ -683,19 +950,24 @@ if ((Get-Item -LiteralPath $run).GetValue('NeoPBX Fax')) { throw 'sign-in entry 
 		expect(wake).toContain('opened: neopbx-fax://printouts');
 		expect(wake).toContain('"background":"off"');
 		expect(wake).toContain('background stopped');
-		// The job that waited goes as an administrator: a standard account may not remove print jobs through CIM
-		ps(`Get-PrintJob -PrinterName '${name}' | Remove-PrintJob`);
+		// The job that waited goes, deleted by its own account through winspool as the program does: the
+		// account's descriptor leaves administrators no right to print, which CIM's Remove-PrintJob needs,
+		// and CIM refuses a standard account
+		const deleted = await asAccount('faxstd', pw, ownJobs(name, true));
+		console.log(deleted);
+		expect(deleted).toContain('deleted 1');
 		// And takes it out with its own rights, as at sign-out and on uninstalling
 		const removed = await asAccount('faxstd', pw, `& '${program}' remove --dir '${dir}' | Write-Output; 'exit ' + $LASTEXITCODE`);
 		console.log(removed);
 		expect(removed).toContain('exit 0');
 		expect(printers()).not.toContain(name);
 	} finally {
-		ps("Get-Printer | Where-Object { $_.Name -like 'NeoPBX Fax (faxstd)*' } | Remove-Printer -ErrorAction SilentlyContinue; Remove-LocalUser -Name faxstd -ErrorAction SilentlyContinue");
+		removeTestPrinters('NeoPBX Fax (faxstd)*');
+		ps('Remove-LocalUser -Name faxstd -ErrorAction SilentlyContinue');
 	}
 });
 
-test("Windows: a standard account's printer from before keeps working until an administrator points it at the local AppData", async () => {
+test("Windows: a standard account's printer from before keeps working until an administrator points it at the local AppData, also one that has the account's descriptor already", async () => {
 	test.setTimeout(600_000);
 	test.skip(!win, 'the spool folder is Windows only');
 	const pw = `Fx-${Math.random().toString(36).slice(2, 10)}-9b!`;
@@ -717,9 +989,10 @@ test("Windows: a standard account's printer from before keeps working until an a
 		const old = path.join(dir, 'spool', 'printout.pdf');
 		const local = path.join(localData, 'NeoPBX', 'fax-printer', 'spool', 'printout.pdf');
 		const sid = ps("(New-Object System.Security.Principal.NTAccount('faxold')).Translate([System.Security.Principal.SecurityIdentifier]).Value").trim();
-		// The account's folder as its app made it, and its printer from before
+		// The account's folder as its app made it, and its printer from before, with the account's descriptor
+		// already (P146a): the administrator's step has to take the rights it needs before re-pointing it
 		console.log(await asAccount('faxold', pw, `New-Item -ItemType Directory -Force -Path '${path.dirname(old)}' | Out-Null; 'made'`));
-		oldPrinter(name, old, sid);
+		oldPrinter(name, old, sid, 'account');
 		// Its app's first start after the update: the account may not change the printer, so it stays as it was
 		const first = await asAccount('faxold', pw, `& '${program}' add --dir '${dir}' | Write-Output; 'exit ' + $LASTEXITCODE`);
 		console.log(first);
@@ -729,23 +1002,117 @@ test("Windows: a standard account's printer from before keeps working until an a
 		// And works as before: a print lands in its old folder
 		console.log(await asAccount('faxold', pw, `'Printed before the administrator came' | Out-Printer -Name '${name}'; 'printed'`));
 		await expect.poll(() => fs.existsSync(old), { timeout: 60_000 }).toBe(true);
-		fs.rmSync(old);
-		// A job waits in its paused queue; the administrator's step points the printer at the local folder
-		pausePrinter(name, true);
+		// Without its folder the next job waits in the queue (the spooler keeps it with an error); the
+		// administrator's step points the printer at the local folder, and the job prints there
+		fs.rmSync(path.dirname(old), { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
 		console.log(await asAccount('faxold', pw, `'Waits through the move' | Out-Printer -Name '${name}'; 'printed'`));
-		await expect.poll(() => jobsIn(name), { timeout: 60_000 }).toBe(1);
+		// Counted by the account: its descriptor leaves administrators no right to read the queue
+		await expect
+			.poll(async () => (await asAccount('faxold', pw, ownJobs(name, false))).match(/jobs (\d+)/)?.[1], { timeout: 90_000 })
+			.toBe('1');
 		console.log(await asAccount('faxold', pw, `New-Item -ItemType Directory -Force -Path '${path.dirname(local)}' | Out-Null; 'made'`));
+		// A printer from before that lets another account print as well is not the account's: the
+		// administrator's step repairs it in place (P146b), with the account's descriptor and its queue,
+		// moved to the local folder, one printer
+		const account = `O:BAG:SYD:(A;;LCSWSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)(A;;LCSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRCSD;;;${sid})(A;CIIO;GX;;;${sid})(A;OIIO;RPWPSDRC;;;${sid})(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)`;
+		setPrinterAccess(name, account + '(A;;SWRC;;;BU)');
 		const moved = execFileSync(program, ['add', '--dir', dir, '--account', 'faxold'], { encoding: 'utf8' });
 		console.log(moved);
 		expect(moved).toContain('"state":"ready"');
 		expect(moved).not.toContain('"move":true');
+		expect(printers().split(/\r?\n/).filter((l) => l.trim().startsWith(name))).toHaveLength(1);
+		// The step gave it the account's descriptor: an administrator's print is refused now
+		expect(adminPrint(name)).toMatch(/^refused/);
 		expect(printers()).toContain(local);
 		expect(printers()).not.toContain(old);
-		expect(jobsIn(name)).toBe(1);
-		pausePrinter(name, false);
-		await expect.poll(() => fs.existsSync(local), { timeout: 60_000 }).toBe(true);
+		// The job that waited through the move prints into the local folder
+		await expect.poll(() => fs.existsSync(local), { timeout: 180_000 }).toBe(true);
+		// An elevated step cut off after taking the rights leaves the administrators able to print: the next
+		// administrator's step finds that and puts the account's descriptor back
+		setPrinterAccess(name, account + '(A;;LCSWSDRCWDWO;;;BA)');
+		const again = execFileSync(program, ['add', '--dir', dir, '--account', 'faxold'], { encoding: 'utf8' });
+		console.log(again);
+		expect(again).toContain('"state":"ready"');
+		expect(adminPrint(name)).toMatch(/^refused/);
+		expect(printers()).toContain(local);
+		// The account's own program does not call such a printer ready either, nor one a step cut off before
+		// its last line left with Windows' default, which lets every account print: it needs setting up again
+		// by an administrator (P146b), and the administrator's step puts the account's descriptor back
+		const windowsDefault =
+			'O:BAG:SYD:(A;;LCSWSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRC;;;WD)(A;CIIO;GX;;;WD)(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)(A;;LCSWDTSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)';
+		for (const cut of [account + '(A;;LCSWSDRCWDWO;;;BA)', windowsDefault]) {
+			setPrinterAccess(name, cut);
+			const own = await asAccount('faxold', pw, `& '${program}' add --dir '${dir}' | Write-Output; 'exit ' + $LASTEXITCODE`);
+			console.log(own);
+			expect(own).not.toContain('"state":"ready"');
+			expect(own).toContain('"state":"set-up-again"');
+			const fixed = execFileSync(program, ['add', '--dir', dir, '--account', 'faxold'], { encoding: 'utf8' });
+			console.log(fixed);
+			expect(fixed).toContain('"state":"ready"');
+			expect(adminPrint(name)).toMatch(/^refused/);
+		}
+		// P146b: a printer from before on the account's earlier file that other accounts may print to. The
+		// account's own program says it needs setting up again; the administrator's step repairs it in place:
+		// moved, the account's job kept, another account's print taken out, one printer
+		setPrinterAccess(name, account + '(A;;LCSWSDRCWDWO;;;BA)');
+		// The repair may have taken the old port away once the spooler let go of it, and Windows adds a port
+		// only where its folder is: the folder comes back for that moment
+		fs.mkdirSync(path.dirname(old), { recursive: true });
+		ps(`if (-not (Get-PrinterPort -Name '${old}' -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name '${old}' }; Set-Printer -Name '${name}' -PortName '${old}'`);
+		setPrinterAccess(name, account + '(A;;SWRC;;;BU)');
+		// No folder from before: both jobs wait in the queue
+		fs.rmSync(path.dirname(old), { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
+		console.log(await asAccount('faxold', pw, `'The account waits' | Out-Printer -Name '${name}'; 'printed'`));
+		ps(`'Another account prints' | Out-Printer -Name '${name}'`);
+		const jobs = async () => (await asAccount('faxold', pw, ownJobs(name, false))).match(/jobs (\d+)/)?.[1];
+		await expect.poll(jobs, { timeout: 90_000 }).toBe('2');
+		const sharedOwn = await asAccount('faxold', pw, `& '${program}' add --dir '${dir}' | Write-Output; 'exit ' + $LASTEXITCODE`);
+		console.log(sharedOwn);
+		expect(sharedOwn).toContain('"state":"set-up-again"');
+		// The account's own step made the local folder, where the repaired printer would print at once: the
+		// account's job is paused, to be counted after the repair, and resumed then
+		fs.rmSync(local, { force: true });
+		expect(await asAccount('faxold', pw, ownJobs(name, false, 'pause'))).toMatch(/pause 2/);
+		// P146c (2): a second account keeps printing while the repair runs; none of its prints may stay in
+		// the queue, where it would count as the account's
+		ps(
+			[
+				`New-LocalUser -Name faxsec -Password (ConvertTo-SecureString '${pw}' -AsPlainText -Force) -PasswordNeverExpires | Out-Null`,
+				"Add-LocalGroupMember -Group 'Users' -Member faxsec -ErrorAction SilentlyContinue",
+				"Add-LocalGroupMember -Group 'Performance Log Users' -Member faxsec"
+			].join('\n')
+		);
+		const printing = asAccount(
+			'faxsec',
+			pw,
+			[
+				'$ok = 0; $no = 0; $end = (Get-Date).AddSeconds(30)',
+				`while ((Get-Date) -lt $end) { try { 'During the repair' | Out-Printer -Name '${name}' -ErrorAction Stop; $ok++ } catch { $no++ }; Start-Sleep -Milliseconds 300 }`,
+				'"printed $ok refused $no"'
+			].join('\n')
+		);
+		// The second account's first prints are in before the repair starts
+		await expect
+			.poll(async () => Number((await asAccount('faxold', pw, ownJobs(name, false))).match(/jobs (\d+)/)?.[1] ?? 0), { timeout: 60_000 })
+			.toBeGreaterThan(2);
+		const repaired = execFileSync(program, ['add', '--dir', dir, '--account', 'faxold'], { encoding: 'utf8' });
+		console.log(repaired);
+		const during = await printing;
+		console.log(`the second account during the repair: ${during}`);
+		expect(Number(during.match(/refused (\d+)/)?.[1] ?? 0)).toBeGreaterThan(0);
+		expect(repaired).toContain('"state":"ready"');
+		expect(printers()).toContain(local);
+		expect(printers()).not.toContain(old);
+		expect(printers().split(/\r?\n/).filter((l) => l.trim().startsWith(name))).toHaveLength(1);
+		expect(await jobs()).toBe('1');
+		expect(adminPrint(name)).toMatch(/^refused/);
+		console.log(await asAccount('faxold', pw, ownJobs(name, false, 'resume')));
+		await expect.poll(() => fs.existsSync(local), { timeout: 180_000 }).toBe(true);
+		await expect.poll(jobs, { timeout: 90_000 }).toBe('0');
 	} finally {
-		ps(`Get-Printer | Where-Object { $_.Name -like 'NeoPBX Fax (faxold)*' } | Remove-Printer -ErrorAction SilentlyContinue; Remove-LocalUser -Name faxold -ErrorAction SilentlyContinue`);
+		removeTestPrinters('NeoPBX Fax (faxold)*');
+		ps('Remove-LocalUser -Name faxold -ErrorAction SilentlyContinue');
+		ps('Remove-LocalUser -Name faxsec -ErrorAction SilentlyContinue');
 	}
 });
 
@@ -794,10 +1161,21 @@ test("the elevated step removes the account's own printer", async () => {
 	test.skip(!win, 'Windows only');
 	const program = path.join(path.dirname(exe), 'resources', 'fax-printer', 'neopbx-fax-printer.exe');
 	const dir = path.join(userData(), 'fax-printer');
-	// Remove the printer in Settings when the account's own rights do not do it: the elevated step finds the
-	// account's own security descriptor on the printer and takes it out
-	const out = execFileSync(program, ['remove', '--dir', dir, '--admin'], { encoding: 'utf8' });
-	expect(out).toContain('"state":"off"');
+	// Remove the printer in Settings when the account's own rights do not do it: the elevated step takes out
+	// the account's printer by its port, also one other accounts may print to (P146b (4)): here Windows'
+	// default descriptor, which gives the account no right of its own to delete it
+	if (win) {
+		setPrinterAccess(
+			'NeoPBX Fax',
+			'O:BAG:SYD:(A;;LCSWSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRC;;;WD)(A;CIIO;GX;;;WD)(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)(A;;LCSWDTSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)'
+		);
+	}
+	const removed = spawnSync(program, ['remove', '--dir', dir, '--admin'], { encoding: 'utf8' });
+	console.log(`remove: exit ${removed.status}\n${removed.stdout}\n${removed.stderr}`);
+	expect(removed.status).toBe(0);
+	// The runner's program has the rights already: the step runs in it, with no prompt
+	expect(removed.stderr).toContain("the administrator's step runs in this program, which has the rights");
+	expect(removed.stdout).toContain('"state":"off"');
 	await expect.poll(hasPrinter, { timeout: 60_000 }).toBe(false);
 	// Signing out and in again puts it back with its state written, for the uninstaller
 	fake.state.signedIn = false;
@@ -807,6 +1185,93 @@ test("the elevated step removes the account's own printer", async () => {
 	await reloadSystem();
 	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(true);
 	await expect.poll(() => fs.existsSync(path.join(dir, 'state.json')), { timeout: 60_000 }).toBe(true);
+});
+
+test("the remove through Windows' prompt: the raised step gets its arguments, removes the printer and answers with its code", async () => {
+	test.setTimeout(300_000);
+	test.skip(!win, 'Windows only');
+	const program = path.join(path.dirname(exe), 'resources', 'fax-printer', 'neopbx-fax-printer.exe');
+	const dir = path.join(userData(), 'fax-printer');
+	// The prompt's way from the runner's program, which has the rights (NEOPBX_FAX_PRINTER_ASK_WINDOWS): the
+	// runner gives no administrator a limited token with a full one linked, so Windows raising such a token
+	// (a person's UAC prompt) is Windows' own part and not played here; the step's arguments on the command
+	// line, its exit code and its words over the pipe are
+	setPrinterAccess(
+		'NeoPBX Fax',
+		'O:BAG:SYD:(A;;LCSWSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRC;;;WD)(A;CIIO;GX;;;WD)(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)(A;;LCSWDTSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)'
+	);
+	const removed = spawnSync(program, ['remove', '--dir', dir, '--admin'], {
+		encoding: 'utf8',
+		env: { ...process.env, NEOPBX_FAX_PRINTER_ASK_WINDOWS: '1' }
+	});
+	const said = `${removed.stdout}${removed.stderr}`;
+	console.log(`remove through the prompt: exit ${removed.status}\n${said}`);
+	expect(said).toContain('"state":"off"');
+	expect(said).toContain("asking Windows for an administrator's rights for the step");
+	await expect.poll(hasPrinter, { timeout: 60_000 }).toBe(false);
+	fake.state.signedIn = false;
+	await reloadSystem();
+	await new Promise((r) => setTimeout(r, 5000));
+	fake.state.signedIn = true;
+	await reloadSystem();
+	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(true);
+	await expect.poll(() => fs.existsSync(path.join(dir, 'state.json')), { timeout: 60_000 }).toBe(true);
+});
+
+test("both of the printer's names taken by other printers: said as such, through Windows' prompt and from an elevated program", async () => {
+	test.setTimeout(300_000);
+	test.skip(!win, 'Windows only');
+	const program = path.join(path.dirname(exe), 'resources', 'fax-printer', 'neopbx-fax-printer.exe');
+	const dir = path.join(userData(), 'fax-printer');
+	// Signed out, the app takes its printer away and leaves the names to others
+	fake.state.signedIn = false;
+	await reloadSystem();
+	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(false);
+	const folder = 'C:\\neopbx-taken';
+	const taken = [`NeoPBX Fax`, `NeoPBX Fax (${process.env.USERNAME})`];
+	fs.mkdirSync(folder, { recursive: true });
+	try {
+		ps(
+			taken
+				.map((name, i) => {
+					const port = path.join(folder, `${i}.pdf`);
+					return `Add-PrinterPort -Name '${port}'; Add-Printer -Name '${name}' -DriverName 'Microsoft Print To PDF' -PortName '${port}'`;
+				})
+				.join('\n')
+		);
+		// From a program that has the rights: the step runs in it and refuses with its own code (P146c (3))
+		const direct = spawnSync(program, ['add', '--dir', dir, '--admin'], { encoding: 'utf8' });
+		console.log(`both names taken, elevated: exit ${direct.status}\n${direct.stdout}\n${direct.stderr}`);
+		expect(direct.stdout).toContain('"message":"name_taken"');
+		expect(direct.stderr).toContain("the administrator's step runs in this program, which has the rights");
+		// Through Windows' prompt: the raised step's own exit code, not "wrong profile"
+		const viaPrompt = spawnSync(program, ['add', '--dir', dir, '--admin'], {
+			encoding: 'utf8',
+			env: { ...process.env, NEOPBX_FAX_PRINTER_ASK_WINDOWS: '1' }
+		});
+		const prompted = `${viaPrompt.stdout}${viaPrompt.stderr}`;
+		console.log(`both names taken, through the prompt: ${prompted}`);
+		expect(prompted).toContain('"message":"name_taken"');
+		expect(prompted).not.toContain('profile_mismatch');
+		expect(prompted).toContain("asking Windows for an administrator's rights for the step");
+		// The other printers stay as they were
+		for (const [i, name] of taken.entries()) expect(printers()).toContain(`${name} | ${path.join(folder, `${i}.pdf`)}`);
+	} finally {
+		ps(taken.map((name) => `Remove-Printer -Name '${name}' -ErrorAction SilentlyContinue`).join('\n'));
+		// The spooler lets go of a port a moment after its printer: tried for a few seconds, and a port left
+		// behind fails nothing (it names a folder that goes next)
+		ps(
+			[
+				`foreach ($p in @(Get-PrinterPort | Where-Object { $_.Name -like '${folder}*' })) {`,
+				'  for ($i = 0; $i -lt 20; $i++) { try { Remove-PrinterPort -Name $p.Name -ErrorAction Stop; break } catch { Start-Sleep -Milliseconds 500 } }',
+				'}'
+			].join('\n')
+		);
+		fs.rmSync(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
+		fake.state.signedIn = true;
+		await reloadSystem();
+	}
+	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(true);
 });
 
 test('macOS: an app moved to the Bin keeps its printer at the next start, and takes it with its sign-in entry once it was gone for 14 days', async () => {

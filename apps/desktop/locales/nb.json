@@ -97,6 +97,7 @@
 	"desktop.fax_quit_discard": "Avslutt og forkast",
 	"desktop.fax_printout_too_many": "Utskriften har mer enn {max} sider, flere enn en faks kan ha.",
 	"desktop.fax_refused_full": "Utskriften ble ikke tatt imot: For mange sider venter. Send eller avbryt dem først.",
+	"desktop.fax_refused_foreign": "En utskrift fra en annen konto ble fjernet. NeoPBX Fax tar bare imot utskrifter fra kontoen din.",
 	"desktop.fax_note_title": "Faks til {number}",
 	"desktop.fax_note_queued": "Venter på å bli sendt.",
 	"desktop.fax_note_sent": "Sendt, {pages} sider.",
@@ -129,5 +130,7 @@
 	"desktop.fax_state_policy_off": "Administratoren har slått av faksskriveren.",
 	"desktop.fax_state_busy": "Setter opp skriveren",
 	"desktop.fax_state_storage_error": "NeoPBX kunne ikke lagre endringene i skriverinnstillingene. Sett opp skriveren på nytt.",
-	"desktop.fax_state_failed": "Skriveren kunne ikke settes opp: {reason}"
+	"desktop.fax_state_failed": "Faksskriveren kunne ikke settes opp. Prøv igjen; hjelper ikke det, start datamaskinen på nytt og prøv en gang til.",
+	"desktop.fax_state_set_up_again": "En administrator må sette opp faksskriveren på nytt.",
+	"desktop.fax_state_name_taken": "En annen skriver på denne datamaskinen har allerede navnet til faksskriveren. En administrator gir den nytt navn eller fjerner den og setter deretter opp faksskriveren."
 }

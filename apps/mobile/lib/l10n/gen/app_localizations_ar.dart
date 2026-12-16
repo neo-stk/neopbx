@@ -1652,6 +1652,9 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign => 'أُزيلت طباعة من حساب آخر. يقبل NeoPBX Fax الطباعة من حسابك فقط.';
+
+  @override
   String get desktopFaxRefusedFull => 'لم تُقبل المطبوعة: صفحات كثيرة جدًا تنتظر. أرسلها أو ألغها أولًا.';
 
   @override
@@ -1685,6 +1688,10 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'توجد طابعة أخرى على هذا الكمبيوتر تحمل اسم طابعة الفاكس. يعيد أحد المسؤولين تسميتها أو يزيلها، ثم يُعد طابعة الفاكس.';
+
+  @override
   String get desktopFaxStateNeedsAdmin => 'لا يحق لحسابك إضافة طابعات. يمكن للمسؤول السماح بذلك مرة واحدة.';
 
   @override
@@ -1704,6 +1711,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name جاهزة. تنتظر المطبوعات في قائمة انتظار الطباعة ما دام NeoPBX مغلقًا.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'يجب أن يعيد أحد المسؤولين إعداد طابعة الفاكس.';
 
   @override
   String get desktopFaxStateSignedOut => 'تظهر الطابعة بمجرد تسجيل دخولك إلى نظام هاتف يحق لك إرسال الفاكسات منه.';

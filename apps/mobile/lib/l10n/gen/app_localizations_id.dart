@@ -1658,6 +1658,10 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'Cetakan dari akun lain telah dihapus. NeoPBX Fax hanya menerima cetakan dari akun Anda.';
+
+  @override
   String get desktopFaxRefusedFull =>
       'Cetakan tidak diterima: terlalu banyak halaman menunggu. Kirim atau batalkan dulu.';
 
@@ -1693,6 +1697,10 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'Printer lain di komputer ini sudah memakai nama printer faks. Administrator mengganti namanya atau menghapusnya, lalu menyiapkan printer faks.';
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'Akun Anda tidak boleh menambahkan printer. Administrator dapat mengizinkannya sekali.';
 
@@ -1715,6 +1723,9 @@ class AppLocalizationsId extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name siap. Cetakan menunggu di antrean cetak selama NeoPBX ditutup.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'Printer faks perlu disiapkan ulang oleh administrator.';
 
   @override
   String get desktopFaxStateSignedOut =>

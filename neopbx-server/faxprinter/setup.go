@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os/exec"
 	"regexp"
 	"strings"
@@ -129,8 +130,11 @@ type Control struct {
 	SetSecret    func(string)
 	// OnMoved is told that the printer now writes into the local folder (P140b), with the set-up from now on.
 	OnMoved func(Setup)
+	// Log is told why a printer that is there is set up again, once while the reason lasts.
+	Log func(line string)
 
 	mu          sync.Mutex
+	toldWhy     string
 	status      Status
 	attempted   bool
 	apply       sync.Mutex
@@ -334,7 +338,26 @@ func (c *Control) set(s Status) Status {
 	return s
 }
 
+// StepError is a set-up or removal step that failed: Code is what the app
+// says in the person's language (P146b (3)): name_taken (another printer
+// has the name), profile_mismatch, step (anything else; Detail, Windows'
+// own words, goes into the log only).
+type StepError struct {
+	Code, Detail string
+}
+
+func (e StepError) Error() string {
+	if e.Detail == "" {
+		return "faxprinter: " + e.Code
+	}
+	return "faxprinter: " + e.Code + ": " + e.Detail
+}
+
 func statusOf(err error) Status {
+	var step StepError
+	if errors.As(err, &step) {
+		return Status{State: StateFailed, Message: step.Code}
+	}
 	switch {
 	case errors.Is(err, ErrNeedsAdmin):
 		return Status{State: StateNeedsAdmin}
@@ -389,6 +412,13 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 			err = c.Setup.RemoveAsAdmin(c.Reg)
 		}
 		if err != nil {
+			// Windows' own words of a step that failed are for the log, as at the set-up
+			var step StepError
+			if errors.As(err, &step) && step.Detail != "" {
+				c.logf("printer: the remove step failed: %s", redact(step.Detail, c.Reg.Secret))
+			} else {
+				c.logf("printer: the remove failed: %s", redact(err.Error(), c.Reg.Secret))
+			}
 			st := statusOf(err)
 			// Never quietly: the printer is still there and the app says so
 			return c.set(Status{State: StateStuck, Name: c.Setup.DisplayName(c.Reg), Message: st.Message})
@@ -406,8 +436,20 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 		c.Reg.Queue = c.Setup.Pick(c.Reg)
 	}
 	state, err := c.Setup.State(c.Reg)
-	if err != nil && !errors.Is(err, ErrNoSpooler) {
+	// A Windows printer of the account that other accounts may print to (P146b): set up again, and said
+	// so while only an administrator's step can do it
+	again := state == StateSetUpAgain
+	if err != nil && !errors.Is(err, ErrNoSpooler) || again {
 		state = StateMissing
+	}
+	if why := ""; c.Log != nil {
+		if errors.Is(err, ErrNotAccounts) {
+			why = err.Error()
+		}
+		if why != "" && why != c.toldWhy {
+			c.Log(why)
+		}
+		c.toldWhy = why
 	}
 	if errors.Is(err, ErrNoSpooler) {
 		return c.set(Status{State: StateNoSpooler})
@@ -416,7 +458,6 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 	cups, isCUPS := c.Setup.(*CUPS)
 	// A queue made before every print was held by default gets the default (P149a); after an unclean
 	// end the queue gets a new secret, where the account may change its queue itself
-	again := false
 	if state == StateReady && isCUPS {
 		switch {
 		case cups.HoldMissing(c.Reg):
@@ -433,20 +474,25 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 		if c.Fresh != nil {
 			candidate.Secret = c.Fresh()
 		}
+		c.logf("printer: setting up (%s, admin %v, %s)", state, admin, setupOf(c.Setup))
 		if admin {
 			err = c.Setup.AddAsAdmin(candidate)
 		} else {
 			err = c.Setup.Add(candidate)
 		}
 		if err != nil {
+			var step StepError
+			if errors.As(err, &step) && step.Detail != "" {
+				c.logf("printer: the set-up step failed: %s", redact(step.Detail, candidate.Secret))
+			}
 			status := statusOf(err)
 			status.Message = redact(status.Message, candidate.Secret)
 			// The queue still sends to the port another program took: the set-up step with the
-			// admin prompt points it at this program's. A queue from before the hold default
-			// needs the same step once
-			if status.State == StateNeedsAdmin && isCUPS {
+			// admin prompt points it at this program's. A queue from before the hold default, or a
+			// Windows printer others may print to, needs the same step once
+			if status.State == StateNeedsAdmin {
 				switch {
-				case cups.Moved(c.Reg):
+				case isCUPS && cups.Moved(c.Reg):
 					status.State = StatePortTaken
 				case again:
 					status.State = StateSetUpAgain
@@ -474,6 +520,7 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 			moved = c.Setup
 		case admin || !c.moveTried:
 			c.moveTried = c.moveTried || !admin
+			c.logf("printer: pointing it at the local folder (admin %v, %s)", admin, setupOf(c.Setup))
 			// Refused or cancelled, the printer goes on as it was, and Settings still offers the step
 			if move.Move(c.Reg, admin) == nil {
 				c.Setup = move.Moved()
@@ -498,6 +545,23 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 		c.mu.Unlock()
 	}
 	return st
+}
+
+func (c *Control) logf(format string, a ...any) {
+	if c.Log != nil {
+		c.Log(fmt.Sprintf(format, a...))
+	}
+}
+
+// setupOf names a set-up for the log: Windows' by the spool file it writes into, and the one it moves to.
+func setupOf(s Setup) string {
+	if w, ok := s.(Windows); ok {
+		if w.MovePending() {
+			return "from " + w.Spool + " to " + w.Target
+		}
+		return "on " + w.Spool
+	}
+	return fmt.Sprintf("%T", s)
 }
 
 // mover is a set-up whose printer may still write into an earlier folder (Windows, P140b).

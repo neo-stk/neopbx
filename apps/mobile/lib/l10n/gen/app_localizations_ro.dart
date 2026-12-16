@@ -1660,6 +1660,10 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'O imprimare de la alt cont a fost eliminată. NeoPBX Fax acceptă doar imprimări de la contul tău.';
+
+  @override
   String get desktopFaxRefusedFull =>
       'Imprimarea nu a fost preluată: așteaptă prea multe pagini. Trimite-le sau anulează-le mai întâi.';
 
@@ -1695,6 +1699,10 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'O altă imprimantă de pe acest computer are deja numele imprimantei fax. Un administrator o redenumește sau o elimină, apoi configurează imprimanta fax.';
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'Contul tău nu are voie să adauge imprimante. Un administrator poate permite asta o dată.';
 
@@ -1717,6 +1725,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name este gata. Imprimările așteaptă în coada de imprimare cât timp NeoPBX este închis.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'Un administrator trebuie să configureze din nou imprimanta fax.';
 
   @override
   String get desktopFaxStateSignedOut =>

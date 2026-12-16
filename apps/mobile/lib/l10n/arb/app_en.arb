@@ -2422,6 +2422,10 @@
       }
     }
   },
+  "desktopFaxRefusedForeign": "A print from another account was removed. NeoPBX Fax takes prints from your account only.",
+  "@desktopFaxRefusedForeign": {
+    "description": "Product key mobile.desktop.fax_refused_foreign"
+  },
   "desktopFaxRefusedFull": "The printout was not taken: too many pages are waiting. Send or cancel them first.",
   "@desktopFaxRefusedFull": {
     "description": "Product key mobile.desktop.fax_refused_full"
@@ -2473,6 +2477,10 @@
       }
     }
   },
+  "desktopFaxStateNameTaken": "Another printer on this computer already has the fax printer's name. An administrator renames or removes it, then sets up the fax printer.",
+  "@desktopFaxStateNameTaken": {
+    "description": "Product key mobile.desktop.fax_state_name_taken"
+  },
   "desktopFaxStateNeedsAdmin": "Your account may not add printers. An administrator can allow it once.",
   "@desktopFaxStateNeedsAdmin": {
     "description": "Product key mobile.desktop.fax_state_needs_admin"
@@ -2501,6 +2509,10 @@
         "type": "String"
       }
     }
+  },
+  "desktopFaxStateSetUpAgain": "The fax printer needs setting up again by an administrator.",
+  "@desktopFaxStateSetUpAgain": {
+    "description": "Product key mobile.desktop.fax_state_set_up_again"
   },
   "desktopFaxStateSignedOut": "The printer appears once you are signed in to a phone system where you may send faxes.",
   "@desktopFaxStateSignedOut": {
