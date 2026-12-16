@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -32,7 +33,7 @@ func TestTheSIPFirewallSwitchOffNeverTouchesTheFirewall(t *testing.T) {
 	t.Cleanup(func() { detectFirewall, removeFirewallTable = old, oldRemove })
 	sec := security.New(security.Options{DB: db})
 
-	b := startSIPBlocker(t.Context(), &config.Config{SIPFirewall: "off", SIPFirewallSocket: "/run/x/sock", Instance: "fernhill"}, sec, nil, jobs.New())
+	b := startSIPBlocker(t.Context(), &config.Config{SIPFirewall: "off", SIPFirewallSocket: "/run/x/sock", Instance: "fernhill"}, sec, nil, nil, jobs.New())
 	if len(asked) != 0 {
 		t.Fatalf("with the switch off the firewall was asked for %v", asked)
 	}
@@ -48,7 +49,7 @@ func TestTheSIPFirewallSwitchOffNeverTouchesTheFirewall(t *testing.T) {
 		t.Errorf("with the switch off: %+v", st)
 	}
 
-	b = startSIPBlocker(t.Context(), &config.Config{SIPFirewall: "auto", SIPFirewallSocket: "/run/x/sock", Instance: "fernhill"}, sec, nil, jobs.New())
+	b = startSIPBlocker(t.Context(), &config.Config{SIPFirewall: "auto", SIPFirewallSocket: "/run/x/sock", Instance: "fernhill"}, sec, nil, nil, jobs.New())
 	if len(removed) != 0 {
 		t.Errorf("with the switch on the table was removed")
 	}
@@ -57,5 +58,39 @@ func TestTheSIPFirewallSwitchOffNeverTouchesTheFirewall(t *testing.T) {
 	}
 	if st := b.Status(); st.Mode != security.SIPBlockACL || st.Reason != security.FirewallNoHelper {
 		t.Errorf("without the helper: %+v", st)
+	}
+}
+
+// With the switch off the server asks for the removal of a helper's table
+// until one answers, so a helper that starts after the server loses its old
+// table too (decision P154d).
+func TestTheSwitchOffRemovesTheTableOfAHelperThatStartsLater(t *testing.T) {
+	db := storetest.Migrated(t)
+	oldRemove, oldRetry := removeFirewallTable, offRemoveRetry
+	asked := make(chan struct{}, 10)
+	calls := 0
+	removeFirewallTable = func(context.Context, string, string) error {
+		calls++
+		asked <- struct{}{}
+		if calls < 3 {
+			return errors.New("dial unix /run/x/sock: connect: no such file or directory")
+		}
+		return nil
+	}
+	offRemoveRetry = 10 * time.Millisecond
+	t.Cleanup(func() { removeFirewallTable, offRemoveRetry = oldRemove, oldRetry })
+	sec := security.New(security.Options{DB: db})
+	startSIPBlocker(t.Context(), &config.Config{SIPFirewall: "off", SIPFirewallSocket: "/run/x/sock", Instance: "fernhill"}, sec, nil, nil, jobs.New())
+	for i := range 3 {
+		select {
+		case <-asked:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("asked %d times, want the removal asked until the helper answers", i)
+		}
+	}
+	select {
+	case <-asked:
+		t.Error("the removal was asked again after the helper removed its table")
+	case <-time.After(100 * time.Millisecond):
 	}
 }

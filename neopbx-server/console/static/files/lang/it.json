@@ -9115,7 +9115,7 @@
     "sip_bad_requests": "Richieste rifiutate",
     "sip_block_acl_failed": "Asterisk rifiuta i pacchetti SIP degli indirizzi bloccati: il firewall ha rifiutato la tabella del server.",
     "sip_block_acl_helper_gone": "Asterisk rifiuta i pacchetti SIP degli indirizzi bloccati: l'aiutante del firewall si è fermato. La sua tabella continua a scartare ciò che era bloccato; uno sblocco raggiunge il firewall quando l'aiutante torna in funzione.",
-    "sip_block_acl_no_helper": "Asterisk rifiuta i pacchetti SIP degli indirizzi bloccati: nessun aiutante del firewall risponde. L'opzione --sip-firewall del programma di installazione lo attiva. Il server lo usa appena risponde.",
+    "sip_block_acl_no_helper": "Asterisk rifiuta i pacchetti SIP degli indirizzi bloccati: nessun aiutante del firewall risponde. L'opzione --sip-firewall del programma di installazione lo attiva. Il server lo usa appena risponde. Se prima funzionava un aiutante, la sua tabella continua a scartare ciò che era bloccato finché non risponde di nuovo, e uno sblocco lo aspetta.",
     "sip_block_acl_no_nft": "Asterisk rifiuta i pacchetti SIP degli indirizzi bloccati. Installa nftables perché il firewall li scarti.",
     "sip_block_acl_no_permission": "Asterisk rifiuta i pacchetti SIP degli indirizzi bloccati: l'aiutante del firewall non può modificare il firewall. Esegui di nuovo il programma di installazione con --sip-firewall.",
     "sip_block_acl_off": "Asterisk rifiuta i pacchetti SIP degli indirizzi bloccati; il registro li conta invece di elencarli uno per uno.",

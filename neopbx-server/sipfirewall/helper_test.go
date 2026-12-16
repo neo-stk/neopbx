@@ -392,3 +392,19 @@ func TestTheClientReadsTheNetworksTheHelperLeftOut(t *testing.T) {
 		t.Errorf("left %v, %v", left, err)
 	}
 }
+
+// A check that cannot list the tables leaves them alone: it never removes a
+// table it did not see (decision P154d).
+func TestTheHelpersCheckRemovesNoTableItCouldNotList(t *testing.T) {
+	h, scripts := newHelper(t)
+	h.List = func(context.Context) ([]byte, error) { return nil, errors.New("nft: netlink: Error: busy") }
+	if code, err := h.Check(t.Context()); err == nil || code != CodeFailed {
+		t.Errorf("check: %s %v", code, err)
+	}
+	if r := h.Handle(t.Context(), Request{Op: OpHello, Instance: "fernhill"}); r.OK {
+		t.Errorf("hello: %+v", r)
+	}
+	if len(*scripts) != 0 {
+		t.Errorf("a check that could not list wrote %q", *scripts)
+	}
+}

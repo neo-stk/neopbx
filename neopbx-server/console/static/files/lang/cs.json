@@ -9116,7 +9116,7 @@
     "sip_bad_requests": "Odmítnuté požadavky",
     "sip_block_acl_failed": "Asterisk odmítá pakety SIP z blokovaných adres: firewall odmítl tabulku serveru.",
     "sip_block_acl_helper_gone": "Asterisk odmítá pakety SIP z blokovaných adres: pomocník firewallu skončil. Jeho tabulka dál zahazuje, co bylo blokováno; odblokování se do firewallu dostane, až pomocník zase poběží.",
-    "sip_block_acl_no_helper": "Asterisk odmítá pakety SIP z blokovaných adres: žádný pomocník firewallu neodpovídá. Zapne ho volba --sip-firewall instalátoru. Server ho začne používat, jakmile odpoví.",
+    "sip_block_acl_no_helper": "Asterisk odmítá pakety SIP z blokovaných adres: žádný pomocník firewallu neodpovídá. Zapne ho volba --sip-firewall instalátoru. Server ho začne používat, jakmile odpoví. Pokud dříve běžel pomocník, jeho tabulka dál zahazuje, co bylo blokováno, dokud znovu neodpoví, a odblokování na něj čeká.",
     "sip_block_acl_no_nft": "Asterisk odmítá pakety SIP z blokovaných adres. Nainstalujte nftables, aby je zahazoval firewall.",
     "sip_block_acl_no_permission": "Asterisk odmítá pakety SIP z blokovaných adres: pomocník firewallu nesmí firewall měnit. Spusťte instalátor znovu s --sip-firewall.",
     "sip_block_acl_off": "Asterisk odmítá pakety SIP z blokovaných adres; protokol je počítá, místo aby vypisoval každý zvlášť.",

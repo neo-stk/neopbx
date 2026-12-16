@@ -9115,7 +9115,7 @@
     "sip_bad_requests": "被拒絕的請求",
     "sip_block_acl_failed": "Asterisk 會拒絕來自被封鎖位址的 SIP 封包：防火牆拒絕了伺服器的表。",
     "sip_block_acl_helper_gone": "Asterisk 拒絕來自被封鎖位址的 SIP 封包：防火牆助手已停止。它的表仍會丟棄原先封鎖的內容；解除封鎖要等助手再次執行才會套用到防火牆。",
-    "sip_block_acl_no_helper": "Asterisk 拒絕來自被封鎖位址的 SIP 封包：沒有防火牆助手回應。安裝程式的 --sip-firewall 可啟用它。助手一回應，伺服器就會使用它。",
+    "sip_block_acl_no_helper": "Asterisk 拒絕來自被封鎖位址的 SIP 封包：沒有防火牆助手回應。安裝程式的 --sip-firewall 可啟用它。助手一回應，伺服器就會使用它。若先前有助手執行過,在它再次回應前,它的表仍會丟棄原先封鎖的內容,解除封鎖也會等待它。",
     "sip_block_acl_no_nft": "Asterisk 會拒絕來自被封鎖位址的 SIP 封包。安裝 nftables 後可由防火牆丟棄它們。",
     "sip_block_acl_no_permission": "Asterisk 拒絕來自被封鎖位址的 SIP 封包：防火牆助手無權變更防火牆。請使用 --sip-firewall 重新執行安裝程式。",
     "sip_block_acl_off": "Asterisk 會拒絕來自被封鎖位址的 SIP 封包；記錄只計數，而不逐筆列出。",
