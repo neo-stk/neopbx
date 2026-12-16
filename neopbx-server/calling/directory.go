@@ -728,8 +728,11 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		// The inbound failsafe applies the server's blocks: it does not
 		// know the DID's department, and must never refuse a caller for a
 		// department that did not block them
-		if b.DepartmentID == nil && b.Direction != "outbound" && plan != nil && b.Pattern != "*" {
-			for _, p := range []string{b.Pattern, plan.PatternE164(b.Pattern)} {
+		if b.DepartmentID == nil && b.Direction != "outbound" && plan != nil {
+			// Only the forms that can match the E.164 number the failsafe
+			// reads: a form longer than E.164 allows would make the whole
+			// configuration invalid, and one in national form never matches
+			for _, p := range plan.E164Patterns(b.Pattern) {
 				if !slices.Contains(snap.model.blocks.Patterns, p) {
 					snap.model.blocks.Patterns = append(snap.model.blocks.Patterns, p)
 				}

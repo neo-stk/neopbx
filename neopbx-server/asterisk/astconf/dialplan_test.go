@@ -553,12 +553,13 @@ same => n(lines),NoOp(the outside lines)`,
 		}
 	}
 	// The plan with the most forms and the cap of different lines: the
-	// file stays small.
+	// file stays small. The inbound failsafe's block check adds about
+	// 2 KB of its own, the same with any lines (#1976).
 	var many []numbering.OutsideLine
 	for i := 0; i < MaxOutsideLines; i++ {
 		many = append(many, numbering.OutsideLine{Prefix: fmt.Sprint(10 + i), Digits: i % 3, Prepend: "0"})
 	}
-	if conf := render("FR", many); len(conf) > 64<<10 {
+	if conf := render("FR", many); len(conf) > 67<<10 {
 		t.Errorf("extensions.conf with %d lines in France: %d bytes", MaxOutsideLines, len(conf))
 	}
 }

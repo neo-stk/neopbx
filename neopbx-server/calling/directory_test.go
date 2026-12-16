@@ -827,6 +827,10 @@ func TestTheInboundFailsafeGetsTheServersInboundBlocks(t *testing.T) {
 			}
 			for _, b := range []BlockedNumber{
 				{Pattern: "03023125150", Direction: BlockInbound},
+				// Longer than E.164 once written in E.164: no form can match,
+				// and the configuration stays valid (#1976)
+				{Pattern: "011111111111111*", Direction: BlockInbound},
+				{Pattern: "+493023125170", Direction: BlockOutbound},
 				{Pattern: "anonymous", Direction: BlockInbound},
 				{Pattern: "*999", Direction: BlockBoth},
 				{Pattern: "+4930231258*", Direction: BlockOutbound},
@@ -847,7 +851,7 @@ func TestTheInboundFailsafeGetsTheServersInboundBlocks(t *testing.T) {
 			t.Fatal(err)
 		}
 		bl := m.Asterisk.InboundFallback.Blocks
-		want := []string{"+4930231259*", "03023125150", "+493023125150", "anonymous", "*999"}
+		want := []string{"+4930231259*", "+493023125150", "anonymous", "*999"}
 		got := slices.Clone(bl.Patterns)
 		slices.Sort(got)
 		slices.Sort(want)
@@ -870,7 +874,7 @@ func TestTheInboundFailsafeGetsTheServersInboundBlocks(t *testing.T) {
 				t.Errorf("extensions.conf lacks %q", want)
 			}
 		}
-		for _, not := range []string{"4930231258", "4930231257", "302312560"} {
+		for _, not := range []string{"4930231258", "4930231257", "302312560", "493023125170", "11111111111111", "^03023125150"} {
 			if strings.Contains(dialplan, not) {
 				t.Errorf("extensions.conf has %q, a block the failsafe must not apply", not)
 			}

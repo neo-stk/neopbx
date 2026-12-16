@@ -290,14 +290,36 @@ When the server is down, no application is connected to ARI. `Stasis` then fails
   devices together and an outside number through a trunk, for the set time. Without a fallback the
   call is refused with cause 34. Before it rings, the failsafe checks the server's blocks of
   inbound callers (`InboundFallback.Blocks`, the blocks without a department whose direction is
-  inbound or both) and refuses a blocked caller with cause 21, as the engine does. It reads the
-  caller number as the engine does: the number at the start of what the line sent, up to the
-  first byte that is neither a digit, a separator nor a plus in front, without its separators, in
-  E.164 with the server's number plan (a trunk whose provider leaves out the plus is named in
-  `TrunksWithoutPlus`). A caller without such a number is anonymous. Each block is a `REGEX` on
-  the E.164 number, in the form it was written and in E.164; the patterns go into steps of at most
-  4,000 bytes. A department's blocks are not applied: the failsafe does not know the DID's
-  department, and must never refuse a caller for a department that did not block them.
+  inbound or both). A blocked caller gets one NOTICE line in the log, without the number, and is
+  refused with cause 21, as the engine refuses one. The failsafe reads the caller number Asterisk
+  took for the call: the number at the start of it, up to the first byte that is neither a digit,
+  a separator nor a plus with only separators before it, at most 79 bytes, without its
+  separators. A caller without a digit is anonymous. One with digits is read into E.164 with the
+  server's number plan: with a plus, with the international or the national prefix, as dialled
+  where the plan has no national prefix, and without the plus on a trunk whose provider leaves
+  it out (`TrunksWithoutPlus`). A caller with digits the failsafe cannot read so is never
+  anonymous: it rings. Each block is a `REGEX` on the E.164 number in the forms that can match one
+  (`numbering.Plan.E164Patterns`), in steps of the context `neopbx-failsafe-blocks`, each small
+  enough for Asterisk's 4,095 bytes of function arguments with the longest number the failsafe
+  can read.
+
+  Where the failsafe and the engine differ:
+
+  - A department's blocks are not applied: the failsafe does not know the DID's department, and
+    must never refuse a caller for a department that did not block them.
+  - The failsafe checks no length. A number the engine cannot read (too long or too short for
+    the plan) is refused when a block's prefix, end or part matches it.
+  - A number with digits the failsafe cannot read into E.164 (a short number or a help line
+    without a prefix, a local number) rings, also with an `anonymous` block, where the engine
+    reads it or calls it anonymous.
+  - The failsafe reads at most 79 bytes of the caller, and only the caller number Asterisk took,
+    whatever header the line's template reads the caller from.
+
+  A dialplan reload while a call is in the failsafe does not move the call: the inbound failsafe
+  has the same steps whatever the blocks, the plan and the trunks are, so a call in Dial goes on
+  to its hang-up. The block steps are extensions of `neopbx-failsafe-blocks`, and a reload in the
+  middle of them starts the check again: the check notes the version of the steps it started
+  with.
 
 Every call that takes the failsafe makes Asterisk 24 log two warnings, and they are expected while
 the server is down:

@@ -1,6 +1,8 @@
 package astconf
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"slices"
 	"sort"
@@ -730,97 +732,63 @@ func renderFailsafe(w *confWriter, cfg Config) {
 	if ring == 0 {
 		ring = 60
 	}
-	if len(fb.Blocks.Patterns) == 0 {
-		w.dialplan(fmt.Sprintf("exten => s,1,Dial(%s,%d)", strings.Join(targets, "&"), ring))
-		w.dialplan(" same => n,Hangup()")
-		return
-	}
-	renderCallerBlocks(w, cfg)
+	steps, version := blockSteps(fb.Blocks.Patterns)
+	renderCallerCheck(w, fb.Blocks, version)
 	w.dialplan(fmt.Sprintf(" same => n(ring),Dial(%s,%d)", strings.Join(targets, "&"), ring))
 	w.dialplan(" same => n,Hangup()")
-	w.dialplan(" same => n(blocked),Hangup(21)")
+	w.dialplan(" same => n(blocked),Log(NOTICE,The failsafe refused a caller the server blocks on ${CHANNEL})")
+	w.dialplan(" same => n,Hangup(21)")
+	w.section(FailsafeBlocksContext, "The steps of the inbound failsafe's block check: each returns 1 when the",
+		"caller's E.164 number matches one of its blocks; a step past the last returns end.")
+	w.dialplan("exten => _X!,1,Return(end)")
+	for i, st := range steps {
+		w.dialplan(fmt.Sprintf(`exten => %d,1,Return(${REGEX("%s" ${%s})})`, i+1, st, blockE164Var))
+	}
 }
 
+// FailsafeBlocksContext holds the steps of the inbound failsafe's block
+// check, one extension each, so their number never moves a priority of
+// FailsafeInboundContext.
+const FailsafeBlocksContext = "neopbx-failsafe-blocks"
+
 // The inbound failsafe's variables: the position its reading has reached,
-// the caller number it read and that number in E.164.
+// the caller number it read, that number in E.164, the step of the block
+// check and the version of the steps it started with.
 const (
-	blockAtVar     = "NPBX_FS_AT"
-	blockCallerVar = "NPBX_FS_CALLER"
-	blockE164Var   = "NPBX_FS_E164"
+	blockAtVar      = "NPBX_FS_AT"
+	blockCallerVar  = "NPBX_FS_CALLER"
+	blockE164Var    = "NPBX_FS_E164"
+	blockStepVar    = "NPBX_FS_STEP"
+	blockVersionVar = "NPBX_FS_VERSION"
 )
 
-// blockStepBytes bounds the regular expression of one step of the block
-// check, so a long list stays within what Asterisk reads in one line.
-const blockStepBytes = 4000
+// funcArgBytes is what Asterisk holds of a dialplan function's arguments
+// once their variables are in: a longer REGEX is cut, and from about 100
+// bytes more it fails and its step never blocks (review of #1976).
+const funcArgBytes = 4095
 
-// renderCallerBlocks writes the inbound failsafe's block check, the steps
-// before its Dial (label ring). It reads the caller number as the engine
-// does (callerBlocked): the number at the start of what the line sent, up
-// to the first byte that is neither a digit, a separator nor a plus in
-// front, without its separators, read into E.164 with the server's plan.
-// A caller without such a number is anonymous. Each block pattern is a
-// regular expression on the E.164 number with numbering.Match's meaning;
-// a match ends the call with cause 21, as the engine refuses a blocked
-// caller. Every value that goes into an expression is digits and a
-// leading plus by then, and the caller's bytes go through FILTER one at
-// a time, as in CallerNumberContext.
-func renderCallerBlocks(w *confWriter, cfg Config) {
-	bl := cfg.InboundFallback.Blocks
-	num := "CALLERID(num)"
-	digitsSeps := filterChars("0123456789" + numbering.EmergencySeparators)
-	// What may not come before the plus: anything but the spaces in front
-	notSpace := filterChars("0123456789+-./()")
-	w.dialplan(fmt.Sprintf("exten => s,1,Set(%s=0)", blockAtVar))
-	w.dialplan(fmt.Sprintf(" same => n(lead),GotoIf($[${%s} >= ${LEN(${%s})} | ${%s} >= %d]?cut)", blockAtVar, num, blockAtVar, callerMax))
-	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${FILTER(%s,${%s:${%s}:1})})} = 0]?plus)", digitsSeps, num, blockAtVar))
-	w.dialplan(fmt.Sprintf(" same => n(on),Set(%s=$[${%s} + 1])", blockAtVar, blockAtVar))
-	w.dialplan(" same => n,Goto(lead)")
-	w.dialplan(fmt.Sprintf(" same => n(plus),GotoIf($[${LEN(${FILTER(+,${%s:${%s}:1})})} = 0]?cut)", num, blockAtVar))
-	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${FILTER(%s,${%s:0:${%s}})})} = 0]?on)", notSpace, num, blockAtVar))
-	w.dialplan(fmt.Sprintf(" same => n(cut),Set(%s=${FILTER(0-9+,${%s:0:${%s}})})", blockCallerVar, num, blockAtVar))
-	// Into E.164, in numbering.Plan.Received's order
-	caller := "${" + blockCallerVar + "}"
-	w.dialplan(fmt.Sprintf(" same => n,Set(%s=)", blockE164Var))
-	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s:0:1}" = "+"]?e164)`, blockCallerVar))
-	if len(bl.TrunksWithoutPlus) > 0 {
-		var is []string
-		for _, id := range bl.TrunksWithoutPlus {
-			is = append(is, fmt.Sprintf(`"${CHANNEL(endpoint)}" = "%s"`, TrunkEndpoint(id)))
-		}
-		w.dialplan(fmt.Sprintf(` same => n,GotoIf($[("${%s:0:1}" != "0") & (%s)]?noplus)`, blockCallerVar, strings.Join(is, " | ")))
-	}
-	ip, np := bl.InternationalPrefix, bl.NationalPrefix
-	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s:0:%d}" = "%s"]?international)`, blockCallerVar, len(ip), ip))
-	if np != "" {
-		w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s:0:%d}" = "%s"]?national)`, blockCallerVar, len(np), np))
-		w.dialplan(" same => n,Goto(read)")
-	} else {
-		w.dialplan(" same => n,Goto(national)")
-	}
-	w.dialplan(fmt.Sprintf(" same => n(e164),Set(%s=%s)", blockE164Var, caller))
-	w.dialplan(" same => n,Goto(read)")
-	if len(bl.TrunksWithoutPlus) > 0 {
-		w.dialplan(fmt.Sprintf(" same => n(noplus),Set(%s=+%s)", blockE164Var, caller))
-		w.dialplan(" same => n,Goto(read)")
-	}
-	w.dialplan(fmt.Sprintf(" same => n(international),Set(%s=+${%s:%d})", blockE164Var, blockCallerVar, len(ip)))
-	w.dialplan(" same => n,Goto(read)")
-	w.dialplan(fmt.Sprintf(" same => n(national),Set(%s=+%s${%s:%d})", blockE164Var, bl.CountryCode, blockCallerVar, len(np)))
-	// A plus alone, or nothing, is no number
-	anonymous := "ring"
-	if slices.Contains(bl.Patterns, numbering.Anonymous) {
-		anonymous = "blocked"
-	}
-	w.dialplan(fmt.Sprintf(" same => n(read),GotoIf($[${LEN(${%s})} < 2]?%s)", blockE164Var, anonymous))
+// blockSubjectBytes is the longest E.164 number the failsafe reads: a
+// plus, a country code of three digits and callerMax digits (a plan
+// without a national prefix reads the whole caller as the national
+// number).
+const blockSubjectBytes = 4 + callerMax
+
+// blockStepBytes bounds the regular expression of one step, so that
+// REGEX("<step>" <number>) always fits in funcArgBytes.
+const blockStepBytes = funcArgBytes - len(`REGEX("`) - len(`" `) - len(`)`) - blockSubjectBytes
+
+// blockSteps puts the block patterns' regular expressions into steps of
+// at most blockStepBytes, and gives their version: a hash of the steps.
+func blockSteps(patterns []string) (steps []string, version string) {
 	var step []string
 	size := 0
 	flush := func() {
 		if len(step) > 0 {
-			w.dialplan(fmt.Sprintf(` same => n,GotoIf($[${REGEX("%s" ${%s})}]?blocked)`, strings.Join(step, "|"), blockE164Var))
+			steps = append(steps, strings.Join(step, "|"))
 		}
 		step, size = nil, 0
 	}
-	for _, p := range bl.Patterns {
+	for _, p := range patterns {
 		re := blockRegex(p)
 		if re == "" {
 			continue
@@ -832,6 +800,92 @@ func renderCallerBlocks(w *confWriter, cfg Config) {
 		size += 1 + len(re)
 	}
 	flush()
+	h := sha256.Sum256([]byte(strings.Join(steps, "\n")))
+	return steps, hex.EncodeToString(h[:6])
+}
+
+// renderCallerCheck writes the inbound failsafe's check of the server's
+// blocks, the steps before its Dial (label ring). The same number of
+// steps runs whatever the blocks are, so a dialplan reload never moves a
+// call's place in this context; the steps of the blocks are extensions of
+// FailsafeBlocksContext, and a reload in the middle of them starts the
+// check again (the version it started with is no longer the one written).
+//
+// It reads the caller as the engine reads the number at the start of what
+// the line sent (numbering.LeadingNumber): up to the first byte that is
+// neither a digit, a separator nor a plus with only separators before it,
+// at most callerMax bytes, without its separators. A caller without a
+// digit is anonymous. One with digits is read into E.164 with the
+// server's plan; one the plan cannot read so rings, as the failsafe
+// cannot tell its blocks. Each block pattern is a regular expression on
+// the E.164 number with numbering.Match's meaning; a match ends the call
+// with cause 21, as the engine refuses a blocked caller. Every value that
+// goes into an expression is digits and a leading plus by then, and the
+// caller's bytes go through FILTER one at a time, as in
+// CallerNumberContext.
+func renderCallerCheck(w *confWriter, bl CallerBlocks, version string) {
+	num := "CALLERID(num)"
+	digitsSeps := filterChars("0123456789" + numbering.EmergencySeparators)
+	// What may not come before the plus: a digit or another plus
+	w.dialplan(fmt.Sprintf("exten => s,1,Set(%s=0)", blockAtVar))
+	w.dialplan(fmt.Sprintf(" same => n(lead),GotoIf($[${%s} >= ${LEN(${%s})} | ${%s} >= %d]?cut)", blockAtVar, num, blockAtVar, callerMax))
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${FILTER(%s,${%s:${%s}:1})})} = 0]?plus)", digitsSeps, num, blockAtVar))
+	w.dialplan(fmt.Sprintf(" same => n(on),Set(%s=$[${%s} + 1])", blockAtVar, blockAtVar))
+	w.dialplan(" same => n,Goto(lead)")
+	w.dialplan(fmt.Sprintf(" same => n(plus),GotoIf($[${LEN(${FILTER(+,${%s:${%s}:1})})} = 0]?cut)", num, blockAtVar))
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${FILTER(0-9+,${%s:0:${%s}})})} = 0]?on)", num, blockAtVar))
+	w.dialplan(fmt.Sprintf(" same => n(cut),Set(%s=${FILTER(0-9+,${%s:0:${%s}})})", blockCallerVar, num, blockAtVar))
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${FILTER(0-9,${%s})})} = 0]?anonymous)", blockCallerVar))
+	// Into E.164, in numbering.Plan.Received's order. Each branch has its
+	// step whatever the plan and the trunks are, with a condition that
+	// does not hold when it does not apply.
+	caller := "${" + blockCallerVar + "}"
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=)", blockE164Var))
+	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s:0:1}" = "+"]?e164)`, blockCallerVar))
+	noPlus := "0"
+	if len(bl.TrunksWithoutPlus) > 0 {
+		var is []string
+		for _, id := range bl.TrunksWithoutPlus {
+			is = append(is, fmt.Sprintf(`"${CHANNEL(endpoint)}" = "%s"`, TrunkEndpoint(id)))
+		}
+		noPlus = fmt.Sprintf(`("${%s:0:1}" != "0") & (%s)`, blockCallerVar, strings.Join(is, " | "))
+	}
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[%s]?noplus)", noPlus))
+	ip, np := bl.InternationalPrefix, bl.NationalPrefix
+	international := "0"
+	if ip != "" {
+		international = fmt.Sprintf(`"${%s:0:%d}" = "%s"`, blockCallerVar, len(ip), ip)
+	}
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[%s]?international)", international))
+	// Without a national prefix the number is national as dialled
+	national := "1"
+	if np != "" {
+		national = fmt.Sprintf(`"${%s:0:%d}" = "%s"`, blockCallerVar, len(np), np)
+	}
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[%s]?national)", national))
+	w.dialplan(" same => n,Goto(ring)")
+	w.dialplan(fmt.Sprintf(" same => n(e164),Set(%s=%s)", blockE164Var, caller))
+	w.dialplan(" same => n,Goto(check)")
+	w.dialplan(fmt.Sprintf(" same => n(noplus),Set(%s=+%s)", blockE164Var, caller))
+	w.dialplan(" same => n,Goto(check)")
+	w.dialplan(fmt.Sprintf(" same => n(international),Set(%s=+${%s:%d})", blockE164Var, blockCallerVar, len(ip)))
+	w.dialplan(" same => n,Goto(check)")
+	w.dialplan(fmt.Sprintf(" same => n(national),Set(%s=+%s${%s:%d})", blockE164Var, bl.CountryCode, blockCallerVar, len(np)))
+	// The steps, until one returns 1 or the steps end
+	w.dialplan(fmt.Sprintf(" same => n(check),Set(%s=1)", blockStepVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=%s)", blockVersionVar, version))
+	w.dialplan(fmt.Sprintf(` same => n(step),GotoIf($["${%s}" != "%s"]?check)`, blockVersionVar, version))
+	w.dialplan(fmt.Sprintf(" same => n,Gosub(%s,${%s},1)", FailsafeBlocksContext, blockStepVar))
+	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s}" != "%s"]?check)`, blockVersionVar, version))
+	w.dialplan(` same => n,GotoIf($["${GOSUB_RETVAL}" = "end"]?ring)`)
+	w.dialplan(` same => n,GotoIf($["${GOSUB_RETVAL}" = "1"]?blocked)`)
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=$[${%s} + 1])", blockStepVar, blockStepVar))
+	w.dialplan(" same => n,Goto(step)")
+	anonymous := "ring"
+	if slices.Contains(bl.Patterns, numbering.Anonymous) {
+		anonymous = "blocked"
+	}
+	w.dialplan(fmt.Sprintf(" same => n(anonymous),Goto(%s)", anonymous))
 }
 
 // blockRegex is a block pattern as a regular expression on an E.164

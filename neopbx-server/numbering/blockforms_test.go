@@ -1,6 +1,10 @@
 package numbering
 
-import "testing"
+import (
+	"slices"
+	"strings"
+	"testing"
+)
 
 // The number at the start of what a line sent is the number alone, with
 // anything after it dropped (#1944).
@@ -22,6 +26,14 @@ func TestTheLeadingNumberDropsWhatFollowsIt(t *testing.T) {
 		"":                      "",
 		"+49+3023125100":        "+49",
 		"x+493023125100":        "",
+		// A plus after separators only starts the number (#1976)
+		"(+493023125100)":  "(+493023125100)",
+		"-+493023125100x5": "-+493023125100",
+		".+493023125100":   ".+493023125100",
+		"(+49+3023125100)": "(+49",
+		"0+493023125100":   "0",
+		"030+777":          "030",
+		"+":                "+",
 	} {
 		if got := LeadingNumber(in); got != want {
 			t.Errorf("LeadingNumber(%q) = %q, want %q", in, got, want)
@@ -71,6 +83,50 @@ func TestDropSeparatorsLeavesTheDigits(t *testing.T) {
 	} {
 		if got := DropSeparators(in); got != want {
 			t.Errorf("DropSeparators(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// The forms of a block that can match an E.164 number are valid patterns
+// in every plan, also for the longest pattern the console accepts, so
+// the failsafe's configuration is never refused for a block; national
+// forms, which never match an E.164 number, are left out (#1976).
+func TestTheE164FormsOfABlockAreValidPatterns(t *testing.T) {
+	long := "123456789012345"
+	for _, country := range Countries() {
+		p, err := Get(country)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, pattern := range []string{
+			"0" + long[:14] + "*", long + "*", "00" + long[:13] + "*", "+" + long + "*", "+" + long,
+			"0" + long[:14], long, "*" + long, "*" + long + "*", "anonymous", "0*", "00*",
+		} {
+			if !ValidPattern(pattern) {
+				t.Fatalf("%q is no pattern the console accepts", pattern)
+			}
+			for _, f := range p.E164Patterns(pattern) {
+				if !ValidPattern(f) || f == "*" {
+					t.Errorf("%s: %q gives %q, no valid pattern", country, pattern, f)
+				}
+				if f != Anonymous && !strings.HasPrefix(f, "+") && !strings.HasPrefix(f, "*") {
+					t.Errorf("%s: %q gives %q, which never matches an E.164 number", country, pattern, f)
+				}
+			}
+		}
+	}
+	de := germany(t)
+	for in, want := range map[string][]string{
+		"011111111111111*": nil,
+		"03023125150":      {"+493023125150"},
+		"0302*":            {"+49302*"},
+		"+4930*":           {"+4930*"},
+		"*150":             {"*150"},
+		"anonymous":        {"anonymous"},
+		"*":                nil,
+	} {
+		if got := de.E164Patterns(in); !slices.Equal(got, want) {
+			t.Errorf("E164Patterns(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

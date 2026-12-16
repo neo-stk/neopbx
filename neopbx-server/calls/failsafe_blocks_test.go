@@ -17,17 +17,18 @@ import (
 )
 
 // blockedFallbackSetup is a server with the engine down whose inbound
-// failsafe rings a1 and applies the given blocks, each in the form it was
-// written and in E.164 as the server writes them, read with the German
-// plan; the registration trunk's provider sends numbers without the plus.
-func blockedFallbackSetup(blocks []string) calls.Setup {
-	plan, err := numbering.Get("DE")
+// failsafe rings a1 and applies the given blocks in the forms the server
+// writes for it (numbering.Plan.E164Patterns), read with the plan of the
+// country; the registration trunk's provider sends numbers without the
+// plus.
+func blockedFallbackSetup(country string, blocks []string) calls.Setup {
+	plan, err := numbering.Get(country)
 	if err != nil {
 		panic(err)
 	}
 	var patterns []string
 	for _, b := range blocks {
-		for _, p := range []string{b, plan.PatternE164(b)} {
+		for _, p := range plan.E164Patterns(b) {
 			if !slices.Contains(patterns, p) {
 				patterns = append(patterns, p)
 			}
@@ -40,8 +41,8 @@ func blockedFallbackSetup(blocks []string) calls.Setup {
 		NoEngine:   true,
 		Configure: func(_ *calls.PBX, cfg *astconf.Config) error {
 			cfg.InboundFallback.Blocks = astconf.CallerBlocks{
-				Patterns: patterns, CountryCode: "49", NationalPrefix: "0", InternationalPrefix: "00",
-				TrunksWithoutPlus: []string{calls.TrunkRegistration},
+				Patterns: patterns, CountryCode: plan.CountryCode, NationalPrefix: plan.NationalPrefix,
+				InternationalPrefix: plan.InternationalPrefix, TrunksWithoutPlus: []string{calls.TrunkRegistration},
 			}
 			return nil
 		},
@@ -84,7 +85,7 @@ func fallbackRings(t *testing.T, pbx *calls.PBX, req carriersim.CallRequest) (bo
 // for everyone else.
 func TestTheInboundFailsafeRefusesABlockedCaller(t *testing.T) {
 	t.Parallel()
-	pbx := calls.Start(t, blockedFallbackSetup([]string{"+493023125150", "03023125160", "+4940*", "*777", "anonymous"}))
+	pbx := calls.Start(t, blockedFallbackSetup("DE", []string{"+493023125150", "03023125160", "+4940*", "*777", "anonymous"}))
 	pbx.WaitRegistered()
 	for _, c := range []struct {
 		from    string
@@ -109,6 +110,18 @@ func TestTheInboundFailsafeRefusesABlockedCaller(t *testing.T) {
 		{from: "+4930231251500"},
 		{from: "+4930555778"},
 		{from: "+4941555123"},
+		// A separator may stand before the plus; a caller with digits is
+		// never anonymous, also one the failsafe cannot read (#1976)
+		{from: "-+493023125150", blocked: true},
+		{from: ".+493023125150x5", blocked: true},
+		{from: "-+493023125151"},
+		{from: ".+493023125151"},
+		{from: "115"},
+		{from: "3023125151"},
+		// A plus after a digit ends the number
+		{from: "030+777"},
+		// The failsafe reads the caller up to byte 79
+		{from: "+49" + strings.Repeat("-", 62) + "30555777", blocked: true},
 	} {
 		name := c.from
 		if c.anon {
@@ -142,12 +155,12 @@ func TestTheInboundFailsafeChecksALongBlockListInOnePass(t *testing.T) {
 	}
 	// The last step holds the blocked number
 	patterns = append(patterns, "+493023125150")
-	pbx := calls.Start(t, blockedFallbackSetup(patterns))
+	pbx := calls.Start(t, blockedFallbackSetup("DE", patterns))
 	pbx.WaitRegistered()
 	files, err := astconf.Render(pbx.Config)
 	must(t, err)
 	dialplan := string(files["extensions.conf"])
-	steps := strings.Count(dialplan, "?blocked)")
+	steps := strings.Count(dialplan, ",1,Return(${REGEX(")
 	if steps < 2 || !strings.Contains(dialplan, "^[+]493023125150$") {
 		t.Fatalf("the dialplan lacks the block steps (%d)", steps)
 	}
@@ -174,6 +187,38 @@ func TestTheInboundFailsafeChecksALongBlockListInOnePass(t *testing.T) {
 	t.Logf("the fallback rang %v after the call started for a caller read through %d blocks in %d steps, %v for one the check skips", read, len(patterns), steps, skipped)
 	if read-skipped > time.Second {
 		t.Errorf("one pass of the block check took %v", read-skipped)
+	}
+	pbx.AssertIdle(pbx.Context())
+}
+
+// Where the plan has no national prefix (Italy), a caller without a
+// number is anonymous all the same, and a national number is read as
+// dialled (#1976).
+func TestTheInboundFailsafeReadsCallersInOpenNumbering(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, blockedFallbackSetup("IT", []string{"+390612345678", "anonymous"}))
+	pbx.WaitRegistered()
+	for _, c := range []struct {
+		from    string
+		anon    bool
+		blocked bool
+	}{
+		{anon: true, blocked: true},
+		{from: "anonymous", blocked: true},
+		{from: "+390612345678", blocked: true},
+		{from: "0612345678", blocked: true},
+		{from: "00390612345678", blocked: true},
+		{from: "+390612345679"},
+		{from: "0612345679"},
+	} {
+		name := c.from
+		if c.anon {
+			name = "withheld"
+		}
+		rang, _ := fallbackRings(t, pbx, carriersim.CallRequest{From: c.from, Anonymous: c.anon})
+		if rang == c.blocked {
+			t.Errorf("%s: the fallback rang %v, want %v", name, rang, !c.blocked)
+		}
 	}
 	pbx.AssertIdle(pbx.Context())
 }

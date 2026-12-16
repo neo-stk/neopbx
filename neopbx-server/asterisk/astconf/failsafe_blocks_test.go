@@ -36,12 +36,13 @@ func blocksConfig(patterns ...string) Config {
 }
 
 // The inbound failsafe checks every block in steps of a bounded size
-// before it rings, ends a blocked call with cause 21, and blocks a caller
-// without a number only when "anonymous" is blocked.
+// before it rings, says when it refuses a caller and ends the call with
+// cause 21, and refuses a caller without a digit only when "anonymous" is
+// blocked.
 func TestTheInboundFailsafeChecksEveryBlockBeforeItRings(t *testing.T) {
 	var patterns []string
 	for i := range 3000 {
-		patterns = append(patterns, fmt.Sprintf("+49301%08d", i), fmt.Sprintf("0301%05d*", i))
+		patterns = append(patterns, fmt.Sprintf("+49301%08d", i), fmt.Sprintf("*301%05d*", i))
 	}
 	for _, anonymous := range []bool{false, true} {
 		ps := patterns
@@ -52,14 +53,19 @@ func TestTheInboundFailsafeChecksEveryBlockBeforeItRings(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		section := between(string(files["extensions.conf"]), "["+FailsafeInboundContext+"]", "\n[")
+		conf := string(files["extensions.conf"])
+		inbound := between(conf, "["+FailsafeInboundContext+"]", "\n[")
+		blocks := between(conf, "["+FailsafeBlocksContext+"]", "\n[")
 		var steps []string
-		for _, l := range strings.Split(section, "\n") {
-			if strings.Contains(l, "REGEX(") && strings.HasSuffix(l, "?blocked)") {
+		for _, l := range strings.Split(blocks, "\n") {
+			if strings.Contains(l, "REGEX(") {
 				steps = append(steps, l)
 				re := l[strings.Index(l, `REGEX("`)+7 : strings.Index(l, `" ${`)]
 				if len(re) > blockStepBytes {
 					t.Errorf("a step holds %d bytes", len(re))
+				}
+				if !strings.HasSuffix(l, `" ${`+blockE164Var+`})})`) || !strings.Contains(l, ",1,Return(${REGEX(") {
+					t.Errorf("a step: %.200s", l)
 				}
 			}
 		}
@@ -69,31 +75,107 @@ func TestTheInboundFailsafeChecksEveryBlockBeforeItRings(t *testing.T) {
 				t.Errorf("no step checks %s", p)
 			}
 		}
-		if len(steps) < 2 {
-			t.Errorf("%d steps", len(steps))
+		if len(steps) < 2 || !strings.Contains(blocks, "exten => _X!,1,Return(end)") {
+			t.Errorf("%d steps, or no end:\n%.500s", len(steps), blocks)
 		}
-		read := "?ring)"
-		if anonymous {
-			read = "?blocked)"
-		}
-		for _, want := range []string{"n(read),GotoIf($[${LEN(${" + blockE164Var + "})} < 2]" + read,
-			`"${CHANNEL(endpoint)}" = "trk-t1"`, " same => n(ring),Dial(", " same => n(blocked),Hangup(21)"} {
-			if !strings.Contains(section, want) {
-				t.Errorf("anonymous blocked %v: the failsafe lacks %q:\n%.2000s", anonymous, want, section)
+		for i := range steps {
+			if !strings.Contains(all, fmt.Sprintf("exten => %d,1,", i+1)) {
+				t.Errorf("no step %d", i+1)
 			}
 		}
-		if strings.Index(section, "n(ring),Dial(") < strings.LastIndex(section, "?blocked)") {
-			t.Error("the failsafe rings before it has checked every block")
+		read := "n(anonymous),Goto(ring)"
+		if anonymous {
+			read = "n(anonymous),Goto(blocked)"
+		}
+		for _, want := range []string{read,
+			`"${CHANNEL(endpoint)}" = "trk-t1"`, " same => n(ring),Dial(",
+			" same => n(blocked),Log(NOTICE,The failsafe refused a caller the server blocks on ${CHANNEL})\n same => n,Hangup(21)"} {
+			if !strings.Contains(inbound, want) {
+				t.Errorf("anonymous blocked %v: the failsafe lacks %q:\n%s", anonymous, want, inbound)
+			}
+		}
+		if strings.Index(inbound, "n(ring),Dial(") < strings.Index(inbound, "Gosub("+FailsafeBlocksContext) {
+			t.Error("the failsafe rings before it checks the blocks")
 		}
 	}
-	// Without blocks, the failsafe rings at once, as before
-	files, err := Render(sampleConfig())
-	if err != nil {
-		t.Fatal(err)
+}
+
+// The inbound failsafe has the same steps whatever the blocks, the plan
+// and the trunks are, so a dialplan reload never moves a call's place in
+// it: one in Dial goes on to its Hangup, never into the check again. A
+// reload in the middle of the check starts it again: the version the
+// check started with changes with the blocks.
+func TestTheInboundFailsafeKeepsItsStepsWhateverTheBlocks(t *testing.T) {
+	shape := func(cfg Config) (string, string) {
+		files, err := Render(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		inbound := between(string(files["extensions.conf"]), "["+FailsafeInboundContext+"]", "\n[")
+		var labels []string
+		version := ""
+		for _, l := range strings.Split(inbound, "\n") {
+			if i := strings.Index(l, "n("); strings.HasPrefix(l, " same => ") && i >= 0 {
+				labels = append(labels, l[i:strings.Index(l, ")")+1])
+			} else if strings.HasPrefix(l, " same => n,") || strings.HasPrefix(l, "exten => s,1,") {
+				labels = append(labels, "-")
+			}
+			if strings.Contains(l, blockVersionVar+"=") {
+				version = l
+			}
+		}
+		return strings.Join(labels, " "), version
 	}
-	section := between(string(files["extensions.conf"]), "["+FailsafeInboundContext+"]", "\n[")
-	if strings.Contains(section, "REGEX(") || !strings.Contains(section, "exten => s,1,Dial(") {
-		t.Errorf("the failsafe without blocks:\n%s", section)
+	none := sampleConfig()
+	some := blocksConfig("+493023125150", "*777", numbering.Anonymous)
+	open := blocksConfig("+393023125150")
+	open.InboundFallback.Blocks.CountryCode, open.InboundFallback.Blocks.NationalPrefix = "39", ""
+	open.InboundFallback.Blocks.TrunksWithoutPlus = nil
+	var many []string
+	for i := range 5000 {
+		many = append(many, fmt.Sprintf("+49301%08d", i))
+	}
+	want, v1 := shape(none)
+	for name, cfg := range map[string]Config{"some": some, "open numbering": open, "many": blocksConfig(many...)} {
+		got, v2 := shape(cfg)
+		if got != want {
+			t.Errorf("%s: the failsafe's steps moved:\n%s\nwant\n%s", name, got, want)
+		}
+		if v1 == "" || v2 == v1 {
+			t.Errorf("%s: the version did not change: %q", name, v2)
+		}
+	}
+	for _, want := range []string{`n(step),GotoIf($["${` + blockVersionVar + `}" != "`, `]?check)`} {
+		files, _ := Render(some)
+		if !strings.Contains(string(files["extensions.conf"]), want) {
+			t.Errorf("the check does not start again after a reload: no %q", want)
+		}
+	}
+}
+
+// One step and the longest E.164 number the failsafe can read fit in what
+// Asterisk holds of a function's arguments, also with the caller cut as it
+// is now: raising the cut takes room from the steps (#1976).
+func TestABlockStepFitsWhatAsteriskHolds(t *testing.T) {
+	if blockSubjectBytes != len("+")+3+callerMax {
+		t.Errorf("the longest number is %d bytes, the cut reads %d", blockSubjectBytes, callerMax)
+	}
+	longest := strings.Repeat("9", blockSubjectBytes)
+	call := `REGEX("` + strings.Repeat("x", blockStepBytes) + `" ` + longest + `)`
+	if len(call) > funcArgBytes {
+		t.Errorf("a full step with the longest number takes %d bytes, Asterisk holds %d", len(call), funcArgBytes)
+	}
+	// Patterns of 18 bytes, the longest a block can be, fill steps up to
+	// the bound and never past it
+	var ps []string
+	for i := range 2000 {
+		ps = append(ps, fmt.Sprintf("+%015d*", i))
+	}
+	steps, _ := blockSteps(ps)
+	for i, st := range steps {
+		if len(st) > blockStepBytes || i < len(steps)-1 && len(st) < blockStepBytes-20 {
+			t.Errorf("step %d holds %d bytes, the bound is %d", i+1, len(st), blockStepBytes)
+		}
 	}
 }
 
