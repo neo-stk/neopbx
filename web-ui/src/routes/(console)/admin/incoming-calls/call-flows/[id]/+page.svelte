@@ -17,6 +17,7 @@
 	import { onDestroy, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { beforeNavigate, goto } from '$app/navigation';
+	import { keepPage } from '#lib/state/keep-page.ts';
 	import { ApiError } from '#lib/api/client.ts';
 	import {
 		callMe,
@@ -484,6 +485,11 @@
 			say(err instanceof ApiError ? err.message : t('callflows.action_failed'), false);
 		}
 	}
+
+	// Unsaved changes: the page never loads again by itself
+	$effect(() => {
+		if (editor.dirty) return keepPage();
+	});
 
 	beforeNavigate((nav) => {
 		if (!editor.dirty || nav.type === 'leave') return;

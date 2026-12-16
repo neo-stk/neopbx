@@ -2,12 +2,16 @@
   The error page's content: heading and sentence
   for 403, 404 or 500, what to do next, and the way on: the start page by
   its name when signed in ("Go to Live"), the sign-in page otherwise; Try again (reload) after a server
-  error, or after the connection dropped while the page's own code loaded (`connection`). A 403 may carry the route's own title and message (guest links
+  error, or after the connection dropped while the page's own code loaded (`connection`). While a call
+  is up in the tab or a page has unsaved changes (keep-page.ts), Try again moves inside the app instead,
+  since a reload would end the call or lose the changes. A 403 may carry the route's own title and message (guest links
   pass the server's reason). Signed in, a 403 says who you are.
   `standalone`: outside the console shell, with the console's name above.
 -->
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { pageKept } from '#lib/state/keep-page.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CodeBlock from '#lib/ui/CodeBlock.svelte';
 
@@ -61,6 +65,12 @@
 		const at = sentence.indexOf('{user}');
 		return at < 0 ? null : [sentence.slice(0, at), sentence.slice(at + '{user}'.length)];
 	});
+
+	function tryAgain() {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		if (pageKept()) void goto(location.href, { invalidateAll: true });
+		else location.reload();
+	}
 </script>
 
 {#snippet body()}
@@ -80,7 +90,7 @@
 			{/if}
 			<div class="page-actions">
 				{#if kind === 'server_error' || kind === 'connection'}
-					<Button variant="primary" onclick={() => location.reload()}>{t('errors.try_again')}</Button>
+					<Button variant="primary" onclick={tryAgain}>{t('errors.try_again')}</Button>
 				{/if}
 				{#if user}
 					<Button

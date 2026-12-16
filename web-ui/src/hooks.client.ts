@@ -1,4 +1,5 @@
 import type { HandleClientError } from '@sveltejs/kit/hooks';
+import { pageKept } from '#lib/state/keep-page.ts';
 
 /**
  * Whether the browser has started to leave the page: from beforeunload
@@ -54,6 +55,9 @@ function mayRetry(href: string): boolean {
  * ERR_NETWORK_CHANGED, #1908), loads once more by itself, as SvelteKit
  * does after a new version; when that fails too, the page says that the
  * connection dropped and offers to try again. The server is fine then.
+ * It never loads again by itself while a call is up in this tab or a page
+ * has unsaved changes (keep-page.ts): it says that the connection dropped
+ * at once, and the call stays up under that page.
  */
 export const handleError: HandleClientError = ({ kind, error, event }) => {
 	if (kind !== 'unknown') return;
@@ -61,7 +65,7 @@ export const handleError: HandleClientError = ({ kind, error, event }) => {
 		if (leaving) return;
 		console.error(error);
 		const href = event.url.href;
-		if (mayRetry(href)) {
+		if (!pageKept() && mayRetry(href)) {
 			location.assign(href);
 			return { message: error.message, connection: 'retrying' };
 		}

@@ -79,6 +79,17 @@ describe('the client error hook', () => {
 		expect(answer).toEqual({ message: chunkMissing.message, connection: 'retrying' });
 	});
 
+	test('never loads the page again by itself while a call is up or changes are unsaved', async () => {
+		const { keepPage } = await import('../../src/lib/state/keep-page.ts');
+		const [, , cssMissing] = notLoaded as [TypeError, TypeError, Error];
+		const release = keepPage();
+		expect(await unknown(cssMissing)).toEqual({ message: cssMissing.message, connection: 'dropped' });
+		expect(await unknown(cssMissing)).toEqual({ message: cssMissing.message, connection: 'dropped' });
+		// Once nothing keeps it, the page loads once more by itself: the kept page used no retry
+		release();
+		expect(await unknown(cssMissing)).toEqual({ message: cssMissing.message, connection: 'retrying' });
+	});
+
 	test('answers nothing of its own for other errors', async () => {
 		expect(await unknown(new Error('boom'))).toBeUndefined();
 	});
