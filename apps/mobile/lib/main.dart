@@ -23,7 +23,7 @@ import 'features/push/push_providers.dart';
 import 'features/shell/app_icon_badge.dart';
 
 Future<void> main([List<String> args = const []]) async {
-  if (Platform.isWindows && isFaxWindowProcess(args)) return runFaxWindowProcess();
+  if (isDesktopPlatform && isFaxWindowProcess(args)) return runFaxWindowProcess(args);
   if (isDesktopPlatform && runFaxPopup()) return;
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicences();
@@ -54,7 +54,7 @@ Future<void> main([List<String> args = const []]) async {
   }
   runApp(UncontrolledProviderScope(container: container, child: const NeoPbxApp()));
   // The fax window's process starts with the app and waits hidden, so a print shows at once
-  if (Platform.isWindows) {
+  if (isDesktopPlatform) {
     unawaited(Future<void>.delayed(const Duration(seconds: 3), () => container.read(faxWindowProcessProvider).start()));
   }
   if (isDesktopPlatform) {
