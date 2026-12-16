@@ -744,7 +744,9 @@ test('documents printed while the app is closed wait for the app, which starts w
  * A script that counts the running account's jobs on a printer through winspool (OpenPrinter, EnumJobs), and
  * with drop deletes them (SetJob): the account's descriptor leaves administrators no right to them through CIM.
  */
-function ownJobs(printer: string, drop: boolean): string {
+function ownJobs(printer: string, drop: boolean, control: 'pause' | 'resume' | null = null): string {
+	// SetJob's commands: 1 pauses, 2 resumes, 5 deletes; pausing and resuming only the account's own jobs
+	const command = drop ? 5 : control === 'pause' ? 1 : control === 'resume' ? 2 : 0;
 	return [
 		"Add-Type -TypeDefinition @'",
 		'using System;',
@@ -757,7 +759,7 @@ function ownJobs(printer: string, drop: boolean): string {
 		'  [DllImport("winspool.drv", SetLastError = true)] static extern bool ClosePrinter(IntPtr h);',
 		'  [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool EnumJobs(IntPtr h, int first, int count, int level, IntPtr buf, int size, out int needed, out int returned);',
 		'  [DllImport("winspool.drv", SetLastError = true)] static extern bool SetJob(IntPtr h, int id, int level, IntPtr job, int command);',
-		'  public static int Jobs(string name, bool drop) {',
+		'  public static int Jobs(string name, int command) {',
 		'    var d = new Defaults { Access = 8 };',
 		'    IntPtr h;',
 		'    if (!OpenPrinter(name, out h, ref d)) throw new Win32Exception();',
@@ -771,7 +773,8 @@ function ownJobs(printer: string, drop: boolean): string {
 		'        int size = Marshal.SizeOf(typeof(JobInfo1));',
 		'        for (int i = 0; i < count; i++) {',
 		'          var job = (JobInfo1)Marshal.PtrToStructure(new IntPtr(buf.ToInt64() + i * size), typeof(JobInfo1));',
-		'          if (drop && !SetJob(h, job.JobId, 0, IntPtr.Zero, 5)) throw new Win32Exception();',
+		'          if ((command == 1 || command == 2) && !string.Equals(Marshal.PtrToStringUni(job.User), Environment.UserName, StringComparison.OrdinalIgnoreCase)) continue;',
+		'          if (command != 0 && !SetJob(h, job.JobId, 0, IntPtr.Zero, command)) throw new Win32Exception();',
 		'        }',
 		'        return count;',
 		'      } finally { Marshal.FreeHGlobal(buf); }',
@@ -779,7 +782,7 @@ function ownJobs(printer: string, drop: boolean): string {
 		'  }',
 		'}',
 		"'@",
-		`'${drop ? 'deleted' : 'jobs'} ' + [E2eOwnJobs]::Jobs('${printer.replace(/'/g, "''")}', $${drop})`
+		`'${drop ? 'deleted' : (control ?? 'jobs')} ' + [E2eOwnJobs]::Jobs('${printer.replace(/'/g, "''")}', ${command})`
 	].join('\r\n');
 }
 
@@ -1046,6 +1049,10 @@ test("Windows: a standard account's printer from before keeps working until an a
 		const sharedOwn = await asAccount('faxold', pw, `& '${program}' add --dir '${dir}' | Write-Output; 'exit ' + $LASTEXITCODE`);
 		console.log(sharedOwn);
 		expect(sharedOwn).toContain('"state":"set-up-again"');
+		// The account's own step made the local folder, where the repaired printer would print at once: the
+		// account's job is paused, to be counted after the repair, and resumed then
+		fs.rmSync(local, { force: true });
+		expect(await asAccount('faxold', pw, ownJobs(name, false, 'pause'))).toMatch(/pause 2/);
 		const repaired = execFileSync(program, ['add', '--dir', dir, '--account', 'faxold'], { encoding: 'utf8' });
 		console.log(repaired);
 		expect(repaired).toContain('"state":"ready"');
@@ -1054,6 +1061,9 @@ test("Windows: a standard account's printer from before keeps working until an a
 		expect(printers().split(/\r?\n/).filter((l) => l.trim().startsWith(name))).toHaveLength(1);
 		expect(await jobs()).toBe('1');
 		expect(adminPrint(name)).toMatch(/^refused/);
+		console.log(await asAccount('faxold', pw, ownJobs(name, false, 'resume')));
+		await expect.poll(() => fs.existsSync(local), { timeout: 180_000 }).toBe(true);
+		await expect.poll(jobs, { timeout: 90_000 }).toBe('0');
 	} finally {
 		removeTestPrinters('NeoPBX Fax (faxold)*');
 		ps('Remove-LocalUser -Name faxold -ErrorAction SilentlyContinue');
