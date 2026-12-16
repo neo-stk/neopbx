@@ -655,7 +655,10 @@ A call from a trunk:
    A block pattern written in national or international form (`03023125100`, `00493023125100`,
    `030231*`) matches the same numbers as its E.164 form, here, for outside calls and for texts.
    Over a bridge only a caller that starts with `+` is read this way; an internal number of the
-   other server is matched as it came.
+   other server is matched as it came. While the engine is down, the inbound failsafe refuses the
+   callers the server's blocks (inbound or both) name before it rings the fallback; how it reads
+   them and where it differs from the engine is in [asterisk-config.md](asterisk-config.md). A
+   department's blocks are not applied then: the failsafe does not know the DID's department.
 5. The DID's inbound rules are tried in order: the first whose caller pattern matches sends the
    call to its destination. Patterns are `anonymous`, `*`, or digits with a `*` at the start or the
    end, read in any form as a block's are (`040*` and `+4940*` are the same pattern). A rule may follow office hours (`schedule_id`): while they are not open it sends the call
