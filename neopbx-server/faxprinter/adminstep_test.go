@@ -427,3 +427,40 @@ func TestTheStepsCodesAreDistinct(t *testing.T) {
 		seen[c] = true
 	}
 }
+
+// The raised step acts for the account that asked, or for any account when
+// an administrator's own program asked; a starting program it cannot read
+// is refused.
+func TestTheStepActsOnlyForTheAccountThatAsked(t *testing.T) {
+	for _, c := range []struct {
+		a  asker
+		ok bool
+	}{
+		{asker{Known: true, SID: clara}, true},
+		{asker{Known: true, SID: "S-1-5-21-2"}, false},
+		{asker{Known: true, SID: "S-1-5-21-2", Admin: true}, true},
+		{asker{}, false},
+		{asker{SID: clara, Admin: true}, false},
+	} {
+		if err := askerMayAct(c.a, clara); (err == nil) != c.ok {
+			t.Errorf("%+v: %v", c.a, err)
+		}
+	}
+}
+
+// Another account's folder is read without anything written into it.
+func TestReadingAnotherAccountsStateWritesNothing(t *testing.T) {
+	dir := t.TempDir()
+	if st := ReadState(dir); st.Port < 1024 || !uuidRE.MatchString(st.UUID) {
+		t.Fatalf("%+v", st)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Fatalf("written: %v", entries)
+	}
+	if err := SaveState(dir, State{Port: 23456, Queue: PrinterName}); err != nil {
+		t.Fatal(err)
+	}
+	if st := ReadState(dir); st.Port != 23456 || st.Queue != PrinterName {
+		t.Fatalf("%+v", st)
+	}
+}

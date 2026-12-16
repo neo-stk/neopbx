@@ -137,6 +137,54 @@ function setPrinterAccess(name: string, sddl: string): void {
 		].join('\n')
 	);
 }
+/**
+ * Windows: a printer's owner by SID; with set, first makes that account the owner (as a printer from before
+ * may have, with the restore privilege an administrator holds).
+ */
+function printerOwner(name: string, set?: string): string {
+	return ps(
+		[
+			"$ErrorActionPreference = 'Stop'",
+			"Add-Type -TypeDefinition @'",
+			'using System;',
+			'using System.ComponentModel;',
+			'using System.Runtime.InteropServices;',
+			'using System.Security.Principal;',
+			'public static class E2ePrinterOwner {',
+			'  [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] static extern uint GetNamedSecurityInfo(string name, int type, int info, out IntPtr owner, IntPtr group, IntPtr dacl, IntPtr sacl, out IntPtr sd);',
+			'  [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] static extern uint SetNamedSecurityInfo(string name, int type, int info, byte[] owner, IntPtr group, IntPtr dacl, IntPtr sacl);',
+			'  [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr process, int access, out IntPtr token);',
+			'  [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool LookupPrivilegeValue(string system, string name, out long luid);',
+			'  [StructLayout(LayoutKind.Sequential, Pack = 4)] struct Privileges { public int Count; public long Luid; public int Attributes; }',
+			'  [DllImport("advapi32.dll", SetLastError = true)] static extern bool AdjustTokenPrivileges(IntPtr token, bool none, ref Privileges state, int length, IntPtr previous, IntPtr returned);',
+			'  [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();',
+			'  public static string Get(string name) {',
+			'    IntPtr owner, sd;',
+			'    uint r = GetNamedSecurityInfo(name, 3, 1, out owner, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out sd);',
+			'    if (r != 0) throw new Win32Exception((int)r);',
+			'    return new SecurityIdentifier(owner).Value;',
+			'  }',
+			'  public static void Set(string name, string sid) {',
+			'    IntPtr token; long luid;',
+			'    if (!OpenProcessToken(GetCurrentProcess(), 0x28, out token) || !LookupPrivilegeValue(null, "SeRestorePrivilege", out luid)) throw new Win32Exception();',
+			'    var p = new Privileges { Count = 1, Luid = luid, Attributes = 2 };',
+			'    if (!AdjustTokenPrivileges(token, false, ref p, 0, IntPtr.Zero, IntPtr.Zero)) throw new Win32Exception();',
+			'    var s = new SecurityIdentifier(sid); var b = new byte[s.BinaryLength]; s.GetBinaryForm(b, 0);',
+			'    uint r = SetNamedSecurityInfo(name, 3, 1, b, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);',
+			'    if (r != 0) throw new Win32Exception((int)r);',
+			'  }',
+			'}',
+			"'@",
+			set ? `[E2ePrinterOwner]::Set('${name.replace(/'/g, "''")}', '${set}')` : '',
+			`[E2ePrinterOwner]::Get('${name.replace(/'/g, "''")}')`
+		].join('\n')
+	)
+		.trim()
+		.split(/\r?\n/)
+		.pop()!
+		.trim();
+}
+
 /** Windows: removes a test account's printers, whose descriptor (P146a) leaves the administrators no right to remove them until they take it. */
 function removeTestPrinters(like: string): void {
 	const names = ps(`Get-Printer | Where-Object { $_.Name -like '${like}' } | ForEach-Object { $_.Name }`).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -873,6 +921,41 @@ test('a second, standard account gets its own printer from an administrator, pri
 		expect(printers()).not.toContain('NeoPBX Fax (faxstd)');
 		expect(fs.existsSync(marker)).toBe(false);
 		fs.writeFileSync(stateFile, stateBefore);
+		// The administrator's step acts for another account only when an administrator's program asks: started
+		// from a program without the administrators' rights, it refuses before anything else
+		const stdSid = ps("(New-Object System.Security.Principal.NTAccount('faxstd')).Translate([System.Security.Principal.SecurityIdentifier]).Value").trim();
+		const askOut = path.join('C:\\Users\\Public', 'neopbx-asker.txt');
+		const askCmd = path.join('C:\\Users\\Public', 'neopbx-asker.cmd');
+		fs.rmSync(askOut, { force: true });
+		fs.writeFileSync(askCmd, `@"${program}" admin-step remove --sid ${stdSid} > "${askOut}" 2>&1\r\n@echo exit %ERRORLEVEL% >> "${askOut}"\r\n`);
+		execFileSync('runas', ['/trustlevel:0x20000', askCmd], { stdio: 'ignore' });
+		await expect.poll(() => (fs.existsSync(askOut) ? fs.readFileSync(askOut, 'utf8') : ''), { timeout: 60_000 }).toContain('exit ');
+		const asked = fs.readFileSync(askOut, 'utf8');
+		console.log(`the step for another account, asked without the rights: ${asked}`);
+		expect(asked).toContain('the step acts only for the account that asked, or for an administrator');
+		expect(asked).toContain('exit 6');
+		// Asked by this administrator's own program, it goes on (nothing to remove yet)
+		const byAdmin = spawnSync(program, ['admin-step', 'remove', '--sid', stdSid], { encoding: 'utf8' });
+		expect(byAdmin.status, byAdmin.stderr).toBe(0);
+		// A junction the account puts where its printer folder is: the administrator's set-up writes nothing
+		// through it, the account's own app keeps its state
+		const planted = 'C:\\neopbx-planted';
+		fs.mkdirSync(planted, { recursive: true });
+		fs.writeFileSync(path.join(planted, 'keep.txt'), 'the administrator\'s file');
+		const realDir = `${dir}.real`;
+		fs.renameSync(dir, realDir);
+		try {
+			ps(`cmd /c mklink /J "${dir}" "${planted}"`);
+			const through = spawnSync(program, ['add', '--dir', dir, '--account', 'faxstd'], { encoding: 'utf8' });
+			console.log(`set up through a junction: exit ${through.status}\n${through.stdout}\n${through.stderr}`);
+			expect(through.stderr).toContain("the folder is not this account's own");
+			expect(fs.readdirSync(planted)).toEqual(['keep.txt']);
+			expect(fs.readFileSync(path.join(planted, 'keep.txt'), 'utf8')).toBe("the administrator's file");
+		} finally {
+			ps(`cmd /c rmdir "${dir}"`);
+			fs.renameSync(realDir, dir);
+			fs.rmSync(planted, { recursive: true, force: true });
+		}
 		// What the admin prompt does: an administrator sets it up for the account
 		const admin = execFileSync(program, ['add', '--dir', dir, '--account', 'faxstd'], { encoding: 'utf8' });
 		console.log('Windows setup after restoring the plain folder:', admin);
@@ -1095,8 +1178,12 @@ test("Windows: a standard account's printer from before keeps working until an a
 		await expect
 			.poll(async () => Number((await asAccount('faxold', pw, ownJobs(name, false))).match(/jobs (\d+)/)?.[1] ?? 0), { timeout: 60_000 })
 			.toBeGreaterThan(2);
+		// A printer from before may have another owner, who could change its access list whatever it says:
+		// the repair makes the administrators its owner again
+		expect(printerOwner(name, sid)).toBe(sid);
 		const repaired = execFileSync(program, ['add', '--dir', dir, '--account', 'faxold'], { encoding: 'utf8' });
 		console.log(repaired);
+		expect(printerOwner(name)).toBe('S-1-5-32-544');
 		const during = await printing;
 		console.log(`the second account during the repair: ${during}`);
 		expect(Number(during.match(/refused (\d+)/)?.[1] ?? 0)).toBeGreaterThan(0);
