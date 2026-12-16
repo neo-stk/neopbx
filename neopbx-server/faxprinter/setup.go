@@ -412,6 +412,11 @@ func (c *Control) applyPrinter(want, admin, resuming bool) Status {
 			err = c.Setup.RemoveAsAdmin(c.Reg)
 		}
 		if err != nil {
+			// Windows' own words of a step that failed are for the log, as at the set-up
+			var step StepError
+			if errors.As(err, &step) && step.Detail != "" {
+				c.logf("printer: the remove step failed: %s", redact(step.Detail, c.Reg.Secret))
+			}
 			st := statusOf(err)
 			// Never quietly: the printer is still there and the app says so
 			return c.set(Status{State: StateStuck, Name: c.Setup.DisplayName(c.Reg), Message: st.Message})

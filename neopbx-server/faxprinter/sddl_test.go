@@ -281,4 +281,20 @@ func TestAFailedStepGivesTheAppACodeAndTheLogItsWords(t *testing.T) {
 	if !strings.Contains(strings.Join(lines, "\n"), "the set-up step failed: The RPC server is unavailable") {
 		t.Fatalf("the log: %q", lines)
 	}
+	// The remove step too: a printer the account may not delete goes to the administrator's step, whose
+	// words reach the log while the app says the printer is still there
+	f = &fakePrinters{rows: []winPrinter{{PrinterName, spool}}, apply: func(*fakePrinters, string, bool) error {
+		return readResult("FAILED step The printer is in use", "", 1)
+	}}
+	w := f.windows(spool, "")
+	w.deleter = func(string, string) error { return ErrNeedsAdmin }
+	lines = nil
+	c = &Control{Manage: true, Reg: Registration{SID: "S-1-5-21-1", User: "clara", Queue: PrinterName}, Setup: w,
+		Log: func(line string) { lines = append(lines, line) }}
+	if st := c.Apply(false, true); st.State != StateStuck || st.Message != "step" {
+		t.Fatalf("remove: %+v", st)
+	}
+	if !strings.Contains(strings.Join(lines, "\n"), "the remove step failed: The printer is in use") {
+		t.Fatalf("the remove's log: %q", lines)
+	}
 }

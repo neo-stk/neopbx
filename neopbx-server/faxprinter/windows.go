@@ -45,6 +45,8 @@ type Windows struct {
 	runner func(script string, admin bool) error
 	// descriptor stands in for reading a printer's access list
 	descriptor func(name string) (string, error)
+	// deleter stands in for deleting a printer with the account's rights
+	deleter func(name, sid string) error
 }
 
 // MovePending reports a printer that still writes into the earlier folder.
@@ -578,7 +580,11 @@ func (w Windows) Remove(r Registration) error {
 	if p == nil {
 		return nil
 	}
-	if err := deletePrinter(p.Name, r.SID); err != nil {
+	del := deletePrinter
+	if w.deleter != nil {
+		del = w.deleter
+	}
+	if err := del(p.Name, r.SID); err != nil {
 		return err
 	}
 	if w.own(w.rows(), r) != nil {
