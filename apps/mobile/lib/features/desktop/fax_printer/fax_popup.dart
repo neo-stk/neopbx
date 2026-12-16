@@ -237,6 +237,7 @@ class _FaxPopupState extends State<_FaxPopup> {
     final canSend = ready && _to.text.trim().isNotEmpty && boxes.isNotEmpty;
     final error = data['error'] as String?;
     final retry = data['retry'] == true;
+    final name = data['name'] as String? ?? '';
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => _act('close')},
       child: Scaffold(
@@ -289,6 +290,15 @@ class _FaxPopupState extends State<_FaxPopup> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
+                              if (name.isNotEmpty)
+                                Text(
+                                  name,
+                                  key: const ValueKey('fax-popup-name'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: NeoText.body.copyWith(color: colors.ink2),
+                                ),
                               if (pages > 1)
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.center,

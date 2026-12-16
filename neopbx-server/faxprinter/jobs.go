@@ -120,7 +120,9 @@ func newJobs(convert func(Document) (*Printout, error)) *Jobs {
 }
 
 type admission struct {
-	id       string
+	id string
+	// name is the document's name as the printing program gave it, when the queue says
+	name     string
 	received time.Time
 	queued   bool
 	delivery *Delivery

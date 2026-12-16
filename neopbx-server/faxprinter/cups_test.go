@@ -623,6 +623,14 @@ type fakeSpooler struct {
 	removed int
 	// wrote is when the spooler wrote each job's file
 	wrote map[uint32]time.Time
+	// docs are the jobs' document names
+	docs map[uint32]string
+}
+
+func (f *fakeSpooler) Document(id uint32) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.docs[id]
 }
 
 func (f *fakeSpooler) Removed() int {
@@ -1107,7 +1115,8 @@ func TestAReleasedJobIsAPrintoutForTheAppBeforeItsFileIsWritten(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "spool", "printout.pdf")
 	page := pngPage(t, framedPage(1, 1, SpoolDPI, 1))
-	queue := &fakeSpooler{file: file, jobs: []uint32{11}, content: map[uint32]string{11: "%PDF"}}
+	queue := &fakeSpooler{file: file, jobs: []uint32{11}, content: map[uint32]string{11: "%PDF"},
+		docs: map[uint32]string{11: "letter.txt - Notepad"}}
 	jobs := NewJobs()
 	spool := &Spool{Queue: queue, Jobs: jobs, File: file, Dir: filepath.Join(dir, "taken"), Tick: time.Millisecond,
 		Ready: func() bool { return true },
@@ -1128,6 +1137,9 @@ func TestAReleasedJobIsAPrintoutForTheAppBeforeItsFileIsWritten(t *testing.T) {
 		jobs.mu.Unlock()
 		if pendingAt.IsZero() && len(views) == 1 && views[0].State == "pending" {
 			pendingAt = time.Now()
+			if views[0].Name != "letter.txt - Notepad" {
+				t.Errorf("the coming printout is named %q", views[0].Name)
+			}
 		}
 	}
 	queue.mu.Lock()
@@ -1137,7 +1149,7 @@ func TestAReleasedJobIsAPrintoutForTheAppBeforeItsFileIsWritten(t *testing.T) {
 	if pendingAt.IsZero() || !pendingAt.Before(wrote) {
 		t.Errorf("the app heard of the printout at %v, the file was written at %v", pendingAt, wrote)
 	}
-	if n := len(jobs.List()); n != 1 {
-		t.Errorf("%d printouts, want 1", n)
+	if list := jobs.List(); len(list) != 1 || list[0].Name != "letter.txt - Notepad" {
+		t.Errorf("printouts %v, want one named after the document", list)
 	}
 }

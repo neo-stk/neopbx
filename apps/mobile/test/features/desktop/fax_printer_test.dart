@@ -410,6 +410,25 @@ void main() {
     expect(popup.visible, isTrue);
   }, variant: linux);
 
+  testWidgets('the fax window names the document while its pages come in', (tester) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    await _desktop(tester, printer, FakeFaxRepository(), popup: popup);
+    popup.mount(tester);
+    printer.changes.add(
+      const PrinterEvent(
+        'printouts',
+        jobs: [PrinterJob('new', 'pending', offerOnly: false, name: 'letter.txt - Notepad')],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(popup.visible, isTrue);
+    expect(find.text('Getting pages'), findsOneWidget);
+    expect(find.byKey(const ValueKey('fax-popup-name')), findsOneWidget);
+    expect(find.text('letter.txt - Notepad'), findsOneWidget);
+  }, variant: linux);
+
   testWidgets('popup ignores replay, unknown freshness, waiting jobs and their listing', (tester) async {
     final printer = _Printer();
     final popup = _Popup();

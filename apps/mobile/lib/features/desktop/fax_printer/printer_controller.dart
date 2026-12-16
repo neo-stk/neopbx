@@ -747,7 +747,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
   FaxPopupSession _announce(PrinterLink link, String account, String id, {required String why}) {
     final times = _announced[id] = (_announced[id] ?? 0) + 1;
     faxPrinterLog('printout', kind: 'announce', state: why, count: times);
-    final popup = FaxPopupSession(ref, this, link, account, id, () {
+    final popup = FaxPopupSession(ref, this, link, account, id, name: _jobs?[id]?.name, () {
       _popup = null;
       if (_queue.held == null && !_disposed) scheduleMicrotask(_publish);
     });

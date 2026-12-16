@@ -214,6 +214,9 @@ type SpoolQueue interface {
 	// Removed is how many prints of another account the queue took out
 	// since it was last asked (P146): they are never the account's printouts.
 	Removed() int
+	// Document is the name the printing program gave a job ("letter.txt -
+	// Notepad"), or "" when the queue does not say.
+	Document(id uint32) string
 }
 
 // spoolSettled is how long a released job's file must stay the same to be
@@ -536,6 +539,7 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		// The person printed a moment ago: the app hears of the printout now and
 		// shows its window, while the spooler still writes the file
 		if work := s.Jobs.begin(); work != nil {
+			work.name = s.Queue.Document(released)
 			s.Jobs.accept(work, s.control.spoolDelivery(released, submitted))
 			early = work
 		}
@@ -551,7 +555,7 @@ func (s *Spool) log(format string, a ...any) {
 func (s *Spool) take(pdf string, work *admission) {
 	var result *Printout
 	reason := "unreadable"
-	defer func() { s.Jobs.finish(work, result, reason, "") }()
+	defer func() { s.Jobs.finish(work, result, reason, work.name) }()
 	defer os.Remove(pdf)
 	out := strings.TrimSuffix(pdf, ".pdf")
 	if err := os.MkdirAll(out, 0o700); err != nil {
@@ -578,7 +582,7 @@ func (s *Spool) take(pdf string, work *admission) {
 		s.log("spool: the PDF was not drawn: %v", err)
 		return
 	}
-	p, err := printoutOf("", work, func(each func(GrayPage) error) error {
+	p, err := printoutOf(work.name, work, func(each func(GrayPage) error) error {
 		for _, f := range files {
 			b, err := os.ReadFile(f)
 			if err != nil {
