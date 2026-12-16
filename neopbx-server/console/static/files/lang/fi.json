@@ -11039,6 +11039,7 @@
     "live_end": "Lopeta",
     "live_everyone": "Kaikki",
     "live_ext_short": "alanumero {number}",
+    "live_followup_title": "Seurattavat",
     "live_join": "Liity",
     "live_joined_note": "Mukana puhelussa: {name}",
     "live_listening_note": "Kuuntelee: {name}",

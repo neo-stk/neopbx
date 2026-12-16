@@ -11039,6 +11039,7 @@
     "live_end": "Terminer",
     "live_everyone": "Tous",
     "live_ext_short": "poste {number}",
+    "live_followup_title": "À rappeler",
     "live_join": "Rejoindre",
     "live_joined_note": "En conférence avec {name}",
     "live_listening_note": "Écoute de {name}",

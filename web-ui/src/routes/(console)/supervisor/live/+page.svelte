@@ -44,6 +44,9 @@
 	import { liveUpdates, markUpdated, registerPoller } from '#lib/state/live-updates.svelte.ts';
 	import { can, canAny, session } from '#lib/state/session.svelte.ts';
 	import CallKey from '#lib/supervisor/CallKey.svelte';
+	import { queueMissed } from '#lib/caller/queuemissed.svelte.ts';
+	import type { QueueMissedCall } from '#lib/api/queues.ts';
+	import { goto } from '$app/navigation';
 	import TransferSheet from '#lib/supervisor/TransferSheet.svelte';
 	import { MODE_KEY } from '#lib/supervisor/forms.ts';
 	import { listenIn } from '#lib/supervisor/listen.ts';
@@ -231,7 +234,11 @@
 	const boardPeople = $derived(board ? withPeopleCalls(people, board.people_calls) : []);
 
 	async function loadAll(): Promise<void> {
-		await Promise.all([loadBoard(true), peopleAllowed ? loadPeople() : Promise.resolve()]);
+		await Promise.all([
+			loadBoard(true),
+			peopleAllowed ? loadPeople() : Promise.resolve(),
+			queueMissed.load()
+		]);
 	}
 
 	const held = new HeldPushes(() => loadAll());
@@ -244,6 +251,13 @@
 		}
 		return untrack(() => {
 			void loadBoard(false);
+			void queueMissed.load();
+			let followUpSoon: ReturnType<typeof setTimeout> | null = null;
+			const unsubFollowUp = onConsoleEvents((event) => {
+				if (!queueMissed.changes(event)) return;
+				if (followUpSoon) clearTimeout(followUpSoon);
+				followUpSoon = setTimeout(() => void queueMissed.load(), 500);
+			});
 			const unreg = registerPoller({
 				refresh: () => loadAll(),
 				resume: () => {
@@ -272,6 +286,8 @@
 				inFlight?.abort();
 				unreg();
 				unsub();
+				unsubFollowUp();
+				if (followUpSoon) clearTimeout(followUpSoon);
 			};
 		});
 	});
@@ -623,6 +639,20 @@
 			toast.error(
 				err instanceof ApiError && err.status !== 500 ? err.message : t('supervisor.live_park_failed')
 			);
+		} finally {
+			busyKey = null;
+		}
+	}
+
+	/** Takes an abandoned queue call off the team's follow-up list; Call back opens the caller with its number */
+	async function onFollowUp(m: QueueMissedCall, callBack: boolean) {
+		busyKey = `followup:${m.call_id}`;
+		try {
+			await queueMissed.handle(m, callBack);
+			// eslint-disable-next-line svelte/no-navigation-without-resolve
+			if (callBack) await goto(link(`/phone?dial=${encodeURIComponent(m.number)}`));
+		} catch (err) {
+			toast.error(err instanceof ApiError && err.status !== 500 ? err.message : t('errors.try_again'));
 		} finally {
 			busyKey = null;
 		}
@@ -1215,6 +1245,53 @@
 										})}
 									</p>
 								{/if}
+							</section>
+						{/if}
+						{#if queueMissed.items.length > 0}
+							<section class="board-section" aria-labelledby="sec-followup">
+								<div class="board-section-head">
+									<h2 id="sec-followup" class="board-section-title">
+										{t('supervisor.live_followup_title')}
+									</h2>
+								</div>
+								<div class="call-stack">
+									{#each queueMissed.items as m (m.call_id)}
+										{@const who = m.name || (m.number ? formatPhone(m.number) : t('switchboard.anonymous'))}
+										<div class="call-card">
+											<div class="call-card-top">
+												<div class="call-parties">
+													<strong class="num">{who}</strong>
+													<span class="num">
+														{t('caller.recent.queue_waited', {
+															queue: m.queue.name || m.queue.number,
+															time: formatTimer(Math.round(m.waited_ms / 1000))
+														})}
+													</span>
+												</div>
+												<div class="call-timer-col">
+													<span class="call-timer num">{formatTimer(secondsSince(m.started_at, now))}</span>
+												</div>
+											</div>
+											<div class="call-actions-row">
+												{#if m.number}
+													<CallKey
+														icon="call"
+														tone="lime"
+														label={t('supervisor.call_detail_call_back')}
+														disabled={busyKey === `followup:${m.call_id}`}
+														onclick={() => void onFollowUp(m, true)}
+													/>
+												{/if}
+												<CallKey
+													icon="check"
+													label={t('caller.recent.mark_handled')}
+													disabled={busyKey === `followup:${m.call_id}`}
+													onclick={() => void onFollowUp(m, false)}
+												/>
+											</div>
+										</div>
+									{/each}
+								</div>
 							</section>
 						{/if}
 					</div>
