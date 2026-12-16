@@ -148,8 +148,9 @@ Updates is on.
 
 **Go back** on the same page puts the version before the last update back, together with the
 database as it was before that update. Changes made since the update are lost, and the page says
-so before it asks for the step-up. When the update also brought a new Asterisk build, that build
-stays (#823).
+so before it asks for the step-up. When the update also brought a new Asterisk build, the build
+before comes back too; while calls are up, Go back changes nothing and says so, so try it again once
+the calls are over.
 
 Who may: accounts with the permission `server.config` (the owner and system admins), always with
 a step-up. Every install, rollback and upload is in the audit log.
@@ -223,8 +224,7 @@ already.
   update bundle (#821).
 - The console's page for the system's security updates and their window (#818), the appliance's
   items on the Admin home page (#819), and switching SSH on with a key from the console (#820).
-- Go back to the Asterisk build before (#823), and a call placed through the test tools in the
-  boot test (#822).
+- A call placed through the test tools in the boot test (#822).
 
 ## For developers
 
