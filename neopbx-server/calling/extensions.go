@@ -9,13 +9,14 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
 const extensionColumns = `e.id, e.number, e.department_id, e.account_id, e.name, e.enabled, e.outbound_caller_id,
 	e.emergency_caller_id, e.outbound_calls, e.show_number, e.ring_seconds,
 	(SELECT COUNT(*) FROM devices d WHERE d.extension_id = e.id), e.created_at, e.updated_at,
-	COALESCE(a.first_name, ''), COALESCE(a.last_name, ''), COALESCE(a.username, '')`
+	COALESCE(a.first_name, ''), COALESCE(a.last_name, ''), COALESCE(a.username, ''), e.account_since`
 
 // extensionsFrom is the FROM of every read of extensionColumns: the linked
 // account gives the extension its person's name.
@@ -26,10 +27,15 @@ func scanExtension(s interface{ Scan(...any) error }) (Extension, error) {
 	var account *int64
 	var enabled int
 	var first, last, username string
+	var since httpx.Time
 	err := s.Scan(&x.ID, &x.Number, &x.DepartmentID, &account, &x.Name, &enabled, &x.OutboundCallerID,
 		&x.EmergencyCallerID, &x.OutboundCalls, &x.ShowNumber, &x.RingSeconds, &x.Devices, &x.CreatedAt, &x.UpdatedAt,
-		&first, &last, &username)
+		&first, &last, &username, &since)
 	x.AccountID = account
+	if !since.Time.IsZero() {
+		t := since.Time
+		x.AccountSince = &t
+	}
 	x.Enabled = enabled == 1
 	if account != nil {
 		x.AccountName = access.DisplayName(first, last, username)
@@ -197,6 +203,8 @@ func (s *Store) CreateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 		return 0, ErrNumberTaken
 	}
 	now := s.now()
+	// A new extension has no calls of anyone before: its person's own
+	// calls need no start (account_since stays empty)
 	id, err := tx.Insert(ctx, `INSERT INTO extensions (number, department_id, account_id, name, enabled, outbound_caller_id,
 		emergency_caller_id, outbound_calls, show_number, ring_seconds, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.Number, x.DepartmentID, x.AccountID, x.Name, boolInt(x.Enabled), x.OutboundCallerID, x.EmergencyCallerID,
@@ -375,6 +383,14 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 		return MoveEffect{}, err
 	}
 	if reassigned {
+		// A person's own calls by extension start here (callVisibility)
+		var since any
+		if x.AccountID != nil {
+			since = store.TimeValue(s.now())
+		}
+		if _, err := tx.Exec(ctx, `UPDATE extensions SET account_since = ? WHERE id = ?`, since, x.ID); err != nil {
+			return MoveEffect{}, err
+		}
 		for _, reassign := range extensionReassignments {
 			if err := reassign(ctx, tx, x, s.now()); err != nil {
 				return MoveEffect{}, err

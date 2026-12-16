@@ -71,7 +71,13 @@ func (h *handlers) hasCallWith(w http.ResponseWriter, r *http.Request, extension
 			}
 		}
 	}
-	found, err := calling.RecentCallWith(ctx, h.d.Store, id, otherExtID, raw, number, h.now().Add(-recentCallerLookup))
+	// The window starts when the person got the extension at the latest:
+	// the previous person's calls are not theirs
+	from := h.now().Add(-recentCallerLookup)
+	if extension.AccountSince != nil && extension.AccountSince.After(from) {
+		from = *extension.AccountSince
+	}
+	found, err := calling.RecentCallWith(ctx, h.d.Store, id, otherExtID, raw, number, from)
 	if err != nil {
 		routeutil.Internal(w, r, "recent calls", err)
 		return false

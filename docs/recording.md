@@ -200,7 +200,10 @@ department, queue and extension rules with `recording.edit` in their department.
 ## Recordings: who sees what
 
 - Everyone sees the recordings of calls their own extension took part in (`recording_parties`),
-  without a permission: list, play, download.
+  without a permission: list, play, download, and search their transcripts. Only those started
+  since they got the extension count: the previous person's recordings of it are not the new
+  person's, and a call of theirs shows no recording to the new person without `recording.view`.
+  Each change of person starts the count again (see calling.md).
 - `recording.view` adds the recordings of the departments it reaches (a recording belongs to its
   call's department). Managers and the owner hold it; system admins do not by default, as in 3CX.
 - `recording.delete` deletes them in those departments.
