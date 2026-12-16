@@ -13,7 +13,9 @@
 //	                                   no music pack
 //
 // Folders are made with mode 2750 (the group of the media folder is kept)
-// and files with 0640. docs/prompts.md describes the folder and its owner.
+// and files with 0640, and every start gives what the server owns that
+// group and those modes again. docs/prompts.md describes the folder and
+// its owner.
 package media
 
 import (
@@ -62,6 +64,9 @@ type Service struct {
 	db   *store.DB
 	lib  *prompts.Library
 
+	// repaired is how many folders and files the start put right.
+	repaired int
+
 	// mu keeps uploads, reverts and reloads of the custom recordings in
 	// order, so the library never misses one.
 	mu sync.Mutex
@@ -77,6 +82,17 @@ func Open(ctx context.Context, cfg *config.Config, db *store.DB, cat *prompts.Ca
 		if err := mkdir(d); err != nil {
 			return nil, fmt.Errorf("media: %w", err)
 		}
+	}
+	// A folder a pack left with the server's own group keeps music on
+	// hold silent: what the server owns gets Asterisk's group and the
+	// modes again at every start (#1885)
+	fixed, err := repair(s.dir)
+	if err != nil {
+		logging.Logf("media", "WARN: Asterisk may not read the whole media folder: %v", err)
+	}
+	if fixed > 0 {
+		s.repaired = fixed
+		logging.Logf("media", "gave %d folders and files of the media folder Asterisk's group and modes", fixed)
 	}
 	installed, err := pack.Sync(s.from, filepath.Join(s.dir, SoundsDir))
 	for _, p := range installed {
@@ -131,6 +147,16 @@ func (s *Service) Library() *prompts.Library { return s.lib }
 
 // Dir is the media folder.
 func (s *Service) Dir() string { return s.dir }
+
+// Repaired is how many folders and files of the media folder the start
+// gave Asterisk's group and modes again; Asterisk then reloads its music
+// on hold, which it could not read before (#1885).
+func (s *Service) Repaired() int { return s.repaired }
+
+// MusicProblem names the first folder or file of the default music on
+// hold that Asterisk cannot read through the media folder's group, "" when
+// it reads them all. The home page names it (#1885).
+func (s *Service) MusicProblem() (string, error) { return s.musicProblem() }
 
 // MusicOnHoldDir is the folder of the default music on hold class.
 func (s *Service) MusicOnHoldDir() string { return filepath.Join(s.dir, MOHDir, "default") }

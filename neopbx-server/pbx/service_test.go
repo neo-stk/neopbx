@@ -199,13 +199,20 @@ var testStart = time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
+	return newHarnessIn(t, t.TempDir())
+}
+
+// newHarnessIn is a harness over a configuration folder, for a restart of
+// the server over the files an earlier start wrote.
+func newHarnessIn(t *testing.T, dir string) *harness {
+	t.Helper()
 	clk := clock.NewManual(testStart)
 	h := &harness{
 		t:       t,
 		link:    newTestLink(clk),
 		control: &testControl{},
 		clk:     clk,
-		dir:     t.TempDir(),
+		dir:     dir,
 		mc:      metrics.New(metrics.Settings{Asterisk: true}),
 	}
 	cfg := defaultSettings(t)
@@ -875,5 +882,52 @@ func TestStatusSaysWhenTheFirstEmergencyTrunkHidesTheCallerID(t *testing.T) {
 	h.change(func(m *Model) { m.Asterisk.Trunks[len(m.Asterisk.Trunks)-1].SendPAI = true })
 	if e := h.status().Emergency; e == nil || e.TrunkID != "7" || !e.CarriesCallerID {
 		t.Fatalf("the trunk with send_pai: %+v", e)
+	}
+}
+
+// Music on hold that a start of the server made readable again is
+// reloaded once Asterisk is connected, unless Asterisk started after it
+// and read it then (#1885). The server restarts over files it wrote
+// before, so its start reloads nothing of its own.
+func TestAnOwedReloadOfTheMusicOnHoldFollowsTheConnect(t *testing.T) {
+	for name, c := range map[string]struct {
+		owed    bool
+		started time.Duration
+		want    int
+	}{
+		"Asterisk ran before":               {true, -time.Hour, 1},
+		"Asterisk started after":            {true, time.Hour, 0},
+		"nothing owed, Asterisk ran before": {false, -time.Hour, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			first := newHarness(t)
+			first.start()
+			first.connect(time.Now().Add(-2 * time.Hour))
+			first.svc.Stop()
+
+			h := newHarnessIn(t, first.dir)
+			if c.owed {
+				h.svc.OweReload("res_musiconhold.so")
+			}
+			h.start()
+			h.connect(time.Now().Add(c.started))
+			reloads := func() int {
+				n := 0
+				for _, m := range h.link.Reloads() {
+					if m == "res_musiconhold.so" {
+						n++
+					}
+				}
+				return n
+			}
+			if c.want > 0 {
+				h.eventually("the music on hold reload", func() bool { return reloads() == c.want })
+				return
+			}
+			time.Sleep(200 * time.Millisecond)
+			if n := reloads(); n != 0 {
+				t.Errorf("reloaded the music on hold %d times", n)
+			}
+		})
 	}
 }

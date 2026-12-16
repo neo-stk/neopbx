@@ -73,10 +73,12 @@ Section "Uninstall"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "NeoPBX"
   !insertmacro DropScheme "neopbx"
   !insertmacro DropScheme "org.neopbx.app"
+  !insertmacro DropScheme "neopbx-fax"
   !insertmacro DropScheme "tel"
   !insertmacro DropScheme "callto"
   !insertmacro DropScheme "sip"
-  ExecWait '"$INSTDIR\neopbx-fax-printer.exe" remove --dir "$APPDATA\NeoPBX\fax-printer"'
+  ; The fax printer, its start at sign-in and the printouts it holds go with the app
+  ExecWait '"$INSTDIR\neopbx-fax-printer.exe" remove --discard --dir "$APPDATA\NeoPBX\fax-printer"'
   RMDir /r "$INSTDIR"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
 SectionEnd

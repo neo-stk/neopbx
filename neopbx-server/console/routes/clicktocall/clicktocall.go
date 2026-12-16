@@ -415,7 +415,7 @@ func CleanNumber(s string) string {
 	if !ok {
 		return ""
 	}
-	if i := strings.IndexAny(s, numbering.NumberEnds); i >= 0 {
+	if i := numbering.NumberEnd(s); i >= 0 {
 		s = s[:i]
 	}
 	s = strings.Map(func(r rune) rune {

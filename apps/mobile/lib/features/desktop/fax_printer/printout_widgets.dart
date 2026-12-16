@@ -54,6 +54,8 @@ class _PrinterHostState extends ConsumerState<PrinterHost> {
       'needs-admin' => l10n.desktopFaxStateNeedsAdmin,
       'move' => l10n.desktopFaxStateMove(next.status.name ?? 'NeoPBX Fax'),
       'no-spooler' => l10n.desktopFaxStateNoSpooler,
+      'port-taken' => l10n.desktopFaxStatePortTaken,
+      'set-up-again' => l10n.desktopFaxStateMove(next.status.name ?? 'NeoPBX Fax'),
       'stuck' => l10n.desktopFaxStateStuck(next.status.name ?? 'NeoPBX Fax'),
       'storage' => l10n.desktopFaxStorage,
       'lost' when notice?.max == 1 => l10n.desktopFaxPrintoutsLostOne,

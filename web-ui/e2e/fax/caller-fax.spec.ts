@@ -559,6 +559,14 @@ test.describe('the sender', () => {
 		// With pages the preview takes its column
 		await expect(sender.getByRole('region', { name: 'Pages as the recipient gets them' })).toBeVisible();
 		await expect.poll(async () => (await sender.boundingBox())!.width).toBeGreaterThan(800);
+		// It widens in the window's middle, with Send in view, not from where the narrow dialog began
+		await expect
+			.poll(async () => {
+				const box = (await sender.boundingBox())!;
+				return Math.round(box.x + box.width / 2);
+			})
+			.toBe(720);
+		await expect(sender.getByRole('button', { name: 'Send 2 pages' })).toBeInViewport({ ratio: 1 });
 		await sender.getByRole('button', { name: 'Move second.png up' }).click();
 		await expect(sender.getByRole('listitem').filter({ hasText: '.png' }).first()).toContainText(
 			'second.png'

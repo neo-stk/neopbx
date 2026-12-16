@@ -63,6 +63,12 @@ in the app's secure storage. Send the same credential for both iOS registrations
 registration when the push service issues a new token. The result `server_id` may be empty while
 the relay is off or awaiting registration.
 
+The registration also carries `alerts_off`, the alert wakes the app's notification settings turned
+off (`message`, `voicemail`, `fax`), each at most once; left out, every alert is on. The server
+sends no wake of such a kind to the device, through the relay or otherwise, and keeps no pending
+item for it. The app sends the field only when something is off, and registers again whenever a
+switch changes. Calls always wake the phone.
+
 After a wake, use `GET /api/me/devices/{id}/push/pending?handle=<handle>&limit=20&offset=0` with
 `Authorization: Device <device_credential>`. The phone can look up one handle or omit the filter
 to list pending items. It receives `items`, `total`, `limit` and `offset`. A call has `item_id`

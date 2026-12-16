@@ -35,6 +35,7 @@ final desktopDiagnosticsProvider = Provider<Future<List<String>> Function()>((re
   return () async {
     final caps = await ref.read(dockCapabilitiesProvider.future);
     final policy = await ref.read(desktopPolicyProvider.future);
+    final machine = await ref.read(machineServerProvider.future);
     final keys = ref.read(hotkeySettingsProvider).value ?? const {};
     final taken = ref.read(shortcutConflictsProvider);
     final shortcutsSupported = await ref.read(globalShortcutsSupportedProvider.future);
@@ -50,10 +51,21 @@ final desktopDiagnosticsProvider = Provider<Future<List<String>> Function()>((re
       'Shortcuts: supported=$shortcutsSupported, set=${keys.keys.map((a) => a.name).join('+')}, '
           'taken=${taken.map((a) => a.name).join('+')}',
       ...policyDiagnosticLines(policy),
+      if (Platform.isWindows) machineServerDiagnosticLine(machine),
       'System do not disturb: $dnd',
     ];
   };
 });
+
+/// The MSI's server in the diagnostics, without the server: whether there is
+/// one, and whether it was refused (plain http, a malformed address), which
+/// the app otherwise does not say.
+String machineServerDiagnosticLine(MachineServer machine) =>
+    'MSI server: ${machine.server != null
+        ? 'set'
+        : machine.refused
+        ? 'refused, not an https address'
+        : 'none'}';
 
 /// The policy file's lines of the diagnostics: what it sets, without the
 /// server, and its problems as codes, at most [maxProblems] of them. A

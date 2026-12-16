@@ -2791,6 +2791,37 @@ void main() {
       });
 
       test(
+        'the registration names the alerts the notification settings turned off, and a change registers again (#1527)',
+        () async {
+          await sync([_system('fernhill')]);
+          await startPush();
+          expect(pushApi.registered, hasLength(2));
+          expect(
+            pushApi.registered.every((r) => !r.registration.toJson().containsKey('alerts_off')),
+            isTrue,
+            reason: 'every alert on: the body is the one every server takes',
+          );
+
+          push.setAlertsOff(['fax', 'message']);
+          await _pumpMicrotasks(12);
+          expect(pushApi.registered, hasLength(4));
+          expect(pushApi.registered.skip(2).map((r) => r.registration.toJson()['alerts_off']), [
+            ['fax', 'message'],
+            ['fax', 'message'],
+          ]);
+
+          push.setAlertsOff(['message', 'fax']);
+          await _pumpMicrotasks(12);
+          expect(pushApi.registered, hasLength(4), reason: 'the same switches register nothing again');
+
+          push.setAlertsOff([]);
+          await _pumpMicrotasks(12);
+          expect(pushApi.registered, hasLength(6));
+          expect(pushApi.registered.last.registration.toJson().containsKey('alerts_off'), isFalse);
+        },
+      );
+
+      test(
         'a call push rings as the localized NeoPBX call, then names the caller, and Answer takes that call',
         () async {
           await service.setProvisionalCallerName('NeoPBX-Anruf');
