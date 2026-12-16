@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../../l10n/gen/app_localizations.dart';
+
 /// What a shortcut outside the app's window does.
 enum ShortcutAction {
   /// Brings NeoPBX up with the field ready to type.
@@ -112,7 +114,42 @@ class Hotkey {
     return hotkeyKeys.contains(label) ? label : null;
   }
 
-  /// How the person reads it; macOS says Cmd for the Command key.
+  /// How the person sees it ([label] is how it is kept): on macOS the
+  /// system's symbols in its order (⌃⌥⇧⌘) before the key, elsewhere the
+  /// modifier names of the person's language joined by +, the Windows key
+  /// as Win on Windows and Super on Linux.
+  String display(HotkeyWords words, {required TargetPlatform platform}) {
+    final name = key == 'Space' ? words.space : key;
+    if (platform == TargetPlatform.macOS) {
+      return [if (ctrl) '⌃', if (alt) '⌥', if (shift) '⇧', if (meta) '⌘', _macKeys[key] ?? name].join();
+    }
+    return [
+      if (ctrl) words.ctrl,
+      if (alt) words.alt,
+      if (shift) words.shift,
+      if (meta) platform == TargetPlatform.windows ? 'Win' : 'Super',
+      name,
+    ].join('+');
+  }
+
+  /// The keys macOS writes as symbols.
+  static const _macKeys = {
+    'Enter': '↩',
+    'Tab': '⇥',
+    'Backspace': '⌫',
+    'Delete': '⌦',
+    'Home': '↖',
+    'End': '↘',
+    'PageUp': '⇞',
+    'PageDown': '⇟',
+    'Up': '↑',
+    'Down': '↓',
+    'Left': '←',
+    'Right': '→',
+  };
+
+  /// How it is kept and read back ([parse]): "Ctrl+Shift+D", the same in
+  /// every language; macOS says Cmd for the Command key.
   String label({bool mac = false}) => [
     if (ctrl) 'Ctrl',
     if (alt) mac ? 'Option' : 'Alt',
@@ -138,4 +175,22 @@ class Hotkey {
 
   @override
   int get hashCode => Object.hash(key, ctrl, alt, shift, meta);
+}
+
+/// The words of the person's language for the modifiers and Space, for
+/// [Hotkey.display]: "Strg", "Umschalt" and "Leertaste" in German.
+@immutable
+class HotkeyWords {
+  const HotkeyWords({this.ctrl = 'Ctrl', this.alt = 'Alt', this.shift = 'Shift', this.space = 'Space'});
+
+  HotkeyWords.of(AppLocalizations l10n)
+    : ctrl = l10n.desktopKeyCtrl,
+      alt = l10n.desktopKeyAlt,
+      shift = l10n.desktopKeyShift,
+      space = l10n.desktopKeySpace;
+
+  final String ctrl;
+  final String alt;
+  final String shift;
+  final String space;
 }

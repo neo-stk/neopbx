@@ -1361,3 +1361,70 @@ func TestUninstallingEndsTheProgramAtSignInWithItsPrintouts(t *testing.T) {
 		t.Fatalf("the discarded printouts count as %d lost", lost)
 	}
 }
+
+// #1766: a refused request's path, content type and Host header are the
+// client's text too: none of them reaches the log, also with --debug.
+func TestRefusedRequestsLogNoPathContentTypeOrHost(t *testing.T) {
+	for _, debug := range []bool{false, true} {
+		s, _ := startServer(t, 10<<20)
+		s.Debug = debug
+		var mu sync.Mutex
+		var lines []string
+		s.Log = func(line string) { mu.Lock(); lines = append(lines, line); mu.Unlock() }
+		doc := request(opPrintJob, []Attr{aName("job-name", "Stranger")}, nil, nil)
+		for _, r := range []struct{ path, contentType, host string }{
+			{"/ipp/print/../evil-path-marker", "application/ipp", ""},
+			{"/ipp/print", "text/evil-type-marker", ""},
+			{"/ipp/print", "application/ipp", "evil-host-marker.example:631"},
+		} {
+			req, _ := http.NewRequest(http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d%s", s.Port(), r.path), bytes.NewReader(doc))
+			req.Header.Set("Content-Type", r.contentType)
+			if r.host != "" {
+				req.Host = r.host
+			}
+			res, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _ = io.Copy(io.Discard, res.Body)
+			res.Body.Close()
+		}
+		mu.Lock()
+		if len(lines) == 0 {
+			t.Fatalf("debug %v: nothing was logged", debug)
+		}
+		for _, line := range lines {
+			if strings.Contains(line, "evil") {
+				t.Fatalf("debug %v: the client's text in the log: %q", debug, line)
+			}
+		}
+		mu.Unlock()
+	}
+}
+
+// #1766: the app's POST /app/lost clears the program's count, so it is said once.
+func TestTheLostCountIsClearedOnceTheAppTookIt(t *testing.T) {
+	s, _ := startServer(t, 10<<20)
+	s.Background = true
+	s.Lost.Store(3)
+	call := func(method, path string) map[string]any {
+		t.Helper()
+		req, _ := http.NewRequest(method, fmt.Sprintf("http://127.0.0.1:%d/app%s", s.Port(), path), nil)
+		req.Header.Set("Authorization", "Bearer "+s.AppToken)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var v map[string]any
+		_ = json.NewDecoder(res.Body).Decode(&v)
+		return v
+	}
+	if got := call(http.MethodGet, "/printer")["lost"]; got != float64(3) {
+		t.Fatalf("lost before: %v", got)
+	}
+	call(http.MethodPost, "/lost")
+	if got, ok := call(http.MethodGet, "/printer")["lost"]; ok {
+		t.Fatalf("lost after the app took it: %v", got)
+	}
+}

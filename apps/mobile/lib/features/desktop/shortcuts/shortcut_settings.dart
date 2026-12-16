@@ -82,7 +82,6 @@ class _ShortcutSettingsState extends ConsumerState<ShortcutSettings> {
     final keys = ref.watch(hotkeySettingsProvider).value ?? const {};
     final taken = ref.watch(shortcutConflictsProvider);
     final fixed = (ref.watch(desktopPolicyProvider).value ?? DesktopPolicy.none).shortcuts;
-    final mac = defaultTargetPlatform == TargetPlatform.macOS;
     final linux = defaultTargetPlatform == TargetPlatform.linux;
 
     String title(ShortcutAction a) => switch (a) {
@@ -103,39 +102,55 @@ class _ShortcutSettingsState extends ConsumerState<ShortcutSettings> {
     return Focus(
       focusNode: _focus,
       onKeyEvent: _onKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          if (supported == false)
-            Padding(
-              key: const ValueKey('desktop-shortcuts-unsupported'),
-              padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
-              child: Text(l10n.desktopShortcutWayland, style: NeoText.caption.copyWith(color: c.ink2)),
-            )
-          else
-            for (final a in ShortcutAction.values)
-              NeoRow(
-                key: ValueKey('desktop-shortcut-${a.name}'),
-                title: title(a),
-                wrap: true,
-                // The whole sentence, over as many lines as it needs.
-                subtitleWidget: switch (subtitle(a)) {
-                  final String text => Text(
-                    text,
-                    style: NeoText.body.copyWith(color: taken.contains(a) || _invalid == a ? c.red : c.ink2),
-                  ),
-                  null => null,
-                },
-                onPressed: fixed.containsKey(a) ? null : () => _wait(a),
-                trailing: Text(
-                  _waiting == a ? '…' : keys[a]?.label(mac: mac) ?? l10n.desktopShortcutNone,
-                  style: NeoText.body.copyWith(
-                    color: taken.contains(a) || _invalid == a ? c.red : c.ink2,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+      child: LayoutBuilder(
+        builder: (context, box) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (supported == false)
+              Padding(
+                key: const ValueKey('desktop-shortcuts-unsupported'),
+                padding: const EdgeInsets.symmetric(vertical: NeoSpace.s2),
+                child: Text(l10n.desktopShortcutWayland, style: NeoText.caption.copyWith(color: c.ink2)),
+              )
+            else
+              for (final a in ShortcutAction.values)
+                NeoRow(
+                  key: ValueKey('desktop-shortcut-${a.name}'),
+                  title: title(a),
+                  wrap: true,
+                  // The whole sentence, over as many lines as it needs.
+                  subtitleWidget: switch (subtitle(a)) {
+                    final String text => Text(
+                      text,
+                      style: NeoText.body.copyWith(color: taken.contains(a) || _invalid == a ? c.red : c.ink2),
+                    ),
+                    null => null,
+                  },
+                  onPressed: fixed.containsKey(a) ? null : () => _wait(a),
+                  // The keys take at most part of the row and break only after a +, so the action's
+                  // name keeps the room for its words in every language and text size
+                  trailing: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth * 0.4),
+                    child: Text(
+                      _waiting == a
+                          ? '…'
+                          : (keys[a]?.display(HotkeyWords.of(l10n), platform: defaultTargetPlatform) ??
+                                    l10n.desktopShortcutNone)
+                                .replaceAll('+', '+\u200B'),
+                      textAlign: TextAlign.end,
+                      // Read out without the break marks
+                      semanticsLabel: _waiting == a
+                          ? null
+                          : keys[a]?.display(HotkeyWords.of(l10n), platform: defaultTargetPlatform),
+                      style: NeoText.body.copyWith(
+                        color: taken.contains(a) || _invalid == a ? c.red : c.ink2,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
                   ),
                 ),
-              ),
-        ].map((row) => widget.target?.mark(row) ?? row).toList(),
+          ].map((row) => widget.target?.mark(row) ?? row).toList(),
+        ),
       ),
     );
   }

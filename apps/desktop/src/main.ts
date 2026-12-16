@@ -987,6 +987,7 @@ function startFaxService(): void {
 		offline: (id) => hosts.get(id)?.offline ?? true,
 		showSystem: showSystemAt,
 		openSettings: () => openSetup('settings'),
+		addSystem: () => openSetup('add'),
 		icon: () => icon(64),
 		info: (ev, detail) => diagnostics.info(ev, detail),
 		warn: (ev, detail) => diagnostics.warn(ev, detail),
@@ -1590,14 +1591,16 @@ function updateTray(): void {
 	const template: MenuItemConstructorOptions[] = [
 		{ label: statusLine, enabled: false },
 		// Printouts that wait: one click to the Fax tab, where Open and Discard are
-		...(printoutsHeld > 0 && settings.activeSystemId
+		// With no phone system left, the row leads to adding one: the printouts go out from there
+		...(printoutsHeld > 0
 			? [
 					{
 						label:
 							printoutsHeld === 1
 								? tr('desktop.fax_printouts_waiting_one')
 								: tr('desktop.fax_printouts_waiting_other', { count: printoutsHeld }),
-						click: () => showSystemAt(settings.activeSystemId, '/phone/fax')
+						click: () =>
+							settings.activeSystemId ? showSystemAt(settings.activeSystemId, '/phone/fax') : openSetup('add')
 					}
 				]
 			: []),

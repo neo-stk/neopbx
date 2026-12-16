@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -32,6 +33,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/incoming"
 	"github.com/neodeskapp/neopbx/neopbx-server/lines"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater"
@@ -113,6 +115,9 @@ const (
 	// AttentionRTPTooSmall: the audio ports carry fewer calls at once than
 	// the trunks' and bridges' call limits add up to (decision P96).
 	AttentionRTPTooSmall = "rtp_too_small"
+	// AttentionMusicUnreadable: Asterisk cannot read the default music on
+	// hold, so callers on hold and in queues hear nothing (#1885).
+	AttentionMusicUnreadable = "music_unreadable"
 	// AttentionEmailsUnconfirmed and AttentionEmailsDuplicate: addresses
 	// that link no provider's person (emails.go).
 	AttentionEmailsUnconfirmed = "emails_unconfirmed"
@@ -336,6 +341,9 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			routeutil.Internal(w, r, "home audio port range", err)
 			return
 		} else if ok {
+			attention = append(attention, item)
+		}
+		if item, ok := h.musicAttention(); ok {
 			attention = append(attention, item)
 		}
 		if item, ok := h.diskAttention(ctx); ok {
@@ -688,7 +696,8 @@ func kindRank(kind string) int {
 	switch kind {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
-	case AttentionLinesDown, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort, AttentionRTPTooSmall, AttentionPhoneLoginPending:
+	case AttentionLinesDown, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort,
+		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionPhoneLoginPending:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
@@ -850,6 +859,31 @@ func (h *homeHandlers) rtpAttention(ctx context.Context) (AttentionItem, bool, e
 			"end":   strconv.Itoa(cfg.RTPPortEnd),
 		},
 	}, true, nil
+}
+
+// musicAttention names the default music on hold when Asterisk cannot
+// read it through the media folder's group: a folder or file of another
+// group or mode that the start could not put right (#1885). Its path is
+// relative to the media folder.
+func (h *homeHandlers) musicAttention() (AttentionItem, bool) {
+	if h.d.Media == nil {
+		return AttentionItem{}, false
+	}
+	path, err := h.d.Media.MusicProblem()
+	if err != nil {
+		logging.Logf("media", "WARN: check the music on hold: %v", err)
+		return AttentionItem{}, false
+	}
+	if path == "" {
+		return AttentionItem{}, false
+	}
+	if rel, err := filepath.Rel(h.d.Media.Dir(), path); err == nil && !strings.HasPrefix(rel, "..") {
+		path = rel
+	}
+	return AttentionItem{
+		Kind: AttentionMusicUnreadable, Severity: SeverityWarning, Count: 1,
+		Href: "/admin/incoming-calls/announcements", Details: map[string]string{"path": path},
+	}, true
 }
 
 // rtpSizeAttention names an audio port range that carries fewer calls at

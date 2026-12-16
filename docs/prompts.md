@@ -202,6 +202,14 @@ path, so both must see the folder under the same path: the Docker install mounts
 Asterisk container read-only. The folder has mode 2750 and Asterisk's group; files are 0640, so
 Asterisk reads them through its group and the server writes them (#136, docs/install.md).
 
+At every start the server gives every folder and file in the media folder that it owns the
+folder's group, folders mode 2750 and files 0640. A pack unpacked by a server before #359 kept a
+folder with the server's own group and mode 750, which Asterisk could not list, so callers on
+hold heard nothing; the next start puts that right. When it put the music on hold right, Asterisk
+loads its music again once the server is connected, unless Asterisk started after it. A folder or
+file of the music that Asterisk still cannot read, such as one another user owns, shows on the
+home page as **Callers on hold hear no music**, with its path; give it the server as owner (#1885).
+
 ```
 <media>/sounds/<name>-<version>/   installed packs; the dots of an id are folders:
                                    sounds/say/number/21.ulaw

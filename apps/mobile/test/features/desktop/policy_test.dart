@@ -13,6 +13,7 @@ import 'package:neopbx/app/router.dart';
 import 'package:neopbx/core/api/server_address.dart';
 import 'package:neopbx/core/platform/desktop_links.dart';
 import 'package:neopbx/core/storage/stores.dart';
+import 'package:neopbx/features/desktop/desktop_diagnostics.dart';
 import 'package:neopbx/features/desktop/desktop_integration.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
 import 'package:neopbx/features/desktop/policy.dart';
@@ -113,12 +114,14 @@ void main() {
     ProviderContainer start(
       String? policy, {
       String? startServer,
+      String? machineServer,
       DesktopIntegration? integration,
       GlobalShortcuts? shortcuts,
     }) {
       final c = ProviderContainer(
         overrides: [
           desktopLinksProvider.overrideWithValue(_Links(const Stream.empty(), server: startServer)),
+          machineServerProvider.overrideWith((ref) async => (server: machineServer, refused: false)),
           if (shortcuts != null) globalShortcutsProvider.overrideWithValue(shortcuts),
           preferencesProvider.overrideWithValue(prefs),
           secretStoreProvider.overrideWithValue(MemorySecretStore()),
@@ -202,6 +205,84 @@ void main() {
       ));
       final none = start(null);
       expect(await none.read(presetServerProvider.future), isNull);
+    });
+
+    test('Windows: the MSI\'s server is the administrator\'s, after the file\'s and before --server=', () async {
+      const msi = 'https://pbx.fernhill.example';
+      final fileWins = start('{"server": "https://pbx.example.com"}', machineServer: msi);
+      expect(await fileWins.read(presetServerProvider.future), (
+        server: 'https://pbx.example.com',
+        source: PresetSource.policy,
+      ));
+      final msiOnly = start(null, machineServer: msi, startServer: 'https://cli.example.com');
+      expect(await msiOnly.read(presetServerProvider.future), (server: msi, source: PresetSource.policy));
+    });
+
+    test('the MSI\'s server reaches the sign-in preset through the app\'s own lookup, on Windows only', () async {
+      final asked = <String>[];
+      for (final platform in [TargetPlatform.windows, TargetPlatform.linux, TargetPlatform.macOS]) {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final c = ProviderContainer(
+          overrides: [
+            desktopLinksProvider.overrideWithValue(_Links(const Stream.empty())),
+            policyReaderProvider.overrideWithValue(() async => PolicyFile.none),
+            machineServerRunnerProvider.overrideWithValue((exe, args) async {
+              asked.add('${platform.name} ${exe.split(r'\').last}');
+              return (exitCode: 0, stdout: '    Server    REG_SZ    https://pbx.fernhill.example\r\n');
+            }),
+            preferencesProvider.overrideWithValue(prefs),
+            secretStoreProvider.overrideWithValue(MemorySecretStore()),
+          ],
+        );
+        addTearDown(c.dispose);
+        final preset = await c.read(presetServerProvider.future);
+        expect(
+          preset,
+          platform == TargetPlatform.windows
+              ? (server: 'https://pbx.fernhill.example', source: PresetSource.policy)
+              : null,
+          reason: platform.name,
+        );
+      }
+      expect(asked, ['windows reg.exe'], reason: 'the registry is asked on Windows only');
+    });
+
+    test('Windows: the MSI\'s value read from the 64-bit registry by reg.exe\'s full path, as the sign-in reads an address', () async {
+      final asked = <List<String>>[];
+      Future<MachineServer> read(int code, String out) => readMachineServer(
+        run: (exe, args) async {
+          asked.add([exe, ...args]);
+          return (exitCode: code, stdout: out);
+        },
+      );
+      const answer =
+          '\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\NeoPBX\r\n    Server    REG_SZ    https://pbx.fernhill.example\r\n\r\n';
+      expect(await read(0, answer), (server: 'https://pbx.fernhill.example', refused: false));
+      // Never by its bare name: Windows would look in the working folder first
+      expect(asked.single, [regExe(), 'query', r'HKLM\SOFTWARE\NeoPBX', '/v', 'Server', '/reg:64']);
+      expect(regExe(environment: const {'SystemRoot': r'C:\Windows'}), r'C:\Windows\System32\reg.exe');
+      expect(regExe(environment: const {}), r'C:\Windows\System32\reg.exe');
+      // What the sign-in refuses is refused here, and said in the diagnostics
+      for (final bad in [
+        'http://pbx.fernhill.example',
+        'https://user:pw@pbx.fernhill.example',
+        'https://pbx.fernhill.example/?q=1',
+      ]) {
+        expect(await read(0, answer.replaceFirst('https://pbx.fernhill.example', bad)), (
+          server: null,
+          refused: true,
+        ), reason: bad);
+      }
+      expect(machineServerDiagnosticLine((server: null, refused: true)), 'MSI server: refused, not an https address');
+      expect(machineServerDiagnosticLine((server: 'https://pbx.fernhill.example', refused: false)), 'MSI server: set');
+      // reg.exe failing says nothing, also when it printed something
+      expect(await read(1, answer), (server: null, refused: false), reason: 'a failed query is no value');
+      expect(await read(0, '    Server    REG_SZ    \r\n'), (server: null, refused: false));
+      expect(await readMachineServer(run: (_, _) async => throw const ProcessException('reg', [])), (
+        server: null,
+        refused: false,
+      ));
     });
 
     test(

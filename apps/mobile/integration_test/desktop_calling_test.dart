@@ -36,6 +36,7 @@ import 'package:neopbx/features/calls/call_sheets.dart';
 import 'package:neopbx/features/calls/call_state.dart';
 import 'package:neopbx/features/desktop/call_notifications.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
+import 'package:neopbx/features/desktop/strip/strip_state.dart';
 
 const _serverUrl = String.fromEnvironment('NEOPBX_TEST_URL');
 const _password = String.fromEnvironment('NEOPBX_TEST_PASSWORD');
@@ -292,6 +293,39 @@ void main() {
     await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
     inFront = true;
     await pumpWhileWaiting(tester, bus.close());
+
+    // 8d. In the tray: a ringing call brings up the small incoming-call window (#1483), 360 by 104, over
+    // other programs; Answer in it answers, and the app is back with the call. A hidden window draws no
+    // frames, so everything while it is hidden waits in real time (runAsync), never on pump.
+    final window = container.read(desktopWindowProvider);
+    await pumpWhileWaiting(tester, window.hide());
+    inFront = false;
+    var frame = '';
+    await tester.runAsync(() async {
+      await control.post('/step/call-from-b', const <String, Object?>{'target': '200'});
+      final end = DateTime.now().add(const Duration(seconds: 30));
+      while (DateTime.now().isBefore(end)) {
+        frame = '${(await Process.run('xwininfo', ['-name', 'NeoPBX'])).stdout}';
+        if (container.read(stripProvider).popup && frame.contains('Width: 360') && frame.contains('Height: 104')) {
+          return;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+    });
+    expect(container.read(stripProvider).popup, isTrue, reason: 'no incoming-call window for the call in the tray');
+    expect(frame, allOf(contains('Width: 360'), contains('Height: 104')), reason: frame);
+    await waitForFinder(tester, find.text('Answer'));
+    await shot('desktop-call-window');
+    await tester.tap(find.text('Answer'));
+    await waitUntil(tester, () => callService.current?.phase == CallPhase.active, label: 'answered in the call window');
+    await pumpWhileWaiting(tester, control.post('/step/wait-b-answered'));
+    await waitUntil(tester, () => !container.read(stripProvider).popup, label: 'the call window gave way');
+    expect(await pumpWhileWaiting(tester, window.visible()), isTrue, reason: 'the app is back with the call');
+    expect(container.read(stripProvider).section, StripSection.call);
+    callService.hangUp();
+    await waitUntil(tester, () => callService.current == null, label: 'call window call ended');
+    await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
+    inFront = true;
 
     // 9. On a computer an emergency number goes through the phone system, as
     // in the web caller (#1098), and no phone dialer is offered. The
