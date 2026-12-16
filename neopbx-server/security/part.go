@@ -66,17 +66,29 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 	if a, err := netip.ParseAddr(m.Asterisk.System.HTTP.Address); err == nil {
 		own = append(own, a.Unmap())
 	}
+	// The host's interface addresses (a private address behind NAT,
+	// docker0, link-local IPv6)
+	host, _ := hostAddrs()
 	// Never blocked, with or without the firewall: the trunks' networks,
-	// and the addresses phones and trunks were registered from or looked
-	// up to in the last day (decision P154a)
+	// the addresses phones and trunks were registered from or looked up
+	// to in the last day, and the server's own addresses, its external one
+	// and the host's included, each permitted after the denies of a
+	// network that holds it (decisions P154a, P154c)
 	extra := append(trunkNetworks(m.Asterisk.Trunks), p.S.sipBlocker.Load().Exceptions()...)
+	self := append(slices.Clone(own), host...)
+	if a, err := netip.ParseAddr(m.Asterisk.System.ExternalAddress); err == nil {
+		self = append(self, a)
+	}
+	for _, a := range self {
+		if a = a.Unmap().WithZone(""); a.IsValid() && !a.IsUnspecified() {
+			extra = append(extra, netip.PrefixFrom(a, a.BitLen()))
+		}
+	}
 	deny, permit, left := p.S.Matcher().acl(astconf.MaxACLEntries, own, extra)
 	m.Asterisk.ACL = astconf.ACL{Deny: deny, Permit: permit}
 	lastACL.Store(&aclState{deny: len(deny), permit: len(permit), left: left})
-	// The firewall's cut also keeps the host's interface addresses out
-	// (a private address behind NAT, docker0, link-local IPv6): the helper
-	// takes no network that holds one
-	host, _ := hostAddrs()
+	// The firewall's cut keeps the same addresses out: the helper takes no
+	// network that holds one
 	lastSIP.Store(sipModelOf(m.Asterisk, append(slices.Clone(own), host...)))
 	return nil
 }

@@ -593,33 +593,48 @@ func TestAsteriskListNeverBlocksPhonesAndTrunksWithoutTheFirewall(t *testing.T) 
 	}
 }
 
-// The firewall's cut keeps the host's interface addresses out of a blocked
-// network: a private address behind NAT inside a blocked 10.0.0.0/8 is
-// never dropped, and the rest of the network is (#1842).
-func TestTheHostsOwnAddressesAreCutOutBeforeTheHelperIsAsked(t *testing.T) {
+// The host's interface addresses and its external address are cut out of a
+// blocked network in both walls: a private address behind NAT inside a
+// blocked 10.0.0.0/8 is never dropped by the firewall and permitted after
+// the deny in Asterisk's list, and the rest of the network is blocked in
+// both (decisions P154a, P154c).
+func TestTheHostsOwnAddressesAreCutOutOfBothWalls(t *testing.T) {
 	was := hostAddrs
 	hostAddrs = func() ([]netip.Addr, error) {
 		return []netip.Addr{netip.MustParseAddr("10.10.10.86"), netip.MustParseAddr("fe80::1")}, nil
 	}
 	t.Cleanup(func() { hostAddrs = was; lastSIP.Store(nil) })
 	s := New(Options{})
-	s.matcher.Store(NewMatcher([]Rule{rule(t, ActionBlock, "10.0.0.0/8"), rule(t, ActionBlock, "fe80::/10")}))
+	s.matcher.Store(NewMatcher([]Rule{rule(t, ActionBlock, "10.0.0.0/8"), rule(t, ActionBlock, "fe80::/10"),
+		rule(t, ActionBlock, "203.0.113.0/24")}))
 	m := &pbx.Model{}
 	m.Asterisk.System.UDP = astconf.Listener{Enabled: true, Port: 5060}
+	m.Asterisk.System.ExternalAddress = "203.0.113.50"
 	if err := (Part{S: s}).Fill(t.Context(), m); err != nil {
 		t.Fatal(err)
+	}
+	acl := m.Asterisk.ACL
+	for _, d := range []string{"10.0.0.0/8", "fe80::/10", "203.0.113.0/24"} {
+		if !slices.Contains(acl.Deny, d) {
+			t.Errorf("Asterisk's list does not deny %s: %v", d, acl.Deny)
+		}
+	}
+	for _, p := range []string{"10.10.10.86/32", "fe80::1/128", "203.0.113.50/32"} {
+		if !slices.Contains(acl.Permit, p) {
+			t.Errorf("Asterisk's list does not permit the server's own %s after the denies: %v", p, acl.Permit)
+		}
 	}
 	fw := &recordingFirewall{}
 	b := &SIPBlocker{S: s, Firewall: fw}
 	if err := b.Sync(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	for _, kept := range []string{"10.10.10.86", "fe80::1"} {
+	for _, kept := range []string{"10.10.10.86", "fe80::1", "203.0.113.50"} {
 		if fw.holds(netip.MustParseAddr(kept)) {
 			t.Errorf("the set holds the host's address %s", kept)
 		}
 	}
-	for _, dropped := range []string{"10.10.10.85", "10.200.0.1", "fe80::2"} {
+	for _, dropped := range []string{"10.10.10.85", "10.200.0.1", "fe80::2", "203.0.113.51"} {
 		if !fw.holds(netip.MustParseAddr(dropped)) {
 			t.Errorf("the set does not hold blocked %s", dropped)
 		}

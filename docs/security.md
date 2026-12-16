@@ -89,7 +89,8 @@ another process (the local command below) reaches a running server within 15 sec
    included.
 
    The same addresses are permitted in Asterisk's ACL, after its denies, with or without the
-   firewall: a registered phone or a trunk is never blocked, also inside a blocked network.
+   firewall, the server's own included (its interface addresses and its external address): a
+   registered phone, a trunk or the host itself is never blocked, also inside a blocked network.
 
 ### Where the server may change the firewall
 
