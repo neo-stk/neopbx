@@ -207,24 +207,37 @@ func TestTheSetUpMovesThePrinterWhenAllowedAndOtherwiseKeepsItWorking(t *testing
 // fakePrinters is Windows' printer list and the set-up script's run, for
 // the Windows set-up without PowerShell.
 type fakePrinters struct {
-	rows    []winPrinter
-	scripts []string
-	admin   []bool
-	// apply is what a run of the set-up script does to the list
-	apply func(f *fakePrinters, script string, admin bool) error
+	rows  []winPrinter
+	steps []AdminStep
+	admin []bool
+	// apply is what a run of the administrator's step does to the list
+	apply func(f *fakePrinters, s AdminStep, admin bool) stepOutcome
+}
+
+// profileOf is the profile a Windows spool file lies in (the tests' accounts).
+func profileOf(spool string) string {
+	if i := strings.Index(strings.ToLower(spool), `\appdata\`); i > 0 {
+		return spool[:i]
+	}
+	return `C:\Users\clara`
 }
 
 func (f *fakePrinters) windows(spool, target string) Windows {
+	at := target
+	if at == "" {
+		at = spool
+	}
 	return Windows{Spool: spool, Target: target, lister: func() []winPrinter { return append([]winPrinter(nil), f.rows...) },
 		// Every printer has the descriptor of the tests' account, S-1-5-21-1
 		descriptor: func(string) (string, error) { return PrinterSDDL("S-1-5-21-1") },
-		runner: func(script string, admin bool) error {
-			f.scripts = append(f.scripts, script)
+		profile:    func(string) (string, error) { return profileOf(at), nil },
+		step: func(s AdminStep, admin bool) stepOutcome {
+			f.steps = append(f.steps, s)
 			f.admin = append(f.admin, admin)
 			if f.apply == nil {
-				return nil
+				return stepOutcome{}
 			}
-			return f.apply(f, script, admin)
+			return f.apply(f, s, admin)
 		}}
 }
 
@@ -246,22 +259,23 @@ func TestAPendingMoveFollowsAMoveMadeElsewhereAndSetsUpForTheLocalFile(t *testin
 	if w, ok := told.(Windows); !ok || w.Spool != local || w.MovePending() {
 		t.Fatalf("the spool was told %#v", told)
 	}
-	if len(f.scripts) != 0 {
-		t.Fatalf("a set-up ran: %d", len(f.scripts))
+	if len(f.steps) != 0 {
+		t.Fatalf("a set-up ran: %d", len(f.steps))
 	}
 
 	// Turned off and on with the move pending: the set-up is for the local file, and the spool follows
-	g := &fakePrinters{apply: func(f *fakePrinters, script string, _ bool) error {
+	g := &fakePrinters{apply: func(f *fakePrinters, _ AdminStep, _ bool) stepOutcome {
 		f.rows = []winPrinter{{PrinterName, local}}
-		return nil
+		return stepOutcome{}
 	}}
 	told = nil
 	c = &Control{Manage: true, Reg: reg, Setup: g.windows(old, local), OnMoved: func(s Setup) { told = s }}
 	if st := c.Apply(true, true); st.State != StateReady || st.Move {
 		t.Fatalf("set up with a move pending: %+v", st)
 	}
-	if len(g.scripts) != 1 || !strings.Contains(g.scripts[0], PSQuote(local)+" $false") || strings.Contains(g.scripts[0], PSQuote(old)) {
-		t.Fatalf("the set-up was not for the local file: %d scripts", len(g.scripts))
+	// The step works out the local file from the account's profile; the app checked it is the one it writes to
+	if len(g.steps) != 1 || g.steps[0].Action != "add" || g.steps[0].SID != reg.SID {
+		t.Fatalf("the set-up was not the account's: %+v", g.steps)
 	}
 	if w, ok := told.(Windows); !ok || w.Spool != local {
 		t.Fatalf("the spool was told %#v", told)
@@ -272,7 +286,7 @@ func TestAPendingMoveFollowsAMoveMadeElsewhereAndSetsUpForTheLocalFile(t *testin
 // elevation, and counts only when the printer is on the local file
 // afterwards.
 func TestTheMoveNeverPromptsUnaskedAndChecksThePrinterMoved(t *testing.T) {
-	old, local := `C:\p\Roaming\NeoPBX\fax-printer\spool\printout.pdf`, `C:\p\Local\NeoPBX\fax-printer\spool\printout.pdf`
+	old, local := `C:\p\AppData\Roaming\NeoPBX\fax-printer\spool\printout.pdf`, `C:\p\AppData\Local\NeoPBX\fax-printer\spool\printout.pdf`
 	reg := Registration{SID: "S-1-5-21-1", User: "clara"}
 	// The script says OK but nothing moved
 	f := &fakePrinters{rows: []winPrinter{{PrinterName, old}}}
@@ -283,9 +297,9 @@ func TestTheMoveNeverPromptsUnaskedAndChecksThePrinterMoved(t *testing.T) {
 	if len(f.admin) != 1 || f.admin[0] {
 		t.Fatalf("the account's own attempt ran elevated: %v", f.admin)
 	}
-	f.apply = func(f *fakePrinters, _ string, _ bool) error {
+	f.apply = func(f *fakePrinters, _ AdminStep, _ bool) stepOutcome {
 		f.rows = []winPrinter{{PrinterName, local}}
-		return nil
+		return stepOutcome{}
 	}
 	if err := w.Move(reg, true); err != nil || !f.admin[1] {
 		t.Fatalf("the administrator's move: %v %v", err, f.admin)

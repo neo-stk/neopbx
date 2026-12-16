@@ -1,12 +1,7 @@
 package faxprinter
 
 import (
-	"bytes"
-	"compress/gzip"
-	"encoding/base64"
 	"errors"
-	"io"
-	"math/rand/v2"
 	"strings"
 	"testing"
 )
@@ -62,6 +57,18 @@ func TestOnlyADescriptorThatLetsTheAccountAlonePrintIsReady(t *testing.T) {
 		{"the printing capability", account + "(A;;0x20008;;;S-1-15-3-1024-4044835139-2658482041-3127973164-329287231-3865880861-1938685643-461067658-1087000422)", true},
 		{"an app container", account + "(A;;SWRC;;;S-1-15-2-1-2-3)", true},
 		{"a SID that only starts the same", account + "(A;;SWRC;;;S-1-15-31)", false},
+		// P146c (4): whoever may change the access list or take the printer over could let anyone print
+		{"the users may write the access list", account + "(A;;WD;;;BU)", false},
+		{"the users may take ownership", account + "(A;;WO;;;BU)", false},
+		{"another account may write the access list", account + "(A;;RCWD;;;S-1-5-21-9)", false},
+		{"every account with generic all", account + "(A;;GA;;;WD)", false},
+		{"write the access list as a number", account + "(A;;0x40000;;;S-1-5-21-9)", false},
+		{"take ownership as a number", account + "(A;;0x80000;;;S-1-5-21-9)", false},
+		{"the users own it", "O:BUG:SYD:" + strings.TrimPrefix(account, "O:BAG:SYD:"), false},
+		{"another account owns it", "O:S-1-5-21-9G:SYD:" + strings.TrimPrefix(account, "O:BAG:SYD:"), false},
+		{"the account owns it", "O:" + sid + "G:SYD:" + strings.TrimPrefix(account, "O:BAG:SYD:"), true},
+		{"the system owns it, the administrators may change it", "O:SYG:SYD:" + strings.TrimPrefix(account, "O:BAG:SYD:") + "(A;;RCWDWO;;;S-1-5-32-544)", true},
+		{"for documents only, others may change them", account + "(A;OIIO;WDWO;;;BU)", true},
 	} {
 		if got := OnlyAccountPrints(c.sddl, sid); got != c.ok {
 			t.Errorf("%s: %v", c.name, got)
@@ -152,13 +159,13 @@ func TestWhyAPrinterIsSetUpAgainIsLoggedOnce(t *testing.T) {
 		}}
 	c.Apply(true, true)
 	c.Apply(true, true)
-	if len(lines) != 1 || !strings.Contains(lines[0], "is not only S-1-5-21-1's: O:BAG:SYD:") || len(f.scripts) != 2 {
-		t.Fatalf("logged %q after %d set-ups", lines, len(f.scripts))
+	if len(lines) != 1 || !strings.Contains(lines[0], "is not only S-1-5-21-1's: O:BAG:SYD:") || len(f.steps) != 2 {
+		t.Fatalf("logged %q after %d set-ups", lines, len(f.steps))
 	}
 	sddl, _ = PrinterSDDL("S-1-5-21-1")
 	c.Apply(true, true)
-	if len(lines) != 1 || len(f.scripts) != 2 {
-		t.Fatalf("a printer that is the account's: logged %q after %d set-ups", lines, len(f.scripts))
+	if len(lines) != 1 || len(f.steps) != 2 {
+		t.Fatalf("a printer that is the account's: logged %q after %d set-ups", lines, len(f.steps))
 	}
 }
 
@@ -236,12 +243,12 @@ func TestAPrinterOthersMayPrintToIsSetUpAgainByAnAdministrator(t *testing.T) {
 	shared, _ := PrinterSDDL("S-1-5-21-1")
 	shared += "(A;;SWRC;;;BU)"
 	sddl := shared
-	f.apply = func(f *fakePrinters, script string, admin bool) error {
+	f.apply = func(f *fakePrinters, _ AdminStep, admin bool) stepOutcome {
 		if !admin {
-			return ErrNeedsAdmin
+			return stepOutcome{Code: StepDenied}
 		}
 		sddl, _ = PrinterSDDL("S-1-5-21-1")
-		return nil
+		return stepOutcome{}
 	}
 	w := f.windows(spool, "")
 	w.descriptor = func(string) (string, error) { return sddl, nil }
@@ -259,23 +266,33 @@ func TestAPrinterOthersMayPrintToIsSetUpAgainByAnAdministrator(t *testing.T) {
 	}
 }
 
-// P146b (3): the step's failures reach the app as codes it says in the
-// person's language; Windows' own words go into the log only.
-func TestAFailedStepGivesTheAppACodeAndTheLogItsWords(t *testing.T) {
-	for out, code := range map[string]string{
-		"FAILED name_taken":                         "name_taken",
-		"FAILED profile_mismatch":                   "profile_mismatch",
-		"FAILED step The RPC server is unavailable": "step",
-		"FAILED The spooler is gone":                "step",
+// P146b (3), P146c (3): each way the step can fail has its own code, which
+// the app says in the person's words; "another printer has this name" is
+// not "wrong profile". Windows' own words go into the log only.
+func TestEachWayTheStepFailsHasItsOwnCodeAndTheLogItsWords(t *testing.T) {
+	for _, c := range []struct {
+		out   stepOutcome
+		state string
+		code  string
+	}{
+		{stepOutcome{Code: StepProfileMismatch}, StateFailed, "profile_mismatch"},
+		{stepOutcome{Code: StepNameTaken, Words: "both of the printer's names are taken"}, StateFailed, "name_taken"},
+		{stepOutcome{Code: StepFailed, Words: "The RPC server is unavailable"}, StateFailed, "step"},
+		{stepOutcome{Code: StepRefused, Words: "the queue name is not one of the printer's two names"}, StateFailed, "step"},
+		{stepOutcome{Code: 9}, StateFailed, "step"},
+		{stepOutcome{Code: StepDenied, Words: "access denied"}, StateNeedsAdmin, ""},
+		{stepOutcome{Code: stepCancelled, Words: "The operation was canceled by the user"}, StateCancelled, ""},
 	} {
-		err := readResult(out, "", 1)
-		if st := statusOf(err); st.State != StateFailed || st.Message != code {
-			t.Errorf("%q: %+v", out, st)
+		if st := statusOf(stepError(c.out)); st.State != c.state || st.Message != c.code {
+			t.Errorf("%+v: %+v", c.out, st)
 		}
 	}
+	if stepError(stepOutcome{}) != nil {
+		t.Error("a step that went well")
+	}
 	spool := `C:\Users\clara\AppData\Local\NeoPBX\fax-printer\spool\printout.pdf`
-	f := &fakePrinters{apply: func(*fakePrinters, string, bool) error {
-		return readResult("FAILED step The RPC server is unavailable", "", 1)
+	f := &fakePrinters{apply: func(*fakePrinters, AdminStep, bool) stepOutcome {
+		return stepOutcome{Code: StepFailed, Words: "The RPC server is unavailable"}
 	}}
 	var lines []string
 	c := &Control{Manage: true, Reg: Registration{SID: "S-1-5-21-1", User: "clara", Queue: PrinterName}, Setup: f.windows(spool, ""),
@@ -286,10 +303,17 @@ func TestAFailedStepGivesTheAppACodeAndTheLogItsWords(t *testing.T) {
 	if !strings.Contains(strings.Join(lines, "\n"), "the set-up step failed: The RPC server is unavailable") {
 		t.Fatalf("the log: %q", lines)
 	}
-	// The remove step too: a printer the account may not delete goes to the administrator's step, whose
+	// Through the prompt too: another printer of each name is said as such, never as the profile
+	f.apply = func(*fakePrinters, AdminStep, bool) stepOutcome {
+		return stepOutcome{Code: StepNameTaken, Words: "both of the printer's names are taken"}
+	}
+	if st := c.Apply(true, true); st.State != StateFailed || st.Message != "name_taken" {
+		t.Fatalf("both names taken: %+v", st)
+	}
+	// The remove step: a printer the account may not delete goes to the administrator's step, whose
 	// words reach the log while the app says the printer is still there
-	f = &fakePrinters{rows: []winPrinter{{PrinterName, spool}}, apply: func(*fakePrinters, string, bool) error {
-		return readResult("FAILED step The printer is in use", "", 1)
+	f = &fakePrinters{rows: []winPrinter{{PrinterName, spool}}, apply: func(*fakePrinters, AdminStep, bool) stepOutcome {
+		return stepOutcome{Code: StepFailed, Words: "The printer is in use"}
 	}}
 	w := f.windows(spool, "")
 	w.deleter = func(string, string) error { return ErrNeedsAdmin }
@@ -303,69 +327,14 @@ func TestAFailedStepGivesTheAppACodeAndTheLogItsWords(t *testing.T) {
 		t.Fatalf("the remove's log: %q", lines)
 	}
 	// A closed admin prompt: the app hears it was closed, and the log has Windows' words
-	f.apply = func(*fakePrinters, string, bool) error {
-		return readResult("CANCELLED The operation was canceled by the user", "", 1)
+	f.apply = func(*fakePrinters, AdminStep, bool) stepOutcome {
+		return stepOutcome{Code: stepCancelled, Words: "The operation was canceled by the user"}
 	}
 	lines = nil
 	if st := c.Apply(false, true); st.State != StateStuck {
 		t.Fatalf("a closed prompt: %+v", st)
 	}
-	if !errors.Is(readResult("CANCELLED The operation was canceled by the user", "", 1), ErrCancelled) {
-		t.Error("a closed prompt with Windows' words is not a closed prompt")
-	}
 	if !strings.Contains(strings.Join(lines, "\n"), "The operation was canceled by the user") {
 		t.Fatalf("the log of a closed prompt: %q", lines)
-	}
-}
-
-// The elevated steps fit on a Windows command line: the add and remove
-// scripts went past it once encoded twice. The script goes in once,
-// compressed, and comes out the same.
-func TestTheElevatedStepsFitOnACommandLine(t *testing.T) {
-	r := Registration{SID: "S-1-5-21-1326781838-1725453237-3268527573-500", User: "runneradmin", Queue: PrinterName}
-	spool := `C:\Users\runneradmin\AppData\Local\NeoPBX\fax-printer\spool\printout.pdf`
-	remove, err := windowsRemoveScript(spool, r)
-	if err != nil {
-		t.Fatal(err)
-	}
-	add, err := Windows{Spool: spool}.addScript(r)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, script := range map[string]string{"add": add, "remove": remove} {
-		outer, err := elevatedCommand(script)
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		if n := len(encodedCommand(outer)); n > maxCommandLine/2 {
-			t.Errorf("%s: the command line is %d long, with little room to grow", name, n)
-		}
-		// Inside the outer command's quoted string, as PowerShell reads it back
-		_, packed, _ := strings.Cut(outer, "FromBase64String(''")
-		packed, _, _ = strings.Cut(packed, "''")
-		raw, err := base64.StdEncoding.DecodeString(packed)
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		z, err := gzip.NewReader(bytes.NewReader(raw))
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		got, err := io.ReadAll(z)
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		if want := strings.Replace(script, "Write-Output 'OK'", "Write-Output 'OK'; exit 0", 1) + "\nexit 1"; string(got) != want {
-			t.Errorf("%s: the elevated PowerShell runs another script", name)
-		}
-	}
-	// One that would not fit is refused, not handed to Windows (random text packs no smaller)
-	rng := rand.New(rand.NewPCG(1, 2))
-	big := make([]byte, 40000)
-	for i := range big {
-		big[i] = "abcdefghijklmnopqrstuvwxyz0123456789"[rng.IntN(36)]
-	}
-	if _, err := elevatedCommand(string(big)); err == nil {
-		t.Error("a script too long for the command line was not refused")
 	}
 }

@@ -52,6 +52,9 @@ func main() {
 		os.Exit(serveCmd(os.Args[2:]))
 	case "remove":
 		os.Exit(removeCmd(os.Args[2:]))
+	case "admin-step":
+		// Windows: the administrator's step, which the program starts itself with raised rights
+		os.Exit(faxprinter.RunAdminStep(os.Args[2:]))
 	case "add":
 		os.Exit(addCmd(os.Args[2:]))
 	case "cups-setup":
