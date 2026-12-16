@@ -78,7 +78,8 @@ The tone becomes a spoken prompt once the prompt sets exist.
 
 Exceptions come before the status rules, in their order. One takes a call when its caller pattern
 matches the caller (the extension number for an internal caller, the E.164 number for an outside
-one; `anonymous`, `*`, or digits with a `*` at the start or the end), its `did` is the number the
+one; `anonymous`, `*`, or digits with a `*` at the start or the end, in any form a block takes:
+`040*` and `+4940*` are the same pattern), its `did` is the number the
 call came in on (or empty), and the time lies in its `hours` (ISO weekdays, `from` and `to` as
 `HH:MM`, in the zone of the extension's department; `to` before `from` runs past midnight).
 
