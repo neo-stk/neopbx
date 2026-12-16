@@ -293,8 +293,7 @@ When the server is down, no application is connected to ARI. `Stasis` then fails
   inbound or both). A blocked caller gets one NOTICE line in the log, without the number, and is
   refused with cause 21, as the engine refuses one. The failsafe reads the caller number Asterisk
   took for the call: the number at the start of it, up to the first byte that is neither a digit,
-  a separator nor a plus with only separators before it, at most 79 bytes, without its
-  separators. A caller without a digit is anonymous. One with digits is read into E.164 with the
+  a separator nor a plus with only separators before it, without its separators. A caller without a digit is anonymous. One with digits is read into E.164 with the
   server's number plan: with a plus, with the international or the national prefix, as dialled
   where the plan has no national prefix, and without the plus on a trunk whose provider leaves
   it out (`TrunksWithoutPlus`). A caller with digits the failsafe cannot read so is never
@@ -312,8 +311,6 @@ When the server is down, no application is connected to ARI. `Stasis` then fails
   - A number with digits the failsafe cannot read into E.164 (a short number or a help line
     without a prefix, a local number) rings, also with an `anonymous` block, where the engine
     reads it or calls it anonymous.
-  - The failsafe reads at most 79 bytes of the caller, and only the caller number Asterisk took,
-    whatever header the line's template reads the caller from.
 
   A dialplan reload while a call is in the failsafe does not move the call: the inbound failsafe
   has the same steps whatever the blocks, the plan and the trunks are, so a call in Dial goes on
