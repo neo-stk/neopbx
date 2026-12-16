@@ -138,3 +138,14 @@ func recordingFile(start, end time.Time, muted [][2]time.Time) []byte {
 	_ = binary.Write(&b, binary.LittleEndian, pcm)
 	return b.Bytes()
 }
+
+// LiveRecording reports whether a recording is still being written.
+func (f *Fake) LiveRecording(ctx context.Context, name string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.checkLocked(ctx, "get live recording"); err != nil {
+		return false, err
+	}
+	_, ok := f.recordings[name]
+	return ok, nil
+}

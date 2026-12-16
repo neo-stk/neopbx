@@ -90,6 +90,9 @@ type span struct {
 	tracks   []*trackState
 	key      string
 	stereo   bool
+	// retention is the days the rules kept the recording for when it
+	// started; a later change of the rules does not change it.
+	retention int
 }
 
 // pendingStart waits for an announcement before a span starts.
@@ -433,7 +436,8 @@ func (r *recorder) Changed(c *engine.Call) {
 		r.begin(c, reason, by, account, ruleID)
 		return
 	}
-	if r.pending != nil || r.stopped || r.objected {
+	if r.pending != nil || r.stopped || r.objected || r.busyStopping() {
+		// No new recording next to one whose stop is out or failed
 		return
 	}
 	// What the caller said in a call flow wins over the rules
@@ -533,7 +537,7 @@ func (r *recorder) startSpan(c *engine.Call) {
 		return
 	}
 	now := c.Now()
-	sp := &span{id: newID(), start: now, pauseSeg: -1, key: partyKey(c)}
+	sp := &span{id: newID(), start: now, pauseSeg: -1, key: partyKey(c), retention: r.retention()}
 	sp.segment = c.AddSpan(engine.Segment{Kind: "recording", RecordingID: sp.id, ExtensionID: r.by, StartedAt: now})
 	settings := r.svc.settings()
 	if settings.Stereo && len(parties) == 2 {
@@ -570,7 +574,7 @@ func (r *recorder) startSpan(c *engine.Call) {
 	rec := c.Record()
 	m := started{ID: sp.id, CallID: c.ID, DepartmentID: rec.DepartmentID, Direction: string(rec.Direction),
 		Emergency: rec.Emergency, TrunkID: rec.TrunkID, Reason: r.reason, RuleID: r.ruleID, StartedBy: r.by,
-		AccountID: r.account, At: now, Stereo: sp.stereo, RetentionDays: r.retention(),
+		AccountID: r.account, At: now, Stereo: sp.stereo, RetentionDays: sp.retention,
 		From: CallParty{Number: rec.From.Number, Name: rec.From.Name, ExtensionID: rec.From.ExtensionID},
 		To:   CallParty{Number: rec.To.Number, Name: rec.To.Name, ExtensionID: rec.To.ExtensionID}}
 	if rec.AnsweredBy != nil && rec.AnsweredBy.ExtensionID != "" && m.To.ExtensionID == "" {

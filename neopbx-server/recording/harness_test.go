@@ -120,6 +120,13 @@ func (h *harness) restart() {
 	h.t.Helper()
 	h.stop()
 	<-h.done
+	h.startWith(h.newService())
+}
+
+// newService makes the recording service of a restarted server, with the
+// rules the running one has.
+func (h *harness) newService() *Service {
+	h.t.Helper()
 	svc, err := New(Options{Store: h.db, MediaDir: h.media, Secret: testSecret, Now: h.clk.Now,
 		Notice: func(key, objection string) ([]string, error) { return []string{"sound:" + key}, nil },
 		Logger: slog.New(slog.NewTextHandler(testLog{h.t}, nil))})
@@ -132,6 +139,13 @@ func (h *harness) restart() {
 	svc.CheckStorage(context.Background())
 	svc.SetPort(h.ast)
 	h.ast.SetObserver(svc.Observe)
+	return svc
+}
+
+// startWith starts a new engine with svc as the recording service; the
+// engine connects to Asterisk and takes the calls over.
+func (h *harness) startWith(svc *Service) {
+	h.t.Helper()
 	h.svc = svc
 	h.cfg.Companions = svc.Companions
 	h.runEngine()

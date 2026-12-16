@@ -103,6 +103,12 @@ type adoptSnapshot struct {
 	// Comps is what the companions that go on across a restart need
 	// (CompanionTakeover), by name.
 	Comps map[string]json.RawMessage `json:"comps,omitempty"`
+	// Recording and Asked are the call's ValueRecording and
+	// ValueRecordingAsked: what the caller said about recording in a call
+	// flow, and whom a yes covers. They hold after a takeover in every
+	// state, so a "no" keeps every later recording off.
+	Recording string   `json:"recording,omitempty"`
+	Asked     []string `json:"asked,omitempty"`
 }
 
 // CompanionTakeover is an optional part of a Companion whose work goes on
@@ -255,7 +261,9 @@ func (c *Call) keepForAdoption() {
 		Flags: adoptFlags{Personal: c.personal, HandedOn: c.handedOn, HelpLine: c.helpLine, NameShown: c.nameShown,
 			CallerFor: c.callerFor, ShownNumber: c.shownNumber},
 		Limit: c.limitFor, LimitEnds: c.limitEnds, EmergFrom: c.emergencyFrom,
+		Recording: c.StringValue(ValueRecording),
 	}
+	s.Asked, _ = c.Value(ValueRecordingAsked).([]string)
 	if c.bridgeAlive {
 		s.Bridge = string(c.bridge)
 	}
@@ -733,6 +741,12 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		c.bridge, c.bridgeAlive = asterisk.BridgeID(s.Bridge), true
 	}
 	c.rec, c.segment = e.adoptRecordOf(s, legs)
+	if s.Recording != "" {
+		c.SetValue(ValueRecording, s.Recording)
+	}
+	if s.Asked != nil {
+		c.SetValue(ValueRecordingAsked, s.Asked)
+	}
 	for _, l := range legs {
 		l.call = c
 		c.legs = append(c.legs, l)

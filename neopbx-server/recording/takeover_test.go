@@ -1,10 +1,13 @@
 package recording
 
 import (
+	"context"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
 // A recording that runs at a server restart goes on in its file: the new
@@ -120,4 +123,137 @@ func TestAStoppedRecordingStaysStoppedAcrossARestart(t *testing.T) {
 		t.Errorf("recordings %+v", rows)
 	}
 	h.assertClean()
+}
+
+// When the new server's engine reaches Asterisk only after the recording
+// service's clean-up of left spans ran (Asterisk was away longer than its
+// 15 s), the clean-up leaves the recording Asterisk still writes alone:
+// the new engine takes it over and the one file covers the whole call
+// (#2016).
+func TestTheCleanUpLeavesARecordingAsteriskStillWrites(t *testing.T) {
+	h := newHarness(t, []Rule{serverRule(ModeAlways)}, func(s *Settings) { s.Stereo = false })
+	a1 := h.phone(h.ext("1", "201", "10"), "a1", fake.Behaviour{})
+	h.phone(h.ext("2", "202", "10"), "b1", fake.Behaviour{AnswerAfter: time.Second})
+	a1.Dial("202")
+	h.advance(5 * time.Second)
+	id := h.segments("c1", "recording")[0].RecordingID
+
+	h.stop()
+	<-h.done
+	svc := h.newService()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { svc.Run(ctx); close(done) }()
+	time.Sleep(100 * time.Millisecond) // the loop takes its start time
+	// The engine does not reach Asterisk for 20 s; the service's loop
+	// runs its clean-up meanwhile
+	h.clk.Set(h.clk.Now().Add(20 * time.Second))
+	for range 20 {
+		svc.Changed()
+		time.Sleep(25 * time.Millisecond)
+	}
+	cancel()
+	<-done
+	if r, err := Get(context.Background(), h.db, id); err != nil || r.State != StateRecording {
+		t.Fatalf("the clean-up took the running recording: %+v %v", r, err)
+	}
+
+	h.startWith(svc)
+	h.advance(10 * time.Second)
+	a1.HangUp()
+	h.advance(5 * time.Second)
+	rows := h.recordings()
+	if len(rows) != 1 || rows[0].State != StateReady || rows[0].DurationMS < 33000 {
+		t.Fatalf("recordings %+v, want one of the whole call", rows)
+	}
+	h.assertClean()
+}
+
+// A recording keeps the retention of the rule that started it, also when
+// the rule changes during the call and the server restarts (#2016).
+func TestARecordingKeepsItsRetentionAcrossARestart(t *testing.T) {
+	h := newHarness(t, []Rule{serverRule(ModeAlways, func(r *Rule) { r.RetentionDays = 30 })}, func(s *Settings) { s.Stereo = false })
+	a1 := h.phone(h.ext("1", "201", "10"), "a1", fake.Behaviour{})
+	h.phone(h.ext("2", "202", "10"), "b1", fake.Behaviour{AnswerAfter: time.Second})
+	a1.Dial("202")
+	h.advance(5 * time.Second)
+	rules := []Rule{serverRule(ModeAlways, func(r *Rule) { r.RetentionDays = 90 })}
+	h.svc.rulesV.Store(&rules)
+	// The end of a hold makes the recorder look at the rules again, and
+	// the next hold saves the call
+	for range 2 {
+		if err := h.eng.Hold(t.Context(), "c1", "1"); err != nil {
+			t.Fatal(err)
+		}
+		h.advance(time.Second)
+		if err := h.eng.Resume(t.Context(), "c1", "1"); err != nil {
+			t.Fatal(err)
+		}
+		h.advance(time.Second)
+	}
+
+	h.restart()
+	h.advance(5 * time.Second)
+	a1.HangUp()
+	h.advance(5 * time.Second)
+	rows := h.recordings()
+	if len(rows) != 1 || rows[0].State != StateReady || rows[0].KeepUntil == nil {
+		t.Fatalf("recordings %+v", rows)
+	}
+	if days := rows[0].KeepUntil.Time.Sub(rows[0].StartedAt.Time).Hours() / 24; days != 30 {
+		t.Errorf("kept for %v days, want the 30 of the rule that started it", days)
+	}
+	h.assertClean()
+}
+
+// A caller's no to recording holds across a restart, whether the call
+// rang or talked at the restart: a rule that records always does not
+// record it, and nobody can start it on demand (#2016).
+func TestACallersNoHoldsAcrossARestart(t *testing.T) {
+	for _, state := range []string{"ringing", "talking"} {
+		t.Run(state, func(t *testing.T) {
+			h := newHarness(t, []Rule{serverRule(ModeAlways)}, func(s *Settings) { s.Stereo = false })
+			a1 := h.phone(h.ext("1", "201", "10"), "a1", fake.Behaviour{})
+			answer := 20 * time.Second
+			if state == "talking" {
+				answer = 2 * time.Second
+			}
+			h.phone(h.ext("2", "202", "10"), "b1", fake.Behaviour{AnswerAfter: answer})
+			a1.Dial("202")
+			h.settle()
+			if err := h.eng.WithCall(t.Context(), "c1", func(c *engine.Call) error {
+				c.SetValue(engine.ValueRecording, "no")
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			// The no is in the call's snapshot at once
+			app, _ := h.ast.Application(t.Context())
+			kept := false
+			for _, id := range app.Channels {
+				if v, _ := h.ast.Variable(t.Context(), id, engine.AdoptVar); strings.Contains(v, `"recording":"no"`) {
+					kept = true
+				}
+			}
+			if !kept {
+				t.Fatal("the caller's no is not in the call's snapshot")
+			}
+			h.advance(5 * time.Second)
+
+			h.restart()
+			h.advance(20 * time.Second)
+			if !a1.TalksTo(h.ast.Phone(engine.EndpointPrefix + "b1")) {
+				t.Fatalf("the call does not talk after the restart: %v", h.ast.Leftovers())
+			}
+			if _, err := h.svc.Control(t.Context(), h.eng.WithCall, "c1", ActionStart, "2", 0); err != ErrNotAllowed {
+				t.Errorf("a start on demand answered %v, want not allowed", err)
+			}
+			if h.ast.Did("record npr-") || len(h.recordings()) != 0 {
+				t.Errorf("the call was recorded although the caller said no: %v", h.recordings())
+			}
+			a1.HangUp()
+			h.advance(5 * time.Second)
+			h.assertClean()
+		})
+	}
 }

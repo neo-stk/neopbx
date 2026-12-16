@@ -1,7 +1,9 @@
 package recording
 
 import (
+	"context"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -34,11 +36,8 @@ type takeoverState struct {
 	// Stopping are the recordings whose stop is out or failed: the new
 	// server asks again, as for a stuck one.
 	Stopping []string `json:"stopping,omitempty"`
-	// Consent and Asked are the call's engine.ValueRecording and
-	// engine.ValueRecordingAsked: a caller's answer in a call flow and
-	// whom it covers.
-	Consent string   `json:"consent,omitempty"`
-	Asked   []string `json:"asked,omitempty"`
+	// Restart: new parties wait for the old recording's stop.
+	Restart bool `json:"restart,omitempty"`
 }
 
 type heldState struct {
@@ -91,10 +90,8 @@ func (r *recorder) TakeoverSnapshot(c *engine.Call) (json.RawMessage, bool) {
 	if r.restart != nil {
 		// New parties wait for the old recording's stop: the new server
 		// decides about them as at an answer
-		s.AutoTried, s.FlowTried = false, false
+		s.AutoTried, s.FlowTried, s.Restart = false, false, true
 	}
-	s.Consent = c.StringValue(engine.ValueRecording)
-	s.Asked, _ = c.Value(engine.ValueRecordingAsked).([]string)
 	if h := r.held; h != nil {
 		s.Held = &heldState{Reason: h.reason, By: h.by, RuleID: h.ruleID, Account: h.account}
 	}
@@ -104,7 +101,7 @@ func (r *recorder) TakeoverSnapshot(c *engine.Call) (json.RawMessage, bool) {
 	s.Stopping = append(s.Stopping, r.stuck...)
 	if sp := r.span; sp != nil {
 		ts := &takeoverSpan{ID: sp.id, Segment: sp.segment, PauseSeg: sp.pauseSeg, Paused: sp.paused, PausedAt: sp.pausedAt,
-			Start: sp.start, Key: sp.key, Stereo: sp.stereo, Retention: r.retention()}
+			Start: sp.start, Key: sp.key, Stereo: sp.stereo, Retention: sp.retention}
 		for _, t := range sp.tracks {
 			tt := takeoverTrack{Name: t.name, Snoop: string(t.snoop), Started: t.started, Asked: t.asked, Done: t.done, Part: t.part}
 			if t.leg != nil {
@@ -138,13 +135,11 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 	if h := s.Held; h != nil {
 		r.held = &heldStart{reason: h.Reason, by: h.By, ruleID: h.RuleID, account: h.Account}
 	}
-	if s.Consent != "" {
-		c.SetValue(engine.ValueRecording, s.Consent)
+	// A stop that was out at the restart is asked again; new parties
+	// that waited for it are decided about once it is answered
+	if s.Restart {
+		r.restart = &restartAfterStop{}
 	}
-	if s.Asked != nil {
-		c.SetValue(engine.ValueRecordingAsked, s.Asked)
-	}
-	// A stop that was out at the restart is asked again
 	if len(s.Stopping) > 0 {
 		if r.stopping == nil {
 			r.stopping, r.tries = map[string]bool{}, map[string]int{}
@@ -156,8 +151,12 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 		return
 	}
 	ts := s.Span
+	if !r.svc.spanOfCall(ts, c.ID) {
+		c.Logger().Warn("the recording in the call's snapshot is not the call's; it is not taken over")
+		return
+	}
 	sp := &span{id: ts.ID, segment: ts.Segment, pauseSeg: ts.PauseSeg, paused: ts.Paused, pausedAt: ts.PausedAt,
-		start: ts.Start, key: ts.Key, stereo: ts.Stereo}
+		start: ts.Start, key: ts.Key, stereo: ts.Stereo, retention: ts.Retention}
 	parties := c.Parties()
 	for _, tt := range ts.Tracks {
 		t := &trackState{name: tt.Name, snoop: asterisk.ChannelID(tt.Snoop), started: tt.Started, asked: tt.Asked, done: tt.Done, part: tt.Part}
@@ -204,14 +203,51 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 		}
 	}
 	r.span = sp
-	m := started{ID: sp.id, CallID: c.ID, At: sp.start, Stereo: sp.stereo, RetentionDays: ts.Retention, saved: true}
+	m := adopted{started: started{ID: sp.id, CallID: c.ID, At: sp.start, Stereo: sp.stereo, RetentionDays: ts.Retention, saved: true}}
 	for _, t := range sp.tracks {
 		m.Tracks = append(m.Tracks, t.name)
+		if t.done {
+			m.done = append(m.done, t.name)
+		}
+		for _, p := range t.earlier {
+			m.done = append(m.done, p.name)
+		}
 	}
-	r.svc.enqueue(adopted{m})
+	r.svc.enqueue(m)
 	c.Logger().Info("took over the call's running recording", "recording", sp.id, "tracks", len(sp.tracks))
 }
 
 // adopted is the message of a span a former server started and this one
-// took over: the row is there, the service waits for its end.
-type adopted struct{ started }
+// took over: the row is there, the service waits for its end. done are
+// its tracks that finished before the restart.
+type adopted struct {
+	started
+	done []string
+}
+
+// spanOfCall checks a span from a snapshot before the recorder takes it
+// over: its id and names are the server's own, and its row is the call's.
+func (s *Service) spanOfCall(ts *takeoverSpan, callID string) bool {
+	if len(ts.ID) != 16 || strings.Trim(ts.ID, "0123456789abcdef") != "" {
+		return false
+	}
+	own := NamePrefix + ts.ID + "-"
+	for _, t := range ts.Tracks {
+		if !strings.HasPrefix(t.Name, own) || (t.Snoop != "" && !strings.HasPrefix(t.Snoop, own)) {
+			return false
+		}
+		for _, p := range t.Pieces {
+			if !strings.HasPrefix(p.Name, own) {
+				return false
+			}
+		}
+	}
+	if s.o.Store == nil {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), rowWriteTimeout)
+	defer cancel()
+	var call string
+	err := s.o.Store.QueryRow(ctx, `SELECT call_id FROM recordings WHERE id = ?`, ts.ID).Scan(&call)
+	return err == nil && call == callID
+}
