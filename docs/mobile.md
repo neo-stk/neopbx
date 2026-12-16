@@ -1334,6 +1334,88 @@ Who else can use the install key and the session on the same computer:
   `org.mpris.MediaPlayer2.neopbx`, which GNOME and KDE send the media keys to. The player shows
   "NeoPBX" and never the caller, since it can show on the lock screen. Linux and macOS have no
   microphone button of their own; headsets that send the HID telephony page only are not read.
+- **Updates** (`DesktopUpdater`, `updatesProvider`, `lib/features/desktop/updates/`): a minute
+  after the start and every six hours the app looks for the newest `desktop-vX.Y.Z` release on
+  GitHub newer than itself, checks its `manifest.json` against the ed25519 release key (the
+  server's, copied into `release_key.dart`), and downloads the package for its system and kind.
+  It reads the release list a page of 100 at a time, newest first, up to the page with the newest
+  desktop release (at most 10 pages), so server releases after it do not hide it. The channel is
+  the signed manifest's `prerelease`: on the stable channel a release whose manifest says
+  pre-release is refused, whatever GitHub's unsigned flag says, and a manifest without it is
+  refused on both. The list is read entry by entry: an entry the app cannot use is left out, the
+  others stay. Package names are the package scripts' own (`-windows-x64.exe`/`.msi`,
+  `-macos-universal.dmg`, `-linux-amd64.deb`, `-linux-x86_64.rpm` and `.AppImage`), the
+  architecture read as x64 for x64, x86_64 and amd64, arm64 for arm64 and aarch64, and the
+  universal disk image for both on macOS. It looks again while a release waits: one withdrawn or
+  replaced meanwhile goes, with its files. An administrator's policy file switches updates off
+  (`"updates": false`) or fixes the channel (`"update_channel": "stable"` or `"prerelease"`);
+  nothing a phone system says reaches either.
+  The update installs when the person quits from the tray or presses "Install version …" in
+  Settings, through the same checks as Quit (P155): never while a call runs or a fax is being
+  handed to the phone system, and with Quit's question when printouts wait in the fax printer,
+  which stays paused until the install has started. One install at a time. A call or a fax that
+  starts while the package is handed over cancels the update for now (P155a (3)): the app tells
+  the install step to give up, the fax printer goes on, nothing quits, and the update waits for
+  the next time. The install quits the app itself, so the tray's Quit does not quit twice. An
+  install that does not start (someone else has NeoPBX open, the system's prompt was declined, the
+  step failed) says so once: in Settings when it was asked there, at the next start when Quit asked
+  it, in which case Quit quits without asking about printouts again. That version is offered again
+  at the next check.
+
+  How each package installs. On Windows the steps are the fax printer program's own
+  (`neopbx-fax-printer update helper|raised|finish|wait`), not scripts:
+  - Windows installer (exe, for one person): the app copies the fax printer program beside the
+    package and starts its `update helper`, which waits with no time limit until the app has ended
+    or cancelled, then until every fax printer program of the install folder has ended, runs the
+    installer silently and starts the app again, in the tray when it was there, so calls ring
+    again. When a fax printer program does not end, nothing is installed and the app comes back.
+    A failure is left in `%LOCALAPPDATA%\NeoPBX\update-result` for the next start.
+  - MSI (for the whole computer): not updated from a person's account. Without administrator
+    rights Settings says that the version is out and that an administrator of this computer
+    installs it, and nothing is downloaded. For an administrator the helper, from the install
+    folder, asks for the system's prompt once and runs `update raised` from there. The raised step
+    makes its own folder inside the install folder (`updates\<a new name>`, which only
+    administrators can make there), with a descriptor that lets only administrators and the system
+    read and write, reads its owner and every entry back, and refuses a link or junction anywhere on
+    the way. It copies the signed list there first and checks it against the release key the
+    program carries, then only the package the list names, no larger than its signed size, and
+    checks that; only then may the accounts read the folder (the account's waiting step runs from
+    there). It refuses while NeoPBX or its fax printer runs in another person's session
+    ("Someone else on this computer has NeoPBX open."). It then hands over to a copy of itself in
+    that folder (`update finish`), which waits for the app and its fax printer programs, checks
+    again that nobody opened NeoPBX meanwhile and that the copy is still the checked one, and runs
+    Windows' own msiexec on it. The account's `update wait`, also from that folder, starts the app
+    again once the install is done, never while the old app still runs. An upgrade keeps the
+    server an administrator preset (#1838). A finished update's folder stays until the next
+    update; uninstalling removes them all (`update clean`, run by the MSI as the system).
+  - AppImage: a new file beside the old one, moved over it, started by a small shell once the old
+    app has ended, in the tray when it was there. An AppImage in a folder the account cannot change
+    (put in /opt by root) is not offered: Settings says to move it.
+  - Disk image, deb, rpm: installed for the whole computer, with no raised step of the app's
+    (P155a (5)): Settings only says that the version is out and who installs it; nothing is
+    downloaded and no installer is offered.
+
+  It fetches only over https from GitHub's hosts (`updateHosts`), each redirect checked by hand,
+  through the system's proxy for https (Windows' Internet settings, macOS' `scutil --proxy`, else
+  the environment's; a proxy script is not followed). The release list is asked with the ETag of
+  its last answer, and the checks are spread (the first one to 30 minutes after the start, then
+  every five and a half to six and a half hours) so the computers behind one address stay under
+  GitHub's limit. The release list, manifest and signature, and the bodies of redirects and
+  errors, are read with small caps and a deadline; the package is streamed into a new file in a
+  folder made for it that only the account may use, never more than its signed size and within 20
+  minutes, its SHA-256 counted as it comes and compared whole; a part that does not match is
+  deleted. Right before the package starts, the app checks the file once more (a plain file of its
+  size and SHA-256). A check that fails is logged (`update`, `check_failed`) and said in Settings,
+  a signature that does not check with its own sentence. Versions follow SemVer order. An
+  AppImage's new file starts from a small shell that waits until the app it replaces has ended,
+  so the new one does not hand its start to the old one still running.
+
+  The updater is off, decided at the start, without a valid release key (one that is missing,
+  malformed, all zero or of small order), without the build's own version
+  (`--dart-define=NEOPBX_VERSION=X.Y.Z`), or for a build not installed from a package
+  (`package-kind` next to the program: exe, msi, dmg, deb, rpm; or an AppImage). The package
+  scripts write the marker and build with the version; nothing is offered until a signed desktop
+  release with its manifest exists (#1519). The diagnostics say why it is off.
 - **Do not disturb**: while the computer's do not disturb or Focus is on, a call rings silently
   and still shows (`SystemDoNotDisturb`, `MobileCallService.mayRing`). Windows: notifications or
   their sounds off. macOS: an active Focus, readable only with Full Disk Access, else taken as

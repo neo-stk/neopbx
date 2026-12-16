@@ -11,6 +11,7 @@
 
 import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
+import { NamedLine } from './departments.ts';
 import { DID, DIDPage } from './schedules.ts';
 import { pageOf } from './users.ts';
 
@@ -18,6 +19,10 @@ const Time = v.string();
 
 export const OUTBOUND_CALLS = ['all', 'national', 'internal'] as const;
 export type OutboundCalls = (typeof OUTBOUND_CALLS)[number];
+
+/** Whether outside calls show the extension's number: its department's default, or its own (#1873) */
+export const SHOW_NUMBER = ['department', 'always', 'never'] as const;
+export type ShowNumber = (typeof SHOW_NUMBER)[number];
 
 export const Extension = v.object({
 	id: v.string(),
@@ -33,11 +38,14 @@ export const Extension = v.object({
 	outbound_caller_id: v.string(),
 	emergency_caller_id: v.string(),
 	outbound_calls: v.picklist(OUTBOUND_CALLS),
+	show_number: v.picklist(SHOW_NUMBER),
 	/** 0 for the server's default */
 	ring_seconds: v.number(),
 	devices: v.number(),
 	created_at: Time,
-	updated_at: Time
+	updated_at: Time,
+	/** Only on one extension's answer: the lines a hidden call of it never uses, as their provider cannot hide a number */
+	lines_that_cannot_hide: v.optional(v.array(NamedLine))
 });
 export type Extension = v.InferOutput<typeof Extension>;
 
@@ -186,6 +194,7 @@ export interface ExtensionFields {
 	outbound_caller_id?: string;
 	emergency_caller_id?: string;
 	outbound_calls?: OutboundCalls;
+	show_number?: ShowNumber;
 	ring_seconds?: number;
 }
 

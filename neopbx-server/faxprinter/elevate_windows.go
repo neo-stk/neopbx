@@ -156,6 +156,13 @@ func RunAdminStep(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return StepRefused
 	}
+	if err := askerMayAct(startedBy(), s.SID); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		if report != "" {
+			sayWords(report, err.Error())
+		}
+		return StepRefused
+	}
 	o := runAdminStep(newSpooler(), newStepAccount(), s)
 	if o.Words != "" {
 		fmt.Fprintln(os.Stderr, o.Words)
@@ -185,4 +192,65 @@ func sayWords(pipe, words string) {
 	}
 	var n uint32
 	_ = windows.WriteFile(h, []byte(words), &n, nil)
+}
+
+// startedBy reads the account and the rights of the process that started
+// this one. The asking program waits for the step, so it is still there; a
+// process that took its number after it ended is told apart by its start.
+func startedBy() asker {
+	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return asker{}
+	}
+	defer windows.CloseHandle(snap)
+	me := windows.GetCurrentProcessId()
+	var entry windows.ProcessEntry32
+	entry.Size = uint32(unsafe.Sizeof(entry))
+	parent := uint32(0)
+	for err = windows.Process32First(snap, &entry); err == nil; err = windows.Process32Next(snap, &entry) {
+		if entry.ProcessID == me {
+			parent = entry.ParentProcessID
+			break
+		}
+	}
+	if parent == 0 {
+		return asker{}
+	}
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, parent)
+	if err != nil {
+		return asker{}
+	}
+	defer windows.CloseHandle(h)
+	// The process now under that number, compared by its start with this one's: what opened is what is read
+	parentStart, selfStart := startOf(h), startOf(windows.CurrentProcess())
+	var token windows.Token
+	if windows.OpenProcessToken(h, windows.TOKEN_QUERY, &token) != nil {
+		return asker{}
+	}
+	defer token.Close()
+	user, err := token.GetTokenUser()
+	if err != nil {
+		return asker{}
+	}
+	admin := false
+	if groups, err := token.GetTokenGroups(); err == nil {
+		for _, g := range groups.AllGroups() {
+			if g.Sid.String() == "S-1-5-32-544" && g.Attributes&windows.SE_GROUP_ENABLED != 0 {
+				admin = true
+			}
+		}
+	}
+	return parentAsker(parentStart, selfStart, user.User.Sid.String(), admin)
+}
+
+// startOf reads a process's start: processStart, or a test's own.
+var startOf = processStart
+
+// processStart is when a process started; zero when it cannot be read.
+func processStart(h windows.Handle) time.Time {
+	var created, exited, kernel, user windows.Filetime
+	if windows.GetProcessTimes(h, &created, &exited, &kernel, &user) != nil {
+		return time.Time{}
+	}
+	return time.Unix(0, created.Nanoseconds())
 }

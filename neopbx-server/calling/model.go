@@ -62,6 +62,7 @@ var (
 	ErrTransportInvalid     = invalid("transport_invalid")
 	ErrPhoneNumberInvalid   = invalid("phone_number_invalid")
 	ErrOutboundCallsInvalid = invalid("outbound_calls_invalid")
+	ErrShowNumberInvalid    = invalid("show_number_invalid")
 	ErrTrunkNotFound        = notFound("trunk_not_found")
 	ErrTrunkNameTaken       = conflict("trunk_name_taken")
 	ErrTrunkInvalid         = invalid("trunk_invalid")
@@ -123,6 +124,7 @@ var Refusals = []error{
 	ErrTransportInvalid,
 	ErrPhoneNumberInvalid,
 	ErrOutboundCallsInvalid,
+	ErrShowNumberInvalid,
 	ErrTrunkNotFound,
 	ErrTrunkNameTaken,
 	ErrTrunkInvalid,
@@ -157,16 +159,19 @@ type Extension struct {
 	DepartmentID int64  `json:"department_id,string"`
 	AccountID    *int64 `json:"account_id,string"`
 	// AccountName is the linked account's name, "" without one.
-	AccountName       string     `json:"account_name"`
-	Name              string     `json:"name"`
-	Enabled           bool       `json:"enabled"`
-	OutboundCallerID  string     `json:"outbound_caller_id"`
-	EmergencyCallerID string     `json:"emergency_caller_id"`
-	OutboundCalls     string     `json:"outbound_calls"`
-	RingSeconds       int        `json:"ring_seconds"`
-	Devices           int        `json:"devices"`
-	CreatedAt         httpx.Time `json:"created_at"`
-	UpdatedAt         httpx.Time `json:"updated_at"`
+	AccountName       string `json:"account_name"`
+	Name              string `json:"name"`
+	Enabled           bool   `json:"enabled"`
+	OutboundCallerID  string `json:"outbound_caller_id"`
+	EmergencyCallerID string `json:"emergency_caller_id"`
+	OutboundCalls     string `json:"outbound_calls"`
+	// ShowNumber says whether its outside calls show its number:
+	// ShowDepartment, ShowAlways or ShowNever (#1873).
+	ShowNumber  string     `json:"show_number"`
+	RingSeconds int        `json:"ring_seconds"`
+	Devices     int        `json:"devices"`
+	CreatedAt   httpx.Time `json:"created_at"`
+	UpdatedAt   httpx.Time `json:"updated_at"`
 }
 
 // The outbound call classes of an extension (call barring). Emergency
@@ -176,6 +181,29 @@ const (
 	OutboundNational = "national"
 	OutboundInternal = "internal"
 )
+
+// Whether an extension's outside calls show its number. ShowDepartment
+// takes its department's default (access.Department.HideNumber). *31#
+// and #31# decide for one call, and an emergency call always carries the
+// number.
+const (
+	ShowDepartment = "department"
+	ShowAlways     = "always"
+	ShowNever      = "never"
+)
+
+// HidesNumber says whether an extension with the setting show, in a
+// department whose default is departmentHides, hides its number on
+// outside calls.
+func HidesNumber(show string, departmentHides bool) bool {
+	switch show {
+	case ShowAlways:
+		return false
+	case ShowNever:
+		return true
+	}
+	return departmentHides
+}
 
 // Device is a row of devices, without its password.
 type Device struct {

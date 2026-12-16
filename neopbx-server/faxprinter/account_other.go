@@ -14,3 +14,8 @@ func AccountAppData(string) (roaming, local string) { return "", "" }
 
 // RoamingRedirected reports a roaming AppData outside the profile: Windows only.
 func RoamingRedirected(string) bool { return false }
+
+// MayChange reports whether the program may write and delete in a folder:
+// on Windows a program with the administrators' rights only in its own
+// account's folders (see account_windows.go).
+func MayChange(string) bool { return true }

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // A bridge is a trunk to another phone system, most often a second
@@ -134,24 +135,30 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 	c.rec.TrunkID = t.ID
 	c.rec.CallerIDReceived = ch.Caller.Number
 	caller := ch.Caller.Number
-	shown := caller
+	shown, e164 := "anonymous", ""
 	switch {
 	case caller == "" || caller == "anonymous":
-		shown = "anonymous"
-		c.rec.Anonymous = true
 	case reBridgeNumber.MatchString(caller):
 		shown = b.Prefix + caller
 	case strings.HasPrefix(caller, "+") && routing.Plan != nil:
 		// An outside caller the other side passed on: the form people
 		// here dial back through their own trunks.
-		shown = routing.Plan.Display(caller)
+		if n, ok := routing.Plan.Received(caller, numbering.FormatE164); ok {
+			shown, e164 = routing.Plan.Display(n), n
+		}
+	}
+	c.rec.Anonymous = shown == "anonymous"
+	if c.rec.Anonymous && caller != "" && caller != "anonymous" {
+		// What the other side sent is no number this server can read
+		c.hideUnreadableCaller(ch.ID)
 	}
 	c.rec.From = Party{Number: shown, Name: ch.Caller.Name, TrunkID: t.ID}
-	c.caller.Number = shown
-	c.caller.anonymous = c.rec.Anonymous
-	if strings.HasPrefix(caller, "+") {
-		c.caller.e164 = caller
+	if c.rec.Anonymous {
+		c.rec.From.Number = ""
 	}
+	c.caller.Number = c.rec.From.Number
+	c.caller.anonymous = c.rec.Anonymous
+	c.caller.e164 = e164
 	c.shownNumber = shown
 	if !c.rec.Anonymous {
 		c.Do("set caller id", func(ctx context.Context, p asterisk.Port) error {
@@ -214,7 +221,15 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 	}
 	c.rec.DepartmentID = dept
 	c.caller.countOnTrunk(dept)
-	if routing.blocked(caller, "inbound", dept) {
+	// An outside caller the other side passed on (+...) is read as a
+	// number, with anything after it dropped; an internal number of the
+	// other server is matched as it came, never read as a national number
+	// ("115" is no short number here) (#1944)
+	blocked := routing.blocked(caller, "inbound", dept)
+	if strings.HasPrefix(caller, "+") {
+		blocked = routing.callerBlocked(caller, caller, numbering.FormatE164, dept)
+	}
+	if blocked {
 		c.End(OutcomeBlocked, EndedBySystem, asterisk.CauseRejected)
 		return
 	}

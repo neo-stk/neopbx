@@ -47,6 +47,8 @@ export function problemText(p: RowProblem, t: Translate): string {
 			return t('extensions.problem_did', { number: p.entry });
 		case 'outbound_calls_unknown':
 			return t('extensions.problem_outbound', { value: p.value });
+		case 'show_number_unknown':
+			return t('extensions.problem_show_number', { value: p.value });
 	}
 }
 

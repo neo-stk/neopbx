@@ -63,12 +63,18 @@ func main() {
 		os.Exit(cupsSetupCmd(os.Args[2:]))
 	case "background":
 		os.Exit(backgroundCmd(os.Args[2:]))
+	case "check-update":
+		os.Exit(checkUpdateCmd(os.Args[2:]))
+	case "update":
+		os.Exit(updateCmd(os.Args[2:]))
+	case "proxy":
+		os.Exit(proxyCmd(os.Args[2:]))
 	}
 	usage()
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: neopbx-fax-printer run --dir DIR | add --dir DIR [--admin] [--account NAME] | remove --dir DIR [--admin] [--discard] | dnd | serve --port N --secret S | background on|off --dir DIR | cups-setup add|remove --dir DIR (as root, from the admin prompt)")
+	fmt.Fprintln(os.Stderr, "usage: neopbx-fax-printer run --dir DIR | add --dir DIR [--admin] [--account NAME] | remove --dir DIR [--admin] [--discard] | dnd | serve --port N --secret S | background on|off --dir DIR | cups-setup add|remove --dir DIR (as root, from the admin prompt) | check-update --dir DIR --name FILE --version V | update helper|raised|finish|wait ... | proxy (Windows: the desktop app's update)")
 	os.Exit(2)
 }
 
@@ -134,20 +140,8 @@ func addCmd(args []string) int {
 	if *dir == "" {
 		usage()
 	}
-	st, err := faxprinter.LoadState(*dir)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
-	}
-	// CUPS's queue takes the secret the app keeps, on standard input; Windows' printer has none
-	secret := ""
-	if runtime.GOOS != "windows" {
-		if secret = readSecretLine(bufio.NewReader(os.Stdin)); secret == "" {
-			fmt.Fprintln(os.Stderr, "add: the secret the app keeps for the printer, on standard input")
-			return 2
-		}
-	}
-	reg := registration(st, secret)
+	// The account the printer is for: the running one, or another one an administrator sets it up for
+	forUser, forSID := "", ""
 	if *acct != "" {
 		if runtime.GOOS != "windows" {
 			fmt.Fprintln(os.Stderr, "--account is for Windows")
@@ -158,9 +152,76 @@ func addCmd(args []string) int {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
-		reg.User, reg.SID = *acct, sid
+		forUser, forSID = *acct, sid
 	}
-	return report(control(*dir, &st, reg, true, func(string) {}, func() string { return secret }).Apply(true, *admin), faxprinter.StateReady)
+	other := forSID != "" && forSID != faxprinter.WindowsSID()
+	// Another account's folder is read, never written: that account's app keeps its state
+	st := faxprinter.ReadState(*dir)
+	if !other {
+		if !mayChange(*dir) {
+			fmt.Fprintln(os.Stderr, notMine)
+			return 2
+		}
+		var err error
+		if st, err = faxprinter.LoadState(*dir); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+	}
+	// CUPS's queue takes the secret the app keeps, on standard input; Windows' printer has none
+	secret := ""
+	if runtime.GOOS != "windows" {
+		if secret = readSecretLine(bufio.NewReader(os.Stdin)); secret == "" {
+			fmt.Fprintln(os.Stderr, "add: the secret the app keeps for the printer, on standard input")
+			return 2
+		}
+	}
+	reg := registration(st, secret)
+	if forSID != "" {
+		reg.User, reg.SID = forUser, forSID
+	}
+	c := control(*dir, &st, reg, true, func(string) {}, func() string { return secret })
+	if other {
+		fmt.Fprintln(os.Stderr, "printer: another account's folder: nothing is written there, that account's app keeps its state")
+		c.OnRegistered = func(bool, string) error { return nil }
+	}
+	return report(c.Apply(true, *admin), faxprinter.StateReady)
+}
+
+// notMine is why a program with the administrators' rights changes nothing in a folder.
+const notMine = "printer: the folder is not in this account's own folders, or a link is on its way: nothing is changed"
+
+// mayChange says whether this program may write and delete in a printer
+// folder and, on Windows, in the spool folders in the local AppData that go
+// with it (P140): a program with the administrators' rights only in its own
+// account's folders, with no link on the way.
+func mayChange(dir string) bool {
+	var roaming, local string
+	if runtime.GOOS == "windows" {
+		roaming, local = faxprinter.AccountAppData(faxprinter.WindowsSID())
+	}
+	return allMayChange(changePaths(dir, runtime.GOOS == "windows", roaming, local), faxprinter.MayChange)
+}
+
+// changePaths are the folders a printer folder's commands write and delete
+// in: the folder and, on Windows, the spool and taken folders of its spool
+// file, which may be in the local AppData (P140).
+func changePaths(dir string, windows bool, roaming, local string) []string {
+	paths := []string{dir}
+	if windows {
+		spool := faxprinter.LocalSpoolFile(dir, roaming, local)
+		paths = append(paths, filepath.Dir(spool), faxprinter.SpoolTaken(spool))
+	}
+	return paths
+}
+
+func allMayChange(paths []string, may func(string) bool) bool {
+	for _, p := range paths {
+		if !may(p) {
+			return false
+		}
+	}
+	return true
 }
 
 // report prints the printer's state as JSON; the exit code is 0 for the wanted state, 3 otherwise.
@@ -274,6 +335,10 @@ func runCmd(args []string) int {
 	}
 	if *background && !canStartAgent() {
 		return refuseElevatedStart()
+	}
+	if !mayChange(*dir) {
+		fmt.Fprintln(os.Stderr, notMine)
+		return 2
 	}
 	if *background {
 		// One program at sign-in a folder, decided by the folder's lock alone: launchd's and the one the
@@ -548,6 +613,12 @@ func removeCmd(args []string) int {
 	// The printer never ran for this account: there is nothing to remove
 	if !faxprinter.HasState(*dir) {
 		return 0
+	}
+	// The removal acts for the running account: in another account's folder it writes, deletes and ends
+	// nothing (an administrator takes that account's printer out with admin-step remove --sid)
+	if !mayChange(*dir) {
+		fmt.Fprintln(os.Stderr, notMine)
+		return 2
 	}
 	st, err := faxprinter.LoadState(*dir)
 	if err != nil {

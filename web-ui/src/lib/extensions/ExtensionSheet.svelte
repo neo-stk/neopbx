@@ -12,13 +12,17 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { ApiError } from '#lib/api/client.ts';
-	import type { Department } from '#lib/api/departments.ts';
+	import { getDepartment, type Department, type NamedLine } from '#lib/api/departments.ts';
+	import LinesThatCannotHide from '#lib/callrules/LinesThatCannotHide.svelte';
 	import {
 		OUTBOUND_CALLS,
+		SHOW_NUMBER,
+		type ShowNumber,
 		allDIDs,
 		allExtensions,
 		createExtension,
 		freeNumbers,
+		getExtension,
 		setDIDDestination,
 		updateExtension,
 		type DID,
@@ -27,7 +31,7 @@
 	} from '#lib/api/extensions.ts';
 	import type { User } from '#lib/api/users.ts';
 	import { allUsers, linkable } from '#lib/extensions/accounts.ts';
-	import { OUTBOUND_KEY } from '#lib/extensions/labels.ts';
+	import { OUTBOUND_KEY, SHOW_NUMBER_KEY } from '#lib/extensions/labels.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { can, canWrite } from '#lib/state/session.svelte.ts';
@@ -72,6 +76,7 @@
 			outbound_caller_id: extension?.outbound_caller_id ?? '',
 			emergency_caller_id: extension?.emergency_caller_id ?? '',
 			outbound_calls: (extension?.outbound_calls ?? 'all') as OutboundCalls,
+			show_number: (extension?.show_number ?? 'department') as ShowNumber,
 			ring_seconds: String(extension?.ring_seconds ?? 0),
 			enabled: extension?.enabled ?? true,
 			dids: [] as string[]
@@ -97,6 +102,7 @@
 				outbound_caller_id: v.outbound_caller_id,
 				emergency_caller_id: v.emergency_caller_id.trim(),
 				outbound_calls: v.outbound_calls,
+				show_number: v.show_number,
 				ring_seconds: Number(v.ring_seconds),
 				enabled: v.enabled
 			};
@@ -226,6 +232,49 @@
 			: [])
 	]);
 	const outboundOptions = $derived(OUTBOUND_CALLS.map((o) => ({ value: o, label: t(OUTBOUND_KEY[o]) })));
+	// The department's default names what it does for the department picked
+	const departmentHides = $derived(
+		departments.find((d) => d.id === form.values.department_id)?.hide_number ?? false
+	);
+	// While the extension hides its number, the lines a hidden call never
+	// uses (P161a (5)): its own once saved in this department, else the
+	// department's
+	let linesThatCannotHide = $state<NamedLine[]>([]);
+	$effect(() => {
+		const hides =
+			form.values.show_number === 'never' || (form.values.show_number === 'department' && departmentHides);
+		const department = form.values.department_id;
+		if (!hides || !department) {
+			linesThatCannotHide = [];
+			return;
+		}
+		const own = extension && extension.department_id === department;
+		const read = own ? getExtension(extension.id) : getDepartment(department);
+		let current = true;
+		read.then(
+			(answer) => {
+				if (current) linesThatCannotHide = answer.lines_that_cannot_hide ?? [];
+			},
+			() => {
+				if (current) linesThatCannotHide = [];
+			}
+		);
+		return () => {
+			current = false;
+		};
+	});
+	const showNumberOptions = $derived(
+		SHOW_NUMBER.map((o) => ({
+			value: o,
+			label: t(
+				o === 'department'
+					? departmentHides
+						? 'extensions.show_number_department_hidden'
+						: 'extensions.show_number_department_shown'
+					: SHOW_NUMBER_KEY[o]
+			)
+		}))
+	);
 	const didChoices = $derived(
 		departmentDIDs.map((d) => ({
 			value: d.id,
@@ -342,6 +391,14 @@
 						bind:value={form.values.outbound_calls}
 					/>{/snippet}
 			</Field>
+			<Field label={t('extensions.show_number')} hint={t('extensions.show_number_hint')}>
+				{#snippet children(f)}<Select
+						{...f}
+						options={showNumberOptions}
+						bind:value={form.values.show_number}
+					/>{/snippet}
+			</Field>
+			<LinesThatCannotHide lines={linesThatCannotHide} />
 			<Field
 				label={t('extensions.emergency_caller_id')}
 				hint={t('extensions.emergency_caller_id_hint')}

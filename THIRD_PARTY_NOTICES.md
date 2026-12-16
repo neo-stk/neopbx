@@ -169,6 +169,8 @@ licence page lists every package's licence text, which Flutter collects at build
 | xml, petitparser | MIT | Parts of dbus |
 | file_selector and its platform packages, cross_file | BSD-3-Clause | The system's file dialog on a computer, for a setup file |
 | pointycastle 4.0.0 | MIT | The install key's P-256 signatures on Linux, which has no key store every computer has |
+| ed25519_edwards 0.3.2 | Apache-2.0 | Checks the ed25519 signature of a desktop app update before it is installed |
+| adaptive_number | BSD-3-Clause | Part of ed25519_edwards |
 | local_auth and its platform packages | BSD-3-Clause | App lock with fingerprint, face or the device's unlock prompt |
 | shared_preferences and its platform packages | BSD-3-Clause | Settings that are no secret: the phone systems, the theme, the language |
 | intl | BSD-3-Clause | The app's texts in 26 languages (with flutter_localizations from the SDK) |

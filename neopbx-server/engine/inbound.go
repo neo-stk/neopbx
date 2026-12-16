@@ -172,6 +172,9 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		})
 	} else {
 		c.shownNumber = "anonymous"
+		if ch.Caller.Number != "" && !strings.EqualFold(ch.Caller.Number, "anonymous") {
+			c.hideUnreadableCaller(ch.ID)
+		}
 	}
 	c.syncLeg(c.caller)
 
@@ -223,7 +226,7 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		return
 	}
 	c.caller.countOnTrunk(did.DepartmentID)
-	if routing.blocked(caller, "inbound", did.DepartmentID) {
+	if routing.callerBlocked(ch.Caller.Number, caller, t.InboundFormat, did.DepartmentID) {
 		c.End(OutcomeBlocked, EndedBySystem, asterisk.CauseRejected)
 		return
 	}
@@ -317,4 +320,15 @@ func (c *Call) sendTo(ref Ref) {
 	}
 	c.save()
 	c.Enter(app)
+}
+
+// hideUnreadableCaller shows a caller number the engine cannot read as
+// anonymous, on the phones and in the call's record and webhooks: a block
+// cannot see such a number, so nobody is shown it either (#1944). The
+// block check reads the number as it came.
+func (c *Call) hideUnreadableCaller(channel asterisk.ChannelID) {
+	c.rec.CallerIDReceived = "anonymous"
+	c.Do("hide an unreadable caller id", func(ctx context.Context, p asterisk.Port) error {
+		return p.SetVariable(ctx, channel, "CALLERID(num)", "anonymous")
+	})
 }

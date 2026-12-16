@@ -272,7 +272,15 @@ class FaxPrinterController extends Notifier<PrinterView> {
 
   void refresh() => ref.invalidate(printerAccessProvider);
 
-  Future<bool> confirmQuit(Future<bool> Function(int? count) ask) async {
+  /// The program held for an install of the app that has not started yet:
+  /// paused, its waiting printouts let go ([confirmQuit] with stop false).
+  PrinterLink? _quitHeld;
+
+  /// Asks about waiting printouts and pauses the printer for the app's end.
+  /// With [stop], the program then stops; without it, it stays paused until
+  /// [finishQuit] stops it or [cancelQuit] lets it go on (an install that
+  /// could not start).
+  Future<bool> confirmQuit(Future<bool> Function(int? count) ask, {bool stop = true}) async {
     final link = _link;
     if (link == null) return ask(state.unlisted ? null : state.count);
     // The program at sign-in keeps its printouts when the app goes: nothing to ask
@@ -299,6 +307,10 @@ class FaxPrinterController extends Notifier<PrinterView> {
         await link.quit(PrinterQuit.discard);
       }
       if (_link != link || _disposed) return false;
+      if (!stop) {
+        _quitHeld = link;
+        return true;
+      }
       _exiting = true;
       _link = null;
       unawaited(_events?.cancel());
@@ -309,6 +321,24 @@ class FaxPrinterController extends Notifier<PrinterView> {
       await _resume(link);
       return false;
     }
+  }
+
+  /// Stops the program held by [confirmQuit] without stop: the app ends.
+  Future<void> finishQuit() async {
+    final link = _quitHeld;
+    _quitHeld = null;
+    if (link == null || _link != link || _disposed) return;
+    _exiting = true;
+    _link = null;
+    unawaited(_events?.cancel());
+    await link.stop();
+  }
+
+  /// The app does not end after all: the held program takes printouts again.
+  Future<void> cancelQuit() async {
+    final link = _quitHeld;
+    _quitHeld = null;
+    if (link != null) await _resume(link);
   }
 
   Future<void> _resume(PrinterLink link, [int delay = 1]) async {

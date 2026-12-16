@@ -167,6 +167,7 @@ describe('HandsetList', () => {
 			outbound_caller_id: '',
 			emergency_caller_id: '',
 			outbound_calls: 'all',
+			show_number: 'department',
 			ring_seconds: 0,
 			devices: 1,
 			created_at: stamp,
