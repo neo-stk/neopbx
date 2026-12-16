@@ -1003,6 +1003,17 @@ export class Softphone {
 	 * The server's emergency numbers (GET /api/emergency/numbers); null
 	 * while they are not known, and then every country's count (P90).
 	 */
+	/**
+	 * What a dialled string goes out as: the string as a SIP target, or,
+	 * when it is none but the server reads it as an emergency number (a
+	 * pause or tones after it, an extension written down, a plus after
+	 * more than one code: 112p4, "112 ext 5", #31#*31#+49112), the bare
+	 * emergency number (P158a (5)). Null for anything else.
+	 */
+	dialTargetOf(input: string): string | null {
+		return dialTarget(input) ?? emergencyNumber(input, this.emergencyList);
+	}
+
 	setEmergencyList(list: EmergencyList | null): void {
 		this.emergencyList = list;
 	}
@@ -1013,7 +1024,7 @@ export class Softphone {
 	 * it the call sends silence and says so until turnOnMicrophone.
 	 */
 	async call(input: string): Promise<string> {
-		const target = dialTarget(input);
+		const target = this.dialTargetOf(input);
 		if (!target) throw new Error('softphone: not a number');
 		if (!this.ua || this.registration !== 'registered') throw new SoftphoneError('network');
 		// The server says whether this is an emergency call while the
@@ -1192,7 +1203,7 @@ export class Softphone {
 
 	/** Hands the call to another number (blind transfer). */
 	blindTransfer(id: string, input: string): void {
-		const target = dialTarget(input);
+		const target = this.dialTargetOf(input);
 		if (!target) throw new Error('softphone: not a number');
 		const c = this.get(id);
 		c.transferring = true;

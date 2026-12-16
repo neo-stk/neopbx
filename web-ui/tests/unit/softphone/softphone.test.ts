@@ -278,6 +278,24 @@ describe('calls', () => {
 	const FR = { country: 'FR', numbers: ['112', '15'], forms: { '112': '112', '15': '15', '365115': '15' } };
 	const callOf = (id: string) => phone.snapshot().calls.find((c) => c.id === id)!;
 
+	// A string the field and SIP refuse that the server reads as an
+	// emergency number goes out as the bare number (P158a (5))
+	test('an emergency number with a pause, tones, an extension or codes before a plus goes out as the bare number', async () => {
+		await registered();
+		phone.setEmergencyList({ ...DE, forms: { ...DE.forms, '+49112': '112' } });
+		for (const dialled of ['112p4', '112 ext 5', '112,1', '#31#*31#+49112']) {
+			await phone.call(dialled);
+			expect(r.ua().sessions.at(-1)!.remote.number, dialled).toBe('112');
+		}
+		for (const x of r.ua().sessions) x.emit('ended', { by: 'remote', status: 0, cause: 'normal' });
+		r.media.next = 'NotAllowedError';
+		const id = await phone.call('112w4');
+		expect(callOf(id)).toMatchObject({ microphone_off: true });
+		await expect(phone.call('202p4')).rejects.toThrow('not a number');
+		await expect(phone.call('112a')).rejects.toThrow('not a number');
+		expect(phone.dialTargetOf('202')).toBe('202');
+	});
+
 	test('an emergency call goes out without the microphone and takes it once allowed', async () => {
 		await registered();
 		phone.setEmergencyList(DE);

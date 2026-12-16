@@ -285,7 +285,7 @@ the phone and desktop apps, the browser extension and `neopbx calls make` keep a
 `#31#`, `*31#` or a plan's anonymous prefix (`3651 +33 17`). Each of their tests reads every form
 from `numbering/testdata/emergency_forms.json`, which the server's own code writes
 (`NEOPBX_UPDATE_FORMS=1 go test ./numbering`; `TestEmergencyFormsFileIsCurrent` fails while it is
-stale), and fails when one is refused. The phone and desktop apps and the browser extension also
+stale), and fails when one is refused. The phone and desktop apps, the browser extension and the web caller also
 read every dialled string of `numbering/testdata/emergency_readings.json` (written the same way,
 `TestEmergencyReadingsFileIsCurrent`): each country's forms with a run of `#`, tones, URI
 parameters, a phone's pause and wait, an extension and separators after them, any number of
