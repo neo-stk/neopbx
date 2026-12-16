@@ -257,6 +257,22 @@ describe('calls', () => {
 		await expect(phone.call('202')).rejects.toBeInstanceOf(SoftphoneError);
 	});
 
+	// No call leaves without the registration: for an emergency number the
+	// person is told to use another phone, and the web caller connects
+	// again at once (#1904)
+	test('an emergency number while it is not registered says to use another phone and connects again', async () => {
+		await started();
+		const recover = vi.spyOn(phone, 'recoverConnection');
+		const emergency = (await phone.call('112').catch((e: unknown) => e)) as SoftphoneError;
+		expect(emergency.code).toBe('emergency_unavailable');
+		expect(recover).toHaveBeenCalledOnce();
+		const ordinary = (await phone.call('202').catch((e: unknown) => e)) as SoftphoneError;
+		expect(ordinary.code).toBe('network');
+		expect(recover).toHaveBeenCalledOnce();
+		expect(phone.emergencyNumberOf('#31#112##')).toBe('112');
+		expect(phone.emergencyNumberOf('202')).toBeNull();
+	});
+
 	test('a denied microphone ends a call before it starts, with a typed error', async () => {
 		await registered();
 		r.media.next = 'NotAllowedError';

@@ -1802,6 +1802,7 @@
     "dial": {
       "call": "Hívás",
       "call_name": "{name} hívása",
+      "emergency_back": "A hívások újra kimennek.",
       "empty": "Írj be egy nevet vagy számot",
       "erase": "Utolsó karakter törlése",
       "extension": "Mellék {number}",
@@ -10571,6 +10572,7 @@
       "device_disabled": "A webes telefonod ki van kapcsolva. Kérd meg egy rendszergazdát, hogy kapcsolja be.",
       "device_limit": "Már annyi eszközt használsz, amennyit szabad. Távolíts el egyet a beállítások Saját eszközök részében.",
       "device_removed": "Ez az eszköz el lett távolítva. Csatlakozzon újra, ha innen szeretne hívásokat indítani és fogadni.",
+      "emergency_unavailable": "Ez a telefon most nem tudja hívni a segélyhívót. Használj másik telefont, például mobilt.",
       "microphone_busy": "Egy másik program használja a mikrofont. Zárd be, majd próbáld újra.",
       "microphone_denied": "A böngésző letiltja a mikrofont. Engedélyezd a webhely beállításaiban.",
       "microphone_missing": "Nem található mikrofon. Csatlakoztass egyet, majd próbáld újra.",

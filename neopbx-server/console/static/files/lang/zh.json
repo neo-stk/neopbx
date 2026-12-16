@@ -1802,6 +1802,7 @@
     "dial": {
       "call": "呼叫",
       "call_name": "呼叫 {name}",
+      "emergency_back": "已可再次拨出电话。",
       "empty": "输入姓名或号码",
       "erase": "删除最后一个字符",
       "extension": "分机 {number}",
@@ -10571,6 +10572,7 @@
       "device_disabled": "你的网页电话已关闭。请让管理员将其开启。",
       "device_limit": "你使用的设备已达上限。请在设置的“你的设备”中移除一台。",
       "device_removed": "此设备已被移除。重新连接后即可在此拨打和接听电话。",
+      "emergency_unavailable": "这部电话目前无法拨打紧急电话。请改用其他电话，例如手机。",
       "microphone_busy": "另一个程序正在使用麦克风。请关闭该程序后重试。",
       "microphone_denied": "浏览器阻止了麦克风。请在网站设置中允许它。",
       "microphone_missing": "未找到麦克风。请连接麦克风后重试。",

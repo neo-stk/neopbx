@@ -1802,6 +1802,7 @@
     "dial": {
       "call": "Chiama",
       "call_name": "Chiama {name}",
+      "emergency_back": "Le chiamate partono di nuovo.",
       "empty": "Scrivi un nome o un numero",
       "erase": "Cancella l’ultimo carattere",
       "extension": "Interno {number}",
@@ -10571,6 +10572,7 @@
       "device_disabled": "Il tuo telefono web è disattivato. Chiedi a un amministratore di attivarlo.",
       "device_limit": "Usi già tutti i dispositivi consentiti. Rimuovine uno in I tuoi dispositivi nelle impostazioni.",
       "device_removed": "Questo dispositivo è stato rimosso. Riconnettiti per effettuare e ricevere chiamate qui.",
+      "emergency_unavailable": "Questo telefono ora non può chiamare i servizi di emergenza. Usa un altro telefono, per esempio un cellulare.",
       "microphone_busy": "Un altro programma sta usando il microfono. Chiudilo e riprova.",
       "microphone_denied": "Il browser blocca il microfono. Consentilo nelle impostazioni del sito.",
       "microphone_missing": "Nessun microfono trovato. Collegane uno e riprova.",

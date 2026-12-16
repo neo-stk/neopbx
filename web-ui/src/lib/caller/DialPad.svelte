@@ -32,6 +32,24 @@
 	const current = $derived(caller.phone?.currentCall ?? upCalls(snap)[0] ?? null);
 	const tones = $derived(column && !!current);
 	const ready = $derived(snap?.registration === 'registered');
+
+	// An emergency number while the connection is down: no call can leave,
+	// so the dial pad says so at once, the web caller connects again right
+	// away, and the dial pad says when calls go out again (#1904)
+	const down = $derived(snap?.registration === 'reconnecting' || snap?.registration === 'failed');
+	const emergencyDown = $derived(
+		down && !!ui.number && (caller.phone?.phone.emergencyNumberOf(ui.number) ?? null) !== null
+	);
+	let wasDown = false;
+	$effect(() => {
+		if (emergencyDown) {
+			if (!wasDown) caller.phone?.phone.recoverConnection();
+			wasDown = true;
+		} else if (wasDown) {
+			wasDown = false;
+			if (ready) ui.say(t('caller.dial.emergency_back'));
+		}
+	});
 	const ringing = $derived(snap?.calls.some((c) => c.state === 'ringing_in') ?? false);
 
 	const rows = $derived(
@@ -148,6 +166,9 @@
 			emptyLabel={t('caller.dial.nothing_typed')}
 		/>
 		<div class="assist">
+			{#if emergencyDown}
+				<p class="failed" role="alert">{t('softphone.error.emergency_unavailable')}</p>
+			{/if}
 			{#if ui.failure && !ui.number}
 				<p class="failed" role="status">{ui.failure}</p>
 			{/if}

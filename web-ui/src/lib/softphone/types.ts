@@ -111,6 +111,11 @@ export const ERROR_CODES = [
 	'microphone_unavailable',
 	/** The server could not be reached. */
 	'network',
+	/**
+	 * An emergency number while the web caller is not registered: no call
+	 * can leave, so the person is told to use another phone (#1904).
+	 */
+	'emergency_unavailable',
 	/** The person already uses as many devices as they may (409 device_limit). */
 	'device_limit',
 	/** Anything the server answered that the softphone did not expect. */

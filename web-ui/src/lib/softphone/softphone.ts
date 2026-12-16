@@ -1003,6 +1003,17 @@ export class Softphone {
 	 * The server's emergency numbers (GET /api/emergency/numbers); null
 	 * while they are not known, and then every country's count (P90).
 	 */
+	/**
+	 * The emergency number a dialled string is, by the server's list (or
+	 * every country's without it), or null: what the dial pad needs to say
+	 * that this phone cannot reach the emergency services while it is not
+	 * registered (#1904).
+	 */
+	emergencyNumberOf(input: string): string | null {
+		const target = dialTarget(input);
+		return target ? emergencyNumber(target, this.emergencyList) : null;
+	}
+
 	setEmergencyList(list: EmergencyList | null): void {
 		this.emergencyList = list;
 	}
@@ -1015,7 +1026,16 @@ export class Softphone {
 	async call(input: string): Promise<string> {
 		const target = dialTarget(input);
 		if (!target) throw new Error('softphone: not a number');
-		if (!this.ua || this.registration !== 'registered') throw new SoftphoneError('network');
+		if (!this.ua || this.registration !== 'registered') {
+			// No call can leave without the registration: for an emergency
+			// number the person is told to use another phone, and the web
+			// caller tries to connect again at once (#1904)
+			if (emergencyNumber(target, this.emergencyList) !== null) {
+				this.recoverConnection();
+				throw new SoftphoneError('emergency_unavailable');
+			}
+			throw new SoftphoneError('network');
+		}
 		// The server says whether this is an emergency call while the
 		// microphone opens; a call that gets its microphone needs no answer
 		const asked = this.askEmergency(target);

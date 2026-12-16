@@ -1802,6 +1802,7 @@
     "dial": {
       "call": "Call",
       "call_name": "Call {name}",
+      "emergency_back": "Calls go out again.",
       "empty": "Type a name or number",
       "erase": "Delete the last character",
       "extension": "Extension {number}",
@@ -10571,6 +10572,7 @@
       "device_disabled": "Your web caller is switched off. Ask an administrator to switch it on.",
       "device_limit": "You already use as many devices as you may. Remove one under Your devices in the settings.",
       "device_removed": "This device was removed. Connect again to make and take calls here.",
+      "emergency_unavailable": "This phone can't call the emergency services right now. Use another phone, such as a mobile.",
       "microphone_busy": "Another program is using the microphone. Close it and try again.",
       "microphone_denied": "The browser blocks the microphone. Allow it in the site settings.",
       "microphone_missing": "No microphone was found. Connect one and try again.",

@@ -1802,6 +1802,7 @@
     "dial": {
       "call": "Volat",
       "call_name": "Volat {name}",
+      "emergency_back": "Volání znovu funguje.",
       "empty": "Napište jméno nebo číslo",
       "erase": "Smazat poslední znak",
       "extension": "Linka {number}",
@@ -10573,6 +10574,7 @@
       "device_disabled": "Tvůj webový telefon je vypnutý. Požádej správce, aby ho zapnul.",
       "device_limit": "Už používáte tolik zařízení, kolik smíte. Odeberte jedno v nastavení v části Vaše zařízení.",
       "device_removed": "Toto zařízení bylo odebráno. Připojte se znovu, abyste zde mohli volat a přijímat hovory.",
+      "emergency_unavailable": "Tento telefon teď nemůže volat tísňové služby. Použijte jiný telefon, třeba mobil.",
       "microphone_busy": "Mikrofon používá jiný program. Zavřete ho a zkuste to znovu.",
       "microphone_denied": "Prohlížeč blokuje mikrofon. Povol ho v nastavení webu.",
       "microphone_missing": "Nebyl nalezen žádný mikrofon. Připojte ho a zkuste to znovu.",

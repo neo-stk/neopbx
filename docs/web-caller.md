@@ -222,7 +222,7 @@ Every state has a name a page turns into text with `labels.ts`:
 | Registration | off, other_tab, fetching_credentials, connecting, registering, registered, reconnecting, failed |
 | Call | dialing, ringing_out, ringing_in, connecting, active, held, remote_held, recovering, ended |
 | Microphone | unknown, asking, granted, denied, unavailable |
-| Error (`SoftphoneError.code`) | no_extension, device_disabled, device_removed, signed_out, replaced, registration_refused, unsupported_browser, microphone_denied, microphone_unavailable, network, device_limit, server |
+| Error (`SoftphoneError.code`) | no_extension, device_disabled, device_removed, signed_out, replaced, registration_refused, unsupported_browser, microphone_denied, microphone_unavailable, network, emergency_unavailable, device_limit, server |
 | End of a call | local, remote, busy, declined, not_found, unavailable, no_answer, answered_elsewhere, transferred, moved, network, microphone, failed |
 
 What it does:
@@ -284,6 +284,11 @@ What it does:
   `#` as the send key, any number of codes that hide or show the number before it, France's 3651
   only on a French server; without the list every country's numbers count (P90). Any other number
   is still refused without a microphone.
+- No call leaves without the registration. While the connection is down (reconnecting or failed),
+  an emergency number on the dial pad says at once that this phone can't call the emergency
+  services and to use another phone, the web caller connects again right away, and the dial pad
+  says when calls go out again; `call()` refuses it with `emergency_unavailable` (#1904). The
+  desktop app runs the web caller and does the same.
 - Quality: every two seconds per call from `getStats()`: loss, concealment, jitter, round trip,
   bitrate and codec, with a score on the MOS scale, a level and the main reason; a summary to the
   server when the call ends ([call-quality.md](call-quality.md)).
