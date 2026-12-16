@@ -135,6 +135,8 @@ void main() {
     debugPrint(
       'desktop fax: ${Platform.operatingSystem} showed the printout in the fax window ${faxWindows.length} times',
     );
+    // The main window back on screen: a hidden window draws no frames on Linux, and the steps below pump them
+    await window.show();
     await container.read(faxPrinterProvider.notifier).discard(printer().waiting);
     await waitFor('the empty queue', () => printer().count == 0);
     expect(repo.sent, isEmpty);
