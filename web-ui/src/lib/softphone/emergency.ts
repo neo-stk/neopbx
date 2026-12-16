@@ -21,6 +21,31 @@ export function emergencyList(signal?: AbortSignal): Promise<EmergencyList> {
 	return api(wrapped(EmergencyList), '/api/emergency/numbers', { signal });
 }
 
+/** What POST /api/emergency/check says about a dialled string. */
+const EmergencyCheck = v.object({ emergency: v.boolean(), number: v.nullable(v.string()) });
+
+/**
+ * Asks the server whether it places a dialled string as an emergency call
+ * when the person dials it from the device (POST /api/emergency/check):
+ * the server reads it as for the call itself, with the outside lines of
+ * the person's department and the country of the device's site (P84a).
+ */
+export async function checkEmergency(
+	number: string,
+	deviceId: string | null,
+	signal?: AbortSignal
+): Promise<boolean> {
+	const body: Record<string, string> = { number };
+	if (deviceId) body.device_id = deviceId;
+	const out = await api(wrapped(EmergencyCheck), '/api/emergency/check', {
+		method: 'POST',
+		body,
+		signal,
+		activity: false
+	});
+	return out.emergency;
+}
+
 /**
  * Reads the server's list and hands it to the softphone; a server that
  * does not answer leaves the list the softphone has (P90).

@@ -446,6 +446,7 @@
     "email_confirmed_elsewhere_link": "Alamat ini sudah dikonfirmasi untuk akun lain, jadi tidak bisa dikonfirmasi untuk akun ini. Tanyakan kepada administrator.",
     "email_invalid": "Ini bukan alamat email.",
     "email_nothing_to_confirm": "Tidak ada alamat untuk dikonfirmasi.",
+    "emergency_check_rate_limited": "Anda telah memeriksa banyak nomor dalam waktu singkat. Tunggu satu menit lalu coba lagi.",
     "endpoint_invalid": "Sebuah endpoint bukan URL https.",
     "enrolment_invalid": "Kode penyiapan ini tidak berfungsi. Tampilkan kode baru di akun Anda dan pindai lagi.",
     "export_format_invalid": "Pilih CSV atau PDF.",

@@ -295,6 +295,71 @@ describe('calls', () => {
 		expect(r.media.silences[0]!.stopped).toBe(true);
 	});
 
+	// The server reads the number as for the call itself (P84a (3)): its
+	// answer within the second decides, and only without one does the
+	// softphone read the number itself.
+	test("the server's answer within the second decides whether a call goes out without the microphone", async () => {
+		await registered();
+		phone.setEmergencyList(DE);
+		r.media.next = 'NotAllowedError';
+		const asked: [string, string | null][] = [];
+		const says = new Map([
+			['9112', true],
+			['112', false]
+		]);
+		r.deps.checkEmergency = async (n, device) => {
+			asked.push([n, device]);
+			return says.get(n) ?? false;
+		};
+		// An outside line's 9 the softphone does not know of
+		const id = await phone.call('9112');
+		expect(callOf(id)).toMatchObject({ microphone_off: true, microphone_missing: true });
+		expect(asked).toEqual([['9112', 'web1']]);
+		// The server says no: refused as any call without a microphone
+		const err = await phone.call('112').catch((e: unknown) => e);
+		expect((err as SoftphoneError).code).toBe('microphone_denied');
+		expect(r.ua().sessions).toHaveLength(1);
+	});
+
+	test('without an answer from the server within the second, or with an error, the softphone reads the number itself', async () => {
+		vi.useFakeTimers();
+		await registered();
+		phone.setEmergencyList(DE);
+		r.media.next = 'NotAllowedError';
+		let signal: AbortSignal | null = null;
+		r.deps.checkEmergency = (_n, _d, s) => {
+			signal = s;
+			return new Promise(() => undefined);
+		};
+		const placed = phone.call('112');
+		await vi.advanceTimersByTimeAsync(990);
+		expect(r.ua().sessions).toHaveLength(0);
+		await vi.advanceTimersByTimeAsync(20);
+		const id = await placed;
+		expect(callOf(id)).toMatchObject({ microphone_off: true });
+		expect(signal!.aborted).toBe(true);
+		const refused = phone.call('9112').catch((e: unknown) => e);
+		await vi.advanceTimersByTimeAsync(1010);
+		expect(((await refused) as SoftphoneError).code).toBe('microphone_denied');
+		r.deps.checkEmergency = async () => {
+			throw new Error('offline');
+		};
+		const id2 = await phone.call('112');
+		expect(callOf(id2)).toMatchObject({ microphone_off: true });
+	});
+
+	test('a call that gets its microphone does not wait for the server', async () => {
+		await registered();
+		let signal: AbortSignal | null = null;
+		r.deps.checkEmergency = (_n, _d, s) => {
+			signal = s;
+			return new Promise(() => undefined);
+		};
+		const id = await phone.call('202');
+		expect(callOf(id)).toMatchObject({ microphone_off: false });
+		expect(signal!.aborted).toBe(true);
+	});
+
 	test('an emergency call waits a second for a prompt that never settles, then goes out silent and takes the microphone when it is allowed', async () => {
 		vi.useFakeTimers();
 		await registered();

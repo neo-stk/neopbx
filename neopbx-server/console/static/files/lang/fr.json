@@ -446,6 +446,7 @@
     "email_confirmed_elsewhere_link": "Cette adresse est déjà confirmée pour un autre compte, elle ne peut donc pas l'être pour celui-ci. Demande à un administrateur.",
     "email_invalid": "Ce n'est pas une adresse e-mail.",
     "email_nothing_to_confirm": "Il n'y a aucune adresse à confirmer.",
+    "emergency_check_rate_limited": "Vous avez vérifié de nombreux numéros en peu de temps. Attendez une minute et réessayez.",
     "endpoint_invalid": "Un point de terminaison n'est pas une URL https.",
     "enrolment_invalid": "Ce code de configuration ne fonctionne pas. Affichez-en un nouveau dans votre compte et scannez-le à nouveau.",
     "export_format_invalid": "Choisis CSV ou PDF.",

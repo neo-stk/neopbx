@@ -289,7 +289,11 @@ stale), and fails when one is refused. Every signed-in person reads the server's
 country, its emergency numbers and these forms at `GET /api/emergency/numbers` (`neopbx emergency
 numbers`): the apps decide by them which calls go out with the microphone off and which links say
 they may be an emergency number, and keep them for when the server cannot be reached. The routes,
-lines and caller IDs behind the numbers stay behind route.view (`GET /api/emergency`).
+lines and caller IDs behind the numbers stay behind route.view (`GET /api/emergency`). Whether one
+dialled string is an emergency call for the signed-in person at one of their devices, with their
+department's outside lines and the country of the device's site, says `POST /api/emergency/check`
+(`neopbx emergency check --number 9112`), at most 60 times a minute per person; the web caller asks
+it before a call without a microphone.
 
 An outbound rule that takes digits off the front of what people dial (an outside-line 9) makes
 each of these forms after those digits an emergency number too. The engine reads the rules that

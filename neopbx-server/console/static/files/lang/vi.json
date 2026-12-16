@@ -446,6 +446,7 @@
     "email_confirmed_elsewhere_link": "Địa chỉ này đã được xác nhận cho một tài khoản khác nên không thể xác nhận cho tài khoản này. Hãy hỏi quản trị viên.",
     "email_invalid": "Đây không phải là địa chỉ email.",
     "email_nothing_to_confirm": "Không có địa chỉ nào để xác nhận.",
+    "emergency_check_rate_limited": "Bạn đã kiểm tra nhiều số trong thời gian ngắn. Hãy đợi một phút rồi thử lại.",
     "endpoint_invalid": "Một endpoint không phải URL https.",
     "enrolment_invalid": "Mã thiết lập này không dùng được. Hãy hiển thị mã mới trong tài khoản của bạn và quét lại.",
     "export_format_invalid": "Chọn CSV hoặc PDF.",

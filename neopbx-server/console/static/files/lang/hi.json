@@ -446,6 +446,7 @@
     "email_confirmed_elsewhere_link": "यह पता पहले से किसी दूसरे खाते के लिए पुष्ट है, इसलिए इस खाते के लिए इसकी पुष्टि नहीं हो सकती। किसी व्यवस्थापक से पूछें।",
     "email_invalid": "यह ईमेल पता नहीं है।",
     "email_nothing_to_confirm": "पुष्टि करने के लिए कोई पता नहीं है।",
+    "emergency_check_rate_limited": "आपने थोड़े समय में कई नंबर जाँचे हैं। एक मिनट रुकें और फिर से कोशिश करें।",
     "endpoint_invalid": "कोई endpoint https URL नहीं है।",
     "enrolment_invalid": "यह सेटअप कोड काम नहीं करता। अपने खाते में नया कोड दिखाएँ और उसे फिर से स्कैन करें।",
     "export_format_invalid": "CSV या PDF चुनें।",

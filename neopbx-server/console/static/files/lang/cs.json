@@ -446,6 +446,7 @@
     "email_confirmed_elsewhere_link": "Tato adresa je už potvrzená pro jiný účet, proto ji pro tento účet potvrdit nelze. Zeptej se správce.",
     "email_invalid": "Toto není e-mailová adresa.",
     "email_nothing_to_confirm": "Není co potvrdit.",
+    "emergency_check_rate_limited": "Během krátké doby jste ověřili mnoho čísel. Počkejte minutu a zkuste to znovu.",
     "endpoint_invalid": "Některý endpoint není URL s https.",
     "enrolment_invalid": "Tento kód pro nastavení nefunguje. Zobrazte si ve svém účtu nový a naskenujte ho znovu.",
     "export_format_invalid": "Zvol CSV nebo PDF.",

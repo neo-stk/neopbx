@@ -267,11 +267,16 @@ What it does:
   track and its context end then, or with the call. A microphone allowed after the call ended is
   closed at once. The call's `microphone_off` stays until the far end can hear the person (the
   microphone is on the call and the call is neither muted nor on hold); `microphone_missing` says
-  the microphone is not on it yet. Whether a number is an emergency number the softphone reads as
-  the server does (`softphone/emergency.ts`): the server's list from `GET /api/emergency/numbers`,
-  a run of `#` as the send key, any number of codes that hide or show the number before it, France's
-  3651 only on a French server; without the list every country's numbers count (P90). Any other
-  number is still refused without a microphone.
+  the microphone is not on it yet. Whether a number is an emergency number the server says: while
+  the microphone opens, the softphone asks `POST /api/emergency/check` (`neopbx emergency check`),
+  which reads the number as the call engine does for the person at this device, with their
+  department's outside lines (`9112`) and the country of the device's site (`144` at an Austrian
+  site). A call that gets its microphone does not wait for the answer. The server's answer within
+  the second decides; without one (no answer in time, an error) the softphone reads the number
+  itself (`softphone/emergency.ts`): the server's list from `GET /api/emergency/numbers`, a run of
+  `#` as the send key, any number of codes that hide or show the number before it, France's 3651
+  only on a French server; without the list every country's numbers count (P90). Any other number
+  is still refused without a microphone.
 - Quality: every two seconds per call from `getStats()`: loss, concealment, jitter, round trip,
   bitrate and codec, with a score on the MOS scale, a level and the main reason; a summary to the
   server when the call ends ([call-quality.md](call-quality.md)).

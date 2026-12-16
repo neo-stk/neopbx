@@ -446,6 +446,7 @@
     "email_confirmed_elsewhere_link": "このアドレスはすでに別のアカウントで確認済みのため、このアカウントでは確認できません。管理者に問い合わせてください。",
     "email_invalid": "メールアドレスではありません。",
     "email_nothing_to_confirm": "確認するアドレスがありません。",
+    "emergency_check_rate_limited": "短時間に多くの番号を確認しました。1 分待ってからもう一度お試しください。",
     "endpoint_invalid": "エンドポイントの一つが https の URL ではありません。",
     "enrolment_invalid": "このセットアップコードは使えません。アカウントで新しいコードを表示して、もう一度読み取ってください。",
     "export_format_invalid": "CSV か PDF を選んでください。",

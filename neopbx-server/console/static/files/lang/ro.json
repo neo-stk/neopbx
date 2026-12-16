@@ -446,6 +446,7 @@
     "email_confirmed_elsewhere_link": "Această adresă este deja confirmată pentru alt cont, deci nu poate fi confirmată pentru acesta. Întreabă un administrator.",
     "email_invalid": "Aceasta nu este o adresă de e-mail.",
     "email_nothing_to_confirm": "Nu există nicio adresă de confirmat.",
+    "emergency_check_rate_limited": "Ai verificat multe numere într-un timp scurt. Așteaptă un minut și încearcă din nou.",
     "endpoint_invalid": "Un endpoint nu este un URL https.",
     "enrolment_invalid": "Acest cod de configurare nu funcționează. Afișează unul nou în contul tău și scanează-l din nou.",
     "export_format_invalid": "Alege CSV sau PDF.",

@@ -446,6 +446,7 @@
     "email_confirmed_elsewhere_link": "Tämä osoite on jo vahvistettu toiselle tilille, joten sitä ei voi vahvistaa tälle. Kysy ylläpitäjältä.",
     "email_invalid": "Tämä ei ole sähköpostiosoite.",
     "email_nothing_to_confirm": "Vahvistettavaa osoitetta ei ole.",
+    "emergency_check_rate_limited": "Olet tarkistanut monta numeroa lyhyessä ajassa. Odota minuutti ja yritä uudelleen.",
     "endpoint_invalid": "Jokin päätepiste ei ole https-URL.",
     "enrolment_invalid": "Tämä käyttöönottokoodi ei toimi. Näytä uusi tililläsi ja skannaa se uudelleen.",
     "export_format_invalid": "Valitse CSV tai PDF.",

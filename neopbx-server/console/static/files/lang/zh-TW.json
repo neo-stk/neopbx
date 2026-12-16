@@ -446,6 +446,7 @@
     "email_confirmed_elsewhere_link": "此地址已為另一個帳號確認，因此無法為這個帳號確認。請詢問管理員。",
     "email_invalid": "這不是電子郵件地址。",
     "email_nothing_to_confirm": "沒有需要確認的地址。",
+    "emergency_check_rate_limited": "你在短時間內檢查了很多號碼。請稍候一分鐘再試一次。",
     "endpoint_invalid": "有一個端點不是 https URL。",
     "enrolment_invalid": "此設定代碼無效。請在你的帳戶中顯示新代碼並重新掃描。",
     "export_format_invalid": "請選擇 CSV 或 PDF。",

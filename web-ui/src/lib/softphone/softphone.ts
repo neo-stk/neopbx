@@ -81,6 +81,13 @@ export interface SoftphoneDeps {
 	relayAvailable?: () => boolean;
 	/** Diagnostics for the browser's console: recoveries, ICE and DTLS states. */
 	log?: (event: string, detail: Record<string, unknown>) => void;
+	/**
+	 * Asks the server whether it places a dialled string from this device
+	 * as an emergency call (POST /api/emergency/check). Its answer within
+	 * MIC_WAIT_MS decides whether a call without a microphone goes out;
+	 * without one the softphone's own reading does (P84a).
+	 */
+	checkEmergency?: (number: string, deviceId: string | null, signal: AbortSignal) => Promise<boolean>;
 	/** Sends a call's quality summary when it ends (an answered call only). */
 	reportQuality?: (call: CallSnapshot, summary: QualitySummary, deviceId: string) => void;
 	now?: () => number;
@@ -991,26 +998,38 @@ export class Softphone {
 		const target = dialTarget(input);
 		if (!target) throw new Error('softphone: not a number');
 		if (!this.ua || this.registration !== 'registered') throw new SoftphoneError('network');
-		const emergency = emergencyNumber(target, this.emergencyList) !== null;
+		// The server says whether this is an emergency call while the
+		// microphone opens; a call that gets its microphone needs no answer
+		const asked = this.askEmergency(target);
+		const opening = this.openMicrophone();
+		// A call waits at most a second for the microphone before it is
+		// known whether it may go out without one (P84a)
+		const first = await Promise.race([
+			opening.then(
+				(s) => ({ s }),
+				() => ({ s: null })
+			),
+			new Promise<null>((r) => setTimeout(() => r(null), MIC_WAIT_MS))
+		]);
 		let stream: MediaStream | null = null;
 		let late: Promise<MediaStream> | null = null;
-		if (!emergency) {
-			stream = await this.openMicrophone();
+		if (first?.s) {
+			stream = first.s;
+			asked.abort();
 		} else {
-			// An emergency call waits at most a second for the microphone,
-			// then goes out silent; the microphone joins when it is allowed
-			// (P84a)
-			const opening = this.openMicrophone();
-			const first = await Promise.race([
-				opening.then(
-					(s) => ({ s }),
-					() => ({ s: null })
-				),
-				new Promise<null>((r) => setTimeout(() => r(null), MIC_WAIT_MS))
-			]);
-			if (first?.s) stream = first.s;
+			// The server's answer within the second wins; without one the
+			// softphone reads the number itself (P90)
+			const server = await asked.answer;
+			const emergency = server ?? emergencyNumber(target, this.emergencyList) !== null;
+			if (!emergency) stream = await opening;
 			else if (first === null) late = opening;
 			else void opening.catch(() => undefined);
+		}
+		// The socket may have gone while the microphone opened
+		if (!this.ua) {
+			void late?.catch(() => undefined);
+			if (this.liveCalls().length === 0) this.releaseMicrophone();
+			throw new SoftphoneError('network');
 		}
 		this.holdOthers(null);
 		const own = stream ? this.ownTrack(stream) : null;
@@ -1032,6 +1051,34 @@ export class Softphone {
 		this.current = c.id;
 		this.emit();
 		return c.id;
+	}
+
+	/**
+	 * The server's answer whether a dialled string is an emergency call
+	 * from this device: true or false within MIC_WAIT_MS, else null (no
+	 * check, no answer in time, an error). abort ends the question.
+	 */
+	private askEmergency(target: string): { answer: Promise<boolean | null>; abort(): void } {
+		const check = this.deps.checkEmergency;
+		const ctl = new AbortController();
+		if (!check) return { answer: Promise.resolve(null), abort: () => undefined };
+		const answer = new Promise<boolean | null>((resolve) => {
+			const timer = setTimeout(() => {
+				ctl.abort();
+				resolve(null);
+			}, MIC_WAIT_MS);
+			check(target, this.creds?.device_id ?? null, ctl.signal).then(
+				(yes) => {
+					clearTimeout(timer);
+					resolve(yes);
+				},
+				() => {
+					clearTimeout(timer);
+					resolve(null);
+				}
+			);
+		});
+		return { answer, abort: () => ctl.abort() };
 	}
 
 	/**

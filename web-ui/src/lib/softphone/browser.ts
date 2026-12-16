@@ -9,6 +9,7 @@ import { issueWebCallerCredentials, reportCallQuality } from '#lib/api/webcaller
 import { getICEServers } from '#lib/api/media.ts';
 import { clientIdentity } from './client.ts';
 import { createJsSIPUA, hasRelay, setICEServers } from './jssip.ts';
+import { checkEmergency } from './emergency.ts';
 import type { CallSnapshot, QualitySummary } from './types.ts';
 import { browserMedia } from './media.ts';
 import { tabOwner } from './owner.ts';
@@ -113,6 +114,7 @@ export function browserSoftphoneDeps(): SoftphoneDeps {
 		supported: webCallerSupported,
 		relayAvailable: hasRelay,
 		log,
-		reportQuality: (call, summary, deviceId) => void sendQualitySummary(call, summary, deviceId)
+		reportQuality: (call, summary, deviceId) => void sendQualitySummary(call, summary, deviceId),
+		checkEmergency
 	};
 }

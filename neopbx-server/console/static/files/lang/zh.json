@@ -446,6 +446,7 @@
     "email_confirmed_elsewhere_link": "此地址已为另一个账户确认，因此无法为这个账户确认。请询问管理员。",
     "email_invalid": "这不是电子邮件地址。",
     "email_nothing_to_confirm": "没有需要确认的地址。",
+    "emergency_check_rate_limited": "你在短时间内检查了很多号码。请等待一分钟后重试。",
     "endpoint_invalid": "有一个端点不是 https URL。",
     "enrolment_invalid": "此设置代码无效。请在你的账户中显示新代码并重新扫描。",
     "export_format_invalid": "请选择 CSV 或 PDF。",

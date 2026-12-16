@@ -446,6 +446,7 @@
     "email_confirmed_elsewhere_link": "Den här adressen är redan bekräftad för ett annat konto och kan inte bekräftas för det här. Fråga en administratör.",
     "email_invalid": "Det här är ingen e-postadress.",
     "email_nothing_to_confirm": "Det finns ingen adress att bekräfta.",
+    "emergency_check_rate_limited": "Du har kontrollerat många nummer på kort tid. Vänta en minut och försök igen.",
     "endpoint_invalid": "En slutpunkt är ingen https-URL.",
     "enrolment_invalid": "Den här konfigurationskoden fungerar inte. Visa en ny i ditt konto och skanna den igen.",
     "export_format_invalid": "Välj CSV eller PDF.",

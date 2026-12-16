@@ -446,6 +446,7 @@
     "email_confirmed_elsewhere_link": "هذا العنوان مؤكَّد بالفعل لحساب آخر، لذا لا يمكن تأكيده لهذا الحساب. اسأل أحد المسؤولين.",
     "email_invalid": "هذا ليس عنوان بريد إلكتروني.",
     "email_nothing_to_confirm": "لا يوجد عنوان لتأكيده.",
+    "emergency_check_rate_limited": "تحققت من أرقام كثيرة في وقت قصير. انتظر دقيقة ثم حاول مرة أخرى.",
     "endpoint_invalid": "إحدى نقاط النهاية ليست عنوان URL بـ https.",
     "enrolment_invalid": "رمز الإعداد هذا لا يعمل. اعرض رمزًا جديدًا في حسابك وامسحه مرة أخرى.",
     "export_format_invalid": "اختر CSV أو PDF.",

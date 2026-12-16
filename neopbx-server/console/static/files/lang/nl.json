@@ -446,6 +446,7 @@
     "email_confirmed_elsewhere_link": "Dit adres is al bevestigd voor een ander account en kan daarom niet voor dit account worden bevestigd. Vraag het een beheerder.",
     "email_invalid": "Dit is geen e-mailadres.",
     "email_nothing_to_confirm": "Er is geen adres om te bevestigen.",
+    "emergency_check_rate_limited": "Je hebt in korte tijd veel nummers gecontroleerd. Wacht een minuut en probeer het opnieuw.",
     "endpoint_invalid": "Een endpoint is geen https-URL.",
     "enrolment_invalid": "Deze installatiecode werkt niet. Toon een nieuwe in je account en scan die opnieuw.",
     "export_format_invalid": "Kies CSV of PDF.",

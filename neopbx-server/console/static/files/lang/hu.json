@@ -446,6 +446,7 @@
     "email_confirmed_elsewhere_link": "Ez a cím már egy másik fiókhoz meg van erősítve, ezért ehhez nem erősíthető meg. Kérdezz meg egy rendszergazdát.",
     "email_invalid": "Ez nem e-mail-cím.",
     "email_nothing_to_confirm": "Nincs megerősítendő cím.",
+    "emergency_check_rate_limited": "Rövid idő alatt sok számot ellenőriztél. Várj egy percet, majd próbáld újra.",
     "endpoint_invalid": "Egy végpont nem https-URL.",
     "enrolment_invalid": "Ez a beállítási kód nem működik. Jeleníts meg egy újat a fiókodban, és olvasd be újra.",
     "export_format_invalid": "Válassz CSV-t vagy PDF-et.",

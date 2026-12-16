@@ -23392,6 +23392,58 @@
         }
       }
     },
+    "/api/emergency/check": {
+      "post": {
+        "operationId": "checkEmergencyNumber",
+        "tags": ["call_rules"],
+        "summary": "Say whether a dialled string is an emergency call",
+        "description": "Whether the server places the dialled string as an emergency call when the signed-in person dials it from one of their devices, and to which number. It reads the string as the call engine does: the outside lines of the person's department, the country of the device's site or department and the server's country, codes that hide or show the number, pauses and the send key. The web caller asks before it places a call without a microphone. device_id is one of the person's own devices; without it the person's extension decides. A string over 80 characters is none. Needs no permission; at most 60 a minute per person.",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["number"],
+                "additionalProperties": false,
+                "properties": {
+                  "number": { "type": "string", "description": "The string as dialled" },
+                  "device_id": { "type": "string", "description": "One of the person's own devices" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/EmergencyCheck" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/emergency/dry-run": {
       "post": {
         "operationId": "dryRunEmergency",
@@ -73337,6 +73389,15 @@
           "department_id": { "type": "string", "description": "An id: digits as text." },
           "trunk_id": { "type": "string" },
           "caller_id": { "type": "string" }
+        }
+      },
+      "EmergencyCheck": {
+        "type": "object",
+        "required": ["emergency", "number"],
+        "additionalProperties": false,
+        "properties": {
+          "emergency": { "type": "boolean", "description": "The server places the string as an emergency call" },
+          "number": { "type": ["string", "null"], "description": "The emergency number the call goes to, null for none" }
         }
       },
       "EmergencyNumbers": {
