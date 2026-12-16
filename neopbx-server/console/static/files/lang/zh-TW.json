@@ -1803,6 +1803,7 @@
     "dial": {
       "call": "撥打",
       "call_name": "撥給 {name}",
+      "emergency_back": "已可再次撥出電話。",
       "empty": "輸入姓名或號碼",
       "erase": "刪除最後一個字元",
       "extension": "分機 {number}",
@@ -10583,6 +10584,7 @@
       "device_disabled": "你的網頁電話已關閉。請管理員將它開啟。",
       "device_limit": "你使用的裝置已達上限。請在設定的「你的裝置」中移除一台。",
       "device_removed": "此裝置已被移除。重新連線後即可在此撥打和接聽電話。",
+      "emergency_unavailable": "這支電話目前無法撥打緊急電話。請改用其他電話，例如手機。",
       "microphone_busy": "另一個程式正在使用麥克風。請關閉該程式後再試一次。",
       "microphone_denied": "瀏覽器封鎖了麥克風。請在網站設定中允許它。",
       "microphone_missing": "找不到麥克風。請連接麥克風後再試一次。",

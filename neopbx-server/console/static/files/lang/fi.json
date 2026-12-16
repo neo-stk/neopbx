@@ -1803,6 +1803,7 @@
     "dial": {
       "call": "Soita",
       "call_name": "Soita: {name}",
+      "emergency_back": "Puhelut toimivat taas.",
       "empty": "Kirjoita nimi tai numero",
       "erase": "Poista viimeinen merkki",
       "extension": "Alanumero {number}",
@@ -10583,6 +10584,7 @@
       "device_disabled": "Selainpuhelimesi on pois päältä. Pyydä ylläpitäjää kytkemään se päälle.",
       "device_limit": "Käytät jo niin monta laitetta kuin saat. Poista yksi asetusten kohdassa Omat laitteet.",
       "device_removed": "Tämä laite poistettiin. Yhdistä uudelleen, jotta voit soittaa ja vastata puheluihin täällä.",
+      "emergency_unavailable": "Tällä puhelimella ei voi juuri nyt soittaa hätänumeroon. Käytä toista puhelinta, esimerkiksi matkapuhelinta.",
       "microphone_busy": "Toinen ohjelma käyttää mikrofonia. Sulje se ja yritä uudelleen.",
       "microphone_denied": "Selain estää mikrofonin. Salli se sivuston asetuksista.",
       "microphone_missing": "Mikrofonia ei löytynyt. Liitä mikrofoni ja yritä uudelleen.",

@@ -1803,6 +1803,7 @@
     "dial": {
       "call": "Zadzwoń",
       "call_name": "Zadzwoń do {name}",
+      "emergency_back": "Połączenia znowu wychodzą.",
       "empty": "Wpisz nazwę lub numer",
       "erase": "Usuń ostatni znak",
       "extension": "Numer wewnętrzny {number}",
@@ -10587,6 +10588,7 @@
       "device_disabled": "Twój telefon w przeglądarce jest wyłączony. Poproś administratora o jego włączenie.",
       "device_limit": "Używasz już tylu urządzeń, ile możesz. Usuń jedno w sekcji Twoje urządzenia w ustawieniach.",
       "device_removed": "To urządzenie zostało usunięte. Połącz ponownie, aby dzwonić i odbierać połączenia tutaj.",
+      "emergency_unavailable": "Ten telefon nie może teraz zadzwonić na numer alarmowy. Użyj innego telefonu, na przykład komórki.",
       "microphone_busy": "Inny program używa mikrofonu. Zamknij go i spróbuj ponownie.",
       "microphone_denied": "Przeglądarka blokuje mikrofon. Zezwól na niego w ustawieniach witryny.",
       "microphone_missing": "Nie znaleziono mikrofonu. Podłącz mikrofon i spróbuj ponownie.",

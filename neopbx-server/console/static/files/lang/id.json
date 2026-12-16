@@ -1803,6 +1803,7 @@
     "dial": {
       "call": "Telepon",
       "call_name": "Telepon {name}",
+      "emergency_back": "Panggilan bisa keluar lagi.",
       "empty": "Ketik nama atau nomor",
       "erase": "Hapus karakter terakhir",
       "extension": "Ekstensi {number}",
@@ -10583,6 +10584,7 @@
       "device_disabled": "Telepon web Anda dimatikan. Minta administrator untuk menyalakannya.",
       "device_limit": "Anda sudah memakai perangkat sebanyak yang diizinkan. Hapus satu di Perangkat Anda pada pengaturan.",
       "device_removed": "Perangkat ini telah dihapus. Hubungkan kembali untuk melakukan dan menerima panggilan di sini.",
+      "emergency_unavailable": "Telepon ini tidak dapat menghubungi layanan darurat sekarang. Gunakan telepon lain, misalnya ponsel.",
       "microphone_busy": "Program lain sedang memakai mikrofon. Tutup program itu lalu coba lagi.",
       "microphone_denied": "Peramban memblokir mikrofon. Izinkan di pengaturan situs.",
       "microphone_missing": "Tidak ada mikrofon yang ditemukan. Sambungkan satu lalu coba lagi.",

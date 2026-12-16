@@ -1803,6 +1803,7 @@
     "dial": {
       "call": "Ring",
       "call_name": "Ring {name}",
+      "emergency_back": "Anrop går ut igjen.",
       "empty": "Skriv et navn eller nummer",
       "erase": "Slett det siste tegnet",
       "extension": "Internnummer {number}",
@@ -10583,6 +10584,7 @@
       "device_disabled": "Nettelefonen din er slått av. Be en administrator om å slå den på.",
       "device_limit": "Du bruker allerede så mange enheter som du har lov til. Fjern én under Dine enheter i innstillingene.",
       "device_removed": "Denne enheten ble fjernet. Koble til på nytt for å ringe og motta samtaler her.",
+      "emergency_unavailable": "Denne telefonen kan ikke ringe nødnumre akkurat nå. Bruk en annen telefon, for eksempel en mobil.",
       "microphone_busy": "Et annet program bruker mikrofonen. Lukk det og prøv igjen.",
       "microphone_denied": "Nettleseren blokkerer mikrofonen. Tillat den i nettstedsinnstillingene.",
       "microphone_missing": "Fant ingen mikrofon. Koble til en og prøv igjen.",

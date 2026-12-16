@@ -1803,6 +1803,7 @@
     "dial": {
       "call": "Gọi",
       "call_name": "Gọi {name}",
+      "emergency_back": "Đã gọi được trở lại.",
       "empty": "Nhập tên hoặc số",
       "erase": "Xóa ký tự cuối",
       "extension": "Số máy lẻ {number}",
@@ -10583,6 +10584,7 @@
       "device_disabled": "Điện thoại web của bạn đang tắt. Hãy nhờ quản trị viên bật lên.",
       "device_limit": "Bạn đã dùng số thiết bị tối đa được phép. Hãy gỡ một thiết bị trong Thiết bị của bạn ở phần cài đặt.",
       "device_removed": "Thiết bị này đã bị xóa. Hãy kết nối lại để thực hiện và nhận cuộc gọi tại đây.",
+      "emergency_unavailable": "Điện thoại này hiện không gọi được dịch vụ khẩn cấp. Hãy dùng điện thoại khác, ví dụ điện thoại di động.",
       "microphone_busy": "Một chương trình khác đang dùng micrô. Hãy đóng chương trình đó rồi thử lại.",
       "microphone_denied": "Trình duyệt đang chặn micrô. Hãy cho phép trong cài đặt trang web.",
       "microphone_missing": "Không tìm thấy micrô. Hãy kết nối một micrô rồi thử lại.",

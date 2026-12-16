@@ -1803,6 +1803,7 @@
     "dial": {
       "call": "Ring op",
       "call_name": "Ring til {name}",
+      "emergency_back": "Opkald går igennem igen.",
       "empty": "Skriv et navn eller nummer",
       "erase": "Slet det sidste tegn",
       "extension": "Lokalnummer {number}",
@@ -10583,6 +10584,7 @@
       "device_disabled": "Din webtelefon er slået fra. Bed en administrator om at slå den til.",
       "device_limit": "Du bruger allerede så mange enheder, som du må. Fjern en under Dine enheder i indstillingerne.",
       "device_removed": "Denne enhed blev fjernet. Opret forbindelse igen for at foretage og modtage opkald her.",
+      "emergency_unavailable": "Denne telefon kan ikke ringe til alarmcentralen lige nu. Brug en anden telefon, fx en mobil.",
       "microphone_busy": "Et andet program bruger mikrofonen. Luk det, og prøv igen.",
       "microphone_denied": "Browseren blokerer mikrofonen. Tillad den i webstedets indstillinger.",
       "microphone_missing": "Der blev ikke fundet nogen mikrofon. Tilslut en, og prøv igen.",

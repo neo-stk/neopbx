@@ -307,3 +307,33 @@ test('an emergency call goes out with the microphone blocked and the call screen
 	await incoming.do('hangup');
 	await expectCallState(page, id, 'ended');
 });
+
+// #1904: no call leaves without the connection. An emergency number on the
+// dial pad while the web caller reconnects says to use another phone at
+// once, and the dial pad says when calls go out again.
+test('112 on the dial pad while the connection is down says to use another phone, then that calls go out again', async ({
+	page
+}) => {
+	await openApp(page);
+	expect(await cutSockets(6)).toBe(1);
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					(window as unknown as { neopbxWebCaller: { snapshot: { registration: string } } }).neopbxWebCaller
+						.snapshot.registration
+			)
+		)
+		.toMatch(/reconnecting|failed/);
+	const pad = page.getByRole('group', { name: 'Keys' });
+	for (const key of '112') await pad.getByRole('button', { name: key, exact: true }).click();
+	const line = page.getByRole('alert');
+	await expect(line).toHaveText(
+		"This phone can't call the emergency services right now. Use another phone, such as a mobile."
+	);
+	await expectNoAxeViolations(page);
+	await shot(page, 'phone-emergency-down');
+	// The web caller connects again within its backoff after the cut
+	await expect(line).toHaveCount(0, { timeout: 60_000 });
+	await expect(page.getByText('Calls go out again.')).toBeVisible();
+});

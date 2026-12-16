@@ -1803,6 +1803,7 @@
     "dial": {
       "call": "Anrufen",
       "call_name": "{name} anrufen",
+      "emergency_back": "Anrufe sind wieder möglich.",
       "empty": "Name oder Nummer eingeben",
       "erase": "Letztes Zeichen löschen",
       "extension": "Durchwahl {number}",
@@ -10583,6 +10584,7 @@
       "device_disabled": "Dein Web-Telefon ist ausgeschaltet. Bitte einen Administrator, es einzuschalten.",
       "device_limit": "Du nutzt schon so viele Geräte, wie du darfst. Entferne eines unter „Deine Geräte“ in den Einstellungen.",
       "device_removed": "Dieses Gerät wurde entfernt. Verbinde dich erneut, um hier anzurufen und Anrufe anzunehmen.",
+      "emergency_unavailable": "Dieses Telefon kann gerade keinen Notruf absetzen. Nutze ein anderes Telefon, etwa dein Handy.",
       "microphone_busy": "Ein anderes Programm nutzt das Mikrofon. Schließe es und versuche es erneut.",
       "microphone_denied": "Der Browser blockiert das Mikrofon. Erlaube es in den Website-Einstellungen.",
       "microphone_missing": "Es wurde kein Mikrofon gefunden. Schließe eins an und versuche es erneut.",

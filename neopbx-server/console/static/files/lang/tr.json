@@ -1803,6 +1803,7 @@
     "dial": {
       "call": "Ara",
       "call_name": "{name} kişisini ara",
+      "emergency_back": "Aramalar yeniden yapılabiliyor.",
       "empty": "Bir ad veya numara yaz",
       "erase": "Son karakteri sil",
       "extension": "Dahili {number}",
@@ -10583,6 +10584,7 @@
       "device_disabled": "Web telefonunuz kapalı. Bir yöneticiden açmasını isteyin.",
       "device_limit": "İzin verilen sayıda cihazı zaten kullanıyorsun. Ayarlardaki Cihazların bölümünden birini kaldır.",
       "device_removed": "Bu cihaz kaldırıldı. Burada arama yapmak ve almak için yeniden bağlanın.",
+      "emergency_unavailable": "Bu telefon şu anda acil servisleri arayamıyor. Cep telefonu gibi başka bir telefon kullanın.",
       "microphone_busy": "Mikrofonu başka bir program kullanıyor. Programı kapatıp tekrar deneyin.",
       "microphone_denied": "Tarayıcı mikrofonu engelliyor. Site ayarlarından izin verin.",
       "microphone_missing": "Mikrofon bulunamadı. Bir mikrofon bağlayıp tekrar deneyin.",

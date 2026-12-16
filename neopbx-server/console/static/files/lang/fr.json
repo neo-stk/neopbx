@@ -1803,6 +1803,7 @@
     "dial": {
       "call": "Appeler",
       "call_name": "Appeler {name}",
+      "emergency_back": "Les appels passent à nouveau.",
       "empty": "Saisissez un nom ou un numéro",
       "erase": "Supprimer le dernier caractère",
       "extension": "Poste {number}",
@@ -10583,6 +10584,7 @@
       "device_disabled": "Votre téléphone web est désactivé. Demandez à un administrateur de l'activer.",
       "device_limit": "Vous utilisez déjà autant d'appareils que permis. Retirez-en un sous Vos appareils dans les réglages.",
       "device_removed": "Cet appareil a été supprimé. Reconnectez-vous pour passer et recevoir des appels ici.",
+      "emergency_unavailable": "Ce téléphone ne peut pas appeler les secours pour le moment. Utilisez un autre téléphone, par exemple un mobile.",
       "microphone_busy": "Un autre programme utilise le micro. Fermez-le et réessayez.",
       "microphone_denied": "Le navigateur bloque le microphone. Autorisez-le dans les paramètres du site.",
       "microphone_missing": "Aucun micro n'a été trouvé. Branchez-en un et réessayez.",

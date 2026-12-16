@@ -1803,6 +1803,7 @@
     "dial": {
       "call": "Ring",
       "call_name": "Ring {name}",
+      "emergency_back": "Samtal går ut igen.",
       "empty": "Skriv ett namn eller nummer",
       "erase": "Radera det sista tecknet",
       "extension": "Anknytning {number}",
@@ -10583,6 +10584,7 @@
       "device_disabled": "Din webbtelefon är avstängd. Be en administratör att slå på den.",
       "device_limit": "Du använder redan så många enheter som du får. Ta bort en under Dina enheter i inställningarna.",
       "device_removed": "Den här enheten togs bort. Anslut igen för att ringa och ta emot samtal här.",
+      "emergency_unavailable": "Den här telefonen kan inte ringa larmnumret just nu. Använd en annan telefon, till exempel en mobil.",
       "microphone_busy": "Ett annat program använder mikrofonen. Stäng det och försök igen.",
       "microphone_denied": "Webbläsaren blockerar mikrofonen. Tillåt den i webbplatsens inställningar.",
       "microphone_missing": "Ingen mikrofon hittades. Anslut en och försök igen.",

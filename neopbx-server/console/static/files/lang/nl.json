@@ -1803,6 +1803,7 @@
     "dial": {
       "call": "Bellen",
       "call_name": "{name} bellen",
+      "emergency_back": "Bellen lukt weer.",
       "empty": "Typ een naam of nummer",
       "erase": "Laatste teken wissen",
       "extension": "Toestel {number}",
@@ -10583,6 +10584,7 @@
       "device_disabled": "Je webtelefoon staat uit. Vraag een beheerder om hem aan te zetten.",
       "device_limit": "Je gebruikt al zoveel apparaten als mag. Verwijder er een onder Jouw apparaten in de instellingen.",
       "device_removed": "Dit apparaat is verwijderd. Maak opnieuw verbinding om hier te bellen en gebeld te worden.",
+      "emergency_unavailable": "Deze telefoon kan nu geen noodnummer bellen. Gebruik een andere telefoon, bijvoorbeeld een mobiel.",
       "microphone_busy": "Een ander programma gebruikt de microfoon. Sluit het en probeer het opnieuw.",
       "microphone_denied": "De browser blokkeert de microfoon. Sta hem toe in de site-instellingen.",
       "microphone_missing": "Er is geen microfoon gevonden. Sluit er een aan en probeer het opnieuw.",
