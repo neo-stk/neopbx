@@ -2544,6 +2544,8 @@
       "copied_other": "Skopiowano kroki: {count}.",
       "copy": "Kopiuj",
       "cut": "Wytnij",
+      "cut_open_ways": "Te drogi prowadziłyby donikąd po wycięciu: {ways}.",
+      "cut_title": "Wyciąć {step}?",
       "date_range": "{from} do {to}",
       "date_time": "Sprawdzić, czy jest {when}",
       "date_time_any": "Sprawdzić datę i godzinę (nie wybrano godzin)",

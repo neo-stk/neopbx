@@ -2544,6 +2544,8 @@
       "copied_other": "{count} stappen gekopieerd.",
       "copy": "Kopiëren",
       "cut": "Knippen",
+      "cut_open_ways": "Deze wegen leiden nergens meer heen zodra het geknipt is: {ways}.",
+      "cut_title": "{step} knippen?",
       "date_range": "{from} tot {to}",
       "date_time": "Controleren of het {when} is",
       "date_time_any": "Datum en tijd controleren (nog geen tijden gekozen)",

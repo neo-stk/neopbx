@@ -2544,6 +2544,8 @@
       "copied_other": "{count} lépés másolva.",
       "copy": "Másolás",
       "cut": "Kivágás",
+      "cut_open_ways": "Ezek az utak kivágás után sehová sem vezetnének: {ways}.",
+      "cut_title": "Kivágja ezt: {step}?",
       "date_range": "{from} és {to} között",
       "date_time": "Annak ellenőrzése, hogy {when} van-e",
       "date_time_any": "Dátum és idő ellenőrzése (még nincs idő kiválasztva)",

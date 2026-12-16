@@ -2544,6 +2544,8 @@
       "copied_other": "Zkopírované kroky: {count}.",
       "copy": "Kopírovat",
       "cut": "Vyjmout",
+      "cut_open_ways": "Tyto cesty by po vyjmutí nikam nevedly: {ways}.",
+      "cut_title": "Vyjmout {step}?",
       "date_range": "{from} až {to}",
       "date_time": "Zkontrolovat, zda je {when}",
       "date_time_any": "Zkontrolovat datum a čas (zatím bez časů)",

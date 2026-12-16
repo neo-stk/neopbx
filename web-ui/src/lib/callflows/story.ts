@@ -349,7 +349,14 @@ export interface Fragment {
 function textsOf(v: unknown, out: string[] = []): string[] {
 	if (typeof v === 'string') out.push(v);
 	else if (Array.isArray(v)) for (const x of v) textsOf(x, out);
-	else if (v && typeof v === 'object') for (const x of Object.values(v)) textsOf(x, out);
+	else if (v && typeof v === 'object')
+		for (const [k, x] of Object.entries(v)) {
+			// Spoken text names a variable only in a {{template}}, not as a
+			// word of the sentence (#1058)
+			if (k === 'text' && typeof x === 'string')
+				out.push(...[...x.matchAll(/\{\{([^}]*)\}\}/g)].map((m) => m[1] ?? ''));
+			else textsOf(x, out);
+		}
 	return out;
 }
 
@@ -442,8 +449,10 @@ function edgesOf(v: unknown): Edge[] {
 /**
  * Puts a fragment where a way leads. Its nodes get ids that are free in
  * the document, the variables it names that the document lacks are added,
- * and what the way led to before follows the fragment's only open way on,
- * when it has exactly one. Returns the new document and the root's new id.
+ * and what the way led to before follows the fragment's first open way on
+ * (the root's first, else the first of the steps after it), as adding a
+ * single step keeps it (#1058). Returns the new document and the root's
+ * new id.
  */
 export function pasteSteps(
 	doc: FlowDocument,
@@ -509,8 +518,8 @@ export function pasteSteps(
 			for (const p of portsOf(n, cat))
 				if (!targetOf(next, n.id, p) && !optional.has(p)) open.push({ from: n.id, port: p });
 		}
-		const only = open.length === 1 ? open[0] : undefined;
-		if (only) next = connect(next, only.from, only.port, before);
+		const first = open.find((w) => w.from === rootId) ?? open[0];
+		if (first) next = connect(next, first.from, first.port, before);
 	}
 	return { doc: next, id: rootId };
 }

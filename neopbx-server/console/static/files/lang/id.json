@@ -2544,6 +2544,8 @@
       "copied_other": "{count} langkah disalin.",
       "copy": "Salin",
       "cut": "Potong",
+      "cut_open_ways": "Jalur ini tidak akan menuju ke mana pun setelah dipotong: {ways}.",
+      "cut_title": "Potong {step}?",
       "date_range": "{from} sampai {to}",
       "date_time": "Periksa apakah sekarang {when}",
       "date_time_any": "Periksa tanggal dan jam (belum ada jam dipilih)",

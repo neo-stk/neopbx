@@ -2544,6 +2544,8 @@
       "copied_other": "{count} passi copiati.",
       "copy": "Copia",
       "cut": "Taglia",
+      "cut_open_ways": "Questi percorsi non porterebbero da nessuna parte una volta tagliato: {ways}.",
+      "cut_title": "Tagliare {step}?",
       "date_range": "dal {from} al {to}",
       "date_time": "Controllare se è {when}",
       "date_time_any": "Controllare data e ora (nessun orario scelto)",

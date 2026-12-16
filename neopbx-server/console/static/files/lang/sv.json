@@ -2544,6 +2544,8 @@
       "copied_other": "{count} steg kopierade.",
       "copy": "Kopiera",
       "cut": "Klipp ut",
+      "cut_open_ways": "De här vägarna leder ingenstans när det är urklippt: {ways}.",
+      "cut_title": "Klipp ut {step}?",
       "date_range": "{from} till {to}",
       "date_time": "Kontrollera om det är {when}",
       "date_time_any": "Kontrollera datum och tid (inga tider valda än)",

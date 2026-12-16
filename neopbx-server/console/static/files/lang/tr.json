@@ -2544,6 +2544,8 @@
       "copied_other": "{count} adım kopyalandı.",
       "copy": "Kopyala",
       "cut": "Kes",
+      "cut_open_ways": "Kesildikten sonra bu yollar hiçbir yere çıkmaz: {ways}.",
+      "cut_title": "{step} kesilsin mi?",
       "date_range": "{from} - {to}",
       "date_time": "{when} olup olmadığını kontrol et",
       "date_time_any": "Tarihi ve saati kontrol et (henüz saat seçilmedi)",

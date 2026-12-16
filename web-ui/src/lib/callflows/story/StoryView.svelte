@@ -264,6 +264,20 @@
 	}
 
 	async function cut(id: string) {
+		// Ways into the steps that would lead nowhere: ask, as Remove does (#1058)
+		const open = waysLeftOpen(editor.doc, catalogue, id, true, wayInto(rows, id));
+		if (open.length) {
+			const ways = open.map((w) => {
+				const from = nodeById.get(w.from);
+				return from ? `${stepName(w.from)}: ${wayText(from, [w.port], t, names)}` : w.port;
+			});
+			const ok = await confirm({
+				title: t('callflows.story.cut_title', { step: stepName(id) }),
+				message: t('callflows.story.cut_open_ways', { ways: formatWords(ways) }),
+				confirmLabel: t('callflows.story.cut')
+			});
+			if (!ok) return;
+		}
 		if (!(await copy(id))) return;
 		editor.apply(removeStep(editor.doc, catalogue, id, true));
 		editor.selected = null;

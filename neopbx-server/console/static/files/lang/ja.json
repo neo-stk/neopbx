@@ -2544,6 +2544,8 @@
       "copied_other": "{count} 個のステップをコピーしました。",
       "copy": "コピー",
       "cut": "切り取り",
+      "cut_open_ways": "切り取ると、これらの経路はどこにもつながりません: {ways}。",
+      "cut_title": "{step} を切り取りますか？",
       "date_range": "{from} から {to}",
       "date_time": "{when} かどうか確認する",
       "date_time_any": "日付と時刻を確認する (時間はまだ選ばれていません)",
