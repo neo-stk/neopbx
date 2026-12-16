@@ -303,6 +303,21 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				}),
 				actionLabel: t('home.att_dial_codes_action')
 			};
+		case 'emergency_line_caller_id':
+			return {
+				title: tn(
+					'home.att_emergency_caller_id_title_one',
+					'home.att_emergency_caller_id_title_other',
+					item.count,
+					{
+						line: d.line ?? ''
+					}
+				),
+				detail: d.department
+					? t('home.att_emergency_caller_id_detail_department', { department: d.department })
+					: t('home.att_emergency_caller_id_detail'),
+				actionLabel: t('home.att_emergency_caller_id_action')
+			};
 		case 'site_emergency_line':
 			return {
 				title: tn('home.att_site_line_title_one', 'home.att_site_line_title_other', item.count, {

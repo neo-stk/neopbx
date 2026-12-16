@@ -700,6 +700,13 @@ func renderFailsafe(w *confWriter, cfg Config) {
 			"its endpoint) or else of the server's, in turn, the next one after any",
 			"failure. Each trunk carries its own caller ID, and they are never anonymous.",
 		)
+		var ppiTrunks []Trunk
+		for _, t := range cfg.Trunks {
+			if t.SendPPI {
+				ppiTrunks = append(ppiTrunks, t)
+			}
+		}
+		ppi := len(ppiTrunks) > 0
 		trunk := func(i int) string { return fmt.Sprintf("%s%d", EmergencyTrunkVar, i) }
 		cid := func(i int) string { return fmt.Sprintf("%s%d", EmergencyCallerIDVar, i) }
 		for _, n := range numbers {
@@ -716,12 +723,31 @@ func renderFailsafe(w *confWriter, cfg Config) {
 			w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s${NPBX_HOP}}" = ""]?dial)`, EmergencyCallerIDVar))
 			w.dialplan(fmt.Sprintf(" same => n,Set(CALLERID(num)=${%s${NPBX_HOP}})", EmergencyCallerIDVar))
 			w.dialplan(" same => n(dial),Set(CALLERID(num-pres)=allowed)")
-			w.dialplan(" same => n,Dial(PJSIP/${EXTEN}@${NPBX_TRUNK})")
+			if ppi {
+				// The emergency caller ID in P-Preferred-Identity on the
+				// trunks whose provider reads it there, as the engine
+				// sends it (P42a): the trunk's own extension of
+				// FailsafePPIContext adds it to the new channel
+				w.dialplan(fmt.Sprintf(" same => n,Set(_%s=${%s${NPBX_HOP}})", ppiVar, EmergencyCallerIDVar))
+				w.dialplan(fmt.Sprintf(" same => n,Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},,b(%s^${NPBX_TRUNK}^1))", FailsafePPIContext))
+			} else {
+				w.dialplan(" same => n,Dial(PJSIP/${EXTEN}@${NPBX_TRUNK})")
+			}
 			w.dialplan(` same => n,GotoIf($["${DIALSTATUS}" = "ANSWER"]?done)`)
 			w.dialplan(" same => n,Set(NPBX_HOP=$[${NPBX_HOP} + 1])")
 			w.dialplan(" same => n,Goto(next)")
 			w.dialplan(" same => n(none),Hangup(34)")
 			w.dialplan(" same => n(done),Hangup()")
+		}
+		if ppi {
+			w.section(FailsafePPIContext, "Before an emergency call goes out on a trunk whose provider reads the caller ID",
+				"from P-Preferred-Identity, the header with the emergency caller ID.")
+			w.dialplan("exten => _[a-z]!,1,Return()")
+			for _, t := range ppiTrunks {
+				w.dialplan(fmt.Sprintf(`exten => %s,1,GotoIf($["${%s}" = ""]?done)`, TrunkEndpoint(t.ID), ppiVar))
+				w.dialplan(fmt.Sprintf(" same => n,Set(PJSIP_HEADER(add,P-Preferred-Identity)=<sip:${%s}@%s>)", ppiVar, t.ppiDomain()))
+				w.dialplan(" same => n(done),Return()")
+			}
 		}
 	}
 
@@ -941,3 +967,11 @@ func sortedAliases(aliases map[string]string, numbers []string) []string {
 	sort.Strings(out)
 	return out
 }
+
+// FailsafePPIContext is the pre-dial handler of the failsafe's emergency
+// calls: an extension per trunk that sends P-Preferred-Identity (P42a).
+const FailsafePPIContext = "neopbx-failsafe-ppi"
+
+// ppiVar carries the emergency caller ID to the new channel of an
+// emergency call, for its P-Preferred-Identity header.
+const ppiVar = "NPBX_PPI"

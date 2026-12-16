@@ -223,7 +223,7 @@ func TrunkConfig(t Trunk, password string, dids []string) (astconf.Trunk, provid
 			ID: id, Mode: astconf.TrunkMode(g.Mode), Host: g.Host, Port: g.Port, Transport: astconf.Transport(t.Transport),
 			Username: g.Username, Password: password, AuthUsername: g.AuthUsername, FromUser: g.FromUser,
 			FromDomain: g.FromDomain, Match: slices.Clone(g.Match), Codecs: slices.Clone(codecs),
-			SRTP: g.SRTP, T38: g.T38, DTMF: g.DTMF, SendPAI: header == providers.HeaderPAI, DIDs: dids,
+			SRTP: g.SRTP, T38: g.T38, DTMF: g.DTMF, SendPAI: header == providers.HeaderPAI, SendPPI: header == providers.HeaderPPI, DIDs: dids,
 			OutboundProxy: g.OutboundProxy, OutboundProxyPort: g.OutboundProxyPort,
 		}
 		return at, profile, nil
@@ -378,6 +378,17 @@ func (s *Store) UpdateTrunk(ctx context.Context, tx *store.Tx, t Trunk, password
 	}
 	if err := checkTrunk(t, plain); err != nil {
 		return err
+	}
+	// An emergency line keeps carrying the emergency caller ID: a change
+	// that would lose it waits until another line is chosen (#921). A
+	// line that did not carry it before (chosen before the check) still
+	// takes every other edit (P42a)
+	if carriesCallerID(old) && !carriesCallerID(t) {
+		if is, err := emergencyLine(ctx, tx, t.ID); err != nil {
+			return err
+		} else if is {
+			return ErrEmergencyLineHidesCallerID
+		}
 	}
 	if err := checkDestination(ctx, tx, t.DefaultDestination); err != nil {
 		return err

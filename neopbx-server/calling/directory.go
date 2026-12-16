@@ -511,6 +511,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		r.DIDs[d.Number] = ed
 	}
 	formats := map[string]numbering.Format{}
+	carries := map[string]bool{}
 	for _, t := range trunks {
 		password, err := s.TrunkPassword(t)
 		if err != nil {
@@ -551,6 +552,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		}
 		r.Trunks[et.ID] = et
 		formats[et.ID] = profile.CallerIDFormat
+		carries[et.ID] = at.CarriesCallerID()
 		if t.Enabled {
 			snap.model.trunks = append(snap.model.trunks, at)
 			if profile.InboundFormat == numbering.FormatE164NoPlus {
@@ -565,6 +567,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	// with the caller ID in that trunk's format. The trunks an admin chose
 	// are marked; Part leaves out the trunks the server does not offer
 	// (offeredHops).
+	stale := map[string]bool{}
 	route := func(department, callerID string) []astconf.EmergencyHop {
 		var out []astconf.EmergencyHop
 		chosen := r.EmergencyChosen(department)
@@ -574,7 +577,16 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			if cid == "" {
 				cid = t.MainNumber
 			}
-			hop := astconf.EmergencyHop{TrunkID: id, Chosen: chosen[id]}
+			// A chosen line that cannot carry the caller ID (chosen before
+			// the check of the API, or changed by a template or a restore,
+			// #921) stays first: where the call lands comes before the
+			// caller ID (P42a). It is not marked chosen, so the rest of
+			// the configuration still applies; its calls show the line's
+			// own number, and the server says so once per line and read.
+			hop := astconf.EmergencyHop{TrunkID: id, Chosen: chosen[id] && carries[id]}
+			if chosen[id] && !carries[id] {
+				stale[id] = true
+			}
 			if cid != "" {
 				hop.CallerID = plan.Format(cid, formats[id])
 			}
@@ -676,6 +688,9 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		if h := hints[x.ID]; h != nil {
 			snap.model.hints = append(snap.model.hints, *h)
 		}
+	}
+	for _, id := range sortedIDs(stale) {
+		logging.Logf("calling", "WARN: the emergency line %q (%s) cannot carry the emergency caller ID: its emergency calls show the line's own number; choose another emergency line", r.Trunks[id].Name, id)
 	}
 	snap.model.emergency = astconf.Emergency{Countries: countries, Route: serverRoute}
 	if fb, err := config(ctx, q, KeyFallbackExtension); err != nil {

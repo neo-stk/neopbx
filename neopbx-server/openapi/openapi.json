@@ -20423,7 +20423,7 @@
         "operationId": "updateTrunk",
         "tags": ["trunks"],
         "summary": "Change a trunk",
-        "description": "The template stays (trunk_fixed); a missing password keeps the old one.",
+        "description": "The template stays (trunk_fixed); a missing password keeps the old one. An emergency line keeps carrying the emergency caller ID: a change that sets the user in From without P-Asserted-Identity is refused while it is the server's or a department's emergency line (emergency_line_hides_caller_id).",
         "x-permission": "trunk.edit",
         "security": [
           { "session": [] },
@@ -23255,7 +23255,7 @@
         "operationId": "setEmergency",
         "tags": ["call_rules"],
         "summary": "Set the server's emergency trunk and caller ID",
-        "description": "Needs trunk.edit from a system role.",
+        "description": "Needs trunk.edit from a system role. A line that sets the user in From without P-Asserted-Identity cannot carry the emergency caller ID and is refused (emergency_line_hides_caller_id).",
         "x-permission": "trunk.edit",
         "security": [
           { "session": [] },
@@ -23309,7 +23309,7 @@
         "operationId": "setDepartmentEmergency",
         "tags": ["call_rules"],
         "summary": "Set a department's own emergency trunk and caller ID",
-        "description": "Both empty: the department takes the server's. An account whose permission does not reach every department may only name a trunk the department may use (trunk_not_assigned).",
+        "description": "Both empty: the department takes the server's. An account whose permission does not reach every department may only name a trunk the department may use (trunk_not_assigned). A line that sets the user in From without P-Asserted-Identity cannot carry the emergency caller ID and is refused (emergency_line_hides_caller_id).",
         "x-permission": "route.edit",
         "security": [
           { "session": [] },
@@ -73905,6 +73905,10 @@
           "last_resort": {
             "type": "boolean",
             "description": "True in multi-company mode for a line only other companies may use: the call takes it after every line its company may use, and the emergency service may then see that line's number. Lines the person may not see carry it too."
+          },
+          "hides_caller_id": {
+            "type": "boolean",
+            "description": "True for a line that cannot send the emergency caller ID (chosen before that was refused): its calls show the line's own number, whatever caller_id says. Left out when false."
           }
         }
       },
@@ -77749,7 +77753,8 @@
               "number_emergency",
               "phone_config_not_loaded",
               "site_emergency_line",
-              "asterisk_outdated"
+              "asterisk_outdated",
+              "emergency_line_caller_id"
             ]
           },
           "severity": {

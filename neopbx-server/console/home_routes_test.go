@@ -1490,3 +1490,42 @@ func TestHomeSaysWhenAsteriskIsNotTheExpectedBuild(t *testing.T) {
 		})
 	}
 }
+
+// Home names a chosen emergency line that cannot carry the emergency
+// caller ID, with its name and department, until it carries it again
+// (P42a (3)).
+func TestHomeNamesAnEmergencyLineThatCannotCarryTheCallerID(t *testing.T) {
+	db := storetest.Migrated(t)
+	s := newServer(t, db, nil)
+	owner := s.setup()
+	schema := newSchemaCheck(t)
+	deptID := firstDepartment(t, owner)
+	line := owner.do("POST", "/api/trunks", map[string]any{"name": "Branch line", "template_id": "generic", "transport": "udp",
+		"settings": map[string]any{"mode": "address", "host": "198.51.100.7", "from_user": "3023125", "caller_id_mode": "pai"}}).
+		want(t, 201, "line").data()["id"].(string)
+	owner.do("PUT", "/api/emergency/departments/"+deptID, map[string]any{"trunk_id": line, "caller_id": "+493023125000"}).want(t, 200, "department line")
+	h := owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data()
+	if row := homeAttentionMap(t, h)[overview.AttentionEmergencyCallerID]; row != nil {
+		t.Fatalf("a line that carries the caller ID: %v", row)
+	}
+	// Its settings changed outside the check (an older server, a restore)
+	if _, err := db.Exec(context.Background(), `UPDATE trunks SET settings = REPLACE(settings, '"caller_id_mode":"pai"', '"caller_id_mode":"from"') WHERE id = ?`, line); err != nil {
+		t.Fatal(err)
+	}
+	s.srv.Deps().Calling.Directory().Invalidate()
+	h = owner.do("GET", "/api/console/home", nil).want(t, 200, "home with the old line").data()
+	schema.want(h, "ConsoleHome")
+	row := homeAttentionMap(t, h)[overview.AttentionEmergencyCallerID]
+	details, _ := row["details"].(map[string]any)
+	if row == nil || row["severity"] != overview.SeverityWarning || details["line"] != "Branch line" || details["department"] == "" ||
+		row["href"] != "/admin/lines/providers/"+line {
+		t.Fatalf("row %v in %v", row, h["attention"])
+	}
+	// Set to P-Asserted-Identity again, it carries the number and the item goes
+	owner.do("PATCH", "/api/trunks/"+line, map[string]any{"settings": map[string]any{"mode": "address", "host": "198.51.100.7",
+		"from_user": "3023125", "caller_id_mode": "pai"}}).want(t, 200, "line with PAI")
+	h = owner.do("GET", "/api/console/home", nil).want(t, 200, "home fixed").data()
+	if row := homeAttentionMap(t, h)[overview.AttentionEmergencyCallerID]; row != nil {
+		t.Fatalf("the item stayed: %v", row)
+	}
+}
