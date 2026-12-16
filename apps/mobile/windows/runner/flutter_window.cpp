@@ -71,6 +71,12 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // A close that keeps the app in the tray never reaches the engine: it would
+  // ask the app to quit, which lets the fax printer go, and then only hide
+  // the window (#1978).
+  if (auto handled = HandleDesktopCloseToTray(hwnd, message)) {
+    return *handled;
+  }
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

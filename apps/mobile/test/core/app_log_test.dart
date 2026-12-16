@@ -519,4 +519,20 @@ void main() {
     }
     expect(ran, ['explorer.exe /logs', 'open /logs', 'xdg-open /logs']);
   });
+
+  test('the fax printer line keeps its steps and counts and nothing of a printout', () {
+    final line = logLine(DateTime.utc(2026, 12, 16), 'fax_printer', {
+      'step': 'let_go',
+      'kind': 'quit',
+      'count': 2,
+      'name': 'Contract for Mira Novak.pdf',
+    });
+    expect(jsonDecode(line!), {
+      't': '2026-12-16T00:00:00.000Z',
+      'event': 'fax_printer',
+      'step': 'let_go',
+      'kind': 'quit',
+      'count': 2,
+    });
+  });
 }
