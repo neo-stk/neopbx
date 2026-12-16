@@ -16,15 +16,21 @@
 #   - the first-run setup refuses no code and a wrong one, and makes the
 #     owner with the code; the owner signs in, the root file system was
 #     grown to the bigger disk
+#   - two farm phones register on the VM's Asterisk and call each other:
+#     ringing, audio both ways, DTMF, hang-up (package phonefarm/vmcall);
+#     only with NEOPBX_VM_TAP, a tap interface whose network gives the VM
+#     192.168.100.10 by DHCP and the runner 192.168.100.1, as the VM image
+#     workflow sets up: RTP needs addresses both sides reach
 #   - after a clean shutdown and a new start the owner still signs in, the
 #     server is connected to Asterisk again and the setup code is gone
 #
-# It needs qemu-system-x86_64, qemu-img and curl; /dev/kvm makes it fast.
-# APPLIANCE_TEST_PORT (default 18000) is the first of four ports on
-# 127.0.0.1 it forwards into the VM.
+# It needs qemu-system-x86_64, qemu-img and curl, and Go for the call;
+# /dev/kvm makes it fast. APPLIANCE_TEST_PORT (default 18000) is the first
+# of four ports on 127.0.0.1 it forwards into the VM.
 
 set -Eeuo pipefail
 
+repo=$(cd "$(dirname "$0")/../.." && pwd)
 image=$(readlink -f "${1:?usage: boot.sh IMAGE.qcow2 [VERSION]}")
 want_version=${2:-}
 port=${APPLIANCE_TEST_PORT:-18000}
@@ -34,6 +40,9 @@ HTTPS=https://127.0.0.1:$P_HTTPS
 work=$(mktemp -d "${TMPDIR:-/tmp}/neopbx-vm-image-test.XXXXXX")
 run=0
 pid=""
+TAP=${NEOPBX_VM_TAP:-}
+tap_nic=()
+[ -z "$TAP" ] || tap_nic=(-nic "tap,ifname=$TAP,script=no,downscript=no,model=virtio-net-pci")
 
 step() { printf '\n=== %s\n' "$*"; }
 pass() { printf 'ok   %s\n' "$*"; }
@@ -63,6 +72,7 @@ start_vm() {
 		-monitor "tcp:127.0.0.1:$P_MON,server=on,wait=off" \
 		-drive "file=$work/disk.qcow2,if=virtio,format=qcow2" \
 		-nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:$P_HTTP-:3376,hostfwd=tcp:127.0.0.1:$P_HTTPS-:443,hostfwd=tcp:127.0.0.1:$P_SSH-:22" \
+		"${tap_nic[@]}" \
 		-pidfile "$work/qemu.pid" -daemonize
 	pid=$(cat "$work/qemu.pid")
 }
@@ -181,6 +191,16 @@ pass "GET /api/pbx/status is connected"
 total=$(curl -fsSk -b "$work/jar" "$HTTPS/api/system/storage" | grep -o '"total_bytes":[0-9]*' | head -n 1 | cut -d: -f2)
 [ -n "$total" ] && [ "$total" -gt "$image_bytes" ] || fail "the root file system has $total bytes, the image's disk $image_bytes"
 pass "the root file system grew to the bigger disk ($((total / 1024 / 1024 / 1024)) GiB)"
+
+step "a call through the VM"
+if [ -n "$TAP" ]; then
+	(cd "$repo/neopbx-server" && NEOPBX_VM_URL=$HTTPS NEOPBX_VM_PASSWORD=$password \
+		NEOPBX_VM_SIP=192.168.100.10:5060 NEOPBX_VM_PHONE_IP=192.168.100.1 \
+		go test -count=1 -v -run '^TestACallThroughTheVMImage$' ./phonefarm/vmcall/) || fail "the call through the VM failed"
+	pass "two farm phones registered on the VM and called each other, with audio both ways and DTMF"
+else
+	echo "skipped: no tap network (NEOPBX_VM_TAP), so no call"
+fi
 
 step "a clean shutdown and a new start"
 stop_vm
