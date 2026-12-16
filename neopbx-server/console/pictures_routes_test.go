@@ -19,6 +19,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/pictures"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeldap"
+	"github.com/neodeskapp/neopbx/neopbx-server/live"
 )
 
 // Profile pictures through the whole pipeline: from the provider, the
@@ -279,6 +280,49 @@ func TestOwnAndAdminPicturesAndWhoMayChangeThem(t *testing.T) {
 		_ = db.QueryRow(context.Background(), `SELECT COUNT(*) FROM account_pictures WHERE account_id = ?`, adaID).Scan(&n)
 		if n != 0 {
 			t.Error("the picture outlived its account")
+		}
+	})
+}
+
+// A colleague's app hears that a picture changed and reads the list of
+// pictures again at once (#1102). The message names nobody.
+func TestAPictureChangeReachesColleaguesWithoutNamingAnyone(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		ls := newLiveServer(t, db)
+		owner := ls.setup()
+		main := defaultDepartment(t, owner)
+		ls.addUser(owner, "ben", main, "user")
+		adaID := ls.addUser(owner, "ada", main, "user")
+		b := ls.login("ben", "ben-password", "192.0.2.71")
+		a := ls.login("ada", "ada-password", "192.0.2.72")
+		sock, _ := ls.dial(a)
+		deadline := time.Now().Add(5 * time.Second)
+		for ls.srv.Sockets().Count() < 1 && time.Now().Before(deadline) {
+			time.Sleep(20 * time.Millisecond)
+		}
+		time.Sleep(100 * time.Millisecond)
+		changed := func(ev map[string]any) bool { return ev["type"] == live.TypePicturesChanged }
+
+		upload(b, "/api/me/avatar", colourField(t, color.NRGBA{R: 200, A: 255}, 40)).want(t, 200, "own picture")
+		ev := waitLiveEvent(t, sock, 3*time.Second, changed)
+		if ev == nil {
+			t.Fatal("ada heard nothing of ben's new picture")
+		}
+		for k := range ev {
+			if k != "type" && k != "at" {
+				t.Errorf("the message names more than the change: %v", ev)
+			}
+		}
+		b.do("DELETE", "/api/me/avatar", nil).want(t, 200, "own picture removed")
+		if waitLiveEvent(t, sock, 3*time.Second, changed) == nil {
+			t.Error("ada heard nothing of ben's removed picture")
+		}
+		// Removing a picture that is not there changes nothing
+		b.do("DELETE", "/api/me/avatar", nil).want(t, 200, "nothing to remove")
+		assertNoLiveEvent(t, sock, 400*time.Millisecond, changed, "a removal of no picture")
+		upload(owner, "/api/users/"+adaID+"/avatar", colourField(t, color.NRGBA{B: 200, A: 255}, 40)).want(t, 200, "admin sets")
+		if waitLiveEvent(t, sock, 3*time.Second, changed) == nil {
+			t.Error("ada heard nothing of the picture the admin set")
 		}
 	})
 }

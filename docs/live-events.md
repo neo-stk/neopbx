@@ -82,6 +82,7 @@ is about.
 | `voicemail.message_created`, `voicemail.message_updated`, `voicemail.message_deleted`, `voicemail.box_updated` | `voicemail` | the box's owner extension, the member extensions of a shared box, and `voicemail.view` or `voicemail.edit` in the box's department |
 | `fax.changed` | `fax` | the box's readers (the person of a personal box, the members of a team's box, the members of a department's box), `fax.edit` in the box's department, and `fax.view` there for every box but a person's own (decision P107) |
 | `calls.missed_seen` | `missed_calls` | only the signed-in account whose missed calls were marked seen |
+| `pictures.changed` | none | on one company everyone signed in; with several companies the departments of the person whose picture changed, that person and the system roles |
 | `queue.missed_handled` | `queue_missed` (`call_id`, `queue_id`) | `queue.view` in the queue's department, and the queue's agents and supervisors by their extensions: who sees the queue's follow-up list ([queues.md](queues.md#following-up-abandoned-calls)) |
 | `app_enrolment.redeemed` | `enrolment` | the account whose setup code was redeemed (own sockets only, not while an admin is signed in as that account) |
 
@@ -313,6 +314,14 @@ Sent when one of a person's devices marks missed calls seen (`POST /api/me/misse
 
 ```json
 {"type": "calls.missed_seen", "at": "…", "missed_calls": {"unseen": 0, "seen_at": "2026-12-07T10:00:05.120Z"}}
+```
+
+Sent when a profile picture was set, changed or removed: by the person, by an admin, or taken from
+a sign-in or the directory. It names nobody; the apps read `GET /api/users/avatars` again, which
+lists only the people the reader sees, and otherwise read it once a minute.
+
+```json
+{"type": "pictures.changed", "at": "…"}
 ```
 
 ## For the parts that build on it

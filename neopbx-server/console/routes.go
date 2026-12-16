@@ -81,6 +81,9 @@ func registerRoutes(d *kit.Deps, a *authn.Service, phones *provisioning.Service,
 	if d.Pictures == nil && d.Store != nil {
 		d.Pictures = pictures.New(d.Store, a.Now)
 	}
+	if d.Pictures != nil {
+		d.Pictures.OnChange(func(accountID int64) { publishPicturesChanged(d, accountID) })
+	}
 	signin.Register(d, a)
 	certificates.Register(d, a)
 	shell.Register(d, a, brand)
