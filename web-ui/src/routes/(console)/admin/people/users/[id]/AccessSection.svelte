@@ -16,6 +16,7 @@
 		listUserSessions,
 		setSystemRole,
 		setUserPanelAccess,
+		signInChanges,
 		type Membership,
 		type User
 	} from '#lib/api/users.ts';
@@ -120,9 +121,45 @@
 		}
 	}
 
+	const changeKeys = {
+		password_link: 'users.sign_in_change_password_link',
+		email: 'users.sign_in_change_email',
+		email_confirmed: 'users.sign_in_change_email_confirmed',
+		app_invitation: 'users.sign_in_change_app_invitation',
+		second_factor_removed: 'users.sign_in_change_second_factor_removed'
+	} as const;
+
+	/**
+	 * Before an account's first system role, the dialog names its address and
+	 * what others changed about how it signs in lately (decision P151e)
+	 */
+	async function confirmFirstRole(): Promise<boolean> {
+		const c = await signInChanges(user.id);
+		const name = user.display_name;
+		const items = c.changes.map((ch) => {
+			const who = ch.via === 'token' ? t('users.sign_in_change_by_token', { username: ch.by }) : ch.by;
+			return `${formatDateTime(ch.at)}: ${t(changeKeys[ch.what], { who })}`;
+		});
+		return confirm({
+			title: t('users.first_role_title', { name }),
+			message: [
+				c.email
+					? t('users.first_role_address', { name, email: c.email })
+					: t('users.first_role_no_address', { name }),
+				items.length
+					? t('users.first_role_changes', { name, days: c.days })
+					: t('users.first_role_no_changes', { name, days: c.days })
+			].join(' '),
+			items,
+			after: t('users.first_role_after', { name }),
+			confirmLabel: t('users.first_role_confirm')
+		});
+	}
+
 	async function saveSystemRole() {
 		busy = true;
 		try {
+			if (!user.system_role && systemRole && !(await confirmFirstRole())) return;
 			await withStepUp(() => setSystemRole(user.id, systemRole));
 			systemLine = { message: t('users.system_role_saved'), tone: 'ok' };
 			onchanged();

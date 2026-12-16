@@ -52,6 +52,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Post("/api/users/{id}/disable", h.disable, d.RequirePermission("account.edit"), roles)
 	d.Router.Post("/api/users/{id}/enable", h.enable, d.RequirePermission("account.edit"), roles)
 	d.Router.Put("/api/users/{id}/system-role", h.systemRole, d.RequirePermission("role.assign"), roles)
+	d.Router.Get("/api/users/{id}/sign-in-changes", h.signInChanges, d.RequirePermission("role.assign"))
 	d.Router.Post("/api/users/{id}/password-link", h.passwordLink, d.RequirePermission("account.edit"), a.StepUpForSessions, roles)
 	d.Router.Delete("/api/users/{id}/second-factor", h.removeFactor, d.RequirePermission("account.edit"), a.RequireStepUp, roles)
 	d.Router.Post("/api/users/{id}/directory-entry/release", h.releaseEntry, d.RequirePermission("account.edit"), a.RequireStepUp, roles)
@@ -678,6 +679,7 @@ func (h *handlers) systemRole(w http.ResponseWriter, r *http.Request) {
 		h.answer(w, r, a.ID)
 		return
 	}
+	signinsettings.About(r, a.ID)
 	if !signinsettings.ChangeRoles(w, r) {
 		return
 	}
@@ -696,6 +698,37 @@ func (h *handlers) systemRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.answer(w, r, a.ID)
+}
+
+// signInChanges answers GET /api/users/{id}/sign-in-changes: the account's
+// address and what others changed about how one signs in as it during the
+// last SignInChangeDays, which whoever gives it a system role sees first
+// (decision P151e). Only whoever may give a system role reads it.
+func (h *handlers) signInChanges(w http.ResponseWriter, r *http.Request) {
+	a, ok := h.target(w, r, "account.view")
+	if !ok {
+		return
+	}
+	if !authn.Grants(r).CanAssignSystemRole() {
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.only_owner_assigns", "permission_denied")
+		return
+	}
+	since := h.a.Now().AddDate(0, 0, -lifecycle.SignInChangeDays)
+	changes, err := lifecycle.SignInChanges(r.Context(), h.d.Store, a.ID, since)
+	if err != nil {
+		routeutil.Internal(w, r, "sign-in changes", err)
+		return
+	}
+	kit.OK(w, r, signInChangesAnswer{Email: a.Email, EmailConfirmed: a.EmailConfirmed, EmailByHolder: a.EmailByHolder,
+		Days: lifecycle.SignInChangeDays, Changes: changes})
+}
+
+type signInChangesAnswer struct {
+	Email          string                   `json:"email"`
+	EmailConfirmed bool                     `json:"email_confirmed"`
+	EmailByHolder  bool                     `json:"email_confirmed_by_holder"`
+	Days           int                      `json:"days"`
+	Changes        []lifecycle.SignInChange `json:"changes"`
 }
 
 // passwordLink makes a new password link. With send_mail it also goes to

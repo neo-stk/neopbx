@@ -12194,6 +12194,135 @@
         }
       }
     },
+    "/api/users/{id}/sign-in-changes": {
+      "get": {
+        "operationId": "getSignInChanges",
+        "tags": [
+          "users"
+        ],
+        "summary": "What others changed about an account's sign-in",
+        "description": "The account's address and what others changed about how one signs in as it during the last 30 days: password links made, the address changed or confirmed, app invitations made, the second factor removed. The console shows it before an account gets its first system role (decision P151e). Only whoever may give a system role reads it.",
+        "x-permission": "role.assign",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The account's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "email",
+                        "email_confirmed",
+                        "email_confirmed_by_holder",
+                        "days",
+                        "changes"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "email": {
+                          "type": "string"
+                        },
+                        "email_confirmed": {
+                          "type": "boolean"
+                        },
+                        "email_confirmed_by_holder": {
+                          "type": "boolean",
+                          "description": "The holder confirmed the address through the link mailed to it, or set it up as the first owner. A password reset of an account with a system role goes only to such an address."
+                        },
+                        "days": {
+                          "type": "integer",
+                          "description": "How many days back the changes go."
+                        },
+                        "changes": {
+                          "type": "array",
+                          "description": "Newest first, at most 50.",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "at",
+                              "by",
+                              "via",
+                              "what"
+                            ],
+                            "additionalProperties": false,
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "by": {
+                                "type": "string",
+                                "description": "The account that made the change."
+                              },
+                              "via": {
+                                "type": "string",
+                                "description": "Through what: session, token, app and the like."
+                              },
+                              "what": {
+                                "type": "string",
+                                "enum": [
+                                  "password_link",
+                                  "email",
+                                  "email_confirmed",
+                                  "app_invitation",
+                                  "second_factor_removed"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/css/branding.css": {
       "get": {
         "operationId": "getBrandingCSS",

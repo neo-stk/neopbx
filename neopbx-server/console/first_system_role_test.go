@@ -74,3 +74,71 @@ func TestAFirstSystemRoleEndsTheWaysInOthersSetUp(t *testing.T) {
 		})
 	}
 }
+
+// Before an account gets its first system role, whoever gives it sees the
+// account's address and what others changed about how one signs in as it
+// during the last 30 days, and the other owners' notice names the same
+// (decision P151e). Only whoever may give a system role reads them.
+func TestWhoGivesAFirstSystemRoleSeesWhatOthersChanged(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, relay := mailServer(t, db)
+		owner := s.setup()
+		configureMail(t, owner, relay)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.fernhill-it.example"}).want(t, 200, "console address")
+		dept := defaultDepartment(t, owner)
+		owner.stepUp(ownerPassword)
+		ids := map[string]string{}
+		for _, u := range []struct{ name, role string }{{"clara", "owner"}, {"bea", "system_admin"}, {"carl", ""}} {
+			ids[u.name] = owner.do("POST", "/api/users", map[string]any{"username": u.name, "email": u.name + "@fernhill-it.example",
+				"password": u.name + "-password-1", "department_id": dept, "role": "user"}).want(t, 201, u.name).data()["user"].(map[string]any)["id"].(string)
+			if u.role != "" {
+				owner.do("PUT", "/api/users/"+ids[u.name]+"/system-role", map[string]any{"role": u.role}).want(t, 200, u.name+" "+u.role)
+			}
+		}
+		script := s.client("192.0.2.210")
+		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "setup script", "full": true}).want(t, 201, "token").data()["token"].(string)
+		script.do("POST", "/api/users/"+ids["carl"]+"/password-link", nil).want(t, 201, "a token's link")
+		script.do("PATCH", "/api/users/"+ids["carl"], map[string]any{"email": "it-help@elsewhere.example"}).want(t, 200, "a token's address")
+
+		got := owner.do("GET", "/api/users/"+ids["carl"]+"/sign-in-changes", nil).want(t, 200, "changes").data()
+		if got["email"] != "it-help@elsewhere.example" {
+			t.Errorf("address %v", got["email"])
+		}
+		var whats []string
+		for _, c := range got["changes"].([]any) {
+			ch := c.(map[string]any)
+			if ch["by"] != "olivia" || ch["via"] != "token" {
+				t.Errorf("change %v", ch)
+			}
+			whats = append(whats, ch["what"].(string))
+		}
+		if strings.Join(whats, ",") != "email,password_link" {
+			t.Errorf("changes %v, want the address and the link, newest first", whats)
+		}
+		bea := s.login("bea", "bea-password-1", "192.0.2.214")
+		if a := bea.do("GET", "/api/users/"+ids["carl"]+"/sign-in-changes", nil); a.status != 403 {
+			t.Errorf("a system admin read them: %d", a.status)
+		}
+
+		s.deliver()
+		before := len(relay.Mails())
+		owner.do("PUT", "/api/users/"+ids["carl"]+"/system-role", map[string]any{"role": "system_admin"}).want(t, 200, "carl system admin")
+		s.deliver()
+		told := false
+		for _, m := range relay.Mails()[before:] {
+			p := readMail(t, m)
+			if p.to != "clara@fernhill-it.example" {
+				continue
+			}
+			told = true
+			for _, want := range []string{"carl", "it-help@elsewhere.example", "olivia made a password link", "changed the address"} {
+				if !strings.Contains(p.text, want) {
+					t.Errorf("the owners' notice lacks %q:\n%s", want, p.text)
+				}
+			}
+		}
+		if !told {
+			t.Error("the other owner was not told")
+		}
+	})
+}

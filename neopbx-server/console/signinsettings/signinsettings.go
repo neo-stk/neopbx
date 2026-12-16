@@ -33,6 +33,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/securitymail"
@@ -130,6 +131,19 @@ type change struct {
 	h        *declared
 	answered bool
 	tell     bool
+	// about is the account a change of a system role is about, for the
+	// owners' notice (About)
+	about int64
+}
+
+// About names the account the request's change of a system role is about,
+// before ChangeRoles: the owners' notice names its address and what others
+// changed about how one signs in as it during the last 30 days (decision
+// P151e).
+func About(r *http.Request, account int64) {
+	if c, ok := r.Context().Value(changeKey{}).(*change); ok {
+		c.about = account
+	}
 }
 
 // mint makes proofs; only this package holds it (decision P151d)
@@ -434,6 +448,19 @@ func notices(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request
 	if set, err := a.Settings(ctx); err == nil {
 		base = set.PublicURL
 	}
+	var about *securitymail.About
+	if c, ok := r.Context().Value(changeKey{}).(*change); ok && c.about != 0 && area == AreaRoles {
+		if acct, found, err := authn.GetAccount(ctx, d.Store, c.about); err == nil && found {
+			about = &securitymail.About{Username: acct.Username, Email: acct.Email}
+			changes, err := lifecycle.SignInChanges(ctx, d.Store, acct.ID, a.Now().AddDate(0, 0, -lifecycle.SignInChangeDays))
+			if err != nil {
+				return nil, err
+			}
+			for _, ch := range changes {
+				about.Changes = append(about.Changes, securitymail.Change{At: ch.At.Time, By: ch.By, Via: ch.Via, What: ch.What})
+			}
+		}
+	}
 	var out []securitymail.Notice
 	for _, id := range owners {
 		if p.Token == nil && id == p.Account.ID {
@@ -444,7 +471,7 @@ func notices(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request
 			continue
 		}
 		n := securitymail.Notice{Kind: securitymail.KindSettingsBySession, Account: owner,
-			By: p.Account.Username, Method: area, BaseURL: base, At: a.Now()}
+			By: p.Account.Username, Method: area, BaseURL: base, At: a.Now(), About: about}
 		if p.Token != nil {
 			n.Kind, n.Name = securitymail.KindSettingsByToken, p.Token.Name
 		}

@@ -2480,6 +2480,22 @@
       ]
     },
     {
+      "name": "users sign-in-changes",
+      "summary": "Show an account's address and what others changed about how it signs in during the last 30 days.",
+      "description": "Password links made, the address changed or confirmed, app invitations made, the second factor removed: what to look at before giving the account a system role. Only whoever may give a system role.",
+      "route": "GET /api/users/{id}/sign-in-changes",
+      "permission": "role.assign",
+      "args": [
+        {
+          "name": "id",
+          "help": "the account's id, from neopbx users list"
+        }
+      ],
+      "examples": [
+        "neopbx users sign-in-changes 15"
+      ]
+    },
+    {
       "name": "users app-invite",
       "summary": "Invite a person to set up the phone app.",
       "description": "Only for an account that never signed in and has no password or passkey. The link works once, in the phone app's scanner or in a browser to choose the password, for 24 hours or the --hours you choose (1, 24, 72 or 168); the account's open invitation ends. On a terminal the command also draws the QR code. With --send-mail the link also goes to the account's address.",
