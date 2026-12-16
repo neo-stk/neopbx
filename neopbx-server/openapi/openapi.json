@@ -73627,7 +73627,7 @@
       },
       "DryRun": {
         "type": "object",
-        "required": ["kind", "dialled", "number", "emergency", "anonymous", "rule_id", "destination", "trunks", "caller_id_warning"],
+        "required": ["kind", "dialled", "number", "emergency", "anonymous", "rule_id", "destination", "trunks", "passed_rules", "caller_id_warning"],
         "additionalProperties": false,
         "properties": {
           "kind": {
@@ -73648,6 +73648,19 @@
           "trunks": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/DryRunTrunk" }
+          },
+          "passed_rules": {
+            "type": "array",
+            "description": "The outbound rules that matched the number before rule_id but could use none of their trunks, each with the reason every trunk was skipped. A hidden call on a rule whose trunks cannot hide the number goes on to a later rule that matches.",
+            "items": {
+              "type": "object",
+              "required": ["rule_id", "trunks"],
+              "additionalProperties": false,
+              "properties": {
+                "rule_id": { "type": "string" },
+                "trunks": { "type": "array", "items": { "$ref": "#/components/schemas/DryRunTrunk" } }
+              }
+            }
           },
           "caller_id_warning": {
             "type": "boolean",

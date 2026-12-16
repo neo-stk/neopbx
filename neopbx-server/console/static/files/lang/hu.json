@@ -3043,6 +3043,7 @@
     "try_note": "Megmutatja, melyik szabályt, trönköt, kijelzett számot és tárcsázott formát használná egy szám. Nem tárcsázunk semmit.",
     "try_number": "Szám",
     "try_rule": "a(z) {name} szabály szerint",
+    "try_rule_passed": "A(z) {name} szabály nem lett használva:",
     "try_run": "Kipróbálás",
     "try_title": "Szám kipróbálása",
     "unblock": "Tiltás feloldása",

@@ -423,12 +423,19 @@ from a device with it, and the dry runs of the API answer with it, so both alway
    - an anonymous From, the default: the presentation is restricted, and Asterisk sends the
      anonymous From and, with P-Asserted-Identity, `Privacy: id`. On a line that reads
      P-Preferred-Identity the engine keeps that header with the real number and adds
-     `Privacy: id` itself;
+     `Privacy: id` itself only where the template's CLIR says the provider hides on
+     `Privacy: id` (comin, sipgate; `engine.Trunk.HidesOnPrivacy`). A line whose template says
+     nothing about hiding, and a line set up by hand, send the anonymous From alone: nothing we
+     hold says that provider would keep the number out of sight, so it does not get it (P161a);
    - `privacy`, for a provider that does not take an anonymous From (M-net, TNG): the real number
-     stays in From, and the engine adds `Privacy: id` next to the provider's identity header;
+     stays in From, and the engine adds `Privacy: id`, and the provider's identity header carries
+     the number where the provider reads one (TNG reads none). This rests on the provider's
+     documents, which name `Privacy: id` as its way to hide;
    - `none`, a provider with neither: the line is not used for a hidden call. The next line of the
-     rule takes it; when none can, the call is refused (`cannot_hide`, in the call log and the dry
-     run, and the phone hears that the number cannot be reached this way).
+     rule takes it, or else the next rule that matches, as for any other line that is skipped;
+     the dry run lists each rule it passed with the reason for every line (`passed_rules`). When no rule has a
+     line left, the call is refused (`cannot_hide`, in the call log and the dry run, and the
+     phone hears that the number cannot be reached this way).
 
    An emergency call is never hidden, so none of this touches it.
 

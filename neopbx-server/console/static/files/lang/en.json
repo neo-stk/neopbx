@@ -3043,6 +3043,7 @@
     "try_note": "Shows which rule, trunk, caller ID and dialled form a number would take. Nothing is dialled.",
     "try_number": "Number",
     "try_rule": "by rule {name}",
+    "try_rule_passed": "Rule {name} not used:",
     "try_run": "Try",
     "try_title": "Try a number",
     "unblock": "Unblock",

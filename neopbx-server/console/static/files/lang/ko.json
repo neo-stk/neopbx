@@ -3043,6 +3043,7 @@
     "try_note": "번호가 어떤 규칙, 트렁크, 표시 번호, 다이얼 형식을 쓸지 보여 줍니다. 실제로 걸지 않습니다.",
     "try_number": "번호",
     "try_rule": "규칙 {name}에 따라",
+    "try_rule_passed": "규칙 {name} 사용 안 함:",
     "try_run": "시험",
     "try_title": "번호 시험",
     "unblock": "차단 해제",

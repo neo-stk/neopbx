@@ -3043,6 +3043,7 @@
     "try_note": "番号がどのルール、トランク、通知番号、ダイヤル形式を使うかを表示します。発信はしません。",
     "try_number": "番号",
     "try_rule": "ルール {name} による",
+    "try_rule_passed": "ルール {name} は使われません:",
     "try_run": "試す",
     "try_title": "番号を試す",
     "unblock": "ブロック解除",

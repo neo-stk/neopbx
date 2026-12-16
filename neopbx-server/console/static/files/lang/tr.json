@@ -3043,6 +3043,7 @@
     "try_note": "Bir numaranın hangi kuralı, trunk'ı, gösterilen numarayı ve aranan biçimi kullanacağını gösterir. Hiçbir şey aranmaz.",
     "try_number": "Numara",
     "try_rule": "{name} kuralıyla",
+    "try_rule_passed": "{name} kuralı kullanılmadı:",
     "try_run": "Dene",
     "try_title": "Numara dene",
     "unblock": "Engeli kaldır",

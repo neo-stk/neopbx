@@ -3043,6 +3043,7 @@
     "try_note": "Zeigt, welche Regel, welchen Trunk, welche Rufnummer und welche gewählte Form eine Nummer nehmen würde. Es wird nichts gewählt.",
     "try_number": "Nummer",
     "try_rule": "über die Regel {name}",
+    "try_rule_passed": "Regel {name} nicht genommen:",
     "try_run": "Ausprobieren",
     "try_title": "Nummer ausprobieren",
     "unblock": "Entsperren",

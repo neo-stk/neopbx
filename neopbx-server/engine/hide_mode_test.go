@@ -169,3 +169,40 @@ func TestALineThatCannotHideIsNotUsedForAHiddenCall(t *testing.T) {
 		h.assertClean()
 	})
 }
+
+// A hidden call on a rule whose lines cannot hide goes on to a later rule
+// that matches, and the decision names the rule it passed and why each of
+// its lines was skipped (P161a (2)). A call that shows the number takes the
+// first rule and passes none.
+func TestAHiddenCallPassesARuleWhoseLinesCannotHide(t *testing.T) {
+	h := newRoutingHarness(t, func(r *Routing) {
+		r.Outbound = []OutboundRule{{ID: "cheap", TrunkIDs: []string{"1"}}, {ID: "backup", TrunkIDs: []string{"2"}}}
+		tr := r.Trunks["1"]
+		tr.HideMode = HideNone
+		r.Trunks["1"] = tr
+	})
+	ctx := context.Background()
+	d, err := Decide(ctx, h.dir, h.r, h.alice, Device{ID: "a1"}, "#31#04066969123", false)
+	if err != nil || d.Kind != DecideOutbound || d.RuleID != "backup" || len(d.Trunks) != 1 || d.Trunks[0].TrunkID != "2" {
+		t.Fatalf("hidden: %+v %v", d, err)
+	}
+	if len(d.PassedRules) != 1 || d.PassedRules[0].RuleID != "cheap" || len(d.PassedRules[0].Trunks) != 1 ||
+		d.PassedRules[0].Trunks[0].TrunkID != "1" || d.PassedRules[0].Trunks[0].Skipped != SkipCannotHide {
+		t.Errorf("passed rules %+v, want cheap with line 1 skipped as cannot_hide", d.PassedRules)
+	}
+	shown, err := Decide(ctx, h.dir, h.r, h.alice, Device{ID: "a1"}, "04066969123", false)
+	if err != nil || shown.RuleID != "cheap" || len(shown.PassedRules) != 0 {
+		t.Errorf("shown: %+v %v", shown, err)
+	}
+	// With no later line, the decision names the first rule and says why
+	h2 := newRoutingHarness(t, func(r *Routing) {
+		r.Outbound = []OutboundRule{{ID: "cheap", TrunkIDs: []string{"1"}}}
+		tr := r.Trunks["1"]
+		tr.HideMode = HideNone
+		r.Trunks["1"] = tr
+	})
+	none, err := Decide(ctx, h2.dir, h2.r, h2.alice, Device{ID: "a1"}, "#31#04066969123", false)
+	if err != nil || none.Kind != DecideCannotHide || none.RuleID != "cheap" || len(none.PassedRules) != 0 {
+		t.Errorf("no line can hide: %+v %v", none, err)
+	}
+}

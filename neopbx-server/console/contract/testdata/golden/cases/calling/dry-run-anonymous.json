@@ -41,6 +41,7 @@
       "emergency": false,
       "kind": "outbound",
       "number": "+493023125999",
+      "passed_rules": [],
       "rule_id": "<id>",
       "trunks": [
        {

@@ -73,7 +73,8 @@
 	}
 
 	const shown = $derived(result ? decision(result.kind) : null);
-	const ruleName = $derived(result?.rule_id ? (rules.find((r) => r.id === result?.rule_id)?.name ?? '') : '');
+	const nameOf = (id: string) => rules.find((r) => r.id === id)?.name ?? '';
+	const ruleName = $derived(result?.rule_id ? nameOf(result.rule_id) : '');
 </script>
 
 <form
@@ -118,6 +119,21 @@
 					{t('callrules.try_internal', { number: result.destination.number, name: result.destination.name })}
 				</p>
 			{/if}
+			{#each result.passed_rules as passed (passed.rule_id)}
+				<p class="muted">{t('callrules.try_rule_passed', { name: nameOf(passed.rule_id) || passed.rule_id })}</p>
+				<ol class="trunks">
+					{#each passed.trunks as tr, position (position)}
+						<li class="skipped">
+							<span class="trunk"
+								>{tr.trunk_name ||
+									tr.trunk_id ||
+									t('incoming.step_hidden', { kind: t('numbers.trunk') })}</span
+							>
+							<span class="muted">{t(skippedKey(tr.skipped))}</span>
+						</li>
+					{/each}
+				</ol>
+			{/each}
 			{#if result.trunks.length}
 				<ol class="trunks">
 					{#each result.trunks as tr, position (position)}

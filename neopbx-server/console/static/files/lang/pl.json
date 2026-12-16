@@ -3043,6 +3043,7 @@
     "try_note": "Pokazuje, której reguły, trunku, prezentowanego numeru i formy wybierania użyłby numer. Nic nie jest wybierane.",
     "try_number": "Numer",
     "try_rule": "przez regułę {name}",
+    "try_rule_passed": "Reguła {name} nieużyta:",
     "try_run": "Sprawdź",
     "try_title": "Sprawdź numer",
     "unblock": "Odblokuj",

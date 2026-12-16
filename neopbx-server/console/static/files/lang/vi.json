@@ -3043,6 +3043,7 @@
     "try_note": "Cho thấy một số sẽ dùng quy tắc, trunk, số hiển thị và dạng quay nào. Không quay số nào.",
     "try_number": "Số",
     "try_rule": "theo quy tắc {name}",
+    "try_rule_passed": "Không dùng quy tắc {name}:",
     "try_run": "Thử",
     "try_title": "Thử một số",
     "unblock": "Bỏ chặn",

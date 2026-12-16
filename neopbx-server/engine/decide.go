@@ -102,6 +102,17 @@ type Decision struct {
 	HelpLine bool
 	// Trunks are tried in order, skipping those with a reason.
 	Trunks []TrunkChoice
+	// PassedRules are the rules that matched the number before the one
+	// named here but could use none of their trunks, each with the reason
+	// every trunk was skipped: a hidden call on a rule whose lines cannot
+	// hide goes on to a later rule, and the dry run shows that (P161a (2)).
+	PassedRules []PassedRule
+}
+
+// PassedRule is a matching rule none of whose trunks a call could use.
+type PassedRule struct {
+	RuleID string
+	Trunks []TrunkChoice
 }
 
 // Decide works out what happens when u dials a number from dev. The call
@@ -190,6 +201,7 @@ func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 	// usable trunk the answer names the first one that matched, with the
 	// reason each of its trunks is skipped.
 	var first *Decision
+	var passed []PassedRule
 	for _, rule := range r.Outbound {
 		form := ""
 		for _, f := range forms {
@@ -260,13 +272,22 @@ func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		}
 		if usable > 0 {
 			try.Kind = DecideOutbound
+			try.PassedRules = passed
 			return try, nil
+		}
+		if len(try.Trunks) > 0 {
+			passed = append(passed, PassedRule{RuleID: rule.ID, Trunks: try.Trunks})
 		}
 		if first == nil {
 			first = &try
 		}
 	}
 	if first != nil {
+		for _, p := range passed {
+			if p.RuleID != first.RuleID {
+				first.PassedRules = append(first.PassedRules, p)
+			}
+		}
 		// Every usable trunk of the first rule only lacks a way to hide
 		// the number: say so, so the person learns why.
 		if first.Kind == DecideNoRoute && cannotHideOnly(first.Trunks) {

@@ -3043,6 +3043,7 @@
     "try_note": "Toont welke regel, trunk, weergegeven nummer en gekozen vorm een nummer zou nemen. Er wordt niets gekozen.",
     "try_number": "Nummer",
     "try_rule": "via de regel {name}",
+    "try_rule_passed": "Regel {name} niet gebruikt:",
     "try_run": "Uitproberen",
     "try_title": "Nummer uitproberen",
     "unblock": "Deblokkeren",

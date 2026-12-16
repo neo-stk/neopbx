@@ -3043,6 +3043,7 @@
     "try_note": "顯示號碼會使用哪條規則、中繼、顯示號碼和撥號形式。不會實際撥號。",
     "try_number": "號碼",
     "try_rule": "依規則 {name}",
+    "try_rule_passed": "未使用規則 {name}:",
     "try_run": "試撥",
     "try_title": "試撥號碼",
     "unblock": "解除封鎖",

@@ -3043,6 +3043,7 @@
     "try_note": "Mostra quale regola, trunk, numero chiamante e forma composta prenderebbe un numero. Non viene composto nulla.",
     "try_number": "Numero",
     "try_rule": "tramite la regola {name}",
+    "try_rule_passed": "Regola {name} non usata:",
     "try_run": "Prova",
     "try_title": "Prova un numero",
     "unblock": "Sblocca",

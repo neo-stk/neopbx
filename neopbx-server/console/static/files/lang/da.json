@@ -3043,6 +3043,7 @@
     "try_note": "Viser, hvilken regel, trunk, vist nummer og kaldt form et nummer ville bruge. Der ringes ikke op.",
     "try_number": "Nummer",
     "try_rule": "via reglen {name}",
+    "try_rule_passed": "Reglen {name} blev ikke brugt:",
     "try_run": "Prøv",
     "try_title": "Prøv et nummer",
     "unblock": "Fjern blokering",

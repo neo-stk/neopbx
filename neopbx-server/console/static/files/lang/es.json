@@ -3043,6 +3043,7 @@
     "try_note": "Muestra qué regla, trunk, número saliente y forma marcada tomaría un número. No se marca nada.",
     "try_number": "Número",
     "try_rule": "por la regla {name}",
+    "try_rule_passed": "Regla {name} no usada:",
     "try_run": "Probar",
     "try_title": "Probar un número",
     "unblock": "Desbloquear",

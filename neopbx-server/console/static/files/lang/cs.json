@@ -3043,6 +3043,7 @@
     "try_note": "Ukáže, které pravidlo, trunk, zobrazované číslo a volený tvar by číslo použilo. Nic se nevolí.",
     "try_number": "Číslo",
     "try_rule": "podle pravidla {name}",
+    "try_rule_passed": "Pravidlo {name} nepoužito:",
     "try_run": "Vyzkoušet",
     "try_title": "Vyzkoušet číslo",
     "unblock": "Odblokovat",
