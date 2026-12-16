@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,10 +20,10 @@ import 'printer_controller.dart';
 import 'printer_link.dart';
 
 /// Where a printout opens: in the main window's New fax instead of a window
-/// of its own. On Windows the fax window was a second Flutter engine in the
-/// app's process, which crashed the app on print on a computer with a
-/// graphics card; a printout opens in the main window there.
-final faxPrintoutInMainWindowProvider = Provider<bool>((ref) => Platform.isWindows);
+/// of its own. The fax window was a second Flutter engine in the app's
+/// process, and two engines sharing one renderer crashed the app on print on
+/// Windows with a graphics card (#1969): no system makes one.
+final faxPrintoutInMainWindowProvider = Provider<bool>((ref) => true);
 
 final faxPopupFactoryProvider = Provider<FaxPopupWindow Function()>((ref) {
   final window = ref.watch(desktopWindowProvider);

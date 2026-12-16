@@ -2368,7 +2368,7 @@ cat >/dev/null
     expect(repo.sent, isEmpty);
   }, variant: linux);
 
-  test('on Windows a printout opens in the main window, and no fax window is made', () async {
+  test('a printout opens in the main window, and no fax window is made', () async {
     final printer = _Printer();
     addTearDown(printer.changes.close);
     final opened = <String>[];

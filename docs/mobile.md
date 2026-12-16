@@ -511,12 +511,11 @@ action and setting is left out.
   refusal before anything is dialled, in words that say what to do. An emergency number is refused
   in the app and never handed to the phone's dialer. A person who may send from no box (no
   extension) is told so once.
-- **Print to fax on a computer**: choose **NeoPBX Fax** in any program. A window opens in front
-  with the first page, even when the app is in the tray. Type a number or choose a fax contact or
-  recent recipient. Choose **From** if you have several lines. Press Enter or **Send fax**.
-  **More options** opens the full sender with the pages, recipient and line (`faxSenderSeedProvider`).
-  **Discard** deletes the printout. Closing the preview or pressing Escape keeps it in **Fax**.
-  Another printout waits unless you choose **Add pages**. Calls, Settings and switching tabs leave
+- **Print to fax on a computer**: choose **NeoPBX Fax** in any program. The app comes to the
+  front, also from the tray, with **New fax** open and the printout's pages in it
+  (`faxSenderSeedProvider`). Type a number or choose a fax contact or recent recipient, choose
+  **From** if you have several lines, and send. Closing the sender keeps the printout in **Fax**.
+  Another printout waits until this one is sent or discarded. Calls, Settings and switching tabs leave
   a draft in the full sender in place. Printouts from while the app was
   closed or the person signed out wait in **Fax** with their count, time, **Open** and **Discard**.
   **Settings → Fax → Fax printer** shows the state and **Set up the printer** when the computer
