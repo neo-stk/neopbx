@@ -27,6 +27,8 @@
 		ESCALATION_KEY,
 		RESET_KEY,
 		STRATEGY_KEY,
+		SUPERVISOR_MAILS,
+		SUPERVISOR_MAIL_KEY,
 		bodyFrom,
 		changesFrom,
 		formFrom,
@@ -501,6 +503,20 @@
 						/>{/snippet}
 				</Field>
 				<Checkbox label={t('queues.leave_prompts')} bind:checked={form.values.leave_prompts} />
+				<fieldset class="mails">
+					<legend>{t('queues.mails_title')}</legend>
+					{#each SUPERVISOR_MAILS as kind (kind)}
+						<Checkbox
+							label={t(SUPERVISOR_MAIL_KEY[kind])}
+							checked={form.values.supervisor_mails.includes(kind)}
+							onchange={(e) =>
+								(form.values.supervisor_mails = e.currentTarget.checked
+									? [...form.values.supervisor_mails, kind]
+									: form.values.supervisor_mails.filter((k) => k !== kind))}
+						/>
+					{/each}
+					<p class="note">{t('queues.mails_hint')}</p>
+				</fieldset>
 				<Field label={t('queues.followup_days')} hint={t('queues.followup_days_hint')} width="short">
 					{#snippet children(f)}<Input
 							{...f}
@@ -522,6 +538,17 @@
 </Sheet>
 
 <style>
+	.mails {
+		min-width: 0;
+		margin: var(--space-3) 0 0;
+		padding: 0;
+		border: 0;
+	}
+	.mails legend {
+		margin-bottom: var(--space-1);
+		padding: 0;
+		font-weight: var(--strong);
+	}
 	.row {
 		display: flex;
 		flex-wrap: wrap;

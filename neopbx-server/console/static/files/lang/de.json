@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "Ein Ansagename ist ungültig, oder es sind mehr als 15 Warteansagen.",
     "queue_strategy_invalid": "Wähle eine Strategie, eine Eskalation und ein Zurücksetzen der Zähler aus den Listen.",
     "queue_supervisor_invalid": "Jeder Supervisor muss eine Nebenstelle sein, im Mehrfirmenmodus eine aus der Abteilung der Warteschlange.",
+    "queue_supervisor_mails_invalid": "Wähl jede Mail höchstens einmal aus der Liste.",
     "queue_timing_invalid": "Eine Zeit oder Grenze der Warteschlange liegt außerhalb ihres Bereichs.",
     "reason_required": "Gib einen Grund mit bis zu 200 Zeichen an.",
     "recording_action_invalid": "Gib start, pause, resume oder stop an.",
@@ -8451,6 +8452,13 @@
     "log_out_all": "Überall abmelden",
     "logged_in": "Angemeldet",
     "logged_in_to": "In {name} angemeldet",
+    "mails_abandoned": "Einem Anrufer, der beim Warten auflegt",
+    "mails_agent_logged_out": "Einem Agenten, der nach verpassten Anrufen abgemeldet wird",
+    "mails_callback_booked": "Einem gebuchten Rückruf",
+    "mails_callback_failed": "Einem fehlgeschlagenen Rückruf",
+    "mails_hint": "Wartende Anrufer gehen alle 15 Minuten in einer Mail raus. Supervisoren ohne Mailadresse bekommen keine.",
+    "mails_sla_breached": "Einem Anrufer, der länger als die SLA wartet",
+    "mails_title": "Supervisoren mailen bei",
     "max_callers": "Höchstens wartende Anrufer",
     "max_wait_seconds": "Längste Wartezeit (Sekunden)",
     "mine_empty": "Deine Nebenstelle ist in keiner Warteschlange Agent.",
@@ -9512,6 +9520,29 @@
         "ignore": "Wenn du das nicht warst, ignoriere diese Mail. Dein Passwort bleibt, wie es ist.",
         "lead": "Jemand möchte das Passwort von {username} zurücksetzen. Wenn du das warst, wähle mit diesem Link ein neues Passwort.",
         "subject": "Setze dein Passwort zurück"
+      },
+      "queue_agent_logout": {
+        "action": "Live-Ansicht öffnen",
+        "lead": "{agent} hat zu viele Anrufe von {queue} nacheinander verpasst und wurde um {time} abgemeldet. Die Grenze der Warteschlange ist {count}.",
+        "subject": "{agent} wurde von {queue} abgemeldet"
+      },
+      "queue_callback_booked": {
+        "action": "Live-Ansicht öffnen",
+        "lead": "{caller} möchte zurückgerufen werden, statt in {queue} zu warten ({time}). Die Warteschlange ruft zurück, wenn der Anrufer an der Reihe ist.",
+        "subject": "Rückruf gebucht in {queue}"
+      },
+      "queue_callback_failed": {
+        "action": "Live-Ansicht öffnen",
+        "lead": "Ein Agent von {queue} hat den Rückruf angenommen, aber {caller} ist nicht rangegangen ({time}). Ruf bitte selbst zurück.",
+        "subject": "Rückruf an {caller} fehlgeschlagen"
+      },
+      "queue_digest": {
+        "abandoned": "Beim Warten aufgelegt:",
+        "action": "Live-Ansicht öffnen",
+        "line": "{caller}, gewartet {wait}, {time}",
+        "sla": "Länger als {seconds} Sekunden gewartet:",
+        "subject": "Anrufer zum Nachsehen in {queue}",
+        "withheld": "Unterdrückte Nummer"
       },
       "recording_storage": {
         "action": "Aufzeichnungseinstellungen öffnen",

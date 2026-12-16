@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "Název hlášení není platný, nebo je víc než 15 hlášení při čekání.",
     "queue_strategy_invalid": "Vyberte strategii, eskalaci a nulování počítadel ze seznamů.",
     "queue_supervisor_invalid": "Každý supervizor musí být linka, v režimu více firem linka z oddělení fronty.",
+    "queue_supervisor_mails_invalid": "Vyber každý e-mail nejvýš jednou, ze seznamu.",
     "queue_timing_invalid": "Čas nebo limit fronty je mimo povolený rozsah.",
     "reason_required": "Uveďte důvod o délce nejvýše 200 znaků.",
     "recording_action_invalid": "Zadejte start, pause, resume nebo stop.",
@@ -8451,6 +8452,13 @@
     "log_out_all": "Odhlásit všude",
     "logged_in": "Přihlášen",
     "logged_in_to": "Přihlášen do {name}",
+    "mails_abandoned": "Volajícím, který zavěsí během čekání",
+    "mails_agent_logged_out": "Agentovi odhlášeném po zmeškaných hovorech",
+    "mails_callback_booked": "Rezervovaném zpětném volání",
+    "mails_callback_failed": "Nezdařeném zpětném volání",
+    "mails_hint": "Čekající volající odcházejí každých 15 minut v jednom e-mailu. Supervizoři bez e-mailové adresy nedostanou žádný.",
+    "mails_sla_breached": "Volajícím, který čeká déle než SLA",
+    "mails_title": "Posílat e-mail supervizorům při",
     "max_callers": "Nejvíc čekajících volajících",
     "max_wait_seconds": "Nejdelší čekání (sekundy)",
     "mine_empty": "Vaše linka není agentem žádné fronty.",
@@ -9513,6 +9521,29 @@
         "ignore": "Pokud jste to nebyli vy, tento e-mail ignorujte. Vaše heslo zůstává, jak je.",
         "lead": "Někdo požádal o obnovení hesla pro {username}. Pokud jste to byli vy, zvolte tímto odkazem nové heslo.",
         "subject": "Obnovte heslo"
+      },
+      "queue_agent_logout": {
+        "action": "Otevřít živý přehled",
+        "lead": "{agent} zmeškal příliš mnoho hovorů fronty {queue} za sebou a v {time} byl odhlášen. Limit fronty je {count}.",
+        "subject": "{agent} byl odhlášen z fronty {queue}"
+      },
+      "queue_callback_booked": {
+        "action": "Otevřít živý přehled",
+        "lead": "{caller} požádal o zpětné volání místo čekání ve frontě {queue} ({time}). Fronta zavolá zpět, až na něj přijde řada.",
+        "subject": "Zpětné volání rezervováno ve frontě {queue}"
+      },
+      "queue_callback_failed": {
+        "action": "Otevřít živý přehled",
+        "lead": "Agent fronty {queue} převzal zpětné volání, ale {caller} to nezvedl ({time}). Zavolej mu zpět sám.",
+        "subject": "Zpětné volání na {caller} se nezdařilo"
+      },
+      "queue_digest": {
+        "abandoned": "Zavěsili během čekání:",
+        "action": "Otevřít živý přehled",
+        "line": "{caller}, čekal {wait}, {time}",
+        "sla": "Čekali déle než {seconds} s:",
+        "subject": "Volající k prověření ve frontě {queue}",
+        "withheld": "Skryté číslo"
       },
       "recording_storage": {
         "action": "Otevřít nastavení nahrávání",

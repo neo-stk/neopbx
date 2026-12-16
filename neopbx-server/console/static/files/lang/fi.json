@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "Tiedotteen nimi ei kelpaa, tai odotustiedotteita on yli 15.",
     "queue_strategy_invalid": "Valitse strategia, eskalointi ja laskurien nollaus luetteloista.",
     "queue_supervisor_invalid": "Jokaisen valvojan on oltava alanumero, monen yrityksen tilassa jonon osastosta.",
+    "queue_supervisor_mails_invalid": "Valitse kukin viesti enintään kerran luettelosta.",
     "queue_timing_invalid": "Jonon aika tai raja on sallitun alueen ulkopuolella.",
     "reason_required": "Anna enintään 200 merkin pituinen perustelu.",
     "recording_action_invalid": "Anna start, pause, resume tai stop.",
@@ -8451,6 +8452,13 @@
     "log_out_all": "Kirjaa ulos kaikista",
     "logged_in": "Kirjautunut",
     "logged_in_to": "Kirjautunut jonoon {name}",
+    "mails_abandoned": "Soittajasta, joka sulkee puhelun odottaessaan",
+    "mails_agent_logged_out": "Agentista, joka kirjattiin ulos ohitettujen puhelujen jälkeen",
+    "mails_callback_booked": "Varatusta takaisinsoitosta",
+    "mails_callback_failed": "Epäonnistuneesta takaisinsoitosta",
+    "mails_hint": "Odottavat soittajat lähtevät 15 minuutin välein yhdessä viestissä. Esihenkilöt ilman sähköpostiosoitetta eivät saa mitään.",
+    "mails_sla_breached": "Soittajasta, joka odottaa SLA:ta kauemmin",
+    "mails_title": "Lähetä esihenkilöille sähköposti",
     "max_callers": "Odottavia soittajia enintään",
     "max_wait_seconds": "Pisin odotusaika (sekuntia)",
     "mine_empty": "Alanumerosi ei ole minkään jonon agentti.",
@@ -9512,6 +9520,29 @@
         "ignore": "Jos se et ollut sinä, voit jättää tämän viestin huomiotta. Salasanasi pysyy ennallaan.",
         "lead": "Joku pyysi tilin {username} salasanan nollausta. Jos se olit sinä, valitse uusi salasana tällä linkillä.",
         "subject": "Nollaa salasanasi"
+      },
+      "queue_agent_logout": {
+        "action": "Avaa reaaliaikanäkymä",
+        "lead": "{agent} ohitti liian monta jonon {queue} puhelua peräkkäin ja kirjattiin ulos klo {time}. Jonon raja on {count}.",
+        "subject": "{agent} kirjattiin ulos jonosta {queue}"
+      },
+      "queue_callback_booked": {
+        "action": "Avaa reaaliaikanäkymä",
+        "lead": "{caller} pyysi takaisinsoittoa jonossa {queue} odottamisen sijaan ({time}). Jono soittaa takaisin, kun on hänen vuoronsa.",
+        "subject": "Takaisinsoitto varattu jonossa {queue}"
+      },
+      "queue_callback_failed": {
+        "action": "Avaa reaaliaikanäkymä",
+        "lead": "Jonon {queue} agentti otti takaisinsoiton, mutta {caller} ei vastannut ({time}). Soita takaisin itse.",
+        "subject": "Takaisinsoitto numeroon {caller} epäonnistui"
+      },
+      "queue_digest": {
+        "abandoned": "Sulkivat puhelun odottaessaan:",
+        "action": "Avaa reaaliaikanäkymä",
+        "line": "{caller}, odotti {wait}, {time}",
+        "sla": "Odottivat yli {seconds} sekuntia:",
+        "subject": "Tarkistettavat soittajat jonossa {queue}",
+        "withheld": "Salainen numero"
       },
       "recording_storage": {
         "action": "Avaa tallennusasetukset",

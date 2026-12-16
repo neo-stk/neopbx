@@ -41,6 +41,7 @@ type harness struct {
 	mu        sync.Mutex
 	changes   []AgentChange
 	published []LiveSummary
+	notices   []Notice
 	agentDev  map[string]*fake.Phone
 }
 
@@ -62,6 +63,11 @@ func newHarness(t *testing.T, change ...func(*engine.Config)) *harness {
 		Persist: func(c AgentChange) {
 			h.mu.Lock()
 			h.changes = append(h.changes, c)
+			h.mu.Unlock()
+		},
+		Notify: func(n Notice) {
+			h.mu.Lock()
+			h.notices = append(h.notices, n)
 			h.mu.Unlock()
 		},
 	}

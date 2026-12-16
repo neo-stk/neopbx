@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "Nama pesan suara tidak valid, atau ada lebih dari 15 pesan tunggu.",
     "queue_strategy_invalid": "Pilih strategi, eskalasi, dan pengaturan ulang penghitung dari daftar.",
     "queue_supervisor_invalid": "Setiap supervisor harus berupa ekstensi, dalam mode multi-perusahaan dari departemen antrean.",
+    "queue_supervisor_mails_invalid": "Pilih setiap email paling banyak sekali, dari daftar.",
     "queue_timing_invalid": "Waktu atau batas antrean berada di luar rentangnya.",
     "reason_required": "Masukkan alasan yang panjangnya maksimal 200 karakter.",
     "recording_action_invalid": "Sebutkan start, pause, resume, atau stop.",
@@ -8451,6 +8452,13 @@
     "log_out_all": "Keluar dari semua",
     "logged_in": "Masuk",
     "logged_in_to": "Masuk ke {name}",
+    "mails_abandoned": "Penelepon yang menutup telepon saat menunggu",
+    "mails_agent_logged_out": "Agen yang dikeluarkan setelah panggilan terlewat",
+    "mails_callback_booked": "Panggilan balik yang dipesan",
+    "mails_callback_failed": "Panggilan balik yang gagal",
+    "mails_hint": "Penelepon yang menunggu dikirim setiap 15 menit dalam satu email. Supervisor tanpa alamat email tidak menerima apa pun.",
+    "mails_sla_breached": "Penelepon yang menunggu lebih lama dari SLA",
+    "mails_title": "Kirim email ke supervisor tentang",
     "max_callers": "Penelepon menunggu terbanyak",
     "max_wait_seconds": "Waktu tunggu terlama (detik)",
     "mine_empty": "Ekstensi Anda bukan agen di antrean mana pun.",
@@ -9512,6 +9520,29 @@
         "ignore": "Jika bukan Anda, abaikan email ini. Kata sandi Anda tetap seperti semula.",
         "lead": "Seseorang meminta pengaturan ulang kata sandi {username}. Jika itu Anda, pilih kata sandi baru dengan tautan ini.",
         "subject": "Atur ulang kata sandi Anda"
+      },
+      "queue_agent_logout": {
+        "action": "Buka papan langsung",
+        "lead": "{agent} melewatkan terlalu banyak panggilan {queue} berturut-turut dan dikeluarkan pukul {time}. Batas antrean adalah {count}.",
+        "subject": "{agent} dikeluarkan dari {queue}"
+      },
+      "queue_callback_booked": {
+        "action": "Buka papan langsung",
+        "lead": "{caller} meminta ditelepon balik alih-alih menunggu di {queue} ({time}). Antrean menelepon balik saat gilirannya tiba.",
+        "subject": "Panggilan balik dipesan di {queue}"
+      },
+      "queue_callback_failed": {
+        "action": "Buka papan langsung",
+        "lead": "Agen {queue} mengambil panggilan balik, tetapi {caller} tidak menjawab ({time}). Telepon balik sendiri.",
+        "subject": "Panggilan balik ke {caller} gagal"
+      },
+      "queue_digest": {
+        "abandoned": "Menutup telepon saat menunggu:",
+        "action": "Buka papan langsung",
+        "line": "{caller}, menunggu {wait}, {time}",
+        "sla": "Menunggu lebih dari {seconds} detik:",
+        "subject": "Penelepon untuk ditinjau di {queue}",
+        "withheld": "Nomor disembunyikan"
       },
       "recording_storage": {
         "action": "Buka pengaturan rekaman",

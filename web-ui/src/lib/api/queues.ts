@@ -81,6 +81,8 @@ const queueEntries = {
 	followup_days: v.number(),
 	/** The office hours the queue follows; "" for none */
 	schedule_id: v.string(),
+	/** The events the queue mails its supervisors about */
+	supervisor_mails: v.array(v.string()),
 	priority_callers: v.array(v.string()),
 	timeout_destination: v.nullable(Destination),
 	full_destination: v.nullable(Destination),

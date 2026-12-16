@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "Et navn på en besked er ugyldigt, eller der er mere end 15 ventebeskeder.",
     "queue_strategy_invalid": "Vælg en strategi, en eskalering og en nulstilling af tællere fra listerne.",
     "queue_supervisor_invalid": "Hver supervisor skal være et lokalnummer, i flerfirmatilstand et fra køens afdeling.",
+    "queue_supervisor_mails_invalid": "Vælg hver mail højst én gang fra listen.",
     "queue_timing_invalid": "En tid eller grænse for køen ligger uden for sit område.",
     "reason_required": "Angiv en begrundelse på højst 200 tegn.",
     "recording_action_invalid": "Angiv start, pause, resume eller stop.",
@@ -8451,6 +8452,13 @@
     "log_out_all": "Log ud af alle",
     "logged_in": "Logget ind",
     "logged_in_to": "Logget ind i {name}",
+    "mails_abandoned": "En opkalder, der lægger på under ventetiden",
+    "mails_agent_logged_out": "En agent logget ud efter mistede opkald",
+    "mails_callback_booked": "Et booket tilbagekald",
+    "mails_callback_failed": "Et mislykket tilbagekald",
+    "mails_hint": "Ventende opkaldere sendes hvert 15. minut i én mail. Supervisorer uden mailadresse får ingen.",
+    "mails_sla_breached": "En opkalder, der venter længere end SLA",
+    "mails_title": "Send mail til supervisorer om",
     "max_callers": "Højst ventende opkaldere",
     "max_wait_seconds": "Længste ventetid (sekunder)",
     "mine_empty": "Dit lokalnummer er ikke agent i nogen kø.",
@@ -9512,6 +9520,29 @@
         "ignore": "Hvis det ikke var dig, så ignorer denne mail. Din adgangskode forbliver som den er.",
         "lead": "Nogen har bedt om at nulstille adgangskoden til {username}. Hvis det var dig, så vælg en ny adgangskode med dette link.",
         "subject": "Nulstil din adgangskode"
+      },
+      "queue_agent_logout": {
+        "action": "Åbn live-oversigten",
+        "lead": "{agent} missede for mange opkald fra {queue} i træk og blev logget ud kl. {time}. Køens grænse er {count}.",
+        "subject": "{agent} blev logget ud af {queue}"
+      },
+      "queue_callback_booked": {
+        "action": "Åbn live-oversigten",
+        "lead": "{caller} bad om at blive ringet op i stedet for at vente i {queue} ({time}). Køen ringer tilbage, når det er deres tur.",
+        "subject": "Tilbagekald booket i {queue}"
+      },
+      "queue_callback_failed": {
+        "action": "Åbn live-oversigten",
+        "lead": "En agent i {queue} tog tilbagekaldet, men {caller} svarede ikke ({time}). Ring selv tilbage.",
+        "subject": "Tilbagekald til {caller} mislykkedes"
+      },
+      "queue_digest": {
+        "abandoned": "Lagde på under ventetiden:",
+        "action": "Åbn live-oversigten",
+        "line": "{caller}, ventede {wait}, {time}",
+        "sla": "Ventede længere end {seconds} sekunder:",
+        "subject": "Opkaldere at se på i {queue}",
+        "withheld": "Skjult nummer"
       },
       "recording_storage": {
         "action": "Åbn optagelsesindstillingerne",

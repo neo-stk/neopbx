@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "Um nome de mensagem não é válido ou há mais de 15 mensagens de espera.",
     "queue_strategy_invalid": "Escolha uma estratégia, uma escalada e uma reposição de contadores nas listas.",
     "queue_supervisor_invalid": "Cada supervisor tem de ser um ramal; no modo multiempresa, um do departamento da fila.",
+    "queue_supervisor_mails_invalid": "Escolha cada e-mail no máximo uma vez, da lista.",
     "queue_timing_invalid": "Um tempo ou limite da fila está fora do intervalo.",
     "reason_required": "Indique um motivo com até 200 caracteres.",
     "recording_action_invalid": "Informe start, pause, resume ou stop.",
@@ -8451,6 +8452,13 @@
     "log_out_all": "Terminar em todas",
     "logged_in": "Com sessão iniciada",
     "logged_in_to": "Sessão iniciada em {name}",
+    "mails_abandoned": "Um chamador que desliga durante a espera",
+    "mails_agent_logged_out": "Um agente desconectado após chamadas perdidas",
+    "mails_callback_booked": "Um retorno reservado",
+    "mails_callback_failed": "Um retorno falhado",
+    "mails_hint": "Os chamadores em espera seguem a cada 15 minutos num só e-mail. Supervisores sem endereço de e-mail não recebem nenhum.",
+    "mails_sla_breached": "Um chamador que espera mais do que o SLA",
+    "mails_title": "Enviar e-mail aos supervisores sobre",
     "max_callers": "Máximo de chamadores em espera",
     "max_wait_seconds": "Espera máxima (segundos)",
     "mine_empty": "A sua extensão não é agente de nenhuma fila.",
@@ -9512,6 +9520,29 @@
         "ignore": "Se não foi você, ignore este email. A sua palavra-passe fica como está.",
         "lead": "Alguém pediu para repor a palavra-passe de {username}. Se foi você, escolha uma nova palavra-passe com esta ligação.",
         "subject": "Reponha a sua palavra-passe"
+      },
+      "queue_agent_logout": {
+        "action": "Abrir o painel ao vivo",
+        "lead": "{agent} perdeu demasiadas chamadas de {queue} seguidas e foi desconectado às {time}. O limite da fila é {count}.",
+        "subject": "{agent} foi desconectado de {queue}"
+      },
+      "queue_callback_booked": {
+        "action": "Abrir o painel ao vivo",
+        "lead": "{caller} pediu para receber retorno em vez de esperar em {queue} ({time}). A fila liga de volta quando for a sua vez.",
+        "subject": "Retorno de chamada reservado em {queue}"
+      },
+      "queue_callback_failed": {
+        "action": "Abrir o painel ao vivo",
+        "lead": "Um agente de {queue} atendeu o retorno, mas {caller} não atendeu ({time}). Ligue de volta você mesmo.",
+        "subject": "O retorno a {caller} falhou"
+      },
+      "queue_digest": {
+        "abandoned": "Desligaram durante a espera:",
+        "action": "Abrir o painel ao vivo",
+        "line": "{caller}, esperou {wait}, {time}",
+        "sla": "Esperaram mais de {seconds} segundos:",
+        "subject": "Chamadores a verificar em {queue}",
+        "withheld": "Número oculto"
       },
       "recording_storage": {
         "action": "Abrir as configurações de gravação",

@@ -130,6 +130,22 @@ the hours open again, the agents the queue logged out are logged back in; an age
 by hand in between stays out. The queue service reads the hours once a minute and writes each
 login and logout with an audit entry (`reason` `office_hours`). A status that would log an agent
 back in while the queue is closed brings them back when it opens instead.
+### Mails to supervisors
+
+A queue mails its supervisors (the accounts of the extensions in `queue_supervisors`) about the
+events in `supervisor_mails` (**Mail supervisors about** in the queue's sheet): `callback_booked`,
+`callback_failed`, `sla_breached`, `abandoned` and `agent_logged_out`. `callback_failed` and
+`agent_logged_out` are on by default.
+
+- A booked or failed callback and an agent logged out after missed calls go out at once.
+- Callers who waited past the SLA or hung up are collected and go out every 15 minutes, one mail per
+  queue that lists them. The interval is fixed.
+- Each supervisor gets the mail in their account's language and time zone. A supervisor whose account
+  has no address or is not active gets none. Nothing goes out while the server has no mail settings.
+- A caller who withheld their number shows as "Withheld number", never by number or name.
+- The texts are the mail templates `queue_callback_booked`, `queue_callback_failed`,
+  `queue_agent_logout` and `queue_digest`, which an admin can change and preview like the other
+  mails ([system.md](system.md)).
 
 ### Following up abandoned calls
 

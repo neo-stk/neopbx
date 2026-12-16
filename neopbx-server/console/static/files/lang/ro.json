@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "Un nume de mesaj nu este valid sau sunt peste 15 mesaje de așteptare.",
     "queue_strategy_invalid": "Alege o strategie, o escaladare și o resetare a contoarelor din liste.",
     "queue_supervisor_invalid": "Fiecare supervizor trebuie să fie o interioară, în modul multi-companie una din departamentul cozii.",
+    "queue_supervisor_mails_invalid": "Alege fiecare e-mail cel mult o dată, din listă.",
     "queue_timing_invalid": "Un timp sau o limită a cozii este în afara intervalului.",
     "reason_required": "Introdu un motiv de cel mult 200 de caractere.",
     "recording_action_invalid": "Indică start, pause, resume sau stop.",
@@ -8451,6 +8452,13 @@
     "log_out_all": "Deconectează peste tot",
     "logged_in": "Conectat",
     "logged_in_to": "Conectat la {name}",
+    "mails_abandoned": "Un apelant care închide în timp ce așteaptă",
+    "mails_agent_logged_out": "Un agent deconectat după apeluri pierdute",
+    "mails_callback_booked": "Un apel înapoi rezervat",
+    "mails_callback_failed": "Un apel înapoi eșuat",
+    "mails_hint": "Apelanții în așteptare pleacă la fiecare 15 minute într-un singur e-mail. Supervizorii fără adresă de e-mail nu primesc niciunul.",
+    "mails_sla_breached": "Un apelant care așteaptă mai mult decât SLA",
+    "mails_title": "Trimite e-mail supervizorilor despre",
     "max_callers": "Cei mai mulți apelanți în așteptare",
     "max_wait_seconds": "Așteptare maximă (secunde)",
     "mine_empty": "Interiorul tău nu e agent în nicio coadă.",
@@ -9513,6 +9521,29 @@
         "ignore": "Dacă nu ai fost tu, ignoră acest e-mail. Parola rămâne neschimbată.",
         "lead": "Cineva a cerut resetarea parolei pentru {username}. Dacă ai fost tu, alege o parolă nouă cu acest link.",
         "subject": "Resetează-ți parola"
+      },
+      "queue_agent_logout": {
+        "action": "Deschide panoul live",
+        "lead": "{agent} a pierdut prea multe apeluri din {queue} la rând și a fost deconectat la {time}. Limita cozii este {count}.",
+        "subject": "{agent} a fost deconectat din {queue}"
+      },
+      "queue_callback_booked": {
+        "action": "Deschide panoul live",
+        "lead": "{caller} a cerut să fie sunat înapoi în loc să aștepte în {queue} ({time}). Coada îl sună când îi vine rândul.",
+        "subject": "Apel înapoi rezervat în {queue}"
+      },
+      "queue_callback_failed": {
+        "action": "Deschide panoul live",
+        "lead": "Un agent din {queue} a preluat apelul înapoi, dar {caller} nu a răspuns ({time}). Sună-l tu înapoi.",
+        "subject": "Apelul înapoi către {caller} a eșuat"
+      },
+      "queue_digest": {
+        "abandoned": "Au închis în timp ce așteptau:",
+        "action": "Deschide panoul live",
+        "line": "{caller}, a așteptat {wait}, {time}",
+        "sla": "Au așteptat mai mult de {seconds} secunde:",
+        "subject": "Apelanți de verificat în {queue}",
+        "withheld": "Număr ascuns"
       },
       "recording_storage": {
         "action": "Deschide setările de înregistrare",
