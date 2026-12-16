@@ -140,6 +140,7 @@ import { onSessionEnd, watchSessionEnd } from './session-end.ts';
 import { programPath } from './fax/fax-printer-link.ts';
 import { policyPath, readPolicy, type ManagedPolicy } from './managed-policy.ts';
 import { callerWebPreferences } from './webprefs.ts';
+import { LoadWatch } from './load-watch.ts';
 
 const argv = process.argv;
 const arg = (name: string) => argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -182,6 +183,8 @@ interface SystemHost {
 	extensionId: string;
 	fetchedStatus: UserStatus | null;
 	fetchedStatusNames: StatusNames | null;
+	/** The system's pages the app loads into the window, started again when one never arrives */
+	loads: LoadWatch;
 }
 
 interface PendingLink {
@@ -625,7 +628,7 @@ async function attemptReconnect(host: SystemHost): Promise<boolean> {
 		host.retryAttempt = 0;
 		host.offline = false;
 		diagnostics.info('system.reconnecting', `id=${host.system.id}`);
-		void host.window.loadURL(`${host.system.origin}/phone`);
+		host.loads.load(`${host.system.origin}/phone`);
 		return true;
 	}
 	host.retryAttempt += 1;
@@ -641,6 +644,7 @@ function enterOffline(host: SystemHost, certError: boolean): void {
 	host.certError = host.certError || certError;
 	host.state = null;
 	updateAllUi();
+	host.loads.settled();
 	if (!wasOffline) {
 		diagnostics.warn('system.offline', `id=${host.system.id} cert=${host.certError}`);
 		void host.window.loadURL(appUrl('offline'));
@@ -717,7 +721,19 @@ function createSystemHost(system: PhoneSystem, show: boolean): SystemHost {
 		localRecents: [],
 		extensionId: '',
 		fetchedStatus: null,
-		fetchedStatusNames: null
+		fetchedStatusNames: null,
+		loads: new LoadWatch({
+			load: (url) => {
+				// A load that does not arrive is said by did-fail-load, or by the watch
+				if (!win.isDestroyed()) win.loadURL(url).catch(() => undefined);
+			},
+			stuck: (_url, attempt) => diagnostics.warn('system.load_stuck', `id=${system.id} attempt=${attempt}`),
+			giveUp: () => enterOffline(host, false),
+			later: (run, ms) => {
+				const t = setTimeout(run, ms);
+				return { cancel: () => clearTimeout(t) };
+			}
+		})
 	};
 
 	const wcId = win.webContents.id;
@@ -769,6 +785,7 @@ function createSystemHost(system: PhoneSystem, show: boolean): SystemHost {
 	win.on('blur', updateIncomingWindow);
 	win.on('hide', updateIncomingWindow);
 	win.on('closed', () => {
+		host.loads.settled();
 		clearRetryTimer(host);
 		hostByContents.delete(wcId);
 		hosts.delete(system.id);
@@ -806,12 +823,16 @@ function createSystemHost(system: PhoneSystem, show: boolean): SystemHost {
 	win.webContents.on('did-fail-load', (_e, code, _desc, validatedURL, isMainFrame) => {
 		// -3 is ERR_ABORTED (navigation replaced or stopped intentionally)
 		if (!isMainFrame || code === -3) return;
+		host.loads.settled();
 		if (isAppPage(validatedURL)) return;
 		const isCertErr = code <= -200 && code >= -299;
 		enterOffline(host, isCertErr);
 	});
 
-	void win.loadURL(`${system.origin}/phone`);
+	// A page arrived in the window: what the app loaded or where the person went
+	win.webContents.on('did-navigate', () => host.loads.settled());
+
+	host.loads.load(`${system.origin}/phone`);
 	return host;
 }
 
@@ -919,8 +940,7 @@ function showSystemAt(systemId: string, at: string): void {
 	const host = hosts.get(systemId);
 	if (!host || host.window.isDestroyed()) return;
 	switchToSystem(systemId, { show: true, focus: true });
-	if (!host.offline && /^\/[A-Za-z0-9/_?&=.%-]*$/.test(at))
-		void host.window.loadURL(`${host.system.origin}${at}`);
+	if (!host.offline && /^\/[A-Za-z0-9/_?&=.%-]*$/.test(at)) host.loads.load(`${host.system.origin}${at}`);
 }
 
 /** Countries that print on Letter: the printer starts with Letter there. */
