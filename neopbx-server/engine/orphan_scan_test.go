@@ -15,11 +15,16 @@ func (h *harness) ended(id asterisk.ChannelID) bool {
 }
 
 // A channel in the application that the engine never hears of is ended at
-// the second scan that does not know it, once it is older than 30 s.
+// the second scan that does not know it, when the first was more than 30 s
+// before. Asterisk gives such a channel no creation time; the scan does
+// not need one.
 func TestTheOrphanScanEndsAChannelThatWasNeverReported(t *testing.T) {
 	h := newHarness(t)
 	h.advance(time.Second)
 	ghost := h.ast.GhostChannel("ghost-1")
+	if ch, err := h.ast.Channel(t.Context(), ghost); err != nil || !ch.CreatedAt.IsZero() {
+		t.Fatalf("the ghost reads as %+v, %v; want no creation time", ch, err)
+	}
 	h.advance(118 * time.Second) // the first scan, at 60 s, sees it
 	if h.ended(ghost) {
 		t.Fatal("ended before the second scan")
@@ -31,22 +36,43 @@ func TestTheOrphanScanEndsAChannelThatWasNeverReported(t *testing.T) {
 	h.assertClean()
 }
 
-// Two scans in a row are not enough for a channel younger than 30 s: with
-// scans every 10 s, a channel made at 1 s is first seen at 10 s, still
-// unknown at 20 s and 30 s, and ended at 40 s.
+// Two scans in a row are not enough when the first was 30 s ago or less:
+// with scans every 10 s, a channel made at 1 s is first found at 10 s,
+// still unknown at 20 s, 30 s and 40 s, and ended at 50 s.
 func TestTheOrphanScanWaitsUntilAChannelIs30SecondsOld(t *testing.T) {
 	h := newHarness(t, func(c *Config) { c.OrphanScan = 10 * time.Second })
 	h.advance(time.Second)
 	ghost := h.ast.GhostChannel("ghost-1")
-	h.advance(38 * time.Second)
+	h.advance(48 * time.Second)
 	if h.ended(ghost) {
-		t.Fatalf("ended at %v, before it was 30 s old", h.clk.Now().Sub(start))
+		t.Fatalf("ended at %v, 30 s or less after the first scan found it", h.clk.Now().Sub(start))
 	}
 	h.advance(2 * time.Second)
 	if !h.ended(ghost) {
-		t.Fatalf("the ghost channel was not ended at the scan at 40 s: %v", h.ast.Actions())
+		t.Fatalf("the ghost channel was not ended at the scan at 50 s: %v", h.ast.Actions())
 	}
 	h.assertClean()
+}
+
+// A channel that was in the application when the engine connected is
+// left alone: it may be another client's.
+func TestTheOrphanScanLeavesChannelsFromBeforeTheConnection(t *testing.T) {
+	h := newHarness(t, func(c *Config) { c.OrphanScan = 10 * time.Second })
+	h.advance(time.Second)
+	h.ast.Replace()
+	h.settle()
+	before := h.ast.GhostChannel("before-1")
+	h.ast.Reconnect()
+	h.settle()
+	h.advance(5 * time.Second)
+	after := h.ast.GhostChannel("after-1")
+	h.advance(100 * time.Second)
+	if h.ended(before) {
+		t.Errorf("the scan ended a channel that was there when the engine connected: %v", h.ast.Actions())
+	}
+	if !h.ended(after) {
+		t.Errorf("a channel that entered after the connection was not ended: %v", h.ast.Actions())
+	}
 }
 
 // A call whose start message comes late is not ended: the scan lists its

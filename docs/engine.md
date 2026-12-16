@@ -156,10 +156,10 @@ What happens to calls while the connection is down:
   other calls are still checked. Channels and bridges in the application that no call knows are removed
   after a grace of two seconds, which also clears calls a previous server process left behind.
 - While connected, the engine also ends a channel that sits in the application without the engine
-  knowing it: one that entered after the engine connected, that two checks in a row found unknown,
-  and that is older than 30 seconds. One log line names the channel. Nothing is checked while the
-  connection is down, channels from before the engine connected and bridges are never touched, and
-  a standby server runs no engine.
+  knowing it: one that two checks in a row found unknown, the first of them more than 30 seconds
+  before by the engine's own clock. One log line names the channel. Nothing is checked while the
+  connection is down; the channels in the application when the engine connects and bridges are
+  never touched; a standby server runs no engine.
 
 ## The engine
 
