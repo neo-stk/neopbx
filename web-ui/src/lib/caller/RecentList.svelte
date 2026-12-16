@@ -38,6 +38,16 @@
 	);
 	const shown = $derived(filter === 'all' ? rows : rows.filter((r) => r.kind === filter));
 	const followUp = $derived(queueMissed.items);
+	const followUpDays = $derived.by(() => {
+		const out: { day: string; items: QueueMissedCall[] }[] = [];
+		for (const m of followUp) {
+			const day = dayWord(m.started_at);
+			const last = out.at(-1);
+			if (last && last.day === day) last.items.push(m);
+			else out.push({ day, items: [m] });
+		}
+		return out;
+	});
 	const groups = $derived.by(() => {
 		const out: { day: string; rows: HistoryRow[] }[] = [];
 		for (const r of shown) {
@@ -150,33 +160,35 @@
 			onchange={(v) => (filter = v)}
 		/>
 		{#if filter === 'queues'}
-			<div class="rows">
-				{#each followUp as m (m.call_id)}
-					{@const isOpen = openCall === m.call_id}
-					<div class={['item', isOpen && 'open']}>
-						<Row
-							title={caller_(m)}
-							detail={waited(m)}
-							strong
-							expanded={isOpen}
-							onclick={() => (openCall = isOpen ? '' : m.call_id)}
-						>
-							{#snippet start()}<Glyph name="missed" />{/snippet}
-							{#snippet end()}{formatTime(m.started_at)}{/snippet}
-						</Row>
-						{#if isOpen}
-							<div class="actions">
-								{#if m.number}<Btn variant="lime" glyph="call" onclick={() => void settle(m, true)}
-										>{t('webcaller.history.call_back')}</Btn
-									>{/if}
-								<Btn onclick={() => void settle(m, false)}>{t('caller.recent.mark_handled')}</Btn>
-							</div>
-						{/if}
-					</div>
-				{:else}
-					<p class="quiet">{t(EMPTY.queues)}</p>
-				{/each}
-			</div>
+			{#each followUpDays as g (g.day)}
+				<Rows label={g.day}>
+					{#each g.items as m (m.call_id)}
+						{@const isOpen = openCall === m.call_id}
+						<div class={['item', isOpen && 'open']}>
+							<Row
+								title={caller_(m)}
+								detail={waited(m)}
+								strong
+								expanded={isOpen}
+								onclick={() => (openCall = isOpen ? '' : m.call_id)}
+							>
+								{#snippet start()}<Glyph name="missed" />{/snippet}
+								{#snippet end()}{formatTime(m.started_at)}{/snippet}
+							</Row>
+							{#if isOpen}
+								<div class="actions">
+									{#if m.number}<Btn variant="lime" glyph="call" onclick={() => void settle(m, true)}
+											>{t('webcaller.history.call_back')}</Btn
+										>{/if}
+									<Btn onclick={() => void settle(m, false)}>{t('caller.recent.mark_handled')}</Btn>
+								</div>
+							{/if}
+						</div>
+					{/each}
+				</Rows>
+			{:else}
+				<p class="quiet">{t(EMPTY.queues)}</p>
+			{/each}
 		{:else}
 			{#each groups as g (g.day)}
 				<Rows label={g.day}>
@@ -203,9 +215,6 @@
 <style>
 	.np-list {
 		padding: 0 var(--np-space-4) var(--np-space-5);
-	}
-	.rows {
-		border-top: 1px solid var(--np-line);
 	}
 	.item.open {
 		padding-bottom: var(--np-space-4);
