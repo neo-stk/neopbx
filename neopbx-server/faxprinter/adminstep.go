@@ -90,6 +90,30 @@ func ParseAdminStep(args []string) (AdminStep, string, error) {
 	return s, report, nil
 }
 
+// asker is what Windows says of the process that started the raised step.
+type asker struct {
+	// Known is false when the starting process could not be read (it ended, or refused): the step refuses.
+	Known bool
+	// SID is the starting process's account.
+	SID string
+	// Admin is true when its token has the Administrators group enabled.
+	Admin bool
+}
+
+// askerMayAct reports whether the raised step may act for sid (P146c
+// follow-up): through the prompt only for the account that asked; for
+// another account only when an administrator's own program asked (an
+// administrator who runs add --account).
+func askerMayAct(a asker, sid string) error {
+	switch {
+	case !a.Known:
+		return errors.New("the program that asked for the step is not known")
+	case a.SID == sid || a.Admin:
+		return nil
+	}
+	return errors.New("the step acts only for the account that asked, or for an administrator")
+}
+
 // QueueNames are the two names the account's printer may have: the plain
 // one, or the account's when another account's printer has that one.
 func QueueNames(user string) [2]string {
