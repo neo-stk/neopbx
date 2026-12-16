@@ -981,6 +981,17 @@ describe('recovery after a lost socket', () => {
 		expect(phone.snapshot().calls[0]!.state).toBe('active');
 	});
 
+	test('a call the server ends while it reconnects ends as lost, so the caller says so (#969)', async () => {
+		await registered();
+		await phone.call('202');
+		const s = r.ua().sessions[0]!;
+		s.emit('confirmed');
+		r.ua().emit('disconnected', 1006);
+		r.ua().up();
+		s.emit('ended', { by: 'remote', status: 0, cause: 'bye' });
+		expect(phone.snapshot().calls[0]).toMatchObject({ state: 'ended', end: 'network' });
+	});
+
 	test('a call that cannot recover ends as lost', async () => {
 		await registered();
 		await phone.call('202');
@@ -1033,6 +1044,19 @@ describe('how a call ended', () => {
 		[{ by: 'remote', status: 500, cause: 'sip_failure_code' }, 'failed']
 	] as const)('%o is %s', (e, reason) => {
 		expect(endReason(e, { transferredOk: false })).toBe(reason);
+	});
+
+	test('a call that ends while it recovers was cut off; one hung up here was not', () => {
+		const bye = { by: 'remote', status: 0, cause: 'bye' } as const;
+		expect(endReason(bye, { transferredOk: false, recovery: 'signalling' })).toBe('network');
+		expect(endReason(bye, { transferredOk: false, recovery: 'media' })).toBe('network');
+		expect(endReason(bye, { transferredOk: false, recovery: null })).toBe('remote');
+		expect(
+			endReason(
+				{ by: 'local', status: 0, cause: 'terminated' },
+				{ transferredOk: false, recovery: 'signalling' }
+			)
+		).toBe('local');
 	});
 
 	test('a transfer wins over how the leg ended', () => {

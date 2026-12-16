@@ -177,12 +177,20 @@ const ERROR_OF_CLOSE: Record<number, ErrorCode> = {
 	1009: 'server'
 };
 
-/** Maps how a session ended to the reason the UI shows. */
-export function endReason(e: SessionEnd, call: { transferredOk: boolean }): EndReason {
+/**
+ * Maps how a session ended to the reason the UI shows. A call that ends
+ * while it waits for the socket or renegotiates was cut off: the server
+ * restarted or the network went (#969), whatever the far side sent.
+ */
+export function endReason(
+	e: SessionEnd,
+	call: { transferredOk: boolean; recovery?: RecoveryPhase | null }
+): EndReason {
 	if (call.transferredOk) return 'transferred';
 	if (e.cause === 'answered_elsewhere') return 'answered_elsewhere';
 	if (e.cause === 'user_denied_media_access') return 'microphone';
 	if (e.by === 'local') return 'local';
+	if (call.recovery) return 'network';
 	const s = e.status;
 	if (s === 486 || s === 600 || e.cause === 'busy') return 'busy';
 	if (s === 603 || e.cause === 'rejected') return 'declined';
