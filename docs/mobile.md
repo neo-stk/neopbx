@@ -1125,7 +1125,7 @@ Who else can use the install key and the session on the same computer:
 - Sound: the call engine plays and records the call itself. The app's own tones (ring-back, the
   ring tone of Settings, the test tone) are the phone app's (`CallToneGenerator`), played by the
   system's own player (`DesktopTonePlayer`: `PlaySound` in `windows/runner/desktop_sound.cpp`;
-  `paplay`, `pw-play` or `aplay` on Linux; an AVAudioEngine in `DesktopSoundPlugin` of
+  `paplay`, `pw-play` or `aplay` on Linux; an AVPlayer in `DesktopSoundPlugin` of
   `macos/Runner/AppDelegate.swift`). The call's own audio is the call engine's.
 - Ringing: a phone's call system rings (CallKit, the Android ringer); a computer has none, so the
   app rings itself while a call rings and no other call runs (`MobileCallService.ringsItself`).
@@ -1158,9 +1158,9 @@ Who else can use the install key and the session on the same computer:
     waits while the call-waiting tone plays. On a computer the app plays the call-waiting tone
     itself (a phone's call system plays its own).
   - macOS lists the devices with output channels by name and UID (CoreAudio) and keeps the UID.
-    It plays through an AVAudioPlayer set to that device (`currentDevice`), not an AVAudioEngine,
-    whose audio unit is one for input and output and makes macOS ask for the microphone when it
-    starts: a ring never asks for it. An output that is not there rings on the default. While it
+    It plays through an AVPlayer set to that device (`audioOutputDeviceUniqueID`), as `just_audio`
+    plays: an AVAudioEngine or AVAudioPlayer opens the input side too on a device that has one (a
+    headset), and macOS asks for the microphone. A ring never asks for it. An output that is not there rings on the default. While it
     rings the app looks every second whether the chosen output is still there and the ring still
     plays; when not, the ring goes on on the default and the row says so. When the player cannot
     play at all (an error, a build without the player), the same sound plays through `just_audio`

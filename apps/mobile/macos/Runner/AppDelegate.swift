@@ -888,16 +888,18 @@ final class AppPermissionsPlugin: NSObject, FlutterPlugin {
 }
 
 /// `org.neopbx.app/desktop_sound` (lib/features/desktop/desktop_tone_player.dart,
-/// ChannelSoundPlayer): the ring tones and the test tone through an
-/// AVAudioPlayer on the output picked in Settings (#1502), the outputs by
-/// name and UID. Not an AVAudioEngine: its audio unit is one for input and
-/// output, and starting it makes macOS ask for the microphone. A chosen
+/// ChannelSoundPlayer): the ring tones and the test tone through an AVPlayer
+/// on the output picked in Settings (#1502), the outputs by name and UID.
+/// AVPlayer is what just_audio plays through: it asks macOS for nothing. An
+/// AVAudioEngine or AVAudioPlayer opens the device's input side as well on a
+/// device that has one (a headset), and macOS asks for the microphone. A chosen
 /// output that is not there, or goes during a ring, rings on the system's
 /// default output, and the app is told ("fellBack"): a call never rings
 /// silently.
 final class DesktopSoundPlugin: NSObject, FlutterPlugin {
   private var channel: FlutterMethodChannel?
-  private var player: AVAudioPlayer?
+  private var player: AVQueuePlayer?
+  private var looper: AVPlayerLooper?
   private var playing: (path: String, loop: Bool, uid: String?)?
   private var watch: Timer?
 
@@ -937,13 +939,19 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
     stop()
     let there = uid.flatMap { Self.device(uid: $0) }.map { Self.alive($0) } ?? false
     let fallback = uid != nil && !there
-    let player = try AVAudioPlayer(contentsOf: URL(fileURLWithPath: path))
+    let url = URL(fileURLWithPath: path)
+    // A file that cannot play says so now, not later and silently: reading it opens no device
+    _ = try AVAudioFile(forReading: url)
+    let item = AVPlayerItem(url: url)
+    let player = AVQueuePlayer()
     // On the chosen output by its UID; the default when there is none or it is not there
-    if there { player.currentDevice = uid }
-    player.numberOfLoops = loop ? -1 : 0
-    guard player.prepareToPlay(), player.play() else {
-      throw NSError(domain: "org.neopbx.app.desktop_sound", code: -2)
+    player.audioOutputDeviceUniqueID = there ? uid : nil
+    if loop {
+      looper = AVPlayerLooper(player: player, templateItem: item)
+    } else {
+      player.insert(item, after: nil)
     }
+    player.play()
     self.player = player
     playing = (path, loop, there ? uid : nil)
     // The chosen output unplugged, or a ring that stopped though it loops: looked at every second while it
@@ -951,7 +959,7 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
     watch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
       guard let self = self, let now = self.playing, let player = self.player else { return }
       let gone = now.uid.map { uid in Self.device(uid: uid).map { !Self.alive($0) } ?? true } ?? false
-      if !gone && (player.isPlaying || !now.loop) { return }
+      if !gone && (Self.plays(player, self.looper) || !now.loop) { return }
       if (try? self.play(path: now.path, loop: now.loop, uid: nil)) != nil {
         if now.uid != nil { self.channel?.invokeMethod("fellBack", arguments: nil) }
       } else {
@@ -960,6 +968,13 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
       }
     }
     return fallback
+  }
+
+  /// Whether a ring still plays: not stopped and not failed (waiting for its
+  /// sound counts as playing).
+  private static func plays(_ player: AVQueuePlayer, _ looper: AVPlayerLooper?) -> Bool {
+    player.timeControlStatus != .paused && player.error == nil && player.currentItem?.error == nil
+      && looper?.status != .failed
   }
 
   /// Whether [device] still works (CoreAudio keeps a gone device's object a moment).
@@ -974,7 +989,10 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
     watch?.invalidate()
     watch = nil
     playing = nil
-    player?.stop()
+    looper?.disableLooping()
+    looper = nil
+    player?.pause()
+    player?.removeAllItems()
     player = nil
   }
 

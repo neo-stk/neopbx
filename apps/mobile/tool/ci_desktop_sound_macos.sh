@@ -91,8 +91,11 @@ echo "ok   the recorders' start shows in TCC's log ($(wc -l <<<"$control") lines
 ours=0
 before=-1
 while IFS=$'\t' read -r name from to; do
-  n=$(asks "$(local_time "$from")" "$(local_time "$((to + 1000))")" | grep -c 'service=kTCCServiceMicrophone, preflight=no' || true)
+  lines=$(asks "$(local_time "$from")" "$(local_time "$((to + 1000))")" | grep 'service=kTCCServiceMicrophone, preflight=no' || true)
+  n=$(grep -c . <<<"$lines" || true)
   echo "     $name: $n microphone requests"
+  # Which process asked, as TCC wrote it
+  [ "$n" -eq 0 ] || cut -c1-400 <<<"$lines" | sed 's/^/       /'
   case "$name" in
     just_audio*) before=$n ;;
     *) ours=$((ours + n)) ;;
