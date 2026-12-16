@@ -21,7 +21,7 @@ func TestASystemRoleChangesOnlyUnderTheSignInSettingRules(t *testing.T) {
 		owner := s.setup()
 		configureMail(t, owner, relay)
 		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.fernhill-it.example"}).want(t, 200, "console address")
-		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1 WHERE username = 'olivia'`); err != nil {
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1, email_confirmed_by_holder = 1 WHERE username = 'olivia'`); err != nil {
 			t.Fatal(err)
 		}
 		dept := defaultDepartment(t, owner)
@@ -42,7 +42,7 @@ func TestASystemRoleChangesOnlyUnderTheSignInSettingRules(t *testing.T) {
 			n := 0
 			for _, m := range relay.Mails()[from:] {
 				got := readMail(t, m)
-				if got.to == "olivia@fernhill-it.example" && got.subject == "An API token changed where sign-ins go" &&
+				if got.to == "olivia@fernhill-it.example" && got.subject == "An API token changed a system role or an account that holds one" &&
 					strings.Contains(got.text, "system roles, which decide who may change server settings") {
 					n++
 				}

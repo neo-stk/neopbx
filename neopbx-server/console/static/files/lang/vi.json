@@ -9482,7 +9482,7 @@
         "setting_single_sign_on": "nhà cung cấp đăng nhập một lần",
         "setting_standby_target": "đích sao lưu của máy chủ dự phòng",
         "subject": "Một mã API đã thay đổi nơi các lần đăng nhập được gửi đến",
-        "subject_roles": "Một mã API đã thay đổi vai trò hệ thống"
+        "subject_roles": "Một mã API đã thay đổi vai trò hệ thống hoặc tài khoản có vai trò đó"
       },
       "system_alert": {
         "action": "Mở nhật ký sự kiện",

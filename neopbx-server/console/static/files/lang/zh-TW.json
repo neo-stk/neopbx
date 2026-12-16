@@ -9482,7 +9482,7 @@
         "setting_single_sign_on": "單一登入提供者",
         "setting_standby_target": "備援伺服器的備份目標",
         "subject": "一個 API 權杖變更了登入的去向",
-        "subject_roles": "API 權杖變更了系統角色"
+        "subject_roles": "API 權杖變更了系統角色或具有系統角色的帳號"
       },
       "system_alert": {
         "action": "開啟事件記錄",

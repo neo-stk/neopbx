@@ -9482,7 +9482,7 @@
         "setting_single_sign_on": "シングルサインオンのプロバイダー",
         "setting_standby_target": "スタンバイサーバーのバックアップ先",
         "subject": "API トークンがサインインの行き先を変更しました",
-        "subject_roles": "API トークンがシステムロールを変更しました"
+        "subject_roles": "API トークンがシステムロール、またはそれを持つアカウントを変更しました"
       },
       "system_alert": {
         "action": "イベントログを開く",

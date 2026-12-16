@@ -9482,7 +9482,7 @@
         "setting_single_sign_on": "싱글 사인온 제공자",
         "setting_standby_target": "대기 서버의 백업 대상",
         "subject": "API 토큰이 로그인 대상을 변경했습니다",
-        "subject_roles": "API 토큰이 시스템 역할을 바꿨습니다"
+        "subject_roles": "API 토큰이 시스템 역할 또는 그 역할이 있는 계정을 바꿨습니다"
       },
       "system_alert": {
         "action": "이벤트 로그 열기",

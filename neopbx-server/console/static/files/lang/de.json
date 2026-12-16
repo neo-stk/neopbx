@@ -9482,7 +9482,7 @@
         "setting_single_sign_on": "Single-Sign-on-Anbieter",
         "setting_standby_target": "Sicherungsziel des Standby-Servers",
         "subject": "Ein API-Token hat geändert, wohin Anmeldungen gehen",
-        "subject_roles": "Ein API-Token hat eine Systemrolle geändert"
+        "subject_roles": "Ein API-Token hat eine Systemrolle oder ein Konto mit Systemrolle geändert"
       },
       "system_alert": {
         "action": "Ereignisprotokoll öffnen",

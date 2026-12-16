@@ -9483,7 +9483,7 @@
         "setting_single_sign_on": "poskytovatele jednotného přihlášení",
         "setting_standby_target": "cíl zálohy záložního serveru",
         "subject": "Token API změnil, kam jdou přihlášení",
-        "subject_roles": "Token API změnil systémovou roli"
+        "subject_roles": "Token API změnil systémovou roli nebo účet, který ji má"
       },
       "system_alert": {
         "action": "Otevřít protokol událostí",

@@ -22,7 +22,7 @@ func TestSignInSettingsFromATokenNeedTheServerSetting(t *testing.T) {
 		owner := s.setup()
 		configureMail(t, owner, relay)
 		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.fernhill-it.example"}).want(t, 200, "console address")
-		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1 WHERE username = 'olivia'`); err != nil {
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1, email_confirmed_by_holder = 1 WHERE username = 'olivia'`); err != nil {
 			t.Fatal(err)
 		}
 		directory, err := fakeldap.Start("127.0.0.1", fakeldap.Entry{DN: dirService, Password: dirPassword})
@@ -109,7 +109,7 @@ func TestATokensRelayChangeIsToldThroughTheOldRelay(t *testing.T) {
 		owner := s.setup()
 		configureMail(t, owner, admins)
 		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.fernhill-it.example"}).want(t, 200, "console address")
-		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1 WHERE username = 'olivia'`); err != nil {
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1, email_confirmed_by_holder = 1 WHERE username = 'olivia'`); err != nil {
 			t.Fatal(err)
 		}
 		owner.stepUp(ownerPassword)
@@ -206,7 +206,7 @@ func TestATokenSetsOnlyTheFirstRelayOfAServer(t *testing.T) {
 		owner := s.setup()
 		owner.stepUp(ownerPassword)
 		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.fernhill-it.example"}).want(t, 200, "console address")
-		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1 WHERE username = 'olivia'`); err != nil {
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1, email_confirmed_by_holder = 1 WHERE username = 'olivia'`); err != nil {
 			t.Fatal(err)
 		}
 		owner.do("PATCH", "/api/settings/accounts", map[string]any{"api_tokens_change_sign_in": true}).want(t, 200, "allow tokens")
@@ -244,7 +244,7 @@ func TestATokenChangesTheCertificateHostOnlyWithTheSetting(t *testing.T) {
 			func(o *Options) { o.MailTransport = &mail.SMTP{RootCAs: relay.Roots, HelloName: "pbx.test"} })
 		owner := s.setup()
 		configureMail(t, owner, relay)
-		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1 WHERE username = 'olivia'`); err != nil {
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1, email_confirmed_by_holder = 1 WHERE username = 'olivia'`); err != nil {
 			t.Fatal(err)
 		}
 		script := s.client("192.0.2.142")
@@ -298,7 +298,7 @@ func TestATokenChangesAppSignInAndTheStandbysTargetOnlyWithTheSetting(t *testing
 		owner := s.setup()
 		configureMail(t, owner, relay)
 		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.fernhill-it.example"}).want(t, 200, "console address")
-		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1 WHERE username = 'olivia'`); err != nil {
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1, email_confirmed_by_holder = 1 WHERE username = 'olivia'`); err != nil {
 			t.Fatal(err)
 		}
 		script := s.client("192.0.2.145")

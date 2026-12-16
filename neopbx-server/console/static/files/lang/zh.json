@@ -9482,7 +9482,7 @@
         "setting_single_sign_on": "单点登录提供方",
         "setting_standby_target": "备用服务器的备份目标",
         "subject": "一个 API 令牌更改了登录的去向",
-        "subject_roles": "API 令牌更改了系统角色"
+        "subject_roles": "API 令牌更改了系统角色或具有系统角色的账户"
       },
       "system_alert": {
         "action": "打开事件日志",

@@ -9482,7 +9482,7 @@
         "setting_single_sign_on": "tek oturum açma sağlayıcıları",
         "setting_standby_target": "yedek sunucunun yedekleme hedefi",
         "subject": "Bir API anahtarı oturum açmaların nereye gideceğini değiştirdi",
-        "subject_roles": "Bir API belirteci bir sistem rolünü değiştirdi"
+        "subject_roles": "Bir API belirteci bir sistem rolünü veya bu role sahip bir hesabı değiştirdi"
       },
       "system_alert": {
         "action": "Olay günlüğünü aç",

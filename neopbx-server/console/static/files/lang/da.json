@@ -9482,7 +9482,7 @@
         "setting_single_sign_on": "single sign-on-udbydere",
         "setting_standby_target": "standby-serverens backupmål",
         "subject": "Et API-token har ændret, hvor logins går hen",
-        "subject_roles": "Et API-token ændrede en systemrolle"
+        "subject_roles": "Et API-token ændrede en systemrolle eller en konto, der har en"
       },
       "system_alert": {
         "action": "Åbn hændelsesloggen",

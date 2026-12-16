@@ -9483,7 +9483,7 @@
         "setting_single_sign_on": "furnizorii de autentificare unică",
         "setting_standby_target": "destinația copiilor de rezervă a serverului de rezervă",
         "subject": "Un token API a modificat unde ajung conectările",
-        "subject_roles": "Un token API a schimbat un rol de sistem"
+        "subject_roles": "Un token API a schimbat un rol de sistem sau un cont care are unul"
       },
       "system_alert": {
         "action": "Deschide jurnalul de evenimente",

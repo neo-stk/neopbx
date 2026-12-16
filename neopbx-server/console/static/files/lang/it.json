@@ -9482,7 +9482,7 @@
         "setting_single_sign_on": "provider di single sign-on",
         "setting_standby_target": "destinazione di backup del server di riserva",
         "subject": "Un token API ha cambiato dove vanno gli accessi",
-        "subject_roles": "Un token API ha cambiato un ruolo di sistema"
+        "subject_roles": "Un token API ha cambiato un ruolo di sistema o un account che ne ha uno"
       },
       "system_alert": {
         "action": "Apri il registro eventi",

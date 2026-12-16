@@ -9482,7 +9482,7 @@
         "setting_single_sign_on": "kertakirjautumisen palveluntarjoajat",
         "setting_standby_target": "varapalvelimen varmuuskopiokohde",
         "subject": "API-tunnus muutti, minne kirjautumiset menevät",
-        "subject_roles": "API-tunnus muutti järjestelmäroolia"
+        "subject_roles": "API-tunnus muutti järjestelmäroolia tai tiliä, jolla sellainen on"
       },
       "system_alert": {
         "action": "Avaa tapahtumaloki",

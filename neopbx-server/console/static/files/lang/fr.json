@@ -9482,7 +9482,7 @@
         "setting_single_sign_on": "fournisseurs d’authentification unique",
         "setting_standby_target": "cible de sauvegarde du serveur de secours",
         "subject": "Un jeton d’API a modifié la destination des connexions",
-        "subject_roles": "Un jeton d'API a changé un rôle système"
+        "subject_roles": "Un jeton d'API a changé un rôle système ou un compte qui en a un"
       },
       "system_alert": {
         "action": "Ouvrir le journal des événements",

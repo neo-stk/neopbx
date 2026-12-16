@@ -9482,7 +9482,7 @@
         "setting_single_sign_on": "proveedores de inicio de sesión único",
         "setting_standby_target": "destino de copias del servidor de reserva",
         "subject": "Un token de API cambió adónde van los inicios de sesión",
-        "subject_roles": "Un token de API cambió un rol de sistema"
+        "subject_roles": "Un token de API cambió un rol de sistema o una cuenta que lo tiene"
       },
       "system_alert": {
         "action": "Abrir el registro de eventos",

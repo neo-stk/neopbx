@@ -9482,7 +9482,7 @@
         "setting_single_sign_on": "single-sign-on-providers",
         "setting_standby_target": "back-updoel van de standby-server",
         "subject": "Een API-token heeft gewijzigd waar aanmeldingen naartoe gaan",
-        "subject_roles": "Een API-token heeft een systeemrol gewijzigd"
+        "subject_roles": "Een API-token heeft een systeemrol of een account met een systeemrol gewijzigd"
       },
       "system_alert": {
         "action": "Gebeurtenissenlog openen",

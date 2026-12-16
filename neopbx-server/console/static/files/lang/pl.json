@@ -9484,7 +9484,7 @@
         "setting_single_sign_on": "dostawców logowania jednokrotnego",
         "setting_standby_target": "miejsce kopii zapasowych serwera zapasowego",
         "subject": "Token API zmienił, dokąd trafiają logowania",
-        "subject_roles": "Token API zmienił rolę systemową"
+        "subject_roles": "Token API zmienił rolę systemową lub konto, które ją ma"
       },
       "system_alert": {
         "action": "Otwórz dziennik zdarzeń",

@@ -500,7 +500,7 @@ func TestAppInvitationFollowsTheMakersReach(t *testing.T) {
 		listed := func(want, what string) {
 			t.Helper()
 			list := invitationStates(t, owner, nora)
-			if len(list) != 1 || list[0]["state"] != want {
+			if len(list) == 0 || list[0]["state"] != want {
 				t.Fatalf("%s: listed %v, want state %s", what, list, want)
 			}
 		}
@@ -509,12 +509,15 @@ func TestAppInvitationFollowsTheMakersReach(t *testing.T) {
 		// signed in: the manager's code must not hand over that account.
 		owner.do("PUT", "/api/users/"+nora+"/system-role", map[string]any{"role": "system_admin"}).want(t, 200, "promote")
 		app.peekInvitation(secret).want(t, 404, "an invitation for an account above its maker")
-		listed("unusable", "an invitation for an account above its maker")
+		// The promotion ended it for good (P151e)
+		listed("withdrawn", "an invitation for an account that got a system role")
 		app.redeemInvitation(secret).want(t, 404, "no session for an account above the maker")
 		secureClient(s, "203.0.113.10").do("POST", "/api/auth/invitation/password",
 			map[string]any{"secret": secret, "password": "a-new-password-1"}).want(t, 404, "and no password in a browser")
 		owner.do("PUT", "/api/users/"+nora+"/system-role", map[string]any{"role": ""}).want(t, 200, "demote")
-		app.peekInvitation(secret).want(t, 200, "back in the manager's reach")
+		app.peekInvitation(secret).want(t, 404, "an invitation the promotion ended, also once the role is gone")
+		_, secret = invite(t, mia, nora, nil)
+		app.peekInvitation(secret).want(t, 200, "a new invitation back in the manager's reach")
 		listed("open", "back in the manager's reach")
 
 		// A maker who is disabled no longer reaches anyone

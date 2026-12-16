@@ -9482,7 +9482,7 @@
         "setting_single_sign_on": "penyedia masuk tunggal",
         "setting_standby_target": "target cadangan server cadangan",
         "subject": "Token API mengubah ke mana proses masuk diarahkan",
-        "subject_roles": "Sebuah token API mengubah peran sistem"
+        "subject_roles": "Sebuah token API mengubah peran sistem atau akun yang memilikinya"
       },
       "system_alert": {
         "action": "Buka log peristiwa",

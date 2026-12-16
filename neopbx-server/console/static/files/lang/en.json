@@ -9482,7 +9482,7 @@
         "setting_single_sign_on": "single sign-on providers",
         "setting_standby_target": "backup target of the standby server",
         "subject": "An API token changed where sign-ins go",
-        "subject_roles": "An API token changed a system role"
+        "subject_roles": "An API token changed a system role or an account that holds one"
       },
       "system_alert": {
         "action": "Open the event log",
