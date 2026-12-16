@@ -110,12 +110,12 @@ void main() {
   });
 
   test("macOS' proxy for https from scutil", () {
-    const on = """<dictionary> {
+    const on = '''<dictionary> {
   HTTPEnable : 0
   HTTPSEnable : 1
   HTTPSPort : 3128
   HTTPSProxy : proxy.example
-}""";
+}''';
     expect(macProxy(on), 'proxy.example:3128');
     expect(macProxy(on.replaceAll('HTTPSEnable : 1', 'HTTPSEnable : 0')), isNull);
     expect(macProxy(on.replaceAll('proxy.example', '2001:db8::1')), '[2001:db8::1]:3128');
