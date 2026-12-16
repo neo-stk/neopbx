@@ -1098,6 +1098,7 @@ void main() {
     final opened = <String>[];
     final container = ProviderContainer(
       overrides: [
+        faxPrintoutInMainWindowProvider.overrideWithValue(false),
         startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
         printerAccessProvider.overrideWith((ref) async => (want: true, keep: false, active: system)),
         canPresentPrintoutProvider.overrideWithValue(() => true),
@@ -1140,6 +1141,7 @@ void main() {
     final opened = <String>[];
     final container = ProviderContainer(
       overrides: [
+        faxPrintoutInMainWindowProvider.overrideWithValue(false),
         startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
         printerAccessProvider.overrideWith((ref) async => (want: true, keep: false, active: system)),
         canPresentPrintoutProvider.overrideWithValue(() => true),
@@ -1170,6 +1172,71 @@ void main() {
     expect(opened, ['second:for-second']);
   });
 
+  test('in the main window too, a conversion accepted before a change of system is only offered', () async {
+    final printer = _Printer();
+    addTearDown(printer.changes.close);
+    var system = 'first';
+    final opened = <String>[];
+    final container = ProviderContainer(
+      overrides: [
+        startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
+        printerAccessProvider.overrideWith((ref) async => (want: true, keep: false, active: system)),
+        canPresentPrintoutProvider.overrideWithValue(() => true),
+        faxPrintoutInMainWindowProvider.overrideWithValue(true),
+        faxPopupFactoryProvider.overrideWithValue(() => throw StateError('no fax window')),
+        faxRepositoryProvider.overrideWithValue(FakeFaxRepository()),
+        openPrintoutProvider.overrideWithValue((account, id, document, done) => opened.add('$account:$id')),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(faxPrinterProvider.notifier);
+    await container.read(printerAccessProvider.future);
+    await controller.checkStatus();
+    const converting = PrinterJob('for-first', 'receiving', offerOnly: false);
+    printer.boundary.add(converting);
+    printer.changes.add(const PrinterEvent('printouts', jobs: [converting]));
+    await Future<void>.delayed(Duration.zero);
+    system = 'second';
+    controller.refresh();
+    await container.read(printerAccessProvider.future);
+    await controller.checkStatus();
+    printer.boundary.clear();
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('for-first', 'pending', offerOnly: false)]));
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    printer.items.add(
+      Printout('for-first', 'for-first.tif', 1, DateTime.now().add(const Duration(minutes: 5)), offerOnly: false),
+    );
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('for-first', 'listed', offerOnly: false)]));
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    await controller.checkStatus();
+    // Only offered: the main window does not open it by itself
+    expect(opened, isEmpty);
+    expect(container.read(faxPrinterProvider).waitingCount, 1);
+    // A print made after the change opens in New fax
+    printer.changes.add(
+      const PrinterEvent(
+        'printouts',
+        jobs: [
+          PrinterJob('for-first', 'listed', offerOnly: false),
+          PrinterJob('for-second', 'pending', offerOnly: false),
+        ],
+      ),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    printer.items.add(Printout('for-second', 'for-second.tif', 1, DateTime.now(), offerOnly: false));
+    printer.changes.add(
+      const PrinterEvent(
+        'printouts',
+        jobs: [
+          PrinterJob('for-first', 'listed', offerOnly: false),
+          PrinterJob('for-second', 'listed', offerOnly: false),
+        ],
+      ),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect(opened, ['second:for-second']);
+  });
+
   test('a conversion accepted before a change of system is only offered, also when the clock moved back', () async {
     final printer = _Printer();
     addTearDown(printer.changes.close);
@@ -1178,6 +1245,7 @@ void main() {
     final popup = _Popup();
     final container = ProviderContainer(
       overrides: [
+        faxPrintoutInMainWindowProvider.overrideWithValue(false),
         startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
         printerAccessProvider.overrideWith((ref) async => (want: true, keep: false, active: system)),
         canPresentPrintoutProvider.overrideWithValue(() => true),
@@ -2414,6 +2482,7 @@ cat >/dev/null
     final opened = <String>[];
     final container = ProviderContainer(
       overrides: [
+        faxPrintoutInMainWindowProvider.overrideWithValue(false),
         startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
         printerAccessProvider.overrideWith(
           (ref) async => (want: signedIn, keep: !signedIn, active: signedIn ? 'fernhill' : null),
