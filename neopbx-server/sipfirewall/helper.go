@@ -376,11 +376,14 @@ func (c Client) do(ctx context.Context, req Request) (Response, error) {
 	} else {
 		_ = conn.SetDeadline(time.Now().Add(2 * time.Minute))
 	}
-	if err := json.NewEncoder(conn).Encode(req); err != nil {
-		return Response{}, err
-	}
+	// The helper may refuse and close before it reads the request: its
+	// answer still says why, so it counts over a failed write
+	werr := json.NewEncoder(conn).Encode(req)
 	var resp Response
 	if err := json.NewDecoder(bufio.NewReader(conn)).Decode(&resp); err != nil {
+		if werr != nil {
+			return Response{}, werr
+		}
 		return Response{}, fmt.Errorf("the firewall helper's answer: %w", err)
 	}
 	if !resp.OK {
