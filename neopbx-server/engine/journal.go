@@ -129,8 +129,9 @@ type CallRecord struct {
 	// DepartmentID scopes who may read the call: the caller's extension's
 	// department, or the DID's for an inbound call.
 	DepartmentID string
-	// TrunkID is the trunk the call used, DID the number it came in on,
-	// OutboundRuleID the rule that sent it out.
+	// TrunkID is the trunk the call came in on, else the one it went out
+	// on; DID is the number it came in on, OutboundRuleID the rule that
+	// sent it out.
 	TrunkID        string
 	DID            string
 	OutboundRuleID string
