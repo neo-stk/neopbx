@@ -348,3 +348,23 @@ func legOfDevice(rec CallRecord, device string) (LegRecord, bool) {
 	}
 	return LegRecord{}, false
 }
+
+// A decline after the restart goes as without one: the other device stops
+// as declined elsewhere and the call ends busy (#2016).
+func TestADeclineAfterARestartEndsTheCallBusy(t *testing.T) {
+	s := ringingRestart(t, fake.Behaviour{})
+	s.b1.HangUp()
+	s.settle()
+	if s.b2.Ringing() {
+		t.Fatal("b2 rings on after bob declined on b1")
+	}
+	s.advance(40 * time.Second)
+	rec := s.call("c1")
+	if rec.Outcome != OutcomeBusy {
+		t.Errorf("outcome %s, want busy", rec.Outcome)
+	}
+	if l, ok := legOfDevice(rec, "b2"); !ok || l.Result != LegDeclinedElsewhere {
+		t.Errorf("b2's leg %+v", l)
+	}
+	s.assertClean()
+}

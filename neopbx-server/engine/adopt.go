@@ -84,9 +84,12 @@ type adoptSnapshot struct {
 	// Dest is where a ringing call goes, and RingEnds when its ring time
 	// runs out: a call nobody answered goes on as it would have (to
 	// voicemail).
-	Dest      *Destination `json:"dest,omitempty"`
-	RingEnds  time.Time    `json:"ring_ends,omitzero"`
-	EmergFrom time.Time    `json:"emergency_from,omitzero"`
+	Dest     *Destination `json:"dest,omitempty"`
+	RingEnds time.Time    `json:"ring_ends,omitzero"`
+	// Tones is set when the caller hears the ringing tone inside the call
+	// (a menu answered it), so it stops when the ringing does.
+	Tones     bool      `json:"tones,omitempty"`
+	EmergFrom time.Time `json:"emergency_from,omitzero"`
 }
 
 // adoptRecord is the call record in Go's plain JSON form: CallRecord's
@@ -153,13 +156,14 @@ func (c *Call) snapshotLegs() ([]*Leg, string) {
 		return nil, ""
 	}
 	legs := []*Leg{c.caller}
-	if r, ok := c.app.(*RingExtension); ok && !c.rec.Emergency {
+	if r, ok := c.app.(RingTakeover); ok && !c.rec.Emergency {
 		// A call that rings an extension's devices, as it came or after a
 		// menu or a flow (#2016)
-		if c.state != CallRinging || r.winner != nil || r.declined || c.precall || c.bridgeMOH {
+		ringing, _, _, ok := r.RingingLegs()
+		if !ok || c.state != CallRinging || c.precall || c.bridgeMOH {
 			return nil, ""
 		}
-		for _, l := range r.legs {
+		for _, l := range ringing {
 			if !l.Gone {
 				legs = append(legs, l)
 			}
@@ -202,9 +206,10 @@ func (c *Call) keepForAdoption() {
 		seg := c.rec.Segments[c.segment]
 		s.OpenSeg = &seg
 	}
-	if r, ok := c.app.(*RingExtension); ok && state == adoptRinging {
+	if r, ok := c.app.(RingTakeover); ok && state == adoptRinging {
+		_, ends, tones, _ := r.RingingLegs()
 		dest := c.dest
-		s.Dest, s.RingEnds = &dest, r.ends
+		s.Dest, s.RingEnds, s.Tones = &dest, ends, tones
 	}
 	for _, l := range legs {
 		s.Legs = append(s.Legs, adoptLeg{
@@ -537,10 +542,28 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 
 	if s.State == adoptRinging {
 		c.state = CallRinging
+		if s.Dest != nil {
+			c.dest = *s.Dest
+			// The destination's own ringer takes the ringing legs over, so
+			// a decline, the ring time and what follows no answer (the
+			// status rules, voicemail) go as without the restart
+			if !c.rec.Emergency && e.cfg.Route != nil {
+				if r, ok := e.cfg.Route(c, c.dest).(RingTakeover); ok {
+					c.app = r
+					c.Logger().Info("took over a call that rang at the start", "legs", len(legs)-1, "app", r.Name())
+					r.TakeOver(c, legs[1:], s.RingEnds, s.Tones)
+					if !c.ended {
+						c.dirty = true
+						c.publish(LiveCallChanged)
+						c.save()
+					}
+					return ""
+				}
+			}
+		}
 		ring := &adoptedRing{}
 		c.app = ring
 		if s.Dest != nil {
-			c.dest = *s.Dest
 			ring.extension = s.Dest.Extension.ID
 		}
 		c.Logger().Info("took over a call that rang at the start", "legs", len(legs)-1, "emergency", c.rec.Emergency)
@@ -690,6 +713,22 @@ func (e *Engine) adoptRecordOf(s adoptSnapshot, legs []*Leg) (CallRecord, int) {
 		s.Seg = -1
 	}
 	return rec, s.Seg
+}
+
+// RingTakeover is an application that rings an extension's devices and can
+// hand its ringing over a restart (#2016): RingExtension, and the status
+// ringer of package forwarding.
+type RingTakeover interface {
+	Application
+	// RingingLegs returns the legs that ring, when the ring time ends and
+	// whether the caller hears the ringing tone inside the call; ok is false
+	// outside the plain ringing of devices (a winner, a decline, a mobile,
+	// an announcement).
+	RingingLegs() (legs []*Leg, ends time.Time, tones bool, ok bool)
+	// TakeOver makes a fresh application of the same destination go on
+	// with legs that ring already, as if it had dialled them, until ends: a
+	// leg that is up wins at once.
+	TakeOver(c *Call, legs []*Leg, ends time.Time, tones bool)
 }
 
 // adoptedRing is the application of a call that rang at the start: an

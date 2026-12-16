@@ -55,6 +55,38 @@ type ringer struct {
 	// declined is set when one device declined the call: the others and
 	// the mobile stop as declined elsewhere.
 	declined bool
+	// ends is when the ring time runs out, for the adoption snapshot.
+	ends time.Time
+}
+
+// RingingLegs reports the devices that ring, for a server restart
+// (engine.RingTakeover): only while devices alone ring, with no mobile, no
+// confirmation or announcement, no winner and no decline.
+func (r *ringer) RingingLegs() ([]*engine.Leg, time.Time, bool, bool) {
+	if r.mobileOnly || !r.devices || r.mobileLeg != nil || len(r.mobiles) > 0 || r.confirming || r.announce != "" ||
+		r.winner != nil || r.declined {
+		return nil, time.Time{}, false, false
+	}
+	return r.legs, r.ends, false, true
+}
+
+// TakeOver goes on with devices that ring already after a server restart
+// (engine.RingTakeover): the status's profile decides what follows no
+// answer, as if this ringer had dialled them.
+func (r *ringer) TakeOver(c *engine.Call, legs []*engine.Leg, ends time.Time, _ bool) {
+	r.caller = callerClass(c)
+	r.prof = r.st.Profile(r.st.Current(c.Now()))
+	r.devices = true
+	r.legs, r.ends = append([]*engine.Leg(nil), legs...), ends
+	for _, l := range legs {
+		if l.State == engine.LegUp && !l.Gone {
+			r.winner = l
+			c.Connect(l)
+			return
+		}
+	}
+	r.timeout = max(ends.Sub(c.Now()), 0)
+	c.After("ring", r.timeout)
 }
 
 // Name returns "ring_extension", or "ring_mobile" for my_mobile.
@@ -169,6 +201,7 @@ func (r *ringer) ring(c *engine.Call) {
 	}
 	c.RingCaller()
 	c.StartRinging(r.ext.ID)
+	r.ends = c.Now().Add(r.timeout)
 	c.After("ring", r.timeout)
 }
 
@@ -471,3 +504,5 @@ var _ engine.TimedRing = (*ringer)(nil)
 // SetRingTimeout implements engine.TimedRing: the devices ring for d
 // instead of the status's ring time.
 func (r *ringer) SetRingTimeout(d time.Duration) { r.ringFor = d }
+
+var _ engine.RingTakeover = (*ringer)(nil)

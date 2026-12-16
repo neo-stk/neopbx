@@ -313,10 +313,15 @@ adopts the calls it can rebuild instead of ending them (#2016):
   closed them at its start, and attaches the companions again, so hold, transfer, recording and
   hang-up work as before. After a takeover by another client it adopts nothing.
 - A call that rang an extension's devices (as it came in, or after a menu or a flow) keeps a
-  snapshot too, with where it goes and when its ring time ends. The new engine takes it over as a
-  ringing call (`adoptedRing`): the device that answers is connected and the others stop as
-  answered elsewhere, the caller's hang-up ends it, and when the ring time runs out, or every
-  device fails, it goes on as a call nobody answered (to the voicemail box where there is one).
+  snapshot too, with where it goes, when its ring time ends and whether the caller hears the
+  ringing tone inside the call. Both ringers can hand their ringing over (`RingTakeover`): the
+  status ringer of package forwarding, which rings every extension on a server, and
+  `RingExtension`. They do so only while devices alone ring: not while a mobile rings, a
+  confirmation or announcement plays, or after a decline. The new engine resolves the destination
+  again and gives the ringing legs to a fresh ringer of it, so the call goes on as without the
+  restart. The device that answers is connected and the others stop as answered elsewhere. A
+  decline stops the others and ends the call busy. When the ring time runs out, the status rules
+  decide what follows (a forward, the voicemail box).
 - Anything else is an orphan as before: a call that waited in a queue or a menu, or was in a
   transfer, conference or park when the server stopped. A recording that ran keeps writing its
   file in Asterisk, which the new server does not know.

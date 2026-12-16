@@ -39,6 +39,27 @@ func NewRingExtension(u Extension, timeout time.Duration) *RingExtension {
 	return &RingExtension{Extension: u, Timeout: timeout, leaveResult: LegCancelled}
 }
 
+// RingingLegs reports the devices that ring (RingTakeover).
+func (r *RingExtension) RingingLegs() ([]*Leg, time.Time, bool, bool) {
+	if r.winner != nil || r.declined {
+		return nil, time.Time{}, false, false
+	}
+	return r.legs, r.ends, r.tones, true
+}
+
+// TakeOver goes on with devices that ring already (RingTakeover).
+func (r *RingExtension) TakeOver(c *Call, legs []*Leg, ends time.Time, tones bool) {
+	r.legs, r.ends, r.tones = append([]*Leg(nil), legs...), ends, tones
+	for _, l := range legs {
+		if l.State == LegUp && !l.Gone {
+			r.winner = l
+			c.Connect(l)
+			return
+		}
+	}
+	c.After("ring", max(ends.Sub(c.e.now()), 0))
+}
+
 // Name returns "ring_extension".
 func (r *RingExtension) Name() string { return "ring_extension" }
 
@@ -285,3 +306,5 @@ func (r *RingExtension) Leave(c *Call) {
 		}
 	}
 }
+
+var _ RingTakeover = (*RingExtension)(nil)
