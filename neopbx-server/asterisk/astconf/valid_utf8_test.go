@@ -81,16 +81,4 @@ func TestTheEntryTellsValidUTF8(t *testing.T) {
 			t.Errorf("the steps lack %s:\n%s", want, steps)
 		}
 	}
-	// The separator breaks a multibyte sequence across a join: two strings
-	// whose end and start would form a valid character must read as two bad
-	// letters, so a bad field cannot be hidden behind the next one.
-	if !utf8.ValidString("\xc3\xa9") {
-		t.Fatal("test bug: C3 A9 is é")
-	}
-	if re.MatchString(utf8Letters("\xc3" + utf8Sep + "\xa9")) {
-		t.Error("the separator let a lead byte and a continuation byte read as one character")
-	}
-	if !re.MatchString(utf8Letters("abc" + utf8Sep + "112")) {
-		t.Error("two valid strings joined by the separator should stay valid")
-	}
 }

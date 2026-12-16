@@ -299,9 +299,9 @@ func TestFallbackNumberIsNotAnOwnNumber(t *testing.T) {
 	}
 }
 
-// entryCheck begins every entry into the engine: the quick UTF-8 check of
-// the dialled string (#1933).
-var entryCheck = "GotoIf($[" + utf8Quick("${EXTEN}") + "]?:bad)"
+// entryCheck begins every entry into the engine: the dialled string's
+// ASCII test, the first step of its UTF-8 check (#1933).
+var entryCheck = "GotoIf(" + utf8ASCII("${EXTEN}") + "?callid)"
 
 // TestEveryEngineEntryChecksUTF8 (review #1935 finding 4): every entry that
 // runs Stasis for a device or a trunk calls the UTF-8 check first, so a
@@ -338,10 +338,10 @@ func TestEveryEngineEntryChecksUTF8(t *testing.T) {
 	// the inbound failsafe, which rings the fallback (#1935 review).
 	trunks := ext[strings.Index(ext, "["+TrunkContext+"]"):]
 	trunks = trunks[:strings.Index(trunks[1:], "\n[")+1]
-	if strings.Count(trunks, "n(bad),Log(") == 0 || strings.Contains(trunks, "n(bad),Log(NOTICE,Refused a call whose number, caller number or Call-ID is not valid UTF-8 on ${CHANNEL})\n same => n,Goto(") {
+	if strings.Count(trunks, "n(bad),Log(") == 0 || strings.Contains(trunks, "n(bad),Log(NOTICE,Refused a call whose number or Call-ID is not valid UTF-8 on ${CHANNEL})\n same => n,Goto(") {
 		t.Errorf("the trunk entry does not hang up a bad string at once:\n%s", trunks)
 	}
-	if !strings.Contains(trunks, "Log(NOTICE,Refused a call whose number, caller number or Call-ID is not valid UTF-8 on ${CHANNEL})\n same => n,Hangup(1)") {
+	if !strings.Contains(trunks, "Log(NOTICE,Refused a call whose number or Call-ID is not valid UTF-8 on ${CHANNEL})\n same => n,Hangup(1)") {
 		t.Errorf("the trunk entry's bad path is not Hangup(1):\n%s", trunks)
 	}
 }
@@ -376,7 +376,7 @@ func TestContactUserReachesTheEngine(t *testing.T) {
 		c.Trunks = append(c.Trunks, Trunk{ID: "t5", Mode: TrunkRegister, Host: "198.51.100.9", Transport: TransportUDP,
 			Username: "u", Password: "test-only-secret", ContactUser: "inboundcalls", Codecs: []string{"alaw"}})
 	})
-	if n := strings.Count(string(files[FileExtensions]), " same => n,Stasis(neopbx,trunk)"); n != 3 {
+	if n := strings.Count(string(files[FileExtensions]), " same => n(enter),Stasis(neopbx,trunk)"); n != 3 {
 		t.Errorf("%d trunk entries, want 3 (pattern, s, inbound-calls)", n)
 	}
 	for _, u := range []string{"_X.", "h", "t", "T", "i", "---"} {
