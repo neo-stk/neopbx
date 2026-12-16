@@ -976,6 +976,13 @@ test('a second, standard account gets its own printer from an administrator, pri
 			expect(printers()).toContain(name);
 			expect(printers()).toContain(path.join(ownSpool(), 'printout.pdf'));
 		}
+		// The administrator's set-up wrote nothing into the account's folder: the account's own app keeps the
+		// printer's state at its next start, which finds the printer ready without a prompt
+		const next = await asAccount('faxstd', pw, `& '${program}' add --dir '${dir}' | Write-Output; 'exit ' + $LASTEXITCODE`);
+		console.log(`the account's next start: ${next}`);
+		expect(next).toContain('"state":"ready"');
+		expect(next).toContain('exit 0');
+		expect(JSON.parse(fs.readFileSync(stateFile, 'utf8'))).toMatchObject({ registered: true });
 		// The account prints to it, and the spooler writes the printout into its folder as the account
 		// (its own app would take it from there; none runs for it here)
 		const printed = await asAccount('faxstd', pw, `'Standard account test page' | Out-Printer -Name '${name}'; 'printed'`);
