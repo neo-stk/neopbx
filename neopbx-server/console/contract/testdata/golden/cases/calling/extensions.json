@@ -106,6 +106,7 @@
         "outbound_caller_id": "<id>",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        }
       ],
@@ -124,6 +125,7 @@
    "status": 200,
    "headers": {
     "cache-control": "no-store",
+    "content-encoding": "gzip",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-opener-policy": "same-origin",
@@ -135,6 +137,7 @@
     "ratelimit-remaining": "<n>",
     "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
@@ -157,6 +160,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -173,6 +177,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -189,6 +194,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        }
       ],
@@ -243,6 +249,7 @@
         "outbound_caller_id": "<id>",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -259,6 +266,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -275,6 +283,7 @@
         "outbound_caller_id": "<id>",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        }
       ],

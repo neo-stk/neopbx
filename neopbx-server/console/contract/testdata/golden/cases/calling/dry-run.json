@@ -133,6 +133,7 @@
       "emergency": false,
       "kind": "outbound",
       "number": "+494066969123",
+      "passed_rules": [],
       "rule_id": "{inbound}",
       "trunks": [
        {
@@ -193,6 +194,7 @@
       "emergency": false,
       "kind": "outbound",
       "number": "+494066969123",
+      "passed_rules": [],
       "rule_id": "<id>",
       "trunks": [
        {

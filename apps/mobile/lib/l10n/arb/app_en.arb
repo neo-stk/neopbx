@@ -2950,6 +2950,49 @@
   "@desktopTrayShow": {
     "description": "Product key desktop.tray_show"
   },
+  "desktopUpdateBadSignature": "An update did not check: its signature is not NeoPBX's. Nothing was installed.",
+  "@desktopUpdateBadSignature": {
+    "description": "Product key mobile.desktop.update_bad_signature"
+  },
+  "desktopUpdateByAdmin": "Version {version} is out. Your administrator installs it on this computer.",
+  "@desktopUpdateByAdmin": {
+    "description": "Product key mobile.desktop.update_by_admin",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopUpdateCheckFailed": "NeoPBX could not look for updates. It looks again later.",
+  "@desktopUpdateCheckFailed": {
+    "description": "Product key mobile.desktop.update_check_failed"
+  },
+  "desktopUpdateFailed": "Version {version} could not be installed. NeoPBX keeps running as it is.",
+  "@desktopUpdateFailed": {
+    "description": "Product key mobile.desktop.update_failed",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopUpdateInstall": "Install version {version}",
+  "@desktopUpdateInstall": {
+    "description": "Product key mobile.desktop.update_install",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopUpdateNotWritable": "NeoPBX can't replace itself in its folder. To get updates, move the AppImage to a folder you can change.",
+  "@desktopUpdateNotWritable": {
+    "description": "Product key mobile.desktop.update_not_writable"
+  },
+  "desktopUpdateOthersOpen": "Someone else on this computer has NeoPBX open. Install the update once they have closed it.",
+  "@desktopUpdateOthersOpen": {
+    "description": "Product key mobile.desktop.update_others_open"
+  },
   "desktopVoicemailMicDenied": "NeoPBX needs the microphone to record a greeting. Allow the microphone for NeoPBX in the computer's settings, then try again.",
   "@desktopVoicemailMicDenied": {
     "description": "Product key mobile.desktop.voicemail_mic_denied"

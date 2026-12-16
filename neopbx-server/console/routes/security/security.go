@@ -133,8 +133,11 @@ type Status struct {
 	// SIPEvents says whether Asterisk's security events reach the server:
 	// "connected", "disconnected", or "off" without Asterisk or with
 	// NEOPBX_ASTERISK_AMI_PORT 0.
-	SIPEvents   string `json:"sip_events"`
-	YourAddress string `json:"your_address"`
+	SIPEvents string `json:"sip_events"`
+	// SIPBlock says how blocked addresses' SIP packets are kept out: the
+	// firewall set or Asterisk's ACL (decision P154).
+	SIPBlock    security.SIPBlockStatus `json:"sip_block"`
+	YourAddress string                  `json:"your_address"`
 	// YourAddressKnown says whether the request's address is spared from
 	// automatic blocks (Settings.TrustKnownAddresses).
 	YourAddressKnown bool `json:"your_address_known"`
@@ -160,6 +163,7 @@ func (h *handlers) status(w http.ResponseWriter, r *http.Request) {
 	if configured, connected := h.s.SIPWatching(); configured {
 		st.SIPEvents = map[bool]string{true: "connected", false: "disconnected"}[connected]
 	}
+	st.SIPBlock = h.s.SIPBlockStatus()
 	st.YourAddress = kit.ClientIP(r)
 	st.YourAddressKnown = h.s.Known(st.YourAddress)
 	kit.OK(w, r, st)

@@ -23,7 +23,7 @@ name: neopbx
 
 services:
   server:
-    image: ${SERVER_IMAGE:-ghcr.io/neodeskapp/neopbx}:${SERVER_TAG:-0.0.431}
+    image: ${SERVER_IMAGE:-ghcr.io/neodeskapp/neopbx}:${SERVER_TAG:-0.0.441}
     container_name: neopbx-server
     network_mode: host
     restart: unless-stopped
@@ -36,10 +36,15 @@ services:
       - ${DATA_ROOT:-./data}/asterisk/spool:/var/spool/asterisk
       - ${DATA_ROOT:-./data}/asterisk/lib:/var/lib/asterisk
       - asterisk-run:/run/asterisk
+      # The firewall helper's socket, where neopbx-docker.sh --sip-firewall
+      # runs the helper (compose.sip-firewall.yml); empty otherwise
+      - sip-firewall:/run/neopbx-sip-firewall:ro
     # The entrypoint starts as root only to give the folders above their
     # owner and mode (CHOWN, FOWNER, FSETID for the setgid bit), then runs
     # the server as neopbx (SETUID, SETGID) with one capability left:
     # NET_BIND_SERVICE, for HTTPS on 443 and HTTP on 80 (NEOPBX_HTTPS).
+    # The server holds no right to the firewall: with --sip-firewall a
+    # helper container of its own does (docs/security.md).
     cap_drop: [ALL]
     cap_add: [CHOWN, FOWNER, FSETID, SETUID, SETGID, NET_BIND_SERVICE]
     security_opt: [no-new-privileges:true]
@@ -61,7 +66,7 @@ services:
         max-file: "5"
 
   asterisk:
-    image: ${ASTERISK_IMAGE:-ghcr.io/neodeskapp/neopbx-asterisk}:${ASTERISK_TAG:-24.0.0-abfe4742874c}
+    image: ${ASTERISK_IMAGE:-ghcr.io/neodeskapp/neopbx-asterisk}:${ASTERISK_TAG:-24.0.0-848597c6468c}
     container_name: neopbx-asterisk
     network_mode: host
     # Asterisk keeps running when the server stops, restarts or is updated:
@@ -187,3 +192,11 @@ volumes:
       type: tmpfs
       device: tmpfs
       o: uid=5060,gid=5060,mode=0750,size=16m
+  # The firewall helper's socket folder: in memory, the server's group may
+  # enter it
+  sip-firewall:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: uid=0,gid=5061,mode=0750,size=1m

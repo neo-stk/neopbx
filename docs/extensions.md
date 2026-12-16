@@ -40,6 +40,7 @@ The sheet asks for:
 | Outbound caller ID | One of the department's DIDs, or the trunk's main number. A trunk presents it only when it is one of its own numbers (calling.md). |
 | DIDs that ring here | With number.edit: the department's DIDs as checkboxes. A ticked DID leads to this extension; unticking one that led here makes it lead nowhere. Each change is a `PATCH /api/dids/{id}` after the extension is saved. |
 | Outside calls | All numbers, own country only, or internal only. Emergency calls always go through. |
+| Show the number on outside calls | Department default (shown or hidden, as the department's Hide the number on outside calls says), Always or Never. It covers the calls the person places (phone, apps, dial pad, their click to call); forwards, Send elsewhere, transfers, queue callbacks and call flows show the number as before. `*31#` shows it and `#31#` hides it for one call; calls inside the phone system and emergency calls always show it. |
 | Emergency caller ID | E.164; empty takes the department's or the server's. |
 | Ring time | Seconds the devices ring before the call counts as unanswered; 0 is the server's default. |
 | On | An extension that is off keeps its settings; its devices cannot register. |
@@ -74,7 +75,7 @@ list from 3CX imports as it is:
 | `DID` | One or more DIDs, joined with `:`, as 3CX writes them. Each is matched to a DID here by its number, or for 3CX's masks (`*4930...`) and numbers without the country code by the one DID whose number ends in its digits. A DID that does not match is named in the preview and left out; the row is still made. |
 | `Department` | The department by name; a name that does not exist leaves the row out. Rows without the column take the department chosen in the sheet. |
 | `Disabled` | `1` makes the extension off. |
-| `OutboundCalls`, `EmergencyCallerID`, `RingSeconds` | NeoPBX's own columns, as Export CSV writes them. |
+| `OutboundCalls`, `EmergencyCallerID`, `RingSeconds`, `ShowNumber` | NeoPBX's own columns, as Export CSV writes them. `ShowNumber` is `department`, `always` or `never`. |
 
 Other columns (phones, voicemail, BLF keys, roles) are named in the preview as not read. The file
 may use commas or semicolons and may start with a byte order mark; at most 500 rows are read.
@@ -82,7 +83,7 @@ After the import, the matched DIDs are pointed at their new extensions (with num
 
 **Export CSV** writes the list as it is filtered, in the same columns: the 3CX columns `Number`,
 `FirstName`, `LastName`, `EmailAddress`, `OutboundCallerID`, `DID`, `Department`, `Disabled`,
-then `OutboundCalls`, `EmergencyCallerID` and `RingSeconds`. The name is split at its first space;
+then `OutboundCalls`, `EmergencyCallerID`, `RingSeconds` and `ShowNumber`. The name is split at its first space;
 the address is the linked account's. A name, address or department that starts with `=`, `+`, `-`
 or `@` gets a single quote in front, so a spreadsheet opens it as text and not as a formula;
 Import CSV takes the quote off again.

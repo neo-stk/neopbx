@@ -75,6 +75,7 @@ type extensionFields struct {
 	OutboundCallerID  *string `json:"outbound_caller_id"`
 	EmergencyCallerID *string `json:"emergency_caller_id"`
 	OutboundCalls     *string `json:"outbound_calls"`
+	ShowNumber        *string `json:"show_number"`
 	RingSeconds       *int    `json:"ring_seconds"`
 }
 
@@ -116,6 +117,9 @@ func (f extensionFields) apply(x *calling.Extension) error {
 	if f.OutboundCalls != nil {
 		x.OutboundCalls = *f.OutboundCalls
 	}
+	if f.ShowNumber != nil {
+		x.ShowNumber = *f.ShowNumber
+	}
 	if f.RingSeconds != nil {
 		x.RingSeconds = *f.RingSeconds
 	}
@@ -124,7 +128,7 @@ func (f extensionFields) apply(x *calling.Extension) error {
 
 // newExtension builds an extension from the fields of a create.
 func (h *handlers) newExtension(r *http.Request, in extensionFields) (calling.Extension, error) {
-	x := calling.Extension{Enabled: true, OutboundCalls: calling.OutboundAll}
+	x := calling.Extension{Enabled: true, OutboundCalls: calling.OutboundAll, ShowNumber: calling.ShowDepartment}
 	asked := ""
 	if in.DepartmentID != nil {
 		asked = *in.DepartmentID
@@ -280,10 +284,24 @@ func (h *handlers) extension(w http.ResponseWriter, r *http.Request, need string
 	return x, reach(w, r, "extension.view", need, x.DepartmentID, calling.ErrExtensionNotFound)
 }
 
+// extensionDetail is an extension with the lines a hidden call of it
+// never uses, which its sheet names while hiding is on.
+type extensionDetail struct {
+	calling.Extension
+	LinesThatCannotHide []routeutil.NamedLine `json:"lines_that_cannot_hide,omitempty"`
+}
+
 func (h *handlers) getExtension(w http.ResponseWriter, r *http.Request) {
-	if x, ok := h.extension(w, r, "extension.view"); ok {
-		kit.OK(w, r, x)
+	x, ok := h.extension(w, r, "extension.view")
+	if !ok {
+		return
 	}
+	lines, err := routeutil.LinesThatCannotHide(r, h.s, x.DepartmentID, x.Number)
+	if err != nil {
+		routeutil.Internal(w, r, "routing", err)
+		return
+	}
+	kit.OK(w, r, extensionDetail{x, lines})
 }
 
 func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {

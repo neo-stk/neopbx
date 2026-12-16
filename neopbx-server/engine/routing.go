@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -65,6 +66,19 @@ type Trunk struct {
 	// for. Emergency calls try such a trunk after the others (decision
 	// P42).
 	HidesCallerID bool
+	// HideMode is how the line's provider takes a call with the number
+	// hidden (P161 (2)): HideAnonymousFrom ("", the default) an anonymous
+	// From, as Asterisk sends it; HidePrivacy the real number in From with
+	// "Privacy: id"; HideNone no way at all, so a hidden call does not use
+	// the line.
+	HideMode string
+	// HidesOnPrivacy says the line's template names "Privacy: id" as the
+	// provider's way to hide a number. Only then does a hidden call carry
+	// the real number in P-Preferred-Identity, marked private; a line
+	// whose template says nothing about hiding sends what it always did,
+	// an anonymous From and no such header (P161a (1)). P-Asserted-Identity
+	// lines get the header and Privacy: id from Asterisk either way.
+	HidesOnPrivacy bool
 	// Default is where calls to a number of the trunk that no DID knows
 	// go; empty refuses them with RefuseCause (default 1, unallocated,
 	// which Asterisk sends as 404).
@@ -192,6 +206,13 @@ type Routing struct {
 	Guard CallGuard
 }
 
+// The ways a line's provider takes a hidden call (Trunk.HideMode).
+const (
+	HideAnonymousFrom = ""
+	HidePrivacy       = "privacy"
+	HideNone          = "none"
+)
+
 // RoutingSource gives the current Routing.
 type RoutingSource interface {
 	Routing(ctx context.Context) (*Routing, error)
@@ -203,8 +224,10 @@ type StaticRouting struct{ R *Routing }
 // Routing returns the routing.
 func (s StaticRouting) Routing(context.Context) (*Routing, error) { return s.R, nil }
 
-// blocked reports whether a number is blocked in a direction for a
-// department.
+// blocked reports whether a number (E.164, "" for an anonymous caller) is
+// blocked in a direction for a department. A pattern matches in the form
+// it was written and in E.164, so a block written in national or
+// international form holds too (#1944).
 func (r *Routing) blocked(number, direction, department string) bool {
 	for _, b := range r.Blocked {
 		if b.DepartmentID != "" && b.DepartmentID != department {
@@ -213,11 +236,26 @@ func (r *Routing) blocked(number, direction, department string) bool {
 		if b.Direction != "both" && b.Direction != direction {
 			continue
 		}
-		if numbering.Match(b.Pattern, number) {
+		if r.Plan.MatchBlock(b.Pattern, number) {
 			return true
 		}
 	}
 	return false
+}
+
+// callerBlocked reports whether an inbound caller is blocked: the number
+// as it was read (caller, "" when it was not a number) or the number at
+// the start of what the line sent (received), so a blocked number with
+// anything after it stays blocked (#1944).
+func (r *Routing) callerBlocked(received, caller string, as numbering.Format, department string) bool {
+	if r.blocked(caller, "inbound", department) {
+		return true
+	}
+	if r.Plan == nil {
+		return false
+	}
+	lead, ok := r.Plan.Received(numbering.DropSeparators(numbering.LeadingNumber(received)), as)
+	return ok && lead != caller && r.blocked(lead, "inbound", department)
 }
 
 // refused reports whether an E.164 number lies in a refused range.
@@ -303,6 +341,32 @@ func outsideLines(rules []OutboundRule, applies func(OutboundRule) bool) []numbe
 		if !seen[l] {
 			seen[l] = true
 			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// LinesThatCannotHide lists, in rule order and once each, the trunks that
+// the outbound rules of an extension use (department and number; with
+// number "" those of the department, whatever the rules' extension ranges),
+// that are on and take outbound calls, that the department may use, and
+// whose provider has no way to hide a number (HideNone). A hidden call
+// never uses them, and every other call may; the extension and department
+// sheets name them while hiding is on (P161a (5)).
+func (r *Routing) LinesThatCannotHide(department, number string) []string {
+	var out []string
+	for _, rule := range r.Outbound {
+		if rule.DepartmentID != "" && rule.DepartmentID != department {
+			continue
+		}
+		if number != "" && rule.Extensions != "" && !inExtensions(rule.Extensions, number) {
+			continue
+		}
+		for _, id := range rule.TrunkIDs {
+			if t, ok := r.Trunks[id]; ok && t.Enabled && t.Outbound && r.usable(t, department) &&
+				t.HideMode == HideNone && !slices.Contains(out, id) {
+				out = append(out, id)
+			}
 		}
 	}
 	return out

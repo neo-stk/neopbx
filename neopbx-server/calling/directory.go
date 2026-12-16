@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neodeskapp/neopbx/neopbx-server/providers"
 	"github.com/neodeskapp/neopbx/neopbx-server/schedules"
 )
 
@@ -459,6 +460,14 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
+	depts, _, err := access.ListDepartments(ctx, q, all, 1000000, 0)
+	if err != nil {
+		return nil, err
+	}
+	hides := map[int64]bool{}
+	for _, d := range depts {
+		hides[d.ID] = d.HideNumber
+	}
 	extByID := map[int64]Extension{}
 	for _, x := range exts {
 		extByID[x.ID] = x
@@ -467,6 +476,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		}
 		u := engine.Extension{ID: idText(x.ID), Number: x.Number, Name: x.Name, DepartmentID: idText(x.DepartmentID),
 			OutboundCallerID: x.OutboundCallerID, EmergencyCallerID: x.EmergencyCallerID, OutboundCalls: x.OutboundCalls,
+			HideNumber:  HidesNumber(x.ShowNumber, hides[x.DepartmentID]),
 			RingTimeout: time.Duration(x.RingSeconds) * time.Second}
 		snap.extensions[u.ID] = u
 		snap.byNumber[x.Number] = u.ID
@@ -517,7 +527,9 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			Domain: orDefault(at.FromDomain, at.Host), NetworkHeader: profile.NetworkHeader,
 			CallerIDFormat: profile.CallerIDFormat, DialFormat: profile.DialFormat, InboundFormat: profile.InboundFormat,
 			InboundSource: profile.InboundSource, InboundHeader: profile.InboundHeader,
-			HidesCallerID: !at.CarriesCallerID(),
+			HidesCallerID:  !at.CarriesCallerID(),
+			HideMode:       hideMode(profile),
+			HidesOnPrivacy: profile.HidesOnPrivacy,
 		}
 		for _, u := range []string{at.Username, at.AuthUsername, at.FromUser, at.ContactUser} {
 			if u != "" && !slices.Contains(et.AccountUsers, u) {
@@ -796,4 +808,17 @@ func emergencyPlaces(ctx context.Context, q store.Querier, server string) (atSit
 		departments[idText(dept)] = c
 	}
 	return atSite, departments, drows.Err()
+}
+
+// hideMode is how the trunk's provider takes a hidden call, from its
+// template (P161 (2)): an anonymous From where it takes one, else the real
+// number with Privacy: id, else no way to hide.
+func hideMode(p providers.Profile) string {
+	switch {
+	case p.AnonymousFrom:
+		return engine.HideAnonymousFrom
+	case p.PrivacyID:
+		return engine.HidePrivacy
+	}
+	return engine.HideNone
 }

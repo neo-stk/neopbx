@@ -304,3 +304,26 @@ export function hasOwnLimits(d: DepartmentLimits): boolean {
 		d.daily_international_minutes !== null
 	);
 }
+
+/**
+ * The line that says how blocked addresses' SIP packets are kept out: the
+ * server's firewall set drops them, or Asterisk rejects them, and why the
+ * firewall does not (decision P154).
+ */
+export function sipBlockKey(s: { mode: 'firewall' | 'acl'; reason: string }): string {
+	if (s.mode === 'firewall') return 'security.sip_block_firewall';
+	switch (s.reason) {
+		case 'no_helper':
+			return 'security.sip_block_acl_no_helper';
+		case 'helper_gone':
+			return 'security.sip_block_acl_helper_gone';
+		case 'no_nft':
+			return 'security.sip_block_acl_no_nft';
+		case 'no_permission':
+			return 'security.sip_block_acl_no_permission';
+		case 'failed':
+			return 'security.sip_block_acl_failed';
+		default:
+			return 'security.sip_block_acl_off';
+	}
+}

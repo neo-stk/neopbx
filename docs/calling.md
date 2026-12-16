@@ -82,6 +82,25 @@ department's range, else 100 to 999), `GET /api/numbers/{number}` says who owns 
   and the API).
 - `outbound_calls` bars outside calls: `all`, `national` (only numbers of the server's country) or
   `internal`. Emergency calls are never barred.
+- `show_number` says whether its outside calls show its number (#1873): `department` (the
+  default) takes the department's `hide_number`, `always` and `never` decide for the extension.
+  The directory resolves it into `engine.Extension.HideNumber`. It covers the calls the person
+  places themselves: from their phone, the apps, the dial pad, their own click to call (also
+  through a paired token, `CallRequest.Personal`), and a call back from their own voicemail menu;
+  `engine.DecideOwn` hides the number on such a call that goes out on a trunk unless `*31#` shows
+  it for that call. The setting is decided before the line is chosen, so a line that cannot hide
+  a number is skipped for it as for `#31#` (P161a (3)). What the phone system places for them
+  shows the number as before (`engine.Decide`): a forward, Send elsewhere, a transfer's new leg,
+  a queue callback, a call flow's call, a phone participant a meeting adds (P161a (4)), a call
+  someone else or an integration places through the console or API for their extension, and a
+  fax, which has its own sender number that the setting must not touch (P161 (1)). Calls inside
+  the phone system always show it, and an emergency call always carries it, whatever is set and
+  dialled. In the console it is Show the number on outside calls on the extension and Hide the
+  number on outside calls on the department. While hiding is on, both sheets name the lines a
+  hidden call never uses because their provider cannot hide a number, among the lines the
+  extension or department may use (`lines_that_cannot_hide` on `GET /api/extensions/{id}`
+  and `GET /api/departments/{id}`, the lines the extension's or the department's outbound rules
+  use; P161a (5)).
 
 ### Destinations
 
@@ -225,9 +244,10 @@ country-specific is data in `numbering/countries/<country>.json`:
   as `112`; this settles #36);
 - the prefixes that hide the caller's number for one call (`#31#`; France also `3651`, digits
   that can begin an internal number, which then wins). In every country `#31#` hides the number
-  and `*31#` shows it for one call (3GPP TS 22.030); `*31#` does not override an API call that
-  asks to hide it. Other countries' codes (`*67`, `*82`) are no codes here: Paste in the web
-  caller and the phone app turns `*67` into `#31#` and drops `*82`. A desk phone that dials as
+  and `*31#` shows it for one call (3GPP TS 22.030), also for an extension that hides its number
+  (`show_number`); `*31#` does not override an API call that asks to hide it. Other countries'
+  codes (`*67`, `*82`) are no codes here: Paste in the web caller and the phone app turns `*67`
+  into `#31#` and drops `*82`. A desk phone that dials as
   soon as `#` is pressed sends `*31` when someone types `*31#030...`, which is the Away code, and
   `#31` for `#31#...`: showing or hiding the number by prefix needs a phone that does not dial on
   `#`. Every desk phone that dials on `#` cuts `#31#` and `*31#` short this way, and Yealink and
@@ -417,9 +437,27 @@ from a device with it, and the dry runs of the API answer with it, so both alway
    international prefix for the others (`0044...`). It goes out as given; strip and prepend apply
    to dialled numbers only.
 6. The caller ID: the extension's outbound caller ID when it is one of the DIDs of the trunk (or its
-   main number), else the trunk's main number, in the format the trunk's profile says. An anonymous
-   call carries the number restricted: Asterisk then sends `Privacy: id` with P-Asserted-Identity
-   and an anonymous From.
+   main number), else the trunk's main number, in the format the trunk's profile says. A hidden
+   call goes out the way the line's provider hides a number (`engine.Trunk.HideMode`, from the
+   template's CLIR, P161 (2)):
+   - an anonymous From, the default: the presentation is restricted, and Asterisk sends the
+     anonymous From and, with P-Asserted-Identity, `Privacy: id`. On a line that reads
+     P-Preferred-Identity the engine keeps that header with the real number and adds
+     `Privacy: id` itself only where the template's CLIR says the provider hides on
+     `Privacy: id` (comin, sipgate; `engine.Trunk.HidesOnPrivacy`). A line whose template says
+     nothing about hiding, and a line set up by hand, send the anonymous From alone: nothing we
+     hold says that provider would keep the number out of sight, so it does not get it (P161a);
+   - `privacy`, for a provider that does not take an anonymous From (M-net, TNG): the real number
+     stays in From, and the engine adds `Privacy: id`, and the provider's identity header carries
+     the number where the provider reads one (TNG reads none). This rests on the provider's
+     documents, which name `Privacy: id` as its way to hide;
+   - `none`, a provider with neither: the line is not used for a hidden call. The next line of the
+     rule takes it, or else the next rule that matches, as for any other line that is skipped;
+     the dry run lists each rule it passed with the reason for every line (`passed_rules`). When no rule has a
+     line left, the call is refused (`cannot_hide`, in the call log and the dry run, and the
+     phone hears that the number cannot be reached this way).
+
+   An emergency call is never hidden, so none of this touches it.
 
 A call from a device that the engine refuses says why before it ends (#276): `Call.Refuse` sends
 early media (183 with audio), plays the prompt and then ends the call with the cause the phone
@@ -602,9 +640,17 @@ A call from a trunk:
    engine keeps what the request, To and `P-Called-Party-ID` carried on each trunk's last 10 calls
    (`GET /api/trunks/{id}/called-places`, `trunk.edit` for every department, since To may hold the
    account's name). The caller's number is read in the trunk's format and kept in E.164; the
-   devices show it in the national form, which they can dial back.
+   devices show it in the national form, which they can dial back. A caller number with a byte
+   that is not ASCII arrives cut at that byte (asterisk-config.md), so it shows as the number in
+   front of it.
 3. A trunk at its call limit refuses the call as busy.
-4. A blocked caller (inbound or both, of the server or the DID's department) is refused.
+4. A blocked caller (inbound or both, of the server or the DID's department) is refused. The
+   caller's number is checked as read and as the number at the start of what the trunk sent, so a
+   blocked number stays blocked with anything after it (`x5`, `;user=phone`, a `#`, stray bytes).
+   A block pattern written in national or international form (`03023125100`, `00493023125100`,
+   `030231*`) matches the same numbers as its E.164 form, here, for outside calls and for texts.
+   Over a bridge only a caller that starts with `+` is read this way; an internal number of the
+   other server is matched as it came.
 5. The DID's inbound rules are tried in order: the first whose caller pattern matches sends the
    call to its destination. Patterns are `anonymous`, `*`, or digits with a `*` at the start or the
    end. A rule may follow office hours (`schedule_id`): while they are not open it sends the call

@@ -32,6 +32,9 @@ const (
 	// OutcomeNoRoute: the engine has no way to handle this kind of call
 	// yet.
 	OutcomeNoRoute Outcome = "no_route"
+	// OutcomeCannotHide: the call was to go out with the number hidden,
+	// and no line that would take it can hide it (DecideCannotHide).
+	OutcomeCannotHide Outcome = "cannot_hide"
 	// OutcomeFailed: Asterisk refused or the engine could not go on.
 	OutcomeFailed Outcome = "failed"
 	// OutcomeBlocked: the number is on a block list, or an outside number

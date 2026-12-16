@@ -299,6 +299,69 @@ func TestFallbackNumberIsNotAnOwnNumber(t *testing.T) {
 	}
 }
 
+// entryCheck begins every entry into the engine: the dialled string's
+// ASCII test, the first step of its UTF-8 check (#1933).
+var entryCheck = "GotoIf(" + utf8ASCII("${EXTEN}") + "?" + pjsipNext + ":"
+
+// TestEveryEngineEntryChecksUTF8 (review #1935 finding 4): every entry that
+// runs Stasis for a device or a trunk calls the UTF-8 check first, so a
+// re-recorded golden cannot drop it from one entry unseen.
+func TestEveryEngineEntryChecksUTF8(t *testing.T) {
+	ext := string(renderSample(t, nil)[FileExtensions])
+	gosub := "Gosub(" + UTF8CheckContext + ",s,1)"
+	entries := 0
+	// Walk each extension block (exten => ... up to the next exten => or
+	// section header) and check that one running a device or trunk Stasis
+	// also calls the check.
+	var block strings.Builder
+	check := func(b string) {
+		if !strings.Contains(b, "Stasis("+ARIApplication+",device)") && !strings.Contains(b, "Stasis("+ARIApplication+",trunk)") {
+			return
+		}
+		entries++
+		if !strings.Contains(b, gosub) {
+			t.Errorf("an entry runs Stasis for the engine without %s:\n%s", gosub, b)
+		}
+	}
+	for _, line := range strings.Split(ext, "\n") {
+		if strings.HasPrefix(line, "exten => ") || strings.HasPrefix(line, "[") {
+			check(block.String())
+			block.Reset()
+		}
+		block.WriteString(line + "\n")
+	}
+	check(block.String())
+	if entries < 2 {
+		t.Errorf("checked %d device/trunk entries, want at least the device and trunk patterns", entries)
+	}
+	// A bad string on the trunk entry is refused at once, never handed to
+	// the inbound failsafe, which rings the fallback (#1935 review).
+	trunks := ext[strings.Index(ext, "["+TrunkContext+"]"):]
+	trunks = trunks[:strings.Index(trunks[1:], "\n[")+1]
+	if strings.Count(trunks, "n(bad),Log(") == 0 || strings.Contains(trunks, "n(bad),Log(NOTICE,"+refusalLog+")\n same => n,Goto(") {
+		t.Errorf("the trunk entry does not hang up a bad string at once:\n%s", trunks)
+	}
+	if !strings.Contains(trunks, "Log(NOTICE,"+refusalLog+")\n same => n,Hangup(1)") {
+		t.Errorf("the trunk entry's bad path is not Hangup(1):\n%s", trunks)
+	}
+	// The tests read every byte above 0x7F, from 0x80 on: a string whose
+	// only high byte is 0x80 must not pass as ASCII. The dialled string's
+	// first step goes to bad when the quick check finds it bad; a Call-ID
+	// with any such byte goes to bad (#1935 recheck).
+	dialled := "GotoIf($[${LEN(${FILTER(\\x80-\\xff,${EXTEN})})} = 0]?${IF($[\"${CHANNEL(channeltype)}\" = \"PJSIP\"]?callid:enter)}:${IF($[${REGEX(\"^.*$\" ${EXTEN})}]?letters:bad)})"
+	callID := " same => n(callid),GotoIf($[${LEN(${FILTER(\\x80-\\xff,${CHANNEL(pjsip,call-id)})})} = 0]?enter:bad)"
+	for _, ctx := range []string{DeviceContext, TrunkContext} {
+		sec := ext[strings.Index(ext, "["+ctx+"]"):]
+		sec = sec[:strings.Index(sec[1:], "\n[")+1]
+		// The trunk entry cuts the caller number first (#1944), so its
+		// Stasis step has its own label
+		n := strings.Count(sec, "same => n(enter),Stasis(") + strings.Count(sec, "same => n(stasis),Stasis(")
+		if n == 0 || strings.Count(sec, ",1,"+dialled+"\n") != n || strings.Count(sec, callID+"\n") != n {
+			t.Errorf("%s: not every entry reads the dialled string and the Call-ID from 0x80 on:\n%s", ctx, sec)
+		}
+	}
+}
+
 // TestContactUserReachesTheEngine checks #34: calls to a registered
 // contact carry its user as the extension, so a contact user the number
 // pattern does not match gets an entry of its own in the trunks' context.
@@ -312,14 +375,14 @@ func TestContactUserReachesTheEngine(t *testing.T) {
 	} {
 		files := renderSample(t, func(c *Config) { c.Trunks[1].ContactUser = tc.user })
 		ext := string(files[FileExtensions])
-		has := strings.Contains(ext, "exten => "+tc.user+",1,Stasis(neopbx,trunk)")
+		has := strings.Contains(ext, "exten => "+tc.user+",1,"+entryCheck)
 		if has != tc.entry {
 			t.Errorf("contact user %q: entry %v, want %v", tc.user, has, tc.entry)
 		}
 	}
 	// "s" is the entry for calls without a number already.
 	files := renderSample(t, func(c *Config) { c.Trunks[1].ContactUser = "s" })
-	if n := strings.Count(string(files[FileExtensions]), "exten => s,1,Stasis(neopbx,trunk)"); n != 1 {
+	if n := strings.Count(string(files[FileExtensions]), "exten => s,1,"+entryCheck); n != 1 {
 		t.Errorf("contact user s: %d entries", n)
 	}
 	// Two trunks whose users differ only in dashes share one entry, which
@@ -329,7 +392,7 @@ func TestContactUserReachesTheEngine(t *testing.T) {
 		c.Trunks = append(c.Trunks, Trunk{ID: "t5", Mode: TrunkRegister, Host: "198.51.100.9", Transport: TransportUDP,
 			Username: "u", Password: "test-only-secret", ContactUser: "inboundcalls", Codecs: []string{"alaw"}})
 	})
-	if n := strings.Count(string(files[FileExtensions]), ",1,Stasis(neopbx,trunk)"); n != 3 {
+	if n := strings.Count(string(files[FileExtensions]), " same => n(stasis),Stasis(neopbx,trunk)"); n != 3 {
 		t.Errorf("%d trunk entries, want 3 (pattern, s, inbound-calls)", n)
 	}
 	for _, u := range []string{"_X.", "h", "t", "T", "i", "---"} {
@@ -377,5 +440,26 @@ func TestEmergencyTrunkCarriesTheCallerID(t *testing.T) {
 	}
 	if got := FirstHopWithoutCallerID(cfg.Emergency.Route[1:], cfg.Trunks); got != "" {
 		t.Errorf("a route whose first trunk carries the caller ID warns about %q", got)
+	}
+}
+
+// Every trunk entry cuts the caller number before Stasis, so the engine
+// can read a number with bytes that are not ASCII after it (#1944); the
+// device entry, whose caller number is the device's own, does not.
+func TestEveryTrunkEntryCutsTheCallerNumber(t *testing.T) {
+	files := renderSample(t, func(c *Config) { c.Trunks[1].ContactUser = "inbound-calls" })
+	ext := string(files[FileExtensions])
+	trunk, _, _ := strings.Cut(ext[strings.Index(ext, "["+TrunkContext+"]"):], "\n\n")
+	device, _, _ := strings.Cut(ext[strings.Index(ext, "["+DeviceContext+"]"):], "\n\n")
+	entries := strings.Count(trunk, " same => n(stasis),Stasis(neopbx,trunk)")
+	if entries == 0 || strings.Count(trunk, " same => n,Gosub("+CallerNumberContext+",s,1)") != entries ||
+		strings.Count(trunk, " same => n(enter),GotoIf("+utf8ASCII("${CALLERID(num)}")+"?stasis)") != entries {
+		t.Errorf("not every trunk entry cuts the caller number:\n%s", trunk)
+	}
+	if strings.Contains(device, CallerNumberContext) {
+		t.Errorf("the device entry cuts the caller number:\n%s", device)
+	}
+	if !strings.Contains(ext, "["+CallerNumberContext+"]") {
+		t.Error("no caller number context")
 	}
 }

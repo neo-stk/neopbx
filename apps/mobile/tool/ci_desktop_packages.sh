@@ -28,6 +28,14 @@ esac
 # The API client is not in git; the build compiles before its hook has
 # written it, so write it first (docs/mobile.md)
 dart run tool/gen_api.dart
+# Windows: a key of this run's own for the signed test update the raised step must take (P155a), built
+# into the fax printer program of these packages only (tool/fax_printer.sh); a release never has one
+if [ "$system" = windows ]; then
+  update_keys="$(mktemp -d)"
+  openssl genpkey -algorithm ed25519 -out "$update_keys/key.pem"
+  NEOPBX_TEST_RELEASE_KEY="$(openssl pkey -in "$update_keys/key.pem" -pubout -outform DER | tail -c 32 | od -An -tx1 | tr -d ' \n')"
+  export NEOPBX_TEST_RELEASE_KEY
+fi
 flutter build "$system" --release --build-name="$version" --dart-define=NEOPBX_VERSION="$version"
 rm -rf build/packages
 bash "tool/package_$system.sh" "$version"
@@ -205,6 +213,82 @@ windows() {
     [ ! -f "$(cygpath -u "$printer_data")/state.json" ] || fail "$1 left the printer state"
   }
 
+  # An update of the running app as the app starts it (P155): the helper waits until the app and a fax
+  # printer program from the install folder have ended, installs the next version, writes its result
+  # and starts the app again, in the tray as it was.
+  # The per-account installer's update (P155, P155a), as the app runs it: the fax printer program's helper,
+  # from a copy beside the package, waits for the app with no time limit, gives up when the app cancels
+  # (a call or a fax during the hand-over), and otherwise installs once the app and its fax printer
+  # programs ended and starts the app again in the tray
+  helpers() { ask_windows "@(Get-Process -Name 'neopbx-update' -ErrorAction SilentlyContinue).Count" | tr -d '\r\n '; }
+  update_running() {
+    local dir="$1" next home pid winpid work fax result
+    next="${version%.*}.$((${version##*.} + 1))"
+    bash tool/package_windows.sh "$next" >/dev/null
+    work="$(mktemp -d)"
+    cp "$packages/neopbx-desktop-$next-windows-x64.exe" "$work/"
+    cp "$dir/neopbx-fax-printer.exe" "$work/neopbx-update.exe"
+    home="$(mktemp -d)"
+    LOCALAPPDATA="$(cygpath -w "$home")" APPDATA="$(cygpath -w "$home")" "$dir/neopbx.exe" >"$home/out.log" 2>&1 &
+    pid=$!
+    started "$home/NeoPBX/logs" "$pid" "app before the update" "$home/out.log"
+    winpid="$(cat "/proc/$pid/winpid")"
+    # A fax printer program of the install folder that ends a while after the app
+    "$dir/neopbx-fax-printer.exe" serve --port=18698 --secret=updatewaitupdatewaitupdatewait00 >/dev/null 2>&1 &
+    fax=$!
+    result="$(cygpath -w "$home")\\update-result"
+    helper() {
+      local at="$1"
+      "$work/neopbx-update.exe" update helper --kind exe --dir "$(cygpath -w "$dir")" \
+        --package "$(cygpath -w "$work/neopbx-desktop-$next-windows-x64.exe")" --version "$next" --app-pid "$winpid" \
+        --result "$result" --status "$(cygpath -w "$at/status")" --cancel "$(cygpath -w "$at/cancel")" \
+        --nonce 0123456789abcdef0123456789abcdef --hidden >/dev/null 2>&1 &
+      for _ in $(seq 1 30); do [ -s "$at/status" ] && break; sleep 1; done
+      grep -q '^ready' "$at/status" 2>/dev/null || fail "the update helper did not take the package: $(cat "$at/status" 2>/dev/null)"
+    }
+    # A call or a fax during the hand-over: the app cancels, nothing installs, the app runs on
+    local first second
+    first="$(mktemp -d)"
+    helper "$first"
+    : >"$first/cancel"
+    for _ in $(seq 1 20); do [ "$(helpers)" = 0 ] && break; sleep 1; done
+    [ "$(helpers)" = 0 ] || fail "the update helper went on after the app cancelled it"
+    kill -0 "$pid" 2>/dev/null || fail "the cancelled update ended the app"
+    reg query "$uninstall_key" //v DisplayVersion | grep "$version" >/dev/null || fail "the cancelled update installed"
+    echo "installer: an update the app cancelled installed nothing and left the app running"
+    second="$(mktemp -d)"
+    helper "$second"
+    sleep 5
+    reg query "$uninstall_key" //v DisplayVersion | grep "$version" >/dev/null || fail "the update did not wait for the running app"
+    # The app quits for the update itself; here it ends as it would (a close only puts it in the tray)
+    taskkill //F //PID "$winpid" >/dev/null 2>&1 || true
+    sleep 5
+    [ ! -f "$(cygpath -u "$result")" ] || fail "the update did not wait for the fax printer program: $(cat "$(cygpath -u "$result")")"
+    reg query "$uninstall_key" //v DisplayVersion | grep "$version" >/dev/null || fail "the update did not wait for the fax printer program"
+    taskkill //F //IM neopbx-fax-printer.exe >/dev/null 2>&1 || true
+    wait "$fax" 2>/dev/null || true
+    for _ in $(seq 1 180); do [ -f "$(cygpath -u "$result")" ] && break; sleep 1; done
+    [ -f "$(cygpath -u "$result")" ] || fail "the update left no result"
+    grep -q "^ok $next" "$(cygpath -u "$result")" || fail "the update ended with: $(cat "$(cygpath -u "$result")")"
+    reg query "$uninstall_key" //v DisplayVersion | grep "$next" >/dev/null || fail "Apps & features does not list $next after the update"
+    back_in_tray "$dir" || fail "the app did not come back in the tray after the update"
+    taskkill //F //IM neopbx.exe >/dev/null 2>&1 || true
+    taskkill //F //IM neopbx-fax-printer.exe >/dev/null 2>&1 || true
+    echo "installer: a running app updated to $next and came back in the tray"
+  }
+
+  # Whether the app of the install folder $1 runs again, in the tray (--hidden)
+  back_in_tray() {
+    local back=0 dir
+    dir="$(cygpath -w "$1")"
+    for _ in $(seq 1 60); do
+      back="$(ask_windows "@(Get-CimInstance Win32_Process -Filter \"Name='neopbx.exe'\" | Where-Object { \$_.CommandLine -like '*--hidden*' -and \$_.ExecutablePath -like '$dir\\*' }).Count")"
+      [ "${back//[$'\r\n ']/}" -gt 0 ] && return 0
+      sleep 1
+    done
+    return 1
+  }
+
   # The installer for one person, silently.
   local dir="$local_app_data/Programs/NeoPBX"
   MSYS_NO_PATHCONV=1 "$exe" /S
@@ -218,6 +302,7 @@ windows() {
   reg delete 'HKCU\SOFTWARE\NeoPBX' //f >/dev/null
   echo "installer: a server under HKCU is no preset"
   add_printer "$dir"
+  update_running "$dir"
   MSYS_NO_PATHCONV=1 "$dir/uninstall.exe" /S
   for _ in $(seq 1 60); do [ ! -e "$dir" ] && break; sleep 1; done
   [ ! -e "$dir" ] || fail "$dir is still there after uninstalling"
@@ -241,15 +326,126 @@ windows() {
   # The app reads it through the registry's API and takes it for the sign-in (#1900)
   start "$program_files/neopbx.exe" MSI '"event":"preset_server".*"from":"msi".*"taken":true'
   echo "MSI: the app took the administrator's server from the registry"
-  # A newer MSI without SERVER (an administrator's roll-out of the update) keeps the preset server
-  local next next_msi
+  # The MSI's update (P155a): the raised step works only in a folder it makes inside the install folder and
+  # proves. A normal account cannot make that folder; one made for it all the same is refused.
+  local nonce=0123456789abcdef0123456789abcdef pw program_win updates_win
+  pw="Up-$RANDOM-$RANDOM-x9!"
+  program_win="$(cygpath -w "$program_files")"
+  updates_win="$program_win\\updates"
+  # PowerShell, not net user: net asks Y/N for a password longer than 14 characters
+  ask_windows "New-LocalUser -Name updnorm -Password (ConvertTo-SecureString '$pw' -AsPlainText -Force) -PasswordNeverExpires | Out-Null; Add-LocalGroupMember -Group 'Performance Log Users' -Member updnorm" >/dev/null
+  # Runs PowerShell as the normal account (a scheduled task), and gives what it said
+  as_normal() {
+    local d=/c/Users/Public/neopbx-updnorm
+    rm -rf "$d"
+    mkdir -p "$d"
+    printf '%s\r\n' "& { $1 } *>&1 | Out-File '$(cygpath -w "$d/out.txt")' -Encoding utf8" >"$d/run.ps1"
+    MSYS_NO_PATHCONV=1 schtasks /create /tn neopbx-updnorm /tr "powershell -NoProfile -ExecutionPolicy Bypass -File $(cygpath -w "$d/run.ps1")" \
+      /sc once /st 23:59 /ru updnorm /rp "$pw" /f >/dev/null
+    MSYS_NO_PATHCONV=1 schtasks /run /tn neopbx-updnorm >/dev/null
+    for _ in $(seq 1 90); do [ -s "$d/out.txt" ] && break; sleep 1; done
+    sleep 1
+    MSYS_NO_PATHCONV=1 schtasks /delete /tn neopbx-updnorm /f >/dev/null
+    cat "$d/out.txt" 2>/dev/null || true
+  }
+  local tried
+  tried="$(as_normal "try { New-Item -ItemType Directory -Force -Path '$updates_win\\$nonce' -ErrorAction Stop | Out-Null; 'made' } catch { 'refused' }")"
+  grep -q refused <<<"$tried" || fail "a normal account made the raised step's folder in the install folder: $tried"
+  echo "MSI: a normal account cannot make the raised step's folder"
+
+  # The next version, with its list signed with this run's key (tool/fax_printer.sh), and a list signed
+  # with another key
+  local next next_msi source other_key
   next="${version%.*}.$((${version##*.} + 1))"
   bash tool/package_windows.sh "$next" >/dev/null
   next_msi="$(ls "$packages"/neopbx-desktop-"$next"-windows-x64.msi)"
-  code="$(ask_windows "(Start-Process msiexec -ArgumentList '/i','$(cygpath -w "$next_msi")','/qn' -Wait -PassThru).ExitCode")"
-  [ "${code//[$'\r\n ']/}" = 0 ] || fail "the upgrade to $next ended with $code"
+  source="$(mktemp -d)"
+  cp "$next_msi" "$source/"
+  printf '{"schema_version":1,"product":"neopbx-desktop","version":"%s","prerelease":false,"files":[{"name":"%s","os":"windows","arch":"x64","size_bytes":%s,"sha256":"%s"}]}' \
+    "$next" "$(basename "$next_msi")" "$(stat -c %s "$next_msi")" "$(sha256sum "$next_msi" | cut -d' ' -f1)" >"$source/manifest.json"
+  other_key="$(mktemp -d)"
+  openssl genpkey -algorithm ed25519 -out "$other_key/key.pem"
+  openssl pkeyutl -sign -inkey "$other_key/key.pem" -rawin -in "$source/manifest.json" -out "$source/manifest.json.sig"
+  # The raised step as the system's prompt starts it (the runner's account is an administrator without one)
+  raised() {
+    MSYS_NO_PATHCONV=1 "$program_files/neopbx-fax-printer.exe" update raised --source "$(cygpath -w "$source")" \
+      --name "$(basename "$next_msi")" --version "$next" --app-pid "$$" --nonce "$1" --cancel "$(cygpath -w "$source/cancel")"
+  }
+  local code=0
+  raised 1111111111111111111111111111111a || code=$?
+  [ "$code" = 3 ] || fail "the raised step took a list signed with another key: $code"
+  [ ! -e "$program_files/updates/1111111111111111111111111111111a" ] || fail "the refused package stayed in the raised step's folder"
+  echo "MSI: the raised step refused a list signed with another key, and kept nothing"
+  openssl pkeyutl -sign -inkey "$update_keys/key.pem" -rawin -in "$source/manifest.json" -out "$source/manifest.json.sig"
+  # The attack: the step's folder made beforehand and given to the normal account (its owner, its full control)
+  ask_windows "New-Item -ItemType Directory -Force -Path '$updates_win\\$nonce' | Out-Null; & (Join-Path \$env:SystemRoot 'System32\\icacls.exe') '$updates_win\\$nonce' /setowner updnorm | Out-Null; & (Join-Path \$env:SystemRoot 'System32\\icacls.exe') '$updates_win\\$nonce' /grant 'updnorm:(OI)(CI)F' | Out-Null" >/dev/null
+  code=0
+  raised "$nonce" || code=$?
+  [ "$code" = 6 ] || fail "the raised step used a folder made beforehand for a normal account: $code"
+  [ ! -e "$program_files/updates/$nonce/$(basename "$next_msi")" ] || fail "the raised step copied the package into a folder it did not make"
+  ask_windows "Remove-Item -Recurse -Force -LiteralPath '$updates_win\\$nonce'" >/dev/null
+  # And the folder above, open to the normal account
+  ask_windows "& (Join-Path \$env:SystemRoot 'System32\\icacls.exe') '$updates_win' /grant 'updnorm:(OI)(CI)M' | Out-Null" >/dev/null
+  code=0
+  raised 2222222222222222222222222222222b || code=$?
+  [ "$code" = 6 ] || fail "the raised step worked in an updates folder a normal account may change: $code"
+  ask_windows "Remove-Item -Recurse -Force -LiteralPath '$updates_win'" >/dev/null
+  echo "MSI: the raised step refused a folder made beforehand for a normal account, and one the account may change"
+
+  # The update itself, as the app runs it: from the app in the tray, through the helper, the system's
+  # prompt (none for this account) and the raised step, to the next version and the app back in the tray
+  local home pid winpid fax at result work
+  home="$(mktemp -d)"
+  LOCALAPPDATA="$(cygpath -w "$home")" APPDATA="$(cygpath -w "$home")" "$program_files/neopbx.exe" --hidden >"$home/out.log" 2>&1 &
+  pid=$!
+  started "$home/NeoPBX/logs" "$pid" "MSI app before the update" "$home/out.log"
+  winpid="$(cat "/proc/$pid/winpid")"
+  "$program_files/neopbx-fax-printer.exe" serve --port=18699 --secret=updatewaitupdatewaitupdatewait01 >/dev/null 2>&1 &
+  fax=$!
+  at="$(mktemp -d)"
+  result="$(cygpath -w "$home")\\update-result"
+  MSYS_NO_PATHCONV=1 "$program_files/neopbx-fax-printer.exe" update helper --kind msi --dir "$program_win" \
+    --package "$(cygpath -w "$source/$(basename "$next_msi")")" --version "$next" --app-pid "$winpid" --result "$result" \
+    --status "$(cygpath -w "$at/status")" --cancel "$(cygpath -w "$at/cancel")" --nonce "$nonce" --hidden >/dev/null 2>&1 &
+  for _ in $(seq 1 120); do [ -s "$at/status" ] && break; sleep 1; done
+  grep -q '^ready' "$at/status" 2>/dev/null || fail "the MSI's update did not start: $(cat "$at/status" 2>/dev/null)"
+  work="$program_files/updates/$nonce"
+  # The step's own folder, read back: owned by the administrators or the system, and nobody else may change it
+  local folder
+  folder="$(ask_windows "\$a = Get-Acl -LiteralPath '$(cygpath -w "$work")'; 'owner ' + \$a.GetOwner([Security.Principal.SecurityIdentifier]).Value; \$write = [Security.AccessControl.FileSystemRights]'WriteData, AppendData, WriteExtendedAttributes, DeleteSubdirectoriesAndFiles, WriteAttributes, Delete, ChangePermissions, TakeOwnership'; foreach (\$r in \$a.Access) { if (\$r.AccessControlType -eq 'Allow') { 'entry ' + \$r.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value + ' ' + [int]((\$r.FileSystemRights -band \$write) -ne 0) } }" | tr -d '\r')"
+  echo "$folder"
+  grep -Eq '^owner (S-1-5-32-544|S-1-5-18)' <<<"$folder" || fail "the raised step's folder has another owner: $folder"
+  grep -q '^entry ' <<<"$folder" || fail "the raised step's folder's entries were not read: $folder"
+  local others
+  others="$(grep -E '^entry ' <<<"$folder" | grep -Ev '^entry (S-1-5-32-544|S-1-5-18) ' || true)"
+  if grep -q ' 1$' <<<"$others"; then
+    fail "someone else may change the raised step's folder: $folder"
+  fi
+  # The MSI's version as Apps & features lists it: the next package carries the same program files, so
+  # neopbx.exe's own version does not change
+  installed() {
+    ask_windows "@(Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' | Where-Object { \$_.DisplayName -like 'NeoPBX*' } | ForEach-Object { \$_.DisplayVersion }) -join ','" | tr -d '\r\n '
+  }
+  [[ "$(installed)" == "$version"* ]] || fail "Apps & features does not list the MSI's $version: $(installed)"
+  sleep 5
+  [[ "$(installed)" == "$version"* ]] || fail "the MSI's update did not wait for the running app: $(installed)"
+  # The app quits for the update itself; here it ends as it would
+  taskkill //F //PID "$winpid" >/dev/null 2>&1 || true
+  sleep 5
+  [[ "$(installed)" == "$version"* ]] || fail "the MSI's update did not wait for the fax printer program: $(installed)"
+  taskkill //F //IM neopbx-fax-printer.exe >/dev/null 2>&1 || true
+  wait "$fax" 2>/dev/null || true
+  for _ in $(seq 1 300); do [ -f "$work/result" ] && break; sleep 1; done
+  [ -f "$work/result" ] || fail "the MSI's update left no result"
+  grep -q "^ok $next" "$work/result" || fail "the MSI's update ended with: $(cat "$work/result")"
+  [[ "$(installed)" == "$next"* ]] || fail "the MSI's update did not install $next: $(installed)"
+  back_in_tray "$program_files" || fail "the app did not come back in the tray after the MSI's update"
+  # An upgrade without SERVER keeps the preset server (#1838)
   preset="$(reg query 'HKLM\SOFTWARE\NeoPBX' //v Server //reg:64 || true)"
-  grep -q 'https://pbx.fernhill.example' <<<"$preset" || fail "the upgrade without SERVER lost the preset server: $preset"
+  grep -q 'https://pbx.fernhill.example' <<<"$preset" || fail "the MSI's update lost the preset server: $preset"
+  taskkill //F //IM neopbx.exe >/dev/null 2>&1 || true
+  echo "MSI: a raised update from $version to $next, the app back in the tray, the preset server kept"
+  ask_windows "Remove-LocalUser -Name updnorm -ErrorAction SilentlyContinue" >/dev/null || true
   msi="$next_msi"
   add_printer "$program_files"
   code="$(ask_windows "(Start-Process msiexec -ArgumentList '/x','$(cygpath -w "$msi")','/qn' -Wait -PassThru).ExitCode")"

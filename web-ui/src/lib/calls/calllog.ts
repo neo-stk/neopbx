@@ -123,6 +123,7 @@ export const OUTCOME_KEY: Readonly<Record<string, string>> = {
 	unknown_number: 'calls.outcome_unknown_number',
 	self_call: 'calls.outcome_self_call',
 	no_route: 'calls.outcome_no_route',
+	cannot_hide: 'calls.outcome_cannot_hide',
 	failed: 'calls.outcome_failed',
 	blocked: 'calls.outcome_blocked',
 	barred: 'calls.outcome_barred',

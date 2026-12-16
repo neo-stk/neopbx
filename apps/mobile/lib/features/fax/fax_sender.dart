@@ -369,7 +369,7 @@ class _FaxSenderScreenState extends ConsumerState<FaxSenderScreen> {
       return;
     }
     try {
-      final fax = await repo.send(draft);
+      final fax = await ref.read(faxUploadsProvider.notifier).during(() => repo.send(draft));
       _sent = true;
       _seed?.onDone?.call(true);
       if (!mounted) return;

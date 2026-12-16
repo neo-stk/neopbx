@@ -296,6 +296,10 @@ type Call struct {
 	// woken phone app of the called extension that answers is a plain
 	// answer, no hand-over.
 	handedOn bool
+	// personal says the person placed this call themselves (a device dial,
+	// their own click to call): their setting for the number on outside
+	// calls applies to it (P161 (1)).
+	personal bool
 	// callerFor is the extension the caller calls for (setCaller), also
 	// when the caller's leg is no device of it, such as a meeting's
 	// dial-out (CallerExtensionID).
@@ -518,7 +522,14 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 		c.toFailsafe(number, err)
 		return
 	}
-	d, err := Decide(ctx, e.cfg.Directory, routing, from, dev, number, anonymous)
+	// The person's own call follows their setting for the number; one the
+	// system placed for them (a flow's call, a queue callback, a call made
+	// for someone else) shows it (P161 (1)).
+	decideFn := Decide
+	if c.personal || !c.HandedOn() {
+		decideFn = DecideOwn
+	}
+	d, err := decideFn(ctx, e.cfg.Directory, routing, from, dev, number, anonymous)
 	cancel()
 	if err != nil {
 		e.log.Error("directory failed", "call", c.ID, "number", e.loggable(number), "err", err)
@@ -569,6 +580,12 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 	case DecideNoRoute:
 		c.rec.Direction, c.rec.To, c.rec.OutboundRuleID = DirectionOutbound, Party{Number: d.Number}, d.RuleID
 		c.Refuse(OutcomeNoRoute, asterisk.CauseNoRoute, PromptNoRoute)
+		return
+	case DecideCannotHide:
+		// The call log names why; the phone hears that the number cannot
+		// be reached this way.
+		c.rec.Direction, c.rec.To, c.rec.OutboundRuleID = DirectionOutbound, Party{Number: d.Number}, d.RuleID
+		c.Refuse(OutcomeCannotHide, asterisk.CauseNoRoute, PromptNoRoute)
 		return
 	default:
 		c.Refuse(OutcomeUnknownNumber, asterisk.CauseUnallocated, PromptUnknown)

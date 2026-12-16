@@ -29,6 +29,10 @@ const (
 	// DecideNoRoute: no outbound rule takes the number, or none of its
 	// trunks may be used.
 	DecideNoRoute DecisionKind = "no_route"
+	// DecideCannotHide: the call is to go out with the number hidden, and
+	// no line that would take it has a way to hide it (Trunk.HideMode,
+	// P161 (2)).
+	DecideCannotHide DecisionKind = "cannot_hide"
 	// DecideUnknown: the number is neither internal nor a phone number.
 	DecideUnknown DecisionKind = "unknown_number"
 )
@@ -39,6 +43,9 @@ const (
 	SkipOutboundOff = "outbound_off"
 	SkipNotAssigned = "not_assigned"
 	SkipUnknown     = "unknown_trunk"
+	// SkipCannotHide: the call is hidden and the line's provider has no
+	// way to hide a number (HideNone).
+	SkipCannotHide = "cannot_hide"
 )
 
 // TrunkChoice is one trunk a call would try, in order.
@@ -95,26 +102,55 @@ type Decision struct {
 	HelpLine bool
 	// Trunks are tried in order, skipping those with a reason.
 	Trunks []TrunkChoice
+	// PassedRules are the rules that matched the number before the one
+	// named here but could use none of their trunks, each with the reason
+	// every trunk was skipped: a hidden call on a rule whose lines cannot
+	// hide goes on to a later rule, and the dry run shows that (P161a (2)).
+	PassedRules []PassedRule
 }
 
-// Decide works out what happens when u dials a number from dev. The call
-// engine routes every call from a device with it, and the API answers its
-// dry run with it, so both always agree. anonymous asks to hide the
-// caller's number for this call; an anonymous prefix of the country or
-// 3GPP's #31# does the same. *31# shows the number unless anonymous asks
-// to hide it. URI parameters, tones after a comma and a phone's send key
-// are read as numbering.SplitDialled reads them. What only shows when the
-// call is placed (a trunk's registration, its call limit, a provider that
-// fails) is up to the engine.
+// PassedRule is a matching rule none of whose trunks a call could use.
+type PassedRule struct {
+	RuleID string
+	Trunks []TrunkChoice
+}
+
+// Decide works out what happens when u dials a number from dev, for a call
+// the phone system places for the extension: a forward, Send elsewhere, a
+// transfer's new leg, a queue callback, a flow's call, a fax. anonymous
+// asks to hide the caller's number for this call; an anonymous prefix of
+// the country or 3GPP's #31# does the same. The extension's own setting
+// (Extension.HideNumber) does not apply: such a call shows what it showed
+// before (P161 (1)). URI parameters, tones after a comma and a phone's
+// send key are read as numbering.SplitDialled reads them. What only shows
+// when the call is placed (a trunk's registration, its call limit, a
+// provider that fails) is up to the engine.
 func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Device, dialled string, anonymous bool) (Decision, error) {
+	return decide(ctx, dir, r, u, dev, dialled, anonymous, false)
+}
+
+// DecideOwn is Decide for a call the person places themselves: from their
+// phone, the apps, the dial pad, their own click to call. An extension
+// that hides its number (Extension.HideNumber) hides it on every such
+// outside call; *31# shows it for one call unless anonymous asks to hide
+// it. The engine routes every such call with it, and the API answers its
+// dry run with it, so both agree.
+func DecideOwn(ctx context.Context, dir Directory, r *Routing, u Extension, dev Device, dialled string, anonymous bool) (Decision, error) {
+	return decide(ctx, dir, r, u, dev, dialled, anonymous, true)
+}
+
+func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Device, dialled string, anonymous, own bool) (Decision, error) {
 	number, tones, tonesOK := numbering.SplitDialled(dialled)
 	d := Decision{Dialled: number, Anonymous: anonymous}
+	// shown: *31# asks to show the number on this call
+	shown := false
 	if r != nil && r.Plan != nil {
 		if rest, hide, ok := r.Plan.StripPresentation(number); ok {
 			// A prefix of digits (France's 3651) can also begin an
 			// internal number: the internal number wins.
 			if _, err := dir.ResolveNumber(ctx, number); err != nil {
 				d.Dialled, d.Anonymous = rest, anonymous || hide
+				shown = !hide
 			}
 		}
 		_, d.HelpLine = r.Plan.HelpLine(dialled)
@@ -182,7 +218,15 @@ func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 	// another department's) does not end the search; when no rule has a
 	// usable trunk the answer names the first one that matched, with the
 	// reason each of its trunks is skipped.
+	// The extension's own setting counts for outside calls only (inside
+	// the phone system its number always shows), and it is decided before
+	// any line is chosen, so a line that cannot hide is skipped for it as
+	// for #31# (P161a (3)).
+	if own && u.HideNumber && !shown {
+		d.Anonymous = true
+	}
 	var first *Decision
+	var passed []PassedRule
 	for _, rule := range r.Outbound {
 		form := ""
 		for _, f := range forms {
@@ -238,6 +282,8 @@ func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 				c.Skipped = SkipOutboundOff
 			case !r.usable(t, u.DepartmentID):
 				c.Skipped = SkipNotAssigned
+			case try.Anonymous && t.HideMode == HideNone:
+				c.Skipped = SkipCannotHide
 			default:
 				usable++
 				c.For, c.E164 = u, number
@@ -251,13 +297,27 @@ func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		}
 		if usable > 0 {
 			try.Kind = DecideOutbound
+			try.PassedRules = passed
 			return try, nil
+		}
+		if len(try.Trunks) > 0 {
+			passed = append(passed, PassedRule{RuleID: rule.ID, Trunks: try.Trunks})
 		}
 		if first == nil {
 			first = &try
 		}
 	}
 	if first != nil {
+		for _, p := range passed {
+			if p.RuleID != first.RuleID {
+				first.PassedRules = append(first.PassedRules, p)
+			}
+		}
+		// Every usable trunk of the first rule only lacks a way to hide
+		// the number: say so, so the person learns why.
+		if first.Kind == DecideNoRoute && cannotHideOnly(first.Trunks) {
+			first.Kind = DecideCannotHide
+		}
 		return *first, nil
 	}
 	if k := r.screen(e164, u); k != "" {
@@ -480,4 +540,19 @@ func (r *Routing) lastResort(department, trunkID string) bool {
 		return false
 	}
 	return !r.EmergencyChosen(department)[trunkID]
+}
+
+// cannotHideOnly reports whether every trunk of a rule was skipped and at
+// least one of them only because it cannot hide the number.
+func cannotHideOnly(trunks []TrunkChoice) bool {
+	hide := false
+	for _, c := range trunks {
+		switch c.Skipped {
+		case SkipCannotHide:
+			hide = true
+		case "":
+			return false
+		}
+	}
+	return hide
 }

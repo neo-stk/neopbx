@@ -6,6 +6,7 @@ python3 -I -m unittest discover -s .github/ci -t .github/ci
 import json
 import os
 import re
+import subprocess
 import sys
 import unittest
 
@@ -390,6 +391,29 @@ class Rules(unittest.TestCase):
                 gen = text.find("\ndart run tool/gen_api.dart\n")
                 self.assertTrue(0 <= gen < build.start(), "write the API client before the first flutter build")
 
+    def test_only_the_ci_workflow_gives_the_fax_printer_a_test_release_key(self):
+        # A release build of the fax printer program checks desktop updates against the release key
+        # alone: the CI's package job adds its own key for its signed test update, nothing else does.
+        # The key is made and set in tool/ci_desktop_packages.sh, fax_printer.sh builds it in, and only
+        # ci.yml runs that script.
+        files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+        sets = re.compile(r"\bNEOPBX_TEST_RELEASE_KEY\s*=")
+        packages = "apps/mobile/tool/ci_desktop_packages.sh"
+        for name in files:
+            if name == ".github/ci/test_ci.py" or not name.endswith((".sh", ".yml", ".yaml", ".py", ".ts", ".dart", ".go", ".ps1", ".nsi", ".wxs")):
+                continue
+            with open(os.path.join(ROOT, name), encoding="utf-8", errors="replace") as f:
+                text = f.read()
+            with self.subTest(file=name):
+                if sets.search(text):
+                    self.assertEqual(name, packages, "only the CI's package script sets the test key")
+                if "NEOPBX_TEST_RELEASE_KEY" in text:
+                    self.assertIn(name, (packages, "apps/mobile/tool/fax_printer.sh"))
+                runs = name.endswith((".sh", ".yml", ".yaml", ".ps1", ".py", ".ts"))
+                if runs and "ci_desktop_packages.sh" in text and name != packages:
+                    self.assertIn(name, (".github/workflows/ci.yml", ".github/ci/jobs.py"),
+                                  "only ci.yml runs the script that builds with the test key")
+
     def test_the_vm_image_is_built_for_its_own_parts_only(self):
         self.assertNotIn("vm-image", run(".github/workflows/ci.yml"))
         self.assertNotIn("vm-image", run("neopbx-server/openapi/openapi.json"))
@@ -609,9 +633,37 @@ class Workflow(unittest.TestCase):
         text = ci_yml()
         job = text[text.index("\n  mobile:\n"):]
         include = re.search(r"^        include: (.*)$", job, re.M).group(1)
-        on_push, otherwise = re.search(r"github\.event_name == 'push' && '([^']*)' \|\| '([^']*)'", include).groups()
+        on_push, otherwise = re.search(r"github\.event_name == 'push' && '([^']*)' \|\| (\S+)\) \}\}$", include).groups()
         self.assertEqual([p["part"] for p in json.loads(on_push)], ["checks"])
-        self.assertEqual([p["part"] for p in json.loads(otherwise)], ["checks", "android"])
+        self.assertEqual(otherwise, "needs.changes.outputs.mobile_parts")
+        self.assertIn("      mobile_parts: ${{ steps.jobs.outputs.mobile_parts }}\n", text)
+
+    def test_a_change_of_the_release_key_alone_runs_the_app_s_checks_part_alone(self):
+        text = ci_yml()
+        start = text.index("          # The server's release key alone")
+        snippet = text[start:text.index("          fi\n", start) + len("          fi\n")]
+        import subprocess
+        import tempfile
+
+        def parts(changed):
+            with tempfile.TemporaryDirectory() as tmp:
+                with open(os.path.join(tmp, "changed.txt"), "w") as f:
+                    f.write("".join(c + "\n" for c in changed))
+                out = os.path.join(tmp, "out")
+                env = dict(os.environ, RUNNER_TEMP=tmp, GITHUB_OUTPUT=out)
+                subprocess.run(["bash", "-euc", snippet], env=env, check=True)
+                line = open(out).read().strip()
+                return [p["part"] for p in json.loads(line.split("=", 1)[1])]
+
+        self.assertEqual(parts(["neopbx-server/updater/release-key.pub"]), ["checks"])
+        self.assertEqual(parts(["neopbx-server/updater/release-key.pub", "apps/mobile/lib/main.dart"]), ["checks", "android"])
+        self.assertEqual(parts(["apps/mobile/lib/main.dart"]), ["checks", "android"])
+        self.assertEqual(parts([]), ["checks", "android"])
+
+    def test_both_paths_of_a_rename_choose_the_jobs(self):
+        text = ci_yml()
+        self.assertIn('git diff --name-only --no-renames HEAD^1 HEAD >"$RUNNER_TEMP/changed.txt"', text)
+        self.assertIn("--jq '.files[] | .filename, (.previous_filename // empty)'", text)
 
     def test_the_native_install_takes_its_systems_from_the_changes_job(self):
         text = ci_yml()

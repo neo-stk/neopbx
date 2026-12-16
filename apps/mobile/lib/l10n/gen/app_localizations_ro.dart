@@ -2053,6 +2053,36 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopTrayShow => 'Arată NeoPBX';
 
   @override
+  String get desktopUpdateBadSignature =>
+      'O actualizare nu a trecut verificarea: semnătura ei nu este de la NeoPBX. Nu s-a instalat nimic.';
+
+  @override
+  String desktopUpdateByAdmin(String version) {
+    return 'A apărut versiunea $version. Pe acest computer o instalează administratorul.';
+  }
+
+  @override
+  String get desktopUpdateCheckFailed => 'NeoPBX nu a putut căuta actualizări. Încearcă din nou mai târziu.';
+
+  @override
+  String desktopUpdateFailed(String version) {
+    return 'Versiunea $version nu a putut fi instalată. NeoPBX funcționează în continuare ca până acum.';
+  }
+
+  @override
+  String desktopUpdateInstall(String version) {
+    return 'Instalează versiunea $version';
+  }
+
+  @override
+  String get desktopUpdateNotWritable =>
+      'NeoPBX nu se poate înlocui în propriul folder. Pentru actualizări, mută AppImage-ul într-un folder pe care îl poți modifica.';
+
+  @override
+  String get desktopUpdateOthersOpen =>
+      'Altcineva are NeoPBX deschis pe acest computer. Instalează actualizarea după ce l-a închis.';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX are nevoie de microfon pentru a înregistra un mesaj de întâmpinare. Permite microfonul pentru NeoPBX în setările computerului, apoi încearcă din nou.';
 

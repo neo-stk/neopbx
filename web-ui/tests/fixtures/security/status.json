@@ -8,6 +8,14 @@
 		"acl_permit": 0,
 		"acl_left_out": 0,
 		"sip_events": "off",
+		"sip_block": {
+			"mode": "acl",
+			"reason": "off",
+			"entries": 0,
+			"protected": 0,
+			"applied_at": null,
+			"left": []
+		},
 		"your_address": "127.0.0.1",
 		"your_address_known": true
 	}

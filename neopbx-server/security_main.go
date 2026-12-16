@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net"
+	"net/netip"
 	"strconv"
 	"time"
 
@@ -91,3 +92,46 @@ func (a amiFaxSessions) FaxSession(ctx context.Context, channel string) (engine.
 	}
 	return engine.FaxSessionState{Page: st.Page, PagesDone: done, RateBPS: st.RateBPS, Negotiated: st.Negotiated}, nil
 }
+
+// startSIPBlocker starts the job that keeps the firewall set of blocked
+// SIP addresses in step with the block list (decisions P154, P154b), where
+// the firewall helper runs: the installer starts it only with
+// --sip-firewall, and it alone may change the firewall. Elsewhere, or with
+// NEOPBX_SIP_FIREWALL=off, Asterisk's ACL keeps them out and the status
+// says why.
+func startSIPBlocker(ctx context.Context, cfg *config.Config, sec *security.Service, contacts func(context.Context) ([]netip.Addr, error),
+	registry *jobs.Registry) *security.SIPBlocker {
+	b := &security.SIPBlocker{S: sec, Contacts: contacts}
+	switch {
+	case cfg.SIPFirewall == "off":
+		b.Reason = security.FirewallOff
+		// A table a helper still keeps would no longer follow the list
+		go func() {
+			if removeFirewallTable(ctx, cfg.SIPFirewallSocket, cfg.Instance) == nil {
+				log.Printf("Blocked SIP addresses: the firewall helper removed its table (NEOPBX_SIP_FIREWALL=off)")
+			}
+		}()
+	case cfg.AsteriskSimulated:
+		// A simulated Asterisk listens on no SIP port
+		b.Reason = security.FirewallOff
+	default:
+		b.Firewall, b.Reason = detectFirewall(ctx, cfg.SIPFirewallSocket, cfg.Instance)
+	}
+	sec.SetSIPBlocker(b)
+	// In both modes the job keeps the addresses that are never blocked up
+	// to date; with the firewall it keeps the table too
+	registry.Add("sip firewall", b.Run)
+	if b.Firewall == nil || b.Reason != "" {
+		log.Printf("Blocked SIP addresses: Asterisk rejects them (firewall: %s); the server takes the firewall helper up when it answers", b.Reason)
+		return b
+	}
+	log.Printf("Blocked SIP addresses: the firewall drops them (the firewall helper's table inet neopbx_sip_%s)", cfg.Instance)
+	return b
+}
+
+// detectFirewall asks the firewall helper, removeFirewallTable asks it to
+// remove its table; tests replace them.
+var (
+	detectFirewall      = security.DetectHelper
+	removeFirewallTable = security.RemoveTable
+)

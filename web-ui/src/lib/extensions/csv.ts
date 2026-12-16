@@ -2,13 +2,20 @@
  * Extensions as CSV, in the column layout of 3CX's user export and bulk
  * import (V20), so a list from 3CX reads and a list from here opens in
  * 3CX's tools: Number, FirstName, LastName, EmailAddress, OutboundCallerID,
- * DID (several joined with ":"), Department and Disabled (1 or 0). Three
- * columns of NeoPBX's own follow: OutboundCalls, EmergencyCallerID and
- * RingSeconds. Other 3CX columns (phones, voicemail, BLF keys) are read
+ * DID (several joined with ":"), Department and Disabled (1 or 0). Four
+ * columns of NeoPBX's own follow: OutboundCalls, EmergencyCallerID,
+ * RingSeconds and ShowNumber. Other 3CX columns (phones, voicemail, BLF keys) are read
  * past and named in the preview. Pure, unit tested.
  */
 
-import type { DID, Extension, NewExtension, OutboundCalls } from '#lib/api/extensions.ts';
+import {
+	SHOW_NUMBER,
+	type DID,
+	type Extension,
+	type NewExtension,
+	type OutboundCalls,
+	type ShowNumber
+} from '#lib/api/extensions.ts';
 
 /** The columns the export writes, in this order */
 export const EXPORT_COLUMNS = [
@@ -22,7 +29,8 @@ export const EXPORT_COLUMNS = [
 	'Disabled',
 	'OutboundCalls',
 	'EmergencyCallerID',
-	'RingSeconds'
+	'RingSeconds',
+	'ShowNumber'
 ] as const;
 
 /** Columns the import reads */
@@ -140,7 +148,8 @@ export function extensionsCsv(list: readonly Extension[], ctx: ExportContext): s
 			x.enabled ? '0' : '1',
 			x.outbound_calls,
 			x.emergency_caller_id,
-			String(x.ring_seconds)
+			String(x.ring_seconds),
+			x.show_number
 		]);
 	}
 	return toCsv(rows);
@@ -182,7 +191,8 @@ export type RowProblem =
 	| { code: 'no_name' }
 	| { code: 'department_unknown'; name: string }
 	| { code: 'did_unknown'; entry: string }
-	| { code: 'outbound_calls_unknown'; value: string };
+	| { code: 'outbound_calls_unknown'; value: string }
+	| { code: 'show_number_unknown'; value: string };
 
 export interface ImportRow {
 	/** The line in the file, counted from 1 with the header */
@@ -264,6 +274,11 @@ export function planImport(table: readonly (readonly string[])[], ctx: ImportCon
 		if (outbound) {
 			if (['all', 'national', 'internal'].includes(outbound)) item.outbound_calls = outbound as OutboundCalls;
 			else problems.push({ code: 'outbound_calls_unknown', value: outbound });
+		}
+		const show = get(r, 'ShowNumber').toLowerCase();
+		if (show) {
+			if ((SHOW_NUMBER as readonly string[]).includes(show)) item.show_number = show as ShowNumber;
+			else problems.push({ code: 'show_number_unknown', value: show });
 		}
 		const ring = Number(get(r, 'RingSeconds'));
 		if (get(r, 'RingSeconds') && Number.isInteger(ring)) item.ring_seconds = ring;

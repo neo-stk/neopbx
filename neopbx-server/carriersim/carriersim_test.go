@@ -8,10 +8,10 @@ import (
 
 func TestParseRecordsJoinsTheLinesOfACall(t *testing.T) {
 	log := `[2026-12-05T10:00:00.100Z] VERBOSE[1] pbx.c: Executing [112@carrier-from-pbx:1] Gosub(...)
-[2026-12-05T10:00:00.120Z] NOTICE[85][C-00000001] app_verbose.c: SIMREC call|1796.7|pbx|address|neopbx-addr|112|+49305550101|allowed_not_screened|Alice|"Alice" <sip:+49305550101@pbx>;tag=x|<sip:+49305550101@pbx>|
+[2026-12-05T10:00:00.120Z] NOTICE[85][C-00000001] app_verbose.c: SIMREC call|1796.7|pbx|address|neopbx-addr|112|+49305550101|allowed_not_screened|Alice|"Alice" <sip:+49305550101@pbx>;tag=x|<sip:+49305550101@pbx>||
 [2026-12-05T10:00:00.125Z] NOTICE[85][C-00000001] app_verbose.c: SIMREC sink|1796.7
 [2026-12-05T10:00:00.130Z] NOTICE[85][C-00000001] app_verbose.c: SIMREC answer|1796.7
-[2026-12-05T10:00:01.000Z] NOTICE[86][C-00000002] app_verbose.c: SIMREC call|simcall-1|test|registration|neopbx-reg-pai|+49305550207|0305557042|prohib|Outside|||
+[2026-12-05T10:00:01.000Z] NOTICE[86][C-00000002] app_verbose.c: SIMREC call|simcall-1|test|registration|neopbx-reg-pai|+49305550207|0305557042|prohib|Outside||||
 [2026-12-05T10:00:02.500Z] NOTICE[85][C-00000001] app_verbose.c: SIMREC end|1796.7|16|
 [2026-12-05T10:00:03.000Z] NOTICE[86][C-00000002] app_verbose.c: SIMREC end|simcall-1|17|BUSY
 `

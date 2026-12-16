@@ -17,6 +17,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -87,9 +88,44 @@ test.afterAll(async () => {
 const password = () => fs.readFileSync(path.join(secrets, 'e2e_password'), 'utf8').trim();
 const opened = () => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened);
 
+/**
+ * #1882: what the computer and the app were doing when the first window did not show its page: the
+ * processes and what each waits in (Electron's, D-Bus's, a keyring's), the main process's threads, the
+ * app's own log, and the session's D-Bus address.
+ */
+function firstStartState(): string {
+	const run = (cmd: string, args: string[]) => {
+		try {
+			return execFileSync(cmd, args, { encoding: 'utf8', timeout: 10_000 });
+		} catch (e) {
+			return `${cmd}: ${(e as Error).message}`;
+		}
+	};
+	const pid = app.process().pid;
+	const threads = pid
+		? run('sh', ['-c', `for t in /proc/${pid}/task/*; do echo "$(cat $t/comm) $(cat $t/wchan) $(cut -d' ' -f3 $t/stat)"; done`])
+		: 'no main process';
+	const logs = path.join(profile, 'logs');
+	const log = fs.existsSync(logs)
+		? fs.readdirSync(logs).map((f) => `${f}:\n${fs.readFileSync(path.join(logs, f), 'utf8').slice(-4000)}`).join('\n')
+		: 'no log folder';
+	return [
+		`DBUS_SESSION_BUS_ADDRESS=${process.env.DBUS_SESSION_BUS_ADDRESS ?? '(unset)'} DISPLAY=${process.env.DISPLAY ?? '(unset)'}`,
+		run('ps', ['-eo', 'pid,ppid,stat,wchan:32,etime,args', '--forest']).split('\n').filter((l) => /electron|dbus|keyring|kwallet|secret|Xvfb|NeoPBX/i.test(l)).join('\n'),
+		`main process ${pid} threads (name, wait channel, state):\n${threads}`,
+		`windows: ${app.windows().map((w) => w.url()).join(', ')}`,
+		log
+	].join('\n');
+}
+
 test('the first start checks the address and opens the server’s web caller', async () => {
 	const setup = await app.firstWindow();
-	await expect(setup.getByRole('heading', { level: 1, name: 'Connect to your phone system' })).toBeVisible();
+	try {
+		await expect(setup.getByRole('heading', { level: 1, name: 'Connect to your phone system' })).toBeVisible();
+	} catch (e) {
+		console.log(`#1882 the first window without its page:\n${firstStartState()}`);
+		throw e;
+	}
 	const field = setup.getByLabel('Server address');
 	await field.fill('http://pbx.fernhill.example');
 	await setup.getByRole('button', { name: 'Connect' }).click();
@@ -154,7 +190,7 @@ test('the mini window stays on top at the corner of the screen and opens where i
 	const info = () =>
 		app.evaluate(({ BrowserWindow, screen }) => {
 			const w = BrowserWindow.getAllWindows().find(
-				(x) => !x.isDestroyed() && x.webContents.getURL() === 'about:blank'
+				(x) => !x.isDestroyed() && !x.webContents.isDestroyed() && x.webContents.getURL() === 'about:blank'
 			);
 			const area = screen.getPrimaryDisplay().workArea;
 			return w ? { onTop: w.isAlwaysOnTop(), bounds: w.getBounds(), area } : null;
@@ -168,7 +204,7 @@ test('the mini window stays on top at the corner of the screen and opens where i
 	// Moved, closed and opened again: where it was moved to
 	await app.evaluate(({ BrowserWindow }) => {
 		BrowserWindow.getAllWindows()
-			.find((x) => x.webContents.getURL() === 'about:blank')
+			.find((x) => !x.isDestroyed() && !x.webContents.isDestroyed() && x.webContents.getURL() === 'about:blank')
 			?.setPosition(100, 120);
 	});
 	await expect.poll(() => fs.readFileSync(path.join(profile, 'settings.json'), 'utf8')).toContain('"x": 100');
@@ -181,7 +217,7 @@ test('the mini window stays on top at the corner of the screen and opens where i
 	expect(await phone.evaluate(() => window.open('', 'another-window'))).toBeNull();
 	await app.evaluate(({ BrowserWindow }) => {
 		BrowserWindow.getAllWindows()
-			.find((x) => x.webContents.getURL() === 'about:blank')
+			.find((x) => !x.isDestroyed() && !x.webContents.isDestroyed() && x.webContents.getURL() === 'about:blank')
 			?.close();
 	});
 	await expect.poll(info).toBeNull();

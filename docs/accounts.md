@@ -13,8 +13,9 @@ routes under `console/routes/{signin,shell,users,departments,roles,tokens,me}`.
 ## The model
 
 - A server has **departments**. The first migration makes the default department; first-run setup
-  renames it. A department has a name, a language, a time zone, a published flag and an optional
-  number range. More fields (office hours, prompt set, music on hold) come with their features.
+  renames it. A department has a name, a language, a time zone, a published flag, an optional
+  number range and `hide_number`, the default its extensions take for the number on their
+  outside calls (calling.md, #1873). More fields (office hours, prompt set, music on hold) come with their features.
 - An **account** is a person: username, email, names, language, formats, clock, status (`active`
   or `disabled`), identity source (`local`, `ldap` or `oidc`, [identity.md](identity.md)), password hash, second
   factor and last sign-in.
@@ -67,7 +68,8 @@ Decision P14: a server is one company by default. Switching multi-company mode o
 
 - an account belongs to at most one department; the switch is refused while one belongs to more;
 - the number ranges of departments may not overlap;
-- only a system role with `department.edit` can change a company's number range or published flag.
+- only a system role with `department.edit` can change a company's number range or published flag;
+  `hide_number` is the company's own preference, which its administrator changes.
   The department editor shows both read-only for everyone else. GET and PATCH on
   `/api/departments/{id}` return `can_edit_company_settings` for this decision;
 - a published department stays visible inside its own company only (`Grants.Directory`).

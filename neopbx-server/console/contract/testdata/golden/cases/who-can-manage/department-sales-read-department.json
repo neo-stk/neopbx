@@ -32,6 +32,7 @@
      "data": {
       "can_edit_company_settings": true,
       "created_at": "<time>",
+      "hide_number": false,
       "id": "{sales_department}",
       "is_default": false,
       "language": "",
