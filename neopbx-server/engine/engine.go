@@ -215,6 +215,9 @@ type Engine struct {
 	// (ApplicationReplaced). The reconnect after it does not remove
 	// channels and bridges no call knows: they may be that client's calls.
 	replaced bool
+	// adopted is set once the engine looked for calls a former engine
+	// left talking (adopt.go).
+	adopted bool
 	// contacts are the registered contacts of PJSIP endpoints as the
 	// ContactStatusChange events tell them, by resource and URI;
 	// offlineChecked is the device endpointState last found offline,
@@ -571,6 +574,16 @@ func (e *Engine) handle(ev asterisk.Event) {
 		e.connected = true
 		e.scanBaseline()
 		e.sink.Publish(LiveEvent{Type: LiveAsteriskRestored, At: e.now()})
+		if !e.adopted {
+			// A fresh engine takes over the talking calls a former one
+			// left before anything counts as an orphan (#2016). After a
+			// takeover the channels may be the other client's: no
+			// adoption then, as no orphan clean-up.
+			e.adopted = true
+			if !e.replaced {
+				e.adopt()
+			}
+		}
 		e.reconcile(!e.replaced)
 		e.discordReconcile()
 		e.replaced = false
@@ -884,6 +897,10 @@ func (e *Engine) findOrphans() {
 			if !e.unknownChannel(id) {
 				continue
 			}
+			if e.isEmergencyChannel(id) {
+				e.log.Warn("left a channel of an emergency call that no call knows", "channel", id)
+				continue
+			}
 			ctx, cancel := e.command()
 			err := e.port.Hangup(ctx, id, asterisk.CauseNormal)
 			cancel()
@@ -896,6 +913,12 @@ func (e *Engine) findOrphans() {
 				continue
 			}
 			ctx, cancel := e.command()
+			kept := e.adoptBridgeKept(ctx, id)
+			cancel()
+			if kept {
+				continue
+			}
+			ctx, cancel = e.command()
 			err := e.port.DestroyBridge(ctx, id)
 			cancel()
 			if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
@@ -1016,6 +1039,10 @@ func (e *Engine) scanStasisOrphans() {
 
 // endUnreported ends a channel the orphan scan found unknown long enough.
 func (e *Engine) endUnreported(id asterisk.ChannelID) {
+	if e.isEmergencyChannel(id) {
+		e.log.Warn("left a channel of an emergency call in the application that was never reported", "channel", id)
+		return
+	}
 	ctx, cancel := e.command()
 	err := e.port.Hangup(ctx, id, asterisk.CauseNormal)
 	cancel()

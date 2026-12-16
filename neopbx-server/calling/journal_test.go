@@ -147,3 +147,44 @@ func TestJournalQueueIsBounded(t *testing.T) {
 		t.Fatalf("c6 after the queue drained: %v", err)
 	}
 }
+
+// The journal gives a call's legs and segments back for the adoption of a
+// call that was up at a restart (#2016): from its queue before a flush,
+// from the database after one, and nothing for an unknown call.
+func TestJournalGivesBackACallsHistory(t *testing.T) {
+	ctx := context.Background()
+	db := storetest.Migrated(t)
+	j := NewJournal(db)
+	at := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
+	rec := journalCall("c1", at)
+	rec.Legs = []engine.LegRecord{
+		{Channel: "1796461200.1", Role: engine.RoleCaller, ExtensionID: "1", DeviceID: "a1", StartedAt: at, AnsweredAt: at},
+		{Channel: "c1-1", Role: engine.RoleCallee, TrunkID: "2", Number: "+493023125099", StartedAt: at,
+			RingingAt: at.Add(time.Second), AnsweredAt: at.Add(2 * time.Second), Result: engine.LegAnswered},
+	}
+	rec.Segments = []engine.Segment{
+		{Kind: "ring", ExtensionID: "2", StartedAt: at, EndedAt: at.Add(2 * time.Second), Result: "answered"},
+		{Kind: "talk", ExtensionID: "2", DeviceID: "b1", StartedAt: at.Add(2 * time.Second), Target: engine.Ref{Kind: "queue", ID: "7"},
+			Detail: "1", RecordingID: "r1"},
+	}
+	must := func(legs []engine.LegRecord, segs []engine.Segment, ok bool, err error) {
+		t.Helper()
+		if err != nil || !ok {
+			t.Fatalf("history: %v %v", ok, err)
+		}
+		if fmt.Sprint(legs) != fmt.Sprint(rec.Legs) || fmt.Sprint(segs) != fmt.Sprint(rec.Segments) {
+			t.Fatalf("history\n%v\n%v\nwant\n%v\n%v", legs, segs, rec.Legs, rec.Segments)
+		}
+	}
+	if err := j.Save(ctx, rec); err != nil {
+		t.Fatal(err)
+	}
+	must(j.History(ctx, "c1"))
+	if err := j.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	must(j.History(ctx, "c1"))
+	if _, _, ok, err := j.History(ctx, "c9"); ok || err != nil {
+		t.Fatalf("an unknown call: %v %v", ok, err)
+	}
+}

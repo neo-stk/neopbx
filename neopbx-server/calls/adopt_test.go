@@ -1,0 +1,126 @@
+//go:build calls
+
+package calls_test
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/calls"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/recording"
+)
+
+// A server restart leaves a talking call up: the new engine adopts it,
+// both sides keep hearing each other, and hold, recording, transfer and
+// hang-up work on it afterwards (#2016).
+func TestANewEngineAdoptsATalkingCall(t *testing.T) {
+	t.Parallel()
+	pbx, _ := recordingPBXFor(t, []calls.Extension{
+		{ID: "1", Number: "201", Name: "Alice", Devices: []calls.Device{{ID: "a1"}}},
+		{ID: "2", Number: "202", Name: "Bob", Devices: []calls.Device{{ID: "b1"}}},
+		{ID: "3", Number: "203", Name: "Carol", Devices: []calls.Device{{ID: "c1"}}},
+	}, []recording.RuleRow{{Name: "On demand", AppliesTo: recording.AppliesServer, Mode: recording.ModeOnDemand}}, nil)
+	ctx := pbx.Context()
+	alice, bob, carol := pbx.Phone("a1"), pbx.Phone("b1"), pbx.Phone("c1")
+	out, err := alice.Dial(ctx, "202")
+	must(t, err)
+	in, err := bob.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.HearsOnly(ctx, bob.Tone()))
+	if _, err := pbx.WaitRecord(ctx, "c1", func(r engine.CallRecord) bool { return !r.AnsweredAt.IsZero() }); err != nil {
+		t.Fatal(err)
+	}
+
+	// The server restarts.
+	pbx.StopEngine()
+	must(t, out.HearsOnly(ctx, bob.Tone()))
+	pbx.StartEngine()
+	// Longer than the orphan grace: the call is the new engine's.
+	time.Sleep(3 * time.Second)
+	talk(t, pbx, out, in, alice.Tone(), bob.Tone(), 2*time.Second)
+
+	// Hold and resume through the engine.
+	must(t, pbx.Engine().Hold(ctx, "c1", "1"))
+	must(t, in.HearsOtherAudio(ctx))
+	must(t, pbx.Engine().Resume(ctx, "c1", "1"))
+	talk(t, pbx, out, in, alice.Tone(), bob.Tone(), time.Second)
+
+	// A recording on demand.
+	must(t, out.SendDTMF(ctx, "*1"))
+	waitSegment(t, pbx, "recording")
+	talk(t, pbx, out, in, alice.Tone(), bob.Tone(), 2*time.Second)
+
+	// Bob hands the call to Carol.
+	must(t, in.Transfer(ctx, "203"))
+	if code, err := in.WaitTransferResult(ctx); err != nil || code != 200 {
+		t.Fatalf("bob's transfer: %d %v", code, err)
+	}
+	must(t, in.WaitEnded(ctx))
+	target, err := carol.WaitCall(ctx)
+	must(t, err)
+	must(t, target.Answer(ctx))
+	must(t, out.HearsOnly(ctx, carol.Tone()))
+	must(t, target.HearsOnly(ctx, alice.Tone()))
+
+	must(t, target.Hangup(ctx))
+	must(t, out.WaitEnded(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	wantOutcome(t, rec, engine.OutcomeAnswered, engine.EndedByCallee)
+	if l, ok := calls.Leg(rec, "b1"); !ok || l.Result != engine.LegTransferred {
+		t.Errorf("bob's leg %+v", l)
+	}
+	if !slices.ContainsFunc(rec.Segments, func(s engine.Segment) bool { return s.Kind == "recording" && s.RecordingID != "" }) {
+		t.Errorf("no recording in the record: %v", segments(rec))
+	}
+	if n := len(pbx.Journal.All()); n != 1 {
+		t.Errorf("%d journal records, want the one call", n)
+	}
+	pbx.AssertIdle(ctx)
+}
+
+// The caller can end an adopted call too.
+func TestTheCallerEndsAnAdoptedCall(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, calls.Setup{Extensions: aliceAndBob()})
+	ctx := pbx.Context()
+	out, in := answered(t, pbx)
+	a1, b1 := pbx.Phone("a1"), pbx.Phone("b1")
+
+	pbx.StopEngine()
+	pbx.StartEngine()
+	time.Sleep(3 * time.Second)
+	must(t, out.HearsOnly(ctx, b1.Tone()))
+	must(t, in.HearsOnly(ctx, a1.Tone()))
+
+	must(t, out.Hangup(ctx))
+	must(t, in.WaitEnded(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	wantOutcome(t, rec, engine.OutcomeAnswered, engine.EndedByCaller)
+	pbx.AssertIdle(ctx)
+}
+
+// On the real Asterisk a call the new engine cannot adopt is still ended
+// as an orphan: here its snapshot is gone (#2016). An unset variable reads
+// as not found there, so the channels do not count as an emergency call's.
+func TestANewEngineStillEndsACallItCannotAdopt(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, calls.Setup{Extensions: aliceAndBob()})
+	ctx := pbx.Context()
+	out, in := answered(t, pbx)
+	cl := pbx.ARI()
+	pbx.StopEngine()
+	app, err := cl.Application(ctx)
+	must(t, err)
+	for _, id := range app.Channels {
+		must(t, cl.SetVariable(ctx, id, engine.AdoptVar, ""))
+	}
+	pbx.StartEngine()
+	must(t, out.WaitEnded(ctx))
+	must(t, in.WaitEnded(ctx))
+	pbx.AssertIdle(ctx)
+}
