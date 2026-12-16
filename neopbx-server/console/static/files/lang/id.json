@@ -11373,6 +11373,7 @@
       "last_check": "Pencarian terakhir",
       "last_install": "Pembaruan terakhir",
       "no_key": "Build ini tidak punya kunci rilis, jadi tidak bisa memasang rilis. Kuncinya datang bersama rilis pertama.",
+      "no_space": "Disk tidak punya ruang untuk pembaruan, jadi tidak ada yang berubah: {free} kosong, {need} dibutuhkan.",
       "not_checked": "Belum mencari rilis.",
       "outcome_failed": "Pembaruan dari {from} ke {to} gagal",
       "outcome_installed": "Diperbarui dari {from} ke {to}",

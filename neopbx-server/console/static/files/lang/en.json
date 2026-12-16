@@ -11373,6 +11373,7 @@
       "last_check": "Last look",
       "last_install": "Last update",
       "no_key": "This build has no release key, so it cannot install releases. The key comes with the first release.",
+      "no_space": "The disk had no room for the update, so nothing changed: {free} free, {need} needed.",
       "not_checked": "No look for a release yet.",
       "outcome_failed": "The update from {from} to {to} failed",
       "outcome_installed": "Updated from {from} to {to}",

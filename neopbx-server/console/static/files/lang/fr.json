@@ -11373,6 +11373,7 @@
       "last_check": "Dernière recherche",
       "last_install": "Dernière mise à jour",
       "no_key": "Cette version n'a pas de clé de publication et ne peut donc pas installer de versions. La clé arrive avec la première version.",
+      "no_space": "Le disque n'avait pas la place pour la mise à jour, rien n'a changé : {free} libres, {need} nécessaires.",
       "not_checked": "Aucune recherche de version pour l'instant.",
       "outcome_failed": "La mise à jour de {from} vers {to} a échoué",
       "outcome_installed": "Mis à jour de {from} vers {to}",

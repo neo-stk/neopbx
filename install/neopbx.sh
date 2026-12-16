@@ -19,7 +19,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="0.0.458"
+VERSION="0.0.460"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -1790,10 +1790,19 @@ asterisk_plan() {
 	fi
 }
 
+# free_bytes DIR: the bytes free on the file system that holds DIR, empty
+# when df cannot tell
+free_bytes() { df -P -B1 --output=avail "$1" 2>/dev/null | tail -n 1 | tr -d ' '; }
+
+# SNAPSHOT_SPARE is what the copy of the database leaves free: the new
+# version migrates the database and the logs go on
+SNAPSHOT_SPARE=$((256 * 1024 * 1024))
+
 # snapshot_db: a copy of the SQLite database while the server is stopped,
-# for a rollback past the new binary's migrations
+# for a rollback past the new binary's migrations. It fails, leaving no
+# half copy, when the disk has no room for it or a copy fails.
 snapshot_db() {
-	local db dir f
+	local db dir f need=0 free
 	db=$(sqlite_db)
 	if [ -z "$db" ]; then
 		warn "The database is PostgreSQL, so the update keeps no copy of it. A rollback works only while the new binary added no migration; take a backup first (pg_dump)."
@@ -1803,9 +1812,21 @@ snapshot_db() {
 	dir=$(at "$DATA/before-update")
 	rm -rf "$dir"
 	[ -f "$db" ] || return 0
+	for f in "$db" "$db-wal" "$db-shm"; do
+		[ -f "$f" ] && need=$((need + $(stat -c %s "$f")))
+	done
+	free=$(free_bytes "$(dirname "$dir")")
+	if [ -n "$free" ] && [ "$free" -lt $((need + SNAPSHOT_SPARE)) ]; then
+		warn "The disk has no room for a copy of the database: $free bytes free, it needs $((need + SNAPSHOT_SPARE))."
+		return 1
+	fi
 	mkdir -p "$dir"
 	for f in "$db" "$db-wal" "$db-shm"; do
-		[ -f "$f" ] && cp -p "$f" "$dir/"
+		if [ -f "$f" ] && ! cp -p "$f" "$dir/"; then
+			rm -rf "$dir"
+			warn "The copy of the database failed."
+			return 1
+		fi
 	done
 	chown -R "$SERVER_USER:$SERVER_USER" "$dir"
 	chmod 0700 "$dir"
@@ -1867,7 +1888,15 @@ update_server() {
 	fi
 	step "Updating the server from $(state_get server_version) to $NEW_SERVER_VERSION"
 	systemctl stop "$SERVER_UNIT"
-	snapshot_db
+	if ! snapshot_db; then
+		# Nothing changed yet: the server before starts again
+		local again
+		again=$(restarts "$SERVER_UNIT")
+		systemctl start "$SERVER_UNIT" || true
+		wait_server "$again" || warn "The server did not come up again; its log: sudo bash $OPT/neopbx.sh logs server"
+		die "The update stopped before it changed anything: there is no copy of the database to go back to. The server runs $(state_get server_version) again." \
+			"Free some disk space (df -h $DATA) and update again."
+	fi
 	install_server "$NEW_SERVER"
 	server_env_missing "$bin"
 	write_system_files

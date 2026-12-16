@@ -11373,6 +11373,7 @@
       "last_check": "Letzte Suche",
       "last_install": "Letztes Update",
       "no_key": "Dieser Build hat keinen Release-Schlüssel und kann deshalb keine Releases installieren. Der Schlüssel kommt mit dem ersten Release.",
+      "no_space": "Auf der Festplatte war kein Platz für das Update, es wurde nichts geändert: {free} frei, {need} nötig.",
       "not_checked": "Noch nicht nach einem Release gesucht.",
       "outcome_failed": "Das Update von {from} auf {to} ist fehlgeschlagen",
       "outcome_installed": "Von {from} auf {to} aktualisiert",

@@ -11375,6 +11375,7 @@
       "last_check": "Poslední hledání",
       "last_install": "Poslední aktualizace",
       "no_key": "Toto sestavení nemá klíč vydání, takže nemůže instalovat vydání. Klíč přijde s prvním vydáním.",
+      "no_space": "Na disku nebylo pro aktualizaci místo, nic se nezměnilo: volných {free}, potřeba {need}.",
       "not_checked": "Zatím se nehledalo žádné vydání.",
       "outcome_failed": "Aktualizace z {from} na {to} selhala",
       "outcome_installed": "Aktualizováno z {from} na {to}",

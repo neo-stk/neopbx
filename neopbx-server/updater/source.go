@@ -34,8 +34,10 @@ type Release struct {
 	Manifest *Manifest `json:"-"`
 	// PageURL is the release's page with its notes.
 	PageURL string `json:"page_url"`
-	// assets are the downloads by file name.
+	// assets are the downloads by file name, sizes their sizes as the
+	// source states them (unsigned: good for an estimate only).
 	assets map[string]string
+	sizes  map[string]int64
 }
 
 // Asset is the download address of one of the release's files.
@@ -43,6 +45,10 @@ func (r *Release) Asset(name string) (string, bool) {
 	u, ok := r.assets[name]
 	return u, ok
 }
+
+// AssetSize is the size the source states for one of the release's files,
+// 0 when it states none.
+func (r *Release) AssetSize(name string) int64 { return r.sizes[name] }
 
 // Source finds releases. Base is the repository's API address; a test
 // passes its own server.
@@ -101,6 +107,7 @@ type ghRelease struct {
 	Assets     []struct {
 		Name string `json:"name"`
 		URL  string `json:"browser_download_url"`
+		Size int64  `json:"size"`
 	} `json:"assets"`
 }
 
@@ -137,9 +144,9 @@ func (s Source) Newest(ctx context.Context, channel, current string) (*Release, 
 	if best == nil {
 		return nil, nil
 	}
-	rel := &Release{Tag: best.Tag, Version: bestVersion, PageURL: best.HTMLURL, assets: map[string]string{}}
+	rel := &Release{Tag: best.Tag, Version: bestVersion, PageURL: best.HTMLURL, assets: map[string]string{}, sizes: map[string]int64{}}
 	for _, a := range best.Assets {
-		rel.assets[a.Name] = a.URL
+		rel.assets[a.Name], rel.sizes[a.Name] = a.URL, a.Size
 	}
 	data, err := s.fetch(ctx, rel, ManifestName, maxManifestBytes)
 	if err != nil {
@@ -172,9 +179,9 @@ func (s Source) Exact(ctx context.Context, version string) (*Release, error) {
 	if err := s.getJSON(ctx, strings.TrimSuffix(s.Base, "/")+"/releases/tags/v"+url.PathEscape(version), &r); err != nil {
 		return nil, err
 	}
-	rel := &Release{Tag: r.Tag, Version: version, PageURL: r.HTMLURL, assets: map[string]string{}}
+	rel := &Release{Tag: r.Tag, Version: version, PageURL: r.HTMLURL, assets: map[string]string{}, sizes: map[string]int64{}}
 	for _, a := range r.Assets {
-		rel.assets[a.Name] = a.URL
+		rel.assets[a.Name], rel.sizes[a.Name] = a.URL, a.Size
 	}
 	data, err := s.fetch(ctx, rel, ManifestName, maxManifestBytes)
 	if err != nil {

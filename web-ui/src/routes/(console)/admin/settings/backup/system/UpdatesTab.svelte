@@ -23,6 +23,7 @@
 		uploadUpdate,
 		type UpdateStatus
 	} from '#lib/api/system.ts';
+	import { formatBytes } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
@@ -195,6 +196,14 @@
 				})}
 			/>
 			<Time value={status.last_result.at} />
+			{#if status.last_result.reason === 'no_space'}
+				<span>
+					{t('system.updates.no_space', {
+						free: formatBytes(status.last_result.free_bytes),
+						need: formatBytes(status.last_result.need_bytes)
+					})}
+				</span>
+			{/if}
 		</span>
 	{/if}
 {/snippet}
