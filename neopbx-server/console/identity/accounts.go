@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -61,6 +62,12 @@ type Rules struct {
 	Linked func(ctx context.Context, tx *store.Tx, a authn.Account, provider string, ended lifecycle.Ended) error
 	// ProviderName is the provider's name, for Linked.
 	ProviderName string
+	// Promoted runs in the transaction in which the group mapping gave an
+	// account its first system role: the owners' notice, naming the
+	// mapping as the cause (decision P151f). source is the account's
+	// identity source, provider the provider's name ("" for the
+	// directory).
+	Promoted func(ctx context.Context, tx *store.Tx, a authn.Account, source, provider string) error
 }
 
 // Desired is the roles a person's groups give: department roles by
@@ -134,7 +141,10 @@ func Resolve(ctx context.Context, q store.Querier, m Mapping, matches func(strin
 // apply makes the account's memberships and system role the desired ones.
 // The owner role is never given or taken here. It reports whether
 // anything changed.
-func apply(ctx context.Context, tx *store.Tx, a authn.Account, d Desired) (bool, error) {
+func apply(ctx context.Context, tx *store.Tx, proof signinproof.Proof, a authn.Account, d Desired) (bool, error) {
+	if err := authn.ProvedFor(ctx, tx, proof, a.ID); err != nil {
+		return false, err
+	}
 	changed := false
 	rows, err := tx.Query(ctx, `SELECT department_id, role FROM memberships WHERE account_id = ?`, a.ID)
 	if err != nil {
@@ -156,7 +166,7 @@ func apply(ctx context.Context, tx *store.Tx, a authn.Account, d Desired) (bool,
 	}
 	for id := range have {
 		if _, keep := d.Departments[id]; !keep {
-			if err := access.RemoveMembership(ctx, tx, a.ID, id); err != nil {
+			if err := access.RemoveMembership(ctx, tx, proof, a.ID, id); err != nil {
 				return false, err
 			}
 			changed = true
@@ -166,7 +176,7 @@ func apply(ctx context.Context, tx *store.Tx, a authn.Account, d Desired) (bool,
 		if have[id] == role {
 			continue
 		}
-		if err := access.SetMembership(ctx, tx, a.ID, id, role); err != nil {
+		if err := access.SetMembership(ctx, tx, proof, a.ID, id, role); err != nil {
 			return false, err
 		}
 		changed = true
@@ -174,6 +184,11 @@ func apply(ctx context.Context, tx *store.Tx, a authn.Account, d Desired) (bool,
 	if a.SystemRole != auth.RoleOwner && a.SystemRole != d.SystemRole {
 		if _, err := tx.Exec(ctx, `UPDATE accounts SET system_role = ? WHERE id = ?`, d.SystemRole, a.ID); err != nil {
 			return false, err
+		}
+		if a.SystemRole == "" && d.SystemRole != "" {
+			if err := lifecycle.FirstSystemRole(ctx, tx, proof, a.ID, time.Now()); err != nil {
+				return false, err
+			}
 		}
 		changed = true
 	}
@@ -341,6 +356,9 @@ func dnHolders(ctx context.Context, q store.Querier, dn string) ([]int64, error)
 // Outcome says what Account did, for the audit entry of the sign-in.
 type Outcome struct {
 	Created, Linked, RolesChanged bool
+	// Promoted says the group mapping gave the account its first system
+	// role, which ended its app sign-ins (lifecycle.FirstSystemRole)
+	Promoted bool
 }
 
 // Account finds, links or makes the account of a person, under the
@@ -362,7 +380,12 @@ type Outcome struct {
 //  4. Else authn.ErrNoAccount.
 //
 // A disabled account is authn.ErrDisabled.
-func Account(ctx context.Context, tx *store.Tx, p Person, rules Rules, actor auditlog.Actor, now time.Time) (authn.Account, Outcome, error) {
+//
+// Its writes of an account's sign-in, state and role take the proof of the
+// caller: the directory's own (signinproof.DirectorySync) or a provider's
+// sign-in (signinproof.ProviderSignIn), which links no account with a
+// system role (decision P151d).
+func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Person, rules Rules, actor auditlog.Actor, now time.Time) (authn.Account, Outcome, error) {
 	var out Outcome
 	multi, err := access.MultiCompany(ctx, tx)
 	if err != nil {
@@ -397,11 +420,14 @@ func Account(ctx context.Context, tx *store.Tx, p Person, rules Rules, actor aud
 		}
 		rows.Close()
 		if len(ids) == 1 {
+			if err := authn.ProvedFor(ctx, tx, proof, ids[0]); err != nil {
+				return authn.Account{}, out, err
+			}
 			if _, err := tx.Exec(ctx, `UPDATE accounts SET identity_source = 'oidc', identity_provider_id = ?, external_id = ?,
 				updated_at = ? WHERE id = ?`, p.ProviderID, p.ExternalID, store.TimeValue(now), ids[0]); err != nil {
 				return authn.Account{}, out, err
 			}
-			ended, err := lifecycle.EndCredentials(ctx, tx, ids[0], now)
+			ended, err := lifecycle.EndCredentials(ctx, tx, proof, ids[0], now)
 			if err != nil {
 				return authn.Account{}, out, err
 			}
@@ -438,6 +464,12 @@ func Account(ctx context.Context, tx *store.Tx, p Person, rules Rules, actor aud
 		} else {
 			confirmed = true
 		}
+		if a.SystemRole != "" {
+			// What SetEmail stores for an account with a system role: a new
+			// address waits for its holder's confirmation, the address it
+			// has stays as it is, so a sign-in does not write it again
+			confirmed = email == a.Email && a.EmailConfirmed
+		}
 		if first == "" && last == "" {
 			first, last = a.FirstName, a.LastName
 		}
@@ -455,7 +487,7 @@ func Account(ctx context.Context, tx *store.Tx, p Person, rules Rules, actor aud
 						SignInDN: p.ExternalID, StoredID: a.DirectoryEntryID, SignInID: p.EntryID}
 				}
 			}
-			if err := heardOf(ctx, tx, a, p, actor, now); err != nil {
+			if err := heardOf(ctx, tx, proof, a, p, actor, now); err != nil {
 				return authn.Account{}, out, err
 			}
 		}
@@ -470,31 +502,43 @@ func Account(ctx context.Context, tx *store.Tx, p Person, rules Rules, actor aud
 			if p.Source == authn.SourceLDAP {
 				ext = p.ExternalID
 			}
+			if err := authn.ProvedFor(ctx, tx, proof, a.ID); err != nil {
+				return authn.Account{}, out, err
+			}
 			if _, err := tx.Exec(ctx, `UPDATE accounts SET first_name = ?, last_name = ?, external_id = ?, updated_at = ? WHERE id = ?`,
 				first, last, ext, store.TimeValue(now), a.ID); err != nil {
 				return authn.Account{}, out, err
 			}
 			if p.Source == authn.SourceLDAP {
-				if err := setDNKey(ctx, tx, a.ID, ext); err != nil {
+				if err := setDNKey(ctx, tx, proof, a.ID, ext); err != nil {
 					return authn.Account{}, out, err
 				}
 			}
 			if email != a.Email || confirmed != a.EmailConfirmed {
-				if err := authn.SetEmail(ctx, tx, a.ID, email, confirmed, now); err != nil {
+				if err := authn.SetEmail(ctx, tx, proof, a.ID, email, confirmed, now); err != nil {
 					return authn.Account{}, out, err
 				}
 			}
 		}
 		if len(rules.Mapping.Rules) > 0 {
-			if out.RolesChanged, err = apply(ctx, tx, a, desired); err != nil {
+			had := a.SystemRole
+			if out.RolesChanged, err = apply(ctx, tx, proof, a, desired); err != nil {
 				return authn.Account{}, out, err
 			}
 			if out.RolesChanged {
-				actor.ID, actor.Name = a.ID, a.Username
-				if err := auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "account.roles_synced", TargetType: "account",
+				// The sync changed the roles, not the account (P151f)
+				if err := auditlog.Write(ctx, tx, syncActor(p, rules, actor), auditlog.Entry{Action: "account.roles_synced", TargetType: "account",
 					TargetID: itoa(a.ID), Details: map[string]any{"identity_source": p.Source, "system_role": desired.SystemRole,
 						"departments": departmentRoles(desired)}}); err != nil {
 					return authn.Account{}, out, err
+				}
+			}
+			if had == "" && desired.SystemRole != "" {
+				out.Promoted = true
+				if rules.Promoted != nil {
+					if err := rules.Promoted(ctx, tx, a, p.Source, rules.ProviderName); err != nil {
+						return authn.Account{}, out, err
+					}
 				}
 			}
 		}
@@ -513,7 +557,7 @@ func Account(ctx context.Context, tx *store.Tx, p Person, rules Rules, actor aud
 		Username: p.Username, Profile: authn.Profile{Email: email, FirstName: first, LastName: last},
 		IdentitySource: p.Source, IdentityProviderID: p.ProviderID, ExternalID: p.ExternalID, EmailConfirmed: p.EmailVerified,
 	}
-	id, err := authn.CreateAccount(ctx, tx, n, now)
+	id, err := authn.CreateAccount(ctx, tx, proof, n, now)
 	if errors.Is(err, authn.ErrUsername) {
 		return authn.Account{}, out, ErrUnusableName
 	}
@@ -524,11 +568,11 @@ func Account(ctx context.Context, tx *store.Tx, p Person, rules Rules, actor aud
 		return authn.Account{}, out, err
 	}
 	if p.Source == authn.SourceLDAP {
-		if err := setDNKey(ctx, tx, id, p.ExternalID); err != nil {
+		if err := setDNKey(ctx, tx, proof, id, p.ExternalID); err != nil {
 			return authn.Account{}, out, err
 		}
 	}
-	if err := learnEntryID(ctx, tx, id, "", p.EntryID); err != nil {
+	if err := learnEntryID(ctx, tx, proof, id, "", p.EntryID); err != nil {
 		return authn.Account{}, out, err
 	}
 	if p.Source == authn.SourceOIDC {
@@ -540,8 +584,13 @@ func Account(ctx context.Context, tx *store.Tx, p Person, rules Rules, actor aud
 	if err != nil {
 		return authn.Account{}, out, err
 	}
-	if _, err := apply(ctx, tx, a, desired); err != nil {
+	if _, err := apply(ctx, tx, proof, a, desired); err != nil {
 		return authn.Account{}, out, err
+	}
+	if desired.SystemRole != "" && rules.Promoted != nil {
+		if err := rules.Promoted(ctx, tx, a, p.Source, rules.ProviderName); err != nil {
+			return authn.Account{}, out, err
+		}
 	}
 	out.Created = true
 	actor.ID, actor.Name = a.ID, a.Username
@@ -571,8 +620,8 @@ func SignedInAtProvider(ctx context.Context, q store.Querier, id int64, now time
 // another attribute); and an entry found by its id under another DN moved,
 // which the audit log says (account.directory_entry_moved). The DN itself
 // is written by Account.
-func heardOf(ctx context.Context, tx *store.Tx, a authn.Account, p Person, actor auditlog.Actor, now time.Time) error {
-	if err := learnEntryID(ctx, tx, a.ID, a.DirectoryEntryID, p.EntryID); err != nil {
+func heardOf(ctx context.Context, tx *store.Tx, proof signinproof.Proof, a authn.Account, p Person, actor auditlog.Actor, now time.Time) error {
+	if err := learnEntryID(ctx, tx, proof, a.ID, a.DirectoryEntryID, p.EntryID); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE accounts SET directory_gone_since = NULL, directory_unchecked_since = NULL,
@@ -623,4 +672,15 @@ func notePhones(ctx context.Context, tx *store.Tx, username, source string, e li
 	}
 	return eventlog.Write(ctx, tx, eventlog.CodeLinkedPhonesKept, map[string]string{"username": username, "source": source,
 		"phones": lifecycle.PhoneNames(e.Phones)}, now)
+}
+
+// syncActor is who the event log names for a change the directory or a
+// provider's group mapping made: the sync, not the account (decision
+// P151f).
+func syncActor(p Person, rules Rules, actor auditlog.Actor) auditlog.Actor {
+	name := rules.ProviderName
+	if p.Source == authn.SourceLDAP || name == "" {
+		name = "directory"
+	}
+	return auditlog.Actor{Name: name, Via: auditlog.ViaSystem, IP: actor.IP}
 }

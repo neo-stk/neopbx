@@ -30,9 +30,9 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/middleware"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
-	"github.com/neodeskapp/neopbx/neopbx-server/failover"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -122,6 +122,10 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	var extension *backup.ExtensionError
 	if errors.As(err, &extension) {
 		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.backup_postgres_extension", kit.Vars{"extension": extension.Extension}), "backup_postgres_extension")
+		return
+	}
+	if errors.Is(err, signinproof.ErrNoProof) {
+		routeutil.Refused(w, r)
 		return
 	}
 	var se *target.SettingsError
@@ -778,7 +782,7 @@ func (h *handlers) updateTarget(w http.ResponseWriter, r *http.Request) {
 	if h.standbyTarget(r.Context(), id) && !signinsettings.Change(w, r) {
 		return
 	}
-	t, err := h.svc.UpdateTarget(r.Context(), id, in.Name, enabled, in.settings())
+	t, err := h.svc.UpdateTarget(r.Context(), signinsettings.ProofOf(r), id, in.Name, enabled, in.settings())
 	if err != nil {
 		fail(w, r, err)
 		return
@@ -794,11 +798,7 @@ func (h *handlers) standbyTarget(ctx context.Context, id int64) bool {
 	if h.d.Store == nil {
 		return false
 	}
-	set, err := failover.Read(ctx, h.d.Store)
-	if err != nil {
-		return true
-	}
-	return set.Role == failover.RoleStandby && set.AutoTakeOver && set.TargetID == id
+	return backup.StandbyTarget(ctx, h.d.Store, id)
 }
 
 // deleteTarget answers DELETE /api/backup-targets/{id}.
@@ -813,7 +813,7 @@ func (h *handlers) deleteTarget(w http.ResponseWriter, r *http.Request) {
 	}
 	t, err := h.svc.Target(r.Context(), id)
 	if err == nil {
-		err = h.svc.DeleteTarget(r.Context(), id)
+		err = h.svc.DeleteTarget(r.Context(), signinsettings.ProofOf(r), id)
 	}
 	if err != nil {
 		fail(w, r, err)

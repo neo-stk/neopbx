@@ -3,6 +3,7 @@ package identity
 import (
 	"context"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"testing"
 	"time"
 
@@ -21,7 +22,7 @@ func twoOnOneDN(t *testing.T, db *store.DB, ids [2]string) {
 	ctx := context.Background()
 	err := db.InTx(ctx, func(tx *store.Tx) error {
 		for i, name := range []string{"u0000", "u0001"} {
-			id, err := authn.CreateAccount(ctx, tx, authn.NewAccount{Username: name, IdentitySource: authn.SourceLDAP, ExternalID: sharedDN}, time.Now())
+			id, err := authn.CreateAccount(ctx, tx, signinproof.ForTest(), authn.NewAccount{Username: name, IdentitySource: authn.SourceLDAP, ExternalID: sharedDN}, time.Now())
 			if err != nil {
 				return err
 			}

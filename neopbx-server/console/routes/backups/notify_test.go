@@ -2,6 +2,7 @@ package backups
 
 import (
 	"context"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"strings"
 	"testing"
 	"time"
@@ -57,7 +58,7 @@ func TestAFailedBackupIsMailedToTheAdmins(t *testing.T) {
 	if n, err := mailFailure(ctx, d, op); err != nil || n != 0 {
 		t.Fatalf("without mail settings: %d %v", n, err)
 	}
-	if err := pbxmail.Store(ctx, db, sealer, pbxmail.Settings{Host: "mail.fernhill-it.example", Port: 587, Security: "starttls",
+	if err := pbxmail.Store(ctx, db, signinproof.ForTest(), sealer, pbxmail.Settings{Host: "mail.fernhill-it.example", Port: 587, Security: "starttls",
 		FromAddress: "pbx@fernhill-it.example"}, time.Now()); err != nil {
 		t.Fatal(err)
 	}

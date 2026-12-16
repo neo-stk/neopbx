@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"regexp"
 	"strings"
 	"time"
@@ -400,7 +401,10 @@ func checkProvider(ctx context.Context, q store.Querier, p Provider, c Checker) 
 const MaxFreshSignInDays = 3650
 
 // CreateProvider adds a provider and returns its id.
-func CreateProvider(ctx context.Context, tx *store.Tx, p Provider, c Checker, now time.Time) (int64, error) {
+func CreateProvider(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Provider, c Checker, now time.Time) (int64, error) {
+	if err := signinproof.Require(proof); err != nil {
+		return 0, err
+	}
 	p, err := checkProvider(ctx, tx, p, c)
 	if err != nil {
 		return 0, err
@@ -426,7 +430,10 @@ func CreateProvider(ctx context.Context, tx *store.Tx, p Provider, c Checker, no
 
 // UpdateProvider saves a provider. Only the owner may change the rules
 // that give system roles; other rules keep any system rules as they were.
-func UpdateProvider(ctx context.Context, tx *store.Tx, p Provider, c Checker, now time.Time) error {
+func UpdateProvider(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Provider, c Checker, now time.Time) error {
+	if err := signinproof.Require(proof); err != nil {
+		return err
+	}
 	old, found, err := GetProvider(ctx, tx, p.ID)
 	if err != nil {
 		return err
@@ -487,7 +494,10 @@ func LinkedAccounts(ctx context.Context, q store.Querier, id int64) (int, error)
 }
 
 // DeleteProvider removes a provider no account signs in through.
-func DeleteProvider(ctx context.Context, tx *store.Tx, id int64) error {
+func DeleteProvider(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64) error {
+	if err := signinproof.Require(proof); err != nil {
+		return err
+	}
 	n, err := LinkedAccounts(ctx, tx, id)
 	if err != nil {
 		return err

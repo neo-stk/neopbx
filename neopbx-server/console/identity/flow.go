@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/http"
 	"strings"
 	"time"
@@ -326,12 +327,13 @@ func (s *Service) Finish(ctx context.Context, state, code, ip string) (Finished,
 	}
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
 		var err error
-		f.Account, f.Outcome, err = Account(ctx, tx, person,
-			Rules{Create: p.AutoProvision, LinkByEmail: p.LinkByEmail, Mapping: p.Mapping, Linked: s.linked, ProviderName: p.Name},
+		f.Account, f.Outcome, err = Account(ctx, tx, signinproof.Server(signinproof.ProviderSignIn), person,
+			Rules{Create: p.AutoProvision, LinkByEmail: p.LinkByEmail, Mapping: p.Mapping, Linked: s.linked, ProviderName: p.Name, Promoted: s.promoted},
 			auditlog.Actor{Via: via, IP: ip}, s.now())
 		return err
 	})
 	if err == nil {
+		s.appsEnded(f.Outcome)
 		meta := client.Metadata()
 		s.takePicture(f.Account, person, p.AllowedNetworks, meta.Issuer, meta.AuthorizationEndpoint,
 			meta.TokenEndpoint, meta.UserinfoEndpoint, meta.JWKSURI, meta.EndSessionEndpoint)

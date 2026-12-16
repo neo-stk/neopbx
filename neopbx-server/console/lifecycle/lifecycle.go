@@ -11,6 +11,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"strconv"
 	"strings"
 	"sync"
@@ -60,7 +62,13 @@ func guardOwner(ctx context.Context, tx *store.Tx, id int64) error {
 
 // Disable disables the account and ends its sessions and sign-in
 // challenges.
-func Disable(ctx context.Context, tx *store.Tx, id int64, now time.Time) error {
+//
+// Everything here about an account with a system role needs proof of the
+// sign-in settings check (decision P151d).
+func Disable(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, now time.Time) error {
+	if err := access.ProvedFor(ctx, tx, proof, id); err != nil {
+		return err
+	}
 	if err := guardOwner(ctx, tx, id); err != nil {
 		return err
 	}
@@ -70,11 +78,14 @@ func Disable(ctx context.Context, tx *store.Tx, id int64, now time.Time) error {
 		store.TimeValue(now), store.TimeValue(now), id); err != nil {
 		return err
 	}
-	return endAccess(ctx, tx, id)
+	return endAccess(ctx, tx, proof, id)
 }
 
 // Enable makes a disabled account active again.
-func Enable(ctx context.Context, tx *store.Tx, id int64, now time.Time) error {
+func Enable(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, now time.Time) error {
+	if err := access.ProvedFor(ctx, tx, proof, id); err != nil {
+		return err
+	}
 	_, err := tx.Exec(ctx, `UPDATE accounts SET status = 'active', disabled_at = NULL, directory_disabled_at = NULL, updated_at = ? WHERE id = ?`,
 		store.TimeValue(now), id)
 	return err
@@ -97,7 +108,10 @@ func RegisterDeleteCleanup(fn func(ctx context.Context, tx *store.Tx, id int64) 
 // Delete removes the account with its sessions, tokens, memberships and
 // panel access rows, and what the parts registered to go with it
 // (RegisterDeleteCleanup).
-func Delete(ctx context.Context, tx *store.Tx, id int64) error {
+func Delete(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64) error {
+	if err := access.ProvedFor(ctx, tx, proof, id); err != nil {
+		return err
+	}
 	if err := guardOwner(ctx, tx, id); err != nil {
 		return err
 	}
@@ -120,20 +134,77 @@ func Delete(ctx context.Context, tx *store.Tx, id int64) error {
 }
 
 // SetSystemRole gives the account a system role ("" takes it away).
-func SetSystemRole(ctx context.Context, tx *store.Tx, id int64, role string, now time.Time) error {
+func SetSystemRole(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, role string, now time.Time) error {
+	if err := access.ProvedFor(ctx, tx, proof, id); err != nil {
+		return err
+	}
+	if role != "" {
+		if err := signinproof.Require(proof); err != nil {
+			return err
+		}
+	}
 	if role != auth.RoleOwner {
 		if err := guardOwner(ctx, tx, id); err != nil {
 			return err
 		}
 	}
-	_, err := tx.Exec(ctx, `UPDATE accounts SET system_role = ?, updated_at = ? WHERE id = ?`, role, store.TimeValue(now), id)
+	var had string
+	if err := tx.QueryRow(ctx, `SELECT system_role FROM accounts WHERE id = ?`, id).Scan(&had); err != nil {
+		return err
+	}
+	// The roles it holds, so what one of them grants is not changed under
+	// the old system role meanwhile (access.LockRole)
+	if err := lockHeldRoles(ctx, tx, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE accounts SET system_role = ?, updated_at = ? WHERE id = ?`, role, store.TimeValue(now), id); err != nil {
+		return err
+	}
+	if had == "" && role != "" {
+		return FirstSystemRole(ctx, tx, proof, id, now)
+	}
+	return nil
+}
+
+// FirstSystemRole ends what others set up to sign in as an account that
+// gets its first system role, in the transaction that gives it (decisions
+// P151e, P151f): its browser and app sign-ins, its open password links,
+// app invitations and address changes waiting for their link end, and an
+// address its holder did not confirm through the mailed link counts as
+// unconfirmed. The password, the second factor, passkeys and a provider's
+// link carry over: whoever gives the role sees them first
+// (SignInChanges).
+func FirstSystemRole(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, now time.Time) error {
+	// Its browser and app sign-ins end, also an app's: an app session
+	// reaches what the account may (decision P151f). A sign-in that brings
+	// the role through a group mapping makes its own session afterwards.
+	if err := endAccess(ctx, tx, proof, id); err != nil {
+		return err
+	}
+	for _, stmt := range []string{
+		`DELETE FROM password_links WHERE account_id = ? AND used_at IS NULL`,
+		// An address change waiting for its link is a way in too
+		`DELETE FROM email_confirmations WHERE account_id = ?`,
+	} {
+		if _, err := tx.Exec(ctx, stmt, id); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(ctx, `UPDATE app_invitations SET state = 'withdrawn', ended_at = ? WHERE account_id = ? AND state = 'open'`,
+		store.TimeValue(now), id); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `UPDATE accounts SET email_confirmed = 0 WHERE id = ? AND email_confirmed_by_holder = 0`, id)
 	return err
 }
 
 // endAccess ends the account's sessions, challenges and the impersonations
 // that speak for it.
-func endAccess(ctx context.Context, tx *store.Tx, id int64) error {
-	if _, err := appsession.EndAccount(ctx, tx, id); err != nil {
+func endAccess(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64) error {
+	if err := access.ProvedFor(ctx, tx, proof, id); err != nil {
+		return err
+	}
+	if _, err := appsession.EndAccount(ctx, tx, proof, id); err != nil {
 		return err
 	}
 	for _, stmt := range []string{
@@ -151,7 +222,9 @@ func endAccess(ctx context.Context, tx *store.Tx, id int64) error {
 
 // EndAccess ends every session and challenge of the account, for a
 // password change by someone else and for "sign out everywhere".
-func EndAccess(ctx context.Context, tx *store.Tx, id int64) error { return endAccess(ctx, tx, id) }
+func EndAccess(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64) error {
+	return endAccess(ctx, tx, proof, id)
+}
 
 // Ended counts what EndCredentials ended.
 type Ended struct {
@@ -206,8 +279,11 @@ func PhoneNames(phones []Phone) string {
 // working: a phone on a desk is a thing, not the person's credential, and
 // a new password would take its line down. Ended.Phones names them, so an
 // admin can set them up again.
-func EndCredentials(ctx context.Context, tx *store.Tx, id int64, now time.Time) (Ended, error) {
+func EndCredentials(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, now time.Time) (Ended, error) {
 	var e Ended
+	if err := access.ProvedFor(ctx, tx, proof, id); err != nil {
+		return e, err
+	}
 	count := func(query string) (int64, error) {
 		res, err := tx.Exec(ctx, query, id)
 		if err != nil {
@@ -217,13 +293,13 @@ func EndCredentials(ctx context.Context, tx *store.Tx, id int64, now time.Time) 
 		return n, nil
 	}
 	var err error
-	if e.AppSessions, err = appsession.EndAccount(ctx, tx, id); err != nil {
+	if e.AppSessions, err = appsession.EndAccount(ctx, tx, proof, id); err != nil {
 		return e, err
 	}
 	if e.Sessions, err = count(`DELETE FROM sessions WHERE account_id = ?`); err != nil {
 		return e, err
 	}
-	if err := endAccess(ctx, tx, id); err != nil {
+	if err := endAccess(ctx, tx, proof, id); err != nil {
 		return e, err
 	}
 	res, err := tx.Exec(ctx, `UPDATE api_tokens SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL`, store.TimeValue(now), id)
@@ -305,4 +381,30 @@ func endExtensionSecrets(ctx context.Context, tx *store.Tx, id int64, e *Ended) 
 		e.Phones = append(e.Phones, p)
 	}
 	return rows.Err()
+}
+
+// lockHeldRoles locks the roles the account holds in its departments.
+func lockHeldRoles(ctx context.Context, tx *store.Tx, id int64) error {
+	rows, err := tx.Query(ctx, `SELECT DISTINCT role FROM memberships WHERE account_id = ? ORDER BY role`, id)
+	if err != nil {
+		return err
+	}
+	var roles []string
+	for rows.Next() {
+		var role string
+		if err := rows.Scan(&role); err != nil {
+			rows.Close()
+			return err
+		}
+		roles = append(roles, role)
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	for _, role := range roles {
+		if err := access.LockRole(ctx, tx, role); err != nil {
+			return err
+		}
+	}
+	return nil
 }

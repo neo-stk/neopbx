@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"html"
 	"io"
 	"log/slog"
@@ -714,7 +715,7 @@ func TestAppAssociationsShareSettingsUntilAChange(t *testing.T) {
 		if !strings.Contains(apple(), "AB12CD34EF.org.neopbx.app") {
 			t.Error("the Apple association missed the saved change")
 		}
-		if err := db.SetConfig(t.Context(), "apps.associations", `{"ios_team_id":"CD34EF56GH"}`); err != nil {
+		if err := store.PutConfigProved(t.Context(), db, signinproof.ForTest(), "apps.associations", `{"ios_team_id":"CD34EF56GH"}`, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 		server.clock.Add(4 * time.Second)

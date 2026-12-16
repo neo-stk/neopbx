@@ -3,6 +3,7 @@ package dbstore
 import (
 	"context"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"strconv"
 	"strings"
 	"sync"
@@ -183,7 +184,7 @@ func TestPhoneMACAndDeviceAreUniqueAndTheDeviceMustExist(t *testing.T) {
 		// A deleted device leaves the phone without a device and department
 		f.tx(func(tx *store.Tx) error {
 			n, _ := strconv.ParseInt(dev1, 10, 64)
-			return f.calls.DeleteDevice(f.ctx, tx, n)
+			return f.calls.DeleteDevice(f.ctx, tx, signinproof.ForTest(), n)
 		})
 		got, err := f.s.Phone(f.ctx, a.ID)
 		if err != nil || got.DeviceID != "" || got.DepartmentID != 0 {

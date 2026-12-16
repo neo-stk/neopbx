@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"image"
 	"image/color"
 	"image/png"
@@ -194,7 +195,7 @@ func seedIdentity(ctx context.Context, s *seeder, tx *store.Tx) (string, error) 
 			return "", err
 		}
 	}
-	id, err := identity.CreateProvider(ctx, tx, p, identity.Checker{MayAssignSystem: true}, s.now)
+	id, err := identity.CreateProvider(ctx, tx, signinproof.Server(signinproof.DevSeed), p, identity.Checker{MayAssignSystem: true}, s.now)
 	if err != nil {
 		return "", err
 	}
@@ -233,7 +234,7 @@ func seedIdentity(ctx context.Context, s *seeder, tx *store.Tx) (string, error) 
 			return "", err
 		}
 	}
-	if _, err := identity.SaveDirectory(ctx, tx, d, identity.Checker{MayAssignSystem: true}, s.now); err != nil {
+	if _, err := identity.SaveDirectory(ctx, tx, signinproof.Server(signinproof.DevSeed), d, identity.Checker{MayAssignSystem: true}, s.now); err != nil {
 		return "", err
 	}
 	if err := auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "devseed.identity_seeded", TargetType: "oidc_provider",

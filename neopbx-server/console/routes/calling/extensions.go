@@ -3,6 +3,8 @@ package calling
 import (
 	"database/sql"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"net/http"
 	"strconv"
 
@@ -34,7 +36,10 @@ func (h *handlers) registerExtensions() {
 	d.Router.Post("/api/devices", h.createDevice, d.RequirePermission("device.edit"), h.a.StepUpForSessions)
 	d.Router.Get("/api/devices/{id}", h.getDevice, d.RequirePermission("device.view"))
 	d.Router.Patch("/api/devices/{id}", h.updateDevice, d.RequirePermission("device.edit"))
-	d.Router.Delete("/api/devices/{id}", h.deleteDevice, d.RequirePermission("device.edit"))
+	// A device of the phone app ends the app's sign-in: for an account with
+	// a system role a sign-in setting (P151d)
+	d.Router.Delete("/api/devices/{id}", h.deleteDevice, d.RequirePermission("device.edit"),
+		signinsettings.ChangesPart(d, h.a, signinsettings.AreaRoles))
 	d.Router.Post("/api/devices/{id}/password", h.regenerateDevicePassword, d.RequirePermission("device.edit"), h.a.StepUpForSessions)
 	d.Router.Post("/api/devices/{id}/password/reveal", h.revealDevicePassword, d.RequirePermission("device.edit"))
 	// What to type into a phone set up by hand, without the password
@@ -605,6 +610,7 @@ func (h *handlers) deleteDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	var proof signinproof.Proof
 	if sid := dev.AppSessionID(); sid != "" {
 		// Removing a device linked to an app session ends that session too,
 		// so require the same account.sessions rank rule unless the caller is
@@ -625,6 +631,19 @@ func (h *handlers) deleteDevice(w http.ResponseWriter, r *http.Request) {
 			}
 			ownDirect := pr != nil && pr.Impersonator == nil && pr.Account.ID == accountID &&
 				(pr.Token == nil || pr.Token.Full || authn.Grants(r).Has("account.sessions"))
+			if ownDirect {
+				if proof, ok = signinsettings.OwnChange(w, r, h.a, true); !ok {
+					return
+				}
+			} else if owner, _, err := authn.GetAccount(ctx, h.d.Store, accountID); err != nil {
+				routeutil.Internal(w, r, "read account", err)
+				return
+			} else if owner.SystemRole != "" {
+				if !signinsettings.ChangeRoles(w, r) {
+					return
+				}
+				proof = signinsettings.ProofOf(r)
+			}
 			if !ownDirect {
 				target, err := access.Load(ctx, h.d.Store, accountID)
 				if err != nil {
@@ -639,7 +658,7 @@ func (h *handlers) deleteDevice(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !h.write(w, r, "delete", func(tx *store.Tx) error {
-		if err := h.s.DeleteDevice(ctx, tx, dev.ID); err != nil {
+		if err := h.s.DeleteDevice(ctx, tx, proof, dev.ID); err != nil {
 			return err
 		}
 		if sid := dev.AppSessionID(); sid != "" {

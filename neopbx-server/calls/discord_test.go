@@ -5,6 +5,7 @@ package calls_test
 import (
 	"context"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"io"
 	"log/slog"
 	"os"
@@ -89,11 +90,11 @@ func newDiscordWorld(t *testing.T) *discordWorld {
 		for _, x := range []struct{ user, number, name, dev string }{{"alice", "201", "Alice Example", "a"}, {"bob", "202", "Bob Example", "b"}, {"", "203", "Carol Door", "c"}} {
 			ext := calling.Extension{Number: x.number, DepartmentID: main, Name: x.name, Enabled: true}
 			if x.user != "" {
-				acc, err := authn.CreateAccount(ctx, tx, authn.NewAccount{Username: x.user}, time.Now())
+				acc, err := authn.CreateAccount(ctx, tx, signinproof.ForTest(), authn.NewAccount{Username: x.user}, time.Now())
 				if err != nil {
 					return err
 				}
-				if err := access.SetMembership(ctx, tx, acc, main, "user"); err != nil {
+				if err := access.SetMembership(ctx, tx, signinproof.ForTest(), acc, main, "user"); err != nil {
 					return err
 				}
 				ext.AccountID = &acc

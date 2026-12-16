@@ -2,6 +2,7 @@ package signin
 
 import (
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/http"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -87,7 +88,7 @@ func (h *handlers) confirm(w http.ResponseWriter, r *http.Request) {
 				auditlog.Entry{Action: "profile.email_confirmation_refused", TargetType: "account", TargetID: routeutil.IDText(a.ID),
 					Details: map[string]any{"email": c.Email, "reason": "email_confirmed_elsewhere"}})
 		}
-		if err := authn.SetEmail(ctx, tx, a.ID, c.Email, true, now); err != nil {
+		if err := authn.SetEmail(ctx, tx, signinproof.Server(signinproof.EmailConfirmation), a.ID, c.Email, true, now); err != nil {
 			return err
 		}
 		if a.Email != "" && a.Email != c.Email {

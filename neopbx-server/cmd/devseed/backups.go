@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"io"
 	"os"
 	"path/filepath"
@@ -40,6 +41,9 @@ func seedBackupSettings(ctx context.Context, s *seeder, tx *store.Tx) (string, e
 		return "", err
 	}
 	now := store.TimeValue(s.now)
+	if err := signinproof.Require(signinproof.Server(signinproof.DevSeed)); err != nil {
+		return "", err
+	}
 	id, err := tx.Insert(ctx, `INSERT INTO backup_targets (name, kind, enabled, settings, secrets, created_at, updated_at)
 		VALUES (?, 'folder', 1, ?, '', ?, ?)`, OffsiteTarget, string(settings), now, now)
 	if err != nil {

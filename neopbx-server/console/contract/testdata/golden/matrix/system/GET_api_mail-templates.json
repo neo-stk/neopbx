@@ -99,7 +99,7 @@
       "items": [
        {
         "changed": 0,
-        "keys": 19,
+        "keys": 23,
         "name": "common",
         "subject": ""
        },
@@ -207,6 +207,12 @@
        },
        {
         "changed": 0,
+        "keys": 3,
+        "name": "role_by_mapping",
+        "subject": "A group mapping gave an account a system role"
+       },
+       {
+        "changed": 0,
         "keys": 4,
         "name": "second_factor_added",
         "subject": "A second factor was added to your account"
@@ -231,7 +237,7 @@
        },
        {
         "changed": 0,
-        "keys": 12,
+        "keys": 13,
         "name": "settings_by_token",
         "subject": "An API token changed where sign-ins go"
        },
@@ -274,7 +280,7 @@
       ],
       "limit": 100,
       "offset": 0,
-      "total": 29
+      "total": 30
      },
      "success": true
     }

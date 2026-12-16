@@ -3,6 +3,7 @@ package schedules_test
 import (
 	"context"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -37,7 +38,7 @@ func TestFeatureCodesSwitchOfficeHoursForThoseWhoMay(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := access.SetMembership(ctx, tx, acc, dept, role); err != nil {
+		if err := access.SetMembership(ctx, tx, signinproof.ForTest(), acc, dept, role); err != nil {
 			t.Fatal(err)
 		}
 		ext, err := calls.CreateExtension(ctx, tx, calling.Extension{Number: number, DepartmentID: dept, AccountID: &acc, Name: username, Enabled: true})
@@ -150,7 +151,7 @@ func TestAnOfficeHoursCodeReachedByAHandOverChangesNothing(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := access.SetMembership(ctx, tx, acc, dept, role); err != nil {
+		if err := access.SetMembership(ctx, tx, signinproof.ForTest(), acc, dept, role); err != nil {
 			t.Fatal(err)
 		}
 		ext, err := calls.CreateExtension(ctx, tx, calling.Extension{Number: number, DepartmentID: dept, AccountID: &acc, Name: username, Enabled: true})

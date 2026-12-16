@@ -1210,6 +1210,24 @@
         "via": "session"
        },
        {
+        "action": "profile.email_confirmation_sent",
+        "actor_id": "<id>",
+        "actor_name": "e2e_system_admin",
+        "at": "<time>",
+        "department_id": null,
+        "details": {
+         "email": "jonas.weber@fernhill.example",
+         "mailed": true
+        },
+        "id": "<id>",
+        "impersonator_id": null,
+        "impersonator_name": "",
+        "ip": "<client-ip>",
+        "target_id": "<id>",
+        "target_type": "account",
+        "via": "session"
+       },
+       {
         "action": "profile.email_change_cancelled",
         "actor_id": "<id>",
         "actor_name": "e2e_system_admin",
@@ -1950,30 +1968,11 @@
         "target_id": "<id>",
         "target_type": "phonebook",
         "via": "session"
-       },
-       {
-        "action": "call.exported",
-        "actor_id": "<id>",
-        "actor_name": "e2e_receptionist",
-        "at": "<time>",
-        "department_id": null,
-        "details": {
-         "filters": {},
-         "matching": 127,
-         "rows": 127
-        },
-        "id": "<id>",
-        "impersonator_id": null,
-        "impersonator_name": "",
-        "ip": "<client-ip>",
-        "target_id": "",
-        "target_type": "call",
-        "via": "session"
        }
       ],
       "limit": 50,
       "offset": 0,
-      "total": 120
+      "total": 121
      },
      "success": true
     }

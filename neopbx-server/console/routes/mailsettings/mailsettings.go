@@ -187,7 +187,7 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := h.d.Mail.Save(ctx, tx, set); err != nil {
+		if err := h.d.Mail.Save(ctx, tx, signinsettings.ProofOf(r), set); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "settings.mail_changed", TargetType: "settings", TargetID: "mail",

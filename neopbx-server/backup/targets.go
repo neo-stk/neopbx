@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"strings"
 	"time"
 
@@ -164,7 +165,13 @@ func (s *Service) CreateTarget(ctx context.Context, name string, enabled bool, s
 // port and user, for S3 the same endpoint and access key. Otherwise the
 // secret has to be given again, so nobody can send a stored password to
 // a server of their own.
-func (s *Service) UpdateTarget(ctx context.Context, id int64, name string, enabled bool, st target.Settings) (TargetRow, error) {
+//
+// The target a standby with automatic take-over restores from is a sign-in
+// setting (decisions P151a, P151d): its change needs proof.
+func (s *Service) UpdateTarget(ctx context.Context, proof signinproof.Proof, id int64, name string, enabled bool, st target.Settings) (TargetRow, error) {
+	if err := s.provedForStandby(ctx, proof, id); err != nil {
+		return TargetRow{}, err
+	}
 	have, err := s.Target(ctx, id)
 	if err != nil {
 		return TargetRow{}, err
@@ -224,8 +231,12 @@ func samePlace(have, next target.Settings) bool {
 }
 
 // DeleteTarget removes a target; the files on it stay. A target the
-// schedule copies to is refused.
-func (s *Service) DeleteTarget(ctx context.Context, id int64) error {
+// schedule copies to is refused. The standby's target needs proof, as in
+// UpdateTarget.
+func (s *Service) DeleteTarget(ctx context.Context, proof signinproof.Proof, id int64) error {
+	if err := s.provedForStandby(ctx, proof, id); err != nil {
+		return err
+	}
 	if _, err := s.Target(ctx, id); err != nil {
 		return err
 	}
@@ -289,4 +300,40 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return s[:n]
+}
+
+// StandbySettingsKey is the server_config row of the standby server's
+// settings, failover.SettingsKey; a test of package failover holds the two
+// together.
+const StandbySettingsKey = "failover.settings"
+
+// StandbyTarget reports whether this server is a standby with automatic
+// take-over that restores from the target. A row that cannot be read counts
+// as yes: the stricter answer.
+func StandbyTarget(ctx context.Context, q store.Querier, id int64) bool {
+	var raw string
+	err := q.QueryRow(ctx, `SELECT value FROM server_config WHERE key = ?`, StandbySettingsKey).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false
+	}
+	if err != nil {
+		return true
+	}
+	var set struct {
+		Role         string `json:"role"`
+		AutoTakeOver bool   `json:"auto_take_over"`
+		TargetID     int64  `json:"target_id,string"`
+	}
+	if json.Unmarshal([]byte(raw), &set) != nil {
+		return true
+	}
+	return set.Role == "standby" && set.AutoTakeOver && set.TargetID == id
+}
+
+// provedForStandby refuses a change of the standby's target without proof.
+func (s *Service) provedForStandby(ctx context.Context, proof signinproof.Proof, id int64) error {
+	if StandbyTarget(ctx, s.env.Store, id) {
+		return signinproof.Require(proof)
+	}
+	return nil
 }

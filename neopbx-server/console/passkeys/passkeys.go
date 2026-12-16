@@ -31,6 +31,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -185,7 +187,13 @@ func Rename(ctx context.Context, q store.Querier, accountID, id int64, name stri
 }
 
 // Remove deletes a passkey of the account and returns it as it was.
-func Remove(ctx context.Context, q store.Querier, accountID, id int64) (*Passkey, error) {
+//
+// The passkeys of an account with a system role need proof to change
+// (decision P151d).
+func Remove(ctx context.Context, q store.Querier, proof signinproof.Proof, accountID, id int64) (*Passkey, error) {
+	if err := access.ProvedForOwnSignIn(ctx, q, proof, accountID); err != nil {
+		return nil, err
+	}
 	p, err := Get(ctx, q, accountID, id)
 	if err != nil {
 		return nil, err
@@ -202,7 +210,10 @@ func Remove(ctx context.Context, q store.Querier, accountID, id int64) (*Passkey
 
 // RemoveAll deletes every passkey of the account and returns how many
 // there were. An admin's removal of the account's second factor calls it.
-func RemoveAll(ctx context.Context, q store.Querier, accountID int64) (int, error) {
+func RemoveAll(ctx context.Context, q store.Querier, proof signinproof.Proof, accountID int64) (int, error) {
+	if err := access.ProvedForOwnSignIn(ctx, q, proof, accountID); err != nil {
+		return 0, err
+	}
 	res, err := q.Exec(ctx, `DELETE FROM passkeys WHERE account_id = ?`, accountID)
 	if err != nil {
 		return 0, fmt.Errorf("passkeys: remove all: %w", err)
@@ -270,7 +281,10 @@ type NewPasskey struct {
 
 // Add stores a new credential on q, usually the transaction that also
 // turns the second factor on and writes the audit entry.
-func Add(ctx context.Context, q store.Querier, n NewPasskey, now time.Time) (*Passkey, error) {
+func Add(ctx context.Context, q store.Querier, proof signinproof.Proof, n NewPasskey, now time.Time) (*Passkey, error) {
+	if err := access.ProvedForOwnSignIn(ctx, q, proof, n.AccountID); err != nil {
+		return nil, err
+	}
 	if n.credential == nil {
 		return nil, errors.New("passkeys: no credential")
 	}

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"slices"
 	"time"
 
@@ -86,7 +87,10 @@ func dnTaken(ctx context.Context, q store.Querier, account int64, dn string) (bo
 }
 
 // setDNKey stores the key of the account's DN.
-func setDNKey(ctx context.Context, tx *store.Tx, account int64, dn string) error {
+func setDNKey(ctx context.Context, tx *store.Tx, proof signinproof.Proof, account int64, dn string) error {
+	if err := authn.ProvedFor(ctx, tx, proof, account); err != nil {
+		return err
+	}
 	_, err := tx.Exec(ctx, `UPDATE accounts SET directory_dn_key = ? WHERE id = ?`, ldap.DNKey(dn), account)
 	return err
 }
@@ -150,7 +154,7 @@ func FillDNKeys(ctx context.Context, db *store.DB, now time.Time, at EntryAt) er
 			continue
 		}
 		if len(list) == 1 {
-			if err := db.InTx(ctx, func(tx *store.Tx) error { return setDNKey(ctx, tx, list[0].id, list[0].dn) }); err != nil {
+			if err := db.InTx(ctx, func(tx *store.Tx) error { return setDNKey(ctx, tx, directoryProof, list[0].id, list[0].dn) }); err != nil {
 				return err
 			}
 			continue
@@ -171,13 +175,13 @@ func FillDNKeys(ctx context.Context, db *store.DB, now time.Time, at EntryAt) er
 			for i, c := range list {
 				if i == keeper {
 					if !c.keyed {
-						if err := setDNKey(ctx, tx, c.id, c.dn); err != nil {
+						if err := setDNKey(ctx, tx, directoryProof, c.id, c.dn); err != nil {
 							return err
 						}
 					}
 					continue
 				}
-				if err := release(ctx, tx, c.id, c.name, c.dn, ReleasedSharedDN, auditlog.Actor{Via: auditlog.ViaSystem}, now); err != nil {
+				if err := release(ctx, tx, directoryProof, c.id, c.name, c.dn, ReleasedSharedDN, auditlog.Actor{Via: auditlog.ViaSystem}, now); err != nil {
 					return err
 				}
 			}
@@ -222,7 +226,9 @@ func owner(list []claimant, name, id string) int {
 // account: its DN and id are cleared, so the person whose entry is at
 // that DN now (one whose entry moved there) signs in and takes it. The
 // account stays disabled and needs BindEntry before it signs in again.
-func ReleaseEntry(ctx context.Context, db *store.DB, username string, actor auditlog.Actor, now time.Time) (Released, error) {
+//
+// For an account with a system role it needs proof (decision P151d).
+func ReleaseEntry(ctx context.Context, db *store.DB, proof signinproof.Proof, username string, actor auditlog.Actor, now time.Time) (Released, error) {
 	var out Released
 	err := db.InTx(ctx, func(tx *store.Tx) error {
 		a, found, err := authn.FindAccount(ctx, tx, username)
@@ -239,14 +245,17 @@ func ReleaseEntry(ctx context.Context, db *store.DB, username string, actor audi
 			return ErrNotDisabled
 		}
 		out = Released{Username: a.Username, DN: a.ExternalID, Reason: ReleasedByAdmin, At: httpx.TimeOf(now)}
-		return release(ctx, tx, a.ID, a.Username, a.ExternalID, ReleasedByAdmin, actor, now)
+		return release(ctx, tx, proof, a.ID, a.Username, a.ExternalID, ReleasedByAdmin, actor, now)
 	})
 	return out, err
 }
 
 // release clears an account's DN, key and id, writes the audit entry and
 // puts the account on the directory settings page's list.
-func release(ctx context.Context, tx *store.Tx, account int64, username, dn, reason string, actor auditlog.Actor, now time.Time) error {
+func release(ctx context.Context, tx *store.Tx, proof signinproof.Proof, account int64, username, dn, reason string, actor auditlog.Actor, now time.Time) error {
+	if err := authn.ProvedFor(ctx, tx, proof, account); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `UPDATE accounts SET external_id = '', directory_dn_key = '', directory_entry_id = '', updated_at = ?
 		WHERE id = ?`, store.TimeValue(now), account); err != nil {
 		return err

@@ -64,7 +64,10 @@ func TestPasswordLinkFollowsTheMakersReach(t *testing.T) {
 		owner.do("PUT", "/api/users/"+nora+"/system-role", map[string]any{"role": "system_admin"}).want(t, 200, "promote")
 		dead(token, "a link for an account above its maker")
 		owner.do("PUT", "/api/users/"+nora+"/system-role", map[string]any{"role": ""}).want(t, 200, "demote")
-		works(token, "back in the manager's reach")
+		// The promotion ended the link for good (P151e): a new one from here
+		dead(token, "a link the promotion ended, also once the role is gone")
+		token = link(mia, nora)
+		works(token, "a new link back in the manager's reach")
 
 		// The account gets the maker's rank in the department
 		owner.do("PUT", "/api/departments/"+sales+"/members/"+nora, map[string]any{"role": "manager"}).want(t, 200, "same rank")

@@ -12,6 +12,7 @@ package certificates
 import (
 	"context"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/http"
 	"net/mail"
 	"path/filepath"
@@ -230,8 +231,13 @@ func (h *handlers) settings(w http.ResponseWriter, r *http.Request) {
 	// The console address follows the host name when it has none of its
 	// own, and with it every sign-in and reset link: a sign-in setting
 	// (P151, signinsettings)
-	if v, ok := save["server.public_host"]; ok && v != h.d.Certs.Status().PublicHost && !signinsettings.Change(w, r) {
-		return
+	if v, ok := save["server.public_host"]; ok {
+		if v == h.d.Certs.Status().PublicHost {
+			// Unchanged: nothing to write, so no sign-in setting changes
+			delete(save, "server.public_host")
+		} else if !signinsettings.Change(w, r) {
+			return
+		}
 	}
 	if _, ok := save["server.public_host"]; ok {
 		agree, err := routeutil.ConsoleAddressAgrees(ctx, h.d, map[string]string{"server.public_host": save["server.public_host"]})
@@ -247,7 +253,7 @@ func (h *handlers) settings(w http.ResponseWriter, r *http.Request) {
 	changed := make([]string, 0, len(save))
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		for k, v := range save {
-			if err := setConfig(ctx, tx, k, v); err != nil {
+			if err := setConfig(ctx, tx, signinsettings.ProofOf(r), k, v); err != nil {
 				return err
 			}
 			changed = append(changed, k)
@@ -275,11 +281,13 @@ func (h *handlers) applied(ctx context.Context) {
 	}
 }
 
-func setConfig(ctx context.Context, tx *store.Tx, key, value string) error {
+// setConfig saves a setting or removes it for an empty value; the host
+// name needs the proof of the sign-in settings check.
+func setConfig(ctx context.Context, tx *store.Tx, proof signinproof.Proof, key, value string) error {
 	if value == "" {
-		return store.DropConfig(ctx, tx, key)
+		return store.DropConfigProved(ctx, tx, proof, key)
 	}
-	err := store.PutConfig(ctx, tx, key, value, time.Now())
+	err := store.PutConfigProved(ctx, tx, proof, key, value, time.Now())
 	return err
 }
 
@@ -318,7 +326,7 @@ func (h *handlers) source(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := setConfig(ctx, tx, "certs.source", string(src)); err != nil {
+		if err := setConfig(ctx, tx, signinproof.Proof{}, "certs.source", string(src)); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "certificate.source_changed", TargetType: "certificate",
@@ -364,7 +372,7 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request) {
 	use := in.Use == nil || *in.Use
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if use {
-			if err := setConfig(ctx, tx, "certs.source", string(certs.SourceUploaded)); err != nil {
+			if err := setConfig(ctx, tx, signinproof.Proof{}, "certs.source", string(certs.SourceUploaded)); err != nil {
 				return err
 			}
 		}

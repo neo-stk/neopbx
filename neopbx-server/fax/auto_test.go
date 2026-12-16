@@ -2,6 +2,7 @@ package fax
 
 import (
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"os"
 	"strings"
 	"testing"
@@ -309,7 +310,7 @@ func TestAPersonsBoxBelongsToThePerson(t *testing.T) {
 		}
 
 		// The account goes, and the box with its faxes.
-		f.tx(func(tx *store.Tx) error { return lifecycle.Delete(f.ctx, tx, jana) })
+		f.tx(func(tx *store.Tx) error { return lifecycle.Delete(f.ctx, tx, signinproof.ForTest(), jana) })
 		if n := f.count(`SELECT COUNT(*) FROM fax_boxes WHERE id = ?`, janas.ID); n != 0 {
 			t.Error("the box of a deleted account stayed")
 		}
@@ -381,7 +382,7 @@ func TestANumberFollowsThePersonItLeadsTo(t *testing.T) {
 		}
 
 		// Kim is deleted: the number takes faxes into the department's box.
-		f.tx(func(tx *store.Tx) error { return lifecycle.Delete(f.ctx, tx, kim) })
+		f.tx(func(tx *store.Tx) error { return lifecycle.Delete(f.ctx, tx, signinproof.ForTest(), kim) })
 		dept, err := departmentBox(f.ctx, db, f.main)
 		if err != nil {
 			t.Fatal(err)

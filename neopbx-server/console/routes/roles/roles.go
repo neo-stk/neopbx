@@ -258,7 +258,7 @@ func (h *handlers) setPermissions(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := access.SetRolePermissions(ctx, tx, info, in.Permissions); err != nil {
+		if err := access.SetRolePermissions(ctx, tx, signinsettings.ProofOf(r), info, in.Permissions); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "role.permissions_changed", TargetType: "role", TargetID: info.Key,
@@ -328,7 +328,7 @@ func (h *handlers) setPanelAccess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := access.SetPanelRows(ctx, tx, access.RoleSubject(info.Key), in.Sections); err != nil {
+		if err := access.SetPanelRows(ctx, tx, signinsettings.ProofOf(r), access.RoleSubject(info.Key), in.Sections); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "role.panel_access_changed", TargetType: "role", TargetID: info.Key,

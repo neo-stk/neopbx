@@ -52,16 +52,17 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Post("/api/users/{id}/disable", h.disable, d.RequirePermission("account.edit"), roles)
 	d.Router.Post("/api/users/{id}/enable", h.enable, d.RequirePermission("account.edit"), roles)
 	d.Router.Put("/api/users/{id}/system-role", h.systemRole, d.RequirePermission("role.assign"), roles)
+	d.Router.Get("/api/users/{id}/sign-in-changes", h.signInChanges, d.RequirePermission("role.assign"))
 	d.Router.Post("/api/users/{id}/password-link", h.passwordLink, d.RequirePermission("account.edit"), a.StepUpForSessions, roles)
-	d.Router.Delete("/api/users/{id}/second-factor", h.removeFactor, d.RequirePermission("account.edit"), a.RequireStepUp)
-	d.Router.Post("/api/users/{id}/directory-entry/release", h.releaseEntry, d.RequirePermission("account.edit"), a.RequireStepUp)
+	d.Router.Delete("/api/users/{id}/second-factor", h.removeFactor, d.RequirePermission("account.edit"), a.RequireStepUp, roles)
+	d.Router.Post("/api/users/{id}/directory-entry/release", h.releaseEntry, d.RequirePermission("account.edit"), a.RequireStepUp, roles)
 	d.Router.Put("/api/users/{id}/avatar", h.setPicture, d.RequirePermission("account.edit"),
 		kit.TakesUpload("*/*"))
 	d.Router.Delete("/api/users/{id}/avatar", h.removePicture, d.RequirePermission("account.edit"))
 	d.Router.Get("/api/sessions", h.allSessions, d.RequirePermission("account.sessions"))
 	d.Router.Get("/api/users/{id}/sessions", h.sessions, d.RequirePermission("account.sessions"))
-	d.Router.Delete("/api/users/{id}/sessions", h.endSessions, d.RequirePermission("account.sessions"))
-	d.Router.Delete("/api/users/{id}/sessions/{session_id}", h.endSession, d.RequirePermission("account.sessions"))
+	d.Router.Delete("/api/users/{id}/sessions", h.endSessions, d.RequirePermission("account.sessions"), roles)
+	d.Router.Delete("/api/users/{id}/sessions/{session_id}", h.endSession, d.RequirePermission("account.sessions"), roles)
 	d.Router.Get("/api/users/{id}/panel-access", h.panelAccess, d.RequirePermission("role.view"))
 	d.Router.Put("/api/users/{id}/panel-access", h.setPanelAccess, d.RequirePermission("role.edit"), roles)
 	h.registerInvitations(d, a)
@@ -334,19 +335,19 @@ func (h *handlers) insertAccount(r *http.Request, tx *store.Tx, n newAccount, se
 	if err != nil {
 		return 0, nil, err
 	}
-	id, err := authn.CreateAccount(ctx, tx, authn.NewAccount{Username: in.Username, PasswordHash: n.hash, EmailConfirmed: !elsewhere,
+	id, err := authn.CreateAccount(ctx, tx, signinsettings.ProofOf(r), authn.NewAccount{Username: in.Username, PasswordHash: n.hash, EmailConfirmed: !elsewhere,
 		Profile: authn.Profile{
 			Email: strings.TrimSpace(in.Email), FirstName: in.FirstName, LastName: in.LastName, Language: in.Language, TimeZone: in.TimeZone,
 		}}, now)
 	if err != nil {
 		return 0, nil, err
 	}
-	if err := access.SetMembership(ctx, tx, id, n.dept, n.role); err != nil {
+	if err := access.SetMembership(ctx, tx, signinsettings.ProofOf(r), id, n.dept, n.role); err != nil {
 		return 0, nil, err
 	}
 	var link *linkAnswer
 	if n.hash == "" {
-		token, end, err := passwordlinks.Create(ctx, tx, id, authn.Grants(r).AccountID, passwordlinks.MadeWithCreate, now)
+		token, end, err := passwordlinks.Create(ctx, tx, signinsettings.ProofOf(r), id, authn.Grants(r).AccountID, passwordlinks.MadeWithCreate, now)
 		if err != nil {
 			return 0, nil, err
 		}
@@ -363,7 +364,8 @@ func (h *handlers) insertAccount(r *http.Request, tx *store.Tx, n newAccount, se
 		}
 	}
 	err = auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "account.created", TargetType: "account",
-		TargetID: routeutil.IDText(id), DepartmentID: n.dept, Details: map[string]any{"username": authn.NormalizeUsername(in.Username), "role": n.role}})
+		TargetID: routeutil.IDText(id), DepartmentID: n.dept, Details: map[string]any{"username": authn.NormalizeUsername(in.Username), "role": n.role,
+			"maker_set_sign_in": n.hash != ""}})
 	return id, link, err
 }
 
@@ -478,8 +480,21 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if confirmed && p.Email == "" {
 		confirmed = false
 	}
+	if a.SystemRole != "" && p.Email != a.Email {
+		// A new address of an account with a system role waits for its
+		// holder's confirmation (P151f)
+		confirmed = false
+	}
 	// A password reset goes to this address: for an account with a system
 	// role it is a sign-in setting (P151d)
+	// Its holder confirms the address of an account with a system role
+	// from their own account page; nobody else does, a new address
+	// included (P151f). Refused before the declaration, which tells the
+	// owners of a change
+	if a.SystemRole != "" && in.EmailConfirmed != nil && *in.EmailConfirmed && (p.Email != a.Email || !a.EmailConfirmed) {
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.email_confirmed_by_holder_only", "email_confirmed_by_holder_only")
+		return
+	}
 	if a.SystemRole != "" && (p.Email != a.Email || confirmed != a.EmailConfirmed) && !signinsettings.ChangeRoles(w, r) {
 		return
 	}
@@ -500,7 +515,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		}
 		details := map[string]any{}
 		if p.Email != a.Email || confirmed != a.EmailConfirmed {
-			if err := authn.SetEmail(ctx, tx, a.ID, p.Email, confirmed, h.a.Now()); err != nil {
+			if err := authn.SetEmail(ctx, tx, signinsettings.ProofOf(r), a.ID, p.Email, confirmed, h.a.Now()); err != nil {
 				return err
 			}
 			details["email_changed"] = p.Email != a.Email
@@ -550,7 +565,7 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 			TargetID: routeutil.IDText(a.ID), Details: map[string]any{"username": a.Username}}); err != nil {
 			return err
 		}
-		return lifecycle.Delete(ctx, tx, a.ID)
+		return lifecycle.Delete(ctx, tx, signinsettings.ProofOf(r), a.ID)
 	})
 	if err != nil {
 		if signin.AccountError(w, r, err) {
@@ -572,7 +587,7 @@ func (h *handlers) disable(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := lifecycle.Disable(ctx, tx, a.ID, h.a.Now()); err != nil {
+		if err := lifecycle.Disable(ctx, tx, signinsettings.ProofOf(r), a.ID, h.a.Now()); err != nil {
 			return err
 		}
 		return auditAccount(r, tx, a.ID, auditlog.Entry{Action: "account.disabled", TargetType: "account", TargetID: routeutil.IDText(a.ID)})
@@ -597,7 +612,7 @@ func (h *handlers) enable(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := lifecycle.Enable(ctx, tx, a.ID, h.a.Now()); err != nil {
+		if err := lifecycle.Enable(ctx, tx, signinsettings.ProofOf(r), a.ID, h.a.Now()); err != nil {
 			return err
 		}
 		return auditAccount(r, tx, a.ID, auditlog.Entry{Action: "account.enabled", TargetType: "account", TargetID: routeutil.IDText(a.ID)})
@@ -624,7 +639,11 @@ func (h *handlers) releaseEntry(w http.ResponseWriter, r *http.Request) {
 		routeutil.Forbidden(w, r)
 		return
 	}
-	_, err := identity.ReleaseEntry(r.Context(), h.d.Store, a.Username, authn.Actor(r), h.a.Now())
+	// How one signs in as an account with a system role (P151d)
+	if a.SystemRole != "" && !signinsettings.ChangeRoles(w, r) {
+		return
+	}
+	_, err := identity.ReleaseEntry(r.Context(), h.d.Store, signinsettings.ProofOf(r), a.Username, authn.Actor(r), h.a.Now())
 	switch {
 	case errors.Is(err, identity.ErrNotDirectoryAccount):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.not_directory_account", "not_directory_account")
@@ -669,11 +688,17 @@ func (h *handlers) systemRole(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if in.Role != a.SystemRole && !signinsettings.ChangeRoles(w, r) {
+	if in.Role == a.SystemRole {
+		// Nothing to change: the account as it is
+		h.answer(w, r, a.ID)
+		return
+	}
+	signinsettings.About(r, a.ID)
+	if !signinsettings.ChangeRoles(w, r) {
 		return
 	}
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := lifecycle.SetSystemRole(ctx, tx, a.ID, in.Role, h.a.Now()); err != nil {
+		if err := lifecycle.SetSystemRole(ctx, tx, signinsettings.ProofOf(r), a.ID, in.Role, h.a.Now()); err != nil {
 			return err
 		}
 		return auditAccount(r, tx, a.ID, auditlog.Entry{Action: "account.system_role_changed", TargetType: "account",
@@ -686,7 +711,50 @@ func (h *handlers) systemRole(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "system role", err)
 		return
 	}
+	// A first system role ended the account's app sign-ins: Asterisk lets
+	// their calling devices go
+	if a.SystemRole == "" && in.Role != "" && h.d.Calling != nil {
+		h.d.Calling.Changed()
+	}
 	h.answer(w, r, a.ID)
+}
+
+// signInChanges answers GET /api/users/{id}/sign-in-changes: the account's
+// address and sign-in source and what other parties did to how one signs
+// in as it since it was made, which whoever gives it a system role sees
+// first (decisions P151e, P151f). Only whoever may give a system role
+// reads it.
+func (h *handlers) signInChanges(w http.ResponseWriter, r *http.Request) {
+	a, ok := h.target(w, r, "account.view")
+	if !ok {
+		return
+	}
+	if !authn.Grants(r).CanAssignSystemRole() {
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.only_owner_assigns", "permission_denied")
+		return
+	}
+	changes, err := lifecycle.SignInChanges(r.Context(), h.d.Store, a.ID)
+	if err != nil {
+		routeutil.Internal(w, r, "sign-in changes", err)
+		return
+	}
+	out := signInChangesAnswer{Email: a.Email, EmailConfirmed: a.EmailConfirmed, EmailByHolder: a.EmailByHolder,
+		Source: a.IdentitySource, Changes: changes}
+	if a.IdentitySource == authn.SourceOIDC {
+		out.Provider = lifecycle.ProviderName(r.Context(), h.d.Store, a.IdentityProviderID)
+	}
+	kit.OK(w, r, out)
+}
+
+type signInChangesAnswer struct {
+	Email          string `json:"email"`
+	EmailConfirmed bool   `json:"email_confirmed"`
+	EmailByHolder  bool   `json:"email_confirmed_by_holder"`
+	// Source is where the account signs in: local, ldap or oidc;
+	// Provider the provider's name for oidc
+	Source   string                   `json:"source"`
+	Provider string                   `json:"provider"`
+	Changes  []lifecycle.SignInChange `json:"changes"`
 }
 
 // passwordLink makes a new password link. With send_mail it also goes to
@@ -721,7 +789,7 @@ func (h *handlers) passwordLink(w http.ResponseWriter, r *http.Request) {
 	var out linkAnswer
 	sender := securitymail.New(h.d)
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		token, end, err := passwordlinks.Create(ctx, tx, a.ID, authn.Grants(r).AccountID, passwordlinks.MadeWithEdit, h.a.Now())
+		token, end, err := passwordlinks.Create(ctx, tx, signinsettings.ProofOf(r), a.ID, authn.Grants(r).AccountID, passwordlinks.MadeWithEdit, h.a.Now())
 		if err != nil {
 			return err
 		}
@@ -750,12 +818,20 @@ func (h *handlers) removeFactor(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	sender := securitymail.New(h.d)
+	// How one signs in as an account with a system role (P151d)
+	if a.SystemRole != "" && !signinsettings.ChangeRoles(w, r) {
+		return
+	}
+	proof := signinsettings.ProofOf(r)
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if err := authn.ProvedFor(ctx, tx, proof, a.ID); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `UPDATE accounts SET second_factor = '', totp_secret = '', totp_pending_secret = '', recovery_codes = '', updated_at = ? WHERE id = ?`,
 			store.TimeValue(h.a.Now()), a.ID); err != nil {
 			return err
 		}
-		removed, err := passkeys.RemoveAll(ctx, tx, a.ID)
+		removed, err := passkeys.RemoveAll(ctx, tx, proof, a.ID)
 		if err != nil {
 			return err
 		}
@@ -929,14 +1005,19 @@ func (h *handlers) endSessions(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// The sign-ins of an account with a system role (P151d)
+	if a.SystemRole != "" && !signinsettings.ChangeRoles(w, r) {
+		return
+	}
+	proof := signinsettings.ProofOf(r)
 	ctx := r.Context()
 	var n, endedApps int64
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		var err error
-		if endedApps, err = appsession.EndAccount(ctx, tx, a.ID); err != nil {
+		if endedApps, err = appsession.EndAccount(ctx, tx, proof, a.ID); err != nil {
 			return err
 		}
-		if n, err = h.a.Sessions().DeleteAccount(ctx, tx, a.ID, 0); err != nil {
+		if n, err = h.a.Sessions().DeleteAccount(ctx, tx, proof, a.ID, 0); err != nil {
 			return err
 		}
 		return auditAccount(r, tx, a.ID, auditlog.Entry{Action: "account.sessions_ended", TargetType: "account",
@@ -973,7 +1054,15 @@ func (h *handlers) endSession(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.session_not_found", "session_not_found")
 		return
 	}
+	// The sign-ins of an account with a system role (P151d)
+	if a.SystemRole != "" && !signinsettings.ChangeRoles(w, r) {
+		return
+	}
+	proof := signinsettings.ProofOf(r)
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if err := authn.ProvedFor(ctx, tx, proof, a.ID); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE id = ?`, sid); err != nil {
 			return err
 		}
@@ -1022,7 +1111,7 @@ func (h *handlers) setPanelAccess(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := access.SetPanelRows(ctx, tx, access.AccountSubject(a.ID), in.Sections); err != nil {
+		if err := access.SetPanelRows(ctx, tx, signinsettings.ProofOf(r), access.AccountSubject(a.ID), in.Sections); err != nil {
 			return err
 		}
 		return auditAccount(r, tx, a.ID, auditlog.Entry{Action: "account.panel_access_changed", TargetType: "account",

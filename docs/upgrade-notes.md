@@ -3,6 +3,16 @@
 What an admin has to do, or will notice, after updating to a version. The newest first; the
 release notes of each version repeat its paragraph.
 
+## Owners and system admins confirm their address once
+
+A password reset of an account with a system role goes only to an address its holder confirmed
+through the link mailed to it (decisions P151e, P151f). After the update, owners and system admins
+have to confirm their address once before reset mail reaches them: the account page shows the
+address as not confirmed, with **Send a confirmation link**. Until then a reset asked for at the
+sign-in page sends nothing. Owners still get every notice about changes; those are not reset mails.
+Another owner, or `neopbx-server reset-password` on the server, helps an owner who forgot the
+password meanwhile.
+
 ## API tokens and the settings that decide where a sign-in goes
 
 API tokens no longer change the settings that decide where a sign-in, a password reset or a sign-in

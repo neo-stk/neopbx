@@ -46,6 +46,8 @@ var configWriters = []string{
 	modulePath + "/console/store.PutConfig", modulePath + "/console/store.AddConfig",
 	modulePath + "/console/store.SwapConfig", modulePath + "/console/store.DropConfig",
 	modulePath + "/console/store.DropConfigIf",
+	modulePath + "/console/store.PutConfigProved", modulePath + "/console/store.AddConfigProved",
+	modulePath + "/console/store.SwapConfigProved", modulePath + "/console/store.DropConfigProved",
 	"(*" + modulePath + "/console/store.DB).SetConfig", "(*" + modulePath + "/console/store.DB).DeleteConfig",
 }
 
@@ -208,7 +210,9 @@ func TestEveryRouteThatTouchesASignInSettingDeclaresIt(t *testing.T) {
 		if g.holds(fn, holderWrite) && mappedRoles[fn] == "" {
 			holders[fn] = true
 		}
-		if g.holds(fn, holderSignIn) {
+		// Any write of an account's sign-in, state or role that the
+		// stores take proof for (signin_proof_test.go)
+		if g.holds(fn, holderSignIn) || proofWrite(g.strings[fn]) != "" {
 			signIns[fn] = true
 		}
 		if (direct(fn, holds(signInKeys)) && direct(fn, writesConfig)) || writesTable(fn) {

@@ -3,6 +3,7 @@ package console
 import (
 	"context"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"strings"
 	"testing"
 	"time"
@@ -60,7 +61,7 @@ func directoryAccounts(t *testing.T, db *store.DB, now time.Time, n int, ou func
 	err := db.InTx(context.Background(), func(tx *store.Tx) error {
 		for i := range n {
 			name := fmt.Sprintf("u%04d", i)
-			if _, err := authn.CreateAccount(context.Background(), tx, authn.NewAccount{Username: name, IdentitySource: authn.SourceLDAP,
+			if _, err := authn.CreateAccount(context.Background(), tx, signinproof.ForTest(), authn.NewAccount{Username: name, IdentitySource: authn.SourceLDAP,
 				ExternalID: "uid=" + name + "," + ou(i)}, now); err != nil {
 				return err
 			}
@@ -346,7 +347,7 @@ func entryMadeAgain(t *testing.T, db *store.DB, attr, setting, first, second str
 	// An admin gives it the new entry: the next run enables it, and the
 	// new person signs in
 	sealer, _ := auth.NewSealer("a-test-secret-of-length")
-	rb, err := identity.BindEntry(context.Background(), db, sealer, "lea", "", auditlog.Actor{Via: auditlog.ViaLocal}, s.clock.Now())
+	rb, err := identity.BindEntry(context.Background(), db, signinproof.ForTest(), sealer, "lea", "", auditlog.Actor{Via: auditlog.ViaLocal}, s.clock.Now())
 	if err != nil || rb.Unchanged {
 		t.Fatalf("forget-directory-entry: %+v %v", rb, err)
 	}

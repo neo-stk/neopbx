@@ -2,6 +2,7 @@ package authn
 
 import (
 	"context"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"testing"
 	"time"
 
@@ -24,7 +25,7 @@ func TestAnOpenAppSocketClosesWhenItsProviderAccountTurnsStale(t *testing.T) {
 			return err
 		}
 		var err error
-		if account, err = CreateAccount(ctx, tx, NewAccount{Username: "mira", IdentitySource: SourceOIDC, IdentityProviderID: provider,
+		if account, err = CreateAccount(ctx, tx, signinproof.ForTest(), NewAccount{Username: "mira", IdentitySource: SourceOIDC, IdentityProviderID: provider,
 			ExternalID: "mira-sub"}, now); err != nil {
 			return err
 		}

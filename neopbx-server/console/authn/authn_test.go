@@ -3,6 +3,7 @@ package authn
 import (
 	"context"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"testing"
 	"time"
 
@@ -43,7 +44,7 @@ func TestAnUnknownAccountTakesAsLongAsAWrongPassword(t *testing.T) {
 		t.Fatal(err)
 	}
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
-		_, err := CreateAccount(ctx, tx, NewAccount{Username: "olivia", PasswordHash: hash}, time.Now())
+		_, err := CreateAccount(ctx, tx, signinproof.ForTest(), NewAccount{Username: "olivia", PasswordHash: hash}, time.Now())
 		return err
 	})
 	if err != nil {

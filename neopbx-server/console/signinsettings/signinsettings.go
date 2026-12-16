@@ -26,14 +26,19 @@ import (
 	"net/http"
 	"net/mail"
 	"strings"
+	"sync/atomic"
+	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/securitymail"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -127,6 +132,66 @@ type change struct {
 	h        *declared
 	answered bool
 	tell     bool
+	// about is the account a change of a system role is about, for the
+	// owners' notice (About)
+	about int64
+}
+
+// About names the account the request's change of a system role is about,
+// before ChangeRoles: the owners' notice names its address and what others
+// changed about how one signs in as it during the last 30 days (decision
+// P151e).
+func About(r *http.Request, account int64) {
+	if c, ok := r.Context().Value(changeKey{}).(*change); ok {
+		c.about = account
+	}
+}
+
+// mint makes proofs; only this package holds it (decision P151d)
+var mint = signinproof.Minter()
+
+// lost makes every proof of the check the zero value (LoseProofsForTest)
+var lost atomic.Bool
+
+// LoseProofsForTest makes every proof the check makes the zero value until
+// the test ends: a route then passes its own rules and its writer refuses
+// the write, which a test of the answers to such a refusal walks. It only
+// takes proofs away, and panics outside a test binary.
+func LoseProofsForTest(t interface{ Cleanup(func()) }) {
+	if !testing.Testing() {
+		panic("signinsettings: LoseProofsForTest outside a test")
+	}
+	lost.Store(true)
+	t.Cleanup(func() { lost.Store(false) })
+}
+
+// ProofOf is the proof the stores of sign-in settings take, once the
+// request passed the rules of its declared route: Changes before the
+// handler, Change, ChangeTellingFirst or ChangeRoles in it, SessionOnly
+// after the step-up. Before that, and on a route without the declaration,
+// it is the zero value, which every such store refuses.
+func ProofOf(r *http.Request) signinproof.Proof {
+	c, ok := r.Context().Value(changeKey{}).(*change)
+	if !ok || !c.answered || c.h.kind == KindTests || lost.Load() {
+		return signinproof.Proof{}
+	}
+	return mint(c.h.area, 0)
+}
+
+// Own is the proof a person holds for a change of their own account's
+// sign-in: a browser session or an app sign-in, never an API token and
+// never "sign in as", after a step-up, or once the handler checked the
+// account's current password itself (verified). It is good for that
+// account alone.
+func Own(r *http.Request, a *authn.Service, verified bool) signinproof.Proof {
+	p := authn.From(r)
+	if p == nil || p.Token != nil || p.Impersonator != nil || (p.Session == nil && p.App == nil) {
+		return signinproof.Proof{}
+	}
+	if (!verified && !a.SessionSteppedUp(r)) || lost.Load() {
+		return signinproof.Proof{}
+	}
+	return mint(signinproof.AreaOwnAccount, p.Account.ID)
 }
 
 func (h *declared) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -137,7 +202,11 @@ func (h *declared) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.next.ServeHTTP(w, r)
 		return
 	case KindSessionOnly:
-		h.a.RequireStepUp(h.next).ServeHTTP(w, r)
+		h.a.RequireStepUp(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// Only a browser session after its step-up gets here
+			c.answered = !byToken(r)
+			h.next.ServeHTTP(w, r)
+		})).ServeHTTP(w, r)
 		return
 	}
 	if h.kind == KindChanges && !c.apply(w, r, nil) {
@@ -380,6 +449,14 @@ func notices(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request
 	if set, err := a.Settings(ctx); err == nil {
 		base = set.PublicURL
 	}
+	var about *securitymail.About
+	if c, ok := r.Context().Value(changeKey{}).(*change); ok && c.about != 0 && area == AreaRoles {
+		if acct, found, err := authn.GetAccount(ctx, d.Store, c.about); err == nil && found {
+			if about, err = aboutAccount(ctx, d.Store, acct); err != nil {
+				return nil, err
+			}
+		}
+	}
 	var out []securitymail.Notice
 	for _, id := range owners {
 		if p.Token == nil && id == p.Account.ID {
@@ -390,7 +467,7 @@ func notices(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request
 			continue
 		}
 		n := securitymail.Notice{Kind: securitymail.KindSettingsBySession, Account: owner,
-			By: p.Account.Username, Method: area, BaseURL: base, At: a.Now()}
+			By: p.Account.Username, Method: area, BaseURL: base, At: a.Now(), About: about}
 		if p.Token != nil {
 			n.Kind, n.Name = securitymail.KindSettingsByToken, p.Token.Name
 		}
@@ -420,3 +497,85 @@ func (s *status) Write(b []byte) (int, error) {
 }
 
 func (s *status) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
+// OwnChange is Own for a handler that changes its own account's sign-in.
+// An account without a system role needs no proof. For one with a system
+// role and no proof it answers 403 and reports false: step_up_required for
+// a session or app sign-in that has not stepped up, not_while_impersonating
+// for "sign in as", token_sign_in_settings_off for an API token.
+func OwnChange(w http.ResponseWriter, r *http.Request, a *authn.Service, verified bool) (signinproof.Proof, bool) {
+	proof := Own(r, a, verified)
+	p := authn.From(r)
+	if proof.Valid() || p == nil || p.Account.SystemRole == "" {
+		return proof, true
+	}
+	routeutil.Refused(w, r)
+	return proof, false
+}
+
+// aboutAccount is what the owners' notice says of the account a change of
+// a system role is about: its name, address and sign-in source, and what
+// other parties did to how one signs in as it (decision P151f).
+func aboutAccount(ctx context.Context, q store.Querier, acct authn.Account) (*securitymail.About, error) {
+	about := &securitymail.About{Username: acct.Username, Email: acct.Email, Source: acct.IdentitySource}
+	if acct.IdentitySource == authn.SourceOIDC {
+		about.Provider = lifecycle.ProviderName(ctx, q, acct.IdentityProviderID)
+	}
+	changes, err := lifecycle.SignInChanges(ctx, q, acct.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, ch := range changes {
+		about.Changes = append(about.Changes, securitymail.Change{At: ch.At.Time, By: ch.By, Via: ch.Via, What: ch.What, Count: ch.Count})
+	}
+	return about, nil
+}
+
+// RoleByMapping tells the owners, in the transaction that gave it, that a
+// directory's or provider's group mapping gave an account its first system
+// role (decision P151f): the notice of a change of a system role, with the
+// mapping as its cause. provider is the provider's name, "" for the
+// directory.
+func RoleByMapping(ctx context.Context, tx *store.Tx, d *kit.Deps, a *authn.Service, acct authn.Account, source, provider string) error {
+	rows, err := tx.Query(ctx, `SELECT id FROM accounts WHERE system_role = ? AND status = 'active' AND id <> ? ORDER BY id`,
+		auth.RoleOwner, acct.ID)
+	if err != nil {
+		return err
+	}
+	var owners []int64
+	for rows.Next() {
+		var id int64
+		if rows.Scan(&id) == nil {
+			owners = append(owners, id)
+		}
+	}
+	rows.Close()
+	if fresh, found, err := authn.GetAccount(ctx, tx, acct.ID); err == nil && found {
+		acct = fresh
+	}
+	about, err := aboutAccount(ctx, tx, acct)
+	if err != nil {
+		return err
+	}
+	base := ""
+	if set, err := a.Settings(ctx); err == nil {
+		base = set.PublicURL
+	}
+	cause := provider
+	if source == authn.SourceLDAP || cause == "" {
+		cause = ""
+	}
+	sender := securitymail.New(d)
+	for _, id := range owners {
+		owner, found, err := authn.GetAccount(ctx, tx, id)
+		if err != nil || !found {
+			continue
+		}
+		if _, err := sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindRoleByMapping, Account: owner,
+			Name: cause, Method: AreaRoles, BaseURL: base, At: a.Now(), About: about}); err != nil {
+			return err
+		}
+	}
+	sender.Wake()
+	return nil
+}

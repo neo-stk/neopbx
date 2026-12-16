@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/alerts"
@@ -35,7 +36,7 @@ func seedSystem(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 	if err := alerts.Save(ctx, tx, settings, s.now); err != nil {
 		return "", err
 	}
-	if _, err := mailtemplates.Save(ctx, tx, nil, map[string]string{
+	if _, err := mailtemplates.Save(ctx, tx, signinproof.Server(signinproof.DevSeed), nil, map[string]string{
 		mailtemplates.Prefix + "system_alert.heading": SystemAlertHeadingDE,
 	}, "de", s.now); err != nil {
 		return "", err

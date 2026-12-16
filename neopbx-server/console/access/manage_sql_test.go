@@ -1,6 +1,7 @@
 package access
 
 import (
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"reflect"
 	"slices"
 	"testing"
@@ -137,10 +138,10 @@ func mixedWorld(t *testing.T, db *store.DB) (*world, []int64) {
 		}
 		capped := add("cara", "", map[int64]string{w.d2: auth.RoleManager})
 		if err := w.tx(func(tx *store.Tx) error {
-			if err := SetPanelRows(w.ctx, tx, RoleSubject("helper"), map[string]string{SectionOf("account.sessions"): string(LevelNone)}); err != nil {
+			if err := SetPanelRows(w.ctx, tx, signinproof.ForTest(), RoleSubject("helper"), map[string]string{SectionOf("account.sessions"): string(LevelNone)}); err != nil {
 				return err
 			}
-			return SetPanelRows(w.ctx, tx, AccountSubject(capped), map[string]string{SectionOf("account.sessions"): string(LevelRead)})
+			return SetPanelRows(w.ctx, tx, signinproof.ForTest(), AccountSubject(capped), map[string]string{SectionOf("account.sessions"): string(LevelRead)})
 		}); err != nil {
 			t.Fatal(err)
 		}

@@ -3,6 +3,7 @@ package voicemail
 import (
 	"encoding/json"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"slices"
 	"testing"
 	"time"
@@ -112,7 +113,7 @@ func TestSavedVoicemailNumberFollowsTheExtension(t *testing.T) {
 	}
 	call(first, 2)
 	if err := harness.db.InTx(harness.ctx, func(tx *store.Tx) error {
-		return lifecycle.Delete(harness.ctx, tx, first.AccountID)
+		return lifecycle.Delete(harness.ctx, tx, signinproof.ForTest(), first.AccountID)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +199,7 @@ func TestAccountDeletionAuditsOnlyTheCommittedBox(t *testing.T) {
 	rollback := errors.New("rollback")
 	remove := func(result error) error {
 		return harness.db.InTx(harness.ctx, func(tx *store.Tx) error {
-			if err := lifecycle.Delete(harness.ctx, tx, box.AccountID); err != nil {
+			if err := lifecycle.Delete(harness.ctx, tx, signinproof.ForTest(), box.AccountID); err != nil {
 				return err
 			}
 			return result
@@ -258,7 +259,7 @@ func TestDetachedBoxKeepsItsMailAndMessages(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := db.InTx(ctx, func(tx *store.Tx) error { return lifecycle.Delete(ctx, tx, account) }); err != nil {
+		if err := db.InTx(ctx, func(tx *store.Tx) error { return lifecycle.Delete(ctx, tx, signinproof.ForTest(), account) }); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := GetBox(ctx, db, before.ID); err != ErrBoxNotFound {

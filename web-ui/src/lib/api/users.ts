@@ -230,6 +230,42 @@ export function setSystemRole(id: string, role: string): Promise<User> {
 	});
 }
 
+const SignInChanges = v.object({
+	email: v.string(),
+	email_confirmed: v.boolean(),
+	email_confirmed_by_holder: v.boolean(),
+	source: v.picklist(['local', 'ldap', 'oidc']),
+	provider: v.string(),
+	/** One row per kind and party, the last time first, with how often */
+	changes: v.array(
+		v.object({
+			at: Time,
+			by: v.string(),
+			via: v.string(),
+			count: v.number(),
+			what: v.picklist([
+				'password_link',
+				'password_set',
+				'password_reset',
+				'email',
+				'email_confirmed',
+				'app_invitation',
+				'app_invitation_used',
+				'app_setup_finished',
+				'identity_linked',
+				'second_factor_removed',
+				'account_created'
+			])
+		})
+	)
+});
+export type SignInChanges = v.InferOutput<typeof SignInChanges>;
+
+/** The address, sign-in source and what other parties did to how one signs in as the account, shown before a first system role */
+export function signInChanges(id: string): Promise<SignInChanges> {
+	return api(wrapped(SignInChanges), `/api/users/${encodeURIComponent(id)}/sign-in-changes`);
+}
+
 /** A new one-time password link; with sendMail it also goes to the account's address */
 export function createPasswordLink(id: string, sendMail = false): Promise<PasswordLink> {
 	return api(wrapped(PasswordLink), `/api/users/${encodeURIComponent(id)}/password-link`, {

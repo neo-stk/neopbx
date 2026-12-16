@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"image"
 	"image/color"
 	"image/png"
@@ -64,7 +65,7 @@ func newFixture(t *testing.T, db *store.DB) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := mail.Store(ctx, db, sl, mail.Settings{Host: "smtp.fernhill.example", Port: 587, Security: mail.SecurityStartTLS, FromAddress: "pbx@fernhill.example"}, f.now); err != nil {
+	if err := mail.Store(ctx, db, signinproof.ForTest(), sl, mail.Settings{Host: "smtp.fernhill.example", Port: 587, Security: mail.SecurityStartTLS, FromAddress: "pbx@fernhill.example"}, f.now); err != nil {
 		t.Fatal(err)
 	}
 	f.mail = mail.New(mail.Options{Store: db, Sealer: sl, Transport: &mail.Sink{Dir: f.mailDir}})

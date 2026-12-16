@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -71,7 +72,7 @@ func TestMarkRefusesADatabaseWithAccounts(t *testing.T) {
 	db := storetest.Migrated(t)
 	ctx := context.Background()
 	err := db.InTx(ctx, func(tx *store.Tx) error {
-		_, err := authn.CreateAccount(ctx, tx, authn.NewAccount{Username: "someone", SystemRole: auth.RoleOwner}, time.Now())
+		_, err := authn.CreateAccount(ctx, tx, signinproof.ForTest(), authn.NewAccount{Username: "someone", SystemRole: auth.RoleOwner}, time.Now())
 		return err
 	})
 	if err != nil {

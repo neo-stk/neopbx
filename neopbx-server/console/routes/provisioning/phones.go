@@ -2,6 +2,7 @@ package provisioning
 
 import (
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/http"
 	"strconv"
 	"strings"
@@ -1049,7 +1050,7 @@ func (h *handlers) makeDeviceInTx(r *http.Request, tx *store.Tx, ext calling.Ext
 // dropDevice removes the device a refused phone was to use.
 func (h *handlers) dropDevice(r *http.Request, x calling.Extension, id int64) {
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
-		if err := h.d.Calling.DeleteDevice(r.Context(), tx, id); err != nil {
+		if err := h.d.Calling.DeleteDevice(r.Context(), tx, signinproof.Proof{}, id); err != nil {
 			return err
 		}
 		return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: "device.deleted", TargetType: "device",
