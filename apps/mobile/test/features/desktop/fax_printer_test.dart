@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:neopbx/core/logging/app_log.dart';
 import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/app/router.dart';
 import 'package:neopbx/core/api/api_caller.dart';
@@ -2529,6 +2530,44 @@ cat >/dev/null
       await controller.checkStatus();
       expect(await presented.timeout(const Duration(seconds: 5)), canPresent, reason: 'can present: $canPresent');
     }
+  });
+
+  test('the fax window logs how long it came after the print, from the system queue\'s time', () async {
+    final dir = Directory.systemTemp.createTempSync('neopbx-fax-log');
+    final log = appLog = AppLog(dir.path);
+    addTearDown(() {
+      appLog = null;
+      dir.deleteSync(recursive: true);
+    });
+    final printer = _Printer();
+    addTearDown(printer.changes.close);
+    final container = ProviderContainer(
+      overrides: [
+        startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
+        printerAccessProvider.overrideWith((ref) async => (want: true, keep: false, active: 'first')),
+        canPresentPrintoutProvider.overrideWithValue(() => true),
+        faxPrintoutInMainWindowProvider.overrideWithValue(false),
+        faxPopupFactoryProvider.overrideWithValue(() => _Popup(more: true)),
+        faxRepositoryProvider.overrideWithValue(FakeFaxRepository()),
+        openPrintoutProvider.overrideWithValue((account, id, draft, done) {}),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(faxPrinterProvider.notifier);
+    await container.read(printerAccessProvider.future);
+    await controller.checkStatus();
+    final queued = DateTime.now().subtract(const Duration(milliseconds: 2500));
+    printer.changes.add(
+      PrinterEvent('printouts', jobs: [PrinterJob('j1', 'pending', offerOnly: false, queued: queued)]),
+    );
+    for (var i = 0; i < 10; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    await log.flush(limit: const Duration(minutes: 2));
+    final records = [for (final l in File(log.path).readAsLinesSync()) jsonDecode(l) as Map<String, Object?>];
+    final shown = records.where((r) => r['event'] == 'fax_printer' && r['kind'] == 'shown').single;
+    expect(shown['ms'], allOf(greaterThanOrEqualTo(2500), lessThan(10000)));
+    await log.close();
   });
 
   test('a printout opens in the main window, and no fax window is made', () async {

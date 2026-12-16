@@ -769,7 +769,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
     final times = _announced[id] = (_announced[id] ?? 0) + 1;
     faxPrinterLog('printout', kind: 'announce', state: why, count: times);
     _woke(true);
-    final popup = FaxPopupSession(ref, this, link, account, id, () {
+    final popup = FaxPopupSession(ref, this, link, account, id, queued: _jobs?[id]?.queued, () {
       _popup = null;
       if (_queue.held == null && !_disposed) scheduleMicrotask(_publish);
     });
@@ -1003,5 +1003,5 @@ class FaxPrinterController extends Notifier<PrinterView> {
 }
 
 /// One line of the app's log about the fax printer (#1978): what the app did with it.
-void faxPrinterLog(String step, {String? kind, String? state, int? count}) =>
-    appLog?.log('fax_printer', {'step': step, 'kind': kind, 'state': state, 'count': count});
+void faxPrinterLog(String step, {String? kind, String? state, int? count, int? ms}) =>
+    appLog?.log('fax_printer', {'step': step, 'kind': kind, 'state': state, 'count': count, 'ms': ms});
