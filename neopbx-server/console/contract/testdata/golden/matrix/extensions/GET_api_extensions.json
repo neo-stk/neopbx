@@ -106,6 +106,7 @@
         "outbound_caller_id": "<id>",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        }
       ],
@@ -159,6 +160,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -175,6 +177,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -191,6 +194,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -207,6 +211,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "national",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        }
       ],
@@ -260,6 +265,7 @@
         "outbound_caller_id": "<id>",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -276,6 +282,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -292,6 +299,7 @@
         "outbound_caller_id": "<id>",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -308,6 +316,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -324,6 +333,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "national",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -340,6 +350,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "internal",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -356,6 +367,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "internal",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -372,6 +384,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "internal",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -388,6 +401,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -404,6 +418,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -420,6 +435,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -436,6 +452,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "national",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -452,6 +469,7 @@
         "outbound_caller_id": "<id>",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -468,6 +486,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        }
       ],
@@ -521,6 +540,7 @@
         "outbound_caller_id": "<id>",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -537,6 +557,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -553,6 +574,7 @@
         "outbound_caller_id": "<id>",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -569,6 +591,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -585,6 +608,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "national",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -601,6 +625,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "internal",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -617,6 +642,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "internal",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -633,6 +659,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "internal",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -649,6 +676,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -665,6 +693,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -681,6 +710,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -697,6 +727,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "national",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -713,6 +744,7 @@
         "outbound_caller_id": "<id>",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        },
        {
@@ -729,6 +761,7 @@
         "outbound_caller_id": "",
         "outbound_calls": "all",
         "ring_seconds": 0,
+        "show_number": "department",
         "updated_at": "<time>"
        }
       ],

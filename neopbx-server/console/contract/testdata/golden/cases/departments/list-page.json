@@ -33,6 +33,7 @@
       "items": [
        {
         "created_at": "<time>",
+        "hide_number": false,
         "id": "<id>",
         "is_default": true,
         "language": "",
@@ -46,6 +47,7 @@
        },
        {
         "created_at": "<time>",
+        "hide_number": false,
         "id": "<id>",
         "is_default": false,
         "language": "",
