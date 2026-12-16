@@ -97,7 +97,9 @@ apply pjproject-order.patch
 cp /src/opus/codec_opus_open_source.c /src/opus/ex_opus.h codecs/
 
 # Fixed build information, so two builds of the same recipe report the same
-# host, user and date in "core show settings".
+# host, user and date in "core show settings". The user names NeoPBX's level
+# of the build and its recipe (versions.env, NEOPBX_LEVEL): the server reads
+# it from "core show version" and GET /asterisk/info.
 build_date=$(date -u -d "@$SOURCE_DATE_EPOCH" '+%Y-%m-%d %H:%M:%S')
 cat > build_tools/make_build_h <<EOF
 #!/bin/sh
@@ -107,7 +109,7 @@ cat << END
 #define BUILD_MACHINE "\$(uname -m)"
 #define BUILD_OS "Linux"
 #define BUILD_DATE "$build_date UTC"
-#define BUILD_USER "neopbx"
+#define BUILD_USER "neopbx level $NEOPBX_LEVEL ${RECIPE_REF:-unknown}"
 END
 EOF
 

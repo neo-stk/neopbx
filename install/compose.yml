@@ -61,7 +61,7 @@ services:
         max-file: "5"
 
   asterisk:
-    image: ${ASTERISK_IMAGE:-ghcr.io/neodeskapp/neopbx-asterisk}:${ASTERISK_TAG:-24.0.0-5de7730086c5}
+    image: ${ASTERISK_IMAGE:-ghcr.io/neodeskapp/neopbx-asterisk}:${ASTERISK_TAG:-24.0.0-b8bd3c992d89}
     container_name: neopbx-asterisk
     network_mode: host
     # Asterisk keeps running when the server stops, restarts or is updated:
