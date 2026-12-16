@@ -120,6 +120,9 @@ type dialInApp struct {
 	part       *Participant
 	room       string
 	leg        *engine.Leg
+	// preset is the person whose own phone the meeting called (#939): no
+	// number and no passcode are asked.
+	preset *PhoneJoin
 }
 
 func (a *dialInApp) Name() string { return "meeting_dial_in" }
@@ -157,6 +160,10 @@ func (a *dialInApp) Enter(c *engine.Call) {
 	}, func(c *engine.Call, v any) {
 		a.busy = false
 		a.languages, _ = v.([]string)
+		if a.preset != nil {
+			a.joinPreset(c)
+			return
+		}
 		a.ask(c, PromptWelcome, PromptNumber)
 	})
 }
@@ -321,12 +328,24 @@ func (a *dialInApp) retry(c *engine.Call, prompts ...string) {
 
 // join adds the caller to the meeting as a participant.
 func (a *dialInApp) join(c *engine.Call) {
-	a.busy = true
 	caller := c.From().Number
 	svc := a.d.Service
 	m := a.meeting
+	a.enter(c, func(ctx context.Context) (*Participant, string, error) { return svc.JoinByPhone(ctx, m, caller) })
+}
+
+// joinPreset adds the person whose own phone answered (#939).
+func (a *dialInApp) joinPreset(c *engine.Call) {
+	svc, m, join := a.d.Service, a.meeting, *a.preset
+	number := c.From().Extension
+	a.enter(c, func(ctx context.Context) (*Participant, string, error) { return svc.joinAccount(ctx, m, join, number) })
+}
+
+// enter runs add and then waits in the lobby or bridges into the room.
+func (a *dialInApp) enter(c *engine.Call, add func(ctx context.Context) (*Participant, string, error)) {
+	a.busy = true
 	background(c, func(ctx context.Context) any {
-		p, room, err := svc.JoinByPhone(ctx, m, caller)
+		p, room, err := add(ctx)
 		if err != nil {
 			return err
 		}
@@ -613,4 +632,147 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 	}
 	m.Asterisk.System.LocalNetworks = append(m.Asterisk.System.LocalNetworks, "127.0.0.0/8")
 	return nil
+}
+
+// RingOwnPhone calls the person's own extension into a meeting they are
+// invited to or may see (#939). Only their own extension rings; the phone
+// that answers enters the lobby when the meeting has one, as a browser join
+// does, and organisers come in at once.
+func (s *Service) RingOwnPhone(ctx context.Context, v Viewer, id int64, actor auditlog.Actor, username string) error {
+	s.mu.Lock()
+	dialer, extOf := s.dialer, s.extOf
+	s.mu.Unlock()
+	m, err := Get(ctx, s.db, id)
+	if err != nil {
+		return err
+	}
+	if !v.MayView(m) {
+		invited, err := isInvitee(ctx, s.db, m, v.AccountID)
+		if err != nil {
+			return err
+		}
+		if !invited {
+			return ErrNotFound
+		}
+	}
+	if s.sfu == nil {
+		return ErrSFUOff
+	}
+	ringer, ok := dialer.(OwnPhoneRinger)
+	if !s.settings.DialIn || !ok || extOf == nil {
+		return ErrDialOutOff
+	}
+	if m.Closed() {
+		return ErrClosed
+	}
+	role, err := s.roleOf(ctx, m, v.AccountID, v.Grants)
+	if err != nil {
+		return err
+	}
+	if role == RoleParticipant && m.Locked {
+		return ErrLocked
+	}
+	ext, err := extOf(ctx, v.AccountID)
+	if err != nil || ext == "" {
+		return ErrDialOutRefused
+	}
+	name, err := accountName(ctx, s.db, v.AccountID)
+	if err != nil {
+		return err
+	}
+	if name == "" {
+		name = username
+	}
+	if err := s.db.InTx(ctx, func(tx *store.Tx) error {
+		return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "meeting.joined_by_phone", TargetType: "meeting", TargetID: m.ID,
+			DepartmentID: m.department, Details: map[string]any{"role": role}})
+	}); err != nil {
+		return err
+	}
+	if err := ringer.RingOwnPhone(ctx, ext, m, PhoneJoin{AccountID: v.AccountID, Role: role, Name: name}); err != nil {
+		return ErrDialOutRefused
+	}
+	return nil
+}
+
+func isInvitee(ctx context.Context, q store.Querier, m *Meeting, accountID int64) (bool, error) {
+	if accountID == 0 {
+		return false, nil
+	}
+	var n int
+	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM meeting_invitees WHERE meeting_id = ? AND account_id = ?`, m.id, accountID).Scan(&n); err != nil {
+		return false, fmt.Errorf("read invitee: %w", err)
+	}
+	return n > 0, nil
+}
+
+func accountName(ctx context.Context, q store.Querier, accountID int64) (string, error) {
+	var name string
+	err := q.QueryRow(ctx, `SELECT TRIM(COALESCE(first_name, '') || ' ' || COALESCE(last_name, '')) FROM accounts WHERE id = ?`, accountID).Scan(&name)
+	if err != nil {
+		return "", fmt.Errorf("read account name: %w", err)
+	}
+	return name, nil
+}
+
+// joinAccount adds a person who answered their own phone to a meeting, in
+// the state a browser join of their role starts in (#939).
+func (s *Service) joinAccount(ctx context.Context, m *Meeting, join PhoneJoin, number string) (*Participant, string, error) {
+	p := &Participant{Name: join.Name, Role: join.Role, Via: ViaPhone, PhoneNumber: number, accountID: join.AccountID}
+	now := s.now()
+	s.admit.Lock()
+	defer s.admit.Unlock()
+	err := s.db.InTx(ctx, func(tx *store.Tx) error {
+		var err error
+		if m, err = Get(ctx, tx, m.id); err != nil {
+			return err
+		}
+		if m.Closed() {
+			return ErrClosed
+		}
+		state, err := s.entryState(ctx, tx, m, join.Role)
+		if err != nil {
+			return err
+		}
+		p.State = state
+		if err := insertParticipant(ctx, tx, m, p, "", now); err != nil {
+			return err
+		}
+		details := map[string]any{"participant_id": p.ID, "name": p.Name, "role": p.Role, "via": ViaPhone}
+		actor := auditlog.Actor{ID: join.AccountID, Name: p.Name, Via: auditlog.ViaSystem}
+		action := "meeting.participant_joined"
+		if state == StateWaiting {
+			action = "meeting.participant_waiting"
+		}
+		return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: action, TargetType: "meeting", TargetID: m.ID, DepartmentID: m.department, Details: details})
+	})
+	if err != nil {
+		return nil, "", err
+	}
+	if err := s.openRoom(ctx, m); err != nil {
+		return nil, "", err
+	}
+	if p.State == StateWaiting {
+		s.notify(ctx, m, Update{Kind: UpdateLobby})
+	} else {
+		s.notify(ctx, m, Update{Kind: UpdateParticipants})
+	}
+	return p, RoomName(m.id, m.session), nil
+}
+
+// RingOwnPhone rings the extension's devices; the one that answers enters
+// the meeting's dial-in app with the person already known.
+func (d *DialIn) RingOwnPhone(ctx context.Context, extensionID string, m *Meeting, join PhoneJoin) error {
+	e := d.engine()
+	if e == nil {
+		return ErrDialOutOff
+	}
+	_, err := e.MakeCall(ctx, engine.CallRequest{
+		ExtensionID: extensionID,
+		Number:      m.Number,
+		Own:         true,
+		Personal:    true,
+		Then:        &dialInApp{d: d, department: m.department, meeting: m, preset: &join},
+	})
+	return err
 }

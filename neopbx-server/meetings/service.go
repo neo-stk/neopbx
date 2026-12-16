@@ -41,6 +41,21 @@ type Dialer interface {
 	DialOut(ctx context.Context, extensionID, number, room string, p *Participant) (string, error)
 }
 
+// OwnPhoneRinger rings a person's own extension and, once a device
+// answers, joins them to a meeting like a caller of its dial-in number
+// whose passcode is known: the lobby when it is on, the room otherwise
+// (#939).
+type OwnPhoneRinger interface {
+	RingOwnPhone(ctx context.Context, extensionID string, m *Meeting, join PhoneJoin) error
+}
+
+// PhoneJoin is who answers a meeting's call to their own phone.
+type PhoneJoin struct {
+	AccountID int64
+	Role      string
+	Name      string
+}
+
 // Options build a Service.
 type Options struct {
 	DB *store.DB
@@ -359,6 +374,11 @@ func (s *Service) List(ctx context.Context, v Viewer, f Filter, limit, offset in
 		return nil, 0, err
 	}
 	for _, m := range list {
+		if !v.MayView(m) {
+			// An invitee's list (#939): the meeting, not who else it invites.
+			m.Invitees = []Invitee{}
+			continue
+		}
 		if err := loadInvitees(ctx, s.db, m); err != nil {
 			return nil, 0, err
 		}

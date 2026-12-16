@@ -2,6 +2,7 @@ package meetings
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 	"github.com/neodeskapp/neopbx/neopbx-server/ivr"
@@ -287,5 +289,80 @@ func TestDialOutCallsWithTheOrganisersRulesAndBridgesTheRoom(t *testing.T) {
 	}
 	if p.Via != ViaPhone || h.audit("meeting.dialled_out") != 1 {
 		t.Error("the dial-out was not recorded")
+	}
+}
+
+// An invitee joins by their own phone (#939): only their own extension
+// rings, the answer waits in the lobby like a browser join, and someone
+// neither invited nor allowed to see the meeting gets nothing.
+func TestAnInviteeJoinsByTheirOwnPhoneThroughTheLobby(t *testing.T) {
+	h := newDialHarness(t)
+	anna := h.person("anna", h.dept, "user")
+	other := h.department("Support")
+	ben := h.person("ben", other, "user")
+	carl := h.person("carl", other, "user")
+	start := httpx.TimeOf(h.now.Add(time.Hour))
+	end := httpx.TimeOf(h.now.Add(2 * time.Hour))
+	inv := []InviteeInput{{Email: "ben@fernhill.example", Role: RoleParticipant}}
+	m, err := h.svc.Create(h.ctx, anna, actor(anna), Input{Kind: str(KindScheduled), Title: str("Review"), StartsAt: &start, EndsAt: &end,
+		Invitees: &inv, Lobby: yes(), TimeZone: str("Europe/Berlin")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.svc.RingOwnPhone(h.ctx, carl, m.id, actor(carl), "carl"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("someone not invited: %v", err)
+	}
+	if !h.bob.Ringing() && len(h.bob.Dials()) != 0 {
+		t.Fatal("a refused join rang a phone")
+	}
+	if err := h.svc.RingOwnPhone(h.ctx, ben, m.id, actor(ben), "ben"); err != nil {
+		t.Fatal(err)
+	}
+	h.until("ben's own phone rings", func() bool { return h.bob.Ringing() })
+	h.bob.Answer()
+	h.until("the waiting notice", func() bool { return h.played(PromptWaiting) })
+	if h.played(PromptNumber) || h.played(PromptPasscode) {
+		t.Error("the person whose phone the meeting called was asked for the number or the passcode")
+	}
+	if len(h.sfu.Dials()) != 0 {
+		t.Fatal("a waiting invitee reached the room")
+	}
+	ps, _ := Participants(h.ctx, h.db, m)
+	if len(ps) != 1 || ps[0].State != StateWaiting || ps[0].Name != "Ben Test" || ps[0].Via != ViaPhone {
+		t.Fatalf("participant %+v", ps)
+	}
+	if h.audit("meeting.joined_by_phone") != 1 {
+		t.Error("the join by phone was not recorded")
+	}
+	m, _ = Get(h.ctx, h.db, m.id)
+	if _, err := h.svc.ActOnParticipant(h.ctx, m, actor(anna), 0, ps[0].id, ActionAdmit); err != nil {
+		t.Fatal(err)
+	}
+	h.until("the room after admission", func() bool { h.advance(time.Second); return len(h.sfu.Dials()) == 1 })
+}
+
+func TestTheOrganiserJoinsByPhoneAtOnceAndALockedMeetingRefusesAnInvitee(t *testing.T) {
+	h := newDialHarness(t)
+	anna := h.person("anna", h.dept, "user")
+	ben := h.person("ben", h.department("Support"), "user")
+	start := httpx.TimeOf(h.now.Add(time.Hour))
+	end := httpx.TimeOf(h.now.Add(2 * time.Hour))
+	inv := []InviteeInput{{Email: "ben@fernhill.example", Role: RoleParticipant}}
+	m, err := h.svc.Create(h.ctx, anna, actor(anna), Input{Kind: str(KindScheduled), Title: str("Review"), StartsAt: &start, EndsAt: &end,
+		Invitees: &inv, Lobby: yes(), Locked: yes(), TimeZone: str("Europe/Berlin")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.svc.RingOwnPhone(h.ctx, ben, m.id, actor(ben), "ben"); !errors.Is(err, ErrLocked) {
+		t.Fatalf("an invitee of a locked meeting: %v", err)
+	}
+	if err := h.svc.RingOwnPhone(h.ctx, anna, m.id, actor(anna), "anna"); err != nil {
+		t.Fatal(err)
+	}
+	h.until("anna's own phone rings", func() bool { return h.bob.Ringing() })
+	h.bob.Answer()
+	h.until("the room", func() bool { h.advance(time.Second); return len(h.sfu.Dials()) == 1 })
+	if h.played(PromptWaiting) {
+		t.Error("the organiser waited in the lobby")
 	}
 }

@@ -130,12 +130,20 @@ final _meetingsProvider = FutureProvider<_Meetings>((ref) async {
 
   final rooms = await soft(connection.api.listConferenceRooms(limit: 50));
   final channels = await soft(connection.api.listDiscordChannels(limit: 50));
-  final meetings = await soft(connection.api.listMeetings(upcoming: 'true', limit: 20));
+  final own = await soft(connection.api.listMeetings(upcoming: 'true', limit: 20));
+  // And the meetings the person is invited to: the car joins those by
+  // phone too (#939).
+  final invited = await soft(connection.api.listMeetings(scope: 'invited', upcoming: 'true', limit: 20));
+  final seen = <String>{};
+  final meetings = [
+    for (final m in [...?own?.items, ...?invited?.items])
+      if (seen.add(m.id)) m,
+  ];
   final me = await soft(connection.api.getBootstrap());
   return _Meetings(
     rooms: rooms?.items ?? const [],
     channels: channels?.items ?? const [],
-    meetings: meetings?.items ?? const [],
+    meetings: meetings,
     accountId: me?.user.id ?? '',
     extensionId: status.extensionId,
     extensionNumber: status.number,
@@ -274,8 +282,8 @@ final carStateProvider = Provider<CarState>((ref) {
             time: m.startsAt == null ? '' : time.clock(DateTime.parse(m.startsAt!)),
             live: m.liveSince != null,
             startsSoon: _soon(m),
-            // The server calls the organiser's own extension into the meeting.
-            canJoin: carMeetingJoinable(m, accountId: meetings.accountId, extensionNumber: meetings.extensionNumber),
+            // The server calls the person's own extension into the meeting.
+            canJoin: carMeetingJoinable(m, extensionNumber: meetings.extensionNumber),
           ),
     ],
     status: status == null || !status.hasExtension
@@ -316,12 +324,13 @@ CarRoom carRoomOf(api.ConferenceRoom r, {required String extensionId}) {
   );
 }
 
-/// Whether the car may join [m] by phone: the server calls a phone into a
-/// meeting for its organiser only (`POST /api/meetings/{id}/dial-out`), and it
-/// calls the person's own extension, so they need one (#939).
+/// Whether the car may join [m] by phone: the server calls the person's own
+/// extension into a meeting they organise, are invited to or may see
+/// (`POST /api/meetings/{id}/join-by-phone`, the lobby as in the browser),
+/// so they need an extension and the meeting must not have ended (#939).
 @visibleForTesting
-bool carMeetingJoinable(api.Meeting m, {required String accountId, required String extensionNumber}) =>
-    accountId.isNotEmpty && m.organiser?.id == accountId && extensionNumber.isNotEmpty;
+bool carMeetingJoinable(api.Meeting m, {required String extensionNumber}) =>
+    extensionNumber.isNotEmpty && m.endedAt == null;
 
 /// A Discord channel as the car offers it. The phone system asks only callers
 /// from outside for a channel's PIN; the app calls as one of the person's
@@ -555,10 +564,7 @@ class CarService {
     final connection = await _ref.read(activeConnectionProvider.future);
     if (data == null || connection == null || data.extensionNumber.isEmpty) return;
     try {
-      await connection.api.dialOutFromMeeting(
-        id: id,
-        body: api.MeetingDialOut(number: data.extensionNumber),
-      );
+      await connection.api.joinMeetingByPhone(id: id);
     } on ApiException {
       // The meeting ended or the server refused; the car's list shows the
       // meeting's state at the next refresh.

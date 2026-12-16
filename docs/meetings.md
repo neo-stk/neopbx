@@ -297,6 +297,15 @@ block, bar or cannot route are refused before anything is dialled. Internal numb
 person reached that way whose calls forward to an outside number forwards only what the
 organiser's extension may call itself.
 
+Join by phone (`POST /api/meetings/{id}/join-by-phone`, the car's Join) calls only the signed-in
+person's own extension, for the meeting's invitees and for those who may see it. When a device
+answers, the person enters the meeting's dial-in application without being asked for the number or
+the passcode, and from there it goes as for a caller of the dial-in number: into the lobby when the
+meeting has one or waits for its organiser, into the room otherwise; organisers and co-organisers
+come in at once. A locked meeting refuses an invitee. It writes `meeting.joined_by_phone`; the
+participant shows with the person's name. `GET /api/meetings?scope=invited` lists the meetings the
+person is invited to, without their invitees.
+
 The prompts are the group `meeting` of the catalogue (`meeting.welcome`, `meeting.enter_number`,
 `meeting.enter_passcode`, `meeting.waiting`, ...) in English and German.
 

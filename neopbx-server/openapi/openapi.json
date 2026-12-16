@@ -51581,10 +51581,11 @@
               "type": "string",
               "enum": [
                 "mine",
-                "all"
+                "all",
+                "invited"
               ]
             },
-            "description": "mine (the default) or all."
+            "description": "mine (the default), all, or invited: the meetings you are invited to, without their invitees."
           },
           {
             "name": "kind",
@@ -52564,6 +52565,87 @@
           },
           "400": {
             "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/meetings/{id}/join-by-phone": {
+      "post": {
+        "operationId": "joinMeetingByPhone",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "Join a meeting by your own phone",
+        "description": "Calls your own extension (its phones ring) and, when one answers, joins you to the meeting: into the lobby when the meeting has one, as a join in the browser does; organisers and co-organisers come in at once. For the meeting's invitees and for those who may see it. Writes `meeting.joined_by_phone`. 403 `meeting_dial_out_refused` (no extension of your own, or a token that does not act for you), `meeting_locked`; 404 `meeting_not_found`; 409 `meeting_dial_out_off`, `meeting_closed`; 503 `meetings_off`.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The meeting's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your phone rings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "state"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "state": {
+                          "const": "ringing"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/SignInRequired"

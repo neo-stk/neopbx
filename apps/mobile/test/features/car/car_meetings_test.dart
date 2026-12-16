@@ -31,39 +31,12 @@ api.Meeting meeting({String? organiser}) => api.Meeting.fromJson({
 });
 
 void main() {
-  test('the car joins a meeting by phone only for its organiser with an extension (#939)', () {
-    expect(
-      carMeetingJoinable(
-        meeting(organiser: '7'),
-        accountId: '7',
-        extensionNumber: '200',
-      ),
-      isTrue,
-    );
-    expect(
-      carMeetingJoinable(
-        meeting(organiser: '8'),
-        accountId: '7',
-        extensionNumber: '200',
-      ),
-      isFalse,
-    );
-    expect(
-      carMeetingJoinable(
-        meeting(organiser: '7'),
-        accountId: '7',
-        extensionNumber: '',
-      ),
-      isFalse,
-    );
-    expect(carMeetingJoinable(meeting(), accountId: '', extensionNumber: '200'), isFalse);
-    expect(
-      carMeetingJoinable(
-        meeting(organiser: ''),
-        accountId: '',
-        extensionNumber: '200',
-      ),
-      isFalse,
-    );
+  test('the car joins by phone every meeting the person is in, with an extension of their own (#939)', () {
+    expect(carMeetingJoinable(meeting(organiser: '7'), extensionNumber: '200'), isTrue);
+    // A meeting someone else organises: the person is invited to it.
+    expect(carMeetingJoinable(meeting(organiser: '8'), extensionNumber: '200'), isTrue);
+    expect(carMeetingJoinable(meeting(organiser: '7'), extensionNumber: ''), isFalse);
+    final ended = api.Meeting.fromJson({...meeting(organiser: '7').toJson(), 'ended_at': '2026-12-09T10:00:00.000Z'});
+    expect(carMeetingJoinable(ended, extensionNumber: '200'), isFalse);
   });
 }

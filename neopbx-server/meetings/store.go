@@ -334,6 +334,8 @@ func Personal(ctx context.Context, q store.Querier, accountID int64) (*Meeting, 
 type Filter struct {
 	// Mine lists only the meetings the account organises.
 	Mine bool
+	// Invited lists only the meetings the account is invited to (#939).
+	Invited bool
 	// Kind is personal, scheduled, instant or "".
 	Kind string
 	// Search matches the title and the meeting number.
@@ -351,6 +353,9 @@ func List(ctx context.Context, q store.Querier, accountID int64, scope access.Sc
 	args = append([]any{accountID}, args...)
 	if f.Mine {
 		where, args = `m.organiser_id = ?`, []any{accountID}
+	}
+	if f.Invited {
+		where, args = `m.id IN (SELECT meeting_id FROM meeting_invitees WHERE account_id = ?)`, []any{accountID}
 	}
 	switch f.Kind {
 	case "":
