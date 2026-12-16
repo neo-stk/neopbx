@@ -118,7 +118,9 @@ func TestMeetingDialOutRequiresOwnExtension(t *testing.T) {
 				refused("other manager on link", users.other.withKey(join(users.other, page, "Uma")), page+"/dial-out", 403, "meeting_not_organiser")
 				refused("no extension", users.unassigned, direct, 403, "meeting_dial_out_refused")
 				refused("no extension on link", users.unassigned.withKey(join(users.unassigned, page, "Eva")), page+"/dial-out", 403, "meeting_dial_out_refused")
-				refused("scoped direct dial", users.scoped, direct, 403, "meeting_dial_out_refused")
+				// A token without the meeting permissions does not see the
+				// person's meeting at all (#2104)
+				refused("scoped direct dial", users.scoped, direct, 404, "meeting_not_found")
 				if info := users.scoped.do("GET", page, nil).want(t, 200, "meeting page").data(); info["role"] != meetings.RoleParticipant || info["viewer_name"] != "" {
 					t.Errorf("scoped viewer: %v", info["role"])
 				}

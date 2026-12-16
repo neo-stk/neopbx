@@ -169,12 +169,30 @@ type Viewer struct {
 // MayView reports whether the viewer sees a meeting: its own, or one of
 // a department meeting.view or meeting.edit reaches.
 func (v Viewer) MayView(m *Meeting) bool {
-	return v.MayEdit(m) || v.Grants.HasIn("meeting.view", m.department)
+	return v.MayEdit(m) || v.own(m, "meeting.view") || v.Grants.HasIn("meeting.view", m.department)
 }
 
-// MayEdit reports whether the viewer may change and run a meeting.
+// MayEdit reports whether the viewer may change and run a meeting, and see
+// its passcode.
 func (v Viewer) MayEdit(m *Meeting) bool {
-	return (v.AccountID != 0 && m.organiserID == v.AccountID) || v.Grants.HasIn("meeting.edit", m.department)
+	return v.own(m, "meeting.edit") || v.Grants.HasIn("meeting.edit", m.department)
+}
+
+// own reports whether the meeting is the viewer's own and the request may
+// act for it with permission p: a scoped API token reaches its person's
+// meetings only when its permissions name p (#2104).
+func (v Viewer) own(m *Meeting, p string) bool {
+	return v.AccountID != 0 && m.organiserID == v.AccountID && v.Grants.ActsForSelfWith(p)
+}
+
+// self is the account whose own meetings and invitations the viewer lists,
+// 0 for a token whose permissions name neither meeting permission, as
+// MayView decides for one meeting.
+func (v Viewer) self() int64 {
+	if !v.Grants.ActsForSelfWith("meeting.view") && !v.Grants.ActsForSelfWith("meeting.edit") {
+		return 0
+	}
+	return v.AccountID
 }
 
 // Scope is the departments whose meetings the viewer lists besides its own.
@@ -382,7 +400,7 @@ func (s *Service) Get(ctx context.Context, v Viewer, id int64) (*Meeting, error)
 
 // List lists meetings for the viewer.
 func (s *Service) List(ctx context.Context, v Viewer, f Filter, limit, offset int) ([]*Meeting, int, error) {
-	list, total, err := List(ctx, s.db, v.AccountID, v.Scope(), f, s.now(), limit, offset)
+	list, total, err := List(ctx, s.db, v.self(), v.Scope(), f, s.now(), limit, offset)
 	if err != nil {
 		return nil, 0, err
 	}
