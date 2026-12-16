@@ -184,7 +184,7 @@ func TestSMSRechecksRefusedRangesOnReplyAndRetry(t *testing.T) {
 // A block written in national or international form stops texts to the
 // number as it stops calls (#1944).
 func TestABlockInNationalFormStopsTextsToTheNumber(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		world := newSMSWorld(t, db)
 		ctx, now := world.ctx, store.TimeValue(world.clock.now())
 		world.tx(func(tx *store.Tx) error {

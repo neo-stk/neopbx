@@ -34,7 +34,7 @@ func TestFailsafeWithoutEmergencyRouteRefusesEverything(t *testing.T) {
 	if strings.Contains(got, "exten => 112,") {
 		t.Error("112 has a route without an emergency route")
 	}
-	if !strings.Contains(got, "exten => "+anyNumber+",1,Set("+failsafeVar) || !strings.Contains(got, " same => n(refuse),Hangup(34)") {
+	if !strings.Contains(got, "exten => "+deviceNumber+",1,Set("+failsafeVar) || !strings.Contains(got, " same => n(refuse),Hangup(34)") {
 		t.Error("the failsafe does not refuse other numbers")
 	}
 }
@@ -179,7 +179,7 @@ func TestFailsafeTakesExactlyTheEnginesEmergencyNumbers(t *testing.T) {
 		}
 		for f := range lit {
 			if !regexp.MustCompile(`^[0-9*#+]`).MatchString(f) {
-				t.Errorf("%s: %q does not reach the device context's pattern %s", country, f, anyNumber)
+				t.Errorf("%s: %q does not reach the device context's pattern %s", country, f, deviceNumber)
 			}
 		}
 		digits := filterChars(numbering.EmergencyDigits)
@@ -190,12 +190,12 @@ func TestFailsafeTakesExactlyTheEnginesEmergencyNumbers(t *testing.T) {
 		// reading reads and goes on at its next step, so it never goes
 		// into a Goto, which would cut it at 79 bytes (#1957)
 		var want []string
-		for _, p := range []string{"_[ ).]!", "_[\u00a0\u2010\u3000]!"} {
+		for _, p := range []string{"_[ ]!", "_[\u00a0\u2010\u3000]!"} {
 			want = append(want, "exten => "+p+",1,Set("+failsafeVar+"=${REPLACE(EXTEN,\\,:X,x)})",
 				"same => n,Goto("+FailsafeDeviceContext+",(,read)")
 		}
 		want = append(want,
-			"exten => "+anyNumber+",1,Set("+failsafeVar+"=${REPLACE(EXTEN,\\,:X,x)})",
+			"exten => "+deviceNumber+",1,Set("+failsafeVar+"=${REPLACE(EXTEN,\\,:X,x)})",
 			"same => n(read),Set("+dialledVar+"="+raw+")",
 			"same => n,Set("+dialledVar+"=${TOLOWER("+num+")})",
 		)
