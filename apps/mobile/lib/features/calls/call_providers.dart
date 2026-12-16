@@ -19,6 +19,7 @@ import '../desktop/desktop_tone_player.dart';
 import '../desktop/system_do_not_disturb.dart';
 import '../recent/recent_providers.dart';
 import '../settings/settings_providers.dart';
+import '../team/pictures.dart';
 import 'call_service.dart';
 import 'call_state.dart';
 import 'call_tones.dart';
@@ -171,6 +172,7 @@ final mobileCallServiceProvider = Provider<MobileCallService>((ref) {
     preferences: ref.watch(preferencesProvider),
     ringsItself: isDesktopPlatform,
     mayRing: isDesktopPlatform ? () async => !await SystemDoNotDisturb().active() : null,
+    callerPicture: (systemId, number) => callerPicture(ref, systemId, number),
     screenShown: _screenShownAtStart(),
     onVibrate: () async {
       // Android's ringer vibrates as the phone is set to (CallRinger.kt).

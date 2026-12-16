@@ -134,6 +134,7 @@ class PlatformTelecom implements Telecom {
           supportsHolding: update.supportsHolding,
           supportsGrouping: update.supportsGrouping,
           supportsDtmf: update.supportsDtmf,
+          picture: update.picture,
         ),
       ),
     );

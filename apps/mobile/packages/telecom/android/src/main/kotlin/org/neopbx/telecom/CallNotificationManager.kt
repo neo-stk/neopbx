@@ -6,8 +6,10 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
+import androidx.core.graphics.drawable.IconCompat
 
 /**
  * Manages notification channels, full-screen incoming CallStyle notifications,
@@ -55,8 +57,9 @@ class CallNotificationManager(context: Context) : NotificationPort {
         callerName: String,
         handle: String,
         hasVideo: Boolean,
+        picture: ByteArray?,
     ) {
-        val notification = buildIncomingCallNotification(callId, callerName, handle, hasVideo)
+        val notification = buildIncomingCallNotification(callId, callerName, handle, hasVideo, picture)
         val notificationId = notificationIdFor(callId)
         startForegroundWithNotification(
             notificationId = notificationId,
@@ -71,8 +74,9 @@ class CallNotificationManager(context: Context) : NotificationPort {
         handle: String,
         isHeld: Boolean,
         isMuted: Boolean,
+        picture: ByteArray?,
     ) {
-        val notification = buildOngoingCallNotification(callId, callerName, handle, isHeld, isMuted)
+        val notification = buildOngoingCallNotification(callId, callerName, handle, isHeld, isMuted, picture)
         val notificationId = notificationIdFor(callId)
         // Android 14 requires CallStyle.forOngoingCall notifications (which have no
         // fullScreenIntent) to be posted only through Service.startForeground().
@@ -92,16 +96,23 @@ class CallNotificationManager(context: Context) : NotificationPort {
         CallForegroundService.stop(appContext)
     }
 
+    /** The caller of a call notification, with the colleague's picture when the app sent one. */
+    private fun callerPerson(callerName: String, picture: ByteArray?): Person {
+        val builder = Person.Builder()
+            .setName(callerName)
+            .setImportant(true)
+        callerIcon(picture)?.let { builder.setIcon(it) }
+        return builder.build()
+    }
+
     fun buildIncomingCallNotification(
         callId: String,
         callerName: String,
         handle: String,
         hasVideo: Boolean,
+        picture: ByteArray? = null,
     ): Notification {
-        val caller = Person.Builder()
-            .setName(callerName)
-            .setImportant(true)
-            .build()
+        val caller = callerPerson(callerName, picture)
 
         // Answer opens the incoming call screen, which answers and opens the app: a call
         // answered from a visible screen gets the microphone in the background, a call answered
@@ -176,11 +187,9 @@ class CallNotificationManager(context: Context) : NotificationPort {
         handle: String,
         isHeld: Boolean,
         isMuted: Boolean,
+        picture: ByteArray? = null,
     ): Notification {
-        val caller = Person.Builder()
-            .setName(callerName)
-            .setImportant(true)
-            .build()
+        val caller = callerPerson(callerName, picture)
 
         val hangUpIntent = Intent(appContext, CallActionReceiver::class.java).apply {
             action = CallActionReceiver.ACTION_HANGUP
@@ -252,6 +261,17 @@ class CallNotificationManager(context: Context) : NotificationPort {
     }
 
     companion object {
+        /** A picture larger than this is no 96 px avatar: it is left out. */
+        private const val MAX_PICTURE_BYTES = 256 * 1024
+
+        /** The icon of a caller's picture, null for none or one that does not decode. */
+        internal fun callerIcon(picture: ByteArray?): IconCompat? {
+            if (picture == null || picture.isEmpty() || picture.size > MAX_PICTURE_BYTES) return null
+            val bitmap = runCatching { BitmapFactory.decodeByteArray(picture, 0, picture.size) }.getOrNull()
+                ?: return null
+            return IconCompat.createWithBitmap(bitmap)
+        }
+
         const val CHANNEL_INCOMING_CALLS = "neopbx_incoming_calls_silent"
         private const val OLD_CHANNEL_INCOMING_CALLS = "neopbx_incoming_calls"
         const val CHANNEL_ONGOING_CALLS = "neopbx_ongoing_calls"

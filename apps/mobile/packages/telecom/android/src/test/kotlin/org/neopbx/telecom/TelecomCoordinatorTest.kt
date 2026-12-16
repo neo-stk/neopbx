@@ -104,6 +104,7 @@ internal class FakeNotificationPort : NotificationPort {
     var channelsEnsured = 0
     val incomingNotifications = mutableMapOf<String, String>()
     val ongoingNotifications = mutableMapOf<String, String>()
+    val pictures = mutableMapOf<String, ByteArray?>()
     var activeForegroundCallId: String? = null
     val cancelledNotifications = mutableListOf<String>()
     var stopForegroundCalls = 0
@@ -117,9 +118,11 @@ internal class FakeNotificationPort : NotificationPort {
         callerName: String,
         handle: String,
         hasVideo: Boolean,
+        picture: ByteArray?,
     ) {
         ongoingNotifications.remove(callId)
         incomingNotifications[callId] = callerName
+        pictures[callId] = picture
         activeForegroundCallId = callId
     }
 
@@ -129,9 +132,11 @@ internal class FakeNotificationPort : NotificationPort {
         handle: String,
         isHeld: Boolean,
         isMuted: Boolean,
+        picture: ByteArray?,
     ) {
         incomingNotifications.remove(callId)
         ongoingNotifications[callId] = callerName
+        pictures[callId] = picture
         activeForegroundCallId = callId
     }
 
@@ -539,6 +544,33 @@ class TelecomCoordinatorTest {
         assertFalse(h.proximityPort.isEnabledState)
         assertEquals(1, h.audioRouterPort.focusAbandonCount)
         assertEquals(1, h.notificationPort.stopForegroundCalls)
+    }
+
+    @Test
+    fun aColleaguesPictureShowsInTheRingingAndTheAnsweredCallNotification() {
+        val h = createHarness()
+        h.coordinator.reportIncomingCall(
+            WireIncomingCallRequest(
+                callId = "call-7",
+                handle = "201",
+                handleType = WireHandleType.PHONE_NUMBER,
+                displayName = "Anna Weber",
+                hasVideo = false,
+                serverId = "pbx.example.org",
+            ),
+        )
+        assertEquals(null, h.notificationPort.pictures["call-7"])
+
+        val picture = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)
+        h.coordinator.updateCall(WireCallUpdate(callId = "call-7", picture = picture))
+        assertTrue(picture.contentEquals(h.notificationPort.pictures["call-7"]))
+        assertEquals("Anna Weber", h.notificationPort.incomingNotifications["call-7"])
+
+        // A later update without a picture keeps it.
+        h.coordinator.updateCall(WireCallUpdate(callId = "call-7", displayName = "Anna Weber, Fernhill IT"))
+        h.coordinator.onSystemAnswer("call-7")
+        assertEquals("Anna Weber, Fernhill IT", h.notificationPort.ongoingNotifications["call-7"])
+        assertTrue(picture.contentEquals(h.notificationPort.pictures["call-7"]))
     }
 
     @Test

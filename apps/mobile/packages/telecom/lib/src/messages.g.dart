@@ -380,6 +380,7 @@ class WireCallUpdate {
     this.supportsHolding,
     this.supportsGrouping,
     this.supportsDtmf,
+    this.picture,
   });
 
   String callId;
@@ -398,6 +399,10 @@ class WireCallUpdate {
 
   bool? supportsDtmf;
 
+  /// The caller's picture (PNG or JPEG, about 96 px) for the call
+  /// notification; Android shows it, CallKit takes none.
+  Uint8List? picture;
+
   List<Object?> _toList() {
     return <Object?>[
       callId,
@@ -408,6 +413,7 @@ class WireCallUpdate {
       supportsHolding,
       supportsGrouping,
       supportsDtmf,
+      picture,
     ];
   }
 
@@ -425,6 +431,7 @@ class WireCallUpdate {
       supportsHolding: result[5] as bool?,
       supportsGrouping: result[6] as bool?,
       supportsDtmf: result[7] as bool?,
+      picture: result[8] as Uint8List?,
     );
   }
 
@@ -437,7 +444,7 @@ class WireCallUpdate {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(callId, other.callId) && _deepEquals(displayName, other.displayName) && _deepEquals(handle, other.handle) && _deepEquals(handleType, other.handleType) && _deepEquals(hasVideo, other.hasVideo) && _deepEquals(supportsHolding, other.supportsHolding) && _deepEquals(supportsGrouping, other.supportsGrouping) && _deepEquals(supportsDtmf, other.supportsDtmf);
+    return _deepEquals(callId, other.callId) && _deepEquals(displayName, other.displayName) && _deepEquals(handle, other.handle) && _deepEquals(handleType, other.handleType) && _deepEquals(hasVideo, other.hasVideo) && _deepEquals(supportsHolding, other.supportsHolding) && _deepEquals(supportsGrouping, other.supportsGrouping) && _deepEquals(supportsDtmf, other.supportsDtmf) && _deepEquals(picture, other.picture);
   }
 
   @override
@@ -446,7 +453,7 @@ class WireCallUpdate {
 
   @override
   String toString() {
-    return 'WireCallUpdate(callId: $callId, displayName: $displayName, handle: $handle, handleType: $handleType, hasVideo: $hasVideo, supportsHolding: $supportsHolding, supportsGrouping: $supportsGrouping, supportsDtmf: $supportsDtmf)';
+    return 'WireCallUpdate(callId: $callId, displayName: $displayName, handle: $handle, handleType: $handleType, hasVideo: $hasVideo, supportsHolding: $supportsHolding, supportsGrouping: $supportsGrouping, supportsDtmf: $supportsDtmf, picture: $picture)';
   }
 }
 

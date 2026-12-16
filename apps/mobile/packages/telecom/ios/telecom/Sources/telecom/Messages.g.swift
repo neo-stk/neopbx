@@ -431,6 +431,9 @@ struct WireCallUpdate: Hashable, CustomStringConvertible {
   var supportsHolding: Bool? = nil
   var supportsGrouping: Bool? = nil
   var supportsDtmf: Bool? = nil
+  /// The caller's picture (PNG or JPEG, about 96 px) for the call
+  /// notification; Android shows it, CallKit takes none.
+  var picture: FlutterStandardTypedData? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -443,6 +446,7 @@ struct WireCallUpdate: Hashable, CustomStringConvertible {
     let supportsHolding: Bool? = nilOrValue(pigeonVar_list[5])
     let supportsGrouping: Bool? = nilOrValue(pigeonVar_list[6])
     let supportsDtmf: Bool? = nilOrValue(pigeonVar_list[7])
+    let picture: FlutterStandardTypedData? = nilOrValue(pigeonVar_list[8])
 
     return WireCallUpdate(
       callId: callId,
@@ -452,7 +456,8 @@ struct WireCallUpdate: Hashable, CustomStringConvertible {
       hasVideo: hasVideo,
       supportsHolding: supportsHolding,
       supportsGrouping: supportsGrouping,
-      supportsDtmf: supportsDtmf
+      supportsDtmf: supportsDtmf,
+      picture: picture
     )
   }
   func toList() -> [Any?] {
@@ -465,13 +470,14 @@ struct WireCallUpdate: Hashable, CustomStringConvertible {
       supportsHolding,
       supportsGrouping,
       supportsDtmf,
+      picture,
     ]
   }
   static func == (lhs: WireCallUpdate, rhs: WireCallUpdate) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.callId, rhs.callId) && MessagesPigeonInternal.deepEquals(lhs.displayName, rhs.displayName) && MessagesPigeonInternal.deepEquals(lhs.handle, rhs.handle) && MessagesPigeonInternal.deepEquals(lhs.handleType, rhs.handleType) && MessagesPigeonInternal.deepEquals(lhs.hasVideo, rhs.hasVideo) && MessagesPigeonInternal.deepEquals(lhs.supportsHolding, rhs.supportsHolding) && MessagesPigeonInternal.deepEquals(lhs.supportsGrouping, rhs.supportsGrouping) && MessagesPigeonInternal.deepEquals(lhs.supportsDtmf, rhs.supportsDtmf)
+    return MessagesPigeonInternal.deepEquals(lhs.callId, rhs.callId) && MessagesPigeonInternal.deepEquals(lhs.displayName, rhs.displayName) && MessagesPigeonInternal.deepEquals(lhs.handle, rhs.handle) && MessagesPigeonInternal.deepEquals(lhs.handleType, rhs.handleType) && MessagesPigeonInternal.deepEquals(lhs.hasVideo, rhs.hasVideo) && MessagesPigeonInternal.deepEquals(lhs.supportsHolding, rhs.supportsHolding) && MessagesPigeonInternal.deepEquals(lhs.supportsGrouping, rhs.supportsGrouping) && MessagesPigeonInternal.deepEquals(lhs.supportsDtmf, rhs.supportsDtmf) && MessagesPigeonInternal.deepEquals(lhs.picture, rhs.picture)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -484,10 +490,11 @@ struct WireCallUpdate: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: supportsHolding, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: supportsGrouping, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: supportsDtmf, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: picture, hasher: &hasher)
   }
 
   public var description: String {
-    return "WireCallUpdate(callId: \(String(describing: callId)), displayName: \(String(describing: displayName)), handle: \(String(describing: handle)), handleType: \(String(describing: handleType)), hasVideo: \(String(describing: hasVideo)), supportsHolding: \(String(describing: supportsHolding)), supportsGrouping: \(String(describing: supportsGrouping)), supportsDtmf: \(String(describing: supportsDtmf)))"
+    return "WireCallUpdate(callId: \(String(describing: callId)), displayName: \(String(describing: displayName)), handle: \(String(describing: handle)), handleType: \(String(describing: handleType)), hasVideo: \(String(describing: hasVideo)), supportsHolding: \(String(describing: supportsHolding)), supportsGrouping: \(String(describing: supportsGrouping)), supportsDtmf: \(String(describing: supportsDtmf)), picture: \(String(describing: picture)))"
   }
 }
 

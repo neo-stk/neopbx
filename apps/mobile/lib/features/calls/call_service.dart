@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:call_engine/call_engine.dart' as ce;
 import 'package:call_engine/flutter_webrtc.dart';
@@ -81,6 +82,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     this.emergencyCheckWait = const Duration(seconds: 2),
     this.ringsItself = false,
     this.mayRing,
+    this.callerPicture,
     RingToneFileWriter? ringToneFile,
     CallDiagnosticsLog? diagnosticsLog,
     PreferencesStore? preferences,
@@ -124,6 +126,13 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   /// Asked before the app rings itself: false while the computer's do not
   /// disturb is on (the call still shows, silently).
   final Future<bool> Function()? mayRing;
+
+  /// The picture of the colleague behind [number] on a phone system, null
+  /// for none: the system's call notification shows it (#1101).
+  final Future<Uint8List?> Function(String systemId, String number)? callerPicture;
+
+  /// The calls on the call system whose caller's picture was looked up.
+  final Set<String> _picturesAsked = {};
   bool _ringing = false;
   bool _waiting = false;
 
@@ -893,6 +902,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
         // The call may have left the call screen meanwhile.
       }
     }
+    unawaited(_sendCallerPicture(pushCall.systemId, provisionalTelecomId, fromNumber));
     if (state == 'missed') {
       _pushCalls.remove(provisionalTelecomId);
       pushCall.cancelTimer();
@@ -1933,7 +1943,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
               hasVideo: false,
               serverId: slot.system.id,
             ),
-          ),
+          ).then((_) => _sendCallerPicture(slot.system.id, telecomId, snap.remote.number)),
         );
       }
       _clearMovedCall();
@@ -1981,7 +1991,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
           hasVideo: false,
           serverId: slot.system.id,
         ),
-      ),
+      ).then((_) => _sendCallerPicture(slot.system.id, telecomId, snap.remote.number)),
     );
   }
 
@@ -3413,6 +3423,20 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       await _telecom.reportCallConnected(telecomId);
     } on Object {
       // Ignore on unsupported hosts.
+    }
+  }
+
+  /// Gives the call system the picture of the colleague who calls, once per
+  /// call, after the call rings: the ring never waits for the picture.
+  Future<void> _sendCallerPicture(String systemId, String telecomId, String number) async {
+    final lookup = callerPicture;
+    if (lookup == null || number.isEmpty || !_picturesAsked.add(telecomId)) return;
+    try {
+      final picture = await lookup(systemId, number);
+      if (picture == null || picture.isEmpty || _disposed) return;
+      await _telecom.updateCall(tc.CallUpdate(callId: telecomId, picture: picture));
+    } on Object {
+      // The call may have left the call screen meanwhile; the initials stay.
     }
   }
 

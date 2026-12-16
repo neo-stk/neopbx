@@ -15,6 +15,8 @@ data class ManagedCall(
     var isHeld: Boolean = false,
     var isMuted: Boolean = false,
     var groupWithCallId: String? = null,
+    /** The caller's picture for the call notification, from the app. */
+    var picture: ByteArray? = null,
 ) {
     fun resolvedDisplayName(fallback: String): String {
         val name = displayName?.trim()
@@ -282,6 +284,7 @@ class TelecomCoordinator(
             update.handle?.let { call.handle = it }
             update.handleType?.let { call.handleType = it }
             update.hasVideo?.let { call.hasVideo = it }
+            update.picture?.let { call.picture = it }
             snapshot = call.copy()
         }
 
@@ -412,6 +415,7 @@ class TelecomCoordinator(
                 callerName = snapshot.resolvedDisplayName(fallback),
                 handle = snapshot.handle,
                 hasVideo = snapshot.hasVideo,
+                picture = snapshot.picture,
             )
         }
     }
@@ -915,6 +919,7 @@ class TelecomCoordinator(
                 callerName = callerName,
                 handle = snapshot.handle,
                 hasVideo = snapshot.hasVideo,
+                picture = snapshot.picture,
             )
         } else {
             notificationPort.showOngoingCallNotification(
@@ -923,6 +928,7 @@ class TelecomCoordinator(
                 handle = snapshot.handle,
                 isHeld = snapshot.isHeld,
                 isMuted = snapshot.isMuted,
+                picture = snapshot.picture,
             )
         }
     }

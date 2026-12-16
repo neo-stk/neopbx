@@ -864,6 +864,12 @@ notification's small icon from its alpha only, so it is the one-colour mark
 `TelecomRuntime.notificationSmallIcon` and `notificationAccentColor`, which `NeoPbxApplication`
 sets. `test/app_icon_test.dart` fails when a notification uses another small icon.
 
+A call from a colleague with a profile picture shows that picture in the call notification on
+Android, ringing and answered (#1101). The app looks up the 96 px copy by the calling extension
+on the phone system the call came from, after the call rings, so the ring never waits for it.
+CallKit on iOS takes no picture for a call, and the app writes no colleagues into the phone's
+address book: those contacts are the person's own, and other apps read them.
+
 The desktop app's icon on Windows is the mark alone on a transparent ground, with no tile behind
 it: `desktop-icon.ico` (16 to 256 px) from neodeskapp/branding (`neopbx/png/`, made by
 `tools/make_png.mjs` and `tools/make_icons.py`), unchanged, as

@@ -120,6 +120,7 @@ class WireCallUpdate {
     this.supportsHolding,
     this.supportsGrouping,
     this.supportsDtmf,
+    this.picture,
   });
 
   final String callId;
@@ -130,6 +131,10 @@ class WireCallUpdate {
   final bool? supportsHolding;
   final bool? supportsGrouping;
   final bool? supportsDtmf;
+
+  /// The caller's picture (PNG or JPEG, about 96 px) for the call
+  /// notification; Android shows it, CallKit takes none.
+  final Uint8List? picture;
 }
 
 class WireAudioRoute {
