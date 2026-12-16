@@ -388,7 +388,12 @@ func (q *winQueue) Has(id uint32) (bool, error) {
 // with its full SID (aceSDDL): Windows' own SDDL writes the computer's
 // Administrator as LA.
 func printerDescriptor(name string) (string, error) {
-	sd, err := windows.GetNamedSecurityInfo(name, windows.SE_PRINTER, windows.DACL_SECURITY_INFORMATION)
+	sd, err := windows.GetNamedSecurityInfo(name, windows.SE_PRINTER, windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION)
+	if err != nil {
+		return "", err
+	}
+	// The owner may change the access list whatever it says (P146c (4))
+	owner, _, err := sd.Owner()
 	if err != nil {
 		return "", err
 	}
@@ -401,6 +406,9 @@ func printerDescriptor(name string) (string, error) {
 		return "", errors.New("faxprinter: the printer has no access list")
 	}
 	var b strings.Builder
+	if owner != nil {
+		b.WriteString("O:" + owner.String())
+	}
 	b.WriteString("D:")
 	for i := uint32(0); i < uint32(dacl.AceCount); i++ {
 		var ace *windows.ACCESS_ALLOWED_ACE

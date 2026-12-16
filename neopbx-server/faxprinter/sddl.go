@@ -19,6 +19,10 @@ var sddlRights = map[string]uint32{
 	"KA": 0xF003F, "KR": 0x20019, "KW": 0x20006, "KX": 0x20019,
 }
 
+// The rights that let a holder change who may print (P146c (4)): write the
+// access list (WD), take ownership (WO), and generic all, which holds both.
+const sddlChanges = 0x40000 | 0x80000 | 0x10000000
+
 // The rights that let a printer's holder print: PRINTER_ACCESS_USE (SW),
 // and every generic right, since Windows maps generic all, execute, read
 // and write of a printer to rights that hold it (PRINTER_READ and the rest
@@ -129,6 +133,18 @@ func OnlyAccountPrints(sddl, sid string) bool {
 	if !ok {
 		return false
 	}
+	// Nobody but the account, the administrators and the system may change who prints (P146c (4)): an
+	// owner or an entry that could give another account the right to print makes it not the account's
+	changer := func(s string) bool {
+		switch s {
+		case sid, "SY", "S-1-5-18", "BA", "S-1-5-32-544":
+			return false
+		}
+		return true
+	}
+	if owner, ok := sddlOwner(sddl); ok && changer(owner) {
+		return false
+	}
 	others := func(s string) bool {
 		switch s {
 		case sid, "SY", "S-1-5-18", "AC", "S-1-15-2-1":
@@ -148,6 +164,9 @@ func OnlyAccountPrints(sddl, sid string) bool {
 		case "D":
 			continue
 		case "A":
+			if e.rights&sddlChanges != 0 && changer(e.sid) {
+				return false
+			}
 			if e.rights&sddlPrints == 0 {
 				continue
 			}
@@ -163,6 +182,21 @@ func OnlyAccountPrints(sddl, sid string) bool {
 		}
 	}
 	return account
+}
+
+// sddlOwner is the descriptor's owner (O:), when it names one.
+func sddlOwner(sddl string) (string, bool) {
+	rest, ok := strings.CutPrefix(sddl, "O:")
+	if !ok {
+		return "", false
+	}
+	end := len(rest)
+	for _, mark := range []string{"G:", "D:", "S:"} {
+		if i := strings.Index(rest, mark); i >= 0 && i < end {
+			end = i
+		}
+	}
+	return rest[:end], end > 0
 }
 
 // aceSDDL writes one entry of an access list as SDDL with the full SID,
