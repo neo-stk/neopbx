@@ -1546,7 +1546,10 @@ turn the printer off in Settings.
   Start menu entry and an uninstaller that Apps & features lists (`/S` installs and removes it
   without asking; uninstalling also takes back the app's start at sign-in and the link handlers
   that point to this install), and an MSI (WiX 5) for roll-out that puts it in
-  `C:\Program Files\NeoPBX` for every person. `msiexec /i neopbx-desktop-<version>-windows-x64.msi
+  `C:\Program Files\NeoPBX` for every person. A computer has one kind: the installer for one person
+  stops with exit code 3 while the MSI is installed, and the MSI stops (1603) while the account
+  that runs it has the installer's install; each says to remove the other in Settings first.
+  `msiexec /i neopbx-desktop-<version>-windows-x64.msi
   /qn SERVER=https://pbx.example.com` keeps that phone system under `HKLM\SOFTWARE\NeoPBX`
   (`Server`), which only administrators can write. The app reads it at every start through the
   registry's own API (`readMachineServer`, 64-bit view), with no program or environment variable

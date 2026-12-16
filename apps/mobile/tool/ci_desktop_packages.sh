@@ -303,6 +303,12 @@ windows() {
   echo "installer: a server under HKCU is no preset"
   add_printer "$dir"
   update_running "$dir"
+  # One kind of install a computer: the MSI stops while this account has the installer's
+  local refused
+  refused="$(ask_windows "(Start-Process msiexec -ArgumentList '/i','$(cygpath -w "$msi")','/qn' -Wait -PassThru).ExitCode")"
+  [ "${refused//[$'\r\n ']/}" = 1603 ] || fail "the MSI installed next to the installer's install: $refused"
+  [ ! -e "$(cygpath -u "$PROGRAMFILES")/NeoPBX/neopbx.exe" ] || fail "the refused MSI left files in Program Files"
+  echo "installer: the MSI refuses to install next to it"
   MSYS_NO_PATHCONV=1 "$dir/uninstall.exe" /S
   for _ in $(seq 1 60); do [ ! -e "$dir" ] && break; sleep 1; done
   [ ! -e "$dir" ] || fail "$dir is still there after uninstalling"
@@ -326,6 +332,13 @@ windows() {
   # The app reads it through the registry's API and takes it for the sign-in (#1900)
   start "$program_files/neopbx.exe" MSI '"event":"preset_server".*"from":"msi".*"taken":true'
   echo "MSI: the app took the administrator's server from the registry"
+  # And the installer for one person stops while the MSI is there
+  code=0
+  MSYS_NO_PATHCONV=1 "$exe" /S || code=$?
+  sleep 3
+  [ "$code" = 3 ] || fail "the installer for one person ran next to the MSI: exit $code"
+  [ ! -e "$local_app_data/Programs/NeoPBX/neopbx.exe" ] || fail "the installer for one person installed next to the MSI"
+  echo "MSI: the installer for one person refuses to install next to it"
   # The MSI's update (P155a): the raised step works only in a folder it makes inside the install folder and
   # proves. A normal account cannot make that folder; one made for it all the same is refused.
   local nonce=0123456789abcdef0123456789abcdef pw program_win updates_win
