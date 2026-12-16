@@ -2053,6 +2053,36 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopTrayShow => 'A NeoPBX megjelenítése';
 
   @override
+  String get desktopUpdateBadSignature =>
+      'Egy frissítés nem ment át az ellenőrzésen: az aláírása nem a NeoPBX-é. Semmi sem lett telepítve.';
+
+  @override
+  String desktopUpdateByAdmin(String version) {
+    return 'Megjelent a(z) $version verzió. Ezen a számítógépen a rendszergazda telepíti.';
+  }
+
+  @override
+  String get desktopUpdateCheckFailed => 'A NeoPBX nem tudott frissítéseket keresni. Később újra megpróbálja.';
+
+  @override
+  String desktopUpdateFailed(String version) {
+    return 'A(z) $version verziót nem sikerült telepíteni. A NeoPBX a korábbiak szerint fut tovább.';
+  }
+
+  @override
+  String desktopUpdateInstall(String version) {
+    return 'A(z) $version verzió telepítése';
+  }
+
+  @override
+  String get desktopUpdateNotWritable =>
+      'A NeoPBX nem tudja lecserélni magát a mappájában. A frissítésekhez helyezd az AppImage-et egy olyan mappába, amelyet módosíthatsz.';
+
+  @override
+  String get desktopUpdateOthersOpen =>
+      'Ezen a számítógépen valaki más nyitva tartja a NeoPBX-et. Telepítsd a frissítést, amikor bezárta.';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'A NeoPBX-nek mikrofon kell az üdvözlés felvételéhez. Engedélyezd a mikrofont a NeoPBX számára a számítógép beállításaiban, majd próbáld újra.';
 

@@ -43,6 +43,7 @@ const ext = (over: Partial<Extension>): Extension => ({
 	outbound_caller_id: '',
 	emergency_caller_id: '',
 	outbound_calls: 'all',
+	show_number: 'department',
 	ring_seconds: 0,
 	devices: 0,
 	created_at: '2026-12-05T09:00:00.000Z',
@@ -177,7 +178,8 @@ describe('CSV in 3CX layout', () => {
 					name: 'Door phone',
 					enabled: false,
 					outbound_calls: 'internal',
-					ring_seconds: 20
+					ring_seconds: 20,
+					show_number: 'never'
 				})
 			],
 			{
@@ -199,9 +201,10 @@ describe('CSV in 3CX layout', () => {
 			'0',
 			'all',
 			'',
-			'0'
+			'0',
+			'department'
 		]);
-		expect(rows[2]?.slice(6)).toEqual(['Fernhill IT', '1', 'internal', '', '20']);
+		expect(rows[2]?.slice(6)).toEqual(['Fernhill IT', '1', 'internal', '', '20', 'never']);
 	});
 
 	test('writes names a spreadsheet would run as formulas as text, and reads them back', () => {
@@ -485,5 +488,29 @@ describe('the recorded answer', () => {
 		const recorded = (await import('../../fixtures/extensions/extension-of-account.json')).default;
 		const page = v.parse(wrapped(ExtensionPage), recorded);
 		expect(page.items[0]).toMatchObject({ number: '202', account_name: 'Lea Brandt', devices: 3 });
+	});
+});
+
+describe('the number on outside calls in CSV (#1873)', () => {
+	const ctx = { departments: [], defaultDepartment: '1', accounts: new Map(), dids: [] };
+	const t = (key: string, p?: Record<string, string | number>) => (p ? `${key} ${JSON.stringify(p)}` : key);
+
+	test('reads always, never and department, and names any other value', () => {
+		const plan = planImport(
+			parseCsv(
+				[
+					'Number,FirstName,ShowNumber',
+					'200,Clara,Never',
+					'201,Ben,department',
+					'202,Lea,',
+					'203,Max,hidden'
+				].join('\n')
+			),
+			ctx
+		);
+		expect(plan.rows.map((r) => r.item.show_number)).toEqual(['never', 'department', undefined, undefined]);
+		expect(plan.rows[3]?.problems.map((p) => problemText(p, t))).toEqual([
+			'extensions.problem_show_number {"value":"hidden"}'
+		]);
 	});
 });

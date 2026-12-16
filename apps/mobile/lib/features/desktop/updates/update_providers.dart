@@ -1,0 +1,748 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/logging/app_log.dart';
+import '../../../core/platform/desktop_platform.dart';
+import '../../calls/call_providers.dart';
+import '../../fax/fax_providers.dart';
+import '../fax_printer/printer_controller.dart';
+import '../policy.dart';
+import '../strip/strip_state.dart';
+import '../tray/tray_providers.dart';
+import 'desktop_updater.dart';
+import 'release_key.dart';
+import 'windows_install.dart';
+
+/// The version this build is, as its package was built
+/// (`--dart-define=NEOPBX_VERSION=1.2.3`); empty in a build that was not
+/// made as a release, which is then not updated.
+const buildVersion = String.fromEnvironment('NEOPBX_VERSION');
+
+/// The package this install came from, as its installer wrote it next to
+/// the program (`package-kind`: exe, msi, deb, rpm), an AppImage (which
+/// says so in `APPIMAGE`), or the disk image on macOS. Null for a build
+/// that was not installed from a package: it is not updated.
+String? installKind({String? executable, Map<String, String>? environment}) {
+  final env = environment ?? Platform.environment;
+  if ((env['APPIMAGE'] ?? '').isNotEmpty) return 'appimage';
+  final exe = File(executable ?? Platform.resolvedExecutable);
+  final marker = File('${exe.parent.path}${Platform.pathSeparator}package-kind');
+  try {
+    final kind = marker.readAsStringSync().trim();
+    if (const {'exe', 'msi', 'dmg', 'deb', 'rpm'}.contains(kind)) return kind;
+  } on FileSystemException {
+    // No marker: not installed from a package.
+  }
+  return null;
+}
+
+/// What an install step answered once it had the package: whether the app
+/// quits for it, and how the app takes it back when a call or a fax starts
+/// before it quits (P155a (3)).
+@immutable
+class InstallStart {
+  const InstallStart({required this.quit, this.cancel});
+
+  final bool quit;
+  final Future<void> Function()? cancel;
+}
+
+typedef PackageInstaller = Future<InstallStart> Function(File package, String kind, AppVersion version);
+
+/// The command that starts the AppImage at [target] once the process [app]
+/// has ended: a small shell that waits for it. [hidden]: in the tray, as
+/// the app was.
+(String, List<String>) appImageRestart(int app, String target, {bool hidden = false}) => (
+  '/bin/sh',
+  [
+    '-c',
+    r'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; t="$2"; shift 2; exec "$t" "$@"',
+    'neopbx-update',
+    '$app',
+    target,
+    if (hidden) '--hidden',
+  ],
+);
+
+/// Puts [package] in the place of the AppImage at [target]: a new file of
+/// its own beside it, checked after the copy, made executable (755), then
+/// moved over the old one in one step. The target must be a plain file, not
+/// a link (which would replace whatever it points to).
+Future<void> replaceAppImage(File package, String target) async {
+  if (target.isEmpty || FileSystemEntity.typeSync(target, followLinks: false) != FileSystemEntityType.file) {
+    throw const FileSystemException('the AppImage is not a plain file');
+  }
+  final next = File('$target.update-${DateTime.now().microsecondsSinceEpoch}');
+  await next.create(exclusive: true);
+  try {
+    await package.openRead().pipe(next.openWrite());
+    if (await next.length() != await package.length()) throw const FileSystemException('copy');
+    final chmod = await Process.run('/bin/chmod', ['755', next.path]);
+    if (chmod.exitCode != 0) throw const FileSystemException('chmod');
+    await next.rename(target);
+  } on Object {
+    if (next.existsSync()) await next.delete();
+    rethrow;
+  }
+}
+
+/// Starts a downloaded package the way its kind installs. [hidden]: the app
+/// comes back in the tray, as it was. Throws [UpdateInstallRefused] when
+/// the install does not start.
+Future<InstallStart> installPackage(File package, String kind, AppVersion version, {bool hidden = false}) async {
+  switch (kind) {
+    case 'exe' || 'msi':
+      // The fax printer program's update steps (P155a (2)): the helper hands the package over and waits; the
+      // per-account installer replaces the install folder, so its helper runs from a copy in the download's
+      // folder; for the MSI it runs from the install folder (allowed where only Program Files may run
+      // programs) and goes on from the raised step's proven folder
+      final dir = File(Platform.resolvedExecutable).parent.path;
+      final program = '$dir\\neopbx-fax-printer.exe';
+      final folder = package.parent.path;
+      final helper = kind == 'exe' ? '$folder\\neopbx-update.exe' : program;
+      if (kind == 'exe') await File(program).copy(helper);
+      final status = File('$folder\\status');
+      final cancel = File('$folder\\cancel');
+      for (final f in [status, cancel]) {
+        if (f.existsSync()) f.deleteSync();
+      }
+      await Process.start(
+        helper,
+        windowsHelperArgs(
+          kind: kind,
+          dir: dir,
+          package: package.path,
+          version: '$version',
+          result: windowsUpdateResult(),
+          status: status.path,
+          cancel: cancel.path,
+          nonce: updateNonce(),
+          app: pid,
+          hidden: hidden,
+        ),
+        mode: ProcessStartMode.detached,
+      );
+      // The administrator may take a while at the system's prompt
+      final said = await handOver(status, cancel, Duration(minutes: kind == 'msi' ? 15 : 1));
+      if (said != 'ready') throw UpdateInstallRefused(said);
+      return InstallStart(quit: true, cancel: () => cancel.writeAsString(''));
+    case 'appimage':
+      // The new AppImage takes the old one's place; the next start runs it.
+      final target = Platform.environment['APPIMAGE'] ?? '';
+      await replaceAppImage(package, target);
+      // Started once this app has quit: started before, it would hand its start to the app still running
+      final (shell, args) = appImageRestart(pid, target, hidden: hidden);
+      await Process.start(shell, args, mode: ProcessStartMode.detached);
+      return const InstallStart(quit: true);
+    default:
+      // deb, rpm and the disk image are installed for the whole computer and only said (P155a (5))
+      throw const UpdateInstallRefused('failed');
+  }
+}
+
+@immutable
+class UpdateState {
+  const UpdateState({
+    this.ready,
+    this.problem,
+    this.checkedAt,
+    this.failed,
+    this.byAdministrator,
+    this.cannotReplace = false,
+    this.othersOpen = false,
+    this.failedReason,
+  });
+
+  /// A checked update, downloaded and waiting to be installed.
+  final ({AvailableUpdate update, File file})? ready;
+  final UpdateProblem? problem;
+  final DateTime? checkedAt;
+
+  /// The version whose install did not go through: Settings says so, and
+  /// Quit does not try it again before the next check (P155a (4)).
+  final AppVersion? failed;
+
+  /// Why: `cancelled` (the system's prompt was declined), `others_open`,
+  /// `refused`, `fax_printer`, `app_running`, `installer`, `failed`.
+  final String? failedReason;
+
+  /// A newer version for an app installed for the whole computer, which a
+  /// person without administrator rights does not install: Settings says
+  /// who does (P155).
+  final AppVersion? byAdministrator;
+
+  /// The AppImage is in a folder the account cannot change: Settings says
+  /// so instead of offering the update.
+  final bool cannotReplace;
+
+  /// The administrator's install waits: someone else on the computer has
+  /// NeoPBX open.
+  final bool othersOpen;
+}
+
+/// Whether an install can start now and what it does to the fax printer, as
+/// Quit asks it (P155): [ask] puts the question about waiting printouts with
+/// the printer paused; then [stop] ends it (the install started) or
+/// [resume] lets it go on (it did not).
+@immutable
+class InstallGate {
+  const InstallGate({required this.ask, required this.stop, required this.resume});
+
+  /// Asks the person; false when they go back.
+  final Future<bool> Function() ask;
+  final Future<void> Function() stop;
+  final Future<void> Function() resume;
+
+  static Future<bool> _yes() async => true;
+  static Future<void> _nothing() async {}
+
+  /// No fax printer to ask (tests, a computer without one).
+  static const none = InstallGate(ask: _yes, stop: _nothing, resume: _nothing);
+}
+
+/// The gate an install goes through: Quit's question about waiting
+/// printouts, with the fax printer held until the install started or not.
+final installGateProvider = Provider<InstallGate>((ref) {
+  FaxPrinterController printer() => ref.read(faxPrinterProvider.notifier);
+  return InstallGate(
+    ask: () => printer().confirmQuit(
+      (count) => askAboutWaitingPrintouts(ref, ref.read(desktopWindowProvider), count),
+      stop: false,
+    ),
+    stop: () => printer().finishQuit(),
+    resume: () => printer().cancelQuit(),
+  );
+});
+
+/// Why this build does not look for updates; null when it does.
+final updaterOffProvider = Provider<String?>(
+  (ref) =>
+      updaterOffReason(computer: isDesktopPlatform, kind: installKind(), version: buildVersion, keyPem: releaseKeyPem),
+);
+
+/// Why a build with these does not look for updates, decided at the start
+/// without throwing; null when it does.
+String? updaterOffReason({
+  required bool computer,
+  required String? kind,
+  required String version,
+  required String keyPem,
+}) {
+  if (!computer) return 'not a computer';
+  if (kind == null) return 'not installed from a package';
+  if (AppVersion.parse(version) == null) return 'no build version';
+  if (releaseKeyFrom(keyPem) == null) {
+    return releaseKeyGiven(keyPem) ? 'the release key is not valid' : 'no release key';
+  }
+  return null;
+}
+
+/// The HTTP side of the updater: only https to [updateHosts], every
+/// redirect followed by hand and checked, small answers read whole with a
+/// cap and within [bodyDeadline], the bodies of redirects and errors too.
+/// GitHub's release list is asked with the ETag of its last answer, which a
+/// 304 answers without counting against the address's limit (P155a (8)).
+/// [proxy] finds the system's proxy for https (`host:port`, or null), once,
+/// before the first request (P155a (8)).
+class UpdateHttp {
+  UpdateHttp({bool Function(Uri url)? allowed, this.bodyDeadline = const Duration(minutes: 1), this.proxy})
+    : _allowed = allowed ?? updateUrlAllowed {
+    client
+      ..userAgent = 'NeoPBX desktop'
+      ..connectionTimeout = const Duration(seconds: 30);
+  }
+
+  final Future<String?> Function()? proxy;
+  Future<void>? _proxyFound;
+
+  Future<void> _ready() => _proxyFound ??= () async {
+    String? found;
+    try {
+      found = await proxy?.call();
+    } on Object {
+      // No proxy known: the environment's, as before
+    }
+    client.findProxy = (uri) => found != null ? 'PROXY $found' : HttpClient.findProxyFromEnvironment(uri);
+  }();
+
+  final client = HttpClient();
+  final bool Function(Uri url) _allowed;
+  final Duration bodyDeadline;
+
+  /// The last answer of each list page, by its ETag.
+  final _saved = <Uri, ({String etag, Uint8List body})>{};
+
+  /// The most of a redirect's or an error's body that is read before the
+  /// connection goes.
+  static const discardCap = 64 * 1024;
+
+  Future<void> _discard(HttpClientResponse res) async {
+    final done = Completer<void>();
+    var seen = 0;
+    late final StreamSubscription<List<int>> sub;
+    final timer = Timer(const Duration(seconds: 10), () {
+      unawaited(sub.cancel());
+      if (!done.isCompleted) done.complete();
+    });
+    sub = res.listen(
+      (chunk) {
+        seen += chunk.length;
+        if (seen > discardCap) {
+          unawaited(sub.cancel());
+          if (!done.isCompleted) done.complete();
+        }
+      },
+      onError: (Object _) {
+        if (!done.isCompleted) done.complete();
+      },
+      onDone: () {
+        if (!done.isCompleted) done.complete();
+      },
+      cancelOnError: true,
+    );
+    await done.future;
+    timer.cancel();
+  }
+
+  /// The answer of [url] after its redirects; null for 304 (not modified).
+  Future<HttpClientResponse?> _follow(Uri url, {String? etag}) async {
+    await _ready();
+    var at = url;
+    for (var hop = 0; hop < 5; hop++) {
+      if (!_allowed(at)) throw HttpException('not fetched from ${at.host}', uri: at);
+      final req = await client.getUrl(at);
+      req.followRedirects = false;
+      if (etag != null && hop == 0) req.headers.set(HttpHeaders.ifNoneMatchHeader, etag);
+      final res = await req.close().timeout(const Duration(seconds: 30));
+      if (res.isRedirect) {
+        final location = res.headers.value(HttpHeaders.locationHeader);
+        await _discard(res);
+        if (location == null) throw HttpException('redirect without a place', uri: at);
+        at = at.resolve(location);
+        continue;
+      }
+      if (res.statusCode == HttpStatus.notModified && etag != null && hop == 0) {
+        await _discard(res);
+        return null;
+      }
+      if (res.statusCode != 200) {
+        await _discard(res);
+        throw HttpException('HTTP ${res.statusCode}', uri: at);
+      }
+      return res;
+    }
+    throw HttpException('too many redirects', uri: url);
+  }
+
+  Future<Uint8List> get(Uri url, int maxBytes) async {
+    final saved = _saved[url];
+    final res = await _follow(url, etag: saved?.etag);
+    if (res == null) return saved!.body;
+    final out = BytesBuilder(copy: false);
+    final done = Completer<Uint8List>();
+    late final StreamSubscription<List<int>> sub;
+    final timer = Timer(bodyDeadline, () {
+      unawaited(sub.cancel());
+      if (!done.isCompleted) done.completeError(HttpException('too slow', uri: url));
+    });
+    sub = res.listen(
+      (chunk) {
+        out.add(chunk);
+        if (out.length > maxBytes) {
+          unawaited(sub.cancel());
+          if (!done.isCompleted) done.completeError(HttpException('too large', uri: url));
+        }
+      },
+      onError: (Object e) {
+        if (!done.isCompleted) done.completeError(e);
+      },
+      onDone: () {
+        if (!done.isCompleted) done.complete(out.takeBytes());
+      },
+      cancelOnError: true,
+    );
+    try {
+      final body = await done.future;
+      final tag = res.headers.value(HttpHeaders.etagHeader);
+      if (tag != null && tag.length <= 256) _saved[url] = (etag: tag, body: body);
+      return body;
+    } finally {
+      timer.cancel();
+    }
+  }
+
+  Future<Stream<List<int>>> open(Uri url) async => (await _follow(url))!;
+}
+
+/// The system's proxy for https as `host:port`, or null: on macOS from
+/// `scutil --proxy`, on Windows from the account's Internet settings (the
+/// fax printer program's `proxy` step reads them through the registry's
+/// API). Elsewhere the environment's (`https_proxy`), as HttpClient reads
+/// it. A proxy found by a script (PAC) is not followed.
+Future<String?> systemProxy() async {
+  try {
+    if (Platform.isMacOS) return macProxy('${(await Process.run('/usr/sbin/scutil', const ['--proxy'])).stdout}');
+    if (Platform.isWindows) {
+      final dir = File(Platform.resolvedExecutable).parent.path;
+      final r = await Process.run('$dir\\neopbx-fax-printer.exe', const ['proxy']);
+      final out = '${r.stdout}'.trim();
+      return r.exitCode == 0 && proxyAddress.hasMatch(out) ? out : null;
+    }
+  } on Object {
+    // None known
+  }
+  return null;
+}
+
+/// A proxy's address: a host and a port, nothing else.
+final proxyAddress = RegExp(r'^[A-Za-z0-9.\-]{1,253}:[0-9]{1,5}$|^\[[0-9A-Fa-f:.]{2,45}\]:[0-9]{1,5}$');
+
+/// The https proxy of macOS' `scutil --proxy`, or null when it is off.
+String? macProxy(String text) {
+  String? value(String key) => RegExp('^\\s*$key\\s*:\\s*(\\S+)\\s*\$', multiLine: true).firstMatch(text)?.group(1);
+  if (value('HTTPSEnable') != '1') return null;
+  final host = value('HTTPSProxy'), port = value('HTTPSPort');
+  if (host == null || port == null) return null;
+  final address = host.contains(':') ? '[$host]:$port' : '$host:$port';
+  return proxyAddress.hasMatch(address) ? address : null;
+}
+
+final updaterProvider = Provider<DesktopUpdater?>((ref) {
+  if (ref.watch(updaterOffProvider) != null) return null;
+  final http = UpdateHttp(proxy: systemProxy);
+  ref.onDispose(() => http.client.close(force: true));
+  return DesktopUpdater(
+    current: AppVersion.parse(buildVersion)!,
+    os: switch (defaultTargetPlatform) {
+      TargetPlatform.windows => 'windows',
+      TargetPlatform.macOS => 'macos',
+      _ => 'linux',
+    },
+    arch: Platform.version.contains('arm64') ? 'arm64' : 'x64',
+    kind: installKind()!,
+    fetch: http.get,
+    open: http.open,
+    key: releaseKeyFrom(releaseKeyPem)!,
+  );
+});
+
+typedef PackageStarter = Future<InstallStart> Function(File package, String kind, AppVersion version, {bool hidden});
+
+/// Starts a package's install (installPackage).
+final packageStarterProvider = Provider<PackageStarter>((ref) => installPackage);
+
+/// The install as the app does it: the app comes back the way it was, in
+/// the tray when its window was hidden.
+final packageInstallerProvider = Provider<PackageInstaller>(
+  (ref) =>
+      (package, kind, version) async => ref.read(packageStarterProvider)(
+        package,
+        kind,
+        version,
+        hidden: !await ref.read(desktopWindowProvider).visible(),
+      ),
+);
+
+/// Whether the account may replace the running AppImage: its folder takes a
+/// new file (one in /opt or /usr/local/bin that root put there does not).
+Future<bool> appImageReplaceable({Map<String, String>? environment}) async {
+  final target = (environment ?? Platform.environment)['APPIMAGE'] ?? '';
+  if (target.isEmpty) return false;
+  final probe = File('${File(target).parent.path}/.neopbx-update-${DateTime.now().microsecondsSinceEpoch}');
+  try {
+    await probe.create(exclusive: true);
+    await probe.delete();
+    return true;
+  } on Object {
+    return false;
+  }
+}
+
+final appImageReplaceableProvider = Provider<Future<bool> Function()>((ref) => appImageReplaceable);
+
+/// Where the Windows install helper leaves its result for the next start;
+/// null elsewhere.
+final updateResultFileProvider = Provider<String?>(
+  (ref) => defaultTargetPlatform == TargetPlatform.windows ? windowsUpdateResult() : null,
+);
+
+/// Whether this Windows account is an administrator (also one whose rights
+/// wait behind the system's prompt): Windows' own whoami by its full path.
+Future<bool> windowsAdministrator() async {
+  try {
+    final root = Platform.environment['SystemRoot'] ?? r'C:\Windows';
+    final r = await Process.run('$root\\System32\\whoami.exe', const ['/groups', '/fo', 'csv', '/nh']);
+    return r.exitCode == 0 && '${r.stdout}'.contains('"S-1-5-32-544"');
+  } on Object {
+    return false;
+  }
+}
+
+final windowsAdministratorProvider = Provider<Future<bool> Function()>((ref) => windowsAdministrator);
+
+/// A new folder for a download that only this account may use (the
+/// system's temp folder makes it with a name of its own, mode 700).
+final updateFolderProvider = Provider<Future<Directory> Function()>(
+  (ref) =>
+      () => Directory.systemTemp.createTemp('neopbx-update-'),
+);
+
+/// A random wait of at most the given one.
+final updateSpreadProvider = Provider<Duration Function(Duration most)>(
+  (ref) =>
+      (most) => Duration(seconds: Random.secure().nextInt(most.inSeconds + 1)),
+);
+
+/// Looks for an update a minute or more after the start and about every six hours,
+/// downloads it, and installs it when the app quits or the person asks:
+/// never while a call runs.
+final updatesProvider = NotifierProvider<Updates, UpdateState>(Updates.new);
+
+/// What an install did.
+enum InstallOutcome {
+  /// Nothing waits, a call runs, a fax is being sent, or another install is
+  /// under way.
+  notNow,
+
+  /// The person went back at the question about waiting printouts.
+  cancelled,
+
+  /// The install step did not start (someone else has NeoPBX open, the
+  /// system's prompt was declined, the step failed): said once, the app and
+  /// the fax printer go on, and Quit quits (P155a (4)). Asked at Quit, the
+  /// printouts question was answered and the fax printer has ended: the
+  /// app quits without asking again.
+  notStarted,
+
+  /// The package did not check again before its start: deleted, not run.
+  refused,
+
+  /// The package was handed over; the app quit for it.
+  started,
+
+  /// The system's installer opened the package and asks the person; the
+  /// app keeps running.
+  opened,
+}
+
+class Updates extends Notifier<UpdateState> {
+  Timer? _timer;
+  bool _checking = false;
+  bool _installing = false;
+
+  /// How long after the start, and then between, the app looks, each
+  /// spread by up to [firstSpread] and [betweenSpread] so that the computers
+  /// behind one address do not ask GitHub at once (P155a (8)).
+  static const firstCheck = Duration(minutes: 1);
+  static const firstSpread = Duration(minutes: 30);
+  static const between = Duration(hours: 5, minutes: 30);
+  static const betweenSpread = Duration(hours: 1);
+
+  @override
+  UpdateState build() {
+    ref.onDispose(() => _timer?.cancel());
+    if (ref.watch(updaterProvider) != null) {
+      _timer = Timer(firstCheck + ref.read(updateSpreadProvider)(firstSpread), _tick);
+    }
+    // The install steps ran before this start: what did not go through is said in Settings, once (the
+    // file goes when read), and that version is offered again at the next check (P155a (4))
+    final file = ref.watch(updateResultFileProvider);
+    final left = file == null ? null : takeWindowsUpdateResult(file);
+    final failed = left == null ? null : AppVersion.parse(left.version);
+    if (left != null && failed != null) {
+      _log('install_failed', version: failed, reason: left.reason);
+      return UpdateState(failed: failed, failedReason: left.reason);
+    }
+    return const UpdateState();
+  }
+
+  Future<void> _tick() async {
+    try {
+      await check();
+    } finally {
+      // The next look is always set, whatever this one met.
+      _timer = Timer(between + ref.read(updateSpreadProvider)(betweenSpread), _tick);
+    }
+  }
+
+  /// Looks again, also with a release waiting: one withdrawn or replaced
+  /// meanwhile is not offered, and its files go.
+  Future<void> check() async {
+    final updater = ref.read(updaterProvider);
+    if (updater == null || _checking || _installing) return;
+    _checking = true;
+    try {
+      // The administrator's policy can switch updates off and fix the channel (P155)
+      final policy = await ref.read(desktopPolicyProvider.future);
+      if (policy.updates == false) {
+        final ready = state.ready;
+        if (ready != null) await _remove(ready.file);
+        state = UpdateState(checkedAt: DateTime.now());
+        return;
+      }
+      // An AppImage the account cannot replace is not offered: Settings says why
+      if (updater.kind == 'appimage' && !await ref.read(appImageReplaceableProvider)()) {
+        final ready = state.ready;
+        if (ready != null) await _remove(ready.file);
+        state = UpdateState(cannotReplace: true, checkedAt: DateTime.now());
+        return;
+      }
+      final update = await updater.check(prerelease: policy.updateChannel == 'prerelease');
+      // An app installed for the whole computer is updated by an administrator, not from a person's
+      // account: without those rights Settings only says that a version is out and who installs it (P155).
+      // deb, rpm and the disk image have no raised step of the app's: always only said, nothing downloaded
+      // and no installer offered (P155a (5))
+      final saidOnly =
+          const {'deb', 'rpm', 'dmg'}.contains(updater.kind) ||
+          updater.kind == 'msi' && !await ref.read(windowsAdministratorProvider)();
+      if (update != null && saidOnly) {
+        final ready = state.ready;
+        if (ready != null) await _remove(ready.file);
+        state = UpdateState(byAdministrator: update.version, checkedAt: DateTime.now());
+        _log('by_administrator', version: update.version);
+        return;
+      }
+      // A version whose install did not go through is offered again now (P155a (4))
+      final ready = state.ready;
+      if (ready != null && update != null && update.version == ready.update.version) {
+        state = UpdateState(ready: ready, checkedAt: DateTime.now());
+        return;
+      }
+      if (ready != null) await _remove(ready.file);
+      if (update == null) {
+        state = UpdateState(checkedAt: DateTime.now());
+        return;
+      }
+      final folder = await ref.read(updateFolderProvider)();
+      try {
+        final file = await updater.download(update, folder);
+        state = UpdateState(ready: (update: update, file: file), checkedAt: DateTime.now());
+      } on Object {
+        await _removeFolder(folder);
+        rethrow;
+      }
+    } on UpdateException catch (e) {
+      // Said in Settings, a bad signature with its own sentence, and logged (P155a (6))
+      state = UpdateState(problem: e.problem, checkedAt: DateTime.now());
+      _log('check_failed', problem: e.problem);
+    } on Object catch (e) {
+      state = UpdateState(problem: UpdateProblem.badDownload, checkedAt: DateTime.now());
+      _log('check_failed', problem: UpdateProblem.badDownload, reason: '${e.runtimeType}');
+    } finally {
+      _checking = false;
+    }
+  }
+
+  Future<void> _remove(File file) => _removeFolder(file.parent);
+
+  Future<void> _removeFolder(Directory folder) async {
+    try {
+      if (folder.existsSync()) await folder.delete(recursive: true);
+    } on Object {
+      // The system's temp folder is cleaned in the end.
+    }
+  }
+
+  bool _callRuns() => ref.read(callStateSourceProvider).current != null;
+
+  /// A call runs, or a fax is being handed to the phone system.
+  bool _busy() => _callRuns() || ref.read(faxUploadsProvider) > 0;
+
+  void _log(String step, {UpdateProblem? problem, AppVersion? version, String? reason}) => appLog?.log('update', {
+    'step': step,
+    'problem': ?problem?.name,
+    'reason': ?reason,
+    if (version != null) 'version': '$version',
+  });
+
+  /// Installs the waiting update unless a call runs or a fax is being sent;
+  /// one install at a time. The app quits for the package, here and nowhere
+  /// else; a call or a fax that starts while the package is handed over
+  /// cancels the update for now (P155a (3)). [quitting]: asked by Quit, which
+  /// goes on when the install does not start.
+  Future<InstallOutcome> installNow({bool quitting = false}) async {
+    final ready = state.ready;
+    final updater = ref.read(updaterProvider);
+    if (ready == null || updater == null || _installing || _busy() || state.failed != null) {
+      return InstallOutcome.notNow;
+    }
+    _installing = true;
+    try {
+      if (!await updater.verify(ready.file, ready.update)) {
+        await _remove(ready.file);
+        state = UpdateState(problem: UpdateProblem.badDownload, checkedAt: state.checkedAt);
+        _log('refused', problem: UpdateProblem.badDownload, version: ready.update.version);
+        return InstallOutcome.refused;
+      }
+      // A call or a fax that came while the package was checked again.
+      if (_busy()) return InstallOutcome.notNow;
+      // The same question as Quit: waiting printouts go only when the person says so (P155)
+      final gate = ref.read(installGateProvider);
+      if (!await gate.ask()) return InstallOutcome.cancelled;
+      if (_busy()) {
+        await gate.resume();
+        return InstallOutcome.notNow;
+      }
+      final version = ready.update.version;
+      final InstallStart start;
+      try {
+        start = await ref.read(packageInstallerProvider)(ready.file, updater.kind, version);
+      } on Object catch (e) {
+        final reason = e is UpdateInstallRefused ? e.reason : 'failed';
+        _log('install_not_started', version: version, reason: reason);
+        // Said once: in Settings now, or at the next start when Quit goes on, and offered again at the next
+        // check (P155a (4)). A package that did not check again goes
+        if (reason == 'refused') await _remove(ready.file);
+        state = UpdateState(
+          ready: reason == 'refused' ? null : ready,
+          failed: version,
+          failedReason: reason,
+          othersOpen: reason == 'others_open',
+          checkedAt: state.checkedAt,
+        );
+        if (quitting) {
+          if (ref.read(updateResultFileProvider) case final file?) keepWindowsUpdateResult(file, reason, '$version');
+          // Quit's question was asked and answered: the fax printer ends as Quit would end it
+          await gate.stop();
+        } else {
+          await gate.resume();
+        }
+        return InstallOutcome.notStarted;
+      }
+      if (!start.quit) {
+        await gate.resume();
+        state = UpdateState(checkedAt: state.checkedAt);
+        _log('opened', version: version);
+        return InstallOutcome.opened;
+      }
+      // A call or a fax that started while the package was handed over: the update waits for the next
+      // time, and the app and the fax printer go on as they were (P155a (3))
+      if (_busy()) return await _cancel(start, gate, version);
+      await gate.stop();
+      if (_busy()) return await _cancel(start, gate, version);
+      _log('installing', version: version);
+      state = UpdateState(checkedAt: state.checkedAt);
+      await ref.read(desktopWindowProvider).quit();
+      return InstallOutcome.started;
+    } finally {
+      _installing = false;
+    }
+  }
+
+  Future<InstallOutcome> _cancel(InstallStart start, InstallGate gate, AppVersion version) async {
+    await start.cancel?.call();
+    await gate.resume();
+    _log('install_cancelled', version: version);
+    return InstallOutcome.notNow;
+  }
+
+  /// The person quits from the tray: a waiting update installs first (never
+  /// during a call or a fax being sent). What the install did; Quit goes on
+  /// unless it [InstallOutcome.started] or the person went back.
+  Future<InstallOutcome> installOnQuit() => installNow(quitting: true);
+}

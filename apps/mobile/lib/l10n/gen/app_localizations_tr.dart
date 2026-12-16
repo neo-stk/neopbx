@@ -2045,6 +2045,36 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopTrayShow => 'NeoPBX\'i göster';
 
   @override
+  String get desktopUpdateBadSignature =>
+      'Bir güncelleme denetimi geçemedi: imzası NeoPBX\'e ait değil. Hiçbir şey kurulmadı.';
+
+  @override
+  String desktopUpdateByAdmin(String version) {
+    return '$version sürümü çıktı. Bu bilgisayarda yöneticin yüklüyor.';
+  }
+
+  @override
+  String get desktopUpdateCheckFailed => 'NeoPBX güncellemeleri arayamadı. Daha sonra yeniden arayacak.';
+
+  @override
+  String desktopUpdateFailed(String version) {
+    return '$version sürümü yüklenemedi. NeoPBX olduğu gibi çalışmaya devam ediyor.';
+  }
+
+  @override
+  String desktopUpdateInstall(String version) {
+    return '$version sürümünü yükle';
+  }
+
+  @override
+  String get desktopUpdateNotWritable =>
+      'NeoPBX kendi klasöründe kendini değiştiremiyor. Güncelleme almak için AppImage dosyasını değiştirebileceğin bir klasöre taşı.';
+
+  @override
+  String get desktopUpdateOthersOpen =>
+      'Bu bilgisayarda başka biri NeoPBX\'i açık tutuyor. Kapattıktan sonra güncellemeyi yükle.';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX\'in karşılama mesajı kaydetmek için mikrofona ihtiyacı var. Bilgisayarın ayarlarında NeoPBX için mikrofona izin ver, sonra tekrar dene.';
 

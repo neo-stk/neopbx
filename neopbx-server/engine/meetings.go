@@ -143,6 +143,9 @@ func (e *Engine) callFromEndpoint(req EndpointCall) (string, error) {
 		From: Party{ExtensionID: u.ID, Extension: u.Number, Name: u.Name}, To: Party{Number: req.Number}}
 	app := &endpointFirst{req: req, extension: u}
 	c.precall = true
+	// The meeting places this call, not the person: it goes out with the
+	// number shown, whatever the person's setting says (P161a (4)).
+	c.handedOn = true
 	e.calls[c.ID] = c
 	e.order = append(e.order, c)
 	c.app = app

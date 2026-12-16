@@ -190,7 +190,7 @@ test('the mini window stays on top at the corner of the screen and opens where i
 	const info = () =>
 		app.evaluate(({ BrowserWindow, screen }) => {
 			const w = BrowserWindow.getAllWindows().find(
-				(x) => !x.isDestroyed() && x.webContents.getURL() === 'about:blank'
+				(x) => !x.isDestroyed() && !x.webContents.isDestroyed() && x.webContents.getURL() === 'about:blank'
 			);
 			const area = screen.getPrimaryDisplay().workArea;
 			return w ? { onTop: w.isAlwaysOnTop(), bounds: w.getBounds(), area } : null;
@@ -204,7 +204,7 @@ test('the mini window stays on top at the corner of the screen and opens where i
 	// Moved, closed and opened again: where it was moved to
 	await app.evaluate(({ BrowserWindow }) => {
 		BrowserWindow.getAllWindows()
-			.find((x) => x.webContents.getURL() === 'about:blank')
+			.find((x) => !x.isDestroyed() && !x.webContents.isDestroyed() && x.webContents.getURL() === 'about:blank')
 			?.setPosition(100, 120);
 	});
 	await expect.poll(() => fs.readFileSync(path.join(profile, 'settings.json'), 'utf8')).toContain('"x": 100');
@@ -217,7 +217,7 @@ test('the mini window stays on top at the corner of the screen and opens where i
 	expect(await phone.evaluate(() => window.open('', 'another-window'))).toBeNull();
 	await app.evaluate(({ BrowserWindow }) => {
 		BrowserWindow.getAllWindows()
-			.find((x) => x.webContents.getURL() === 'about:blank')
+			.find((x) => !x.isDestroyed() && !x.webContents.isDestroyed() && x.webContents.getURL() === 'about:blank')
 			?.close();
 	});
 	await expect.poll(info).toBeNull();

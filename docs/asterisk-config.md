@@ -224,6 +224,13 @@ calls to it.
   inbound call needs no emergency reading). The server writes one line per refused call, naming
   the channel only. The Call-ID is read on PJSIP channels only; a Local channel of a transfer has
   none. Caller name and number, connected line and redirecting number are not checked.
+- The trunk entry then cuts the caller number at its first byte that is not ASCII, in the shared
+  `neopbx-caller-number` context, one byte a step up to 64 (#1944). Asterisk hands the engine no
+  caller number at all when it holds such a byte, so a blocked number with one added would reach
+  the engine as an anonymous caller; cut, it is the number, and the engine checks it against the
+  block list. The phones, the call log and webhooks show that number in front of the byte, where
+  they showed no number before. An ASCII caller number takes one step (the same `FILTER` test), so an ordinary
+  inbound call reaches `Stasis` after three steps and still sets nothing.
 - A provider sends calls to the contact a registration trunk registered, so they arrive with its
   contact user as the extension. `neopbx-trunks` has an entry for each contact user the pattern
   does not match, such as sipgate's `inbound-calls`. Asterisk ignores dashes when it compares

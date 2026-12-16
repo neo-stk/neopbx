@@ -831,6 +831,13 @@
           "type": "string",
           "help": "the last extension number of its range",
           "field": "number_range_end"
+        },
+        {
+          "name": "hide-number",
+          "in": "body",
+          "type": "bool",
+          "help": "true hides the number on outside calls of its extensions that take its default",
+          "field": "hide_number"
         }
       ],
       "changes_access": true,
@@ -889,6 +896,13 @@
           "type": "string",
           "help": "the last extension number of its range",
           "field": "number_range_end"
+        },
+        {
+          "name": "hide-number",
+          "in": "body",
+          "type": "bool",
+          "help": "true hides the number on outside calls of its extensions that take its default",
+          "field": "hide_number"
         }
       ],
       "changes_access": true,
@@ -5271,6 +5285,18 @@
           ]
         },
         {
+          "name": "show-number",
+          "in": "body",
+          "type": "string",
+          "help": "whether outside calls show its number; department takes its department's default",
+          "field": "show_number",
+          "enum": [
+            "department",
+            "always",
+            "never"
+          ]
+        },
+        {
           "name": "ring-seconds",
           "in": "body",
           "type": "int",
@@ -5411,6 +5437,18 @@
             "all",
             "national",
             "internal"
+          ]
+        },
+        {
+          "name": "show-number",
+          "in": "body",
+          "type": "string",
+          "help": "whether outside calls show its number; department takes its department's default",
+          "field": "show_number",
+          "enum": [
+            "department",
+            "always",
+            "never"
           ]
         },
         {

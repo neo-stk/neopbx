@@ -223,7 +223,7 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		return
 	}
 	c.caller.countOnTrunk(did.DepartmentID)
-	if routing.blocked(caller, "inbound", did.DepartmentID) {
+	if routing.callerBlocked(ch.Caller.Number, caller, t.InboundFormat, did.DepartmentID) {
 		c.End(OutcomeBlocked, EndedBySystem, asterisk.CauseRejected)
 		return
 	}

@@ -3,6 +3,7 @@
 package faxprinter
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -70,4 +71,84 @@ func AccountAppData(sid string) (roaming, local string) {
 		return "", ""
 	}
 	return filepath.Join(profile, "AppData", "Roaming"), filepath.Join(profile, "AppData", "Local")
+}
+
+// MayChange reports whether this program may write and delete in path. A
+// program without the administrators' rights may: it reaches only what its
+// account may change anyway. One with them only inside the running
+// account's own profile or AppData folders, with every folder from the top
+// of the drive down a plain folder, each opened without following a link.
+// So an administrator's program writes and deletes nothing in another
+// account's folders, whoever owns them, and follows no link anybody put on
+// the way; that account's own app keeps its printer's state.
+func MayChange(path string) bool {
+	if !runsElevated() {
+		return true
+	}
+	var roots []string
+	for _, id := range []*windows.KNOWNFOLDERID{windows.FOLDERID_Profile, windows.FOLDERID_RoamingAppData, windows.FOLDERID_LocalAppData} {
+		if p, err := windows.KnownFolderPath(id, 0); err == nil && p != "" {
+			if final, ok := finalPath(p, true); ok {
+				roots = append(roots, final)
+			}
+		}
+	}
+	return placeIsOwn(path, roots, func(p string) (string, bool, bool) {
+		h, err := openFolder(p, false)
+		if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) || errors.Is(err, windows.ERROR_PATH_NOT_FOUND) {
+			return "", false, false
+		}
+		if err != nil {
+			return "", true, false
+		}
+		defer windows.CloseHandle(h)
+		var info windows.ByHandleFileInformation
+		if windows.GetFileInformationByHandle(h, &info) != nil ||
+			info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 || info.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY == 0 {
+			return "", true, false
+		}
+		final, ok := handlePath(h)
+		return final, true, ok
+	})
+}
+
+// openFolder opens a folder to read its attributes and path, following a
+// link only when asked.
+func openFolder(path string, follow bool) (windows.Handle, error) {
+	p, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return 0, err
+	}
+	flags := uint32(windows.FILE_FLAG_BACKUP_SEMANTICS)
+	if !follow {
+		flags |= windows.FILE_FLAG_OPEN_REPARSE_POINT
+	}
+	return windows.CreateFile(p, windows.FILE_READ_ATTRIBUTES, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE,
+		nil, windows.OPEN_EXISTING, flags, 0)
+}
+
+// finalPath is a folder's full path as the system has it.
+func finalPath(path string, follow bool) (string, bool) {
+	h, err := openFolder(path, follow)
+	if err != nil {
+		return "", false
+	}
+	defer windows.CloseHandle(h)
+	return handlePath(h)
+}
+
+func handlePath(h windows.Handle) (string, bool) {
+	buf := make([]uint16, windows.MAX_LONG_PATH)
+	n, err := windows.GetFinalPathNameByHandle(h, &buf[0], uint32(len(buf)), 0) // FILE_NAME_NORMALIZED, VOLUME_NAME_DOS
+	if err != nil || n == 0 || int(n) >= len(buf) {
+		return "", false
+	}
+	p := windows.UTF16ToString(buf[:n])
+	switch {
+	case strings.HasPrefix(p, `\\?\UNC\`):
+		p = `\\` + p[len(`\\?\UNC\`):]
+	case strings.HasPrefix(p, `\\?\`):
+		p = p[len(`\\?\`):]
+	}
+	return p, true
 }

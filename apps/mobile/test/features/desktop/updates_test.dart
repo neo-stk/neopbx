@@ -1,0 +1,1131 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:ed25519_edwards/ed25519_edwards.dart' as ed;
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:neopbx/app/providers.dart';
+import 'package:neopbx/core/logging/app_log.dart';
+import 'package:neopbx/core/platform/desktop_window.dart';
+import 'package:neopbx/core/storage/stores.dart';
+import 'package:neopbx/features/calls/call_providers.dart';
+import 'package:neopbx/features/calls/call_samples.dart';
+import 'package:neopbx/features/calls/call_state.dart';
+import 'package:neopbx/features/desktop/policy.dart';
+import 'package:neopbx/features/desktop/strip/strip_state.dart';
+import 'package:neopbx/features/desktop/updates/desktop_updater.dart';
+import 'package:neopbx/features/desktop/updates/release_key.dart';
+import 'package:neopbx/features/desktop/updates/update_providers.dart';
+import 'package:neopbx/features/desktop/updates/windows_install.dart';
+import 'package:neopbx/features/fax/fax_providers.dart';
+
+/// A release source in memory: GitHub's release list, the signed manifest,
+/// the package, at the hosts the updater fetches from.
+class _Releases {
+  _Releases() : keys = ed.generateKey();
+
+  final ed.KeyPair keys;
+  final files = <String, Uint8List>{};
+  final fetched = <String>[];
+  var releases = <Object?>[];
+
+  /// What the package's download sends instead of the file, when set.
+  Stream<List<int>> Function()? packageStream;
+
+  Uint8List get publicKey => Uint8List.fromList(keys.publicKey.bytes);
+
+  void release(
+    String version, {
+    bool prerelease = false,
+    bool draft = false,
+    Uint8List? package,
+    String? signedVersion,
+    int? signedSize,
+    String arch = 'x64',
+    Object? signedPrerelease,
+    String kind = 'exe',
+  }) {
+    final pkg = package ?? Uint8List.fromList(utf8.encode('installer $version'));
+    final name = kind == 'exe'
+        ? 'neopbx-desktop-$version-windows-$arch-setup.exe'
+        : 'neopbx-desktop-$version-${kind == 'appimage' ? 'linux' : 'windows'}-$arch.$kind';
+    final manifest = utf8.encode(
+      jsonEncode({
+        'schema_version': 1,
+        'product': 'neopbx-desktop',
+        'version': signedVersion ?? version,
+        'commit': 'a' * 40,
+        'created_at': '2026-12-10T09:00:00.000Z',
+        'prerelease': signedPrerelease ?? prerelease,
+        'files': [
+          {
+            'name': name,
+            'os': 'windows',
+            'arch': arch,
+            'size_bytes': signedSize ?? pkg.length,
+            'sha256': '${sha256.convert(pkg)}',
+          },
+        ],
+      }),
+    );
+    final base = 'https://objects.githubusercontent.com/desktop-v$version';
+    files['$base/manifest.json'] = Uint8List.fromList(manifest);
+    files['$base/manifest.json.sig'] = Uint8List.fromList(ed.sign(keys.privateKey, Uint8List.fromList(manifest)));
+    files['$base/$name'] = pkg;
+    releases.add({
+      'tag_name': 'desktop-v$version',
+      'draft': draft,
+      'prerelease': prerelease,
+      'body': 'Notes of $version',
+      'assets': [
+        for (final n in ['manifest.json', 'manifest.json.sig', name]) {'name': n, 'browser_download_url': '$base/$n'},
+      ],
+    });
+  }
+
+  Future<Uint8List> fetch(Uri url, int maxBytes) async {
+    fetched.add('$url');
+    final body = url.host == 'api.github.com' ? Uint8List.fromList(utf8.encode(jsonEncode(page(url)))) : files['$url'];
+    if (body == null) throw HttpException('404', uri: url);
+    if (body.length > maxBytes) throw HttpException('too large', uri: url);
+    return body;
+  }
+
+  /// The page of the release list [url] asks for, as GitHub pages it.
+  List<Object?> page(Uri url) {
+    final per = int.parse(url.queryParameters['per_page'] ?? '30');
+    final number = int.parse(url.queryParameters['page'] ?? '1');
+    return releases.skip((number - 1) * per).take(per).toList();
+  }
+
+  Future<Stream<List<int>>> open(Uri url) async {
+    fetched.add('$url');
+    final custom = packageStream;
+    if (custom != null) return custom();
+    final f = files['$url'];
+    if (f == null) throw HttpException('404', uri: url);
+    return Stream.fromIterable([f.sublist(0, f.length ~/ 2), f.sublist(f.length ~/ 2)]);
+  }
+
+  DesktopUpdater updater({
+    String current = '1.0.0',
+    Uint8List? key,
+    String kind = 'exe',
+    String arch = 'x64',
+    Duration packageDeadline = const Duration(seconds: 5),
+  }) => DesktopUpdater(
+    current: AppVersion.parse(current)!,
+    os: 'windows',
+    arch: arch,
+    kind: kind,
+    fetch: fetch,
+    open: open,
+    key: key ?? publicKey,
+    packageDeadline: packageDeadline,
+  );
+}
+
+Future<UpdateProblem?> _problem(Future<Object?> Function() run) async {
+  try {
+    await run();
+    return null;
+  } on UpdateException catch (e) {
+    return e.problem;
+  }
+}
+
+String _pem(List<int> key) {
+  final der = [0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00, ...key];
+  return '-----BEGIN PUBLIC KEY-----\n${base64.encode(der)}\n-----END PUBLIC KEY-----\n';
+}
+
+/// A release key file as the repository has it before the owner adds one.
+const _emptyKeyPem = '''
+# The public key NeoPBX releases are signed with.
+# Make it with: go run ./cmd/releasesign keygen
+''';
+
+void main() {
+  group('the release key', () {
+    test('the app\'s copy is the server\'s', () {
+      final server = File('../../neopbx-server/updater/release-key.pub').readAsStringSync();
+      // A Windows checkout may have the file with CRLF
+      String key(String pem) =>
+          pem.replaceAll('\r\n', '\n').split('\n').where((l) => l.trim().isNotEmpty && !l.startsWith('#')).join('\n');
+      expect(
+        key(releaseKeyPem),
+        key(server),
+        reason: 'copy neopbx-server/updater/release-key.pub into release_key.dart',
+      );
+      expect(releaseKeyFrom(releaseKeyPem), releaseKeyFrom(server));
+    });
+
+    test('none, or one that is not valid, turns the updater off at the start without throwing', () {
+      expect(releaseKeyFrom(_emptyKeyPem), isNull);
+      expect(releaseKeyGiven(_emptyKeyPem), isFalse);
+      for (var i = 0; i < 5; i++) {
+        final real = ed.generateKey().publicKey.bytes;
+        expect(releaseKeyFrom(_pem(real)), real, reason: 'a key as releasesign writes it');
+      }
+      final p = (BigInt.one << 255) - BigInt.from(19);
+      List<int> le(BigInt n) => [for (var i = 0; i < 32; i++) ((n >> (8 * i)) & BigInt.from(0xff)).toInt()];
+      final invalid = <String, List<int>>{
+        'all zero': List.filled(32, 0),
+        'the neutral point': [1, ...List.filled(31, 0)],
+        'order 2 (y = p - 1)': le(p - BigInt.one),
+        'order 8': [
+          0x26, 0xe8, 0x95, 0x8f, 0xc2, 0xb2, 0x27, 0xb0, 0x45, 0xc3, 0xf4, 0x89, 0xf2, 0xef, 0x98, 0xf0, //
+          0xd5, 0xdf, 0xac, 0x05, 0xd3, 0xc6, 0x33, 0x39, 0xb1, 0x38, 0x02, 0x88, 0x6d, 0x53, 0xfc, 0x05,
+        ],
+        'order 8 with the sign bit': [
+          0xc7, 0x17, 0x6a, 0x70, 0x3d, 0x4d, 0xd8, 0x4f, 0xba, 0x3c, 0x0b, 0x76, 0x0d, 0x10, 0x67, 0x0f, //
+          0x2a, 0x20, 0x53, 0xfa, 0x2c, 0x39, 0xcc, 0xc6, 0x4e, 0xc7, 0xfd, 0x77, 0x92, 0xac, 0x03, 0xfa,
+        ],
+        'y = p, not canonical': le(p),
+        'y = p + 1, not canonical': le(p + BigInt.one),
+        'not on the curve (y = 2)': le(BigInt.two),
+      };
+      invalid.forEach((name, key) {
+        expect(ed25519KeyValid(Uint8List.fromList(key)), isFalse, reason: name);
+        expect(releaseKeyFrom(_pem(key)), isNull, reason: name);
+      });
+      expect(releaseKeyFrom('-----BEGIN PUBLIC KEY-----\n%%%\n-----END PUBLIC KEY-----'), isNull);
+      expect(releaseKeyFrom('-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----'), isNull);
+    });
+
+    test('the updater is off without a key, an invalid one, a build version or a package', () {
+      final good = _pem(ed.generateKey().publicKey.bytes);
+      expect(updaterOffReason(computer: true, kind: 'exe', version: '1.2.0', keyPem: good), isNull);
+      expect(updaterOffReason(computer: true, kind: 'exe', version: '1.2.0', keyPem: _emptyKeyPem), 'no release key');
+      expect(
+        updaterOffReason(computer: true, kind: 'exe', version: '1.2.0', keyPem: _pem(List.filled(32, 0))),
+        'the release key is not valid',
+      );
+      expect(updaterOffReason(computer: true, kind: 'exe', version: '', keyPem: good), 'no build version');
+      expect(updaterOffReason(computer: true, kind: 'exe', version: '0.0', keyPem: good), 'no build version');
+      expect(
+        updaterOffReason(computer: true, kind: null, version: '1.2.0', keyPem: good),
+        'not installed from a package',
+      );
+      expect(updaterOffReason(computer: false, kind: 'exe', version: '1.2.0', keyPem: good), 'not a computer');
+      // Today's builds: no version given and no key.
+      expect(buildVersion, isEmpty);
+    });
+  });
+
+  test('versions in SemVer order', () {
+    final v = AppVersion.parse;
+    expect(v('1.2.0')! > v('1.1.9')!, isTrue);
+    expect(v('1.2.0')! > v('1.2.0-rc.2')!, isTrue);
+    expect(v('1.2.0-rc.10')! > v('1.2.0-rc.2')!, isTrue, reason: 'numbers as numbers');
+    final order = [
+      '1.0.0-alpha',
+      '1.0.0-alpha.1',
+      '1.0.0-alpha.beta',
+      '1.0.0-beta',
+      '1.0.0-beta.2',
+      '1.0.0-beta.11',
+      '1.0.0-rc.1',
+      '1.0.0',
+    ].map((s) => v(s)!).toList();
+    for (var i = 1; i < order.length; i++) {
+      expect(order[i] > order[i - 1], isTrue, reason: '${order[i]} after ${order[i - 1]}');
+    }
+    expect(v('v1.0.0+5'), v('1.0.0'));
+    expect(v('1.0'), isNull);
+  });
+
+  group('check and download', () {
+    late _Releases source;
+    late Directory dir;
+
+    setUp(() async {
+      source = _Releases();
+      dir = await Directory.systemTemp.createTemp('neopbx-update');
+    });
+    tearDown(() => dir.delete(recursive: true));
+
+    test('the newest desktop release newer than this one; drafts and pre-releases left out', () async {
+      source
+        ..release('1.1.0')
+        ..release('1.3.0', draft: true)
+        ..release('1.2.0-rc.1', prerelease: true)
+        ..release('1.2.0');
+      source.releases.addAll([
+        {'tag_name': 'v9.9.9', 'assets': <Object>[]},
+        'not a release',
+        {'tag_name': 'desktop-v9.0.0'},
+      ]);
+      final update = await source.updater().check();
+      expect(update!.version, AppVersion.parse('1.2.0'));
+      expect(update.package.name, 'neopbx-desktop-1.2.0-windows-x64-setup.exe');
+      expect(update.notes, 'Notes of 1.2.0');
+      final file = await source.updater().download(update, dir);
+      expect(file.readAsStringSync(), 'installer 1.2.0');
+      // The signed list and its signature beside it, for the administrator's step to check again
+      const base = 'https://objects.githubusercontent.com/desktop-v1.2.0';
+      expect(File('${dir.path}/manifest.json').readAsBytesSync(), source.files['$base/manifest.json']);
+      expect(File('${dir.path}/manifest.json.sig').readAsBytesSync(), source.files['$base/manifest.json.sig']);
+      expect(await source.updater().verify(file, update), isTrue);
+      // The SHA-256 is compared whole: one that differs only in its last digit is another package, at the
+      // download and before the start (the review's mutants 03 and 04)
+      final sum = update.package.sha256;
+      final last = sum.substring(sum.length - 1) == '0' ? '1' : '0';
+      final other = AvailableUpdate(
+        version: update.version,
+        package: UpdatePackage(
+          name: update.package.name,
+          os: update.package.os,
+          arch: update.package.arch,
+          size: update.package.size,
+          sha256: sum.substring(0, sum.length - 1) + last,
+        ),
+        url: update.url,
+        notes: update.notes,
+        manifest: update.manifest,
+        signature: update.signature,
+      );
+      expect(await source.updater().verify(file, other), isFalse);
+      final elsewhere = await Directory.systemTemp.createTemp('neopbx-update-whole');
+      addTearDown(() => elsewhere.delete(recursive: true));
+      await expectLater(source.updater().download(other, elsewhere), throwsA(isA<UpdateException>()));
+
+      expect((await source.updater().check(prerelease: true))!.version, AppVersion.parse('1.2.0'));
+      expect(await source.updater(current: '1.2.0').check(), isNull);
+    });
+
+    test(
+      'a desktop release behind more than a page of server releases is found, and the reading stops there',
+      () async {
+        Map<String, Object?> server(int i) => {
+          'tag_name': 'v4.0.$i',
+          'draft': false,
+          'prerelease': false,
+          'assets': <Object>[],
+        };
+        source.releases.addAll([for (var i = 0; i < 150; i++) server(i)]);
+        source
+          ..release('1.1.0')
+          ..release('1.0.5');
+        source.releases.addAll([for (var i = 0; i < 300; i++) server(1000 + i)]);
+        final update = await source.updater().check();
+        expect(update!.version, AppVersion.parse('1.1.0'));
+        final pages = source.fetched.where((u) => u.contains('api.github.com')).toList();
+        expect(pages, hasLength(2), reason: 'the page with the newest desktop release is the last one read: $pages');
+        expect(pages.first, contains('per_page=$releasesPerPage'));
+
+        // None at all: every page up to the last one, at most maxReleasePages
+        final none = _Releases();
+        none.releases.addAll([for (var i = 0; i < 250; i++) server(i)]);
+        expect(await none.updater().check(), isNull);
+        expect(none.fetched, hasLength(3));
+        final many = _Releases();
+        many.releases.addAll([for (var i = 0; i < 1500; i++) server(i)]);
+        expect(await many.updater().check(), isNull);
+        expect(many.fetched, hasLength(maxReleasePages));
+      },
+    );
+
+    test('the channel is the signed manifest\'s: a pre-release GitHub calls a release is refused', () async {
+      source.release('1.1.0', signedPrerelease: true);
+      expect(await _problem(() => source.updater().check()), UpdateProblem.badManifest);
+      expect((await source.updater().check(prerelease: true))!.version, AppVersion.parse('1.1.0'));
+      // A manifest that does not say its channel is refused on both
+      final unsaid = _Releases()..release('1.1.0', signedPrerelease: 'no');
+      expect(await _problem(() => unsaid.updater().check()), UpdateProblem.badManifest);
+      expect(await _problem(() => unsaid.updater().check(prerelease: true)), UpdateProblem.badManifest);
+    });
+
+    test(
+      'the packages main builds are found on each system, and an entry the app cannot use leaves the rest',
+      () async {
+        // The names the package scripts write (tool/package_windows.sh, package_macos.sh, package_linux.sh)
+        final names = {
+          ('windows', 'x64', 'exe'): 'neopbx-desktop-1.1.0-windows-x64.exe',
+          ('windows', 'x64', 'msi'): 'neopbx-desktop-1.1.0-windows-x64.msi',
+          ('macos', 'universal', 'dmg'): 'neopbx-desktop-1.1.0-macos-universal.dmg',
+          ('linux', 'amd64', 'deb'): 'neopbx-desktop-1.1.0-linux-amd64.deb',
+          ('linux', 'x86_64', 'rpm'): 'neopbx-desktop-1.1.0-linux-x86_64.rpm',
+          ('linux', 'x86_64', 'appimage'): 'neopbx-desktop-1.1.0-linux-x86_64.AppImage',
+          ('linux', 'aarch64', 'appimage'): 'neopbx-desktop-1.1.0-linux-aarch64.AppImage',
+        };
+        final files = <String, Uint8List>{};
+        final manifest = utf8.encode(
+          jsonEncode({
+            'schema_version': 1,
+            'product': 'neopbx-desktop',
+            'version': '1.1.0',
+            'prerelease': false,
+            'files': [
+              // One the app cannot use: it is left out, the others are not
+              {'name': '../evil', 'os': 'windows', 'arch': 'x64', 'size_bytes': 1, 'sha256': 'x'},
+              for (final MapEntry(key: (os, arch, _), value: name) in names.entries)
+                {
+                  'name': name,
+                  'os': os,
+                  'arch': arch,
+                  'size_bytes': (files[name] = Uint8List.fromList(utf8.encode(name))).length,
+                  'sha256': '${sha256.convert(files[name]!)}',
+                },
+            ],
+          }),
+        );
+        const base = 'https://objects.githubusercontent.com/desktop-v1.1.0';
+        source.files['$base/manifest.json'] = Uint8List.fromList(manifest);
+        source.files['$base/manifest.json.sig'] = Uint8List.fromList(
+          ed.sign(source.keys.privateKey, Uint8List.fromList(manifest)),
+        );
+        for (final e in files.entries) {
+          source.files['$base/${e.key}'] = e.value;
+        }
+        source.releases.add({
+          'tag_name': 'desktop-v1.1.0',
+          'draft': false,
+          'prerelease': false,
+          'assets': [
+            for (final n in ['manifest.json', 'manifest.json.sig', ...files.keys])
+              {'name': n, 'browser_download_url': '$base/$n'},
+          ],
+        });
+        Future<String?> found(String os, String arch, String kind) async => (await DesktopUpdater(
+          current: AppVersion.parse('1.0.0')!,
+          os: os,
+          arch: arch,
+          kind: kind,
+          fetch: source.fetch,
+          open: source.open,
+          key: source.publicKey,
+        ).check())?.package.name;
+        expect(await found('windows', 'x64', 'exe'), names[('windows', 'x64', 'exe')]);
+        expect(await found('windows', 'x64', 'msi'), names[('windows', 'x64', 'msi')]);
+        expect(await found('macos', 'arm64', 'dmg'), names[('macos', 'universal', 'dmg')]);
+        expect(await found('macos', 'x64', 'dmg'), names[('macos', 'universal', 'dmg')]);
+        expect(await found('linux', 'x64', 'deb'), names[('linux', 'amd64', 'deb')]);
+        expect(await found('linux', 'x64', 'rpm'), names[('linux', 'x86_64', 'rpm')]);
+        expect(await found('linux', 'x64', 'appimage'), names[('linux', 'x86_64', 'appimage')]);
+        expect(await found('linux', 'arm64', 'appimage'), names[('linux', 'aarch64', 'appimage')]);
+        // Nothing for another system: the universal image is macOS's alone
+        expect(await _problem(() => found('linux', 'arm64', 'dmg')), UpdateProblem.noPackage);
+        expect(await _problem(() => found('windows', 'arm64', 'exe')), UpdateProblem.noPackage);
+        // The system is checked too: the Windows installer is nothing for Linux on the same processor
+        expect(await _problem(() => found('linux', 'x64', 'exe')), UpdateProblem.noPackage);
+        // A list signed for another product (the server's) is refused
+        final server = utf8.encode(utf8.decode(manifest).replaceFirst('"neopbx-desktop"', '"neopbx-server"'));
+        source.files['$base/manifest.json'] = Uint8List.fromList(server);
+        source.files['$base/manifest.json.sig'] = Uint8List.fromList(
+          ed.sign(source.keys.privateKey, Uint8List.fromList(server)),
+        );
+        expect(await _problem(() => found('windows', 'x64', 'exe')), UpdateProblem.badManifest);
+      },
+    );
+
+    test('a changed manifest, another key, a wrong version, another system, a changed package: refused', () async {
+      source.release('1.1.0');
+      final manifestUrl = source.files.keys.firstWhere((k) => k.endsWith('manifest.json'));
+      final good = source.files[manifestUrl]!;
+      source.files[manifestUrl] = Uint8List.fromList(utf8.encode(utf8.decode(good).replaceFirst('x64', 'arm64')));
+      expect(await _problem(() => source.updater().check()), UpdateProblem.badSignature);
+      source.files[manifestUrl] = good;
+
+      final other = Uint8List.fromList(ed.generateKey().publicKey.bytes);
+      expect(await _problem(() => source.updater(key: other).check()), UpdateProblem.badSignature);
+      expect(await _problem(() => source.updater(kind: 'msi').check()), UpdateProblem.noPackage);
+      // The signed release is for x64; an arm64 computer finds nothing in it.
+      expect(await _problem(() => source.updater(arch: 'arm64').check()), UpdateProblem.noPackage);
+
+      final liar = _Releases()..release('1.1.0', signedVersion: '1.0.1');
+      expect(await _problem(() => liar.updater().check()), UpdateProblem.badManifest);
+
+      final update = (await source.updater().check())!;
+      final pkgUrl = source.files.keys.firstWhere((k) => k.endsWith('.exe'));
+      source.files[pkgUrl] = Uint8List.fromList(utf8.encode('installer 1.1.1'));
+      expect(await _problem(() => source.updater().download(update, dir)), UpdateProblem.badDownload);
+      expect(dir.listSync(), isEmpty, reason: 'nothing kept that does not match');
+    });
+
+    test('only https from GitHub\'s hosts: a plain or foreign address is not fetched', () async {
+      source.release('1.1.0');
+      final assets = ((source.releases.single as Map)['assets'] as List).cast<Map<String, Object?>>();
+      for (final (from, to) in [
+        ('https://objects.githubusercontent.com/', 'http://objects.githubusercontent.com/'),
+        ('https://objects.githubusercontent.com/', 'https://downloads.example.com/'),
+        ('https://objects.githubusercontent.com/', 'https://objects.githubusercontent.com:8443/'),
+      ]) {
+        final before = [for (final a in assets) a['browser_download_url']];
+        for (final a in assets) {
+          a['browser_download_url'] = (a['browser_download_url']! as String).replaceFirst(from, to);
+        }
+        source.fetched.clear();
+        expect(await _problem(() => source.updater().check()), UpdateProblem.unreachable, reason: to);
+        expect(source.fetched.where((u) => !u.contains('api.github.com')), isEmpty, reason: 'nothing fetched from $to');
+        for (var i = 0; i < assets.length; i++) {
+          assets[i]['browser_download_url'] = before[i];
+        }
+      }
+      expect(updateUrlAllowed(Uri.parse('https://user@github.com/x')), isFalse);
+      expect(updateUrlAllowed(Uri.parse('https://api.github.com/repos')), isTrue);
+    });
+
+    test('a feed of the wrong shape or size is refused, not a crash', () async {
+      source.release('1.1.0');
+      (source.releases.single as Map)['assets'] = {'manifest.json': 'x'};
+      expect(await _problem(() => source.updater().check()), UpdateProblem.badManifest);
+      source.releases = <Object?>[];
+      final odd = _Releases();
+      odd.releases = <Object?>[];
+      final notAList = DesktopUpdater(
+        current: AppVersion.parse('1.0.0')!,
+        os: 'windows',
+        arch: 'x64',
+        kind: 'exe',
+        fetch: (_, _) async => Uint8List.fromList(utf8.encode('{"releases": []}')),
+        open: odd.open,
+        key: odd.publicKey,
+      );
+      expect(await _problem(notAList.check), UpdateProblem.badManifest);
+      final huge = DesktopUpdater(
+        current: AppVersion.parse('1.0.0')!,
+        os: 'windows',
+        arch: 'x64',
+        kind: 'exe',
+        fetch: (url, max) async => throw HttpException('more than $max', uri: url),
+        open: odd.open,
+        key: odd.publicKey,
+      );
+      expect(await _problem(huge.check), UpdateProblem.unreachable);
+      // The limits asked for are small for what is not the package.
+      final sizes = <int>[];
+      final sized = _Releases()..release('1.1.0');
+      await DesktopUpdater(
+        current: AppVersion.parse('1.0.0')!,
+        os: 'windows',
+        arch: 'x64',
+        kind: 'exe',
+        fetch: (url, max) {
+          sizes.add(max);
+          return sized.fetch(url, max);
+        },
+        open: sized.open,
+        key: sized.publicKey,
+      ).check();
+      expect(sizes, [maxReleaseListBytes, maxManifestBytes, maxSignatureBytes]);
+      expect(sizes.reduce((a, b) => a > b ? a : b), lessThanOrEqualTo(2 * 1024 * 1024));
+    });
+
+    test('the package: never more than its signed size, within its time, and no part of it kept', () async {
+      source.release('1.1.0');
+      final update = (await source.updater().check())!;
+
+      // More than the manifest says: stops reading, nothing kept.
+      var sent = 0;
+      source.packageStream = () async* {
+        while (true) {
+          sent += 1024;
+          yield List.filled(1024, 1);
+          await Future<void>.delayed(Duration.zero);
+        }
+      };
+      expect(await _problem(() => source.updater().download(update, dir)), UpdateProblem.badDownload);
+      expect(sent, lessThan(10 * 1024), reason: 'it stopped at the signed size');
+      expect(dir.listSync(), isEmpty);
+
+      // A body that does not end.
+      source.packageStream = () => StreamController<List<int>>().stream;
+      expect(
+        await _problem(() => source.updater(packageDeadline: const Duration(milliseconds: 200)).download(update, dir)),
+        UpdateProblem.unreachable,
+      );
+      expect(dir.listSync(), isEmpty);
+
+      // Shorter than the manifest says.
+      source.packageStream = () => Stream.value(utf8.encode('installer'));
+      expect(await _problem(() => source.updater().download(update, dir)), UpdateProblem.badDownload);
+      expect(dir.listSync(), isEmpty);
+
+      // A file someone put there before is not taken over.
+      source.packageStream = null;
+      final planted = File('${dir.path}/${update.package.name}')..writeAsStringSync('planted');
+      expect(await _problem(() => source.updater().download(update, dir)), UpdateProblem.badDownload);
+      expect(planted.readAsStringSync(), 'planted');
+      planted.deleteSync();
+
+      // The size alone: a manifest that says one byte more, same contents.
+      final sized = _Releases()..release('1.1.0', signedSize: utf8.encode('installer 1.1.0').length + 1);
+      final u2 = (await sized.updater().check())!;
+      expect(await _problem(() => sized.updater().download(u2, dir)), UpdateProblem.badDownload);
+      expect(dir.listSync(), isEmpty);
+    });
+
+    test('checked again before it starts: changed or a link is refused', () async {
+      source.release('1.1.0');
+      final update = (await source.updater().check())!;
+      final file = await source.updater().download(update, dir);
+      expect(await source.updater().verify(file, update), isTrue);
+      file.writeAsStringSync('installer 1.1.X');
+      expect(await source.updater().verify(file, update), isFalse);
+      file.deleteSync();
+      final real = File('${dir.path}/real')..writeAsStringSync('installer 1.1.0');
+      Link(file.path).createSync(real.path);
+      expect(await source.updater().verify(file, update), isFalse);
+    }, skip: Platform.isWindows);
+  });
+
+  group('installing', () {
+    late _Releases source;
+    late Directory dir;
+    late FixedDesktopWindow window;
+    late _Calls calls;
+    late List<String> installed;
+    late Future<bool> Function(File, String) installer;
+    late int folders;
+    late InstallGate gate;
+    late DesktopPolicy policy;
+    late int cancels;
+    late String resultFile;
+
+    setUp(() async {
+      gate = InstallGate.none;
+      policy = DesktopPolicy.none;
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      source = _Releases()..release('1.1.0');
+      dir = await Directory.systemTemp.createTemp('neopbx-update');
+      window = FixedDesktopWindow();
+      calls = _Calls();
+      installed = [];
+      cancels = 0;
+      resultFile = '${dir.path}/update-result';
+      folders = 0;
+      installer = (file, kind) async {
+        installed.add('${file.uri.pathSegments.last} $kind');
+        return true;
+      };
+    });
+    tearDown(() async {
+      debugDefaultTargetPlatformOverride = null;
+      await dir.delete(recursive: true);
+    });
+
+    ProviderContainer start({String kind = 'exe', bool admin = true, bool replaceable = true}) {
+      final c = ProviderContainer(
+        overrides: [
+          preferencesProvider.overrideWithValue(MemoryPreferencesStore()),
+          secretStoreProvider.overrideWithValue(MemorySecretStore()),
+          updaterProvider.overrideWithValue(source.updater(kind: kind)),
+          windowsAdministratorProvider.overrideWithValue(() async => admin),
+          appImageReplaceableProvider.overrideWithValue(() async => replaceable),
+          updateFolderProvider.overrideWithValue(() async => Directory('${dir.path}/${folders++}')..createSync()),
+          desktopWindowProvider.overrideWithValue(window),
+          callStateSourceProvider.overrideWithValue(calls),
+          packageInstallerProvider.overrideWithValue(
+            (file, kind, version) async =>
+                InstallStart(quit: await installer(file, kind), cancel: () async => cancels++),
+          ),
+          updateResultFileProvider.overrideWithValue(resultFile),
+          installGateProvider.overrideWithValue(gate),
+          desktopPolicyProvider.overrideWith((ref) async => policy),
+        ],
+      );
+      addTearDown(c.dispose);
+      return c;
+    }
+
+    test('never during a call; after it, the package installs and the app quits for it, once', () async {
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      expect(c.read(updatesProvider).ready!.update.version, AppVersion.parse('1.1.0'));
+
+      calls.set(CallSamples.active);
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+      expect(
+        await c.read(updatesProvider.notifier).installOnQuit(),
+        InstallOutcome.notNow,
+        reason: 'the tray quits by itself',
+      );
+      expect(installed, isEmpty);
+      expect(window.events, isEmpty);
+
+      calls.set(null);
+      expect(
+        await c.read(updatesProvider.notifier).installOnQuit(),
+        InstallOutcome.started,
+        reason: 'the install quits the app',
+      );
+      expect(installed, ['neopbx-desktop-1.1.0-windows-x64-setup.exe exe']);
+      expect(window.events, ['quit']);
+    });
+
+    test('one install at a time', () async {
+      final gate = Completer<bool>();
+      installer = (file, kind) {
+        installed.add(kind);
+        return gate.future;
+      };
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      final first = c.read(updatesProvider.notifier).installNow();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+      gate.complete(true);
+      expect(await first, InstallOutcome.started);
+      expect(installed, ['exe']);
+      expect(window.events, ['quit']);
+    });
+
+    test('an install that does not start says so, puts the fax printer back, and is offered again at the next check (P155a (4))', () async {
+      final steps = <String>[];
+      gate = InstallGate(
+        ask: () async {
+          steps.add('ask');
+          return true;
+        },
+        stop: () async => steps.add('stop'),
+        resume: () async => steps.add('resume'),
+      );
+      installer = (file, kind) async => throw const FileSystemException('blocked');
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notStarted);
+      expect(steps, ['ask', 'resume'], reason: 'the fax printer goes on, it is never stopped');
+      expect(window.events, isEmpty, reason: 'the app stays');
+      expect(c.read(updatesProvider).failed, AppVersion.parse('1.1.0'));
+      expect(File(resultFile).existsSync(), isFalse, reason: 'said in Settings now, not again at the next start');
+      // Not tried again at the next Quit before the next check: the tray quits by itself
+      expect(await c.read(updatesProvider.notifier).installOnQuit(), InstallOutcome.notNow);
+      expect(steps, ['ask', 'resume']);
+      // The next check offers it again
+      installer = (file, kind) async => true;
+      await c.read(updatesProvider.notifier).check();
+      expect(c.read(updatesProvider).failed, isNull);
+      expect(c.read(updatesProvider).ready!.update.version, AppVersion.parse('1.1.0'));
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.started);
+    });
+
+    test('at Quit, an install that does not start lets Quit quit, ends the fax printer as Quit would, and says why once at the next start', () async {
+      final steps = <String>[];
+      gate = InstallGate(
+        ask: () async {
+          steps.add('ask');
+          return true;
+        },
+        stop: () async => steps.add('stop'),
+        resume: () async => steps.add('resume'),
+      );
+      installer = (file, kind) async => throw const UpdateInstallRefused('others_open');
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      expect(await c.read(updatesProvider.notifier).installOnQuit(), InstallOutcome.notStarted);
+      expect(steps, ['ask', 'stop'], reason: 'asked once; the tray quits without asking again');
+      // The next start says it, once
+      final next = start();
+      expect(next.read(updatesProvider).failed, AppVersion.parse('1.1.0'));
+      expect(next.read(updatesProvider).failedReason, 'others_open');
+      expect(start().read(updatesProvider).failed, isNull, reason: 'said once');
+    });
+
+    test('every install asks what Quit asks, and the fax printer stops only once the install started', () async {
+      final steps = <String>[];
+      var answer = false;
+      gate = InstallGate(
+        ask: () async {
+          steps.add('ask');
+          return answer;
+        },
+        stop: () async => steps.add('stop'),
+        resume: () async => steps.add('resume'),
+      );
+      installer = (file, kind) async {
+        steps.add('install');
+        return true;
+      };
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      // The person goes back at the question about waiting printouts: nothing installs
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.cancelled);
+      expect(steps, ['ask']);
+      answer = true;
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.started);
+      expect(steps, ['ask', 'ask', 'install', 'stop']);
+      expect(window.events, ['quit']);
+    });
+
+    test(
+      'a declined prompt or another person with NeoPBX open is said, keeps the update and lets Quit quit (P155a (4))',
+      () async {
+        final steps = <String>[];
+        gate = InstallGate(
+          ask: () async => true,
+          stop: () async => steps.add('stop'),
+          resume: () async => steps.add('resume'),
+        );
+        var reason = 'cancelled';
+        installer = (file, kind) async => throw UpdateInstallRefused(reason);
+        final c = start();
+        await c.read(updatesProvider.notifier).check();
+        expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notStarted);
+        expect(c.read(updatesProvider).ready, isNotNull);
+        expect(c.read(updatesProvider).failedReason, 'cancelled');
+        await c.read(updatesProvider.notifier).check();
+        reason = 'others_open';
+        expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notStarted);
+        expect(c.read(updatesProvider).othersOpen, isTrue);
+        expect(steps, ['resume', 'resume']);
+        expect(window.events, isEmpty);
+        // A package the raised step refused goes, and is said
+        await c.read(updatesProvider.notifier).check();
+        reason = 'refused';
+        final file = c.read(updatesProvider).ready!.file;
+        expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notStarted);
+        expect(c.read(updatesProvider).failed, AppVersion.parse('1.1.0'));
+        expect(c.read(updatesProvider).ready, isNull);
+        expect(file.existsSync(), isFalse);
+      },
+    );
+
+    test('the app comes back the way it was: in the tray when its window was hidden', () async {
+      final seen = <bool>[];
+      for (final visible in [true, false]) {
+        final window = FixedDesktopWindow()..shown = visible;
+        final c = ProviderContainer(
+          overrides: [
+            desktopWindowProvider.overrideWithValue(window),
+            packageStarterProvider.overrideWithValue((file, kind, version, {bool hidden = false}) async {
+              seen.add(hidden);
+              return const InstallStart(quit: true);
+            }),
+          ],
+        );
+        addTearDown(c.dispose);
+        await c.read(packageInstallerProvider)(File('x.exe'), 'exe', AppVersion.parse('1.1.0')!);
+      }
+      expect(seen, [false, true]);
+    });
+
+    test('a fax being sent holds the install back', () async {
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      final upload = Completer<void>();
+      final sending = c.read(faxUploadsProvider.notifier).during(() => upload.future);
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+      expect(installed, isEmpty);
+      upload.complete();
+      await sending;
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.started);
+    });
+
+    test('the policy file switches updates off or fixes the channel', () async {
+      source.release('1.2.0-rc.1', prerelease: true);
+      policy = const DesktopPolicy(updates: false);
+      final off = start();
+      await off.read(updatesProvider.notifier).check();
+      expect(off.read(updatesProvider).ready, isNull);
+      expect(source.fetched, isEmpty, reason: 'nothing is looked up');
+      policy = const DesktopPolicy(updateChannel: 'prerelease');
+      final pre = start();
+      await pre.read(updatesProvider.notifier).check();
+      expect(pre.read(updatesProvider).ready!.update.version, AppVersion.parse('1.2.0-rc.1'));
+      expect(DesktopPolicy.parse('{"updates": false, "update_channel": "prerelease"}').updates, isFalse);
+      expect(DesktopPolicy.parse('{"update_channel": "nightly"}').problems, ['update_channel_invalid']);
+    });
+
+    test(
+      'an app installed for the whole computer is not updated from an account without administrator rights',
+      () async {
+        source = _Releases()..release('1.1.0', kind: 'msi');
+        final c = start(kind: 'msi', admin: false);
+        await c.read(updatesProvider.notifier).check();
+        expect(c.read(updatesProvider).byAdministrator, AppVersion.parse('1.1.0'));
+        expect(c.read(updatesProvider).ready, isNull);
+        expect(source.fetched.where((u) => u.endsWith('.msi')), isEmpty, reason: 'nothing is downloaded');
+        expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+      },
+    );
+
+    // P155a (5): deb, rpm and the disk image are installed for the whole computer and have no raised step
+    // of the app's: a new version is only said, nothing is downloaded and no installer is offered
+    for (final kind in ['deb', 'rpm', 'dmg']) {
+      test('a $kind install only says that a version is out', () async {
+        source = _Releases()..release('1.1.0', kind: kind);
+        final c = start(kind: kind);
+        await c.read(updatesProvider.notifier).check();
+        expect(c.read(updatesProvider).byAdministrator, AppVersion.parse('1.1.0'));
+        expect(c.read(updatesProvider).ready, isNull);
+        expect(source.fetched.where((u) => !u.contains('api.github.com') && !u.contains('manifest')), isEmpty);
+        expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+        expect(installed, isEmpty);
+      });
+    }
+
+    test('an AppImage the account cannot replace is not offered', () async {
+      final c = start(kind: 'appimage', replaceable: false);
+      await c.read(updatesProvider.notifier).check();
+      expect(c.read(updatesProvider).cannotReplace, isTrue);
+      expect(c.read(updatesProvider).ready, isNull);
+      expect(source.fetched, isEmpty);
+    });
+
+    test('a call that starts while the package is handed over cancels the update for now, however long it lasts (P155a (3))', () async {
+      final steps = <String>[];
+      gate = InstallGate(
+        ask: () async {
+          steps.add('ask');
+          return true;
+        },
+        stop: () async => steps.add('stop'),
+        resume: () async => steps.add('resume'),
+      );
+      installer = (file, kind) async {
+        calls.set(CallSamples.incoming);
+        return true;
+      };
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+      expect(cancels, 1, reason: 'the helper is told to give up');
+      expect(steps, ['ask', 'resume'], reason: 'the fax printer goes on during the call');
+      // A long call: nothing quits, ever, for this hand-over
+      calls.set(CallSamples.active);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      calls.set(null);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(window.events, isEmpty);
+      expect(c.read(updatesProvider).ready, isNotNull, reason: 'offered again');
+      // The next time, without a call, it installs
+      installer = (file, kind) async => true;
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.started);
+      expect(window.events, ['quit']);
+    });
+
+    test('a call that starts while the fax printer ends for the install cancels it too', () async {
+      final steps = <String>[];
+      gate = InstallGate(
+        ask: () async => true,
+        stop: () async {
+          steps.add('stop');
+          calls.set(CallSamples.incoming);
+        },
+        resume: () async => steps.add('resume'),
+      );
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+      expect(cancels, 1);
+      expect(steps, ['stop', 'resume']);
+      expect(window.events, isEmpty);
+    });
+
+    // Each call check of installNow on its own: before the package is checked again, while it is, after
+    // the printouts question (the review's mutants 21 to 23)
+    test('a call that starts while the package is checked again holds the install back, unasked', () async {
+      var asked = 0;
+      gate = InstallGate(
+        ask: () async {
+          asked++;
+          return true;
+        },
+        stop: () async {},
+        resume: () async {},
+      );
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      final install = c.read(updatesProvider.notifier).installNow();
+      calls.set(CallSamples.incoming);
+      expect(await install, InstallOutcome.notNow);
+      expect(installed, isEmpty);
+      expect(asked, 0, reason: 'no printouts question during a call');
+    });
+
+    test('a call that starts during the printouts question holds the install back', () async {
+      final steps = <String>[];
+      gate = InstallGate(
+        ask: () async {
+          calls.set(CallSamples.incoming);
+          return true;
+        },
+        stop: () async => steps.add('stop'),
+        resume: () async => steps.add('resume'),
+      );
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+      expect(installed, isEmpty);
+      expect(steps, ['resume']);
+    });
+
+    test('a package changed after its download is not started, and goes', () async {
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      final file = c.read(updatesProvider).ready!.file;
+      file.writeAsStringSync('installer 1.1.X');
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.refused);
+      expect(installed, isEmpty);
+      expect(file.existsSync(), isFalse);
+      expect(c.read(updatesProvider).problem, UpdateProblem.badDownload);
+    });
+
+    test('a refused release is said and logged as a bad signature, not installed (P155a (6))', () async {
+      // The log's folder is checked as on the computer the test runs on
+      debugDefaultTargetPlatformOverride = Platform.isWindows
+          ? TargetPlatform.windows
+          : Platform.isMacOS
+          ? TargetPlatform.macOS
+          : TargetPlatform.linux;
+      final logs = await Directory.systemTemp.createTemp('neopbx-update-log');
+      final log = appLog = AppLog(logs.path);
+      addTearDown(() async {
+        appLog = null;
+        await log.close();
+        await logs.delete(recursive: true);
+      });
+      source.files[source.files.keys.firstWhere((k) => k.endsWith('.sig'))] = Uint8List(64);
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      expect(c.read(updatesProvider).problem, UpdateProblem.badSignature);
+      await log.flush(limit: const Duration(minutes: 1));
+      final records = [for (final l in File(log.path).readAsLinesSync()) jsonDecode(l) as Map<String, Object?>];
+      expect(
+        records.where((r) => r['event'] == 'update' && r['step'] == 'check_failed').single['problem'],
+        'badSignature',
+      );
+      expect(c.read(updatesProvider).ready, isNull);
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+    });
+
+    test('a waiting release is looked at again: withdrawn, its files go; replaced, the new one waits', () async {
+      final c = start();
+      final updates = c.read(updatesProvider.notifier);
+      await updates.check();
+      final first = c.read(updatesProvider).ready!.file;
+
+      // The same release still there: kept as it is.
+      await updates.check();
+      expect(c.read(updatesProvider).ready!.file.path, first.path);
+
+      // A newer one: it waits, the older one's files go.
+      source.release('1.2.0');
+      await updates.check();
+      final second = c.read(updatesProvider).ready!;
+      expect(second.update.version, AppVersion.parse('1.2.0'));
+      expect(first.parent.existsSync(), isFalse);
+
+      // Withdrawn: nothing waits, nothing kept.
+      source.releases.clear();
+      await updates.check();
+      expect(c.read(updatesProvider).ready, isNull);
+      expect(second.file.parent.existsSync(), isFalse);
+    });
+  });
+
+  testWidgets('the next look is set whatever this one met', (tester) async {
+    final source = _Releases()..release('1.1.0');
+    final calls = _Calls();
+    final window = FixedDesktopWindow();
+    int looks() => source.fetched.where((u) => u.contains('api.github.com')).length;
+    final c = ProviderContainer(
+      overrides: [
+        updaterProvider.overrideWithValue(source.updater()),
+        // Something unexpected after the check: no folder for the download.
+        updateFolderProvider.overrideWithValue(() async => throw StateError('no temp folder')),
+        callStateSourceProvider.overrideWithValue(calls),
+        desktopWindowProvider.overrideWithValue(window),
+        // Half the spread each time: the looks come that much later (P155a (8))
+        updateSpreadProvider.overrideWithValue((most) => most ~/ 2),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.read(updatesProvider);
+    await tester.pump(Updates.firstCheck);
+    expect(looks(), 0, reason: 'spread');
+    await tester.pump(Updates.firstSpread ~/ 2);
+    expect(looks(), 1);
+    expect(c.read(updatesProvider).problem, UpdateProblem.badDownload);
+    await tester.pump(Updates.between);
+    expect(looks(), 1, reason: 'spread');
+    await tester.pump(Updates.betweenSpread ~/ 2);
+    expect(looks(), 2);
+    await tester.pump(Updates.between + Updates.betweenSpread ~/ 2);
+    expect(looks(), 3);
+  });
+
+  test('the package kind: an AppImage says so; else the installer\'s marker next to the program', () async {
+    expect(installKind(environment: const {'APPIMAGE': '/home/clara/NeoPBX.AppImage'}), 'appimage');
+    final dir = await Directory.systemTemp.createTemp('neopbx-kind');
+    addTearDown(() => dir.delete(recursive: true));
+    final exe = '${dir.path}/neopbx';
+    expect(
+      installKind(executable: exe, environment: const {}),
+      isNull,
+      reason: 'a build from source is not updated',
+    );
+    File('${dir.path}/package-kind').writeAsStringSync('msi\n');
+    expect(installKind(executable: exe, environment: const {}), 'msi');
+    File('${dir.path}/package-kind').writeAsStringSync('zip');
+    expect(installKind(executable: exe, environment: const {}), isNull);
+  });
+
+  test('the new AppImage replaces a plain file only, and is made executable', () async {
+    final dir = await Directory.systemTemp.createTemp('neopbx-appimage-replace');
+    addTearDown(() => dir.delete(recursive: true));
+    final package = File('${dir.path}/new.AppImage')..writeAsStringSync('new build');
+    final old = File('${dir.path}/NeoPBX.AppImage')..writeAsStringSync('old build');
+    await Process.run('chmod', ['600', old.path]);
+    await replaceAppImage(package, old.path);
+    expect(old.readAsStringSync(), 'new build');
+    expect(old.statSync().mode & 0x1ff, 0x1ed, reason: '755');
+    expect(dir.listSync().map((e) => e.uri.pathSegments.last).toSet(), {'new.AppImage', 'NeoPBX.AppImage'});
+    // A link in its place: nothing it points to is replaced
+    final elsewhere = File('${dir.path}/elsewhere')..writeAsStringSync('not the app');
+    final link = Link('${dir.path}/Linked.AppImage')..createSync(elsewhere.path);
+    await expectLater(replaceAppImage(package, link.path), throwsA(isA<FileSystemException>()));
+    expect(elsewhere.readAsStringSync(), 'not the app');
+  }, skip: Platform.isWindows ? 'AppImages are Linux only' : false);
+
+  test('a new AppImage starts only once the app it replaces has ended', () async {
+    final dir = await Directory.systemTemp.createTemp('neopbx-appimage');
+    addTearDown(() => dir.delete(recursive: true));
+    final started = File('${dir.path}/started');
+    // It writes what it was started with: in the tray (--hidden), as the app was
+    final target = File('${dir.path}/NeoPBX.AppImage')
+      ..writeAsStringSync('#!/bin/sh\necho "\$@" > "${started.path}"\n');
+    await Process.run('chmod', ['755', target.path]);
+    // The app being replaced, still running
+    final app = await Process.start('sleep', ['30']);
+    final (shell, args) = appImageRestart(app.pid, target.path, hidden: true);
+    await Process.start(shell, args, mode: ProcessStartMode.detached);
+    await Future<void>.delayed(const Duration(seconds: 1));
+    expect(started.existsSync(), isFalse, reason: 'started while the old app still runs');
+    app.kill();
+    await app.exitCode;
+    for (var i = 0; i < 50 && !started.existsSync(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect(started.existsSync(), isTrue, reason: 'not started after the old app ended');
+    for (var i = 0; i < 20 && started.readAsStringSync().trim().isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    expect(started.readAsStringSync().trim(), '--hidden');
+  }, skip: Platform.isWindows ? 'AppImages are Linux only' : false);
+}
+
+class _Calls implements CallStateSource {
+  final _changes = StreamController<CallViewState?>.broadcast();
+
+  @override
+  CallViewState? current;
+
+  void set(CallViewState? call) {
+    current = call;
+    _changes.add(call);
+  }
+
+  @override
+  Stream<CallViewState?> get changes => _changes.stream;
+
+  @override
+  CallActions get actions => CallActions.none;
+
+  @override
+  bool get microphoneAllowed => true;
+}

@@ -36,6 +36,10 @@ type Extension struct {
 	// "national" only numbers of the server's country, "internal" none.
 	// Emergency calls are never barred.
 	OutboundCalls string
+	// HideNumber hides the number on its outside calls, from its own
+	// setting or its department's default (#1873). *31# shows it for one
+	// call; an emergency call always carries it.
+	HideNumber bool
 }
 
 // The outbound call classes of Extension.OutboundCalls.

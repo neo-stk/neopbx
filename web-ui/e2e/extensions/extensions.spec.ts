@@ -59,7 +59,7 @@ test('adds an extension with the next free number, a DID and its caller ID, then
 	await s.getByRole('textbox', { name: /^Name/ }).fill('Training room');
 	await s.getByRole('checkbox', { name: /\+493023125005/ }).check();
 	await s.getByLabel('Outbound caller ID').selectOption('+493023125005');
-	await s.getByLabel('Outside calls').selectOption({ label: 'Own country only' });
+	await s.getByLabel('Outside calls', { exact: true }).selectOption({ label: 'Own country only' });
 	await expectNoAxeViolations(page);
 	await s.getByRole('button', { name: 'Add extension' }).click();
 	await expect(toast(page, 'Extension 260 added.')).toBeVisible();
@@ -222,10 +222,10 @@ test('exports the filtered list as CSV in 3CX layout', async ({ page }) => {
 	const text = fs.readFileSync((await file.path())!, 'utf8');
 	const lines = text.trim().split('\r\n');
 	expect(lines[0]).toBe(
-		'Number,FirstName,LastName,EmailAddress,OutboundCallerID,DID,Department,Disabled,OutboundCalls,EmergencyCallerID,RingSeconds'
+		'Number,FirstName,LastName,EmailAddress,OutboundCallerID,DID,Department,Disabled,OutboundCalls,EmergencyCallerID,RingSeconds,ShowNumber'
 	);
-	expect(lines).toContain('210,Meeting,room,,,,Fernhill IT,0,national,,0');
-	expect(lines).toContain('211,Door,phone,,,,Fernhill IT,1,internal,,0');
+	expect(lines).toContain('210,Meeting,room,,,,Fernhill IT,0,national,,0,department');
+	expect(lines).toContain('211,Door,phone,,,,Fernhill IT,1,internal,,0,department');
 	expect(text).not.toContain('Clara');
 });
 

@@ -29,6 +29,7 @@ const ext = (id: string, number: string, name: string): ExtensionChoice => ({
 	outbound_caller_id: '',
 	emergency_caller_id: '',
 	outbound_calls: 'all',
+	show_number: 'department',
 	ring_seconds: 0,
 	devices: 1,
 	created_at: '2026-12-05T09:00:00.000Z',
