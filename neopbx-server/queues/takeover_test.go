@@ -175,14 +175,18 @@ func TestTheSnapshotFollowsTheCallbackOfferTheServiceLevelAndTheComfortPrompts(t
 		q.SLA = 20 * time.Second
 		q.ComfortEvery = 30 * time.Second
 		q.Comfort = []string{"comfort-1"}
+		// One offer through the whole test: nothing else saves the call
+		q.Ring = 2 * time.Minute
 	})
 	h.load(q)
 	k[0].Dial("801")
-	h.advance(45 * time.Second)
-	s := h.snapshot(k[0])
-	for _, want := range []string{`"offered":true`, `"sla":true`, `"comfort":1`} {
-		if !strings.Contains(s, want) {
-			t.Errorf("the snapshot has no %s: %s", want, s)
+	for _, step := range []struct {
+		at   time.Duration
+		want string
+	}{{12 * time.Second, `"offered":true`}, {22 * time.Second, `"sla":true`}, {32 * time.Second, `"comfort":1`}} {
+		h.advance(step.at - h.clk.Now().Sub(start))
+		if s := h.snapshot(k[0]); !strings.Contains(s, step.want) {
+			t.Errorf("after %s the snapshot has no %s: %s", step.at, step.want, s)
 		}
 	}
 	k[0].HangUp()

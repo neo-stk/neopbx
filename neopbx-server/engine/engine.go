@@ -223,6 +223,7 @@ type Engine struct {
 	// configuration (Destinations.Wait), heldChans and heldBridges what
 	// they keep from the orphan clean-up meanwhile.
 	held        []adoptSnapshot
+	heldTimer   *timer
 	heldChans   map[asterisk.ChannelID]bool
 	heldBridges map[asterisk.BridgeID]bool
 	// contacts are the registered contacts of PJSIP endpoints as the

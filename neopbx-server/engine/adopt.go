@@ -425,7 +425,10 @@ func (e *Engine) adopt() {
 		}
 	}
 	if len(e.held) > 0 {
-		e.after(adoptHoldMax, func() { e.adoptHeld(true) })
+		e.heldTimer = e.after(adoptHoldMax, func() {
+			e.heldTimer = nil
+			e.adoptHeld(true)
+		})
 	}
 }
 
@@ -467,6 +470,10 @@ func (e *Engine) adoptHeld(all bool) {
 		return
 	}
 	e.held = keep
+	if len(keep) == 0 && e.heldTimer != nil {
+		e.cancel(e.heldTimer)
+		e.heldTimer = nil
+	}
 	for _, s := range due {
 		for _, l := range s.Legs {
 			delete(e.heldChans, asterisk.ChannelID(l.Channel))
