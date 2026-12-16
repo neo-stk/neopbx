@@ -8,6 +8,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# The API client is not in git; write it before the build (docs/mobile.md).
+dart run tool/gen_api.dart
 flutter build linux --debug
 app="build/linux/x64/debug/bundle/neopbx"
 
