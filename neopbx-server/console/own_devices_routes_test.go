@@ -130,7 +130,7 @@ func TestOwnDevicesRoutes(t *testing.T) {
 			return false
 		})
 		if call["device_name"] != "Desk phone" || call["movable"] != true || call["state"] != "talking" ||
-			call["remote"].(map[string]any)["extension"] != "202" || call["move"] != nil {
+			call["remote"].(map[string]any)["extension"] != "202" || call["move"] != nil || call["sip_call_id"] != "" {
 			t.Fatalf("own call %v", call)
 		}
 		id := call["id"].(string)
@@ -201,6 +201,16 @@ func TestOwnDevicesRoutes(t *testing.T) {
 			}
 		}
 		b1.HangUp()
+		waitFor(t, func() bool { return len(office.do("GET", "/api/me/calls", nil).want(t, 200, "own calls").items()) == 0 })
+
+		// A call the browser makes carries its INVITE's Call-ID, so the
+		// app finds it among her calls (#761).
+		out := phones[web1].Dial("202")
+		waitFor(t, func() bool {
+			items := office.do("GET", "/api/me/calls", nil).want(t, 200, "own calls").items()
+			return len(items) == 1 && items[0].(map[string]any)["sip_call_id"] == fake.SIPCallID(out)
+		})
+		phones[web1].HangUp()
 		waitFor(t, func() bool { return len(office.do("GET", "/api/me/calls", nil).want(t, 200, "own calls").items()) == 0 })
 
 		// An admin signed in as uma changes none of her devices or calls.

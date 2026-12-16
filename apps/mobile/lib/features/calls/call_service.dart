@@ -2688,7 +2688,17 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
 
   /// The person's own call on the server that is [snap] on this device, from
   /// the last `GET /api/me/calls`; null when it cannot be told.
+  /// The person's call this phone placed as [snap], by the Call-ID of the
+  /// INVITE, which the server gives as `sip_call_id` (#761).
+  api.OwnCall? _ownCallBySipCallId(_SystemSlot slot, ce.CallSnapshot snap) =>
+      slot.ownCalls.where((c) => c.sipCallId != null && c.sipCallId == snap.id).firstOrNull;
+
   api.OwnCall? _ownServerCall(_SystemSlot slot, ce.CallSnapshot snap) {
+    final known = snap.serverCallId;
+    final named = known == null ? null : slot.ownCalls.where((c) => c.id == known).firstOrNull;
+    if (named != null) return named;
+    final bySip = _ownCallBySipCallId(slot, snap);
+    if (bySip != null) return bySip;
     final mine = slot.deviceId;
     if (mine == null) return null;
     final here = slot.ownCalls.where((c) => c.deviceId == mine && c.state != 'ended').toList();
@@ -2876,6 +2886,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     // long as the person's calls still hold it.
     final known = snap.serverCallId;
     if (known != null && slot.ownCalls.any((c) => c.id == known)) return known;
+    // A call this phone made: the server knows the Call-ID of its INVITE.
+    final bySip = _ownCallBySipCallId(slot, snap);
+    if (bySip != null) return bySip.id;
     final myDeviceId = slot.deviceId;
     if (myDeviceId != null) {
       final onMe = slot.ownCalls.where((c) => c.deviceId == myDeviceId && c.state == 'talking').toList();
