@@ -168,6 +168,7 @@ async function api(req: http.IncomingMessage, res: http.ServerResponse, url: URL
 		'/api/calls/live': 'calls/live.json',
 		'/api/supervisor/live': 'calls/supervisor-live.json',
 		'/api/supervisor/live/people': 'calls/supervisor-live-people.json',
+		'/api/me/queue-missed': 'calls/queue-missed.json',
 		'/api/calls/filters': 'calls/filters.json',
 		// An account's page asks for the person's extension
 		'/api/extensions': 'extensions/extension-of-account.json'

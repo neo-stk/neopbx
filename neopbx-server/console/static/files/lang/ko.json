@@ -11039,6 +11039,7 @@
     "live_end": "종료",
     "live_everyone": "전체",
     "live_ext_short": "내선 {number}",
+    "live_followup_title": "후속 조치 대상",
     "live_join": "참여",
     "live_joined_note": "{name}님 통화에 참여 중",
     "live_listening_note": "{name}님 통화 청취 중",

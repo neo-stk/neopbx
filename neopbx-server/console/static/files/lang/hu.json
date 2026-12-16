@@ -11039,6 +11039,7 @@
     "live_end": "Befejezés",
     "live_everyone": "Mindenki",
     "live_ext_short": "mellék {number}",
+    "live_followup_title": "Utánkövetésre",
     "live_join": "Csatlakozás",
     "live_joined_note": "Csatlakozva: {name}",
     "live_listening_note": "Belehallgatás: {name}",

@@ -11039,6 +11039,7 @@
     "live_end": "終了",
     "live_everyone": "全員",
     "live_ext_short": "内線 {number}",
+    "live_followup_title": "フォロー対象",
     "live_join": "参加",
     "live_joined_note": "{name} の通話に参加中",
     "live_listening_note": "{name} をモニタリング中",

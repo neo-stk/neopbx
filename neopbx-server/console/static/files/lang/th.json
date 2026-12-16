@@ -11039,6 +11039,7 @@
     "live_end": "วางสาย",
     "live_everyone": "ทุกคน",
     "live_ext_short": "เบอร์ภายใน {number}",
+    "live_followup_title": "ต้องติดตาม",
     "live_join": "เข้าร่วม",
     "live_joined_note": "เข้าร่วมสายกับ {name}",
     "live_listening_note": "กำลังฟัง {name}",

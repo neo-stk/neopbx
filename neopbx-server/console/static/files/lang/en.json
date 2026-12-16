@@ -11039,6 +11039,7 @@
     "live_end": "End",
     "live_everyone": "Everyone",
     "live_ext_short": "extension {number}",
+    "live_followup_title": "To follow up",
     "live_join": "Join",
     "live_joined_note": "Joined with {name}",
     "live_listening_note": "Listening to {name}",

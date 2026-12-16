@@ -11039,6 +11039,7 @@
     "live_end": "Afslut",
     "live_everyone": "Alle",
     "live_ext_short": "lokalnr. {number}",
+    "live_followup_title": "Til opfølgning",
     "live_join": "Deltag",
     "live_joined_note": "Deltager med {name}",
     "live_listening_note": "Lytter til {name}",

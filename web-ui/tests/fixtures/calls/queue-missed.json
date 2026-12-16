@@ -1,0 +1,18 @@
+{
+	"success": true,
+	"data": {
+		"items": [
+			{
+				"call_id": "c-abandoned-1",
+				"queue": { "id": "1", "number": "700", "name": "Support line" },
+				"number": "+493023125417",
+				"name": "",
+				"started_at": "2026-12-08T09:40:00.000Z",
+				"waited_ms": 48000
+			}
+		],
+		"total": 1,
+		"limit": 500,
+		"offset": 0
+	}
+}
