@@ -508,6 +508,16 @@ func (s *Service) handle(ctx context.Context, m any) {
 				p.done[t] = true
 			}
 		}
+	case adopted:
+		// A span a former server started: its row is there
+		p := s.pendingFor(m.ID)
+		p.start = &m.started
+		for _, t := range m.Tracks {
+			if s.early[t] {
+				delete(s.early, t)
+				p.done[t] = true
+			}
+		}
 	case ended:
 		p := s.pendingFor(m.ID)
 		p.end, p.endedAt = &m, s.o.Now()

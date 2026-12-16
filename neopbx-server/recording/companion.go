@@ -314,6 +314,7 @@ func (r *recorder) stopLater(c *engine.Call, name string) {
 // happens unless a stop failed.
 func (r *recorder) stopAnswered(c *engine.Call, name string, err error) {
 	delete(r.stopping, name)
+	defer c.SnapshotChanged()
 	if err != nil && !errors.Is(err, asterisk.ErrNotFound) && !r.finished[name] {
 		if r.tries[name] < 2 {
 			r.stopLater(c, name)
@@ -651,6 +652,7 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 		}
 		if t.started.IsZero() {
 			t.started = e.At.At
+			c.SnapshotChanged()
 		}
 		if r.span.paused {
 			r.svc.mute(t.name, true)
@@ -660,12 +662,14 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 		r.svc.trackDone(e.Recording.Name, e.Recording.State == asterisk.RecordingStateFailed)
 		if t := r.trackByName(e.Recording.Name); t != nil {
 			t.done = true
+			c.SnapshotChanged()
 		}
 	case asterisk.RecordingFailed:
 		r.finishedTrack(e.Recording.Name)
 		r.svc.trackDone(e.Recording.Name, true)
 		if t := r.trackByName(e.Recording.Name); t != nil {
 			t.done = true
+			c.SnapshotChanged()
 			c.Logger().Warn("a recording failed", "recording", e.Recording.Name, "cause", e.Recording.Cause)
 		}
 	}

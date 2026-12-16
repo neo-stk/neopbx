@@ -100,6 +100,41 @@ type adoptSnapshot struct {
 	// (a menu answered it), so it stops when the ringing does.
 	Tones     bool      `json:"tones,omitempty"`
 	EmergFrom time.Time `json:"emergency_from,omitzero"`
+	// Comps is what the companions that go on across a restart need
+	// (CompanionTakeover), by name.
+	Comps map[string]json.RawMessage `json:"comps,omitempty"`
+}
+
+// CompanionTakeover is an optional part of a Companion whose work goes on
+// across a server restart (#2016): the recorder's running recording.
+type CompanionTakeover interface {
+	// TakeoverSnapshot returns what the same companion of a fresh engine
+	// needs to go on. It runs with every save of a talking call a
+	// snapshot is kept of, so it must not grow with the call. ok false
+	// leaves it out: the fresh engine's companion starts anew.
+	TakeoverSnapshot(c *Call) (state json.RawMessage, ok bool)
+	// Resume takes the state over in a fresh engine that adopted the
+	// call, before the companion's first Changed. It claims the media
+	// that runs on in Asterisk with AdoptRecordingFor and AdoptSnoopFor.
+	Resume(c *Call, state json.RawMessage)
+}
+
+// AdoptRecordingFor claims a recording that runs on in Asterisk for a
+// companion of an adopted call (CompanionTakeover.Resume): its events go
+// to the companion as those of RecordFor do.
+func (c *Call) AdoptRecordingFor(comp Companion, name string) {
+	c.e.media[recordingKey(name)] = &mediaRef{call: c, comp: comp}
+}
+
+// AdoptSnoopFor claims a snoop channel a companion of an adopted call made
+// before the restart, as SnoopFor does for a new one. It reports false
+// when the channel is gone; only Resume may call it.
+func (c *Call) AdoptSnoopFor(comp Companion, id asterisk.ChannelID) bool {
+	if c.adoptChannels == nil || !slices.Contains(c.adoptChannels, id) {
+		return false
+	}
+	c.e.snoops[id] = &snoopRef{call: c, comp: comp}
+	return true
 }
 
 // adoptRecord is the call record in Go's plain JSON form: CallRecord's
@@ -239,6 +274,18 @@ func (c *Call) keepForAdoption() {
 		_, ends, tones, _ := r.RingingLegs()
 		dest := c.dest
 		s.Dest, s.RingEnds, s.Tones = &dest, ends, tones
+	}
+	if state == adoptTalking {
+		for _, comp := range c.companions {
+			if t, ok := comp.(CompanionTakeover); ok {
+				if st, ok := t.TakeoverSnapshot(c); ok {
+					if s.Comps == nil {
+						s.Comps = map[string]json.RawMessage{}
+					}
+					s.Comps[comp.Name()] = st
+				}
+			}
+		}
 	}
 	for _, l := range legs {
 		s.Legs = append(s.Legs, adoptLeg{
@@ -773,9 +820,21 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		c.parties = legs
 	}
 	c.app = &Talk{Callee: callee}
-	// The recording rules and other companions look at the call again,
-	// as at an answer.
+	// The companions come now, and those that went on across the restart
+	// (a running recording) take their state over before the rules look
+	// at the call again, as at an answer.
 	c.companionsDue = true
+	if e.cfg.Companions != nil && !c.helpLine {
+		c.companionsAsked = true
+		c.adoptChannels = app.Channels
+		for _, comp := range e.cfg.Companions(c) {
+			c.Attach(comp)
+			if t, ok := comp.(CompanionTakeover); ok && s.Comps[comp.Name()] != nil {
+				t.Resume(c, s.Comps[comp.Name()])
+			}
+		}
+		c.adoptChannels = nil
+	}
 	if !c.rec.Emergency && !s.LimitEnds.IsZero() && s.Limit > 0 {
 		if left := s.LimitEnds.Sub(e.now()); left > 0 {
 			c.limitFor = left
