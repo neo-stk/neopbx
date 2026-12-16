@@ -155,6 +155,12 @@ What happens to calls while the connection is down:
   finish their clean-up. A channel Asterisk does not answer about skips the rest of its call; the
   other calls are still checked. Channels and bridges in the application that no call knows are removed
   after a grace of two seconds, which also clears calls a previous server process left behind.
+- While connected, the engine also checks every minute (`Config.OrphanScan`) for channels in the
+  application it has never been told about, and ends them after the same grace, with one log line
+  naming the channel. Asterisk can hold a channel there without reporting it (#1933, a fault in
+  Asterisk, details with the lead); the entry's checks keep such channels out, and the scan is the
+  net behind them. A channel the engine hears of within the grace is left alone; bridges are not
+  touched; nothing runs while the connection is down.
 
 ## The engine
 

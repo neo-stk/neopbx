@@ -262,6 +262,20 @@ func (f *Fake) channelOp(ctx context.Context, op string, id asterisk.ChannelID, 
 }
 
 // Hangup hangs a channel up.
+// GhostChannel puts a channel into the application without ever emitting
+// its StasisStart, the way Asterisk holds a channel it cannot report
+// (#1933). The engine never hears of it; the orphan scan is what ends it.
+func (f *Fake) GhostChannel(id string) asterisk.ChannelID {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	cid := asterisk.ChannelID(id)
+	f.channels[cid] = &channel{
+		Channel: asterisk.Channel{ID: cid, State: asterisk.StateRing},
+		inApp:   true,
+	}
+	return cid
+}
+
 func (f *Fake) Hangup(ctx context.Context, id asterisk.ChannelID, cause asterisk.Cause) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
