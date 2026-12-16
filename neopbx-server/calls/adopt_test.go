@@ -9,6 +9,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
 
@@ -122,5 +123,73 @@ func TestANewEngineStillEndsACallItCannotAdopt(t *testing.T) {
 	pbx.StartEngine()
 	must(t, out.WaitEnded(ctx))
 	must(t, in.WaitEnded(ctx))
+	pbx.AssertIdle(ctx)
+}
+
+// A call that rings at a server restart rings on, and the phone that
+// answers after the restart talks to the caller (#2016).
+func TestACallThatRingsAtARestartIsAnsweredAfterIt(t *testing.T) {
+	t.Parallel()
+	// The server's destinations: the extension is rung by its status
+	// (package forwarding), as in production
+	src := forwarding.NewMemorySource()
+	rules(src, "bob", forwarding.Available, func(*forwarding.Profile) {})
+	pbx := calls.Start(t, forwardingSetup(t, src))
+	ctx := pbx.WaitRegistered()
+	a1, b1 := pbx.Phone("a1"), pbx.Phone("b1")
+	out, err := a1.Dial(ctx, "202")
+	must(t, err)
+	in, err := b1.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Ring(ctx))
+	must(t, out.WaitRinging(ctx))
+	if _, err := pbx.WaitRecord(ctx, "c1", func(r engine.CallRecord) bool { return len(r.Legs) >= 2 }); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(500 * time.Millisecond)
+
+	pbx.StopEngine()
+	pbx.StartEngine()
+	time.Sleep(3 * time.Second)
+
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, b1.Tone()))
+	must(t, in.HearsOnly(ctx, a1.Tone()))
+	must(t, out.Hangup(ctx))
+	must(t, in.WaitEnded(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	wantOutcome(t, rec, engine.OutcomeAnswered, engine.EndedByCaller)
+	pbx.AssertIdle(ctx)
+}
+
+// With the server's destinations (an extension rung by its status rules,
+// package forwarding) a talking call survives a restart too (#2016).
+func TestANewEngineAdoptsATalkingCallWithTheServersDestinations(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, forwardingSetup(t, forwarding.NewMemorySource()))
+	ctx := pbx.WaitRegistered()
+	a1, b1 := pbx.Phone("a1"), pbx.Phone("b1")
+	out, err := a1.Dial(ctx, "202")
+	must(t, err)
+	in, err := b1.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, b1.Tone()))
+	if _, err := pbx.WaitRecord(ctx, "c1", func(r engine.CallRecord) bool { return !r.AnsweredAt.IsZero() }); err != nil {
+		t.Fatal(err)
+	}
+	pbx.StopEngine()
+	pbx.StartEngine()
+	time.Sleep(3 * time.Second)
+	must(t, out.HearsOnly(ctx, b1.Tone()))
+	must(t, in.HearsOnly(ctx, a1.Tone()))
+	must(t, in.Hangup(ctx))
+	must(t, out.WaitEnded(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	wantOutcome(t, rec, engine.OutcomeAnswered, engine.EndedByCallee)
 	pbx.AssertIdle(ctx)
 }

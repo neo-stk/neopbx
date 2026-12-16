@@ -312,7 +312,17 @@ adopts the calls it can rebuild instead of ending them (#2016):
   rebuilds the call as `Talk`, with the live legs and the open segment reopened where the journal
   closed them at its start, and attaches the companions again, so hold, transfer, recording and
   hang-up work as before. After a takeover by another client it adopts nothing.
-- Anything else is an orphan as before: a call that rang, waited in a queue or a menu, or was in a
+- A call that rang an extension's devices (as it came in, or after a menu or a flow) keeps a
+  snapshot too, with where it goes, when its ring time ends and whether the caller hears the
+  ringing tone inside the call. Both ringers can hand their ringing over (`RingTakeover`): the
+  status ringer of package forwarding, which rings every extension on a server, and
+  `RingExtension`. They do so only while devices alone ring: not while a mobile rings, a
+  confirmation or announcement plays, or after a decline. The new engine resolves the destination
+  again and gives the ringing legs to a fresh ringer of it, so the call goes on as without the
+  restart. The device that answers is connected and the others stop as answered elsewhere. A
+  decline stops the others and ends the call busy. When the ring time runs out, the status rules
+  decide what follows (a forward, the voicemail box).
+- Anything else is an orphan as before: a call that waited in a queue or a menu, or was in a
   transfer, conference or park when the server stopped. A recording that ran keeps writing its
   file in Asterisk, which the new server does not know.
 - Emergency calls are never ended as orphans and never left stuck. Their channels carry

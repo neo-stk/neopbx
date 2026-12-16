@@ -262,3 +262,109 @@ func TestAFailedSnapshotWriteClearsItAndTheNextSaveWritesAgain(t *testing.T) {
 	s.settle()
 	s.assertClean()
 }
+
+// ringingRestart has alice call bob, whose two devices ring, and restarts
+// the engine while they ring.
+func ringingRestart(t *testing.T, b1 fake.Behaviour) *twoUsers {
+	t.Helper()
+	s := newTwoUsers(t, b1, fake.Behaviour{})
+	s.a1.Dial("202")
+	s.settle()
+	if !s.b1.Ringing() || !s.b2.Ringing() {
+		t.Fatal("bob's devices do not ring")
+	}
+	s.stopEngine()
+	s.startEngine()
+	s.ast.Disconnect()
+	s.ast.Reconnect()
+	s.settle()
+	s.advance(3 * time.Second)
+	return s
+}
+
+// A call that rings an extension's devices at a restart rings on, and the
+// device that answers after it is connected; the other stops as answered
+// elsewhere (#2016).
+func TestACallThatRingsAtARestartIsConnectedWhenADeviceAnswers(t *testing.T) {
+	s := ringingRestart(t, fake.Behaviour{AnswerAfter: 10 * time.Second})
+	if !s.b1.Ringing() || !s.b2.Ringing() {
+		t.Fatalf("the devices stopped ringing at the restart: %v", s.ast.Leftovers())
+	}
+	if live := s.liveCalls(); len(live) != 1 || live[0].State != CallRinging || live[0].ID != "c1" {
+		t.Fatalf("live calls %+v", live)
+	}
+	s.advance(10 * time.Second)
+	if !s.a1.TalksTo(s.b1) {
+		t.Fatalf("alice does not talk to bob after his answer: %v", s.ast.Leftovers())
+	}
+	if s.b2.Calls() != 0 {
+		t.Fatal("the other device still rings")
+	}
+	s.b1.HangUp()
+	s.settle()
+	rec := s.call("c1")
+	if rec.Outcome != OutcomeAnswered || rec.AnsweredBy == nil || rec.AnsweredBy.DeviceID != "b1" {
+		t.Errorf("record %+v", rec)
+	}
+	if l, ok := legOfDevice(rec, "b2"); !ok || l.Result != LegAnsweredElsewhere {
+		t.Errorf("b2's leg %+v", l)
+	}
+	s.assertClean()
+}
+
+// A call that rang at a restart and that nobody answers ends when its ring
+// time runs out, as before the restart (#2016).
+func TestACallThatRingsAtARestartEndsWhenItsRingTimeRunsOut(t *testing.T) {
+	s := ringingRestart(t, fake.Behaviour{})
+	s.advance(40 * time.Second)
+	if s.a1.Calls() != 0 || s.b1.Calls() != 0 || s.b2.Calls() != 0 {
+		t.Fatalf("the call goes on after its ring time: %v", s.ast.Leftovers())
+	}
+	if rec := s.call("c1"); rec.Outcome != OutcomeNoAnswer {
+		t.Errorf("record %+v", rec)
+	}
+	s.assertClean()
+}
+
+// The caller can give up on it.
+func TestTheCallerEndsACallThatRangAtARestart(t *testing.T) {
+	s := ringingRestart(t, fake.Behaviour{})
+	s.a1.HangUp()
+	s.settle()
+	if s.b1.Calls() != 0 || s.b2.Calls() != 0 {
+		t.Fatalf("the devices still ring: %v", s.ast.Leftovers())
+	}
+	if rec := s.call("c1"); rec.Outcome != OutcomeCancelled {
+		t.Errorf("record %+v", rec)
+	}
+	s.assertClean()
+}
+
+func legOfDevice(rec CallRecord, device string) (LegRecord, bool) {
+	for _, l := range rec.Legs {
+		if l.DeviceID == device {
+			return l, true
+		}
+	}
+	return LegRecord{}, false
+}
+
+// A decline after the restart goes as without one: the other device stops
+// as declined elsewhere and the call ends busy (#2016).
+func TestADeclineAfterARestartEndsTheCallBusy(t *testing.T) {
+	s := ringingRestart(t, fake.Behaviour{})
+	s.b1.HangUp()
+	s.settle()
+	if s.b2.Ringing() {
+		t.Fatal("b2 rings on after bob declined on b1")
+	}
+	s.advance(40 * time.Second)
+	rec := s.call("c1")
+	if rec.Outcome != OutcomeBusy {
+		t.Errorf("outcome %s, want busy", rec.Outcome)
+	}
+	if l, ok := legOfDevice(rec, "b2"); !ok || l.Result != LegDeclinedElsewhere {
+		t.Errorf("b2's leg %+v", l)
+	}
+	s.assertClean()
+}

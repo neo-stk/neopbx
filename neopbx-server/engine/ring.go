@@ -30,11 +30,34 @@ type RingExtension struct {
 	// IVR menu answered it): Asterisk then plays the ringing tone into the
 	// call, which must stop when the application leaves.
 	tones bool
+	// ends is when the ring time runs out, for the adoption snapshot.
+	ends time.Time
 }
 
 // NewRingExtension returns the application that rings u's devices for timeout.
 func NewRingExtension(u Extension, timeout time.Duration) *RingExtension {
 	return &RingExtension{Extension: u, Timeout: timeout, leaveResult: LegCancelled}
+}
+
+// RingingLegs reports the devices that ring (RingTakeover).
+func (r *RingExtension) RingingLegs() ([]*Leg, time.Time, bool, bool) {
+	if r.winner != nil || r.declined {
+		return nil, time.Time{}, false, false
+	}
+	return r.legs, r.ends, r.tones, true
+}
+
+// TakeOver goes on with devices that ring already (RingTakeover).
+func (r *RingExtension) TakeOver(c *Call, legs []*Leg, ends time.Time, tones bool) {
+	r.legs, r.ends, r.tones = append([]*Leg(nil), legs...), ends, tones
+	for _, l := range legs {
+		if l.State == LegUp && !l.Gone {
+			r.winner = l
+			c.Connect(l)
+			return
+		}
+	}
+	c.After("ring", max(ends.Sub(c.e.now()), 0))
 }
 
 // Name returns "ring_extension".
@@ -93,6 +116,7 @@ func (r *RingExtension) Enter(c *Call) {
 		})
 	}
 	c.SetRinging(r.Extension.ID)
+	r.ends = c.e.now().Add(r.Timeout)
 	c.After("ring", r.Timeout)
 }
 
@@ -282,3 +306,5 @@ func (r *RingExtension) Leave(c *Call) {
 		}
 	}
 }
+
+var _ RingTakeover = (*RingExtension)(nil)
