@@ -27,7 +27,7 @@ const (
 	// SSHUser is the one account SSH lets in, with sudo.
 	SSHUser = "admin"
 	// MaxSSHKeys is how many keys the account may have.
-	MaxSSHKeys = 10
+	MaxSSHKeys    = 10
 	maxSSHKeyLine = 16 << 10
 )
 
