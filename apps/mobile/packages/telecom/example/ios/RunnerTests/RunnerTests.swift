@@ -89,6 +89,7 @@ private final class FakeAudioSession: AudioSessionProtocol {
   var onRouteChanged: (() -> Void)?
   var configureVoiceChatCount = 0
   var resetOverridesCount = 0
+  var reapplyCount = 0
   var routes: [WireAudioRoute] = [
     WireAudioRoute(id: "earpiece", name: "Earpiece", type: .earpiece, isCurrent: true),
     WireAudioRoute(id: "speaker", name: "Speaker", type: .speaker, isCurrent: false),
@@ -111,6 +112,10 @@ private final class FakeAudioSession: AudioSessionProtocol {
 
   func currentRoute() -> WireAudioRoute? {
     routes.first(where: { $0.isCurrent })
+  }
+
+  func reapplyChosenRoute() {
+    reapplyCount += 1
   }
 
   func selectRoute(id: String) throws {
@@ -470,6 +475,8 @@ struct RunnerTests {
     h.provider.eventDelegate?.providerDidActivateAudioSession()
     #expect(h.manager.isAudioSessionActive == true)
     #expect(events.contains(.audioSessionStateChanged(active: true)))
+    // Each activation applies the chosen route again (#797).
+    #expect(h.audio.reapplyCount == 1)
 
     try h.manager.setAudioRoute(routeId: "car-1")
     #expect(h.manager.getCurrentAudioRoute()?.type == .car)
