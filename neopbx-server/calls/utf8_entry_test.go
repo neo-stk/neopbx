@@ -229,10 +229,8 @@ func TestARefusedCallWritesOneLineAndFewAsteriskErrors(t *testing.T) {
 	}{
 		{"line, dialled string", did + "%E2%80", "", "", 0, 28},
 		{"line, Call-ID", did, "log-\xe2\x80x", "", 0, 14},
-		// The phone paths include the failsafe's own steps, which run more
-		// often on CI's runners than on a developer's farm (96 and 68 there)
-		{"phone, dialled string", "1%E2%8012", "", "a1", 26, 256},
-		{"phone, Call-ID", "202", "log-\xe2\x80y", "a1", 0, 150},
+		{"phone, dialled string", "1%E2%8012", "", "a1", 6, 96},
+		{"phone, Call-ID", "202", "log-\xe2\x80y", "a1", 0, 68},
 	} {
 		const n = 3
 		before := countAsterisk(t, ctx, pbx)
