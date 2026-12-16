@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api/api_caller.dart';
+import '../../../core/logging/app_log.dart';
 import '../../../l10n/l10n.dart';
 import '../../calls/call_providers.dart';
 import '../../contacts/contacts_providers.dart';
@@ -92,17 +93,27 @@ class FaxPopupSession {
     final Uint8List bytes;
     try {
       bytes = await link.pages(item.id);
-    } on Object {
+    } on Object catch (error) {
+      // Not shown: the printout stays in Fax, waiting
+      faxPrinterLog('given_up', kind: 'pages', state: errorFields(error)['code'] as String?);
       return _failed();
     }
-    if (_closed) return;
-    if (!ref.read(canPresentPrintoutProvider)()) return close();
+    faxPrinterLog('pages', count: item.pages);
+    if (_closed) {
+      faxPrinterLog('given_up', kind: 'closed');
+      return;
+    }
+    if (!ref.read(canPresentPrintoutProvider)()) {
+      faxPrinterLog('given_up', kind: 'cannot_present');
+      return close();
+    }
     final draft = FaxDraft(
       number: '',
       recipientName: '',
       documents: [FaxDocument(name: item.name, bytes: bytes, mediaType: 'image/tiff')],
     );
     close(action: null);
+    faxPrinterLog('open', kind: 'new_fax', count: item.pages);
     ref.read(openPrintoutProvider)(account, id, draft, _done!);
   }
 
