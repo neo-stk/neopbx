@@ -1,0 +1,27 @@
+NeoPBX (#1927, ASTERISK-BUGS.md B16): a patch to pjproject 2.17 itself, not to
+Asterisk. build.sh copies it into Asterisk's third-party/pjproject/patches, and
+Asterisk applies it with its own when it unpacks the bundled pjproject.
+
+The object rules in build/rules.mak name their folder as an order-only
+prerequisite, "| $(@D)". Without .SECONDEXPANSION that $(@D) is empty when make
+reads the rule, so nothing orders a compile after the mkdir of its folder: the
+library rule lists both, and under make -j they run side by side. When the
+mkdir comes late, the compiler can't write the object ("can't create
+output/pjsip-ua-x86_64-pc-linux-gnu/sip_reg.o: No such file or directory").
+With every mkdir slowed by 2 seconds, pjproject's build fails every time
+without this patch and builds all 20 libraries with it.
+
+--- a/build/rules.mak
++++ b/build/rules.mak
+@@ -48,6 +48,11 @@
+ OBJS = $(foreach file, $($(APP)_OBJS), $(OBJDIR)/$(file))
+ OBJDIRS := $(sort $(dir $(OBJS)))
+
++# NeoPBX (#1927): the object rules below name their folder as "| $(@D)",
++# which is empty without .SECONDEXPANSION, so under make -j a compile could
++# start before the mkdir of its folder. Order every object after the folders.
++$(OBJS): | $(OBJDIRS)
++
+ #
+ # FULL_SRCS is ../src/app/file1.c ../src/app/file1.S
+ #
