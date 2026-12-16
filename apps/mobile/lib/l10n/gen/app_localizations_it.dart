@@ -100,10 +100,17 @@ class AppLocalizationsIt extends AppLocalizations {
   String get callElsewhereTaking => 'Presa della chiamata…';
 
   @override
+  String get callEmergencyNotPlaced => 'La chiamata di emergenza non è partita. Usa un altro telefono.';
+
+  @override
   String get callEmergencyOpen => 'Apri tastierino del telefono';
 
   @override
   String get callEmergencyText => 'I numeri di emergenza passano sempre dal tastierino del telefono, mai da NeoPBX.';
+
+  @override
+  String get callEmergencyThroughPbx =>
+      'Questo dispositivo non ha un tastierino telefonico, quindi la chiamata di emergenza passa da NeoPBX.';
 
   @override
   String get callEmergencyTitle => 'Chiamata di emergenza';
