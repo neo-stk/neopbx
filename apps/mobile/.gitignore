@@ -49,3 +49,6 @@ app.*.map.json
 
 # The typed API client: hook/build.dart writes it from openapi.json
 /lib/core/api/generated/
+
+# What a failed golden test writes next to its test
+failures/

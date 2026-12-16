@@ -65,7 +65,8 @@
 		trash: 'delete',
 		upload: 'upload',
 		download: 'download',
-		description: 'description'
+		description: 'description',
+		paste: 'content_paste'
 	} as const;
 
 	export type GlyphName = keyof typeof DRAWN | keyof typeof FONT_ICONS;

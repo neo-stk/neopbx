@@ -38,6 +38,15 @@ type journalHook struct {
 	s     *Service
 }
 
+// History passes the adoption's reading of a call's history on to inner
+// (engine.JournalReader).
+func (j journalHook) History(ctx context.Context, id string) ([]engine.LegRecord, []engine.Segment, bool, error) {
+	if r, ok := j.inner.(engine.JournalReader); ok {
+		return r.History(ctx, id)
+	}
+	return nil, nil, false, nil
+}
+
 func (j journalHook) Save(ctx context.Context, rec engine.CallRecord) error {
 	err := j.inner.Save(ctx, rec)
 	if rec.Ended() {

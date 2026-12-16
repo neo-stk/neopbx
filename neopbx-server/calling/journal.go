@@ -3,6 +3,7 @@ package calling
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
@@ -1559,3 +1561,71 @@ func latest(times ...time.Time) time.Time {
 	}
 	return out
 }
+
+// History gives back a call's legs and segments for the engine's adoption
+// of a call that was up at a restart (engine.JournalReader, #2016): from
+// the queue when a version waits there, else from the database. ok is
+// false when neither has the call.
+func (j *Journal) History(ctx context.Context, id string) ([]engine.LegRecord, []engine.Segment, bool, error) {
+	j.mu.Lock()
+	q, queued := j.pending[id]
+	j.mu.Unlock()
+	if queued {
+		return slices.Clone(q.rec.Legs), slices.Clone(q.rec.Segments), true, nil
+	}
+	var one int
+	if err := j.db.QueryRow(ctx, `SELECT 1 FROM calls WHERE id = ?`, id).Scan(&one); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil, false, nil
+		}
+		return nil, nil, false, err
+	}
+	var legs []engine.LegRecord
+	rows, err := j.db.Query(ctx, `SELECT channel_id, role, extension_id, device_id, trunk_id, number, started_at, ringing_at,
+		answered_at, ended_at, result, cause FROM call_legs WHERE call_id = ? ORDER BY position`, id)
+	if err != nil {
+		return nil, nil, false, err
+	}
+	for rows.Next() {
+		var l engine.LegRecord
+		var channel, role, result string
+		var cause int
+		var started, ringing, answered, ended httpx.Time
+		if err := rows.Scan(&channel, &role, &l.ExtensionID, &l.DeviceID, &l.TrunkID, &l.Number, &started, &ringing,
+			&answered, &ended, &result, &cause); err != nil {
+			rows.Close()
+			return nil, nil, false, err
+		}
+		l.Channel, l.Role, l.Result, l.Cause = asterisk.ChannelID(channel), engine.LegRole(role), engine.LegResult(result), asterisk.Cause(cause)
+		l.StartedAt, l.RingingAt, l.AnsweredAt, l.EndedAt = started.Time, ringing.Time, answered.Time, ended.Time
+		legs = append(legs, l)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, nil, false, err
+	}
+	var segs []engine.Segment
+	rows, err = j.db.Query(ctx, `SELECT kind, extension_id, device_id, trunk_id, target_kind, target_id, started_at, ended_at,
+		result, detail, recording_id FROM call_segments WHERE call_id = ? ORDER BY position`, id)
+	if err != nil {
+		return nil, nil, false, err
+	}
+	for rows.Next() {
+		var s engine.Segment
+		var kind string
+		var started, ended httpx.Time
+		if err := rows.Scan(&s.Kind, &s.ExtensionID, &s.DeviceID, &s.TrunkID, &kind, &s.Target.ID, &started, &ended,
+			&s.Result, &s.Detail, &s.RecordingID); err != nil {
+			rows.Close()
+			return nil, nil, false, err
+		}
+		s.Target.Kind = engine.DestinationKind(kind)
+		s.StartedAt, s.EndedAt = started.Time, ended.Time
+		segs = append(segs, s)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, nil, false, err
+	}
+	return legs, segs, true, nil
+}
+
+var _ engine.JournalReader = (*Journal)(nil)

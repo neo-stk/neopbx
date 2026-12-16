@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"sync"
 	"time"
 
@@ -402,6 +403,15 @@ func (j *MemoryJournal) Save(_ context.Context, rec CallRecord) error {
 	j.calls[rec.ID] = rec.clone()
 	j.saves++
 	return nil
+}
+
+// History gives back a call's legs and segments (JournalReader).
+func (j *MemoryJournal) History(_ context.Context, id string) ([]LegRecord, []Segment, bool, error) {
+	rec, ok := j.Get(id)
+	if !ok {
+		return nil, nil, false, nil
+	}
+	return slices.Clone(rec.Legs), slices.Clone(rec.Segments), true, nil
 }
 
 // Get returns the latest version of a call.

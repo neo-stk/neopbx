@@ -75,22 +75,6 @@ func TestCallThatEndedWhileTheEngineWasAwayIsCleanedUp(t *testing.T) {
 	pbx.AssertIdle(ctx)
 }
 
-func TestNewEngineClearsCallsItDoesNotKnow(t *testing.T) {
-	t.Parallel()
-	pbx := calls.Start(t, calls.Setup{Extensions: aliceAndBob()})
-	ctx := pbx.Context()
-	out, in := answered(t, pbx)
-
-	// The server stops while the call is up and a new process starts:
-	// it does not know the call and clears it away.
-	pbx.StopEngine()
-	must(t, out.HearsOnly(ctx, pbx.Phone("b1").Tone()))
-	pbx.StartEngine()
-	must(t, out.WaitEnded(ctx))
-	must(t, in.WaitEnded(ctx))
-	pbx.AssertIdle(ctx)
-}
-
 // Asterisk refuses the engine's subscription to endpoint:PJSIP while no
 // PJSIP endpoint exists. Registrations of the first device must still
 // reach the engine once the client has subscribed again.

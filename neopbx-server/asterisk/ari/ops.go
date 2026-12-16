@@ -234,7 +234,10 @@ func (c *Client) Variable(ctx context.Context, id asterisk.ChannelID, name strin
 
 // SetVariable sets a channel variable.
 func (c *Client) SetVariable(ctx context.Context, id asterisk.ChannelID, name, value string) error {
-	return c.channelCall(ctx, "set channel variable", http.MethodPost, id, "variable", url.Values{"variable": {name}, "value": {value}})
+	// In the body: Asterisk's HTTP server refuses a request line longer
+	// than 4 KB, and a value can be longer (the adoption snapshot, #2016).
+	body := map[string]string{"variable": name, "value": value}
+	return c.do(ctx, "set channel variable", http.MethodPost, ch(id)+"/variable", nil, body, nil, nil)
 }
 
 // Redirect sends an unanswered channel to another endpoint.

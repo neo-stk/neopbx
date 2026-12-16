@@ -8,14 +8,14 @@
   desktop's left column during a call the keys send tones to the call.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { listPhonebook, type PhonebookEntry } from '#lib/api/phonebook.ts';
 	import { formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import { matchDigits } from '#lib/webcaller/dial.ts';
 	import CallButton from './CallButton.svelte';
-	import { canPaste, offeredNumber, readNumber } from './clipboard.ts';
+	import { canPaste, markHandled, offeredNumber, readNumber } from './clipboard.ts';
 	import Glyph from './Glyph.svelte';
 	import Keypad from './Keypad.svelte';
 	import { dialMatches, type DialMatch } from './matches.ts';
@@ -102,10 +102,28 @@
 	});
 	const offer = $derived(clip && clip !== redial?.callback ? clip : '');
 
+	/** The offer is used or set aside: it does not come back for the same number */
+	function settle(n: string) {
+		markHandled(n);
+		if (clip === n) clip = '';
+	}
+
+	// Typing while a number is offered sets the offer aside, as in the phone app
+	$effect(() => {
+		if (ui.number && clip) untrack(() => settle(clip));
+	});
+
+	function callOffer(n: string) {
+		settle(n);
+		void ui.dial(n);
+	}
+
 	async function pasteNow() {
 		const n = await readNumber(globalThis.navigator);
-		if (n) ui.paste(n);
-		else ui.say(t('mobile.dial.paste_not_a_number'));
+		if (n) {
+			settle(n);
+			ui.paste(n);
+		} else ui.say(t('mobile.dial.paste_not_a_number'));
 	}
 
 	const matches = $derived(
@@ -189,7 +207,7 @@
 				{/each}
 			{:else}
 				{#if offer}
-					<button type="button" class="match clip" onclick={() => void ui.dial(offer)}>
+					<button type="button" class="match clip" onclick={() => callOffer(offer)}>
 						<span class="sr-only">{t('caller.dial.call')}</span><span class="mark"></span>
 						<span class="m-name">{formatPhone(offer)}</span>
 						<span class="m-number">{t('mobile.dial.smart_paste_label')}</span>
