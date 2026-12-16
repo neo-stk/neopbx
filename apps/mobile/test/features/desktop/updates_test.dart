@@ -152,7 +152,9 @@ void main() {
   group('the release key', () {
     test('the app\'s copy is the server\'s', () {
       final server = File('../../neopbx-server/updater/release-key.pub').readAsStringSync();
-      String key(String pem) => pem.split('\n').where((l) => l.trim().isNotEmpty && !l.startsWith('#')).join('\n');
+      // A Windows checkout may have the file with CRLF
+      String key(String pem) =>
+          pem.replaceAll('\r\n', '\n').split('\n').where((l) => l.trim().isNotEmpty && !l.startsWith('#')).join('\n');
       expect(
         key(releaseKeyPem),
         key(server),
@@ -964,8 +966,12 @@ void main() {
     });
 
     test('a refused release is said and logged as a bad signature, not installed (P155a (6))', () async {
-      // The log's folder is made as on the computer the test runs on
-      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      // The log's folder is checked as on the computer the test runs on
+      debugDefaultTargetPlatformOverride = Platform.isWindows
+          ? TargetPlatform.windows
+          : Platform.isMacOS
+          ? TargetPlatform.macOS
+          : TargetPlatform.linux;
       final logs = await Directory.systemTemp.createTemp('neopbx-update-log');
       final log = appLog = AppLog(logs.path);
       addTearDown(() async {

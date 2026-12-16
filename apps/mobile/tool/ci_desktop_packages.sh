@@ -317,8 +317,8 @@ windows() {
   pw="Up-$RANDOM-$RANDOM-x9!"
   program_win="$(cygpath -w "$program_files")"
   updates_win="$program_win\\updates"
-  net user updnorm "$pw" //add >/dev/null
-  net localgroup "Performance Log Users" updnorm //add >/dev/null
+  # PowerShell, not net user: net asks Y/N for a password longer than 14 characters
+  ask_windows "New-LocalUser -Name updnorm -Password (ConvertTo-SecureString '$pw' -AsPlainText -Force) -PasswordNeverExpires | Out-Null; Add-LocalGroupMember -Group 'Performance Log Users' -Member updnorm" >/dev/null
   # Runs PowerShell as the normal account (a scheduled task), and gives what it said
   as_normal() {
     local d=/c/Users/Public/neopbx-updnorm
@@ -425,7 +425,7 @@ windows() {
   grep -q 'https://pbx.fernhill.example' <<<"$preset" || fail "the MSI's update lost the preset server: $preset"
   taskkill //F //IM neopbx.exe >/dev/null 2>&1 || true
   echo "MSI: a raised update from $version to $next, the app back in the tray, the preset server kept"
-  net user updnorm //delete >/dev/null || true
+  ask_windows "Remove-LocalUser -Name updnorm -ErrorAction SilentlyContinue" >/dev/null || true
   msi="$next_msi"
   add_printer "$program_files"
   code="$(ask_windows "(Start-Process msiexec -ArgumentList '/x','$(cygpath -w "$msi")','/qn' -Wait -PassThru).ExitCode")"
