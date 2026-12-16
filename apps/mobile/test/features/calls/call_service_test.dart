@@ -3335,6 +3335,39 @@ void main() {
         expect(service.registrationStateOf('fernhill'), ce.RegistrationState.registered);
       });
 
+      test('a socket replaced before the INVITE of a woken call came asks the server once more (#1435)', () async {
+        final api = _FakeApiCaller();
+        callers['fernhill'] = api;
+        await sync([_system('fernhill')]);
+        await startPush();
+        pushApi.items['h-9'] = [_ringing('h-9', 'pending-90')];
+        final provisional = await wake('h-9');
+        telecom.simulateSystemAnswer(provisional);
+        await _pumpMicrotasks(12);
+        List<_RecordedRequest> answers() =>
+            api.requests.where((r) => r.path == '/api/me/calls/pending-90/answer').toList();
+        expect(answers(), hasLength(1));
+
+        // The socket the INVITE went over closes (the server kept the app's
+        // own late handshake, #1295); the app registers again.
+        final ua = uas['fernhill']!;
+        ua.simulateSocketDrop();
+        await _pumpMicrotasks(12);
+        ua.reconnectNow();
+        await _pumpMicrotasks(12);
+        expect(answers(), hasLength(2), reason: 'asked once more after registering again');
+
+        ua.simulateSocketDrop();
+        await _pumpMicrotasks(12);
+        ua.reconnectNow();
+        await _pumpMicrotasks(12);
+        expect(answers(), hasLength(2), reason: 'only once');
+
+        final call = ua.simulateIncoming(number: '+493023125417', takeCallId: 'pending-90');
+        await _pumpMicrotasks();
+        expect(call.answered, isTrue);
+      });
+
       test('a push call the server also rings over SIP shows once and Answer takes the SIP call (#868)', () async {
         final api = _FakeApiCaller();
         callers['fernhill'] = api;

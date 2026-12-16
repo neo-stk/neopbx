@@ -772,10 +772,12 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     // so a fast INVITE is auto-answered without ringing twice.
     _armExpectedTake(callId, systemId: systemId, provisionalTelecomId: provisionalCallId);
     try {
-      await slot.connection.api.answerMyPendingCall(
+      Future<void> answer() => slot.connection.api.answerMyPendingCall(
         id: callId,
         body: api.AnswerMyPendingCallBody(deviceId: slot.deviceId!),
       );
+      await answer();
+      _expectedTakes[callId]?.askAgain = answer;
       return WakeAnswerResult(accepted: true, callId: callId);
     } on ApiException catch (e) {
       _clearExpectedTake(callId);
@@ -1773,6 +1775,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       slot.retryOnResume = false;
       slot.noExtensionShown = false;
       unawaited(_refreshSlotOwnState(slot.system.id));
+      _askTakesAgain(slot.system.id);
     }
 
     for (final snap in state.calls) {
@@ -3294,6 +3297,24 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     );
   }
 
+  /// The phone system registered again (a replaced socket, #1435) while a
+  /// woken call's answer waits for its INVITE: that INVITE may have gone
+  /// down with the old socket, so the server is asked once more. It rings
+  /// again, or says the call rings here already.
+  void _askTakesAgain(String systemId) {
+    for (final take in _expectedTakes.values.where((t) => t.systemId == systemId).toList(growable: false)) {
+      final again = take.askAgain;
+      if (again == null) continue;
+      take.askAgain = null;
+      unawaited(
+        again().catchError((Object _) {
+          // answer_in_progress: the INVITE is on its way. Anything else: the
+          // take's own timeout ends the call as before.
+        }),
+      );
+    }
+  }
+
   _PendingTake? _clearExpectedTake(String callId) {
     final removed = _expectedTakes.remove(callId);
     removed?.timer.cancel();
@@ -3728,6 +3749,10 @@ class _PendingTake {
   final String systemId;
   final String? provisionalTelecomId;
   final Timer timer;
+
+  /// Asks the server once more to ring this device for the call, when the
+  /// INVITE it sent may have gone down with a replaced socket (#1435).
+  Future<void> Function()? askAgain;
 }
 
 class _MovedCallState {
