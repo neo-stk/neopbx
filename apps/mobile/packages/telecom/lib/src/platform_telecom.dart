@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'events.dart';
@@ -290,10 +291,16 @@ class PlatformTelecom implements Telecom {
     }
   }
 
+  /// Where the wakes Dart may have missed wait: Android's channel, or the
+  /// iPhone's (#872).
+  MethodChannel get _wakeChannel => defaultTargetPlatform == TargetPlatform.iOS
+      ? MethodChannel('org.neopbx.telecom/wakes', const StandardMethodCodec(), _binaryMessenger)
+      : _androidChannel;
+
   @override
   Future<List<PushWakeReceivedEvent>> takeRecentWakes() async {
     try {
-      final raw = await _androidChannel.invokeListMethod<Object?>(
+      final raw = await _wakeChannel.invokeListMethod<Object?>(
         'takeRecentWakes',
       );
       return [

@@ -1625,7 +1625,9 @@ in one sentence that calls arrive only while the app is open (`pushAvailableProv
    start.
 2. On Android a push that finds no Dart listener starts the app's process-wide Flutter engine
    without a screen (`NeoPbxApplication` sets `TelecomRuntime.backgroundEngineStarter`); iOS
-   starts its background engine from PushKit.
+   starts its background engine from PushKit. Both keep the wakes of the last two minutes, and
+   `PushService.start` takes them (`Telecom.takeRecentWakes`), so a Dart that starts late still
+   names and answers the call.
 3. `PushService` finds the phone system by the server id and reads the item with
    `GET /api/me/devices/{id}/push/pending?handle=` and `Authorization: Device <credential>`, which
    needs no session. `MobileCallService.resolvePushCall` names the caller on the call screen, or

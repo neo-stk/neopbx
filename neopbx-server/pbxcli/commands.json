@@ -11293,6 +11293,23 @@
       ]
     },
     {
+      "name": "parking mine",
+      "summary": "List the parked calls you may take back.",
+      "description": "The calls parked now on the slots your extension may take a call back from, oldest first, with the slot each waits on. Empty while the server runs without Asterisk.",
+      "route": "GET /api/me/parked",
+      "permission": "",
+      "list": true,
+      "columns": [
+        "call_id",
+        "slot_number",
+        "slot_name",
+        "parked_at"
+      ],
+      "examples": [
+        "neopbx parking mine"
+      ]
+    },
+    {
       "name": "parking settings",
       "summary": "Show the parking settings: the dial codes and the server's limit.",
       "route": "GET /api/parking/settings",
