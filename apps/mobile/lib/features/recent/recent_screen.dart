@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +12,7 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../dialpad/number_format.dart';
 import '../fax/fax_widgets.dart';
+import '../team/pictures.dart';
 import 'recent_detail_screen.dart';
 import 'recent_models.dart';
 import 'recent_providers.dart';
@@ -219,7 +221,7 @@ class _RecentListPane extends ConsumerWidget {
   }
 }
 
-class _RecentRow extends StatelessWidget {
+class _RecentRow extends ConsumerWidget {
   const _RecentRow({required this.call, required this.selected, required this.onPressed});
 
   final RecentCallItem call;
@@ -227,7 +229,7 @@ class _RecentRow extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final tag = Localizations.localeOf(context).toLanguageTag();
     final time = intl.DateFormat.Hm(tag).format(call.startedAt);
@@ -287,8 +289,13 @@ class _RecentRow extends StatelessWidget {
       if (lineOrQueue.isNotEmpty) lineOrQueue,
     ].join(', ');
 
+    // A colleague's picture with the call's arrow on its corner; the plain
+    // arrow for everyone else (#1102).
+    final picture = call.fax || call.number.isEmpty
+        ? null
+        : ref.watch(personPictureProvider((accountId: null, number: call.number, small: true)));
     return NeoRow(
-      leading: Icon(icon),
+      leading: picture == null ? Icon(icon) : PictureWithMark(name: title, picture: picture, mark: icon),
       title: title,
       subtitleWidget: second,
       trailing: Text(time, textDirection: TextDirection.ltr),
@@ -317,4 +324,47 @@ class TabPage extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// A person's picture with a small mark on its lower corner, such as the
+/// arrow of a call (#1102). The mark sits on a disc of the page's colour
+/// with a hairline ring, so it reads on light and dark pictures in both
+/// themes; the arrow's shape, not its colour, says the kind of call.
+class PictureWithMark extends StatelessWidget {
+  const PictureWithMark({required this.name, required this.picture, required this.mark, super.key});
+
+  final String name;
+  final Uint8List picture;
+  final IconData mark;
+
+  static const markSize = 22.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.neo;
+    return SizedBox.square(
+      dimension: NeoSize.avatarRow,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Avatar(name: name, picture: picture),
+          PositionedDirectional(
+            end: -5,
+            bottom: -5,
+            child: Container(
+              key: const ValueKey('picture-mark'),
+              width: markSize,
+              height: markSize,
+              decoration: BoxDecoration(
+                color: c.bg,
+                shape: BoxShape.circle,
+                border: Border.all(color: c.line),
+              ),
+              child: Icon(mark, size: 16, color: c.ink),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
