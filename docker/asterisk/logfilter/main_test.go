@@ -79,16 +79,27 @@ func TestLinesWithACallersTextPassUnchanged(t *testing.T) {
 		// a raw line of a packet
 		"Incoming SIP message from $(id>/tmp/x3) did not pass ACL test\n",
 		"Call-ID: x Incoming SIP message from $(id>/tmp/x4) did not pass ACL test\n",
-		// the two lines' shapes with something other than an address
-		"[" + ts + "] NOTICE[34]: res_pjsip/pjsip_distributor.c:687 apply_acl: Incoming SIP message from $(id>/tmp/x5) did not pass ACL test\n",
-		"[" + ts + "] NOTICE[34]: acl.c:820 ast_apply_acl_internal: SIP ACL: Rejecting '`id`' due to a failure to pass ACL 'neopbx-addresses'\n",
-		"[" + ts + "] NOTICE[34]: res_pjsip/pjsip_distributor.c:687 apply_acl: Incoming SIP message from 203.0.113.9:5060 did not pass ACL test; rm -rf /\n",
-		"[" + ts + "] NOTICE[34]: res_pjsip/pjsip_distributor.c:687 apply_acl: Incoming SIP message from 203.0.113.9:99999 did not pass ACL test\n",
-		"[" + ts + "] NOTICE[34]: res_pjsip/pjsip_distributor.c:687 apply_acl: Incoming SIP message from 1.2.3 did not pass ACL test\n",
-		"[" + ts + "] NOTICE[34]: res_pjsip/pjsip_distributor.c:687 apply_acl: Incoming SIP message from [fe80::1]:5060%eth0 did not pass ACL test\n",
-		"x[" + ts + "] NOTICE[34]: res_pjsip/pjsip_distributor.c:687 apply_acl: Incoming SIP message from 203.0.113.9 did not pass ACL test\n",
-		"[x] [" + ts + "] NOTICE[34]: res_pjsip/pjsip_distributor.c:687 apply_acl: Incoming SIP message from 203.0.113.9 did not pass ACL test\n",
-		"[" + ts + "] NOTICE[34]: acl.c:820 ast_apply_acl_internal: SIP ACL: Rejecting '203.0.113.9' due to a failure to pass ACL 'neopbx-addresses' $(id>/tmp/x6)\n",
+		// the two lines Asterisk 24 writes, with something other than an
+		// address, or with text before or after them
+		"[" + ts + "] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from $(id>/tmp/x5) did not pass ACL test\n",
+		"[" + ts + "] NOTICE[48]: acl.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '`id`' due to a failure to pass ACL '(BASELINE)'\n",
+		"[" + ts + "] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from 203.0.113.9:5060 did not pass ACL test; rm -rf /\n",
+		"[" + ts + "] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from 203.0.113.9:99999 did not pass ACL test\n",
+		"[" + ts + "] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from 1.2.3 did not pass ACL test\n",
+		"[" + ts + "] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from [fe80::1]:5060%eth0 did not pass ACL test\n",
+		"x[" + ts + "] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from 203.0.113.9:5060 did not pass ACL test\n",
+		"[x] [" + ts + "] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from 203.0.113.9:5060 did not pass ACL test\n",
+		"x[" + ts + "] NOTICE[48]: acl.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '203.0.113.9' due to a failure to pass ACL '(BASELINE)'\n",
+		"[" + ts + "] NOTICE[48]: acl.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '203.0.113.9' due to a failure to pass ACL '(BASELINE)' $(id>/tmp/x6)\n",
+		"[" + ts + "] NOTICE[48]: acl.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '203.0.113.9' due to a failure to pass ACL '(BASELINE)' x\n",
+		// the real line inside a caller's text, with a time in front
+		"[" + ts + "] NOTICE[34]: res_pjsip/pjsip_distributor.c:676 log_failed_request: Request 'INVITE' from '\"[" + ts + "] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from 203.0.113.5:5060 did not pass ACL test\" <sip:100@203.0.113.5>' failed for '203.0.113.5:5060' (callid: x) - No matching endpoint found\n",
+		"[" + ts + "] NOTICE[34]: res_pjsip/pjsip_distributor.c:676 log_failed_request: Request 'INVITE' from '\"x\" <sip:100@203.0.113.6>' failed for '203.0.113.6:5060' (callid: [" + ts + "] NOTICE[48]: acl.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '203.0.113.6' due to a failure to pass ACL '(BASELINE)')\n",
+		// the same text from the Contact ACL's check, whose address comes
+		// from the Contact header
+		"[" + ts + "] WARNING[48]: res_pjsip_acl.c:201 apply_acl: Incoming SIP message from 203.0.113.9:5060 did not pass ACL test\n",
+		// the list's line from another place in acl.c
+		"[" + ts + "] NOTICE[48]: acl.c:820 ast_apply_acl_internal: SIP ACL: Rejecting '203.0.113.9' due to a failure to pass ACL '(BASELINE)'\n",
 		"%s %n %x\n",
 	}
 	in := strings.Join(lines, "")

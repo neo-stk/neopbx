@@ -71,9 +71,19 @@ Call-ID: x Incoming SIP message from $(touch /tmp/ran4) did not pass ACL test
 [@NOW@] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from $(touch /tmp/ran5) did not pass ACL test
 [@NOW@] NOTICE[48]: acl.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '`touch /tmp/ran6`' due to a failure to pass ACL '(BASELINE)'
 [@NOW@] WARNING[40]: chan_pjsip.c:2823 request: Failed to create outgoing session to endpoint 'dev-1' %s %n
+x[@NOW@] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from 203.0.113.9:5060 did not pass ACL test
+[x] [@NOW@] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from 203.0.113.9:5060 did not pass ACL test
+[@NOW@] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from 203.0.113.9:5060 did not pass ACL test; rm -rf /
+[@NOW@] NOTICE[48]: acl.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '203.0.113.9' due to a failure to pass ACL '(BASELINE)' x
+[@NOW@] NOTICE[34]: res_pjsip/pjsip_distributor.c:676 log_failed_request: Request 'INVITE' from '"[@NOW@] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from 203.0.113.5:5060 did not pass ACL test" <sip:100@203.0.113.5>' failed for '203.0.113.5:5060' (callid: x) - No matching endpoint found
+[@NOW@] WARNING[48]: res_pjsip_acl.c:201 apply_acl: Incoming SIP message from 203.0.113.9:5060 did not pass ACL test
 LOGS
-# The lines that must reach the log as they are
-grep -v -e 'apply_acl: Incoming SIP message from [0-9[]' -e "Rejecting '203" "$tmp/logs.txt" >"$tmp/kept.txt"
+# The lines that must reach the log as they are: all but Asterisk's two
+# lines for an address, whole
+grep -v -x -E \
+	-e '\[[^]]*\] WARNING\[48\]: res_pjsip_acl\.c:158 apply_acl: Incoming SIP message from [0-9[][0-9a-f:.]*\]?:[0-9]+ did not pass ACL test' \
+	-e "\\[[^]]*\\] NOTICE\\[48\\]: acl\\.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '[0-9a-f:.]+' due to a failure to pass ACL '\\(BASELINE\\)'" \
+	"$tmp/logs.txt" >"$tmp/kept.txt"
 
 fail=0
 for system in "${systems[@]}"; do

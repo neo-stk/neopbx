@@ -46,13 +46,16 @@ const (
 	maxLine = 64 << 10
 )
 
-// The two lines, anchored at the start and the end. The time is the one
-// NeoPBX's logger.conf writes (UTC with milliseconds and Z). The list is
-// "(BASELINE)" for the address list of res_pjsip_acl, or a named ACL.
+// The two lines, anchored at the start and the end, at the source lines
+// Asterisk 24 writes them from: res_pjsip_acl.c:201 writes the same text
+// for the Contact ACL, with an address from the Contact header, and is
+// left alone. The time is the one NeoPBX's logger.conf writes (UTC with
+// milliseconds and Z). The list is "(BASELINE)" for the address list of
+// res_pjsip_acl, or a named ACL.
 var (
 	stamp     = `^\[([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z)\] `
-	aclLine   = regexp.MustCompile(stamp + `NOTICE\[[0-9]{1,10}\]: acl\.c:[0-9]{1,6} ast_apply_acl_internal: SIP ACL: Rejecting '([0-9A-Fa-f:.]{1,64})' due to a failure to pass ACL '(?:\(BASELINE\)|[A-Za-z0-9_.-]{1,80})'\r?$`)
-	pjsipLine = regexp.MustCompile(stamp + `WARNING\[[0-9]{1,10}\]: res_pjsip_acl\.c:[0-9]{1,6} apply_acl: Incoming SIP message from ([0-9A-Fa-f:.\[\]]{1,72}) did not pass ACL test\r?$`)
+	aclLine   = regexp.MustCompile(stamp + `NOTICE\[[0-9]{1,10}\]: acl\.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '([0-9A-Fa-f:.]{1,64})' due to a failure to pass ACL '(?:\(BASELINE\)|[A-Za-z0-9_.-]{1,80})'\r?$`)
+	pjsipLine = regexp.MustCompile(stamp + `WARNING\[[0-9]{1,10}\]: res_pjsip_acl\.c:158 apply_acl: Incoming SIP message from ([0-9A-Fa-f:.\[\]]{1,72}) did not pass ACL test\r?$`)
 )
 
 type entry struct {
