@@ -219,6 +219,12 @@ type Engine struct {
 	// adopted is set once the engine looked for calls a former engine
 	// left talking (adopt.go).
 	adopted bool
+	// held are the takeovers that wait for their destination's
+	// configuration (Destinations.Wait), heldChans and heldBridges what
+	// they keep from the orphan clean-up meanwhile.
+	held        []adoptSnapshot
+	heldChans   map[asterisk.ChannelID]bool
+	heldBridges map[asterisk.BridgeID]bool
 	// contacts are the registered contacts of PJSIP endpoints as the
 	// ContactStatusChange events tell them, by resource and URI;
 	// offlineChecked is the device endpointState last found offline,
@@ -886,7 +892,7 @@ func (e *Engine) findOrphans() {
 		}
 	}
 	for _, id := range app.Bridges {
-		if _, ok := e.bridges[id]; !ok && !e.confBridge(id) && !e.discordBridge(id) {
+		if _, ok := e.bridges[id]; !ok && !e.confBridge(id) && !e.discordBridge(id) && !e.heldBridges[id] {
 			bridges = append(bridges, id)
 		}
 	}
@@ -910,7 +916,7 @@ func (e *Engine) findOrphans() {
 			}
 		}
 		for _, id := range bridges {
-			if _, ok := e.bridges[id]; ok || e.confBridge(id) || e.discordBridge(id) {
+			if _, ok := e.bridges[id]; ok || e.confBridge(id) || e.discordBridge(id) || e.heldBridges[id] {
 				continue
 			}
 			ctx, cancel := e.command()
@@ -936,6 +942,9 @@ func (e *Engine) unknownChannel(id asterisk.ChannelID) bool {
 		return false
 	}
 	if _, ok := e.snoops[id]; ok {
+		return false
+	}
+	if e.heldChans[id] {
 		return false
 	}
 	return !e.discordChan(id)

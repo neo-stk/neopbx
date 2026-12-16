@@ -35,6 +35,9 @@ type harness struct {
 	queues  []Queue
 	breaks  map[string]bool
 
+	opts Options
+	cfg  engine.Config
+
 	mu        sync.Mutex
 	changes   []AgentChange
 	published []LiveSummary
@@ -48,7 +51,7 @@ func newHarness(t *testing.T, change ...func(*engine.Config)) *harness {
 	h.ast = fake.New(h.clk, fake.Options{})
 	h.dir = engine.NewMemoryDirectory()
 	h.journal = engine.NewMemoryJournal()
-	h.m = New(Options{
+	h.opts = Options{
 		Rand:   rand.New(rand.NewPCG(1, 2)),
 		Logger: slog.New(slog.NewTextHandler(testWriter{t}, &slog.HandlerOptions{Level: slog.LevelWarn})),
 		Publish: func(s LiveSummary) {
@@ -61,7 +64,8 @@ func newHarness(t *testing.T, change ...func(*engine.Config)) *harness {
 			h.changes = append(h.changes, c)
 			h.mu.Unlock()
 		},
-	})
+	}
+	h.m = New(h.opts)
 	h.dests = engine.NewDestinations(30 * time.Second)
 	h.m.Register(h.dests)
 	cfg := engine.Config{
@@ -80,23 +84,55 @@ func newHarness(t *testing.T, change ...func(*engine.Config)) *harness {
 	for _, fn := range change {
 		fn(&cfg)
 	}
-	eng, err := engine.New(cfg)
+	h.cfg = cfg
+	h.run()
+	t.Cleanup(func() {
+		h.stop()
+		<-h.done
+	})
+	return h
+}
+
+// run starts the engine of h.cfg and attaches the Manager.
+func (h *harness) run() {
+	h.t.Helper()
+	eng, err := engine.New(h.cfg)
 	if err != nil {
-		t.Fatal(err)
+		h.t.Fatal(err)
 	}
 	h.eng = eng
 	ctx, cancel := context.WithCancel(context.Background())
 	h.stop = cancel
-	h.done = make(chan struct{})
-	go func() { defer close(h.done); _ = eng.Run(ctx) }()
+	done := make(chan struct{})
+	h.done = done
+	go func() { defer close(done); _ = eng.Run(ctx) }()
 	if err := h.m.Attach(context.Background(), eng); err != nil {
-		t.Fatal(err)
+		h.t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		cancel()
-		<-h.done
-	})
-	return h
+}
+
+// restart stops the engine and the Manager as a server restart does and
+// starts fresh ones on the same Asterisk, journal and clock. gap is the
+// time the server was away, during what happens meanwhile. As in the
+// server, the new Manager gets the queues only after the engine
+// connected: call load for that (#2016).
+func (h *harness) restart(gap time.Duration, during ...func()) {
+	h.t.Helper()
+	h.stop()
+	<-h.done
+	for _, fn := range during {
+		fn()
+	}
+	h.clk.Set(h.clk.Now().Add(gap))
+	h.m = New(h.opts)
+	h.dests = engine.NewDestinations(30 * time.Second)
+	h.m.Register(h.dests)
+	h.cfg.Directory = h.m.Directory(h.dir)
+	h.cfg.Destinations = h.dests
+	h.run()
+	h.ast.Disconnect()
+	h.ast.Reconnect()
+	h.settle()
 }
 
 type testWriter struct{ t *testing.T }

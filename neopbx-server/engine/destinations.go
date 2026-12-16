@@ -31,6 +31,36 @@ var ErrNoResolver = errors.New("engine: no resolver for this kind of destination
 type Destinations struct {
 	mu sync.RWMutex
 	m  map[DestinationKind]Resolver
+	// waiting are the kinds whose configuration is not loaded yet (Wait).
+	waiting map[DestinationKind]bool
+}
+
+// Wait marks a kind whose configuration comes later, such as the queues
+// read from the database after the engine connected. A fresh engine keeps
+// the calls it takes over into that kind until Ready, and none of their
+// channels counts as an orphan meanwhile (#2016).
+func (d *Destinations) Wait(kind DestinationKind) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.waiting == nil {
+		d.waiting = map[DestinationKind]bool{}
+	}
+	d.waiting[kind] = true
+}
+
+// Ready says that a kind's configuration is loaded: the calls the engine
+// kept for it are taken over after the current step of the engine's loop.
+func (d *Destinations) Ready(kind DestinationKind) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	delete(d.waiting, kind)
+}
+
+// waits reports whether a kind's configuration is still to come.
+func (d *Destinations) waits(kind DestinationKind) bool {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	return d.waiting[kind]
 }
 
 // NewDestinations returns a registry with the kinds phase 1 knows: an

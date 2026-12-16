@@ -56,10 +56,6 @@ func (a *waitApp) Resume(c *engine.Call, state []byte, legs []*engine.Leg) {
 		c.GiveUp(engine.OutcomeNoRoute, asterisk.CauseNoRoute)
 		return
 	}
-	// The agents that rang at the restart are rung again by the strategy
-	for _, l := range legs {
-		c.Hangup(l, asterisk.CauseNormal, engine.LegCancelled)
-	}
 	rec := c.Record()
 	number, internal := rec.From.Extension, true
 	if number == "" {
@@ -77,9 +73,48 @@ func (a *waitApp) Resume(c *engine.Call, state []byte, legs []*engine.Leg) {
 	}
 	a.cl, a.offered, a.comfort = cl, st.Offered, st.Comfort
 	m.insert(cl)
+	// An agent who answered during the restart talks to the caller; the
+	// other agents that rang stop. Agents that still ring are rung again
+	// by the queue's strategy.
+	var won *engine.Leg
+	for _, l := range legs {
+		if won == nil && l.State == engine.LegUp && !l.Gone && l.Device.ExtensionID != "" {
+			won = l
+		}
+	}
+	for _, l := range legs {
+		switch {
+		case l == won:
+		case won != nil:
+			c.Hangup(l, asterisk.CauseAnsweredElsewhere, engine.LegAnsweredElsewhere)
+		default:
+			c.Hangup(l, asterisk.CauseNormal, engine.LegCancelled)
+		}
+	}
+	if won != nil {
+		m.answered(cl, won.Device.ExtensionID, won)
+		m.publish(q)
+		return
+	}
+	// An offer that was on at the restart goes back to waiting
+	switch c.SegmentKind() {
+	case SegmentWait:
+	case SegmentOffer:
+		c.CloseSegment(string(engine.LegCancelled))
+		c.OpenSegmentFor(SegmentWait, q.ref(), "", "")
+	default:
+		c.OpenSegmentFor(SegmentWait, q.ref(), "", "")
+	}
 	waited := c.Now().Sub(st.Arrived)
+	if q.cfg.MaxWait > 0 && waited >= q.cfg.MaxWait {
+		// The longest wait ran out during the restart: the caller goes on
+		// at once, no agent rings first
+		m.publish(q)
+		a.Timer(c, timerMaxWait)
+		return
+	}
 	if q.cfg.MaxWait > 0 {
-		c.After(timerMaxWait, max(q.cfg.MaxWait-waited, 0))
+		c.After(timerMaxWait, q.cfg.MaxWait-waited)
 	}
 	if q.cfg.SLA > 0 && !st.SLA {
 		c.After(timerSLA, max(q.cfg.SLA-waited, 0))
@@ -95,15 +130,6 @@ func (a *waitApp) Resume(c *engine.Call, state []byte, legs []*engine.Leg) {
 	}
 	if skills, _ := q.cfg.Strategy.skills(); skills && q.cfg.Escalation != EscalateAvailability && q.cfg.Escalation != "" && q.cfg.EscalationAfter > 0 {
 		a.escalate(cl)
-	}
-	// An offer that was on at the restart goes back to waiting
-	switch c.SegmentKind() {
-	case SegmentWait:
-	case SegmentOffer:
-		c.CloseSegment(string(engine.LegCancelled))
-		c.OpenSegmentFor(SegmentWait, q.ref(), "", "")
-	default:
-		c.OpenSegmentFor(SegmentWait, q.ref(), "", "")
 	}
 	m.dispatch()
 	m.publish(q)

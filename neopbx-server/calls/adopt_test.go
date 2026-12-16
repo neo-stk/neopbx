@@ -5,6 +5,7 @@ package calls_test
 import (
 	"context"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -198,12 +199,17 @@ func TestANewEngineAdoptsATalkingCallWithTheServersDestinations(t *testing.T) {
 
 // queueRestartSetup is the server's set-up for queue calls: extensions rung
 // by their status (package forwarding) and a queue Manager. Each engine
-// start makes a new Manager, as a new server process does.
-func queueRestartSetup(t *testing.T, q queues.Queue) calls.Setup {
+// start makes a new Manager, as a new server process does, and gives it
+// the queues only a while after the engine started, as the server reads
+// them from the database after its engine connected. loaded waits until
+// the running engine's Manager has them.
+func queueRestartSetup(t *testing.T, q queues.Queue) (setup calls.Setup, loaded func()) {
 	s := forwardingSetup(t, forwarding.NewMemorySource())
 	s.Extensions = append(s.Extensions, calls.Extension{ID: "dave", Number: "204", Name: "Dave Example", DepartmentID: "d1",
 		Devices: []calls.Device{{ID: "d1"}}})
 	s.Destinations = nil
+	var mu sync.Mutex
+	done := make(chan struct{})
 	s.RunInEngine = func(cfg *engine.Config) func(*engine.Engine) {
 		m := queues.New(queues.Options{RetryPause: time.Second})
 		dests := engine.NewDestinations(20 * time.Second)
@@ -211,18 +217,34 @@ func queueRestartSetup(t *testing.T, q queues.Queue) calls.Setup {
 		m.Register(dests)
 		cfg.Destinations = dests
 		cfg.Directory = m.Directory(cfg.Directory)
+		ready := make(chan struct{})
+		mu.Lock()
+		done = ready
+		mu.Unlock()
 		return func(eng *engine.Engine) {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			if err := m.Attach(ctx, eng); err != nil {
 				t.Fatal(err)
 			}
-			if err := m.Load(ctx, queues.Snapshot{Queues: []queues.Queue{q}}); err != nil {
-				t.Fatal(err)
-			}
+			go func() {
+				defer close(ready)
+				// Longer than the orphan grace after the connect
+				time.Sleep(4 * time.Second)
+				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+				defer cancel()
+				if err := m.Load(ctx, queues.Snapshot{Queues: []queues.Queue{q}}); err != nil {
+					t.Error(err)
+				}
+			}()
 		}
 	}
-	return s
+	return s, func() {
+		mu.Lock()
+		ready := done
+		mu.Unlock()
+		<-ready
+	}
 }
 
 // Callers waiting in a queue go on across a server restart (#2016): one the
@@ -233,8 +255,10 @@ func TestQueueCallersGoOnAcrossARestart(t *testing.T) {
 	t.Parallel()
 	q := queues.Queue{ID: "q1", Number: "801", Name: "Support", Strategy: queues.Hunt, Ring: 60 * time.Second,
 		StatsReset: queues.ResetNever, Agents: []queues.Agent{{ExtensionID: "bob", Skill: 1, LoggedIn: true}}}
-	pbx := calls.Start(t, queueRestartSetup(t, q))
+	setup, loaded := queueRestartSetup(t, q)
+	pbx := calls.Start(t, setup)
 	ctx := pbx.WaitRegistered()
+	loaded()
 	a1, b1, d1 := pbx.Phone("a1"), pbx.Phone("b1"), pbx.Phone("d1")
 
 	first, err := a1.Dial(ctx, "801")

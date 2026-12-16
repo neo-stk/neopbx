@@ -368,3 +368,68 @@ func TestADeclineAfterARestartEndsTheCallBusy(t *testing.T) {
 	}
 	s.assertClean()
 }
+
+// Every emergency call is taken over before any other call, also one whose
+// snapshot is gone and whose marked channels are paired (rule P163): the
+// takeover of a call that rings comes after it (#2016).
+func TestEmergencyCallsAreTakenOverBeforeOtherCalls(t *testing.T) {
+	h := newRoutingHarness(t)
+	h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	h.a2.Dial("112")
+	h.settle()
+	h.advance(2 * time.Second)
+	if !h.a2.TalksTo(h.carrierA) {
+		t.Fatalf("the emergency call does not talk: %v", h.ast.Leftovers())
+	}
+	h.a1.Dial("202")
+	h.settle()
+	h.advance(time.Second)
+	if !h.b1.Ringing() {
+		t.Fatalf("bob's phone does not ring: %v", h.ast.Leftovers())
+	}
+	app, err := h.ast.Application(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The emergency call's snapshot is lost; its marks stay
+	for _, id := range app.Channels {
+		if v, _ := h.ast.Variable(context.Background(), id, EmergencyVar); v != "" {
+			if err := h.ast.SetVariable(context.Background(), id, AdoptVar, ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	before := len(h.ast.Actions())
+
+	h.stopEngine()
+	h.startEngine()
+	h.ast.Disconnect()
+	h.ast.Reconnect()
+	h.settle()
+	first := map[string]int{}
+	for i, a := range h.ast.Actions()[before:] {
+		if !strings.HasPrefix(a, "set ") || !strings.Contains(a, " "+AdoptVar+"={") {
+			continue
+		}
+		id := strings.Fields(a)[1]
+		call := "c2"
+		if v, _ := h.ast.Variable(context.Background(), asterisk.ChannelID(id), EmergencyVar); v != "" {
+			call = "c1"
+		}
+		if _, ok := first[call]; !ok {
+			first[call] = i
+		}
+	}
+	e, okE := first["c1"]
+	r, okR := first["c2"]
+	if !okE || !okR || e > r {
+		t.Fatalf("snapshots written after the restart: emergency call at %d (%v), ringing call at %d (%v); want the emergency call first", e, okE, r, okR)
+	}
+	if !h.a2.TalksTo(h.carrierA) || !h.b1.Ringing() {
+		t.Fatalf("the calls did not survive the restart: %v", h.ast.Leftovers())
+	}
+	h.a2.HangUp()
+	h.a1.HangUp()
+	h.settle()
+	h.assertClean()
+}

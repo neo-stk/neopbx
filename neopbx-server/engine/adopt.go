@@ -376,9 +376,17 @@ func (e *Engine) adopt() {
 		}
 		return a.Head.StartedAt.Compare(b.Head.StartedAt)
 	})
+	// Every emergency call is taken over, or handed to the clean-up of
+	// unpaired ones, before any other call (rule P163): the takeovers of
+	// other calls ring agents and devices.
+	rest := found[:0:0]
 	for _, s := range found {
+		if !s.Head.Emergency {
+			rest = append(rest, s)
+			continue
+		}
 		if why := e.adoptCall(s, app); why != "" {
-			e.log.Warn("could not adopt a call that was up at the start", "call", s.Call, "why", why, "emergency", s.Head.Emergency)
+			e.log.Warn("could not adopt a call that was up at the start", "call", s.Call, "why", why, "emergency", true)
 		}
 	}
 	// Emergency calls without a snapshot that could be taken: pair the
@@ -406,6 +414,126 @@ func (e *Engine) adopt() {
 	}
 	if len(unpaired) > 0 {
 		e.after(emergencyPairWait, func() { e.endUnpaired(unpaired, bridges) })
+	}
+	for _, s := range rest {
+		if s.State == adoptApp && s.App != nil && e.dests != nil && e.dests.waits(s.App.Kind) {
+			e.hold(s)
+			continue
+		}
+		if why := e.adoptCall(s, app); why != "" {
+			e.log.Warn("could not adopt a call that was up at the start", "call", s.Call, "why", why, "emergency", false)
+		}
+	}
+	if len(e.held) > 0 {
+		e.after(adoptHoldMax, func() { e.adoptHeld(true) })
+	}
+}
+
+// adoptHoldMax is how long a takeover waits for its destination's
+// configuration (Destinations.Wait) before it is tried as things are.
+const adoptHoldMax = 30 * time.Second
+
+// hold keeps a takeover until its destination's configuration is there:
+// its channels and bridges are no orphans meanwhile.
+func (e *Engine) hold(s adoptSnapshot) {
+	if e.heldChans == nil {
+		e.heldChans, e.heldBridges = map[asterisk.ChannelID]bool{}, map[asterisk.BridgeID]bool{}
+	}
+	for _, l := range s.Legs {
+		e.heldChans[asterisk.ChannelID(l.Channel)] = true
+	}
+	for _, b := range []string{s.Bridge, s.HoldBridge} {
+		if b != "" {
+			e.heldBridges[asterisk.BridgeID(b)] = true
+		}
+	}
+	e.held = append(e.held, s)
+	e.log.Info("a call waits for its destination's configuration before it is taken over", "call", s.Call, "kind", s.App.Kind)
+}
+
+// adoptHeld takes over the held calls whose destination is ready, or all
+// of them when the wait is over. One that cannot be taken over is ended,
+// as the orphan clean-up would have.
+func (e *Engine) adoptHeld(all bool) {
+	var due, keep []adoptSnapshot
+	for _, s := range e.held {
+		if all || !e.dests.waits(s.App.Kind) {
+			due = append(due, s)
+		} else {
+			keep = append(keep, s)
+		}
+	}
+	if len(due) == 0 {
+		return
+	}
+	e.held = keep
+	for _, s := range due {
+		for _, l := range s.Legs {
+			delete(e.heldChans, asterisk.ChannelID(l.Channel))
+		}
+		for _, b := range []string{s.Bridge, s.HoldBridge} {
+			delete(e.heldBridges, asterisk.BridgeID(b))
+		}
+	}
+	ctx, cancel := e.command()
+	app, err := e.port.Application(ctx)
+	cancel()
+	for _, s := range due {
+		why := "the application's channels cannot be listed"
+		if err == nil {
+			why = e.adoptCall(s, app)
+		}
+		if why == "" {
+			continue
+		}
+		e.log.Warn("could not adopt a call that waited for its destination", "call", s.Call, "why", why)
+		e.endHeld(s)
+	}
+}
+
+// endHeld ends what a held takeover kept, now that no call took it.
+func (e *Engine) endHeld(s adoptSnapshot) {
+	for _, l := range s.Legs {
+		id := asterisk.ChannelID(l.Channel)
+		if !e.unknownChannel(id) || e.isEmergencyChannel(id) {
+			continue
+		}
+		ctx, cancel := e.command()
+		err := e.port.Hangup(ctx, id, asterisk.CauseNormal)
+		cancel()
+		if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			e.log.Warn("could not hang up a channel no call knows", "channel", id, "err", err)
+		}
+	}
+	for _, b := range []string{s.Bridge, s.HoldBridge} {
+		id := asterisk.BridgeID(b)
+		if b == "" {
+			continue
+		}
+		if _, ok := e.bridges[id]; ok {
+			continue
+		}
+		ctx, cancel := e.command()
+		err := e.port.DestroyBridge(ctx, id)
+		cancel()
+		if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+			e.log.Warn("could not destroy a bridge no call knows", "bridge", id, "err", err)
+		}
+	}
+}
+
+// TakingOver reports whether the call's application is being made again
+// for a takeover after a restart (AppTakeover), not for a new entry: a
+// destination's checks on entries (a queue's count of queues the call
+// went through) do not apply.
+func (c *Call) TakingOver() bool { return c.takingOver }
+
+// SnapshotChanged tells the engine that the application's or a
+// companion's takeover state changed outside a save: the call's adoption
+// snapshot is written again.
+func (c *Call) SnapshotChanged() {
+	if !c.ended {
+		c.keepForAdoption()
 	}
 }
 
@@ -788,7 +916,9 @@ func (e *Engine) adoptApp(c *Call, s adoptSnapshot, legs []*Leg, app asterisk.Ap
 	if e.dests == nil {
 		return "no destinations"
 	}
+	c.takingOver = true
 	a, err := e.dests.Application(c, *s.App)
+	c.takingOver = false
 	if err != nil || a == nil {
 		return "the application cannot be made again"
 	}
