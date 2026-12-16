@@ -1540,7 +1540,9 @@ turn the printer off in Settings.
   has a file `package-kind` (`deb`, `rpm`, `appimage`) that says which package it came from.
   appimagetool and the AppImage runtime are pinned by their SHA-256 in CI. The files are
   `neopbx-desktop-<version>-linux-<arch>.<deb|rpm|AppImage>`.
-- Windows (`tool/package_windows.sh`, `windows/packaging/`): an installer for one person
+- Windows (`tool/package_windows.sh`, `windows/packaging/`): both packages bring the Visual C++
+  runtime next to `neopbx.exe` (`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`), so a
+  Windows without it starts the app. An installer for one person
   (NSIS) that puts the build in `%LOCALAPPDATA%\Programs\NeoPBX` without administrator rights, adds a
   Start menu entry and an uninstaller that Apps & features lists (`/S` installs and removes it
   without asking; uninstalling also takes back the app's start at sign-in and the link handlers

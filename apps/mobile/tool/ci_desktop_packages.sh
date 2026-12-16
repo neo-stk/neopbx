@@ -204,6 +204,15 @@ windows() {
   ask_windows() { powershell -NoProfile -NonInteractive -Command "$1"; }
 
   local printer_data="$APPDATA\\NeoPBX\\fax-printer"
+  # The Visual C++ runtime comes with the app (#1970): a Windows without it starts the app all the same
+  runtime_beside() {
+    local f
+    for f in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
+      [ -f "$1/$f" ] || fail "$2: $f is not next to neopbx.exe"
+    done
+    echo "$2: the Visual C++ runtime is next to neopbx.exe"
+  }
+
   add_printer() {
     "$1/neopbx-fax-printer.exe" add --dir "$printer_data" >/dev/null || fail 'could not add the fax printer'
     ask_windows "if (-not (Get-Printer -Name 'NeoPBX Fax' -ErrorAction SilentlyContinue)) { exit 1 }" || fail 'no fax printer after setup'
@@ -295,6 +304,7 @@ windows() {
   for _ in $(seq 1 60); do [ -f "$dir/neopbx.exe" ] && [ -f "$dir/uninstall.exe" ] && break; sleep 1; done
   [ -f "$dir/neopbx.exe" ] || fail "the installer put no neopbx.exe in $dir"
   [ "$(tr -d '\r\n' <"$dir/package-kind")" = exe ] || fail "the installer's package kind is not exe"
+  runtime_beside "$dir" installer
   reg query "$uninstall_key" //v DisplayVersion | grep "$version" >/dev/null || fail "Apps & features does not list $version"
   # A server under HKCU, which the account writes itself, is no administrator's preset (#1900): HKLM only
   reg add 'HKCU\SOFTWARE\NeoPBX' //v Server //t REG_SZ //d https://pbx.account.example //f >/dev/null
@@ -319,6 +329,7 @@ windows() {
   program_files="$(cygpath -u "$PROGRAMFILES")/NeoPBX"
   [ -f "$program_files/neopbx.exe" ] || fail "the MSI put no neopbx.exe in $program_files"
   [ "$(tr -d '\r\n' <"$program_files/package-kind")" = msi ] || fail "the MSI's package kind is not msi"
+  runtime_beside "$program_files" MSI
   # The server where the app reads it at every start, for administrators only.
   local preset
   preset="$(reg query 'HKLM\SOFTWARE\NeoPBX' //v Server //reg:64 || true)"
