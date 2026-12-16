@@ -30,6 +30,7 @@ install_files() {
 	local f rel
 	install -d -m 0755 "$LIB"
 	install -m 0755 "$rootfs$LIB/neopbx-appliance" "$rootfs$LIB/neopbx-console" "$LIB/"
+	install -m 0644 "$rootfs$LIB/texts.sh" "$LIB/"
 	ln -sf "$LIB/neopbx-appliance" /usr/local/sbin/neopbx-appliance
 	while IFS= read -r -d '' f; do
 		rel=${f#"$rootfs"}
