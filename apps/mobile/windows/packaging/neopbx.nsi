@@ -88,8 +88,12 @@ Section "Uninstall"
   !insertmacro DropScheme "tel"
   !insertmacro DropScheme "callto"
   !insertmacro DropScheme "sip"
-  ; The fax printer, its start at sign-in and the printouts it holds go with the app
-  ExecWait '"$INSTDIR\neopbx-fax-printer.exe" remove --discard --dir "$APPDATA\NeoPBX\fax-printer"'
+  ; The fax printer, its start at sign-in, the program's copy and the printouts it holds go with the app; a
+  ; removal that could not finish makes the uninstaller's exit code 4 (the program says why on its error output)
+  ExecWait '"$INSTDIR\neopbx-fax-printer.exe" remove --discard --dir "$APPDATA\NeoPBX\fax-printer"' $0
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "NeoPBX Fax"
+  StrCmp $0 0 +2
+    SetErrorLevel 4
   RMDir /r "$INSTDIR"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
 SectionEnd

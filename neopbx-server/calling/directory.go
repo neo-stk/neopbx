@@ -78,6 +78,7 @@ type partModel struct {
 	hints      []astconf.Hint
 	emergency  astconf.Emergency
 	fallback   astconf.InboundFallback
+	blocks     astconf.CallerBlocks
 	extensions []engine.Extension
 	engDevs    []engine.Device
 }
@@ -554,6 +555,9 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		carries[et.ID] = at.CarriesCallerID()
 		if t.Enabled {
 			snap.model.trunks = append(snap.model.trunks, at)
+			if profile.InboundFormat == numbering.FormatE164NoPlus {
+				snap.model.blocks.TrunksWithoutPlus = append(snap.model.blocks.TrunksWithoutPlus, at.ID)
+			}
 		}
 	}
 	// The failsafe's emergency routes are the engine's own order
@@ -736,6 +740,24 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			eb.DepartmentID = idText(*b.DepartmentID)
 		}
 		r.Blocked = append(r.Blocked, eb)
+		// The inbound failsafe applies the server's blocks: it does not
+		// know the DID's department, and must never refuse a caller for a
+		// department that did not block them
+		if b.DepartmentID == nil && b.Direction != "outbound" && plan != nil {
+			// Only the forms that can match the E.164 number the failsafe
+			// reads: a form longer than E.164 allows would make the whole
+			// configuration invalid, and one in national form never matches
+			for _, p := range plan.E164Patterns(b.Pattern) {
+				if !slices.Contains(snap.model.blocks.Patterns, p) {
+					snap.model.blocks.Patterns = append(snap.model.blocks.Patterns, p)
+				}
+			}
+		}
+	}
+	if plan != nil {
+		snap.model.blocks.CountryCode = plan.CountryCode
+		snap.model.blocks.NationalPrefix = plan.NationalPrefix
+		snap.model.blocks.InternationalPrefix = plan.InternationalPrefix
 	}
 	ranges, _, err := ListRefusedRanges(ctx, q, 100000, 0)
 	if err != nil {

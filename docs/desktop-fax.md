@@ -407,7 +407,10 @@ NeoPBX when something is printed** (Settings, **Fax printer**, on by default) tu
 Windows the program then ends with the app and the printout waits until the app
 runs. On Linux and macOS the program stays and prints wait held in the queue, offered at the
 app's next start. Signed out of every phone system, prints wait in the queue and nothing opens the
-app until the next sign-in.
+app until the next sign-in. The
+native app follows only its own build's program at sign-in: one of another build (left by an update)
+quits at the first moment it holds no printout, and the app starts its own copy; a printout that waits
+in the old one is never lost for it.
 
 A CUPS queue sends to a port on the loopback address, which any program of the computer could
 listen on once nothing of the account does: after a crash or a kill, while the program restarts,

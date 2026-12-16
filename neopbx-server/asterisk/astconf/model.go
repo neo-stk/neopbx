@@ -648,6 +648,32 @@ type InboundFallback struct {
 	TrunkID string
 	// RingSeconds is how long the fallback rings. Zero means 60.
 	RingSeconds int
+	// Blocks are the server's blocks of inbound callers, which the
+	// failsafe applies before it rings. A department's blocks need the
+	// engine: the failsafe does not know the DID's department.
+	Blocks CallerBlocks
+}
+
+// CallerBlocks are the blocks the inbound failsafe applies, and what it
+// needs to read a caller number into E.164 as the engine does
+// (numbering.Plan.Received).
+type CallerBlocks struct {
+	// Patterns are block patterns (numbering.ValidPattern, never "*"),
+	// matched against the caller's E.164 number as numbering.Match does:
+	// each block in the form it was written and in E.164
+	// (numbering.Plan.PatternE164). "anonymous" blocks a caller without a
+	// number the failsafe can read.
+	Patterns []string
+	// The server's number plan: a caller number in national or
+	// international form is read into E.164 with these. Where
+	// NationalPrefix is empty (open numbering) a number without a prefix
+	// is a national one, as dialled.
+	CountryCode         string
+	NationalPrefix      string
+	InternationalPrefix string
+	// TrunksWithoutPlus are the trunks whose provider sends E.164 numbers
+	// without the plus (numbering.FormatE164NoPlus).
+	TrunksWithoutPlus []string
 }
 
 // Hint is a dialplan hint: the state of an extension for BLF keys.

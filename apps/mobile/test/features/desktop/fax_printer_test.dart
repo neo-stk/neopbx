@@ -126,11 +126,14 @@ class _Printer implements PrinterLink {
   bool background = false;
   @override
   bool backgroundElevated = false;
+  @override
+  String version = '';
   int agentQuits = 0;
+  bool agentHolds = false;
   @override
   Future<bool> quitAgent() async {
     agentQuits++;
-    return true;
+    return !agentHolds;
   }
 
   final modes = <bool>[];
@@ -2336,6 +2339,20 @@ cat >/dev/null
     expect(empty.take(asked: false)?.id, '1');
   });
 
+  test('the print that opened the app is counted once', () {
+    final start = DateTime(2026, 12, 16, 18, 49);
+    // The program counts the print that opened the app among the waiting ones, then hands it over to be opened
+    final queue = PrintoutQueue(
+      registered: true,
+      waiting: printerWaiting({'count': 1, 'since': start.toIso8601String()}),
+    );
+    expect(queue.outstanding, 1);
+    queue.update([Printout('a1', 'letter', 3, start.add(const Duration(seconds: 2)), offerOnly: false)], canOpen: true);
+    expect(queue.take(asked: false)?.id, 'a1');
+    expect(queue.outstanding, 0);
+    expect(queue.waiting, isEmpty);
+  });
+
   testWidgets('activation replaces the startup count and late offer-only jobs stay in Fax', (tester) async {
     final snapshot = (count: 1, since: DateTime(2026, 12, 12, 8));
     final printer = _Printer(registered: true, waiting: (count: 2, since: snapshot.since))
@@ -2475,6 +2492,37 @@ cat >/dev/null
     expect(windows, 0);
   });
 
+  test('a program at sign-in of another build is replaced once it holds no printout', () async {
+    final printer = _Printer(registered: true)
+      ..background = true
+      ..version = 'old-build';
+    addTearDown(printer.changes.close);
+    final container = ProviderContainer(
+      overrides: [
+        startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
+        backgroundPrinterProvider.overrideWithValue(() => _Background(build: 'new-build')),
+        printerAccessProvider.overrideWith((ref) async => (want: true, keep: false, active: 'fernhill')),
+        canPresentPrintoutProvider.overrideWithValue(() => false),
+        faxPrintoutInMainWindowProvider.overrideWithValue(true),
+        faxRepositoryProvider.overrideWithValue(FakeFaxRepository()),
+        openPrintoutProvider.overrideWithValue((account, id, draft, done) {}),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(faxPrinterProvider.notifier);
+    await container.read(printerAccessProvider.future);
+    await controller.checkStatus();
+    // A printout waits in the old program: it stays, and so does the program
+    printer.printPage('waiting');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await controller.checkStatus();
+    expect(container.read(faxPrinterProvider).waitingCount, 1);
+    expect(printer.agentQuits, 0);
+    // Once nothing waits, the old program quits for the app's own build
+    await controller.discard(container.read(faxPrinterProvider).waiting);
+    expect(printer.agentQuits, 1);
+  });
+
   test('sign-out retains waiting printouts and sign-in never opens them', () async {
     final printer = _Printer(registered: true, waiting: (count: 1, since: DateTime.now()));
     addTearDown(printer.changes.close);
@@ -2557,7 +2605,10 @@ cat >/dev/null
 }
 
 class _Background implements BackgroundCommands {
+  _Background({this.build = ''});
+
   final calls = <String>[];
+  final String build;
 
   @override
   String elsewhereHost = '';
@@ -2575,7 +2626,7 @@ class _Background implements BackgroundCommands {
   }
 
   @override
-  String version() => '';
+  String version() => build;
 }
 
 class _Locked extends AppLockGuard {
