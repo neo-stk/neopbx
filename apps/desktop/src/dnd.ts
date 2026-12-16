@@ -17,25 +17,20 @@ export interface DndProbeDeps {
 	homeDir: string;
 	readFile: (filePath: string) => Promise<string>;
 	exec: (cmd: string, args: readonly string[]) => Promise<string>;
+	/** The fax printer program the app ships (Windows): it reads the registry through Windows' API. */
+	faxPrinter?: string;
 }
 
 const defaultDeps = (): DndProbeDeps => ({
 	platform: process.platform,
 	homeDir: os.homedir(),
+	faxPrinter: process.resourcesPath ? path.join(process.resourcesPath, 'fax-printer', 'neopbx-fax-printer.exe') : undefined,
 	readFile: (p) => fs.readFile(p, 'utf8'),
 	exec: async (cmd, args) => {
 		const { stdout } = await execFileAsync(cmd, [...args], { timeout: 1_500, windowsHide: true });
 		return stdout;
 	}
 });
-
-/** Parses reg.exe output for a REG_DWORD value. */
-export function parseRegDword(output: string, valueName: string): number | null {
-	const re = new RegExp(`${valueName}\\s+REG_DWORD\\s+0x([0-9a-f]+)`, 'i');
-	const m = re.exec(output);
-	if (!m) return null;
-	return Number.parseInt(m[1]!, 16);
-}
 
 /** Parses macOS ~/Library/DoNotDisturb/DB/Assertions.json for active Focus assertions. */
 export function parseMacFocusAssertions(raw: string): boolean {
@@ -47,21 +42,18 @@ export function parseMacFocusAssertions(raw: string): boolean {
 	}
 }
 
-/** Checks Windows Focus Assist / notification sound suppression via registry. */
+/**
+ * Windows' notifications or their sounds off (Focus assist): the fax printer program reads the
+ * registry through Windows' API (`neopbx-fax-printer dnd`), as Node has none, and reg.exe would be
+ * found by a search path. No program or no answer is off.
+ */
 async function probeWindows(deps: DndProbeDeps): Promise<boolean> {
+	if (!deps.faxPrinter) return false;
 	try {
-		const out = await deps.exec('reg', [
-			'query',
-			'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings'
-		]);
-		const toasts = parseRegDword(out, 'NOC_GLOBAL_SETTING_TOASTS_ENABLED');
-		if (toasts === 0) return true;
-		const sound = parseRegDword(out, 'NOC_GLOBAL_SETTING_ALLOW_NOTIFICATION_SOUND');
-		if (sound === 0) return true;
+		return (await deps.exec(deps.faxPrinter, ['dnd'])).trim() === 'on';
 	} catch {
-		/* registry key absent */
+		return false;
 	}
-	return false;
 }
 
 /** Checks macOS Focus / Do Not Disturb state (best effort under TCC). */
