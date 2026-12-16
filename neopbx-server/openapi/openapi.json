@@ -73603,7 +73603,7 @@
           "number": { "type": "string", "description": "As the provider gets it." },
           "caller_id": { "type": "string", "description": "As the provider gets it." },
           "caller_id_e164": { "type": "string" },
-          "skipped": { "type": "string", "description": "Why it is not tried; empty when it is." },
+          "skipped": { "type": "string", "description": "Why it is not tried; empty when it is. cannot_hide: the call hides the number and the line's provider has no way to hide one." },
           "carries_caller_id": {
             "type": "boolean",
             "description": "False when the trunk sends its own number whatever caller ID the call asks for (it sets the From user and sends no P-Asserted-Identity)."
@@ -73627,12 +73627,12 @@
       },
       "DryRun": {
         "type": "object",
-        "required": ["kind", "dialled", "number", "emergency", "anonymous", "rule_id", "destination", "trunks", "caller_id_warning"],
+        "required": ["kind", "dialled", "number", "emergency", "anonymous", "rule_id", "destination", "trunks", "passed_rules", "caller_id_warning"],
         "additionalProperties": false,
         "properties": {
           "kind": {
             "type": "string",
-            "enum": ["internal", "outbound", "emergency", "blocked", "refused", "barred", "no_route", "unknown_number"]
+            "enum": ["internal", "outbound", "emergency", "blocked", "refused", "barred", "no_route", "cannot_hide", "unknown_number"]
           },
           "dialled": { "type": "string" },
           "number": { "type": "string" },
@@ -73648,6 +73648,19 @@
           "trunks": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/DryRunTrunk" }
+          },
+          "passed_rules": {
+            "type": "array",
+            "description": "The outbound rules that matched the number before rule_id but could use none of their trunks, each with the reason every trunk was skipped. A hidden call on a rule whose trunks cannot hide the number goes on to a later rule that matches.",
+            "items": {
+              "type": "object",
+              "required": ["rule_id", "trunks"],
+              "additionalProperties": false,
+              "properties": {
+                "rule_id": { "type": "string" },
+                "trunks": { "type": "array", "items": { "$ref": "#/components/schemas/DryRunTrunk" } }
+              }
+            }
           },
           "caller_id_warning": {
             "type": "boolean",
