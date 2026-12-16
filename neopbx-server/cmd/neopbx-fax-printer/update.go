@@ -56,8 +56,11 @@ type updateSystem interface {
 	// exit code; errPromptDeclined when the person declined.
 	elevate(exe string, args []string) (int, error)
 	// makeAdminDir makes path with a descriptor that lets only
-	// administrators and the system write; it fails when path exists.
-	makeAdminDir(path string) error
+	// administrators and the system write, and the accounts read when
+	// readable; it fails when path exists.
+	makeAdminDir(path string, readable bool) error
+	// letAccountsRead lets the accounts read path and what is in it.
+	letAccountsRead(path string) error
 	// proveAdminDir reads path's owner and every entry back and refuses
 	// anything that lets another than administrators and the system write.
 	proveAdminDir(path string, installFolder bool) error
@@ -280,6 +283,8 @@ func updateHelper(args []string, sys updateSystem) int {
 		if _, err := sys.start(filepath.Join(work, "neopbx-update.exe"), []string{"update", "wait",
 			"--work", work, "--dir", a.dir, "--version", a.version, "--app-pid", strconv.Itoa(a.app),
 			"--result", a.result, "--cancel", a.cancel, hiddenFlag(a.hidden)}); err != nil {
+			// Nothing would start the app again after the install: the raised step's finish stops at the cancel
+			writeText(a.cancel, "")
 			writeText(a.status, "refused failed")
 			return 1
 		}
@@ -338,6 +343,9 @@ func readPid(path string) int {
 	return pid
 }
 
+// copyInto is how the raised step copies what the asker names (the tests watch it).
+var copyInto = copyNew
+
 // copyNew copies src into a new file dst, at most max bytes.
 func copyNew(src, dst string, max int64) error {
 	in, err := os.Open(src)
@@ -385,7 +393,7 @@ func updateRaised(args []string, sys updateSystem) int {
 	}
 	updates := filepath.Join(dir, "updates")
 	if !exists(updates) {
-		if err := sys.makeAdminDir(updates); err != nil {
+		if err := sys.makeAdminDir(updates, true); err != nil {
 			fmt.Fprintln(os.Stderr, "update raised:", err)
 			return raisedFolder
 		}
@@ -399,8 +407,9 @@ func updateRaised(args []string, sys updateSystem) int {
 		}
 	}
 	work := filepath.Join(updates, a.nonce)
-	// Made here, now, so nothing anyone made before can be it; then read back whole
-	if err := sys.makeAdminDir(work); err != nil {
+	// Made here, now, so nothing anyone made before can be it; then read back whole. Only administrators and
+	// the system read it until what is in it is checked
+	if err := sys.makeAdminDir(work, false); err != nil {
 		fmt.Fprintln(os.Stderr, "update raised:", err)
 		return raisedFolder
 	}
@@ -416,21 +425,29 @@ func updateRaised(args []string, sys updateSystem) int {
 		_ = os.RemoveAll(work)
 		return raisedFolder
 	}
-	for name, max := range map[string]int64{"manifest.json": 64 << 10, "manifest.json.sig": 1 << 10, a.name: 1 << 30} {
-		if name != filepath.Base(name) || strings.ContainsAny(name, `\/:`) {
-			_ = os.RemoveAll(work)
-			return raisedCheck
-		}
-		if err := copyNew(filepath.Join(a.source, name), filepath.Join(work, name), max); err != nil {
-			fmt.Fprintln(os.Stderr, "update raised:", err)
-			_ = os.RemoveAll(work)
-			return raisedCheck
-		}
-	}
-	if err := checkUpdate(work, a.name, a.version, updateKeys()); err != nil {
+	refuse := func(err error) int {
 		fmt.Fprintln(os.Stderr, "update raised:", err)
 		_ = os.RemoveAll(work)
 		return raisedCheck
+	}
+	if a.name != filepath.Base(a.name) || strings.ContainsAny(a.name, `\/:`) {
+		return refuse(errors.New("not a file name"))
+	}
+	// The signed list first: only a package it names is copied, and no more of it than its signed size
+	for name, max := range map[string]int64{"manifest.json": 64 << 10, "manifest.json.sig": 1 << 10} {
+		if err := copyInto(filepath.Join(a.source, name), filepath.Join(work, name), max); err != nil {
+			return refuse(err)
+		}
+	}
+	entry, err := signedEntry(work, a.name, a.version, updateKeys())
+	if err != nil {
+		return refuse(err)
+	}
+	if err := copyInto(filepath.Join(a.source, a.name), filepath.Join(work, a.name), entry.Size); err != nil {
+		return refuse(err)
+	}
+	if err := checkUpdate(work, a.name, a.version, updateKeys()); err != nil {
+		return refuse(err)
 	}
 	if othersOpen(sys, dir) {
 		_ = os.RemoveAll(work)
@@ -451,6 +468,12 @@ func updateRaised(args []string, sys updateSystem) int {
 		return raisedFailed
 	}
 	writeText(filepath.Join(work, "pid"), strconv.Itoa(pid))
+	// Checked: the account's waiting program runs from here, and the account reads the result
+	if err := sys.letAccountsRead(work); err != nil {
+		fmt.Fprintln(os.Stderr, "update raised:", err)
+		writeText(a.cancel, "")
+		return raisedFailed
+	}
 	return raisedOK
 }
 

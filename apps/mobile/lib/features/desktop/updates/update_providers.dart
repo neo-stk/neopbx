@@ -128,7 +128,7 @@ Future<InstallStart> installPackage(File package, String kind, AppVersion versio
         mode: ProcessStartMode.detached,
       );
       // The administrator may take a while at the system's prompt
-      final said = await waitForHelper(status, Duration(minutes: kind == 'msi' ? 15 : 1));
+      final said = await handOver(status, cancel, Duration(minutes: kind == 'msi' ? 15 : 1));
       if (said != 'ready') throw UpdateInstallRefused(said);
       return InstallStart(quit: true, cancel: () => cancel.writeAsString(''));
     case 'appimage':

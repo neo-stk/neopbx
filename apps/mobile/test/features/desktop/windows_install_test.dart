@@ -57,6 +57,30 @@ void main() {
     expect(await waitForHelper(status, const Duration(seconds: 1), every: quick), 'ready');
   });
 
+  test(
+    'a hand-over that does not get ready cancels the update, so a late yes at the prompt installs nothing',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('neopbx-handover-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final status = File('${dir.path}/status');
+      final cancel = File('${dir.path}/cancel');
+      const quick = Duration(milliseconds: 1);
+      // The helper never answers (the prompt waits): the app gives up and leaves the cancel file
+      expect(await handOver(status, cancel, const Duration(milliseconds: 50), every: quick), 'failed');
+      expect(cancel.existsSync(), isTrue);
+      cancel.deleteSync();
+      // A refusal after the prompt: the same
+      status.writeAsStringSync('refused others_open\n');
+      expect(await handOver(status, cancel, const Duration(seconds: 1), every: quick), 'others_open');
+      expect(cancel.existsSync(), isTrue);
+      cancel.deleteSync();
+      // Ready: the update goes on, nothing cancels it
+      status.writeAsStringSync('ready\n');
+      expect(await handOver(status, cancel, const Duration(seconds: 1), every: quick), 'ready');
+      expect(cancel.existsSync(), isFalse);
+    },
+  );
+
   test('a reason kept for the next start is said there once', () {
     final dir = Directory.systemTemp.createTempSync('neopbx-result-');
     addTearDown(() => dir.deleteSync(recursive: true));

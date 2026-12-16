@@ -116,3 +116,24 @@ Future<String> waitForHelper(File status, Duration limit, {Duration every = cons
   }
   return 'failed';
 }
+
+/// The hand-over: what the helper wrote to [status] within [limit]. Anything
+/// but `ready` (no answer in time, or a refusal) writes [cancel] before the
+/// app gives up, so a prompt answered later installs nothing: the raised
+/// step's `finish` and `wait` stop at it.
+Future<String> handOver(
+  File status,
+  File cancel,
+  Duration limit, {
+  Duration every = const Duration(milliseconds: 200),
+}) async {
+  final said = await waitForHelper(status, limit, every: every);
+  if (said != 'ready') {
+    try {
+      cancel.writeAsStringSync('');
+    } on FileSystemException {
+      // The folder is gone: so is anything that would read it
+    }
+  }
+  return said;
+}
