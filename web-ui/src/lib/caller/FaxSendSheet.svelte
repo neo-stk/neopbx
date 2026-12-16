@@ -19,6 +19,9 @@
 
 	const send = $derived(callerFax.draft ? new FaxSend(callerFax.draft, callerFax) : null);
 	const wide = $derived(viewport.sheetMode === 'popover');
+	// The preview takes room only once there is something in it: before the first pages the dialog is
+	// the fields' width, and nothing empty is announced
+	const pages = $derived(!!(send?.preview || send?.previewing));
 
 	$effect(() => {
 		const s = send;
@@ -51,7 +54,7 @@
 		const sent = await send.send();
 		if (!sent) return;
 		// The printouts in it went out: the app lets them go
-		callerPrintouts.done(true, sent.id);
+		callerPrintouts.done(true, sent.id, send.files);
 		callerFax.draft = null;
 		// To another box's internal number it arrived at once, without a call
 		ui.say(
@@ -68,6 +71,7 @@
 	kind="fax-send"
 	mode={viewport.sheetMode}
 	wide
+	narrow={!pages}
 	onclose={() => {
 		callerPrintouts.done(false);
 		callerFax.draft = null;
@@ -76,7 +80,7 @@
 	{#if send && send.viewing !== null}
 		<FaxSendViewer {send} />
 	{:else if send}
-		<div class={['np-fax-send', wide && 'side']} use:dropFiles={send}>
+		<div class={['np-fax-send', wide && pages && 'side']} use:dropFiles={send}>
 			<div class="fields">
 				<FaxSenderForm {send} autofocus />
 				{#if callerPrintouts.held.length && callerPrintouts.waiting}
@@ -97,8 +101,7 @@
 					</p>
 				{/if}
 			</div>
-			<!-- On a phone the empty preview takes no room above the fields -->
-			{#if wide || send.preview || send.previewing}
+			{#if pages}
 				<div class="preview"><FaxPreviewPages {send} layout={wide ? 'grid' : 'strip'} /></div>
 			{/if}
 			<p class="drop" aria-hidden="true">{t('caller.fax.drop')}</p>

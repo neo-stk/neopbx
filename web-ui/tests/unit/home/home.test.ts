@@ -399,6 +399,24 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'site_emergency_line',
+				severity: 'critical',
+				count: 1,
+				href: '/admin/lines/emergency',
+				details: {
+					site: 'Vienna office',
+					line_state: 'off',
+					line: 'A1 Telekom Austria',
+					numbers: '122, 133, 144'
+				}
+			},
+			title: 'Emergency calls from Vienna office may not reach anyone',
+			detail:
+				'Its emergency line A1 Telekom Austria is off. Until it is on, dialling 122, 133, and 144 reaches nobody.',
+			action: 'Open emergency calls'
+		},
+		{
+			item: {
 				kind: 'rtp_blocked_port',
 				severity: 'warning',
 				count: 1,
@@ -420,6 +438,19 @@ describe('attentionCopy describes each condition', () => {
 			title: 'The audio ports are too few for the call limits',
 			detail: "The audio ports carry 5 calls at once; the trunks' and bridges' call limits add up to 30.",
 			action: 'Change the audio ports'
+		},
+		{
+			item: {
+				kind: 'music_unreadable',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/incoming-calls/announcements',
+				details: { path: 'sounds/music-default-2/music' }
+			},
+			title: 'Callers on hold hear no music',
+			detail:
+				'Asterisk cannot read sounds/music-default-2/music in the media folder, so callers on hold and in queues hear nothing. The server puts its own files right when it starts; give anything else in the media folder the server as owner.',
+			action: 'Open music on hold'
 		},
 		{
 			item: {

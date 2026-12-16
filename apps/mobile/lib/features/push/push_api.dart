@@ -16,6 +16,7 @@ class PushRegistration {
     required this.deviceCredential,
     this.appVersion = http.appVersion,
     this.appId = 'org.neopbx.app',
+    this.alertsOff = const [],
   });
 
   /// `android`, `ios_voip` or `ios_alert`.
@@ -24,6 +25,10 @@ class PushRegistration {
   final String deviceCredential;
   final String appVersion;
   final String appId;
+
+  /// The alert wakes the notification settings turned off (`message`,
+  /// `voicemail`, `fax`): the server sends none of them to this install.
+  final List<String> alertsOff;
 
   /// `voip` for `ios_voip`, `alert` for the others.
   String get kind => platform == 'ios_voip' ? 'voip' : 'alert';
@@ -35,6 +40,9 @@ class PushRegistration {
     'app_version': appVersion,
     'app_id': appId,
     'device_credential': deviceCredential,
+    // Left out when every alert is on, so the body stays the one every
+    // server takes.
+    if (alertsOff.isNotEmpty) 'alerts_off': alertsOff,
   };
 }
 
@@ -88,8 +96,13 @@ abstract interface class PushServerApi {
   /// Removes every push registration of this install's calling device.
   Future<void> remove({required String deviceId, required String sipPassword});
 
+  /// Saves the alert [registration] for the account's notices, for a
+  /// sign-in without a calling device (#1614). Calls never wake it.
+  Future<String> registerAccount({required PushRegistration registration});
+
   /// The items waiting for this device, or only the one of [handle]. Needs no
   /// session, only the device credential, so it works right after a wake.
+  /// An empty [deviceId] reads the account registration's items.
   Future<List<PushItem>> pending({required String deviceId, required String deviceCredential, String? handle});
 
   /// Asks the server to ring this phone as a test after [delaySeconds];
@@ -134,6 +147,16 @@ class ServerPushApi implements PushServerApi {
   }
 
   @override
+  Future<String> registerAccount({required PushRegistration registration}) async {
+    final caller = connection.caller;
+    if (caller is! AppApiCaller) {
+      throw const ApiException(ApiFailure.refused, code: 'app_session_required');
+    }
+    final data = await caller.jsonWithHeaders('PUT', '/api/me/push', body: registration.toJson(), headers: const {});
+    return data is Map<String, Object?> ? (data['server_id'] as String? ?? '') : '';
+  }
+
+  @override
   Future<void> remove({required String deviceId, required String sipPassword}) async {
     await _withSipPassword('DELETE', '/api/me/devices/${Uri.encodeComponent(deviceId)}/push', sipPassword);
   }
@@ -170,7 +193,7 @@ class ServerPushApi implements PushServerApi {
       client: _client,
       address: _address,
       method: 'GET',
-      path: '/api/me/devices/${Uri.encodeComponent(deviceId)}/push/pending',
+      path: deviceId.isEmpty ? '/api/me/push/pending' : '/api/me/devices/${Uri.encodeComponent(deviceId)}/push/pending',
       query: {'handle': ?handle, 'limit': '20', 'offset': '0'},
       headers: {'Authorization': 'Device $deviceCredential'},
       timeout: const Duration(seconds: 10),

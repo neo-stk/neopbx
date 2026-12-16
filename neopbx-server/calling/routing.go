@@ -803,14 +803,15 @@ type DialCodeClash struct {
 }
 
 // FeatureCodeClashes lists the saved dial codes that clash with the
-// plan's emergency numbers, also behind the outside lines of the
-// server's rules, by feature.
+// emergency numbers of the plan (the server's) and the sites' own
+// countries, also behind the outside lines of the server's rules, by
+// feature.
 func FeatureCodeClashes(ctx context.Context, q store.Querier, plan *numbering.Plan) ([]DialCodeClash, error) {
-	rules, err := outsideRules(ctx, q)
+	nr, err := newNumberReader(ctx, q, plan, nil)
 	if err != nil {
 		return nil, err
 	}
-	return featureCodeClashes(ctx, q, plan, rules)
+	return featureCodeClashes(ctx, q, nr.plans, nr.rules)
 }
 
 // SetDepartmentEmergency saves a department's own emergency trunk and

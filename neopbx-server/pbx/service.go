@@ -1011,6 +1011,16 @@ func (s *Service) recheckRestart() {
 	}
 }
 
+// OweReload notes that a module's files changed outside the
+// configuration folder, now: the next connect reloads it unless Asterisk
+// started after this (the media folder's music after a repair, #1885).
+func (s *Service) OweReload(module string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.st.pending[module] = true
+	s.st.pendingAt = time.Now()
+}
+
 // onConnect runs after every connect: it learns Asterisk's start time,
 // reloads what changed while Asterisk could not be reached, checks
 // whether a restart is needed, and counts the registered devices.

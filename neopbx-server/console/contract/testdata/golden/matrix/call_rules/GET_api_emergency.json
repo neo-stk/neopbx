@@ -139,6 +139,7 @@
         ]
        }
       ],
+      "sites": [],
       "trunk_id": "<id>"
      },
      "success": true
@@ -197,6 +198,7 @@
         ]
        }
       ],
+      "sites": [],
       "trunk_id": "<id>"
      },
      "success": true

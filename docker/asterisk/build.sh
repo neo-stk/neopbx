@@ -88,11 +88,18 @@ apply lgpl-notices.patch
 # the patch: a clean apply is not enough.
 apply defer-register.patch
 
+# Build the bundled pjproject libraries one after the other where its own
+# makefiles build one again from another, so make -j never has two sub-makes
+# write the same library (#1864).
+apply pjproject-order.patch
+
 # The open-source Opus codec builds as one more module of the codecs folder.
 cp /src/opus/codec_opus_open_source.c /src/opus/ex_opus.h codecs/
 
 # Fixed build information, so two builds of the same recipe report the same
-# host, user and date in "core show settings".
+# host, user and date in "core show settings". The user names NeoPBX's level
+# of the build and its recipe (versions.env, NEOPBX_LEVEL): the server reads
+# it from "core show version" and GET /asterisk/info.
 build_date=$(date -u -d "@$SOURCE_DATE_EPOCH" '+%Y-%m-%d %H:%M:%S')
 cat > build_tools/make_build_h <<EOF
 #!/bin/sh
@@ -102,7 +109,7 @@ cat << END
 #define BUILD_MACHINE "\$(uname -m)"
 #define BUILD_OS "Linux"
 #define BUILD_DATE "$build_date UTC"
-#define BUILD_USER "neopbx"
+#define BUILD_USER "neopbx level $NEOPBX_LEVEL ${RECIPE_REF:-unknown}"
 END
 EOF
 
@@ -171,12 +178,20 @@ if [ -n "$missing" ]; then
 	exit 1
 fi
 
-make -j"$(nproc)" "${dirs[@]}" > /build/make.log 2>&1 || {
+# REALLY_QUIET is empty so the bundled libraries' compiler messages reach
+# make.log: Asterisk's third-party makefiles send them to /dev/null otherwise,
+# and a failed pjproject library left only make's "Error 2" (#1864).
+make -j"$(nproc)" "${dirs[@]}" REALLY_QUIET= > /build/make.log 2>&1 || {
 	# A parallel build fails far from its cause, and make's own "Error 2"
 	# lines hide the compiler's message (#100): the lines with errors
 	# first, then the end of the log.
 	echo "build: make failed; lines with errors:" >&2
 	grep -n -E 'error|Error' /build/make.log | tail -40 >&2
+	first=$(grep -n -m1 -E ': (fatal )?error:|error reading|No such file' /build/make.log | cut -d: -f1)
+	if [ -n "$first" ]; then
+		echo "build: the first error in make.log, at line $first:" >&2
+		sed -n "$((first > 15 ? first - 15 : 1)),$((first + 15))p" /build/make.log >&2
+	fi
 	echo "build: the last 120 lines of make.log:" >&2
 	tail -120 /build/make.log >&2
 	exit 1

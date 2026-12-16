@@ -12,12 +12,18 @@ import type {
 	HomeSetupStep,
 	SetupStepKey
 } from '#lib/api/home.ts';
-import { formatBytes, formatDateTime, formatNumber, formatPercent } from '#lib/i18n/format.ts';
+import { formatBytes, formatDateTime, formatNumber, formatPercent, formatWords } from '#lib/i18n/format.ts';
 import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 import { lineWords, sinceKey } from '#lib/lines/lines.ts';
 import { AUDIT_AREA_KEY } from '#lib/people/labels.ts';
 import { auditArea } from '#lib/people/people.ts';
 
+/** The detail of the site_emergency_line item by the line's state (P156a) */
+const SITE_LINE_DETAIL = {
+	none: 'home.att_site_line_detail_none',
+	off: 'home.att_site_line_detail_off',
+	down: 'home.att_site_line_detail_down'
+} as const;
 export interface AttentionCopy {
 	title: string;
 	detail: string;
@@ -291,11 +297,29 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				}),
 				actionLabel: t('home.att_emergency_action')
 			};
+		case 'site_emergency_line':
+			return {
+				title: tn('home.att_site_line_title_one', 'home.att_site_line_title_other', item.count, {
+					site: d.site ?? ''
+				}),
+				detail: t(SITE_LINE_DETAIL[d.line_state as keyof typeof SITE_LINE_DETAIL] ?? SITE_LINE_DETAIL.none, {
+					department: d.department ?? '',
+					line: d.line ?? '',
+					numbers: formatWords((d.numbers ?? '').split(', ').filter(Boolean))
+				}),
+				actionLabel: t('home.att_emergency_action')
+			};
 		case 'rtp_blocked_port':
 			return {
 				title: t('home.att_rtp_blocked_title'),
 				detail: t('home.att_rtp_blocked_detail', { start: d.start ?? '', end: d.end ?? '' }),
 				actionLabel: t('home.att_rtp_blocked_action')
+			};
+		case 'music_unreadable':
+			return {
+				title: t('home.att_music_title'),
+				detail: t('home.att_music_detail', { path: d.path ?? '' }),
+				actionLabel: t('home.att_music_action')
 			};
 		case 'rtp_too_small':
 			return {

@@ -29,6 +29,7 @@
 			<array>
 				<string>neopbx</string>
 				<string>org.neopbx.app</string>
+				<string>neopbx-fax</string>
 			</array>
 		</dict>
 		<dict>

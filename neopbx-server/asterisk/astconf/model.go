@@ -55,6 +55,9 @@ const (
 	// FailsafeLinesContext reads an emergency number after the outside
 	// line of an outbound rule (Emergency.OutsideLines).
 	FailsafeLinesContext = "neopbx-failsafe-lines"
+	// FailsafeOtherContext reads on past a form of another country than
+	// the device's (P156a), with more than one country in use.
+	FailsafeOtherContext = "neopbx-failsafe-other"
 	// FailsafeEmergencyContext sends emergency calls to the emergency trunk.
 	FailsafeEmergencyContext = "neopbx-failsafe-emergency"
 	// FailsafeInboundContext rings the fallback destination for inbound
@@ -70,6 +73,9 @@ const (
 	// each one is a documented setting.
 	EmergencyTrunkVar    = "NPBX_EMERGENCY_TRUNK_"
 	EmergencyCallerIDVar = "NPBX_EMERGENCY_CALLERID_"
+	// EmergencyCountryVar is the channel variable of a device's
+	// Device.EmergencyCountry.
+	EmergencyCountryVar = "NPBX_EMERGENCY_COUNTRY"
 	// MaxEmergencyHops is how many trunks an emergency route may name.
 	MaxEmergencyHops = 16
 	// MailboxContext is the context part of every mailbox name
@@ -411,6 +417,12 @@ type Device struct {
 	// failsafe: its department's emergency trunk first, or its own
 	// emergency caller ID on every trunk. Empty means Emergency.Route.
 	EmergencyRoute []EmergencyHop
+	// EmergencyCountry is the country whose emergency numbers the
+	// failsafe reads first for the device (P156a), when the server has
+	// more than one country in use: a reading in another country counts
+	// only when none in this one fits. Empty, or a country the failsafe
+	// does not know, reads every country alike.
+	EmergencyCountry string
 	// Mailbox is the mailbox whose message lamp the device shows,
 	// "<extension>@neopbx". Empty means none.
 	Mailbox string

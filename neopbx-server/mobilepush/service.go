@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -96,11 +97,38 @@ type Registration struct {
 	AppVersion       string            `json:"app_version"`
 	AppID            string            `json:"app_id"`
 	DeviceCredential string            `json:"device_credential"`
+	// AlertsOff names the alert wakes the app's notification settings
+	// turned off: "message", "voicemail", "fax". The server sends no wake
+	// for them to this device. Left out, every alert is on.
+	AlertsOff []protocol.Kind `json:"alerts_off,omitempty"`
+}
+
+// alertColumns are the columns of mobile_push_devices that say whether a
+// device takes an alert wake of a kind.
+var alertColumns = map[protocol.Kind]string{
+	protocol.Message:   "alert_message",
+	protocol.Voicemail: "alert_voicemail",
+	protocol.Fax:       "alert_fax",
+}
+
+func (r Registration) alertOn(kind protocol.Kind) int {
+	if slices.Contains(r.AlertsOff, kind) {
+		return 0
+	}
+	return 1
 }
 
 func (r Registration) valid() bool {
 	if !protocol.ValidToken(r.Platform, r.Token) || !appIDPattern.MatchString(r.AppID) || !versionPattern.MatchString(r.AppVersion) || !validCredential(r.DeviceCredential) {
 		return false
+	}
+	if len(r.AlertsOff) > len(alertColumns) {
+		return false
+	}
+	for i, kind := range r.AlertsOff {
+		if _, ok := alertColumns[kind]; !ok || slices.Contains(r.AlertsOff[:i], kind) {
+			return false
+		}
 	}
 	if r.Platform == protocol.IOSVoIP {
 		return r.Kind == "voip"
@@ -187,6 +215,9 @@ func (s *Service) Register(ctx context.Context, calls *calling.Store, account in
 		return err
 	}
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
+		if err := lockToken(ctx, tx, in.Platform, tokenHash); err != nil {
+			return err
+		}
 		if err := verifyDevice(ctx, tx, calls, account, owner, device, sipPassword, s.now()); err != nil {
 			return err
 		}
@@ -195,22 +226,29 @@ func (s *Service) Register(ctx context.Context, calls *calling.Store, account in
 			if _, err := tx.Exec(ctx, `DELETE FROM mobile_push_devices WHERE device_id = ? AND (app_session_id IS NULL OR app_session_id <> ?)`, device, owner.AppSessionID); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(ctx, `INSERT INTO mobile_push_devices (device_id, session_id, app_session_id, credential_hash) VALUES (?, NULL, ?, ?)
-				ON CONFLICT (device_id) DO UPDATE SET session_id = NULL, app_session_id = excluded.app_session_id, credential_hash = excluded.credential_hash`,
-				device, owner.AppSessionID, digest(in.DeviceCredential)); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO mobile_push_devices (device_id, session_id, app_session_id, credential_hash, alert_message, alert_voicemail, alert_fax) VALUES (?, NULL, ?, ?, ?, ?, ?)
+				ON CONFLICT (device_id) DO UPDATE SET session_id = NULL, app_session_id = excluded.app_session_id, credential_hash = excluded.credential_hash,
+				alert_message = excluded.alert_message, alert_voicemail = excluded.alert_voicemail, alert_fax = excluded.alert_fax`,
+				device, owner.AppSessionID, digest(in.DeviceCredential), in.alertOn(protocol.Message), in.alertOn(protocol.Voicemail), in.alertOn(protocol.Fax)); err != nil {
 				return err
 			}
 		} else {
 			if _, err := tx.Exec(ctx, `DELETE FROM mobile_push_devices WHERE device_id = ? AND (session_id IS NULL OR session_id <> ?)`, device, owner.SessionID); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(ctx, `INSERT INTO mobile_push_devices (device_id, session_id, app_session_id, credential_hash) VALUES (?, ?, NULL, ?)
-				ON CONFLICT (device_id) DO UPDATE SET session_id = excluded.session_id, app_session_id = NULL, credential_hash = excluded.credential_hash`,
-				device, owner.SessionID, digest(in.DeviceCredential)); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO mobile_push_devices (device_id, session_id, app_session_id, credential_hash, alert_message, alert_voicemail, alert_fax) VALUES (?, ?, NULL, ?, ?, ?, ?)
+				ON CONFLICT (device_id) DO UPDATE SET session_id = excluded.session_id, app_session_id = NULL, credential_hash = excluded.credential_hash,
+				alert_message = excluded.alert_message, alert_voicemail = excluded.alert_voicemail, alert_fax = excluded.alert_fax`,
+				device, owner.SessionID, digest(in.DeviceCredential), in.alertOn(protocol.Message), in.alertOn(protocol.Voicemail), in.alertOn(protocol.Fax)); err != nil {
 				return err
 			}
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM mobile_push_tokens WHERE platform = ? AND token_hash = ? AND device_id <> ?`, in.Platform, tokenHash, device); err != nil {
+			return err
+		}
+		// The phone's account registration gives the token up: each wake
+		// reaches the phone once (installs.go)
+		if _, err := tx.Exec(ctx, `DELETE FROM mobile_push_install_tokens WHERE platform = ? AND token_hash = ?`, in.Platform, tokenHash); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO mobile_push_tokens (device_id, platform, kind, app_version, app_id, sealed_token, token_hash)
@@ -402,7 +440,10 @@ func (s *Service) Pending(ctx context.Context, device int64, credential, handle 
 }
 
 type token struct {
-	device     int64
+	device int64
+	// install is set instead of device for an account registration
+	// (installs.go).
+	install    int64
 	session    sql.NullInt64
 	appSession sql.NullString
 	platform   protocol.Platform
@@ -417,6 +458,10 @@ func (s *Service) tokens(ctx context.Context, column string, ids []any, kind pro
 	cond := ` t.platform IN ('ios_alert', 'android')`
 	if kind == protocol.IncomingCall {
 		cond = ` t.platform IN ('ios_voip', 'android')`
+	}
+	// A device whose app turned this alert off gets no wake and no item.
+	if column, ok := alertColumns[kind]; ok {
+		cond += ` AND p.` + column + ` = 1`
 	}
 	now := store.TimeValue(s.now())
 	query := `SELECT p.device_id, p.session_id, p.app_session_id, t.platform, t.sealed_token, t.token_hash` + deviceJoins + `JOIN mobile_push_tokens t ON t.device_id = p.device_id WHERE ` + deviceActive +
@@ -438,6 +483,13 @@ func (s *Service) tokens(ctx context.Context, column string, ids []any, kind pro
 }
 
 func (s *Service) discardToken(ctx context.Context, t token) error {
+	if t.install != 0 {
+		if _, err := s.db.Exec(ctx, `DELETE FROM mobile_push_install_tokens WHERE install_id = ? AND platform = ? AND token_hash = ? AND sealed_token = ?`,
+			t.install, t.platform, t.hash, t.sealed); err != nil {
+			return fmt.Errorf("remove expired push registration: %w", err)
+		}
+		return nil
+	}
 	if _, err := s.db.Exec(ctx, `DELETE FROM mobile_push_tokens WHERE device_id = ? AND platform = ? AND token_hash = ? AND sealed_token = ?`, t.device, t.platform, t.hash, t.sealed); err != nil {
 		return fmt.Errorf("remove expired push registration: %w", err)
 	}

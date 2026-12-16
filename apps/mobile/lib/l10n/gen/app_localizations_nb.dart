@@ -1590,6 +1590,12 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundOff => 'Utskrifter venter i utskriftskøen til du åpner NeoPBX.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'Åpne NeoPBX når noe skrives ut';
+
+  @override
   String get desktopFaxNotSaved => 'Skriverinnstillingene kunne ikke lagres. Sett opp skriveren på nytt.';
 
   @override
@@ -1655,7 +1661,21 @@ class AppLocalizationsNb extends AppLocalizations {
   String get desktopFaxSetup => 'Sett opp skriveren';
 
   @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Start NeoPBX på nytt uten administratorrettigheter for å skrive ut i bakgrunnen.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name er klar.';
+  }
+
+  @override
   String get desktopFaxStateBusy => 'Setter opp skriveren';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'Faksskriveren er i bruk på $host.';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -1672,6 +1692,10 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Administratoren har slått av faksskriveren.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Et annet program bruker faksskriverens port. Sett opp skriveren for å flytte den til en ledig port.';
 
   @override
   String get desktopFaxStateProfileMismatch =>
@@ -1706,6 +1730,18 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get desktopKeepInTray => 'Fortsett å kjøre i systemstatusfeltet når du lukker vinduet';
+
+  @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Skift';
+
+  @override
+  String get desktopKeySpace => 'Mellomrom';
 
   @override
   String get desktopLinkEmergency => 'Dette er et nødnummer. Sjekk det før du ringer.';

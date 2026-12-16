@@ -105,8 +105,22 @@ Asterisk starts, it waits until Asterisk is fully booted, checks the route table
 container when the test ends. `Sandbox.NewIP` hands out an address for `AsteriskSpec.IP` when the
 configuration has to name the container's address before it starts, as NeoPBX's ARI does: astconf
 takes only a loopback or, with `AllowPrivateAddress`, a private address for Asterisk's HTTP
-server. A failed test prints the container's warnings and errors first, then
-its console output and the log files the spec names. Asterisk runs with `TZ=UTC`.
+server. A failed test prints the container's state first (running, or the exit code and the
+signal it died of, out of memory or not, and when), then its warnings and errors, its console
+output and the log files the spec names, read from the stopped container too. Asterisk runs with
+`TZ=UTC` and `-g`, so a crash can leave a core in the container.
+
+Cores and backtraces are taken by hand on a private machine, never in CI: a backtrace of a fault
+in Asterisk can say more than should be public before Asterisk's maintainers have it. On a machine
+whose kernel `core_pattern` is a bare `core` (the core lands in `/var/lib/asterisk`) or an absolute
+path under `/tmp`, the report saves the core to `NEOPBX_CALLS_CORES` (default `neopbx-calls-cores`
+in the temporary folder; the test container writes it to the host). With
+`NEOPBX_CALLS_CORE_ON_FAILURE=1` a failed test's report first sends SIGABRT to an Asterisk that
+still runs, so a hang leaves a core too. `.github/test-stack/backtrace.sh IMAGE DIR` then prints
+every thread's backtrace with gdb in a Debian container that reads the image's exported files as
+its sysroot. The image keeps its symbol tables, so the frames name Asterisk's functions, without
+line numbers. A pattern that pipes to a program, as on GitHub's runners, keeps the core out of the
+container, and the report says so.
 
 ## The harness
 
@@ -303,7 +317,7 @@ result. The dialplan writes them as `SIMREC` lines to `carrier.log`, and `Record
 | `calls/faxcalls/fax_printed_test.go` | two documents printed to the desktop app's fax printer and joined into one fax, sent from NeoPBX to the simulator over T.38 and as audio and compared page by page with the printer's pages ([desktop-fax.md](desktop-fax.md)) |
 | `calls/parkconf_test.go` | a phone parks a call by transfer and another takes it by dialling the slot, a parked call comes back to the parker's phone, three phones in a conference room hear each other and a muted person goes quiet, a room's PIN, a shared desk phone that logs in by code and PIN and then rings for the extension ([parking.md](parking.md), [conferences.md](conferences.md), [hot-desking.md](hot-desking.md)) |
 | `calls/failsafe_test.go` | with the engine stopped: an emergency call reaches the emergency trunk with the device's or the server's caller ID and audio both ways, other numbers are refused, inbound calls through either trunk ring the fallback with audio |
-| `calls/emergency_forms_test.go` | every form of 110 and 112 (`+49112`, `0049112`, `+49 (0) 112`, `#31#112`, ...) reaches the emergency sink as the bare number from a device that may not call outside, with the engine and through the failsafe; also with tones, URI parameters or a send key after it (`112,1`, `112;phone-context=+49`, `112#`); numbers that only look like one (`1120`, `+491120`, `+43112`, `49112`, `112a`) do not ([calling.md](calling.md)) |
+| `calls/emergency_forms_test.go` | every form of 110 and 112 (`+49112`, `0049112`, `+49 (0) 112`, `#31#112`, ...) reaches the emergency sink as the bare number from a device that may not call outside, with the engine and through the failsafe; also with tones, URI parameters, a pause, a wait or `ext`, or a send key after it, also a run of them (`112,1`, `112;phone-context=+49`, `112p4`, `112ext5`, `112#`, `112##`, `#31#112##`, `9112##`), and after any number of codes that hide or show the number (`#31#*31#112`, `#31#*31#9112`, `9#31#*31#112`); numbers that only look like one (`1120`, `+491120`, `+43112`, `49112`, `112a`, `11##2`, `11p2`, `11ext2`, `112e5`) do not ([calling.md](calling.md)) |
 | `calls/store_failsafe_test.go` | with the engine stopped and the configuration calling.Part writes from a store: an emergency call through a department's own trunk on a server without one (in the 0112 form), the next trunk after a 503, and the server's trunk once it has one |
 | `calls/bridge_test.go` | two NeoPBX servers, each with its own Asterisk and engine, joined by a bridge (one accepts, the other registers with what the pairing code carries): calls both ways by prefix with audio both ways and the caller's number with the prefix, a number the other side does not have ([bridges.md](bridges.md)) |
 | `calls/dialled_test.go` | `*31#` before a number shows the caller's number at the simulator, URI parameters after it are dropped, and the tones after it (`,,5`) reach the outside phone once it answered ([calling.md](calling.md)) |

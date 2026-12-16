@@ -163,6 +163,14 @@ func TestGermanEmergencyNumbers(t *testing.T) {
 		"112,1": "112", "112,,5": "112", "112:1": "112", "112x5": "112", "112X": "112", "#31#112x": "112",
 		"112;phone-context=+49": "112", "+49 112;user=phone": "112", "112#": "112", "112 #": "112",
 		"#31#112#": "112", "*31#110#,1": "110",
+		// A run of # is the send key too: an app, a softphone or a phone
+		// that does not send on # passes every # on (P157b).
+		"112##": "112", "112###": "112", "#31#112##": "112", "0112##": "112", "112 # #": "112", "112##,1": "112",
+		"112" + strings.Repeat("#", 20): "112", "#31#0112" + strings.Repeat("#", 20): "112",
+		// A pause, a wait or "ext" ends the number too, and any number of
+		// codes that hide or show it may come before it (P158).
+		"112p4": "112", "112P4": "112", "112w4": "112", "112 ext 5": "112", "112EXT5": "112", "112p": "112",
+		"#31##31#112": "112", "#31#*31#112": "112", "*31##31#*31#110#": "110", "#31# #31# +49 112": "112",
 	} {
 		if got, ok := p.Emergency(in); !ok || got != want {
 			t.Errorf("Emergency(%q) = %q, %v; want %q", in, got, ok, want)
@@ -176,7 +184,7 @@ func TestGermanEmergencyNumbers(t *testing.T) {
 		// E.164 without its plus: a local number with an area code.
 		"49112", "490112", "49110", "490110",
 		"491123", "4912", "4900112", "+4900112", "0+49112", "049112", "0490112",
-		"11x2", "11,2", "1;12", ",112", "x112", "112##", "11#2", "112a", "112a,1", "#31##31#112", "#31#*31#112",
+		"11x2", "11,2", "1;12", ",112", "x112", "11#2", "11##2", "##112", "112a", "112a,1", "11p2", "1125", "112e", "112 e5",
 		"\uff11\uff11\uff12", "112\u2009",
 	} {
 		if got, ok := p.Emergency(in); ok {
@@ -338,10 +346,21 @@ func TestSplitDialled(t *testing.T) {
 		{"03023125000;phone-context=+49", "03023125000", "", true},
 		{"03023125000,5;user=phone", "03023125000", ",5", true},
 		{"03023125000,", "03023125000", "", true},
-		{"03023125000,5p", "03023125000", "", false},
+		{"03023125000,5p", "03023125000", ",5,", true},
+		{"030 23125000p5", "030 23125000", ",5", true},
+		{"03023125000w5", "03023125000", ",5", true},
+		{"03023125000 ext 5", "03023125000 ", ",5", true},
+		{"03023125000Ext.5", "03023125000", ",5", true},
+		{"03023125000,5q", "03023125000", "", false},
 		{"03023125000#", "03023125000", "", true},
 		{"030 23125000 # ", "030 23125000", "", true},
-		{"03023125000##", "03023125000##", "", true},
+		{"03023125000##", "03023125000", "", true},
+		{"112###", "112", "", true},
+		{"030 23125000 # # ", "030 23125000", "", true},
+		{"*30##", "*30", "", true},
+		{"*##", "*##", "", true},
+		{"112" + strings.Repeat("#", 20), "112", "", true},
+		{"03023125000" + strings.Repeat("#", 20) + ",5", "03023125000", ",5", true},
 		{"*30#", "*30", "", true},
 		{"#31#", "#31", "", true},
 		{"*#", "*#", "", true},
@@ -358,7 +377,7 @@ func TestSplitDialled(t *testing.T) {
 // whole dialled string, in every country and with every ending, so the
 // engine reads it as the failsafe does.
 func TestSplitDialledKeepsTheEmergencyReading(t *testing.T) {
-	endings := []string{"", "#", " #", "##", ",1", ",,5#", ":1", "x", "X2", ";user=phone", "#;user=phone", ",1;x", "a", ",a", ",p"}
+	endings := []string{"", "#", " #", "##", "###", strings.Repeat("#", 20), " # #", "##,1", ",1", ",,5#", ":1", "x", "X2", ";user=phone", "#;user=phone", ",1;x", "a", ",a", ",p"}
 	for _, country := range Countries() {
 		p, err := Get(country)
 		if err != nil {

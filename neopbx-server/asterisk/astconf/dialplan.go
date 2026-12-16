@@ -34,9 +34,12 @@ const failsafeVar = "NPBX_FAILSAFE_EXTEN"
 const (
 	lineRestVar = "NPBX_LINE_REST"
 	lineNextVar = "NPBX_LINE_NEXT"
-	// lineCodeVar is set once a code that hides or shows the number was
-	// taken off: the failsafe takes one, as the engine does.
-	lineCodeVar = "NPBX_LINE_CODE"
+	// passVar is the failsafe's pass with more than one country in use
+	// (P156a): "own" reads the device's own country first, "all" every
+	// country; origVar keeps the clean dialled string for the pass over
+	// every country.
+	passVar = "NPBX_EMERGENCY_PASS"
+	origVar = "NPBX_EMERGENCY_DIALLED"
 )
 
 // linesPattern matches the clean strings the outside lines read: digits,
@@ -191,53 +194,186 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 		"Failsafe for calls from devices: emergency numbers go out through the",
 		"emergency route, everything else is refused with cause 34 (no circuit).",
 	)
+	// With more than one country in use (P156a) a form that only some of
+	// them have is taken on the first pass only from a device of one of
+	// those (EmergencyCountryVar); from a device of another country it is
+	// no form yet and goes to FailsafeOtherContext, which reads on. A
+	// device without the variable, or with a country the failsafe does
+	// not know, matches no condition and reads every country.
+	multi := emergency && len(e.Countries) > 1
+	others := map[string][]string{}
+	if multi {
+		others = formOthers(e)
+	}
+	form := func(f, target string) {
+		not := others[f]
+		if len(not) == 0 {
+			w.dialplan(fmt.Sprintf("exten => %s,1,Goto(%s,%s,1)", f, FailsafeEmergencyContext, target))
+			return
+		}
+		conds := make([]string, len(not))
+		for i, c := range not {
+			conds[i] = fmt.Sprintf(`"${%s}" = "%s"`, EmergencyCountryVar, c)
+		}
+		w.dialplan(fmt.Sprintf(`exten => %s,1,GotoIf($["${%s}" != "all" & (%s)]?other)`, f, passVar, strings.Join(conds, " | ")))
+		w.dialplan(fmt.Sprintf(" same => n,Goto(%s,%s,1)", FailsafeEmergencyContext, target))
+		w.dialplan(fmt.Sprintf(" same => n(other),Goto(%s,${EXTEN},1)", FailsafeOtherContext))
+	}
 	if emergency {
 		for _, n := range numbers {
-			w.dialplan(fmt.Sprintf("exten => %s,1,Goto(%s,${EXTEN},1)", n, FailsafeEmergencyContext))
+			// The number itself, never ${EXTEN}: Asterisk skips a hyphen
+			// while it matches ("11-2" is this extension), and EXTEN keeps
+			// it (P158a)
+			form(n, n)
 		}
 		// The other forms people dial (an outside-line 0 before 112) go
 		// out as the number itself.
 		aliases := emergencyAliases(e)
 		for _, a := range sortedAliases(aliases, numbers) {
-			w.dialplan(fmt.Sprintf("exten => %s,1,Goto(%s,%s,1)", a, FailsafeEmergencyContext, aliases[a]))
+			form(a, aliases[a])
 		}
 	}
 	// A number written with spaces, brackets or dots ("+49 (0) 112"),
 	// with tones after it ("112,1") or a phone's send key ("112#") matches
 	// nothing above: it is tried once more as the engine reads it
 	// (numbering.EmergencyKey). The number ends at the first x, which
-	// stands for a comma, colon or x; Asterisk has dropped URI parameters
+	// stands for a comma, colon, x, p, w or "ext"; Asterisk has dropped URI parameters
 	// after a semicolon (ignore_uri_user_options). What is left must be
 	// digits and separators, or the call is refused, as the engine refuses
-	// it ("11a2"). The separators are dropped, then a # after the last
-	// digit. SHIFT returns the part before the first x (and leaves the
+	// it ("11a2"). The separators are dropped, then the # after the last
+	// digit, also a run of them. SHIFT returns the part before the first x (and leaves the
 	// rest in the variable it reads, which Set then overwrites). The
 	// lengths are compared, so the dialled string never goes into an
 	// expression; the REGEX only reads digits, *, # and +.
 	digits := filterChars(numbering.EmergencyDigits)
 	w.dialplan(fmt.Sprintf("exten => %s,1,Set(%s=%s)", anyNumber, failsafeVar, safeExten))
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${%s})", dialledVar, failsafeVar))
+	// A p or w (a phone's pause and wait) and the word "ext" end the
+	// number too (P158): in small letters, "ext" and both become an x.
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${TOLOWER(${%s})})", dialledVar, dialledVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${STRREPLACE(%s,ext,x)})", dialledVar, dialledVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${REPLACE(%s,pw,x)})", dialledVar, dialledVar))
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${SHIFT(%s,x)})", dialledVar, dialledVar))
 	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${FILTER(%s,${%s})})} != ${LEN(${%s})}]?refuse)",
 		digits+filterChars(numbering.EmergencySeparators), dialledVar, dialledVar))
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${FILTER(%s,${%s})})", dialledVar, digits, dialledVar))
-	w.dialplan(fmt.Sprintf(` same => n,Set(%s=${%s:0:$[${LEN(${%s})} - ${REGEX("[0-9]#$" ${%s})}]})`, dialledVar, dialledVar, dialledVar, dialledVar))
+	// One # after the last digit per pass, until none is left: a run of
+	// them is the send key too ("112##"), as the engine reads it.
+	w.dialplan(fmt.Sprintf(` same => n(send),Set(%s=${%s:0:$[${LEN(${%s})} - ${REGEX("[0-9]#+$" ${%s})}]})`, dialledVar, dialledVar, dialledVar, dialledVar))
+	w.dialplan(fmt.Sprintf(` same => n,GotoIf($[${REGEX("[0-9]#+$" ${%s})}]?send)`, dialledVar))
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${%s})} = 0]?refuse)", dialledVar))
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${%s})} != ${LEN(${%s})}]?%s,${%s},1)", dialledVar, failsafeVar, FailsafeDeviceContext, dialledVar))
+	// Any number of codes that hide or show the number may come before an
+	// emergency number (P158): one is taken off and the rest read again.
+	// With outside lines the lines are read first (P158a) and only inside
+	// a line's rest are codes taken off here; the lines' last step takes
+	// them off the whole string.
+	codeSteps := func() {
+		for _, c := range presentationCodes(e.Countries) {
+			w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s:0:%d}" = "%s" & ${LEN(${%s})} > %d]?%s,${%s:%d},1)`,
+				dialledVar, len(c), c, dialledVar, len(c), FailsafeDeviceContext, dialledVar, len(c)))
+		}
+	}
 	if !lines {
-		w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${%s})} = 0 | ${LEN(${%s})} = ${LEN(${%s})}]?refuse)", dialledVar, dialledVar, failsafeVar))
-		w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${%s},1)", FailsafeDeviceContext, dialledVar))
+		codeSteps()
 		w.dialplan(" same => n(refuse),Hangup(34)")
+		if multi {
+			renderOtherCountries(w, false)
+		}
 		return
 	}
 	// With outside lines (P152, P153a) a clean string that is no form
 	// goes on to them: from the first line, or from the one after the line
 	// whose rest was no form either.
-	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${%s})} = 0]?refuse)", dialledVar))
-	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${%s})} != ${LEN(${%s})}]?%s,${%s},1)", dialledVar, failsafeVar, FailsafeDeviceContext, dialledVar))
-	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s}" != ""]?%s,${%s},${%s})`, lineNextVar, FailsafeLinesContext, lineRestVar, lineNextVar))
-	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${EXTEN})", lineRestVar))
+	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s}" = ""]?lines)`, lineNextVar))
+	codeSteps()
+	w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${%s},${%s})", FailsafeLinesContext, lineRestVar, lineNextVar))
+	w.dialplan(" same => n(lines),NoOp(the outside lines)")
+	if multi {
+		// The first pass reads the device's own country (P156a); the
+		// string is kept for the pass over every country.
+		w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s}" != ""]?start)`, origVar))
+		w.dialplan(fmt.Sprintf(" same => n,Set(%s=${EXTEN})", origVar))
+		w.dialplan(fmt.Sprintf(" same => n,Set(%s=own)", passVar))
+		w.dialplan(fmt.Sprintf(" same => n(start),Set(%s=${EXTEN})", lineRestVar))
+	} else {
+		w.dialplan(fmt.Sprintf(" same => n,Set(%s=${EXTEN})", lineRestVar))
+	}
 	w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${EXTEN},1)", FailsafeLinesContext))
 	w.dialplan(" same => n(refuse),Hangup(34)")
-	renderOutsideLines(w, e)
+	renderOutsideLines(w, e, multi)
+	if multi {
+		renderOtherCountries(w, true)
+	}
+}
+
+// renderOtherCountries writes FailsafeOtherContext (P156a): a form of
+// another country than the device's is no form on the first pass, so the
+// string reads on through the outside lines; once they are all read the
+// string is read again from the start, now over every country.
+func renderOtherCountries(w *confWriter, lines bool) {
+	w.section(FailsafeOtherContext,
+		"Failsafe: a form of another country than the device's on the first pass.",
+		"It reads on as no form; the pass over every country follows.",
+	)
+	w.dialplan(fmt.Sprintf(`exten => %s,1,GotoIf($["${%s}" != ""]?go)`, linesPattern, origVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${EXTEN})", origVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=own)", passVar))
+	if lines {
+		w.dialplan(fmt.Sprintf(` same => n(go),GotoIf($["${%s}" != ""]?%s,${%s},${%s})`, lineNextVar, FailsafeLinesContext, lineRestVar, lineNextVar))
+		w.dialplan(fmt.Sprintf(" same => n,Set(%s=${EXTEN})", lineRestVar))
+		w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${EXTEN},1)", FailsafeLinesContext))
+	} else {
+		w.dialplan(fmt.Sprintf(" same => n(go),Goto(%s,s,1)", FailsafeOtherContext))
+	}
+	w.dialplan(fmt.Sprintf("exten => s,1,Set(%s=all)", passVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=)", lineNextVar))
+	w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${%s},1)", FailsafeDeviceContext, origVar))
+}
+
+// formOthers maps each form of an emergency number that only some of the
+// countries in use have to the countries that do not have it (P156a). A
+// form of every country, and the config's own numbers and aliases, are
+// left out.
+func formOthers(e Emergency) map[string][]string {
+	has := map[string]map[string]bool{}
+	for _, c := range e.Countries {
+		p := emergencyPlan(c)
+		if p == nil {
+			continue
+		}
+		mark := func(f string) {
+			if has[f] == nil {
+				has[f] = map[string]bool{}
+			}
+			has[f][c] = true
+		}
+		for _, n := range p.EmergencyPlan.Numbers {
+			mark(n)
+		}
+		for f := range p.EmergencyForms() {
+			mark(f)
+		}
+	}
+	extra := map[string]bool{}
+	for _, n := range e.Numbers {
+		extra[n] = true
+	}
+	for a := range e.Aliases {
+		extra[a] = true
+	}
+	out := map[string][]string{}
+	for f, in := range has {
+		if extra[f] {
+			continue
+		}
+		for _, c := range e.Countries {
+			if !in[c] {
+				out[f] = append(out[f], c)
+			}
+		}
+	}
+	return out
 }
 
 // renderOutsideLines writes the failsafe's outside lines (P152, P153a):
@@ -248,7 +384,7 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 // on with the next step. After the last line one code that hides or
 // shows the caller's number is taken off and the lines tried again. Its
 // size is the number of lines, never the forms.
-func renderOutsideLines(w *confWriter, e Emergency) {
+func renderOutsideLines(w *confWriter, e Emergency, multi bool) {
 	w.section(FailsafeLinesContext,
 		"Failsafe: an emergency number after the outside line of an outbound rule, of",
 		"any company, goes out as the number (the rest after the line is a form of the",
@@ -281,19 +417,25 @@ func renderOutsideLines(w *confWriter, e Emergency) {
 		w.dialplan(fmt.Sprintf(" same => n(s%d),Set(%s=%s)", i+1, lineNextVar, next))
 		w.dialplan(fmt.Sprintf(" same => n,GotoIf($[%s]?%s,%s,1)", s.cond, FailsafeDeviceContext, s.rest))
 	}
+	// No line took it: a code that hides or shows the number comes off
+	// and the rest is read again from the start, lines and all, any
+	// number of times (P158a).
+	w.dialplan(" same => n(codes),NoOp(no line took it)")
 	codes := presentationCodes(e.Countries)
-	// One code, as the engine reads it: after a code is taken off, the
-	// lines are read again and nothing more is taken off.
-	w.dialplan(" same => n(codes),NoOp(codes that hide or show the number)")
-	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s}" != ""]?none)`, lineCodeVar))
 	for i, c := range codes {
 		w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${EXTEN:0:%d}" = "%s" & ${LEN(${EXTEN})} > %d]?code%d)`, len(c), c, len(c), i+1))
 	}
-	w.dialplan(" same => n(none),Hangup(34)")
+	if multi {
+		// The first pass read the device's own country: read again over
+		// every country (P156a).
+		w.dialplan(fmt.Sprintf(` same => n(none),GotoIf($["${%s}" = "own"]?%s,s,1)`, passVar, FailsafeOtherContext))
+		w.dialplan(" same => n,Hangup(34)")
+	} else {
+		w.dialplan(" same => n(none),Hangup(34)")
+	}
 	for i, c := range codes {
-		w.dialplan(fmt.Sprintf(" same => n(code%d),Set(%s=1)", i+1, lineCodeVar))
-		w.dialplan(fmt.Sprintf(" same => n,Set(%s=${EXTEN:%d})", lineRestVar, len(c)))
-		w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${%s},s1)", FailsafeLinesContext, lineRestVar))
+		w.dialplan(fmt.Sprintf(" same => n(code%d),Set(%s=)", i+1, lineNextVar))
+		w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${EXTEN:%d},1)", FailsafeDeviceContext, len(c)))
 	}
 }
 

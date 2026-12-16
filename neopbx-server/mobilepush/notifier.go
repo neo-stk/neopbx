@@ -352,6 +352,18 @@ func (s *Service) alert(ctx context.Context, n notification) error {
 		}
 		s.deliver(t, n.kind, handle)
 	}
+	// Phones registered for the account's notices without a calling device
+	installs, err := s.installTokens(ctx, ids, n.kind)
+	if err != nil {
+		return err
+	}
+	for _, t := range installs {
+		handle := protocol.Handle()
+		if err := s.addInstallItem(ctx, t, handle, n.kind, n.id, n.at); err != nil {
+			return err
+		}
+		s.deliver(t, n.kind, handle)
+	}
 	return nil
 }
 
@@ -379,7 +391,7 @@ func (s *Service) addItem(ctx context.Context, t token, handle string, kind prot
 
 func (s *Service) deliver(t token, kind protocol.Kind, handle string) {
 	select {
-	case s.deliveries[t.device%int64(len(s.deliveries))] <- delivery{token: t, kind: kind, handle: handle, queued: s.now()}:
+	case s.deliveries[(t.device+t.install)%int64(len(s.deliveries))] <- delivery{token: t, kind: kind, handle: handle, queued: s.now()}:
 	default:
 		s.drop()
 	}
@@ -407,13 +419,25 @@ func (s *Service) sendOnce(ctx context.Context, d delivery, callState string) pr
 	}
 	var valid int
 	now := store.TimeValue(s.now())
-	err = s.db.QueryRow(ctx, `SELECT COUNT(*)`+deviceJoins+`JOIN mobile_push_tokens t ON t.device_id = p.device_id
+	if d.token.install != 0 {
+		ok, err := s.installTokenValid(ctx, d)
+		if err != nil {
+			s.failed("check mobile push token", err)
+			return protocol.Unavailable
+		}
+		if !ok {
+			return protocol.Invalid
+		}
+		valid = 1
+	} else {
+		err = s.db.QueryRow(ctx, `SELECT COUNT(*)`+deviceJoins+`JOIN mobile_push_tokens t ON t.device_id = p.device_id
 		JOIN mobile_push_pending i ON i.device_id = p.device_id AND ((p.session_id IS NOT NULL AND i.session_id = p.session_id) OR (p.app_session_id IS NOT NULL AND i.app_session_id = p.app_session_id))
         WHERE `+deviceActive+` AND i.handle = ? AND (? <> 'incoming_call' OR i.state = ?) AND t.device_id = ? AND t.platform = ? AND t.sealed_token = ?`,
-		now, now, d.handle, d.kind, callState, d.token.device, d.token.platform, d.token.sealed).Scan(&valid)
-	if err != nil {
-		s.failed("check mobile push token", err)
-		return protocol.Unavailable
+			now, now, d.handle, d.kind, callState, d.token.device, d.token.platform, d.token.sealed).Scan(&valid)
+		if err != nil {
+			s.failed("check mobile push token", err)
+			return protocol.Unavailable
+		}
 	}
 	if valid == 0 {
 		return protocol.Invalid

@@ -535,6 +535,11 @@ test.describe('the sender', () => {
 		await open(page, '/phone/fax', 'Fax');
 		await page.getByRole('button', { name: 'Send fax' }).click();
 		const sender = dialog(page, 'New fax');
+		// Before any pages the dialog is the fields' width, with no empty preview, and the file picker is
+		// one control, not the button and its input (#1565)
+		await expect(sender.getByRole('region', { name: 'Pages as the recipient gets them' })).toHaveCount(0);
+		expect((await sender.boundingBox())!.width).toBeLessThan(480);
+		await expect(sender.getByRole('button', { name: 'Add a PDF or pictures' })).toHaveCount(1);
 		// From only when the person may send from more than one box; their own box comes first
 		const sendable = (
 			(await (await page.request.get('/api/fax/boxes?sendable=true&limit=100')).json()) as {
@@ -551,6 +556,17 @@ test.describe('the sender', () => {
 		]);
 		await expect(sender.getByRole('img', { name: /^Page \d of 2$/ })).toHaveCount(2);
 		await expect(sender.getByRole('button', { name: 'Send 2 pages' })).toBeEnabled();
+		// With pages the preview takes its column
+		await expect(sender.getByRole('region', { name: 'Pages as the recipient gets them' })).toBeVisible();
+		await expect.poll(async () => (await sender.boundingBox())!.width).toBeGreaterThan(800);
+		// It widens in the window's middle, with Send in view, not from where the narrow dialog began
+		await expect
+			.poll(async () => {
+				const box = (await sender.boundingBox())!;
+				return Math.round(box.x + box.width / 2);
+			})
+			.toBe(720);
+		await expect(sender.getByRole('button', { name: 'Send 2 pages' })).toBeInViewport({ ratio: 1 });
 		await sender.getByRole('button', { name: 'Move second.png up' }).click();
 		await expect(sender.getByRole('listitem').filter({ hasText: '.png' }).first()).toContainText(
 			'second.png'

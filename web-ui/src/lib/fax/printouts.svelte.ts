@@ -37,6 +37,8 @@ export class FaxPrintouts {
 	/** A printout for a sender that is open already: it joins that fax */
 	pending = $state.raw<File[]>([]);
 	private bridge: FaxPrintoutsBridge | null = null;
+	/** Which printout each file the sender got stands for */
+	private readonly printoutOf = new WeakMap<File, string>();
 
 	/**
 	 * @param open opens the sender with these files, on whatever tab the
@@ -73,7 +75,7 @@ export class FaxPrintouts {
 			// The layout listens again while its sender still has these pages
 		} else if (e.open) {
 			this.held = [e.open.id];
-			this.open([printoutFile(e.open)]);
+			this.open([this.fileOf(e.open)]);
 		} else if (!this.held.length && e.waiting > 0 && before === 0) {
 			this.offered(e.waiting, e.since);
 		}
@@ -89,7 +91,13 @@ export class FaxPrintouts {
 		this.held = [...this.held, p.id];
 		this.waiting = Math.max(0, this.waiting - 1);
 		if (!this.waiting) this.since = '';
-		return printoutFile(p);
+		return this.fileOf(p);
+	}
+
+	private fileOf(p: FaxPrintout): File {
+		const f = printoutFile(p);
+		this.printoutOf.set(f, p.id);
+		return f;
 	}
 
 	/** Opens the sender with the oldest waiting printout */
@@ -109,13 +117,17 @@ export class FaxPrintouts {
 	}
 
 	/**
-	 * The sender sent the printouts (with the fax's id): the app lets them go.
-	 * Closed without Send: they wait again, offered on the Fax tab.
+	 * The sender sent the fax with [files] (and the fax's id): the app lets go
+	 * of the printouts still in it. One the person took out of the fax did not
+	 * go out and waits again, as all do after Close without Send.
 	 */
-	done(sent: boolean, faxId = ''): void {
+	done(sent: boolean, faxId = '', files: readonly File[] = []): void {
 		const ids = this.held;
 		if (!ids.length) return;
 		this.held = [];
-		this.bridge?.faxPrintoutDone?.(ids, sent && faxId ? { sent, faxId } : { sent });
+		const inFax = files.map((f) => this.printoutOf.get(f));
+		const gone = sent ? ids.filter((id) => inFax.includes(id)) : [];
+		if (gone.length) this.bridge?.faxPrintoutDone?.(gone, faxId ? { sent, faxId } : { sent });
+		else this.bridge?.faxPrintoutDone?.(ids, { sent: false });
 	}
 }

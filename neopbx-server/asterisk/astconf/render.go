@@ -469,6 +469,9 @@ func renderDevices(cfg Config) *confWriter {
 			w.set("mailboxes", d.Mailbox)
 			w.setBool("mwi_subscribe_replaces_unsolicited", true)
 		}
+		if d.EmergencyCountry != "" {
+			w.set("set_var", fmt.Sprintf("%s=%s", EmergencyCountryVar, d.EmergencyCountry))
+		}
 		for i, hop := range d.EmergencyRoute {
 			w.set("set_var", fmt.Sprintf("%s%d=%s", EmergencyTrunkVar, i+1, TrunkEndpoint(hop.TrunkID)))
 			if hop.CallerID != "" {

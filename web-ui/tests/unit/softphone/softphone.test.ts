@@ -362,6 +362,23 @@ describe('calls', () => {
 		expect(r.media.opened[0]!.stream.tracks[0]!.enabled).toBe(false);
 	});
 
+	// The SIP library turns the track on again when a hold ends or a call
+	// renegotiates, unless it knows the call is muted: every call, new or
+	// running, is told.
+	test('every call is told the mute, so a resume keeps it muted', async () => {
+		await registered();
+		await phone.call('202');
+		const first = r.ua().sessions[0]!;
+		expect(first.mutes).toEqual([false]);
+		phone.setMuted(true);
+		expect(first.mutes).toEqual([false, true]);
+		await phone.call('203');
+		expect(r.ua().sessions[1]!.mutes).toEqual([true]);
+		phone.setMuted(false);
+		expect(first.mutes.at(-1)).toBe(false);
+		expect(r.ua().sessions[1]!.mutes.at(-1)).toBe(false);
+	});
+
 	test('keys go out as RFC 4733 events, only while talking and only real keys', async () => {
 		await registered();
 		const id = await phone.call('202');
@@ -423,10 +440,148 @@ describe('calls', () => {
 		await phone.call('202');
 		r.ua().sessions[0]!.emit('confirmed');
 		const old = r.media.opened[0]!.stream.tracks[0]!;
+		const first = old.clones[0]!;
 		await phone.selectMicrophone('mic-2');
 		expect(r.media.opened[1]!.deviceId).toBe('mic-2');
-		expect(r.ua().sessions[0]!.tracks).toEqual([r.media.opened[1]!.stream.tracks[0]]);
+		// The call gets its own clone of the new microphone; the old one ends
+		expect(r.ua().sessions[0]!.tracks).toEqual([r.media.opened[1]!.stream.tracks[0]!.clones[0]]);
 		expect(old.readyState).toBe('ended');
+		expect(first.readyState).toBe('ended');
+	});
+
+	// Each call sends its own clone of the microphone: the SIP library
+	// switches a held call's track off, which must not silence the call the
+	// person talks on, nor may a held call carry the microphone.
+	test('every call has its own microphone track, also after a change of microphone', async () => {
+		await registered();
+		await phone.call('202');
+		await phone.call('203');
+		const [a, b] = r.ua().sessions;
+		const mic = r.media.opened[0]!.stream.tracks[0]!;
+		expect(r.ua().streams.map((s) => (s as unknown as { tracks: unknown[] }).tracks[0])).toEqual(mic.clones);
+		expect(new Set(mic.clones).size).toBe(2);
+		await phone.selectMicrophone('mic-2');
+		const next = r.media.opened[1]!.stream.tracks[0]!;
+		expect(a!.tracks).toHaveLength(1);
+		expect(b!.tracks).toHaveLength(1);
+		expect(a!.tracks[0]).not.toBe(b!.tracks[0]);
+		expect(next.clones).toEqual(expect.arrayContaining([a!.tracks[0], b!.tracks[0]]));
+		expect(mic.clones.every((t) => t.readyState === 'ended')).toBe(true);
+	});
+
+	test("a call's own microphone track ends with the call", async () => {
+		await registered();
+		const id = await phone.call('202');
+		const own = r.media.opened[0]!.stream.tracks[0]!.clones[0]!;
+		phone.hangup(id);
+		r.ua().sessions[0]!.emit('ended', { by: 'local', status: 0, cause: 'normal' });
+		expect(own.readyState).toBe('ended');
+	});
+
+	// No microphone track stays open once the calls are over, whatever a
+	// change of microphone met on the way (review of #1898).
+	const liveTracks = () =>
+		r.media.opened
+			.flatMap((o) => o.stream.tracks.flatMap((t) => [t, ...t.clones]))
+			.filter((t) => t.readyState === 'live')
+			.map((t) => t.label);
+
+	test('a microphone change that fails on one call leaves no microphone open after the calls', async () => {
+		await registered();
+		await phone.call('202');
+		await phone.call('203');
+		const [a, b] = r.ua().sessions;
+		b!.replaceTrack = async () => {
+			throw new Error('InvalidModificationError');
+		};
+		await expect(phone.selectMicrophone('mic-2')).rejects.toThrow();
+		// The call that took it sends the new microphone; the other keeps its own
+		expect(a!.tracks).toEqual([r.media.opened[1]!.stream.tracks[0]!.clones[0]]);
+		expect(b!.tracks).toEqual([]);
+		for (const s of r.ua().sessions) s.emit('ended', { by: 'remote', status: 0, cause: 'normal' });
+		await settle();
+		expect(liveTracks()).toEqual([]);
+	});
+
+	test('a call that ends during a microphone change leaves no microphone open', async () => {
+		await registered();
+		await phone.call('202');
+		await phone.call('203');
+		const [a, b] = r.ua().sessions;
+		let release!: () => void;
+		b!.replaceTrack = (t: MediaStreamTrack) =>
+			new Promise<void>((res) => {
+				b!.tracks.push(t);
+				release = res;
+			});
+		const p = phone.selectMicrophone('mic-2');
+		await settle();
+		b!.emit('ended', { by: 'remote', status: 0, cause: 'normal' });
+		release();
+		await p;
+		// Open: the new microphone and the clone of the call that goes on
+		expect(liveTracks()).toEqual(['mic-2', 'mic-2+']);
+		expect(a!.tracks).toEqual([r.media.opened[1]!.stream.tracks[0]!.clones[0]]);
+		a!.emit('ended', { by: 'remote', status: 0, cause: 'normal' });
+		await settle();
+		expect(liveTracks()).toEqual([]);
+	});
+
+	test('the last call ending while another microphone opens leaves no microphone open', async () => {
+		await registered();
+		await phone.call('202');
+		let open!: () => void;
+		const real = r.media.microphone.bind(r.media);
+		r.media.microphone = (id: string) => new Promise((res) => (open = () => res(real(id))));
+		const p = phone.selectMicrophone('mic-2');
+		await settle();
+		r.ua().sessions[0]!.emit('ended', { by: 'remote', status: 0, cause: 'normal' });
+		await settle();
+		open();
+		await p;
+		expect(r.media.opened.map((o) => o.deviceId)).toEqual(['', 'mic-2']);
+		expect(liveTracks()).toEqual([]);
+	});
+
+	test('a call the caller gives up while the microphone opens is not answered', async () => {
+		await registered();
+		let open!: () => void;
+		const real = r.media.microphone.bind(r.media);
+		r.media.microphone = (id: string) => new Promise((res) => (open = () => res(real(id))));
+		const s = r.ua().ring('203', 'Ben');
+		const p = phone.answer(s.id);
+		await settle();
+		s.emit('ended', { by: 'remote', status: 487, cause: 'canceled' });
+		await settle();
+		open();
+		await p;
+		await settle();
+		expect(phone.snapshot().calls.find((x) => x.id === s.id)?.state).toBe('ended');
+		expect(s.did).not.toContain('answer');
+		expect(liveTracks()).toEqual([]);
+	});
+
+	test('a call answered while muted sends its own track, switched off', async () => {
+		await registered();
+		phone.setMuted(true);
+		const s = r.ua().ring('202', 'Ben');
+		await phone.answer(s.id);
+		const mic = r.media.opened[0]!.stream.tracks[0]!;
+		const sent = (s.answeredWith as { tracks: unknown[] }).tracks[0];
+		expect(sent).toBe(mic.clones[0]);
+		expect(sent).not.toBe(mic);
+		expect(mic.clones[0]!.enabled).toBe(false);
+		expect(s.mutes.at(-1)).toBe(true);
+	});
+
+	test("a held call's track from a new microphone starts off", async () => {
+		await registered();
+		const id = await phone.call('202');
+		r.ua().sessions[0]!.emit('confirmed');
+		phone.hold(id);
+		await settle();
+		await phone.selectMicrophone('mic-2');
+		expect(r.media.opened[1]!.stream.tracks[0]!.clones[0]!.enabled).toBe(false);
 	});
 
 	test('a microphone that fails to open keeps the old one, and mute still reaches it', async () => {

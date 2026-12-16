@@ -104,6 +104,18 @@ once the unregister is done, without starting another one. After 64 seconds with
 it registers anyway and logs a warning that names the line. Stopping or replacing the registration
 cancels the pending work.
 
+Which installs have the patch: every Asterisk built from the recipe 24.0.0-6ab355b03308 or a later
+one of main (the recipe ref is the Asterisk image's tag and is in the tarball's name).
+
+| Install | Has it from |
+|---|---|
+| Docker Compose (`neopbx-docker.sh --pull`, `update`) | 0.0.394: its `compose.yml` names 24.0.0-6ab355b03308 |
+| Kubernetes (Helm chart) | appVersion 0.0.394: its `asteriskImage.tag` names 24.0.0-6ab355b03308 |
+| Native, `--download` | 0.0.396: the first build `install/neopbx.sh` pins with 24.0.0-6ab355b03308 |
+| Native, `--from DIR`, and the VM image | a tarball named `neopbx-asterisk-24.0.0-6ab355b03308-…` or of a later recipe |
+
+An install on an older build keeps stock Asterisk until its next update.
+
 The server also watches the line itself. On a build without the patch this is a best effort and no
 more: each sign-in it sends again is another unregister followed by a REGISTER, which meets the same
 fault. In the runs of #1314 against a provider that held the unregister's answers 16 s, it brought

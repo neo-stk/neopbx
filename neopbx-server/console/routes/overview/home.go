@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -32,6 +33,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/incoming"
 	"github.com/neodeskapp/neopbx/neopbx-server/lines"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
+	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater"
@@ -113,6 +115,9 @@ const (
 	// AttentionRTPTooSmall: the audio ports carry fewer calls at once than
 	// the trunks' and bridges' call limits add up to (decision P96).
 	AttentionRTPTooSmall = "rtp_too_small"
+	// AttentionMusicUnreadable: Asterisk cannot read the default music on
+	// hold, so callers on hold and in queues hear nothing (#1885).
+	AttentionMusicUnreadable = "music_unreadable"
 	// AttentionEmailsUnconfirmed and AttentionEmailsDuplicate: addresses
 	// that link no provider's person (emails.go).
 	AttentionEmailsUnconfirmed = "emails_unconfirmed"
@@ -130,6 +135,11 @@ const (
 	// AttentionDialCodeEmergency: saved dial codes that call the
 	// emergency services when dialled, so their feature never runs.
 	AttentionDialCodeEmergency = "dial_code_emergency"
+	// AttentionSiteEmergencyLine: sites with their own country (P156)
+	// whose department has no emergency line of its own any more, so
+	// their emergency calls take the server's lines, which may not reach
+	// that country's emergency services. Details site names the first.
+	AttentionSiteEmergencyLine = "site_emergency_line"
 )
 
 // Setup step keys.
@@ -333,6 +343,9 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		} else if ok {
 			attention = append(attention, item)
 		}
+		if item, ok := h.musicAttention(); ok {
+			attention = append(attention, item)
+		}
 		if item, ok := h.diskAttention(ctx); ok {
 			attention = append(attention, item)
 		}
@@ -474,6 +487,12 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		}
 		if item, ok, err := h.dialCodeAttention(ctx); err != nil {
 			routeutil.Internal(w, r, "home dial codes", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
+		if item, ok, err := h.siteLineAttention(ctx, g.Scope("route.view")); err != nil {
+			routeutil.Internal(w, r, "home site lines", err)
 			return
 		} else if ok {
 			attention = append(attention, item)
@@ -677,7 +696,8 @@ func kindRank(kind string) int {
 	switch kind {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
-	case AttentionLinesDown, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionRTPBlockedPort, AttentionRTPTooSmall, AttentionPhoneLoginPending:
+	case AttentionLinesDown, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort,
+		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionPhoneLoginPending:
 		return 1
 	case AttentionPeopleUnreachable:
 		return 2
@@ -839,6 +859,31 @@ func (h *homeHandlers) rtpAttention(ctx context.Context) (AttentionItem, bool, e
 			"end":   strconv.Itoa(cfg.RTPPortEnd),
 		},
 	}, true, nil
+}
+
+// musicAttention names the default music on hold when Asterisk cannot
+// read it through the media folder's group: a folder or file of another
+// group or mode that the start could not put right (#1885). Its path is
+// relative to the media folder.
+func (h *homeHandlers) musicAttention() (AttentionItem, bool) {
+	if h.d.Media == nil {
+		return AttentionItem{}, false
+	}
+	path, err := h.d.Media.MusicProblem()
+	if err != nil {
+		logging.Logf("media", "WARN: check the music on hold: %v", err)
+		return AttentionItem{}, false
+	}
+	if path == "" {
+		return AttentionItem{}, false
+	}
+	if rel, err := filepath.Rel(h.d.Media.Dir(), path); err == nil && !strings.HasPrefix(rel, "..") {
+		path = rel
+	}
+	return AttentionItem{
+		Kind: AttentionMusicUnreadable, Severity: SeverityWarning, Count: 1,
+		Href: "/admin/incoming-calls/announcements", Details: map[string]string{"path": path},
+	}, true
 }
 
 // rtpSizeAttention names an audio port range that carries fewer calls at
@@ -1620,6 +1665,45 @@ func (h *homeHandlers) dialCodeAttention(ctx context.Context) (AttentionItem, bo
 	}
 	return AttentionItem{Kind: AttentionDialCodeEmergency, Severity: SeverityWarning, Count: len(clashes),
 		Href: "/admin/lines/emergency", Details: map[string]string{"code": clashes[0].Code, "feature": clashes[0].Feature, "codes": firstThree(names)}}, true, nil
+}
+
+// siteLineAttention names the sites in the scope with their own country
+// whose department has no emergency line of its own (P156).
+func (h *homeHandlers) siteLineAttention(ctx context.Context, scope access.Scope) (AttentionItem, bool, error) {
+	all, err := calling.SiteEmergencies(ctx, h.d.Store)
+	if err == nil {
+		err = lines.Reader{PBX: h.d.PBX, Live: h.d.Live}.SiteLines(ctx, h.d.Store, all)
+	}
+	if err != nil {
+		return AttentionItem{}, false, err
+	}
+	var cut []calling.SiteEmergency
+	for _, s := range all {
+		if s.Line != calling.SiteLineOK && (s.DepartmentID == nil || scope.Contains(*s.DepartmentID)) {
+			cut = append(cut, s)
+		}
+	}
+	if len(cut) == 0 {
+		return AttentionItem{}, false, nil
+	}
+	// The first site: its line's state, the line and department by name,
+	// and its numbers that now reach nobody (P156a).
+	first := cut[0]
+	details := map[string]string{"site": first.Name, "line_state": first.Line, "numbers": strings.Join(first.Unreached, ", ")}
+	if first.DepartmentID != nil {
+		if names, err := departmentNames(ctx, h.d.Store, []string{idText(*first.DepartmentID)}); err == nil {
+			details["department"] = names[0]
+		}
+	}
+	if first.TrunkID != "" {
+		if id, err := strconv.ParseInt(first.TrunkID, 10, 64); err == nil {
+			if t, err := calling.GetTrunk(ctx, h.d.Store, id); err == nil {
+				details["line"] = t.Name
+			}
+		}
+	}
+	return AttentionItem{Kind: AttentionSiteEmergencyLine, Severity: SeverityCritical, Count: len(cut),
+		Href: "/admin/lines/emergency", Details: details}, true, nil
 }
 
 // departmentNames are the names of departments, by their ids as text, in

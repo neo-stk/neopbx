@@ -16922,6 +16922,15 @@
       ]
     },
     {
+      "name": "sites countries",
+      "summary": "List the countries a site can take, with their emergency numbers.",
+      "route": "GET /api/sites/countries",
+      "permission": "trunk.view",
+      "examples": [
+        "neopbx sites countries"
+      ]
+    },
+    {
       "name": "sites show",
       "summary": "Show a remote site.",
       "route": "GET /api/sites/{id}",
@@ -16955,6 +16964,12 @@
           "type": "string",
           "help": "the department whose devices the site may carry; empty for all",
           "field": "department_id"
+        },
+        {
+          "name": "country",
+          "in": "body",
+          "type": "string",
+          "help": "the country for emergency numbers and tones of every site of the site's department, such as AT; empty for the server's (neopbx sites countries)"
         },
         {
           "name": "enabled",
@@ -17000,6 +17015,12 @@
           "field": "department_id"
         },
         {
+          "name": "country",
+          "in": "body",
+          "type": "string",
+          "help": "the country for emergency numbers and tones of every site of the site's department, such as AT; empty for the server's (neopbx sites countries)"
+        },
+        {
           "name": "enabled",
           "in": "body",
           "type": "bool",
@@ -17013,7 +17034,8 @@
         }
       ],
       "examples": [
-        "neopbx sites update 2 --settings '{\"log_level\":\"debug\"}'"
+        "neopbx sites update 2 --settings '{\"log_level\":\"debug\"}'",
+        "neopbx sites update 2 --country AT"
       ]
     },
     {
@@ -22853,6 +22875,18 @@
     {
       "route": "POST /api/me/devices/{id}/push/decline",
       "reason": "The phone a wake rang declines with its own device credential."
+    },
+    {
+      "route": "PUT /api/me/push",
+      "reason": "Only the phone app, signed in without a calling device, registers its push token for the account."
+    },
+    {
+      "route": "DELETE /api/me/push",
+      "reason": "Only the phone app removes its own account push registration."
+    },
+    {
+      "route": "GET /api/me/push/pending",
+      "reason": "The phone authenticates with its own device credential."
     },
     {
       "route": "POST /api/webcaller/push/subscriptions",

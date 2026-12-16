@@ -64,7 +64,8 @@ describe('printouts of the desktop app for the fax sender', () => {
 	});
 
 	it('the sender lets the printouts go: sent with the fax, or closed', async () => {
-		const p = new FaxPrintouts(() => undefined);
+		const opened: File[] = [];
+		const p = new FaxPrintouts((files) => opened.push(...files));
 		const b = fakeBridge();
 		p.start(b.bridge);
 		b.send({
@@ -72,8 +73,9 @@ describe('printouts of the desktop app for the fax sender', () => {
 			waiting: 1,
 			since: '2026-12-14T08:15:00.000Z'
 		});
-		expect((await p.take())?.name).toBe('Delivery note.tif');
-		p.done(true, '41');
+		const joined = (await p.take())!;
+		expect(joined.name).toBe('Delivery note.tif');
+		p.done(true, '41', [opened[0]!, joined]);
 		expect(b.bridge.faxPrintoutDone).toHaveBeenLastCalledWith(['p1', 'p2'], { sent: true, faxId: '41' });
 		expect(p.held).toEqual([]);
 		b.send({ open: { id: 'p3', name: 'Invoice', pages: 1, file: tiff }, waiting: 0, since: '' });
@@ -89,15 +91,31 @@ describe('printouts of the desktop app for the fax sender', () => {
 		const b = fakeBridge();
 		const stop = p.start(b.bridge);
 		b.send({ open: { id: 'p1', name: 'Invoice', pages: 2, file: tiff }, waiting: 1, since: '' });
-		await p.take();
+		const joined = await p.take();
 		stop();
 		// The layout mounts again; the app hands it the printout its sender held
 		p.start(b.bridge);
 		b.send({ open: { id: 'p1', name: 'Invoice', pages: 2, file: tiff }, waiting: 0, since: '' });
 		expect(opened).toHaveLength(1);
 		expect(p.held).toEqual(['p1', 'p2']);
-		p.done(true, '41');
+		p.done(true, '41', [...opened[0]!, joined!]);
 		expect(b.bridge.faxPrintoutDone).toHaveBeenLastCalledWith(['p1', 'p2'], { sent: true, faxId: '41' });
+	});
+
+	it('a printout taken out of the fax before Send did not go out: only the ones in the fax go (#1568)', async () => {
+		const opened: File[] = [];
+		const p = new FaxPrintouts((files) => opened.push(...files));
+		const b = fakeBridge();
+		p.start(b.bridge);
+		b.send({ open: { id: 'p1', name: 'Invoice', pages: 2, file: tiff }, waiting: 1, since: '' });
+		await p.take();
+		// The person removed the delivery note (p2) from the fax and sent the invoice alone
+		p.done(true, '41', [opened[0]!]);
+		expect(b.bridge.faxPrintoutDone).toHaveBeenLastCalledWith(['p1'], { sent: true, faxId: '41' });
+		// Nothing of the printouts left in the fax: none went out, all wait again
+		b.send({ open: { id: 'p3', name: 'Invoice', pages: 1, file: tiff }, waiting: 0, since: '' });
+		p.done(true, '42', [new File(['other'], 'other.pdf')]);
+		expect(b.bridge.faxPrintoutDone).toHaveBeenLastCalledWith(['p3'], { sent: false });
 	});
 
 	it('Discard lets the waiting printouts go through the app, and the row has nothing left to offer (#1549)', async () => {

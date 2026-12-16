@@ -174,7 +174,8 @@ carries attachments (`mail.Attachment`), sealed with the body while they wait. T
 the warning share of the quota, and again only after it fell below.
 
 People without an extension can still see new messages in the console, forward them and get
-mail notices. Phone notifications need an eligible device linked to an extension.
+mail notices. The phone app registers itself for the account's notices then, so a new message
+still wakes the phone ([push-relay.md](push-relay.md)); calls need a device on an extension.
 
 ## Settings, retention and quota
 

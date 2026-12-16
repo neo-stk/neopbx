@@ -719,3 +719,100 @@ func missingDays(n int) string {
 	}
 	return b.String()
 }
+
+// #1766: the program at sign-in writes what it says into agent.log through
+// the size limit, not around it: a program logging every request keeps the
+// log at 1 MB and starts it again.
+func TestTheProgramAtSignInKeepsItsLogWithinItsLimit(t *testing.T) {
+	if !canStartAgent() || runtime.GOOS == "windows" {
+		t.Skip("the background printer on Linux and macOS, unelevated")
+	}
+	dir := t.TempDir()
+	if err := faxprinter.SaveState(dir, faxprinter.State{Port: faxprinter.RandomPort()}); err != nil {
+		t.Fatal(err)
+	}
+	// Started as at sign-in: nothing reads its standard error, so it logs into its folder
+	cmd := exec.Command(os.Args[0], "run", "--background", "--manage=false", "--debug", "--dir", dir)
+	cmd.Env = append(os.Environ(), "NEOPBX_FAX_PRINTER_AS_PROGRAM=1")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+	a := waitLive(t, dir)
+	client := &http.Client{Timeout: 5 * time.Second}
+	url := fmt.Sprintf("http://127.0.0.1:%d/", a.Port)
+	log := filepath.Join(dir, "agent.log")
+	for i := 0; ; i++ {
+		res, err := client.Get(url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if i%500 == 0 {
+			if _, err := os.Stat(log + ".1"); err == nil {
+				break
+			}
+			if i > 60000 {
+				t.Fatal("the log never started again")
+			}
+		}
+	}
+	for _, p := range []string{log, log + ".1"} {
+		fi, err := os.Stat(p)
+		if err != nil || fi.Size() > agentLogMax {
+			t.Fatalf("%s: %v %v", p, fi, err)
+		}
+	}
+}
+
+// #1766: removing the printer with --discard (the uninstaller) asks the
+// program at sign-in to end with its printouts; without it, only when it
+// holds none.
+func TestRemoveWithDiscardEndsTheProgramAtSignInWithItsPrintouts(t *testing.T) {
+	for _, discard := range []bool{true, false} {
+		dir := t.TempDir()
+		if err := faxprinter.SaveState(dir, faxprinter.State{Port: faxprinter.RandomPort()}); err != nil {
+			t.Fatal(err)
+		}
+		const token = "agent-token-for-the-tests-0123456789abcdef"
+		var mu sync.Mutex
+		var asked []string
+		agent := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/app/proof":
+				_ = json.NewEncoder(w).Encode(map[string]string{"proof": faxprinter.TokenProof(token, r.URL.Query().Get("nonce"))})
+			case "/app/agent/quit":
+				mu.Lock()
+				asked = append(asked, r.URL.RawQuery)
+				mu.Unlock()
+				_ = os.Remove(filepath.Join(dir, "agent.json"))
+				w.WriteHeader(http.StatusNoContent)
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+		port, _ := strconv.Atoi(agent.URL[len("http://127.0.0.1:"):])
+		info, _ := json.Marshal(agentInfo{PID: 1, Port: port, Token: token})
+		if err := faxprinter.WriteOwnFile(filepath.Join(dir, "agent.json"), info); err != nil {
+			t.Fatal(err)
+		}
+		args := []string{"remove", "--dir", dir}
+		if discard {
+			args = append(args, "--discard")
+		}
+		home := t.TempDir()
+		cmd := exec.Command(os.Args[0], args...)
+		cmd.Env = append(os.Environ(), "NEOPBX_FAX_PRINTER_AS_PROGRAM=1", "HOME="+home, "XDG_CONFIG_HOME="+filepath.Join(home, ".config"))
+		_ = cmd.Run()
+		agent.Close()
+		mu.Lock()
+		want := `[""]`
+		if discard {
+			want = `["discard=1"]`
+		}
+		if fmt.Sprintf("%q", asked) != want {
+			t.Fatalf("discard %v: the program at sign-in was asked %q", discard, asked)
+		}
+		mu.Unlock()
+	}
+}
