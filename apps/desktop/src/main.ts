@@ -80,11 +80,11 @@ import { Config, readCallPage, type CallPageTrigger, type HotkeySettings, type S
 import { DiagnosticsLog, formatDiagnosticsReport } from './diagnostics.ts';
 import { detectSystemDoNotDisturb, shouldShowIncomingCall } from './dnd.ts';
 import { registerHotkeys, validateHotkeys, type HotkeyAction, type HotkeyError } from './hotkey.ts';
-import { EmergencyLists, fetchEmergencyList } from './emergency-lists.ts';
+import { checkEmergency, EmergencyLists, fetchEmergencyList } from './emergency-lists.ts';
 import { decideLinkAction } from './links.ts';
 import { hasExternalNetwork, networkFingerprint } from './network.ts';
 import { actionFromNotificationIndex, buildIncomingNotification } from './notifications.ts';
-import { formatDisplayNumber, linkInArgs, numberInText } from './numbers.ts';
+import { formatDisplayNumber, linkInArgs, numberInText, numberOfLink } from './numbers.ts';
 import { fetchPicture, PICTURE_WAIT_MS, pictureDataUrl } from './pictures.ts';
 import type {
 	HidPickerPayload,
@@ -1111,18 +1111,34 @@ function openSetup(mode: 'first' | 'add' | 'settings', address = ''): void {
 }
 
 function handleIncomingLink(link: string): void {
-	void Promise.all([...hosts.values()].map((h) => refreshEmergencyList(h, LINK_LIST_WAIT_MS))).then(() =>
-		decideIncomingLink(link)
+	// The lists, and each server's own reading of the number, which knows
+	// the person's outside lines and site (#1916), within the same wait
+	const number = numberOfLink(link);
+	const live = [...hosts.values()].filter((h) => !h.offline && !h.window.isDestroyed());
+	const checks = number
+		? live.map((h) =>
+				checkEmergency(h.system.origin, (u, init) => h.session.fetch(u, init), number, LINK_LIST_WAIT_MS)
+			)
+		: [];
+	void Promise.all([
+		Promise.all([...hosts.values()].map((h) => refreshEmergencyList(h, LINK_LIST_WAIT_MS))),
+		Promise.all(checks)
+	]).then(([, said]) =>
+		decideIncomingLink(
+			link,
+			said.some((s) => s === true)
+		)
 	);
 }
 
-function decideIncomingLink(link: string): void {
+function decideIncomingLink(link: string, serverSaysEmergency = false): void {
 	const decision = decideLinkAction(link, {
 		systems: settings.systems,
 		activeSystemId: settings.activeSystemId,
 		defaultLinkSystemId: settings.defaultLinkSystemId,
 		confirmLinks: settings.confirmLinks,
-		emergencyList: (id) => emergencyLists?.get(id) ?? null
+		emergencyList: (id) => emergencyLists?.get(id) ?? null,
+		serverSaysEmergency
 	});
 	if (decision.kind === 'ignore') return;
 	const emergency = 'emergency' in decision ? decision.emergency : false;

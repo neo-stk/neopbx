@@ -78,6 +78,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     this.endToneHold = Duration.zero,
     this.emergencyToPhoneDialer = true,
     this.emergencyRegistrationWait = const Duration(seconds: 20),
+    this.emergencyCheckWait = const Duration(seconds: 2),
     this.ringsItself = false,
     this.mayRing,
     RingToneFileWriter? ringToneFile,
@@ -109,6 +110,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   /// none is: longer than an ordinary call, since a cold start from a link
   /// takes more than a few seconds (P158d (3)).
   final Duration emergencyRegistrationWait;
+
+  /// How long the app waits for the server's emergency check before it
+  /// refuses a call for the microphone (#1916).
+  final Duration emergencyCheckWait;
 
   /// Whether the app rings for an incoming call itself. A phone's call
   /// system rings (CallKit, the Android ringer); a computer has none, so
@@ -1475,20 +1480,28 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       }
       return;
     }
-    final trimmed = handoff.target;
-    final emergency = handoff.fallback || await _matchEmergency(trimmed, slot: activeSlot) != null;
+    var trimmed = handoff.target;
+    var emergency = handoff.fallback || await _matchEmergency(trimmed, slot: activeSlot) != null;
 
     // 2. Ensure microphone permission before starting an outgoing call. An
     // emergency call is never refused for the microphone (P84): it is
     // placed, the control centre gets the number and can call back, and the
-    // call screen says the microphone is off.
+    // call screen says the microphone is off. A number the app's list does
+    // not know as one (an outside line's 9112, a site's own number) is
+    // asked of the server before the call is refused (#1916).
     if (emergency) {
       _microphoneAllowed = await _permissions.microphoneStatus() != PermissionState.denied;
-    } else if (!await _ensureMicrophonePermission()) {
-      if (existingTelecomCallId != null) {
-        await _safeEndTelecom(existingTelecomCallId, tc.TelecomEndReason.failed);
+    } else if (!await _ensureMicrophonePermission(notify: false)) {
+      final number = await _askServerEmergency(trimmed, activeSlot);
+      if (number == null) {
+        _emitNotice(const CallNotice(kind: CallNoticeKind.microphoneDenied));
+        if (existingTelecomCallId != null) {
+          await _safeEndTelecom(existingTelecomCallId, tc.TelecomEndReason.failed);
+        }
+        return;
       }
-      return;
+      trimmed = number;
+      emergency = true;
     }
 
     // 3. An emergency call goes out on any signed-in phone system that is
@@ -1631,7 +1644,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     }
   }
 
-  Future<bool> _ensureMicrophonePermission() async {
+  /// [notify]: the refusal is said here; false when the caller says it
+  /// itself, after it asked the server whether the call may go out anyway.
+  Future<bool> _ensureMicrophonePermission({bool notify = true}) async {
     var status = await _permissions.microphoneStatus();
     if (status == PermissionState.notDetermined) {
       final prompt = onRequestPermission;
@@ -1639,7 +1654,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
         final proceed = await prompt(CallPermissionKind.microphone);
         if (!proceed) {
           _microphoneAllowed = false;
-          _emitNotice(const CallNotice(kind: CallNoticeKind.microphoneDenied));
+          if (notify) _emitNotice(const CallNotice(kind: CallNoticeKind.microphoneDenied));
           return false;
         }
       }
@@ -1647,10 +1662,31 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     }
     _microphoneAllowed = status == PermissionState.granted;
     if (!_microphoneAllowed) {
-      _emitNotice(const CallNotice(kind: CallNoticeKind.microphoneDenied));
+      if (notify) _emitNotice(const CallNotice(kind: CallNoticeKind.microphoneDenied));
       return false;
     }
     return true;
+  }
+
+  /// The emergency number [target] is for this person at this device, as
+  /// the server reads it (`POST /api/emergency/check`: the outside lines of
+  /// their department, the country of the device's site), or null: no
+  /// phone system, no answer within [emergencyCheckWait], an error, or not
+  /// one. Asked only before a call would be refused for the microphone
+  /// (#1916, as the web caller does under P84a (3)).
+  Future<String?> _askServerEmergency(String target, _SystemSlot? slot) async {
+    final s = slot ?? _activeSlot();
+    if (s == null) return null;
+    try {
+      final answer = await s.connection.api
+          .checkEmergencyNumber(
+            body: api.CheckEmergencyNumberBody(number: target, deviceId: s.deviceId),
+          )
+          .timeout(emergencyCheckWait);
+      return answer.emergency ? answer.number : null;
+    } on Object {
+      return null;
+    }
   }
 
   // ---- Engine state listener & Telecom sync --------------------------------
