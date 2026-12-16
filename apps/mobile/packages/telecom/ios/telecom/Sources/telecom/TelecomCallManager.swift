@@ -73,10 +73,11 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
     pushRegistry: PushRegistryProtocol,
     backgroundEngineStarter: BackgroundEngineStarterProtocol,
     provisionalNameStore: ProvisionalNameStoreProtocol = NoProvisionalNameStore(),
-    tonePlayer: CallTonePlayerProtocol = NoCallTonePlayer(),
+    tonePlayer: CallTonePlayerProtocol? = nil,
     now: @escaping () -> Date = Date.init
   ) {
-    self.tonePlayer = tonePlayer
+    // Made here: a default argument runs outside the main actor.
+    self.tonePlayer = tonePlayer ?? NoCallTonePlayer()
     self.provider = provider
     self.controller = controller
     self.audioSession = audioSession
