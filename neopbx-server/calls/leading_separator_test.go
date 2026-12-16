@@ -37,6 +37,8 @@ func TestAnEmergencyNumberWithASeparatorInFrontIsPlaced(t *testing.T) {
 				"%E2%80%93112", // an en dash
 				"%E2%80%89112", // a thin space
 				"%E3%80%80112", // an ideographic space
+				"/112",         // a slash (#1972)
+				"/%20112",      // a slash and a space
 			}
 			for _, dialled := range placed {
 				out, err := a1.Dial(ctx, dialled)
@@ -60,18 +62,27 @@ func TestAnEmergencyNumberWithASeparatorInFrontIsPlaced(t *testing.T) {
 			if emergency != len(placed) {
 				t.Errorf("%d emergency calls to 112 for %d strings: %+v", emergency, len(placed), recs)
 			}
-			// A slash cannot be named in a pattern, so it still matches
-			// nothing, like a letter and the special extension h
-			for _, dialled := range []string{"a112", "h", "/112"} {
+			// A letter, the special extension h, a tab (it cannot be
+			// written into the dialplan) and a comma in front (no number to
+			// the engine) match nothing at the entry: 404, with the engine
+			// up and down, and no warning (#1972)
+			before, _ := pbx.Asterisk.Output(ctx)
+			for _, dialled := range []string{"a112", "h", "%09112", ",112", ",", ",,112"} {
 				out, err := a1.Dial(ctx, dialled)
 				must(t, err)
 				wctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-				_, err = out.WaitFailed(wctx)
+				code, err := out.WaitFailed(wctx)
 				cancel()
 				if err != nil {
 					t.Errorf("%s: %v", dialled, err)
 					_ = out.Hangup(ctx)
+				} else if code != 404 {
+					t.Errorf("%s: %d, want 404", dialled, code)
 				}
+			}
+			after, _ := pbx.Asterisk.Output(ctx)
+			if strings.Contains(strings.TrimPrefix(after, before), "invalid extension") {
+				t.Errorf("Asterisk logged a jump to an extension that does not exist:\n%s", strings.TrimPrefix(after, before))
 			}
 			pbx.AssertIdle(ctx)
 		})
@@ -90,16 +101,19 @@ func TestTheEngineAndTheFailsafeReadALongStringWithASeparatorInFrontAlike(t *tes
 	}
 	var dialled []string
 	for _, size := range []int{78, 79, 80} {
-		for _, fill := range []string{"-", "."} {
-			dialled = append(dialled, pad(")", fill, "112", size), pad(")", fill, "1125", size))
+		for _, fill := range []string{"-", ".", "/"} {
+			dialled = append(dialled, pad(")", fill, "112", size), pad(")", fill, "1125", size),
+				pad("/", fill, "112", size), pad("/", fill, "1125", size))
 		}
 	}
 	// What the engine's reading gives for the strings Asterisk keeps whole
 	want := map[string]bool{}
 	for _, size := range []int{78, 79} {
-		for _, fill := range []string{"-", "."} {
+		for _, fill := range []string{"-", ".", "/"} {
 			want[pad(")", fill, "112", size)] = true
 			want[pad(")", fill, "1125", size)] = false
+			want[pad("/", fill, "112", size)] = true
+			want[pad("/", fill, "1125", size)] = false
 		}
 	}
 	var mu sync.Mutex
@@ -145,7 +159,7 @@ func TestTheEngineAndTheFailsafeReadALongStringWithASeparatorInFrontAlike(t *tes
 		t.Fatal("a mode did not finish")
 	}
 	for _, d := range dialled {
-		name := fmt.Sprintf("%d bytes, %q between, ends %s", len(d), d[1:2], d[len(d)-4:])
+		name := fmt.Sprintf("%d bytes, %q first, %q between, ends %s", len(d), d[:1], d[1:2], d[len(d)-4:])
 		if placed["engine"][d] != placed["failsafe"][d] {
 			t.Errorf("%s: the engine placed it %v, the failsafe %v", name, placed["engine"][d], placed["failsafe"][d])
 		}
