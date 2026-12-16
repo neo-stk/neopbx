@@ -208,7 +208,8 @@ const ANONYMOUS_PREFIXES: Record<string, readonly string[]> = { FR: ['3651'] };
 function presentationCodes(country: string | null): readonly string[] {
 	const own =
 		country === null ? Object.values(ANONYMOUS_PREFIXES).flat() : (ANONYMOUS_PREFIXES[country] ?? []);
-	return ['#31#', '*31#', ...own];
+	// *67 too, as the server reads it before an emergency number (#1916)
+	return ['#31#', '*31#', '*67', ...own];
 }
 
 /**

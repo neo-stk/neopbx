@@ -92,6 +92,14 @@ func emergencyReadingsJSON(t *testing.T) []byte {
 			// A ? before the number: the server refuses it, the phone app
 			// reads it (P158d (5))
 			add("?" + n)
+			// *67 before it, and the dashes and spaces text carries
+			// (P158c (4), #1916)
+			add("*67" + n)
+			add("#31#*67" + n)
+			add("*82" + n)
+			add(strings.Join(strings.Split(n, ""), "\u2013"))
+			add("\u2212" + n)
+			add(n + "\u2009")
 			// France's 3651 is a code on a French server only
 			add("3651" + n)
 			add("#31#3651" + n)
@@ -141,6 +149,7 @@ func TestEmergencyReadingsHoldTheHardCases(t *testing.T) {
 		"112:1": "112", "112x5": "112", "112;user=phone": "112", "+49 (0) 112 #": "112",
 		"112p4": "112", "112w5": "112", "112 ext 5": "112", "112Ext. 5": "112", "#31#*31#112": "112",
 		"*31#*31#*31#112#": "112", "110west": "110", "112 Polizei": "112",
+		"*67112": "112", "#31#*67112": "112", "1\u20131\u20132": "112", "\u2212112": "112", "*82112": "",
 		"112#31#": "", "112*31#": "", "1123651": "", "3651112": "", "#31#3651112": "",
 		"11##2#": "", "##112": "", "x112": "", "ext112": "", "112a": "", "1120": "",
 	} {

@@ -273,6 +273,13 @@ last digit is the send key of a phone and is dropped, also a run of them, since 
 softphone or a phone that does not send on `#` passes every `#` on (`112#`, `112##`, `#31#112##`);
 a dial code is matched with it first, then without it (`*30#`).
 
+Before an emergency number the server also takes off North America's `*67`, on every server, and
+drops the dashes and spaces text carries between the digits (en and em dash, hyphen and
+non-breaking hyphen, minus sign, soft hyphen, the narrow and wide spaces): `*67112`,
+`#31#*67 110`, `1–1–2` and `−112` are emergency calls, as the phone app reads them (#1916). The
+failsafe takes each such character off as the whole character it is. `*82` stays no such code: it
+is NeoPBX's barge code. An ordinary number takes none of these.
+
 Some international forms also read as an outside-line 0 followed by a number of the country
 (`0049112` as 0 + `049112`, `0033 0 116117` as 0 + `03 30 11 61 17`). The emergency reading wins:
 such a form is an emergency call, and that number cannot be dialled after an outside-line 0 in that

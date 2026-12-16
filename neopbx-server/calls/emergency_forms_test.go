@@ -564,3 +564,37 @@ func TestTheFailsafeWithTheCapOfOutsideLinesLoadsInSeconds(t *testing.T) {
 	}
 	pbx.AssertIdle(ctx)
 }
+
+// The server reads what the phone app reads before an emergency number:
+// North America's *67 on every server (P158c (4), #1916), through the
+// engine and through the failsafe alike. The dashes and spaces text
+// carries are no SIP phone's: a request line with them reaches no
+// dialplan, so numbering's and astconf's tests hold those.
+func TestTheServerReadsStarSixtySevenBeforeAnEmergencyNumber(t *testing.T) {
+	t.Parallel()
+	for _, mode := range []string{"engine", "failsafe"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+			pbx := calls.Start(t, emergencyFormsSetup(mode == "failsafe"))
+			a1 := pbx.Phone("a1")
+			for i, d := range []struct{ dialled, want string }{
+				{"*67112", "112"}, {"#31#*67110", "110"}, {"*670112", "112"},
+			} {
+				ctx := pbx.Context()
+				out, err := a1.Dial(ctx, d.dialled)
+				must(t, err)
+				if err := out.WaitAnswered(ctx); err != nil {
+					t.Fatalf("%q: %v", d.dialled, err)
+				}
+				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
+				must(t, out.Hangup(ctx))
+				recs, err := pbx.Carrier.Records(ctx)
+				must(t, err)
+				if r := recs[len(recs)-1]; len(recs) != i+1 || !r.Emergency() || r.Number != d.want {
+					t.Errorf("%q reached the carrier as %+v, want %s", d.dialled, recs, d.want)
+				}
+			}
+			pbx.AssertIdle(pbx.Context())
+		})
+	}
+}

@@ -94,9 +94,13 @@ func (p *Plan) EmergencyReading(lines []OutsideLine) func(dialled string) (strin
 }
 
 // presentationCodes are the codes that hide or show the caller's number
-// for one call: 3GPP's and the plan's own.
+// for one call: 3GPP's, North America's *67 and the plan's own. *67 is
+// read before an emergency number on every server, as the phone app reads
+// it (P158c (4), #1916); an ordinary number takes only the plan's codes
+// (StripPresentation). *82 is not one: elsewhere it is NeoPBX's barge
+// code.
 func (p *Plan) presentationCodes() []string {
-	return append(append([]string(nil), clirCodes...), p.AnonymousPrefixes...)
+	return append(append(append([]string(nil), clirCodes...), "*67"), p.AnonymousPrefixes...)
 }
 
 // PresentationCodes are the codes that hide or show the caller's number
