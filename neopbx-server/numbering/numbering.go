@@ -849,6 +849,62 @@ func ValidPattern(p string) bool {
 	return p == Anonymous || rePattern.MatchString(p)
 }
 
+// LeadingNumber is the number at the start of a received number: what
+// comes before the first byte that cannot be part of one (a digit, a
+// leading plus or a separator). "+49 30 23125100x5", "+4930231251;foo",
+// "+493023125100#" and a number followed by stray bytes give the number
+// alone.
+func LeadingNumber(s string) string {
+	s = strings.TrimSpace(s)
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= '0' && c <= '9' || c == '+' && i == 0 || strings.IndexByte(EmergencySeparators, c) >= 0 {
+			continue
+		}
+		return s[:i]
+	}
+	return s
+}
+
+// PatternE164 writes the number part of a pattern in E.164, so a pattern
+// written in national or international form matches the E.164 numbers
+// calls carry: "030 23125100" and "0049 30 23125100" give "+493023125100",
+// "030231*" gives "+4930231*". A pattern that is already E.164, one that
+// starts with "*", "anonymous", and a form that is only a prefix ("0*",
+// "00*") come back unchanged, as does a number the plan cannot read.
+func (p *Plan) PatternE164(pattern string) string {
+	if pattern == Anonymous || strings.HasPrefix(pattern, "*") || strings.HasPrefix(pattern, "+") {
+		return pattern
+	}
+	digits, star := strings.CutSuffix(pattern, "*")
+	if !star {
+		if e, err := p.Dialled(digits, ""); err == nil {
+			return e
+		}
+		return pattern
+	}
+	var e string
+	switch {
+	case p.InternationalPrefix != "" && strings.HasPrefix(digits, p.InternationalPrefix):
+		e = strings.TrimPrefix(digits, p.InternationalPrefix)
+		if e == "" {
+			return pattern
+		}
+		e = "+" + e
+	case p.NationalPrefix != "" && strings.HasPrefix(digits, p.NationalPrefix):
+		nsn := strings.TrimPrefix(digits, p.NationalPrefix)
+		if nsn == "" {
+			return pattern
+		}
+		e = "+" + p.CountryCode + nsn
+	case p.NationalPrefix == "":
+		e = "+" + p.CountryCode + digits
+	default:
+		return pattern
+	}
+	return e + "*"
+}
+
 // Match reports whether an E.164 number matches a pattern. An empty number
 // is an anonymous caller and matches only "anonymous" and "*".
 func Match(pattern, number string) bool {

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // A bridge is a trunk to another phone system, most often a second
@@ -214,7 +215,7 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 	}
 	c.rec.DepartmentID = dept
 	c.caller.countOnTrunk(dept)
-	if routing.blocked(caller, "inbound", dept) {
+	if routing.callerBlocked(caller, caller, numbering.FormatE164, dept) {
 		c.End(OutcomeBlocked, EndedBySystem, asterisk.CauseRejected)
 		return
 	}

@@ -595,7 +595,11 @@ A call from a trunk:
    account's name). The caller's number is read in the trunk's format and kept in E.164; the
    devices show it in the national form, which they can dial back.
 3. A trunk at its call limit refuses the call as busy.
-4. A blocked caller (inbound or both, of the server or the DID's department) is refused.
+4. A blocked caller (inbound or both, of the server or the DID's department) is refused. The
+   caller's number is checked as read and as the number at the start of what the trunk sent, so a
+   blocked number stays blocked with anything after it (`x5`, `;user=phone`, a `#`, stray bytes).
+   A block pattern written in national or international form (`03023125100`, `00493023125100`, `030231*`)
+   matches the same numbers as its E.164 form, here and for outside calls.
 5. The DID's inbound rules are tried in order: the first whose caller pattern matches sends the
    call to its destination. Patterns are `anonymous`, `*`, or digits with a `*` at the start or the
    end. A rule may follow office hours (`schedule_id`): while they are not open it sends the call
