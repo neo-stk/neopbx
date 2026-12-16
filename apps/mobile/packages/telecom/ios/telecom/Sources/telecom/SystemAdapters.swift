@@ -610,3 +610,24 @@ final class SystemBackgroundEngineStarter: BackgroundEngineStarterProtocol {
     backgroundEngine = nil
   }
 }
+
+/// Plays the call's tones with AVAudioPlayer on the session CallKit
+/// activated; it never activates the session itself (#796).
+@MainActor
+final class SystemCallTonePlayer: CallTonePlayerProtocol {
+  private var player: AVAudioPlayer?
+
+  func play(_ tone: NativeCallTone) {
+    stop()
+    guard let audio = try? AVAudioPlayer(data: tone.wav()) else { return }
+    audio.numberOfLoops = tone.loops ? -1 : 0
+    audio.prepareToPlay()
+    audio.play()
+    player = audio
+  }
+
+  func stop() {
+    player?.stop()
+    player = nil
+  }
+}
