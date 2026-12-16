@@ -237,6 +237,11 @@ class FakeSipServer {
   /// Reject REGISTER with this status code even when password matches.
   int? forceRegisterErrorStatus;
 
+  /// How long the registrar takes to answer a REGISTER that carries the
+  /// digest (a slow network's second round trip); the challenge goes out at
+  /// once.
+  Duration authedRegisterDelay = Duration.zero;
+
   final List<FakeSipSocket> sockets = <FakeSipSocket>[];
   final List<SipMessage> receivedMessages = <SipMessage>[];
   final List<String> sipwsViolations = <String>[];
@@ -822,6 +827,14 @@ class FakeSipServer {
     final auth = req.header('Authorization');
     if (auth == null) {
       _sendAuthChallenge(socket, req, 401, 'Unauthorized', 'WWW-Authenticate');
+      return;
+    }
+    if (authedRegisterDelay > Duration.zero) {
+      final delay = authedRegisterDelay;
+      authedRegisterDelay = Duration.zero;
+      Timer(delay, () {
+        if (socket.isOpen) _handleRegister(socket, req);
+      });
       return;
     }
     if (forceRegisterErrorStatus != null) {
