@@ -11363,6 +11363,7 @@
       "last_check": "前回の確認",
       "last_install": "前回の更新",
       "no_key": "このビルドにはリリース鍵がないため、リリースをインストールできません。鍵は最初のリリースに含まれます。",
+      "no_space": "ディスクに更新の空きがなかったため、何も変更していません。空き {free}、必要 {need}。",
       "not_checked": "まだリリースを確認していません。",
       "outcome_failed": "{from} から {to} への更新に失敗",
       "outcome_installed": "{from} から {to} に更新",

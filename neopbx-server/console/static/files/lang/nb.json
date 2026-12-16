@@ -11363,6 +11363,7 @@
       "last_check": "Siste søk",
       "last_install": "Siste oppdatering",
       "no_key": "Dette bygget har ingen utgivelsesnøkkel og kan ikke installere utgivelser. Nøkkelen kommer med den første utgivelsen.",
+      "no_space": "Disken hadde ikke plass til oppdateringen, så ingenting ble endret: {free} ledig, {need} trengs.",
       "not_checked": "Har ikke søkt etter utgivelser ennå.",
       "outcome_failed": "Oppdateringen fra {from} til {to} mislyktes",
       "outcome_installed": "Oppdatert fra {from} til {to}",

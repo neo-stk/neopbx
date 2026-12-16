@@ -11365,6 +11365,7 @@
       "last_check": "Ultima căutare",
       "last_install": "Ultima actualizare",
       "no_key": "Această versiune nu are cheie de lansare, deci nu poate instala lansări. Cheia vine cu prima lansare.",
+      "no_space": "Discul nu a avut loc pentru actualizare, așa că nu s-a schimbat nimic: {free} liberi, {need} necesari.",
       "not_checked": "Nu s-a căutat încă o lansare.",
       "outcome_failed": "Actualizarea de la {from} la {to} a eșuat",
       "outcome_installed": "Actualizat de la {from} la {to}",

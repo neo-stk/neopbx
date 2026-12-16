@@ -130,6 +130,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	type asset struct {
 		Name string `json:"name"`
 		URL  string `json:"browser_download_url"`
+		Size int    `json:"size"`
 	}
 	type rel struct {
 		Tag        string  `json:"tag_name"`
@@ -141,7 +142,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	view := func(x release) rel {
 		out := rel{Tag: x.tag, Prerelease: x.prerelease, HTMLURL: "https://github.com/neodeskapp/neopbx/releases/tag/" + x.tag}
 		for _, n := range x.names {
-			out.Assets = append(out.Assets, asset{Name: n, URL: s.URL + "/download/" + x.tag + "/" + n})
+			out.Assets = append(out.Assets, asset{Name: n, URL: s.URL + "/download/" + x.tag + "/" + n, Size: len(s.files[x.tag+"/"+n])})
 		}
 		return out
 	}

@@ -92339,7 +92339,10 @@
           "from",
           "to",
           "outcome",
-          "at"
+          "at",
+          "reason",
+          "need_bytes",
+          "free_bytes"
         ],
         "additionalProperties": false,
         "properties": {
@@ -92360,6 +92363,18 @@
           "at": {
             "type": "string",
             "format": "date-time"
+          },
+          "reason": {
+            "enum": ["", "no_space"],
+            "description": "Why it failed when the page can say it: no_space, the disk had no room and nothing changed; empty otherwise."
+          },
+          "need_bytes": {
+            "type": "integer",
+            "description": "With no_space: the bytes the update needed free, 0 otherwise."
+          },
+          "free_bytes": {
+            "type": "integer",
+            "description": "With no_space: the bytes that were free, 0 otherwise."
           }
         },
         "description": "The outcome of the last install."

@@ -11363,6 +11363,7 @@
       "last_check": "Lần tìm gần nhất",
       "last_install": "Lần cập nhật gần nhất",
       "no_key": "Bản dựng này không có khóa phát hành nên không cài được bản phát hành. Khóa sẽ có từ bản phát hành đầu tiên.",
+      "no_space": "Ổ đĩa không đủ chỗ cho bản cập nhật nên không có gì thay đổi: trống {free}, cần {need}.",
       "not_checked": "Chưa tìm bản phát hành.",
       "outcome_failed": "Cập nhật từ {from} lên {to} thất bại",
       "outcome_installed": "Đã cập nhật từ {from} lên {to}",

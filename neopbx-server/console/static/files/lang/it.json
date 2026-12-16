@@ -11363,6 +11363,7 @@
       "last_check": "Ultima ricerca",
       "last_install": "Ultimo aggiornamento",
       "no_key": "Questa build non ha una chiave di rilascio e non può installare release. La chiave arriva con la prima release.",
+      "no_space": "Sul disco non c'era spazio per l'aggiornamento, quindi non è cambiato nulla: {free} liberi, {need} necessari.",
       "not_checked": "Nessuna ricerca di release finora.",
       "outcome_failed": "L'aggiornamento da {from} a {to} non è riuscito",
       "outcome_installed": "Aggiornato da {from} a {to}",

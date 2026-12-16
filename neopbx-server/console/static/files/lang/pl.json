@@ -11367,6 +11367,7 @@
       "last_check": "Ostatnie wyszukiwanie",
       "last_install": "Ostatnia aktualizacja",
       "no_key": "Ta kompilacja nie ma klucza wydań, więc nie może ich instalować. Klucz przyjdzie z pierwszym wydaniem.",
+      "no_space": "Na dysku zabrakło miejsca na aktualizację, więc nic się nie zmieniło: wolne {free}, potrzeba {need}.",
       "not_checked": "Jeszcze nie szukano wydania.",
       "outcome_failed": "Aktualizacja z {from} do {to} nie powiodła się",
       "outcome_installed": "Zaktualizowano z {from} do {to}",

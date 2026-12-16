@@ -11363,6 +11363,7 @@
       "last_check": "Son arama",
       "last_install": "Son güncelleme",
       "no_key": "Bu derlemede sürüm anahtarı yok, bu yüzden sürüm kuramaz. Anahtar ilk sürümle gelecek.",
+      "no_space": "Diskte güncelleme için yer yoktu, bu yüzden hiçbir şey değişmedi: {free} boş, {need} gerekli.",
       "not_checked": "Henüz sürüm aranmadı.",
       "outcome_failed": "{from} → {to} güncellemesi başarısız oldu",
       "outcome_installed": "{from} sürümünden {to} sürümüne güncellendi",
