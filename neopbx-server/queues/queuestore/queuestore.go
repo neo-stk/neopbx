@@ -662,12 +662,76 @@ func (s *Store) SetLogin(ctx context.Context, tx *store.Tx, queueID, extensionID
 		return nil, ErrNotAnAgent
 	}
 	for _, q := range changed {
-		if _, err := tx.Exec(ctx, `UPDATE queue_agents SET logged_in = ?, login_changed_at = ? WHERE queue_id = ? AND extension_id = ?`,
+		if _, err := tx.Exec(ctx, `UPDATE queue_agents SET logged_in = ?, status_out = 0, login_changed_at = ? WHERE queue_id = ? AND extension_id = ?`,
 			boolInt(in), store.TimeValue(s.now()), q, extensionID); err != nil {
 			return nil, err
 		}
 	}
+	// A login or logout by hand ends what the status did: a later status
+	// does not log the agent in again where they chose otherwise
+	if _, err := tx.Exec(ctx, `UPDATE queue_agents SET status_out = 0 WHERE `+cond, args...); err != nil {
+		return nil, err
+	}
 	return changed, nil
+}
+
+// The status modes ApplyStatus knows; the forwarding package names them
+// (forwarding.QueuesKeep, QueuesLogIn, QueuesLogOut).
+const (
+	statusKeep   = "keep"
+	statusLogIn  = "log_in"
+	statusLogOut = "log_out"
+)
+
+// ApplyStatus applies the queue mode of an extension's new status to its
+// queue logins (#321) and reports which queues changed and how. log_out
+// logs it out of every queue it is logged in to and marks those, so a
+// later status that does not log out logs it in there again; keep logs
+// in again only the marked ones; log_in logs it in to every queue. A
+// manual login or logout (SetLogin) clears the mark.
+func (s *Store) ApplyStatus(ctx context.Context, tx *store.Tx, extensionID int64, mode string) (in, out []int64, err error) {
+	now := store.TimeValue(s.now())
+	rows, err := tx.Query(ctx, `SELECT queue_id, logged_in, status_out FROM queue_agents WHERE extension_id = ? ORDER BY queue_id`, extensionID)
+	if err != nil {
+		return nil, nil, err
+	}
+	type member struct {
+		queue           int64
+		loggedIn, marks bool
+	}
+	var list []member
+	for rows.Next() {
+		var m member
+		var li, so int
+		if err := rows.Scan(&m.queue, &li, &so); err != nil {
+			rows.Close()
+			return nil, nil, err
+		}
+		m.loggedIn, m.marks = li == 1, so == 1
+		list = append(list, m)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	for _, m := range list {
+		switch {
+		case mode == statusLogOut && m.loggedIn:
+			_, err = tx.Exec(ctx, `UPDATE queue_agents SET logged_in = 0, status_out = 1, login_changed_at = ? WHERE queue_id = ? AND extension_id = ?`,
+				now, m.queue, extensionID)
+			out = append(out, m.queue)
+		case mode != statusLogOut && !m.loggedIn && (m.marks || mode == statusLogIn):
+			_, err = tx.Exec(ctx, `UPDATE queue_agents SET logged_in = 1, status_out = 0, login_changed_at = ? WHERE queue_id = ? AND extension_id = ?`,
+				now, m.queue, extensionID)
+			in = append(in, m.queue)
+		case mode != statusLogOut && m.marks:
+			_, err = tx.Exec(ctx, `UPDATE queue_agents SET status_out = 0 WHERE queue_id = ? AND extension_id = ?`, m.queue, extensionID)
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	return in, out, nil
 }
 
 // SetBreak starts or ends an extension's break. It reports whether it

@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues"
 )
@@ -75,6 +76,12 @@ func (s *Service) Reload() {
 // engine's changes, until ctx ends.
 func (s *Service) Run(ctx context.Context) {
 	s.Reload()
+	var statuses <-chan events.Event
+	if s.bus != nil {
+		sub := s.bus.SubscribeBuffered(forwarding.EventStatusChanged, 256)
+		defer s.bus.Unsubscribe(sub)
+		statuses = sub.Ch
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -83,7 +90,66 @@ func (s *Service) Run(ctx context.Context) {
 			s.load(ctx)
 		case c := <-s.changes:
 			s.write(ctx, c)
+		case ev, ok := <-statuses:
+			if !ok {
+				statuses = nil
+				continue
+			}
+			s.followStatus(ctx, ev.Data)
 		}
+	}
+}
+
+// followStatus applies an extension's new status to its queue logins as
+// the status's queues mode says (#321): by hand, by dial code, by its
+// schedule or when it runs out, all the same.
+func (s *Service) followStatus(ctx context.Context, data map[string]string) {
+	ext, err := strconv.ParseInt(data["extension_id"], 10, 64)
+	if err != nil {
+		return
+	}
+	f, err := forwarding.GetForwarding(ctx, s.db, ext)
+	if err != nil {
+		return
+	}
+	mode := forwarding.QueuesKeep
+	for _, p := range f.Profiles {
+		if string(p.Status) == data["status"] {
+			mode = p.Queues
+		}
+	}
+	changed := false
+	err = s.db.InTx(ctx, func(tx *store.Tx) error {
+		in, out, err := s.Store.ApplyStatus(ctx, tx, ext, mode)
+		if err != nil {
+			return err
+		}
+		changed = len(in)+len(out) > 0
+		actor := auditlog.Actor{Via: auditlog.ViaSystem}
+		details := map[string]any{"extension_id": data["extension_id"], "reason": "status", "status": data["status"]}
+		for _, list := range []struct {
+			ids    []int64
+			action string
+		}{{in, "queue.agent_logged_in"}, {out, "queue.agent_logged_out"}} {
+			for _, q := range list.ids {
+				var dept int64
+				if err := tx.QueryRow(ctx, `SELECT department_id FROM queues WHERE id = ?`, q).Scan(&dept); err != nil {
+					return err
+				}
+				if err := auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: list.action, TargetType: "queue",
+					TargetID: strconv.FormatInt(q, 10), DepartmentID: dept, Details: details}); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		logging.Logf("queues", "WARN: could not follow a status change of extension %d: %v", ext, err)
+		return
+	}
+	if changed {
+		s.Reload()
 	}
 }
 

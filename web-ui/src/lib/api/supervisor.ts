@@ -463,7 +463,9 @@ export const SupervisorLiveAgentQueue = v.object({
 	wrap_up_until: NullableTime,
 	answered: v.number(),
 	free: v.boolean(),
-	may_change: v.boolean()
+	may_change: v.boolean(),
+	/** The agent's status logged them out of the queue */
+	by_status: v.boolean()
 });
 export type SupervisorLiveAgentQueue = v.InferOutput<typeof SupervisorLiveAgentQueue>;
 

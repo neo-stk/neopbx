@@ -94233,7 +94233,8 @@
           "wrap_up_until",
           "answered",
           "free",
-          "may_change"
+          "may_change",
+          "by_status"
         ],
         "additionalProperties": false,
         "properties": {
@@ -94270,6 +94271,10 @@
           },
           "may_change": {
             "type": "boolean"
+          },
+          "by_status": {
+            "type": "boolean",
+            "description": "The agent's status logged them out of this queue; a status that does not log out brings them back in."
           }
         },
         "description": "One queue membership of an agent on the supervisor live board."

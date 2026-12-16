@@ -51,7 +51,7 @@ Each extension has a profile per status; a status without one has the defaults o
 | `accept_multiple_calls` | Ring while the extension is on a call (call waiting); off takes the busy rule | on, off for `dnd` |
 | `push` | The apps get a push for incoming calls | on, off for `dnd` |
 | `ignore_ring_group_calls` | Ring groups leave the extension out | off |
-| `queues` | What a change to this status does to queue logins: `keep`, `log_in`, `log_out` | `keep`, `log_out` for `away` and `dnd` |
+| `queues` | What a change to this status does to queue logins: `keep`, `log_in`, `log_out` (see below) | `keep`, `log_out` for `away` and `dnd` |
 | `forward` | The rules: `no_answer`, `busy`, `unregistered`, each with a target for `internal` and for `external` callers | none |
 
 A target is a destination `{kind, id}`. The kinds are those of `calling.Kinds` (now `extension`),
@@ -244,3 +244,18 @@ internal and external callers, temporary statuses, call waiting, do not disturb,
 rebound, exceptions by caller and hours, loops and the depth limit, barring, blocks, refused
 ranges, emergency numbers and the department's trunks. The call tests place the same calls through
 the real Asterisk and the carrier simulator with audio checked by frequency.
+
+## Statuses and queue logins
+
+A change of status, by hand, by dial code, by its schedule or when its time runs out, applies the
+new status's `queues` mode to the extension's queue logins (#321):
+
+- `log_out` logs the agent out of every queue they are logged in to and remembers which. So with
+  the defaults, an agent who goes away or switches on do not disturb leaves their queues.
+- `keep` logs them in again to the queues their status logged them out of, and leaves the rest.
+- `log_in` logs them in to every queue they are an agent of.
+
+A login or logout by hand (the console, the web caller, the phone app, `*62`/`*63`) ends what the
+status did: a later status does not log the agent in again where they chose otherwise. Supervisor >
+Live shows an agent the status logged out as "Logged out by status" (`by_status`).
+
