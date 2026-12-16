@@ -856,6 +856,23 @@ test('a second, standard account gets its own printer from an administrator, pri
 		].join('\n'));
 		expect(restored).toBe('plain directory restored');
 		expect(fs.lstatSync(spoolDir).isDirectory()).toBe(true);
+		// The printer's name in the account's own state file is one of its two names, or the administrator's
+		// step refuses before any change (P146c (1))
+		const stateFile = path.join(dir, 'state.json');
+		const stateBefore = fs.readFileSync(stateFile, 'utf8');
+		const marker = 'C:\\Users\\Public\\neopbx-queue-marker.txt';
+		fs.writeFileSync(
+			stateFile,
+			JSON.stringify({ ...JSON.parse(stateBefore), queue: `NeoPBX Fax\u2019; New-Item -ItemType File '${marker}'; \u2019` })
+		);
+		const odd = spawnSync(program, ['add', '--dir', dir, '--account', 'faxstd'], { encoding: 'utf8' });
+		console.log(`a queue name that is not the printer's: exit ${odd.status}\n${odd.stdout}\n${odd.stderr}`);
+		expect(odd.status).toBe(3);
+		expect(odd.stdout).toContain('"message":"step"');
+		expect(odd.stderr).toContain("the queue name is not one of the printer's two names");
+		expect(printers()).not.toContain('NeoPBX Fax (faxstd)');
+		expect(fs.existsSync(marker)).toBe(false);
+		fs.writeFileSync(stateFile, stateBefore);
 		// What the admin prompt does: an administrator sets it up for the account
 		const admin = execFileSync(program, ['add', '--dir', dir, '--account', 'faxstd'], { encoding: 'utf8' });
 		console.log('Windows setup after restoring the plain folder:', admin);
@@ -1056,8 +1073,33 @@ test("Windows: a standard account's printer from before keeps working until an a
 		// account's job is paused, to be counted after the repair, and resumed then
 		fs.rmSync(local, { force: true });
 		expect(await asAccount('faxold', pw, ownJobs(name, false, 'pause'))).toMatch(/pause 2/);
+		// P146c (2): a second account keeps printing while the repair runs; none of its prints may stay in
+		// the queue, where it would count as the account's
+		ps(
+			[
+				`New-LocalUser -Name faxsec -Password (ConvertTo-SecureString '${pw}' -AsPlainText -Force) -PasswordNeverExpires | Out-Null`,
+				"Add-LocalGroupMember -Group 'Users' -Member faxsec -ErrorAction SilentlyContinue",
+				"Add-LocalGroupMember -Group 'Performance Log Users' -Member faxsec"
+			].join('\n')
+		);
+		const printing = asAccount(
+			'faxsec',
+			pw,
+			[
+				'$ok = 0; $no = 0; $end = (Get-Date).AddSeconds(30)',
+				`while ((Get-Date) -lt $end) { try { 'During the repair' | Out-Printer -Name '${name}' -ErrorAction Stop; $ok++ } catch { $no++ }; Start-Sleep -Milliseconds 300 }`,
+				'"printed $ok refused $no"'
+			].join('\n')
+		);
+		// The second account's first prints are in before the repair starts
+		await expect
+			.poll(async () => Number((await asAccount('faxold', pw, ownJobs(name, false))).match(/jobs (\d+)/)?.[1] ?? 0), { timeout: 60_000 })
+			.toBeGreaterThan(2);
 		const repaired = execFileSync(program, ['add', '--dir', dir, '--account', 'faxold'], { encoding: 'utf8' });
 		console.log(repaired);
+		const during = await printing;
+		console.log(`the second account during the repair: ${during}`);
+		expect(Number(during.match(/refused (\d+)/)?.[1] ?? 0)).toBeGreaterThan(0);
 		expect(repaired).toContain('"state":"ready"');
 		expect(printers()).toContain(local);
 		expect(printers()).not.toContain(old);
@@ -1070,6 +1112,7 @@ test("Windows: a standard account's printer from before keeps working until an a
 	} finally {
 		removeTestPrinters('NeoPBX Fax (faxold)*');
 		ps('Remove-LocalUser -Name faxold -ErrorAction SilentlyContinue');
+		ps('Remove-LocalUser -Name faxsec -ErrorAction SilentlyContinue');
 	}
 });
 
@@ -1130,6 +1173,8 @@ test("the elevated step removes the account's own printer", async () => {
 	const removed = spawnSync(program, ['remove', '--dir', dir, '--admin'], { encoding: 'utf8' });
 	console.log(`remove: exit ${removed.status}\n${removed.stdout}\n${removed.stderr}`);
 	expect(removed.status).toBe(0);
+	// The runner's program has the rights already: the step runs in it, with no prompt
+	expect(removed.stderr).toContain("the administrator's step runs in this program, which has the rights");
 	expect(removed.stdout).toContain('"state":"off"');
 	await expect.poll(hasPrinter, { timeout: 60_000 }).toBe(false);
 	// Signing out and in again puts it back with its state written, for the uninstaller
@@ -1173,6 +1218,8 @@ test("from an administrator's filtered token the remove asks Windows for elevati
 	}
 	console.log(`raised remove: ${said}`);
 	expect(said).toContain('"state":"off"');
+	// Through Windows' prompt, not in the filtered program itself
+	expect(said).toContain("asking Windows for an administrator's rights for the step");
 	await expect.poll(hasPrinter, { timeout: 60_000 }).toBe(false);
 	fake.state.signedIn = false;
 	await reloadSystem();
@@ -1181,6 +1228,56 @@ test("from an administrator's filtered token the remove asks Windows for elevati
 	await reloadSystem();
 	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(true);
 	await expect.poll(() => fs.existsSync(path.join(dir, 'state.json')), { timeout: 60_000 }).toBe(true);
+});
+
+test("both of the printer's names taken by other printers: said as such, through Windows' prompt and from an elevated program", async () => {
+	test.setTimeout(300_000);
+	test.skip(!win, 'Windows only');
+	const program = path.join(path.dirname(exe), 'resources', 'fax-printer', 'neopbx-fax-printer.exe');
+	const dir = path.join(userData(), 'fax-printer');
+	// Signed out, the app takes its printer away and leaves the names to others
+	fake.state.signedIn = false;
+	await reloadSystem();
+	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(false);
+	const folder = 'C:\\neopbx-taken';
+	const taken = [`NeoPBX Fax`, `NeoPBX Fax (${process.env.USERNAME})`];
+	fs.mkdirSync(folder, { recursive: true });
+	try {
+		ps(
+			taken
+				.map((name, i) => {
+					const port = path.join(folder, `${i}.pdf`);
+					return `Add-PrinterPort -Name '${port}'; Add-Printer -Name '${name}' -DriverName 'Microsoft Print To PDF' -PortName '${port}'`;
+				})
+				.join('\n')
+		);
+		// From a program that has the rights: the step runs in it and refuses with its own code (P146c (3))
+		const direct = spawnSync(program, ['add', '--dir', dir, '--admin'], { encoding: 'utf8' });
+		console.log(`both names taken, elevated: exit ${direct.status}\n${direct.stdout}\n${direct.stderr}`);
+		expect(direct.stdout).toContain('"message":"name_taken"');
+		expect(direct.stderr).toContain("the administrator's step runs in this program, which has the rights");
+		// Through Windows' prompt from a filtered token: the same code, not "wrong profile"
+		const out = path.join('C:\\Users\\Public', 'neopbx-taken.txt');
+		const cmd = path.join('C:\\Users\\Public', 'neopbx-taken.cmd');
+		fs.rmSync(out, { force: true });
+		fs.writeFileSync(cmd, `@"${program}" add --dir "${dir}" --admin > "${out}" 2>&1\r\n`);
+		execFileSync('runas', ['/trustlevel:0x20000', cmd], { stdio: 'ignore' });
+		await expect.poll(() => (fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : ''), { timeout: 120_000 }).toContain('"state"');
+		const prompted = fs.readFileSync(out, 'utf8');
+		console.log(`both names taken, through the prompt: ${prompted}`);
+		expect(prompted).toContain('"message":"name_taken"');
+		expect(prompted).not.toContain('profile_mismatch');
+		expect(prompted).toContain("asking Windows for an administrator's rights for the step");
+		// The other printers stay as they were
+		for (const [i, name] of taken.entries()) expect(printers()).toContain(`${name} | ${path.join(folder, `${i}.pdf`)}`);
+	} finally {
+		ps(taken.map((name) => `Remove-Printer -Name '${name}' -ErrorAction SilentlyContinue`).join('\n'));
+		ps(`Get-PrinterPort | Where-Object { $_.Name -like '${folder}*' } | Remove-PrinterPort -ErrorAction SilentlyContinue`);
+		fs.rmSync(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
+		fake.state.signedIn = true;
+		await reloadSystem();
+	}
+	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(true);
 });
 
 test('macOS: an app moved to the Bin keeps its printer at the next start, and takes it with its sign-in entry once it was gone for 14 days', async () => {
