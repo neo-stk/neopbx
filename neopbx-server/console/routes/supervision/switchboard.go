@@ -137,7 +137,9 @@ func (h *handlers) switchboard(w http.ResponseWriter, r *http.Request) {
 		calls, err = h.d.PBX.Calls(ctx)
 		out.Live = err == nil
 	}
-	queueList, _, err := queuestore.List(ctx, h.d.Store, g.Scope("queue.view"), queuestore.Filter{}, 500, 0)
+	queueList, err := allPages(func(limit, offset int) ([]queuestore.Queue, int, error) {
+		return queuestore.List(ctx, h.d.Store, g.Scope("queue.view"), queuestore.Filter{}, limit, offset)
+	})
 	if err != nil {
 		routeutil.Internal(w, r, "queues", err)
 		return
@@ -203,7 +205,9 @@ func (h *handlers) switchboard(w http.ResponseWriter, r *http.Request) {
 // calls offered to them now. nil when they are no agent.
 func (h *handlers) agentPanel(r *http.Request, ext int64) (*agentPanel, error) {
 	ctx := r.Context()
-	list, _, err := queuestore.List(ctx, h.d.Store, accessAll(), queuestore.Filter{ExtensionID: ext}, 500, 0)
+	list, err := allPages(func(limit, offset int) ([]queuestore.Queue, int, error) {
+		return queuestore.List(ctx, h.d.Store, accessAll(), queuestore.Filter{ExtensionID: ext}, limit, offset)
+	})
 	if err != nil || len(list) == 0 {
 		return nil, err
 	}
