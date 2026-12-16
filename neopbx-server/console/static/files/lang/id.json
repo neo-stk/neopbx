@@ -8420,6 +8420,7 @@
     "key_invalid": "Gunakan satu tombol: 0 sampai 9, * atau #.",
     "language": "Bahasa pesan suara",
     "language_default": "Bahasa server",
+    "leave_prompts": "Beri tahu penelepon alasannya sebelum diteruskan",
     "list_failed": "Antrean tidak dapat dimuat.",
     "live_agents": "Agen bebas: {free} dari {total}",
     "live_failed": "Status langsung tidak dapat dimuat.",

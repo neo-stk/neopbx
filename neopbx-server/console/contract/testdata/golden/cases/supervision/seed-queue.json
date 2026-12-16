@@ -94,6 +94,7 @@
         "intro_full": false,
         "intro_prompt": "",
         "language": "",
+        "leave_prompts": true,
         "live": null,
         "max_callers": 20,
         "max_wait_seconds": 600,

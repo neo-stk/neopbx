@@ -8420,6 +8420,7 @@
     "key_invalid": "Nutze eine Taste: 0 bis 9, * oder #.",
     "language": "Sprache der Ansagen",
     "language_default": "Die Sprache des Servers",
+    "leave_prompts": "Anrufenden vor dem Weiterleiten sagen, warum",
     "list_failed": "Die Warteschlangen konnten nicht geladen werden.",
     "live_agents": "Freie Agenten: {free} von {total}",
     "live_failed": "Der Live-Stand konnte nicht geladen werden.",

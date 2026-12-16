@@ -41,6 +41,18 @@ type waitApp struct {
 	// booked is set when the caller booked a callback; the call ends
 	// after the confirmation.
 	booked bool
+	// leaving is where the caller goes once the prompt that tells them
+	// why ends (Queue.LeavePrompts); nil while they wait.
+	leaving *leaving
+}
+
+// leaving is a caller the queue sends on after a prompt: to ref (zero:
+// it gives up) because of why. overflow is set for a caller who waited
+// in the queue (the timeout), unset for one turned away on entry.
+type leaving struct {
+	ref      engine.Ref
+	why      string
+	overflow bool
 }
 
 func (a *waitApp) Name() string { return "queue" }
@@ -80,11 +92,11 @@ func (a *waitApp) Enter(c *engine.Call) {
 	switch {
 	case q.cfg.MaxCallers > 0 && m.waitingIn(q) >= q.cfg.MaxCallers:
 		q.stats.Full++
-		a.leaveAt(c, q.cfg.Full, "full")
+		a.turnAway(c, q.cfg.Full, "full", PromptFull)
 		return
 	case !q.cfg.NoAgents.IsZero() && m.loggedIn(q) == 0:
 		q.stats.NoAgents++
-		a.leaveAt(c, q.cfg.NoAgents, "no_agents")
+		a.turnAway(c, q.cfg.NoAgents, "no_agents", PromptNoAgents)
 		return
 	}
 	if err := c.WaitWithMusic(q.cfg.Music); err != nil {
@@ -157,6 +169,62 @@ func (a *waitApp) leaveAt(c *engine.Call, ref engine.Ref, why string) {
 	c.Enter(app)
 }
 
+// turnAway sends a caller who arrives at a full queue, or one without
+// agents, on to ref. With LeavePrompts the queue answers and tells them
+// why first (#310).
+func (a *waitApp) turnAway(c *engine.Call, ref engine.Ref, why, prompt string) {
+	q := a.cl.q
+	if !q.cfg.LeavePrompts {
+		a.leaveAt(c, ref, why)
+		return
+	}
+	a.why = why
+	a.cl.gone = true
+	if err := c.WaitWithMusic(q.cfg.Music); err != nil {
+		a.leaveAt(c, ref, why)
+		return
+	}
+	a.leaving = &leaving{ref: ref, why: why}
+	if !a.play(c, Prompt{ID: prompt}) {
+		a.leaving = nil
+		a.leaveAt(c, ref, why)
+	}
+}
+
+// timeOut sends a caller who waited the longest wait on: with
+// LeavePrompts the agents' phones stop and queue.no_agents tells them why
+// first (#310), then they go to the timeout destination.
+func (a *waitApp) timeOut(c *engine.Call) {
+	m := a.m
+	cl := a.cl
+	q := cl.q
+	if !q.cfg.LeavePrompts {
+		m.overflow(cl, q.cfg.Timeout, "timeout")
+		return
+	}
+	a.why = "timeout"
+	m.remove(cl, "timeout")
+	for ext, r := range cl.ringers {
+		r.Stop(c, nil, asterisk.CauseNormal, engine.LegCancelled)
+		c.Cancel(offerTimer + ext)
+	}
+	clear(cl.ringers)
+	for _, t := range []string{timerMaxWait, timerSLA, timerPosition, timerComfort, timerCallback} {
+		c.Cancel(t)
+	}
+	if a.playback != "" {
+		pb := a.playback
+		_ = c.Do("stop playback", func(ctx context.Context, p asterisk.Port) error { return p.StopPlayback(ctx, pb) })
+		a.playback = ""
+	}
+	m.republish()
+	a.leaving = &leaving{ref: q.cfg.Timeout, why: "timeout", overflow: true}
+	if !a.play(c, Prompt{ID: PromptNoAgents}) {
+		a.leaving = nil
+		m.overflow(cl, q.cfg.Timeout, "timeout")
+	}
+}
+
 // play plays prompts to the caller unless another prompt plays.
 func (a *waitApp) play(c *engine.Call, prompts ...Prompt) bool {
 	if a.playback != "" {
@@ -227,7 +295,9 @@ func (a *waitApp) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 	}
 	if leg != nil && leg == c.Caller() {
 		if leg.Gone {
-			if !a.booked {
+			// A caller who hangs up while the queue tells them why it
+			// sends them on is no abandoned call: they were sent on
+			if !a.booked && a.leaving == nil {
 				cl.q.stats.Abandoned++
 				a.why = "abandoned"
 			}
@@ -275,6 +345,15 @@ func (a *waitApp) offerFailed(c *engine.Call, ext string, r *engine.Ringer, resu
 // a callback's confirmation, offers start after an intro.
 func (a *waitApp) playbackDone(c *engine.Call) {
 	a.playback = ""
+	if l := a.leaving; l != nil {
+		a.leaving = nil
+		if l.overflow {
+			a.m.overflow(a.cl, l.ref, l.why)
+		} else {
+			a.leaveAt(c, l.ref, l.why)
+		}
+		return
+	}
 	if a.booked {
 		c.End(engine.OutcomeCancelled, engine.EndedBySystem, asterisk.CauseNormal)
 		return
@@ -373,7 +452,7 @@ func (a *waitApp) Timer(c *engine.Call, name string) {
 			return
 		}
 		q.stats.TimedOut++
-		m.overflow(cl, q.cfg.Timeout, "timeout")
+		a.timeOut(c)
 	case timerSLA:
 		cl.slaBreached = true
 		q.stats.SLABreached++

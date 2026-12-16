@@ -8420,6 +8420,7 @@
     "key_invalid": "키 하나를 사용하세요: 0~9, * 또는 #.",
     "language": "안내 언어",
     "language_default": "서버 언어",
+    "leave_prompts": "다른 곳으로 보내기 전에 발신자에게 이유 안내",
     "list_failed": "대기열을 불러오지 못했습니다.",
     "live_agents": "여유 상담원: {total}명 중 {free}명",
     "live_failed": "실시간 상태를 불러오지 못했습니다.",

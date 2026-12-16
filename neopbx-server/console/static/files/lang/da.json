@@ -8420,6 +8420,7 @@
     "key_invalid": "Brug én tast: 0 til 9, * eller #.",
     "language": "Sprog for beskeder",
     "language_default": "Serverens sprog",
+    "leave_prompts": "Fortæl opkalderne hvorfor, før de sendes videre",
     "list_failed": "Køerne kunne ikke indlæses.",
     "live_agents": "Ledige agenter: {free} af {total}",
     "live_failed": "Live-status kunne ikke indlæses.",

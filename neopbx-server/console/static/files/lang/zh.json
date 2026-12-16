@@ -8420,6 +8420,7 @@
     "key_invalid": "请使用一个按键：0 到 9、* 或 #。",
     "language": "提示音语言",
     "language_default": "服务器的语言",
+    "leave_prompts": "转送前告知来电者原因",
     "list_failed": "无法加载队列。",
     "live_agents": "空闲坐席：{free} / {total}",
     "live_failed": "无法加载实时状态。",

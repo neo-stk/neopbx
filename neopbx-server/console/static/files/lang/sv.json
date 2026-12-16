@@ -8420,6 +8420,7 @@
     "key_invalid": "Använd en knapp: 0 till 9, * eller #.",
     "language": "Språk för meddelanden",
     "language_default": "Serverns språk",
+    "leave_prompts": "Berätta för uppringare varför innan de skickas vidare",
     "list_failed": "Köerna kunde inte läsas in.",
     "live_agents": "Lediga agenter: {free} av {total}",
     "live_failed": "Live-läget kunde inte läsas in.",

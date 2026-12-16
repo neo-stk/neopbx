@@ -8420,6 +8420,7 @@
     "key_invalid": "Utilisez une seule touche : 0 à 9, * ou #.",
     "language": "Langue des annonces",
     "language_default": "La langue du serveur",
+    "leave_prompts": "Dire à l’appelant pourquoi avant de le renvoyer",
     "list_failed": "Les files n'ont pas pu être chargées.",
     "live_agents": "Agents libres : {free} sur {total}",
     "live_failed": "L'état en direct n'a pas pu être chargé.",

@@ -8420,6 +8420,7 @@
     "key_invalid": "Folosește o singură tastă: 0–9, * sau #.",
     "language": "Limba mesajelor",
     "language_default": "Limba serverului",
+    "leave_prompts": "Spune apelanților motivul înainte de a-i redirecționa",
     "list_failed": "Cozile nu au putut fi încărcate.",
     "live_agents": "Agenți liberi: {free} din {total}",
     "live_failed": "Starea în timp real nu a putut fi încărcată.",

@@ -8420,6 +8420,7 @@
     "key_invalid": "請使用一個按鍵：0 到 9、* 或 #。",
     "language": "提示音語言",
     "language_default": "伺服器的語言",
+    "leave_prompts": "轉送前告知來電者原因",
     "list_failed": "無法載入佇列。",
     "live_agents": "空閒客服人員：{free} / {total}",
     "live_failed": "無法載入即時狀態。",
