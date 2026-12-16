@@ -350,6 +350,8 @@ func TestEmergencyCallsTryTheCompanysOwnLinesFirst(t *testing.T) {
 func TestARefusalOnALineUnderTestTakesTheNextLine(t *testing.T) {
 	t.Parallel()
 	holds := pbx.NewControlOnly(nil, nil)
+	// Alice's own number is on the address line, so that line goes
+	// first whatever the rule's order (#1076); the test holds it.
 	setup := outsideSetup(func(r *engine.Routing) {
 		r.Outbound = []engine.OutboundRule{{ID: "r1", TrunkIDs: []string{calls.TrunkRegistration, calls.TrunkAddress}}}
 	})
@@ -378,26 +380,26 @@ func TestARefusalOnALineUnderTestTakesTheNextLine(t *testing.T) {
 		return rec
 	}
 	refused := carriersim.FailingNumber(403)
-	release := holds.HoldTrunk(engine.TrunkEndpointPrefix + calls.TrunkRegistration)
+	release := holds.HoldTrunk(engine.TrunkEndpointPrefix + calls.TrunkAddress)
 	rec := call("c1", refused)
-	if got := tried(carriersim.National(refused)); !slices.Equal(got, []carriersim.Trunk{carriersim.Registration, carriersim.Address}) {
+	if got := tried(carriersim.National(refused)); !slices.Equal(got, []carriersim.Trunk{carriersim.Address, carriersim.Registration}) {
 		t.Errorf("a 403 on the held line tried %v (outcome %s)", got, rec.Outcome)
 	}
 	busy := carriersim.BusyNumber(2)
 	rec = call("c2", busy)
-	if got := tried(carriersim.National(busy)); !slices.Equal(got, []carriersim.Trunk{carriersim.Registration}) || rec.Outcome != engine.OutcomeBusy {
+	if got := tried(carriersim.National(busy)); !slices.Equal(got, []carriersim.Trunk{carriersim.Address}) || rec.Outcome != engine.OutcomeBusy {
 		t.Errorf("a busy number on the held line tried %v (outcome %s)", got, rec.Outcome)
 	}
 	// A number that does not exist is no refusal of the line.
 	unknown := carriersim.FailingNumber(404)
 	rec = call("c3", unknown)
-	if got := tried(carriersim.National(unknown)); !slices.Equal(got, []carriersim.Trunk{carriersim.Registration}) {
+	if got := tried(carriersim.National(unknown)); !slices.Equal(got, []carriersim.Trunk{carriersim.Address}) {
 		t.Errorf("a 404 on the held line tried %v (outcome %s)", got, rec.Outcome)
 	}
 	release()
 	before := len(tried(carriersim.National(refused)))
 	call("c4", refused)
-	if got := tried(carriersim.National(refused)); len(got) != before+1 || got[len(got)-1] != carriersim.Registration {
+	if got := tried(carriersim.National(refused)); len(got) != before+1 || got[len(got)-1] != carriersim.Address {
 		t.Errorf("a 403 without a hold tried %v", got[before:])
 	}
 	p.AssertIdle(ctx)
