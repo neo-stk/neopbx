@@ -218,6 +218,12 @@ func (h *handlers) personal(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) ensurePersonal(w http.ResponseWriter, r *http.Request) {
+	// The room and its passcode are the person's own: a scoped token only
+	// when its permissions name meeting.edit (#2104)
+	if !authn.Grants(r).ActsForSelfWith("meeting.edit") {
+		routeutil.Forbidden(w, r)
+		return
+	}
 	m, made, err := h.svc.EnsurePersonal(r.Context(), viewer(r), authn.Actor(r))
 	if err != nil {
 		fail(w, r, "make personal room", err)

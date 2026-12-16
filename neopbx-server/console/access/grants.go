@@ -313,6 +313,14 @@ func (g *Grants) ActsForSelf() bool {
 	return g != nil && g.limit == nil
 }
 
+// ActsForSelfWith reports whether the request may act on the account's own
+// things that permission p covers: as ActsForSelf, and a scoped token whose
+// permissions name p (its own meetings for a token with the meeting
+// permissions).
+func (g *Grants) ActsForSelfWith(p string) bool {
+	return g != nil && !g.disabled && (g.limit == nil || g.limit.Has(p))
+}
+
 // CanManage reports whether the account may use p (account.edit,
 // account.delete, account.sessions) on the account target: the owner may
 // manage everyone; only the owner manages an owner; a system role manages
