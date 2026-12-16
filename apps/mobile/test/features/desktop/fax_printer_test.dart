@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/app/router.dart';
 import 'package:neopbx/core/api/api_caller.dart';
+import 'package:neopbx/core/logging/app_log.dart';
 import 'package:neopbx/core/platform/desktop_links.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/storage/stores.dart';
@@ -1553,25 +1554,54 @@ void main() {
     expect(printer.applied.last, (want: true, admin: true, keep: false));
   }, variant: linux);
 
-  testWidgets('the wake link brings the window up and has the printer look for what waits', (tester) async {
-    final printer = _Printer()..background = true;
-    final links = StreamController<String>.broadcast();
-    addTearDown(links.close);
-    final container = await _desktop(
-      tester,
-      printer,
-      FakeFaxRepository(),
-      extra: [desktopLinksProvider.overrideWithValue(_WakeLinks(links.stream))],
+  for (final printed in [true, false]) {
+    testWidgets(
+      'the wake link has the printer look for what waits and keeps the main window away while the fax window shows '
+      'the print (printed: $printed)',
+      (tester) async {
+        final printer = _Printer(registered: true, waiting: (count: 3, since: DateTime.now()))..background = true;
+        // The printer comes up after the app started in the tray, with three printouts that waited
+        final started = Completer<void>();
+        final popup = _Popup();
+        final links = StreamController<String>.broadcast();
+        addTearDown(links.close);
+        final container = await _desktop(
+          tester,
+          printer,
+          FakeFaxRepository(),
+          popup: popup,
+          start: ({required wanted}) async {
+            await started.future;
+            return printer;
+          },
+          extra: [desktopLinksProvider.overrideWithValue(_WakeLinks(links.stream))],
+        );
+        // Started by the print: the main window is in the tray before the printer is ready
+        final window = container.read(desktopWindowProvider);
+        await window.hide();
+        popup.mount(tester);
+        links.add('neopbx-fax://printouts');
+        await _settle(tester);
+        started.complete();
+        await _settle(tester);
+        expect(printer.applied, isNotEmpty);
+        expect(container.read(faxPrinterProvider).waitingCount, greaterThan(0));
+        if (printed) {
+          // The print that opened the app: the program hands it over to be opened, apart from those that waited
+          printer.items.add(Printout('wake', 'wake.tif', 1, DateTime.now(), offerOnly: false));
+          printer.changes.add(const PrinterEvent('printouts'));
+        }
+        await _settle(tester);
+        expect(await window.visible(), isFalse, reason: 'the main window came up with the fax window');
+        await tester.pump(const Duration(seconds: 21));
+        await _settle(tester);
+        // Without a print the fax window could show, the main window comes up: nothing waits without a word
+        expect(await window.visible(), !printed);
+        expect(popup.opened, printed ? 1 : 0);
+      },
+      variant: linux,
     );
-    await _settle(tester);
-    final window = container.read(desktopWindowProvider);
-    await window.hide();
-    final looks = printer.applied.length;
-    links.add('neopbx-fax://printouts');
-    await _settle(tester);
-    expect(await window.visible(), isTrue);
-    expect(printer.applied.length, greaterThan(looks));
-  }, variant: linux);
+  }
 
   for (final locked in [true, false]) {
     testWidgets(
@@ -2509,6 +2539,72 @@ cat >/dev/null
     expect(find.textContaining('1 printout waiting since'), findsWidgets);
     expect(repo.sent, isEmpty);
   }, variant: linux);
+
+  test('a print that started the app counts as shown only when the fax window shows it', () async {
+    for (final canPresent in [true, false]) {
+      final printer = _Printer();
+      addTearDown(printer.changes.close);
+      final container = ProviderContainer(
+        overrides: [
+          startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
+          printerAccessProvider.overrideWith((ref) async => (want: true, keep: false, active: 'first')),
+          canPresentPrintoutProvider.overrideWithValue(() => canPresent),
+          faxPrintoutInMainWindowProvider.overrideWithValue(false),
+          faxPopupFactoryProvider.overrideWithValue(() => _Popup(more: true)),
+          faxRepositoryProvider.overrideWithValue(FakeFaxRepository()),
+          openPrintoutProvider.overrideWithValue((account, id, draft, done) {}),
+        ],
+      );
+      addTearDown(container.dispose);
+      final controller = container.read(faxPrinterProvider.notifier);
+      final presented = controller.presentedAfterWake();
+      controller.woken();
+      await container.read(printerAccessProvider.future);
+      await controller.checkStatus();
+      printer.printPage('wake');
+      await Future<void>.delayed(Duration.zero);
+      await controller.checkStatus();
+      expect(await presented.timeout(const Duration(seconds: 5)), canPresent, reason: 'can present: $canPresent');
+    }
+  });
+
+  test('the fax window logs how long it came after the print, from the system queue\'s time', () async {
+    final dir = Directory.systemTemp.createTempSync('neopbx-fax-log');
+    final log = appLog = AppLog(dir.path);
+    addTearDown(() {
+      appLog = null;
+      dir.deleteSync(recursive: true);
+    });
+    final printer = _Printer();
+    addTearDown(printer.changes.close);
+    final container = ProviderContainer(
+      overrides: [
+        startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
+        printerAccessProvider.overrideWith((ref) async => (want: true, keep: false, active: 'first')),
+        canPresentPrintoutProvider.overrideWithValue(() => true),
+        faxPrintoutInMainWindowProvider.overrideWithValue(false),
+        faxPopupFactoryProvider.overrideWithValue(() => _Popup(more: true)),
+        faxRepositoryProvider.overrideWithValue(FakeFaxRepository()),
+        openPrintoutProvider.overrideWithValue((account, id, draft, done) {}),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(faxPrinterProvider.notifier);
+    await container.read(printerAccessProvider.future);
+    await controller.checkStatus();
+    final queued = DateTime.now().subtract(const Duration(milliseconds: 2500));
+    printer.changes.add(
+      PrinterEvent('printouts', jobs: [PrinterJob('j1', 'pending', offerOnly: false, queued: queued)]),
+    );
+    for (var i = 0; i < 10; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    await log.flush(limit: const Duration(minutes: 2));
+    final records = [for (final l in File(log.path).readAsLinesSync()) jsonDecode(l) as Map<String, Object?>];
+    final shown = records.where((r) => r['event'] == 'fax_printer' && r['kind'] == 'shown').single;
+    expect(shown['ms'], allOf(greaterThanOrEqualTo(2500), lessThan(10000)));
+    await log.close();
+  });
 
   test('a printout opens in the main window, and no fax window is made', () async {
     final printer = _Printer();

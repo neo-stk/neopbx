@@ -24,15 +24,23 @@ String? printerDirectory({Map<String, String>? environment, TargetPlatform? plat
 const _letter = {'US', 'CA', 'MX', 'PH', 'CL', 'CO', 'VE', 'GT', 'CR', 'PA', 'DO', 'PR', 'SV', 'NI', 'HN', 'BZ'};
 
 class PrinterJob {
-  const PrinterJob(this.id, this.state, {this.offerOnly});
+  const PrinterJob(this.id, this.state, {this.offerOnly, this.queued});
 
   final String id;
   final String state;
   final bool? offerOnly;
 
+  /// When the job came into the system's print queue (the print), if the program knows
+  final DateTime? queued;
+
   static List<PrinterJob> parse(List<Object?> values) => [
     for (final job in values.cast<Map<String, Object?>>())
-      PrinterJob(job['id']! as String, job['state']! as String, offerOnly: job['offer_only'] as bool?),
+      PrinterJob(
+        job['id']! as String,
+        job['state']! as String,
+        offerOnly: job['offer_only'] as bool?,
+        queued: DateTime.tryParse(job['queued_at'] as String? ?? ''),
+      ),
   ];
 }
 

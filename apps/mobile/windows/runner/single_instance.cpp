@@ -3,6 +3,7 @@
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
 
+#include <cctype>
 #include <memory>
 #include <optional>
 
@@ -116,6 +117,10 @@ std::string StartServer() {
 bool StartedHidden() {
   for (const auto& a : g_start_arguments) {
     if (a == "--hidden") return true;
+    // Started by a print: the fax window shows it, the app stays in the tray (#2023)
+    std::string lower(a);
+    for (auto& c : lower) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    if (lower == "neopbx-fax://printouts" || lower == "neopbx-fax://printouts/") return true;
   }
   return false;
 }
