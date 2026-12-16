@@ -68,6 +68,10 @@ func TestACallOnTwoTrunksCountsOnBoth(t *testing.T) {
 	}
 	h.carrierB.HangUp()
 	h.settle()
+	// The record keeps the line the call came in on (#280).
+	if rec, ok := h.journal.Get("c1"); !ok || rec.TrunkID != "1" {
+		t.Errorf("the record's trunk is %q, want the first line", rec.TrunkID)
+	}
 	h.assertClean()
 }
 

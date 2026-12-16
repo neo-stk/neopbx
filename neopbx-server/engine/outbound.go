@@ -110,7 +110,12 @@ func (o *OutboundDial) tryNext(c *Call) {
 			continue
 		}
 		o.leg = leg
-		c.rec.TrunkID = choice.TrunkID
+		if c.caller == nil || c.caller.Trunk == "" {
+			// A call that came in on a line keeps that line in its
+			// record when it goes out on another; the legs name both
+			// (#280).
+			c.rec.TrunkID = choice.TrunkID
+		}
 		if o.d.Anonymous && !o.emergency {
 			c.rec.CallerIDPresented = "anonymous"
 		} else {

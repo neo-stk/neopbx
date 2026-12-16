@@ -694,7 +694,8 @@ the latest every 250 ms, so a slow database never holds up the engine's loop.
 The tables:
 
 - `calls`: direction, department (for scoping), from and to (number, name, extension, device),
-  who answered on which device, trunk, DID, outbound rule, the caller ID as received and as
+  who answered on which device, trunk (the one the call came in on, else the one it went out on;
+  `call_legs` name every trunk), DID, outbound rule, the caller ID as received and as
   presented, anonymous, emergency, start, answer and end (RFC 3339 UTC with milliseconds),
   `ring_ms`, `talk_ms`, outcome, who ended it and the Q.850 cause, and `emergency_ms`, the part of
   `talk_ms` with the emergency service, which no daily minutes count
