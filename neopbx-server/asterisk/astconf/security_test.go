@@ -353,7 +353,9 @@ func TestEveryEngineEntryChecksUTF8(t *testing.T) {
 	for _, ctx := range []string{DeviceContext, TrunkContext} {
 		sec := ext[strings.Index(ext, "["+ctx+"]"):]
 		sec = sec[:strings.Index(sec[1:], "\n[")+1]
-		n := strings.Count(sec, "same => n(enter),Stasis(")
+		// The trunk entry cuts the caller number first (#1944), so its
+		// Stasis step has its own label
+		n := strings.Count(sec, "same => n(enter),Stasis(") + strings.Count(sec, "same => n(stasis),Stasis(")
 		if n == 0 || strings.Count(sec, ",1,"+dialled+"\n") != n || strings.Count(sec, callID+"\n") != n {
 			t.Errorf("%s: not every entry reads the dialled string and the Call-ID from 0x80 on:\n%s", ctx, sec)
 		}
@@ -390,7 +392,7 @@ func TestContactUserReachesTheEngine(t *testing.T) {
 		c.Trunks = append(c.Trunks, Trunk{ID: "t5", Mode: TrunkRegister, Host: "198.51.100.9", Transport: TransportUDP,
 			Username: "u", Password: "test-only-secret", ContactUser: "inboundcalls", Codecs: []string{"alaw"}})
 	})
-	if n := strings.Count(string(files[FileExtensions]), " same => n(enter),Stasis(neopbx,trunk)"); n != 3 {
+	if n := strings.Count(string(files[FileExtensions]), " same => n(stasis),Stasis(neopbx,trunk)"); n != 3 {
 		t.Errorf("%d trunk entries, want 3 (pattern, s, inbound-calls)", n)
 	}
 	for _, u := range []string{"_X.", "h", "t", "T", "i", "---"} {
@@ -438,5 +440,26 @@ func TestEmergencyTrunkCarriesTheCallerID(t *testing.T) {
 	}
 	if got := FirstHopWithoutCallerID(cfg.Emergency.Route[1:], cfg.Trunks); got != "" {
 		t.Errorf("a route whose first trunk carries the caller ID warns about %q", got)
+	}
+}
+
+// Every trunk entry cuts the caller number before Stasis, so the engine
+// can read a number with bytes that are not ASCII after it (#1944); the
+// device entry, whose caller number is the device's own, does not.
+func TestEveryTrunkEntryCutsTheCallerNumber(t *testing.T) {
+	files := renderSample(t, func(c *Config) { c.Trunks[1].ContactUser = "inbound-calls" })
+	ext := string(files[FileExtensions])
+	trunk, _, _ := strings.Cut(ext[strings.Index(ext, "["+TrunkContext+"]"):], "\n\n")
+	device, _, _ := strings.Cut(ext[strings.Index(ext, "["+DeviceContext+"]"):], "\n\n")
+	entries := strings.Count(trunk, " same => n(stasis),Stasis(neopbx,trunk)")
+	if entries == 0 || strings.Count(trunk, " same => n,Gosub("+CallerNumberContext+",s,1)") != entries ||
+		strings.Count(trunk, " same => n(enter),GotoIf("+utf8ASCII("${CALLERID(num)}")+"?stasis)") != entries {
+		t.Errorf("not every trunk entry cuts the caller number:\n%s", trunk)
+	}
+	if strings.Contains(device, CallerNumberContext) {
+		t.Errorf("the device entry cuts the caller number:\n%s", device)
+	}
+	if !strings.Contains(ext, "["+CallerNumberContext+"]") {
+		t.Error("no caller number context")
 	}
 }

@@ -224,8 +224,10 @@ type StaticRouting struct{ R *Routing }
 // Routing returns the routing.
 func (s StaticRouting) Routing(context.Context) (*Routing, error) { return s.R, nil }
 
-// blocked reports whether a number is blocked in a direction for a
-// department.
+// blocked reports whether a number (E.164, "" for an anonymous caller) is
+// blocked in a direction for a department. A pattern matches in the form
+// it was written and in E.164, so a block written in national or
+// international form holds too (#1944).
 func (r *Routing) blocked(number, direction, department string) bool {
 	for _, b := range r.Blocked {
 		if b.DepartmentID != "" && b.DepartmentID != department {
@@ -234,11 +236,26 @@ func (r *Routing) blocked(number, direction, department string) bool {
 		if b.Direction != "both" && b.Direction != direction {
 			continue
 		}
-		if numbering.Match(b.Pattern, number) {
+		if r.Plan.MatchBlock(b.Pattern, number) {
 			return true
 		}
 	}
 	return false
+}
+
+// callerBlocked reports whether an inbound caller is blocked: the number
+// as it was read (caller, "" when it was not a number) or the number at
+// the start of what the line sent (received), so a blocked number with
+// anything after it stays blocked (#1944).
+func (r *Routing) callerBlocked(received, caller string, as numbering.Format, department string) bool {
+	if r.blocked(caller, "inbound", department) {
+		return true
+	}
+	if r.Plan == nil {
+		return false
+	}
+	lead, ok := r.Plan.Received(numbering.DropSeparators(numbering.LeadingNumber(received)), as)
+	return ok && lead != caller && r.blocked(lead, "inbound", department)
 }
 
 // refused reports whether an E.164 number lies in a refused range.
