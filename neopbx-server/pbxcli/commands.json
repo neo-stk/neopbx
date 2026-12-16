@@ -285,6 +285,10 @@
       "summary": "Updates of the server: what is available, installing a signed release, the channel."
     },
     {
+      "name": "ssh",
+      "summary": "SSH on the VM image: whether it is on, switching it on with keys and off."
+    },
+    {
       "name": "storage",
       "summary": "What the server keeps on disk, how long, and how full the disks are."
     },
@@ -21786,6 +21790,43 @@
       ],
       "examples": [
         "neopbx updates set-settings --channel prerelease"
+      ]
+    },
+    {
+      "name": "ssh show",
+      "summary": "On the VM image: whether SSH is on, for which account and keys, and whether a change still waits.",
+      "route": "GET /api/system/ssh",
+      "permission": "server.config",
+      "examples": [
+        "neopbx ssh show"
+      ]
+    },
+    {
+      "name": "ssh set",
+      "summary": "On the VM image: switch SSH on for the account admin with these public keys, or off.",
+      "description": "On lets the keys in as admin, who may use sudo without a password, so it hands out root. The VM's root unit carries the change out within seconds; ssh show says when it did. Other installs answer ssh_not_here.",
+      "route": "PUT /api/system/ssh",
+      "permission": "server.config",
+      "destructive": true,
+      "flags": [
+        {
+          "name": "on",
+          "in": "body",
+          "type": "bool",
+          "help": "true switches SSH on, false off",
+          "field": "enabled"
+        },
+        {
+          "name": "keys",
+          "in": "body",
+          "type": "string",
+          "help": "the public keys, one per line as in authorized_keys",
+          "field": "keys"
+        }
+      ],
+      "examples": [
+        "neopbx ssh set --on --keys \"$(cat ~/.ssh/id_ed25519.pub)\" --yes",
+        "neopbx ssh set --on=false --yes"
       ]
     },
     {

@@ -62383,6 +62383,169 @@
         }
       }
     },
+    "/api/system/ssh": {
+      "get": {
+        "operationId": "getSSH",
+        "tags": [
+          "system"
+        ],
+        "summary": "Read whether SSH is on (VM image)",
+        "description": "On the VM image: whether SSH is on, for which account and keys, when it last changed, and whether a change waits for the root unit. Other installs answer `available: false`.",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SSHStatus"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "put": {
+        "operationId": "saveSSH",
+        "tags": [
+          "system"
+        ],
+        "summary": "Switch SSH on or off (VM image)",
+        "description": "On the VM image: asks the root unit to switch SSH on for the account `admin` with these public keys, or off. `admin` may use sudo without a password, so this hands out root. The root unit carries it out within seconds; GET says when. Audited with the keys' fingerprints. A browser session needs a step-up first.",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "keys": {
+                    "type": "string",
+                    "description": "The public keys, one per line as in authorized_keys; needed for on. No options, no DSA, no RSA below 2048 bits, at most 10."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Requested: the root unit takes over.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SSHStatus"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`ssh_enabled_missing`, or the body does not read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "`ssh_not_here`: not the VM image.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "description": "`ssh_key_needed` (on without a key), `ssh_bad_key` (a line that is no plain public key SSH takes).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/system/storage": {
       "get": {
         "operationId": "getStorage",
@@ -93178,6 +93341,79 @@
           }
         },
         "description": "The outcome of the last install."
+      },
+      "SSHKey": {
+        "type": "object",
+        "required": [
+          "type",
+          "fingerprint"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string",
+            "description": "SHA256:..., as ssh-keygen -l shows it"
+          },
+          "comment": {
+            "type": "string"
+          }
+        },
+        "description": "A public key SSH lets in, as the console shows it."
+      },
+      "SSHStatus": {
+        "type": "object",
+        "required": [
+          "available",
+          "enabled",
+          "user",
+          "keys",
+          "waiting",
+          "changed_at",
+          "changed_by",
+          "error"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "False outside the VM image."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "user": {
+            "type": "string",
+            "description": "The account SSH lets in, `admin`; empty while off."
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SSHKey"
+            }
+          },
+          "waiting": {
+            "type": "boolean",
+            "description": "A change the root unit has not carried out yet."
+          },
+          "changed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "changed_by": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string",
+            "description": "Why the last change failed, as the system said it; SSH is off then."
+          }
+        },
+        "description": "SSH on the VM image."
       },
       "UpdateSettings": {
         "type": "object",

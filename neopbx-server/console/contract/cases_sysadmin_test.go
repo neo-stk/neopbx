@@ -40,6 +40,9 @@ func init() {
 		write(contract.Case{Name: "updates-go-back-not-here", Method: "POST", Path: "/api/system/updates/go-back"}),
 		write(contract.Case{Name: "updates-upload-not-here", Method: "POST", Path: "/api/system/updates/upload",
 			RawBody: "not an update file", ContentType: "application/x-tar"}),
+		// SSH is the VM image's too: elsewhere it is not available
+		{Name: "ssh", Path: "/api/system/ssh", Roles: admins},
+		write(contract.Case{Name: "ssh-not-here", Method: "PUT", Path: "/api/system/ssh", Body: map[string]any{"enabled": false}}),
 		{Name: "update-settings", Path: "/api/settings/updates", Roles: admins},
 		write(contract.Case{Name: "update-settings-bad", Method: "PUT", Path: "/api/settings/updates", Body: map[string]any{"channel": "nightly"},
 			BadBody: "the channel is not one of the two"}),
