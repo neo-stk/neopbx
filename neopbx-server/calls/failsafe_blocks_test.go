@@ -153,7 +153,10 @@ func TestTheInboundFailsafeChecksALongBlockListInOnePass(t *testing.T) {
 	for i := range 10000 {
 		patterns = append(patterns, fmt.Sprintf("+49301%08d", i))
 	}
-	// The last step holds the blocked number
+	// The blocked number is the last pattern of the first, full step (210
+	// patterns of 18 bytes fill one), where a step cut short by Asterisk
+	// would lose it, and the last pattern of all
+	patterns[209] = "+493023125150"
 	patterns = append(patterns, "+493023125150")
 	pbx := calls.Start(t, blockedFallbackSetup("DE", patterns))
 	pbx.WaitRegistered()
