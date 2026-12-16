@@ -4095,6 +4095,8 @@
     "who_gets_in": "Ki léphet be"
   },
   "errors": {
+    "connection_message": "Az oldal egy része nem érkezett meg, például mert megváltozott a hálózat. A kiszolgáló rendben van: próbálja újra.",
+    "connection_title": "Az oldal betöltése közben megszakadt a kapcsolat",
     "error_details": "Hiba részletei",
     "forbidden_message": "A szerepköre nem tartalmazza ezt az oldalt. Ha szüksége van rá a munkájához, kérje meg egy rendszergazdát, hogy adjon hozzáférést a szerepkörének.",
     "forbidden_title": "Nincs hozzáférése ehhez az oldalhoz",

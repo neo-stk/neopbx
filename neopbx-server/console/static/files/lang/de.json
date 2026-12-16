@@ -4095,6 +4095,8 @@
     "who_gets_in": "Wer hineinkommt"
   },
   "errors": {
+    "connection_message": "Ein Teil dieser Seite ist nicht angekommen, etwa weil das Netzwerk gewechselt hat. Der Server ist in Ordnung: Versuch es noch einmal.",
+    "connection_title": "Die Verbindung ist beim Laden der Seite abgebrochen",
     "error_details": "Fehlerdetails",
     "forbidden_message": "Deine Rolle umfasst diese Seite nicht. Wenn du sie für deine Arbeit brauchst, bitte einen Administrator, deiner Rolle den Zugriff zu geben.",
     "forbidden_title": "Du hast keinen Zugriff auf diese Seite",

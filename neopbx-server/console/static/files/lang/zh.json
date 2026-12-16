@@ -4095,6 +4095,8 @@
     "who_gets_in": "谁能进入"
   },
   "errors": {
+    "connection_message": "此页面的部分内容没有送达,例如因为网络切换。服务器运行正常,请重试。",
+    "connection_title": "页面加载时连接中断",
     "error_details": "错误详情",
     "forbidden_message": "您的角色不包含此页面。如果工作需要，请向管理员申请为您的角色开通访问权限。",
     "forbidden_title": "您没有访问此页面的权限",

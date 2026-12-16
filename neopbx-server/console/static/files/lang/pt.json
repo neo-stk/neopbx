@@ -4095,6 +4095,8 @@
     "who_gets_in": "Quem entra"
   },
   "errors": {
+    "connection_message": "Uma parte desta página não chegou, por exemplo porque a rede mudou. O servidor está bem: tente de novo.",
+    "connection_title": "A ligação caiu enquanto a página carregava",
     "error_details": "Detalhes do erro",
     "forbidden_message": "A sua função não inclui esta página. Se precisar dela para o seu trabalho, peça a um administrador para dar acesso à sua função.",
     "forbidden_title": "Você não tem acesso a esta página",

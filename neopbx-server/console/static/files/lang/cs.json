@@ -4095,6 +4095,8 @@
     "who_gets_in": "Kdo se dostane dovnitř"
   },
   "errors": {
+    "connection_message": "Část této stránky nedorazila, například protože se změnila síť. Server je v pořádku: zkuste to znovu.",
+    "connection_title": "Spojení se při načítání stránky přerušilo",
     "error_details": "Podrobnosti chyby",
     "forbidden_message": "Vaše role tuto stránku nezahrnuje. Pokud ji potřebujete k práci, požádejte administrátora, aby vaší roli přístup udělil.",
     "forbidden_title": "K této stránce nemáte přístup",

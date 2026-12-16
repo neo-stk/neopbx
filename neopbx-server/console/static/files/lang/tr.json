@@ -4095,6 +4095,8 @@
     "who_gets_in": "Kim girebilir"
   },
   "errors": {
+    "connection_message": "Bu sayfanın bir kısmı ulaşmadı, örneğin ağ değiştiği için. Sunucu sorunsuz: yeniden deneyin.",
+    "connection_title": "Sayfa yüklenirken bağlantı koptu",
     "error_details": "Hata ayrıntıları",
     "forbidden_message": "Rolünüz bu sayfayı kapsamıyor. İşiniz için gerekiyorsa bir yöneticiden rolünüze erişim vermesini isteyin.",
     "forbidden_title": "Bu sayfaya erişiminiz yok",

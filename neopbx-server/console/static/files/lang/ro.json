@@ -4095,6 +4095,8 @@
     "who_gets_in": "Cine intră"
   },
   "errors": {
+    "connection_message": "O parte din această pagină nu a ajuns, de exemplu pentru că s-a schimbat rețeaua. Serverul funcționează: încercați din nou.",
+    "connection_title": "Conexiunea s-a întrerupt în timp ce pagina se încărca",
     "error_details": "Detaliile erorii",
     "forbidden_message": "Rolul dvs. nu include această pagină. Dacă aveți nevoie de ea pentru muncă, cereți unui administrator să acorde acces rolului dvs.",
     "forbidden_title": "Nu aveți acces la această pagină",

@@ -4095,6 +4095,8 @@
     "who_gets_in": "Hvem kommer ind"
   },
   "errors": {
+    "connection_message": "En del af siden kom ikke frem, fx fordi netværket skiftede. Serveren er i orden: prøv igen.",
+    "connection_title": "Forbindelsen blev afbrudt, mens siden indlæste",
     "error_details": "Fejldetaljer",
     "forbidden_message": "Din rolle giver ikke adgang til denne side. Hvis du har brug for den i dit arbejde, så bed en administrator om at give din rolle adgang.",
     "forbidden_title": "Du har ikke adgang til denne side",

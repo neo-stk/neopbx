@@ -4095,6 +4095,8 @@
     "who_gets_in": "Hvem som kommer inn"
   },
   "errors": {
+    "connection_message": "En del av siden kom ikke fram, for eksempel fordi nettverket byttet. Serveren er i orden: prøv igjen.",
+    "connection_title": "Forbindelsen brøt mens siden lastet",
     "error_details": "Feildetaljer",
     "forbidden_message": "Rollen din omfatter ikke denne siden. Hvis du trenger den i arbeidet ditt, be en administrator om å gi rollen din tilgang.",
     "forbidden_title": "Du har ikke tilgang til denne siden",
