@@ -84,6 +84,9 @@ final class AppSecurityState {
     if let registrar = registry.registrar(forPlugin: "RecordingAudio") {
       RecordingAudioPlugin.register(with: registrar)
     }
+    if let registrar = registry.registrar(forPlugin: "VoicemailAudio") {
+      RecordingAudioPlugin.register(with: registrar, channel: "org.neopbx.app/voicemail_audio", ownsSession: false)
+    }
     if let registrar = registry.registrar(forPlugin: "ChatPlatform") {
       ChatPlatformPlugin.register(with: registrar)
     }
@@ -332,15 +335,28 @@ class DeviceContactsPlugin: NSObject, FlutterPlugin, CNContactViewControllerDele
   }
 }
 
-/// The channel org.neopbx.app/recording_audio: plays call recording WAV bytes
-/// through the earpiece or speaker with scrubbing.
+/// Plays WAV bytes from memory with scrubbing and speed, without a file or a
+/// local socket. org.neopbx.app/recording_audio (call recordings) sets the
+/// audio session and the earpiece or speaker itself;
+/// org.neopbx.app/voicemail_audio (voicemail and greetings) leaves the session
+/// and the route to the telecom package.
 class RecordingAudioPlugin: NSObject, FlutterPlugin {
   private var player: AVAudioPlayer?
   private var useSpeaker = false
+  private var rate: Float = 1
+  private let ownsSession: Bool
+
+  init(ownsSession: Bool) {
+    self.ownsSession = ownsSession
+  }
 
   static func register(with registrar: FlutterPluginRegistrar) {
-    let channel = FlutterMethodChannel(name: "org.neopbx.app/recording_audio", binaryMessenger: registrar.messenger())
-    registrar.addMethodCallDelegate(RecordingAudioPlugin(), channel: channel)
+    register(with: registrar, channel: "org.neopbx.app/recording_audio", ownsSession: true)
+  }
+
+  static func register(with registrar: FlutterPluginRegistrar, channel name: String, ownsSession: Bool) {
+    let channel = FlutterMethodChannel(name: name, binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(RecordingAudioPlugin(ownsSession: ownsSession), channel: channel)
   }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -356,6 +372,8 @@ class RecordingAudioPlugin: NSObject, FlutterPlugin {
       do {
         try configureSession(speaker: useSpeaker)
         let audio = try AVAudioPlayer(data: typed.data)
+        audio.enableRate = true
+        audio.rate = rate
         audio.prepareToPlay()
         player?.stop()
         player = audio
@@ -378,6 +396,11 @@ class RecordingAudioPlugin: NSObject, FlutterPlugin {
       let ms = (call.arguments as? [String: Any])?["positionMs"] as? Int ?? 0
       player?.currentTime = max(0, TimeInterval(ms) / 1000.0)
       result(nil)
+    case "setSpeed":
+      let value = ((call.arguments as? [String: Any])?["speed"] as? Double) ?? 1
+      rate = value > 0 ? Float(value) : 1
+      player?.rate = rate
+      result(nil)
     case "setRoute":
       useSpeaker = ((call.arguments as? [String: Any])?["speaker"] as? Bool) ?? false
       do {
@@ -399,7 +422,9 @@ class RecordingAudioPlugin: NSObject, FlutterPlugin {
     case "stop":
       player?.stop()
       player = nil
-      try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+      if ownsSession {
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+      }
       result(nil)
     default:
       result(FlutterMethodNotImplemented)
@@ -407,6 +432,7 @@ class RecordingAudioPlugin: NSObject, FlutterPlugin {
   }
 
   private func configureSession(speaker: Bool) throws {
+    guard ownsSession else { return }
     let session = AVAudioSession.sharedInstance()
     let options: AVAudioSession.CategoryOptions = speaker
       ? [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP]

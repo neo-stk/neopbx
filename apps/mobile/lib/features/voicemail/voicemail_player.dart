@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
-import 'package:just_audio/just_audio.dart';
+import 'package:flutter/services.dart';
 
 import 'voicemail_audio_platform.dart';
 import 'wav_encoder.dart';
@@ -119,75 +119,36 @@ abstract interface class VoicemailAudioPlayer {
   Future<void> dispose();
 }
 
-/// Serves WAV bytes directly from RAM to `just_audio` over its in-process
-/// loopback proxy with byte-range seeking and zero disk writes.
-@visibleForTesting
-// ignore: experimental_member_use
-class MemoryWavAudioSource extends StreamAudioSource {
-  MemoryWavAudioSource(Uint8List bytes) : _bytes = Uint8List.fromList(bytes);
-
-  Uint8List _bytes;
-
-  /// Direct backing buffer for tests verifying in-place zero-filling on clear.
-  @visibleForTesting
-  Uint8List get debugBytes => _bytes;
-
-  /// Overwrites and releases the in-memory recording buffer.
-  void clear() {
-    if (_bytes.isEmpty) return;
-    _bytes.fillRange(0, _bytes.length, 0);
-    _bytes = Uint8List(0);
-  }
-
-  @override
-  // ignore: experimental_member_use
-  Future<StreamAudioResponse> request([int? start, int? end]) async {
-    final total = _bytes.length;
-    final from = (start ?? 0).clamp(0, total);
-    final to = (end ?? total).clamp(from, total);
-    // ignore: experimental_member_use
-    return StreamAudioResponse(
-      sourceLength: total,
-      contentLength: to - from,
-      offset: from,
-      stream: Stream<List<int>>.value(Uint8List.sublistView(_bytes, from, to)),
-      contentType: 'audio/wav',
-    );
-  }
-}
-
-/// Real playback engine built on `just_audio` and [VoicemailAudioPlatform].
-///
-/// Voicemail audio is kept only in memory while loaded and wiped on stop,
-/// source change, or disposal so private messages are never written to flash
-/// storage.
-class JustAudioVoicemailPlayer implements VoicemailAudioPlayer {
-  JustAudioVoicemailPlayer(this._platform) {
+/// Plays voicemail and greetings through the app's own native player on the
+/// channel `org.neopbx.app/voicemail_audio` (android/.../RecordingAudio.kt,
+/// ios/Runner/AppDelegate.swift). The WAV bytes go to the platform player in
+/// memory (Android `MediaDataSource`, iOS `AVAudioPlayer(data:)`): no file on
+/// storage and no local HTTP server.
+class NativeVoicemailPlayer implements VoicemailAudioPlayer {
+  NativeVoicemailPlayer(this._platform, {MethodChannel? channel, this.pollInterval = const Duration(milliseconds: 200)})
+    : _channel = channel ?? defaultChannel {
     _init();
   }
 
+  static const defaultChannel = MethodChannel('org.neopbx.app/voicemail_audio');
+
   final VoicemailAudioPlatform _platform;
-  AudioPlayer? _player;
-  MemoryWavAudioSource? _source;
+  final MethodChannel _channel;
+  final Duration pollInterval;
   final _states = StreamController<VoicemailPlaybackState>.broadcast();
   VoicemailPlaybackState _state = const VoicemailPlaybackState();
   bool _disposed = false;
-
-  /// Exposes the current in-memory WAV backing buffer for zero-fill tests.
-  @visibleForTesting
-  Uint8List? get debugSourceBytes => _source?.debugBytes;
+  Timer? _poller;
 
   StreamSubscription<List<VoicemailAudioRoute>>? _routesSub;
   StreamSubscription<bool>? _proximitySub;
-  StreamSubscription<Duration>? _positionSub;
-  StreamSubscription<Duration?>? _durationSub;
-  StreamSubscription<PlayerState>? _playerStateSub;
   StreamSubscription<AudioInterruptionEvent>? _interruptionSub;
   StreamSubscription<void>? _noisySub;
 
   void _init() {
     _routesSub = _platform.audioRoutesChanged.listen((routes) {
       _emit(_state.copyWith(routes: routes));
+      unawaited(_applyNativeRoute());
       unawaited(_syncHardwareState());
     });
     _proximitySub = _platform.proximityNearChanged.listen((near) {
@@ -221,39 +182,6 @@ class JustAudioVoicemailPlayer implements VoicemailAudioPlayer {
     }
   }
 
-  AudioPlayer _ensurePlayer() {
-    final existing = _player;
-    if (existing != null) return existing;
-    final player = AudioPlayer(handleAudioSessionActivation: false);
-    _player = player;
-    _positionSub = player.positionStream.listen((pos) {
-      if (_state.sourceKey != null) {
-        _emit(_state.copyWith(position: pos));
-      }
-    });
-    _durationSub = player.durationStream.listen((dur) {
-      if (dur != null && _state.sourceKey != null) {
-        _emit(_state.copyWith(duration: dur));
-      }
-    });
-    _playerStateSub = player.playerStateStream.listen((ps) {
-      if (_state.sourceKey == null) return;
-      if (ps.processingState == ProcessingState.completed) {
-        _emit(_state.copyWith(status: VoicemailPlaybackStatus.completed, position: _state.duration));
-        unawaited(_syncHardwareState());
-      } else if (ps.processingState == ProcessingState.loading || ps.processingState == ProcessingState.buffering) {
-        _emit(_state.copyWith(status: VoicemailPlaybackStatus.loading));
-      } else if (ps.playing) {
-        _emit(_state.copyWith(status: VoicemailPlaybackStatus.playing));
-        unawaited(_syncHardwareState());
-      } else if (_state.status != VoicemailPlaybackStatus.completed && _state.status != VoicemailPlaybackStatus.error) {
-        _emit(_state.copyWith(status: VoicemailPlaybackStatus.paused));
-        unawaited(_syncHardwareState());
-      }
-    });
-    return player;
-  }
-
   void _emit(VoicemailPlaybackState next) {
     _state = next;
     if (!_states.isClosed) _states.add(next);
@@ -266,21 +194,50 @@ class JustAudioVoicemailPlayer implements VoicemailAudioPlayer {
     await _platform.setPlaybackKeepAlive(playing);
   }
 
-  void _wipeSource() {
-    _source?.clear();
-    _source = null;
+  Future<void> _invoke(String method, [Map<String, Object?>? args]) async {
+    try {
+      await _channel.invokeMethod<void>(method, args);
+    } on PlatformException {
+      // The next call or poll shows the player's state.
+    } on MissingPluginException {
+      // Hosts without the native player (tests, desktop) keep local state.
+    }
   }
 
-  Future<void> _disposePlayerInstance() async {
-    final player = _player;
-    _player = null;
-    await _positionSub?.cancel();
-    _positionSub = null;
-    await _durationSub?.cancel();
-    _durationSub = null;
-    await _playerStateSub?.cancel();
-    _playerStateSub = null;
-    await player?.dispose();
+  Future<void> _applyNativeRoute() =>
+      _invoke('setRoute', {'speaker': _state.activeRoute.kind == VoicemailAudioRouteKind.speaker});
+
+  void _startPolling() {
+    _poller?.cancel();
+    _poller = Timer.periodic(pollInterval, (_) => unawaited(_poll()));
+  }
+
+  void _stopPolling() {
+    _poller?.cancel();
+    _poller = null;
+  }
+
+  Future<void> _poll() async {
+    if (_disposed || !_state.isPlaying) return;
+    Map<Object?, Object?>? raw;
+    try {
+      raw = await _channel.invokeMethod<Map<Object?, Object?>>('position');
+    } on Object {
+      return;
+    }
+    if (raw == null || _disposed || !_state.isPlaying) return;
+    final durMs = (raw['durationMs'] as num?)?.toInt() ?? 0;
+    final duration = durMs > 0 ? Duration(milliseconds: durMs) : _state.duration;
+    final posMs = (raw['positionMs'] as num?)?.toInt() ?? _state.position.inMilliseconds;
+    final position = Duration(milliseconds: duration > Duration.zero ? posMs.clamp(0, duration.inMilliseconds) : posMs);
+    if (raw['playing'] as bool? ?? true) {
+      _emit(_state.copyWith(position: position, duration: duration));
+      return;
+    }
+    // The player stopped by itself: the message played to its end.
+    _stopPolling();
+    _emit(_state.copyWith(status: VoicemailPlaybackStatus.completed, position: duration, duration: duration));
+    await _syncHardwareState();
   }
 
   @override
@@ -291,9 +248,7 @@ class JustAudioVoicemailPlayer implements VoicemailAudioPlayer {
 
   @override
   Future<void> loadBytes(String sourceKey, Uint8List wavBytes, {Duration? fallbackDuration}) async {
-    final player = _ensurePlayer();
-    await player.stop();
-    _wipeSource();
+    _stopPolling();
     final estimated = fallbackDuration ?? wavDuration(wavBytes);
     _emit(
       _state.copyWith(
@@ -304,52 +259,60 @@ class JustAudioVoicemailPlayer implements VoicemailAudioPlayer {
         clearError: true,
       ),
     );
-    final source = MemoryWavAudioSource(wavBytes);
-    _source = source;
     try {
-      final loadedDuration = await player.setAudioSource(source);
-      await player.setSpeed(_state.speed);
+      final raw = await _channel.invokeMethod<Map<Object?, Object?>>('load', {
+        'bytes': wavBytes,
+        'speaker': _state.activeRoute.kind == VoicemailAudioRouteKind.speaker,
+      });
+      await _channel.invokeMethod<void>('setSpeed', {'speed': _state.speed});
+      final durMs = (raw?['durationMs'] as num?)?.toInt() ?? 0;
       _emit(
         _state.copyWith(
           sourceKey: sourceKey,
           status: VoicemailPlaybackStatus.paused,
           position: Duration.zero,
-          duration: loadedDuration ?? estimated,
+          duration: durMs > 0 ? Duration(milliseconds: durMs) : estimated,
           clearError: true,
         ),
       );
     } on Object catch (e) {
-      _wipeSource();
-      _emit(_state.copyWith(status: VoicemailPlaybackStatus.error, errorMessage: e.toString()));
+      _emit(
+        _state.copyWith(
+          status: VoicemailPlaybackStatus.error,
+          errorMessage: e is PlatformException ? (e.message ?? e.code) : e.toString(),
+        ),
+      );
       rethrow;
     }
   }
 
   @override
   Future<void> play() async {
-    final player = _player;
-    if (player == null || _state.sourceKey == null) return;
+    if (_state.sourceKey == null) return;
     if (_state.status == VoicemailPlaybackStatus.completed) {
-      await player.seek(Duration.zero);
+      await _invoke('seek', {'positionMs': 0});
+      _emit(_state.copyWith(position: Duration.zero));
     }
     _emit(_state.copyWith(status: VoicemailPlaybackStatus.playing, clearError: true));
-    unawaited(player.play());
+    await _applyNativeRoute();
+    await _invoke('play');
+    _startPolling();
     await _platform.setAudioRoute(_state.activeRoute.id);
     await _syncHardwareState();
   }
 
   @override
   Future<void> pause() async {
-    await _player?.pause();
+    _stopPolling();
     _emit(_state.copyWith(status: VoicemailPlaybackStatus.paused));
+    await _invoke('pause');
     await _syncHardwareState();
   }
 
   @override
   Future<void> stop() async {
-    await _player?.stop();
-    _wipeSource();
-    await _disposePlayerInstance();
+    _stopPolling();
+    await _invoke('stop');
     _emit(
       _state.copyWith(
         clearSource: true,
@@ -367,15 +330,15 @@ class JustAudioVoicemailPlayer implements VoicemailAudioPlayer {
     final clamped = position < Duration.zero
         ? Duration.zero
         : (_state.duration > Duration.zero && position > _state.duration ? _state.duration : position);
-    await _player?.seek(clamped);
     _emit(_state.copyWith(position: clamped));
+    await _invoke('seek', {'positionMs': clamped.inMilliseconds});
   }
 
   @override
   Future<void> setSpeed(double speed) async {
     final normalized = voicemailSpeeds.where((s) => (s - speed).abs() < 0.05).firstOrNull ?? 1.0;
-    await _player?.setSpeed(normalized);
     _emit(_state.copyWith(speed: normalized));
+    await _invoke('setSpeed', {'speed': normalized});
   }
 
   @override
@@ -383,20 +346,22 @@ class JustAudioVoicemailPlayer implements VoicemailAudioPlayer {
     await _platform.setAudioRoute(routeId);
     final routes = await _platform.audioRoutes();
     _emit(_state.copyWith(routes: routes));
+    await _applyNativeRoute();
     await _syncHardwareState();
   }
 
   @override
   Future<void> dispose() async {
+    if (_disposed) return;
     _disposed = true;
+    _stopPolling();
     await _platform.setProximityEnabled(false);
     await _platform.setPlaybackKeepAlive(false);
     await _routesSub?.cancel();
     await _proximitySub?.cancel();
     await _interruptionSub?.cancel();
     await _noisySub?.cancel();
-    _wipeSource();
-    await _disposePlayerInstance();
+    await _invoke('stop');
     await _states.close();
   }
 }

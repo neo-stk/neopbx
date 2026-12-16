@@ -121,6 +121,7 @@ class MainActivity : FlutterFragmentActivity() {
         dialClipboard.detach()
         processChannels?.let { channels ->
             channels.recordingAudio.releasePlayer()
+            channels.voicemailAudio.releasePlayer()
             channels.unbindActivity(this)
         }
         super.onDestroy()
@@ -133,6 +134,7 @@ class MainActivity : FlutterFragmentActivity() {
         val chatNotifications = ChatNotifications(appContext)
         val deviceContacts = DeviceContacts(appContext)
         val recordingAudio = RecordingAudio(appContext)
+        val voicemailAudio = RecordingAudio(appContext, RecordingAudio.VOICEMAIL_CHANNEL, ownsRoute = false)
         val installKey = InstallKey(appContext)
         val phonePlatform = PhonePlatform(appContext)
 
@@ -144,6 +146,7 @@ class MainActivity : FlutterFragmentActivity() {
             chatNotifications.attach(messenger)
             deviceContacts.attach(messenger)
             recordingAudio.attach(messenger)
+            voicemailAudio.attach(messenger)
             installKey.attach(messenger)
             phonePlatform.attach(messenger)
         }

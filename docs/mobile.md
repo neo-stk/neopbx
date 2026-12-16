@@ -437,11 +437,11 @@ the voicemail tab branch in `router.dart`.
   `GET /api/chat/people` and `POST /api/chat/conversations`.
 - **Private audio in memory only**: voicemail recordings (`GET /api/voicemail/messages/{id}/audio`)
   are private and the server marks them `Cache-Control: private, no-store`.
-  `JustAudioVoicemailPlayer` keeps downloaded WAV bytes in RAM only and serves them to `just_audio`
-  through a `StreamAudioSource` over its in-process loopback proxy; it never writes recordings to
-  storage. The byte buffer is zero-filled on stop, when switching messages or phone systems, on
-  sign-out and on dispose. `android/app/src/main/res/xml/network_security_config.xml` leaves
-  cleartext off globally and permits only `127.0.0.1` for that loopback stream.
+  `NativeVoicemailPlayer` hands the downloaded WAV bytes to the app's own native player on the
+  channel `org.neopbx.app/voicemail_audio` (Android `MediaPlayer` over a `MediaDataSource`, iOS
+  `AVAudioPlayer(data:)`): no file on storage and no local HTTP server. Android zero-fills its copy
+  on stop, when switching messages or phone systems, on sign-out and on dispose.
+  `android/app/src/main/res/xml/network_security_config.xml` leaves cleartext off for every host.
 - **Audio routing, proximity and background playback**: playback starts through the earpiece and
   lets the person switch to the speaker or a connected Bluetooth headset, change speed (1, 1.5, 2)
   and scrub. `TelecomVoicemailAudioPlatform` (`lib/features/calls/telecom_audio_adapters.dart`)

@@ -11,15 +11,23 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * The channel org.neopbx.app/recording_audio: plays WAV bytes of a call
- * recording from memory through the earpiece or speaker with scrubbing,
- * without writing audio files to disk.
+ * Plays WAV bytes from memory with scrubbing and speed, without writing audio
+ * files to disk or serving them over a local socket.
+ *
+ * org.neopbx.app/recording_audio (call recordings) routes to the earpiece or
+ * speaker itself. org.neopbx.app/voicemail_audio (voicemail and greetings)
+ * is built with [ownsRoute] false: the telecom package picks the output.
  */
-class RecordingAudio(private val context: Context) {
+class RecordingAudio(
+    private val context: Context,
+    private val channel: String = CHANNEL,
+    private val ownsRoute: Boolean = true,
+) {
     private var player: MediaPlayer? = null
     private var dataSource: ByteArrayDataSource? = null
     private var useSpeaker: Boolean = false
     private var routeActive: Boolean = false
+    private var speed: Float = 1f
     private val audioManager: AudioManager
         get() = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
@@ -35,7 +43,7 @@ class RecordingAudio(private val context: Context) {
     }
 
     fun attach(messenger: BinaryMessenger) {
-        MethodChannel(messenger, CHANNEL).setMethodCallHandler { call, result ->
+        MethodChannel(messenger, channel).setMethodCallHandler { call, result ->
             when (call.method) {
                 "load" -> {
                     val bytes = call.argument<ByteArray>("bytes")
@@ -49,7 +57,13 @@ class RecordingAudio(private val context: Context) {
                 "play" -> {
                     applyRoute(useSpeaker)
                     try {
-                        player?.start()
+                        val p = player
+                        if (p != null && p.playbackParams.speed != speed) {
+                            // A speed other than zero starts a prepared or paused player.
+                            p.playbackParams = p.playbackParams.setSpeed(speed)
+                        } else {
+                            p?.start()
+                        }
                         result.success(null)
                     } catch (e: Exception) {
                         result.error("play_failed", e.message, null)
@@ -71,6 +85,19 @@ class RecordingAudio(private val context: Context) {
                         result.success(null)
                     } catch (e: Exception) {
                         result.error("seek_failed", e.message, null)
+                    }
+                }
+                "setSpeed" -> {
+                    val next = (call.argument<Double>("speed") ?: 1.0).toFloat()
+                    speed = if (next > 0f) next else 1f
+                    try {
+                        val p = player
+                        if (p?.isPlaying == true) {
+                            p.playbackParams = p.playbackParams.setSpeed(speed)
+                        }
+                        result.success(null)
+                    } catch (e: Exception) {
+                        result.error("speed_failed", e.message, null)
                     }
                 }
                 "setRoute" -> {
@@ -132,6 +159,7 @@ class RecordingAudio(private val context: Context) {
 
     @Suppress("DEPRECATION")
     private fun applyRoute(speaker: Boolean) {
+        if (!ownsRoute) return
         routeActive = true
         val am = audioManager
         am.mode = AudioManager.MODE_IN_COMMUNICATION
@@ -210,5 +238,6 @@ class RecordingAudio(private val context: Context) {
 
     companion object {
         const val CHANNEL = "org.neopbx.app/recording_audio"
+        const val VOICEMAIL_CHANNEL = "org.neopbx.app/voicemail_audio"
     }
 }
