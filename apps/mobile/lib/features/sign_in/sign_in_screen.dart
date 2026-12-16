@@ -50,9 +50,18 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         return;
       }
       final id = widget.systemId;
-      if (id != null) unawaited(ref.read(signInProvider.notifier).resume(id));
-      if (id == null && isDesktopPlatform) unawaited(_usePresetServer());
+      if (id != null) {
+        unawaited(ref.read(signInProvider.notifier).resume(id));
+        return;
+      }
+      unawaited(_resumeOrPreset());
     });
+  }
+
+  /// An invitation setup the app was closed in goes on first (#835).
+  Future<void> _resumeOrPreset() async {
+    final resumed = await ref.read(signInProvider.notifier).resumeUnfinishedSetup();
+    if (!resumed && mounted && isDesktopPlatform) await _usePresetServer();
   }
 
   /// The preset server (the policy file, or `--server=`): on the first

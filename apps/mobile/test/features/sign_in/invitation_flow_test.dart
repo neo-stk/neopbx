@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -191,6 +192,64 @@ void main() {
     expect(state().problem, SignInProblem.inviteInvalid);
   });
 
+  // The app closed between the invitation and the own password (#835).
+  Future<void> closeApp() async {
+    container.invalidate(signInProvider);
+    container.listen(signInProvider, (_, _) {});
+    await Future<void>.delayed(Duration.zero);
+  }
+
+  test('an app closed during the setup goes on with it at the next start', () async {
+    await flow().offerEnrolmentLink(server.mintInvitationLink());
+    await flow().confirmEnrolment();
+    expect(state().step, SignInStep.setupSignIn);
+    final setupKey = keys.keyIds.single;
+    expect(await secrets.read(unfinishedSetupKey), isNotNull);
+
+    await closeApp();
+    expect(keys.keyIds, [setupKey], reason: 'the setup keeps its key');
+    expect(await flow().resumeUnfinishedSetup(), isTrue);
+    expect(state().step, SignInStep.setupSignIn);
+    expect(state().invitation!.username, 'e2e_newcomer');
+    expect(state().invitation!.password, isTrue);
+
+    await flow().setupPassword('nora-own-password-7', 'nora-own-password-7');
+    expect(state().step, SignInStep.done);
+    expect(server.chosenPasswords['e2e_newcomer'], 'nora-own-password-7');
+    expect(container.read(phoneSystemsProvider).value!.active!.username, 'e2e_newcomer');
+    expect(await secrets.read(unfinishedSetupKey), isNull);
+    expect(keys.keyIds, [setupKey]);
+  });
+
+  test('the same code scanned again goes on with the setup it started', () async {
+    final link = server.mintInvitationLink();
+    await flow().offerEnrolmentLink(link);
+    await flow().confirmEnrolment();
+    await closeApp();
+
+    await flow().offerEnrolmentLink(link);
+    expect(state().problem, isNull);
+    expect(state().step, SignInStep.setupSignIn);
+    await flow().setupPassword('nora-own-password-7', 'nora-own-password-7');
+    expect(state().step, SignInStep.done);
+  });
+
+  test('a setup whose session ended is removed with its key at the next start', () async {
+    await flow().offerEnrolmentLink(server.mintInvitationLink());
+    await flow().confirmEnrolment();
+    await closeApp();
+    final saved = jsonDecode((await secrets.read(unfinishedSetupKey))!) as Map<String, Object?>;
+    final session = jsonDecode(saved['session']! as String) as Map<String, Object?>;
+    session['refresh_expires_at'] = DateTime.now().toUtc().subtract(const Duration(minutes: 1)).toIso8601String();
+    saved['session'] = jsonEncode(session);
+    await secrets.write(unfinishedSetupKey, jsonEncode(saved));
+
+    expect(await flow().resumeUnfinishedSetup(), isFalse);
+    expect(state().step, SignInStep.address);
+    expect(keys.keyIds, isEmpty);
+    expect(await secrets.read(unfinishedSetupKey), isNull);
+  });
+
   test('leaving the setup signs the install out', () async {
     await flow().offerEnrolmentLink(server.mintInvitationLink());
     await flow().confirmEnrolment();
@@ -199,6 +258,7 @@ void main() {
     expect(state().step, SignInStep.address);
     expect(server.activeAppSessionIds, isEmpty);
     expect(keys.keyIds, isEmpty);
+    expect(await secrets.read(unfinishedSetupKey), isNull);
     expect(container.read(phoneSystemsProvider).value!.systems, isEmpty);
   });
 }
