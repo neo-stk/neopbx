@@ -430,7 +430,8 @@ rule for `0` takes ` 030 23125100`.
 5. The first outbound rule that matches and names a trunk the caller may use wins. A rule matches
    on the number as dialled (prefix, length), the calling extension (`200-299,301`) and its
    department (a rule of a department applies only to its calls; a rule without one to all). It
-   strips digits and prepends some, and names up to five trunks in order. Trunks the caller's
+   strips digits and prepends some, and names up to five trunks in order; a trunk that owns the
+   extension's own caller ID goes first, so the call shows that number (#1076). Trunks the caller's
    department may not use, that are off or do not carry outbound calls are listed with the reason
    and not tried. A matching rule whose trunks are all skipped does not end the search: the next
    matching rule is tried, and when none has a usable trunk the answer is `no_route` with the
