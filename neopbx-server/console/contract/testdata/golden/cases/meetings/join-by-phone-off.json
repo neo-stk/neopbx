@@ -2,8 +2,7 @@
  "id": "meetings/join-by-phone-off",
  "request": {
   "method": "POST",
-  "path": "/api/meetings/{meeting}/join-by-phone",
-  "body": {}
+  "path": "/api/meetings/{meeting}/join-by-phone"
  },
  "answers": [
   {
