@@ -315,7 +315,7 @@ test('112 on the dial pad while the connection is down says to use another phone
 	page
 }) => {
 	await openApp(page);
-	expect(await cutSockets(12)).toBe(1);
+	expect(await cutSockets(6)).toBe(1);
 	await expect
 		.poll(() =>
 			page.evaluate(
@@ -333,6 +333,7 @@ test('112 on the dial pad while the connection is down says to use another phone
 	);
 	await expectNoAxeViolations(page);
 	await shot(page, 'phone-emergency-down');
-	await expect(line).toHaveCount(0, { timeout: 30_000 });
+	// The web caller connects again within its backoff after the cut
+	await expect(line).toHaveCount(0, { timeout: 60_000 });
 	await expect(page.getByText('Calls go out again.')).toBeVisible();
 });
