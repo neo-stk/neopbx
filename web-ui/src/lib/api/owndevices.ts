@@ -74,6 +74,8 @@ export const OwnCall = v.object({
 	remote: LiveParty,
 	/** The line, queue or ring group a call to you was dialled to; null for your own extension and calls you placed */
 	called: v.nullable(LiveParty),
+	/** The SIP Call-ID of the INVITE your device sent, for a call it made; empty for one the server rang it with */
+	sip_call_id: v.optional(v.string()),
 	on_hold: v.boolean(),
 	emergency: v.boolean(),
 	/** A call to a help line (decision P86): the server sends no number; show "Help line" */
