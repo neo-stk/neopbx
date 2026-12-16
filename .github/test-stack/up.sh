@@ -230,7 +230,7 @@ case "$cmd" in
             # The data lives in memory: a test database needs no volume, and
             # an anonymous one would stay behind after docker rm
             docker run -d --name "$pg" -e POSTGRES_PASSWORD="$password" -p "127.0.0.1:$pgport:5432" \
-                --tmpfs /var/lib/postgresql/data postgres:17-alpine >/dev/null
+                --tmpfs /var/lib/postgresql/data mirror.gcr.io/library/postgres:17-alpine >/dev/null
             for _ in $(seq 1 60); do
                 docker exec "$pg" pg_isready -U postgres -h 127.0.0.1 >/dev/null 2>&1 && break
                 sleep 1
@@ -244,7 +244,7 @@ case "$cmd" in
             # ones of its image, on the host's network
             mkdir -p "$dir/pgbin"
             for tool in pg_dump psql; do
-                printf '#!/bin/sh\nexec docker run --rm -i --network host -e PGPASSWORD -e PGCONNECT_TIMEOUT -e PGAPPNAME postgres:17-alpine %s "$@"\n' \
+                printf '#!/bin/sh\nexec docker run --rm -i --network host -e PGPASSWORD -e PGCONNECT_TIMEOUT -e PGAPPNAME mirror.gcr.io/library/postgres:17-alpine %s "$@"\n' \
                     "$tool" >"$dir/pgbin/$tool"
                 chmod 755 "$dir/pgbin/$tool"
             done
