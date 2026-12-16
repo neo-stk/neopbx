@@ -60,6 +60,16 @@ class Rules(unittest.TestCase):
                     "mobile-telecom-android", "mobile-telecom-ios", "calls", "contract", "vm-image"):
             self.assertNotIn(job, got)
 
+    def test_the_web_caller_s_fax_sender_runs_the_desktop_app_s_fax_test(self):
+        # The desktop app opens a printout in the web caller's fax sender, in
+        # the caller's sheet: a change there runs the fax test (#1909)
+        for path in ("web-ui/src/lib/caller/Sheet.svelte", "web-ui/src/lib/caller/FaxSendSheet.svelte",
+                     "web-ui/src/lib/fax/printouts.svelte.ts", "web-ui/src/lib/api/fax.ts",
+                     "web-ui/src/routes/(caller)/phone/fax/+page.svelte"):
+            self.assertIn("desktop-fax", run(path), path)
+        # The rest of the console does not
+        self.assertNotIn("desktop-fax", run("web-ui/src/routes/(console)/admin/people/+page.svelte"))
+
     def test_the_phone_app_alone_needs_no_browser_and_no_asterisk_for_browsers(self):
         got = run("apps/mobile/lib/features/calls/call_service.dart")
         self.assertEqual(got, {"checks", "mobile"} | MOBILE_CALLS | APP_ONLY)
