@@ -90,8 +90,13 @@ sent twice; its item stays in the registration it was meant for. `DELETE /api/me
 phone system said the sign-in has no extension, never because it does not know its calling device
 yet, as at a cold start. It switches to the calling device's registration, with a new credential,
 as soon as the sign-in has one (at the next start, call or return to the screen), and back here
-when the extension is taken away while the app runs. When it is taken away while the app is
-closed, the phone gets no wakes until the app is opened again.
+when the extension is taken away while the app runs. When an administrator takes the extension
+away or deletes it, or deletes the calling device, NeoPBX moves the phone here itself, also while
+the app is closed: the calling device's alert token (`android` or `ios_alert`) becomes this
+sign-in's registration with the device's credential and `alerts_off`, so the app lists its items
+here with the credential it has. The `ios_voip` token ends with the device, and the device's
+pending items stay behind. Nothing moves for a sign-in that has ended, that still has another
+active calling device, or whose credential a registration of another account holds.
 
 After a wake, use `GET /api/me/devices/{id}/push/pending?handle=<handle>&limit=20&offset=0` with
 `Authorization: Device <device_credential>`. The phone can look up one handle or omit the filter
