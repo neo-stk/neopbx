@@ -82,7 +82,7 @@ once it reserves numbers.
   You see why a line is skipped or used as a last resort, but not its name, ID or numbers.
   The number goes without spaces and dashes, as a keypad sends it.
 - **Inbound** (a section of the same page; `?tab=inbound` opens it there): rules per DID by caller pattern (`anonymous`, `*`, or digits with a `*` at the
-  start or the end), each sending those callers to a destination.
+  start or the end, in national, international or E.164 form alike), each sending those callers to a destination.
 - **Blocked numbers** (below; `?tab=blocked`): numbers and patterns that never ring or that nobody may call, for the server
   or one department. Refused ranges below are E.164 prefixes no call reaches; they belong to the
   server.
