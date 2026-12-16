@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
+import { faxStateText } from '../../src/fax/fax-view.ts';
 import { PrinterLink, type PrinterStatus, type PrintoutView } from '../../src/fax/fax-printer-link.ts';
 import { FaxService, type FaxDeps } from '../../src/fax/fax-service.ts';
 
@@ -446,6 +447,58 @@ it('says once, ever, that an administrator finishes moving the Windows printer f
 	const next = await run();
 	expect(next.service.printerStatus()).toEqual({ state: 'ready', name: 'NeoPBX Fax', background: false, move: true });
 	expect(next.notify).not.toHaveBeenCalled();
+});
+
+it('says once that a printer others may print to needs setting up again, and again only after it was ready (P146b)', async () => {
+	const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fax-again-'));
+	let answer: PrinterStatus = { state: 'set-up-again', name: 'NeoPBX Fax' };
+	const run = async () => {
+		const { state, deps, apply } = fixture();
+		state.signedIn = true;
+		apply.mockImplementation(async (want) => (want ? answer : { state: 'off' }));
+		const service = new FaxService({ ...deps, dataDir });
+		const notify = vi.spyOn(service as unknown as { notify: (...a: unknown[]) => boolean }, 'notify').mockImplementation(() => true);
+		await service.refresh();
+		await service.refresh();
+		return { service, notify };
+	};
+	const first = await run();
+	expect(first.service.printerStatus()).toEqual({ state: 'set-up-again', name: 'NeoPBX Fax' });
+	expect(first.notify.mock.calls.map((c) => c[1])).toEqual(['desktop.fax_state_set_up_again']);
+	// The next start: only Settings says it
+	vi.restoreAllMocks();
+	expect((await run()).notify).not.toHaveBeenCalled();
+	// Ready in between: when it comes back, it is said again
+	vi.restoreAllMocks();
+	answer = { state: 'ready', name: 'NeoPBX Fax' };
+	await run();
+	vi.restoreAllMocks();
+	answer = { state: 'set-up-again', name: 'NeoPBX Fax' };
+	expect((await run()).notify.mock.calls.map((c) => c[1])).toEqual(['desktop.fax_state_set_up_again']);
+});
+
+it("says a failed step in the person's words, never the step's own (P146b)", async () => {
+	for (const [message, key] of [
+		['name_taken', 'desktop.fax_state_name_taken'],
+		['step', 'desktop.fax_state_failed'],
+		['The RPC server is unavailable', 'desktop.fax_state_failed'],
+		['profile_mismatch', 'desktop.fax_state_profile_mismatch']
+	] as const) {
+		const { state: s, service, apply } = fixture();
+		s.signedIn = true;
+		apply.mockImplementation(async (want) => (want ? { state: 'failed', message } : { state: 'off' }));
+		await service.refresh();
+		const said = faxStateText(service.printerStatus());
+		expect(said).toEqual([key]);
+	}
+	expect(faxStateText({ state: 'set-up-again', name: 'NeoPBX Fax' })).toEqual(['desktop.fax_state_set_up_again']);
+});
+
+it("says that a print of another account was taken out of the account's queue, once each", () => {
+	const { service } = fixture();
+	const notify = vi.spyOn(service as unknown as { notify: (...a: unknown[]) => void }, 'notify').mockImplementation(() => undefined);
+	(service as unknown as { onEvent: (e: { type: string; reason?: string }) => void }).onEvent({ type: 'refused', reason: 'foreign' });
+	expect(notify.mock.calls.map((c) => c[1])).toEqual(['desktop.fax_refused_foreign']);
 });
 
 it('signs in again while the sign-out still waits, and sets the printer up once the sign-out is done', async () => {

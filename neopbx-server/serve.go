@@ -228,11 +228,8 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		log.Printf("FATAL: the saved settings do not read:\n%v", err)
 		return exitFailed
 	}
-	// A standby server holds no trunk registrations and writes nothing into
-	// Asterisk until it takes over (docs/failover.md)
-	if failover.IsStandby(saved) && cfg.Asterisk {
+	if standbyLeavesAsteriskOff(saved, cfg) {
 		log.Printf("This server is a standby server: the link to Asterisk stays off until it takes over")
-		cfg.Asterisk = false
 	}
 	logging.Setup(cfg.LogFormat, cfg.LogLevel)
 	serverzone.Set(cfg.TimeZone)
@@ -651,4 +648,16 @@ func (logWriter) Write(p []byte) (int, error) {
 // the office hours of core calling.
 func newWidgets(db *store.DB, calls *calling.Store) *widget.Service {
 	return widget.NewService(widget.Options{DB: db, Hours: calls.Schedules().HoursState})
+}
+
+// standbyLeavesAsteriskOff turns the link to Asterisk off on a standby
+// server and reports whether it did. A standby holds no trunk
+// registrations, writes nothing into Asterisk and runs no call engine, so
+// it ends no channel, until it takes over (docs/failover.md).
+func standbyLeavesAsteriskOff(saved map[string]string, cfg *config.Config) bool {
+	if !failover.IsStandby(saved) || !cfg.Asterisk {
+		return false
+	}
+	cfg.Asterisk = false
+	return true
 }

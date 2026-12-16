@@ -67,8 +67,12 @@ if (window.neopbxDesktop) {
 </html>`;
 }
 
+/** #1612: every request the fake servers got, with its time, for a Connect that found no answer. */
+const requests: string[] = [];
+
 async function startFakeServer(name: string, fixedPort = 0): Promise<FakeServer> {
 	const handler: http.RequestListener = (req, res) => {
+		requests.push(`${new Date().toISOString()} ${name} ${req.method} ${req.url}`);
 		if (req.url === '/api/health') {
 			res.writeHead(200, { 'Content-Type': 'application/json' });
 			res.end(JSON.stringify({ success: true, data: { status: 'ok', product: 'neopbx', version: '0.0.92' } }));
@@ -197,9 +201,22 @@ test('adds two phone systems with isolated partitions and switches without reloa
 	await expect(setup.getByRole('heading', { level: 1, name: 'Connect to your phone system' })).toBeVisible();
 	await setup.getByLabel('Server address').fill(srvA.url);
 	await setup.getByLabel('Display name').fill('Fernhill IT');
-	const winA = app.waitForEvent('window');
+	const winA = app.waitForEvent('window', { timeout: 45_000 });
 	await setup.getByRole('button', { name: 'Connect' }).click();
-	pageA = await winA;
+	try {
+		pageA = await winA;
+	} catch (e) {
+		// #1612: what the setup page said, which requests reached the server, and the app's log
+		const said = await setup.locator('body').innerText().catch((err: Error) => err.message);
+		let log = '';
+		try {
+			log = fs.readFileSync(path.join(profile, 'logs', 'desktop.log'), 'utf8').slice(-6000);
+		} catch (err) {
+			log = (err as Error).message;
+		}
+		console.log(`#1612 Connect opened no window at ${new Date().toISOString()}:\nthe page: ${said}\nrequests:\n${requests.join('\n')}\nlog:\n${log}`);
+		throw e;
+	}
 	await expect(pageA.locator('#server-label')).toHaveText('Fernhill IT');
 
 	// Store partition-scoped state and capture boot id

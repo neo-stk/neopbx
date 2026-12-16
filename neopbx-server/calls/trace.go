@@ -94,11 +94,18 @@ func (p *tracingPort) pump(ctx context.Context) {
 }
 
 // checkTwice notes an event that equals one of the last ones: the engine
-// must get every event of Asterisk once.
+// must get every event of Asterisk once. Not counted: a ChannelTransfer
+// with a state. Asterisk sends one for each report of the transfer's
+// progress, and two reports in the same millisecond look the same to the
+// engine, which ignores them (#1875); a transfer request (no state) twice
+// still counts.
 func (p *tracingPort) checkTwice(ev asterisk.Event) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	for _, r := range p.recent {
+		if t, ok := ev.(asterisk.ChannelTransfer); ok && t.State != "" {
+			break
+		}
 		if reflect.DeepEqual(r, ev) {
 			p.twice = append(p.twice, describeEvent(ev))
 			break
@@ -160,6 +167,10 @@ func describeEvent(ev asterisk.Event) string {
 		fmt.Fprintf(&b, " cause=%d", e.Cause)
 	case asterisk.Dial:
 		fmt.Fprintf(&b, " status=%s", e.Status)
+	case asterisk.ChannelTransfer:
+		if e.State != "" {
+			fmt.Fprintf(&b, " state=%s", e.State)
+		}
 	case asterisk.ChannelEnteredBridge:
 		fmt.Fprintf(&b, " bridge=%s", e.Bridge.ID)
 	case asterisk.ChannelLeftBridge:

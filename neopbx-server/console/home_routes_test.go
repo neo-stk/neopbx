@@ -1207,7 +1207,7 @@ func TestHomeNamesADialCodeThatCallsTheEmergencyServices(t *testing.T) {
 		t.Fatalf("no row for *31#5: %v", h["attention"])
 	}
 	details, _ := row["details"].(map[string]any)
-	if row["severity"] != overview.SeverityWarning || row["href"] != "/admin/lines/emergency" || row["count"] != float64(1) ||
+	if row["severity"] != overview.SeverityWarning || row["href"] != "/admin/lines/dial-codes" || row["count"] != float64(1) ||
 		details["code"] != "*31#5" || details["feature"] != "status.away" {
 		t.Errorf("row %v", row)
 	}

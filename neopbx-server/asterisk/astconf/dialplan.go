@@ -395,6 +395,12 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 	// A p or w (a phone's pause and wait) and the word "ext" end the
 	// number too (P158): in small letters, "ext" and both become an x.
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${TOLOWER(${%s})})", dialledVar, dialledVar))
+	// The dashes and spaces text carries between the digits go, each as
+	// the whole character it is, as the engine drops them
+	// (numbering.TypographicSeparators, #1916)
+	for _, t := range numbering.TypographicSeparators {
+		w.dialplan(fmt.Sprintf(" same => n,Set(%s=${STRREPLACE(%s,%s,)})", dialledVar, dialledVar, t))
+	}
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${STRREPLACE(%s,ext,x)})", dialledVar, dialledVar))
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${REPLACE(%s,pw,x)})", dialledVar, dialledVar))
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${SHIFT(%s,x)})", dialledVar, dialledVar))

@@ -29,7 +29,8 @@ cleanup() {
 trap cleanup EXIT
 
 # The system as a server has it: systemd as init, and the tools the
-# installer expects on a Debian or Ubuntu server. Nothing of NeoPBX.
+# installer expects on a Debian or Ubuntu server (nftables for the
+# firewall helper), with python3 for the firewall test. Nothing of NeoPBX.
 # A failed package step fails the build (apt tries each download again),
 # the build is tried three times, and its output is shown when it fails:
 # an image without systemd used to fail later at "docker run" with no word
@@ -41,7 +42,7 @@ FROM ${BASE}
 ENV container=docker DEBIAN_FRONTEND=noninteractive
 RUN apt-get -o Acquire::Retries=5 update -q \
 	&& apt-get -o Acquire::Retries=5 install -y -q --no-install-recommends systemd systemd-sysv dbus \
-		ca-certificates curl iproute2 logrotate procps >/dev/null \
+		ca-certificates curl iproute2 logrotate procps nftables python3 >/dev/null \
 	&& rm -rf /var/lib/apt/lists/* \
 	&& test -x /sbin/init
 RUN systemctl mask getty@tty1.service console-getty.service systemd-firstboot.service >/dev/null 2>&1 || true

@@ -96,6 +96,14 @@
       "allowed_entries": 1,
       "blocked_entries": 5,
       "feed_networks": 0,
+      "sip_block": {
+       "applied_at": null,
+       "entries": 0,
+       "left": [],
+       "mode": "acl",
+       "protected": 0,
+       "reason": "off"
+      },
       "sip_events": "off",
       "your_address": "<client-ip>",
       "your_address_known": true
