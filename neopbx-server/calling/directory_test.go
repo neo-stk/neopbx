@@ -271,7 +271,7 @@ func TestPartRoutesEmergencyCallsWithoutAServerTrunk(t *testing.T) {
 }
 
 // With no emergency trunk chosen, a trunk that cannot carry the emergency
-// caller ID (from_user without send_pai, as sipgate's templates send PPI)
+// caller ID (from_user with the caller ID in From only)
 // keeps Asterisk's configuration valid and is tried after the trunks that
 // can carry it, in the failsafe and in the engine (decision P42).
 func TestEmergencyRoutesTryTrunksThatHideTheCallerIDLast(t *testing.T) {
@@ -284,13 +284,13 @@ func TestEmergencyRoutesTryTrunksThatHideTheCallerIDLast(t *testing.T) {
 				id, err = f.s.CreateTrunk(f.ctx, tx, Trunk{
 					Name: name, TemplateID: GenericTemplate, Transport: "udp", Enabled: true, Inbound: true, Outbound: true,
 					MainNumber: "+493023125000",
-					Settings:   GenericSettings{Mode: "address", Host: "192.0.2.20", Port: 5060, FromUser: "3023125", CallerIDMode: "ppi"},
+					Settings:   GenericSettings{Mode: "address", Host: "192.0.2.20", Port: 5060, FromUser: "3023125", CallerIDMode: "from"},
 				}, "")
 				return err
 			})
 			return id
 		}
-		hidden := ppi("PPI line")
+		hidden := ppi("From line")
 		x := f.extension("201", f.main)
 		var dev int64
 		f.tx(func(tx *store.Tx) error {
@@ -385,12 +385,12 @@ func TestEmergencyRoutesTryTrunksThatHideTheCallerIDLast(t *testing.T) {
 			t.Errorf("route with the PAI trunk off: %q", got)
 		}
 
-		// The PPI trunk cannot be chosen as the emergency trunk, and the
+		// The From trunk cannot be chosen as the emergency trunk, and the
 		// configuration stays valid (#921).
 		if err := f.try(func(tx *store.Tx) error {
 			return f.s.SetServerEmergency(f.ctx, tx, "DE", "30", idText(hidden), "+493023125000")
 		}); !errors.Is(err, ErrEmergencyLineHidesCallerID) {
-			t.Errorf("a PPI trunk chosen as the emergency trunk: %v", err)
+			t.Errorf("a From trunk chosen as the emergency trunk: %v", err)
 		}
 		f.s.Changed()
 		m = pbx.Model{Asterisk: astconf.Defaults()}

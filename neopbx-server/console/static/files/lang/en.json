@@ -448,7 +448,7 @@
     "email_invalid": "This is not an email address.",
     "email_nothing_to_confirm": "There is no address to confirm.",
     "emergency_check_rate_limited": "You have checked many numbers in a short time. Wait a minute and try again.",
-    "emergency_line_hides_caller_id": "This line sets the user in From, so it can carry the emergency caller ID only with “Caller ID in” set to P-Asserted-Identity. Set that, or choose another emergency line.",
+    "emergency_line_hides_caller_id": "This line sends its own account in From and the caller ID in no other header, so the emergency service would not see the emergency caller ID. Choose another emergency line, or on a line you set up yourself set “Caller ID in” to P-Asserted-Identity.",
     "endpoint_invalid": "An endpoint is no https URL.",
     "enrolment_invalid": "This setup code does not work. Show a new one in your account and scan it again.",
     "export_format_invalid": "Choose CSV or PDF.",

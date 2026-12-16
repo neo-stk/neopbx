@@ -448,7 +448,7 @@
     "email_invalid": "Isto não é um endereço de e-mail.",
     "email_nothing_to_confirm": "Não há endereço para confirmar.",
     "emergency_check_rate_limited": "Verificou muitos números em pouco tempo. Aguarde um minuto e tente novamente.",
-    "emergency_line_hides_caller_id": "Esta linha coloca o utilizador em From, por isso só transmite o número de emergência com «Número apresentado em» em P-Asserted-Identity. Altere isso ou escolha outra linha de emergência.",
+    "emergency_line_hides_caller_id": "Esta linha envia a própria conta em From e o número em nenhum outro cabeçalho, por isso o serviço de emergência não veria o número de emergência. Escolha outra linha de emergência ou, numa linha configurada por si, defina «Número apresentado em» como P-Asserted-Identity.",
     "endpoint_invalid": "Um endpoint não é um URL https.",
     "enrolment_invalid": "Este código de configuração não funciona. Mostre um novo na sua conta e leia-o novamente.",
     "export_format_invalid": "Escolha CSV ou PDF.",

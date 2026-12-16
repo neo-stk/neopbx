@@ -448,7 +448,7 @@
     "email_invalid": "Bu bir e-posta adresi değil.",
     "email_nothing_to_confirm": "Onaylanacak adres yok.",
     "emergency_check_rate_limited": "Kısa sürede çok sayıda numara denetlediniz. Bir dakika bekleyip tekrar deneyin.",
-    "emergency_line_hides_caller_id": "Bu hat kullanıcıyı From alanına yazar; bu yüzden acil arama numarasını yalnızca “Gösterilen numaranın yeri” P-Asserted-Identity olduğunda iletir. Bunu ayarlayın veya başka bir acil hat seçin.",
+    "emergency_line_hides_caller_id": "Bu hat From alanında kendi hesabını gönderir, numarayı başka hiçbir başlıkta göndermez; bu yüzden acil durum servisi acil arama numarasını görmez. Başka bir acil hat seçin veya kendiniz kurduğunuz bir hatta “Gösterilen numaranın yeri” ayarını P-Asserted-Identity yapın.",
     "endpoint_invalid": "Bir uç nokta https URL'si değil.",
     "enrolment_invalid": "Bu kurulum kodu çalışmıyor. Hesabında yeni bir kod göster ve yeniden tara.",
     "export_format_invalid": "CSV veya PDF seç.",

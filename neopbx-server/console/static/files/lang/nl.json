@@ -448,7 +448,7 @@
     "email_invalid": "Dit is geen e-mailadres.",
     "email_nothing_to_confirm": "Er is geen adres om te bevestigen.",
     "emergency_check_rate_limited": "Je hebt in korte tijd veel nummers gecontroleerd. Wacht een minuut en probeer het opnieuw.",
-    "emergency_line_hides_caller_id": "Deze lijn zet de gebruiker in From en geeft het noodnummer daarom alleen door met ‘Weergegeven nummer in’ op P-Asserted-Identity. Stel dat in of kies een andere noodlijn.",
+    "emergency_line_hides_caller_id": "Deze lijn stuurt haar eigen account in From en het nummer in geen andere header, dus de hulpdienst zou het noodnummer niet zien. Kies een andere noodlijn of zet bij een lijn die je zelf hebt ingesteld ‘Weergegeven nummer in’ op P-Asserted-Identity.",
     "endpoint_invalid": "Een endpoint is geen https-URL.",
     "enrolment_invalid": "Deze installatiecode werkt niet. Toon een nieuwe in je account en scan die opnieuw.",
     "export_format_invalid": "Kies CSV of PDF.",

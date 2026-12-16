@@ -448,7 +448,7 @@
     "email_invalid": "Das ist keine E-Mail-Adresse.",
     "email_nothing_to_confirm": "Es gibt keine Adresse zu bestätigen.",
     "emergency_check_rate_limited": "Du hast in kurzer Zeit viele Nummern geprüft. Warte eine Minute und versuche es erneut.",
-    "emergency_line_hides_caller_id": "Diese Leitung setzt den Benutzer im From-Header, deshalb kann sie die Notruf-Rufnummer nur übermitteln, wenn „Rufnummer im“ auf P-Asserted-Identity steht. Stell das ein oder wähle eine andere Notrufleitung.",
+    "emergency_line_hides_caller_id": "Diese Leitung schickt im From-Header ihr eigenes Konto und die Rufnummer in keinem anderen Header, also sähe die Notrufstelle die Notruf-Rufnummer nicht. Wähle eine andere Notrufleitung oder stell bei einer selbst eingerichteten Leitung „Rufnummer im“ auf P-Asserted-Identity.",
     "endpoint_invalid": "Ein Endpunkt ist keine https-URL.",
     "enrolment_invalid": "Dieser Einrichtungscode funktioniert nicht. Lass dir in deinem Konto einen neuen anzeigen und scanne ihn noch einmal.",
     "export_format_invalid": "Wähle CSV oder PDF.",

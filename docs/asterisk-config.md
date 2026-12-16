@@ -319,14 +319,20 @@ What Validate refuses so the failsafe keeps working:
   server, such as a mobile phone with call forwarding, loops the same way, and Validate cannot see
   that.
 - An emergency trunk an admin chose (`EmergencyHop.Chosen`: the server's or a department's) that
-  sets `from_user` without `send_pai`. With `from_user`, the From header carries the account's
+  sets `from_user` without `send_pai` or P-Preferred-Identity. With `from_user`, the From header carries the account's
   user instead of the caller ID, so the emergency caller ID reaches the provider only in
   P-Asserted-Identity. A trunk the route adds by itself is never refused: `calling.Part` puts such
-  trunks after those that carry the caller ID, and they are tried last (decision P42). The API
-  refuses to choose such a line as the server's or a department's emergency line, and refuses a
-  change that would make a chosen one such a line (`emergency_line_hides_caller_id`). A chosen line
-  that is one anyway (written before that check) is not marked chosen: it is tried as a line the
-  route adds by itself, the server logs a warning, and the rest of the configuration still applies.
+  trunks after those that carry the caller ID, and they are tried last (decision P42). A trunk whose
+  provider reads the caller ID from P-Preferred-Identity carries it: the engine adds that header,
+  and the failsafe's emergency calls add it too, through the pre-dial handler
+  `neopbx-failsafe-ppi`. The API refuses a new choice of a line that does not carry the caller ID
+  as the server's or a department's emergency line, and a change that turns a chosen line that
+  carries it into one that does not (`emergency_line_hides_caller_id`); other saves go on. A chosen
+  line that does not carry it anyway (chosen before that check, or changed by a template or a
+  restore) stays first in the order, in the engine and the failsafe, since where the call lands
+  comes before the caller ID (P42a). It is not marked chosen, so the rest of the configuration still
+  applies; its emergency calls show the line's own number, and the server logs one warning per line
+  and read, with the line's name.
   `astconf.FirstHopWithoutCallerID` tells the status when the first trunk of a route is one.
 - A route that names an unknown trunk, a trunk twice or more than 16 trunks.
 - A trunk contact user that starts with `_`, is only dashes, or is one of Asterisk's special

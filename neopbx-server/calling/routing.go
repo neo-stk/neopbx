@@ -2,7 +2,9 @@ package calling
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -716,7 +718,13 @@ func (s *Store) SetServerEmergency(ctx context.Context, tx *store.Tx, country, a
 		if err != nil {
 			return err
 		}
-		if !carriesCallerID(t) {
+		// Only a new choice is refused: a line chosen before the check
+		// keeps its place, and other settings still save (P42a)
+		cur, err := config(ctx, tx, KeyEmergencyTrunk)
+		if err != nil {
+			return err
+		}
+		if cur != trunkID && !carriesCallerID(t) {
 			return ErrEmergencyLineHidesCallerID
 		}
 		if callerID == "" {
@@ -841,7 +849,12 @@ func (s *Store) SetDepartmentEmergency(ctx context.Context, tx *store.Tx, d Depa
 		if err != nil {
 			return err
 		}
-		if !carriesCallerID(t) {
+		// Only a new choice is refused (P42a)
+		var cur sql.NullInt64
+		if err := tx.QueryRow(ctx, `SELECT trunk_id FROM department_emergency WHERE department_id = ?`, d.DepartmentID).Scan(&cur); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if !(cur.Valid && cur.Int64 == id) && !carriesCallerID(t) {
 			return ErrEmergencyLineHidesCallerID
 		}
 		trunk = &id

@@ -563,6 +563,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	// with the caller ID in that trunk's format. The trunks an admin chose
 	// are marked; Part leaves out the trunks the server does not offer
 	// (offeredHops).
+	stale := map[string]bool{}
 	route := func(department, callerID string) []astconf.EmergencyHop {
 		var out []astconf.EmergencyHop
 		chosen := r.EmergencyChosen(department)
@@ -572,13 +573,15 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			if cid == "" {
 				cid = t.MainNumber
 			}
-			// A chosen line that cannot carry the caller ID (its settings
-			// changed outside the checks of the API, #921) is tried as a
-			// line the route adds by itself, so the rest of the
-			// configuration still applies
+			// A chosen line that cannot carry the caller ID (chosen before
+			// the check of the API, or changed by a template or a restore,
+			// #921) stays first: where the call lands comes before the
+			// caller ID (P42a). It is not marked chosen, so the rest of
+			// the configuration still applies; its calls show the line's
+			// own number, and the server says so once per line and read.
 			hop := astconf.EmergencyHop{TrunkID: id, Chosen: chosen[id] && carries[id]}
 			if chosen[id] && !carries[id] {
-				logging.Logf("calling", "WARN: emergency line %s cannot carry the emergency caller ID (it sets the user in From without P-Asserted-Identity); choose another emergency line", id)
+				stale[id] = true
 			}
 			if cid != "" {
 				hop.CallerID = plan.Format(cid, formats[id])
@@ -681,6 +684,9 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		if h := hints[x.ID]; h != nil {
 			snap.model.hints = append(snap.model.hints, *h)
 		}
+	}
+	for _, id := range sortedIDs(stale) {
+		logging.Logf("calling", "WARN: the emergency line %q (%s) cannot carry the emergency caller ID: its emergency calls show the line's own number; choose another emergency line", r.Trunks[id].Name, id)
 	}
 	snap.model.emergency = astconf.Emergency{Countries: countries, Route: serverRoute}
 	if fb, err := config(ctx, q, KeyFallbackExtension); err != nil {

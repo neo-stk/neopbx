@@ -1,8 +1,12 @@
 package calling
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
@@ -83,11 +87,16 @@ func TestAnEmergencyLineWithoutPAIDoesNotStopTheConfiguration(t *testing.T) {
 		f := newFixture(t, db)
 		seedCalling(f)
 		from := lineWithFromUser(f, "From only", "from")
-		// A desk phone of Sales, whose emergency route starts with the line
+		// Three desk phones of Sales, whose emergency route starts with
+		// the line
 		x := f.extension("301", f.sales)
 		f.tx(func(tx *store.Tx) error {
-			_, _, err := f.s.CreateDevice(f.ctx, tx, Device{ExtensionID: x, Name: "Desk", Kind: DeviceDeskPhone, Enabled: true})
-			return err
+			for _, name := range []string{"Desk", "Desk 2", "Desk 3"} {
+				if _, _, err := f.s.CreateDevice(f.ctx, tx, Device{ExtensionID: x, Name: name, Kind: DeviceDeskPhone, Enabled: true}); err != nil {
+					return err
+				}
+			}
+			return nil
 		})
 		f.tx(func(tx *store.Tx) error {
 			_, err := tx.Exec(f.ctx, `INSERT INTO department_emergency (department_id, trunk_id, caller_id, updated_at) VALUES (?, ?, '', ?)`,
@@ -98,25 +107,97 @@ func TestAnEmergencyLineWithoutPAIDoesNotStopTheConfiguration(t *testing.T) {
 		cfg.System.ARIPassword = "test-only-ari-password"
 		cfg.Modules = pbx.Modules()
 		m := pbx.Model{Asterisk: cfg}
-		if err := f.s.Part().Fill(context.Background(), &m); err != nil {
+		var logged bytes.Buffer
+		log.SetOutput(&logged)
+		err := f.s.Part().Fill(context.Background(), &m)
+		log.SetOutput(os.Stderr)
+		if err != nil {
 			t.Fatal(err)
 		}
 		if _, err := astconf.Render(m.Asterisk); err != nil {
 			t.Fatalf("the configuration fails: %v", err)
 		}
-		found := false
+		// It stays first, for the failsafe and the engine: where the call
+		// lands comes before the caller ID (P42a (1))
+		sales := 0
 		for _, d := range m.Asterisk.Devices {
-			for _, h := range d.EmergencyRoute {
-				if h.TrunkID == idText(from) {
-					found = true
-					if h.Chosen {
-						t.Errorf("device %s: the line without PAI is still chosen", d.ID)
-					}
-				}
+			if len(d.EmergencyRoute) == 0 || d.EmergencyRoute[0].TrunkID != idText(from) {
+				continue
+			}
+			sales++
+			if d.EmergencyRoute[0].Chosen {
+				t.Errorf("device %s: the line without PAI is still chosen", d.ID)
 			}
 		}
-		if !found {
-			t.Error("the line without PAI left the emergency routes")
+		if sales != 3 {
+			t.Errorf("%d of Sales' 3 phones try the line first", sales)
+		}
+		r, err := f.s.Directory().Routing(f.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if order := r.EmergencyOrder(idText(f.sales)); len(order) == 0 || order[0] != idText(from) {
+			t.Errorf("the engine tries %q first, want the line %s", order, idText(from))
+		}
+		// Said once per line and read, with its name, not once per phone
+		if n := strings.Count(logged.String(), "cannot carry the emergency caller ID"); n != 1 || !strings.Contains(logged.String(), `"From only"`) {
+			t.Errorf("%d warnings:\n%s", n, logged.String())
+		}
+		// Other saves go on: the department's caller ID, the line's name
+		// (P42a (2))
+		if err := f.try(func(tx *store.Tx) error {
+			return f.s.SetDepartmentEmergency(f.ctx, tx, DepartmentEmergency{DepartmentID: f.sales, TrunkID: idText(from), CallerID: "+493023125300"})
+		}); err != nil {
+			t.Errorf("a new caller ID for the department with its old line: %v", err)
+		}
+		if err := f.try(func(tx *store.Tx) error {
+			tr, err := GetTrunk(f.ctx, tx, from)
+			if err != nil {
+				return err
+			}
+			tr.Name, tr.Enabled = "From only, renamed", false
+			return f.s.UpdateTrunk(f.ctx, tx, tr, nil)
+		}); err != nil {
+			t.Errorf("renaming and switching off the old line: %v", err)
 		}
 	})
+}
+
+// The server's old choice of such a line does not hold up the calling
+// settings either (P42a (2)).
+func TestAnOldEmergencyLineDoesNotHoldUpTheCallingSettings(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		seedCalling(f)
+		from := lineWithFromUser(f, "From only", "from")
+		f.tx(func(tx *store.Tx) error { return setConfig(f.ctx, tx, KeyEmergencyTrunk, idText(from), f.s.now()) })
+		if err := f.try(func(tx *store.Tx) error {
+			return f.s.SetServerEmergency(f.ctx, tx, "DE", "40", idText(from), "+493023125099")
+		}); err != nil {
+			t.Errorf("a new area code and caller ID with the old line: %v", err)
+		}
+	})
+}
+
+// A line whose provider reads the caller ID from P-Preferred-Identity can
+// be an emergency line: the failsafe sends that header too (P42a (4)).
+func TestALineWithPPICanBeAnEmergencyLine(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		seedCalling(f)
+		ppi := lineWithFromUser(f, "PPI", "ppi")
+		if err := f.try(func(tx *store.Tx) error {
+			return f.s.SetServerEmergency(f.ctx, tx, "DE", "30", idText(ppi), "+493023125000")
+		}); err != nil {
+			t.Errorf("a PPI line as the emergency line: %v", err)
+		}
+	})
+}
+
+// Settings the check cannot read do not count against a line: the trunk
+// checks speak for them.
+func TestUnreadableLineSettingsAreNotRefusedAsHiding(t *testing.T) {
+	if !carriesCallerID(Trunk{TemplateID: "no-such-template"}) {
+		t.Error("a line whose settings do not read counts as hiding the caller ID")
+	}
 }

@@ -488,6 +488,10 @@ type Trunk struct {
 	SRTP bool
 	// SendPAI sends the caller ID in a P-Asserted-Identity header.
 	SendPAI bool
+	// SendPPI marks a trunk whose provider reads the caller ID from a
+	// P-Preferred-Identity header: the engine adds it to its calls, and
+	// the failsafe to its emergency calls (P42a).
+	SendPPI bool
 	// RegistrationSeconds is the registration interval the trunk asks for.
 	// Zero keeps Asterisk's default (3600).
 	RegistrationSeconds int
@@ -592,9 +596,18 @@ type EmergencyHop struct {
 
 // CarriesCallerID reports whether the trunk can send the caller ID a call
 // asks for: from_user replaces the user of From with the trunk's own,
-// so without send_pai the provider sees the trunk's number whatever the
-// call sends.
-func (t Trunk) CarriesCallerID() bool { return t.FromUser == "" || t.SendPAI }
+// so without P-Asserted-Identity or P-Preferred-Identity the provider sees
+// the trunk's number whatever the call sends.
+func (t Trunk) CarriesCallerID() bool { return t.FromUser == "" || t.SendPAI || t.SendPPI }
+
+// ppiDomain is the host in a trunk's P-Preferred-Identity header, as the
+// engine writes it: the From domain, else the provider's host.
+func (t Trunk) ppiDomain() string {
+	if t.FromDomain != "" {
+		return t.FromDomain
+	}
+	return t.Host
+}
 
 // IPv6 reports whether the trunk's next hop (its outbound proxy, or else
 // its host) is an IPv6 address. Such a trunk sends on the IPv6 transport

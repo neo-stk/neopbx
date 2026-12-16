@@ -448,7 +448,7 @@
     "email_invalid": "Aceasta nu este o adresă de e-mail.",
     "email_nothing_to_confirm": "Nu există nicio adresă de confirmat.",
     "emergency_check_rate_limited": "Ai verificat multe numere într-un timp scurt. Așteaptă un minut și încearcă din nou.",
-    "emergency_line_hides_caller_id": "Această linie pune utilizatorul în From, deci transmite numărul de urgență doar cu „Număr afișat în” setat la P-Asserted-Identity. Setați asta sau alegeți altă linie de urgență.",
+    "emergency_line_hides_caller_id": "Această linie trimite propriul cont în From și numărul în niciun alt antet, deci serviciul de urgență nu ar vedea numărul de urgență. Alegeți altă linie de urgență sau, la o linie configurată de dvs., setați „Număr afișat în” la P-Asserted-Identity.",
     "endpoint_invalid": "Un endpoint nu este un URL https.",
     "enrolment_invalid": "Acest cod de configurare nu funcționează. Afișează unul nou în contul tău și scanează-l din nou.",
     "export_format_invalid": "Alege CSV sau PDF.",
