@@ -1813,6 +1813,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get desktopRingDeviceGone => 'Non collegato: squilla sull’uscita del computer';
 
   @override
+  String get desktopRingNeedsMicrophone =>
+      'Per squillare su una cuffia, NeoPBX ha bisogno dell\'autorizzazione al microfono.';
+
+  @override
   String get desktopRingToneSystem => 'Predefinito';
 
   @override

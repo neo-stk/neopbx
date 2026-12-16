@@ -532,6 +532,7 @@
   "desktopRemoveFromComputer": "이 컴퓨터에서 제거",
   "desktopRingDevice": "벨소리 출력",
   "desktopRingDeviceGone": "연결되지 않음: 컴퓨터 출력으로 울립니다",
+  "desktopRingNeedsMicrophone": "헤드셋에서 벨이 울리려면 NeoPBX에 마이크 권한이 필요합니다.",
   "desktopRingToneSystem": "기본값",
   "desktopSameAsComputer": "컴퓨터와 동일",
   "desktopSearchAccount": "계정 서버 주소",

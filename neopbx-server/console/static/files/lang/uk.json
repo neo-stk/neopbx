@@ -6607,6 +6607,7 @@
       "remove_from_computer": "Вилучити з цього комп'ютера",
       "ring_device": "Дзвонити на",
       "ring_device_gone": "Не під’єднано: дзвонить на виході комп’ютера",
+      "ring_needs_microphone": "Щоб дзвонило на гарнітурі, NeoPBX потрібен дозвіл на мікрофон.",
       "ring_tone_system": "Типовий",
       "same_as_computer": "Як на комп'ютері",
       "search_account": "обліковий запис сервер адреса",

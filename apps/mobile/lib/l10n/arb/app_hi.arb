@@ -532,6 +532,7 @@
   "desktopRemoveFromComputer": "इस कंप्यूटर से हटाएँ",
   "desktopRingDevice": "इस पर रिंग करें",
   "desktopRingDeviceGone": "जुड़ा नहीं है: कंप्यूटर के आउटपुट पर बजता है",
+  "desktopRingNeedsMicrophone": "हेडसेट पर घंटी बजाने के लिए NeoPBX को माइक्रोफ़ोन की अनुमति चाहिए।",
   "desktopRingToneSystem": "डिफ़ॉल्ट",
   "desktopSameAsComputer": "कंप्यूटर के समान",
   "desktopSearchAccount": "खाता सर्वर पता",

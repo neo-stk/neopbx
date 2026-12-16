@@ -1811,6 +1811,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopRingDeviceGone => 'Nincs csatlakoztatva: a számítógép kimenetén cseng';
 
   @override
+  String get desktopRingNeedsMicrophone => 'A headseten való csörgéshez a NeoPBX-nek mikrofonengedély kell.';
+
+  @override
   String get desktopRingToneSystem => 'Alapértelmezett';
 
   @override

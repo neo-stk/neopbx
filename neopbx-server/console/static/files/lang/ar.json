@@ -6607,6 +6607,7 @@
       "remove_from_computer": "إزالة من هذا الكمبيوتر",
       "ring_device": "الرنين على",
       "ring_device_gone": "غير متصل: يرن على مخرج الكمبيوتر",
+      "ring_needs_microphone": "ليرن على سماعة الرأس، يحتاج NeoPBX إلى إذن الميكروفون.",
       "ring_tone_system": "افتراضي",
       "same_as_computer": "مثل الكمبيوتر",
       "search_account": "حساب خادم عنوان",

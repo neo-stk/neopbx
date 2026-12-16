@@ -531,6 +531,7 @@
   "desktopRemoveFromComputer": "mobile.desktop.remove_from_computer",
   "desktopRingDevice": "mobile.desktop.ring_device",
   "desktopRingDeviceGone": "mobile.desktop.ring_device_gone",
+  "desktopRingNeedsMicrophone": "mobile.desktop.ring_needs_microphone",
   "desktopRingToneSystem": "mobile.desktop.ring_tone_system",
   "desktopSameAsComputer": "mobile.desktop.same_as_computer",
   "desktopSearchAccount": "mobile.desktop.search_account",

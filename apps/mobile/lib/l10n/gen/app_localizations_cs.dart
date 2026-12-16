@@ -1804,6 +1804,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopRingDeviceGone => 'Nepřipojeno: zvoní na výstupu počítače';
 
   @override
+  String get desktopRingNeedsMicrophone => 'Aby zvonilo na náhlavní soupravě, potřebuje NeoPBX oprávnění k mikrofonu.';
+
+  @override
   String get desktopRingToneSystem => 'Výchozí';
 
   @override

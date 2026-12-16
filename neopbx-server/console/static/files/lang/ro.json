@@ -6607,6 +6607,7 @@
       "remove_from_computer": "Elimină de pe acest computer",
       "ring_device": "Sună pe",
       "ring_device_gone": "Neconectat: sună pe ieșirea computerului",
+      "ring_needs_microphone": "Pentru a suna în căști, NeoPBX are nevoie de permisiunea pentru microfon.",
       "ring_tone_system": "Implicit",
       "same_as_computer": "La fel ca computerul",
       "search_account": "cont server adresă",

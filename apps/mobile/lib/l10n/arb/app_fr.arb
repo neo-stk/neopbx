@@ -532,6 +532,7 @@
   "desktopRemoveFromComputer": "Retirer de cet ordinateur",
   "desktopRingDevice": "Sonner sur",
   "desktopRingDeviceGone": "Non connecté : sonne sur la sortie de l’ordinateur",
+  "desktopRingNeedsMicrophone": "Pour sonner sur un casque, NeoPBX a besoin de l'autorisation du microphone.",
   "desktopRingToneSystem": "Par défaut",
   "desktopSameAsComputer": "Comme l'ordinateur",
   "desktopSearchAccount": "compte serveur adresse",

@@ -532,6 +532,7 @@
   "desktopRemoveFromComputer": "Quitar de este ordenador",
   "desktopRingDevice": "Sonar en",
   "desktopRingDeviceGone": "No conectado: suena en la salida del ordenador",
+  "desktopRingNeedsMicrophone": "Para sonar en unos auriculares, NeoPBX necesita el permiso del micrófono.",
   "desktopRingToneSystem": "Predeterminado",
   "desktopSameAsComputer": "Igual que el ordenador",
   "desktopSearchAccount": "cuenta servidor dirección",

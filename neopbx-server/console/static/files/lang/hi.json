@@ -6607,6 +6607,7 @@
       "remove_from_computer": "इस कंप्यूटर से हटाएँ",
       "ring_device": "इस पर रिंग करें",
       "ring_device_gone": "जुड़ा नहीं है: कंप्यूटर के आउटपुट पर बजता है",
+      "ring_needs_microphone": "हेडसेट पर घंटी बजाने के लिए NeoPBX को माइक्रोफ़ोन की अनुमति चाहिए।",
       "ring_tone_system": "डिफ़ॉल्ट",
       "same_as_computer": "कंप्यूटर के समान",
       "search_account": "खाता सर्वर पता",

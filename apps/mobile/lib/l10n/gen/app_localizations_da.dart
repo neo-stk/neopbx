@@ -1807,6 +1807,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String get desktopRingDeviceGone => 'Ikke tilsluttet: ringer på computerens udgang';
 
   @override
+  String get desktopRingNeedsMicrophone => 'For at ringe i et headset skal NeoPBX have tilladelse til mikrofonen.';
+
+  @override
   String get desktopRingToneSystem => 'Standard';
 
   @override

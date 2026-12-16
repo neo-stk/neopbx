@@ -918,7 +918,9 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
         return
       }
       do {
-        let fallback = try play(path: path, loop: (args["loop"] as? Bool) == true, uid: args["device"] as? String)
+        let microphone = (args["microphone"] as? Bool) == true
+        let fallback = try play(path: path, loop: (args["loop"] as? Bool) == true, uid: args["device"] as? String,
+                                microphone: microphone)
         result(["fallback": fallback])
       } catch {
         result(FlutterError(code: "play_failed", message: "\(error)", details: (error as NSError).code))
@@ -927,18 +929,24 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
       stop()
       result(nil)
     case "devices":
-      result(Self.outputs().map { ["id": $0.uid, "name": $0.name] })
+      result(Self.devices().map { ["id": $0.uid, "name": $0.name, "input": Self.hasInput($0.id)] })
     default:
       result(FlutterMethodNotImplemented)
     }
   }
 
   /// Plays [path] on the output with [uid] (nil: the default); true when it
-  /// plays on the default because that output is not there.
-  private func play(path: String, loop: Bool, uid: String?) throws -> Bool {
+  /// plays on the default because that output is not there. Without the
+  /// microphone permission an output that also has an input side (a
+  /// headset) is not used: macOS checks the microphone when an app first
+  /// plays there, and a ring never makes it ask (P160).
+  private func play(path: String, loop: Bool, uid: String?, microphone: Bool = true) throws -> Bool {
     stop()
-    let there = uid.flatMap { Self.device(uid: $0) }.map { Self.alive($0) } ?? false
-    let fallback = uid != nil && !there
+    let found = uid.flatMap { Self.device(uid: $0) }.flatMap { Self.alive($0) ? $0 : nil }
+    // Held for the microphone permission: the default rings, and the output counts as there (not "fallback")
+    let held = found.map { !microphone && Self.hasInput($0) } ?? false
+    let there = found != nil && !held
+    let fallback = uid != nil && found == nil
     let url = URL(fileURLWithPath: path)
     // A file that is not there says so now; one that cannot play fails the item, which the watch below sees
     guard FileManager.default.isReadableFile(atPath: path) else {
@@ -981,6 +989,13 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
   /// sound counts as playing).
   private static func plays(_ player: AVPlayer) -> Bool {
     player.timeControlStatus != .paused
+  }
+
+  /// Whether [device] also takes sound in (a headset's microphone).
+  private static func hasInput(_ device: AudioDeviceID) -> Bool {
+    var streams = address(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput)
+    var size: UInt32 = 0
+    return AudioObjectGetPropertyDataSize(device, &streams, 0, nil, &size) == noErr && size > 0
   }
 
   /// Whether [device] still works (CoreAudio keeps a gone device's object a moment).
@@ -1028,10 +1043,6 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
   }
 
   /// The outputs a sound can play on: devices with output channels, by UID and name.
-  static func outputs() -> [(uid: String, name: String)] {
-    devices().map { ($0.uid, $0.name) }
-  }
-
   private static func devices() -> [(id: AudioDeviceID, uid: String, name: String)] {
     var list = address(kAudioHardwarePropertyDevices)
     var size: UInt32 = 0

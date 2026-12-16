@@ -1803,6 +1803,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopRingDeviceGone => 'Not connected: rings on the computer\'s output';
 
   @override
+  String get desktopRingNeedsMicrophone => 'Ringing on a headset needs the microphone permission.';
+
+  @override
   String get desktopRingToneSystem => 'Default';
 
   @override

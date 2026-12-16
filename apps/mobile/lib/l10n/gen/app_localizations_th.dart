@@ -1797,6 +1797,10 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopRingDeviceGone => 'ไม่ได้เชื่อมต่อ: ดังที่เอาต์พุตของคอมพิวเตอร์';
 
   @override
+  String get desktopRingNeedsMicrophone =>
+      'หากต้องการให้เสียงเรียกเข้าดังที่ชุดหูฟัง NeoPBX ต้องได้รับสิทธิ์ใช้ไมโครโฟน';
+
+  @override
   String get desktopRingToneSystem => 'ค่าเริ่มต้น';
 
   @override

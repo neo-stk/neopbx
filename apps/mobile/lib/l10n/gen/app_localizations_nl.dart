@@ -1814,6 +1814,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get desktopRingDeviceGone => 'Niet verbonden: rinkelt op de uitgang van de computer';
 
   @override
+  String get desktopRingNeedsMicrophone =>
+      'Om op een headset over te gaan heeft NeoPBX toestemming voor de microfoon nodig.';
+
+  @override
   String get desktopRingToneSystem => 'Standaard';
 
   @override

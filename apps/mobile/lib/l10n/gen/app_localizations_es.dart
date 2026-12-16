@@ -1812,6 +1812,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get desktopRingDeviceGone => 'No conectado: suena en la salida del ordenador';
 
   @override
+  String get desktopRingNeedsMicrophone => 'Para sonar en unos auriculares, NeoPBX necesita el permiso del micrófono.';
+
+  @override
   String get desktopRingToneSystem => 'Predeterminado';
 
   @override

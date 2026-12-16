@@ -6607,6 +6607,7 @@
       "remove_from_computer": "Van deze computer verwijderen",
       "ring_device": "Overgaan op",
       "ring_device_gone": "Niet verbonden: rinkelt op de uitgang van de computer",
+      "ring_needs_microphone": "Om op een headset over te gaan heeft NeoPBX toestemming voor de microfoon nodig.",
       "ring_tone_system": "Standaard",
       "same_as_computer": "Zoals de computer",
       "search_account": "account server adres",

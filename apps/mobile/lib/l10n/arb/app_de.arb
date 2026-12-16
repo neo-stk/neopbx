@@ -532,6 +532,7 @@
   "desktopRemoveFromComputer": "Von diesem Computer entfernen",
   "desktopRingDevice": "Klingeln auf",
   "desktopRingDeviceGone": "Nicht verbunden: klingelt am Ausgang des Computers",
+  "desktopRingNeedsMicrophone": "Damit es auf einem Headset klingelt, braucht NeoPBX die Berechtigung für das Mikrofon.",
   "desktopRingToneSystem": "Standard",
   "desktopSameAsComputer": "Wie der Computer",
   "desktopSearchAccount": "Konto Server Adresse",

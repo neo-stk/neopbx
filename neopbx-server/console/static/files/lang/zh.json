@@ -6607,6 +6607,7 @@
       "remove_from_computer": "从此电脑移除",
       "ring_device": "响铃设备",
       "ring_device_gone": "未连接：在电脑的输出响铃",
+      "ring_needs_microphone": "要在耳机上响铃，NeoPBX 需要麦克风权限。",
       "ring_tone_system": "默认",
       "same_as_computer": "跟随电脑",
       "search_account": "账户 帐号 服务器 地址",

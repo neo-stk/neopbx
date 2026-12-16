@@ -6607,6 +6607,7 @@
       "remove_from_computer": "Odebrat z tohoto počítače",
       "ring_device": "Zvonit na",
       "ring_device_gone": "Nepřipojeno: zvoní na výstupu počítače",
+      "ring_needs_microphone": "Aby zvonilo na náhlavní soupravě, potřebuje NeoPBX oprávnění k mikrofonu.",
       "ring_tone_system": "Výchozí",
       "same_as_computer": "Podle počítače",
       "search_account": "účet server adresa",

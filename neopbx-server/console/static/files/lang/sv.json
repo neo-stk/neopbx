@@ -6607,6 +6607,7 @@
       "remove_from_computer": "Ta bort från den här datorn",
       "ring_device": "Ring på",
       "ring_device_gone": "Inte ansluten: ringer på datorns utgång",
+      "ring_needs_microphone": "För att ringa i ett headset behöver NeoPBX behörighet till mikrofonen.",
       "ring_tone_system": "Standard",
       "same_as_computer": "Som datorn",
       "search_account": "konto server adress",

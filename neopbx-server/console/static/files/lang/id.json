@@ -6607,6 +6607,7 @@
       "remove_from_computer": "Hapus dari komputer ini",
       "ring_device": "Berdering di",
       "ring_device_gone": "Tidak terhubung: berdering di keluaran komputer",
+      "ring_needs_microphone": "Untuk berdering di headset, NeoPBX memerlukan izin mikrofon.",
       "ring_tone_system": "Bawaan",
       "same_as_computer": "Sama seperti komputer",
       "search_account": "akun server alamat",

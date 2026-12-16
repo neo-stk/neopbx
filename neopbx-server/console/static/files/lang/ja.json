@@ -6607,6 +6607,7 @@
       "remove_from_computer": "このコンピューターから削除",
       "ring_device": "着信音の出力先",
       "ring_device_gone": "接続されていません: コンピューターの出力で鳴ります",
+      "ring_needs_microphone": "ヘッドセットで着信音を鳴らすには、NeoPBX にマイクの許可が必要です。",
       "ring_tone_system": "デフォルト",
       "same_as_computer": "コンピューターの設定に合わせる",
       "search_account": "アカウント サーバー アドレス",

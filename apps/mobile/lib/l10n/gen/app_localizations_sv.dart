@@ -1809,6 +1809,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get desktopRingDeviceGone => 'Inte ansluten: ringer på datorns utgång';
 
   @override
+  String get desktopRingNeedsMicrophone => 'För att ringa i ett headset behöver NeoPBX behörighet till mikrofonen.';
+
+  @override
   String get desktopRingToneSystem => 'Standard';
 
   @override

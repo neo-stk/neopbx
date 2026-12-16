@@ -532,6 +532,7 @@
   "desktopRemoveFromComputer": "Remover deste computador",
   "desktopRingDevice": "Tocar em",
   "desktopRingDeviceGone": "Não ligado: toca na saída do computador",
+  "desktopRingNeedsMicrophone": "Para tocar num auricular, o NeoPBX precisa da permissão do microfone.",
   "desktopRingToneSystem": "Predefinido",
   "desktopSameAsComputer": "Igual ao computador",
   "desktopSearchAccount": "conta servidor endereço",

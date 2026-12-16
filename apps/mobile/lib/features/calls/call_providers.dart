@@ -59,11 +59,25 @@ final soundPlayerProvider = Provider<SoundPlayer?>(
   (ref) => switch (defaultTargetPlatform) {
     TargetPlatform.windows => ChannelSoundPlayer(),
     // The chosen output through the runner, just_audio on the system's own when that cannot play
-    TargetPlatform.macOS => BackedSoundPlayer(primary: ChannelSoundPlayer(null, false), backup: JustAudioSoundPlayer()),
+    TargetPlatform.macOS => BackedSoundPlayer(
+      primary: ChannelSoundPlayer(null, false)
+        ..microphoneAllowed = () => macMicrophoneAllowed(ref.read(appPermissionsProvider)),
+      backup: JustAudioSoundPlayer(),
+    ),
     TargetPlatform.linux => LinuxSoundPlayer(),
     _ => null,
   },
 );
+
+/// Whether the app may use the microphone: asked only, never requested, so a
+/// ring never makes macOS ask (P160). An answer that does not come is no.
+Future<bool> macMicrophoneAllowed(AppPermissions permissions) async {
+  try {
+    return await permissions.microphoneStatus() == PermissionState.granted;
+  } on Object {
+    return false;
+  }
+}
 
 /// Whether the last tone played on the computer's own output because the
 /// chosen one was not there (#1291).

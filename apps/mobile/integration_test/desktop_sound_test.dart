@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:neopbx/core/platform/app_permissions.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/desktop/backed_sound_player.dart';
 import 'package:neopbx/features/desktop/desktop_tone_player.dart';
@@ -80,6 +81,7 @@ void main() {
       print('outputs: $outputs');
       final chosen = outputs.where((d) => d.name == 'BlackHole 2ch').single;
       expect(chosen.id, isNotEmpty, reason: 'the output by its UID');
+      expect(chosen.input, isTrue, reason: 'BlackHole takes sound in too, as a headset does');
       expect(outputs.where((d) => d.name == 'BlackHole 16ch'), hasLength(1));
 
       // First a ring, the default output and the test tone while nothing records: the script reads TCC's
@@ -102,11 +104,14 @@ void main() {
         final before = JustAudioSoundPlayer();
         await quiet('just_audio on the default, first', () => before.play(tone.path, loop: true), before.stop);
         await quiet('our player on the default, BlackHole 16ch', () => player.play(tone.path, loop: true), player.stop);
+        // Without the microphone permission (P160): BlackHole has an input side, so the ring goes to the default
+        player.microphoneAllowed = () async => false;
         await quiet(
-          'our player on the chosen output, BlackHole 2ch',
+          'our player on the chosen output without the permission, BlackHole 2ch',
           () => player.play(tone.path, loop: true, device: chosen.id),
           player.stop,
         );
+        player.microphoneAllowed = null;
         await quiet('just_audio on the default, last', () => before.play(tone.path, loop: true), before.stop);
         // Settings' list of outputs alone, no sound: whether reading the devices makes macOS ask
         await quiet('the outputs listed, no sound', () async => player.devices(), () async {});
@@ -119,6 +124,7 @@ void main() {
         await Future<void>.delayed(const Duration(seconds: 2));
       }
 
+      // With the microphone permission (unset: allowed) the chosen output rings
       await player.play(tone.path, loop: true, device: chosen.id);
       expect(player.fellBack.value, isFalse, reason: 'played on the chosen output');
       await heard(
@@ -130,6 +136,19 @@ void main() {
 
       await player.stop();
       await heard('stopped', const Duration(seconds: 2), chosen: false, byDefault: false);
+
+      // Without it, an output with an input side is not rung on: the default rings, and it is not "gone"
+      player.microphoneAllowed = () async => false;
+      await player.play(tone.path, loop: true, device: chosen.id);
+      expect(player.fellBack.value, isFalse, reason: 'held for the permission, not unplugged');
+      await heard(
+        'a chosen output with an input side, without the microphone permission: the default',
+        const Duration(seconds: 3),
+        chosen: false,
+        byDefault: true,
+      );
+      await player.stop();
+      player.microphoneAllowed = null;
 
       await player.play(tone.path, loop: true);
       expect(player.fellBack.value, isFalse);
@@ -178,7 +197,9 @@ void main() {
       }
 
       // Settings' test tone, through the app's own player as Settings has it (the backed one)
-      final container = ProviderContainer();
+      final container = ProviderContainer(
+        overrides: [appPermissionsProvider.overrideWithValue(FakeAppPermissions(microphone: PermissionState.granted))],
+      );
       final app = container.read(soundPlayerProvider)!;
       expect(app, isA<BackedSoundPlayer>());
       final tones = DesktopTonePlayer(app, folder: () async => dir, ringDevice: () => chosen.id);

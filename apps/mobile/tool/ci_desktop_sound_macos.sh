@@ -121,10 +121,15 @@ for line in open(sys.argv[1]):
 ' "$work/timeline.jsonl")
 [ "$compared" = 1 ] || { echo "FAIL the test played no quiet parts" >&2; exit 1; }
 # On the default output our player must ask no more than just_audio: macOS checks a process's first
-# player, whichever it is. On a chosen output just_audio has nothing to compare: what it asked is said
+# player, whichever it is. A chosen output with an input side, without the microphone permission, rings
+# on the default: no check at all (P160)
 if [ "$ours" -gt "$before" ]; then
   echo "FAIL our player on the default output asked $ours times, just_audio $before" >&2
   exit 1
 fi
+if [ "$chosen" -gt 0 ]; then
+  echo "FAIL our player on a chosen output with an input side, without the permission, asked $chosen times" >&2
+  exit 1
+fi
 echo "ok   the default output: our player $ours, just_audio $before"
-echo "     a chosen output with an input side: $chosen checks by coreaudiod (just_audio cannot choose one)"
+echo "ok   a chosen output with an input side, without the microphone permission: $chosen checks (it rings on the default)"

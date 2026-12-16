@@ -532,6 +532,7 @@
   "desktopRemoveFromComputer": "Bu bilgisayardan kaldır",
   "desktopRingDevice": "Çalma çıkışı",
   "desktopRingDeviceGone": "Bağlı değil: bilgisayarın çıkışında çalar",
+  "desktopRingNeedsMicrophone": "Kulaklıkta çalması için NeoPBX'in mikrofon iznine ihtiyacı var.",
   "desktopRingToneSystem": "Varsayılan",
   "desktopSameAsComputer": "Bilgisayarla aynı",
   "desktopSearchAccount": "hesap sunucu adres",

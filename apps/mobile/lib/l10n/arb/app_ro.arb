@@ -532,6 +532,7 @@
   "desktopRemoveFromComputer": "Elimină de pe acest computer",
   "desktopRingDevice": "Sună pe",
   "desktopRingDeviceGone": "Neconectat: sună pe ieșirea computerului",
+  "desktopRingNeedsMicrophone": "Pentru a suna în căști, NeoPBX are nevoie de permisiunea pentru microfon.",
   "desktopRingToneSystem": "Implicit",
   "desktopSameAsComputer": "La fel ca computerul",
   "desktopSearchAccount": "cont server adresă",

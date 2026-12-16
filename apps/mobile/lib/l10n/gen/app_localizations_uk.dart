@@ -1807,6 +1807,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopRingDeviceGone => 'Не під’єднано: дзвонить на виході комп’ютера';
 
   @override
+  String get desktopRingNeedsMicrophone => 'Щоб дзвонило на гарнітурі, NeoPBX потрібен дозвіл на мікрофон.';
+
+  @override
   String get desktopRingToneSystem => 'Типовий';
 
   @override

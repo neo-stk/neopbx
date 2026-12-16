@@ -532,6 +532,7 @@
   "desktopRemoveFromComputer": "Вилучити з цього комп'ютера",
   "desktopRingDevice": "Дзвонити на",
   "desktopRingDeviceGone": "Не під’єднано: дзвонить на виході комп’ютера",
+  "desktopRingNeedsMicrophone": "Щоб дзвонило на гарнітурі, NeoPBX потрібен дозвіл на мікрофон.",
   "desktopRingToneSystem": "Типовий",
   "desktopSameAsComputer": "Як на комп'ютері",
   "desktopSearchAccount": "обліковий запис сервер адреса",

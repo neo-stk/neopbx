@@ -2628,6 +2628,10 @@
   "@desktopRingDeviceGone": {
     "description": "Product key mobile.desktop.ring_device_gone"
   },
+  "desktopRingNeedsMicrophone": "Ringing on a headset needs the microphone permission.",
+  "@desktopRingNeedsMicrophone": {
+    "description": "Product key mobile.desktop.ring_needs_microphone"
+  },
   "desktopRingToneSystem": "Default",
   "@desktopRingToneSystem": {
     "description": "Product key mobile.desktop.ring_tone_system"

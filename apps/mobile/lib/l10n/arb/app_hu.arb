@@ -532,6 +532,7 @@
   "desktopRemoveFromComputer": "Eltávolítás erről a számítógépről",
   "desktopRingDevice": "Csörgés ezen",
   "desktopRingDeviceGone": "Nincs csatlakoztatva: a számítógép kimenetén cseng",
+  "desktopRingNeedsMicrophone": "A headseten való csörgéshez a NeoPBX-nek mikrofonengedély kell.",
   "desktopRingToneSystem": "Alapértelmezett",
   "desktopSameAsComputer": "Mint a számítógép",
   "desktopSearchAccount": "fiók kiszolgáló cím",

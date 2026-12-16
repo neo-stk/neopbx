@@ -6607,6 +6607,7 @@
       "remove_from_computer": "Remove from this computer",
       "ring_device": "Ring on",
       "ring_device_gone": "Not connected: rings on the computer's output",
+      "ring_needs_microphone": "Ringing on a headset needs the microphone permission.",
       "ring_tone_system": "Default",
       "same_as_computer": "Same as the computer",
       "search_account": "account server address",

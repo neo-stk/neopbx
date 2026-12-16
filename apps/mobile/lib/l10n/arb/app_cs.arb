@@ -532,6 +532,7 @@
   "desktopRemoveFromComputer": "Odebrat z tohoto počítače",
   "desktopRingDevice": "Zvonit na",
   "desktopRingDeviceGone": "Nepřipojeno: zvoní na výstupu počítače",
+  "desktopRingNeedsMicrophone": "Aby zvonilo na náhlavní soupravě, potřebuje NeoPBX oprávnění k mikrofonu.",
   "desktopRingToneSystem": "Výchozí",
   "desktopSameAsComputer": "Podle počítače",
   "desktopSearchAccount": "účet server adresa",

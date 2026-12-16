@@ -1805,6 +1805,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopRingDeviceGone => 'Chưa kết nối: đổ chuông ở đầu ra của máy tính';
 
   @override
+  String get desktopRingNeedsMicrophone => 'Để đổ chuông trên tai nghe, NeoPBX cần quyền dùng micrô.';
+
+  @override
   String get desktopRingToneSystem => 'Mặc định';
 
   @override

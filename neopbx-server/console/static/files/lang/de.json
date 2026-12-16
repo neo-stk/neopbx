@@ -6607,6 +6607,7 @@
       "remove_from_computer": "Von diesem Computer entfernen",
       "ring_device": "Klingeln auf",
       "ring_device_gone": "Nicht verbunden: klingelt am Ausgang des Computers",
+      "ring_needs_microphone": "Damit es auf einem Headset klingelt, braucht NeoPBX die Berechtigung für das Mikrofon.",
       "ring_tone_system": "Standard",
       "same_as_computer": "Wie der Computer",
       "search_account": "Konto Server Adresse",

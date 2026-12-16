@@ -6607,6 +6607,7 @@
       "remove_from_computer": "Retirer de cet ordinateur",
       "ring_device": "Sonner sur",
       "ring_device_gone": "Non connecté : sonne sur la sortie de l’ordinateur",
+      "ring_needs_microphone": "Pour sonner sur un casque, NeoPBX a besoin de l'autorisation du microphone.",
       "ring_tone_system": "Par défaut",
       "same_as_computer": "Comme l'ordinateur",
       "search_account": "compte serveur adresse",

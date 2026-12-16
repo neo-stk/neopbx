@@ -532,6 +532,7 @@
   "desktopRemoveFromComputer": "Poista tältä tietokoneelta",
   "desktopRingDevice": "Soita laitteella",
   "desktopRingDeviceGone": "Ei yhdistetty: soi tietokoneen omasta lähdöstä",
+  "desktopRingNeedsMicrophone": "Jotta soittoääni kuuluu kuulokkeissa, NeoPBX tarvitsee mikrofonin käyttöoikeuden.",
   "desktopRingToneSystem": "Oletus",
   "desktopSameAsComputer": "Kuten tietokone",
   "desktopSearchAccount": "tili palvelin osoite",

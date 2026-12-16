@@ -6607,6 +6607,7 @@
       "remove_from_computer": "Bu bilgisayardan kaldır",
       "ring_device": "Çalma çıkışı",
       "ring_device_gone": "Bağlı değil: bilgisayarın çıkışında çalar",
+      "ring_needs_microphone": "Kulaklıkta çalması için NeoPBX'in mikrofon iznine ihtiyacı var.",
       "ring_tone_system": "Varsayılan",
       "same_as_computer": "Bilgisayarla aynı",
       "search_account": "hesap sunucu adres",

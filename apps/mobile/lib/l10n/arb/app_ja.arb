@@ -532,6 +532,7 @@
   "desktopRemoveFromComputer": "このコンピューターから削除",
   "desktopRingDevice": "着信音の出力先",
   "desktopRingDeviceGone": "接続されていません: コンピューターの出力で鳴ります",
+  "desktopRingNeedsMicrophone": "ヘッドセットで着信音を鳴らすには、NeoPBX にマイクの許可が必要です。",
   "desktopRingToneSystem": "デフォルト",
   "desktopSameAsComputer": "コンピューターの設定に合わせる",
   "desktopSearchAccount": "アカウント サーバー アドレス",

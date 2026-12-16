@@ -532,6 +532,7 @@
   "desktopRemoveFromComputer": "Hapus dari komputer ini",
   "desktopRingDevice": "Berdering di",
   "desktopRingDeviceGone": "Tidak terhubung: berdering di keluaran komputer",
+  "desktopRingNeedsMicrophone": "Untuk berdering di headset, NeoPBX memerlukan izin mikrofon.",
   "desktopRingToneSystem": "Bawaan",
   "desktopSameAsComputer": "Sama seperti komputer",
   "desktopSearchAccount": "akun server alamat",

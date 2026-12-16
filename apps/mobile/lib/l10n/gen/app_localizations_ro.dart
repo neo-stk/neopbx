@@ -1812,6 +1812,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopRingDeviceGone => 'Neconectat: sună pe ieșirea computerului';
 
   @override
+  String get desktopRingNeedsMicrophone => 'Pentru a suna în căști, NeoPBX are nevoie de permisiunea pentru microfon.';
+
+  @override
   String get desktopRingToneSystem => 'Implicit';
 
   @override

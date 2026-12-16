@@ -6607,6 +6607,7 @@
       "remove_from_computer": "Poista tältä tietokoneelta",
       "ring_device": "Soita laitteella",
       "ring_device_gone": "Ei yhdistetty: soi tietokoneen omasta lähdöstä",
+      "ring_needs_microphone": "Jotta soittoääni kuuluu kuulokkeissa, NeoPBX tarvitsee mikrofonin käyttöoikeuden.",
       "ring_tone_system": "Oletus",
       "same_as_computer": "Kuten tietokone",
       "search_account": "tili palvelin osoite",

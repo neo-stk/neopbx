@@ -1799,6 +1799,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopRingDeviceGone => 'غير متصل: يرن على مخرج الكمبيوتر';
 
   @override
+  String get desktopRingNeedsMicrophone => 'ليرن على سماعة الرأس، يحتاج NeoPBX إلى إذن الميكروفون.';
+
+  @override
   String get desktopRingToneSystem => 'افتراضي';
 
   @override

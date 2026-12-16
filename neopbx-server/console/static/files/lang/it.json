@@ -6607,6 +6607,7 @@
       "remove_from_computer": "Rimuovi da questo computer",
       "ring_device": "Squilla su",
       "ring_device_gone": "Non collegato: squilla sull’uscita del computer",
+      "ring_needs_microphone": "Per squillare su una cuffia, NeoPBX ha bisogno dell'autorizzazione al microfono.",
       "ring_tone_system": "Predefinito",
       "same_as_computer": "Come il computer",
       "search_account": "account server indirizzo",

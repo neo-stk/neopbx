@@ -532,6 +532,7 @@
   "desktopRemoveFromComputer": "Rimuovi da questo computer",
   "desktopRingDevice": "Squilla su",
   "desktopRingDeviceGone": "Non collegato: squilla sull’uscita del computer",
+  "desktopRingNeedsMicrophone": "Per squillare su una cuffia, NeoPBX ha bisogno dell'autorizzazione al microfono.",
   "desktopRingToneSystem": "Predefinito",
   "desktopSameAsComputer": "Come il computer",
   "desktopSearchAccount": "account server indirizzo",

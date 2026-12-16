@@ -1788,6 +1788,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopRingDeviceGone => '接続されていません: コンピューターの出力で鳴ります';
 
   @override
+  String get desktopRingNeedsMicrophone => 'ヘッドセットで着信音を鳴らすには、NeoPBX にマイクの許可が必要です。';
+
+  @override
   String get desktopRingToneSystem => 'デフォルト';
 
   @override

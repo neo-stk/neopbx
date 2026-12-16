@@ -1814,6 +1814,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get desktopRingDeviceGone => 'Não ligado: toca na saída do computador';
 
   @override
+  String get desktopRingNeedsMicrophone => 'Para tocar num auricular, o NeoPBX precisa da permissão do microfone.';
+
+  @override
   String get desktopRingToneSystem => 'Predefinido';
 
   @override

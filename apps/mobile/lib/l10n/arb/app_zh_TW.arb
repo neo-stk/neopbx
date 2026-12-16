@@ -532,6 +532,7 @@
   "desktopRemoveFromComputer": "從這台電腦移除",
   "desktopRingDevice": "響鈴裝置",
   "desktopRingDeviceGone": "未連接：在電腦的輸出響鈴",
+  "desktopRingNeedsMicrophone": "要在耳機上響鈴，NeoPBX 需要麥克風權限。",
   "desktopRingToneSystem": "預設",
   "desktopSameAsComputer": "跟隨電腦",
   "desktopSearchAccount": "帳戶 帳號 伺服器 位址",

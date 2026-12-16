@@ -532,6 +532,7 @@
   "desktopRemoveFromComputer": "Usuń z tego komputera",
   "desktopRingDevice": "Dzwoń na",
   "desktopRingDeviceGone": "Nie podłączono: dzwoni na wyjściu komputera",
+  "desktopRingNeedsMicrophone": "Aby dzwonić na zestawie słuchawkowym, NeoPBX potrzebuje uprawnienia do mikrofonu.",
   "desktopRingToneSystem": "Domyślny",
   "desktopSameAsComputer": "Jak w komputerze",
   "desktopSearchAccount": "konto serwer adres",

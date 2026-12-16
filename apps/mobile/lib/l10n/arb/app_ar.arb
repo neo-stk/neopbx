@@ -532,6 +532,7 @@
   "desktopRemoveFromComputer": "إزالة من هذا الكمبيوتر",
   "desktopRingDevice": "الرنين على",
   "desktopRingDeviceGone": "غير متصل: يرن على مخرج الكمبيوتر",
+  "desktopRingNeedsMicrophone": "ليرن على سماعة الرأس، يحتاج NeoPBX إلى إذن الميكروفون.",
   "desktopRingToneSystem": "افتراضي",
   "desktopSameAsComputer": "مثل الكمبيوتر",
   "desktopSearchAccount": "حساب خادم عنوان",

@@ -532,6 +532,7 @@
   "desktopRemoveFromComputer": "Fjern fra denne computer",
   "desktopRingDevice": "Ring på",
   "desktopRingDeviceGone": "Ikke tilsluttet: ringer på computerens udgang",
+  "desktopRingNeedsMicrophone": "For at ringe i et headset skal NeoPBX have tilladelse til mikrofonen.",
   "desktopRingToneSystem": "Standard",
   "desktopSameAsComputer": "Som computeren",
   "desktopSearchAccount": "konto server adresse",

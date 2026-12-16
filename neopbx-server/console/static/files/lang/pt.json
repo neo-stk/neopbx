@@ -6607,6 +6607,7 @@
       "remove_from_computer": "Remover deste computador",
       "ring_device": "Tocar em",
       "ring_device_gone": "Não ligado: toca na saída do computador",
+      "ring_needs_microphone": "Para tocar num auricular, o NeoPBX precisa da permissão do microfone.",
       "ring_tone_system": "Predefinido",
       "same_as_computer": "Igual ao computador",
       "search_account": "conta servidor endereço",

@@ -1808,6 +1808,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopRingDeviceGone => 'Tidak terhubung: berdering di keluaran komputer';
 
   @override
+  String get desktopRingNeedsMicrophone => 'Untuk berdering di headset, NeoPBX memerlukan izin mikrofon.';
+
+  @override
   String get desktopRingToneSystem => 'Bawaan';
 
   @override

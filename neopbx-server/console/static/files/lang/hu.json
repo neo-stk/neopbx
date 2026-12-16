@@ -6607,6 +6607,7 @@
       "remove_from_computer": "Eltávolítás erről a számítógépről",
       "ring_device": "Csörgés ezen",
       "ring_device_gone": "Nincs csatlakoztatva: a számítógép kimenetén cseng",
+      "ring_needs_microphone": "A headseten való csörgéshez a NeoPBX-nek mikrofonengedély kell.",
       "ring_tone_system": "Alapértelmezett",
       "same_as_computer": "Mint a számítógép",
       "search_account": "fiók kiszolgáló cím",

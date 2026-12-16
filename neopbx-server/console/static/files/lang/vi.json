@@ -6607,6 +6607,7 @@
       "remove_from_computer": "Xóa khỏi máy tính này",
       "ring_device": "Đổ chuông trên",
       "ring_device_gone": "Chưa kết nối: đổ chuông ở đầu ra của máy tính",
+      "ring_needs_microphone": "Để đổ chuông trên tai nghe, NeoPBX cần quyền dùng micrô.",
       "ring_tone_system": "Mặc định",
       "same_as_computer": "Giống máy tính",
       "search_account": "tài khoản máy chủ địa chỉ",

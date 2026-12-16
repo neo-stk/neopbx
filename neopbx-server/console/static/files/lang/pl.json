@@ -6607,6 +6607,7 @@
       "remove_from_computer": "Usuń z tego komputera",
       "ring_device": "Dzwoń na",
       "ring_device_gone": "Nie podłączono: dzwoni na wyjściu komputera",
+      "ring_needs_microphone": "Aby dzwonić na zestawie słuchawkowym, NeoPBX potrzebuje uprawnienia do mikrofonu.",
       "ring_tone_system": "Domyślny",
       "same_as_computer": "Jak w komputerze",
       "search_account": "konto serwer adres",
