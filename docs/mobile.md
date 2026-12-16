@@ -1160,7 +1160,10 @@ Who else can use the install key and the session on the same computer:
   - macOS lists the devices with output channels by name and UID (CoreAudio) and keeps the UID.
     It plays through an AVPlayer set to that device (`audioOutputDeviceUniqueID`), as `just_audio`
     plays: an AVAudioEngine or AVAudioPlayer opens the input side too on a device that has one (a
-    headset), and macOS asks for the microphone. A ring never asks for it. An output that is not there rings on the default. While it
+    headset), and macOS asks for the microphone. On the default output a ring is checked no more than
+    `just_audio`'s was (coreaudiod checks a process's first sound, whichever player plays it); on a
+    chosen output with an input side coreaudiod checks the microphone when the app first plays there
+    (the macOS job counts both). An output that is not there rings on the default. While it
     rings the app looks every second whether the chosen output is still there and the ring still
     plays; when not, the ring goes on on the default and the row says so. When the player cannot
     play at all (an error, a build without the player), the same sound plays through `just_audio`

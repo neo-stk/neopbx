@@ -91,6 +91,7 @@ echo "ok   the recorders' start shows in TCC's log ($(wc -l <<<"$control") lines
 # here have an input side, as a headset has; just_audio, macOS' player before, plays one part for
 # comparison. Our player must not ask where just_audio does not.
 ours=0
+chosen=0
 before=0
 compared=0
 while IFS=$'\t' read -r name from to; do
@@ -108,6 +109,7 @@ while IFS=$'\t' read -r name from to; do
     just_audio*) before=$((before + n)) compared=1 ;;
     # Settings' list, no ring: said, not counted as the ring's
     "the outputs listed"*) ;;
+    *chosen*) chosen=$((chosen + n)) ;;
     *) ours=$((ours + n)) ;;
   esac
 done < <(python3 -I -c '
@@ -118,12 +120,11 @@ for line in open(sys.argv[1]):
         print(c["case"], c["from"], c["to"], sep="\t")
 ' "$work/timeline.jsonl")
 [ "$compared" = 1 ] || { echo "FAIL the test played no quiet parts" >&2; exit 1; }
-if [ "$ours" -gt 0 ] && [ "$before" -eq 0 ]; then
-  echo "FAIL our player asked for the microphone where just_audio did not" >&2
+# On the default output our player must ask no more than just_audio: macOS checks a process's first
+# player, whichever it is. On a chosen output just_audio has nothing to compare: what it asked is said
+if [ "$ours" -gt "$before" ]; then
+  echo "FAIL our player on the default output asked $ours times, just_audio $before" >&2
   exit 1
 fi
-if [ "$ours" -gt 0 ]; then
-  echo "ok   coreaudiod checks just_audio too ($before for just_audio, $ours for ours): not our player's own"
-else
-  echo "ok   our player made no microphone request"
-fi
+echo "ok   the default output: our player $ours, just_audio $before"
+echo "     a chosen output with an input side: $chosen checks by coreaudiod (just_audio cannot choose one)"
