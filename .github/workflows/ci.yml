@@ -176,6 +176,7 @@
 #                           neopbx-server/openapi/openapi.json,
 #                           neopbx-server/console/static/files/lang
 #   apps-macos              apps/desktop, web-ui
+#   mobile-telecom-ios      apps/mobile/packages/telecom
 #   mobile                  its pull request paths,
 #                           neopbx-server/openapi/openapi.json,
 #                           neopbx-server/console/static/files/lang, design
