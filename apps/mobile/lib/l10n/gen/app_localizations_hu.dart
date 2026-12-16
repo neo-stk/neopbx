@@ -1661,6 +1661,10 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'Egy másik fiókból érkező nyomtatás el lett távolítva. A NeoPBX Fax csak a te fiókodból fogad nyomtatást.';
+
+  @override
   String get desktopFaxRefusedFull => 'A nyomat nem lett átvéve: túl sok oldal vár. Előbb küldd el vagy töröld őket.';
 
   @override
@@ -1695,6 +1699,10 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'A számítógép egy másik nyomtatója már a faxnyomtató nevét viseli. Egy rendszergazda átnevezi vagy eltávolítja, majd beállítja a faxnyomtatót.';
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'A fiókod nem adhat hozzá nyomtatót. Egy rendszergazda egyszer engedélyezheti.';
 
@@ -1717,6 +1725,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name kész. A nyomatok a nyomtatási sorban várnak, amíg a NeoPBX be van zárva.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'Egy rendszergazdának újra be kell állítania a faxnyomtatót.';
 
   @override
   String get desktopFaxStateSignedOut =>
@@ -1852,6 +1863,9 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get desktopRingDeviceGone => 'Nincs csatlakoztatva: a számítógép kimenetén cseng';
+
+  @override
+  String get desktopRingNeedsMicrophone => 'A headseten való csörgéshez a NeoPBX-nek mikrofonengedély kell.';
 
   @override
   String get desktopRingToneSystem => 'Alapértelmezett';
@@ -3520,9 +3534,6 @@ class AppLocalizationsHu extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'Eltávolítod: $name?';
   }
-
-  @override
-  String get settingsRingMacOutput => 'A Mac a saját hangkimenetén cseng.';
 
   @override
   String get settingsRingTone => 'Csengőhang';

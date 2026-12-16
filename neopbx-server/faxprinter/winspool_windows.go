@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 	"unsafe"
 
@@ -29,27 +30,6 @@ var (
 const (
 	printerAccessUse = 0x8
 	accessDelete     = 0x10000
-)
-
-// The commands of SetJob without a structure.
-const (
-	jobControlPause   = 1
-	jobControlResume  = 2
-	jobControlRestart = 4
-	jobControlDelete  = 5
-)
-
-// The job states the queue needs.
-const (
-	jobStatusPaused   = 0x1
-	jobStatusError    = 0x2
-	jobStatusDeleting = 0x4
-	jobStatusPrinting = 0x10
-	jobStatusPrinted  = 0x80
-	jobStatusDeleted  = 0x100
-	jobStatusComplete = 0x1000
-	// done is a job that will not print again
-	jobDone = jobStatusDeleting | jobStatusPrinted | jobStatusDeleted | jobStatusComplete
 )
 
 type printerDefaults struct {
@@ -83,20 +63,6 @@ type jobInfo2 struct {
 	Submitted          windows.Systemtime
 	Time               uint32
 	PagesPrinted       uint32
-}
-
-// SpoolJob is a job in a printer's queue.
-type SpoolJob struct {
-	Submitted time.Time `json:"-"`
-	ID        uint32    `json:"id"`
-	Document  string    `json:"document"`
-	User      string    `json:"user"`
-	Status    uint32    `json:"status"`
-	StartTime uint32    `json:"start"`
-	UntilTime uint32    `json:"until"`
-	Position  uint32    `json:"position"`
-	Pages     uint32    `json:"pages"`
-	Size      uint32    `json:"size"`
 }
 
 // spoolPrinter is an open printer handle.
@@ -194,7 +160,9 @@ func (printer *spoolPrinter) checkAccount(account string) error {
 			}
 		}
 	}
-	return errors.New("faxprinter: the printer does not belong to this account")
+	// Not the account's to delete with its own rights (a printer from before others may print to): the
+	// administrator's step removes it (P146b (4))
+	return fmt.Errorf("%w: the printer does not belong to this account", ErrNeedsAdmin)
 }
 
 func deletePrinter(name, account string) error {
@@ -224,14 +192,34 @@ func deletePrinter(name, account string) error {
 // while the program is not running finds no spool folder, waits in the
 // spooler with an error, and is restarted once the program runs.
 func WindowsQueue(printer func() string) SpoolQueue {
-	return &winQueue{printer: printer, restarted: map[uint32]time.Time{}}
+	return &winQueue{printer: printer, restarted: map[uint32]time.Time{}, foreign: foreignJobs{system: systemAccountName()}}
+}
+
+// systemAccountName is the local system account's name as Windows names
+// it here (S-1-5-18; "SYSTEM", or a translated name).
+// A lookup that fails falls back to Windows' English name: a job of the
+// system never counts as the account's for want of a name.
+func systemAccountName() string {
+	sid, err := windows.StringToSid("S-1-5-18")
+	if err != nil {
+		return "SYSTEM"
+	}
+	name, _, _, err := sid.LookupAccount("")
+	if err != nil || name == "" {
+		return "SYSTEM"
+	}
+	return name
 }
 
 type winQueue struct {
 	printer   func() string
 	restarted map[uint32]time.Time
+	// foreign are the system's jobs (P146a), blocked while one of them waits
+	foreign foreignJobs
+	blocked bool
 }
 
+// jobs are the account's own jobs in the queue, in the order they print.
 func (q *winQueue) jobs() (*spoolPrinter, []SpoolJob, error) {
 	p, err := openSpoolPrinter(q.printer(), printerAccessUse)
 	if err != nil {
@@ -242,9 +230,12 @@ func (q *winQueue) jobs() (*spoolPrinter, []SpoolJob, error) {
 		p.Close()
 		return nil, nil, err
 	}
+	jobs, q.blocked = q.foreign.sort(p, jobs)
 	sort.Slice(jobs, func(a, b int) bool { return jobs[a].Position < jobs[b].Position })
 	return p, jobs, nil
 }
+
+func (q *winQueue) Removed() int { return q.foreign.takeRemoved() }
 
 func (q *winQueue) Snapshot() (map[uint32]time.Time, error) {
 	printer, jobs, err := q.jobs()
@@ -333,6 +324,10 @@ func (q *winQueue) Release(id uint32) error {
 		return err
 	}
 	defer p.Close()
+	// Nothing prints into the account's file while another's print could follow it there
+	if q.blocked {
+		return errAnotherAccountsPrint
+	}
 	if err := p.ControlJob(id, jobControlResume); err != nil {
 		return err
 	}
@@ -386,4 +381,61 @@ func (q *winQueue) Has(id uint32) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+// printerDescriptor is a printer's access list as SDDL, by its name: the
+// account may read its own printer's (P146a, RC). Each entry is written
+// with its full SID (aceSDDL): Windows' own SDDL writes the computer's
+// Administrator as LA.
+func printerDescriptor(name string) (string, error) {
+	sd, err := windows.GetNamedSecurityInfo(name, windows.SE_PRINTER, windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION)
+	if err != nil {
+		return "", err
+	}
+	// The owner may change the access list whatever it says (P146c (4))
+	owner, _, err := sd.Owner()
+	if err != nil {
+		return "", err
+	}
+	dacl, _, err := sd.DACL()
+	if err != nil {
+		return "", err
+	}
+	if dacl == nil {
+		// No access list at all: everyone may do everything
+		return "", errors.New("faxprinter: the printer has no access list")
+	}
+	var b strings.Builder
+	if owner != nil {
+		b.WriteString("O:" + owner.String())
+	}
+	b.WriteString("D:")
+	for i := uint32(0); i < uint32(dacl.AceCount); i++ {
+		var ace *windows.ACCESS_ALLOWED_ACE
+		if err := windows.GetAce(dacl, i, &ace); err != nil {
+			return "", err
+		}
+		sid := ""
+		if ace.Header.AceType <= 1 {
+			sid = (*windows.SID)(unsafe.Pointer(&ace.SidStart)).String()
+		}
+		b.WriteString(aceSDDL(ace.Header.AceType, ace.Header.AceFlags, uint32(ace.Mask), sid))
+	}
+	return b.String(), nil
+}
+
+// runsElevated reports a program with an administrator's full rights (an
+// elevated process, or one where UAC is off): its steps need no prompt. A
+// token filtered from an elevated one (the Administrators group for deny
+// only) still says it is elevated, so the group itself must be enabled.
+func runsElevated() bool {
+	if !windows.GetCurrentProcessToken().IsElevated() {
+		return false
+	}
+	admins, err := windows.CreateWellKnownSid(windows.WinBuiltinAdministratorsSid)
+	if err != nil {
+		return false
+	}
+	member, err := windows.Token(0).IsMember(admins)
+	return err == nil && member
 }

@@ -97,6 +97,7 @@
 	"desktop.fax_quit_discard": "Închide și aruncă",
 	"desktop.fax_printout_too_many": "Imprimarea are peste {max} pagini, mai multe decât poate avea un fax.",
 	"desktop.fax_refused_full": "Imprimarea nu a fost preluată: așteaptă prea multe pagini. Trimite-le sau anulează-le mai întâi.",
+	"desktop.fax_refused_foreign": "O imprimare de la alt cont a fost eliminată. NeoPBX Fax acceptă doar imprimări de la contul tău.",
 	"desktop.fax_note_title": "Fax către {number}",
 	"desktop.fax_note_queued": "Așteaptă să fie trimis.",
 	"desktop.fax_note_sent": "Trimis, {pages} pagini.",
@@ -129,5 +130,7 @@
 	"desktop.fax_state_policy_off": "Administratorul a dezactivat imprimanta de fax.",
 	"desktop.fax_state_busy": "Se configurează imprimanta",
 	"desktop.fax_state_storage_error": "NeoPBX nu a putut salva modificările setărilor imprimantei. Configurează din nou imprimanta.",
-	"desktop.fax_state_failed": "Imprimanta nu a putut fi configurată: {reason}"
+	"desktop.fax_state_failed": "Imprimanta fax nu a putut fi configurată. Încearcă din nou; dacă nu ajută, repornește computerul și încearcă încă o dată.",
+	"desktop.fax_state_set_up_again": "Un administrator trebuie să configureze din nou imprimanta fax.",
+	"desktop.fax_state_name_taken": "O altă imprimantă de pe acest computer are deja numele imprimantei fax. Un administrator o redenumește sau o elimină, apoi configurează imprimanta fax."
 }

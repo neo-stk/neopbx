@@ -1657,6 +1657,10 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'Toisen tilin tuloste poistettiin. NeoPBX Fax ottaa vastaan vain sinun tilisi tulosteet.';
+
+  @override
   String get desktopFaxRefusedFull =>
       'Tulostetta ei otettu vastaan: liian monta sivua odottaa. Lähetä tai peru ne ensin.';
 
@@ -1692,6 +1696,10 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'Toisella tämän tietokoneen tulostimella on jo faksitulostimen nimi. Järjestelmänvalvoja nimeää sen uudelleen tai poistaa sen ja ottaa sitten faksitulostimen käyttöön.';
+
+  @override
   String get desktopFaxStateNeedsAdmin => 'Tilisi ei saa lisätä tulostimia. Ylläpitäjä voi sallia sen kerran.';
 
   @override
@@ -1713,6 +1721,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name on valmis. Tulosteet odottavat tulostusjonossa, kun NeoPBX on suljettu.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'Järjestelmänvalvojan on otettava faksitulostin käyttöön uudelleen.';
 
   @override
   String get desktopFaxStateSignedOut =>
@@ -1848,6 +1859,10 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get desktopRingDeviceGone => 'Ei yhdistetty: soi tietokoneen omasta lähdöstä';
+
+  @override
+  String get desktopRingNeedsMicrophone =>
+      'Jotta soittoääni kuuluu kuulokkeissa, NeoPBX tarvitsee mikrofonin käyttöoikeuden.';
 
   @override
   String get desktopRingToneSystem => 'Oletus';
@@ -3513,9 +3528,6 @@ class AppLocalizationsFi extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'Poistetaanko $name?';
   }
-
-  @override
-  String get settingsRingMacOutput => 'Mac soi omasta äänilähdöstään.';
 
   @override
   String get settingsRingTone => 'Soittoääni';

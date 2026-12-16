@@ -1654,6 +1654,10 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'En utskrift fra en annen konto ble fjernet. NeoPBX Fax tar bare imot utskrifter fra kontoen din.';
+
+  @override
   String get desktopFaxRefusedFull =>
       'Utskriften ble ikke tatt imot: For mange sider venter. Send eller avbryt dem først.';
 
@@ -1689,6 +1693,10 @@ class AppLocalizationsNb extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'En annen skriver på denne datamaskinen har allerede navnet til faksskriveren. En administrator gir den nytt navn eller fjerner den og setter deretter opp faksskriveren.';
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'Kontoen din har ikke lov til å legge til skrivere. En administrator kan tillate det én gang.';
 
@@ -1711,6 +1719,9 @@ class AppLocalizationsNb extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name er klar. Utskrifter venter i utskriftskøen mens NeoPBX er lukket.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'En administrator må sette opp faksskriveren på nytt.';
 
   @override
   String get desktopFaxStateSignedOut =>
@@ -1846,6 +1857,9 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get desktopRingDeviceGone => 'Ikke tilkoblet: ringer på datamaskinens utgang';
+
+  @override
+  String get desktopRingNeedsMicrophone => 'For å ringe i et hodesett trenger NeoPBX tillatelse til mikrofonen.';
 
   @override
   String get desktopRingToneSystem => 'Standard';
@@ -3506,9 +3520,6 @@ class AppLocalizationsNb extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'Fjerne $name?';
   }
-
-  @override
-  String get settingsRingMacOutput => 'En Mac ringer på sin egen lydutgang.';
 
   @override
   String get settingsRingTone => 'Ringetone';

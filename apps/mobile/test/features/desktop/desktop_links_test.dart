@@ -4,9 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/core/platform/desktop_links.dart';
 import 'package:neopbx/core/platform/desktop_platform.dart';
+import 'package:neopbx/core/platform/windows_registry.dart';
 import 'package:neopbx/features/desktop/desktop_browser_sign_in.dart';
 import 'package:neopbx/features/desktop/desktop_integration.dart';
 import 'package:neopbx/features/desktop/desktop_link.dart';
+
+import '../../support/fake_registry.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -183,90 +186,67 @@ void main() {
     });
 
     test('Windows: the Run key and the classes of the person', () async {
-      final ran = <List<String>>[];
       const exe = r'C:\Program Files\NeoPBX\neopbx.exe';
+      const run = r'Software\Microsoft\Windows\CurrentVersion\Run';
+      const hkcu = RegistryHive.currentUser;
+      final registry = FakeRegistry()..set(hkcu, run, 'OneDrive', r'"C:\OneDrive.exe" /background');
       final d = DesktopIntegration(
         platform: TargetPlatform.windows,
         environment: const {},
         executable: exe,
-        run: (e, args) async {
-          ran.add([e, ...args]);
-          final query = args.first == 'query';
-          return (exitCode: 0, stdout: query ? '    (Default)    REG_SZ    "$exe" "%1"' : '');
-        },
+        registry: registry,
+        run: (e, args) async => fail('no program for the registry: $e'),
       );
       await d.setAutostart(true);
-      expect(ran.single, [
-        'reg',
-        'add',
-        r'HKCU\Software\Microsoft\Windows\CurrentVersion\Run',
-        '/v',
-        'NeoPBX',
-        '/t',
-        'REG_SZ',
-        '/d',
-        '"$exe" --hidden',
-        '/f',
-      ]);
-      ran.clear();
-      List<String> lines() => [for (final r in ran) r.join('|')];
+      expect(registry.get(hkcu, run, 'NeoPBX'), '"$exe" --hidden');
+      expect(await d.autostartEnabled(), isTrue);
+      await d.setAutostart(false);
+      expect(registry.get(hkcu, run, 'NeoPBX'), isNull);
+      expect(registry.get(hkcu, run, 'OneDrive'), isNotNull, reason: "another program's entry stays");
+      expect(await d.autostartEnabled(), isFalse);
+      // Removing what is not there is fine
+      await d.setAutostart(false);
+
       await d.registerLinks(phoneLinks: true);
-      expect(
-        lines(),
-        contains(
-          ['reg', 'add', r'HKCU\Software\Classes\tel\shell\open\command', '/ve', '/d', '"$exe" "%1"', '/f'].join('|'),
-        ),
-      );
-      expect(
-        lines(),
-        contains(
-          ['reg', 'add', r'HKCU\Software\Classes\org.neopbx.app', '/v', 'URL Protocol', '/d', '', '/f'].join('|'),
-        ),
-      );
-      ran.clear();
+      expect(registry.get(hkcu, r'Software\Classes\tel\shell\open\command'), '"$exe" "%1"');
+      expect(registry.get(hkcu, r'Software\Classes\tel'), 'URL:tel');
+      expect(registry.get(hkcu, r'Software\Classes\org.neopbx.app', 'URL Protocol'), '');
       await d.registerLinks(phoneLinks: false);
-      expect(lines(), contains(['reg', 'delete', r'HKCU\Software\Classes\tel', '/f'].join('|')));
-      expect(ran.where((r) => r[1] == 'add' && r[2].contains(r'\tel')), isEmpty);
+      expect(registry.get(hkcu, r'Software\Classes\tel\shell\open\command'), isNull);
+      expect(registry.get(hkcu, r'Software\Classes\tel'), isNull);
+      expect(registry.get(hkcu, r'Software\Classes\org.neopbx.app\shell\open\command'), '"$exe" "%1"');
     });
 
-    test('Windows: start at sign-in as the Run key has it, and not known when the query fails', () async {
-      var answer = (exitCode: 0, stdout: '');
-      final d = DesktopIntegration(
-        platform: TargetPlatform.windows,
-        environment: const {},
-        executable: r'C:\NeoPBX\neopbx.exe',
-        run: (e, args) async => answer,
-      );
-      answer = (
-        exitCode: 0,
-        stdout:
-            '\r\nHKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n'
-            '    OneDrive    REG_SZ    "C:\\OneDrive.exe" /background\r\n'
-            '    NeoPBX    REG_SZ    "C:\\NeoPBX\\neopbx.exe" --hidden\r\n',
-      );
-      expect(await d.autostartEnabled(), isTrue);
-      answer = (exitCode: 0, stdout: '    OneDrive    REG_SZ    "C:\\OneDrive.exe" /background\r\n');
-      expect(await d.autostartEnabled(), isFalse);
-      answer = (exitCode: 1, stdout: '');
-      await expectLater(d.autostartEnabled(), throwsA(isA<FileSystemException>()));
-    });
+    test(
+      'Windows: start at sign-in not known when the registry does not answer, and a refused change is said',
+      () async {
+        final registry = FakeRegistry()..failing = true;
+        final d = DesktopIntegration(
+          platform: TargetPlatform.windows,
+          environment: const {},
+          executable: r'C:\NeoPBX\neopbx.exe',
+          registry: registry,
+        );
+        await expectLater(d.autostartEnabled(), throwsA(isA<FileSystemException>()));
+        await expectLater(d.setAutostart(true), throwsA(isA<FileSystemException>()));
+        await expectLater(d.setAutostart(false), throwsA(isA<FileSystemException>()));
+        await expectLater(d.registerLinks(phoneLinks: true), throwsA(isA<FileSystemException>()));
+      },
+    );
 
     test('Windows: another program\'s phone links stay', () async {
-      final ran = <List<String>>[];
+      const hkcu = RegistryHive.currentUser;
+      final registry = FakeRegistry()
+        ..set(hkcu, r'Software\Classes\tel', null, 'URL:tel')
+        ..set(hkcu, r'Software\Classes\tel\shell\open\command', null, r'"C:\Other\phone.exe" "%1"');
       final d = DesktopIntegration(
         platform: TargetPlatform.windows,
         environment: const {},
         executable: r'C:\NeoPBX\neopbx.exe',
-        run: (e, args) async {
-          ran.add([e, ...args]);
-          return (
-            exitCode: 0,
-            stdout: args.first == 'query' ? r'    (Default)    REG_SZ    "C:\Other\phone.exe" "%1"' : '',
-          );
-        },
+        registry: registry,
       );
       await d.registerLinks(phoneLinks: false);
-      expect(ran.where((r) => r[1] == 'delete'), isEmpty);
+      expect(registry.get(hkcu, r'Software\Classes\tel\shell\open\command'), r'"C:\Other\phone.exe" "%1"');
     });
 
     test('macOS: a launch agent that opens the bundle hidden', () async {

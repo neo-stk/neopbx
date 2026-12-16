@@ -303,10 +303,10 @@ func TestOnlyASignedInPersonsOwnCallIsTheirs(t *testing.T) {
 		}
 		// An emergency form with a send key and a number with tones are
 		// placed; a number that begins with * or # is a dial code
-		for _, number := range []string{"112#", "#31#112#", "302,,1234#"} {
+		for _, number := range []string{"112#", "#31#112#", "302,,1234#", "1\u20131\u20132", "112\u2009"} {
 			a := benC.do("POST", "/api/clicktocall/call", map[string]any{"number": number})
-			if a.code() == "click_to_call_dial_code" {
-				t.Errorf("click to call %s: refused as a dial code", number)
+			if a.code() == "click_to_call_dial_code" || a.code() == "dial_number_invalid" {
+				t.Errorf("click to call %q: refused, %s", number, a.code())
 			}
 			if a.status == 201 {
 				handedOn(a.data()["id"].(string), benPhone)

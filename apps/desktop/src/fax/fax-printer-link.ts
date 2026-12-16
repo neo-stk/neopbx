@@ -44,7 +44,8 @@ export interface PrintoutView {
 export interface PrinterEvent {
 	/** ended: the program at sign-in no longer proves itself on its port; the app finds it again */
 	type: 'printouts' | 'refused' | 'ended';
-	reason?: 'unreadable' | 'too_many_pages' | 'full';
+	/** foreign: a print of another account was taken out of the account's queue (Windows, P146) */
+	reason?: 'unreadable' | 'too_many_pages' | 'full' | 'foreign';
 	name?: string;
 	max?: number;
 }

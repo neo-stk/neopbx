@@ -97,6 +97,7 @@
 	"desktop.fax_quit_discard": "Zakończ i odrzuć",
 	"desktop.fax_printout_too_many": "Wydruk ma ponad {max} stron, więcej niż może mieć faks.",
 	"desktop.fax_refused_full": "Wydruk nie został przyjęty: czeka zbyt wiele stron. Najpierw je wyślij lub anuluj.",
+	"desktop.fax_refused_foreign": "Usunięto wydruk z innego konta. NeoPBX Fax przyjmuje tylko wydruki z Twojego konta.",
 	"desktop.fax_note_title": "Faks do {number}",
 	"desktop.fax_note_queued": "Czeka na wysłanie.",
 	"desktop.fax_note_sent": "Wysłano, strony: {pages}.",
@@ -129,5 +130,7 @@
 	"desktop.fax_state_policy_off": "Administrator wyłączył drukarkę faksu.",
 	"desktop.fax_state_busy": "Konfigurowanie drukarki",
 	"desktop.fax_state_storage_error": "Nie udało się zapisać zmian w ustawieniach drukarki. Skonfiguruj drukarkę ponownie.",
-	"desktop.fax_state_failed": "Nie udało się skonfigurować drukarki: {reason}"
+	"desktop.fax_state_failed": "Nie udało się skonfigurować drukarki faksu. Spróbuj jeszcze raz; jeśli to nie pomoże, uruchom komputer ponownie i spróbuj znowu.",
+	"desktop.fax_state_set_up_again": "Administrator musi ponownie skonfigurować drukarkę faksu.",
+	"desktop.fax_state_name_taken": "Inna drukarka na tym komputerze ma już nazwę drukarki faksu. Administrator zmienia jej nazwę lub ją usuwa, a potem konfiguruje drukarkę faksu."
 }

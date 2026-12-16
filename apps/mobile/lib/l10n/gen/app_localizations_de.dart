@@ -1665,6 +1665,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'Ein Druck von einem anderen Konto wurde entfernt. NeoPBX Fax nimmt nur Drucke von deinem Konto an.';
+
+  @override
   String get desktopFaxRefusedFull =>
       'Der Ausdruck wurde nicht angenommen: Es warten zu viele Seiten. Sende oder verwirf sie zuerst.';
 
@@ -1700,6 +1704,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'Ein anderer Drucker auf diesem Computer hat schon den Namen des Faxdruckers. Eine Administratorin oder ein Administrator benennt ihn um oder entfernt ihn und richtet dann den Faxdrucker ein.';
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'Dein Konto darf keine Drucker hinzufügen. Eine Administratorin oder ein Administrator kann es einmal erlauben.';
 
@@ -1722,6 +1730,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name ist bereit. Ausdrucke warten in der Druckwarteschlange, solange NeoPBX geschlossen ist.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain =>
+      'Der Faxdrucker muss von einer Administratorin oder einem Administrator neu eingerichtet werden.';
 
   @override
   String get desktopFaxStateSignedOut =>
@@ -1859,6 +1871,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get desktopRingDeviceGone => 'Nicht verbunden: klingelt am Ausgang des Computers';
+
+  @override
+  String get desktopRingNeedsMicrophone =>
+      'Damit es auf einem Headset klingelt, braucht NeoPBX die Berechtigung für das Mikrofon.';
 
   @override
   String get desktopRingToneSystem => 'Standard';
@@ -3530,9 +3546,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return '$name entfernen?';
   }
-
-  @override
-  String get settingsRingMacOutput => 'Ein Mac klingelt an seinem eigenen Tonausgang.';
 
   @override
   String get settingsRingTone => 'Klingelton';

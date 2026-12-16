@@ -1661,6 +1661,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'Foi removida uma impressão de outra conta. O NeoPBX Fax só aceita impressões da sua conta.';
+
+  @override
   String get desktopFaxRefusedFull =>
       'A impressão não foi aceite: há demasiadas páginas à espera. Envie-as ou cancele-as primeiro.';
 
@@ -1696,6 +1700,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'Outra impressora deste computador já tem o nome da impressora de fax. Um administrador muda-lhe o nome ou remove-a e depois configura a impressora de fax.';
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'A sua conta não pode adicionar impressoras. Um administrador pode permiti-lo uma vez.';
 
@@ -1718,6 +1726,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name está pronta. As impressões esperam na fila de impressão enquanto o NeoPBX está fechado.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'A impressora de fax tem de ser configurada de novo por um administrador.';
 
   @override
   String get desktopFaxStateSignedOut =>
@@ -1855,6 +1866,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get desktopRingDeviceGone => 'Não ligado: toca na saída do computador';
+
+  @override
+  String get desktopRingNeedsMicrophone => 'Para tocar num auricular, o NeoPBX precisa da permissão do microfone.';
 
   @override
   String get desktopRingToneSystem => 'Predefinido';
@@ -3524,9 +3538,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'Remover $name?';
   }
-
-  @override
-  String get settingsRingMacOutput => 'Um Mac toca na sua própria saída de som.';
 
   @override
   String get settingsRingTone => 'Toque';

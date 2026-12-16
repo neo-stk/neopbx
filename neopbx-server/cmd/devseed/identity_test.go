@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"net"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,6 +14,45 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
+
+// waitReady waits for the fake services' ready file.
+func waitReady(t *testing.T, dir string) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if _, err := os.Stat(filepath.Join(dir, FakeReadyFile)); err == nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the fake identity provider did not get ready")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// The ready file comes after the directory's certificate, however long
+// that takes (#1938).
+func TestTheFakeProviderIsReadyOnlyWithItsFiles(t *testing.T) {
+	afterDirectoryStart = func() { time.Sleep(300 * time.Millisecond) }
+	t.Cleanup(func() { afterDirectoryStart = func() {} })
+	dir := filepath.Join(t.TempDir(), "secrets")
+	idpAddr, ldapAddr, ndAddr := freeAddr(t), freeAddr(t), freeAddr(t)
+	go func() { _ = fakeIdP(dir, idpAddr, ldapAddr, ndAddr) }()
+	waitReady(t, dir)
+	for _, name := range []string{IdPSecretFile, LDAPPasswordFile, LDAPCAFile, FakeNeoDeskTokenFile} {
+		if b, err := os.ReadFile(filepath.Join(dir, name)); err != nil || len(b) == 0 {
+			t.Errorf("%s when ready: %q %v", name, b, err)
+		}
+	}
+	for _, addr := range []string{idpAddr, ldapAddr, ndAddr} {
+		c, err := net.Dial("tcp", addr)
+		if err != nil {
+			t.Errorf("%s when ready: %v", addr, err)
+			continue
+		}
+		c.Close()
+	}
+}
 
 func freeAddr(t *testing.T) string {
 	t.Helper()
@@ -42,18 +82,7 @@ func TestTheIdentityStepPointsAtTheFakeProvider(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "secrets")
 	idpAddr, ldapAddr := freeAddr(t), freeAddr(t)
 	go func() { _ = fakeIdP(dir, idpAddr, ldapAddr, "") }()
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		if c, err := net.Dial("tcp", ldapAddr); err == nil {
-			c.Close()
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("the fake directory did not start")
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	time.Sleep(100 * time.Millisecond)
+	waitReady(t, dir)
 	t.Setenv(envIdPURL, "http://"+idpAddr)
 	t.Setenv(envLDAPAdr, ldapAddr)
 	db := storetest.Migrated(t)

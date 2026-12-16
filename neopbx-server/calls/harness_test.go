@@ -3,9 +3,34 @@ package calls
 import (
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 )
+
+// The engine must get every event once, but Asterisk's repeats of a
+// transfer with its progress may come twice in the same millisecond; a
+// transfer request twice still counts (#1875).
+func TestTheTwiceCheckLetsTransferProgressRepeat(t *testing.T) {
+	at := asterisk.At{At: time.Date(2026, 12, 15, 18, 17, 27, 402e6, time.UTC)}
+	ch := asterisk.Channel{ID: "c1-1", Name: "PJSIP/dev-b1-00000001", State: "Up"}
+	progress := asterisk.ChannelTransfer{At: at, State: "channel_answered", Channel: ch}
+	request := asterisk.ChannelTransfer{At: at, Channel: ch, Destination: "203"}
+	other := asterisk.ChannelHangupRequest{At: at, Channel: ch, Cause: 16}
+	p := newTracingPort(nil, nil)
+	for _, ev := range []asterisk.Event{progress, progress, request, request, other, other} {
+		p.checkTwice(ev)
+	}
+	got := strings.Join(p.Twice(), "; ")
+	want := "ChannelTransfer c1-1 (PJSIP/dev-b1-00000001, Up); ChannelHangupRequest c1-1 (PJSIP/dev-b1-00000001, Up) cause=16 soft=false"
+	if got != want {
+		t.Errorf("twice: %s\nwant: %s", got, want)
+	}
+	if d := describeEvent(progress); !strings.HasSuffix(d, " state=channel_answered") {
+		t.Errorf("the trace line of a progress repeat: %s", d)
+	}
+}
 
 func TestTrunksOutsideTheSandboxAreRefused(t *testing.T) {
 	sim := "192.168.48.3"

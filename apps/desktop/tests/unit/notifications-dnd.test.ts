@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
 	detectSystemDoNotDisturb,
 	parseMacFocusAssertions,
-	parseRegDword,
 	shouldShowIncomingCall,
 	shouldSilenceSound,
 	type DndProbeDeps
@@ -61,17 +60,34 @@ describe('incoming call notifications and system do not disturb', () => {
 	});
 
 	it('detects DND on Windows, macOS and Linux and fails open on error', async () => {
-		expect(parseRegDword('    NOC_GLOBAL_SETTING_TOASTS_ENABLED    REG_DWORD    0x0\n', 'NOC_GLOBAL_SETTING_TOASTS_ENABLED')).toBe(0);
 		expect(parseMacFocusAssertions('{"data":[{"storeAssertionRecords":[{"id":"1"}]}]}')).toBe(true);
 		expect(parseMacFocusAssertions('{"data":[{"storeAssertionRecords":[]}]}')).toBe(false);
 
-		const winQuiet: DndProbeDeps = {
+		const ran: string[] = [];
+		const program = 'C:\\Program Files\\NeoPBX\\resources\\fax-printer\\neopbx-fax-printer.exe';
+		const windows = (answer: string): DndProbeDeps => ({
 			platform: 'win32',
 			homeDir: 'C:\\Users\\test',
 			readFile: async () => '',
-			exec: async () => 'NOC_GLOBAL_SETTING_ALLOW_NOTIFICATION_SOUND REG_DWORD 0x0'
-		};
-		expect(await detectSystemDoNotDisturb(winQuiet)).toBe(true);
+			exec: async (cmd, args) => {
+				ran.push([cmd, ...args].join(' '));
+				return answer;
+			},
+			faxPrinter: program
+		});
+		expect(await detectSystemDoNotDisturb(windows('on\r\n'))).toBe(true);
+		expect(await detectSystemDoNotDisturb(windows('off\r\n'))).toBe(false);
+		// The registry through the app's own program by its full path, never reg.exe
+		expect(ran).toEqual([`${program} dnd`, `${program} dnd`]);
+		expect(await detectSystemDoNotDisturb({ ...windows('on'), faxPrinter: undefined })).toBe(false);
+		expect(
+			await detectSystemDoNotDisturb({
+				...windows('on'),
+				exec: async () => {
+					throw new Error('gone');
+				}
+			})
+		).toBe(false);
 
 		const macFocus: DndProbeDeps = {
 			platform: 'darwin',

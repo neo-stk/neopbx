@@ -1666,6 +1666,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'Une impression d’un autre compte a été supprimée. NeoPBX Fax n’accepte que les impressions de votre compte.';
+
+  @override
   String get desktopFaxRefusedFull =>
       'L\'impression n\'a pas été prise : trop de pages attendent. Envoyez-les ou annulez-les d\'abord.';
 
@@ -1701,6 +1705,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'Une autre imprimante de cet ordinateur porte déjà le nom de l\'imprimante fax. Un administrateur la renomme ou la supprime, puis installe l\'imprimante fax.';
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'Votre compte ne peut pas ajouter d\'imprimantes. Un administrateur peut l\'autoriser une fois.';
 
@@ -1723,6 +1731,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name est prête. Les impressions attendent dans la file d\'impression tant que NeoPBX est fermé.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'L\'imprimante fax doit être réinstallée par un administrateur.';
 
   @override
   String get desktopFaxStateSignedOut =>
@@ -1859,6 +1870,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get desktopRingDeviceGone => 'Non connecté : sonne sur la sortie de l’ordinateur';
+
+  @override
+  String get desktopRingNeedsMicrophone =>
+      'Pour sonner sur un casque, NeoPBX a besoin de l\'autorisation du microphone.';
 
   @override
   String get desktopRingToneSystem => 'Par défaut';
@@ -3534,9 +3549,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'Retirer $name ?';
   }
-
-  @override
-  String get settingsRingMacOutput => 'Un Mac sonne sur sa propre sortie audio.';
 
   @override
   String get settingsRingTone => 'Sonnerie';

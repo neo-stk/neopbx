@@ -27,7 +27,11 @@ import (
 // next only once the file of the last one is taken. The spool folder is
 // there only while that one job is written: any other job, also one
 // printed while the app is closed, cannot be written and waits in the
-// spooler until the spool releases it.
+// spooler until the spool releases it. A file the spool did not release an
+// own job for never becomes a printout: it is deleted and said once (P149a),
+// as a print of another account. A job is released only with a mark next to
+// the spool folder, so a file of the account's that a program which ended
+// before taking it left is still taken at the next start.
 type Spool struct {
 	// File is where the printer writes; Dir holds the files while they are drawn.
 	File, Dir string
@@ -54,6 +58,55 @@ type Spool struct {
 // released: after the printer was set up, which makes it.
 func (s *Spool) Tidy() { s.tidy.Store(true) }
 
+// releasedMark is the file that says the spool released a job whose file it
+// has not taken yet: beside the spool folder, in the account's own folder.
+// It holds the job's id and when it was released.
+func (s *Spool) releasedMark() string {
+	return filepath.Join(filepath.Dir(filepath.Dir(s.File)), "released")
+}
+
+// markRelease notes a job as released, now.
+func (s *Spool) markRelease(id uint32, now time.Time) error {
+	return os.WriteFile(s.releasedMark(), []byte(fmt.Sprintf("%d %d", id, now.UnixNano())), 0o600)
+}
+
+// marksKept is the file that says a program that marks its releases ran on
+// this folder before. Without it, a file in the spool folder is one an
+// earlier version of the program left (it marked nothing): taken once, at
+// the first start of this one.
+func (s *Spool) marksKept() string {
+	return filepath.Join(filepath.Dir(filepath.Dir(s.File)), "release-marks")
+}
+
+// leftByRelease reports whether the file in the spool folder is the one a
+// job an earlier run released wrote: there is a mark, and the file was
+// written in the time that job had to land (from its release until
+// spoolGiveUp after). A file written later (a print of the system into the
+// folder that stayed after the program ended) is not the account's.
+func (s *Spool) leftByRelease() bool {
+	file, err := os.Stat(s.File)
+	if err != nil || !file.Mode().IsRegular() {
+		return false
+	}
+	b, err := os.ReadFile(s.releasedMark())
+	if err != nil {
+		return false
+	}
+	var id uint32
+	var at int64
+	if n, _ := fmt.Sscanf(string(b), "%d %d", &id, &at); n != 2 || id == 0 {
+		return false
+	}
+	released := time.Unix(0, at)
+	// The file system keeps times in steps of up to 2 s
+	return !file.ModTime().Before(released.Add(-2*time.Second)) && !file.ModTime().After(released.Add(spoolGiveUp))
+}
+
+// unreleasedSaid is how close a file nobody released and a print of
+// another account the queue took out come to be taken for one print, said
+// once: the queue may take a print out while the spooler writes it.
+const unreleasedSaid = 10 * time.Second
+
 func (c *Control) spoolWaiting() *Waiting {
 	entries, err := c.spool.Queue.Snapshot()
 	paused := c.Status().State != StateReady
@@ -77,6 +130,10 @@ func (c *Control) spoolWaiting() *Waiting {
 	}
 	count := len(entries)
 	file, err := os.Stat(c.spool.File)
+	if err == nil && !c.spool.leftByRelease() {
+		// Not released: it is deleted, never a printout
+		err = os.ErrNotExist
+	}
 	switch {
 	case err == nil:
 		if count != 0 || !file.Mode().IsRegular() {
@@ -154,6 +211,9 @@ type SpoolQueue interface {
 	// the queue or is marked printed. A job the spooler restarts does not
 	// keep its file open while it writes, so the file alone does not say.
 	Printed(id uint32) (bool, error)
+	// Removed is how many prints of another account the queue took out
+	// since it was last asked (P146): they are never the account's printouts.
+	Removed() int
 }
 
 // spoolSettled is how long a released job's file must stay the same to be
@@ -178,14 +238,35 @@ func (s *Spool) Run(stop <-chan struct{}) {
 	folder := filepath.Dir(s.File)
 	// What a program that ended while drawing left behind goes at start
 	_ = os.RemoveAll(s.Dir)
+	// removedAt and deletedAt are when a print of another account taken out
+	// of the queue and a file nobody released were last said, each not yet
+	// paired with the other
+	var removedAt, deletedAt time.Time
+	recent := func(t time.Time) bool { return !t.IsZero() && time.Since(t) <= unreleasedSaid }
+	// left is a file of a job an earlier run released and did not take
+	left := false
 	if gate {
 		if err := s.Queue.HoldAll(); err != nil {
 			s.log("spool: %v", err)
 		} else if w, _ := s.Queue.Waiting(); len(w) > 0 {
 			s.log("spool: %d jobs waited while the app was closed", len(w))
 		}
-		if _, err := os.Stat(s.File); err != nil {
+		_, err := os.Stat(s.File)
+		left = s.leftByRelease()
+		if _, kept := os.Stat(s.marksKept()); err == nil && !left && os.IsNotExist(kept) {
+			// The first start since an update: the earlier version's printout, from before marks
+			s.log("spool: took the printout an earlier version left")
+			left = true
+		}
+		_ = os.WriteFile(s.marksKept(), nil, 0o600)
+		if !left {
+			if err == nil {
+				s.log("spool: deleted a print that was not released")
+				s.Jobs.Removed(1)
+				deletedAt = time.Now()
+			}
 			_ = os.RemoveAll(folder)
+			_ = os.Remove(s.releasedMark())
 		}
 	} else {
 		_ = os.MkdirAll(folder, 0o700)
@@ -227,8 +308,9 @@ func (s *Spool) Run(stop <-chan struct{}) {
 	var lastSize int64
 	var lastMod, sameSince time.Time
 	done := func() {
-		released, goneAt = 0, time.Time{}
+		released, goneAt, left = 0, time.Time{}, false
 		if gate {
+			_ = os.Remove(s.releasedMark())
 			_ = os.Remove(folder)
 		}
 	}
@@ -244,6 +326,9 @@ func (s *Spool) Run(stop <-chan struct{}) {
 			}
 			return false
 		}
+		if lastErr != "" {
+			s.log("spool: the queue answers again")
+		}
 		lastErr = ""
 		return true
 	}
@@ -253,7 +338,36 @@ func (s *Spool) Run(stop <-chan struct{}) {
 			return
 		case <-t.C:
 		}
+		if gate {
+			if n := s.Queue.Removed(); n > 0 {
+				s.log("spool: %d prints of another account removed", n)
+				if recent(deletedAt) {
+					n, deletedAt = n-1, time.Time{}
+				}
+				if n > 0 {
+					s.Jobs.Removed(n)
+					removedAt = time.Now()
+				}
+			}
+		}
 		if fi, err := os.Stat(s.File); err == nil {
+			if gate && released == 0 && !left {
+				// Written while the folder was there for nobody's job (a print of
+				// the system, P146a): never a printout. The spooler holds the file
+				// while it writes; it goes once it is done
+				if os.Remove(s.File) == nil {
+					s.log("spool: deleted a print that was not released")
+					// The print the queue took out as it was written is said once
+					if recent(removedAt) {
+						removedAt = time.Time{}
+					} else {
+						s.Jobs.Removed(1)
+						deletedAt = time.Now()
+					}
+					done()
+				}
+				continue
+			}
 			if s.Ready != nil && !s.Ready() {
 				if s.Knock != nil {
 					s.Knock()
@@ -280,7 +394,11 @@ func (s *Spool) Run(stop <-chan struct{}) {
 			if work == nil {
 				// The file waits until the person is signed in, and the folder
 				// stays for it: every other job is held meanwhile, or the next
-				// print would write over it
+				// print would write over it. A print of the system is not held
+				// by the account but cannot write over it either: Windows does not
+				// write a print of the system into the account's spool folder (its
+				// job stays in the queue with an error until the next look takes
+				// it out; the runner case in fax-installed.spec.ts, P146b (6))
 				if gate {
 					hold()
 				}
@@ -338,6 +456,10 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		}
 		all, err := s.Queue.Waiting()
 		if err != nil {
+			if msg := err.Error(); msg != lastErr {
+				lastErr = msg
+				s.log("spool: %v", err)
+			}
 			continue
 		}
 		if s.Ready != nil && !s.Ready() {
@@ -372,12 +494,25 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		}
 		s.control.spoolSeen(entries)
 		submitted = entries[waiting[0]]
-		_ = os.MkdirAll(folder, 0o700)
-		if err := s.Queue.Release(waiting[0]); err != nil {
-			s.log("spool: job %d: %v", waiting[0], err)
-			_ = os.Remove(folder)
+		if err := s.markRelease(waiting[0], time.Now()); err != nil {
+			if msg := err.Error(); msg != lastErr {
+				lastErr = msg
+				s.log("spool: %v", err)
+			}
 			continue
 		}
+		_ = os.MkdirAll(folder, 0o700)
+		if err := s.Queue.Release(waiting[0]); err != nil {
+			// Said once while it lasts: a print of another account can wait a long time
+			if msg := err.Error(); msg != lastErr {
+				lastErr = msg
+				s.log("spool: job %d: %v", waiting[0], err)
+			}
+			_ = os.Remove(folder)
+			_ = os.Remove(s.releasedMark())
+			continue
+		}
+		lastErr = ""
 		released, releasedAt = waiting[0], time.Now()
 		s.log("spool: released job %d of %d waiting", released, len(waiting))
 	}

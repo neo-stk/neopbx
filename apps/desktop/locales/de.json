@@ -97,6 +97,7 @@
 	"desktop.fax_quit_discard": "Beenden und verwerfen",
 	"desktop.fax_printout_too_many": "Der Ausdruck hat mehr als {max} Seiten, mehr als ein Fax haben darf.",
 	"desktop.fax_refused_full": "Der Ausdruck wurde nicht angenommen: Es warten zu viele Seiten. Sende oder verwirf sie zuerst.",
+	"desktop.fax_refused_foreign": "Ein Druck von einem anderen Konto wurde entfernt. NeoPBX Fax nimmt nur Drucke von deinem Konto an.",
 	"desktop.fax_note_title": "Fax an {number}",
 	"desktop.fax_note_queued": "Wartet auf den Versand.",
 	"desktop.fax_note_sent": "Gesendet, {pages} Seiten.",
@@ -129,5 +130,7 @@
 	"desktop.fax_state_policy_off": "Deine Administration hat den Faxdrucker ausgeschaltet.",
 	"desktop.fax_state_busy": "Der Drucker wird eingerichtet",
 	"desktop.fax_state_storage_error": "Die geänderten Druckereinstellungen konnten nicht gespeichert werden. Richte den Drucker erneut ein.",
-	"desktop.fax_state_failed": "Der Drucker ließ sich nicht einrichten: {reason}"
+	"desktop.fax_state_failed": "Der Faxdrucker ließ sich nicht einrichten. Versuch es noch einmal; hilft das nicht, starte den Computer neu und versuch es dann erneut.",
+	"desktop.fax_state_set_up_again": "Der Faxdrucker muss von einer Administratorin oder einem Administrator neu eingerichtet werden.",
+	"desktop.fax_state_name_taken": "Ein anderer Drucker auf diesem Computer hat schon den Namen des Faxdruckers. Eine Administratorin oder ein Administrator benennt ihn um oder entfernt ihn und richtet dann den Faxdrucker ein."
 }

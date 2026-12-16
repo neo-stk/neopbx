@@ -483,6 +483,13 @@ class FaxPrinterController extends Notifier<PrinterView> {
     if (_status.state == 'ready' && _status.move && !admin && await _tellMoveOnce()) {
       _notice = (reason: 'move', max: null);
     }
+    // A printer others may print to waits for an administrator's step (P146b): said once when it comes
+    // up, in Settings while it lasts; said again only once it was ready in between
+    if (_status.state == 'set-up-again' && !admin && await _tellSetUpAgainOnce()) {
+      _notice = (reason: 'set-up-again', max: null);
+    } else if (_status.state == 'ready') {
+      await _forgetSetUpAgain();
+    }
     if (!want && (_status.state == 'off' || _status.state == 'kept')) {
       _removed = _status.state == 'off';
       _draining = _status;
@@ -547,6 +554,27 @@ class FaxPrinterController extends Notifier<PrinterView> {
       return true;
     } on Object {
       return false;
+    }
+  }
+
+  static const _setUpAgainToldKey = 'desktop.fax_printer.set_up_again_told';
+
+  Future<bool> _tellSetUpAgainOnce() async {
+    final prefs = ref.read(preferencesProvider);
+    try {
+      if (await prefs.getString(_setUpAgainToldKey) != null) return false;
+      await prefs.setString(_setUpAgainToldKey, '1');
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<void> _forgetSetUpAgain() async {
+    try {
+      await ref.read(preferencesProvider).remove(_setUpAgainToldKey);
+    } on Object {
+      // Said once more the next time
     }
   }
 
