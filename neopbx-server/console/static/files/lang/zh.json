@@ -270,6 +270,7 @@
     "call_flow_description_invalid": "描述最多 500 个字符。",
     "call_flow_document_invalid": "这不是呼叫流程文档。",
     "call_flow_document_too_large": "呼叫流程太大。",
+    "call_flow_draft_changed": "在你打开后，其他人保存了此呼叫流程。请重新打开，查看更改后再保存或发布。",
     "call_flow_has_problems": "呼叫流程存在问题。请在发布或测试前修复。",
     "call_flow_menu_left_out": "流程漏掉了菜单的一部分。若仍要转移号码，请写明漏掉的内容。",
     "call_flow_not_found": "此呼叫流程不存在。",

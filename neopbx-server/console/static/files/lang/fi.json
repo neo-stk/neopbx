@@ -270,6 +270,7 @@
     "call_flow_description_invalid": "Kuvauksessa on enintään 500 merkkiä.",
     "call_flow_document_invalid": "Tämä ei ole puhelunkulkudokumentti.",
     "call_flow_document_too_large": "Puhelunkulku on liian suuri.",
+    "call_flow_draft_changed": "Joku muu tallensi tämän puhelukulun sen jälkeen, kun avasit sen. Avaa se uudelleen nähdäksesi muutokset ennen kuin tallennat tai julkaiset.",
     "call_flow_has_problems": "Puhelunkulussa on ongelmia. Korjaa ne ennen julkaisua tai testiä.",
     "call_flow_menu_left_out": "Kulku jättää osan valikosta pois. Nimeä, mitä se jättää pois, jos haluat siirtää numerot silti.",
     "call_flow_not_found": "Tätä puhelunkulkua ei ole.",

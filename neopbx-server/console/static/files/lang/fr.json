@@ -270,6 +270,7 @@
     "call_flow_description_invalid": "Une description fait au plus 500 caractères.",
     "call_flow_document_invalid": "Ce n'est pas un document de flux d'appels.",
     "call_flow_document_too_large": "Le flux d'appels est trop grand.",
+    "call_flow_draft_changed": "Quelqu'un d'autre a enregistré ce flux d'appel après que vous l'avez ouvert. Rouvrez-le pour voir ses modifications avant d'enregistrer ou de publier.",
     "call_flow_has_problems": "Le flux d'appels a des problèmes. Corrigez-les avant de le publier ou de le tester.",
     "call_flow_menu_left_out": "Le flux laisse de côté une partie du menu. Indiquez ce qu'il laisse de côté pour déplacer les numéros quand même.",
     "call_flow_not_found": "Ce flux d'appels n'existe pas.",

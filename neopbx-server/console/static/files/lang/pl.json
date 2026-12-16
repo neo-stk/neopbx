@@ -270,6 +270,7 @@
     "call_flow_description_invalid": "Opis ma najwyżej 500 znaków.",
     "call_flow_document_invalid": "To nie jest dokument przepływu połączeń.",
     "call_flow_document_too_large": "Przepływ połączeń jest za duży.",
+    "call_flow_draft_changed": "Ktoś inny zapisał ten przepływ połączeń po tym, jak go otworzyłeś. Otwórz go ponownie, aby zobaczyć zmiany, zanim zapiszesz lub opublikujesz.",
     "call_flow_has_problems": "Przepływ połączeń ma problemy. Popraw je przed publikacją lub testem.",
     "call_flow_menu_left_out": "Przepływ pomija część menu. Wskaż, co pomija, aby mimo to przenieść numery.",
     "call_flow_not_found": "Ten przepływ połączeń nie istnieje.",

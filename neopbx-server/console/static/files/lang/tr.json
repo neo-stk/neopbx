@@ -270,6 +270,7 @@
     "call_flow_description_invalid": "Açıklama en fazla 500 karakterdir.",
     "call_flow_document_invalid": "Bu bir çağrı akışı belgesi değil.",
     "call_flow_document_too_large": "Çağrı akışı çok büyük.",
+    "call_flow_draft_changed": "Siz açtıktan sonra bu çağrı akışını başka biri kaydetti. Kaydetmeden veya yayımlamadan önce değişiklikleri görmek için yeniden açın.",
     "call_flow_has_problems": "Çağrı akışında sorunlar var. Yayımlamadan veya test etmeden önce bunları düzelt.",
     "call_flow_menu_left_out": "Akış menünün bir kısmını dışarıda bırakıyor. Numaraları yine de taşımak için neyi dışarıda bıraktığını belirtin.",
     "call_flow_not_found": "Bu çağrı akışı yok.",

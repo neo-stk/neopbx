@@ -270,6 +270,7 @@
     "call_flow_description_invalid": "En beskrivelse har højst 500 tegn.",
     "call_flow_document_invalid": "Dette er ikke et opkaldsflow-dokument.",
     "call_flow_document_too_large": "Opkaldsflowet er for stort.",
+    "call_flow_draft_changed": "En anden har gemt dette opkaldsforløb, efter du åbnede det. Åbn det igen for at se ændringerne, før du gemmer eller udgiver.",
     "call_flow_has_problems": "Opkaldsflowet har problemer. Ret dem, før du udgiver eller tester det.",
     "call_flow_menu_left_out": "Flowet udelader en del af menuen. Angiv, hvad det udelader, for at flytte numrene alligevel.",
     "call_flow_not_found": "Dette opkaldsflow findes ikke.",

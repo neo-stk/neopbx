@@ -270,6 +270,7 @@
     "call_flow_description_invalid": "Een beschrijving heeft hoogstens 500 tekens.",
     "call_flow_document_invalid": "Dit is geen belstroomdocument.",
     "call_flow_document_too_large": "De belstroom is te groot.",
+    "call_flow_draft_changed": "Iemand anders heeft deze gespreksstroom opgeslagen nadat je hem opende. Open hem opnieuw om de wijzigingen te zien voordat je opslaat of publiceert.",
     "call_flow_has_problems": "De belstroom heeft problemen. Los ze op voordat je hem publiceert of test.",
     "call_flow_menu_left_out": "De belstroom laat een deel van het menu weg. Noem wat hij weglaat om de nummers toch te verplaatsen.",
     "call_flow_not_found": "Deze belstroom bestaat niet.",

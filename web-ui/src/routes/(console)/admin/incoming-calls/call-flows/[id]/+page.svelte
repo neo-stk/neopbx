@@ -331,7 +331,7 @@
 		// A change made while the save is under way stays unsaved
 		const sent = editor.doc;
 		try {
-			const detail = await saveDraft(flow.id, sent);
+			const detail = await saveDraft(flow.id, sent, flow.draft_updated_at);
 			flow = detail;
 			findings = detail.findings;
 			editor.markSaved(sent);
@@ -360,7 +360,7 @@
 		if (!flow || publishReason) return;
 		if (editor.dirty && !(await save())) return;
 		try {
-			const version = await publishFlow(flow.id, note.trim());
+			const version = await publishFlow(flow.id, note.trim(), flow.draft_updated_at);
 			publishing = false;
 			note = '';
 			flow = await getFlow(flow.id);
