@@ -13,8 +13,8 @@ work on it. The image is not a fourth way to run NeoPBX: inside is the native in
 
 ### The files
 
-Each release will carry the image in four formats, built from the same disk, and `SHA256SUMS`
-with the SHA-256 of each:
+Each release will carry the image in four formats, built from the same disk, the list of the
+Debian packages in it, and `SHA256SUMS` with the SHA-256 of each:
 
 | File | For |
 |---|---|
@@ -22,6 +22,7 @@ with the SHA-256 of each:
 | `neopbx-VERSION-amd64.ova` | VMware ESXi and Workstation, VirtualBox |
 | `neopbx-VERSION-amd64.vhdx` | Hyper-V, generation 2 |
 | `neopbx-VERSION-amd64.raw.xz` | Anything that takes a raw disk; unpack it with `xz -d` |
+| `neopbx-VERSION-amd64.packages.txt` | Each Debian package in the image with its version, one per line |
 
 There is no release yet, so there is no download either: until there is, build the image from a
 checkout (see [Building the image](#building-the-image)).
@@ -232,7 +233,7 @@ already.
 
 | Topic | Chosen | Not chosen, and why |
 |---|---|---|
-| Base | Debian 13's generic cloud image, pinned by build and SHA-512 (`appliance/base.env`) | Ubuntu 24.04 LTS: also supported by the native install, but larger, with snap and cloud tooling the appliance removes. Debian's image is what the Asterisk image builds on. The "generic" image over "genericcloud": its kernel drives the disks and cards of VMware, Hyper-V and VirtualBox. |
+| Base | Debian 13's generic cloud image, pinned by build and SHA-512, and its packages from Debian's archive as snapshot.debian.org kept it at a set time, so two builds of one commit hold the same packages (`appliance/base.env`); the VM's own updates come from the live archive | Ubuntu 24.04 LTS: also supported by the native install, but larger, with snap and cloud tooling the appliance removes. Debian's image is what the Asterisk image builds on. The "generic" image over "genericcloud": its kernel drives the disks and cards of VMware, Hyper-V and VirtualBox. |
 | What runs inside | The native install (`install/neopbx.sh`) | The Docker install: its updates and rollbacks are image swaps, but in a VM it adds an engine to patch, a second copy of every layer on the disk, and the console cannot update it today (the page only shows the command). The native install has the console's update path through a root unit, a rollback with the database copy, journald, the units' sandbox and the same server and Asterisk builds. |
 | Build | QEMU boots Debian's image once with a seed disk; cloud-init runs `appliance/provision.sh`, which runs the native installer and removes everything of one machine, then cloud-init itself; `qemu-img` converts | Packer: its licence is no longer open source, and it adds a plugin download. mkosi: builds from packages without booting, but its configuration changes between versions and the runners ship an old one. debootstrap by hand: we would own the partitions and the boot loader. |
 | Formats | qcow2, OVA (streamOptimized VMDK, LSI Logic, E1000, BIOS), VHDX (dynamic), raw.xz | VMDK alone (VirtualBox and VMware take the OVA), a Vagrant box (not for this audience). |
@@ -273,8 +274,8 @@ the next start, and a step that began more than an hour ago blocks no new reques
 
 ```
 appliance/
-  base.env               Debian's image, its SHA-512, the disk size, CPUs and memory
-  build.sh               the build: seed disk, QEMU, conversions, SHA256SUMS
+  base.env               Debian's image, its SHA-512, the archive snapshot, the disk size, CPUs and memory
+  build.sh               the build: seed disk, QEMU, conversions, the package list, SHA256SUMS
   bundle.sh              the update bundle of one version, signed
   apply.sh               installs a bundle (and the appliance's files at the build)
   ova.sh                 the OVA from a disk
