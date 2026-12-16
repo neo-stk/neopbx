@@ -40,6 +40,8 @@ beforeEach(() => {
 	setStrings('en', 'ltr', en as unknown as Strings);
 	ui.number = '';
 	ui.notice = '';
+	ui.wasRegistered = false;
+	ui.emergencyDownShown = false;
 });
 afterEach(() => {
 	caller.phone = null;
@@ -47,9 +49,11 @@ afterEach(() => {
 });
 
 test('112 while the connection is down says to use another phone and connects again at once', () => {
-	const f = fakePhone('reconnecting');
+	const f = fakePhone('registered');
 	caller.phone = f.phone;
 	render(DialPad, {});
+	f.state.snapshot = { ...f.state.snapshot, registration: 'reconnecting' } as SoftphoneState['snapshot'];
+	flushSync();
 	ui.number = '202';
 	flushSync();
 	expect(screen.queryByRole('alert')).toBeNull();
@@ -60,6 +64,11 @@ test('112 while the connection is down says to use another phone and connects ag
 	ui.number = '112#';
 	flushSync();
 	expect(f.recoverConnection).toHaveBeenCalledOnce();
+	// Through the reconnect the line stays
+	f.state.snapshot = { ...f.state.snapshot, registration: 'registering' } as SoftphoneState['snapshot'];
+	flushSync();
+	expect(screen.getByRole('alert')).toBeInTheDocument();
+	expect(ui.notice).toBe('');
 	// The connection is back: the line goes and the dial pad says so
 	f.state.snapshot = { ...f.state.snapshot, registration: 'registered' } as SoftphoneState['snapshot'];
 	flushSync();
@@ -73,4 +82,22 @@ test('112 while the web caller still signs in for the first time says nothing ye
 	ui.number = '112';
 	flushSync();
 	expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('the dial pad mounted anew while the connection is down still says so, and says when calls go out again', () => {
+	const f = fakePhone('registered');
+	caller.phone = f.phone;
+	const first = render(DialPad, {});
+	f.state.snapshot = { ...f.state.snapshot, registration: 'reconnecting' } as SoftphoneState['snapshot'];
+	ui.number = '112';
+	flushSync();
+	first.unmount();
+	// Another layout: a new dial pad
+	render(DialPad, {});
+	flushSync();
+	expect(screen.getByRole('alert')).toHaveTextContent(en.softphone.error.emergency_unavailable);
+	expect(f.recoverConnection).toHaveBeenCalledOnce();
+	f.state.snapshot = { ...f.state.snapshot, registration: 'registered' } as SoftphoneState['snapshot'];
+	flushSync();
+	expect(ui.notice).toBe(en.caller.dial.emergency_back);
 });

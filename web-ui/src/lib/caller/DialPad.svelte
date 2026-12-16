@@ -36,17 +36,21 @@
 	// An emergency number while the connection is down: no call can leave,
 	// so the dial pad says so at once, the web caller connects again right
 	// away, and the dial pad says when calls go out again (#1904)
-	const down = $derived(snap?.registration === 'reconnecting' || snap?.registration === 'failed');
+	// Down: not registered after it was once, all the way through the
+	// reconnect, or failed; the first sign-in of the page is not
+	$effect(() => {
+		if (ready) ui.wasRegistered = true;
+	});
+	const down = $derived(!ready && (ui.wasRegistered || snap?.registration === 'failed'));
 	const emergencyDown = $derived(
 		down && !!ui.number && (caller.phone?.phone.emergencyNumberOf(ui.number) ?? null) !== null
 	);
-	let wasDown = false;
 	$effect(() => {
 		if (emergencyDown) {
-			if (!wasDown) caller.phone?.phone.recoverConnection();
-			wasDown = true;
-		} else if (wasDown) {
-			wasDown = false;
+			if (!ui.emergencyDownShown) caller.phone?.phone.recoverConnection();
+			ui.emergencyDownShown = true;
+		} else if (ui.emergencyDownShown) {
+			ui.emergencyDownShown = false;
 			if (ready) ui.say(t('caller.dial.emergency_back'));
 		}
 	});

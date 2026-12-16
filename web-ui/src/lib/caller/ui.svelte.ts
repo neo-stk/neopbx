@@ -76,6 +76,14 @@ class CallerUi {
 	recoveringSince = $state.raw<Record<string, number>>({});
 	/** The microphone is blocked and the person tried to call: say what to do */
 	micPrompt = $state(false);
+	/**
+	 * The web caller was registered on this page (the connection may go
+	 * down since), and the dial pad shows that an emergency number can't
+	 * go out now (#1904). Kept here, since the dial pad mounts anew when
+	 * the layout changes.
+	 */
+	wasRegistered = $state(false);
+	emergencyDownShown = $state(false);
 	firstRun = $state(false);
 	/** A second Escape within 2 seconds hangs up */
 	escapeAt = $state(0);
