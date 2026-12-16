@@ -28,7 +28,20 @@ export const PBXStatus = v.object({
 			version: v.string(),
 			started_at: TimeOrNull,
 			reloaded_at: TimeOrNull,
-			uptime_seconds: v.number()
+			uptime_seconds: v.number(),
+			/** The build the server read at the connect; null until then */
+			build: v.nullable(
+				v.object({
+					/** NeoPBX's level of the build, 0 for any other */
+					level: v.number(),
+					recipe: v.nullable(v.string()),
+					/** The build user Asterisk names; null when it names none */
+					user: v.nullable(v.string()),
+					/** Whether it is the build this server expects */
+					expected: v.boolean()
+				})
+			),
+			expected_level: v.number()
 		})
 	),
 	config: v.nullable(

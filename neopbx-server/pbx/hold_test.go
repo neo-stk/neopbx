@@ -98,6 +98,8 @@ type scriptControl struct {
 	version   string
 	failLooks int
 	failSend  bool
+	// failVersion makes "core show version" fail.
+	failVersion bool
 }
 
 // patchedVersion and stockVersion are what "core show version" says on
@@ -111,8 +113,11 @@ func (c *scriptControl) Command(ctx context.Context, command string) (string, er
 	c.mu.Lock()
 	switch command {
 	case "core show version":
-		v := c.version
+		v, fail := c.version, c.failVersion
 		c.mu.Unlock()
+		if fail {
+			return "", errors.New("test: core show version failed")
+		}
 		if v == "" {
 			v = patchedVersion
 		}

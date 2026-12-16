@@ -68542,9 +68542,42 @@
               {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["version", "started_at", "reloaded_at", "uptime_seconds"],
+                "required": ["version", "started_at", "reloaded_at", "uptime_seconds", "build", "expected_level"],
                 "properties": {
                   "version": { "type": "string", "description": "Asterisk's version." },
+                  "build": {
+                    "oneOf": [
+                      { "type": "null" },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["level", "recipe", "user", "expected"],
+                        "properties": {
+                          "level": {
+                            "type": "integer",
+                            "description": "NeoPBX's level of the build (docs/asterisk-build.md); 0 for any other build."
+                          },
+                          "recipe": {
+                            "type": ["string", "null"],
+                            "description": "The recipe's tag of NeoPBX's build, such as 24.0.0-b8bd3c992d89; null for another build."
+                          },
+                          "user": {
+                            "type": ["string", "null"],
+                            "description": "The build user Asterisk names in its version; null when it names none."
+                          },
+                          "expected": {
+                            "type": "boolean",
+                            "description": "Whether it is the build this server expects (level expected_level or newer). When not, Admin Home shows asterisk_outdated and sign-ins are not held one at a time."
+                          }
+                        }
+                      }
+                    ],
+                    "description": "The build the server read from Asterisk at the connect; null until it read one."
+                  },
+                  "expected_level": {
+                    "type": "integer",
+                    "description": "The level of NeoPBX's Asterisk build this server expects."
+                  },
                   "started_at": {
                     "type": ["string", "null"],
                     "format": "date-time",

@@ -220,6 +220,8 @@ type AsteriskInfo struct {
 	Version    string
 	StartedAt  time.Time
 	ReloadedAt time.Time
+	// Build is the build the server read at the connect; nil until then.
+	Build *AsteriskBuild
 }
 
 // ConfigStatus is the state of Asterisk's configuration files.
@@ -684,6 +686,10 @@ func (s *Service) Status(ctx context.Context) Status {
 	}
 	if s.st.info != nil {
 		st.Asterisk = &AsteriskInfo{Version: s.st.info.Version, StartedAt: s.st.info.StartedAt, ReloadedAt: s.st.info.ReloadedAt}
+		if s.st.build.Read {
+			b := s.st.build
+			st.Asterisk.Build = &b
+		}
 	}
 	applied := s.st.applied
 	online := s.st.online
@@ -1208,6 +1214,9 @@ func (s *Service) observe(ev asterisk.Event) {
 			s.st.linkError = e.Err.Error()
 		}
 		s.st.online = map[string]bool{}
+		// The Asterisk that answers next may be another build: the guard
+		// asks it again rather than use this one's level
+		s.st.build = AsteriskBuild{}
 		s.mu.Unlock()
 		s.o.Metrics.SetConnected(false)
 		logging.Logf("pbx", "WARN: no connection to Asterisk (%v); new calls take the failsafe dialplan until it is back", e.Err)

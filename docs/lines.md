@@ -123,7 +123,8 @@ the line back in 10 of 10 runs with Asterisk's default delay before the sign-in,
 with a delay of 1 s (all 20 still unregistered after 5 sign-ins sent again). Without the watch (a
 sign-in sent from Asterisk's own command line) stock Asterisk lost the line in every run. Those
 runs were before one sign-in at a time (below): the re-sends that brought the line back overlapped
-an earlier unregister, which the server no longer does, so a slow provider needs the patched build.
+an earlier unregister, which the server no longer does on NeoPBX's Asterisk (level 1 and up), so a
+slow provider needs the patched build.
 On this build the watch is not needed. After a test that got no answer, and
 after Register again (`POST /api/trunks/{id}/register`), the server looks at the registration
 every 2 seconds for up to 3 minutes. When it is more than 5 seconds overdue it sends the sign-in
@@ -152,13 +153,22 @@ turn; a line does not wait for another's sign-in.
 
 The guard is only right on an Asterisk with the patch (P159). The server reads which build it
 talks to from Asterisk's build user, `neopbx level <level> <recipe ref>` ([asterisk-build.md](asterisk-build.md)),
-after every connect, and turns the guard on from level 1. On an older or unknown build (a stock
-Asterisk, or ours from before the level) it sends sign-ins as before: there the watch's
+after every connect, and turns the guard on from level 1. When the connection is lost it forgets
+the build, and until the next connect has read it, it asks Asterisk again before a sign-in. On an
+older or unknown build (a stock Asterisk, ours from before the level, or one whose version names
+no build) and when the build can't be read, it sends sign-ins as before: there the watch's
 overlapping re-sends are what brings a line at a slow provider back (36.5 s against a provider that
-holds every unregister's answers 16 s, where the guard would have left the line signed out). A
-build older than the server expects shows on Admin Home as `asterisk_outdated` and goes into the
-event log once per server start: run the update again at a moment without calls, since the Docker
-and the native update replace Asterisk only while no call is up.
+holds every unregister's answers 16 s, where the guard would have left the line signed out).
+
+An Asterisk that is not the build the server expects, older or unnamed, shows on Admin Home as
+`asterisk_outdated` ("This Asterisk is not the build this server expects") while the server is
+connected to it, and goes into the event log and the server log once per server start. The fix is
+to update NeoPBX at a moment without calls: the Docker and the native update replace Asterisk only
+while no call is up. If the Asterisk image is pinned (`ASTERISK_TAG` in `.env`, or
+`asteriskImage.tag` in the Helm values), remove the pin first, since the update keeps a pinned
+image. The notice links to the phone engine in Settings, which shows the build Asterisk names (its
+level and recipe, or its build user) next to the version, and the expected level when it is
+another. `GET /api/pbx/status` has both in `asterisk.build` and `asterisk.expected_level`.
 
 One test of a line runs at a time (409 `trunk_test_running`); a line is tested again only 10
 seconds after its last test started, and at most 4 tests run on the server at once (429

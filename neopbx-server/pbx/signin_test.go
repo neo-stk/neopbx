@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 )
 
@@ -34,9 +35,9 @@ func TestTheAsteriskBuildIsReadFromItsVersion(t *testing.T) {
 			t.Errorf("%q: %+v, want %+v", c.version, got, c.want)
 		}
 	}
-	if !(AsteriskBuild{Read: true, User: "neopbx"}).Outdated() || (AsteriskBuild{Read: true, User: "neopbx level 1 r", Level: ExpectedAsteriskLevel}).Outdated() ||
-		(AsteriskBuild{}).Outdated() || (AsteriskBuild{Read: true}).Outdated() {
-		t.Error("Outdated: a level 0 build does not count as outdated, or one at the expected level, an unread one or one that named no build user does")
+	if !(AsteriskBuild{Read: true, User: "neopbx"}).Outdated() || !(AsteriskBuild{Read: true}).Outdated() ||
+		(AsteriskBuild{Read: true, User: "neopbx level 1 r", Level: ExpectedAsteriskLevel}).Outdated() || (AsteriskBuild{}).Outdated() {
+		t.Error("Outdated: a level 0 build or one that named no build user does not count as outdated, or one at the expected level or an unread one does")
 	}
 }
 
@@ -66,6 +67,77 @@ func TestAnOlderAsteriskGetsNoGuard(t *testing.T) {
 		if ctrl.sent != 2 {
 			t.Errorf("%q: %d sign-ins sent, want 2", version, ctrl.sent)
 		}
+	}
+}
+
+// A build that cannot be read counts as older: the guard stays off.
+func TestABuildThatCannotBeReadGetsNoGuard(t *testing.T) {
+	s, ctrl, manual := guarded(t, patchedVersion, registration("Registered", "3500s"), registration("Registered", "4s"))
+	ctrl.failVersion = true
+	ctx := context.Background()
+	if err := s.RefreshRegistration(ctx, "trk-1"); err != nil {
+		t.Fatal(err)
+	}
+	manual.Advance(time.Second)
+	if err := s.RefreshRegistration(ctx, "trk-1"); err != nil {
+		t.Errorf("the second sign-in: %v", err)
+	}
+	if ctrl.sent != 2 {
+		t.Errorf("%d sign-ins sent, want 2", ctrl.sent)
+	}
+}
+
+// Asterisk is replaced by an older build while the server runs. Between
+// the lost connection and the next connect's read, the guard asks the
+// Asterisk that answers now instead of using the old one's level.
+func TestTheLevelAfterAsteriskIsReplaced(t *testing.T) {
+	s, ctrl, manual := guarded(t, patchedVersion, registration("Registered", "3500s"), registration("Registered", "4s"))
+	ctx := context.Background()
+	s.readBuild(ctx)
+	s.observe(asterisk.ConnectionLost{Err: errors.New("test: Asterisk restarts")})
+	ctrl.mu.Lock()
+	ctrl.version = stockVersion
+	ctrl.mu.Unlock()
+	// The control socket answers again before ARI reconnects and onConnect
+	// reads the build
+	if err := s.RefreshRegistration(ctx, "trk-1"); err != nil {
+		t.Fatal(err)
+	}
+	manual.Advance(time.Second)
+	if err := s.RefreshRegistration(ctx, "trk-1"); err != nil {
+		t.Errorf("the second sign-in: %v", err)
+	}
+	if ctrl.sent != 2 {
+		t.Errorf("%d sign-ins sent, want 2: the guard used the old Asterisk's level", ctrl.sent)
+	}
+}
+
+// On an Asterisk without the guard nothing holds a trunk: no record is
+// kept, and one left from the Asterisk before holds nothing either (Test
+// connection asks SignInUnderWay itself).
+func TestNoSignInIsUnderWayWithoutTheGuard(t *testing.T) {
+	s, ctrl, _ := guarded(t, stockVersion, registration("Registered", "3500s"))
+	ctx := context.Background()
+	if err := s.RefreshRegistration(ctx, "trk-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SignInUnderWay(ctx, "trk-1"); err != nil {
+		t.Errorf("right after a sign-in on an older Asterisk: %v", err)
+	}
+	// Ours sends one, then is replaced by a stock one
+	s, ctrl, _ = guarded(t, patchedVersion, registration("Registered", "3500s"))
+	if err := s.RefreshRegistration(ctx, "trk-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SignInUnderWay(ctx, "trk-1"); err == nil {
+		t.Fatal("ours: no sign-in under way right after the send")
+	}
+	ctrl.mu.Lock()
+	ctrl.version = stockVersion
+	ctrl.mu.Unlock()
+	s.readBuild(ctx)
+	if err := s.SignInUnderWay(ctx, "trk-1"); err != nil {
+		t.Errorf("after the stock Asterisk connected: %v", err)
 	}
 }
 
@@ -217,6 +289,49 @@ func TestAnOlderAsteriskIsSaidOncePerStart(t *testing.T) {
 	s.readBuild(ctx)
 	if _, ok := s.AsteriskOutdated(); ok {
 		t.Error("the notice stays after Asterisk was updated")
+	}
+}
+
+// An Asterisk that names no build is not the expected build either: the
+// same notice and event log entry, and no guard.
+func TestAnUnnamedBuildIsSaidToo(t *testing.T) {
+	said := 0
+	ctrl := &scriptControl{looks: []string{""}, version: "No such command 'core show version'"}
+	s := NewControlOnly(ctrl, nil)
+	s.o.Outdated = func(AsteriskBuild) { said++ }
+	s.mu.Lock()
+	s.st.connected = true
+	s.mu.Unlock()
+	ctx := context.Background()
+	s.readBuild(ctx)
+	if said != 1 {
+		t.Errorf("said %d times, want once", said)
+	}
+	if b, ok := s.AsteriskOutdated(); !ok || b.User != "" {
+		t.Errorf("Admin Home: %+v %v", b, ok)
+	}
+	if s.signInGuarded(ctx) {
+		t.Error("the guard is on")
+	}
+}
+
+// The notice shows only while the server talks to Asterisk.
+func TestTheNoticeWaitsForTheConnection(t *testing.T) {
+	s, _, _ := guarded(t, stockVersion, "")
+	ctx := context.Background()
+	s.readBuild(ctx)
+	if _, ok := s.AsteriskOutdated(); ok {
+		t.Error("shown before the connection")
+	}
+	s.mu.Lock()
+	s.st.connected = true
+	s.mu.Unlock()
+	if _, ok := s.AsteriskOutdated(); !ok {
+		t.Error("not shown while connected")
+	}
+	s.observe(asterisk.ConnectionLost{Err: errors.New("test: gone")})
+	if _, ok := s.AsteriskOutdated(); ok {
+		t.Error("shown after the connection was lost")
 	}
 }
 

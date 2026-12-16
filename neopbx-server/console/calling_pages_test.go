@@ -323,7 +323,7 @@ func TestASecondSignInWaitsForTheFirst(t *testing.T) {
 
 // On an Asterisk without the patch the guard needs (a stock one, or
 // NeoPBX's from before the build level), Register again sends at once as
-// before (P159).
+// before (P159), and Test connection right after it is not refused.
 func TestOnAnOlderAsteriskSignInsAreNotHeld(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		control := &signInControl{version: "Asterisk 24.0.0 built by neopbx @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n"}
@@ -337,10 +337,13 @@ func TestOnAnOlderAsteriskSignInsAreNotHeld(t *testing.T) {
 		control.mu.Unlock()
 		owner.do("POST", "/api/trunks/"+trunk+"/register", nil).want(t, 200, "register")
 		owner.do("POST", "/api/trunks/"+trunk+"/register", nil).want(t, 200, "register again at once")
+		if a := owner.do("POST", "/api/trunks/"+trunk+"/test", nil); a.status == 409 {
+			t.Errorf("a test right after Register again: %d %s", a.status, a.raw)
+		}
 		control.mu.Lock()
 		defer control.mu.Unlock()
-		if control.sent != 2 {
-			t.Errorf("%d sign-ins sent, want 2", control.sent)
+		if control.sent < 2 {
+			t.Errorf("%d sign-ins sent, want 2 and the test's", control.sent)
 		}
 	})
 }

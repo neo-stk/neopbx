@@ -17,17 +17,18 @@ import (
 // adds (A2, docker/asterisk/defer-register.patch) too early. So, on an
 // Asterisk that has that patch (level LevelSignInGuard and up), the trunk
 // takes no other sign-in until Asterisk shows the answer (SignInAnswer) or
-// signInLimit has passed. On an older or unknown Asterisk the guard is off
-// and sign-ins go out as before: there the overlapping re-sends of the
-// watch are what brings a line at a slow provider back.
+// signInLimit has passed. On an older or unknown Asterisk, and while the
+// server does not know which Asterisk runs, the guard is off and sign-ins
+// go out as before: there the overlapping re-sends of the watch are what
+// brings a line at a slow provider back.
 
 // LevelSignInGuard is the first level of NeoPBX's Asterisk build with the
 // patch the sign-in guard needs (docs/asterisk-build.md).
 const LevelSignInGuard = 1
 
 // ExpectedAsteriskLevel is the level of Asterisk build this server
-// expects; an older one shows on Admin Home and in the event log
-// (AsteriskOutdated).
+// expects; any other build, older or one that names no build, shows on
+// Admin Home and in the event log (AsteriskOutdated).
 const ExpectedAsteriskLevel = 1
 
 // AsteriskBuild is which build of Asterisk the server talks to, from the
@@ -45,11 +46,11 @@ type AsteriskBuild struct {
 	User string
 }
 
-// Outdated reports whether the build is older than the server expects. An
-// answer that names no build user (every Asterisk names one) tells
-// nothing: the guard stays off, and nothing is said.
+// Outdated reports whether the build is not the one the server expects:
+// an older one, or one that names no build user. Either way the guard
+// stays off.
 func (b AsteriskBuild) Outdated() bool {
-	return b.Read && b.User != "" && b.Level < ExpectedAsteriskLevel
+	return b.Read && b.Level < ExpectedAsteriskLevel
 }
 
 var buildUserRE = regexp.MustCompile(`built by (.+?) @ `)
@@ -115,7 +116,11 @@ func (s *Service) readBuild(ctx context.Context) {
 	said := s.outdatedSaid
 	s.outdatedSaid = true
 	s.mu.Unlock()
-	logging.Logf("pbx", "WARN: Asterisk is an older build (level %d, %q) than this server expects (level %d); update Asterisk at a moment without calls", b.Level, b.User, ExpectedAsteriskLevel)
+	if b.User == "" {
+		logging.Logf("pbx", "WARN: Asterisk did not name its build, so it is not the build this server expects (level %d) and the sign-in guard is off; update NeoPBX at a moment without calls, and if the Asterisk image is pinned, remove the pin", ExpectedAsteriskLevel)
+	} else {
+		logging.Logf("pbx", "WARN: Asterisk is not the build this server expects (level %d, %q; expected level %d); update NeoPBX at a moment without calls, and if the Asterisk image is pinned, remove the pin", b.Level, b.User, ExpectedAsteriskLevel)
+	}
 	if !said && s.o.Outdated != nil {
 		s.o.Outdated(b)
 	}
@@ -235,9 +240,15 @@ func (s *Service) signInLeft(resource string) time.Duration {
 
 // SignInUnderWay returns a SignInUnderWay while the trunk's last sign-in
 // still waits for its answer, nil otherwise. It takes a fresh look first;
-// when the look fails, the sign-in counts as still under way.
+// when the look fails, the sign-in counts as still under way. On an
+// Asterisk without the guard nothing holds the trunk, also not a record
+// left from the Asterisk before.
 func (s *Service) SignInUnderWay(ctx context.Context, resource string) error {
 	if s == nil || s.o.Control == nil {
+		return nil
+	}
+	if !s.signInGuarded(ctx) {
+		s.dropSignIn(resource)
 		return nil
 	}
 	left := s.signInLeft(resource)
@@ -279,6 +290,13 @@ func (s *Service) lockTrunk(ctx context.Context, resource string) (unlock func()
 	}
 }
 
+// dropSignIn forgets the trunk's sign-in under way.
+func (s *Service) dropSignIn(resource string) {
+	s.signMu.Lock()
+	defer s.signMu.Unlock()
+	delete(s.signIns, resource)
+}
+
 // keepSignIn records a sign-in that went out at sent, after before.
 func (s *Service) keepSignIn(resource string, sent time.Time, before RegistrationLine) {
 	s.signMu.Lock()
@@ -296,7 +314,7 @@ func (s *Service) sendSignIn(ctx context.Context, resource string) (string, erro
 }
 
 // AsteriskOutdated returns the build of the connected Asterisk when it is
-// older than the server expects (Admin Home's notice), ok false otherwise
+// not the one the server expects (Admin Home's notice), ok false otherwise
 // or while the server is not connected or has not read it yet.
 func (s *Service) AsteriskOutdated() (b AsteriskBuild, ok bool) {
 	if s == nil {
