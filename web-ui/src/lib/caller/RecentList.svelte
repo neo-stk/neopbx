@@ -1,12 +1,14 @@
 <!--
-  Recent calls: a quiet filter (All, Missed, Incoming, Outgoing), the
+  Recent calls: a quiet filter (All, Missed, Incoming, Outgoing, and
+  Queues while one's queues have abandoned calls to follow up, #309), the
   calls grouped by day, each a row with its kind, the name, a line that
   says what kind and the number ("Missed, 030 23125 234") and the time. A
   row opens its detail: in place of the list on the phone, in the side
   column on the desktop.
 -->
 <script lang="ts">
-	import { formatPhone, formatTime } from '#lib/i18n/format.ts';
+	import { formatClock, formatPhone, formatTime } from '#lib/i18n/format.ts';
+	import type { QueueMissedCall } from '#lib/api/queues.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
@@ -16,6 +18,7 @@
 	import Glyph from './Glyph.svelte';
 	import ListState from './ListState.svelte';
 	import RecentDetail from './RecentDetail.svelte';
+	import { queueMissed } from './queuemissed.svelte.ts';
 	import { recent } from './recent.svelte.ts';
 	import Rows from './Rows.svelte';
 	import Row from './Row.svelte';
@@ -25,13 +28,16 @@
 	import { inSentence } from './views.ts';
 	import { dayWord } from './when.ts';
 
-	type Filter = 'all' | HistoryKind;
+	type Filter = 'all' | HistoryKind | 'queues';
 	let filter = $state<Filter>('all');
+	/** The follow-up entry whose actions show */
+	let openCall = $state('');
 
 	const rows = $derived(
 		recent.rows((id) => caller.colleagues.find((c) => c.extension_id === id)?.number ?? '')
 	);
 	const shown = $derived(filter === 'all' ? rows : rows.filter((r) => r.kind === filter));
+	const followUp = $derived(queueMissed.items);
 	const groups = $derived.by(() => {
 		const out: { day: string; rows: HistoryRow[] }[] = [];
 		for (const r of shown) {
@@ -63,8 +69,28 @@
 		all: 'caller.recent.empty_title',
 		missed: 'caller.recent.none_missed',
 		incoming: 'caller.recent.none_incoming',
-		outgoing: 'caller.recent.none_outgoing'
+		outgoing: 'caller.recent.none_outgoing',
+		queues: 'caller.recent.none_queues'
 	};
+
+	function caller_(m: QueueMissedCall) {
+		return m.name || (m.number ? formatPhone(m.number) : t('webcaller.history.hidden_number'));
+	}
+	function waited(m: QueueMissedCall) {
+		return t('caller.recent.queue_waited', {
+			queue: m.queue.name || m.queue.number,
+			time: formatClock(Math.round(m.waited_ms / 1000), { pad: true })
+		});
+	}
+	async function settle(m: QueueMissedCall, callBack: boolean) {
+		openCall = '';
+		if (callBack) void ui.dial(m.number);
+		try {
+			await queueMissed.handle(m, callBack);
+		} catch (err) {
+			ui.say(ui.errorText(err));
+		}
+	}
 
 	function number(r: HistoryRow) {
 		return r.number ? formatPhone(r.number) : t('webcaller.history.hidden_number');
@@ -96,7 +122,7 @@
 	<section class="np-list">
 		<ListState state="error" message={recent.error} onretry={() => void recent.reload()} />
 	</section>
-{:else if rows.length === 0}
+{:else if rows.length === 0 && followUp.length === 0}
 	<StateScreen glyph="history" title={t('caller.recent.empty_title')} text={t('caller.recent.empty_text')}>
 		{#if viewport.layout === 'phone'}<Btn href={link('/phone')}>{t('caller.recent.open_dial_pad')}</Btn>{/if}
 	</StateScreen>
@@ -108,35 +134,91 @@
 				{ value: 'all', label: t('webcaller.history.all') },
 				{ value: 'missed', label: t('webcaller.history.missed') },
 				{ value: 'incoming', label: t('webcaller.history.incoming') },
-				{ value: 'outgoing', label: t('webcaller.history.outgoing') }
+				{ value: 'outgoing', label: t('webcaller.history.outgoing') },
+				...(followUp.length > 0 || filter === 'queues'
+					? [
+							{
+								value: 'queues' as const,
+								label: followUp.length
+									? `${t('caller.recent.queues')} ${followUp.length}`
+									: t('caller.recent.queues')
+							}
+						]
+					: [])
 			]}
 			value={filter}
 			onchange={(v) => (filter = v)}
 		/>
-		{#each groups as g (g.day)}
-			<Rows label={g.day}>
-				{#each g.rows as r (r.id)}
-					<Row
-						title={r.name || number(r)}
-						detail={detail(r)}
-						strong={r.kind === 'missed'}
-						selected={viewport.layout === 'wide' && selected?.id === r.id}
-						onclick={() => open(r)}
-					>
-						{#snippet start()}<Glyph name={r.kind} />{/snippet}
-						{#snippet end()}{formatTime(r.at)}{/snippet}
-					</Row>
+		{#if filter === 'queues'}
+			<div class="rows">
+				{#each followUp as m (m.call_id)}
+					{@const isOpen = openCall === m.call_id}
+					<div class={['item', isOpen && 'open']}>
+						<Row
+							title={caller_(m)}
+							detail={waited(m)}
+							strong
+							expanded={isOpen}
+							onclick={() => (openCall = isOpen ? '' : m.call_id)}
+						>
+							{#snippet start()}<Glyph name="missed" />{/snippet}
+							{#snippet end()}{formatTime(m.started_at)}{/snippet}
+						</Row>
+						{#if isOpen}
+							<div class="actions">
+								{#if m.number}<Btn variant="lime" glyph="call" onclick={() => void settle(m, true)}
+										>{t('webcaller.history.call_back')}</Btn
+									>{/if}
+								<Btn onclick={() => void settle(m, false)}>{t('caller.recent.mark_handled')}</Btn>
+							</div>
+						{/if}
+					</div>
+				{:else}
+					<p class="quiet">{t(EMPTY.queues)}</p>
 				{/each}
-			</Rows>
+			</div>
 		{:else}
-			<p class="quiet">{t(EMPTY[filter])}</p>
-		{/each}
+			{#each groups as g (g.day)}
+				<Rows label={g.day}>
+					{#each g.rows as r (r.id)}
+						<Row
+							title={r.name || number(r)}
+							detail={detail(r)}
+							strong={r.kind === 'missed'}
+							selected={viewport.layout === 'wide' && selected?.id === r.id}
+							onclick={() => open(r)}
+						>
+							{#snippet start()}<Glyph name={r.kind} />{/snippet}
+							{#snippet end()}{formatTime(r.at)}{/snippet}
+						</Row>
+					{/each}
+				</Rows>
+			{:else}
+				<p class="quiet">{t(EMPTY[filter])}</p>
+			{/each}
+		{/if}
 	</section>
 {/if}
 
 <style>
 	.np-list {
 		padding: 0 var(--np-space-4) var(--np-space-5);
+	}
+	.rows {
+		border-top: 1px solid var(--np-line);
+	}
+	.item.open {
+		padding-bottom: var(--np-space-4);
+		border-bottom: 1px solid var(--np-line);
+	}
+	.item.open :global(.np-row) {
+		border-bottom: 0;
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--np-space-2);
+		padding-inline-start: var(--np-space-7);
 	}
 	.quiet {
 		margin: 0;

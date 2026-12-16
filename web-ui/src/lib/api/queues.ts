@@ -77,6 +77,8 @@ const queueEntries = {
 	callback_prefix: v.string(),
 	/** Tell callers why before the queue sends them on (queue.full, queue.no_agents) */
 	leave_prompts: v.boolean(),
+	/** Days abandoned calls stay on the team's follow-up list; 0 keeps none */
+	followup_days: v.number(),
 	priority_callers: v.array(v.string()),
 	timeout_destination: v.nullable(Destination),
 	full_destination: v.nullable(Destination),
@@ -277,5 +279,33 @@ export function searchExtensions(
 	return api(wrapped(ExtensionChoicePage), '/api/extensions', {
 		query: { q: q || undefined, limit: 500, offset: 0 },
 		signal
+	});
+}
+
+/** An abandoned queue call on the follow-up list (GET /api/me/queue-missed) */
+export const QueueMissedCall = v.object({
+	call_id: v.string(),
+	queue: v.object({ id: v.string(), number: v.string(), name: v.string() }),
+	/** Empty for a caller who hid their number */
+	number: v.string(),
+	name: v.string(),
+	started_at: v.string(),
+	waited_ms: v.number()
+});
+export type QueueMissedCall = v.InferOutput<typeof QueueMissedCall>;
+export const QueueMissedCallPage = pageOf(QueueMissedCall);
+
+/** The abandoned calls of the queues whose waiting callers one sees, newest first */
+export function listQueueMissed(signal?: AbortSignal): Promise<QueueMissedCall[]> {
+	return api(wrapped(QueueMissedCallPage), '/api/me/queue-missed', { query: { limit: 500 }, signal }).then(
+		(p) => p.items
+	);
+}
+
+/** Takes an abandoned queue call off the team's follow-up list */
+export async function handleQueueMissed(callId: string, calledBack: boolean): Promise<void> {
+	await api(Ok, `/api/me/queue-missed/${encodeURIComponent(callId)}/handled`, {
+		method: 'POST',
+		body: { called_back: calledBack }
 	});
 }

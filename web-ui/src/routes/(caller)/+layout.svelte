@@ -39,6 +39,7 @@
 	import { missed } from '#lib/caller/missed.svelte.ts';
 	import NoMicrophone from '#lib/caller/NoMicrophone.svelte';
 	import { PARKED_POLL_MS, changesParked, parked } from '#lib/caller/parked.svelte.ts';
+	import { QUEUE_MISSED_POLL_MS, queueMissed } from '#lib/caller/queuemissed.svelte.ts';
 	import { recent } from '#lib/caller/recent.svelte.ts';
 	import ReturnStrip from '#lib/caller/ReturnStrip.svelte';
 	import SearchBox from '#lib/caller/SearchBox.svelte';
@@ -393,7 +394,7 @@
 
 	/** The count a tab shows: missed calls not seen yet on Recent, unread faxes on Fax */
 	function tabCount(id: CallerTab): number {
-		if (id === 'recent') return tab === 'recent' ? 0 : missed.unseen;
+		if (id === 'recent') return tab === 'recent' ? 0 : missed.unseen + queueMissed.items.length;
 		return id === 'fax' ? callerFax.unread : 0;
 	}
 
@@ -415,6 +416,28 @@
 			(!ui.firstRun && !!caller.profile?.features.move && caller.own.elsewhere.length > 0) ||
 			(!ui.firstRun && parked.items.length > 0)
 	);
+
+	// Abandoned calls of one's queues to follow up (#309): read at the start,
+	// when a queue changes or someone handled one, and once a minute; a
+	// hidden page reads nothing
+	$effect(() => {
+		if (!caller.profile) {
+			queueMissed.reset();
+			return;
+		}
+		let soon: ReturnType<typeof setTimeout> | null = null;
+		const stopPoll = poll(() => queueMissed.load(), { every: QUEUE_MISSED_POLL_MS });
+		const stopEvents = onConsoleEvents((ev) => {
+			if (document.visibilityState === 'hidden' || !queueMissed.changes(ev)) return;
+			if (soon) clearTimeout(soon);
+			soon = setTimeout(() => void queueMissed.load(), 500);
+		});
+		return () => {
+			stopPoll();
+			stopEvents();
+			if (soon) clearTimeout(soon);
+		};
+	});
 
 	// Parked calls one may take back: read with the extension, when a slot
 	// changes or a call of one's own does, and once a minute as a

@@ -486,6 +486,15 @@
 						/>{/snippet}
 				</Field>
 				<Checkbox label={t('queues.leave_prompts')} bind:checked={form.values.leave_prompts} />
+				<Field label={t('queues.followup_days')} hint={t('queues.followup_days_hint')} width="short">
+					{#snippet children(f)}<Input
+							{...f}
+							type="number"
+							min={0}
+							max={365}
+							bind:value={form.values.followup_days}
+						/>{/snippet}
+				</Field>
 			</FormSection>
 		</form>
 	{/if}
