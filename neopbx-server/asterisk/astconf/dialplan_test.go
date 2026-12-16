@@ -190,16 +190,22 @@ func TestFailsafeTakesExactlyTheEnginesEmergencyNumbers(t *testing.T) {
 			"exten => " + anyNumber + ",1,Set(" + failsafeVar + "=${REPLACE(EXTEN,\\,:X,x)})",
 			"same => n,Set(" + dialledVar + "=" + raw + ")",
 			"same => n,Set(" + dialledVar + "=${TOLOWER(" + num + ")})",
-			"same => n,Set(" + dialledVar + "=${STRREPLACE(" + dialledVar + ",ext,x)})",
-			"same => n,Set(" + dialledVar + "=${REPLACE(" + dialledVar + ",pw,x)})",
-			"same => n,Set(" + dialledVar + "=${SHIFT(" + dialledVar + ",x)})",
-			"same => n,GotoIf($[${LEN(${FILTER(" + digits + seps + "," + num + ")})} != ${LEN(" + num + ")}]?refuse)",
-			"same => n,Set(" + dialledVar + "=${FILTER(" + digits + "," + num + ")})",
-			`same => n(send),Set(` + dialledVar + `=${` + dialledVar + `:0:$[${LEN(` + num + `)} - ${REGEX("[0-9]#+$" ` + num + `)}]})`,
-			`same => n,GotoIf($[${REGEX("[0-9]#+$" ` + num + `)}]?send)`,
-			"same => n,GotoIf($[${LEN(" + num + ")} = 0]?refuse)",
-			"same => n,GotoIf($[${LEN(" + num + ")} != ${LEN(" + raw + ")}]?" + FailsafeDeviceContext + "," + num + ",1)",
 		}
+		// The dashes and spaces text carries go, each as a whole character
+		for _, t := range numbering.TypographicSeparators {
+			want = append(want, "same => n,Set("+dialledVar+"=${STRREPLACE("+dialledVar+","+t+",)})")
+		}
+		want = append(want,
+			"same => n,Set("+dialledVar+"=${STRREPLACE("+dialledVar+",ext,x)})",
+			"same => n,Set("+dialledVar+"=${REPLACE("+dialledVar+",pw,x)})",
+			"same => n,Set("+dialledVar+"=${SHIFT("+dialledVar+",x)})",
+			"same => n,GotoIf($[${LEN(${FILTER("+digits+seps+","+num+")})} != ${LEN("+num+")}]?refuse)",
+			"same => n,Set("+dialledVar+"=${FILTER("+digits+","+num+")})",
+			`same => n(send),Set(`+dialledVar+`=${`+dialledVar+`:0:$[${LEN(`+num+`)} - ${REGEX("[0-9]#+$" `+num+`)}]})`,
+			`same => n,GotoIf($[${REGEX("[0-9]#+$" `+num+`)}]?send)`,
+			"same => n,GotoIf($[${LEN("+num+")} = 0]?refuse)",
+			"same => n,GotoIf($[${LEN("+num+")} != ${LEN("+raw+")}]?"+FailsafeDeviceContext+","+num+",1)",
+		)
 		// Any number of codes before the number: one off, the rest again
 		for _, c := range presentationCodes(cfg.Emergency.Countries) {
 			want = append(want, fmt.Sprintf(`same => n,GotoIf($["${%s:0:%d}" = "%s" & ${LEN(%s)} > %d]?%s,${%s:%d},1)`,

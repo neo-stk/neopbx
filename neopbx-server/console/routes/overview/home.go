@@ -1674,7 +1674,7 @@ func (h *homeHandlers) dialCodeAttention(ctx context.Context) (AttentionItem, bo
 		names[i] = c.Code
 	}
 	return AttentionItem{Kind: AttentionDialCodeEmergency, Severity: SeverityWarning, Count: len(clashes),
-		Href: "/admin/lines/emergency", Details: map[string]string{"code": clashes[0].Code, "feature": clashes[0].Feature, "codes": firstThree(names)}}, true, nil
+		Href: "/admin/lines/dial-codes", Details: map[string]string{"code": clashes[0].Code, "feature": clashes[0].Feature, "codes": firstThree(names)}}, true, nil
 }
 
 // siteLineAttention names the sites in the scope with their own country

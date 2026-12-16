@@ -385,9 +385,15 @@ describe('EmergencyTab', () => {
 		render(EmergencyTab, { trunks, departments: [] });
 		expect(
 			await screen.findByText(
-				'The dial code *31#5 (Away) calls the emergency services, so its feature never runs. Give it another code with neopbx dial-codes set.'
+				'The dial code *31#5 (Away) calls the emergency services, so its feature never runs.',
+				{ exact: false }
 			)
 		).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: 'Change the dial codes' })).toHaveAttribute(
+			'href',
+			'/admin/lines/dial-codes'
+		);
+		expect(screen.queryByText(/neopbx dial-codes set/)).toBeNull();
 	});
 
 	test("two dial codes are named, with the console's word for a feature that has one", async () => {
@@ -407,7 +413,8 @@ describe('EmergencyTab', () => {
 		render(EmergencyTab, { trunks, departments: [] });
 		expect(
 			await screen.findByText(
-				'These dial codes call the emergency services, so their features never run: *31#5 (Away), *4. Give them other codes with neopbx dial-codes set.'
+				'These dial codes call the emergency services, so their features never run: *31#5 (Away), *4 (Leave a message).',
+				{ exact: false }
 			)
 		).toBeInTheDocument();
 	});
