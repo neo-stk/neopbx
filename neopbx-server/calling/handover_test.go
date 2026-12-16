@@ -95,3 +95,114 @@ func TestAnExtensionThatChangesHandsKeepsNoneOfThePreviousPersonsDevices(t *test
 		}
 	})
 }
+
+// handOverSetup gives extension 201 to ada with her devices.
+func handOverSetup(t *testing.T, f *fixture) (x Extension, ada, ben int64, ids map[string]int64) {
+	t.Helper()
+	ada, ben = f.account("ada", f.main), f.account("ben", f.main)
+	f.tx(func(tx *store.Tx) error {
+		_, err := tx.Exec(f.ctx, `UPDATE accounts SET first_name = 'Ada', last_name = 'Lang' WHERE id = ?`, ada)
+		if err == nil {
+			_, err = tx.Exec(f.ctx, `UPDATE accounts SET first_name = 'Ben', last_name = 'Kohl' WHERE id = ?`, ben)
+		}
+		return err
+	})
+	xid := f.extension("201", f.main)
+	x, err := GetExtension(f.ctx, f.db, xid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	x.AccountID, x.Name = &ada, "Ada Lang"
+	f.tx(func(tx *store.Tx) error { _, err := f.s.UpdateExtension(f.ctx, tx, x); return err })
+	ids = map[string]int64{}
+	f.tx(func(tx *store.Tx) error {
+		for _, d := range []Device{{Name: "Web caller", Kind: DeviceWeb, Transport: "ws"}, {Name: "Softphone", Kind: DeviceSIP}} {
+			d.ExtensionID, d.Enabled = xid, true
+			id, _, err := f.s.CreateDevice(f.ctx, tx, d)
+			if err != nil {
+				return err
+			}
+			ids[d.Name] = id
+		}
+		return nil
+	})
+	return x, ada, ben, ids
+}
+
+// The extension's name follows the new person when it was the previous
+// person's name; a name that is no person's stays.
+func TestTheNameFollowsTheNewPersonWhenItWasThePreviousPersons(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		x, _, ben, _ := handOverSetup(t, f)
+		x.AccountID = &ben
+		f.tx(func(tx *store.Tx) error { _, err := f.s.UpdateExtension(f.ctx, tx, x); return err })
+		if got, _ := GetExtension(f.ctx, db, x.ID); got.Name != "Ben Kohl" {
+			t.Fatalf("name %q, want the new person's", got.Name)
+		}
+		got, _ := GetExtension(f.ctx, db, x.ID)
+		got.Name, got.AccountID = "Reception", nil
+		f.tx(func(tx *store.Tx) error { _, err := f.s.UpdateExtension(f.ctx, tx, got); return err })
+		ada := f.account("ada2", f.main)
+		got.AccountID = &ada
+		f.tx(func(tx *store.Tx) error { _, err := f.s.UpdateExtension(f.ctx, tx, got); return err })
+		if again, _ := GetExtension(f.ctx, db, x.ID); again.Name != "Reception" {
+			t.Fatalf("a role's name became %q", again.Name)
+		}
+	})
+}
+
+// An account that is deleted lets its extension go first, as an unassign:
+// its devices are gone or renewed before the extension goes to the next
+// person, who gets none of them.
+func TestAnExtensionOfADeletedAccountKeepsNoneOfItsDevices(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		x, ada, ben, ids := handOverSetup(t, f)
+		soft, _ := GetDevice(f.ctx, db, ids["Softphone"])
+		var effect MoveEffect
+		f.tx(func(tx *store.Tx) error {
+			var err error
+			_, effect, _, err = f.s.HandOverAccount(f.ctx, tx, ada)
+			if err != nil {
+				return err
+			}
+			_, err = tx.Exec(f.ctx, `DELETE FROM accounts WHERE id = ?`, ada)
+			return err
+		})
+		if len(effect.Removed) != 1 || len(effect.Renewed) != 1 || effect.PreviousAccount == nil || *effect.PreviousAccount != ada {
+			t.Fatalf("effect %+v", effect)
+		}
+		got, _ := GetExtension(f.ctx, db, x.ID)
+		got.AccountID = &ben
+		f.tx(func(tx *store.Tx) error { _, err := f.s.UpdateExtension(f.ctx, tx, got); return err })
+		if _, err := GetDevice(f.ctx, db, ids["Web caller"]); err == nil {
+			t.Error("the deleted person's web caller went to the next person")
+		}
+		if d, _ := GetDevice(f.ctx, db, ids["Softphone"]); d.sealed == soft.sealed {
+			t.Error("the softphone kept the deleted person's password")
+		}
+	})
+}
+
+// The devices a change of person removed reach the OnDevicesRemoved hooks
+// (the web caller's sockets close at once).
+func TestRemovedDevicesReachTheHooks(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		x, _, ben, ids := handOverSetup(t, f)
+		var dropped []string
+		f.s.OnDevicesRemoved(func(id string) { dropped = append(dropped, id) })
+		x.AccountID = &ben
+		var effect MoveEffect
+		f.tx(func(tx *store.Tx) error {
+			var err error
+			effect, err = f.s.UpdateExtension(f.ctx, tx, x)
+			return err
+		})
+		f.s.DevicesRemoved(effect.Removed)
+		if len(dropped) != 1 || dropped[0] != idText(ids["Web caller"]) {
+			t.Fatalf("dropped %v", dropped)
+		}
+	})
+}

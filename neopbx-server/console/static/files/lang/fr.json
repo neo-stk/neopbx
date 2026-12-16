@@ -4385,6 +4385,7 @@
     "owner_extension": "Poste",
     "pages": "Pages",
     "person": "Personne",
+    "person_change_hint": "Les téléphones web et les applis personnelles de la personne précédente partent avec elle. Les téléphones de bureau restent ; les applis et softphones configurés par un administrateur reçoivent un nouveau mot de passe.",
     "person_hint": "Le compte auquel ce poste appartient. Une personne a au plus un poste.",
     "plan_counts": "{free} libres, {taken} attribués, {reserved} réservés aux urgences",
     "plan_default_range": "Numéros {start} à {end}, la plage par défaut.",

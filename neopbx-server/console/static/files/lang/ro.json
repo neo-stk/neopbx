@@ -4385,6 +4385,7 @@
     "owner_extension": "Interior",
     "pages": "Pagini",
     "person": "Persoană",
+    "person_change_hint": "Telefoanele web și aplicațiile proprii ale persoanei anterioare pleacă odată cu ea. Telefoanele de birou rămân; aplicațiile și softphone-urile configurate de un administrator primesc o parolă nouă.",
     "person_hint": "Contul căruia îi aparține acest interior. O persoană are cel mult un interior.",
     "plan_counts": "Libere: {free}, ocupate: {taken}, păstrate pentru urgențe: {reserved}",
     "plan_default_range": "Numerele de la {start} la {end}, intervalul implicit.",

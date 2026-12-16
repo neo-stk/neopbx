@@ -36,6 +36,9 @@ type Store struct {
 	// onChange runs after Changed: the directory's cache and the link to
 	// Asterisk (pbx.Service.Changed) hang here.
 	onChange []func()
+	// onDevicesRemoved runs after a change of an extension's person
+	// removed devices (OnDevicesRemoved).
+	onDevicesRemoved []func(deviceID string)
 	// onDIDsCreated runs in the transaction of the DIDs made (fax
 	// detection on new numbers), once for a range.
 	onDIDsCreated []func(ctx context.Context, tx *store.Tx, dids []DID, now time.Time) error

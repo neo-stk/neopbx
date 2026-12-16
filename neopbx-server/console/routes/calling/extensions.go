@@ -364,11 +364,16 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 		}
+		details := map[string]any{"number": x.Number}
+		if moved.Reassigned {
+			details["previous_account_id"], details["account_id"] = accountText(moved.PreviousAccount), accountText(x.AccountID)
+		}
 		return audit(r, tx, auditlog.Entry{Action: "extension.updated", TargetType: "extension", TargetID: idText(x.ID),
-			DepartmentID: x.DepartmentID, Details: map[string]any{"number": x.Number}})
+			DepartmentID: x.DepartmentID, Details: details})
 	}) {
 		return
 	}
+	h.s.DevicesRemoved(moved.Removed)
 	if len(moved.Phones) > 0 && h.d.TellPhones != nil {
 		h.d.TellPhones(r, moved.Phones)
 	}
@@ -838,4 +843,12 @@ func (h *handlers) allowPassword(w http.ResponseWriter, r *http.Request, dev cal
 		logging.Logf("api", "ERROR: audit a refused password: %v", err)
 	}
 	return false
+}
+
+// accountText is an account id for the audit, "" for none.
+func accountText(id *int64) string {
+	if id == nil {
+		return ""
+	}
+	return idText(*id)
 }

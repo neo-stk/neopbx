@@ -4385,6 +4385,7 @@
     "owner_extension": "Nebenstelle",
     "pages": "Seiten",
     "person": "Person",
+    "person_change_hint": "Die Webtelefone und eigenen Apps der bisherigen Person gehen mit ihr. Tischtelefone bleiben; Telefon-Apps und Softphones, die ein Admin eingerichtet hat, bekommen ein neues Passwort.",
     "person_hint": "Das Konto, zu dem diese Nebenstelle gehört. Eine Person hat höchstens eine Nebenstelle.",
     "plan_counts": "{free} frei, {taken} vergeben, {reserved} für Notrufe freigehalten",
     "plan_default_range": "Nummern {start} bis {end}, der Standardbereich.",

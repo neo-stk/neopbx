@@ -58,6 +58,10 @@ type MoveEffect struct {
 	// (UpdateExtension).
 	Removed []RemovedDevice
 	Renewed []int64
+	// Reassigned is set when the extension's person changed or went, and
+	// PreviousAccount names the previous person (nil for none).
+	Reassigned      bool
+	PreviousAccount *int64
 }
 
 // RemovedDevice is a device UpdateExtension removed, for the audit.

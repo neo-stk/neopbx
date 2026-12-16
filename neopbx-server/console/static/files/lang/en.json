@@ -4385,6 +4385,7 @@
     "owner_extension": "Extension",
     "pages": "Pages",
     "person": "Person",
+    "person_change_hint": "The previous person's web callers and own apps go with them. Desk phones stay; phone apps and softphones an administrator set up get a new password.",
     "person_hint": "The account this extension belongs to. A person has at most one extension.",
     "plan_counts": "{free} free, {taken} taken, {reserved} kept for emergency calls",
     "plan_default_range": "Numbers {start} to {end}, the default space.",

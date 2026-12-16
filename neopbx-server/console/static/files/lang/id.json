@@ -4385,6 +4385,7 @@
     "owner_extension": "Ekstensi",
     "pages": "Halaman",
     "person": "Orang",
+    "person_change_hint": "Telepon web dan aplikasi milik orang sebelumnya ikut pergi bersamanya. Telepon meja tetap; aplikasi telepon dan softphone yang disiapkan administrator mendapat kata sandi baru.",
     "person_hint": "Akun pemilik ekstensi ini. Satu orang punya paling banyak satu ekstensi.",
     "plan_counts": "Bebas: {free}, terpakai: {taken}, disisihkan untuk darurat: {reserved}",
     "plan_default_range": "Nomor {start} sampai {end}, ruang bawaan.",
