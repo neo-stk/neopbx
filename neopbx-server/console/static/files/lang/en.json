@@ -2044,7 +2044,8 @@
       "none_missed": "No missed calls.",
       "none_outgoing": "No outgoing calls.",
       "open_dial_pad": "Open the dial pad",
-      "recording": "Recording"
+      "recording": "Recording",
+      "unseen": "new missed calls"
     },
     "search": {
       "call_number": "Call {number}",

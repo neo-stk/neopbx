@@ -2044,7 +2044,8 @@
       "none_missed": "Немає пропущених викликів.",
       "none_outgoing": "Немає вихідних викликів.",
       "open_dial_pad": "Відкрити номеронабирач",
-      "recording": "Запис"
+      "recording": "Запис",
+      "unseen": "нові пропущені дзвінки"
     },
     "search": {
       "call_number": "Дзвонити на {number}",

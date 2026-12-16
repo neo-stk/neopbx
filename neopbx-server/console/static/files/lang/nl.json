@@ -2044,7 +2044,8 @@
       "none_missed": "Geen gemiste gesprekken.",
       "none_outgoing": "Geen uitgaande gesprekken.",
       "open_dial_pad": "Kiesblok openen",
-      "recording": "Opname"
+      "recording": "Opname",
+      "unseen": "nieuwe gemiste oproepen"
     },
     "search": {
       "call_number": "{number} bellen",

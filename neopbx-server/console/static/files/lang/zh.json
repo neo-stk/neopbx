@@ -2044,7 +2044,8 @@
       "none_missed": "没有未接来电。",
       "none_outgoing": "没有去电。",
       "open_dial_pad": "打开拨号盘",
-      "recording": "录音"
+      "recording": "录音",
+      "unseen": "个新的未接来电"
     },
     "search": {
       "call_number": "呼叫 {number}",

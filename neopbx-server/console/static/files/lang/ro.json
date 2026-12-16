@@ -2044,7 +2044,8 @@
       "none_missed": "Niciun apel pierdut.",
       "none_outgoing": "Niciun apel efectuat.",
       "open_dial_pad": "Deschide tastatura",
-      "recording": "Înregistrare"
+      "recording": "Înregistrare",
+      "unseen": "apeluri pierdute noi"
     },
     "search": {
       "call_number": "Sună la {number}",

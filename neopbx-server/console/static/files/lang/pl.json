@@ -2044,7 +2044,8 @@
       "none_missed": "Brak nieodebranych połączeń.",
       "none_outgoing": "Brak połączeń wychodzących.",
       "open_dial_pad": "Otwórz klawiaturę",
-      "recording": "Nagranie"
+      "recording": "Nagranie",
+      "unseen": "nowe nieodebrane połączenia"
     },
     "search": {
       "call_number": "Zadzwoń pod {number}",

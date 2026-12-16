@@ -2044,7 +2044,8 @@
       "none_missed": "कोई छूटी हुई कॉल नहीं।",
       "none_outgoing": "कोई जाने वाली कॉल नहीं।",
       "open_dial_pad": "डायल पैड खोलें",
-      "recording": "रिकॉर्डिंग"
+      "recording": "रिकॉर्डिंग",
+      "unseen": "नई छूटी हुई कॉल"
     },
     "search": {
       "call_number": "{number} पर कॉल करें",

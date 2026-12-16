@@ -2044,7 +2044,8 @@
       "none_missed": "ไม่มีสายที่ไม่ได้รับ",
       "none_outgoing": "ไม่มีสายโทรออก",
       "open_dial_pad": "เปิดแป้นหมุนหมายเลข",
-      "recording": "การบันทึก"
+      "recording": "การบันทึก",
+      "unseen": "สายที่ไม่ได้รับใหม่"
     },
     "search": {
       "call_number": "โทรหา {number}",

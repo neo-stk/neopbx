@@ -2044,7 +2044,8 @@
       "none_missed": "부재중 통화가 없습니다.",
       "none_outgoing": "발신 통화가 없습니다.",
       "open_dial_pad": "다이얼 패드 열기",
-      "recording": "녹음"
+      "recording": "녹음",
+      "unseen": "개의 새 부재중 전화"
     },
     "search": {
       "call_number": "{number}에 전화",

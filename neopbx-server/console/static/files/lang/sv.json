@@ -2044,7 +2044,8 @@
       "none_missed": "Inga missade samtal.",
       "none_outgoing": "Inga utgående samtal.",
       "open_dial_pad": "Öppna knappsatsen",
-      "recording": "Inspelning"
+      "recording": "Inspelning",
+      "unseen": "nya missade samtal"
     },
     "search": {
       "call_number": "Ring {number}",
