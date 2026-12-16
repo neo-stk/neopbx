@@ -63,6 +63,10 @@ class AppDelegate: FlutterAppDelegate {
   // provider's way back). macOS runs one NeoPBX and sends them to it.
   override func application(_ application: NSApplication, open urls: [URL]) {
     DesktopLinksPlugin.deliver(urls.map { $0.absoluteString })
+    // A print's link: the fax window shows the printout, and the app decides whether the main window comes
+    // up (locked, signed out) (#2023)
+    let printouts = urls.allSatisfy { $0.scheme?.lowercased() == "neopbx-fax" }
+    if printouts { return }
     NSApp.activate(ignoringOtherApps: true)
     mainFlutterWindow?.makeKeyAndOrderFront(nil)
   }
@@ -447,7 +451,7 @@ final class CallNotificationsPlugin: NSObject, FlutterPlugin, UNUserNotification
 /// the strip at a screen edge as a borderless window over others on every
 /// Space. macOS keeps no screen edge free for an app, so other windows can
 /// go under it; the settings say so.
-final class DesktopWindowPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
+final class DesktopWindowPlugin: NSObject, FlutterPlugin {
   static weak var window: NSWindow?
   /// The tray is there: closing the window asks the app (onClose).
   static var closeToTray = false
@@ -480,37 +484,6 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
   }
 
   private var right = true
-  /// The fax window (lib/features/desktop/fax_printer/fax_popup.dart) keeps
-  /// its engine between printouts: closing only hides it.
-  private var faxWindow: NSWindow?
-
-  private func faxPopup(width: CGFloat, height: CGFloat) {
-    if let window = faxWindow {
-      window.level = .floating
-      NSApp.activate(ignoringOtherApps: true)
-      window.makeKeyAndOrderFront(nil)
-      return
-    }
-    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
-                          styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-    window.isReleasedWhenClosed = false
-    window.title = "NeoPBX Fax"
-    window.contentViewController = FlutterViewController()
-    window.contentMinSize = NSSize(width: 320, height: 440)
-    window.setContentSize(NSSize(width: width, height: height))
-    window.level = .floating
-    window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-    window.delegate = self
-    window.center()
-    faxWindow = window
-    NSApp.activate(ignoringOtherApps: true)
-    window.makeKeyAndOrderFront(nil)
-  }
-
-  func windowShouldClose(_ sender: NSWindow) -> Bool {
-    Self.windowChannel?.invokeMethod("onFaxClose", arguments: nil)
-    return false
-  }
 
   /// The small incoming-call window at the lower corner on the strip's side,
   /// over other programs, without taking the keyboard.
@@ -613,14 +586,6 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
       let l = v("left"), t = v("top"), r = v("right"), b = v("bottom")
       w.setFrame(NSRect(x: l, y: Self.top - b, width: r - l, height: b - t), display: true)
       result(nil)
-    case "faxPopup":
-      let args = call.arguments as? [String: Any] ?? [:]
-      faxPopup(width: CGFloat((args["width"] as? NSNumber)?.doubleValue ?? 392),
-               height: CGFloat((args["height"] as? NSNumber)?.doubleValue ?? 720))
-      result(nil)
-    case "closeFaxPopup":
-      faxWindow?.orderOut(nil)
-      result(nil)
     case "popup":
       let args = call.arguments as? [String: Any] ?? [:]
       popup(width: CGFloat((args["width"] as? NSNumber)?.doubleValue ?? 360),
@@ -631,7 +596,6 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin, NSWindowDelegate {
       result(w != nil && w!.isVisible && !w!.isMiniaturized)
     case "show":
       if let w = Self.window {
-        faxWindow?.level = .normal
         if w.isMiniaturized { w.deminiaturize(nil) }
         NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)
@@ -700,7 +664,9 @@ final class DesktopLinksPlugin: NSObject, FlutterPlugin {
       Self.dartListens = true
       // --server=https://... : the phone system to set up on the first start.
       let server = CommandLine.arguments.first { $0.hasPrefix("--server=") }.map { String($0.dropFirst(9)) } ?? ""
-      result(["links": links, "hidden": CommandLine.arguments.contains("--hidden"), "server": server])
+      // Started by a print alone: the fax window shows it, the app goes to the tray (#2023)
+      let byPrint = !links.isEmpty && links.allSatisfy { $0.lowercased().hasPrefix("neopbx-fax:") }
+      result(["links": links, "hidden": CommandLine.arguments.contains("--hidden") || byPrint, "server": server])
     case "setDefaultHandler":
       guard let map = call.arguments as? [String: Any], let schemes = map["schemes"] as? [String],
         let id = Bundle.main.bundleIdentifier

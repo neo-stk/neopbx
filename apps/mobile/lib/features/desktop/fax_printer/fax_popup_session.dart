@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api/api_caller.dart';
-import '../../../core/logging/app_log.dart';
 import '../../../l10n/l10n.dart';
 import '../../calls/call_providers.dart';
 import '../../contacts/contacts_providers.dart';
@@ -20,11 +19,6 @@ import 'fax_popup.dart';
 import 'fax_process.dart';
 import 'printer_controller.dart';
 import 'printer_link.dart';
-
-/// Where a printout opens: in the fax window's own process on every system
-/// (one Flutter engine per process, #1969). Tests set it to the main window's
-/// New fax.
-final faxPrintoutInMainWindowProvider = Provider<bool>((ref) => false);
 
 /// The fax window's process, started with the app and kept hidden.
 final faxWindowProcessProvider = Provider<FaxWindowProcess>((ref) => FaxWindowProcess());
@@ -49,7 +43,6 @@ class FaxPopupSession {
   final String account;
   final void Function() onClosed;
   late final _window = ref.read(faxPopupFactoryProvider)();
-  late final _inMainWindow = ref.read(faxPrintoutInMainWindowProvider);
   late final _lock = ref.read(appLockGuardProvider);
   late final _locale = resolveAppLocale([
     if (ref.read(localeProvider).value case final locale?)
@@ -84,7 +77,6 @@ class FaxPopupSession {
 
   void open() {
     _lock.addListener(_locked);
-    if (_inMainWindow) return;
     unawaited(
       _window
           .open(_action)
@@ -103,47 +95,11 @@ class FaxPopupSession {
   void attach(Printout item, void Function(PrintoutAction) done) {
     _item = item;
     _done = done;
-    unawaited(_inMainWindow ? _openInMainWindow() : _load());
-  }
-
-  /// The printout's pages go to the main window's New fax, as "More" in the
-  /// fax window hands them over.
-  Future<void> _openInMainWindow() async {
-    final item = _item!;
-    final Uint8List bytes;
-    try {
-      bytes = await link.pages(item.id);
-    } on Object catch (error) {
-      // Not shown: the printout stays in Fax, waiting
-      faxPrinterLog('given_up', kind: 'pages', state: errorFields(error)['code'] as String?);
-      return _failed();
-    }
-    faxPrinterLog('pages', count: item.pages);
-    if (_closed) {
-      faxPrinterLog('given_up', kind: 'closed');
-      return;
-    }
-    if (!ref.read(canPresentPrintoutProvider)()) {
-      faxPrinterLog('given_up', kind: 'cannot_present');
-      return close();
-    }
-    final draft = FaxDraft(
-      number: '',
-      recipientName: '',
-      documents: [FaxDocument(name: item.name, bytes: bytes, mediaType: 'image/tiff')],
-    );
-    close(action: null);
-    faxPrinterLog('open', kind: 'new_fax', count: item.pages);
-    ref.read(openPrintoutProvider)(account, id, draft, _done!);
+    unawaited(_load());
   }
 
   void refuse(String? reason, int? max) {
     _refused = true;
-    if (_inMainWindow) {
-      close();
-      controller.refusedOutsideTheWindow(reason, max);
-      return;
-    }
     _error = switch (reason) {
       'too_many_pages' => _l10n.faxRefuseTooManyPages('${max ?? 200}'),
       'full' => _l10n.desktopFaxRefusedFull,
@@ -167,7 +123,7 @@ class FaxPopupSession {
     _closed = true;
     _searchTimer?.cancel();
     _lock.removeListener(_locked);
-    if (!_inMainWindow) _window.close();
+    _window.close();
     onClosed();
     // A send under way decides: the printout stays held until it ends.
     if (action == PrintoutAction.detached && _sending) {
@@ -184,7 +140,7 @@ class FaxPopupSession {
   }
 
   void _render() {
-    if (_closed || _inMainWindow) return;
+    if (_closed) return;
     _window.update({
       'locale': localeTag(_locale),
       'theme': _mode.index,

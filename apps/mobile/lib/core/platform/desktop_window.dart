@@ -152,10 +152,6 @@ abstract interface class DesktopWindow {
   /// without taking the keyboard from the program in front.
   Future<void> popup({required int width, required int height});
 
-  Future<void> showFaxPopup();
-  Future<void> closeFaxPopup();
-  Stream<void> get faxCloseRequests;
-
   /// Whether the window is on the screen (not hidden in the tray).
   Future<bool> visible();
 }
@@ -169,7 +165,6 @@ class PlatformDesktopWindow implements DesktopWindow {
       // Answered at once: the runner hides the window itself only when
       // nobody answers.
       if (call.method == 'onClose') _closes.add(null);
-      if (call.method == 'onFaxClose') _faxCloses.add(null);
       // A close without the tray quits: what the log still holds goes to its
       // file first (the runner closes after the answer, or after 1.5 s).
       if (call.method == 'beforeQuit') await appLog?.close();
@@ -178,16 +173,6 @@ class PlatformDesktopWindow implements DesktopWindow {
 
   static const defaultChannel = MethodChannel('org.neopbx.app/desktop_window');
   final MethodChannel _channel;
-  final _faxCloses = StreamController<void>.broadcast();
-
-  @override
-  Stream<void> get faxCloseRequests => _faxCloses.stream;
-
-  @override
-  Future<void> showFaxPopup() => _channel.invokeMethod<void>('faxPopup', {'width': 392, 'height': 720});
-
-  @override
-  Future<void> closeFaxPopup() => _channel.invokeMethod<void>('closeFaxPopup');
   final _closes = StreamController<void>.broadcast();
 
   @override
@@ -317,18 +302,6 @@ class FixedDesktopWindow implements DesktopWindow {
   final DockCapabilities caps;
   final List<ScreenInfo> screenList;
   final _closes = StreamController<void>.broadcast();
-  final _faxCloses = StreamController<void>.broadcast();
-
-  @override
-  Stream<void> get faxCloseRequests => _faxCloses.stream;
-
-  void closeFax() => _faxCloses.add(null);
-
-  @override
-  Future<void> showFaxPopup() async => events.add('faxPopup');
-
-  @override
-  Future<void> closeFaxPopup() async => events.add('closeFaxPopup');
 
   /// The person clicks the window's close button.
   void close() => _closes.add(null);
