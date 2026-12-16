@@ -292,14 +292,23 @@ export function deleteFlow(id: string): Promise<unknown> {
 	return api(Ok, path(id), { method: 'DELETE' });
 }
 
-export function saveDraft(id: string, document: FlowDocument): Promise<CallFlowDetail> {
-	return api(wrapped(CallFlowDetail), `${path(id)}/draft`, { method: 'PUT', body: { document } });
+/**
+ * Saves the draft; since is the draft_updated_at it started from, so a
+ * colleague's newer draft is refused instead of overwritten (#1019).
+ */
+export function saveDraft(id: string, document: FlowDocument, since = ''): Promise<CallFlowDetail> {
+	return api(wrapped(CallFlowDetail), `${path(id)}/draft`, {
+		method: 'PUT',
+		body: { document, draft_updated_at: since }
+	});
 }
 
-export function publishFlow(id: string, note: string): Promise<number> {
-	return api(wrapped(Published), `${path(id)}/publish`, { method: 'POST', body: { note } }).then(
-		(p) => p.version
-	);
+/** Publishes the draft; since is the draft the person saw (#1019) */
+export function publishFlow(id: string, note: string, since = ''): Promise<number> {
+	return api(wrapped(Published), `${path(id)}/publish`, {
+		method: 'POST',
+		body: { note, draft_updated_at: since }
+	}).then((p) => p.version);
 }
 
 export function testFlow(id: string, source: 'draft' | 'published', script: Script): Promise<Run> {

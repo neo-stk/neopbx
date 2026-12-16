@@ -3,6 +3,7 @@ package access
 import (
 	"context"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"slices"
 	"testing"
 	"time"
@@ -58,7 +59,7 @@ func (w *world) account(name, systemRole string, roles map[int64]string) int64 {
 		w.t.Fatal(err)
 	}
 	for d, role := range roles {
-		if err := w.db.InTx(w.ctx, func(tx *store.Tx) error { return SetMembership(w.ctx, tx, id, d, role) }); err != nil {
+		if err := w.db.InTx(w.ctx, func(tx *store.Tx) error { return SetMembership(w.ctx, tx, signinproof.ForTest(), id, d, role) }); err != nil {
 			w.t.Fatal(err)
 		}
 	}
@@ -144,7 +145,9 @@ func TestASystemPermissionInADepartmentRowCountsForNothing(t *testing.T) {
 			t.Error("a row gave a department role a system permission")
 		}
 		info, _, _ := FindRole(w.ctx, db, auth.RoleManager)
-		if err := w.tx(func(tx *store.Tx) error { return SetRolePermissions(w.ctx, tx, info, []string{"server.config"}) }); !errors.Is(err, ErrAboveCeiling) {
+		if err := w.tx(func(tx *store.Tx) error {
+			return SetRolePermissions(w.ctx, tx, signinproof.ForTest(), info, []string{"server.config"})
+		}); !errors.Is(err, ErrAboveCeiling) {
 			t.Errorf("setting it: %v", err)
 		}
 	})
@@ -157,7 +160,7 @@ func TestOverridesStayUnderTheCeiling(t *testing.T) {
 		mgr := w.account("mia", "", map[int64]string{w.d1: auth.RoleManager})
 		info, _, _ := FindRole(w.ctx, db, auth.RoleUser)
 		if err := w.tx(func(tx *store.Tx) error {
-			return SetRolePermissions(w.ctx, tx, info, []string{"presence.view", "call.view"})
+			return SetRolePermissions(w.ctx, tx, signinproof.ForTest(), info, []string{"presence.view", "call.view"})
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -165,20 +168,22 @@ func TestOverridesStayUnderTheCeiling(t *testing.T) {
 		if !g.Has("call.view") || g.Has("phonebook.view") {
 			t.Errorf("user after overrides: %v", g.Permissions())
 		}
-		if err := w.tx(func(tx *store.Tx) error { return SetRolePermissions(w.ctx, tx, info, []string{"account.edit"}) }); !errors.Is(err, ErrAboveCeiling) {
+		if err := w.tx(func(tx *store.Tx) error {
+			return SetRolePermissions(w.ctx, tx, signinproof.ForTest(), info, []string{"account.edit"})
+		}); !errors.Is(err, ErrAboveCeiling) {
 			t.Errorf("account.edit for users: %v", err)
 		}
 		minfo, _, _ := FindRole(w.ctx, db, auth.RoleManager)
 		perms := RolePermissions(minfo, nil).Names()
 		perms = slices.DeleteFunc(perms, func(p string) bool { return p == "extension.edit" })
-		if err := w.tx(func(tx *store.Tx) error { return SetRolePermissions(w.ctx, tx, minfo, perms) }); err != nil {
+		if err := w.tx(func(tx *store.Tx) error { return SetRolePermissions(w.ctx, tx, signinproof.ForTest(), minfo, perms) }); err != nil {
 			t.Fatal(err)
 		}
 		if w.grants(mgr).HasIn("extension.edit", w.d1) {
 			t.Error("a removed default is still there")
 		}
 		oinfo, _, _ := FindRole(w.ctx, db, auth.RoleOwner)
-		if err := w.tx(func(tx *store.Tx) error { return SetRolePermissions(w.ctx, tx, oinfo, nil) }); !errors.Is(err, ErrFixedRole) {
+		if err := w.tx(func(tx *store.Tx) error { return SetRolePermissions(w.ctx, tx, signinproof.ForTest(), oinfo, nil) }); !errors.Is(err, ErrFixedRole) {
 			t.Errorf("owner: %v", err)
 		}
 	})
@@ -277,7 +282,7 @@ func TestPanelAccessLowersNeverRaises(t *testing.T) {
 		owner := w.account("olivia", auth.RoleOwner, nil)
 		set := func(subject string, levels map[string]string) {
 			t.Helper()
-			if err := w.tx(func(tx *store.Tx) error { return SetPanelRows(w.ctx, tx, subject, levels) }); err != nil {
+			if err := w.tx(func(tx *store.Tx) error { return SetPanelRows(w.ctx, tx, signinproof.ForTest(), subject, levels) }); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -302,7 +307,9 @@ func TestPanelAccessLowersNeverRaises(t *testing.T) {
 		if !w.grants(owner).Has("server.config") {
 			t.Error("panel access capped the owner")
 		}
-		if err := w.tx(func(tx *store.Tx) error { return SetPanelRows(w.ctx, tx, "role:x", map[string]string{"nope": "read"}) }); !errors.Is(err, ErrUnknownSection) {
+		if err := w.tx(func(tx *store.Tx) error {
+			return SetPanelRows(w.ctx, tx, signinproof.ForTest(), "role:x", map[string]string{"nope": "read"})
+		}); !errors.Is(err, ErrUnknownSection) {
 			t.Errorf("unknown section: %v", err)
 		}
 	})
@@ -359,10 +366,14 @@ func TestDirectoryAndMultiCompany(t *testing.T) {
 		if on, _ := MultiCompany(w.ctx, db); !on {
 			t.Fatal("not on")
 		}
-		if err := w.tx(func(tx *store.Tx) error { return SetMembership(w.ctx, tx, uid, w.d3, auth.RoleUser) }); !errors.Is(err, ErrOneDepartment) {
+		if err := w.tx(func(tx *store.Tx) error {
+			return SetMembership(w.ctx, tx, signinproof.ForTest(), uid, w.d3, auth.RoleUser)
+		}); !errors.Is(err, ErrOneDepartment) {
 			t.Errorf("second department in multi-company mode: %v", err)
 		}
-		if err := w.tx(func(tx *store.Tx) error { return SetMembership(w.ctx, tx, uid, w.d2, auth.RoleReceptionist) }); err != nil {
+		if err := w.tx(func(tx *store.Tx) error {
+			return SetMembership(w.ctx, tx, signinproof.ForTest(), uid, w.d2, auth.RoleReceptionist)
+		}); err != nil {
 			t.Errorf("changing the role in the one department: %v", err)
 		}
 
@@ -520,7 +531,7 @@ func TestNavShowsWhatTheAccountMaySee(t *testing.T) {
 		}
 		// Panel access none for fax hides it again
 		if err := w.tx(func(tx *store.Tx) error {
-			return SetPanelRows(w.ctx, tx, AccountSubject(fiona), map[string]string{"fax": "none"})
+			return SetPanelRows(w.ctx, tx, signinproof.ForTest(), AccountSubject(fiona), map[string]string{"fax": "none"})
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -538,7 +549,7 @@ func TestNavShowsWhatTheAccountMaySee(t *testing.T) {
 			t.Error("a manager lacks users")
 		}
 		if err := w.tx(func(tx *store.Tx) error {
-			return SetPanelRows(w.ctx, tx, AccountSubject(mid), map[string]string{"users": "none"})
+			return SetPanelRows(w.ctx, tx, signinproof.ForTest(), AccountSubject(mid), map[string]string{"users": "none"})
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -794,7 +805,7 @@ func TestNavRoleAndPanelSectionParity(t *testing.T) {
 				}
 				rows[sec.Key] = lvl
 				if err := w.tx(func(tx *store.Tx) error {
-					return SetPanelRows(w.ctx, tx, RoleSubject("panel_matrix_base"), rows)
+					return SetPanelRows(w.ctx, tx, signinproof.ForTest(), RoleSubject("panel_matrix_base"), rows)
 				}); err != nil {
 					t.Fatal(err)
 				}

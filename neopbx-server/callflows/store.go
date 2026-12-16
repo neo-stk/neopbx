@@ -803,3 +803,29 @@ func (s *Store) DeleteSecret(ctx context.Context, tx *store.Tx, id int64, name s
 	}
 	return nil
 }
+
+// CheckDraftSince refuses a save or a publish that started from a draft
+// older than the stored one (since is the draft_updated_at the editor
+// loaded; "" checks nothing): someone else saved it meanwhile (#1019).
+// On PostgreSQL the row stays locked until the transaction ends, so two
+// saves cannot both pass.
+func CheckDraftSince(ctx context.Context, tx *store.Tx, id int64, since string) error {
+	if since == "" {
+		return nil
+	}
+	want, err := time.Parse(time.RFC3339Nano, since)
+	if err != nil {
+		return ErrDraftChanged
+	}
+	var cur httpx.Time
+	if err := tx.QueryRow(ctx, `SELECT draft_updated_at FROM call_flows WHERE id = ?`+tx.Pick("", " FOR UPDATE"), id).Scan(&cur); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
+	if !cur.Time.Truncate(time.Millisecond).Equal(want.Truncate(time.Millisecond)) {
+		return ErrDraftChanged
+	}
+	return nil
+}

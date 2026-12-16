@@ -11,6 +11,7 @@ const REASON_KEYS = {
 	email_already_confirmed: 'people.skip_email_already_confirmed',
 	email_missing: 'people.skip_email_missing',
 	owner_account: 'people.skip_owner_account',
+	system_role_account: 'people.skip_system_role_account',
 	cannot_manage_account: 'people.skip_cannot_manage_account',
 	account_not_found: 'people.skip_account_not_found'
 } as const;

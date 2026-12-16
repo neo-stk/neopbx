@@ -2,6 +2,7 @@ package console
 
 import (
 	"context"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"strings"
 	"testing"
 
@@ -65,7 +66,7 @@ func TestDirectoryCheckEntriesReachTheMembersDepartment(t *testing.T) {
 				t.Fatal(err)
 			}
 			if err := db.InTx(context.Background(), func(tx *store.Tx) error {
-				return access.SetMembership(context.Background(), tx, id, mustID(t, sales), auth.RoleUser)
+				return access.SetMembership(context.Background(), tx, signinproof.ForTest(), id, mustID(t, sales), auth.RoleUser)
 			}); err != nil {
 				t.Fatal(err)
 			}
@@ -119,7 +120,7 @@ func TestEveryDirectoryEntryAboutAMemberReachesItsDepartment(t *testing.T) {
 				t.Fatal(err)
 			}
 			if err := db.InTx(context.Background(), func(tx *store.Tx) error {
-				return access.SetMembership(context.Background(), tx, id, mustID(t, sales), auth.RoleUser)
+				return access.SetMembership(context.Background(), tx, signinproof.ForTest(), id, mustID(t, sales), auth.RoleUser)
 			}); err != nil {
 				t.Fatal(err)
 			}

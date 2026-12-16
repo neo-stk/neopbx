@@ -40,9 +40,7 @@
     "user",
     "receptionist",
     "group_admin",
-    "manager",
-    "system_admin",
-    "owner"
+    "manager"
    ],
    "status": 409,
    "headers": {
@@ -67,6 +65,156 @@
      "code": "email_nothing_to_confirm",
      "error": "There is no address to confirm.",
      "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "system_admin"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "3",
+    "ratelimit-policy": "3;w=3600",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "avatar_source": "",
+      "avatar_version": null,
+      "clock": "",
+      "created_at": "<time>",
+      "disabled_at": null,
+      "display_name": "Jonas Weber",
+      "email": "jonas.weber@fernhill.example",
+      "email_confirmed": false,
+      "email_pending": "jonas.weber@fernhill.example",
+      "email_pending_until": "<time>",
+      "first_name": "Jonas",
+      "formats": "",
+      "has_password": true,
+      "id": "<id>",
+      "identity_provider_id": "",
+      "identity_provider_kind": "",
+      "identity_provider_name": "",
+      "identity_source": "local",
+      "language": "en",
+      "last_name": "Weber",
+      "last_sign_in_at": "<time>",
+      "memberships": [
+       {
+        "department_id": "<id>",
+        "department_name": "Fernhill IT",
+        "role": "user",
+        "role_label": "User"
+       }
+      ],
+      "must_enrol": false,
+      "passkey_rp_id": "",
+      "passkeys_available": false,
+      "password_changed_at": "<time>",
+      "recovery_codes_left": 0,
+      "second_factor": "",
+      "second_factor_methods": [],
+      "status": "active",
+      "system_role": "system_admin",
+      "system_role_label": "System admin",
+      "theme": "",
+      "time_zone": "",
+      "updated_at": "<time>",
+      "username": "e2e_system_admin"
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "3",
+    "ratelimit-policy": "3;w=3600",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "avatar_source": "",
+      "avatar_version": null,
+      "clock": "",
+      "created_at": "<time>",
+      "disabled_at": null,
+      "display_name": "Clara Fernhill",
+      "email": "clara.fernhill@fernhill.example",
+      "email_confirmed": false,
+      "email_pending": "clara.fernhill@fernhill.example",
+      "email_pending_until": "<time>",
+      "first_name": "Clara",
+      "formats": "",
+      "has_password": true,
+      "id": "<id>",
+      "identity_provider_id": "",
+      "identity_provider_kind": "",
+      "identity_provider_name": "",
+      "identity_source": "local",
+      "language": "en",
+      "last_name": "Fernhill",
+      "last_sign_in_at": "<time>",
+      "memberships": [
+       {
+        "department_id": "<id>",
+        "department_name": "Fernhill IT",
+        "role": "user",
+        "role_label": "User"
+       }
+      ],
+      "must_enrol": false,
+      "passkey_rp_id": "",
+      "passkeys_available": false,
+      "password_changed_at": "<time>",
+      "recovery_codes_left": 0,
+      "second_factor": "",
+      "second_factor_methods": [],
+      "status": "active",
+      "system_role": "owner",
+      "system_role_label": "Owner",
+      "theme": "",
+      "time_zone": "",
+      "updated_at": "<time>",
+      "username": "e2e_owner"
+     },
+     "success": true
     }
    }
   }

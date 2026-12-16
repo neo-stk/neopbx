@@ -17,6 +17,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"slices"
 	"strconv"
 	"time"
@@ -154,9 +155,15 @@ type New struct {
 // Create makes an invitation and ends the account's open one and any app
 // session an earlier invitation made that still waits for its setup. It
 // returns the secret, which is never stored, and the invitation.
-func Create(ctx context.Context, tx *store.Tx, n New, now time.Time) (string, Invitation, error) {
+//
+// An invitation signs the app in as the account: for an account with a
+// system role it needs proof (decision P151d).
+func Create(ctx context.Context, tx *store.Tx, proof signinproof.Proof, n New, now time.Time) (string, Invitation, error) {
 	if !ValidLifetime(n.Hours) {
 		return "", Invitation{}, ErrLifetime
+	}
+	if err := access.ProvedFor(ctx, tx, proof, n.Account.ID); err != nil {
+		return "", Invitation{}, err
 	}
 	// Lock the account against sign-ins and password changes.
 	a, found, err := lockAccount(ctx, tx, n.Account.ID)

@@ -55,6 +55,31 @@ type Service struct {
 
 	// pictures takes the picture of a sign-in beside it
 	pictures *pictures.Service
+
+	// promoted tells the owners that a group mapping gave an account its
+	// first system role (Rules.Promoted); set by the routes, which have
+	// the mail
+	promoted func(ctx context.Context, tx *store.Tx, a authn.Account, source, provider string) error
+	// endedApps runs after the commit of a sign-in whose group mapping
+	// gave the account its first system role: its app sign-ins ended, and
+	// calling lets their devices go
+	endedApps func()
+}
+
+// SetEndedApps sets what runs after a sign-in's first system role ended
+// the account's app sign-ins.
+func (s *Service) SetEndedApps(fn func()) { s.endedApps = fn }
+
+func (s *Service) appsEnded(out Outcome) {
+	if out.Promoted && s.endedApps != nil {
+		s.endedApps()
+	}
+}
+
+// SetPromoted sets what tells the owners that a group mapping gave an
+// account its first system role.
+func (s *Service) SetPromoted(fn func(ctx context.Context, tx *store.Tx, a authn.Account, source, provider string) error) {
+	s.promoted = fn
 }
 
 // SetPictures sets what takes the provider's and the directory's

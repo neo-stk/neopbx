@@ -2,6 +2,7 @@ package appsignin
 
 import (
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/http"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
@@ -254,6 +255,9 @@ func (h *handlers) setupPassword(w http.ResponseWriter, r *http.Request) {
 		if err := stillNew(r, tx, p.Account.ID); err != nil {
 			return err
 		}
+		if err := authn.ProvedFor(ctx, tx, signinproof.Server(signinproof.PasswordLink), p.Account.ID); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `UPDATE accounts SET password_hash = ?, password_changed_at = ? WHERE id = ?`,
 			hash, store.TimeValue(now), p.Account.ID); err != nil {
 			return err
@@ -385,7 +389,7 @@ func (h *handlers) setupPasskey(w http.ResponseWriter, r *http.Request) {
 		if err := stillNew(r, tx, p.Account.ID); err != nil {
 			return err
 		}
-		added, err := passkeys.Add(ctx, tx, made, now)
+		added, err := passkeys.Add(ctx, tx, signinproof.Server(signinproof.PasswordLink), made, now)
 		if err != nil {
 			return err
 		}
@@ -397,11 +401,14 @@ func (h *handlers) setupPasskey(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		if err := authn.ProvedFor(ctx, tx, signinproof.Server(signinproof.PasswordLink), p.Account.ID); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `UPDATE accounts SET recovery_codes = ? WHERE id = ?`, hashed, p.Account.ID); err != nil {
 			return err
 		}
 		recovery = list
-		if _, err := authn.SyncSecondFactor(ctx, tx, p.Account.ID, now); err != nil {
+		if _, err := authn.SyncSecondFactor(ctx, tx, signinproof.Server(signinproof.PasswordLink), p.Account.ID, now); err != nil {
 			return err
 		}
 		if err := h.s.FinishSetup(ctx, tx, *p.App, ip); err != nil {

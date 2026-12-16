@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/xml"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"io"
 	"strings"
 	"time"
@@ -116,7 +117,10 @@ func GetProviderIcon(ctx context.Context, q store.Querier, id int64, enabledOnly
 }
 
 // SetProviderIcon checks and stores the image, returning its version.
-func SetProviderIcon(ctx context.Context, tx *store.Tx, id int64, data []byte, now time.Time) (string, error) {
+func SetProviderIcon(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, data []byte, now time.Time) (string, error) {
+	if err := signinproof.Require(proof); err != nil {
+		return "", err
+	}
 	if len(data) > MaxIconBytes {
 		return "", ErrIconTooLarge
 	}
@@ -126,16 +130,22 @@ func SetProviderIcon(ctx context.Context, tx *store.Tx, id int64, data []byte, n
 	}
 	sum := sha256.Sum256(data)
 	version := hex.EncodeToString(sum[:])
-	err := writeProviderIcon(ctx, tx, id, data, contentType, version, now)
+	err := writeProviderIcon(ctx, tx, proof, id, data, contentType, version, now)
 	return version, err
 }
 
 // RemoveProviderIcon clears the image. Removing it again also succeeds.
-func RemoveProviderIcon(ctx context.Context, tx *store.Tx, id int64, now time.Time) error {
-	return writeProviderIcon(ctx, tx, id, nil, "", "", now)
+func RemoveProviderIcon(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, now time.Time) error {
+	if err := signinproof.Require(proof); err != nil {
+		return err
+	}
+	return writeProviderIcon(ctx, tx, proof, id, nil, "", "", now)
 }
 
-func writeProviderIcon(ctx context.Context, tx *store.Tx, id int64, data []byte, contentType, version string, now time.Time) error {
+func writeProviderIcon(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, data []byte, contentType, version string, now time.Time) error {
+	if err := signinproof.Require(proof); err != nil {
+		return err
+	}
 	res, err := tx.Exec(ctx, `UPDATE oidc_providers
 		SET icon_data = ?, icon_content_type = ?, icon_sha256 = ?, updated_at = ? WHERE id = ?`,
 		data, contentType, version, store.TimeValue(now), id)

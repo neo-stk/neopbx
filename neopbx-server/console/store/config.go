@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"time"
 )
 
@@ -36,13 +37,33 @@ func (d *DB) DeleteConfig(ctx context.Context, key string) error {
 }
 
 // Every write of server_config goes through the functions below, in this
-// package: a test of the console fails for SQL elsewhere that writes it,
-// so it can see from the keys a function names which settings it changes
-// (console/signin_settings_routes_test.go).
+// package: a test of the console fails for SQL elsewhere that writes it.
+// Each of them passes guard first, so a sign-in setting's key is written
+// only with a proof of the sign-in settings check (decision P151d): the
+// plain functions refuse those keys, the ones ending in Proved take the
+// proof.
+
+// guard refuses a sign-in setting's key without a proof.
+func guard(p signinproof.Proof, key string) error {
+	if signinproof.GuardedKey(key) {
+		if err := signinproof.Require(p); err != nil {
+			return fmt.Errorf("save setting %s: %w", key, err)
+		}
+	}
+	return nil
+}
 
 // PutConfig saves a setting through q, the database or a transaction,
-// replacing what was saved.
+// replacing what was saved. A sign-in setting's key needs PutConfigProved.
 func PutConfig(ctx context.Context, q Querier, key, value string, now time.Time) error {
+	return PutConfigProved(ctx, q, signinproof.Proof{}, key, value, now)
+}
+
+// PutConfigProved is PutConfig with the proof a sign-in setting needs.
+func PutConfigProved(ctx context.Context, q Querier, p signinproof.Proof, key, value string, now time.Time) error {
+	if err := guard(p, key); err != nil {
+		return err
+	}
 	_, err := q.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
 		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
 		key, value, TimeValue(now))
@@ -54,6 +75,14 @@ func PutConfig(ctx context.Context, q Querier, key, value string, now time.Time)
 
 // AddConfig saves a setting only when none is saved under its key.
 func AddConfig(ctx context.Context, q Querier, key, value string, now time.Time) error {
+	return AddConfigProved(ctx, q, signinproof.Proof{}, key, value, now)
+}
+
+// AddConfigProved is AddConfig with the proof a sign-in setting needs.
+func AddConfigProved(ctx context.Context, q Querier, p signinproof.Proof, key, value string, now time.Time) error {
+	if err := guard(p, key); err != nil {
+		return err
+	}
 	_, err := q.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING`,
 		key, value, TimeValue(now))
 	if err != nil {
@@ -65,6 +94,14 @@ func AddConfig(ctx context.Context, q Querier, key, value string, now time.Time)
 // SwapConfig saves a setting only while it holds old, or while none is
 // saved, and reports whether it did.
 func SwapConfig(ctx context.Context, q Querier, key, old, value string, now time.Time) (bool, error) {
+	return SwapConfigProved(ctx, q, signinproof.Proof{}, key, old, value, now)
+}
+
+// SwapConfigProved is SwapConfig with the proof a sign-in setting needs.
+func SwapConfigProved(ctx context.Context, q Querier, p signinproof.Proof, key, old, value string, now time.Time) (bool, error) {
+	if err := guard(p, key); err != nil {
+		return false, err
+	}
 	res, err := q.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
 		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
 		WHERE server_config.value = ?`, key, value, TimeValue(now), old)
@@ -78,6 +115,14 @@ func SwapConfig(ctx context.Context, q Querier, key, old, value string, now time
 // DropConfig removes a saved setting through q. Removing one that was
 // never saved is no error.
 func DropConfig(ctx context.Context, q Querier, key string) error {
+	return DropConfigProved(ctx, q, signinproof.Proof{}, key)
+}
+
+// DropConfigProved is DropConfig with the proof a sign-in setting needs.
+func DropConfigProved(ctx context.Context, q Querier, p signinproof.Proof, key string) error {
+	if err := guard(p, key); err != nil {
+		return err
+	}
 	if _, err := q.Exec(ctx, `DELETE FROM server_config WHERE key = ?`, key); err != nil {
 		return fmt.Errorf("remove setting %s: %w", key, err)
 	}
@@ -87,6 +132,9 @@ func DropConfig(ctx context.Context, q Querier, key string) error {
 // DropConfigIf removes a saved setting while it holds value, and reports
 // whether it did.
 func DropConfigIf(ctx context.Context, q Querier, key, value string) (bool, error) {
+	if err := guard(signinproof.Proof{}, key); err != nil {
+		return false, err
+	}
 	res, err := q.Exec(ctx, `DELETE FROM server_config WHERE key = ? AND value = ?`, key, value)
 	if err != nil {
 		return false, fmt.Errorf("remove setting %s: %w", key, err)

@@ -3,6 +3,7 @@ package dbstore
 import (
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"slices"
 	"strconv"
 	"testing"
@@ -58,7 +59,7 @@ func TestHandsetsAreStoredAndADeviceIsOnOnePhoneOrHandset(t *testing.T) {
 			t.Fatalf("a refused update changed the handsets: %+v", got.Handsets)
 		}
 		n, _ := strconv.ParseInt(h3, 10, 64)
-		f.tx(func(tx *store.Tx) error { return f.calls.DeleteDevice(f.ctx, tx, n) })
+		f.tx(func(tx *store.Tx) error { return f.calls.DeleteDevice(f.ctx, tx, signinproof.ForTest(), n) })
 		got, err := f.s.Phone(f.ctx, p.ID)
 		if err != nil || len(got.Handsets) != 1 || got.Handsets[0].DeviceID != h2 {
 			t.Fatalf("after its device was deleted: %v %+v", err, got.Handsets)

@@ -16,12 +16,13 @@
 		listUserSessions,
 		setSystemRole,
 		setUserPanelAccess,
+		signInChanges,
 		type Membership,
 		type User
 	} from '#lib/api/users.ts';
 	import AppSessions from '#lib/app-sign-in/AppSessions.svelte';
 	import { signInMethod } from '#lib/identity/identity.ts';
-	import { formatDateTime } from '#lib/i18n/format.ts';
+	import { formatDateTime, formatNumber } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { roleName, systemRoleChoices } from '#lib/people/people.ts';
 	import PanelAccessEditor from '#lib/people/PanelAccessEditor.svelte';
@@ -120,9 +121,59 @@
 		}
 	}
 
+	const changeKeys = {
+		password_link: 'users.sign_in_change_password_link',
+		password_set: 'users.sign_in_change_password_set',
+		password_reset: 'users.sign_in_change_password_reset',
+		email: 'users.sign_in_change_email',
+		email_confirmed: 'users.sign_in_change_email_confirmed',
+		app_invitation: 'users.sign_in_change_app_invitation',
+		app_invitation_used: 'users.sign_in_change_app_invitation_used',
+		app_setup_finished: 'users.sign_in_change_app_setup_finished',
+		identity_linked: 'users.sign_in_change_identity_linked',
+		second_factor_removed: 'users.sign_in_change_second_factor_removed',
+		account_created: 'users.sign_in_change_account_created'
+	} as const;
+
+	/**
+	 * Before an account's first system role, the dialog names its address and
+	 * what others changed about how it signs in lately (decision P151e)
+	 */
+	async function confirmFirstRole(): Promise<boolean> {
+		const c = await signInChanges(user.id);
+		const name = user.display_name;
+		const items = c.changes.map((ch) => {
+			const who = ch.via === 'token' ? t('users.sign_in_change_by_token', { username: ch.by }) : ch.by;
+			const what = t(changeKeys[ch.what], { who });
+			return `${formatDateTime(ch.at)}: ${ch.count > 1 ? `${what} ${t('users.sign_in_change_count', { count: formatNumber(ch.count) })}` : what}`;
+		});
+		const source =
+			c.source === 'oidc'
+				? t('users.first_role_source_provider', { name, provider: c.provider })
+				: c.source === 'ldap'
+					? t('users.first_role_source_directory', { name })
+					: '';
+		return confirm({
+			title: t('users.first_role_title', { name }),
+			message: [
+				c.email
+					? t('users.first_role_address', { name, email: c.email })
+					: t('users.first_role_no_address', { name }),
+				source,
+				items.length ? t('users.first_role_changes', { name }) : t('users.first_role_no_changes', { name })
+			]
+				.filter(Boolean)
+				.join(' '),
+			items,
+			after: `${t('users.first_role_after', { name })} ${t('users.first_role_apps', { name })}`,
+			confirmLabel: t('users.first_role_confirm')
+		});
+	}
+
 	async function saveSystemRole() {
 		busy = true;
 		try {
+			if (!user.system_role && systemRole && !(await confirmFirstRole())) return;
 			await withStepUp(() => setSystemRole(user.id, systemRole));
 			systemLine = { message: t('users.system_role_saved'), tone: 'ok' };
 			onchanged();

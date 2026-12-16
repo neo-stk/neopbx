@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/mail"
 	"regexp"
 	"strings"
@@ -39,6 +41,11 @@ type Account struct {
 	// as verified. Only such an address links a provider's person
 	// (console/identity).
 	EmailConfirmed bool
+	// EmailByHolder says the holder confirmed the address through the
+	// link mailed to it, or set it up as the first owner. A password reset
+	// of an account with a system role goes only to such an address
+	// (decision P151e).
+	EmailByHolder  bool
 	FirstName      string
 	LastName       string
 	Language       string
@@ -95,7 +102,8 @@ func (a Account) DisplayName() string {
 const accountColumns = `id, username, email, first_name, last_name, language, time_zone, formats, clock, status,
 	identity_source, external_id, system_role, password_hash, password_changed_at, second_factor, totp_secret,
 	totp_pending_secret, totp_last_step, recovery_codes, accessibility, theme, last_sign_in_at, last_sign_in_ip,
-	disabled_at, created_at, updated_at, identity_provider_id, app_auth_version, email_confirmed, directory_entry_id, provider_signed_in_at`
+	disabled_at, created_at, updated_at, identity_provider_id, app_auth_version, email_confirmed, directory_entry_id, provider_signed_in_at,
+	email_confirmed_by_holder`
 
 func scanAccount(s interface{ Scan(...any) error }) (Account, error) {
 	var a Account
@@ -104,7 +112,7 @@ func scanAccount(s interface{ Scan(...any) error }) (Account, error) {
 		&a.Clock, &a.Status, &a.IdentitySource, &a.ExternalID, &a.SystemRole, &a.PasswordHash, &a.PasswordChangedAt,
 		&a.SecondFactor, &a.TOTPSecret, &a.TOTPPending, &a.TOTPLastStep, &a.RecoveryCodes, &a.Accessibility, &a.Theme,
 		&a.LastSignInAt, &a.LastSignInIP, &a.DisabledAt, &a.CreatedAt, &a.UpdatedAt, &provider, &a.AppAuthVersion, &a.EmailConfirmed,
-		&a.DirectoryEntryID, &a.ProviderSignedInAt)
+		&a.DirectoryEntryID, &a.ProviderSignedInAt, &a.EmailByHolder)
 	a.IdentityProviderID = provider.Int64
 	return a, err
 }
@@ -244,8 +252,14 @@ type NewAccount struct {
 	EmailConfirmed bool
 }
 
-// CreateAccount adds an account and returns its id.
-func CreateAccount(ctx context.Context, tx *store.Tx, n NewAccount, now time.Time) (int64, error) {
+// CreateAccount adds an account and returns its id. An account made with a
+// system role needs proof (decision P151d).
+func CreateAccount(ctx context.Context, tx *store.Tx, proof signinproof.Proof, n NewAccount, now time.Time) (int64, error) {
+	if n.SystemRole != "" {
+		if err := signinproof.Require(proof); err != nil {
+			return 0, err
+		}
+	}
 	name := NormalizeUsername(n.Username)
 	// A username shows in sign-in mails as it is: none a mail program
 	// turns into a link (P151b)
@@ -274,10 +288,16 @@ func CreateAccount(ctx context.Context, tx *store.Tx, n NewAccount, now time.Tim
 	if n.IdentityProviderID > 0 {
 		provider = n.IdentityProviderID
 	}
-	return tx.Insert(ctx, `INSERT INTO accounts (username, email, email_confirmed, first_name, last_name, language, time_zone, formats, clock,
-		system_role, password_hash, password_changed_at, identity_source, identity_provider_id, external_id, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		name, p.Email, flag(n.EmailConfirmed && p.Email != ""), strings.TrimSpace(p.FirstName), strings.TrimSpace(p.LastName), p.Language,
+	// The first owner sets their own address up; an address anyone else
+	// gives an account made with a system role counts as unconfirmed
+	// (decision P151e)
+	byHolder := p.Email != "" && proof.ByHolder()
+	confirmed := n.EmailConfirmed && p.Email != "" && (n.SystemRole == "" || byHolder)
+	return tx.Insert(ctx, `INSERT INTO accounts (username, email, email_confirmed, email_confirmed_by_holder, first_name, last_name, language,
+		time_zone, formats, clock, system_role, password_hash, password_changed_at, identity_source, identity_provider_id, external_id,
+		created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		name, p.Email, flag(confirmed), flag(byHolder), strings.TrimSpace(p.FirstName), strings.TrimSpace(p.LastName), p.Language,
 		p.TimeZone, p.Formats, p.Clock, n.SystemRole, n.PasswordHash, changed, source, provider, n.ExternalID, t, t)
 }
 
@@ -304,13 +324,30 @@ func UpdateProfile(ctx context.Context, tx *store.Tx, id int64, p Profile, now t
 // SetEmail gives the account an address and says whether it is
 // confirmed (Account.EmailConfirmed); an empty address is never
 // confirmed. A change it waited for by mail ends.
-func SetEmail(ctx context.Context, tx *store.Tx, id int64, email string, confirmed bool, now time.Time) error {
+//
+// A password reset goes to this address, so for an account with a system
+// role it needs proof (decision P151d).
+func SetEmail(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, email string, confirmed bool, now time.Time) error {
+	if err := ProvedForOwnSignIn(ctx, tx, proof, id); err != nil {
+		return err
+	}
 	email = strings.TrimSpace(email)
 	if err := (Profile{Email: email}).Check(); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE accounts SET email = ?, email_confirmed = ?, updated_at = ? WHERE id = ?`,
-		email, flag(confirmed && email != ""), store.TimeValue(now), id); err != nil {
+	// Only the holder's own confirmation through the mailed link counts as
+	// the holder's, and on an account with a system role no other
+	// confirmation counts (decision P151e)
+	byHolder := confirmed && email != "" && proof.ByHolder()
+	var role string
+	if err := tx.QueryRow(ctx, `SELECT system_role FROM accounts WHERE id = ?`, id).Scan(&role); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if role != "" && !byHolder {
+		confirmed = false
+	}
+	if _, err := tx.Exec(ctx, `UPDATE accounts SET email = ?, email_confirmed = ?, email_confirmed_by_holder = ?, updated_at = ? WHERE id = ?`,
+		email, flag(confirmed && email != ""), flag(byHolder), store.TimeValue(now), id); err != nil {
 		return err
 	}
 	_, err := tx.Exec(ctx, `DELETE FROM email_confirmations WHERE account_id = ?`, id)
@@ -341,12 +378,16 @@ func ConfirmedElsewhere(ctx context.Context, q store.Querier, id int64, email st
 // SetPassword stores a new password hash. It does not move updated_at:
 // the password is no field of the person page, whose saves updated_at
 // guards (#891).
-func SetPassword(ctx context.Context, tx *store.Tx, id int64, hash string, now time.Time) error {
+// An account with a system role needs proof (decision P151d).
+func SetPassword(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, hash string, now time.Time) error {
+	if err := ProvedForOwnSignIn(ctx, tx, proof, id); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `UPDATE accounts SET password_hash = ?, password_changed_at = ? WHERE id = ?`,
 		hash, store.TimeValue(now), id); err != nil {
 		return err
 	}
-	_, err := appsession.EndAccount(ctx, tx, id)
+	_, err := appsession.EndAccount(ctx, tx, proof, id)
 	return err
 }
 
@@ -354,4 +395,18 @@ func SetPassword(ctx context.Context, tx *store.Tx, id int64, hash string, now t
 func ProfileOf(a Account) Profile {
 	return Profile{Email: a.Email, FirstName: a.FirstName, LastName: a.LastName, Language: a.Language,
 		TimeZone: a.TimeZone, Formats: a.Formats, Clock: a.Clock}
+}
+
+// ProvedFor refuses a write about the account's sign-in, state, role or
+// panel access without proof while the account holds a system role; see
+// access.ProvedFor.
+func ProvedFor(ctx context.Context, q store.Querier, proof signinproof.Proof, id int64) error {
+	return access.ProvedFor(ctx, q, proof, id)
+}
+
+// ProvedForOwnSignIn is access.ProvedForOwnSignIn: a write of how one
+// signs in as the account, which a person's own proof covers for their own
+// account.
+func ProvedForOwnSignIn(ctx context.Context, q store.Querier, proof signinproof.Proof, id int64) error {
+	return access.ProvedForOwnSignIn(ctx, q, proof, id)
 }

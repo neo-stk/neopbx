@@ -256,6 +256,9 @@ var (
 	ErrVersionNotFound  = &Problem{http.StatusNotFound, "call_flow_version_not_found"}
 	ErrDocumentTooLarge = &Problem{http.StatusRequestEntityTooLarge, "call_flow_document_too_large"}
 	ErrNotPublishable   = &Problem{http.StatusUnprocessableEntity, "call_flow_has_problems"}
+	// ErrDraftChanged: someone saved the draft after the person loaded
+	// it, so their save or publish would overwrite it (#1019).
+	ErrDraftChanged     = &Problem{http.StatusConflict, "call_flow_draft_changed"}
 	ErrSecretInvalid    = &Problem{http.StatusBadRequest, "call_flow_secret_invalid"}
 	ErrSecretNotFound   = &Problem{http.StatusNotFound, "call_flow_secret_not_found"}
 	ErrTooManySecrets   = &Problem{http.StatusBadRequest, "call_flow_too_many_secrets"}

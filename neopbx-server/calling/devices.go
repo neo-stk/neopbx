@@ -2,7 +2,10 @@ package calling
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"slices"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
@@ -191,8 +194,20 @@ func (s *Store) RevealPassword(d Device) (string, error) {
 	return s.sealer.Open(d.sealed)
 }
 
-// DeleteDevice removes a device.
-func (s *Store) DeleteDevice(ctx context.Context, tx *store.Tx, id int64) error {
+// DeleteDevice removes a device. A device of the phone app ends the app's
+// sign-in with it, which for an account with a system role needs proof
+// (decision P151d).
+func (s *Store) DeleteDevice(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64) error {
+	var account int64
+	err := tx.QueryRow(ctx, `SELECT a.account_id FROM devices d JOIN app_sessions a ON a.id = d.app_session_id WHERE d.id = ?`, id).Scan(&account)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if err == nil {
+		if err := access.ProvedForOwnSignIn(ctx, tx, proof, account); err != nil {
+			return err
+		}
+	}
 	ended, err := tx.Exec(ctx, `DELETE FROM app_sessions WHERE id = (SELECT app_session_id FROM devices WHERE id = ?)`, id)
 	if err != nil {
 		return err

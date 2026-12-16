@@ -160,7 +160,7 @@
       "disabled_at": null,
       "display_name": "Carlotta Weiss",
       "email": "carla.weiss@fernhill.example",
-      "email_confirmed": true,
+      "email_confirmed": false,
       "first_name": "Carlotta",
       "formats": "",
       "has_password": false,

@@ -16,6 +16,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
@@ -437,6 +438,11 @@ func afterRestore(ctx context.Context, cfg *config.Config, db *store.DB) *backup
 	}
 	if res == nil {
 		return nil
+	}
+	// The restore's own kind: every sign-in of the restored database ends
+	if err := signinproof.Require(signinproof.Server(signinproof.Restore)); err != nil {
+		log.Printf("ERROR: end the sessions after the restore: %v", err)
+		return res
 	}
 	now := store.TimeValue(time.Now())
 	for _, stmt := range []struct {

@@ -3,6 +3,7 @@ package me
 import (
 	"encoding/json"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"net/http"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
@@ -133,12 +134,16 @@ func (h *handlers) addPasskey(w http.ResponseWriter, r *http.Request) {
 	var out passkeyAdded
 	out.RecoveryCodes = []string{}
 	sender := securitymail.New(h.d)
+	proof, ok := signinsettings.OwnChange(w, r, h.a, false)
+	if !ok {
+		return
+	}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		a, _, err := authn.GetAccount(ctx, tx, p.Account.ID)
 		if err != nil {
 			return err
 		}
-		added, err := passkeys.Add(ctx, tx, made, now)
+		added, err := passkeys.Add(ctx, tx, proof, made, now)
 		if err != nil {
 			return err
 		}
@@ -152,12 +157,15 @@ func (h *handlers) addPasskey(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return err
 			}
+			if err := authn.ProvedForOwnSignIn(ctx, tx, proof, a.ID); err != nil {
+				return err
+			}
 			if _, err := tx.Exec(ctx, `UPDATE accounts SET recovery_codes = ? WHERE id = ?`, hashed, a.ID); err != nil {
 				return err
 			}
 			out.RecoveryCodes = list
 		}
-		if _, err := authn.SyncSecondFactor(ctx, tx, a.ID, now); err != nil {
+		if _, err := authn.SyncSecondFactor(ctx, tx, proof, a.ID, now); err != nil {
 			return err
 		}
 		if _, err := sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindFactorAdded, Account: a, Method: securitymail.MethodPasskey,
@@ -234,16 +242,20 @@ func (h *handlers) removePasskey(w http.ResponseWriter, r *http.Request) {
 	}
 	now := h.a.Now()
 	sender := securitymail.New(h.d)
+	proof, ok := signinsettings.OwnChange(w, r, h.a, false)
+	if !ok {
+		return
+	}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		a, _, err := authn.GetAccount(ctx, tx, p.Account.ID)
 		if err != nil {
 			return err
 		}
-		gone, err := passkeys.Remove(ctx, tx, a.ID, id)
+		gone, err := passkeys.Remove(ctx, tx, proof, a.ID, id)
 		if err != nil {
 			return err
 		}
-		still, err := authn.SyncSecondFactor(ctx, tx, a.ID, now)
+		still, err := authn.SyncSecondFactor(ctx, tx, proof, a.ID, now)
 		if err != nil {
 			return err
 		}

@@ -2,6 +2,7 @@ package signin
 
 import (
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/http"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
@@ -91,10 +92,10 @@ func (h *handlers) useInvitation(w http.ResponseWriter, r *http.Request) {
 		if _, a, err = invitations.Take(ctx, tx, in.Secret, invitations.Use{Via: invitations.ViaBrowser, IP: ip}, now); err != nil {
 			return err
 		}
-		if err := authn.SetPassword(ctx, tx, a.ID, hash, now); err != nil {
+		if err := authn.SetPassword(ctx, tx, signinproof.Server(signinproof.PasswordLink), a.ID, hash, now); err != nil {
 			return err
 		}
-		if err := lifecycle.EndAccess(ctx, tx, a.ID); err != nil {
+		if err := lifecycle.EndAccess(ctx, tx, signinproof.Server(signinproof.PasswordLink), a.ID); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM password_links WHERE account_id = ? AND used_at IS NULL`, a.ID); err != nil {

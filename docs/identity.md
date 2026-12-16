@@ -471,22 +471,79 @@ phone and desktop apps' sign-in settings (`PATCH /api/settings/apps`: return add
 bundle ID, package name, fingerprints), and the backup target of a standby server with automatic
 take-over ([failover.md](failover.md)).
 
-Who holds a system role follows the same rules, because a system role carries the right to change
-server settings, integrations and roles (decision P151c): giving or taking one
-(`PUT /api/users/{id}/system-role`), changing what one holds (`PUT /api/roles/{key}/permissions` of
-`system_admin` or a custom role based on it), and disabling, enabling or deleting an account that
-has one. So does how one signs in as an account with a system role, the token's own owner's
-included (decision P151d): a password link for it (`POST /api/users/{id}/password-link`) and a
-change of its mail address or of whether that address is confirmed (`PATCH /api/users/{id}`),
-since a password reset goes to that address. Panel access caps what a system role holds, so its
-changes follow the rules too: of a system role, of an account with one
-(`PUT /api/users/{id}/panel-access`), and of a department role that such an account also holds
-(`PUT /api/roles/{key}/panel-access`), since the highest level of an account's roles counts. A
-browser session needs a step-up for these; a token needs the setting on. A token never changes its
-own owner's account: the account routes manage no account of one's own, and the own-account routes
-(`/api/me`) take browser sessions only. Department roles, and accounts without a system role, are
-not affected. A new role has no holders, and a role with holders cannot be deleted, so creating and
-deleting roles stay as they are.
+An account that holds a system role is itself one of these settings, because a system role carries
+the right to change server settings, integrations and roles (decisions P151c, P151d). Department
+roles never grant those rights, and panel access only lowers what a role grants, so these are the
+accounts with a system role (`owner`, `system_admin`, or a custom role based on it). Everything about
+such an account follows the rules:
+
+- how one signs in as it: its password and password links, its mail address and whether that address
+  is confirmed (a password reset goes there), its second factor and recovery codes, its passkeys, its
+  sign-in method (a provider's or the directory's entry it is linked to, and releasing that entry),
+  and app invitations for it;
+- its sign-ins: ending its browser sessions, its app sign-ins, or the phone app's device behind one;
+- its state and role: disabling, enabling or deleting it, giving or taking a system role, and its
+  memberships in departments, since the highest panel level of an account's roles counts;
+- its panel access, and what a system role grants: a system role's permissions and panel access, and
+  the panel access of a department role that such an account also holds.
+
+A browser session needs a step-up for these; a token needs the setting on, and the owners are told
+before the change. A person changes the sign-in of their own account (password, address, second
+factor, passkeys) only in a browser session, and ends their own sign-ins and devices in a browser
+session or the phone app, never with an API token and never while viewing the console as another
+account, after a step-up, or with their current password where the page asks for it. That proof of
+their own covers their own account's sign-in and nothing else: never a role, a membership, panel
+access, the account's state, a new account or a setting (decision P151e). Signing out always works.
+Accounts without a system role, department roles held by none, and creating a role, which has no
+holders yet, are not affected.
+
+When an account without a system role gets one, through the console, a new account made with one,
+or a directory's or provider's group mapping, what others set up to sign in as it ends in the same
+transaction (decisions P151e, P151f): its browser and app sign-ins, its open password links, app
+invitations and address changes waiting for their link end, and its address counts as confirmed
+only when its holder confirmed it through the mailed link (or set it up as the first owner). A
+sign-in that brings the role through a mapping keeps the session it opens. The person's phone app
+stops ringing until they sign in to it again; a call that is up stays up. A password reset of an
+account with a system role goes only to an address its holder confirmed that way; the holder
+confirms it again from their own signed-in session, and nobody else may mark it confirmed (409
+`email_confirmed_by_holder_only`). The password, the second factor, passkeys and a provider's link
+carry over. Before the role is given, the console names the account's address, where it signs in
+when that is a provider or the directory, and everything another party did to how it signs in since
+it was made: the account made with a password its maker chose, a password link made, a password set
+through a link or on the server, the address set or confirmed by someone else, an app invitation
+made, used and its set-up finished, a sign-in provider linked, the second factor removed, and by
+whom. Each kind of change by one party is one line with how often and the last time, so a run of
+one kind never hides another. The other owners' notice names the same. When a group mapping gives the
+role, the owners get that notice too, naming the mapping as the cause, and the event log names the
+sync as the one that changed the roles. A token with user rights may take over an ordinary account
+by design; giving such an account a system role is the owner's decision, and this is what they see
+before it.
+
+The server's own writes follow fixed rules, each named in one place
+(`console/signinproof/server.go`) and allowed only in the packages listed there: the first setup
+makes the first owner; a person's own sign-in brings their password hash up to date and uses up a
+recovery code; whoever holds a password link, a reset mail sent to the account's own address or an
+app invitation sets the password once; a confirmation mail confirms the address it went to; the
+directory decides about the accounts it holds as its settings say; a provider's sign-in links an
+account as its settings say, never one with a system role; and `neopbx-server` commands on the
+server itself act as root does.
+
+The stores enforce this, not only the routes. Every function that writes one of these settings, a
+provider, the directory, a standby's backup target, a role's permissions, panel access, or any of
+the above about an account with a system role, takes a proof that only the one check of
+`signinsettings` can make (a value whose zero refuses), or one of the server's own kinds. Whatever
+route, command, import or job calls these functions, they do not write without such a proof. A
+restore does not go through them: it puts a whole backup's database back, each row written under
+the check of its own time (kind `restore`), and only a signed-in person with `backup.restore` after
+the step-up, or `neopbx-server restore` on the server, starts one; every sign-in ends after it. A
+standby's take-over is a restore. Whether an account holds a system role is read under a lock on its
+row in the write's own transaction, so a role given meanwhile is the role the write sees. A write
+refused for want of a proof answers as a refusal with its sentence (403 `step_up_required`,
+`token_sign_in_settings_off` or `not_while_impersonating`), never as a server error. A test of the
+server's code finds every function whose SQL writes these tables or the accounts' columns of
+signing in, state and role, and fails for one that calls no check of a proof (it does not follow
+whether the check's answer is used, or for which account); the few that write state only (a
+passkey's use count, an expired session, an invitation used up) are listed with their reason.
 
 The owners are told of a token's change of the mail server or of a system role before it takes
 effect, through the mail server as it is: the first decides where mail goes, the second who the
@@ -501,10 +558,11 @@ many owners there were and how many were told.
 The console address (`public_url`) and the setting for tokens itself change only in a browser
 session after a step-up, never by a token.
 
-Every route that writes or tests one of these settings says so where it is registered
+Every route that writes or tests one of these settings also says so where it is registered
 (`signinsettings.Changes`, `ChangesPart`, `Tests`, or `SessionOnly` for the console address and the
 setting for tokens), and one piece of code applies the setting for tokens, the step-up and the
-notice to all of them (decisions P151b, P151c). A test of the server's code fails for a route that
+notice to all of them (decisions P151b, P151c). This is the second net next to the stores: a test
+of the server's code fails for a route that
 reaches the stores of these settings or of the system roles, panel access included, without saying
 so, for a route it finds
 in the code but the test server does not run (`GET /metrics`, which needs a metrics token, is named

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -179,7 +180,7 @@ func (h *handlers) updateSettings(w http.ResponseWriter, r *http.Request) {
 	raw, err := json.Marshal(s)
 	if err == nil {
 		err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-			if err := store.PutConfig(ctx, tx, settingsKey, string(raw), h.a.Now()); err != nil {
+			if err := store.PutConfigProved(ctx, tx, signinsettings.ProofOf(r), settingsKey, string(raw), h.a.Now()); err != nil {
 				return err
 			}
 			return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "app_settings.updated", TargetType: "settings"})

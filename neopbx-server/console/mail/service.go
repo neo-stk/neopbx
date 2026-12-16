@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/linktext"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/mail"
 	"time"
 	"unicode/utf8"
@@ -82,8 +83,8 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 }
 
 // Save stores checked settings.
-func (s *Service) Save(ctx context.Context, q store.Querier, set Settings) error {
-	return Store(ctx, q, s.sealer, set, s.now())
+func (s *Service) Save(ctx context.Context, q store.Querier, p signinproof.Proof, set Settings) error {
+	return Store(ctx, q, p, s.sealer, set, s.now())
 }
 
 // Ready reports whether mails can go out now. With q set it reads in that

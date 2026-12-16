@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"io"
 	"io/fs"
 	"os"
@@ -263,14 +264,14 @@ func (s *seeder) create(ctx context.Context, tx *store.Tx, p person, hash string
 	if !ok {
 		return 0, fmt.Errorf("%s: no department %q", p.username, p.department)
 	}
-	id, err := authn.CreateAccount(ctx, tx, authn.NewAccount{
+	id, err := authn.CreateAccount(ctx, tx, signinproof.Server(signinproof.DevSeed), authn.NewAccount{
 		Username: p.username, SystemRole: p.systemRole, PasswordHash: hash, EmailConfirmed: true,
 		Profile: authn.Profile{Email: p.email(), FirstName: p.first, LastName: p.last},
 	}, s.now)
 	if err != nil {
 		return 0, fmt.Errorf("%s: %w", p.username, err)
 	}
-	if err := access.SetMembership(ctx, tx, id, dept, p.role); err != nil {
+	if err := access.SetMembership(ctx, tx, signinproof.Server(signinproof.DevSeed), id, dept, p.role); err != nil {
 		return 0, err
 	}
 	return id, nil
@@ -308,6 +309,9 @@ func seedSecondFactor(ctx context.Context, s *seeder, tx *store.Tx) (string, err
 	}
 	hashed, err := auth.HashRecoveryCodes(codes)
 	if err != nil {
+		return "", err
+	}
+	if err := signinproof.Require(signinproof.Server(signinproof.DevSeed)); err != nil {
 		return "", err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE accounts SET second_factor = ?, totp_secret = ?, recovery_codes = ? WHERE id = ?`,
@@ -351,6 +355,9 @@ func seedColleagues(ctx context.Context, s *seeder, tx *store.Tx) (string, error
 	if err != nil {
 		return "", err
 	}
+	if err := signinproof.Require(signinproof.Server(signinproof.DevSeed)); err != nil {
+		return "", err
+	}
 	if _, err := tx.Exec(ctx, `UPDATE accounts SET status = ?, disabled_at = ? WHERE id = ?`,
 		access.StatusDisabled, store.TimeValue(s.now), id); err != nil {
 		return "", err
@@ -378,7 +385,7 @@ func seedPasswordLinks(ctx context.Context, s *seeder, tx *store.Tx) (string, er
 		return "", fmt.Errorf("no account %s", accounts[0].username)
 	}
 	// Made by the owner a day longer ago than a link lives
-	token, _, err := passwordlinks.Create(ctx, tx, a.ID, owner.ID, passwordlinks.MadeWithEdit, s.now.Add(-passwordlinks.Lifetime-24*time.Hour))
+	token, _, err := passwordlinks.Create(ctx, tx, signinproof.Server(signinproof.DevSeed), a.ID, owner.ID, passwordlinks.MadeWithEdit, s.now.Add(-passwordlinks.Lifetime-24*time.Hour))
 	if err != nil {
 		return "", err
 	}
@@ -454,7 +461,7 @@ func seedMail(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := mail.Store(ctx, tx, s.sealer, set, s.now); err != nil {
+	if err := mail.Store(ctx, tx, signinproof.Server(signinproof.DevSeed), s.sealer, set, s.now); err != nil {
 		return "", err
 	}
 	// The outbox the mail settings page lists: mails sent before the start

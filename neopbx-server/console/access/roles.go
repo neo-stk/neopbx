@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"sort"
 	"strconv"
 	"strings"
@@ -173,7 +174,13 @@ func CreateCustomRole(ctx context.Context, tx *store.Tx, key, name, description,
 		key, name, strings.TrimSpace(description), base, now, now); err != nil {
 		return err
 	}
-	return writePermissions(ctx, tx, info, perms)
+	// A new role nobody holds yet: giving it is what needs proof
+	for _, r := range permissionRows(info, perms) {
+		if _, err := tx.Exec(ctx, `INSERT INTO role_permissions (role, permission, granted) VALUES (?, ?, ?)`, key, r.name, boolInt(r.granted)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // UpdateCustomRole changes a custom role's name and description.
@@ -218,20 +225,46 @@ func DeleteCustomRole(ctx context.Context, tx *store.Tx, key string) error {
 // SetRolePermissions makes perms the role's permissions: for a built-in
 // role as overrides against its defaults, for a custom role as its rows.
 // The owner's are fixed.
-func SetRolePermissions(ctx context.Context, tx *store.Tx, info RoleInfo, perms []string) error {
+//
+// What a system role grants is a sign-in setting: its change needs proof
+// (decision P151d).
+func SetRolePermissions(ctx context.Context, tx *store.Tx, proof signinproof.Proof, info RoleInfo, perms []string) error {
+	if err := ProvedForSystemRole(ctx, tx, proof, info.Key); err != nil {
+		return err
+	}
 	if info.Base.Fixed && !info.Custom {
 		return ErrFixedRole
 	}
 	if err := checkPermissions(info, perms); err != nil {
 		return err
 	}
-	return writePermissions(ctx, tx, info, perms)
+	return writePermissions(ctx, tx, proof, info, perms)
 }
 
-func writePermissions(ctx context.Context, tx *store.Tx, info RoleInfo, perms []string) error {
+func writePermissions(ctx context.Context, tx *store.Tx, proof signinproof.Proof, info RoleInfo, perms []string) error {
+	if err := ProvedForSystemRole(ctx, tx, proof, info.Key); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `DELETE FROM role_permissions WHERE role = ?`, info.Key); err != nil {
 		return err
 	}
+	for _, r := range permissionRows(info, perms) {
+		if _, err := tx.Exec(ctx, `INSERT INTO role_permissions (role, permission, granted) VALUES (?, ?, ?)`, info.Key, r.name, boolInt(r.granted)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type permissionRow struct {
+	name    string
+	granted bool
+}
+
+// permissionRows are the role_permissions rows of a role that grants perms:
+// for a custom role every permission, for a built-in role the overrides of
+// its defaults, sorted by name.
+func permissionRows(info RoleInfo, perms []string) []permissionRow {
 	want := auth.NewSet(perms...)
 	rows := map[string]bool{}
 	if info.Custom {
@@ -251,17 +284,12 @@ func writePermissions(ctx context.Context, tx *store.Tx, info RoleInfo, perms []
 			}
 		}
 	}
-	names := make([]string, 0, len(rows))
-	for p := range rows {
-		names = append(names, p)
+	out := make([]permissionRow, 0, len(rows))
+	for p, g := range rows {
+		out = append(out, permissionRow{p, g})
 	}
-	sort.Strings(names)
-	for _, p := range names {
-		if _, err := tx.Exec(ctx, `INSERT INTO role_permissions (role, permission, granted) VALUES (?, ?, ?)`, info.Key, p, boolInt(rows[p])); err != nil {
-			return err
-		}
-	}
-	return nil
+	sort.Slice(out, func(a, b int) bool { return out[a].name < out[b].name })
+	return out
 }
 
 // RoleSubject and AccountSubject are the panel_access subjects of a role
@@ -274,10 +302,28 @@ func AccountSubject(id int64) string { return "account:" + strconv.FormatInt(id,
 // HeldWithSystemRole reports whether an account with a system role holds
 // the role in one of its departments too.
 func HeldWithSystemRole(ctx context.Context, q store.Querier, key string) (bool, error) {
-	var n int
-	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM memberships m JOIN accounts a ON a.id = m.account_id
-		WHERE m.role = ? AND a.system_role <> ''`, key).Scan(&n)
-	return n > 0, err
+	// In a transaction the role is locked, so no account with a system role
+	// takes it, and none that holds it gets a system role, before the write
+	// commits (LockRole, decisions P151e, P151f)
+	if tx, ok := q.(*store.Tx); ok {
+		if err := LockRole(ctx, tx, key); err != nil {
+			return false, err
+		}
+	}
+	rows, err := q.Query(ctx, `SELECT a.system_role FROM memberships m JOIN accounts a ON a.id = m.account_id WHERE m.role = ?`, key)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	held := false
+	for rows.Next() {
+		var role string
+		if err := rows.Scan(&role); err != nil {
+			return false, err
+		}
+		held = held || role != ""
+	}
+	return held, rows.Err()
 }
 
 // PanelRows reads the panel access rows of a subject.
@@ -299,8 +345,21 @@ func PanelRows(ctx context.Context, q store.Querier, subject string) (map[string
 }
 
 // SetPanelRows replaces the panel access rows of a subject. A section not
-// in levels is not capped.
-func SetPanelRows(ctx context.Context, tx *store.Tx, subject string, levels map[string]string) error {
+// in levels is not capped. Panel access caps what a system role grants:
+// that of a system role, of a role an account with a system role holds,
+// or of such an account needs proof (decision P151d).
+func SetPanelRows(ctx context.Context, tx *store.Tx, proof signinproof.Proof, subject string, levels map[string]string) error {
+	if key, ok := strings.CutPrefix(subject, "role:"); ok {
+		if err := ProvedForRole(ctx, tx, proof, key); err != nil {
+			return err
+		}
+	} else if rest, ok := strings.CutPrefix(subject, "account:"); !ok {
+		return fmt.Errorf("panel access: the subject %q is neither a role nor an account", subject)
+	} else if id, err := strconv.ParseInt(rest, 10, 64); err != nil {
+		return fmt.Errorf("panel access: the subject %q names no account", subject)
+	} else if err := ProvedFor(ctx, tx, proof, id); err != nil {
+		return err
+	}
 	for s, l := range levels {
 		if !ValidSection(s) {
 			return fmt.Errorf("%w: %s", ErrUnknownSection, s)
@@ -319,6 +378,21 @@ func SetPanelRows(ctx context.Context, tx *store.Tx, subject string, levels map[
 	sort.Strings(keys)
 	for _, s := range keys {
 		if _, err := tx.Exec(ctx, `INSERT INTO panel_access (subject, section, level) VALUES (?, ?, ?)`, subject, s, levels[s]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// LockRole locks a role for the rest of the transaction: the writers of who
+// holds it (a membership, a system role for an account that holds it) and
+// of what it grants take it, so whether an account with a system role
+// holds the role cannot change under one of them (decision P151f). On
+// PostgreSQL it is an advisory lock on the role's key, since built-in
+// roles have no row; SQLite runs one writer at a time.
+func LockRole(ctx context.Context, tx *store.Tx, key string) error {
+	if stmt := tx.Pick("", `SELECT pg_advisory_xact_lock(hashtext(?))`); stmt != "" {
+		if _, err := tx.Exec(ctx, stmt, "neopbx.role:"+key); err != nil {
 			return err
 		}
 	}

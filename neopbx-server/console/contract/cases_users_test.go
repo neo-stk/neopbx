@@ -49,6 +49,9 @@ func init() {
 		},
 		contract.Case{Name: "disable", Method: "POST", Path: "/api/users/{user}/disable"},
 		contract.Case{Name: "enable", Method: "POST", Path: "/api/users/{user}/enable"},
+		// What others changed about how the account signs in, shown before
+		// it gets its first system role
+		contract.Case{Name: "sign-in-changes", Method: "GET", Path: "/api/users/{user}/sign-in-changes"},
 		contract.Case{
 			Name: "system-role", Method: "PUT", Path: "/api/users/{user}/system-role",
 			Body: map[string]any{"role": "system_admin"},

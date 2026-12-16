@@ -73,7 +73,7 @@ func TestSignInMailTextsFromATokenNeedTheServerSetting(t *testing.T) {
 		s, relay := mailServer(t, db)
 		owner := s.setup()
 		configureMail(t, owner, relay)
-		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1 WHERE username = 'olivia'`); err != nil {
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1, email_confirmed_by_holder = 1 WHERE username = 'olivia'`); err != nil {
 			t.Fatal(err)
 		}
 		script := s.client("192.0.2.141")
@@ -266,7 +266,7 @@ func TestNoTextATokenOrAccountWritesCarriesALinkIntoAMail(t *testing.T) {
 		owner := s.setup()
 		configureMail(t, owner, relay)
 		owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.fernhill-it.example"}).want(t, 200, "console address")
-		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1 WHERE username = 'olivia'`); err != nil {
+		if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1, email_confirmed_by_holder = 1 WHERE username = 'olivia'`); err != nil {
 			t.Fatal(err)
 		}
 		script := s.client("192.0.2.146")

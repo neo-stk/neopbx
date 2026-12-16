@@ -217,6 +217,31 @@ describe('edits', () => {
 		expect(targetOf(doc, 'wait_2', 'next')).toBe('ask');
 	});
 
+	test('a pasted step with several open ways keeps what came after on its first (#1058)', () => {
+		const one = {
+			...copySteps(order, cat, 'shop')!,
+			nodes: [order.nodes.find((n) => n.id === 'shop')!],
+			edges: []
+		};
+		const before = targetOf(order, 'start', 'next');
+		const { doc, id } = pasteSteps(order, cat, { from: 'start', port: 'next' }, one);
+		expect(targetOf(doc, 'start', 'next')).toBe(id);
+		expect(doc.edges.filter((e) => e.from === id && e.to === before)).toHaveLength(1);
+	});
+
+	test('spoken text brings a variable along only in a {{template}} (#1058)', () => {
+		const say = (text: string): FlowDocument => ({
+			...order,
+			nodes: order.nodes.map((n) => (n.id === 'goodbye' ? { ...n, config: { prompts: [{ text }] } } : n))
+		});
+		expect(copySteps(say('Your order is on its way'), cat, 'goodbye')!.variables.map((x) => x.name)).toEqual(
+			[]
+		);
+		expect(
+			copySteps(say('Order {{order}} is on its way'), cat, 'goodbye')!.variables.map((x) => x.name)
+		).toEqual(['order']);
+	});
+
 	test('the order line: a cut pasted back is the same flow, a move keeps its ways, a delete names what it leaves open', () => {
 		const normal = (d: FlowDocument) => ({
 			...d,
@@ -238,9 +263,11 @@ describe('edits', () => {
 		expect(targetOf(moved, 'ask', 'timeout')).toBe('shop');
 		expect(targetOf(moved, 'shop', 'error')).toBe('agent');
 		expect(targetOf(moved, 'shipped', 'else')).toBe('agent');
-		// Into another flow the ways to its own steps do not come along
+		// Into another flow the ways to its own steps do not come along; what
+		// came after the place follows the request's first open way (#1058)
 		const other = pasteSteps(cut, cat, { from: 'ask', port: 'timeout' }, frag, '2').doc;
-		expect(targetOf(other, 'shop', 'error')).toBe('');
+		expect(targetOf(other, 'shop', 'error')).toBe('goodbye');
+		expect(targetOf(other, 'shipped', 'else')).toBe('');
 		// Deleting the agent leaves open the ways of the request and the condition, not only the row's
 		const agentVia = wayInto(storyRows(order, cat), 'agent');
 		expect(waysLeftOpen(order, cat, 'agent', false, agentVia)).toEqual([

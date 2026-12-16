@@ -2,6 +2,7 @@ package users
 
 import (
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"net/http"
 	"net/url"
 
@@ -26,7 +27,10 @@ const InvitePath = "/invite"
 
 func (h *handlers) registerInvitations(d *kit.Deps, a *authn.Service) {
 	d.Router.Get("/api/users/{id}/app-invitations", h.listInvitations, d.RequirePermission("account.view"))
-	d.Router.Post("/api/users/{id}/app-invitations", h.createInvitation, d.RequirePermission("account.edit"), a.StepUpForSessions)
+	// An app invitation for an account with a system role is a sign-in
+	// setting (P151d): the handler calls signinsettings.ChangeRoles
+	d.Router.Post("/api/users/{id}/app-invitations", h.createInvitation, d.RequirePermission("account.edit"), a.StepUpForSessions,
+		signinsettings.ChangesPart(d, a, signinsettings.AreaRoles))
 	d.Router.Delete("/api/users/{id}/app-invitations/{invitation_id}", h.withdrawInvitation, d.RequirePermission("account.edit"))
 }
 
@@ -121,8 +125,11 @@ func (h *handlers) createInvitation(w http.ResponseWriter, r *http.Request) {
 	var out invitationAnswer
 	sender := securitymail.New(h.d)
 	now := h.a.Now()
+	if a.SystemRole != "" && !signinsettings.ChangeRoles(w, r) {
+		return
+	}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		secret, inv, err := invitations.Create(ctx, tx, invitations.New{Account: a, By: actor, Hours: hours}, now)
+		secret, inv, err := invitations.Create(ctx, tx, signinsettings.ProofOf(r), invitations.New{Account: a, By: actor, Hours: hours}, now)
 		if err != nil {
 			return err
 		}

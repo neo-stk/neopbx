@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"io"
 	stdmail "net/mail"
 	"os"
@@ -72,7 +73,7 @@ func TestMailSettingsKeepThePasswordSealed(t *testing.T) {
 		sl := sealer(t)
 		in := mail.Settings{Host: "smtp.fernhill-it.example", Port: 587, Security: mail.SecurityStartTLS, Username: "pbx",
 			Password: "very secret words", FromAddress: "pbx@fernhill-it.example", Off: []string{mail.NoticeTokenCreated}}
-		if err := mail.Store(ctx, db, sl, in, time.Now()); err != nil {
+		if err := mail.Store(ctx, db, signinproof.ForTest(), sl, in, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 		raw, _, err := db.GetConfig(ctx, mail.SettingsKey)
@@ -248,7 +249,7 @@ func TestMailQueueRetriesAndSurvivesARestart(t *testing.T) {
 		sl := sealer(t)
 		now := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
 		clock := func() time.Time { return now }
-		if err := mail.Store(ctx, db, sl, mail.Settings{Host: "smtp.fernhill-it.example", Port: 587, Security: mail.SecurityStartTLS,
+		if err := mail.Store(ctx, db, signinproof.ForTest(), sl, mail.Settings{Host: "smtp.fernhill-it.example", Port: 587, Security: mail.SecurityStartTLS,
 			FromAddress: "pbx@fernhill-it.example"}, now); err != nil {
 			t.Fatal(err)
 		}
@@ -296,7 +297,7 @@ func TestMailQueueGivesUpAfterMaxAttempts(t *testing.T) {
 	ctx := context.Background()
 	sl := sealer(t)
 	now := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
-	_ = mail.Store(ctx, db, sl, mail.Settings{Host: "smtp.fernhill-it.example", Port: 587, Security: mail.SecurityStartTLS, FromAddress: "pbx@fernhill-it.example"}, now)
+	_ = mail.Store(ctx, db, signinproof.ForTest(), sl, mail.Settings{Host: "smtp.fernhill-it.example", Port: 587, Security: mail.SecurityStartTLS, FromAddress: "pbx@fernhill-it.example"}, now)
 	tr := &flaky{fail: 1000}
 	svc := mail.New(mail.Options{Store: db, Sealer: sl, Transport: tr, Now: func() time.Time { return now }})
 	_ = svc.Enqueue(ctx, db, mail.Mail{Kind: "test", To: "lea@fernhill-it.example", Subject: "s", Text: "t"})
@@ -315,7 +316,7 @@ func TestMailSinkWritesEveryMailAsAFile(t *testing.T) {
 	ctx := context.Background()
 	sl := sealer(t)
 	dir := t.TempDir()
-	_ = mail.Store(ctx, db, sl, mail.Settings{Host: "smtp.fernhill-it.example", Port: 587, Security: mail.SecurityStartTLS, FromAddress: "pbx@fernhill-it.example"}, time.Now())
+	_ = mail.Store(ctx, db, signinproof.ForTest(), sl, mail.Settings{Host: "smtp.fernhill-it.example", Port: 587, Security: mail.SecurityStartTLS, FromAddress: "pbx@fernhill-it.example"}, time.Now())
 	svc := mail.New(mail.Options{Store: db, Sealer: sl, Transport: &mail.Sink{Dir: dir}})
 	if !svc.SinkMode() {
 		t.Fatal("not in sink mode")
@@ -390,7 +391,7 @@ func TestMailSettingsRememberThatARelayWasSaved(t *testing.T) {
 			t.Fatalf("a new server: %+v %v", out, err)
 		}
 		relay := mail.Settings{Host: "smtp.fernhill-it.example", Port: 587, Security: mail.SecurityStartTLS, FromAddress: "pbx@fernhill-it.example"}
-		if err := mail.Store(ctx, db, sl, relay, time.Now()); err != nil {
+		if err := mail.Store(ctx, db, signinproof.ForTest(), sl, relay, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 		saved, err := mail.Load(ctx, db, sl)
@@ -401,7 +402,7 @@ func TestMailSettingsRememberThatARelayWasSaved(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := mail.Store(ctx, db, sl, off, time.Now()); err != nil {
+		if err := mail.Store(ctx, db, signinproof.ForTest(), sl, off, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 		if out, err := mail.Load(ctx, db, sl); err != nil || !out.RelaySaved || out.Host != "" {
@@ -412,6 +413,44 @@ func TestMailSettingsRememberThatARelayWasSaved(t *testing.T) {
 		}
 		if out, err := mail.Load(ctx, db, sl); err != nil || !out.RelaySaved {
 			t.Errorf("settings stored before the mark: %+v %v", out, err)
+		}
+	})
+}
+
+// The relay (host, port, connection type, user, password) is a sign-in
+// setting: the store takes its change only with a proof of the check. The
+// sender and the notices share the row and change without one (decision
+// P151d).
+func TestTheMailStoreTakesARelayChangeOnlyWithAProof(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		migrated(t, db)
+		ctx := context.Background()
+		sl := sealer(t)
+		set := mail.Settings{Host: "smtp.fernhill-it.example", Port: 587, Security: mail.SecurityStartTLS, Username: "pbx",
+			Password: "very secret words", FromAddress: "pbx@fernhill-it.example"}
+		if err := mail.Store(ctx, db, signinproof.ForTest(), sl, set, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		sender := set
+		sender.FromAddress, sender.Off = "office@fernhill-it.example", []string{mail.NoticeTokenCreated}
+		if err := mail.Store(ctx, db, signinproof.Proof{}, sl, sender, time.Now()); err != nil {
+			t.Errorf("a change of the sender and notices without a proof: %v", err)
+		}
+		for name, change := range map[string]func(*mail.Settings){
+			"host":     func(s *mail.Settings) { s.Host = "relay.elsewhere.example" },
+			"port":     func(s *mail.Settings) { s.Port = 465 },
+			"security": func(s *mail.Settings) { s.Security = mail.SecurityTLS },
+			"user":     func(s *mail.Settings) { s.Username = "other" },
+			"password": func(s *mail.Settings) { s.Password = "another secret" },
+		} {
+			next := sender
+			change(&next)
+			if err := mail.Store(ctx, db, signinproof.Proof{}, sl, next, time.Now()); !errors.Is(err, signinproof.ErrNoProof) {
+				t.Errorf("a new %s without a proof: %v", name, err)
+			}
+		}
+		if out, err := mail.Load(ctx, db, sl); err != nil || out.Host != set.Host || out.FromAddress != sender.FromAddress {
+			t.Errorf("read back %+v %v", out, err)
 		}
 	})
 }

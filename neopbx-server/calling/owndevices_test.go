@@ -3,6 +3,7 @@ package calling
 import (
 	"context"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"sync"
 	"testing"
 	"time"
@@ -158,7 +159,10 @@ func TestTheDeviceLimit(t *testing.T) {
 			t.Fatalf("a client that has its device at the limit: %v", err)
 		}
 		id, _ := parseID(ca.DeviceID)
-		f.tx(func(tx *store.Tx) error { _, err := f.s.DeleteOwnDevice(f.ctx, tx, clara, id); return err })
+		f.tx(func(tx *store.Tx) error {
+			_, err := f.s.DeleteOwnDevice(f.ctx, tx, signinproof.ForTest(), clara, id)
+			return err
+		})
 		if _, err := f.s.IssueWebCredential(f.ctx, clara, c, 2, nil); err != nil {
 			t.Fatalf("after removing one: %v", err)
 		}
@@ -282,15 +286,24 @@ func TestOwnDevicesAreTheirClients(t *testing.T) {
 		if !errors.Is(err, ErrNameInvalid) {
 			t.Fatalf("a name with <: %v", err)
 		}
-		err = f.try(func(tx *store.Tx) error { _, err := f.s.DeleteOwnDevice(f.ctx, tx, ben, web); return err })
+		err = f.try(func(tx *store.Tx) error {
+			_, err := f.s.DeleteOwnDevice(f.ctx, tx, signinproof.ForTest(), ben, web)
+			return err
+		})
 		if !errors.Is(err, ErrDeviceNotFound) {
 			t.Fatalf("another person removing it: %v", err)
 		}
-		err = f.try(func(tx *store.Tx) error { _, err := f.s.DeleteOwnDevice(f.ctx, tx, clara, desk); return err })
+		err = f.try(func(tx *store.Tx) error {
+			_, err := f.s.DeleteOwnDevice(f.ctx, tx, signinproof.ForTest(), clara, desk)
+			return err
+		})
 		if !errors.Is(err, ErrDeviceNotOwn) {
 			t.Fatalf("removing the desk phone: %v", err)
 		}
-		f.tx(func(tx *store.Tx) error { _, err := f.s.DeleteOwnDevice(f.ctx, tx, clara, web); return err })
+		f.tx(func(tx *store.Tx) error {
+			_, err := f.s.DeleteOwnDevice(f.ctx, tx, signinproof.ForTest(), clara, web)
+			return err
+		})
 		if _, err := GetDevice(f.ctx, db, web); !errors.Is(err, ErrDeviceNotFound) {
 			t.Fatalf("removed device: %v", err)
 		}

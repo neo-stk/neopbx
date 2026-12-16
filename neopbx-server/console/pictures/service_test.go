@@ -3,6 +3,7 @@ package pictures_test
 import (
 	"bytes"
 	"context"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"image"
 	"image/color"
 	"image/png"
@@ -30,7 +31,7 @@ func account(t *testing.T, db *store.DB, name string) int64 {
 	var id int64
 	err := db.InTx(context.Background(), func(tx *store.Tx) error {
 		var err error
-		id, err = authn.CreateAccount(context.Background(), tx, authn.NewAccount{Username: name}, time.Now())
+		id, err = authn.CreateAccount(context.Background(), tx, signinproof.ForTest(), authn.NewAccount{Username: name}, time.Now())
 		return err
 	})
 	if err != nil {

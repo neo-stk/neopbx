@@ -6,6 +6,7 @@ package departments
 
 import (
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"net/http"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -31,8 +32,11 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Patch("/api/departments/{id}", h.update, d.RequirePermission("department.edit"))
 	d.Router.Delete("/api/departments/{id}", h.remove, d.RequirePermission("department.delete"))
 	d.Router.Get("/api/departments/{id}/members", h.members, d.RequirePermission("department.view"))
-	d.Router.Put("/api/departments/{id}/members/{user_id}", h.setMember, d.RequirePermission("department.members"))
-	d.Router.Delete("/api/departments/{id}/members/{user_id}", h.removeMember, d.RequirePermission("department.members"))
+	// The memberships of an account with a system role decide its panel
+	// caps with it (P151d): the handlers call signinsettings.ChangeRoles
+	roles := signinsettings.ChangesPart(d, a, signinsettings.AreaRoles)
+	d.Router.Put("/api/departments/{id}/members/{user_id}", h.setMember, d.RequirePermission("department.members"), roles)
+	d.Router.Delete("/api/departments/{id}/members/{user_id}", h.removeMember, d.RequirePermission("department.members"), roles)
 }
 
 func notFound(w http.ResponseWriter, r *http.Request) {
@@ -397,8 +401,11 @@ func (h *handlers) setMember(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.role_above_yours", "permission_denied")
 		return
 	}
+	if a.SystemRole != "" && !signinsettings.ChangeRoles(w, r) {
+		return
+	}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := access.SetMembership(ctx, tx, a.ID, d.ID, in.Role); err != nil {
+		if err := access.SetMembership(ctx, tx, signinsettings.ProofOf(r), a.ID, d.ID, in.Role); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "department.member_set", TargetType: "account",
@@ -431,9 +438,12 @@ func (h *handlers) removeMember(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.membership_not_found", "membership_not_found")
 		return
 	}
+	if a.SystemRole != "" && !signinsettings.ChangeRoles(w, r) {
+		return
+	}
 	ctx := r.Context()
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := access.RemoveMembership(ctx, tx, a.ID, d.ID); err != nil {
+		if err := access.RemoveMembership(ctx, tx, signinsettings.ProofOf(r), a.ID, d.ID); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "department.member_removed", TargetType: "account",

@@ -2,6 +2,7 @@ package identity
 
 import (
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"io"
 	"net/http"
 
@@ -49,7 +50,7 @@ func (h *handlers) setIcon(w http.ResponseWriter, r *http.Request) {
 	var version string
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		var err error
-		version, err = identity.SetProviderIcon(ctx, tx, id, data, h.id.Now())
+		version, err = identity.SetProviderIcon(ctx, tx, signinsettings.ProofOf(r), id, data, h.id.Now())
 		if err != nil {
 			return err
 		}
@@ -73,7 +74,7 @@ func (h *handlers) removeIcon(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := identity.RemoveProviderIcon(ctx, tx, id, h.id.Now()); err != nil {
+		if err := identity.RemoveProviderIcon(ctx, tx, signinsettings.ProofOf(r), id, h.id.Now()); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{

@@ -23,7 +23,7 @@ func TestATokenSignsInAsNoAccountWithASystemRole(t *testing.T) {
 				owner := s.setup()
 				configureMail(t, owner, relay)
 				owner.do("PATCH", "/api/settings/accounts", map[string]any{"public_url": "https://pbx.fernhill-it.example"}).want(t, 200, "console address")
-				if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1 WHERE username = 'olivia'`); err != nil {
+				if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = 'olivia@fernhill-it.example', email_confirmed = 1, email_confirmed_by_holder = 1 WHERE username = 'olivia'`); err != nil {
 					t.Fatal(err)
 				}
 				dept := defaultDepartment(t, owner)
@@ -57,8 +57,17 @@ func TestATokenSignsInAsNoAccountWithASystemRole(t *testing.T) {
 				// The setting is off
 				refused("a password link", script.do("POST", "/api/users/"+target+"/password-link", nil))
 				refused("a password link by mail", script.do("POST", "/api/users/"+target+"/password-link", map[string]any{"send_mail": true}))
-				refused("a new mail address", script.do("PATCH", "/api/users/"+target, map[string]any{"email": "it-help@elsewhere.example", "email_confirmed": true}))
-				refused("the address unconfirmed", script.do("PATCH", "/api/users/"+target, map[string]any{"email_confirmed": false}))
+				refused("a new mail address", script.do("PATCH", "/api/users/"+target, map[string]any{"email": "it-help@elsewhere.example"}))
+				// An address sent as confirmed is its holder's to confirm
+				// (P151e), refused before the setting, a new one too
+				holders := func(what string, a answer) {
+					t.Helper()
+					if a.status != 409 || a.code() != "email_confirmed_by_holder_only" {
+						t.Errorf("%s by a token: %d %s", what, a.status, a.raw)
+					}
+				}
+				holders("a new address sent as confirmed", script.do("PATCH", "/api/users/"+target, map[string]any{"email": "it-help@elsewhere.example", "email_confirmed": true}))
+				holders("the address confirmed", script.do("PATCH", "/api/users/"+target, map[string]any{"email_confirmed": true}))
 				if links() != 0 {
 					t.Error("a token made a password link with the setting off")
 				}
@@ -87,7 +96,7 @@ func TestATokenSignsInAsNoAccountWithASystemRole(t *testing.T) {
 				script.do("POST", "/api/users/"+target+"/password-link", nil).want(t, 201, "a password link by a token with the setting on")
 				told := 0
 				for _, m := range relay.Mails()[before:] {
-					if p := readMail(t, m); p.to == "olivia@fernhill-it.example" && p.subject == "An API token changed where sign-ins go" {
+					if p := readMail(t, m); p.to == "olivia@fernhill-it.example" && p.subject == "An API token changed a system role or an account that holds one" {
 						told++
 					}
 				}

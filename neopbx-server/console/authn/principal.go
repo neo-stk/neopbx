@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -14,6 +15,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -50,7 +52,21 @@ func FromContext(ctx context.Context) *Principal {
 }
 
 // WithPrincipal puts a principal into a context, for tests of handlers.
+// It panics outside a test binary: in the server only the middleware of
+// this package says who a request is from, since a person's own proof
+// rests on it (signinsettings.Own, decision P151e).
 func WithPrincipal(ctx context.Context, p *Principal) context.Context {
+	if !inTestBinary() {
+		panic("authn: WithPrincipal outside a test")
+	}
+	return withPrincipal(ctx, p)
+}
+
+// inTestBinary reports whether this runs in a test binary; a test of the
+// panic replaces it.
+var inTestBinary = testing.Testing
+
+func withPrincipal(ctx context.Context, p *Principal) context.Context {
 	return context.WithValue(ctx, principalKey{}, p)
 }
 
@@ -130,7 +146,7 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 				return
 			}
 			s.identify(r, p)
-			next.ServeHTTP(w, r.WithContext(WithPrincipal(ctx, p)))
+			next.ServeHTTP(w, r.WithContext(withPrincipal(ctx, p)))
 			return
 		}
 		if tok := bearer(r); tok != "" && admintoken.LooksLikeToken(tok) {
@@ -157,7 +173,7 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 			}
 			p := &Principal{Account: a, Token: &t}
 			s.identify(r, p)
-			next.ServeHTTP(w, r.WithContext(WithPrincipal(ctx, p)))
+			next.ServeHTTP(w, r.WithContext(withPrincipal(ctx, p)))
 			return
 		}
 		cookie := session.FromRequest(r)
@@ -194,14 +210,14 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 		if err == nil && found && own.Status == "active" && s.ProviderStale(ctx, own) {
 			kit.SetSessionEnded(r, "session_provider_sign_in")
 			session.ClearCookie(w, kit.Secure(r))
-			_ = s.sessions.Delete(ctx, sess.ID)
+			_ = s.sessions.Delete(ctx, signinproof.Server(signinproof.SignIn), sess.ID)
 			next.ServeHTTP(w, r)
 			return
 		}
 		if err != nil || !found || own.Status != "active" {
 			kit.SetSessionEnded(r, "session_signed_out")
 			session.ClearCookie(w, kit.Secure(r))
-			_ = s.sessions.Delete(ctx, sess.ID)
+			_ = s.sessions.Delete(ctx, signinproof.Server(signinproof.SignIn), sess.ID)
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -223,7 +239,7 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 			}
 		}
 		s.identify(r, p)
-		next.ServeHTTP(w, r.WithContext(WithPrincipal(ctx, p)))
+		next.ServeHTTP(w, r.WithContext(withPrincipal(ctx, p)))
 	})
 }
 
