@@ -2545,6 +2545,8 @@
       "copied_other": "단계 {count}개를 복사했습니다.",
       "copy": "복사",
       "cut": "잘라내기",
+      "cut_open_ways": "잘라내면 이 경로들은 아무 데도 이어지지 않습니다: {ways}.",
+      "cut_title": "{step}을(를) 잘라낼까요?",
       "date_range": "{from}부터 {to}까지",
       "date_time": "지금이 {when}인지 확인",
       "date_time_any": "날짜와 시간 확인 (아직 시간을 고르지 않음)",

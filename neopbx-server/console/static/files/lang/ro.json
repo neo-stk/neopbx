@@ -2545,6 +2545,8 @@
       "copied_other": "Pași copiați: {count}.",
       "copy": "Copiază",
       "cut": "Taie",
+      "cut_open_ways": "Aceste căi nu ar mai duce nicăieri după tăiere: {ways}.",
+      "cut_title": "Tăiați {step}?",
       "date_range": "{from} până la {to}",
       "date_time": "Verifică dacă este {when}",
       "date_time_any": "Verifică data și ora (încă fără ore alese)",

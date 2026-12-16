@@ -2545,6 +2545,8 @@
       "copied_other": "Đã sao chép {count} bước.",
       "copy": "Sao chép",
       "cut": "Cắt",
+      "cut_open_ways": "Sau khi cắt, các đường này sẽ không dẫn đến đâu: {ways}.",
+      "cut_title": "Cắt {step}?",
       "date_range": "từ {from} đến {to}",
       "date_time": "Kiểm tra xem có phải {when}",
       "date_time_any": "Kiểm tra ngày và giờ (chưa chọn giờ)",

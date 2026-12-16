@@ -2545,6 +2545,8 @@
       "copied_other": "{count} étapes copiées.",
       "copy": "Copier",
       "cut": "Couper",
+      "cut_open_ways": "Ces chemins ne mèneraient nulle part une fois l'étape coupée : {ways}.",
+      "cut_title": "Couper {step} ?",
       "date_range": "du {from} au {to}",
       "date_time": "Vérifier si c'est {when}",
       "date_time_any": "Vérifier la date et l'heure (aucune plage choisie)",

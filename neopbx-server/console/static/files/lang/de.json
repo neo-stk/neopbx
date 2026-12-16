@@ -2545,6 +2545,8 @@
       "copied_other": "{count} Schritte kopiert.",
       "copy": "Kopieren",
       "cut": "Ausschneiden",
+      "cut_open_ways": "Diese Wege führen nirgendwohin, sobald er ausgeschnitten ist: {ways}.",
+      "cut_title": "{step} ausschneiden?",
       "date_range": "{from} bis {to}",
       "date_time": "Prüfen, ob es {when} ist",
       "date_time_any": "Datum und Uhrzeit prüfen (noch keine Zeiten gewählt)",

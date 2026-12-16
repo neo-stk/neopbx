@@ -2545,6 +2545,8 @@
       "copied_other": "已复制 {count} 个步骤。",
       "copy": "复制",
       "cut": "剪切",
+      "cut_open_ways": "剪切后，这些路径将无处可去：{ways}。",
+      "cut_title": "剪切 {step}？",
       "date_range": "{from} 至 {to}",
       "date_time": "检查现在是否为 {when}",
       "date_time_any": "检查日期和时间（尚未选择时间）",

@@ -2545,6 +2545,8 @@
       "copied_other": "{count} steps copied.",
       "copy": "Copy",
       "cut": "Cut",
+      "cut_open_ways": "These ways would lead nowhere once it is cut: {ways}.",
+      "cut_title": "Cut {step}?",
       "date_range": "{from} to {to}",
       "date_time": "Check whether it is {when}",
       "date_time_any": "Check the date and time (no times chosen yet)",

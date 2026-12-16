@@ -2545,6 +2545,8 @@
       "copied_other": "{count} vaihetta kopioitu.",
       "copy": "Kopioi",
       "cut": "Leikkaa",
+      "cut_open_ways": "Nämä reitit eivät johda minnekään, kun se on leikattu: {ways}.",
+      "cut_title": "Leikataanko {step}?",
       "date_range": "{from}–{to}",
       "date_time": "Tarkista, onko nyt {when}",
       "date_time_any": "Tarkista päivä ja aika (aikoja ei ole valittu)",

@@ -2545,6 +2545,8 @@
       "copied_other": "{count} trinn kopiert.",
       "copy": "Kopier",
       "cut": "Klipp ut",
+      "cut_open_ways": "Disse veiene fører ingen steder når det er klippet ut: {ways}.",
+      "cut_title": "Klippe ut {step}?",
       "date_range": "{from} til {to}",
       "date_time": "Sjekke om det er {when}",
       "date_time_any": "Sjekke dato og tid (ingen tider valgt ennå)",
