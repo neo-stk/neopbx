@@ -87,7 +87,9 @@ class DesktopSettingsSection extends ConsumerWidget {
               UpdateState(byAdministrator: final v?) => l10n.desktopUpdateByAdmin('$v'),
               UpdateState(cannotReplace: true) => l10n.desktopUpdateNotWritable,
               UpdateState(problem: UpdateProblem.badSignature) => l10n.desktopUpdateBadSignature,
-              UpdateState(problem: UpdateProblem.badManifest || UpdateProblem.badDownload || UpdateProblem.unreachable) =>
+              UpdateState(
+                problem: UpdateProblem.badManifest || UpdateProblem.badDownload || UpdateProblem.unreachable,
+              ) =>
                 l10n.desktopUpdateCheckFailed,
               _ => null,
             }
