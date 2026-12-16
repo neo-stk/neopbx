@@ -32,29 +32,53 @@ func (h *handlers) registerParking() {
 }
 
 // myParkedCall is a parked call the signed-in person may take back, with
-// the slot it waits on.
+// the slot it waits on. Its parties carry no extension ids: the list
+// reaches everyone with an extension, and Take back needs only the call
+// and the slot.
 type myParkedCall struct {
-	parking.ParkedCall
-	SlotNumber string `json:"slot_number"`
-	SlotName   string `json:"slot_name"`
+	CallID     string        `json:"call_id"`
+	SlotID     string        `json:"slot_id"`
+	SlotNumber string        `json:"slot_number"`
+	SlotName   string        `json:"slot_name"`
+	Party      myParkedParty `json:"party"`
+	Parker     myParkedParty `json:"parker"`
+	ParkedAt   httpx.Time    `json:"parked_at"`
+	ReturnsAt  httpx.Time    `json:"returns_at"`
+}
+
+// myParkedParty is who waits or who parked, as the caller shows them.
+type myParkedParty struct {
+	Extension string `json:"extension"`
+	Name      string `json:"name"`
+	Number    string `json:"number"`
+}
+
+func myParked(pc engine.ParkedCall, s engine.ParkSlot) myParkedCall {
+	party := func(p engine.Party) myParkedParty {
+		return myParkedParty{Extension: p.Extension, Name: p.Name, Number: p.Number}
+	}
+	return myParkedCall{CallID: pc.CallID, SlotID: pc.SlotID, SlotNumber: s.Number, SlotName: s.Name,
+		Party: party(pc.Party), Parker: party(pc.Parker), ParkedAt: httpx.TimeOf(pc.ParkedAt), ReturnsAt: httpx.TimeOf(pc.ReturnsAt)}
 }
 
 // myParked lists the calls parked now that the signed-in person's
 // extension may take back (parking.Reaches, the rule of the retrieve
 // route and code), oldest first: the web caller's Parked list. Needs no
-// permission beyond an extension (decision of #932).
+// permission beyond an extension (decision of #932). Without Asterisk
+// nothing can be parked, so the list is empty, not a refusal: the caller
+// reads it on every page.
 func (h *handlers) myParked(w http.ResponseWriter, r *http.Request) {
 	limit, offset, ok := kit.PageParams(w, r, 50, 500)
 	if !ok {
 		return
 	}
-	eng := h.engineOf()
-	if eng == nil {
-		off(w, r)
-		return
-	}
 	x, ok := h.actor(w, r, "")
 	if !ok {
+		return
+	}
+	eng := h.engineOf()
+	if eng == nil {
+		kit.OK(w, r, page([]myParkedCall{}, 0, limit, offset))
 		return
 	}
 	multi, err := access.MultiCompany(r.Context(), h.d.Store)
@@ -78,7 +102,7 @@ func (h *handlers) myParked(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		for _, pc := range parked[s.ID] {
-			all = append(all, myParkedCall{ParkedCall: parkedView(pc), SlotNumber: s.Number, SlotName: s.Name})
+			all = append(all, myParked(pc, s))
 		}
 	}
 	slices.SortStableFunc(all, func(a, b myParkedCall) int { return a.ParkedAt.Time.Compare(b.ParkedAt.Time) })

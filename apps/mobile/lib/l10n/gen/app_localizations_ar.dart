@@ -2985,6 +2985,33 @@ class AppLocalizationsAr extends AppLocalizations {
   String get password => 'كلمة المرور';
 
   @override
+  String get phoneSetupCopy => 'نسخ الرابط';
+
+  @override
+  String get phoneSetupExpired => 'انتهت صلاحية رابط الإعداد.';
+
+  @override
+  String get phoneSetupHide => 'إخفاء';
+
+  @override
+  String get phoneSetupLink => 'رابط إعداد تطبيق الهاتف';
+
+  @override
+  String get phoneSetupQr => 'رمز QR لإعداد تطبيق الهاتف';
+
+  @override
+  String get phoneSetupReplace => 'استبدال';
+
+  @override
+  String get phoneSetupScan => 'امسح هذا الرمز في تطبيق NeoPBX. يعمل الرابط مرة واحدة وتنتهي صلاحيته بعد خمس دقائق.';
+
+  @override
+  String get phoneSetupShow => 'عرض رمز QR';
+
+  @override
+  String get phoneSetupTitle => 'إعداد تطبيق الهاتف';
+
+  @override
   String get pushCheckBattery => 'قد يمنع توفير البطارية رنين المكالمات عندما يعمل NeoPBX في الخلفية.';
 
   @override

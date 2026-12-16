@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "Parkerat på {slot} av {name}",
+      "parked": "{name} är parkerat.",
       "take": "Ta tillbaka",
       "waiting": "{name}, väntar {time}"
     },
@@ -4385,6 +4386,7 @@
     "owner_extension": "Anknytning",
     "pages": "Sidor",
     "person": "Person",
+    "person_change_hint": "Den tidigare personens webbtelefoner och egna appar följer med personen. Bordstelefoner stannar; telefonappar och softphones som en administratör har ställt in får ett nytt lösenord.",
     "person_hint": "Kontot som anknytningen tillhör. En person har högst en anknytning.",
     "plan_counts": "{free} lediga, {taken} upptagna, {reserved} reserverade för nödsamtal",
     "plan_default_range": "Nummer {start} till {end}, standardintervallet.",
@@ -8418,6 +8420,7 @@
     "key_invalid": "Använd en knapp: 0 till 9, * eller #.",
     "language": "Språk för meddelanden",
     "language_default": "Serverns språk",
+    "leave_prompts": "Berätta för uppringare varför innan de skickas vidare",
     "list_failed": "Köerna kunde inte läsas in.",
     "live_agents": "Lediga agenter: {free} av {total}",
     "live_failed": "Live-läget kunde inte läsas in.",

@@ -12,6 +12,7 @@ function ownCall(id: string, device: string, number: string, change: Partial<Own
 		device_name: device === 'desk' ? 'Desk phone' : 'Chrome on Windows',
 		ringing_device_ids: [],
 		remote: { extension_id: '9', extension: number, name: 'Ben Kohl', device_id: 'b1', number, trunk_id: '' },
+		called: null,
 		on_hold: false,
 		emergency: false,
 		help_line: false,

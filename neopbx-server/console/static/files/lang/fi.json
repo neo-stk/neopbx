@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "Pysäköity paikkaan {slot}, pysäköijä {name}",
+      "parked": "{name} on pysäköity.",
       "take": "Ota takaisin",
       "waiting": "{name}, odottaa {time}"
     },
@@ -4385,6 +4386,7 @@
     "owner_extension": "Alanumero",
     "pages": "Sivut",
     "person": "Henkilö",
+    "person_change_hint": "Edellisen henkilön verkkopuhelimet ja omat sovellukset lähtevät hänen mukanaan. Pöytäpuhelimet jäävät; ylläpitäjän määrittämät puhelinsovellukset ja softphonet saavat uuden salasanan.",
     "person_hint": "Tili, johon tämä alanumero kuuluu. Henkilöllä on enintään yksi alanumero.",
     "plan_counts": "Vapaana {free}, varattuna {taken}, hätäpuheluille {reserved}",
     "plan_default_range": "Numerot {start}–{end}, oletusalue.",
@@ -8418,6 +8420,7 @@
     "key_invalid": "Käytä yhtä näppäintä: 0–9, * tai #.",
     "language": "Tiedotteiden kieli",
     "language_default": "Palvelimen kieli",
+    "leave_prompts": "Kerro soittajille syy ennen eteenpäin lähettämistä",
     "list_failed": "Jonoja ei voitu ladata.",
     "live_agents": "Vapaat agentit: {free}/{total}",
     "live_failed": "Reaaliaikaista tilaa ei voitu ladata.",

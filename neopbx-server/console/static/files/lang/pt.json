@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "Estacionada em {slot} por {name}",
+      "parked": "{name} está estacionada.",
       "take": "Retomar",
       "waiting": "{name}, a aguardar {time}"
     },
@@ -4385,6 +4386,7 @@
     "owner_extension": "Extensão",
     "pages": "Páginas",
     "person": "Pessoa",
+    "person_change_hint": "Os telefones web e as apps próprias da pessoa anterior vão com ela. Os telefones de mesa ficam; apps e softphones configurados por um administrador recebem uma nova senha.",
     "person_hint": "A conta a que esta extensão pertence. Uma pessoa tem no máximo uma extensão.",
     "plan_counts": "{free} livres, {taken} ocupados, {reserved} reservados para emergências",
     "plan_default_range": "Números de {start} a {end}, o espaço padrão.",
@@ -8418,6 +8420,7 @@
     "key_invalid": "Use uma só tecla: 0 a 9, * ou #.",
     "language": "Idioma das mensagens",
     "language_default": "O idioma do servidor",
+    "leave_prompts": "Dizer ao chamador o motivo antes de o reencaminhar",
     "list_failed": "Não foi possível carregar as filas.",
     "live_agents": "Agentes livres: {free} de {total}",
     "live_failed": "Não foi possível carregar o estado em direto.",

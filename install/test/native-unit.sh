@@ -447,11 +447,12 @@ check "new tarball, not running: replace it" replace "$(asterisk_plan new old fa
 # update service so (#841)
 notes=$work/notes
 echo "new build" >"$work/new.tar.gz"
+mkdir -p "$ROOT/opt/neopbx"
 # shellcheck disable=SC2329 # the stubs run inside update_asterisk
 out=$( (
 	active() { return 0; }
 	active_calls() { echo 2; }
-	NEW_TARBALL=$work/new.tar.gz NEOPBX_UPDATE_NOTES=$notes
+	NEW_TARBALL=$work/new.tar.gz APPLIANCE_UPDATE_NOTES=$notes
 	update_asterisk
 ) 2>&1)
 check "Asterisk with calls up keeps its build" "0 yes" "$? $(grep -q 'the old one keeps running' <<<"$out" && echo yes || echo no)"
@@ -460,7 +461,7 @@ out=$( (
 	active() { return 0; }
 	active_calls() { echo 2; }
 	NEW_TARBALL=$work/new.tar.gz
-	unset NEOPBX_UPDATE_NOTES
+	unset APPLIANCE_UPDATE_NOTES
 	update_asterisk
 ) 2>&1)
 check "without the notes file the update says it alone" "0 yes" "$? $(grep -q 'the old one keeps running' <<<"$out" && echo yes || echo no)"
@@ -509,6 +510,27 @@ tar -C "$work/x" -czf "$work/t3.tar.gz" opt
 out=$( (unpack_asterisk "$work/t3.tar.gz") 2>&1)
 check "a tree whose Asterisk does not start is refused" yes "$(grep -q 'does not start on this system' <<<"$out" && echo yes || echo no)"
 check "and leaves no half tree" no "$([ -e "$ROOT/opt/neopbx/asterisk.new" ] && echo yes || echo no)"
+
+# Going back puts back the Asterisk tree of the update it leaves, and
+# going forward again swaps the trees once more (#823)
+buildinfo() { cat "$ROOT/opt/neopbx/asterisk/share/neopbx/buildinfo.txt" "$ROOT/opt/neopbx/asterisk.prev/share/neopbx/buildinfo.txt" | paste -sd' '; }
+state_set asterisk_changed_by 0.0.9
+# shellcheck disable=SC2329 # the stubs run inside the functions
+( systemctl() { :; }; wait_asterisk() { return 0; }; rollback_asterisk 0.0.9 0.0.8 ) >/dev/null
+check "going back puts the tree from before in place" "recipe_ref=24.0.0-111111111111 recipe_ref=24.0.0-222222222222" "$(buildinfo)"
+check "the state names it" "24.0.0-111111111111 $(sha256 "$work/t1.tar.gz") $(sha256 "$work/t2.tar.gz") 0.0.8" \
+	"$(state_get asterisk_ref) $(state_get asterisk_sha256) $(state_get asterisk_prev_sha256) $(state_get asterisk_changed_by)"
+( systemctl() { :; }; wait_asterisk() { return 0; }; rollback_asterisk 0.0.8 0.0.9 ) >/dev/null
+check "going forward again swaps them back" "recipe_ref=24.0.0-222222222222 recipe_ref=24.0.0-111111111111" "$(buildinfo)"
+state_set asterisk_changed_by ""
+( systemctl() { :; }; wait_asterisk() { return 0; }; rollback_asterisk 0.0.9 0.0.8 ) >/dev/null
+check "an update that kept Asterisk leaves its tree alone" "recipe_ref=24.0.0-222222222222 recipe_ref=24.0.0-111111111111" "$(buildinfo)"
+state_set asterisk_changed_by 0.0.9
+out=$( (active() { return 0; }; active_calls() { echo 2; }; rollback_calls_check 0.0.9) 2>&1)
+check "with calls up the rollback stops before it changes anything" "1 yes" "$? $(grep -q 'Calls are up' <<<"$out" && echo yes || echo no)"
+check "--force goes back anyway" yes "$(yes_no bash -c "$(declare -f rollback_calls_check asterisk_goes_back state_get at active active_calls die); FORCE=true; ROOT=$ROOT; rollback_calls_check 0.0.9")"
+check "no call up: it goes back" yes "$(yes_no eval '(active() { return 0; }; active_calls() { echo 0; }; rollback_calls_check 0.0.9)')"
+state_set asterisk_changed_by ""
 
 sed -i '/NEOPBX_DATABASE_URL/d' "$env_file"
 mkdir -p "$ROOT/var/lib/neopbx"

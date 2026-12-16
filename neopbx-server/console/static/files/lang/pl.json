@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "Zaparkowane na {slot} przez {name}",
+      "parked": "{name} zaparkowano.",
       "take": "Odbierz z powrotem",
       "waiting": "{name}, czeka {time}"
     },
@@ -4385,6 +4386,7 @@
     "owner_extension": "Numer wewnętrzny",
     "pages": "Strony",
     "person": "Osoba",
+    "person_change_hint": "Telefony webowe i własne aplikacje poprzedniej osoby odchodzą razem z nią. Telefony biurkowe zostają; aplikacje i softphony skonfigurowane przez administratora dostają nowe hasło.",
     "person_hint": "Konto, do którego należy ten numer wewnętrzny. Osoba ma najwyżej jeden numer wewnętrzny.",
     "plan_counts": "Wolne: {free}, zajęte: {taken}, zarezerwowane na połączenia alarmowe: {reserved}",
     "plan_default_range": "Numery od {start} do {end}, zakres domyślny.",
@@ -8418,6 +8420,7 @@
     "key_invalid": "Użyj jednego klawisza: 0–9, * lub #.",
     "language": "Język komunikatów",
     "language_default": "Język serwera",
+    "leave_prompts": "Przed przekierowaniem powiedz dzwoniącym dlaczego",
     "list_failed": "Nie udało się wczytać kolejek.",
     "live_agents": "Wolni agenci: {free} z {total}",
     "live_failed": "Nie udało się wczytać stanu na żywo.",

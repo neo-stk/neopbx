@@ -70,6 +70,10 @@ flutter drive -d "$device" --driver=test_driver/integration_test.dart \
   --target=integration_test/desktop_fax_printer_test.dart \
   --dart-define="NEOPBX_TEST_PRINTER=$printer"
 
+# The session's end on Linux: SIGTERM and SIGHUP end the app with its log
+# line, without its question (#1819).
+if [ "$device" = linux ]; then bash tool/ci_desktop_session_end.sh; fi
+
 # The runner hands --server= of the start to the app.
 if [ "$device" = linux ]; then
   flutter drive -d linux --driver=test_driver/integration_test.dart \

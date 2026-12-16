@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "{name}님이 {slot}에 파킹",
+      "parked": "{name} 통화를 파킹했습니다.",
       "take": "다시 받기",
       "waiting": "{name}, 대기 {time}"
     },
@@ -4385,6 +4386,7 @@
     "owner_extension": "내선",
     "pages": "페이지",
     "person": "사람",
+    "person_change_hint": "이전 사람의 웹 전화와 직접 설정한 앱은 그 사람과 함께 사라집니다. 데스크폰은 남고, 관리자가 설정한 전화 앱과 소프트폰은 새 비밀번호를 받습니다.",
     "person_hint": "이 내선이 속한 계정입니다. 한 사람은 내선을 최대 하나 가집니다.",
     "plan_counts": "빈 번호 {free}, 사용 중 {taken}, 긴급 전화용 {reserved}",
     "plan_default_range": "번호 {start}~{end}, 기본 범위.",
@@ -8418,6 +8420,7 @@
     "key_invalid": "키 하나를 사용하세요: 0~9, * 또는 #.",
     "language": "안내 언어",
     "language_default": "서버 언어",
+    "leave_prompts": "다른 곳으로 보내기 전에 발신자에게 이유 안내",
     "list_failed": "대기열을 불러오지 못했습니다.",
     "live_agents": "여유 상담원: {total}명 중 {free}명",
     "live_failed": "실시간 상태를 불러오지 못했습니다.",

@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "Geparkt auf {slot} von {name}",
+      "parked": "{name} ist geparkt.",
       "take": "Zurückholen",
       "waiting": "{name}, wartet {time}"
     },
@@ -4385,6 +4386,7 @@
     "owner_extension": "Nebenstelle",
     "pages": "Seiten",
     "person": "Person",
+    "person_change_hint": "Die Webtelefone und eigenen Apps der bisherigen Person gehen mit ihr. Tischtelefone bleiben; Telefon-Apps und Softphones, die ein Admin eingerichtet hat, bekommen ein neues Passwort.",
     "person_hint": "Das Konto, zu dem diese Nebenstelle gehört. Eine Person hat höchstens eine Nebenstelle.",
     "plan_counts": "{free} frei, {taken} vergeben, {reserved} für Notrufe freigehalten",
     "plan_default_range": "Nummern {start} bis {end}, der Standardbereich.",
@@ -8418,6 +8420,7 @@
     "key_invalid": "Nutze eine Taste: 0 bis 9, * oder #.",
     "language": "Sprache der Ansagen",
     "language_default": "Die Sprache des Servers",
+    "leave_prompts": "Anrufenden vor dem Weiterleiten sagen, warum",
     "list_failed": "Die Warteschlangen konnten nicht geladen werden.",
     "live_agents": "Freie Agenten: {free} von {total}",
     "live_failed": "Der Live-Stand konnte nicht geladen werden.",

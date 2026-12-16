@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "Đã giữ ở {slot} bởi {name}",
+      "parked": "Đã giữ cuộc gọi {name}.",
       "take": "Lấy lại",
       "waiting": "{name}, đang chờ {time}"
     },
@@ -4385,6 +4386,7 @@
     "owner_extension": "Số máy lẻ",
     "pages": "Trang",
     "person": "Người dùng",
+    "person_change_hint": "Điện thoại web và ứng dụng riêng của người trước đi cùng người đó. Điện thoại bàn ở lại; ứng dụng điện thoại và softphone do quản trị viên thiết lập sẽ nhận mật khẩu mới.",
     "person_hint": "Tài khoản sở hữu số máy lẻ này. Mỗi người có tối đa một số máy lẻ.",
     "plan_counts": "Còn trống: {free}, đã dùng: {taken}, giữ cho cuộc gọi khẩn cấp: {reserved}",
     "plan_default_range": "Số từ {start} đến {end}, dải mặc định.",
@@ -8418,6 +8420,7 @@
     "key_invalid": "Dùng một phím: 0 đến 9, * hoặc #.",
     "language": "Ngôn ngữ lời nhắn",
     "language_default": "Ngôn ngữ của máy chủ",
+    "leave_prompts": "Cho người gọi biết lý do trước khi chuyển tiếp",
     "list_failed": "Không tải được hàng đợi.",
     "live_agents": "Nhân viên rảnh: {free} trên {total}",
     "live_failed": "Không tải được trạng thái trực tiếp.",

@@ -8670,7 +8670,7 @@
           "parking"
         ],
         "summary": "List the parked calls you may take back",
-        "description": "The calls parked now on the slots your extension may take a call back from, the same rule as POST /api/park-slots/{id}/retrieve and the retrieve code: in multi-company mode your own department's slots, otherwise every slot. Oldest first, with the slot each waits on. Needs no permission. 404 extension_not_found without an extension, 409 asterisk_off while the server runs without Asterisk.",
+        "description": "The calls parked now on the slots your extension may take a call back from, the same rule as POST /api/park-slots/{id}/retrieve and the retrieve code: in multi-company mode your own department's slots, otherwise every slot. Oldest first, with the slot each waits on. Needs no permission. 404 extension_not_found without an extension; while the server runs without Asterisk the list is empty.",
         "security": [
           {
             "session": []
@@ -8733,9 +8733,6 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -31317,6 +31314,10 @@
                     "type": "boolean",
                     "description": "Book a callback instead of the timeout destination when the maximum wait is reached."
                   },
+                  "leave_prompts": {
+                    "type": "boolean",
+                    "description": "Tell a caller why the queue sends them on before it does: queue.full when it is full, queue.no_agents when no agent is logged in or the maximum wait is reached. The queue answers the call for it. On by default."
+                  },
                   "callback_prefix": {
                     "type": "string",
                     "description": "Up to four digits dialled before a callback number that is not in E.164."
@@ -31673,6 +31674,10 @@
                   "callback_on_timeout": {
                     "type": "boolean",
                     "description": "Book a callback instead of the timeout destination when the maximum wait is reached."
+                  },
+                  "leave_prompts": {
+                    "type": "boolean",
+                    "description": "Tell a caller why the queue sends them on before it does: queue.full when it is full, queue.no_agents when no agent is logged in or the maximum wait is reached. The queue answers the call for it. On by default."
                   },
                   "callback_prefix": {
                     "type": "string",
@@ -71822,10 +71827,10 @@
             "description": "An id: digits as text."
           },
           "party": {
-            "$ref": "#/components/schemas/ParkedParty"
+            "$ref": "#/components/schemas/MyParkedParty"
           },
           "parker": {
-            "$ref": "#/components/schemas/ParkedParty"
+            "$ref": "#/components/schemas/MyParkedParty"
           },
           "parked_at": {
             "type": "string",
@@ -71862,6 +71867,29 @@
           }
         },
         "unevaluatedProperties": false
+      },
+      "MyParkedParty": {
+        "type": "object",
+        "required": [
+          "extension",
+          "name",
+          "number"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "extension": {
+            "type": "string",
+            "description": "The extension's number when the party is a person of the phone system, else empty."
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "description": "Empty for a caller who hid their number."
+          }
+        },
+        "description": "Who waits on a slot or who parked the call, without ids."
       },
       "OwnCallPage": {
         "allOf": [
@@ -76923,6 +76951,7 @@
           "callback_after_seconds",
           "callback_key",
           "callback_on_timeout",
+          "leave_prompts",
           "callback_prefix",
           "priority_callers",
           "timeout_destination",
@@ -77069,6 +77098,10 @@
             "type": "boolean",
             "description": "Book a callback instead of the timeout destination when the maximum wait is reached."
           },
+          "leave_prompts": {
+            "type": "boolean",
+            "description": "Tell a caller why the queue sends them on before it does: queue.full when it is full, queue.no_agents when no agent is logged in or the maximum wait is reached. The queue answers the call for it. On by default."
+          },
           "callback_prefix": {
             "type": "string",
             "description": "Up to four digits dialled before a callback number that is not in E.164."
@@ -77201,6 +77234,7 @@
           "callback_after_seconds",
           "callback_key",
           "callback_on_timeout",
+          "leave_prompts",
           "callback_prefix",
           "priority_callers",
           "timeout_destination",
@@ -77347,6 +77381,10 @@
           "callback_on_timeout": {
             "type": "boolean",
             "description": "Book a callback instead of the timeout destination when the maximum wait is reached."
+          },
+          "leave_prompts": {
+            "type": "boolean",
+            "description": "Tell a caller why the queue sends them on before it does: queue.full when it is full, queue.no_agents when no agent is logged in or the maximum wait is reached. The queue answers the call for it. On by default."
           },
           "callback_prefix": {
             "type": "string",

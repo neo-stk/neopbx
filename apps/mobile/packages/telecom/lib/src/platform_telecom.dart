@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'events.dart';
@@ -266,10 +267,16 @@ class PlatformTelecom implements Telecom {
     }
   }
 
+  /// The call's tones: Android's channel, or on iOS the tone player on the
+  /// session CallKit activated (#796).
+  MethodChannel get _toneChannel => defaultTargetPlatform == TargetPlatform.iOS
+      ? MethodChannel('org.neopbx.telecom/tones', const StandardMethodCodec(), _binaryMessenger)
+      : _androidChannel;
+
   @override
   Future<bool> playCallTone(CallTone tone) async {
     try {
-      final played = await _androidChannel.invokeMethod<bool>(
+      final played = await _toneChannel.invokeMethod<bool>(
         'playTone',
         <String, Object?>{'tone': _toneName(tone)},
       );
@@ -284,16 +291,22 @@ class PlatformTelecom implements Telecom {
   @override
   Future<void> stopCallTone() async {
     try {
-      await _androidChannel.invokeMethod<void>('stopTone');
+      await _toneChannel.invokeMethod<void>('stopTone');
     } on MissingPluginException {
       // No native tone player on this platform.
     }
   }
 
+  /// Where the wakes Dart may have missed wait: Android's channel, or the
+  /// iPhone's (#872).
+  MethodChannel get _wakeChannel => defaultTargetPlatform == TargetPlatform.iOS
+      ? MethodChannel('org.neopbx.telecom/wakes', const StandardMethodCodec(), _binaryMessenger)
+      : _androidChannel;
+
   @override
   Future<List<PushWakeReceivedEvent>> takeRecentWakes() async {
     try {
-      final raw = await _androidChannel.invokeListMethod<Object?>(
+      final raw = await _wakeChannel.invokeListMethod<Object?>(
         'takeRecentWakes',
       );
       return [

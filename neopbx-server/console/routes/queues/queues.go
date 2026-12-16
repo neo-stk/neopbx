@@ -231,6 +231,7 @@ type fields struct {
 	CallbackAfterSeconds    *int       `json:"callback_after_seconds"`
 	CallbackKey             *string    `json:"callback_key"`
 	CallbackOnTimeout       *bool      `json:"callback_on_timeout"`
+	LeavePrompts            *bool      `json:"leave_prompts"`
 	CallbackPrefix          *string    `json:"callback_prefix"`
 	PriorityCallers         *[]string  `json:"priority_callers"`
 	TimeoutDestination      optDest    `json:"timeout_destination"`
@@ -281,6 +282,7 @@ func (f fields) apply(x *queuestore.Queue) error {
 	set(&x.CallbackAfterSeconds, f.CallbackAfterSeconds)
 	set(&x.CallbackKey, f.CallbackKey)
 	set(&x.CallbackOnTimeout, f.CallbackOnTimeout)
+	set(&x.LeavePrompts, f.LeavePrompts)
 	set(&x.CallbackPrefix, f.CallbackPrefix)
 	set(&x.PriorityCallers, f.PriorityCallers)
 	set(&x.StatsReset, f.StatsReset)

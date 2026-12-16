@@ -213,6 +213,20 @@ private final class FakeBackgroundEngineStarter: BackgroundEngineStarterProtocol
 }
 
 @MainActor
+private final class FakeTonePlayer: CallTonePlayerProtocol {
+  var played: [NativeCallTone] = []
+  var stopCount = 0
+
+  func play(_ tone: NativeCallTone) {
+    played.append(tone)
+  }
+
+  func stop() {
+    stopCount += 1
+  }
+}
+
+@MainActor
 struct RunnerTests {
 
   private struct Harness {
@@ -223,6 +237,7 @@ struct RunnerTests {
     let proximity: FakeProximityMonitor
     let push: FakePushRegistry
     let bgEngine: FakeBackgroundEngineStarter
+    let tones: FakeTonePlayer
   }
 
   private func makeHarness(names: ProvisionalNameStoreProtocol = NoProvisionalNameStore()) -> Harness {
@@ -233,6 +248,7 @@ struct RunnerTests {
     let push = FakePushRegistry()
     let bgEngine = FakeBackgroundEngineStarter()
     provider.flutterIsRunningCheck = { bgEngine.isRunning }
+    let tones = FakeTonePlayer()
 
     let manager = TelecomCallManager(
       provider: provider,
@@ -241,7 +257,8 @@ struct RunnerTests {
       proximityMonitor: proximity,
       pushRegistry: push,
       backgroundEngineStarter: bgEngine,
-      provisionalNameStore: names
+      provisionalNameStore: names,
+      tonePlayer: tones
     )
     return Harness(
       manager: manager,
@@ -250,8 +267,67 @@ struct RunnerTests {
       audio: audio,
       proximity: proximity,
       push: push,
-      bgEngine: bgEngine
+      bgEngine: bgEngine,
+      tones: tones
     )
+  }
+
+  // The call's tones play only on the session CallKit activated (#796).
+  @Test func callTonesWaitForTheActivatedSessionAndStopWithIt() async throws {
+    let h = makeHarness()
+    h.manager.playTone(.ringback)
+    #expect(h.tones.played.isEmpty)
+    #expect(h.manager.pendingTone == .ringback)
+
+    h.provider.eventDelegate?.providerDidActivateAudioSession()
+    #expect(h.tones.played == [.ringback])
+    #expect(h.manager.playingTone == .ringback)
+
+    h.manager.playTone(.busy)
+    #expect(h.tones.played == [.ringback, .busy])
+    #expect(h.tones.stopCount == 1)
+
+    h.provider.eventDelegate?.providerDidDeactivateAudioSession()
+    #expect(h.tones.stopCount == 2)
+    #expect(h.manager.playingTone == nil)
+
+    h.manager.playTone(.ended)
+    h.manager.stopTone()
+    h.provider.eventDelegate?.providerDidActivateAudioSession()
+    #expect(h.tones.played == [.ringback, .busy], "a stopped pending tone never starts")
+  }
+
+  @Test func callTonesFollowTheGermanCadences() async throws {
+    let ringback = NativeCallTone.ringback.pcm()
+    #expect(ringback.count == 5 * NativeCallTone.sampleRate)
+    // 1 s on, then 4 s silence.
+    #expect(ringback[NativeCallTone.sampleRate / 2] != 0 || ringback[NativeCallTone.sampleRate / 2 + 1] != 0)
+    #expect(ringback[(NativeCallTone.sampleRate + 10)...].allSatisfy { $0 == 0 })
+    #expect(NativeCallTone.ended.loops == false)
+    #expect(NativeCallTone.busy.loops)
+    let wav = NativeCallTone.busy.wav()
+    #expect(String(decoding: wav.prefix(4), as: UTF8.self) == "RIFF")
+    #expect(wav.count == 44 + NativeCallTone.busy.pcm().count * 2)
+  }
+
+  // A wake that started the app waits for a Dart that starts late (#872).
+  @Test func aWakeWaitsForDartToTakeItOnce() async throws {
+    let h = makeHarness()
+    let wake = WirePushWakePayload(
+      handle: "opaque-voip-9",
+      serverId: "pbx.example.org",
+      kind: .incomingCall,
+      callId: nil,
+      alreadyEnded: false,
+      hasVideo: false
+    )
+    h.push.deliverVoipPush(wake) {}
+    let taken = h.manager.takeRecentWakes()
+    #expect(taken.count == 1)
+    #expect(taken.first?.payload.handle == "opaque-voip-9")
+    #expect(taken.first?.provisionalCallId != nil)
+    #expect(h.manager.takeRecentWakes().isEmpty, "each wake is handed out once")
+    #expect(wakeKindName(.incomingCall) == "INCOMING_CALL")
   }
 
   @Test func configuresProviderWithRecentsVideoAndCallGroupLimits() async throws {

@@ -36,7 +36,8 @@ public final class TelecomRuntime {
       proximityMonitor: proximityMonitor,
       pushRegistry: pushRegistry,
       backgroundEngineStarter: backgroundEngineStarter,
-      provisionalNameStore: UserDefaultsProvisionalNameStore()
+      provisionalNameStore: UserDefaultsProvisionalNameStore(),
+      tonePlayer: SystemCallTonePlayer()
     )
   }
 
@@ -80,6 +81,52 @@ public final class TelecomPlugin: NSObject, FlutterPlugin, TelecomHostApi, @unch
       let instance = TelecomPlugin(manager: TelecomRuntime.shared.manager, flutterApi: flutterApi)
       TelecomHostApiSetup.setUp(binaryMessenger: registrar.messenger(), api: instance)
       registrar.addApplicationDelegate(instance)
+      // The call's tones (#796), as Android's playTone and stopTone.
+      let tones = FlutterMethodChannel(name: "org.neopbx.telecom/tones", binaryMessenger: registrar.messenger())
+      // Flutter calls the handler on the main thread.
+      tones.setMethodCallHandler { call, result in
+        MainActor.assumeIsolated {
+          let manager = TelecomRuntime.shared.manager
+          switch call.method {
+          case "playTone":
+            let name = (call.arguments as? [String: Any])?["tone"] as? String ?? ""
+            guard let tone = NativeCallTone(rawValue: name.uppercased()) else {
+              result(FlutterError(code: "unknown_tone", message: "Unknown call tone", details: nil))
+              return
+            }
+            manager.playTone(tone)
+            result(true)
+          case "stopTone":
+            manager.stopTone()
+            result(nil)
+          default:
+            result(FlutterMethodNotImplemented)
+          }
+        }
+      }
+      // The wakes Dart may have missed while it started (#872), as Android's
+      // takeRecentWakes.
+      let wakes = FlutterMethodChannel(name: "org.neopbx.telecom/wakes", binaryMessenger: registrar.messenger())
+      // Flutter calls the handler on the main thread.
+      wakes.setMethodCallHandler { call, result in
+        MainActor.assumeIsolated {
+          guard call.method == "takeRecentWakes" else {
+            result(FlutterMethodNotImplemented)
+            return
+          }
+          result(
+            TelecomRuntime.shared.manager.takeRecentWakes().map { wake -> [String: Any] in
+              var item: [String: Any] = [
+                "handle": wake.payload.handle,
+                "serverId": wake.payload.serverId,
+                "kind": wakeKindName(wake.payload.kind),
+                "hasVideo": wake.payload.hasVideo,
+              ]
+              if let id = wake.provisionalCallId { item["provisionalCallId"] = id }
+              return item
+            })
+        }
+      }
     }
   }
 
@@ -336,5 +383,14 @@ public final class TelecomPlugin: NSObject, FlutterPlugin, TelecomHostApi, @unch
         provisionalCallId: provisionalCallId
       )
     }
+  }
+}
+
+/// A wake's kind as Android names it for takeRecentWakes.
+func wakeKindName(_ kind: WirePushWakeKind) -> String {
+  switch kind {
+  case .incomingCall: return "INCOMING_CALL"
+  case .callEndedElsewhere: return "CALL_ENDED_ELSEWHERE"
+  case .alert: return "ALERT"
   }
 }

@@ -196,6 +196,10 @@ type Queue struct {
 	// CallbackPrefix is dialled before the caller's number, as an outside
 	// line prefix.
 	CallbackPrefix string
+	// LeavePrompts tells a caller why the queue sends them on: queue.full
+	// when it is full, queue.no_agents when no agent is logged in or the
+	// longest wait has passed. The queue answers the call for it.
+	LeavePrompts bool
 
 	// PriorityCallers are caller number patterns ("+4930*", "*1234", a
 	// whole number) whose callers wait ahead of everyone else.

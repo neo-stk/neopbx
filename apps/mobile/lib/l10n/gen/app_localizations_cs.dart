@@ -3001,6 +3001,33 @@ class AppLocalizationsCs extends AppLocalizations {
   String get password => 'Heslo';
 
   @override
+  String get phoneSetupCopy => 'Zkopírovat odkaz';
+
+  @override
+  String get phoneSetupExpired => 'Platnost odkazu pro nastavení vypršela.';
+
+  @override
+  String get phoneSetupHide => 'Skrýt';
+
+  @override
+  String get phoneSetupLink => 'Odkaz pro nastavení aplikace';
+
+  @override
+  String get phoneSetupQr => 'QR kód pro nastavení aplikace';
+
+  @override
+  String get phoneSetupReplace => 'Nahradit';
+
+  @override
+  String get phoneSetupScan => 'Naskenujte tento kód v aplikaci NeoPBX. Odkaz funguje jednou a platí pět minut.';
+
+  @override
+  String get phoneSetupShow => 'Zobrazit QR kód';
+
+  @override
+  String get phoneSetupTitle => 'Nastavit aplikaci v telefonu';
+
+  @override
   String get pushCheckBattery => 'Úspora baterie může bránit vyzvánění hovorů, když běží NeoPBX na pozadí.';
 
   @override

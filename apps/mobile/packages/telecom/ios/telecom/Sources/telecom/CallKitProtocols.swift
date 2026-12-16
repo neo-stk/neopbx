@@ -325,3 +325,93 @@ func runSynchronouslyOnMainActor(_ work: @MainActor @escaping () -> Void) {
     }
   }
 }
+
+/// The tones of a call the phone plays itself (ITU-T E.180, the values used in
+/// Germany), the same as Android's `CallTone` (#796).
+enum NativeCallTone: String {
+  /// The other side rings: 425 Hz, 1 s on, 4 s off.
+  case ringback = "RINGBACK"
+  /// The other side is busy: 425 Hz, 480 ms on, 480 ms off.
+  case busy = "BUSY"
+  /// A second call waits: 425 Hz, 200 ms on, 200 ms off, 200 ms on, 5 s off.
+  case callWaiting = "CALL_WAITING"
+  /// The call ended: three short 425 Hz beeps, once.
+  case ended = "ENDED"
+
+  static let frequencyHz = 425.0
+  static let sampleRate = 48_000
+
+  /// The tone's cadence as on and off times in milliseconds.
+  var cadenceMs: [Int] {
+    switch self {
+    case .ringback: return [1000, 4000]
+    case .busy: return [480, 480]
+    case .callWaiting: return [200, 200, 200, 5000]
+    case .ended: return [160, 120, 160, 120, 160, 280]
+    }
+  }
+
+  var loops: Bool { self != .ended }
+
+  /// One period of the tone as 16-bit mono PCM at [sampleRate].
+  func pcm(amplitude: Double = 0.2) -> [Int16] {
+    let rate = Self.sampleRate
+    let total = cadenceMs.reduce(0, +) * rate / 1000
+    var out = [Int16](repeating: 0, count: total)
+    var index = 0
+    var on = true
+    let fade = rate / 200  // 5 ms edges, no clicks
+    for ms in cadenceMs {
+      let n = ms * rate / 1000
+      if on {
+        for i in 0..<n {
+          let edge = min(1.0, Double(min(i, n - 1 - i)) / Double(fade))
+          let t = Double(index + i) / Double(rate)
+          out[index + i] = Int16(
+            (amplitude * edge * sin(2 * Double.pi * Self.frequencyHz * t) * Double(Int16.max)).rounded())
+        }
+      }
+      index += n
+      on.toggle()
+    }
+    return out
+  }
+
+  /// [pcm] in a WAV container, for AVAudioPlayer.
+  func wav() -> Data {
+    let samples = pcm()
+    let dataSize = UInt32(samples.count * 2)
+    var data = Data()
+    func le32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
+    func le16(_ v: UInt16) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
+    data.append(contentsOf: Array("RIFF".utf8))
+    le32(36 + dataSize)
+    data.append(contentsOf: Array("WAVE".utf8))
+    data.append(contentsOf: Array("fmt ".utf8))
+    le32(16)
+    le16(1)
+    le16(1)
+    le32(UInt32(Self.sampleRate))
+    le32(UInt32(Self.sampleRate * 2))
+    le16(2)
+    le16(16)
+    data.append(contentsOf: Array("data".utf8))
+    le32(dataSize)
+    for s in samples { le16(UInt16(bitPattern: s)) }
+    return data
+  }
+}
+
+/// Plays a call tone on the audio session CallKit activated.
+@MainActor
+protocol CallTonePlayerProtocol: AnyObject {
+  func play(_ tone: NativeCallTone)
+  func stop()
+}
+
+/// No tone player (tests that do not look at tones).
+@MainActor
+final class NoCallTonePlayer: CallTonePlayerProtocol {
+  func play(_ tone: NativeCallTone) {}
+  func stop() {}
+}

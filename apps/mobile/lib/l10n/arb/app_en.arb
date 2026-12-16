@@ -4366,6 +4366,42 @@
   "@password": {
     "description": "Product key auth.password"
   },
+  "phoneSetupCopy": "Copy link",
+  "@phoneSetupCopy": {
+    "description": "Product key app_sign_in.copy"
+  },
+  "phoneSetupExpired": "The setup link has expired.",
+  "@phoneSetupExpired": {
+    "description": "Product key app_sign_in.expired"
+  },
+  "phoneSetupHide": "Hide",
+  "@phoneSetupHide": {
+    "description": "Product key app_sign_in.hide"
+  },
+  "phoneSetupLink": "Phone app setup link",
+  "@phoneSetupLink": {
+    "description": "Product key app_sign_in.link"
+  },
+  "phoneSetupQr": "Phone app setup QR code",
+  "@phoneSetupQr": {
+    "description": "Product key app_sign_in.qr"
+  },
+  "phoneSetupReplace": "Replace",
+  "@phoneSetupReplace": {
+    "description": "Product key app_sign_in.replace"
+  },
+  "phoneSetupScan": "Scan this code in the NeoPBX app. The link works once and expires in five minutes.",
+  "@phoneSetupScan": {
+    "description": "Product key app_sign_in.scan"
+  },
+  "phoneSetupShow": "Show QR code",
+  "@phoneSetupShow": {
+    "description": "Product key app_sign_in.show"
+  },
+  "phoneSetupTitle": "Set up the phone app",
+  "@phoneSetupTitle": {
+    "description": "Product key app_sign_in.setup"
+  },
   "pushCheckBattery": "Battery saving may keep calls from ringing while NeoPBX is in the background.",
   "@pushCheckBattery": {
     "description": "Product key mobile.push.check_battery"

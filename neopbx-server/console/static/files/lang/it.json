@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "Parcheggiata su {slot} da {name}",
+      "parked": "{name} è parcheggiata.",
       "take": "Riprendi",
       "waiting": "{name}, in attesa da {time}"
     },
@@ -4385,6 +4386,7 @@
     "owner_extension": "Interno",
     "pages": "Pagine",
     "person": "Persona",
+    "person_change_hint": "I telefoni web e le app personali della persona precedente vanno via con lei. I telefoni fissi restano; app e softphone configurati da un amministratore ricevono una nuova password.",
     "person_hint": "L'account a cui appartiene questo interno. Una persona ha al massimo un interno.",
     "plan_counts": "{free} liberi, {taken} occupati, {reserved} riservati alle emergenze",
     "plan_default_range": "Numeri da {start} a {end}, lo spazio predefinito.",
@@ -8418,6 +8420,7 @@
     "key_invalid": "Usa un solo tasto: da 0 a 9, * o #.",
     "language": "Lingua degli annunci",
     "language_default": "La lingua del server",
+    "leave_prompts": "Dire al chiamante il motivo prima di inoltrarlo",
     "list_failed": "Impossibile caricare le code.",
     "live_agents": "Agenti liberi: {free} su {total}",
     "live_failed": "Impossibile caricare lo stato in tempo reale.",

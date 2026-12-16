@@ -37,6 +37,7 @@ dependencies:
   neopbx_car:
     path: packages/car
   pointycastle: 4.0.0
+  qr: 3.0.2
   record: 7.2.0
   shared_preferences: 2.5.6
   telecom:

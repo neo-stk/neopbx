@@ -36,7 +36,12 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
   private let pushRegistry: PushRegistryProtocol
   private let provisionalNameStore: ProvisionalNameStoreProtocol
   private let backgroundEngineStarter: BackgroundEngineStarterProtocol
+  private let tonePlayer: CallTonePlayerProtocol
   private let now: () -> Date
+  /// A tone asked for before CallKit activated the audio session: it starts
+  /// with the activation, never on an inactive session (#796).
+  private(set) var pendingTone: NativeCallTone?
+  private(set) var playingTone: NativeCallTone?
 
   private var config = WireTelecomConfig(
     appName: "NeoPBX",
@@ -58,6 +63,10 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
   private var eventSink: ((TelecomManagerEvent) -> Void)?
   private var activeSinkId: UUID?
   private var bufferedEvents: [TelecomManagerEvent] = []
+  /// The wakes of the last [recentWakeWindow], for a Dart that started
+  /// later than the event queue waits (#872), as Android keeps them.
+  private var recentWakes: [(at: Date, payload: WirePushWakePayload, provisionalCallId: String?)] = []
+  static let recentWakeWindow: TimeInterval = 120
   private(set) var isAudioSessionActive = false
 
   init(
@@ -68,8 +77,11 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
     pushRegistry: PushRegistryProtocol,
     backgroundEngineStarter: BackgroundEngineStarterProtocol,
     provisionalNameStore: ProvisionalNameStoreProtocol = NoProvisionalNameStore(),
+    tonePlayer: CallTonePlayerProtocol? = nil,
     now: @escaping () -> Date = Date.init
   ) {
+    // Made here: a default argument runs outside the main actor.
+    self.tonePlayer = tonePlayer ?? NoCallTonePlayer()
     self.provider = provider
     self.controller = controller
     self.audioSession = audioSession
@@ -846,17 +858,46 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
     fulfill()
   }
 
+  /// Plays a call tone on the call's audio session, or as soon as CallKit
+  /// activates it.
+  func playTone(_ tone: NativeCallTone) {
+    stopTone()
+    if isAudioSessionActive {
+      tonePlayer.play(tone)
+      playingTone = tone
+    } else {
+      pendingTone = tone
+    }
+  }
+
+  func stopTone() {
+    pendingTone = nil
+    if playingTone != nil {
+      tonePlayer.stop()
+      playingTone = nil
+    }
+  }
+
   func providerDidActivateAudioSession() {
     isAudioSessionActive = true
     // CallKit activates the session again after hold and after another
     // call; the speaker override does not survive that (#797).
     audioSession.reapplyChosenRoute()
+    if let tone = pendingTone {
+      pendingTone = nil
+      tonePlayer.play(tone)
+      playingTone = tone
+    }
     emit(.audioSessionStateChanged(active: true))
     emitCurrentAudioRoutes()
   }
 
   func providerDidDeactivateAudioSession() {
     isAudioSessionActive = false
+    if playingTone != nil {
+      tonePlayer.stop()
+      playingTone = nil
+    }
     audioSession.resetVoiceChatOverrides()
     emit(.audioSessionStateChanged(active: false))
   }
@@ -943,7 +984,19 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
     return update
   }
 
+  /// The wakes of the last two minutes, each handed out once (#872).
+  func takeRecentWakes() -> [(payload: WirePushWakePayload, provisionalCallId: String?)] {
+    let oldest = now().addingTimeInterval(-Self.recentWakeWindow)
+    let out = recentWakes.filter { $0.at >= oldest }.map { (payload: $0.payload, provisionalCallId: $0.provisionalCallId) }
+    recentWakes.removeAll()
+    return out
+  }
+
   private func emit(_ event: TelecomManagerEvent) {
+    if case .pushWakeReceived(let payload, let provisionalCallId) = event {
+      recentWakes.append((at: now(), payload: payload, provisionalCallId: provisionalCallId))
+      if recentWakes.count > 16 { recentWakes.removeFirst(recentWakes.count - 16) }
+    }
     if let eventSink {
       eventSink(event)
     } else {

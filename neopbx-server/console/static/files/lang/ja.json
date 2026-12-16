@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "{name} が {slot} にパーク",
+      "parked": "{name} をパークしました。",
       "take": "取り戻す",
       "waiting": "{name}、待機 {time}"
     },
@@ -4385,6 +4386,7 @@
     "owner_extension": "内線",
     "pages": "ページ",
     "person": "担当者",
+    "person_change_hint": "前の人のWeb電話と自分で設定したアプリはその人と一緒に外れます。デスクフォンは残ります。管理者が設定した電話アプリとソフトフォンには新しいパスワードが設定されます。",
     "person_hint": "この内線が属するアカウントです。一人が持てる内線は一つまでです。",
     "plan_counts": "空き {free}、使用中 {taken}、緊急通報用 {reserved}",
     "plan_default_range": "番号 {start}〜{end}、既定の範囲。",
@@ -8418,6 +8420,7 @@
     "key_invalid": "キーを1つ使ってください: 0〜9、* または #。",
     "language": "アナウンスの言語",
     "language_default": "サーバーの言語",
+    "leave_prompts": "転送する前に発信者に理由を伝える",
     "list_failed": "キューを読み込めませんでした。",
     "live_agents": "空きエージェント: {total} 人中 {free} 人",
     "live_failed": "現在の状態を読み込めませんでした。",

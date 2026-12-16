@@ -160,6 +160,7 @@
       "intro_full": false,
       "intro_prompt": "",
       "language": "",
+      "leave_prompts": true,
       "max_callers": 0,
       "max_wait_seconds": 0,
       "missed_calls_logout": 0,

@@ -3004,6 +3004,33 @@ class AppLocalizationsVi extends AppLocalizations {
   String get password => 'Mật khẩu';
 
   @override
+  String get phoneSetupCopy => 'Sao chép liên kết';
+
+  @override
+  String get phoneSetupExpired => 'Liên kết thiết lập đã hết hạn.';
+
+  @override
+  String get phoneSetupHide => 'Ẩn';
+
+  @override
+  String get phoneSetupLink => 'Liên kết thiết lập ứng dụng điện thoại';
+
+  @override
+  String get phoneSetupQr => 'Mã QR thiết lập ứng dụng điện thoại';
+
+  @override
+  String get phoneSetupReplace => 'Thay thế';
+
+  @override
+  String get phoneSetupScan => 'Quét mã này trong ứng dụng NeoPBX. Liên kết chỉ dùng một lần và hết hạn sau năm phút.';
+
+  @override
+  String get phoneSetupShow => 'Hiện mã QR';
+
+  @override
+  String get phoneSetupTitle => 'Thiết lập ứng dụng trên điện thoại';
+
+  @override
   String get pushCheckBattery => 'Tiết kiệm pin có thể khiến cuộc gọi không đổ chuông khi NeoPBX chạy nền.';
 
   @override

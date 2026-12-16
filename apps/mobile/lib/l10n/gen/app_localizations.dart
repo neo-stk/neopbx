@@ -5461,6 +5461,60 @@ abstract class AppLocalizations {
   /// **'Password'**
   String get password;
 
+  /// Product key app_sign_in.copy
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get phoneSetupCopy;
+
+  /// Product key app_sign_in.expired
+  ///
+  /// In en, this message translates to:
+  /// **'The setup link has expired.'**
+  String get phoneSetupExpired;
+
+  /// Product key app_sign_in.hide
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get phoneSetupHide;
+
+  /// Product key app_sign_in.link
+  ///
+  /// In en, this message translates to:
+  /// **'Phone app setup link'**
+  String get phoneSetupLink;
+
+  /// Product key app_sign_in.qr
+  ///
+  /// In en, this message translates to:
+  /// **'Phone app setup QR code'**
+  String get phoneSetupQr;
+
+  /// Product key app_sign_in.replace
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get phoneSetupReplace;
+
+  /// Product key app_sign_in.scan
+  ///
+  /// In en, this message translates to:
+  /// **'Scan this code in the NeoPBX app. The link works once and expires in five minutes.'**
+  String get phoneSetupScan;
+
+  /// Product key app_sign_in.show
+  ///
+  /// In en, this message translates to:
+  /// **'Show QR code'**
+  String get phoneSetupShow;
+
+  /// Product key app_sign_in.setup
+  ///
+  /// In en, this message translates to:
+  /// **'Set up the phone app'**
+  String get phoneSetupTitle;
+
   /// Product key mobile.push.check_battery
   ///
   /// In en, this message translates to:

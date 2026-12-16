@@ -195,9 +195,7 @@ test('a call answered while muted sends silence until unmuted', async ({ page })
 		.toBe(0);
 });
 
-// The engine ends a call a phone transfers until transfers are built (#76);
-// this turns on with them (#233).
-test.fixme('a blind transfer hands the phone to another one', async ({ page }) => {
+test('a blind transfer hands the phone to another one', async ({ page }) => {
 	await openWebCaller(page);
 	const { id, far, farTone } = await browserCalls(page, '202', 'b1');
 	const cleo = phone('c1');
