@@ -1245,6 +1245,10 @@ Who else can use the install key and the session on the same computer:
   with Keep running and Quit, and the answer becomes the setting of that name (Settings, on by
   default, P87); after that the setting decides without asking. A start at sign-in goes straight to the tray. Where there is no tray (GNOME
   without the extension) the window closes and starts as usual, and the setting is not shown.
+- **The end of the computer's session**: the app quits without its question. On Linux the session
+  manager's SIGTERM (or a closed terminal's SIGHUP) ends it with code 0 after the log line
+  `session_ending` with `source` `sigterm` or `sighup` (`lib/app/session_end.dart`);
+  `tool/ci_desktop_session_end.sh` checks both in the Linux desktop job.
 - **The badge** (`badgeProvider`, `lib/features/desktop/badge.dart`): the tray's count on the
   app's icon. Windows: an overlay icon on the taskbar button the app draws
   (`ITaskbarList3::SetOverlayIcon`); macOS: the dock icon's badge; Linux: the

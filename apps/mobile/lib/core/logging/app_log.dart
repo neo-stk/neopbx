@@ -57,6 +57,8 @@ const Map<String, Map<String, LogField>> logEvents = {
   'ring_fallback': {'error': LogField.integer},
   'preset_server': {'from': LogField.code, 'taken': LogField.flag, 'error': LogField.integer},
   'lifecycle': {'state': LogField.code},
+  // The computer's session ends (#1819): `sigterm` or `sighup` on Linux.
+  'session_ending': {'source': LogField.code},
   // The app's own updates: what happened, never where from or to whom
   'update': {'step': LogField.code, 'problem': LogField.code, 'reason': LogField.code, 'version': LogField.version},
   'phone_systems': {'count': LogField.integer, 'signed_in': LogField.integer},
