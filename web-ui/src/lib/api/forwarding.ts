@@ -226,7 +226,10 @@ export function listFeatureCodes(signal?: AbortSignal): Promise<FeatureCode[]> {
 }
 
 /** Changes a dial code or switches it off (server.config; a step-up for browser sessions) */
-export function updateFeatureCode(id: string, body: { code?: string; enabled?: boolean }): Promise<FeatureCode> {
+export function updateFeatureCode(
+	id: string,
+	body: { code?: string; enabled?: boolean }
+): Promise<FeatureCode> {
 	return api(wrapped(FeatureCode), `/api/feature-codes/${encodeURIComponent(id)}`, { method: 'PATCH', body });
 }
 

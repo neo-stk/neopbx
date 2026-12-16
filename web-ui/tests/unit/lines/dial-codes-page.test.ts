@@ -23,7 +23,12 @@ type Strings = Parameters<typeof setStrings>[2];
 
 let server: ReturnType<typeof fakeServer>;
 
-const code = (id: string, feature: string, c: string, over: { enabled?: boolean; emergency_clash?: boolean } = {}) => ({
+const code = (
+	id: string,
+	feature: string,
+	c: string,
+	over: { enabled?: boolean; emergency_clash?: boolean } = {}
+) => ({
 	id,
 	feature,
 	code: c,
@@ -105,9 +110,13 @@ describe('Dial codes page', () => {
 		await userEvent.type(input, '*44');
 		await userEvent.click(within(sheet).getByRole('checkbox', { name: /On/ }));
 		await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
-		await waitFor(() => expect(server.posted('PATCH /api/feature-codes/4')).toEqual([{ code: '*44', enabled: true }]));
+		await waitFor(() =>
+			expect(server.posted('PATCH /api/feature-codes/4')).toEqual([{ code: '*44', enabled: true }])
+		);
 		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-		expect(server.sent.filter((s) => s.method === 'GET' && s.url.startsWith('/api/feature-codes'))).toHaveLength(2);
+		expect(
+			server.sent.filter((s) => s.method === 'GET' && s.url.startsWith('/api/feature-codes'))
+		).toHaveLength(2);
 	});
 
 	test('refuses a malformed code without asking the server', async () => {
@@ -119,13 +128,18 @@ describe('Dial codes page', () => {
 		await userEvent.clear(input);
 		await userEvent.type(input, '20');
 		await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
-		expect(await within(sheet).findByText('Start with * or # and add one to seven digits, * or #.')).toBeInTheDocument();
+		expect(
+			await within(sheet).findByText('Start with * or # and add one to seven digits, * or #.')
+		).toBeInTheDocument();
 		expect(server.posted('PATCH /api/feature-codes/3')).toEqual([]);
 	});
 
 	test("shows the server's refusal, the one neopbx dial-codes set gets", async () => {
 		serve();
-		server.reply('PATCH /api/feature-codes/3', fail(409, 'feature_code_taken', en.api_errors.feature_code_taken));
+		server.reply(
+			'PATCH /api/feature-codes/3',
+			fail(409, 'feature_code_taken', en.api_errors.feature_code_taken)
+		);
 		render(DialCodesPage);
 		await userEvent.click(await screen.findByRole('button', { name: '*20' }));
 		const sheet = await screen.findByRole('dialog', { name: /Change dial code/ });
@@ -133,7 +147,9 @@ describe('Dial codes page', () => {
 		await userEvent.clear(input);
 		await userEvent.type(input, '*31');
 		await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
-		expect(await within(sheet).findByText('Another feature already uses this dial code.')).toBeInTheDocument();
+		expect(
+			await within(sheet).findByText('Another feature already uses this dial code.')
+		).toBeInTheDocument();
 		expect(screen.getByRole('dialog')).toBeInTheDocument();
 	});
 

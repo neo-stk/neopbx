@@ -36,7 +36,9 @@
 			code: /^[*#][0-9*#]{1,7}$/.test(v.code.trim()) ? undefined : t('dialcodes.code_invalid')
 		}),
 		submit: async (v) => {
-			onsaved(await withStepUp(() => updateFeatureCode(initial.id, { code: v.code.trim(), enabled: v.enabled })));
+			onsaved(
+				await withStepUp(() => updateFeatureCode(initial.id, { code: v.code.trim(), enabled: v.enabled }))
+			);
 		}
 	});
 </script>
@@ -51,7 +53,13 @@
 	{onclose}
 >
 	<form id={form.id} onsubmit={form.onsubmit} novalidate>
-		<Field label={t('dialcodes.col_code')} hint={t('dialcodes.code_hint')} error={form.errors.code} width="short" required>
+		<Field
+			label={t('dialcodes.col_code')}
+			hint={t('dialcodes.code_hint')}
+			error={form.errors.code}
+			width="short"
+			required
+		>
 			{#snippet children(f)}<Input
 					{...f}
 					data-autofocus
