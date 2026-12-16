@@ -284,6 +284,12 @@ What it does:
   `#` as the send key, any number of codes that hide or show the number before it, France's 3651
   only on a French server; without the list every country's numbers count (P90). Any other number
   is still refused without a microphone.
+- An emergency number in a form that is no SIP target and that the number field refuses (a pause
+  or tones after it, an extension written down, a plus after more than one code: `112p4`,
+  `112 ext 5`, `112,1`, `#31#*31#+49112`) goes out as the bare emergency number, as the server would
+  place it (`Softphone.dialTargetOf`, P158a (5)). Any other such text is still no number. The
+  softphone's reading is tested against every string of `numbering/testdata/emergency_readings.json`
+  (`emergency-readings.test.ts`).
 - Quality: every two seconds per call from `getStats()`: loss, concealment, jitter, round trip,
   bitrate and codec, with a score on the MOS scale, a level and the main reason; a summary to the
   server when the call ends ([call-quality.md](call-quality.md)).
