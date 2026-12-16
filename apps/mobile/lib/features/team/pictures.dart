@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../core/events/live_events.dart';
 import '../../design/widgets/avatar.dart';
 
 /// Who has a profile picture on the active phone system, from
@@ -60,13 +61,19 @@ class PictureRef {
   int get hashCode => Object.hash(systemId, accountId, version, small);
 }
 
-/// How often the list is read again, so a colleague's new picture shows.
+/// How often the list is read again when no `pictures.changed` came, so a
+/// colleague's new picture shows also without the events socket.
 const pictureDirectoryRefresh = Duration(minutes: 1);
 
-/// The list of who has a picture; empty while signed out or offline.
+/// The list of who has a picture; empty while signed out or offline. It is
+/// read again at once when the server says a picture changed (#1102).
 final pictureDirectoryProvider = FutureProvider<PictureDirectory>((ref) async {
   final timer = Timer(pictureDirectoryRefresh, ref.invalidateSelf);
   ref.onDispose(timer.cancel);
+  ref.listen(liveEventMessagesProvider, (_, next) {
+    final type = next.value?.type;
+    if (type == 'pictures.changed' || type == LiveMessage.resync) ref.invalidateSelf();
+  });
   final system = ref.watch(activeSystemProvider);
   if (system == null || !system.signedIn) return PictureDirectory.empty;
   final conn = await ref.watch(connectionProvider(system.id).future);

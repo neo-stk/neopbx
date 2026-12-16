@@ -45,6 +45,7 @@ func (h *handlers) setPicture(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "picture", err)
 		return
 	}
+	h.d.Pictures.Changed(a.ID)
 	kit.OK(w, r, pictureView{AvatarVersion: &row.Version, AvatarSource: row.Source})
 }
 
@@ -55,8 +56,10 @@ func (h *handlers) removePicture(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	removed := false
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		removed, err := pictures.Remove(ctx, tx, a.ID, h.a.Now())
+		var err error
+		removed, err = pictures.Remove(ctx, tx, a.ID, h.a.Now())
 		if err != nil || !removed {
 			return err
 		}
@@ -66,6 +69,9 @@ func (h *handlers) removePicture(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		routeutil.Internal(w, r, "picture", err)
 		return
+	}
+	if removed {
+		h.d.Pictures.Changed(a.ID)
 	}
 	kit.OK(w, r, pictureView{})
 }

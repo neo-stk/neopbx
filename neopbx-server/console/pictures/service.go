@@ -38,7 +38,7 @@ type Service struct {
 	now  func() time.Time
 	slot chan struct{}
 	wg   sync.WaitGroup
-	// changed runs after a picture was taken
+	// changed runs after an account's picture changed
 	changed func(accountID int64)
 }
 
@@ -50,8 +50,17 @@ func New(db *store.DB, now func() time.Time) *Service {
 	return &Service{db: db, now: now, slot: make(chan struct{}, MaxTaking)}
 }
 
-// OnChange sets what runs after a sign-in changed a picture.
+// OnChange sets what runs after an account's picture changed: taken from
+// a sign-in, or set or removed by the person or an admin (Changed).
 func (s *Service) OnChange(fn func(accountID int64)) { s.changed = fn }
+
+// Changed says an account's picture changed outside the service, after
+// the change was committed.
+func (s *Service) Changed(accountID int64) {
+	if s != nil && s.changed != nil {
+		s.changed(accountID)
+	}
+}
 
 // DB is the service's database.
 func (s *Service) DB() *store.DB { return s.db }

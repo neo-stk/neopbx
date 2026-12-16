@@ -434,3 +434,42 @@ func queryInt64s(ctx context.Context, db *store.DB, query string, args ...any) (
 	}
 	return out, rows.Err()
 }
+
+// publishPicturesChanged tells the people who may see an account that its
+// picture changed (#1102). The message names nobody, so on one company it
+// goes to everyone signed in; with several companies to the account's
+// departments, the account itself and the system roles. Whoever it misses
+// sees the picture with the app's next read of the list.
+func publishPicturesChanged(d *kit.Deps, accountID int64) {
+	if d.Bus == nil || d.Store == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	multi, err := access.MultiCompany(ctx, d.Store)
+	if err != nil {
+		logging.Logf("livepush", "WARN: pictures changed: %v", err)
+		return
+	}
+	aud := live.Audience{}
+	if multi {
+		rows, err := d.Store.Query(ctx, `SELECT department_id FROM memberships WHERE account_id = ? ORDER BY department_id`, accountID)
+		if err != nil {
+			logging.Logf("livepush", "WARN: pictures changed: %v", err)
+			return
+		}
+		var depts []int64
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				rows.Close()
+				logging.Logf("livepush", "WARN: pictures changed: %v", err)
+				return
+			}
+			depts = append(depts, id)
+		}
+		rows.Close()
+		aud = live.Audience{Permission: "account.view", MemberDepartments: depts, Accounts: []int64{accountID}}
+	}
+	live.PublishPicturesChanged(d.Bus, aud)
+}
