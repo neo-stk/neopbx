@@ -44,10 +44,13 @@ func TestTheTrunkEntryRefusesABadInboundNumber(t *testing.T) {
 	pbx.AssertIdle(ctx)
 }
 
-// A raw INVITE to an ordinary DID with a Call-ID that is not valid UTF-8,
-// from the carrier's address with the engine up: the trunk entry refuses it
-// at once (#1933), and no channel is left in the application.
-func TestABadCallIDIsRefused(t *testing.T) {
+// The trunk entry refuses at once a call to an ordinary DID whose Call-ID
+// has a byte above 0x7F, which SIP does not allow there, valid UTF-8 or
+// not, and one whose dialled string is not valid UTF-8, also when it is
+// longer than Asterisk keeps (#1933, #1935 recheck). Nothing is left in the
+// application. Strings whose only high byte is 0x80 are among them, so a
+// check that took 0x80 for ASCII would fail here.
+func TestABadCallIDOrDialledStringIsRefused(t *testing.T) {
 	pbx := calls.Start(t, calls.Setup{
 		PhoneTimeout: 40 * time.Second,
 		Extensions:   failsafeUsers(),
@@ -58,27 +61,68 @@ func TestABadCallIDIsRefused(t *testing.T) {
 	})
 	ctx := pbx.WaitRegistered()
 	_ = pbx.Phone("b1")
-	neo := pbx.Asterisk.IP
 	did := carriersim.AddressDID(0)
-	perl := fmt.Sprintf(`use IO::Socket::INET;
-my $s = IO::Socket::INET->new(PeerAddr=>"%s", PeerPort=>5060, Proto=>"udp") or die "sock $!";
-my $sdp = "v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\ns=-\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\nm=audio 40000 RTP/AVP 0\r\na=rtpmap:0 PCMU/8000\r\n";
-my $cid = "r38-cid\xe2\x80x\xff\@%s";
-my $msg = "INVITE sip:%s\@%s SIP/2.0\r\nVia: SIP/2.0/UDP 0.0.0.0:5072;branch=z9hG4bKr38cid;rport\r\nMax-Forwards: 70\r\nFrom: <sip:%s\@%s>;tag=tc\r\nTo: <sip:%s\@%s>\r\nCall-ID: $cid\r\nCSeq: 1 INVITE\r\nContact: <sip:r38\@%s:5072>\r\nContent-Type: application/sdp\r\nContent-Length: " . length($sdp) . "\r\n\r\n" . $sdp;
-$s->send($msg);
-`, neo, neo, did, neo, did, neo, did, neo, neo)
-	if _, _, err := pbx.Carrier.Asterisk().Exec(ctx, "perl", "-e", perl); err != nil {
-		t.Fatal(err)
+	long := strings.Repeat("a", 254)
+	cases := []struct{ name, ruser, cid string }{
+		{"Call-ID not valid UTF-8", did, "cid\xe2\x80x\xff@x"},
+		{"Call-ID with a lone 0x80", did, "cid\x80@x"},
+		{"Call-ID valid UTF-8, é", did, "cid-\xc3\xa9@x"},
+		{"Call-ID valid UTF-8, 山田", did, "cid-\xe5\xb1\xb1\xe7\x94\xb0@x"},
+		{"Call-ID valid UTF-8, long, é", did, long + "\xc3\xa9@x"},
+		{"Call-ID valid UTF-8, long, €", did, long[:253] + "\xe2\x82\xac@x"},
+		{"dialled string with a lone 0x80", did + "%80", ""},
+		// Asterisk keeps 79 bytes of a dialled string; this one's last
+		// character starts at byte 79, so the kept string ends in half of it
+		{"dialled string, é cut at byte 79", strings.Repeat("1", 78) + "%C3%A9", ""},
+	}
+	before := countAsterisk(t, ctx, pbx)
+	for i, tc := range cases {
+		cid := tc.cid
+		if cid == "" {
+			cid = fmt.Sprintf("refused-%d@x", i)
+		}
+		answers := rawInvite(t, ctx, pbx, 5200+i, tc.ruser, cid, "")
+		t.Logf("%s: %v", tc.name, answers)
 	}
 	time.Sleep(6 * time.Second)
-	st, _ := pbx.Asterisk.CLI(ctx, "core show channels concise")
-	out, _ := pbx.Asterisk.Output(ctx)
-	if n := strings.Count(st, "!Stasis!"); n != 0 {
-		t.Errorf("%d channels left in the application; the bad Call-ID was not refused", n)
+	after := countAsterisk(t, ctx, pbx)
+	if after.inStasis != 0 {
+		t.Errorf("%d channels left in the application", after.inStasis)
 	}
-	if n := strings.Count(out, "Refused a call whose number or Call-ID is not valid UTF-8"); n != 1 {
-		t.Errorf("%d refusal lines, want 1", n)
+	if n := after.ours - before.ours; n != len(cases) {
+		t.Errorf("%d refusal lines for %d calls, want one each", n, len(cases))
 	}
+}
+
+// A dialled string that is valid UTF-8 and exactly as long as Asterisk
+// keeps (79 bytes, ending in é) is not refused by the entry: it reaches the
+// engine, which answers it as an unknown number, and nothing is left.
+func TestALongValidDialledStringReachesTheEngine(t *testing.T) {
+	pbx := calls.Start(t, calls.Setup{
+		PhoneTimeout: 40 * time.Second,
+		Extensions:   failsafeUsers(),
+		Carrier:      &carriersim.Options{},
+		Routing: func(p *calls.PBX) *engine.Routing {
+			return calls.SimRouting(p, map[string]string{carriersim.AddressDID(0): "bob"})
+		},
+	})
+	ctx := pbx.WaitRegistered()
+	before := countAsterisk(t, ctx, pbx)
+	answers := rawInvite(t, ctx, pbx, 5230, strings.Repeat("1", 77)+"%C3%A9", "long-valid@x", "")
+	time.Sleep(4 * time.Second)
+	after := countAsterisk(t, ctx, pbx)
+	t.Logf("answers %v", answers)
+	if after.ours != before.ours {
+		t.Errorf("the entry refused a valid string of 79 bytes")
+	}
+	if after.inStasis != 0 {
+		t.Errorf("%d channels left in the application", after.inStasis)
+	}
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	if err != nil {
+		t.Fatalf("the engine did not get the call: %v", err)
+	}
+	t.Logf("engine: did %q outcome %s", rec.DID, rec.Outcome)
 }
 
 // The entry checks the dialled string and the Call-ID only: a caller name
@@ -159,36 +203,61 @@ func TestOrdinaryCallsWithNamesWriteNoWarnings(t *testing.T) {
 	pbx.AssertIdle(ctx)
 }
 
-// At most one log line per refused bad call, and it is the server's own
-// (#1935 review): the entry refuses before it sets any variable. Measured
-// on the trunk entry; the device entry hands the string to its failsafe,
-// which logs as it always did in failsafe mode.
-func TestABadCallWritesOneLogLine(t *testing.T) {
-	setup := outsideSetup(nil)
-	setup.Carrier = &carriersim.Options{}
-	pbx := calls.Start(t, setup)
+// A refused call writes one line of ours on every path, and at most the
+// pinned number of Asterisk warning and error lines: every step a channel
+// with such a string runs makes Asterisk log errors, so the entry keeps the
+// steps between finding the string and the hang-up few, and the pins keep
+// the count from growing unseen (#1935 recheck). The phone paths go through
+// the failsafe, which reads emergency numbers in them and runs more steps.
+func TestARefusedCallWritesOneLineAndFewAsteriskErrors(t *testing.T) {
+	pbx := calls.Start(t, calls.Setup{
+		PhoneTimeout: 40 * time.Second,
+		Extensions:   failsafeUsers(),
+		Carrier:      &carriersim.Options{},
+		Routing: func(p *calls.PBX) *engine.Routing {
+			return calls.SimRouting(p, map[string]string{carriersim.AddressDID(0): "bob"})
+		},
+	})
 	ctx := pbx.WaitRegistered()
-	count := func() (replaced, ours int) {
-		out, _ := pbx.Asterisk.Output(ctx)
-		return strings.Count(out, "invalid UTF-8 sequences which were replaced"), strings.Count(out, "Refused a call whose number or Call-ID is not valid UTF-8")
-	}
-	r0, o0 := count()
-	const n = 5
-	for i := 0; i < n; i++ {
-		if _, err := pbx.Carrier.Call(ctx, carriersim.CallRequest{Trunk: carriersim.Registration,
-			To: fmt.Sprintf("%s%%E2%%80%d", carriersim.RegistrationDID(1), i), From: carriersim.National(carriersim.PhoneNumber(42)),
-			Tone: carriersim.EmergencyTone, RingTime: 5 * time.Second}); err != nil {
-			t.Fatal(err)
+	_ = pbx.Phone("a1")
+	_ = pbx.Phone("b1")
+	did := carriersim.AddressDID(0)
+	port := 5190 // each INVITE its own port, so its own branch
+	for _, tc := range []struct {
+		name, ruser, cid, device string
+		maxWarnings, maxErrors   int
+	}{
+		{"line, dialled string", did + "%E2%80", "", "", 0, 28},
+		{"line, Call-ID", did, "log-\xe2\x80x", "", 0, 14},
+		{"phone, dialled string", "1%E2%8012", "", "a1", 6, 96},
+		{"phone, Call-ID", "202", "log-\xe2\x80y", "a1", 0, 68},
+	} {
+		const n = 3
+		before := countAsterisk(t, ctx, pbx)
+		for i := 0; i < n; i++ {
+			cid := fmt.Sprintf("log-%d-%d@x", len(tc.name), i)
+			if tc.cid != "" {
+				cid = fmt.Sprintf("%s%d@x", tc.cid, i)
+			}
+			port++
+			rawInvite(t, ctx, pbx, port, tc.ruser, cid, tc.device)
+		}
+		time.Sleep(4 * time.Second)
+		after := countAsterisk(t, ctx, pbx)
+		errs, warns := (after.errors-before.errors)/n, (after.warnings-before.warnings)/n
+		t.Logf("%s: %d Asterisk errors and %d warnings per call, %d lines of ours for %d calls", tc.name, errs,
+			warns, after.ours-before.ours, n)
+		if after.ours-before.ours != n {
+			t.Errorf("%s: %d lines of ours for %d calls, want one each", tc.name, after.ours-before.ours, n)
+		}
+		if warns > tc.maxWarnings {
+			t.Errorf("%s: %d Asterisk warnings per call, the pin is %d", tc.name, warns, tc.maxWarnings)
+		}
+		if errs > tc.maxErrors {
+			t.Errorf("%s: %d Asterisk errors per call, the pin is %d", tc.name, errs, tc.maxErrors)
+		}
+		if after.inStasis != 0 {
+			t.Errorf("%s: %d channels left in the application", tc.name, after.inStasis)
 		}
 	}
-	time.Sleep(4 * time.Second)
-	r1, o1 := count()
-	t.Logf("%d bad inbound calls: %d Asterisk replace warnings, %d lines of ours", n, r1-r0, o1-o0)
-	if r1-r0 != 0 {
-		t.Errorf("Asterisk wrote %d replace warnings for %d refused calls, want none", r1-r0, n)
-	}
-	if o1-o0 != n {
-		t.Errorf("the server wrote %d lines for %d refused calls, want one each", o1-o0, n)
-	}
-	pbx.AssertIdle(ctx)
 }
