@@ -2,6 +2,7 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+#include "fax_process.h"
 #include "flutter_window.h"
 #include "single_instance.h"
 #include "utils.h"
@@ -22,6 +23,15 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
+  // The fax window's own process (fax_process.cpp): never the single
+  // instance, never handed over to the running app.
+  if (command_line_arguments.size() == 2 && command_line_arguments[0] == "--fax-window") {
+    const std::string& name = command_line_arguments[1];
+    project.set_dart_entrypoint_arguments({"--fax-window"});
+    const int code = RunFaxWindowProcess(project, std::wstring(name.begin(), name.end()));
+    ::CoUninitialize();
+    return code;
+  }
   if (ForwardToRunningInstance(command_line_arguments)) {
     ::CoUninitialize();
     return EXIT_SUCCESS;

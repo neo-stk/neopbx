@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,18 +18,22 @@ import '../../settings/app_lock_guard.dart';
 import '../../settings/settings_providers.dart';
 import '../strip/strip_state.dart';
 import 'fax_popup.dart';
+import 'fax_process.dart';
 import 'printer_controller.dart';
 import 'printer_link.dart';
 
-/// Where a printout opens: in the main window's New fax instead of a window
-/// of its own. The fax window was a second Flutter engine in the app's
-/// process, and two engines sharing one renderer crashed the app on print on
-/// Windows with a graphics card (#1969): no system makes one.
-final faxPrintoutInMainWindowProvider = Provider<bool>((ref) => true);
+/// Where a printout opens: on Windows in the fax window's own process (one
+/// Flutter engine per process, #1969); elsewhere in the main window's New fax
+/// until those systems have the window's process too.
+final faxPrintoutInMainWindowProvider = Provider<bool>((ref) => !Platform.isWindows);
+
+/// The fax window's process on Windows, started with the app and kept hidden.
+final faxWindowProcessProvider = Provider<FaxWindowProcess>((ref) => FaxWindowProcess());
 
 final faxPopupFactoryProvider = Provider<FaxPopupWindow Function()>((ref) {
   final window = ref.watch(desktopWindowProvider);
-  return () => FaxPopupWindow(window);
+  return () =>
+      Platform.isWindows ? FaxProcessWindow(window, ref.read(faxWindowProcessProvider)) : FaxPopupWindow(window);
 });
 
 class FaxPopupSession {
