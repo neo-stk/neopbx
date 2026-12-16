@@ -498,16 +498,24 @@ Accounts without a system role, department roles held by none, and creating a ro
 holders yet, are not affected.
 
 When an account without a system role gets one, through the console, a new account made with one,
-or the directory's group mapping, what others set up to sign in as it ends in the same transaction
-(decision P151e): its open password links and app invitations end, and its address counts as
-confirmed only when its holder confirmed it through the mailed link (or set it up as the first
-owner). A password reset of an account with a system role goes only to an address its holder
-confirmed that way; the holder confirms it again from their own signed-in session. Before the role
-is given, the console names the account's address and what others changed about how it signs in
-during the last 30 days (a password link made, the address changed or confirmed, an app invitation
-made, the second factor removed, and by whom), and the other owners' notice names the same. A token
-with user rights may take over an ordinary account by design; giving such an account a system role
-is the owner's decision, and this is what they see before it.
+or a directory's or provider's group mapping, what others set up to sign in as it ends in the same
+transaction (decisions P151e, P151f): its browser and app sign-ins, its open password links, app
+invitations and address changes waiting for their link end, and its address counts as confirmed
+only when its holder confirmed it through the mailed link (or set it up as the first owner). A
+sign-in that brings the role through a mapping keeps the session it opens. A password reset of an
+account with a system role goes only to an address its holder confirmed that way; the holder
+confirms it again from their own signed-in session, and nobody else may mark it confirmed (409
+`email_confirmed_by_holder_only`). The password, the second factor, passkeys and a provider's link
+carry over. Before the role is given, the console names the account's address, where it signs in
+when that is a provider or the directory, and everything another party did to how it signs in since
+it was made: a password link made, a password set through a link or on the server, the address set
+or confirmed by someone else, an app invitation made, used and its set-up finished, a sign-in
+provider linked, the second factor removed, and by whom. The newest 50 are listed, and the dialog
+says when there are more. The other owners' notice names the same. When a group mapping gives the
+role, the owners get that notice too, naming the mapping as the cause, and the event log names the
+sync as the one that changed the roles. A token with user rights may take over an ordinary account
+by design; giving such an account a system role is the owner's decision, and this is what they see
+before it.
 
 The server's own writes follow fixed rules, each named in one place
 (`console/signinproof/server.go`) and allowed only in the packages listed there: the first setup
