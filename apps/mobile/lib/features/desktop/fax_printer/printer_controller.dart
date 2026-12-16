@@ -633,6 +633,28 @@ class FaxPrinterController extends Notifier<PrinterView> {
   });
 
   /// The program at sign-in opened the app (its link): what waits comes over.
+  Completer<bool>? _wake;
+
+  /// After a print started the app: true once its printout is in the fax
+  /// window, false when it cannot be shown there (locked, signed out) or
+  /// nothing came within 20 seconds. The main window comes up only then.
+  Future<bool> presentedAfterWake() {
+    final wake = _wake ??= Completer<bool>();
+    return wake.future.timeout(
+      const Duration(seconds: 20),
+      onTimeout: () {
+        if (identical(_wake, wake)) _wake = null;
+        return false;
+      },
+    );
+  }
+
+  void _woke(bool presented) {
+    final wake = _wake;
+    _wake = null;
+    if (wake != null && !wake.isCompleted) wake.complete(presented);
+  }
+
   void woken() {
     faxPrinterLog(
       'woken',
@@ -737,7 +759,11 @@ class FaxPrinterController extends Notifier<PrinterView> {
       final old = previous?[job.id];
       if (job.state != 'pending' || (old != null && old.state != 'receiving')) continue;
       if (job.offerOnly != false || _offerOnly.contains(job.id)) continue;
-      if (_popup != null || _queue.held != null || !ref.read(canPresentPrintoutProvider)()) continue;
+      if (_popup != null || _queue.held != null) continue;
+      if (!ref.read(canPresentPrintoutProvider)()) {
+        _woke(false);
+        continue;
+      }
       // Each printout is announced once on its way; opening it later goes through _open
       if (_announced.containsKey(job.id)) continue;
       _announce(link, arrival.account!, job.id, why: 'printed');
@@ -747,7 +773,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
   FaxPopupSession _announce(PrinterLink link, String account, String id, {required String why}) {
     final times = _announced[id] = (_announced[id] ?? 0) + 1;
     faxPrinterLog('printout', kind: 'announce', state: why, count: times);
-    final popup = FaxPopupSession(ref, this, link, account, id, name: _jobs?[id]?.name, () {
+    _woke(true);
+    final popup = FaxPopupSession(ref, this, link, account, id, queued: _jobs?[id]?.queued, name: _jobs?[id]?.name, () {
       _popup = null;
       if (_queue.held == null && !_disposed) scheduleMicrotask(_publish);
     });
@@ -916,7 +943,11 @@ class FaxPrinterController extends Notifier<PrinterView> {
     final arrival = _arrival;
     final account = arrival.account;
     final link = _link;
-    if (account == null || link == null || !ref.read(canPresentPrintoutProvider)()) return;
+    if (account == null || link == null) return;
+    if (!ref.read(canPresentPrintoutProvider)()) {
+      _woke(false);
+      return;
+    }
     final pending = _popup;
     if (pending != null && (pending.attached || pending.refused || _jobs?[pending.id]?.state != 'listed')) return;
     final item = _queue.take(asked: asked, reserved: pending?.id);
@@ -978,5 +1009,5 @@ class FaxPrinterController extends Notifier<PrinterView> {
 }
 
 /// One line of the app's log about the fax printer (#1978): what the app did with it.
-void faxPrinterLog(String step, {String? kind, String? state, int? count}) =>
-    appLog?.log('fax_printer', {'step': step, 'kind': kind, 'state': state, 'count': count});
+void faxPrinterLog(String step, {String? kind, String? state, int? count, int? ms}) =>
+    appLog?.log('fax_printer', {'step': step, 'kind': kind, 'state': state, 'count': count, 'ms': ms});

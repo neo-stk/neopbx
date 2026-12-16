@@ -24,11 +24,14 @@ String? printerDirectory({Map<String, String>? environment, TargetPlatform? plat
 const _letter = {'US', 'CA', 'MX', 'PH', 'CL', 'CO', 'VE', 'GT', 'CR', 'PA', 'DO', 'PR', 'SV', 'NI', 'HN', 'BZ'};
 
 class PrinterJob {
-  const PrinterJob(this.id, this.state, {this.offerOnly, this.name});
+  const PrinterJob(this.id, this.state, {this.offerOnly, this.queued, this.name});
 
   final String id;
   final String state;
   final bool? offerOnly;
+
+  /// When the job came into the system's print queue (the print), if the program knows
+  final DateTime? queued;
 
   /// The document's name as the printing program gave it, while its pages come in
   final String? name;
@@ -39,6 +42,7 @@ class PrinterJob {
         job['id']! as String,
         job['state']! as String,
         offerOnly: job['offer_only'] as bool?,
+        queued: DateTime.tryParse(job['queued_at'] as String? ?? ''),
         name: job['name'] as String?,
       ),
   ];

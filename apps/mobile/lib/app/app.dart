@@ -10,6 +10,7 @@ import '../core/platform/desktop_platform.dart';
 import '../design/design.dart';
 import '../features/desktop/desktop_link.dart';
 import '../features/desktop/desktop_providers.dart';
+import '../features/desktop/fax_printer/fax_popup_session.dart';
 import '../features/desktop/fax_printer/printer_controller.dart';
 import '../features/desktop/phone_link_sheet.dart';
 import '../features/desktop/policy.dart';
@@ -70,11 +71,23 @@ class _NeoPbxAppState extends ConsumerState<NeoPbxApp> {
       case SignInReturnLink(:final uri):
         ref.read(desktopBrowserSignInProvider).complete(uri);
       case FaxWakeLink():
-        // Something was printed while the app was closed: the window comes up, and the printouts come
+        // Something was printed while the app was closed: the printouts come
         // over from the program at sign-in. The print that opened the app opens the popup when the app may
         // show it (signed in, not locked); the rest are offered, and nothing is sent by itself (P149)
-        unawaited(ref.read(desktopWindowProvider).show());
-        ref.read(faxPrinterProvider.notifier).woken();
+        final printer = ref.read(faxPrinterProvider.notifier);
+        final window = ref.read(desktopWindowProvider);
+        if (ref.read(faxPrintoutInMainWindowProvider)) {
+          unawaited(window.show());
+        } else {
+          // The fax window shows the print (Windows, #2023): the main window stays in the tray, and comes up
+          // only when the printout cannot be shown there, so a locked or signed-out app is not silent
+          unawaited(
+            printer.presentedAfterWake().then((presented) {
+              if (!presented && mounted) unawaited(window.show());
+            }),
+          );
+        }
+        printer.woken();
       case final PhoneLink link:
         // Phone links off (the person's choice or the administrator's): a
         // link the system still hands over is not taken.

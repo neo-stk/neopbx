@@ -61,7 +61,7 @@ class Check(unittest.TestCase):
                 self.assertIn("job mobile runs Gradle", problems[0])
 
     def test_checking_the_emulator_script_is_not_running_it(self):
-        shellcheck = run("docker run --rm koalaman/shellcheck -x apps/mobile/tool/ci_android_calling.sh")
+        shellcheck = run("docker run --rm mirror.gcr.io/koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 -x apps/mobile/tool/ci_android_calling.sh")
         text = workflow(job("calling", shellcheck, SETUP, run("bash apps/mobile/tool/ci_android_calling.sh")))
         self.assertEqual(self.problems(text), [])
 

@@ -3,7 +3,7 @@
 # is meant for production. The image tag is the version the test pins.
 services:
   postgresql:
-    image: docker.io/library/postgres:16-alpine
+    image: mirror.gcr.io/library/postgres:16-alpine
     environment:
       POSTGRES_DB: authentik
       POSTGRES_USER: authentik

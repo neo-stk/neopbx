@@ -460,7 +460,10 @@ func runCmd(args []string) int {
 		var stop, done chan struct{}
 		run := func(file string) {
 			sp = &faxprinter.Spool{File: file, Dir: faxprinter.SpoolTaken(file), Jobs: jobs,
-				Render: faxprinter.RenderWithWindows, Log: func(line string) { fmt.Fprintln(os.Stderr, line) },
+				Render: faxprinter.RenderWithWindows, Log: func(line string) {
+					// With milliseconds: the steps from a print to the window are seconds apart
+					fmt.Fprintf(os.Stderr, "%s %s\n", time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), line)
+				},
 				Queue: faxprinter.WindowsQueue(func() string { return name.Load().(string) })}
 			s.Control.AttachSpool(sp)
 			if *background {

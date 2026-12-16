@@ -88,9 +88,21 @@ final pictureDirectoryProvider = FutureProvider<PictureDirectory>((ref) async {
   }
 });
 
+/// How long the bytes of a picture nothing shows any more stay in memory,
+/// so a list scrolled back does not load them again at once.
+const pictureLinger = Duration(seconds: 30);
+
 /// The bytes of one picture. The address names the version, so the bytes
-/// of a version never change and are kept while anything shows them.
-final pictureBytesProvider = FutureProvider.family<Uint8List?, PictureRef>((ref, r) async {
+/// of a version never change. They are kept while anything shows them and
+/// [pictureLinger] after, then freed (#1149): no picture stays in memory
+/// after sign-out, a switch of phone systems or a colleague that left.
+final pictureBytesProvider = FutureProvider.autoDispose.family<Uint8List?, PictureRef>((ref, r) async {
+  final link = ref.keepAlive();
+  Timer? linger;
+  ref
+    ..onCancel(() => linger = Timer(pictureLinger, link.close))
+    ..onResume(() => linger?.cancel())
+    ..onDispose(() => linger?.cancel());
   final conn = await ref.watch(connectionProvider(r.systemId).future);
   if (conn == null) return null;
   try {
@@ -103,12 +115,13 @@ final pictureBytesProvider = FutureProvider.family<Uint8List?, PictureRef>((ref,
 
 /// The picture of a person by account id or extension number, null while
 /// it loads or when there is none.
-final personPictureProvider = Provider.family<Uint8List?, ({String? accountId, String? number, bool small})>((ref, k) {
-  final dir = ref.watch(pictureDirectoryProvider).value;
-  final found = dir?.find(accountId: k.accountId, number: k.number);
-  if (found == null) return null;
-  return ref.watch(pictureBytesProvider(found.sized(k.small))).value;
-});
+final personPictureProvider = Provider.autoDispose
+    .family<Uint8List?, ({String? accountId, String? number, bool small})>((ref, k) {
+      final dir = ref.watch(pictureDirectoryProvider).value;
+      final found = dir?.find(accountId: k.accountId, number: k.number);
+      if (found == null) return null;
+      return ref.watch(pictureBytesProvider(found.sized(k.small))).value;
+    });
 
 /// An [Avatar] with the person's profile picture over the initials, found
 /// by account id or extension number. With [pictureOnly] it draws nothing

@@ -421,13 +421,13 @@ jobs:
       - name: Start PostgreSQL
         run: |
           for i in 1 2 3; do
-            timeout 300 docker pull --quiet postgres:17-alpine && break
+            timeout 300 docker pull --quiet mirror.gcr.io/library/postgres:17-alpine && break
             [ "$i" = 3 ] && exit 1
             sleep $((10 * i))
           done
           docker run -d --name neopbx-test-pg -p 5432:5432 --tmpfs /var/lib/postgresql/data \
             -e POSTGRES_USER=neopbx -e POSTGRES_PASSWORD=neopbx -e POSTGRES_DB=neopbx_test \
-            postgres:17-alpine -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+            mirror.gcr.io/library/postgres:17-alpine -c fsync=off -c synchronous_commit=off -c full_page_writes=off
           for _ in $(seq 1 60); do
             docker exec neopbx-test-pg pg_isready -U neopbx -d neopbx_test -h 127.0.0.1 >/dev/null 2>&1 && exit 0
             sleep 1
@@ -458,7 +458,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/pgbin"
           for tool in pg_dump psql; do
-            printf '#!/bin/sh\nexec docker run --rm -i --network host -e PGPASSWORD -e PGCONNECT_TIMEOUT -e PGAPPNAME postgres:17-alpine %s "$@"\n' "$tool" >"$RUNNER_TEMP/pgbin/$tool"
+            printf '#!/bin/sh\nexec docker run --rm -i --network host -e PGPASSWORD -e PGCONNECT_TIMEOUT -e PGAPPNAME mirror.gcr.io/library/postgres:17-alpine %s "$@"\n' "$tool" >"$RUNNER_TEMP/pgbin/$tool"
             chmod 755 "$RUNNER_TEMP/pgbin/$tool"
           done
           echo "NEOPBX_TEST_POSTGRES_BIN_DIR=$RUNNER_TEMP/pgbin" >>"$GITHUB_ENV"
@@ -781,7 +781,7 @@ jobs:
 
       # The TURN relay of the relay run (coturnImage in calls/browsercalls/relay_test.go)
       - name: Pull the TURN relay's image
-        run: .github/retry.sh 2 120 docker pull --quiet coturn/coturn:4.7.0
+        run: .github/retry.sh 2 120 docker pull --quiet mirror.gcr.io/coturn/coturn:4.7.0
 
       - name: go vet with the browsercalls tag
         working-directory: neopbx-server
@@ -1322,11 +1322,11 @@ jobs:
       - name: Start the server and the SFU
         run: |
           s=.github/test-stack/up.sh
-          .github/retry.sh 3 300 docker pull --quiet livekit/livekit-server:v1.13.11
+          .github/retry.sh 3 300 docker pull --quiet mirror.gcr.io/livekit/livekit-server:v1.13.11
           STACK_SESSION_LIMIT=off $s start meet "$RUNNER_TEMP/bin" NEOPBX_MEETINGS=on
           data="$(dirname "$($s secrets meet)")/data"
           docker run -d --name neopbx-livekit --network host --user "$(id -u):$(id -g)" \
-            -v "$data/meetings:/cfg:ro" livekit/livekit-server:v1.13.11 --config /cfg/livekit.yaml
+            -v "$data/meetings:/cfg:ro" mirror.gcr.io/livekit/livekit-server:v1.13.11 --config /cfg/livekit.yaml
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:7880/ >/dev/null && break; sleep 1; done
           {
             echo "NEOPBX_URL=$($s url meet)"
@@ -1743,7 +1743,7 @@ jobs:
         if: matrix.arch == 'amd64'
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
+            mirror.gcr.io/koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x install/sbc/*.sh
 
       - name: Install, pair, run, uninstall
@@ -1799,7 +1799,7 @@ jobs:
       - name: ShellCheck integration script
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
+            mirror.gcr.io/koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/packages/call_engine/tool/asterisk_test/run.sh
 
       - uses: ./.github/actions/ghcr
@@ -2645,7 +2645,7 @@ jobs:
       - name: ShellCheck calling integration script
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
+            mirror.gcr.io/koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/tool/ci_android_calling.sh .github/emulator/route.sh
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -2919,7 +2919,7 @@ jobs:
         if: matrix.part == 'linux'
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
+            mirror.gcr.io/koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/tool/ci_desktop_calling.sh apps/mobile/tool/ci_desktop_smoke.sh apps/mobile/tool/ci_desktop_fax.sh \
             apps/mobile/tool/policy_probe_check.sh apps/mobile/tool/ci_desktop_sound_macos.sh
 
@@ -3203,7 +3203,7 @@ jobs:
         if: matrix.part == 'linux'
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
+            mirror.gcr.io/koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/tool/package_linux.sh apps/mobile/tool/package_windows.sh apps/mobile/tool/package_macos.sh \
             apps/mobile/tool/ci_desktop_packages.sh apps/mobile/tool/fax_printer.sh apps/mobile/tool/check_fax_printer.sh
 
@@ -3291,7 +3291,7 @@ jobs:
       - name: ShellCheck calling integration script
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
+            mirror.gcr.io/koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/tool/ci_android_car.sh .github/emulator/route.sh
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -3539,7 +3539,7 @@ jobs:
       - name: ShellCheck push integration script
         run: |
           docker run --rm -v "$PWD:/mnt:ro" -w /mnt \
-            koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
+            mirror.gcr.io/koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149 \
             -x apps/mobile/tool/ci_android_push.sh
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
