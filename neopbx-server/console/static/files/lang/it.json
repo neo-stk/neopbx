@@ -6338,6 +6338,7 @@
       "and": "{first} e {second}",
       "emergency_open": "Apri tastierino del telefono",
       "emergency_text": "I numeri di emergenza passano sempre dal tastierino del telefono, mai da NeoPBX.",
+      "emergency_through_pbx": "Il telefono non è riuscito ad aprire il tastierino, quindi la chiamata di emergenza passa da NeoPBX.",
       "emergency_title": "Chiamata di emergenza",
       "find_colleague": "Cerca un collega",
       "hang_up": "Riaggancia",

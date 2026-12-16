@@ -29,6 +29,7 @@
   "callElsewhereTaking": "جارٍ تولّي المكالمة…",
   "callEmergencyOpen": "فتح تطبيق الاتصال",
   "callEmergencyText": "تُجرى مكالمات الطوارئ عبر تطبيق الاتصال في الهاتف وليس عبر NeoPBX.",
+  "callEmergencyThroughPbx": "لم يتمكن هاتفك من فتح تطبيق الاتصال، لذلك تمر مكالمة الطوارئ عبر NeoPBX.",
   "callEmergencyTitle": "مكالمة طوارئ",
   "callEndAnsweredElsewhere": "تم الرد على جهاز آخر.",
   "callEndBusy": "كان الخط مشغولًا.",

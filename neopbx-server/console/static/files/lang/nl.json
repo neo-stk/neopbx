@@ -6338,6 +6338,7 @@
       "and": "{first} en {second}",
       "emergency_open": "Telefoon-app openen",
       "emergency_text": "Noodnummers gaan altijd via de eigen telefoon-app van je toestel, nooit via NeoPBX.",
+      "emergency_through_pbx": "Je toestel kon de telefoon-app niet openen, dus het noodnummer wordt gebeld via NeoPBX.",
       "emergency_title": "Noodoproep",
       "find_colleague": "Collega zoeken",
       "hang_up": "Ophangen",

@@ -29,6 +29,7 @@
   "callElsewhereTaking": "กำลังรับสายต่อ…",
   "callEmergencyOpen": "เปิดแอปโทรศัพท์",
   "callEmergencyText": "หมายเลขฉุกเฉินจะโทรผ่านแอปโทรศัพท์ของเครื่องเสมอ ไม่ผ่าน NeoPBX",
+  "callEmergencyThroughPbx": "โทรศัพท์เปิดแอปโทรออกไม่ได้ การโทรฉุกเฉินจึงผ่าน NeoPBX",
   "callEmergencyTitle": "การโทรฉุกเฉิน",
   "callEndAnsweredElsewhere": "รับสายบนอุปกรณ์อื่นแล้ว",
   "callEndBusy": "สายไม่ว่าง",

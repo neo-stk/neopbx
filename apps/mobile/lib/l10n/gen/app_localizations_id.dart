@@ -107,6 +107,10 @@ class AppLocalizationsId extends AppLocalizations {
       'Nomor darurat selalu dihubungi melalui aplikasi telepon perangkat, tidak pernah melalui NeoPBX.';
 
   @override
+  String get callEmergencyThroughPbx =>
+      'Ponsel Anda tidak dapat membuka aplikasi teleponnya, jadi panggilan darurat melalui NeoPBX.';
+
+  @override
   String get callEmergencyTitle => 'Panggilan darurat';
 
   @override

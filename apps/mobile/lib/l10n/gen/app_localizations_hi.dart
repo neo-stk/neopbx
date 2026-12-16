@@ -106,6 +106,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get callEmergencyText => 'आपातकालीन नंबर हमेशा फ़ोन के अपने डायलर से लगाए जाते हैं, कभी NeoPBX से नहीं।';
 
   @override
+  String get callEmergencyThroughPbx => 'आपका फ़ोन अपना डायलर नहीं खोल सका, इसलिए आपातकालीन कॉल NeoPBX से जाती है।';
+
+  @override
   String get callEmergencyTitle => 'आपातकालीन कॉल';
 
   @override

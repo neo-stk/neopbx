@@ -29,6 +29,7 @@
   "callElsewhereTaking": "कॉल ली जा रही है…",
   "callEmergencyOpen": "फ़ोन डायलर खोलें",
   "callEmergencyText": "आपातकालीन नंबर हमेशा फ़ोन के अपने डायलर से लगाए जाते हैं, कभी NeoPBX से नहीं।",
+  "callEmergencyThroughPbx": "आपका फ़ोन अपना डायलर नहीं खोल सका, इसलिए आपातकालीन कॉल NeoPBX से जाती है।",
   "callEmergencyTitle": "आपातकालीन कॉल",
   "callEndAnsweredElsewhere": "किसी दूसरे डिवाइस पर उठाई गई।",
   "callEndBusy": "लाइन व्यस्त थी।",

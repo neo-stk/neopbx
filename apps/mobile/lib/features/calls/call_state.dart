@@ -153,6 +153,10 @@ class ElsewhereCall {
 /// Reason a transient notice is shown outside or during a call.
 enum CallNoticeKind {
   emergencyHandedToDialer,
+
+  /// The phone's own dialer did not open for an emergency number, so the
+  /// call goes through the phone system (P158c (1)).
+  emergencyThroughPhoneSystem,
   microphoneDenied,
   noExtension,
   deviceDisabled,

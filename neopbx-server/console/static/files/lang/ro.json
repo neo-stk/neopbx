@@ -6338,6 +6338,7 @@
       "and": "{first} și {second}",
       "emergency_open": "Deschide aplicația Telefon",
       "emergency_text": "Numerele de urgență se apelează întotdeauna prin aplicația Telefon a dispozitivului, niciodată prin NeoPBX.",
+      "emergency_through_pbx": "Telefonul nu a putut deschide aplicația de apelare, așa că apelul de urgență trece prin NeoPBX.",
       "emergency_title": "Apel de urgență",
       "find_colleague": "Caută un coleg",
       "hang_up": "Închide",

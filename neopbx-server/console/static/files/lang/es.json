@@ -6338,6 +6338,7 @@
       "and": "{first} y {second}",
       "emergency_open": "Abrir marcador del teléfono",
       "emergency_text": "Los números de emergencia se llaman desde el marcador del teléfono, nunca desde NeoPBX.",
+      "emergency_through_pbx": "Tu teléfono no pudo abrir su marcador, así que la llamada de emergencia pasa por NeoPBX.",
       "emergency_title": "Llamada de emergencia",
       "find_colleague": "Buscar un compañero",
       "hang_up": "Colgar",

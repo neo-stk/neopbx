@@ -139,6 +139,10 @@
   "@callEmergencyText": {
     "description": "Product key mobile.call.emergency_text"
   },
+  "callEmergencyThroughPbx": "Your phone could not open its dialer, so the emergency call goes through NeoPBX.",
+  "@callEmergencyThroughPbx": {
+    "description": "Product key mobile.call.emergency_through_pbx"
+  },
   "callEmergencyTitle": "Emergency call",
   "@callEmergencyTitle": {
     "description": "Product key mobile.call.emergency_title"

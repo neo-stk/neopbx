@@ -172,7 +172,9 @@ class EmergencyNumbers {
         final atIdx = s.indexOf('@');
         if (atIdx >= 0) s = s.substring(0, atIdx);
       }
-      s = _percentDecode(s).replaceAll(_bidiControls, '').trim();
+      final decoded = _percentDecode(s);
+      if (decoded == null) return '';
+      s = decoded.replaceAll(_bidiControls, '').trim();
     }
 
     final pauseMatch = _postDialSuffix.firstMatch(s);
@@ -238,26 +240,39 @@ class EmergencyNumbers {
     final anonymous = [for (final c in scope) ...?anonymousPrefixes[c]];
     // Codes that hide or show the caller's number for this call come off
     // any number of times, as the server takes them (P158): "#31#*31#112"
-    // is 112. *67 and *82 are North America's.
-    final codes = [
-      '#31#',
-      '*31#',
-      ...anonymous,
-      if (iso == 'US' || iso == 'CA') ...['*67', '*82'],
-    ];
-    String? read(String k) {
-      final direct = _matchWithOutsideLine(k, iso, extras, localAllowed, anonymous);
-      if (direct != null) return direct;
-      for (final code in codes) {
-        if (k.length > code.length && k.startsWith(code)) {
-          final n = read(k.substring(code.length));
-          if (n != null) return n;
+    // is 112. *67 is read before an emergency number on every phone, as
+    // before; *82 only in North America, since elsewhere it is NeoPBX's
+    // barge code (P158c (2)).
+    final codes = ['#31#', '*31#', '*67', ...anonymous, if (iso == 'US' || iso == 'CA') '*82'];
+    return _afterCodes(cleaned, codes, (k) => _matchWithOutsideLine(k, iso, extras, localAllowed, anonymous));
+  }
+
+  /// The longest string any reading here can take as an emergency number:
+  /// a form of at most [maxFormLength] with an outside line, a code and a
+  /// calling code before it.
+  static const _longestReading = 64;
+
+  /// What [read] gives [key], also after any number of [codes] come off
+  /// its front. At most one code fits at each place, so this is a loop over
+  /// the string, not a recursion: a link of any length is read (P158c (5)),
+  /// and only its last [_longestReading] characters are tried as a form.
+  static String? _afterCodes(String key, List<String> codes, String? Function(String) read) {
+    var i = 0;
+    while (true) {
+      if (key.length - i <= _longestReading) {
+        final n = read(key.substring(i));
+        if (n != null) return n;
+      }
+      String? code;
+      for (final c in codes) {
+        if (key.length - i > c.length && key.startsWith(c, i)) {
+          code = c;
+          break;
         }
       }
-      return null;
+      if (code == null) return null;
+      i += code.length;
     }
-
-    return read(cleaned);
   }
 
   // An outside-line '0' may come before any form, also an international
@@ -382,60 +397,81 @@ class EmergencyNumbers {
   /// separators (spaces, tabs, hyphens, dots, slashes, brackets) are
   /// dropped, anything but digits, *, # and + refuses it; a run of # after
   /// the last digit is a phone's send key and is dropped ("112##" is 112).
+  ///
+  /// Where the phone app read more before, it still does (P158c (2)): a
+  /// link's host goes for every scheme (`tel:112@host`), a `?` ends the
+  /// number, typographic dashes and spaces are separators, and a plus
+  /// anywhere but at the start or right after a code is dropped (`112+`).
+  /// A link with bad percent-encoding is refused (P158c (5)).
   static String? serverKey(String input) {
     var s = input.replaceAll(_bidiControls, '').trim();
     final schemeMatch = _uriScheme.firstMatch(s);
     if (schemeMatch != null) {
-      final scheme = schemeMatch.group(1)!.toLowerCase();
       s = s.substring(schemeMatch.end);
       final queryIdx = s.indexOf('?');
       if (queryIdx >= 0) s = s.substring(0, queryIdx);
-      if (scheme == 'sip' || scheme == 'sips') {
-        final atIdx = s.indexOf('@');
-        if (atIdx >= 0) s = s.substring(0, atIdx);
-      }
-      s = _percentDecode(s).replaceAll(_bidiControls, '').trim();
+      final atIdx = s.indexOf('@');
+      if (atIdx >= 0) s = s.substring(0, atIdx);
+      final decoded = _percentDecode(s);
+      if (decoded == null) return null;
+      s = decoded.replaceAll(_bidiControls, '').trim();
     }
     final end = s.indexOf(_numberEnds);
     if (end >= 0) s = s.substring(0, end);
     final out = StringBuffer();
     for (final ch in s.split('')) {
-      if ('0123456789*#+'.contains(ch)) {
+      if (ch == '+') {
+        final sofar = out.toString();
+        if (sofar.isEmpty || _plusAfter.any(sofar.endsWith)) out.write(ch);
+      } else if ('0123456789*#'.contains(ch)) {
         out.write(ch);
-      } else if (!' \t\n\v\f\r-./()\u00a0'.contains(ch)) {
+      } else if (!_separators.contains(ch)) {
         return null;
       }
     }
-    final key = out.toString();
+    final key = out.toString().replaceFirst(_trailingPlus, '');
     final rest = key.replaceFirst(_sendKey, '');
     if (rest != key && rest.isNotEmpty && '0123456789'.contains(rest[rest.length - 1])) return rest;
     return key;
   }
+
+  /// Separators in a dialled number: the server's (spaces, tabs, hyphens,
+  /// dots, slashes, brackets, no-break space) and the typographic dashes
+  /// and spaces text carries (en and em dash, non-breaking hyphen, minus
+  /// sign, soft hyphen, figure and thin spaces).
+  static const _separators =
+      ' \t\n\v\f\r-./()\u00a0\u00ad\u2010\u2011\u2012\u2013\u2014\u2015\u2212'
+      '\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000';
+
+  /// What a plus may follow in a dialled number: the codes that hide or
+  /// show the caller's number ("#31#+49112", "3651+3317").
+  static const _plusAfter = ['#31#', '*31#', '*67', '*82', '3651'];
+
+  static final RegExp _trailingPlus = RegExp(r'\++$');
 
   /// The number a server's [forms] give [key] (as [serverKey] returns it),
   /// also after any number of codes that hide or show the caller's number
   /// come off its front, as that server reads it (Go
   /// `Plan.EmergencyReading`, P158): #31#, *31# and the anonymous prefixes
   /// of the server's [country]. Null when none.
-  static String? readForms(String key, Map<String, String> forms, String? country) {
-    final codes = ['#31#', '*31#', ...?anonymousPrefixes[_cleanIso(country)]];
-    String? read(String k) {
-      final n = forms[k];
-      if (n != null) return n;
-      for (final code in codes) {
-        if (k.length > code.length && k.startsWith(code)) {
-          final r = read(k.substring(code.length));
-          if (r != null) return r;
-        }
-      }
-      return null;
-    }
-
-    return read(key);
+  ///
+  /// *67 comes off too, and *82 on a phone in North America ([phoneIso]),
+  /// as [match] reads them (P158c (2)).
+  static String? readForms(String key, Map<String, String> forms, String? country, {String? phoneIso}) {
+    final iso = _cleanIso(phoneIso);
+    final codes = [
+      '#31#',
+      '*31#',
+      '*67',
+      ...?anonymousPrefixes[_cleanIso(country)],
+      if (iso == 'US' || iso == 'CA') '*82',
+    ];
+    return _afterCodes(key, codes, (k) => forms[k]);
   }
 
-  /// Where a dialled number ends for the server (Go `numbering.NumberEnd`)
-  static final RegExp _numberEnds = RegExp('[;,:xXpPwW]|[eE][xX][tT]');
+  /// Where a dialled number ends for the server (Go `numbering.NumberEnd`),
+  /// and at a `?` (`112?` from text), where the app reads more
+  static final RegExp _numberEnds = RegExp('[;,:?xXpPwW]|[eE][xX][tT]');
 
   /// A run of # at the end, a phone's send key when a digit comes before it
   static final RegExp _sendKey = RegExp(r'#+$');
@@ -465,12 +501,16 @@ class EmergencyNumbers {
     ...extras,
   };
 
-  static String _percentDecode(String value) {
+  /// [value] with its percent-encoding decoded; null when that is broken
+  /// (`%FF`, a cut-off sequence), so the link is refused (P158c (5)).
+  static String? _percentDecode(String value) {
     if (!value.contains('%')) return value;
     try {
       return Uri.decodeComponent(value);
     } on ArgumentError {
-      return value;
+      return null;
+    } on FormatException {
+      return null;
     }
   }
 }

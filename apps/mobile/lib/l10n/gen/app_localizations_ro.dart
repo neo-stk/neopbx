@@ -108,6 +108,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Numerele de urgență se apelează întotdeauna prin aplicația Telefon a dispozitivului, niciodată prin NeoPBX.';
 
   @override
+  String get callEmergencyThroughPbx =>
+      'Telefonul nu a putut deschide aplicația de apelare, așa că apelul de urgență trece prin NeoPBX.';
+
+  @override
   String get callEmergencyTitle => 'Apel de urgență';
 
   @override

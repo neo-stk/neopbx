@@ -6338,6 +6338,7 @@
       "and": "{first} et {second}",
       "emergency_open": "Ouvrir l'application Téléphone",
       "emergency_text": "Les numéros d'urgence passent toujours par l'application Téléphone de l'appareil, jamais par NeoPBX.",
+      "emergency_through_pbx": "Votre appareil n'a pas pu ouvrir son application Téléphone : l'appel d'urgence passe par NeoPBX.",
       "emergency_title": "Appel d'urgence",
       "find_colleague": "Chercher un collègue",
       "hang_up": "Raccrocher",

@@ -29,6 +29,7 @@
   "callElsewhereTaking": "Mengambil panggilan…",
   "callEmergencyOpen": "Buka aplikasi telepon",
   "callEmergencyText": "Nomor darurat selalu dihubungi melalui aplikasi telepon perangkat, tidak pernah melalui NeoPBX.",
+  "callEmergencyThroughPbx": "Ponsel Anda tidak dapat membuka aplikasi teleponnya, jadi panggilan darurat melalui NeoPBX.",
   "callEmergencyTitle": "Panggilan darurat",
   "callEndAnsweredElsewhere": "Dijawab di perangkat lain.",
   "callEndBusy": "Saluran sedang sibuk.",

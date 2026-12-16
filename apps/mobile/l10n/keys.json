@@ -28,6 +28,7 @@
   "callElsewhereTaking": "webcaller.elsewhere.taking",
   "callEmergencyOpen": "mobile.call.emergency_open",
   "callEmergencyText": "mobile.call.emergency_text",
+  "callEmergencyThroughPbx": "mobile.call.emergency_through_pbx",
   "callEmergencyTitle": "mobile.call.emergency_title",
   "callEndAnsweredElsewhere": "softphone.end.answered_elsewhere",
   "callEndBusy": "softphone.end.busy",

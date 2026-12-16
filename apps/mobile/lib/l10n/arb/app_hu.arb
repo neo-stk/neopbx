@@ -29,6 +29,7 @@
   "callElsewhereTaking": "Hívás átvétele…",
   "callEmergencyOpen": "Telefon alkalmazás megnyitása",
   "callEmergencyText": "A segélyhívó számok mindig a telefon saját tárcsázóján keresztül indulnak, soha nem a NeoPBX-en.",
+  "callEmergencyThroughPbx": "A telefonod nem tudta megnyitni a tárcsázót, ezért a segélyhívás a NeoPBX-en keresztül megy.",
   "callEmergencyTitle": "Segélyhívás",
   "callEndAnsweredElsewhere": "Egy másik eszközön fogadták.",
   "callEndBusy": "A vonal foglalt volt.",

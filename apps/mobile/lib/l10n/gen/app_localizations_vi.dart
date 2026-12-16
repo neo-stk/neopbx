@@ -106,6 +106,9 @@ class AppLocalizationsVi extends AppLocalizations {
       'Số khẩn cấp luôn được gọi bằng ứng dụng điện thoại của thiết bị, không bao giờ qua NeoPBX.';
 
   @override
+  String get callEmergencyThroughPbx => 'Điện thoại không mở được ứng dụng gọi, nên cuộc gọi khẩn cấp đi qua NeoPBX.';
+
+  @override
   String get callEmergencyTitle => 'Cuộc gọi khẩn cấp';
 
   @override

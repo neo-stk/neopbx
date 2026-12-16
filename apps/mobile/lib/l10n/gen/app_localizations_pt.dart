@@ -107,6 +107,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Números de emergência são sempre chamados pelo discador do telefone, nunca pelo NeoPBX.';
 
   @override
+  String get callEmergencyThroughPbx =>
+      'O telefone não conseguiu abrir o marcador, por isso a chamada de emergência passa pelo NeoPBX.';
+
+  @override
   String get callEmergencyTitle => 'Chamada de emergência';
 
   @override

@@ -6338,6 +6338,7 @@
       "and": "{first} és {second}",
       "emergency_open": "Telefon alkalmazás megnyitása",
       "emergency_text": "A segélyhívó számok mindig a telefon saját tárcsázóján keresztül indulnak, soha nem a NeoPBX-en.",
+      "emergency_through_pbx": "A telefonod nem tudta megnyitni a tárcsázót, ezért a segélyhívás a NeoPBX-en keresztül megy.",
       "emergency_title": "Segélyhívás",
       "find_colleague": "Kolléga keresése",
       "hang_up": "Hívás bontása",

@@ -29,6 +29,7 @@
   "callElsewhereTaking": "正在接过通话…",
   "callEmergencyOpen": "打开电话应用",
   "callEmergencyText": "紧急号码始终通过手机自带的拨号应用拨打，不会通过 NeoPBX。",
+  "callEmergencyThroughPbx": "你的手机无法打开拨号程序，因此紧急电话会通过 NeoPBX 拨出。",
   "callEmergencyTitle": "紧急呼叫",
   "callEndAnsweredElsewhere": "已在其他设备上接听。",
   "callEndBusy": "线路忙。",

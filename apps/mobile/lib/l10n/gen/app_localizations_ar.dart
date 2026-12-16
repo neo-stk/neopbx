@@ -105,6 +105,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get callEmergencyText => 'تُجرى مكالمات الطوارئ عبر تطبيق الاتصال في الهاتف وليس عبر NeoPBX.';
 
   @override
+  String get callEmergencyThroughPbx => 'لم يتمكن هاتفك من فتح تطبيق الاتصال، لذلك تمر مكالمة الطوارئ عبر NeoPBX.';
+
+  @override
   String get callEmergencyTitle => 'مكالمة طوارئ';
 
   @override

@@ -105,6 +105,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callEmergencyText => 'Emergency numbers go through your phone\'s own dialer, never through NeoPBX.';
 
   @override
+  String get callEmergencyThroughPbx =>
+      'Your phone could not open its dialer, so the emergency call goes through NeoPBX.';
+
+  @override
   String get callEmergencyTitle => 'Emergency call';
 
   @override

@@ -29,6 +29,7 @@
   "callElsewhereTaking": "Otetaan puhelua…",
   "callEmergencyOpen": "Avaa puhelinsovellus",
   "callEmergencyText": "Hätänumerot soitetaan aina puhelimen omalla puhelinsovelluksella, ei koskaan NeoPBX:n kautta.",
+  "callEmergencyThroughPbx": "Puhelin ei voinut avata soittosovellusta, joten hätäpuhelu kulkee NeoPBX:n kautta.",
   "callEmergencyTitle": "Hätäpuhelu",
   "callEndAnsweredElsewhere": "Vastattu toisella laitteella.",
   "callEndBusy": "Linja oli varattu.",

@@ -107,6 +107,10 @@ class AppLocalizationsFi extends AppLocalizations {
       'Hätänumerot soitetaan aina puhelimen omalla puhelinsovelluksella, ei koskaan NeoPBX:n kautta.';
 
   @override
+  String get callEmergencyThroughPbx =>
+      'Puhelin ei voinut avata soittosovellusta, joten hätäpuhelu kulkee NeoPBX:n kautta.';
+
+  @override
   String get callEmergencyTitle => 'Hätäpuhelu';
 
   @override

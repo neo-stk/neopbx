@@ -29,6 +29,7 @@
   "callElsewhereTaking": "Přebírání hovoru…",
   "callEmergencyOpen": "Otevřít aplikaci Telefon",
   "callEmergencyText": "Tísňová čísla volá přímo telefon, nikdy NeoPBX.",
+  "callEmergencyThroughPbx": "Telefon nedokázal otevřít vytáčení, proto tísňové volání jde přes NeoPBX.",
   "callEmergencyTitle": "Tísňové volání",
   "callEndAnsweredElsewhere": "Přijato na jiném zařízení.",
   "callEndBusy": "Linka byla obsazená.",

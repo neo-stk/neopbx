@@ -108,6 +108,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Los números de emergencia se llaman desde el marcador del teléfono, nunca desde NeoPBX.';
 
   @override
+  String get callEmergencyThroughPbx =>
+      'Tu teléfono no pudo abrir su marcador, así que la llamada de emergencia pasa por NeoPBX.';
+
+  @override
   String get callEmergencyTitle => 'Llamada de emergencia';
 
   @override

@@ -2,6 +2,7 @@ package org.neopbx.app
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -81,6 +82,10 @@ class PhonePlatform(context: Context) :
     }
 
     private fun openSystemDialer(number: String): Boolean {
+        // A device that cannot place phone calls (a tablet without
+        // telephony) may still have an app that takes ACTION_DIAL and
+        // calls nothing: say no, so the app places the call itself.
+        if (!appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)) return false
         return try {
             val intent = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

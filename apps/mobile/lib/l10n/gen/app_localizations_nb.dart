@@ -106,6 +106,9 @@ class AppLocalizationsNb extends AppLocalizations {
   String get callEmergencyText => 'Nødnumre ringes alltid gjennom telefonens egen telefonapp, aldri gjennom NeoPBX.';
 
   @override
+  String get callEmergencyThroughPbx => 'Telefonen kunne ikke åpne ringeappen, så nødanropet går gjennom NeoPBX.';
+
+  @override
   String get callEmergencyTitle => 'Nødanrop';
 
   @override

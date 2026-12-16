@@ -1349,7 +1349,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     // codes before it.
     final key = EmergencyNumbers.serverKey(trimmed);
     for (final s in {..._slots.values, ?checkSlot}) {
-      final n = key == null ? null : EmergencyNumbers.readForms(key, s.emergencyForms, s.emergencyCountry);
+      final n = key == null
+          ? null
+          : EmergencyNumbers.readForms(key, s.emergencyForms, s.emergencyCountry, phoneIso: countryIso);
       if (n != null) return n;
     }
     final extraEmergency = <String>{
@@ -1387,15 +1389,29 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   /// German phone on a French server dialling 15, or "+33 15") goes to the
   /// phone system, which routes it by its own plan: the phone's network
   /// would take the short code for one of its own country.
-  Future<bool> _handoffEmergencyIfMatched(String target, {_SystemSlot? slot}) async {
-    if (!emergencyToPhoneDialer) return false;
-    if (target.trim().isEmpty) return false;
+  ///
+  /// When the dialer does not open (a tablet without telephony, a device
+  /// without a phone app) the number goes to the phone system as well,
+  /// with the microphone optional, and the notice says so (P158c (1)): an
+  /// emergency call is never lost to a dialer that is not there.
+  ///
+  /// [handed] says the dialer took it; otherwise [target] is what to place
+  /// through the phone system: the string as dialled, or the bare emergency
+  /// number when the dialer did not open (the call engine takes no pauses
+  /// or tones, and an emergency call always shows the number).
+  Future<({bool handed, String target})> _handoffEmergencyIfMatched(String target, {_SystemSlot? slot}) async {
+    final notHanded = (handed: false, target: target);
+    if (!emergencyToPhoneDialer) return notHanded;
+    if (target.trim().isEmpty) return notHanded;
     final countryIso = await _currentCountry();
     final matched = EmergencyNumbers.match(target, countryIso: countryIso);
-    if (matched == null || !EmergencyNumbers.isOwnNumberOf(countryIso, matched)) return false;
-    await _phoneDialer.openDialer(matched);
+    if (matched == null || !EmergencyNumbers.isOwnNumberOf(countryIso, matched)) return notHanded;
+    if (!await _phoneDialer.openDialer(matched)) {
+      _emitNotice(CallNotice(kind: CallNoticeKind.emergencyThroughPhoneSystem, number: matched));
+      return (handed: false, target: matched);
+    }
     _emitNotice(CallNotice(kind: CallNoticeKind.emergencyHandedToDialer, number: matched));
-    return true;
+    return (handed: true, target: target);
   }
 
   Future<void> _startCall(String target, {String? existingTelecomCallId}) async {
@@ -1405,8 +1421,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       }
       return;
     }
-    final trimmed = target.trim();
-    if (trimmed.isEmpty) {
+    if (target.trim().isEmpty) {
       if (existingTelecomCallId != null) {
         await _safeEndTelecom(existingTelecomCallId, tc.TelecomEndReason.failed);
       }
@@ -1414,14 +1429,17 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     }
 
     // 1. On a phone emergency numbers never go through NeoPBX: the phone's
-    // own dialer takes them.
+    // own dialer takes them. Without a dialer they go through the phone
+    // system as the bare number.
     final activeSlot = _activeSlot();
-    if (await _handoffEmergencyIfMatched(trimmed, slot: activeSlot)) {
+    final handoff = await _handoffEmergencyIfMatched(target.trim(), slot: activeSlot);
+    if (handoff.handed) {
       if (existingTelecomCallId != null) {
         await _safeEndTelecom(existingTelecomCallId, tc.TelecomEndReason.failed);
       }
       return;
     }
+    final trimmed = handoff.target;
 
     // 2. Ensure microphone permission before starting an outgoing call. An
     // emergency call is never refused for the microphone (P84): it is
@@ -1455,15 +1473,27 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       }
     }
 
-    await _placeCallOnSlot(activeSlot, trimmed, existingTelecomCallId: existingTelecomCallId);
+    await _placeCallOnSlot(activeSlot, trimmed, existingTelecomCallId: existingTelecomCallId, handedOff: true);
   }
 
-  Future<String?> _placeCallOnSlot(_SystemSlot slot, String target, {String? existingTelecomCallId}) async {
-    if (await _handoffEmergencyIfMatched(target, slot: slot)) {
-      if (existingTelecomCallId != null) {
-        await _safeEndTelecom(existingTelecomCallId, tc.TelecomEndReason.failed);
+  /// Places [target] on [slot]. [handedOff] says the caller already offered
+  /// it to the phone's dialer (_handoffEmergencyIfMatched), so it is not
+  /// offered twice.
+  Future<String?> _placeCallOnSlot(
+    _SystemSlot slot,
+    String target, {
+    String? existingTelecomCallId,
+    bool handedOff = false,
+  }) async {
+    if (!handedOff) {
+      final handoff = await _handoffEmergencyIfMatched(target, slot: slot);
+      if (handoff.handed) {
+        if (existingTelecomCallId != null) {
+          await _safeEndTelecom(existingTelecomCallId, tc.TelecomEndReason.failed);
+        }
+        return null;
       }
-      return null;
+      target = handoff.target;
     }
     _clearMovedCall();
     final emergency = await _matchEmergency(target, slot: slot) != null;
@@ -2275,10 +2305,11 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   }
 
   Future<void> _startAttendedTransfer(_LiveCallRef active, String target) async {
-    if (await _handoffEmergencyIfMatched(target, slot: active.slot)) return;
+    final handoff = await _handoffEmergencyIfMatched(target, slot: active.slot);
+    if (handoff.handed) return;
     _consulting = true;
     _rebuildAndEmit();
-    final placed = await _placeCallOnSlot(active.slot, target);
+    final placed = await _placeCallOnSlot(active.slot, handoff.target, handedOff: true);
     if (placed == null && _allLiveCalls().length <= 1) {
       _consulting = false;
       _rebuildAndEmit();
@@ -2286,7 +2317,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   }
 
   Future<void> _blindTransfer(_LiveCallRef active, String target) async {
-    if (await _handoffEmergencyIfMatched(target, slot: active.slot)) return;
+    final handoff = await _handoffEmergencyIfMatched(target, slot: active.slot);
+    if (handoff.handed) return;
+    target = handoff.target;
     try {
       await active.slot.engine.blindTransfer(active.snapshot.id, target);
       _emitNotice(CallNotice(kind: CallNoticeKind.transferSent, targetName: target));

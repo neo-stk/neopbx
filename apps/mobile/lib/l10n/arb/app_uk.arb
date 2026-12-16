@@ -29,6 +29,7 @@
   "callElsewhereTaking": "Дзвінок переймається…",
   "callEmergencyOpen": "Відкрити телефон",
   "callEmergencyText": "Екстрені номери завжди набираються через стандартний телефон пристрою, ніколи через NeoPBX.",
+  "callEmergencyThroughPbx": "Телефон не зміг відкрити застосунок для дзвінків, тому екстрений виклик іде через NeoPBX.",
   "callEmergencyTitle": "Екстрений виклик",
   "callEndAnsweredElsewhere": "Прийнято на іншому пристрої.",
   "callEndBusy": "Лінія була зайнята.",

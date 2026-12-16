@@ -6338,6 +6338,7 @@
       "and": "{first} और {second}",
       "emergency_open": "फ़ोन डायलर खोलें",
       "emergency_text": "आपातकालीन नंबर हमेशा फ़ोन के अपने डायलर से लगाए जाते हैं, कभी NeoPBX से नहीं।",
+      "emergency_through_pbx": "आपका फ़ोन अपना डायलर नहीं खोल सका, इसलिए आपातकालीन कॉल NeoPBX से जाती है।",
       "emergency_title": "आपातकालीन कॉल",
       "find_colleague": "सहकर्मी खोजें",
       "hang_up": "कॉल काटें",

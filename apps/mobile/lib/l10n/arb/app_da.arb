@@ -29,6 +29,7 @@
   "callElsewhereTaking": "Overtager opkaldet…",
   "callEmergencyOpen": "Åbn telefonappen",
   "callEmergencyText": "Nødnumre ringes altid op via telefonens egen opkaldsapp, aldrig via NeoPBX.",
+  "callEmergencyThroughPbx": "Din telefon kunne ikke åbne sin opkaldsapp, så nødopkaldet går gennem NeoPBX.",
   "callEmergencyTitle": "Nødopkald",
   "callEndAnsweredElsewhere": "Besvaret på en anden enhed.",
   "callEndBusy": "Linjen var optaget.",

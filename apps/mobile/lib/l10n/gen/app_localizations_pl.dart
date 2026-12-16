@@ -107,6 +107,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get callEmergencyText => 'Numery alarmowe są zawsze wybierane przez aplikację Telefon, nigdy przez NeoPBX.';
 
   @override
+  String get callEmergencyThroughPbx =>
+      'Telefon nie mógł otworzyć aplikacji do dzwonienia, więc połączenie alarmowe idzie przez NeoPBX.';
+
+  @override
   String get callEmergencyTitle => 'Połączenie alarmowe';
 
   @override

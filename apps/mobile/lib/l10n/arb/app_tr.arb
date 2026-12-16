@@ -29,6 +29,7 @@
   "callElsewhereTaking": "Çağrı devralınıyor…",
   "callEmergencyOpen": "Telefon uygulamasını aç",
   "callEmergencyText": "Acil numaralar her zaman telefonun kendi arama uygulamasından aranır, asla NeoPBX üzerinden aranmaz.",
+  "callEmergencyThroughPbx": "Telefonunuz arama uygulamasını açamadı, bu yüzden acil arama NeoPBX üzerinden yapılıyor.",
   "callEmergencyTitle": "Acil arama",
   "callEndAnsweredElsewhere": "Başka bir cihazda yanıtlandı.",
   "callEndBusy": "Hat meşguldü.",

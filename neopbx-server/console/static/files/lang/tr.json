@@ -6338,6 +6338,7 @@
       "and": "{first} ve {second}",
       "emergency_open": "Telefon uygulamasını aç",
       "emergency_text": "Acil numaralar her zaman telefonun kendi arama uygulamasından aranır, asla NeoPBX üzerinden aranmaz.",
+      "emergency_through_pbx": "Telefonunuz arama uygulamasını açamadı, bu yüzden acil arama NeoPBX üzerinden yapılıyor.",
       "emergency_title": "Acil arama",
       "find_colleague": "İş arkadaşı bul",
       "hang_up": "Kapat",

@@ -855,7 +855,54 @@ void main() {
       expect(EmergencyNumbers.match('#31#+49 112'), '112');
       expect(EmergencyNumbers.match('*31#0112'), '112');
       expect(EmergencyNumbers.match('*67 911', countryIso: 'US'), '911');
-      expect(EmergencyNumbers.match('*67 911', countryIso: 'DE'), isNull);
+      // *67 before an emergency number on every phone, as before; *82 only
+      // in North America, elsewhere it is the barge code (P158c (2))
+      expect(EmergencyNumbers.match('*67 911', countryIso: 'DE'), '911');
+      expect(EmergencyNumbers.match('*67 112', countryIso: 'DE'), '112');
+      expect(EmergencyNumbers.match('#31#*67112', countryIso: 'FR'), '112');
+      expect(EmergencyNumbers.match('*82 911', countryIso: 'US'), '911');
+      expect(EmergencyNumbers.match('*82110', countryIso: 'DE'), isNull);
+      expect(EmergencyNumbers.readForms('*67112', const {'112': '112'}, 'DE'), '112');
+      expect(EmergencyNumbers.readForms('*82112', const {'112': '112'}, 'DE'), isNull);
+      expect(EmergencyNumbers.readForms('*82112', const {'112': '112'}, 'DE', phoneIso: 'CA'), '112');
+      // What the app read before it still reads (P158c (2)): a plus at
+      // the end, a question mark, typographic dashes and spaces, a tel link
+      // with a host
+      for (final s in [
+        '112+',
+        '+112+',
+        '1+12',
+        '112?',
+        '1–1–2',
+        '1‑12',
+        '−112',
+        '1­12',
+        '1 12',
+        '1 12',
+        'tel:112@pbx.example.com',
+      ]) {
+        expect(EmergencyNumbers.match(s, countryIso: 'DE'), '112', reason: s);
+      }
+      expect(EmergencyNumbers.match('18+', countryIso: 'FR'), '18');
+      // The named faults of the old reading stay refused
+      for (final s in ['112a', 'x112', 'sip:peter112@pbx.example.com', '11:5', '+39 0112']) {
+        expect(EmergencyNumbers.match(s, countryIso: s.startsWith('+39') ? 'IT' : 'DE'), isNull, reason: s);
+      }
+      expect(EmergencyNumbers.match('091:1', countryIso: 'ES'), '091');
+      // 110west and "112 Polizei": the number ends at the w and the p (P158c (3))
+      expect(EmergencyNumbers.match('110west', countryIso: 'DE'), '110');
+      expect(EmergencyNumbers.match('112 Polizei', countryIso: 'DE'), '112');
+      // A link of any length is read without a recursion, a broken one is
+      // refused without an exception (P158c (5))
+      final long = '${'#31#' * 8000}112';
+      expect(EmergencyNumbers.match(long, countryIso: 'DE'), '112');
+      expect(EmergencyNumbers.readForms(long, const {'112': '112'}, 'DE'), '112');
+      expect(EmergencyNumbers.match('${'#31#' * 8000}1120', countryIso: 'DE'), isNull);
+      for (final s in ['tel:%FF', 'tel:%E0%A4', 'sip:%C3@h', 'callto:%80', 'tel:11%2']) {
+        expect(EmergencyNumbers.serverKey(s), isNull, reason: s);
+        expect(EmergencyNumbers.match(s, countryIso: 'DE'), isNull, reason: s);
+        expect(EmergencyNumbers.normalize(s), '', reason: s);
+      }
       expect(EmergencyNumbers.match('19222', countryIso: 'DE', extraNumbers: const ['19222']), '19222');
       expect(EmergencyNumbers.isEmergency('+49 30 23125 201', countryIso: 'DE'), isFalse);
       expect(EmergencyNumbers.isEmergency('+49 30 112000', countryIso: 'DE'), isFalse);
@@ -1126,6 +1173,59 @@ void main() {
       await _pumpMicrotasks();
       expect(dialer.openedNumbers, ['112']);
       expect(notices.where((n) => n.kind == CallNoticeKind.signedOut), isEmpty);
+    });
+
+    // A tablet or a phone whose dialer does not open loses no emergency
+    // call: it goes through the phone system, microphone optional, and the
+    // notice says so (P158c (1)).
+    test('an emergency number goes through the phone system when the phone\'s dialer does not open', () async {
+      final s1 = _system('fernhill');
+      callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      await sync([s1]);
+      dialer.openResult = false;
+      permissions.microphone = PermissionState.denied;
+      permissions.requestMicrophoneResult = PermissionState.denied;
+      media.failMicWith = ce.CallEngineErrorCode.microphoneDenied;
+      for (final n in ['112', '112#', '112##', '#31#*31#112', '112p4']) {
+        final before = uas['fernhill']!.dialedTargets.length;
+        await service.call(n);
+        await _pumpMicrotasks();
+        expect(dialer.openedNumbers.last, '112', reason: n);
+        expect(uas['fernhill']!.dialedTargets, hasLength(before + 1), reason: '$n placed through the phone system');
+        expect(notices.map((x) => x.kind), contains(CallNoticeKind.emergencyThroughPhoneSystem), reason: n);
+        expect(notices.map((x) => x.kind), isNot(contains(CallNoticeKind.emergencyHandedToDialer)), reason: n);
+        expect(notices.map((x) => x.kind), isNot(contains(CallNoticeKind.microphoneDenied)), reason: n);
+        notices.clear();
+        uas['fernhill']!.sessions.last.simulateRemoteEnd();
+        await _pumpMicrotasks();
+      }
+    });
+
+    // What the phone's dialer gets is the bare emergency number, whatever
+    // was dialled around it: codes, tones, a run of #, separators, a link.
+    test('the phone\'s dialer gets the bare emergency number for every form the server reads', () async {
+      final s1 = _system('fernhill');
+      callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      await sync([s1]);
+      final readings =
+          (jsonDecode(File('../../neopbx-server/numbering/testdata/emergency_readings.json').readAsStringSync())
+                  as Map<String, Object?>)['DE']!
+              as Map<String, Object?>;
+      final wrong = <String>[];
+      var handed = 0;
+      for (final MapEntry(key: dialled, value: want) in readings.entries) {
+        if (want == '' || !EmergencyNumbers.isOwnNumberOf('DE', want! as String)) continue;
+        final before = dialer.openedNumbers.length;
+        await service.call(dialled);
+        await _pumpMicrotasks();
+        if (dialer.openedNumbers.length != before + 1 || dialer.openedNumbers.last != want) {
+          wrong.add('"$dialled": ${dialer.openedNumbers.skip(before).toList()}, want $want');
+        }
+        handed++;
+      }
+      expect(wrong, isEmpty);
+      expect(handed, greaterThan(500));
+      expect(uas['fernhill']!.dialedTargets, isEmpty);
     });
 
     test('emergency numbers NEVER dial SIP across call, transfer, addPerson or car intent in any format', () async {

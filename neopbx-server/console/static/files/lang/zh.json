@@ -6338,6 +6338,7 @@
       "and": "{first}和{second}",
       "emergency_open": "打开电话应用",
       "emergency_text": "紧急号码始终通过手机自带的拨号应用拨打，不会通过 NeoPBX。",
+      "emergency_through_pbx": "你的手机无法打开拨号程序，因此紧急电话会通过 NeoPBX 拨出。",
       "emergency_title": "紧急呼叫",
       "find_colleague": "查找同事",
       "hang_up": "挂断",

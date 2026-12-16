@@ -25,6 +25,10 @@ var readingEndings = []string{
 	",1", ",,5", ",5#", "x5", "X", "x", ":1", ";user=phone", "#;user=phone", "##,1", "#x5",
 	// A phone's pause and wait, an extension written down (P158)
 	"p4", "P", "pp1", "w5", "W", "pw1", "#p4", " ext 5", "ext5", "EXT5", "Ext. 5",
+	// A word after the number: the number ends at its w or p (P158c (3))
+	"west", " Polizei",
+	// A code after the number is none: the codes come before it
+	"#31#", "*31#", "3651",
 	// Something that is no separator, a digit too many
 	"a", "0", " 5",
 }
@@ -85,6 +89,9 @@ func emergencyReadingsJSON(t *testing.T) []byte {
 				add(pre + "#31#" + n)
 				add("#31#" + pre + n)
 			}
+			// France's 3651 is a code on a French server only
+			add("3651" + n)
+			add("#31#3651" + n)
 			if len(n) > 2 {
 				add(n[:2] + "#" + n[2:])
 				add(n[:2] + "##" + n[2:] + "#")
@@ -130,8 +137,9 @@ func TestEmergencyReadingsHoldTheHardCases(t *testing.T) {
 		"112#": "112", "112##": "112", "112" + strings.Repeat("#", 20): "112", "#31#112##": "112", "112,1": "112",
 		"112:1": "112", "112x5": "112", "112;user=phone": "112", "+49 (0) 112 #": "112",
 		"112p4": "112", "112w5": "112", "112 ext 5": "112", "112Ext. 5": "112", "#31#*31#112": "112",
-		"*31#*31#*31#112#": "112",
-		"11##2#":           "", "##112": "", "x112": "", "ext112": "", "112a": "", "1120": "",
+		"*31#*31#*31#112#": "112", "110west": "110", "112 Polizei": "112",
+		"112#31#": "", "112*31#": "", "1123651": "", "3651112": "", "#31#3651112": "",
+		"11##2#": "", "##112": "", "x112": "", "ext112": "", "112a": "", "1120": "",
 	} {
 		if got, ok := de[in]; !ok || got != want {
 			t.Errorf("DE %q: %q (in the file: %v), want %q", in, got, ok, want)

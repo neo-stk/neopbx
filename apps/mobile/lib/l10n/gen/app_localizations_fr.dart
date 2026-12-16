@@ -109,6 +109,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Les numéros d\'urgence passent toujours par l\'application Téléphone de l\'appareil, jamais par NeoPBX.';
 
   @override
+  String get callEmergencyThroughPbx =>
+      'Votre appareil n\'a pas pu ouvrir son application Téléphone : l\'appel d\'urgence passe par NeoPBX.';
+
+  @override
   String get callEmergencyTitle => 'Appel d\'urgence';
 
   @override

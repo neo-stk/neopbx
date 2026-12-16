@@ -108,6 +108,10 @@ class AppLocalizationsHu extends AppLocalizations {
       'A segélyhívó számok mindig a telefon saját tárcsázóján keresztül indulnak, soha nem a NeoPBX-en.';
 
   @override
+  String get callEmergencyThroughPbx =>
+      'A telefonod nem tudta megnyitni a tárcsázót, ezért a segélyhívás a NeoPBX-en keresztül megy.';
+
+  @override
   String get callEmergencyTitle => 'Segélyhívás';
 
   @override

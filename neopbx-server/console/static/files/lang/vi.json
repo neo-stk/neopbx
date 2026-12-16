@@ -6338,6 +6338,7 @@
       "and": "{first} và {second}",
       "emergency_open": "Mở trình gọi điện",
       "emergency_text": "Số khẩn cấp luôn được gọi bằng ứng dụng điện thoại của thiết bị, không bao giờ qua NeoPBX.",
+      "emergency_through_pbx": "Điện thoại không mở được ứng dụng gọi, nên cuộc gọi khẩn cấp đi qua NeoPBX.",
       "emergency_title": "Cuộc gọi khẩn cấp",
       "find_colleague": "Tìm đồng nghiệp",
       "hang_up": "Gác máy",

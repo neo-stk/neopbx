@@ -6338,6 +6338,7 @@
       "and": "{first} ja {second}",
       "emergency_open": "Avaa puhelinsovellus",
       "emergency_text": "Hätänumerot soitetaan aina puhelimen omalla puhelinsovelluksella, ei koskaan NeoPBX:n kautta.",
+      "emergency_through_pbx": "Puhelin ei voinut avata soittosovellusta, joten hätäpuhelu kulkee NeoPBX:n kautta.",
       "emergency_title": "Hätäpuhelu",
       "find_colleague": "Etsi kollega",
       "hang_up": "Lopeta puhelu",

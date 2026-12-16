@@ -29,6 +29,7 @@
   "callElsewhereTaking": "Đang nhận cuộc gọi…",
   "callEmergencyOpen": "Mở trình gọi điện",
   "callEmergencyText": "Số khẩn cấp luôn được gọi bằng ứng dụng điện thoại của thiết bị, không bao giờ qua NeoPBX.",
+  "callEmergencyThroughPbx": "Điện thoại không mở được ứng dụng gọi, nên cuộc gọi khẩn cấp đi qua NeoPBX.",
   "callEmergencyTitle": "Cuộc gọi khẩn cấp",
   "callEndAnsweredElsewhere": "Đã nghe trên thiết bị khác.",
   "callEndBusy": "Đường dây bận.",

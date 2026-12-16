@@ -313,6 +313,12 @@ abstract class AppLocalizations {
   /// **'Emergency numbers go through your phone\'s own dialer, never through NeoPBX.'**
   String get callEmergencyText;
 
+  /// Product key mobile.call.emergency_through_pbx
+  ///
+  /// In en, this message translates to:
+  /// **'Your phone could not open its dialer, so the emergency call goes through NeoPBX.'**
+  String get callEmergencyThroughPbx;
+
   /// Product key mobile.call.emergency_title
   ///
   /// In en, this message translates to:

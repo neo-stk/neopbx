@@ -29,6 +29,7 @@
   "callElsewhereTaking": "Anruf wird übernommen…",
   "callEmergencyOpen": "Telefon-App öffnen",
   "callEmergencyText": "Notrufe gehen immer über die Telefon-App deines Geräts, nie über NeoPBX.",
+  "callEmergencyThroughPbx": "Dein Gerät konnte seine Telefon-App nicht öffnen, daher geht der Notruf über NeoPBX.",
   "callEmergencyTitle": "Notruf",
   "callEndAnsweredElsewhere": "Auf einem anderen Gerät angenommen.",
   "callEndBusy": "Die Leitung war besetzt.",

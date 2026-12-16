@@ -6338,6 +6338,7 @@
       "and": "{first} and {second}",
       "emergency_open": "Open phone dialer",
       "emergency_text": "Emergency numbers go through your phone's own dialer, never through NeoPBX.",
+      "emergency_through_pbx": "Your phone could not open its dialer, so the emergency call goes through NeoPBX.",
       "emergency_title": "Emergency call",
       "find_colleague": "Find a colleague",
       "hang_up": "Hang up",

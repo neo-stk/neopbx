@@ -29,6 +29,7 @@
   "callElsewhereTaking": "통화를 넘겨받는 중…",
   "callEmergencyOpen": "전화 앱 열기",
   "callEmergencyText": "긴급 전화번호는 NeoPBX가 아니라 휴대전화의 기본 전화 앱으로 연결됩니다.",
+  "callEmergencyThroughPbx": "휴대전화의 전화 앱을 열 수 없어 긴급 전화가 NeoPBX를 통해 연결됩니다.",
   "callEmergencyTitle": "긴급 통화",
   "callEndAnsweredElsewhere": "다른 기기에서 받았습니다.",
   "callEndBusy": "통화 중이었습니다.",

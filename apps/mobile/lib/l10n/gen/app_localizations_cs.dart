@@ -105,6 +105,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get callEmergencyText => 'Tísňová čísla volá přímo telefon, nikdy NeoPBX.';
 
   @override
+  String get callEmergencyThroughPbx => 'Telefon nedokázal otevřít vytáčení, proto tísňové volání jde přes NeoPBX.';
+
+  @override
   String get callEmergencyTitle => 'Tísňové volání';
 
   @override

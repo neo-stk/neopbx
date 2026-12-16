@@ -105,6 +105,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get callEmergencyText => '緊急通報番号は NeoPBX ではなく、端末の標準の電話アプリから発信します。';
 
   @override
+  String get callEmergencyThroughPbx => '端末の電話アプリを開けなかったため、緊急通報は NeoPBX を通して発信されます。';
+
+  @override
   String get callEmergencyTitle => '緊急通報';
 
   @override

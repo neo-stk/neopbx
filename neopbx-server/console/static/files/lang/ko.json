@@ -6338,6 +6338,7 @@
       "and": "{first}, {second}",
       "emergency_open": "전화 앱 열기",
       "emergency_text": "긴급 전화번호는 NeoPBX가 아니라 휴대전화의 기본 전화 앱으로 연결됩니다.",
+      "emergency_through_pbx": "휴대전화의 전화 앱을 열 수 없어 긴급 전화가 NeoPBX를 통해 연결됩니다.",
       "emergency_title": "긴급 통화",
       "find_colleague": "동료 찾기",
       "hang_up": "통화 종료",

@@ -6338,6 +6338,7 @@
       "and": "{first} dan {second}",
       "emergency_open": "Buka aplikasi telepon",
       "emergency_text": "Nomor darurat selalu dihubungi melalui aplikasi telepon perangkat, tidak pernah melalui NeoPBX.",
+      "emergency_through_pbx": "Ponsel Anda tidak dapat membuka aplikasi teleponnya, jadi panggilan darurat melalui NeoPBX.",
       "emergency_title": "Panggilan darurat",
       "find_colleague": "Cari rekan",
       "hang_up": "Tutup telepon",

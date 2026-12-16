@@ -106,6 +106,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Acil numaralar her zaman telefonun kendi arama uygulamasından aranır, asla NeoPBX üzerinden aranmaz.';
 
   @override
+  String get callEmergencyThroughPbx =>
+      'Telefonunuz arama uygulamasını açamadı, bu yüzden acil arama NeoPBX üzerinden yapılıyor.';
+
+  @override
   String get callEmergencyTitle => 'Acil arama';
 
   @override

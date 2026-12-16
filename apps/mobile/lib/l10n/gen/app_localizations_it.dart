@@ -106,6 +106,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get callEmergencyText => 'I numeri di emergenza passano sempre dal tastierino del telefono, mai da NeoPBX.';
 
   @override
+  String get callEmergencyThroughPbx =>
+      'Il telefono non è riuscito ad aprire il tastierino, quindi la chiamata di emergenza passa da NeoPBX.';
+
+  @override
   String get callEmergencyTitle => 'Chiamata di emergenza';
 
   @override

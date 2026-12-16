@@ -29,6 +29,7 @@
   "callElsewhereTaking": "Se preia apelul…",
   "callEmergencyOpen": "Deschide aplicația Telefon",
   "callEmergencyText": "Numerele de urgență se apelează întotdeauna prin aplicația Telefon a dispozitivului, niciodată prin NeoPBX.",
+  "callEmergencyThroughPbx": "Telefonul nu a putut deschide aplicația de apelare, așa că apelul de urgență trece prin NeoPBX.",
   "callEmergencyTitle": "Apel de urgență",
   "callEndAnsweredElsewhere": "Preluat pe alt dispozitiv.",
   "callEndBusy": "Linia era ocupată.",

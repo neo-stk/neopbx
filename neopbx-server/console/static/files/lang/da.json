@@ -6338,6 +6338,7 @@
       "and": "{first} og {second}",
       "emergency_open": "Åbn telefonappen",
       "emergency_text": "Nødnumre ringes altid op via telefonens egen opkaldsapp, aldrig via NeoPBX.",
+      "emergency_through_pbx": "Din telefon kunne ikke åbne sin opkaldsapp, så nødopkaldet går gennem NeoPBX.",
       "emergency_title": "Nødopkald",
       "find_colleague": "Find en kollega",
       "hang_up": "Læg på",

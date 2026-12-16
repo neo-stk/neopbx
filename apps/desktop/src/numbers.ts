@@ -214,13 +214,17 @@ function presentationCodes(country: string | null): readonly string[] {
 /**
  * Whether a key is a form, also after any number of codes come off its
  * front, as the server reads it (Go Plan.EmergencyReading, P158):
- * "#31#*31#112" is 112.
+ * "#31#*31#112" is 112. At most one code fits at each place, so it is a
+ * loop over the key, not a recursion (P158c (5)).
  */
 function readAfterCodes(key: string, codes: readonly string[], isForm: (k: string) => boolean): boolean {
-	if (isForm(key)) return true;
-	return codes.some(
-		(c) => key.length > c.length && key.startsWith(c) && readAfterCodes(key.slice(c.length), codes, isForm)
-	);
+	let i = 0;
+	for (;;) {
+		if (isForm(key.slice(i))) return true;
+		const code = codes.find((c) => key.length - i > c.length && key.startsWith(c, i));
+		if (!code) return false;
+		i += code.length;
+	}
 }
 
 /**

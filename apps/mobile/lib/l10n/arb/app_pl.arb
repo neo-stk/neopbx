@@ -29,6 +29,7 @@
   "callElsewhereTaking": "Przejmowanie połączenia…",
   "callEmergencyOpen": "Otwórz aplikację Telefon",
   "callEmergencyText": "Numery alarmowe są zawsze wybierane przez aplikację Telefon, nigdy przez NeoPBX.",
+  "callEmergencyThroughPbx": "Telefon nie mógł otworzyć aplikacji do dzwonienia, więc połączenie alarmowe idzie przez NeoPBX.",
   "callEmergencyTitle": "Połączenie alarmowe",
   "callEndAnsweredElsewhere": "Odebrano na innym urządzeniu.",
   "callEndBusy": "Linia była zajęta.",

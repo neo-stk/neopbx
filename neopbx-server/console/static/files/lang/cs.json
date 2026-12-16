@@ -6338,6 +6338,7 @@
       "and": "{first} a {second}",
       "emergency_open": "Otevřít aplikaci Telefon",
       "emergency_text": "Tísňová čísla volá přímo telefon, nikdy NeoPBX.",
+      "emergency_through_pbx": "Telefon nedokázal otevřít vytáčení, proto tísňové volání jde přes NeoPBX.",
       "emergency_title": "Tísňové volání",
       "find_colleague": "Najít kolegu",
       "hang_up": "Zavěsit",

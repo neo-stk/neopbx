@@ -29,6 +29,7 @@
   "callElsewhereTaking": "Tomando la llamada…",
   "callEmergencyOpen": "Abrir marcador del teléfono",
   "callEmergencyText": "Los números de emergencia se llaman desde el marcador del teléfono, nunca desde NeoPBX.",
+  "callEmergencyThroughPbx": "Tu teléfono no pudo abrir su marcador, así que la llamada de emergencia pasa por NeoPBX.",
   "callEmergencyTitle": "Llamada de emergencia",
   "callEndAnsweredElsewhere": "Contestada en otro dispositivo.",
   "callEndBusy": "La línea estaba ocupada.",

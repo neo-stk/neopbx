@@ -29,6 +29,7 @@
   "callElsewhereTaking": "Gesprek wordt overgenomen…",
   "callEmergencyOpen": "Telefoon-app openen",
   "callEmergencyText": "Noodnummers gaan altijd via de eigen telefoon-app van je toestel, nooit via NeoPBX.",
+  "callEmergencyThroughPbx": "Je toestel kon de telefoon-app niet openen, dus het noodnummer wordt gebeld via NeoPBX.",
   "callEmergencyTitle": "Noodoproep",
   "callEndAnsweredElsewhere": "Op een ander apparaat aangenomen.",
   "callEndBusy": "De lijn was bezet.",

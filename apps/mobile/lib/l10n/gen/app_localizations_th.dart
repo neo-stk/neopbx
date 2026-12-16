@@ -105,6 +105,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get callEmergencyText => 'หมายเลขฉุกเฉินจะโทรผ่านแอปโทรศัพท์ของเครื่องเสมอ ไม่ผ่าน NeoPBX';
 
   @override
+  String get callEmergencyThroughPbx => 'โทรศัพท์เปิดแอปโทรออกไม่ได้ การโทรฉุกเฉินจึงผ่าน NeoPBX';
+
+  @override
   String get callEmergencyTitle => 'การโทรฉุกเฉิน';
 
   @override

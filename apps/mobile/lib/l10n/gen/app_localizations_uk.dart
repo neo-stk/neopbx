@@ -106,6 +106,10 @@ class AppLocalizationsUk extends AppLocalizations {
       'Екстрені номери завжди набираються через стандартний телефон пристрою, ніколи через NeoPBX.';
 
   @override
+  String get callEmergencyThroughPbx =>
+      'Телефон не зміг відкрити застосунок для дзвінків, тому екстрений виклик іде через NeoPBX.';
+
+  @override
   String get callEmergencyTitle => 'Екстрений виклик';
 
   @override
