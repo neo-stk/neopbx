@@ -129,12 +129,14 @@ func startSIPBlocker(ctx context.Context, cfg *config.Config, db *store.DB, sec 
 		}
 	}
 	sec.SetSIPBlocker(b)
+	// In both modes the job keeps the addresses that are never blocked up
+	// to date; with the firewall it keeps the table too
+	registry.Add("sip firewall", b.Run)
 	if b.Firewall == nil {
 		log.Printf("Blocked SIP addresses: Asterisk rejects them (firewall: %s)", b.Reason)
 		return b
 	}
 	log.Printf("Blocked SIP addresses: the firewall drops them (nftables table inet %s)", table)
-	registry.Add("sip firewall", b.Run)
 	return b
 }
 

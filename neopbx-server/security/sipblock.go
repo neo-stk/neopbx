@@ -77,9 +77,11 @@ type SIPBlocker struct {
 	Resolve func(ctx context.Context, host string) ([]netip.Addr, error)
 	Now     func() time.Time
 
-	mu     sync.Mutex
-	seen   map[netip.Addr]time.Time
-	status atomic.Pointer[SIPBlockStatus]
+	mu   sync.Mutex
+	seen map[netip.Addr]time.Time
+	// exceptions are seen's addresses as of the last look, sorted
+	exceptions []netip.Prefix
+	status     atomic.Pointer[SIPBlockStatus]
 	// applied are the networks of the set as the firewall holds it now
 	applied atomic.Pointer[[]netip.Prefix]
 	// lastFingerprint is fingerprint of what the applied set was made of
@@ -179,14 +181,41 @@ func (b *SIPBlocker) protected(ctx context.Context, m *sipModel, rules []Rule) [
 	for _, a := range m.own {
 		keep(a)
 	}
+	var seen []netip.Prefix
 	for a, at := range b.seen {
 		if now.Sub(at) > seenFor {
 			delete(b.seen, a)
 			continue
 		}
-		out = append(out, netip.PrefixFrom(a, a.BitLen()))
+		seen = append(seen, netip.PrefixFrom(a, a.BitLen()))
 	}
-	return out
+	slices.SortFunc(seen, func(x, y netip.Prefix) int { return x.Addr().Compare(y.Addr()) })
+	b.exceptions = seen
+	return append(out, seen...)
+}
+
+// Exceptions are the addresses a phone or a trunk was registered from or
+// looked up to in the last day, and the server's own: Asterisk's list
+// permits them too, so they are never blocked, with or without the
+// firewall (decision P154a).
+func (b *SIPBlocker) Exceptions() []netip.Prefix {
+	if b == nil {
+		return nil
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.Clone(b.exceptions)
+}
+
+// refresh looks the exceptions up again and reports whether they changed.
+func (b *SIPBlocker) refresh(ctx context.Context) bool {
+	m := lastSIP.Load()
+	if m == nil || b.S == nil {
+		return false
+	}
+	before := b.Exceptions()
+	b.protected(ctx, m, b.S.Matcher().all())
+	return !slices.Equal(before, b.Exceptions())
 }
 
 func (b *SIPBlocker) resolve(ctx context.Context, host string) ([]netip.Addr, error) {
@@ -252,9 +281,6 @@ func (b *SIPBlocker) Sync(ctx context.Context) error {
 // it empties the set, so a server that stops for good leaves no block in
 // the firewall.
 func (b *SIPBlocker) Run(ctx context.Context) {
-	if b.Firewall == nil {
-		return
-	}
 	b.wake = make(chan struct{}, 1)
 	b.S.OnChange(func() {
 		select {
@@ -265,11 +291,23 @@ func (b *SIPBlocker) Run(ctx context.Context) {
 	t := time.NewTicker(syncEvery)
 	defer t.Stop()
 	for {
-		if err := b.Sync(ctx); err != nil && ctx.Err() == nil {
+		before := b.Exceptions()
+		if b.Firewall == nil {
+			// Without the firewall only Asterisk's list keeps them out:
+			// its exceptions are kept up to date all the same
+			b.refresh(ctx)
+		} else if err := b.Sync(ctx); err != nil && ctx.Err() == nil {
 			logging.Logf("security", "WARN: the firewall set of blocked SIP addresses: %v", err)
+		}
+		if !slices.Equal(before, b.Exceptions()) {
+			// Asterisk's list permits them: write it again
+			b.S.fire()
 		}
 		select {
 		case <-ctx.Done():
+			if b.Firewall == nil {
+				return
+			}
 			b.applied.Store(nil)
 			clear, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			if err := b.Firewall.Clear(clear); err != nil {

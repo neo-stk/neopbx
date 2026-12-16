@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
 
 // recordingFirewall is a Firewall that keeps what it was asked to do.
@@ -314,4 +315,69 @@ func TestTheSetIsRebuiltOnlyWhenWhatItIsMadeOfChanges(t *testing.T) {
 	sync("the table went", 5)
 	fw.gone = false
 	sync("back to nothing changed", 5)
+}
+
+// Without the firewall Asterisk's list permits what the firewall would
+// never drop: a phone's registered address and a trunk's looked-up one,
+// inside a blocked network too. A new such address makes the list's
+// listeners run, so Asterisk's file follows (decision P154a).
+func TestAsteriskListNeverBlocksPhonesAndTrunksWithoutTheFirewall(t *testing.T) {
+	s := New(Options{})
+	s.matcher.Store(NewMatcher([]Rule{rule(t, ActionBlock, "203.0.113.0/24")}))
+	m := &pbx.Model{}
+	m.Asterisk.System.UDP = astconf.Listener{Enabled: true, Port: 5060}
+	m.Asterisk.Trunks = []astconf.Trunk{{ID: "a", Host: "sip.provider.example"}}
+	part := Part{S: s}
+	if err := part.Fill(t.Context(), m); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { lastSIP.Store(nil) })
+	var contacts []netip.Addr
+	b := &SIPBlocker{S: s, Reason: FirewallNoPermission,
+		Contacts: func(context.Context) ([]netip.Addr, error) { return contacts, nil },
+		Resolve: func(context.Context, string) ([]netip.Addr, error) {
+			return []netip.Addr{netip.MustParseAddr("203.0.113.20")}, nil
+		}}
+	s.SetSIPBlocker(b)
+	fired := make(chan struct{}, 8)
+	s.OnChange(func() { fired <- struct{}{} })
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { defer close(done); b.Run(ctx) }()
+	t.Cleanup(func() { cancel(); <-done })
+	select {
+	case <-fired:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the trunk's looked-up address did not make Asterisk's list follow")
+	}
+	if err := part.Fill(t.Context(), m); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(m.Asterisk.ACL.Permit, "203.0.113.20/32") {
+		t.Errorf("Asterisk's list does not permit the trunk's looked-up address: %v", m.Asterisk.ACL.Permit)
+	}
+	// A phone registers from inside the blocked network
+	contacts = []netip.Addr{netip.MustParseAddr("203.0.113.77")}
+	b.S.fire()
+	select {
+	case <-fired:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the phone's address did not make Asterisk's list follow")
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if err := part.Fill(t.Context(), m); err != nil {
+			t.Fatal(err)
+		}
+		if slices.Contains(m.Asterisk.ACL.Permit, "203.0.113.77/32") {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("Asterisk's list does not permit the phone's address: %v", m.Asterisk.ACL.Permit)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !slices.Contains(m.Asterisk.ACL.Deny, "203.0.113.0/24") {
+		t.Errorf("the block is gone from Asterisk's list: %v", m.Asterisk.ACL.Deny)
+	}
 }

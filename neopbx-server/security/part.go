@@ -65,7 +65,11 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 	if a, err := netip.ParseAddr(m.Asterisk.System.HTTP.Address); err == nil {
 		own = append(own, a.Unmap())
 	}
-	deny, permit, left := p.S.Matcher().acl(astconf.MaxACLEntries, own, trunkNetworks(m.Asterisk.Trunks))
+	// Never blocked, with or without the firewall: the trunks' networks,
+	// and the addresses phones and trunks were registered from or looked
+	// up to in the last day (decision P154a)
+	extra := append(trunkNetworks(m.Asterisk.Trunks), p.S.sipBlocker.Load().Exceptions()...)
+	deny, permit, left := p.S.Matcher().acl(astconf.MaxACLEntries, own, extra)
 	m.Asterisk.ACL = astconf.ACL{Deny: deny, Permit: permit}
 	lastACL.Store(&aclState{deny: len(deny), permit: len(permit), left: left})
 	lastSIP.Store(sipModelOf(m.Asterisk, own))
