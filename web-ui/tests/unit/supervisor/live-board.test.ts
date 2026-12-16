@@ -46,6 +46,7 @@ function member(over: Partial<SupervisorLiveAgentQueue> = {}): SupervisorLiveAge
 		answered: 0,
 		free: false,
 		may_change: true,
+		by_status: false,
 		...over
 	};
 }

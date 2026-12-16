@@ -462,7 +462,8 @@
 			return qn ? t('supervisor.live_paused_in', { name: qn }) : t('supervisor.live_agent_away');
 		}
 		if (qm && !qm.logged_in && (queueFilter !== 'all' || !a.queues.some((m) => m.logged_in))) {
-			return t('switchboard.agent_off');
+			// Logged out by their status says why, so nobody takes them for gone
+			return qm.by_status ? t('supervisor.live_logged_out_by_status') : t('switchboard.agent_off');
 		}
 		const base = agentStatusWord(a);
 		if (a.status_message) return `${base}, ${a.status_message}`;

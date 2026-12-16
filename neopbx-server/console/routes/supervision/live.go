@@ -94,6 +94,10 @@ type liveBoardAgentQueue struct {
 	// queue's card and the agent's row count with.
 	Free      bool `json:"free"`
 	MayChange bool `json:"may_change"`
+	// ByStatus is set while the agent's status logged them out of the
+	// queue (the status's queues mode, #321); they come back in when a
+	// status that does not log out follows.
+	ByStatus bool `json:"by_status"`
 }
 
 // liveBoardPerson is one extension the person may see through
@@ -350,6 +354,11 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 	supervisedAgentsByQueueID := map[string]map[string]bool{}
 	waitingInVisibleQueue := map[string]bool{}
 	if canQueues {
+		byStatus, err := statusLogouts(ctx, h.d.Store, queueList)
+		if err != nil {
+			routeutil.Internal(w, r, "status logouts", err)
+			return
+		}
 		qList := queueList
 		reads := queueReads{}
 		if reads.breaks, err = queuestore.Breaks(ctx, h.d.Store); err != nil {
@@ -419,6 +428,7 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 					Answered:    ma.Answered,
 					Free:        isFree,
 					MayChange:   mq.MayChangeAgents,
+					ByStatus:    !ma.LoggedIn && byStatus[mq.ID+":"+ma.ExtensionID],
 				})
 			}
 			if h.d.Queues != nil && h.d.Queues.Manager != nil {
@@ -1098,4 +1108,31 @@ func (h *handlers) queuesInView(ctx context.Context, g *access.Grants, sup []int
 		}
 	}
 	return list, nil
+}
+
+// statusLogouts are the memberships of the queues that the agent's status
+// logged out (#321), keyed "queueID:extensionID", read in one statement.
+func statusLogouts(ctx context.Context, db *store.DB, list []queuestore.Queue) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(list) == 0 {
+		return out, nil
+	}
+	ids := make([]int64, len(list))
+	for i, q := range list {
+		ids[i] = q.ID
+	}
+	in, args := store.In(ids)
+	rows, err := db.Query(ctx, `SELECT queue_id, extension_id FROM queue_agents WHERE status_out = 1 AND queue_id IN `+in, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var q, ext int64
+		if err := rows.Scan(&q, &ext); err != nil {
+			return nil, err
+		}
+		out[idText(q)+":"+idText(ext)] = true
+	}
+	return out, rows.Err()
 }
