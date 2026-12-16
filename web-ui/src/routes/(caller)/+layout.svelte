@@ -43,6 +43,7 @@
 	import SearchBox from '#lib/caller/SearchBox.svelte';
 	import SheetHost from '#lib/caller/SheetHost.svelte';
 	import SideDetail from '#lib/caller/SideDetail.svelte';
+	import { markHandled } from '#lib/caller/clipboard.ts';
 	import { pastedNumber } from '#lib/caller/smartpaste.ts';
 	import StatusButton from '#lib/caller/StatusButton.svelte';
 	import { myStatus } from '#lib/caller/status.svelte.ts';
@@ -554,6 +555,7 @@
 		const n = pastedNumber(e.clipboardData?.getData('text') ?? '');
 		if (!n) return;
 		e.preventDefault();
+		markHandled(n);
 		ui.paste(n);
 	}
 

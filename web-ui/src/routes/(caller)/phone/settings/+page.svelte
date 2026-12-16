@@ -45,6 +45,7 @@
 	import { browserMedia, RING_TONE_IDS } from '#lib/softphone/media.ts';
 	import { can, session } from '#lib/state/session.svelte.ts';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
+	import { setSmartPaste, smartPasteOn } from '#lib/caller/clipboard.ts';
 	import { readPref, writePref } from '#lib/util/storage.ts';
 	import { caller, CALLER_PREF } from '#lib/webcaller/caller.svelte.ts';
 	import { install, promptInstall, registration } from '#lib/webcaller/install.svelte.ts';
@@ -94,6 +95,7 @@
 	const supported = typeof window !== 'undefined' && typeof Notification !== 'undefined';
 	let permission = $state<NotificationPermission>(supported ? Notification.permission : 'denied');
 	let notifyInTab = $state(readPref(NOTIFY_PREF) !== 'off');
+	let smartPaste = $state(smartPasteOn());
 
 	async function askPermission() {
 		if (!supported) return;
@@ -270,6 +272,19 @@
 					</div>
 					{#if !snap.can_choose_speaker}<p class="quiet">{t('webcaller.settings.no_speaker_choice')}</p>{/if}
 				{/if}
+			</div>
+
+			<div class="group">
+				<h2 class="label">{t('caller.tabs.dial')}</h2>
+				<LineRow
+					label={t('mobile.settings.smart_paste')}
+					glyph="paste"
+					checked={smartPaste}
+					onclick={() => {
+						smartPaste = !smartPaste;
+						setSmartPaste(smartPaste);
+					}}
+				/>
 			</div>
 
 			<div class="group">

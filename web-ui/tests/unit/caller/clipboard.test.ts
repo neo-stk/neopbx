@@ -3,13 +3,21 @@
  * clipboard is offered only when the page may read it without asking; a
  * click on Paste reads it and keeps only the number.
  */
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
 	canPaste,
+	forgetHandled,
+	markHandled,
 	offeredNumber,
 	readNumber,
+	setSmartPaste,
 	type ClipboardHost
 } from '../../../src/lib/caller/clipboard.ts';
+
+afterEach(() => {
+	setSmartPaste(true);
+	forgetHandled();
+});
 
 function host(text: string, state: string | 'throws'): ClipboardHost & { reads: () => number } {
 	const readText = vi.fn(async () => text);
@@ -53,5 +61,23 @@ describe('smart paste', () => {
 		expect(await readNumber(host('no number here', 'prompt'))).toBeNull();
 		expect(canPaste({})).toBe(false);
 		expect(await readNumber({})).toBeNull();
+	});
+
+	test('Smart paste off in Settings offers nothing and reads nothing (#973)', async () => {
+		setSmartPaste(false);
+		const h = host('030 23125 417', 'granted');
+		expect(await offeredNumber(h)).toBe('');
+		expect(h.reads()).toBe(0);
+		setSmartPaste(true);
+		expect(await offeredNumber(h)).toBe('03023125417');
+	});
+
+	test('a number called, pasted or typed over is not offered again (#973)', async () => {
+		const h = host('030 23125 417', 'granted');
+		expect(await offeredNumber(h)).toBe('03023125417');
+		markHandled('03023125417');
+		expect(await offeredNumber(h)).toBe('');
+		// Another number on the clipboard is offered
+		expect(await offeredNumber(host('030 23125 418', 'granted'))).toBe('03023125418');
 	});
 });

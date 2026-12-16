@@ -5,9 +5,41 @@
  * app); elsewhere the dial pad offers a Paste word that reads it on a
  * click, which also works on a phone without a keyboard. Ctrl+V works
  * everywhere (the layout's paste handler).
+ *
+ * As in the phone app, Settings turns the offer off (Smart paste, on by
+ * default, kept in this browser), and a number that was called, pasted or
+ * typed over is not offered again while the page is open.
  */
 
+import { readPref, writePref } from '#lib/util/storage.ts';
 import { pastedNumber, smartPasteNumber } from './smartpaste.ts';
+
+/** 'off' when the person turned Smart paste off in this browser */
+export const SMART_PASTE_PREF = 'neopbx_smart_paste';
+
+export function smartPasteOn(): boolean {
+	return readPref(SMART_PASTE_PREF) !== 'off';
+}
+
+export function setSmartPaste(on: boolean): void {
+	writePref(SMART_PASTE_PREF, on ? null : 'off');
+}
+
+/** Numbers the person already called, pasted or dismissed: not offered again */
+const handled = new Set<string>();
+
+export function markHandled(number: string): void {
+	if (number) handled.add(number);
+}
+
+export function wasHandled(number: string): boolean {
+	return handled.has(number);
+}
+
+/** Forgets the handled numbers (tests) */
+export function forgetHandled(): void {
+	handled.clear();
+}
 
 /** The parts of `navigator` smart paste uses */
 export interface ClipboardHost {
@@ -41,11 +73,12 @@ function offerable(text: string): string {
  */
 export async function offeredNumber(nav: ClipboardHost | undefined): Promise<string> {
 	const read = reader(nav);
-	if (!read || !nav?.permissions) return '';
+	if (!read || !nav?.permissions || !smartPasteOn()) return '';
 	try {
 		const p = await nav.permissions.query({ name: 'clipboard-read' as PermissionName });
 		if (p.state !== 'granted') return '';
-		return offerable(await read());
+		const n = offerable(await read());
+		return wasHandled(n) ? '' : n;
 	} catch {
 		// Firefox and Safari do not know the permission name
 		return '';
