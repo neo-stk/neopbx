@@ -749,7 +749,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       if (e.code == 'answer_in_progress') {
         // The server rings this device over SIP for this call already (#868):
         // answer that one, now or as it arrives.
-        final twin = _sipTwin(systemId, fromNumber ?? '');
+        final twin = _sipTwin(systemId, fromNumber ?? '', callId: callId);
         if (twin != null) {
           await _endProvisional(provisionalCallId, tc.TelecomEndReason.answeredElsewhere);
           await _answerEngineCall(twin.$1, twin.$2, _callKey(systemId, twin.$2));
@@ -873,7 +873,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     }
     // The server rang this phone over SIP as well (its socket had been
     // silent, #868) and that call is on the call screen already: one call.
-    if (_sipTwin(pushCall.systemId, fromNumber) case (final slot, final engineCallId)) {
+    if (_sipTwin(pushCall.systemId, fromNumber, callId: callId) case (final slot, final engineCallId)) {
       _pushCalls.remove(provisionalTelecomId);
       pushCall.cancelTimer();
       await _endProvisional(provisionalTelecomId, tc.TelecomEndReason.answeredElsewhere);
@@ -885,20 +885,33 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     if (pushCall.answerRequested) _answerPushCall(pushCall);
   }
 
-  // A call from [number] ringing here over SIP on [systemId].
-  (_SystemSlot, String)? _sipTwin(String systemId, String number) {
+  // The server's call [callId], from [number], ringing here over SIP on
+  // [systemId]. A SIP call that carries the server's call id (X-NeoPBX-Call)
+  // pairs by that id alone; the number counts only when one side has no id
+  // (#902).
+  (_SystemSlot, String)? _sipTwin(String systemId, String number, {String? callId}) {
     final slot = _slots[systemId];
-    if (slot == null || number.isEmpty) return null;
-    final wanted = EmergencyNumbers.normalize(number);
+    if (slot == null) return null;
     for (final snap in slot.engine.state.calls) {
       if (snap.direction == ce.CallDirection.incoming &&
           snap.state == ce.CallState.ringingIn &&
-          snap.remote.number.isNotEmpty &&
-          EmergencyNumbers.normalize(snap.remote.number) == wanted) {
+          _sameCall(snap.serverCallId, snap.remote.number, callId, number)) {
         return (slot, snap.id);
       }
     }
     return null;
+  }
+
+  /// Whether a SIP call ([sipCallId], [sipNumber]) and a push call
+  /// ([pushCallId], [pushNumber]) are the same call: by the server's call id
+  /// when both have it, else by the caller's number.
+  static bool _sameCall(String? sipCallId, String sipNumber, String? pushCallId, String pushNumber) {
+    if (sipCallId != null && sipCallId.isNotEmpty && pushCallId != null && pushCallId.isNotEmpty) {
+      return sipCallId == pushCallId;
+    }
+    return sipNumber.isNotEmpty &&
+        pushNumber.isNotEmpty &&
+        EmergencyNumbers.normalize(sipNumber) == EmergencyNumbers.normalize(pushNumber);
   }
 
   /// A test call the person asked for (#859) rang [provisionalTelecomId]: it
@@ -1001,12 +1014,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     }
   }
 
-  _PushCall? _pushCallFor(String systemId, String number) {
-    if (number.isEmpty) return null;
-    final wanted = EmergencyNumbers.normalize(number);
+  _PushCall? _pushCallFor(String systemId, String number, {String? callId}) {
     for (final c in _pushCalls.values) {
-      final known = c.party?.number ?? '';
-      if (c.systemId == systemId && known.isNotEmpty && EmergencyNumbers.normalize(known) == wanted) {
+      if (c.systemId == systemId && _sameCall(callId, number, c.callId, c.party?.number ?? '')) {
         return c;
       }
     }
@@ -1898,7 +1908,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     // The same call may ring here by SIP while the phone shows it from a push
     // (the app registered between the wake and the server's decision): it is
     // one call on the phone's call screen.
-    final pushCall = _pushCallFor(slot.system.id, snap.remote.number);
+    final pushCall = _pushCallFor(slot.system.id, snap.remote.number, callId: snap.serverCallId);
     if (pushCall != null) {
       _pushCalls.remove(pushCall.provisionalTelecomId);
       pushCall.cancelTimer();
@@ -2813,6 +2823,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       return c.state == 'ringing' || (c.state == 'routing' && c.ringingDeviceIds.isNotEmpty);
     }).toList();
     if (ringing.isEmpty) return null;
+    final known = snap.serverCallId;
+    if (known != null && ringing.any((c) => c.id == known)) return known;
     if (myDeviceId != null && myDeviceId.isNotEmpty) {
       final onMyDevice = ringing.where((c) => c.ringingDeviceIds.contains(myDeviceId)).toList();
       if (onMyDevice.length == 1) return onMyDevice.first.id;
@@ -2824,6 +2836,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
 
   Future<String?> _resolveServerCallId(_SystemSlot slot, ce.CallSnapshot snap) async {
     await _refreshSlotOwnState(slot.system.id);
+    // The INVITE named the call (X-NeoPBX-Call, #761): the call it named, as
+    // long as the person's calls still hold it.
+    final known = snap.serverCallId;
+    if (known != null && slot.ownCalls.any((c) => c.id == known)) return known;
     final myDeviceId = slot.deviceId;
     if (myDeviceId != null) {
       final onMe = slot.ownCalls.where((c) => c.deviceId == myDeviceId && c.state == 'answered').toList();

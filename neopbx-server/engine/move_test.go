@@ -146,6 +146,28 @@ func TestTheCallerMovesItsCall(t *testing.T) {
 	s.assertClean()
 }
 
+// Every device that rings learns the call's id from the INVITE, so an app
+// pairs the SIP call with its push wake and the API's call by id (#761, #902).
+func TestEveryDeviceLegCarriesTheCallID(t *testing.T) {
+	s := newTwoDevices(t)
+	header := "PJSIP_HEADER(add," + CallHeader + ")"
+	s.a1.Dial("202")
+	s.settle()
+	for _, d := range []*fake.Phone{s.b1, s.b2} {
+		if got := d.Variables()[header]; got != "c1" {
+			t.Fatalf("a device of bob rang with call id %q", got)
+		}
+	}
+	s.b1.Answer()
+	s.settle()
+	if _, err := s.move(MoveRequest{ExtensionID: "bob", DeviceID: "b2"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.b2.Variables()[header]; got != "c1" {
+		t.Fatalf("the moved call rang b2 with call id %q", got)
+	}
+}
+
 // Take: the device that asks rings with the take mark, which the web
 // caller answers by itself.
 func TestTakeMarksTheDial(t *testing.T) {

@@ -40,7 +40,9 @@ class ServerLiveCall {
 
 /// Matches a local [CallSnapshot] to its server call ID from `GET /api/calls/live`.
 ///
-/// Port of `web-ui/src/lib/webcaller/callmatch.ts`: filters to live calls that
+/// A call whose INVITE carried the server's call id
+/// ([CallSnapshot.serverCallId]) matches that live call. Otherwise, as in
+/// `web-ui/src/lib/webcaller/callmatch.ts`: filters to live calls that
 /// involve [deviceId], matches the remote party number (normalizing leading
 /// `0` and `00` prefixes), and returns the ID only when exactly one call matches.
 String? matchEngineCall(
@@ -48,6 +50,14 @@ String? matchEngineCall(
   List<ServerLiveCall> liveCalls,
   String deviceId,
 ) {
+  final known = call.serverCallId;
+  if (known != null) {
+    for (final live in liveCalls) {
+      if (live.id == known && live.state != 'ended') {
+        return live.id;
+      }
+    }
+  }
   final hits = <ServerLiveCall>[];
   for (final live in liveCalls) {
     if (live.state == 'ended' || !_involves(live, deviceId)) {
