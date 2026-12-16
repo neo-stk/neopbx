@@ -200,9 +200,6 @@ type book struct {
 func newBook(t *testing.T, db *store.DB) *book {
 	t.Helper()
 	b := &book{t: t, ctx: context.Background(), db: db}
-	if _, err := db.Migrate(b.ctx); err != nil {
-		t.Fatal(err)
-	}
 	var err error
 	if b.main, err = access.DefaultDepartment(b.ctx, db); err != nil {
 		t.Fatal(err)
@@ -280,7 +277,7 @@ func names(es []Entry) string {
 }
 
 func TestBooksShowPersonalEntriesOnlyToTheirOwnerAndCompanyEntriesByDepartment(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		b := newBook(t, db)
 		if _, err := b.add(b.benV, ScopePersonal, 0, Input{FirstName: "Bens", LastName: "Dentist", Numbers: []Number{{"work", "030 23125100"}}}); err != nil {
 			t.Fatal(err)
@@ -337,7 +334,7 @@ func TestBooksShowPersonalEntriesOnlyToTheirOwnerAndCompanyEntriesByDepartment(t
 }
 
 func TestLookupPrefersThePersonalBookAndRefusesDuplicates(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		b := newBook(t, db)
 		company, err := b.add(b.adaV, ScopeCompany, 0, Input{Company: "Fernhill Supplies", Numbers: []Number{{"work", "030 23125200"}}})
 		if err != nil {

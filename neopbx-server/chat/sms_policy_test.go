@@ -27,7 +27,7 @@ func expectTextRefusal(t *testing.T, err error, code string) {
 func TestSMSChecksTheSendingDepartment(t *testing.T) {
 	for name, multi := range map[string]bool{"departments": false, "companies": true} {
 		t.Run(name, func(t *testing.T) {
-			storetest.Each(t, func(t *testing.T, db *store.DB) {
+			storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 				world := newSMSWorld(t, db)
 				ctx, now := world.ctx, store.TimeValue(world.clock.now())
 				other := world.account("eva", world.support, "user")
@@ -72,7 +72,7 @@ func TestSMSChecksTheSendingDepartment(t *testing.T) {
 }
 
 func TestSMSChecksEmergencyNumbersBeforeLocalExpansionAndOnReply(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		world := newSMSWorld(t, db)
 		if err := db.SetConfig(world.ctx, calling.KeyAreaCode, "30"); err != nil {
 			t.Fatal(err)
@@ -120,7 +120,7 @@ func TestSMSChecksEmergencyNumbersBeforeLocalExpansionAndOnReply(t *testing.T) {
 }
 
 func TestSMSChecksBarringAndCountryLimits(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		world := newSMSWorld(t, db)
 		ctx, ben := world.ctx, world.viewer(world.ben)
 		const to = "+493023125851"
@@ -154,7 +154,7 @@ func TestSMSChecksBarringAndCountryLimits(t *testing.T) {
 }
 
 func TestSMSRechecksRefusedRangesOnReplyAndRetry(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		world := newSMSWorld(t, db)
 		ctx, ben := world.ctx, world.viewer(world.ben)
 		world.inbound("+493023125811", "Hello")

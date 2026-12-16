@@ -224,9 +224,6 @@ type office struct {
 func newOffice(t *testing.T, db *store.DB) *office {
 	t.Helper()
 	o := &office{t: t, ctx: context.Background(), db: db}
-	if _, err := db.Migrate(o.ctx); err != nil {
-		t.Fatal(err)
-	}
 	calls, err := calling.New(db, "test-only-secret-of-web-push")
 	if err != nil {
 		t.Fatal(err)
@@ -317,7 +314,7 @@ func (o *office) subscribe(account int64, path string) Subscription {
 func id(n int64) string { return strconv.FormatInt(n, 10) }
 
 func TestARingingCallIsPushedOnceWithoutTheCallerUnlessTheSettingSaysSo(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		o := newOffice(t, db)
 		o.subscribe(o.ben, "/ben-laptop")
 		o.subscribe(o.ada, "/ada-phone")
@@ -372,7 +369,7 @@ func TestARingingCallIsPushedOnceWithoutTheCallerUnlessTheSettingSaysSo(t *testi
 }
 
 func TestNoPushWhileATabHoldsTheWebCallerOrForTheCallersOwnCall(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		o := newOffice(t, db)
 		o.subscribe(o.ben, "/ben-laptop")
 		n := NewNotifier(o.svc)
@@ -403,7 +400,7 @@ func TestNoPushWhileATabHoldsTheWebCallerOrForTheCallersOwnCall(t *testing.T) {
 }
 
 func TestAGoneSubscriptionIsDeletedAndAFailedOneKeepsItsError(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		o := newOffice(t, db)
 		sub := o.subscribe(o.ben, "/ben-laptop")
 		o.push.status = http.StatusInternalServerError
@@ -426,7 +423,7 @@ func TestAGoneSubscriptionIsDeletedAndAFailedOneKeepsItsError(t *testing.T) {
 }
 
 func TestSubscriptionsMoveWithTheirBrowserAndKeepTheNewest(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		o := newOffice(t, db)
 		first := o.subscribe(o.ben, "/shared")
 		// Ada signs in to the same browser: the subscription is hers now.
@@ -456,7 +453,7 @@ func TestSubscriptionsMoveWithTheirBrowserAndKeepTheNewest(t *testing.T) {
 }
 
 func TestAChatMessageIsPushedWithItsConversationAndNoText(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		o := newOffice(t, db)
 		o.subscribe(o.ben, "/ben")
 		sent, failed, err := o.svc.SendTo(o.ctx, []int64{o.ben}, Message{Type: "chat", ConversationID: "42", At: "2026-12-06T10:00:00.000Z"})
@@ -476,7 +473,7 @@ func TestAChatMessageIsPushedWithItsConversationAndNoText(t *testing.T) {
 // A call fax detection took from Ben's ringing phone is answered by the
 // fax: Ben's browser hears "missed" only when no page arrived (#1461).
 func TestACallDivertedAsAFaxIsPushedAsMissedOnlyWithoutAPage(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		o := newOffice(t, db)
 		o.subscribe(o.ben, "/ben-laptop")
 		n := NewNotifier(o.svc)
