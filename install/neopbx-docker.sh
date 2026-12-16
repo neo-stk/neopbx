@@ -271,16 +271,20 @@ EOF
 }
 
 # apply_sip_firewall writes or removes the helper's file as wanted; a
-# removed helper takes its table with it
+# removed helper takes its table with it. FIREWALL_CHANGED says whether the
+# helper came or went: the server looks for it when it starts.
+FIREWALL_CHANGED=false
 apply_sip_firewall() {
 	if sip_firewall_wanted; then
 		local image
 		image=$(image_of server)
 		[ -n "$image" ] || die "compose.yml names no server image."
+		[ -f "$DIR/$FIREWALL_FILE" ] || FIREWALL_CHANGED=true
 		firewall_compose "$image" >"$DIR/$FIREWALL_FILE"
 		return
 	fi
 	[ -f "$DIR/$FIREWALL_FILE" ] || return 0
+	FIREWALL_CHANGED=true
 	step "Removing the firewall helper"
 	compose rm --stop --force sip-firewall >/dev/null 2>&1 || true
 	remove_firewall_table
@@ -943,7 +947,11 @@ cmd_update() {
 		compose up -d --no-deps sip-firewall
 	fi
 	step "Updating the server"
-	compose up -d --no-deps server
+	if [ "$FIREWALL_CHANGED" = true ]; then
+		compose up -d --no-deps --force-recreate server
+	else
+		compose up -d --no-deps server
+	fi
 	wait_healthy "$SERVER_CONTAINER"
 
 	local want have is_running=false calls=0 shown

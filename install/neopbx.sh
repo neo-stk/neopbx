@@ -1367,10 +1367,16 @@ write_system_files() {
 	if sip_firewall_wanted && ! command -v nft >/dev/null 2>&1; then
 		warn "The firewall helper needs nft: install nftables (apt-get install nftables). Until then Asterisk rejects blocked SIP addresses (docs/security.md)."
 	fi
+	# The server looks for the helper when it starts, so a running server
+	# starts again when the helper comes or goes
+	local had_helper=false changed=false
+	[ -f "$(at "$UNIT_DIR/$FIREWALL_UNIT")" ] && had_helper=true
 	if sip_firewall_wanted; then
 		firewall_unit | write_file "$UNIT_DIR/$FIREWALL_UNIT" 0644
+		[ "$had_helper" = true ] || changed=true
 	else
 		remove_firewall
+		[ "$had_helper" = false ] || changed=true
 	fi
 	server_unit | write_file "$UNIT_DIR/$SERVER_UNIT" 0644
 	asterisk_unit | write_file "$UNIT_DIR/$ASTERISK_UNIT" 0644
@@ -1387,6 +1393,9 @@ write_system_files() {
 		# Started again, so it runs this release's binary
 		{ systemctl enable "$FIREWALL_UNIT" >/dev/null 2>&1 && systemctl restart "$FIREWALL_UNIT" >/dev/null 2>&1; } ||
 			warn "Could not start $FIREWALL_UNIT."
+	fi
+	if [ "$changed" = true ]; then
+		systemctl try-restart "$SERVER_UNIT" >/dev/null 2>&1 || warn "Could not start $SERVER_UNIT again."
 	fi
 	ok "Wrote $UNIT_DIR/$SERVER_UNIT, $UNIT_DIR/$ASTERISK_UNIT, $LOGROTATE with its timer, and $CLI"
 }
