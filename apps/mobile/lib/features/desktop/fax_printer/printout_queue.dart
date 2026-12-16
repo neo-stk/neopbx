@@ -49,9 +49,11 @@ class PrintoutQueue {
     for (final item in items) {
       if (known.contains(item.id)) continue;
       final pending = _outstanding;
+      // Each printout that arrives is one the program counted at the start, also the print that opened the
+      // app, which arrives to be opened (#1995): nothing it counted stays waiting after its printout came
+      if (pending != null && pending > 0) _outstanding = pending - 1;
       if (pending != null && pending > 0 && item.offerOnly != false) {
         _oldest ??= item.id;
-        _outstanding = pending - 1;
       } else if (canOpen && (item.offerOnly == false || (item.offerOnly == null && pending == 0))) {
         final received = item.received;
         if (received == null || (activeSince != null && received.isBefore(activeSince))) continue;

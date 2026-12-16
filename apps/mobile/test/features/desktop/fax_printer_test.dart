@@ -2336,6 +2336,20 @@ cat >/dev/null
     expect(empty.take(asked: false)?.id, '1');
   });
 
+  test('the print that opened the app is counted once', () {
+    final start = DateTime(2026, 12, 16, 18, 49);
+    // The program counts the print that opened the app among the waiting ones, then hands it over to be opened
+    final queue = PrintoutQueue(
+      registered: true,
+      waiting: printerWaiting({'count': 1, 'since': start.toIso8601String()}),
+    );
+    expect(queue.outstanding, 1);
+    queue.update([Printout('a1', 'letter', 3, start.add(const Duration(seconds: 2)), offerOnly: false)], canOpen: true);
+    expect(queue.take(asked: false)?.id, 'a1');
+    expect(queue.outstanding, 0);
+    expect(queue.waiting, isEmpty);
+  });
+
   testWidgets('activation replaces the startup count and late offer-only jobs stay in Fax', (tester) async {
     final snapshot = (count: 1, since: DateTime(2026, 12, 12, 8));
     final printer = _Printer(registered: true, waiting: (count: 2, since: snapshot.since))
