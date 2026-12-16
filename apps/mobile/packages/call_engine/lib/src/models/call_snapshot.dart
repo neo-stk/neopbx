@@ -60,6 +60,7 @@ class CallSnapshot {
     this.transferring = false,
     this.merged = false,
     this.takeCallId,
+    this.serverCallId,
     this.statistics,
     this.microphoneMissing = false,
     this.microphoneChangedTo,
@@ -89,6 +90,10 @@ class CallSnapshot {
 
   /// Value of `X-NeoPBX-Take` on an incoming INVITE, when present.
   final String? takeCallId;
+
+  /// The server's id of this call from the incoming INVITE (`X-NeoPBX-Call`),
+  /// when the server sent it.
+  final String? serverCallId;
 
   final CallStatistics? statistics;
 
@@ -131,6 +136,7 @@ class CallSnapshot {
     bool? transferring,
     bool? merged,
     String? takeCallId,
+    String? serverCallId,
     CallStatistics? statistics,
     bool clearStatistics = false,
     bool? microphoneMissing,
@@ -152,6 +158,7 @@ class CallSnapshot {
       transferring: transferring ?? this.transferring,
       merged: merged ?? this.merged,
       takeCallId: takeCallId ?? this.takeCallId,
+      serverCallId: serverCallId ?? this.serverCallId,
       statistics: clearStatistics ? null : (statistics ?? this.statistics),
       microphoneMissing: microphoneMissing ?? this.microphoneMissing,
       microphoneChangedTo: microphoneChangedTo == null ? this.microphoneChangedTo : microphoneChangedTo(),
@@ -179,6 +186,7 @@ class CallSnapshot {
         other.transferring == transferring &&
         other.merged == merged &&
         other.takeCallId == takeCallId &&
+        other.serverCallId == serverCallId &&
         other.statistics == statistics &&
         other.microphoneMissing == microphoneMissing &&
         other.microphoneChangedTo == microphoneChangedTo;
@@ -201,6 +209,7 @@ class CallSnapshot {
         transferring,
         merged,
         takeCallId,
+        serverCallId,
         statistics,
         microphoneMissing,
         microphoneChangedTo,

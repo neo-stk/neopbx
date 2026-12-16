@@ -336,6 +336,7 @@ class FakeSipServer {
     String? paiNumber,
     String? paiName,
     String? sdp,
+    List<SipHeader> extraHeaders = const <SipHeader>[],
   }) {
     final socket = activeSocket;
     if (socket == null) {
@@ -365,6 +366,7 @@ class FakeSipServer {
                 ? '"$paiName" <sip:$paiNumber@$domain>'
                 : '<sip:$paiNumber@$domain>',
           ),
+        ...extraHeaders,
         const SipHeader('Content-Type', 'application/sdp'),
       ],
       body: offerSdp,

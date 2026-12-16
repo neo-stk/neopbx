@@ -2333,6 +2333,7 @@ class _ManagedCall {
       transferring: transferring,
       merged: merged,
       takeCallId: session.takeCallId,
+      serverCallId: session.serverCallId,
       statistics: statistics,
       microphoneMissing: microphoneMissing,
       microphoneChangedTo: microphoneChangedTo,

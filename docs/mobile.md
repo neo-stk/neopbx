@@ -1629,7 +1629,9 @@ in one sentence that calls arrive only while the app is open (`pushAvailableProv
    answered elsewhere when the item is gone.
 4. Answer on the call screen, the notification or the lock screen calls `handleWake`: SIP
    registers, `POST /api/me/calls/{id}/answer` asks the server to ring this device with
-   `X-NeoPBX-Take`, and that INVITE is answered at once and bound to the ringing call. When the
+   `X-NeoPBX-Take`, and that INVITE is answered at once and bound to the ringing call. A SIP call
+   and a push call are one call when the INVITE's `X-NeoPBX-Call` names the push item's call id
+   (the caller's number only when one of them has no id). When the
    ring time ends while that device connects, nothing moves on at "no answer" until it answered or
    its own ring time is over: not the person's forward on no answer or voicemail, not a ring
    group's next member, no-answer destination or live state, not a queue's missed offer or

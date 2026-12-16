@@ -45,6 +45,11 @@ const SegmentMove = "move"
 // such a call by itself when it asked for exactly this call.
 const TakeHeader = "X-NeoPBX-Take"
 
+// CallHeader is the SIP header on every INVITE that rings a device. Its value
+// is the call's id, so an app pairs the SIP call with its push wake and with
+// the call in the API by id instead of by the caller's number.
+const CallHeader = "X-NeoPBX-Call"
+
 // The errors of a move.
 var (
 	ErrMoveInProgress = errors.New("engine: the call is moving already")

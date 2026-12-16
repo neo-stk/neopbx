@@ -444,6 +444,35 @@ void main() {
       });
     });
 
+    test('an incoming call carries the server call id of X-NeoPBX-Call (#761)',
+        () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 7, 10, 0)).now(),
+        );
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+
+        final named = h.server.sendIncomingInvite(
+          callId: 'in-call-1',
+          extraHeaders: const [SipHeader('X-NeoPBX-Call', 'c-4711')],
+        );
+        final taken = h.server.sendIncomingInvite(
+          callId: 'in-call-2',
+          extraHeaders: const [SipHeader('X-NeoPBX-Take', 'c-4712')],
+        );
+        final plain = h.server.sendIncomingInvite(callId: 'in-call-3');
+        async.flushMicrotasks();
+
+        expect(h.engine.state.callById(named)!.serverCallId, 'c-4711');
+        expect(h.engine.state.callById(taken)!.serverCallId, 'c-4712');
+        expect(h.engine.state.callById(taken)!.takeCallId, 'c-4712');
+        expect(h.engine.state.callById(plain)!.serverCallId, isNull);
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
     test('incoming call stays silent while ringingIn and sends sendrecv answer on answer()',
         () {
       fakeAsync((async) {

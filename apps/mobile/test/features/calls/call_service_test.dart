@@ -181,7 +181,13 @@ class _FakeMediaEngine implements ce.MediaEngine {
 }
 
 class _FakeSipSession implements ce.SipCallSession {
-  _FakeSipSession({required this.id, required this.direction, required this.remote, this.takeCallId});
+  _FakeSipSession({
+    required this.id,
+    required this.direction,
+    required this.remote,
+    this.takeCallId,
+    this.serverCallId,
+  });
 
   @override
   final String id;
@@ -193,6 +199,8 @@ class _FakeSipSession implements ce.SipCallSession {
   String? get initialRemoteSdp => 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n';
   @override
   final String? takeCallId;
+  @override
+  final String? serverCallId;
 
   @override
   ce.SipReplacesTarget? get replacesTarget => ce.SipReplacesTarget(callId: id, remoteTag: 'rtag', localTag: 'ltag');
@@ -374,12 +382,19 @@ class _FakeSipUa implements ce.SipUserAgent {
     return session;
   }
 
-  _FakeSipSession simulateIncoming({required String number, String displayName = '', String? id, String? takeCallId}) {
+  _FakeSipSession simulateIncoming({
+    required String number,
+    String displayName = '',
+    String? id,
+    String? takeCallId,
+    String? serverCallId,
+  }) {
     final session = _FakeSipSession(
       id: id ?? 'in-${++_seq}',
       direction: ce.CallDirection.incoming,
       remote: ce.CallParty(number: number, displayName: displayName),
       takeCallId: takeCallId,
+      serverCallId: serverCallId ?? takeCallId,
     );
     sessions.add(session);
     onIncomingCall?.call(session);
@@ -3297,6 +3312,46 @@ void main() {
         await _pumpMicrotasks();
         expect(sip.answered, isTrue);
         expect(api.requests.where((r) => r.path.endsWith('/answer')), isEmpty);
+      });
+
+      test('a withheld caller rung by push and over SIP shows once, paired by the call id (#902)', () async {
+        final api = _FakeApiCaller();
+        callers['fernhill'] = api;
+        await sync([_system('fernhill')]);
+        await startPush();
+
+        final sip = uas['fernhill']!.simulateIncoming(number: '', serverCallId: 'pending-81');
+        await _pumpMicrotasks();
+        pushApi.items['h-5'] = [_ringing('h-5', 'pending-81', name: '', number: '')];
+        final provisional = await wake('h-5');
+        expect(telecom.calls[provisional]?.state, tc.FakeCallState.ended);
+        expect(telecom.activeCalls, hasLength(1));
+        telecom.simulateSystemAnswer(telecom.activeCalls.single.callId);
+        await _pumpMicrotasks();
+        expect(sip.answered, isTrue);
+      });
+
+      test('two calls from one number pair with their own push call by the call id (#902)', () async {
+        final api = _FakeApiCaller()
+          ..answerPendingError = const ApiException(ApiFailure.refused, status: 409, code: 'answer_in_progress');
+        callers['fernhill'] = api;
+        await sync([_system('fernhill')]);
+        await startPush();
+
+        // The company's main number calls twice; the push is for the second.
+        final first = uas['fernhill']!.simulateIncoming(number: '+493023125417', serverCallId: 'pending-82');
+        await _pumpMicrotasks();
+        pushApi.items['h-6'] = [_ringing('h-6', 'pending-83')];
+        final provisional = await wake('h-6');
+        expect(telecom.calls[provisional]?.state, isNot(tc.FakeCallState.ended), reason: 'not the first call');
+        telecom.simulateSystemAnswer(provisional);
+        await _pumpMicrotasks(12);
+        expect(first.answered, isFalse);
+
+        final second = uas['fernhill']!.simulateIncoming(number: '+493023125417', serverCallId: 'pending-83');
+        await _pumpMicrotasks();
+        expect(second.answered, isTrue);
+        expect(first.answered, isFalse);
       });
 
       test('Answer on a push call the server rings over SIP already waits for that INVITE (#868)', () async {

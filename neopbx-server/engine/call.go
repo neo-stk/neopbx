@@ -815,7 +815,10 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 	now := c.e.now()
 	// The engine carries out the phone's transfers (REFER); the caller's
 	// variables come on top.
-	dialVars := map[string]string{asterisk.TransferHandlingVar: asterisk.TransferHandlingARI}
+	dialVars := map[string]string{
+		asterisk.TransferHandlingVar:           asterisk.TransferHandlingARI,
+		"PJSIP_HEADER(add," + CallHeader + ")": c.ID,
+	}
 	for k, v := range vars {
 		dialVars[k] = v
 	}

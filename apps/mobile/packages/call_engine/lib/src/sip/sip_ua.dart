@@ -113,6 +113,11 @@ abstract interface class SipCallSession {
   /// Value of `X-NeoPBX-Take` on an incoming INVITE, or null when absent.
   String? get takeCallId;
 
+  /// The server's id of the call an incoming INVITE belongs to, from
+  /// `X-NeoPBX-Call` (or `X-NeoPBX-Take`), or null when the server sent
+  /// neither (another SIP server, an outgoing call).
+  String? get serverCallId;
+
   /// Dialog identifiers for RFC 3891 attended transfer once dialog is confirmed.
   SipReplacesTarget? get replacesTarget;
 

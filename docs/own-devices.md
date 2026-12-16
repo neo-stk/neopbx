@@ -113,6 +113,10 @@ mobile number of their forwarding settings:
   (`POST /api/me/calls/{id}/take` with its own device). The engine rings only that device, with the
   SIP header `X-NeoPBX-Take: <call id>`; the web caller and phone app answer such a call by
   themselves when they asked for exactly that call, and ring as usual for any other.
+- **Call id on every ring**: every INVITE the engine sends to a device carries
+  `X-NeoPBX-Call: <call id>`. The phone app pairs a SIP call with its push wake and with the call
+  in `GET /api/me/calls` by that id, so a withheld number or two calls from the same number show
+  as the right calls; without the header it falls back to the caller's number.
 - **Answer a pending ringing call**: a waking phone app calls `POST /api/me/calls/{id}/answer` with
   its `device_id` to take the exact ringing call it showed from push. The engine checks that the
   device belongs to the signed-in person's extension and that the call is ringing that extension or
