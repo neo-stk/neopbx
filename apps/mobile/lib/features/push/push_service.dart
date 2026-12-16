@@ -249,7 +249,13 @@ class PushService {
     if (_disposed || !_signedIn.contains(systemId)) return;
     final device = _calls.appDeviceOf(systemId);
     if (_tokens == null) return;
-    if (device == null) return _syncAccount(systemId);
+    if (device == null) {
+      // Only a sign-in the server told "no extension" registers for the
+      // account. At a cold start the calling device is not known yet; the
+      // registration it has stays (#1614).
+      if (_calls.noExtensionOf(systemId)) return _syncAccount(systemId);
+      return;
+    }
     var state = await _state(systemId);
     if (state == null || state.deviceId != device.deviceId || state.credential.isEmpty) {
       // A new sign-in or a new calling device: a new credential, and the
