@@ -545,6 +545,10 @@ func encodedCommand(script string) string {
 
 // elevated runs a script that prints OK in a PowerShell that asks for elevation once.
 func elevated(script string) error {
+	// Already elevated: the script runs here, and its own words reach the log
+	if runsElevated() {
+		return readResult(powershell(script, 5*time.Minute))
+	}
 	outer, err := elevatedCommand(script)
 	if err != nil {
 		return err

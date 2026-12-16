@@ -1142,6 +1142,36 @@ test("the elevated step removes the account's own printer", async () => {
 	await expect.poll(() => fs.existsSync(path.join(dir, 'state.json')), { timeout: 60_000 }).toBe(true);
 });
 
+test("from an administrator's filtered token the remove asks Windows for elevation, and the raised step removes the printer", async () => {
+	test.setTimeout(300_000);
+	test.skip(!win, 'Windows only');
+	const program = path.join(path.dirname(exe), 'resources', 'fax-printer', 'neopbx-fax-printer.exe');
+	const dir = path.join(userData(), 'fax-printer');
+	// Not elevated, so the step goes through Windows' prompt (Start-Process -Verb RunAs, which the runner
+	// grants without asking) with its script packed small enough for the command line
+	setPrinterAccess(
+		'NeoPBX Fax',
+		'O:BAG:SYD:(A;;LCSWSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRC;;;WD)(A;CIIO;GX;;;WD)(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)(A;;LCSWDTSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)'
+	);
+	const out = path.join('C:\\Users\\Public', 'neopbx-raised.txt');
+	const cmd = path.join('C:\\Users\\Public', 'neopbx-raised.cmd');
+	fs.rmSync(out, { force: true });
+	fs.writeFileSync(cmd, `@"${program}" remove --dir "${dir}" --admin > "${out}" 2>&1\r\n`);
+	execFileSync('runas', ['/trustlevel:0x20000', cmd], { stdio: 'ignore' });
+	await expect.poll(() => (fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : ''), { timeout: 120_000 }).toContain('"state"');
+	const said = fs.readFileSync(out, 'utf8');
+	console.log(`raised remove: ${said}`);
+	expect(said).toContain('"state":"off"');
+	await expect.poll(hasPrinter, { timeout: 60_000 }).toBe(false);
+	fake.state.signedIn = false;
+	await reloadSystem();
+	await new Promise((r) => setTimeout(r, 5000));
+	fake.state.signedIn = true;
+	await reloadSystem();
+	await expect.poll(hasPrinter, { timeout: 120_000 }).toBe(true);
+	await expect.poll(() => fs.existsSync(path.join(dir, 'state.json')), { timeout: 60_000 }).toBe(true);
+});
+
 test('macOS: an app moved to the Bin keeps its printer at the next start, and takes it with its sign-in entry once it was gone for 14 days', async () => {
 	test.skip(win, 'Windows has an uninstaller (the next test)');
 	await browser.close().catch(() => undefined);

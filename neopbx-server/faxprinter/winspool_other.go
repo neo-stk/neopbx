@@ -14,3 +14,5 @@ func WindowsQueue(func() string) SpoolQueue { return nil }
 func printerDescriptor(string) (string, error) {
 	return "", errors.New("faxprinter: Windows printers are Windows only")
 }
+
+func runsElevated() bool { return false }

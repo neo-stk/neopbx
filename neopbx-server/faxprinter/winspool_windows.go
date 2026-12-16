@@ -415,3 +415,9 @@ func printerDescriptor(name string) (string, error) {
 	}
 	return b.String(), nil
 }
+
+// runsElevated reports a program with an administrator's full rights (an
+// elevated process, or one where UAC is off): its steps need no prompt.
+func runsElevated() bool {
+	return windows.GetCurrentProcessToken().IsElevated()
+}
