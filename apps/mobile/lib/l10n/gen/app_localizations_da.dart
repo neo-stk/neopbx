@@ -2880,7 +2880,8 @@ class AppLocalizationsDa extends AppLocalizations {
   String get forwardingQueues => 'Køer';
 
   @override
-  String get forwardingQueuesHint => 'Hvad denne status gør med dine logins i køer.';
+  String get forwardingQueuesHint =>
+      'Hvad denne status gør med dine kølogins. Log ud tager dig ud af dine køer og ind igen, når du vælger en status, der ikke logger ud.';
 
   @override
   String get forwardingQueuesKeep => 'Lad dem være';

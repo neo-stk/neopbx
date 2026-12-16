@@ -848,7 +848,7 @@
   "forwardingNoExtension": "Din konto har intet lokalnummer og derfor ingen status eller viderestilling. Bed en administrator om et.",
   "forwardingPush": "Giv apps besked om indgående opkald",
   "forwardingQueues": "Køer",
-  "forwardingQueuesHint": "Hvad denne status gør med dine logins i køer.",
+  "forwardingQueuesHint": "Hvad denne status gør med dine kølogins. Log ud tager dig ud af dine køer og ind igen, når du vælger en status, der ikke logger ud.",
   "forwardingQueuesKeep": "Lad dem være",
   "forwardingQueuesLogIn": "Log mig på mine køer",
   "forwardingQueuesLogOut": "Log mig af mine køer",

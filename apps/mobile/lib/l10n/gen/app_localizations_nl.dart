@@ -2896,7 +2896,8 @@ class AppLocalizationsNl extends AppLocalizations {
   String get forwardingQueues => 'Wachtrijen';
 
   @override
-  String get forwardingQueuesHint => 'Wat deze status doet met je aanmeldingen in wachtrijen.';
+  String get forwardingQueuesHint =>
+      'Wat deze status met je wachtrij-aanmeldingen doet. Afmelden haalt je uit je wachtrijen en meldt je weer aan zodra je een status kiest die niet afmeldt.';
 
   @override
   String get forwardingQueuesKeep => 'Laten zoals ze zijn';

@@ -848,7 +848,7 @@
   "forwardingNoExtension": "Twoje konto nie ma numeru wewnętrznego, więc nie ma statusu ani przekierowań. Poproś o niego administratora.",
   "forwardingPush": "Powiadamiaj aplikacje o połączeniach przychodzących",
   "forwardingQueues": "Kolejki",
-  "forwardingQueuesHint": "Co ten status robi z Twoimi logowaniami w kolejkach.",
+  "forwardingQueuesHint": "Co ten status robi z twoimi logowaniami do kolejek. Wyloguj zabiera cię z kolejek i loguje ponownie, gdy wybierzesz status, który nie wylogowuje.",
   "forwardingQueuesKeep": "Bez zmian",
   "forwardingQueuesLogIn": "Zaloguj mnie do moich kolejek",
   "forwardingQueuesLogOut": "Wyloguj mnie z moich kolejek",

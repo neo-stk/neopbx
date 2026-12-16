@@ -848,7 +848,7 @@
   "forwardingNoExtension": "Tài khoản của bạn không có máy nhánh nên không có trạng thái hay chuyển tiếp. Hãy xin quản trị viên một máy nhánh.",
   "forwardingPush": "Báo cho ứng dụng về cuộc gọi đến",
   "forwardingQueues": "Hàng đợi",
-  "forwardingQueuesHint": "Trạng thái này làm gì với việc đăng nhập hàng đợi của bạn.",
+  "forwardingQueuesHint": "Trạng thái này làm gì với việc đăng nhập hàng chờ của bạn. Đăng xuất đưa bạn ra khỏi hàng chờ và vào lại khi bạn chọn trạng thái không đăng xuất.",
   "forwardingQueuesKeep": "Giữ nguyên",
   "forwardingQueuesLogIn": "Đăng nhập vào hàng đợi của tôi",
   "forwardingQueuesLogOut": "Đăng xuất khỏi hàng đợi của tôi",

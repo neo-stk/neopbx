@@ -848,7 +848,7 @@
   "forwardingNoExtension": "Je account heeft geen toestel, dus geen status en geen doorschakeling. Vraag een beheerder erom.",
   "forwardingPush": "De apps melden dat er een gesprek binnenkomt",
   "forwardingQueues": "Wachtrijen",
-  "forwardingQueuesHint": "Wat deze status doet met je aanmeldingen in wachtrijen.",
+  "forwardingQueuesHint": "Wat deze status met je wachtrij-aanmeldingen doet. Afmelden haalt je uit je wachtrijen en meldt je weer aan zodra je een status kiest die niet afmeldt.",
   "forwardingQueuesKeep": "Laten zoals ze zijn",
   "forwardingQueuesLogIn": "Aanmelden bij mijn wachtrijen",
   "forwardingQueuesLogOut": "Afmelden bij mijn wachtrijen",

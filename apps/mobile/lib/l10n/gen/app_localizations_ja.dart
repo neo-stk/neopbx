@@ -2841,7 +2841,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get forwardingQueues => 'キュー';
 
   @override
-  String get forwardingQueuesHint => 'このステータスでキューへのログインをどうするか。';
+  String get forwardingQueuesHint => 'このステータスがキューへのログインに何をするか。ログアウトはキューから外し、ログアウトしないステータスを選ぶと再びログインします。';
 
   @override
   String get forwardingQueuesKeep => 'そのままにする';

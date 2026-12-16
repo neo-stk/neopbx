@@ -848,7 +848,7 @@
   "forwardingNoExtension": "Dein Konto hat keine Nebenstelle, also keinen Status und keine Weiterleitung. Frag eine Administratorin oder einen Administrator danach.",
   "forwardingPush": "Die Apps über eingehende Anrufe benachrichtigen",
   "forwardingQueues": "Warteschlangen",
-  "forwardingQueuesHint": "Was dieser Status mit deinen Anmeldungen in Warteschlangen macht.",
+  "forwardingQueuesHint": "Was dieser Status mit deinen Warteschlangen-Anmeldungen macht. Abmelden nimmt dich aus deinen Warteschlangen und meldet dich wieder an, sobald du einen Status wählst, der nicht abmeldet.",
   "forwardingQueuesKeep": "So lassen",
   "forwardingQueuesLogIn": "In meinen Warteschlangen anmelden",
   "forwardingQueuesLogOut": "Aus meinen Warteschlangen abmelden",

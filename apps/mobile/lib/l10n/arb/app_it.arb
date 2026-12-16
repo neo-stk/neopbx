@@ -848,7 +848,7 @@
   "forwardingNoExtension": "Il tuo account non ha un interno, quindi né stato né inoltro. Chiedine uno a un amministratore.",
   "forwardingPush": "Avvisa le app delle chiamate in arrivo",
   "forwardingQueues": "Code",
-  "forwardingQueuesHint": "Cosa fa questo stato con i tuoi accessi alle code.",
+  "forwardingQueuesHint": "Cosa fa questo stato con i tuoi accessi alle code. Esci ti toglie dalle code e ti fa rientrare quando scegli uno stato che non disconnette.",
   "forwardingQueuesKeep": "Lasciali come sono",
   "forwardingQueuesLogIn": "Accedi alle mie code",
   "forwardingQueuesLogOut": "Esci dalle mie code",
