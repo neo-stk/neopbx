@@ -7,6 +7,7 @@ import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
 import '../../fax/fax_widgets.dart';
 import '../strip/strip_state.dart';
+import 'fax_popup_session.dart';
 import 'printer_controller.dart';
 
 String waitingText(AppLocalizations l10n, PrinterView printer) {
@@ -70,7 +71,11 @@ class _PrinterHostState extends ConsumerState<PrinterHost> {
     if (notice != null) ref.read(faxPrinterProvider.notifier).dismiss();
     final strip = ref.read(stripProvider);
     if (!strip.expanded && ref.read(stripDockedProvider)) ref.read(stripProvider.notifier).dial();
-    if (notice != null || previous?.held == null) unawaited(ref.read(desktopWindowProvider).show());
+    // Printouts that wait raise the main window only where it shows them; with a fax window of its own
+    // (Windows) the notice waits in the main window and the tray says the count (#2023)
+    if (notice != null || (previous?.held == null && ref.read(faxPrintoutInMainWindowProvider))) {
+      unawaited(ref.read(desktopWindowProvider).show());
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         // The count follows the printouts while the notice shows: one the fax window lets go is counted again
