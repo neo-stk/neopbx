@@ -89,9 +89,11 @@ department's range, else 100 to 999), `GET /api/numbers/{number}` says who owns 
   through a paired token, `CallRequest.Personal`); `engine.DecideOwn` hides the number on such a
   call that goes out on a trunk unless `*31#` shows it for that call. What the phone system places
   for them shows the number as before (`engine.Decide`): a forward, Send elsewhere, a transfer's
-  new leg, a queue callback, a call flow's call, a fax (P161 (1)). Calls inside the phone system
-  always show it, and an emergency call always carries it, whatever is set and dialled. In the console it is Show the number on outside calls on the extension and Hide the
-  number on outside calls on the department.
+  new leg, a queue callback, a call flow's call, and a fax, which has its own sender number that
+  the setting must not touch (P161 (1)). Calls inside the phone system always show it, and an
+  emergency call always carries it, whatever is set and dialled. In the console it is Show the
+  number on outside calls on the extension and Hide the number on outside calls on the
+  department.
 
 ### Destinations
 
