@@ -4,6 +4,9 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 )
 
 // An extension that hides its number (#1873) hides it on every outside
@@ -76,4 +79,91 @@ func TestAnExtensionThatHidesItsNumberCallsOutWithItRestricted(t *testing.T) {
 		t.Fatalf("record %+v", rec)
 	}
 	h.assertClean()
+}
+
+// The extension's setting is decided before the lines are chosen, so a line
+// that cannot hide is skipped for it exactly as for #31# (P161a (3)): with
+// no other line the call is refused as cannot_hide, in the decision and the
+// call's record, and the line is never dialled; with another line, that
+// line takes it.
+func TestAHidingExtensionNeverUsesALineThatCannotHide(t *testing.T) {
+	cannot := func(trunks ...string) func(r *Routing) {
+		return func(r *Routing) {
+			r.Outbound = []OutboundRule{{ID: "r1", TrunkIDs: trunks}}
+			tr := r.Trunks["1"]
+			tr.HideMode = HideNone
+			r.Trunks["1"] = tr
+		}
+	}
+	t.Run("no other line", func(t *testing.T) {
+		h := newRoutingHarness(t, cannot("1"))
+		alice := h.alice
+		alice.HideNumber = true
+		h.dir.AddExtension(alice)
+		d, err := DecideOwn(context.Background(), h.dir, h.r, alice, Device{ID: "a1", ExtensionID: "alice"}, "04066969123", false)
+		if err != nil || d.Kind != DecideCannotHide || !d.Anonymous || len(d.Trunks) != 1 || d.Trunks[0].Skipped != SkipCannotHide {
+			t.Fatalf("decision %+v %v", d, err)
+		}
+		h.a1.Dial("04066969123")
+		h.advance(time.Second)
+		if dials := h.carrierA.Dials(); len(dials) != 0 {
+			t.Fatalf("the line that cannot hide was dialled: %+v", dials)
+		}
+		h.settle()
+		if rec := h.call("c1"); rec.Outcome != OutcomeCannotHide {
+			t.Errorf("record %+v, want outcome %s", rec, OutcomeCannotHide)
+		}
+		h.assertClean()
+	})
+	t.Run("the next line", func(t *testing.T) {
+		h := newRoutingHarness(t, cannot("1", "2"))
+		alice := h.alice
+		alice.HideNumber = true
+		h.dir.AddExtension(alice)
+		h.a1.Dial("04066969123")
+		h.advance(time.Second)
+		if a, b := h.carrierA.Dials(), h.carrierB.Dials(); len(a) != 0 || len(b) != 1 || b[0].Variables["CALLERID(pres)"] != "prohib" {
+			t.Fatalf("carrier A %+v, carrier B %+v", a, b)
+		}
+		h.a1.HangUp()
+		h.settle()
+		h.assertClean()
+	})
+}
+
+// A phone participant a meeting adds is called by the meeting, with the
+// number shown, also for a person whose extension hides it (P161a (4)).
+func TestAMeetingCallsOutWithTheNumberShown(t *testing.T) {
+	h := newRoutingHarness(t)
+	alice := h.alice
+	alice.HideNumber = true
+	h.dir.AddExtension(alice)
+	h.ast.AddPhone("room-1", asterisk.Party{}, fake.Behaviour{AnswerAfter: time.Second})
+	if _, err := h.eng.CallFromEndpoint(context.Background(), EndpointCall{ExtensionID: "alice", Number: "04066969123", Endpoint: "PJSIP/room-1", Name: "meeting"}); err != nil {
+		t.Fatal(err)
+	}
+	h.advance(3 * time.Second)
+	dials := append(h.carrierA.Dials(), h.carrierB.Dials()...)
+	if len(dials) != 1 || dials[0].Variables["CALLERID(pres)"] != "allowed" || dials[0].CallerID.Number == "" {
+		t.Fatalf("the meeting's call went out as %+v, want the number shown", dials)
+	}
+}
+
+// The meeting's check of a dial-out decides as the call does: for a person
+// whose extension hides the number, when no line can hide, the check lets
+// the number through, as the meeting's call goes out shown (P161a (4)).
+func TestAMeetingsDialOutCheckIgnoresTheHidingSetting(t *testing.T) {
+	h := newRoutingHarness(t, func(r *Routing) {
+		for id, tr := range r.Trunks {
+			tr.HideMode = HideNone
+			r.Trunks[id] = tr
+		}
+	})
+	alice := h.alice
+	alice.HideNumber = true
+	h.dir.AddExtension(alice)
+	d, err := h.eng.Route(context.Background(), "alice", "", "04066969123", false)
+	if err != nil || d.Kind != DecideOutbound || d.Anonymous {
+		t.Fatalf("decision %+v %v, want outbound and shown", d, err)
+	}
 }

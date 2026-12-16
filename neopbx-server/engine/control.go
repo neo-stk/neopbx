@@ -218,8 +218,10 @@ func (e *Engine) HangUp(ctx context.Context, id string) error {
 	}
 }
 
-// Route decides what a number dialled by an extension would do, without
-// placing a call: the dry run of the API.
+// Route decides what a number would do for a call the server places for an
+// extension, such as a meeting's dial-out, without placing it. It decides
+// as Decide does: the extension's own setting for its number does not
+// apply, as it does not to the call itself (P161a (4)).
 func (e *Engine) Route(ctx context.Context, extensionID, deviceID, number string, anonymous bool) (Decision, error) {
 	u, err := e.cfg.Directory.Extension(ctx, extensionID)
 	if err != nil {
@@ -235,5 +237,5 @@ func (e *Engine) Route(ctx context.Context, extensionID, deviceID, number string
 	if err != nil {
 		return Decision{}, err
 	}
-	return DecideOwn(ctx, e.cfg.Directory, r, u, dev, number, anonymous)
+	return Decide(ctx, e.cfg.Directory, r, u, dev, number, anonymous)
 }
