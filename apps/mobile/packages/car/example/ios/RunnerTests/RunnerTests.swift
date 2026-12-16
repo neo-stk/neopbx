@@ -253,7 +253,8 @@ struct RunnerTests {
             CarRowItem(id: "f:202", title: "Lea Brandt", icon: .person, actionId: "call|202|", picture: Data([1, 2, 3])),
         ])])
         let items = CarPlayTemplateBuilder.sections(screen, maxItems: 6, scale: 3, onRow: { _ in }).flatMap(\.items)
-        let withPicture = try #require(try #require(items.first as? CPListItem).image)
+        let firstItem = try #require(items.first as? CPListItem)
+        let withPicture = try #require(firstItem.image)
         // The item's whole image slot in points, at the car screen's scale: CarPlay scales nothing
         let slot = CPListItem.maximumImageSize
         let side = min(slot.width, slot.height)
@@ -280,8 +281,10 @@ struct RunnerTests {
         )
         coordinator.connect(interfaceController: controller, initialDrivingRestricted: false)
         let root = try #require(controller.rootTemplate)
-        let list = try #require((root as? CPTabBarTemplate)?.templates.first as? CPListTemplate ?? root as? CPListTemplate)
-        let shown = try #require((list.sections.first?.items.first as? CPListItem)?.image)
+        let tab: CPTemplate = (root as? CPTabBarTemplate)?.templates.first ?? root
+        let list = try #require(tab as? CPListTemplate)
+        let firstShown = try #require(list.sections.first?.items.first as? CPListItem)
+        let shown = try #require(firstShown.image)
         #expect(shown.scale == 2)
     }
 
