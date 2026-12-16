@@ -100,8 +100,12 @@ for system in "${systems[@]}"; do
 		want=${want//@NOW@/$now}
 		grep -qxF -- "$want" <<<"$out" || bad "a line did not pass unchanged: $want"
 	done <"$tmp/kept.txt"
-	grep -q 'apply_acl: Incoming SIP message from 203.0.113.9:5060' <<<"$out" && bad "Asterisk's rejection line reached the log"
-	grep -q "SIP ACL: Rejecting '203.0.113.9'" <<<"$out" && bad "Asterisk's ACL line reached the log"
+	# Asterisk's own two lines, whole: the lines with a caller's text around
+	# them pass and are checked above
+	grep -qxE '\[[^]]*\] WARNING\[48\]: res_pjsip_acl\.c:158 apply_acl: Incoming SIP message from 203\.0\.113\.9:5060 did not pass ACL test' <<<"$out" &&
+		bad "Asterisk's rejection line reached the log"
+	grep -qxE "\\[[^]]*\\] NOTICE\\[48\\]: acl\\.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '203\\.0\\.113\\.9' due to a failure to pass ACL '\\(BASELINE\\)'" <<<"$out" &&
+		bad "Asterisk's ACL line reached the log"
 	grep -q 'NOTICE\[neopbx\]: SIP from 203.0.113.9: 2 messages rejected by the address list$' <<<"$out" || bad "no count of 203.0.113.9"
 	grep -q 'NOTICE\[neopbx\]: SIP from 2001:db8::9: 1 message rejected by the address list$' <<<"$out" || bad "no count of 2001:db8::9"
 	[ "$(grep -c 'NOTICE\[neopbx\]' <<<"$out")" = 4 ] || bad "the filter wrote other lines than the two addresses' (a line forged)"
