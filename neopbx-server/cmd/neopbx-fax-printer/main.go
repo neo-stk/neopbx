@@ -52,6 +52,8 @@ func main() {
 		os.Exit(serveCmd(os.Args[2:]))
 	case "remove":
 		os.Exit(removeCmd(os.Args[2:]))
+	case "dnd":
+		os.Exit(dndCmd())
 	case "add":
 		os.Exit(addCmd(os.Args[2:]))
 	case "cups-setup":
@@ -63,7 +65,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: neopbx-fax-printer run --dir DIR | add --dir DIR [--admin] [--account NAME] | remove --dir DIR [--admin] [--discard] | serve --port N --secret S | background on|off --dir DIR | cups-setup add|remove --dir DIR (as root, from the admin prompt)")
+	fmt.Fprintln(os.Stderr, "usage: neopbx-fax-printer run --dir DIR | add --dir DIR [--admin] [--account NAME] | remove --dir DIR [--admin] [--discard] | dnd | serve --port N --secret S | background on|off --dir DIR | cups-setup add|remove --dir DIR (as root, from the admin prompt)")
 	os.Exit(2)
 }
 
