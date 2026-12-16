@@ -5,9 +5,9 @@
 #
 #   retry.sh <tries> <seconds per try> <command> [args ...]
 #
-# Each try ends after <seconds per try> (timeout(1) sends TERM, then KILL
-# 10 s later). Between tries it waits RETRY_WAIT seconds (10), twice that,
-# ... The exit status is the last try's; the run log shows each failed try
+# Each try ends after <seconds per try> (TERM, then KILL 10 s later).
+# Between tries it waits RETRY_WAIT seconds (10), twice that, ... The
+# exit status is the last try's; the run log shows each failed try
 # as a warning.
 set -uo pipefail
 
@@ -19,8 +19,36 @@ if ! [[ "$tries" =~ ^[1-9][0-9]*$ ]] || ! [[ "$limit" =~ ^[1-9][0-9]*$ ]] || [ "
 fi
 shift 2
 
+# One try, ended after $limit seconds. macOS runners have no timeout(1):
+# gtimeout when Homebrew's coreutils are there, else a watchdog in bash.
+limited() {
+    if command -v timeout >/dev/null 2>&1; then
+        timeout -k 10 "$limit" "$@"
+        return
+    fi
+    if command -v gtimeout >/dev/null 2>&1; then
+        gtimeout -k 10 "$limit" "$@"
+        return
+    fi
+    local started=$SECONDS
+    "$@" &
+    local pid=$!
+    (sleep "$limit" && kill -TERM "$pid" 2>/dev/null && sleep 10 && kill -KILL "$pid" 2>/dev/null) &
+    local dog=$!
+    wait "$pid"
+    local code=$?
+    pkill -P "$dog" 2>/dev/null
+    kill "$dog" 2>/dev/null
+    wait "$dog" 2>/dev/null
+    # Ended by the watchdog: the same status as timeout(1)
+    if [ $((SECONDS - started)) -ge "$limit" ] && { [ "$code" -eq 143 ] || [ "$code" -eq 137 ]; }; then
+        return 124
+    fi
+    return "$code"
+}
+
 for ((i = 1; ; i++)); do
-    timeout -k 10 "$limit" "$@"
+    limited "$@"
     rc=$?
     if [ "$rc" -eq 0 ]; then
         exit 0
