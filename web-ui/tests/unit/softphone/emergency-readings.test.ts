@@ -10,13 +10,17 @@ import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { emergencyNumber } from '../../../src/lib/softphone/emergency.ts';
 
-const testdata = path.resolve(__dirname, '../../../../neopbx-server/numbering/testdata');
-const forms = JSON.parse(fs.readFileSync(path.join(testdata, 'emergency_forms.json'), 'utf8')) as Record<
-	string,
-	Record<string, string>
->;
+const forms = JSON.parse(
+	fs.readFileSync(
+		path.resolve(__dirname, '../../../../neopbx-server/numbering/testdata/emergency_forms.json'),
+		'utf8'
+	)
+) as Record<string, Record<string, string>>;
 const readings = JSON.parse(
-	fs.readFileSync(path.join(testdata, 'emergency_readings.json'), 'utf8')
+	fs.readFileSync(
+		path.resolve(__dirname, '../../../../neopbx-server/numbering/testdata/emergency_readings.json'),
+		'utf8'
+	)
 ) as Record<string, Record<string, string>>;
 
 describe('the server readings', () => {
