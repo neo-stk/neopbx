@@ -15,6 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -55,6 +56,10 @@ type Store struct {
 
 	// apply brings a change into Asterisk and waits for it (SetApply).
 	apply func(ctx context.Context) error
+
+	// lookup resolves trunk host names before a save (SetLookup); nil
+	// leaves names unresolved.
+	lookup astconf.Lookup
 
 	// schedules are the office hours DIDs and rules follow; their cache
 	// empties with every Changed.

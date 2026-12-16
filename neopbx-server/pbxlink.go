@@ -218,6 +218,7 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		// Lookup providers get a record of each call when it ends.
 		Journal:   lookups.Journal(journal),
 		ConfigDir: configDir,
+		Lookup:    astconf.NetLookup,
 		Source:    source,
 		Link:      link,
 		Control:   control,

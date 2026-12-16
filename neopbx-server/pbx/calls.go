@@ -256,6 +256,9 @@ func (s *Service) watchRegistrations(ctx context.Context) {
 func (s *Service) trunkDown(trunkID string) bool {
 	// A connection test sends the sign-in again, which drops it for a
 	// moment: the engine keeps using the line meanwhile.
+	if _, out := s.LeftOut()[trunkID]; out {
+		return true
+	}
 	if s.underTest(engine.TrunkEndpointPrefix + trunkID) {
 		return false
 	}
