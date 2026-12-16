@@ -560,7 +560,7 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
   printer with the account's descriptor from its first moment and sets it again as its last step,
   after re-pointing the printer; a repair first gives the printer the account's descriptor with full
   rights for the administrators, which cuts every other account off before their waiting prints are
-  taken out, and makes the administrators the printer's owner again. A removal Windows refuses at first gives the administrators every right and makes them the owner, then deletes the printer. A step cut off in between (a crash, a closed window) can
+  taken out, and makes the administrators the printer's owner again. Only a step with the administrators' rights sets the owner; the account's own set-up writes the access list alone, as Windows refuses it the administrators as owner. A removal Windows refuses at first gives the administrators every right and makes them the owner, then deletes the printer. A step cut off in between (a crash, a closed window) can
   leave the administrators able to print, or Windows' default, which lets every account print. The
   program reads its printer's descriptor (the account may read it) and calls the printer ready only
   when that works and nobody but the account, the system and the account's app containers may
