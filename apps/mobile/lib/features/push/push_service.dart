@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, listEquals;
 import 'package:telecom/telecom.dart' as tc;
 
 import '../../core/api/api_caller.dart';
@@ -126,6 +126,8 @@ class PushService {
   StreamSubscription<AppDevice>? _devicesSub;
   tc.PushTokens? _tokens;
   bool _disposed = false;
+  // The alert wakes the notification settings turned off, sorted.
+  List<String> _alertsOff = const [];
 
   static String stateKey(String systemId) => 'push.$systemId';
 
@@ -201,6 +203,19 @@ class PushService {
     await _calls.setPushServerIds(ids);
   }
 
+  /// The alert wakes the notification settings turned off (`message`,
+  /// `voicemail`, `fax`). A change registers again with every signed-in
+  /// phone system, so the server stops or starts sending them (#1527).
+  void setAlertsOff(Iterable<String> kinds) {
+    final next = kinds.toSet().toList()..sort();
+    if (_disposed || listEquals(next, _alertsOff)) return;
+    _alertsOff = List.unmodifiable(next);
+    _registered.clear();
+    for (final id in _signedIn) {
+      unawaited(_sync(id));
+    }
+  }
+
   void _setTokens(tc.PushTokens tokens) {
     if (_tokens == tokens) return;
     _tokens = tokens;
@@ -215,11 +230,11 @@ class PushService {
     if (t == null) return const [];
     return [
       if (t.fcmToken case final token? when token.isNotEmpty)
-        PushRegistration(platform: 'android', token: token, deviceCredential: credential),
+        PushRegistration(platform: 'android', token: token, deviceCredential: credential, alertsOff: _alertsOff),
       if (t.voipToken case final token? when token.isNotEmpty)
-        PushRegistration(platform: 'ios_voip', token: token, deviceCredential: credential),
+        PushRegistration(platform: 'ios_voip', token: token, deviceCredential: credential, alertsOff: _alertsOff),
       if (t.alertToken case final token? when token.isNotEmpty)
-        PushRegistration(platform: 'ios_alert', token: token, deviceCredential: credential),
+        PushRegistration(platform: 'ios_alert', token: token, deviceCredential: credential, alertsOff: _alertsOff),
     ];
   }
 
@@ -233,7 +248,14 @@ class PushService {
   Future<void> _syncNow(String systemId) async {
     if (_disposed || !_signedIn.contains(systemId)) return;
     final device = _calls.appDeviceOf(systemId);
-    if (device == null || _tokens == null) return;
+    if (_tokens == null) return;
+    if (device == null) {
+      // Only a sign-in the server told "no extension" registers for the
+      // account. At a cold start the calling device is not known yet; the
+      // registration it has stays (#1614).
+      if (_calls.noExtensionOf(systemId)) return _syncAccount(systemId);
+      return;
+    }
     var state = await _state(systemId);
     if (state == null || state.deviceId != device.deviceId || state.credential.isEmpty) {
       // A new sign-in or a new calling device: a new credential, and the
@@ -271,6 +293,39 @@ class PushService {
       } on ApiException catch (e) {
         _trace('registration ${registration.platform}: ${e.failure.name} ${e.status} ${e.code}');
         // Tried again with the next credentials or token.
+      }
+    }
+  }
+
+  // A sign-in without a calling device (no extension) registers the alert
+  // token for the account's notices: messages, voicemail and faxes still
+  // wake the phone, calls never do (#1614). Its state has no device id.
+  Future<void> _syncAccount(String systemId) async {
+    var state = await _state(systemId);
+    if (state == null || state.deviceId.isNotEmpty || state.credential.isEmpty) {
+      state = PushSystemState(deviceId: '', credential: newDeviceCredential(_random));
+      await _saveState(systemId, state);
+      _registered.removeWhere((k) => k.startsWith('$systemId|'));
+    }
+    final registrations = _registrations(state.credential).where((r) => r.platform != 'ios_voip').toList();
+    if (registrations.isEmpty) return;
+    final api = await _apiFor(systemId);
+    if (api == null) return;
+    for (final registration in registrations) {
+      final key = '$systemId||${registration.platform}|${registration.token}';
+      if (_registered.contains(key)) continue;
+      try {
+        final serverId = await api.registerAccount(registration: registration);
+        _registered.add(key);
+        _trace('registered ${registration.platform} for the account, relay id ${serverId.isNotEmpty}');
+        if (serverId != state!.serverId) {
+          state = state.withServerId(serverId);
+          await _saveState(systemId, state);
+          // The native side drops wakes of servers it does not know (#869)
+          unawaited(_publishServerIds());
+        }
+      } on ApiException catch (e) {
+        _trace('account registration ${registration.platform}: ${e.failure.name} ${e.status} ${e.code}');
       }
     }
   }

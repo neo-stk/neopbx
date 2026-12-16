@@ -213,11 +213,7 @@ func (s *Service) checkQuota(ctx context.Context, set Settings, warn QuotaWarner
 			if err := warn(ctx, tx, used, set.QuotaBytes); err != nil {
 				return err
 			}
-			_, err := tx.Exec(ctx, tx.Pick(
-				`INSERT INTO server_config (key, value, updated_at) VALUES (?, '1', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-				`INSERT INTO server_config (key, value, updated_at) VALUES (?, '1', ?) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`),
-				quotaWarnedKey, store.TimeValue(s.o.Now()))
-			return err
+			return store.PutConfig(ctx, tx, quotaWarnedKey, "1", s.o.Now())
 		})
 		if err != nil {
 			return false, err

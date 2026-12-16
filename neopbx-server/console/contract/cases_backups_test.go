@@ -114,7 +114,9 @@ func init() {
 			Name: "upload-not-a-backup", Method: "POST", Path: "/api/backups/upload", Roles: owner, Headers: ownerBearer, NoCookies: true,
 			RawBody: "not a backup file", ContentType: "application/x-tar",
 		},
-		contract.Case{Name: "restore-unknown", Method: "POST", Path: "/api/backups/neopbx-20261201-020000-manual-000000/restore",
+		// A token never starts a restore, even the owner's with
+		// backup.restore (decision P148a)
+		contract.Case{Name: "restore-by-token", Method: "POST", Path: "/api/backups/neopbx-20261201-020000-manual-000000/restore",
 			Roles: owner, Headers: ownerBearer, NoCookies: true},
 		contract.Case{Name: "owner-token-revoke", Method: "DELETE", Path: "/api/tokens/{owner_token_id}", Roles: owner},
 		contract.Case{

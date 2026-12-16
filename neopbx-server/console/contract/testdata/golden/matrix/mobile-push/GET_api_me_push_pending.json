@@ -1,19 +1,21 @@
 {
- "id": "backups/restore-unknown",
+ "id": "GET /api/me/push/pending",
  "request": {
-  "method": "POST",
-  "path": "/api/backups/neopbx-20261201-020000-manual-000000/restore",
-  "notes": [
-   "header Authorization: Bearer {secret:owner_backups_token}",
-   "no cookies"
-  ]
+  "method": "GET",
+  "path": "/api/me/push/pending"
  },
  "answers": [
   {
    "roles": [
+    "signed-out",
+    "user",
+    "receptionist",
+    "group_admin",
+    "manager",
+    "system_admin",
     "owner"
    ],
-   "status": 404,
+   "status": 401,
    "headers": {
     "cache-control": "no-store",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -33,8 +35,8 @@
    "body": {
     "kind": "json",
     "json": {
-     "code": "backup_not_found",
-     "error": "There is no such backup.",
+     "code": "mobile_push_credential_invalid",
+     "error": "The device credential is invalid or expired.",
      "success": false
     }
    }

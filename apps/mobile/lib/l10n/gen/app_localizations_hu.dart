@@ -101,11 +101,18 @@ class AppLocalizationsHu extends AppLocalizations {
   String get callElsewhereTaking => 'Hívás átvétele…';
 
   @override
+  String get callEmergencyNotPlaced => 'A segélyhívás nem ment ki. Használj másik telefont.';
+
+  @override
   String get callEmergencyOpen => 'Telefon alkalmazás megnyitása';
 
   @override
   String get callEmergencyText =>
       'A segélyhívó számok mindig a telefon saját tárcsázóján keresztül indulnak, soha nem a NeoPBX-en.';
+
+  @override
+  String get callEmergencyThroughPbx =>
+      'Ezen az eszközön nincs tárcsázó, ezért a segélyhívás a NeoPBX-en keresztül megy.';
 
   @override
   String get callEmergencyTitle => 'Segélyhívás';

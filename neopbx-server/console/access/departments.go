@@ -86,9 +86,7 @@ func SetMultiCompany(ctx context.Context, tx *store.Tx, on bool) error {
 			}
 		}
 	}
-	_, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-		MultiCompanyKey, value, store.TimeValue(time.Now()))
+	err := store.PutConfig(ctx, tx, MultiCompanyKey, value, time.Now())
 	return err
 }
 

@@ -49,6 +49,8 @@ func TestActiveSessionsTwoDepartments(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)
 		owner := s.setup()
+		// a system role changes after a step-up (P151c)
+		owner.stepUp(ownerPassword)
 		d1 := defaultDepartment(t, owner)
 		d2 := owner.do("POST", "/api/departments", map[string]any{"name": "Sales"}).want(t, 201, "dept sales").data()["id"].(string)
 		d3 := owner.do("POST", "/api/departments", map[string]any{"name": "Support"}).want(t, 201, "dept support").data()["id"].(string)

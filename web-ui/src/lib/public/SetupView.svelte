@@ -62,6 +62,7 @@
 		username_taken: 'username',
 		email_invalid: 'email',
 		name_too_long: 'first_name',
+		name_has_link: 'first_name',
 		password_too_short: 'password',
 		password_too_long: 'password'
 	};

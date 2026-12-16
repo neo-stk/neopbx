@@ -1,0 +1,142 @@
+package media
+
+import (
+	"os"
+	"path/filepath"
+	"syscall"
+	"testing"
+)
+
+// twoGroups are two groups the test may give its files: the media
+// folder's (Asterisk's) and another, as the server's own group.
+func twoGroups(t *testing.T) (asterisk, server int) {
+	t.Helper()
+	groups, err := os.Getgroups()
+	if err != nil || len(groups) < 2 {
+		t.Skip("the test user needs two groups")
+	}
+	return groups[0], groups[1]
+}
+
+func group(t *testing.T, path string) int {
+	t.Helper()
+	st, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return int(st.Sys().(*syscall.Stat_t).Gid)
+}
+
+// A pack unpacked as before #359: the music folder with the server's own
+// group and mode 0750, under a media folder of Asterisk's group.
+func brokenPack(t *testing.T, asterisk, server int) (dir, music string) {
+	t.Helper()
+	dir = t.TempDir()
+	if err := os.Chown(dir, -1, asterisk); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, dirMode); err != nil {
+		t.Fatal(err)
+	}
+	packDir := filepath.Join(dir, SoundsDir, "music-default-1")
+	music = filepath.Join(packDir, "music")
+	if err := os.MkdirAll(music, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{filepath.Join(dir, SoundsDir), packDir} {
+		if err := os.Chown(p, -1, asterisk); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(p, dirMode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chown(music, -1, server); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(music, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(music, "calm.ulaw")
+	if err := os.WriteFile(file, []byte("music"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chown(file, -1, server); err != nil {
+		t.Fatal(err)
+	}
+	moh := filepath.Join(dir, MOHDir)
+	if err := os.MkdirAll(moh, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chown(moh, -1, asterisk); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join("..", SoundsDir, "music-default-1", "music"), filepath.Join(moh, "default")); err != nil {
+		t.Fatal(err)
+	}
+	return dir, music
+}
+
+// A start puts a pack's folder of the server's own group right: every
+// folder and file the server owns gets the media folder's group and the
+// modes Asterisk reads with, and the home page's check then finds nothing
+// (#1885).
+func TestAStartGivesAPacksFoldersAsterisksGroup(t *testing.T) {
+	asterisk, server := twoGroups(t)
+	dir, music := brokenPack(t, asterisk, server)
+	s := &Service{dir: dir}
+	if p, err := s.MusicProblem(); err != nil || p != music {
+		t.Fatalf("before the start, the check names %q, %v; want the music folder", p, err)
+	}
+
+	fixed, err := repair(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fixed != 2 {
+		t.Errorf("put right %d folders and files, want the music folder and its file", fixed)
+	}
+	file := filepath.Join(music, "calm.ulaw")
+	for _, p := range []string{music, file} {
+		if g := group(t, p); g != asterisk {
+			t.Errorf("%s has the group %d, want %d", p, g, asterisk)
+		}
+	}
+	if st, _ := os.Stat(music); st.Mode()&(os.ModePerm|os.ModeSetgid) != dirMode {
+		t.Errorf("the music folder's mode is %v", st.Mode())
+	}
+	if st, _ := os.Stat(file); st.Mode().Perm() != fileMode {
+		t.Errorf("the file's mode is %v", st.Mode())
+	}
+	if p, err := s.MusicProblem(); err != nil || p != "" {
+		t.Errorf("after the start the check names %q, %v", p, err)
+	}
+	// A second start has nothing to do
+	if fixed, err := repair(dir); err != nil || fixed != 0 {
+		t.Errorf("a second start put right %d, %v", fixed, err)
+	}
+}
+
+// The home page's check names a file of the music Asterisk cannot read,
+// and a music folder without files.
+func TestTheMusicCheckNamesWhatAsteriskCannotRead(t *testing.T) {
+	asterisk, server := twoGroups(t)
+	dir, music := brokenPack(t, asterisk, server)
+	if _, err := repair(dir); err != nil {
+		t.Fatal(err)
+	}
+	s := &Service{dir: dir}
+	file := filepath.Join(music, "calm.ulaw")
+	if err := os.Chmod(file, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := s.MusicProblem(); p != file {
+		t.Errorf("a file Asterisk cannot read: the check names %q", p)
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := s.MusicProblem(); p != music {
+		t.Errorf("a music folder without files: the check names %q", p)
+	}
+}

@@ -16,7 +16,16 @@ for example with `neopbx settings mail-set`, which keeps settings you leave out;
 replaces all notice switches, with omitted notices on. The mail server, port, connection type, user
 name and password stay with a signed-in administrator after a step-up: whoever controls the relay
 receives every password reset link, the owner's too, and a token carries no second factor. A token
-that changes one of them gets 403 `mail_relay_needs_console`.
+that changes one of them gets 403 `token_sign_in_settings_off`, unless **API tokens may change
+sign-in and mail server settings** is on under Settings, Server. Then every active owner with an
+address is mailed through the mail server as it was, before the change takes effect, also when the
+token turns mail off. When that mail cannot go out (mail is off, the mail server refuses it, or no
+owner has an address), the change is refused with 409 `relay_notice_not_sent` and the mail server
+stays as it was ([identity.md](identity.md#routes), decisions P148 and P151). On a server on which
+no mail server was ever saved, a token may set the first one; the notice then goes out through it
+after the change (P151a, P151b). A server whose mail was switched off is not such a server. The
+sender's name may not hold what a mail program turns into a link (400 `name_has_link`,
+[identity.md](identity.md#routes)).
 
 | Field | What it holds |
 |---|---|

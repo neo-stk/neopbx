@@ -112,11 +112,16 @@ the passphrase opens backups with keys, which hold the server secret.
 | Route | Permission | What it does |
 |---|---|---|
 | `GET /api/system/standby` | `server.config` | Settings and state |
-| `PUT /api/system/standby` | `backup.restore`, step-up | Change the settings |
+| `PUT /api/system/standby` | `backup.restore`, a console session with step-up | Change the settings |
 | `POST /api/system/standby/sync` | `server.config` | Take and check the newest backup now |
-| `POST /api/system/standby/take-over` | `backup.restore`, step-up | Take over now |
+| `POST /api/system/standby/take-over` | `backup.restore`, a console session with step-up | Take over now |
 
-The command line has `neopbx standby show|update|sync|take-over`. The audit log has
+A standby with automatic take-over restores a backup by itself, and a take-over restores one at
+once, so both routes refuse API tokens and apps, even a full token, with 403
+`standby_needs_console`, as a restore does. The backup target such a standby restores from is a
+sign-in setting ([identity.md](identity.md#routes)): changing or deleting it needs a step-up in the
+console, and an API token changes it only while **API tokens may change sign-in and mail server
+settings** is on, with the owners told afterwards (decisions P151a and P151b). The command line has `neopbx standby show|sync`. The audit log has
 `standby.changed` and `standby.take_over`; the event log has `failover.sync_failed`,
 `failover.active_down`, `failover.active_back` and `failover.took_over`, which the system
 notifications mail ([system.md](system.md)).

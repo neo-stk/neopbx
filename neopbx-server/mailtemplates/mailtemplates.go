@@ -10,6 +10,13 @@
 // labels of facts) that every mail shares. A changed text may use only the
 // {variables} its default text uses, so a mail never shows a placeholder
 // that nothing fills.
+//
+// The mails of signing in (password reset, invitation, confirmation,
+// security notices, and the texts every mail shares) carry no link of their
+// own (decision P148a): the server puts in the one link such a mail has,
+// to its own address. A text with a web or mail address, a host name or a
+// link is refused at save, whoever saves it, and a text saved before is not
+// used.
 package mailtemplates
 
 import (
@@ -25,6 +32,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/brandmail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/linktext"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -41,6 +49,34 @@ const MaxText = 2000
 func configKey(lang string) string { return "mailtemplates." + lang }
 
 var placeholder = regexp.MustCompile(`\{([a-z_]+)\}`)
+
+// notSignIn are the templates whose mails have nothing to do with signing
+// in. Every other template, those added later included, is a sign-in
+// mail's.
+var notSignIn = []string{"backup_failed", "fax_failed", "fax_forwarded", "fax_mail_refused", "fax_received", "fax_sent",
+	"live_chat", "recording_storage", "system_alert", "test", "voicemail", "voicemail_quota"}
+
+// SignIn reports whether the template's texts go into the mails of
+// signing in (decision P148a); "common" does, as every mail uses it.
+func SignIn(name string) bool { return !slices.Contains(notSignIn, name) }
+
+// templateOf is the template a key belongs to.
+func templateOf(key string) string {
+	rest, _ := strings.CutPrefix(key, Prefix)
+	if group, _, ok := strings.Cut(rest, "."); ok {
+		return group
+	}
+	return Common
+}
+
+// HasLink reports whether a text carries a link of its own. The server's
+// {placeholders} are not links. Invisible format characters (a zero-width
+// space, a soft hyphen) are dropped first, and a full-width or ideographic
+// dot between Latin letters or digits reads as ".", as browsers take it, so
+// "elsewhere\u200b.example" counts as the address it shows.
+func HasLink(text string) bool {
+	return linktext.Has(placeholder.ReplaceAllString(text, " "))
+}
 
 // Variables are the {names} a text uses, sorted, each once.
 func Variables(text string) []string {
@@ -99,7 +135,9 @@ func Find(b *i18n.Bundle, name string) (Template, bool) {
 	return Template{}, false
 }
 
-// Changed reads the changed texts of a language.
+// Changed reads the changed texts of a language. A sign-in mail's text
+// with a link, saved before the rule, is left out: the mail uses its
+// default, and the next save drops it.
 func Changed(ctx context.Context, db *store.DB, lang string) (map[string]string, error) {
 	out := map[string]string{}
 	raw, ok, err := db.GetConfig(ctx, configKey(lang))
@@ -108,6 +146,11 @@ func Changed(ctx context.Context, db *store.DB, lang string) (map[string]string,
 	}
 	if err := json.Unmarshal([]byte(raw), &out); err != nil {
 		return map[string]string{}, nil
+	}
+	for key, text := range out {
+		if SignIn(templateOf(key)) && HasLink(text) {
+			delete(out, key)
+		}
 	}
 	return out, nil
 }
@@ -125,7 +168,7 @@ func Load(ctx context.Context, db *store.DB, b *i18n.Bundle) error {
 }
 
 // ErrText names a key whose text does not check, and why: "unknown",
-// "too_long", "variables".
+// "too_long", "variables", "link".
 type ErrText struct {
 	Key, Reason string
 	// Allowed are the variables the key may use (Reason "variables").
@@ -148,8 +191,9 @@ func Default(b *i18n.Bundle, lang, key string) string {
 }
 
 // Check reads texts for a template's keys: each key must be the
-// template's, at most MaxText characters, and use only the variables of
-// its default text. An empty text means "back to the default".
+// template's, at most MaxText characters, use only the variables of its
+// default text, and in a sign-in mail carry no link. An empty text means
+// "back to the default".
 func Check(b *i18n.Bundle, t Template, lang string, texts map[string]string) error {
 	if !b.Has(lang) {
 		return ErrLanguage
@@ -160,6 +204,9 @@ func Check(b *i18n.Bundle, t Template, lang string, texts map[string]string) err
 		}
 		if utf8.RuneCountInString(text) > MaxText || strings.ContainsRune(text, 0) {
 			return &ErrText{Key: key, Reason: "too_long"}
+		}
+		if SignIn(t.Name) && HasLink(text) {
+			return &ErrText{Key: key, Reason: "link"}
 		}
 		allowed := Variables(Default(b, lang, key))
 		for _, en := range Variables(Default(b, i18n.Fallback, key)) {
@@ -197,9 +244,7 @@ func Save(ctx context.Context, q store.Querier, current map[string]string, texts
 	if err != nil {
 		return nil, err
 	}
-	_, err = q.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-		configKey(lang), string(raw), store.TimeValue(now))
+	err = store.PutConfig(ctx, q, configKey(lang), string(raw), now)
 	return next, err
 }
 
@@ -212,6 +257,7 @@ var sample = map[string]string{
 	"percent": "82", "used_mib": "820", "quota_mib": "1000", "event": "The trunk Fernhill SIP is down.",
 	"host": "pbx.fernhill-it.example", "version": "1.2.0", "address": "203.0.113.7",
 	"email": "mia.weber@fernhill-it.example", "provider": "Fernhill Login", "admin": "Olivia Berg", "subject": "Order 4711",
+	"setting": "directory connection",
 }
 
 // Sample is a variable's value in a preview.

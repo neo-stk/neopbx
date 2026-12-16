@@ -17,6 +17,15 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
+// SameServer reports whether two settings reach the same directory server
+// in the same way: host, port, connection security and the certificate
+// check. The stored bind password goes only to the server it was saved
+// for (decision P151b).
+func SameServer(a, b Directory) bool {
+	return strings.EqualFold(a.Host, b.Host) && a.Port == b.Port && a.Security == b.Security &&
+		a.SkipVerify == b.SkipVerify && a.CACertificate == b.CACertificate
+}
+
 // DirectoryKey is the server_config row of the directory's settings.
 const DirectoryKey = "ldap.directory"
 
@@ -237,8 +246,7 @@ func SaveDirectory(ctx context.Context, tx *store.Tx, d Directory, c Checker, no
 	if err != nil {
 		return d, err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, DirectoryKey, string(raw), store.TimeValue(now))
+	err = store.PutConfig(ctx, tx, DirectoryKey, string(raw), now)
 	return d, err
 }
 

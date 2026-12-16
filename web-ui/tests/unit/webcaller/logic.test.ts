@@ -326,7 +326,9 @@ const sip = (number: string): CallSnapshot => ({
 	remote_hold: false,
 	transferring: false,
 	quality: null,
-	recovering_since: null
+	recovering_since: null,
+	microphone_off: false,
+	microphone_missing: false
 });
 
 describe('the engine id of a softphone call', () => {

@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { EmergencyLists, fetchEmergencyList } from '../../src/emergency-lists.ts';
+import { checkEmergency, EmergencyLists, fetchEmergencyList } from '../../src/emergency-lists.ts';
 import { decideLinkAction } from '../../src/links.ts';
 import { isEmergencyNumber, parseEmergencyList, PLAN_FILES, type EmergencyList } from '../../src/numbers.ts';
 import type { PhoneSystem } from '../../src/systems.ts';
@@ -121,5 +121,53 @@ describe('emergency numbers in the desktop app (#1258, P90)', () => {
 		const started = Date.now();
 		expect(await fetchEmergencyList('https://one.example.com', silent, 50)).toBeNull();
 		expect(Date.now() - started).toBeLessThan(1_000);
+	});
+});
+
+// A number only the server knows as an emergency number (9112 behind an
+// outside line 9) still asks first: the server's check says so (#1916).
+describe("the server's own reading of a link's number", () => {
+	const answers = (check: { status: number; body?: unknown } | 'timeout') => {
+		const seen: { url: string; init: RequestInit }[] = [];
+		const fetchFn = async (url: string, init: RequestInit): Promise<Response> => {
+			seen.push({ url, init });
+			if (url.endsWith('/api/auth/state')) return Response.json({ data: { csrf_token: 'tok' } });
+			if (check === 'timeout')
+				return new Promise((_, reject) =>
+					init.signal?.addEventListener('abort', () => reject(new Error('aborted')))
+				);
+			return Response.json(check.body ?? {}, { status: check.status });
+		};
+		return { fetchFn, seen };
+	};
+
+	it('asks the check with the CSRF token and reads its answer', async () => {
+		const yes = answers({ status: 200, body: { data: { emergency: true, number: '112' } } });
+		expect(await checkEmergency('https://pbx.example.com', yes.fetchFn, '9112')).toBe(true);
+		const post = yes.seen[1]!;
+		expect(post.url).toBe('https://pbx.example.com/api/emergency/check');
+		expect(post.init.method).toBe('POST');
+		expect((post.init.headers as Record<string, string>)['X-CSRF-Token']).toBe('tok');
+		expect(JSON.parse(post.init.body as string)).toEqual({ number: '9112' });
+		const no = answers({ status: 200, body: { data: { emergency: false, number: null } } });
+		expect(await checkEmergency('https://pbx.example.com', no.fetchFn, '202')).toBe(false);
+	});
+
+	it('gives no answer for an error or a server that does not answer in time', async () => {
+		expect(
+			await checkEmergency('https://pbx.example.com', answers({ status: 429 }).fetchFn, '9112')
+		).toBeNull();
+		expect(
+			await checkEmergency('https://pbx.example.com', answers('timeout').fetchFn, '9112', 50)
+		).toBeNull();
+	});
+
+	it('a link the lists do not know as one asks as an emergency number when the server says it is', () => {
+		const ctx = { systems: [s1], activeSystemId: 's1', defaultLinkSystemId: '', confirmLinks: false };
+		expect(decideLinkAction('tel:9112', ctx).kind).toBe('prefill');
+		expect(decideLinkAction('tel:9112', { ...ctx, serverSaysEmergency: true })).toMatchObject({
+			kind: 'confirm',
+			emergency: true
+		});
 	});
 });

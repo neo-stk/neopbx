@@ -434,12 +434,13 @@ func ReleaseDestination(ctx context.Context, tx *store.Tx, d Destination) (Relea
 		if s.Kind != d.Kind {
 			continue
 		}
-		res, err := tx.Exec(ctx, `DELETE FROM server_config WHERE key = ? AND value = ?`, s.Key, d.ID)
+		dropped, err := store.DropConfigIf(ctx, tx, s.Key, d.ID)
 		if err != nil {
 			return out, fmt.Errorf("release setting %s: %w", s.Key, err)
 		}
-		n, _ := res.RowsAffected()
-		out.Cleared += int(n)
+		if dropped {
+			out.Cleared++
+		}
 	}
 	for _, fn := range releases {
 		r, err := fn(ctx, tx, d)

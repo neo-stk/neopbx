@@ -63,6 +63,36 @@ in the app's secure storage. Send the same credential for both iOS registrations
 registration when the push service issues a new token. The result `server_id` may be empty while
 the relay is off or awaiting registration.
 
+The registration also carries `alerts_off`, the alert wakes the app's notification settings turned
+off (`message`, `voicemail`, `fax`), each at most once; left out, every alert is on. The server
+sends no wake of such a kind to the device, through the relay or otherwise, and keeps no pending
+item for it. The app sends the field only when something is off, and registers again whenever a
+switch changes. Calls always wake the phone.
+
+A sign-in without a calling device, such as a person whose voicemail box stays while they have
+no extension, registers the phone for the account's notices instead: `PUT /api/me/push` with the
+session or app session and the same body, but only an alert token (`android` or `ios_alert`;
+`ios_voip` is refused with 400 `mobile_push_input_invalid`, since only a calling device takes
+calls). A sign-in that has an active calling device is refused with 409 `mobile_push_has_device`:
+its device takes the phone's wakes. Message, voicemail and fax wakes of the account reach it, by
+the same `alerts_off`; calls never do. There is one such registration per sign-in. It ends with the
+sign-in (sign-out, a revoked or expired session, a new sign-in of the app on the same phone), with
+the account's disabling and with its deletion, and it is never tied to an extension, so it never
+passes to an extension's next holder or to the phone's next sign-in. A new device credential drops
+the earlier registration's items. A credential that a registration of another account holds is
+refused with 409 `mobile_push_credential_taken`; one that another sign-in of the same account
+holds replaces that sign-in's registration. A token registered here leaves the phone's calling device
+registration and the other way round, also when both registrations come at the same moment, so
+the phone gets each wake once. A wake already on its way while the token moves is dropped, not
+sent twice; its item stays in the registration it was meant for. `DELETE /api/me/push` ends it
+(`removed` says whether there was one), and `GET /api/me/push/pending?handle=<handle>` with
+`Authorization: Device <device_credential>` lists its items. The app registers here only after the
+phone system said the sign-in has no extension, never because it does not know its calling device
+yet, as at a cold start. It switches to the calling device's registration, with a new credential,
+as soon as the sign-in has one (at the next start, call or return to the screen), and back here
+when the extension is taken away while the app runs. When it is taken away while the app is
+closed, the phone gets no wakes until the app is opened again.
+
 After a wake, use `GET /api/me/devices/{id}/push/pending?handle=<handle>&limit=20&offset=0` with
 `Authorization: Device <device_credential>`. The phone can look up one handle or omit the filter
 to list pending items. It receives `items`, `total`, `limit` and `offset`. A call has `item_id`

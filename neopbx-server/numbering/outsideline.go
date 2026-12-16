@@ -39,53 +39,76 @@ func (p *Plan) EmergencyVia(dialled string, lines []OutsideLine) (string, bool) 
 }
 
 // EmergencyReading reads dialled strings as EmergencyVia does, with the
-// plan's forms worked out once, for checks that read many numbers.
+// plan's forms worked out once, for checks that read many numbers. The
+// outside lines come first, as before P158; then a code that hides or
+// shows the caller's number comes off and the rest is read again, lines
+// and all, any number of times (P158, P158a). Inside the rest after a
+// line codes come off too, but no second line. So a rule whose prefix
+// runs into a code (365 and France's 3651) loses nothing: an emergency
+// call always shows the number, and a phone or a person that adds a code
+// too many still reaches the emergency services. An ordinary number takes
+// one code only (StripPresentation).
 func (p *Plan) EmergencyReading(lines []OutsideLine) func(dialled string) (string, bool) {
 	forms := p.EmergencyForms()
 	codes := p.presentationCodes()
-	return func(dialled string) (string, bool) {
-		key, ok := EmergencyKey(dialled)
-		if !ok {
-			return "", false
-		}
-		if n, ok := forms[key]; ok {
+	// read reads a form, else at most one outside line, else takes a code
+	// off and reads the rest; each code makes the string shorter, so it
+	// ends.
+	var read func(k string, lineTaken bool) (string, bool)
+	read = func(k string, lineTaken bool) (string, bool) {
+		if n, ok := forms[k]; ok {
 			return n, true
 		}
-		if len(lines) == 0 {
-			return "", false
-		}
-		keys := []string{key}
-		for _, pre := range codes {
-			if rest, ok := strings.CutPrefix(key, pre); ok && rest != "" {
-				keys = append(keys, rest)
-			}
-		}
-		for _, k := range keys {
+		if !lineTaken {
 			for _, l := range lines {
 				rest, ok := l.cut(k)
 				if !ok {
 					continue
 				}
-				if n, ok := forms[rest]; ok {
+				if n, ok := read(rest, true); ok {
 					return n, true
 				}
 				if l.Prepend != "" {
-					if n, ok := forms[l.Prepend+rest]; ok {
+					if n, ok := read(l.Prepend+rest, true); ok {
 						return n, true
 					}
 				}
 			}
 		}
+		for _, pre := range codes {
+			if rest, ok := strings.CutPrefix(k, pre); ok && rest != "" {
+				if n, ok := read(rest, lineTaken); ok {
+					return n, true
+				}
+			}
+		}
 		return "", false
+	}
+	return func(dialled string) (string, bool) {
+		key, ok := EmergencyKey(dialled)
+		if !ok {
+			return "", false
+		}
+		return read(key, false)
 	}
 }
 
 // presentationCodes are the codes that hide or show the caller's number
-// for one call: 3GPP's and the plan's own.
+// for one call: 3GPP's, North America's *67 and the plan's own. *67 is
+// read before an emergency number on every server, as the phone app reads
+// it (P158c (4), #1916); an ordinary number takes only the plan's codes
+// (StripPresentation). *82 is not one: elsewhere it is NeoPBX's barge
+// code.
 func (p *Plan) presentationCodes() []string {
-	return append(append([]string(nil), clirCodes...), p.AnonymousPrefixes...)
+	return append(append(append([]string(nil), clirCodes...), northAmericanHide), p.AnonymousPrefixes...)
 }
 
+// northAmericanHide is North America's code that hides the caller's
+// number for one call. Before an emergency number it is read on every
+// server (presentationCodes); before an ordinary number it is no code.
+const northAmericanHide = "*67"
+
 // PresentationCodes are the codes that hide or show the caller's number
-// for one call that come before a number: 3GPP's and the plan's own.
+// for one call that come before an emergency number: 3GPP's, North
+// America's *67 and the plan's own (presentationCodes).
 func (p *Plan) PresentationCodes() []string { return p.presentationCodes() }

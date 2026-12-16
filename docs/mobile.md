@@ -648,7 +648,19 @@ PushKit and Android self-managed `ConnectionService`).
   suffixes. Every outgoing call, transfer, add-person and system/car outgoing call passes through
   this check first. An emergency number of the country the phone is in, or 110, 112 or 911, opens
   the phone's own dialer over `org.neopbx.app/phone` and shows an explanatory sheet without sending
-  a SIP `INVITE` or `REFER`. Another country's emergency number goes through the phone system, which
+  a SIP `INVITE` or `REFER`. The dialer gets the bare number, whatever was dialled around it
+  (`#31#112##` and `112,5` reach it as `112`). Whether the device has a dialer is asked first, by
+  what the system says it can do: voice capable with a default dialer on Android (the intent goes
+  to that dialer only), able to open a `tel:` link on iOS. A device that has none (a data-only
+  tablet, an iPad without a linked iPhone) places the call through the phone system as the bare
+  number, with the microphone optional, listed with the phone's call system as a SIP call, and a
+  note says so; a refusal of the phone's call system never ends it. It goes out on any signed-in
+  phone system that is registered, the one on screen first, and waits up to 20 seconds for one to
+  register; when none can, the note says "The emergency call did not go out. Use another phone."
+  Once the dialer was offered the number the app places nothing more, also when the dialer says no:
+  on iOS that may be the person cancelling "Call 112?" (P158c, P158d). A transfer or an added
+  person moves the phone system's own call, so its target always goes to the phone system, an
+  emergency number as the bare number, never to the phone's dialer. Another country's emergency number goes through the phone system, which
   routes it by its own number plan, because the phone's network would read the short code as one of
   its own: a German phone on a French server that dials 115 or `+33 17` places the call through the
   server, which sends it to France's emergency service, where the German network would have taken
@@ -1073,7 +1085,12 @@ Who else can use the install key and the session on the same computer:
   to its own dialer. An emergency call is never refused because the microphone is off or not allowed
   (P84): it is placed with the microphone optional (`CallEngine.dial(microphoneOptional:)`), the
   control centre gets the number and can call back, and the call screen says the microphone is off
-  with Turn on microphone, after which the call tries it again every 2 s for 2 minutes. On a
+  with Turn on microphone, after which the call tries it again every 2 s for 2 minutes. A number
+  the app's list does not know as one (an outside line's `9112`, a site's own number) is asked of
+  the server (`POST /api/emergency/check`, at most 2 s) before the call would be refused for the
+  microphone: when the server reads it as an emergency call for the person at this device, it goes
+  out as the bare number, microphone optional; without its answer the call is refused as before
+  (#1916). On a
   computer the same holds for every call whose microphone goes away during it (#1259): the engine
   watches the system's microphones and the sound the call captures (`MediaEngine.microphoneWatch`,
   the `media-source` statistics). When the one in use is unplugged and another is left, the call
@@ -1100,7 +1117,19 @@ Who else can use the install key and the session on the same computer:
   `00049 112`, `3651 17`): an emergency call is never held back because the app was unsure (P90).
   `emergency_forms_test.dart` reads those forms from the server's list of them
   (`neopbx-server/numbering/testdata/emergency_forms.json`) and fails when the app misses one or a
-  server's country is missing from the app. For an office that uses 15, 17 or
+  server's country is missing from the app. It also reads how the server reads dialled strings
+  (`emergency_readings.json` beside it) and fails when the app reads one differently: `112#` and
+  `112##` are 112, the number ends at a comma, colon, p, w, x or "ext" (`112p4` and `112 ext 5`
+  are 112), and any number of codes that hide or show the number may come before it
+  (`#31#*31#112` is 112). Where the app read more than the server before, it still does (P158c):
+  `*67` before an emergency number on every phone (`*82` only in North America, since elsewhere it
+  is the barge code), a plus anywhere but at the start or after a code (`112+`), a `?` after the
+  number and one before it (`?112`), typographic dashes and spaces, full-width and heavy `#`, `*`
+  and `+`, and a `tel:` link with a host. Letters next to the number (`112a`), a colon inside the
+  digits (`11:5`), digits joined across p, w, x or ext (`11ext5`), a number in a link's host part
+  (`tel:@112`) and `+39 0112` stay refused. A phone whose country is not known counts as outside
+  North America for `*82`. A link of any length is
+  read, and one with broken percent-encoding is refused. For an office that uses 15, 17 or
   18 (France's emergency numbers) or another country's emergency number as extensions, this means,
   until the app has the list: the call is placed, never refused; with the microphone off it goes
   out with the note on the call screen instead of being refused; a link to it says it may be an
@@ -1420,12 +1449,16 @@ turn the printer off in Settings.
   that point to this install), and an MSI (WiX 5) for roll-out that puts it in
   `C:\Program Files\NeoPBX` for every person. `msiexec /i neopbx-desktop-<version>-windows-x64.msi
   /qn SERVER=https://pbx.example.com` keeps that phone system under `HKLM\SOFTWARE\NeoPBX`
-  (`Server`), which only administrators can write. The app reads it at every start with
-  Windows' own `reg.exe` by its full path (`readMachineServer`), however it is started, and sets
-  the phone system up on the first start; the sign-in screen says the administrator set it, as for
-  the policy file. A policy file's server wins over it, and it wins over `--server=`. It is read as
-  the sign-in reads an address: plain http, credentials or a query are refused, and the
-  diagnostics say "MSI server: refused". A newer MSI without `SERVER=` keeps the value the computer
+  (`Server`), which only administrators can write. The app reads it at every start through the
+  registry's own API (`readMachineServer`, 64-bit view), with no program or environment variable
+  involved, and sets the phone system up on the first start; the sign-in screen says the
+  administrator set it, as for the policy file. A policy file's server wins over it, and it wins
+  over `--server=`. It is read as the sign-in reads an address: plain http, credentials or a query
+  are refused, the diagnostics say "MSI server: refused", and the log says `preset_server` with
+  `taken` false (never the address). The app's other registry reads and writes (start at sign-in,
+  the links it takes, the microphone switch, do not disturb, the taskbar's theme) go through the
+  same API (`lib/core/platform/windows_registry.dart`); the Electron app asks its fax printer
+  program (`neopbx-fax-printer dnd`), as Node has no registry API. A newer MSI without `SERVER=` keeps the value the computer
   has; uninstalling the MSI takes it away. A newer MSI replaces an older one. The package kinds are `exe` and `msi`.
 - macOS (`tool/package_macos.sh`): a disk image with `NeoPBX.app` (both processor types) and a
   link to Applications. Its `package-kind` (`dmg`) is next to the program inside the app, which is
@@ -1540,6 +1573,17 @@ off in the settings shows nothing.
 A fax wake (kind `fax`) reads the fax under the session: "New fax" without the sender for one
 that arrived, "The fax to <name> went out." or why it was not sent for one the person sent;
 tapping it opens Fax, and Faxes off in the settings shows nothing.
+A sign-in without an extension has no calling device; the app then registers its alert token
+for the account's notices (`PUT /api/me/push`, [push-relay.md](push-relay.md)), so messages,
+voicemail and faxes still wake the phone, and reads the wake's item from the account route.
+When the app comes back to the screen it asks for SIP credentials again, so a person who has
+been given an extension meanwhile gets the calling device, and the phone's alert token moves to
+it. The "no extension" notice shows once until then.
+The three switches also go to every signed-in phone system with the push registration
+(`alerts_off`, [push-relay.md](push-relay.md)), and the app registers again whenever one changes,
+so a phone system sends no wake at all for a kind that is off. On iOS that matters because the
+system shows an alert wake (`push_message`, `push_voicemail`, `push_fax`) by itself until a
+notification service extension exists (#861).
 
 ### Locked phones, Doze and Do Not Disturb
 

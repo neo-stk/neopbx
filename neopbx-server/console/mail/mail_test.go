@@ -388,3 +388,41 @@ func TestMailBuildCarriesAnAttachmentAfterTheText(t *testing.T) {
 		t.Fatal("an attachment name with a line break was taken")
 	}
 }
+
+// A server remembers that it once had a relay, also after mail was
+// switched off; settings stored before that mark count as having had one
+// (decision P151b).
+func TestMailSettingsRememberThatARelayWasSaved(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		migrated(t, db)
+		ctx := context.Background()
+		sl := sealer(t)
+		if out, err := mail.Load(ctx, db, sl); err != nil || out.RelaySaved {
+			t.Fatalf("a new server: %+v %v", out, err)
+		}
+		relay := mail.Settings{Host: "smtp.fernhill-it.example", Port: 587, Security: mail.SecurityStartTLS, FromAddress: "pbx@fernhill-it.example"}
+		if err := mail.Store(ctx, db, sl, relay, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		saved, err := mail.Load(ctx, db, sl)
+		if err != nil || !saved.RelaySaved {
+			t.Fatalf("after a relay: %+v %v", saved, err)
+		}
+		off, err := mail.Check(mail.Settings{FromAddress: "pbx@fernhill-it.example", RelaySaved: saved.RelaySaved})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := mail.Store(ctx, db, sl, off, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := mail.Load(ctx, db, sl); err != nil || !out.RelaySaved || out.Host != "" {
+			t.Errorf("after mail off: %+v %v", out, err)
+		}
+		if _, err := db.Exec(ctx, `UPDATE server_config SET value = '{"host":"","notices_off":[]}' WHERE key = ?`, mail.SettingsKey); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := mail.Load(ctx, db, sl); err != nil || !out.RelaySaved {
+			t.Errorf("settings stored before the mark: %+v %v", out, err)
+		}
+	})
+}

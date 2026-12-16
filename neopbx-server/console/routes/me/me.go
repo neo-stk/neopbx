@@ -27,6 +27,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/signin"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/users"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/securitymail"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 )
@@ -54,7 +55,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Delete("/api/me/second-factor", h.removeFactor, d.RequireAuth, a.RequireStepUp)
 	d.Router.Post("/api/me/second-factor/recovery-codes", h.newCodes, d.RequireAuth, a.RequireStepUp)
 	d.Router.Get("/api/settings/accounts", h.settings, d.RequirePermission("server.config"))
-	d.Router.Patch("/api/settings/accounts", h.saveSettings, d.RequirePermission("server.config"), a.RequireStepUp)
+	d.Router.Patch("/api/settings/accounts", h.saveSettings, d.RequirePermission("server.config"), signinsettings.SessionOnly(a))
 	h.registerPasskeys(d, a)
 }
 
@@ -685,6 +686,9 @@ type accountSettings struct {
 	// PublicURL is the console's address as people reach it, for links in
 	// mails and passkeys; "" uses each request's address.
 	PublicURL string `json:"public_url"`
+	// APITokensChangeSignIn lets API tokens change single sign-on, the
+	// directory connection and the mail relay (decision P148).
+	APITokensChangeSignIn bool `json:"api_tokens_change_sign_in"`
 }
 
 func (h *handlers) current(r *http.Request) (accountSettings, error) {
@@ -711,7 +715,7 @@ func (h *handlers) current(r *http.Request) (accountSettings, error) {
 		RememberMeSeconds: int64(set.Session.RememberMaxAge.Seconds()), SessionsPerAccount: set.Session.MaxPerAccount,
 		LoginMaxFailures: set.MaxFailures, LoginLockoutSeconds: int64(set.Lockout.Seconds()), AddressMaxFailures: set.AddressMaxFailures,
 		ConsoleAllowFrom: allow, YourAddress: kit.ClientIP(r),
-		PasskeySignIn: set.PasskeySignIn, PublicURL: set.PublicURL,
+		PasskeySignIn: set.PasskeySignIn, PublicURL: set.PublicURL, APITokensChangeSignIn: set.TokensChangeSignIn,
 	}, nil
 }
 
@@ -742,6 +746,9 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		PasskeySignIn       *bool     `json:"passkey_sign_in"`
 		PicturesFromSignIn  *bool     `json:"pictures_from_sign_in"`
 		PublicURL           *string   `json:"public_url"`
+		// The route takes a browser session with a step-up only: a token
+		// never switches this (decision P148)
+		APITokensChangeSignIn *bool `json:"api_tokens_change_sign_in"`
 	}
 	if !kit.Bind(w, r, &in) {
 		return
@@ -795,6 +802,10 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	if in.PublicURL != nil {
 		changed = append(changed, "public_url")
 	}
+	if in.APITokensChangeSignIn != nil {
+		values[authn.KeyTokensChangeSignIn] = map[bool]string{true: "1", false: "0"}[*in.APITokensChangeSignIn]
+		changed = append(changed, "api_tokens_change_sign_in")
+	}
 	if in.RequireSecondFactor != nil {
 		values[authn.KeyRequireSecond] = map[bool]string{true: "1", false: "0"}[*in.RequireSecondFactor]
 		changed = append(changed, "require_second_factor")
@@ -832,8 +843,7 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 			changed = append(changed, "multi_company")
 		}
 		for k, v := range values {
-			if _, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-				ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, k, v, store.TimeValue(h.a.Now())); err != nil {
+			if err := store.PutConfig(ctx, tx, k, v, h.a.Now()); err != nil {
 				return err
 			}
 		}

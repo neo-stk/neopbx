@@ -35,6 +35,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/linktext"
 	"net"
 	"net/mail"
 	"strings"
@@ -79,6 +80,11 @@ type Settings struct {
 	FromName    string `json:"from_name"`
 	// Off lists the notices an admin switched off.
 	Off []string `json:"notices_off"`
+	// RelaySaved is set once a relay was saved on this server and stays
+	// set when mail is switched off. A token may set the first relay of a
+	// server without it, and only that one, with the owners told through
+	// it afterwards (decision P151b).
+	RelaySaved bool `json:"relay_saved"`
 }
 
 // Configured reports whether mails can be sent with these settings: a
@@ -103,8 +109,11 @@ var (
 	ErrPlainPW  = errors.New("mail: a user name needs STARTTLS or TLS")
 	ErrFrom     = errors.New("mail: the sender is not an email address")
 	ErrFromName = errors.New("mail: the sender's name is at most 100 characters without line breaks")
-	ErrUsername = errors.New("mail: the user name is at most 200 characters without line breaks")
-	ErrNotice   = errors.New("mail: not a notice")
+	// ErrFromNameLink refuses a sender's name that holds a link: it is in
+	// the From of every mail, sign-in mails too (decision P151a).
+	ErrFromNameLink = errors.New("mail: the sender's name may not hold a web address")
+	ErrUsername     = errors.New("mail: the user name is at most 200 characters without line breaks")
+	ErrNotice       = errors.New("mail: not a notice")
 )
 
 // DefaultPort is the port of a security.
@@ -129,7 +138,7 @@ func Check(s Settings) (Settings, error) {
 		s.Security = SecurityStartTLS
 	}
 	if s.Host == "" {
-		return Settings{Off: s.Off, Security: s.Security}, checkNotices(s.Off)
+		return Settings{Off: s.Off, Security: s.Security, RelaySaved: s.RelaySaved}, checkNotices(s.Off)
 	}
 	if !validHost(s.Host) {
 		return s, ErrHost
@@ -159,6 +168,9 @@ func Check(s Settings) (Settings, error) {
 	}
 	if utf8.RuneCountInString(s.FromName) > 100 || strings.ContainsAny(s.FromName, "\r\n") {
 		return s, ErrFromName
+	}
+	if linktext.InName(s.FromName) {
+		return s, ErrFromNameLink
 	}
 	return s, checkNotices(s.Off)
 }
@@ -211,6 +223,14 @@ func Load(ctx context.Context, q store.Querier, sealer *auth.Sealer) (Settings, 
 	if err := json.Unmarshal([]byte(raw), &s); err != nil {
 		return Settings{}, err
 	}
+	// Settings stored before the mark may have had a relay: they count as
+	// having had one
+	var mark struct {
+		RelaySaved *bool `json:"relay_saved"`
+	}
+	if json.Unmarshal([]byte(raw), &mark) == nil && mark.RelaySaved == nil {
+		s.RelaySaved = true
+	}
 	if s.Password != "" {
 		if s.Password, err = sealer.Open(s.Password); err != nil {
 			return Settings{}, err
@@ -231,11 +251,11 @@ func Store(ctx context.Context, q store.Querier, sealer *auth.Sealer, s Settings
 	if s.Off == nil {
 		s.Off = []string{}
 	}
+	s.RelaySaved = s.RelaySaved || s.Host != ""
 	raw, err := json.Marshal(s)
 	if err != nil {
 		return err
 	}
-	_, err = q.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, SettingsKey, string(raw), store.TimeValue(now))
+	err = store.PutConfig(ctx, q, SettingsKey, string(raw), now)
 	return err
 }

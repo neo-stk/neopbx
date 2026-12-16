@@ -4,7 +4,9 @@
   again when the live events say the link changed (pbx.link), and every
   few seconds only while a restart runs. Three states: Asterisk is switched off on this
   server (NEOPBX_ASTERISK off), not reachable (the link is down, with
-  since when and why), or connected. Then Asterisk's version and uptime,
+  since when and why), or connected. Then Asterisk's version, its build
+  (and the expected one when it is another, Admin Home's asterisk_outdated
+  links here) and uptime,
   the registered devices and calls, the configuration's revision and
   when it was applied, files changed by hand that the next apply
   overwrites, the last failed apply, and whether Asterisk needs a restart
@@ -110,11 +112,29 @@
 	/** Text kept left to right inside a right-to-left page (first strong isolate) */
 	const ltr = (text: string) => String.fromCodePoint(0x2066) + text + String.fromCodePoint(0x2069);
 
+	/** The build Asterisk names: NeoPBX's level and recipe, or its build user */
+	function buildText(b: NonNullable<PBXStatus['asterisk']>['build']): string {
+		if (!b) return '';
+		if (b.level > 0 && b.recipe)
+			return t('pbx.build_level', { level: formatNumber(b.level), recipe: ltr(b.recipe) });
+		if (b.user) return t('pbx.build_other', { user: ltr(b.user) });
+		return t('pbx.build_unnamed');
+	}
+
 	const linkFacts = $derived.by((): Fact[] => {
 		if (!status || linkNow === 'off') return [];
 		const a = status.asterisk;
 		return [
 			{ label: t('pbx.fact_version'), value: a?.version, empty: t('pbx.unknown') },
+			{ label: t('pbx.fact_build'), value: buildText(a?.build ?? null), empty: t('pbx.unknown') },
+			...(a?.build && !a.build.expected
+				? [
+						{
+							label: t('pbx.fact_build_expected'),
+							value: t('pbx.build_expected', { level: formatNumber(a.expected_level) })
+						}
+					]
+				: []),
 			{
 				label: t('pbx.fact_uptime'),
 				value: a?.started_at && linkNow === 'up' ? formatDuration(a.uptime_seconds) : '',

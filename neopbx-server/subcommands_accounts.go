@@ -206,7 +206,7 @@ func runConsoleAllowFrom(args []string, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 	err = db.InTx(ctx, func(tx *store.Tx) error {
-		if _, err := tx.Exec(ctx, `DELETE FROM server_config WHERE key = ?`, allowfrom.Key); err != nil {
+		if err := store.DropConfig(ctx, tx, allowfrom.Key); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, localActor(), auditlog.Entry{Action: "settings.allow_from_cleared", TargetType: "settings",

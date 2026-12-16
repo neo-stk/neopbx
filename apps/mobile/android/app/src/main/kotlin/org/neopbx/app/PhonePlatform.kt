@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
@@ -60,6 +61,7 @@ class PhonePlatform(context: Context) :
                 }
                 result.success(openSystemDialer(number))
             }
+            "canDial" -> result.success(canDial())
             "telephonyCountry" -> result.success(telephonyCountry())
             "timeZone" -> result.success(java.util.TimeZone.getDefault().id)
             "region" -> result.success(Locale.getDefault().country.trim().uppercase(Locale.US).takeIf { it.length == 2 })
@@ -80,9 +82,34 @@ class PhonePlatform(context: Context) :
         eventSink = null
     }
 
+    /**
+     * Whether the device places phone calls itself: voice capable (a data
+     * only LTE tablet has the telephony radio but is not) and with a default
+     * dialer, the one app Android lets place emergency calls (P158d (1)).
+     */
+    private fun canDial(): Boolean {
+        val tm = appContext.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager ?: return false
+        val voice = if (Build.VERSION.SDK_INT >= 35) {
+            tm.isDeviceVoiceCapable
+        } else {
+            @Suppress("DEPRECATION")
+            tm.isVoiceCapable
+        }
+        return voice && defaultDialer() != null
+    }
+
+    private fun defaultDialer(): String? {
+        val telecom = appContext.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager ?: return null
+        return telecom.defaultDialerPackage?.takeIf { it.isNotEmpty() }
+    }
+
     private fun openSystemDialer(number: String): Boolean {
+        // Only the default dialer: another app that takes ACTION_DIAL (a
+        // VoIP app) cannot place an emergency call
+        val dialer = defaultDialer() ?: return false
         return try {
             val intent = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)).apply {
+                setPackage(dialer)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             appContext.startActivity(intent)

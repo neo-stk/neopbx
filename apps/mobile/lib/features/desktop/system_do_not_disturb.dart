@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../../core/platform/desktop_platform.dart';
+import '../../core/platform/windows_registry.dart';
 
 /// Whether the computer's do not disturb or focus mode is on. It only
 /// silences the app's own ringing: a ringing call is still shown. Every
@@ -19,26 +20,23 @@ class SystemDoNotDisturb {
   SystemDoNotDisturb({
     TargetPlatform? platform,
     ProgramRunner? run,
+    WindowsRegistry? registry,
     Future<String> Function(String path)? readFile,
     Map<String, String>? environment,
     DateTime Function()? clock,
   }) : _platform = platform ?? defaultTargetPlatform,
        _run = run ?? runProgram,
+       _registry = registry ?? windowsRegistry,
        _read = readFile ?? ((p) => File(p).readAsString()),
        _env = environment ?? Platform.environment,
        _clock = clock ?? DateTime.now;
 
   final TargetPlatform _platform;
   final ProgramRunner _run;
+  final WindowsRegistry _registry;
   final Future<String> Function(String path) _read;
   final Map<String, String> _env;
   final DateTime Function() _clock;
-
-  /// A REG_DWORD of `reg query`'s answer, or null.
-  static int? regDword(String output, String name) {
-    final m = RegExp('$name\\s+REG_DWORD\\s+0x([0-9a-f]+)', caseSensitive: false).firstMatch(output);
-    return m == null ? null : int.parse(m.group(1)!, radix: 16);
-  }
 
   /// Whether macOS's Focus assertions name an active Focus.
   static bool macFocusActive(String raw) {
@@ -68,10 +66,9 @@ class SystemDoNotDisturb {
   }
 
   Future<bool> _windows() async {
-    final r = await _run('reg', ['query', r'HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings']);
-    if (r.exitCode != 0) return false;
-    return regDword(r.stdout, 'NOC_GLOBAL_SETTING_TOASTS_ENABLED') == 0 ||
-        regDword(r.stdout, 'NOC_GLOBAL_SETTING_ALLOW_NOTIFICATION_SOUND') == 0;
+    const key = r'Software\Microsoft\Windows\CurrentVersion\Notifications\Settings';
+    int? read(String name) => _registry.readDword(RegistryHive.currentUser, key, name);
+    return read('NOC_GLOBAL_SETTING_TOASTS_ENABLED') == 0 || read('NOC_GLOBAL_SETTING_ALLOW_NOTIFICATION_SOUND') == 0;
   }
 
   Future<bool> _mac() async {

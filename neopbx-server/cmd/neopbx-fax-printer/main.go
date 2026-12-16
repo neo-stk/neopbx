@@ -55,6 +55,8 @@ func main() {
 	case "admin-step":
 		// Windows: the administrator's step, which the program starts itself with raised rights
 		os.Exit(faxprinter.RunAdminStep(os.Args[2:]))
+	case "dnd":
+		os.Exit(dndCmd())
 	case "add":
 		os.Exit(addCmd(os.Args[2:]))
 	case "cups-setup":
@@ -66,7 +68,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: neopbx-fax-printer run --dir DIR | add --dir DIR [--admin] [--account NAME] | remove --dir DIR [--admin] [--discard] | serve --port N --secret S | background on|off --dir DIR | cups-setup add|remove --dir DIR (as root, from the admin prompt)")
+	fmt.Fprintln(os.Stderr, "usage: neopbx-fax-printer run --dir DIR | add --dir DIR [--admin] [--account NAME] | remove --dir DIR [--admin] [--discard] | dnd | serve --port N --secret S | background on|off --dir DIR | cups-setup add|remove --dir DIR (as root, from the admin prompt)")
 	os.Exit(2)
 }
 
@@ -432,6 +434,10 @@ func runCmd(args []string) int {
 		}
 	}
 	if *background {
+		// Listening for the end before anyone can find the program: a signal right after it is found
+		// ends it with a failure too, which systemd and launchd start again
+		sig := make(chan os.Signal, 1)
+		signal.Notify(sig, endSignals(runtime.GOOS)...)
 		// Found by the app in the account's own folder
 		info, _ := json.Marshal(agentInfo{PID: os.Getpid(), Port: port, Token: s.AppToken, Version: selfVersion()})
 		if err := faxprinter.WriteOwnFile(agentFile(*dir), info); err != nil {
@@ -443,8 +449,6 @@ func runCmd(args []string) int {
 		}
 		s.Lost.Store(int64(lost))
 		fmt.Fprintf(os.Stderr, "%s the printer at sign-in takes printouts on port %d\n", time.Now().UTC().Format(time.RFC3339), port)
-		sig := make(chan os.Signal, 1)
-		signal.Notify(sig, endSignals(runtime.GOOS)...)
 		code := 0
 		select {
 		case <-quit:

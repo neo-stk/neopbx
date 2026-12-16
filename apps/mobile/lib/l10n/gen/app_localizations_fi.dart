@@ -100,11 +100,18 @@ class AppLocalizationsFi extends AppLocalizations {
   String get callElsewhereTaking => 'Otetaan puhelua…';
 
   @override
+  String get callEmergencyNotPlaced => 'Hätäpuhelu ei lähtenyt. Käytä toista puhelinta.';
+
+  @override
   String get callEmergencyOpen => 'Avaa puhelinsovellus';
 
   @override
   String get callEmergencyText =>
       'Hätänumerot soitetaan aina puhelimen omalla puhelinsovelluksella, ei koskaan NeoPBX:n kautta.';
+
+  @override
+  String get callEmergencyThroughPbx =>
+      'Tässä laitteessa ei ole soittosovellusta, joten hätäpuhelu kulkee NeoPBX:n kautta.';
 
   @override
   String get callEmergencyTitle => 'Hätäpuhelu';

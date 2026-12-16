@@ -54,14 +54,14 @@ test('a call with lost audio shows a poor connection, and its stored summary say
 
 	await expect
 		.poll(
-			async () => (await latestCall()).legs.find((l) => l.device_id === 'web1')?.quality?.level ?? 'none',
+			async () => (await latestCall()).legs.find((l) => l.device_id === '7001')?.quality?.level ?? 'none',
 			{
 				timeout: 20_000,
 				message: 'the stored summary of a call with loss'
 			}
 		)
 		.toBe('poor');
-	const leg = (await latestCall()).legs.find((l) => l.device_id === 'web1');
+	const leg = (await latestCall()).legs.find((l) => l.device_id === '7001');
 	expect(leg?.quality).toMatchObject({ reason: 'packet_loss', relayed: false });
 	expect(leg?.quality?.samples).toBeGreaterThanOrEqual(4);
 	expect(leg?.quality?.mos).toBeLessThan(3.6);

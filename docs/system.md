@@ -91,6 +91,17 @@ mail and language:
 - `POST /api/mail-templates/{name}/preview` lays the mail out with the texts given and sample
   values (the invented company Fernhill IT, numbers from +49 30 23125xxx), without saving or
   sending.
+- The mails of signing in are every template but `voicemail`, `voicemail_quota`, the `fax_*`
+  mails, `live_chat`, `backup_failed`, `recording_storage`, `system_alert` and `test`, so a mail
+  added later counts as one; `common` does too, as every mail uses it. Their texts carry no link of
+  their own (decision P148a): a text with a web or mail address, a host name, an IP address or a
+  link is refused with 400 `mail_template_link`, whoever saves it. The server puts in the one link
+  such a mail has, to its console address. A text with a link saved before this rule is not used:
+  the mail uses its default, the template shows no change, and the next save drops it.
+- An API token changes the texts of sign-in mails only while **API tokens may change sign-in and
+  mail server settings** is on, and else gets 403 `token_sign_in_settings_off`; each change by a
+  token is mailed to every active owner ([identity.md](identity.md#routes)). The other mails' texts
+  a token with `server.config` changes as before.
 
 | Route | What it does |
 |---|---|

@@ -27,6 +27,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/middleware"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -45,7 +46,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	h := &handlers{d: d, a: a, now: a.Now}
 	guard, step := d.RequirePermission(Permission), a.StepUpForSessions
 	d.Router.Get("/api/certificates", h.status, guard)
-	d.Router.Patch("/api/certificates/settings", h.settings, guard, step)
+	d.Router.Patch("/api/certificates/settings", h.settings, guard, step, signinsettings.ChangesPart(d, a, signinsettings.AreaPublicHost))
 	d.Router.Post("/api/certificates/source", h.source, guard, step)
 	d.Router.Post("/api/certificates/upload", h.upload, guard, step)
 	d.Router.Post("/api/certificates/self-signed", h.selfSigned, guard, step)
@@ -226,6 +227,12 @@ func (h *handlers) settings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	// The console address follows the host name when it has none of its
+	// own, and with it every sign-in and reset link: a sign-in setting
+	// (P151, signinsettings)
+	if v, ok := save["server.public_host"]; ok && v != h.d.Certs.Status().PublicHost && !signinsettings.Change(w, r) {
+		return
+	}
 	if _, ok := save["server.public_host"]; ok {
 		agree, err := routeutil.ConsoleAddressAgrees(ctx, h.d, map[string]string{"server.public_host": save["server.public_host"]})
 		if err != nil {
@@ -270,12 +277,9 @@ func (h *handlers) applied(ctx context.Context) {
 
 func setConfig(ctx context.Context, tx *store.Tx, key, value string) error {
 	if value == "" {
-		_, err := tx.Exec(ctx, `DELETE FROM server_config WHERE key = ?`, key)
-		return err
+		return store.DropConfig(ctx, tx, key)
 	}
-	_, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-		key, value, store.TimeValue(time.Now()))
+	err := store.PutConfig(ctx, tx, key, value, time.Now())
 	return err
 }
 

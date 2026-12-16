@@ -1,0 +1,34 @@
+NeoPBX (#1864, ASTERISK-BUGS.md B16): build the bundled pjproject libraries
+in the order its own makefiles need them, in third-party/pjproject/Makefile of
+Asterisk 24.0.0. Applies to the pristine release on its own.
+
+Asterisk orders pjlib, then pjlib-util, then builds every other pjproject
+library at once under make -j, each with a sub-make of its own. pjproject's
+makefiles build a library's prerequisites again through phony targets, so two
+sub-makes could write the same objects and archive at once. On an Asterisk or
+pjproject upgrade, compare the list below with the rules in pjproject's
+pjmedia/build/Makefile and pjsip/build/Makefile again.
+
+--- a/third-party/pjproject/Makefile
++++ b/third-party/pjproject/Makefile
+@@ -163,6 +163,20 @@
+ $(PJLIB_UTIL_LIB_FILES): $(PJLIB_LIB_FILES)
+ $(PJSIP_LIB_FILES): $(PJLIB_UTIL_LIB_FILES)
+ 
++# pjproject's own makefiles build a library's prerequisites again through
++# phony targets: pjmedia-codec, pjmedia-audiodev, pjmedia-videodev and
++# pjsdp build pjmedia, pjsip-simple builds pjsip, pjsip-ua and pjsua build
++# pjsip and pjsip-simple (pjsua also pjsip-ua), pjsua2 builds pjsua. Under
++# make -j two sub-makes then compiled and archived the same library at
++# once ("ranlib: error reading videodev.o: file truncated"). Build each
++# library after the ones it builds again, so those are up to date by then.
++PJ_LIB_FILE = $(filter %/lib$(1)-$(TARGET_NAME).a,$(PJSIP_LIB_FILES))
++$(foreach l,pjmedia-codec pjmedia-audiodev pjmedia-videodev pjsdp,$(call PJ_LIB_FILE,$(l))): $(call PJ_LIB_FILE,pjmedia)
++$(call PJ_LIB_FILE,pjsip-simple): $(call PJ_LIB_FILE,pjsip)
++$(call PJ_LIB_FILE,pjsip-ua): $(call PJ_LIB_FILE,pjsip) $(call PJ_LIB_FILE,pjsip-simple)
++$(call PJ_LIB_FILE,pjsua): $(call PJ_LIB_FILE,pjsip-ua)
++$(call PJ_LIB_FILE,pjsua2): $(call PJ_LIB_FILE,pjsua)
++
+ # and here's the full list
+ ALL_LIB_FILES = $(PJLIB_LIB_FILES) $(PJLIB_UTIL_LIB_FILES) $(PJSIP_LIB_FILES) $(RESAMPLE_LIB_FILE)
+ 

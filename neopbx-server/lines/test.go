@@ -217,7 +217,8 @@ func testSignIn(ctx context.Context, p Probe, c clock, start time.Time) (Result,
 		// configuration has not reached Asterisk); the looks say the rest.
 		return engineErr(err)
 	}
-	f := freshness{sent: sent, prev: first, low: deadline(sent, first)}
+	// The same rule the sign-in guard uses (pbx.SignInAnswer)
+	f := pbx.NewSignInAnswer(sent, first)
 	var reg pbx.RegistrationLine
 	for {
 		if err := c.sleep(ctx); err != nil {
@@ -226,7 +227,7 @@ func testSignIn(ctx context.Context, p Probe, c clock, start time.Time) (Result,
 		if reg, err = p.Registration(ctx); err != nil {
 			return engineErr(err)
 		}
-		if f.answer(c.now(), reg) {
+		if f.Look(c.now(), reg) {
 			break
 		}
 		if c.since(start) >= c.limit {
@@ -240,63 +241,17 @@ func testSignIn(ctx context.Context, p Probe, c clock, start time.Time) (Result,
 	}
 	res.Reachable = reachable(contact)
 	switch {
-	case f.answered && reg.Status == "Registered":
+	case f.Answered() && reg.Status == "Registered":
 		res.Result = TestSignedIn
 	case contact.Status == "Unavail":
 		// Asterisk also says Rejected when the provider never answered.
 		res.Result = TestNoAnswer
-	case f.answered:
+	case f.Answered():
 		res.Result = TestRejected
 	default:
 		res.Result = TestStillTrying
 	}
 	return res, nil
-}
-
-// freshness tells the answer to the sign-in the test sent from what
-// Asterisk said before it. Asterisk drops the registration first
-// (Unregistered), then registers again: a change of the state since the
-// test sent the sign-in, ending in Registered or Rejected, is the answer.
-// When a look misses the short drop, the time of the next registration
-// tells: Asterisk sets it on each answer (the provider's expiry, or the
-// retry after a refusal), later than the 1 to 11 seconds it waits before
-// it sends the new sign-in.
-type freshness struct {
-	sent     time.Time
-	prev     pbx.RegistrationLine
-	changed  bool
-	low      time.Time
-	answered bool
-}
-
-// rescheduleMax is the latest Asterisk sends a sign-in it was told to send
-// again (1 second plus max_random_initial_delay, 10 by default), with a
-// second for the rounding of "exp.".
-const rescheduleMax = 12 * time.Second
-
-func (f *freshness) answer(at time.Time, r pbx.RegistrationLine) bool {
-	if !r.Known {
-		return false
-	}
-	if r.Status != f.prev.Status {
-		f.changed = true
-	}
-	f.prev = r
-	next := deadline(at, r)
-	final := r.Status == "Registered" || r.Status == "Rejected"
-	moved := next.After(f.low.Add(2*time.Second)) && next.After(f.sent.Add(rescheduleMax))
-	if next.Before(f.low) {
-		f.low = next
-	}
-	if final && (f.changed || moved) {
-		f.answered = true
-	}
-	return f.answered
-}
-
-// deadline is when Asterisk sends the registration next, as seen at at.
-func deadline(at time.Time, r pbx.RegistrationLine) time.Time {
-	return at.Add(time.Duration(r.Next) * time.Second)
 }
 
 // reachable is whether the provider answers Asterisk's checks, nil when
