@@ -532,7 +532,7 @@ sandbox network (internal: no route out)
 | the far side sends no RTP packets for fifteen seconds | the phone pauses RTP for fifteen seconds so zero inbound audio packets arrive while ICE consent stays healthy; the call stays active with zero recoveries and both hear each other again after RTP resumes |
 | a call with lost audio | the phone drops its audio in bursts (30 % of the time); the call view shows "Poor connection: high packet loss" and the summary stored on the browser's leg says poor |
 | signing out ends the registration | the socket closes, Asterisk drops the contact, a call to the browser fails |
-| a blind transfer hands the phone to another one | marked fixme until the engine carries out transfers (#233) |
+| a blind transfer hands the phone to another one | the browser transfers the phone call to a second phone, the call ends as transferred, and the two phones hear each other |
 | two browsers of one person (`devices.spec.ts`) | both ring; the one that answers takes the call and the other ends as answered elsewhere; a decline in one declines in both |
 | Move this call, Take it here (`devices.spec.ts`) | the browser's call moves to Ada's desk phone, and a call on the desk phone comes to the browser, which answers by itself; audio checked both ways. The page's own calls and devices are answered by the spec, because the harness's console has no store of Ada's devices; the moves go through the harness's engine |
 | (the first spec) | axe finds no violation on the test page during a call |
