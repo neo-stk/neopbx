@@ -82,6 +82,13 @@ department's range, else 100 to 999), `GET /api/numbers/{number}` says who owns 
   and the API).
 - `outbound_calls` bars outside calls: `all`, `national` (only numbers of the server's country) or
   `internal`. Emergency calls are never barred.
+- `show_number` says whether its outside calls show its number (#1873): `department` (the
+  default) takes the department's `hide_number`, `always` and `never` decide for the extension.
+  The directory resolves it into `engine.Extension.HideNumber`, and `engine.Decide` hides the
+  number on a call that goes out on a trunk unless `*31#` shows it for that call. Calls inside
+  the phone system always show it, and an emergency call always carries it, whatever is set and
+  dialled. In the console it is Show the number on outside calls on the extension and Hide the
+  number on outside calls on the department.
 
 ### Destinations
 
@@ -225,8 +232,8 @@ country-specific is data in `numbering/countries/<country>.json`:
   as `112`; this settles #36);
 - the prefixes that hide the caller's number for one call (`#31#`; France also `3651`, digits
   that can begin an internal number, which then wins). In every country `#31#` hides the number
-  and `*31#` shows it for one call (3GPP TS 22.030); `*31#` does not override an API call that
-  asks to hide it. Other countries' codes (`*67`, `*82`) are no codes here: Paste in the web
+  and `*31#` shows it for one call (3GPP TS 22.030), also for an extension that hides its number
+  (`show_number`); `*31#` does not override an API call that asks to hide it. Other countries' codes (`*67`, `*82`) are no codes here: Paste in the web
   caller and the phone app turns `*67` into `#31#` and drops `*82`. A desk phone that dials as
   soon as `#` is pressed sends `*31` when someone types `*31#030...`, which is the Away code, and
   `#31` for `#31#...`: showing or hiding the number by prefix needs a phone that does not dial on

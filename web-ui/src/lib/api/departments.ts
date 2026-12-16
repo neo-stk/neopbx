@@ -22,6 +22,8 @@ export const Department = v.object({
 	/** '' when the department has no range */
 	number_range_start: v.string(),
 	number_range_end: v.string(),
+	/** Its extensions that take its default hide their number on outside calls */
+	hide_number: v.boolean(),
 	/** How many accounts belong to it */
 	members: v.number(),
 	created_at: v.string(),
@@ -75,6 +77,7 @@ export interface DepartmentFields {
 	published?: boolean;
 	number_range_start?: string;
 	number_range_end?: string;
+	hide_number?: boolean;
 }
 
 export function createDepartment(body: DepartmentFields & { name: string }): Promise<Department> {

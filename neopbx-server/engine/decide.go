@@ -101,20 +101,24 @@ type Decision struct {
 // engine routes every call from a device with it, and the API answers its
 // dry run with it, so both always agree. anonymous asks to hide the
 // caller's number for this call; an anonymous prefix of the country or
-// 3GPP's #31# does the same. *31# shows the number unless anonymous asks
-// to hide it. URI parameters, tones after a comma and a phone's send key
+// 3GPP's #31# does the same. An extension that hides its number
+// (Extension.HideNumber) hides it on every outside call. *31# shows the
+// number for one call unless anonymous asks to hide it. URI parameters, tones after a comma and a phone's send key
 // are read as numbering.SplitDialled reads them. What only shows when the
 // call is placed (a trunk's registration, its call limit, a provider that
 // fails) is up to the engine.
 func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Device, dialled string, anonymous bool) (Decision, error) {
 	number, tones, tonesOK := numbering.SplitDialled(dialled)
 	d := Decision{Dialled: number, Anonymous: anonymous}
+	// shown: *31# asks to show the number on this call
+	shown := false
 	if r != nil && r.Plan != nil {
 		if rest, hide, ok := r.Plan.StripPresentation(number); ok {
 			// A prefix of digits (France's 3651) can also begin an
 			// internal number: the internal number wins.
 			if _, err := dir.ResolveNumber(ctx, number); err != nil {
 				d.Dialled, d.Anonymous = rest, anonymous || hide
+				shown = !hide
 			}
 		}
 		_, d.HelpLine = r.Plan.HelpLine(dialled)
@@ -251,6 +255,11 @@ func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		}
 		if usable > 0 {
 			try.Kind = DecideOutbound
+			// The extension's own setting counts for outside calls only:
+			// inside the phone system its number always shows.
+			if u.HideNumber && !shown {
+				try.Anonymous = true
+			}
 			return try, nil
 		}
 		if first == nil {

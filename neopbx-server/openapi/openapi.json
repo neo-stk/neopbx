@@ -7692,7 +7692,8 @@
                   "time_zone": { "type": "string" },
                   "published": { "type": "boolean" },
                   "number_range_start": { "type": "string" },
-                  "number_range_end": { "type": "string" }
+                  "number_range_end": { "type": "string" },
+                  "hide_number": { "type": "boolean" }
                 }
               }
             }
@@ -7801,7 +7802,8 @@
                   "time_zone": { "type": "string" },
                   "published": { "type": "boolean" },
                   "number_range_start": { "type": "string" },
-                  "number_range_end": { "type": "string" }
+                  "number_range_end": { "type": "string" },
+                  "hide_number": { "type": "boolean" }
                 }
               }
             }
@@ -18467,6 +18469,7 @@
                   "outbound_caller_id": { "type": "string" },
                   "emergency_caller_id": { "type": "string" },
                   "outbound_calls": { "type": "string" },
+                  "show_number": { "type": "string" },
                   "ring_seconds": { "type": "integer" }
                 }
               }
@@ -18539,6 +18542,7 @@
                         "outbound_caller_id": { "type": "string" },
                         "emergency_caller_id": { "type": "string" },
                         "outbound_calls": { "type": "string" },
+                        "show_number": { "type": "string" },
                         "ring_seconds": { "type": "integer" }
                       }
                     }
@@ -18664,6 +18668,7 @@
                   "outbound_caller_id": { "type": "string" },
                   "emergency_caller_id": { "type": "string" },
                   "outbound_calls": { "type": "string" },
+                  "show_number": { "type": "string" },
                   "ring_seconds": { "type": "integer" }
                 }
               }
@@ -40030,6 +40035,9 @@
                           "type": "string"
                         },
                         "outbound_calls": {
+                          "type": "string"
+                        },
+                        "show_number": {
                           "type": "string"
                         },
                         "ring_seconds": {
@@ -67167,6 +67175,7 @@
           "published",
           "number_range_start",
           "number_range_end",
+          "hide_number",
           "members",
           "created_at",
           "updated_at"
@@ -67185,6 +67194,10 @@
           "published": { "type": "boolean" },
           "number_range_start": { "type": "string" },
           "number_range_end": { "type": "string" },
+          "hide_number": {
+            "type": "boolean",
+            "description": "Its extensions whose show_number is department hide their number on outside calls."
+          },
           "members": { "type": "integer" },
           "created_at": {
             "type": "string",
@@ -71173,6 +71186,7 @@
           "outbound_caller_id",
           "emergency_caller_id",
           "outbound_calls",
+          "show_number",
           "ring_seconds",
           "devices",
           "created_at",
@@ -71225,6 +71239,15 @@
               "internal"
             ],
             "description": "Which outside numbers the extension may call. Emergency calls are never barred."
+          },
+          "show_number": {
+            "type": "string",
+            "enum": [
+              "department",
+              "always",
+              "never"
+            ],
+            "description": "Whether outside calls show the extension's number: its department's hide_number, or always or never. *31# and #31# decide for one call; emergency calls always show it."
           },
           "ring_seconds": {
             "type": "integer",

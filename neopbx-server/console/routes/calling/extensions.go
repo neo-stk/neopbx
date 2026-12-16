@@ -75,6 +75,7 @@ type extensionFields struct {
 	OutboundCallerID  *string `json:"outbound_caller_id"`
 	EmergencyCallerID *string `json:"emergency_caller_id"`
 	OutboundCalls     *string `json:"outbound_calls"`
+	ShowNumber        *string `json:"show_number"`
 	RingSeconds       *int    `json:"ring_seconds"`
 }
 
@@ -116,6 +117,9 @@ func (f extensionFields) apply(x *calling.Extension) error {
 	if f.OutboundCalls != nil {
 		x.OutboundCalls = *f.OutboundCalls
 	}
+	if f.ShowNumber != nil {
+		x.ShowNumber = *f.ShowNumber
+	}
 	if f.RingSeconds != nil {
 		x.RingSeconds = *f.RingSeconds
 	}
@@ -124,7 +128,7 @@ func (f extensionFields) apply(x *calling.Extension) error {
 
 // newExtension builds an extension from the fields of a create.
 func (h *handlers) newExtension(r *http.Request, in extensionFields) (calling.Extension, error) {
-	x := calling.Extension{Enabled: true, OutboundCalls: calling.OutboundAll}
+	x := calling.Extension{Enabled: true, OutboundCalls: calling.OutboundAll, ShowNumber: calling.ShowDepartment}
 	asked := ""
 	if in.DepartmentID != nil {
 		asked = *in.DepartmentID

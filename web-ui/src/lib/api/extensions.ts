@@ -19,6 +19,10 @@ const Time = v.string();
 export const OUTBOUND_CALLS = ['all', 'national', 'internal'] as const;
 export type OutboundCalls = (typeof OUTBOUND_CALLS)[number];
 
+/** Whether outside calls show the extension's number: its department's default, or its own (#1873) */
+export const SHOW_NUMBER = ['department', 'always', 'never'] as const;
+export type ShowNumber = (typeof SHOW_NUMBER)[number];
+
 export const Extension = v.object({
 	id: v.string(),
 	number: v.string(),
@@ -33,6 +37,7 @@ export const Extension = v.object({
 	outbound_caller_id: v.string(),
 	emergency_caller_id: v.string(),
 	outbound_calls: v.picklist(OUTBOUND_CALLS),
+	show_number: v.picklist(SHOW_NUMBER),
 	/** 0 for the server's default */
 	ring_seconds: v.number(),
 	devices: v.number(),
@@ -186,6 +191,7 @@ export interface ExtensionFields {
 	outbound_caller_id?: string;
 	emergency_caller_id?: string;
 	outbound_calls?: OutboundCalls;
+	show_number?: ShowNumber;
 	ring_seconds?: number;
 }
 

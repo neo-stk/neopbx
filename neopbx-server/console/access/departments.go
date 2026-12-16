@@ -17,17 +17,20 @@ import (
 
 // Department is a row of departments.
 type Department struct {
-	ID               int64      `json:"id,string"`
-	Name             string     `json:"name"`
-	IsDefault        bool       `json:"is_default"`
-	Language         string     `json:"language"`
-	TimeZone         string     `json:"time_zone"`
-	Published        bool       `json:"published"`
-	NumberRangeStart string     `json:"number_range_start"`
-	NumberRangeEnd   string     `json:"number_range_end"`
-	Members          int        `json:"members"`
-	CreatedAt        httpx.Time `json:"created_at"`
-	UpdatedAt        httpx.Time `json:"updated_at"`
+	ID               int64  `json:"id,string"`
+	Name             string `json:"name"`
+	IsDefault        bool   `json:"is_default"`
+	Language         string `json:"language"`
+	TimeZone         string `json:"time_zone"`
+	Published        bool   `json:"published"`
+	NumberRangeStart string `json:"number_range_start"`
+	NumberRangeEnd   string `json:"number_range_end"`
+	// HideNumber hides the number on the outside calls of its extensions
+	// that take the department's default (#1873).
+	HideNumber bool       `json:"hide_number"`
+	Members    int        `json:"members"`
+	CreatedAt  httpx.Time `json:"created_at"`
+	UpdatedAt  httpx.Time `json:"updated_at"`
 }
 
 // The refusals of the department functions.
@@ -91,15 +94,15 @@ func SetMultiCompany(ctx context.Context, tx *store.Tx, on bool) error {
 }
 
 const departmentColumns = `d.id, d.name, d.is_default, d.language, d.time_zone, d.published,
-	d.number_range_start, d.number_range_end,
+	d.number_range_start, d.number_range_end, d.hide_number,
 	(SELECT COUNT(*) FROM memberships m WHERE m.department_id = d.id), d.created_at, d.updated_at`
 
 func scanDepartment(s interface{ Scan(...any) error }) (Department, error) {
 	var d Department
-	var def, pub int
+	var def, pub, hide int
 	err := s.Scan(&d.ID, &d.Name, &def, &d.Language, &d.TimeZone, &pub, &d.NumberRangeStart, &d.NumberRangeEnd,
-		&d.Members, &d.CreatedAt, &d.UpdatedAt)
-	d.IsDefault, d.Published = def == 1, pub == 1
+		&hide, &d.Members, &d.CreatedAt, &d.UpdatedAt)
+	d.IsDefault, d.Published, d.HideNumber = def == 1, pub == 1, hide == 1
 	return d, err
 }
 
@@ -243,8 +246,9 @@ func CreateDepartment(ctx context.Context, tx *store.Tx, d Department) (int64, e
 	}
 	now := store.TimeValue(time.Now())
 	return tx.Insert(ctx, `INSERT INTO departments (name, is_default, language, time_zone, published,
-		number_range_start, number_range_end, created_at, updated_at) VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?)`,
-		strings.TrimSpace(d.Name), d.Language, d.TimeZone, boolInt(d.Published), d.NumberRangeStart, d.NumberRangeEnd, now, now)
+		number_range_start, number_range_end, hide_number, created_at, updated_at) VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		strings.TrimSpace(d.Name), d.Language, d.TimeZone, boolInt(d.Published), d.NumberRangeStart, d.NumberRangeEnd,
+		boolInt(d.HideNumber), now, now)
 }
 
 // UpdateDepartment saves a department's fields.
@@ -253,9 +257,9 @@ func UpdateDepartment(ctx context.Context, tx *store.Tx, d Department) error {
 		return err
 	}
 	_, err := tx.Exec(ctx, `UPDATE departments SET name = ?, language = ?, time_zone = ?, published = ?,
-		number_range_start = ?, number_range_end = ?, updated_at = ? WHERE id = ?`,
+		number_range_start = ?, number_range_end = ?, hide_number = ?, updated_at = ? WHERE id = ?`,
 		strings.TrimSpace(d.Name), d.Language, d.TimeZone, boolInt(d.Published), d.NumberRangeStart, d.NumberRangeEnd,
-		store.TimeValue(time.Now()), d.ID)
+		boolInt(d.HideNumber), store.TimeValue(time.Now()), d.ID)
 	return err
 }
 
