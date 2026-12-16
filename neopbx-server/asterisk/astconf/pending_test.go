@@ -355,3 +355,49 @@ func TestAReloadOnlyApplyKeepsTheOwedRestartsTime(t *testing.T) {
 		t.Fatalf("the restart that happened is still owed: %+v, %v", p, err)
 	}
 }
+
+// holdingReloader holds back the reloads of the modules in hold.
+type holdingReloader struct {
+	recordingReloader
+	hold map[string]bool
+}
+
+func (r *holdingReloader) ReloadModule(ctx context.Context, name string) error {
+	if r.hold[name] {
+		return ErrReloadHeld
+	}
+	return r.recordingReloader.ReloadModule(ctx, name)
+}
+
+// A reload the Reloader holds back on purpose (decision P154) is no error,
+// and it stays owed on disk until a later Apply does it, so a restart of
+// the server in between does not forget it.
+func TestApplyOwesAHeldReloadWithoutAnError(t *testing.T) {
+	dir := freshFolder(t)
+	blocked := renderSample(t, func(c *Config) { c.ACL = ACL{Deny: []string{"192.0.2.66/32"}} })
+	r := &holdingReloader{hold: map[string]bool{"res_pjsip.so": true}}
+	res, err := Apply(context.Background(), dir, blocked, r, Options{})
+	if err != nil || !reflect.DeepEqual(res.Pending, []string{"res_pjsip.so"}) {
+		t.Fatalf("held reload: %v, pending %v", err, res.Pending)
+	}
+	if p, err := ReadPending(dir); err != nil || !reflect.DeepEqual(p.Reload, []string{"res_pjsip.so"}) {
+		t.Fatalf("the held reload is not owed on disk: %+v, %v", p, err)
+	}
+
+	// Still held at the next Apply, with the same files
+	if res, err := Apply(context.Background(), dir, blocked, r, Options{}); err != nil || !reflect.DeepEqual(res.Pending, []string{"res_pjsip.so"}) {
+		t.Fatalf("held again: %v, pending %v", err, res.Pending)
+	}
+
+	// Let go: the next Apply does it, and nothing stays owed
+	done := &recordingReloader{}
+	if res, err := Apply(context.Background(), dir, blocked, done, Options{}); err != nil || len(res.Pending) != 0 {
+		t.Fatalf("after the hold: %v, pending %v", err, res.Pending)
+	}
+	if !reflect.DeepEqual(done.calls, []string{"res_pjsip.so"}) {
+		t.Errorf("the owed reload: %v", done.calls)
+	}
+	if p, err := ReadPending(dir); err != nil || !p.Empty() {
+		t.Errorf("still owed after the reload: %+v, %v", p, err)
+	}
+}

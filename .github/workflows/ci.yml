@@ -514,6 +514,11 @@ jobs:
             echo "version=$ASTERISK_VERSION" >> "$GITHUB_OUTPUT"
           fi
 
+      # The launcher's log filter, before the long build (decision P154)
+      - name: The launcher keeps rejected SIP packets out of the log
+        if: steps.changed.outputs.build == 'true'
+        run: docker/asterisk/test/quiet-acl.sh
+
       - if: steps.changed.outputs.build == 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 

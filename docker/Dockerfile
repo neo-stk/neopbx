@@ -89,8 +89,10 @@ ARG ASTERISK_GID=5060
 # database (docs/backup.md). They work with servers up to version 18.
 # poppler-utils: pdfinfo and pdftoppm draw PDF files people send as faxes;
 # the server runs them under resource limits and never on a fax it
-# received (docs/fax.md).
-RUN apk add --no-cache ca-certificates tzdata su-exec setpriv postgresql18-client poppler-utils \
+# received (docs/fax.md). nftables: the server drops blocked addresses' SIP
+# packets in the firewall, only where compose.yml grants it NET_ADMIN
+# (docs/security.md).
+RUN apk add --no-cache ca-certificates tzdata su-exec setpriv postgresql18-client poppler-utils nftables \
 	&& addgroup -S -g "$ASTERISK_GID" asterisk \
 	&& addgroup -S -g "$GID" neopbx \
 	&& adduser -S -D -H -u "$UID" -G neopbx -h /var/lib/neopbx -s /sbin/nologin neopbx \
