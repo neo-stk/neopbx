@@ -2474,6 +2474,34 @@ cat >/dev/null
     expect(repo.sent, isEmpty);
   }, variant: linux);
 
+  test('a print that started the app counts as shown only when the fax window shows it', () async {
+    for (final canPresent in [true, false]) {
+      final printer = _Printer();
+      addTearDown(printer.changes.close);
+      final container = ProviderContainer(
+        overrides: [
+          startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
+          printerAccessProvider.overrideWith((ref) async => (want: true, keep: false, active: 'first')),
+          canPresentPrintoutProvider.overrideWithValue(() => canPresent),
+          faxPrintoutInMainWindowProvider.overrideWithValue(false),
+          faxPopupFactoryProvider.overrideWithValue(() => _Popup(more: true)),
+          faxRepositoryProvider.overrideWithValue(FakeFaxRepository()),
+          openPrintoutProvider.overrideWithValue((account, id, draft, done) {}),
+        ],
+      );
+      addTearDown(container.dispose);
+      final controller = container.read(faxPrinterProvider.notifier);
+      final presented = controller.presentedAfterWake();
+      controller.woken();
+      await container.read(printerAccessProvider.future);
+      await controller.checkStatus();
+      printer.printPage('wake');
+      await Future<void>.delayed(Duration.zero);
+      await controller.checkStatus();
+      expect(await presented.timeout(const Duration(seconds: 5)), canPresent, reason: 'can present: $canPresent');
+    }
+  });
+
   test('a printout opens in the main window, and no fax window is made', () async {
     final printer = _Printer();
     addTearDown(printer.changes.close);
