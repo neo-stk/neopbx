@@ -42,6 +42,8 @@ class _Link implements PrinterLink {
   int quits = 0;
 
   @override
+  String version = '';
+  @override
   bool backgroundElevated = false;
 
   @override
