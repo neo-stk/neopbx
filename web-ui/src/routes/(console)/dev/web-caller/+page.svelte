@@ -377,11 +377,24 @@
 		gap: var(--space-3);
 		margin-block-start: var(--space-3);
 	}
+	/* The button sits in the row of the input, not of the hint or the
+	   error under it: the field's lines are rows of the form (subgrid) */
 	.inline-form {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		gap: var(--space-2) var(--space-3);
+		display: grid;
+		grid-template-columns: minmax(0, max-content) max-content;
+		align-items: center;
+		gap: var(--space-1) var(--space-3);
+	}
+	.inline-form > :global(.form-group) {
+		display: grid;
+		grid-row: span 4;
+		grid-template-rows: subgrid;
+		gap: var(--space-1);
+		margin: 0;
+	}
+	.inline-form > :global(button) {
+		grid-column: 2;
+		grid-row: 2;
 	}
 	.row-forms {
 		display: flex;
