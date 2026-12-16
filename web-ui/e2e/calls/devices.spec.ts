@@ -196,6 +196,7 @@ async function serveOwnRoutes(page: Page): Promise<{ moves: unknown[] }> {
 				number: '202',
 				trunk_id: ''
 			},
+			called: null,
 			on_hold: false,
 			emergency: false,
 			help_line: false,

@@ -8670,7 +8670,7 @@
           "parking"
         ],
         "summary": "List the parked calls you may take back",
-        "description": "The calls parked now on the slots your extension may take a call back from, the same rule as POST /api/park-slots/{id}/retrieve and the retrieve code: in multi-company mode your own department's slots, otherwise every slot. Oldest first, with the slot each waits on. Needs no permission. 404 extension_not_found without an extension, 409 asterisk_off while the server runs without Asterisk.",
+        "description": "The calls parked now on the slots your extension may take a call back from, the same rule as POST /api/park-slots/{id}/retrieve and the retrieve code: in multi-company mode your own department's slots, otherwise every slot. Oldest first, with the slot each waits on. Needs no permission. 404 extension_not_found without an extension; while the server runs without Asterisk the list is empty.",
         "security": [
           {
             "session": []
@@ -8733,9 +8733,6 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
