@@ -353,6 +353,11 @@ func runCmd(args []string) int {
 		}
 		// No program of the account runs: an agent.json left behind (a crash, a sign-out) goes
 		_ = os.Remove(agentFile(*dir))
+		// The copy an update put aside while the earlier program still ran goes once that program has ended:
+		// this one holds the folder's lock, so none of an earlier build runs from there any more
+		if self, err := os.Executable(); err == nil && strings.EqualFold(filepath.Dir(self), filepath.Join(*dir, "agent")) {
+			_ = os.Remove(self + ".old")
+		}
 		logToFolder(*dir)
 		// The app went without its uninstaller (moved to the bin, deleted) and stayed away: the printer
 		// goes with it. Missing at one start (an update, a renamed AppImage, a disk not mounted yet) is
