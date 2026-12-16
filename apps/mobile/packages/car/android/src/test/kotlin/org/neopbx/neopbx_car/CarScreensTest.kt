@@ -185,7 +185,6 @@ class CarScreensTest {
             model(
                 favourites = listOf(
                     item("f:201", "Jonas Weber", action = "call|201|", picture = png),
-                    item("f:202", "Lea Brandt", action = "call|202|", picture = byteArrayOf(1, 2, 3)),
                     item("f:203", "Mia Kraus", action = "call|203|"),
                 ),
             ),
@@ -193,11 +192,12 @@ class CarScreensTest {
         val rows = rows(tabContent(root()))
         assertEquals(Row.IMAGE_TYPE_SMALL, rows[0].rowImageType)
         assertNotNull(rows[0].image)
-        // A picture that does not decode, and none: the icon as before.
+        // No picture: the icon as before. (Robolectric's bitmap decoder takes any bytes, so a
+        // picture that does not decode is left to the device.)
         assertEquals(Row.IMAGE_TYPE_ICON, rows[1].rowImageType)
-        assertEquals(Row.IMAGE_TYPE_ICON, rows[2].rowImageType)
         assertNotNull(CarPictures.round(png))
         assertNull(CarPictures.round(ByteArray(300 * 1024)))
+        assertNull(CarPictures.round(ByteArray(0)))
     }
 
     @Test
