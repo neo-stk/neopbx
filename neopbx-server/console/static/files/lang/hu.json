@@ -8648,6 +8648,7 @@
     "player_stereo": "Sztereó: {left} bal oldalon, {right} jobb oldalon.",
     "player_title": "Lejátszó",
     "reason_call_flow": "Hívásfolyamatban kérve",
+    "reason_call_flow_yes": "Hívásfolyamatban kérve ({numbers} igenje alapján)",
     "reason_on_demand": "Kérésre, indította: {name}",
     "reason_rule": "Rögzítési szabály alapján",
     "search": "Szám vagy név keresése",

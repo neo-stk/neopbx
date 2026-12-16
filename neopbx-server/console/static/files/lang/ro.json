@@ -8648,6 +8648,7 @@
     "player_stereo": "Stereo: {left} în stânga, {right} în dreapta.",
     "player_title": "Player",
     "reason_call_flow": "Cerută într-un flux de apel",
+    "reason_call_flow_yes": "Cerută într-un flux de apel, pe baza acordului de la {numbers}",
     "reason_on_demand": "La cerere, pornită de {name}",
     "reason_rule": "Printr-o regulă de înregistrare",
     "search": "Caută număr sau nume",

@@ -8648,6 +8648,7 @@
     "player_stereo": "Stereo: {left} di kiri, {right} di kanan.",
     "player_title": "Pemutar",
     "reason_call_flow": "Diminta dalam alur panggilan",
+    "reason_call_flow_yes": "Diminta dalam alur panggilan, atas persetujuan {numbers}",
     "reason_on_demand": "Atas permintaan, dimulai oleh {name}",
     "reason_rule": "Oleh aturan rekaman",
     "search": "Cari nomor atau nama",

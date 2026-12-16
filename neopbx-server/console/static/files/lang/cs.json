@@ -8648,6 +8648,7 @@
     "player_stereo": "Stereo: {left} vlevo, {right} vpravo.",
     "player_title": "Přehrávač",
     "reason_call_flow": "Vyžádáno v toku hovorů",
+    "reason_call_flow_yes": "Vyžádáno v toku hovorů, na souhlas {numbers}",
     "reason_on_demand": "Na vyžádání, spustil {name}",
     "reason_rule": "Pravidlem nahrávání",
     "search": "Hledat číslo nebo jméno",

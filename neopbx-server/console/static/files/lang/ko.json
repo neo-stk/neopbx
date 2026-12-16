@@ -8648,6 +8648,7 @@
     "player_stereo": "스테레오: {left} 왼쪽, {right} 오른쪽.",
     "player_title": "플레이어",
     "reason_call_flow": "통화 흐름에서 요청됨",
+    "reason_call_flow_yes": "통화 흐름에서 요청됨 ({numbers}의 동의에 따라)",
     "reason_on_demand": "요청 시, {name} 님이 시작",
     "reason_rule": "녹음 규칙에 따라",
     "search": "번호 또는 이름 검색",

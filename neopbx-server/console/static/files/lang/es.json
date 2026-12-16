@@ -8648,6 +8648,7 @@
     "player_stereo": "Estéreo: {left} a la izquierda, {right} a la derecha.",
     "player_title": "Reproductor",
     "reason_call_flow": "Pedida en un flujo de llamada",
+    "reason_call_flow_yes": "Pedida en un flujo de llamada, con el sí de {numbers}",
     "reason_on_demand": "A petición, iniciada por {name}",
     "reason_rule": "Por una regla de grabación",
     "search": "Buscar número o nombre",

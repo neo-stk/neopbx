@@ -8648,6 +8648,7 @@
     "player_stereo": "Stereo: {left} vasemmalla, {right} oikealla.",
     "player_title": "Soitin",
     "reason_call_flow": "Pyydetty puhelukulussa",
+    "reason_call_flow_yes": "Pyydetty puhelukulussa ({numbers} suostui)",
     "reason_on_demand": "Pyynnöstä, aloittaja {name}",
     "reason_rule": "Tallennussäännön perusteella",
     "search": "Hae numeroa tai nimeä",

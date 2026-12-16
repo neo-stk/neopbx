@@ -8648,6 +8648,7 @@
     "player_stereo": "Stereo: {left} solda, {right} sağda.",
     "player_title": "Oynatıcı",
     "reason_call_flow": "Bir arama akışında istendi",
+    "reason_call_flow_yes": "Bir arama akışında istendi ({numbers} evet dedi)",
     "reason_on_demand": "İsteğe bağlı, başlatan: {name}",
     "reason_rule": "Bir kayıt kuralıyla",
     "search": "Numara veya ad ara",

@@ -8648,6 +8648,7 @@
     "player_stereo": "Stereo: {left} po lewej, {right} po prawej.",
     "player_title": "Odtwarzacz",
     "reason_call_flow": "Wymagane w przepływie połączeń",
+    "reason_call_flow_yes": "Wymagane w przepływie połączeń, na zgodę {numbers}",
     "reason_on_demand": "Na żądanie, rozpoczęte przez {name}",
     "reason_rule": "Przez regułę nagrywania",
     "search": "Szukaj numeru lub nazwy",
