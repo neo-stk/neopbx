@@ -430,7 +430,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
           maxCallsPerCallGroup: 2,
           supportsVideo: false,
           includesCallsInRecents: _settings.showInPhoneCallList,
-          ringtoneSound: _settings.ringTone == RingToneChoice.system ? null : _settings.ringTone.name,
+          ringtoneSound: ringToneSoundFile(_settings.ringTone),
           provisionalCallerName: _provisionalCallerName,
           pushServerIds: _pushServerIds,
         ),

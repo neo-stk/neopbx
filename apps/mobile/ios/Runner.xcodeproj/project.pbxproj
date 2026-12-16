@@ -21,6 +21,10 @@
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
+		172510FCDAD0CBF87F659B7F /* neopbx_ring_bright.wav in Resources */ = {isa = PBXBuildFile; fileRef = 1FE5E4222470A634EBE6ABF3 /* neopbx_ring_bright.wav */; };
+		FD19D0966AE3DD028A466A1E /* neopbx_ring_chord.wav in Resources */ = {isa = PBXBuildFile; fileRef = 4A497AE575E813DE91DA5A9B /* neopbx_ring_chord.wav */; };
+		4B13039AB0519E9D558DB39F /* neopbx_ring_classic.wav in Resources */ = {isa = PBXBuildFile; fileRef = F2514F838EE9FCA9F6392308 /* neopbx_ring_classic.wav */; };
+		6A446270999EC243EAF1B95B /* neopbx_ring_soft.wav in Resources */ = {isa = PBXBuildFile; fileRef = D91517AEC9E32C1D6FCD4F5A /* neopbx_ring_soft.wav */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -70,6 +74,10 @@
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		1FE5E4222470A634EBE6ABF3 /* neopbx_ring_bright.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = neopbx_ring_bright.wav; sourceTree = "<group>"; };
+		4A497AE575E813DE91DA5A9B /* neopbx_ring_chord.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = neopbx_ring_chord.wav; sourceTree = "<group>"; };
+		F2514F838EE9FCA9F6392308 /* neopbx_ring_classic.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = neopbx_ring_classic.wav; sourceTree = "<group>"; };
+		D91517AEC9E32C1D6FCD4F5A /* neopbx_ring_soft.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = neopbx_ring_soft.wav; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -144,6 +152,10 @@
 				97C146FA1CF9000F007C117D /* Main.storyboard */,
 				97C146FD1CF9000F007C117D /* Assets.xcassets */,
 				97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */,
+				1FE5E4222470A634EBE6ABF3 /* neopbx_ring_bright.wav */,
+				4A497AE575E813DE91DA5A9B /* neopbx_ring_chord.wav */,
+				F2514F838EE9FCA9F6392308 /* neopbx_ring_classic.wav */,
+				D91517AEC9E32C1D6FCD4F5A /* neopbx_ring_soft.wav */,
 				97C147021CF9000F007C117D /* Info.plist */,
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
@@ -255,6 +267,10 @@
 				3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */,
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
+				172510FCDAD0CBF87F659B7F /* neopbx_ring_bright.wav in Resources */,
+				FD19D0966AE3DD028A466A1E /* neopbx_ring_chord.wav in Resources */,
+				4B13039AB0519E9D558DB39F /* neopbx_ring_classic.wav in Resources */,
+				6A446270999EC243EAF1B95B /* neopbx_ring_soft.wav in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

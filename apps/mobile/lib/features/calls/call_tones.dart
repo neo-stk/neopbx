@@ -144,6 +144,13 @@ enum EndTone { busy, ended }
 
 /// Writes [choice] as a WAV file the phone's ringer can play and returns its
 /// path.
+/// The file of [choice] in the iPhone app's bundle, which CallKit rings
+/// with (`ios/Runner/neopbx_ring_*.wav`, written from [CallToneGenerator]
+/// by `test/features/calls/ring_tone_files_test.dart`), or null for the
+/// phone's own ring tone (#796).
+String? ringToneSoundFile(RingToneChoice choice) =>
+    choice == RingToneChoice.system ? null : 'neopbx_ring_${choice.name}.wav';
+
 typedef RingToneFileWriter = Future<String> Function(RingToneChoice choice);
 
 /// Writes the synthesized ring tone to the app's temporary folder (written
