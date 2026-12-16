@@ -11369,6 +11369,7 @@
     "storage": {
       "area_backups": "Cadangan",
       "area_call_journal": "Jurnal panggilan",
+      "area_chat_files": "File obrolan",
       "area_database": "Basis data",
       "area_event_log": "Log peristiwa",
       "area_fax": "Faks",

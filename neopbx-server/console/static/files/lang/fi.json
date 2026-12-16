@@ -11369,6 +11369,7 @@
     "storage": {
       "area_backups": "Varmuuskopiot",
       "area_call_journal": "Puhelupäiväkirja",
+      "area_chat_files": "Chatin tiedostot",
       "area_database": "Tietokanta",
       "area_event_log": "Tapahtumaloki",
       "area_fax": "Faksit",

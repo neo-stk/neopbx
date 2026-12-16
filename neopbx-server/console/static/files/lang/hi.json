@@ -11369,6 +11369,7 @@
     "storage": {
       "area_backups": "बैकअप",
       "area_call_journal": "कॉल जर्नल",
+      "area_chat_files": "चैट फ़ाइलें",
       "area_database": "डेटाबेस",
       "area_event_log": "इवेंट लॉग",
       "area_fax": "फ़ैक्स",

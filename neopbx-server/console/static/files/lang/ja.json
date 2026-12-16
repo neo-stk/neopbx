@@ -11369,6 +11369,7 @@
     "storage": {
       "area_backups": "バックアップ",
       "area_call_journal": "通話履歴",
+      "area_chat_files": "チャットのファイル",
       "area_database": "データベース",
       "area_event_log": "イベントログ",
       "area_fax": "FAX",

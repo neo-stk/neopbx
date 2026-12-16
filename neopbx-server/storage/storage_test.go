@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
@@ -61,6 +62,17 @@ func TestMeasureCountsFoldersRowsAndReadsEachRetention(t *testing.T) {
 		if err := db.SetConfig(ctx, "recording.retention_days", "30"); err != nil {
 			t.Fatal(err)
 		}
+		// A file someone sent in the chat, and the chat's retention (#608)
+		chatDir := filepath.Join(cfg.MediaDir, chat.FilesFolder, "ab")
+		if err := os.MkdirAll(chatDir, 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(chatDir, "ab12"), make([]byte, 700), 0o640); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.SetConfig(ctx, "chat.retention_days", "90"); err != nil {
+			t.Fatal(err)
+		}
 		if err := eventlog.Write(ctx, db, eventlog.CodeServerStarted, nil, time.Now()); err != nil {
 			t.Fatal(err)
 		}
@@ -77,6 +89,9 @@ func TestMeasureCountsFoldersRowsAndReadsEachRetention(t *testing.T) {
 		}
 		if u := by["recordings"]; u.SizeBytes != 1500 || u.Rows != 0 || u.Retention == nil || u.Retention.Days != 30 {
 			t.Errorf("recordings %+v %+v", u, u.Retention)
+		}
+		if u := by["chat_files"]; u.SizeBytes != 700 || u.Rows != 0 || u.Retention == nil || u.Retention.Days != 90 {
+			t.Errorf("chat files %+v %+v", u, u.Retention)
 		}
 		if u := by["event_log"]; u.Rows != 1 || u.Retention.Days != eventlog.DefaultRetentionDays {
 			t.Errorf("event log %+v", u)

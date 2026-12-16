@@ -11375,6 +11375,7 @@
     "storage": {
       "area_backups": "Резервні копії",
       "area_call_journal": "Журнал дзвінків",
+      "area_chat_files": "Файли чату",
       "area_database": "База даних",
       "area_event_log": "Журнал подій",
       "area_fax": "Факси",

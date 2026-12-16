@@ -11369,6 +11369,7 @@
     "storage": {
       "area_backups": "Bản sao lưu",
       "area_call_journal": "Nhật ký cuộc gọi",
+      "area_chat_files": "Tệp trò chuyện",
       "area_database": "Cơ sở dữ liệu",
       "area_event_log": "Nhật ký sự kiện",
       "area_fax": "Fax",

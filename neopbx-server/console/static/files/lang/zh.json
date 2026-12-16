@@ -11369,6 +11369,7 @@
     "storage": {
       "area_backups": "备份",
       "area_call_journal": "通话记录",
+      "area_chat_files": "聊天文件",
       "area_database": "数据库",
       "area_event_log": "事件日志",
       "area_fax": "传真",

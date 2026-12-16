@@ -11369,6 +11369,7 @@
     "storage": {
       "area_backups": "Sauvegardes",
       "area_call_journal": "Journal des appels",
+      "area_chat_files": "Fichiers du chat",
       "area_database": "Base de données",
       "area_event_log": "Journal des événements",
       "area_fax": "Fax",

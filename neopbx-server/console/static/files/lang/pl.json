@@ -11373,6 +11373,7 @@
     "storage": {
       "area_backups": "Kopie zapasowe",
       "area_call_journal": "Dziennik połączeń",
+      "area_chat_files": "Pliki czatu",
       "area_database": "Baza danych",
       "area_event_log": "Dziennik zdarzeń",
       "area_fax": "Faksy",

@@ -105,6 +105,7 @@ export const AREA_KEY: Readonly<Record<AreaKey, string>> = {
 	recordings: 'system.storage.area_recordings',
 	voicemail: 'system.storage.area_voicemail',
 	fax: 'system.storage.area_fax',
+	chat_files: 'system.storage.area_chat_files',
 	backups: 'system.storage.area_backups',
 	prompts: 'system.storage.area_prompts',
 	call_journal: 'system.storage.area_call_journal',

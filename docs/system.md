@@ -33,6 +33,7 @@ theirs.
 | `recordings` | `MEDIA_DIR/recordings`, table `recordings` | Settings, Recordings |
 | `voicemail` | `MEDIA_DIR/voicemail`, table `voicemail_messages` | Voicemail, the server's settings |
 | `fax` | `MEDIA_DIR/fax`, table `faxes` | Settings, Fax |
+| `chat_files` | `MEDIA_DIR/chat`, table `chat_files` | Messaging, General: how long messages are kept |
 | `backups` | `BACKUP_DIR` | Settings, Backups: the schedule's count and days |
 | `prompts` | `MEDIA_DIR/custom` | None |
 | `call_journal` | Table `calls` | Settings, Calling |
@@ -40,7 +41,7 @@ theirs.
 
 Each area's retention is the setting of the part that owns it; this page reads it and links to
 the page that changes it (`settings_path`). The folders are measured every 30 minutes, or now with
-`POST /api/system/storage/measure`. Chat files are not an area yet (#608).
+`POST /api/system/storage/measure`.
 
 The recording part stops new recordings when its disk has less free space than its
 `min_free_bytes` (500 MB by default) and mails the admins; that is 3CX's disk protect mode.

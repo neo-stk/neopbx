@@ -11369,6 +11369,7 @@
     "storage": {
       "area_backups": "백업",
       "area_call_journal": "통화 기록",
+      "area_chat_files": "채팅 파일",
       "area_database": "데이터베이스",
       "area_event_log": "이벤트 로그",
       "area_fax": "팩스",

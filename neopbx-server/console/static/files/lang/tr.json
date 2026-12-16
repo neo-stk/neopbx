@@ -11369,6 +11369,7 @@
     "storage": {
       "area_backups": "Yedekler",
       "area_call_journal": "Arama günlüğü",
+      "area_chat_files": "Sohbet dosyaları",
       "area_database": "Veritabanı",
       "area_event_log": "Olay kaydı",
       "area_fax": "Fakslar",

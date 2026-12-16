@@ -111,6 +111,7 @@ export const AREAS = [
 	'recordings',
 	'voicemail',
 	'fax',
+	'chat_files',
 	'backups',
 	'prompts',
 	'call_journal',
