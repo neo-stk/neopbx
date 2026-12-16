@@ -653,7 +653,7 @@ A call from a trunk:
    other server is matched as it came.
 5. The DID's inbound rules are tried in order: the first whose caller pattern matches sends the
    call to its destination. Patterns are `anonymous`, `*`, or digits with a `*` at the start or the
-   end. A rule may follow office hours (`schedule_id`): while they are not open it sends the call
+   end, read in any form as a block's are (`040*` and `+4940*` are the same pattern). A rule may follow office hours (`schedule_id`): while they are not open it sends the call
    to the destination of the state, or does not apply when that state has none
    ([office-hours.md](office-hours.md)).
 6. Otherwise the DID's destination, or the destination of the state of the DID's office hours

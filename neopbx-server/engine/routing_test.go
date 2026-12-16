@@ -122,6 +122,32 @@ func TestInboundRulesPickByTheCallersNumber(t *testing.T) {
 	h.assertClean()
 }
 
+// A rule's caller pattern written in national or international form picks
+// the same callers as its E.164 form, as a block's does (#1944).
+func TestInboundRulesReadThePatternInAnyForm(t *testing.T) {
+	for _, pattern := range []string{"040*", "004940*", "04066969123"} {
+		t.Run(pattern, func(t *testing.T) {
+			h := newRoutingHarness(t, func(r *Routing) {
+				r.Inbound = []InboundRule{{ID: "i1", DID: "+493023125001", Pattern: pattern, Destination: Ref{Kind: DestinationExtension, ID: "bob"}}}
+			})
+			h.carrierA.CallIn("03023125001", asterisk.Party{Number: "04066969123"}, nil)
+			h.settle()
+			if !h.b1.Ringing() || h.a1.Ringing() {
+				t.Fatalf("the rule %s did not send the Hamburg caller to Bob", pattern)
+			}
+			h.carrierA.HangUp()
+			h.settle()
+			h.carrierA.CallIn("03023125001", asterisk.Party{Number: "03023125999"}, nil)
+			h.settle()
+			if !h.a1.Ringing() || h.b1.Ringing() {
+				t.Fatalf("the rule %s took a Berlin caller", pattern)
+			}
+			h.carrierA.HangUp()
+			h.assertClean()
+		})
+	}
+}
+
 func TestInboundRulesAreTriedInOrder(t *testing.T) {
 	h := newRoutingHarness(t, func(r *Routing) {
 		d := r.DIDs["+493023125001"]

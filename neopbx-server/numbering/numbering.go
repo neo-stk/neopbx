@@ -935,11 +935,11 @@ func (p *Plan) PatternE164(pattern string) string {
 	return e + "*"
 }
 
-// MatchBlock reports whether an E.164 number matches a block pattern in the
-// form it was written or in E.164 (PatternE164), so a block written in
-// national or international form holds for calls and texts alike (#1944).
-// A nil plan matches as written only.
-func (p *Plan) MatchBlock(pattern, number string) bool {
+// MatchAnyForm reports whether an E.164 number matches a pattern in the
+// form it was written or in E.164 (PatternE164), so a pattern written in
+// national or international form means the same in a block, for calls and
+// texts, and in an inbound rule (#1944). A nil plan matches as written only.
+func (p *Plan) MatchAnyForm(pattern, number string) bool {
 	return Match(pattern, number) || p != nil && Match(p.PatternE164(pattern), number)
 }
 
