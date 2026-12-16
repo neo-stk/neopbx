@@ -67204,6 +67204,16 @@
             "format": "date-time",
             "description": "RFC 3339 in UTC with milliseconds."
           },
+          "lines_that_cannot_hide": {
+            "type": "array",
+            "description": "Only in the answer of GET for one department, and only when there are any: the lines its outbound rules use whose provider has no way to hide a number, so a hidden call never uses them. The id and name are empty for a line the viewer may not see.",
+            "items": {
+              "type": "object",
+              "required": ["id", "name"],
+              "additionalProperties": false,
+              "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
+            }
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -71261,6 +71271,16 @@
             "type": "string",
             "format": "date-time",
             "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "lines_that_cannot_hide": {
+            "type": "array",
+            "description": "Only in the answer of GET for one extension, and only when there are any: the lines its outbound rules use whose provider has no way to hide a number, so a hidden call never uses them. The id and name are empty for a line the viewer may not see.",
+            "items": {
+              "type": "object",
+              "required": ["id", "name"],
+              "additionalProperties": false,
+              "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
+            }
           },
           "updated_at": {
             "type": "string",

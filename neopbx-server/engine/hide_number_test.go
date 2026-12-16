@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -165,5 +166,37 @@ func TestAMeetingsDialOutCheckIgnoresTheHidingSetting(t *testing.T) {
 	d, err := h.eng.Route(context.Background(), "alice", "", "04066969123", false)
 	if err != nil || d.Kind != DecideOutbound || d.Anonymous {
 		t.Fatalf("decision %+v %v, want outbound and shown", d, err)
+	}
+}
+
+// The lines a hidden call can never use, for an extension's and a
+// department's sheet (P161a (5)): the trunks its rules use that cannot hide,
+// once each and in rule order, leaving out other departments' rules and,
+// for an extension, rules for other extension numbers.
+func TestTheSheetsKnowTheLinesThatCannotHide(t *testing.T) {
+	h := newRoutingHarness(t, func(r *Routing) {
+		r.Outbound = []OutboundRule{
+			{ID: "a", TrunkIDs: []string{"1", "2"}},
+			{ID: "b", DepartmentID: "d2", TrunkIDs: []string{"3"}},
+			{ID: "c", Extensions: "300-399", TrunkIDs: []string{"4"}},
+			{ID: "d", TrunkIDs: []string{"2"}},
+		}
+		for _, id := range []string{"2", "3", "4"} {
+			r.Trunks[id] = Trunk{ID: id, Name: "Line " + id, Enabled: true, Outbound: true, HideMode: HideNone}
+		}
+	})
+	got := func(dept, number string) string { return strings.Join(h.r.LinesThatCannotHide(dept, number), ",") }
+	if g := got("d1", "201"); g != "2" {
+		t.Errorf("extension 201 of d1: %q, want 2", g)
+	}
+	if g := got("d1", ""); g != "2,4" {
+		t.Errorf("department d1: %q, want 2,4", g)
+	}
+	if g := got("d2", "301"); g != "2,3,4" {
+		t.Errorf("extension 301 of d2: %q, want 2,3,4", g)
+	}
+	h.r.Trunks["2"] = Trunk{ID: "2", Enabled: true, Outbound: true}
+	if g := got("d1", "201"); g != "" {
+		t.Errorf("with every line able to hide: %q, want none", g)
 	}
 }

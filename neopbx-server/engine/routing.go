@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -330,6 +331,30 @@ func outsideLines(rules []OutboundRule, applies func(OutboundRule) bool) []numbe
 
 // matches reports whether an outbound rule takes a dialled number from an
 // extension.
+// LinesThatCannotHide lists, in rule order and once each, the trunks that
+// the outbound rules of an extension use (department and number; with
+// number "" those of the department, whatever the rules' extension ranges)
+// and whose provider has no way to hide a number (HideNone). A hidden call
+// never uses them; the extension and department sheets name them while
+// hiding is on (P161a (5)).
+func (r *Routing) LinesThatCannotHide(department, number string) []string {
+	var out []string
+	for _, rule := range r.Outbound {
+		if rule.DepartmentID != "" && rule.DepartmentID != department {
+			continue
+		}
+		if number != "" && rule.Extensions != "" && !inExtensions(rule.Extensions, number) {
+			continue
+		}
+		for _, id := range rule.TrunkIDs {
+			if t, ok := r.Trunks[id]; ok && t.HideMode == HideNone && !slices.Contains(out, id) {
+				out = append(out, id)
+			}
+		}
+	}
+	return out
+}
+
 func (o OutboundRule) matches(dialled string, u Extension) bool {
 	if o.DepartmentID != "" && o.DepartmentID != u.DepartmentID {
 		return false

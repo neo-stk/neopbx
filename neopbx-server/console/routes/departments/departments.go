@@ -173,6 +173,9 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 type departmentDetail struct {
 	access.Department
 	CanEditCompanySettings bool `json:"can_edit_company_settings"`
+	// LinesThatCannotHide are the lines a hidden call of the department's
+	// extensions never uses; the sheet names them while hiding is on.
+	LinesThatCannotHide []routeutil.NamedLine `json:"lines_that_cannot_hide,omitempty"`
 }
 
 func canEditCompanySettings(r *http.Request, query store.Querier, id int64) (bool, error) {
@@ -194,7 +197,12 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 			routeutil.Internal(w, r, "read", err)
 			return
 		}
-		kit.OK(w, r, departmentDetail{d, allowed})
+		lines, err := routeutil.LinesThatCannotHide(r, h.d.Calling, d.ID, "")
+		if err != nil {
+			routeutil.Internal(w, r, "routing", err)
+			return
+		}
+		kit.OK(w, r, departmentDetail{d, allowed, lines})
 	}
 }
 
@@ -266,7 +274,12 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read", err)
 		return
 	}
-	kit.OK(w, r, departmentDetail{d, allowed})
+	lines, err := routeutil.LinesThatCannotHide(r, h.d.Calling, d.ID, "")
+	if err != nil {
+		routeutil.Internal(w, r, "routing", err)
+		return
+	}
+	kit.OK(w, r, departmentDetail{d, allowed, lines})
 }
 
 func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
