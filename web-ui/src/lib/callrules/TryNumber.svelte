@@ -120,7 +120,9 @@
 				</p>
 			{/if}
 			{#each result.passed_rules as passed (passed.rule_id)}
-				<p class="muted">{t('callrules.try_rule_passed', { name: nameOf(passed.rule_id) || passed.rule_id })}</p>
+				<p class="muted">
+					{t('callrules.try_rule_passed', { name: nameOf(passed.rule_id) || passed.rule_id })}
+				</p>
 				<ol class="trunks">
 					{#each passed.trunks as tr, position (position)}
 						<li class="skipped">

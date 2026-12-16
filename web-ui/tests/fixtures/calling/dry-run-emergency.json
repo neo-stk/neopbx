@@ -9,6 +9,7 @@
 		"rule_id": "",
 		"destination": null,
 		"trunks": [],
+		"passed_rules": [],
 		"caller_id_warning": false
 	}
 }
