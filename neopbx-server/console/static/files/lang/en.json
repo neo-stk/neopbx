@@ -270,6 +270,7 @@
     "call_flow_description_invalid": "A description has at most 500 characters.",
     "call_flow_document_invalid": "This is not a call flow document.",
     "call_flow_document_too_large": "The call flow is too large.",
+    "call_flow_draft_changed": "Someone else saved this call flow after you opened it. Open it again to see their changes before you save or publish.",
     "call_flow_has_problems": "The call flow has problems. Fix them before you publish or test it.",
     "call_flow_menu_left_out": "The call flow leaves part of the menu out. Name what it leaves out to move the numbers anyway.",
     "call_flow_not_found": "This call flow does not exist.",

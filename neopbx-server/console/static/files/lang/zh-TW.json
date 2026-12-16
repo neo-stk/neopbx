@@ -270,6 +270,7 @@
     "call_flow_description_invalid": "描述最多 500 個字元。",
     "call_flow_document_invalid": "這不是通話流程文件。",
     "call_flow_document_too_large": "通話流程太大。",
+    "call_flow_draft_changed": "在你開啟後，其他人儲存了此通話流程。請重新開啟，查看變更後再儲存或發布。",
     "call_flow_has_problems": "通話流程有問題。請在發布或測試前修正。",
     "call_flow_menu_left_out": "流程漏掉了選單的一部分。若仍要轉移號碼，請寫明漏掉的內容。",
     "call_flow_not_found": "這個通話流程不存在。",

@@ -270,6 +270,7 @@
     "call_flow_description_invalid": "説明は500文字以内です。",
     "call_flow_document_invalid": "これはコールフローの文書ではありません。",
     "call_flow_document_too_large": "コールフローが大きすぎます。",
+    "call_flow_draft_changed": "開いた後に別の人がこの通話フローを保存しました。保存または公開する前に、開き直して変更を確認してください。",
     "call_flow_has_problems": "コールフローに問題があります。公開またはテストする前に修正してください。",
     "call_flow_menu_left_out": "フローはメニューの一部を含みません。それでも番号を移すには、含まない内容を指定してください。",
     "call_flow_not_found": "このコールフローは存在しません。",

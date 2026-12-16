@@ -270,6 +270,7 @@
     "call_flow_description_invalid": "Eine Beschreibung hat höchstens 500 Zeichen.",
     "call_flow_document_invalid": "Das ist kein Call-Flow-Dokument.",
     "call_flow_document_too_large": "Der Call Flow ist zu groß.",
+    "call_flow_draft_changed": "Jemand anderes hat diesen Anrufablauf gespeichert, nachdem du ihn geöffnet hast. Öffne ihn neu, um die Änderungen zu sehen, bevor du speicherst oder veröffentlichst.",
     "call_flow_has_problems": "Der Call Flow hat Probleme. Behebe sie, bevor du ihn veröffentlichst oder testest.",
     "call_flow_menu_left_out": "Der Call Flow lässt einen Teil des Menüs weg. Nenne, was er weglässt, um die Nummern trotzdem umzuziehen.",
     "call_flow_not_found": "Diesen Call Flow gibt es nicht.",

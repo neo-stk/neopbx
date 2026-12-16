@@ -270,6 +270,7 @@
     "call_flow_description_invalid": "A leírás legfeljebb 500 karakter.",
     "call_flow_document_invalid": "Ez nem hívásfolyam-dokumentum.",
     "call_flow_document_too_large": "A hívásfolyam túl nagy.",
+    "call_flow_draft_changed": "Valaki más mentette ezt a hívásfolyamatot, miután megnyitotta. Nyissa meg újra, hogy lássa a változásokat, mielőtt ment vagy közzétesz.",
     "call_flow_has_problems": "A hívásfolyamnak problémái vannak. Javítsd ki őket, mielőtt közzéteszed vagy teszteled.",
     "call_flow_menu_left_out": "A folyam kihagyja a menü egy részét. Nevezze meg, mit hagy ki, ha mégis át akarja vinni a számokat.",
     "call_flow_not_found": "Ez a hívásfolyam nem létezik.",

@@ -270,6 +270,7 @@
     "call_flow_description_invalid": "Deskripsi paling banyak 500 karakter.",
     "call_flow_document_invalid": "Ini bukan dokumen alur panggilan.",
     "call_flow_document_too_large": "Alur panggilan terlalu besar.",
+    "call_flow_draft_changed": "Orang lain menyimpan alur panggilan ini setelah Anda membukanya. Buka lagi untuk melihat perubahannya sebelum menyimpan atau menerbitkan.",
     "call_flow_has_problems": "Alur panggilan memiliki masalah. Perbaiki sebelum kamu menerbitkan atau mengujinya.",
     "call_flow_menu_left_out": "Alur melewatkan sebagian menu. Sebutkan apa yang dilewatkan untuk tetap memindahkan nomor.",
     "call_flow_not_found": "Alur panggilan ini tidak ada.",

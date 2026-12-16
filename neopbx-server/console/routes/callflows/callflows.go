@@ -545,23 +545,26 @@ func (h *handlers) delete(w http.ResponseWriter, r *http.Request) {
 
 type documentBody struct {
 	Document json.RawMessage `json:"document"`
+	// DraftUpdatedAt is the draft the editor started from (the flow's
+	// draft_updated_at); a save over a newer one is refused (#1019).
+	DraftUpdatedAt string `json:"draft_updated_at"`
 }
 
-func readDocument(w http.ResponseWriter, r *http.Request) (callflows.Document, bool) {
+func readDocument(w http.ResponseWriter, r *http.Request) (callflows.Document, string, bool) {
 	var in documentBody
 	if !kit.Bind(w, r, &in) {
-		return callflows.Document{}, false
+		return callflows.Document{}, "", false
 	}
 	if len(in.Document) == 0 {
 		fail(w, r, "", callflows.ErrDocumentInvalid)
-		return callflows.Document{}, false
+		return callflows.Document{}, "", false
 	}
 	d, err := callflows.ParseDocument(in.Document)
 	if err != nil {
 		fail(w, r, "", err)
-		return d, false
+		return d, "", false
 	}
-	return d, true
+	return d, in.DraftUpdatedAt, true
 }
 
 func (h *handlers) saveDraft(w http.ResponseWriter, r *http.Request) {
@@ -569,7 +572,7 @@ func (h *handlers) saveDraft(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	d, ok := readDocument(w, r)
+	d, since, ok := readDocument(w, r)
 	if !ok {
 		return
 	}
@@ -585,6 +588,9 @@ func (h *handlers) saveDraft(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !h.write(w, r, "save draft", func(tx *store.Tx) error {
+		if err := callflows.CheckDraftSince(r.Context(), tx, f.ID, since); err != nil {
+			return err
+		}
 		cleared, err := h.s.SaveDraft(r.Context(), tx, f.ID, d, authn.Actor(r).Name)
 		if err != nil {
 			return err
@@ -604,19 +610,22 @@ func (h *handlers) saveDraft(w http.ResponseWriter, r *http.Request) {
 
 type noteBody struct {
 	Note string `json:"note"`
+	// DraftUpdatedAt is the draft the person saw; a publish of a newer
+	// one is refused (#1019).
+	DraftUpdatedAt string `json:"draft_updated_at"`
 }
 
-func readNote(w http.ResponseWriter, r *http.Request) (string, bool) {
+func readNote(w http.ResponseWriter, r *http.Request) (string, string, bool) {
 	var in noteBody
 	if !kit.BindOptional(w, r, &in) {
-		return "", false
+		return "", "", false
 	}
 	in.Note = strings.TrimSpace(in.Note)
 	if len([]rune(in.Note)) > 200 || strings.ContainsAny(in.Note, "\r\n") {
 		fail(w, r, "", callflows.ErrNoteInvalid)
-		return "", false
+		return "", "", false
 	}
-	return in.Note, true
+	return in.Note, in.DraftUpdatedAt, true
 }
 
 // runnable checks a document for a test run: it answers 422 when the
@@ -664,7 +673,7 @@ func (h *handlers) publish(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	note, ok := readNote(w, r)
+	note, since, ok := readNote(w, r)
 	if !ok {
 		return
 	}
@@ -678,6 +687,9 @@ func (h *handlers) publish(w http.ResponseWriter, r *http.Request) {
 	}
 	var version int
 	if !h.write(w, r, "publish", func(tx *store.Tx) error {
+		if err := callflows.CheckDraftSince(r.Context(), tx, f.ID, since); err != nil {
+			return err
+		}
 		if err := h.publishable(r.Context(), tx, f, draft); err != nil {
 			return err
 		}
@@ -710,7 +722,7 @@ func (h *handlers) rollback(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	note, ok := readNote(w, r)
+	note, _, ok := readNote(w, r)
 	if !ok {
 		return
 	}

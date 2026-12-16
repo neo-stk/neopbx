@@ -270,6 +270,7 @@
     "call_flow_description_invalid": "Mô tả có tối đa 500 ký tự.",
     "call_flow_document_invalid": "Đây không phải là tài liệu luồng cuộc gọi.",
     "call_flow_document_too_large": "Luồng cuộc gọi quá lớn.",
+    "call_flow_draft_changed": "Người khác đã lưu luồng cuộc gọi này sau khi bạn mở. Hãy mở lại để xem thay đổi trước khi lưu hoặc xuất bản.",
     "call_flow_has_problems": "Luồng cuộc gọi có vấn đề. Hãy sửa trước khi xuất bản hoặc thử nghiệm.",
     "call_flow_menu_left_out": "Luồng bỏ qua một phần của menu. Hãy nêu phần bị bỏ qua để vẫn chuyển các số.",
     "call_flow_not_found": "Luồng cuộc gọi này không tồn tại.",

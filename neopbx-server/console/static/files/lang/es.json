@@ -270,6 +270,7 @@
     "call_flow_description_invalid": "Una descripción tiene como máximo 500 caracteres.",
     "call_flow_document_invalid": "No es un documento de flujo de llamadas.",
     "call_flow_document_too_large": "El flujo de llamadas es demasiado grande.",
+    "call_flow_draft_changed": "Otra persona guardó este flujo de llamada después de que lo abrieras. Ábrelo de nuevo para ver sus cambios antes de guardar o publicar.",
     "call_flow_has_problems": "El flujo de llamadas tiene problemas. Corrígelos antes de publicarlo o probarlo.",
     "call_flow_menu_left_out": "El flujo deja fuera parte del menú. Indique lo que deja fuera para mover los números igualmente.",
     "call_flow_not_found": "Este flujo de llamadas no existe.",

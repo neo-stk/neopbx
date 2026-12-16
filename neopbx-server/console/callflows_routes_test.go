@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows/expr"
@@ -525,5 +526,30 @@ func TestACallFlowsDraftIsCalledAndItsCallsCounted(t *testing.T) {
 		if a := owner.do("GET", "/api/call-flows/"+id+"/figures?days=5", nil); a.status != 400 || a.code() != "filter_invalid" {
 			t.Errorf("figures of 5 days: %d %s", a.status, a.raw)
 		}
+	})
+}
+
+// Two people editing one flow: a save or a publish that started from an
+// older draft is refused, so nobody overwrites a colleague's draft without
+// a word (#1019).
+func TestASaveFromAnOlderDraftIsRefused(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		created := owner.do("POST", "/api/call-flows", map[string]any{"number": "700", "name": "Front desk", "template": "menu"}).
+			want(t, 201, "create").data()
+		id, loaded := created["id"].(string), created["draft_updated_at"].(string)
+		draft := flowDoc(t, owner, id)
+		s.clock.Add(time.Second)
+		// A colleague saves first
+		first := owner.do("PUT", "/api/call-flows/"+id+"/draft", map[string]any{"document": draft, "draft_updated_at": loaded}).
+			want(t, 200, "the colleague's save").data()
+		if a := owner.do("PUT", "/api/call-flows/"+id+"/draft", map[string]any{"document": draft, "draft_updated_at": loaded}); a.status != 409 || a.code() != "call_flow_draft_changed" {
+			t.Errorf("a save from the older draft: %d %s", a.status, a.raw)
+		}
+		if a := owner.do("POST", "/api/call-flows/"+id+"/publish", map[string]any{"draft_updated_at": loaded}); a.status != 409 || a.code() != "call_flow_draft_changed" {
+			t.Errorf("a publish of a draft the person did not see: %d %s", a.status, a.raw)
+		}
+		owner.do("POST", "/api/call-flows/"+id+"/publish", map[string]any{"draft_updated_at": first["draft_updated_at"]}).want(t, 200, "publish of the draft seen")
 	})
 }

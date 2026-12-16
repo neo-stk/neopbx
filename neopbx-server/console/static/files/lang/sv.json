@@ -270,6 +270,7 @@
     "call_flow_description_invalid": "En beskrivning har högst 500 tecken.",
     "call_flow_document_invalid": "Det här är inget samtalsflödesdokument.",
     "call_flow_document_too_large": "Samtalsflödet är för stort.",
+    "call_flow_draft_changed": "Någon annan har sparat det här samtalsflödet efter att du öppnade det. Öppna det igen för att se ändringarna innan du sparar eller publicerar.",
     "call_flow_has_problems": "Samtalsflödet har problem. Åtgärda dem innan du publicerar eller testar det.",
     "call_flow_menu_left_out": "Flödet utelämnar en del av menyn. Ange vad det utelämnar för att flytta numren ändå.",
     "call_flow_not_found": "Det här samtalsflödet finns inte.",

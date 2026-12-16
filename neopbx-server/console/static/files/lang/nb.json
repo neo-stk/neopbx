@@ -270,6 +270,7 @@
     "call_flow_description_invalid": "En beskrivelse har høyst 500 tegn.",
     "call_flow_document_invalid": "Dette er ikke et samtaleflyt-dokument.",
     "call_flow_document_too_large": "Samtaleflyten er for stor.",
+    "call_flow_draft_changed": "Noen andre har lagret denne samtaleflyten etter at du åpnet den. Åpne den på nytt for å se endringene før du lagrer eller publiserer.",
     "call_flow_has_problems": "Samtaleflyten har problemer. Rett dem før du publiserer eller tester den.",
     "call_flow_menu_left_out": "Flyten utelater en del av menyen. Oppgi hva den utelater for å flytte numrene likevel.",
     "call_flow_not_found": "Denne samtaleflyten finnes ikke.",

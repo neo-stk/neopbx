@@ -30014,7 +30014,7 @@
                 "properties": {
                   "document": {
                     "$ref": "#/components/schemas/CallFlowDocument"
-                  }
+                  }, "draft_updated_at": { "type": "string", "format": "date-time", "description": "The draft the editor started from (the flow's draft_updated_at). A newer draft is not overwritten: the request is refused with 409 (call_flow_draft_changed). Left out, nothing is checked." }
                 }
               }
             }
@@ -30104,7 +30104,7 @@
                   "note": {
                     "type": "string",
                     "description": "What changed, up to 200 characters; shown in the version list."
-                  }
+                  }, "draft_updated_at": { "type": "string", "format": "date-time", "description": "The draft the editor started from (the flow's draft_updated_at). A newer draft is not overwritten: the request is refused with 409 (call_flow_draft_changed). Left out, nothing is checked." }
                 }
               }
             }
