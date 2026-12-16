@@ -18,6 +18,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neodeskapp/neopbx/neopbx-server/providers"
 	"github.com/neodeskapp/neopbx/neopbx-server/schedules"
 )
 
@@ -518,6 +519,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			CallerIDFormat: profile.CallerIDFormat, DialFormat: profile.DialFormat, InboundFormat: profile.InboundFormat,
 			InboundSource: profile.InboundSource, InboundHeader: profile.InboundHeader,
 			HidesCallerID: !at.CarriesCallerID(),
+			HideMode:      hideMode(profile),
 		}
 		for _, u := range []string{at.Username, at.AuthUsername, at.FromUser, at.ContactUser} {
 			if u != "" && !slices.Contains(et.AccountUsers, u) {
@@ -796,4 +798,17 @@ func emergencyPlaces(ctx context.Context, q store.Querier, server string) (atSit
 		departments[idText(dept)] = c
 	}
 	return atSite, departments, drows.Err()
+}
+
+// hideMode is how the trunk's provider takes a hidden call, from its
+// template (P161 (2)): an anonymous From where it takes one, else the real
+// number with Privacy: id, else no way to hide.
+func hideMode(p providers.Profile) string {
+	switch {
+	case p.AnonymousFrom:
+		return engine.HideAnonymousFrom
+	case p.PrivacyID:
+		return engine.HidePrivacy
+	}
+	return engine.HideNone
 }

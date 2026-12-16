@@ -423,7 +423,7 @@ the format:
 | Registration identity | `ClientDomain` and `ClientPort` (the address of record), `ServerUser` (the Request-URI user), `Realm` (the digest realm). |
 | Registration interval | `RegistrationSeconds`, kept within the published minimum and maximum. |
 | Caller ID | `Profile.NetworkHeader` (P-Asserted-Identity, P-Preferred-Identity or From) and its format; `SendPAI` for P-Asserted-Identity. |
-| CLIR | `Profile.PrivacyID` and `AnonymousFrom`. Asterisk sends both for a call whose presentation is restricted. |
+| CLIR | `Profile.PrivacyID` and `AnonymousFrom` give the line's way to hide a number (`engine.Trunk.HideMode`): an anonymous From where the provider takes one, else the real number with `Privacy: id`, else none, and a hidden call does not use the line. calling.md has the details. |
 | Dialled numbers | `Profile.DialFormat`, the first format of the list the engine can write. |
 | Inbound number | `Profile.InboundSource`, `InboundHeader` and `InboundFormat`. |
 | Emergency, limits, NAT notes, quirks | `Profile.EmergencyNumbers`, `CallLimit` and `Notes` for the admin. |

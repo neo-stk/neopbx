@@ -417,9 +417,20 @@ from a device with it, and the dry runs of the API answer with it, so both alway
    international prefix for the others (`0044...`). It goes out as given; strip and prepend apply
    to dialled numbers only.
 6. The caller ID: the extension's outbound caller ID when it is one of the DIDs of the trunk (or its
-   main number), else the trunk's main number, in the format the trunk's profile says. An anonymous
-   call carries the number restricted: Asterisk then sends `Privacy: id` with P-Asserted-Identity
-   and an anonymous From.
+   main number), else the trunk's main number, in the format the trunk's profile says. A hidden
+   call goes out the way the line's provider hides a number (`engine.Trunk.HideMode`, from the
+   template's CLIR, P161 (2)):
+   - an anonymous From, the default: the presentation is restricted, and Asterisk sends the
+     anonymous From and, with P-Asserted-Identity, `Privacy: id`. On a line that reads
+     P-Preferred-Identity the engine keeps that header with the real number and adds
+     `Privacy: id` itself;
+   - `privacy`, for a provider that does not take an anonymous From (M-net, TNG): the real number
+     stays in From, and the engine adds `Privacy: id` next to the provider's identity header;
+   - `none`, a provider with neither: the line is not used for a hidden call. The next line of the
+     rule takes it; when none can, the call is refused (`cannot_hide`, in the call log and the dry
+     run, and the phone hears that the number cannot be reached this way).
+
+   An emergency call is never hidden, so none of this touches it.
 
 A call from a device that the engine refuses says why before it ends (#276): `Call.Refuse` sends
 early media (183 with audio), plays the prompt and then ends the call with the cause the phone

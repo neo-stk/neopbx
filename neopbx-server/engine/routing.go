@@ -65,6 +65,13 @@ type Trunk struct {
 	// for. Emergency calls try such a trunk after the others (decision
 	// P42).
 	HidesCallerID bool
+	// HideMode is how the line's provider takes a call with the number
+	// hidden (P161 (2)): HideAnonymousFrom ("", the default) an anonymous
+	// From, as Asterisk sends it; HidePrivacy the real number in From with
+	// "Privacy: id"; HideNone no way at all, so a hidden call does not use
+	// the line. Whatever the mode, the identity header the provider reads
+	// (NetworkHeader) keeps the real number on a hidden call.
+	HideMode string
 	// Default is where calls to a number of the trunk that no DID knows
 	// go; empty refuses them with RefuseCause (default 1, unallocated,
 	// which Asterisk sends as 404).
@@ -191,6 +198,13 @@ type Routing struct {
 	// every call.
 	Guard CallGuard
 }
+
+// The ways a line's provider takes a hidden call (Trunk.HideMode).
+const (
+	HideAnonymousFrom = ""
+	HidePrivacy       = "privacy"
+	HideNone          = "none"
+)
 
 // RoutingSource gives the current Routing.
 type RoutingSource interface {
