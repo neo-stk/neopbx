@@ -53,9 +53,7 @@
 				"abandoned": 1,
 				"service_level_percent": 92,
 				"free_agents": 2,
-				"total_agents": 2,
-				"callers": [],
-				"agents": []
+				"total_agents": 2
 			}
 		],
 		"ring_groups": [
@@ -94,7 +92,8 @@
 						"wrap_up_until": null,
 						"free": true
 					}
-				]
+				],
+				"call_id": null
 			},
 			{
 				"extension_id": "2",
@@ -120,7 +119,8 @@
 						"wrap_up_until": null,
 						"free": true
 					}
-				]
+				],
+				"call_id": null
 			}
 		],
 		"people_calls": {},

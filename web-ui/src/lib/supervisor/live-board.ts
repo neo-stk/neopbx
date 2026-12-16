@@ -292,7 +292,7 @@ export function applyBoardEvent(
 			calls,
 			waiting,
 			sessions,
-			agents: board.agents.map(drop),
+			agents: board.agents.map(drop).map((a) => (a.call_id === c.id ? { ...a, call_id: null } : a)),
 			people_calls: peopleCalls
 		};
 	}
@@ -480,7 +480,7 @@ export function boardWaitingCount(queues: readonly SupervisorLiveQueue[]): numbe
 	return queues.reduce((sum, q) => sum + q.waiting, 0);
 }
 
-/** Longest current wait in seconds across waiting calls and queue callers */
+/** Longest current wait in seconds across the waiting calls and the queues */
 export function longestWaitSeconds(
 	waiting: readonly SupervisorLiveWaiting[],
 	queues: readonly SupervisorLiveQueue[],
@@ -493,9 +493,6 @@ export function longestWaitSeconds(
 	for (const q of queues) {
 		if (q.longest_waiting_since) {
 			longest = Math.max(longest, secondsSince(q.longest_waiting_since, nowMs));
-		}
-		for (const c of q.callers) {
-			longest = Math.max(longest, secondsSince(c.waiting_since, nowMs));
 		}
 	}
 	return longest;

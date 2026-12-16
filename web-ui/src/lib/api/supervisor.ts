@@ -439,9 +439,7 @@ export const SupervisorLiveQueue = v.object({
 	abandoned: v.number(),
 	service_level_percent: v.nullable(v.number()),
 	free_agents: v.number(),
-	total_agents: v.number(),
-	callers: v.array(MonitorCaller),
-	agents: v.array(MonitorAgent)
+	total_agents: v.number()
 });
 export type SupervisorLiveQueue = v.InferOutput<typeof SupervisorLiveQueue>;
 
@@ -489,7 +487,9 @@ export type SupervisorLivePerson = v.InferOutput<typeof SupervisorLivePerson>;
 export const SupervisorLiveAgent = v.object({
 	...SupervisorLivePerson.entries,
 	free: v.boolean(),
-	queues: v.array(SupervisorLiveAgentQueue)
+	queues: v.array(SupervisorLiveAgentQueue),
+	/** The queue call the agent talks in now, when the person may see or listen to it */
+	call_id: v.nullable(v.string())
 });
 export type SupervisorLiveAgent = v.InferOutput<typeof SupervisorLiveAgent>;
 

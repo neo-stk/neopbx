@@ -1114,6 +1114,23 @@ func TestSupervisorLiveBoardLiveCallsQueuesParkingAndActionsAcrossRolesAndSessio
 		if int(qsupQ0["waiting"].(float64)) != 0 {
 			t.Fatalf("queue card waiting should be 0: %v", qsupQ0)
 		}
+		// Each agent comes once with the queue call it talks in; the queue
+		// card repeats neither its agents nor its callers (#873)
+		if _, ok := qsupQ0["agents"]; ok {
+			t.Errorf("the queue card repeats its agents: %v", qsupQ0)
+		}
+		if _, ok := qsupQ0["callers"]; ok {
+			t.Errorf("the queue card repeats its callers: %v", qsupQ0)
+		}
+		var talking map[string]any
+		for _, raw := range bQSupAfter["agents"].([]any) {
+			if raw.(map[string]any)["extension_id"] == extQAgent {
+				talking = raw.(map[string]any)
+			}
+		}
+		if talking == nil || talking["call_id"] != waitCallID {
+			t.Fatalf("the agent in the supervised queue's call should carry call_id %q: %v", waitCallID, talking)
+		}
 		// qsup starts listening on their supervised queue's answered call, switches to whisper & barge, then stops.
 		mon := qsup.do("POST", "/api/calls/"+waitCallID+"/monitor", map[string]any{"mode": "listen", "extension_id": extQAgent}).want(t, 200, "qsup listen").data()
 		monID := mon["call_id"].(string)

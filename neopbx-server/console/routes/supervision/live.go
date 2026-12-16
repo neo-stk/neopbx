@@ -48,7 +48,9 @@ type liveBoardCall struct {
 	MayPark    bool           `json:"may_park"`
 }
 
-// liveBoardQueue is one queue's live summary and agents on the live board.
+// liveBoardQueue is one queue's live summary on the live board. Its agents
+// are in the board's agents, each once with its memberships, and its
+// callers in waiting (#873).
 type liveBoardQueue struct {
 	ID           string `json:"id"`
 	Number       string `json:"number"`
@@ -64,8 +66,6 @@ type liveBoardQueue struct {
 	ServiceLevelPercent *int            `json:"service_level_percent"`
 	FreeAgents          int             `json:"free_agents"`
 	TotalAgents         int             `json:"total_agents"`
-	Callers             []monitorCaller `json:"callers"`
-	Agents              []monitorAgent  `json:"agents"`
 }
 
 // liveBoardRingGroup is one ring group shown alongside queues on the board.
@@ -120,6 +120,9 @@ type liveBoardAgent struct {
 	liveBoardPerson
 	Free   bool                  `json:"free"`
 	Queues []liveBoardAgentQueue `json:"queues"`
+	// CallID is the queue call the agent talks in now when the person may
+	// see or listen to it; null otherwise.
+	CallID *string `json:"call_id"`
 }
 
 // liveBoardWaiting is one caller waiting in a queue the person may watch,
@@ -334,6 +337,9 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 	queueByNumber := map[string]queuestore.Queue{}
 	supervisedQueues := map[int64]bool{}
 	agentQueuesByExt := map[string][]liveBoardAgentQueue{}
+	// The agents of each queue in the queue's order, read once for the
+	// board's agents below
+	agentsOfQueue := map[string][]monitorAgent{}
 	supervisedAgentsByQueueID := map[string]map[string]bool{}
 	waitingInVisibleQueue := map[string]bool{}
 	if canQueues {
@@ -467,9 +473,8 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 				ServiceLevelPercent: mq.ServiceLevelPercent,
 				FreeAgents:          free,
 				TotalAgents:         len(mq.Agents),
-				Callers:             mq.Callers,
-				Agents:              mq.Agents,
 			})
+			agentsOfQueue[mq.ID] = mq.Agents
 		}
 	}
 
@@ -671,13 +676,16 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 			out.PeopleCalls[idText(e.ExtensionID)] = calls
 		}
 	}
-	seenAgent := map[string]bool{}
+	seenAgent := map[string]int{}
 	for _, q := range out.Queues {
-		for _, ma := range q.Agents {
-			if seenAgent[ma.ExtensionID] {
+		for _, ma := range agentsOfQueue[q.ID] {
+			if i, ok := seenAgent[ma.ExtensionID]; ok {
+				if out.Agents[i].CallID == nil {
+					out.Agents[i].CallID = ma.CallID
+				}
 				continue
 			}
-			seenAgent[ma.ExtensionID] = true
+			seenAgent[ma.ExtensionID] = len(out.Agents)
 			var person liveBoardPerson
 			if pe, ok := presenceByExt[ma.ExtensionID]; ok {
 				person = personOf(pe)
@@ -719,6 +727,7 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 				liveBoardPerson: person,
 				Free:            slices.ContainsFunc(qs, func(m liveBoardAgentQueue) bool { return m.Free }),
 				Queues:          qs,
+				CallID:          ma.CallID,
 			})
 		}
 	}
