@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"io"
 	"log"
 	"net/http"
@@ -107,7 +108,7 @@ func (r *rig) create(name, url string, events []string, dept int64) (Webhook, st
 	var secret string
 	err := r.db.InTx(context.Background(), func(tx *store.Tx) error {
 		var err error
-		w, secret, err = r.s.Create(context.Background(), tx, Input{Name: name, URL: url, Events: events, DepartmentID: dept,
+		w, secret, err = r.s.Create(context.Background(), tx, owner, Input{Name: name, URL: url, Events: events, DepartmentID: dept,
 			AllowedNetworks: []string{"127.0.0.0/8", "::1/128"}, Enabled: true})
 		return err
 	})
@@ -122,7 +123,7 @@ func (r *rig) step() { r.s.Step(context.Background(), nil, nil) }
 
 func (r *rig) deliveries(w Webhook) []Delivery {
 	r.t.Helper()
-	list, _, err := Deliveries(context.Background(), r.db, w.id(), "", 100, 0)
+	list, _, err := Deliveries(context.Background(), r.db, owner, w.id(), "", 100, 0)
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -330,7 +331,7 @@ func TestPrivateTargetsNeedAnAllowedNetwork(t *testing.T) {
 	var w Webhook
 	err := r.db.InTx(context.Background(), func(tx *store.Tx) error {
 		var err error
-		w, _, err = r.s.Create(context.Background(), tx, Input{Name: "Local", URL: recv.URL, Events: []string{TypeCallStarted}, Enabled: true})
+		w, _, err = r.s.Create(context.Background(), tx, owner, Input{Name: "Local", URL: recv.URL, Events: []string{TypeCallStarted}, Enabled: true})
 		return err
 	})
 	if err != nil {
@@ -352,7 +353,7 @@ func TestTheTestButtonSendsOnceAndRedeliverQueuesAgain(t *testing.T) {
 	r := newRig(t, storetest.Migrated(t))
 	recv := newReceiver(t, 500, 200)
 	w, _ := r.create("Test", recv.URL, []string{TypeCallStarted}, 0)
-	d, err := r.s.Test(context.Background(), w.id(), "clara")
+	d, err := r.s.Test(context.Background(), owner, w.id(), "clara")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -363,11 +364,11 @@ func TestTheTestButtonSendsOnceAndRedeliverQueuesAgain(t *testing.T) {
 	if got.Failures != 0 {
 		t.Fatal("a test counted against the run of failures")
 	}
-	if _, err := r.s.Redeliver(context.Background(), w.id(), mustID(d.ID)); err != nil {
+	if _, err := r.s.Redeliver(context.Background(), owner, w.id(), mustID(d.ID)); err != nil {
 		t.Fatal(err)
 	}
 	r.step()
-	d, _ = GetDelivery(context.Background(), r.db, w.id(), mustID(d.ID))
+	d, _ = GetDelivery(context.Background(), r.db, owner, w.id(), mustID(d.ID))
 	if d.Status != StatusSucceeded || len(recv.requests()) != 2 {
 		t.Fatalf("after redeliver %+v", d)
 	}
@@ -392,7 +393,7 @@ func TestInputIsChecked(t *testing.T) {
 	}
 	for name, c := range cases {
 		err := r.db.InTx(context.Background(), func(tx *store.Tx) error {
-			_, _, err := r.s.Create(context.Background(), tx, c.in)
+			_, _, err := r.s.Create(context.Background(), tx, owner, c.in)
 			return err
 		})
 		if err != c.want {
@@ -482,3 +483,6 @@ func TestAStopWritesNoError(t *testing.T) {
 		t.Fatalf("a stop logged an error:\n%s", out.String())
 	}
 }
+
+// owner may read every event: the tests of the delivery itself.
+var owner = &access.Grants{Owner: true}

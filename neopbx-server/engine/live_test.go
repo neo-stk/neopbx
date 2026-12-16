@@ -89,3 +89,48 @@ func TestATransferIsPublishedAndTheCallGoesOn(t *testing.T) {
 	h.advance(5 * time.Second)
 	h.assertClean()
 }
+
+// A call keeps the department it started in, also when a transfer takes
+// it to an extension of another department: every live event of it (which
+// the webhooks' call events carry) and its journal record (the call log
+// and call.record) name the same one (#1888).
+func TestACallTransferredToAnotherDepartmentKeepsItsDepartmentEverywhere(t *testing.T) {
+	h := newHarness(t)
+	alice := Extension{ID: "alice", Number: "201", Name: "Alice Example", DepartmentID: "1"}
+	bob := Extension{ID: "bob", Number: "202", Name: "Bob Example", DepartmentID: "1"}
+	carol := Extension{ID: "carol", Number: "203", Name: "Carol Example", DepartmentID: "2"}
+	for _, u := range []Extension{alice, bob, carol} {
+		h.dir.AddExtension(u)
+	}
+	a1 := h.device(alice, "a1", fake.Behaviour{})
+	b1 := h.device(bob, "b1", fake.Behaviour{AnswerAfter: time.Second})
+	c1 := h.device(carol, "c1", fake.Behaviour{AnswerAfter: time.Second})
+	a1.Dial("202")
+	h.advance(2 * time.Second)
+	if !b1.Transfer("203") {
+		t.Fatal("no call to transfer")
+	}
+	h.advance(2 * time.Second)
+	if !a1.TalksTo(c1) {
+		t.Fatal("the caller does not talk to the transfer target")
+	}
+	a1.HangUp()
+	h.settle()
+	h.advance(5 * time.Second)
+	var id string
+	for _, ev := range h.sink.Events() {
+		if ev.Call == nil {
+			continue
+		}
+		if id == "" {
+			id = ev.Call.ID
+		}
+		if ev.Call.ID == id && ev.Call.DepartmentID != "1" {
+			t.Errorf("live event %s of the call names department %q, want 1", ev.Type, ev.Call.DepartmentID)
+		}
+	}
+	if rec := h.call(id); rec.DepartmentID != "1" {
+		t.Errorf("the journal names department %q, want 1, the department the call started in", rec.DepartmentID)
+	}
+	h.assertClean()
+}

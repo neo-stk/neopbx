@@ -373,6 +373,38 @@ check "the ports of the server with HTTPS on" "3376 3377 443 80" "$(server_ports
 printf '%s\n' 'NEOPBX_HTTPS_PORT=8443' 'NEOPBX_HTTP_PORT=0' >>"$env_file"
 check "the server with HTTPS on high ports holds no capability" "CapabilityBoundingSet=" \
 	"$(server_unit | grep -E '^(Ambient|CapabilityBounding)' | xargs)"
+# The firewall set of blocked SIP addresses (#1187): a helper of its own
+# holds the right, only on request; the server never does, and an update
+# keeps the choice of the installed helper unit (decision P154b)
+check "without --sip-firewall there is no helper" no \
+	"$(sip_firewall_wanted && echo yes || echo no)"
+SIP_FIREWALL=true
+check "with --sip-firewall the server still holds no right to the firewall" no \
+	"$(grep -q CAP_NET_ADMIN <<<"$(server_unit)" && echo yes || echo no)"
+check "the server wants the helper and starts after it" \
+	"After=network-online.target neopbx-sip-firewall.service Wants=network-online.target neopbx-sip-firewall.service" \
+	"$(server_unit | grep -E '^(After|Wants)=' | xargs)"
+check "the helper holds only the right to change the firewall" \
+	"AmbientCapabilities=CAP_NET_ADMIN CapabilityBoundingSet=CAP_NET_ADMIN" \
+	"$(firewall_unit | grep -E '^(Ambient|CapabilityBounding)' | xargs)"
+check "the helper runs the server binary's subcommand for this instance and the server's user" yes \
+	"$(grep -qE "^ExecStart=$OPT/bin/neopbx-server sip-firewall --socket /run/neopbx-sip-firewall/sock --instance neopbx --peer-uid [0-9]+ --asterisk-uid [0-9]+$" <<<"$(firewall_unit)" && echo yes || echo no)"
+check "the helper is hardened like the server" \
+	"DynamicUser=yes Group=neopbx NoNewPrivileges=yes ProtectSystem=strict RestrictAddressFamilies=AF_UNIX AF_NETLINK" \
+	"$(firewall_unit | grep -E '^(DynamicUser|Group|NoNewPrivileges|ProtectSystem|RestrictAddressFamilies)=' | xargs)"
+mkdir -p "$ROOT$UNIT_DIR"
+firewall_unit >"$ROOT$UNIT_DIR/$FIREWALL_UNIT"
+SIP_FIREWALL=
+check "an update keeps the helper of the installed unit" yes \
+	"$(sip_firewall_wanted && echo yes || echo no)"
+SIP_FIREWALL=false
+check "--no-sip-firewall takes the helper away" no \
+	"$(sip_firewall_wanted && echo yes || echo no)"
+check "without the helper the server neither wants it" \
+	"After=network-online.target neopbx-sip-firewall.service Wants=network-online.target" \
+	"$(server_unit | grep -E '^(After|Wants)=' | xargs)"
+rm -f "$ROOT$UNIT_DIR/$FIREWALL_UNIT"
+SIP_FIREWALL=
 echo 'NEOPBX_HTTPS=off' >>"$env_file"
 check "the command line runs local commands as the server's user" yes \
 	"$(cli_wrapper | grep 'setpriv --reuid=neopbx --regid=neopbx --init-groups -- /opt/neopbx/bin/neopbx' >/dev/null && echo yes || echo no)"

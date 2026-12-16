@@ -7,6 +7,7 @@
 # <path>     relative to the prefix; a shell pattern (* also matches /)
 # <sources>  comma-separated; each names files in the source bundle:
 #              asterisk, pjproject, libsrtp, asterisk-opus   upstream/
+#              recipe                                  this folder, in recipe/
 #              ubuntu:<source package>   a source package of the Ubuntu
 #                                        snapshot (packages.sh), in ubuntu/
 # <licence>  SPDX expression, the rest of the line. The copyright file of each
@@ -15,6 +16,7 @@
 #
 # <path>                                         <sources>                <licence>
 sbin/asterisk.bin                                asterisk                 GPL-2.0-only
+sbin/neopbx-asterisk-log                         recipe                   AGPL-3.0-or-later AND BSD-3-Clause
 lib/libasteriskssl.so.1                          asterisk                 GPL-2.0-only
 lib/libasteriskpj.so.2                           asterisk,pjproject       GPL-2.0-only AND GPL-2.0-or-later
 lib/asterisk/modules/codec_opus_open_source.so   asterisk,asterisk-opus   GPL-2.0-only
