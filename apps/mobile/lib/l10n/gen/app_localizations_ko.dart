@@ -2841,7 +2841,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get forwardingQueues => '대기열';
 
   @override
-  String get forwardingQueuesHint => '이 상태가 대기열 로그인에 하는 일입니다.';
+  String get forwardingQueuesHint => '이 상태가 대기열 로그인에 하는 일. 로그아웃은 대기열에서 빼고, 로그아웃하지 않는 상태를 고르면 다시 로그인합니다.';
 
   @override
   String get forwardingQueuesKeep => '그대로 두기';

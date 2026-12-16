@@ -2880,7 +2880,8 @@ class AppLocalizationsTr extends AppLocalizations {
   String get forwardingQueues => 'Kuyruklar';
 
   @override
-  String get forwardingQueuesHint => 'Bu durumun kuyruk oturumlarınıza ne yaptığı.';
+  String get forwardingQueuesHint =>
+      'Bu durumun kuyruk girişlerine ne yaptığı. Çıkış seni kuyruklardan çıkarır ve çıkış yapmayan bir durum seçtiğinde yeniden giriş yaptırır.';
 
   @override
   String get forwardingQueuesKeep => 'Olduğu gibi bırak';

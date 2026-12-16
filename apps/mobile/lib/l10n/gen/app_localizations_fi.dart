@@ -2884,7 +2884,8 @@ class AppLocalizationsFi extends AppLocalizations {
   String get forwardingQueues => 'Jonot';
 
   @override
-  String get forwardingQueuesHint => 'Mitä tämä tila tekee jonokirjautumisillesi.';
+  String get forwardingQueuesHint =>
+      'Mitä tämä tila tekee jonokirjautumisillesi. Uloskirjaus vie sinut pois jonoistasi ja takaisin, kun valitset tilan, joka ei kirjaa ulos.';
 
   @override
   String get forwardingQueuesKeep => 'Pidä ennallaan';

@@ -2865,7 +2865,8 @@ class AppLocalizationsTh extends AppLocalizations {
   String get forwardingQueues => 'คิว';
 
   @override
-  String get forwardingQueuesHint => 'สิ่งที่สถานะนี้ทำกับการลงชื่อเข้าคิวของคุณ';
+  String get forwardingQueuesHint =>
+      'สถานะนี้ทำอะไรกับการเข้าคิวของคุณ การออกจากระบบจะนำคุณออกจากคิวและกลับเข้าเมื่อเลือกสถานะที่ไม่ออกจากระบบ';
 
   @override
   String get forwardingQueuesKeep => 'คงไว้ตามเดิม';

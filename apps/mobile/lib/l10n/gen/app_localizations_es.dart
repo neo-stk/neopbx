@@ -2890,7 +2890,8 @@ class AppLocalizationsEs extends AppLocalizations {
   String get forwardingQueues => 'Colas';
 
   @override
-  String get forwardingQueuesHint => 'Qué hace este estado con tus sesiones en las colas.';
+  String get forwardingQueuesHint =>
+      'Lo que este estado hace con tus sesiones en colas. Cerrar sesión te saca de tus colas y te vuelve a conectar al elegir un estado que no cierra sesión.';
 
   @override
   String get forwardingQueuesKeep => 'Dejarlas como están';

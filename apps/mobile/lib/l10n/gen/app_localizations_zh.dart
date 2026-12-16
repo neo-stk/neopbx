@@ -2840,7 +2840,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get forwardingQueues => '队列';
 
   @override
-  String get forwardingQueuesHint => '此状态如何处理你的队列登录。';
+  String get forwardingQueuesHint => '此状态如何处理你的队列登录。登出会让你离开队列，并在你选择不登出的状态时重新登录。';
 
   @override
   String get forwardingQueuesKeep => '保持不变';
@@ -7327,7 +7327,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get forwardingQueues => '佇列';
 
   @override
-  String get forwardingQueuesHint => '此狀態如何處理你的佇列登入。';
+  String get forwardingQueuesHint => '此狀態如何處理你的佇列登入。登出會讓你離開佇列，並在你選擇不登出的狀態時重新登入。';
 
   @override
   String get forwardingQueuesKeep => '保持不變';
