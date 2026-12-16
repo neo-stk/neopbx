@@ -11351,6 +11351,7 @@
     "tab_storage": "Lưu trữ",
     "tab_updates": "Cập nhật",
     "updates": {
+      "asterisk_waits": "Có cuộc gọi đang diễn ra nên Asterisk giữ bản dựng trước; bản mới sẽ có trong lần cập nhật tiếp theo.",
       "available": "Đã có NeoPBX {version}.",
       "bad_signature": "Tìm thấy bản phát hành nhưng chữ ký không khớp. Sẽ không cài gì.",
       "cancel": "Rút lại yêu cầu…",
@@ -11376,6 +11377,7 @@
       "go_back_failed": "Không thể quay lại.",
       "go_back_message": "Dịch vụ cập nhật đưa {version} trở lại, cùng cơ sở dữ liệu như trước lần cập nhật gần nhất. Mọi thay đổi từ lần cập nhật đó sẽ mất. Các cuộc gọi đang diễn ra sẽ kết thúc.",
       "go_back_title": "Quay lại NeoPBX {version}?",
+      "incomplete": "Máy chủ mới đang chạy, nhưng một bước sau của bản cập nhật chưa xong (Asterisk hoặc các tệp của image VM); nhật ký của dịch vụ cập nhật cho biết bước nào.",
       "install": "Cài {version}…",
       "install_appliance_message": "Dịch vụ cập nhật kiểm tra bản phát hành, tạo bản sao lưu, cài đặt và khởi động lại máy chủ. Các cuộc gọi đang diễn ra sẽ kết thúc. Nếu phiên bản mới không phản hồi, phiên bản cũ quay lại cùng cơ sở dữ liệu của nó.",
       "install_confirm": "Cài và khởi động lại",

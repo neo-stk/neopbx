@@ -11351,6 +11351,7 @@
     "tab_storage": "Stockage",
     "tab_updates": "Mises à jour",
     "updates": {
+      "asterisk_waits": "Des appels étaient en cours, donc Asterisk garde la version précédente ; il prendra la nouvelle à la prochaine mise à jour.",
       "available": "NeoPBX {version} est disponible.",
       "bad_signature": "Une version a été trouvée, mais sa signature n'est pas valide. Rien ne sera installé.",
       "cancel": "Retirer la demande…",
@@ -11376,6 +11377,7 @@
       "go_back_failed": "Impossible de revenir en arrière.",
       "go_back_message": "Le service de mise à jour remet {version}, avec la base de données telle qu'elle était avant la dernière mise à jour. Tout ce qui a changé depuis cette mise à jour est perdu. Les appels en cours se terminent.",
       "go_back_title": "Revenir à NeoPBX {version} ?",
+      "incomplete": "Le nouveau serveur tourne, mais une étape ultérieure de la mise à jour n'a pas abouti (Asterisk ou les fichiers de l'image VM) ; le journal du service de mise à jour dit laquelle.",
       "install": "Installer {version}…",
       "install_appliance_message": "Le service de mise à jour vérifie la version, fait une sauvegarde, l'installe et redémarre le serveur. Les appels en cours se terminent. Si la nouvelle version ne répond pas, l'ancienne revient avec sa base de données.",
       "install_confirm": "Installer et redémarrer",

@@ -11355,6 +11355,7 @@
     "tab_storage": "Pamięć",
     "tab_updates": "Aktualizacje",
     "updates": {
+      "asterisk_waits": "Trwały połączenia, więc Asterisk zostaje przy poprzedniej wersji; nową dostanie przy następnej aktualizacji.",
       "available": "Dostępny jest NeoPBX {version}.",
       "bad_signature": "Znaleziono wydanie, ale jego podpis się nie zgadza. Nic nie zostanie zainstalowane.",
       "cancel": "Wycofaj zlecenie…",
@@ -11380,6 +11381,7 @@
       "go_back_failed": "Nie udało się wrócić.",
       "go_back_message": "Usługa aktualizacji przywraca {version} razem z bazą danych sprzed ostatniej aktualizacji. Wszystkie zmiany od tej aktualizacji przepadają. Trwające rozmowy się kończą.",
       "go_back_title": "Wrócić do NeoPBX {version}?",
+      "incomplete": "Nowy serwer działa, ale późniejszy krok aktualizacji się nie zakończył (Asterisk lub pliki obrazu VM); który, podaje dziennik usługi aktualizacji.",
       "install": "Zainstaluj {version}…",
       "install_appliance_message": "Usługa aktualizacji sprawdza wydanie, robi kopię zapasową, instaluje je i uruchamia serwer ponownie. Trwające rozmowy się kończą. Jeśli nowa wersja nie odpowie, wraca stara razem ze swoją bazą danych.",
       "install_confirm": "Zainstaluj i uruchom ponownie",

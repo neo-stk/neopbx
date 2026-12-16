@@ -11351,6 +11351,7 @@
     "tab_storage": "Opslag",
     "tab_updates": "Updates",
     "updates": {
+      "asterisk_waits": "Er liepen gesprekken, dus Asterisk houdt de vorige build; de nieuwe komt met de volgende update.",
       "available": "NeoPBX {version} is beschikbaar.",
       "bad_signature": "Er is een release gevonden, maar de handtekening klopt niet. Er wordt niets geïnstalleerd.",
       "cancel": "Aanvraag intrekken…",
@@ -11376,6 +11377,7 @@
       "go_back_failed": "Terugzetten is niet gelukt.",
       "go_back_message": "De updatedienst zet {version} terug, met de database zoals die was voor de laatste update. Alles wat sinds die update is gewijzigd, gaat verloren. Lopende gesprekken eindigen.",
       "go_back_title": "Terug naar NeoPBX {version}?",
+      "incomplete": "De nieuwe server draait, maar een latere stap van de update is niet afgerond (Asterisk of de bestanden van de VM-image); het log van de updatedienst zegt welke.",
       "install": "{version} installeren…",
       "install_appliance_message": "De updatedienst controleert de release, maakt een back-up, installeert hem en herstart de server. Lopende gesprekken eindigen. Antwoordt de nieuwe versie niet, dan komt de oude terug met zijn database.",
       "install_confirm": "Installeren en herstarten",

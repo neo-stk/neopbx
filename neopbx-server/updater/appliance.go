@@ -8,6 +8,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -218,10 +220,21 @@ func (a ApplianceRun) install(ctx context.Context, req Request, step func(string
 		}
 	}
 	step(StepInstall, req.Version)
+	notes := NotesPath(a.WorkDir)
+	_ = os.Remove(notes)
 	ierr := a.Install(ctx, dir)
 	switch got := a.Installed(ctx); got {
 	case req.Version:
-		return Result{From: a.Version, To: req.Version, Outcome: OutcomeInstalled}, nil
+		res := Result{From: a.Version, To: req.Version, Outcome: OutcomeInstalled}
+		if ierr != nil {
+			// The new server runs; a later step did not finish (#841)
+			res.Reason = ReasonIncomplete
+			return res, ierr
+		}
+		if raw, err := os.ReadFile(notes); err == nil && slices.Contains(strings.Fields(string(raw)), ReasonAsteriskWaits) {
+			res.Reason = ReasonAsteriskWaits
+		}
+		return res, nil
 	case a.Version:
 		if ierr == nil {
 			ierr = errors.New("the new version did not stay installed")
@@ -234,6 +247,10 @@ func (a ApplianceRun) install(ctx context.Context, req Request, step func(string
 		return failed, ierr
 	}
 }
+
+// NotesPath is the file the native manager writes its notes on an update
+// to (NEOPBX_UPDATE_NOTES), in the root unit's work folder.
+func NotesPath(workDir string) string { return filepath.Join(workDir, "notes") }
 
 // ErrNoSpace is an update the disk has no room for.
 var ErrNoSpace = errors.New("not enough free disk space for the update")

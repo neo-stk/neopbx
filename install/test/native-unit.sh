@@ -443,6 +443,29 @@ check "new tarball, calls up: wait" wait "$(asterisk_plan new old true 2 false)"
 check "new tarball, calls up, --force: replace it" replace "$(asterisk_plan new old true 2 true)"
 check "new tarball, not running: replace it" replace "$(asterisk_plan new old false 0 false)"
 
+# With calls up the update keeps the old build and tells the VM image's
+# update service so (#841)
+notes=$work/notes
+echo "new build" >"$work/new.tar.gz"
+# shellcheck disable=SC2329 # the stubs run inside update_asterisk
+out=$( (
+	active() { return 0; }
+	active_calls() { echo 2; }
+	NEW_TARBALL=$work/new.tar.gz NEOPBX_UPDATE_NOTES=$notes
+	update_asterisk
+) 2>&1)
+check "Asterisk with calls up keeps its build" "0 yes" "$? $(grep -q 'the old one keeps running' <<<"$out" && echo yes || echo no)"
+check "and the notes say so" asterisk_waits "$(cat "$notes" 2>/dev/null)"
+out=$( (
+	active() { return 0; }
+	active_calls() { echo 2; }
+	NEW_TARBALL=$work/new.tar.gz
+	unset NEOPBX_UPDATE_NOTES
+	update_asterisk
+) 2>&1)
+check "without the notes file the update says it alone" "0 yes" "$? $(grep -q 'the old one keeps running' <<<"$out" && echo yes || echo no)"
+rm -f "$notes" "$work/new.tar.gz"
+
 # --- The calls Asterisk has up ---
 
 calls() { (ast() { printf '%b' "$answer"; return "$code"; } && active_calls) 2>&1 || echo failed; }

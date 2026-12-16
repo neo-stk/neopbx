@@ -83,7 +83,10 @@ func runAppliance(args []string, stdout, stderr io.Writer) int {
 		},
 		DatabaseBytes: func() int64 { return sqliteBytes(cfg) },
 		Install: func(ctx context.Context, dir string) error {
-			return run(ctx, "bash", dir+"/appliance/apply.sh", dir)
+			cmd := exec.CommandContext(ctx, "bash", dir+"/appliance/apply.sh", dir)
+			cmd.Stdout, cmd.Stderr = stdout, stderr
+			cmd.Env = append(os.Environ(), "NEOPBX_UPDATE_NOTES="+updater.NotesPath(applianceWork))
+			return cmd.Run()
 		},
 		GoBack: func(ctx context.Context) error {
 			return run(ctx, "bash", applianceManager, "rollback", "--with-database", "--yes")

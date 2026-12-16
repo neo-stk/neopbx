@@ -86,8 +86,9 @@ type UpdateResult struct {
 	To      string     `json:"to"`
 	Outcome string     `json:"outcome"`
 	At      httpx.Time `json:"at"`
-	// Reason is why it failed when the page can say it: no_space, with
-	// the bytes it needed and those free; "" otherwise.
+	// Reason is what the page says besides the outcome: no_space, with the
+	// bytes it needed and those free; incomplete; asterisk_waits; ""
+	// otherwise.
 	Reason    string `json:"reason"`
 	NeedBytes int64  `json:"need_bytes"`
 	FreeBytes int64  `json:"free_bytes"`

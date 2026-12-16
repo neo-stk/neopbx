@@ -143,6 +143,7 @@ pass "$new answers and is connected to Asterisk after $(($(date +%s) - started))
 [[ $seen == *install* ]] || fail "the page never showed the install step"
 sign_in
 wait_for "the page says the update installed" 120 outcome_is installed
+updates | grep '"reason":""' >/dev/null || fail "an update that did all of it names a reason: $(updates)"
 updates | grep "\"previous_version\":\"$old\"" >/dev/null || fail "the page offers no way back to $old: $(updates)"
 pass "the owner signs in with the same password, the page offers to go back to $old"
 

@@ -11351,6 +11351,7 @@
     "tab_storage": "Tallennustila",
     "tab_updates": "Päivitykset",
     "updates": {
+      "asterisk_waits": "Puheluja oli käynnissä, joten Asterisk pitää edellisen koontiversion; uuden se saa seuraavassa päivityksessä.",
       "available": "NeoPBX {version} on saatavilla.",
       "bad_signature": "Julkaisu löytyi, mutta sen allekirjoitus ei täsmää. Mitään ei asenneta.",
       "cancel": "Peru pyyntö…",
@@ -11376,6 +11377,7 @@
       "go_back_failed": "Paluu ei onnistunut.",
       "go_back_message": "Päivityspalvelu palauttaa version {version} ja tietokannan sellaisena kuin se oli ennen viimeisintä päivitystä. Kaikki sen päivityksen jälkeen tehdyt muutokset menetetään. Käynnissä olevat puhelut päättyvät.",
       "go_back_title": "Palataanko NeoPBX-versioon {version}?",
+      "incomplete": "Uusi palvelin on käynnissä, mutta päivityksen myöhempi vaihe ei valmistunut (Asterisk tai VM-levykuvan tiedostot); päivityspalvelun loki kertoo, mikä.",
       "install": "Asenna {version}…",
       "install_appliance_message": "Päivityspalvelu tarkistaa julkaisun, tekee varmuuskopion, asentaa julkaisun ja käynnistää palvelimen uudelleen. Käynnissä olevat puhelut päättyvät. Jos uusi versio ei vastaa, vanha palaa tietokantoineen.",
       "install_confirm": "Asenna ja käynnistä uudelleen",

@@ -92536,8 +92536,8 @@
             "format": "date-time"
           },
           "reason": {
-            "enum": ["", "no_space"],
-            "description": "Why it failed when the page can say it: no_space, the disk had no room and nothing changed; empty otherwise."
+            "enum": ["", "no_space", "incomplete", "asterisk_waits"],
+            "description": "What the page says besides the outcome: no_space, the disk had no room and nothing changed; incomplete, the new server runs but a later step failed; asterisk_waits, calls were up and Asterisk keeps the build before; empty otherwise."
           },
           "need_bytes": {
             "type": "integer",

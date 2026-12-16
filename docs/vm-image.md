@@ -135,6 +135,12 @@ manager's copy) and 512 MB to spare. When it is short, the update stops before i
 and the page says how much was free and how much it needed. The manager checks once more before it
 copies the database; when the copy cannot be made, it starts the server it stopped again and ends.
 
+When the new server runs but a later step does not finish (the new Asterisk build does not start
+and the one before is put back, or the appliance's own files of the new version do not go in), the
+page shows the update as installed with a warning that a step did not finish, and the update
+service's log (`journalctl -u neopbx-update`) says which. When calls are up, Asterisk keeps the
+build before and the page says it takes the new one with the next update.
+
 The page shows each step while it runs. The steps are written to a file the root unit keeps, so
 the page picks them up again after the server's own restart. The outcome goes to the event log
 (update installed, rolled back or failed), and to the system notification mails when the topic

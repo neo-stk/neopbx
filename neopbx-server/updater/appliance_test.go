@@ -378,3 +378,46 @@ func TestGoBackIsAskedOnlyAfterAnInstallOnTheImage(t *testing.T) {
 		t.Errorf("native: %v", err)
 	}
 }
+
+// An install whose new server runs but whose later step failed is
+// installed with the reason and its error; one whose Asterisk build waits
+// for calls says so (#841).
+func TestTheApplianceSaysWhatAnInstallLeftUndone(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		err    error
+		notes  string
+		reason string
+	}{
+		{"all of it", nil, "", ""},
+		{"the Asterisk step failed", errors.New("exit status 1"), "", updater.ReasonIncomplete},
+		{"Asterisk waits for calls", nil, "asterisk_waits\n", updater.ReasonAsteriskWaits},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			src := updatertest.New(t)
+			src.Add("1.2.0", "", false, updatertest.Script("1.2.0", "", 0))
+			src.AddAsset("1.2.0", updater.BundleName("1.2.0", "amd64"), makeBundle(t, "1.2.0", src.Key))
+			a := newAppliance(t, src.Source(), "1.0.0", "1.2.0")
+			install := a.Install
+			a.Install = func(ctx context.Context, dir string) error {
+				if err := install(ctx, dir); err != nil {
+					return err
+				}
+				if c.notes != "" {
+					if err := os.WriteFile(updater.NotesPath(a.WorkDir), []byte(c.notes), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+				return c.err
+			}
+			res, err := a.Run(context.Background(), updater.Request{Version: "1.2.0"})
+			if res.Outcome != updater.OutcomeInstalled || res.Reason != c.reason || (err != nil) != (c.err != nil) {
+				t.Fatalf("result %+v, %v; want installed with reason %q", res, err, c.reason)
+			}
+			last := updater.LastResult(a.DataDir)
+			if last == nil || last.Reason != c.reason || (c.err != nil && last.Error == "") {
+				t.Errorf("result.json %+v", last)
+			}
+		})
+	}
+}
