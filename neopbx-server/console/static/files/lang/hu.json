@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "Egy bemondás neve érvénytelen, vagy több mint 15 várakozási bemondás van.",
     "queue_strategy_invalid": "Válassz stratégiát, eszkalációt és számlálónullázást a listákból.",
     "queue_supervisor_invalid": "Minden felügyelő mellék kell legyen, többcéges módban a sor részlegéből.",
+    "queue_supervisor_mails_invalid": "Minden e-mailt legfeljebb egyszer válassz a listából.",
     "queue_timing_invalid": "A várólista egyik ideje vagy korlátja kívül esik a megengedett tartományon.",
     "reason_required": "Adj meg legfeljebb 200 karakteres indoklást.",
     "recording_action_invalid": "Add meg: start, pause, resume vagy stop.",
@@ -8451,6 +8452,13 @@
     "log_out_all": "Kijelentkezés mindenhonnan",
     "logged_in": "Bejelentkezve",
     "logged_in_to": "Bejelentkezve ide: {name}",
+    "mails_abandoned": "Egy hívó várakozás közben leteszi",
+    "mails_agent_logged_out": "Egy ügynököt kihagyott hívások miatt kijelentkeztetnek",
+    "mails_callback_booked": "Visszahívást foglalnak",
+    "mails_callback_failed": "Egy visszahívás sikertelen",
+    "mails_hint": "A várakozó hívók 15 percenként egy e-mailben mennek ki. E-mail-cím nélküli felügyelők nem kapnak semmit.",
+    "mails_sla_breached": "Egy hívó tovább vár, mint az SLA",
+    "mails_title": "E-mail a felügyelőknek, ha",
     "max_callers": "Legtöbb várakozó hívó",
     "max_wait_seconds": "Leghosszabb várakozás (másodperc)",
     "mine_empty": "A mellékállomásod egyik várólistának sem ügynöke.",
@@ -9512,6 +9520,29 @@
         "ignore": "Ha nem te voltál, hagyd figyelmen kívül ezt a levelet. A jelszavad nem változik.",
         "lead": "Valaki kérte a(z) {username} jelszavának visszaállítását. Ha te voltál, válassz új jelszót ezzel a linkkel.",
         "subject": "Jelszó visszaállítása"
+      },
+      "queue_agent_logout": {
+        "action": "Élő nézet megnyitása",
+        "lead": "{agent} túl sok hívást hagyott ki egymás után a(z) {queue} sorból, ezért {time}-kor kijelentkeztettük. A sor korlátja {count}.",
+        "subject": "{agent} kijelentkeztetve innen: {queue}"
+      },
+      "queue_callback_booked": {
+        "action": "Élő nézet megnyitása",
+        "lead": "{caller} visszahívást kért ahelyett, hogy a(z) {queue} sorban várna ({time}). A sor visszahívja, amikor rá kerül a sor.",
+        "subject": "Visszahívás foglalva: {queue}"
+      },
+      "queue_callback_failed": {
+        "action": "Élő nézet megnyitása",
+        "lead": "A(z) {queue} egyik ügynöke átvette a visszahívást, de {caller} nem vette fel ({time}). Hívd vissza te.",
+        "subject": "A visszahívás sikertelen: {caller}"
+      },
+      "queue_digest": {
+        "abandoned": "Várakozás közben letették:",
+        "action": "Élő nézet megnyitása",
+        "line": "{caller}, várt {wait}, {time}",
+        "sla": "Több mint {seconds} másodpercet vártak:",
+        "subject": "Átnézendő hívók: {queue}",
+        "withheld": "Rejtett szám"
       },
       "recording_storage": {
         "action": "Rögzítési beállítások megnyitása",

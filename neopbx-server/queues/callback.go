@@ -67,6 +67,7 @@ func (m *Manager) callbackEnded(cl *caller, ext string, rec engine.CallRecord) {
 		m.remove(cl, "callback_answered")
 	default:
 		q.stats.CallbacksFailed++
+		m.callerNotice(NoticeCallbackFailed, cl, m.eng.Now())
 		m.remove(cl, "callback_failed")
 	}
 	m.talkEnded(q.cfg.ID, ext, rec.TalkDuration())

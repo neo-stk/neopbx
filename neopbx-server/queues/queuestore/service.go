@@ -3,6 +3,7 @@ package queuestore
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -37,6 +38,8 @@ type Service struct {
 
 	wake    chan struct{}
 	changes chan queues.AgentChange
+	notices chan queues.Notice
+	mailer  atomic.Pointer[MailSender]
 	// loads counts the readings, for tests.
 	loads atomic.Int64
 }
@@ -48,12 +51,14 @@ func NewService(db *store.DB, bus *events.Bus, location *time.Location, announce
 		Store: New(db), db: db, bus: bus,
 		wake:    make(chan struct{}, 1),
 		changes: make(chan queues.AgentChange, 1024),
+		notices: make(chan queues.Notice, 1024),
 	}
 	s.Manager = queues.New(queues.Options{
 		Announcer: announcer,
 		Location:  location,
 		Publish:   s.publish,
 		Persist:   s.persist,
+		Notify:    s.notify,
 	})
 	s.Store.OnChange(s.Reload)
 	return s
@@ -87,12 +92,18 @@ func (s *Service) Run(ctx context.Context) {
 	hours := time.NewTicker(hoursEvery)
 	defer hours.Stop()
 	s.followHours(ctx)
+	digest := time.NewTicker(DigestEvery)
+	defer digest.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-hours.C:
 			s.followHours(ctx)
+		case n := <-s.notices:
+			s.mailNotice(ctx, n)
+		case <-digest.C:
+			s.sendDigests(ctx)
 		case <-s.wake:
 			s.load(ctx)
 		case c := <-s.changes:
@@ -230,6 +241,114 @@ func (s *Service) followHours(ctx context.Context) {
 	}
 	if changed {
 		s.Reload()
+	}
+}
+
+// SetMailer sets what writes the mails to queue supervisors (#307); nil
+// sends none.
+func (s *Service) SetMailer(m *MailSender) { s.mailer.Store(m) }
+
+// notify queues a notice of the engine for Run. It never blocks.
+func (s *Service) notify(n queues.Notice) {
+	select {
+	case s.notices <- n:
+	default:
+		logging.Logf("queues", "WARN: dropped a supervisor notice of queue %s: too many at once", n.QueueID)
+	}
+}
+
+// mailNotice mails a notice to the queue's supervisors if the queue mails
+// them about it: at once, or into the next digest for a caller who waited
+// past the SLA or hung up.
+func (s *Service) mailNotice(ctx context.Context, n queues.Notice) {
+	ms := s.mailer.Load()
+	id, err := strconv.ParseInt(n.QueueID, 10, 64)
+	if ms == nil || err != nil {
+		return
+	}
+	err = s.db.InTx(ctx, func(tx *store.Tx) error {
+		x, err := Get(ctx, tx, id)
+		if err != nil || !slices.Contains(x.SupervisorMails, string(n.Kind)) {
+			return nil
+		}
+		switch n.Kind {
+		case queues.NoticeSLABreached, queues.NoticeAbandoned:
+			_, err := tx.Exec(ctx, `INSERT INTO queue_mail_batch (queue_id, kind, caller, caller_name, wait_seconds, at)
+				VALUES (?, ?, ?, ?, ?, ?)`, id, string(n.Kind), n.Caller, n.CallerName, int(n.Wait/time.Second), store.TimeValue(n.At))
+			return err
+		}
+		m := mailOne{notice: &n}
+		if n.ExtensionID != "" {
+			var number, name string
+			if err := tx.QueryRow(ctx, `SELECT number, name FROM extensions WHERE id = ?`, n.ExtensionID).Scan(&number, &name); err == nil {
+				m.agent = strings.TrimSpace(name + " (" + number + ")")
+			}
+		}
+		_, err = ms.send(ctx, tx, x, m)
+		return err
+	})
+	if err != nil {
+		logging.Logf("queues", "WARN: could not mail the supervisors of queue %d: %v", id, err)
+		return
+	}
+	ms.Mail.Wake()
+}
+
+// sendDigests mails each queue's collected callers to its supervisors in
+// one mail, and forgets them.
+func (s *Service) sendDigests(ctx context.Context) {
+	ms := s.mailer.Load()
+	rows, err := s.db.Query(ctx, `SELECT id, queue_id, kind, caller, caller_name, wait_seconds, at FROM queue_mail_batch ORDER BY queue_id, at, id`)
+	if err != nil {
+		logging.Logf("queues", "WARN: could not read the queue mail digests: %v", err)
+		return
+	}
+	byQueue := map[int64][]digestLine{}
+	var order []int64
+	var last int64
+	for rows.Next() {
+		var id, queue int64
+		var kind string
+		var wait int
+		var at httpx.Time
+		var l digestLine
+		if err := rows.Scan(&id, &queue, &kind, &l.caller, &l.name, &wait, &at); err != nil {
+			rows.Close()
+			return
+		}
+		l.kind, l.wait, l.at = queues.NoticeKind(kind), time.Duration(wait)*time.Second, at.Time
+		if _, ok := byQueue[queue]; !ok {
+			order = append(order, queue)
+		}
+		byQueue[queue] = append(byQueue[queue], l)
+		last = max(last, id)
+	}
+	rows.Close()
+	if len(order) == 0 {
+		return
+	}
+	sent := false
+	err = s.db.InTx(ctx, func(tx *store.Tx) error {
+		for _, queue := range order {
+			x, err := Get(ctx, tx, queue)
+			if err != nil {
+				continue
+			}
+			ok, err := ms.send(ctx, tx, x, mailOne{lines: byQueue[queue]})
+			if err != nil {
+				return err
+			}
+			sent = sent || ok
+		}
+		_, err := tx.Exec(ctx, `DELETE FROM queue_mail_batch WHERE id <= ?`, last)
+		return err
+	})
+	if err != nil {
+		logging.Logf("queues", "WARN: could not mail the queue digests: %v", err)
+		return
+	}
+	if sent {
+		ms.Mail.Wake()
 	}
 }
 

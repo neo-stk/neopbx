@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "提示音名稱無效，或等候提示音超過 15 個。",
     "queue_strategy_invalid": "請從清單中選擇策略、升級方式與計數器重設。",
     "queue_supervisor_invalid": "每位主管都必須是分機，多公司模式下須為佇列所屬部門的分機。",
+    "queue_supervisor_mails_invalid": "請從清單中選擇每種郵件，最多一次。",
     "queue_timing_invalid": "佇列的某個時間或限制超出範圍。",
     "reason_required": "請輸入原因，最多 200 個字元。",
     "recording_action_invalid": "請指定 start、pause、resume 或 stop。",
@@ -8451,6 +8452,13 @@
     "log_out_all": "全部登出",
     "logged_in": "已登入",
     "logged_in_to": "已登入 {name}",
+    "mails_abandoned": "等候時掛斷的來電者",
+    "mails_agent_logged_out": "因漏接來電被登出的專員",
+    "mails_callback_booked": "已預約的回撥",
+    "mails_callback_failed": "失敗的回撥",
+    "mails_hint": "等候的來電者每 15 分鐘彙整在一封郵件中寄出。沒有電子郵件地址的主管收不到。",
+    "mails_sla_breached": "等候超過 SLA 的來電者",
+    "mails_title": "寄送郵件給主管的事件",
     "max_callers": "最多等候來電者數",
     "max_wait_seconds": "最長等候時間（秒）",
     "mine_empty": "你的分機不是任何佇列的客服人員。",
@@ -9512,6 +9520,29 @@
         "ignore": "如果不是您本人，請忽略此郵件。您的密碼維持不變。",
         "lead": "有人要求重設 {username} 的密碼。如果是您本人，請用此連結設定新密碼。",
         "subject": "重設密碼"
+      },
+      "queue_agent_logout": {
+        "action": "開啟即時看板",
+        "lead": "{agent} 連續錯過 {queue} 太多來電，已於 {time} 被登出。佇列的上限是 {count}。",
+        "subject": "{agent} 已從 {queue} 登出"
+      },
+      "queue_callback_booked": {
+        "action": "開啟即時看板",
+        "lead": "{caller} 要求回撥，而不是在 {queue} 中等候（{time}）。輪到時佇列會回撥。",
+        "subject": "{queue} 中已預約回撥"
+      },
+      "queue_callback_failed": {
+        "action": "開啟即時看板",
+        "lead": "{queue} 的專員接聽了回撥，但 {caller} 未接聽（{time}）。請親自回撥。",
+        "subject": "回撥 {caller} 失敗"
+      },
+      "queue_digest": {
+        "abandoned": "等候時掛斷：",
+        "action": "開啟即時看板",
+        "line": "{caller}，等候 {wait}，{time}",
+        "sla": "等候超過 {seconds} 秒：",
+        "subject": "{queue} 中需要查看的來電者",
+        "withheld": "隱藏號碼"
       },
       "recording_storage": {
         "action": "開啟錄音設定",

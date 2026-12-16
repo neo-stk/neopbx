@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "Tên lời nhắn không hợp lệ hoặc có hơn 15 lời nhắn chờ.",
     "queue_strategy_invalid": "Hãy chọn chiến lược, cách leo thang và lịch đặt lại bộ đếm từ danh sách.",
     "queue_supervisor_invalid": "Mỗi người giám sát phải là một máy nhánh, ở chế độ nhiều công ty thì thuộc phòng ban của hàng đợi.",
+    "queue_supervisor_mails_invalid": "Chọn mỗi email nhiều nhất một lần, từ danh sách.",
     "queue_timing_invalid": "Một thời gian hoặc giới hạn của hàng đợi nằm ngoài phạm vi.",
     "reason_required": "Nhập lý do dài tối đa 200 ký tự.",
     "recording_action_invalid": "Hãy chọn start, pause, resume hoặc stop.",
@@ -8451,6 +8452,13 @@
     "log_out_all": "Đăng xuất tất cả",
     "logged_in": "Đã đăng nhập",
     "logged_in_to": "Đã đăng nhập vào {name}",
+    "mails_abandoned": "Một người gọi gác máy khi đang chờ",
+    "mails_agent_logged_out": "Một nhân viên bị đăng xuất sau các cuộc gọi nhỡ",
+    "mails_callback_booked": "Một cuộc gọi lại được đặt",
+    "mails_callback_failed": "Một cuộc gọi lại không thành công",
+    "mails_hint": "Người gọi đang chờ được gửi mỗi 15 phút trong một email. Giám sát viên không có địa chỉ email sẽ không nhận được.",
+    "mails_sla_breached": "Một người gọi chờ lâu hơn SLA",
+    "mails_title": "Gửi email cho giám sát viên khi có",
     "max_callers": "Số người gọi chờ tối đa",
     "max_wait_seconds": "Thời gian chờ tối đa (giây)",
     "mine_empty": "Máy nhánh của bạn không là nhân viên của hàng đợi nào.",
@@ -9512,6 +9520,29 @@
         "ignore": "Nếu không phải bạn, hãy bỏ qua thư này. Mật khẩu của bạn vẫn giữ nguyên.",
         "lead": "Có người yêu cầu đặt lại mật khẩu của {username}. Nếu đó là bạn, hãy chọn mật khẩu mới bằng liên kết này.",
         "subject": "Đặt lại mật khẩu"
+      },
+      "queue_agent_logout": {
+        "action": "Mở bảng trực tiếp",
+        "lead": "{agent} đã bỏ lỡ quá nhiều cuộc gọi liên tiếp của {queue} và bị đăng xuất lúc {time}. Giới hạn của hàng đợi là {count}.",
+        "subject": "{agent} đã bị đăng xuất khỏi {queue}"
+      },
+      "queue_callback_booked": {
+        "action": "Mở bảng trực tiếp",
+        "lead": "{caller} yêu cầu được gọi lại thay vì chờ trong {queue} ({time}). Hàng đợi sẽ gọi lại khi đến lượt.",
+        "subject": "Đã đặt gọi lại trong {queue}"
+      },
+      "queue_callback_failed": {
+        "action": "Mở bảng trực tiếp",
+        "lead": "Một nhân viên của {queue} đã nhận cuộc gọi lại, nhưng {caller} không trả lời ({time}). Hãy tự gọi lại.",
+        "subject": "Gọi lại cho {caller} không thành công"
+      },
+      "queue_digest": {
+        "abandoned": "Đã gác máy khi đang chờ:",
+        "action": "Mở bảng trực tiếp",
+        "line": "{caller}, chờ {wait}, {time}",
+        "sla": "Đã chờ lâu hơn {seconds} giây:",
+        "subject": "Người gọi cần xem trong {queue}",
+        "withheld": "Số bị ẩn"
       },
       "recording_storage": {
         "action": "Mở cài đặt ghi âm",

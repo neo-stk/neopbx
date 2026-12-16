@@ -165,6 +165,10 @@
         "sla_seconds": 30,
         "stats_reset": "daily",
         "strategy": "round_robin",
+        "supervisor_mails": [
+         "callback_failed",
+         "agent_logged_out"
+        ],
         "timeout_destination": {
          "id": "{q820}",
          "kind": "extension"
@@ -269,6 +273,10 @@
         "sla_seconds": 20,
         "stats_reset": "weekly",
         "strategy": "skills_ring_all",
+        "supervisor_mails": [
+         "callback_failed",
+         "agent_logged_out"
+        ],
         "timeout_destination": null,
         "updated_at": "<time>",
         "wrap_up_seconds": 0
@@ -417,6 +425,10 @@
         "sla_seconds": 30,
         "stats_reset": "daily",
         "strategy": "round_robin",
+        "supervisor_mails": [
+         "callback_failed",
+         "agent_logged_out"
+        ],
         "timeout_destination": {
          "id": "{q820}",
          "kind": "extension"
@@ -484,6 +496,10 @@
         "sla_seconds": 20,
         "stats_reset": "weekly",
         "strategy": "skills_ring_all",
+        "supervisor_mails": [
+         "callback_failed",
+         "agent_logged_out"
+        ],
         "timeout_destination": null,
         "updated_at": "<time>",
         "wrap_up_seconds": 0

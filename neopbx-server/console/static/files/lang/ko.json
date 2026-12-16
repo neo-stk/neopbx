@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "안내 이름이 올바르지 않거나 대기 안내가 15개를 넘습니다.",
     "queue_strategy_invalid": "목록에서 전략, 단계 상향 방식, 카운터 초기화를 고르세요.",
     "queue_supervisor_invalid": "모든 감독자는 내선이어야 하며, 다중 회사 모드에서는 대기열 부서의 내선이어야 합니다.",
+    "queue_supervisor_mails_invalid": "각 메일은 목록에서 한 번만 고르세요.",
     "queue_timing_invalid": "대기열의 시간이나 한도가 허용 범위를 벗어났습니다.",
     "reason_required": "이유를 200자 이내로 입력하세요.",
     "recording_action_invalid": "start, pause, resume, stop 중 하나를 지정하세요.",
@@ -8451,6 +8452,13 @@
     "log_out_all": "모두 로그아웃",
     "logged_in": "로그인됨",
     "logged_in_to": "{name}에 로그인됨",
+    "mails_abandoned": "발신자가 기다리다 끊을 때",
+    "mails_agent_logged_out": "상담원이 부재중 전화 후 로그아웃될 때",
+    "mails_callback_booked": "콜백이 예약될 때",
+    "mails_callback_failed": "콜백이 실패할 때",
+    "mails_hint": "기다린 발신자는 15분마다 메일 한 통으로 보냅니다. 이메일 주소가 없는 슈퍼바이저는 받지 않습니다.",
+    "mails_sla_breached": "발신자가 SLA보다 오래 기다릴 때",
+    "mails_title": "슈퍼바이저에게 메일 보내기",
     "max_callers": "최대 대기 발신자 수",
     "max_wait_seconds": "최대 대기 시간 (초)",
     "mine_empty": "내 내선은 어떤 대기열의 상담원도 아닙니다.",
@@ -9512,6 +9520,29 @@
         "ignore": "본인이 아니라면 이 메일을 무시하세요. 비밀번호는 그대로입니다.",
         "lead": "누군가 {username}의 비밀번호 재설정을 요청했습니다. 본인이라면 이 링크로 새 비밀번호를 정하세요.",
         "subject": "비밀번호 재설정"
+      },
+      "queue_agent_logout": {
+        "action": "실시간 보드 열기",
+        "lead": "{agent}님이 {queue}의 전화를 연속으로 너무 많이 놓쳐 {time}에 로그아웃되었습니다. 대기열의 한도는 {count}입니다.",
+        "subject": "{agent}님이 {queue}에서 로그아웃됨"
+      },
+      "queue_callback_booked": {
+        "action": "실시간 보드 열기",
+        "lead": "{caller}님이 {queue}에서 기다리는 대신 콜백을 요청했습니다({time}). 차례가 되면 대기열이 다시 전화합니다.",
+        "subject": "{queue}에서 콜백이 예약됨"
+      },
+      "queue_callback_failed": {
+        "action": "실시간 보드 열기",
+        "lead": "{queue}의 상담원이 콜백을 받았지만 {caller}님이 받지 않았습니다({time}). 직접 다시 전화하세요.",
+        "subject": "{caller}님에게 콜백 실패"
+      },
+      "queue_digest": {
+        "abandoned": "기다리다 끊은 발신자:",
+        "action": "실시간 보드 열기",
+        "line": "{caller}, 대기 {wait}, {time}",
+        "sla": "{seconds}초 넘게 기다린 발신자:",
+        "subject": "{queue}에서 확인할 발신자",
+        "withheld": "발신자 번호 표시 제한"
       },
       "recording_storage": {
         "action": "녹음 설정 열기",

@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "Un nom d'annonce n'est pas valide, ou il y a plus de 15 annonces d'attente.",
     "queue_strategy_invalid": "Choisissez une stratégie, une escalade et une remise à zéro des compteurs dans les listes.",
     "queue_supervisor_invalid": "Chaque superviseur doit être un poste, en mode multi-entreprise un poste du service de la file.",
+    "queue_supervisor_mails_invalid": "Choisissez chaque e-mail au plus une fois, dans la liste.",
     "queue_timing_invalid": "Une durée ou une limite de la file est hors de sa plage.",
     "reason_required": "Indiquez un motif de 200 caractères maximum.",
     "recording_action_invalid": "Indiquez start, pause, resume ou stop.",
@@ -8451,6 +8452,13 @@
     "log_out_all": "Tout déconnecter",
     "logged_in": "Connecté",
     "logged_in_to": "Connecté à {name}",
+    "mails_abandoned": "Un appelant qui raccroche pendant l'attente",
+    "mails_agent_logged_out": "Un agent déconnecté après des appels manqués",
+    "mails_callback_booked": "Un rappel réservé",
+    "mails_callback_failed": "Un rappel échoué",
+    "mails_hint": "Les appelants en attente partent toutes les 15 minutes dans un seul e-mail. Les superviseurs sans adresse e-mail n'en reçoivent pas.",
+    "mails_sla_breached": "Un appelant qui attend plus longtemps que le SLA",
+    "mails_title": "Envoyer un e-mail aux superviseurs pour",
     "max_callers": "Appelants en attente au maximum",
     "max_wait_seconds": "Attente maximale (secondes)",
     "mine_empty": "Votre poste n'est agent d'aucune file.",
@@ -9512,6 +9520,29 @@
         "ignore": "Si ce n'était pas vous, ignorez ce message. Votre mot de passe reste inchangé.",
         "lead": "Quelqu'un a demandé à réinitialiser le mot de passe de {username}. Si c'était vous, choisissez un nouveau mot de passe avec ce lien.",
         "subject": "Réinitialisez votre mot de passe"
+      },
+      "queue_agent_logout": {
+        "action": "Ouvrir le tableau en direct",
+        "lead": "{agent} a manqué trop d'appels de {queue} d'affilée et a été déconnecté à {time}. La limite de la file est {count}.",
+        "subject": "{agent} a été déconnecté de {queue}"
+      },
+      "queue_callback_booked": {
+        "action": "Ouvrir le tableau en direct",
+        "lead": "{caller} a demandé à être rappelé au lieu d'attendre dans {queue} ({time}). La file le rappelle quand c'est son tour.",
+        "subject": "Rappel réservé dans {queue}"
+      },
+      "queue_callback_failed": {
+        "action": "Ouvrir le tableau en direct",
+        "lead": "Un agent de {queue} a pris le rappel, mais {caller} n'a pas répondu ({time}). Rappelez-le vous-même.",
+        "subject": "Échec du rappel de {caller}"
+      },
+      "queue_digest": {
+        "abandoned": "Ont raccroché pendant l'attente :",
+        "action": "Ouvrir le tableau en direct",
+        "line": "{caller}, attente {wait}, {time}",
+        "sla": "Attente de plus de {seconds} secondes :",
+        "subject": "Appelants à examiner dans {queue}",
+        "withheld": "Numéro masqué"
       },
       "recording_storage": {
         "action": "Ouvrir les réglages d'enregistrement",

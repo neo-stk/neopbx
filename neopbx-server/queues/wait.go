@@ -300,6 +300,7 @@ func (a *waitApp) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 			if !a.booked && a.leaving == nil {
 				cl.q.stats.Abandoned++
 				a.why = "abandoned"
+				m.callerNotice(NoticeAbandoned, cl, c.Now())
 			}
 			c.End(engine.OutcomeCancelled, engine.EndedByCaller, asterisk.CauseNormal)
 			return
@@ -397,6 +398,7 @@ func (a *waitApp) book(c *engine.Call) {
 	clear(cl.tried)
 	cl.call = nil
 	cl.callback = &callbackState{number: cl.number, booked: c.Now()}
+	m.callerNotice(NoticeCallbackBooked, cl, c.Now())
 	c.CloseSegment("callback")
 	for _, t := range []string{timerMaxWait, timerSLA, timerPosition, timerComfort, timerCallback} {
 		c.Cancel(t)
@@ -457,6 +459,7 @@ func (a *waitApp) Timer(c *engine.Call, name string) {
 		cl.slaBreached = true
 		c.SnapshotChanged()
 		q.stats.SLABreached++
+		m.callerNotice(NoticeSLABreached, cl, c.Now())
 		m.publish(q)
 	case timerPosition:
 		a.announcePosition(c)

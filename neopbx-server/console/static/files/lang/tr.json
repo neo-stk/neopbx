@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "Bir anons adı geçersiz ya da 15'ten fazla bekleme anonsu var.",
     "queue_strategy_invalid": "Listelerden bir strateji, bir yükseltme ve bir sayaç sıfırlama seçin.",
     "queue_supervisor_invalid": "Her süpervizör bir dahili olmalı, çok şirketli modda kuyruğun departmanından.",
+    "queue_supervisor_mails_invalid": "Her e-postayı listeden en fazla bir kez seç.",
     "queue_timing_invalid": "Kuyruğun bir süresi veya sınırı aralığının dışında.",
     "reason_required": "En fazla 200 karakterlik bir gerekçe gir.",
     "recording_action_invalid": "start, pause, resume veya stop belirt.",
@@ -8451,6 +8452,13 @@
     "log_out_all": "Hepsinden çık",
     "logged_in": "Oturum açık",
     "logged_in_to": "{name} oturumu açık",
+    "mails_abandoned": "Beklerken kapatan bir arayanda",
+    "mails_agent_logged_out": "Kaçırılan çağrılardan sonra oturumu kapatılan bir temsilcide",
+    "mails_callback_booked": "Ayrılan bir geri aramada",
+    "mails_callback_failed": "Başarısız bir geri aramada",
+    "mails_hint": "Bekleyen arayanlar 15 dakikada bir tek e-postayla gider. E-posta adresi olmayan süpervizörler hiçbir şey almaz.",
+    "mails_sla_breached": "SLA'dan uzun bekleyen bir arayanda",
+    "mails_title": "Süpervizörlere e-posta gönder",
     "max_callers": "En fazla bekleyen arayan",
     "max_wait_seconds": "En uzun bekleme (saniye)",
     "mine_empty": "Dahiliniz hiçbir kuyrukta temsilci değil.",
@@ -9512,6 +9520,29 @@
         "ignore": "Bu siz değilseniz bu e-postayı yok sayın. Parolanız olduğu gibi kalır.",
         "lead": "Birisi {username} hesabının parolasını sıfırlamak istedi. Bu sizseniz bu bağlantıyla yeni bir parola seçin.",
         "subject": "Parolanızı sıfırlayın"
+      },
+      "queue_agent_logout": {
+        "action": "Canlı panoyu aç",
+        "lead": "{agent}, {queue} çağrılarından çok fazlasını üst üste kaçırdı ve {time} saatinde oturumu kapatıldı. Kuyruğun sınırı {count}.",
+        "subject": "{agent}, {queue} oturumundan çıkarıldı"
+      },
+      "queue_callback_booked": {
+        "action": "Canlı panoyu aç",
+        "lead": "{caller}, {queue} içinde beklemek yerine geri aranmak istedi ({time}). Kuyruk sırası geldiğinde geri arar.",
+        "subject": "{queue} içinde geri arama ayrıldı"
+      },
+      "queue_callback_failed": {
+        "action": "Canlı panoyu aç",
+        "lead": "{queue} temsilcisi geri aramayı aldı ama {caller} yanıt vermedi ({time}). Kendin geri ara.",
+        "subject": "{caller} geri araması başarısız oldu"
+      },
+      "queue_digest": {
+        "abandoned": "Beklerken kapatanlar:",
+        "action": "Canlı panoyu aç",
+        "line": "{caller}, {wait} bekledi, {time}",
+        "sla": "{seconds} saniyeden uzun bekleyenler:",
+        "subject": "{queue} içinde bakılacak arayanlar",
+        "withheld": "Gizli numara"
       },
       "recording_storage": {
         "action": "Kayıt ayarlarını aç",

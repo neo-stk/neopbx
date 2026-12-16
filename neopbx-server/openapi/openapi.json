@@ -31510,6 +31510,14 @@
                     "type": "string",
                     "description": "The office hours the queue follows: while they are not open its agents are logged out and nobody can log in; when they open again the agents it logged out are logged back in. \"\" for none, the default."
                   },
+                  "supervisor_mails": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["callback_booked", "callback_failed", "sla_breached", "abandoned", "agent_logged_out"]
+                    },
+                    "description": "The events the queue mails its supervisors about, each at most once. A booked or failed callback and an agent logged out after missed calls go out at once; callers who waited past the SLA or hung up go out every 15 minutes in one mail. [\"callback_failed\", \"agent_logged_out\"] by default."
+                  },
                   "callback_prefix": {
                     "type": "string",
                     "description": "Up to four digits dialled before a callback number that is not in E.164."
@@ -31878,6 +31886,14 @@
                   "schedule_id": {
                     "type": "string",
                     "description": "The office hours the queue follows: while they are not open its agents are logged out and nobody can log in; when they open again the agents it logged out are logged back in. \"\" for none, the default."
+                  },
+                  "supervisor_mails": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["callback_booked", "callback_failed", "sla_breached", "abandoned", "agent_logged_out"]
+                    },
+                    "description": "The events the queue mails its supervisors about, each at most once. A booked or failed callback and an agent logged out after missed calls go out at once; callers who waited past the SLA or hung up go out every 15 minutes in one mail. [\"callback_failed\", \"agent_logged_out\"] by default."
                   },
                   "callback_prefix": {
                     "type": "string",
@@ -77252,7 +77268,8 @@
           "stats_reset",
           "agents",
           "created_at",
-          "updated_at"
+          "updated_at",
+          "supervisor_mails"
         ],
         "additionalProperties": false,
         "properties": {
@@ -77401,6 +77418,14 @@
           "schedule_id": {
             "type": "string",
             "description": "The office hours the queue follows: while they are not open its agents are logged out and nobody can log in; when they open again the agents it logged out are logged back in. \"\" for none, the default."
+          },
+          "supervisor_mails": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["callback_booked", "callback_failed", "sla_breached", "abandoned", "agent_logged_out"]
+            },
+            "description": "The events the queue mails its supervisors about, each at most once. A booked or failed callback and an agent logged out after missed calls go out at once; callers who waited past the SLA or hung up go out every 15 minutes in one mail. [\"callback_failed\", \"agent_logged_out\"] by default."
           },
           "callback_prefix": {
             "type": "string",
@@ -77618,7 +77643,8 @@
           "agents",
           "created_at",
           "updated_at",
-          "live"
+          "live",
+          "supervisor_mails"
         ],
         "additionalProperties": false,
         "properties": {
@@ -77767,6 +77793,14 @@
           "schedule_id": {
             "type": "string",
             "description": "The office hours the queue follows: while they are not open its agents are logged out and nobody can log in; when they open again the agents it logged out are logged back in. \"\" for none, the default."
+          },
+          "supervisor_mails": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["callback_booked", "callback_failed", "sla_breached", "abandoned", "agent_logged_out"]
+            },
+            "description": "The events the queue mails its supervisors about, each at most once. A booked or failed callback and an agent logged out after missed calls go out at once; callers who waited past the SLA or hung up go out every 15 minutes in one mail. [\"callback_failed\", \"agent_logged_out\"] by default."
           },
           "callback_prefix": {
             "type": "string",

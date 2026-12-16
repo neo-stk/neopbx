@@ -172,12 +172,31 @@ export interface QueueForm {
 	leave_prompts: boolean;
 	followup_days: number;
 	schedule_id: string;
+	supervisor_mails: string[];
 	priority_callers: string;
 	timeout_destination: string;
 	full_destination: string;
 	no_agents_destination: string;
 	agents: AgentRow[];
 }
+
+/** The events a queue may mail its supervisors about, in the sheet's order */
+export const SUPERVISOR_MAILS = [
+	'callback_booked',
+	'callback_failed',
+	'sla_breached',
+	'abandoned',
+	'agent_logged_out'
+] as const;
+
+/** The label of each supervisor mail */
+export const SUPERVISOR_MAIL_KEY: Record<(typeof SUPERVISOR_MAILS)[number], string> = {
+	callback_booked: 'queues.mails_callback_booked',
+	callback_failed: 'queues.mails_callback_failed',
+	sla_breached: 'queues.mails_sla_breached',
+	abandoned: 'queues.mails_abandoned',
+	agent_logged_out: 'queues.mails_agent_logged_out'
+};
 
 /** The form of a queue, or of a new one with the server's defaults */
 export function formFrom(q: Queue | null): QueueForm {
@@ -212,6 +231,7 @@ export function formFrom(q: Queue | null): QueueForm {
 		leave_prompts: q?.leave_prompts ?? true,
 		followup_days: q?.followup_days ?? 7,
 		schedule_id: q?.schedule_id ?? '',
+		supervisor_mails: [...(q?.supervisor_mails ?? ['callback_failed', 'agent_logged_out'])],
 		priority_callers: (q?.priority_callers ?? []).join(', '),
 		timeout_destination: destValue(q?.timeout_destination ?? null),
 		full_destination: destValue(q?.full_destination ?? null),
@@ -277,6 +297,7 @@ export function bodyFrom(f: QueueForm): QueueBody {
 		leave_prompts: f.leave_prompts,
 		followup_days: f.followup_days,
 		schedule_id: f.schedule_id,
+		supervisor_mails: SUPERVISOR_MAILS.filter((k) => f.supervisor_mails.includes(k)),
 		priority_callers: splitList(f.priority_callers),
 		timeout_destination: destFrom(f.timeout_destination),
 		full_destination: destFrom(f.full_destination),
