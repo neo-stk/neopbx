@@ -386,7 +386,7 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	f := recording.Filter{Scope: cond, ScopeArgs: args, ExtensionID: q.Get("extension_id"), Direction: q.Get("direction"),
 		State: q.Get("state"), Number: q.Get("number"), CallID: q.Get("call_id"), Limit: limit, Offset: offset}
 	if x, ok := h.ownExtension(r); ok {
-		f.OwnExtension = routeutil.IDText(x.ID)
+		f.OwnExtension, f.OwnSince = routeutil.IDText(x.ID), x.AccountSince
 	}
 	for _, t := range []struct {
 		name string
@@ -428,7 +428,9 @@ func (h *handlers) visible(r *http.Request, id string) (recording.Row, error) {
 	if row.DepartmentID == "" && authn.Grants(r).Scope("recording.view").All {
 		return row, nil
 	}
-	if x, ok := h.ownExtension(r); ok {
+	if x, ok := h.ownExtension(r); ok && (x.AccountSince == nil || !row.StartedAt.Time.Before(*x.AccountSince)) {
+		// A recording of the extension from before the person got it is
+		// the previous person's
 		own := routeutil.IDText(x.ID)
 		for _, e := range row.ExtensionIDs {
 			if e == own {

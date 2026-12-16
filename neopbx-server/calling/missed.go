@@ -42,6 +42,12 @@ func readMissedSeen(ctx context.Context, q store.Querier, accountID int64) (*htt
 const missedCallWhere = `((c.answered_at IS NULL AND c.ended_at IS NOT NULL
 	AND c.outcome NOT IN ('', 'feature', 'nothing_to_pick_up', 'pickup_refused', 'self_call')) OR ` + MissedAsFaxCond + `)`
 
+// sinceHeld keeps the calls the extension's person had while they held it:
+// none started before they got it (Extension.AccountSince). Its argument is
+// the extension's id.
+const sinceHeld = ` AND NOT EXISTS (SELECT 1 FROM extensions sx WHERE sx.id = ? AND sx.account_since IS NOT NULL
+	AND sx.account_since > c.started_at)`
+
 // CountUnseenMissedCalls counts ended unanswered calls directed to extID
 // (not originated by extID) after the account's missed_calls_seen watermark.
 // When extID is empty, Unseen is 0.
@@ -59,15 +65,15 @@ func CountUnseenMissedCalls(ctx context.Context, q store.Querier, accountID int6
 		err = q.QueryRow(ctx, `
 			SELECT COUNT(*) FROM calls c
 			WHERE c.to_extension_id = ? AND c.from_extension_id <> ?
-			  AND `+missedCallWhere,
-			extID, extID).Scan(&n)
+			  AND `+missedCallWhere+sinceHeld,
+			extID, extID, extInt(extID)).Scan(&n)
 	} else {
 		err = q.QueryRow(ctx, `
 			SELECT COUNT(*) FROM calls c
 			WHERE c.to_extension_id = ? AND c.from_extension_id <> ?
-			  AND `+missedCallWhere+`
+			  AND `+missedCallWhere+sinceHeld+`
 			  AND c.ended_at > ?`,
-			extID, extID, store.TimeValue(seen.Time)).Scan(&n)
+			extID, extID, extInt(extID), store.TimeValue(seen.Time)).Scan(&n)
 	}
 	if err != nil {
 		return MissedCallsSummary{}, fmt.Errorf("count unseen missed calls: %w", err)
@@ -86,8 +92,8 @@ func LatestMissedCallTime(ctx context.Context, q store.Querier, extID string) (t
 	err := q.QueryRow(ctx, `
 		SELECT MAX(c.ended_at) FROM calls c
 		WHERE c.to_extension_id = ? AND c.from_extension_id <> ?
-		  AND `+missedCallWhere,
-		extID, extID).Scan(&latest)
+		  AND `+missedCallWhere+sinceHeld,
+		extID, extID, extInt(extID)).Scan(&latest)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("latest missed call: %w", err)
 	}
@@ -118,4 +124,10 @@ func MarkMissedCallsSeen(ctx context.Context, tx *store.Tx, accountID int64, ext
 		return MissedCallsSummary{}, fmt.Errorf("save missed calls seen: %w", err)
 	}
 	return CountUnseenMissedCalls(ctx, tx, accountID, extID)
+}
+
+// extInt is an extension's id as the extensions table keeps it.
+func extInt(id string) int64 {
+	n, _ := parseID(id)
+	return n
 }

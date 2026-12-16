@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
@@ -24,8 +25,10 @@ type Scope struct {
 	// voicemail.edit); "" is none.
 	VoicemailCond string
 	VoicemailArgs []any
-	// OwnExtension is the person's extension, 0 for none.
+	// OwnExtension is the person's extension, 0 for none; OwnSince limits
+	// its recordings to those since the person got it (nil for no limit).
 	OwnExtension int64
+	OwnSince     *time.Time
 	OwnAccount   int64
 }
 
@@ -74,8 +77,13 @@ func (s *Service) Search(ctx context.Context, sc Scope, sq SearchQuery) ([]Hit, 
 		vis := orNone(sc.RecordingCond)
 		a := append([]any{}, sc.RecordingArgs...)
 		if sc.OwnExtension != 0 {
-			vis = "(" + vis + " OR EXISTS (SELECT 1 FROM recording_parties p WHERE p.recording_id = r.id AND p.extension_id = ?))"
+			mine := "EXISTS (SELECT 1 FROM recording_parties p WHERE p.recording_id = r.id AND p.extension_id = ?)"
 			a = append(a, sc.OwnExtension)
+			if sc.OwnSince != nil {
+				mine += " AND r.started_at >= ?"
+				a = append(a, store.TimeValue(*sc.OwnSince))
+			}
+			vis = "(" + vis + " OR (" + mine + "))"
 		}
 		parts = append(parts, `SELECT 'recording' AS source, r.id AS source_id, r.started_at AS at, r.from_number AS from_number,
 			r.from_name AS from_name, r.to_number AS to_number, r.to_name AS to_name, r.duration_ms AS duration_ms, r.transcript AS body, '' AS box_id, COALESCE(s.summary, '') AS summary, r.encrypted AS encrypted,

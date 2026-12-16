@@ -206,7 +206,7 @@ func (h *handlers) CallFilter(w http.ResponseWriter, r *http.Request) (calling.C
 		}
 	}
 	if x, ok := h.ownExtension(r); ok {
-		f.Own = idText(x.ID)
+		f.Own, f.OwnSince = idText(x.ID), x.AccountSince
 	}
 	return f, true
 }
@@ -241,10 +241,11 @@ func (h *handlers) mayRead(r *http.Request, dept string, extensions ...string) b
 func (h *handlers) getCall(w http.ResponseWriter, r *http.Request) {
 	grants := authn.Grants(r)
 	own := ""
+	var ownSince *time.Time
 	if extension, ok := h.ownExtension(r); ok {
-		own = idText(extension.ID)
+		own, ownSince = idText(extension.ID), extension.AccountSince
 	}
-	c, found, err := calling.GetVisibleCall(r.Context(), h.d.Store, r.PathValue("id"), grants.Scope("call.view"), grants.Scope("call.listen"), own)
+	c, found, err := calling.GetVisibleCall(r.Context(), h.d.Store, r.PathValue("id"), grants.Scope("call.view"), grants.Scope("call.listen"), own, ownSince)
 	if err != nil {
 		routeutil.Internal(w, r, "read", err)
 		return
