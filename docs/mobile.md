@@ -1642,9 +1642,11 @@ in one sentence that calls arrive only while the app is open (`pushAvailableProv
    `engine.Call.AwaitPendingAnswer`.
 5. While it rings, the app asks for the item every 4 seconds and ends the call when it stops
    ringing (the `ended_elsewhere` wake does the same at once on Android); after 90 seconds
-   without news it ends as unanswered. When three reads in a row reach no server (about 12
-   seconds: airplane mode, a tunnel, a server that does not answer), the call cannot be answered
-   any more: it ends as unanswered, which the phone's call list shows as missed, and a
+   without news it ends as unanswered. When no read reached the server for 20 seconds
+   (`offlineEndAfter`: airplane mode, a tunnel, a server that does not answer; long enough for a
+   move from Wi-Fi to mobile data), the call cannot be answered any more. A server that answers
+   with an error does not count, nor a call the person already tapped Answer on. Such a call
+   ends as unanswered, which the phone's call list shows as missed, and a
    notification says "The call ended while this phone was offline." (Settings, Notifications,
    Missed calls), without the caller; tapping it opens Recent.
 

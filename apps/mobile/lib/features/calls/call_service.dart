@@ -376,6 +376,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   /// Whether a call a push rang still waits on the phone's call screen.
   bool hasPushCall(String provisionalTelecomId) => _pushCalls.containsKey(provisionalTelecomId);
 
+  /// Whether the person tapped Answer on the push call [provisionalTelecomId].
+  bool pushCallAnswerRequested(String provisionalTelecomId) =>
+      _pushCalls[provisionalTelecomId]?.answerRequested ?? false;
+
   @override
   CallViewState? get current => _currentView;
 
