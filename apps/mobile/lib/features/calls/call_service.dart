@@ -1359,7 +1359,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     }
     final myDeviceId = slot.deviceId;
     final other = slot.ownCalls.where((c) {
-      if (c.state != 'answered' || !c.movable) return false;
+      if (c.state != 'talking' || !c.movable) return false;
       if (myDeviceId != null && c.deviceId == myDeviceId) return false;
       return c.deviceId.isNotEmpty;
     }).firstOrNull;
@@ -2591,7 +2591,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     var serverCallId = moved.serverCallId;
     if (serverCallId == null) {
       await _refreshSlotOwnState(slot.system.id);
-      serverCallId = slot.ownCalls.where((c) => c.state == 'answered' && c.movable).firstOrNull?.id;
+      serverCallId = slot.ownCalls.where((c) => c.state == 'talking' && c.movable).firstOrNull?.id;
     }
     if (serverCallId == null) {
       _emitNotice(CallNotice(kind: CallNoticeKind.takeFailed, deviceName: moved.deviceName));
@@ -2878,7 +2878,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     if (known != null && slot.ownCalls.any((c) => c.id == known)) return known;
     final myDeviceId = slot.deviceId;
     if (myDeviceId != null) {
-      final onMe = slot.ownCalls.where((c) => c.deviceId == myDeviceId && c.state == 'answered').toList();
+      final onMe = slot.ownCalls.where((c) => c.deviceId == myDeviceId && c.state == 'talking').toList();
       if (onMe.length == 1) return onMe.first.id;
       final norm = EmergencyNumbers.normalize(snap.remote.number);
       final byRemote = onMe.where((c) => EmergencyNumbers.normalize(c.remote.number) == norm).firstOrNull;

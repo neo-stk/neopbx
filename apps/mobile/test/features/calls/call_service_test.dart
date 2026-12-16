@@ -2323,7 +2323,7 @@ void main() {
         ..liveCalls = [
           <String, Object?>{
             'id': 'srv-call-1',
-            'state': 'answered',
+            'state': 'talking',
             'direction': 'internal',
             'department_id': '',
             'trunk_id': '',
@@ -2651,7 +2651,7 @@ void main() {
       Map<String, Object?>? fax,
     }) => <String, Object?>{
       'id': id,
-      'state': 'answered',
+      'state': 'talking',
       'direction': 'outbound',
       'device_id': 'dev-app-1',
       'device_name': 'Phone app on Pixel 8',
@@ -2837,7 +2837,7 @@ void main() {
       api.liveCalls = [
         <String, Object?>{
           'id': 'srv-201',
-          'state': 'answered',
+          'state': 'talking',
           'direction': 'internal',
           'department_id': '',
           'trunk_id': '',
@@ -2870,7 +2870,7 @@ void main() {
         },
         <String, Object?>{
           'id': 'srv-203',
-          'state': 'answered',
+          'state': 'talking',
           'direction': 'internal',
           'department_id': '',
           'trunk_id': '',
@@ -2945,7 +2945,7 @@ void main() {
       api.ownCalls = [
         <String, Object?>{
           'id': 'srv-201',
-          'state': 'answered',
+          'state': 'talking',
           'direction': 'internal',
           'device_id': 'dev-app-1',
           'device_name': 'Phone app on Pixel 8',
@@ -4011,7 +4011,7 @@ void main() {
         ..ownCalls = [
           <String, Object?>{
             'id': 'call-desk-9',
-            'state': 'answered',
+            'state': 'talking',
             'direction': 'outbound',
             'device_id': 'dev-desk-other',
             'device_name': 'Desktop app',
