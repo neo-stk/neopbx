@@ -439,6 +439,7 @@ describe('calls', () => {
 		await chosen;
 		expect(r.media.opened.map((o) => o.deviceId)).toEqual(['', 'mic-2']);
 		expect(r.ua().sessions[0]!.tracks.at(-1)).toBe(r.media.opened[1]!.stream.tracks[0]!.clones[0]);
+		expect(callOf(id)).toMatchObject({ microphone_off: false });
 		endCall(0);
 		await vi.advanceTimersByTimeAsync(0);
 		expect(liveMic()).toEqual([]);
