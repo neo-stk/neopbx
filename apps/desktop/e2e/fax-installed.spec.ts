@@ -1124,8 +1124,10 @@ test("the elevated step removes the account's own printer", async () => {
 			'O:BAG:SYD:(A;;LCSWSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRC;;;WD)(A;CIIO;GX;;;WD)(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)(A;;LCSWDTSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)'
 		);
 	}
-	const out = execFileSync(program, ['remove', '--dir', dir, '--admin'], { encoding: 'utf8' });
-	expect(out).toContain('"state":"off"');
+	const removed = spawnSync(program, ['remove', '--dir', dir, '--admin'], { encoding: 'utf8' });
+	console.log(`remove: exit ${removed.status}\n${removed.stdout}\n${removed.stderr}`);
+	expect(removed.status).toBe(0);
+	expect(removed.stdout).toContain('"state":"off"');
 	await expect.poll(hasPrinter, { timeout: 60_000 }).toBe(false);
 	// Signing out and in again puts it back with its state written, for the uninstaller
 	fake.state.signedIn = false;
