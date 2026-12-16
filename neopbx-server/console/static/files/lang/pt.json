@@ -4386,6 +4386,7 @@
     "owner_extension": "Extensão",
     "pages": "Páginas",
     "person": "Pessoa",
+    "person_change_hint": "Os telefones web e as apps próprias da pessoa anterior vão com ela. Os telefones de mesa ficam; apps e softphones configurados por um administrador recebem uma nova senha.",
     "person_hint": "A conta a que esta extensão pertence. Uma pessoa tem no máximo uma extensão.",
     "plan_counts": "{free} livres, {taken} ocupados, {reserved} reservados para emergências",
     "plan_default_range": "Números de {start} a {end}, o espaço padrão.",

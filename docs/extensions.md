@@ -48,6 +48,23 @@ The sheet asks for:
 A refusal of the server lands on its field: a taken number on Number, an account that already has
 an extension on Person.
 
+When Person changes to another account or is cleared, or the person's account is deleted (which
+first clears Person, the same way), what the previous person had on the extension goes with them:
+
+| Goes with the previous person | Stays with the extension |
+|---|---|
+| Their web callers, the apps they set up themselves and the devices of their app sign-ins: removed, their registrations end and an open web caller closes at once (audit `device.deleted`, reason `extension_reassigned`) | Desk phones and adapters, as they are |
+| | Phone apps and SIP devices an administrator set up, with a new SIP password (audit `device.password_regenerated`, same reason), since the previous person's phone may hold the old one |
+| Their mobile number, its ring and the forwards and exceptions to their mobile or to an outside number | Forwards to places in the phone system (another extension, a queue, a voicemail box): they serve the extension's role |
+| Their status, status message, custom status names and status schedule; the status goes back to available | Ring time, number, department, caller IDs, queue and ring group membership |
+| Their hot-desk PIN; shared phones logged in as the extension are logged out | Whether the extension may hot desk |
+| The name, when it was their name: it becomes the new person's (a name that is no person's, such as "Reception", stays) | |
+
+The voicemail box and favourites are the person's, not the extension's: the previous person keeps
+theirs and the new one gets their own. The audit entry `extension.updated` names
+`previous_account_id` and `account_id`. The sheet says what goes and what stays when Person
+changes.
+
 A person's page ([people.md](people.md)) shows the person's extension and changes its number,
 department and outbound caller ID; More extension settings opens this sheet, and Add extension
 opens it with the account filled in.

@@ -4386,6 +4386,7 @@
     "owner_extension": "分機",
     "pages": "頁面",
     "person": "人員",
+    "person_change_hint": "前一位使用者的網頁電話與自行設定的應用程式會隨其一起移除。桌上電話保留；管理員設定的電話應用程式與軟體電話會取得新密碼。",
     "person_hint": "這個分機所屬的帳號。每人最多一個分機。",
     "plan_counts": "空閒 {free},已使用 {taken},保留給緊急通話 {reserved}",
     "plan_default_range": "號碼 {start} 到 {end},預設號段。",

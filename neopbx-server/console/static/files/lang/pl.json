@@ -4386,6 +4386,7 @@
     "owner_extension": "Numer wewnętrzny",
     "pages": "Strony",
     "person": "Osoba",
+    "person_change_hint": "Telefony webowe i własne aplikacje poprzedniej osoby odchodzą razem z nią. Telefony biurkowe zostają; aplikacje i softphony skonfigurowane przez administratora dostają nowe hasło.",
     "person_hint": "Konto, do którego należy ten numer wewnętrzny. Osoba ma najwyżej jeden numer wewnętrzny.",
     "plan_counts": "Wolne: {free}, zajęte: {taken}, zarezerwowane na połączenia alarmowe: {reserved}",
     "plan_default_range": "Numery od {start} do {end}, zakres domyślny.",

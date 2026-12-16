@@ -615,6 +615,7 @@ func New(o Options) (*Server, error) {
 		o.MobilePush.SetSilent(s.webCaller.Silent)
 		if o.Calling != nil {
 			o.Calling.OnChange(s.webCaller.CheckNow)
+			o.Calling.OnDevicesRemoved(s.webCaller.Drop)
 		}
 		if auth != nil {
 			var chatSvc *chat.Service

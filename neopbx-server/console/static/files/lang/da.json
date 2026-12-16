@@ -4386,6 +4386,7 @@
     "owner_extension": "Lokalnummer",
     "pages": "Sider",
     "person": "Person",
+    "person_change_hint": "Den tidligere persons webtelefoner og egne apps følger med personen. Bordtelefoner bliver; telefonapps og softphones, som en administrator har sat op, får en ny adgangskode.",
     "person_hint": "Kontoen, som dette lokalnummer tilhører. En person har højst ét lokalnummer.",
     "plan_counts": "{free} ledige, {taken} optaget, {reserved} holdt fri til nødopkald",
     "plan_default_range": "Numre {start} til {end}, standardområdet.",

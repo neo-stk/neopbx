@@ -4386,6 +4386,7 @@
     "owner_extension": "Internnummer",
     "pages": "Sider",
     "person": "Person",
+    "person_change_hint": "Den forrige personens nettelefoner og egne apper følger med personen. Bordtelefoner blir; telefonapper og softphones som en administrator har satt opp, får et nytt passord.",
     "person_hint": "Kontoen dette internnummeret tilhører. En person har høyst ett internnummer.",
     "plan_counts": "{free} ledige, {taken} opptatt, {reserved} holdt av til nødsamtaler",
     "plan_default_range": "Numre {start} til {end}, standardområdet.",

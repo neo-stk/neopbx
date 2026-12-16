@@ -4386,6 +4386,7 @@
     "owner_extension": "Số máy lẻ",
     "pages": "Trang",
     "person": "Người dùng",
+    "person_change_hint": "Điện thoại web và ứng dụng riêng của người trước đi cùng người đó. Điện thoại bàn ở lại; ứng dụng điện thoại và softphone do quản trị viên thiết lập sẽ nhận mật khẩu mới.",
     "person_hint": "Tài khoản sở hữu số máy lẻ này. Mỗi người có tối đa một số máy lẻ.",
     "plan_counts": "Còn trống: {free}, đã dùng: {taken}, giữ cho cuộc gọi khẩn cấp: {reserved}",
     "plan_default_range": "Số từ {start} đến {end}, dải mặc định.",

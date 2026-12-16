@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -211,6 +212,20 @@ func (s *Store) CreateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 
 type ExtensionReassignment func(context.Context, *store.Tx, Extension, time.Time) error
 
+// PersonLeaving runs in the transaction when an extension's person changes
+// or goes: what the previous person set up for themselves on the extension
+// (their mobile number and forwards to their own numbers, a hot-desk PIN)
+// must not reach the next person's calls.
+type PersonLeaving func(ctx context.Context, tx *store.Tx, extensionID int64, now time.Time) error
+
+var personLeaving []PersonLeaving
+
+// RegisterPersonLeaving adds a part's clean-up for a person who leaves an
+// extension.
+func RegisterPersonLeaving(fn PersonLeaving) {
+	personLeaving = append(personLeaving, fn)
+}
+
 var extensionReassignments []ExtensionReassignment
 
 func RegisterExtensionReassignment(fn ExtensionReassignment) {
@@ -262,8 +277,12 @@ func (s *Store) leaving(ctx context.Context, tx *store.Tx, query string, args ..
 }
 
 // UpdateExtension saves an extension and moves its number with it. When
-// the linked account changes or is cleared, calling devices bound to the
-// previous account's app sessions are detached and removed. A move to
+// the linked account changes or is cleared, the previous person's own
+// devices go with them: those of their app sessions, their browsers' web
+// callers and the apps they set up themselves (a client id). Phone apps and
+// SIP devices an administrator set up stay with the extension but get a
+// new SIP password, since the previous person's phone may hold the old
+// one; desk phones and adapters stay as they are. A move to
 // another department takes its devices off the DECT bases of the
 // department it left and the other department's handsets off its own
 // bases (#1118); each device it takes off gets a new SIP password, since
@@ -293,13 +312,59 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 		}
 		ended = append(ended, id)
 	}
+	var removed []RemovedDevice
+	var renewed []int64
 	reassigned := prevAccount == nil && x.AccountID != nil || prevAccount != nil && (x.AccountID == nil || *prevAccount != *x.AccountID)
 	if prevAccount != nil && reassigned {
+		// The previous person's name goes with them: a name that is not a
+		// person's (a role, a room) stays.
+		if prevName, err := accountName(ctx, tx, *prevAccount); err != nil {
+			return MoveEffect{}, err
+		} else if x.AccountID != nil && strings.TrimSpace(x.Name) == prevName {
+			if x.Name, err = accountName(ctx, tx, *x.AccountID); err != nil {
+				return MoveEffect{}, err
+			}
+		}
+		for _, fn := range personLeaving {
+			if err := fn(ctx, tx, x.ID, s.now()); err != nil {
+				return MoveEffect{}, err
+			}
+		}
 		if err := s.leaving(ctx, tx, `SELECT id FROM devices WHERE extension_id = ?`, x.ID); err != nil {
 			return MoveEffect{}, err
 		}
-		if _, err := tx.Exec(ctx, `DELETE FROM devices WHERE extension_id = ? AND app_session_id IS NOT NULL`, x.ID); err != nil {
+		own := `extension_id = ? AND (app_session_id IS NOT NULL OR client_id <> '' OR kind = ?)`
+		rows, err := tx.Query(ctx, `SELECT id, name FROM devices WHERE `+own, x.ID, DeviceWeb)
+		if err != nil {
 			return MoveEffect{}, err
+		}
+		for rows.Next() {
+			var d RemovedDevice
+			if err := rows.Scan(&d.ID, &d.Name); err != nil {
+				rows.Close()
+				return MoveEffect{}, err
+			}
+			removed = append(removed, d)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return MoveEffect{}, err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM devices WHERE `+own, x.ID, DeviceWeb); err != nil {
+			return MoveEffect{}, err
+		}
+		kept, err := deviceIDs(ctx, tx, `SELECT id FROM devices WHERE extension_id = ? AND kind IN (?, ?)`, x.ID, DeviceApp, DeviceSIP)
+		if err != nil {
+			return MoveEffect{}, err
+		}
+		for _, id := range kept {
+			if slices.Contains(ended, id) {
+				continue
+			}
+			if _, err := s.RegeneratePassword(ctx, tx, id); err != nil {
+				return MoveEffect{}, err
+			}
+			renewed = append(renewed, id)
 		}
 	}
 	_, err = tx.Exec(ctx, `UPDATE extensions SET number = ?, department_id = ?, account_id = ?, name = ?, enabled = ?,
@@ -316,7 +381,11 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 			}
 		}
 	}
-	return MoveEffect{Devices: ended, Phones: moved.Phones}, s.directoryWritten(ctx, tx)
+	effect := MoveEffect{Devices: ended, Phones: moved.Phones, Removed: removed, Renewed: renewed}
+	if reassigned {
+		effect.PreviousAccount, effect.Reassigned = prevAccount, true
+	}
+	return effect, s.directoryWritten(ctx, tx)
 }
 
 // DeleteExtension removes an extension with its devices and frees its
@@ -344,4 +413,62 @@ func (s *Store) DeleteExtension(ctx context.Context, tx *store.Tx, id int64) (Re
 		return rel, ErrExtensionNotFound
 	}
 	return rel, s.directoryWritten(ctx, tx)
+}
+
+// deviceIDs lists the device ids a query selects.
+func deviceIDs(ctx context.Context, tx *store.Tx, query string, args ...any) ([]int64, error) {
+	rows, err := tx.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// accountName is an account's name as an extension shows it.
+func accountName(ctx context.Context, tx *store.Tx, id int64) (string, error) {
+	var first, last, username string
+	err := tx.QueryRow(ctx, `SELECT first_name, last_name, username FROM accounts WHERE id = ?`, id).Scan(&first, &last, &username)
+	if isNoRows(err) {
+		return "", nil
+	}
+	return access.DisplayName(first, last, username), err
+}
+
+// HandOverAccount lets the extension of an account that is about to be
+// deleted go as an unassign does (UpdateExtension), so the person's devices,
+// forwards and hot-desk PIN do not stay with it for the next person. found
+// is false for an account without an extension.
+func (s *Store) HandOverAccount(ctx context.Context, tx *store.Tx, accountID int64) (x Extension, effect MoveEffect, found bool, err error) {
+	x, found, err = ExtensionOfAccount(ctx, tx, accountID)
+	if err != nil || !found {
+		return x, effect, found, err
+	}
+	x.AccountID = nil
+	effect, err = s.UpdateExtension(ctx, tx, x)
+	return x, effect, true, err
+}
+
+// OnDevicesRemoved adds what runs when devices are removed with a change of
+// an extension's person, after the commit: the web caller's sockets of
+// those devices close at once.
+func (s *Store) OnDevicesRemoved(fn func(deviceID string)) {
+	s.onDevicesRemoved = append(s.onDevicesRemoved, fn)
+}
+
+// DevicesRemoved runs the OnDevicesRemoved hooks for removed devices.
+func (s *Store) DevicesRemoved(removed []RemovedDevice) {
+	for _, d := range removed {
+		for _, fn := range s.onDevicesRemoved {
+			fn(idText(d.ID))
+		}
+	}
 }

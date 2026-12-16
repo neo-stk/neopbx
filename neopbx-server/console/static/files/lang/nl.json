@@ -4386,6 +4386,7 @@
     "owner_extension": "Toestel",
     "pages": "Pagina's",
     "person": "Persoon",
+    "person_change_hint": "De webtelefoons en eigen apps van de vorige persoon gaan met diegene mee. Bureautelefoons blijven; telefoonapps en softphones die een beheerder heeft ingesteld krijgen een nieuw wachtwoord.",
     "person_hint": "Het account waar dit toestel bij hoort. Iemand heeft hooguit één toestel.",
     "plan_counts": "{free} vrij, {taken} in gebruik, {reserved} gereserveerd voor noodoproepen",
     "plan_default_range": "Nummers {start} tot {end}, de standaardruimte.",
