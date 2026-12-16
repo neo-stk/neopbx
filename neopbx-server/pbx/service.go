@@ -837,6 +837,11 @@ func (s *Service) loginFailure(err error) (ApplyResult, error) {
 func (s *Service) applyModel(ctx context.Context, why string, model Model, sourceErr error) (ApplyResult, error) {
 	fail := func(code string, err error) (ApplyResult, error) {
 		e := &ApplyError{Code: code, Detail: err.Error(), At: s.clock.Now().UTC()}
+		if ctx.Err() != nil {
+			// The server is stopping: no failure, the next start applies it
+			logging.Logf("pbx", "Asterisk's configuration was not applied (%s): the server is stopping", why)
+			return ApplyResult{}, e
+		}
 		s.mu.Lock()
 		s.st.lastError = e
 		s.mu.Unlock()
