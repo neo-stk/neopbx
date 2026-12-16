@@ -359,6 +359,46 @@ for unit in server_unit asterisk_unit; do
 	done
 done
 check "Asterisk holds no capability" "CapabilityBoundingSet=" "$(asterisk_unit | grep '^CapabilityBoundingSet=')"
+
+# The SIP keeper (#2016): the server's binary and user, no capability, its
+# socket folder kept across its restarts, and nothing that ties it to the
+# server, so a restart of the server leaves it running
+check "the keeper runs the server's binary as the server's user" \
+	"User=neopbx Group=neopbx Environment=NEOPBX_ENV_FILE=/etc/neopbx/neopbx.env ExecStart=/opt/neopbx/bin/neopbx-server sip-keeper" \
+	"$(keeper_unit | grep -E '^(User|Group|ExecStart|Environment)=' | xargs)"
+check "the keeper's socket folder is its own and outlives its restarts" \
+	"RuntimeDirectory=neopbx-sip-keeper RuntimeDirectoryMode=0700 RuntimeDirectoryPreserve=yes" \
+	"$(keeper_unit | grep -E '^RuntimeDirectory' | xargs)"
+check "the keeper asks for nothing of the server" "" "$(keeper_unit | grep -E '^(Requires|BindsTo|PartOf|Requisite|Wants|After)=.*neopbx-server')"
+check "the keeper holds no capability and restarts when it fails" "Restart=on-failure CapabilityBoundingSet=" \
+	"$(keeper_unit | grep -E '^(Restart|CapabilityBoundingSet)=' | xargs)"
+check "the keeper has the server's hardening" yes "$(keeper_unit | grep -x 'ProtectSystem=strict' >/dev/null && keeper_unit | grep -x 'NoNewPrivileges=yes' >/dev/null && echo yes || echo no)"
+check "the keeper starts with the machine" "WantedBy=multi-user.target" "$(keeper_unit | grep '^WantedBy=')"
+
+# An update replaces the keeper only while it holds no call
+keeper_run() {
+	# shellcheck disable=SC2329 # the stubs run inside renew_keeper
+	(
+		systemctl() { echo "$*" >>"$work/keeper.log"; }
+		active() { [ "$1" != "$KEEPER_UNIT" ] || [ "$running" = yes ]; }
+		keeper_calls() { echo "$held"; }
+		sleep() { :; }
+		KEEPER_WAIT=0 SERVER_CHANGED=$changed
+		renew_keeper
+	) 2>&1
+	cat "$work/keeper.log" 2>/dev/null | paste -sd'|'
+	rm -f "$work/keeper.log"
+}
+running=yes held=0 changed=true
+check "a new binary and no call held: the keeper starts again" "restart neopbx-sip-keeper.service" "$(keeper_run | tail -n 1)"
+running=yes held=2 changed=true
+out=$(keeper_run)
+check "a call held: the old keeper keeps running" "" "$(tail -n 1 <<<"$out" | grep restart)"
+check "and the update says so" yes "$(grep -q 'holds 2 web caller call' <<<"$out" && echo yes || echo no)"
+running=yes held=0 changed=false
+check "the same binary: the keeper is left alone" "" "$(keeper_run | grep -E 'restart|start')"
+running=no held="" changed=false
+check "a keeper that does not run starts" "enable --now neopbx-sip-keeper.service" "$(keeper_run | tail -n 1)"
 check "the server on 3376 holds no capability" "CapabilityBoundingSet=" "$(server_unit | grep -E '^(Ambient|CapabilityBounding)' | xargs)"
 echo 'NEOPBX_PORT=80' >>"$env_file"
 check "the server on 80 holds only the capability to bind it" \
