@@ -126,11 +126,14 @@ class _Printer implements PrinterLink {
   bool background = false;
   @override
   bool backgroundElevated = false;
+  @override
+  String version = '';
   int agentQuits = 0;
+  bool agentHolds = false;
   @override
   Future<bool> quitAgent() async {
     agentQuits++;
-    return true;
+    return !agentHolds;
   }
 
   final modes = <bool>[];
@@ -2475,6 +2478,37 @@ cat >/dev/null
     expect(windows, 0);
   });
 
+  test('a program at sign-in of another build is replaced once it holds no printout', () async {
+    final printer = _Printer(registered: true)
+      ..background = true
+      ..version = 'old-build';
+    addTearDown(printer.changes.close);
+    final container = ProviderContainer(
+      overrides: [
+        startPrinterProvider.overrideWithValue(({required wanted}) async => printer),
+        backgroundPrinterProvider.overrideWithValue(() => _Background(build: 'new-build')),
+        printerAccessProvider.overrideWith((ref) async => (want: true, keep: false, active: 'fernhill')),
+        canPresentPrintoutProvider.overrideWithValue(() => false),
+        faxPrintoutInMainWindowProvider.overrideWithValue(true),
+        faxRepositoryProvider.overrideWithValue(FakeFaxRepository()),
+        openPrintoutProvider.overrideWithValue((account, id, draft, done) {}),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(faxPrinterProvider.notifier);
+    await container.read(printerAccessProvider.future);
+    await controller.checkStatus();
+    // A printout waits in the old program: it stays, and so does the program
+    printer.printPage('waiting');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await controller.checkStatus();
+    expect(container.read(faxPrinterProvider).waitingCount, 1);
+    expect(printer.agentQuits, 0);
+    // Once nothing waits, the old program quits for the app's own build
+    await controller.discard(container.read(faxPrinterProvider).waiting);
+    expect(printer.agentQuits, 1);
+  });
+
   test('sign-out retains waiting printouts and sign-in never opens them', () async {
     final printer = _Printer(registered: true, waiting: (count: 1, since: DateTime.now()));
     addTearDown(printer.changes.close);
@@ -2557,7 +2591,10 @@ cat >/dev/null
 }
 
 class _Background implements BackgroundCommands {
+  _Background({this.build = ''});
+
   final calls = <String>[];
+  final String build;
 
   @override
   String elsewhereHost = '';
@@ -2575,7 +2612,7 @@ class _Background implements BackgroundCommands {
   }
 
   @override
-  String version() => '';
+  String version() => build;
 }
 
 class _Locked extends AppLockGuard {
