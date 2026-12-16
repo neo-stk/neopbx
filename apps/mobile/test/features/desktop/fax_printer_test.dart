@@ -2429,6 +2429,27 @@ cat >/dev/null
     expect(repo.sent, isEmpty);
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
+  testWidgets('the waiting notice counts printouts that arrive while it shows', (tester) async {
+    final printer = _Printer(registered: true, waiting: (count: 1, since: DateTime.now()));
+    await _desktop(tester, printer, FakeFaxRepository());
+    printer.printPage('first');
+    await _settle(tester);
+    Finder notice(String text) => find.descendant(of: find.byType(SnackBar), matching: find.textContaining(text));
+    expect(notice('1 printout waiting since'), findsOneWidget);
+    printer.items.add(
+      Printout.fromJson({
+        'id': '0000000000000002',
+        'pages': 1,
+        'name': 'second',
+        'received_at': DateTime.now().toUtc().toIso8601String(),
+        'offer_only': true,
+      }),
+    );
+    printer.changes.add(const PrinterEvent('printouts'));
+    await _settle(tester);
+    expect(notice('2 printouts waiting since'), findsOneWidget);
+  }, variant: linux);
+
   testWidgets('signing out of the same system closes the sender but keeps its pages for the next sign-in', (
     tester,
   ) async {

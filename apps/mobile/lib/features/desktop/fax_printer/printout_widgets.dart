@@ -73,7 +73,10 @@ class _PrinterHostState extends ConsumerState<PrinterHost> {
     if (notice != null || previous?.held == null) unawaited(ref.read(desktopWindowProvider).show());
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(words),
+        // The count follows the printouts while the notice shows: one the fax window lets go is counted again
+        content: notice == null
+            ? Consumer(builder: (context, ref, _) => Text(waitingText(context.l10n, ref.watch(faxPrinterProvider))))
+            : Text(words),
         action: waiting
             ? SnackBarAction(
                 label: l10n.tabsFax,
