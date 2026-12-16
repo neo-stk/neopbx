@@ -105,6 +105,43 @@ func utf8Entry(line func(string), value, next string) {
 	line(fmt.Sprintf(`GotoIf($["${%s}" = "1"]?bad)`, utf8BadVar))
 }
 
+// CallerNumberContext cuts an inbound caller number at its first byte that
+// is not ASCII (#1944). Asterisk hands the engine no caller number at all
+// for one with such bytes, so a blocked number with a byte added would
+// reach the engine as an anonymous caller. Cut, it reaches the engine as
+// the number, which reads it and checks it against the block list.
+const CallerNumberContext = "neopbx-caller-number"
+
+// callerAtVar is the position the cut has reached.
+const callerAtVar = "NPBX_CALLER_AT"
+
+// callerMax is the longest caller number the cut reads; a longer one is
+// cut there.
+const callerMax = 64
+
+// callerEntry writes the trunk entry's step for the caller number: an
+// ASCII number goes on to Stasis at once, any other is cut first. Neither
+// step holds a byte of the number in its arguments once they are read, so
+// neither logs anything.
+func callerEntry(w *confWriter) {
+	w.dialplan(fmt.Sprintf(" same => n(enter),GotoIf(%s?stasis)", utf8ASCII("${CALLERID(num)}")))
+	w.dialplan(fmt.Sprintf(" same => n,Gosub(%s,s,1)", CallerNumberContext))
+}
+
+// renderCallerNumber writes the shared context that cuts the caller
+// number at its first byte that is not ASCII, one byte a step.
+func renderCallerNumber(w *confWriter) {
+	w.section(CallerNumberContext, "Cuts an inbound caller number at its first byte that is not ASCII, so the",
+		"engine reads the number in front of it.")
+	w.dialplan(fmt.Sprintf("exten => s,1,Set(%s=0)", callerAtVar))
+	w.dialplan(fmt.Sprintf(" same => n(next),GotoIf($[${%s} >= ${LEN(${CALLERID(num)})} | ${%s} >= %d]?cut)", callerAtVar, callerAtVar, callerMax))
+	w.dialplan(fmt.Sprintf(` same => n,GotoIf($[${LEN(${FILTER(\x80-\xff,${CALLERID(num):${%s}:1})})} > 0]?cut)`, callerAtVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=$[${%s} + 1])", callerAtVar, callerAtVar))
+	w.dialplan(" same => n,Goto(next)")
+	w.dialplan(fmt.Sprintf(" same => n(cut),Set(CALLERID(num)=${CALLERID(num):0:${%s}})", callerAtVar))
+	w.dialplan(" same => n,Return()")
+}
+
 // renderUTF8Check writes the shared letter check the entries Gosub into
 // for a string that is not ASCII. It sets utf8BadVar to "1" when the string
 // in utf8StringVar is not valid UTF-8 (#1933).
@@ -180,7 +217,9 @@ func renderExtensions(cfg Config) *confWriter {
 	// trunk side hangs up, since an inbound call needs no emergency
 	// reading. Both are ASCII in an ordinary call, which then takes three
 	// steps to Stasis and sets nothing. The Call-ID is read on PJSIP
-	// channels only; a Local channel of a transfer has none.
+	// channels only; a Local channel of a transfer has none. The trunk
+	// entry takes one step more for the caller number (callerEntry,
+	// #1944), so an ordinary inbound call takes four.
 	entry := func(context, kind, failsafe, failsafeExten, onBad string, extens ...string) {
 		w.section(context, fmt.Sprintf("Calls from %ss enter the call engine. The failsafe takes them when", kind),
 			"the engine is not connected; a dialled string or Call-ID that is not valid UTF-8 is refused.")
@@ -197,7 +236,12 @@ func renderExtensions(cfg Config) *confWriter {
 			utf8Entry(line, "${EXTEN}", "callid")
 			w.dialplan(` same => n(callid),GotoIf($["${CHANNEL(channeltype)}" != "PJSIP"]?enter)`)
 			utf8Entry(line, "${CHANNEL(pjsip,call-id)}", "enter")
-			w.dialplan(fmt.Sprintf(" same => n(enter),Stasis(%s,%s)", ARIApplication, kind))
+			stasis := "enter"
+			if kind == "trunk" {
+				callerEntry(w)
+				stasis = "stasis"
+			}
+			w.dialplan(fmt.Sprintf(" same => n(%s),Stasis(%s,%s)", stasis, ARIApplication, kind))
 			w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${STASISSTATUS}" = "FAILED"]?%s,%s,1)`, failsafe, failsafeExten))
 			w.dialplan(" same => n,Hangup()")
 			// The one line the server writes for such a call; it names the
@@ -216,6 +260,7 @@ func renderExtensions(cfg Config) *confWriter {
 		append([]string{anyNumber, "s"}, contactExtensions(cfg)...)...)
 	faxDetectEntry(w, cfg)
 	renderUTF8Check(w)
+	renderCallerNumber(w)
 
 	// SIP MESSAGE requests of every endpoint land here. The context has no
 	// extensions, so Asterisk answers them with 404.
