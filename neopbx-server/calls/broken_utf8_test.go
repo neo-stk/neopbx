@@ -13,11 +13,11 @@ import (
 )
 
 // A dialled string that is not valid UTF-8 does not reach the engine
-// through Asterisk, and the call got no answer at all (#1933). The
-// failsafe reads it instead, in both modes alike: an emergency number in it is still one
+// through Asterisk; it goes to the failsafe instead (#1933). The failsafe
+// reads it in both modes alike: an emergency number in it is still one
 // (a lone 0xC2 is half of a no-break space, which the server drops), and
 // the rest is refused at once. Valid UTF-8 still reaches the engine.
-func TestADialledStringThatIsNotUTF8GetsAnAnswerAtOnce(t *testing.T) {
+func TestADialledStringThatIsNotUTF8GoesToTheFailsafe(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"engine", "failsafe"} {
 		t.Run(mode, func(t *testing.T) {
