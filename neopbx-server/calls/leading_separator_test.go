@@ -37,6 +37,8 @@ func TestAnEmergencyNumberWithASeparatorInFrontIsPlaced(t *testing.T) {
 				"%E2%80%93112", // an en dash
 				"%E2%80%89112", // a thin space
 				"%E3%80%80112", // an ideographic space
+				"/112",         // a slash (#1972)
+				"/%20112",      // a slash and a space
 			}
 			for _, dialled := range placed {
 				out, err := a1.Dial(ctx, dialled)
@@ -60,9 +62,10 @@ func TestAnEmergencyNumberWithASeparatorInFrontIsPlaced(t *testing.T) {
 			if emergency != len(placed) {
 				t.Errorf("%d emergency calls to 112 for %d strings: %+v", emergency, len(placed), recs)
 			}
-			// A slash cannot be named in a pattern, so it still matches
-			// nothing, like a letter and the special extension h
-			for _, dialled := range []string{"a112", "h", "/112"} {
+			// A letter, the special extension h and a tab still match
+			// nothing (a tab cannot be written into the dialplan), and a
+			// comma in front is no number to either (#1972)
+			for _, dialled := range []string{"a112", "h", "%09112", ",112"} {
 				out, err := a1.Dial(ctx, dialled)
 				must(t, err)
 				wctx, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -90,14 +93,14 @@ func TestTheEngineAndTheFailsafeReadALongStringWithASeparatorInFrontAlike(t *tes
 	}
 	var dialled []string
 	for _, size := range []int{78, 79, 80} {
-		for _, fill := range []string{"-", "."} {
+		for _, fill := range []string{"-", ".", "/"} {
 			dialled = append(dialled, pad(")", fill, "112", size), pad(")", fill, "1125", size))
 		}
 	}
 	// What the engine's reading gives for the strings Asterisk keeps whole
 	want := map[string]bool{}
 	for _, size := range []int{78, 79} {
-		for _, fill := range []string{"-", "."} {
+		for _, fill := range []string{"-", ".", "/"} {
 			want[pad(")", fill, "112", size)] = true
 			want[pad(")", fill, "1125", size)] = false
 		}

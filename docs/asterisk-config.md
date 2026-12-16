@@ -208,11 +208,12 @@ calls to it.
 
 - `neopbx-devices` and `neopbx-trunks` match every dialled string that starts with a digit, `*`, `#`,
   `+` or `(` (and `s` for trunks) and run `Stasis(neopbx,device)` or `Stasis(neopbx,trunk)`. The
-  device entry also takes a string that starts with a separator the engine drops: a space, `)`,
-  `.`, a no-break space or one of the dashes and spaces text carries (a pasted " 112"). Asterisk
-  skips a `-` while it matches, so a string that starts with one is matched by the rest. A string
-  that starts with `/`, a tab or another control character still gets 404. No pattern matches
-  Asterisk's special extensions such as `h`.
+  device entry takes the range from `(` to `9` and `#` (`_[(-9#]!`), which holds the brackets,
+  `*`, `+`, `,`, `-`, `.`, `/` and the digits without writing a `/` (it starts the caller ID part
+  of an extension name). It also takes a string that starts with a space, a no-break space or one
+  of the dashes and spaces text carries (a pasted " 112"). A string that starts with a tab, a line
+  break or another control character still gets 404: the configuration writer refuses control
+  characters in the dialplan. No pattern matches Asterisk's special extensions such as `h`.
 - Before `Stasis` they check that the dialled string is valid UTF-8 and the SIP Call-ID is ASCII,
   which is all SIP allows in it (#1933, a fault in Asterisk, details with the lead). In an ordinary
   call both are ASCII: a `FILTER` of the bytes above 0x7F finds none, and the call reaches `Stasis`
@@ -277,9 +278,10 @@ When the server is down, no application is connected to ARI. `Stasis` then fails
   at the first `x` (SHIFT), the separators the engine drops (`numbering.EmergencySeparators`:
   spaces, hyphens, dots, slashes, brackets) are taken out, then a `#` after the last digit, and
   the result is tried once more. A number with any other character is not, so the failsafe takes
-  exactly the strings the engine takes. A string that starts with a separator is read the same way:
-  its own extension sets the string the reading reads and goes on at the reading's next step, so
-  the failsafe reads all of it, as the engine does. URI parameters never reach it:
+  exactly the strings the engine takes. The reading runs under the device entry's range, so a
+  string that starts with `(`, `)`, `.`, `/` or `-` is read there as it is. One that starts with a
+  space or a typographic separator sets the string the reading reads and goes on at the reading's
+  next step, so the failsafe reads all of it, as the engine does. URI parameters never reach it:
   `ignore_uri_user_options = yes` in `pjsip.conf` ends the dialled number at a semicolon. These
   string functions make `func_strings` a required module. Every other number is refused with
   cause 34 (no circuit available).

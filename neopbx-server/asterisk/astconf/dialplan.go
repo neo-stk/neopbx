@@ -14,19 +14,27 @@ import (
 // which a pattern such as "_." would.
 const anyNumber = "_[0-9*#+(]!"
 
+// deviceNumber matches every string a device dials that starts with a
+// digit, "*", "#", "+" or a separator the engine drops when it reads a
+// number: the range from "(" to "9" holds "( ) * + , - . /" and the digits,
+// so a "/" is covered without being written (in an extension name it
+// starts the caller ID part). A string that starts with "," reaches the
+// engine and the failsafe, which read it as no number. The failsafe's
+// reading runs under the same pattern, so a string with a separator in
+// front is read there without a jump (#1972).
+const deviceNumber = "_[(-9#]!"
+
 // separatorFirst are the patterns of a dialled string that starts with a
-// separator the engine and the failsafe drop when they read a number: a
-// space, ")" or ".", and the no-break space and the dashes and spaces
-// text carries (numbering.TypographicSeparators). What either would read
-// as an emergency number reaches them, also pasted as " 112" (P158a (1),
-// #1957). A "-" in front needs no pattern: Asterisk skips a dash in the
-// dialled string while it matches, so anyNumber takes "-112". The last
-// set holds every byte of those characters, so a string that starts with
-// one of their bytes alone (0x80, 0x90 or 0xA0) enters too; the engine
-// and the failsafe read it as they read any byte. None matches a letter,
-// so none matches a special extension (h, i, s, t). Tabs and the other
-// control characters cannot be written into the dialplan, nor can a "/",
-// so a string that starts with one still matches nothing.
+// separator deviceNumber does not take: a space, and the no-break space
+// and the dashes and spaces text carries (numbering.TypographicSeparators).
+// What either would read as an emergency number reaches them, also pasted
+// as " 112" (P158a (1), #1957). The last set holds every byte of those
+// characters, so a string that starts with one of their bytes alone (0x80,
+// 0x90 or 0xA0) enters too; the engine and the failsafe read it as they
+// read any byte. None matches a letter, so none matches a special
+// extension (h, i, s, t). Tabs, line breaks and the other control
+// characters cannot be written into the dialplan (confWriter refuses
+// them), so a string that starts with one still matches nothing.
 func separatorFirst() []string {
 	set := "\u00a0"
 	seen := map[byte]bool{set[0]: true}
@@ -36,10 +44,7 @@ func separatorFirst() []string {
 			set += t
 		}
 	}
-	// No "/": written in an extension name it starts its caller ID part,
-	// and a range around it would take digits too, which the failsafe
-	// would then send round in a loop
-	return []string{"_[ ).]!", "_[" + set + "]!"}
+	return []string{"_[ ]!", "_[" + set + "]!"}
 }
 
 // dialledVar holds a dialled string without the characters people write
@@ -298,7 +303,7 @@ func renderExtensions(cfg Config) *confWriter {
 	// refused); the trunk hangs up at once (an inbound call needs no
 	// emergency reading, and the inbound failsafe would ring the fallback).
 	entry(DeviceContext, "device", FailsafeDeviceContext, safeExten,
-		fmt.Sprintf("Goto(%s,%s,1)", FailsafeDeviceContext, safeExten), append([]string{anyNumber}, separatorFirst()...)...)
+		fmt.Sprintf("Goto(%s,%s,1)", FailsafeDeviceContext, safeExten), append([]string{deviceNumber}, separatorFirst()...)...)
 	entry(TrunkContext, "trunk", FailsafeInboundContext, "s", "Hangup(1)",
 		append([]string{anyNumber, "s"}, contactExtensions(cfg)...)...)
 	faxDetectEntry(w, cfg)
@@ -466,7 +471,7 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 	digits := filterChars(numbering.EmergencyDigits)
 	// A string that starts with a separator (separatorFirst) is read the
 	// same way: it sets the variable the reading reads and goes on at the
-	// reading's next step, under "(", which anyNumber takes. The string
+	// reading's next step, under "(", which deviceNumber takes. The string
 	// itself never goes into a Goto, which would cut it at 79 bytes, so
 	// the failsafe reads every byte the engine reads. The reading drops
 	// the separator, so the clean string is always shorter and goes on as
@@ -475,7 +480,7 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 		w.dialplan(fmt.Sprintf("exten => %s,1,Set(%s=%s)", p, failsafeVar, safeExten))
 		w.dialplan(fmt.Sprintf(" same => n,Goto(%s,(,read)", FailsafeDeviceContext))
 	}
-	w.dialplan(fmt.Sprintf("exten => %s,1,Set(%s=%s)", anyNumber, failsafeVar, safeExten))
+	w.dialplan(fmt.Sprintf("exten => %s,1,Set(%s=%s)", deviceNumber, failsafeVar, safeExten))
 	w.dialplan(fmt.Sprintf(" same => n(read),Set(%s=${%s})", dialledVar, failsafeVar))
 	// A p or w (a phone's pause and wait) and the word "ext" end the
 	// number too (P158): in small letters, "ext" and both become an x.
