@@ -17,9 +17,9 @@ import (
 // still one where the stray bytes are those of a separator (a lone 0xC2 or
 // 0xA0 is half of a no-break space, which the server drops), inside or
 // after it; any other byte makes it no number, before or after 112, and it
-// is refused at once, in both modes alike, as the engine reads it. A string
-// that starts with such a byte matches no extension of the entry and gets
-// 404 at once, as on main. Valid UTF-8 reaches the engine.
+// is refused at once, in both modes alike, as the engine reads it. A lone
+// 0xC2 in front reaches the entry too (#1957). Valid UTF-8 reaches the
+// engine.
 func TestADialledStringThatIsNotUTF8GoesToTheFailsafe(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"engine", "failsafe"} {
@@ -28,7 +28,7 @@ func TestADialledStringThatIsNotUTF8GoesToTheFailsafe(t *testing.T) {
 			pbx := calls.Start(t, emergencyFormsSetup(mode == "failsafe"))
 			ctx := pbx.Context()
 			a1 := pbx.Phone("a1")
-			for _, dialled := range []string{"1%E2%8012", "1%FF12", "112%E2%80", "%E2%80112", "%FF112", "%C2112"} {
+			for _, dialled := range []string{"1%E2%8012", "1%FF12", "112%E2%80", "%E2%80112", "%FF112"} {
 				out, err := a1.Dial(ctx, dialled)
 				must(t, err)
 				wctx, cancel := context.WithTimeout(ctx, 3*time.Second)
@@ -39,7 +39,7 @@ func TestADialledStringThatIsNotUTF8GoesToTheFailsafe(t *testing.T) {
 					_ = out.Hangup(ctx)
 				}
 			}
-			placed := []string{"1%C212", "112%A0"}
+			placed := []string{"1%C212", "112%A0", "%C2112"}
 			for _, dialled := range placed {
 				out, err := a1.Dial(ctx, dialled)
 				must(t, err)
