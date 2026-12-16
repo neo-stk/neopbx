@@ -22,7 +22,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 # The filter's own tests (no Go job reads docker/asterisk), then the
 # program the systems below run
-docker run --rm --user "$(id -u):$(id -g)" -v "$here/logfilter:/src:ro" -v "$tmp:/out" -w /src -e CGO_ENABLED=0 -e GOTOOLCHAIN=local \
+docker run --rm --user "$(id -u):$(id -g)" -v "$here:/recipe:ro" -v "$tmp:/out" -w /recipe/logfilter -e CGO_ENABLED=0 -e GOTOOLCHAIN=local \
 	-e GOCACHE=/tmp/go-cache "$go_image" sh -ec '
 	unformatted=$(gofmt -l .); [ -z "$unformatted" ] || { echo "not formatted with gofmt: $unformatted"; exit 1; }
 	go vet . && go test -count=1 . && go build -trimpath -o /out/neopbx-asterisk-log .'
