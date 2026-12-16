@@ -10,12 +10,14 @@ import { STATUS_KEY, statusLabel } from '#lib/forwarding/forwarding.ts';
 export const FEATURE_KEYS: Record<string, { name: string; what: string }> = {
 	'status.dnd_toggle': { name: 'dialcodes.f_dnd_toggle', what: 'dialcodes.w_dnd_toggle' },
 	pickup: { name: 'dialcodes.f_pickup', what: 'dialcodes.w_pickup' },
+	park: { name: 'supervisor.live_park', what: 'dialcodes.w_park_call' },
 	'park.retrieve': { name: 'dialcodes.f_park', what: 'dialcodes.w_park' },
 	'voicemail.menu': { name: 'dialcodes.f_voicemail_menu', what: 'dialcodes.w_voicemail_menu' },
 	'voicemail.leave': { name: 'dialcodes.f_voicemail_leave', what: 'dialcodes.w_voicemail_leave' },
 	'monitor.listen': { name: 'dialcodes.f_listen', what: 'dialcodes.w_listen' },
 	'monitor.whisper': { name: 'dialcodes.f_whisper', what: 'dialcodes.w_whisper' },
-	'monitor.barge': { name: 'dialcodes.f_barge', what: 'dialcodes.w_barge' }
+	'monitor.barge': { name: 'dialcodes.f_barge', what: 'dialcodes.w_barge' },
+	hotdesk: { name: 'server.nav.hot_desking', what: 'dialcodes.w_hotdesk' }
 };
 
 function statusOf(feature: string): StatusValue | null {

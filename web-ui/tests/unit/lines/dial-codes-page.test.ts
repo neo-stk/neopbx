@@ -37,7 +37,9 @@ const CODES = [
 	code('2', 'status.custom_1', '*35'),
 	code('3', 'pickup', '*20'),
 	code('4', 'monitor.barge', '*43', { enabled: false }),
-	code('5', 'voicemail.leave', '*4', { emergency_clash: true })
+	code('5', 'voicemail.leave', '*4', { emergency_clash: true }),
+	code('6', 'park', '*00*'),
+	code('7', 'hotdesk', '*77*')
 ];
 
 const page = (items: unknown[]) => ok({ items, total: items.length, limit: 200, offset: 0 });
@@ -82,6 +84,14 @@ describe('Dial codes page', () => {
 		expect(clash).toHaveTextContent('Leave a message');
 		expect(clash).toHaveTextContent('Calls the emergency services');
 		expect(clash).not.toHaveTextContent(/\bOn\b/);
+		// Parking and hot desking keep their rows in the table under their own settings
+		const park = await rowOf('*00*');
+		expect(park).toHaveTextContent('Park');
+		expect(park).toHaveTextContent('Parks a call transferred to it');
+		expect(park).not.toHaveTextContent(/\bpark\b/);
+		const desk = await rowOf('*77*');
+		expect(desk).toHaveTextContent('Hot desking');
+		expect(desk).toHaveTextContent('At a shared phone, followed by an extension and then its PIN');
 	});
 
 	test('changes a code in the sheet and loads the list again', async () => {
