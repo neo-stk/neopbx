@@ -240,9 +240,28 @@ func Load(ctx context.Context, q store.Querier, sealer *auth.Sealer) (Settings, 
 	return s, nil
 }
 
-// Store saves checked settings, the password sealed. They are a sign-in
-// setting: p is the proof of the sign-in settings check.
+// RelayChanged reports whether a save changes where mail goes or how the
+// server signs in there: the host, port, connection type, user name or
+// password. Those are a sign-in setting (P148); the sender and the notice
+// switches share the row and are not.
+func RelayChanged(old, set Settings) bool {
+	return set.Host != old.Host || set.Port != old.Port || set.Security != old.Security || set.Username != old.Username ||
+		set.Password != old.Password
+}
+
+// Store saves checked settings, the password sealed. A change of the relay
+// (RelayChanged) needs p, the proof of the sign-in settings check; a save
+// that keeps it changes only the sender or the notices (decision P151d).
 func Store(ctx context.Context, q store.Querier, p signinproof.Proof, sealer *auth.Sealer, s Settings, now time.Time) error {
+	old, err := Load(ctx, q, sealer)
+	if err != nil {
+		return err
+	}
+	if !RelayChanged(old, s) {
+		p = signinproof.Server(signinproof.MailSender)
+	} else if err := signinproof.Require(p); err != nil {
+		return err
+	}
 	if s.Password != "" {
 		sealed, err := sealer.Seal(s.Password)
 		if err != nil {

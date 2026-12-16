@@ -50,6 +50,7 @@ var proofHelpers = []string{
 	modulePath + "/console/store.guard",
 	modulePath + "/console/access.ProvedFor",
 	modulePath + "/console/access.ProvedForRole",
+	modulePath + "/console/access.ProvedForSystemRole",
 	modulePath + "/console/authn.ProvedFor",
 	"(*" + modulePath + "/backup.Service).provedForStandby",
 }
@@ -90,6 +91,7 @@ var kindPackages = map[string][]string{
 	"CommandLine":       {modulePath},
 	"DevSeed":           {modulePath + "/cmd/devseed"},
 	"OtherMailTexts":    {modulePath + "/mailtemplates"},
+	"MailSender":        {modulePath + "/console/mail"},
 }
 
 func TestEveryWriteOfASignInSettingDemandsAProof(t *testing.T) {

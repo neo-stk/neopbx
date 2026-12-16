@@ -529,7 +529,9 @@ func (h *handlers) startTOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	proof, ok := signinsettings.OwnChange(w, r, h.a, false)
+	// Setting up a second factor of one's own takes nothing from anyone;
+	// the code confirms it (confirmTOTP)
+	proof, ok := signinsettings.OwnChange(w, r, h.a, true)
 	if !ok {
 		return
 	}

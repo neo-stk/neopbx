@@ -207,8 +207,9 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// An app's device ends the app's sign-in: for an account with a system
-	// role that needs the person's own proof, after a step-up (P151d)
-	proof := signinsettings.Own(r, h.a, false)
+	// role that needs the person's own proof (P151d); another install's
+	// needs the app's step-up below, as before
+	proof := signinsettings.Own(r, h.a, true)
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		d, err := h.d.Calling.DeleteOwnDevice(r.Context(), tx, proof, accountOf(r), id)
 		if err != nil {

@@ -26,13 +26,13 @@ const MaxEmailConfirmations = 200
 
 // The reasons of a skipped account.
 const (
-	skipNotFound      = "account_not_found"
-	skipCannotManage  = "cannot_manage_account"
-	skipOwner         = "owner_account"
+	skipNotFound     = "account_not_found"
+	skipCannotManage = "cannot_manage_account"
+	skipOwner        = "owner_account"
 	// An account with another system role: its address decides where a
 	// password reset goes, a sign-in setting confirmed on its own page
 	// under those rules (decision P151d)
-	skipSystemRole = "system_role_account"
+	skipSystemRole    = "system_role_account"
 	skipNoAddress     = "email_missing"
 	skipConfirmed     = "email_already_confirmed"
 	skipElsewhere     = "email_confirmed_elsewhere"

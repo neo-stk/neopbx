@@ -614,7 +614,7 @@ func (h *handlers) deleteDevice(w http.ResponseWriter, r *http.Request) {
 			ownDirect := pr != nil && pr.Impersonator == nil && pr.Account.ID == accountID &&
 				(pr.Token == nil || pr.Token.Full || authn.Grants(r).Has("account.sessions"))
 			if ownDirect {
-				if proof, ok = signinsettings.OwnChange(w, r, h.a, false); !ok {
+				if proof, ok = signinsettings.OwnChange(w, r, h.a, true); !ok {
 					return
 				}
 			} else if owner, _, err := authn.GetAccount(ctx, h.d.Store, accountID); err != nil {

@@ -49,3 +49,18 @@ func ProvedForRole(ctx context.Context, q store.Querier, proof signinproof.Proof
 	}
 	return signinproof.Require(proof)
 }
+
+// ProvedForSystemRole refuses a change of a system role's permissions
+// without proof. A department role's permissions never grant the right to
+// change server settings, integrations or roles (Load leaves system
+// permissions out of them), so they need none.
+func ProvedForSystemRole(ctx context.Context, q store.Querier, proof signinproof.Proof, key string) error {
+	info, ok, err := FindRole(ctx, q, key)
+	if err != nil {
+		return err
+	}
+	if !ok || !info.System() {
+		return nil
+	}
+	return signinproof.Require(proof)
+}

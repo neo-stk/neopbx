@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"io"
 	"os"
 	"os/user"
@@ -46,7 +47,7 @@ func TestAPITokenCreateQueuesTheAccountNotice(t *testing.T) {
 				t.Fatal(err)
 			}
 			const address = "https://pbx.fernhill-it.example"
-			if err := db.SetConfig(ctx, authn.KeyPublicURL, address); err != nil {
+			if err := store.PutConfigProved(ctx, db, signinproof.ForTest(), authn.KeyPublicURL, address, time.Now()); err != nil {
 				t.Fatal(err)
 			}
 			const recipient = "owner@fernhill-it.example"
@@ -104,7 +105,7 @@ func TestAPITokenCreateQueuesTheAccountNotice(t *testing.T) {
 			if count, err := worker.RunOnce(ctx); err != nil || count != 0 {
 				t.Fatal("a switched-off notice reached the queue")
 			}
-			if err := db.SetConfig(ctx, pbxmail.SettingsKey, "invalid"); err != nil {
+			if err := store.PutConfigProved(ctx, db, signinproof.ForTest(), pbxmail.SettingsKey, "invalid", time.Now()); err != nil {
 				t.Fatal(err)
 			}
 			if warning := create("trunk.view", exitOK); !strings.Contains(warning, "notify the account owner") || strings.Contains(warning, "npt_") {

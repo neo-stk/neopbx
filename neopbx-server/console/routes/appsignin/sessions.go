@@ -44,7 +44,8 @@ func (h *handlers) removeOwn(w http.ResponseWriter, r *http.Request) {
 		proof := signinproof.Server(signinproof.SignOut)
 		if p.App == nil || r.PathValue("session_id") != p.App.ID {
 			var ok bool
-			if proof, ok = signinsettings.OwnChange(w, r, h.a, false); !ok {
+			// The step-up rule above decides, as before
+			if proof, ok = signinsettings.OwnChange(w, r, h.a, true); !ok {
 				return
 			}
 		}

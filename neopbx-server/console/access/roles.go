@@ -226,10 +226,10 @@ func DeleteCustomRole(ctx context.Context, tx *store.Tx, key string) error {
 // role as overrides against its defaults, for a custom role as its rows.
 // The owner's are fixed.
 //
-// What a system role grants, or a role an account with a system role
-// holds, is a sign-in setting: its change needs proof (decision P151d).
+// What a system role grants is a sign-in setting: its change needs proof
+// (decision P151d).
 func SetRolePermissions(ctx context.Context, tx *store.Tx, proof signinproof.Proof, info RoleInfo, perms []string) error {
-	if err := ProvedForRole(ctx, tx, proof, info.Key); err != nil {
+	if err := ProvedForSystemRole(ctx, tx, proof, info.Key); err != nil {
 		return err
 	}
 	if info.Base.Fixed && !info.Custom {
@@ -242,7 +242,7 @@ func SetRolePermissions(ctx context.Context, tx *store.Tx, proof signinproof.Pro
 }
 
 func writePermissions(ctx context.Context, tx *store.Tx, proof signinproof.Proof, info RoleInfo, perms []string) error {
-	if err := ProvedForRole(ctx, tx, proof, info.Key); err != nil {
+	if err := ProvedForSystemRole(ctx, tx, proof, info.Key); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM role_permissions WHERE role = ?`, info.Key); err != nil {

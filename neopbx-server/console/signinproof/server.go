@@ -43,6 +43,10 @@ var (
 	// DevSeed: the development seed tool fills a throwaway database
 	// (cmd/devseed).
 	DevSeed = Kind{"dev_seed"}
+	// MailSender: the sender and the notice switches share the mail
+	// settings' row with the relay; mail.Store uses this kind only when the
+	// relay stays as it is (console/mail).
+	MailSender = Kind{"mail_sender"}
 	// OtherMailTexts: the texts of mails that have nothing to do with
 	// signing in share the row of their language with the sign-in mails';
 	// mailtemplates.Save uses this kind only when no sign-in text changes
