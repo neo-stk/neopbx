@@ -48,10 +48,10 @@ void main() {
     item('c5', RecentCallKind.incoming, 'Lea Brandt', '202', 9, 30),
   ];
 
-  for (final concept in ['a', 'b']) {
+  for (final concept in ['c1', 'c2']) {
     testWidgets('recent concept $concept', (tester) async {
-      debugRecentPictureConcept = concept == 'b';
-      addTearDown(() => debugRecentPictureConcept = false);
+      debugRecentPictureConcept = concept;
+      addTearDown(() => debugRecentPictureConcept = '');
       late Map<String, Uint8List> pictures;
       await tester.runAsync(() async {
         pictures = {

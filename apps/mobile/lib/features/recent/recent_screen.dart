@@ -220,9 +220,11 @@ class _RecentListPane extends ConsumerWidget {
   }
 }
 
-/// Concept B of #1102 (a branch for the owner's pick, not for main): the
-/// colleague's picture in front where there is one, the kind in words.
-bool debugRecentPictureConcept = false;
+/// Concepts of #1102 (a branch for the owner's pick, not for main): the
+/// arrow stays, and a colleague's picture is added. C1: the arrow column,
+/// then a small picture before the name. C2: the picture with the arrow as
+/// a mark on its corner; the plain arrow without a picture.
+String debugRecentPictureConcept = '';
 
 class _RecentRow extends ConsumerWidget {
   const _RecentRow({required this.call, required this.selected, required this.onPressed});
@@ -283,10 +285,8 @@ class _RecentRow extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
             style: NeoText.body.copyWith(color: context.neo.ink2),
           )
-        : debugRecentPictureConcept
-        ? NumberLine(number: number, before: kind, after: lineOrQueue)
         : (number.isEmpty && lineOrQueue.isEmpty ? null : NumberLine(number: number, after: lineOrQueue));
-    final picture = debugRecentPictureConcept && !call.fax
+    final picture = debugRecentPictureConcept.isNotEmpty && !call.fax
         ? ref.watch(personPictureProvider((accountId: null, number: call.number, small: true)))
         : null;
     final spoken = [
@@ -298,7 +298,39 @@ class _RecentRow extends ConsumerWidget {
     ].join(', ');
 
     return NeoRow(
-      leading: picture != null ? Avatar(name: title, picture: picture) : Icon(icon),
+      leadingWidth: debugRecentPictureConcept == 'c1' ? 60 : NeoSize.avatarRow,
+      leading: switch (debugRecentPictureConcept) {
+        'c1' => Row(
+          children: [
+            SizedBox(width: 20, child: Icon(icon)),
+            const SizedBox(width: NeoSpace.s3),
+            SizedBox.square(
+              dimension: 28,
+              child: picture == null ? null : Avatar(name: title, picture: picture, diameter: 28),
+            ),
+          ],
+        ),
+        'c2' when picture != null => SizedBox.square(
+          dimension: 40,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Avatar(name: title, picture: picture),
+              PositionedDirectional(
+                end: -4,
+                bottom: -4,
+                child: Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(color: context.neo.bg, shape: BoxShape.circle),
+                  child: Icon(icon, size: 14, color: context.neo.ink),
+                ),
+              ),
+            ],
+          ),
+        ),
+        _ => Icon(icon),
+      },
       title: title,
       subtitleWidget: second,
       trailing: Text(time, textDirection: TextDirection.ltr),

@@ -107,6 +107,7 @@ class NeoRow extends StatelessWidget {
     this.subtitle,
     this.subtitleWidget,
     this.leading,
+    this.leadingWidth = NeoSize.avatarRow,
     this.trailing,
     this.onPressed,
     this.selected = false,
@@ -120,6 +121,7 @@ class NeoRow extends StatelessWidget {
   final String? subtitle;
   final Widget? subtitleWidget;
   final Widget? leading;
+  final double leadingWidth;
   final Widget? trailing;
   final VoidCallback? onPressed;
 
@@ -178,7 +180,7 @@ class NeoRow extends StatelessWidget {
           children: [
             if (leading != null) ...[
               SizedBox(
-                width: NeoSize.avatarRow,
+                width: leadingWidth,
                 child: Center(
                   child: IconTheme.merge(
                     data: IconThemeData(color: c.ink2, size: 20),
