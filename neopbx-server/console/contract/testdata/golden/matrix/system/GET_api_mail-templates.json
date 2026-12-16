@@ -225,6 +225,12 @@
        },
        {
         "changed": 0,
+        "keys": 3,
+        "name": "settings_by_session",
+        "subject": "A system role changed"
+       },
+       {
+        "changed": 0,
         "keys": 12,
         "name": "settings_by_token",
         "subject": "An API token changed where sign-ins go"
@@ -268,7 +274,7 @@
       ],
       "limit": 100,
       "offset": 0,
-      "total": 28
+      "total": 29
      },
      "success": true
     }
