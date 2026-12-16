@@ -2044,7 +2044,8 @@
       "none_missed": "Tidak ada panggilan tak terjawab.",
       "none_outgoing": "Tidak ada panggilan keluar.",
       "open_dial_pad": "Buka papan panggil",
-      "recording": "Rekaman"
+      "recording": "Rekaman",
+      "unseen": "panggilan tak terjawab baru"
     },
     "search": {
       "call_number": "Telepon {number}",

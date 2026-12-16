@@ -4,6 +4,7 @@
  * the calls up now (/api/calls/live) and ending one
  * (POST /api/calls/{id}/hangup), joining two calls into a call of three
  * for the web caller (POST /api/calls/{id}/merge, when the server has it);
+ * the count of one's own missed calls not seen yet (/api/me/missed-calls);
  * the start page's state of the phone
  * system (GET /api/overview). One's own calls need no permission; call.view
  * adds the calls of the departments it reaches, call.control lets one end
@@ -182,6 +183,20 @@ export function listCalls(
 
 export function getCall(id: string, signal?: AbortSignal): Promise<Call> {
 	return api(wrapped(Call), `/api/calls/${encodeURIComponent(id)}`, { signal });
+}
+
+/** Missed calls of one's own extension not seen yet, and up to when they were (openapi.json MissedCallsSummary) */
+export const MissedCallsSummary = v.object({ unseen: v.number(), seen_at: TimeOrNull });
+export type MissedCallsSummary = v.InferOutput<typeof MissedCallsSummary>;
+
+/** GET /api/me/missed-calls: the count every device of the account shows */
+export function getMyMissedCalls(signal?: AbortSignal): Promise<MissedCallsSummary> {
+	return api(wrapped(MissedCallsSummary), '/api/me/missed-calls', { signal });
+}
+
+/** POST /api/me/missed-calls/seen: marks every missed call up to now seen; the other devices hear calls.missed_seen */
+export function markMyMissedCallsSeen(): Promise<MissedCallsSummary> {
+	return api(wrapped(MissedCallsSummary), '/api/me/missed-calls/seen', { method: 'POST', body: {} });
 }
 
 export const CallFilterChoice = v.object({ id: v.string(), name: v.string(), number: v.string() });

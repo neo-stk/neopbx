@@ -2044,7 +2044,8 @@
       "none_missed": "لا توجد مكالمات فائتة.",
       "none_outgoing": "لا توجد مكالمات صادرة.",
       "open_dial_pad": "فتح لوحة الاتصال",
-      "recording": "التسجيل"
+      "recording": "التسجيل",
+      "unseen": "مكالمات فائتة جديدة"
     },
     "search": {
       "call_number": "الاتصال بـ {number}",

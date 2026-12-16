@@ -2044,7 +2044,8 @@
       "none_missed": "Ei vastaamattomia puheluita.",
       "none_outgoing": "Ei lähteviä puheluita.",
       "open_dial_pad": "Avaa numeronäppäimistö",
-      "recording": "Nauhoitus"
+      "recording": "Nauhoitus",
+      "unseen": "uutta vastaamatonta puhelua"
     },
     "search": {
       "call_number": "Soita numeroon {number}",

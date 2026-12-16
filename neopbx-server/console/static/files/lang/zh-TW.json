@@ -2044,7 +2044,8 @@
       "none_missed": "沒有未接來電。",
       "none_outgoing": "沒有撥出電話。",
       "open_dial_pad": "開啟撥號鍵盤",
-      "recording": "錄音"
+      "recording": "錄音",
+      "unseen": "通新的未接來電"
     },
     "search": {
       "call_number": "撥打 {number}",

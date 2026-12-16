@@ -2044,7 +2044,8 @@
       "none_missed": "Keine verpassten Anrufe.",
       "none_outgoing": "Keine ausgehenden Anrufe.",
       "open_dial_pad": "Wähltastatur öffnen",
-      "recording": "Aufnahme"
+      "recording": "Aufnahme",
+      "unseen": "neue verpasste Anrufe"
     },
     "search": {
       "call_number": "{number} anrufen",

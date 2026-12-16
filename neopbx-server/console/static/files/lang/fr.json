@@ -2044,7 +2044,8 @@
       "none_missed": "Aucun appel manqué.",
       "none_outgoing": "Aucun appel sortant.",
       "open_dial_pad": "Ouvrir le clavier",
-      "recording": "Enregistrement"
+      "recording": "Enregistrement",
+      "unseen": "nouveaux appels manqués"
     },
     "search": {
       "call_number": "Appeler le {number}",

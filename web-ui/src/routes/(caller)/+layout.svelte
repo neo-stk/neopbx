@@ -35,6 +35,7 @@
 	import Glyph from '#lib/caller/Glyph.svelte';
 	import { keyAction } from '#lib/caller/keyboard.ts';
 	import { mini } from '#lib/caller/mini.svelte.ts';
+	import { missed } from '#lib/caller/missed.svelte.ts';
 	import NoMicrophone from '#lib/caller/NoMicrophone.svelte';
 	import { recent } from '#lib/caller/recent.svelte.ts';
 	import ReturnStrip from '#lib/caller/ReturnStrip.svelte';
@@ -45,7 +46,7 @@
 	import StatusButton from '#lib/caller/StatusButton.svelte';
 	import { myStatus } from '#lib/caller/status.svelte.ts';
 	import SystemButton from '#lib/caller/SystemButton.svelte';
-	import { CALLER_TABS, tabOf } from '#lib/caller/tabs.ts';
+	import { CALLER_TABS, tabOf, type CallerTab } from '#lib/caller/tabs.ts';
 	import '#lib/caller/tokens.css';
 	import { ringingCalls, ui, upCalls } from '#lib/caller/ui.svelte.ts';
 	import { viewport } from '#lib/caller/viewport.svelte.ts';
@@ -116,7 +117,6 @@
 	const moreEntries = $derived(phoneMoreEntries(session.nav));
 	let desktopUnreadChats = $state(0);
 	let desktopUnreadVoicemails = $state(0);
-	let seenRecentAt = $state(Date.now());
 	let desktopExtrasNotify: (() => void) | null = null;
 
 	/** Starts the caller with everything after a start; set once mounted (onMount) */
@@ -164,7 +164,6 @@
 	function desktopExtras(): DesktopStateExtras {
 		const extById = new Map(caller.colleagues.map((c) => [c.extension_id, c.number]));
 		const rows = recent.rows((id) => extById.get(id) ?? '');
-		const missed_calls = rows.filter((r) => r.kind === 'missed' && Date.parse(r.at) > seenRecentAt).length;
 		const recent_numbers: RecentNumber[] = [];
 		for (const r of rows) {
 			const cleaned = cleanNumber(r.callback || r.number);
@@ -176,7 +175,7 @@
 		const st = myStatus.current;
 		return {
 			...(st ? { user_status: st.status, status_names: st.names } : {}),
-			missed_calls,
+			missed_calls: missed.unseen,
 			unread_voicemails: desktopUnreadVoicemails,
 			unread_chats: desktopUnreadChats,
 			recent_numbers
@@ -249,6 +248,7 @@
 					phone.phone.recoverConnection();
 					void caller.loadColleagues();
 					void recent.reload();
+					void missed.load();
 					if (caller.profile?.features.status) void myStatus.load();
 					void refreshCounts();
 				}
@@ -346,13 +346,20 @@
 	$effect(() => {
 		const id = caller.profile?.extension?.id;
 		const withStatus = caller.profile?.features.status;
-		if (!id) return;
+		if (!id) {
+			missed.reset();
+			return;
+		}
 		untrack(() => {
 			void recent.load(id);
+			void missed.load();
 			if (withStatus) void myStatus.load();
 			void callerFax.loadBoxes();
 		});
 	});
+
+	// Missed calls: another device saw them, a call ended, or the socket came back
+	$effect(() => onConsoleEvents((ev) => void missed.event(ev)));
 
 	// Faxes that arrive or change: the tab's count, the list, and a line about a fax that arrived
 	$effect(() =>
@@ -379,6 +386,16 @@
 	const current = $derived(phone?.currentCall ?? up[0] ?? null);
 	const here = $derived(page.url.pathname.replace(/\/$/, ''));
 	const tab = $derived(tabOf(here, viewport.layout));
+
+	/** The count a tab shows: missed calls not seen yet on Recent, unread faxes on Fax */
+	function tabCount(id: CallerTab): number {
+		if (id === 'recent') return tab === 'recent' ? 0 : missed.unseen;
+		return id === 'fax' ? callerFax.unread : 0;
+	}
+
+	function tabCountText(id: CallerTab): string {
+		return id === 'recent' ? t('caller.recent.unseen') : t('caller.fax.unread');
+	}
 	const settingsOpen = $derived(tab === 'settings');
 	/** The tabs of this person: Fax only for someone who reads a fax box */
 	const tabs = $derived(CALLER_TABS.filter((tb) => tb.id !== 'fax' || callerFax.available));
@@ -441,9 +458,9 @@
 		if (!live) ui.escapeAt = 0;
 	});
 
-	// Viewing Recent clears the missed-call badge reported to the desktop app
+	// Viewing Recent marks the missed calls seen, on every device of the account
 	$effect(() => {
-		if (tab === 'recent') seenRecentAt = Date.now();
+		if (tab === 'recent' && missed.unseen > 0) void untrack(() => missed.seen());
 	});
 
 	// Re-report desktop tray status, unread counts and recent numbers when they change
@@ -451,7 +468,7 @@
 		void [
 			myStatus.current,
 			recent.calls,
-			seenRecentAt,
+			missed.unseen,
 			desktopUnreadChats,
 			desktopUnreadVoicemails,
 			caller.colleagues
@@ -580,7 +597,7 @@
 {#snippet listTabs(viaOpen = false)}
 	<nav class="list-tabs" aria-label={t('caller.sections')}>
 		{#each tabs.slice(1) as tb (tb.id)}
-			{@const count = tb.id === 'fax' ? callerFax.unread : 0}
+			{@const count = tabCount(tb.id)}
 			<a
 				href={link(tb.href)}
 				class="list-tab"
@@ -591,7 +608,7 @@
 					openTab(tb.href);
 				}}
 				>{count ? `${t(tb.key)} ` : t(tb.key)}{#if count}<span class="list-count">{count}</span><span
-						class="sr-only">{` ${t('caller.fax.unread')}`}</span
+						class="sr-only">{` ${tabCountText(tb.id)}`}</span
 					>{/if}</a
 			>
 		{/each}
@@ -787,7 +804,7 @@
 				{#if viewport.layout === 'phone'}
 					<nav class="np-tabbar" aria-label={t('caller.sections')}>
 						{#each tabs as tb (tb.id)}
-							{@const count = tb.id === 'fax' ? callerFax.unread : 0}
+							{@const count = tabCount(tb.id)}
 							<a
 								href={link(tb.href)}
 								class="tab"
@@ -801,7 +818,7 @@
 											>{count}</span
 										>{/if}</span
 								><span>{t(tb.key)}</span>{#if count}<span class="sr-only"
-										>{` ${count} ${t('caller.fax.unread')}`}</span
+										>{` ${count} ${tabCountText(tb.id)}`}</span
 									>{/if}</a
 							>
 						{/each}

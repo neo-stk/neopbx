@@ -2044,7 +2044,8 @@
       "none_missed": "Nessuna chiamata persa.",
       "none_outgoing": "Nessuna chiamata in uscita.",
       "open_dial_pad": "Apri la tastiera",
-      "recording": "Registrazione"
+      "recording": "Registrazione",
+      "unseen": "nuove chiamate perse"
     },
     "search": {
       "call_number": "Chiama {number}",

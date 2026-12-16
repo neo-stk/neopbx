@@ -2044,7 +2044,8 @@
       "none_missed": "Žádné zmeškané hovory.",
       "none_outgoing": "Žádné odchozí hovory.",
       "open_dial_pad": "Otevřít číselník",
-      "recording": "Nahrávka"
+      "recording": "Nahrávka",
+      "unseen": "nové zmeškané hovory"
     },
     "search": {
       "call_number": "Volat {number}",
