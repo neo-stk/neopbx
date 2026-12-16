@@ -103,3 +103,24 @@ func TestTheCallerEndsAnAdoptedCall(t *testing.T) {
 	wantOutcome(t, rec, engine.OutcomeAnswered, engine.EndedByCaller)
 	pbx.AssertIdle(ctx)
 }
+
+// On the real Asterisk a call the new engine cannot adopt is still ended
+// as an orphan: here its snapshot is gone (#2016). An unset variable reads
+// as not found there, so the channels do not count as an emergency call's.
+func TestANewEngineStillEndsACallItCannotAdopt(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, calls.Setup{Extensions: aliceAndBob()})
+	ctx := pbx.Context()
+	out, in := answered(t, pbx)
+	cl := pbx.ARI()
+	pbx.StopEngine()
+	app, err := cl.Application(ctx)
+	must(t, err)
+	for _, id := range app.Channels {
+		must(t, cl.SetVariable(ctx, id, engine.AdoptVar, ""))
+	}
+	pbx.StartEngine()
+	must(t, out.WaitEnded(ctx))
+	must(t, in.WaitEnded(ctx))
+	pbx.AssertIdle(ctx)
+}

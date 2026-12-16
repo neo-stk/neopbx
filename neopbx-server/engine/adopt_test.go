@@ -2,9 +2,11 @@ package engine
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 )
 
@@ -28,8 +30,12 @@ func TestAnEmergencyCallIsMarkedAndAdoptedAcrossARestart(t *testing.T) {
 		t.Fatalf("channels %v", app.Channels)
 	}
 	for _, id := range app.Channels {
-		if v, _ := h.ast.Variable(context.Background(), id, EmergencyVar); v != "1" {
-			t.Errorf("channel %s of the emergency call carries %s=%q", id, EmergencyVar, v)
+		want := "c1:caller"
+		if strings.HasPrefix(string(id), "c1-") {
+			want = "c1:callee"
+		}
+		if v, _ := h.ast.Variable(context.Background(), id, EmergencyVar); v != want {
+			t.Errorf("channel %s of the emergency call carries %s=%q, want %q", id, EmergencyVar, v, want)
 		}
 	}
 
@@ -53,4 +59,206 @@ func TestAnEmergencyCallIsMarkedAndAdoptedAcrossARestart(t *testing.T) {
 		t.Fatalf("record %+v", rec)
 	}
 	h.assertClean()
+}
+
+// ringingEmergencyRestart dials 112 on carrier A, which answers after
+// answerAfter, and restarts the engine while the line rings.
+func ringingEmergencyRestart(t *testing.T, answerAfter time.Duration) *routingHarness {
+	t.Helper()
+	h := newRoutingHarness(t)
+	h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: answerAfter})
+	h.a1.Dial("112")
+	h.settle()
+	h.advance(2 * time.Second)
+	if h.a1.TalksTo(h.carrierA) || h.carrierA.Calls() != 1 {
+		t.Fatalf("the line does not ring: %v", h.ast.Leftovers())
+	}
+	h.stopEngine()
+	h.startEngine()
+	h.ast.Disconnect()
+	h.ast.Reconnect()
+	h.settle()
+	return h
+}
+
+// An emergency call whose line still rings at the restart is taken over
+// and connects when the line answers: it is never left stuck (rule of
+// #2016).
+func TestAnEmergencyCallThatRingsAtARestartConnectsWhenTheLineAnswers(t *testing.T) {
+	h := ringingEmergencyRestart(t, 20*time.Second)
+	h.advance(emergencyPairWait + time.Second)
+	if h.a1.Calls() != 1 || h.carrierA.Calls() != 1 {
+		t.Fatalf("the ringing emergency call was ended: %v", h.ast.Leftovers())
+	}
+	live := h.liveCalls()
+	if len(live) != 1 || !live[0].Emergency || live[0].State != CallRinging {
+		t.Fatalf("live calls %+v", live)
+	}
+	h.advance(10 * time.Second)
+	if !h.a1.TalksTo(h.carrierA) {
+		t.Fatalf("caller and emergency service do not talk after the answer: %v", h.ast.Leftovers())
+	}
+	h.carrierA.HangUp()
+	h.settle()
+	rec, ok := h.journal.Get(live[0].ID)
+	if !ok || !rec.Emergency || rec.Outcome != OutcomeAnswered || rec.AnsweredAt.IsZero() {
+		t.Fatalf("record %+v", rec)
+	}
+	h.assertClean()
+}
+
+// The caller can give up on such a call: the line leg ends with it.
+func TestTheCallerEndsAnEmergencyCallThatRangAtARestart(t *testing.T) {
+	h := ringingEmergencyRestart(t, time.Minute)
+	h.advance(time.Second)
+	h.a1.HangUp()
+	h.settle()
+	if h.carrierA.Calls() != 0 {
+		t.Fatalf("the line still rings after the caller hung up: %v", h.ast.Leftovers())
+	}
+	h.assertClean()
+}
+
+// The snapshot does not grow with the call: a call held and resumed 50
+// times keeps a small one, and after a restart its record still has every
+// hold, read back from the journal (#2016).
+func TestTheSnapshotStaysSmallAndTheHistoryComesFromTheJournal(t *testing.T) {
+	s := newTwoUsers(t, fake.Behaviour{AnswerAfter: time.Second}, fake.Behaviour{})
+	s.a1.Dial("202")
+	s.advance(time.Second)
+	app, err := s.ast.Application(context.Background())
+	if err != nil || len(app.Channels) != 2 {
+		t.Fatalf("channels %v %v", app.Channels, err)
+	}
+	size := func() int {
+		v, _ := s.ast.Variable(context.Background(), app.Channels[0], AdoptVar)
+		return len(v)
+	}
+	first := size()
+	for range 50 {
+		s.a1.Hold()
+		s.advance(time.Second)
+		s.a1.Resume()
+		s.advance(time.Second)
+	}
+	if n := size(); n == 0 || n > first+200 {
+		t.Fatalf("the snapshot grew from %d to %d bytes", first, n)
+	}
+	before, _ := s.journal.Get("c1")
+
+	s.stopEngine()
+	s.startEngine()
+	s.ast.Disconnect()
+	s.ast.Reconnect()
+	s.settle()
+	s.advance(3 * time.Second)
+	if !s.a1.TalksTo(s.b1) {
+		t.Fatalf("the call did not survive the restart: %v", s.ast.Leftovers())
+	}
+	s.a1.HangUp()
+	s.settle()
+	rec, _ := s.journal.Get("c1")
+	if len(rec.Segments) < len(before.Segments) || len(before.Segments) < 50 {
+		t.Fatalf("the record lost its history: %d segments before the restart, %d at the end", len(before.Segments), len(rec.Segments))
+	}
+	for i, seg := range before.Segments[:len(before.Segments)-1] {
+		if rec.Segments[i].Kind != seg.Kind || !rec.Segments[i].StartedAt.Equal(seg.StartedAt) {
+			t.Fatalf("segment %d is %+v, was %+v", i, rec.Segments[i], seg)
+		}
+	}
+	s.assertClean()
+}
+
+// A call a phone holds when the server restarts shows as held after the
+// adoption (#2016).
+func TestAPhoneHoldShowsAfterARestart(t *testing.T) {
+	s := newTwoUsers(t, fake.Behaviour{AnswerAfter: time.Second}, fake.Behaviour{})
+	s.a1.Dial("202")
+	s.advance(time.Second)
+	s.a1.Hold()
+	s.settle()
+	s.stopEngine()
+	s.startEngine()
+	s.ast.Disconnect()
+	s.ast.Reconnect()
+	s.settle()
+	s.advance(3 * time.Second)
+	if live := s.liveCalls(); len(live) != 1 || !live[0].Held {
+		t.Fatalf("the held call shows as %+v", live)
+	}
+	s.a1.Resume()
+	s.settle()
+	if live := s.liveCalls(); len(live) != 1 || live[0].Held {
+		t.Fatalf("the resumed call shows as %+v", live)
+	}
+	s.a1.HangUp()
+	s.settle()
+	s.assertClean()
+}
+
+// A snapshot that names another device than the channel's endpoint is not
+// adopted: the call is cleared as an orphan (#2016).
+func TestASnapshotThatNamesAnotherDeviceIsNotAdopted(t *testing.T) {
+	s := talkThenRestart(t, func(s *twoUsers, chans []asterisk.ChannelID) {
+		for _, id := range chans {
+			v, _ := s.ast.Variable(context.Background(), id, AdoptVar)
+			if !strings.Contains(v, `"device":"b1"`) {
+				t.Fatalf("snapshot %s", v)
+			}
+			if err := s.ast.SetVariable(context.Background(), id, AdoptVar, strings.ReplaceAll(v, `"device":"b1"`, `"device":"b2"`)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+	s.advance(3 * time.Second)
+	if s.a1.Calls() != 0 || s.b1.Calls() != 0 {
+		t.Fatalf("a call whose snapshot names another device was adopted: %v", s.ast.Leftovers())
+	}
+	s.assertClean()
+}
+
+// A snapshot write that fails clears the snapshot on both channels, so a
+// restart never adopts an old one, and the next save writes it again
+// (#2016).
+func TestAFailedSnapshotWriteClearsItAndTheNextSaveWritesAgain(t *testing.T) {
+	h := newHarness(t, func(c *Config) { c.CommandTimeout = 50 * time.Millisecond })
+	s := &twoUsers{harness: h}
+	s.alice = h.user("alice", "201", "Alice Example")
+	s.bob = h.user("bob", "202", "Bob Example")
+	s.a1 = h.device(s.alice, "a1", fake.Behaviour{})
+	s.b1 = h.device(s.bob, "b1", fake.Behaviour{AnswerAfter: time.Second})
+	s.b2 = h.device(s.bob, "b2", fake.Behaviour{})
+	s.a1.Dial("202")
+	s.settle()
+	s.advance(time.Second)
+	if !s.a1.TalksTo(s.b1) {
+		t.Fatal("call does not talk")
+	}
+	// The phone's hold changes the snapshot; its write fails.
+	h.ast.Stall("set channel variable", 1)
+	s.a1.Hold()
+	s.settle()
+	app, err := h.ast.Application(context.Background())
+	if err != nil || len(app.Channels) != 2 {
+		t.Fatalf("channels %v %v", app.Channels, err)
+	}
+	snapshots := func() (n int) {
+		for _, id := range app.Channels {
+			if v, _ := h.ast.Variable(context.Background(), id, AdoptVar); v != "" {
+				n++
+			}
+		}
+		return n
+	}
+	if n := snapshots(); n != 0 {
+		t.Fatalf("%d channels keep a snapshot after a failed write", n)
+	}
+	s.a1.Resume()
+	s.settle()
+	if n := snapshots(); n != 2 {
+		t.Fatalf("%d channels have a snapshot after the next save", n)
+	}
+	s.a1.HangUp()
+	s.settle()
+	s.assertClean()
 }

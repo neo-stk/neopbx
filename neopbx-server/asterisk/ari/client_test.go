@@ -952,3 +952,29 @@ func TestTheConnectionIsReportedOnceAsteriskKnowsTheApplication(t *testing.T) {
 		t.Errorf("%d subscription attempts before the connection was reported, want 3", n)
 	}
 }
+
+// SetVariable sends its name and value in a JSON body: Asterisk's HTTP
+// server refuses a request line longer than 4 KB, and the adoption
+// snapshot can be longer (#2016).
+func TestSetVariableSendsAJSONBody(t *testing.T) {
+	s := newARIServer(t)
+	c := s.client(t)
+	s.answer("POST", "/channels/c1/variable", http.StatusNoContent, "")
+	value := `{"call":"c1","name":"Ä, \"x\""}` + strings.Repeat("x", 5000)
+	if err := c.SetVariable(t.Context(), "c1", "NEOPBX_ADOPT", value); err != nil {
+		t.Fatal(err)
+	}
+	var got *recorded
+	for _, r := range s.recorded() {
+		if r.Path == "/channels/c1/variable" {
+			got = &r
+		}
+	}
+	if got == nil || got.Method != "POST" || len(got.Query) != 0 {
+		t.Fatalf("request %+v", got)
+	}
+	var body map[string]string
+	if err := json.Unmarshal([]byte(got.Body), &body); err != nil || body["variable"] != "NEOPBX_ADOPT" || body["value"] != value {
+		t.Fatalf("body %q: %v", got.Body, err)
+	}
+}

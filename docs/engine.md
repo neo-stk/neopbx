@@ -295,21 +295,31 @@ Asterisk keeps a call's channels and bridge while the server restarts or updates
 adopts the calls it can rebuild instead of ending them (#2016):
 
 - While a call talks between two parties in its own bridge, the engine keeps a snapshot on both
-  channels (`NEOPBX_ADOPT`): the call record, the legs with their device or trunk, the counters of
-  ids, and the end of a maximum duration. It writes it again when it changes. Asterisk's HTTP server
-  refuses a request line over 4 KB, so the ARI client sends channel variables in the body.
+  channels (`NEOPBX_ADOPT`): the record's fixed fields, the live legs with their device or line,
+  results and hold state, the open segment, the counters of ids, and the end of a maximum duration.
+  It does not grow with the call: the history (every leg and segment so far) comes back from the
+  journal by the call's id (`JournalReader`), from its queue or the database. The engine writes the
+  snapshot again when it changes. A write that fails clears it on both channels, so a restart never
+  adopts an old one, and logs one line; the next save tries again. The ARI client sends channel
+  variables in the body, since Asterisk's HTTP server refuses a request line over 4 KB.
 - At its first connect, before the orphan check, the engine reads the snapshots of the channels it
-  does not know. It adopts a call when its bridge holds exactly the two channels, both are up and
-  every device is still known. It rebuilds the call as `Talk` and attaches the companions again, so
-  hold, transfer, recording and hang-up work as before. After a takeover by another client it adopts
-  nothing.
+  does not know. It adopts a call when its bridge holds exactly the two channels, both are up, each
+  channel's endpoint is the device or line the snapshot names, and every device is still known. It
+  rebuilds the call as `Talk`, with the live legs and the open segment reopened where the journal
+  closed them at its start, and attaches the companions again, so hold, transfer, recording and
+  hang-up work as before. After a takeover by another client it adopts nothing.
 - Anything else is an orphan as before: a call that rang, waited in a queue or a menu, or was in a
   transfer, conference or park when the server stopped. A recording that ran keeps writing its
   file in Asterisk, which the new server does not know.
-- Emergency calls are never ended as orphans. Their channels carry `NEOPBX_EMERGENCY=1` from the
-  moment the call becomes one (set on the legs that are up, and in the originate of legs dialled
-  later). The adoption takes them first, and the orphan check and the orphan scan leave a channel
-  that carries it, and a bridge that holds one, alone.
+- Emergency calls are never ended as orphans and never left stuck. Their channels carry
+  `NEOPBX_EMERGENCY=<call id>:<role>` from the moment the call becomes one (set on the legs that are
+  up, and in the originate of legs dialled later), and an emergency call keeps a snapshot while its
+  lines ring too. The adoption takes emergency calls first: a talking one as any call, one whose
+  line still rings as a ringing call that connects when the line answers (`adoptedRing`). Without a
+  usable snapshot it pairs the marked channels of one call, the caller's and the line legs, from
+  the marks. A marked channel it cannot pair is ended 10 seconds after the start, with its call's
+  bridge, so the caller can dial again; the orphan check and the orphan scan leave marked channels
+  to that.
 
 ### Companions
 

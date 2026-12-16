@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -197,27 +198,69 @@ func TestRestartedEngineClearsACallItCannotAdopt(t *testing.T) {
 	s.assertClean()
 }
 
-// A channel of an emergency call is never ended as an orphan, also when
-// the new engine cannot adopt its call (rule of #2016), nor is its
-// bridge removed.
-func TestRestartedEngineNeverEndsAnEmergencyCall(t *testing.T) {
-	s := talkThenRestart(t, func(s *twoUsers, chans []asterisk.ChannelID) {
-		for _, id := range chans {
-			if err := s.ast.SetVariable(context.Background(), id, AdoptVar, ""); err != nil {
-				t.Fatal(err)
-			}
-			if err := s.ast.SetVariable(context.Background(), id, EmergencyVar, "1"); err != nil {
-				t.Fatal(err)
-			}
+// markAsEmergency marks a two-user call's channels as an emergency
+// call's, as the engine does: alice's channel is the caller's.
+func markAsEmergency(t *testing.T, s *twoUsers, chans []asterisk.ChannelID, only asterisk.ChannelID) {
+	t.Helper()
+	for _, id := range chans {
+		if err := s.ast.SetVariable(context.Background(), id, AdoptVar, ""); err != nil {
+			t.Fatal(err)
 		}
-	})
+		if only != "" && id != only {
+			continue
+		}
+		role := RoleCaller
+		if strings.HasPrefix(string(id), "c1-") {
+			role = RoleCallee
+		}
+		if err := s.ast.SetVariable(context.Background(), id, EmergencyVar, emergencyMark("c1", role)); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// An emergency call whose snapshot is gone, as one answered a moment
+// before the restart, is not ended as an orphan: the new engine pairs its
+// marked channels and takes it over (rule of #2016).
+func TestRestartedEngineNeverEndsAnEmergencyCall(t *testing.T) {
+	s := talkThenRestart(t, func(s *twoUsers, chans []asterisk.ChannelID) { markAsEmergency(t, s, chans, "") })
 	s.advance(2 * orphanAge)
 	if !s.a1.TalksTo(s.b1) || !s.b1.TalksTo(s.a1) {
 		t.Fatalf("an emergency call was ended as an orphan: %v", s.ast.Leftovers())
 	}
-	s.a1.HangUp()
+	if live := s.liveCalls(); len(live) != 1 || !live[0].Emergency || live[0].State != CallTalking {
+		t.Fatalf("live calls %+v", live)
+	}
 	s.b1.HangUp()
 	s.settle()
+	if s.a1.Calls() != 0 {
+		t.Fatalf("the caller still has the call: %v", s.ast.Leftovers())
+	}
+	s.assertClean()
+}
+
+// A marked channel with no partner the new engine can pair it with is
+// ended after emergencyPairWait, so the caller can dial again: an
+// emergency call is never left stuck (rule of #2016).
+func TestRestartedEngineEndsAnUnpairedEmergencyChannel(t *testing.T) {
+	var caller asterisk.ChannelID
+	s := talkThenRestart(t, func(s *twoUsers, chans []asterisk.ChannelID) {
+		for _, id := range chans {
+			if !strings.HasPrefix(string(id), "c1-") {
+				caller = id
+			}
+		}
+		markAsEmergency(t, s, chans, caller)
+	})
+	s.advance(emergencyPairWait - time.Second)
+	if s.a1.Calls() != 1 {
+		t.Fatalf("the caller's channel ended before the wait: %v", s.ast.Leftovers())
+	}
+	s.advance(2 * time.Second)
+	if s.a1.Calls() != 0 || s.b1.Calls() != 0 {
+		t.Fatalf("an unpaired emergency channel stays: %v", s.ast.Leftovers())
+	}
+	s.assertClean()
 }
 
 func TestOrphanGraceLetsQueuedCallsClaimTheirChannels(t *testing.T) {
