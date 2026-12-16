@@ -27,6 +27,7 @@ func TestTheQueuesPromptsAreInTheCatalogue(t *testing.T) {
 		{ID: PromptNoAgents},
 		{ID: PromptAgentLoggedIn},
 		{ID: PromptAgentLoggedOut},
+		{ID: PromptHoursClosed},
 		{ID: "queue.still_busy"},
 		{ID: "queue.thanks_for_waiting"},
 		{ID: "queue.welcome"},

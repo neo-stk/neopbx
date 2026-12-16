@@ -73,7 +73,11 @@ func (a *codeApp) Enter(c *engine.Call) {
 		return
 	}
 	ext := c.DialledBy()
-	if ext == "" || !a.m.loginAll(ext, a.queue, a.login, c.ID) {
+	found, closed := false, false
+	if ext != "" {
+		found, closed = a.m.loginAll(ext, a.queue, a.login, c.ID)
+	}
+	if !found {
 		c.End(engine.OutcomeUnknownNumber, engine.EndedBySystem, asterisk.CauseUnallocated)
 		return
 	}
@@ -82,7 +86,11 @@ func (a *codeApp) Enter(c *engine.Call) {
 		return
 	}
 	prompt := PromptAgentLoggedOut
-	if a.login {
+	switch {
+	case closed:
+		// The queue is closed by its office hours: the login does not take
+		prompt = PromptHoursClosed
+	case a.login:
 		prompt = PromptAgentLoggedIn
 	}
 	id, err := a.m.opts.Announcer.Play(c, c.Caller(), "", Prompt{ID: prompt})

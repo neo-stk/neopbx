@@ -91,6 +91,7 @@
         "priority": 0,
         "priority_callers": [],
         "ring_seconds": 20,
+        "schedule_id": "",
         "sla_seconds": 0,
         "stats_reset": "daily",
         "strategy": "hunt",

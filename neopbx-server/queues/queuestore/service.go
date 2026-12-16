@@ -11,10 +11,12 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues"
+	"github.com/neodeskapp/neopbx/neopbx-server/schedules"
 )
 
 // EventQueueChanged is the bus event with a queue's live numbers. Its data:
@@ -82,10 +84,15 @@ func (s *Service) Run(ctx context.Context) {
 		defer s.bus.Unsubscribe(sub)
 		statuses = sub.Ch
 	}
+	hours := time.NewTicker(hoursEvery)
+	defer hours.Stop()
+	s.followHours(ctx)
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-hours.C:
+			s.followHours(ctx)
 		case <-s.wake:
 			s.load(ctx)
 		case c := <-s.changes:
@@ -147,6 +154,79 @@ func (s *Service) followStatus(ctx context.Context, data map[string]string) {
 	if err != nil {
 		logging.Logf("queues", "WARN: could not follow a status change of extension %d: %v", ext, err)
 		return
+	}
+	if changed {
+		s.Reload()
+	}
+}
+
+// hoursEvery is how often Run reads the queues' office hours; a variable
+// for tests.
+var hoursEvery = time.Minute
+
+// followHours logs agents out of a queue whose office hours closed, and
+// back in when they open (#308). A queue without a schedule is open.
+func (s *Service) followHours(ctx context.Context) {
+	rows, err := s.db.Query(ctx, `SELECT id, department_id, schedule_id, hours_closed FROM queues WHERE schedule_id <> '' OR hours_closed = 1`)
+	if err != nil {
+		logging.Logf("queues", "WARN: could not read the queues' office hours: %v", err)
+		return
+	}
+	type queue struct {
+		id, dept int64
+		schedule string
+		closed   bool
+	}
+	var list []queue
+	for rows.Next() {
+		var q queue
+		var c int
+		if err := rows.Scan(&q.id, &q.dept, &q.schedule, &c); err != nil {
+			rows.Close()
+			return
+		}
+		q.closed = c == 1
+		list = append(list, q)
+	}
+	rows.Close()
+	now := s.Store.now()
+	changed := false
+	for _, q := range list {
+		closed := false
+		if q.schedule != "" {
+			sched, err := schedules.GetText(ctx, s.db, q.schedule)
+			if err != nil {
+				continue
+			}
+			closed = sched.HoursAt(now, schedules.Location(ctx, s.db, sched)) != engine.HoursOpen
+		}
+		if closed == q.closed {
+			continue
+		}
+		err := s.db.InTx(ctx, func(tx *store.Tx) error {
+			in, out, err := s.Store.ApplyHours(ctx, tx, q.id, closed)
+			if err != nil {
+				return err
+			}
+			changed = true
+			actor := auditlog.Actor{Via: auditlog.ViaSystem}
+			for _, list := range []struct {
+				ids    []int64
+				action string
+			}{{in, "queue.agent_logged_in"}, {out, "queue.agent_logged_out"}} {
+				for _, ext := range list.ids {
+					if err := auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: list.action, TargetType: "queue",
+						TargetID: strconv.FormatInt(q.id, 10), DepartmentID: q.dept,
+						Details: map[string]any{"extension_id": strconv.FormatInt(ext, 10), "reason": "office_hours"}}); err != nil {
+						return err
+					}
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			logging.Logf("queues", "WARN: could not follow the office hours of queue %d: %v", q.id, err)
+		}
 	}
 	if changed {
 		s.Reload()

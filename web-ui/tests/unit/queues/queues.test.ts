@@ -76,6 +76,7 @@ const queue: Queue = {
 	callback_prefix: '',
 	leave_prompts: true,
 	followup_days: 7,
+	schedule_id: '',
 	priority_callers: ['+4930231255*'],
 	timeout_destination: { kind: 'extension', id: '7' },
 	full_destination: null,
@@ -146,10 +147,12 @@ describe('the queue form', () => {
 		const f = formFrom(queue);
 		f.wrap_up_seconds = 30;
 		f.full_destination = 'queue:4';
+		f.schedule_id = '12';
 		f.agents = moveAgent(f.agents, 1, -1);
 		expect(changesFrom(queue, f)).toEqual({
 			wrap_up_seconds: 30,
 			full_destination: { kind: 'queue', id: '4' },
+			schedule_id: '12',
 			agents: [
 				{ extension_id: '8', skill: 2, logged_in: false },
 				{ extension_id: '7', skill: 1, logged_in: true }

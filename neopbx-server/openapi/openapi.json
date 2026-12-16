@@ -31506,6 +31506,10 @@
                     "type": "integer",
                     "description": "How many days the queue's abandoned calls stay on its team's follow-up list, 0 to 365; 0 keeps no list. 7 by default."
                   },
+                  "schedule_id": {
+                    "type": "string",
+                    "description": "The office hours the queue follows: while they are not open its agents are logged out and nobody can log in; when they open again the agents it logged out are logged back in. \"\" for none, the default."
+                  },
                   "callback_prefix": {
                     "type": "string",
                     "description": "Up to four digits dialled before a callback number that is not in E.164."
@@ -31870,6 +31874,10 @@
                   "followup_days": {
                     "type": "integer",
                     "description": "How many days the queue's abandoned calls stay on its team's follow-up list, 0 to 365; 0 keeps no list. 7 by default."
+                  },
+                  "schedule_id": {
+                    "type": "string",
+                    "description": "The office hours the queue follows: while they are not open its agents are logged out and nobody can log in; when they open again the agents it logged out are logged back in. \"\" for none, the default."
                   },
                   "callback_prefix": {
                     "type": "string",
@@ -76568,7 +76576,8 @@
               "did",
               "inbound_rule",
               "ivr_menu",
-              "live_chat_widget"
+              "live_chat_widget",
+              "queue"
             ]
           },
           "id": {
@@ -77234,6 +77243,7 @@
           "callback_on_timeout",
           "leave_prompts",
           "followup_days",
+          "schedule_id",
           "callback_prefix",
           "priority_callers",
           "timeout_destination",
@@ -77387,6 +77397,10 @@
           "followup_days": {
             "type": "integer",
             "description": "How many days the queue's abandoned calls stay on its team's follow-up list, 0 to 365; 0 keeps no list. 7 by default."
+          },
+          "schedule_id": {
+            "type": "string",
+            "description": "The office hours the queue follows: while they are not open its agents are logged out and nobody can log in; when they open again the agents it logged out are logged back in. \"\" for none, the default."
           },
           "callback_prefix": {
             "type": "string",
@@ -77594,6 +77608,7 @@
           "callback_on_timeout",
           "leave_prompts",
           "followup_days",
+          "schedule_id",
           "callback_prefix",
           "priority_callers",
           "timeout_destination",
@@ -77748,6 +77763,10 @@
           "followup_days": {
             "type": "integer",
             "description": "How many days the queue's abandoned calls stay on its team's follow-up list, 0 to 365; 0 keeps no list. 7 by default."
+          },
+          "schedule_id": {
+            "type": "string",
+            "description": "The office hours the queue follows: while they are not open its agents are logged out and nobody can log in; when they open again the agents it logged out are logged back in. \"\" for none, the default."
           },
           "callback_prefix": {
             "type": "string",

@@ -120,6 +120,17 @@ number are not offered a callback.
 - Agent states: `available`, `ringing`, `busy` (on any call), `wrap_up`, `on_break`, `logged_out`.
 - After a queue call ends, the agent stays in `wrap_up` for the queue's `wrap_up_seconds`.
 
+### Office hours
+
+A queue can follow office hours (`schedule_id`, none by default; **Office hours** in the queue's
+sheet). While they are not open (closed, on a break or a holiday) the queue logs out every agent
+logged in and marks them, and nobody can log in: a login in the console, the web caller or the
+phone app is refused with `queue_closed`, and `*62` plays `hours.closed` and changes nothing. When
+the hours open again, the agents the queue logged out are logged back in; an agent who logged out
+by hand in between stays out. The queue service reads the hours once a minute and writes each
+login and logout with an audit entry (`reason` `office_hours`). A status that would log an agent
+back in while the queue is closed brings them back when it opens instead.
+
 ### Following up abandoned calls
 
 A caller who hangs up while waiting stays on the queue's follow-up list for `followup_days` (7 by

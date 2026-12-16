@@ -483,3 +483,23 @@ func TestAFeatureCodeFromSomeoneWhoIsNoAgentIsRefused(t *testing.T) {
 	}
 	h.assertClean()
 }
+
+// A login by code to a queue closed by its office hours does not take,
+// and the agent hears why (#308); a logout still works.
+func TestALoginCodeWhileTheQueueIsClosedSaysSo(t *testing.T) {
+	h := newHarness(t)
+	rec := &heard{}
+	h.m.opts.Announcer = rec
+	ag := h.agents(1, fake.Behaviour{})
+	h.load(h.queue("q1", "801", RingAll, 1, func(q *Queue) { q.Agents[0].LoggedIn = false; q.Closed = true }))
+
+	ag[0].Dial("*62")
+	h.advance(3 * time.Second)
+	if got := rec.take(); !slices.Equal(got, []string{PromptHoursClosed}) {
+		t.Fatalf("played %v, want %s", got, PromptHoursClosed)
+	}
+	if s := h.live("q1").Members[0].State; s != AgentLoggedOut {
+		t.Fatalf("a1 is %s in a closed queue", s)
+	}
+	h.assertClean()
+}

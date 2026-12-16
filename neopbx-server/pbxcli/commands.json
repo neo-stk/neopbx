@@ -7979,6 +7979,13 @@
           "field": "followup_days"
         },
         {
+          "name": "schedule",
+          "in": "body",
+          "type": "string",
+          "help": "id of the office hours the queue follows, \"\" for none",
+          "field": "schedule_id"
+        },
+        {
           "name": "callback-prefix",
           "in": "body",
           "type": "string",
@@ -8261,6 +8268,13 @@
           "type": "int",
           "help": "days abandoned calls stay on the follow-up list, 0 for none (7 by default)",
           "field": "followup_days"
+        },
+        {
+          "name": "schedule",
+          "in": "body",
+          "type": "string",
+          "help": "id of the office hours the queue follows, \"\" for none",
+          "field": "schedule_id"
         },
         {
           "name": "callback-prefix",

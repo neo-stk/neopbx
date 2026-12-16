@@ -909,8 +909,10 @@ func (m *Manager) setLogin(q *queueState, mb *member, in bool, by AgentChange) {
 }
 
 // loginAll logs an extension in or out of every queue it is an agent of,
-// or of one queue by its number. It reports whether it is an agent there.
-func (m *Manager) loginAll(ext, number string, in bool, callID string) bool {
+// or of one queue by its number. It reports whether it is an agent there,
+// and closed when it asked to log in and every such queue is closed by its
+// office hours (#308).
+func (m *Manager) loginAll(ext, number string, in bool, callID string) (found, closed bool) {
 	return m.loginWhere(ext, func(q *queueState) bool { return number == "" || q.cfg.Number == number }, in,
 		AgentChange{Reason: "feature_code", CallID: callID})
 }
@@ -920,12 +922,16 @@ func (m *Manager) loginAll(ext, number string, in bool, callID string) bool {
 // flow flowID on call callID (#544). It runs in the engine's loop and
 // reports whether the extension is an agent there.
 func (m *Manager) AgentLogin(ext, queueID string, in bool, flowID, callID string) bool {
-	return m.loginWhere(ext, func(q *queueState) bool { return queueID == "" || q.cfg.ID == queueID }, in,
+	found, _ := m.loginWhere(ext, func(q *queueState) bool { return queueID == "" || q.cfg.ID == queueID }, in,
 		AgentChange{Reason: "call_flow", CallID: callID, FlowID: flowID})
+	return found
 }
 
-func (m *Manager) loginWhere(ext string, match func(*queueState) bool, in bool, by AgentChange) bool {
-	found := false
+// loginWhere logs the extension in or out of the matching queues it is an
+// agent of. A queue closed by its office hours takes no login (#308);
+// closed reports that every matching queue was.
+func (m *Manager) loginWhere(ext string, match func(*queueState) bool, in bool, by AgentChange) (found, closed bool) {
+	open := false
 	for _, q := range m.queues {
 		if !match(q) {
 			continue
@@ -935,10 +941,14 @@ func (m *Manager) loginWhere(ext string, match func(*queueState) bool, in bool, 
 			continue
 		}
 		found = true
+		if in && q.cfg.Closed {
+			continue
+		}
+		open = true
 		m.setLogin(q, mb, in, by)
 	}
 	m.dispatch()
-	return found
+	return found, found && in && !open
 }
 
 // scheduleReset sets the timer of the next counter reset.

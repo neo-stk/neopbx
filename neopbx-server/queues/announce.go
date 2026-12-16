@@ -23,6 +23,9 @@ const (
 	PromptNoAgents         = "queue.no_agents"
 	PromptAgentLoggedIn    = "queue.agent_logged_in"
 	PromptAgentLoggedOut   = "queue.agent_logged_out"
+	// PromptHoursClosed tells an agent that logs in to a queue closed by
+	// its office hours why it does not take (#308).
+	PromptHoursClosed = "hours.closed"
 )
 
 // Prompt is one prompt of the catalogue with its values ("position": 3).
@@ -67,6 +70,7 @@ var DefaultTones = Tones{
 	PromptNoAgents:         1150,
 	PromptAgentLoggedIn:    1350,
 	PromptAgentLoggedOut:   1050,
+	PromptHoursClosed:      1025,
 }
 
 // Media returns the media URIs Tones plays for prompts: one tone of a
