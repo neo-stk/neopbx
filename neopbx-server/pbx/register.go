@@ -17,10 +17,25 @@ import (
 // register, or its configuration is not applied yet.
 var ErrNoRegistration = errors.New("pbx: the trunk has no registration in Asterisk")
 
+// ErrSignInUnderWay is what RefreshRegistration returns while the
+// trunk's last sign-in still waits for Asterisk's answer (#1867); the
+// error is a SignInUnderWay, which says when to try again.
+var ErrSignInUnderWay = errors.New("pbx: a sign-in of the trunk is under way")
+
+// SignInUnderWay is ErrSignInUnderWay with the time until the sign-in
+// under way is let go at the latest.
+type SignInUnderWay struct{ RetryAfter time.Duration }
+
+func (e SignInUnderWay) Error() string { return ErrSignInUnderWay.Error() }
+func (e SignInUnderWay) Unwrap() error { return ErrSignInUnderWay }
+
 // RefreshRegistration has Asterisk send the trunk's REGISTER again now,
 // over the control socket, and forget the last state it polled, so the
 // next status shows the new answer. resource is the trunk's endpoint
-// name, trk-<id>.
+// name, trk-<id>. One sign-in of a trunk goes out at a time. On an
+// Asterisk with the sign-in guard's patch (signin.go), it sends nothing
+// while the trunk's last sign-in waits for its answer and returns a
+// SignInUnderWay.
 func (s *Service) RefreshRegistration(ctx context.Context, resource string) error {
 	if s == nil {
 		return ErrOff
@@ -31,7 +46,30 @@ func (s *Service) RefreshRegistration(ctx context.Context, resource string) erro
 	if !strings.HasPrefix(resource, engine.TrunkEndpointPrefix) || strings.ContainsAny(resource, " \t\r\n\x00") {
 		return ErrNoRegistration
 	}
-	out, err := s.o.Control.Command(ctx, "pjsip send register "+resource)
+	unlock, err := s.lockTrunk(ctx, resource)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	guarded := s.signInGuarded(ctx)
+	if guarded {
+		if err := s.SignInUnderWay(ctx, resource); err != nil {
+			return err
+		}
+	}
+	before, err := s.RegistrationNow(ctx, resource)
+	if err != nil {
+		return err
+	}
+	// The look right before the send updates the record too: a sign-in
+	// that one failed look above did not show still holds the trunk
+	if guarded {
+		if left := s.signInLeft(resource); left > 0 {
+			return SignInUnderWay{RetryAfter: left}
+		}
+	}
+	sent := s.now()
+	out, err := s.sendSignIn(ctx, resource)
 	if err != nil {
 		return err
 	}
@@ -39,6 +77,9 @@ func (s *Service) RefreshRegistration(ctx context.Context, resource string) erro
 	// name it has no registration of.
 	if strings.Contains(out, "Unable to retrieve registration") {
 		return ErrNoRegistration
+	}
+	if guarded {
+		s.keepSignIn(resource, sent, before)
 	}
 	return nil
 }
@@ -172,7 +213,9 @@ func (s *Service) RegistrationNow(ctx context.Context, resource string) (Registr
 	s.regs.Store(&m)
 	s.regMu.Unlock()
 	s.liveTrunks()
-	return ParseRegistrationLines(text)[resource], nil
+	lines := ParseRegistrationLines(text)
+	s.observeSignIns(lines)
+	return lines[resource], nil
 }
 
 // Contact is what Asterisk knows of the provider a trunk points at, from
@@ -271,9 +314,11 @@ const (
 // so the line would stay unregistered (#898). The watch sends the sign-in
 // again whenever the registration is overdue, a few times, until Asterisk
 // has the provider's answer (registered, or refused with its own retry
-// scheduled) or registrationWatchFor ends. Each look updates the line's
-// state as the background poll does. One watch runs per trunk; the
-// service's end ends it.
+// scheduled) or registrationWatchFor ends. A send waits while the last
+// sign-in is under way (RefreshRegistration, signIn), so one that is
+// never answered goes again only after signInLimit. Each look updates
+// the line's state as the background poll does. One watch runs per
+// trunk; the service's end ends it.
 func (s *Service) WatchRegistration(resource string) {
 	if s == nil || s.o.Control == nil {
 		return
@@ -336,11 +381,15 @@ func (s *Service) watchRegistration(ctx context.Context, resource string, sleep 
 			qctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 			err := s.RefreshRegistration(qctx, resource)
 			cancel()
-			if err != nil {
+			switch {
+			case errors.Is(err, ErrSignInUnderWay):
+				// The last sign-in still waits for its answer: look again
+			case err != nil:
 				return
+			default:
+				sends++
+				lastSend = waited
 			}
-			sends++
-			lastSend = waited
 		}
 		if waited >= registrationWatchFor || !sleep(registrationWatchEvery) {
 			return

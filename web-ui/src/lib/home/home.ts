@@ -107,6 +107,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_config_detail'),
 				actionLabel: t('home.att_engine_action')
 			};
+		case 'asterisk_outdated':
+			return {
+				title: t('home.att_asterisk_outdated_title'),
+				detail: t('home.att_asterisk_outdated_detail'),
+				actionLabel: t('home.att_engine_action')
+			};
 		case 'phone_engine_down':
 			return {
 				title: t('home.att_engine_down_title'),

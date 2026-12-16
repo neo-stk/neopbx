@@ -20594,7 +20594,7 @@
           "trunks"
         ],
         "summary": "Test a line's connection",
-        "description": "Tries the line: the phone engine, the line being on, the provider's address (looked up unless it is an IP address), then the sign-in, which Asterisk sends again now, or for a line that does not sign in whether the provider answers. It asks the provider with an OPTIONS request first. A line that signs in is held while Asterisk sends the sign-in again (Asterisk drops the registration first): its state reads testing, the engine keeps using it, and the drop is no outage in its state, since or history. The test waits for the provider's answer to the new sign-in, up to 30 seconds, and names the first thing that failed (result). One test of a line runs at a time (409 trunk_test_running); a line is tested again 10 seconds after its last test started at the earliest, and at most 4 tests run at once (429 trunk_test_too_soon, with Retry-After). Nothing is dialled.",
+        "description": "Tries the line: the phone engine, the line being on, the provider's address (looked up unless it is an IP address), then the sign-in, which Asterisk sends again now, or for a line that does not sign in whether the provider answers. It asks the provider with an OPTIONS request first. A line that signs in is held while Asterisk sends the sign-in again (Asterisk drops the registration first): its state reads testing, the engine keeps using it, and the drop is no outage in its state, since or history. The test waits for the provider's answer to the new sign-in, up to 30 seconds, and names the first thing that failed (result). One test of a line runs at a time (409 trunk_test_running); a line is tested again 10 seconds after its last test started at the earliest, and at most 4 tests run at once (429 trunk_test_too_soon, with Retry-After). While the line's last sign-in (a test's, Register again's or the watch's) still waits for its answer, the test starts none (409 trunk_sign_in_under_way, with Retry-After: the seconds until it is let go at the latest, 70 after it was sent). Nothing is dialled.",
         "x-permission": "trunk.edit",
         "security": [
           {
@@ -20916,7 +20916,7 @@
           "trunks"
         ],
         "summary": "Send a trunk's registration again",
-        "description": "Asterisk sends the trunk's REGISTER now. The answer comes before the provider's; GET /api/trunks/{id}/status shows the result once Asterisk has it. The server then watches the sign-in for up to 3 minutes and sends it again when Asterisk dropped it. A trunk that is off or does not register is refused (trunk_not_registering).",
+        "description": "Asterisk sends the trunk's REGISTER now. The answer comes before the provider's; GET /api/trunks/{id}/status shows the result once Asterisk has it. The server then watches the sign-in for up to 3 minutes and sends it again when Asterisk dropped it. A trunk that is off or does not register is refused (trunk_not_registering). One sign-in of a trunk is under way at a time: until Asterisk shows the answer to the last one (a test's, Register again's or the watch's), or 70 seconds after it was sent, another is refused (409 trunk_sign_in_under_way, with Retry-After: the seconds until it is let go at the latest).",
         "x-permission": "trunk.edit",
         "security": [
           {
@@ -68542,9 +68542,42 @@
               {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["version", "started_at", "reloaded_at", "uptime_seconds"],
+                "required": ["version", "started_at", "reloaded_at", "uptime_seconds", "build", "expected_level"],
                 "properties": {
                   "version": { "type": "string", "description": "Asterisk's version." },
+                  "build": {
+                    "oneOf": [
+                      { "type": "null" },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["level", "recipe", "user", "expected"],
+                        "properties": {
+                          "level": {
+                            "type": "integer",
+                            "description": "NeoPBX's level of the build (docs/asterisk-build.md); 0 for any other build."
+                          },
+                          "recipe": {
+                            "type": ["string", "null"],
+                            "description": "The recipe's tag of NeoPBX's build, such as 24.0.0-b8bd3c992d89; null for another build."
+                          },
+                          "user": {
+                            "type": ["string", "null"],
+                            "description": "The build user Asterisk names in its version; null when it names none."
+                          },
+                          "expected": {
+                            "type": "boolean",
+                            "description": "Whether it is the build this server expects (level expected_level or newer). When not, Admin Home shows asterisk_outdated and sign-ins are not held one at a time."
+                          }
+                        }
+                      }
+                    ],
+                    "description": "The build the server read from Asterisk at the connect; null until it read one."
+                  },
+                  "expected_level": {
+                    "type": "integer",
+                    "description": "The level of NeoPBX's Asterisk build this server expects."
+                  },
                   "started_at": {
                     "type": ["string", "null"],
                     "format": "date-time",
@@ -77655,7 +77688,8 @@
               "dial_code_emergency",
               "number_emergency",
               "phone_config_not_loaded",
-              "site_emergency_line"
+              "site_emergency_line",
+              "asterisk_outdated"
             ]
           },
           "severity": {

@@ -674,6 +674,8 @@ jobs:
       - name: Calls, the carrier simulator, the phone farm, ARI, the config writer and the server's link through Asterisk
         env:
           NEOPBX_ASTERISK_IMAGE: neopbx-asterisk:dev
+          # The slow part runs the slow provider once more on stock 24.0.0
+          NEOPBX_ASTERISK_STOCK_IMAGE: ${{ matrix.part == 'slow' && 'ghcr.io/neodeskapp/neopbx-asterisk:24.0.0-c934711dd5b0' || '' }}
           CALLS_PART: ${{ matrix.part }}
         timeout-minutes: 15
         run: .github/test-stack/run.sh

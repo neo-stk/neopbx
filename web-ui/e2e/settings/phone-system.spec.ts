@@ -40,7 +40,10 @@ test.describe('with Asterisk', () => {
 		await page.goto(`${UI}/admin/settings/network#phone-engine`);
 		const engine = page.locator('#phone-engine');
 		await expect(engine.getByText('Connected', { exact: true })).toBeVisible();
-		await expect(engine.getByText('24.0.0')).toBeVisible();
+		await expect(engine.getByText('24.0.0', { exact: true })).toBeVisible();
+		// The build Asterisk names; the expected one shows only when it is another
+		await expect(engine.getByText('NeoPBX level 1, recipe', { exact: false })).toBeVisible();
+		await expect(engine.getByText('Expected build', { exact: true })).toHaveCount(0);
 		// SIP over TLS comes from the certificate's state (GET /api/certificates)
 		await expect(engine.getByText('SIP over TLS', { exact: true })).toBeVisible();
 		await expect(engine.getByText(/^On \(.?5061.?\)$/)).toBeVisible();
