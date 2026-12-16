@@ -9094,7 +9094,7 @@
     "sip_bad_requests": "Cereri refuzate",
     "sip_block_acl_failed": "Asterisk respinge pachetele SIP de la adresele blocate: firewallul a refuzat tabelul serverului.",
     "sip_block_acl_helper_gone": "Asterisk respinge pachetele SIP de la adresele blocate: asistentul firewall-ului s-a oprit. Tabelul lui aruncă în continuare ce era blocat; o deblocare ajunge la firewall când asistentul rulează din nou.",
-    "sip_block_acl_no_helper": "Asterisk respinge pachetele SIP de la adresele blocate: niciun asistent al firewall-ului nu răspunde. Opțiunea --sip-firewall a programului de instalare îl pornește. Serverul îl folosește de îndată ce răspunde.",
+    "sip_block_acl_no_helper": "Asterisk respinge pachetele SIP de la adresele blocate: niciun asistent al firewall-ului nu răspunde. Opțiunea --sip-firewall a programului de instalare îl pornește. Serverul îl folosește de îndată ce răspunde. Dacă înainte rula un asistent, tabelul lui aruncă în continuare ce era blocat până răspunde din nou, iar o deblocare îl așteaptă.",
     "sip_block_acl_no_nft": "Asterisk respinge pachetele SIP de la adresele blocate. Instalează nftables ca firewallul să le arunce.",
     "sip_block_acl_no_permission": "Asterisk respinge pachetele SIP de la adresele blocate: asistentul firewall-ului nu are voie să modifice firewall-ul. Rulează din nou programul de instalare cu --sip-firewall.",
     "sip_block_acl_off": "Asterisk respinge pachetele SIP de la adresele blocate; jurnalul le numără în loc să le listeze pe fiecare.",

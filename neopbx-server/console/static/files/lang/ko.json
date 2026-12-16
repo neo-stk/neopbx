@@ -9093,7 +9093,7 @@
     "sip_bad_requests": "거부된 요청",
     "sip_block_acl_failed": "Asterisk가 차단된 주소의 SIP 패킷을 거부합니다: 방화벽이 서버의 테이블을 거부했습니다.",
     "sip_block_acl_helper_gone": "Asterisk가 차단된 주소의 SIP 패킷을 거부합니다. 방화벽 도우미가 멈췄습니다. 도우미의 테이블은 차단된 것을 계속 버리며, 차단 해제는 도우미가 다시 실행될 때 방화벽에 반영됩니다.",
-    "sip_block_acl_no_helper": "Asterisk가 차단된 주소의 SIP 패킷을 거부합니다. 응답하는 방화벽 도우미가 없습니다. 설치 프로그램의 --sip-firewall로 켭니다. 응답하는 즉시 서버가 사용합니다.",
+    "sip_block_acl_no_helper": "Asterisk가 차단된 주소의 SIP 패킷을 거부합니다. 응답하는 방화벽 도우미가 없습니다. 설치 프로그램의 --sip-firewall로 켭니다. 응답하는 즉시 서버가 사용합니다. 이전에 도우미가 실행 중이었다면 다시 응답할 때까지 그 테이블이 차단된 것을 계속 버리며, 차단 해제는 도우미를 기다립니다.",
     "sip_block_acl_no_nft": "Asterisk가 차단된 주소의 SIP 패킷을 거부합니다. 방화벽이 버리게 하려면 nftables를 설치하세요.",
     "sip_block_acl_no_permission": "Asterisk가 차단된 주소의 SIP 패킷을 거부합니다. 방화벽 도우미가 방화벽을 변경할 수 없습니다. 설치 프로그램을 --sip-firewall로 다시 실행하세요.",
     "sip_block_acl_off": "Asterisk가 차단된 주소의 SIP 패킷을 거부하며, 로그에는 하나씩 적지 않고 개수만 남깁니다.",

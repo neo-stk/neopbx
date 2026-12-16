@@ -9093,7 +9093,7 @@
     "sip_bad_requests": "Solicitudes rechazadas",
     "sip_block_acl_failed": "Asterisk rechaza los paquetes SIP de las direcciones bloqueadas: el cortafuegos rechazó la tabla del servidor.",
     "sip_block_acl_helper_gone": "Asterisk rechaza los paquetes SIP de las direcciones bloqueadas: el asistente del cortafuegos se detuvo. Su tabla sigue descartando lo que estaba bloqueado; un desbloqueo llega al cortafuegos cuando el asistente vuelve a funcionar.",
-    "sip_block_acl_no_helper": "Asterisk rechaza los paquetes SIP de las direcciones bloqueadas: no responde ningún asistente del cortafuegos. La opción --sip-firewall del instalador lo activa. El servidor lo usa en cuanto responde.",
+    "sip_block_acl_no_helper": "Asterisk rechaza los paquetes SIP de las direcciones bloqueadas: no responde ningún asistente del cortafuegos. La opción --sip-firewall del instalador lo activa. El servidor lo usa en cuanto responde. Si antes funcionaba un asistente, su tabla sigue descartando lo que estaba bloqueado hasta que vuelva a responder, y un desbloqueo lo espera.",
     "sip_block_acl_no_nft": "Asterisk rechaza los paquetes SIP de las direcciones bloqueadas. Instala nftables para que el cortafuegos los descarte.",
     "sip_block_acl_no_permission": "Asterisk rechaza los paquetes SIP de las direcciones bloqueadas: el asistente del cortafuegos no puede cambiar el cortafuegos. Ejecuta de nuevo el instalador con --sip-firewall.",
     "sip_block_acl_off": "Asterisk rechaza los paquetes SIP de las direcciones bloqueadas; el registro los cuenta en lugar de mostrar cada uno.",

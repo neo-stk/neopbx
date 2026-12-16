@@ -9093,7 +9093,7 @@
     "sip_bad_requests": "Permintaan ditolak",
     "sip_block_acl_failed": "Asterisk menolak paket SIP dari alamat yang diblokir: firewall menolak tabel server.",
     "sip_block_acl_helper_gone": "Asterisk menolak paket SIP dari alamat yang diblokir: pembantu firewall berhenti. Tabelnya tetap membuang yang diblokir; pembukaan blokir sampai ke firewall saat pembantu berjalan lagi.",
-    "sip_block_acl_no_helper": "Asterisk menolak paket SIP dari alamat yang diblokir: tidak ada pembantu firewall yang menjawab. Opsi --sip-firewall dari penginstal menyalakannya. Server memakainya begitu ia menjawab.",
+    "sip_block_acl_no_helper": "Asterisk menolak paket SIP dari alamat yang diblokir: tidak ada pembantu firewall yang menjawab. Opsi --sip-firewall dari penginstal menyalakannya. Server memakainya begitu ia menjawab. Jika sebelumnya ada pembantu yang berjalan, tabelnya tetap membuang yang diblokir sampai ia menjawab lagi, dan pembukaan blokir menunggunya.",
     "sip_block_acl_no_nft": "Asterisk menolak paket SIP dari alamat yang diblokir. Pasang nftables agar firewall membuangnya.",
     "sip_block_acl_no_permission": "Asterisk menolak paket SIP dari alamat yang diblokir: pembantu firewall tidak boleh mengubah firewall. Jalankan lagi penginstal dengan --sip-firewall.",
     "sip_block_acl_off": "Asterisk menolak paket SIP dari alamat yang diblokir; log menghitungnya alih-alih mencantumkan satu per satu.",
