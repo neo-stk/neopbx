@@ -268,26 +268,30 @@ func (s *Store) dropEnded(ctx context.Context, id int64) error {
 // Delete ends one session. Ending one of an account with a system role
 // needs proof (decision P151d).
 func (s *Store) Delete(ctx context.Context, proof signinproof.Proof, id int64) error {
-	var account int64
-	err := s.db.QueryRow(ctx, `SELECT account_id FROM sessions WHERE id = ?`, id).Scan(&account)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
+	// The check and the write in one transaction, so the account's
+	// system role cannot change between them (decision P151e)
+	return s.db.InTx(ctx, func(tx *store.Tx) error {
+		var account int64
+		err := tx.QueryRow(ctx, `SELECT account_id FROM sessions WHERE id = ?`, id).Scan(&account)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if err := access.ProvedForOwnSignIn(ctx, tx, proof, account); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM sessions WHERE id = ?`, id)
 		return err
-	}
-	if err := access.ProvedFor(ctx, s.db, proof, account); err != nil {
-		return err
-	}
-	_, err = s.db.Exec(ctx, `DELETE FROM sessions WHERE id = ?`, id)
-	return err
+	})
 }
 
 // DeleteAccount ends every session of the account except keep (0 for
 // none) and returns how many ended. For an account with a system role it
 // needs proof (decision P151d).
 func (s *Store) DeleteAccount(ctx context.Context, q store.Querier, proof signinproof.Proof, accountID, keep int64) (int64, error) {
-	if err := access.ProvedFor(ctx, q, proof, accountID); err != nil {
+	if err := access.ProvedForOwnSignIn(ctx, q, proof, accountID); err != nil {
 		return 0, err
 	}
 	res, err := q.Exec(ctx, `DELETE FROM sessions WHERE account_id = ? AND id <> ?`, accountID, keep)

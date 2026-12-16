@@ -3,9 +3,9 @@ package authn
 import (
 	"context"
 	"errors"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/http"
 	"strings"
+	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -51,7 +52,17 @@ func FromContext(ctx context.Context) *Principal {
 }
 
 // WithPrincipal puts a principal into a context, for tests of handlers.
+// It panics outside a test binary: in the server only the middleware of
+// this package says who a request is from, since a person's own proof
+// rests on it (signinsettings.Own, decision P151e).
 func WithPrincipal(ctx context.Context, p *Principal) context.Context {
+	if !testing.Testing() {
+		panic("authn: WithPrincipal outside a test")
+	}
+	return withPrincipal(ctx, p)
+}
+
+func withPrincipal(ctx context.Context, p *Principal) context.Context {
 	return context.WithValue(ctx, principalKey{}, p)
 }
 
@@ -131,7 +142,7 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 				return
 			}
 			s.identify(r, p)
-			next.ServeHTTP(w, r.WithContext(WithPrincipal(ctx, p)))
+			next.ServeHTTP(w, r.WithContext(withPrincipal(ctx, p)))
 			return
 		}
 		if tok := bearer(r); tok != "" && admintoken.LooksLikeToken(tok) {
@@ -158,7 +169,7 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 			}
 			p := &Principal{Account: a, Token: &t}
 			s.identify(r, p)
-			next.ServeHTTP(w, r.WithContext(WithPrincipal(ctx, p)))
+			next.ServeHTTP(w, r.WithContext(withPrincipal(ctx, p)))
 			return
 		}
 		cookie := session.FromRequest(r)
@@ -224,7 +235,7 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 			}
 		}
 		s.identify(r, p)
-		next.ServeHTTP(w, r.WithContext(WithPrincipal(ctx, p)))
+		next.ServeHTTP(w, r.WithContext(withPrincipal(ctx, p)))
 	})
 }
 

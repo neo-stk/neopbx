@@ -18,9 +18,16 @@ import (
 //     functions that do (authn.ProvedFor, the store's guard of
 //     server_config). The few writes of state only are listed with their
 //     reason;
+//   - a function whose only check is the one that takes a person's own
+//     proof (signinproof.RequireOwnSignIn, access.ProvedForOwnSignIn)
+//     writes nothing but how one signs in as an account and its sign-ins
+//     ending: never a role, a membership, panel access, the account's
+//     state, an account made or removed, or a setting (decision P151e);
 //   - signinproof.Minter is called by package signinsettings alone;
 //   - each server kind is named only in the packages listed for it;
-//   - signinproof.ForTest is named in no file but tests.
+//   - signinproof.ForTest and authn.WithPrincipal are named in no file but
+//     tests: a principal comes only from authn's middleware, since a
+//     person's own proof rests on it.
 //
 // The SQL is read from the string literals and constants a function holds,
 // so a new function, a new package or a write through any route, command,
@@ -53,6 +60,21 @@ var proofHelpers = []string{
 	modulePath + "/console/access.ProvedForSystemRole",
 	modulePath + "/console/authn.ProvedFor",
 	"(*" + modulePath + "/backup.Service).provedForStandby",
+}
+
+// ownHelpers also take a person's own proof, for their own account's sign-in
+var ownHelpers = []string{
+	modulePath + "/console/access.ProvedForOwnSignIn",
+	modulePath + "/console/authn.ProvedForOwnSignIn",
+}
+
+// ownWrites are what a person's own proof may write: how one signs in as
+// the account, and its own sign-ins and the ways in it opened ending.
+var ownWrites = map[string]bool{
+	"accounts.email": true, "accounts.email_confirmed": true, "accounts.password_hash": true,
+	"accounts.password_changed_at": true, "accounts.second_factor": true, "accounts.totp_secret": true,
+	"accounts.totp_pending_secret": true, "accounts.recovery_codes": true, "accounts.app_auth_version": true,
+	"table passkeys": true, "sign-ins ended (sessions)": true, "sign-ins ended (app_sessions)": true,
 }
 
 // stateWrites write state only, each with why.
@@ -97,7 +119,9 @@ var kindPackages = map[string][]string{
 func TestEveryWriteOfASignInSettingDemandsAProof(t *testing.T) {
 	g := loadCodeGraph(t)
 	proofPkg := modulePath + "/console/signinproof"
-	require := map[string]bool{proofPkg + ".Require": true, proofPkg + ".RequireFor": true}
+	require := map[string]bool{proofPkg + ".Require": true, proofPkg + ".RequireFor": true, proofPkg + ".RequireOwnSignIn": true}
+	strict := map[string]bool{proofPkg + ".Require": true, proofPkg + ".RequireFor": true}
+	strictCheckers := map[string]bool{}
 	// checkers call Require or RequireFor themselves
 	checkers := map[string]bool{}
 	for fn, calls := range g.calls {
@@ -108,15 +132,18 @@ func TestEveryWriteOfASignInSettingDemandsAProof(t *testing.T) {
 			if require[c] {
 				checkers[fn] = true
 			}
+			if strict[c] {
+				strictCheckers[fn] = true
+			}
 		}
 	}
 	if len(checkers) < 5 {
 		t.Fatalf("only %d functions check a proof: the graph is wrong", len(checkers))
 	}
 
-	for _, h := range proofHelpers {
+	for _, h := range append(slices.Clone(proofHelpers), ownHelpers...) {
 		hands := false
-		for _, o := range proofHelpers {
+		for _, o := range append(slices.Clone(proofHelpers), ownHelpers...) {
 			hands = hands || (o != h && g.calls[h][o] && checkers[o])
 		}
 		if !checkers[h] && !hands {
@@ -131,11 +158,24 @@ func TestEveryWriteOfASignInSettingDemandsAProof(t *testing.T) {
 			continue
 		}
 		writers++
-		helped := false
+		helped, ownOnly := false, false
 		for _, h := range proofHelpers {
 			helped = helped || calls[h]
 		}
-		if stateWrites[fn] != "" || checkers[fn] || helped {
+		if !helped && !strictCheckers[fn] {
+			for _, h := range ownHelpers {
+				ownOnly = ownOnly || calls[h]
+			}
+			ownOnly = ownOnly || checkers[fn]
+		}
+		if ownOnly && stateWrites[fn] == "" {
+			for _, w := range proofWrites(g.strings[fn]) {
+				if !ownWrites[w] {
+					t.Errorf("%s checks only a person's own proof, which covers their own sign-in, and writes %s", fn, w)
+				}
+			}
+		}
+		if stateWrites[fn] != "" || checkers[fn] || helped || ownOnly {
 			continue
 		}
 		unchecked = append(unchecked, fn+": "+what)
@@ -162,6 +202,9 @@ func TestEveryWriteOfASignInSettingDemandsAProof(t *testing.T) {
 		if calls[proofPkg+".ForTest"] {
 			t.Errorf("%s names signinproof.ForTest outside a test", fn)
 		}
+		if calls[modulePath+"/console/authn.WithPrincipal"] {
+			t.Errorf("%s names authn.WithPrincipal outside a test", fn)
+		}
 		for _, v := range g.varUses[fn] {
 			if v.Pkg() == nil || v.Pkg().Path() != proofPkg || v.Type().String() != proofPkg+".Kind" {
 				continue
@@ -182,23 +225,32 @@ func TestEveryWriteOfASignInSettingDemandsAProof(t *testing.T) {
 
 // proofWrite says what of these a function's SQL writes, "" for none.
 func proofWrite(texts []string) string {
+	if w := proofWrites(texts); len(w) > 0 {
+		return w[0]
+	}
+	return ""
+}
+
+// proofWrites are all the writes of sign-in settings in the texts.
+func proofWrites(texts []string) []string {
+	var out []string
 	for _, s := range texts {
-		if m := proofTables.FindStringSubmatch(s); m != nil {
-			return "table " + m[1]
+		for _, m := range proofTables.FindAllStringSubmatch(s, -1) {
+			out = append(out, "table "+m[1])
 		}
 		if accountRows.MatchString(s) {
-			return "an account added or removed"
+			out = append(out, "an account added or removed")
 		}
-		if m := endsSessions.FindStringSubmatch(s); m != nil {
-			return "sign-ins ended (" + m[1] + ")"
+		for _, m := range endsSessions.FindAllStringSubmatch(s, -1) {
+			out = append(out, "sign-ins ended ("+m[1]+")")
 		}
 		for _, m := range accountUpdate.FindAllStringSubmatch(s, -1) {
 			for _, c := range setColumn.FindAllStringSubmatch(m[1], -1) {
 				if slices.Contains(proofColumns, strings.ToLower(c[1])) {
-					return "accounts." + strings.ToLower(c[1])
+					out = append(out, "accounts."+strings.ToLower(c[1]))
 				}
 			}
 		}
 	}
-	return ""
+	return out
 }

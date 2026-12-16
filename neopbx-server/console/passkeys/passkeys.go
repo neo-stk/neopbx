@@ -191,7 +191,7 @@ func Rename(ctx context.Context, q store.Querier, accountID, id int64, name stri
 // The passkeys of an account with a system role need proof to change
 // (decision P151d).
 func Remove(ctx context.Context, q store.Querier, proof signinproof.Proof, accountID, id int64) (*Passkey, error) {
-	if err := access.ProvedFor(ctx, q, proof, accountID); err != nil {
+	if err := access.ProvedForOwnSignIn(ctx, q, proof, accountID); err != nil {
 		return nil, err
 	}
 	p, err := Get(ctx, q, accountID, id)
@@ -211,7 +211,7 @@ func Remove(ctx context.Context, q store.Querier, proof signinproof.Proof, accou
 // RemoveAll deletes every passkey of the account and returns how many
 // there were. An admin's removal of the account's second factor calls it.
 func RemoveAll(ctx context.Context, q store.Querier, proof signinproof.Proof, accountID int64) (int, error) {
-	if err := access.ProvedFor(ctx, q, proof, accountID); err != nil {
+	if err := access.ProvedForOwnSignIn(ctx, q, proof, accountID); err != nil {
 		return 0, err
 	}
 	res, err := q.Exec(ctx, `DELETE FROM passkeys WHERE account_id = ?`, accountID)
@@ -282,7 +282,7 @@ type NewPasskey struct {
 // Add stores a new credential on q, usually the transaction that also
 // turns the second factor on and writes the audit entry.
 func Add(ctx context.Context, q store.Querier, proof signinproof.Proof, n NewPasskey, now time.Time) (*Passkey, error) {
-	if err := access.ProvedFor(ctx, q, proof, n.AccountID); err != nil {
+	if err := access.ProvedForOwnSignIn(ctx, q, proof, n.AccountID); err != nil {
 		return nil, err
 	}
 	if n.credential == nil {

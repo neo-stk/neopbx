@@ -515,7 +515,7 @@ func (s *Service) MethodsOf(ctx context.Context, q store.Querier, a Account) ([]
 // whether the account has a second factor afterwards.
 // An account with a system role needs proof (decision P151d).
 func SyncSecondFactor(ctx context.Context, q store.Querier, proof signinproof.Proof, accountID int64, now time.Time) (bool, error) {
-	if err := ProvedFor(ctx, q, proof, accountID); err != nil {
+	if err := ProvedForOwnSignIn(ctx, q, proof, accountID); err != nil {
 		return false, err
 	}
 	var totp string

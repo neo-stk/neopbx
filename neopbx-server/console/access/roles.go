@@ -302,10 +302,27 @@ func AccountSubject(id int64) string { return "account:" + strconv.FormatInt(id,
 // HeldWithSystemRole reports whether an account with a system role holds
 // the role in one of its departments too.
 func HeldWithSystemRole(ctx context.Context, q store.Querier, key string) (bool, error) {
-	var n int
-	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM memberships m JOIN accounts a ON a.id = m.account_id
-		WHERE m.role = ? AND a.system_role <> ''`, key).Scan(&n)
-	return n > 0, err
+	// In a transaction the rows of the accounts holding the role are
+	// locked, so none of them gets a system role before the write commits
+	// (decision P151e)
+	query := `SELECT a.system_role FROM memberships m JOIN accounts a ON a.id = m.account_id WHERE m.role = ?`
+	if tx, ok := q.(*store.Tx); ok {
+		query += tx.Pick("", " FOR UPDATE OF a")
+	}
+	rows, err := q.Query(ctx, query, key)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	held := false
+	for rows.Next() {
+		var role string
+		if err := rows.Scan(&role); err != nil {
+			return false, err
+		}
+		held = held || role != ""
+	}
+	return held, rows.Err()
 }
 
 // PanelRows reads the panel access rows of a subject.

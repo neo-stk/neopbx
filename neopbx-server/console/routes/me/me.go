@@ -490,7 +490,7 @@ func (h *handlers) endSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := authn.ProvedFor(ctx, tx, proof, p.Account.ID); err != nil {
+		if err := authn.ProvedForOwnSignIn(ctx, tx, proof, p.Account.ID); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE id = ?`, id); err != nil {
@@ -535,7 +535,7 @@ func (h *handlers) startTOTP(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := authn.ProvedFor(ctx, h.d.Store, proof, p.Account.ID); err != nil {
+	if err := authn.ProvedForOwnSignIn(ctx, h.d.Store, proof, p.Account.ID); err != nil {
 		routeutil.Internal(w, r, "second factor", err)
 		return
 	}
@@ -599,7 +599,7 @@ func (h *handlers) confirmTOTP(w http.ResponseWriter, r *http.Request) {
 		// The pending secret was written with the person's proof; the code
 		// from it shows the authenticator app holds it
 		proof := signinsettings.Own(r, h.a, true)
-		if err := authn.ProvedFor(ctx, tx, proof, a.ID); err != nil {
+		if err := authn.ProvedForOwnSignIn(ctx, tx, proof, a.ID); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE accounts SET second_factor = ?, totp_secret = ?, totp_pending_secret = '', totp_last_step = ?,
@@ -642,7 +642,7 @@ func (h *handlers) removeFactor(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if err := authn.ProvedFor(ctx, tx, proof, a.ID); err != nil {
+		if err := authn.ProvedForOwnSignIn(ctx, tx, proof, a.ID); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE accounts SET totp_secret = '', totp_pending_secret = '' WHERE id = ?`,
@@ -699,7 +699,7 @@ func (h *handlers) newCodes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := authn.ProvedFor(ctx, tx, proof, p.Account.ID); err != nil {
+		if err := authn.ProvedForOwnSignIn(ctx, tx, proof, p.Account.ID); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE accounts SET recovery_codes = ? WHERE id = ?`, hashed, p.Account.ID); err != nil {

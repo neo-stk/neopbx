@@ -204,7 +204,7 @@ func (s *Store) DeleteDevice(ctx context.Context, tx *store.Tx, proof signinproo
 		return err
 	}
 	if err == nil {
-		if err := access.ProvedFor(ctx, tx, proof, account); err != nil {
+		if err := access.ProvedForOwnSignIn(ctx, tx, proof, account); err != nil {
 			return err
 		}
 	}

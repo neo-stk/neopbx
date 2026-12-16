@@ -316,7 +316,7 @@ func UpdateProfile(ctx context.Context, tx *store.Tx, id int64, p Profile, now t
 // A password reset goes to this address, so for an account with a system
 // role it needs proof (decision P151d).
 func SetEmail(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, email string, confirmed bool, now time.Time) error {
-	if err := ProvedFor(ctx, tx, proof, id); err != nil {
+	if err := ProvedForOwnSignIn(ctx, tx, proof, id); err != nil {
 		return err
 	}
 	email = strings.TrimSpace(email)
@@ -357,7 +357,7 @@ func ConfirmedElsewhere(ctx context.Context, q store.Querier, id int64, email st
 // guards (#891).
 // An account with a system role needs proof (decision P151d).
 func SetPassword(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, hash string, now time.Time) error {
-	if err := ProvedFor(ctx, tx, proof, id); err != nil {
+	if err := ProvedForOwnSignIn(ctx, tx, proof, id); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE accounts SET password_hash = ?, password_changed_at = ? WHERE id = ?`,
@@ -379,4 +379,11 @@ func ProfileOf(a Account) Profile {
 // access.ProvedFor.
 func ProvedFor(ctx context.Context, q store.Querier, proof signinproof.Proof, id int64) error {
 	return access.ProvedFor(ctx, q, proof, id)
+}
+
+// ProvedForOwnSignIn is access.ProvedForOwnSignIn: a write of how one
+// signs in as the account, which a person's own proof covers for their own
+// account.
+func ProvedForOwnSignIn(ctx context.Context, q store.Querier, proof signinproof.Proof, id int64) error {
+	return access.ProvedForOwnSignIn(ctx, q, proof, id)
 }

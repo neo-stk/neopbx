@@ -32,12 +32,22 @@ func TestOnlyTheMinterAndTheServerKindsMakeAProof(t *testing.T) {
 	if err := RequireFor(area, 7); err != nil {
 		t.Errorf("a proof of the check: %v", err)
 	}
-	own := mint(AreaOwnAccount, 7)
-	if err := RequireFor(own, 7); err != nil {
-		t.Errorf("a person's own proof for their account: %v", err)
+	if err := RequireOwnSignIn(area, 7); err != nil {
+		t.Errorf("a proof of the check for a sign-in: %v", err)
 	}
-	if err := RequireFor(own, 8); !errors.Is(err, ErrNoProof) {
-		t.Errorf("a person's own proof for another account: %v", err)
+	// A person's own proof is good for their own account's sign-in alone
+	own := mint(AreaOwnAccount, 7)
+	if err := RequireOwnSignIn(own, 7); err != nil {
+		t.Errorf("a person's own proof for their account's sign-in: %v", err)
+	}
+	if err := RequireOwnSignIn(own, 8); !errors.Is(err, ErrNoProof) {
+		t.Errorf("a person's own proof for another account's sign-in: %v", err)
+	}
+	if err := RequireFor(own, 7); !errors.Is(err, ErrNoProof) {
+		t.Errorf("a person's own proof for their account's role or state: %v", err)
+	}
+	if err := Require(own); !errors.Is(err, ErrNoProof) {
+		t.Errorf("a person's own proof for a setting: %v", err)
 	}
 }
 

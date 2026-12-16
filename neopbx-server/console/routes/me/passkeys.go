@@ -157,7 +157,7 @@ func (h *handlers) addPasskey(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return err
 			}
-			if err := authn.ProvedFor(ctx, tx, proof, a.ID); err != nil {
+			if err := authn.ProvedForOwnSignIn(ctx, tx, proof, a.ID); err != nil {
 				return err
 			}
 			if _, err := tx.Exec(ctx, `UPDATE accounts SET recovery_codes = ? WHERE id = ?`, hashed, a.ID); err != nil {

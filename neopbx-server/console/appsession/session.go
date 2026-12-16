@@ -549,7 +549,7 @@ func (s *Store) List(ctx context.Context, account int64, limit, offset int) ([]S
 // (decision P151d).
 func (s *Store) Remove(ctx context.Context, proof signinproof.Proof, account int64, id string, actor auditlog.Actor) error {
 	err := s.db.InTx(ctx, func(tx *store.Tx) error {
-		if err := access.ProvedFor(ctx, tx, proof, account); err != nil {
+		if err := access.ProvedForOwnSignIn(ctx, tx, proof, account); err != nil {
 			return err
 		}
 		res, err := tx.Exec(ctx, `DELETE FROM app_sessions WHERE id = ? AND account_id = ?`, id, account)
@@ -578,7 +578,7 @@ func (s *Store) Remove(ctx context.Context, proof signinproof.Proof, account int
 // Ending the app sign-ins of an account with a system role needs proof
 // (decision P151d).
 func EndAccount(ctx context.Context, tx store.Querier, proof signinproof.Proof, account int64) (int64, error) {
-	if err := access.ProvedFor(ctx, tx, proof, account); err != nil {
+	if err := access.ProvedForOwnSignIn(ctx, tx, proof, account); err != nil {
 		return 0, err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE accounts SET app_auth_version = app_auth_version + 1 WHERE id = ?`, account); err != nil {
