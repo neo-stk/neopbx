@@ -3,6 +3,7 @@ package backup
 import (
 	"context"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"os"
 	"path/filepath"
 	"strings"
@@ -194,7 +195,7 @@ func TestTheScheduleRunsBackupsCopiesThemAndKeepsOnlyTheNewest(t *testing.T) {
 	if len(list) != 2 || list[0].Manifest.CreatedAt.Day() != 9 {
 		t.Errorf("after turning it off: %d backups, newest %s", len(list), list[0].Manifest.CreatedAt)
 	}
-	if err := s.DeleteTarget(ctx, broken.ID); err == nil {
+	if err := s.DeleteTarget(ctx, signinproof.ForTest(), broken.ID); err == nil {
 		t.Errorf("a target the schedule uses was deleted")
 	}
 }
@@ -231,7 +232,7 @@ func TestTargetSecretsAreSealedAndKeptWhenLeftEmpty(t *testing.T) {
 	}
 	st.SecretAccessKey = ""
 	st.Bucket = "pbx-backups-2"
-	row, err = s.UpdateTarget(ctx, row.ID, "Offsite", true, st)
+	row, err = s.UpdateTarget(ctx, signinproof.ForTest(), row.ID, "Offsite", true, st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +245,7 @@ func TestTargetSecretsAreSealedAndKeptWhenLeftEmpty(t *testing.T) {
 	// Another endpoint does not get the stored secret
 	st.Endpoint = "https://s3.attacker.example"
 	var se *target.SettingsError
-	if _, err := s.UpdateTarget(ctx, row.ID, "Offsite", true, st); !errors.As(err, &se) || se.Field != "secret_access_key" {
+	if _, err := s.UpdateTarget(ctx, signinproof.ForTest(), row.ID, "Offsite", true, st); !errors.As(err, &se) || se.Field != "secret_access_key" {
 		t.Errorf("the stored secret key went along to another endpoint: %v", err)
 	}
 }
@@ -260,7 +261,7 @@ func TestAnSFTPPasswordStaysOnlyWithItsServer(t *testing.T) {
 	}
 	st.Password = ""
 	st.Folder = "pbx-2"
-	row, err = s.UpdateTarget(ctx, row.ID, "NAS", true, st)
+	row, err = s.UpdateTarget(ctx, signinproof.ForTest(), row.ID, "NAS", true, st)
 	if err != nil || row.Settings.Password != "nas password" {
 		t.Fatalf("another folder on the same server: %v %+v", err, row.Settings)
 	}
@@ -272,7 +273,7 @@ func TestAnSFTPPasswordStaysOnlyWithItsServer(t *testing.T) {
 		next := st
 		change(&next)
 		var se *target.SettingsError
-		if _, err := s.UpdateTarget(ctx, row.ID, "NAS", true, next); !errors.As(err, &se) || se.Field != "password" {
+		if _, err := s.UpdateTarget(ctx, signinproof.ForTest(), row.ID, "NAS", true, next); !errors.As(err, &se) || se.Field != "password" {
 			t.Errorf("another %s kept the password: %v", name, err)
 		}
 	}

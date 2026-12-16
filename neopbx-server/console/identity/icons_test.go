@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"testing"
 	"time"
 
@@ -34,7 +35,7 @@ func TestProviderIconStore(t *testing.T) {
 		var lastHash string
 		set := func(data []byte) error {
 			return db.InTx(ctx, func(tx *store.Tx) error {
-				hash, err := identity.SetProviderIcon(ctx, tx, id, data, now)
+				hash, err := identity.SetProviderIcon(ctx, tx, signinproof.ForTest(), id, data, now)
 				if err == nil {
 					lastHash = hash
 				}
@@ -83,7 +84,7 @@ func TestProviderIconStore(t *testing.T) {
 		if icon, found, err := identity.GetProviderIcon(ctx, db, id, false); err != nil || !found || !bytes.Equal(icon.Data, png) {
 			t.Errorf("rejected upload replaced the image: found %v, error %v", found, err)
 		}
-		if err := db.InTx(ctx, func(tx *store.Tx) error { return identity.DeleteProvider(ctx, tx, id) }); err != nil {
+		if err := db.InTx(ctx, func(tx *store.Tx) error { return identity.DeleteProvider(ctx, tx, signinproof.ForTest(), id) }); err != nil {
 			t.Fatal(err)
 		}
 		if _, found, err := identity.GetProviderIcon(ctx, db, id, false); err != nil || found {

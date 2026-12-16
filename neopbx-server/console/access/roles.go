@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"sort"
 	"strconv"
 	"strings"
@@ -173,7 +174,13 @@ func CreateCustomRole(ctx context.Context, tx *store.Tx, key, name, description,
 		key, name, strings.TrimSpace(description), base, now, now); err != nil {
 		return err
 	}
-	return writePermissions(ctx, tx, info, perms)
+	// A new role nobody holds yet: giving it is what needs proof
+	for _, r := range permissionRows(info, perms) {
+		if _, err := tx.Exec(ctx, `INSERT INTO role_permissions (role, permission, granted) VALUES (?, ?, ?)`, key, r.name, boolInt(r.granted)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // UpdateCustomRole changes a custom role's name and description.
@@ -218,20 +225,46 @@ func DeleteCustomRole(ctx context.Context, tx *store.Tx, key string) error {
 // SetRolePermissions makes perms the role's permissions: for a built-in
 // role as overrides against its defaults, for a custom role as its rows.
 // The owner's are fixed.
-func SetRolePermissions(ctx context.Context, tx *store.Tx, info RoleInfo, perms []string) error {
+//
+// What a system role grants, or a role an account with a system role
+// holds, is a sign-in setting: its change needs proof (decision P151d).
+func SetRolePermissions(ctx context.Context, tx *store.Tx, proof signinproof.Proof, info RoleInfo, perms []string) error {
+	if err := ProvedForRole(ctx, tx, proof, info.Key); err != nil {
+		return err
+	}
 	if info.Base.Fixed && !info.Custom {
 		return ErrFixedRole
 	}
 	if err := checkPermissions(info, perms); err != nil {
 		return err
 	}
-	return writePermissions(ctx, tx, info, perms)
+	return writePermissions(ctx, tx, proof, info, perms)
 }
 
-func writePermissions(ctx context.Context, tx *store.Tx, info RoleInfo, perms []string) error {
+func writePermissions(ctx context.Context, tx *store.Tx, proof signinproof.Proof, info RoleInfo, perms []string) error {
+	if err := ProvedForRole(ctx, tx, proof, info.Key); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `DELETE FROM role_permissions WHERE role = ?`, info.Key); err != nil {
 		return err
 	}
+	for _, r := range permissionRows(info, perms) {
+		if _, err := tx.Exec(ctx, `INSERT INTO role_permissions (role, permission, granted) VALUES (?, ?, ?)`, info.Key, r.name, boolInt(r.granted)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type permissionRow struct {
+	name    string
+	granted bool
+}
+
+// permissionRows are the role_permissions rows of a role that grants perms:
+// for a custom role every permission, for a built-in role the overrides of
+// its defaults, sorted by name.
+func permissionRows(info RoleInfo, perms []string) []permissionRow {
 	want := auth.NewSet(perms...)
 	rows := map[string]bool{}
 	if info.Custom {
@@ -251,17 +284,12 @@ func writePermissions(ctx context.Context, tx *store.Tx, info RoleInfo, perms []
 			}
 		}
 	}
-	names := make([]string, 0, len(rows))
-	for p := range rows {
-		names = append(names, p)
+	out := make([]permissionRow, 0, len(rows))
+	for p, g := range rows {
+		out = append(out, permissionRow{p, g})
 	}
-	sort.Strings(names)
-	for _, p := range names {
-		if _, err := tx.Exec(ctx, `INSERT INTO role_permissions (role, permission, granted) VALUES (?, ?, ?)`, info.Key, p, boolInt(rows[p])); err != nil {
-			return err
-		}
-	}
-	return nil
+	sort.Slice(out, func(a, b int) bool { return out[a].name < out[b].name })
+	return out
 }
 
 // RoleSubject and AccountSubject are the panel_access subjects of a role
@@ -299,8 +327,21 @@ func PanelRows(ctx context.Context, q store.Querier, subject string) (map[string
 }
 
 // SetPanelRows replaces the panel access rows of a subject. A section not
-// in levels is not capped.
-func SetPanelRows(ctx context.Context, tx *store.Tx, subject string, levels map[string]string) error {
+// in levels is not capped. Panel access caps what a system role grants:
+// that of a system role, of a role an account with a system role holds,
+// or of such an account needs proof (decision P151d).
+func SetPanelRows(ctx context.Context, tx *store.Tx, proof signinproof.Proof, subject string, levels map[string]string) error {
+	if key, ok := strings.CutPrefix(subject, "role:"); ok {
+		if err := ProvedForRole(ctx, tx, proof, key); err != nil {
+			return err
+		}
+	} else if rest, ok := strings.CutPrefix(subject, "account:"); !ok {
+		return fmt.Errorf("panel access: the subject %q is neither a role nor an account", subject)
+	} else if id, err := strconv.ParseInt(rest, 10, 64); err != nil {
+		return fmt.Errorf("panel access: the subject %q names no account", subject)
+	} else if err := ProvedFor(ctx, tx, proof, id); err != nil {
+		return err
+	}
 	for s, l := range levels {
 		if !ValidSection(s) {
 			return fmt.Errorf("%w: %s", ErrUnknownSection, s)

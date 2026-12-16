@@ -23,6 +23,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"regexp"
 	"slices"
 	"sort"
@@ -227,24 +228,40 @@ func Check(b *i18n.Bundle, t Template, lang string, texts map[string]string) err
 // Save changes a template's texts in one language on q: a text replaces
 // the key's, an empty one takes the change back. It answers the language's
 // changed texts after the save; the caller hands them to the bundle after
-// the commit.
-func Save(ctx context.Context, q store.Querier, current map[string]string, texts map[string]string, lang string, now time.Time) (map[string]string, error) {
+// the commit. A change of a sign-in mail's text is a sign-in setting and
+// needs the proof of the check (decisions P148a, P151d); the other texts
+// share the row and are saved without one.
+func Save(ctx context.Context, q store.Querier, proof signinproof.Proof, current map[string]string, texts map[string]string, lang string, now time.Time) (map[string]string, error) {
 	next := map[string]string{}
 	for k, v := range current {
 		next[k] = v
 	}
+	signIn := false
 	for k, v := range texts {
 		if strings.TrimSpace(v) == "" {
+			v = ""
+		}
+		if v != current[k] && SignIn(templateOf(k)) {
+			signIn = true
+		}
+		if v == "" {
 			delete(next, k)
 			continue
 		}
 		next[k] = v
 	}
+	if signIn {
+		if err := signinproof.Require(proof); err != nil {
+			return nil, err
+		}
+	} else {
+		proof = signinproof.Server(signinproof.OtherMailTexts)
+	}
 	raw, err := json.Marshal(next)
 	if err != nil {
 		return nil, err
 	}
-	err = store.PutConfig(ctx, q, configKey(lang), string(raw), now)
+	err = store.PutConfigProved(ctx, q, proof, configKey(lang), string(raw), now)
 	return next, err
 }
 

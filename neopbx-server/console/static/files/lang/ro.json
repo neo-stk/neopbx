@@ -7693,6 +7693,7 @@
     "skip_email_missing": "Fără adresă",
     "skip_other": "Alte motive",
     "skip_owner_account": "Proprietar",
+    "skip_system_role_account": "Rol de sistem",
     "skipped_reason": "{reason}: {count}.",
     "state_on_call": "În apel",
     "state_ringing": "Sună",

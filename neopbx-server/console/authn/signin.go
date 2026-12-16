@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/http"
 	"net/netip"
 	"strings"
@@ -230,7 +231,8 @@ func (s *Service) verifyPassword(ctx context.Context, username, password, ip str
 	if s.observePassword != nil {
 		s.observePassword(ctx, a, password)
 	}
-	if auth.NeedsRehash(a.PasswordHash) {
+	// The person's own sign-in brings the hash up to date
+	if auth.NeedsRehash(a.PasswordHash) && ProvedFor(ctx, s.db, signinproof.Server(signinproof.SignIn), a.ID) == nil {
 		if h, err := auth.HashPassword(password); err == nil {
 			_, _ = s.db.Exec(ctx, `UPDATE accounts SET password_hash = ? WHERE id = ? AND password_hash = ?`, h, a.ID, a.PasswordHash)
 		}
@@ -444,6 +446,10 @@ func (s *Service) VerifySecondFactor(ctx context.Context, a Account, code string
 	if err != nil || !ok {
 		return false, err
 	}
+	// The person's own sign-in uses up the code
+	if err := ProvedFor(ctx, s.db, signinproof.Server(signinproof.SignIn), a.ID); err != nil {
+		return false, err
+	}
 	res, err := s.db.Exec(ctx, `UPDATE accounts SET recovery_codes = ? WHERE id = ? AND recovery_codes = ?`, left, a.ID, a.RecoveryCodes)
 	if err != nil {
 		return false, err
@@ -507,7 +513,11 @@ func (s *Service) MethodsOf(ctx context.Context, q store.Querier, a Account) ([]
 // "totp" while the authenticator app is on, else "passkey" while it has a
 // passkey, else none, which also drops the recovery codes. It reports
 // whether the account has a second factor afterwards.
-func SyncSecondFactor(ctx context.Context, q store.Querier, accountID int64, now time.Time) (bool, error) {
+// An account with a system role needs proof (decision P151d).
+func SyncSecondFactor(ctx context.Context, q store.Querier, proof signinproof.Proof, accountID int64, now time.Time) (bool, error) {
+	if err := ProvedFor(ctx, q, proof, accountID); err != nil {
+		return false, err
+	}
 	var totp string
 	if err := q.QueryRow(ctx, `SELECT totp_secret FROM accounts WHERE id = ?`, accountID).Scan(&totp); err != nil {
 		return false, err

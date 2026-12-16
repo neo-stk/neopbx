@@ -5,6 +5,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"strings"
 	"time"
 	"unicode"
@@ -543,8 +545,13 @@ func (s *Store) List(ctx context.Context, account int64, limit, offset int) ([]S
 	return items, total, rows.Err()
 }
 
-func (s *Store) Remove(ctx context.Context, account int64, id string, actor auditlog.Actor) error {
+// Ending an app sign-in of an account with a system role needs proof
+// (decision P151d).
+func (s *Store) Remove(ctx context.Context, proof signinproof.Proof, account int64, id string, actor auditlog.Actor) error {
 	err := s.db.InTx(ctx, func(tx *store.Tx) error {
+		if err := access.ProvedFor(ctx, tx, proof, account); err != nil {
+			return err
+		}
 		res, err := tx.Exec(ctx, `DELETE FROM app_sessions WHERE id = ? AND account_id = ?`, id, account)
 		if err != nil {
 			return err
@@ -567,7 +574,13 @@ func (s *Store) Remove(ctx context.Context, account int64, id string, actor audi
 // EndAccount must run in the transaction that changes the account's
 // sign-in state. The version also invalidates a proof already being checked.
 // It returns how many app sessions were ended.
-func EndAccount(ctx context.Context, tx store.Querier, account int64) (int64, error) {
+//
+// Ending the app sign-ins of an account with a system role needs proof
+// (decision P151d).
+func EndAccount(ctx context.Context, tx store.Querier, proof signinproof.Proof, account int64) (int64, error) {
+	if err := access.ProvedFor(ctx, tx, proof, account); err != nil {
+		return 0, err
+	}
 	if _, err := tx.Exec(ctx, `UPDATE accounts SET app_auth_version = app_auth_version + 1 WHERE id = ?`, account); err != nil {
 		return 0, err
 	}

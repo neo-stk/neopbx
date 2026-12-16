@@ -7693,6 +7693,7 @@
     "skip_email_missing": "ไม่มีที่อยู่",
     "skip_other": "เหตุผลอื่น",
     "skip_owner_account": "เจ้าของ",
+    "skip_system_role_account": "บทบาทระบบ",
     "skipped_reason": "{reason}: {count}",
     "state_on_call": "กำลังสนทนา",
     "state_ringing": "กำลังดัง",

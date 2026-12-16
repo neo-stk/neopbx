@@ -7693,6 +7693,7 @@
     "skip_email_missing": "Ei osoitetta",
     "skip_other": "Muut syyt",
     "skip_owner_account": "Omistaja",
+    "skip_system_role_account": "Järjestelmärooli",
     "skipped_reason": "{reason}: {count}.",
     "state_on_call": "Puhelussa",
     "state_ringing": "Soi",

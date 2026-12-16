@@ -2,6 +2,8 @@ package appsignin
 
 import (
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"net/http"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -39,7 +41,14 @@ func (h *handlers) removeOwn(w http.ResponseWriter, r *http.Request) {
 			fail(w, r, http.StatusForbidden, "step_up_required")
 			return
 		}
-		h.remove(w, r, id)
+		proof := signinproof.Server(signinproof.SignOut)
+		if p.App == nil || r.PathValue("session_id") != p.App.ID {
+			var ok bool
+			if proof, ok = signinsettings.OwnChange(w, r, h.a, false); !ok {
+				return
+			}
+		}
+		h.remove(w, r, id, proof)
 	}
 }
 
@@ -88,9 +97,20 @@ func (h *handlers) listOther(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) removeOther(w http.ResponseWriter, r *http.Request) {
-	if id, ok := h.managedAccount(w, r); ok {
-		h.remove(w, r, id)
+	id, ok := h.managedAccount(w, r)
+	if !ok {
+		return
 	}
+	// The app sign-ins of an account with a system role (P151d)
+	a, _, err := authn.GetAccount(r.Context(), h.d.Store, id)
+	if err != nil {
+		routeutil.Internal(w, r, "read account", err)
+		return
+	}
+	if a.SystemRole != "" && !signinsettings.ChangeRoles(w, r) {
+		return
+	}
+	h.remove(w, r, id, signinsettings.ProofOf(r))
 }
 
 func (h *handlers) list(w http.ResponseWriter, r *http.Request, account int64) {
@@ -106,8 +126,8 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request, account int64) {
 	kit.OK(w, r, kit.Page[appsession.Session]{Items: items, Total: total, Limit: limit, Offset: offset})
 }
 
-func (h *handlers) remove(w http.ResponseWriter, r *http.Request, account int64) {
-	err := h.s.Remove(r.Context(), account, r.PathValue("session_id"), authn.Actor(r))
+func (h *handlers) remove(w http.ResponseWriter, r *http.Request, account int64, proof signinproof.Proof) {
+	err := h.s.Remove(r.Context(), proof, account, r.PathValue("session_id"), authn.Actor(r))
 	if errors.Is(err, appsession.ErrInvalid) {
 		fail(w, r, http.StatusNotFound, "session_not_found")
 		return

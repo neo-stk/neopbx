@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"io"
 	"log"
 	"net"
@@ -299,7 +300,7 @@ func startRealnetServer(t *testing.T, password string, change ...func(*carriersi
 	// The owner, and the setup job's token as neopbx-server api-token
 	// create makes it (that command has its own test)
 	err = s.db.InTx(ctx, func(tx *store.Tx) error {
-		_, err := authn.CreateAccount(ctx, tx, authn.NewAccount{Username: "owner", SystemRole: "owner"}, time.Now())
+		_, err := authn.CreateAccount(ctx, tx, signinproof.ForTest(), authn.NewAccount{Username: "owner", SystemRole: "owner"}, time.Now())
 		return err
 	})
 	if err != nil {

@@ -7693,6 +7693,7 @@
     "skip_email_missing": "Tanpa alamat",
     "skip_other": "Alasan lain",
     "skip_owner_account": "Pemilik",
+    "skip_system_role_account": "Peran sistem",
     "skipped_reason": "{reason}: {count}.",
     "state_on_call": "Sedang menelepon",
     "state_ringing": "Berdering",

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"io"
 	"os"
 	"os/user"
@@ -145,16 +146,19 @@ func resetPassword(args []string, stdin io.Reader, stdout, stderr io.Writer) int
 	}
 	now := time.Now()
 	err = db.InTx(ctx, func(tx *store.Tx) error {
-		if err := authn.SetPassword(ctx, tx, a.ID, hash, now); err != nil {
+		if err := authn.SetPassword(ctx, tx, signinproof.Server(signinproof.CommandLine), a.ID, hash, now); err != nil {
 			return err
 		}
-		if err := lifecycle.EndAccess(ctx, tx, a.ID); err != nil {
+		if err := lifecycle.EndAccess(ctx, tx, signinproof.Server(signinproof.CommandLine), a.ID); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM sign_in_attempts WHERE username = ? AND success = 0`, a.Username); err != nil {
 			return err
 		}
 		if *dropFactor {
+			if err := authn.ProvedFor(ctx, tx, signinproof.Server(signinproof.CommandLine), a.ID); err != nil {
+				return err
+			}
 			if _, err := tx.Exec(ctx, `UPDATE accounts SET second_factor = '', totp_secret = '', totp_pending_secret = '', recovery_codes = '' WHERE id = ?`, a.ID); err != nil {
 				return err
 			}
@@ -274,7 +278,7 @@ func runForgetDirectoryEntry(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
 		return exitFailed
 	}
-	r, err := identity.BindEntry(ctx, db, sealer, username, *dn, localActor(), time.Now())
+	r, err := identity.BindEntry(ctx, db, signinproof.Server(signinproof.CommandLine), sealer, username, *dn, localActor(), time.Now())
 	var refusal *identity.EntryRefusal
 	switch {
 	case err == nil && r.Unchanged:
@@ -327,7 +331,7 @@ func runForgetDirectoryEntry(args []string, stdout, stderr io.Writer) int {
 // directory account lets its entry go, so the person whose entry is at
 // that DN now (one whose entry moved there) signs in and takes it.
 func releaseDirectoryEntry(ctx context.Context, db *store.DB, username string, stdout, stderr io.Writer) int {
-	r, err := identity.ReleaseEntry(ctx, db, username, localActor(), time.Now())
+	r, err := identity.ReleaseEntry(ctx, db, signinproof.Server(signinproof.CommandLine), username, localActor(), time.Now())
 	switch {
 	case err == nil:
 		fmt.Fprintf(stdout, "%s let go of %s. The person whose entry is there now can sign in; %s stays disabled.\n", r.Username, r.DN, r.Username)

@@ -3,6 +3,7 @@ package console
 import (
 	"context"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"strings"
 	"testing"
 
@@ -245,7 +246,7 @@ func TestDirectorySignInOfAnotherEntryWithTheSameNameIsRefused(t *testing.T) {
 			t.Fatal(err)
 		}
 		local := auditlog.Actor{Name: "root", Via: auditlog.ViaLocal}
-		_, err = identity.BindEntry(ctx, db, sealer, "lea", "", local, s.clock.Now())
+		_, err = identity.BindEntry(ctx, db, signinproof.ForTest(), sealer, "lea", "", local, s.clock.Now())
 		var refusal *identity.EntryRefusal
 		if !errors.As(err, &refusal) || !errors.Is(err, identity.ErrSeveralEntries) || len(refusal.DNs) != 2 {
 			t.Fatalf("without a DN: %v", err)
@@ -254,11 +255,11 @@ func TestDirectorySignInOfAnotherEntryWithTheSameNameIsRefused(t *testing.T) {
 			"uid=nobody,ou=people,dc=fernhill,dc=test": identity.ErrNoEntry,
 			"uid=tom,ou=people,dc=fernhill,dc=test":    identity.ErrEntryOfAnotherName,
 		} {
-			if _, err := identity.BindEntry(ctx, db, sealer, "lea", dn, local, s.clock.Now()); !errors.Is(err, want) {
+			if _, err := identity.BindEntry(ctx, db, signinproof.ForTest(), sealer, "lea", dn, local, s.clock.Now()); !errors.Is(err, want) {
 				t.Errorf("%s: %v, want %v", dn, err, want)
 			}
 		}
-		r, err := identity.BindEntry(ctx, db, sealer, "LEA", "UID=Lea, OU=Contractors, DC=fernhill, DC=test", local, s.clock.Now())
+		r, err := identity.BindEntry(ctx, db, signinproof.ForTest(), sealer, "LEA", "UID=Lea, OU=Contractors, DC=fernhill, DC=test", local, s.clock.Now())
 		if err != nil || r.Old != "uid=lea,ou=people,dc=fernhill,dc=test" {
 			t.Fatalf("with the DN: %+v %v", r, err)
 		}

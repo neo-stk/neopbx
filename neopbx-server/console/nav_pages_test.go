@@ -1,6 +1,7 @@
 package console
 
 import (
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"slices"
 	"testing"
 	"testing/fstest"
@@ -88,7 +89,7 @@ func TestQueueSupervisionAddsOnlyTheLiveAndWallboardLinks(t *testing.T) {
 					setPanel := func(levels map[string]string) {
 						subject := access.AccountSubject(mustID(t, own.account))
 						if err := db.InTx(t.Context(), func(tx *store.Tx) error {
-							return access.SetPanelRows(t.Context(), tx, subject, levels)
+							return access.SetPanelRows(t.Context(), tx, signinproof.ForTest(), subject, levels)
 						}); err != nil {
 							t.Fatal(err)
 						}

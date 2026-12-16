@@ -3,6 +3,7 @@ package authn
 import (
 	"context"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/http"
 	"strings"
 	"time"
@@ -194,14 +195,14 @@ func (s *Service) Identify(next http.Handler) http.Handler {
 		if err == nil && found && own.Status == "active" && s.ProviderStale(ctx, own) {
 			kit.SetSessionEnded(r, "session_provider_sign_in")
 			session.ClearCookie(w, kit.Secure(r))
-			_ = s.sessions.Delete(ctx, sess.ID)
+			_ = s.sessions.Delete(ctx, signinproof.Server(signinproof.SignIn), sess.ID)
 			next.ServeHTTP(w, r)
 			return
 		}
 		if err != nil || !found || own.Status != "active" {
 			kit.SetSessionEnded(r, "session_signed_out")
 			session.ClearCookie(w, kit.Secure(r))
-			_ = s.sessions.Delete(ctx, sess.ID)
+			_ = s.sessions.Delete(ctx, signinproof.Server(signinproof.SignIn), sess.ID)
 			next.ServeHTTP(w, r)
 			return
 		}

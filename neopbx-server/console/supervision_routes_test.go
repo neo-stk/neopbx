@@ -3,6 +3,7 @@ package console
 import (
 	"context"
 	"encoding/json"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -524,7 +525,7 @@ func TestSupervisorLiveBoardEnforcesPermissionsDepartmentsAndCompanies(t *testin
 		// 5. Panel access cap: stripping queues and live_calls leaves only parking visible.
 		if err := db.InTx(context.Background(), func(tx *store.Tx) error {
 			uid, _ := strconv.ParseInt(mgrBID, 10, 64)
-			return access.SetPanelRows(context.Background(), tx, access.AccountSubject(uid), map[string]string{
+			return access.SetPanelRows(context.Background(), tx, signinproof.ForTest(), access.AccountSubject(uid), map[string]string{
 				"live_calls":  "none",
 				"queues":      "none",
 				"ring_groups": "none",
@@ -644,7 +645,7 @@ func TestSupervisorLiveBoardLiveCallsQueuesParkingAndActionsAcrossRolesAndSessio
 		// Cap qagent_park to parking:read only (no call.view, no queue.view, no ringgroup.view).
 		if err := db.InTx(ctx, func(tx *store.Tx) error {
 			uid, _ := strconv.ParseInt(qAgentParkID, 10, 64)
-			return access.SetPanelRows(ctx, tx, access.AccountSubject(uid), map[string]string{
+			return access.SetPanelRows(ctx, tx, signinproof.ForTest(), access.AccountSubject(uid), map[string]string{
 				"live_calls":  "none",
 				"queues":      "none",
 				"ring_groups": "none",

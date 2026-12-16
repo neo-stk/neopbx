@@ -2,6 +2,7 @@ package console
 
 import (
 	"context"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"strconv"
 	"strings"
 	"testing"
@@ -980,7 +981,7 @@ func TestCallLogPermissionsSearchScopeFormattedNumbersAndSessions(t *testing.T) 
 		// Cap office_hours to none for reca as well to verify MaySeeSchedule does not fall back to call.view.
 		if err := db.InTx(context.Background(), func(tx *store.Tx) error {
 			uid, _ := strconv.ParseInt(recAID, 10, 64)
-			return access.SetPanelRows(context.Background(), tx, access.AccountSubject(uid), map[string]string{"office_hours": "none"})
+			return access.SetPanelRows(context.Background(), tx, signinproof.ForTest(), access.AccountSubject(uid), map[string]string{"office_hours": "none"})
 		}); err != nil {
 			t.Fatal(err)
 		}

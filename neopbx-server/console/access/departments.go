@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"regexp"
 	"slices"
 	"strings"
@@ -357,7 +358,13 @@ func MembershipRole(ctx context.Context, q store.Querier, account, department in
 // changes its role there. In multi-company mode an account with a
 // membership elsewhere is refused (ErrOneDepartment). The caller checked
 // that the role exists and is a department role.
-func SetMembership(ctx context.Context, tx *store.Tx, account, department int64, role string) error {
+//
+// The memberships of an account with a system role decide its panel caps
+// with them: their change needs proof (decision P151d).
+func SetMembership(ctx context.Context, tx *store.Tx, proof signinproof.Proof, account, department int64, role string) error {
+	if err := ProvedFor(ctx, tx, proof, account); err != nil {
+		return err
+	}
 	multi, err := MultiCompany(ctx, tx)
 	if err != nil {
 		return err
@@ -378,7 +385,10 @@ func SetMembership(ctx context.Context, tx *store.Tx, account, department int64,
 }
 
 // RemoveMembership takes the account out of the department.
-func RemoveMembership(ctx context.Context, tx *store.Tx, account, department int64) error {
+func RemoveMembership(ctx context.Context, tx *store.Tx, proof signinproof.Proof, account, department int64) error {
+	if err := ProvedFor(ctx, tx, proof, account); err != nil {
+		return err
+	}
 	_, err := tx.Exec(ctx, `DELETE FROM memberships WHERE account_id = ? AND department_id = ?`, account, department)
 	return err
 }

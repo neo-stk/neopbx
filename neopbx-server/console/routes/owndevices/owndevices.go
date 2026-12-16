@@ -15,6 +15,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"net/http"
 	"strings"
 	"sync"
@@ -204,8 +206,11 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// An app's device ends the app's sign-in: for an account with a system
+	// role that needs the person's own proof, after a step-up (P151d)
+	proof := signinsettings.Own(r, h.a, false)
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
-		d, err := h.d.Calling.DeleteOwnDevice(r.Context(), tx, accountOf(r), id)
+		d, err := h.d.Calling.DeleteOwnDevice(r.Context(), tx, proof, accountOf(r), id)
 		if err != nil {
 			return err
 		}
@@ -224,7 +229,7 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: "device.removed", TargetType: "device",
 			TargetID: routeutil.IDText(id), DepartmentID: d.DepartmentID, Details: map[string]any{"name": d.Name, "client_kind": d.ClientKind}})
 	})
-	if errors.Is(err, errStepUp) {
+	if errors.Is(err, errStepUp) || errors.Is(err, signinproof.ErrNoProof) {
 		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.step_up_required", "step_up_required")
 		return
 	}

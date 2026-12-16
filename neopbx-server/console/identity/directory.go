@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"regexp"
 	"strings"
 	"time"
@@ -25,6 +26,10 @@ func SameServer(a, b Directory) bool {
 	return strings.EqualFold(a.Host, b.Host) && a.Port == b.Port && a.Security == b.Security &&
 		a.SkipVerify == b.SkipVerify && a.CACertificate == b.CACertificate
 }
+
+// directoryProof is the proof of the directory's own writes to the
+// accounts it holds (decision P151d).
+var directoryProof = signinproof.Server(signinproof.DirectorySync)
 
 // DirectoryKey is the server_config row of the directory's settings.
 const DirectoryKey = "ldap.directory"
@@ -219,7 +224,10 @@ func checkDirectory(ctx context.Context, q store.Querier, d Directory, c Checker
 
 // SaveDirectory checks and saves the settings. Only the owner may change
 // the rules that give system roles.
-func SaveDirectory(ctx context.Context, tx *store.Tx, d Directory, c Checker, now time.Time) (Directory, error) {
+func SaveDirectory(ctx context.Context, tx *store.Tx, proof signinproof.Proof, d Directory, c Checker, now time.Time) (Directory, error) {
+	if err := signinproof.Require(proof); err != nil {
+		return d, err
+	}
 	if !c.MayAssignSystem {
 		old, err := LoadDirectory(ctx, tx)
 		if err != nil {
@@ -246,7 +254,7 @@ func SaveDirectory(ctx context.Context, tx *store.Tx, d Directory, c Checker, no
 	if err != nil {
 		return d, err
 	}
-	err = store.PutConfig(ctx, tx, DirectoryKey, string(raw), now)
+	err = store.PutConfigProved(ctx, tx, proof, DirectoryKey, string(raw), now)
 	return d, err
 }
 
@@ -313,7 +321,7 @@ func (d directory) SignIn(ctx context.Context, username, password, ip string) (a
 	actor := auditlog.Actor{Via: auditlog.ViaSession, IP: ip}
 	err = d.s.db.InTx(ctx, func(tx *store.Tx) error {
 		var err error
-		a, _, err = Account(ctx, tx, p, Rules{Create: set.AutoCreate, Mapping: set.Mapping()}, actor, d.s.now())
+		a, _, err = Account(ctx, tx, directoryProof, p, Rules{Create: set.AutoCreate, Mapping: set.Mapping()}, actor, d.s.now())
 		return err
 	})
 	var changed *EntryError

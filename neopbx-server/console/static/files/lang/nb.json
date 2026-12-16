@@ -7693,6 +7693,7 @@
     "skip_email_missing": "Ingen adresse",
     "skip_other": "Andre grunner",
     "skip_owner_account": "Eier",
+    "skip_system_role_account": "Systemrolle",
     "skipped_reason": "{reason}: {count}.",
     "state_on_call": "I en samtale",
     "state_ringing": "Ringer",

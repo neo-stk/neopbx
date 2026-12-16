@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"io"
 	"os"
 	"os/user"
@@ -50,7 +51,7 @@ func TestAPITokenCreateQueuesTheAccountNotice(t *testing.T) {
 			}
 			const recipient = "owner@fernhill-it.example"
 			const subject = "Neuer Zugang für Fernhill"
-			if _, err := mailtemplates.Save(ctx, db, nil, map[string]string{"server.mail.token_created.subject": subject}, "de", time.Now()); err != nil {
+			if _, err := mailtemplates.Save(ctx, db, signinproof.ForTest(), nil, map[string]string{"server.mail.token_created.subject": subject}, "de", time.Now()); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := db.Exec(ctx, `UPDATE accounts SET email = ?, language = 'de'`, recipient); err != nil {
@@ -59,7 +60,7 @@ func TestAPITokenCreateQueuesTheAccountNotice(t *testing.T) {
 			dir := t.TempDir()
 			worker := pbxmail.New(pbxmail.Options{Store: db, Sealer: sealer, Transport: &pbxmail.Sink{Dir: dir}})
 			settings := pbxmail.Settings{Host: "smtp.fernhill-it.example", Port: 587, Security: pbxmail.SecurityStartTLS, FromAddress: "pbx@fernhill-it.example"}
-			if err := worker.Save(ctx, db, settings); err != nil {
+			if err := worker.Save(ctx, db, signinproof.ForTest(), settings); err != nil {
 				t.Fatal(err)
 			}
 			create := func(permission string, want int) string {
@@ -94,7 +95,7 @@ func TestAPITokenCreateQueuesTheAccountNotice(t *testing.T) {
 				t.Error("the local command ignored the changed template")
 			}
 			settings.Off = []string{pbxmail.NoticeTokenCreated}
-			if err := worker.Save(ctx, db, settings); err != nil {
+			if err := worker.Save(ctx, db, signinproof.ForTest(), settings); err != nil {
 				t.Fatal(err)
 			}
 			if create("trunk.view", exitOK) != "" {

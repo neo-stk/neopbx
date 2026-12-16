@@ -7693,6 +7693,7 @@
     "skip_email_missing": "कोई पता नहीं",
     "skip_other": "अन्य कारण",
     "skip_owner_account": "स्वामी",
+    "skip_system_role_account": "सिस्टम भूमिका",
     "skipped_reason": "{reason}: {count}।",
     "state_on_call": "कॉल पर",
     "state_ringing": "बज रहा है",

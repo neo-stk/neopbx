@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/mail"
 	"regexp"
 	"strings"
@@ -244,8 +246,14 @@ type NewAccount struct {
 	EmailConfirmed bool
 }
 
-// CreateAccount adds an account and returns its id.
-func CreateAccount(ctx context.Context, tx *store.Tx, n NewAccount, now time.Time) (int64, error) {
+// CreateAccount adds an account and returns its id. An account made with a
+// system role needs proof (decision P151d).
+func CreateAccount(ctx context.Context, tx *store.Tx, proof signinproof.Proof, n NewAccount, now time.Time) (int64, error) {
+	if n.SystemRole != "" {
+		if err := signinproof.Require(proof); err != nil {
+			return 0, err
+		}
+	}
 	name := NormalizeUsername(n.Username)
 	// A username shows in sign-in mails as it is: none a mail program
 	// turns into a link (P151b)
@@ -304,7 +312,13 @@ func UpdateProfile(ctx context.Context, tx *store.Tx, id int64, p Profile, now t
 // SetEmail gives the account an address and says whether it is
 // confirmed (Account.EmailConfirmed); an empty address is never
 // confirmed. A change it waited for by mail ends.
-func SetEmail(ctx context.Context, tx *store.Tx, id int64, email string, confirmed bool, now time.Time) error {
+//
+// A password reset goes to this address, so for an account with a system
+// role it needs proof (decision P151d).
+func SetEmail(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, email string, confirmed bool, now time.Time) error {
+	if err := ProvedFor(ctx, tx, proof, id); err != nil {
+		return err
+	}
 	email = strings.TrimSpace(email)
 	if err := (Profile{Email: email}).Check(); err != nil {
 		return err
@@ -341,12 +355,16 @@ func ConfirmedElsewhere(ctx context.Context, q store.Querier, id int64, email st
 // SetPassword stores a new password hash. It does not move updated_at:
 // the password is no field of the person page, whose saves updated_at
 // guards (#891).
-func SetPassword(ctx context.Context, tx *store.Tx, id int64, hash string, now time.Time) error {
+// An account with a system role needs proof (decision P151d).
+func SetPassword(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, hash string, now time.Time) error {
+	if err := ProvedFor(ctx, tx, proof, id); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `UPDATE accounts SET password_hash = ?, password_changed_at = ? WHERE id = ?`,
 		hash, store.TimeValue(now), id); err != nil {
 		return err
 	}
-	_, err := appsession.EndAccount(ctx, tx, id)
+	_, err := appsession.EndAccount(ctx, tx, proof, id)
 	return err
 }
 
@@ -354,4 +372,11 @@ func SetPassword(ctx context.Context, tx *store.Tx, id int64, hash string, now t
 func ProfileOf(a Account) Profile {
 	return Profile{Email: a.Email, FirstName: a.FirstName, LastName: a.LastName, Language: a.Language,
 		TimeZone: a.TimeZone, Formats: a.Formats, Clock: a.Clock}
+}
+
+// ProvedFor refuses a write about the account's sign-in, state, role or
+// panel access without proof while the account holds a system role; see
+// access.ProvedFor.
+func ProvedFor(ctx context.Context, q store.Querier, proof signinproof.Proof, id int64) error {
+	return access.ProvedFor(ctx, q, proof, id)
 }

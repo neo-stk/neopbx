@@ -7693,6 +7693,7 @@
     "skip_email_missing": "Ingen adress",
     "skip_other": "Andra skäl",
     "skip_owner_account": "Ägare",
+    "skip_system_role_account": "Systemroll",
     "skipped_reason": "{reason}: {count}.",
     "state_on_call": "I samtal",
     "state_ringing": "Ringer",

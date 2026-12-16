@@ -3,6 +3,7 @@ package console
 import (
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"strings"
 	"testing"
 
@@ -245,7 +246,7 @@ func TestSameDNRebindRefusesAnOwnedID(t *testing.T) {
 		}
 		bind := func(index int) (identity.Rebound, error) {
 			directory.Put(person(ownershipDN(1), "u0001", "", "entryUUID", uuidOf(index)))
-			return identity.BindEntry(t.Context(), db, sealer, "u0001", ownershipDN(1), auditlog.Actor{Via: auditlog.ViaLocal}, app.clock.Now())
+			return identity.BindEntry(t.Context(), db, signinproof.ForTest(), sealer, "u0001", ownershipDN(1), auditlog.Actor{Via: auditlog.ViaLocal}, app.clock.Now())
 		}
 		if _, err := bind(1); !errors.Is(err, identity.ErrEntryTaken) {
 			t.Error("rebind did not refuse the disabled account's ID")

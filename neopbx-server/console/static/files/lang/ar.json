@@ -7693,6 +7693,7 @@
     "skip_email_missing": "لا عنوان",
     "skip_other": "أسباب أخرى",
     "skip_owner_account": "المالك",
+    "skip_system_role_account": "دور النظام",
     "skipped_reason": "{reason}: {count}.",
     "state_on_call": "في مكالمة",
     "state_ringing": "يرن",

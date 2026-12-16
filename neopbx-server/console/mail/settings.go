@@ -36,6 +36,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/linktext"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net"
 	"net/mail"
 	"strings"
@@ -239,8 +240,9 @@ func Load(ctx context.Context, q store.Querier, sealer *auth.Sealer) (Settings, 
 	return s, nil
 }
 
-// Store saves checked settings, the password sealed.
-func Store(ctx context.Context, q store.Querier, sealer *auth.Sealer, s Settings, now time.Time) error {
+// Store saves checked settings, the password sealed. They are a sign-in
+// setting: p is the proof of the sign-in settings check.
+func Store(ctx context.Context, q store.Querier, p signinproof.Proof, sealer *auth.Sealer, s Settings, now time.Time) error {
 	if s.Password != "" {
 		sealed, err := sealer.Seal(s.Password)
 		if err != nil {
@@ -256,6 +258,6 @@ func Store(ctx context.Context, q store.Querier, sealer *auth.Sealer, s Settings
 	if err != nil {
 		return err
 	}
-	err = store.PutConfig(ctx, q, SettingsKey, string(raw), now)
+	err = store.PutConfigProved(ctx, q, p, SettingsKey, string(raw), now)
 	return err
 }

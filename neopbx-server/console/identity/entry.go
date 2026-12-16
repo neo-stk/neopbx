@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"strconv"
 	"strings"
 	"time"
@@ -71,9 +72,12 @@ func lockEntryID(ctx context.Context, tx *store.Tx, entryID string) error {
 	return err
 }
 
-func learnEntryID(ctx context.Context, tx *store.Tx, accountID int64, previous, entryID string) error {
+func learnEntryID(ctx context.Context, tx *store.Tx, proof signinproof.Proof, accountID int64, previous, entryID string) error {
 	if entryID == "" || entryID == previous {
 		return nil
+	}
+	if err := authn.ProvedFor(ctx, tx, proof, accountID); err != nil {
+		return err
 	}
 	if err := lockEntryID(ctx, tx, entryID); err != nil {
 		return err
@@ -114,7 +118,9 @@ func checkEntryAvailable(ctx context.Context, tx *store.Tx, accountID int64, dn,
 // sessions, API tokens, passkeys, the second factor and the rest. The
 // audit log says account.directory_entry_changed with both DNs and what
 // ended.
-func BindEntry(ctx context.Context, db *store.DB, sealer *auth.Sealer, username, dn string, actor auditlog.Actor, now time.Time) (Rebound, error) {
+//
+// For an account with a system role it needs proof (decision P151d).
+func BindEntry(ctx context.Context, db *store.DB, proof signinproof.Proof, sealer *auth.Sealer, username, dn string, actor auditlog.Actor, now time.Time) (Rebound, error) {
 	a, found, err := authn.FindAccount(ctx, db, username)
 	if err != nil {
 		return Rebound{}, err
@@ -179,6 +185,9 @@ func BindEntry(ctx context.Context, db *store.DB, sealer *auth.Sealer, username,
 		if err := checkEntryAvailable(ctx, tx, a.ID, dn, entryID); err != nil {
 			return err
 		}
+		if err := authn.ProvedFor(ctx, tx, proof, a.ID); err != nil {
+			return err
+		}
 		if ldap.SameDN(dn, a.ExternalID) && (!ldap.SameKindOfID(entryID, a.DirectoryEntryID) || entryID == a.DirectoryEntryID) {
 			out.Unchanged = true
 			if entryID != "" && entryID != a.DirectoryEntryID {
@@ -192,7 +201,7 @@ func BindEntry(ctx context.Context, db *store.DB, sealer *auth.Sealer, username,
 			dn, ldap.DNKey(dn), entryID, store.TimeValue(now), a.ID); err != nil {
 			return err
 		}
-		ended, err := lifecycle.EndCredentials(ctx, tx, a.ID, now)
+		ended, err := lifecycle.EndCredentials(ctx, tx, proof, a.ID, now)
 		if err != nil {
 			return err
 		}

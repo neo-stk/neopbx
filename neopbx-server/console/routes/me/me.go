@@ -5,6 +5,7 @@ package me
 
 import (
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/http"
 	"strconv"
 	"strings"
@@ -170,6 +171,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	// once the link mailed to it is opened; until then the old one stays.
 	// Taking the address away needs the step-up too.
 	change := prof.Email != a.Email
+	var proof signinproof.Proof
 	if change {
 		if err := prof.Check(); err != nil {
 			signin.AccountError(w, r, err)
@@ -177,6 +179,10 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		}
 		if !h.a.SessionSteppedUp(r) {
 			routeutil.Fail(w, r, http.StatusForbidden, "api_errors.step_up_required", "step_up_required")
+			return
+		}
+		var ok bool
+		if proof, ok = signinsettings.OwnChange(w, r, h.a, false); !ok {
 			return
 		}
 	}
@@ -204,7 +210,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if change && prof.Email == "" {
-			if err := authn.SetEmail(ctx, tx, a.ID, "", false, now); err != nil {
+			if err := authn.SetEmail(ctx, tx, proof, a.ID, "", false, now); err != nil {
 				return err
 			}
 			if err := auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "profile.email_removed", TargetType: "account",
@@ -413,12 +419,17 @@ func (h *handlers) password(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var ended int64
 	sender := securitymail.New(h.d)
+	// The current password was checked above
+	proof, ok := signinsettings.OwnChange(w, r, h.a, true)
+	if !ok {
+		return
+	}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if err := authn.SetPassword(ctx, tx, p.Account.ID, hash, h.a.Now()); err != nil {
+		if err := authn.SetPassword(ctx, tx, proof, p.Account.ID, hash, h.a.Now()); err != nil {
 			return err
 		}
 		var err error
-		if ended, err = h.a.Sessions().DeleteAccount(ctx, tx, p.Account.ID, p.Session.ID); err != nil {
+		if ended, err = h.a.Sessions().DeleteAccount(ctx, tx, proof, p.Account.ID, p.Session.ID); err != nil {
 			return err
 		}
 		if _, err := sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindPasswordChanged, Account: p.Account,
@@ -473,7 +484,15 @@ func (h *handlers) endSession(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.session_not_found", "session_not_found")
 		return
 	}
+	// Ending another sign-in of one's own takes nothing from anyone
+	proof, ok := signinsettings.OwnChange(w, r, h.a, true)
+	if !ok {
+		return
+	}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if err := authn.ProvedFor(ctx, tx, proof, p.Account.ID); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE id = ?`, id); err != nil {
 			return err
 		}
@@ -510,6 +529,14 @@ func (h *handlers) startTOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	proof, ok := signinsettings.OwnChange(w, r, h.a, false)
+	if !ok {
+		return
+	}
+	if err := authn.ProvedFor(ctx, h.d.Store, proof, p.Account.ID); err != nil {
+		routeutil.Internal(w, r, "second factor", err)
+		return
+	}
 	if _, err := h.d.Store.Exec(ctx, `UPDATE accounts SET totp_pending_secret = ? WHERE id = ?`, sealed, p.Account.ID); err != nil {
 		routeutil.Internal(w, r, "store", err)
 		return
@@ -567,6 +594,12 @@ func (h *handlers) confirmTOTP(w http.ResponseWriter, r *http.Request) {
 			BaseURL: h.a.MailURL(ctx), At: h.a.Now()}); err != nil {
 			return err
 		}
+		// The pending secret was written with the person's proof; the code
+		// from it shows the authenticator app holds it
+		proof := signinsettings.Own(r, h.a, true)
+		if err := authn.ProvedFor(ctx, tx, proof, a.ID); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `UPDATE accounts SET second_factor = ?, totp_secret = ?, totp_pending_secret = '', totp_last_step = ?,
 			recovery_codes = ? WHERE id = ?`, auth.MethodTOTP, a.TOTPPending, step, hashed, a.ID); err != nil {
 			return err
@@ -598,16 +631,23 @@ func (h *handlers) removeFactor(w http.ResponseWriter, r *http.Request) {
 	}
 	now := h.a.Now()
 	sender := securitymail.New(h.d)
+	proof, ok := signinsettings.OwnChange(w, r, h.a, false)
+	if !ok {
+		return
+	}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		a, _, err := authn.GetAccount(ctx, tx, p.Account.ID)
 		if err != nil {
+			return err
+		}
+		if err := authn.ProvedFor(ctx, tx, proof, a.ID); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE accounts SET totp_secret = '', totp_pending_secret = '' WHERE id = ?`,
 			a.ID); err != nil {
 			return err
 		}
-		still, err := authn.SyncSecondFactor(ctx, tx, a.ID, now)
+		still, err := authn.SyncSecondFactor(ctx, tx, proof, a.ID, now)
 		if err != nil {
 			return err
 		}
@@ -652,7 +692,14 @@ func (h *handlers) newCodes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	proof, ok := signinsettings.OwnChange(w, r, h.a, false)
+	if !ok {
+		return
+	}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if err := authn.ProvedFor(ctx, tx, proof, p.Account.ID); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `UPDATE accounts SET recovery_codes = ? WHERE id = ?`, hashed, p.Account.ID); err != nil {
 			return err
 		}
@@ -843,7 +890,7 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 			changed = append(changed, "multi_company")
 		}
 		for k, v := range values {
-			if err := store.PutConfig(ctx, tx, k, v, h.a.Now()); err != nil {
+			if err := store.PutConfigProved(ctx, tx, signinsettings.ProofOf(r), k, v, h.a.Now()); err != nil {
 				return err
 			}
 		}

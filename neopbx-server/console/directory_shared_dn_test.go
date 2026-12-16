@@ -2,6 +2,7 @@ package console
 
 import (
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
@@ -159,7 +160,7 @@ func TestEveryMoveOfADNMovesItsKey(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					if _, err := identity.BindEntry(t.Context(), db, sealer, "u0000", moved, auditlog.Actor{Name: "root", Via: auditlog.ViaLocal},
+					if _, err := identity.BindEntry(t.Context(), db, signinproof.ForTest(), sealer, "u0000", moved, auditlog.Actor{Name: "root", Via: auditlog.ViaLocal},
 						app.clock.Now()); err != nil {
 						t.Fatal(err)
 					}

@@ -7693,6 +7693,7 @@
     "skip_email_missing": "Nessun indirizzo",
     "skip_other": "Altri motivi",
     "skip_owner_account": "Proprietario",
+    "skip_system_role_account": "Ruolo di sistema",
     "skipped_reason": "{reason}: {count}.",
     "state_on_call": "In chiamata",
     "state_ringing": "Squilla",

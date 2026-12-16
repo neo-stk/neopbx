@@ -3,6 +3,7 @@ package console
 import (
 	"context"
 	"encoding/json"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"image/color"
 	"strings"
 	"testing"
@@ -77,7 +78,7 @@ func TestAnotherDirectoryEntryEndsEveryCredentialOfTheAccount(t *testing.T) {
 			t.Fatal(err)
 		}
 		ctx := context.Background()
-		r, err := identity.BindEntry(ctx, db, sealer, "lea", leaContractors, auditlog.Actor{Name: "root", Via: auditlog.ViaLocal}, s.clock.Now())
+		r, err := identity.BindEntry(ctx, db, signinproof.ForTest(), sealer, "lea", leaContractors, auditlog.Actor{Name: "root", Via: auditlog.ViaLocal}, s.clock.Now())
 		if err != nil {
 			t.Fatal(err)
 		}

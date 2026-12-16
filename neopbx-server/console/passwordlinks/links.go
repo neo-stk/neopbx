@@ -22,6 +22,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
@@ -60,16 +61,20 @@ var ErrMaker = errors.New("passwordlinks: a link needs a maker and the permissio
 // account of the admin who makes it (for an API token, the token's
 // account), permission is MadeWithEdit or MadeWithCreate. It returns the
 // token and the link's end.
-func Create(ctx context.Context, tx *store.Tx, accountID, by int64, permission string, now time.Time) (string, time.Time, error) {
+//
+// A link signs one in as the account: for an account with a system role
+// it needs proof (decision P151d).
+func Create(ctx context.Context, tx *store.Tx, proof signinproof.Proof, accountID, by int64, permission string, now time.Time) (string, time.Time, error) {
 	if by == 0 || (permission != MadeWithEdit && permission != MadeWithCreate) {
 		return "", time.Time{}, ErrMaker
 	}
-	return create(ctx, tx, accountID, by, permission, now, Lifetime)
+	return create(ctx, tx, proof, accountID, by, permission, now, Lifetime)
 }
 
 // CreateReset makes the link a person asked for on the sign-in page.
+// It goes only to the account's own address.
 func CreateReset(ctx context.Context, tx *store.Tx, accountID int64, now time.Time) (string, time.Time, error) {
-	return create(ctx, tx, accountID, 0, "", now, ResetLifetime)
+	return create(ctx, tx, signinproof.Server(signinproof.PasswordLink), accountID, 0, "", now, ResetLifetime)
 }
 
 // RecentReset reports whether the account got a link it asked for since
@@ -81,8 +86,11 @@ func RecentReset(ctx context.Context, q store.Querier, accountID int64, since ti
 	return n > 0, err
 }
 
-func create(ctx context.Context, tx *store.Tx, accountID, createdBy int64, permission string, now time.Time,
+func create(ctx context.Context, tx *store.Tx, proof signinproof.Proof, accountID, createdBy int64, permission string, now time.Time,
 	lifetime time.Duration) (string, time.Time, error) {
+	if err := access.ProvedFor(ctx, tx, proof, accountID); err != nil {
+		return "", time.Time{}, err
+	}
 	token, err := auth.NewToken()
 	if err != nil {
 		return "", time.Time{}, err

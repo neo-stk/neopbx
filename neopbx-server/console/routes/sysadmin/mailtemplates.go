@@ -203,7 +203,7 @@ func (h *handlers) saveMailTemplate(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if next, err = mailtemplates.Save(ctx, tx, current, in.Texts, lang, time.Now()); err != nil {
+		if next, err = mailtemplates.Save(ctx, tx, signinsettings.ProofOf(r), current, in.Texts, lang, time.Now()); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "mail_template.changed", TargetType: "mail_template",
@@ -237,7 +237,7 @@ func (h *handlers) resetMailTemplate(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		if next, err = mailtemplates.Save(ctx, tx, current, reset, lang, time.Now()); err != nil {
+		if next, err = mailtemplates.Save(ctx, tx, signinsettings.ProofOf(r), current, reset, lang, time.Now()); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "mail_template.reset", TargetType: "mail_template",

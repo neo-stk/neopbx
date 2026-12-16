@@ -7693,6 +7693,7 @@
     "skip_email_missing": "Adres yok",
     "skip_other": "Diğer nedenler",
     "skip_owner_account": "Sahip",
+    "skip_system_role_account": "Sistem rolü",
     "skipped_reason": "{reason}: {count}.",
     "state_on_call": "Görüşmede",
     "state_ringing": "Çalıyor",

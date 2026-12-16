@@ -7693,6 +7693,7 @@
     "skip_email_missing": "Bez adresy",
     "skip_other": "Jiné důvody",
     "skip_owner_account": "Vlastník",
+    "skip_system_role_account": "Systémová role",
     "skipped_reason": "{reason}: {count}.",
     "state_on_call": "Hovoří",
     "state_ringing": "Zvoní",

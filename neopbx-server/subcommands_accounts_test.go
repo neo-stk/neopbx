@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"os"
 	"strings"
 	"testing"
@@ -38,7 +39,7 @@ func account(t *testing.T) *store.DB {
 	}
 	hash, _ := auth.HashPasswordFrom(strings.NewReader(strings.Repeat("s", 16)), 1000, "old-password")
 	err = db.InTx(ctx, func(tx *store.Tx) error {
-		id, err := authn.CreateAccount(ctx, tx, authn.NewAccount{Username: "olivia", SystemRole: "owner", PasswordHash: hash}, time.Now())
+		id, err := authn.CreateAccount(ctx, tx, signinproof.ForTest(), authn.NewAccount{Username: "olivia", SystemRole: "owner", PasswordHash: hash}, time.Now())
 		if err != nil {
 			return err
 		}
@@ -156,11 +157,11 @@ func TestForgetDirectoryEntryNamesTheEntry(t *testing.T) {
 	}
 	var leaID int64
 	err = db.InTx(ctx, func(tx *store.Tx) error {
-		if leaID, err = authn.CreateAccount(ctx, tx, authn.NewAccount{Username: "lea", IdentitySource: authn.SourceLDAP,
+		if leaID, err = authn.CreateAccount(ctx, tx, signinproof.ForTest(), authn.NewAccount{Username: "lea", IdentitySource: authn.SourceLDAP,
 			ExternalID: "uid=lea,ou=staff,dc=fernhill,dc=test"}, time.Now()); err != nil {
 			return err
 		}
-		_, err := authn.CreateAccount(ctx, tx, authn.NewAccount{Username: "max", IdentitySource: authn.SourceLDAP,
+		_, err := authn.CreateAccount(ctx, tx, signinproof.ForTest(), authn.NewAccount{Username: "max", IdentitySource: authn.SourceLDAP,
 			ExternalID: "uid=max,ou=people,dc=fernhill,dc=test"}, time.Now())
 		return err
 	})
@@ -290,7 +291,7 @@ func TestLocalPasswordResetShowsInEachDepartment(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if err := access.SetMembership(ctx, tx, a.ID, dept, auth.RoleUser); err != nil {
+			if err := access.SetMembership(ctx, tx, signinproof.ForTest(), a.ID, dept, auth.RoleUser); err != nil {
 				return err
 			}
 		}
@@ -321,7 +322,7 @@ func TestForgetDirectoryEntryReleasesADisabledAccountsEntry(t *testing.T) {
 	ctx := context.Background()
 	err := db.InTx(ctx, func(tx *store.Tx) error {
 		for _, name := range []string{"lea", "max"} {
-			if _, err := authn.CreateAccount(ctx, tx, authn.NewAccount{Username: name, IdentitySource: authn.SourceLDAP,
+			if _, err := authn.CreateAccount(ctx, tx, signinproof.ForTest(), authn.NewAccount{Username: name, IdentitySource: authn.SourceLDAP,
 				ExternalID: "uid=" + name + ",ou=people,dc=fernhill,dc=test"}, time.Now()); err != nil {
 				return err
 			}

@@ -1,6 +1,7 @@
 package users
 
 import (
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"net/http"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
@@ -28,6 +29,10 @@ const (
 	skipNotFound      = "account_not_found"
 	skipCannotManage  = "cannot_manage_account"
 	skipOwner         = "owner_account"
+	// An account with another system role: its address decides where a
+	// password reset goes, a sign-in setting confirmed on its own page
+	// under those rules (decision P151d)
+	skipSystemRole = "system_role_account"
 	skipNoAddress     = "email_missing"
 	skipConfirmed     = "email_already_confirmed"
 	skipElsewhere     = "email_confirmed_elsewhere"
@@ -103,6 +108,9 @@ func (h *handlers) confirmEmails(w http.ResponseWriter, r *http.Request) {
 			case tg.Owner:
 				skip(skipOwner)
 				continue
+			case a.SystemRole != "":
+				skip(skipSystemRole)
+				continue
 			case a.Email == "":
 				skip(skipNoAddress)
 				continue
@@ -118,7 +126,7 @@ func (h *handlers) confirmEmails(w http.ResponseWriter, r *http.Request) {
 				skip(skipElsewhere)
 				continue
 			}
-			if err := authn.SetEmail(ctx, tx, id, a.Email, true, now); err != nil {
+			if err := authn.SetEmail(ctx, tx, signinsettings.ProofOf(r), id, a.Email, true, now); err != nil {
 				return err
 			}
 			if err := auditAccount(r, tx, id, auditlog.Entry{Action: "account.updated", TargetType: "account",

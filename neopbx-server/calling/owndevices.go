@@ -2,6 +2,7 @@ package calling
 
 import (
 	"context"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -157,7 +158,7 @@ func (s *Store) RenameOwnDevice(ctx context.Context, tx *store.Tx, accountID, de
 // DeleteOwnDevice removes a device of the account's own clients. A device
 // an admin made is refused (ErrDeviceNotOwn). The caller applies the
 // change (Changed) so its registration ends.
-func (s *Store) DeleteOwnDevice(ctx context.Context, tx *store.Tx, accountID, deviceID int64) (Device, error) {
+func (s *Store) DeleteOwnDevice(ctx context.Context, tx *store.Tx, proof signinproof.Proof, accountID, deviceID int64) (Device, error) {
 	d, err := OwnDevice(ctx, tx, accountID, deviceID)
 	if err != nil {
 		return d, err
@@ -165,7 +166,7 @@ func (s *Store) DeleteOwnDevice(ctx context.Context, tx *store.Tx, accountID, de
 	if !d.IsOwn() {
 		return d, ErrDeviceNotOwn
 	}
-	return d, s.DeleteDevice(ctx, tx, d.ID)
+	return d, s.DeleteDevice(ctx, tx, proof, d.ID)
 }
 
 // SeeDevice notes that a device's client is there now (its socket opened).

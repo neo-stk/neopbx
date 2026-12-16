@@ -7693,6 +7693,7 @@
     "skip_email_missing": "Không có địa chỉ",
     "skip_other": "Lý do khác",
     "skip_owner_account": "Chủ sở hữu",
+    "skip_system_role_account": "Vai trò hệ thống",
     "skipped_reason": "{reason}: {count}.",
     "state_on_call": "Đang gọi",
     "state_ringing": "Đang đổ chuông",

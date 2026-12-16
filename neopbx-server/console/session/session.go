@@ -24,6 +24,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"net/http"
 	"strings"
 	"time"
@@ -188,7 +190,7 @@ func (s *Store) Lookup(ctx context.Context, token string, p Policy) (Session, St
 	}
 	if state != Active {
 		if sess.ID != 0 {
-			_ = s.Delete(ctx, sess.ID)
+			_ = s.dropEnded(ctx, sess.ID)
 		}
 		return Session{}, state, nil
 	}
@@ -256,15 +258,38 @@ func (s *Store) Get(ctx context.Context, id int64) (Session, bool, error) {
 	return sess, err == nil, err
 }
 
-// Delete ends one session.
-func (s *Store) Delete(ctx context.Context, id int64) error {
+// dropEnded removes a session that has ended already: expired or idle
+// too long.
+func (s *Store) dropEnded(ctx context.Context, id int64) error {
 	_, err := s.db.Exec(ctx, `DELETE FROM sessions WHERE id = ?`, id)
 	return err
 }
 
+// Delete ends one session. Ending one of an account with a system role
+// needs proof (decision P151d).
+func (s *Store) Delete(ctx context.Context, proof signinproof.Proof, id int64) error {
+	var account int64
+	err := s.db.QueryRow(ctx, `SELECT account_id FROM sessions WHERE id = ?`, id).Scan(&account)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err := access.ProvedFor(ctx, s.db, proof, account); err != nil {
+		return err
+	}
+	_, err = s.db.Exec(ctx, `DELETE FROM sessions WHERE id = ?`, id)
+	return err
+}
+
 // DeleteAccount ends every session of the account except keep (0 for
-// none) and returns how many ended.
-func (s *Store) DeleteAccount(ctx context.Context, q store.Querier, accountID, keep int64) (int64, error) {
+// none) and returns how many ended. For an account with a system role it
+// needs proof (decision P151d).
+func (s *Store) DeleteAccount(ctx context.Context, q store.Querier, proof signinproof.Proof, accountID, keep int64) (int64, error) {
+	if err := access.ProvedFor(ctx, q, proof, accountID); err != nil {
+		return 0, err
+	}
 	res, err := q.Exec(ctx, `DELETE FROM sessions WHERE account_id = ? AND id <> ?`, accountID, keep)
 	if err != nil {
 		return 0, err

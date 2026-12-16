@@ -3,6 +3,7 @@ package console
 import (
 	"context"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"image/color"
 	"testing"
 	"time"
@@ -115,7 +116,7 @@ func TestConcurrentOwnerChangesKeepAnActiveOwner(t *testing.T) {
 			defer cancel()
 			result := make(chan error, 1)
 			err := db.InTx(ctx, func(tx *store.Tx) error {
-				if err := lifecycle.Disable(ctx, tx, first, time.Now()); err != nil {
+				if err := lifecycle.Disable(ctx, tx, signinproof.ForTest(), first, time.Now()); err != nil {
 					return err
 				}
 				pid := make(chan int, 1)
@@ -128,11 +129,11 @@ func TestConcurrentOwnerChangesKeepAnActiveOwner(t *testing.T) {
 						pid <- backend
 						switch change {
 						case "demote":
-							return lifecycle.SetSystemRole(ctx, other, second, "", time.Now())
+							return lifecycle.SetSystemRole(ctx, other, signinproof.ForTest(), second, "", time.Now())
 						case "delete":
-							return lifecycle.Delete(ctx, other, second)
+							return lifecycle.Delete(ctx, other, signinproof.ForTest(), second)
 						default:
-							return lifecycle.Disable(ctx, other, second, time.Now())
+							return lifecycle.Disable(ctx, other, signinproof.ForTest(), second, time.Now())
 						}
 					})
 				}()

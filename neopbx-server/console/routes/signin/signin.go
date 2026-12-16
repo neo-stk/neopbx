@@ -7,6 +7,8 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"math"
 	"net/http"
 	"os"
@@ -228,7 +230,7 @@ func (h *handlers) setup(w http.ResponseWriter, r *http.Request) {
 		} else if n > 0 {
 			return errSetupDone
 		}
-		id, err = authn.CreateAccount(ctx, tx, authn.NewAccount{
+		id, err = authn.CreateAccount(ctx, tx, signinproof.Server(signinproof.FirstRun), authn.NewAccount{
 			Username: in.Username, SystemRole: auth.RoleOwner, PasswordHash: hash,
 			Profile: authn.Profile{Email: strings.TrimSpace(in.Email), FirstName: in.FirstName, LastName: in.LastName, Language: in.Language},
 		}, now)
@@ -252,11 +254,11 @@ func (h *handlers) setup(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 		}
-		if err := access.SetMembership(ctx, tx, id, dept, auth.RoleUser); err != nil {
+		if err := access.SetMembership(ctx, tx, signinproof.Server(signinproof.FirstRun), id, dept, auth.RoleUser); err != nil {
 			return err
 		}
 		if publicURL != "" {
-			if _, err := store.SwapConfig(ctx, tx, authn.KeyPublicURL, "", publicURL, now); err != nil {
+			if _, err := store.SwapConfigProved(ctx, tx, signinproof.Server(signinproof.FirstRun), authn.KeyPublicURL, "", publicURL, now); err != nil {
 				return err
 			}
 		}
@@ -488,7 +490,7 @@ func (h *handlers) logout(w http.ResponseWriter, r *http.Request) {
 	if p != nil && p.Session != nil {
 		ctx := r.Context()
 		out.ProviderSignOutURL = h.a.ProviderSignOut(r, p.Session.ID)
-		if err := h.a.Sessions().Delete(ctx, p.Session.ID); err != nil {
+		if err := h.a.Sessions().Delete(ctx, signinproof.Server(signinproof.SignOut), p.Session.ID); err != nil {
 			routeutil.Internal(w, r, "end the session", err)
 			return
 		}
@@ -501,13 +503,18 @@ func (h *handlers) logout(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) logoutEverywhere(w http.ResponseWriter, r *http.Request) {
 	p := authn.From(r)
 	ctx := r.Context()
+	// Signing out one's own sign-ins needs no step-up
+	proof, ok := signinsettings.OwnChange(w, r, h.a, true)
+	if !ok {
+		return
+	}
 	var n, endedApps int64
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		var err error
-		if endedApps, err = appsession.EndAccount(ctx, tx, p.Account.ID); err != nil {
+		if endedApps, err = appsession.EndAccount(ctx, tx, proof, p.Account.ID); err != nil {
 			return err
 		}
-		if n, err = h.a.Sessions().DeleteAccount(ctx, tx, p.Account.ID, 0); err != nil {
+		if n, err = h.a.Sessions().DeleteAccount(ctx, tx, proof, p.Account.ID, 0); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "auth.signed_out_everywhere", TargetType: "account",
@@ -712,10 +719,10 @@ func (h *handlers) useLink(w http.ResponseWriter, r *http.Request) {
 		if !found || a.Status != access.StatusActive {
 			return passwordlinks.ErrInvalid
 		}
-		if err := authn.SetPassword(ctx, tx, id, hash, now); err != nil {
+		if err := authn.SetPassword(ctx, tx, signinproof.Server(signinproof.PasswordLink), id, hash, now); err != nil {
 			return err
 		}
-		if err := lifecycle.EndAccess(ctx, tx, id); err != nil {
+		if err := lifecycle.EndAccess(ctx, tx, signinproof.Server(signinproof.PasswordLink), id); err != nil {
 			return err
 		}
 		if a.PasswordHash != "" {

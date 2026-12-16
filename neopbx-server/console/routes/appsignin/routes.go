@@ -56,7 +56,8 @@ func Register(d *kit.Deps, a *authn.Service, id *identity.Service) func(http.Res
 	rt.Get("/api/me/app-sessions", h.listOwn, d.RequireAuth)
 	rt.Delete("/api/me/app-sessions/{session_id}", h.removeOwn, d.RequireAuth)
 	rt.Get("/api/users/{id}/app-sessions", h.listOther, d.RequirePermission("account.sessions"))
-	rt.Delete("/api/users/{id}/app-sessions/{session_id}", h.removeOther, d.RequirePermission("account.sessions"))
+	rt.Delete("/api/users/{id}/app-sessions/{session_id}", h.removeOther, d.RequirePermission("account.sessions"),
+		signinsettings.ChangesPart(d, a, signinsettings.AreaRoles))
 	rt.Get("/api/settings/apps", h.getSettings, d.RequirePermission("server.config"))
 	// The apps' return addresses, team ID, bundle ID, package name and
 	// fingerprints decide where an app's sign-in goes: a token changes

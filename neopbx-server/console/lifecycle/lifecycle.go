@@ -11,6 +11,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"strconv"
 	"strings"
 	"sync"
@@ -60,7 +62,13 @@ func guardOwner(ctx context.Context, tx *store.Tx, id int64) error {
 
 // Disable disables the account and ends its sessions and sign-in
 // challenges.
-func Disable(ctx context.Context, tx *store.Tx, id int64, now time.Time) error {
+//
+// Everything here about an account with a system role needs proof of the
+// sign-in settings check (decision P151d).
+func Disable(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, now time.Time) error {
+	if err := access.ProvedFor(ctx, tx, proof, id); err != nil {
+		return err
+	}
 	if err := guardOwner(ctx, tx, id); err != nil {
 		return err
 	}
@@ -70,11 +78,14 @@ func Disable(ctx context.Context, tx *store.Tx, id int64, now time.Time) error {
 		store.TimeValue(now), store.TimeValue(now), id); err != nil {
 		return err
 	}
-	return endAccess(ctx, tx, id)
+	return endAccess(ctx, tx, proof, id)
 }
 
 // Enable makes a disabled account active again.
-func Enable(ctx context.Context, tx *store.Tx, id int64, now time.Time) error {
+func Enable(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, now time.Time) error {
+	if err := access.ProvedFor(ctx, tx, proof, id); err != nil {
+		return err
+	}
 	_, err := tx.Exec(ctx, `UPDATE accounts SET status = 'active', disabled_at = NULL, directory_disabled_at = NULL, updated_at = ? WHERE id = ?`,
 		store.TimeValue(now), id)
 	return err
@@ -97,7 +108,10 @@ func RegisterDeleteCleanup(fn func(ctx context.Context, tx *store.Tx, id int64) 
 // Delete removes the account with its sessions, tokens, memberships and
 // panel access rows, and what the parts registered to go with it
 // (RegisterDeleteCleanup).
-func Delete(ctx context.Context, tx *store.Tx, id int64) error {
+func Delete(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64) error {
+	if err := access.ProvedFor(ctx, tx, proof, id); err != nil {
+		return err
+	}
 	if err := guardOwner(ctx, tx, id); err != nil {
 		return err
 	}
@@ -120,7 +134,15 @@ func Delete(ctx context.Context, tx *store.Tx, id int64) error {
 }
 
 // SetSystemRole gives the account a system role ("" takes it away).
-func SetSystemRole(ctx context.Context, tx *store.Tx, id int64, role string, now time.Time) error {
+func SetSystemRole(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, role string, now time.Time) error {
+	if err := access.ProvedFor(ctx, tx, proof, id); err != nil {
+		return err
+	}
+	if role != "" {
+		if err := signinproof.Require(proof); err != nil {
+			return err
+		}
+	}
 	if role != auth.RoleOwner {
 		if err := guardOwner(ctx, tx, id); err != nil {
 			return err
@@ -132,8 +154,11 @@ func SetSystemRole(ctx context.Context, tx *store.Tx, id int64, role string, now
 
 // endAccess ends the account's sessions, challenges and the impersonations
 // that speak for it.
-func endAccess(ctx context.Context, tx *store.Tx, id int64) error {
-	if _, err := appsession.EndAccount(ctx, tx, id); err != nil {
+func endAccess(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64) error {
+	if err := access.ProvedFor(ctx, tx, proof, id); err != nil {
+		return err
+	}
+	if _, err := appsession.EndAccount(ctx, tx, proof, id); err != nil {
 		return err
 	}
 	for _, stmt := range []string{
@@ -151,7 +176,9 @@ func endAccess(ctx context.Context, tx *store.Tx, id int64) error {
 
 // EndAccess ends every session and challenge of the account, for a
 // password change by someone else and for "sign out everywhere".
-func EndAccess(ctx context.Context, tx *store.Tx, id int64) error { return endAccess(ctx, tx, id) }
+func EndAccess(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64) error {
+	return endAccess(ctx, tx, proof, id)
+}
 
 // Ended counts what EndCredentials ended.
 type Ended struct {
@@ -206,8 +233,11 @@ func PhoneNames(phones []Phone) string {
 // working: a phone on a desk is a thing, not the person's credential, and
 // a new password would take its line down. Ended.Phones names them, so an
 // admin can set them up again.
-func EndCredentials(ctx context.Context, tx *store.Tx, id int64, now time.Time) (Ended, error) {
+func EndCredentials(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, now time.Time) (Ended, error) {
 	var e Ended
+	if err := access.ProvedFor(ctx, tx, proof, id); err != nil {
+		return e, err
+	}
 	count := func(query string) (int64, error) {
 		res, err := tx.Exec(ctx, query, id)
 		if err != nil {
@@ -217,13 +247,13 @@ func EndCredentials(ctx context.Context, tx *store.Tx, id int64, now time.Time) 
 		return n, nil
 	}
 	var err error
-	if e.AppSessions, err = appsession.EndAccount(ctx, tx, id); err != nil {
+	if e.AppSessions, err = appsession.EndAccount(ctx, tx, proof, id); err != nil {
 		return e, err
 	}
 	if e.Sessions, err = count(`DELETE FROM sessions WHERE account_id = ?`); err != nil {
 		return e, err
 	}
-	if err := endAccess(ctx, tx, id); err != nil {
+	if err := endAccess(ctx, tx, proof, id); err != nil {
 		return e, err
 	}
 	res, err := tx.Exec(ctx, `UPDATE api_tokens SET revoked_at = ? WHERE account_id = ? AND revoked_at IS NULL`, store.TimeValue(now), id)

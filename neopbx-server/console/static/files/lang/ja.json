@@ -7693,6 +7693,7 @@
     "skip_email_missing": "アドレスなし",
     "skip_other": "その他の理由",
     "skip_owner_account": "オーナー",
+    "skip_system_role_account": "システムロール",
     "skipped_reason": "{reason}: {count} 件。",
     "state_on_call": "通話中",
     "state_ringing": "呼び出し中",

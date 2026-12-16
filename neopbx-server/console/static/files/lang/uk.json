@@ -7693,6 +7693,7 @@
     "skip_email_missing": "Немає адреси",
     "skip_other": "Інші причини",
     "skip_owner_account": "Власник",
+    "skip_system_role_account": "Системна роль",
     "skipped_reason": "{reason}: {count}.",
     "state_on_call": "Розмовляє",
     "state_ringing": "Дзвонить",
