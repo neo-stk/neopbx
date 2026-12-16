@@ -300,6 +300,10 @@
          "section": "call_rules"
         },
         {
+         "prefix": "/admin/lines/dial-codes",
+         "section": "call_rules"
+        },
+        {
          "prefix": "/admin/lines/sites",
          "section": "trunks"
         },
@@ -1062,6 +1066,10 @@
         },
         {
          "prefix": "/admin/lines/emergency",
+         "section": "call_rules"
+        },
+        {
+         "prefix": "/admin/lines/dial-codes",
          "section": "call_rules"
         },
         {
@@ -1962,6 +1970,10 @@
          "section": "call_rules"
         },
         {
+         "prefix": "/admin/lines/dial-codes",
+         "section": "call_rules"
+        },
+        {
          "prefix": "/admin/lines/sites",
          "section": "trunks"
         },
@@ -2542,6 +2554,12 @@
             "text": "Emergency calls"
            },
            {
+            "href": "/admin/lines/dial-codes",
+            "id": "<id>",
+            "keywords": "feature codes star codes status away pickup park voicemail listen whisper barge",
+            "text": "Dial codes"
+           },
+           {
             "href": "/admin/lines/sites",
             "id": "<id>",
             "keywords": "remote sites sbc gateway bridges links inter-pbx other phone systems",
@@ -3045,6 +3063,10 @@
         },
         {
          "prefix": "/admin/lines/emergency",
+         "section": "call_rules"
+        },
+        {
+         "prefix": "/admin/lines/dial-codes",
          "section": "call_rules"
         },
         {
@@ -3641,6 +3663,12 @@
             "text": "Emergency calls"
            },
            {
+            "href": "/admin/lines/dial-codes",
+            "id": "<id>",
+            "keywords": "feature codes star codes status away pickup park voicemail listen whisper barge",
+            "text": "Dial codes"
+           },
+           {
             "href": "/admin/lines/sites",
             "id": "<id>",
             "keywords": "remote sites sbc gateway bridges links inter-pbx other phone systems",
@@ -4166,6 +4194,10 @@
         },
         {
          "prefix": "/admin/lines/emergency",
+         "section": "call_rules"
+        },
+        {
+         "prefix": "/admin/lines/dial-codes",
          "section": "call_rules"
         },
         {
@@ -4753,6 +4785,12 @@
             "id": "<id>",
             "keywords": "112 911 110 emergency route",
             "text": "Emergency calls"
+           },
+           {
+            "href": "/admin/lines/dial-codes",
+            "id": "<id>",
+            "keywords": "feature codes star codes status away pickup park voicemail listen whisper barge",
+            "text": "Dial codes"
            },
            {
             "href": "/admin/lines/sites",
@@ -5586,6 +5624,12 @@
             "id": "<id>",
             "keywords": "112 911 110 emergency route",
             "text": "Emergency calls"
+           },
+           {
+            "href": "/admin/lines/dial-codes",
+            "id": "<id>",
+            "keywords": "feature codes star codes status away pickup park voicemail listen whisper barge",
+            "text": "Dial codes"
            },
            {
             "href": "/admin/lines/sites",
