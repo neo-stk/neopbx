@@ -62,7 +62,8 @@ another process (the local command below) reaches a running server within 15 sec
 3. **The firewall set**, where the firewall helper runs (decisions P154, P154a, P154b). The
    helper keeps one nftables table, `inet neopbx_sip_<instance>`, named after the server's instance
    (`NEOPBX_INSTANCE`, `neopbx` unless set; `inet neopbx_sip_neopbx`), so two servers on one host
-   keep a table each: a set of the blocked networks and one input chain
+   keep a table each, while the list blocks something (with nothing blocked there is no table): a
+   set of the blocked networks and one input chain
    that drops what they send to each SIP listener's port with that listener's protocol only (UDP to
    the UDP port, TCP to the TCP and TLS ports), without an answer and without a log line. Nothing
    else of the firewall is touched. The set never holds an allowed network, a trunk's address
