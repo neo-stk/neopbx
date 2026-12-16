@@ -258,8 +258,15 @@ class Rules(unittest.TestCase):
         main = {"checks", "go", "web", "contract"}
         self.assertEqual(set(jobs.ON_MAIN), main)
         # and the native install on every system, which a pull request of the
-        # server or the console runs on one
-        self.assertEqual(run("neopbx-server/console/routes/people/people.go", event="push"), main | {"native-install"})
+        # server or the console runs on one, and the calls, the PostgreSQL
+        # tests and the browser tests, which a pull request merges without
+        # waiting for
+        server = {"native-install", "calls", "go-foundation", "e2e"}
+        self.assertEqual(run("neopbx-server/console/routes/people/people.go", event="push"), main | server)
+        self.assertEqual(run("neopbx-server/astconf/dialplan.go", event="push"), main | server)
+        # A change of the console alone runs no calls and no PostgreSQL tests
+        self.assertEqual(run("web-ui/src/lib/api/people.ts", event="push"),
+                         main | {"native-install", "e2e", "apps-macos"})
         self.assertEqual(run(".github/workflows/ci.yml", event="push"), main)
         self.assertTrue(set(jobs.ON_MAIN) <= ALL and set(jobs.ON_MAIN_IF) <= ALL)
 
@@ -272,7 +279,7 @@ class Rules(unittest.TestCase):
             with self.subTest(f=f):
                 want = main | {"mobile", "mobile-ios", "desktop-app-macos"}
                 if f.startswith("neopbx-server/"):
-                    want.add("native-install")
+                    want |= {"native-install", "calls", "go-foundation", "e2e"}
                 self.assertEqual(run(f, event="push"), want)
         self.assertEqual(run("apps/desktop/src/main.ts", event="push"), main | {"apps-macos"})
         # Without the list of merged files, every one of them
