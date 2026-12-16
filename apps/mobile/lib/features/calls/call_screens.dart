@@ -672,12 +672,15 @@ class _ActiveCallScreenState extends State<ActiveCallScreen> {
           whyOff: whyTalking,
           onPressed: (_) => actions.setRecording(!state.recording),
         ),
-      if (state.moveAllowed && otherDevices)
+      // Its cell stays for the whole call while the server allows moving:
+      // a device that comes or goes during the call dims it rather than
+      // moving every key under the thumb (#1035).
+      if (state.moveAllowed)
         _Key(
           icon: NeoIcons.move,
           label: l10n.callMove,
-          enabled: answered,
-          whyOff: why(),
+          enabled: answered && otherDevices,
+          whyOff: why() ?? l10n.callMoveNone,
           onPressed: (anchor) => showMoveSheet(context, state: state, actions: actions, anchor: anchor),
         ),
       _Key(

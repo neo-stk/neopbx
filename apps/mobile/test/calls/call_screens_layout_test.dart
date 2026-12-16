@@ -290,7 +290,52 @@ void main() {
         audioRoutes: ['Phone', 'Speaker'],
       ),
     );
+    expect(_keyLabels(tester), [
+      'Mute',
+      'Hold',
+      'Keypad',
+      'Audio',
+      'Transfer',
+      'Add person',
+      'Move this call',
+      'Noise suppression',
+    ]);
+    await _pump(
+      tester,
+      const CallViewState(
+        party: CallParty(name: 'Lea Brandt', number: '202'),
+        phase: CallPhase.active,
+        recordAllowed: false,
+        moveAllowed: false,
+        audioRoutes: ['Phone', 'Speaker'],
+      ),
+    );
     expect(_keyLabels(tester), ['Mute', 'Hold', 'Keypad', 'Audio', 'Transfer', 'Add person', 'Noise suppression']);
+  });
+
+  testWidgets('a device that comes or goes during the call moves no key (#1035)', (tester) async {
+    const alone = [CallDevice(id: 'me', name: 'This phone', detail: '', kind: CallDeviceKind.mobile, current: true)];
+    const withDesk = [...alone, CallDevice(id: 'desk', name: 'Desk phone', detail: '', kind: CallDeviceKind.deskPhone)];
+    CallViewState call(List<CallDevice> devices) => CallViewState(
+      party: const CallParty(name: 'Lea Brandt', number: '202'),
+      phase: CallPhase.active,
+      recording: true,
+      devices: devices,
+      audioRoutes: const ['Phone', 'Speaker'],
+    );
+    Map<String, Offset> places() => {
+      for (final c in tester.widgetList<CallControl>(find.byType(CallControl)))
+        c.label: tester.getCenter(find.byWidget(c)),
+    };
+
+    await _pump(tester, call(alone));
+    final before = places();
+    expect(_key(tester, 'Move this call').onPressed, isNull);
+    expect(_key(tester, 'Move this call').whyOff, 'None of your other devices is connected.');
+
+    await _pump(tester, call(withDesk));
+    expect(places(), before);
+    expect(_key(tester, 'Move this call').onPressed, isNotNull);
   });
 
   testWidgets('Audio says where the sound is, and with only the ear and the speaker one tap switches', (tester) async {
