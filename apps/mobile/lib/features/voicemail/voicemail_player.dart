@@ -204,6 +204,22 @@ class NativeVoicemailPlayer implements VoicemailAudioPlayer {
     }
   }
 
+  /// The Android audio attributes of the app's audio session, as just_audio
+  /// took them: media unless something set others, such as spoken media for
+  /// a message played from the car (#967).
+  Future<Map<String, Object?>> _attributes() async {
+    AndroidAudioAttributes? attributes;
+    try {
+      attributes = (await AudioSession.instance).configuration?.androidAudioAttributes;
+    } on Object {
+      // No audio session on this host.
+    }
+    return {
+      'usage': (attributes?.usage ?? AndroidAudioUsage.media).value,
+      'contentType': (attributes?.contentType ?? AndroidAudioContentType.unknown).index,
+    };
+  }
+
   Future<void> _applyNativeRoute() =>
       _invoke('setRoute', {'speaker': _state.activeRoute.kind == VoicemailAudioRouteKind.speaker});
 
@@ -263,6 +279,7 @@ class NativeVoicemailPlayer implements VoicemailAudioPlayer {
       final raw = await _channel.invokeMethod<Map<Object?, Object?>>('load', {
         'bytes': wavBytes,
         'speaker': _state.activeRoute.kind == VoicemailAudioRouteKind.speaker,
+        ...await _attributes(),
       });
       await _channel.invokeMethod<void>('setSpeed', {'speed': _state.speed});
       final durMs = (raw?['durationMs'] as num?)?.toInt() ?? 0;
@@ -295,7 +312,7 @@ class NativeVoicemailPlayer implements VoicemailAudioPlayer {
     }
     _emit(_state.copyWith(status: VoicemailPlaybackStatus.playing, clearError: true));
     await _applyNativeRoute();
-    await _invoke('play');
+    await _invoke('play', await _attributes());
     _startPolling();
     await _platform.setAudioRoute(_state.activeRoute.id);
     await _syncHardwareState();
