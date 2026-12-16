@@ -86,6 +86,12 @@ type Fake struct {
 	snoopEnterDelay time.Duration
 	// silentRecordings writes recordings as silence.
 	silentRecordings bool
+	// phoneStartDelay holds back the StasisStart of a phone's new call
+	// while its channel is already in the application, as Asterisk shows
+	// a channel a moment before the engine hears of it (SetPhoneStartDelay).
+	phoneStartDelay time.Duration
+	// appLists counts Application requests (ApplicationLists).
+	appLists int
 	// externalEnterDelay delays a new external media channel entering
 	// Stasis.
 	externalEnterDelay time.Duration

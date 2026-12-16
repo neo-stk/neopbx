@@ -834,6 +834,8 @@ type Record struct {
 	FromHeader string
 	PAI        string
 	Privacy    string
+	// PPI is the raw P-Preferred-Identity header.
+	PPI string
 
 	// Fax is the result of a fax the simulator received or sent on the
 	// call; nil for a call without one.
@@ -947,8 +949,8 @@ func ParseRecords(log string) ([]Record, error) {
 		r := byKey[key]
 		switch f[0] {
 		case "call":
-			if len(f) != 12 {
-				return nil, fmt.Errorf("carriersim: a call record needs 12 fields: %q", line)
+			if len(f) != 13 {
+				return nil, fmt.Errorf("carriersim: a call record needs 13 fields: %q", line)
 			}
 			if r == nil {
 				r = &Record{Key: key}
@@ -957,7 +959,7 @@ func ParseRecords(log string) ([]Record, error) {
 			}
 			r.Source, r.Trunk, r.Endpoint, r.Number = f[2], Trunk(f[3]), f[4], f[5]
 			r.CallerNumber, r.Presentation, r.CallerName = f[6], f[7], f[8]
-			r.FromHeader, r.PAI, r.Privacy = f[9], f[10], f[11]
+			r.FromHeader, r.PAI, r.Privacy, r.PPI = f[9], f[10], f[11], f[12]
 			r.At = at
 		case "fax":
 			if len(f) != 8 {

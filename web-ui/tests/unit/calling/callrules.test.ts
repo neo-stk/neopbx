@@ -70,12 +70,13 @@ describe('a rule in words', () => {
 			'refused',
 			'barred',
 			'no_route',
+			'cannot_hide',
 			'unknown_number'
 		];
 		expect(Object.keys(DECISION).sort()).toEqual([...kinds].sort());
 		for (const k of kinds) expect(t(decision(k).key)).not.toBe(decision(k).key);
 		expect(decision('something_new').key).toBe('callrules.decision_unknown');
-		for (const r of ['disabled', 'outbound_off', 'not_assigned', 'unknown_trunk'])
+		for (const r of ['disabled', 'outbound_off', 'not_assigned', 'unknown_trunk', 'cannot_hide'])
 			expect(t(skippedKey(r))).not.toBe(SKIPPED[r]);
 		expect(t(KIND_KEY.extension!)).toBe('Extension');
 		// Every destination kind the server registers has its name, not its raw kind

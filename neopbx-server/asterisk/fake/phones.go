@@ -248,9 +248,25 @@ func (p *Phone) DialFrom(context, number string, args ...string) asterisk.Channe
 	}
 	if c.inApp {
 		c.subs = 1
-		f.emitLocked(asterisk.StasisStart{At: f.at(), Channel: c.Channel, Args: append([]string(nil), args...)})
+		start := asterisk.StasisStart{At: f.at(), Channel: c.Channel, Args: append([]string(nil), args...)}
+		if d := f.phoneStartDelay; d > 0 {
+			f.afterLocked(c, d, func() {
+				start.At = f.at()
+				f.emitLocked(start)
+			})
+		} else {
+			f.emitLocked(start)
+		}
 	}
 	return c.ID
+}
+
+// SetPhoneStartDelay holds back the StasisStart of each new phone call by
+// d while its channel is already in the application.
+func (f *Fake) SetPhoneStartDelay(d time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.phoneStartDelay = d
 }
 
 // current returns the phone's newest channel.
