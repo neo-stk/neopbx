@@ -77,6 +77,7 @@ const queue: Queue = {
 	leave_prompts: true,
 	followup_days: 7,
 	schedule_id: '',
+	supervisor_mails: ['callback_failed'],
 	priority_callers: ['+4930231255*'],
 	timeout_destination: { kind: 'extension', id: '7' },
 	full_destination: null,
@@ -148,11 +149,13 @@ describe('the queue form', () => {
 		f.wrap_up_seconds = 30;
 		f.full_destination = 'queue:4';
 		f.schedule_id = '12';
+		f.supervisor_mails = ['abandoned', 'callback_failed'];
 		f.agents = moveAgent(f.agents, 1, -1);
 		expect(changesFrom(queue, f)).toEqual({
 			wrap_up_seconds: 30,
 			full_destination: { kind: 'queue', id: '4' },
 			schedule_id: '12',
+			supervisor_mails: ['callback_failed', 'abandoned'],
 			agents: [
 				{ extension_id: '8', skill: 2, logged_in: false },
 				{ extension_id: '7', skill: 1, logged_in: true }

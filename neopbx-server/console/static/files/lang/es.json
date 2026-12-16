@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "Un nombre de mensaje no es válido o hay más de 15 mensajes de espera.",
     "queue_strategy_invalid": "Elige una estrategia, una escalada y un reinicio de contadores de las listas.",
     "queue_supervisor_invalid": "Cada supervisor debe ser una extensión; en modo multiempresa, una del departamento de la cola.",
+    "queue_supervisor_mails_invalid": "Elige cada correo como mucho una vez, de la lista.",
     "queue_timing_invalid": "Un tiempo o límite de la cola está fuera de su rango.",
     "reason_required": "Indica un motivo de hasta 200 caracteres.",
     "recording_action_invalid": "Indica start, pause, resume o stop.",
@@ -8451,6 +8452,13 @@
     "log_out_all": "Cerrar en todas",
     "logged_in": "Con sesión iniciada",
     "logged_in_to": "Sesión iniciada en {name}",
+    "mails_abandoned": "Un llamante que cuelga mientras espera",
+    "mails_agent_logged_out": "Un agente desconectado tras llamadas perdidas",
+    "mails_callback_booked": "Una devolución de llamada reservada",
+    "mails_callback_failed": "Una devolución de llamada fallida",
+    "mails_hint": "Los llamantes en espera salen cada 15 minutos en un solo correo. Los supervisores sin dirección de correo no reciben ninguno.",
+    "mails_sla_breached": "Un llamante que espera más que el SLA",
+    "mails_title": "Enviar correo a los supervisores por",
     "max_callers": "Máximo de llamantes en espera",
     "max_wait_seconds": "Espera máxima (segundos)",
     "mine_empty": "Tu extensión no es agente de ninguna cola.",
@@ -9512,6 +9520,29 @@
         "ignore": "Si no fue usted, ignore este correo. Su contraseña sigue igual.",
         "lead": "Alguien pidió restablecer la contraseña de {username}. Si fue usted, elija una contraseña nueva con este enlace.",
         "subject": "Restablezca su contraseña"
+      },
+      "queue_agent_logout": {
+        "action": "Abrir el panel en vivo",
+        "lead": "{agent} perdió demasiadas llamadas seguidas de {queue} y fue desconectado a las {time}. El límite de la cola es {count}.",
+        "subject": "{agent} fue desconectado de {queue}"
+      },
+      "queue_callback_booked": {
+        "action": "Abrir el panel en vivo",
+        "lead": "{caller} pidió que le devolvieran la llamada en lugar de esperar en {queue} ({time}). La cola le llama cuando sea su turno.",
+        "subject": "Devolución de llamada reservada en {queue}"
+      },
+      "queue_callback_failed": {
+        "action": "Abrir el panel en vivo",
+        "lead": "Un agente de {queue} atendió la devolución, pero {caller} no contestó ({time}). Devuélvele la llamada tú.",
+        "subject": "Falló la devolución de llamada a {caller}"
+      },
+      "queue_digest": {
+        "abandoned": "Colgaron mientras esperaban:",
+        "action": "Abrir el panel en vivo",
+        "line": "{caller}, esperó {wait}, {time}",
+        "sla": "Esperaron más de {seconds} segundos:",
+        "subject": "Llamantes a revisar en {queue}",
+        "withheld": "Número oculto"
       },
       "recording_storage": {
         "action": "Abrir los ajustes de grabación",

@@ -167,6 +167,10 @@
       "sla_seconds": 0,
       "stats_reset": "daily",
       "strategy": "hunt",
+      "supervisor_mails": [
+       "callback_failed",
+       "agent_logged_out"
+      ],
       "timeout_destination": null,
       "updated_at": "<time>",
       "wrap_up_seconds": 10

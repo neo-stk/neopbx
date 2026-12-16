@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "Il nome di un annuncio non è valido o ci sono più di 15 annunci di attesa.",
     "queue_strategy_invalid": "Scegli una strategia, un'escalation e un azzeramento dei contatori dagli elenchi.",
     "queue_supervisor_invalid": "Ogni supervisore deve essere un interno, in modalità multiazienda uno del reparto della coda.",
+    "queue_supervisor_mails_invalid": "Scegli ogni e-mail al massimo una volta, dall'elenco.",
     "queue_timing_invalid": "Un tempo o un limite della coda è fuori dall'intervallo.",
     "reason_required": "Indica un motivo di massimo 200 caratteri.",
     "recording_action_invalid": "Indica start, pause, resume o stop.",
@@ -8451,6 +8452,13 @@
     "log_out_all": "Disconnetti da tutte",
     "logged_in": "Connesso",
     "logged_in_to": "Connesso a {name}",
+    "mails_abandoned": "Un chiamante che riaggancia durante l'attesa",
+    "mails_agent_logged_out": "Un agente disconnesso dopo chiamate perse",
+    "mails_callback_booked": "Una richiamata prenotata",
+    "mails_callback_failed": "Una richiamata non riuscita",
+    "mails_hint": "I chiamanti in attesa partono ogni 15 minuti in un'unica e-mail. I supervisori senza indirizzo e-mail non ne ricevono.",
+    "mails_sla_breached": "Un chiamante che attende oltre lo SLA",
+    "mails_title": "Invia un'e-mail ai supervisori per",
     "max_callers": "Massimo di chiamanti in attesa",
     "max_wait_seconds": "Attesa massima (secondi)",
     "mine_empty": "Il tuo interno non è agente di nessuna coda.",
@@ -9512,6 +9520,29 @@
         "ignore": "Se non sei stato tu, ignora questa mail. La password resta com'è.",
         "lead": "Qualcuno ha chiesto di reimpostare la password di {username}. Se sei stato tu, scegli una nuova password con questo link.",
         "subject": "Reimposta la password"
+      },
+      "queue_agent_logout": {
+        "action": "Apri la vista in diretta",
+        "lead": "{agent} ha perso troppe chiamate di {queue} di fila ed è stato disconnesso alle {time}. Il limite della coda è {count}.",
+        "subject": "{agent} è stato disconnesso da {queue}"
+      },
+      "queue_callback_booked": {
+        "action": "Apri la vista in diretta",
+        "lead": "{caller} ha chiesto di essere richiamato invece di attendere in {queue} ({time}). La coda lo richiama quando è il suo turno.",
+        "subject": "Richiamata prenotata in {queue}"
+      },
+      "queue_callback_failed": {
+        "action": "Apri la vista in diretta",
+        "lead": "Un agente di {queue} ha preso la richiamata, ma {caller} non ha risposto ({time}). Richiamalo tu.",
+        "subject": "Richiamata a {caller} non riuscita"
+      },
+      "queue_digest": {
+        "abandoned": "Hanno riagganciato durante l'attesa:",
+        "action": "Apri la vista in diretta",
+        "line": "{caller}, attesa {wait}, {time}",
+        "sla": "Hanno atteso più di {seconds} secondi:",
+        "subject": "Chiamanti da controllare in {queue}",
+        "withheld": "Numero nascosto"
       },
       "recording_storage": {
         "action": "Apri le impostazioni di registrazione",

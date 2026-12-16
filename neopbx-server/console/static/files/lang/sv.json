@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "Ett namn på ett meddelande är ogiltigt, eller så finns det fler än 15 väntemeddelanden.",
     "queue_strategy_invalid": "Välj en strategi, en eskalering och en nollställning av räknare i listorna.",
     "queue_supervisor_invalid": "Varje arbetsledare måste vara en anknytning, i flerföretagsläge en från köns avdelning.",
+    "queue_supervisor_mails_invalid": "Välj varje mejl högst en gång, från listan.",
     "queue_timing_invalid": "En tid eller gräns för kön ligger utanför sitt intervall.",
     "reason_required": "Ange ett skäl på högst 200 tecken.",
     "recording_action_invalid": "Ange start, pause, resume eller stop.",
@@ -8451,6 +8452,13 @@
     "log_out_all": "Logga ut från alla",
     "logged_in": "Inloggad",
     "logged_in_to": "Inloggad i {name}",
+    "mails_abandoned": "En uppringare som lägger på medan de väntar",
+    "mails_agent_logged_out": "En agent som loggats ut efter missade samtal",
+    "mails_callback_booked": "En bokad återuppringning",
+    "mails_callback_failed": "En misslyckad återuppringning",
+    "mails_hint": "Väntande uppringare skickas var 15:e minut i ett mejl. Handledare utan e-postadress får inget.",
+    "mails_sla_breached": "En uppringare som väntar längre än SLA",
+    "mails_title": "Mejla handledare om",
     "max_callers": "Flest väntande uppringare",
     "max_wait_seconds": "Längsta väntetid (sekunder)",
     "mine_empty": "Din anknytning är inte agent i någon kö.",
@@ -9512,6 +9520,29 @@
         "ignore": "Om det inte var du kan du strunta i det här mejlet. Ditt lösenord förblir som det är.",
         "lead": "Någon har bett om att återställa lösenordet för {username}. Om det var du, välj ett nytt lösenord med den här länken.",
         "subject": "Återställ ditt lösenord"
+      },
+      "queue_agent_logout": {
+        "action": "Öppna live-vyn",
+        "lead": "{agent} missade för många samtal från {queue} i rad och loggades ut kl. {time}. Köns gräns är {count}.",
+        "subject": "{agent} loggades ut från {queue}"
+      },
+      "queue_callback_booked": {
+        "action": "Öppna live-vyn",
+        "lead": "{caller} bad om att bli uppringd i stället för att vänta i {queue} ({time}). Kön ringer upp när det är deras tur.",
+        "subject": "Återuppringning bokad i {queue}"
+      },
+      "queue_callback_failed": {
+        "action": "Öppna live-vyn",
+        "lead": "En agent i {queue} tog återuppringningen, men {caller} svarade inte ({time}). Ring upp själv.",
+        "subject": "Återuppringning till {caller} misslyckades"
+      },
+      "queue_digest": {
+        "abandoned": "Lade på medan de väntade:",
+        "action": "Öppna live-vyn",
+        "line": "{caller}, väntade {wait}, {time}",
+        "sla": "Väntade längre än {seconds} sekunder:",
+        "subject": "Uppringare att titta på i {queue}",
+        "withheld": "Dolt nummer"
       },
       "recording_storage": {
         "action": "Öppna inspelningsinställningarna",

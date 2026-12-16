@@ -201,6 +201,30 @@
        },
        {
         "changed": 0,
+        "keys": 3,
+        "name": "queue_agent_logout",
+        "subject": "{agent} was logged out of {queue}"
+       },
+       {
+        "changed": 0,
+        "keys": 3,
+        "name": "queue_callback_booked",
+        "subject": "Callback booked in {queue}"
+       },
+       {
+        "changed": 0,
+        "keys": 3,
+        "name": "queue_callback_failed",
+        "subject": "Callback to {caller} failed"
+       },
+       {
+        "changed": 0,
+        "keys": 6,
+        "name": "queue_digest",
+        "subject": "Callers to look at in {queue}"
+       },
+       {
+        "changed": 0,
         "keys": 8,
         "name": "recording_storage",
         "subject": "Calls are no longer recorded"
@@ -280,7 +304,7 @@
       ],
       "limit": 100,
       "offset": 0,
-      "total": 30
+      "total": 34
      },
      "success": true
     }

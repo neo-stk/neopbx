@@ -26,6 +26,10 @@ type Options struct {
 	// an automatic logout) for the store. It is called from the engine's
 	// loop and must not block.
 	Persist func(AgentChange)
+	// Notify gets the notices a queue's supervisors may be mailed about
+	// (#307). It is called from the engine's loop and must not block; nil
+	// drops them.
+	Notify func(Notice)
 	// Rand picks agents for the random strategies; nil seeds one.
 	Rand *rand.Rand
 	// Logger gets warnings; nil is slog.Default.
@@ -883,6 +887,7 @@ func (m *Manager) missed(q *queueState, ext string) {
 	if q.cfg.MissedLogout > 0 && mb.missedRow >= q.cfg.MissedLogout && mb.loggedIn {
 		mb.missedRow = 0
 		m.setLogin(q, mb, false, AgentChange{Reason: "missed_calls"})
+		m.notice(Notice{Kind: NoticeAgentLoggedOut, QueueID: q.cfg.ID, ExtensionID: ext, At: m.eng.Now()})
 	}
 }
 
