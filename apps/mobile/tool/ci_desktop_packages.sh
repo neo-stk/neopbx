@@ -171,14 +171,18 @@ windows() {
   local_app_data="$(cygpath -u "$LOCALAPPDATA")"
 
   # Starts $1 with an app folder of its own (LOCALAPPDATA), as a new
-  # person's first start.
+  # person's first start; $3, when given, is a line its log must show.
   start() {
-    local program="$1" label="$2" home
+    local program="$1" label="$2" want="${3:-}" home
     bash tool/check_fax_printer.sh "$(dirname "$program")" .exe
     home="$(mktemp -d)"
     LOCALAPPDATA="$(cygpath -w "$home")" APPDATA="$(cygpath -w "$home")" "$program" >"$home/out.log" 2>&1 &
     local pid=$!
     started "$home/NeoPBX/logs" "$pid" "$label" "$home/out.log"
+    if [ -n "$want" ]; then
+      for _ in $(seq 1 30); do grep -rEqs "$want" "$home/NeoPBX/logs" && break; sleep 1; done
+      grep -rEqs "$want" "$home/NeoPBX/logs" || fail "$label: the app's log does not show $want"
+    fi
     taskkill //F //IM neopbx.exe >/dev/null 2>&1 || true
     wait "$pid" 2>/dev/null || true
   }
@@ -225,7 +229,9 @@ windows() {
   local preset
   preset="$(reg query 'HKLM\SOFTWARE\NeoPBX' //v Server //reg:64 || true)"
   grep -q 'https://pbx.fernhill.example' <<<"$preset" || fail "the MSI did not keep the preset server: $preset"
-  start "$program_files/neopbx.exe" MSI
+  # The app reads it through the registry's API and takes it for the sign-in (#1900)
+  start "$program_files/neopbx.exe" MSI '"event":"preset_server".*"from":"msi".*"taken":true'
+  echo "MSI: the app took the administrator's server from the registry"
   # A newer MSI without SERVER (an administrator's roll-out of the update) keeps the preset server
   local next next_msi
   next="${version%.*}.$((${version##*.} + 1))"

@@ -1420,12 +1420,16 @@ turn the printer off in Settings.
   that point to this install), and an MSI (WiX 5) for roll-out that puts it in
   `C:\Program Files\NeoPBX` for every person. `msiexec /i neopbx-desktop-<version>-windows-x64.msi
   /qn SERVER=https://pbx.example.com` keeps that phone system under `HKLM\SOFTWARE\NeoPBX`
-  (`Server`), which only administrators can write. The app reads it at every start with
-  Windows' own `reg.exe` by its full path (`readMachineServer`), however it is started, and sets
-  the phone system up on the first start; the sign-in screen says the administrator set it, as for
-  the policy file. A policy file's server wins over it, and it wins over `--server=`. It is read as
-  the sign-in reads an address: plain http, credentials or a query are refused, and the
-  diagnostics say "MSI server: refused". A newer MSI without `SERVER=` keeps the value the computer
+  (`Server`), which only administrators can write. The app reads it at every start through the
+  registry's own API (`readMachineServer`, 64-bit view), with no program or environment variable
+  involved, and sets the phone system up on the first start; the sign-in screen says the
+  administrator set it, as for the policy file. A policy file's server wins over it, and it wins
+  over `--server=`. It is read as the sign-in reads an address: plain http, credentials or a query
+  are refused, the diagnostics say "MSI server: refused", and the log says `preset_server` with
+  `taken` false (never the address). The app's other registry reads and writes (start at sign-in,
+  the links it takes, the microphone switch, do not disturb, the taskbar's theme) go through the
+  same API (`lib/core/platform/windows_registry.dart`); the Electron app asks its fax printer
+  program (`neopbx-fax-printer dnd`), as Node has no registry API. A newer MSI without `SERVER=` keeps the value the computer
   has; uninstalling the MSI takes it away. A newer MSI replaces an older one. The package kinds are `exe` and `msi`.
 - macOS (`tool/package_macos.sh`): a disk image with `NeoPBX.app` (both processor types) and a
   link to Applications. Its `package-kind` (`dmg`) is next to the program inside the app, which is

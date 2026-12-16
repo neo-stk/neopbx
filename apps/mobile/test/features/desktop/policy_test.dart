@@ -11,7 +11,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/app/router.dart';
 import 'package:neopbx/core/api/server_address.dart';
+import 'package:neopbx/core/logging/app_log.dart';
 import 'package:neopbx/core/platform/desktop_links.dart';
+import 'package:neopbx/core/platform/windows_registry.dart';
 import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/features/desktop/desktop_diagnostics.dart';
 import 'package:neopbx/features/desktop/desktop_integration.dart';
@@ -21,6 +23,7 @@ import 'package:neopbx/features/desktop/shortcuts/global_shortcuts.dart';
 import 'package:neopbx/features/desktop/shortcuts/hotkey.dart';
 import 'package:neopbx/features/sign_in/sign_in_controller.dart';
 
+import '../../support/fake_registry.dart';
 import '../../support/harness.dart';
 import '../../support/settings.dart';
 
@@ -227,10 +230,10 @@ void main() {
           overrides: [
             desktopLinksProvider.overrideWithValue(_Links(const Stream.empty())),
             policyReaderProvider.overrideWithValue(() async => PolicyFile.none),
-            machineServerRunnerProvider.overrideWithValue((exe, args) async {
-              asked.add('${platform.name} ${exe.split(r'\').last}');
-              return (exitCode: 0, stdout: '    Server    REG_SZ    https://pbx.fernhill.example\r\n');
-            }),
+            machineServerRegistryProvider.overrideWithValue(
+              _AskedRegistry(() => asked.add(platform.name))
+                ..set(RegistryHive.localMachine, machineServerKey, 'Server', 'https://pbx.fernhill.example'),
+            ),
             preferencesProvider.overrideWithValue(prefs),
             secretStoreProvider.overrideWithValue(MemorySecretStore()),
           ],
@@ -245,45 +248,56 @@ void main() {
           reason: platform.name,
         );
       }
-      expect(asked, ['windows reg.exe'], reason: 'the registry is asked on Windows only');
+      expect(asked, ['windows'], reason: 'the registry is asked on Windows only');
     });
 
-    test('Windows: the MSI\'s value read from the 64-bit registry by reg.exe\'s full path, as the sign-in reads an address', () async {
-      final asked = <List<String>>[];
-      Future<MachineServer> read(int code, String out) => readMachineServer(
-        run: (exe, args) async {
-          asked.add([exe, ...args]);
-          return (exitCode: code, stdout: out);
-        },
-      );
-      const answer =
-          '\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\NeoPBX\r\n    Server    REG_SZ    https://pbx.fernhill.example\r\n\r\n';
-      expect(await read(0, answer), (server: 'https://pbx.fernhill.example', refused: false));
-      // Never by its bare name: Windows would look in the working folder first
-      expect(asked.single, [regExe(), 'query', r'HKLM\SOFTWARE\NeoPBX', '/v', 'Server', '/reg:64']);
-      expect(regExe(environment: const {'SystemRoot': r'C:\Windows'}), r'C:\Windows\System32\reg.exe');
-      expect(regExe(environment: const {}), r'C:\Windows\System32\reg.exe');
-      // What the sign-in refuses is refused here, and said in the diagnostics
-      for (final bad in [
-        'http://pbx.fernhill.example',
-        'https://user:pw@pbx.fernhill.example',
-        'https://pbx.fernhill.example/?q=1',
-      ]) {
-        expect(await read(0, answer.replaceFirst('https://pbx.fernhill.example', bad)), (
-          server: null,
-          refused: true,
-        ), reason: bad);
-      }
-      expect(machineServerDiagnosticLine((server: null, refused: true)), 'MSI server: refused, not an https address');
-      expect(machineServerDiagnosticLine((server: 'https://pbx.fernhill.example', refused: false)), 'MSI server: set');
-      // reg.exe failing says nothing, also when it printed something
-      expect(await read(1, answer), (server: null, refused: false), reason: 'a failed query is no value');
-      expect(await read(0, '    Server    REG_SZ    \r\n'), (server: null, refused: false));
-      expect(await readMachineServer(run: (_, _) async => throw const ProcessException('reg', [])), (
-        server: null,
-        refused: false,
-      ));
-    });
+    test(
+      'Windows: the MSI\'s value read from the 64-bit registry, as the sign-in reads an address, and logged',
+      () async {
+        final logs = await Directory.systemTemp.createTemp('neopbx-preset-log');
+        final log = appLog = AppLog(logs.path);
+        addTearDown(() async {
+          appLog = null;
+          await log.close();
+          await logs.delete(recursive: true);
+        });
+        MachineServer read(String? value) {
+          final registry = FakeRegistry();
+          if (value != null) registry.set(RegistryHive.localMachine, machineServerKey, 'Server', value);
+          final got = readMachineServer(registry);
+          if (value != null) expect(registry.view64, [machineServerKey], reason: 'the 64-bit view');
+          return got;
+        }
+
+        expect(read('https://pbx.fernhill.example'), (server: 'https://pbx.fernhill.example', refused: false));
+        // What the sign-in refuses is refused here, and said in the diagnostics
+        for (final bad in [
+          'http://pbx.fernhill.example',
+          'https://user:pw@pbx.fernhill.example',
+          'https://pbx.fernhill.example/?q=1',
+        ]) {
+          expect(read(bad), (server: null, refused: true), reason: bad);
+        }
+        expect(machineServerDiagnosticLine((server: null, refused: true)), 'MSI server: refused, not an https address');
+        expect(
+          machineServerDiagnosticLine((server: 'https://pbx.fernhill.example', refused: false)),
+          'MSI server: set',
+        );
+        // No value, an empty one, or a registry that does not answer: nothing
+        expect(read(null), (server: null, refused: false));
+        expect(read('   '), (server: null, refused: false));
+        expect(readMachineServer(FakeRegistry()..failing = true), (server: null, refused: false));
+        // The log says it was taken once and refused three times, never the address
+        await log.flush(limit: const Duration(minutes: 1));
+        final lines = File(log.path).readAsLinesSync();
+        final records = [for (final l in lines) jsonDecode(l) as Map<String, Object?>]
+            .where((r) => r['event'] == 'preset_server')
+            .toList();
+        expect([for (final r in records) r['taken']], [true, false, false, false]);
+        expect(records.every((r) => r['from'] == 'msi'), isTrue);
+        expect(lines.join('\n'), isNot(contains('fernhill')));
+      },
+    );
 
     test(
       'a restore of start at sign-in that fails is tried again; an unknown first state is not taken for off',
@@ -888,4 +902,17 @@ class _Discovers extends SignInFlow {
   }
 
   void second() => state = SignInState(step: SignInStep.secondFactor, address: state.address);
+}
+
+/// A registry in memory that says when it is asked.
+class _AskedRegistry extends FakeRegistry {
+  _AskedRegistry(this.asked);
+
+  final void Function() asked;
+
+  @override
+  String? readString(RegistryHive hive, String key, String? name, {bool view64 = false}) {
+    asked();
+    return super.readString(hive, key, name, view64: view64);
+  }
 }

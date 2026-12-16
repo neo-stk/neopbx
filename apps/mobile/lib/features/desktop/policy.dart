@@ -6,7 +6,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/server_address.dart';
+import '../../core/logging/app_log.dart';
 import '../../core/platform/desktop_platform.dart';
+import '../../core/platform/windows_registry.dart';
 import 'call_page.dart';
 import 'desktop_providers.dart';
 import 'policy_file.dart';
@@ -295,45 +297,36 @@ String? administratorServer(Object? raw) {
 }
 
 /// Where the MSI puts `SERVER=` (windows/packaging/neopbx.wxs): a key only
-/// administrators can write.
-const machineServerKey = r'HKLM\SOFTWARE\NeoPBX';
-
-/// Windows' own reg.exe, by its full path: by its bare name Windows would
-/// look in the app's working folder first.
-String regExe({Map<String, String>? environment}) {
-  final root = (environment ?? Platform.environment)['SystemRoot'];
-  return '${root == null || root.isEmpty ? r'C:\Windows' : root}\\System32\\reg.exe';
-}
+/// administrators can write, in HKLM.
+const machineServerKey = r'SOFTWARE\NeoPBX';
 
 /// The server the MSI wrote on this Windows computer: [server] when there is
 /// one the sign-in can use, [refused] when there is one it cannot (plain
-/// http, a malformed address), which the diagnostics say.
+/// http, a malformed address), which the diagnostics and the log say.
 typedef MachineServer = ({String? server, bool refused});
 
-/// Reads the MSI's server with reg.exe.
-Future<MachineServer> readMachineServer({ProgramRunner? run, String? reg}) async {
+/// Reads the MSI's server through the registry's own API, in the 64-bit
+/// view where the 64-bit MSI writes.
+MachineServer readMachineServer(WindowsRegistry registry) {
   const none = (server: null, refused: false);
   try {
-    // The 64-bit view, where the 64-bit MSI writes.
-    final r = await (run ?? runProgram)(reg ?? regExe(), ['query', machineServerKey, '/v', 'Server', '/reg:64']);
-    if (r.exitCode != 0) return none;
-    final m = RegExp(r'^\s*Server\s+REG_SZ\s+(.*?)\s*$', multiLine: true, caseSensitive: false).firstMatch(r.stdout);
-    final value = m?[1];
+    final value = registry.readString(RegistryHive.localMachine, machineServerKey, 'Server', view64: true);
     if (value == null || value.trim().isEmpty) return none;
     final server = administratorServer(value);
+    appLog?.log('preset_server', {'from': 'msi', 'taken': server != null});
     return (server: server, refused: server == null);
   } on Object {
     return none;
   }
 }
 
-/// Runs reg.exe for [machineServerProvider] (tests give their own).
-final machineServerRunnerProvider = Provider<ProgramRunner>((ref) => runProgram);
+/// The registry [machineServerProvider] reads (tests give their own).
+final machineServerRegistryProvider = Provider<WindowsRegistry>((ref) => windowsRegistry);
 
 /// [readMachineServer] on Windows; nothing elsewhere.
 final machineServerProvider = FutureProvider<MachineServer>(
   (ref) async => defaultTargetPlatform == TargetPlatform.windows
-      ? readMachineServer(run: ref.watch(machineServerRunnerProvider))
+      ? readMachineServer(ref.watch(machineServerRegistryProvider))
       : (server: null, refused: false),
 );
 
