@@ -5,6 +5,7 @@ package routeutil
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/passkeys"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
@@ -79,10 +81,32 @@ func Fail(w http.ResponseWriter, r *http.Request, status int, key, code string) 
 	kit.FailCode(w, r, status, kit.T(r, key, nil), code)
 }
 
-// Internal logs err and answers 500.
+// Internal logs err and answers 500. A write refused for want of the
+// sign-in settings' proof is no server error: it answers as Refused.
 func Internal(w http.ResponseWriter, r *http.Request, where string, err error) {
+	if errors.Is(err, signinproof.ErrNoProof) {
+		Refused(w, r)
+		return
+	}
 	logging.Logf("api", "ERROR: %s %s: %s: %v", r.Method, r.URL.Path, where, err)
 	kit.FailCode(w, r, http.StatusInternalServerError, kit.T(r, "api_errors.internal", nil), "internal")
+}
+
+// Refused answers a write that its writer refused for want of the sign-in
+// settings' proof (decision P151e), by who asked: an API token is told
+// that tokens may not change sign-in settings or accounts with a system
+// role, "sign in as" that it cannot, a browser session that it needs the
+// step-up.
+func Refused(w http.ResponseWriter, r *http.Request) {
+	p := authn.From(r)
+	switch {
+	case p != nil && p.Token != nil:
+		Fail(w, r, http.StatusForbidden, "api_errors.token_sign_in_settings_off", "token_sign_in_settings_off")
+	case p != nil && p.Impersonator != nil:
+		Fail(w, r, http.StatusForbidden, "api_errors.not_while_impersonating", "not_while_impersonating")
+	default:
+		Fail(w, r, http.StatusForbidden, "api_errors.step_up_required", "step_up_required")
+	}
 }
 
 // AuditAfter writes the audit entry of an action that already happened

@@ -673,7 +673,12 @@ func (h *handlers) systemRole(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if in.Role != a.SystemRole && !signinsettings.ChangeRoles(w, r) {
+	if in.Role == a.SystemRole {
+		// Nothing to change: the account as it is
+		h.answer(w, r, a.ID)
+		return
+	}
+	if !signinsettings.ChangeRoles(w, r) {
 		return
 	}
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {

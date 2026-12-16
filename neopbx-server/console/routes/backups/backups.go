@@ -30,6 +30,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/middleware"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
@@ -121,6 +122,10 @@ func fail(w http.ResponseWriter, r *http.Request, err error) {
 	var extension *backup.ExtensionError
 	if errors.As(err, &extension) {
 		kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.backup_postgres_extension", kit.Vars{"extension": extension.Extension}), "backup_postgres_extension")
+		return
+	}
+	if errors.Is(err, signinproof.ErrNoProof) {
+		routeutil.Refused(w, r)
 		return
 	}
 	var se *target.SettingsError

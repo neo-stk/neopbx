@@ -26,6 +26,8 @@ import (
 	"net/http"
 	"net/mail"
 	"strings"
+	"sync/atomic"
+	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -133,6 +135,21 @@ type change struct {
 // mint makes proofs; only this package holds it (decision P151d)
 var mint = signinproof.Minter()
 
+// lost makes every proof of the check the zero value (LoseProofsForTest)
+var lost atomic.Bool
+
+// LoseProofsForTest makes every proof the check makes the zero value until
+// the test ends: a route then passes its own rules and its writer refuses
+// the write, which a test of the answers to such a refusal walks. It only
+// takes proofs away, and panics outside a test binary.
+func LoseProofsForTest(t interface{ Cleanup(func()) }) {
+	if !testing.Testing() {
+		panic("signinsettings: LoseProofsForTest outside a test")
+	}
+	lost.Store(true)
+	t.Cleanup(func() { lost.Store(false) })
+}
+
 // ProofOf is the proof the stores of sign-in settings take, once the
 // request passed the rules of its declared route: Changes before the
 // handler, Change, ChangeTellingFirst or ChangeRoles in it, SessionOnly
@@ -140,7 +157,7 @@ var mint = signinproof.Minter()
 // it is the zero value, which every such store refuses.
 func ProofOf(r *http.Request) signinproof.Proof {
 	c, ok := r.Context().Value(changeKey{}).(*change)
-	if !ok || !c.answered || c.h.kind == KindTests {
+	if !ok || !c.answered || c.h.kind == KindTests || lost.Load() {
 		return signinproof.Proof{}
 	}
 	return mint(c.h.area, 0)
@@ -156,7 +173,7 @@ func Own(r *http.Request, a *authn.Service, verified bool) signinproof.Proof {
 	if p == nil || p.Token != nil || p.Impersonator != nil || (p.Session == nil && p.App == nil) {
 		return signinproof.Proof{}
 	}
-	if !verified && !a.SessionSteppedUp(r) {
+	if (!verified && !a.SessionSteppedUp(r)) || lost.Load() {
 		return signinproof.Proof{}
 	}
 	return mint(signinproof.AreaOwnAccount, p.Account.ID)
@@ -469,13 +486,6 @@ func OwnChange(w http.ResponseWriter, r *http.Request, a *authn.Service, verifie
 	if proof.Valid() || p == nil || p.Account.SystemRole == "" {
 		return proof, true
 	}
-	switch {
-	case p.Token != nil:
-		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.token_sign_in_settings_off", "token_sign_in_settings_off")
-	case p.Impersonator != nil:
-		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.not_while_impersonating", "not_while_impersonating")
-	default:
-		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.step_up_required", nil), "step_up_required")
-	}
+	routeutil.Refused(w, r)
 	return proof, false
 }

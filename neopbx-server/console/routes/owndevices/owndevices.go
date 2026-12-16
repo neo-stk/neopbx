@@ -230,8 +230,12 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: "device.removed", TargetType: "device",
 			TargetID: routeutil.IDText(id), DepartmentID: d.DepartmentID, Details: map[string]any{"name": d.Name, "client_kind": d.ClientKind}})
 	})
-	if errors.Is(err, errStepUp) || errors.Is(err, signinproof.ErrNoProof) {
+	if errors.Is(err, errStepUp) {
 		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.step_up_required", "step_up_required")
+		return
+	}
+	if errors.Is(err, signinproof.ErrNoProof) {
+		routeutil.Refused(w, r)
 		return
 	}
 	if err != nil {

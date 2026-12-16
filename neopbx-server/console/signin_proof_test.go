@@ -205,6 +205,9 @@ func TestEveryWriteOfASignInSettingDemandsAProof(t *testing.T) {
 		if calls[modulePath+"/console/authn.WithPrincipal"] {
 			t.Errorf("%s names authn.WithPrincipal outside a test", fn)
 		}
+		if calls[modulePath+"/console/signinsettings.LoseProofsForTest"] {
+			t.Errorf("%s names signinsettings.LoseProofsForTest outside a test", fn)
+		}
 		for _, v := range g.varUses[fn] {
 			if v.Pkg() == nil || v.Pkg().Path() != proofPkg || v.Type().String() != proofPkg+".Kind" {
 				continue
