@@ -2014,6 +2014,11 @@
       "take_here": "Take it here",
       "title": "Move this call"
     },
+    "park": {
+      "on_slot": "Parked on {slot} by {name}",
+      "take": "Take back",
+      "waiting": "{name}, waiting {time}"
+    },
     "pick": {
       "colleagues": "Colleagues",
       "find": "Find a colleague or type a number",

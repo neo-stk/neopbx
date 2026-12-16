@@ -2014,6 +2014,11 @@
       "take_here": "Převzít tady",
       "title": "Přesunout tento hovor"
     },
+    "park": {
+      "on_slot": "Zaparkováno na {slot}, zaparkoval(a) {name}",
+      "take": "Převzít zpět",
+      "waiting": "{name}, čeká {time}"
+    },
     "pick": {
       "colleagues": "Kolegové",
       "find": "Najděte kolegu nebo napište číslo",

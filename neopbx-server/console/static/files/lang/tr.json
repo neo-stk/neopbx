@@ -2014,6 +2014,11 @@
       "take_here": "Burada devral",
       "title": "Bu aramayı taşı"
     },
+    "park": {
+      "on_slot": "{name} tarafından {slot} üzerine park edildi",
+      "take": "Geri al",
+      "waiting": "{name}, bekliyor {time}"
+    },
     "pick": {
       "colleagues": "İş arkadaşları",
       "find": "Bir iş arkadaşı bul veya numara yaz",

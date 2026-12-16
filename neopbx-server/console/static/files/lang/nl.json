@@ -2014,6 +2014,11 @@
       "take_here": "Hier overnemen",
       "title": "Dit gesprek verplaatsen"
     },
+    "park": {
+      "on_slot": "Geparkeerd op {slot} door {name}",
+      "take": "Terugnemen",
+      "waiting": "{name}, wacht {time}"
+    },
     "pick": {
       "colleagues": "Collega’s",
       "find": "Zoek een collega of typ een nummer",

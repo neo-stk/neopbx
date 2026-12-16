@@ -2014,6 +2014,11 @@
       "take_here": "Przejmij tutaj",
       "title": "Przenieś tę rozmowę"
     },
+    "park": {
+      "on_slot": "Zaparkowane na {slot} przez {name}",
+      "take": "Odbierz z powrotem",
+      "waiting": "{name}, czeka {time}"
+    },
     "pick": {
       "colleagues": "Współpracownicy",
       "find": "Znajdź współpracownika lub wpisz numer",

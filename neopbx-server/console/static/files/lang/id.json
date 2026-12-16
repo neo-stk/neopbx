@@ -2014,6 +2014,11 @@
       "take_here": "Ambil di sini",
       "title": "Pindahkan panggilan ini"
     },
+    "park": {
+      "on_slot": "Diparkir di {slot} oleh {name}",
+      "take": "Ambil kembali",
+      "waiting": "{name}, menunggu {time}"
+    },
     "pick": {
       "colleagues": "Rekan kerja",
       "find": "Cari rekan kerja atau ketik nomor",
