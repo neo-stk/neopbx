@@ -107,7 +107,7 @@ func TestTheKeeperParksADroppedSideAndTheBrowserComesBack(t *testing.T) {
 	k, sock := startKeeper(t, ast, os.Getuid(), time.Minute)
 	ctx := context.Background()
 
-	c, err := Dial(ctx, sock, "w1")
+	c, err := Dial(ctx, sock, "w1", "1:s1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestTheKeeperParksADroppedSideAndTheBrowserComesBack(t *testing.T) {
 		t.Fatalf("the Asterisk side closed %d times while parked", n)
 	}
 
-	c2, err := Dial(ctx, sock, "w1")
+	c2, err := Dial(ctx, sock, "w1", "1:s1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestTheKeeperParksADroppedSideAndTheBrowserComesBack(t *testing.T) {
 func TestAParkedConnectionEndsWhenTheBrowserDoesNotComeBack(t *testing.T) {
 	ast := newFakeAsterisk(t)
 	k, sock := startKeeper(t, ast, os.Getuid(), 200*time.Millisecond)
-	c, err := Dial(context.Background(), sock, "w1")
+	c, err := Dial(context.Background(), sock, "w1", "1:s1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestANewerAttachReplacesTheOlder(t *testing.T) {
 	ast := newFakeAsterisk(t)
 	_, sock := startKeeper(t, ast, os.Getuid(), time.Minute)
 	ctx := context.Background()
-	old, err := Dial(ctx, sock, "w1")
+	old, err := Dial(ctx, sock, "w1", "1:s1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestANewerAttachReplacesTheOlder(t *testing.T) {
 		t.Fatal(err)
 	}
 	read(t, old)
-	c, err := Dial(ctx, sock, "w1")
+	c, err := Dial(ctx, sock, "w1", "1:s1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestTheKeeperAnswersTheServersUserAlone(t *testing.T) {
 	k, sock := startKeeper(t, ast, os.Getuid()+1, time.Minute)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if _, err := Dial(ctx, sock, "w1"); err == nil {
+	if _, err := Dial(ctx, sock, "w1", "1:s1"); err == nil {
 		t.Fatal("another user attached")
 	}
 	if _, err := Status(ctx, sock); err == nil {
@@ -228,5 +228,77 @@ func TestTheKeeperAnswersTheServersUserAlone(t *testing.T) {
 	}
 	if ast.opened.Load() != 0 || k.Held() != 0 {
 		t.Fatal("another user's attach reached Asterisk")
+	}
+}
+
+// A held connection goes on only to an attach for the same device, account
+// and sign-in session. Any other attach ends it and gets a new connection,
+// without the messages that waited.
+func TestAHeldConnectionGoesOnlyToTheSameSignIn(t *testing.T) {
+	ast := newFakeAsterisk(t)
+	k, sock := startKeeper(t, ast, os.Getuid(), time.Minute)
+	ctx := context.Background()
+	for _, other := range []string{"2:web:22", "1:web:12"} {
+		t.Run(other, func(t *testing.T) {
+			c, err := Dial(ctx, sock, "w1", "1:web:11")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := c.Write(ctx, websocket.MessageText, []byte("REGISTER")); err != nil {
+				t.Fatal(err)
+			}
+			read(t, c)
+			opened := ast.opened.Load()
+			_ = c.CloseNow()
+			waitFor(t, "the park", func() bool {
+				k.mu.Lock()
+				defer k.mu.Unlock()
+				h := k.held["w1"]
+				if h == nil {
+					return false
+				}
+				h.mu.Lock()
+				defer h.mu.Unlock()
+				return h.server == nil
+			})
+			ast.say(t, "waiting")
+			closed := ast.closed.Load()
+
+			c2, err := Dial(ctx, sock, "w1", other)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := c2.Write(ctx, websocket.MessageText, []byte("REGISTER again")); err != nil {
+				t.Fatal(err)
+			}
+			if got := read(t, c2); got != "ack REGISTER again" {
+				t.Fatalf("the other sign-in got %q", got)
+			}
+			if ast.opened.Load() != opened+1 {
+				t.Fatal("the other sign-in took the held connection")
+			}
+			waitFor(t, "the held connection to close", func() bool { return ast.closed.Load() == closed+1 })
+			_ = c2.Close(websocket.StatusNormalClosure, "")
+			waitFor(t, "the keeper to forget the device", func() bool { return k.Held() == 0 })
+		})
+	}
+}
+
+// A second keeper does not take the socket of one that answers.
+func TestASecondKeeperLeavesALiveSocketAlone(t *testing.T) {
+	ast := newFakeAsterisk(t)
+	_, sock := startKeeper(t, ast, os.Getuid(), time.Minute)
+	if !Answering(sock) {
+		t.Fatal("the first keeper does not answer")
+	}
+	dead := filepath.Join(t.TempDir(), "dead")
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: dead, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln.SetUnlinkOnClose(false)
+	_ = ln.Close()
+	if Answering(dead) {
+		t.Fatal("a dead socket file answers")
 	}
 }

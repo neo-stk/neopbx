@@ -119,3 +119,88 @@ func TestASocketThroughTheKeeperOutlivesAServerRestart(t *testing.T) {
 	_ = c2.Close(websocket.StatusNormalClosure, "")
 	waitFor(t, func() bool { return k.Held() == 0 })
 }
+
+// keeperFor starts a SIP keeper for ast and returns its socket.
+func keeperFor(t *testing.T, ast *fakeAsterisk) string {
+	t.Helper()
+	sock := filepath.Join(t.TempDir(), "keeper")
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: sock, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := &sipkeep.Keeper{Upstream: ast.url(), PeerUID: os.Getuid(), Logf: t.Logf}
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { _ = k.Serve(ctx, ln); close(done) }()
+	t.Cleanup(func() { stop(); <-done })
+	return sock
+}
+
+// rigWithKeeper is the rig of proxy_test.go with its socket going through
+// a SIP keeper at sock.
+func rigWithKeeper(t *testing.T, sock string) *rig {
+	t.Helper()
+	r := &rig{t: t, ast: newFakeAsterisk(t), devices: NewMemoryDevices(nil), sessions: &fakeSessions{}, metrics: metrics.New(metrics.Settings{Asterisk: true})}
+	if sock == "" {
+		sock = keeperFor(t, r.ast)
+	}
+	r.devices.Add(1, "web1", "201", "Ada Lang", "pw-1")
+	if _, err := r.devices.Issue(context.Background(), 1, Client{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	reg := ws.New(ws.Options{Subject: func(*http.Request) string { return "account:1" }})
+	d := &kit.Deps{Router: kit.NewRouter(), Sockets: reg, Metrics: r.metrics}
+	r.proxy = Register(d, nil, Options{Devices: r.devices, Upstream: r.ast.url(), CheckEvery: time.Hour, Sessions: r.sessions, Keeper: sock})
+	r.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if reg.Serves(req) {
+			reg.ServeHTTP(w, req)
+			return
+		}
+		http.NotFound(w, req)
+	}))
+	t.Cleanup(func() { reg.Close(5 * time.Second); r.srv.Close() })
+	return r
+}
+
+// A second tab of the device through the keeper ends the older as
+// replaced (4000), as without the keeper: the web caller takes that as
+// final and does not take the device back.
+func TestASecondTabThroughTheKeeperEndsTheOlderAsReplaced(t *testing.T) {
+	r := rigWithKeeper(t, "")
+	for i := range 5 {
+		old, _ := r.dial("account-1", "web1")
+		send(t, old, register("dev-web1"))
+		r.waitArrived(register("dev-web1"))
+		c, status := r.dial("account-1", "web1")
+		if status != 101 {
+			t.Fatalf("status %d", status)
+		}
+		if code := closeCode(t, old); code != CloseReplaced {
+			t.Fatalf("try %d: the older tab ended with %d", i, code)
+		}
+		_ = c.Close(websocket.StatusNormalClosure, "")
+		waitFor(t, func() bool { return r.proxy.Open() == 0 })
+	}
+}
+
+// A keeper that takes no connection does not hold the web callers up: the
+// socket goes straight to Asterisk after a short wait.
+func TestAKeeperThatDoesNotAnswerFallsBackToAsterisk(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "stuck")
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: sock, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	r := rigWithKeeper(t, sock)
+	start := time.Now()
+	c, status := r.dial("account-1", "web1")
+	if status != 101 {
+		t.Fatalf("status %d after %s", status, time.Since(start))
+	}
+	if d := time.Since(start); d > 3*time.Second {
+		t.Fatalf("the socket waited %s", d)
+	}
+	send(t, c, register("dev-web1"))
+	r.waitArrived(register("dev-web1"))
+}

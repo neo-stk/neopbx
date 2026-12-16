@@ -93,8 +93,13 @@ func sipKeeperStatus(args []string, stdout, stderr io.Writer) int {
 }
 
 // listenKeeperSocket makes the keeper's socket, readable and writable by
-// its user only: the keeper runs as the server's user.
+// its user only: the keeper runs as the server's user. A keeper that
+// answers there already keeps it: a second one must not take the socket
+// and leave the first's calls unreachable. Only a dead socket file goes.
 func listenKeeperSocket(path string) (*net.UnixListener, error) {
+	if sipkeep.Answering(path) {
+		return nil, fmt.Errorf("a SIP keeper answers at %s already; stop it first, or give this one another --socket", path)
+	}
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}

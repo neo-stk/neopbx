@@ -98,6 +98,9 @@ func newConn(parent context.Context, c *websocket.Conn, maxPayload int64, protoc
 // web caller's connection to the SIP keeper, #2016).
 func (c *Conn) ServerStopping() bool { return c.server.Err() != nil }
 
+// ServerDone is closed when the server stops.
+func (c *Conn) ServerDone() <-chan struct{} { return c.server.Done() }
+
 // Context ends when the socket ends or the server stops.
 func (c *Conn) Context() context.Context { return c.ctx }
 

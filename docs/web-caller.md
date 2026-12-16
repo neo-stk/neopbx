@@ -108,12 +108,20 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   namespace (it reaches Asterisk's transport where the server would), and answers that user alone
   on its Unix socket (`/run/neopbx-sip-keeper/sock`, mode 0600, checked with `SO_PEERCRED`).
 - The socket's checks stay in the server. The server attaches each checked browser socket to the
-  keeper by its device; the keeper holds the Asterisk connection and the device it is for, never a
-  session or a token.
+  keeper by its device and names its owner: the account and the id of its sign-in session. The
+  keeper holds the Asterisk connection, the device and that owner, never a session's token. Only an
+  attach for the same device, account and session takes a held connection over; any other ends it
+  and gets a new one. A second tab of the same browser takes it over and the older tab ends as
+  replaced (4000), as without the keeper.
+- The server waits at most a second for the keeper and then opens Asterisk's transport itself. It
+  attaches only to a keeper that runs as its own user (`SO_PEERCRED` on its side too).
+- A second keeper started at the same socket refuses to start while the first answers there; only
+  a dead socket file is replaced.
 - A browser that leaves (tab closed, sign-out, a broken rule) closes its side normally, and the
   keeper closes the Asterisk connection at once, as before. A server that stops closes its side
   with "going away" (1001), and one that dies just drops it: the keeper then keeps the Asterisk
-  connection for 30 seconds, holding Asterisk's messages (at most 64 or 256 KiB). The browser's
+  connection for 30 seconds, holding Asterisk's messages (at most 64 or 256 KiB), also one whose
+  write failed as the server went away. When the server stops, the Asterisk side closes first. The browser's
   reconnect, checked again by the new server, takes the same connection over and gets what waited.
   A browser that does not come back within the 30 seconds ends as before.
 - `neopbx-server sip-keeper status` prints how many connections the keeper holds; an update

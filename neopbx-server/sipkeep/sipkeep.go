@@ -21,9 +21,14 @@
 //
 // The keeper answers the server's user alone on its Unix socket
 // (SO_PEERCRED) and holds nothing of a browser but its messages in flight:
-// no session, no token, only the Asterisk connection and the device it is
-// for. GET /status says how many connections it holds, so an update
-// replaces the keeper only while it holds none.
+// no session, no token, only the Asterisk connection, the device it is
+// for and the owner the server attached it for: the account and the id of
+// its sign-in session. Only an attach for the same device, account and
+// session takes a held connection over; any other attach ends it and gets
+// a new one, so a connection, and the dialogs on it, never moves to
+// another account or to another sign-in of the same account (after a
+// sign-out, or in another browser). GET /status says how many connections
+// it holds, so an update replaces the keeper only while it holds none.
 package sipkeep
 
 import (
@@ -34,6 +39,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"strconv"
 	"sync"
@@ -57,9 +63,11 @@ const ParkFor = 30 * time.Second
 const (
 	maxParked      = 64
 	maxParkedBytes = 256 << 10
-	maxMessage     = 64 << 10
-	writeTimeout   = 10 * time.Second
-	dialTimeout    = 5 * time.Second
+	// MaxMessage is the largest message either way, as the server's
+	// limit for Asterisk's messages.
+	MaxMessage   = 1 << 20
+	writeTimeout = 10 * time.Second
+	dialTimeout  = 5 * time.Second
 )
 
 // The close codes the keeper sends the server.
@@ -85,6 +93,9 @@ type Keeper struct {
 
 	mu   sync.Mutex
 	held map[string]*held
+	// handlers counts the attaches being served, so Serve returns after
+	// the last.
+	handlers sync.WaitGroup
 }
 
 type message struct {
@@ -96,13 +107,17 @@ type message struct {
 type held struct {
 	k      *Keeper
 	device string
-	ast    *websocket.Conn
+	// owner is who the server attached the connection for: the account
+	// and its sign-in session, never a token.
+	owner string
+	ast   *websocket.Conn
 
 	mu      sync.Mutex
 	server  *websocket.Conn // nil while parked
 	buf     []message
 	bufSize int
 	park    *time.Timer
+	parks   int // counts the parks, so a late timer of an earlier one does nothing
 	ended   bool
 }
 
@@ -139,9 +154,12 @@ func (k *Keeper) Serve(ctx context.Context, ln *net.UnixListener) error {
 	go func() {
 		<-ctx.Done()
 		_ = srv.Close()
-		k.closeAll()
 	}()
 	err := srv.Serve(peerListener{ln, k})
+	// Serve ends only when every connection is closed and its handler
+	// returned.
+	k.closeAll()
+	k.handlers.Wait()
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}
@@ -190,8 +208,10 @@ func peerUID(c *net.UnixConn) (int, error) {
 }
 
 func (k *Keeper) attach(w http.ResponseWriter, r *http.Request) {
+	k.handlers.Add(1)
+	defer k.handlers.Done()
 	device := r.URL.Query().Get("device")
-	if !reDevice.MatchString(device) {
+	if !reDevice.MatchString(device) || r.URL.Query().Get("owner") == "" {
 		http.Error(w, "device", http.StatusBadRequest)
 		return
 	}
@@ -199,8 +219,9 @@ func (k *Keeper) attach(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	c.SetReadLimit(maxMessage)
-	h, err := k.take(r.Context(), device)
+	c.SetReadLimit(MaxMessage)
+	owner := r.URL.Query().Get("owner")
+	h, err := k.take(r.Context(), device, owner)
 	if err != nil {
 		k.logf("WARN: device %s: Asterisk's WebSocket transport does not answer: %v", device, err)
 		_ = c.Close(CloseAsterisk, "the phone system does not answer")
@@ -224,15 +245,19 @@ func (k *Keeper) attach(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// take returns the device's held connection, or dials Asterisk for a new
-// one.
-func (k *Keeper) take(ctx context.Context, device string) (*held, error) {
+// take returns the device's held connection when it was attached for the
+// same owner, or ends it and dials Asterisk for a new one.
+func (k *Keeper) take(ctx context.Context, device, owner string) (*held, error) {
 	k.mu.Lock()
 	if h, ok := k.held[device]; ok {
 		k.mu.Unlock()
-		return h, nil
+		if h.owner == owner {
+			return h, nil
+		}
+		h.end("the device was attached for another owner")
+	} else {
+		k.mu.Unlock()
 	}
-	k.mu.Unlock()
 	dctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	ast, resp, err := websocket.Dial(dctx, k.Upstream, &websocket.DialOptions{Subprotocols: []string{Subprotocol}})
 	cancel()
@@ -246,8 +271,8 @@ func (k *Keeper) take(ctx context.Context, device string) (*held, error) {
 		_ = ast.CloseNow()
 		return nil, errors.New("Asterisk did not take the subprotocol sip")
 	}
-	ast.SetReadLimit(maxMessage)
-	h := &held{k: k, device: device, ast: ast}
+	ast.SetReadLimit(MaxMessage)
+	h := &held{k: k, device: device, owner: owner, ast: ast}
 	k.mu.Lock()
 	if k.held == nil {
 		k.held = map[string]*held{}
@@ -256,6 +281,9 @@ func (k *Keeper) take(ctx context.Context, device string) (*held, error) {
 		// Another attach for the device dialled at the same time.
 		k.mu.Unlock()
 		_ = ast.CloseNow()
+		if other.owner != owner {
+			return nil, errors.New("another owner attached the device at the same time")
+		}
 		return other, nil
 	}
 	k.held[device] = h
@@ -279,8 +307,13 @@ func (h *held) attach(c *websocket.Conn) {
 		h.park = nil
 		h.k.logf("device %s: the browser is back; %d messages waited", h.device, len(h.buf))
 	}
-	for _, m := range h.buf {
-		h.send(c, m)
+	for i, m := range h.buf {
+		if h.send(c, m) != nil {
+			// The new side failed already: keep the rest for the next.
+			h.buf = h.buf[i:]
+			h.mu.Unlock()
+			return
+		}
 	}
 	h.buf, h.bufSize = nil, 0
 	h.mu.Unlock()
@@ -303,16 +336,25 @@ func (h *held) detach(c *websocket.Conn, status websocket.StatusCode) {
 		h.end("the browser left")
 		return
 	}
-	h.park = time.AfterFunc(h.k.parkFor(), func() { h.end("the browser did not come back") })
+	h.parks++
+	n := h.parks
+	h.park = time.AfterFunc(h.k.parkFor(), func() {
+		h.mu.Lock()
+		still := h.server == nil && h.parks == n
+		h.mu.Unlock()
+		if still {
+			h.end("the browser did not come back")
+		}
+	})
 	h.mu.Unlock()
 	h.k.logf("device %s: the server side dropped (%s); keeping the connection to Asterisk for %s", h.device, statusText(status), h.k.parkFor())
 }
 
 // send writes m to c; h.mu is held, so messages keep their order.
-func (h *held) send(c *websocket.Conn, m message) {
+func (h *held) send(c *websocket.Conn, m message) error {
 	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
-	_ = c.Write(ctx, m.typ, m.data)
-	cancel()
+	defer cancel()
+	return c.Write(ctx, m.typ, m.data)
 }
 
 // fromAsterisk passes Asterisk's messages to the server side, or keeps
@@ -325,11 +367,12 @@ func (h *held) fromAsterisk() {
 			return
 		}
 		h.mu.Lock()
-		if h.server != nil {
-			h.send(h.server, message{typ, data})
+		if h.server != nil && h.send(h.server, message{typ, data}) == nil {
 			h.mu.Unlock()
 			continue
 		}
+		// No server side, or its write failed as the server went away:
+		// the message waits for the reconnect.
 		if len(h.buf) >= maxParked || h.bufSize+len(data) > maxParkedBytes {
 			h.mu.Unlock()
 			h.end("too much waited for the browser")
@@ -387,15 +430,11 @@ func statusText(s websocket.StatusCode) string {
 }
 
 // Dial attaches a browser socket of device to the keeper at socket, for the
-// server.
-func Dial(ctx context.Context, socket, device string) (*websocket.Conn, error) {
-	hc := &http.Client{Transport: &http.Transport{
-		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			var d net.Dialer
-			return d.DialContext(ctx, "unix", socket)
-		},
-	}}
-	c, resp, err := websocket.Dial(ctx, "ws://keeper/attach?device="+url.QueryEscape(device),
+// server, on behalf of owner (the account and its sign-in session, see the
+// package comment). The keeper must run as the server's own user.
+func Dial(ctx context.Context, socket, device, owner string) (*websocket.Conn, error) {
+	hc := &http.Client{Transport: &http.Transport{DialContext: ownUserDial(socket)}}
+	c, resp, err := websocket.Dial(ctx, "ws://keeper/attach?device="+url.QueryEscape(device)+"&owner="+url.QueryEscape(owner),
 		&websocket.DialOptions{HTTPClient: hc, Subprotocols: []string{Subprotocol}})
 	if resp != nil && resp.Body != nil {
 		_ = resp.Body.Close()
@@ -408,12 +447,7 @@ func Dial(ctx context.Context, socket, device string) (*websocket.Conn, error) {
 
 // Status asks the keeper at socket how many connections it holds.
 func Status(ctx context.Context, socket string) (int, error) {
-	hc := &http.Client{Transport: &http.Transport{
-		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			var d net.Dialer
-			return d.DialContext(ctx, "unix", socket)
-		},
-	}}
+	hc := &http.Client{Transport: &http.Transport{DialContext: ownUserDial(socket)}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://keeper/status", nil)
 	if err != nil {
 		return 0, err
@@ -430,4 +464,34 @@ func Status(ctx context.Context, socket string) (int, error) {
 		return 0, err
 	}
 	return st.Held, nil
+}
+
+// ownUserDial dials socket and keeps the connection only when the process
+// at its other end runs as this process's user: the server trusts no other
+// keeper.
+func ownUserDial(socket string) func(ctx context.Context, _, _ string) (net.Conn, error) {
+	return func(ctx context.Context, _, _ string) (net.Conn, error) {
+		var d net.Dialer
+		c, err := d.DialContext(ctx, "unix", socket)
+		if err != nil {
+			return nil, err
+		}
+		uid, err := peerUID(c.(*net.UnixConn))
+		if err != nil || uid != os.Getuid() {
+			_ = c.Close()
+			return nil, fmt.Errorf("the process at %s runs as uid %d, not as this server's user", socket, uid)
+		}
+		return c, nil
+	}
+}
+
+// Answering reports whether a keeper answers at socket, so a second one
+// does not take a live socket from the first.
+func Answering(socket string) bool {
+	c, err := net.DialTimeout("unix", socket, time.Second)
+	if err != nil {
+		return false
+	}
+	_ = c.Close()
+	return true
 }
