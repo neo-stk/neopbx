@@ -2481,8 +2481,8 @@
     },
     {
       "name": "users sign-in-changes",
-      "summary": "Show an account's address and what others changed about how it signs in during the last 30 days.",
-      "description": "Password links made, the address changed or confirmed, app invitations made, the second factor removed: what to look at before giving the account a system role. Only whoever may give a system role.",
+      "summary": "Show an account's address, where it signs in and what other parties did to how it signs in since it was made.",
+      "description": "Password links made, a password set through a link or on the server, the address set or confirmed by someone else, app invitations made, used and finished, a sign-in provider linked, the second factor removed: what to look at before giving the account a system role. Only whoever may give a system role.",
       "route": "GET /api/users/{id}/sign-in-changes",
       "permission": "role.assign",
       "args": [

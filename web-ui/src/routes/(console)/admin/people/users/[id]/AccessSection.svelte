@@ -123,9 +123,14 @@
 
 	const changeKeys = {
 		password_link: 'users.sign_in_change_password_link',
+		password_set: 'users.sign_in_change_password_set',
+		password_reset: 'users.sign_in_change_password_reset',
 		email: 'users.sign_in_change_email',
 		email_confirmed: 'users.sign_in_change_email_confirmed',
 		app_invitation: 'users.sign_in_change_app_invitation',
+		app_invitation_used: 'users.sign_in_change_app_invitation_used',
+		app_setup_finished: 'users.sign_in_change_app_setup_finished',
+		identity_linked: 'users.sign_in_change_identity_linked',
 		second_factor_removed: 'users.sign_in_change_second_factor_removed'
 	} as const;
 
@@ -140,18 +145,30 @@
 			const who = ch.via === 'token' ? t('users.sign_in_change_by_token', { username: ch.by }) : ch.by;
 			return `${formatDateTime(ch.at)}: ${t(changeKeys[ch.what], { who })}`;
 		});
+		const source =
+			c.source === 'oidc'
+				? t('users.first_role_source_provider', { name, provider: c.provider })
+				: c.source === 'ldap'
+					? t('users.first_role_source_directory', { name })
+					: '';
 		return confirm({
 			title: t('users.first_role_title', { name }),
 			message: [
 				c.email
 					? t('users.first_role_address', { name, email: c.email })
 					: t('users.first_role_no_address', { name }),
-				items.length
-					? t('users.first_role_changes', { name, days: c.days })
-					: t('users.first_role_no_changes', { name, days: c.days })
-			].join(' '),
+				source,
+				items.length ? t('users.first_role_changes', { name }) : t('users.first_role_no_changes', { name })
+			]
+				.filter(Boolean)
+				.join(' '),
 			items,
-			after: t('users.first_role_after', { name }),
+			after: [
+				c.more ? t('users.first_role_more', { count: items.length }) : '',
+				t('users.first_role_after', { name })
+			]
+				.filter(Boolean)
+				.join(' '),
 			confirmLabel: t('users.first_role_confirm')
 		});
 	}

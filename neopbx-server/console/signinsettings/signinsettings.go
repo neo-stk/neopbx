@@ -38,6 +38,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/securitymail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -451,13 +452,8 @@ func notices(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request
 	var about *securitymail.About
 	if c, ok := r.Context().Value(changeKey{}).(*change); ok && c.about != 0 && area == AreaRoles {
 		if acct, found, err := authn.GetAccount(ctx, d.Store, c.about); err == nil && found {
-			about = &securitymail.About{Username: acct.Username, Email: acct.Email}
-			changes, err := lifecycle.SignInChanges(ctx, d.Store, acct.ID, a.Now().AddDate(0, 0, -lifecycle.SignInChangeDays))
-			if err != nil {
+			if about, err = aboutAccount(ctx, d.Store, acct); err != nil {
 				return nil, err
-			}
-			for _, ch := range changes {
-				about.Changes = append(about.Changes, securitymail.Change{At: ch.At.Time, By: ch.By, Via: ch.Via, What: ch.What})
 			}
 		}
 	}
@@ -515,4 +511,72 @@ func OwnChange(w http.ResponseWriter, r *http.Request, a *authn.Service, verifie
 	}
 	routeutil.Refused(w, r)
 	return proof, false
+}
+
+// aboutAccount is what the owners' notice says of the account a change of
+// a system role is about: its name, address and sign-in source, and what
+// other parties did to how one signs in as it (decision P151f).
+func aboutAccount(ctx context.Context, q store.Querier, acct authn.Account) (*securitymail.About, error) {
+	about := &securitymail.About{Username: acct.Username, Email: acct.Email, Source: acct.IdentitySource}
+	if acct.IdentitySource == authn.SourceOIDC {
+		about.Provider = lifecycle.ProviderName(ctx, q, acct.IdentityProviderID)
+	}
+	changes, more, err := lifecycle.SignInChanges(ctx, q, acct.ID)
+	if err != nil {
+		return nil, err
+	}
+	about.More = more
+	for _, ch := range changes {
+		about.Changes = append(about.Changes, securitymail.Change{At: ch.At.Time, By: ch.By, Via: ch.Via, What: ch.What})
+	}
+	return about, nil
+}
+
+// RoleByMapping tells the owners, in the transaction that gave it, that a
+// directory's or provider's group mapping gave an account its first system
+// role (decision P151f): the notice of a change of a system role, with the
+// mapping as its cause. provider is the provider's name, "" for the
+// directory.
+func RoleByMapping(ctx context.Context, tx *store.Tx, d *kit.Deps, a *authn.Service, acct authn.Account, source, provider string) error {
+	rows, err := tx.Query(ctx, `SELECT id FROM accounts WHERE system_role = ? AND status = 'active' AND id <> ? ORDER BY id`,
+		auth.RoleOwner, acct.ID)
+	if err != nil {
+		return err
+	}
+	var owners []int64
+	for rows.Next() {
+		var id int64
+		if rows.Scan(&id) == nil {
+			owners = append(owners, id)
+		}
+	}
+	rows.Close()
+	if fresh, found, err := authn.GetAccount(ctx, tx, acct.ID); err == nil && found {
+		acct = fresh
+	}
+	about, err := aboutAccount(ctx, tx, acct)
+	if err != nil {
+		return err
+	}
+	base := ""
+	if set, err := a.Settings(ctx); err == nil {
+		base = set.PublicURL
+	}
+	cause := provider
+	if source == authn.SourceLDAP || cause == "" {
+		cause = ""
+	}
+	sender := securitymail.New(d)
+	for _, id := range owners {
+		owner, found, err := authn.GetAccount(ctx, tx, id)
+		if err != nil || !found {
+			continue
+		}
+		if _, err := sender.Queue(ctx, tx, securitymail.Notice{Kind: securitymail.KindRoleByMapping, Account: owner,
+			Name: cause, Method: AreaRoles, BaseURL: base, At: a.Now(), About: about}); err != nil {
+			return err
+		}
+	}
+	sender.Wake()
+	return nil
 }

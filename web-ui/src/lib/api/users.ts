@@ -234,7 +234,9 @@ const SignInChanges = v.object({
 	email: v.string(),
 	email_confirmed: v.boolean(),
 	email_confirmed_by_holder: v.boolean(),
-	days: v.number(),
+	source: v.picklist(['local', 'ldap', 'oidc']),
+	provider: v.string(),
+	more: v.boolean(),
 	changes: v.array(
 		v.object({
 			at: Time,
@@ -242,9 +244,14 @@ const SignInChanges = v.object({
 			via: v.string(),
 			what: v.picklist([
 				'password_link',
+				'password_set',
+				'password_reset',
 				'email',
 				'email_confirmed',
 				'app_invitation',
+				'app_invitation_used',
+				'app_setup_finished',
+				'identity_linked',
 				'second_factor_removed'
 			])
 		})
@@ -252,7 +259,7 @@ const SignInChanges = v.object({
 });
 export type SignInChanges = v.InferOutput<typeof SignInChanges>;
 
-/** The address and what others changed about how one signs in as the account lately, shown before a first system role */
+/** The address, sign-in source and what other parties did to how one signs in as the account, shown before a first system role */
 export function signInChanges(id: string): Promise<SignInChanges> {
 	return api(wrapped(SignInChanges), `/api/users/${encodeURIComponent(id)}/sign-in-changes`);
 }

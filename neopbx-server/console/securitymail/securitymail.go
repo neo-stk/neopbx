@@ -61,10 +61,13 @@ const (
 	// KindSettingsBySession tells the other owners that someone changed a
 	// system role in a signed-in session (P151c); Method is the area.
 	KindSettingsBySession = "settings_by_session"
-	KindTest              = "test"
-	KindEmailConfirm      = "email_confirm"
-	KindEmailChanged      = "email_changed"
-	KindIdentityLinked    = "identity_linked"
+	// KindRoleByMapping tells the owners that a directory's or provider's
+	// group mapping gave an account its first system role (P151f).
+	KindRoleByMapping  = "role_by_mapping"
+	KindTest           = "test"
+	KindEmailConfirm   = "email_confirm"
+	KindEmailChanged   = "email_changed"
+	KindIdentityLinked = "identity_linked"
 	// KindAppInvitation carries the invitation's link; KindAppInvitationUsed
 	// tells the person their account was set up with one.
 	KindAppInvitation     = "app_invitation"
@@ -136,10 +139,15 @@ type Notice struct {
 	About *About
 }
 
-// About is an account a notice speaks of.
+// About is an account a notice speaks of: its name, address and sign-in
+// source (Source an identity source, Provider the provider's name), and
+// what other parties did to how one signs in as it; More says the list was
+// cut.
 type About struct {
-	Username, Email string
-	Changes         []Change
+	Username, Email  string
+	Source, Provider string
+	Changes          []Change
+	More             bool
 }
 
 // Change is one change of how one signs in as an account that someone
@@ -324,6 +332,16 @@ func (s *Sender) Render(n Notice) (pbxmail.Mail, error) {
 		c.Facts = []brandmail.Fact{{Label: t("server.mail.fact_time", nil), Value: s.when(n.Account, n.At)}}
 		c.Facts = append(c.Facts, s.aboutFacts(n, t)...)
 		c.Note = []string{t("server.mail.settings_by_token.not_you", nil)}
+	case KindRoleByMapping:
+		subject = t("server.mail.role_by_mapping.subject", nil)
+		cause := n.Name
+		if cause == "" {
+			cause = t("server.mail.fact_directory", nil)
+		}
+		c.Paragraphs = []string{t("server.mail.role_by_mapping.lead", i18n.Vars{"cause": cause})}
+		c.Facts = []brandmail.Fact{{Label: t("server.mail.fact_time", nil), Value: s.when(n.Account, n.At)}}
+		c.Facts = append(c.Facts, s.aboutFacts(n, t)...)
+		c.Note = []string{t("server.mail.role_by_mapping.not_you", nil)}
 	case KindSettingsBySession:
 		subject = t("server.mail.settings_by_session.subject", nil)
 		c.Paragraphs = []string{t("server.mail.settings_by_session.lead", i18n.Vars{"username": n.By,
@@ -409,9 +427,19 @@ func (s *Sender) aboutFacts(n Notice, t func(string, i18n.Vars) string) []brandm
 	}
 	out := []brandmail.Fact{{Label: t("server.mail.fact_account", nil), Value: n.About.Username},
 		{Label: t("server.mail.fact_address", nil), Value: email}}
+	switch n.About.Source {
+	case "oidc":
+		out = append(out, brandmail.Fact{Label: t("server.mail.fact_signs_in_with", nil), Value: n.About.Provider})
+	case "ldap":
+		out = append(out, brandmail.Fact{Label: t("server.mail.fact_signs_in_with", nil), Value: t("server.mail.fact_directory", nil)})
+	}
 	for _, c := range n.About.Changes {
 		out = append(out, brandmail.Fact{Label: s.when(n.Account, c.At),
 			Value: t("users.sign_in_change_"+c.What, i18n.Vars{"who": changeBy(c, t)})})
+	}
+	if n.About.More {
+		out = append(out, brandmail.Fact{Label: t("server.mail.fact_more", nil),
+			Value: t("users.first_role_more", i18n.Vars{"count": len(n.About.Changes)})})
 	}
 	return out
 }

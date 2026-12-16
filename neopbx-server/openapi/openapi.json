@@ -12201,7 +12201,7 @@
           "users"
         ],
         "summary": "What others changed about an account's sign-in",
-        "description": "The account's address and what others changed about how one signs in as it during the last 30 days: password links made, the address changed or confirmed, app invitations made, the second factor removed. The console shows it before an account gets its first system role (decision P151e). Only whoever may give a system role reads it.",
+        "description": "The account's address and sign-in source and what other parties did to how one signs in as it since it was made: password links made, a password set through a link or on the server, the address set or confirmed by someone else, app invitations made, used and finished, a sign-in provider linked, the second factor removed. The console shows it before an account gets its first system role (decisions P151e, P151f). Only whoever may give a system role reads it.",
         "x-permission": "role.assign",
         "security": [
           {
@@ -12244,7 +12244,9 @@
                         "email",
                         "email_confirmed",
                         "email_confirmed_by_holder",
-                        "days",
+                        "source",
+                        "provider",
+                        "more",
                         "changes"
                       ],
                       "additionalProperties": false,
@@ -12259,13 +12261,26 @@
                           "type": "boolean",
                           "description": "The holder confirmed the address through the link mailed to it, or set it up as the first owner. A password reset of an account with a system role goes only to such an address."
                         },
-                        "days": {
-                          "type": "integer",
-                          "description": "How many days back the changes go."
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "local",
+                            "ldap",
+                            "oidc"
+                          ],
+                          "description": "Where the account signs in."
+                        },
+                        "provider": {
+                          "type": "string",
+                          "description": "The provider's name when the account signs in with one."
+                        },
+                        "more": {
+                          "type": "boolean",
+                          "description": "The list holds the newest 50 and there are more."
                         },
                         "changes": {
                           "type": "array",
-                          "description": "Newest first, at most 50.",
+                          "description": "Newest first, at most 50 (more).",
                           "items": {
                             "type": "object",
                             "required": [
@@ -12282,7 +12297,7 @@
                               },
                               "by": {
                                 "type": "string",
-                                "description": "The account that made the change."
+                                "description": "Who made the change."
                               },
                               "via": {
                                 "type": "string",
@@ -12292,9 +12307,14 @@
                                 "type": "string",
                                 "enum": [
                                   "password_link",
+                                  "password_set",
+                                  "password_reset",
                                   "email",
                                   "email_confirmed",
                                   "app_invitation",
+                                  "app_invitation_used",
+                                  "app_setup_finished",
+                                  "identity_linked",
                                   "second_factor_removed"
                                 ]
                               }

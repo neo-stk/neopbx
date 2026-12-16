@@ -479,9 +479,21 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if confirmed && p.Email == "" {
 		confirmed = false
 	}
+	if a.SystemRole != "" && p.Email != a.Email {
+		// A new address of an account with a system role waits for its
+		// holder's confirmation (P151f)
+		confirmed = false
+	}
 	// A password reset goes to this address: for an account with a system
 	// role it is a sign-in setting (P151d)
-	if a.SystemRole != "" && (p.Email != a.Email || confirmed != a.EmailConfirmed) && !signinsettings.ChangeRoles(w, r) {
+	holderOnly := a.SystemRole != "" && in.EmailConfirmed != nil && *in.EmailConfirmed && !a.EmailConfirmed
+	if a.SystemRole != "" && (p.Email != a.Email || confirmed != a.EmailConfirmed || holderOnly) && !signinsettings.ChangeRoles(w, r) {
+		return
+	}
+	if holderOnly {
+		// Its holder confirms the address of an account with a system role
+		// from their own account page; nobody else does (P151f)
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.email_confirmed_by_holder_only", "email_confirmed_by_holder_only")
 		return
 	}
 	ctx := r.Context()
@@ -701,9 +713,10 @@ func (h *handlers) systemRole(w http.ResponseWriter, r *http.Request) {
 }
 
 // signInChanges answers GET /api/users/{id}/sign-in-changes: the account's
-// address and what others changed about how one signs in as it during the
-// last SignInChangeDays, which whoever gives it a system role sees first
-// (decision P151e). Only whoever may give a system role reads it.
+// address and sign-in source and what other parties did to how one signs
+// in as it since it was made, which whoever gives it a system role sees
+// first (decisions P151e, P151f). Only whoever may give a system role
+// reads it.
 func (h *handlers) signInChanges(w http.ResponseWriter, r *http.Request) {
 	a, ok := h.target(w, r, "account.view")
 	if !ok {
@@ -713,22 +726,30 @@ func (h *handlers) signInChanges(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.only_owner_assigns", "permission_denied")
 		return
 	}
-	since := h.a.Now().AddDate(0, 0, -lifecycle.SignInChangeDays)
-	changes, err := lifecycle.SignInChanges(r.Context(), h.d.Store, a.ID, since)
+	changes, more, err := lifecycle.SignInChanges(r.Context(), h.d.Store, a.ID)
 	if err != nil {
 		routeutil.Internal(w, r, "sign-in changes", err)
 		return
 	}
-	kit.OK(w, r, signInChangesAnswer{Email: a.Email, EmailConfirmed: a.EmailConfirmed, EmailByHolder: a.EmailByHolder,
-		Days: lifecycle.SignInChangeDays, Changes: changes})
+	out := signInChangesAnswer{Email: a.Email, EmailConfirmed: a.EmailConfirmed, EmailByHolder: a.EmailByHolder,
+		Source: a.IdentitySource, Changes: changes, More: more}
+	if a.IdentitySource == authn.SourceOIDC {
+		out.Provider = lifecycle.ProviderName(r.Context(), h.d.Store, a.IdentityProviderID)
+	}
+	kit.OK(w, r, out)
 }
 
 type signInChangesAnswer struct {
-	Email          string                   `json:"email"`
-	EmailConfirmed bool                     `json:"email_confirmed"`
-	EmailByHolder  bool                     `json:"email_confirmed_by_holder"`
-	Days           int                      `json:"days"`
-	Changes        []lifecycle.SignInChange `json:"changes"`
+	Email          string `json:"email"`
+	EmailConfirmed bool   `json:"email_confirmed"`
+	EmailByHolder  bool   `json:"email_confirmed_by_holder"`
+	// Source is where the account signs in: local, ldap or oidc;
+	// Provider the provider's name for oidc
+	Source   string                   `json:"source"`
+	Provider string                   `json:"provider"`
+	Changes  []lifecycle.SignInChange `json:"changes"`
+	// More says the list holds the newest SignInChangeLimit and there are more
+	More bool `json:"more"`
 }
 
 // passwordLink makes a new password link. With send_mail it also goes to
