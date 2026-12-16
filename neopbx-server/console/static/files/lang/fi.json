@@ -1081,6 +1081,7 @@
     "transfer_target_missing": "Anna joko numero tai toinen puhelu.",
     "transport_invalid": "Kuljetus on udp, tcp tai tls; ws vain verkko- ja sovelluslaitteille.",
     "trunk_fixed": "Runkolinjan malli ei vaihdu. Runkolinjan numeroita voi muuttaa DID-numeroina.",
+    "trunk_host_is_local": "Palvelin tai operaattorin osoite johtaa tähän palvelimeen itseensä tai osoitteeseen, josta mikään operaattori ei soita, kuten 127.0.0.1. Anna operaattorin osoite.",
     "trunk_in_use": "Runkolinjalla on vielä numeroita tai se on hätäpuhelujen runkolinja. Siirrä numerot tai hätäpuhelut ensin toiselle runkolinjalle.",
     "trunk_invalid": "Runkolinjan asetukset ovat puutteelliset tai virheelliset. Tarkista mallin kentät, palvelin ja salasana.",
     "trunk_name_taken": "Toisella runkolinjalla on jo tämä nimi.",
@@ -2044,7 +2045,8 @@
       "none_missed": "Ei vastaamattomia puheluita.",
       "none_outgoing": "Ei lähteviä puheluita.",
       "open_dial_pad": "Avaa numeronäppäimistö",
-      "recording": "Nauhoitus"
+      "recording": "Nauhoitus",
+      "unseen": "uutta vastaamatonta puhelua"
     },
     "search": {
       "call_number": "Soita numeroon {number}",
@@ -5626,6 +5628,7 @@
     "raw_yes": "Kyllä",
     "reason_engine_lost": "Puhelinmoottori ei ole yhteydessä",
     "reason_engine_off": "Puhelinmoottori on pois päältä tällä palvelimella",
+    "reason_host_is_local": "Linjan isäntänimi johtaa nyt tähän palvelimeen itseensä",
     "reason_not_registered": "Ei vastausta kirjautumiseen",
     "reason_rejected": "Operaattori hylkäsi kirjautumisen",
     "reason_unreachable": "Operaattori ei vastaa",

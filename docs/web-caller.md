@@ -408,8 +408,9 @@ server cannot carry out is not shown:
   on the dial pad (phone) or in the top bar (desktop) and opens the status sheet.
 - Mini window: where the browser has Document Picture-in-Picture, or in the desktop app.
 
-Favourites are the BLF keys of the person's web device (`PUT /api/devices/{id}/keys`, kind `blf`),
-the model desk phones use, so they live on the server and follow the person to every browser.
+Favourites belong to the account (`GET` and `PUT /api/me/favourites`): they need no web device,
+follow the person to every browser and phone app, and stay when a browser's device is removed. The
+server keeps the BLF keys of the person's web devices in step.
 
 Incoming calls: the softphone rings with the chosen ring tone on the chosen device; the call is
 looked up, announced to screen readers at once (`webcaller.incoming.announce`, assertive), and while

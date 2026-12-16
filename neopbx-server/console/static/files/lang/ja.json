@@ -1081,6 +1081,7 @@
     "transfer_target_missing": "番号か別の通話のどちらかを指定してください。",
     "transport_invalid": "トランスポートは udp、tcp、tls です。ws は web と app のデバイスのみです。",
     "trunk_fixed": "トランクはテンプレートを変えられません。番号は DID として変更します。",
+    "trunk_host_is_local": "サーバーまたは事業者のアドレスが、このサーバー自身か、どの事業者も発信しないアドレス（127.0.0.1 など）を指しています。事業者のアドレスを入力してください。",
     "trunk_in_use": "トランクにはまだ番号があるか、緊急通報用トランクです。先に移動してください。",
     "trunk_invalid": "トランクの設定が不完全か無効です。テンプレートの項目、ホスト、パスワードを確認してください。",
     "trunk_name_taken": "別のトランクがこの名前を使っています。",
@@ -2044,7 +2045,8 @@
       "none_missed": "不在着信はありません。",
       "none_outgoing": "発信はありません。",
       "open_dial_pad": "ダイヤルパッドを開く",
-      "recording": "録音"
+      "recording": "録音",
+      "unseen": "件の新しい不在着信"
     },
     "search": {
       "call_number": "{number} に発信",
@@ -5626,6 +5628,7 @@
     "raw_yes": "はい",
     "reason_engine_lost": "電話エンジンに接続していません",
     "reason_engine_off": "このサーバーでは電話エンジンがオフです",
+    "reason_host_is_local": "回線のホスト名が、このサーバー自身を指すようになっています",
     "reason_not_registered": "サインインに応答がありません",
     "reason_rejected": "プロバイダーがサインインを拒否しました",
     "reason_unreachable": "プロバイダーが応答しません",

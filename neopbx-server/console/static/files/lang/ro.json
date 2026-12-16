@@ -1081,6 +1081,7 @@
     "transfer_target_missing": "Indicați un număr sau un alt apel.",
     "transport_invalid": "Transportul este udp, tcp sau tls; ws doar pentru dispozitive web și app.",
     "trunk_fixed": "Trunchiul își păstrează șablonul. Numerele lui se modifică drept numere DID.",
+    "trunk_host_is_local": "Serverul sau o adresă a operatorului duce chiar la acest server sau la o adresă de unde nu sună niciun operator, de exemplu 127.0.0.1. Introdu adresa operatorului.",
     "trunk_in_use": "Trunchiul are încă numere atribuite sau este folosit pentru apeluri de urgență. Mută mai întâi numerele sau ruta de urgență.",
     "trunk_invalid": "Setările trunchiului sunt incomplete sau nevalide. Verifică câmpurile șablonului, gazda și parola.",
     "trunk_name_taken": "Există deja un trunchi cu acest nume.",
@@ -2044,7 +2045,8 @@
       "none_missed": "Niciun apel pierdut.",
       "none_outgoing": "Niciun apel efectuat.",
       "open_dial_pad": "Deschide tastatura",
-      "recording": "Înregistrare"
+      "recording": "Înregistrare",
+      "unseen": "apeluri pierdute noi"
     },
     "search": {
       "call_number": "Sună la {number}",
@@ -5626,6 +5628,7 @@
     "raw_yes": "Da",
     "reason_engine_lost": "Motorul telefonic nu e conectat",
     "reason_engine_off": "Motorul telefonic e oprit pe acest server",
+    "reason_host_is_local": "Numele de gazdă al liniei duce acum chiar la acest server",
     "reason_not_registered": "Niciun răspuns la autentificare",
     "reason_rejected": "Furnizorul a refuzat autentificarea",
     "reason_unreachable": "Furnizorul nu răspunde",

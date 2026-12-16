@@ -1081,6 +1081,7 @@
     "transfer_target_missing": "Indica un número u otra llamada.",
     "transport_invalid": "El transporte es udp, tcp o tls; ws solo para dispositivos web y app.",
     "trunk_fixed": "La troncal conserva su plantilla. Sus números se cambian como DID.",
+    "trunk_host_is_local": "El servidor o una dirección del operador lleva a este mismo servidor o a una dirección desde la que no llama ningún operador, como 127.0.0.1. Introduce la dirección del operador.",
     "trunk_in_use": "Esta troncal aún tiene números asignados o es la troncal de emergencia. Reasigna primero los números o la ruta de emergencia.",
     "trunk_invalid": "Los ajustes de la troncal están incompletos o no son válidos. Revisa los campos de la plantilla, el host y la contraseña.",
     "trunk_name_taken": "Ya hay una troncal con ese nombre.",
@@ -2044,7 +2045,8 @@
       "none_missed": "No hay llamadas perdidas.",
       "none_outgoing": "No hay llamadas salientes.",
       "open_dial_pad": "Abrir el teclado",
-      "recording": "Grabación"
+      "recording": "Grabación",
+      "unseen": "llamadas perdidas nuevas"
     },
     "search": {
       "call_number": "Llamar al {number}",
@@ -5626,6 +5628,7 @@
     "raw_yes": "Sí",
     "reason_engine_lost": "El motor telefónico no está conectado",
     "reason_engine_off": "El motor telefónico está apagado en este servidor",
+    "reason_host_is_local": "El nombre de host de la línea lleva ahora a este mismo servidor",
     "reason_not_registered": "Sin respuesta al registro",
     "reason_rejected": "El proveedor rechazó el registro",
     "reason_unreachable": "El proveedor no responde",

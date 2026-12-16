@@ -37,27 +37,18 @@ async function openCaller(page: Page, path: string): Promise<void> {
 	await expect(page.locator('.np-app')).toBeVisible();
 }
 
-type Keys = { keys: { kind: string }[] };
-
 /**
- * The owner's favourites. They are the BLF keys of the owner's first web
- * device, the one the caller's profile names (GET /api/webcaller/me).
- * devseed gives that device the favourites, but a spec that signs a
- * browser of the owner out removes the device it had, and the next web
- * device has none (#925). So the device the profile names gets devseed's
- * favourites when it has none: Reception (202), 201, 300 and 301.
+ * The owner's favourites (GET and PUT /api/me/favourites). devseed gives
+ * them, but a test that switches one may leave them changed, so the owner
+ * gets devseed's when they have none: Reception (202), 201, 300 and 301.
  */
 async function giveFavourites(baseURL: string): Promise<void> {
 	const owner = await keptSession(baseURL, authFile('owner'));
 	const get = async <T>(url: string): Promise<T> =>
 		((await (await owner.ctx.get(url)).json()) as { data: T }).data;
-	// This browser's device, so the owner has a web device for the profile to name
-	await write(owner, 'POST', '/api/webcaller/credentials', { client_id: CLIENT_ID, client_kind: 'web' });
-	const device = (await get<{ web_device_id: string | null }>('/api/webcaller/me')).web_device_id;
-	expect(device, "the owner's web device").toBeTruthy();
-	const own = await get<Keys>(`/api/devices/${device}/keys`);
-	if (own.keys.some((k) => k.kind === 'blf')) return;
-	const keys = [];
+	const own = await get<{ items: unknown[] }>('/api/me/favourites');
+	if (own.items.length) return;
+	const items = [];
 	for (const [number, label] of [
 		['202', 'Reception'],
 		['201', ''],
@@ -67,9 +58,9 @@ async function giveFavourites(baseURL: string): Promise<void> {
 		const ext = await get<{ items: { id: string; number: string }[] }>(`/api/extensions?q=${number}`);
 		const id = ext.items.find((e) => e.number === number)?.id;
 		expect(id, `extension ${number}`).toBeTruthy();
-		keys.push({ kind: 'blf', extension_id: id!, label });
+		items.push({ extension_id: id!, label });
 	}
-	await write(owner, 'PUT', `/api/devices/${device}/keys`, { keys });
+	await write(owner, 'PUT', '/api/me/favourites', { items });
 }
 
 test.beforeEach(async ({ baseURL }) => {
@@ -281,9 +272,9 @@ test.describe('on a phone', () => {
 		await expect(page.getByRole('heading', { level: 2, name: 'Ben Schulz' })).toBeVisible();
 		const fav = page.getByRole('switch', { name: 'Favourite' });
 		const before = await fav.getAttribute('aria-checked');
-		const saved = nextRequest(page, 'PUT', /^\/api\/devices\/\d+\/keys$/);
+		const saved = nextRequest(page, 'PUT', /^\/api\/me\/favourites$/);
 		await fav.click();
-		expect(bodyOf(await saved).keys).toBeDefined();
+		expect(bodyOf(await saved).items).toBeDefined();
 		await expect(fav).toHaveAttribute('aria-checked', before === 'true' ? 'false' : 'true');
 		await fav.click();
 		await expect(fav).toHaveAttribute('aria-checked', before ?? 'false');

@@ -508,7 +508,7 @@ describe('the parts of the several devices part', () => {
 });
 
 describe('team favourites and recent call details (#739)', () => {
-	test('TeamList hides favourites when the wide favourites column is showing, and keeps key order elsewhere', async () => {
+	test('TeamList hides favourites when the wide favourites column is showing, and keeps their order elsewhere', async () => {
 		caller.profile = {
 			extension: { id: '200', number: '200', name: 'Clara Fernhill', department_id: '1', enabled: true },
 			web_device_id: 'd1',
@@ -563,28 +563,10 @@ describe('team favourites and recent call details (#739)', () => {
 				changed_at: '2026-12-07T09:00:00.000Z'
 			}
 		];
-		// Lea (202) comes before Jonas (201) in key order, opposite to extension order.
-		caller.favKeys = [
-			{
-				position: 1,
-				kind: 'blf',
-				label: 'Lea',
-				extension_id: '202',
-				number: '202',
-				name: 'Lea Brandt',
-				value: '',
-				line: 1
-			},
-			{
-				position: 2,
-				kind: 'blf',
-				label: 'Jonas',
-				extension_id: '201',
-				number: '201',
-				name: 'Jonas Weber',
-				value: '',
-				line: 1
-			}
+		// Lea (202) comes before Jonas (201) in favourite order, opposite to extension order.
+		caller.favs = [
+			{ position: 1, label: 'Lea', extension_id: '202', number: '202', name: 'Lea Brandt' },
+			{ position: 2, label: 'Jonas', extension_id: '201', number: '201', name: 'Jonas Weber' }
 		];
 		ui.selected = null;
 		ui.micPrompt = false;
@@ -596,7 +578,7 @@ describe('team favourites and recent call details (#739)', () => {
 		expect(container.querySelectorAll('.np-row')).toHaveLength(1);
 		expect(screen.getByText('Lukas Meyer')).toBeVisible();
 
-		// Searching still finds favourites in key order
+		// Searching still finds favourites in their order
 		await fireEvent.input(screen.getByRole('searchbox', { name: 'Search the team' }), {
 			target: { value: '20' }
 		});
@@ -605,7 +587,7 @@ describe('team favourites and recent call details (#739)', () => {
 		expect(names).toEqual(['Lea Brandt', 'Jonas Weber']);
 		unmount();
 
-		// On a phone (no side favourites column), favourites appear first in key order
+		// On a phone (no side favourites column), favourites appear first in their order
 		viewport.layout = 'phone';
 		const phoneView = render(TeamList);
 		const phoneFavs = screen.getByRole('heading', { level: 3, name: 'Favourites' }).nextElementSibling!;

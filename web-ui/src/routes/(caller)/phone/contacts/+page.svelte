@@ -337,7 +337,7 @@
 									<Glyph name="call" size={20} />
 								</button>
 							{/if}
-							{#if caller.favouritesDeviceId}
+							{#if caller.favouritesReady}
 								<button
 									type="button"
 									class={['icon-btn', fav && 'fav']}

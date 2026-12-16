@@ -1081,6 +1081,7 @@
     "transfer_target_missing": "Hãy nhập một số hoặc một cuộc gọi khác.",
     "transport_invalid": "Giao thức truyền là udp, tcp hoặc tls; ws chỉ dành cho thiết bị web và ứng dụng.",
     "trunk_fixed": "Trunk giữ mẫu của nó, còn các số của nó được thay đổi như DID.",
+    "trunk_host_is_local": "Máy chủ hoặc một địa chỉ của nhà cung cấp trỏ về chính máy chủ này hoặc đến địa chỉ mà không nhà cung cấp nào gọi từ đó, như 127.0.0.1. Hãy nhập địa chỉ của nhà cung cấp.",
     "trunk_in_use": "Trunk vẫn còn số hoặc là trunk khẩn cấp. Hãy chuyển chúng trước.",
     "trunk_invalid": "Cài đặt trunk chưa đủ hoặc không hợp lệ. Hãy kiểm tra các trường của mẫu, máy chủ và mật khẩu.",
     "trunk_name_taken": "Một trunk khác đã có tên này.",
@@ -2044,7 +2045,8 @@
       "none_missed": "Không có cuộc gọi nhỡ.",
       "none_outgoing": "Không có cuộc gọi đi.",
       "open_dial_pad": "Mở bàn phím quay số",
-      "recording": "Bản ghi âm"
+      "recording": "Bản ghi âm",
+      "unseen": "cuộc gọi nhỡ mới"
     },
     "search": {
       "call_number": "Gọi {number}",
@@ -5626,6 +5628,7 @@
     "raw_yes": "Có",
     "reason_engine_lost": "Bộ máy điện thoại chưa kết nối",
     "reason_engine_off": "Bộ máy điện thoại đang tắt trên máy chủ này",
+    "reason_host_is_local": "Tên máy chủ của đường dây giờ trỏ về chính máy chủ này",
     "reason_not_registered": "Không có phản hồi cho đăng nhập",
     "reason_rejected": "Nhà cung cấp từ chối đăng nhập",
     "reason_unreachable": "Nhà cung cấp không phản hồi",

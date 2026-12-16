@@ -1081,6 +1081,7 @@
     "transfer_target_missing": "Gib entweder eine Nummer oder einen anderen Anruf an.",
     "transport_invalid": "Der Transport ist udp, tcp oder tls; ws nur für Web- und App-Geräte.",
     "trunk_fixed": "Ein Trunk behält seine Vorlage, und seine Rufnummern änderst du als DIDs.",
+    "trunk_host_is_local": "Der Server oder eine Anbieteradresse führt zu diesem Server selbst oder zu einer Adresse, von der kein Anbieter anruft, etwa 127.0.0.1. Gib die Adresse des Anbieters ein.",
     "trunk_in_use": "Der Trunk hat noch Rufnummern oder ist der Notruf-Trunk. Verschieb sie zuerst.",
     "trunk_invalid": "Die Einstellungen des Trunks sind unvollständig oder ungültig. Prüf die Felder der Vorlage, den Host und das Passwort.",
     "trunk_name_taken": "Ein anderer Trunk hat diesen Namen.",
@@ -2044,7 +2045,8 @@
       "none_missed": "Keine verpassten Anrufe.",
       "none_outgoing": "Keine ausgehenden Anrufe.",
       "open_dial_pad": "Wähltastatur öffnen",
-      "recording": "Aufnahme"
+      "recording": "Aufnahme",
+      "unseen": "neue verpasste Anrufe"
     },
     "search": {
       "call_number": "{number} anrufen",
@@ -5626,6 +5628,7 @@
     "raw_yes": "Ja",
     "reason_engine_lost": "Die Telefonanlage ist nicht verbunden",
     "reason_engine_off": "Die Telefonanlage ist auf diesem Server aus",
+    "reason_host_is_local": "Der Hostname der Leitung führt jetzt zu diesem Server selbst",
     "reason_not_registered": "Keine Antwort auf die Anmeldung",
     "reason_rejected": "Der Anbieter hat die Anmeldung abgelehnt",
     "reason_unreachable": "Der Anbieter antwortet nicht",

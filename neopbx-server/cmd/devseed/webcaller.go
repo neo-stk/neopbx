@@ -41,8 +41,9 @@ var personalBooks = map[string][]phonebook.Input{
 }
 
 // seedWebCaller fills the company books of Fernhill IT and Support, the
-// personal books of e2e_owner and e2e_user, and gives the owner's web
-// device favourites (its BLF keys), so the web caller's pages have data.
+// personal books of e2e_owner and e2e_user, and gives the owner favourites
+// (the account's, and the same as BLF keys on the web device), so the web
+// caller's pages have data.
 func seedWebCaller(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 	plan, err := numbering.Get("DE")
 	if err != nil {
@@ -78,7 +79,11 @@ func seedWebCaller(ctx context.Context, s *seeder, tx *store.Tx) (string, error)
 			n++
 		}
 	}
-	// The owner's favourites: the web device's BLF keys
+	// The owner's favourites: the account's, kept in step with the web device's BLF keys
+	var owner int64
+	if err := tx.QueryRow(ctx, `SELECT id FROM accounts WHERE username = 'e2e_owner'`).Scan(&owner); err != nil {
+		return "", fmt.Errorf("the owner's account: %w", err)
+	}
 	var web int64
 	if err := tx.QueryRow(ctx, `SELECT id FROM devices WHERE extension_id = ? AND kind = 'web' ORDER BY id LIMIT 1`, s.extensions["200"]).Scan(&web); err != nil {
 		return "", fmt.Errorf("the owner's web device: %w", err)
@@ -95,6 +100,13 @@ func seedWebCaller(ctx context.Context, s *seeder, tx *store.Tx) (string, error)
 		return "", err
 	}
 	if err := presence.SetKeys(ctx, tx, web, checked); err != nil {
+		return "", err
+	}
+	favs := make([]presence.Favourite, len(checked))
+	for i, k := range checked {
+		favs[i] = presence.Favourite{ExtensionID: *k.ExtensionID, Label: k.Label}
+	}
+	if err := presence.SetFavourites(ctx, tx, owner, favs); err != nil {
 		return "", err
 	}
 	if err := auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "devseed.webcaller_seeded", TargetType: "phonebook", TargetID: "devseed",

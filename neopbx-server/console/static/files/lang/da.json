@@ -1081,6 +1081,7 @@
     "transfer_target_missing": "Angiv enten et nummer eller et andet opkald.",
     "transport_invalid": "Transporten er udp, tcp eller tls; ws kun til web- og app-enheder.",
     "trunk_fixed": "En trunk beholder sin skabelon, og dens numre ændres som DID'er.",
+    "trunk_host_is_local": "Serveren eller en udbyderadresse fører til denne server selv eller til en adresse, ingen udbyder ringer fra, som 127.0.0.1. Indtast udbyderens adresse.",
     "trunk_in_use": "Trunken har stadig numre eller er nødtrunken. Flyt dem først.",
     "trunk_invalid": "Trunkens indstillinger er ufuldstændige eller ugyldige. Tjek skabelonens felter, værten og adgangskoden.",
     "trunk_name_taken": "En anden trunk har dette navn.",
@@ -2044,7 +2045,8 @@
       "none_missed": "Ingen ubesvarede opkald.",
       "none_outgoing": "Ingen udgående opkald.",
       "open_dial_pad": "Åbn taltastaturet",
-      "recording": "Optagelse"
+      "recording": "Optagelse",
+      "unseen": "nye ubesvarede opkald"
     },
     "search": {
       "call_number": "Ring til {number}",
@@ -5626,6 +5628,7 @@
     "raw_yes": "Ja",
     "reason_engine_lost": "Telefonmotoren er ikke forbundet",
     "reason_engine_off": "Telefonmotoren er slået fra på denne server",
+    "reason_host_is_local": "Linjens værtsnavn fører nu til denne server selv",
     "reason_not_registered": "Intet svar på tilmeldingen",
     "reason_rejected": "Udbyderen afviste tilmeldingen",
     "reason_unreachable": "Udbyderen svarer ikke",

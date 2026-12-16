@@ -301,6 +301,31 @@ func checkTrunk(t Trunk, password string) error {
 	return nil
 }
 
+// SetLookup sets the resolver CheckTrunkHosts asks.
+func (s *Store) SetLookup(lookup astconf.Lookup) { s.lookup = lookup }
+
+// CheckTrunkHosts resolves the trunk's host and match names and refuses a
+// name with a loopback, link-local or other address no provider calls
+// from (#112). The routes call it before their transaction, so a slow
+// resolver does not hold the database. The server checks the names again
+// before it writes Asterisk's configuration, since DNS changes.
+func (s *Store) CheckTrunkHosts(ctx context.Context, t Trunk) error {
+	if s.lookup == nil {
+		return nil
+	}
+	// The password does not change the hosts; checkTrunk checks the rest.
+	at, _, err := TrunkConfig(t, "host-check", nil)
+	if err != nil {
+		return nil
+	}
+	cfg := astconf.Defaults()
+	cfg.Trunks = []astconf.Trunk{at}
+	if err := astconf.CheckTrunkNames(ctx, cfg, s.lookup); err != nil {
+		return ErrTrunkHostIsLocal
+	}
+	return nil
+}
+
 func (s *Store) writeTrunk(ctx context.Context, tx *store.Tx, t Trunk, sealed string, insert bool) (int64, error) {
 	inputs, err := json.Marshal(t.Inputs)
 	if err != nil {

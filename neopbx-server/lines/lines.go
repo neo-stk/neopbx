@@ -45,6 +45,9 @@ const (
 	ReasonRejected      = "rejected"
 	ReasonNotRegistered = "not_registered"
 	ReasonUnreachable   = "unreachable"
+	// ReasonHostIsLocal: the line's host name now leads to the server
+	// itself, so the last apply left the line out of Asterisk (#112).
+	ReasonHostIsLocal = "host_is_local"
 	// No engine
 	ReasonEngineOff  = "engine_off"
 	ReasonEngineLost = "engine_lost"
@@ -169,7 +172,13 @@ func (r Reader) All(trunks []calling.Trunk) []State {
 func (r Reader) of(t calling.Trunk, eng Engine) State {
 	id := strconv.FormatInt(t.ID, 10)
 	lt, known := r.Live.TrunkOf(id)
-	return Decide(id, t.Enabled, eng, lt, known)
+	s := Decide(id, t.Enabled, eng, lt, known)
+	if r.PBX != nil && s.State != StateOff && s.State != StateNoEngine {
+		if _, out := r.PBX.LeftOut()[id]; out {
+			s.State, s.Reason, s.Since, s.SinceAtLeast = StateDown, ReasonHostIsLocal, nil, false
+		}
+	}
+	return s
 }
 
 // RefusesIncoming says whether the numbers of a line refuse their calls

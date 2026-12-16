@@ -72842,10 +72842,11 @@
               "rejected",
               "not_registered",
               "unreachable",
+              "host_is_local",
               "engine_off",
               "engine_lost"
             ],
-            "description": "Why: registered or reached for up; rejected (the provider refused the sign-in), not_registered (no answer to it) or unreachable for down; engine_off or engine_lost for no_engine."
+            "description": "Why: registered or reached for up; rejected (the provider refused the sign-in), not_registered (no answer to it), unreachable, or host_is_local (the line's host name now leads to this server itself, so the line is left out until it no longer does) for down; engine_off or engine_lost for no_engine."
           },
           "since": {
             "type": [

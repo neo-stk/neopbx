@@ -66,6 +66,7 @@ var (
 	ErrTrunkNotFound        = notFound("trunk_not_found")
 	ErrTrunkNameTaken       = conflict("trunk_name_taken")
 	ErrTrunkInvalid         = invalid("trunk_invalid")
+	ErrTrunkHostIsLocal     = invalid("trunk_host_is_local")
 	ErrTemplateNotFound     = notFound("template_not_found")
 	ErrTrunkInUse           = conflict("trunk_in_use")
 	// ErrEmergencyLineHidesCallerID: a line that sets the user in From
@@ -132,6 +133,7 @@ var Refusals = []error{
 	ErrTrunkNotFound,
 	ErrTrunkNameTaken,
 	ErrTrunkInvalid,
+	ErrTrunkHostIsLocal,
 	ErrTemplateNotFound,
 	ErrTrunkInUse,
 	ErrDIDNotFound,

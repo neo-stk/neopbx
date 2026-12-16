@@ -14,6 +14,7 @@ Admin home read it from there, so they say the same thing. The pages are describ
 | `down` | `rejected` | Down: the provider refused the sign-in | Asterisk's registration says Rejected and the provider answers Asterisk's checks (user name or password) |
 | `down` | `unreachable` | Down: the provider does not answer | the provider is not reached, with or without a sign-in; Asterisk also says Rejected when it gave up on a provider that never answered or whose name does not resolve |
 | `down` | `not_registered` | Down: no answer to the sign-in | the registration lapsed and nothing says the provider is unreachable |
+| `down` | `host_is_local` | Down: the line's host name now leads to this server itself | the line's host or a provider address is a name that resolved to a loopback, link-local or other refused address, or to Asterisk's HTTP server, at the last apply; the line is left out of Asterisk (not registered, not dialled) and comes back at the first apply that finds the name right again |
 | `off` | | Off | the line is turned off; it carries no calls |
 | `waiting` | | Waiting for the phone engine | Asterisk has said nothing about the line yet |
 | `testing` | | Testing | a connection test of the line runs; the line still carries calls |

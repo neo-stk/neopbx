@@ -1081,6 +1081,7 @@
     "transfer_target_missing": "請提供號碼或另一通通話。",
     "transport_invalid": "傳輸方式為 udp、tcp 或 tls；ws 僅用於網頁和應用程式裝置。",
     "trunk_fixed": "中繼保留其範本，其號碼以 DID 修改。",
+    "trunk_host_is_local": "伺服器或業者位址指向本伺服器本身，或指向沒有業者會從中撥打的位址，例如 127.0.0.1。請輸入業者的位址。",
     "trunk_in_use": "這條中繼仍有號碼，或是緊急中繼。請先移走它們。",
     "trunk_invalid": "中繼設定不完整或無效。請檢查範本欄位、主機和密碼。",
     "trunk_name_taken": "另一條中繼已使用此名稱。",
@@ -2044,7 +2045,8 @@
       "none_missed": "沒有未接來電。",
       "none_outgoing": "沒有撥出電話。",
       "open_dial_pad": "開啟撥號鍵盤",
-      "recording": "錄音"
+      "recording": "錄音",
+      "unseen": "通新的未接來電"
     },
     "search": {
       "call_number": "撥打 {number}",
@@ -5626,6 +5628,7 @@
     "raw_yes": "是",
     "reason_engine_lost": "電話引擎未連線",
     "reason_engine_off": "此伺服器上的電話引擎已關閉",
+    "reason_host_is_local": "線路的主機名稱現在指向本伺服器本身",
     "reason_not_registered": "註冊沒有回應",
     "reason_rejected": "服務商拒絕了註冊",
     "reason_unreachable": "服務商沒有回應",
