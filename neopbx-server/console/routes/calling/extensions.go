@@ -350,6 +350,20 @@ func (h *handlers) updateExtension(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 		}
+		// The previous person's own devices left with them, and the
+		// devices an administrator set up got new SIP passwords
+		for _, d := range moved.Removed {
+			if err := audit(r, tx, auditlog.Entry{Action: "device.deleted", TargetType: "device", TargetID: idText(d.ID),
+				DepartmentID: x.DepartmentID, Details: map[string]any{"name": d.Name, "reason": "extension_reassigned", "extension_id": x.ID}}); err != nil {
+				return err
+			}
+		}
+		for _, id := range moved.Renewed {
+			if err := audit(r, tx, auditlog.Entry{Action: "device.password_regenerated", TargetType: "device", TargetID: idText(id),
+				DepartmentID: x.DepartmentID, Details: map[string]any{"reason": "extension_reassigned", "extension_id": x.ID}}); err != nil {
+				return err
+			}
+		}
 		return audit(r, tx, auditlog.Entry{Action: "extension.updated", TargetType: "extension", TargetID: idText(x.ID),
 			DepartmentID: x.DepartmentID, Details: map[string]any{"number": x.Number}})
 	}) {

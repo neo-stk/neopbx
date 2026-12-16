@@ -48,6 +48,15 @@ The sheet asks for:
 A refusal of the server lands on its field: a taken number on Number, an account that already has
 an extension on Person.
 
+When Person changes to another account or is cleared, the extension's previous person keeps
+nothing of it on their devices: their web callers, the apps they set up themselves and the devices
+of their app sign-ins are removed, and their registrations end with the next apply (audit
+`device.deleted`, reason `extension_reassigned`). Phone apps and SIP devices an administrator set
+up stay with the extension with a new SIP password (`device.password_regenerated`, same reason),
+since the previous person's phone may hold the old one. Desk phones and adapters stay as they are.
+The voicemail box is the person's, not the extension's: the previous person keeps theirs and the
+new one gets their own.
+
 A person's page ([people.md](people.md)) shows the person's extension and changes its number,
 department and outbound caller ID; More extension settings opens this sheet, and Add extension
 opens it with the account filled in.
