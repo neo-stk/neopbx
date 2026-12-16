@@ -642,7 +642,9 @@ A call from a trunk:
    account's name). The caller's number is read in the trunk's format and kept in E.164; the
    devices show it in the national form, which they can dial back. A caller number with a byte
    that is not ASCII arrives cut at that byte (asterisk-config.md), so it shows as the number in
-   front of it.
+   front of it. A caller number the engine cannot read at all (`x+49...`, `+49302312_5150`) shows as
+   anonymous on the phones, in the call log (`caller_id_received` too) and in webhooks, the same
+   over a bridge: a block cannot see such a number, so nobody is shown it.
 3. A trunk at its call limit refuses the call as busy.
 4. A blocked caller (inbound or both, of the server or the DID's department) is refused. The
    caller's number is checked as read and as the number at the start of what the trunk sent, so a
