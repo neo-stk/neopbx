@@ -419,7 +419,8 @@ class EmergencyNumbers {
     final end = s.indexOf(_numberEnds);
     if (end >= 0) s = s.substring(0, end);
     final out = StringBuffer();
-    for (final ch in s.split('')) {
+    for (final raw in s.split('')) {
+      final ch = _asciiSymbols[raw] ?? raw;
       if (ch == '+') {
         final sofar = out.toString();
         if (sofar.isEmpty || _plusAfter.any(sofar.endsWith)) out.write(ch);
@@ -446,6 +447,10 @@ class EmergencyNumbers {
   /// What a plus may follow in a dialled number: the codes that hide or
   /// show the caller's number ("#31#+49112", "3651+3317").
   static const _plusAfter = ['#31#', '*31#', '*67', '*82', '3651'];
+
+  /// Full-width and heavy forms of the dial pad's symbols, which text and
+  /// keyboards carry, read as the symbols themselves, as the app did before.
+  static const _asciiSymbols = {'\uff03': '#', '\uff0a': '*', '\uff0b': '+', '\u2795': '+'};
 
   static final RegExp _trailingPlus = RegExp(r'\++$');
 
