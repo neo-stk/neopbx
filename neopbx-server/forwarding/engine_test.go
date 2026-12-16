@@ -414,6 +414,37 @@ func TestForwardChainsEndAfterTheLimit(t *testing.T) {
 	h.assertClean()
 }
 
+// An exception's caller pattern written in national or international form
+// takes the same callers as its E.164 form (#1944).
+func TestAnExceptionReadsTheCallerPatternInAnyForm(t *testing.T) {
+	for _, pattern := range []string{"040*", "004940*"} {
+		t.Run(pattern, func(t *testing.T) {
+			h := newHarness(t)
+			h.state("alice", func(st *forwarding.State) {
+				st.Location = time.UTC
+				st.Exceptions = []forwarding.Exception{
+					{ID: 1, CallerPattern: pattern, Destination: forwarding.Target{Kind: "extension", ID: "bob"}},
+				}
+			})
+			h.carrier.CallIn("03023125001", asterisk.Party{Number: "04066969777"}, nil)
+			h.settle()
+			if h.a1.Ringing() || !h.b1.Ringing() {
+				t.Fatalf("the Hamburg caller with the exception %s: a1 %v b1 %v", pattern, h.a1.Ringing(), h.b1.Ringing())
+			}
+			h.carrier.HangUp()
+			h.settle()
+			h.carrier.CallIn("03023125001", asterisk.Party{Number: "03023125999"}, nil)
+			h.settle()
+			if !h.a1.Ringing() || h.b1.Ringing() {
+				t.Fatalf("a Berlin caller took the exception %s", pattern)
+			}
+			h.carrier.HangUp()
+			h.settle()
+			h.assertClean()
+		})
+	}
+}
+
 func TestExceptionsByCallerAndHours(t *testing.T) {
 	h := newHarness(t)
 	h.state("alice", func(st *forwarding.State) {

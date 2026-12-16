@@ -380,7 +380,7 @@ and treats a known zero as empty. No timer turns a waiting printout into a new o
 app. Without a count or a marker, Electron treats printouts in the first 45 seconds after startup
 and in the 20 seconds after each of them as waiting ones.
 
-Printing while the app is closed opens it, in both apps; that print opens the fax window once the app is signed in and not locked, and prints that waited from before are offered. The printer
+Printing while the app is closed opens it, in both apps; that print opens the fax sender once the app is signed in and not locked (the native app's New fax in its main window), and prints that waited from before are offered. The printer
 program runs from the account's sign-in for that, as the account and never elevated, and takes
 no printout while no app follows its channel, so the job waits in the computer's print queue,
 and it opens the app through its link `neopbx-fax://printouts` with the system's

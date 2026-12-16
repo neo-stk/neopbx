@@ -894,6 +894,18 @@ func DropSeparators(s string) string {
 	return string(b)
 }
 
+// WithoutSeparators takes every separator out of a dialled number: the
+// dashes and spaces text carries (TypographicSeparators), each as the
+// whole character, then the bytes of EmergencySeparators. A number that
+// is an extension once they are gone ("(202", " 202") is that extension,
+// as the apps read it (#1971).
+func WithoutSeparators(s string) string {
+	for _, t := range TypographicSeparators {
+		s = strings.ReplaceAll(s, t, "")
+	}
+	return DropSeparators(s)
+}
+
 // PatternE164 writes the number part of a pattern in E.164, so a pattern
 // written in national or international form matches the E.164 numbers
 // calls carry: "030 23125100" and "0049 30 23125100" give "+493023125100",
@@ -935,11 +947,11 @@ func (p *Plan) PatternE164(pattern string) string {
 	return e + "*"
 }
 
-// MatchBlock reports whether an E.164 number matches a block pattern in the
-// form it was written or in E.164 (PatternE164), so a block written in
-// national or international form holds for calls and texts alike (#1944).
-// A nil plan matches as written only.
-func (p *Plan) MatchBlock(pattern, number string) bool {
+// MatchAnyForm reports whether an E.164 number matches a pattern in the
+// form it was written or in E.164 (PatternE164), so a pattern written in
+// national or international form means the same in a block, for calls and
+// texts, and in an inbound rule (#1944). A nil plan matches as written only.
+func (p *Plan) MatchAnyForm(pattern, number string) bool {
 	return Match(pattern, number) || p != nil && Match(p.PatternE164(pattern), number)
 }
 

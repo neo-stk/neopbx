@@ -640,3 +640,34 @@ func TestTheHostsOwnAddressesAreCutOutOfBothWalls(t *testing.T) {
 		}
 	}
 }
+
+// While a reload of Asterisk's list is held for the firewall, the server
+// asks for the table every two seconds: a reload of the host's firewall
+// rules that removes it is seen at once, the listeners hear it (so the held
+// reload goes out) and the table goes in again (decision P154d).
+func TestATableRemovedWhileAReloadIsHeldIsSeenWithinSeconds(t *testing.T) {
+	s := New(Options{})
+	lastSIP.Store(&sipModel{ports: []SIPPort{{Proto: "udp", Port: 5060}}})
+	t.Cleanup(func() { lastSIP.Store(nil) })
+	s.matcher.Store(NewMatcher([]Rule{rule(t, ActionBlock, "192.0.2.9")}))
+	fw := &recordingFirewall{}
+	var held atomic.Bool
+	b := &SIPBlocker{S: s, Firewall: fw, Held: held.Load}
+	var fired atomic.Int32
+	s.OnChange(func() { fired.Add(1) })
+	runBlocker(t, b)
+	waitFor(t, 5*time.Second, "the first apply", func() bool { return b.Covers(netip.MustParsePrefix("192.0.2.9/32")) })
+	applies := func() int { fw.mu.Lock(); defer fw.mu.Unlock(); return fw.applies }
+
+	// The loop settles: its first passes are over before the table goes
+	time.Sleep(500 * time.Millisecond)
+	held.Store(true)
+	before, heard := applies(), fired.Load()
+	fw.mu.Lock()
+	fw.gone = true
+	fw.mu.Unlock()
+	waitFor(t, 4*time.Second, "the removed table to be seen and put in again", func() bool { return applies() > before })
+	if fired.Load() == heard {
+		t.Error("nobody heard that the table was gone")
+	}
+}

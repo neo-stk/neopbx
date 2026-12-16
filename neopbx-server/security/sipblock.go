@@ -37,6 +37,12 @@ const seenFor = 24 * time.Hour
 // for the addresses phones register from.
 const syncEvery = 30 * time.Second
 
+// heldLook is how often the server asks for the table while a reload of
+// Asterisk's list is held for it (SIPBlocker.Held): a reload of the host's
+// firewall rules that removes the table then leaves a held block out of
+// both walls for no longer than this (decision P154d).
+const heldLook = 2 * time.Second
+
 // sipModel is what the last configuration says about SIP: the ports the
 // set covers, the trunks' hosts and the server's own addresses (Part.Fill).
 type sipModel struct {
@@ -81,6 +87,9 @@ type SIPBlocker struct {
 	// Resolve looks a trunk's host name up; nil uses the system resolver.
 	Resolve func(ctx context.Context, host string) ([]netip.Addr, error)
 	Now     func() time.Time
+	// Held reports whether a reload of Asterisk's list waits for the
+	// firewall (pbx.Service.ACLHeld); nil for never.
+	Held func() bool
 
 	mu   sync.Mutex
 	seen map[netip.Addr]time.Time
@@ -357,6 +366,8 @@ func (b *SIPBlocker) Run(ctx context.Context) {
 	})
 	t := time.NewTicker(syncEvery)
 	defer t.Stop()
+	fast := time.NewTicker(heldLook)
+	defer fast.Stop()
 	var gone <-chan struct{}
 	var retry <-chan time.Time
 	wait := lookAgain
@@ -389,18 +400,39 @@ func (b *SIPBlocker) Run(ctx context.Context) {
 			// Asterisk's list permits them: write it again
 			b.S.fire()
 		}
+		if !b.wait(ctx, t.C, fast.C, &retry, &gone) {
+			return
+		}
+	}
+}
+
+// wait waits for the next reason to look at the set: a change, the regular
+// look, the retry, the helper gone, or, only while a reload of Asterisk's
+// list is held for the table, the short look (heldLook). It reports false
+// when ctx ended.
+func (b *SIPBlocker) wait(ctx context.Context, tick, fast <-chan time.Time, retry *<-chan time.Time, gone *<-chan struct{}) bool {
+	for {
 		select {
 		case <-ctx.Done():
-			return
+			return false
 		case <-b.wake:
-		case <-t.C:
-		case <-retry:
-			retry = nil
-		case <-gone:
-			gone = nil
+			return true
+		case <-tick:
+			return true
+		case <-fast:
+			// A look whether the table is still there (Sync's cheap path)
+			if *gone != nil && b.Held != nil && b.Held() {
+				return true
+			}
+		case <-*retry:
+			*retry = nil
+			return true
+		case <-*gone:
+			*gone = nil
 			if ctx.Err() == nil {
 				b.fail(errHelperGone)
 			}
+			return true
 		}
 	}
 }

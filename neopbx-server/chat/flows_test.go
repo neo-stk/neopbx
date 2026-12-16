@@ -38,7 +38,7 @@ func flowConversations(t *testing.T, w *smsWorld, address string) []string {
 // conversation so it waits for nobody, and an answer opens a new one.
 // Into an open conversation it goes as a line of it.
 func TestACallFlowTextsFromTheNumberCalled(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newSMSWorld(t, db)
 		bv := w.viewer(w.ben)
 		text := FlowText{DepartmentID: w.main, Flow: "Orders", DID: ourNumber, To: "030 23125840", Body: "Your order has shipped"}
@@ -73,7 +73,7 @@ func TestACallFlowTextsFromTheNumberCalled(t *testing.T) {
 // department has none. Opt-outs, emergency numbers, a channel that is off
 // and an empty text are refused.
 func TestACallFlowsTextIsRefusedWhereAPersonsWouldBe(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newSMSWorld(t, db)
 		// With an area code, 112 would otherwise be a Berlin number.
 		w.tx(func(tx *store.Tx) error {
@@ -107,7 +107,7 @@ func TestACallFlowsTextIsRefusedWhereAPersonsWouldBe(t *testing.T) {
 }
 
 func TestFlowSMSChecksBothDepartmentsAgainOnDelivery(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		world := newSMSWorld(t, db)
 		ctx, now := world.ctx, store.TimeValue(world.clock.now())
 		if _, err := db.Exec(ctx, `UPDATE ring_groups SET department_id = ? WHERE id = ?`, world.support, world.ringGroup); err != nil {
@@ -146,7 +146,7 @@ func TestFlowSMSChecksBothDepartmentsAgainOnDelivery(t *testing.T) {
 func TestFlowSMSRechecksTheFlowOnRetry(t *testing.T) {
 	for _, operation := range []string{"move", "delete"} {
 		t.Run(operation, func(t *testing.T) {
-			storetest.Each(t, func(t *testing.T, db *store.DB) {
+			storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 				world := newSMSWorld(t, db)
 				ctx, now := world.ctx, store.TimeValue(world.clock.now())
 				flowID := must(db.Insert(ctx, `INSERT INTO call_flows (number, department_id, name, draft, draft_updated_at, created_at, updated_at)
@@ -193,7 +193,7 @@ func TestFlowSMSRechecksTheFlowOnRetry(t *testing.T) {
 }
 
 func TestFlowSMSChecksCountryLimitsWithoutAnExtension(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		world := newSMSWorld(t, db)
 		ctx := world.ctx
 		if err := db.SetConfig(ctx, calling.KeyCountry, "AT"); err != nil {
@@ -223,7 +223,7 @@ func TestFlowSMSChecksCountryLimitsWithoutAnExtension(t *testing.T) {
 // opened it yet, with the flow's name as author; the members are told
 // and nobody else reads it.
 func TestACallFlowPostsInTheTeamChat(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		ada, mira := w.account("ada", w.main, "user"), w.account("mira", w.support, "user")
 		if err := w.s.PostFromFlow(w.ctx, w.main, "Orders", "Ben Schulz asked about order 48213"); err != nil {

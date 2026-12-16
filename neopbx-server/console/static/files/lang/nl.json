@@ -4103,6 +4103,8 @@
     "who_gets_in": "Wie erin komt"
   },
   "errors": {
+    "connection_message": "Een deel van deze pagina kwam niet aan, bijvoorbeeld omdat het netwerk wisselde. De server is in orde: probeer het opnieuw.",
+    "connection_title": "De verbinding viel weg terwijl de pagina laadde",
     "error_details": "Foutdetails",
     "forbidden_message": "Uw rol omvat deze pagina niet. Hebt u hem nodig voor uw werk, vraag dan een beheerder om uw rol toegang te geven.",
     "forbidden_title": "U hebt geen toegang tot deze pagina",
@@ -9115,7 +9117,7 @@
     "sip_bad_requests": "Geweigerde verzoeken",
     "sip_block_acl_failed": "Asterisk weigert SIP-pakketten van geblokkeerde adressen: de firewall weigerde de tabel van de server.",
     "sip_block_acl_helper_gone": "Asterisk weigert SIP-pakketten van geblokkeerde adressen: de firewallhelper is gestopt. Zijn tabel blijft weggooien wat geblokkeerd was; een deblokkering bereikt de firewall wanneer de helper weer draait.",
-    "sip_block_acl_no_helper": "Asterisk weigert SIP-pakketten van geblokkeerde adressen: geen firewallhelper antwoordt. --sip-firewall van het installatieprogramma zet hem aan. De server neemt hem in gebruik zodra hij antwoordt.",
+    "sip_block_acl_no_helper": "Asterisk weigert SIP-pakketten van geblokkeerde adressen: geen firewallhelper antwoordt. --sip-firewall van het installatieprogramma zet hem aan. De server neemt hem in gebruik zodra hij antwoordt. Draaide er eerder een helper, dan blijft zijn tabel weggooien wat geblokkeerd was tot hij weer antwoordt, en een deblokkering wacht op hem.",
     "sip_block_acl_no_nft": "Asterisk weigert SIP-pakketten van geblokkeerde adressen. Installeer nftables zodat de firewall ze weggooit.",
     "sip_block_acl_no_permission": "Asterisk weigert SIP-pakketten van geblokkeerde adressen: de firewallhelper mag de firewall niet wijzigen. Voer het installatieprogramma opnieuw uit met --sip-firewall.",
     "sip_block_acl_off": "Asterisk weigert SIP-pakketten van geblokkeerde adressen; het logboek telt ze in plaats van elk apart te tonen.",

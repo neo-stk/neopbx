@@ -88,8 +88,12 @@ func (r *ringer) Enter(c *engine.Call) {
 		number = rec.From.Extension
 	}
 	local := r.st.local(now)
+	var plan *numbering.Plan
+	if routing, err := c.Routing(); err == nil && routing != nil {
+		plan = routing.Plan
+	}
 	for _, x := range r.st.Exceptions {
-		if x.matches(number, rec.DID, local) {
+		if x.matches(plan, number, rec.DID, local) {
 			r.forward(c, x.Destination, "exception", "", engine.OutcomeNoRoute)
 			return
 		}
@@ -450,9 +454,10 @@ func (r *ringer) forward(c *engine.Call, t Target, reason, closing string, outco
 
 // matches reports whether an exception takes a call from a caller (an
 // E.164 number, an extension number or "" for anonymous) to a DID at a
-// time in the extension's zone.
-func (x Exception) matches(caller, did string, local time.Time) bool {
-	if x.CallerPattern != "" && !numbering.Match(x.CallerPattern, caller) {
+// time in the extension's zone. The caller pattern reads in any form, as a
+// block's does (plan.MatchAnyForm).
+func (x Exception) matches(plan *numbering.Plan, caller, did string, local time.Time) bool {
+	if x.CallerPattern != "" && !plan.MatchAnyForm(x.CallerPattern, caller) {
 		return false
 	}
 	if x.DID != "" && x.DID != did {

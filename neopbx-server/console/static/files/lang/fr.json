@@ -4103,6 +4103,8 @@
     "who_gets_in": "Qui entre"
   },
   "errors": {
+    "connection_message": "Une partie de cette page n'est pas arrivée, par exemple parce que le réseau a changé. Le serveur va bien : réessayez.",
+    "connection_title": "La connexion a été coupée pendant le chargement de la page",
     "error_details": "Détails de l'erreur",
     "forbidden_message": "Votre rôle n'inclut pas cette page. Si vous en avez besoin pour votre travail, demandez à un administrateur de donner l'accès à votre rôle.",
     "forbidden_title": "Vous n'avez pas accès à cette page",
@@ -9115,7 +9117,7 @@
     "sip_bad_requests": "Requêtes refusées",
     "sip_block_acl_failed": "Asterisk refuse les paquets SIP des adresses bloquées : le pare-feu a refusé la table du serveur.",
     "sip_block_acl_helper_gone": "Asterisk refuse les paquets SIP des adresses bloquées : l'assistant du pare-feu s'est arrêté. Sa table continue d'écarter ce qui était bloqué ; un déblocage atteint le pare-feu quand l'assistant tourne à nouveau.",
-    "sip_block_acl_no_helper": "Asterisk refuse les paquets SIP des adresses bloquées : aucun assistant du pare-feu ne répond. L'option --sip-firewall de l'installateur l'active. Le serveur l'utilise dès qu'il répond.",
+    "sip_block_acl_no_helper": "Asterisk refuse les paquets SIP des adresses bloquées : aucun assistant du pare-feu ne répond. L'option --sip-firewall de l'installateur l'active. Le serveur l'utilise dès qu'il répond. Si un assistant tournait auparavant, sa table continue d'écarter ce qui était bloqué jusqu'à ce qu'il réponde à nouveau, et un déblocage l'attend.",
     "sip_block_acl_no_nft": "Asterisk refuse les paquets SIP des adresses bloquées. Installe nftables pour que le pare-feu les rejette.",
     "sip_block_acl_no_permission": "Asterisk refuse les paquets SIP des adresses bloquées : l'assistant du pare-feu n'a pas le droit de le modifier. Relance l'installateur avec --sip-firewall.",
     "sip_block_acl_off": "Asterisk refuse les paquets SIP des adresses bloquées ; le journal les compte au lieu de lister chacun.",

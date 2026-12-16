@@ -16,9 +16,6 @@ import (
 func TestALinesLastCallsAreReadAlongTheIndex(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
-		if _, err := db.Migrate(ctx); err != nil {
-			t.Fatal(err)
-		}
 		q := strings.Replace(lastCallsQuery, "?", "'7'", 1)
 		q = strings.Replace(q, "?", "20", 1)
 		var plan []string

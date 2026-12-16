@@ -13,6 +13,7 @@
 	import { tick, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { beforeNavigate, goto } from '$app/navigation';
+	import { keepPage } from '#lib/state/keep-page.ts';
 	import { tf } from '#lib/i18n/i18n.svelte.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
 	import { setPageTitle } from '#lib/shell/page.svelte.ts';
@@ -101,6 +102,11 @@
 	/* ── Unsaved changes ── */
 
 	$effect(() => warnOnLeave(anyDirty));
+
+	// Unsaved changes: the page never loads again by itself
+	$effect(() => {
+		if (anyDirty()) return keepPage();
+	});
 
 	let leaving = false;
 	/** Where the page goes once it may be left; set while that is being decided */

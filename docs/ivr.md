@@ -20,7 +20,7 @@ The code:
 | `language` | The language for callers no rule and no key gave one; empty takes the department's |
 | `greetings` | One per language (`""` for every other language): `prompt`, and `has_recording` once a recording was uploaded |
 | `options` | One per key `1`-`9`, `0`, `*`, `#`: `action`, `destination`, `language`, `prompt` |
-| `language_rules` | `caller_pattern` and `language`: callers whose number matches hear that language |
+| `language_rules` | `caller_pattern` and `language`: callers whose number matches hear that language; the pattern reads in any form a block takes (`0043*` and `+43*` are the same) |
 | `direct_dial` | Callers may dial an extension during the menu |
 | `timeout_seconds`, `repeats`, `max_invalid` | How long the menu waits for a key (1 to 60), how often it plays again without one (0 to 5), how many wrong keys it takes (1 to 10) |
 | `timeout_destination`, `invalid_destination` | Where the call goes after the last repeat or the last wrong key; null says goodbye and hangs up |

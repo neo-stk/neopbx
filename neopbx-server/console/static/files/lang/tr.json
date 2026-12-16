@@ -4103,6 +4103,8 @@
     "who_gets_in": "Kim girebilir"
   },
   "errors": {
+    "connection_message": "Bu sayfanın bir kısmı ulaşmadı, örneğin ağ değiştiği için. Sunucu sorunsuz: yeniden deneyin.",
+    "connection_title": "Sayfa yüklenirken bağlantı koptu",
     "error_details": "Hata ayrıntıları",
     "forbidden_message": "Rolünüz bu sayfayı kapsamıyor. İşiniz için gerekiyorsa bir yöneticiden rolünüze erişim vermesini isteyin.",
     "forbidden_title": "Bu sayfaya erişiminiz yok",
@@ -9115,7 +9117,7 @@
     "sip_bad_requests": "Reddedilen istekler",
     "sip_block_acl_failed": "Asterisk engellenen adreslerden gelen SIP paketlerini reddeder: güvenlik duvarı sunucunun tablosunu reddetti.",
     "sip_block_acl_helper_gone": "Asterisk engellenen adreslerden gelen SIP paketlerini reddeder: güvenlik duvarı yardımcısı durdu. Tablosu engellenenleri atmayı sürdürür; bir engel kaldırma, yardımcı yeniden çalıştığında güvenlik duvarına ulaşır.",
-    "sip_block_acl_no_helper": "Asterisk engellenen adreslerden gelen SIP paketlerini reddeder: hiçbir güvenlik duvarı yardımcısı yanıt vermiyor. Yükleyicinin --sip-firewall seçeneği onu açar. Sunucu, yanıt verir vermez onu kullanır.",
+    "sip_block_acl_no_helper": "Asterisk engellenen adreslerden gelen SIP paketlerini reddeder: hiçbir güvenlik duvarı yardımcısı yanıt vermiyor. Yükleyicinin --sip-firewall seçeneği onu açar. Sunucu, yanıt verir vermez onu kullanır. Daha önce bir yardımcı çalıştıysa, yeniden yanıt verene kadar tablosu engellenenleri atmayı sürdürür ve bir engel kaldırma onu bekler.",
     "sip_block_acl_no_nft": "Asterisk engellenen adreslerden gelen SIP paketlerini reddeder. Güvenlik duvarının atması için nftables'ı kur.",
     "sip_block_acl_no_permission": "Asterisk engellenen adreslerden gelen SIP paketlerini reddeder: güvenlik duvarı yardımcısının güvenlik duvarını değiştirme izni yok. Yükleyiciyi --sip-firewall ile yeniden çalıştır.",
     "sip_block_acl_off": "Asterisk engellenen adreslerden gelen SIP paketlerini reddeder; günlük her birini yazmak yerine onları sayar.",

@@ -40,10 +40,7 @@ func TestBridgePairsTwoServersThroughTheAPI(t *testing.T) {
 			t.Fatalf("own code: %d %s", r.status, r.raw)
 		}
 
-		other := storetest.SQLite(t)
-		if _, err := other.Migrate(context.Background()); err != nil {
-			t.Fatal(err)
-		}
+		other := storetest.Migrated(t)
 		b := newServer(t, other, nil)
 		ownerB := b.setup()
 		if r := ownerB.do("POST", "/api/bridges/pair", map[string]any{"code": "npbx1-nonsense", "prefix": "9"}); r.status != 400 || r.code() != "bridge_code_invalid" {

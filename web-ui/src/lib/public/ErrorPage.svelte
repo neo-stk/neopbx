@@ -22,9 +22,11 @@
 		title?: string;
 		message?: string;
 		details?: string;
+		/** A page's own code did not arrive: the connection dropped, not the server */
+		connection?: boolean;
 	}
 
-	let { status, title, message, details }: Props = $props();
+	let { status, title, message, details, connection = false }: Props = $props();
 
 	let phase = $state<'starting' | 'console' | 'standalone'>(session.ready ? 'console' : 'starting');
 	let appName = $state('');
@@ -57,11 +59,13 @@
 	);
 	const errorTitle = $derived(
 		t(
-			status === 403
-				? 'errors.forbidden_title'
-				: status === 404
-					? 'errors.not_found_title'
-					: 'errors.server_error_title'
+			connection
+				? 'errors.connection_title'
+				: status === 403
+					? 'errors.forbidden_title'
+					: status === 404
+						? 'errors.not_found_title'
+						: 'errors.server_error_title'
 		)
 	);
 
@@ -82,6 +86,7 @@
 	<Shell
 		><ErrorView
 			{status}
+			{connection}
 			{title}
 			{message}
 			{details}
@@ -91,5 +96,5 @@
 		/></Shell
 	>
 {:else if phase === 'standalone'}
-	<ErrorView {status} {title} {message} {details} standalone {appName} />
+	<ErrorView {status} {connection} {title} {message} {details} standalone {appName} />
 {/if}

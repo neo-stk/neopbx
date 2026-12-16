@@ -236,7 +236,7 @@ func (r *Routing) blocked(number, direction, department string) bool {
 		if b.Direction != "both" && b.Direction != direction {
 			continue
 		}
-		if r.Plan.MatchBlock(b.Pattern, number) {
+		if r.Plan.MatchAnyForm(b.Pattern, number) {
 			return true
 		}
 	}

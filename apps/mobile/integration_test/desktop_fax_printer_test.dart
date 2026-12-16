@@ -61,7 +61,7 @@ void main() {
   if (runFaxPopup()) return;
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('a system print opens its own preview from the tray and More options hands the TIFF to Fax', (
+  testWidgets('a system print brings the window up from the tray with New fax and the TIFF, and no window of its own', (
     tester,
   ) async {
     const folder = String.fromEnvironment('NEOPBX_TEST_PRINTER');
@@ -69,19 +69,19 @@ void main() {
     final directory = printerDirectory()!;
     expect(File('$directory${Platform.pathSeparator}state.json').existsSync(), isFalse, reason: 'Use a fresh account');
     final repo = FakeFaxRepository();
-    _ObservedPopup? popup;
-    bool? beforeConversion;
+    var windows = 0;
     final container = await pumpApp(
       tester,
       size: const Size(540, 800),
       faxRepository: repo,
       overrides: [
         connectionProvider('fernhill').overrideWith((ref) async => null),
+        // No fax window of its own (#1969): one made would count here
         faxPopupFactoryProvider.overrideWith((ref) {
           final window = ref.watch(desktopWindowProvider);
           return () {
-            beforeConversion ??= ref.read(faxPrinterProvider.notifier).heldPrintout == null;
-            return popup = _ObservedPopup(window);
+            windows++;
+            return _ObservedPopup(window);
           };
         }),
         startPrinterProvider.overrideWithValue(
@@ -116,21 +116,12 @@ void main() {
     final untilNextSecond = Duration.millisecondsPerSecond - DateTime.now().millisecond;
     await Future<void>.delayed(Duration(milliseconds: untilNextSecond));
     await _print();
-    await waitFor('the first page in the fax popup', () => popup?.displayed == true && popup!.ready, hidden: true);
-    debugPrint('desktop fax: popup opened before conversion: $beforeConversion');
-    expect(await window.visible(), isFalse);
-    expect(repo.previews, isEmpty);
+    // The window comes up from the tray with New fax and the printout's pages (no frames while it is hidden)
+    await waitFor('the printout held', () => printer().held != null, hidden: true);
+    await waitFor('the sender', () => repo.previews.isNotEmpty);
+    expect(await window.visible(), isTrue);
     final id = printer().held;
     expect(id, isNotNull);
-    final first = popup!;
-    first.act({'action': 'close'});
-    await waitFor('the waiting row', () => printer().waiting.singleOrNull?.id == id, hidden: true);
-    expect(await window.visible(), isFalse);
-    await container.read(faxPrinterProvider.notifier).take();
-    await waitFor('the reopened preview', () => popup != first && popup!.displayed && popup!.ready, hidden: true);
-    expect(printer().held, id);
-    popup!.act({'action': 'more'});
-    await waitFor('the sender', () => repo.previews.isNotEmpty);
     final document = repo.previews.last.documents.single;
     expect(document.mediaType, 'image/tiff');
     expect(document.bytes.take(4), anyOf(equals([73, 73, 42, 0]), equals([77, 77, 0, 42])));
@@ -140,13 +131,22 @@ void main() {
     await waitFor('the close button', () => close.hitTestable().evaluate().isNotEmpty);
     await tester.tap(close);
     await waitFor('the printout back in Fax', () => printer().waiting.singleOrNull?.id == id);
+    // Open brings it back into New fax, again in the main window
+    final previews = repo.previews.length;
+    await container.read(faxPrinterProvider.notifier).take();
+    await waitFor('the sender again', () => repo.previews.length > previews);
+    expect(printer().held, id);
+    await waitFor('the close button again', () => close.hitTestable().evaluate().isNotEmpty);
+    await tester.tap(close);
+    await waitFor('the printout back in Fax again', () => printer().waiting.singleOrNull?.id == id);
+    expect(windows, 0);
     await container.read(faxPrinterProvider.notifier).discard(printer().waiting);
     await waitFor('the empty queue', () => printer().count == 0);
     expect(repo.sent, isEmpty);
     await container.read(desktopSettingsProvider.notifier).setFaxPrinter(false);
     await waitFor('printer removal', () => printer().status.state == 'off' && !printer().busy);
     debugPrint(
-      'desktop fax: ${Platform.operatingSystem} displayed the popup, then ${document.bytes.length} TIFF bytes in the sender',
+      'desktop fax: ${Platform.operatingSystem} brought the window up with ${document.bytes.length} TIFF bytes in New fax',
     );
     await tester.pumpWidget(const SizedBox.shrink());
   });

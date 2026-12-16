@@ -4103,6 +4103,8 @@
     "who_gets_in": "Ki léphet be"
   },
   "errors": {
+    "connection_message": "Az oldal egy része nem érkezett meg, például mert megváltozott a hálózat. A kiszolgáló rendben van: próbálja újra.",
+    "connection_title": "Az oldal betöltése közben megszakadt a kapcsolat",
     "error_details": "Hiba részletei",
     "forbidden_message": "A szerepköre nem tartalmazza ezt az oldalt. Ha szüksége van rá a munkájához, kérje meg egy rendszergazdát, hogy adjon hozzáférést a szerepkörének.",
     "forbidden_title": "Nincs hozzáférése ehhez az oldalhoz",
@@ -9115,7 +9117,7 @@
     "sip_bad_requests": "Elutasított kérések",
     "sip_block_acl_failed": "Az Asterisk elutasítja a letiltott címek SIP-csomagjait: a tűzfal elutasította a szerver tábláját.",
     "sip_block_acl_helper_gone": "Az Asterisk elutasítja a letiltott címek SIP-csomagjait: a tűzfalsegéd leállt. A táblája továbbra is eldobja, ami le volt tiltva; egy feloldás akkor jut el a tűzfalig, amikor a segéd újra fut.",
-    "sip_block_acl_no_helper": "Az Asterisk elutasítja a letiltott címek SIP-csomagjait: egy tűzfalsegéd sem válaszol. A telepítő --sip-firewall kapcsolója bekapcsolja. A kiszolgáló átveszi, amint válaszol.",
+    "sip_block_acl_no_helper": "Az Asterisk elutasítja a letiltott címek SIP-csomagjait: egy tűzfalsegéd sem válaszol. A telepítő --sip-firewall kapcsolója bekapcsolja. A kiszolgáló átveszi, amint válaszol. Ha korábban futott segéd, a táblája továbbra is eldobja, ami le volt tiltva, amíg újra nem válaszol, és a feloldás rá vár.",
     "sip_block_acl_no_nft": "Az Asterisk elutasítja a letiltott címek SIP-csomagjait. Telepítsd az nftables-t, hogy a tűzfal eldobja őket.",
     "sip_block_acl_no_permission": "Az Asterisk elutasítja a letiltott címek SIP-csomagjait: a tűzfalsegéd nem módosíthatja a tűzfalat. Futtasd újra a telepítőt a --sip-firewall kapcsolóval.",
     "sip_block_acl_off": "Az Asterisk elutasítja a letiltott címek SIP-csomagjait; a napló megszámolja őket ahelyett, hogy mindegyiket felsorolná.",

@@ -4103,6 +4103,8 @@
     "who_gets_in": "Vem som kommer in"
   },
   "errors": {
+    "connection_message": "En del av sidan kom inte fram, till exempel för att nätverket bytte. Servern fungerar: försök igen.",
+    "connection_title": "Anslutningen bröts medan sidan laddades",
     "error_details": "Felinformation",
     "forbidden_message": "Din roll omfattar inte den här sidan. Om du behöver den i ditt arbete, be en administratör ge din roll åtkomst.",
     "forbidden_title": "Du har inte åtkomst till den här sidan",
@@ -9115,7 +9117,7 @@
     "sip_bad_requests": "Avvisade förfrågningar",
     "sip_block_acl_failed": "Asterisk avvisar SIP-paket från blockerade adresser: brandväggen avvisade serverns tabell.",
     "sip_block_acl_helper_gone": "Asterisk avvisar SIP-paket från blockerade adresser: brandväggshjälparen har stoppat. Dess tabell fortsätter att kasta det som var blockerat; en hävd blockering når brandväggen när hjälparen körs igen.",
-    "sip_block_acl_no_helper": "Asterisk avvisar SIP-paket från blockerade adresser: ingen brandväggshjälpare svarar. Installationsprogrammets --sip-firewall slår på den. Servern tar den i bruk så snart den svarar.",
+    "sip_block_acl_no_helper": "Asterisk avvisar SIP-paket från blockerade adresser: ingen brandväggshjälpare svarar. Installationsprogrammets --sip-firewall slår på den. Servern tar den i bruk så snart den svarar. Körde en hjälpare tidigare, kastar dess tabell fortfarande det som var blockerat tills den svarar igen, och en hävd blockering väntar på den.",
     "sip_block_acl_no_nft": "Asterisk avvisar SIP-paket från blockerade adresser. Installera nftables så att brandväggen kastar dem.",
     "sip_block_acl_no_permission": "Asterisk avvisar SIP-paket från blockerade adresser: brandväggshjälparen får inte ändra brandväggen. Kör installationsprogrammet igen med --sip-firewall.",
     "sip_block_acl_off": "Asterisk avvisar SIP-paket från blockerade adresser; loggen räknar dem i stället för att visa vart och ett.",

@@ -4103,6 +4103,8 @@
     "who_gets_in": "Wer hineinkommt"
   },
   "errors": {
+    "connection_message": "Ein Teil dieser Seite ist nicht angekommen, etwa weil das Netzwerk gewechselt hat. Der Server ist in Ordnung: Versuch es noch einmal.",
+    "connection_title": "Die Verbindung ist beim Laden der Seite abgebrochen",
     "error_details": "Fehlerdetails",
     "forbidden_message": "Deine Rolle umfasst diese Seite nicht. Wenn du sie für deine Arbeit brauchst, bitte einen Administrator, deiner Rolle den Zugriff zu geben.",
     "forbidden_title": "Du hast keinen Zugriff auf diese Seite",
@@ -9115,7 +9117,7 @@
     "sip_bad_requests": "Abgelehnte Anfragen",
     "sip_block_acl_failed": "Asterisk weist SIP-Pakete von gesperrten Adressen ab: Die Firewall hat die Tabelle des Servers abgelehnt.",
     "sip_block_acl_helper_gone": "Asterisk weist SIP-Pakete von gesperrten Adressen ab: Der Firewall-Helfer ist beendet. Seine Tabelle verwirft weiter, was gesperrt war; eine Entsperrung erreicht die Firewall, wenn der Helfer wieder läuft.",
-    "sip_block_acl_no_helper": "Asterisk weist SIP-Pakete von gesperrten Adressen ab: Kein Firewall-Helfer antwortet. --sip-firewall des Installers schaltet ihn ein. Der Server nimmt ihn, sobald er antwortet.",
+    "sip_block_acl_no_helper": "Asterisk weist SIP-Pakete von gesperrten Adressen ab: Kein Firewall-Helfer antwortet. --sip-firewall des Installers schaltet ihn ein. Der Server übernimmt ihn, sobald er antwortet. Lief vorher ein Helfer, verwirft seine Tabelle weiter, was gesperrt war, bis er wieder antwortet, und eine Entsperrung wartet auf ihn.",
     "sip_block_acl_no_nft": "Asterisk weist SIP-Pakete von gesperrten Adressen ab. Installiere nftables, damit die Firewall sie verwirft.",
     "sip_block_acl_no_permission": "Asterisk weist SIP-Pakete von gesperrten Adressen ab: Der Firewall-Helfer darf die Firewall nicht ändern. Führe den Installer noch einmal mit --sip-firewall aus.",
     "sip_block_acl_off": "Asterisk weist SIP-Pakete von gesperrten Adressen ab; das Protokoll zählt sie, statt jedes einzeln aufzuführen.",

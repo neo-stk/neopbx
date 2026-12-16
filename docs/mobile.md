@@ -511,12 +511,11 @@ action and setting is left out.
   refusal before anything is dialled, in words that say what to do. An emergency number is refused
   in the app and never handed to the phone's dialer. A person who may send from no box (no
   extension) is told so once.
-- **Print to fax on a computer**: choose **NeoPBX Fax** in any program. A window opens in front
-  with the first page, even when the app is in the tray. Type a number or choose a fax contact or
-  recent recipient. Choose **From** if you have several lines. Press Enter or **Send fax**.
-  **More options** opens the full sender with the pages, recipient and line (`faxSenderSeedProvider`).
-  **Discard** deletes the printout. Closing the preview or pressing Escape keeps it in **Fax**.
-  Another printout waits unless you choose **Add pages**. Calls, Settings and switching tabs leave
+- **Print to fax on a computer**: choose **NeoPBX Fax** in any program. The app comes to the
+  front, also from the tray, with **New fax** open and the printout's pages in it
+  (`faxSenderSeedProvider`). Type a number or choose a fax contact or recent recipient, choose
+  **From** if you have several lines, and send. Closing the sender keeps the printout in **Fax**.
+  Another printout waits until this one is sent or discarded. Calls, Settings and switching tabs leave
   a draft in the full sender in place. Printouts from while the app was
   closed or the person signed out wait in **Fax** with their count, time, **Open** and **Discard**.
   **Settings → Fax → Fax printer** shows the state and **Set up the printer** when the computer
@@ -1541,12 +1540,17 @@ turn the printer off in Settings.
   has a file `package-kind` (`deb`, `rpm`, `appimage`) that says which package it came from.
   appimagetool and the AppImage runtime are pinned by their SHA-256 in CI. The files are
   `neopbx-desktop-<version>-linux-<arch>.<deb|rpm|AppImage>`.
-- Windows (`tool/package_windows.sh`, `windows/packaging/`): an installer for one person
+- Windows (`tool/package_windows.sh`, `windows/packaging/`): both packages bring the Visual C++
+  runtime next to `neopbx.exe` (`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`), so a
+  Windows without it starts the app. An installer for one person
   (NSIS) that puts the build in `%LOCALAPPDATA%\Programs\NeoPBX` without administrator rights, adds a
   Start menu entry and an uninstaller that Apps & features lists (`/S` installs and removes it
   without asking; uninstalling also takes back the app's start at sign-in and the link handlers
   that point to this install), and an MSI (WiX 5) for roll-out that puts it in
-  `C:\Program Files\NeoPBX` for every person. `msiexec /i neopbx-desktop-<version>-windows-x64.msi
+  `C:\Program Files\NeoPBX` for every person. A computer has one kind: the installer for one person
+  stops with exit code 3 while the MSI is installed, and the MSI stops (1603) while the account
+  that runs it has the installer's install; each says to remove the other in Settings first.
+  `msiexec /i neopbx-desktop-<version>-windows-x64.msi
   /qn SERVER=https://pbx.example.com` keeps that phone system under `HKLM\SOFTWARE\NeoPBX`
   (`Server`), which only administrators can write. The app reads it at every start through the
   registry's own API (`readMachineServer`, 64-bit view), with no program or environment variable

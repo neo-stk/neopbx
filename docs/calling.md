@@ -413,7 +413,10 @@ in once, at the first start.
 ## How a call is routed
 
 `engine.Decide` decides what a number dialled by an extension does. The engine routes every call
-from a device with it, and the dry runs of the API answer with it, so both always agree.
+from a device with it, and the dry runs of the API answer with it, so both always agree. It reads
+the number without its separators (spaces, hyphens, dots, slashes, brackets and the dashes and
+spaces text carries), as the apps send it: ` 202` and `(202` are extension 202, and an outbound
+rule for `0` takes ` 030 23125100`.
 
 1. An anonymous prefix is taken off and the call is marked anonymous, unless the whole number is
    an internal one (France's 3651 is digits).
@@ -658,7 +661,7 @@ A call from a trunk:
    then: the failsafe does not know the DID's department.
 5. The DID's inbound rules are tried in order: the first whose caller pattern matches sends the
    call to its destination. Patterns are `anonymous`, `*`, or digits with a `*` at the start or the
-   end. A rule may follow office hours (`schedule_id`): while they are not open it sends the call
+   end, read in any form as a block's are (`040*` and `+4940*` are the same pattern). A rule may follow office hours (`schedule_id`): while they are not open it sends the call
    to the destination of the state, or does not apply when that state has none
    ([office-hours.md](office-hours.md)).
 6. Otherwise the DID's destination, or the destination of the state of the DID's office hours

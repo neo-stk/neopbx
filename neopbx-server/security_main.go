@@ -100,15 +100,25 @@ func (a amiFaxSessions) FaxSession(ctx context.Context, channel string) (engine.
 // NEOPBX_SIP_FIREWALL=off, Asterisk's ACL keeps them out and the status
 // says why.
 func startSIPBlocker(ctx context.Context, cfg *config.Config, sec *security.Service, contacts func(context.Context) ([]netip.Addr, error),
-	registry *jobs.Registry) *security.SIPBlocker {
-	b := &security.SIPBlocker{S: sec, Contacts: contacts}
+	held func() bool, registry *jobs.Registry) *security.SIPBlocker {
+	b := &security.SIPBlocker{S: sec, Contacts: contacts, Held: held}
 	switch {
 	case cfg.SIPFirewall == "off":
 		b.Reason = security.FirewallOff
-		// A table a helper still keeps would no longer follow the list
+		// A table a helper still keeps would no longer follow the list: the
+		// server asks until a helper answers, also one that starts after it
+		// (decision P154d)
 		go func() {
-			if removeFirewallTable(ctx, cfg.SIPFirewallSocket, cfg.Instance) == nil {
-				log.Printf("Blocked SIP addresses: the firewall helper removed its table (NEOPBX_SIP_FIREWALL=off)")
+			for {
+				if removeFirewallTable(ctx, cfg.SIPFirewallSocket, cfg.Instance) == nil {
+					log.Printf("Blocked SIP addresses: the firewall helper removed its table (NEOPBX_SIP_FIREWALL=off)")
+					return
+				}
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(offRemoveRetry):
+				}
 			}
 		}()
 	case cfg.AsteriskSimulated:
@@ -135,3 +145,7 @@ var (
 	detectFirewall      = security.DetectHelper
 	removeFirewallTable = security.RemoveTable
 )
+
+// offRemoveRetry is how often a server with the switch off asks again for
+// the removal of a helper's table until one answers; tests shorten it.
+var offRemoveRetry = 30 * time.Second

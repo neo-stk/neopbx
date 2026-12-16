@@ -4103,6 +4103,8 @@
     "who_gets_in": "Kto wchodzi"
   },
   "errors": {
+    "connection_message": "Część tej strony nie dotarła, na przykład z powodu zmiany sieci. Serwer działa: spróbuj ponownie.",
+    "connection_title": "Połączenie zostało przerwane podczas ładowania strony",
     "error_details": "Szczegóły błędu",
     "forbidden_message": "Twoja rola nie obejmuje tej strony. Jeśli potrzebujesz jej w pracy, poproś administratora o nadanie dostępu Twojej roli.",
     "forbidden_title": "Nie masz dostępu do tej strony",
@@ -9117,7 +9119,7 @@
     "sip_bad_requests": "Odrzucone żądania",
     "sip_block_acl_failed": "Asterisk odrzuca pakiety SIP z zablokowanych adresów: zapora odrzuciła tabelę serwera.",
     "sip_block_acl_helper_gone": "Asterisk odrzuca pakiety SIP z zablokowanych adresów: pomocnik zapory się zatrzymał. Jego tabela nadal odrzuca to, co było zablokowane; odblokowanie dotrze do zapory, gdy pomocnik znów zadziała.",
-    "sip_block_acl_no_helper": "Asterisk odrzuca pakiety SIP z zablokowanych adresów: nie odpowiada żaden pomocnik zapory. Opcja --sip-firewall instalatora go włącza. Serwer zaczyna go używać, gdy tylko odpowie.",
+    "sip_block_acl_no_helper": "Asterisk odrzuca pakiety SIP z zablokowanych adresów: nie odpowiada żaden pomocnik zapory. Opcja --sip-firewall instalatora go włącza. Serwer zaczyna go używać, gdy tylko odpowie. Jeśli wcześniej działał pomocnik, jego tabela nadal odrzuca to, co było zablokowane, dopóki znów nie odpowie, a odblokowanie na niego czeka.",
     "sip_block_acl_no_nft": "Asterisk odrzuca pakiety SIP z zablokowanych adresów. Zainstaluj nftables, by odrzucała je zapora.",
     "sip_block_acl_no_permission": "Asterisk odrzuca pakiety SIP z zablokowanych adresów: pomocnik zapory nie może zmieniać zapory. Uruchom instalator ponownie z --sip-firewall.",
     "sip_block_acl_off": "Asterisk odrzuca pakiety SIP z zablokowanych adresów; dziennik je liczy zamiast wypisywać każdy osobno.",

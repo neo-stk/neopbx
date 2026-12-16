@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 var (
@@ -234,7 +233,9 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		// The name comes in the background; the phones ring meanwhile.
 		c.lookUpName(caller, true)
 	}
-	dest := routing.InboundDestination(t, did, hasDID, func(pattern string) bool { return numbering.Match(pattern, caller) }, c.Hours)
+	// A rule's caller pattern reads as a block's does: "030*" and
+	// "+4930*" are the same pattern
+	dest := routing.InboundDestination(t, did, hasDID, func(pattern string) bool { return plan.MatchAnyForm(pattern, caller) }, c.Hours)
 	// A DID listens for fax machines by its own detection; a call for a
 	// number no DID knows by the trunk's.
 	detect, seconds := t.FaxDetect, t.FaxDetectSeconds

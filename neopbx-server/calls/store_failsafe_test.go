@@ -40,10 +40,7 @@ const (
 
 func newStoreFailsafe(t *testing.T) (*storeFailsafe, []calls.Extension) {
 	t.Helper()
-	f := &storeFailsafe{t: t, ctx: context.Background(), db: storetest.SQLite(t)}
-	if _, err := f.db.Migrate(f.ctx); err != nil {
-		t.Fatal(err)
-	}
+	f := &storeFailsafe{t: t, ctx: context.Background(), db: storetest.Migrated(t)}
 	var err error
 	if f.s, err = calling.New(f.db, "test-only-server-secret-of-some-length"); err != nil {
 		t.Fatal(err)

@@ -4103,6 +4103,8 @@
     "who_gets_in": "Hvem som kommer inn"
   },
   "errors": {
+    "connection_message": "En del av siden kom ikke fram, for eksempel fordi nettverket byttet. Serveren er i orden: prøv igjen.",
+    "connection_title": "Forbindelsen brøt mens siden lastet",
     "error_details": "Feildetaljer",
     "forbidden_message": "Rollen din omfatter ikke denne siden. Hvis du trenger den i arbeidet ditt, be en administrator om å gi rollen din tilgang.",
     "forbidden_title": "Du har ikke tilgang til denne siden",
@@ -9115,7 +9117,7 @@
     "sip_bad_requests": "Avviste forespørsler",
     "sip_block_acl_failed": "Asterisk avviser SIP-pakker fra blokkerte adresser: brannmuren avviste serverens tabell.",
     "sip_block_acl_helper_gone": "Asterisk avviser SIP-pakker fra blokkerte adresser: brannmurhjelperen har stoppet. Tabellen dens forkaster fortsatt det som var blokkert; en opphevet blokkering når brannmuren når hjelperen kjører igjen.",
-    "sip_block_acl_no_helper": "Asterisk avviser SIP-pakker fra blokkerte adresser: ingen brannmurhjelper svarer. Installasjonsprogrammets --sip-firewall slår den på. Serveren tar den i bruk så snart den svarer.",
+    "sip_block_acl_no_helper": "Asterisk avviser SIP-pakker fra blokkerte adresser: ingen brannmurhjelper svarer. Installasjonsprogrammets --sip-firewall slår den på. Serveren tar den i bruk så snart den svarer. Kjørte en hjelper før, forkaster tabellen dens fortsatt det som var blokkert til den svarer igjen, og en opphevet blokkering venter på den.",
     "sip_block_acl_no_nft": "Asterisk avviser SIP-pakker fra blokkerte adresser. Installer nftables så brannmuren kan forkaste dem.",
     "sip_block_acl_no_permission": "Asterisk avviser SIP-pakker fra blokkerte adresser: brannmurhjelperen får ikke endre brannmuren. Kjør installasjonsprogrammet på nytt med --sip-firewall.",
     "sip_block_acl_off": "Asterisk avviser SIP-pakker fra blokkerte adresser; loggen teller dem i stedet for å vise hver enkelt.",

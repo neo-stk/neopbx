@@ -49,10 +49,7 @@ type faxServer struct {
 func newFaxServer(t *testing.T) *faxServer {
 	t.Helper()
 	ctx := context.Background()
-	db := storetest.SQLite(t)
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t)
 	f := &faxServer{t: t, ctx: ctx, db: db, now: time.Now().UTC()}
 	dept, err := access.DefaultDepartment(ctx, db)
 	must(t, err)
