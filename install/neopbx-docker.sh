@@ -41,6 +41,9 @@ TARGET=""
 ASSUME_YES=false
 FORCE=false
 PURGE=false
+# SIP_FIREWALL: true or false from --sip-firewall and --no-sip-firewall;
+# empty keeps what the install has (sip_firewall_wanted)
+SIP_FIREWALL=
 IMAGES_FROM=""
 PULL=false
 SETUP=true
@@ -107,6 +110,10 @@ Options:
   --owner NAME            User name of the owner account the install makes (default owner)
   --force                 update: recreate Asterisk even while calls are up
   --purge                 uninstall: also delete the data, the settings and the images
+  --sip-firewall          install, update: drop blocked addresses' SIP packets in the
+                          firewall (nftables) through a helper container of its own, the
+                          only part with NET_ADMIN; kept by updates
+  --no-sip-firewall       install, update: remove that helper and its table
   --yes, -y               Answer yes to every question
   --follow, -f            logs: keep following
   --tail N                logs: lines to show (default 200)
@@ -141,6 +148,8 @@ parse_args() {
 		--owner) OWNER=${2:?--owner needs a name}; shift ;;
 		--force) FORCE=true ;;
 		--purge) PURGE=true ;;
+		--sip-firewall) SIP_FIREWALL=true ;;
+		--no-sip-firewall) SIP_FIREWALL=false ;;
 		--yes | -y) ASSUME_YES=true ;;
 		--follow | -f) FOLLOW=true ;;
 		--tail) TAIL=${2:?--tail needs a number}; shift ;;
@@ -203,7 +212,89 @@ ask() {
 }
 
 compose() {
-	docker compose --project-directory "$DIR" -f "$DIR/compose.yml" --env-file "$DIR/.env" "$@"
+	local files=(-f "$DIR/compose.yml")
+	[ -f "$DIR/$FIREWALL_FILE" ] && files+=(-f "$DIR/$FIREWALL_FILE")
+	docker compose --project-directory "$DIR" "${files[@]}" --env-file "$DIR/.env" "$@"
+}
+
+# The firewall helper (decision P154b): its own container, only with
+# --sip-firewall, the only part with NET_ADMIN. A file of its own next to
+# compose.yml, which an update replaces, keeps the choice.
+FIREWALL_FILE=compose.sip-firewall.yml
+FIREWALL_CONTAINER=neopbx-sip-firewall
+
+# sip_firewall_wanted: as --sip-firewall or --no-sip-firewall say, else as
+# the install has it
+sip_firewall_wanted() {
+	case "$SIP_FIREWALL" in
+	true) return 0 ;;
+	false) return 1 ;;
+	esac
+	[ -f "$DIR/$FIREWALL_FILE" ]
+}
+
+# firewall_compose IMAGE prints compose.sip-firewall.yml. The helper runs
+# the server image's binary as root with NET_ADMIN alone, a read-only root
+# and no volume but its socket's; its group is the server's, so the socket
+# is too, and it answers the server's user alone. It keeps the table inet
+# neopbx_sip_neopbx and removes it when it stops.
+firewall_compose() {
+	cat <<EOF
+# Written by neopbx-docker.sh --sip-firewall; an update writes it again,
+# --no-sip-firewall removes it (docs/security.md).
+services:
+  sip-firewall:
+    image: $1
+    container_name: $FIREWALL_CONTAINER
+    network_mode: host
+    restart: unless-stopped
+    user: "0:5061"
+    entrypoint: [/usr/local/bin/neopbx-server, sip-firewall, --socket, /run/neopbx-sip-firewall/sock,
+      --instance, neopbx, --peer-uid, "5061", --asterisk-uid, "5060"]
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    volumes:
+      - sip-firewall:/run/neopbx-sip-firewall
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
+  server:
+    depends_on:
+      sip-firewall:
+        condition: service_started
+EOF
+}
+
+# apply_sip_firewall writes or removes the helper's file as wanted; a
+# removed helper takes its table with it
+apply_sip_firewall() {
+	if sip_firewall_wanted; then
+		local image
+		image=$(image_of server)
+		[ -n "$image" ] || die "compose.yml names no server image."
+		firewall_compose "$image" >"$DIR/$FIREWALL_FILE"
+		return
+	fi
+	[ -f "$DIR/$FIREWALL_FILE" ] || return 0
+	step "Removing the firewall helper"
+	compose rm --stop --force sip-firewall >/dev/null 2>&1 || true
+	remove_firewall_table
+	rm -f "$DIR/$FIREWALL_FILE"
+}
+
+# remove_firewall_table removes a table that a helper killed without a
+# chance left, through a one-off container with NET_ADMIN alone
+remove_firewall_table() {
+	local image
+	image=$(image_of server)
+	[ -n "$image" ] || return 0
+	docker run --rm --network host --cap-drop ALL --cap-add NET_ADMIN --entrypoint /bin/sh "$image" -c \
+		'nft list table inet neopbx_sip_neopbx >/dev/null 2>&1 && nft delete table inet neopbx_sip_neopbx || true' >/dev/null 2>&1 || true
 }
 
 need_docker() {
@@ -764,6 +855,7 @@ cmd_install() {
 	# second install refuses them, and update would not make the owner
 	trap 'install_failed $?' EXIT
 	copy_files
+	apply_sip_firewall
 	make_folders
 	get_images
 	step "Starting NeoPBX"
@@ -840,11 +932,16 @@ cmd_update() {
 	[ -f "$DIR/compose.yml" ] || [ -f "$SCRIPT_DIR/compose.yml" ] || die "NeoPBX is not installed in $DIR."
 	[ -f "$DIR/.env" ] || die "NeoPBX is not installed in $DIR: .env is missing." "Install it: neopbx-docker.sh install"
 	copy_files
+	apply_sip_firewall
 	write_env
 	check_rtp_range update
 	make_folders
 	get_images
 
+	if sip_firewall_wanted; then
+		step "Updating the firewall helper"
+		compose up -d --no-deps sip-firewall
+	fi
 	step "Updating the server"
 	compose up -d --no-deps server
 	wait_healthy "$SERVER_CONTAINER"
@@ -977,11 +1074,13 @@ cmd_uninstall() {
 	if [ -f "$DIR/compose.yml" ]; then
 		server=$(image_of server)
 		asterisk=$(image_of asterisk)
+		# The firewall helper removes its table when it stops
 		compose down --volumes --remove-orphans
+		[ -f "$DIR/$FIREWALL_FILE" ] && remove_firewall_table
 	else
-		docker rm -f "$SERVER_CONTAINER" "$ASTERISK_CONTAINER" >/dev/null 2>&1 || true
+		docker rm -f "$SERVER_CONTAINER" "$ASTERISK_CONTAINER" "$FIREWALL_CONTAINER" >/dev/null 2>&1 || true
 	fi
-	rm -f "$DIR/compose.yml" "$DIR/compose.yml.prev" "$DIR/neopbx-docker.sh"
+	rm -f "$DIR/compose.yml" "$DIR/compose.yml.prev" "$DIR/neopbx-docker.sh" "$DIR/$FIREWALL_FILE"
 	if [ "$PURGE" = true ]; then
 		# Only the folders the install made: DATA_ROOT may name a folder that
 		# holds other things too
