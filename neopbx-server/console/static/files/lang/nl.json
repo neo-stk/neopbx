@@ -1081,6 +1081,7 @@
     "transfer_target_missing": "Geef een nummer of een ander gesprek op.",
     "transport_invalid": "Het transport is udp, tcp of tls; ws alleen voor web- en app-apparaten.",
     "trunk_fixed": "Een trunk houdt zijn sjabloon, en zijn nummers wijzig je als DID's.",
+    "trunk_host_is_local": "De server of een provideradres leidt naar deze server zelf of naar een adres waar geen provider vandaan belt, zoals 127.0.0.1. Vul het adres van de provider in.",
     "trunk_in_use": "De trunk heeft nog nummers of is de alarmtrunk. Verplaats ze eerst.",
     "trunk_invalid": "De instellingen van de trunk zijn onvolledig of ongeldig. Controleer de velden van het sjabloon, de host en het wachtwoord.",
     "trunk_name_taken": "Een andere trunk heeft deze naam.",

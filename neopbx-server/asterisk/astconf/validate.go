@@ -738,8 +738,8 @@ var notTrunkSources = []struct {
 // one provider: no loopback, unspecified, link-local or multicast address,
 // no network wider than /16 (IPv4) or /32 (IPv6), and not the address of
 // Asterisk's HTTP server, which the web callers' requests come from. A
-// host name is checked by name only: "localhost" is refused, what other
-// names resolve to is not known here.
+// host name is checked by name only: "localhost" is refused, and
+// CheckTrunkNames checks what other names resolve to.
 func (c *checker) trunkSource(field, v string, http HTTPServer) {
 	if v == "" {
 		return
@@ -763,15 +763,23 @@ func (c *checker) trunkSource(field, v string, http HTTPServer) {
 		}
 		return
 	}
-	for _, n := range notTrunkSources {
-		if n.prefix.Overlaps(p) {
-			c.add(field, "is in %s; no provider calls from there", n.what)
-			return
-		}
+	if what := notTrunkSource(p); what != "" {
+		c.add(field, "is in %s; no provider calls from there", what)
+		return
 	}
 	if ip, err := netip.ParseAddr(http.Address); err == nil && p.Contains(ip.Unmap()) {
 		c.add(field, "contains the address of Asterisk's HTTP server, which the web callers' requests come from")
 	}
+}
+
+// notTrunkSource names the network of notTrunkSources p overlaps, or "".
+func notTrunkSource(p netip.Prefix) string {
+	for _, n := range notTrunkSources {
+		if n.prefix.Overlaps(p) {
+			return n.what
+		}
+	}
+	return ""
 }
 
 // sameNumber reports whether two phone numbers are the same line: the same

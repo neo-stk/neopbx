@@ -266,6 +266,10 @@ func (h *handlers) createTrunk(w http.ResponseWriter, r *http.Request) {
 	if routeutil.CallLimitPastRTP(w, r, h.d, t.Enabled, t.CallLimit, 0, 0) {
 		return
 	}
+	if err := h.s.CheckTrunkHosts(r.Context(), t); err != nil {
+		problem(w, r, err)
+		return
+	}
 	var id int64
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
 		var err error
@@ -349,6 +353,10 @@ func (h *handlers) updateTrunk(w http.ResponseWriter, r *http.Request) {
 	// A limit already past the range stays until it changes (P96)
 	if (t.CallLimit != before.CallLimit || t.Enabled != before.Enabled) &&
 		routeutil.CallLimitPastRTP(w, r, h.d, t.Enabled, t.CallLimit, t.ID, 0) {
+		return
+	}
+	if err := h.s.CheckTrunkHosts(r.Context(), t); err != nil {
+		problem(w, r, err)
 		return
 	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {

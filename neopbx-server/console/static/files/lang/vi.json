@@ -1081,6 +1081,7 @@
     "transfer_target_missing": "Hãy nhập một số hoặc một cuộc gọi khác.",
     "transport_invalid": "Giao thức truyền là udp, tcp hoặc tls; ws chỉ dành cho thiết bị web và ứng dụng.",
     "trunk_fixed": "Trunk giữ mẫu của nó, còn các số của nó được thay đổi như DID.",
+    "trunk_host_is_local": "Máy chủ hoặc một địa chỉ của nhà cung cấp trỏ về chính máy chủ này hoặc đến địa chỉ mà không nhà cung cấp nào gọi từ đó, như 127.0.0.1. Hãy nhập địa chỉ của nhà cung cấp.",
     "trunk_in_use": "Trunk vẫn còn số hoặc là trunk khẩn cấp. Hãy chuyển chúng trước.",
     "trunk_invalid": "Cài đặt trunk chưa đủ hoặc không hợp lệ. Hãy kiểm tra các trường của mẫu, máy chủ và mật khẩu.",
     "trunk_name_taken": "Một trunk khác đã có tên này.",

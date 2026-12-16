@@ -1161,3 +1161,36 @@ func TestAsteriskThatStartsAgainEndsAHeldReload(t *testing.T) {
 		t.Errorf("after Asterisk read the list: %d applies, %d reloads of res_pjsip.so", n, pjsip()-before)
 	}
 }
+
+// The trunks' host names are resolved before every apply: a name that
+// came to lead to the loopback address since the trunk was saved stops
+// the apply and is reported, and the old files stay (#112).
+func TestAnApplyRefusesATrunkNameThatLeadsToTheServer(t *testing.T) {
+	h := newHarness(t)
+	var loop atomic.Bool
+	h.svc.o.Lookup = func(_ context.Context, name string) ([]netip.Addr, error) {
+		if loop.Load() {
+			return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
+		}
+		return []netip.Addr{netip.MustParseAddr("203.0.113.20")}, nil
+	}
+	h.start()
+	h.change(func(m *Model) {
+		m.Asterisk.Trunks = append(m.Asterisk.Trunks, astconf.Trunk{
+			ID: "7", Mode: astconf.TrunkAddress, Host: "sip.example.net", Transport: astconf.TransportUDP, Codecs: []string{"alaw"},
+		})
+	})
+	if st := h.status(); st.Config.LastError != nil {
+		t.Fatalf("a name that leads to the provider: %+v", st.Config.LastError)
+	}
+	rev := h.status().Config.Revision
+	loop.Store(true)
+	h.change(func(m *Model) { m.Asterisk.System.RTPPortEnd = 12002 })
+	st := h.status()
+	if st.Config.LastError == nil || st.Config.LastError.Code != ErrCodeInvalid || !strings.Contains(st.Config.LastError.Detail, "trunks[0].host: resolves to 127.0.0.1") {
+		t.Fatalf("last error %+v", st.Config.LastError)
+	}
+	if st.Config.Revision != rev {
+		t.Error("the refused model changed the files")
+	}
+}

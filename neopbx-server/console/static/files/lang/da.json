@@ -1081,6 +1081,7 @@
     "transfer_target_missing": "Angiv enten et nummer eller et andet opkald.",
     "transport_invalid": "Transporten er udp, tcp eller tls; ws kun til web- og app-enheder.",
     "trunk_fixed": "En trunk beholder sin skabelon, og dens numre ændres som DID'er.",
+    "trunk_host_is_local": "Serveren eller en udbyderadresse fører til denne server selv eller til en adresse, ingen udbyder ringer fra, som 127.0.0.1. Indtast udbyderens adresse.",
     "trunk_in_use": "Trunken har stadig numre eller er nødtrunken. Flyt dem først.",
     "trunk_invalid": "Trunkens indstillinger er ufuldstændige eller ugyldige. Tjek skabelonens felter, værten og adgangskoden.",
     "trunk_name_taken": "En anden trunk har dette navn.",

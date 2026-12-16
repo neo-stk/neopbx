@@ -1081,6 +1081,7 @@
     "transfer_target_missing": "Adjon meg egy számot vagy egy másik hívást.",
     "transport_invalid": "A szállítás udp, tcp vagy tls; ws csak webes és alkalmazás-eszközöknek.",
     "trunk_fixed": "Egy trönk megtartja a sablonját, a számait pedig DID-ként módosíthatod.",
+    "trunk_host_is_local": "A szerver vagy egy szolgáltatói cím erre a szerverre vagy olyan címre mutat, ahonnan egy szolgáltató sem hív, például 127.0.0.1. Add meg a szolgáltató címét.",
     "trunk_in_use": "A trönknek még vannak számai, vagy ez a segélyhívó trönk. Előbb helyezd át őket.",
     "trunk_invalid": "A trönk beállításai hiányosak vagy érvénytelenek. Ellenőrizd a sablon mezőit, a gépet és a jelszót.",
     "trunk_name_taken": "Egy másik trönknek is ez a neve.",

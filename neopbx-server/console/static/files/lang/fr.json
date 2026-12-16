@@ -1081,6 +1081,7 @@
     "transfer_target_missing": "Indiquez un numéro ou un autre appel.",
     "transport_invalid": "Le transport est udp, tcp ou tls ; ws seulement pour les appareils web et app.",
     "trunk_fixed": "Un trunk garde son modèle, et ses numéros se modifient comme DID.",
+    "trunk_host_is_local": "Le serveur ou une adresse de l'opérateur mène à ce serveur lui-même ou à une adresse d'où aucun opérateur n'appelle, comme 127.0.0.1. Saisis l'adresse de l'opérateur.",
     "trunk_in_use": "Le trunk a encore des numéros ou est le trunk d'urgence. Déplacez-les d'abord.",
     "trunk_invalid": "Les réglages du trunk sont incomplets ou invalides. Vérifiez les champs du modèle, l'hôte et le mot de passe.",
     "trunk_name_taken": "Un autre trunk porte ce nom.",

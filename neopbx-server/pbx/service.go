@@ -80,6 +80,10 @@ type Options struct {
 	// MaxDelay is the longest a change waits while more changes keep
 	// coming. Zero means 5 s.
 	MaxDelay time.Duration
+	// Lookup resolves the trunks' host names before every apply, which
+	// refuses a configuration whose names lead to the server itself
+	// (#112). Nil leaves names unresolved.
+	Lookup astconf.Lookup
 	// RingTimeout is the engine's ring time when a user has none. Zero
 	// means the engine's default.
 	RingTimeout time.Duration
@@ -876,6 +880,9 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	}
 	files, err := astconf.Render(model.Asterisk)
 	if err != nil {
+		return fail(ErrCodeInvalid, err)
+	}
+	if err := astconf.CheckTrunkNames(ctx, model.Asterisk, s.o.Lookup); err != nil {
 		return fail(ErrCodeInvalid, err)
 	}
 	rev := revision(files)

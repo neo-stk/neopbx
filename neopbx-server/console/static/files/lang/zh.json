@@ -1081,6 +1081,7 @@
     "transfer_target_missing": "请提供号码或另一个通话。",
     "transport_invalid": "传输方式为 udp、tcp 或 tls；ws 仅用于网页和应用设备。",
     "trunk_fixed": "中继保留其模板，其号码作为 DID 修改。",
+    "trunk_host_is_local": "服务器或运营商地址指向本服务器自身，或指向没有运营商会从中呼叫的地址，例如 127.0.0.1。请输入运营商的地址。",
     "trunk_in_use": "该中继仍有号码，或是紧急中继。请先移走它们。",
     "trunk_invalid": "中继设置不完整或无效。请检查模板字段、主机和密码。",
     "trunk_name_taken": "另一个中继已使用此名称。",

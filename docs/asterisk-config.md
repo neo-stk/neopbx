@@ -193,8 +193,11 @@ The names the call engine relies on (decision P8):
   match entries must name one provider. Validate refuses loopback, unspecified, link-local,
   multicast and reserved addresses, IPv4-mapped IPv6 addresses, networks wider than /16 (IPv4) or
   /32 (IPv6), `localhost`, and any network that holds the address of Asterisk's HTTP server: the
-  server proxies the web callers' WebSocket from there. A host name is checked by name only; what
-  it resolves to is not known when the files are written.
+  server proxies the web callers' WebSocket from there. Host names are resolved when a trunk is
+  saved and again before every apply: a name with one of those addresses is refused at the save
+  (`trunk_host_is_local`) and stops the apply, which keeps the old files. A name that does not
+  resolve within three seconds passes, and Asterisk resolves names again when it loads them, so
+  this check guards against mistakes and can't promise what DNS answers later.
 - The From user is looked at before the address (`endpoint_identifier_order = username,ip` in
   `pjsip.conf`). A request that names a device gets that device's challenge, also when it comes
   from a trunk's address. Asterisk sorts its identifiers when their modules load, so this order
