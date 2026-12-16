@@ -86,10 +86,18 @@ export function deleteSlot(id: string): Promise<unknown> {
 }
 
 /** A parked call the signed-in person may take back, with its slot (GET /api/me/parked) */
+const MyParkedParty = v.object({ extension: v.string(), name: v.string(), number: v.string() });
+
 export const MyParkedCall = v.object({
-	...ParkedCall.entries,
+	call_id: v.string(),
+	slot_id: v.string(),
 	slot_number: v.string(),
-	slot_name: v.string()
+	slot_name: v.string(),
+	/** Who waits; name and number are empty for a caller who hid their number */
+	party: MyParkedParty,
+	parker: MyParkedParty,
+	parked_at: v.string(),
+	returns_at: v.string()
 });
 export type MyParkedCall = v.InferOutput<typeof MyParkedCall>;
 export const MyParkedCallPage = pageOf(MyParkedCall);

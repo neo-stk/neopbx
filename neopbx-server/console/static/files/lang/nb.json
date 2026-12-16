@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "Parkert på {slot} av {name}",
+      "parked": "{name} er parkert.",
       "take": "Ta tilbake",
       "waiting": "{name}, venter {time}"
     },

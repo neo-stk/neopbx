@@ -1,14 +1,38 @@
 /**
  * The parked calls the person may take back (GET /api/me/parked: the
  * slots their extension reaches, the same rule as the retrieve code), as
- * rows above the caller with Take back. Read when the caller starts,
- * after each call event of one's own and every 15 seconds while the page
- * shows, because a colleague's parked call sends no event to the person.
+ * rows above the caller with Take back. Read when the caller starts, when
+ * a slot changes (parking.changed reaches everyone who may take a call
+ * back from it), after events of calls one is part of, and once a minute
+ * as a fallback; never while the page is hidden.
  */
 
 import { listMyParked, retrieveCall, type MyParkedCall } from '#lib/api/parking.ts';
+import type { ConsoleEvent } from '#lib/shell/live-events.svelte.ts';
 
-export const PARKED_POLL_MS = 15_000;
+export const PARKED_POLL_MS = 60_000;
+
+/** The extensions a call event names: its parties, who called, who was called and who answered */
+function extensionsOf(call: unknown): string[] {
+	if (!call || typeof call !== 'object') return [];
+	const c = call as { from?: unknown; to?: unknown; answered_by?: unknown; parties?: unknown };
+	const parties = [c.from, c.to, c.answered_by, ...(Array.isArray(c.parties) ? c.parties : [])];
+	return parties
+		.map((p) => (p && typeof p === 'object' ? (p as { extension_id?: unknown }).extension_id : undefined))
+		.filter((id): id is string => typeof id === 'string' && id !== '');
+}
+
+/**
+ * Whether an event of the console's socket may have changed one's parked
+ * calls: a slot changed, the socket came back, or a call one's own
+ * extension is part of changed (a park or a take back of one's own).
+ * Calls of colleagues that a manager sees go by.
+ */
+export function changesParked(ev: ConsoleEvent, ownExtension: string): boolean {
+	if (ev.type === 'parking.changed' || ev.type === 'resync') return true;
+	if (!ev.type.startsWith('call.') || !ownExtension) return false;
+	return extensionsOf(ev.call).includes(ownExtension);
+}
 
 class Parked {
 	items = $state.raw<MyParkedCall[]>([]);

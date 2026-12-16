@@ -71822,10 +71822,10 @@
             "description": "An id: digits as text."
           },
           "party": {
-            "$ref": "#/components/schemas/ParkedParty"
+            "$ref": "#/components/schemas/MyParkedParty"
           },
           "parker": {
-            "$ref": "#/components/schemas/ParkedParty"
+            "$ref": "#/components/schemas/MyParkedParty"
           },
           "parked_at": {
             "type": "string",
@@ -71862,6 +71862,29 @@
           }
         },
         "unevaluatedProperties": false
+      },
+      "MyParkedParty": {
+        "type": "object",
+        "required": [
+          "extension",
+          "name",
+          "number"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "extension": {
+            "type": "string",
+            "description": "The extension's number when the party is a person of the phone system, else empty."
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "description": "Empty for a caller who hid their number."
+          }
+        },
+        "description": "Who waits on a slot or who parked the call, without ids."
       },
       "OwnCallPage": {
         "allOf": [

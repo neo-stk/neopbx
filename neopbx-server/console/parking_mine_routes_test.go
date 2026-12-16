@@ -122,6 +122,12 @@ func TestMyParkedCallsAreTheOnesIMayTakeBack(t *testing.T) {
 		if len(b) != 1 || b[slotB] == nil || b[slotB]["call_id"] != callB {
 			t.Errorf("ben's parked calls: %v", b)
 		}
+		// The entries name people, not their extension ids
+		for _, who := range []string{"party", "parker"} {
+			if _, has := a[slotA][who].(map[string]any)["extension_id"]; has {
+				t.Errorf("the %s of a parked call carries an extension id: %v", who, a[slotA])
+			}
+		}
 		// The list and the retrieve route agree slot by slot. A call id
 		// that does not wait there answers not_parked where the person may
 		// retrieve, and like a missing slot where they may not.

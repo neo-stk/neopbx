@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "مركونة على {slot} بواسطة {name}",
+      "parked": "تم ركن {name}.",
       "take": "استعادة",
       "waiting": "{name}، تنتظر منذ {time}"
     },

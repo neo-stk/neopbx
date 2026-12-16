@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "Parkolva itt: {slot}, parkoltatta: {name}",
+      "parked": "{name} parkolva.",
       "take": "Visszavétel",
       "waiting": "{name}, vár: {time}"
     },

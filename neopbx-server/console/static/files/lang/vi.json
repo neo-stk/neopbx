@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "Đã giữ ở {slot} bởi {name}",
+      "parked": "Đã giữ cuộc gọi {name}.",
       "take": "Lấy lại",
       "waiting": "{name}, đang chờ {time}"
     },

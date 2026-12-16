@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "Aparcada en {slot} por {name}",
+      "parked": "{name} está aparcada.",
       "take": "Recuperar",
       "waiting": "{name}, esperando {time}"
     },
