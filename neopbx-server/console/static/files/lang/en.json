@@ -938,6 +938,7 @@
     "role_not_department": "This is not a department role.",
     "role_not_found": "This role does not exist.",
     "role_not_system": "This is not a system role.",
+    "roles_notice_not_sent": "The owners could not be told of this change to a system role or to an account that holds one, so it was not made: {reason}. Make the change in the console.",
     "route_point_call_not_waiting": "This call no longer waits at this route point.",
     "route_point_not_found": "This route point does not exist, or you may not see it.",
     "route_point_timeout_invalid": "The waiting time must be 1 to 300 seconds.",

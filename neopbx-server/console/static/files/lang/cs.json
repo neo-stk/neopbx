@@ -938,6 +938,7 @@
     "role_not_department": "Toto není role oddělení.",
     "role_not_found": "Tato role neexistuje.",
     "role_not_system": "Toto není systémová role.",
+    "roles_notice_not_sent": "Vlastníky nebylo možné informovat o této změně systémové role nebo účtu, který ji má, proto nebyla provedena: {reason}. Proveďte změnu v konzoli.",
     "route_point_call_not_waiting": "Tento hovor už na tomto směrovacím bodu nečeká.",
     "route_point_not_found": "Tento směrovací bod neexistuje, nebo ho nesmíte vidět.",
     "route_point_timeout_invalid": "Doba čekání musí být 1 až 300 sekund.",

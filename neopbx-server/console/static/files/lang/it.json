@@ -938,6 +938,7 @@
     "role_not_department": "Questo non è un ruolo di reparto.",
     "role_not_found": "Questo ruolo non esiste.",
     "role_not_system": "Questo non è un ruolo di sistema.",
+    "roles_notice_not_sent": "Non è stato possibile avvisare i proprietari di questa modifica a un ruolo di sistema o a un account che ne ha uno, quindi non è stata eseguita: {reason}. Esegui la modifica nella console.",
     "route_point_call_not_waiting": "Questa chiamata non attende più in questo punto di instradamento.",
     "route_point_not_found": "Questo punto di instradamento non esiste o non puoi vederlo.",
     "route_point_timeout_invalid": "Il tempo di attesa deve essere da 1 a 300 secondi.",

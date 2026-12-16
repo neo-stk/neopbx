@@ -938,6 +938,7 @@
     "role_not_department": "Ez nem részlegszerepkör.",
     "role_not_found": "Ez a szerepkör nem létezik.",
     "role_not_system": "Ez nem rendszerszerepkör.",
+    "roles_notice_not_sent": "A tulajdonosokat nem lehetett értesíteni egy rendszerszerepkör vagy egy rendszerszerepkörrel rendelkező fiók e változásáról, ezért nem történt meg: {reason}. A változtatást a konzolban végezd el.",
     "route_point_call_not_waiting": "Ez a hívás már nem vár ennél az útválasztási pontnál.",
     "route_point_not_found": "Ez az útválasztási pont nem létezik, vagy nem láthatod.",
     "route_point_timeout_invalid": "A várakozási idő 1–300 másodperc lehet.",

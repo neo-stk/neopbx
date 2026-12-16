@@ -938,6 +938,7 @@
     "role_not_department": "부서 역할이 아닙니다.",
     "role_not_found": "이 역할은 존재하지 않습니다.",
     "role_not_system": "시스템 역할이 아닙니다.",
+    "roles_notice_not_sent": "시스템 역할 또는 시스템 역할이 있는 계정에 대한 이 변경을 소유자에게 알릴 수 없어 변경하지 않았습니다: {reason}. 콘솔에서 변경하세요.",
     "route_point_call_not_waiting": "이 통화는 더 이상 이 라우트 포인트에서 대기하지 않습니다.",
     "route_point_not_found": "이 라우트 포인트가 없거나 볼 권한이 없습니다.",
     "route_point_timeout_invalid": "대기 시간은 1~300초여야 합니다.",

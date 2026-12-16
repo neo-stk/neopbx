@@ -938,6 +938,7 @@
     "role_not_department": "Tämä ei ole osastorooli.",
     "role_not_found": "Tätä roolia ei ole.",
     "role_not_system": "Tämä ei ole järjestelmärooli.",
+    "roles_notice_not_sent": "Omistajille ei voitu ilmoittaa tästä järjestelmäroolin tai järjestelmäroolin omaavan tilin muutoksesta, joten sitä ei tehty: {reason}. Tee muutos konsolissa.",
     "route_point_call_not_waiting": "Tämä puhelu ei enää odota tässä reitityspisteessä.",
     "route_point_not_found": "Tätä reitityspistettä ei ole, tai et saa nähdä sitä.",
     "route_point_timeout_invalid": "Odotusajan on oltava 1–300 sekuntia.",

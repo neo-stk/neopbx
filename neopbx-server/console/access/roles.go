@@ -271,6 +271,15 @@ func RoleSubject(key string) string { return "role:" + key }
 // AccountSubject is the panel_access subject of an account.
 func AccountSubject(id int64) string { return "account:" + strconv.FormatInt(id, 10) }
 
+// HeldWithSystemRole reports whether an account with a system role holds
+// the role in one of its departments too.
+func HeldWithSystemRole(ctx context.Context, q store.Querier, key string) (bool, error) {
+	var n int
+	err := q.QueryRow(ctx, `SELECT COUNT(*) FROM memberships m JOIN accounts a ON a.id = m.account_id
+		WHERE m.role = ? AND a.system_role <> ''`, key).Scan(&n)
+	return n > 0, err
+}
+
 // PanelRows reads the panel access rows of a subject.
 func PanelRows(ctx context.Context, q store.Querier, subject string) (map[string]Level, error) {
 	rows, err := q.Query(ctx, `SELECT section, level FROM panel_access WHERE subject = ?`, subject)

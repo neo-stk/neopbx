@@ -938,6 +938,7 @@
     "role_not_department": "Acesta nu este un rol de departament.",
     "role_not_found": "Acest rol nu există.",
     "role_not_system": "Acesta nu este un rol de sistem.",
+    "roles_notice_not_sent": "Proprietarii nu au putut fi anunțați despre această schimbare a unui rol de sistem sau a unui cont care are unul, așa că nu a fost făcută: {reason}. Fă schimbarea în consolă.",
     "route_point_call_not_waiting": "Acest apel nu mai așteaptă la acest punct de rutare.",
     "route_point_not_found": "Acest punct de rutare nu există sau nu ai voie să-l vezi.",
     "route_point_timeout_invalid": "Timpul de așteptare trebuie să fie de 1 până la 300 de secunde.",

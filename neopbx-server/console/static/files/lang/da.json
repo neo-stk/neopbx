@@ -938,6 +938,7 @@
     "role_not_department": "Dette er ikke en afdelingsrolle.",
     "role_not_found": "Denne rolle findes ikke.",
     "role_not_system": "Dette er ikke en systemrolle.",
+    "roles_notice_not_sent": "Ejerne kunne ikke få besked om denne ændring af en systemrolle eller en konto med en systemrolle, så den blev ikke foretaget: {reason}. Foretag ændringen i konsollen.",
     "route_point_call_not_waiting": "Dette opkald venter ikke længere ved dette routingpunkt.",
     "route_point_not_found": "Dette routingpunkt findes ikke, eller du må ikke se det.",
     "route_point_timeout_invalid": "Ventetiden skal være 1 til 300 sekunder.",

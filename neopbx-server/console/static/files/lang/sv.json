@@ -938,6 +938,7 @@
     "role_not_department": "Det här är ingen avdelningsroll.",
     "role_not_found": "Den här rollen finns inte.",
     "role_not_system": "Det här är ingen systemroll.",
+    "roles_notice_not_sent": "Ägarna kunde inte meddelas om den här ändringen av en systemroll eller ett konto med en systemroll, så den gjordes inte: {reason}. Gör ändringen i konsolen.",
     "route_point_call_not_waiting": "Samtalet väntar inte längre vid den här routningspunkten.",
     "route_point_not_found": "Den här routningspunkten finns inte, eller så får du inte se den.",
     "route_point_timeout_invalid": "Väntetiden måste vara 1 till 300 sekunder.",

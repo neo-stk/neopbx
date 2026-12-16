@@ -938,6 +938,7 @@
     "role_not_department": "Đây không phải là vai trò phòng ban.",
     "role_not_found": "Vai trò này không tồn tại.",
     "role_not_system": "Đây không phải là vai trò hệ thống.",
+    "roles_notice_not_sent": "Không thể báo cho chủ sở hữu về thay đổi này với vai trò hệ thống hoặc tài khoản có vai trò đó, nên thay đổi chưa được thực hiện: {reason}. Hãy thực hiện thay đổi trong bảng điều khiển.",
     "route_point_call_not_waiting": "Cuộc gọi này không còn chờ tại điểm định tuyến này.",
     "route_point_not_found": "Điểm định tuyến này không tồn tại, hoặc bạn không được xem.",
     "route_point_timeout_invalid": "Thời gian chờ phải từ 1 đến 300 giây.",

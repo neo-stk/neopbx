@@ -938,6 +938,7 @@
     "role_not_department": "這不是部門角色。",
     "role_not_found": "此角色不存在。",
     "role_not_system": "這不是系統角色。",
+    "roles_notice_not_sent": "無法將對系統角色或擁有系統角色之帳戶的此變更通知擁有者，因此未進行變更：{reason}。請在主控台中進行變更。",
     "route_point_call_not_waiting": "此通話已不在此路由點等待。",
     "route_point_not_found": "此路由點不存在，或你無權檢視。",
     "route_point_timeout_invalid": "等待時間必須為 1 到 300 秒。",

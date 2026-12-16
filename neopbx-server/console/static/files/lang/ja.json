@@ -938,6 +938,7 @@
     "role_not_department": "これは部署ロールではありません。",
     "role_not_found": "このロールは存在しません。",
     "role_not_system": "これはシステムロールではありません。",
+    "roles_notice_not_sent": "システムロール、またはそれを持つアカウントへのこの変更をオーナーに通知できなかったため、変更は行われませんでした: {reason}。変更はコンソールで行ってください。",
     "route_point_call_not_waiting": "この通話はもうこのルートポイントで待っていません。",
     "route_point_not_found": "このルートポイントは存在しないか、表示する権限がありません。",
     "route_point_timeout_invalid": "待ち時間は 1〜300 秒にしてください。",

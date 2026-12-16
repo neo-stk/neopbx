@@ -28,6 +28,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
@@ -222,7 +223,11 @@ func (c *change) apply(w http.ResponseWriter, r *http.Request, before *pbxmail.S
 			if why.detail != "" {
 				reason += " (" + oneLine(why.detail) + ")"
 			}
-			kit.FailCode(w, r, http.StatusConflict, kit.T(r, "api_errors.relay_notice_not_sent", kit.Vars{"reason": reason}), "relay_notice_not_sent")
+			sentence := "api_errors.relay_notice_not_sent"
+			if c.h.area == AreaRoles {
+				sentence = "api_errors.roles_notice_not_sent"
+			}
+			kit.FailCode(w, r, http.StatusConflict, kit.T(r, sentence, kit.Vars{"reason": reason}), "relay_notice_not_sent")
 			return false
 		}
 	}
@@ -279,12 +284,25 @@ func notify(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request,
 		return
 	}
 	sender := securitymail.New(d)
+	told := 0
 	for _, n := range notices {
-		if _, err := sender.Queue(ctx, d.Store, n); err != nil {
+		queued, err := sender.Queue(ctx, d.Store, n)
+		if err != nil {
 			logging.Logf("api", "WARN: queue the settings notice: %v", err)
+		}
+		if queued {
+			told++
 		}
 	}
 	sender.Wake()
+	// A session's change of a system role goes through without mail; the
+	// event log then says that owners were not told (P151c)
+	if p := authn.From(r); p != nil && p.Token == nil && area == AreaRoles && told < len(notices) {
+		if err := auditlog.Write(ctx, d.Store, authn.Actor(r), auditlog.Entry{Action: "security.owners_not_told",
+			TargetType: "server", Details: map[string]any{"area": area, "owners": len(notices), "told": told}}); err != nil {
+			logging.Logf("api", "WARN: log the owners not told: %v", err)
+		}
+	}
 }
 
 // noticeNotSent is notifyNow's answer when the owners could not be told:

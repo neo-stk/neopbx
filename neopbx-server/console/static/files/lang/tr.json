@@ -938,6 +938,7 @@
     "role_not_department": "Bu bir departman rolü değil.",
     "role_not_found": "Bu rol mevcut değil.",
     "role_not_system": "Bu bir sistem rolü değil.",
+    "roles_notice_not_sent": "Sahipler bir sistem rolündeki veya sistem rolü olan bir hesaptaki bu değişiklikten haberdar edilemedi, bu yüzden değişiklik yapılmadı: {reason}. Değişikliği konsoldan yap.",
     "route_point_call_not_waiting": "Bu çağrı artık bu yönlendirme noktasında beklemiyor.",
     "route_point_not_found": "Bu yönlendirme noktası yok veya onu göremezsin.",
     "route_point_timeout_invalid": "Bekleme süresi 1 ile 300 saniye arasında olmalı.",

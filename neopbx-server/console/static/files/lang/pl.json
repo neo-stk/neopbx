@@ -938,6 +938,7 @@
     "role_not_department": "To nie jest rola działu.",
     "role_not_found": "Ta rola nie istnieje.",
     "role_not_system": "To nie jest rola systemowa.",
+    "roles_notice_not_sent": "Nie udało się powiadomić właścicieli o tej zmianie roli systemowej lub konta, które ją ma, więc jej nie wprowadzono: {reason}. Wprowadź zmianę w konsoli.",
     "route_point_call_not_waiting": "To połączenie nie czeka już w tym punkcie routingu.",
     "route_point_not_found": "Ten punkt routingu nie istnieje lub nie możesz go zobaczyć.",
     "route_point_timeout_invalid": "Czas oczekiwania musi wynosić od 1 do 300 sekund.",

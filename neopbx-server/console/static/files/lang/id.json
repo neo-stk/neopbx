@@ -938,6 +938,7 @@
     "role_not_department": "Ini bukan peran departemen.",
     "role_not_found": "Peran ini tidak ada.",
     "role_not_system": "Ini bukan peran sistem.",
+    "roles_notice_not_sent": "Pemilik tidak dapat diberi tahu tentang perubahan pada peran sistem atau akun yang memilikinya ini, jadi perubahan tidak dilakukan: {reason}. Lakukan perubahan di konsol.",
     "route_point_call_not_waiting": "Panggilan ini tidak lagi menunggu di titik rute ini.",
     "route_point_not_found": "Titik rute ini tidak ada, atau kamu tidak boleh melihatnya.",
     "route_point_timeout_invalid": "Waktu tunggu harus 1 sampai 300 detik.",

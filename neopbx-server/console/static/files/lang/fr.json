@@ -938,6 +938,7 @@
     "role_not_department": "Ce rôle n’est pas un rôle de service.",
     "role_not_found": "Ce rôle n’existe pas.",
     "role_not_system": "Ce rôle n’est pas un rôle système.",
+    "roles_notice_not_sent": "Les propriétaires n'ont pas pu être prévenus de ce changement d'un rôle système ou d'un compte qui en a un, il n'a donc pas été fait : {reason}. Fais le changement dans la console.",
     "route_point_call_not_waiting": "Cet appel n'attend plus à ce point de routage.",
     "route_point_not_found": "Ce point de routage n'existe pas, ou vous ne pouvez pas le voir.",
     "route_point_timeout_invalid": "Le temps d'attente doit être de 1 à 300 secondes.",

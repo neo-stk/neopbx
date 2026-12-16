@@ -938,6 +938,7 @@
     "role_not_department": "Este no es un rol de departamento.",
     "role_not_found": "Este rol no existe.",
     "role_not_system": "Este no es un rol del sistema.",
+    "roles_notice_not_sent": "No se pudo avisar a los propietarios de este cambio en un rol del sistema o en una cuenta que tiene uno, así que no se hizo: {reason}. Haz el cambio en la consola.",
     "route_point_call_not_waiting": "Esta llamada ya no espera en este punto de enrutamiento.",
     "route_point_not_found": "Este punto de enrutamiento no existe o no puedes verlo.",
     "route_point_timeout_invalid": "El tiempo de espera debe ser de 1 a 300 segundos.",

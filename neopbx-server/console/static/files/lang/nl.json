@@ -938,6 +938,7 @@
     "role_not_department": "Dit is geen afdelingsrol.",
     "role_not_found": "Deze rol bestaat niet.",
     "role_not_system": "Dit is geen systeemrol.",
+    "roles_notice_not_sent": "De eigenaren konden niet worden ingelicht over deze wijziging van een systeemrol of een account met een systeemrol, dus is ze niet doorgevoerd: {reason}. Voer de wijziging uit in de console.",
     "route_point_call_not_waiting": "Dit gesprek wacht niet meer bij dit routeringspunt.",
     "route_point_not_found": "Dit routeringspunt bestaat niet, of je mag het niet zien.",
     "route_point_timeout_invalid": "De wachttijd moet 1 tot 300 seconden zijn.",

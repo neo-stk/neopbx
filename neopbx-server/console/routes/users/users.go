@@ -43,15 +43,16 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Post("/api/users", h.create, d.RequirePermission("account.create"))
 	d.Router.Post("/api/users/email-confirmations", h.confirmEmails, d.RequirePermission("account.edit"), a.StepUpForSessions)
 	d.Router.Get("/api/users/{id}", h.get, d.RequirePermission("account.view"))
-	d.Router.Patch("/api/users/{id}", h.update, d.RequirePermission("account.edit"))
-	// Who holds a system role is a sign-in setting (P151c): the handlers
-	// call signinsettings.ChangeRoles for an account with one
+	// Who holds a system role is a sign-in setting (P151c), and so is how
+	// one signs in as such an account (P151d): the handlers call
+	// signinsettings.ChangeRoles for an account with a system role
 	roles := signinsettings.ChangesPart(d, a, signinsettings.AreaRoles)
+	d.Router.Patch("/api/users/{id}", h.update, d.RequirePermission("account.edit"), roles)
 	d.Router.Delete("/api/users/{id}", h.remove, d.RequirePermission("account.delete"), roles)
 	d.Router.Post("/api/users/{id}/disable", h.disable, d.RequirePermission("account.edit"), roles)
 	d.Router.Post("/api/users/{id}/enable", h.enable, d.RequirePermission("account.edit"), roles)
 	d.Router.Put("/api/users/{id}/system-role", h.systemRole, d.RequirePermission("role.assign"), roles)
-	d.Router.Post("/api/users/{id}/password-link", h.passwordLink, d.RequirePermission("account.edit"), a.StepUpForSessions)
+	d.Router.Post("/api/users/{id}/password-link", h.passwordLink, d.RequirePermission("account.edit"), a.StepUpForSessions, roles)
 	d.Router.Delete("/api/users/{id}/second-factor", h.removeFactor, d.RequirePermission("account.edit"), a.RequireStepUp)
 	d.Router.Post("/api/users/{id}/directory-entry/release", h.releaseEntry, d.RequirePermission("account.edit"), a.RequireStepUp)
 	d.Router.Put("/api/users/{id}/avatar", h.setPicture, d.RequirePermission("account.edit"),
@@ -62,7 +63,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Delete("/api/users/{id}/sessions", h.endSessions, d.RequirePermission("account.sessions"))
 	d.Router.Delete("/api/users/{id}/sessions/{session_id}", h.endSession, d.RequirePermission("account.sessions"))
 	d.Router.Get("/api/users/{id}/panel-access", h.panelAccess, d.RequirePermission("role.view"))
-	d.Router.Put("/api/users/{id}/panel-access", h.setPanelAccess, d.RequirePermission("role.edit"))
+	d.Router.Put("/api/users/{id}/panel-access", h.setPanelAccess, d.RequirePermission("role.edit"), roles)
 	h.registerInvitations(d, a)
 	h.registerPeople(d)
 }
@@ -477,6 +478,11 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	if confirmed && p.Email == "" {
 		confirmed = false
 	}
+	// A password reset goes to this address: for an account with a system
+	// role it is a sign-in setting (P151d)
+	if a.SystemRole != "" && (p.Email != a.Email || confirmed != a.EmailConfirmed) && !signinsettings.ChangeRoles(w, r) {
+		return
+	}
 	ctx := r.Context()
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if confirmed && (p.Email != a.Email || !a.EmailConfirmed) {
@@ -705,6 +711,11 @@ func (h *handlers) passwordLink(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	publicURL := h.a.MailURL(ctx)
 	if in.SendMail && !routeutil.RequireMailAddress(w, r, publicURL) {
+		return
+	}
+	// A password link signs one in as the account: for an account with a
+	// system role it is a sign-in setting (P151d)
+	if a.SystemRole != "" && !signinsettings.ChangeRoles(w, r) {
 		return
 	}
 	var out linkAnswer
@@ -1003,6 +1014,10 @@ func (h *handlers) setPanelAccess(w http.ResponseWriter, r *http.Request) {
 		Sections map[string]string `json:"sections"`
 	}
 	if !kit.Bind(w, r, &in) {
+		return
+	}
+	// Panel access caps what a system role holds (P151d)
+	if a.SystemRole != "" && !signinsettings.ChangeRoles(w, r) {
 		return
 	}
 	ctx := r.Context()

@@ -938,6 +938,7 @@
     "role_not_department": "Dette er ikke en avdelingsrolle.",
     "role_not_found": "Denne rollen finnes ikke.",
     "role_not_system": "Dette er ikke en systemrolle.",
+    "roles_notice_not_sent": "Eierne kunne ikke varsles om denne endringen av en systemrolle eller en konto med en systemrolle, så den ble ikke gjort: {reason}. Gjør endringen i konsollen.",
     "route_point_call_not_waiting": "Denne samtalen venter ikke lenger ved dette rutingpunktet.",
     "route_point_not_found": "Dette rutingpunktet finnes ikke, eller du kan ikke se det.",
     "route_point_timeout_invalid": "Ventetiden må være 1 til 300 sekunder.",

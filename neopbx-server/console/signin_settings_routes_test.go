@@ -32,8 +32,13 @@ var (
 	signInTables = map[string]bool{"oidc_providers": true, "backup_targets": true}
 	// holderWrite finds SQL that changes who holds a system role or what
 	// a role holds: an account's system role or status, an account
-	// deleted, a role's permissions (P151c)
-	holderWrite = regexp.MustCompile("(?is)\\bUPDATE\\s+[\"`]?accounts[\"`]?\\s+SET\\b.*\\b(system_role|status)\\s*=|\\bDELETE\\s+FROM\\s+[\"`]?accounts\\b|\\b(INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+[\"`]?role_permissions\\b")
+	// deleted, a role's permissions or panel access (P151c, P151d)
+	// holderSignIn finds SQL that changes how one signs in as an account:
+	// its mail address, a password link (P151d). A route that reaches it
+	// may be declared with AreaRoles; it must, for an account with a
+	// system role, which the route's tests hold.
+	holderSignIn = regexp.MustCompile("(?is)\\bUPDATE\\s+[\"`]?accounts[\"`]?\\s+SET\\s+email\\s*=|\\bINSERT\\s+INTO\\s+[\"`]?password_links\\b")
+	holderWrite  = regexp.MustCompile("(?is)\\bUPDATE\\s+[\"`]?accounts[\"`]?\\s+SET\\b.*\\b(system_role|status)\\s*=|\\bDELETE\\s+FROM\\s+[\"`]?accounts\\b|\\b(INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+[\"`]?(role_permissions|panel_access)\\b")
 )
 
 // configWriters are the store's functions that write server_config.
@@ -198,10 +203,13 @@ func TestEveryRouteThatTouchesASignInSettingDeclaresIt(t *testing.T) {
 		return false
 	}
 	writes, sessionWrites := map[string]bool{}, map[string]bool{}
-	holders := map[string]bool{}
+	holders, signIns := map[string]bool{}, map[string]bool{}
 	for fn := range g.calls {
 		if g.holds(fn, holderWrite) && mappedRoles[fn] == "" {
 			holders[fn] = true
+		}
+		if g.holds(fn, holderSignIn) {
+			signIns[fn] = true
 		}
 		if (direct(fn, holds(signInKeys)) && direct(fn, writesConfig)) || writesTable(fn) {
 			writes[fn] = true
@@ -241,10 +249,12 @@ func TestEveryRouteThatTouchesASignInSettingDeclaresIt(t *testing.T) {
 		}
 		from := g.reach(r.handler, controller)
 		var wrote, tested, session, held []string
+		signIn := false
 		for fn := range from {
 			if holders[fn] {
 				held = append(held, trail(from, fn))
 			}
+			signIn = signIn || signIns[fn]
 			if writes[fn] {
 				wrote = append(wrote, trail(from, fn))
 			}
@@ -268,7 +278,7 @@ func TestEveryRouteThatTouchesASignInSettingDeclaresIt(t *testing.T) {
 		case len(held) > 0 && (kind != signinsettings.KindPart || areas[key] != signinsettings.AreaRoles):
 			t.Errorf("%s changes who holds a system role, or what one holds, without declaring it (signinsettings.ChangesPart with AreaRoles where it is registered):\n  %s",
 				key, strings.Join(held, "\n  "))
-		case areas[key] == signinsettings.AreaRoles && len(held) == 0:
+		case areas[key] == signinsettings.AreaRoles && len(held) == 0 && !signIn:
 			t.Errorf("%s is declared as changing system roles, but reaches none of their stores", key)
 		case areas[key] == signinsettings.AreaRoles && len(wrote)+len(tested)+len(session) > 0:
 			t.Errorf("%s changes system roles and a sign-in setting: split the route", key)

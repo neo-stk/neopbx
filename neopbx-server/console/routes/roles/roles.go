@@ -36,7 +36,10 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Put("/api/roles/{key}/permissions", h.setPermissions, d.RequirePermission("role.edit"),
 		signinsettings.ChangesPart(d, a, signinsettings.AreaRoles))
 	d.Router.Get("/api/roles/{key}/panel-access", h.panelAccess, d.RequirePermission("role.view"))
-	d.Router.Put("/api/roles/{key}/panel-access", h.setPanelAccess, d.RequirePermission("role.edit"))
+	// Panel access caps what a system role holds: of a system role, or of
+	// a role an account with a system role holds too (P151d)
+	d.Router.Put("/api/roles/{key}/panel-access", h.setPanelAccess, d.RequirePermission("role.edit"),
+		signinsettings.ChangesPart(d, a, signinsettings.AreaRoles))
 }
 
 type permissionView struct {
@@ -310,6 +313,20 @@ func (h *handlers) setPanelAccess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	// The highest level of an account's roles counts, so a department
+	// role's row lifts the cap of a system role held with it
+	capsSystem := info.System()
+	if !capsSystem {
+		held, err := access.HeldWithSystemRole(ctx, h.d.Store, info.Key)
+		if err != nil {
+			routeutil.Internal(w, r, "holders", err)
+			return
+		}
+		capsSystem = held
+	}
+	if capsSystem && !signinsettings.ChangeRoles(w, r) {
+		return
+	}
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if err := access.SetPanelRows(ctx, tx, access.RoleSubject(info.Key), in.Sections); err != nil {
 			return err

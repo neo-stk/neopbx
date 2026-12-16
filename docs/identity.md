@@ -475,17 +475,28 @@ Who holds a system role follows the same rules, because a system role carries th
 server settings, integrations and roles (decision P151c): giving or taking one
 (`PUT /api/users/{id}/system-role`), changing what one holds (`PUT /api/roles/{key}/permissions` of
 `system_admin` or a custom role based on it), and disabling, enabling or deleting an account that
-has one. A browser session needs a step-up for these; a token needs the setting on. Department roles
-and accounts without a system role are not affected. A new role has no holders, and a role with
-holders cannot be deleted, so creating and deleting roles stay as they are.
+has one. So does how one signs in as an account with a system role, the token's own owner's
+included (decision P151d): a password link for it (`POST /api/users/{id}/password-link`) and a
+change of its mail address or of whether that address is confirmed (`PATCH /api/users/{id}`),
+since a password reset goes to that address. Panel access caps what a system role holds, so its
+changes follow the rules too: of a system role, of an account with one
+(`PUT /api/users/{id}/panel-access`), and of a department role that such an account also holds
+(`PUT /api/roles/{key}/panel-access`), since the highest level of an account's roles counts. A
+browser session needs a step-up for these; a token needs the setting on. A token never changes its
+own owner's account: the account routes manage no account of one's own, and the own-account routes
+(`/api/me`) take browser sessions only. Department roles, and accounts without a system role, are
+not affected. A new role has no holders, and a role with holders cannot be deleted, so creating and
+deleting roles stay as they are.
 
 The owners are told of a token's change of the mail server or of a system role before it takes
 effect, through the mail server as it is: the first decides where mail goes, the second who the
 owners are. When they cannot be told first (mail off, no owner with an address, the mail server
-refusing), the token's change does not happen (409 `relay_notice_not_sent`, with the reason). Every
-other change by a token is told after it. A system role changed in a browser session needs the
-step-up and is not held back by mail: every other owner gets a notice with the change whenever mail
-works, and the audit log has it either way.
+refusing), the token's change does not happen (409 `relay_notice_not_sent`, with the reason, in a
+sentence of its own for each of the two). Every other change by a token is told after it. A change
+of the system roles in a browser session needs the step-up and is not held back by mail: every other
+owner gets a notice with the change whenever mail works, and the audit log has it either way. When
+an owner could not be told, the audit log also has one entry `security.owners_not_told` with how
+many owners there were and how many were told.
 
 The console address (`public_url`) and the setting for tokens itself change only in a browser
 session after a step-up, never by a token.
@@ -494,7 +505,8 @@ Every route that writes or tests one of these settings says so where it is regis
 (`signinsettings.Changes`, `ChangesPart`, `Tests`, or `SessionOnly` for the console address and the
 setting for tokens), and one piece of code applies the setting for tokens, the step-up and the
 notice to all of them (decisions P151b, P151c). A test of the server's code fails for a route that
-reaches the stores of these settings or of the system roles without saying so, for a route it finds
+reaches the stores of these settings or of the system roles, panel access included, without saying
+so, for a route it finds
 in the code but the test server does not run (`GET /metrics`, which needs a metrics token, is named
 with its reason), for a handler it cannot read as a function, and for SQL outside the store that
 writes the settings table or a provider table.

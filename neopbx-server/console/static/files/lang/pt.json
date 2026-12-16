@@ -938,6 +938,7 @@
     "role_not_department": "Esta função não é uma função de departamento.",
     "role_not_found": "Esta função não existe.",
     "role_not_system": "Esta função não é uma função de sistema.",
+    "roles_notice_not_sent": "Não foi possível avisar os proprietários desta alteração a uma função de sistema ou a uma conta que tem uma, por isso ela não foi feita: {reason}. Faça a alteração na consola.",
     "route_point_call_not_waiting": "Esta chamada já não espera neste ponto de encaminhamento.",
     "route_point_not_found": "Este ponto de encaminhamento não existe ou não o pode ver.",
     "route_point_timeout_invalid": "O tempo de espera deve ser de 1 a 300 segundos.",

@@ -938,6 +938,7 @@
     "role_not_department": "Das ist keine Abteilungsrolle.",
     "role_not_found": "Diese Rolle gibt es nicht.",
     "role_not_system": "Das ist keine Systemrolle.",
+    "roles_notice_not_sent": "Die Eigentümer konnten über diese Änderung an einer Systemrolle oder einem Konto mit Systemrolle nicht informiert werden, deshalb wurde sie nicht gemacht: {reason}. Mach die Änderung in der Konsole.",
     "route_point_call_not_waiting": "Dieser Anruf wartet nicht mehr an diesem Routingpunkt.",
     "route_point_not_found": "Diesen Routingpunkt gibt es nicht, oder du darfst ihn nicht sehen.",
     "route_point_timeout_invalid": "Die Wartezeit muss 1 bis 300 Sekunden betragen.",

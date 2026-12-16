@@ -120,8 +120,9 @@ func TestASystemRoleChangesOnlyUnderTheSignInSettingRules(t *testing.T) {
 
 // A session's change of a system role needs the step-up and is not held
 // back by mail. The other owners are told with it whenever mail works, the
-// one who made it is not; with mail off it goes through and the audit log
-// has it (decision P151c).
+// one who made it is not; with mail off it goes through, and the event
+// log has it and one entry that says the owners could not be told
+// (decisions P151c, P151d).
 func TestASessionsSystemRoleChangeIsToldToTheOtherOwners(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s, relay := mailServer(t, db)
@@ -160,6 +161,9 @@ func TestASessionsSystemRoleChangeIsToldToTheOtherOwners(t *testing.T) {
 		if got := notices(before); len(got) != 1 || got["clara@fernhill-it.example"] != 1 {
 			t.Errorf("with mail on, the notices of a session's change: %v, want one to clara", got)
 		}
+		if n := auditCount(t, db, "security.owners_not_told"); n != 0 {
+			t.Errorf("with mail on, %d entries say the owners were not told", n)
+		}
 
 		// Mail off: the change is not held back, and the audit log has it
 		owner.do("PUT", "/api/settings/mail", map[string]any{"host": "", "from_address": "pbx@fernhill-it.example"}).want(t, 200, "mail off")
@@ -172,6 +176,9 @@ func TestASessionsSystemRoleChangeIsToldToTheOtherOwners(t *testing.T) {
 		}
 		if got := notices(before); len(got) != 0 {
 			t.Errorf("notices went out with mail off: %v", got)
+		}
+		if n := auditCount(t, db, "security.owners_not_told"); n != 1 {
+			t.Errorf("with mail off, %d entries say the owners were not told, want 1", n)
 		}
 	})
 }
