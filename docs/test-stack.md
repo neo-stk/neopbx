@@ -164,6 +164,7 @@ The secrets folder holds:
 | `fake_idp_client_secret`       | The client secret the fake OpenID Connect provider takes                                   |
 | `fake_ldap_password`           | The password of the fake directory's people and its service account                       |
 | `fake_ldap_ca.pem`             | The fake directory's certificate                                                           |
+| `fake_ready`                   | Empty; `devseed fake-idp` writes it last, once its services listen and its files are there |
 
 Nothing prints them. Don't copy them into the repository, an issue or a screenshot.
 
@@ -173,7 +174,8 @@ A seeded instance also runs `devseed fake-idp` on two free ports of 127.0.0.1: a
 provider and an LDAP directory with StartTLS (`internal/fakeoidc`, `internal/fakeldap`). The seed
 step `identity` points the provider **Fernhill Login** and the directory settings at them, with
 127.0.0.1 as their allowed network; `idp_url` in the instance's folder holds the provider's
-address and `stop` ends it. The provider's sign-in page has a button per invented person:
+address and `stop` ends it. up.sh seeds only after `fake_ready` is there: the provider answers
+before the directory listens and before the directory's certificate is written. The provider's sign-in page has a button per invented person:
 Nora Vogel (group `fernhill-support-leads`, so manager in Support) and Emil Hartmann. The
 directory knows `lena.richter` (group `reception`, so receptionist) and `paul.schmitt`, with the
 password in `fake_ldap_password`. Without `devseed fake-idp` the step seeds the same settings,
