@@ -85,7 +85,9 @@ func listenForWords(name string) (<-chan string, func(), error) {
 		return nil, nil, err
 	}
 	out := make(chan string, 1)
+	done := make(chan struct{})
 	go func() {
+		defer close(done)
 		if err := windows.ConnectNamedPipe(h, nil); err != nil && !errors.Is(err, windows.ERROR_PIPE_CONNECTED) {
 			return
 		}
@@ -100,7 +102,20 @@ func listenForWords(name string) (<-chan string, func(), error) {
 		}
 		out <- b.String()
 	}()
-	return out, func() { windows.CloseHandle(h) }, nil
+	// A step that went well says nothing and never connects: the wait for it ends with a connection of
+	// this side's own before the pipe closes (closing it under a waiting call would wait as well)
+	closePipe := func() {
+		if c, err := windows.CreateFile(p, windows.GENERIC_WRITE, 0, nil, windows.OPEN_EXISTING,
+			windows.SECURITY_SQOS_PRESENT|windows.SECURITY_IDENTIFICATION, 0); err == nil {
+			windows.CloseHandle(c)
+		}
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+		}
+		windows.CloseHandle(h)
+	}
+	return out, closePipe, nil
 }
 
 // runAs starts exe with args through Windows' prompt for an administrator's

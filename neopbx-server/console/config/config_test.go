@@ -161,6 +161,9 @@ func TestEveryVariableInTheCodeIsASetting(t *testing.T) {
 	for _, v := range []string{"NEOPBX_TEST_POSTGRES_DSN", "NEOPBX_LOGGING_FATAL_CHILD", "NEOPBX_ASTERISK_IMAGE", "NEOPBX_SANDBOX"} {
 		known[v] = true
 	}
+	// The desktop fax printer program's, not the server's (docs/desktop-fax.md): ask Windows' prompt for the
+	// administrator's step even with the rights (the Windows runner's tests)
+	known["NEOPBX_FAX_PRINTER_ASK_WINDOWS"] = true
 	// The command line's own variables (the server's address and token
 	// for neopbx) are documented in its reference, and only package
 	// pbxcli may read them. None of them may be a setting of the server.
