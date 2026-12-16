@@ -352,7 +352,7 @@
 		});
 		if (Object.keys(account).length)
 			await step(['first_name', 'last_name', 'email', 'language', 'time_zone'], () =>
-				updateUser(p.user.id, account, p.user.updated_at).then((u) => {
+				withStepUp(() => updateUser(p.user.id, account, p.user.updated_at)).then((u) => {
 					// The next Save of this part goes on the copy this one made
 					if (person) person = { ...person, user: u };
 				})
@@ -501,7 +501,7 @@
 		if (!ok) return;
 		actionBusy = 'email';
 		try {
-			const saved = await updateUser(u.id, { email_confirmed: true });
+			const saved = await withStepUp(() => updateUser(u.id, { email_confirmed: true }));
 			if (person) person = { ...person, user: saved };
 			toast.success(t('users.email_marked_confirmed'));
 		} catch (err) {

@@ -301,7 +301,7 @@
 		<PanelAccessEditor
 			id="user-access"
 			load={() => getUserPanelAccess(user.id)}
-			save={canEditAccess ? (rows) => setUserPanelAccess(user.id, rows) : undefined}
+			save={canEditAccess ? (rows) => withStepUp(() => setUserPanelAccess(user.id, rows)) : undefined}
 		/>
 	</Sheet>
 {/if}

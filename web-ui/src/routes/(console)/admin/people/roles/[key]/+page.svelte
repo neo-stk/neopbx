@@ -272,7 +272,7 @@
 					<PanelAccessEditor
 						id="role-access"
 						load={() => getRolePanelAccess(key)}
-						save={editable ? (rows) => setRolePanelAccess(key, rows) : undefined}
+						save={editable ? (rows) => withStepUp(() => setRolePanelAccess(key, rows)) : undefined}
 					/>
 				{/if}
 			</section>
