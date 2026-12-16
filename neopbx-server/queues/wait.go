@@ -455,6 +455,7 @@ func (a *waitApp) Timer(c *engine.Call, name string) {
 		a.timeOut(c)
 	case timerSLA:
 		cl.slaBreached = true
+		c.SnapshotChanged()
 		q.stats.SLABreached++
 		m.publish(q)
 	case timerPosition:
@@ -467,6 +468,7 @@ func (a *waitApp) Timer(c *engine.Call, name string) {
 		key := q.cfg.CallbackKey
 		if a.play(c, Prompt{ID: PromptCallbackOffer, Key: key}) {
 			a.offered = true
+			c.SnapshotChanged()
 		} else {
 			// Another prompt plays: offer it a little later.
 			c.After(timerCallback, 5*time.Second)
@@ -511,6 +513,7 @@ func (a *waitApp) playComfort(c *engine.Call) {
 	}
 	if a.play(c, Prompt{ID: list[i]}) {
 		a.comfort++
+		c.SnapshotChanged()
 	}
 }
 

@@ -102,7 +102,8 @@ number are not offered a callback.
   during it counts as sent on, not as abandoned. Off sends them on at once.
 - A missing destination ends the call with no answer (`engine.Config.Next` may still send it on).
 - A queue's destinations may not lead back to it through other queues (`queue_loop`), and one call
-  passes through at most five queues.
+  enters queues at most five times. Offers that go unanswered within one stay do not count, and
+  neither does the takeover after a restart.
 
 ### Agents
 
@@ -131,6 +132,24 @@ An entry drops off when someone of the team marks it handled or calls back
 caller later gets through to the queue (a call from the same number that went through the queue
 and was answered), or when the days pass. A caller who hid their number shows no number and no
 name, and offers no call back. The CLI has `neopbx queue-missed list` and `handle`.
+
+## Across a restart
+
+A caller waiting in a queue goes on when the server restarts or updates (#2016). They wait in the
+queue's holding bridge, so Asterisk keeps playing the wait music, and the new engine gives the call
+back to the queue: the caller keeps their place (their arrival time and priority) and their
+waiting time, the longest wait, the service level and the callback offer count from their arrival,
+and the queue offers them again at once. Agents that rang for them at the restart stop and are
+rung again by the strategy; an agent who answered while the server was away talks to the caller at
+once. A caller whose longest wait ran out meanwhile goes on to the timeout destination without an
+agent ringing first. The callback offer, the comfort prompts and a missed service level are kept,
+so a caller does not hear the offer twice. The call log's waiting covers the restart.
+
+The server reads the queues from the database after its engine connected to Asterisk, so the
+engine keeps the waiting callers (and the orphan clean-up leaves them alone) until the queues are
+loaded, at most 30 seconds. Emergency calls are taken over before any queue caller. A caller whose
+callback is booked, who is being sent on or whom an agent had answered before the restart is not
+handed over this way (an answered one is a talking call and goes on as one).
 
 ## The journal
 

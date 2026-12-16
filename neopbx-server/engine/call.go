@@ -371,6 +371,9 @@ type Call struct {
 	// channels, adoptFailed set once a write failed (adopt.go).
 	adoptWritten string
 	adoptFailed  bool
+	// takingOver is set while the application of an adopted call is made
+	// again (TakingOver).
+	takingOver bool
 
 	// parties are the legs that talk once the call is answered: the
 	// caller's (or whoever took its place) and one other, or three in a

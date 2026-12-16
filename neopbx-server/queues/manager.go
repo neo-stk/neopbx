@@ -303,6 +303,10 @@ func (m *Manager) apply(snap Snapshot) {
 		m.publish(q)
 	}
 	m.dispatch()
+	if m.dests != nil {
+		// The callers a restart left waiting are taken over now
+		m.dests.Ready(Kind)
+	}
 }
 
 // overlaid answers a login state the engine changed and the store has not
@@ -341,6 +345,9 @@ func (m *Manager) dropQueue(q *queueState) {
 // to the registry.
 func (m *Manager) Register(dests *engine.Destinations) {
 	m.dests = dests
+	// A restarted server reads the queues after its engine connected: the
+	// callers who waited are taken over once they are here (Load)
+	dests.Wait(Kind)
 	dests.Register(Kind, engine.ResolverFunc(m.resolveQueue))
 	dests.Register(KindAgentCode, engine.ResolverFunc(m.resolveCode))
 }
@@ -353,16 +360,30 @@ func (m *Manager) resolveQueue(c *engine.Call, ref engine.Ref) (engine.Applicati
 	if m.queues[ref.ID] == nil {
 		return nil, engine.ErrUnknown
 	}
-	hops := 0
-	for _, s := range c.Record().Segments {
-		if s.Kind == SegmentWait && s.Target.Kind == Kind {
-			hops++
-		}
-	}
-	if hops >= maxQueueHops {
+	// A caller taken over after a restart stays in their queue: no new
+	// entry
+	if !c.TakingOver() && queueEntries(c.Record()) >= maxQueueHops {
 		return nil, errors.New("queues: the call went through too many queues")
 	}
 	return &waitApp{m: m, queueID: ref.ID}, nil
+}
+
+// queueEntries counts the times a call entered a queue, however many
+// offers it saw there: within one stay waiting and offers take turns, so
+// a queue segment starts an entry when its queue differs from the last
+// one's, or when it waits right after waiting (the call came back).
+func queueEntries(rec engine.CallRecord) int {
+	n, last, lastKind := 0, "", ""
+	for _, s := range rec.Segments {
+		if (s.Kind != SegmentWait && s.Kind != SegmentOffer) || s.Target.Kind != Kind {
+			continue
+		}
+		if s.Target.ID != last || (s.Kind == SegmentWait && lastKind == SegmentWait) {
+			n++
+		}
+		last, lastKind = s.Target.ID, s.Kind
+	}
+	return n
 }
 
 // The journal segments of a queue call.
