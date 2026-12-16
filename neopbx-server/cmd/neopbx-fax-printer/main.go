@@ -625,14 +625,29 @@ func removeCmd(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	// The printer at sign-in goes with the printer
+	// The printer at sign-in goes with the printer. The uninstaller (--discard) goes on whatever it finds: a
+	// program at sign-in that does not answer (an agent.json from another start) is ended by its path, and the
+	// printer and its start at sign-in go all the same; the exit code says what could not be done
+	incomplete := false
 	if err := stopAgent(*dir, *discard); err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		return 1
+		if !*discard {
+			return 1
+		}
+		if n, err := endAgentPrograms(*dir); err != nil || n == 0 {
+			fmt.Fprintln(os.Stderr, "the printer at sign-in could not be ended:", err)
+			incomplete = true
+		} else {
+			fmt.Fprintf(os.Stderr, "ended %d program(s) at sign-in that did not answer\n", n)
+			_ = os.Remove(agentFile(*dir))
+		}
 	}
 	if err := autostart(*dir).Disable(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		return 1
+		if !*discard {
+			return 1
+		}
+		incomplete = true
 	}
 	c := control(*dir, &st, registration(st, ""), true, func(string) {}, faxprinter.NewSecret)
 	out := c.Apply(false, *admin)
@@ -661,6 +676,20 @@ func removeCmd(args []string) int {
 				return 1
 			}
 		}
+	}
+	// The uninstaller takes the copy of the program at sign-in and its files too (#1985)
+	if *discard && !incomplete {
+		for _, name := range []string{"agent", "agent.host", "agent.lock", "agent.log", "agent.log.1"} {
+			if err := os.RemoveAll(filepath.Join(*dir, name)); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				incomplete = true
+			}
+		}
+	}
+	if incomplete {
+		fmt.Fprintln(os.Stderr, "printer: the removal is not complete, see above")
+		report(out, faxprinter.StateOff)
+		return 4
 	}
 	return report(out, faxprinter.StateOff)
 }
