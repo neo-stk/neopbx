@@ -72,5 +72,9 @@ func init() {
 		contract.Case{Name: "my-break-end", Method: "PATCH", Path: "/api/me/agent", Body: map[string]any{"on_break": false}},
 		contract.Case{Name: "break-reasons-delete", Method: "DELETE", Path: "/api/queues/break-reasons/{break_reason}"},
 		contract.Case{Name: "break-reasons-delete-left", Method: "DELETE", Path: "/api/queues/break-reasons/{break_reason}", As: owner},
+
+		// The follow-up list of abandoned calls (#309): the seed has none
+		contract.Case{Name: "followup-list", Path: "/api/me/queue-missed", Query: url.Values{"limit": {"10"}}},
+		contract.Case{Name: "followup-handle-missing", Method: "POST", Path: "/api/me/queue-missed/none-such/handled", Body: map[string]any{}},
 	)
 }

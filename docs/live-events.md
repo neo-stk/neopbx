@@ -82,6 +82,7 @@ is about.
 | `voicemail.message_created`, `voicemail.message_updated`, `voicemail.message_deleted`, `voicemail.box_updated` | `voicemail` | the box's owner extension, the member extensions of a shared box, and `voicemail.view` or `voicemail.edit` in the box's department |
 | `fax.changed` | `fax` | the box's readers (the person of a personal box, the members of a team's box, the members of a department's box), `fax.edit` in the box's department, and `fax.view` there for every box but a person's own (decision P107) |
 | `calls.missed_seen` | `missed_calls` | only the signed-in account whose missed calls were marked seen |
+| `queue.missed_handled` | `queue_missed` (`call_id`, `queue_id`) | `queue.view` in the queue's department, and the queue's agents and supervisors by their extensions: who sees the queue's follow-up list ([queues.md](queues.md#following-up-abandoned-calls)) |
 | `app_enrolment.redeemed` | `enrolment` | the account whose setup code was redeemed (own sockets only, not while an admin is signed in as that account) |
 
 A call in which a supervisor listens to another call goes, instead of the call audience, to

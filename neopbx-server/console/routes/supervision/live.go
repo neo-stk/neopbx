@@ -1,6 +1,7 @@
 package supervision
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -299,34 +300,13 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 	var queueList []queuestore.Queue
 	supervisedQueues := map[int64]bool{}
 	if canQueues {
-		queueList, err = allPages(func(limit, offset int) ([]queuestore.Queue, int, error) {
-			return queuestore.List(ctx, h.d.Store, g.Scope("queue.view"), queuestore.Filter{}, limit, offset)
-		})
+		for _, id := range sup {
+			supervisedQueues[id] = true
+		}
+		queueList, err = h.queuesInView(ctx, g, sup, multi, own, hasOwn)
 		if err != nil {
 			routeutil.Internal(w, r, "queues", err)
 			return
-		}
-		var outside []int64
-		for _, id := range sup {
-			supervisedQueues[id] = true
-			if !slices.ContainsFunc(queueList, func(q queuestore.Queue) bool { return q.ID == id }) {
-				outside = append(outside, id)
-			}
-		}
-		// The supervised queues queue.view does not reach, in one read
-		if len(outside) > 0 {
-			more, err := allPages(func(limit, offset int) ([]queuestore.Queue, int, error) {
-				return queuestore.List(ctx, h.d.Store, accessAll(), queuestore.Filter{IDs: outside}, limit, offset)
-			})
-			if err != nil {
-				routeutil.Internal(w, r, "supervised queues", err)
-				return
-			}
-			for _, x := range more {
-				if !multi || g.Member(x.DepartmentID) || (hasOwn && own.DepartmentID == x.DepartmentID) {
-					queueList = append(queueList, x)
-				}
-			}
 		}
 	}
 	// The departments of the extensions the board asks about beside
@@ -1083,4 +1063,39 @@ func listenTargetExtension(c engine.CallSnapshot, ownID string) string {
 		}
 	}
 	return ""
+}
+
+// queuesInView are the queues whose waiting callers a person sees on the
+// live board: those queue.view reaches, and those their extension
+// supervises (in multi-company mode only of their own company), the
+// supervised ones in one read (#888). The follow-up list of abandoned
+// calls (#309) starts from the same queues.
+func (h *handlers) queuesInView(ctx context.Context, g *access.Grants, sup []int64, multi bool, own calling.Extension, hasOwn bool) ([]queuestore.Queue, error) {
+	list, err := allPages(func(limit, offset int) ([]queuestore.Queue, int, error) {
+		return queuestore.List(ctx, h.d.Store, g.Scope("queue.view"), queuestore.Filter{}, limit, offset)
+	})
+	if err != nil {
+		return nil, err
+	}
+	var outside []int64
+	for _, id := range sup {
+		if !slices.ContainsFunc(list, func(q queuestore.Queue) bool { return q.ID == id }) {
+			outside = append(outside, id)
+		}
+	}
+	if len(outside) == 0 {
+		return list, nil
+	}
+	more, err := allPages(func(limit, offset int) ([]queuestore.Queue, int, error) {
+		return queuestore.List(ctx, h.d.Store, accessAll(), queuestore.Filter{IDs: outside}, limit, offset)
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, x := range more {
+		if !multi || g.Member(x.DepartmentID) || (hasOwn && own.DepartmentID == x.DepartmentID) {
+			list = append(list, x)
+		}
+	}
+	return list, nil
 }
