@@ -38,24 +38,36 @@ var uuidRE = regexp.MustCompile(`^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[
 // LoadState reads the state of a folder, makes what is missing or broken and
 // saves it.
 func LoadState(dir string) (State, error) {
-	var s State
-	raw, err := os.ReadFile(filepath.Join(dir, "state.json"))
-	if err == nil {
-		_ = json.Unmarshal(raw, &s)
-	}
-	fixed := s
-	if fixed.Port < 1024 || fixed.Port > 65535 {
-		fixed.Port = RandomPort()
-	}
-	if !uuidRE.MatchString(fixed.UUID) {
-		fixed.UUID = newUUID()
-	}
+	s, fixed, err := readState(dir)
 	if fixed != s || err != nil {
 		if err := SaveState(dir, fixed); err != nil {
 			return fixed, err
 		}
 	}
 	return fixed, nil
+}
+
+// ReadState reads the state of a folder and makes what is missing or broken,
+// without writing anything there: for a folder that is not the running
+// account's own to change (MayChange).
+func ReadState(dir string) State {
+	_, fixed, _ := readState(dir)
+	return fixed
+}
+
+func readState(dir string) (read, fixed State, err error) {
+	raw, err := os.ReadFile(filepath.Join(dir, "state.json"))
+	if err == nil {
+		_ = json.Unmarshal(raw, &read)
+	}
+	fixed = read
+	if fixed.Port < 1024 || fixed.Port > 65535 {
+		fixed.Port = RandomPort()
+	}
+	if !uuidRE.MatchString(fixed.UUID) {
+		fixed.UUID = newUUID()
+	}
+	return read, fixed, err
 }
 
 // SaveState writes the state, readable by the account only.

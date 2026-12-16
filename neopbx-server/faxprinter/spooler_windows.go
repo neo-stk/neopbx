@@ -95,7 +95,9 @@ func (winSpooler) Printers() ([]stepPrinter, error) {
 
 func (winSpooler) Descriptor(name string) (string, error) { return printerDescriptor(name) }
 
-// SetDescriptor sets a printer's access list from SDDL.
+// SetDescriptor sets a printer's owner and access list from SDDL: a
+// printer from before may have another owner, who could change the access
+// list whatever it says (P146c (4)).
 func (winSpooler) SetDescriptor(name, sddl string) error {
 	sd, err := windows.SecurityDescriptorFromString(sddl)
 	if err != nil {
@@ -105,7 +107,15 @@ func (winSpooler) SetDescriptor(name, sddl string) error {
 	if err != nil {
 		return err
 	}
-	if err := windows.SetNamedSecurityInfo(name, windows.SE_PRINTER, windows.DACL_SECURITY_INFORMATION, nil, nil, dacl, nil); err != nil {
+	owner, _, err := sd.Owner()
+	if err != nil {
+		return err
+	}
+	info := windows.SECURITY_INFORMATION(windows.DACL_SECURITY_INFORMATION)
+	if owner != nil {
+		info |= windows.OWNER_SECURITY_INFORMATION
+	}
+	if err := windows.SetNamedSecurityInfo(name, windows.SE_PRINTER, info, owner, nil, dacl, nil); err != nil {
 		return fmt.Errorf("the access list of %q: %w", name, denied(err))
 	}
 	return nil

@@ -658,6 +658,10 @@ func backgroundCmd(args []string) int {
 	if *dir == "" || *media != "a4" && *media != "letter" {
 		usage()
 	}
+	if !mayChange(*dir) {
+		fmt.Fprintln(os.Stderr, notMine)
+		return 2
+	}
 	var extra []string
 	if args[0] == "on" {
 		if !canStartAgent() {
