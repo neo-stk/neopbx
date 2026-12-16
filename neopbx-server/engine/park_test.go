@@ -441,3 +441,86 @@ func TestAParkedCallReturnsOnlyWithinTheSlotsCompany(t *testing.T) {
 	w.settle()
 	w.assertClean()
 }
+
+// parkThenRestart parks alice's call with bob on 701, lets it wait, then
+// restarts the engine.
+func parkThenRestart(t *testing.T, waited time.Duration) *parkWorld {
+	t.Helper()
+	w := newParkWorld(t, twoSlots())
+	w.talking()
+	if !w.b1.Transfer("701") {
+		t.Fatal("bob could not transfer")
+	}
+	w.settle()
+	w.advance(waited)
+	if len(w.parked("s1")) != 1 {
+		t.Fatalf("parked %+v", w.parked("s1"))
+	}
+	w.mu.Lock()
+	w.changes = nil
+	w.mu.Unlock()
+	w.stopEngine()
+	w.startEngine()
+	w.ast.Disconnect()
+	w.ast.Reconnect()
+	w.settle()
+	return w
+}
+
+// A call parked at a server restart stays on its slot with its music, its
+// slot's lamp and the parked lists show it again, and dialling the slot
+// takes it (#2016).
+func TestAParkedCallStaysParkedAcrossARestart(t *testing.T) {
+	w := parkThenRestart(t, 10*time.Second)
+	w.advance(5 * time.Second)
+	if w.a1.Calls() != 1 || w.a1.Hears() != "moh" {
+		t.Fatalf("the parked party hears %q after the restart: %v", w.a1.Hears(), w.ast.Leftovers())
+	}
+	if got := w.ast.DeviceState("ext-701"); got != asterisk.DeviceInUse {
+		t.Errorf("slot lamp %q after the restart, want in use", got)
+	}
+	parked := w.parked("s1")
+	if len(parked) != 1 || parked[0].CallID != "c1" || parked[0].Parker.ExtensionID != "bob" ||
+		!parked[0].ReturnsAt.Equal(parked[0].ParkedAt.Add(time.Minute)) || !parked[0].ParkedAt.Equal(start.Add(time.Second)) {
+		t.Fatalf("parked after the restart %+v", parked)
+	}
+	w.mu.Lock()
+	changes := strings.Join(w.changes, " ")
+	w.mu.Unlock()
+	if !strings.Contains(changes, "701=c1") {
+		t.Errorf("the parked lists did not hear of the call again: %q", changes)
+	}
+	w.c1.Dial("701")
+	w.settle()
+	if !w.c1.TalksTo(w.a1) || !w.a1.TalksTo(w.c1) {
+		t.Fatalf("carol and alice do not talk: carol hears %q, alice hears %q", w.c1.Hears(), w.a1.Hears())
+	}
+	if got := w.ast.DeviceState("ext-701"); got != asterisk.DeviceNotInUse {
+		t.Errorf("slot lamp %q after the retrieve", got)
+	}
+	w.a1.HangUp()
+	w.settle()
+	wantSegments(t, w.call("c1"), "ring:bob:answered", "talk:bob:transferred", "park:bob:retrieved", "talk:carol:answered")
+	w.assertClean()
+}
+
+// The park time runs on from when the call was parked, and when it is up
+// the call rings the parker, as without the restart (#2016).
+func TestAParkedCallComesBackToTheParkerOnTimeAfterARestart(t *testing.T) {
+	w := parkThenRestart(t, 40*time.Second)
+	w.advance(15 * time.Second)
+	if w.b1.Ringing() || w.b1.Calls() != 0 {
+		t.Fatal("the call came back before its time")
+	}
+	w.advance(5 * time.Second)
+	if !w.b1.Ringing() && !w.b1.TalksTo(w.a1) {
+		t.Fatalf("the call did not come back to bob a minute after it was parked: %v", w.ast.Leftovers())
+	}
+	w.advance(2 * time.Second)
+	if !w.a1.TalksTo(w.b1) {
+		t.Fatalf("alice does not talk to bob: %v", w.ast.Leftovers())
+	}
+	w.a1.HangUp()
+	w.settle()
+	w.assertClean()
+}

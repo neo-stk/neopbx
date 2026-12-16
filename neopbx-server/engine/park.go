@@ -2,7 +2,9 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -226,6 +228,13 @@ func (c *Call) freshDeviceCall() bool {
 
 func (e *Engine) resolvePark(c *Call, ref Ref) (Application, error) {
 	switch {
+	case c.TakingOver() && ref.Kind == DestinationParkSlot:
+		// A call parked at a restart goes back on its slot (#2016)
+		s, ok := e.parkSlot(ref.ID)
+		if !ok || !c.bridgeAlive {
+			return nil, ErrUnknown
+		}
+		return &parkApp{slot: s}, nil
 	case c.inTransfer() && ref.Kind != DestinationRetrieveCode:
 		return e.parkFor(c, ref)
 	case c.freshDeviceCall() && ref.Kind == DestinationParkCode:
@@ -417,6 +426,62 @@ func (a *parkApp) Leave(c *Call) {
 	}
 	c.e.parkChanged(a.slot)
 }
+
+// parkTakeover is a parked call's part of the adoption snapshot.
+type parkTakeover struct {
+	Parker   string    `json:"parker,omitempty"`
+	ParkedAt time.Time `json:"parked_at"`
+}
+
+// TakeoverSnapshot hands a parked call over a restart (AppTakeover): the
+// caller waits in the call's bridge, where Asterisk keeps playing the
+// slot's music.
+func (a *parkApp) TakeoverSnapshot() (Ref, []byte, []*Leg, bool) {
+	c := a.call
+	if a.gone || c == nil || !c.bridgeAlive {
+		return Ref{}, nil, nil, false
+	}
+	b, err := json.Marshal(parkTakeover{Parker: a.parker.ID, ParkedAt: a.parkedAt})
+	if err != nil {
+		return Ref{}, nil, nil, false
+	}
+	return Ref{Kind: DestinationParkSlot, ID: a.slot.ID}, b, nil, true
+}
+
+// Resume puts a call that was parked at a restart back on its slot. Its
+// time runs on from when it was parked, and when it is up the call comes
+// back as it would have: to the slot's return, or ringing the parker.
+func (a *parkApp) Resume(c *Call, state []byte, _ []*Leg) {
+	var st parkTakeover
+	if json.Unmarshal(state, &st) != nil || st.ParkedAt.IsZero() {
+		st.ParkedAt = c.e.now()
+	}
+	a.call, a.parkedAt = c, st.ParkedAt
+	if st.Parker != "" {
+		ctx, cancel := c.e.command()
+		if x, err := c.Directory().Extension(ctx, st.Parker); err == nil {
+			a.parker = x
+		} else {
+			a.parker = Extension{ID: st.Parker}
+		}
+		cancel()
+	}
+	c.afterGiveUp = nil
+	c.state = CallRouting
+	// The music plays on in the call's bridge
+	c.bridgeMOH = true
+	if c.SegmentKind() != "park" {
+		c.openSegment("park", a.parker.ID, "")
+	}
+	ps := c.e.parking()
+	ps.bySlot[a.slot.ID] = append(ps.bySlot[a.slot.ID], a)
+	slices.SortStableFunc(ps.bySlot[a.slot.ID], func(x, y *parkApp) int { return x.parkedAt.Compare(y.parkedAt) })
+	c.After("park", max(a.slot.timeout()-c.e.now().Sub(a.parkedAt), 0))
+	c.Logger().Info("a parked call is parked again after a restart", "slot", a.slot.Number, "parker", a.parker.Number)
+	c.e.parkChanged(a.slot)
+}
+
+var _ AppTakeover = (*parkApp)(nil)
 
 func (a *parkApp) parked() ParkedCall {
 	c := a.call
