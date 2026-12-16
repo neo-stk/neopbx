@@ -360,6 +360,12 @@ type Call struct {
 	// call guard (CallGuard.MaxDuration); limit is its timer.
 	limitFor time.Duration
 	limit    *timer
+	// limitEnds is when the running maximum duration ends, for the
+	// adoption snapshot.
+	limitEnds time.Time
+	// adoptWritten is the adoption snapshot last written on the call's
+	// channels (adopt.go).
+	adoptWritten string
 
 	// parties are the legs that talk once the call is answered: the
 	// caller's (or whoever took its place) and one other, or three in a
@@ -816,6 +822,10 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 	// The engine carries out the phone's transfers (REFER); the caller's
 	// variables come on top.
 	dialVars := map[string]string{asterisk.TransferHandlingVar: asterisk.TransferHandlingARI}
+	if c.rec.Emergency {
+		// No orphan clean-up ends a channel of an emergency call (#2016).
+		dialVars[EmergencyVar] = "1"
+	}
 	for k, v := range vars {
 		dialVars[k] = v
 	}
@@ -1509,6 +1519,7 @@ func (c *Call) save() {
 	if err := c.e.cfg.Journal.Save(ctx, rec); err != nil {
 		c.Logger().Error("could not save the call record", "err", err)
 	}
+	c.keepForAdoption()
 }
 
 func (c *Call) publish(t LiveEventType) {

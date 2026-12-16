@@ -58,8 +58,10 @@ func (c *Call) startDurationLimit() {
 	if c.limit != nil || c.rec.Emergency || c.limitFor <= 0 {
 		return
 	}
+	c.limitEnds = c.e.now().Add(c.limitFor)
 	c.limit = c.e.after(c.limitFor, func() {
 		c.limit = nil
+		c.limitEnds = time.Time{}
 		if c.ended {
 			return
 		}
@@ -74,6 +76,7 @@ func (c *Call) stopDurationLimit() {
 	if c.limit != nil {
 		c.e.cancel(c.limit)
 		c.limit = nil
+		c.limitEnds = time.Time{}
 	}
 }
 
@@ -89,6 +92,7 @@ func (c *Call) becomeEmergency() {
 	c.rec.Emergency = true
 	c.emergencyFrom = c.e.now()
 	c.stopDurationLimit()
+	c.markEmergency()
 	c.dirty = true
 	for _, fn := range c.e.emergencyWatchers {
 		fn(c)

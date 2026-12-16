@@ -289,6 +289,28 @@ call, the cause, every leg with its times and result, and the segments (ringing,
 form follows the formats standard: snake_case names, timestamps in RFC 3339 UTC with milliseconds
 and `Z`, `ring_ms` and `talk_ms` in whole milliseconds, null for what has not happened.
 
+### Restarts
+
+Asterisk keeps a call's channels and bridge while the server restarts or updates. A fresh engine
+adopts the calls it can rebuild instead of ending them (#2016):
+
+- While a call talks between two parties in its own bridge, the engine keeps a snapshot on both
+  channels (`NEOPBX_ADOPT`): the call record, the legs with their device or trunk, the counters of
+  ids, and the end of a maximum duration. It writes it again when it changes. Asterisk's HTTP server
+  refuses a request line over 4 KB, so the ARI client sends channel variables in the body.
+- At its first connect, before the orphan check, the engine reads the snapshots of the channels it
+  does not know. It adopts a call when its bridge holds exactly the two channels, both are up and
+  every device is still known. It rebuilds the call as `Talk` and attaches the companions again, so
+  hold, transfer, recording and hang-up work as before. After a takeover by another client it adopts
+  nothing.
+- Anything else is an orphan as before: a call that rang, waited in a queue or a menu, or was in a
+  transfer, conference or park when the server stopped. A recording that ran keeps writing its
+  file in Asterisk, which the new server does not know.
+- Emergency calls are never ended as orphans. Their channels carry `NEOPBX_EMERGENCY=1` from the
+  moment the call becomes one (set on the legs that are up, and in the originate of legs dialled
+  later). The adoption takes them first, and the orphan check and the orphan scan leave a channel
+  that carries it, and a bridge that holds one, alone.
+
 ### Companions
 
 A companion (`engine.Companion`) runs next to a call's application from the answer to the end,

@@ -1,10 +1,12 @@
 package engine
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 )
 
@@ -116,20 +118,74 @@ func TestNewCallsDuringTheOutageAreLeftToTheFailsafe(t *testing.T) {
 	s.assertClean()
 }
 
-func TestRestartedEngineClearsCallsItDoesNotKnow(t *testing.T) {
+// talkThenRestart starts a call from alice to bob that b1 answers, then
+// restarts the engine as the server does: a new engine on the same
+// Asterisk, which reports the connection as it comes up. before runs
+// between the stop and the start.
+func talkThenRestart(t *testing.T, before func(s *twoUsers, chans []asterisk.ChannelID)) *twoUsers {
+	t.Helper()
 	s := newTwoUsers(t, fake.Behaviour{AnswerAfter: time.Second}, fake.Behaviour{})
 	s.a1.Dial("202")
 	s.advance(time.Second)
 	if !s.a1.TalksTo(s.b1) {
 		t.Fatal("call does not talk")
 	}
-	// The server restarts: a new engine on the same Asterisk, which
-	// reports the connection as it comes up.
 	s.stopEngine()
+	if before != nil {
+		app, err := s.ast.Application(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		before(s, app.Channels)
+	}
 	s.startEngine()
 	s.ast.Disconnect()
 	s.ast.Reconnect()
 	s.settle()
+	return s
+}
+
+// A server restart leaves a talking call up: the new engine adopts it, and
+// it ends as any call does, with its record (#2016).
+func TestRestartedEngineAdoptsATalkingCall(t *testing.T) {
+	for _, by := range []EndedBy{EndedByCaller, EndedByCallee} {
+		t.Run(string(by), func(t *testing.T) {
+			s := talkThenRestart(t, nil)
+			s.advance(5 * time.Second)
+			if !s.a1.TalksTo(s.b1) || !s.b1.TalksTo(s.a1) {
+				t.Fatalf("the call did not survive the restart: %v", s.ast.Leftovers())
+			}
+			if live := s.liveCalls(); len(live) != 1 || live[0].ID != "c1" || live[0].State != CallTalking {
+				t.Fatalf("live calls %+v", live)
+			}
+			if by == EndedByCaller {
+				s.a1.HangUp()
+			} else {
+				s.b1.HangUp()
+			}
+			s.settle()
+			if s.a1.Calls() != 0 || s.b1.Calls() != 0 {
+				t.Fatalf("the adopted call did not end: %v", s.ast.Leftovers())
+			}
+			rec, ok := s.journal.Get("c1")
+			if !ok || rec.Outcome != OutcomeAnswered || rec.EndedBy != by || rec.AnsweredBy == nil || rec.AnsweredBy.DeviceID != "b1" {
+				t.Fatalf("record %+v", rec)
+			}
+			s.assertClean()
+		})
+	}
+}
+
+// A call the new engine cannot match is cleared as before: here its
+// snapshot is gone.
+func TestRestartedEngineClearsACallItCannotAdopt(t *testing.T) {
+	s := talkThenRestart(t, func(s *twoUsers, chans []asterisk.ChannelID) {
+		for _, id := range chans {
+			if err := s.ast.SetVariable(context.Background(), id, AdoptVar, ""); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
 	s.advance(time.Second)
 	if !s.a1.TalksTo(s.b1) {
 		t.Fatal("the call the old engine left was cleared before the grace ran out")
@@ -139,6 +195,29 @@ func TestRestartedEngineClearsCallsItDoesNotKnow(t *testing.T) {
 		t.Fatalf("phones still have calls: %v", s.ast.Leftovers())
 	}
 	s.assertClean()
+}
+
+// A channel of an emergency call is never ended as an orphan, also when
+// the new engine cannot adopt its call (rule of #2016), nor is its
+// bridge removed.
+func TestRestartedEngineNeverEndsAnEmergencyCall(t *testing.T) {
+	s := talkThenRestart(t, func(s *twoUsers, chans []asterisk.ChannelID) {
+		for _, id := range chans {
+			if err := s.ast.SetVariable(context.Background(), id, AdoptVar, ""); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.ast.SetVariable(context.Background(), id, EmergencyVar, "1"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+	s.advance(2 * orphanAge)
+	if !s.a1.TalksTo(s.b1) || !s.b1.TalksTo(s.a1) {
+		t.Fatalf("an emergency call was ended as an orphan: %v", s.ast.Leftovers())
+	}
+	s.a1.HangUp()
+	s.b1.HangUp()
+	s.settle()
 }
 
 func TestOrphanGraceLetsQueuedCallsClaimTheirChannels(t *testing.T) {
