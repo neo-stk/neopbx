@@ -257,17 +257,24 @@ What it does:
 - Tones: ringback (the German one, 425 Hz, 1 s on, 4 s off) while a call rings without early
   media, and a ring tone on the chosen device. Both are generated with Web Audio; no sound files.
 - The microphone is opened only for a call and closed with the last one, so the browser's
-  recording mark goes away. `requestMicrophone()` asks ahead and closes it again.
+  recording mark goes away. `requestMicrophone()` asks ahead and closes it again. One request is
+  open at a time: a call, an answer, a turn-on or a change of microphone while the prompt is open
+  shares it, so no second stream is left open after the calls.
 - An emergency call is never refused for the microphone (P84, P84a). It waits at most a second for
   the microphone; when the browser blocks it, has none or leaves its prompt open, the call goes out
   with a silent track that sends packets from the first moment (`Media.silence()`: a constant
   source at 0 into a Web Audio destination, in an audio context of the call's own), so a key
-  pressed on the call reaches the far end. The microphone joins the call when the person allows
+  pressed on the call reaches the far end. The call's own click lets the context run under the
+  browser's autoplay rules; a call placed without a click on the page (the desktop app's tray, a
+  `tel:` link) starts sending at the next click or key press, and the desktop app lets audio start
+  without one (P84b). The microphone joins the call when the person allows
   it, or with `turnOnMicrophone(id)` or a change of microphone, without a re-INVITE; the silent
   track and its context end then, or with the call. A microphone allowed after the call ended is
   closed at once. The call's `microphone_off` stays until the far end can hear the person (the
   microphone is on the call and the call is neither muted nor on hold); `microphone_missing` says
-  the microphone is not on it yet. Whether a number is an emergency number the server says: while
+  the microphone is not on it yet. When turning it on fails, the call screen says why: the browser
+  blocks it, there is no microphone, or another program uses it (`SoftphoneError.microphone`).
+  Whether a number is an emergency number the server says: while
   the microphone opens, the softphone asks `POST /api/emergency/check` (`neopbx emergency check`),
   which reads the number as the call engine does for the person at this device, with their
   department's outside lines (`9112`) and the country of the device's site (`144` at an Austrian

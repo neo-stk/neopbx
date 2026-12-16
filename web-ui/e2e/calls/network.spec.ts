@@ -114,7 +114,7 @@ test('the far side holds for fifteen seconds: the call is not disturbed', async 
 	await expectCallState(page, id, 'ended');
 	await expect
 		.poll(
-			async () => (await latestCall()).legs.find((l) => l.device_id === 'web1')?.quality?.recoveries ?? null,
+			async () => (await latestCall()).legs.find((l) => l.device_id === '7001')?.quality?.recoveries ?? null,
 			{
 				timeout: 20_000
 			}
@@ -156,7 +156,7 @@ test('the far side sends no RTP packets for fifteen seconds: the call is not dis
 	await expectCallState(page, id, 'ended');
 	await expect
 		.poll(
-			async () => (await latestCall()).legs.find((l) => l.device_id === 'web1')?.quality?.recoveries ?? null,
+			async () => (await latestCall()).legs.find((l) => l.device_id === '7001')?.quality?.recoveries ?? null,
 			{
 				timeout: 20_000
 			}

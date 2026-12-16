@@ -15,7 +15,7 @@
 
 import { emergencyNumber, type EmergencyList } from './emergency.ts';
 import { dialTarget, type CreateUA, type SessionEnd, type SipSession, type SipUA } from './sip.ts';
-import { microphoneState, type AudioOutput, type Media } from './media.ts';
+import { microphoneProblem, microphoneState, type AudioOutput, type Media } from './media.ts';
 import type { OwnerState, TabOwner } from './owner.ts';
 import { QualityTracker, sampleOf, transportOf } from './quality.ts';
 import { connectionInfo } from './diagnostics.ts';
@@ -644,9 +644,22 @@ export class Softphone {
 		return this.microphone;
 	}
 
-	private async openMicrophone(): Promise<MediaStream> {
+	/**
+	 * The microphone request under way. Every call, answer, turn-on and
+	 * change that needs the microphone meanwhile shares it: a second
+	 * request next to it would open a second stream that no call holds
+	 * and nothing closes.
+	 */
+	private micOpening: Promise<MediaStream> | null = null;
+
+	private openMicrophone(): Promise<MediaStream> {
 		if (this.micStream && this.micStream.getAudioTracks().some((t) => t.readyState === 'live'))
-			return this.micStream;
+			return Promise.resolve(this.micStream);
+		this.micOpening ??= this.openMicrophoneOnce().finally(() => (this.micOpening = null));
+		return this.micOpening;
+	}
+
+	private async openMicrophoneOnce(): Promise<MediaStream> {
 		this.microphone = 'asking';
 		this.emit();
 		try {
@@ -660,7 +673,9 @@ export class Softphone {
 		} catch (err) {
 			this.microphone = microphoneState(err);
 			this.emit();
-			throw new SoftphoneError(this.microphone === 'denied' ? 'microphone_denied' : 'microphone_unavailable');
+			throw this.microphone === 'denied'
+				? new SoftphoneError('microphone_denied')
+				: new SoftphoneError('microphone_unavailable', undefined, microphoneProblem(err));
 		}
 	}
 
@@ -693,6 +708,9 @@ export class Softphone {
 	async selectMicrophone(id: string): Promise<void> {
 		this.micId = id;
 		this.emit();
+		// A request under way opens the microphone chosen before: let it
+		// settle, then open this one in place of it
+		if (this.micOpening) await this.micOpening.catch(() => undefined);
 		// A silent emergency call takes the chosen microphone too (P84a)
 		const silent = this.liveCalls().some((c) => c.silence !== null);
 		if (!this.micStream && !silent) return;

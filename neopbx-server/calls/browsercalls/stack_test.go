@@ -14,6 +14,7 @@
 package browsercalls
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -25,6 +26,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"math"
 	"math/big"
 	"net"
@@ -78,7 +80,10 @@ func TestMain(m *testing.M) {
 const (
 	browserUser     = "ada"
 	browserPassword = "test-only-browser-password"
-	browserDevice   = "web1"
+	// browserDevice is the browser's web device. Its id is a number, as in
+	// the console's store, which holds the same device on Ada's extension:
+	// so the server's own answers (the emergency check) know it.
+	browserDevice = "7001"
 	// secondDevice is Ada's second browser (docs/own-devices.md): a page
 	// whose client id is secondClient gets it.
 	secondDevice = "web2"
@@ -108,13 +113,24 @@ func setup() calls.Setup {
 		// An emergency call reaches an operator's phone at the carrier
 		// through the server's emergency route (#1883)
 		Carrier: &carriersim.Options{Phones: []carriersim.Phone{{User: emergencyOperator}}, EmergencyOperator: emergencyOperator},
-		Routing: func(p *calls.PBX) *engine.Routing { return calls.SimRouting(p, nil) },
+		Routing: func(p *calls.PBX) *engine.Routing {
+			r := calls.SimRouting(p, nil)
+			// An outside line 9, as in the console's store (seedAdasPhone):
+			// 9112 is an emergency call only the server knows as one
+			r.Outbound = append([]engine.OutboundRule{outsideLine(r.Outbound[0].TrunkIDs)}, r.Outbound...)
+			return r
+		},
 	}
+}
+
+// outsideLine is the rule that takes an outside-line 9 off.
+func outsideLine(trunks []string) engine.OutboundRule {
+	return engine.OutboundRule{ID: "outside-9", Prefix: "9", StripDigits: 1, TrunkIDs: trunks}
 }
 
 func TestWebCallerInChromium(t *testing.T) {
 	st := startStack(t, setup())
-	runPlaywright(t, st.sb, st.ui, st.sb.Network, st.env, *grepFlag, *repeatFlag, "chromium")
+	runPlaywright(t, st.sb, st.ui, st.sb.Network, st.env, *grepFlag, *repeatFlag, "chromium", "autoplay")
 
 	// The same browser on a network of its own, where Asterisk is out of
 	// reach and only a TURN relay standing in both networks gets the audio
@@ -273,7 +289,8 @@ func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, 
 	}
 	t.Cleanup(func() { srv.Sockets().Close(5 * time.Second) })
 	base, pool := serveTLS(t, srv, sb.IP)
-	id := setupOwner(t, base, pool)
+	id, c := setupOwner(t, base, pool)
+	seedAdasPhone(t, c, base, db, id)
 	devices.Add(id, browserDevice, "201", "Ada Lang", pbx.DevicePassword(browserDevice))
 	devices.AddClient(id, secondClient, secondDevice, "201", "Ada Lang", pbx.DevicePassword(secondDevice))
 	return consoleServer{url: base, proxy: srv.WebCaller(), handler: srv, ip: sb.IP}
@@ -300,8 +317,8 @@ func serveTLS(t *testing.T, h http.Handler, ip string) (string, *x509.CertPool) 
 }
 
 // setupOwner runs the first-run setup with the browser's account and
-// returns its id.
-func setupOwner(t *testing.T, base string, pool *x509.CertPool) int64 {
+// returns its id and a client signed in as it.
+func setupOwner(t *testing.T, base string, pool *x509.CertPool) (int64, *http.Client) {
 	t.Helper()
 	jar, _ := cookiejar.New(nil)
 	c := &http.Client{Jar: jar, Timeout: 10 * time.Second, Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}}
@@ -333,7 +350,75 @@ func setupOwner(t *testing.T, base string, pool *x509.CertPool) int64 {
 	if _, err := fmt.Sscan(me.Data.ID, &id); err != nil {
 		t.Fatalf("account id %q", me.Data.ID)
 	}
-	return id
+	return id, c
+}
+
+// seedAdasPhone gives the console's store what the phone farm knows of
+// Ada: extension 201 on her account, the browser's web device with the
+// farm's id, and the outside line 9 on a line. The server's own answers
+// for the browser (POST /api/emergency/check) then read as the engine.
+func seedAdasPhone(t *testing.T, c *http.Client, base string, db *store.DB, account int64) {
+	t.Helper()
+	postJSON(t, c, base, "/api/auth/step-up", map[string]any{"password": browserPassword}, nil)
+	var depts struct {
+		Data struct {
+			Items []struct {
+				ID string `json:"id"`
+			} `json:"items"`
+		} `json:"data"`
+	}
+	getJSON(t, c, base+"/api/departments", &depts)
+	if len(depts.Data.Items) == 0 {
+		t.Fatal("no department after the setup")
+	}
+	var created struct {
+		Data struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	postJSON(t, c, base, "/api/extensions", map[string]any{"number": "201", "name": "Ada Lang",
+		"department_id": depts.Data.Items[0].ID, "account_id": fmt.Sprint(account)}, &created)
+	ext := created.Data.ID
+	postJSON(t, c, base, "/api/trunks", map[string]any{"name": "Carrier", "template_id": "generic", "transport": "udp",
+		"settings": map[string]any{"mode": "address", "host": "198.51.100.7"}}, &created)
+	postJSON(t, c, base, "/api/outbound-rules", map[string]any{"name": "Outside line", "prefix": "9", "strip_digits": 1,
+		"trunk_ids": []string{created.Data.ID}}, nil)
+	now := store.TimeValue(time.Now())
+	if _, err := db.Exec(context.Background(), `INSERT INTO devices (id, extension_id, name, kind, transport, sip_password,
+		emergency_caller_id, enabled, created_at, updated_at) VALUES (?, ?, 'Web caller', 'web', 'ws', '', '', 1, ?, ?)`,
+		browserDevice, ext, now, now); err != nil {
+		t.Fatalf("Ada's web device: %v", err)
+	}
+}
+
+// postJSON sends a write as the client, with its CSRF token, and reads
+// the answer into out.
+func postJSON(t *testing.T, c *http.Client, base, path string, body, out any) {
+	t.Helper()
+	var state struct {
+		Data struct {
+			CSRFToken string `json:"csrf_token"`
+		} `json:"data"`
+	}
+	getJSON(t, c, base+"/api/auth/state", &state)
+	raw, _ := json.Marshal(body)
+	req, _ := http.NewRequest(http.MethodPost, base+path, bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-CSRF-Token", state.Data.CSRFToken)
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
+		msg, _ := io.ReadAll(resp.Body)
+		t.Fatalf("POST %s: %d %s", path, resp.StatusCode, msg)
+	}
+	if out != nil {
+		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 func getJSON(t *testing.T, c *http.Client, u string, out any) {

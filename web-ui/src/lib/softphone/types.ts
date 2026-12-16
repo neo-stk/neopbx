@@ -118,12 +118,18 @@ export const ERROR_CODES = [
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
+/** Why a microphone the browser allows still could not open. */
+export type MicrophoneProblem = 'missing' | 'busy';
+
 export class SoftphoneError extends Error {
 	readonly code: ErrorCode;
-	constructor(code: ErrorCode, message?: string) {
+	/** For microphone_unavailable: no microphone, or another program holds it. */
+	readonly microphone: MicrophoneProblem | null;
+	constructor(code: ErrorCode, message?: string, microphone: MicrophoneProblem | null = null) {
 		super(message ?? code);
 		this.name = 'SoftphoneError';
 		this.code = code;
+		this.microphone = microphone;
 	}
 }
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ENDED_KEEP_MS, Softphone, endReason } from '#lib/softphone/softphone.ts';
 import { SoftphoneError } from '#lib/softphone/types.ts';
-import { CREDS, FakePC, rig, type Rig } from './fakes.ts';
+import { CREDS, FakePC, rig, type FakeTrack, type Rig } from './fakes.ts';
 
 /** Lets the softphone's promises run. */
 async function settle() {
@@ -346,6 +346,114 @@ describe('calls', () => {
 		};
 		const id2 = await phone.call('112');
 		expect(callOf(id2)).toMatchObject({ microphone_off: true });
+	});
+
+	// One microphone request at a time (recheck of #1896): while the prompt
+	// is open, every call, answer, turn-on and change shares the request,
+	// so no second stream is left open after the calls.
+	const liveMic = () => {
+		const out: string[] = [];
+		const walk = (t: FakeTrack) => {
+			if (t.readyState === 'live') out.push(t.label);
+			for (const c of t.clones) walk(c);
+		};
+		for (const o of r.media.opened) for (const t of o.stream.tracks) walk(t);
+		return out;
+	};
+	const endCall = (i: number) =>
+		r.ua().sessions[i]!.emit('ended', { by: 'remote', status: 0, cause: 'normal' });
+
+	test('Turn on microphone pressed while the prompt is open leaves no microphone open after the call', async () => {
+		vi.useFakeTimers();
+		await registered();
+		phone.setEmergencyList(DE);
+		r.media.next = 'pending';
+		const placed = phone.call('112');
+		await vi.advanceTimersByTimeAsync(1000);
+		const id = await placed;
+		const pressed = phone.turnOnMicrophone(id).catch((e: unknown) => e);
+		r.media.allow();
+		await vi.advanceTimersByTimeAsync(0);
+		await pressed;
+		expect(r.media.opened).toHaveLength(1);
+		expect(callOf(id)).toMatchObject({ microphone_off: false });
+		endCall(0);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(liveMic()).toEqual([]);
+	});
+
+	test('two emergency calls in a row while the prompt stays open leave no microphone open after both', async () => {
+		vi.useFakeTimers();
+		await registered();
+		phone.setEmergencyList(DE);
+		r.media.next = 'pending';
+		const p1 = phone.call('112');
+		await vi.advanceTimersByTimeAsync(1000);
+		phone.hangup(await p1);
+		endCall(0);
+		const p2 = phone.call('112');
+		await vi.advanceTimersByTimeAsync(1000);
+		const id2 = await p2;
+		r.media.allow();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(r.media.opened).toHaveLength(1);
+		expect(callOf(id2)).toMatchObject({ microphone_off: false });
+		endCall(1);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(liveMic()).toEqual([]);
+	});
+
+	test('a call answered while the emergency call waits on the prompt leaves no microphone open after both', async () => {
+		vi.useFakeTimers();
+		await registered();
+		phone.setEmergencyList(DE);
+		r.media.next = 'pending';
+		const p1 = phone.call('112');
+		await vi.advanceTimersByTimeAsync(1000);
+		await p1;
+		r.ua().ring('201');
+		await vi.advanceTimersByTimeAsync(0);
+		const inId = phone.snapshot().calls.find((c) => c.state === 'ringing_in')!.id;
+		const answered = phone.answer(inId);
+		r.media.allow();
+		await vi.advanceTimersByTimeAsync(0);
+		await answered;
+		expect(r.media.opened).toHaveLength(1);
+		for (let i = 0; i < r.ua().sessions.length; i++) endCall(i);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(liveMic()).toEqual([]);
+	});
+
+	test('a microphone chosen while the prompt is open is the one the call gets', async () => {
+		vi.useFakeTimers();
+		await registered();
+		phone.setEmergencyList(DE);
+		r.media.next = 'pending';
+		const placed = phone.call('112');
+		await vi.advanceTimersByTimeAsync(1000);
+		const id = await placed;
+		const chosen = phone.selectMicrophone('mic-2');
+		r.media.next = 'ok';
+		r.media.allow();
+		await vi.advanceTimersByTimeAsync(0);
+		await chosen;
+		expect(r.media.opened.map((o) => o.deviceId)).toEqual(['', 'mic-2']);
+		expect(r.ua().sessions[0]!.tracks.at(-1)).toBe(r.media.opened[1]!.stream.tracks[0]!.clones[0]);
+		endCall(0);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(liveMic()).toEqual([]);
+	});
+
+	test('turning the microphone on says whether it is blocked or missing', async () => {
+		await registered();
+		phone.setEmergencyList(DE);
+		r.media.next = 'NotFoundError';
+		const id = await phone.call('112');
+		const missing = (await phone.turnOnMicrophone(id).catch((e: unknown) => e)) as SoftphoneError;
+		expect([missing.code, missing.microphone]).toEqual(['microphone_unavailable', 'missing']);
+		r.media.next = 'NotAllowedError';
+		const blocked = (await phone.turnOnMicrophone(id).catch((e: unknown) => e)) as SoftphoneError;
+		expect([blocked.code, blocked.microphone]).toEqual(['microphone_denied', null]);
 	});
 
 	test('a call that gets its microphone does not wait for the server', async () => {

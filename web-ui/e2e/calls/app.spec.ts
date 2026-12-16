@@ -51,7 +51,7 @@ async function openApp(page: Page): Promise<void> {
 		)
 		.toBe('registered');
 	await expect
-		.poll(() => deviceState('web1'), { timeout: 20_000, message: 'the web device is online' })
+		.poll(() => deviceState('7001'), { timeout: 20_000, message: 'the web device is online' })
 		.toBe('online');
 }
 

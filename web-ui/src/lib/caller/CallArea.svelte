@@ -156,8 +156,9 @@
 		micBusy = true;
 		try {
 			await phone?.phone.turnOnMicrophone(id);
-		} catch {
-			ui.say(t('softphone.error.microphone_denied'));
+		} catch (err) {
+			// Blocked, no microphone or in use by another program
+			ui.say(ui.errorText(err));
 		} finally {
 			micBusy = false;
 		}

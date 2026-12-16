@@ -5,7 +5,7 @@
  * the real one; the unit tests use a fake.
  */
 
-import type { AudioDevice, MicrophoneState } from './types.ts';
+import type { AudioDevice, MicrophoneProblem, MicrophoneState } from './types.ts';
 
 export interface AudioOutput {
 	/** Plays a call's audio from the far end. */
@@ -49,6 +49,18 @@ export function microphoneState(err: unknown): MicrophoneState {
 	const name = (err as { name?: string } | null)?.name ?? '';
 	if (name === 'NotAllowedError' || name === 'SecurityError') return 'denied';
 	return 'unavailable';
+}
+
+/**
+ * Why a microphone the browser does not block failed to open: none there
+ * (NotFoundError, or a chosen one that is gone) or held by another program
+ * (NotReadableError, AbortError); null when it is not known.
+ */
+export function microphoneProblem(err: unknown): MicrophoneProblem | null {
+	const name = (err as { name?: string } | null)?.name ?? '';
+	if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'missing';
+	if (name === 'NotReadableError' || name === 'AbortError') return 'busy';
+	return null;
 }
 
 /**
@@ -144,10 +156,28 @@ export function browserMedia(): Media {
 			const dest = ctx.createMediaStreamDestination();
 			source.connect(dest);
 			source.start();
-			void ctx.resume().catch(() => undefined);
+			// The call's own click lets the context run. A browser that
+			// still holds it suspended (no click on the page yet, as a call
+			// from the desktop app's tray) gets it resumed at the next
+			// click or key press on the page, until it runs (P84b (1)).
+			const resume = () => void ctx.resume().catch(() => undefined);
+			const gestures = ['pointerdown', 'keydown', 'touchend'] as const;
+			const unlisten = () => {
+				for (const g of gestures) window.removeEventListener(g, resume, true);
+				ctx.removeEventListener('statechange', onState);
+			};
+			const onState = () => {
+				if (ctx.state !== 'suspended') unlisten();
+			};
+			resume();
+			if (ctx.state === 'suspended') {
+				for (const g of gestures) window.addEventListener(g, resume, true);
+				ctx.addEventListener('statechange', onState);
+			}
 			return {
 				stream: dest.stream,
 				stop() {
+					unlisten();
 					try {
 						source.stop();
 					} catch {
