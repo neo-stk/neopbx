@@ -28,7 +28,10 @@
 	import { session } from '#lib/state/session.svelte.ts';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import Btn from './Btn.svelte';
-	import { callerChatTitle, formatIfPhone } from './chat-peer.ts';
+	import type { PhonebookEntry } from '#lib/api/phonebook.ts';
+	import { can } from '#lib/state/session.svelte.ts';
+	import { callerChatTitle, formatIfPhone, phonebookEntryOf, prefillContact } from './chat-peer.ts';
+	import ContactSheet from './ContactSheet.svelte';
 	import Glyph from './Glyph.svelte';
 	import LineRow from './LineRow.svelte';
 	import ListState from './ListState.svelte';
@@ -49,7 +52,9 @@
 
 	const chat = callerChat.state;
 	const c = $derived(chat.current);
-	const title = $derived(c ? callerChatTitle(c, (n) => caller.nameOf(n)) : '');
+	const title = $derived(
+		c ? callerChatTitle(c, (n) => (bookName && n === smsAddress ? bookName : caller.nameOf(n))) : ''
+	);
 	const externalNumber = $derived(
 		c?.kind === 'external' && c.channel === 'sms' && c.contact?.address ? formatPhone(c.contact.address) : ''
 	);
@@ -92,6 +97,36 @@
 		peerExtension ? (caller.colleagues.find((x) => x.number === peerExtension) ?? null) : null
 	);
 	const peerPresence = $derived(peerColleague ? presenceOf(peerColleague) : null);
+
+	// An SMS number: named from the phonebook, and added to it from here when it is not in one (#518)
+	const smsAddress = $derived(
+		c?.kind === 'external' && c.channel === 'sms' ? (c.contact?.address ?? '') : ''
+	);
+	let bookChecked = $state(false);
+	let bookName = $state('');
+	let contactOpen = $state(false);
+	$effect(() => {
+		const num = smsAddress;
+		bookChecked = false;
+		bookName = '';
+		if (!num) return;
+		const ac = new AbortController();
+		phonebookEntryOf(num, ac.signal)
+			.then((entry) => {
+				if (ac.signal.aborted) return;
+				bookName = entry?.display_name ?? '';
+				bookChecked = true;
+			})
+			.catch(() => undefined);
+		return () => ac.abort();
+	});
+	const canAddContact = $derived(!!smsAddress && bookChecked && !bookName);
+	const contactInitial = $derived(prefillContact(c?.contact?.name ?? '', smsAddress));
+
+	function contactSaved(entry: PhonebookEntry) {
+		bookName = entry.display_name;
+		ui.say(t('webcaller.contacts.added', { name: entry.display_name }));
+	}
 
 	const callNumber = $derived.by(() => {
 		if (!c) return '';
@@ -544,6 +579,17 @@
 		{#if c.channel === 'web'}
 			<LineRow label={t('live_chat.facts_label')} glyph="contacts" onclick={() => void showVisitor()} />
 		{/if}
+		{#if canAddContact}
+			<LineRow
+				label={t('caller.recent.add_contact')}
+				glyph="person_add"
+				haspopup
+				onclick={() => {
+					actionsOpen = false;
+					contactOpen = true;
+				}}
+			/>
+		{/if}
 		<LineRow
 			label={c.muted ? t('chat.unmute') : t('chat.mute')}
 			glyph={c.muted ? 'bell' : 'bell_off'}
@@ -587,6 +633,15 @@
 		{/if}
 	{/if}
 </Sheet>
+
+<ContactSheet
+	bind:open={contactOpen}
+	scope="personal"
+	chooseScope={can('phonebook.edit')}
+	initial={contactInitial}
+	anchor={actionsAnchor}
+	onsaved={contactSaved}
+/>
 
 <Sheet
 	open={visitorOpen && c !== null}
