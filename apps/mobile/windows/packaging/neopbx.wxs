@@ -42,8 +42,14 @@
 
     <CustomAction Id="RemoveFaxPrinter" Directory="INSTALLFOLDER" Execute="deferred" Impersonate="yes" Return="ignore"
                   ExeCommand="&quot;[INSTALLFOLDER]neopbx-fax-printer.exe&quot; remove --dir &quot;[AppDataFolder]NeoPBX\fax-printer&quot;" />
+    <!-- The desktop update's own folders (updates\<name>, admin-only) go with the install folder; not at an
+         upgrade, while the update's step still runs from there. "\." keeps the folder's last backslash from
+         escaping the quote -->
+    <CustomAction Id="RemoveUpdateFolders" Directory="INSTALLFOLDER" Execute="deferred" Impersonate="no" Return="ignore"
+                  ExeCommand="&quot;[INSTALLFOLDER]neopbx-fax-printer.exe&quot; update clean --dir &quot;[INSTALLFOLDER].&quot;" />
     <InstallExecuteSequence>
       <Custom Action="RemoveFaxPrinter" Before="RemoveFiles" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="RemoveUpdateFolders" Before="RemoveFiles" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
 
     <StandardDirectory Id="ProgramMenuFolder">

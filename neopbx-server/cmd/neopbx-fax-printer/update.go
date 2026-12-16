@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -100,9 +101,40 @@ func runUpdate(args []string, sys updateSystem) int {
 		return updateFinish(args[1:], sys)
 	case "wait":
 		return updateWait(args[1:], sys)
+	case "clean":
+		return updateClean(args[1:])
 	}
 	usage()
 	return 2
+}
+
+// updateClean removes the raised steps' folders at uninstall (the MSI runs
+// it as the system before its files go; never at an upgrade, while an
+// update's own step still runs from there). A link where the folder should
+// be goes as a link: nothing is removed through it.
+func updateClean(args []string) int {
+	a := parseUpdate("clean", args)
+	if a.dir == "" {
+		usage()
+	}
+	updates := filepath.Join(filepath.Clean(a.dir), "updates")
+	info, err := os.Lstat(updates)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return 0
+	case err != nil:
+		fmt.Fprintln(os.Stderr, "update clean:", err)
+		return 1
+	case !info.IsDir() || info.Mode()&(fs.ModeSymlink|fs.ModeIrregular) != 0:
+		err = os.Remove(updates)
+	default:
+		err = os.RemoveAll(updates)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "update clean:", err)
+		return 1
+	}
+	return 0
 }
 
 // updateArgs are the flags the steps share.

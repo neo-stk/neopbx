@@ -1338,7 +1338,8 @@ Who else can use the install key and the session on the same computer:
     again that nobody opened NeoPBX meanwhile and that the copy is still the checked one, and runs
     Windows' own msiexec on it. The account's `update wait`, also from that folder, starts the app
     again once the install is done, never while the old app still runs. An upgrade keeps the
-    server an administrator preset (#1838).
+    server an administrator preset (#1838). A finished update's folder stays until the next
+    update; uninstalling removes them all (`update clean`, run by the MSI as the system).
   - AppImage: a new file beside the old one, moved over it, started by a small shell once the old
     app has ended, in the tray when it was there. An AppImage in a folder the account cannot change
     (put in /opt by root) is not offered: Settings says to move it.

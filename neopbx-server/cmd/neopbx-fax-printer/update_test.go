@@ -465,3 +465,39 @@ func TestOnlyTheReleaseKeyChecksUpdatesInABuildWithoutTheTestKey(t *testing.T) {
 		}
 	}
 }
+
+// At uninstall the raised steps' folders go with the install folder; a link
+// where the folder should be goes as a link, and what it points to stays.
+func TestTheUninstallTakesTheUpdateFoldersAndNothingThroughALink(t *testing.T) {
+	dir := t.TempDir()
+	work := filepath.Join(dir, "updates", "0123456789abcdef0123456789abcdef")
+	if err := os.MkdirAll(work, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(work, "result"), []byte("ok 1.1.0\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code := updateClean([]string{"--dir", dir}); code != 0 || exists(filepath.Join(dir, "updates")) {
+		t.Fatalf("code %d, the folder is still there: %v", code, exists(filepath.Join(dir, "updates")))
+	}
+	if code := updateClean([]string{"--dir", dir}); code != 0 {
+		t.Fatalf("nothing to remove: code %d", code)
+	}
+	elsewhere := t.TempDir()
+	kept := filepath.Join(elsewhere, "kept")
+	if err := os.WriteFile(kept, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(elsewhere, filepath.Join(dir, "updates")); err != nil {
+		t.Skip("no links here:", err)
+	}
+	if code := updateClean([]string{"--dir", dir + string(filepath.Separator) + "."}); code != 0 {
+		t.Fatalf("a link: code %d", code)
+	}
+	if _, err := os.Lstat(filepath.Join(dir, "updates")); err == nil {
+		t.Error("the link is still there")
+	}
+	if !exists(kept) {
+		t.Error("a file was removed through the link")
+	}
+}
