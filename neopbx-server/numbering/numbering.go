@@ -894,6 +894,18 @@ func DropSeparators(s string) string {
 	return string(b)
 }
 
+// WithoutSeparators takes every separator out of a dialled number: the
+// dashes and spaces text carries (TypographicSeparators), each as the
+// whole character, then the bytes of EmergencySeparators. A number that
+// is an extension once they are gone ("(202", " 202") is that extension,
+// as the apps read it (#1971).
+func WithoutSeparators(s string) string {
+	for _, t := range TypographicSeparators {
+		s = strings.ReplaceAll(s, t, "")
+	}
+	return DropSeparators(s)
+}
+
 // PatternE164 writes the number part of a pattern in E.164, so a pattern
 // written in national or international form matches the E.164 numbers
 // calls carry: "030 23125100" and "0049 30 23125100" give "+493023125100",

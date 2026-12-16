@@ -413,7 +413,10 @@ in once, at the first start.
 ## How a call is routed
 
 `engine.Decide` decides what a number dialled by an extension does. The engine routes every call
-from a device with it, and the dry runs of the API answer with it, so both always agree.
+from a device with it, and the dry runs of the API answer with it, so both always agree. It reads
+the number without its separators (spaces, hyphens, dots, slashes, brackets and the dashes and
+spaces text carries), as the apps send it: ` 202` and `(202` are extension 202, and an outbound
+rule for `0` takes ` 030 23125100`.
 
 1. An anonymous prefix is taken off and the call is marked anonymous, unless the whole number is
    an internal one (France's 3651 is digits).
