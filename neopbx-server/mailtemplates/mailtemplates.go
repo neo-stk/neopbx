@@ -274,7 +274,7 @@ var sample = map[string]string{
 	"percent": "82", "used_mib": "820", "quota_mib": "1000", "event": "The trunk Fernhill SIP is down.",
 	"host": "pbx.fernhill-it.example", "version": "1.2.0", "address": "203.0.113.7",
 	"email": "mia.weber@fernhill-it.example", "provider": "Fernhill Login", "admin": "Olivia Berg", "subject": "Order 4711",
-	"setting": "directory connection",
+	"setting": "directory connection", "cause": "Fernhill Login",
 }
 
 // Sample is a variable's value in a preview.

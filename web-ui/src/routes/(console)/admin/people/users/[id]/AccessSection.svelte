@@ -22,7 +22,7 @@
 	} from '#lib/api/users.ts';
 	import AppSessions from '#lib/app-sign-in/AppSessions.svelte';
 	import { signInMethod } from '#lib/identity/identity.ts';
-	import { formatDateTime } from '#lib/i18n/format.ts';
+	import { formatDateTime, formatNumber } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { roleName, systemRoleChoices } from '#lib/people/people.ts';
 	import PanelAccessEditor from '#lib/people/PanelAccessEditor.svelte';
@@ -164,7 +164,7 @@
 				.join(' '),
 			items,
 			after: [
-				c.more ? t('users.first_role_more', { count: items.length }) : '',
+				c.more ? t('users.first_role_more', { count: formatNumber(items.length) }) : '',
 				t('users.first_role_after', { name })
 			]
 				.filter(Boolean)
