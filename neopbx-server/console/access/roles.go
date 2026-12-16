@@ -302,14 +302,15 @@ func AccountSubject(id int64) string { return "account:" + strconv.FormatInt(id,
 // HeldWithSystemRole reports whether an account with a system role holds
 // the role in one of its departments too.
 func HeldWithSystemRole(ctx context.Context, q store.Querier, key string) (bool, error) {
-	// In a transaction the rows of the accounts holding the role are
-	// locked, so none of them gets a system role before the write commits
-	// (decision P151e)
-	query := `SELECT a.system_role FROM memberships m JOIN accounts a ON a.id = m.account_id WHERE m.role = ?`
+	// In a transaction the role is locked, so no account with a system role
+	// takes it, and none that holds it gets a system role, before the write
+	// commits (LockRole, decisions P151e, P151f)
 	if tx, ok := q.(*store.Tx); ok {
-		query += tx.Pick("", " FOR UPDATE OF a")
+		if err := LockRole(ctx, tx, key); err != nil {
+			return false, err
+		}
 	}
-	rows, err := q.Query(ctx, query, key)
+	rows, err := q.Query(ctx, `SELECT a.system_role FROM memberships m JOIN accounts a ON a.id = m.account_id WHERE m.role = ?`, key)
 	if err != nil {
 		return false, err
 	}
@@ -377,6 +378,21 @@ func SetPanelRows(ctx context.Context, tx *store.Tx, proof signinproof.Proof, su
 	sort.Strings(keys)
 	for _, s := range keys {
 		if _, err := tx.Exec(ctx, `INSERT INTO panel_access (subject, section, level) VALUES (?, ?, ?)`, subject, s, levels[s]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// LockRole locks a role for the rest of the transaction: the writers of who
+// holds it (a membership, a system role for an account that holds it) and
+// of what it grants take it, so whether an account with a system role
+// holds the role cannot change under one of them (decision P151f). On
+// PostgreSQL it is an advisory lock on the role's key, since built-in
+// roles have no row; SQLite runs one writer at a time.
+func LockRole(ctx context.Context, tx *store.Tx, key string) error {
+	if stmt := tx.Pick("", `SELECT pg_advisory_xact_lock(hashtext(?))`); stmt != "" {
+		if _, err := tx.Exec(ctx, stmt, "neopbx.role:"+key); err != nil {
 			return err
 		}
 	}

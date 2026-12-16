@@ -378,6 +378,9 @@ func SetMembership(ctx context.Context, tx *store.Tx, proof signinproof.Proof, a
 			return ErrOneDepartment
 		}
 	}
+	if err := LockRole(ctx, tx, role); err != nil {
+		return err
+	}
 	_, err = tx.Exec(ctx, `INSERT INTO memberships (account_id, department_id, role, created_at) VALUES (?, ?, ?, ?)
 		ON CONFLICT (account_id, department_id) DO UPDATE SET role = excluded.role`,
 		account, department, role, store.TimeValue(time.Now()))
