@@ -20,6 +20,7 @@ import { END_KEY, ERROR_KEY } from '#lib/softphone/labels.ts';
 import { SoftphoneError, type CallSnapshot, type EndReason, type Snapshot } from '#lib/softphone/types.ts';
 import { readPref, writePref } from '#lib/util/storage.ts';
 import { caller } from '#lib/webcaller/caller.svelte.ts';
+import { parked } from './parked.svelte.ts';
 import { engineCallFor } from '#lib/webcaller/callmatch.ts';
 import { appendKey, cleanNumber, pasted } from '#lib/webcaller/dial.ts';
 import type { HistoryRow } from '#lib/webcaller/history.ts';
@@ -347,6 +348,19 @@ class CallerUi {
 			this.say(
 				err instanceof ApiError && err.status === 404 ? t('webcaller.merge_not_found') : this.errorText(err)
 			);
+		}
+	}
+
+	/** Parks the call on the first free slot and says where it waits */
+	async park(call: CallSnapshot): Promise<void> {
+		const name = caller.nameOf(call.remote.number, call.remote.name) || call.remote.number;
+		try {
+			const pc = await caller.park(call);
+			await parked.load();
+			const slot = parked.items.find((p) => p.call_id === pc.call_id);
+			this.say(t('supervisor.live_parked_done', { caller: name, slot: slot ? parked.slotOf(slot) : '' }));
+		} catch (err) {
+			this.say(err instanceof ApiError && err.message ? err.message : t('supervisor.live_park_failed'));
 		}
 	}
 

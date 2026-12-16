@@ -2014,6 +2014,11 @@
       "take_here": "Ta den her",
       "title": "Flytt denne samtalen"
     },
+    "park": {
+      "on_slot": "Parkert på {slot} av {name}",
+      "take": "Ta tilbake",
+      "waiting": "{name}, venter {time}"
+    },
     "pick": {
       "colleagues": "Kolleger",
       "find": "Finn en kollega eller skriv et nummer",

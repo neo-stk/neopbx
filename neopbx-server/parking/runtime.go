@@ -22,6 +22,16 @@ func (s *Store) ParkSlots(ctx context.Context) ([]engine.ParkSlot, error) {
 	return slots, err
 }
 
+// Reaches says whether an extension of department extensionDept may park
+// on a slot of department slotDept and take its calls back: in
+// multi-company mode only its own department's slots, otherwise every
+// slot. The engine (the park and retrieve codes), POST
+// /api/park-slots/{id}/retrieve and GET /api/me/parked all ask it, so the
+// list never shows a call the person could not take (#932).
+func Reaches(multi bool, extensionDept, slotDept string) bool {
+	return !multi || extensionDept == slotDept
+}
+
 // Engine is the engine's parking: the slots, the server's limit, who may
 // use a slot (its own department in multi-company mode, everyone
 // otherwise), the prompts and the bus event.
@@ -34,7 +44,7 @@ func (s *Store) Engine(bus *events.Bus, speak engine.Speaker) *engine.Parking {
 		},
 		MayUse: func(x engine.Extension, slot engine.ParkSlot) bool {
 			_, _, multi, _ := s.load(context.Background())
-			return !multi || x.DepartmentID == slot.DepartmentID
+			return Reaches(multi, x.DepartmentID, slot.DepartmentID)
 		},
 		Speak: speak,
 		OnChange: func(slot engine.ParkSlot, calls []engine.ParkedCall) {

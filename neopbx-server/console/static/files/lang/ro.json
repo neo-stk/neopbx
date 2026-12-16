@@ -2014,6 +2014,11 @@
       "take_here": "Preia aici",
       "title": "Mută acest apel"
     },
+    "park": {
+      "on_slot": "Parcat pe {slot} de {name}",
+      "take": "Preia înapoi",
+      "waiting": "{name}, așteaptă {time}"
+    },
     "pick": {
       "colleagues": "Colegi",
       "find": "Caută un coleg sau scrie un număr",

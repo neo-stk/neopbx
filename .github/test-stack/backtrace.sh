@@ -16,7 +16,7 @@ set -euo pipefail
 image=${1:?the Asterisk image the cores come from}
 dir=${2:-${NEOPBX_CALLS_CORES:-${TMPDIR:-/tmp}/neopbx-calls-cores}}
 # The Debian of the image's runtime (docker/asterisk/Dockerfile, RUN_BASE)
-gdb_image=${GDB_IMAGE:-debian:13-slim}
+gdb_image=${GDB_IMAGE:-mirror.gcr.io/library/debian:13-slim}
 
 shopt -s nullglob
 cores=("$dir"/*core*)

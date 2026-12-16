@@ -285,6 +285,15 @@ class Rules(unittest.TestCase):
         # Without the list of merged files, every one of them
         self.assertEqual(run(event="push"), main | set(jobs.ON_MAIN_IF))
 
+    def test_a_merge_of_the_telecom_package_runs_its_ios_tests(self):
+        self.assertIn("mobile-telecom-ios",
+                      run("apps/mobile/packages/telecom/ios/telecom/Sources/telecom/TelecomCallManager.swift",
+                          event="push"))
+        self.assertIn("mobile-telecom-ios", run("apps/mobile/packages/telecom/lib/src/platform_telecom.dart",
+                                                event="push"))
+        self.assertNotIn("mobile-telecom-ios", run("apps/mobile/lib/features/calls/call_service.dart",
+                                                   event="push"))
+
     def test_a_merge_runs_the_phone_app_s_checks_for_what_its_tests_read(self):
         # Two pull requests that were each green met in a test of the app
         # (#1239 and #1265): a merge of anything the app's pull request rule

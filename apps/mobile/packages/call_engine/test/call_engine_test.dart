@@ -931,6 +931,31 @@ void main() {
       });
     });
 
+    test('a slow network that answers the challenge in time keeps its socket (#1436)', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 10, 20, 45)).now(),
+        );
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        expect(h.engine.state.registration, RegistrationState.registered);
+
+        // The registrar's second answer takes 3 seconds; its challenge comes
+        // at once.
+        h.server.authedRegisterDelay = const Duration(seconds: 3);
+        bool? alive;
+        unawaited(h.engine.confirmRegistered().then((v) => alive = v));
+        async.elapse(const Duration(milliseconds: 100));
+        expect(alive, isTrue);
+        async.elapse(const Duration(seconds: 4));
+        expect(h.server.connectCount, 1);
+        expect(h.engine.state.registration, RegistrationState.registered);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
     test('a wake confirms a registered socket before it trusts it (#1296)', () {
       fakeAsync((async) {
         final h = _TestHarness(
@@ -963,6 +988,10 @@ void main() {
         // The dead socket may take seconds to close: a waiter must not see
         // registered in the meantime and send the call to it
         expect(registrationWhenAnswered, isNot(RegistrationState.registered));
+        // The next socket opens at once, not after the dead one's close
+        // handshake gave up (#1436).
+        async.elapse(const Duration(milliseconds: 500));
+        expect(h.server.connectCount, 2);
         async.elapse(const Duration(seconds: 7));
         expect(h.server.connectCount, 2);
         expect(h.engine.state.registration, RegistrationState.registered);

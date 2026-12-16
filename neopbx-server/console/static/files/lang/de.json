@@ -2014,6 +2014,11 @@
       "take_here": "Hier übernehmen",
       "title": "Diesen Anruf verschieben"
     },
+    "park": {
+      "on_slot": "Geparkt auf {slot} von {name}",
+      "take": "Zurückholen",
+      "waiting": "{name}, wartet {time}"
+    },
     "pick": {
       "colleagues": "Kollegen",
       "find": "Kollegen suchen oder Nummer eingeben",

@@ -61,6 +61,7 @@ class FaxItem {
     this.readAt,
     this.hasDocument = false,
     this.sentBy,
+    this.serverRetryable,
   });
 
   factory FaxItem.fromApi(api.Fax f) => FaxItem.fromJson(f.toJson());
@@ -95,6 +96,7 @@ class FaxItem {
       createdAt: _time(j['created_at']) ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       hasDocument: j['has_document'] == true,
       sentBy: j['sent_by'] == null ? null : '${j['sent_by']}',
+      serverRetryable: j['retryable'] is bool ? j['retryable']! as bool : null,
     );
   }
 
@@ -146,6 +148,11 @@ class FaxItem {
   final bool hasDocument;
   final String? sentBy;
 
+  /// Whether the server would take `POST /api/faxes/{id}/retry` from this
+  /// person now (`retryable`: the box's rule, the sender still there with an
+  /// extension, the pages kept); null from a server without the member.
+  final bool? serverRetryable;
+
   bool get incoming => direction == FaxDirection.incoming;
 
   /// A received fax nobody opened.
@@ -158,9 +165,12 @@ class FaxItem {
   bool get cancellable => !incoming && live;
 
   /// "Send again" where a new try can work: a fax that was stopped, or one
-  /// that failed for a reason that may pass (docs/fax.md, "Reasons").
+  /// that failed for a reason that may pass (docs/fax.md, "Reasons"), and
+  /// that the server says it would send again (#1584).
   bool get retryable =>
-      !incoming && (stage == FaxStage.cancelled || (stage == FaxStage.failed && faxRetryReasons.contains(error)));
+      !incoming &&
+      (serverRetryable ?? true) &&
+      (stage == FaxStage.cancelled || (stage == FaxStage.failed && faxRetryReasons.contains(error)));
 
   /// Applies the members a `fax.changed` message carries. Members it lacks
   /// stay as they are.
@@ -193,6 +203,7 @@ class FaxItem {
       createdAt: createdAt,
       hasDocument: m.containsKey('has_document') ? m['has_document'] == true : hasDocument,
       sentBy: sentBy,
+      serverRetryable: m['retryable'] is bool ? m['retryable']! as bool : serverRetryable,
     );
   }
 
@@ -219,6 +230,7 @@ class FaxItem {
     createdAt: createdAt,
     hasDocument: hasDocument,
     sentBy: sentBy,
+    serverRetryable: serverRetryable,
   );
 
   @override
@@ -235,6 +247,7 @@ class FaxItem {
       other.attempts == attempts &&
       other.nextAttemptAt == nextAttemptAt &&
       other.readAt == readAt &&
+      other.serverRetryable == serverRetryable &&
       other.remoteName == remoteName &&
       other.remoteNumber == remoteNumber &&
       other.hasDocument == hasDocument;

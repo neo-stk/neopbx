@@ -22,7 +22,7 @@ import (
 // coturnImage is the TURN server of the relay run. It is a test tool, not
 // part of NeoPBX: docs/web-caller.md shows how to run coturn next to a
 // server.
-const coturnImage = "coturn/coturn:4.7.0"
+const coturnImage = "mirror.gcr.io/coturn/coturn:4.7.0"
 
 // turnSecret is the relay's shared secret (coturn's static-auth-secret);
 // the console makes the browser's TURN credentials from it.

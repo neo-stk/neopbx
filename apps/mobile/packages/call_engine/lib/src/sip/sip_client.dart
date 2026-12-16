@@ -200,7 +200,12 @@ class SipClient implements SipUserAgent {
   }
 
   @override
-  void reconnectNow() {
+  void reconnectNow() => _reconnect();
+
+  /// [waitForClose] false: the old socket is dead, so the next one opens
+  /// without waiting for a close handshake its peer cannot answer (dart:io
+  /// waits up to 5 seconds for it, #1436).
+  void _reconnect({bool waitForClose = true}) {
     if (_stopped || !_started) {
       return;
     }
@@ -215,7 +220,7 @@ class SipClient implements SipUserAgent {
       return;
     }
     _connectGeneration++;
-    unawaited(_reconnectSequence(_connectGeneration));
+    unawaited(_reconnectSequence(_connectGeneration, waitForClose: waitForClose));
   }
 
   @override
@@ -224,17 +229,27 @@ class SipClient implements SipUserAgent {
       return false;
     }
     final socket = _socket;
-    try {
-      final response = await _sendRegister(
-        expiresSeconds: _config.registerExpires.inSeconds,
-      ).timeout(timeout);
-      if (response.isSuccess) {
+    // Any answer to the REGISTER, its digest challenge included, proves the
+    // socket carries both ways: one round trip, not two (#1436). The
+    // registration goes on in the background and renews as usual.
+    final heard = Completer<void>();
+    final register = _sendRegister(
+      expiresSeconds: _config.registerExpires.inSeconds,
+      onResponse: (_) {
+        if (!heard.isCompleted) heard.complete();
+      },
+    );
+    unawaited(register.then((response) {
+      if (response.isSuccess && identical(_socket, socket)) {
         _scheduleRegisterRefresh(_parseRegisterExpires(
           response,
           fallbackSeconds: _config.registerExpires.inSeconds,
         ));
-        return true;
       }
+    }, onError: (Object _) {}));
+    try {
+      await heard.future.timeout(timeout);
+      return true;
     } catch (_) {
       // No answer in time: the socket is half-open
     }
@@ -245,7 +260,7 @@ class SipClient implements SipUserAgent {
         _registered = false;
         onUnregistered?.call();
       }
-      reconnectNow();
+      _reconnect(waitForClose: false);
     }
     return false;
   }
@@ -273,9 +288,14 @@ class SipClient implements SipUserAgent {
     unawaited(_openSocket());
   }
 
-  Future<void> _reconnectSequence(int generation) async {
+  Future<void> _reconnectSequence(int generation, {bool waitForClose = true}) async {
     final hadSocket = _socket != null;
-    await _closeCurrentSocket(1000, 'network changed');
+    final closing = _closeCurrentSocket(1000, 'network changed');
+    if (waitForClose) {
+      await closing;
+    } else {
+      unawaited(closing.catchError((Object _) {}));
+    }
     if (_stopped || generation != _connectGeneration) {
       return;
     }
@@ -544,12 +564,16 @@ class SipClient implements SipUserAgent {
     });
   }
 
-  Future<SipResponse> _sendRegister({required int expiresSeconds}) async {
+  Future<SipResponse> _sendRegister({
+    required int expiresSeconds,
+    void Function(SipResponse response)? onResponse,
+  }) async {
     final registrarUri = 'sip:${_config.domain}';
     final aor = '<$_localAor>';
     return _sendRequestWithAuth(
       method: 'REGISTER',
       requestUri: registrarUri,
+      onResponse: onResponse,
       buildRequest: (String branch, String? authHeaderName, String? authValue) {
         _registerCSeq++;
         final headers = <SipHeader>[
@@ -622,6 +646,7 @@ class SipClient implements SipUserAgent {
       String? authValue,
     ) buildRequest,
     void Function(SipResponse response)? onProvisional,
+    void Function(SipResponse response)? onResponse,
     bool sendAckOnFailure = false,
   }) async {
     var attempts = 0;
@@ -636,6 +661,7 @@ class SipClient implements SipUserAgent {
         request: request,
         onProvisional: onProvisional,
       );
+      onResponse?.call(response);
 
       if ((response.statusCode == 401 || response.statusCode == 407) &&
           attempts < 2) {

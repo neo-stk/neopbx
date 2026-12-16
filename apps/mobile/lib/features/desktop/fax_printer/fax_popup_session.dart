@@ -37,7 +37,13 @@ final faxPopupFactoryProvider = Provider<FaxPopupWindow Function()>((ref) {
 });
 
 class FaxPopupSession {
-  FaxPopupSession(this.ref, this.controller, this.link, this.account, this.id, this.onClosed);
+  FaxPopupSession(this.ref, this.controller, this.link, this.account, this.id, this.onClosed, {this.queued, this.name});
+
+  /// When the print came into the system's queue: the window's show is logged against it
+  final DateTime? queued;
+
+  /// The document's name from the print queue, shown while the pages come in
+  final String? name;
 
   final Ref ref;
   final FaxPrinterController controller;
@@ -81,7 +87,18 @@ class FaxPopupSession {
   void open() {
     _lock.addListener(_locked);
     if (_inMainWindow) return;
-    unawaited(_window.open(_action).catchError((Object _) => _failed()));
+    unawaited(
+      _window
+          .open(_action)
+          .then((_) {
+            // How long the person waited from Print to the window, as near as the program can say
+            final since = queued;
+            if (since != null && !_closed) {
+              faxPrinterLog('window', kind: 'shown', ms: DateTime.now().difference(since).inMilliseconds);
+            }
+          })
+          .catchError((Object _) => _failed()),
+    );
     _render();
   }
 
@@ -174,6 +191,7 @@ class FaxPopupSession {
       'locale': localeTag(_locale),
       'theme': _mode.index,
       'image': _image,
+      'name': (_item?.name.isNotEmpty ?? false) ? _item!.name : (name ?? ''),
       'page': _page,
       'pages': _item?.pages ?? 0,
       'ready': _document != null && _image != null && !_retry && _boxes.isNotEmpty,
