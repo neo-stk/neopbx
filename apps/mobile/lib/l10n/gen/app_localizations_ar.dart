@@ -575,6 +575,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get carMarkNew => 'وضع علامة كجديد';
 
   @override
+  String get carMeetingLocked => 'مقفل';
+
+  @override
   String get carMeetings => 'الاجتماعات والغرف';
 
   @override
@@ -615,6 +618,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get carNoNumber => 'لا يوجد رقم';
+
+  @override
+  String get carNoPhoneOnline => 'لا يوجد هاتف متصل';
 
   @override
   String get carNoQueues => 'أنت لست في أي قائمة انتظار';

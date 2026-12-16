@@ -579,6 +579,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get carMarkNew => 'Tandai sebagai baru';
 
   @override
+  String get carMeetingLocked => 'Terkunci';
+
+  @override
   String get carMeetings => 'Rapat dan ruang';
 
   @override
@@ -619,6 +622,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get carNoNumber => 'Tidak ada nomor';
+
+  @override
+  String get carNoPhoneOnline => 'Tidak ada telepon online';
 
   @override
   String get carNoQueues => 'Anda tidak ada di antrean mana pun';

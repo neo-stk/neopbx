@@ -581,6 +581,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get carMarkNew => 'Marquer comme nouveau';
 
   @override
+  String get carMeetingLocked => 'Verrouillée';
+
+  @override
   String get carMeetings => 'Réunions et salles';
 
   @override
@@ -621,6 +624,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get carNoNumber => 'Pas de numéro';
+
+  @override
+  String get carNoPhoneOnline => 'Aucun téléphone en ligne';
 
   @override
   String get carNoQueues => 'Vous n\'êtes dans aucune file d\'attente';

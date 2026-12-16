@@ -312,7 +312,7 @@ func TestAnInviteeJoinsByTheirOwnPhoneThroughTheLobby(t *testing.T) {
 	if err := h.svc.RingOwnPhone(h.ctx, carl, m.id, actor(carl), "carl"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("someone not invited: %v", err)
 	}
-	if !h.bob.Ringing() && len(h.bob.Dials()) != 0 {
+	if h.bob.Ringing() || len(h.bob.Dials()) != 0 {
 		t.Fatal("a refused join rang a phone")
 	}
 	if err := h.svc.RingOwnPhone(h.ctx, ben, m.id, actor(ben), "ben"); err != nil {
@@ -364,5 +364,117 @@ func TestTheOrganiserJoinsByPhoneAtOnceAndALockedMeetingRefusesAnInvitee(t *test
 	h.until("the room", func() bool { h.advance(time.Second); return len(h.sfu.Dials()) == 1 })
 	if h.played(PromptWaiting) {
 		t.Error("the organiser waited in the lobby")
+	}
+}
+
+func scheduled(t *testing.T, h *dialHarness, organiser Viewer, in Input) *Meeting {
+	t.Helper()
+	start := httpx.TimeOf(h.now.Add(time.Hour))
+	end := httpx.TimeOf(h.now.Add(2 * time.Hour))
+	in.Kind, in.Title, in.StartsAt, in.EndsAt, in.TimeZone = str(KindScheduled), str("Review"), &start, &end, str("Europe/Berlin")
+	m, err := h.svc.Create(h.ctx, organiser, actor(organiser), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+func problemCode(err error) string {
+	if p, ok := AsProblem(err); ok {
+		return p.Code
+	}
+	return ""
+}
+
+// A join by phone asks what the browser asks: someone who may only see a
+// meeting types its passcode on the phone.
+func TestAJoinByPhoneAsksWhatTheBrowserAsks(t *testing.T) {
+	h := newDialHarness(t)
+	anna := h.person("anna", h.dept, "user")
+	carl := h.person("carl", h.dept, "user")
+	m := scheduled(t, h, anna, Input{Passcode: str("482915")})
+	if err := h.svc.RingOwnPhone(h.ctx, carl, m.id, actor(carl), "carl"); err != nil {
+		t.Fatal(err)
+	}
+	h.until("carl's own phone rings", func() bool { return h.bob.Ringing() })
+	h.bob.Answer()
+	h.until("the passcode prompt", func() bool { return h.played(PromptPasscode) })
+	h.advance(2 * time.Second)
+	if len(h.sfu.Dials()) != 0 {
+		t.Fatal("the room was reached without the passcode")
+	}
+	h.bob.SendDTMF("111111#")
+	h.until("the wrong code notice", func() bool { return h.played(PromptWrongCode) })
+	if len(h.sfu.Dials()) != 0 {
+		t.Fatal("a wrong passcode reached the room")
+	}
+	h.bob.SendDTMF("482915#")
+	h.until("the room with the passcode", func() bool { h.advance(time.Second); return len(h.sfu.Dials()) == 1 })
+}
+
+// The lock and the invitation count when the phone answers, not only when
+// it starts ringing.
+func TestAJoinByPhoneIsCheckedAgainWhenThePhoneAnswers(t *testing.T) {
+	for _, change := range []string{"locked", "uninvited"} {
+		t.Run(change, func(t *testing.T) {
+			h := newDialHarness(t)
+			anna := h.person("anna", h.dept, "user")
+			ben := h.person("ben", h.department("Support"), "user")
+			inv := []InviteeInput{{Email: "ben@fernhill.example", Role: RoleParticipant}}
+			m := scheduled(t, h, anna, Input{Invitees: &inv})
+			if err := h.svc.RingOwnPhone(h.ctx, ben, m.id, actor(ben), "ben"); err != nil {
+				t.Fatal(err)
+			}
+			h.until("ben's own phone rings", func() bool { return h.bob.Ringing() })
+			in := Input{Locked: yes()}
+			if change == "uninvited" {
+				in = Input{Invitees: &[]InviteeInput{}}
+			}
+			if _, err := h.svc.Update(h.ctx, anna, actor(anna), m.id, in); err != nil {
+				t.Fatal(err)
+			}
+			h.bob.Answer()
+			h.until("the refusal", func() bool { return h.played(PromptRefused) })
+			h.advance(2 * time.Second)
+			if len(h.sfu.Dials()) != 0 {
+				t.Fatal("the phone reached the room")
+			}
+			if ps, _ := Participants(h.ctx, h.db, m); len(ps) != 0 {
+				t.Fatalf("participants %+v", ps)
+			}
+		})
+	}
+}
+
+// One ring at a time per person and meeting, and none while they are in it
+// by phone; nothing is audited when no phone rang.
+func TestAJoinByPhoneRingsOnceAndAuditsOnlyWhatRang(t *testing.T) {
+	h := newDialHarness(t)
+	anna := h.person("anna", h.dept, "user")
+	m := scheduled(t, h, anna, Input{})
+	h.bob.SetOnline(false)
+	h.settle()
+	if err := h.svc.RingOwnPhone(h.ctx, anna, m.id, actor(anna), "anna"); problemCode(err) != "meeting_no_phone_online" {
+		t.Fatalf("no phone online: %v", err)
+	}
+	if n := h.audit("meeting.joined_by_phone"); n != 0 {
+		t.Fatalf("audited %d joins that rang nothing", n)
+	}
+	h.bob.SetOnline(true)
+	h.settle()
+	if err := h.svc.RingOwnPhone(h.ctx, anna, m.id, actor(anna), "anna"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.svc.RingOwnPhone(h.ctx, anna, m.id, actor(anna), "anna"); problemCode(err) != "meeting_phone_join_busy" {
+		t.Fatalf("a second ring while the first rings: %v", err)
+	}
+	h.until("anna's own phone rings", func() bool { return h.bob.Ringing() })
+	h.bob.Answer()
+	h.until("the room", func() bool { h.advance(time.Second); return len(h.sfu.Dials()) == 1 })
+	if err := h.svc.RingOwnPhone(h.ctx, anna, m.id, actor(anna), "anna"); problemCode(err) != "meeting_phone_join_busy" {
+		t.Fatalf("a ring while in the meeting by phone: %v", err)
+	}
+	if n := h.audit("meeting.joined_by_phone"); n != 1 {
+		t.Fatalf("audited %d joins, want 1", n)
 	}
 }

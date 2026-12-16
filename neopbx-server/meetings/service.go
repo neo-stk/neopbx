@@ -54,6 +54,16 @@ type PhoneJoin struct {
 	AccountID int64
 	Role      string
 	Name      string
+	// KnowsPasscode: invited (the mail carries it), an organiser or
+	// co-organiser, or allowed to edit the meeting. Anyone else is asked
+	// for the passcode on the phone, as the browser asks.
+	KnowsPasscode bool
+	// ByInvite: allowed only as an invitee, so the invitation is checked
+	// again when the phone answers.
+	ByInvite bool
+	// Extension is the person's extension, which the passcode attempts
+	// count against.
+	Extension string
 }
 
 // Options build a Service.
@@ -84,6 +94,9 @@ type Service struct {
 	admit  sync.Mutex
 	dialer Dialer
 	extOf  func(ctx context.Context, accountID int64) (string, error)
+	// phoneRings: joins by phone that ring now, by meeting and account,
+	// until when (#939).
+	phoneRings map[string]time.Time
 }
 
 // New returns the service.

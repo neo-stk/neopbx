@@ -832,6 +832,10 @@
   "@carMarkNew": {
     "description": "Product key mobile.car.mark_new"
   },
+  "carMeetingLocked": "Locked",
+  "@carMeetingLocked": {
+    "description": "Product key mobile.car.meeting_locked"
+  },
   "carMeetings": "Meetings and rooms",
   "@carMeetings": {
     "description": "Product key mobile.car.meetings"
@@ -887,6 +891,10 @@
   "carNoNumber": "No number",
   "@carNoNumber": {
     "description": "Product key mobile.car.no_number"
+  },
+  "carNoPhoneOnline": "No phone online",
+  "@carNoPhoneOnline": {
+    "description": "Product key mobile.car.no_phone_online"
   },
   "carNoQueues": "You are in no queue",
   "@carNoQueues": {

@@ -161,6 +161,13 @@ func (a *dialInApp) Enter(c *engine.Call) {
 		a.busy = false
 		a.languages, _ = v.([]string)
 		if a.preset != nil {
+			// Someone who may only see the meeting is asked its passcode,
+			// as the browser asks them.
+			if a.meeting.HasPasscode && !a.preset.KnowsPasscode {
+				a.step = stepPasscode
+				a.ask(c, PromptPasscode)
+				return
+			}
 			a.joinPreset(c)
 			return
 		}
@@ -303,6 +310,9 @@ func (a *dialInApp) submit(c *engine.Call) {
 		// Wrong passcodes by phone count like those of browsers, per
 		// calling number, so redialling does not give more tries (#580).
 		from := "tel:" + c.From().Number
+		if a.preset != nil {
+			from = "tel:" + a.preset.Extension
+		}
 		if !svc.allowAttempt(a.meeting.Link, from, false) {
 			a.goodbye(c, PromptGoodbye)
 			return
@@ -310,6 +320,10 @@ func (a *dialInApp) submit(c *engine.Call) {
 		if !sameCode(digits, svc.PasscodeOf(a.meeting)) {
 			svc.allowAttempt(a.meeting.Link, from, true)
 			a.retry(c, PromptWrongCode, PromptPasscode)
+			return
+		}
+		if a.preset != nil {
+			a.joinPreset(c)
 			return
 		}
 		a.join(c)
@@ -646,14 +660,13 @@ func (s *Service) RingOwnPhone(ctx context.Context, v Viewer, id int64, actor au
 	if err != nil {
 		return err
 	}
-	if !v.MayView(m) {
-		invited, err := isInvitee(ctx, s.db, m, v.AccountID)
-		if err != nil {
-			return err
-		}
-		if !invited {
-			return ErrNotFound
-		}
+	invited, err := isInvitee(ctx, s.db, m, v.AccountID)
+	if err != nil {
+		return err
+	}
+	mayView := v.MayView(m)
+	if !mayView && !invited {
+		return ErrNotFound
 	}
 	if s.sfu == nil {
 		return ErrSFUOff
@@ -683,16 +696,71 @@ func (s *Service) RingOwnPhone(ctx context.Context, v Viewer, id int64, actor au
 	if name == "" {
 		name = username
 	}
-	if err := s.db.InTx(ctx, func(tx *store.Tx) error {
-		return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "meeting.joined_by_phone", TargetType: "meeting", TargetID: m.ID,
-			DepartmentID: m.department, Details: map[string]any{"role": role}})
-	}); err != nil {
+	busy, err := s.phoneJoinBusy(ctx, m, v.AccountID)
+	if err != nil {
 		return err
 	}
-	if err := ringer.RingOwnPhone(ctx, ext, m, PhoneJoin{AccountID: v.AccountID, Role: role, Name: name}); err != nil {
+	if busy {
+		return ErrPhoneJoinBusy
+	}
+	join := PhoneJoin{AccountID: v.AccountID, Role: role, Name: name, Extension: ext,
+		KnowsPasscode: invited || role != RoleParticipant || v.MayEdit(m), ByInvite: !mayView}
+	s.markRinging(m, v.AccountID)
+	if err := ringer.RingOwnPhone(ctx, ext, m, join); err != nil {
+		s.clearRinging(m, v.AccountID)
+		if errors.Is(err, engine.ErrNoDevice) {
+			return ErrNoPhoneOnline
+		}
 		return ErrDialOutRefused
 	}
-	return nil
+	return s.db.InTx(ctx, func(tx *store.Tx) error {
+		return auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "meeting.joined_by_phone", TargetType: "meeting", TargetID: m.ID,
+			DepartmentID: m.department, Details: map[string]any{"role": role}})
+	})
+}
+
+// phoneRingWindow is how long a join by phone counts as ringing: past
+// any ring time, so a phone that never answers frees the person again.
+const phoneRingWindow = 90 * time.Second
+
+func phoneRingKey(m *Meeting, accountID int64) string { return fmt.Sprintf("%d:%d", m.id, accountID) }
+
+func (s *Service) markRinging(m *Meeting, accountID int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.phoneRings == nil {
+		s.phoneRings = map[string]time.Time{}
+	}
+	now := s.now()
+	for k, until := range s.phoneRings {
+		if !now.Before(until) {
+			delete(s.phoneRings, k)
+		}
+	}
+	s.phoneRings[phoneRingKey(m, accountID)] = now.Add(phoneRingWindow)
+}
+
+func (s *Service) clearRinging(m *Meeting, accountID int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.phoneRings, phoneRingKey(m, accountID))
+}
+
+// phoneJoinBusy: the person's phone rings for the meeting already, or they
+// wait or take part in its current session by phone.
+func (s *Service) phoneJoinBusy(ctx context.Context, m *Meeting, accountID int64) (bool, error) {
+	s.mu.Lock()
+	until, ringing := s.phoneRings[phoneRingKey(m, accountID)]
+	s.mu.Unlock()
+	if ringing && s.now().Before(until) {
+		return true, nil
+	}
+	var n int
+	if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM meeting_participants WHERE meeting_id = ? AND session = ? AND account_id = ? AND via = ? AND state IN (?, ?)`,
+		m.id, m.session, accountID, ViaPhone, StateWaiting, StateAdmitted).Scan(&n); err != nil {
+		return false, fmt.Errorf("read phone participant: %w", err)
+	}
+	return n > 0, nil
 }
 
 func isInvitee(ctx context.Context, q store.Querier, m *Meeting, accountID int64) (bool, error) {
@@ -718,6 +786,7 @@ func accountName(ctx context.Context, q store.Querier, accountID int64) (string,
 // joinAccount adds a person who answered their own phone to a meeting, in
 // the state a browser join of their role starts in (#939).
 func (s *Service) joinAccount(ctx context.Context, m *Meeting, join PhoneJoin, number string) (*Participant, string, error) {
+	s.clearRinging(m, join.AccountID)
 	p := &Participant{Name: join.Name, Role: join.Role, Via: ViaPhone, PhoneNumber: number, accountID: join.AccountID}
 	now := s.now()
 	s.admit.Lock()
@@ -729,6 +798,19 @@ func (s *Service) joinAccount(ctx context.Context, m *Meeting, join PhoneJoin, n
 		}
 		if m.Closed() {
 			return ErrClosed
+		}
+		// Locked or the invitation taken back while the phone rang.
+		if join.Role == RoleParticipant && m.Locked {
+			return ErrLocked
+		}
+		if join.ByInvite {
+			invited, err := isInvitee(ctx, tx, m, join.AccountID)
+			if err != nil {
+				return err
+			}
+			if !invited {
+				return ErrNotFound
+			}
 		}
 		state, err := s.entryState(ctx, tx, m, join.Role)
 		if err != nil {

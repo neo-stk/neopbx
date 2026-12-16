@@ -299,11 +299,16 @@ organiser's extension may call itself.
 
 Join by phone (`POST /api/meetings/{id}/join-by-phone`, the car's Join) calls only the signed-in
 person's own extension, for the meeting's invitees and for those who may see it. When a device
-answers, the person enters the meeting's dial-in application without being asked for the number or
-the passcode, and from there it goes as for a caller of the dial-in number: into the lobby when the
-meeting has one or waits for its organiser, into the room otherwise; organisers and co-organisers
-come in at once. A locked meeting refuses an invitee. It writes `meeting.joined_by_phone`; the
-participant shows with the person's name. `GET /api/meetings?scope=invited` lists the meetings the
+answers, the person enters the meeting's dial-in application without being asked for the number;
+the passcode is asked only of someone who may see the meeting without knowing it (invitees,
+organisers, co-organisers and those who may edit it know it), as the browser asks them. From there
+it goes as for a caller of the dial-in number: into the lobby when the meeting has one or waits for
+its organiser, into the room otherwise; organisers and co-organisers come in at once. A locked
+meeting refuses an invitee, and the lock and the invitation are checked again when the phone
+answers. One ring at a time per person and meeting, and none while they are in it by phone (409
+`meeting_phone_join_busy`); with none of their phones online the answer is 409
+`meeting_no_phone_online`, which the car shows. It writes `meeting.joined_by_phone` once a phone
+rings; the participant shows with the person's name. `GET /api/meetings?scope=invited` lists the meetings the
 person is invited to, without their invitees.
 
 The prompts are the group `meeting` of the catalogue (`meeting.welcome`, `meeting.enter_number`,
