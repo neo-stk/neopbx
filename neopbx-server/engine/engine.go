@@ -193,8 +193,9 @@ type Engine struct {
 	inbox   chan func()
 	done    chan struct{}
 	started atomic.Bool
-	// stopsOut counts the recording stops sent outside the loop whose
-	// answer has not been handled (Sync waits for them).
+	// stopsOut counts the Asterisk requests sent outside the loop
+	// (recording stops, the SIP Call-ID reads) whose answer has not been
+	// handled (Sync waits for them).
 	stopsOut atomic.Int64
 
 	// Owned by the loop.
@@ -420,7 +421,7 @@ func (e *Engine) Sync(ctx context.Context) error {
 		if e.stopsOut.Load() == 0 {
 			return nil
 		}
-		// A recording stop is out: wait for its answer to be handled.
+		// A request is out: wait for its answer to be handled.
 		select {
 		case <-time.After(time.Millisecond):
 		case <-ctx.Done():

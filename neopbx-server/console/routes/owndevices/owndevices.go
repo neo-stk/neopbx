@@ -258,8 +258,11 @@ type ownCall struct {
 	Direction string `json:"direction"`
 	// DeviceID is the person's device the call is on, "" while it rings
 	// at their devices; DeviceName its name.
-	DeviceID         string     `json:"device_id"`
-	DeviceName       string     `json:"device_name"`
+	DeviceID   string `json:"device_id"`
+	DeviceName string `json:"device_name"`
+	// SIPCallID is the Call-ID of the INVITE the person's device sent for
+	// the call, for a call it made (#761).
+	SIPCallID        string     `json:"sip_call_id"`
 	RingingDeviceIDs []string   `json:"ringing_device_ids"`
 	Remote           live.Party `json:"remote"`
 	// Called is the line, queue or ring group a call to the person was
@@ -341,7 +344,7 @@ func (h *handlers) calls(w http.ResponseWriter, r *http.Request) {
 		}
 		c := oc.Call
 		v := ownCall{ID: c.ID, State: string(c.State), Direction: string(c.Direction), DeviceID: oc.DeviceID,
-			DeviceName: names[oc.DeviceID], RingingDeviceIDs: oc.RingingDeviceIDs, Remote: remoteOf(c, ext), Called: calledOf(c, ext), OnHold: c.Held,
+			DeviceName: names[oc.DeviceID], SIPCallID: oc.SIPCallID, RingingDeviceIDs: oc.RingingDeviceIDs, Remote: remoteOf(c, ext), Called: calledOf(c, ext), OnHold: c.Held,
 			Emergency: c.Emergency, HelpLine: c.HelpLine, Movable: oc.Movable, StartedAt: httpx.TimeOf(c.StartedAt), AnsweredAt: routeutil.TimeOrNil(c.AnsweredAt),
 			Kind: live.KindOf(c.Fax), Fax: live.CallFaxOf(c.Fax)}
 		if v.RingingDeviceIDs == nil {

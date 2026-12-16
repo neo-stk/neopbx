@@ -400,6 +400,32 @@ func TestOwnCallsNameTheDevice(t *testing.T) {
 	s.assertClean()
 }
 
+// A device's own call carries the Call-ID of the INVITE it sent, so the
+// phone app finds its call among the person's (#761); the calls the server
+// rang name themselves in X-NeoPBX-Call and carry none.
+func TestOwnCallsCarryTheCallIDOfTheDevicesInvite(t *testing.T) {
+	s := newTwoDevices(t)
+	ch := s.a1.Dial("202")
+	s.settle()
+	want := fake.SIPCallID(ch)
+	if oc, _ := s.eng.OwnCalls(context.Background(), "alice"); len(oc) != 1 || oc[0].SIPCallID != want {
+		t.Fatalf("the caller's ringing call %+v, want %q", oc, want)
+	}
+	if oc, _ := s.eng.OwnCalls(context.Background(), "bob"); len(oc) != 1 || oc[0].SIPCallID != "" {
+		t.Fatalf("the call that rings %+v", oc)
+	}
+	s.b1.Answer()
+	s.settle()
+	if oc, _ := s.eng.OwnCalls(context.Background(), "alice"); len(oc) != 1 || oc[0].DeviceID != "a1" || oc[0].SIPCallID != want {
+		t.Fatalf("the caller's call when answered %+v", oc)
+	}
+	if oc, _ := s.eng.OwnCalls(context.Background(), "bob"); len(oc) != 1 || oc[0].DeviceID != "b1" || oc[0].SIPCallID != "" {
+		t.Fatalf("the answered call %+v", oc)
+	}
+	s.a1.HangUp()
+	s.assertClean()
+}
+
 // A call from outside moves from a desk phone to another device, and an
 // outside call moves to the person's mobile through their outbound rules;
 // an emergency number is refused.

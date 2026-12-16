@@ -72004,6 +72004,10 @@
           "device_name": {
             "type": "string"
           },
+          "sip_call_id": {
+            "type": "string",
+            "description": "The SIP Call-ID of the INVITE your device sent, for a call it made; empty for a call the server rang it with, whose INVITE names the call in X-NeoPBX-Call."
+          },
           "ringing_device_ids": {
             "type": "array",
             "items": {
