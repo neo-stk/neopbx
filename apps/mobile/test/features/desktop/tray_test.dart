@@ -18,6 +18,7 @@ import 'package:neopbx/features/desktop/tray/system_tray.dart';
 import 'package:neopbx/features/desktop/tray/tray_icon.dart';
 import 'package:neopbx/features/desktop/tray/tray_model.dart';
 import 'package:neopbx/features/desktop/tray/tray_providers.dart';
+import 'package:neopbx/features/desktop/updates/update_providers.dart';
 import 'package:neopbx/features/recent/recent_models.dart';
 import 'package:neopbx/features/status/status_repository.dart';
 import 'package:neopbx/l10n/gen/app_localizations_en.dart';
@@ -364,7 +365,7 @@ void main() {
       count: 0,
     );
 
-    ProviderContainer start({required bool there, required bool hidden, TrayView? shown}) {
+    ProviderContainer start({required bool there, required bool hidden, TrayView? shown, _Updates? updates}) {
       tray = _Tray(there: there);
       window = FixedDesktopWindow();
       calls = _Calls();
@@ -376,6 +377,7 @@ void main() {
           trayMarkToneProvider.overrideWith((ref) async => TrayMarkTone.onDark),
           trayViewProvider.overrideWithValue(shown ?? view),
           callStarterProvider.overrideWithValue(calls),
+          if (updates != null) updatesProvider.overrideWith(() => updates),
         ],
       );
       c.listen(trayProvider, (_, _) {});
@@ -391,6 +393,27 @@ void main() {
         container.dispose();
         debugDefaultTargetPlatformOverride = null;
       }
+    }
+
+    // P155: Quit with an update waiting goes through the install; the app quits once, by the install when
+    // it started, by Quit itself when it did not start, and not at all when the person went back
+    for (final (outcome, quits) in [
+      (InstallOutcome.started, false),
+      (InstallOutcome.notStarted, true),
+      (InstallOutcome.notNow, true),
+      (InstallOutcome.cancelled, false),
+    ]) {
+      testWidgets('Quit with an update waiting that ${outcome.name}', (tester) async {
+        await onLinux(tester, () async {
+          final updates = _Updates(outcome);
+          container = start(there: true, hidden: true, updates: updates);
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          tray.click(TrayAction.quit);
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          expect(updates.asked, 1);
+          expect(window.events.where((e) => e == 'quit'), quits ? hasLength(1) : isEmpty);
+        });
+      });
     }
 
     testWidgets('with a tray: closing hides, a start at sign-in goes to the tray, the menu acts', (tester) async {
@@ -446,3 +469,17 @@ void main() {
 }
 
 typedef Color = ui.Color;
+
+/// Updates whose install on Quit ends as given.
+class _Updates extends Updates {
+  _Updates(this.outcome);
+
+  final InstallOutcome outcome;
+  int asked = 0;
+
+  @override
+  Future<InstallOutcome> installOnQuit() async {
+    asked++;
+    return outcome;
+  }
+}

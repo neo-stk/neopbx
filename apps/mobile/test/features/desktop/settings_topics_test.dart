@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
@@ -7,12 +11,17 @@ import 'package:neopbx/core/platform/app_permissions.dart';
 import 'package:neopbx/core/platform/desktop_window.dart';
 import 'package:neopbx/core/platform/diagnostics_exporter.dart';
 import 'package:neopbx/design/design.dart';
+import 'package:neopbx/features/calls/call_providers.dart';
+import 'package:neopbx/features/calls/call_samples.dart';
 import 'package:neopbx/features/desktop/desktop_diagnostics.dart';
 import 'package:neopbx/features/desktop/desktop_integration.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
 import 'package:neopbx/features/desktop/policy.dart';
 import 'package:neopbx/features/desktop/shortcuts/global_shortcuts.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
+import 'package:neopbx/features/desktop/updates/desktop_updater.dart';
+import 'package:neopbx/features/desktop/updates/update_providers.dart';
+import 'package:neopbx/features/fax/fax_providers.dart';
 import 'package:neopbx/features/fax/fax_repository.dart';
 import 'package:neopbx/features/settings/call_audio_service.dart';
 import 'package:neopbx/features/settings/first_run_screen.dart';
@@ -33,6 +42,7 @@ Future<ProviderContainer> _show(
   PolicyFile policy = PolicyFile.none,
   FakeAppPermissions? permissions,
   Size size = const Size(416, 720),
+  List<Override> more = const [],
 }) async {
   final container = await pumpApp(
     tester,
@@ -52,6 +62,7 @@ Future<ProviderContainer> _show(
       globalShortcutsSupportedProvider.overrideWith((ref) async => supported),
       desktopDiagnosticsProvider.overrideWithValue(() async => ['Sample desktop']),
       policyReaderProvider.overrideWithValue(() async => policy),
+      ...more,
     ],
   );
   container.read(stripProvider.notifier).show(StripSection.settings);
@@ -369,4 +380,62 @@ void main() {
     await tester.pumpAndSettle();
     expect(permissions.openedSettingsCount, 2);
   }, variant: _desktop);
+
+  // P155: "Install version …" waits for a call or a fax being sent, and an install that did not go through
+  // is said instead of offered again
+  testWidgets('the update row waits for calls and faxes, and says a failed install', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('neopbx-settings-update');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final ready = (
+      update: AvailableUpdate(
+        version: AppVersion.parse('1.1.0')!,
+        package: const UpdatePackage(
+          name: 'neopbx-desktop-1.1.0-linux-x86_64.AppImage',
+          os: 'linux',
+          arch: 'x64',
+          size: 1,
+          sha256: '',
+        ),
+        url: Uri.parse('https://github.com/x'),
+        notes: '',
+        manifest: Uint8List(0),
+        signature: Uint8List(0),
+      ),
+      file: File('${dir.path}/p'),
+    );
+    Future<void> row(UpdateState state, {bool call = false, bool fax = false}) async {
+      final container = await _show(
+        tester,
+        more: [
+          updatesProvider.overrideWith(() => _FixedUpdates(state)),
+          if (call) currentCallProvider.overrideWith((ref) => Stream.value(CallSamples.active)),
+        ],
+      );
+      if (fax) unawaited(container.read(faxUploadsProvider.notifier).during(() => Completer<void>().future));
+      await _search(tester, 'startup');
+      await openSettingsTopic(tester, 'computer');
+      await tester.pumpAndSettle();
+    }
+
+    LineRow install() => tester.widget<LineRow>(find.byKey(const ValueKey('desktop-update-install')));
+    await row(UpdateState(ready: ready));
+    expect(install().onPressed, isNotNull);
+    await row(UpdateState(ready: ready), call: true);
+    expect(install().onPressed, isNull, reason: 'during a call');
+    await row(UpdateState(ready: ready), fax: true);
+    expect(install().onPressed, isNull, reason: 'while a fax is being sent');
+    await row(UpdateState(ready: ready, failed: AppVersion.parse('1.1.0')));
+    expect(find.byKey(const ValueKey('desktop-update-install')), findsNothing);
+    expect(_label('Version 1.1.0 could not be installed. NeoPBX keeps running as it is.'), findsOneWidget);
+  }, variant: _desktop);
+}
+
+/// Updates that stay in one state.
+class _FixedUpdates extends Updates {
+  _FixedUpdates(this.fixed);
+
+  final UpdateState fixed;
+
+  @override
+  UpdateState build() => fixed;
 }

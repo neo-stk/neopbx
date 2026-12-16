@@ -3769,6 +3769,48 @@ abstract class AppLocalizations {
   /// **'Show NeoPBX'**
   String get desktopTrayShow;
 
+  /// Product key mobile.desktop.update_bad_signature
+  ///
+  /// In en, this message translates to:
+  /// **'An update did not check: its signature is not NeoPBX\'s. Nothing was installed.'**
+  String get desktopUpdateBadSignature;
+
+  /// Product key mobile.desktop.update_by_admin
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} is out. Your administrator installs it on this computer.'**
+  String desktopUpdateByAdmin(String version);
+
+  /// Product key mobile.desktop.update_check_failed
+  ///
+  /// In en, this message translates to:
+  /// **'NeoPBX could not look for updates. It looks again later.'**
+  String get desktopUpdateCheckFailed;
+
+  /// Product key mobile.desktop.update_failed
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version} could not be installed. NeoPBX keeps running as it is.'**
+  String desktopUpdateFailed(String version);
+
+  /// Product key mobile.desktop.update_install
+  ///
+  /// In en, this message translates to:
+  /// **'Install version {version}'**
+  String desktopUpdateInstall(String version);
+
+  /// Product key mobile.desktop.update_not_writable
+  ///
+  /// In en, this message translates to:
+  /// **'NeoPBX can\'t replace itself in its folder. To get updates, move the AppImage to a folder you can change.'**
+  String get desktopUpdateNotWritable;
+
+  /// Product key mobile.desktop.update_others_open
+  ///
+  /// In en, this message translates to:
+  /// **'Someone else on this computer has NeoPBX open. Install the update once they have closed it.'**
+  String get desktopUpdateOthersOpen;
+
   /// Product key mobile.desktop.voicemail_mic_denied
   ///
   /// In en, this message translates to:

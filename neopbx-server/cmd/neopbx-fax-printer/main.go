@@ -63,12 +63,18 @@ func main() {
 		os.Exit(cupsSetupCmd(os.Args[2:]))
 	case "background":
 		os.Exit(backgroundCmd(os.Args[2:]))
+	case "check-update":
+		os.Exit(checkUpdateCmd(os.Args[2:]))
+	case "update":
+		os.Exit(updateCmd(os.Args[2:]))
+	case "proxy":
+		os.Exit(proxyCmd(os.Args[2:]))
 	}
 	usage()
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: neopbx-fax-printer run --dir DIR | add --dir DIR [--admin] [--account NAME] | remove --dir DIR [--admin] [--discard] | dnd | serve --port N --secret S | background on|off --dir DIR | cups-setup add|remove --dir DIR (as root, from the admin prompt)")
+	fmt.Fprintln(os.Stderr, "usage: neopbx-fax-printer run --dir DIR | add --dir DIR [--admin] [--account NAME] | remove --dir DIR [--admin] [--discard] | dnd | serve --port N --secret S | background on|off --dir DIR | cups-setup add|remove --dir DIR (as root, from the admin prompt) | check-update --dir DIR --name FILE --version V | update helper|raised|finish|wait ... | proxy (Windows: the desktop app's update)")
 	os.Exit(2)
 }
 

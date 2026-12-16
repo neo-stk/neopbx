@@ -6726,6 +6726,13 @@
       "tray_call": "Volat {name}",
       "tray_call_from": "Volat přes {system}",
       "tray_keep_running": "Nechat běžet",
+      "update_bad_signature": "Aktualizace neprošla kontrolou: její podpis není od NeoPBX. Nic se nenainstalovalo.",
+      "update_by_admin": "Vyšla verze {version}. Na tomto počítači ji instaluje váš správce.",
+      "update_check_failed": "NeoPBX nemohl vyhledat aktualizace. Zkusí to znovu později.",
+      "update_failed": "Verzi {version} se nepodařilo nainstalovat. NeoPBX běží dál jako dosud.",
+      "update_install": "Nainstalovat verzi {version}",
+      "update_not_writable": "NeoPBX se nemůže nahradit ve své složce. Pro aktualizace přesuňte AppImage do složky, kterou můžete měnit.",
+      "update_others_open": "Na tomto počítači má NeoPBX otevřené někdo jiný. Aktualizaci nainstalujte, až ho zavře.",
       "voicemail_mic_denied": "NeoPBX potřebuje mikrofon, aby mohl nahrát pozdrav. Povolte mikrofon pro NeoPBX v nastavení počítače a zkuste to znovu."
     },
     "dial": {

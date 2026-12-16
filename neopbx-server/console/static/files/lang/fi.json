@@ -6726,6 +6726,13 @@
       "tray_call": "Soita: {name}",
       "tray_call_from": "Soita järjestelmästä {system}",
       "tray_keep_running": "Jatka käynnissä",
+      "update_bad_signature": "Päivitys ei läpäissyt tarkistusta: sen allekirjoitus ei ole NeoPBX:n. Mitään ei asennettu.",
+      "update_by_admin": "Versio {version} on julkaistu. Ylläpitäjä asentaa sen tähän tietokoneeseen.",
+      "update_check_failed": "NeoPBX ei voinut etsiä päivityksiä. Se yrittää myöhemmin uudelleen.",
+      "update_failed": "Versiota {version} ei voitu asentaa. NeoPBX toimii edelleen entiseen tapaan.",
+      "update_install": "Asenna versio {version}",
+      "update_not_writable": "NeoPBX ei voi korvata itseään kansiossaan. Saat päivitykset siirtämällä AppImagen kansioon, jota voit muuttaa.",
+      "update_others_open": "Jollakulla toisella on NeoPBX auki tässä tietokoneessa. Asenna päivitys, kun hän on sulkenut sen.",
       "voicemail_mic_denied": "NeoPBX tarvitsee mikrofonia tervehdyksen nauhoittamiseen. Salli mikrofoni NeoPBX:lle tietokoneen asetuksissa ja yritä uudelleen."
     },
     "dial": {

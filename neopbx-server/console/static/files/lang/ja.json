@@ -6726,6 +6726,13 @@
       "tray_call": "{name} に発信",
       "tray_call_from": "{system} から発信",
       "tray_keep_running": "動作を続ける",
+      "update_bad_signature": "更新が確認に通りませんでした。署名が NeoPBX のものではありません。何もインストールされていません。",
+      "update_by_admin": "バージョン {version} が公開されました。このコンピューターでは管理者がインストールします。",
+      "update_check_failed": "NeoPBX は更新を確認できませんでした。後でもう一度確認します。",
+      "update_failed": "バージョン {version} をインストールできませんでした。NeoPBX はこれまでどおり動作します。",
+      "update_install": "バージョン {version} をインストール",
+      "update_not_writable": "NeoPBX は自分のフォルダーで自身を置き換えられません。アップデートを受け取るには、AppImage を変更できるフォルダーに移動してください。",
+      "update_others_open": "このコンピューターで別のユーザーが NeoPBX を開いています。閉じられてからアップデートをインストールしてください。",
       "voicemail_mic_denied": "あいさつを録音するには NeoPBX にマイクが必要です。コンピューターの設定で NeoPBX にマイクを許可してから、もう一度お試しください。"
     },
     "dial": {

@@ -2061,6 +2061,36 @@ class AppLocalizationsFr extends AppLocalizations {
   String get desktopTrayShow => 'Afficher NeoPBX';
 
   @override
+  String get desktopUpdateBadSignature =>
+      'Une mise à jour n\'a pas passé la vérification : sa signature n\'est pas celle de NeoPBX. Rien n\'a été installé.';
+
+  @override
+  String desktopUpdateByAdmin(String version) {
+    return 'La version $version est disponible. Votre administrateur l\'installe sur cet ordinateur.';
+  }
+
+  @override
+  String get desktopUpdateCheckFailed => 'NeoPBX n\'a pas pu rechercher de mises à jour. Il réessaiera plus tard.';
+
+  @override
+  String desktopUpdateFailed(String version) {
+    return 'La version $version n\'a pas pu être installée. NeoPBX continue de fonctionner comme avant.';
+  }
+
+  @override
+  String desktopUpdateInstall(String version) {
+    return 'Installer la version $version';
+  }
+
+  @override
+  String get desktopUpdateNotWritable =>
+      'NeoPBX ne peut pas se remplacer dans son dossier. Pour recevoir les mises à jour, déplacez l\'AppImage dans un dossier que vous pouvez modifier.';
+
+  @override
+  String get desktopUpdateOthersOpen =>
+      'Une autre personne a NeoPBX ouvert sur cet ordinateur. Installez la mise à jour quand elle l\'aura fermé.';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX a besoin du micro pour enregistrer une annonce. Autorisez le micro pour NeoPBX dans les réglages de l\'ordinateur, puis réessayez.';
 

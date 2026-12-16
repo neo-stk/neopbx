@@ -6726,6 +6726,13 @@
       "tray_call": "Chiama {name}",
       "tray_call_from": "Chiama da {system}",
       "tray_keep_running": "Continua",
+      "update_bad_signature": "Un aggiornamento non ha superato il controllo: la sua firma non è di NeoPBX. Non è stato installato nulla.",
+      "update_by_admin": "È uscita la versione {version}. La installa il tuo amministratore su questo computer.",
+      "update_check_failed": "NeoPBX non è riuscito a cercare aggiornamenti. Riproverà più tardi.",
+      "update_failed": "Non è stato possibile installare la versione {version}. NeoPBX continua a funzionare come prima.",
+      "update_install": "Installa la versione {version}",
+      "update_not_writable": "NeoPBX non può sostituirsi nella sua cartella. Per ricevere gli aggiornamenti, sposta l'AppImage in una cartella che puoi modificare.",
+      "update_others_open": "Un'altra persona ha NeoPBX aperto su questo computer. Installa l'aggiornamento quando l'avrà chiuso.",
       "voicemail_mic_denied": "NeoPBX ha bisogno del microfono per registrare un messaggio di benvenuto. Consenti il microfono per NeoPBX nelle impostazioni del computer, poi riprova."
     },
     "dial": {
