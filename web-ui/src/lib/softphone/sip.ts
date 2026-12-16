@@ -96,6 +96,12 @@ export interface SipSession {
 	 */
 	readonly takeId: string | null;
 	answer(stream: MediaStream): void;
+	/**
+	 * Mutes or unmutes the call's microphone in the SIP library, so a
+	 * resume, a renegotiation or a new track never turns a muted
+	 * microphone back on.
+	 */
+	setMuted(muted: boolean): void;
 	/** Cancels our ringing call, or hangs up. */
 	hangup(): void;
 	/** Declines a ringing call with 603 Decline, which declines it on every device of the person. */
