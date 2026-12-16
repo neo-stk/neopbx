@@ -89,6 +89,9 @@ func emergencyReadingsJSON(t *testing.T) []byte {
 				add(pre + "#31#" + n)
 				add("#31#" + pre + n)
 			}
+			// A ? before the number: the server refuses it, the phone app
+			// reads it (P158d (5))
+			add("?" + n)
 			// France's 3651 is a code on a French server only
 			add("3651" + n)
 			add("#31#3651" + n)

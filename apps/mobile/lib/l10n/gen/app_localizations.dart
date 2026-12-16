@@ -301,6 +301,12 @@ abstract class AppLocalizations {
   /// **'Taking the call…'**
   String get callElsewhereTaking;
 
+  /// Product key mobile.call.emergency_not_placed
+  ///
+  /// In en, this message translates to:
+  /// **'The emergency call did not go out. Use another phone.'**
+  String get callEmergencyNotPlaced;
+
   /// Product key mobile.call.emergency_open
   ///
   /// In en, this message translates to:
@@ -316,7 +322,7 @@ abstract class AppLocalizations {
   /// Product key mobile.call.emergency_through_pbx
   ///
   /// In en, this message translates to:
-  /// **'Your phone could not open its dialer, so the emergency call goes through NeoPBX.'**
+  /// **'This device has no phone dialer, so the emergency call goes through NeoPBX.'**
   String get callEmergencyThroughPbx;
 
   /// Product key mobile.call.emergency_title

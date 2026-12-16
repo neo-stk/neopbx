@@ -102,6 +102,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get callElsewhereTaking => 'Reprise de l\'appel…';
 
   @override
+  String get callEmergencyNotPlaced => 'L\'appel d\'urgence n\'est pas parti. Utilisez un autre téléphone.';
+
+  @override
   String get callEmergencyOpen => 'Ouvrir l\'application Téléphone';
 
   @override
@@ -110,7 +113,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get callEmergencyThroughPbx =>
-      'Votre appareil n\'a pas pu ouvrir son application Téléphone : l\'appel d\'urgence passe par NeoPBX.';
+      'Cet appareil n\'a pas d\'application Téléphone : l\'appel d\'urgence passe par NeoPBX.';
 
   @override
   String get callEmergencyTitle => 'Appel d\'urgence';

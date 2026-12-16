@@ -101,6 +101,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get callElsewhereTaking => 'Se preia apelul…';
 
   @override
+  String get callEmergencyNotPlaced => 'Apelul de urgență nu a plecat. Folosește alt telefon.';
+
+  @override
   String get callEmergencyOpen => 'Deschide aplicația Telefon';
 
   @override
@@ -109,7 +112,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get callEmergencyThroughPbx =>
-      'Telefonul nu a putut deschide aplicația de apelare, așa că apelul de urgență trece prin NeoPBX.';
+      'Acest dispozitiv nu are aplicație de apelare, așa că apelul de urgență trece prin NeoPBX.';
 
   @override
   String get callEmergencyTitle => 'Apel de urgență';

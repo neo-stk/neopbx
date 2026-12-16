@@ -131,6 +131,10 @@
   "@callElsewhereTaking": {
     "description": "Product key webcaller.elsewhere.taking"
   },
+  "callEmergencyNotPlaced": "The emergency call did not go out. Use another phone.",
+  "@callEmergencyNotPlaced": {
+    "description": "Product key mobile.call.emergency_not_placed"
+  },
   "callEmergencyOpen": "Open phone dialer",
   "@callEmergencyOpen": {
     "description": "Product key mobile.call.emergency_open"
@@ -139,7 +143,7 @@
   "@callEmergencyText": {
     "description": "Product key mobile.call.emergency_text"
   },
-  "callEmergencyThroughPbx": "Your phone could not open its dialer, so the emergency call goes through NeoPBX.",
+  "callEmergencyThroughPbx": "This device has no phone dialer, so the emergency call goes through NeoPBX.",
   "@callEmergencyThroughPbx": {
     "description": "Product key mobile.call.emergency_through_pbx"
   },

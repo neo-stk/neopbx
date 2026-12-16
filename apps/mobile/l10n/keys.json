@@ -26,6 +26,7 @@
   "callElsewhereTakeFailed": "webcaller.elsewhere.take_failed",
   "callElsewhereTakeHere": "caller.move.take_here",
   "callElsewhereTaking": "webcaller.elsewhere.taking",
+  "callEmergencyNotPlaced": "mobile.call.emergency_not_placed",
   "callEmergencyOpen": "mobile.call.emergency_open",
   "callEmergencyText": "mobile.call.emergency_text",
   "callEmergencyThroughPbx": "mobile.call.emergency_through_pbx",

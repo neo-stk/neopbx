@@ -99,6 +99,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get callElsewhereTaking => 'Đang nhận cuộc gọi…';
 
   @override
+  String get callEmergencyNotPlaced => 'Cuộc gọi khẩn cấp chưa được thực hiện. Hãy dùng điện thoại khác.';
+
+  @override
   String get callEmergencyOpen => 'Mở trình gọi điện';
 
   @override
@@ -106,7 +109,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Số khẩn cấp luôn được gọi bằng ứng dụng điện thoại của thiết bị, không bao giờ qua NeoPBX.';
 
   @override
-  String get callEmergencyThroughPbx => 'Điện thoại không mở được ứng dụng gọi, nên cuộc gọi khẩn cấp đi qua NeoPBX.';
+  String get callEmergencyThroughPbx => 'Thiết bị này không có ứng dụng gọi điện, nên cuộc gọi khẩn cấp đi qua NeoPBX.';
 
   @override
   String get callEmergencyTitle => 'Cuộc gọi khẩn cấp';

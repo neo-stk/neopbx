@@ -77,6 +77,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     this._screenShown = true,
     this.endToneHold = Duration.zero,
     this.emergencyToPhoneDialer = true,
+    this.emergencyRegistrationWait = const Duration(seconds: 20),
     this.ringsItself = false,
     this.mayRing,
     RingToneFileWriter? ringToneFile,
@@ -103,6 +104,11 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   /// where it is. A computer has neither, so the desktop app places them
   /// through the phone system as the web caller does (#1098).
   final bool emergencyToPhoneDialer;
+
+  /// How long an emergency call waits for a phone system to register when
+  /// none is: longer than an ordinary call, since a cold start from a link
+  /// takes more than a few seconds (P158d (3)).
+  final Duration emergencyRegistrationWait;
 
   /// Whether the app rings for an incoming call itself. A phone's call
   /// system rings (CallKit, the Android ringer); a computer has none, so
@@ -1390,28 +1396,50 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   /// phone system, which routes it by its own plan: the phone's network
   /// would take the short code for one of its own country.
   ///
-  /// When the dialer does not open (a tablet without telephony, a device
-  /// without a phone app) the number goes to the phone system as well,
-  /// with the microphone optional, and the notice says so (P158c (1)): an
-  /// emergency call is never lost to a dialer that is not there.
-  ///
-  /// [handed] says the dialer took it; otherwise [target] is what to place
-  /// through the phone system: the string as dialled, or the bare emergency
-  /// number when the dialer did not open (the call engine takes no pauses
-  /// or tones, and an emergency call always shows the number).
-  Future<({bool handed, String target})> _handoffEmergencyIfMatched(String target, {_SystemSlot? slot}) async {
-    final notHanded = (handed: false, target: target);
+  /// Whether there is a dialer is asked before (P158d (1)): only a device
+  /// that has none (a tablet, an iPad without a linked iPhone) gets
+  /// [fallback], and [target] is then the bare emergency number for the
+  /// phone system (the call engine takes no pauses or tones, and an
+  /// emergency call always shows the number). Once the dialer was offered
+  /// the number, [handed] is true whatever it answered: on iOS a refusal may
+  /// be the person cancelling "Call 112?", and the app then places nothing.
+  Future<({bool handed, bool fallback, String target})> _handoffEmergencyIfMatched(String target) async {
+    final notHanded = (handed: false, fallback: false, target: target);
     if (!emergencyToPhoneDialer) return notHanded;
     if (target.trim().isEmpty) return notHanded;
     final countryIso = await _currentCountry();
     final matched = EmergencyNumbers.match(target, countryIso: countryIso);
     if (matched == null || !EmergencyNumbers.isOwnNumberOf(countryIso, matched)) return notHanded;
-    if (!await _phoneDialer.openDialer(matched)) {
-      _emitNotice(CallNotice(kind: CallNoticeKind.emergencyThroughPhoneSystem, number: matched));
-      return (handed: false, target: matched);
-    }
+    if (!await _phoneDialer.canDial()) return (handed: false, fallback: true, target: matched);
+    await _phoneDialer.openDialer(matched);
     _emitNotice(CallNotice(kind: CallNoticeKind.emergencyHandedToDialer, number: matched));
-    return (handed: true, target: target);
+    return (handed: true, fallback: false, target: target);
+  }
+
+  /// The phone system an emergency call goes out on: the one on screen
+  /// when it is registered, else any other signed-in one that is, else the
+  /// first of them to register within [emergencyRegistrationWait] (a cold
+  /// start from a link takes longer than an ordinary call waits). Null when
+  /// none can (P158d (3)).
+  Future<_SystemSlot?> _slotForEmergency() async {
+    final active = _activeSlot();
+    final order = [?active, ..._slots.values.where((s) => !identical(s, active))];
+    for (final s in order) {
+      if (s.engine.state.registration == ce.RegistrationState.registered) return s;
+    }
+    if (order.isEmpty) return null;
+    final found = Completer<_SystemSlot?>();
+    var left = order.length;
+    for (final s in order) {
+      unawaited(
+        _waitForRegistration(s, timeout: emergencyRegistrationWait).then((ok) {
+          left--;
+          if (ok && !found.isCompleted) found.complete(s);
+          if (left == 0 && !found.isCompleted) found.complete(null);
+        }),
+      );
+    }
+    return found.future;
   }
 
   Future<void> _startCall(String target, {String? existingTelecomCallId}) async {
@@ -1432,7 +1460,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     // own dialer takes them. Without a dialer they go through the phone
     // system as the bare number.
     final activeSlot = _activeSlot();
-    final handoff = await _handoffEmergencyIfMatched(target.trim(), slot: activeSlot);
+    final handoff = await _handoffEmergencyIfMatched(target.trim());
     if (handoff.handed) {
       if (existingTelecomCallId != null) {
         await _safeEndTelecom(existingTelecomCallId, tc.TelecomEndReason.failed);
@@ -1440,12 +1468,13 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       return;
     }
     final trimmed = handoff.target;
+    final emergency = handoff.fallback || await _matchEmergency(trimmed, slot: activeSlot) != null;
 
     // 2. Ensure microphone permission before starting an outgoing call. An
     // emergency call is never refused for the microphone (P84): it is
     // placed, the control centre gets the number and can call back, and the
     // call screen says the microphone is off.
-    if (await _matchEmergency(trimmed, slot: activeSlot) != null) {
+    if (emergency) {
       _microphoneAllowed = await _permissions.microphoneStatus() != PermissionState.denied;
     } else if (!await _ensureMicrophonePermission()) {
       if (existingTelecomCallId != null) {
@@ -1454,7 +1483,28 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       return;
     }
 
-    // 3. Ensure active phone system is signed in and registered.
+    // 3. An emergency call goes out on any signed-in phone system that is
+    // registered, and when none can place it the person is told so, with
+    // no other error in between (P158d (3)).
+    if (emergency) {
+      final slot = await _slotForEmergency();
+      final placed = slot == null
+          ? null
+          : await _placeCallOnSlot(slot, trimmed, existingTelecomCallId: existingTelecomCallId, emergencyCall: true);
+      if (placed == null) {
+        if (slot == null && existingTelecomCallId != null) {
+          await _safeEndTelecom(existingTelecomCallId, tc.TelecomEndReason.failed);
+        }
+        _emitNotice(CallNotice(kind: CallNoticeKind.emergencyNotPlaced, number: trimmed));
+        return;
+      }
+      if (handoff.fallback) {
+        _emitNotice(CallNotice(kind: CallNoticeKind.emergencyThroughPhoneSystem, number: trimmed));
+      }
+      return;
+    }
+
+    // 4. Ensure active phone system is signed in and registered.
     if (activeSlot == null) {
       _emitNotice(const CallNotice(kind: CallNoticeKind.signedOut));
       if (existingTelecomCallId != null) {
@@ -1473,34 +1523,25 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       }
     }
 
-    await _placeCallOnSlot(activeSlot, trimmed, existingTelecomCallId: existingTelecomCallId, handedOff: true);
+    await _placeCallOnSlot(activeSlot, trimmed, existingTelecomCallId: existingTelecomCallId);
   }
 
-  /// Places [target] on [slot]. [handedOff] says the caller already offered
-  /// it to the phone's dialer (_handoffEmergencyIfMatched), so it is not
-  /// offered twice.
+  /// Places [target] on [slot] through the phone system; the phone's dialer
+  /// is the caller's matter (_startCall). [emergencyCall] says the caller
+  /// tells the person itself when the call does not go out.
   Future<String?> _placeCallOnSlot(
     _SystemSlot slot,
     String target, {
     String? existingTelecomCallId,
-    bool handedOff = false,
+    bool emergencyCall = false,
   }) async {
-    if (!handedOff) {
-      final handoff = await _handoffEmergencyIfMatched(target, slot: slot);
-      if (handoff.handed) {
-        if (existingTelecomCallId != null) {
-          await _safeEndTelecom(existingTelecomCallId, tc.TelecomEndReason.failed);
-        }
-        return null;
-      }
-      target = handoff.target;
-    }
     _clearMovedCall();
-    final emergency = await _matchEmergency(target, slot: slot) != null;
+    final emergency = emergencyCall || await _matchEmergency(target, slot: slot) != null;
     try {
       final engineCallId = await slot.engine.dial(target, microphoneOptional: emergency);
       final key = _callKey(slot.system.id, engineCallId);
       final meta = _callMeta.putIfAbsent(key, () => _CallMeta(systemId: slot.system.id, engineCallId: engineCallId));
+      meta.emergency = emergency;
       final resolved = _resolvedParties[EmergencyNumbers.normalize(target)];
       if (resolved != null) meta.displayParty = resolved;
       final String telecomId;
@@ -1518,6 +1559,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
             tc.OutgoingCallRequest(
               callId: telecomId,
               handle: target,
+              // An emergency call through the phone system is a SIP call
+              // for the phone's call system: as tel: Android lets only the
+              // default dialer place it (P158d (2))
+              handleType: emergency ? tc.TelecomHandleType.generic : tc.TelecomHandleType.phoneNumber,
               displayName: resolved?.name ?? target,
               hasVideo: false,
               serverId: slot.system.id,
@@ -1544,6 +1589,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       if (existingTelecomCallId != null) {
         await _safeEndTelecom(existingTelecomCallId, tc.TelecomEndReason.failed);
       }
+      if (emergencyCall) return null;
       if (e.code == ce.CallEngineErrorCode.microphoneDenied || e.code == ce.CallEngineErrorCode.microphoneUnavailable) {
         _microphoneAllowed = false;
         _emitNotice(const CallNotice(kind: CallNoticeKind.microphoneDenied));
@@ -1935,9 +1981,18 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
         } else {
           _onPushCallAnswered(callId);
         }
-      case tc.CallEndedEvent(:final callId):
+      case tc.CallEndedEvent(:final callId, :final reason):
         _forgetPushCall(callId);
         final ref = _lookupByTelecomId(callId);
+        // The phone's call system refused to list an emergency call (Android
+        // lets only the dialer place one): the call goes on without it, never
+        // hung up for that (P158d (2))
+        if (ref != null && reason == tc.TelecomEndReason.failed && (_callMeta[ref.key]?.emergency ?? false)) {
+          _callMeta[ref.key]!.telecomReported = false;
+          _keyToTelecom.remove(ref.key);
+          _telecomToKey.remove(callId);
+          return;
+        }
         if (ref != null) {
           final meta = _callMeta[ref.key];
           if (meta != null) meta.endedFromTelecom = true;
@@ -2305,11 +2360,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   }
 
   Future<void> _startAttendedTransfer(_LiveCallRef active, String target) async {
-    final handoff = await _handoffEmergencyIfMatched(target, slot: active.slot);
-    if (handoff.handed) return;
+    target = await _transferTarget(target, active.slot);
     _consulting = true;
     _rebuildAndEmit();
-    final placed = await _placeCallOnSlot(active.slot, handoff.target, handedOff: true);
+    final placed = await _placeCallOnSlot(active.slot, target);
     if (placed == null && _allLiveCalls().length <= 1) {
       _consulting = false;
       _rebuildAndEmit();
@@ -2317,9 +2371,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   }
 
   Future<void> _blindTransfer(_LiveCallRef active, String target) async {
-    final handoff = await _handoffEmergencyIfMatched(target, slot: active.slot);
-    if (handoff.handed) return;
-    target = handoff.target;
+    target = await _transferTarget(target, active.slot);
     try {
       await active.slot.engine.blindTransfer(active.snapshot.id, target);
       _emitNotice(CallNotice(kind: CallNoticeKind.transferSent, targetName: target));
@@ -2369,8 +2421,14 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     final active = _primaryCall();
     if (active == null || target.trim().isEmpty) return;
     _consulting = false;
-    unawaited(_placeCallOnSlot(active.slot, target.trim()));
+    unawaited(_transferTarget(target.trim(), active.slot).then((t) => _placeCallOnSlot(active.slot, t)));
   }
+
+  /// What a transfer or an added person goes to: the phone system's own
+  /// call is moved, so the target is the phone system's, never the phone's
+  /// dialer, and an emergency number is the bare number (P158d (4)).
+  Future<String> _transferTarget(String target, _SystemSlot slot) async =>
+      await _matchEmergency(target, slot: slot) ?? target;
 
   @override
   void moveTo(String deviceId) {
@@ -3492,6 +3550,10 @@ class _CallMeta {
   CallParty? displayParty;
   String? lineName;
   bool telecomReported = false;
+
+  /// An emergency call: never hung up because the phone's call system
+  /// refused it (P158d (2)).
+  bool emergency = false;
   bool telecomConnectingReported = false;
   bool endedFromTelecom = false;
   bool takenHere = false;

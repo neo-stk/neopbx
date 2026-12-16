@@ -99,13 +99,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callElsewhereTaking => '正在接过通话…';
 
   @override
+  String get callEmergencyNotPlaced => '紧急电话没有拨出。请改用其他电话。';
+
+  @override
   String get callEmergencyOpen => '打开电话应用';
 
   @override
   String get callEmergencyText => '紧急号码始终通过手机自带的拨号应用拨打，不会通过 NeoPBX。';
 
   @override
-  String get callEmergencyThroughPbx => '你的手机无法打开拨号程序，因此紧急电话会通过 NeoPBX 拨出。';
+  String get callEmergencyThroughPbx => '这台设备没有拨号程序，因此紧急电话会通过 NeoPBX 拨出。';
 
   @override
   String get callEmergencyTitle => '紧急呼叫';
@@ -4501,13 +4504,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get callElsewhereTaking => '正在接手通話…';
 
   @override
+  String get callEmergencyNotPlaced => '緊急電話沒有撥出。請改用其他電話。';
+
+  @override
   String get callEmergencyOpen => '開啟電話應用程式';
 
   @override
   String get callEmergencyText => '緊急號碼一律透過手機內建的撥號程式撥打，不會透過 NeoPBX。';
 
   @override
-  String get callEmergencyThroughPbx => '你的手機無法開啟撥號程式，因此緊急電話會透過 NeoPBX 撥出。';
+  String get callEmergencyThroughPbx => '這部裝置沒有撥號程式，因此緊急電話會透過 NeoPBX 撥出。';
 
   @override
   String get callEmergencyTitle => '緊急通話';

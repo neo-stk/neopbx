@@ -99,13 +99,16 @@ class AppLocalizationsCs extends AppLocalizations {
   String get callElsewhereTaking => 'Přebírání hovoru…';
 
   @override
+  String get callEmergencyNotPlaced => 'Tísňové volání se neuskutečnilo. Použijte jiný telefon.';
+
+  @override
   String get callEmergencyOpen => 'Otevřít aplikaci Telefon';
 
   @override
   String get callEmergencyText => 'Tísňová čísla volá přímo telefon, nikdy NeoPBX.';
 
   @override
-  String get callEmergencyThroughPbx => 'Telefon nedokázal otevřít vytáčení, proto tísňové volání jde přes NeoPBX.';
+  String get callEmergencyThroughPbx => 'Toto zařízení nemá vlastní vytáčení, proto tísňové volání jde přes NeoPBX.';
 
   @override
   String get callEmergencyTitle => 'Tísňové volání';

@@ -99,13 +99,16 @@ class AppLocalizationsTh extends AppLocalizations {
   String get callElsewhereTaking => 'กำลังรับสายต่อ…';
 
   @override
+  String get callEmergencyNotPlaced => 'การโทรฉุกเฉินไม่ได้ออกไป โปรดใช้โทรศัพท์เครื่องอื่น';
+
+  @override
   String get callEmergencyOpen => 'เปิดแอปโทรศัพท์';
 
   @override
   String get callEmergencyText => 'หมายเลขฉุกเฉินจะโทรผ่านแอปโทรศัพท์ของเครื่องเสมอ ไม่ผ่าน NeoPBX';
 
   @override
-  String get callEmergencyThroughPbx => 'โทรศัพท์เปิดแอปโทรออกไม่ได้ การโทรฉุกเฉินจึงผ่าน NeoPBX';
+  String get callEmergencyThroughPbx => 'อุปกรณ์นี้ไม่มีแอปโทรออก การโทรฉุกเฉินจึงผ่าน NeoPBX';
 
   @override
   String get callEmergencyTitle => 'การโทรฉุกเฉิน';

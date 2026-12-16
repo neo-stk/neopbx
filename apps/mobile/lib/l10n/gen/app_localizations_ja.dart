@@ -99,13 +99,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get callElsewhereTaking => '通話を引き継いでいます…';
 
   @override
+  String get callEmergencyNotPlaced => '緊急通報は発信されませんでした。別の電話を使ってください。';
+
+  @override
   String get callEmergencyOpen => '電話アプリを開く';
 
   @override
   String get callEmergencyText => '緊急通報番号は NeoPBX ではなく、端末の標準の電話アプリから発信します。';
 
   @override
-  String get callEmergencyThroughPbx => '端末の電話アプリを開けなかったため、緊急通報は NeoPBX を通して発信されます。';
+  String get callEmergencyThroughPbx => 'この端末には電話アプリがないため、緊急通報は NeoPBX を通して発信されます。';
 
   @override
   String get callEmergencyTitle => '緊急通報';

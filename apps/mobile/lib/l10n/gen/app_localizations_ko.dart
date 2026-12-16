@@ -99,13 +99,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get callElsewhereTaking => '통화를 넘겨받는 중…';
 
   @override
+  String get callEmergencyNotPlaced => '긴급 전화가 걸리지 않았습니다. 다른 전화를 사용하세요.';
+
+  @override
   String get callEmergencyOpen => '전화 앱 열기';
 
   @override
   String get callEmergencyText => '긴급 전화번호는 NeoPBX가 아니라 휴대전화의 기본 전화 앱으로 연결됩니다.';
 
   @override
-  String get callEmergencyThroughPbx => '휴대전화의 전화 앱을 열 수 없어 긴급 전화가 NeoPBX를 통해 연결됩니다.';
+  String get callEmergencyThroughPbx => '이 기기에는 전화 앱이 없어 긴급 전화가 NeoPBX를 통해 연결됩니다.';
 
   @override
   String get callEmergencyTitle => '긴급 통화';

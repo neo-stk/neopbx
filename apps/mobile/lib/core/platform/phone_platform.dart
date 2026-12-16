@@ -10,6 +10,11 @@ abstract interface class PhoneDialer {
   /// Opens the phone's own dialer with [number] pre-filled.
   Future<bool> openDialer(String number);
 
+  /// Whether the device has a dialer that places phone calls, by what the
+  /// system says it can do: voice capable with a default dialer on
+  /// Android, able to open a tel link on iOS (P158d (1)).
+  Future<bool> canDial();
+
   /// Two-letter ISO 3166-1 code of the country the phone is in now
   /// ([phoneCountry]: mobile network, SIM, time zone, region), or null when
   /// unknown. Read anew for each emergency check: the time zone changes when
@@ -34,6 +39,17 @@ class PlatformPhoneDialer implements PhoneDialer {
     try {
       final opened = await _channel.invokeMethod<bool>('openDialer', <String, Object?>{'number': number});
       return opened ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> canDial() async {
+    try {
+      return await _channel.invokeMethod<bool>('canDial') ?? false;
     } on MissingPluginException {
       return false;
     } on PlatformException {
@@ -75,12 +91,21 @@ class PlatformPhoneDialer implements PhoneDialer {
 
 /// Controllable [PhoneDialer] fake for unit and widget tests.
 class FakePhoneDialer implements PhoneDialer {
-  FakePhoneDialer({this.countryIsoValue = 'DE', this.modelName = 'Pixel 8', this.openResult = true});
+  FakePhoneDialer({
+    this.countryIsoValue = 'DE',
+    this.modelName = 'Pixel 8',
+    this.openResult = true,
+    this.canDialResult = true,
+  });
 
   String? countryIsoValue;
   String modelName;
   bool openResult;
+  bool canDialResult;
   final List<String> openedNumbers = <String>[];
+
+  @override
+  Future<bool> canDial() async => canDialResult;
 
   @override
   Future<bool> openDialer(String number) async {

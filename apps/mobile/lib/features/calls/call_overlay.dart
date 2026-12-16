@@ -188,6 +188,7 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
     CallNoticeKind.recordingRefused => notice.detail ?? l10n.errorNoPermission,
     CallNoticeKind.faxTaken => l10n.callFaxTaken,
     CallNoticeKind.emergencyThroughPhoneSystem => l10n.callEmergencyThroughPbx,
+    CallNoticeKind.emergencyNotPlaced => l10n.callEmergencyNotPlaced,
     CallNoticeKind.faxTakeFailed => notice.detail ?? l10n.faxActionFailed,
     CallNoticeKind.transferSent ||
     CallNoticeKind.transferDone ||

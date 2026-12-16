@@ -99,6 +99,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get callElsewhereTaking => 'Çağrı devralınıyor…';
 
   @override
+  String get callEmergencyNotPlaced => 'Acil arama yapılamadı. Başka bir telefon kullanın.';
+
+  @override
   String get callEmergencyOpen => 'Telefon uygulamasını aç';
 
   @override
@@ -107,7 +110,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get callEmergencyThroughPbx =>
-      'Telefonunuz arama uygulamasını açamadı, bu yüzden acil arama NeoPBX üzerinden yapılıyor.';
+      'Bu cihazda telefon uygulaması yok, bu yüzden acil arama NeoPBX üzerinden yapılıyor.';
 
   @override
   String get callEmergencyTitle => 'Acil arama';

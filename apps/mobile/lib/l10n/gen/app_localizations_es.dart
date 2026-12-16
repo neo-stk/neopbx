@@ -101,6 +101,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get callElsewhereTaking => 'Tomando la llamada…';
 
   @override
+  String get callEmergencyNotPlaced => 'La llamada de emergencia no ha salido. Usa otro teléfono.';
+
+  @override
   String get callEmergencyOpen => 'Abrir marcador del teléfono';
 
   @override
@@ -109,7 +112,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get callEmergencyThroughPbx =>
-      'Tu teléfono no pudo abrir su marcador, así que la llamada de emergencia pasa por NeoPBX.';
+      'Este dispositivo no tiene marcador de teléfono, así que la llamada de emergencia pasa por NeoPBX.';
 
   @override
   String get callEmergencyTitle => 'Llamada de emergencia';

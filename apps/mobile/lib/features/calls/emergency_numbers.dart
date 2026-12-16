@@ -242,7 +242,9 @@ class EmergencyNumbers {
     // any number of times, as the server takes them (P158): "#31#*31#112"
     // is 112. *67 is read before an emergency number on every phone, as
     // before; *82 only in North America, since elsewhere it is NeoPBX's
-    // barge code (P158c (2)).
+    // barge code (P158c (2)). A phone whose country is not known counts as
+    // outside North America: *82 then goes to the server, which reads it
+    // by its own plan (P158d (5)).
     final codes = ['#31#', '*31#', '*67', ...anonymous, if (iso == 'US' || iso == 'CA') '*82'];
     return _afterCodes(cleaned, codes, (k) => _matchWithOutsideLine(k, iso, extras, localAllowed, anonymous));
   }
@@ -416,6 +418,9 @@ class EmergencyNumbers {
       if (decoded == null) return null;
       s = decoded.replaceAll(_bidiControls, '').trim();
     }
+    // A ? before the number is dropped, as the app read it before
+    // (P158d (5)); after the number it ends it
+    s = s.replaceFirst(_leadingQuestion, '');
     final end = s.indexOf(_numberEnds);
     if (end >= 0) s = s.substring(0, end);
     final out = StringBuffer();
@@ -451,6 +456,8 @@ class EmergencyNumbers {
   /// Full-width and heavy forms of the dial pad's symbols, which text and
   /// keyboards carry, read as the symbols themselves, as the app did before.
   static const _asciiSymbols = {'\uff03': '#', '\uff0a': '*', '\uff0b': '+', '\u2795': '+'};
+
+  static final RegExp _leadingQuestion = RegExp(r'^[\s?]*\?\s*');
 
   static final RegExp _trailingPlus = RegExp(r'\++$');
 

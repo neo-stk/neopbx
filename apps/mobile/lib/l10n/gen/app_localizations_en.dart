@@ -99,14 +99,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callElsewhereTaking => 'Taking the call…';
 
   @override
+  String get callEmergencyNotPlaced => 'The emergency call did not go out. Use another phone.';
+
+  @override
   String get callEmergencyOpen => 'Open phone dialer';
 
   @override
   String get callEmergencyText => 'Emergency numbers go through your phone\'s own dialer, never through NeoPBX.';
 
   @override
-  String get callEmergencyThroughPbx =>
-      'Your phone could not open its dialer, so the emergency call goes through NeoPBX.';
+  String get callEmergencyThroughPbx => 'This device has no phone dialer, so the emergency call goes through NeoPBX.';
 
   @override
   String get callEmergencyTitle => 'Emergency call';

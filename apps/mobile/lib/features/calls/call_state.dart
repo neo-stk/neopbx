@@ -154,9 +154,13 @@ class ElsewhereCall {
 enum CallNoticeKind {
   emergencyHandedToDialer,
 
-  /// The phone's own dialer did not open for an emergency number, so the
-  /// call goes through the phone system (P158c (1)).
+  /// The device has no dialer of its own, so the emergency call goes
+  /// through the phone system (P158c (1), P158d (1)).
   emergencyThroughPhoneSystem,
+
+  /// An emergency call through the phone system could not go out on any
+  /// phone system: the person must use another phone (P158d (3)).
+  emergencyNotPlaced,
   microphoneDenied,
   noExtension,
   deviceDisabled,
