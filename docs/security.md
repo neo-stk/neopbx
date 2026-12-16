@@ -112,15 +112,31 @@ The socket answers the server's user alone: the helper checks every connection's
 and the socket is open to its group only. A message is one line of JSON with a typed request:
 `hello`, `apply` with networks and ports (each a protocol and a number), `present`, or `remove`, and
 the instance's name. The helper parses every value itself and refuses a message it cannot parse, an
-unknown field, another instance, a port that is not one of Asterisk's SIP listeners with that
-protocol (it reads Asterisk's listening sockets from the kernel), and a network that holds loopback,
-the unspecified address or one of the host's own addresses. It builds the table's rules itself and
-writes nothing but `inet neopbx_sip_<instance>`; it takes no nft text and runs no command built from
-a message.
+unknown field, a second request on the line, another instance, and a port Asterisk's user does not
+listen on with that protocol (it reads Asterisk's listening sockets from the kernel). A network that
+holds loopback, the unspecified address or one of the host's interface addresses it leaves out alone:
+the others go in, and the Security page names how many it left out (Asterisk's list still rejects
+them). The server cuts the host's interface addresses out before it asks (a private address behind
+NAT, docker0, link-local IPv6), so a blocked `10.0.0.0/8` on a host at `10.10.10.86` becomes the
+smallest set of networks around that address. The helper builds the table's rules itself and writes
+nothing but `inet neopbx_sip_<instance>`; it takes no nft text and runs no command built from a
+message.
+
+So the server's user can, through the helper, drop packets from chosen addresses to the ports
+Asterisk listens on (SIP, and the audio ports of calls) and nothing else: no other port, no other
+table, and never loopback or the host's own addresses.
+
+The installers set up one server per host, named `neopbx`. A second server on the same host needs
+`NEOPBX_INSTANCE` set to a name of its own, for the server and its helper, so each keeps its own
+table.
 
 `NEOPBX_SIP_FIREWALL=off` keeps the server from asking the helper. Where no helper answers, `nft` is
-missing, or the helper may not change the firewall, the server says so in the log, Asterisk's ACL
-rejects blocked addresses, and the Security page says which of the two is in effect and why.
+missing, or the helper may not change the firewall, Asterisk's ACL rejects blocked addresses, and
+the Security page says so, with the reason in one sentence in the reader's language; the log has
+the error once. This holds at every moment: when a running helper stops answering or its table is
+gone, the server counts nothing as dropped by the firewall any more, so a reload of Asterisk's list
+that waited for the firewall goes out at once, and the page says Asterisk's list is in effect. When
+the helper answers again, the firewall takes over again.
 
 | What runs | With which rights |
 |---|---|
@@ -135,14 +151,18 @@ Where the server may not change the firewall, Asterisk's ACL rejects blocked add
 A small program between Asterisk and its log (`neopbx-asterisk-log`, next to the launcher) keeps
 the two lines Asterisk writes for each rejected packet out of the log: it writes one line when an
 address is first rejected and one with the count once it has been quiet for a minute. It touches
-only lines that start exactly as Asterisk's own two lines start (`acl.c:<line>
-ast_apply_acl_internal: SIP ACL: Rejecting '<address>' ...` and
-`res_pjsip/pjsip_distributor.c:<line> apply_acl: Incoming SIP message from <address> did not pass
-ACL test`), takes nothing from them but an address that reads as an IP address, and runs or
+only lines that are, from start to end, Asterisk 24's own two lines (a notice `acl.c:<line>
+ast_apply_acl_internal: SIP ACL: Rejecting '<address>' due to a failure to pass ACL '(BASELINE)'`
+and a warning `res_pjsip_acl.c:<line> apply_acl: Incoming SIP message from <address>:<port> did not
+pass ACL test`), takes nothing from them but an address that reads as an IP address, and runs or
 evaluates nothing it reads; every other line passes byte for byte, also one that holds these words
-in a caller's name or Call-ID. It counts at most 4,096 addresses at a time, the lines of further ones
-pass; a line more than five seconds behind the clock passes too, and when the program stops, the
-rest of the log passes as it is. It handles well over 20,000 lines a second with 2,000 addresses.
+in a caller's name or Call-ID. Its tests use lines captured from the Asterisk NeoPBX builds, and fail
+when the recipe moves to another Asterisk until its lines are captured again. It counts at most
+4,096 addresses at a time, the lines of further ones pass; a line whose time is more than five
+seconds off the clock passes too. When the program ends, the rest of the log passes as it is; while
+it is stopped (not ended), Asterisk's logger drops what does not fit into the pipe and says how
+many it dropped once it can write again. It handles well over 20,000 lines a second with 2,000
+addresses.
 Only Asterisk's standard output goes through it, and a restart of Asterisk keeps the one program
 it has. Asterisk's remote console (`asterisk -r`) still shows every line. The Security page says
 which of the two is in effect and, without the firewall, why (`sip_block` in

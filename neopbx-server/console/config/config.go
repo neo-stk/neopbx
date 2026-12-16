@@ -449,7 +449,6 @@ func (r *reader) number(env string, min, max int64) int64 {
 	return n
 }
 
-// absPath reads an absolute path.
 // instance reads a name of 1 to 32 lower-case letters and digits.
 func (r *reader) instance(env string) string {
 	v := r.text(env)
@@ -462,6 +461,7 @@ func (r *reader) instance(env string) string {
 
 var instanceName = regexp.MustCompile(`^[a-z0-9]{1,32}$`)
 
+// absPath reads an absolute path.
 func (r *reader) absPath(env string) string {
 	v := r.text(env)
 	if !filepath.IsAbs(v) {
