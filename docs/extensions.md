@@ -40,7 +40,7 @@ The sheet asks for:
 | Outbound caller ID | One of the department's DIDs, or the trunk's main number. A trunk presents it only when it is one of its own numbers (calling.md). |
 | DIDs that ring here | With number.edit: the department's DIDs as checkboxes. A ticked DID leads to this extension; unticking one that led here makes it lead nowhere. Each change is a `PATCH /api/dids/{id}` after the extension is saved. |
 | Outside calls | All numbers, own country only, or internal only. Emergency calls always go through. |
-| Show the number on outside calls | Department default (shown or hidden, as the department's Hide the number on outside calls says), Always or Never. `*31#` shows it and `#31#` hides it for one call; calls inside the phone system and emergency calls always show it. |
+| Show the number on outside calls | Department default (shown or hidden, as the department's Hide the number on outside calls says), Always or Never. It covers the calls the person places (phone, apps, dial pad, their click to call); forwards, Send elsewhere, transfers, queue callbacks and call flows show the number as before. `*31#` shows it and `#31#` hides it for one call; calls inside the phone system and emergency calls always show it. |
 | Emergency caller ID | E.164; empty takes the department's or the server's. |
 | Ring time | Seconds the devices ring before the call counts as unanswered; 0 is the server's default. |
 | On | An extension that is off keeps its settings; its devices cannot register. |

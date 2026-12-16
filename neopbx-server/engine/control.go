@@ -33,6 +33,12 @@ type CallRequest struct {
 	// call made for someone else) is handed on: it changes none of the
 	// extension's settings (Call.DialledBy, P147a).
 	Own bool
+	// Personal says the person placed the call themselves, also through a
+	// click to call token they paired: their setting for the number on
+	// outside calls applies (P161 (1)). Own implies it. A flow's call, a
+	// queue callback or a call made for someone else is not personal and
+	// shows the number as before.
+	Personal bool
 }
 
 // clickToCall rings the extension's devices and, when one answers, places
@@ -143,6 +149,7 @@ func (e *Engine) makeCall(req CallRequest) (string, error) {
 	}
 	c.precall = true
 	c.handedOn = !req.Own
+	c.personal = req.Own || req.Personal
 	e.calls[c.ID] = c
 	e.order = append(e.order, c)
 	c.app = app
@@ -228,5 +235,5 @@ func (e *Engine) Route(ctx context.Context, extensionID, deviceID, number string
 	if err != nil {
 		return Decision{}, err
 	}
-	return Decide(ctx, e.cfg.Directory, r, u, dev, number, anonymous)
+	return DecideOwn(ctx, e.cfg.Directory, r, u, dev, number, anonymous)
 }

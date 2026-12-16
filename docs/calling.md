@@ -84,10 +84,13 @@ department's range, else 100 to 999), `GET /api/numbers/{number}` says who owns 
   `internal`. Emergency calls are never barred.
 - `show_number` says whether its outside calls show its number (#1873): `department` (the
   default) takes the department's `hide_number`, `always` and `never` decide for the extension.
-  The directory resolves it into `engine.Extension.HideNumber`, and `engine.Decide` hides the
-  number on a call that goes out on a trunk unless `*31#` shows it for that call. Calls inside
-  the phone system always show it, and an emergency call always carries it, whatever is set and
-  dialled. In the console it is Show the number on outside calls on the extension and Hide the
+  The directory resolves it into `engine.Extension.HideNumber`. It covers the calls the person
+  places themselves: from their phone, the apps, the dial pad, their own click to call (also
+  through a paired token, `CallRequest.Personal`); `engine.DecideOwn` hides the number on such a
+  call that goes out on a trunk unless `*31#` shows it for that call. What the phone system places
+  for them shows the number as before (`engine.Decide`): a forward, Send elsewhere, a transfer's
+  new leg, a queue callback, a call flow's call, a fax (P161 (1)). Calls inside the phone system
+  always show it, and an emergency call always carries it, whatever is set and dialled. In the console it is Show the number on outside calls on the extension and Hide the
   number on outside calls on the department.
 
 ### Destinations

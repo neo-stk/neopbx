@@ -396,7 +396,7 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, err := h.d.PBX.MakeCall(r.Context(), engine.CallRequest{ExtensionID: idText(x.ID), DeviceID: in.DeviceID, Number: in.Number, Anonymous: in.Anonymous,
-		Own: mine && authn.SignedIn(r)})
+		Own: mine && authn.SignedIn(r), Personal: mine})
 	switch {
 	case errors.Is(err, engine.ErrNoDevice):
 		routeutil.Fail(w, r, http.StatusConflict, "api_errors.no_device_online", "no_device_online")

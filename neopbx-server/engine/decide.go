@@ -97,17 +97,31 @@ type Decision struct {
 	Trunks []TrunkChoice
 }
 
-// Decide works out what happens when u dials a number from dev. The call
-// engine routes every call from a device with it, and the API answers its
-// dry run with it, so both always agree. anonymous asks to hide the
-// caller's number for this call; an anonymous prefix of the country or
-// 3GPP's #31# does the same. An extension that hides its number
-// (Extension.HideNumber) hides it on every outside call. *31# shows the
-// number for one call unless anonymous asks to hide it. URI parameters, tones after a comma and a phone's send key
-// are read as numbering.SplitDialled reads them. What only shows when the
-// call is placed (a trunk's registration, its call limit, a provider that
-// fails) is up to the engine.
+// Decide works out what happens when u dials a number from dev, for a call
+// the phone system places for the extension: a forward, Send elsewhere, a
+// transfer's new leg, a queue callback, a flow's call, a fax. anonymous
+// asks to hide the caller's number for this call; an anonymous prefix of
+// the country or 3GPP's #31# does the same. The extension's own setting
+// (Extension.HideNumber) does not apply: such a call shows what it showed
+// before (P161 (1)). URI parameters, tones after a comma and a phone's
+// send key are read as numbering.SplitDialled reads them. What only shows
+// when the call is placed (a trunk's registration, its call limit, a
+// provider that fails) is up to the engine.
 func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Device, dialled string, anonymous bool) (Decision, error) {
+	return decide(ctx, dir, r, u, dev, dialled, anonymous, false)
+}
+
+// DecideOwn is Decide for a call the person places themselves: from their
+// phone, the apps, the dial pad, their own click to call. An extension
+// that hides its number (Extension.HideNumber) hides it on every such
+// outside call; *31# shows it for one call unless anonymous asks to hide
+// it. The engine routes every such call with it, and the API answers its
+// dry run with it, so both agree.
+func DecideOwn(ctx context.Context, dir Directory, r *Routing, u Extension, dev Device, dialled string, anonymous bool) (Decision, error) {
+	return decide(ctx, dir, r, u, dev, dialled, anonymous, true)
+}
+
+func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Device, dialled string, anonymous, own bool) (Decision, error) {
 	number, tones, tonesOK := numbering.SplitDialled(dialled)
 	d := Decision{Dialled: number, Anonymous: anonymous}
 	// shown: *31# asks to show the number on this call
@@ -257,7 +271,7 @@ func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 			try.Kind = DecideOutbound
 			// The extension's own setting counts for outside calls only:
 			// inside the phone system its number always shows.
-			if u.HideNumber && !shown {
+			if own && u.HideNumber && !shown {
 				try.Anonymous = true
 			}
 			return try, nil

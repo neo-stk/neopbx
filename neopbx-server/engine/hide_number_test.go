@@ -36,7 +36,7 @@ func TestAnExtensionThatHidesItsNumberDecidesForOutsideCallsOnly(t *testing.T) {
 	} {
 		u := h.alice
 		u.HideNumber = c.hide
-		d, err := Decide(context.Background(), h.dir, h.r, u, dev, c.dialled, c.anonymous)
+		d, err := DecideOwn(context.Background(), h.dir, h.r, u, dev, c.dialled, c.anonymous)
 		if err != nil {
 			t.Fatalf("%q: %v", c.dialled, err)
 		}
