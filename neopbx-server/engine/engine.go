@@ -102,9 +102,10 @@ type Config struct {
 	// seconds.
 	OrphanGrace time.Duration
 	// OrphanScan is how often the engine checks Asterisk's channel list
-	// against the channels it knows and ends one that sits in the
-	// application without ever having been reported to it. The default is
-	// 60 seconds; a negative value turns the scan off.
+	// against the channels it knows. A channel that entered the
+	// application after the engine connected, that the engine did not know
+	// in two scans in a row and that is older than orphanAge is ended. The
+	// default is 60 seconds; a negative value turns the scan off.
 	OrphanScan time.Duration
 
 	// NewID makes call ids. Ids must be unique and made of lowercase
@@ -214,11 +215,15 @@ type Engine struct {
 	// (ApplicationReplaced). The reconnect after it does not remove
 	// channels and bridges no call knows: they may be that client's calls.
 	replaced bool
-	// scanTimer is the orphan scan's next tick (scheduleOrphanScan) and
-	// scanGrace its second look after the grace. Neither is in timers,
-	// which count what calls hold; both stop with the engine.
-	scanTimer clock.Timer
-	scanGrace clock.Timer
+	// scanTimer is the orphan scan's next tick (scheduleOrphanScan). It is
+	// not in timers, which count what calls hold, and stops with the
+	// engine. scanUnknown holds the channels the last scan did not know,
+	// and linkedAt when the engine last connected: the scan looks only at
+	// channels that entered after it. A change of the connection clears
+	// scanUnknown.
+	scanTimer   clock.Timer
+	scanUnknown map[asterisk.ChannelID]struct{}
+	linkedAt    time.Time
 
 	dests         *Destinations
 	trunkFailures map[string]trunkFailure
@@ -348,6 +353,7 @@ func (e *Engine) Run(ctx context.Context) error {
 	e.runCtx = ctx
 	defer close(e.done)
 	defer e.stopTimers()
+	e.linkedAt = e.now()
 	e.scheduleOrphanScan()
 	events := e.port.Events()
 	for {
@@ -523,9 +529,6 @@ func (e *Engine) stopTimers() {
 	if e.scanTimer != nil {
 		e.scanTimer.Stop()
 	}
-	if e.scanGrace != nil {
-		e.scanGrace.Stop()
-	}
 }
 
 // command returns a context for one Asterisk command.
@@ -540,18 +543,22 @@ func (e *Engine) handle(ev asterisk.Event) {
 	switch ev := ev.(type) {
 	case asterisk.ConnectionLost:
 		e.connected = false
+		e.scanUnknown = nil
 		e.log.Warn("lost the connection to Asterisk", "err", ev.Err)
 		e.sink.Publish(LiveEvent{Type: LiveAsteriskLost, At: e.now()})
 		return
 	case asterisk.ApplicationReplaced:
 		// The port drops the connection after this and connects again.
 		e.connected = false
+		e.scanUnknown = nil
 		e.replaced = true
 		e.log.Error("another client took over the Asterisk application", "app", asterisk.AppName)
 		e.sink.Publish(LiveEvent{Type: LiveAsteriskLost, At: e.now()})
 		return
 	case asterisk.ConnectionRestored:
 		e.connected = true
+		e.scanUnknown = nil
+		e.linkedAt = e.now()
 		e.sink.Publish(LiveEvent{Type: LiveAsteriskRestored, At: e.now()})
 		e.reconcile(!e.replaced)
 		e.discordReconcile()
@@ -914,14 +921,17 @@ func (e *Engine) scheduleOrphanScan() {
 	})
 }
 
-// scanStasisOrphans is the net under the reconnect reconcile: Asterisk can
-// hold a channel in the application that the engine never heard of (its
-// StasisStart never arrived, #1933). The scan lists the application's
-// channels, and after OrphanGrace ends any that the engine still does not
-// know, so such a channel cannot sit there for good. It does nothing while
-// the engine is not connected, and never touches a bridge. The grace lets a
-// channel the engine is about to hear of (a StasisStart in flight) claim
-// itself first, so a new channel is not ended early.
+// orphanAge is how old a channel the engine does not know must be before
+// the orphan scan ends it.
+const orphanAge = 30 * time.Second
+
+// scanStasisOrphans ends a channel that sits in the application while the
+// engine does not know it: one that entered after the engine connected,
+// that the previous scan did not know either and that is older than
+// orphanAge. A channel whose call is still being set up is known before
+// then. The scan does nothing while the engine is not connected, never
+// looks at a channel from before the connection (a client that took the
+// application over may own it), and never touches a bridge.
 func (e *Engine) scanStasisOrphans() {
 	if !e.connected {
 		return
@@ -933,35 +943,49 @@ func (e *Engine) scanStasisOrphans() {
 		e.log.Warn("could not list the application's channels for the orphan scan", "err", err)
 		return
 	}
-	var chans []asterisk.ChannelID
+	last := e.scanUnknown
+	e.scanUnknown = map[asterisk.ChannelID]struct{}{}
 	for _, id := range app.Channels {
-		if e.unknownChannel(id) {
-			chans = append(chans, id)
-		}
-	}
-	if len(chans) == 0 {
-		return
-	}
-	e.scanGrace = e.clock.AfterFunc(e.cfg.OrphanGrace, func() { e.post(func() { e.endUnreported(chans) }) })
-}
-
-// endUnreported ends the channels of an orphan scan that the engine still
-// does not know after the grace.
-func (e *Engine) endUnreported(chans []asterisk.ChannelID) {
-	for _, id := range chans {
 		if !e.unknownChannel(id) {
 			continue
 		}
-		ctx, cancel := e.command()
-		err := e.port.Hangup(ctx, id, asterisk.CauseNormal)
-		cancel()
-		switch {
-		case errors.Is(err, asterisk.ErrNotFound):
-			// Already gone on its own; nothing to report.
-		case err != nil:
-			e.log.Warn("could not end a channel in the application that was never reported", "channel", id, "err", err)
-		default:
-			e.log.Warn("ended a channel in the application that was never reported", "channel", id)
+		if _, ok := last[id]; !ok {
+			e.scanUnknown[id] = struct{}{}
+			continue
 		}
+		e.endUnreported(id)
+	}
+}
+
+// endUnreported ends a channel two scans in a row did not know, when it
+// entered the application after the engine connected and is older than
+// orphanAge; otherwise the next scan looks at it again.
+func (e *Engine) endUnreported(id asterisk.ChannelID) {
+	ctx, cancel := e.command()
+	ch, err := e.port.Channel(ctx, id)
+	cancel()
+	switch {
+	case errors.Is(err, asterisk.ErrNotFound):
+		return
+	case err != nil:
+		e.log.Warn("could not read a channel in the application that was never reported", "channel", id, "err", err)
+		e.scanUnknown[id] = struct{}{}
+		return
+	case ch.CreatedAt.Before(e.linkedAt):
+		return
+	case e.now().Sub(ch.CreatedAt) <= orphanAge:
+		e.scanUnknown[id] = struct{}{}
+		return
+	}
+	ctx, cancel = e.command()
+	err = e.port.Hangup(ctx, id, asterisk.CauseNormal)
+	cancel()
+	switch {
+	case errors.Is(err, asterisk.ErrNotFound):
+		// Already gone on its own; nothing to report.
+	case err != nil:
+		e.log.Warn("could not end a channel in the application that was never reported", "channel", id, "err", err)
+	default:
+		e.log.Warn("ended a channel in the application that was never reported", "channel", id)
 	}
 }
