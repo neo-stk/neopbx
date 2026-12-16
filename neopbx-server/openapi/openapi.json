@@ -12248,7 +12248,6 @@
                         "email_confirmed_by_holder",
                         "source",
                         "provider",
-                        "more",
                         "changes"
                       ],
                       "additionalProperties": false,
