@@ -268,10 +268,12 @@ How a phase 0 call goes:
 2. Unknown number: the caller is hung up with cause 1 (unallocated), outcome `unknown_number`. Own
    extension: cause 17 (busy), outcome `self_call`.
 3. `RingExtension` dials every device of the callee whose endpoint Asterisk knows. A device Asterisk
-   reports offline is dialled too, because Asterisk 24 reports a device that just registered as
-   offline until it answered the first OPTIONS, and dials it all the same; a device with no
-   registration fails the dial at once and is left out of the record. The caller gets ringing. No
-   device that can be dialled: cause 20, outcome `unavailable`.
+   reports offline is dialled only while it has a contact Asterisk has not checked yet: Asterisk 24
+   reports a device that just registered as offline until it answered the first OPTIONS, and dials
+   it all the same. The engine keeps the contacts from the `ContactStatusChange` events. A device
+   with no such contact (no registration, or only unreachable contacts) is not dialled at all,
+   since Asterisk would refuse it with two errors in its log, and is left out of the record. The
+   caller gets ringing. No device that can be dialled: cause 20, outcome `unavailable`.
 4. The first device to answer wins. The others are hung up with cause 26 (answered elsewhere). A
    device that declines (603, cause 21) declines for all: the others stop the same way and the call
    gives up as busy ([own-devices.md](own-devices.md)). The

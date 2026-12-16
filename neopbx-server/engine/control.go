@@ -10,8 +10,11 @@ import (
 
 // The errors of the call control requests.
 var (
-	ErrNoDevice     = errors.New("engine: the extension has no device that is online")
-	ErrCallNotFound = errors.New("engine: no live call with this id")
+	ErrNoDevice = errors.New("engine: the extension has no device that is online")
+	// ErrNotRegistered: Dial found the device offline with no contact
+	// Asterisk could dial (#255).
+	ErrNotRegistered = errors.New("engine: the device has no contact to dial")
+	ErrCallNotFound  = errors.New("engine: no live call with this id")
 )
 
 // CallRequest asks the engine to make a call for an extension: it rings

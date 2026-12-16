@@ -292,6 +292,12 @@ func TestCalleeNotRegistered(t *testing.T) {
 	if len(rec.Legs) != 1 {
 		t.Errorf("the engine dialled an offline device: %d legs", len(rec.Legs))
 	}
+	// Not dialled at all: Asterisk's log has no error for it (#255).
+	full, err := pbx.Asterisk.ReadFile(ctx, sandbox.LogDir+"/full.log")
+	must(t, err)
+	if strings.Contains(full, "Could not create dialog") || strings.Contains(full, "Failed to create outgoing session") {
+		t.Error("Asterisk logged errors for the offline device")
+	}
 	pbx.AssertIdle(ctx)
 }
 
