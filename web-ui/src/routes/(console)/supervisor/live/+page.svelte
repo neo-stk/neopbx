@@ -34,7 +34,7 @@
 		type SupervisorLivePerson,
 		type SupervisorLiveWaiting
 	} from '#lib/api/supervisor.ts';
-	import { formatDuration, formatNumber, formatPhone } from '#lib/i18n/format.ts';
+	import { formatDuration, formatNumber, formatPhone, formatRelative } from '#lib/i18n/format.ts';
 	import { i18n, pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
 	import { link } from '#lib/nav.ts';
 	import NoAccess from '#lib/shell/NoAccess.svelte';
@@ -643,6 +643,13 @@
 			busyKey = null;
 		}
 	}
+
+	/** The follow-up list shows its newest few until the person asks for all */
+	const FOLLOW_UP_SHOWN = 5;
+	let followUpAll = $state(false);
+	const followUpShown = $derived(
+		followUpAll ? queueMissed.items : queueMissed.items.slice(0, FOLLOW_UP_SHOWN)
+	);
 
 	/** Takes an abandoned queue call off the team's follow-up list; Call back opens the caller with its number */
 	async function onFollowUp(m: QueueMissedCall, callBack: boolean) {
@@ -1255,7 +1262,7 @@
 									</h2>
 								</div>
 								<div class="call-stack">
-									{#each queueMissed.items as m (m.call_id)}
+									{#each followUpShown as m (m.call_id)}
 										{@const who = m.name || (m.number ? formatPhone(m.number) : t('switchboard.anonymous'))}
 										<div class="call-card">
 											<div class="call-card-top">
@@ -1269,7 +1276,7 @@
 													</span>
 												</div>
 												<div class="call-timer-col">
-													<span class="call-timer num">{formatTimer(secondsSince(m.started_at, now))}</span>
+													<span class="call-when">{formatRelative(m.started_at, { now })}</span>
 												</div>
 											</div>
 											<div class="call-actions-row">
@@ -1292,6 +1299,11 @@
 										</div>
 									{/each}
 								</div>
+								{#if !followUpAll && queueMissed.items.length > FOLLOW_UP_SHOWN}
+									<button type="button" class="head-link show-all" onclick={() => (followUpAll = true)}>
+										{t('settings_ui.show_all_changes', { count: formatNumber(queueMissed.items.length) })}
+									</button>
+								{/if}
 							</section>
 						{/if}
 					</div>
@@ -2247,5 +2259,16 @@
 		.call-actions-row {
 			column-gap: 4px;
 		}
+	}
+	.call-when {
+		color: var(--np-ink-2);
+		white-space: nowrap;
+	}
+	.show-all {
+		margin-top: 12px;
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: pointer;
 	}
 </style>
