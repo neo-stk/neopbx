@@ -71611,6 +71611,7 @@
           "device_name",
           "ringing_device_ids",
           "remote",
+          "called",
           "on_hold",
           "emergency", "help_line",
           "movable",
@@ -71648,6 +71649,17 @@
           },
           "remote": {
             "$ref": "#/components/schemas/LiveParty"
+          },
+          "called": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LiveParty"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The line, queue or ring group a call to the person was dialled to; null for a call to their own extension and for calls they placed."
           },
           "on_hold": {
             "type": "boolean"

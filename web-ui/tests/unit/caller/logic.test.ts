@@ -516,10 +516,21 @@ describe('call views', () => {
 		expect(r).toMatchObject({
 			name: 'Praxis Dr. Albrecht',
 			detail: '+49 30 23125 417',
-			// The generic "Incoming call" said nothing; the called line is not known yet
+			// A call straight to one's extension names no line
 			line: ''
 		});
 		expect(ringingView(call({ remote: { number: '', name: '' } }), () => '').name).toBe('Hidden number');
+	});
+
+	test('a ringing call says which line or queue was called (#931)', () => {
+		const ringing = call({ state: 'ringing_in', answered_at: null });
+		expect(ringingView(ringing, () => '', { number: '710', name: 'Support line' }).line).toBe(
+			'Incoming on Support line'
+		);
+		// A line without a name shows its number
+		expect(ringingView(ringing, () => '', { number: '+493023125200', name: '' }).line).toBe(
+			'Incoming on +49 30 23125 200'
+		);
 	});
 });
 

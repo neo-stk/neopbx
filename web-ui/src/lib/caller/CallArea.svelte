@@ -182,7 +182,9 @@
 		parked={other ? parkedView(named(other), ctx) : null}
 		{transferring}
 		contact={contactOf(caller.names[current.remote.number])}
-		waiting={waitingCall ? ringingView(named(waitingCall), nameOf) : null}
+		waiting={waitingCall
+			? ringingView(named(waitingCall), nameOf, caller.ringingOwnCall(waitingCall)?.called ?? null)
+			: null}
 		{moveBusy}
 		{moveNote}
 		microphone={{
@@ -215,7 +217,7 @@
 {:else}
 	{#each ringing.slice(0, 1) as call (call.id)}
 		<IncomingPanel
-			call={ringingView(named(call), nameOf)}
+			call={ringingView(named(call), nameOf, caller.ringingOwnCall(call)?.called ?? null)}
 			panel={column}
 			onanswer={() => void ui.answer(call)}
 			ondecline={() => ui.decline(call)}
