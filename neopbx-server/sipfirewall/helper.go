@@ -142,18 +142,29 @@ func (h *Helper) Check(ctx context.Context) (code string, err error) {
 			return CodeNoNFT, err
 		}
 	}
+	// A table that cannot be listed is left alone: the check never removes
+	// one it did not see (decision P154d)
+	there, err := h.present(ctx)
+	if err != nil {
+		return failureCode(err), err
+	}
 	script := Script(h.table(), nil, nil)
-	if there, err := h.present(ctx); err == nil && there {
+	if there {
 		// "add" of a table that is there changes nothing in it
 		script = "add table inet " + h.table() + "\n"
 	}
 	if err := h.run(ctx, script); err != nil {
-		if strings.Contains(err.Error(), "Operation not permitted") || strings.Contains(err.Error(), "Permission denied") {
-			return CodeNoPermission, err
-		}
-		return CodeFailed, err
+		return failureCode(err), err
 	}
 	return "", nil
+}
+
+// failureCode is the code of a failed nft: no permission, or failed.
+func failureCode(err error) string {
+	if strings.Contains(err.Error(), "Operation not permitted") || strings.Contains(err.Error(), "Permission denied") {
+		return CodeNoPermission
+	}
+	return CodeFailed
 }
 
 func refused(format string, args ...any) Response {

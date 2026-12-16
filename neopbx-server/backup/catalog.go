@@ -153,6 +153,30 @@ func Import(dir string, r io.Reader, maxBytes int64) (*Info, error) {
 	return &Info{Manifest: m, Path: final, SizeBytes: n}, nil
 }
 
+// KeepNamed removes the backups in dir whose name starts with prefix but
+// the newest keep, and answers the ids it removed.
+func KeepNamed(dir, prefix string, keep int) ([]string, error) {
+	infos, err := List(dir)
+	if err != nil {
+		return nil, err
+	}
+	var gone []string
+	seen := 0
+	for _, in := range infos {
+		if !strings.HasPrefix(in.Manifest.Name, prefix) {
+			continue
+		}
+		if seen++; seen <= keep {
+			continue
+		}
+		if err := Delete(dir, in.Manifest.ID); err != nil {
+			return gone, err
+		}
+		gone = append(gone, in.Manifest.ID)
+	}
+	return gone, nil
+}
+
 // Expired lists the backups of kind a retention rule removes: all but the
 // newest keepCount (0 keeps any number) and those older than keepAge (0
 // keeps them at any age). infos are newest first, as List returns them.

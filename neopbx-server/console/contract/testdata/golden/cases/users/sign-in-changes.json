@@ -156,7 +156,6 @@
       "email": "carla.weiss@fernhill.example",
       "email_confirmed": true,
       "email_confirmed_by_holder": false,
-      "more": false,
       "provider": "",
       "source": "local"
      },

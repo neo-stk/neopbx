@@ -571,9 +571,32 @@ func boolInt(b bool) int {
 	return 0
 }
 
+// publishLockClass is the class of the PostgreSQL transaction lock that
+// LockPublishing takes.
+const publishLockClass = 1314150489
+
+// LockPublishing makes publishing a flow and deleting a destination wait
+// for each other until the end of the transaction, so a delete cannot
+// slip between a publish's check of what the flow names and its save, nor
+// a publish between a delete's check of the published flows and the
+// delete (#1763). A publisher takes it before it checks the document in
+// the same transaction; refuseWhilePublished takes it before it reads the
+// published flows. SQLite has one writer, so it takes nothing there.
+func LockPublishing(ctx context.Context, tx *store.Tx) error {
+	if tx.Pick("", "postgres") == "" {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(?, 0)`, publishLockClass)
+	return err
+}
+
 // Publish makes a document the flow's next version, which calls run from
-// the commit on. The caller checked it.
+// the commit on. The caller took LockPublishing and checked the document
+// in the same transaction.
 func (s *Store) Publish(ctx context.Context, tx *store.Tx, id int64, d Document, note, by string) (int, error) {
+	if err := LockPublishing(ctx, tx); err != nil {
+		return 0, err
+	}
 	f, err := Get(ctx, tx, id)
 	if err != nil {
 		return 0, err
@@ -615,6 +638,11 @@ func (s *Store) LoadVersion(ctx context.Context, tx *store.Tx, id int64, version
 // Delete removes a flow with its versions and secrets, frees its number,
 // and lets go of what sent calls to it.
 func (s *Store) Delete(ctx context.Context, tx *store.Tx, id int64) error {
+	// Before any row: a publish of this flow holds the lock and then
+	// writes the flow's row.
+	if err := LockPublishing(ctx, tx); err != nil {
+		return err
+	}
 	for _, q := range []string{`DELETE FROM call_flow_secrets WHERE flow_id = ?`, `DELETE FROM call_flow_versions WHERE flow_id = ?`} {
 		if _, err := tx.Exec(ctx, q, id); err != nil {
 			return err

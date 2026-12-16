@@ -9,11 +9,11 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 )
 
-// Migration 0077_email_confirmed_by_holder counts no address from before as
+// Migration 0078_email_confirmed_by_holder counts no address from before as
 // its holder's confirmation, and takes back the confirmation of an account
 // that holds a system role, which its holder gives again from their own
 // session (decision P151e). Other accounts keep theirs.
-func TestMigration0077TakesBackTheConfirmationOfSystemRoles(t *testing.T) {
+func TestMigration0078TakesBackTheConfirmationOfSystemRoles(t *testing.T) {
 	storetest.Each(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		all, err := store.Migrations(db.Dialect())
@@ -22,15 +22,15 @@ func TestMigration0077TakesBackTheConfirmationOfSystemRoles(t *testing.T) {
 		}
 		at := -1
 		for i, m := range all {
-			if m.Version == 77 && m.Name == "email_confirmed_by_holder" {
+			if m.Version == 78 && m.Name == "email_confirmed_by_holder" {
 				at = i
 			}
 		}
 		if at < 0 {
-			t.Fatalf("0077_email_confirmed_by_holder not found in %s migrations", db.Dialect())
+			t.Fatalf("0078_email_confirmed_by_holder not found in %s migrations", db.Dialect())
 		}
 		if _, err := db.MigrateWith(ctx, all[:at]); err != nil {
-			t.Fatalf("migrate to 0076: %v", err)
+			t.Fatalf("migrate to 0077: %v", err)
 		}
 		now := store.TimeValue(time.Now().UTC())
 		for _, a := range []struct{ name, role string }{{"olivia", "owner"}, {"bea", "system_admin"}, {"carl", ""}} {
@@ -40,7 +40,7 @@ func TestMigration0077TakesBackTheConfirmationOfSystemRoles(t *testing.T) {
 			}
 		}
 		if _, err := db.MigrateWith(ctx, all[:at+1]); err != nil {
-			t.Fatalf("migrate 0077: %v", err)
+			t.Fatalf("migrate 0078: %v", err)
 		}
 		for name, want := range map[string]bool{"olivia": false, "bea": false, "carl": true} {
 			var confirmed, byHolder bool

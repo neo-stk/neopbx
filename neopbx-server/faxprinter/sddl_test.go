@@ -338,3 +338,18 @@ func TestEachWayTheStepFailsHasItsOwnCodeAndTheLogItsWords(t *testing.T) {
 		t.Fatalf("the log of a closed prompt: %q", lines)
 	}
 }
+
+// The account's own set-up writes the access list alone: Windows refuses it
+// the administrators as owner, which failed the whole set-up.
+func TestOnlyAStepWithTheAdministratorsRightsSetsTheOwner(t *testing.T) {
+	for _, c := range []struct{ owner, raised, want bool }{
+		{true, true, true},
+		{true, false, false},
+		{false, true, false},
+		{false, false, false},
+	} {
+		if got := setsOwner(c.owner, c.raised); got != c.want {
+			t.Errorf("owner %v, raised %v: %v", c.owner, c.raised, got)
+		}
+	}
+}

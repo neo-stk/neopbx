@@ -206,9 +206,16 @@ The names the call engine relies on (decision P8):
 The dialplan is small. The call engine decides what happens to every call; the dialplan only hands
 calls to it.
 
-- `neopbx-devices` and `neopbx-trunks` match every dialled string that starts with a digit, `*`, `#`
-  or `+` (and `s` for trunks) and run `Stasis(neopbx,device)` or `Stasis(neopbx,trunk)`. The
-  pattern does not match Asterisk's special extensions such as `h`.
+- `neopbx-devices` and `neopbx-trunks` match every dialled string that starts with a digit, `*`, `#`,
+  `+` or `(` (and `s` for trunks) and run `Stasis(neopbx,device)` or `Stasis(neopbx,trunk)`. The
+  device entry (`_[()*+#.-9]!`) takes the brackets, `*`, `+`, `#` and the range from `.` to `9`,
+  which holds `.`, `/` and the digits without writing a `/` (it starts the caller ID part of an
+  extension name). Asterisk skips a `-` in the dialled string while it matches, so a string that
+  starts with one is matched by the rest. It also takes a string that starts with a space, a
+  no-break space or one of the dashes and spaces text carries (a pasted " 112"). A string that
+  starts with `,` gets 404: it is no number to the engine either. One that starts with a tab, a
+  line break or another control character gets 404 too: the configuration writer refuses control
+  characters in the dialplan. No pattern matches Asterisk's special extensions such as `h`.
 - Before `Stasis` they check that the dialled string is valid UTF-8 and the SIP Call-ID is ASCII,
   which is all SIP allows in it (#1933, a fault in Asterisk, details with the lead). In an ordinary
   call both are ASCII: a `FILTER` of the bytes above 0x7F finds none, and the call reaches `Stasis`
@@ -225,7 +232,7 @@ calls to it.
   the channel only. The Call-ID is read on PJSIP channels only; a Local channel of a transfer has
   none. Caller name and number, connected line and redirecting number are not checked.
 - The trunk entry then cuts the caller number at its first byte that is not ASCII, in the shared
-  `neopbx-caller-number` context, one byte a step up to 64 (#1944). Asterisk hands the engine no
+  `neopbx-caller-number` context, one byte a step up to 79 (#1944). Asterisk hands the engine no
   caller number at all when it holds such a byte, so a blocked number with one added would reach
   the engine as an anonymous caller; cut, it is the number, and the engine checks it against the
   block list. The phones, the call log and webhooks show that number in front of the byte, where
@@ -273,7 +280,11 @@ When the server is down, no application is connected to ARI. `Stasis` then fails
   at the first `x` (SHIFT), the separators the engine drops (`numbering.EmergencySeparators`:
   spaces, hyphens, dots, slashes, brackets) are taken out, then a `#` after the last digit, and
   the result is tried once more. A number with any other character is not, so the failsafe takes
-  exactly the strings the engine takes. URI parameters never reach it:
+  exactly the strings the engine takes. The reading runs under the device entry's pattern, so a
+  string that starts with `(`, `)`, `.` or `/` is read there as it is, and one that starts with
+  `-` too once Asterisk has skipped the dash while it matched. One that starts with a
+  space or a typographic separator sets the string the reading reads and goes on at the reading's
+  next step, so the failsafe reads all of it, as the engine does. URI parameters never reach it:
   `ignore_uri_user_options = yes` in `pjsip.conf` ends the dialled number at a semicolon. These
   string functions make `func_strings` a required module. Every other number is refused with
   cause 34 (no circuit available).
@@ -282,7 +293,35 @@ When the server is down, no application is connected to ARI. `Stasis` then fails
   itself, so emergency calls go out the same way.
 - From a trunk (`neopbx-failsafe-inbound`): the call rings the fallback destination, the listed
   devices together and an outside number through a trunk, for the set time. Without a fallback the
-  call is refused with cause 34.
+  call is refused with cause 34. Before it rings, the failsafe checks the server's blocks of inbound
+  callers (`InboundFallback.Blocks`, the blocks without a department whose direction is inbound or
+  both). A blocked caller gets one NOTICE line in the log, without the number, and is refused with
+  cause 21, as the engine refuses one. The failsafe reads the caller number Asterisk took for the
+  call: the number at the start of it, up to the first byte that is neither a digit, a separator nor
+  a plus with only separators before it, without its separators. A caller without a digit is
+  anonymous. One with digits is read into E.164 with the server's number plan: with a plus, with the
+  international or the national prefix, as dialled where the plan has no national prefix, and
+  without the plus on a trunk whose provider leaves it out (`TrunksWithoutPlus`). A caller with
+  digits the failsafe cannot read so is never anonymous: it rings. Each block is a `REGEX` on the
+  E.164 number in the forms that can match one (`numbering.Plan.E164Patterns`), in steps of the
+  context `neopbx-failsafe-blocks`, each small enough for Asterisk's 4,095 bytes of function
+  arguments with the longest number the failsafe can read.
+
+  Where the failsafe and the engine differ:
+
+  - A department's blocks are not applied: the failsafe does not know the DID's department, and
+    must never refuse a caller for a department that did not block them.
+  - The failsafe checks no length. A number the engine cannot read (too long or too short for
+    the plan) is refused when a block's prefix, end or part matches it.
+  - A number with digits the failsafe cannot read into E.164 (a short number or a help line
+    without a prefix, a local number) rings, also with an `anonymous` block, where the engine
+    reads it or calls it anonymous.
+
+  A dialplan reload while a call is in the failsafe does not move the call: the inbound failsafe
+  has the same steps whatever the blocks, the plan and the trunks are, so a call in Dial goes on
+  to its hang-up. The block steps are extensions of `neopbx-failsafe-blocks`, and a reload in the
+  middle of them starts the check again: the check notes the version of the steps it started
+  with.
 
 Every call that takes the failsafe makes Asterisk 24 log two warnings, and they are expected while
 the server is down:
@@ -308,10 +347,20 @@ What Validate refuses so the failsafe keeps working:
   server, such as a mobile phone with call forwarding, loops the same way, and Validate cannot see
   that.
 - An emergency trunk an admin chose (`EmergencyHop.Chosen`: the server's or a department's) that
-  sets `from_user` without `send_pai`. With `from_user`, the From header carries the account's
+  sets `from_user` without `send_pai` or P-Preferred-Identity. With `from_user`, the From header carries the account's
   user instead of the caller ID, so the emergency caller ID reaches the provider only in
   P-Asserted-Identity. A trunk the route adds by itself is never refused: `calling.Part` puts such
-  trunks after those that carry the caller ID, and they are tried last (decision P42).
+  trunks after those that carry the caller ID, and they are tried last (decision P42). A trunk whose
+  provider reads the caller ID from P-Preferred-Identity carries it: the engine adds that header,
+  and the failsafe's emergency calls add it too, through the pre-dial handler
+  `neopbx-failsafe-ppi`. The API refuses a new choice of a line that does not carry the caller ID
+  as the server's or a department's emergency line, and a change that turns a chosen line that
+  carries it into one that does not (`emergency_line_hides_caller_id`); other saves go on. A chosen
+  line that does not carry it anyway (chosen before that check, or changed by a template or a
+  restore) stays first in the order, in the engine and the failsafe, since where the call lands
+  comes before the caller ID (P42a). It is not marked chosen, so the rest of the configuration still
+  applies; its emergency calls show the line's own number, and the server logs one warning per line
+  and read, with the line's name.
   `astconf.FirstHopWithoutCallerID` tells the status when the first trunk of a route is one.
 - A route that names an unknown trunk, a trunk twice or more than 16 trunks.
 - A trunk contact user that starts with `_`, is only dashes, or is one of Asterisk's special

@@ -2,7 +2,9 @@ package calling
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -712,8 +714,18 @@ func (s *Store) SetServerEmergency(ctx context.Context, tx *store.Tx, country, a
 		if !ok {
 			return ErrTrunkNotFound
 		}
-		if _, err := GetTrunk(ctx, tx, id); err != nil {
+		t, err := GetTrunk(ctx, tx, id)
+		if err != nil {
 			return err
+		}
+		// Only a new choice is refused: a line chosen before the check
+		// keeps its place, and other settings still save (P42a)
+		cur, err := config(ctx, tx, KeyEmergencyTrunk)
+		if err != nil {
+			return err
+		}
+		if cur != trunkID && !carriesCallerID(t) {
+			return ErrEmergencyLineHidesCallerID
 		}
 		if callerID == "" {
 			return ErrPhoneNumberInvalid
@@ -833,8 +845,17 @@ func (s *Store) SetDepartmentEmergency(ctx context.Context, tx *store.Tx, d Depa
 		if !ok {
 			return ErrTrunkNotFound
 		}
-		if _, err := GetTrunk(ctx, tx, id); err != nil {
+		t, err := GetTrunk(ctx, tx, id)
+		if err != nil {
 			return err
+		}
+		// Only a new choice is refused (P42a)
+		var cur sql.NullInt64
+		if err := tx.QueryRow(ctx, `SELECT trunk_id FROM department_emergency WHERE department_id = ?`, d.DepartmentID).Scan(&cur); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if !(cur.Valid && cur.Int64 == id) && !carriesCallerID(t) {
+			return ErrEmergencyLineHidesCallerID
 		}
 		trunk = &id
 	}
@@ -842,4 +863,25 @@ func (s *Store) SetDepartmentEmergency(ctx context.Context, tx *store.Tx, d Depa
 		ON CONFLICT (department_id) DO UPDATE SET trunk_id = excluded.trunk_id, caller_id = excluded.caller_id, updated_at = excluded.updated_at`,
 		d.DepartmentID, trunk, d.CallerID, store.TimeValue(s.now()))
 	return err
+}
+
+// carriesCallerID reports whether a trunk can carry the emergency caller
+// ID: one that sets the user in From needs P-Asserted-Identity
+// (astconf.Trunk.CarriesCallerID). A trunk whose settings cannot be read
+// is left to the trunk checks.
+func carriesCallerID(t Trunk) bool {
+	at, _, err := TrunkConfig(t, "", nil)
+	return err != nil || at.CarriesCallerID()
+}
+
+// emergencyLine reports whether a trunk is the server's or a department's
+// emergency line.
+func emergencyLine(ctx context.Context, tx *store.Tx, id int64) (bool, error) {
+	if v, err := config(ctx, tx, KeyEmergencyTrunk); err != nil {
+		return false, err
+	} else if v == idText(id) {
+		return true, nil
+	}
+	n, err := count(ctx, tx, `SELECT COUNT(*) FROM department_emergency WHERE trunk_id = ?`, id)
+	return n > 0, err
 }

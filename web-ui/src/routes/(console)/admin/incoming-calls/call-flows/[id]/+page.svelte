@@ -14,9 +14,11 @@
   - Undo and redo; leaving with unsaved changes asks first.
 -->
 <script lang="ts">
+	import { departmentHours } from '#lib/callflows/officehours.ts';
 	import { onDestroy, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { beforeNavigate, goto } from '$app/navigation';
+	import { keepPage } from '#lib/state/keep-page.ts';
 	import { ApiError } from '#lib/api/client.ts';
 	import {
 		callMe,
@@ -108,10 +110,7 @@
 	let schedules = $state.raw<{ value: string; label: string }[]>([]);
 	let scheduleList = $state.raw<{ id: string; department_id: string; department_hours: boolean }[]>([]);
 	/** The office hours a new step checks: the department's main hours, else its only ones (#1014) */
-	const defaultSchedule = $derived.by(() => {
-		const own = scheduleList.filter((s) => s.department_id === flow?.department_id);
-		return (own.find((s) => s.department_hours) ?? (own.length === 1 ? own[0] : undefined))?.id ?? '';
-	});
+	const defaultSchedule = $derived(flow ? departmentHours(scheduleList, flow.department_id) : '');
 	let view = $state<'story' | 'map'>('story');
 	let prompts = $state.raw<Prompt[]>([]);
 	let destinations = $state.raw<DestinationOption[]>([]);
@@ -484,6 +483,11 @@
 			say(err instanceof ApiError ? err.message : t('callflows.action_failed'), false);
 		}
 	}
+
+	// Unsaved changes: the page never loads again by itself
+	$effect(() => {
+		if (editor.dirty) return keepPage();
+	});
 
 	beforeNavigate((nav) => {
 		if (!editor.dirty || nav.type === 'leave') return;

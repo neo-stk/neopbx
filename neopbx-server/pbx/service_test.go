@@ -1115,3 +1115,49 @@ func TestAnOwedReloadOfTheMusicOnHoldFollowsTheConnect(t *testing.T) {
 		})
 	}
 }
+
+// Asterisk that starts again while a reload of its list is held reads the
+// files, the held blocks too: nothing is held any more, and the server
+// neither applies nor reloads for it after the calls end (decision P154d).
+func TestAsteriskThatStartsAgainEndsAHeldReload(t *testing.T) {
+	h := newHarness(t)
+	var busy atomic.Bool
+	busy.Store(true)
+	h.svc.busy = func(context.Context) bool { return busy.Load() }
+	h.svc.SetFirewallCovers(func(p netip.Prefix) bool { return p.String() == "192.0.2.67/32" })
+	h.start()
+	h.connect(time.Now().Add(-time.Hour))
+	h.change(func(m *Model) { m.Asterisk.ACL = astconf.ACL{Deny: []string{"192.0.2.66/32"}} })
+	pjsip := func() int {
+		n := 0
+		for _, m := range h.link.Reloads() {
+			if m == "res_pjsip.so" {
+				n++
+			}
+		}
+		for _, c := range h.control.got() {
+			if c == "module reload res_pjsip.so" {
+				n++
+			}
+		}
+		return n
+	}
+	before := pjsip()
+	h.change(func(m *Model) { m.Asterisk.ACL = astconf.ACL{Deny: []string{"192.0.2.66/32", "192.0.2.67/32"}} })
+	if pjsip() != before || !h.svc.ACLHeld() {
+		t.Fatal("the block the firewall drops was not held")
+	}
+	time.Sleep(20 * time.Millisecond)
+	// Asterisk started after the files were written
+	h.connect(time.Now().Add(time.Second))
+	h.eventually("the held reload to end with Asterisk's start", func() bool { return !h.svc.ACLHeld() })
+	busy.Store(false)
+	applies := h.svc.applies.Load()
+	for range 4 {
+		h.clk.Advance(aclRecheck + time.Second)
+		time.Sleep(100 * time.Millisecond)
+	}
+	if n := h.svc.applies.Load() - applies; n != 0 || pjsip() != before {
+		t.Errorf("after Asterisk read the list: %d applies, %d reloads of res_pjsip.so", n, pjsip()-before)
+	}
+}

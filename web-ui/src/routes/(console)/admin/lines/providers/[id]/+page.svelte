@@ -20,6 +20,7 @@
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { beforeNavigate, goto } from '$app/navigation';
+	import { keepPage } from '#lib/state/keep-page.ts';
 	import { ApiError } from '#lib/api/client.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
 	import {
@@ -371,6 +372,11 @@
 	});
 
 	$effect(() => setPageTitle(trunk?.name ?? null));
+
+	// Unsaved changes: the page never loads again by itself
+	$effect(() => {
+		if (form.dirty) return keepPage();
+	});
 
 	beforeNavigate((nav) => {
 		if (form.dirty && !form.busy && !window.confirm(t('lines.leave_unsaved'))) nav.cancel();

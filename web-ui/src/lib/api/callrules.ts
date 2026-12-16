@@ -244,7 +244,9 @@ export type DepartmentEmergency = v.InferOutput<typeof DepartmentEmergency>;
 export const EmergencyHop = v.object({
 	trunk_id: v.string(),
 	caller_id: v.string(),
-	last_resort: v.boolean()
+	last_resort: v.boolean(),
+	/** A line that cannot send the emergency caller ID: its calls show its own number (P42a) */
+	hides_caller_id: v.optional(v.boolean())
 });
 export type EmergencyHop = v.InferOutput<typeof EmergencyHop>;
 

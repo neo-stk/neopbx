@@ -19,6 +19,11 @@ void CloseDesktopFaxWindow();
 
 // The app bar's messages from the shell (another app bar moved, a
 // full-screen app came or went); nothing when [message] is none of them.
+// A close while the app keeps running in the tray: the app's to decide
+// ("onClose"), before Flutter's engine takes it for a request to quit
+// (#1978). Anything else: nullopt.
+std::optional<LRESULT> HandleDesktopCloseToTray(HWND window, UINT message);
+
 std::optional<LRESULT> HandleDesktopWindowMessage(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
 #endif  // RUNNER_DESKTOP_WINDOW_H_

@@ -5,8 +5,11 @@
 #
 # A pull request runs the jobs its changes can affect, and a nightly run on
 # main runs them all again. A merge to main runs the few jobs that find
-# what breaks when two pull requests meet, and that run always finishes: a
-# newer merge waits for it (and replaces a run still waiting). Every check
+# what breaks when two pull requests meet, and the calls, the PostgreSQL
+# tests and the browser tests when it touches the server. That run always
+# finishes: a newer merge waits for it (and replaces a run still waiting,
+# whose commits the newer run then tests, as it compares with main's last
+# green run). Every check
 # that fails on main opens an issue named after it, "CI on main: <check>
 # fails" from the run of a merge and "Nightly CI: <check> fails" from the
 # nightly run, with the step that failed and the range since it last
@@ -188,6 +191,9 @@
 #   browser-calls           neopbx-server/provisioning,
 #                           neopbx-server/providers/templates
 #   sbc                     neopbx-server/providers/templates
+#   calls                   neopbx-server
+#   go-foundation           neopbx-server
+#   e2e                     neopbx-server, web-ui
 # path-table-end
 #
 # "CI passed" is the one check that sums the run up. A merge waits for it.
@@ -1615,6 +1621,12 @@ jobs:
           lockfiles: apps/desktop/package-lock.json
 
       - uses: ./.github/actions/go
+
+      # The fax printer's Windows-only Go tests: what the raised step reads from Windows itself
+      - name: The fax printer's Windows tests
+        if: runner.os == 'Windows'
+        working-directory: neopbx-server
+        run: go test -count=1 -run '^TestTheStepReadsTheStartOfTheProcessThatStartedIt$' -v ./faxprinter/
 
       - name: Install the app's packages
         working-directory: apps/desktop

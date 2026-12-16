@@ -1,6 +1,7 @@
 package console
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -107,13 +108,16 @@ func TestWhoGivesAFirstSystemRoleSeesWhatOthersChanged(t *testing.T) {
 		var whats []string
 		for _, c := range got["changes"].([]any) {
 			ch := c.(map[string]any)
-			if ch["by"] != "olivia" || ch["via"] != "token" {
+			who := fmt.Sprint(ch["by"], " ", ch["via"])
+			if (ch["what"] == "account_created" && who != "olivia session") || (ch["what"] != "account_created" && who != "olivia token") {
 				t.Errorf("change %v", ch)
 			}
 			whats = append(whats, ch["what"].(string))
 		}
-		if strings.Join(whats, ",") != "email,password_link" {
-			t.Errorf("changes %v, want the address and the link, newest first", whats)
+		// Olivia made carl with a password, then her token made a link and
+		// changed the address
+		if strings.Join(whats, ",") != "email,password_link,account_created" {
+			t.Errorf("changes %v, want the address, the link and the account made with a password, newest first", whats)
 		}
 		bea := s.login("bea", "bea-password-1", "192.0.2.214")
 		if a := bea.do("GET", "/api/users/"+ids["carl"]+"/sign-in-changes", nil); a.status != 403 {

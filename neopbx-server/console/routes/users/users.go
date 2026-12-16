@@ -368,7 +368,8 @@ func (h *handlers) insertAccount(r *http.Request, tx *store.Tx, n newAccount, se
 		}
 	}
 	err = auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "account.created", TargetType: "account",
-		TargetID: routeutil.IDText(id), DepartmentID: n.dept, Details: map[string]any{"username": authn.NormalizeUsername(in.Username), "role": n.role}})
+		TargetID: routeutil.IDText(id), DepartmentID: n.dept, Details: map[string]any{"username": authn.NormalizeUsername(in.Username), "role": n.role,
+			"maker_set_sign_in": n.hash != ""}})
 	return id, link, err
 }
 
@@ -490,14 +491,15 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 	}
 	// A password reset goes to this address: for an account with a system
 	// role it is a sign-in setting (P151d)
-	holderOnly := a.SystemRole != "" && in.EmailConfirmed != nil && *in.EmailConfirmed && !a.EmailConfirmed
-	if a.SystemRole != "" && (p.Email != a.Email || confirmed != a.EmailConfirmed || holderOnly) && !signinsettings.ChangeRoles(w, r) {
+	// Its holder confirms the address of an account with a system role
+	// from their own account page; nobody else does, a new address
+	// included (P151f). Refused before the declaration, which tells the
+	// owners of a change
+	if a.SystemRole != "" && in.EmailConfirmed != nil && *in.EmailConfirmed && (p.Email != a.Email || !a.EmailConfirmed) {
+		routeutil.Fail(w, r, http.StatusConflict, "api_errors.email_confirmed_by_holder_only", "email_confirmed_by_holder_only")
 		return
 	}
-	if holderOnly {
-		// Its holder confirms the address of an account with a system role
-		// from their own account page; nobody else does (P151f)
-		routeutil.Fail(w, r, http.StatusConflict, "api_errors.email_confirmed_by_holder_only", "email_confirmed_by_holder_only")
+	if a.SystemRole != "" && (p.Email != a.Email || confirmed != a.EmailConfirmed) && !signinsettings.ChangeRoles(w, r) {
 		return
 	}
 	ctx := r.Context()
@@ -713,6 +715,11 @@ func (h *handlers) systemRole(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "system role", err)
 		return
 	}
+	// A first system role ended the account's app sign-ins: Asterisk lets
+	// their calling devices go
+	if a.SystemRole == "" && in.Role != "" && h.d.Calling != nil {
+		h.d.Calling.Changed()
+	}
 	h.answer(w, r, a.ID)
 }
 
@@ -730,13 +737,13 @@ func (h *handlers) signInChanges(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.only_owner_assigns", "permission_denied")
 		return
 	}
-	changes, more, err := lifecycle.SignInChanges(r.Context(), h.d.Store, a.ID)
+	changes, err := lifecycle.SignInChanges(r.Context(), h.d.Store, a.ID)
 	if err != nil {
 		routeutil.Internal(w, r, "sign-in changes", err)
 		return
 	}
 	out := signInChangesAnswer{Email: a.Email, EmailConfirmed: a.EmailConfirmed, EmailByHolder: a.EmailByHolder,
-		Source: a.IdentitySource, Changes: changes, More: more}
+		Source: a.IdentitySource, Changes: changes}
 	if a.IdentitySource == authn.SourceOIDC {
 		out.Provider = lifecycle.ProviderName(r.Context(), h.d.Store, a.IdentityProviderID)
 	}
@@ -752,8 +759,6 @@ type signInChangesAnswer struct {
 	Source   string                   `json:"source"`
 	Provider string                   `json:"provider"`
 	Changes  []lifecycle.SignInChange `json:"changes"`
-	// More says the list holds the newest SignInChangeLimit and there are more
-	More bool `json:"more"`
 }
 
 // passwordLink makes a new password link. With send_mail it also goes to

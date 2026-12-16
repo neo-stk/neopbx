@@ -171,6 +171,9 @@ start again, and on-demand recording answers `call_is_fax`
   the call an attended transfer joins them to; "yes" records it once someone answers, with the reason
   `call_flow` and the announcement the rules ask for. A caller's yes cannot override a protected
   extension, including one set to `never`. Protection is checked again when the parties change.
+- A recording a yes started names whose yes it rests on: the numbers of the callers who said yes,
+  set when it starts (`consent_numbers` in `GET /api/recordings/{id}`, "anonymous" for a caller
+  without a number), so a joined call that rests on two yeses shows both (#1770).
 - A yes covers the people who were on the call when it was given, and people of the phone system on
   their own devices, whom the rules cover. When an attended transfer or a merge brings in someone
   from another call, the yes records them only if they said yes in their own call

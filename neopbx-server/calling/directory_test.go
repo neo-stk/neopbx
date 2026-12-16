@@ -2,6 +2,7 @@ package calling
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -200,7 +201,7 @@ func TestPartWritesWhatAsteriskNeeds(t *testing.T) {
 			t.Errorf("pjsip_trunks.conf:\n%s", trunks)
 		}
 		for _, want := range []string{"exten => 201,hint,", "exten => 0112,1,Goto(neopbx-failsafe-emergency,112,1)",
-			"Set(NPBX_EMERGENCY_TRUNK_1=" + trk + ")", "exten => s,1,Dial(PJSIP/dev-"} {
+			"Set(NPBX_EMERGENCY_TRUNK_1=" + trk + ")", " same => n(ring),Dial(PJSIP/dev-"} {
 			if !strings.Contains(dialplan, want) {
 				t.Errorf("extensions.conf lacks %q", want)
 			}
@@ -270,7 +271,7 @@ func TestPartRoutesEmergencyCallsWithoutAServerTrunk(t *testing.T) {
 }
 
 // With no emergency trunk chosen, a trunk that cannot carry the emergency
-// caller ID (from_user without send_pai, as sipgate's templates send PPI)
+// caller ID (from_user with the caller ID in From only)
 // keeps Asterisk's configuration valid and is tried after the trunks that
 // can carry it, in the failsafe and in the engine (decision P42).
 func TestEmergencyRoutesTryTrunksThatHideTheCallerIDLast(t *testing.T) {
@@ -283,13 +284,13 @@ func TestEmergencyRoutesTryTrunksThatHideTheCallerIDLast(t *testing.T) {
 				id, err = f.s.CreateTrunk(f.ctx, tx, Trunk{
 					Name: name, TemplateID: GenericTemplate, Transport: "udp", Enabled: true, Inbound: true, Outbound: true,
 					MainNumber: "+493023125000",
-					Settings:   GenericSettings{Mode: "address", Host: "192.0.2.20", Port: 5060, FromUser: "3023125", CallerIDMode: "ppi"},
+					Settings:   GenericSettings{Mode: "address", Host: "192.0.2.20", Port: 5060, FromUser: "3023125", CallerIDMode: "from"},
 				}, "")
 				return err
 			})
 			return id
 		}
-		hidden := ppi("PPI line")
+		hidden := ppi("From line")
 		x := f.extension("201", f.main)
 		var dev int64
 		f.tx(func(tx *store.Tx) error {
@@ -384,10 +385,13 @@ func TestEmergencyRoutesTryTrunksThatHideTheCallerIDLast(t *testing.T) {
 			t.Errorf("route with the PAI trunk off: %q", got)
 		}
 
-		// The PPI trunk chosen as the emergency trunk is refused.
-		f.tx(func(tx *store.Tx) error {
+		// The From trunk cannot be chosen as the emergency trunk, and the
+		// configuration stays valid (#921).
+		if err := f.try(func(tx *store.Tx) error {
 			return f.s.SetServerEmergency(f.ctx, tx, "DE", "30", idText(hidden), "+493023125000")
-		})
+		}); !errors.Is(err, ErrEmergencyLineHidesCallerID) {
+			t.Errorf("a From trunk chosen as the emergency trunk: %v", err)
+		}
 		f.s.Changed()
 		m = pbx.Model{Asterisk: astconf.Defaults()}
 		m.Asterisk.System.ARIPassword = "test-only-ari-password"
@@ -395,8 +399,8 @@ func TestEmergencyRoutesTryTrunksThatHideTheCallerIDLast(t *testing.T) {
 		if err := f.s.Part().Fill(f.ctx, &m); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := astconf.Render(m.Asterisk); err == nil || !strings.Contains(err.Error(), "send_pai") {
-			t.Errorf("a chosen emergency trunk that hides the caller ID was accepted: %v", err)
+		if _, err := astconf.Render(m.Asterisk); err != nil {
+			t.Errorf("the configuration: %v", err)
 		}
 	})
 }
@@ -802,6 +806,82 @@ func TestTheFailsafeKnowsTheOutsideLinesOfTheRules(t *testing.T) {
 		if !strings.Contains(conf, "["+astconf.FailsafeLinesContext+"]") || !strings.Contains(conf, `"${EXTEN:0:1}" = "9"`) ||
 			!strings.Contains(conf, "${LEN(${FILTER(0123456789,${EXTEN:0:2})})} = 2") {
 			t.Errorf("the failsafe lacks the lines:\n%s", conf)
+		}
+	})
+}
+
+// The inbound failsafe applies the server's blocks of inbound callers, in
+// the form they were written and in E.164, and none of a department's: it
+// does not know the DID's department.
+func TestTheInboundFailsafeGetsTheServersInboundBlocks(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		ext, _, _ := seedCalling(f)
+		var noPlus int64
+		f.tx(func(tx *store.Tx) error {
+			var err error
+			noPlus, err = f.s.CreateTrunk(f.ctx, tx, Trunk{Name: "No plus", TemplateID: GenericTemplate, Transport: "udp", Enabled: true,
+				Settings: GenericSettings{Mode: "address", Host: "192.0.2.21", CallerIDMode: "from", NumberFormat: "e164_no_plus"}}, "")
+			if err != nil {
+				return err
+			}
+			if _, err := f.s.CreateTrunk(f.ctx, tx, Trunk{Name: "Off", TemplateID: GenericTemplate, Transport: "udp", Enabled: false,
+				Settings: GenericSettings{Mode: "address", Host: "192.0.2.22", CallerIDMode: "from", NumberFormat: "e164_no_plus"}}, ""); err != nil {
+				return err
+			}
+			for _, b := range []BlockedNumber{
+				{Pattern: "03023125150", Direction: BlockInbound},
+				// Longer than E.164 once written in E.164: no form can match,
+				// and the configuration stays valid (#1976)
+				{Pattern: "011111111111111*", Direction: BlockInbound},
+				{Pattern: "+493023125170", Direction: BlockOutbound},
+				{Pattern: "anonymous", Direction: BlockInbound},
+				{Pattern: "*999", Direction: BlockBoth},
+				{Pattern: "+4930231258*", Direction: BlockOutbound},
+				{Pattern: "+4930231257*", Direction: BlockBoth, DepartmentID: &f.sales},
+				{Pattern: "0302312560", Direction: BlockInbound, DepartmentID: &f.main},
+			} {
+				if _, err := f.s.CreateBlockedNumber(f.ctx, tx, b); err != nil {
+					return err
+				}
+			}
+			return setConfig(f.ctx, tx, KeyFallbackExtension, idText(ext), time.Now())
+		})
+		cfg := astconf.Defaults()
+		cfg.System.ARIPassword = "test-only-ari-password"
+		cfg.Modules = pbx.Modules()
+		m := pbx.Model{Asterisk: cfg}
+		if err := f.s.Part().Fill(context.Background(), &m); err != nil {
+			t.Fatal(err)
+		}
+		bl := m.Asterisk.InboundFallback.Blocks
+		want := []string{"+4930231259*", "+493023125150", "anonymous", "*999"}
+		got := slices.Clone(bl.Patterns)
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("patterns %q, want %q", bl.Patterns, want)
+		}
+		if bl.CountryCode != "49" || bl.NationalPrefix != "0" || bl.InternationalPrefix != "00" {
+			t.Errorf("plan %+v", bl)
+		}
+		if !slices.Equal(bl.TrunksWithoutPlus, []string{idText(noPlus)}) {
+			t.Errorf("trunks without the plus %q, want %q", bl.TrunksWithoutPlus, idText(noPlus))
+		}
+		files, err := astconf.Render(m.Asterisk)
+		if err != nil {
+			t.Fatalf("render: %v", err)
+		}
+		dialplan := string(files["extensions.conf"])
+		for _, want := range []string{"^[+]4930231259", "^[+]493023125150$", "999$", `"${CHANNEL(endpoint)}" = "trk-` + idText(noPlus) + `"`} {
+			if !strings.Contains(dialplan, want) {
+				t.Errorf("extensions.conf lacks %q", want)
+			}
+		}
+		for _, not := range []string{"4930231258", "4930231257", "302312560", "493023125170", "11111111111111", "^03023125150"} {
+			if strings.Contains(dialplan, not) {
+				t.Errorf("extensions.conf has %q, a block the failsafe must not apply", not)
+			}
 		}
 	})
 }

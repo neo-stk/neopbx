@@ -521,13 +521,12 @@ func aboutAccount(ctx context.Context, q store.Querier, acct authn.Account) (*se
 	if acct.IdentitySource == authn.SourceOIDC {
 		about.Provider = lifecycle.ProviderName(ctx, q, acct.IdentityProviderID)
 	}
-	changes, more, err := lifecycle.SignInChanges(ctx, q, acct.ID)
+	changes, err := lifecycle.SignInChanges(ctx, q, acct.ID)
 	if err != nil {
 		return nil, err
 	}
-	about.More = more
 	for _, ch := range changes {
-		about.Changes = append(about.Changes, securitymail.Change{At: ch.At.Time, By: ch.By, Via: ch.Via, What: ch.What})
+		about.Changes = append(about.Changes, securitymail.Change{At: ch.At.Time, By: ch.By, Via: ch.Via, What: ch.What, Count: ch.Count})
 	}
 	return about, nil
 }

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/providers.dart';
 import '../../../app/router.dart';
 import '../../../core/api/api_caller.dart';
+import '../../../core/logging/app_log.dart';
 import '../../fax/fax_models.dart';
 import '../../fax/fax_providers.dart';
 import '../../fax/fax_repository.dart';
@@ -234,6 +235,10 @@ class FaxPrinterController extends Notifier<PrinterView> {
 
   /// The program at sign-in stopped proving itself: its link's end finds it again, quietly
   bool _agentGone = false;
+
+  /// The program at sign-in is another build's (an update kept it, as it held a printout): replaced at the
+  /// first moment it holds none (#1996)
+  bool _otherBuild = false;
   bool _activating = true;
   ({_Arrival arrival, int count})? _buffered;
 
@@ -285,6 +290,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
     if (link == null) return ask(state.unlisted ? null : state.count);
     // The program at sign-in keeps its printouts when the app goes: nothing to ask
     if (link.background) {
+      _faxLog('let_go', kind: 'quit');
       _exiting = true;
       _link = null;
       unawaited(_events?.cancel());
@@ -371,6 +377,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
         _status = const PrinterStatus('port-taken');
       } on Object catch (error) {
         final reason = error is PrinterStoreFailure ? 'storage' : 'failed';
+        _faxLog('error', kind: errorFields(error)['code'] as String?, state: reason);
         _status = PrinterStatus(reason);
         _notice = (reason: reason, max: null);
       } finally {
@@ -412,6 +419,13 @@ class FaxPrinterController extends Notifier<PrinterView> {
     _publish();
   }
 
+  /// A printout refused while it was on its way to the main window: said as
+  /// for one no window showed.
+  void refusedOutsideTheWindow(String? reason, int? max) {
+    _notice = (reason: reason ?? 'unreadable', max: max);
+    _publish();
+  }
+
   Future<void> _apply({required bool admin}) async {
     if (_exiting) return;
     final access = _access;
@@ -434,10 +448,15 @@ class FaxPrinterController extends Notifier<PrinterView> {
         return;
       }
       if (started == null) {
+        _faxLog('start', kind: 'none');
         _removed = true;
         _status = const PrinterStatus('off');
         return;
       }
+      _faxLog('start', kind: started.background ? 'background' : 'own');
+      final own = started.background ? (ref.read(backgroundPrinterProvider)()?.version() ?? '') : '';
+      _otherBuild = own.isNotEmpty && started.version.isNotEmpty && started.version != own;
+      if (_otherBuild) _faxLog('start', kind: 'other_build');
       _link = started;
       // Printouts the program before held when the app went away without a decision: said once, by count
       if (started.lost > 0) _notice = (reason: 'lost', max: started.lost);
@@ -446,6 +465,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       _removed = false;
       _queue = PrintoutQueue(registered: started.registered, waiting: started.waiting);
       _events = started.events.listen((event) {
+        if (event.type != 'printouts') _faxLog('event', kind: event.type);
         final arrival = _arrival;
         if (event.type == 'printouts') _markUnlisted();
         unawaited(_run(() => _event(started, event, arrival)));
@@ -461,6 +481,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
     if (before == 'kept' && want) _queue.expectWaiting(null);
     _endDrain();
     _status = await link.apply(want: want, admin: admin && _status.supportsAdmin, keep: !want && access.keep && !admin);
+    if (_status.state != before) _faxLog('status', state: _status.state);
     if (want && _status.state == 'ready') {
       if (_activating && _status.waiting != null) _queue.expectWaiting(_status.waiting);
       _activating = false;
@@ -604,7 +625,10 @@ class FaxPrinterController extends Notifier<PrinterView> {
   });
 
   /// The program at sign-in opened the app (its link): what waits comes over.
-  void woken() => refresh();
+  void woken() {
+    _faxLog('woken', kind: _link == null ? 'none' : (_link!.background ? 'background' : 'own'), state: _status.state);
+    refresh();
+  }
 
   Future<void> setup() {
     final requested = _access;
@@ -628,6 +652,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
   Future<void> _lost(PrinterLink link) async {
     if (_link != link) return;
     final quiet = _agentGone;
+    _faxLog('lost', kind: quiet ? 'quiet' : 'failed');
     _agentGone = false;
     _endDrain();
     _resumeRetry?.cancel();
@@ -706,6 +731,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
   }
 
   FaxPopupSession _announce(PrinterLink link, String account, String id) {
+    _faxLog('printout', kind: 'announce');
     final popup = FaxPopupSession(ref, this, link, account, id, () {
       _popup = null;
       if (_queue.held == null && !_disposed) scheduleMicrotask(_publish);
@@ -747,7 +773,20 @@ class FaxPrinterController extends Notifier<PrinterView> {
         _disconnected = false;
         if (_access.keep && arrival.generation != _generation) return;
         await _deliver(link, arrival);
+        await _renewWhenIdle(link);
     }
+  }
+
+  /// Replaces a program at sign-in of another build once it holds no printout, none waits to be listed and
+  /// none is open (#1996): it quits, and the app starts its own build's copy (the next start finds no program).
+  Future<void> _renewWhenIdle(PrinterLink link) async {
+    if (!_otherBuild || link != _link || _popup != null || _queue.held != null) return;
+    if (_queue.outstanding > 0 || _queue.waiting.isNotEmpty || (_jobs?.isNotEmpty ?? false)) return;
+    if (_confirmedRevision != _listRevision) return;
+    if (!await link.quitAgent()) return;
+    _faxLog('renew', kind: 'other_build');
+    _otherBuild = false;
+    _agentGone = true;
   }
 
   void _markUnlisted() {
@@ -821,6 +860,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
   Future<void> take() => _run(() => _open(asked: true));
 
   Future<void> _finish(PrinterLink link, String id, Object owner, _Arrival arrival, PrintoutAction action) async {
+    _faxLog('printout', kind: action.name, state: link == _link ? 'current' : 'old');
     if (link != _link) return;
     if (action == PrintoutAction.dismissedAfterSend) {
       if (_fresh(arrival)) await _open(asked: false);
@@ -853,6 +893,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       rethrow;
     }
     if (_fresh(arrival)) await _open(asked: false);
+    await _renewWhenIdle(link);
   }
 
   Future<void> _open({required bool asked}) async {
@@ -916,5 +957,10 @@ class FaxPrinterController extends Notifier<PrinterView> {
       if (_queue.waiting.any((waiting) => waiting.id == item.id)) await link.delete(item.id);
     }
     await _readList(link);
+    await _renewWhenIdle(link);
   });
 }
+
+/// One line of the app's log about the fax printer (#1978): what the app did with it.
+void _faxLog(String step, {String? kind, String? state, int? count}) =>
+    appLog?.log('fax_printer', {'step': step, 'kind': kind, 'state': state, 'count': count});

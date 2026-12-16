@@ -196,14 +196,34 @@ export function emergencyLastResortText(
 	});
 }
 
+/**
+ * The lines of a route that cannot send the emergency caller ID, chosen
+ * before that was refused: their calls show the line's own number (P42a).
+ * '' when every line sends it.
+ */
+export function emergencyHidingText(
+	route: Pick<EmergencyRoute, 'lines'>,
+	lineName: (id: string) => string,
+	t: Translate,
+	tn: TranslateCount
+): string {
+	const hiding = route.lines.filter((h) => h.hides_caller_id && h.trunk_id);
+	if (!hiding.length) return '';
+	return tn('lines.emergency_hides_caller_id_one', 'lines.emergency_hides_caller_id_other', hiding.length, {
+		lines: emergencyLinesText({ lines: hiding }, lineName, t, tn)
+	});
+}
+
 /** What an emergency call does, as the Emergency calls page says it */
 export interface EmergencyStatement {
 	/** The calls without a route of their own; '' when no line is on */
 	top: string;
 	/** What the top route says about other companies' lines; '' for none */
 	topLastResort: string;
+	/** The top route's lines that show their own number; '' for none */
+	topHiding: string;
 	/** One sentence per department that has its own line or number, with what is missing */
-	departments: { id: string; name: string; text: string; lastResort: string; off: string }[];
+	departments: { id: string; name: string; text: string; lastResort: string; hiding: string; off: string }[];
 	/** The callers with a number of their own, one sentence each */
 	callers: { caller: EmergencyCaller; text: string }[];
 }
@@ -241,6 +261,7 @@ export function emergencyStatement(
 	return {
 		top,
 		topLastResort: top && server ? emergencyLastResortText(server, lineName, t, tn) : '',
+		topHiding: top && server ? emergencyHidingText(server, lineName, t, tn) : '',
 		departments: own
 			.filter((r) => r.lines.length)
 			.map((r) => {
@@ -253,6 +274,7 @@ export function emergencyStatement(
 						? t('lines.emergency_dept_number', { department: name, lines, number: phone(r.caller_id) })
 						: t('lines.emergency_dept_own', { department: name, lines }),
 					lastResort: emergencyLastResortText(r, lineName, t, tn),
+					hiding: emergencyHidingText(r, lineName, t, tn),
 					off: r.gap === 'trunk_off' ? t('lines.emergency_dept_off', { department: name }) : ''
 				};
 			}),

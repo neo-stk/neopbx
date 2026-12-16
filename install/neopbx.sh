@@ -19,7 +19,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="0.0.442"
+VERSION="0.0.460"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -28,10 +28,10 @@ SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 # and the Asterisk tarball, each by the SHA-256 of its blob in the public
 # registry packages. .github/workflows/native-pins.yml writes these lines on
 # main after a build is published; repotool native-pins checks them.
-PIN_VERSION="0.0.440"
-PIN_COMMIT="628c91fad027c04f631a94ab974321cdb871528c"
-PIN_SERVER_AMD64="sha256:78e25af4fe278ef7b388a7229b079fc2781e8ac5e19c8057384a11a848c3f432"
-PIN_SERVER_ARM64="sha256:240db17e8bb8251b94cccc0f27522ac150834ca8297a453367498893b0ce36f0"
+PIN_VERSION="0.0.454"
+PIN_COMMIT="ce953ec87938dc3e5e98a6fb6b516ade12dec051"
+PIN_SERVER_AMD64="sha256:27ad83ade334ec92057cff31c61fef9777afd03143e37bb9011b10c47b456a82"
+PIN_SERVER_ARM64="sha256:9ea25b0cd371aee898ac6449b8cb47e7d51abb220778807576402adfffdebde6"
 PIN_ASTERISK_REF="24.0.0-848597c6468c"
 PIN_ASTERISK_AMD64="sha256:807ed9765e518f7825c88aa3091a7adccc2c4593bf7de156a26f833a9c26135a"
 PIN_ASTERISK_ARM64="sha256:65bfe9e4d4983b74f964530dafc7038d8a7829f61cc67ab50bb9349a763f98ec"
@@ -1790,10 +1790,19 @@ asterisk_plan() {
 	fi
 }
 
+# free_bytes DIR: the bytes free on the file system that holds DIR, empty
+# when df cannot tell
+free_bytes() { df -P -B1 --output=avail "$1" 2>/dev/null | tail -n 1 | tr -d ' '; }
+
+# SNAPSHOT_SPARE is what the copy of the database leaves free: the new
+# version migrates the database and the logs go on
+SNAPSHOT_SPARE=$((256 * 1024 * 1024))
+
 # snapshot_db: a copy of the SQLite database while the server is stopped,
-# for a rollback past the new binary's migrations
+# for a rollback past the new binary's migrations. It fails, leaving no
+# half copy, when the disk has no room for it or a copy fails.
 snapshot_db() {
-	local db dir f
+	local db dir f need=0 free
 	db=$(sqlite_db)
 	if [ -z "$db" ]; then
 		warn "The database is PostgreSQL, so the update keeps no copy of it. A rollback works only while the new binary added no migration; take a backup first (pg_dump)."
@@ -1803,9 +1812,21 @@ snapshot_db() {
 	dir=$(at "$DATA/before-update")
 	rm -rf "$dir"
 	[ -f "$db" ] || return 0
+	for f in "$db" "$db-wal" "$db-shm"; do
+		[ -f "$f" ] && need=$((need + $(stat -c %s "$f")))
+	done
+	free=$(free_bytes "$(dirname "$dir")")
+	if [ -n "$free" ] && [ "$free" -lt $((need + SNAPSHOT_SPARE)) ]; then
+		warn "The disk has no room for a copy of the database: $free bytes free, it needs $((need + SNAPSHOT_SPARE))."
+		return 1
+	fi
 	mkdir -p "$dir"
 	for f in "$db" "$db-wal" "$db-shm"; do
-		[ -f "$f" ] && cp -p "$f" "$dir/"
+		if [ -f "$f" ] && ! cp -p "$f" "$dir/"; then
+			rm -rf "$dir"
+			warn "The copy of the database failed."
+			return 1
+		fi
 	done
 	chown -R "$SERVER_USER:$SERVER_USER" "$dir"
 	chmod 0700 "$dir"
@@ -1867,7 +1888,15 @@ update_server() {
 	fi
 	step "Updating the server from $(state_get server_version) to $NEW_SERVER_VERSION"
 	systemctl stop "$SERVER_UNIT"
-	snapshot_db
+	if ! snapshot_db; then
+		# Nothing changed yet: the server before starts again
+		local again
+		again=$(restarts "$SERVER_UNIT")
+		systemctl start "$SERVER_UNIT" || true
+		wait_server "$again" || warn "The server did not come up again; its log: sudo bash $OPT/neopbx.sh logs server"
+		die "The update stopped before it changed anything: there is no copy of the database to go back to. The server runs $(state_get server_version) again." \
+			"Free some disk space (df -h $DATA) and update again."
+	fi
 	install_server "$NEW_SERVER"
 	server_env_missing "$bin"
 	write_system_files

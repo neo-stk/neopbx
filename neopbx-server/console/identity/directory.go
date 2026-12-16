@@ -318,12 +318,16 @@ func (d directory) SignIn(ctx context.Context, username, password, ip string) (a
 		EmailVerified: true, DisplayName: person.DisplayName, Photo: person.Photo,
 		Matches: func(group string) bool { return ldap.GroupMatches(group, person) }}
 	var a authn.Account
+	var out Outcome
 	actor := auditlog.Actor{Via: auditlog.ViaSession, IP: ip}
 	err = d.s.db.InTx(ctx, func(tx *store.Tx) error {
 		var err error
-		a, _, err = Account(ctx, tx, directoryProof(), p, Rules{Create: set.AutoCreate, Mapping: set.Mapping(), Promoted: d.s.promoted}, actor, d.s.now())
+		a, out, err = Account(ctx, tx, directoryProof(), p, Rules{Create: set.AutoCreate, Mapping: set.Mapping(), Promoted: d.s.promoted}, actor, d.s.now())
 		return err
 	})
+	if err == nil {
+		d.s.appsEnded(out)
+	}
 	var changed *EntryError
 	if errors.As(err, &changed) {
 		// Outside the sign-in's transaction, which the refusal rolls back

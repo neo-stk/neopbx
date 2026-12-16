@@ -531,7 +531,7 @@ func TestRealAsterisk(t *testing.T) {
 		regexp.MustCompile(`Executing \[4930555@neopbx-trunks:\d+\] Stasis\(.*"neopbx,trunk"\)`),
 		regexp.MustCompile(`Executing \[inbound-calls@neopbx-trunks:\d+\] Stasis\(.*"neopbx,trunk"\)`),
 		regexp.MustCompile(`Executing \[inbound-calls@neopbx-trunks:\d+\] GotoIf\(.*\?neopbx-failsafe-inbound,s,1"\)`),
-		regexp.MustCompile(`Executing \[s@neopbx-failsafe-inbound:1\] Dial\(.*"PJSIP/dev-d1a2&PJSIP/dev-w9c8&PJSIP/\+491705550123@trk-t2,45"\)`),
+		regexp.MustCompile(`Executing \[s@neopbx-failsafe-inbound:\d+\] Dial\(.*"PJSIP/dev-d1a2&PJSIP/dev-w9c8&PJSIP/\+491705550123@trk-t2,45"\)`),
 	} {
 		if !want.MatchString(full) {
 			t.Errorf("failsafe: no line matching %s", want)
@@ -639,8 +639,9 @@ func TestRealAsterisk(t *testing.T) {
 	mustContain(t, "rtp after reload", c.cli("rtp show settings"), "11999")
 	mustContain(t, "moh after reload", c.cli("moh show classes"), "Class: jazz")
 	// The CLI cuts the line; a skipped line would leave no extension.
+	// The block check stands in front of the Dial, whose line is whole.
 	mustContain(t, "the longest fallback", c.cli("dialplan show s@"+FailsafeInboundContext),
-		"1. Dial(PJSIP/dev-"+longIDs[0], "-= 1 extension (2 priorities)")
+		". Dial(PJSIP/dev-"+longIDs[0], "-= 1 extension (")
 	if code := ariCall(t, "GET", ari+"/asterisk/info", cfg.System.ARIPassword); code != 200 {
 		t.Errorf("ARI with the new password after reload: HTTP %d", code)
 	}

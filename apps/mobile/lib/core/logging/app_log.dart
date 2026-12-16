@@ -85,6 +85,8 @@ const Map<String, Map<String, LogField>> logEvents = {
   // The notes of spent refresh tokens (#1189): damaged, unreadable or
   // unwritable, and the error's fixed type.
   'session_notes': {'problem': LogField.code, 'type': LogField.code, 'code': LogField.code},
+  // The fax printer as the app follows it: steps, states and counts, never a printout's name or pages
+  'fax_printer': {'step': LogField.code, 'kind': LogField.code, 'state': LogField.code, 'count': LogField.integer},
 };
 
 /// The longest a line is, in UTF-8 bytes with its line break; a longer

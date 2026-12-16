@@ -32,6 +32,7 @@
 	import { membershipLine } from '#lib/people/people.ts';
 	import { mailAddressSetting } from '#lib/people/mail-address.ts';
 	import PictureEdit from '#lib/people/PictureEdit.svelte';
+	import { keepPage } from '#lib/state/keep-page.ts';
 	import { session } from '#lib/state/session.svelte.ts';
 	import AttentionRow from '#lib/ui/AttentionRow.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -70,6 +71,10 @@
 	});
 
 	$effect(() => warnOnLeave(() => form.dirty));
+	// Unsaved changes: the page never loads again by itself
+	$effect(() => {
+		if (form.dirty) return keepPage();
+	});
 
 	let busy = $state<'' | 'send' | 'cancel'>('');
 

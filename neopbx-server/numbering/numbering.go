@@ -866,19 +866,46 @@ func ValidPattern(p string) bool {
 
 // LeadingNumber is the number at the start of a received number: what
 // comes before the first byte that cannot be part of one (a digit, a
-// leading plus or a separator). "+49 30 23125100x5", "+4930231251;foo",
-// "+493023125100#" and a number followed by stray bytes give the number
-// alone.
+// separator, or a plus with nothing but separators before it).
+// "+49 30 23125100x5", "+4930231251;foo", "+493023125100#" and a number
+// followed by stray bytes give the number alone; "(+493023125100)" gives
+// it with its brackets (#1976).
 func LeadingNumber(s string) string {
 	s = strings.TrimSpace(s)
+	first := true
 	for i := 0; i < len(s); i++ {
 		c := s[i]
-		if c >= '0' && c <= '9' || c == '+' && i == 0 || strings.IndexByte(EmergencySeparators, c) >= 0 {
-			continue
+		switch {
+		case c >= '0' && c <= '9':
+			first = false
+		case c == '+' && first:
+			first = false
+		case strings.IndexByte(EmergencySeparators, c) >= 0:
+		default:
+			return s[:i]
 		}
-		return s[:i]
 	}
 	return s
+}
+
+// E164Patterns are the forms of a block pattern that can match an E.164
+// number, as Match reads them: the pattern in E.164 (PatternE164) when
+// that is a valid pattern, a pattern that starts with "*" as it was
+// written, and "anonymous". A form that cannot match an E.164 number (one
+// the plan cannot write in E.164, or longer than E.164 allows) is left
+// out, so the list holds only what a reader of E.164 numbers needs
+// (#1976).
+func (p *Plan) E164Patterns(pattern string) []string {
+	switch {
+	case pattern == Anonymous || pattern != "*" && strings.HasPrefix(pattern, "*") && ValidPattern(pattern):
+		return []string{pattern}
+	case p == nil:
+		return nil
+	}
+	if e := p.PatternE164(pattern); strings.HasPrefix(e, "+") && ValidPattern(e) {
+		return []string{e}
+	}
+	return nil
 }
 
 // DropSeparators takes every byte of EmergencySeparators out of s, byte by
@@ -892,6 +919,18 @@ func DropSeparators(s string) string {
 		}
 	}
 	return string(b)
+}
+
+// WithoutSeparators takes every separator out of a dialled number: the
+// dashes and spaces text carries (TypographicSeparators), each as the
+// whole character, then the bytes of EmergencySeparators. A number that
+// is an extension once they are gone ("(202", " 202") is that extension,
+// as the apps read it (#1971).
+func WithoutSeparators(s string) string {
+	for _, t := range TypographicSeparators {
+		s = strings.ReplaceAll(s, t, "")
+	}
+	return DropSeparators(s)
 }
 
 // PatternE164 writes the number part of a pattern in E.164, so a pattern
@@ -935,11 +974,11 @@ func (p *Plan) PatternE164(pattern string) string {
 	return e + "*"
 }
 
-// MatchBlock reports whether an E.164 number matches a block pattern in the
-// form it was written or in E.164 (PatternE164), so a block written in
-// national or international form holds for calls and texts alike (#1944).
-// A nil plan matches as written only.
-func (p *Plan) MatchBlock(pattern, number string) bool {
+// MatchAnyForm reports whether an E.164 number matches a pattern in the
+// form it was written or in E.164 (PatternE164), so a pattern written in
+// national or international form means the same in a block, for calls and
+// texts, and in an inbound rule (#1944). A nil plan matches as written only.
+func (p *Plan) MatchAnyForm(pattern, number string) bool {
 	return Match(pattern, number) || p != nil && Match(p.PatternE164(pattern), number)
 }
 

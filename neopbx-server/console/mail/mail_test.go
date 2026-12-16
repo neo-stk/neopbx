@@ -34,14 +34,6 @@ func sealer(t *testing.T) *auth.Sealer {
 	return s
 }
 
-func migrated(t *testing.T, db *store.DB) *store.DB {
-	t.Helper()
-	if _, err := db.Migrate(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	return db
-}
-
 func TestMailSettingsCheckRefusesWhatCannotWork(t *testing.T) {
 	good := mail.Settings{Host: "smtp.fernhill-it.example", Security: mail.SecurityStartTLS, Username: "pbx", Password: "pw", FromAddress: "pbx@fernhill-it.example"}
 	if s, err := mail.Check(good); err != nil || s.Port != 587 {
@@ -76,8 +68,7 @@ func TestMailSettingsCheckRefusesWhatCannotWork(t *testing.T) {
 }
 
 func TestMailSettingsKeepThePasswordSealed(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
-		migrated(t, db)
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		sl := sealer(t)
 		in := mail.Settings{Host: "smtp.fernhill-it.example", Port: 587, Security: mail.SecurityStartTLS, Username: "pbx",
@@ -253,8 +244,7 @@ func (f *flaky) Send(_ context.Context, _ mail.Settings, m mail.Message, _ []byt
 }
 
 func TestMailQueueRetriesAndSurvivesARestart(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
-		migrated(t, db)
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		sl := sealer(t)
 		now := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
@@ -303,7 +293,7 @@ func TestMailQueueRetriesAndSurvivesARestart(t *testing.T) {
 }
 
 func TestMailQueueGivesUpAfterMaxAttempts(t *testing.T) {
-	db := migrated(t, storetest.SQLite(t))
+	db := storetest.Migrated(t)
 	ctx := context.Background()
 	sl := sealer(t)
 	now := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
@@ -322,7 +312,7 @@ func TestMailQueueGivesUpAfterMaxAttempts(t *testing.T) {
 }
 
 func TestMailSinkWritesEveryMailAsAFile(t *testing.T) {
-	db := migrated(t, storetest.SQLite(t))
+	db := storetest.Migrated(t)
 	ctx := context.Background()
 	sl := sealer(t)
 	dir := t.TempDir()
@@ -394,8 +384,7 @@ func TestMailBuildCarriesAnAttachmentAfterTheText(t *testing.T) {
 // switched off; settings stored before that mark count as having had one
 // (decision P151b).
 func TestMailSettingsRememberThatARelayWasSaved(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
-		migrated(t, db)
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		sl := sealer(t)
 		if out, err := mail.Load(ctx, db, sl); err != nil || out.RelaySaved {

@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
@@ -141,6 +142,10 @@ func DecideOwn(ctx context.Context, dir Directory, r *Routing, u Extension, dev 
 
 func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Device, dialled string, anonymous, own bool) (Decision, error) {
 	number, tones, tonesOK := numbering.SplitDialled(dialled)
+	// Extensions and rules read the number without its separators, as
+	// the apps send it: " 202" and "(202" are extension 202, and a rule
+	// for 0 takes " 030 23125100" (#1971)
+	number = numbering.WithoutSeparators(number)
 	d := Decision{Dialled: number, Anonymous: anonymous}
 	// shown: *31# asks to show the number on this call
 	shown := false
@@ -295,6 +300,14 @@ func decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 			}
 			try.Trunks = append(try.Trunks, c)
 		}
+		// The line that owns the extension's own number goes first, so a
+		// call shows that number where an account has one line per number
+		// (#1076); the others keep the rule's order
+		if u.OutboundCallerID != "" {
+			slices.SortStableFunc(try.Trunks, func(a, b TrunkChoice) int {
+				return ownsNumber(b, u) - ownsNumber(a, u)
+			})
+		}
 		if usable > 0 {
 			try.Kind = DecideOutbound
 			try.PassedRules = passed
@@ -345,6 +358,15 @@ func (r *Routing) screen(e164 string, u Extension) DecisionKind {
 // presentedNumber is the number an outside call of u presents on t: the
 // extension's own outbound caller ID when it is one of the trunk's numbers,
 // else the trunk's main number.
+// ownsNumber is 1 for a usable trunk that shows the extension's own
+// outbound caller ID, else 0.
+func ownsNumber(c TrunkChoice, u Extension) int {
+	if c.Skipped == "" && c.CallerIDE164 != "" && c.CallerIDE164 == u.OutboundCallerID {
+		return 1
+	}
+	return 0
+}
+
 func presentedNumber(t Trunk, u Extension) string {
 	if u.OutboundCallerID != "" {
 		if u.OutboundCallerID == t.MainNumber {

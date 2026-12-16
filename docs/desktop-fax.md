@@ -380,7 +380,7 @@ and treats a known zero as empty. No timer turns a waiting printout into a new o
 app. Without a count or a marker, Electron treats printouts in the first 45 seconds after startup
 and in the 20 seconds after each of them as waiting ones.
 
-Printing while the app is closed opens it, in both apps; that print opens the fax window once the app is signed in and not locked, and prints that waited from before are offered. The printer
+Printing while the app is closed opens it, in both apps; that print opens the fax sender once the app is signed in and not locked (the native app's New fax in its main window), and prints that waited from before are offered. The printer
 program runs from the account's sign-in for that, as the account and never elevated, and takes
 no printout while no app follows its channel, so the job waits in the computer's print queue,
 and it opens the app through its link `neopbx-fax://printouts` with the system's
@@ -407,7 +407,10 @@ NeoPBX when something is printed** (Settings, **Fax printer**, on by default) tu
 Windows the program then ends with the app and the printout waits until the app
 runs. On Linux and macOS the program stays and prints wait held in the queue, offered at the
 app's next start. Signed out of every phone system, prints wait in the queue and nothing opens the
-app until the next sign-in.
+app until the next sign-in. The
+native app follows only its own build's program at sign-in: one of another build (left by an update)
+quits at the first moment it holds no printout, and the app starts its own copy; a printout that waits
+in the old one is never lost for it.
 
 A CUPS queue sends to a port on the loopback address, which any program of the computer could
 listen on once nothing of the account does: after a crash or a kill, while the program restarts,
@@ -560,7 +563,7 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
   printer with the account's descriptor from its first moment and sets it again as its last step,
   after re-pointing the printer; a repair first gives the printer the account's descriptor with full
   rights for the administrators, which cuts every other account off before their waiting prints are
-  taken out, and makes the administrators the printer's owner again. A removal Windows refuses at first gives the administrators every right and makes them the owner, then deletes the printer. A step cut off in between (a crash, a closed window) can
+  taken out, and makes the administrators the printer's owner again. Only a step with the administrators' rights sets the owner; the account's own set-up writes the access list alone, as Windows refuses it the administrators as owner. A removal Windows refuses at first gives the administrators every right and makes them the owner, then deletes the printer. A step cut off in between (a crash, a closed window) can
   leave the administrators able to print, or Windows' default, which lets every account print. The
   program reads its printer's descriptor (the account may read it) and calls the printer ready only
   when that works and nobody but the account, the system and the account's app containers may

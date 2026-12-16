@@ -34,7 +34,7 @@ func TestFailsafeWithoutEmergencyRouteRefusesEverything(t *testing.T) {
 	if strings.Contains(got, "exten => 112,") {
 		t.Error("112 has a route without an emergency route")
 	}
-	if !strings.Contains(got, "exten => "+anyNumber+",1,Set("+failsafeVar) || !strings.Contains(got, " same => n(refuse),Hangup(34)") {
+	if !strings.Contains(got, "exten => "+deviceNumber+",1,Set("+failsafeVar) || !strings.Contains(got, " same => n(refuse),Hangup(34)") {
 		t.Error("the failsafe does not refuse other numbers")
 	}
 }
@@ -179,18 +179,26 @@ func TestFailsafeTakesExactlyTheEnginesEmergencyNumbers(t *testing.T) {
 		}
 		for f := range lit {
 			if !regexp.MustCompile(`^[0-9*#+]`).MatchString(f) {
-				t.Errorf("%s: %q does not reach the device context's pattern %s", country, f, anyNumber)
+				t.Errorf("%s: %q does not reach the device context's pattern %s", country, f, deviceNumber)
 			}
 		}
 		digits := filterChars(numbering.EmergencyDigits)
 		seps := filterChars(numbering.EmergencySeparators)
 		raw := "${" + failsafeVar + "}"
 		num := "${" + dialledVar + "}"
-		want := []string{
-			"exten => " + anyNumber + ",1,Set(" + failsafeVar + "=${REPLACE(EXTEN,\\,:X,x)})",
-			"same => n,Set(" + dialledVar + "=" + raw + ")",
-			"same => n,Set(" + dialledVar + "=${TOLOWER(" + num + ")})",
+		// A string that starts with a separator sets the variable the
+		// reading reads and goes on at its next step, so it never goes
+		// into a Goto, which would cut it at 79 bytes (#1957)
+		var want []string
+		for _, p := range []string{"_[ ]!", "_[\u00a0\u2010\u3000]!"} {
+			want = append(want, "exten => "+p+",1,Set("+failsafeVar+"=${REPLACE(EXTEN,\\,:X,x)})",
+				"same => n,Goto("+FailsafeDeviceContext+",(,read)")
 		}
+		want = append(want,
+			"exten => "+deviceNumber+",1,Set("+failsafeVar+"=${REPLACE(EXTEN,\\,:X,x)})",
+			"same => n(read),Set("+dialledVar+"="+raw+")",
+			"same => n,Set("+dialledVar+"=${TOLOWER("+num+")})",
+		)
 		// The dashes and spaces text carries go, each as a whole character
 		for _, t := range numbering.TypographicSeparators {
 			want = append(want, "same => n,Set("+dialledVar+"=${STRREPLACE("+dialledVar+","+t+",)})")
@@ -545,12 +553,13 @@ same => n(lines),NoOp(the outside lines)`,
 		}
 	}
 	// The plan with the most forms and the cap of different lines: the
-	// file stays small.
+	// file stays small. The inbound failsafe's block check adds about
+	// 2 KB of its own, the same with any lines (#1976).
 	var many []numbering.OutsideLine
 	for i := 0; i < MaxOutsideLines; i++ {
 		many = append(many, numbering.OutsideLine{Prefix: fmt.Sprint(10 + i), Digits: i % 3, Prepend: "0"})
 	}
-	if conf := render("FR", many); len(conf) > 64<<10 {
+	if conf := render("FR", many); len(conf) > 67<<10 {
 		t.Errorf("extensions.conf with %d lines in France: %d bytes", MaxOutsideLines, len(conf))
 	}
 }

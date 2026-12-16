@@ -196,14 +196,28 @@ const notMine = "printer: the folder is not in this account's own folders, or a 
 // with it (P140): a program with the administrators' rights only in its own
 // account's folders, with no link on the way.
 func mayChange(dir string) bool {
-	paths := []string{dir}
+	var roaming, local string
 	if runtime.GOOS == "windows" {
-		roaming, local := faxprinter.AccountAppData(faxprinter.WindowsSID())
+		roaming, local = faxprinter.AccountAppData(faxprinter.WindowsSID())
+	}
+	return allMayChange(changePaths(dir, runtime.GOOS == "windows", roaming, local), faxprinter.MayChange)
+}
+
+// changePaths are the folders a printer folder's commands write and delete
+// in: the folder and, on Windows, the spool and taken folders of its spool
+// file, which may be in the local AppData (P140).
+func changePaths(dir string, windows bool, roaming, local string) []string {
+	paths := []string{dir}
+	if windows {
 		spool := faxprinter.LocalSpoolFile(dir, roaming, local)
 		paths = append(paths, filepath.Dir(spool), faxprinter.SpoolTaken(spool))
 	}
+	return paths
+}
+
+func allMayChange(paths []string, may func(string) bool) bool {
 	for _, p := range paths {
-		if !faxprinter.MayChange(p) {
+		if !may(p) {
 			return false
 		}
 	}
@@ -339,6 +353,11 @@ func runCmd(args []string) int {
 		}
 		// No program of the account runs: an agent.json left behind (a crash, a sign-out) goes
 		_ = os.Remove(agentFile(*dir))
+		// The copy an update put aside while the earlier program still ran goes once that program has ended:
+		// this one holds the folder's lock, so none of an earlier build runs from there any more
+		if self, err := os.Executable(); err == nil && strings.EqualFold(filepath.Dir(self), filepath.Join(*dir, "agent")) {
+			_ = os.Remove(self + ".old")
+		}
 		logToFolder(*dir)
 		// The app went without its uninstaller (moved to the bin, deleted) and stayed away: the printer
 		// goes with it. Missing at one start (an update, a renamed AppImage, a disk not mounted yet) is
@@ -611,14 +630,29 @@ func removeCmd(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	// The printer at sign-in goes with the printer
+	// The printer at sign-in goes with the printer. The uninstaller (--discard) goes on whatever it finds: a
+	// program at sign-in that does not answer (an agent.json from another start) is ended by its path, and the
+	// printer and its start at sign-in go all the same; the exit code says what could not be done
+	incomplete := false
 	if err := stopAgent(*dir, *discard); err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		return 1
+		if !*discard {
+			return 1
+		}
+		if n, err := endAgentPrograms(*dir); err != nil || n == 0 {
+			fmt.Fprintln(os.Stderr, "the printer at sign-in could not be ended:", err)
+			incomplete = true
+		} else {
+			fmt.Fprintf(os.Stderr, "ended %d program(s) at sign-in that did not answer\n", n)
+			_ = os.Remove(agentFile(*dir))
+		}
 	}
 	if err := autostart(*dir).Disable(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		return 1
+		if !*discard {
+			return 1
+		}
+		incomplete = true
 	}
 	c := control(*dir, &st, registration(st, ""), true, func(string) {}, faxprinter.NewSecret)
 	out := c.Apply(false, *admin)
@@ -647,6 +681,20 @@ func removeCmd(args []string) int {
 				return 1
 			}
 		}
+	}
+	// The uninstaller takes the copy of the program at sign-in and its files too (#1985)
+	if *discard && !incomplete {
+		for _, name := range []string{"agent", "agent.host", "agent.lock", "agent.log", "agent.log.1"} {
+			if err := os.RemoveAll(filepath.Join(*dir, name)); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				incomplete = true
+			}
+		}
+	}
+	if incomplete {
+		fmt.Fprintln(os.Stderr, "printer: the removal is not complete, see above")
+		report(out, faxprinter.StateOff)
+		return 4
 	}
 	return report(out, faxprinter.StateOff)
 }

@@ -215,6 +215,9 @@ func (s *Store) DeleteDevice(ctx context.Context, tx *store.Tx, proof signinproo
 	if n, _ := ended.RowsAffected(); n > 0 {
 		return nil
 	}
+	if err := s.leaving(ctx, tx, `SELECT id FROM devices WHERE id = ?`, id); err != nil {
+		return err
+	}
 	res, err := tx.Exec(ctx, `DELETE FROM devices WHERE id = ?`, id)
 	if err != nil {
 		return err

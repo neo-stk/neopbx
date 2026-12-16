@@ -166,8 +166,13 @@ func (a *menuApp) chooseLanguages(c *engine.Call) []string {
 	call := c.StringValue(engine.ValueLanguage)
 	if call == "" {
 		if caller := c.CallerNumber(); caller != "" {
+			// A rule's caller pattern reads in any form, as a block's does
+			var plan *numbering.Plan
+			if routing, err := c.Routing(); err == nil && routing != nil {
+				plan = routing.Plan
+			}
 			for _, rule := range a.m.LanguageRules {
-				if numbering.Match(rule.CallerPattern, caller) {
+				if plan.MatchAnyForm(rule.CallerPattern, caller) {
 					call = rule.Language
 					c.SetValue(engine.ValueLanguage, call)
 					break

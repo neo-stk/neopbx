@@ -72,6 +72,10 @@ type EmergencyHop struct {
 	// the emergency service may then see that line's number (decision
 	// P71). Lines the person may not see carry it too.
 	LastResort bool `json:"last_resort"`
+	// HidesCallerID marks a line that cannot send the emergency caller ID
+	// (a line chosen before the check of #921): its calls show the line's
+	// own number, whatever CallerID says (P42a (3)). Left out when false.
+	HidesCallerID bool `json:"hides_caller_id,omitempty"`
 }
 
 // EmergencyRoute is what an emergency call of one kind of caller does:
@@ -152,7 +156,8 @@ func Plan(in PlanInput) EmergencyPlanAnswer {
 		er := EmergencyRoute{DepartmentID: department, Lines: []EmergencyHop{}, CallerID: r.EmergencyCallerID(u, dev)}
 		for _, c := range r.EmergencyTrunks(u, dev, "") {
 			if in.SeesLine(c.TrunkID) {
-				er.Lines = append(er.Lines, EmergencyHop{TrunkID: c.TrunkID, CallerID: c.CallerIDE164, LastResort: c.LastResort})
+				er.Lines = append(er.Lines, EmergencyHop{TrunkID: c.TrunkID, CallerID: c.CallerIDE164, LastResort: c.LastResort,
+					HidesCallerID: r.Trunks[c.TrunkID].HidesCallerID})
 				continue
 			}
 			er.HiddenLines++

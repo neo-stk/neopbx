@@ -175,7 +175,10 @@ type started struct {
 	Tracks                              []string
 	Stereo                              bool
 	Extensions                          []string
-	RetentionDays                       int
+	// ConsentNumbers are the numbers of the callers whose yes in a call
+	// flow covers a recording the flow started (#1770).
+	ConsentNumbers []string
+	RetentionDays  int
 	// saved: the row was written when the span started (saveStart).
 	saved bool
 }

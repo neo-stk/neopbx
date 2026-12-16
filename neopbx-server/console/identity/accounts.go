@@ -182,6 +182,9 @@ func apply(ctx context.Context, tx *store.Tx, proof signinproof.Proof, a authn.A
 		changed = true
 	}
 	if a.SystemRole != auth.RoleOwner && a.SystemRole != d.SystemRole {
+		if err := lifecycle.LockHeldRoles(ctx, tx, a.ID); err != nil {
+			return false, err
+		}
 		if _, err := tx.Exec(ctx, `UPDATE accounts SET system_role = ? WHERE id = ?`, d.SystemRole, a.ID); err != nil {
 			return false, err
 		}
@@ -356,6 +359,9 @@ func dnHolders(ctx context.Context, q store.Querier, dn string) ([]int64, error)
 // Outcome says what Account did, for the audit entry of the sign-in.
 type Outcome struct {
 	Created, Linked, RolesChanged bool
+	// Promoted says the group mapping gave the account its first system
+	// role, which ended its app sign-ins (lifecycle.FirstSystemRole)
+	Promoted bool
 }
 
 // Account finds, links or makes the account of a person, under the
@@ -530,9 +536,12 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 					return authn.Account{}, out, err
 				}
 			}
-			if had == "" && desired.SystemRole != "" && rules.Promoted != nil {
-				if err := rules.Promoted(ctx, tx, a, p.Source, rules.ProviderName); err != nil {
-					return authn.Account{}, out, err
+			if had == "" && desired.SystemRole != "" {
+				out.Promoted = true
+				if rules.Promoted != nil {
+					if err := rules.Promoted(ctx, tx, a, p.Source, rules.ProviderName); err != nil {
+						return authn.Account{}, out, err
+					}
 				}
 			}
 		}
@@ -581,8 +590,16 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 	if _, err := apply(ctx, tx, proof, a, desired); err != nil {
 		return authn.Account{}, out, err
 	}
-	if desired.SystemRole != "" && rules.Promoted != nil {
-		if err := rules.Promoted(ctx, tx, a, p.Source, rules.ProviderName); err != nil {
+	if desired.SystemRole != "" {
+		if rules.Promoted != nil {
+			if err := rules.Promoted(ctx, tx, a, p.Source, rules.ProviderName); err != nil {
+				return authn.Account{}, out, err
+			}
+		}
+		// The sync gave the role, not the account it made (P151f)
+		if err := auditlog.Write(ctx, tx, syncActor(p, rules, actor), auditlog.Entry{Action: "account.roles_synced", TargetType: "account",
+			TargetID: itoa(a.ID), Details: map[string]any{"identity_source": p.Source, "system_role": desired.SystemRole,
+				"departments": departmentRoles(desired)}}); err != nil {
 			return authn.Account{}, out, err
 		}
 	}

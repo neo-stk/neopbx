@@ -141,20 +141,20 @@ type Notice struct {
 
 // About is an account a notice speaks of: its name, address and sign-in
 // source (Source an identity source, Provider the provider's name), and
-// what other parties did to how one signs in as it; More says the list was
-// cut.
+// what other parties did to how one signs in as it.
 type About struct {
 	Username, Email  string
 	Source, Provider string
 	Changes          []Change
-	More             bool
 }
 
 // Change is one change of how one signs in as an account that someone
 // other than its holder made: What is one of lifecycle's Change kinds.
 type Change struct {
+	// At is the last time, Count how often
 	At            time.Time
 	By, Via, What string
+	Count         int
 }
 
 // Sender writes and queues the mails.
@@ -434,12 +434,11 @@ func (s *Sender) aboutFacts(n Notice, t func(string, i18n.Vars) string) []brandm
 		out = append(out, brandmail.Fact{Label: t("server.mail.fact_signs_in_with", nil), Value: t("server.mail.fact_directory", nil)})
 	}
 	for _, c := range n.About.Changes {
-		out = append(out, brandmail.Fact{Label: s.when(n.Account, c.At),
-			Value: t("users.sign_in_change_"+c.What, i18n.Vars{"who": changeBy(c, t)})})
-	}
-	if n.About.More {
-		out = append(out, brandmail.Fact{Label: t("server.mail.fact_more", nil),
-			Value: t("users.first_role_more", i18n.Vars{"count": len(n.About.Changes)})})
+		value := t("users.sign_in_change_"+c.What, i18n.Vars{"who": changeBy(c, t)})
+		if c.Count > 1 {
+			value += " " + t("users.sign_in_change_count", i18n.Vars{"count": c.Count})
+		}
+		out = append(out, brandmail.Fact{Label: s.when(n.Account, c.At), Value: value})
 	}
 	return out
 }

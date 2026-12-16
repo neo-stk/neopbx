@@ -45,6 +45,17 @@ VIAddVersionKey "LegalCopyright" "NeoPBX contributors, AGPL-3.0-or-later"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 
+; One kind of install a computer: the MSI for everyone or this installer for one person. With the MSI
+; there, this one stops and says what to remove (Program Files has the MSI's package-kind file).
+Function .onInit
+  IfFileExists "$PROGRAMFILES64\NeoPBX\package-kind" 0 done
+    IfSilent +2
+      MessageBox MB_OK|MB_ICONSTOP "NeoPBX is already installed for everyone on this computer. Remove it in Settings > Apps > Installed apps first (an administrator can), then run this installer again."
+    SetErrorLevel 3
+    Quit
+  done:
+FunctionEnd
+
 Section "NeoPBX"
   SetOutPath "$INSTDIR"
   ; A new version replaces the old files: nothing of an older one stays.
@@ -77,8 +88,12 @@ Section "Uninstall"
   !insertmacro DropScheme "tel"
   !insertmacro DropScheme "callto"
   !insertmacro DropScheme "sip"
-  ; The fax printer, its start at sign-in and the printouts it holds go with the app
-  ExecWait '"$INSTDIR\neopbx-fax-printer.exe" remove --discard --dir "$APPDATA\NeoPBX\fax-printer"'
+  ; The fax printer, its start at sign-in, the program's copy and the printouts it holds go with the app; a
+  ; removal that could not finish makes the uninstaller's exit code 4 (the program says why on its error output)
+  ExecWait '"$INSTDIR\neopbx-fax-printer.exe" remove --discard --dir "$APPDATA\NeoPBX\fax-printer"' $0
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "NeoPBX Fax"
+  StrCmp $0 0 +2
+    SetErrorLevel 4
   RMDir /r "$INSTDIR"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
 SectionEnd

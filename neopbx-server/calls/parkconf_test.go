@@ -274,10 +274,7 @@ func TestAConferenceRoomAsksForItsPIN(t *testing.T) {
 func TestASharedDeskPhoneRingsForWhoLoggedIn(t *testing.T) {
 	t.Parallel()
 	ctx0 := context.Background()
-	db := storetest.SQLite(t)
-	if _, err := db.Migrate(ctx0); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t)
 	const secret = "test-only-server-secret-of-some-length"
 	cs, err := calling.New(db, secret)
 	must(t, err)

@@ -413,6 +413,28 @@ func TestMenusThatSendCallersRoundEndTheCall(t *testing.T) {
 	h.clean()
 }
 
+// A language rule's caller pattern written in international or national
+// form picks the same callers as its E.164 form (#1944).
+func TestALanguageRuleReadsThePatternInAnyForm(t *testing.T) {
+	for _, pattern := range []string{"0043*", "+43*"} {
+		t.Run(pattern, func(t *testing.T) {
+			m := mainMenu()
+			m.Greetings = []Greeting{{Prompt: "ivr.welcome"}, {Language: "de", Prompt: "ivr.welcome"}}
+			m.LanguageRules = []LanguageRule{{CallerPattern: pattern, Language: "de"}}
+			h := newHarness(t, m)
+			h.trunk.CallIn("+493023125100", asterisk.Party{Number: "+4312345678"}, nil)
+			h.settle()
+			// 2800 is the German greeting's tone
+			if got := h.plays(); len(got) != 1 || !strings.HasPrefix(got[0], "2800") {
+				t.Fatalf("an Austrian caller hears %v with the rule %s", got, pattern)
+			}
+			h.trunk.HangUp()
+			h.settle()
+			h.clean()
+		})
+	}
+}
+
 func TestTheLanguageComesFromTheCallersNumberOrAKey(t *testing.T) {
 	m := mainMenu()
 	m.Greetings = []Greeting{{Prompt: "ivr.welcome"}, {Language: "de", Prompt: "ivr.welcome"}}

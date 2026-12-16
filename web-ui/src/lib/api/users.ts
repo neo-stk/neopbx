@@ -236,12 +236,13 @@ const SignInChanges = v.object({
 	email_confirmed_by_holder: v.boolean(),
 	source: v.picklist(['local', 'ldap', 'oidc']),
 	provider: v.string(),
-	more: v.boolean(),
+	/** One row per kind and party, the last time first, with how often */
 	changes: v.array(
 		v.object({
 			at: Time,
 			by: v.string(),
 			via: v.string(),
+			count: v.number(),
 			what: v.picklist([
 				'password_link',
 				'password_set',
@@ -252,7 +253,8 @@ const SignInChanges = v.object({
 				'app_invitation_used',
 				'app_setup_finished',
 				'identity_linked',
-				'second_factor_removed'
+				'second_factor_removed',
+				'account_created'
 			])
 		})
 	)

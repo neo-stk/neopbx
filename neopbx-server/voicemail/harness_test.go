@@ -36,13 +36,18 @@ var start = time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
 func testLibrary(t *testing.T) *prompts.Library {
 	t.Helper()
 	cat := prompts.MustLoad()
-	m := &pack.Manifest{Format: pack.Format, Kind: pack.KindPrompts, Name: "en-test", Version: "000000000001", Language: "en", Formats: audio.Formats}
-	for _, s := range cat.Sounds("en") {
-		m.Sounds = append(m.Sounds, pack.Sound{ID: s.ID, Key: s.Key, DurationMS: 500})
+	var packs []*pack.Installed
+	// A German pack too, for a caller who chose German (#1020)
+	for _, lang := range []string{"en", "de"} {
+		m := &pack.Manifest{Format: pack.Format, Kind: pack.KindPrompts, Name: lang + "-test", Version: "000000000001", Language: lang, Formats: audio.Formats}
+		for _, s := range cat.Sounds(lang) {
+			m.Sounds = append(m.Sounds, pack.Sound{ID: s.ID, Key: s.Key, DurationMS: 500})
+		}
+		sort.Slice(m.Sounds, func(i, j int) bool { return m.Sounds[i].ID < m.Sounds[j].ID })
+		packs = append(packs, &pack.Installed{Manifest: m, Dir: "/packs/" + lang})
 	}
-	sort.Slice(m.Sounds, func(i, j int) bool { return m.Sounds[i].ID < m.Sounds[j].ID })
 	lib := prompts.NewLibrary(cat)
-	lib.SetPacks([]*pack.Installed{{Manifest: m, Dir: "/packs/en"}})
+	lib.SetPacks(packs)
 	return lib
 }
 

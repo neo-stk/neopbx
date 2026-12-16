@@ -113,3 +113,52 @@ func TestARoleTakenWhileWhatItGrantsChangesIsSeen(t *testing.T) {
 		}
 	})
 }
+
+// A first system role is given under the locks of the roles the account
+// holds: a change of what one of them grants, made while the promotion is
+// still open, sees the system role and wants proof (decision P151f).
+func TestARoleWhoseHolderIsPromotedMeanwhileWantsProof(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		var carl, dept int64
+		if err := db.InTx(ctx, func(tx *store.Tx) error {
+			var err error
+			if carl, err = authn.CreateAccount(ctx, tx, signinproof.Proof{}, authn.NewAccount{Username: "carl"}, time.Now()); err != nil {
+				return err
+			}
+			if dept, err = access.DefaultDepartment(ctx, tx); err != nil {
+				return err
+			}
+			return access.SetMembership(ctx, tx, signinproof.ForTest(), carl, dept, "manager")
+		}); err != nil {
+			t.Fatal(err)
+		}
+		given, release := make(chan struct{}), make(chan struct{})
+		promote := make(chan error, 1)
+		go func() {
+			promote <- db.InTx(ctx, func(tx *store.Tx) error {
+				if err := lifecycle.SetSystemRole(ctx, tx, signinproof.ForTest(), carl, "system_admin", time.Now()); err != nil {
+					return err
+				}
+				close(given)
+				<-release
+				return nil
+			})
+		}()
+		<-given
+		write := make(chan error, 1)
+		go func() {
+			write <- db.InTx(ctx, func(tx *store.Tx) error {
+				return access.SetPanelRows(ctx, tx, signinproof.Proof{}, access.RoleSubject("manager"), map[string]string{"settings": "write"})
+			})
+		}()
+		time.Sleep(300 * time.Millisecond)
+		close(release)
+		if err := <-promote; err != nil {
+			t.Fatal(err)
+		}
+		if err := <-write; !errors.Is(err, signinproof.ErrNoProof) {
+			t.Errorf("the manager role's panel access written without proof while its holder got a system role: %v", err)
+		}
+	})
+}

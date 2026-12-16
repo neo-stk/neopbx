@@ -33,6 +33,8 @@ export const Recording = v.object({
 	reason: v.picklist(['rule', 'on_demand', 'call_flow']),
 	rule_id: v.string(),
 	started_by_extension_id: v.string(),
+	/** Whose yes in a call flow the recording rests on (reason call_flow) */
+	consent_numbers: v.optional(v.array(v.string())),
 	started_at: v.string(),
 	ended_at: v.nullable(v.string()),
 	duration_ms: v.number(),

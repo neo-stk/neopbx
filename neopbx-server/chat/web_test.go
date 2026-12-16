@@ -109,7 +109,7 @@ func titles(list []Conversation) []string {
 }
 
 func TestAWebVisitorWaitsForTheWidgetsDestinationAndAnswersGoBackToTheWidget(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWebWorld(t, db)
 		bv, cv, dv, mv, ev, sv := w.viewer(w.ben), w.viewer(w.carl), w.viewer(w.dan), w.viewer(w.mia), w.viewer(w.eve), w.viewer(w.sam)
 		id := w.visitor(WebMessage{SessionID: 7, DepartmentID: w.main, Destination: w.rg(w.ringGroup), Title: "Website", VisitorName: "Pia", Text: "Hello"})
@@ -203,7 +203,7 @@ func must2d(t *testing.T, err error) {
 // A widget of the main department whose chats go to Support's ring group:
 // the conversation belongs to Support, which answers it.
 func TestAWebConversationBelongsToTheDepartmentThatAnswersIt(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWebWorld(t, db)
 		id := w.visitor(WebMessage{SessionID: 3, DepartmentID: w.main, Destination: w.rg(w.supportRG), Title: "Website", VisitorName: "Max", Text: "Hi"})
 		if c := must(w.s.Get(w.ctx, w.viewer(w.eve), id)); c.DepartmentID == nil || *c.DepartmentID != idText(w.support) {
@@ -235,7 +235,7 @@ func TestAWebConversationBelongsToTheDepartmentThatAnswersIt(t *testing.T) {
 }
 
 func TestTheVisitorsEndClosesTheirConversationOnly(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWebWorld(t, db)
 		mv := w.viewer(w.mia)
 		id := w.visitor(WebMessage{SessionID: 5, DepartmentID: w.main, Destination: w.rg(w.ringGroup), Title: "Website", Text: "Bye"})
@@ -260,7 +260,7 @@ func TestTheVisitorsEndClosesTheirConversationOnly(t *testing.T) {
 }
 
 func TestAWidgetIsStaffedOnlyWhenAnAgentWouldBeOffered(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWebWorld(t, db)
 		// Nobody is there: no tab open, no session used lately (#1030).
 		if w.s.WebStaffed(w.ctx, w.main, *w.rg(w.ringGroup)) {
@@ -345,7 +345,7 @@ func TestAWidgetIsStaffedOnlyWhenAnAgentWouldBeOffered(t *testing.T) {
 // WebPushWindow unless the agent opened the list since; more messages of
 // a chat nobody answered push nobody; an answered chat pushes as usual.
 func TestWebChatPushesAreCoalesced(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWebWorld(t, db)
 		// The widget does not matter: a company's many widgets are one
 		// push too.
