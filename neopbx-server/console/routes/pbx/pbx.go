@@ -90,10 +90,26 @@ type linkAnswer struct {
 }
 
 type asteriskAnswer struct {
-	Version       string     `json:"version"`
-	StartedAt     httpx.Time `json:"started_at"`
-	ReloadedAt    httpx.Time `json:"reloaded_at"`
-	UptimeSeconds int64      `json:"uptime_seconds"`
+	Version       string       `json:"version"`
+	StartedAt     httpx.Time   `json:"started_at"`
+	ReloadedAt    httpx.Time   `json:"reloaded_at"`
+	UptimeSeconds int64        `json:"uptime_seconds"`
+	Build         *buildAnswer `json:"build"`
+	// ExpectedLevel is the level of NeoPBX's Asterisk build this server
+	// expects.
+	ExpectedLevel int `json:"expected_level"`
+}
+
+// buildAnswer is the build the server read from Asterisk at the connect.
+type buildAnswer struct {
+	// Level is NeoPBX's level of the build, 0 for any other build.
+	Level int `json:"level"`
+	// Recipe is the recipe's tag of NeoPBX's build; null for another.
+	Recipe *string `json:"recipe"`
+	// User is the build user Asterisk names; null when it names none.
+	User *string `json:"user"`
+	// Expected is whether it is the build this server expects.
+	Expected bool `json:"expected"`
 }
 
 type configAnswer struct {
@@ -170,9 +186,19 @@ func (h *handlers) status(w http.ResponseWriter, r *http.Request) {
 	}
 	if a := st.Asterisk; a != nil {
 		out.Asterisk = &asteriskAnswer{
-			Version:    a.Version,
-			StartedAt:  httpx.TimeOf(a.StartedAt),
-			ReloadedAt: httpx.TimeOf(a.ReloadedAt),
+			Version:       a.Version,
+			StartedAt:     httpx.TimeOf(a.StartedAt),
+			ReloadedAt:    httpx.TimeOf(a.ReloadedAt),
+			ExpectedLevel: link.ExpectedAsteriskLevel,
+		}
+		if b := a.Build; b != nil {
+			out.Asterisk.Build = &buildAnswer{Level: b.Level, Expected: !b.Outdated()}
+			if b.Ref != "" {
+				out.Asterisk.Build.Recipe = &b.Ref
+			}
+			if b.User != "" {
+				out.Asterisk.Build.User = &b.User
+			}
 		}
 		if !a.StartedAt.IsZero() {
 			out.Asterisk.UptimeSeconds = max(int64(time.Since(a.StartedAt)/time.Second), 0)

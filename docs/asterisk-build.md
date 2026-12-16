@@ -80,9 +80,9 @@ The build user that Asterisk reports (`core show version`, `GET /asterisk/info`)
 `neopbx level <level> <recipe ref>`, for example `neopbx level 1 24.0.0-b8bd3c992d89`. The level is
 `NEOPBX_LEVEL` in `versions.env`: it goes up with a patch whose behaviour the server relies on and
 never goes down. The server reads it at every connect, turns on what needs a level only when the
-running Asterisk has it, and says on Admin Home when the Asterisk it talks to is older than it
-expects (P159). A stock Asterisk, or one of ours from before the level, reports another user and
-counts as level 0.
+running Asterisk has it, and says on Admin Home when the Asterisk it talks to is not the build it
+expects (P159, [lines.md](lines.md)). A stock Asterisk, or one of ours from before the level,
+reports another user and counts as level 0, as does a version that names no build.
 
 | Level | What the server relies on |
 |---|---|
