@@ -83,7 +83,7 @@
 					saved = await updateDepartment(department.id, changes);
 				} catch (error) {
 					if (error instanceof ApiError && error.code === 'company_settings_admin_only') {
-						const field = ['published', 'hide_number', 'number_range_start', 'number_range_end'].find(
+						const field = ['published', 'number_range_start', 'number_range_end'].find(
 							(key) => key in changes
 						);
 						throw new FormError(error.message, field);
@@ -139,8 +139,7 @@
 		/>
 		<Checkbox
 			label={t('departments.hide_number')}
-			hint={locked ? t('api_errors.company_settings_admin_only') : t('departments.hide_number_hint')}
-			disabled={locked}
+			hint={t('departments.hide_number_hint')}
 			error={form.errors.hide_number}
 			bind:checked={form.values.hide_number}
 		/>

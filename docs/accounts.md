@@ -68,8 +68,8 @@ Decision P14: a server is one company by default. Switching multi-company mode o
 
 - an account belongs to at most one department; the switch is refused while one belongs to more;
 - the number ranges of departments may not overlap;
-- only a system role with `department.edit` can change a company's number range, published flag
-  or `hide_number`.
+- only a system role with `department.edit` can change a company's number range or published flag;
+  `hide_number` is the company's own preference, which its administrator changes.
   The department editor shows both read-only for everyone else. GET and PATCH on
   `/api/departments/{id}` return `can_edit_company_settings` for this decision;
 - a published department stays visible inside its own company only (`Grants.Directory`).

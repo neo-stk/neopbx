@@ -65,10 +65,17 @@ describe('DepartmentSheet', () => {
 		expect(end).toHaveValue('399');
 		expect(start).toBeDisabled();
 		expect(end).toBeDisabled();
+		// Hiding the number is the company's own preference (P161 (3))
+		const hide = screen.getByRole('checkbox', { name: /Hide the number on outside calls/ });
+		expect(hide).toBeEnabled();
+		await fireEvent.click(hide);
 		await fireEvent.input(screen.getByRole('textbox', { name: /^Name/ }), { target: { value: 'Service' } });
 		await fireEvent.click(save);
 		await waitFor(() => expect(onsaved).toHaveBeenCalledOnce());
-		expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ name: 'Service' });
+		expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({
+			name: 'Service',
+			hide_number: true
+		});
 	});
 
 	test('a server administrator can change the range and publication', async () => {

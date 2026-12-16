@@ -227,8 +227,10 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		changed := d.Published != current.Published || d.NumberRangeStart != current.NumberRangeStart || d.NumberRangeEnd != current.NumberRangeEnd ||
-			d.HideNumber != current.HideNumber
+		// The number range and publication reach other companies; hiding
+		// the number on outside calls is the department's own preference,
+		// which its administrator may change in any mode (P161 (3)).
+		changed := d.Published != current.Published || d.NumberRangeStart != current.NumberRangeStart || d.NumberRangeEnd != current.NumberRangeEnd
 		if changed && !allowed {
 			return forbidden
 		}

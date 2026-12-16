@@ -62,6 +62,12 @@ func TestCompanySettingsNeedServerWideDepartmentEdit(t *testing.T) {
 					t.Errorf("%s: got %v, want %v", field, current[field], want)
 				}
 			}
+			// Hiding the number on outside calls is the company's own
+			// preference: its administrator changes it (P161 (3)).
+			if got := admin.do("PATCH", path, map[string]any{"hide_number": true}).want(t, 200, "group admin hides the number").data()["hide_number"]; got != true {
+				t.Errorf("hide_number after the group admin's change: %v", got)
+			}
+			admin.do("PATCH", path, map[string]any{"hide_number": false}).want(t, 200, "group admin shows the number")
 		}
 	})
 }
