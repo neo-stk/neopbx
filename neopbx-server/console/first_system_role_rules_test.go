@@ -334,3 +334,54 @@ func TestAGroupMappingsFirstSystemRoleEndsSignInsAndTellsTheOwners(t *testing.T)
 		}
 	})
 }
+
+// Your account says when a password reset waits for the address to be
+// confirmed by its holder: an account with a system role that signs in
+// with a password, at an address someone else confirmed or nobody did
+// (decision P151e). Nobody else is asked.
+func TestYourAccountSaysWhenAPasswordResetWaitsForTheAddress(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		department := defaultDepartment(t, owner)
+		s.addUser(owner, "bea", department, "user")
+		set := func(query string) {
+			t.Helper()
+			if _, err := db.Exec(t.Context(), `UPDATE accounts SET `+query+` WHERE username = 'bea'`); err != nil {
+				t.Fatal(err)
+			}
+		}
+		asks := func(what string) bool {
+			t.Helper()
+			bea := s.login("bea", "bea-password", "192.0.2.160")
+			return bea.do("GET", "/api/me", nil).want(t, 200, what).data()["email_confirm_for_reset"] == true
+		}
+		set(`email = 'bea@fernhill-it.example', email_confirmed = 1, email_confirmed_by_holder = 0`)
+		if asks("an account without a system role") {
+			t.Error("an account without a system role is asked to confirm for a reset")
+		}
+		set(`system_role = 'system_admin'`)
+		if !asks("a system admin whose address someone else confirmed") {
+			t.Error("a system admin whose address someone else confirmed is not asked")
+		}
+		set(`email_confirmed = 0`)
+		if !asks("a system admin whose address nobody confirmed") {
+			t.Error("a system admin whose address nobody confirmed is not asked")
+		}
+		set(`email_confirmed = 1, email_confirmed_by_holder = 1`)
+		if asks("a system admin who confirmed the address") {
+			t.Error("a system admin who confirmed the address is still asked")
+		}
+		set(`email_confirmed_by_holder = 0, email = ''`)
+		if asks("a system admin without an address") {
+			t.Error("a system admin without an address is asked to confirm one")
+		}
+		// One who signs in through single sign-on gets no reset mail at all
+		set(`email = 'bea@fernhill-it.example'`)
+		bea := s.login("bea", "bea-password", "192.0.2.161")
+		set(`identity_source = 'oidc'`)
+		if bea.do("GET", "/api/me", nil).want(t, 200, "single sign-on").data()["email_confirm_for_reset"] == true {
+			t.Error("a system admin who signs in through single sign-on is asked to confirm for a reset")
+		}
+	})
+}

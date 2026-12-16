@@ -32,7 +32,9 @@ export const Me = v.object({
 	/** Names the profile picture; null without one */
 	avatar_version: v.nullable(v.string()),
 	/** Where the picture came from; '' without one */
-	avatar_source: v.picklist(['', 'upload', 'admin', 'provider', 'directory'])
+	avatar_source: v.picklist(['', 'upload', 'admin', 'provider', 'directory']),
+	/** A password reset does not reach the address until its holder confirms it (a system role, P151e) */
+	email_confirm_for_reset: v.boolean()
 });
 export type Me = v.InferOutput<typeof Me>;
 

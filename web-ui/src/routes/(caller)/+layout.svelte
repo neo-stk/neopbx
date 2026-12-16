@@ -18,6 +18,7 @@
   the tab is hidden, shown as a notification when the person allowed them.
 -->
 <script lang="ts">
+	import { promptAddressOnce } from '#lib/account/address-prompt.ts';
 	import type { Snippet } from 'svelte';
 	import { onMount, untrack } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -131,6 +132,7 @@
 			await startSession();
 			const boot = session.raw;
 			if (boot) initTheme(boot.branding.theme_mode, boot.palettes, boot.user.theme);
+			void promptAddressOnce();
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 401) {
 				goLogin(err.code);

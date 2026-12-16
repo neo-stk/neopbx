@@ -50,6 +50,7 @@
     "clock_24": "24 timer",
     "clock_auto": "Som formaterne angiver",
     "description": "Dit navn, sprog, adgangskode, anden faktor og sessioner.",
+    "email_confirm_for_reset": "Bekræft din adresse, så en nulstilling af adgangskoden kan nå dig.",
     "email_confirm_send": "Send et bekræftelseslink",
     "email_confirm_sent": "Der gik et link til {email}. Åbn det for at bekræfte adressen.",
     "email_pending": "{email} bliver din adresse, når du åbner linket, der blev sendt til den.",

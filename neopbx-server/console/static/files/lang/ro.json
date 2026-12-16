@@ -50,6 +50,7 @@
     "clock_24": "24 de ore",
     "clock_auto": "După formate",
     "description": "Numele tău, limba, parola, al doilea factor și sesiunile.",
+    "email_confirm_for_reset": "Confirmă-ți adresa, ca resetarea parolei să ajungă la tine.",
     "email_confirm_send": "Trimite un link de confirmare",
     "email_confirm_sent": "Un link a plecat la {email}. Deschide-l ca să confirmi adresa.",
     "email_pending": "{email} devine adresa ta când deschizi linkul trimis la ea.",

@@ -50,6 +50,7 @@
     "clock_24": "24 Stunden",
     "clock_auto": "Wie im Format",
     "description": "Dein Name, deine Sprache, dein Passwort, dein zweiter Faktor und deine Sitzungen.",
+    "email_confirm_for_reset": "Bestätige deine Adresse, damit dich das Zurücksetzen des Passworts erreichen kann.",
     "email_confirm_send": "Bestätigungslink senden",
     "email_confirm_sent": "Ein Link ging an {email}. Öffne ihn, um die Adresse zu bestätigen.",
     "email_pending": "{email} wird deine Adresse, wenn du den Link öffnest, der an sie ging.",

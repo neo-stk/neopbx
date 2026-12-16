@@ -50,6 +50,7 @@
     "clock_24": "24 hodin",
     "clock_auto": "Podle formátů",
     "description": "Tvoje jméno, jazyk, heslo, druhý faktor a relace.",
+    "email_confirm_for_reset": "Potvrďte svou adresu, aby vás mohl zastihnout odkaz pro obnovení hesla.",
     "email_confirm_send": "Poslat potvrzovací odkaz",
     "email_confirm_sent": "Odkaz šel na {email}. Otevřete ho a adresu tím potvrdíte.",
     "email_pending": "{email} se stane vaší adresou, až otevřete odkaz, který na ni přišel.",

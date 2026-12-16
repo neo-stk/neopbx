@@ -50,6 +50,7 @@
     "clock_24": "24-godzinny",
     "clock_auto": "Zgodnie z formatami",
     "description": "Twoje imię i nazwisko, język, hasło, drugi składnik i sesje.",
+    "email_confirm_for_reset": "Potwierdź swój adres, aby mógł do Ciebie dotrzeć link do resetu hasła.",
     "email_confirm_send": "Wyślij link potwierdzający",
     "email_confirm_sent": "Link został wysłany na {email}. Otwórz go, aby potwierdzić adres.",
     "email_pending": "{email} stanie się Twoim adresem, gdy otworzysz wysłany na niego link.",

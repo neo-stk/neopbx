@@ -50,6 +50,7 @@
     "clock_24": "24 tuntia",
     "clock_auto": "Muotojen mukaan",
     "description": "Nimesi, kielesi, salasanasi, toinen tunnistustekijäsi ja istuntosi.",
+    "email_confirm_for_reset": "Vahvista osoitteesi, jotta salasanan palautus tavoittaa sinut.",
     "email_confirm_send": "Lähetä vahvistuslinkki",
     "email_confirm_sent": "Linkki lähti osoitteeseen {email}. Avaa se vahvistaaksesi osoitteen.",
     "email_pending": "{email} tulee osoitteeksesi, kun avaat sinne lähetetyn linkin.",

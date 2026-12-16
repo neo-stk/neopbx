@@ -8,7 +8,10 @@
   opened. Until then a line under the field names the waiting address, with
   Send again and Cancel change. An address nobody confirmed (from before,
   or typed without a link) gets a warning row with Send a confirmation
-  link: only a confirmed address links the account to single sign-on.
+  link: only a confirmed address links the account to single sign-on. An
+  account with a system role whose address its holder has not confirmed
+  gets the row too, saying that a password reset waits for it.
+  address-prompt.ts says so once after each sign-in.
   The profile picture sits above the facts (PictureEdit): it is saved at
   once, outside the form.
 -->
@@ -159,10 +162,12 @@
 					>
 				</span>
 			</div>
-		{:else if me.email && !me.email_confirmed}
+		{:else if me.email && (!me.email_confirmed || me.email_confirm_for_reset)}
 			<AttentionRow
 				tone="warning"
-				title={t('account.email_unconfirmed')}
+				title={me.email_confirm_for_reset
+					? t('account.email_confirm_for_reset')
+					: t('account.email_unconfirmed')}
 				action={t('account.email_confirm_send')}
 				onclick={() => void send()}
 			/>

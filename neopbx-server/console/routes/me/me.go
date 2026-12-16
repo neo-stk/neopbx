@@ -84,6 +84,11 @@ type meView struct {
 	// directory), "" without one.
 	AvatarVersion *string `json:"avatar_version"`
 	AvatarSource  string  `json:"avatar_source"`
+	// EmailConfirmForReset says a password reset does not reach the
+	// address until its holder confirms it through the mailed link: an
+	// account with a system role that signs in with a password, whose
+	// address someone else confirmed or nobody did (decision P151e).
+	EmailConfirmForReset bool `json:"email_confirm_for_reset"`
 }
 
 func (h *handlers) view(w http.ResponseWriter, r *http.Request) {
@@ -99,7 +104,9 @@ func (h *handlers) view(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "view", err)
 		return
 	}
-	out := meView{User: u, Theme: a.Theme, RecoveryCodesLeft: auth.CountRecoveryCodes(a.RecoveryCodes)}
+	out := meView{User: u, Theme: a.Theme, RecoveryCodesLeft: auth.CountRecoveryCodes(a.RecoveryCodes),
+		EmailConfirmForReset: a.SystemRole != "" && a.Email != "" && !a.EmailByHolder &&
+			(a.IdentitySource == "" || a.IdentitySource == authn.SourceLocal)}
 	if p.Session != nil && a.SecondFactor == "" {
 		out.MustEnrol = p.Session.MustEnrol
 	}

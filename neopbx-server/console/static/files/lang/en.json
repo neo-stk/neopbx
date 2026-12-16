@@ -50,6 +50,7 @@
     "clock_24": "24 hours",
     "clock_auto": "As the formats say",
     "description": "Your name, language, password, second factor and sessions.",
+    "email_confirm_for_reset": "Confirm your address so a password reset can reach you.",
     "email_confirm_send": "Send a confirmation link",
     "email_confirm_sent": "A link went to {email}. Open it to confirm the address.",
     "email_pending": "{email} becomes your address when you open the link mailed to it.",

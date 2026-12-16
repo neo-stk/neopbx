@@ -43,6 +43,7 @@
 		"email_pending": "",
 		"email_pending_until": null,
 		"avatar_version": null,
-		"avatar_source": ""
+		"avatar_source": "",
+		"email_confirm_for_reset": false
 	}
 }

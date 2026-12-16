@@ -50,6 +50,7 @@
     "clock_24": "24 órás",
     "clock_auto": "A formátumok szerint",
     "description": "A neved, nyelved, jelszavad, második faktorod és munkameneteid.",
+    "email_confirm_for_reset": "Erősítsd meg a címed, hogy a jelszó-visszaállítás elérhessen.",
     "email_confirm_send": "Megerősítő link küldése",
     "email_confirm_sent": "Egy link ment a(z) {email} címre. Nyisd meg a cím megerősítéséhez.",
     "email_pending": "A(z) {email} akkor lesz a címed, amikor megnyitod a neki küldött linket.",

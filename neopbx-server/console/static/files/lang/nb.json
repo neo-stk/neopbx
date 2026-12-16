@@ -50,6 +50,7 @@
     "clock_24": "24 timer",
     "clock_auto": "Som formatene sier",
     "description": "Navnet ditt, språk, passord, annen faktor og økter.",
+    "email_confirm_for_reset": "Bekreft adressen din, så en tilbakestilling av passordet kan nå deg.",
     "email_confirm_send": "Send en bekreftelseslenke",
     "email_confirm_sent": "En lenke gikk til {email}. Åpne den for å bekrefte adressen.",
     "email_pending": "{email} blir adressen din når du åpner lenken som ble sendt til den.",

@@ -50,6 +50,7 @@
     "clock_24": "24 小时制",
     "clock_auto": "按格式",
     "description": "你的姓名、语言、密码、第二因素和会话。",
+    "email_confirm_for_reset": "请确认你的地址，重置密码的邮件才能发到你这里。",
     "email_confirm_send": "发送确认链接",
     "email_confirm_sent": "链接已发送到 {email}。打开它以确认该地址。",
     "email_pending": "打开发送到 {email} 的链接后，它就会成为你的地址。",

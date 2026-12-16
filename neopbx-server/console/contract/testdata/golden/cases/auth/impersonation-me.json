@@ -37,6 +37,7 @@
       "disabled_at": null,
       "display_name": "Ben Schulz",
       "email": "ben.schulz@fernhill.example",
+      "email_confirm_for_reset": false,
       "email_confirmed": true,
       "email_pending": "",
       "email_pending_until": null,

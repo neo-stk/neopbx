@@ -50,6 +50,7 @@
     "clock_24": "24 時間制",
     "clock_auto": "形式に従う",
     "description": "名前、言語、パスワード、2 要素目、セッション。",
+    "email_confirm_for_reset": "パスワードのリセットが届くように、アドレスを確認してください。",
     "email_confirm_send": "確認リンクを送る",
     "email_confirm_sent": "{email} にリンクを送りました。開いてアドレスを確認してください。",
     "email_pending": "{email} に送ったリンクを開くと、そのアドレスがあなたのアドレスになります。",

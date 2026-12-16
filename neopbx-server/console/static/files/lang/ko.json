@@ -50,6 +50,7 @@
     "clock_24": "24시간제",
     "clock_auto": "형식에 따름",
     "description": "이름, 언어, 비밀번호, 2단계 인증, 세션.",
+    "email_confirm_for_reset": "비밀번호 재설정이 전달될 수 있도록 주소를 확인하세요.",
     "email_confirm_send": "확인 링크 보내기",
     "email_confirm_sent": "{email}(으)로 링크를 보냈습니다. 링크를 열어 주소를 확인하세요.",
     "email_pending": "{email}(으)로 보낸 링크를 열면 그 주소가 내 주소가 됩니다.",

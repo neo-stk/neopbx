@@ -50,6 +50,7 @@
     "clock_24": "24 saat",
     "clock_auto": "Biçimlere göre",
     "description": "Adın, dilin, parolan, ikinci faktörün ve oturumların.",
+    "email_confirm_for_reset": "Parola sıfırlamanın sana ulaşabilmesi için adresini onayla.",
     "email_confirm_send": "Onay bağlantısı gönder",
     "email_confirm_sent": "{email} adresine bir bağlantı gitti. Adresi onaylamak için aç.",
     "email_pending": "{email}, ona gönderilen bağlantıyı açtığında adresin olur.",

@@ -50,6 +50,7 @@
     "clock_24": "24 heures",
     "clock_auto": "Selon les formats",
     "description": "Votre nom, votre langue, votre mot de passe, votre second facteur et vos sessions.",
+    "email_confirm_for_reset": "Confirmez votre adresse pour qu'une réinitialisation du mot de passe puisse vous parvenir.",
     "email_confirm_send": "Envoyer un lien de confirmation",
     "email_confirm_sent": "Un lien est parti à {email}. Ouvrez-le pour confirmer l'adresse.",
     "email_pending": "{email} devient votre adresse lorsque vous ouvrez le lien qui lui a été envoyé.",

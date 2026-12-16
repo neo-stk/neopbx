@@ -50,6 +50,7 @@
     "clock_24": "24 小時制",
     "clock_auto": "按格式",
     "description": "你的姓名、語言、密碼、第二因素和會話。",
+    "email_confirm_for_reset": "請確認你的地址，重設密碼的郵件才能寄到你這裡。",
     "email_confirm_send": "寄送確認連結",
     "email_confirm_sent": "連結已寄到 {email}。開啟它以確認該地址。",
     "email_pending": "開啟寄到 {email} 的連結後，它就會成為你的地址。",
