@@ -1038,6 +1038,9 @@ test("Windows: a standard account's printer from before keeps working until an a
 		// account's own program says it needs setting up again; the administrator's step repairs it in place:
 		// moved, the account's job kept, another account's print taken out, one printer
 		setPrinterAccess(name, account + '(A;;LCSWSDRCWDWO;;;BA)');
+		// The repair may have taken the old port away once the spooler let go of it, and Windows adds a port
+		// only where its folder is: the folder comes back for that moment
+		fs.mkdirSync(path.dirname(old), { recursive: true });
 		ps(`if (-not (Get-PrinterPort -Name '${old}' -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name '${old}' }; Set-Printer -Name '${name}' -PortName '${old}'`);
 		setPrinterAccess(name, account + '(A;;SWRC;;;BU)');
 		// No folder from before: both jobs wait in the queue
