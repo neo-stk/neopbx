@@ -37,10 +37,13 @@ final faxPopupFactoryProvider = Provider<FaxPopupWindow Function()>((ref) {
 });
 
 class FaxPopupSession {
-  FaxPopupSession(this.ref, this.controller, this.link, this.account, this.id, this.onClosed, {this.queued});
+  FaxPopupSession(this.ref, this.controller, this.link, this.account, this.id, this.onClosed, {this.queued, this.name});
 
   /// When the print came into the system's queue: the window's show is logged against it
   final DateTime? queued;
+
+  /// The document's name from the print queue, shown while the pages come in
+  final String? name;
 
   final Ref ref;
   final FaxPrinterController controller;
@@ -188,6 +191,7 @@ class FaxPopupSession {
       'locale': localeTag(_locale),
       'theme': _mode.index,
       'image': _image,
+      'name': (_item?.name.isNotEmpty ?? false) ? _item!.name : (name ?? ''),
       'page': _page,
       'pages': _item?.pages ?? 0,
       'ready': _document != null && _image != null && !_retry && _boxes.isNotEmpty,

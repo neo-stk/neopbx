@@ -237,6 +237,20 @@ func (q *winQueue) jobs() (*spoolPrinter, []SpoolJob, error) {
 
 func (q *winQueue) Removed() int { return q.foreign.takeRemoved() }
 
+func (q *winQueue) Document(id uint32) string {
+	printer, jobs, err := q.jobs()
+	if err != nil {
+		return ""
+	}
+	defer printer.Close()
+	for _, job := range jobs {
+		if job.ID == id {
+			return job.Document
+		}
+	}
+	return ""
+}
+
 func (q *winQueue) Snapshot() (map[uint32]time.Time, error) {
 	printer, jobs, err := q.jobs()
 	if err != nil {

@@ -490,6 +490,7 @@ type printoutView struct {
 type jobView struct {
 	ID       string `json:"id"`
 	State    string `json:"state"`
+	Name     string `json:"name,omitempty"`
 	Received string `json:"received_at"`
 	*Delivery
 }
@@ -504,7 +505,7 @@ func (j *Jobs) viewsLocked() []jobView {
 		if work.queued {
 			state = "pending"
 		}
-		views = append(views, jobView{ID: work.id, State: state, Received: work.received.UTC().Format(StampLayout), Delivery: work.marker()})
+		views = append(views, jobView{ID: work.id, State: state, Name: work.name, Received: work.received.UTC().Format(StampLayout), Delivery: work.marker()})
 	}
 	return views
 }

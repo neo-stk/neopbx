@@ -24,7 +24,7 @@ String? printerDirectory({Map<String, String>? environment, TargetPlatform? plat
 const _letter = {'US', 'CA', 'MX', 'PH', 'CL', 'CO', 'VE', 'GT', 'CR', 'PA', 'DO', 'PR', 'SV', 'NI', 'HN', 'BZ'};
 
 class PrinterJob {
-  const PrinterJob(this.id, this.state, {this.offerOnly, this.queued});
+  const PrinterJob(this.id, this.state, {this.offerOnly, this.queued, this.name});
 
   final String id;
   final String state;
@@ -33,6 +33,9 @@ class PrinterJob {
   /// When the job came into the system's print queue (the print), if the program knows
   final DateTime? queued;
 
+  /// The document's name as the printing program gave it, while its pages come in
+  final String? name;
+
   static List<PrinterJob> parse(List<Object?> values) => [
     for (final job in values.cast<Map<String, Object?>>())
       PrinterJob(
@@ -40,6 +43,7 @@ class PrinterJob {
         job['state']! as String,
         offerOnly: job['offer_only'] as bool?,
         queued: DateTime.tryParse(job['queued_at'] as String? ?? ''),
+        name: job['name'] as String?,
       ),
   ];
 }
