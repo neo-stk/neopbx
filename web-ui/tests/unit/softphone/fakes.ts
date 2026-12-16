@@ -25,12 +25,19 @@ export class FakeTrack {
 	stop() {
 		this.readyState = 'ended';
 	}
+	clones: FakeTrack[] = [];
+	clone() {
+		const t = new FakeTrack(`${this.label}+`);
+		t.enabled = this.enabled;
+		this.clones.push(t);
+		return t;
+	}
 }
 
 export class FakeStream {
 	readonly tracks: FakeTrack[];
-	constructor(label = 'mic') {
-		this.tracks = [new FakeTrack(label)];
+	constructor(label = 'mic', track?: FakeTrack) {
+		this.tracks = [track ?? new FakeTrack(label)];
 	}
 	getAudioTracks() {
 		return this.tracks;
@@ -132,6 +139,11 @@ export class FakeSession implements SipSession {
 	async replaceTrack(track: MediaStreamTrack) {
 		this.tracks.push(track);
 	}
+	/** What setMuted was told, in order */
+	mutes: boolean[] = [];
+	setMuted(muted: boolean) {
+		this.mutes.push(muted);
+	}
 	peerConnection() {
 		return this.pc as unknown as RTCPeerConnection | null;
 	}
@@ -176,9 +188,12 @@ export class FakeUA implements SipUA {
 	connectNow() {
 		this.connectNows++;
 	}
-	call(target: string, _stream: MediaStream): SipSession {
+	/** The stream each call went out with */
+	streams: MediaStream[] = [];
+	call(target: string, stream: MediaStream): SipSession {
 		const s = new FakeSession('outgoing', { number: target, name: '' });
 		this.sessions.push(s);
+		this.streams.push(stream);
 		return s;
 	}
 	on<K extends keyof UAEvents>(event: K, fn: UAEvents[K]) {
@@ -235,6 +250,9 @@ export class FakeMedia implements Media {
 
 	async permission() {
 		return this.permissionState;
+	}
+	streamOf(track: MediaStreamTrack) {
+		return new FakeStream('own', track as unknown as FakeTrack) as unknown as MediaStream;
 	}
 	async microphone(deviceId: string) {
 		if (this.next !== 'ok') throw Object.assign(new Error(this.next), { name: this.next });

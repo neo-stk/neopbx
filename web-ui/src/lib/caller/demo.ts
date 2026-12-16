@@ -27,6 +27,9 @@ class DemoTrack {
 	stop() {
 		this.readyState = 'ended';
 	}
+	clone() {
+		return new DemoTrack();
+	}
 }
 
 class DemoStream {
@@ -67,6 +70,9 @@ export class DemoSession implements SipSession {
 			this.emit('accepted');
 			this.emit('confirmed');
 		}, 50);
+	}
+	setMuted() {
+		// The demo sends no audio
 	}
 	hangup() {
 		this.did.push('hangup');
@@ -195,6 +201,9 @@ class DemoMedia implements Media {
 		return 'granted' as const;
 	}
 	async microphone() {
+		return new DemoStream() as unknown as MediaStream;
+	}
+	streamOf() {
 		return new DemoStream() as unknown as MediaStream;
 	}
 	async devices() {

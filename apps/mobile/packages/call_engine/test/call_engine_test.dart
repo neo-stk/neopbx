@@ -1619,6 +1619,21 @@ void main() {
         async.flushMicrotasks();
         expect(h.media.openedTracks.single.enabled, isTrue);
 
+        // Muted, then hold and resume: the microphone stays off until unmute.
+        unawaited(h.engine.setMuted(muted: true));
+        async.flushMicrotasks();
+        unawaited(h.engine.hold(callId));
+        async.flushMicrotasks();
+        unawaited(h.engine.resume(callId));
+        async.flushMicrotasks();
+        expect(h.engine.state.callById(callId)?.state, CallState.answered);
+        expect(h.media.createdPeers.single.attachedTrack, isNotNull);
+        expect(h.media.openedTracks.every((t) => !t.enabled), isTrue);
+        expect(h.engine.state.muted, isTrue);
+        unawaited(h.engine.setMuted(muted: false));
+        async.flushMicrotasks();
+        expect(h.media.openedTracks.last.enabled, isTrue);
+
         // Audio route changes via API and external OS event.
         unawaited(h.engine.setAudioRoute(AudioRoute.speaker));
         async.flushMicrotasks();
