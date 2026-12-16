@@ -13,6 +13,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // CompanionName is the name of the recorder among a call's companions.
@@ -582,6 +583,9 @@ func (r *recorder) startSpan(c *engine.Call) {
 			m.Extensions = append(m.Extensions, l.Device.ExtensionID)
 		}
 	}
+	if r.reason == ReasonFlow {
+		m.ConsentNumbers = consentNumbers(c, parties)
+	}
 	r.svc.saveStart(&m)
 	r.svc.enqueue(m)
 	r.svc.publish(c, "recording.started", sp.id)
@@ -1090,6 +1094,28 @@ func consentCovers(c *engine.Call) bool {
 		}
 	}
 	return true
+}
+
+// consentNumbers are the numbers of the parties whose yes covers a
+// recording a call flow started: each party outside the server that said
+// yes (engine.ValueRecordingAsked), once, "anonymous" for one without a
+// number (#1770).
+func consentNumbers(c *engine.Call, parties []*engine.Leg) []string {
+	asked, _ := c.Value(engine.ValueRecordingAsked).([]string)
+	var out []string
+	for _, l := range parties {
+		if l.Gone || l.Trunk == "" && l.Device.ExtensionID != "" || !slices.Contains(asked, l.Seat()) {
+			continue
+		}
+		n := l.Number
+		if n == "" {
+			n = numbering.Anonymous
+		}
+		if !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // refused reports whether the caller said no to recording in a call flow

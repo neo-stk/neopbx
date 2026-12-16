@@ -8648,6 +8648,7 @@
     "player_stereo": "Stereo: {left} links, {right} rechts.",
     "player_title": "Wiedergabe",
     "reason_call_flow": "In einem Anrufablauf verlangt",
+    "reason_call_flow_yes": "In einem Anrufablauf verlangt, auf das Ja von {numbers}",
     "reason_on_demand": "Auf Wunsch, gestartet von {name}",
     "reason_rule": "Durch eine Aufzeichnungsregel",
     "search": "Nummer oder Name suchen",

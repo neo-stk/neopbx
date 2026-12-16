@@ -8648,6 +8648,7 @@
     "player_stereo": "ステレオ：{left} が左、{right} が右。",
     "player_title": "プレーヤー",
     "reason_call_flow": "通話フローで指定",
+    "reason_call_flow_yes": "通話フローで指定（{numbers} の同意による）",
     "reason_on_demand": "オンデマンド、{name} が開始",
     "reason_rule": "録音ルールによる",
     "search": "番号または名前を検索",

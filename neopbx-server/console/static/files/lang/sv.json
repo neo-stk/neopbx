@@ -8648,6 +8648,7 @@
     "player_stereo": "Stereo: {left} till vänster, {right} till höger.",
     "player_title": "Spelare",
     "reason_call_flow": "Begärd i ett samtalsflöde",
+    "reason_call_flow_yes": "Begärd i ett samtalsflöde, på ja från {numbers}",
     "reason_on_demand": "På begäran, startad av {name}",
     "reason_rule": "Av en inspelningsregel",
     "search": "Sök nummer eller namn",

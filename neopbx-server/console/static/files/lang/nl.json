@@ -8648,6 +8648,7 @@
     "player_stereo": "Stereo: {left} links, {right} rechts.",
     "player_title": "Speler",
     "reason_call_flow": "Gevraagd in een gespreksflow",
+    "reason_call_flow_yes": "Gevraagd in een gespreksflow, op het ja van {numbers}",
     "reason_on_demand": "Op verzoek, gestart door {name}",
     "reason_rule": "Door een opnameregel",
     "search": "Nummer of naam zoeken",

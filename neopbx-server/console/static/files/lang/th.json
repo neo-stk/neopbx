@@ -8648,6 +8648,7 @@
     "player_stereo": "สเตอริโอ: {left} ทางซ้าย {right} ทางขวา",
     "player_title": "เครื่องเล่น",
     "reason_call_flow": "ขอไว้ในโฟลว์การโทร",
+    "reason_call_flow_yes": "ขอไว้ในโฟลว์การโทร ตามการตอบตกลงของ {numbers}",
     "reason_on_demand": "ตามคำขอ เริ่มโดย {name}",
     "reason_rule": "ตามกฎการบันทึก",
     "search": "ค้นหาหมายเลขหรือชื่อ",

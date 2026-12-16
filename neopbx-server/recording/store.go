@@ -440,25 +440,32 @@ type Row struct {
 	Tracks          []string `json:"-"`
 	ArchiveTargetID string   `json:"-"`
 	ArchiveName     string   `json:"-"`
+
+	// ConsentNumbers are the numbers of the callers whose yes in a call
+	// flow covers the recording (reason call_flow); left out for any
+	// other (#1770).
+	ConsentNumbers []string `json:"consent_numbers,omitempty"`
 }
 
 const rowColumns = `r.id, r.call_id, r.department_id, r.direction, r.emergency, r.from_number, r.from_name, r.from_extension_id,
 	r.to_number, r.to_name, r.to_extension_id, r.trunk_id, r.reason, r.rule_id, r.started_by_extension_id, r.started_at,
 	r.ended_at, r.duration_ms, r.paused_ms, r.pauses, r.state, r.error, r.channels, r.stereo, r.encrypted, r.size_bytes,
-	r.sha256, r.location, r.archived_at, r.keep_until, r.transcript_state, r.file, r.tracks, r.archive_target_id, r.archive_name`
+	r.sha256, r.location, r.archived_at, r.keep_until, r.transcript_state, r.file, r.tracks, r.archive_target_id, r.archive_name,
+	r.consent_numbers`
 
 func scanRow(sc interface{ Scan(...any) error }) (Row, error) {
 	var r Row
 	var dept, rule, target sql.NullInt64
 	var emergency, stereo, encrypted int
 	var ended, archived, keep httpx.Time
-	var pauses, tracks string
+	var pauses, tracks, consent string
 	if err := sc.Scan(&r.ID, &r.CallID, &dept, &r.Direction, &emergency, &r.From.Number, &r.From.Name, &r.From.ExtensionID,
 		&r.To.Number, &r.To.Name, &r.To.ExtensionID, &r.TrunkID, &r.Reason, &rule, &r.StartedByExtensionID, &r.StartedAt,
 		&ended, &r.DurationMS, &r.PausedMS, &pauses, &r.State, &r.Error, &r.Channels, &stereo, &encrypted, &r.SizeBytes,
-		&r.SHA256, &r.Location, &archived, &keep, &r.TranscriptState, &r.File, &tracks, &target, &r.ArchiveName); err != nil {
+		&r.SHA256, &r.Location, &archived, &keep, &r.TranscriptState, &r.File, &tracks, &target, &r.ArchiveName, &consent); err != nil {
 		return r, err
 	}
+	_ = json.Unmarshal([]byte(consent), &r.ConsentNumbers)
 	if dept.Valid {
 		r.DepartmentID = idText(dept.Int64)
 	}
@@ -633,6 +640,10 @@ func Get(ctx context.Context, q store.Querier, id string) (Row, error) {
 // insert writes the row of a recording that started.
 func insert(ctx context.Context, q store.Querier, m started, now time.Time) error {
 	tracks, _ := json.Marshal(m.Tracks)
+	consent := []byte("[]")
+	if len(m.ConsentNumbers) > 0 {
+		consent, _ = json.Marshal(m.ConsentNumbers)
+	}
 	var rule any
 	if n, ok := parseID(m.RuleID); ok {
 		rule = n
@@ -643,12 +654,12 @@ func insert(ctx context.Context, q store.Querier, m started, now time.Time) erro
 	}
 	if _, err := q.Exec(ctx, `INSERT INTO recordings (id, call_id, department_id, direction, emergency, from_number, from_name,
 		from_extension_id, to_number, to_name, to_extension_id, trunk_id, reason, rule_id, started_by_extension_id,
-		started_by_account_id, started_at, state, tracks, channels, stereo, encrypted, created_at)
+		started_by_account_id, started_at, state, tracks, channels, stereo, encrypted, created_at, consent_numbers)
 		VALUES (?, ?, (SELECT id FROM departments WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-		(SELECT id FROM recording_rules WHERE id = ?), ?, (SELECT id FROM accounts WHERE id = ?), ?, ?, ?, ?, ?, ?, ?)`,
+		(SELECT id FROM recording_rules WHERE id = ?), ?, (SELECT id FROM accounts WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?)`,
 		m.ID, m.CallID, nullID(m.DepartmentID), m.Direction, boolInt(m.Emergency), m.From.Number, m.From.Name, m.From.ExtensionID,
 		m.To.Number, m.To.Name, m.To.ExtensionID, m.TrunkID, m.Reason, rule, m.StartedBy, account, store.TimeValue(m.At),
-		StateRecording, string(tracks), len(m.Tracks), boolInt(m.Stereo), 0, store.TimeValue(now)); err != nil {
+		StateRecording, string(tracks), len(m.Tracks), boolInt(m.Stereo), 0, store.TimeValue(now), string(consent)); err != nil {
 		return fmt.Errorf("recording %s: %w", m.ID, err)
 	}
 	for _, ext := range m.Extensions {

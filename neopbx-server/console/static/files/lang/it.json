@@ -8648,6 +8648,7 @@
     "player_stereo": "Stereo: {left} a sinistra, {right} a destra.",
     "player_title": "Lettore",
     "reason_call_flow": "Chiesta in un flusso di chiamata",
+    "reason_call_flow_yes": "Chiesta in un flusso di chiamata, sul sì di {numbers}",
     "reason_on_demand": "Su richiesta, avviata da {name}",
     "reason_rule": "Da una regola di registrazione",
     "search": "Cerca numero o nome",

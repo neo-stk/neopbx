@@ -8648,6 +8648,7 @@
     "player_stereo": "Stereo: {left} on the left, {right} on the right.",
     "player_title": "Player",
     "reason_call_flow": "Asked for in a call flow",
+    "reason_call_flow_yes": "Asked for in a call flow, on the yes of {numbers}",
     "reason_on_demand": "On demand, started by {name}",
     "reason_rule": "By a recording rule",
     "search": "Search number or name",

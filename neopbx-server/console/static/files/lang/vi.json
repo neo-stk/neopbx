@@ -8648,6 +8648,7 @@
     "player_stereo": "Âm thanh nổi: {left} bên trái, {right} bên phải.",
     "player_title": "Trình phát",
     "reason_call_flow": "Được yêu cầu trong một luồng cuộc gọi",
+    "reason_call_flow_yes": "Được yêu cầu trong một luồng cuộc gọi, theo đồng ý của {numbers}",
     "reason_on_demand": "Theo yêu cầu, do {name} bắt đầu",
     "reason_rule": "Theo một quy tắc ghi âm",
     "search": "Tìm số hoặc tên",

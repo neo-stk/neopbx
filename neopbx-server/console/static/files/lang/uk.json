@@ -8648,6 +8648,7 @@
     "player_stereo": "Стерео: {left} ліворуч, {right} праворуч.",
     "player_title": "Програвач",
     "reason_call_flow": "Запитано в сценарії дзвінка",
+    "reason_call_flow_yes": "Запитано в сценарії дзвінка, на згоду {numbers}",
     "reason_on_demand": "На вимогу, розпочав {name}",
     "reason_rule": "За правилом запису",
     "search": "Пошук номера або імені",

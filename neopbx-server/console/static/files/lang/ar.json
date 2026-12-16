@@ -8648,6 +8648,7 @@
     "player_stereo": "ستيريو: {left} على اليسار، {right} على اليمين.",
     "player_title": "المشغّل",
     "reason_call_flow": "مطلوب في مسار مكالمات",
+    "reason_call_flow_yes": "مطلوب في مسار مكالمات، بناءً على موافقة {numbers}",
     "reason_on_demand": "عند الطلب، بدأه {name}",
     "reason_rule": "بقاعدة تسجيل",
     "search": "ابحث عن رقم أو اسم",

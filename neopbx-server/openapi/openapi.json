@@ -83116,6 +83116,11 @@
             "type": "string",
             "description": "Who started an on-demand recording; empty for a rule's."
           },
+          "consent_numbers": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "For a recording a call flow started on a caller's yes (reason call_flow): the numbers of the callers whose yes it rests on, \"anonymous\" for one without a number. Left out for any other recording."
+          },
           "started_at": {
             "type": "string",
             "format": "date-time",

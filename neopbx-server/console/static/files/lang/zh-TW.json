@@ -8648,6 +8648,7 @@
     "player_stereo": "立體聲：{left} 在左聲道，{right} 在右聲道。",
     "player_title": "播放器",
     "reason_call_flow": "在來電流程中要求",
+    "reason_call_flow_yes": "在來電流程中要求，依據 {numbers} 的同意",
     "reason_on_demand": "依需求錄音，由 {name} 開始",
     "reason_rule": "由錄音規則錄製",
     "search": "搜尋號碼或名稱",

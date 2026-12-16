@@ -8648,6 +8648,7 @@
     "player_stereo": "Stereo: {left} til venstre, {right} til højre.",
     "player_title": "Afspiller",
     "reason_call_flow": "Ønsket i et opkaldsflow",
+    "reason_call_flow_yes": "Ønsket i et opkaldsflow, på ja fra {numbers}",
     "reason_on_demand": "Efter behov, startet af {name}",
     "reason_rule": "Af en optagelsesregel",
     "search": "Søg nummer eller navn",

@@ -8648,6 +8648,7 @@
     "player_stereo": "立体声：{left} 在左声道，{right} 在右声道。",
     "player_title": "播放器",
     "reason_call_flow": "在呼叫流程中要求",
+    "reason_call_flow_yes": "在呼叫流程中要求，基于 {numbers} 的同意",
     "reason_on_demand": "按需录音，由 {name} 开始",
     "reason_rule": "由录音规则录制",
     "search": "搜索号码或名称",
