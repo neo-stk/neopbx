@@ -267,8 +267,7 @@ func release(ctx context.Context, tx *store.Tx, account int64, username, dn, rea
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, ReleasedKey, string(raw), store.TimeValue(now))
+	err = store.PutConfig(ctx, tx, ReleasedKey, string(raw), now)
 	return err
 }
 

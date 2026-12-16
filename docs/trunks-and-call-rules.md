@@ -180,7 +180,11 @@ setting it on one site sets it on all of them. Read this before you set one:
   phone, the phone's own country first: when digits read as emergency numbers of two countries
   (9117 with an outside line 9 and a line that takes two digits off: 117 in Switzerland, 17 in
   France), the reading in the phone's country wins, and another country's counts only when none
-  fits. A phone at the head office that dials 133 then still reaches the emergency route.
+  fits. A phone at the head office that dials 133 then still reaches the emergency route. With
+  France among the countries in use (the server's or a site's), the failsafe takes France's 3651
+  off before any country's emergency number, so
+  `3651110` from a German phone reaches the police while the server is down, where the engine
+  would dial it as a local number.
 - No internal number or dial code may be an emergency number of any country in use: the country is
   refused while one would be (`site_country_numbers_taken`, naming them), and later saves refuse
   them as they refuse the server's own emergency numbers.

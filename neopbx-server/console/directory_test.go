@@ -137,15 +137,21 @@ func TestDirectoryVerifiesCertificatesAndItsTestSaysWhy(t *testing.T) {
 		if a := s.client("192.0.2.110").do("POST", "/api/auth/login", map[string]any{"username": "lea", "password": "lea-directory-pass"}); a.status != 503 || a.code() != "directory_unavailable" {
 			t.Errorf("sign-in without the CA: %d %s", a.status, a.raw)
 		}
-		// The test takes settings that are not saved yet, and keeps the saved password
-		res := owner.do("POST", "/api/settings/ldap/test", map[string]any{"ca_certificate": d.CertificatePEM, "username": "lea"}).want(t, 200, "test").data()
+		// The test takes settings that are not saved yet; another
+		// certificate authority is another server, so it carries the
+		// password (decision P151b)
+		if a := owner.do("POST", "/api/settings/ldap/test", map[string]any{"ca_certificate": d.CertificatePEM, "username": "lea"}); a.code() != "directory_password_required" {
+			t.Errorf("a test with another CA and the stored password: %d %s", a.status, a.raw)
+		}
+		res := owner.do("POST", "/api/settings/ldap/test", map[string]any{"ca_certificate": d.CertificatePEM, "username": "lea", "bind_password": dirPassword}).
+			want(t, 200, "test").data()
 		if res["found"] != true || res["username"] != "lea" || len(res["groups"].([]any)) != 1 {
 			t.Errorf("test: %v", res)
 		}
 		if a := owner.do("POST", "/api/settings/ldap/test", map[string]any{"ca_certificate": d.CertificatePEM, "bind_password": "wrong"}); a.status != 502 || a.code() != "directory_bind_failed" {
 			t.Errorf("wrong bind password: %d %s", a.status, a.raw)
 		}
-		if a := owner.do("POST", "/api/settings/ldap/test", map[string]any{"ca_certificate": d.CertificatePEM, "allowed_networks": []string{}}); a.status != 502 || a.code() != "target_not_allowed" {
+		if a := owner.do("POST", "/api/settings/ldap/test", map[string]any{"ca_certificate": d.CertificatePEM, "allowed_networks": []string{}, "bind_password": dirPassword}); a.status != 502 || a.code() != "target_not_allowed" {
 			t.Errorf("loopback not allowed: %d %s", a.status, a.raw)
 		}
 		if a := owner.do("POST", "/api/settings/ldap/test", map[string]any{"ca_certificate": "not a certificate"}); a.status != 400 || a.code() != "ca_certificate_invalid" {

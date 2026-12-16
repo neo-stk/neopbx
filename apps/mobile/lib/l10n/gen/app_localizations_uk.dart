@@ -99,11 +99,18 @@ class AppLocalizationsUk extends AppLocalizations {
   String get callElsewhereTaking => 'Дзвінок переймається…';
 
   @override
+  String get callEmergencyNotPlaced => 'Екстрений виклик не відбувся. Скористайтеся іншим телефоном.';
+
+  @override
   String get callEmergencyOpen => 'Відкрити телефон';
 
   @override
   String get callEmergencyText =>
       'Екстрені номери завжди набираються через стандартний телефон пристрою, ніколи через NeoPBX.';
+
+  @override
+  String get callEmergencyThroughPbx =>
+      'На цьому пристрої немає застосунку для дзвінків, тому екстрений виклик іде через NeoPBX.';
 
   @override
   String get callEmergencyTitle => 'Екстрений виклик';

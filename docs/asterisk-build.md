@@ -74,6 +74,20 @@ The build uses fixed source paths, a fixed build time and sorted tar entries. As
 generator also sorts its C, C++ and XML inputs. The local and GitHub builds had different orders
 in both copies of `core-en_US.xml` when the generator used the filesystem's directory order.
 
+## Which build the server talks to
+
+The build user that Asterisk reports (`core show version`, `GET /asterisk/info`) is
+`neopbx level <level> <recipe ref>`, for example `neopbx level 1 24.0.0-b8bd3c992d89`. The level is
+`NEOPBX_LEVEL` in `versions.env`: it goes up with a patch whose behaviour the server relies on and
+never goes down. The server reads it at every connect, turns on what needs a level only when the
+running Asterisk has it, and says on Admin Home when the Asterisk it talks to is not the build it
+expects (P159, [lines.md](lines.md)). A stock Asterisk, or one of ours from before the level,
+reports another user and counts as level 0, as does a version that names no build.
+
+| Level | What the server relies on |
+|---|---|
+| 1 | A scheduled sign-in waits for the unregister's final answer (`defer-register.patch`, A2) |
+
 ## The steps of the build
 
 1. `packages.sh` installs the build packages from the archive snapshot.

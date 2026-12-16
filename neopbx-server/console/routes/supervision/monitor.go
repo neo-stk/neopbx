@@ -316,9 +316,7 @@ func (h *handlers) setSettings(w http.ResponseWriter, r *http.Request) {
 			v = "on"
 		}
 		if err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
-			if _, err := tx.Exec(r.Context(), `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-				ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-				supervisor.SettingTone, v, store.TimeValue(h.now())); err != nil {
+			if err := store.PutConfig(r.Context(), tx, supervisor.SettingTone, v, h.now()); err != nil {
 				return err
 			}
 			return audit(r, tx, auditlog.Entry{Action: "settings.monitor_updated", TargetType: "settings", TargetID: "monitor",

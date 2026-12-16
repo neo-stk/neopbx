@@ -506,6 +506,8 @@ func TestTheLastOwnerStays(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)
 		owner := s.setup()
+		// a system role changes after a step-up (P151c)
+		owner.stepUp(ownerPassword)
 		me := owner.do("GET", "/api/me", nil).data()["id"].(string)
 		if a := owner.do("PUT", "/api/users/"+me+"/system-role", map[string]any{"role": ""}); a.status != 409 || a.code() != "last_owner" {
 			t.Fatalf("the last owner drops the role: %d %s", a.status, a.raw)
@@ -536,6 +538,8 @@ func TestDisabledAccountsKeepTheirRank(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s := newServer(t, db, nil)
 		owner := s.setup()
+		// a system role changes after a step-up (P151c)
+		owner.stepUp(ownerPassword)
 		dept := defaultDepartment(t, owner)
 		d2 := s.department(owner, "Sales")
 		d3 := s.department(owner, "Support")

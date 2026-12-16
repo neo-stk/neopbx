@@ -39,6 +39,7 @@ func TestEveryMailRendersInEveryLanguage(t *testing.T) {
 		{Kind: securitymail.KindFactorRemoved, Method: securitymail.MethodPasskey, Name: "Laptop", At: time.Now()},
 		{Kind: securitymail.KindFactorRemoved, Method: securitymail.MethodAdmin, At: time.Now()},
 		{Kind: securitymail.KindTokenCreated, Name: "Wallboard", At: time.Now()},
+		{Kind: securitymail.KindSettingsBySession, By: "clara", Method: "roles", At: time.Now()},
 		{Kind: securitymail.KindTest, By: "clara"},
 		{Kind: securitymail.KindEmailConfirm, To: "ben.schulz@fernhill-it.example", Address: "ben.schulz@fernhill-it.example",
 			Link: "https://pbx.fernhill-it.example/confirm-email#t", LinkExpires: time.Now()},

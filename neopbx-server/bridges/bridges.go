@@ -202,8 +202,7 @@ func ServerID(ctx context.Context, db *store.DB) (string, error) {
 		return "", err
 	}
 	v = hex.EncodeToString(b[:])
-	_, err = db.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING`,
-		KeyServerID, v, store.TimeValue(time.Now()))
+	err = store.AddConfig(ctx, db, KeyServerID, v, time.Now())
 	if err != nil {
 		return "", err
 	}

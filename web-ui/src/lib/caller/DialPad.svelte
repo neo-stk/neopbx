@@ -32,6 +32,28 @@
 	const current = $derived(caller.phone?.currentCall ?? upCalls(snap)[0] ?? null);
 	const tones = $derived(column && !!current);
 	const ready = $derived(snap?.registration === 'registered');
+
+	// An emergency number while the connection is down: no call can leave,
+	// so the dial pad says so at once, the web caller connects again right
+	// away, and the dial pad says when calls go out again (#1904)
+	// Down: not registered after it was once, all the way through the
+	// reconnect, or failed; the first sign-in of the page is not
+	$effect(() => {
+		if (ready) ui.wasRegistered = true;
+	});
+	const down = $derived(!ready && (ui.wasRegistered || snap?.registration === 'failed'));
+	const emergencyDown = $derived(
+		down && !!ui.number && (caller.phone?.phone.emergencyNumberOf(ui.number) ?? null) !== null
+	);
+	$effect(() => {
+		if (emergencyDown) {
+			if (!ui.emergencyDownShown) caller.phone?.phone.recoverConnection();
+			ui.emergencyDownShown = true;
+		} else if (ui.emergencyDownShown) {
+			ui.emergencyDownShown = false;
+			if (ready) ui.say(t('caller.dial.emergency_back'));
+		}
+	});
 	const ringing = $derived(snap?.calls.some((c) => c.state === 'ringing_in') ?? false);
 
 	const rows = $derived(
@@ -148,6 +170,9 @@
 			emptyLabel={t('caller.dial.nothing_typed')}
 		/>
 		<div class="assist">
+			{#if emergencyDown}
+				<p class="failed" role="alert">{t('softphone.error.emergency_unavailable')}</p>
+			{/if}
 			{#if ui.failure && !ui.number}
 				<p class="failed" role="status">{ui.failure}</p>
 			{/if}

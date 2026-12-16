@@ -236,6 +236,11 @@ func (s *Store) create(ctx context.Context, tx *store.Tx, in SignIn) (Pair, stri
 		if _, err := tx.Exec(ctx, `DELETE FROM mobile_push_devices WHERE app_session_id = ?`, id); err != nil {
 			return Pair{}, "", "", false, err
 		}
+		// and the account registration of a sign-in without a calling
+		// device, with its items (#1614)
+		if _, err := tx.Exec(ctx, `DELETE FROM mobile_push_installs WHERE app_session_id = ?`, id); err != nil {
+			return Pair{}, "", "", false, err
+		}
 	}
 	if err := saveRefresh(ctx, tx, pair); err != nil {
 		return Pair{}, "", "", false, err

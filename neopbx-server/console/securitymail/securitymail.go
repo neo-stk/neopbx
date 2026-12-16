@@ -38,6 +38,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/brandmail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/linktext"
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -52,10 +53,18 @@ const (
 	KindFactorAdded     = "second_factor_added"
 	KindFactorRemoved   = "second_factor_removed"
 	KindTokenCreated    = "token_created"
-	KindTest            = "test"
-	KindEmailConfirm    = "email_confirm"
-	KindEmailChanged    = "email_changed"
-	KindIdentityLinked  = "identity_linked"
+	// KindSettingsByToken tells an owner that an API token changed the
+	// settings that decide where a sign-in or a reset goes (decision P148);
+	// Method names them: single_sign_on, directory, mail_server,
+	// mail_texts or public_host.
+	KindSettingsByToken = "settings_by_token"
+	// KindSettingsBySession tells the other owners that someone changed a
+	// system role in a signed-in session (P151c); Method is the area.
+	KindSettingsBySession = "settings_by_session"
+	KindTest              = "test"
+	KindEmailConfirm      = "email_confirm"
+	KindEmailChanged      = "email_changed"
+	KindIdentityLinked    = "identity_linked"
 	// KindAppInvitation carries the invitation's link; KindAppInvitationUsed
 	// tells the person their account was set up with one.
 	KindAppInvitation     = "app_invitation"
@@ -198,13 +207,26 @@ func (s *Sender) when(a authn.Account, t time.Time) string {
 	return t.In(zone).Format("2006-01-02 15:04") + " (" + zone.String() + ")"
 }
 
+// UnnamedSuffix ends the key of a sentence that says "a token", "a
+// passkey" or "an app" in place of a {name} a mail program may link.
+const UnnamedSuffix = "_unnamed"
+
 // Render writes the mail of a notice.
 func (s *Sender) Render(n Notice) (pbxmail.Mail, error) {
 	lang := s.Language(n.Account)
 	t := func(key string, vars i18n.Vars) string { return s.I18n.T(lang, key, vars) }
 	user := i18n.Vars{"username": n.Account.Username, "name": n.Name}
+	// named is the sentence of a key with {name} (a token's, a client's,
+	// a passkey's): the one without the name when a mail program may link
+	// something in it (decision P151c)
+	named := func(key string) string {
+		if linktext.InMail(n.Name) {
+			return key + UnnamedSuffix
+		}
+		return key
+	}
 	c := brandmail.Content{Lang: lang, RTL: rtl(lang),
-		Greeting: t("server.mail.greeting", i18n.Vars{"name": n.Account.DisplayName()}),
+		Greeting: t("server.mail.greeting", i18n.Vars{"name": n.Account.MailName()}),
 		LinkHint: t("server.mail.link_hint", nil),
 	}
 	if n.BaseURL != "" {
@@ -233,7 +255,7 @@ func (s *Sender) Render(n Notice) (pbxmail.Mail, error) {
 		subject = t("server.mail.app_invitation_used.subject", nil)
 		lead := "server.mail.app_invitation_used.lead_browser"
 		if n.Method == InvitationInApp {
-			lead = "server.mail.app_invitation_used.lead_app"
+			lead = named("server.mail.app_invitation_used.lead_app")
 		}
 		c.Paragraphs = []string{t(lead, user)}
 		c.Facts = []brandmail.Fact{{Label: t("server.mail.fact_time", nil), Value: s.when(n.Account, n.At)}}
@@ -263,14 +285,30 @@ func (s *Sender) Render(n Notice) (pbxmail.Mail, error) {
 		c.Note = []string{notYou}
 	case KindFactorAdded, KindFactorRemoved:
 		subject = t("server.mail."+n.Kind+".subject", nil)
-		c.Paragraphs = []string{t("server.mail."+n.Kind+".lead_"+n.Method, user)}
+		lead := "server.mail." + n.Kind + ".lead_" + n.Method
+		if n.Method == MethodPasskey {
+			lead = named(lead)
+		}
+		c.Paragraphs = []string{t(lead, user)}
 		c.Facts = []brandmail.Fact{{Label: t("server.mail.fact_time", nil), Value: s.when(n.Account, n.At)}}
 		c.Note = []string{notYou}
 	case KindTokenCreated:
 		subject = t("server.mail.token_created.subject", nil)
-		c.Paragraphs = []string{t("server.mail.token_created.lead", user)}
+		c.Paragraphs = []string{t(named("server.mail.token_created.lead"), user)}
 		c.Facts = []brandmail.Fact{{Label: t("server.mail.fact_time", nil), Value: s.when(n.Account, n.At)}}
 		c.Note = []string{t("server.mail.token_created.not_you", nil)}
+	case KindSettingsByToken:
+		subject = t("server.mail.settings_by_token.subject", nil)
+		c.Paragraphs = []string{t(named("server.mail.settings_by_token.lead"), i18n.Vars{"name": n.Name, "username": n.By,
+			"setting": t("server.mail.settings_by_token.setting_"+n.Method, nil)})}
+		c.Facts = []brandmail.Fact{{Label: t("server.mail.fact_time", nil), Value: s.when(n.Account, n.At)}}
+		c.Note = []string{t("server.mail.settings_by_token.not_you", nil)}
+	case KindSettingsBySession:
+		subject = t("server.mail.settings_by_session.subject", nil)
+		c.Paragraphs = []string{t("server.mail.settings_by_session.lead", i18n.Vars{"username": n.By,
+			"setting": t("server.mail.settings_by_token.setting_"+n.Method, nil)})}
+		c.Facts = []brandmail.Fact{{Label: t("server.mail.fact_time", nil), Value: s.when(n.Account, n.At)}}
+		c.Note = []string{t("server.mail.settings_by_session.not_you", nil)}
 	case KindEmailConfirm:
 		subject = t("server.mail.email_confirm.subject", nil)
 		c.Paragraphs = []string{t("server.mail.email_confirm.lead", i18n.Vars{"username": n.Account.Username, "email": n.Address}),

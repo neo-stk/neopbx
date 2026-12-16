@@ -27,7 +27,7 @@ export NEOPBX_ASTERISK_IMAGE=${NEOPBX_ASTERISK_IMAGE:-neopbx-asterisk:dev}
 go=${GO:-go}
 part=${CALLS_PART:-}
 tryout='^TestTheTryOutTakesTheWayARealCallTakes$'
-slow='^(TestConnectionTestAgainstAsteriskAndTheCarrierSimulator|TestTheIncomingPathSaysWhereTheCallGoes|TestRealnetSetupProbeAndSmokeAgainstTheSimulator|TestRealnetProbeStepsPastPlacesWithoutTheNumber|TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying|TestTheOriginalSlowUnregisterCompletesWithoutASecondUnregister|TestAnExplicitUnregisterCancelsTheDeferredSignIn|TestChangingThePasswordWhileTheUnregisterWaits)$'
+slow='^(TestConnectionTestAgainstAsteriskAndTheCarrierSimulator|TestTheIncomingPathSaysWhereTheCallGoes|TestRealnetSetupProbeAndSmokeAgainstTheSimulator|TestRealnetProbeStepsPastPlacesWithoutTheNumber|TestASlowProviderIsSignedInAgainAfterATestThatEndsStillTrying|TestTheOriginalSlowUnregisterCompletesWithoutASecondUnregister|TestAnExplicitUnregisterCancelsTheDeferredSignIn|TestChangingThePasswordWhileTheUnregisterWaits|TestRegisterAgainBringsBackALineAtAnAlwaysSlowProvider)$'
 
 case "$part" in
 fax)
@@ -37,7 +37,18 @@ tryout)
 	exec "$go" test -race -count=1 -tags calls -run "$tryout" "$@" ./calls/
 	;;
 slow)
-	exec "$go" test -race -count=1 -tags calls -run "$slow" "$@" ./calls/
+	# -v: the log names each test and its time, so a review can read them.
+	# The image is the checkout's own, of the level versions.env names.
+	NEOPBX_ASTERISK_LEVEL=$(sed -n 's/^NEOPBX_LEVEL=//p' "$here/../../docker/asterisk/versions.env") \
+		"$go" test -race -count=1 -v -tags calls -run "$slow" "$@" ./calls/
+	# The slow provider once more on a stock Asterisk, which the server
+	# must still bring back (P159)
+	if [ -n "${NEOPBX_ASTERISK_STOCK_IMAGE:-}" ]; then
+		docker image inspect "$NEOPBX_ASTERISK_STOCK_IMAGE" >/dev/null 2>&1 || docker pull --quiet "$NEOPBX_ASTERISK_STOCK_IMAGE"
+		NEOPBX_ASTERISK_IMAGE=$NEOPBX_ASTERISK_STOCK_IMAGE NEOPBX_ASTERISK_LEVEL=0 \
+			"$go" test -race -count=1 -v -tags calls -run '^TestRegisterAgainBringsBackALineAtAnAlwaysSlowProvider$' "$@" ./calls/
+	fi
+	exit 0
 	;;
 rest | "") ;;
 *)

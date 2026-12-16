@@ -101,10 +101,17 @@ class AppLocalizationsNl extends AppLocalizations {
   String get callElsewhereTaking => 'Gesprek wordt overgenomen…';
 
   @override
+  String get callEmergencyNotPlaced => 'De noodoproep is niet uitgegaan. Gebruik een andere telefoon.';
+
+  @override
   String get callEmergencyOpen => 'Telefoon-app openen';
 
   @override
   String get callEmergencyText => 'Noodnummers gaan altijd via de eigen telefoon-app van je toestel, nooit via NeoPBX.';
+
+  @override
+  String get callEmergencyThroughPbx =>
+      'Dit toestel heeft geen telefoon-app, dus het noodnummer wordt gebeld via NeoPBX.';
 
   @override
   String get callEmergencyTitle => 'Noodoproep';

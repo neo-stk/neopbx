@@ -352,7 +352,7 @@
 		});
 		if (Object.keys(account).length)
 			await step(['first_name', 'last_name', 'email', 'language', 'time_zone'], () =>
-				updateUser(p.user.id, account, p.user.updated_at).then((u) => {
+				withStepUp(() => updateUser(p.user.id, account, p.user.updated_at)).then((u) => {
 					// The next Save of this part goes on the copy this one made
 					if (person) person = { ...person, user: u };
 				})
@@ -501,7 +501,7 @@
 		if (!ok) return;
 		actionBusy = 'email';
 		try {
-			const saved = await updateUser(u.id, { email_confirmed: true });
+			const saved = await withStepUp(() => updateUser(u.id, { email_confirmed: true }));
 			if (person) person = { ...person, user: saved };
 			toast.success(t('users.email_marked_confirmed'));
 		} catch (err) {
@@ -584,7 +584,7 @@
 		}
 		actionBusy = 'status';
 		try {
-			await (disable ? disableUser(u.id) : enableUser(u.id));
+			await withStepUp(() => (disable ? disableUser(u.id) : enableUser(u.id)));
 			toast.success(t(disable ? 'users.disabled_done' : 'users.enabled_done', { name: u.display_name }));
 			void load();
 		} catch (err) {
@@ -607,7 +607,7 @@
 		if (!ok) return;
 		actionBusy = 'delete';
 		try {
-			await deleteUser(u.id);
+			await withStepUp(() => deleteUser(u.id));
 			toast.success(t('users.deleted_done', { name: u.display_name }));
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
 			void goto(link('/admin/people'));

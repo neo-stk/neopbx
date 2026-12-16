@@ -100,10 +100,16 @@ class AppLocalizationsHi extends AppLocalizations {
   String get callElsewhereTaking => 'कॉल ली जा रही है…';
 
   @override
+  String get callEmergencyNotPlaced => 'आपातकालीन कॉल नहीं गई। किसी दूसरे फ़ोन का इस्तेमाल करें।';
+
+  @override
   String get callEmergencyOpen => 'फ़ोन डायलर खोलें';
 
   @override
   String get callEmergencyText => 'आपातकालीन नंबर हमेशा फ़ोन के अपने डायलर से लगाए जाते हैं, कभी NeoPBX से नहीं।';
+
+  @override
+  String get callEmergencyThroughPbx => 'इस डिवाइस में फ़ोन डायलर नहीं है, इसलिए आपातकालीन कॉल NeoPBX से जाती है।';
 
   @override
   String get callEmergencyTitle => 'आपातकालीन कॉल';

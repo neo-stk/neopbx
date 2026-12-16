@@ -57,9 +57,10 @@ APP_KEYS = "apps/mobile/l10n/keys.json"
 # every emergency form from them and fail when a client refuses or misses
 # one, so a change to a plan runs them in its own pull request.
 PLANS = "neopbx-server/numbering/countries/**"
-# Every emergency form of the plans, as the server writes them; the same
-# client tests read it (#1361)
-FORMS = "neopbx-server/numbering/testdata/emergency_forms.json"
+# Every emergency form of every plan and how the server reads dialled
+# strings (emergency_forms.json, emergency_readings.json): the clients' tests
+# read both
+FORMS = "neopbx-server/numbering/testdata/emergency_*.json"
 # Server parts a pull request tests where they are read. The jobs that
 # install, package or start the whole server (the docker and native
 # installs, the chart, the meetings, the Electron app and extension, the web
@@ -278,8 +279,9 @@ JOBS = {
     "mobile-car-ios": ["!", "apps/mobile/packages/car/**"],
     "desktop-calls": [SERVER, WEB, "apps/desktop/**"],
     # The fax printer on Windows and macOS: the desktop app, its printer
-    # program and the server's fax code and routes it sends through (the
-    # apps job runs its Linux part)
+    # program, the server's fax code and routes it sends through, and the
+    # web caller's fax sender the app opens a printout in, with the sheet it
+    # sits in (the apps job runs its Linux part, #1909)
     "desktop-fax": [
         "!",
         "apps/desktop/**",
@@ -287,6 +289,10 @@ JOBS = {
         "neopbx-server/cmd/neopbx-fax-printer/**",
         "neopbx-server/fax/**",
         "neopbx-server/console/routes/fax/**",
+        "web-ui/src/lib/caller/**",
+        "web-ui/src/lib/fax/**",
+        "web-ui/src/lib/api/fax*",
+        "web-ui/src/routes/(caller)/phone/fax/**",
     ],
     "mobile-telecom-android": ["!", "apps/mobile/packages/telecom/**"],
     "mobile-telecom-ios": ["!", "apps/mobile/packages/telecom/**"],

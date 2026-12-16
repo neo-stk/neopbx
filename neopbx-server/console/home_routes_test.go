@@ -951,9 +951,16 @@ func TestHomeLargeSystemLatency(t *testing.T) {
 // run beside the latency measurement.
 func newConnectedHomeServer(t *testing.T, db *store.DB) *server {
 	t.Helper()
+	return newConnectedHomeServerWith(t, db, &pbxControl{})
+}
+
+// newConnectedHomeServerWith is newConnectedHomeServer with Asterisk's
+// remote console answering through control.
+func newConnectedHomeServerWith(t *testing.T, db *store.DB, control pbx.Controller) *server {
+	t.Helper()
 	dir := t.TempDir()
 	link := &pbxLink{Fake: fake.New(iclock.Real(), fake.Options{}), out: make(chan asterisk.Event, 16)}
-	svc, err := pbx.New(pbx.Options{ConfigDir: dir, Source: emptyPBXSource{}, Control: &pbxControl{}, Link: link})
+	svc, err := pbx.New(pbx.Options{ConfigDir: dir, Source: emptyPBXSource{}, Control: control, Link: link})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1426,5 +1433,60 @@ func TestHomeSaysWhenThePhoneSystemsConfigurationWasNotLoaded(t *testing.T) {
 	row := homeAttentionMap(t, h)[overview.AttentionPhoneConfigNotLoaded]
 	if row == nil || row["severity"] != overview.SeverityCritical || row["href"] != "/admin/settings/network#phone-engine" {
 		t.Fatalf("row %v in %v", row, h["attention"])
+	}
+}
+
+// versionControl is pbxControl that says which build Asterisk is.
+type versionControl struct {
+	pbxControl
+	version string
+}
+
+func (c *versionControl) Command(ctx context.Context, cmd string) (string, error) {
+	if cmd == "core show version" {
+		return c.version, nil
+	}
+	return c.pbxControl.Command(ctx, cmd)
+}
+
+func (c *versionControl) Send(ctx context.Context, cmd string) error {
+	_, err := c.Command(ctx, cmd)
+	return err
+}
+
+// An Asterisk that is not the build the server expects (older, or one
+// that names no build) shows on Admin Home with the build it reports,
+// while a current one shows nothing (P159). The phone engine's status
+// says which build runs and which is expected.
+func TestHomeSaysWhenAsteriskIsNotTheExpectedBuild(t *testing.T) {
+	for _, c := range []struct {
+		version string
+		want    bool
+		build   string
+		status  string
+	}{
+		{"Asterisk 24.0.0 built by neopbx @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", true, "neopbx",
+			`{"expected":false,"level":0,"recipe":null,"user":"neopbx"}`},
+		{"No such command 'core show version'", true, "",
+			`{"expected":false,"level":0,"recipe":null,"user":null}`},
+		{"Asterisk 24.0.0 built by neopbx level 1 24.0.0-b8bd3c992d89 @ neopbx-build on a x86_64 running Linux on 2026-11-05 13:20:25 UTC\n", false, "",
+			`{"expected":true,"level":1,"recipe":"24.0.0-b8bd3c992d89","user":"neopbx level 1 24.0.0-b8bd3c992d89"}`},
+	} {
+		eachDB(t, func(t *testing.T, db *store.DB) {
+			s := newConnectedHomeServerWith(t, db, &versionControl{version: c.version})
+			owner := s.setup()
+			got := homeAttentionMap(t, owner.do("GET", "/api/console/home", nil).want(t, 200, "home").data())[overview.AttentionAsteriskOutdated]
+			switch {
+			case c.want && (got == nil || got["severity"] != overview.SeverityWarning || got["details"].(map[string]any)["build"] != c.build):
+				t.Errorf("%q: %v", c.version, got)
+			case !c.want && got != nil:
+				t.Errorf("a current Asterisk shows %v", got)
+			}
+			a := owner.do("GET", "/api/pbx/status", nil).want(t, 200, "status").data()["asterisk"].(map[string]any)
+			build, _ := json.Marshal(a["build"])
+			if string(build) != c.status || a["expected_level"] != float64(pbx.ExpectedAsteriskLevel) {
+				t.Errorf("%q: status build %s, expected level %v; want %s", c.version, build, a["expected_level"], c.status)
+			}
+		})
 	}
 }

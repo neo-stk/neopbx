@@ -5,7 +5,9 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"os"
 	"path"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -102,12 +104,17 @@ func (s *Sandbox) StartAsterisk(ctx context.Context, spec AsteriskSpec) (*Asteri
 	}
 	name := s.Name(spec.Role)
 	id, err := s.Docker.CreateContainer(ctx, docker.ContainerSpec{
-		Name:    name,
-		Image:   s.Image,
+		Name:  name,
+		Image: s.Image,
+		// -g: Asterisk keeps the core limit open and stays dumpable, so a
+		// crash leaves a core where the kernel's core_pattern says
+		// (Report, CoreDir).
+		Cmd:     []string{"-g"},
 		Env:     []string{"TZ=UTC"},
 		Labels:  map[string]string{LabelRun: s.Run, "io.neopbx.sandbox.role": spec.Role},
 		Network: s.Network,
 		IP:      spec.IP,
+		Ulimits: []docker.Ulimit{{Name: "core", Soft: -1, Hard: -1}},
 	})
 	if err != nil {
 		return nil, err
@@ -283,15 +290,34 @@ func startupRace(line string) bool {
 	return false
 }
 
-// Report is what a failed test prints about the container: the warnings
-// and errors first, then the console output and the log files, each cut to
-// its last lines.
+// Report is what a failed test prints about the container: whether it
+// still runs and, when it stopped, why (Docker's state, and a core it left,
+// saved to CoreDir), then the warnings and errors, the console output and
+// the log files, each cut to its last lines. The files come from the
+// stopped container too.
 func (a *Asterisk) Report(ctx context.Context) string {
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	var b strings.Builder
 	out, err := a.Output(ctx)
 	fmt.Fprintf(&b, "Asterisk %s (%s, %s)\n", a.Role, a.Name, a.IP)
+	if os.Getenv(envCoreOnFailure) != "" {
+		if running, _ := a.State(ctx); running {
+			if err := a.TakeCore(ctx); err != nil {
+				fmt.Fprintf(&b, "--- core of the running Asterisk: %v\n", err)
+			}
+		}
+	}
+	running := true
+	if ct, ierr := a.s.Docker.InspectContainer(ctx, a.ID); ierr != nil {
+		fmt.Fprintf(&b, "--- container: %v\n", ierr)
+	} else {
+		running = ct.State.Running
+		fmt.Fprintf(&b, "--- container: %s\n", describeState(ct))
+		if !running {
+			b.WriteString(a.cores(ctx, ct.State.ExitCode))
+		}
+	}
 	if p := ProblemLines(out); len(p) > 0 {
 		fmt.Fprintf(&b, "--- warnings and errors\n%s\n", strings.Join(p, "\n"))
 	}
@@ -301,12 +327,163 @@ func (a *Asterisk) Report(ctx context.Context) string {
 		fmt.Fprintf(&b, "--- output\n%s\n", lastLines(out, 200))
 	}
 	for _, f := range a.logFiles {
-		text, err := a.ReadFile(ctx, path.Join(LogDir, f))
+		read := a.ReadFile
+		if !running {
+			read = a.readStopped
+		}
+		text, err := read(ctx, path.Join(LogDir, f))
 		if err != nil {
 			fmt.Fprintf(&b, "--- %s: %v\n", f, err)
 			continue
 		}
 		fmt.Fprintf(&b, "--- %s\n%s\n", f, lastLines(text, 400))
+	}
+	return b.String()
+}
+
+// State says in one line whether the container runs, or how and when it
+// stopped (describeState).
+func (a *Asterisk) State(ctx context.Context) (running bool, line string) {
+	ct, err := a.s.Docker.InspectContainer(ctx, a.ID)
+	if err != nil {
+		return false, err.Error()
+	}
+	return ct.State.Running, describeState(ct)
+}
+
+// describeState says in one line how the container is: running, or how and
+// when it stopped. docker-init runs Asterisk, so a signal shows as 128 plus
+// its number.
+func describeState(ct docker.Container) string {
+	st := ct.State
+	if st.Running {
+		return "running since " + st.StartedAt
+	}
+	line := fmt.Sprintf("%s, exit code %d", st.Status, st.ExitCode)
+	if sig := signalName(st.ExitCode); sig != "" {
+		line += " (" + sig + ")"
+	}
+	if st.OOMKilled {
+		line += ", killed by the out-of-memory killer"
+	}
+	if st.Error != "" {
+		line += ", Docker: " + st.Error
+	}
+	return line + fmt.Sprintf(", started %s, stopped %s", st.StartedAt, st.FinishedAt)
+}
+
+// signalName names the signal of an exit code above 128.
+func signalName(code int) string {
+	names := map[int]string{4: "SIGILL", 6: "SIGABRT", 7: "SIGBUS", 8: "SIGFPE", 9: "SIGKILL", 11: "SIGSEGV", 15: "SIGTERM"}
+	if code <= 128 {
+		return ""
+	}
+	if n, ok := names[code-128]; ok {
+		return n
+	}
+	return fmt.Sprintf("signal %d", code-128)
+}
+
+// readStopped reads a file of a container that no longer runs, through
+// Docker's archive, which needs no process in it.
+func (a *Asterisk) readStopped(ctx context.Context, name string) (string, error) {
+	tarball, err := a.s.Docker.Download(ctx, a.ID, name)
+	if err != nil {
+		return "", err
+	}
+	files, err := docker.Untar(tarball)
+	if err != nil {
+		return "", err
+	}
+	if text, ok := files[path.Base(name)]; ok {
+		return string(text), nil
+	}
+	return "", fmt.Errorf("%s is not in the container", name)
+}
+
+// envCores names the folder for the cores of a crashed Asterisk.
+const envCores = "NEOPBX_CALLS_CORES"
+
+// envCoreOnFailure, when set, has a failed test's report take a core of
+// an Asterisk that still runs (TakeCore), to see where it hangs.
+const envCoreOnFailure = "NEOPBX_CALLS_CORE_ON_FAILURE"
+
+// TakeCore ends Asterisk with SIGABRT, so it leaves a core of the state it
+// is in (it runs with -g), and waits until the container has stopped.
+// docker-init forwards no SIGABRT, so it goes to Asterisk's own process.
+func (a *Asterisk) TakeCore(ctx context.Context) error {
+	out, code, err := a.s.Docker.Exec(ctx, a.ID, "sh", "-c",
+		`for d in /proc/[0-9]*; do [ "$(cat $d/comm 2>/dev/null)" = asterisk.bin ] && kill -ABRT "${d#/proc/}" && echo sent; done; true`)
+	if err != nil {
+		return err
+	}
+	if code != 0 || !strings.Contains(out, "sent") {
+		return fmt.Errorf("no Asterisk process to send SIGABRT to: %s", strings.TrimSpace(out))
+	}
+	wctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+	_, err = a.s.Docker.WaitContainer(wctx, a.ID)
+	return err
+}
+
+// CoreDir is where Report saves the cores of a crashed Asterisk:
+// NEOPBX_CALLS_CORES when it is absolute, else neopbx-calls-cores in the
+// temporary folder. The test container gets it from the host, so a core
+// outlives the run.
+// .github/test-stack/backtrace.sh prints their backtraces.
+func CoreDir() string {
+	if d := os.Getenv(envCores); filepath.IsAbs(d) {
+		return d
+	}
+	return filepath.Join(os.TempDir(), "neopbx-calls-cores")
+}
+
+// coreFolders are where a core of the container can be: the folder of an
+// absolute core_pattern such as /tmp/core.%e.%p.%t, and
+// Asterisk's run folder, where a bare "core" pattern puts it.
+var coreFolders = []string{"/tmp", "/var/run/asterisk", "/var/lib/asterisk"}
+
+// cores saves the cores a stopped container left to CoreDir and says
+// where they are, or why there is none.
+func (a *Asterisk) cores(ctx context.Context, exitCode int) string {
+	var b strings.Builder
+	var found []string
+	seen := 0
+	for _, dir := range coreFolders {
+		tarball, err := a.s.Docker.Download(ctx, a.ID, dir)
+		if err != nil {
+			continue
+		}
+		files, err := docker.Untar(tarball)
+		if err != nil {
+			continue
+		}
+		for name, data := range files {
+			if !strings.HasPrefix(path.Base(name), "core") || len(data) == 0 {
+				continue
+			}
+			seen++
+			if err := os.MkdirAll(CoreDir(), 0o755); err != nil {
+				fmt.Fprintf(&b, "--- core %s: %v\n", name, err)
+				continue
+			}
+			out := filepath.Join(CoreDir(), a.Name+"-"+path.Base(name))
+			if err := os.WriteFile(out, data, 0o644); err != nil {
+				fmt.Fprintf(&b, "--- core %s: %v\n", name, err)
+				continue
+			}
+			found = append(found, fmt.Sprintf("%s (%d bytes, from %s)", out, len(data), path.Join(dir, path.Base(name))))
+		}
+	}
+	sort.Strings(found)
+	switch {
+	case len(found) > 0:
+		fmt.Fprintf(&b, "--- cores, for .github/test-stack/backtrace.sh %s %s:\n%s\n", a.s.Image, CoreDir(), strings.Join(found, "\n"))
+	case seen == 0 && signalName(exitCode) != "" && exitCode != 128+9 && exitCode != 128+15:
+		pattern, _ := os.ReadFile("/proc/sys/kernel/core_pattern")
+		fmt.Fprintf(&b, "--- no core in the container: the kernel's core_pattern is %q; "+
+			"an absolute one such as /tmp/core.%%e.%%p.%%t puts it where this report looks "+
+			"(sudo sysctl -w kernel.core_pattern=/tmp/core.%%e.%%p.%%t)\n", strings.TrimSpace(string(pattern)))
 	}
 	return b.String()
 }

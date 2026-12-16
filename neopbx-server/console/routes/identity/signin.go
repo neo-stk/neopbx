@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"net/http"
 	"net/url"
 	"strings"
@@ -60,17 +61,20 @@ func Register(d *kit.Deps, a *authn.Service, id *identity.Service, appComplete f
 
 	view, edit := d.RequirePermission("integration.view"), d.RequirePermission("integration.edit")
 	d.Router.Get("/api/settings/oidc/providers", h.listProviders, view)
-	d.Router.Post("/api/settings/oidc/providers", h.createProvider, edit, a.StepUpForSessions)
+	// The routes that write or test sign-in settings say so here
+	// (signinsettings, decision P151b)
+	d.Router.Post("/api/settings/oidc/providers", h.createProvider, edit, signinsettings.Changes(d, a, signinsettings.AreaSingleSignOn))
 	d.Router.Post("/api/settings/oidc/discover", h.discover, edit)
 	d.Router.Get("/api/settings/oidc/providers/{id}", h.getProvider, view)
-	d.Router.Patch("/api/settings/oidc/providers/{id}", h.updateProvider, edit, a.StepUpForSessions)
-	d.Router.Delete("/api/settings/oidc/providers/{id}", h.deleteProvider, edit, a.StepUpForSessions)
+	d.Router.Patch("/api/settings/oidc/providers/{id}", h.updateProvider, edit, signinsettings.Changes(d, a, signinsettings.AreaSingleSignOn))
+	d.Router.Delete("/api/settings/oidc/providers/{id}", h.deleteProvider, edit, signinsettings.Changes(d, a, signinsettings.AreaSingleSignOn))
 	d.Router.Get("/api/settings/oidc/providers/{id}/icon", h.getIcon(false), view)
-	d.Router.Put("/api/settings/oidc/providers/{id}/icon", h.setIcon, edit, a.StepUpForSessions, kit.TakesUpload("*/*"))
-	d.Router.Delete("/api/settings/oidc/providers/{id}/icon", h.removeIcon, edit, a.StepUpForSessions)
+	d.Router.Put("/api/settings/oidc/providers/{id}/icon", h.setIcon, edit, signinsettings.Changes(d, a, signinsettings.AreaSingleSignOn),
+		kit.TakesUpload("*/*"))
+	d.Router.Delete("/api/settings/oidc/providers/{id}/icon", h.removeIcon, edit, signinsettings.Changes(d, a, signinsettings.AreaSingleSignOn))
 	d.Router.Get("/api/settings/ldap", h.getDirectory, view)
-	d.Router.Patch("/api/settings/ldap", h.saveDirectory, edit, a.StepUpForSessions)
-	d.Router.Post("/api/settings/ldap/test", h.testDirectory, edit)
+	d.Router.Patch("/api/settings/ldap", h.saveDirectory, edit, signinsettings.Changes(d, a, signinsettings.AreaDirectory))
+	d.Router.Post("/api/settings/ldap/test", h.testDirectory, edit, signinsettings.Tests(signinsettings.AreaDirectory))
 }
 
 // cookieName holds the states of the provider sign-ins the browser

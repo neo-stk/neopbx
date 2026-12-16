@@ -26,7 +26,7 @@ routes under `console/routes/{signin,shell,users,departments,roles,tokens,me}`.
 
 | Role | Kind | Rank | Default rights |
 |---|---|---|---|
-| `owner` | system | 100 | Everything, fixed. Only the owner gives and takes system roles. |
+| `owner` | system | 100 | Everything, fixed. Only the owner gives and takes system roles, after a step-up; an API token only while tokens may change sign-in settings ([identity.md](identity.md)). |
 | `system_admin` | system | 90 | Everything except recordings, reports and listening in. |
 | `manager` | department | 40 | Accounts, call handling, recordings, reports, listening in and provider search in the department. |
 | `group_admin` | department | 30 | Accounts, call handling configuration and provider search in the department. |

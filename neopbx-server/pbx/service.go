@@ -113,6 +113,10 @@ type Options struct {
 	// Next picks what follows when an application gives up (voicemail
 	// after no answer); nil ends the call.
 	Next engine.Next
+	// Outdated, when set, hears once per start that the Asterisk the
+	// server talks to is an older build than it expects (the event log
+	// writes it).
+	Outdated func(AsteriskBuild)
 }
 
 // RestartWhen says when Asterisk restarts.
@@ -216,6 +220,8 @@ type AsteriskInfo struct {
 	Version    string
 	StartedAt  time.Time
 	ReloadedAt time.Time
+	// Build is the build the server read at the connect; nil until then.
+	Build *AsteriskBuild
 }
 
 // ConfigStatus is the state of Asterisk's configuration files.
@@ -308,6 +314,15 @@ type Service struct {
 	// ends those watches (Start sets it).
 	watching map[string]bool
 	life     context.Context
+	// trunkLocks let one sign-in of a trunk through at a time; signIns
+	// holds the sign-ins still waiting for their answer. Both by endpoint
+	// name, under signMu (signin.go, #1867).
+	signMu     sync.Mutex
+	trunkLocks map[string]chan struct{}
+	signIns    map[string]*signIn
+	// outdatedSaid is set once the server said an older Asterisk build
+	// (Options.Outdated): once per start.
+	outdatedSaid bool
 
 	// Counters for the tests.
 	applies  atomic.Int64
@@ -324,6 +339,9 @@ type state struct {
 	reconnects    int64
 	linkError     string
 	info          *ari.Info
+	// build is the running Asterisk's build (AsteriskBuild), read again
+	// after every connect.
+	build AsteriskBuild
 
 	revision        string
 	appliedAt       time.Time
@@ -668,6 +686,10 @@ func (s *Service) Status(ctx context.Context) Status {
 	}
 	if s.st.info != nil {
 		st.Asterisk = &AsteriskInfo{Version: s.st.info.Version, StartedAt: s.st.info.StartedAt, ReloadedAt: s.st.info.ReloadedAt}
+		if s.st.build.Read {
+			b := s.st.build
+			st.Asterisk.Build = &b
+		}
 	}
 	applied := s.st.applied
 	online := s.st.online
@@ -961,12 +983,23 @@ func (s *Service) recheckRestart() {
 	}
 }
 
+// OweReload notes that a module's files changed outside the
+// configuration folder, now: the next connect reloads it unless Asterisk
+// started after this (the media folder's music after a repair, #1885).
+func (s *Service) OweReload(module string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.st.pending[module] = true
+	s.st.pendingAt = time.Now()
+}
+
 // onConnect runs after every connect: it learns Asterisk's start time,
 // reloads what changed while Asterisk could not be reached, checks
 // whether a restart is needed, and counts the registered devices.
 func (s *Service) onConnect(ctx context.Context) {
 	ictx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
+	s.readBuild(ictx)
 	info, err := s.o.Link.Info(ictx)
 	if err != nil {
 		logging.Logf("pbx", "WARN: Asterisk did not say when it started: %v", err)
@@ -1181,6 +1214,9 @@ func (s *Service) observe(ev asterisk.Event) {
 			s.st.linkError = e.Err.Error()
 		}
 		s.st.online = map[string]bool{}
+		// The Asterisk that answers next may be another build: the guard
+		// asks it again rather than use this one's level
+		s.st.build = AsteriskBuild{}
 		s.mu.Unlock()
 		s.o.Metrics.SetConnected(false)
 		logging.Logf("pbx", "WARN: no connection to Asterisk (%v); new calls take the failsafe dialplan until it is back", e.Err)

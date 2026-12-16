@@ -22,6 +22,8 @@ export interface LinkContext {
 	confirmLinks: boolean;
 	/** A phone system's emergency numbers, null before the app knows them (#1258) */
 	emergencyList?: (systemId: string) => EmergencyList | null;
+	/** A phone system's server read the number as an emergency call for the person (#1916) */
+	serverSaysEmergency?: boolean;
 }
 
 export type LinkDecision =
@@ -47,10 +49,13 @@ export function decideLinkAction(link: string, ctx: LinkContext): LinkDecision {
 	const scheme = schemeOfLink(link);
 	const number = numberOfLink(link);
 	if (!scheme || !number) return { kind: 'ignore' };
-	const emergency = isEmergencyNumber(
-		number,
-		ctx.systems.map((s) => ctx.emergencyList?.(s.id) ?? null)
-	);
+	// The server's own reading counts too: it knows the outside lines and
+	// the site's country, which the lists do not (#1916)
+	const emergency =
+		isEmergencyNumber(
+			number,
+			ctx.systems.map((s) => ctx.emergencyList?.(s.id) ?? null)
+		) || ctx.serverSaysEmergency === true;
 	if (ctx.systems.length === 0) return { kind: 'no-system', number, scheme, emergency };
 
 	const validDefault =

@@ -44,8 +44,7 @@ func seedSpeech(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)`, speech.SettingsKey, raw,
-		store.TimeValue(s.now)); err != nil {
+	if err := store.PutConfig(ctx, tx, speech.SettingsKey, string(raw), s.now); err != nil {
 		return "", err
 	}
 	messages := map[string]seededTranscript{
