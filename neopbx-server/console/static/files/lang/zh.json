@@ -420,6 +420,7 @@
     "did_range_invalid": "范围需要两个位数相同的号码，第一个不大于最后一个，且最多 1000 个号码。",
     "did_taken": "该号码已在某个中继上。",
     "directory_bind_failed": "目录拒绝了服务账户。请检查其 DN 和密码。",
+    "directory_password_required": "要测试已保存服务器以外的服务器，请输入绑定密码。已保存的密码只会发送到保存时对应的服务器。",
     "directory_release_needs_disabled": "只有已停用的账户才能释放其目录条目。请先停用该账户。",
     "directory_settings_invalid": "某项目录设置无效。请检查主机、端口、安全、过滤器和超时。",
     "directory_unavailable": "目录没有响应。请稍后再试或联系管理员。",
@@ -597,9 +598,9 @@
     "mail_notice_invalid": "其中一个通知不存在。",
     "mail_password_required": "更改主机、端口或用户名时，请重新输入密码。已保存的密码只会发送到当初为其输入的服务器。",
     "mail_port_invalid": "端口必须是 1 到 65535 之间的数字。",
-    "mail_relay_needs_console": "API 令牌只能更改发件人和通知。请在控制台中更改邮件服务器、端口、连接类型、用户名和密码。",
     "mail_security_invalid": "连接必须是 STARTTLS、TLS 或无。",
     "mail_template_key_invalid": "此文本不属于这封邮件。",
+    "mail_template_link": "登录邮件不能包含自己的链接、网址或邮件地址。指向服务器的链接由服务器自行添加。请使用纯文本和显示的变量。",
     "mail_template_no_variables": "此文本不能使用变量。",
     "mail_template_not_found": "没有这封邮件。",
     "mail_template_too_long": "文本最多 {max} 个字符。",
@@ -711,6 +712,7 @@
     "music_order_invalid": "请按新顺序列出类别中的每个文件各一次。",
     "music_sort_invalid": "类别以随机或按顺序播放。",
     "music_title_invalid": "请为文件取一个单行、最多 120 个字符的标题。",
+    "name_has_link": "名称不能包含网址：不能有 https://、www. 或后跟路径的主机名。",
     "name_invalid": "名称为 1 到 80 个字符，不含引号、尖括号、反斜杠或分号。",
     "name_too_long": "名字最多 100 个字符。",
     "network_external_invalid": "外部地址必须是 IP 地址或主机名。",
@@ -909,6 +911,7 @@
     "redirect_not_set_up": "此重定向服务的账户尚未设置。请在配置设置中填写。",
     "refused_range_not_found": "该号段不存在。",
     "refused_range_taken": "该号段已被拒绝。",
+    "relay_notice_not_sent": "无法通过当前邮件服务器将此更改通知所有者，因此未进行更改：{reason}。请在控制台中更改邮件服务器。",
     "reply_body_invalid": "请输入 1 到 500 个字符的回复。",
     "reply_unavailable": "无法向此来电者发送消息。",
     "report_filter_invalid": "报表的某个筛选条件无效：{param}。",
@@ -921,6 +924,7 @@
     "restore_commit_unknown": "服务器无法确认数据库是否已接受恢复。请检查数据库连接，然后重新启动服务器以完成恢复。",
     "restore_failed": "恢复在服务器启动时失败并已撤销；服务器使用之前的数据运行。原因记录在服务器日志中；请修复后重新开始恢复。",
     "restore_interrupted": "恢复已中断并已撤销；服务器使用之前的数据运行。请重新开始恢复。",
+    "restore_needs_console": "API 令牌无法恢复备份。请在控制台的“设置 > 备份与更新”中恢复，或在服务器上使用 neopbx-server restore。",
     "restore_pending": "有待生效的恢复操作正在等待服务器重启，请先重启服务器。",
     "restore_stopped": "恢复既无法完成也无法撤销。其文件已保留；原因记录在服务器日志中。请修复后重新启动服务器。",
     "retention_invalid": "每种日志保留 {min} 到 {max} 天。",
@@ -937,6 +941,7 @@
     "role_not_department": "这不是部门角色。",
     "role_not_found": "此角色不存在。",
     "role_not_system": "这不是系统角色。",
+    "roles_notice_not_sent": "无法将对系统角色或拥有系统角色的账户的此更改通知所有者，因此未进行更改：{reason}。请在控制台中进行更改。",
     "route_point_call_not_waiting": "此通话已不在此路由点等待。",
     "route_point_not_found": "此路由点不存在，或你无权查看。",
     "route_point_timeout_invalid": "等待时间必须为 1 到 300 秒。",
@@ -1024,6 +1029,7 @@
     "standby_failed": "未成功：{error}",
     "standby_failures_to_take_over_invalid": "接管前的失败检查次数必须在 2 到 100 之间。",
     "standby_hook_invalid": "脚本必须是绝对路径，例如 /usr/local/bin/move-address。",
+    "standby_needs_console": "API 令牌不能更改备用服务器，也不能开始接管，因为两者都会恢复备份。请在控制台的 设置 > 备份和更新 中操作。",
     "standby_no_backup": "备用服务器还没有主服务器的已检查备份。",
     "standby_none_found": "备份目标中没有主服务器的备份。",
     "standby_not_standby": "此服务器不是备用服务器。",
@@ -1061,6 +1067,7 @@
     "token_permission": "您只能将自己拥有的权限授予令牌。",
     "token_purpose": "此令牌只用于一个用途，不能使用此地址。",
     "token_read_only": "此 API 令牌仅允许读取。",
+    "token_sign_in_settings_off": "API 令牌不能更改登录设置：单点登录、目录、邮件服务器、登录邮件文本、证书的主机名、应用的登录设置或备用服务器的备份目标。请在 设置 > 服务器 > API 令牌 中允许，或在控制台中更改。",
     "token_too_many": "您的账户已达到令牌数量上限。请先撤销一个令牌。",
     "too_many_accounts": "一次最多指定 200 个账户。",
     "too_many_exceptions": "一个分机最多可有 50 条例外。",
@@ -9264,6 +9271,7 @@
       },
       "app_invitation_used": {
         "lead_app": "你的账户 {username} 已通过邀请在应用 {name} 中设置。",
+        "lead_app_unnamed": "你的账户 {username} 已通过邀请在一个应用中设置。",
         "lead_browser": "已通过你的邀请为账户 {username} 设置了密码。",
         "not_you": "如果这不是你本人操作，请立即告知管理员。管理员可以结束该会话并给你发送新链接。",
         "subject": "你的账户已设置"
@@ -9363,6 +9371,9 @@
         "subject": "你的账户有新的登录"
       },
       "not_you": "如果这不是你本人，请立即更改密码并告知管理员。",
+      "notice_reason_mail_off": "此服务器的邮件已关闭",
+      "notice_reason_no_owner_address": "没有所有者有电子邮件地址",
+      "notice_reason_refused": "当前邮件服务器拒绝了这封邮件",
       "open_console": "打开 NeoPBX",
       "password_changed": {
         "lead_link": "{username} 的密码已通过密码链接设置。",
@@ -9392,12 +9403,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "通行密钥 {name} 已添加到 {username}。",
+        "lead_passkey_unnamed": "一个通行密钥已添加到 {username}。",
         "lead_totp": "现在由身份验证器应用确认 {username} 的登录。",
         "subject": "你的账户已添加第二因素"
       },
       "second_factor_removed": {
         "lead_admin": "管理员已移除 {username} 的身份验证器应用和通行密钥。",
         "lead_passkey": "通行密钥 {name} 已从 {username} 移除。",
+        "lead_passkey_unnamed": "一个通行密钥已从 {username} 移除。",
         "lead_totp": "身份验证器应用不再确认 {username} 的登录。",
         "subject": "你的账户已移除一个第二因素"
       },
@@ -9409,6 +9422,25 @@
         "note": "要再次放行某个地址，请在控制台中删除其条目或允许它。",
         "subject": "已阻止的地址：{count}",
         "until": "至 {time}"
+      },
+      "settings_by_session": {
+        "lead": "{username} 在控制台中更改了：{setting}。",
+        "not_you": "如果你没有预料到此更改，请在控制台中检查系统角色。",
+        "subject": "系统角色已更改"
+      },
+      "settings_by_token": {
+        "lead": "{username} 的 API 令牌 {name} 更改了：{setting}。这些设置决定登录和密码重置的去向。",
+        "lead_unnamed": "{username} 的一个 API 令牌更改了：{setting}。这些设置决定登录和密码重置的去向。",
+        "not_you": "如果你没有预料到此更改，请撤销该令牌并在控制台中检查该设置。",
+        "setting_app_sign_in": "手机和桌面应用的登录设置",
+        "setting_directory": "目录连接",
+        "setting_mail_server": "邮件服务器",
+        "setting_mail_texts": "登录邮件的文字",
+        "setting_public_host": "证书的主机名（控制台地址随之变化）",
+        "setting_roles": "系统角色（决定谁可以更改服务器设置、集成和角色）",
+        "setting_single_sign_on": "单点登录提供方",
+        "setting_standby_target": "备用服务器的备份目标",
+        "subject": "一个 API 令牌更改了登录的去向"
       },
       "system_alert": {
         "action": "打开事件日志",
@@ -9426,6 +9458,7 @@
       },
       "token_created": {
         "lead": "已为 {username} 创建 API 令牌 {name}。它可以用此账户的权限使用 API。",
+        "lead_unnamed": "已为 {username} 创建一个 API 令牌。它可以用此账户的权限使用 API。",
         "not_you": "如果不是你创建的，请在 API 令牌页面撤销它并告知管理员。",
         "subject": "你的账户有新的 API 令牌"
       },
@@ -9868,6 +9901,9 @@
     "allow_from_help": "可以打开控制台的地址或网络（CIDR）。留空：全部允许。你的地址是 {address}。",
     "allow_from_invalid": "请使用地址或网络，例如 192.0.2.0/24。",
     "allow_from_mine": "我的地址",
+    "api_tokens_change_sign_in": "允许 API 令牌更改登录和邮件服务器设置",
+    "api_tokens_change_sign_in_help": "单点登录、目录、邮件服务器和登录邮件的文字决定登录和密码重置的去向及内容。关闭时，只有确认了密码的管理员才能更改。开启时，令牌的每次更改都会通过邮件通知所有者。",
+    "api_tokens_title": "API 令牌",
     "appearance": {
       "accent_dark": "强调色（深色主题）",
       "accent_help": "链接、按钮和焦点环。留空则保留主题自带的颜色。",

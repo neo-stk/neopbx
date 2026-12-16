@@ -56,7 +56,7 @@ func TestMailSettingsTokenChangesOnlySenderAndNotices(t *testing.T) {
 				}
 				allowed := script(owner, map[string]any{"permissions": []string{"server.config"}})
 				// The relay is the console's: a token may not set it up
-				if reply := allowed.do("PUT", path, relaySettings); reply.status != 403 || reply.code() != "mail_relay_needs_console" ||
+				if reply := allowed.do("PUT", path, relaySettings); reply.status != 403 || reply.code() != "token_sign_in_settings_off" ||
 					!strings.Contains(reply.body["error"].(string), "in the console") {
 					t.Errorf("token sets up the relay: %d %s", reply.status, reply.raw)
 				}
@@ -81,11 +81,13 @@ func TestMailSettingsTokenChangesOnlySenderAndNotices(t *testing.T) {
 						body[k] = v
 					}
 					body[field] = value
-					if reply := allowed.do("PUT", path, body); reply.status != 403 || reply.code() != "mail_relay_needs_console" {
+					// With the password, so the refusal is the setting's
+					body["password"] = "relay password"
+					if reply := allowed.do("PUT", path, body); reply.status != 403 || reply.code() != "token_sign_in_settings_off" {
 						t.Errorf("token changes %s: %d %s", field, reply.status, reply.code())
 					}
 				}
-				if reply := allowed.do("PUT", path, map[string]any{"host": ""}); reply.status != 403 || reply.code() != "mail_relay_needs_console" {
+				if reply := allowed.do("PUT", path, map[string]any{"host": ""}); reply.status != 403 || reply.code() != "token_sign_in_settings_off" {
 					t.Errorf("token turns mail off: %d %s", reply.status, reply.code())
 				}
 				if got := allowed.do("GET", path, nil).data(); got["host"] != relay.Host || got["username"] != "pbx" {
@@ -114,7 +116,7 @@ func TestATokenCannotRedirectThePasswordReset(t *testing.T) {
 			want(t, 201, "token").data()["token"].(string)
 		if reply := script.do("PUT", "/api/settings/mail", map[string]any{"host": other.Host, "port": other.Port, "security": "starttls",
 			"username": "catch", "password": "catch password", "from_address": "pbx@fernhill-it.example"}); reply.status != 403 ||
-			reply.code() != "mail_relay_needs_console" {
+			reply.code() != "token_sign_in_settings_off" {
 			t.Fatalf("token points the relay elsewhere: %d %s", reply.status, reply.raw)
 		}
 		app.client("198.51.100.7").do("POST", "/api/auth/password-reset", map[string]any{"login": "olivia"}).want(t, 200, "reset")

@@ -420,6 +420,7 @@
     "did_range_invalid": "Rozsah potřebuje dvě čísla se stejným počtem číslic, první nesmí být větší než poslední a nejvýše 1000 čísel.",
     "did_taken": "Toto číslo už je na trunku.",
     "directory_bind_failed": "Adresář odmítl servisní účet. Zkontrolujte jeho DN a heslo.",
+    "directory_password_required": "Pro test jiného serveru, než je uložený, zadejte heslo pro připojení. Uložené heslo jde jen na server, pro který bylo uloženo.",
     "directory_release_needs_disabled": "Záznam v adresáři uvolní jen zakázaný účet. Nejdřív účet zakažte.",
     "directory_settings_invalid": "Nastavení adresáře je neplatné. Zkontrolujte hostitele, port, zabezpečení, filtry a časový limit.",
     "directory_unavailable": "Adresář neodpovídá. Zkuste to později nebo se zeptejte správce.",
@@ -597,9 +598,9 @@
     "mail_notice_invalid": "Jedno z oznámení neexistuje.",
     "mail_password_required": "Při změně hostitele, portu nebo uživatelského jména zadejte heslo znovu. Uložené heslo jde jen na server, pro který bylo zadáno.",
     "mail_port_invalid": "Port musí být číslo od 1 do 65535.",
-    "mail_relay_needs_console": "Token API může měnit jen odesílatele a upozornění. Poštovní server, port, typ připojení, uživatelské jméno a heslo změňte v konzoli.",
     "mail_security_invalid": "Spojení musí být STARTTLS, TLS nebo žádné.",
     "mail_template_key_invalid": "Tento text nepatří k tomuto e-mailu.",
+    "mail_template_link": "Přihlašovací e-maily nesmí obsahovat vlastní odkazy ani webové či e-mailové adresy. Odkaz na sebe přidá server sám. Použijte prostý text a zobrazené proměnné.",
     "mail_template_no_variables": "Tento text nesmí používat proměnné.",
     "mail_template_not_found": "Takový e-mail neexistuje.",
     "mail_template_too_long": "Text smí mít nejvýš {max} znaků.",
@@ -711,6 +712,7 @@
     "music_order_invalid": "Uveď každý soubor třídy jednou, v novém pořadí.",
     "music_sort_invalid": "Třída hraje náhodně nebo po pořadí.",
     "music_title_invalid": "Dej souboru název o nejvýše 120 znacích na jednom řádku.",
+    "name_has_link": "Jméno nesmí obsahovat webovou adresu: nic s https://, www. ani název hostitele s cestou za ním.",
     "name_invalid": "Název má 1 až 80 znaků, bez uvozovek, lomených závorek, zpětných lomítek a středníků.",
     "name_too_long": "Jméno má nejvýše 100 znaků.",
     "network_external_invalid": "Vnější adresa musí být IP adresa nebo název hostitele.",
@@ -909,6 +911,7 @@
     "redirect_not_set_up": "Účet této přesměrovací služby není nastaven. Zadejte ho v nastavení zřizování.",
     "refused_range_not_found": "Tento rozsah neexistuje.",
     "refused_range_taken": "Tento rozsah je už odmítán.",
+    "relay_notice_not_sent": "Vlastníky nebylo možné o této změně informovat přes stávající poštovní server, proto nebyla provedena: {reason}. Změňte poštovní server v konzoli.",
     "reply_body_invalid": "Napište odpověď v délce 1 až 500 znaků.",
     "reply_unavailable": "Tomuto volajícímu nelze poslat zprávu.",
     "report_filter_invalid": "Filtr přehledu je neplatný: {param}.",
@@ -921,6 +924,7 @@
     "restore_commit_unknown": "Server nemohl ověřit, zda databáze obnovení přijala. Zkontrolujte připojení k databázi a pak server spusťte znovu, aby ho dokončil.",
     "restore_failed": "Obnovení selhalo při startu serveru a bylo vráceno zpět; server běží se svými dřívějšími daty. Příčinu najdete v záznamu serveru; odstraňte ji a spusťte obnovení znovu.",
     "restore_interrupted": "Obnovení bylo přerušeno a vráceno zpět; server běží se svými dřívějšími daty. Spusťte obnovení znovu.",
+    "restore_needs_console": "Token API nemůže obnovit zálohu. Obnovte ji v konzoli v části Nastavení > Zálohy a aktualizace, nebo příkazem neopbx-server restore na serveru.",
     "restore_pending": "Obnova čeká na restart serveru. Nejdřív server restartujte.",
     "restore_stopped": "Obnovení nešlo dokončit ani vrátit zpět. Jeho soubory zůstávají; příčinu najdete v záznamu serveru. Odstraňte ji a spusťte server znovu.",
     "retention_invalid": "Uchovávej každý záznam {min} až {max} dní.",
@@ -937,6 +941,7 @@
     "role_not_department": "Toto není role oddělení.",
     "role_not_found": "Tato role neexistuje.",
     "role_not_system": "Toto není systémová role.",
+    "roles_notice_not_sent": "Vlastníky nebylo možné informovat o této změně systémové role nebo účtu, který ji má, proto nebyla provedena: {reason}. Proveďte změnu v konzoli.",
     "route_point_call_not_waiting": "Tento hovor už na tomto směrovacím bodu nečeká.",
     "route_point_not_found": "Tento směrovací bod neexistuje, nebo ho nesmíte vidět.",
     "route_point_timeout_invalid": "Doba čekání musí být 1 až 300 sekund.",
@@ -1024,6 +1029,7 @@
     "standby_failed": "Nepodařilo se: {error}",
     "standby_failures_to_take_over_invalid": "Počet neúspěšných kontrol před převzetím musí být 2 až 100.",
     "standby_hook_invalid": "Skript musí být absolutní cesta, například /usr/local/bin/move-address.",
+    "standby_needs_console": "API token nemůže měnit záložní server ani spustit převzetí, protože obojí obnovuje zálohu. Udělejte to v konzoli v Nastavení > Zálohy a aktualizace.",
     "standby_no_backup": "Záložní server zatím nemá ověřenou zálohu aktivního serveru.",
     "standby_none_found": "Cíl záloh neobsahuje žádnou zálohu aktivního serveru.",
     "standby_not_standby": "Tento server není záložní server.",
@@ -1061,6 +1067,7 @@
     "token_permission": "Tokenu můžete přidělit pouze oprávnění, která máte i vy.",
     "token_purpose": "Tento token slouží jedinému účelu a nemůže použít tuto adresu.",
     "token_read_only": "Tento token API umožňuje pouze čtení.",
+    "token_sign_in_settings_off": "API tokeny nesmí měnit nastavení přihlášení: jednotné přihlášení, adresář, poštovní server, texty přihlašovacích e-mailů, název hostitele certifikátu, nastavení přihlášení aplikací ani cíl zálohy záložního serveru. Povolte to v Nastavení > Server > API tokeny, nebo změnu proveďte v konzoli.",
     "token_too_many": "Váš účet dosáhl maximálního počtu tokenů. Nejprve jeden zneplatněte.",
     "too_many_accounts": "Uveď najednou nejvýš 200 účtů.",
     "too_many_exceptions": "Linka může mít až 50 výjimek.",
@@ -9265,6 +9272,7 @@
       },
       "app_invitation_used": {
         "lead_app": "Váš účet {username} byl nastaven pomocí pozvánky v aplikaci {name}.",
+        "lead_app_unnamed": "Váš účet {username} byl nastaven pomocí pozvánky v aplikaci.",
         "lead_browser": "Pomocí vaší pozvánky bylo pro účet {username} zvoleno heslo.",
         "not_you": "Pokud jste to nebyli vy, hned to řekněte správci. Může tu relaci ukončit a poslat vám nový odkaz.",
         "subject": "Váš účet byl nastaven"
@@ -9364,6 +9372,9 @@
         "subject": "Nové přihlášení k vašemu účtu"
       },
       "not_you": "Pokud jste to nebyli vy, hned si změňte heslo a dejte vědět správci.",
+      "notice_reason_mail_off": "pošta je na tomto serveru vypnutá",
+      "notice_reason_no_owner_address": "žádný vlastník nemá e-mailovou adresu",
+      "notice_reason_refused": "současný poštovní server e-mail odmítl",
       "open_console": "Otevřít NeoPBX",
       "password_changed": {
         "lead_link": "Heslo pro {username} bylo nastaveno odkazem pro heslo.",
@@ -9393,12 +9404,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "Přístupový klíč {name} byl přidán k {username}.",
+        "lead_passkey_unnamed": "K {username} byl přidán přístupový klíč.",
         "lead_totp": "Ověřovací aplikace nyní potvrzuje přihlášení k {username}.",
         "subject": "K vašemu účtu byl přidán druhý faktor"
       },
       "second_factor_removed": {
         "lead_admin": "Správce odebral ověřovací aplikaci a přístupové klíče účtu {username}.",
         "lead_passkey": "Přístupový klíč {name} byl odebrán z {username}.",
+        "lead_passkey_unnamed": "Z {username} byl odebrán přístupový klíč.",
         "lead_totp": "Ověřovací aplikace už nepotvrzuje přihlášení k {username}.",
         "subject": "Z vašeho účtu byl odebrán druhý faktor"
       },
@@ -9410,6 +9423,25 @@
         "note": "Chcete-li adresu znovu pustit, odstraňte její položku v konzoli nebo ji povolte.",
         "subject": "Zablokované adresy: {count}",
         "until": "do {time}"
+      },
+      "settings_by_session": {
+        "lead": "{username} v konzoli změnil: {setting}.",
+        "not_you": "Pokud jste tuto změnu nečekali, zkontrolujte systémové role v konzoli.",
+        "subject": "Změnila se systémová role"
+      },
+      "settings_by_token": {
+        "lead": "Token API {name} uživatele {username} změnil: {setting}. Tato nastavení určují, kam jdou přihlášení a obnovení hesel.",
+        "lead_unnamed": "Token API uživatele {username} změnil: {setting}. Tato nastavení určují, kam jdou přihlášení a obnovení hesel.",
+        "not_you": "Pokud jste tuto změnu nečekali, odvolejte token a zkontrolujte nastavení v konzoli.",
+        "setting_app_sign_in": "nastavení přihlášení telefonních a desktopových aplikací",
+        "setting_directory": "připojení k adresáři",
+        "setting_mail_server": "poštovní server",
+        "setting_mail_texts": "texty přihlašovacích e-mailů",
+        "setting_public_host": "název hostitele certifikátu, kterým se řídí adresa konzole",
+        "setting_roles": "systémové role, které určují, kdo smí měnit nastavení serveru, integrace a role",
+        "setting_single_sign_on": "poskytovatele jednotného přihlášení",
+        "setting_standby_target": "cíl zálohy záložního serveru",
+        "subject": "Token API změnil, kam jdou přihlášení"
       },
       "system_alert": {
         "action": "Otevřít protokol událostí",
@@ -9427,6 +9459,7 @@
       },
       "token_created": {
         "lead": "Token API {name} byl vytvořen pro {username}. Může používat API s oprávněními tohoto účtu.",
+        "lead_unnamed": "Pro {username} byl vytvořen token API. Může používat API s oprávněními tohoto účtu.",
         "not_you": "Pokud jste ho nevytvořili vy, zrušte ho na stránce API tokeny a dejte vědět správci.",
         "subject": "Nový token API pro váš účet"
       },
@@ -9869,6 +9902,9 @@
     "allow_from_help": "Adresy nebo sítě (CIDR), které smí otevřít konzoli. Prázdné: všechny. Tvoje adresa je {address}.",
     "allow_from_invalid": "Použij adresu nebo síť jako 192.0.2.0/24.",
     "allow_from_mine": "Moje adresa",
+    "api_tokens_change_sign_in": "Tokeny API smí měnit nastavení přihlášení a poštovního serveru",
+    "api_tokens_change_sign_in_help": "Jednotné přihlášení, adresář, poštovní server a texty přihlašovacích e-mailů určují, kam jdou přihlášení a obnovení hesel a co v nich stojí. Vypnuto: mění je jen správce, který potvrdí své heslo. Zapnuto: každá změna tokenem se pošle e-mailem vlastníkům.",
+    "api_tokens_title": "Tokeny API",
     "appearance": {
       "accent_dark": "Barva zvýraznění, tmavý motiv",
       "accent_help": "Odkazy, tlačítka a rámeček fokusu. Prázdné ponechá barvu motivu.",

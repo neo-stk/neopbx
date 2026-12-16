@@ -26,22 +26,73 @@ func (d *DB) GetConfig(ctx context.Context, key string) (value string, ok bool, 
 
 // SetConfig saves a setting, replacing what was saved.
 func (d *DB) SetConfig(ctx context.Context, key, value string) error {
-	_, err := d.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
+	return PutConfig(ctx, d, key, value, time.Now())
+}
+
+// DeleteConfig removes a saved setting, so the environment or the default
+// applies again. Removing one that was never saved is no error.
+func (d *DB) DeleteConfig(ctx context.Context, key string) error {
+	return DropConfig(ctx, d, key)
+}
+
+// Every write of server_config goes through the functions below, in this
+// package: a test of the console fails for SQL elsewhere that writes it,
+// so it can see from the keys a function names which settings it changes
+// (console/signin_settings_routes_test.go).
+
+// PutConfig saves a setting through q, the database or a transaction,
+// replacing what was saved.
+func PutConfig(ctx context.Context, q Querier, key, value string, now time.Time) error {
+	_, err := q.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
 		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-		key, value, TimeValue(time.Now()))
+		key, value, TimeValue(now))
 	if err != nil {
 		return fmt.Errorf("save setting %s: %w", key, err)
 	}
 	return nil
 }
 
-// DeleteConfig removes a saved setting, so the environment or the default
-// applies again. Removing one that was never saved is no error.
-func (d *DB) DeleteConfig(ctx context.Context, key string) error {
-	if _, err := d.Exec(ctx, `DELETE FROM server_config WHERE key = ?`, key); err != nil {
+// AddConfig saves a setting only when none is saved under its key.
+func AddConfig(ctx context.Context, q Querier, key, value string, now time.Time) error {
+	_, err := q.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING`,
+		key, value, TimeValue(now))
+	if err != nil {
+		return fmt.Errorf("save setting %s: %w", key, err)
+	}
+	return nil
+}
+
+// SwapConfig saves a setting only while it holds old, or while none is
+// saved, and reports whether it did.
+func SwapConfig(ctx context.Context, q Querier, key, old, value string, now time.Time) (bool, error) {
+	res, err := q.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+		WHERE server_config.value = ?`, key, value, TimeValue(now), old)
+	if err != nil {
+		return false, fmt.Errorf("save setting %s: %w", key, err)
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
+// DropConfig removes a saved setting through q. Removing one that was
+// never saved is no error.
+func DropConfig(ctx context.Context, q Querier, key string) error {
+	if _, err := q.Exec(ctx, `DELETE FROM server_config WHERE key = ?`, key); err != nil {
 		return fmt.Errorf("remove setting %s: %w", key, err)
 	}
 	return nil
+}
+
+// DropConfigIf removes a saved setting while it holds value, and reports
+// whether it did.
+func DropConfigIf(ctx context.Context, q Querier, key, value string) (bool, error) {
+	res, err := q.Exec(ctx, `DELETE FROM server_config WHERE key = ? AND value = ?`, key, value)
+	if err != nil {
+		return false, fmt.Errorf("remove setting %s: %w", key, err)
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 // AllConfig reads every saved setting.

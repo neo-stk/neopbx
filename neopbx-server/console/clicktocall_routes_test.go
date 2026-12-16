@@ -338,3 +338,47 @@ func TestOnlyASignedInPersonsOwnCallIsTheirs(t *testing.T) {
 		}
 	})
 }
+
+// The pairing names its token after the client; a client name that holds
+// a link is cleaned out of the name, never refused, so the pairing never
+// fails on it (decision P151b).
+func TestAClientNameNeverStopsThePairing(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		main := defaultDepartment(t, owner)
+		benID := s.addUser(owner, "ben", main, "user")
+		owner.do("POST", "/api/extensions", map[string]any{"number": "301", "name": "Ben Schulz", "account_id": benID}).want(t, 201, "extension")
+		ben := s.login("ben", "ben-password", "192.0.2.61")
+		cases := map[string]string{
+			"Firefox (Linux)":                    "Click to call: Firefox (Linux)",
+			"Outlook.com add-in":                 "Click to call: Outlook.com add-in",
+			"Dialer for pbx.fernhill-it.example": "Click to call: Dialer for pbx.fernhill-it.example",
+			"Dialer https://elsewhere.example/x": "Click to call",
+		}
+		// A long name is cut in letters so the token's name fits its 80
+		// (decision P151c): 65 letters after the prefix
+		for _, letter := range []string{"a", "я"} {
+			for _, n := range []int{65, 66, 80} {
+				cases[strings.Repeat(letter, n)] = "Click to call: " + strings.Repeat(letter, 65)
+			}
+		}
+		for client, want := range cases {
+			ext := extensionClient(s, pollSecret)
+			st := ext.do("POST", "/api/clicktocall/pairings", map[string]any{"client_name": client}).want(t, 201, "start").data()
+			ben.do("POST", "/api/clicktocall/pairings/approve", map[string]any{"code": st["code"]}).want(t, 200, "approve")
+			a := ext.do("POST", "/api/clicktocall/pairings/"+st["id"].(string)+"/token", nil).want(t, 200, "poll "+client)
+			if a.data()["status"] != "delivered" {
+				t.Errorf("the pairing of %q: %s", client, a.raw)
+				continue
+			}
+			named := false
+			for _, it := range ben.do("GET", "/api/tokens", nil).want(t, 200, "tokens").items() {
+				named = named || it.(map[string]any)["name"] == want
+			}
+			if !named {
+				t.Errorf("no token named %q for %q", want, client)
+			}
+		}
+	})
+}

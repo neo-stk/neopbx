@@ -420,6 +420,7 @@
     "did_range_invalid": "範圍需要兩個位數相同的號碼，第一個不大於最後一個，且最多 1000 個號碼。",
     "did_taken": "這個號碼已在某條中繼上。",
     "directory_bind_failed": "目錄拒絕了服務帳戶。請檢查其 DN 和密碼。",
+    "directory_password_required": "要測試已儲存伺服器以外的伺服器，請輸入繫結密碼。已儲存的密碼只會傳送到儲存時對應的伺服器。",
     "directory_release_needs_disabled": "只有已停用的帳戶才能釋放其目錄項目。請先停用該帳戶。",
     "directory_settings_invalid": "某項目錄設定無效。請檢查主機、連接埠、安全性、篩選器和逾時。",
     "directory_unavailable": "目錄沒有回應。請稍後再試或洽詢管理員。",
@@ -597,9 +598,9 @@
     "mail_notice_invalid": "其中一個通知不存在。",
     "mail_password_required": "變更主機、連接埠或使用者名稱時，請重新輸入密碼。已儲存的密碼只會傳送到當初為其輸入的伺服器。",
     "mail_port_invalid": "連接埠必須是 1 到 65535 之間的數字。",
-    "mail_relay_needs_console": "API 權杖只能變更寄件者和通知。請在主控台變更郵件伺服器、連接埠、連線類型、使用者名稱和密碼。",
     "mail_security_invalid": "連線必須是 STARTTLS、TLS 或無。",
     "mail_template_key_invalid": "此文字不屬於這封郵件。",
+    "mail_template_link": "登入郵件不能包含自己的連結、網址或電子郵件地址。指向伺服器的連結由伺服器自行加入。請使用純文字和顯示的變數。",
     "mail_template_no_variables": "此文字不能使用變數。",
     "mail_template_not_found": "沒有這封郵件。",
     "mail_template_too_long": "文字最多 {max} 個字元。",
@@ -711,6 +712,7 @@
     "music_order_invalid": "請依新順序列出類別中的每個檔案各一次。",
     "music_sort_invalid": "類別以隨機或依序播放。",
     "music_title_invalid": "請為檔案取一個單行、最多 120 個字元的標題。",
+    "name_has_link": "名稱不能包含網址：不能有 https://、www. 或後接路徑的主機名稱。",
     "name_invalid": "名稱為 1 到 80 個字元，不含引號、角括號、反斜線或分號。",
     "name_too_long": "名字最多 100 個字元。",
     "network_external_invalid": "外部位址必須是 IP 位址或主機名稱。",
@@ -909,6 +911,7 @@
     "redirect_not_set_up": "此重新導向服務的帳戶尚未設定。請在佈建設定中填寫。",
     "refused_range_not_found": "這個號段不存在。",
     "refused_range_taken": "這個號段已被拒絕。",
+    "relay_notice_not_sent": "無法透過目前的郵件伺服器通知擁有者此變更，因此未進行變更：{reason}。請在主控台中變更郵件伺服器。",
     "reply_body_invalid": "請輸入 1 到 500 個字元的回覆。",
     "reply_unavailable": "無法傳送訊息給此來電者。",
     "report_filter_invalid": "報表的某個篩選條件無效：{param}。",
@@ -921,6 +924,7 @@
     "restore_commit_unknown": "伺服器無法確認資料庫是否已接受還原。請檢查資料庫連線，然後重新啟動伺服器以完成還原。",
     "restore_failed": "還原在伺服器啟動時失敗並已復原；伺服器使用先前的資料執行。原因記錄在伺服器紀錄中；請修正後重新開始還原。",
     "restore_interrupted": "還原已中斷並已復原；伺服器使用先前的資料執行。請重新開始還原。",
+    "restore_needs_console": "API 權杖無法還原備份。請在主控台的「設定 > 備份與更新」中還原，或在伺服器上使用 neopbx-server restore。",
     "restore_pending": "有一項還原正在等待伺服器重新啟動，請先重新啟動伺服器。",
     "restore_stopped": "還原既無法完成也無法復原。其檔案已保留；原因記錄在伺服器紀錄中。請修正後重新啟動伺服器。",
     "retention_invalid": "每種日誌保留 {min} 到 {max} 天。",
@@ -937,6 +941,7 @@
     "role_not_department": "這不是部門角色。",
     "role_not_found": "此角色不存在。",
     "role_not_system": "這不是系統角色。",
+    "roles_notice_not_sent": "無法將對系統角色或擁有系統角色之帳戶的此變更通知擁有者，因此未進行變更：{reason}。請在主控台中進行變更。",
     "route_point_call_not_waiting": "此通話已不在此路由點等待。",
     "route_point_not_found": "此路由點不存在，或你無權檢視。",
     "route_point_timeout_invalid": "等待時間必須為 1 到 300 秒。",
@@ -1024,6 +1029,7 @@
     "standby_failed": "未成功：{error}",
     "standby_failures_to_take_over_invalid": "接管前的失敗檢查次數必須介於 2 到 100。",
     "standby_hook_invalid": "指令碼必須是絕對路徑，例如 /usr/local/bin/move-address。",
+    "standby_needs_console": "API 權杖不能變更備援伺服器，也不能開始接管，因為兩者都會還原備份。請在主控台的 設定 > 備份與更新 中操作。",
     "standby_no_backup": "備用伺服器還沒有主要伺服器的已檢查備份。",
     "standby_none_found": "備份目標中沒有主要伺服器的備份。",
     "standby_not_standby": "此伺服器不是備用伺服器。",
@@ -1061,6 +1067,7 @@
     "token_permission": "您只能將自己擁有的權限授予權杖。",
     "token_purpose": "此權杖只用於一個用途，不能使用此位址。",
     "token_read_only": "此 API 權杖僅供讀取。",
+    "token_sign_in_settings_off": "API 權杖不能變更登入設定：單一登入、目錄、郵件伺服器、登入郵件文字、憑證的主機名稱、應用程式的登入設定或備援伺服器的備份目標。請在 設定 > 伺服器 > API 權杖 中允許，或在主控台中變更。",
     "token_too_many": "您的帳號已達到權杖數量上限。請先撤銷一個權杖。",
     "too_many_accounts": "一次最多指定 200 個帳號。",
     "too_many_exceptions": "一個分機最多可有 50 條例外。",
@@ -9264,6 +9271,7 @@
       },
       "app_invitation_used": {
         "lead_app": "你的帳號 {username} 已透過邀請在應用程式 {name} 中設定。",
+        "lead_app_unnamed": "你的帳號 {username} 已透過邀請在一個應用程式中設定。",
         "lead_browser": "已透過你的邀請為帳號 {username} 設定了密碼。",
         "not_you": "如果這不是你本人操作，請立即告知管理員。管理員可以結束該工作階段並傳送新連結給你。",
         "subject": "你的帳號已設定"
@@ -9363,6 +9371,9 @@
         "subject": "您的帳戶有新的登入"
       },
       "not_you": "如果這不是您本人，請立即變更密碼並通知管理員。",
+      "notice_reason_mail_off": "此伺服器的郵件已關閉",
+      "notice_reason_no_owner_address": "沒有擁有者有電子郵件地址",
+      "notice_reason_refused": "目前的郵件伺服器拒絕了這封郵件",
       "open_console": "開啟 NeoPBX",
       "password_changed": {
         "lead_link": "{username} 的密碼已透過密碼連結設定。",
@@ -9392,12 +9403,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "通行金鑰 {name} 已新增至 {username}。",
+        "lead_passkey_unnamed": "一個通行金鑰已新增至 {username}。",
         "lead_totp": "現在由驗證器應用程式確認 {username} 的登入。",
         "subject": "您的帳戶已新增第二因素"
       },
       "second_factor_removed": {
         "lead_admin": "管理員已移除 {username} 的驗證器應用程式和通行金鑰。",
         "lead_passkey": "通行金鑰 {name} 已從 {username} 移除。",
+        "lead_passkey_unnamed": "一個通行金鑰已從 {username} 移除。",
         "lead_totp": "驗證器應用程式不再確認 {username} 的登入。",
         "subject": "您的帳戶已移除一個第二因素"
       },
@@ -9409,6 +9422,25 @@
         "note": "若要再次放行某個位址，請在主控台中刪除其項目或允許它。",
         "subject": "已封鎖的位址：{count}",
         "until": "至 {time}"
+      },
+      "settings_by_session": {
+        "lead": "{username} 在主控台中變更了：{setting}。",
+        "not_you": "如果你沒有預料到此變更，請在主控台中檢查系統角色。",
+        "subject": "系統角色已變更"
+      },
+      "settings_by_token": {
+        "lead": "{username} 的 API 權杖 {name} 變更了：{setting}。這些設定決定登入和密碼重設的去向。",
+        "lead_unnamed": "{username} 的一個 API 權杖變更了：{setting}。這些設定決定登入和密碼重設的去向。",
+        "not_you": "如果你沒有預期此變更，請撤銷該權杖並在主控台中檢查該設定。",
+        "setting_app_sign_in": "手機與桌面應用程式的登入設定",
+        "setting_directory": "目錄連線",
+        "setting_mail_server": "郵件伺服器",
+        "setting_mail_texts": "登入郵件的文字",
+        "setting_public_host": "憑證的主機名稱（主控台位址隨之變更）",
+        "setting_roles": "系統角色（決定誰可以變更伺服器設定、整合與角色）",
+        "setting_single_sign_on": "單一登入提供者",
+        "setting_standby_target": "備援伺服器的備份目標",
+        "subject": "一個 API 權杖變更了登入的去向"
       },
       "system_alert": {
         "action": "開啟事件記錄",
@@ -9426,6 +9458,7 @@
       },
       "token_created": {
         "lead": "已為 {username} 建立 API 權杖 {name}。它可以用此帳戶的權限使用 API。",
+        "lead_unnamed": "已為 {username} 建立一個 API 權杖。它可以用此帳戶的權限使用 API。",
         "not_you": "如果不是您建立的，請在 API 權杖頁面撤銷它並通知管理員。",
         "subject": "您的帳戶有新的 API 權杖"
       },
@@ -9868,6 +9901,9 @@
     "allow_from_help": "可以打開控制台的地址或網路（CIDR）。留空：全部允許。你的地址是 {address}。",
     "allow_from_invalid": "請使用地址或網路，例如 192.0.2.0/24。",
     "allow_from_mine": "我的地址",
+    "api_tokens_change_sign_in": "允許 API 權杖變更登入和郵件伺服器設定",
+    "api_tokens_change_sign_in_help": "單一登入、目錄、郵件伺服器和登入郵件的文字決定登入和密碼重設的去向及內容。關閉時，只有確認了密碼的管理員才能變更。開啟時，權杖的每次變更都會以郵件通知擁有者。",
+    "api_tokens_title": "API 權杖",
     "appearance": {
       "accent_dark": "強調色（深色主題）",
       "accent_help": "連結、按鈕和焦點環。留空則保留主題自帶的顏色。",

@@ -420,6 +420,7 @@
     "did_range_invalid": "Ein Bereich braucht zwei Nummern mit gleich vielen Ziffern, die erste nicht größer als die letzte, und höchstens 1000 Nummern.",
     "did_taken": "Diese Rufnummer liegt schon auf einem Trunk.",
     "directory_bind_failed": "Der Verzeichnisdienst hat das Dienstkonto abgelehnt. Prüfe DN und Passwort.",
+    "directory_password_required": "Gib das Bind-Passwort ein, um einen anderen Server als den gespeicherten zu testen. Das gespeicherte Passwort geht nur an den Server, für den es gespeichert wurde.",
     "directory_release_needs_disabled": "Nur ein deaktiviertes Konto gibt seinen Verzeichniseintrag frei. Deaktiviere das Konto zuerst.",
     "directory_settings_invalid": "Eine Verzeichnis-Einstellung ist ungültig. Prüfe Host, Port, Sicherheit, die Filter und die Zeitüberschreitung.",
     "directory_unavailable": "Der Verzeichnisdienst antwortet nicht. Versuch es später noch einmal oder frag eine Administratorin oder einen Administrator.",
@@ -597,9 +598,9 @@
     "mail_notice_invalid": "Eine der Benachrichtigungen gibt es nicht.",
     "mail_password_required": "Gib das Passwort erneut ein, wenn du Hostname, Port oder Benutzernamen änderst. Das gespeicherte geht nur an den Server, für den es eingegeben wurde.",
     "mail_port_invalid": "Der Port muss eine Zahl von 1 bis 65535 sein.",
-    "mail_relay_needs_console": "Ein API-Token kann nur Absender und Hinweise ändern. Mailserver, Port, Verbindungsart, Benutzername und Passwort änderst du in der Konsole.",
     "mail_security_invalid": "Die Verbindung muss STARTTLS, TLS oder keine sein.",
     "mail_template_key_invalid": "Dieser Text gehört nicht zu dieser Mail.",
+    "mail_template_link": "Anmelde-Mails dürfen keine eigenen Links, Web- oder Mailadressen enthalten. Den Link zum Server fügt der Server selbst ein. Verwende reinen Text und die angezeigten Variablen.",
     "mail_template_no_variables": "Dieser Text darf keine Variablen verwenden.",
     "mail_template_not_found": "Diese Mail gibt es nicht.",
     "mail_template_too_long": "Ein Text darf höchstens {max} Zeichen haben.",
@@ -711,6 +712,7 @@
     "music_order_invalid": "Nenn jede Datei der Klasse genau einmal, in der neuen Reihenfolge.",
     "music_sort_invalid": "Eine Klasse spielt gemischt oder der Reihe nach.",
     "music_title_invalid": "Gib der Datei einen Titel mit bis zu 120 Zeichen in einer Zeile.",
+    "name_has_link": "Ein Name darf keine Webadresse enthalten: nichts mit https://, www. oder einem Hostnamen mit Pfad dahinter.",
     "name_invalid": "Ein Name hat 1 bis 80 Zeichen, ohne Anführungszeichen, spitze Klammern, Backslashes oder Semikolons.",
     "name_too_long": "Ein Name hat höchstens 100 Zeichen.",
     "network_external_invalid": "Die externe Adresse muss eine IP-Adresse oder ein Hostname sein.",
@@ -909,6 +911,7 @@
     "redirect_not_set_up": "Das Konto dieses Umleitungsdienstes ist nicht eingerichtet. Trage es in den Einstellungen der Telefoneinrichtung ein.",
     "refused_range_not_found": "Diesen Bereich gibt es nicht.",
     "refused_range_taken": "Dieser Bereich ist schon gesperrt.",
+    "relay_notice_not_sent": "Die Eigentümer konnten über den bisherigen Mailserver nicht über diese Änderung informiert werden, deshalb wurde sie nicht gemacht: {reason}. Ändere den Mailserver in der Konsole.",
     "reply_body_invalid": "Schreib eine Antwort mit 1 bis 500 Zeichen.",
     "reply_unavailable": "An diese Person kann keine Nachricht gesendet werden.",
     "report_filter_invalid": "Ein Filter des Berichts ist ungültig: {param}.",
@@ -921,6 +924,7 @@
     "restore_commit_unknown": "Der Server konnte nicht feststellen, ob die Datenbank die Wiederherstellung übernommen hat. Prüfe die Verbindung zur Datenbank und starte den Server dann erneut, um sie abzuschließen.",
     "restore_failed": "Die Wiederherstellung ist beim Start des Servers fehlgeschlagen und wurde rückgängig gemacht; der Server läuft mit seinen Daten von vorher. Das Protokoll des Servers sagt, warum; behebe das und starte die Wiederherstellung erneut.",
     "restore_interrupted": "Die Wiederherstellung wurde unterbrochen und rückgängig gemacht; der Server läuft mit seinen Daten von vorher. Starte die Wiederherstellung erneut.",
+    "restore_needs_console": "Ein API-Token kann keine Sicherung wiederherstellen. Stelle sie in der Konsole unter Einstellungen > Sicherung und Updates wieder her oder mit neopbx-server restore auf dem Server.",
     "restore_pending": "Eine Wiederherstellung wartet auf den Neustart des Servers. Starte den Server zuerst neu.",
     "restore_stopped": "Die Wiederherstellung konnte weder abgeschlossen noch rückgängig gemacht werden. Alle Dateien bleiben erhalten; das Protokoll des Servers sagt, warum. Behebe das und starte den Server erneut.",
     "retention_invalid": "Bewahre jedes Protokoll {min} bis {max} Tage auf.",
@@ -937,6 +941,7 @@
     "role_not_department": "Das ist keine Abteilungsrolle.",
     "role_not_found": "Diese Rolle gibt es nicht.",
     "role_not_system": "Das ist keine Systemrolle.",
+    "roles_notice_not_sent": "Die Eigentümer konnten über diese Änderung an einer Systemrolle oder einem Konto mit Systemrolle nicht informiert werden, deshalb wurde sie nicht gemacht: {reason}. Mach die Änderung in der Konsole.",
     "route_point_call_not_waiting": "Dieser Anruf wartet nicht mehr an diesem Routingpunkt.",
     "route_point_not_found": "Diesen Routingpunkt gibt es nicht, oder du darfst ihn nicht sehen.",
     "route_point_timeout_invalid": "Die Wartezeit muss 1 bis 300 Sekunden betragen.",
@@ -1024,6 +1029,7 @@
     "standby_failed": "Das hat nicht geklappt: {error}",
     "standby_failures_to_take_over_invalid": "Die fehlgeschlagenen Prüfungen vor einer Übernahme müssen zwischen 2 und 100 liegen.",
     "standby_hook_invalid": "Das Skript muss ein absoluter Pfad sein, etwa /usr/local/bin/move-address.",
+    "standby_needs_console": "Ein API-Token kann den Standby-Server nicht ändern und keine Übernahme starten, denn beides stellt eine Sicherung wieder her. Mach das in der Konsole unter Einstellungen > Sicherung und Updates.",
     "standby_no_backup": "Der Standby-Server hat noch kein geprüftes Backup des aktiven Servers.",
     "standby_none_found": "Das Backup-Ziel hat kein Backup des aktiven Servers.",
     "standby_not_standby": "Dieser Server ist kein Standby-Server.",
@@ -1061,6 +1067,7 @@
     "token_permission": "Ein Token kann nur Berechtigungen haben, die du selbst hast.",
     "token_purpose": "Dieses Token ist für einen einzigen Zweck gemacht und kann diese Adresse nicht nutzen.",
     "token_read_only": "Dieses API-Token kann nur lesen.",
+    "token_sign_in_settings_off": "API-Tokens dürfen keine Anmeldeeinstellungen ändern: Single Sign-on, das Verzeichnis, den Mailserver, die Texte der Anmeldemails, den Hostnamen des Zertifikats, die Anmeldeeinstellungen der Apps oder das Sicherungsziel eines Standby-Servers. Erlaube es unter Einstellungen > Server > API-Tokens oder nimm die Änderung in der Konsole vor.",
     "token_too_many": "Dein Konto hat schon die meisten erlaubten Tokens. Widerrufe zuerst eines.",
     "too_many_accounts": "Nenne höchstens 200 Konten auf einmal.",
     "too_many_exceptions": "Eine Nebenstelle kann bis zu 50 Ausnahmen haben.",
@@ -9264,6 +9271,7 @@
       },
       "app_invitation_used": {
         "lead_app": "Dein Konto {username} wurde mit deiner Einladung in der App {name} eingerichtet.",
+        "lead_app_unnamed": "Dein Konto {username} wurde mit deiner Einladung in einer App eingerichtet.",
         "lead_browser": "Mit deiner Einladung wurde ein Passwort für dein Konto {username} gewählt.",
         "not_you": "Wenn du das nicht warst, sag sofort deinem Administrator Bescheid. Er kann die Sitzung beenden und dir einen neuen Link schicken.",
         "subject": "Dein Konto wurde eingerichtet"
@@ -9363,6 +9371,9 @@
         "subject": "Neue Anmeldung bei deinem Konto"
       },
       "not_you": "Wenn du das nicht warst, ändere jetzt dein Passwort und sag deinem Administrator Bescheid.",
+      "notice_reason_mail_off": "Mail ist auf diesem Server aus",
+      "notice_reason_no_owner_address": "kein Eigentümer hat eine E-Mail-Adresse",
+      "notice_reason_refused": "der bisherige Mailserver hat die Mail abgelehnt",
       "open_console": "NeoPBX öffnen",
       "password_changed": {
         "lead_link": "Das Passwort von {username} wurde mit einem Passwort-Link gesetzt.",
@@ -9392,12 +9403,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "Der Passkey {name} wurde zu {username} hinzugefügt.",
+        "lead_passkey_unnamed": "Zu {username} wurde ein Passkey hinzugefügt.",
         "lead_totp": "Eine Authenticator-App bestätigt jetzt Anmeldungen bei {username}.",
         "subject": "Deinem Konto wurde ein zweiter Faktor hinzugefügt"
       },
       "second_factor_removed": {
         "lead_admin": "Ein Administrator hat die Authenticator-App und die Passkeys von {username} entfernt.",
         "lead_passkey": "Der Passkey {name} wurde von {username} entfernt.",
+        "lead_passkey_unnamed": "Von {username} wurde ein Passkey entfernt.",
         "lead_totp": "Die Authenticator-App bestätigt keine Anmeldungen bei {username} mehr.",
         "subject": "Ein zweiter Faktor wurde von deinem Konto entfernt"
       },
@@ -9409,6 +9422,25 @@
         "note": "Um eine Adresse wieder durchzulassen, entferne ihren Eintrag in der Konsole oder erlaube sie.",
         "subject": "Gesperrte Adressen: {count}",
         "until": "bis {time}"
+      },
+      "settings_by_session": {
+        "lead": "{username} hat in der Konsole Folgendes geändert: {setting}.",
+        "not_you": "Wenn du diese Änderung nicht erwartet hast, prüfe die Systemrollen in der Konsole.",
+        "subject": "Eine Systemrolle wurde geändert"
+      },
+      "settings_by_token": {
+        "lead": "Das API-Token {name} von {username} hat Folgendes geändert: {setting}. Diese Einstellungen bestimmen, wohin Anmeldungen und das Zurücksetzen von Passwörtern gehen.",
+        "lead_unnamed": "Ein API-Token von {username} hat Folgendes geändert: {setting}. Diese Einstellungen bestimmen, wohin Anmeldungen und das Zurücksetzen von Passwörtern gehen.",
+        "not_you": "Wenn du diese Änderung nicht erwartet hast, widerrufe das Token und prüfe die Einstellung in der Konsole.",
+        "setting_app_sign_in": "Anmeldeeinstellungen der Telefon- und Desktop-Apps",
+        "setting_directory": "Verzeichnisverbindung",
+        "setting_mail_server": "Mailserver",
+        "setting_mail_texts": "Texte der Anmelde-Mails",
+        "setting_public_host": "Hostnamen des Zertifikats, dem die Konsolenadresse folgt",
+        "setting_roles": "Systemrollen, die bestimmen, wer Servereinstellungen, Integrationen und Rollen ändern darf",
+        "setting_single_sign_on": "Single-Sign-on-Anbieter",
+        "setting_standby_target": "Sicherungsziel des Standby-Servers",
+        "subject": "Ein API-Token hat geändert, wohin Anmeldungen gehen"
       },
       "system_alert": {
         "action": "Ereignisprotokoll öffnen",
@@ -9426,6 +9458,7 @@
       },
       "token_created": {
         "lead": "Das API-Token {name} wurde für {username} erstellt. Es kann die API mit den Rechten dieses Kontos nutzen.",
+        "lead_unnamed": "Für {username} wurde ein API-Token erstellt. Es kann die API mit den Rechten dieses Kontos nutzen.",
         "not_you": "Wenn du es nicht erstellt hast, widerrufe es auf der Seite API-Tokens und sag deinem Administrator Bescheid.",
         "subject": "Ein neues API-Token für dein Konto"
       },
@@ -9868,6 +9901,9 @@
     "allow_from_help": "Adressen oder Netze (CIDR), die die Konsole öffnen dürfen. Leer: alle. Deine Adresse ist {address}.",
     "allow_from_invalid": "Verwende eine Adresse oder ein Netz wie 192.0.2.0/24.",
     "allow_from_mine": "Meine Adresse",
+    "api_tokens_change_sign_in": "API-Tokens dürfen Anmelde- und Mailserver-Einstellungen ändern",
+    "api_tokens_change_sign_in_help": "Single Sign-on, das Verzeichnis, der Mailserver und die Texte der Anmelde-Mails bestimmen, wohin Anmeldungen und das Zurücksetzen von Passwörtern gehen und was darin steht. Aus: Nur ein Administrator, der sein Passwort bestätigt, ändert sie. An: Jede Änderung durch ein Token geht per Mail an die Eigentümer.",
+    "api_tokens_title": "API-Tokens",
     "appearance": {
       "accent_dark": "Akzentfarbe, dunkles Design",
       "accent_help": "Links, Schaltflächen und der Fokusrahmen. Leer behält die des Designs.",

@@ -420,6 +420,7 @@
     "did_range_invalid": "Bir aralık için aynı sayıda haneye sahip iki numara gerekir; ilki sonuncudan büyük olmamalı ve en fazla 1000 numara olmalı.",
     "did_taken": "Bu numara zaten bir trunk üzerinde.",
     "directory_bind_failed": "Dizin hizmet hesabını reddetti. DN'yi ve parolayı kontrol et.",
+    "directory_password_required": "Kayıtlı sunucudan başka bir sunucuyu sınamak için bağlama parolasını yazın. Kayıtlı parola yalnızca kaydedildiği sunucuya gider.",
     "directory_release_needs_disabled": "Dizin kaydını yalnızca devre dışı bir hesap bırakır. Önce hesabı devre dışı bırakın.",
     "directory_settings_invalid": "Bir dizin ayarı geçersiz. Sunucuyu, bağlantı noktasını, güvenliği, filtreleri ve zaman aşımını kontrol et.",
     "directory_unavailable": "Dizin yanıt vermiyor. Daha sonra tekrar dene veya bir yöneticiye sor.",
@@ -597,9 +598,9 @@
     "mail_notice_invalid": "Bildirimlerden biri mevcut değil.",
     "mail_password_required": "Ana bilgisayarı, bağlantı noktasını veya kullanıcı adını değiştirdiğinizde parolayı yeniden yazın. Kayıtlı parola yalnızca girildiği sunucuya gider.",
     "mail_port_invalid": "Bağlantı noktası 1 ile 65535 arasında bir sayı olmalı.",
-    "mail_relay_needs_console": "Bir API anahtarı yalnızca göndereni ve bildirimleri değiştirebilir. Posta sunucusunu, bağlantı noktasını, bağlantı türünü, kullanıcı adını ve parolayı konsolda değiştirin.",
     "mail_security_invalid": "Bağlantı STARTTLS, TLS veya hiçbiri olmalı.",
     "mail_template_key_invalid": "Bu metin bu e-postanın parçası değil.",
+    "mail_template_link": "Oturum açma e-postaları kendi bağlantılarını, web veya e-posta adreslerini içeremez. Kendine giden bağlantıyı sunucu kendisi ekler. Düz metin ve gösterilen değişkenleri kullanın.",
     "mail_template_no_variables": "Bu metin değişken kullanamaz.",
     "mail_template_not_found": "Böyle bir e-posta yok.",
     "mail_template_too_long": "Bir metin en fazla {max} karakter olabilir.",
@@ -711,6 +712,7 @@
     "music_order_invalid": "Sınıftaki her dosyayı yeni sırayla bir kez belirt.",
     "music_sort_invalid": "Bir sınıf karışık ya da sırayla çalar.",
     "music_title_invalid": "Dosyaya tek satırda en fazla 120 karakterlik bir başlık ver.",
+    "name_has_link": "Bir ad web adresi içeremez: https://, www. veya ardından yol gelen bir ana bilgisayar adı olamaz.",
     "name_invalid": "Bir ad tırnak, açılı ayraç, ters eğik çizgi veya noktalı virgül olmadan 1 ile 80 karakterdir.",
     "name_too_long": "Bir ad en fazla 100 karakterdir.",
     "network_external_invalid": "Dış adres bir IP adresi ya da ana bilgisayar adı olmalı.",
@@ -909,6 +911,7 @@
     "redirect_not_set_up": "Bu yönlendirme hizmetinin hesabı ayarlanmamış. Hazırlama ayarlarına girin.",
     "refused_range_not_found": "Bu aralık yok.",
     "refused_range_taken": "Bu aralık zaten reddediliyor.",
+    "relay_notice_not_sent": "Sahipler bu değişiklikten mevcut posta sunucusu üzerinden haberdar edilemedi, bu yüzden değişiklik yapılmadı: {reason}. Posta sunucusunu konsoldan değiştir.",
     "reply_body_invalid": "1 ile 500 karakter arasında bir yanıt yazın.",
     "reply_unavailable": "Bu arayana mesaj gönderilemiyor.",
     "report_filter_invalid": "Raporun bir filtresi geçersiz: {param}.",
@@ -921,6 +924,7 @@
     "restore_commit_unknown": "Sunucu, veritabanının geri yüklemeyi alıp almadığını doğrulayamadı. Veritabanı bağlantısını kontrol edin, ardından bitirmesi için sunucuyu yeniden başlatın.",
     "restore_failed": "Geri yükleme sunucu başlarken başarısız oldu ve geri alındı; sunucu önceki verileriyle çalışıyor. Nedeni sunucu günlüğünde; bunu düzeltip geri yüklemeyi yeniden başlatın.",
     "restore_interrupted": "Geri yükleme kesildi ve geri alındı; sunucu önceki verileriyle çalışıyor. Geri yüklemeyi yeniden başlatın.",
+    "restore_needs_console": "Bir API anahtarı yedeği geri yükleyemez. Yedeği konsolda Ayarlar > Yedekleme ve güncellemeler bölümünden veya sunucuda neopbx-server restore ile geri yükleyin.",
     "restore_pending": "Bir geri yükleme sunucunun yeniden başlamasını bekliyor. Önce sunucuyu yeniden başlat.",
     "restore_stopped": "Geri yükleme ne tamamlanabildi ne de geri alınabildi. Dosyaları saklanıyor; nedeni sunucu günlüğünde. Bunu düzeltip sunucuyu yeniden başlatın.",
     "retention_invalid": "Her günlüğü {min} ile {max} gün arası tut.",
@@ -937,6 +941,7 @@
     "role_not_department": "Bu bir departman rolü değil.",
     "role_not_found": "Bu rol mevcut değil.",
     "role_not_system": "Bu bir sistem rolü değil.",
+    "roles_notice_not_sent": "Sahipler bir sistem rolündeki veya sistem rolü olan bir hesaptaki bu değişiklikten haberdar edilemedi, bu yüzden değişiklik yapılmadı: {reason}. Değişikliği konsoldan yap.",
     "route_point_call_not_waiting": "Bu çağrı artık bu yönlendirme noktasında beklemiyor.",
     "route_point_not_found": "Bu yönlendirme noktası yok veya onu göremezsin.",
     "route_point_timeout_invalid": "Bekleme süresi 1 ile 300 saniye arasında olmalı.",
@@ -1024,6 +1029,7 @@
     "standby_failed": "Olmadı: {error}",
     "standby_failures_to_take_over_invalid": "Devralmadan önceki başarısız kontrol sayısı 2 ile 100 arasında olmalıdır.",
     "standby_hook_invalid": "Betik, /usr/local/bin/move-address gibi mutlak bir yol olmalıdır.",
+    "standby_needs_console": "Bir API belirteci yedek sunucuyu değiştiremez ve devralma başlatamaz, çünkü ikisi de bir yedeği geri yükler. Bunu konsolda Ayarlar > Yedekleme ve güncellemeler altında yap.",
     "standby_no_backup": "Yedek sunucuda henüz etkin sunucunun kontrol edilmiş bir yedeği yok.",
     "standby_none_found": "Yedekleme hedefinde etkin sunucunun yedeği yok.",
     "standby_not_standby": "Bu sunucu yedek sunucu değil.",
@@ -1061,6 +1067,7 @@
     "token_permission": "Bir belirtece yalnızca sende olan izinleri verebilirsin.",
     "token_purpose": "Bu token tek bir amaç için yapıldı ve bu adresi kullanamaz.",
     "token_read_only": "Bu API belirteci salt okunur erişim sağlar.",
+    "token_sign_in_settings_off": "API belirteçleri oturum açma ayarlarını değiştiremez: tek oturum açma, dizin, posta sunucusu, oturum açma postalarının metinleri, sertifikanın ana bilgisayar adı, uygulamaların oturum açma ayarları veya bir yedek sunucunun yedekleme hedefi. Buna Ayarlar > Sunucu > API belirteçleri altında izin ver ya da değişikliği konsolda yap.",
     "token_too_many": "Hesabın belirteç sınırına ulaştı. Önce bir belirteci iptal et.",
     "too_many_accounts": "Tek seferde en fazla 200 hesap belirt.",
     "too_many_exceptions": "Bir dahilinin en fazla 50 istisnası olabilir.",
@@ -9264,6 +9271,7 @@
       },
       "app_invitation_used": {
         "lead_app": "{username} hesabın davetinle {name} uygulamasında kuruldu.",
+        "lead_app_unnamed": "{username} hesabın davetinle bir uygulamada kuruldu.",
         "lead_browser": "Davetinle {username} hesabın için bir parola seçildi.",
         "not_you": "Bu sen değilsen hemen yöneticine haber ver. Yönetici o oturumu sonlandırıp sana yeni bir bağlantı gönderebilir.",
         "subject": "Hesabın kuruldu"
@@ -9363,6 +9371,9 @@
         "subject": "Hesabınızda yeni oturum açma"
       },
       "not_you": "Bu siz değilseniz parolanızı hemen değiştirin ve yöneticinize haber verin.",
+      "notice_reason_mail_off": "bu sunucuda posta kapalı",
+      "notice_reason_no_owner_address": "hiçbir sahibin e-posta adresi yok",
+      "notice_reason_refused": "mevcut posta sunucusu postayı reddetti",
       "open_console": "NeoPBX'i aç",
       "password_changed": {
         "lead_link": "{username} hesabının parolası bir parola bağlantısıyla belirlendi.",
@@ -9392,12 +9403,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "{name} geçiş anahtarı {username} hesabına eklendi.",
+        "lead_passkey_unnamed": "{username} hesabına bir geçiş anahtarı eklendi.",
         "lead_totp": "Artık bir kimlik doğrulama uygulaması {username} hesabındaki oturum açmaları onaylıyor.",
         "subject": "Hesabınıza ikinci bir faktör eklendi"
       },
       "second_factor_removed": {
         "lead_admin": "Bir yönetici {username} hesabının kimlik doğrulama uygulamasını ve geçiş anahtarlarını kaldırdı.",
         "lead_passkey": "{name} geçiş anahtarı {username} hesabından kaldırıldı.",
+        "lead_passkey_unnamed": "{username} hesabından bir geçiş anahtarı kaldırıldı.",
         "lead_totp": "Kimlik doğrulama uygulaması artık {username} hesabındaki oturum açmaları onaylamıyor.",
         "subject": "Hesabınızdan ikinci bir faktör kaldırıldı"
       },
@@ -9409,6 +9422,25 @@
         "note": "Bir adrese yeniden izin vermek için konsoldaki kaydını silin veya adrese izin verin.",
         "subject": "Engellenen adresler: {count}",
         "until": "{time} tarihine kadar"
+      },
+      "settings_by_session": {
+        "lead": "{username} konsolda şunu değiştirdi: {setting}.",
+        "not_you": "Bu değişikliği beklemiyorsan konsoldaki sistem rollerini kontrol et.",
+        "subject": "Bir sistem rolü değişti"
+      },
+      "settings_by_token": {
+        "lead": "{username} kullanıcısının {name} API anahtarı şunu değiştirdi: {setting}. Bu ayarlar oturum açmaların ve parola sıfırlamaların nereye gideceğine karar verir.",
+        "lead_unnamed": "{username} kullanıcısının bir API anahtarı şunu değiştirdi: {setting}. Bu ayarlar oturum açmaların ve parola sıfırlamaların nereye gideceğine karar verir.",
+        "not_you": "Bu değişikliği beklemiyorsanız anahtarı iptal edin ve ayarı konsolda kontrol edin.",
+        "setting_app_sign_in": "telefon ve masaüstü uygulamalarının oturum açma ayarları",
+        "setting_directory": "dizin bağlantısı",
+        "setting_mail_server": "posta sunucusu",
+        "setting_mail_texts": "oturum açma e-postalarının metinleri",
+        "setting_public_host": "konsol adresinin izlediği sertifika ana bilgisayar adı",
+        "setting_roles": "sunucu ayarlarını, entegrasyonları ve rolleri kimin değiştirebileceğini belirleyen sistem rolleri",
+        "setting_single_sign_on": "tek oturum açma sağlayıcıları",
+        "setting_standby_target": "yedek sunucunun yedekleme hedefi",
+        "subject": "Bir API anahtarı oturum açmaların nereye gideceğini değiştirdi"
       },
       "system_alert": {
         "action": "Olay günlüğünü aç",
@@ -9426,6 +9458,7 @@
       },
       "token_created": {
         "lead": "{name} API belirteci {username} için oluşturuldu. API'yi bu hesabın haklarıyla kullanabilir.",
+        "lead_unnamed": "{username} için bir API belirteci oluşturuldu. API'yi bu hesabın haklarıyla kullanabilir.",
         "not_you": "Bunu siz oluşturmadıysanız API belirteçleri sayfasında iptal edin ve yöneticinize haber verin.",
         "subject": "Hesabınız için yeni bir API belirteci"
       },
@@ -9868,6 +9901,9 @@
     "allow_from_help": "Konsolu açabilecek adresler veya ağlar (CIDR). Boş: hepsi. Adresin: {address}.",
     "allow_from_invalid": "192.0.2.0/24 gibi bir adres veya ağ kullan.",
     "allow_from_mine": "Benim adresim",
+    "api_tokens_change_sign_in": "API anahtarları oturum açma ve posta sunucusu ayarlarını değiştirebilir",
+    "api_tokens_change_sign_in_help": "Tek oturum açma, dizin, posta sunucusu ve oturum açma e-postalarının metinleri, oturum açmaların ve parola sıfırlamaların nereye gideceğine ve ne söyleyeceğine karar verir. Kapalı: yalnızca parolasını doğrulayan bir yönetici bunları değiştirir. Açık: bir anahtarın yaptığı her değişiklik sahiplere e-postayla bildirilir.",
+    "api_tokens_title": "API anahtarları",
     "appearance": {
       "accent_dark": "Vurgu rengi, koyu tema",
       "accent_help": "Bağlantılar, düğmeler ve odak halkası. Boş bırakılırsa temanın rengi kalır.",

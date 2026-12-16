@@ -420,6 +420,7 @@
     "did_range_invalid": "Một dải cần hai số có cùng số chữ số, số đầu không lớn hơn số cuối, và tối đa 1000 số.",
     "did_taken": "Số này đã ở trên một trunk.",
     "directory_bind_failed": "Thư mục đã từ chối tài khoản dịch vụ. Hãy kiểm tra DN và mật khẩu.",
+    "directory_password_required": "Nhập mật khẩu liên kết để kiểm tra một máy chủ khác máy chủ đã lưu. Mật khẩu đã lưu chỉ được gửi đến máy chủ mà nó được lưu cho.",
     "directory_release_needs_disabled": "Chỉ tài khoản đã tắt mới nhả mục thư mục của nó. Hãy tắt tài khoản trước.",
     "directory_settings_invalid": "Một thiết lập thư mục không hợp lệ. Hãy kiểm tra máy chủ, cổng, bảo mật, bộ lọc và thời gian chờ.",
     "directory_unavailable": "Thư mục không trả lời. Hãy thử lại sau hoặc hỏi quản trị viên.",
@@ -597,9 +598,9 @@
     "mail_notice_invalid": "Một trong các thông báo không tồn tại.",
     "mail_password_required": "Nhập lại mật khẩu khi bạn đổi máy chủ, cổng hoặc tên người dùng. Mật khẩu đã lưu chỉ được gửi tới máy chủ mà nó được nhập cho.",
     "mail_port_invalid": "Cổng phải là số từ 1 đến 65535.",
-    "mail_relay_needs_console": "Mã API chỉ có thể thay đổi người gửi và thông báo. Hãy thay đổi máy chủ thư, cổng, kiểu kết nối, tên người dùng và mật khẩu trong bảng điều khiển.",
     "mail_security_invalid": "Kết nối phải là STARTTLS, TLS hoặc không mã hóa.",
     "mail_template_key_invalid": "Văn bản này không thuộc email này.",
+    "mail_template_link": "Thư đăng nhập không được chứa liên kết, địa chỉ web hoặc địa chỉ thư riêng. Máy chủ tự thêm liên kết đến chính nó. Hãy dùng văn bản thường và các biến được hiển thị.",
     "mail_template_no_variables": "Văn bản này không được dùng biến.",
     "mail_template_not_found": "Không có email này.",
     "mail_template_too_long": "Văn bản tối đa {max} ký tự.",
@@ -711,6 +712,7 @@
     "music_order_invalid": "Nêu mỗi tệp của lớp một lần theo thứ tự mới.",
     "music_sort_invalid": "Lớp phát ngẫu nhiên hoặc theo thứ tự.",
     "music_title_invalid": "Đặt tiêu đề cho tệp tối đa 120 ký tự trên một dòng.",
+    "name_has_link": "Tên không được chứa địa chỉ web: không có https://, www. hay tên máy chủ kèm đường dẫn phía sau.",
     "name_invalid": "Tên có từ 1 đến 80 ký tự, không có dấu ngoặc kép, ngoặc nhọn, dấu gạch chéo ngược hoặc dấu chấm phẩy.",
     "name_too_long": "Tên dài tối đa 100 ký tự.",
     "network_external_invalid": "Địa chỉ bên ngoài phải là địa chỉ IP hoặc tên máy chủ.",
@@ -909,6 +911,7 @@
     "redirect_not_set_up": "Tài khoản của dịch vụ chuyển hướng này chưa được thiết lập. Hãy nhập trong cài đặt cấp phát.",
     "refused_range_not_found": "Dải số này không tồn tại.",
     "refused_range_taken": "Dải số này đã bị từ chối.",
+    "relay_notice_not_sent": "Không thể báo cho chủ sở hữu về thay đổi này qua máy chủ thư hiện tại, nên thay đổi chưa được thực hiện: {reason}. Hãy đổi máy chủ thư trong bảng điều khiển.",
     "reply_body_invalid": "Viết tin nhắn trả lời từ 1 đến 500 ký tự.",
     "reply_unavailable": "Không thể gửi tin nhắn cho người gọi này.",
     "report_filter_invalid": "Một bộ lọc của báo cáo không hợp lệ: {param}.",
@@ -921,6 +924,7 @@
     "restore_commit_unknown": "Máy chủ không xác nhận được cơ sở dữ liệu đã nhận bản khôi phục hay chưa. Hãy kiểm tra kết nối cơ sở dữ liệu, rồi khởi động lại máy chủ để hoàn tất.",
     "restore_failed": "Khôi phục thất bại khi máy chủ khởi động và đã được hoàn tác; máy chủ chạy với dữ liệu trước đó. Nhật ký máy chủ cho biết lý do; hãy khắc phục rồi bắt đầu khôi phục lại.",
     "restore_interrupted": "Quá trình khôi phục bị gián đoạn và đã được hoàn tác; máy chủ chạy với dữ liệu trước đó. Hãy bắt đầu khôi phục lại.",
+    "restore_needs_console": "Mã API không thể khôi phục bản sao lưu. Hãy khôi phục trong bảng điều khiển tại Cài đặt > Sao lưu và cập nhật, hoặc bằng neopbx-server restore trên máy chủ.",
     "restore_pending": "Bản khôi phục đang chờ máy chủ khởi động lại. Hãy khởi động lại máy chủ trước.",
     "restore_stopped": "Không thể hoàn tất cũng không thể hoàn tác quá trình khôi phục. Các tệp vẫn được giữ; nhật ký máy chủ cho biết lý do. Hãy khắc phục rồi khởi động lại máy chủ.",
     "retention_invalid": "Giữ mỗi nhật ký từ {min} đến {max} ngày.",
@@ -937,6 +941,7 @@
     "role_not_department": "Đây không phải là vai trò phòng ban.",
     "role_not_found": "Vai trò này không tồn tại.",
     "role_not_system": "Đây không phải là vai trò hệ thống.",
+    "roles_notice_not_sent": "Không thể báo cho chủ sở hữu về thay đổi này với vai trò hệ thống hoặc tài khoản có vai trò đó, nên thay đổi chưa được thực hiện: {reason}. Hãy thực hiện thay đổi trong bảng điều khiển.",
     "route_point_call_not_waiting": "Cuộc gọi này không còn chờ tại điểm định tuyến này.",
     "route_point_not_found": "Điểm định tuyến này không tồn tại, hoặc bạn không được xem.",
     "route_point_timeout_invalid": "Thời gian chờ phải từ 1 đến 300 giây.",
@@ -1024,6 +1029,7 @@
     "standby_failed": "Không thành công: {error}",
     "standby_failures_to_take_over_invalid": "Số lần kiểm tra thất bại trước khi tiếp quản phải từ 2 đến 100.",
     "standby_hook_invalid": "Tập lệnh phải là đường dẫn tuyệt đối, ví dụ /usr/local/bin/move-address.",
+    "standby_needs_console": "Token API không thể thay đổi máy chủ dự phòng hoặc bắt đầu tiếp quản, vì cả hai đều khôi phục một bản sao lưu. Hãy làm việc này trong bảng điều khiển tại Cài đặt > Sao lưu và cập nhật.",
     "standby_no_backup": "Máy chủ dự phòng chưa có bản sao lưu đã kiểm tra của máy chủ chính.",
     "standby_none_found": "Đích sao lưu không có bản sao lưu của máy chủ chính.",
     "standby_not_standby": "Máy chủ này không phải máy chủ dự phòng.",
@@ -1061,6 +1067,7 @@
     "token_permission": "Bạn chỉ có thể cấp cho token các quyền mà bạn có.",
     "token_purpose": "Token này chỉ dùng cho một mục đích và không thể dùng địa chỉ này.",
     "token_read_only": "Token API này chỉ có quyền đọc.",
+    "token_sign_in_settings_off": "Token API không được thay đổi cài đặt đăng nhập: đăng nhập một lần, thư mục, máy chủ thư, nội dung thư đăng nhập, tên máy chủ của chứng chỉ, cài đặt đăng nhập của ứng dụng hoặc đích sao lưu của máy chủ dự phòng. Hãy cho phép tại Cài đặt > Máy chủ > Token API, hoặc thay đổi trong bảng điều khiển.",
     "token_too_many": "Tài khoản của bạn đã đạt giới hạn số token. Hãy thu hồi một token trước.",
     "too_many_accounts": "Mỗi lần nêu tối đa 200 tài khoản.",
     "too_many_exceptions": "Một máy nhánh có tối đa 50 ngoại lệ.",
@@ -9264,6 +9271,7 @@
       },
       "app_invitation_used": {
         "lead_app": "Tài khoản {username} của bạn đã được thiết lập bằng lời mời trong ứng dụng {name}.",
+        "lead_app_unnamed": "Tài khoản {username} của bạn đã được thiết lập bằng lời mời trong một ứng dụng.",
         "lead_browser": "Một mật khẩu đã được chọn cho tài khoản {username} của bạn bằng lời mời.",
         "not_you": "Nếu đó không phải bạn, hãy báo ngay cho quản trị viên. Họ có thể kết thúc phiên đó và gửi cho bạn liên kết mới.",
         "subject": "Tài khoản của bạn đã được thiết lập"
@@ -9363,6 +9371,9 @@
         "subject": "Đăng nhập mới vào tài khoản của bạn"
       },
       "not_you": "Nếu không phải bạn, hãy đổi mật khẩu ngay và báo cho quản trị viên.",
+      "notice_reason_mail_off": "thư đang tắt trên máy chủ này",
+      "notice_reason_no_owner_address": "không chủ sở hữu nào có địa chỉ email",
+      "notice_reason_refused": "máy chủ thư hiện tại đã từ chối thư",
       "open_console": "Mở NeoPBX",
       "password_changed": {
         "lead_link": "Mật khẩu của {username} đã được đặt bằng liên kết mật khẩu.",
@@ -9392,12 +9403,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "Đã thêm khóa truy cập {name} vào {username}.",
+        "lead_passkey_unnamed": "Đã thêm một khóa truy cập vào {username}.",
         "lead_totp": "Giờ đây một ứng dụng xác thực sẽ xác nhận các lần đăng nhập vào {username}.",
         "subject": "Đã thêm yếu tố thứ hai vào tài khoản của bạn"
       },
       "second_factor_removed": {
         "lead_admin": "Một quản trị viên đã gỡ ứng dụng xác thực và các khóa truy cập của {username}.",
         "lead_passkey": "Đã gỡ khóa truy cập {name} khỏi {username}.",
+        "lead_passkey_unnamed": "Đã gỡ một khóa truy cập khỏi {username}.",
         "lead_totp": "Ứng dụng xác thực không còn xác nhận các lần đăng nhập vào {username}.",
         "subject": "Đã gỡ một yếu tố thứ hai khỏi tài khoản của bạn"
       },
@@ -9409,6 +9422,25 @@
         "note": "Để cho một địa chỉ đi qua lại, hãy xóa mục của nó trong bảng điều khiển hoặc cho phép nó.",
         "subject": "Địa chỉ bị chặn: {count}",
         "until": "đến {time}"
+      },
+      "settings_by_session": {
+        "lead": "{username} đã thay đổi trong bảng điều khiển: {setting}.",
+        "not_you": "Nếu bạn không mong đợi thay đổi này, hãy kiểm tra các vai trò hệ thống trong bảng điều khiển.",
+        "subject": "Một vai trò hệ thống đã thay đổi"
+      },
+      "settings_by_token": {
+        "lead": "Mã API {name} của {username} đã thay đổi: {setting}. Các cài đặt này quyết định nơi các lần đăng nhập và đặt lại mật khẩu được gửi đến.",
+        "lead_unnamed": "Một mã API của {username} đã thay đổi: {setting}. Các cài đặt này quyết định nơi các lần đăng nhập và đặt lại mật khẩu được gửi đến.",
+        "not_you": "Nếu bạn không mong đợi thay đổi này, hãy thu hồi mã và kiểm tra cài đặt trong bảng điều khiển.",
+        "setting_app_sign_in": "cài đặt đăng nhập của ứng dụng điện thoại và máy tính",
+        "setting_directory": "kết nối thư mục",
+        "setting_mail_server": "máy chủ thư",
+        "setting_mail_texts": "nội dung thư đăng nhập",
+        "setting_public_host": "tên máy chủ của chứng chỉ, mà địa chỉ bảng điều khiển đi theo",
+        "setting_roles": "vai trò hệ thống, quyết định ai được thay đổi cài đặt máy chủ, tích hợp và vai trò",
+        "setting_single_sign_on": "nhà cung cấp đăng nhập một lần",
+        "setting_standby_target": "đích sao lưu của máy chủ dự phòng",
+        "subject": "Một mã API đã thay đổi nơi các lần đăng nhập được gửi đến"
       },
       "system_alert": {
         "action": "Mở nhật ký sự kiện",
@@ -9426,6 +9458,7 @@
       },
       "token_created": {
         "lead": "Token API {name} đã được tạo cho {username}. Token này có thể dùng API với quyền của tài khoản này.",
+        "lead_unnamed": "Một token API đã được tạo cho {username}. Token này có thể dùng API với quyền của tài khoản này.",
         "not_you": "Nếu bạn không tạo nó, hãy thu hồi trên trang Token API và báo cho quản trị viên.",
         "subject": "Token API mới cho tài khoản của bạn"
       },
@@ -9868,6 +9901,9 @@
     "allow_from_help": "Các địa chỉ hoặc mạng (CIDR) được mở bảng điều khiển. Để trống: tất cả. Địa chỉ của bạn là {address}.",
     "allow_from_invalid": "Dùng một địa chỉ hoặc mạng như 192.0.2.0/24.",
     "allow_from_mine": "Địa chỉ của tôi",
+    "api_tokens_change_sign_in": "Mã API được thay đổi cài đặt đăng nhập và máy chủ thư",
+    "api_tokens_change_sign_in_help": "Đăng nhập một lần, thư mục, máy chủ thư và nội dung thư đăng nhập quyết định nơi các lần đăng nhập và đặt lại mật khẩu được gửi đến và nội dung của chúng. Tắt: chỉ quản trị viên xác nhận mật khẩu mới thay đổi được. Bật: mỗi thay đổi bằng mã đều được gửi thư cho chủ sở hữu.",
+    "api_tokens_title": "Mã API",
     "appearance": {
       "accent_dark": "Màu nhấn, giao diện tối",
       "accent_help": "Liên kết, nút và vòng tiêu điểm. Để trống sẽ giữ màu của giao diện.",

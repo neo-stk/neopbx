@@ -497,8 +497,7 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		for k, v := range map[string]string{meetings.ConfigMaxParticipants: strconv.Itoa(in.MaxParticipants),
 			meetings.ConfigRetentionDays: strconv.Itoa(in.RecordingRetentionDays), meetings.ConfigDialInNumber: in.DialInNumber} {
-			if _, err := tx.Exec(r.Context(), `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-				ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, k, v, store.TimeValue(h.now())); err != nil {
+			if err := store.PutConfig(r.Context(), tx, k, v, h.now()); err != nil {
 				return err
 			}
 		}

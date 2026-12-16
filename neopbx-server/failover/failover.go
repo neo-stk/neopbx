@@ -149,9 +149,7 @@ func Save(ctx context.Context, q store.Querier, s Settings, now time.Time) error
 }
 
 func setConfig(ctx context.Context, q store.Querier, key, value string, now time.Time) error {
-	_, err := q.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-		key, value, store.TimeValue(now))
+	err := store.PutConfig(ctx, q, key, value, now)
 	return err
 }
 

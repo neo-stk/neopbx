@@ -449,9 +449,80 @@ fields that changed, never their values.
 | `GET /api/settings/ldap` | integration.view |
 | `PATCH /api/settings/ldap`, `POST /api/settings/ldap/test` | integration.edit |
 
-Changes need a step-up in a browser session; an API token with the permission does not need one,
-so the command line (`neopbx oidc ...`, `neopbx ldap ...`) can change them. A provider accounts
-still sign in through cannot be removed (`provider_in_use`).
+A test of the directory connection (`POST /api/settings/ldap/test`) lays the settings in the request
+over the saved ones and connects. When it names another host, port, connection type, certificate
+check or certificate authority than the saved one, it needs the bind password in the request (400
+`directory_password_required`), for a browser session and a token alike: the stored password goes
+only to the server it was saved for (decision P151b).
+
+Changes need a step-up in a browser session. An API token with the permission, as the command line
+uses (`neopbx oidc ...`, `neopbx ldap ...`), changes single sign-on providers and the directory
+connection, and the texts of sign-in mails ([system.md](system.md#the-texts-of-the-mails)), only
+while **API tokens may change sign-in and mail server settings** is on (Settings,
+Server, API tokens; `api_tokens_change_sign_in` in `/api/settings/accounts`), and else gets 403
+`token_sign_in_settings_off`. The setting is off on a new server and is switched only in the console
+after a step-up, never by a token. With it on, each change by a token writes its usual audit entry,
+with the token as its way in, and is mailed to every active owner (decision P148). Whoever sets up
+servers by script switches it on once. The same setting covers the mail server
+([mail.md](mail.md), whose notice goes out through the mail server as it was) and the
+certificate's host name, which the console address and so every link in a sign-in mail follow
+on a server with HTTPS and no console address of its own ([certificates.md](certificates.md)), the
+phone and desktop apps' sign-in settings (`PATCH /api/settings/apps`: return addresses, team ID,
+bundle ID, package name, fingerprints), and the backup target of a standby server with automatic
+take-over ([failover.md](failover.md)).
+
+Who holds a system role follows the same rules, because a system role carries the right to change
+server settings, integrations and roles (decision P151c): giving or taking one
+(`PUT /api/users/{id}/system-role`), changing what one holds (`PUT /api/roles/{key}/permissions` of
+`system_admin` or a custom role based on it), and disabling, enabling or deleting an account that
+has one. So does how one signs in as an account with a system role, the token's own owner's
+included (decision P151d): a password link for it (`POST /api/users/{id}/password-link`) and a
+change of its mail address or of whether that address is confirmed (`PATCH /api/users/{id}`),
+since a password reset goes to that address. Panel access caps what a system role holds, so its
+changes follow the rules too: of a system role, of an account with one
+(`PUT /api/users/{id}/panel-access`), and of a department role that such an account also holds
+(`PUT /api/roles/{key}/panel-access`), since the highest level of an account's roles counts. A
+browser session needs a step-up for these; a token needs the setting on. A token never changes its
+own owner's account: the account routes manage no account of one's own, and the own-account routes
+(`/api/me`) take browser sessions only. Department roles, and accounts without a system role, are
+not affected. A new role has no holders, and a role with holders cannot be deleted, so creating and
+deleting roles stay as they are.
+
+The owners are told of a token's change of the mail server or of a system role before it takes
+effect, through the mail server as it is: the first decides where mail goes, the second who the
+owners are. When they cannot be told first (mail off, no owner with an address, the mail server
+refusing), the token's change does not happen (409 `relay_notice_not_sent`, with the reason, in a
+sentence of its own for each of the two). Every other change by a token is told after it. A change
+of the system roles in a browser session needs the step-up and is not held back by mail: every other
+owner gets a notice with the change whenever mail works, and the audit log has it either way. When
+an owner could not be told, the audit log also has one entry `security.owners_not_told` with how
+many owners there were and how many were told.
+
+The console address (`public_url`) and the setting for tokens itself change only in a browser
+session after a step-up, never by a token.
+
+Every route that writes or tests one of these settings says so where it is registered
+(`signinsettings.Changes`, `ChangesPart`, `Tests`, or `SessionOnly` for the console address and the
+setting for tokens), and one piece of code applies the setting for tokens, the step-up and the
+notice to all of them (decisions P151b, P151c). A test of the server's code fails for a route that
+reaches the stores of these settings or of the system roles, panel access included, without saying
+so, for a route it finds
+in the code but the test server does not run (`GET /metrics`, which needs a metrics token, is named
+with its reason), for a handler it cannot read as a function, and for SQL outside the store that
+writes the settings table or a provider table.
+
+A person's name, a token's name and the mail sender's name may not hold what a mail program turns
+into a link: anything with a scheme such as `https://` or `mailto:`, with `www.`, or a host name
+followed by a path (400 `name_has_link`), since sign-in and security mails carry them. Plain dotted
+names such as "J.Robert" can be saved. A mail that names a token, an app or a passkey shows the name
+only when it holds nothing a mail program may link: no `@`, no word with a dot that looks like a
+host name, no bracketed address, no digits with dots, no scheme and no `www.`. Otherwise it says "an
+API token", "an app" or "a passkey" in the reader's language (decision P151c). Usernames show as
+they are. A new username may not start with `www.`. A directory or provider that sends a name with
+a link leaves the account's name as it was, and a mail to an account whose name still holds one
+greets the username (decisions P151, P151b). A name the server builds itself, such as a
+click-to-call token's from the browser extension's name, leaves such a part out instead. A provider
+accounts still sign in through cannot be removed (`provider_in_use`).
 
 The directory's settings are the row `ldap.directory` of `server_config`; the providers are rows
 of `oidc_providers`.

@@ -6,6 +6,7 @@ package mailsettings
 
 import (
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"net/http"
 	"net/mail"
 	"strings"
@@ -31,8 +32,12 @@ func Register(d *kit.Deps, a *authn.Service) {
 	}
 	h := &handlers{d: d, a: a}
 	d.Router.Get("/api/settings/mail", h.get, d.RequirePermission("server.config"))
-	d.Router.Put("/api/settings/mail", h.save, d.RequirePermission("server.config"), a.StepUpForSessions)
-	d.Router.Post("/api/settings/mail/test", h.test, d.RequirePermission("server.config"), d.Limits.PasswordChange.Middleware)
+	// The sender and the notices are no sign-in settings; the relay is
+	// (signinsettings, decisions P148 and P151b)
+	d.Router.Put("/api/settings/mail", h.save, d.RequirePermission("server.config"), a.StepUpForSessions,
+		signinsettings.ChangesPart(d, a, signinsettings.AreaMail))
+	d.Router.Post("/api/settings/mail/test", h.test, d.RequirePermission("server.config"), d.Limits.PasswordChange.Middleware,
+		signinsettings.Tests(signinsettings.AreaMail))
 	d.Router.Get("/api/settings/mail/outbox", h.outbox, d.RequirePermission("server.config"))
 }
 
@@ -82,14 +87,15 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 // checkError answers a refusal of pbxmail.Check; false for other errors.
 func checkError(w http.ResponseWriter, r *http.Request, err error) bool {
 	m := map[error][2]string{
-		pbxmail.ErrHost:     {"api_errors.mail_host_invalid", "mail_host_invalid"},
-		pbxmail.ErrPort:     {"api_errors.mail_port_invalid", "mail_port_invalid"},
-		pbxmail.ErrSecurity: {"api_errors.mail_security_invalid", "mail_security_invalid"},
-		pbxmail.ErrPlainPW:  {"api_errors.mail_login_needs_tls", "mail_login_needs_tls"},
-		pbxmail.ErrFrom:     {"api_errors.mail_from_invalid", "mail_from_invalid"},
-		pbxmail.ErrFromName: {"api_errors.mail_from_name_invalid", "mail_from_name_invalid"},
-		pbxmail.ErrUsername: {"api_errors.mail_username_invalid", "mail_username_invalid"},
-		pbxmail.ErrNotice:   {"api_errors.mail_notice_invalid", "mail_notice_invalid"},
+		pbxmail.ErrHost:         {"api_errors.mail_host_invalid", "mail_host_invalid"},
+		pbxmail.ErrPort:         {"api_errors.mail_port_invalid", "mail_port_invalid"},
+		pbxmail.ErrSecurity:     {"api_errors.mail_security_invalid", "mail_security_invalid"},
+		pbxmail.ErrPlainPW:      {"api_errors.mail_login_needs_tls", "mail_login_needs_tls"},
+		pbxmail.ErrFrom:         {"api_errors.mail_from_invalid", "mail_from_invalid"},
+		pbxmail.ErrFromName:     {"api_errors.mail_from_name_invalid", "mail_from_name_invalid"},
+		pbxmail.ErrFromNameLink: {"api_errors.name_has_link", "name_has_link"},
+		pbxmail.ErrUsername:     {"api_errors.mail_username_invalid", "mail_username_invalid"},
+		pbxmail.ErrNotice:       {"api_errors.mail_notice_invalid", "mail_notice_invalid"},
 	}
 	for e, v := range m {
 		if errors.Is(err, e) {
@@ -126,7 +132,7 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	set := pbxmail.Settings{Port: in.Port, Security: in.Security, Username: in.Username, Password: old.Password,
-		FromAddress: in.FromAddress, FromName: in.FromName, Off: []string{}}
+		FromAddress: in.FromAddress, FromName: in.FromName, Off: []string{}, RelaySaved: old.RelaySaved}
 	if in.Host != nil {
 		set.Host = *in.Host
 	} else {
@@ -143,6 +149,15 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	set, err = pbxmail.Check(set)
+	// A sender name stored before names were checked stays when the save
+	// keeps it; mails leave it out (pbxmail.Service.message)
+	if errors.Is(err, pbxmail.ErrFromNameLink) && strings.TrimSpace(in.FromName) == old.FromName {
+		name := set.FromName
+		set.FromName = ""
+		if set, err = pbxmail.Check(set); err == nil {
+			set.FromName = name
+		}
+	}
 	if err != nil {
 		if checkError(w, r, err) {
 			return
@@ -150,16 +165,26 @@ func (h *handlers) save(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "check", err)
 		return
 	}
-	// Whoever controls the relay receives every password reset link, the
-	// owner's too, and a token carries no second factor: a token changes
-	// the sender and the notices only (P142)
-	if p := authn.From(r); p != nil && p.Token != nil && relayChanged(old, set, in.Password != nil) {
-		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.mail_relay_needs_console", "mail_relay_needs_console")
-		return
-	}
 	if in.Password == nil && set.Password != "" && !sameServer(old, set) {
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.mail_password_required", "mail_password_required")
 		return
+	}
+	// Whoever controls the relay receives every password reset link, the
+	// owner's too (P142, P148). A token's relay change is told to the
+	// owners through the relay as it is, before it takes effect, or it
+	// does not happen (P151). A server on which no relay was ever saved has
+	// none to tell them through: a token sets the first one, and the
+	// notice goes out through it after the change (P151a, P151b)
+	if relayChanged(old, set, in.Password != nil) {
+		ok := false
+		if old.RelaySaved {
+			ok = signinsettings.ChangeTellingFirst(w, r, old)
+		} else {
+			ok = signinsettings.Change(w, r)
+		}
+		if !ok {
+			return
+		}
 	}
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if err := h.d.Mail.Save(ctx, tx, set); err != nil {

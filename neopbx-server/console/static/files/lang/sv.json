@@ -420,6 +420,7 @@
     "did_range_invalid": "Ett intervall behöver två nummer med lika många siffror, det första inte över det sista, och högst 1000 nummer.",
     "did_taken": "Numret finns redan på en trunk.",
     "directory_bind_failed": "Katalogen nekade tjänstekontot. Kontrollera DN och lösenord.",
+    "directory_password_required": "Skriv bind-lösenordet för att testa en annan server än den sparade. Det sparade lösenordet skickas bara till servern det sparades för.",
     "directory_release_needs_disabled": "Bara ett inaktiverat konto släpper sin katalogpost. Inaktivera kontot först.",
     "directory_settings_invalid": "En kataloginställning är ogiltig. Kontrollera värd, port, säkerhet, filtren och tidsgränsen.",
     "directory_unavailable": "Katalogen svarar inte. Försök igen senare eller fråga en administratör.",
@@ -597,9 +598,9 @@
     "mail_notice_invalid": "En av aviseringarna finns inte.",
     "mail_password_required": "Skriv lösenordet igen när du ändrar värd, port eller användarnamn. Det sparade skickas bara till servern det skrevs in för.",
     "mail_port_invalid": "Porten måste vara ett tal från 1 till 65535.",
-    "mail_relay_needs_console": "En API-token kan bara ändra avsändare och aviseringar. Ändra e-postserver, port, anslutningstyp, användarnamn och lösenord i konsolen.",
     "mail_security_invalid": "Anslutningen måste vara STARTTLS, TLS eller ingen.",
     "mail_template_key_invalid": "Den här texten hör inte till det här mejlet.",
+    "mail_template_link": "Inloggningsmejl får inte innehålla egna länkar eller webb- eller e-postadresser. Servern lägger själv in länken till sig själv. Använd vanlig text och variablerna som visas.",
     "mail_template_no_variables": "Den här texten får inte använda variabler.",
     "mail_template_not_found": "Det mejlet finns inte.",
     "mail_template_too_long": "En text får ha högst {max} tecken.",
@@ -711,6 +712,7 @@
     "music_order_invalid": "Ange varje fil i klassen en gång, i den nya ordningen.",
     "music_sort_invalid": "En klass spelas blandat eller i ordning.",
     "music_title_invalid": "Ge filen en titel på högst 120 tecken på en rad.",
+    "name_has_link": "Ett namn får inte innehålla en webbadress: inget med https://, www. eller ett värdnamn följt av en sökväg.",
     "name_invalid": "Ett namn har 1 till 80 tecken utan citattecken, vinkelparenteser, omvända snedstreck eller semikolon.",
     "name_too_long": "Ett namn har högst 100 tecken.",
     "network_external_invalid": "Den externa adressen måste vara en IP-adress eller ett värdnamn.",
@@ -909,6 +911,7 @@
     "redirect_not_set_up": "Kontot för den här omdirigeringstjänsten är inte inställt. Ange det i inställningarna för konfiguration.",
     "refused_range_not_found": "Serien finns inte.",
     "refused_range_taken": "Serien nekas redan.",
+    "relay_notice_not_sent": "Ägarna kunde inte meddelas om den här ändringen via den nuvarande e-postservern, så den gjordes inte: {reason}. Ändra e-postservern i konsolen.",
     "reply_body_invalid": "Skriv ett svar på 1 till 500 tecken.",
     "reply_unavailable": "Det går inte att skicka ett meddelande till den här personen.",
     "report_filter_invalid": "Ett filter i rapporten är ogiltigt: {param}.",
@@ -921,6 +924,7 @@
     "restore_commit_unknown": "Servern kunde inte bekräfta om databasen tog emot återställningen. Kontrollera anslutningen till databasen och starta sedan servern igen för att slutföra den.",
     "restore_failed": "Återställningen misslyckades när servern startade och rullades tillbaka; servern körs med sina data från förut. Serverloggen visar varför; åtgärda det och starta återställningen igen.",
     "restore_interrupted": "Återställningen avbröts och rullades tillbaka; servern körs med sina data från förut. Starta återställningen igen.",
+    "restore_needs_console": "En API-token kan inte återställa en säkerhetskopia. Återställ den i konsolen under Inställningar > Säkerhetskopior och uppdateringar, eller med neopbx-server restore på servern.",
     "restore_pending": "En återställning väntar på att servern startar om. Starta om servern först.",
     "restore_stopped": "Återställningen kunde varken slutföras eller rullas tillbaka. Dess filer finns kvar; serverloggen visar varför. Åtgärda det och starta servern igen.",
     "retention_invalid": "Spara varje logg i {min} till {max} dagar.",
@@ -937,6 +941,7 @@
     "role_not_department": "Det här är ingen avdelningsroll.",
     "role_not_found": "Den här rollen finns inte.",
     "role_not_system": "Det här är ingen systemroll.",
+    "roles_notice_not_sent": "Ägarna kunde inte meddelas om den här ändringen av en systemroll eller ett konto med en systemroll, så den gjordes inte: {reason}. Gör ändringen i konsolen.",
     "route_point_call_not_waiting": "Samtalet väntar inte längre vid den här routningspunkten.",
     "route_point_not_found": "Den här routningspunkten finns inte, eller så får du inte se den.",
     "route_point_timeout_invalid": "Väntetiden måste vara 1 till 300 sekunder.",
@@ -1024,6 +1029,7 @@
     "standby_failed": "Det fungerade inte: {error}",
     "standby_failures_to_take_over_invalid": "Antalet misslyckade kontroller före ett övertagande måste vara 2 till 100.",
     "standby_hook_invalid": "Skriptet måste vara en absolut sökväg, till exempel /usr/local/bin/move-address.",
+    "standby_needs_console": "En API-token kan inte ändra reservservern eller starta ett övertagande, eftersom båda återställer en säkerhetskopia. Gör det i konsolen under Inställningar > Säkerhetskopiering och uppdateringar.",
     "standby_no_backup": "Reservservern har ännu ingen kontrollerad säkerhetskopia av den aktiva servern.",
     "standby_none_found": "Målet har ingen säkerhetskopia av den aktiva servern.",
     "standby_not_standby": "Den här servern är ingen reservserver.",
@@ -1061,6 +1067,7 @@
     "token_permission": "Du kan bara ge en token behörigheter som du själv har.",
     "token_purpose": "Den här token är gjord för ett enda syfte och kan inte använda den här adressen.",
     "token_read_only": "Den här API-tokenen ger bara läsåtkomst.",
+    "token_sign_in_settings_off": "API-token får inte ändra inloggningsinställningar: enkel inloggning, katalogen, e-postservern, texterna i inloggningsmejl, certifikatets värdnamn, apparnas inloggningsinställningar eller en reservservers mål för säkerhetskopior. Tillåt det under Inställningar > Server > API-token, eller gör ändringen i konsolen.",
     "token_too_many": "Ditt konto har nått gränsen för antal token. Återkalla en först.",
     "too_many_accounts": "Ange högst 200 konton åt gången.",
     "too_many_exceptions": "En anknytning kan ha upp till 50 undantag.",
@@ -9264,6 +9271,7 @@
       },
       "app_invitation_used": {
         "lead_app": "Ditt konto {username} konfigurerades med din inbjudan i appen {name}.",
+        "lead_app_unnamed": "Ditt konto {username} konfigurerades med din inbjudan i en app.",
         "lead_browser": "Ett lösenord valdes för ditt konto {username} med din inbjudan.",
         "not_you": "Om det inte var du, säg till din administratör nu. Hen kan avsluta sessionen och skicka en ny länk till dig.",
         "subject": "Ditt konto har konfigurerats"
@@ -9363,6 +9371,9 @@
         "subject": "Ny inloggning på ditt konto"
       },
       "not_you": "Om det inte var du, byt ditt lösenord nu och meddela din administratör.",
+      "notice_reason_mail_off": "e-post är avstängd på den här servern",
+      "notice_reason_no_owner_address": "ingen ägare har en e-postadress",
+      "notice_reason_refused": "den nuvarande e-postservern avvisade meddelandet",
       "open_console": "Öppna NeoPBX",
       "password_changed": {
         "lead_link": "Lösenordet för {username} sattes med en lösenordslänk.",
@@ -9392,12 +9403,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "Nyckeln {name} har lagts till på {username}.",
+        "lead_passkey_unnamed": "En nyckel har lagts till på {username}.",
         "lead_totp": "En autentiseringsapp bekräftar nu inloggningar på {username}.",
         "subject": "En andra faktor har lagts till på ditt konto"
       },
       "second_factor_removed": {
         "lead_admin": "En administratör har tagit bort autentiseringsappen och nycklarna för {username}.",
         "lead_passkey": "Nyckeln {name} har tagits bort från {username}.",
+        "lead_passkey_unnamed": "En nyckel har tagits bort från {username}.",
         "lead_totp": "Autentiseringsappen bekräftar inte längre inloggningar på {username}.",
         "subject": "En andra faktor har tagits bort från ditt konto"
       },
@@ -9409,6 +9422,25 @@
         "note": "För att släppa igenom en adress igen tar du bort dess post i konsolen eller tillåter den.",
         "subject": "Blockerade adresser: {count}",
         "until": "till {time}"
+      },
+      "settings_by_session": {
+        "lead": "{username} har ändrat följande i konsolen: {setting}.",
+        "not_you": "Om du inte väntade dig den här ändringen, kontrollera systemrollerna i konsolen.",
+        "subject": "En systemroll har ändrats"
+      },
+      "settings_by_token": {
+        "lead": "API-token {name} från {username} har ändrat: {setting}. De här inställningarna bestämmer vart inloggningar och återställningar av lösenord går.",
+        "lead_unnamed": "En API-token från {username} har ändrat: {setting}. De här inställningarna bestämmer vart inloggningar och återställningar av lösenord går.",
+        "not_you": "Om du inte väntade dig ändringen, återkalla token och kontrollera inställningen i konsolen.",
+        "setting_app_sign_in": "inloggningsinställningar för telefon- och datorapparna",
+        "setting_directory": "katalogkoppling",
+        "setting_mail_server": "e-postserver",
+        "setting_mail_texts": "texterna i inloggningsmejl",
+        "setting_public_host": "certifikatets värdnamn, som konsoladressen följer",
+        "setting_roles": "systemroller, som avgör vem som får ändra serverinställningar, integrationer och roller",
+        "setting_single_sign_on": "leverantörer för enkel inloggning",
+        "setting_standby_target": "reservserverns mål för säkerhetskopior",
+        "subject": "En API-token har ändrat vart inloggningar går"
       },
       "system_alert": {
         "action": "Öppna händelseloggen",
@@ -9426,6 +9458,7 @@
       },
       "token_created": {
         "lead": "API-token {name} har skapats för {username}. Den kan använda API:t med det här kontots behörigheter.",
+        "lead_unnamed": "En API-token har skapats för {username}. Den kan använda API:t med det här kontots behörigheter.",
         "not_you": "Om du inte skapade den, återkalla den på sidan API-token och meddela din administratör.",
         "subject": "En ny API-token för ditt konto"
       },
@@ -9868,6 +9901,9 @@
     "allow_from_help": "Adresser eller nät (CIDR) som får öppna konsolen. Tomt: alla. Din adress är {address}.",
     "allow_from_invalid": "Använd en adress eller ett nät som 192.0.2.0/24.",
     "allow_from_mine": "Min adress",
+    "api_tokens_change_sign_in": "API-token får ändra inställningar för inloggning och e-postserver",
+    "api_tokens_change_sign_in_help": "Enkel inloggning, katalogen, e-postservern och texterna i inloggningsmejl bestämmer vart inloggningar och återställningar av lösenord går och vad de säger. Av: bara en administratör som bekräftar sitt lösenord ändrar dem. På: varje ändring av en token mejlas till ägarna.",
+    "api_tokens_title": "API-token",
     "appearance": {
       "accent_dark": "Accentfärg, mörkt tema",
       "accent_help": "Länkar, knappar och fokusringen. Tomt behåller temats egen.",

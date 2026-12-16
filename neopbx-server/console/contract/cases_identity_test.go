@@ -124,7 +124,14 @@ func init() {
 		},
 		contract.Case{
 			Name: "directory-test-blocked", Method: "POST", Path: "/api/settings/ldap/test",
-			Body: map[string]any{"host": "169.254.169.254", "port": 389, "security": "none"}, Roles: owner, Headers: bearer, NoCookies: true,
+			Body: map[string]any{"host": "169.254.169.254", "port": 389, "security": "none", "bind_password": "test-only-bind"}, Roles: owner,
+			Headers: bearer, NoCookies: true,
+		},
+		// Another server than the saved one: the stored bind password does
+		// not go there (decision P151b)
+		contract.Case{
+			Name: "directory-test-elsewhere-needs-the-password", Method: "POST", Path: "/api/settings/ldap/test",
+			Body: map[string]any{"host": "directory.elsewhere.example", "port": 636, "security": "ldaps"}, Roles: owner, Headers: bearer, NoCookies: true,
 		},
 		contract.Case{Name: "token-revoke", Method: "DELETE", Path: "/api/tokens/{token_id}", Roles: owner},
 	)

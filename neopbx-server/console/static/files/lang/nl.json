@@ -420,6 +420,7 @@
     "did_range_invalid": "Een reeks heeft twee nummers met evenveel cijfers nodig, het eerste niet boven het laatste, en hoogstens 1000 nummers.",
     "did_taken": "Dit nummer staat al op een trunk.",
     "directory_bind_failed": "De directory weigerde het serviceaccount. Controleer de DN en het wachtwoord.",
+    "directory_password_required": "Typ het bind-wachtwoord om een andere server dan de opgeslagen te testen. Het opgeslagen wachtwoord gaat alleen naar de server waarvoor het is opgeslagen.",
     "directory_release_needs_disabled": "Alleen een uitgeschakeld account geeft zijn directory-item vrij. Schakel het account eerst uit.",
     "directory_settings_invalid": "Een directory-instelling klopt niet. Controleer host, poort, beveiliging, de filters en de time-out.",
     "directory_unavailable": "De directory reageert niet. Probeer het later opnieuw of vraag het een beheerder.",
@@ -597,9 +598,9 @@
     "mail_notice_invalid": "Een van de meldingen bestaat niet.",
     "mail_password_required": "Typ het wachtwoord opnieuw als je de host, poort of gebruikersnaam wijzigt. Het opgeslagen wachtwoord gaat alleen naar de server waarvoor het is ingevoerd.",
     "mail_port_invalid": "De poort moet een getal van 1 tot 65535 zijn.",
-    "mail_relay_needs_console": "Een API-token kan alleen de afzender en de meldingen wijzigen. Wijzig de mailserver, poort, verbindingstype, gebruikersnaam en het wachtwoord in de console.",
     "mail_security_invalid": "De verbinding moet STARTTLS, TLS of geen zijn.",
     "mail_template_key_invalid": "Deze tekst hoort niet bij deze mail.",
+    "mail_template_link": "Aanmeldmails mogen geen eigen links of web- of mailadressen bevatten. De server voegt de link naar zichzelf zelf toe. Gebruik gewone tekst en de getoonde variabelen.",
     "mail_template_no_variables": "Deze tekst mag geen variabelen gebruiken.",
     "mail_template_not_found": "Deze mail bestaat niet.",
     "mail_template_too_long": "Een tekst mag hoogstens {max} tekens hebben.",
@@ -711,6 +712,7 @@
     "music_order_invalid": "Noem elk bestand van de klasse één keer, in de nieuwe volgorde.",
     "music_sort_invalid": "Een klasse speelt door elkaar of op volgorde.",
     "music_title_invalid": "Geef het bestand een titel van maximaal 120 tekens op één regel.",
+    "name_has_link": "Een naam mag geen webadres bevatten: niets met https://, www. of een hostnaam gevolgd door een pad.",
     "name_invalid": "Een naam heeft 1 tot 80 tekens, zonder aanhalingstekens, punthaken, backslashes of puntkomma's.",
     "name_too_long": "Een naam heeft hoogstens 100 tekens.",
     "network_external_invalid": "Het externe adres moet een IP-adres of een hostnaam zijn.",
@@ -909,6 +911,7 @@
     "redirect_not_set_up": "Het account van deze doorverwijsdienst is niet ingesteld. Vul het in bij de inrichtingsinstellingen.",
     "refused_range_not_found": "Dit bereik bestaat niet.",
     "refused_range_taken": "Dit bereik wordt al geweigerd.",
+    "relay_notice_not_sent": "De eigenaren konden niet via de huidige mailserver over deze wijziging worden ingelicht, dus is ze niet doorgevoerd: {reason}. Wijzig de mailserver in de console.",
     "reply_body_invalid": "Schrijf een antwoord van 1 tot 500 tekens.",
     "reply_unavailable": "Er kan geen bericht naar deze beller worden gestuurd.",
     "report_filter_invalid": "Een filter van het rapport is ongeldig: {param}.",
@@ -921,6 +924,7 @@
     "restore_commit_unknown": "De server kon niet nagaan of de database het terugzetten heeft overgenomen. Controleer de verbinding met de database en start de server daarna opnieuw om het af te ronden.",
     "restore_failed": "Het terugzetten is mislukt toen de server startte en is ongedaan gemaakt; de server draait op zijn gegevens van ervoor. In het serverlog staat waarom; los dat op en start het terugzetten opnieuw.",
     "restore_interrupted": "Het terugzetten is onderbroken en ongedaan gemaakt; de server draait op zijn gegevens van ervoor. Start het terugzetten opnieuw.",
+    "restore_needs_console": "Een API-token kan geen back-up terugzetten. Zet hem terug in de console onder Instellingen > Back-up en updates, of met neopbx-server restore op de server.",
     "restore_pending": "Een herstel wacht op een herstart van de server. Herstart de server eerst.",
     "restore_stopped": "Het terugzetten kon niet worden afgerond of ongedaan gemaakt. De bestanden blijven bewaard; in het serverlog staat waarom. Los dat op en start de server opnieuw.",
     "retention_invalid": "Bewaar elk logboek {min} tot {max} dagen.",
@@ -937,6 +941,7 @@
     "role_not_department": "Dit is geen afdelingsrol.",
     "role_not_found": "Deze rol bestaat niet.",
     "role_not_system": "Dit is geen systeemrol.",
+    "roles_notice_not_sent": "De eigenaren konden niet worden ingelicht over deze wijziging van een systeemrol of een account met een systeemrol, dus is ze niet doorgevoerd: {reason}. Voer de wijziging uit in de console.",
     "route_point_call_not_waiting": "Dit gesprek wacht niet meer bij dit routeringspunt.",
     "route_point_not_found": "Dit routeringspunt bestaat niet, of je mag het niet zien.",
     "route_point_timeout_invalid": "De wachttijd moet 1 tot 300 seconden zijn.",
@@ -1024,6 +1029,7 @@
     "standby_failed": "Dat is niet gelukt: {error}",
     "standby_failures_to_take_over_invalid": "Het aantal mislukte controles voor een overname moet tussen 2 en 100 liggen.",
     "standby_hook_invalid": "Het script moet een absoluut pad zijn, zoals /usr/local/bin/move-address.",
+    "standby_needs_console": "Een API-token kan de standby-server niet wijzigen en geen overname starten, omdat beide een back-up terugzetten. Doe dat in de console onder Instellingen > Back-up en updates.",
     "standby_no_backup": "De standby-server heeft nog geen gecontroleerde back-up van de actieve server.",
     "standby_none_found": "Het back-updoel heeft geen back-up van de actieve server.",
     "standby_not_standby": "Deze server is geen standby-server.",
@@ -1061,6 +1067,7 @@
     "token_permission": "Je kunt een token alleen machtigingen geven die je zelf hebt.",
     "token_purpose": "Dit token is voor één doel gemaakt en kan dit adres niet gebruiken.",
     "token_read_only": "Dit API-token biedt alleen leestoegang.",
+    "token_sign_in_settings_off": "API-tokens mogen geen aanmeldinstellingen wijzigen: single sign-on, de directory, de mailserver, de teksten van aanmeldmails, de hostnaam van het certificaat, de aanmeldinstellingen van de apps of het back-updoel van een standby-server. Sta het toe onder Instellingen > Server > API-tokens, of doe de wijziging in de console.",
     "token_too_many": "Je account heeft het maximale aantal tokens bereikt. Trek eerst een token in.",
     "too_many_accounts": "Noem hoogstens 200 accounts tegelijk.",
     "too_many_exceptions": "Een toestel kan tot 50 uitzonderingen hebben.",
@@ -9264,6 +9271,7 @@
       },
       "app_invitation_used": {
         "lead_app": "Je account {username} is met je uitnodiging ingesteld in de app {name}.",
+        "lead_app_unnamed": "Je account {username} is met je uitnodiging ingesteld in een app.",
         "lead_browser": "Met je uitnodiging is een wachtwoord gekozen voor je account {username}.",
         "not_you": "Was jij dit niet? Laat het je beheerder nu weten. Die kan die sessie beëindigen en je een nieuwe link sturen.",
         "subject": "Je account is ingesteld"
@@ -9363,6 +9371,9 @@
         "subject": "Nieuwe aanmelding bij je account"
       },
       "not_you": "Was jij dit niet? Wijzig dan nu je wachtwoord en laat het je beheerder weten.",
+      "notice_reason_mail_off": "mail staat uit op deze server",
+      "notice_reason_no_owner_address": "geen eigenaar heeft een e-mailadres",
+      "notice_reason_refused": "de huidige mailserver heeft de mail geweigerd",
       "open_console": "NeoPBX openen",
       "password_changed": {
         "lead_link": "Het wachtwoord van {username} is ingesteld met een wachtwoordlink.",
@@ -9392,12 +9403,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "De passkey {name} is aan {username} toegevoegd.",
+        "lead_passkey_unnamed": "Er is een passkey aan {username} toegevoegd.",
         "lead_totp": "Een authenticator-app bevestigt nu aanmeldingen bij {username}.",
         "subject": "Er is een tweede factor aan je account toegevoegd"
       },
       "second_factor_removed": {
         "lead_admin": "Een beheerder heeft de authenticator-app en de passkeys van {username} verwijderd.",
         "lead_passkey": "De passkey {name} is van {username} verwijderd.",
+        "lead_passkey_unnamed": "Er is een passkey van {username} verwijderd.",
         "lead_totp": "De authenticator-app bevestigt geen aanmeldingen bij {username} meer.",
         "subject": "Er is een tweede factor van je account verwijderd"
       },
@@ -9409,6 +9422,25 @@
         "note": "Om een adres weer door te laten, verwijder je de vermelding in de console of sta je het toe.",
         "subject": "Geblokkeerde adressen: {count}",
         "until": "tot {time}"
+      },
+      "settings_by_session": {
+        "lead": "{username} heeft in de console gewijzigd: {setting}.",
+        "not_you": "Als je deze wijziging niet verwachtte, controleer dan de systeemrollen in de console.",
+        "subject": "Een systeemrol is gewijzigd"
+      },
+      "settings_by_token": {
+        "lead": "Het API-token {name} van {username} heeft gewijzigd: {setting}. Deze instellingen bepalen waar aanmeldingen en wachtwoordherstel naartoe gaan.",
+        "lead_unnamed": "Een API-token van {username} heeft gewijzigd: {setting}. Deze instellingen bepalen waar aanmeldingen en wachtwoordherstel naartoe gaan.",
+        "not_you": "Als je deze wijziging niet verwachtte, trek het token in en controleer de instelling in de console.",
+        "setting_app_sign_in": "aanmeldinstellingen van de telefoon- en desktop-apps",
+        "setting_directory": "directoryverbinding",
+        "setting_mail_server": "mailserver",
+        "setting_mail_texts": "teksten van aanmeldmails",
+        "setting_public_host": "hostnaam van het certificaat, die het consoleadres volgt",
+        "setting_roles": "systeemrollen, die bepalen wie serverinstellingen, integraties en rollen mag wijzigen",
+        "setting_single_sign_on": "single-sign-on-providers",
+        "setting_standby_target": "back-updoel van de standby-server",
+        "subject": "Een API-token heeft gewijzigd waar aanmeldingen naartoe gaan"
       },
       "system_alert": {
         "action": "Gebeurtenissenlog openen",
@@ -9426,6 +9458,7 @@
       },
       "token_created": {
         "lead": "Het API-token {name} is voor {username} gemaakt. Het kan de API gebruiken met de rechten van dit account.",
+        "lead_unnamed": "Er is een API-token voor {username} gemaakt. Het kan de API gebruiken met de rechten van dit account.",
         "not_you": "Heb jij het niet gemaakt? Trek het dan in op de pagina API-tokens en laat het je beheerder weten.",
         "subject": "Een nieuw API-token voor je account"
       },
@@ -9868,6 +9901,9 @@
     "allow_from_help": "Adressen of netwerken (CIDR) die de console mogen openen. Leeg: alle. Je adres is {address}.",
     "allow_from_invalid": "Gebruik een adres of een netwerk zoals 192.0.2.0/24.",
     "allow_from_mine": "Mijn adres",
+    "api_tokens_change_sign_in": "API-tokens mogen aanmeld- en mailserverinstellingen wijzigen",
+    "api_tokens_change_sign_in_help": "Single sign-on, de directory, de mailserver en de teksten van aanmeldmails bepalen waar aanmeldingen en wachtwoordherstel naartoe gaan en wat erin staat. Uit: alleen een beheerder die zijn wachtwoord bevestigt, wijzigt ze. Aan: elke wijziging door een token wordt naar de eigenaars gemaild.",
+    "api_tokens_title": "API-tokens",
     "appearance": {
       "accent_dark": "Accentkleur, donker thema",
       "accent_help": "Links, knoppen en de focusring. Leeg houdt die van het thema.",

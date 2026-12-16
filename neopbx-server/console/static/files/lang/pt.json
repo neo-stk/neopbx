@@ -420,6 +420,7 @@
     "did_range_invalid": "Um intervalo precisa de dois números com a mesma quantidade de dígitos, o primeiro não acima do último, e no máximo 1000 números.",
     "did_taken": "Este número já está atribuído a um tronco.",
     "directory_bind_failed": "O diretório recusou a conta de serviço. Verifique o DN e a palavra-passe.",
+    "directory_password_required": "Digite a senha de vinculação para testar um servidor diferente do salvo. A senha salva só vai para o servidor para o qual foi salva.",
     "directory_release_needs_disabled": "Só uma conta desativada liberta a sua entrada no diretório. Desative primeiro a conta.",
     "directory_settings_invalid": "Uma definição do diretório não é válida. Verifique o host, a porta, a segurança, os filtros e o tempo limite.",
     "directory_unavailable": "O diretório não responde. Tente mais tarde ou fale com um administrador.",
@@ -597,9 +598,9 @@
     "mail_notice_invalid": "Uma das notificações não existe.",
     "mail_password_required": "Digite a senha de novo ao mudar o host, a porta ou o nome de usuário. A senha salva só vai para o servidor para o qual foi digitada.",
     "mail_port_invalid": "A porta tem de ser um número de 1 a 65535.",
-    "mail_relay_needs_console": "Um token de API só pode alterar o remetente e os avisos. Altere o servidor de email, a porta, o tipo de ligação, o nome de utilizador e a palavra-passe na consola.",
     "mail_security_invalid": "A ligação tem de ser STARTTLS, TLS ou nenhuma.",
     "mail_template_key_invalid": "Este texto não faz parte deste email.",
+    "mail_template_link": "Os emails de início de sessão não podem ter ligações nem endereços web ou de email próprios. O servidor acrescenta ele próprio a ligação para si. Use texto simples e as variáveis apresentadas.",
     "mail_template_no_variables": "Este texto não pode usar variáveis.",
     "mail_template_not_found": "Esse email não existe.",
     "mail_template_too_long": "Um texto pode ter no máximo {max} caracteres.",
@@ -711,6 +712,7 @@
     "music_order_invalid": "Indique cada ficheiro da classe uma vez, na nova ordem.",
     "music_sort_invalid": "Uma classe toca baralhada ou por ordem.",
     "music_title_invalid": "Dê ao ficheiro um título com até 120 caracteres numa linha.",
+    "name_has_link": "Um nome não pode conter um endereço web: nada com https://, www. ou um nome de host seguido de um caminho.",
     "name_invalid": "Um nome tem de 1 a 80 caracteres, sem aspas, sinais de menor ou maior, barras invertidas ou ponto e vírgula.",
     "name_too_long": "Um nome tem no máximo 100 caracteres.",
     "network_external_invalid": "O endereço externo deve ser um endereço IP ou um nome de anfitrião.",
@@ -909,6 +911,7 @@
     "redirect_not_set_up": "A conta deste serviço de redirecionamento não está configurada. Introduza-a nas definições de aprovisionamento.",
     "refused_range_not_found": "Este intervalo não existe.",
     "refused_range_taken": "Este intervalo já é recusado.",
+    "relay_notice_not_sent": "Não foi possível avisar os proprietários desta alteração pelo servidor de e-mail atual, por isso ela não foi feita: {reason}. Altere o servidor de e-mail na consola.",
     "reply_body_invalid": "Escreva uma resposta de 1 a 500 caracteres.",
     "reply_unavailable": "Não é possível enviar mensagem para esta pessoa.",
     "report_filter_invalid": "Um filtro do relatório não é válido: {param}.",
@@ -921,6 +924,7 @@
     "restore_commit_unknown": "O servidor não conseguiu confirmar se a base de dados aceitou o restauro. Verifique a ligação à base de dados e inicie o servidor novamente para o concluir.",
     "restore_failed": "O restauro falhou no arranque do servidor e foi anulado; o servidor funciona com os dados de antes. O registo do servidor indica o motivo; corrija-o e inicie o restauro novamente.",
     "restore_interrupted": "O restauro foi interrompido e anulado; o servidor funciona com os dados de antes. Inicie o restauro novamente.",
+    "restore_needs_console": "Um token de API não pode restaurar uma cópia. Restaure-a na consola em Definições > Cópias e atualizações, ou com neopbx-server restore no servidor.",
     "restore_pending": "Um restauro aguarda o reinício do servidor. Reinicie o servidor primeiro.",
     "restore_stopped": "O restauro não pôde ser concluído nem anulado. Os seus ficheiros são mantidos; o registo do servidor indica o motivo. Corrija-o e inicie o servidor novamente.",
     "retention_invalid": "Guarde cada registro de {min} a {max} dias.",
@@ -937,6 +941,7 @@
     "role_not_department": "Esta função não é uma função de departamento.",
     "role_not_found": "Esta função não existe.",
     "role_not_system": "Esta função não é uma função de sistema.",
+    "roles_notice_not_sent": "Não foi possível avisar os proprietários desta alteração a uma função de sistema ou a uma conta que tem uma, por isso ela não foi feita: {reason}. Faça a alteração na consola.",
     "route_point_call_not_waiting": "Esta chamada já não espera neste ponto de encaminhamento.",
     "route_point_not_found": "Este ponto de encaminhamento não existe ou não o pode ver.",
     "route_point_timeout_invalid": "O tempo de espera deve ser de 1 a 300 segundos.",
@@ -1024,6 +1029,7 @@
     "standby_failed": "Não funcionou: {error}",
     "standby_failures_to_take_over_invalid": "As verificações falhadas antes da tomada de controlo têm de ser de 2 a 100.",
     "standby_hook_invalid": "O script tem de ser um caminho absoluto, como /usr/local/bin/move-address.",
+    "standby_needs_console": "Um token de API não pode alterar o servidor de reserva nem iniciar uma tomada de controlo, porque ambos restauram uma cópia de segurança. Faça-o na consola em Definições > Cópias de segurança e atualizações.",
     "standby_no_backup": "O servidor de reserva ainda não tem uma cópia verificada do servidor ativo.",
     "standby_none_found": "O destino de cópias não tem cópias do servidor ativo.",
     "standby_not_standby": "Este servidor não é um servidor de reserva.",
@@ -1061,6 +1067,7 @@
     "token_permission": "Só pode atribuir a um token permissões que também possui.",
     "token_purpose": "Este token serve um único fim e não pode usar este endereço.",
     "token_read_only": "Este token de API é só de leitura.",
+    "token_sign_in_settings_off": "Os tokens de API não podem alterar as definições de início de sessão: o início de sessão único, o diretório, o servidor de e-mail, os textos dos e-mails de início de sessão, o nome de anfitrião do certificado, as definições de início de sessão das apps ou o destino de cópias de um servidor de reserva. Permita-o em Definições > Servidor > Tokens de API, ou faça a alteração na consola.",
     "token_too_many": "A sua conta atingiu o limite de tokens. Revogue um para continuar.",
     "too_many_accounts": "Indica no máximo 200 contas de uma vez.",
     "too_many_exceptions": "Um ramal pode ter até 50 exceções.",
@@ -9264,6 +9271,7 @@
       },
       "app_invitation_used": {
         "lead_app": "A sua conta {username} foi configurada com o seu convite no app {name}.",
+        "lead_app_unnamed": "A sua conta {username} foi configurada com o seu convite numa app.",
         "lead_browser": "Foi escolhida uma senha para a sua conta {username} com o seu convite.",
         "not_you": "Se não foi você, avise já o seu administrador. Ele pode encerrar essa sessão e enviar um link novo.",
         "subject": "A sua conta foi configurada"
@@ -9363,6 +9371,9 @@
         "subject": "Novo início de sessão na sua conta"
       },
       "not_you": "Se não foi você, altere já a sua palavra-passe e avise o seu administrador.",
+      "notice_reason_mail_off": "o e-mail está desligado neste servidor",
+      "notice_reason_no_owner_address": "nenhum proprietário tem endereço de e-mail",
+      "notice_reason_refused": "o servidor de e-mail atual recusou a mensagem",
       "open_console": "Abrir o NeoPBX",
       "password_changed": {
         "lead_link": "A palavra-passe de {username} foi definida com uma ligação de palavra-passe.",
@@ -9392,12 +9403,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "A chave de acesso {name} foi adicionada a {username}.",
+        "lead_passkey_unnamed": "Foi adicionada uma chave de acesso a {username}.",
         "lead_totp": "Uma aplicação de autenticação passa a confirmar os inícios de sessão em {username}.",
         "subject": "Foi adicionado um segundo fator à sua conta"
       },
       "second_factor_removed": {
         "lead_admin": "Um administrador removeu a aplicação de autenticação e as chaves de acesso de {username}.",
         "lead_passkey": "A chave de acesso {name} foi removida de {username}.",
+        "lead_passkey_unnamed": "Foi removida uma chave de acesso de {username}.",
         "lead_totp": "A aplicação de autenticação deixou de confirmar os inícios de sessão em {username}.",
         "subject": "Foi removido um segundo fator da sua conta"
       },
@@ -9409,6 +9422,25 @@
         "note": "Para deixar um endereço passar de novo, remova a entrada dele no console ou permita-o.",
         "subject": "Endereços bloqueados: {count}",
         "until": "até {time}"
+      },
+      "settings_by_session": {
+        "lead": "{username} alterou na consola: {setting}.",
+        "not_you": "Se não esperava esta alteração, verifique as funções de sistema na consola.",
+        "subject": "Uma função de sistema mudou"
+      },
+      "settings_by_token": {
+        "lead": "O token de API {name} de {username} alterou: {setting}. Estas definições decidem para onde vão os inícios de sessão e as reposições de palavra-passe.",
+        "lead_unnamed": "Um token de API de {username} alterou: {setting}. Estas definições decidem para onde vão os inícios de sessão e as reposições de palavra-passe.",
+        "not_you": "Se não esperava esta alteração, revogue o token e verifique a definição na consola.",
+        "setting_app_sign_in": "definições de início de sessão das apps de telemóvel e computador",
+        "setting_directory": "ligação ao diretório",
+        "setting_mail_server": "servidor de email",
+        "setting_mail_texts": "textos dos emails de início de sessão",
+        "setting_public_host": "nome de anfitrião do certificado, que o endereço da consola segue",
+        "setting_roles": "funções de sistema, que decidem quem pode alterar as definições do servidor, as integrações e as funções",
+        "setting_single_sign_on": "fornecedores de início de sessão único",
+        "setting_standby_target": "destino de cópias do servidor de reserva",
+        "subject": "Um token de API alterou para onde vão os inícios de sessão"
       },
       "system_alert": {
         "action": "Abrir o registo de eventos",
@@ -9426,6 +9458,7 @@
       },
       "token_created": {
         "lead": "O token de API {name} foi criado para {username}. Pode usar a API com os direitos desta conta.",
+        "lead_unnamed": "Foi criado um token de API para {username}. Pode usar a API com os direitos desta conta.",
         "not_you": "Se não foi você que o criou, revogue-o na página Tokens de API e avise o seu administrador.",
         "subject": "Um novo token de API para a sua conta"
       },
@@ -9868,6 +9901,9 @@
     "allow_from_help": "Endereços ou redes (CIDR) que podem abrir a consola. Vazio: todos. O seu endereço é {address}.",
     "allow_from_invalid": "Use um endereço ou uma rede como 192.0.2.0/24.",
     "allow_from_mine": "O meu endereço",
+    "api_tokens_change_sign_in": "Os tokens de API podem alterar as definições de início de sessão e do servidor de email",
+    "api_tokens_change_sign_in_help": "O início de sessão único, o diretório, o servidor de email e os textos dos emails de início de sessão decidem para onde vão os inícios de sessão e as reposições de palavra-passe e o que dizem. Desativado, só um administrador que confirma a sua palavra-passe os altera. Ativado, cada alteração feita por um token é enviada por email aos proprietários.",
+    "api_tokens_title": "Tokens de API",
     "appearance": {
       "accent_dark": "Cor de destaque, tema escuro",
       "accent_help": "Ligações, botões e o anel de foco. Vazio mantém a do tema.",

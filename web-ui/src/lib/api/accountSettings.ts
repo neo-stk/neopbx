@@ -27,7 +27,9 @@ export const AccountSettings = v.object({
 	/** People's pictures come from the sign-in provider and the directory */
 	pictures_from_sign_in: v.boolean(),
 	/** The console's address as people reach it; '' uses each request's address */
-	public_url: v.string()
+	public_url: v.string(),
+	/** API tokens may change single sign-on, the directory and the mail server (decision P148) */
+	api_tokens_change_sign_in: v.boolean()
 });
 export type AccountSettings = v.InferOutput<typeof AccountSettings>;
 

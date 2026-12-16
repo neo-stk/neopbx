@@ -105,6 +105,8 @@ func TestConcurrentOwnerChangesKeepAnActiveOwner(t *testing.T) {
 			db := storetest.PostgresMigrated(t)
 			server := newServer(t, db, nil)
 			owner := server.setup()
+			// a system role changes after a step-up (P151c)
+			owner.stepUp(ownerPassword)
 			first := mustID(t, owner.do("GET", "/api/me", nil).data()["id"].(string))
 			secondID := server.addUser(owner, "otto", "", "user")
 			owner.do("PUT", "/api/users/"+secondID+"/system-role", map[string]any{"role": "owner"}).want(t, 200, "second owner")

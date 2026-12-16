@@ -420,6 +420,7 @@
     "did_range_invalid": "Une plage demande deux numéros avec autant de chiffres, le premier pas au-dessus du dernier, et au plus 1000 numéros.",
     "did_taken": "Ce numéro est déjà sur un trunk.",
     "directory_bind_failed": "L'annuaire a refusé le compte de service. Vérifiez son DN et son mot de passe.",
+    "directory_password_required": "Saisissez le mot de passe de liaison pour tester un autre serveur que celui enregistré. Le mot de passe enregistré ne va qu'au serveur pour lequel il a été enregistré.",
     "directory_release_needs_disabled": "Seul un compte désactivé libère son entrée d’annuaire. Désactivez d’abord le compte.",
     "directory_settings_invalid": "Un réglage de l'annuaire n'est pas valide. Vérifiez l'hôte, le port, la sécurité, les filtres et le délai.",
     "directory_unavailable": "L'annuaire ne répond pas. Réessayez plus tard ou demandez à un administrateur.",
@@ -597,9 +598,9 @@
     "mail_notice_invalid": "L'une des notifications n'existe pas.",
     "mail_password_required": "Saisissez à nouveau le mot de passe si vous changez l'hôte, le port ou le nom d'utilisateur. Celui qui est enregistré ne va qu'au serveur pour lequel il a été saisi.",
     "mail_port_invalid": "Le port doit être un nombre de 1 à 65535.",
-    "mail_relay_needs_console": "Un jeton d’API ne peut modifier que l’expéditeur et les notifications. Modifiez le serveur de messagerie, le port, le type de connexion, le nom d’utilisateur et le mot de passe dans la console.",
     "mail_security_invalid": "La connexion doit être STARTTLS, TLS ou aucune.",
     "mail_template_key_invalid": "Ce texte ne fait pas partie de ce message.",
+    "mail_template_link": "Les e-mails de connexion ne peuvent pas contenir leurs propres liens ni adresses web ou e-mail. Le serveur ajoute lui-même le lien vers lui. Utilisez du texte simple et les variables affichées.",
     "mail_template_no_variables": "Ce texte ne peut pas utiliser de variables.",
     "mail_template_not_found": "Ce message n'existe pas.",
     "mail_template_too_long": "Un texte peut avoir au plus {max} caractères.",
@@ -711,6 +712,7 @@
     "music_order_invalid": "Indiquez chaque fichier de la classe une fois, dans le nouvel ordre.",
     "music_sort_invalid": "Une classe joue dans le désordre ou dans l'ordre.",
     "music_title_invalid": "Donnez au fichier un titre de 120 caractères au plus sur une ligne.",
+    "name_has_link": "Un nom ne peut pas contenir d'adresse web : rien avec https://, www. ou un nom d'hôte suivi d'un chemin.",
     "name_invalid": "Un nom a de 1 à 80 caractères, sans guillemets, chevrons, barres obliques inverses ni points-virgules.",
     "name_too_long": "Un nom comporte au plus 100 caractères.",
     "network_external_invalid": "L'adresse externe doit être une adresse IP ou un nom d'hôte.",
@@ -909,6 +911,7 @@
     "redirect_not_set_up": "Le compte de ce service de redirection n'est pas configuré. Saisissez-le dans les réglages de provisionnement.",
     "refused_range_not_found": "Cette plage n'existe pas.",
     "refused_range_taken": "Cette plage est déjà refusée.",
+    "relay_notice_not_sent": "Les propriétaires n'ont pas pu être prévenus de ce changement par le serveur de messagerie actuel, il n'a donc pas été fait : {reason}. Change le serveur de messagerie dans la console.",
     "reply_body_invalid": "Écrivez une réponse de 1 à 500 caractères.",
     "reply_unavailable": "Aucun message ne peut être envoyé à cet appelant.",
     "report_filter_invalid": "Un filtre du rapport n'est pas valide : {param}.",
@@ -921,6 +924,7 @@
     "restore_commit_unknown": "Le serveur n’a pas pu confirmer que la base de données a pris la restauration. Vérifiez la connexion à la base, puis redémarrez le serveur pour la terminer.",
     "restore_failed": "La restauration a échoué au démarrage du serveur et a été annulée ; le serveur tourne avec ses données d’avant. Le journal du serveur indique pourquoi ; corrigez-le et relancez la restauration.",
     "restore_interrupted": "La restauration a été interrompue et annulée ; le serveur tourne avec ses données d’avant. Relancez la restauration.",
+    "restore_needs_console": "Un jeton d’API ne peut pas restaurer une sauvegarde. Restaurez-la dans la console sous Paramètres > Sauvegarde et mises à jour, ou avec neopbx-server restore sur le serveur.",
     "restore_pending": "Une restauration attend le redémarrage du serveur. Redémarrez d'abord le serveur.",
     "restore_stopped": "La restauration n’a pu être ni terminée ni annulée. Ses fichiers sont conservés ; le journal du serveur indique pourquoi. Corrigez-le et redémarrez le serveur.",
     "retention_invalid": "Garde chaque journal de {min} à {max} jours.",
@@ -937,6 +941,7 @@
     "role_not_department": "Ce rôle n’est pas un rôle de service.",
     "role_not_found": "Ce rôle n’existe pas.",
     "role_not_system": "Ce rôle n’est pas un rôle système.",
+    "roles_notice_not_sent": "Les propriétaires n'ont pas pu être prévenus de ce changement d'un rôle système ou d'un compte qui en a un, il n'a donc pas été fait : {reason}. Fais le changement dans la console.",
     "route_point_call_not_waiting": "Cet appel n'attend plus à ce point de routage.",
     "route_point_not_found": "Ce point de routage n'existe pas, ou vous ne pouvez pas le voir.",
     "route_point_timeout_invalid": "Le temps d'attente doit être de 1 à 300 secondes.",
@@ -1024,6 +1029,7 @@
     "standby_failed": "Cela n'a pas fonctionné : {error}",
     "standby_failures_to_take_over_invalid": "Le nombre de vérifications échouées avant la reprise doit être entre 2 et 100.",
     "standby_hook_invalid": "Le script doit être un chemin absolu, comme /usr/local/bin/move-address.",
+    "standby_needs_console": "Un jeton d'API ne peut pas modifier le serveur de secours ni lancer une reprise, car les deux restaurent une sauvegarde. Fais-le dans la console, sous Paramètres > Sauvegardes et mises à jour.",
     "standby_no_backup": "Le serveur de secours n'a pas encore de sauvegarde vérifiée du serveur actif.",
     "standby_none_found": "La cible de sauvegarde ne contient aucune sauvegarde du serveur actif.",
     "standby_not_standby": "Ce serveur n'est pas un serveur de secours.",
@@ -1061,6 +1067,7 @@
     "token_permission": "Vous ne pouvez accorder à un jeton que les autorisations dont vous disposez.",
     "token_purpose": "Ce jeton est fait pour un seul usage et ne peut pas utiliser cette adresse.",
     "token_read_only": "Ce jeton d’API est en lecture seule.",
+    "token_sign_in_settings_off": "Les jetons d'API ne peuvent pas modifier les réglages de connexion : l'authentification unique, l'annuaire, le serveur de messagerie, les textes des e-mails de connexion, le nom d'hôte du certificat, les réglages de connexion des applis ou la cible de sauvegarde d'un serveur de secours. Autorise-le sous Paramètres > Serveur > Jetons d'API, ou fais la modification dans la console.",
     "token_too_many": "Votre compte a atteint le nombre maximal de jetons. Révoquez-en un pour continuer.",
     "too_many_accounts": "Indique au plus 200 comptes à la fois.",
     "too_many_exceptions": "Un poste peut avoir jusqu'à 50 exceptions.",
@@ -9264,6 +9271,7 @@
       },
       "app_invitation_used": {
         "lead_app": "Votre compte {username} a été configuré avec votre invitation dans l'application {name}.",
+        "lead_app_unnamed": "Votre compte {username} a été configuré avec votre invitation dans une application.",
         "lead_browser": "Un mot de passe a été choisi pour votre compte {username} avec votre invitation.",
         "not_you": "Si ce n'était pas vous, prévenez votre administrateur tout de suite. Il peut fermer cette session et vous envoyer un nouveau lien.",
         "subject": "Votre compte a été configuré"
@@ -9363,6 +9371,9 @@
         "subject": "Nouvelle connexion à votre compte"
       },
       "not_you": "Si ce n'était pas vous, changez votre mot de passe maintenant et prévenez votre administrateur.",
+      "notice_reason_mail_off": "le courrier est désactivé sur ce serveur",
+      "notice_reason_no_owner_address": "aucun propriétaire n'a d'adresse e-mail",
+      "notice_reason_refused": "le serveur de messagerie actuel a refusé le message",
       "open_console": "Ouvrir NeoPBX",
       "password_changed": {
         "lead_link": "Le mot de passe de {username} a été défini avec un lien de mot de passe.",
@@ -9392,12 +9403,14 @@
       },
       "second_factor_added": {
         "lead_passkey": "La clé d'accès {name} a été ajoutée à {username}.",
+        "lead_passkey_unnamed": "Une clé d'accès a été ajoutée à {username}.",
         "lead_totp": "Une application d'authentification confirme désormais les connexions à {username}.",
         "subject": "Un second facteur a été ajouté à votre compte"
       },
       "second_factor_removed": {
         "lead_admin": "Un administrateur a retiré l'application d'authentification et les clés d'accès de {username}.",
         "lead_passkey": "La clé d'accès {name} a été retirée de {username}.",
+        "lead_passkey_unnamed": "Une clé d'accès a été retirée de {username}.",
         "lead_totp": "L'application d'authentification ne confirme plus les connexions à {username}.",
         "subject": "Un second facteur a été retiré de votre compte"
       },
@@ -9409,6 +9422,25 @@
         "note": "Pour laisser passer à nouveau une adresse, supprimez son entrée dans la console ou autorisez-la.",
         "subject": "Adresses bloquées : {count}",
         "until": "jusqu’au {time}"
+      },
+      "settings_by_session": {
+        "lead": "{username} a modifié dans la console : {setting}.",
+        "not_you": "Si vous n'attendiez pas ce changement, vérifiez les rôles système dans la console.",
+        "subject": "Un rôle système a changé"
+      },
+      "settings_by_token": {
+        "lead": "Le jeton d’API {name} de {username} a modifié : {setting}. Ces paramètres décident où vont les connexions et les réinitialisations de mot de passe.",
+        "lead_unnamed": "Un jeton d’API de {username} a modifié : {setting}. Ces paramètres décident où vont les connexions et les réinitialisations de mot de passe.",
+        "not_you": "Si vous n’attendiez pas cette modification, révoquez le jeton et vérifiez le paramètre dans la console.",
+        "setting_app_sign_in": "réglages de connexion des applis téléphone et bureau",
+        "setting_directory": "connexion à l’annuaire",
+        "setting_mail_server": "serveur de messagerie",
+        "setting_mail_texts": "textes des e-mails de connexion",
+        "setting_public_host": "nom d'hôte du certificat, que suit l'adresse de la console",
+        "setting_roles": "rôles système, qui décident qui peut modifier les paramètres du serveur, les intégrations et les rôles",
+        "setting_single_sign_on": "fournisseurs d’authentification unique",
+        "setting_standby_target": "cible de sauvegarde du serveur de secours",
+        "subject": "Un jeton d’API a modifié la destination des connexions"
       },
       "system_alert": {
         "action": "Ouvrir le journal des événements",
@@ -9426,6 +9458,7 @@
       },
       "token_created": {
         "lead": "Le jeton d'API {name} a été créé pour {username}. Il peut utiliser l'API avec les droits de ce compte.",
+        "lead_unnamed": "Un jeton d'API a été créé pour {username}. Il peut utiliser l'API avec les droits de ce compte.",
         "not_you": "Si vous ne l'avez pas créé, révoquez-le sur la page Jetons d'API et prévenez votre administrateur.",
         "subject": "Un nouveau jeton d'API pour votre compte"
       },
@@ -9868,6 +9901,9 @@
     "allow_from_help": "Adresses ou réseaux (CIDR) autorisés à ouvrir la console. Vide : tous. Votre adresse est {address}.",
     "allow_from_invalid": "Utilisez une adresse ou un réseau comme 192.0.2.0/24.",
     "allow_from_mine": "Mon adresse",
+    "api_tokens_change_sign_in": "Les jetons d’API peuvent modifier les paramètres de connexion et du serveur de messagerie",
+    "api_tokens_change_sign_in_help": "L’authentification unique, l’annuaire, le serveur de messagerie et les textes des e-mails de connexion décident où vont les connexions et les réinitialisations de mot de passe, et ce qu’elles disent. Désactivé, seul un administrateur qui confirme son mot de passe les modifie. Activé, chaque modification par un jeton est envoyée par e-mail aux propriétaires.",
+    "api_tokens_title": "Jetons d’API",
     "appearance": {
       "accent_dark": "Couleur d'accent, thème sombre",
       "accent_help": "Liens, boutons et anneau de focus. Vide garde celle du thème.",

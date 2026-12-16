@@ -212,9 +212,7 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		for key, v := range map[string]int{eventlog.KeyRetentionDays: cur.EventDays, eventlog.KeyAgentStateDays: cur.AgentStateDays,
 			eventlog.KeyReportRunDays: cur.ReportRunDays} {
-			if _, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-				ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-				key, strconv.Itoa(v), store.TimeValue(time.Now())); err != nil {
+			if err := store.PutConfig(ctx, tx, key, strconv.Itoa(v), time.Now()); err != nil {
 				return err
 			}
 		}
