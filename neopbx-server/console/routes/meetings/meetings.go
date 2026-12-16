@@ -4,7 +4,9 @@
 // SFU's signalling socket (/sfu/rtc) and its events.
 //
 // Every signed-in person may hold meetings of their own and needs no
-// permission for them. meeting.view shows the meetings of the departments
+// permission for them; a scoped API token reaches its creator's meetings
+// only with meeting.view or meeting.edit, as for anyone's (#2104).
+// meeting.view shows the meetings of the departments
 // it reaches and meeting.edit lets an account run and change them; a
 // meeting the account does not see answers 404. The meeting page knows a
 // participant by the key it got when it joined (X-Meeting-Key), not by a
@@ -187,7 +189,21 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	kit.OK(w, r, kit.Page[*meetings.Meeting]{Items: list, Total: total, Limit: limit, Offset: offset})
 }
 
+// mayMakeOwn refuses a request that may not make and change meetings of
+// its own: a scoped API token whose permissions do not name meeting.edit
+// (#2104). The meeting would be made and then out of its reach.
+func mayMakeOwn(w http.ResponseWriter, r *http.Request) bool {
+	if !authn.Grants(r).ActsForSelfWith("meeting.edit") {
+		routeutil.Forbidden(w, r)
+		return false
+	}
+	return true
+}
+
 func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
+	if !mayMakeOwn(w, r) {
+		return
+	}
 	var in meetings.Input
 	if !kit.Bind(w, r, &in) {
 		return
@@ -218,10 +234,8 @@ func (h *handlers) personal(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handlers) ensurePersonal(w http.ResponseWriter, r *http.Request) {
-	// The room and its passcode are the person's own: a scoped token only
-	// when its permissions name meeting.edit (#2104)
-	if !authn.Grants(r).ActsForSelfWith("meeting.edit") {
-		routeutil.Forbidden(w, r)
+	// The room and its passcode are the person's own
+	if !mayMakeOwn(w, r) {
 		return
 	}
 	m, made, err := h.svc.EnsurePersonal(r.Context(), viewer(r), authn.Actor(r))

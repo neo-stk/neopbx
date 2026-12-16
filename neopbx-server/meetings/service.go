@@ -186,9 +186,10 @@ func (v Viewer) own(m *Meeting, p string) bool {
 }
 
 // self is the account whose own meetings and invitations the viewer lists,
-// 0 for a token whose permissions do not name meeting.view.
+// 0 for a token whose permissions name neither meeting permission, as
+// MayView decides for one meeting.
 func (v Viewer) self() int64 {
-	if !v.Grants.ActsForSelfWith("meeting.view") {
+	if !v.Grants.ActsForSelfWith("meeting.view") && !v.Grants.ActsForSelfWith("meeting.edit") {
 		return 0
 	}
 	return v.AccountID

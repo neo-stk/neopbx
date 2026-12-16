@@ -132,7 +132,9 @@ it, the session ends, everybody's key stops working and the next session starts 
 
 ### Who may do what
 
-- Every signed-in person may make meetings and run their own; no permission is needed.
+- Every signed-in person may make meetings and run their own; no permission is needed. A scoped
+  API token reaches its creator's meetings and invitations only with `meeting.view` (to see them)
+  or `meeting.edit` (to make, change and run them and see their passcodes).
 - `meeting.view` shows the meetings of the departments it reaches; `meeting.edit` lets an account
   change and run them. In the meeting itself an account with `meeting.edit` joins as co-organiser.
 - An invitee whose mail address is an account's and who was invited as co-organiser joins as one.
@@ -369,8 +371,8 @@ component kit expose the session as `window.neopbxMeeting` for the browser tests
 
 | Routes | Command | Who |
 |---|---|---|
-| `GET/POST /api/meetings`, `GET/PATCH/DELETE /api/meetings/{id}` | `meetings list`, `create`, `get`, `update`, `delete` | signed in; others' with meeting.view, meeting.edit |
-| `GET/POST /api/meetings/personal` | `meetings personal`, `personal-setup` | signed in |
+| `GET/POST /api/meetings`, `GET/PATCH/DELETE /api/meetings/{id}` | `meetings list`, `create`, `get`, `update`, `delete` | signed in; others' with meeting.view, meeting.edit; a scoped token one's own too |
+| `GET/POST /api/meetings/personal` | `meetings personal`, `personal-setup` | signed in; a scoped token with meeting.view or meeting.edit (making it: meeting.edit) |
 | `GET /api/meetings/status` | `meetings status` | signed in |
 | `GET/PUT /api/meetings/settings` | `meetings settings`, `settings-set` | server.config |
 | `GET /api/meetings/{id}/participants`, `POST .../participants/{pid}/actions`, `POST /api/meetings/{id}/actions` | `meetings participants`, `participant-action`, `action` | the organiser, meeting.edit |

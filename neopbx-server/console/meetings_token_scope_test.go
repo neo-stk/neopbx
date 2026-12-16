@@ -51,6 +51,28 @@ func TestATokenSeesThePersonsMeetingsOnlyWithTheMeetingPermissions(t *testing.T)
 		other.do("GET", "/api/meetings/"+own["id"].(string), nil).want(t, 404, "her meeting by its id")
 		other.do("GET", "/api/meetings/personal", nil).want(t, 404, "her personal room")
 		other.do("POST", "/api/meetings/personal", nil).want(t, 403, "her personal room made or read")
+		count := func() int {
+			t.Helper()
+			var n int
+			if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM meetings`).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		before := count()
+		other.do("POST", "/api/meetings", map[string]any{"title": "From a script"}).want(t, 403, "a meeting made by a token without the meeting permissions")
+		token("meeting.view").do("POST", "/api/meetings", map[string]any{"title": "From a script"}).want(t, 403, "a meeting made by a token that may only see meetings")
+		if n := count(); n != before {
+			t.Errorf("refused tokens made %d meetings", n-before)
+		}
+
+		// A token with meeting.edit alone lists and reads her meeting, with
+		// its passcode, alike
+		edit := token("meeting.edit")
+		if !strings.Contains(string(edit.do("GET", "/api/meetings?scope=mine", nil).want(t, 200, "her own meetings, edit only").raw), "482913") {
+			t.Error("a token with meeting.edit alone lists her meetings without their passcode")
+		}
+		edit.do("GET", "/api/meetings/"+own["id"].(string), nil).want(t, 200, "her meeting by its id, edit only")
 
 		meetings := token("meeting.view", "meeting.edit")
 		mine := meetings.do("GET", "/api/meetings?scope=mine", nil).want(t, 200, "her own meetings")
