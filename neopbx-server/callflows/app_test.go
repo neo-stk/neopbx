@@ -421,6 +421,38 @@ func TestTheFallbackStaysInTheFlowsCompany(t *testing.T) {
 	}
 }
 
+// At the visit limit the fallback is checked like everywhere else
+// (#1763): a flow that sends the call to itself until the limit, with a
+// fallback in another company, sends it nowhere; the caller hears that the
+// service is not available.
+func TestTheFallbackAtTheVisitLimitStaysInTheFlowsCompany(t *testing.T) {
+	d := newFlow().node("start", TypeStart, StartConfig{}).node("hello", TypePlay, PlayConfig{Prompts: prompt("ivr.welcome")}).
+		node("again", TypeTransfer, TransferConfig{Target: "destination", Destination: &calling.Destination{Kind: Kind, ID: "1"}}).
+		edge("start", "next", "hello").edge("hello", "next", "again").Document
+	d.Fallback = &calling.Destination{Kind: calling.KindExtension, ID: "carol"}
+	h := newHarness(t, d)
+	carol := h.companies()
+	h.callIn()
+	h.advance(time.Duration(MaxVisits+2) * 3 * time.Second)
+	if carol.Ringing() || carol.Calls() != 0 {
+		t.Fatal("the fallback at the visit limit sent the call to another company")
+	}
+	if !slices.Contains(h.plays(), "1400") {
+		t.Fatalf("the caller did not hear that the service is not available: %v", h.plays())
+	}
+	n := 0
+	for _, s := range h.record("c1").Segments {
+		if s.Kind == SegmentCallFlow {
+			n++
+		}
+	}
+	if n != MaxVisits+1 {
+		t.Errorf("%d flow segments, want the visit limit", n)
+	}
+	h.advance(5 * time.Second)
+	h.clean()
+}
+
 // make_call places no call to an extension of another company, and none
 // from one (#584).
 func TestMakeCallStaysInTheFlowsCompany(t *testing.T) {

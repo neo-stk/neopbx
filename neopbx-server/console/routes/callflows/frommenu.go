@@ -118,6 +118,14 @@ func (h *handlers) fromMenu(w http.ResponseWriter, r *http.Request) {
 		if !out.Published {
 			return nil
 		}
+		// Checked again where it is saved: what the menu pointed at may
+		// be gone since (#1763). The flow then stays a draft.
+		if err := h.publishable(ctx, tx, f, doc); errors.Is(err, callflows.ErrNotPublishable) {
+			out.Published = false
+			return nil
+		} else if err != nil {
+			return err
+		}
 		version, err := h.s.Publish(ctx, tx, id, doc, "Made from the voice menu "+m.Name, authn.Actor(r).Name)
 		if err != nil {
 			return err

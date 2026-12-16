@@ -1448,8 +1448,10 @@ Who else can use the install key and the session on the same computer:
   three older files kept. It holds the start with the version, the system's version numbers and
   the screens with their bounds and scaling, the window's place, one record each time the strip
   docks or stops docking (written by the strip's window, `stripWindowProvider`), lifecycle changes, how many phone systems are signed in, the SIP registration, the calls' states
-  and statistics (the call diagnostics, which hand the log typed fields, not their text) and
-  uncaught errors. Only the events and fields of `logEvents` go in, each value of its kind (a
+  and statistics (the call diagnostics, which hand the log typed fields, not their text), what
+  the app does with its fax printer (`fax_printer`: the program it starts or follows, its state, a
+  printout announced or finished by how, letting go at a quit, a wake by the printer's link;
+  never a printout's name or pages) and uncaught errors. Only the events and fields of `logEvents` go in, each value of its kind (a
   number, on or off, an app's own code such as a state's name, a place on the screen, a codec of
   `logCodecs` or `other`); any other value is written as `?`, and a line over 1 KiB is not
   written. An uncaught error is written as one of a fixed set of type names and codes, `unknown`
@@ -1466,7 +1468,8 @@ Who else can use the install key and the session on the same computer:
   again; a line the last run could not finish goes; on a quit the app controls, what waits is
   written for at most half a second. Without the tray, closing the window first lets the app
   write what waits (at most 1.5 s, `native/close_flow.h`); a second close while it writes waits
-  for the same answer on Windows and Linux. Settings, About, "Open log folder" shows the folder.
+  for the same answer on Windows and Linux. With the tray on Windows, a close goes to the app before Flutter's engine, which
+  would take it for a quit and let the fax printer go while the window only hides. Settings, About, "Open log folder" shows the folder.
 - **Docked to a screen edge** (Settings, "Dock to the screen edge", off by default): the strip
   alone at the edge, which opens into the column on a call, when the person types or picks a
   section, and folds 2.5 s after the last call and on Esc. Turned on, it docks at an outer edge
