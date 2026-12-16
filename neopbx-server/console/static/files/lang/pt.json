@@ -8419,6 +8419,7 @@
     "key_invalid": "Use uma só tecla: 0 a 9, * ou #.",
     "language": "Idioma das mensagens",
     "language_default": "O idioma do servidor",
+    "leave_prompts": "Dizer ao chamador o motivo antes de o reencaminhar",
     "list_failed": "Não foi possível carregar as filas.",
     "live_agents": "Agentes livres: {free} de {total}",
     "live_failed": "Não foi possível carregar o estado em direto.",

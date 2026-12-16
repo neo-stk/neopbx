@@ -8419,6 +8419,7 @@
     "key_invalid": "Käytä yhtä näppäintä: 0–9, * tai #.",
     "language": "Tiedotteiden kieli",
     "language_default": "Palvelimen kieli",
+    "leave_prompts": "Kerro soittajille syy ennen eteenpäin lähettämistä",
     "list_failed": "Jonoja ei voitu ladata.",
     "live_agents": "Vapaat agentit: {free}/{total}",
     "live_failed": "Reaaliaikaista tilaa ei voitu ladata.",

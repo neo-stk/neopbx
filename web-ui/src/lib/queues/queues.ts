@@ -169,6 +169,7 @@ export interface QueueForm {
 	callback_key: string;
 	callback_on_timeout: boolean;
 	callback_prefix: string;
+	leave_prompts: boolean;
 	priority_callers: string;
 	timeout_destination: string;
 	full_destination: string;
@@ -206,6 +207,7 @@ export function formFrom(q: Queue | null): QueueForm {
 		callback_key: q?.callback_key ?? '2',
 		callback_on_timeout: q?.callback_on_timeout ?? false,
 		callback_prefix: q?.callback_prefix ?? '',
+		leave_prompts: q?.leave_prompts ?? true,
 		priority_callers: (q?.priority_callers ?? []).join(', '),
 		timeout_destination: destValue(q?.timeout_destination ?? null),
 		full_destination: destValue(q?.full_destination ?? null),
@@ -268,6 +270,7 @@ export function bodyFrom(f: QueueForm): QueueBody {
 		callback_key: f.callback_key,
 		callback_on_timeout: f.callback_on_timeout,
 		callback_prefix: f.callback_prefix.trim(),
+		leave_prompts: f.leave_prompts,
 		priority_callers: splitList(f.priority_callers),
 		timeout_destination: destFrom(f.timeout_destination),
 		full_destination: destFrom(f.full_destination),

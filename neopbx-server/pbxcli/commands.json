@@ -7961,6 +7961,13 @@
           "field": "callback_on_timeout"
         },
         {
+          "name": "leave-prompts",
+          "in": "body",
+          "type": "bool",
+          "help": "tell a caller why before the queue sends them on (on by default)",
+          "field": "leave_prompts"
+        },
+        {
           "name": "callback-prefix",
           "in": "body",
           "type": "string",
@@ -8229,6 +8236,13 @@
           "type": "bool",
           "help": "book a callback instead of the timeout destination",
           "field": "callback_on_timeout"
+        },
+        {
+          "name": "leave-prompts",
+          "in": "body",
+          "type": "bool",
+          "help": "tell a caller why before the queue sends them on (on by default)",
+          "field": "leave_prompts"
         },
         {
           "name": "callback-prefix",

@@ -8419,6 +8419,7 @@
     "key_invalid": "Gebruik één toets: 0 tot 9, * of #.",
     "language": "Taal van de aankondigingen",
     "language_default": "De taal van de server",
+    "leave_prompts": "Bellers vertellen waarom voordat ze worden doorgestuurd",
     "list_failed": "De wachtrijen konden niet worden geladen.",
     "live_agents": "Vrije agents: {free} van {total}",
     "live_failed": "De live stand kon niet worden geladen.",

@@ -8419,6 +8419,7 @@
     "key_invalid": "Usa una sola tecla: 0 a 9, * o #.",
     "language": "Idioma de los mensajes",
     "language_default": "El idioma del servidor",
+    "leave_prompts": "Decir a quien llama el motivo antes de desviarle",
     "list_failed": "No se han podido cargar las colas.",
     "live_agents": "Agentes libres: {free} de {total}",
     "live_failed": "No se ha podido cargar el estado en directo.",

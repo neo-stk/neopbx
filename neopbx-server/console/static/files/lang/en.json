@@ -8419,6 +8419,7 @@
     "key_invalid": "Use one key: 0 to 9, * or #.",
     "language": "Prompt language",
     "language_default": "The server's language",
+    "leave_prompts": "Tell callers why before sending them on",
     "list_failed": "The queues could not be loaded.",
     "live_agents": "Agents free: {free} of {total}",
     "live_failed": "The live state could not be loaded.",

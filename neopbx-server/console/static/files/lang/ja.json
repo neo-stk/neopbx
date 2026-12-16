@@ -8419,6 +8419,7 @@
     "key_invalid": "キーを1つ使ってください: 0〜9、* または #。",
     "language": "アナウンスの言語",
     "language_default": "サーバーの言語",
+    "leave_prompts": "転送する前に発信者に理由を伝える",
     "list_failed": "キューを読み込めませんでした。",
     "live_agents": "空きエージェント: {total} 人中 {free} 人",
     "live_failed": "現在の状態を読み込めませんでした。",

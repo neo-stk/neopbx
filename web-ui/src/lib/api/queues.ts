@@ -75,6 +75,8 @@ const queueEntries = {
 	callback_key: v.string(),
 	callback_on_timeout: v.boolean(),
 	callback_prefix: v.string(),
+	/** Tell callers why before the queue sends them on (queue.full, queue.no_agents) */
+	leave_prompts: v.boolean(),
 	priority_callers: v.array(v.string()),
 	timeout_destination: v.nullable(Destination),
 	full_destination: v.nullable(Destination),

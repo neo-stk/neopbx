@@ -8419,6 +8419,7 @@
     "key_invalid": "Użyj jednego klawisza: 0–9, * lub #.",
     "language": "Język komunikatów",
     "language_default": "Język serwera",
+    "leave_prompts": "Przed przekierowaniem powiedz dzwoniącym dlaczego",
     "list_failed": "Nie udało się wczytać kolejek.",
     "live_agents": "Wolni agenci: {free} z {total}",
     "live_failed": "Nie udało się wczytać stanu na żywo.",
