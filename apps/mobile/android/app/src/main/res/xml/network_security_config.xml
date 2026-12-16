@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Cleartext stays off for every remote host. Loopback 127.0.0.1 is allowed
-     so just_audio can stream private voicemail audio from memory without
-     writing unencrypted recordings to storage. -->
+<!-- Cleartext stays off for every host. Voicemail audio plays from memory
+     through MediaDataSource, without a local HTTP server. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">127.0.0.1</domain>
-    </domain-config>
 </network-security-config>

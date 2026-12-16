@@ -140,7 +140,7 @@ const appThirdPartyNotices = <ThirdPartyNotice>[
   ThirdPartyNotice(name: 'shared_preferences and its platform packages', licence: 'BSD-3-Clause', detail: 'Settings that are no secret: the phone systems, the theme, the language'),
   ThirdPartyNotice(name: 'intl', licence: 'BSD-3-Clause', detail: 'The app\'s texts in 26 languages (with flutter_localizations from the SDK)'),
   ThirdPartyNotice(name: 'crypto', licence: 'BSD-3-Clause', detail: 'SHA-256 for PKCE, SHA-1 for the websocket handshake'),
-  ThirdPartyNotice(name: 'just_audio, just_audio_platform_interface, just_audio_web, audio_session, synchronized', licence: 'MIT', detail: 'Voicemail, greeting, ring tone and ringback playback, audio session and speed control'),
+  ThirdPartyNotice(name: 'just_audio, just_audio_platform_interface, just_audio_web, audio_session, synchronized', licence: 'MIT', detail: 'Ring tone and ringback playback, audio session'),
   ThirdPartyNotice(name: 'record and its platform packages', licence: 'BSD-3-Clause', detail: 'Recording voicemail greetings and Settings microphone level metering'),
   ThirdPartyNotice(name: 'flutter_webrtc, dart_webrtc, webrtc_interface, logger', licence: 'MIT', detail: 'WebRTC peer connections, ICE, DTLS-SRTP and call audio capture (via `packages/call_engine`); links Google\'s libwebrtc (BSD-3-Clause) and `com.twilio:audioswitch` (Apache-2.0) on Android'),
   ThirdPartyNotice(name: 'rxdart', licence: 'Apache-2.0', detail: 'Reactive streams used by just_audio and audio_session'),
