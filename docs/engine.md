@@ -72,8 +72,10 @@ the error at once, so `Originate` never takes longer than its context allows.
 client dials again with a growing pause. After each connect it subscribes the application to
 `endpoint:PJSIP` again (for registration events) and sends `ConnectionRestored`, also after the
 first connect. Asterisk refuses that subscription with 422 while no PJSIP endpoint exists, as on a
-new server without devices; the client then tries again with a growing pause while the connection
-lasts. A registration before the subscription works is not reported. The pause before a reconnect
+new server without devices. The client logs that once at info level and tries again while the
+connection lasts: at once after each apply of Asterisk's configuration (`Client.Resubscribe`, which
+the pbx service calls), and otherwise with a pause that grows to five times `MaxBackoff`, since each
+refusal is a line in Asterisk's log. A registration before the subscription works is not reported. The pause before a reconnect
 starts small again only after a connection stayed up for `MaxBackoff`; a connection that breaks
 right after it was made makes the pauses grow.
 
