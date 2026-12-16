@@ -303,10 +303,19 @@ func (f *Fake) ReloadModule(ctx context.Context, module string) error {
 	return nil
 }
 
+// ApplicationLists returns how many times the application's channels were
+// asked for, connected or not.
+func (f *Fake) ApplicationLists() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.appLists
+}
+
 // Application lists the channels and bridges the application owns.
 func (f *Fake) Application(ctx context.Context) (asterisk.Application, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.appLists++
 	if err := f.checkLocked(ctx, "get application"); err != nil {
 		return asterisk.Application{}, err
 	}
