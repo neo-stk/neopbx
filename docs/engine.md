@@ -299,7 +299,7 @@ Asterisk keeps a call's channels and bridge while the server restarts or updates
 adopts the calls it can rebuild instead of ending them (#2016):
 
 - While a call talks between two parties in its own bridge, the engine keeps a snapshot on both
-  channels (`NEOPBX_ADOPT`): the record's fixed fields, the live legs with their device or line,
+  channels (`NPBX_ADOPT`): the record's fixed fields, the live legs with their device or line,
   results and hold state, the open segment, the counters of ids, and the end of a maximum duration.
   It does not grow with the call: the history (every leg and segment so far) comes back from the
   journal by the call's id (`JournalReader`), from its queue or the database. The engine writes the
@@ -316,7 +316,7 @@ adopts the calls it can rebuild instead of ending them (#2016):
   transfer, conference or park when the server stopped. A recording that ran keeps writing its
   file in Asterisk, which the new server does not know.
 - Emergency calls are never ended as orphans and never left stuck. Their channels carry
-  `NEOPBX_EMERGENCY=<call id>:<role>` from the moment the call becomes one (set on the legs that are
+  `NPBX_EMERGENCY=<call id>:<role>` from the moment the call becomes one (set on the legs that are
   up, and in the originate of legs dialled later), and an emergency call keeps a snapshot while its
   lines ring too. The adoption takes emergency calls first: a talking one as any call, one whose
   line still rings as a ringing call that connects when the line answers (`adoptedRing`). Without a
