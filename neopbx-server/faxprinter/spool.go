@@ -307,7 +307,15 @@ func (s *Spool) Run(stop <-chan struct{}) {
 	finished := map[uint32]bool{}
 	var lastSize int64
 	var lastMod, sameSince time.Time
+	// early is the released job's printout, there for the app from the
+	// release on: the app shows its window while the spooler still writes
+	var early *admission
 	done := func() {
+		if early != nil {
+			// The job went without a file (cancelled in the queue, given up): the app hears it is gone
+			s.Jobs.finish(early, nil, "", "")
+			early = nil
+		}
 		released, goneAt, left = 0, time.Time{}, false
 		if gate {
 			_ = os.Remove(s.releasedMark())
@@ -390,7 +398,11 @@ func (s *Spool) Run(stop <-chan struct{}) {
 			seq++
 			to := filepath.Join(s.Dir, fmt.Sprintf("printout-%d-%d.pdf", time.Now().UnixNano(), seq))
 			// The spooler holds the file while it writes; the move works once it is done
-			work := s.Jobs.begin()
+			work, fromRelease := early, early != nil
+			early = nil
+			if work == nil {
+				work = s.Jobs.begin()
+			}
 			if work == nil {
 				// The file waits until the person is signed in, and the folder
 				// stays for it: every other job is held meanwhile, or the next
@@ -405,9 +417,15 @@ func (s *Spool) Run(stop <-chan struct{}) {
 				continue
 			}
 			// Counted before the file moves: a program ended right after the move still says it was lost
-			s.Jobs.accept(work, s.control.spoolDelivery(released, submitted))
+			if !fromRelease {
+				s.Jobs.accept(work, s.control.spoolDelivery(released, submitted))
+			}
 			if err := os.Rename(s.File, to); err != nil {
-				s.Jobs.finish(work, nil, "", "")
+				if fromRelease {
+					early = work
+				} else {
+					s.Jobs.finish(work, nil, "", "")
+				}
 				continue
 			}
 			select {
@@ -515,6 +533,12 @@ func (s *Spool) Run(stop <-chan struct{}) {
 		lastErr = ""
 		released, releasedAt = waiting[0], time.Now()
 		s.log("spool: released job %d of %d waiting", released, len(waiting))
+		// The person printed a moment ago: the app hears of the printout now and
+		// shows its window, while the spooler still writes the file
+		if work := s.Jobs.begin(); work != nil {
+			s.Jobs.accept(work, s.control.spoolDelivery(released, submitted))
+			early = work
+		}
 	}
 }
 

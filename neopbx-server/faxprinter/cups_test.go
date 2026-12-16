@@ -621,6 +621,8 @@ type fakeSpooler struct {
 	holds int
 	// removed is how many prints of another account the queue took out
 	removed int
+	// wrote is when the spooler wrote each job's file
+	wrote map[uint32]time.Time
 }
 
 func (f *fakeSpooler) Removed() int {
@@ -717,6 +719,10 @@ func (f *fakeSpooler) Release(id uint32) error {
 		} else {
 			_ = os.WriteFile(f.file, []byte(f.content[id]), 0o600)
 		}
+		if f.wrote == nil {
+			f.wrote = map[uint32]time.Time{}
+		}
+		f.wrote[id] = time.Now()
 		if f.printed == nil {
 			f.printed = map[uint32]bool{}
 		}
@@ -1091,5 +1097,47 @@ func TestAPrintoutTheRendererFailsOnOnceIsDrawnAgain(t *testing.T) {
 		if calls != 2 {
 			t.Errorf("renderer failing %d times: drawn %d times, want 2", failures, calls)
 		}
+	}
+}
+
+// The app hears of a printout from the moment its job is released in the
+// queue, while the spooler still writes the file: the window shows a second
+// sooner, and the pages follow.
+func TestAReleasedJobIsAPrintoutForTheAppBeforeItsFileIsWritten(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "spool", "printout.pdf")
+	page := pngPage(t, framedPage(1, 1, SpoolDPI, 1))
+	queue := &fakeSpooler{file: file, jobs: []uint32{11}, content: map[uint32]string{11: "%PDF"}}
+	jobs := NewJobs()
+	spool := &Spool{Queue: queue, Jobs: jobs, File: file, Dir: filepath.Join(dir, "taken"), Tick: time.Millisecond,
+		Ready: func() bool { return true },
+		Render: func(pdf, out string) ([]string, error) {
+			f := filepath.Join(out, "page-0000.png")
+			return []string{f}, os.WriteFile(f, page, 0o600)
+		}}
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() { spool.Run(stop); close(stopped) }()
+	defer func() { close(stop); <-stopped }()
+	var pendingAt time.Time
+	for deadline := time.Now().Add(5 * time.Second); len(jobs.List()) == 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the printout was never listed")
+		}
+		jobs.mu.Lock()
+		views := jobs.viewsLocked()
+		jobs.mu.Unlock()
+		if pendingAt.IsZero() && len(views) == 1 && views[0].State == "pending" {
+			pendingAt = time.Now()
+		}
+	}
+	queue.mu.Lock()
+	wrote := queue.wrote[11]
+	queue.mu.Unlock()
+	// The fake spooler writes the file 30 ms after the release
+	if pendingAt.IsZero() || !pendingAt.Before(wrote) {
+		t.Errorf("the app heard of the printout at %v, the file was written at %v", pendingAt, wrote)
+	}
+	if n := len(jobs.List()); n != 1 {
+		t.Errorf("%d printouts, want 1", n)
 	}
 }
