@@ -73603,7 +73603,7 @@
           "number": { "type": "string", "description": "As the provider gets it." },
           "caller_id": { "type": "string", "description": "As the provider gets it." },
           "caller_id_e164": { "type": "string" },
-          "skipped": { "type": "string", "description": "Why it is not tried; empty when it is." },
+          "skipped": { "type": "string", "description": "Why it is not tried; empty when it is. cannot_hide: the call hides the number and the line's provider has no way to hide one." },
           "carries_caller_id": {
             "type": "boolean",
             "description": "False when the trunk sends its own number whatever caller ID the call asks for (it sets the From user and sends no P-Asserted-Identity)."
@@ -73632,7 +73632,7 @@
         "properties": {
           "kind": {
             "type": "string",
-            "enum": ["internal", "outbound", "emergency", "blocked", "refused", "barred", "no_route", "unknown_number"]
+            "enum": ["internal", "outbound", "emergency", "blocked", "refused", "barred", "no_route", "cannot_hide", "unknown_number"]
           },
           "dialled": { "type": "string" },
           "number": { "type": "string" },
