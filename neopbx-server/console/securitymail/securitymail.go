@@ -61,10 +61,10 @@ const (
 	// KindSettingsBySession tells the other owners that someone changed a
 	// system role in a signed-in session (P151c); Method is the area.
 	KindSettingsBySession = "settings_by_session"
-	KindTest            = "test"
-	KindEmailConfirm    = "email_confirm"
-	KindEmailChanged    = "email_changed"
-	KindIdentityLinked  = "identity_linked"
+	KindTest              = "test"
+	KindEmailConfirm      = "email_confirm"
+	KindEmailChanged      = "email_changed"
+	KindIdentityLinked    = "identity_linked"
 	// KindAppInvitation carries the invitation's link; KindAppInvitationUsed
 	// tells the person their account was set up with one.
 	KindAppInvitation     = "app_invitation"
