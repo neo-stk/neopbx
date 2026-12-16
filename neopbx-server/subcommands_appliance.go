@@ -85,7 +85,7 @@ func runAppliance(args []string, stdout, stderr io.Writer) int {
 		Install: func(ctx context.Context, dir string) error {
 			cmd := exec.CommandContext(ctx, "bash", dir+"/appliance/apply.sh", dir)
 			cmd.Stdout, cmd.Stderr = stdout, stderr
-			cmd.Env = append(os.Environ(), "NEOPBX_UPDATE_NOTES="+updater.NotesPath(applianceWork))
+			cmd.Env = append(os.Environ(), "APPLIANCE_UPDATE_NOTES="+updater.NotesPath(applianceWork))
 			return cmd.Run()
 		},
 		GoBack: func(ctx context.Context) error {

@@ -452,7 +452,7 @@ mkdir -p "$ROOT/opt/neopbx"
 out=$( (
 	active() { return 0; }
 	active_calls() { echo 2; }
-	NEW_TARBALL=$work/new.tar.gz NEOPBX_UPDATE_NOTES=$notes
+	NEW_TARBALL=$work/new.tar.gz APPLIANCE_UPDATE_NOTES=$notes
 	update_asterisk
 ) 2>&1)
 check "Asterisk with calls up keeps its build" "0 yes" "$? $(grep -q 'the old one keeps running' <<<"$out" && echo yes || echo no)"
@@ -461,7 +461,7 @@ out=$( (
 	active() { return 0; }
 	active_calls() { echo 2; }
 	NEW_TARBALL=$work/new.tar.gz
-	unset NEOPBX_UPDATE_NOTES
+	unset APPLIANCE_UPDATE_NOTES
 	update_asterisk
 ) 2>&1)
 check "without the notes file the update says it alone" "0 yes" "$? $(grep -q 'the old one keeps running' <<<"$out" && echo yes || echo no)"
