@@ -68,7 +68,11 @@ function numberEnd(s: string): number {
 }
 
 const DIGITS = '0123456789*#+';
-const SEPARATORS = ' \t\n\v\f\r-./() ';
+// The server's separators and the dashes and spaces text carries
+// (numbering.TypographicSeparators, #1916)
+const SEPARATORS =
+	' \t\n\v\f\r-./()\u00a0\u00ad\u2010\u2011\u2012\u2013\u2014\u2015\u2212' +
+	'\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000';
 
 /**
  * The dialled string as the server compares it with its forms, or null
@@ -95,7 +99,8 @@ export function emergencyKey(dialled: string): string | null {
  * when every country counts (P84a).
  */
 function codesFor(list: EmergencyList | null): string[] {
-	return !list || list.country === 'FR' ? ['#31#', '*31#', '3651'] : ['#31#', '*31#'];
+	// *67 on every server, as the server reads it (#1916)
+	return !list || list.country === 'FR' ? ['#31#', '*31#', '*67', '3651'] : ['#31#', '*31#', '*67'];
 }
 
 /**
