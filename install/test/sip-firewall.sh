@@ -125,8 +125,10 @@ fw_block() {
 	printf '%s\n' "$id"
 }
 
-# fw_listed LISTER...: the blocked address is in the helper's table
-fw_listed() { "$@" | grep -qF "$FW_BLOCKED"; }
+# fw_listed LISTER...: the blocked address is in the helper's table. grep
+# reads the whole listing, so the lister never writes into a closed pipe,
+# which pipefail would count as a failure
+fw_listed() { "$@" | grep -F -- "$FW_BLOCKED" >/dev/null; }
 
 # fw_check LISTER...: the whole check; the command given lists the
 # helper's table (nft list table inet neopbx_sip_neopbx, on the host or
