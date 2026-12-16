@@ -7,6 +7,7 @@ let logged: unknown[][];
 beforeEach(async () => {
 	// A fresh module each time: whether the page is being left is its own
 	vi.resetModules();
+	sessionStorage.clear();
 	({ handleError } = await import('../../src/hooks.client.ts'));
 	logged = [];
 	vi.spyOn(console, 'error').mockImplementation((...args) => {
@@ -63,6 +64,22 @@ describe('the client error hook', () => {
 		dispatchEvent(new Event('pageshow'));
 		await unknown(notLoaded[1]);
 		expect(logged).toEqual([[notLoaded[0]], [notLoaded[1]]]);
+	});
+
+	test('loads a page whose code did not arrive once more, then says the connection dropped (#1908)', async () => {
+		expect(await unknown(notLoaded[2])).toEqual({ message: notLoaded[2].message, connection: 'retrying' });
+		// Back within the window: no loop, the page says so
+		expect(await unknown(notLoaded[0])).toEqual({ message: notLoaded[0].message, connection: 'dropped' });
+		// Another page loads once more by itself
+		const other = { ...event, url: new URL('http://localhost/phone') };
+		const answer = await handleError({ kind: 'unknown', error: notLoaded[1], event: other } as Parameters<
+			typeof handleError
+		>[0]);
+		expect(answer).toEqual({ message: notLoaded[1].message, connection: 'retrying' });
+	});
+
+	test('answers nothing of its own for other errors', async () => {
+		expect(await unknown(new Error('boom'))).toBeUndefined();
 	});
 
 	test('leaves app and framework errors to SvelteKit, as before', async () => {
