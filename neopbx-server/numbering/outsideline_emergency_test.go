@@ -153,10 +153,9 @@ func readBothWays(t *testing.T, country string, ruleSets [][]OutsideLine) {
 		all = append(all, lines...)
 	}
 	wide := failsafeReading(p, all)
-	pres := []string{"", "#31#"}
-	if codes := p.PresentationCodes(); len(codes) > 2 {
-		pres = append(pres, codes[2])
-	}
+	// No code, and each code that hides or shows the number before an emergency number: #31#, *31#,
+	// *67 and the plan's own (France's 3651)
+	pres := append([]string{""}, p.PresentationCodes()...)
 	for _, lines := range ruleSets {
 		engine, failsafe := p.EmergencyReading(lines), failsafeReading(p, lines)
 		for f := range forms {

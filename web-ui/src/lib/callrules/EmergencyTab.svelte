@@ -24,8 +24,7 @@
 	import { canWrite } from '#lib/state/session.svelte.ts';
 	import { emergencyStatement } from '#lib/lines/lines.ts';
 	import { link } from '#lib/nav.ts';
-	import { STATUS_KEY } from '#lib/forwarding/forwarding.ts';
-	import type { StatusValue } from '#lib/api/forwarding.ts';
+	import { dialCodeLabel } from '#lib/dialcodes/dialcodes.ts';
 	import { toE164 } from '#lib/trunks/trunks.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
@@ -45,11 +44,8 @@
 	import TryNumber from './TryNumber.svelte';
 
 	// A dial code as people know it: with the console's word for its
-	// feature where there is one (Away), else the code alone.
-	function dialCode(c: { code: string; feature: string }): string {
-		const status = c.feature.startsWith('status.') ? c.feature.slice('status.'.length) : '';
-		return status in STATUS_KEY ? `${c.code} (${t(STATUS_KEY[status as StatusValue])})` : c.code;
-	}
+	// feature where there is one (*31 (Away)), else the code alone.
+	const dialCode = (c: { code: string; feature: string }) => dialCodeLabel(c, null, t);
 
 	let { trunks, departments }: { trunks: Trunk[]; departments: Department[] } = $props();
 
@@ -264,9 +260,8 @@
 			/>
 		{/if}
 		{#if emergency.dial_code_clashes.length}
-			<Notice
-				tone="warning"
-				message={tn(
+			<Notice tone="warning" class="dial-code-clash">
+				{tn(
 					'lines.emergency_dial_code_clashes_one',
 					'lines.emergency_dial_code_clashes_other',
 					emergency.dial_code_clashes.length,
@@ -274,7 +269,8 @@
 						codes: firstTen(emergency.dial_code_clashes.map(dialCode))
 					}
 				)}
-			/>
+				<a href={link('/admin/lines/dial-codes')}>{t('lines.emergency_dial_codes_link')}</a>
+			</Notice>
 		{/if}
 		{#if gap === 'none' || !statement?.top}
 			<Notice tone="danger" title={t('callrules.gap_none_title')} message={t('lines.emergency_none')} />

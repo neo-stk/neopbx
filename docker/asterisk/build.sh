@@ -93,6 +93,13 @@ apply defer-register.patch
 # write the same library (#1864).
 apply pjproject-order.patch
 
+# Order every pjproject object after the mkdir of its folder, so make -j
+# never compiles into a folder that isn't there yet (#1927). It patches
+# pjproject, not Asterisk: Asterisk applies the files in this folder when it
+# unpacks the bundled pjproject, and the check after make below makes sure
+# this one was applied.
+cp "$recipe/pjproject-object-dirs.patch" third-party/pjproject/patches/0900-neopbx-object-dirs.patch
+
 # The open-source Opus codec builds as one more module of the codecs folder.
 cp /src/opus/codec_opus_open_source.c /src/opus/ex_opus.h codecs/
 
@@ -196,6 +203,10 @@ make -j"$(nproc)" "${dirs[@]}" REALLY_QUIET= > /build/make.log 2>&1 || {
 	tail -120 /build/make.log >&2
 	exit 1
 }
+if ! grep -q 'NeoPBX (#1927)' third-party/pjproject/source/build/rules.mak; then
+	echo "build: pjproject-object-dirs.patch is not in the bundled pjproject's build/rules.mak" >&2
+	exit 1
+fi
 # The C files our patches change compile without a warning: what the
 # compiler says about them is printed, and any warning stops the build.
 patched=$(sed -n 's|^+++ b/\(.*\.c\)$|\1|p' "$recipe"/*.patch | sort -u)
@@ -242,6 +253,9 @@ printf '%s\n' $modules > "$root/share/neopbx/modules.txt"
 
 mv "$root/sbin/asterisk" "$root/sbin/asterisk.bin"
 install -m 0755 "$recipe/asterisk-launcher.sh" "$root/sbin/asterisk"
+install -m 0755 "$recipe/logfilter-build/neopbx-asterisk-log" "$root/sbin/neopbx-asterisk-log"
+mkdir -p "$root/share/licenses/neopbx-asterisk-log"
+install -m 0644 "$recipe/logfilter-build/go-LICENSE" "$root/share/licenses/neopbx-asterisk-log/Go-LICENSE"
 install -m 0644 "$recipe/openssl.cnf" "$root/share/neopbx/openssl.cnf"
 mkdir -p "$root/lib/ossl-modules"
 

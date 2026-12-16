@@ -54,6 +54,14 @@ export const SecurityStatus = v.object({
 	acl_permit: v.number(),
 	acl_left_out: v.number(),
 	sip_events: v.picklist(['connected', 'disconnected', 'off']),
+	sip_block: v.object({
+		mode: v.picklist(['firewall', 'acl']),
+		reason: v.picklist(['', 'off', 'no_helper', 'helper_gone', 'no_nft', 'no_permission', 'failed']),
+		entries: v.number(),
+		protected: v.number(),
+		applied_at: v.nullable(v.string()),
+		left: v.array(v.string())
+	}),
 	your_address: v.string(),
 	your_address_known: v.boolean()
 });

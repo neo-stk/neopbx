@@ -564,3 +564,40 @@ func TestTheFailsafeWithTheCapOfOutsideLinesLoadsInSeconds(t *testing.T) {
 	}
 	pbx.AssertIdle(ctx)
 }
+
+// The server reads what the phone app reads before an emergency number:
+// North America's *67 on every server (P158c (4), #1916), through the
+// engine and through the failsafe alike, and the dashes and spaces text
+// carries. A phone sends those percent-encoded in the request line, and
+// Asterisk hands the dialplan the decoded bytes; raw in the request line
+// they get no answer at all, before any dialplan.
+func TestTheServerReadsStarSixtySevenBeforeAnEmergencyNumber(t *testing.T) {
+	t.Parallel()
+	for _, mode := range []string{"engine", "failsafe"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+			pbx := calls.Start(t, emergencyFormsSetup(mode == "failsafe"))
+			a1 := pbx.Phone("a1")
+			for i, d := range []struct{ dialled, want string }{
+				{"*67112", "112"}, {"#31#*67110", "110"}, {"*670112", "112"},
+				// An en dash between the digits, a thin space after them, a soft hyphen inside
+				{"1%E2%80%931%E2%80%932", "112"}, {"112%E2%80%89", "112"}, {"1%C2%AD10", "110"},
+			} {
+				ctx := pbx.Context()
+				out, err := a1.Dial(ctx, d.dialled)
+				must(t, err)
+				if err := out.WaitAnswered(ctx); err != nil {
+					t.Fatalf("%q: %v", d.dialled, err)
+				}
+				must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
+				must(t, out.Hangup(ctx))
+				recs, err := pbx.Carrier.Records(ctx)
+				must(t, err)
+				if r := recs[len(recs)-1]; len(recs) != i+1 || !r.Emergency() || r.Number != d.want {
+					t.Errorf("%q reached the carrier as %+v, want %s", d.dialled, recs, d.want)
+				}
+			}
+			pbx.AssertIdle(pbx.Context())
+		})
+	}
+}

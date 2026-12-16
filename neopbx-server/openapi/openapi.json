@@ -73626,7 +73626,7 @@
           "number": { "type": "string", "description": "As the provider gets it." },
           "caller_id": { "type": "string", "description": "As the provider gets it." },
           "caller_id_e164": { "type": "string" },
-          "skipped": { "type": "string", "description": "Why it is not tried; empty when it is." },
+          "skipped": { "type": "string", "description": "Why it is not tried; empty when it is. cannot_hide: the call hides the number and the line's provider has no way to hide one." },
           "carries_caller_id": {
             "type": "boolean",
             "description": "False when the trunk sends its own number whatever caller ID the call asks for (it sets the From user and sends no P-Asserted-Identity)."
@@ -73650,12 +73650,12 @@
       },
       "DryRun": {
         "type": "object",
-        "required": ["kind", "dialled", "number", "emergency", "anonymous", "rule_id", "destination", "trunks", "caller_id_warning"],
+        "required": ["kind", "dialled", "number", "emergency", "anonymous", "rule_id", "destination", "trunks", "passed_rules", "caller_id_warning"],
         "additionalProperties": false,
         "properties": {
           "kind": {
             "type": "string",
-            "enum": ["internal", "outbound", "emergency", "blocked", "refused", "barred", "no_route", "unknown_number"]
+            "enum": ["internal", "outbound", "emergency", "blocked", "refused", "barred", "no_route", "cannot_hide", "unknown_number"]
           },
           "dialled": { "type": "string" },
           "number": { "type": "string" },
@@ -73671,6 +73671,19 @@
           "trunks": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/DryRunTrunk" }
+          },
+          "passed_rules": {
+            "type": "array",
+            "description": "The outbound rules that matched the number before rule_id but could use none of their trunks, each with the reason every trunk was skipped. A hidden call on a rule whose trunks cannot hide the number goes on to a later rule that matches.",
+            "items": {
+              "type": "object",
+              "required": ["rule_id", "trunks"],
+              "additionalProperties": false,
+              "properties": {
+                "rule_id": { "type": "string" },
+                "trunks": { "type": "array", "items": { "$ref": "#/components/schemas/DryRunTrunk" } }
+              }
+            }
           },
           "caller_id_warning": {
             "type": "boolean",
@@ -78061,7 +78074,7 @@
       },
       "SecurityStatus": {
         "type": "object",
-        "required": ["blocked_entries", "allowed_entries", "feed_networks", "acl_deny", "acl_permit", "acl_left_out", "sip_events", "your_address", "your_address_known"],
+        "required": ["blocked_entries", "allowed_entries", "feed_networks", "acl_deny", "acl_permit", "acl_left_out", "sip_events", "sip_block", "your_address", "your_address_known"],
         "additionalProperties": false,
         "properties": {
           "blocked_entries": {
@@ -78096,6 +78109,42 @@
             "type": "string",
             "enum": ["connected", "disconnected", "off"],
             "description": "Whether Asterisk's security events reach the server."
+          },
+          "sip_block": {
+            "type": "object",
+            "description": "How blocked addresses' SIP packets are kept out at this moment: dropped by the firewall helper's table (firewall), or rejected by Asterisk's ACL with their log lines counted (acl).",
+            "required": ["mode", "reason", "entries", "protected", "applied_at", "left"],
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": ["firewall", "acl"]
+              },
+              "reason": {
+                "type": "string",
+                "enum": ["", "off", "no_helper", "helper_gone", "no_nft", "no_permission", "failed"],
+                "description": "Why Asterisk's ACL is in effect and not the firewall; empty in firewall mode. helper_gone: the helper answered since the server started and went; its table keeps dropping what was blocked until it is back."
+              },
+              "entries": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Networks the firewall set holds."
+              },
+              "protected": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Allowed networks and trunk, phone and own addresses kept out of the set."
+              },
+              "applied_at": {
+                "type": ["string", "null"],
+                "format": "date-time"
+              },
+              "left": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "Blocked networks the firewall left out because they hold one of the host's own addresses; Asterisk's ACL rejects them, but for the host's own addresses."
+              }
+            }
           },
           "your_address": {
             "type": "string"

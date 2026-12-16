@@ -97,6 +97,7 @@
 	"desktop.fax_quit_discard": "Keluar dan buang",
 	"desktop.fax_printout_too_many": "Cetakan berisi lebih dari {max} halaman, lebih banyak dari yang boleh dimiliki faks.",
 	"desktop.fax_refused_full": "Cetakan tidak diterima: terlalu banyak halaman menunggu. Kirim atau batalkan dulu.",
+	"desktop.fax_refused_foreign": "Cetakan dari akun lain telah dihapus. NeoPBX Fax hanya menerima cetakan dari akun Anda.",
 	"desktop.fax_note_title": "Faks ke {number}",
 	"desktop.fax_note_queued": "Menunggu dikirim.",
 	"desktop.fax_note_sent": "Terkirim, {pages} halaman.",
@@ -129,5 +130,7 @@
 	"desktop.fax_state_policy_off": "Administrator Anda mematikan printer faks.",
 	"desktop.fax_state_busy": "Menyiapkan printer",
 	"desktop.fax_state_storage_error": "NeoPBX tidak dapat menyimpan perubahan pengaturan printer. Siapkan ulang printer.",
-	"desktop.fax_state_failed": "Printer tidak dapat disiapkan: {reason}"
+	"desktop.fax_state_failed": "Printer faks tidak dapat disiapkan. Coba lagi; jika tidak berhasil, mulai ulang komputer dan coba sekali lagi.",
+	"desktop.fax_state_set_up_again": "Printer faks perlu disiapkan ulang oleh administrator.",
+	"desktop.fax_state_name_taken": "Printer lain di komputer ini sudah memakai nama printer faks. Administrator mengganti namanya atau menghapusnya, lalu menyiapkan printer faks."
 }

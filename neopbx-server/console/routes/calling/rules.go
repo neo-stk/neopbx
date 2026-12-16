@@ -443,9 +443,17 @@ type dryRunAnswer struct {
 	RuleID      string             `json:"rule_id"`
 	Destination *dryRunDestination `json:"destination"`
 	Trunks      []dryRunTrunk      `json:"trunks"`
+	// PassedRules are the rules that matched before RuleID but could use
+	// none of their trunks, each with the reason for every trunk.
+	PassedRules []dryRunPassedRule `json:"passed_rules"`
 	// CallerIDWarning is true for an emergency call whose first trunk
 	// cannot carry the emergency caller ID (decision P42).
 	CallerIDWarning bool `json:"caller_id_warning"`
+}
+
+type dryRunPassedRule struct {
+	RuleID string        `json:"rule_id"`
+	Trunks []dryRunTrunk `json:"trunks"`
 }
 
 // decide answers what a number dialled by an extension would do, with
@@ -505,7 +513,7 @@ func (h *handlers) decide(w http.ResponseWriter, r *http.Request, emergencyOnly 
 		return
 	}
 	out := dryRunAnswer{Kind: string(d.Kind), Dialled: d.Dialled, Number: d.Number, Emergency: d.Kind == engine.DecideEmergency,
-		Anonymous: d.Anonymous, RuleID: d.RuleID, Trunks: []dryRunTrunk{}}
+		Anonymous: d.Anonymous, RuleID: d.RuleID, Trunks: []dryRunTrunk{}, PassedRules: []dryRunPassedRule{}}
 	if d.Kind == engine.DecideInternal {
 		out.Destination = &dryRunDestination{Kind: string(d.Destination.Kind), ID: d.Destination.ID,
 			Number: d.Destination.Number, Name: d.Destination.Extension.Name}
@@ -517,14 +525,22 @@ func (h *handlers) decide(w http.ResponseWriter, r *http.Request, emergencyOnly 
 		}
 	}
 	grants := authn.Grants(r)
-	for _, candidate := range d.Trunks {
-		row := dryRunTrunk{Skipped: candidate.Skipped, LastResort: candidate.LastResort}
-		if trunk, found := routing.Trunks[candidate.TrunkID]; found && live.AccessToTrunk(trunk, routing.MultiCompany).VisibleTo(grants, "trunk.view") {
-			row.TrunkID, row.TrunkName, row.Number = candidate.TrunkID, trunk.Name, candidate.Number
-			row.CallerID, row.CallerIDE164 = candidate.CallerID, candidate.CallerIDE164
-			row.CarriesCallerID = !trunk.HidesCallerID
+	rows := func(choices []engine.TrunkChoice) []dryRunTrunk {
+		out := []dryRunTrunk{}
+		for _, candidate := range choices {
+			row := dryRunTrunk{Skipped: candidate.Skipped, LastResort: candidate.LastResort}
+			if trunk, found := routing.Trunks[candidate.TrunkID]; found && live.AccessToTrunk(trunk, routing.MultiCompany).VisibleTo(grants, "trunk.view") {
+				row.TrunkID, row.TrunkName, row.Number = candidate.TrunkID, trunk.Name, candidate.Number
+				row.CallerID, row.CallerIDE164 = candidate.CallerID, candidate.CallerIDE164
+				row.CarriesCallerID = !trunk.HidesCallerID
+			}
+			out = append(out, row)
 		}
-		out.Trunks = append(out.Trunks, row)
+		return out
+	}
+	out.Trunks = rows(d.Trunks)
+	for _, p := range d.PassedRules {
+		out.PassedRules = append(out.PassedRules, dryRunPassedRule{RuleID: p.RuleID, Trunks: rows(p.Trunks)})
 	}
 	kit.OK(w, r, out)
 }

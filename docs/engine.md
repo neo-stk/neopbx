@@ -155,6 +155,11 @@ What happens to calls while the connection is down:
   finish their clean-up. A channel Asterisk does not answer about skips the rest of its call; the
   other calls are still checked. Channels and bridges in the application that no call knows are removed
   after a grace of two seconds, which also clears calls a previous server process left behind.
+- While connected, the engine also ends a channel that sits in the application without the engine
+  knowing it: one that two checks in a row found unknown, the first of them more than 30 seconds
+  before by the engine's own clock. One log line names the channel. Nothing is checked while the
+  connection is down; the channels in the application when the engine connects and bridges are
+  never touched; a standby server runs no engine.
 
 ## The engine
 

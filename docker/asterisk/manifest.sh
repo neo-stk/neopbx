@@ -69,6 +69,9 @@ while read -r f; do
 		pjproject) resolved+=("pjproject=$PJPROJECT_VERSION") ;;
 		libsrtp) resolved+=("libsrtp=$LIBSRTP_VERSION") ;;
 		asterisk-opus) resolved+=("asterisk-opus=$OPUS_CODEC_COMMIT") ;;
+		# The recipe's own code: the log filter, in the bundle's
+		# recipe/logfilter, under the recipe's tag as source-bundle.sh names it
+		recipe) resolved+=("recipe=${RECIPE_REF:-unknown}") ;;
 		ubuntu:tiff) resolved+=("ubuntu:tiff=$TIFF_VERSION") ;;
 		ubuntu:*)
 			name=$(basename "$rel")

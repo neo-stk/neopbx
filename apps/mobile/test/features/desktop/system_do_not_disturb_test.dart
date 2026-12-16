@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neopbx/core/platform/windows_registry.dart';
 import 'package:neopbx/features/desktop/system_do_not_disturb.dart';
+
+import '../../support/fake_registry.dart';
 
 void main() {
   Future<({int exitCode, String stdout})> Function(String, List<String>) answers(Map<String, String> byExe) =>
@@ -10,14 +13,22 @@ void main() {
         return (exitCode: 0, stdout: out);
       };
 
-  test('Windows: notifications or their sounds off is do not disturb', () async {
-    const on = '    NOC_GLOBAL_SETTING_TOASTS_ENABLED    REG_DWORD    0x0\r\n';
-    const soundOff = '    NOC_GLOBAL_SETTING_ALLOW_NOTIFICATION_SOUND    REG_DWORD    0x0\r\n';
-    const normal = '    NOC_GLOBAL_SETTING_TOASTS_ENABLED    REG_DWORD    0x1\r\n';
-    for (final (out, want) in [(on, true), (soundOff, true), (normal, false)]) {
-      final d = SystemDoNotDisturb(platform: TargetPlatform.windows, run: answers({'reg': out}));
-      expect(await d.active(), want, reason: out);
+  test('Windows: notifications or their sounds off is do not disturb; no answer is off', () async {
+    const key = r'Software\Microsoft\Windows\CurrentVersion\Notifications\Settings';
+    for (final (name, value, want) in [
+      ('NOC_GLOBAL_SETTING_TOASTS_ENABLED', 0, true),
+      ('NOC_GLOBAL_SETTING_ALLOW_NOTIFICATION_SOUND', 0, true),
+      ('NOC_GLOBAL_SETTING_TOASTS_ENABLED', 1, false),
+    ]) {
+      final registry = FakeRegistry()..set(RegistryHive.currentUser, key, name, value);
+      final d = SystemDoNotDisturb(platform: TargetPlatform.windows, registry: registry);
+      expect(await d.active(), want, reason: '$name $value');
     }
+    expect(await SystemDoNotDisturb(platform: TargetPlatform.windows, registry: FakeRegistry()).active(), isFalse);
+    expect(
+      await SystemDoNotDisturb(platform: TargetPlatform.windows, registry: FakeRegistry()..failing = true).active(),
+      isFalse,
+    );
   });
 
   test('Linux: GNOME banners off, or KDE do not disturb until later', () async {

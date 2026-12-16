@@ -49,19 +49,21 @@ class _PrinterHostState extends ConsumerState<PrinterHost> {
     final words = switch (notice?.reason) {
       'too_many_pages' => l10n.faxRefuseTooManyPages('${notice?.max ?? 200}'),
       'full' => l10n.desktopFaxRefusedFull,
+      'foreign' => l10n.desktopFaxRefusedForeign,
       'unreadable' => l10n.desktopFaxUnreadable,
       'cancelled' => l10n.desktopFaxPopupCancelled,
       'needs-admin' => l10n.desktopFaxStateNeedsAdmin,
+      'set-up-again' => l10n.desktopFaxStateSetUpAgain,
       'move' => l10n.desktopFaxStateMove(next.status.name ?? 'NeoPBX Fax'),
       'no-spooler' => l10n.desktopFaxStateNoSpooler,
       'port-taken' => l10n.desktopFaxStatePortTaken,
-      'set-up-again' => l10n.desktopFaxStateMove(next.status.name ?? 'NeoPBX Fax'),
       'stuck' => l10n.desktopFaxStateStuck(next.status.name ?? 'NeoPBX Fax'),
       'storage' => l10n.desktopFaxStorage,
       'lost' when notice?.max == 1 => l10n.desktopFaxPrintoutsLostOne,
       'lost' => l10n.desktopFaxPrintoutsLostOther('${notice?.max ?? 0}'),
       'failed' when next.status.registrationNotSaved => l10n.desktopFaxNotSaved,
       'failed' when next.status.profileMismatch => l10n.desktopFaxStateProfileMismatch,
+      'failed' when next.status.message == 'name_taken' => l10n.desktopFaxStateNameTaken,
       null => waitingText(l10n, next),
       _ => l10n.desktopFaxUnavailable,
     };
@@ -83,7 +85,7 @@ class _PrinterHostState extends ConsumerState<PrinterHost> {
                   }
                 },
               )
-            : notice?.reason == 'needs-admin'
+            : notice?.reason == 'needs-admin' || notice?.reason == 'set-up-again'
             ? SnackBarAction(
                 label: l10n.desktopTraySettings,
                 onPressed: () {

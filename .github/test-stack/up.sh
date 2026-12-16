@@ -265,10 +265,18 @@ case "$cmd" in
                 nohup setsid "$bin/devseed" fake-idp "$dir/secrets" "127.0.0.1:$idp_port" "127.0.0.1:$ldap_port" "127.0.0.1:$neodesk_port" \
                     >>"$dir/logs/idp.log" 2>&1 </dev/null &
                 echo $! >"$dir/idp.pid"
-                for _ in $(seq 1 40); do
-                    curl -sf -o /dev/null "http://127.0.0.1:$idp_port/.well-known/openid-configuration" && break
+                # devseed writes fake_ready last, once the provider, the
+                # directory and the fake NeoDesk listen and their files are
+                # written; the seed reads those files (#1938)
+                for _ in $(seq 1 80); do
+                    [ -e "$dir/secrets/fake_ready" ] && break
                     sleep 0.25
                 done
+                if [ ! -e "$dir/secrets/fake_ready" ]; then
+                    echo "up.sh: the fake identity provider did not get ready in 20 seconds:" >&2
+                    tail -n 20 "$dir/logs/idp.log" >&2 || true
+                    exit 1
+                fi
                 export FAKEIDP_URL="http://127.0.0.1:$idp_port" FAKEIDP_LDAP="127.0.0.1:$ldap_port"
                 export FAKENEODESK_URL="http://127.0.0.1:$neodesk_port"
                 echo "$FAKEIDP_URL" >"$dir/idp_url"

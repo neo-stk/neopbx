@@ -19,6 +19,12 @@ type Reloader interface {
 	ReloadModule(ctx context.Context, name string) error
 }
 
+// ErrReloadHeld is what a Reloader returns for a module whose reload it
+// holds back on purpose, such as res_pjsip.so while calls are up (decision
+// P154). Apply keeps the module owed, as after a failed reload, but does
+// not count it as an error.
+var ErrReloadHeld = errors.New("astconf: reload held back")
+
 // owner says what applies a changed file: a module reload, or only a
 // restart of Asterisk.
 type owner struct {
@@ -525,6 +531,10 @@ func applyWith(ctx context.Context, fsys fileSystem, dir string, files Files, r 
 			break
 		}
 		err := r.ReloadModule(ctx, m)
+		if errors.Is(err, ErrReloadHeld) {
+			left = append(left, m)
+			continue
+		}
 		if l, ok := r.(EndpointLister); ok && err == nil && m == "res_pjsip.so" {
 			err = checkEndpoints(ctx, l, files)
 		}

@@ -285,6 +285,15 @@ last digit is the send key of a phone and is dropped, also a run of them, since 
 softphone or a phone that does not send on `#` passes every `#` on (`112#`, `112##`, `#31#112##`);
 a dial code is matched with it first, then without it (`*30#`).
 
+Before an emergency number the server also takes off North America's `*67`, on every server, and
+drops the dashes and spaces text carries between the digits (en and em dash, hyphen and
+non-breaking hyphen, minus sign, soft hyphen, the narrow and wide spaces): `*67112`,
+`#31#*67 110`, `1–1–2` and `−112` are emergency calls, as the phone app reads them (#1916). The
+failsafe takes each such character off as the whole character it is. `*82` stays no such code: it
+is NeoPBX's barge code. An ordinary number other than a help line takes none of these. Help lines
+read the same way, so `116117` with an en space after it is the help line, where it went out as a
+local number before.
+
 Some international forms also read as an outside-line 0 followed by a number of the country
 (`0049112` as 0 + `049112`, `0033 0 116117` as 0 + `03 30 11 61 17`). The emergency reading wins:
 such a form is an emergency call, and that number cannot be dialled after an outside-line 0 in that
@@ -420,9 +429,27 @@ from a device with it, and the dry runs of the API answer with it, so both alway
    international prefix for the others (`0044...`). It goes out as given; strip and prepend apply
    to dialled numbers only.
 6. The caller ID: the extension's outbound caller ID when it is one of the DIDs of the trunk (or its
-   main number), else the trunk's main number, in the format the trunk's profile says. An anonymous
-   call carries the number restricted: Asterisk then sends `Privacy: id` with P-Asserted-Identity
-   and an anonymous From.
+   main number), else the trunk's main number, in the format the trunk's profile says. A hidden
+   call goes out the way the line's provider hides a number (`engine.Trunk.HideMode`, from the
+   template's CLIR, P161 (2)):
+   - an anonymous From, the default: the presentation is restricted, and Asterisk sends the
+     anonymous From and, with P-Asserted-Identity, `Privacy: id`. On a line that reads
+     P-Preferred-Identity the engine keeps that header with the real number and adds
+     `Privacy: id` itself only where the template's CLIR says the provider hides on
+     `Privacy: id` (comin, sipgate; `engine.Trunk.HidesOnPrivacy`). A line whose template says
+     nothing about hiding, and a line set up by hand, send the anonymous From alone: nothing we
+     hold says that provider would keep the number out of sight, so it does not get it (P161a);
+   - `privacy`, for a provider that does not take an anonymous From (M-net, TNG): the real number
+     stays in From, and the engine adds `Privacy: id`, and the provider's identity header carries
+     the number where the provider reads one (TNG reads none). This rests on the provider's
+     documents, which name `Privacy: id` as its way to hide;
+   - `none`, a provider with neither: the line is not used for a hidden call. The next line of the
+     rule takes it, or else the next rule that matches, as for any other line that is skipped;
+     the dry run lists each rule it passed with the reason for every line (`passed_rules`). When no rule has a
+     line left, the call is refused (`cannot_hide`, in the call log and the dry run, and the
+     phone hears that the number cannot be reached this way).
+
+   An emergency call is never hidden, so none of this touches it.
 
 A call from a device that the engine refuses says why before it ends (#276): `Call.Refuse` sends
 early media (183 with audio), plays the prompt and then ends the call with the cause the phone

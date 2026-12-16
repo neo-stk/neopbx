@@ -27,8 +27,9 @@ The code:
 | `paused_reason` | Why the server paused it: `failures` or `gone`; empty otherwise |
 
 A webhook of a department gets only the events of that department: a call's department is its
-caller's extension's, or the DID's for a call from outside; a device's and an extension's are their
-own; an audit entry's is the department the change happened in. Events of the whole server (trunks,
+caller's extension's, or the DID's for a call from outside, and stays that when the call is
+transferred to another department, in every event and in the call log; a device's and an extension's
+are their own; an audit entry's is the department the change happened in. Events of the whole server (trunks,
 the link to Asterisk) reach only webhooks of every department.
 
 Webhooks are server settings. Seeing them needs `integration.view`, changing them
@@ -53,6 +54,10 @@ the webhook is in now.
 | Accounts | `account.view` |
 | Security (sign-ins, tokens), audit entries | `audit.view` |
 | The link to Asterisk, `webhook.paused`, `webhook.test` | none |
+
+`call.record` names the call's recordings by their IDs only. An ID grants nothing: playing or
+fetching a recording needs `recording.view` over its department, or one's own extension in the call
+([recording.md](recording.md)), so the event needs `call.view` alone.
 
 A webhook belongs to its department, not to the person who made it: it keeps its events when that
 person loses a permission, leaves the department or is deleted, and whoever has the integration

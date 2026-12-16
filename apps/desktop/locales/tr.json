@@ -97,6 +97,7 @@
 	"desktop.fax_quit_discard": "Çık ve at",
 	"desktop.fax_printout_too_many": "Çıktı {max} sayfadan fazla, bir faksın alabileceğinden fazla.",
 	"desktop.fax_refused_full": "Çıktı alınmadı: çok fazla sayfa bekliyor. Önce onları gönder veya iptal et.",
+	"desktop.fax_refused_foreign": "Başka bir hesaptan gelen bir baskı kaldırıldı. NeoPBX Fax yalnızca senin hesabından gelen baskıları alır.",
 	"desktop.fax_note_title": "{number} numarasına faks",
 	"desktop.fax_note_queued": "Gönderilmeyi bekliyor.",
 	"desktop.fax_note_sent": "Gönderildi, {pages} sayfa.",
@@ -129,5 +130,7 @@
 	"desktop.fax_state_policy_off": "Yöneticin faks yazıcısını kapattı.",
 	"desktop.fax_state_busy": "Yazıcı kuruluyor",
 	"desktop.fax_state_storage_error": "NeoPBX yazıcı ayarlarındaki değişiklikleri kaydedemedi. Yazıcıyı yeniden kurun.",
-	"desktop.fax_state_failed": "Yazıcı kurulamadı: {reason}"
+	"desktop.fax_state_failed": "Faks yazıcısı kurulamadı. Yeniden dene; işe yaramazsa bilgisayarı yeniden başlat ve bir kez daha dene.",
+	"desktop.fax_state_set_up_again": "Faks yazıcısının bir yönetici tarafından yeniden kurulması gerekiyor.",
+	"desktop.fax_state_name_taken": "Bu bilgisayardaki başka bir yazıcı zaten faks yazıcısının adını taşıyor. Bir yönetici onu yeniden adlandırır veya kaldırır, ardından faks yazıcısını kurar."
 }

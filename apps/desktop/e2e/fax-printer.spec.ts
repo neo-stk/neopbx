@@ -145,13 +145,82 @@ async function launch(): Promise<void> {
 	});
 	// Both systems open a window: Ben signs in to the stack's
 	const origin = new URL(server).origin;
-	await expect.poll(() => app.windows().some((w) => w.url().startsWith(origin)), { timeout: 60_000 }).toBe(true);
+	try {
+		await expect.poll(() => app.windows().some((w) => w.url().startsWith(origin)), { timeout: 60_000 }).toBe(true);
+	} catch (e) {
+		console.log(`#1931 no window on ${origin}:\n${await launchState()}`);
+		throw e;
+	}
 	phone = app.windows().find((w) => w.url().startsWith(origin))!;
 	const username = phone.getByLabel('Username');
 	const fax = phone.getByRole('link', { name: 'Fax', exact: true }).first();
 	await expect(username.or(fax)).toBeVisible({ timeout: 30_000 });
 	if (await username.isVisible()) await signIn();
 	await expect(fax).toBeVisible({ timeout: 30_000 });
+}
+
+/**
+ * #1931: the app's windows as the app and Playwright see them, the systems in its settings, and the end of
+ * its log, when a start opened no window on the stack's origin.
+ */
+async function launchState(): Promise<string> {
+	const seen = app.windows().map((w) => w.url());
+	const own = await Promise.race([
+		app
+			.evaluate(({ BrowserWindow }) =>
+				BrowserWindow.getAllWindows().map((w) => `${w.getTitle()} | ${w.webContents.getURL()} | shown ${w.isVisible()} | loading ${w.webContents.isLoading()}`)
+			)
+			.catch((e: Error) => [`the app did not answer: ${e.message}`]),
+		new Promise<string[]>((r) => setTimeout(() => r(['the app did not answer within 10 s']), 10_000))
+	]);
+	const read = (f: string, tail: number) => {
+		try {
+			return fs.readFileSync(path.join(profile, f), 'utf8').slice(-tail);
+		} catch (e) {
+			return `${f}: ${(e as Error).message}`;
+		}
+	};
+	let systems = read('settings.json', 100_000);
+	try {
+		const parsed = JSON.parse(systems) as { systems?: { id: string; origin: string; name: string }[]; activeSystemId?: string };
+		systems = JSON.stringify({ systems: parsed.systems?.map((x) => ({ id: x.id, origin: x.origin, name: x.name })), active: parsed.activeSystemId });
+	} catch {
+		// shown as it is
+	}
+	// The stack's server at this moment, from outside the app
+	const health = await fetch(new URL('/api/health', server), { signal: AbortSignal.timeout(5000) })
+		.then((r) => `${r.status}`)
+		.catch((e: Error) => e.message);
+	// The service workers that run in each window's session, and whether a stuck window loads at a second try
+	const origin = new URL(server).origin;
+	const second = await Promise.race([
+		app
+			.evaluate(async ({ BrowserWindow }, at) => {
+				const out: string[] = [];
+				for (const w of BrowserWindow.getAllWindows()) {
+					const running = w.webContents.session.serviceWorkers.getAllRunning();
+					out.push(`${w.getTitle()}: service workers running ${JSON.stringify(Object.values(running).map((r) => r.scope))}`);
+				}
+				const stuck = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL() === '' && w.webContents.isLoading());
+				if (stuck) {
+					stuck.webContents.stop();
+					void stuck.webContents.loadURL(`${at}/phone`);
+					for (let i = 0; i < 30 && !stuck.webContents.getURL().startsWith(at); i++) await new Promise((r) => setTimeout(r, 500));
+					out.push(`a second load of the stuck window: ${stuck.webContents.getURL() || '(still none)'}`);
+				}
+				return out;
+			}, origin)
+			.catch((e: Error) => [`the app did not answer: ${e.message}`]),
+		new Promise<string[]>((r) => setTimeout(() => r(['the app did not answer within 25 s']), 25_000))
+	]);
+	return [
+		`Playwright's pages: ${seen.join(', ')}`,
+		`the app's windows:\n${own.join('\n')}`,
+		`the stack's /api/health: ${health}`,
+		second.join('\n'),
+		`settings: ${systems}`,
+		`log:\n${read(path.join('logs', 'desktop.log'), 6000)}`
+	].join('\n');
 }
 
 async function signIn(): Promise<void> {
@@ -302,9 +371,29 @@ test('a second printout waits behind the first and joins it when asked', async (
 });
 
 test('the fax goes to the phone system with every page as printed', async () => {
+	// #1641: the preview's answers while the cover goes in, for a Send that never says its pages
+	const answers: string[] = [];
+	const seen = (r: { url(): string; status(): number; request(): { method(): string } }) => {
+		if (r.url().includes('/api/')) answers.push(`${new Date().toISOString()} ${r.request().method()} ${r.status()} ${r.url().replace(/^https?:\/\/[^/]+/, '')}`);
+	};
+	phone.on('response', seen);
 	await sheet().getByRole('switch', { name: 'Cover page' }).click();
 	await sheet().getByPlaceholder('A note for the recipient').fill('Please sign and send back.');
-	await sheet().getByRole('button', { name: 'Send 4 pages' }).click({ timeout: 30_000 });
+	try {
+		await sheet().getByRole('button', { name: 'Send 4 pages' }).click({ timeout: 30_000 });
+	} catch (e) {
+		const send = await sheet()
+			.getByRole('button', { name: /^Send/ })
+			.allInnerTexts()
+			.catch((err: Error) => [err.message]);
+		const pages = await previewPages()
+			.count()
+			.catch(() => -1);
+		console.log(`#1641 no "Send 4 pages": the Send buttons ${JSON.stringify(send)}, ${pages} preview pages\nanswers:\n${answers.join('\n')}`);
+		throw e;
+	} finally {
+		phone.off('response', seen);
+	}
 	await expect(sheet()).toBeHidden({ timeout: 60_000 });
 	await expect.poll(notes).toContainEqual({ title: 'Fax to +493023125941', body: 'Waiting to be sent.' });
 	// The server keeps the fax as it will send it: the cover page, then the printed pages
@@ -365,7 +454,8 @@ test('a printout made while Ben is signed out waits, and is offered at his sign-
 		const st = (await (await fetch('/api/auth/state')).json()) as { data: { csrf_token: string } };
 		await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-CSRF-Token': st.data.csrf_token } });
 	});
-	await phone.reload();
+	// Signed out, the page goes to the sign-in page itself: a reload on top of that navigation is aborted
+	await phone.reload().catch(() => undefined);
 	await phone.waitForURL(/\/login/);
 	// The branch office keeps the printer: the printout reaches the printer program and waits there
 	const waitingNotes = async () => (await notes()).filter((n) => n.title === '1 printout waiting').length;

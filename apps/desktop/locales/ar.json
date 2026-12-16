@@ -97,6 +97,7 @@
 	"desktop.fax_quit_discard": "إنهاء وتجاهل",
 	"desktop.fax_printout_too_many": "تحتوي المطبوعة على أكثر من {max} صفحة، أكثر مما يسمح به الفاكس.",
 	"desktop.fax_refused_full": "لم تُقبل المطبوعة: صفحات كثيرة جدًا تنتظر. أرسلها أو ألغها أولًا.",
+	"desktop.fax_refused_foreign": "أُزيلت طباعة من حساب آخر. يقبل NeoPBX Fax الطباعة من حسابك فقط.",
 	"desktop.fax_note_title": "فاكس إلى {number}",
 	"desktop.fax_note_queued": "بانتظار الإرسال.",
 	"desktop.fax_note_sent": "أُرسل، {pages} صفحات.",
@@ -129,5 +130,7 @@
 	"desktop.fax_state_policy_off": "أوقف المسؤول طابعة الفاكس.",
 	"desktop.fax_state_busy": "جارٍ إعداد الطابعة",
 	"desktop.fax_state_storage_error": "تعذّر حفظ التغييرات في إعدادات الطابعة. أعد إعداد الطابعة.",
-	"desktop.fax_state_failed": "تعذر إعداد الطابعة: {reason}"
+	"desktop.fax_state_failed": "تعذر إعداد طابعة الفاكس. حاول مرة أخرى؛ وإن لم ينجح ذلك، فأعد تشغيل الكمبيوتر وحاول مجددًا.",
+	"desktop.fax_state_set_up_again": "يجب أن يعيد أحد المسؤولين إعداد طابعة الفاكس.",
+	"desktop.fax_state_name_taken": "توجد طابعة أخرى على هذا الكمبيوتر تحمل اسم طابعة الفاكس. يعيد أحد المسؤولين تسميتها أو يزيلها، ثم يُعد طابعة الفاكس."
 }

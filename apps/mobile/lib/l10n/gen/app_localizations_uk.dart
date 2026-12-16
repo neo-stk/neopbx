@@ -1657,6 +1657,10 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'Друк з іншого облікового запису видалено. NeoPBX Fax приймає друк лише з вашого облікового запису.';
+
+  @override
   String get desktopFaxRefusedFull => 'Друк не прийнято: чекає забагато сторінок. Спершу надішліть або скасуйте їх.';
 
   @override
@@ -1691,6 +1695,10 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'Інший принтер на цьому комп\'ютері вже має назву факс-принтера. Адміністратор перейменовує або видаляє його, а потім налаштовує факс-принтер.';
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'Ваш обліковий запис не може додавати принтери. Адміністратор може дозволити це один раз.';
 
@@ -1713,6 +1721,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name готовий. Друк чекає в черзі друку, поки NeoPBX закрито.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'Адміністратор має знову налаштувати факс-принтер.';
 
   @override
   String get desktopFaxStateSignedOut =>
@@ -1848,6 +1859,9 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get desktopRingDeviceGone => 'Не під’єднано: дзвонить на виході комп’ютера';
+
+  @override
+  String get desktopRingNeedsMicrophone => 'Щоб дзвонило на гарнітурі, NeoPBX потрібен дозвіл на мікрофон.';
 
   @override
   String get desktopRingToneSystem => 'Типовий';
@@ -3479,9 +3493,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'Видалити $name?';
   }
-
-  @override
-  String get settingsRingMacOutput => 'Mac дзвонить на власному звуковому виході.';
 
   @override
   String get settingsRingTone => 'Мелодія дзвінка';

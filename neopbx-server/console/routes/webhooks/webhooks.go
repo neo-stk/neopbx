@@ -20,7 +20,6 @@ package webhooks
 import (
 	"errors"
 	"net/http"
-	"slices"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -96,6 +95,7 @@ func problem(w http.ResponseWriter, r *http.Request, where string, err error) {
 		{webhooks.ErrEvents, http.StatusBadRequest, "webhook_events_invalid"},
 		{webhooks.ErrNetworks, http.StatusBadRequest, "networks_invalid"},
 		{webhooks.ErrDept, http.StatusBadRequest, "department_invalid"},
+		{webhooks.ErrEventsNotAllowed, http.StatusForbidden, "webhook_events_not_allowed"},
 	}
 	for _, c := range codes {
 		if errors.Is(err, c.err) {
@@ -113,37 +113,6 @@ func webhookID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 		problem(w, r, "", webhooks.ErrNotFound)
 	}
 	return id, ok
-}
-
-// mayEvents answers 403 webhook_events_not_allowed and reports false when
-// the person may not read one of the event types from the department
-// (webhooks.MayRead).
-func mayEvents(w http.ResponseWriter, r *http.Request, types []string, department int64) bool {
-	g := authn.Grants(r)
-	for _, typ := range types {
-		if !webhooks.MayRead(g, typ, department) {
-			routeutil.Fail(w, r, http.StatusForbidden, "api_errors.webhook_events_not_allowed", "webhook_events_not_allowed")
-			return false
-		}
-	}
-	return true
-}
-
-// shown leaves out what a delivery sent and got back when the person may
-// not see the data of its event, by its type and the department it came
-// from: they see that it happened, when, and how it ended.
-func shown(r *http.Request, d webhooks.Delivery) webhooks.Delivery {
-	if webhooks.MayRead(authn.Grants(r), d.EventType, d.EventDepartment()) {
-		return d
-	}
-	d.Request.Body = ""
-	if d.Response != nil {
-		answer := *d.Response
-		answer.Body = ""
-		d.Response = &answer
-	}
-	d.BodyHidden = true
-	return d
 }
 
 func audit(r *http.Request, tx *store.Tx, e auditlog.Entry) error {
@@ -249,13 +218,13 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	input, ok := in.apply(w, r, webhooks.Input{Enabled: true})
-	if !ok || !mayEvents(w, r, input.Events, input.DepartmentID) {
+	if !ok {
 		return
 	}
 	var out WithSecret
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		var err error
-		if out.Webhook, out.Secret, err = h.s.Create(r.Context(), tx, input); err != nil {
+		if out.Webhook, out.Secret, err = h.s.Create(r.Context(), tx, authn.Grants(r), input); err != nil {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "webhook.created", TargetType: "webhook", TargetID: out.Webhook.ID,
@@ -288,29 +257,9 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return errAnswered
 		}
-		// Changing where the deliveries go (address, networks,
-		// department) or switching it on needs the permission over the
-		// events it carried, in the department it was in, and over the
-		// ones it carries, in the department it goes to (P151a, P151b);
-		// else over the events added
-		where := input.URL != old.URL || !slices.Equal(input.AllowedNetworks, old.AllowedNetworks) ||
-			input.DepartmentID != old.Department() || (input.Enabled && !old.Enabled)
-		if where && !mayEvents(w, r, old.Events, old.Department()) {
-			return errAnswered
-		}
-		check := input.Events
-		if !where {
-			check = nil
-			for _, typ := range input.Events {
-				if !slices.Contains(old.Events, typ) {
-					check = append(check, typ)
-				}
-			}
-		}
-		if !mayEvents(w, r, check, input.DepartmentID) {
-			return errAnswered
-		}
-		if out, err = h.s.Update(r.Context(), tx, id, input); err != nil {
+		// Who may change where the deliveries go, switch it on or add
+		// events is the package's check (webhooks.Service.Update)
+		if out, err = h.s.Update(r.Context(), tx, authn.Grants(r), id, input); err != nil {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "webhook.updated", TargetType: "webhook", TargetID: out.ID,
@@ -358,15 +307,9 @@ func (h *handlers) rotate(w http.ResponseWriter, r *http.Request) {
 	var out WithSecret
 	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
 		// A new secret lets its holder take the events as the receiver:
-		// only for whoever may read all of them (P151)
-		old, err := webhooks.Get(r.Context(), tx, id)
-		if err != nil {
-			return err
-		}
-		if !mayEvents(w, r, old.Events, old.Department()) {
-			return errAnswered
-		}
-		if out.Webhook, out.Secret, err = h.s.RotateSecret(r.Context(), tx, id); err != nil {
+		// only for whoever may read all of them (P151, the package's check)
+		var err error
+		if out.Webhook, out.Secret, err = h.s.RotateSecret(r.Context(), tx, authn.Grants(r), id); err != nil {
 			return err
 		}
 		return audit(r, tx, auditlog.Entry{Action: "webhook.secret_rotated", TargetType: "webhook", TargetID: out.Webhook.ID,
@@ -391,7 +334,7 @@ func (h *handlers) test(w http.ResponseWriter, r *http.Request) {
 	if p := authn.From(r); p != nil {
 		by = p.Account.Username
 	}
-	d, err := h.s.Test(r.Context(), id, by)
+	d, err := h.s.Test(r.Context(), authn.Grants(r), id, by)
 	if err != nil {
 		problem(w, r, "test webhook", err)
 		return
@@ -423,13 +366,12 @@ func (h *handlers) deliveries(w http.ResponseWriter, r *http.Request) {
 		problem(w, r, "read webhook", err)
 		return
 	}
-	items, total, err := webhooks.Deliveries(r.Context(), h.d.Store, id, status, limit, offset)
+	// The bodies of events the reader may not see are left out by the
+	// package (webhooks.Deliveries)
+	items, total, err := webhooks.Deliveries(r.Context(), h.d.Store, authn.Grants(r), id, status, limit, offset)
 	if err != nil {
 		routeutil.Internal(w, r, "list deliveries", err)
 		return
-	}
-	for i := range items {
-		items[i] = shown(r, items[i])
 	}
 	kit.OK(w, r, kit.Page[webhooks.Delivery]{Items: items, Total: total, Limit: limit, Offset: offset})
 }
@@ -451,12 +393,12 @@ func (h *handlers) delivery(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	d, err := webhooks.GetDelivery(r.Context(), h.d.Store, hook, id)
+	d, err := webhooks.GetDelivery(r.Context(), h.d.Store, authn.Grants(r), hook, id)
 	if err != nil {
 		problem(w, r, "read delivery", err)
 		return
 	}
-	kit.OK(w, r, shown(r, d))
+	kit.OK(w, r, d)
 }
 
 func (h *handlers) redeliver(w http.ResponseWriter, r *http.Request) {
@@ -464,19 +406,8 @@ func (h *handlers) redeliver(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// A redelivery sends the delivery's event again: only for whoever may
-	// read it, by its type and the department it came from (P151b). The
-	// webhook sends it only while it still reaches the event
-	// (webhooks.Webhook.Reaches)
-	old, err := webhooks.GetDelivery(r.Context(), h.d.Store, hook, id)
-	if err != nil {
-		problem(w, r, "read delivery", err)
-		return
-	}
-	if !mayEvents(w, r, []string{old.EventType}, old.EventDepartment()) {
-		return
-	}
-	d, err := h.s.Redeliver(r.Context(), hook, id)
+	// Only for whoever may read the event again (webhooks.Service.Redeliver)
+	d, err := h.s.Redeliver(r.Context(), authn.Grants(r), hook, id)
 	if err != nil {
 		problem(w, r, "redeliver", err)
 		return
@@ -485,5 +416,5 @@ func (h *handlers) redeliver(w http.ResponseWriter, r *http.Request) {
 		return audit(r, tx, auditlog.Entry{Action: "webhook.redelivered", TargetType: "webhook", TargetID: d.WebhookID,
 			Details: map[string]any{"delivery_id": d.ID, "event_type": d.EventType}})
 	})
-	kit.OK(w, r, shown(r, d))
+	kit.OK(w, r, d)
 }
