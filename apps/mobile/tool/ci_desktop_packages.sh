@@ -406,7 +406,12 @@ windows() {
   if grep -q ' 1$' <<<"$others"; then
     fail "someone else may change the raised step's folder: $folder"
   fi
-  installed() { ask_windows "(Get-Item '$program_win\\neopbx.exe').VersionInfo.ProductVersion" | tr -d '\r\n '; }
+  # The MSI's version as Apps & features lists it: the next package carries the same program files, so
+  # neopbx.exe's own version does not change
+  installed() {
+    ask_windows "@(Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*' | Where-Object { \$_.DisplayName -like 'NeoPBX*' } | ForEach-Object { \$_.DisplayVersion }) -join ','" | tr -d '\r\n '
+  }
+  [[ "$(installed)" == "$version"* ]] || fail "Apps & features does not list the MSI's $version: $(installed)"
   sleep 5
   [[ "$(installed)" == "$version"* ]] || fail "the MSI's update did not wait for the running app: $(installed)"
   # The app quits for the update itself; here it ends as it would
