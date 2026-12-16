@@ -201,8 +201,10 @@ func (c *queryCounter) during(fn func()) int {
 // The list routes read a page with the same number of statements whatever
 // the number of accounts, extensions, devices, agents and sessions behind
 // it: a route that reads row by row again (an N+1) fails here. Each route
-// is asked as the owner and as a manager of one department, so the
-// department rules run too, and the system grows fourfold in between.
+// is asked as the owner, as a manager of one department, and as a plain
+// user who supervises every queue without queue.view or presence.view
+// (#888), so the department rules run too, and the system grows fourfold
+// in between.
 func TestListRoutesReadAPageWithTheSameQueriesForAnyNumberOfAccounts(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		s, pres := bigServer(t, db)
@@ -214,6 +216,18 @@ func TestListRoutesReadAPageWithTheSameQueriesForAnyNumberOfAccounts(t *testing.
 		ownerID := owner.do("GET", "/api/users?q=olivia", nil).want(t, 200, "owner").items()[0].(map[string]any)["id"]
 		owner.do("POST", "/api/extensions", map[string]any{"number": "100", "name": "Olivia", "department_id": deptA,
 			"account_id": ownerID}).want(t, 201, "owner extension")
+		quinnID := s.addUser(owner, "quinn_sup", deptA, "user")
+		quinnExt := owner.do("POST", "/api/extensions", map[string]any{"number": "101", "name": "Quinn", "department_id": deptA,
+			"account_id": quinnID}).want(t, 201, "supervisor extension").data()["id"]
+		quinn := s.login("quinn_sup", "quinn_sup-password", "192.0.2.62")
+		// Quinn supervises every queue, the ones each seed adds too
+		superviseAll := func() {
+			if _, err := db.Exec(context.Background(), `INSERT INTO queue_supervisors (queue_id, extension_id)
+				SELECT id, ? FROM queues WHERE id NOT IN (SELECT queue_id FROM queue_supervisors WHERE extension_id = ?)`,
+				quinnExt, quinnExt); err != nil {
+				t.Fatal(err)
+			}
+		}
 		someone := ""
 		count := countQueries(t, db)
 		routes := []string{
@@ -231,8 +245,11 @@ func TestListRoutesReadAPageWithTheSameQueriesForAnyNumberOfAccounts(t *testing.
 			for _, who := range []struct {
 				name string
 				c    *client
-			}{{"owner", owner}, {"manager", mira}} {
+			}{{"owner", owner}, {"manager", mira}, {"queue supervisor", quinn}} {
 				for _, route := range routes {
+					if who.c == quinn && route != "/api/supervisor/live" {
+						continue
+					}
 					path := strings.ReplaceAll(route, "{someone}", someone)
 					pres.Invalidate()
 					n := count.during(func() { who.c.do("GET", path, nil).want(t, 200, who.name+" "+path) })
@@ -245,6 +262,7 @@ func TestListRoutesReadAPageWithTheSameQueriesForAnyNumberOfAccounts(t *testing.
 			seedBigSystem(t, db, parseInt64(t, deptA), parseInt64(t, deptB), s.clock.Now(), bigSystem{
 				Start: start, People: people, DevicesEach: 2, Sessions: 2 * people, Queues: 3, AgentsEach: agents, Breaks: agents,
 			})
+			superviseAll()
 			pres.Invalidate()
 		}
 		seed(0, 30, 4)
