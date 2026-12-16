@@ -293,13 +293,16 @@ bash "$manager" update --sip-firewall --images-from "$work/update1" >"$work/upda
 	cat "$work/update-fw2.out"
 	fail "update --sip-firewall failed the second time"
 }
-wait_for "the helper's table again" 60 helper_table
+wait_for "the Security page in firewall mode again" 60 fw_in_mode firewall
+fw_block >/dev/null
+wait_for "the blocked address in the helper's table again" 60 fw_listed helper_table
 bash "$manager" update --images-from "$work/update1" >"$work/update-keep.out" 2>&1 || {
 	cat "$work/update-keep.out"
 	fail "an update after --sip-firewall failed"
 }
 [ "$(docker inspect -f '{{.State.Running}}' $HELPER)" = true ] || fail "an update without the switch dropped the helper"
-pass "an update without the switch keeps the helper"
+wait_for "the blocked address in the table after the update" 60 fw_listed helper_table
+pass "an update without the switch keeps the helper and its table"
 
 step "uninstall: the data stays"
 keep_logs

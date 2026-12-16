@@ -389,14 +389,17 @@ bash "$manager" update --sip-firewall --from "$work/c" >"$work/update-fw2.out" 2
 	cat "$work/update-fw2.out"
 	fail "update --sip-firewall failed the second time"
 }
-wait_for "the helper's table again" 60 helper_table
+wait_for "the Security page in firewall mode again" 60 fw_in_mode firewall
+fw_block >/dev/null
+wait_for "the blocked address in the helper's table again" 60 fw_listed helper_table
 bash "$manager" update --from "$work/c" >"$work/update-keep.out" 2>&1 || {
 	cat "$work/update-keep.out"
 	fail "an update after --sip-firewall failed"
 }
 systemctl is-active --quiet "$FIREWALL" || fail "an update without the switch dropped the helper"
 wait_for "the link after the update" 60 connected
-pass "an update without the switch keeps the helper"
+wait_for "the blocked address in the table after the update" 60 fw_listed helper_table
+pass "an update without the switch keeps the helper and its table"
 
 step "uninstall: the data stays"
 journalctl -u "$SERVER" -u "$ASTERISK" -u "$FIREWALL" --no-pager --since "$since" >"$work/journal-1.log" 2>&1 || true

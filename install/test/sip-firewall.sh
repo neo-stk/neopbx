@@ -96,6 +96,17 @@ print(s.makefile().readline().strip() or "closed")
 EOF
 }
 
+# fw_block: blocks FW_BLOCKED in the console after a step-up and prints
+# the entry's id. The helper keeps no table while nothing is blocked.
+fw_block() {
+	local answer id
+	fw_api POST /api/auth/step-up "$(printf '{"password":"%s"}' "$FW_PASSWORD")" >/dev/null
+	answer=$(fw_api POST /api/security/addresses "{\"action\":\"block\",\"address\":\"$FW_BLOCKED\",\"reason\":\"firewall test\"}")
+	id=$(sed -n 's/.*"data":{"id":"\([^"]*\)".*/\1/p' <<<"$answer")
+	[ -n "$id" ] || fail "blocking $FW_BLOCKED answered $answer"
+	printf '%s\n' "$id"
+}
+
 # fw_listed LISTER...: the blocked address is in the helper's table
 fw_listed() { "$@" | grep -qF "$FW_BLOCKED"; }
 
@@ -109,10 +120,7 @@ fw_check() {
 	wait_for "the Security page in firewall mode" 60 fw_in_mode firewall
 	[ "$(fw_options "$FW_ALLOWED")" = answered ] || fail "Asterisk does not answer an address that is not blocked"
 	[ "$(fw_options "$FW_BLOCKED")" = answered ] || fail "Asterisk does not answer the address before it is blocked"
-	fw_api POST /api/auth/step-up "$(printf '{"password":"%s"}' "$FW_PASSWORD")" >/dev/null
-	answer=$(fw_api POST /api/security/addresses "{\"action\":\"block\",\"address\":\"$FW_BLOCKED\",\"reason\":\"firewall test\"}")
-	id=$(sed -n 's/.*"data":{"id":"\([^"]*\)".*/\1/p' <<<"$answer")
-	[ -n "$id" ] || fail "blocking $FW_BLOCKED answered $answer"
+	id=$(fw_block)
 	wait_for "the blocked address in the helper's table" 60 fw_listed "$@"
 	[ "$(fw_options "$FW_BLOCKED")" = silent ] || fail "the blocked address still gets an answer"
 	[ "$(fw_options "$FW_ALLOWED")" = answered ] || fail "the address that is not blocked gets no answer while the other one is blocked"
