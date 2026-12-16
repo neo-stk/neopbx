@@ -11371,6 +11371,7 @@
     "saved": "Enregistré.",
     "ssh": {
       "changed": "Dernière modification",
+      "changed_by": "Par",
       "failed": "La dernière modification a échoué, SSH est donc désactivé : {error}",
       "intro": "Laisse entrer le compte admin avec les clés ci-dessous. admin peut utiliser sudo : qui détient une des clés a donc root sur cette VM. Désactivez-le une fois le travail terminé.",
       "keys": "Clés",

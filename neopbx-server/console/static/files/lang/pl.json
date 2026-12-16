@@ -11375,6 +11375,7 @@
     "saved": "Zapisano.",
     "ssh": {
       "changed": "Ostatnia zmiana",
+      "changed_by": "Przez",
       "failed": "Ostatnia zmiana się nie powiodła, więc SSH jest wyłączone: {error}",
       "intro": "Wpuszcza konto admin z kluczami poniżej. admin może używać sudo, więc kto ma jeden z kluczy, ma root na tej VM. Wyłącz je po skończonej pracy.",
       "keys": "Klucze",

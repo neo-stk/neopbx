@@ -80,9 +80,7 @@
 		{/each}
 	</span>
 {/snippet}
-{#snippet changed()}
-	<Time value={ssh?.changed_at} />{ssh?.changed_by ? `, ${ssh.changed_by}` : ''}
-{/snippet}
+{#snippet changed()}<Time value={ssh?.changed_at} />{/snippet}
 
 {#if ssh?.available}
 	<section class="section" aria-labelledby="ssh-title">
@@ -93,7 +91,8 @@
 			items={[
 				{ label: t('system.ssh.state'), value: state },
 				{ label: t('system.ssh.keys'), value: ssh.keys.length ? keyList : null, empty: t('system.none') },
-				{ label: t('system.ssh.changed'), value: ssh.changed_at ? changed : null, empty: t('system.never') }
+				{ label: t('system.ssh.changed'), value: ssh.changed_at ? changed : null, empty: t('system.never') },
+				...(ssh.changed_by ? [{ label: t('system.ssh.changed_by'), value: ssh.changed_by }] : [])
 			]}
 		/>
 		{#if ssh.waiting}

@@ -11371,6 +11371,7 @@
     "saved": "Guardado.",
     "ssh": {
       "changed": "Última alteração",
+      "changed_by": "Por",
       "failed": "A última alteração falhou, por isso o SSH está desligado: {error}",
       "intro": "Deixa a conta admin entrar com as chaves abaixo. admin pode usar sudo, então quem tem uma das chaves tem root nesta VM. Desligue quando o trabalho terminar.",
       "keys": "Chaves",

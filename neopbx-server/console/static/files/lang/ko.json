@@ -11371,6 +11371,7 @@
     "saved": "저장했습니다.",
     "ssh": {
       "changed": "마지막 변경",
+      "changed_by": "변경한 사람",
       "failed": "마지막 변경이 실패해 SSH가 꺼져 있습니다: {error}",
       "intro": "아래 키로 admin 계정의 로그인을 허용합니다. admin은 sudo를 쓸 수 있으므로 키 중 하나를 가진 사람은 이 VM의 root가 됩니다. 작업이 끝나면 끄세요.",
       "keys": "키",

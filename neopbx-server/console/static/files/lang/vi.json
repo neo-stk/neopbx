@@ -11371,6 +11371,7 @@
     "saved": "Đã lưu.",
     "ssh": {
       "changed": "Thay đổi gần nhất",
+      "changed_by": "Bởi",
       "failed": "Thay đổi gần nhất thất bại, nên SSH đang tắt: {error}",
       "intro": "Cho tài khoản admin vào bằng các khóa bên dưới. admin được dùng sudo, nên ai giữ một trong các khóa sẽ có root trên VM này. Hãy tắt khi xong việc.",
       "keys": "Khóa",

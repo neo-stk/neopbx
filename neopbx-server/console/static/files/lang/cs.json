@@ -11373,6 +11373,7 @@
     "saved": "Uloženo.",
     "ssh": {
       "changed": "Poslední změna",
+      "changed_by": "Kdo",
       "failed": "Poslední změna selhala, SSH je proto vypnuté: {error}",
       "intro": "Pouští účet admin dovnitř s klíči níže. admin smí používat sudo, takže kdo má jeden z klíčů, má na této VM root. Po dokončení práce ho vypněte.",
       "keys": "Klíče",

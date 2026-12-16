@@ -11371,6 +11371,7 @@
     "saved": "已儲存。",
     "ssh": {
       "changed": "最近變更",
+      "changed_by": "變更者",
       "failed": "上次變更失敗，因此 SSH 已關閉：{error}",
       "intro": "允許帳號 admin 以下方金鑰登入。admin 可以使用 sudo，所以持有其中任一金鑰的人在這台虛擬機器上擁有 root。工作完成後請關閉。",
       "keys": "金鑰",

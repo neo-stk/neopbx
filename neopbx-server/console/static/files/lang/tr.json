@@ -11371,6 +11371,7 @@
     "saved": "Kaydedildi.",
     "ssh": {
       "changed": "Son değişiklik",
+      "changed_by": "Değiştiren",
       "failed": "Son değişiklik başarısız oldu, bu yüzden SSH kapalı: {error}",
       "intro": "admin hesabını aşağıdaki anahtarlarla içeri alır. admin sudo kullanabilir; anahtarlardan birine sahip olan bu VM'de root olur. İş bitince kapatın.",
       "keys": "Anahtarlar",

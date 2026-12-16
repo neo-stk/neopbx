@@ -11371,6 +11371,7 @@
     "saved": "Tersimpan.",
     "ssh": {
       "changed": "Perubahan terakhir",
+      "changed_by": "Oleh",
       "failed": "Perubahan terakhir gagal, jadi SSH mati: {error}",
       "intro": "Mengizinkan akun admin masuk dengan kunci di bawah. admin boleh memakai sudo, jadi siapa pun yang memegang salah satu kunci punya root di VM ini. Matikan setelah pekerjaan selesai.",
       "keys": "Kunci",

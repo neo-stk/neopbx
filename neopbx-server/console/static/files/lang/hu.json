@@ -11371,6 +11371,7 @@
     "saved": "Mentve.",
     "ssh": {
       "changed": "Utolsó módosítás",
+      "changed_by": "Módosította",
       "failed": "Az utolsó módosítás nem sikerült, ezért az SSH ki van kapcsolva: {error}",
       "intro": "Beengedi az admin fiókot az alábbi kulcsokkal. Az admin használhatja a sudót, így aki birtokolja valamelyik kulcsot, root a VM-en. Kapcsolja ki, ha a munka kész.",
       "keys": "Kulcsok",

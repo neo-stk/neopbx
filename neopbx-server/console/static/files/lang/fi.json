@@ -11371,6 +11371,7 @@
     "saved": "Tallennettu.",
     "ssh": {
       "changed": "Viimeisin muutos",
+      "changed_by": "Muuttaja",
       "failed": "Viimeisin muutos epäonnistui, joten SSH on pois: {error}",
       "intro": "Päästää tilin admin sisään alla olevilla avaimilla. admin saa käyttää sudoa, joten kenellä tahansa avaimista on root tähän VM:ään. Kytke se pois, kun työ on tehty.",
       "keys": "Avaimet",

@@ -11373,6 +11373,7 @@
     "saved": "Salvat.",
     "ssh": {
       "changed": "Ultima modificare",
+      "changed_by": "De",
       "failed": "Ultima modificare a eșuat, așa că SSH este oprit: {error}",
       "intro": "Lasă contul admin să intre cu cheile de mai jos. admin poate folosi sudo, deci cine are una dintre chei are root pe această VM. Opriți-l când lucrul s-a terminat.",
       "keys": "Chei",

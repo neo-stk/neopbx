@@ -11371,6 +11371,7 @@
     "saved": "Opgeslagen.",
     "ssh": {
       "changed": "Laatste wijziging",
+      "changed_by": "Door",
       "failed": "De laatste wijziging is mislukt, dus SSH staat uit: {error}",
       "intro": "Laat het account admin binnen met de sleutels hieronder. admin mag sudo gebruiken, dus wie een van de sleutels heeft, heeft root op deze VM. Zet het uit als het werk klaar is.",
       "keys": "Sleutels",

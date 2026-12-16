@@ -11371,6 +11371,7 @@
     "saved": "Saved.",
     "ssh": {
       "changed": "Last change",
+      "changed_by": "By",
       "failed": "The last change failed, so SSH is off: {error}",
       "intro": "Lets the account admin in with the keys below. admin may use sudo, so whoever holds one of the keys has root on this VM. Switch it off when the work is done.",
       "keys": "Keys",

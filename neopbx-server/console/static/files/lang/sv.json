@@ -11371,6 +11371,7 @@
     "saved": "Sparat.",
     "ssh": {
       "changed": "Senaste ändring",
+      "changed_by": "Av",
       "failed": "Den senaste ändringen misslyckades, så SSH är av: {error}",
       "intro": "Släpper in kontot admin med nycklarna nedan. admin får använda sudo, så den som har en av nycklarna har root på den här VM:en. Stäng av det när arbetet är klart.",
       "keys": "Nycklar",
