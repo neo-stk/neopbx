@@ -842,6 +842,16 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 	if c.caller != nil && c.caller != l {
 		caller = c.caller.Channel
 	}
+	if res := dev.Resource(); c.e.offlineChecked == res && !c.e.waitsForQualify(res) {
+		// Offline with no contact to dial: Asterisk would refuse it with
+		// two errors in its log (#255).
+		c.e.offlineChecked = ""
+		l.Result = LegUnavailable
+		l.gone(now)
+		l.Destroyed = true
+		c.syncLeg(l)
+		return l, ErrNotRegistered
+	}
 	err := c.Do("originate", func(ctx context.Context, p asterisk.Port) error {
 		_, err := p.Originate(ctx, asterisk.OriginateRequest{
 			ID:        l.Channel,

@@ -78,6 +78,12 @@ func (f *Fake) AddPhone(resource string, callerID asterisk.Party, b Behaviour) *
 	}
 	ph := &Phone{f: f, resource: resource, callerID: callerID, behaviour: b, online: true}
 	f.phones[resource] = ph
+	if b.Unqualified {
+		// A new registration that Asterisk has not checked yet.
+		f.emitLocked(asterisk.ContactStatusChange{At: f.at(), Endpoint: ph.endpointLocked(), Contact: asterisk.Contact{
+			URI: fmt.Sprintf("sip:%s@203.0.113.10:5060", resource), AOR: resource, Status: asterisk.ContactUnknown,
+		}})
+	}
 	return ph
 }
 
