@@ -227,11 +227,69 @@ wait_for "the link after the start" 60 connected
 sign_in
 pass "both run again and the owner signs in"
 
+# The firewall helper (decision P154b), switched on and off by update
+# shellcheck source=install/test/sip-firewall.sh
+. "$here/sip-firewall.sh"
+HELPER=neopbx-sip-firewall
+# helper_table: the helper's table, through a container that holds only
+# the right to read and change the firewall
+helper_table() {
+	docker run --rm --network host --cap-drop ALL --cap-add NET_ADMIN --entrypoint nft \
+		"$(docker inspect -f '{{.Config.Image}}' $SERVER)" list table inet "$FW_TABLE"
+}
+# caps CONTAINER FIELD: a capability set of the container's first process
+caps() { docker exec "$1" sed -n "s/^$2:[[:space:]]*//p" /proc/1/status; }
+
+step "the firewall helper: update --sip-firewall adds it, the server holds no right to the firewall"
+keep_logs
+[ "$(fw_mode)" = acl ] || fail "the Security page says $(fw_mode) before the helper runs"
+bash "$manager" update --sip-firewall --images-from "$work/update1" 2>&1 | tee "$work/update-fw.out"
+[ -f "$DIR/compose.sip-firewall.yml" ] || fail "update --sip-firewall wrote no compose.sip-firewall.yml"
+[ "$(docker inspect -f '{{.State.Running}}' $HELPER)" = true ] || fail "the helper container does not run"
+[ "$(caps $HELPER CapEff)" = 0000000000001000 ] || fail "the helper holds $(caps $HELPER CapEff), not NET_ADMIN alone"
+[ "$(caps $HELPER CapBnd)" = 0000000000001000 ] || fail "the helper's bounding set is $(caps $HELPER CapBnd)"
+[ "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}} {{.HostConfig.NetworkMode}}' $HELPER)" = "true host" ] ||
+	fail "the helper's root or network: $(docker inspect -f '{{.HostConfig.ReadonlyRootfs}} {{.HostConfig.NetworkMode}}' $HELPER)"
+[ "$(docker inspect -f '{{range .Mounts}}{{.Destination}} {{end}}' $HELPER)" = "/run/neopbx-sip-firewall " ] ||
+	fail "the helper mounts $(docker inspect -f '{{range .Mounts}}{{.Destination}} {{end}}' $HELPER)"
+(( 16#$(caps $SERVER CapBnd) & 16#1000 )) && fail "the server's bounding set holds NET_ADMIN: $(caps $SERVER CapBnd)"
+wait_for "the link after the helper came" 60 connected
+pass "the helper holds NET_ADMIN alone, read-only and with its socket only; the server holds no NET_ADMIN"
+FW_SOCKET=$(docker volume inspect -f '{{.Mountpoint}}' neopbx_sip-firewall)/sock
+FW_SERVER_UID=5061
+FW_PASSWORD=$(owner_password)
+fw_check helper_table
+
+step "the firewall helper: update --no-sip-firewall removes it and its table"
+bash "$manager" update --no-sip-firewall --images-from "$work/update1" 2>&1 | tee "$work/update-nofw.out"
+docker inspect $HELPER >/dev/null 2>&1 && fail "the helper container is still there"
+[ ! -f "$DIR/compose.sip-firewall.yml" ] || fail "compose.sip-firewall.yml is still there"
+helper_table >/dev/null 2>&1 && fail "the table inet $FW_TABLE is still there"
+wait_for "the link after the helper went" 60 connected
+wait_for "the Security page in ACL mode" 60 fw_in_mode acl
+pass "helper, file and table gone; Asterisk's ACL rejects blocked addresses again"
+bash "$manager" update --sip-firewall --images-from "$work/update1" >"$work/update-fw2.out" 2>&1 || {
+	cat "$work/update-fw2.out"
+	fail "update --sip-firewall failed the second time"
+}
+wait_for "the helper's table again" 60 helper_table
+bash "$manager" update --images-from "$work/update1" >"$work/update-keep.out" 2>&1 || {
+	cat "$work/update-keep.out"
+	fail "an update after --sip-firewall failed"
+}
+[ "$(docker inspect -f '{{.State.Running}}' $HELPER)" = true ] || fail "an update without the switch dropped the helper"
+pass "an update without the switch keeps the helper"
+
 step "uninstall: the data stays"
 keep_logs
+server_image=$(docker inspect -f '{{.Config.Image}}' $SERVER)
 bash "$manager" uninstall --yes
 docker inspect $SERVER >/dev/null 2>&1 && fail "the server container is still there"
 docker inspect $ASTERISK >/dev/null 2>&1 && fail "the Asterisk container is still there"
+docker inspect $HELPER >/dev/null 2>&1 && fail "the firewall helper's container is still there"
+docker run --rm --network host --cap-drop ALL --cap-add NET_ADMIN --entrypoint nft "$server_image" \
+	list table inet "$FW_TABLE" >/dev/null 2>&1 && fail "the uninstall left the table inet $FW_TABLE"
+[ ! -f "$DIR/compose.sip-firewall.yml" ] || fail "compose.sip-firewall.yml is still there"
 if [ ! -f "$DIR/.env" ] || [ ! -f "$DIR/data/neopbx/neopbx.db" ]; then
 	fail "the data or the settings are gone"
 fi

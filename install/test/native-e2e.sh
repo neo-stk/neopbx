@@ -337,11 +337,59 @@ wait_for "the link after Asterisk's update" 60 connected
 failsafe_loaded || fail "the failsafe dialplan is not loaded after Asterisk's update"
 pass "Asterisk runs the new tree, the old one is kept, the server reconnected"
 
+# The firewall helper (decision P154b), switched on and off by update
+# shellcheck source=install/test/sip-firewall.sh
+. "$here/sip-firewall.sh"
+FIREWALL=neopbx-sip-firewall.service
+helper_table() { nft list table inet "$FW_TABLE"; }
+
+step "the firewall helper: update --sip-firewall adds it, the server holds no right to the firewall"
+[ "$(fw_mode)" = acl ] || fail "the Security page says $(fw_mode) before the helper runs"
+bash "$manager" update --sip-firewall --from "$work/c" 2>&1 | tee "$work/update-fw.out"
+systemctl is-active --quiet "$FIREWALL" || fail "the helper unit is not active"
+[ "$(status_of "$(pid "$FIREWALL")" CapEff)" = 0000000000001000 ] ||
+	fail "the helper holds $(status_of "$(pid "$FIREWALL")" CapEff), not CAP_NET_ADMIN alone"
+[ "$(status_of "$(pid "$FIREWALL")" CapBnd)" = 0000000000001000 ] ||
+	fail "the helper's bounding set is $(status_of "$(pid "$FIREWALL")" CapBnd)"
+[ "$(status_of "$(pid "$FIREWALL")" Uid | cut -f1)" != 0 ] || fail "the helper runs as root"
+wait_for "the link after the helper came" 60 connected
+(( 16#$(status_of "$(pid "$SERVER")" CapBnd) & 16#1000 )) && fail "the server's bounding set holds CAP_NET_ADMIN"
+[ "$(stat -c '%G %a' /run/neopbx-sip-firewall)" = "neopbx 750" ] ||
+	fail "the socket's folder is $(mode /run/neopbx-sip-firewall)"
+pass "the helper holds CAP_NET_ADMIN alone as a user of its own; the server holds none"
+sign_in
+FW_SERVER_UID=$(id -u neopbx)
+FW_PASSWORD=$(owner_password)
+fw_check helper_table
+
+step "the firewall helper: update --no-sip-firewall removes it and its table"
+bash "$manager" update --no-sip-firewall --from "$work/c" 2>&1 | tee "$work/update-nofw.out"
+systemctl cat "$FIREWALL" >/dev/null 2>&1 && fail "the helper unit is still there"
+helper_table >/dev/null 2>&1 && fail "the table inet $FW_TABLE is still there"
+wait_for "the link after the helper went" 60 connected
+sign_in
+wait_for "the Security page in ACL mode" 60 fw_in_mode acl
+pass "helper unit and table gone; Asterisk's ACL rejects blocked addresses again"
+bash "$manager" update --sip-firewall --from "$work/c" >"$work/update-fw2.out" 2>&1 || {
+	cat "$work/update-fw2.out"
+	fail "update --sip-firewall failed the second time"
+}
+wait_for "the helper's table again" 60 helper_table
+bash "$manager" update --from "$work/c" >"$work/update-keep.out" 2>&1 || {
+	cat "$work/update-keep.out"
+	fail "an update after --sip-firewall failed"
+}
+systemctl is-active --quiet "$FIREWALL" || fail "an update without the switch dropped the helper"
+wait_for "the link after the update" 60 connected
+pass "an update without the switch keeps the helper"
+
 step "uninstall: the data stays"
-journalctl -u "$SERVER" -u "$ASTERISK" --no-pager --since "$since" >"$work/journal-1.log" 2>&1 || true
+journalctl -u "$SERVER" -u "$ASTERISK" -u "$FIREWALL" --no-pager --since "$since" >"$work/journal-1.log" 2>&1 || true
 bash "$manager" uninstall --yes
 systemctl cat "$SERVER" >/dev/null 2>&1 && fail "the server unit is still there"
 systemctl cat "$ASTERISK" >/dev/null 2>&1 && fail "the Asterisk unit is still there"
+systemctl cat "$FIREWALL" >/dev/null 2>&1 && fail "the firewall helper's unit is still there"
+helper_table >/dev/null 2>&1 && fail "the uninstall left the table inet $FW_TABLE"
 pgrep -f /opt/neopbx/ >/dev/null && fail "a NeoPBX process still runs"
 for f in /var/lib/neopbx/neopbx.db /etc/neopbx/neopbx.env /etc/asterisk/asterisk.conf; do
 	[ -f "$f" ] || fail "$f is gone"
