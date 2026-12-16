@@ -284,8 +284,15 @@ What it does:
   `#` as the send key, any number of codes that hide or show the number before it, France's 3651
   only on a French server; without the list every country's numbers count (P90). Any other number
   is still refused without a microphone.
-- No call leaves without the registration. While the connection is down (reconnecting or failed),
-  an emergency number on the dial pad says at once that this phone can't call the emergency
+- An emergency number in a form that is no SIP target and that the number field refuses (a pause
+  or tones after it, an extension written down, a plus after more than one code: `112p4`,
+  `112 ext 5`, `112,1`, `#31#*31#+49112`) goes out as the bare emergency number, as the server would
+  place it (`Softphone.dialTargetOf`, P158a (5)). Any other such text is still no number. The
+  softphone's reading is tested against every string of `numbering/testdata/emergency_readings.json`
+  (`emergency-readings.test.ts`).
+- No call leaves without the registration. While the connection is down (after the page was
+  registered once, until it is registered again, or failed), an emergency number on the dial pad,
+  in any form `call()` takes (`112p4` too), says at once that this phone can't call the emergency
   services and to use another phone, the web caller connects again right away, and the dial pad
   says when calls go out again; `call()` refuses it with `emergency_unavailable` (#1904). The
   desktop app runs the web caller and does the same.

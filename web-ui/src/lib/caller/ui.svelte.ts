@@ -157,7 +157,10 @@ class CallerUi {
 	/** Places a call to a number or a name's number; says why when it cannot */
 	async dial(input: string): Promise<boolean> {
 		this.failure = '';
-		const n = cleanNumber(input);
+		// A number, or an emergency number the server reads in a form the
+		// field would refuse (112p4, "112 ext 5"): the softphone sends the
+		// bare number (P158a (5))
+		const n = cleanNumber(input) ?? (caller.phone?.phone.dialTargetOf(input.trim()) || null);
 		if (!n) {
 			this.say(t('webcaller.number_needed'));
 			return false;
