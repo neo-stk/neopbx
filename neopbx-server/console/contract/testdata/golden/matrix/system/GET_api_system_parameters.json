@@ -677,9 +677,31 @@
         "value": "<volatile>"
        },
        {
-        "about": "Drop SIP packets of blocked addresses in the firewall (nftables): auto (where the server may change the firewall: CAP_NET_ADMIN and nft) or off.",
+        "about": "Drop SIP packets of blocked addresses in the firewall (nftables): auto (where the firewall helper runs: the installer's --sip-firewall) or off.",
         "default": "auto",
         "name": "NEOPBX_SIP_FIREWALL",
+        "restart": true,
+        "saved_key": "",
+        "secret": false,
+        "set": false,
+        "source": "<volatile>",
+        "value": "<volatile>"
+       },
+       {
+        "about": "The firewall helper's socket.",
+        "default": "/run/neopbx-sip-firewall/sock",
+        "name": "NEOPBX_SIP_FIREWALL_SOCKET",
+        "restart": true,
+        "saved_key": "",
+        "secret": false,
+        "set": false,
+        "source": "<volatile>",
+        "value": "<volatile>"
+       },
+       {
+        "about": "The name of this server on its host, 1 to 32 lower-case letters and digits: the firewall table is neopbx_sip_<name>.",
+        "default": "neopbx",
+        "name": "NEOPBX_INSTANCE",
         "restart": true,
         "saved_key": "",
         "secret": false,
