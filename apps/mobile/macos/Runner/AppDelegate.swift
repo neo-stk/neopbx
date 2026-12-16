@@ -1,6 +1,7 @@
 import AVFoundation
 import Carbon
 import Cocoa
+import CoreAudio
 import IOKit.pwr_mgt
 import FlutterMacOS
 import MediaPlayer
@@ -77,6 +78,7 @@ enum DesktopPlugins {
     TrayPlugin.register(with: registry.registrar(forPlugin: "NeoPbxTray"))
     ShortcutsPlugin.register(with: registry.registrar(forPlugin: "NeoPbxShortcuts"))
     HeadsetPlugin.register(with: registry.registrar(forPlugin: "NeoPbxHeadset"))
+    DesktopSoundPlugin.register(with: registry.registrar(forPlugin: "NeoPbxDesktopSound"))
   }
 }
 
@@ -882,5 +884,187 @@ final class AppPermissionsPlugin: NSObject, FlutterPlugin {
     default:
       result(FlutterMethodNotImplemented)
     }
+  }
+}
+
+/// `org.neopbx.app/desktop_sound` (lib/features/desktop/desktop_tone_player.dart,
+/// ChannelSoundPlayer): the ring tones and the test tone through an AVPlayer
+/// on the output picked in Settings (#1502), the outputs by name and UID.
+/// AVPlayer is what just_audio plays through: it asks macOS for nothing. An
+/// AVAudioEngine or AVAudioPlayer opens the device's input side as well on a
+/// device that has one (a headset), and macOS asks for the microphone. A chosen
+/// output that is not there, or goes during a ring, rings on the system's
+/// default output, and the app is told ("fellBack"): a call never rings
+/// silently.
+final class DesktopSoundPlugin: NSObject, FlutterPlugin {
+  private var channel: FlutterMethodChannel?
+  private var player: AVPlayer?
+  private var ended: NSObjectProtocol?
+  private var playing: (path: String, loop: Bool, uid: String?)?
+  private var watch: Timer?
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let plugin = DesktopSoundPlugin()
+    let channel = FlutterMethodChannel(name: "org.neopbx.app/desktop_sound", binaryMessenger: registrar.messenger)
+    plugin.channel = channel
+    registrar.addMethodCallDelegate(plugin, channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "play":
+      guard let args = call.arguments as? [String: Any], let path = args["path"] as? String else {
+        result(FlutterError(code: "bad_arguments", message: nil, details: nil))
+        return
+      }
+      do {
+        let microphone = (args["microphone"] as? Bool) == true
+        let fallback = try play(path: path, loop: (args["loop"] as? Bool) == true, uid: args["device"] as? String,
+                                microphone: microphone)
+        result(["fallback": fallback])
+      } catch {
+        result(FlutterError(code: "play_failed", message: "\(error)", details: (error as NSError).code))
+      }
+    case "stop":
+      stop()
+      result(nil)
+    case "devices":
+      result(Self.devices().map { ["id": $0.uid, "name": $0.name, "input": Self.hasInput($0.id)] })
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  /// Plays [path] on the output with [uid] (nil: the default); true when it
+  /// plays on the default because that output is not there. Without the
+  /// microphone permission an output that also has an input side (a
+  /// headset) is not used: macOS checks the microphone when an app first
+  /// plays there, and a ring never makes it ask (P160).
+  private func play(path: String, loop: Bool, uid: String?, microphone: Bool = true) throws -> Bool {
+    stop()
+    let found = uid.flatMap { Self.device(uid: $0) }.flatMap { Self.alive($0) ? $0 : nil }
+    // Held for the microphone permission: the default rings, and the output counts as there (not "fallback")
+    let held = found.map { !microphone && Self.hasInput($0) } ?? false
+    let there = found != nil && !held
+    let fallback = uid != nil && found == nil
+    let url = URL(fileURLWithPath: path)
+    // A file that is not there says so now; one that cannot play fails the item, which the watch below sees
+    guard FileManager.default.isReadableFile(atPath: path) else {
+      throw NSError(domain: "org.neopbx.app.desktop_sound", code: -3)
+    }
+    // One player and one item, played again from the start at its end, as just_audio loops: no looper
+    let item = AVPlayerItem(url: url)
+    let player = AVPlayer(playerItem: item)
+    // On the chosen output by its UID, only when one is chosen: just_audio never sets it
+    if there { player.audioOutputDeviceUniqueID = uid }
+    if loop {
+      // Not paused at the end, so the watch never takes the moment between two rounds for a stop
+      player.actionAtItemEnd = .none
+      ended = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak player] _ in
+        player?.seek(to: .zero)
+        player?.play()
+      }
+    }
+    player.play()
+    self.player = player
+    playing = (path, loop, there ? uid : nil)
+    // The chosen output unplugged, or a ring that stopped though it loops: looked at every second while it
+    // rings, as the Windows runner does; it goes on, on the default, and the app hears so
+    watch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+      guard let self = self, let now = self.playing, let player = self.player else { return }
+      let gone = now.uid.map { uid in Self.device(uid: uid).map { !Self.alive($0) } ?? true } ?? false
+      let failed = player.error != nil || player.currentItem?.error != nil || player.currentItem?.status == .failed
+      if !gone && !failed && (Self.plays(player) || !now.loop) { return }
+      if (try? self.play(path: now.path, loop: now.loop, uid: nil)) != nil {
+        if now.uid != nil { self.channel?.invokeMethod("fellBack", arguments: nil) }
+      } else {
+        self.stop()
+        self.channel?.invokeMethod("failed", arguments: -1)
+      }
+    }
+    return fallback
+  }
+
+  /// Whether a ring still plays: not stopped and not failed (waiting for its
+  /// sound counts as playing).
+  private static func plays(_ player: AVPlayer) -> Bool {
+    player.timeControlStatus != .paused
+  }
+
+  /// Whether [device] also takes sound in (a headset's microphone).
+  private static func hasInput(_ device: AudioDeviceID) -> Bool {
+    var streams = address(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeInput)
+    var size: UInt32 = 0
+    return AudioObjectGetPropertyDataSize(device, &streams, 0, nil, &size) == noErr && size > 0
+  }
+
+  /// Whether [device] still works (CoreAudio keeps a gone device's object a moment).
+  private static func alive(_ device: AudioDeviceID) -> Bool {
+    var property = Self.address(kAudioDevicePropertyDeviceIsAlive)
+    var alive: UInt32 = 0
+    var size = UInt32(MemoryLayout<UInt32>.size)
+    return AudioObjectGetPropertyData(device, &property, 0, nil, &size, &alive) == noErr && alive != 0
+  }
+
+  private func stop() {
+    watch?.invalidate()
+    watch = nil
+    playing = nil
+    if let ended = ended { NotificationCenter.default.removeObserver(ended) }
+    ended = nil
+    player?.pause()
+    player?.replaceCurrentItem(with: nil)
+    player = nil
+  }
+
+  private static func address(_ selector: AudioObjectPropertySelector,
+                              _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> AudioObjectPropertyAddress {
+    AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+  }
+
+  /// The output device with [uid], if it is there.
+  /// The output device with [uid], looked up by its UID alone: going
+  /// through every device's properties at a ring made macOS check the
+  /// microphone on devices with an input side.
+  private static func device(uid: String) -> AudioDeviceID? {
+    var property = address(kAudioHardwarePropertyTranslateUIDToDevice)
+    var cfUID = uid as CFString
+    var id = AudioDeviceID(0)
+    var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+    let status = withUnsafeMutablePointer(to: &cfUID) { qualifier in
+      AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &property,
+                                 UInt32(MemoryLayout<CFString>.size), qualifier, &size, &id)
+    }
+    guard status == noErr, id != kAudioObjectUnknown else { return nil }
+    var streams = address(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput)
+    var streamsSize: UInt32 = 0
+    guard AudioObjectGetPropertyDataSize(id, &streams, 0, nil, &streamsSize) == noErr, streamsSize > 0 else { return nil }
+    return id
+  }
+
+  /// The outputs a sound can play on: devices with output channels, by UID and name.
+  private static func devices() -> [(id: AudioDeviceID, uid: String, name: String)] {
+    var list = address(kAudioHardwarePropertyDevices)
+    var size: UInt32 = 0
+    guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &list, 0, nil, &size) == noErr else { return [] }
+    var ids = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.size)
+    guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &list, 0, nil, &size, &ids) == noErr else { return [] }
+    return ids.compactMap { id in
+      var streams = address(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput)
+      var streamsSize: UInt32 = 0
+      guard AudioObjectGetPropertyDataSize(id, &streams, 0, nil, &streamsSize) == noErr, streamsSize > 0 else { return nil }
+      guard let uid = string(id, kAudioDevicePropertyDeviceUID), let name = string(id, kAudioObjectPropertyName) else { return nil }
+      return (id, uid, name)
+    }
+  }
+
+  private static func string(_ id: AudioDeviceID, _ selector: AudioObjectPropertySelector) -> String? {
+    var addr = address(selector)
+    var value: Unmanaged<CFString>?
+    var size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
+    guard AudioObjectGetPropertyData(id, &addr, 0, nil, &size, &value) == noErr, let text = value?.takeRetainedValue() else {
+      return nil
+    }
+    return text as String
   }
 }

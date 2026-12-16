@@ -1855,6 +1855,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopRingDeviceGone => 'Neconectat: sună pe ieșirea computerului';
 
   @override
+  String get desktopRingNeedsMicrophone => 'Pentru a suna în căști, NeoPBX are nevoie de permisiunea pentru microfon.';
+
+  @override
   String get desktopRingToneSystem => 'Implicit';
 
   @override
@@ -3490,9 +3493,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'Elimini $name?';
   }
-
-  @override
-  String get settingsRingMacOutput => 'Un Mac sună pe propria ieșire audio.';
 
   @override
   String get settingsRingTone => 'Ton de apel';

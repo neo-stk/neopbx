@@ -1847,6 +1847,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopRingDeviceGone => 'Chưa kết nối: đổ chuông ở đầu ra của máy tính';
 
   @override
+  String get desktopRingNeedsMicrophone => 'Để đổ chuông trên tai nghe, NeoPBX cần quyền dùng micrô.';
+
+  @override
   String get desktopRingToneSystem => 'Mặc định';
 
   @override
@@ -3478,9 +3481,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'Gỡ $name?';
   }
-
-  @override
-  String get settingsRingMacOutput => 'Máy Mac đổ chuông ở đầu ra âm thanh của chính nó.';
 
   @override
   String get settingsRingTone => 'Nhạc chuông';

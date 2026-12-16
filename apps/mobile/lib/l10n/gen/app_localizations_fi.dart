@@ -1850,6 +1850,10 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopRingDeviceGone => 'Ei yhdistetty: soi tietokoneen omasta lähdöstä';
 
   @override
+  String get desktopRingNeedsMicrophone =>
+      'Jotta soittoääni kuuluu kuulokkeissa, NeoPBX tarvitsee mikrofonin käyttöoikeuden.';
+
+  @override
   String get desktopRingToneSystem => 'Oletus';
 
   @override
@@ -3483,9 +3487,6 @@ class AppLocalizationsFi extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'Poistetaanko $name?';
   }
-
-  @override
-  String get settingsRingMacOutput => 'Mac soi omasta äänilähdöstään.';
 
   @override
   String get settingsRingTone => 'Soittoääni';

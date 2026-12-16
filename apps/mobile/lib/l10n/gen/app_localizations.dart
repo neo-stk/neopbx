@@ -3403,6 +3403,12 @@ abstract class AppLocalizations {
   /// **'Not connected: rings on the computer\'s output'**
   String get desktopRingDeviceGone;
 
+  /// Product key mobile.desktop.ring_needs_microphone
+  ///
+  /// In en, this message translates to:
+  /// **'Ringing on a headset needs the microphone permission.'**
+  String get desktopRingNeedsMicrophone;
+
   /// Product key mobile.desktop.ring_tone_system
   ///
   /// In en, this message translates to:
@@ -6390,12 +6396,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove {name}?'**
   String settingsRemoveTitle(String name);
-
-  /// Product key mobile.settings.ring_mac_output
-  ///
-  /// In en, this message translates to:
-  /// **'A Mac rings on its own sound output.'**
-  String get settingsRingMacOutput;
 
   /// Product key webcaller.settings.ring_tone
   ///

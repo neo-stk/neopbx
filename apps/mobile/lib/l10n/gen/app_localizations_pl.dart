@@ -1856,6 +1856,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get desktopRingDeviceGone => 'Nie podłączono: dzwoni na wyjściu komputera';
 
   @override
+  String get desktopRingNeedsMicrophone =>
+      'Aby dzwonić na zestawie słuchawkowym, NeoPBX potrzebuje uprawnienia do mikrofonu.';
+
+  @override
   String get desktopRingToneSystem => 'Domyślny';
 
   @override
@@ -3486,9 +3490,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'Usunąć $name?';
   }
-
-  @override
-  String get settingsRingMacOutput => 'Mac dzwoni na własnym wyjściu dźwięku.';
 
   @override
   String get settingsRingTone => 'Dzwonek';

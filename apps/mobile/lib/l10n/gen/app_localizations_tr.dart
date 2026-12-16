@@ -1848,6 +1848,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopRingDeviceGone => 'Bağlı değil: bilgisayarın çıkışında çalar';
 
   @override
+  String get desktopRingNeedsMicrophone => 'Kulaklıkta çalması için NeoPBX\'in mikrofon iznine ihtiyacı var.';
+
+  @override
   String get desktopRingToneSystem => 'Varsayılan';
 
   @override
@@ -3478,9 +3481,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return '$name kaldırılsın mı?';
   }
-
-  @override
-  String get settingsRingMacOutput => 'Mac kendi ses çıkışında çalar.';
 
   @override
   String get settingsRingTone => 'Zil sesi';

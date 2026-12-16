@@ -1861,6 +1861,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get desktopRingDeviceGone => 'Nicht verbunden: klingelt am Ausgang des Computers';
 
   @override
+  String get desktopRingNeedsMicrophone =>
+      'Damit es auf einem Headset klingelt, braucht NeoPBX die Berechtigung für das Mikrofon.';
+
+  @override
   String get desktopRingToneSystem => 'Standard';
 
   @override
@@ -3500,9 +3504,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return '$name entfernen?';
   }
-
-  @override
-  String get settingsRingMacOutput => 'Ein Mac klingelt an seinem eigenen Tonausgang.';
 
   @override
   String get settingsRingTone => 'Klingelton';

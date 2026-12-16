@@ -1839,6 +1839,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopRingDeviceGone => 'غير متصل: يرن على مخرج الكمبيوتر';
 
   @override
+  String get desktopRingNeedsMicrophone => 'ليرن على سماعة الرأس، يحتاج NeoPBX إلى إذن الميكروفون.';
+
+  @override
   String get desktopRingToneSystem => 'افتراضي';
 
   @override
@@ -3458,9 +3461,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'إزالة $name؟';
   }
-
-  @override
-  String get settingsRingMacOutput => 'يرن جهاز Mac على مخرج الصوت الخاص به.';
 
   @override
   String get settingsRingTone => 'نغمة الرنين';

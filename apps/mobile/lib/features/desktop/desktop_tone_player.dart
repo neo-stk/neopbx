@@ -6,27 +6,45 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/logging/app_log.dart';
+import '../../core/platform/app_permissions.dart';
 import '../calls/call_tones.dart';
 import '../settings/call_audio_service.dart';
 
 /// An output the system can play a sound on: [id] is what its player
-/// takes, [name] what a person reads.
+/// takes, [name] what a person reads; [input] when it also takes sound in
+/// (a headset), which macOS says.
 @immutable
 class SoundDevice {
-  const SoundDevice(this.id, this.name);
+  const SoundDevice(this.id, this.name, {this.input = false});
 
   final String id;
   final String name;
+  final bool input;
 
   @override
-  bool operator ==(Object other) => other is SoundDevice && other.id == id && other.name == name;
+  bool operator ==(Object other) =>
+      other is SoundDevice && other.id == id && other.name == name && other.input == input;
 
   @override
-  int get hashCode => Object.hash(id, name);
+  int get hashCode => Object.hash(id, name, input);
 
   @override
   String toString() => '$id ($name)';
 }
+
+/// Whether Settings says that ringing on the chosen output needs the
+/// microphone permission (P160): on macOS, for an output that also takes
+/// sound in, while the app does not have the permission (not asked, or
+/// denied). Until then a ring there plays on the computer's own output.
+bool ringNeedsMicrophone({
+  required TargetPlatform platform,
+  required String? chosen,
+  required List<SoundDevice> devices,
+  required PermissionState? microphone,
+}) =>
+    platform == TargetPlatform.macOS &&
+    microphone != PermissionState.granted &&
+    devices.any((d) => d.id == chosen && d.input);
 
 /// Plays a WAV file through the system's own player: no audio engine of
 /// the app's (the call's audio is the call engine's).
@@ -48,8 +66,13 @@ abstract interface class SoundPlayer {
 }
 
 /// Windows: `PlaySound` in the runner (`windows/runner/desktop_sound.cpp`).
-class WindowsSoundPlayer implements SoundPlayer {
-  WindowsSoundPlayer([MethodChannel? channel]) : _channel = channel ?? defaultChannel {
+/// macOS: an AVAudioEngine on the chosen output (`DesktopSoundPlugin` in
+/// `macos/Runner/AppDelegate.swift`, #1502). Both on one channel.
+class ChannelSoundPlayer implements SoundPlayer {
+  /// [quietWithoutRunner]: a host without the runner's player plays nothing
+  /// and says nothing (Windows); otherwise [play] throws, for a backup to
+  /// take over (macOS, [BackedSoundPlayer]).
+  ChannelSoundPlayer([MethodChannel? channel, this.quietWithoutRunner = true]) : _channel = channel ?? defaultChannel {
     // The runner says when a ring on the chosen output went over to the
     // system's own (unplugged during the ring), or could not go on at all.
     _channel.setMethodCallHandler((call) async {
@@ -58,9 +81,20 @@ class WindowsSoundPlayer implements SoundPlayer {
           _fellBack.value = true;
         case 'failed':
           _ringFailed(call.arguments);
+          await onFailed?.call(call.arguments is int ? call.arguments as int : -1);
       }
     });
   }
+
+  final bool quietWithoutRunner;
+
+  /// Told when a ring stopped and the runner could not play it on again.
+  Future<void> Function(int code)? onFailed;
+
+  /// Whether the app has the microphone permission (macOS): without it a
+  /// ring on an output that also takes sound in plays on the default, so
+  /// macOS never asks at a ring (P160). Unset: allowed.
+  Future<bool> Function()? microphoneAllowed;
 
   /// A ring that does not sound goes into the log with the system's code.
   static void _ringFailed(Object? code) => appLog?.log('ring_failed', {'error': code is int ? code : -1});
@@ -75,10 +109,17 @@ class WindowsSoundPlayer implements SoundPlayer {
   @override
   Future<void> play(String path, {required bool loop, String? device}) async {
     try {
-      final answer = await _channel.invokeMethod<Object?>('play', {'path': path, 'loop': loop, 'device': ?device});
+      final microphone = device == null ? true : await (microphoneAllowed?.call() ?? Future.value(true));
+      final answer = await _channel.invokeMethod<Object?>('play', {
+        'path': path,
+        'loop': loop,
+        'device': ?device,
+        'microphone': microphone,
+      });
       _fellBack.value = answer is Map && answer['fallback'] == true;
     } on MissingPluginException {
-      // A host without the runner: silent.
+      // A host without the runner: silent, or the backup's turn.
+      if (!quietWithoutRunner) rethrow;
     } on PlatformException catch (e) {
       // The system's own output refused it too: logged, then said.
       _ringFailed(e.details);
@@ -96,7 +137,7 @@ class WindowsSoundPlayer implements SoundPlayer {
       return [
         for (final d in list)
           if (d is Map && d['id'] is String && d['name'] is String)
-            SoundDevice(d['id']! as String, d['name']! as String),
+            SoundDevice(d['id']! as String, d['name']! as String, input: d['input'] == true),
       ];
     } on MissingPluginException {
       return const [];

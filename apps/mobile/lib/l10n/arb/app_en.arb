@@ -2686,6 +2686,10 @@
   "@desktopRingDeviceGone": {
     "description": "Product key mobile.desktop.ring_device_gone"
   },
+  "desktopRingNeedsMicrophone": "Ringing on a headset needs the microphone permission.",
+  "@desktopRingNeedsMicrophone": {
+    "description": "Product key mobile.desktop.ring_needs_microphone"
+  },
   "desktopRingToneSystem": "Default",
   "@desktopRingToneSystem": {
     "description": "Product key mobile.desktop.ring_tone_system"
@@ -5000,10 +5004,6 @@
         "type": "String"
       }
     }
-  },
-  "settingsRingMacOutput": "A Mac rings on its own sound output.",
-  "@settingsRingMacOutput": {
-    "description": "Product key mobile.settings.ring_mac_output"
   },
   "settingsRingTone": "Ring tone",
   "@settingsRingTone": {

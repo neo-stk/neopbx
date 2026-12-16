@@ -1848,6 +1848,9 @@ class AppLocalizationsNb extends AppLocalizations {
   String get desktopRingDeviceGone => 'Ikke tilkoblet: ringer på datamaskinens utgang';
 
   @override
+  String get desktopRingNeedsMicrophone => 'For å ringe i et hodesett trenger NeoPBX tillatelse til mikrofonen.';
+
+  @override
   String get desktopRingToneSystem => 'Standard';
 
   @override
@@ -3476,9 +3479,6 @@ class AppLocalizationsNb extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'Fjerne $name?';
   }
-
-  @override
-  String get settingsRingMacOutput => 'En Mac ringer på sin egen lydutgang.';
 
   @override
   String get settingsRingTone => 'Ringetone';

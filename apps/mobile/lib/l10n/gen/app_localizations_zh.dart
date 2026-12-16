@@ -1828,6 +1828,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopRingDeviceGone => '未连接：在电脑的输出响铃';
 
   @override
+  String get desktopRingNeedsMicrophone => '要在耳机上响铃，NeoPBX 需要麦克风权限。';
+
+  @override
   String get desktopRingToneSystem => '默认';
 
   @override
@@ -3430,9 +3433,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return '移除 $name？';
   }
-
-  @override
-  String get settingsRingMacOutput => 'Mac 会在自身的声音输出响铃。';
 
   @override
   String get settingsRingTone => '铃声';
@@ -6233,6 +6233,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get desktopRingDeviceGone => '未連接：在電腦的輸出響鈴';
 
   @override
+  String get desktopRingNeedsMicrophone => '要在耳機上響鈴，NeoPBX 需要麥克風權限。';
+
+  @override
   String get desktopRingToneSystem => '預設';
 
   @override
@@ -7835,9 +7838,6 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String settingsRemoveTitle(String name) {
     return '移除 $name？';
   }
-
-  @override
-  String get settingsRingMacOutput => 'Mac 會在本機的聲音輸出響鈴。';
 
   @override
   String get settingsRingTone => '鈴聲';
