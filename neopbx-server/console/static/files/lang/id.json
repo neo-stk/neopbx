@@ -6433,6 +6433,8 @@
       "emergency_through_pbx": "Perangkat ini tidak memiliki aplikasi telepon, jadi panggilan darurat melalui NeoPBX.",
       "emergency_title": "Panggilan darurat",
       "find_colleague": "Cari rekan",
+      "hand_over": "Serahkan",
+      "hand_over_to": "Serahkan {name} ke {target}",
       "hang_up": "Tutup telepon",
       "here_now": "Panggilan ini sekarang di sini",
       "hold_answer": "Tahan dan jawab",

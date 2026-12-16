@@ -194,6 +194,14 @@ class AppLocalizationsHi extends AppLocalizations {
   String get callFindColleague => 'सहकर्मी खोजें';
 
   @override
+  String get callHandOver => 'सौंपें';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return '$name को $target को सौंपें';
+  }
+
+  @override
   String get callHangUp => 'कॉल काटें';
 
   @override

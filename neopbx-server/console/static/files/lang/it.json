@@ -6433,6 +6433,8 @@
       "emergency_through_pbx": "Questo dispositivo non ha un tastierino telefonico, quindi la chiamata di emergenza passa da NeoPBX.",
       "emergency_title": "Chiamata di emergenza",
       "find_colleague": "Cerca un collega",
+      "hand_over": "Passa",
+      "hand_over_to": "Passa {name} a {target}",
       "hang_up": "Riaggancia",
       "here_now": "Questa chiamata ora è qui",
       "hold_answer": "Metti in attesa e rispondi",

@@ -6433,6 +6433,8 @@
       "emergency_through_pbx": "这台设备没有拨号程序，因此紧急电话会通过 NeoPBX 拨出。",
       "emergency_title": "紧急呼叫",
       "find_colleague": "查找同事",
+      "hand_over": "交接",
+      "hand_over_to": "将 {name} 交给 {target}",
       "hang_up": "挂断",
       "here_now": "此通话现在在这里",
       "hold_answer": "保持并接听",

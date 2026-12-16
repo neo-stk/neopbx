@@ -6433,6 +6433,8 @@
       "emergency_through_pbx": "This device has no phone dialer, so the emergency call goes through NeoPBX.",
       "emergency_title": "Emergency call",
       "find_colleague": "Find a colleague",
+      "hand_over": "Hand over",
+      "hand_over_to": "Hand {name} over to {target}",
       "hang_up": "Hang up",
       "here_now": "This call is here now",
       "hold_answer": "Hold and answer",

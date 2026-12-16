@@ -6433,6 +6433,8 @@
       "emergency_through_pbx": "Denne enhed har ingen opkaldsapp, så nødopkaldet går gennem NeoPBX.",
       "emergency_title": "Nødopkald",
       "find_colleague": "Find en kollega",
+      "hand_over": "Overdrag",
+      "hand_over_to": "Overdrag {name} til {target}",
       "hang_up": "Læg på",
       "here_now": "Dette opkald er her nu",
       "hold_answer": "Parkér og besvar",

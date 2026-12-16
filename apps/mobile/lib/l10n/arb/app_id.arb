@@ -56,6 +56,8 @@
   "callFaxPage": "Halaman {page}",
   "callFaxTaken": "Faks masuk ke kotak faksmu.",
   "callFindColleague": "Cari rekan",
+  "callHandOver": "Serahkan",
+  "callHandOverTo": "Serahkan {name} ke {target}",
   "callHangUp": "Tutup telepon",
   "callHereNow": "Panggilan ini sekarang di sini",
   "callHoldAnswer": "Tahan dan jawab",

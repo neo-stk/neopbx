@@ -56,6 +56,8 @@
   "callFaxPage": "Pagina {page}",
   "callFaxTaken": "Faxul ajunge în cutia ta de fax.",
   "callFindColleague": "Caută un coleg",
+  "callHandOver": "Predă",
+  "callHandOverTo": "Predă pe {name} către {target}",
   "callHangUp": "Închide",
   "callHereNow": "Acest apel este acum aici",
   "callHoldAnswer": "Pune în așteptare și răspunde",

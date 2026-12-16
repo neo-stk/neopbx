@@ -196,6 +196,14 @@ class AppLocalizationsFi extends AppLocalizations {
   String get callFindColleague => 'Etsi kollega';
 
   @override
+  String get callHandOver => 'Yhdistä';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return 'Yhdistä $name ja $target';
+  }
+
+  @override
   String get callHangUp => 'Lopeta puhelu';
 
   @override

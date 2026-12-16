@@ -56,6 +56,8 @@
   "callFaxPage": "Сторінка {page}",
   "callFaxTaken": "Факс піде у твою факсову скриньку.",
   "callFindColleague": "Знайти колегу",
+  "callHandOver": "Передати",
+  "callHandOverTo": "Передати {name} до {target}",
   "callHangUp": "Завершити",
   "callHereNow": "Цей дзвінок тепер тут",
   "callHoldAnswer": "Утримати й відповісти",

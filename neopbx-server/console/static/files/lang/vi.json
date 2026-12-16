@@ -6433,6 +6433,8 @@
       "emergency_through_pbx": "Thiết bị này không có ứng dụng gọi điện, nên cuộc gọi khẩn cấp đi qua NeoPBX.",
       "emergency_title": "Cuộc gọi khẩn cấp",
       "find_colleague": "Tìm đồng nghiệp",
+      "hand_over": "Bàn giao",
+      "hand_over_to": "Bàn giao {name} cho {target}",
       "hang_up": "Gác máy",
       "here_now": "Cuộc gọi này hiện ở đây",
       "hold_answer": "Giữ và trả lời",

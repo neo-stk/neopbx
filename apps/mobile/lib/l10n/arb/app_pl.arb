@@ -56,6 +56,8 @@
   "callFaxPage": "Strona {page}",
   "callFaxTaken": "Faks trafi do twojej skrzynki faksowej.",
   "callFindColleague": "Znajdź współpracownika",
+  "callHandOver": "Połącz",
+  "callHandOverTo": "Połącz {name} z {target}",
   "callHangUp": "Rozłącz",
   "callHereNow": "To połączenie jest teraz tutaj",
   "callHoldAnswer": "Wstrzymaj i odbierz",

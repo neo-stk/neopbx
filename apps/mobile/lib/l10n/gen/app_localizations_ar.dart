@@ -193,6 +193,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get callFindColleague => 'البحث عن زميل';
 
   @override
+  String get callHandOver => 'تسليم';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return 'تسليم $name إلى $target';
+  }
+
+  @override
   String get callHangUp => 'إنهاء المكالمة';
 
   @override

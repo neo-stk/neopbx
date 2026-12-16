@@ -6433,6 +6433,8 @@
       "emergency_through_pbx": "Toto zařízení nemá vlastní vytáčení, proto tísňové volání jde přes NeoPBX.",
       "emergency_title": "Tísňové volání",
       "find_colleague": "Najít kolegu",
+      "hand_over": "Předat",
+      "hand_over_to": "Předat {name} k {target}",
       "hang_up": "Zavěsit",
       "here_now": "Tento hovor je teď tady",
       "hold_answer": "Podržet a přijmout",

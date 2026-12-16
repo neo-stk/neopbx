@@ -6433,6 +6433,8 @@
       "emergency_through_pbx": "Bu cihazda telefon uygulaması yok, bu yüzden acil arama NeoPBX üzerinden yapılıyor.",
       "emergency_title": "Acil arama",
       "find_colleague": "İş arkadaşı bul",
+      "hand_over": "Devret",
+      "hand_over_to": "{name} kişisini {target} kişisine devret",
       "hang_up": "Kapat",
       "here_now": "Bu arama artık burada",
       "hold_answer": "Beklet ve yanıtla",

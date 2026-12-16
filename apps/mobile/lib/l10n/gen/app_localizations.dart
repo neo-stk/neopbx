@@ -475,6 +475,18 @@ abstract class AppLocalizations {
   /// **'Find a colleague'**
   String get callFindColleague;
 
+  /// Product key mobile.call.hand_over
+  ///
+  /// In en, this message translates to:
+  /// **'Hand over'**
+  String get callHandOver;
+
+  /// Product key mobile.call.hand_over_to
+  ///
+  /// In en, this message translates to:
+  /// **'Hand {name} over to {target}'**
+  String callHandOverTo(String name, String target);
+
   /// Product key mobile.call.hang_up
   ///
   /// In en, this message translates to:

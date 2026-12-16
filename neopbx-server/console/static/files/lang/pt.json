@@ -6433,6 +6433,8 @@
       "emergency_through_pbx": "Este dispositivo não tem marcador telefónico, por isso a chamada de emergência passa pelo NeoPBX.",
       "emergency_title": "Chamada de emergência",
       "find_colleague": "Procurar um colega",
+      "hand_over": "Passar",
+      "hand_over_to": "Passar {name} para {target}",
       "hang_up": "Desligar",
       "here_now": "Esta chamada está agora aqui",
       "hold_answer": "Pôr em espera e atender",

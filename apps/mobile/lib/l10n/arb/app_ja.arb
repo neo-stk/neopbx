@@ -56,6 +56,8 @@
   "callFaxPage": "{page} ページ",
   "callFaxTaken": "ファクスはあなたのファクスボックスに届きます。",
   "callFindColleague": "同僚を検索",
+  "callHandOver": "引き渡す",
+  "callHandOverTo": "{name} を {target} に引き渡す",
   "callHangUp": "通話終了",
   "callHereNow": "この通話は今ここにあります",
   "callHoldAnswer": "保留して応答",

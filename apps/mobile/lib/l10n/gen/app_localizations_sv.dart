@@ -194,6 +194,14 @@ class AppLocalizationsSv extends AppLocalizations {
   String get callFindColleague => 'Hitta en kollega';
 
   @override
+  String get callHandOver => 'Lämna över';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return 'Lämna över $name till $target';
+  }
+
+  @override
   String get callHangUp => 'Lägg på';
 
   @override

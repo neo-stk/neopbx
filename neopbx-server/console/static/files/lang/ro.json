@@ -6433,6 +6433,8 @@
       "emergency_through_pbx": "Acest dispozitiv nu are aplicație de apelare, așa că apelul de urgență trece prin NeoPBX.",
       "emergency_title": "Apel de urgență",
       "find_colleague": "Caută un coleg",
+      "hand_over": "Predă",
+      "hand_over_to": "Predă pe {name} către {target}",
       "hang_up": "Închide",
       "here_now": "Acest apel este acum aici",
       "hold_answer": "Pune în așteptare și răspunde",

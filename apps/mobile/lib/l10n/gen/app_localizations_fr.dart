@@ -199,6 +199,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get callFindColleague => 'Chercher un collègue';
 
   @override
+  String get callHandOver => 'Passer';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return 'Passer $name à $target';
+  }
+
+  @override
   String get callHangUp => 'Raccrocher';
 
   @override

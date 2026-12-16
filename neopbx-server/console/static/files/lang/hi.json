@@ -6433,6 +6433,8 @@
       "emergency_through_pbx": "इस डिवाइस में फ़ोन डायलर नहीं है, इसलिए आपातकालीन कॉल NeoPBX से जाती है।",
       "emergency_title": "आपातकालीन कॉल",
       "find_colleague": "सहकर्मी खोजें",
+      "hand_over": "सौंपें",
+      "hand_over_to": "{name} को {target} को सौंपें",
       "hang_up": "कॉल काटें",
       "here_now": "यह कॉल अब यहाँ है",
       "hold_answer": "होल्ड करके जवाब दें",

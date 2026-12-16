@@ -198,6 +198,14 @@ class AppLocalizationsHu extends AppLocalizations {
   String get callFindColleague => 'Kolléga keresése';
 
   @override
+  String get callHandOver => 'Átkapcsolás';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return '$name átkapcsolása: $target';
+  }
+
+  @override
   String get callHangUp => 'Hívás bontása';
 
   @override
