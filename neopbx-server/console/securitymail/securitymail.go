@@ -58,6 +58,9 @@ const (
 	// Method names them: single_sign_on, directory, mail_server,
 	// mail_texts or public_host.
 	KindSettingsByToken = "settings_by_token"
+	// KindSettingsBySession tells the other owners that someone changed a
+	// system role in a signed-in session (P151c); Method is the area.
+	KindSettingsBySession = "settings_by_session"
 	KindTest            = "test"
 	KindEmailConfirm    = "email_confirm"
 	KindEmailChanged    = "email_changed"
@@ -300,6 +303,12 @@ func (s *Sender) Render(n Notice) (pbxmail.Mail, error) {
 			"setting": t("server.mail.settings_by_token.setting_"+n.Method, nil)})}
 		c.Facts = []brandmail.Fact{{Label: t("server.mail.fact_time", nil), Value: s.when(n.Account, n.At)}}
 		c.Note = []string{t("server.mail.settings_by_token.not_you", nil)}
+	case KindSettingsBySession:
+		subject = t("server.mail.settings_by_session.subject", nil)
+		c.Paragraphs = []string{t("server.mail.settings_by_session.lead", i18n.Vars{"username": n.By,
+			"setting": t("server.mail.settings_by_token.setting_"+n.Method, nil)})}
+		c.Facts = []brandmail.Fact{{Label: t("server.mail.fact_time", nil), Value: s.when(n.Account, n.At)}}
+		c.Note = []string{t("server.mail.settings_by_session.not_you", nil)}
 	case KindEmailConfirm:
 		subject = t("server.mail.email_confirm.subject", nil)
 		c.Paragraphs = []string{t("server.mail.email_confirm.lead", i18n.Vars{"username": n.Account.Username, "email": n.Address}),

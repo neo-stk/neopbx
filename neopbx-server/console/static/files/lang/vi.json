@@ -9404,6 +9404,11 @@
         "subject": "Địa chỉ bị chặn: {count}",
         "until": "đến {time}"
       },
+      "settings_by_session": {
+        "lead": "{username} đã thay đổi trong bảng điều khiển: {setting}.",
+        "not_you": "Nếu bạn không mong đợi thay đổi này, hãy kiểm tra các vai trò hệ thống trong bảng điều khiển.",
+        "subject": "Một vai trò hệ thống đã thay đổi"
+      },
       "settings_by_token": {
         "lead": "Mã API {name} của {username} đã thay đổi: {setting}. Các cài đặt này quyết định nơi các lần đăng nhập và đặt lại mật khẩu được gửi đến.",
         "lead_unnamed": "Một mã API của {username} đã thay đổi: {setting}. Các cài đặt này quyết định nơi các lần đăng nhập và đặt lại mật khẩu được gửi đến.",

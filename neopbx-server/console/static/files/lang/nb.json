@@ -9404,6 +9404,11 @@
         "subject": "Blokkerte adresser: {count}",
         "until": "til {time}"
       },
+      "settings_by_session": {
+        "lead": "{username} har endret følgende i konsollen: {setting}.",
+        "not_you": "Hvis du ikke ventet denne endringen, sjekk systemrollene i konsollen.",
+        "subject": "En systemrolle er endret"
+      },
       "settings_by_token": {
         "lead": "API-tokenet {name} fra {username} har endret: {setting}. Disse innstillingene bestemmer hvor pålogginger og tilbakestilling av passord går.",
         "lead_unnamed": "Et API-token fra {username} har endret: {setting}. Disse innstillingene bestemmer hvor pålogginger og tilbakestilling av passord går.",

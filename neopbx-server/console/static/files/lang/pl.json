@@ -9406,6 +9406,11 @@
         "subject": "Zablokowane adresy: {count}",
         "until": "do {time}"
       },
+      "settings_by_session": {
+        "lead": "{username} zmienił w konsoli: {setting}.",
+        "not_you": "Jeśli nie spodziewałeś się tej zmiany, sprawdź role systemowe w konsoli.",
+        "subject": "Zmieniła się rola systemowa"
+      },
       "settings_by_token": {
         "lead": "Token API {name} użytkownika {username} zmienił: {setting}. Te ustawienia decydują, dokąd trafiają logowania i resetowanie haseł.",
         "lead_unnamed": "Token API użytkownika {username} zmienił: {setting}. Te ustawienia decydują, dokąd trafiają logowania i resetowanie haseł.",

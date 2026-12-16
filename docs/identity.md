@@ -481,9 +481,11 @@ holders cannot be deleted, so creating and deleting roles stay as they are.
 
 The owners are told of a token's change of the mail server or of a system role before it takes
 effect, through the mail server as it is: the first decides where mail goes, the second who the
-owners are. Every other change is told after it. When the owners cannot be told first (mail off, no
-owner with an address, the mail server refusing), the change does not happen (409
-`relay_notice_not_sent`, with the reason).
+owners are. When they cannot be told first (mail off, no owner with an address, the mail server
+refusing), the token's change does not happen (409 `relay_notice_not_sent`, with the reason). Every
+other change by a token is told after it. A system role changed in a browser session needs the
+step-up and is not held back by mail: every other owner gets a notice with the change whenever mail
+works, and the audit log has it either way.
 
 The console address (`public_url`) and the setting for tokens itself change only in a browser
 session after a step-up, never by a token.

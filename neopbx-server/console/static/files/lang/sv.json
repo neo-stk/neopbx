@@ -9404,6 +9404,11 @@
         "subject": "Blockerade adresser: {count}",
         "until": "till {time}"
       },
+      "settings_by_session": {
+        "lead": "{username} har ändrat följande i konsolen: {setting}.",
+        "not_you": "Om du inte väntade dig den här ändringen, kontrollera systemrollerna i konsolen.",
+        "subject": "En systemroll har ändrats"
+      },
       "settings_by_token": {
         "lead": "API-token {name} från {username} har ändrat: {setting}. De här inställningarna bestämmer vart inloggningar och återställningar av lösenord går.",
         "lead_unnamed": "En API-token från {username} har ändrat: {setting}. De här inställningarna bestämmer vart inloggningar och återställningar av lösenord går.",

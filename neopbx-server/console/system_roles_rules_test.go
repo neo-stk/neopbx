@@ -117,3 +117,61 @@ func TestASystemRoleChangesOnlyUnderTheSignInSettingRules(t *testing.T) {
 		}
 	})
 }
+
+// A session's change of a system role needs the step-up and is not held
+// back by mail. The other owners are told with it whenever mail works, the
+// one who made it is not; with mail off it goes through and the audit log
+// has it (decision P151c).
+func TestASessionsSystemRoleChangeIsToldToTheOtherOwners(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s, relay := mailServer(t, db)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		configureMail(t, owner, relay)
+		dept := defaultDepartment(t, owner)
+		account := func(username string) string {
+			a := owner.do("POST", "/api/users", map[string]any{"username": username, "department_id": dept, "role": "user"}).want(t, 201, "account")
+			return a.data()["user"].(map[string]any)["id"].(string)
+		}
+		clara, ben := account("clara"), account("ben")
+		for user, addr := range map[string]string{"olivia": "olivia@fernhill-it.example", "clara": "clara@fernhill-it.example"} {
+			if _, err := db.Exec(t.Context(), `UPDATE accounts SET email = ?, email_confirmed = 1 WHERE username = ?`, addr, user); err != nil {
+				t.Fatal(err)
+			}
+		}
+		owner.do("PUT", "/api/users/"+clara+"/system-role", map[string]any{"role": "owner"}).want(t, 200, "second owner")
+		s.deliver()
+		notices := func(from int) map[string]int {
+			got := map[string]int{}
+			for _, m := range relay.Mails()[from:] {
+				if p := readMail(t, m); p.subject == "A system role changed" {
+					if !strings.Contains(p.text, "olivia changed the system roles, which decide who may change server settings") {
+						t.Errorf("the notice does not say who changed what:\n%s", p.text)
+					}
+					got[p.to]++
+				}
+			}
+			return got
+		}
+
+		before := len(relay.Mails())
+		owner.do("PUT", "/api/users/"+ben+"/system-role", map[string]any{"role": "system_admin"}).want(t, 200, "system admin given")
+		s.deliver()
+		if got := notices(before); len(got) != 1 || got["clara@fernhill-it.example"] != 1 {
+			t.Errorf("with mail on, the notices of a session's change: %v, want one to clara", got)
+		}
+
+		// Mail off: the change is not held back, and the audit log has it
+		owner.do("PUT", "/api/settings/mail", map[string]any{"host": "", "from_address": "pbx@fernhill-it.example"}).want(t, 200, "mail off")
+		changes := auditCount(t, db, "account.system_role_changed")
+		before = len(relay.Mails())
+		owner.do("PUT", "/api/users/"+ben+"/system-role", map[string]any{"role": ""}).want(t, 200, "system admin taken with mail off")
+		s.deliver()
+		if auditCount(t, db, "account.system_role_changed") != changes+1 {
+			t.Error("the change with mail off is not in the audit log")
+		}
+		if got := notices(before); len(got) != 0 {
+			t.Errorf("notices went out with mail off: %v", got)
+		}
+	})
+}

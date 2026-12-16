@@ -9404,6 +9404,11 @@
         "subject": "Endereços bloqueados: {count}",
         "until": "até {time}"
       },
+      "settings_by_session": {
+        "lead": "{username} alterou na consola: {setting}.",
+        "not_you": "Se não esperava esta alteração, verifique as funções de sistema na consola.",
+        "subject": "Uma função de sistema mudou"
+      },
       "settings_by_token": {
         "lead": "O token de API {name} de {username} alterou: {setting}. Estas definições decidem para onde vão os inícios de sessão e as reposições de palavra-passe.",
         "lead_unnamed": "Um token de API de {username} alterou: {setting}. Estas definições decidem para onde vão os inícios de sessão e as reposições de palavra-passe.",

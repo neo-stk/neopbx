@@ -9405,6 +9405,11 @@
         "subject": "Adrese blocate: {count}",
         "until": "până la {time}"
       },
+      "settings_by_session": {
+        "lead": "{username} a modificat în consolă: {setting}.",
+        "not_you": "Dacă nu te așteptai la această schimbare, verifică rolurile de sistem în consolă.",
+        "subject": "S-a schimbat un rol de sistem"
+      },
       "settings_by_token": {
         "lead": "Tokenul API {name} al lui {username} a modificat: {setting}. Aceste setări decid unde ajung conectările și resetările parolelor.",
         "lead_unnamed": "Un token API al lui {username} a modificat: {setting}. Aceste setări decid unde ajung conectările și resetările parolelor.",

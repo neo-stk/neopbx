@@ -9404,6 +9404,11 @@
         "subject": "Geblokkeerde adressen: {count}",
         "until": "tot {time}"
       },
+      "settings_by_session": {
+        "lead": "{username} heeft in de console gewijzigd: {setting}.",
+        "not_you": "Als je deze wijziging niet verwachtte, controleer dan de systeemrollen in de console.",
+        "subject": "Een systeemrol is gewijzigd"
+      },
       "settings_by_token": {
         "lead": "Het API-token {name} van {username} heeft gewijzigd: {setting}. Deze instellingen bepalen waar aanmeldingen en wachtwoordherstel naartoe gaan.",
         "lead_unnamed": "Een API-token van {username} heeft gewijzigd: {setting}. Deze instellingen bepalen waar aanmeldingen en wachtwoordherstel naartoe gaan.",

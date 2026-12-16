@@ -226,6 +226,11 @@ func (c *change) apply(w http.ResponseWriter, r *http.Request, before *pbxmail.S
 			return false
 		}
 	}
+	// A session's change of a system role is not held back by mail; the
+	// other owners are told with it whenever mail works (P151c)
+	if !byToken(r) && c.h.area == AreaRoles {
+		c.tell = true
+	}
 	c.answered = true
 	return true
 }
@@ -332,10 +337,11 @@ func notifyNow(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Reque
 }
 
 // notices are the settings notices for every active owner, for a token's
-// request.
+// request; for a session's change of a system role, for every other
+// active owner (P151c).
 func notices(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request, area string) ([]securitymail.Notice, error) {
 	p := authn.From(r)
-	if p == nil || p.Token == nil || d.Store == nil {
+	if p == nil || d.Store == nil || (p.Token == nil && area != AreaRoles) {
 		return nil, nil
 	}
 	rows, err := d.Store.Query(ctx, `SELECT id FROM accounts WHERE system_role = ? AND status = 'active' ORDER BY id`, auth.RoleOwner)
@@ -358,12 +364,19 @@ func notices(ctx context.Context, d *kit.Deps, a *authn.Service, r *http.Request
 	}
 	var out []securitymail.Notice
 	for _, id := range owners {
+		if p.Token == nil && id == p.Account.ID {
+			continue
+		}
 		owner, found, err := authn.GetAccount(ctx, d.Store, id)
 		if err != nil || !found {
 			continue
 		}
-		out = append(out, securitymail.Notice{Kind: securitymail.KindSettingsByToken, Account: owner,
-			Name: p.Token.Name, By: p.Account.Username, Method: area, BaseURL: base, At: a.Now()})
+		n := securitymail.Notice{Kind: securitymail.KindSettingsBySession, Account: owner,
+			By: p.Account.Username, Method: area, BaseURL: base, At: a.Now()}
+		if p.Token != nil {
+			n.Kind, n.Name = securitymail.KindSettingsByToken, p.Token.Name
+		}
+		out = append(out, n)
 	}
 	return out, nil
 }

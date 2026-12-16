@@ -9404,6 +9404,11 @@
         "subject": "Direcciones bloqueadas: {count}",
         "until": "hasta {time}"
       },
+      "settings_by_session": {
+        "lead": "{username} cambió en la consola: {setting}.",
+        "not_you": "Si no esperabas este cambio, revisa los roles del sistema en la consola.",
+        "subject": "Ha cambiado un rol del sistema"
+      },
       "settings_by_token": {
         "lead": "El token de API {name} de {username} cambió: {setting}. Estos ajustes deciden adónde van los inicios de sesión y los restablecimientos de contraseña.",
         "lead_unnamed": "Un token de API de {username} cambió: {setting}. Estos ajustes deciden adónde van los inicios de sesión y los restablecimientos de contraseña.",

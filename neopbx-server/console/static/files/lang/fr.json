@@ -9404,6 +9404,11 @@
         "subject": "Adresses bloquées : {count}",
         "until": "jusqu’au {time}"
       },
+      "settings_by_session": {
+        "lead": "{username} a modifié dans la console : {setting}.",
+        "not_you": "Si vous n'attendiez pas ce changement, vérifiez les rôles système dans la console.",
+        "subject": "Un rôle système a changé"
+      },
       "settings_by_token": {
         "lead": "Le jeton d’API {name} de {username} a modifié : {setting}. Ces paramètres décident où vont les connexions et les réinitialisations de mot de passe.",
         "lead_unnamed": "Un jeton d’API de {username} a modifié : {setting}. Ces paramètres décident où vont les connexions et les réinitialisations de mot de passe.",

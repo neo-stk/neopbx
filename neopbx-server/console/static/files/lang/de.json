@@ -9404,6 +9404,11 @@
         "subject": "Gesperrte Adressen: {count}",
         "until": "bis {time}"
       },
+      "settings_by_session": {
+        "lead": "{username} hat in der Konsole Folgendes geändert: {setting}.",
+        "not_you": "Wenn du diese Änderung nicht erwartet hast, prüfe die Systemrollen in der Konsole.",
+        "subject": "Eine Systemrolle wurde geändert"
+      },
       "settings_by_token": {
         "lead": "Das API-Token {name} von {username} hat Folgendes geändert: {setting}. Diese Einstellungen bestimmen, wohin Anmeldungen und das Zurücksetzen von Passwörtern gehen.",
         "lead_unnamed": "Ein API-Token von {username} hat Folgendes geändert: {setting}. Diese Einstellungen bestimmen, wohin Anmeldungen und das Zurücksetzen von Passwörtern gehen.",

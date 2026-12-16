@@ -9404,6 +9404,11 @@
         "subject": "ブロックしたアドレス: {count}",
         "until": "{time} まで"
       },
+      "settings_by_session": {
+        "lead": "{username} がコンソールで次を変更しました: {setting}。",
+        "not_you": "この変更に心当たりがない場合は、コンソールでシステムロールを確認してください。",
+        "subject": "システムロールが変更されました"
+      },
       "settings_by_token": {
         "lead": "{username} の API トークン {name} が次を変更しました: {setting}。これらの設定は、サインインとパスワードのリセットの行き先を決めます。",
         "lead_unnamed": "{username} の API トークンが次を変更しました: {setting}。これらの設定は、サインインとパスワードのリセットの行き先を決めます。",

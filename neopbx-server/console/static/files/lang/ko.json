@@ -9404,6 +9404,11 @@
         "subject": "차단된 주소: {count}",
         "until": "{time}까지"
       },
+      "settings_by_session": {
+        "lead": "{username}이(가) 콘솔에서 다음을 변경했습니다: {setting}.",
+        "not_you": "이 변경을 예상하지 못했다면 콘솔에서 시스템 역할을 확인하세요.",
+        "subject": "시스템 역할이 변경되었습니다"
+      },
       "settings_by_token": {
         "lead": "{username}의 API 토큰 {name}이(가) 다음을 변경했습니다: {setting}. 이 설정은 로그인과 비밀번호 재설정이 어디로 가는지 결정합니다.",
         "lead_unnamed": "{username}의 API 토큰이 다음을 변경했습니다: {setting}. 이 설정은 로그인과 비밀번호 재설정이 어디로 가는지 결정합니다.",

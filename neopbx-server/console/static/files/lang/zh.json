@@ -9404,6 +9404,11 @@
         "subject": "已阻止的地址：{count}",
         "until": "至 {time}"
       },
+      "settings_by_session": {
+        "lead": "{username} 在控制台中更改了：{setting}。",
+        "not_you": "如果你没有预料到此更改，请在控制台中检查系统角色。",
+        "subject": "系统角色已更改"
+      },
       "settings_by_token": {
         "lead": "{username} 的 API 令牌 {name} 更改了：{setting}。这些设置决定登录和密码重置的去向。",
         "lead_unnamed": "{username} 的一个 API 令牌更改了：{setting}。这些设置决定登录和密码重置的去向。",

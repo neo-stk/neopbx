@@ -9405,6 +9405,11 @@
         "subject": "Zablokované adresy: {count}",
         "until": "do {time}"
       },
+      "settings_by_session": {
+        "lead": "{username} v konzoli změnil: {setting}.",
+        "not_you": "Pokud jste tuto změnu nečekali, zkontrolujte systémové role v konzoli.",
+        "subject": "Změnila se systémová role"
+      },
       "settings_by_token": {
         "lead": "Token API {name} uživatele {username} změnil: {setting}. Tato nastavení určují, kam jdou přihlášení a obnovení hesel.",
         "lead_unnamed": "Token API uživatele {username} změnil: {setting}. Tato nastavení určují, kam jdou přihlášení a obnovení hesel.",

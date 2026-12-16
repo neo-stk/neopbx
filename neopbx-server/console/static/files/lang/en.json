@@ -9404,6 +9404,11 @@
         "subject": "Addresses blocked: {count}",
         "until": "until {time}"
       },
+      "settings_by_session": {
+        "lead": "{username} changed the {setting} in the console.",
+        "not_you": "If you did not expect this change, check the system roles in the console.",
+        "subject": "A system role changed"
+      },
       "settings_by_token": {
         "lead": "The API token {name} of {username} changed the {setting}. These settings decide where sign-ins and password resets go.",
         "lead_unnamed": "An API token of {username} changed the {setting}. These settings decide where sign-ins and password resets go.",

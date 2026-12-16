@@ -9404,6 +9404,11 @@
         "subject": "已封鎖的位址：{count}",
         "until": "至 {time}"
       },
+      "settings_by_session": {
+        "lead": "{username} 在主控台中變更了：{setting}。",
+        "not_you": "如果你沒有預料到此變更，請在主控台中檢查系統角色。",
+        "subject": "系統角色已變更"
+      },
       "settings_by_token": {
         "lead": "{username} 的 API 權杖 {name} 變更了：{setting}。這些設定決定登入和密碼重設的去向。",
         "lead_unnamed": "{username} 的一個 API 權杖變更了：{setting}。這些設定決定登入和密碼重設的去向。",

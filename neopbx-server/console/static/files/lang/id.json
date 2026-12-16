@@ -9404,6 +9404,11 @@
         "subject": "Alamat diblokir: {count}",
         "until": "sampai {time}"
       },
+      "settings_by_session": {
+        "lead": "{username} mengubah di konsol: {setting}.",
+        "not_you": "Jika Anda tidak mengharapkan perubahan ini, periksa peran sistem di konsol.",
+        "subject": "Sebuah peran sistem berubah"
+      },
       "settings_by_token": {
         "lead": "Token API {name} milik {username} mengubah: {setting}. Pengaturan ini menentukan ke mana proses masuk dan pengaturan ulang kata sandi diarahkan.",
         "lead_unnamed": "Sebuah token API milik {username} mengubah: {setting}. Pengaturan ini menentukan ke mana proses masuk dan pengaturan ulang kata sandi diarahkan.",

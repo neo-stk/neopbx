@@ -9404,6 +9404,11 @@
         "subject": "Letiltott címek: {count}",
         "until": "eddig: {time}"
       },
+      "settings_by_session": {
+        "lead": "{username} módosította a konzolban: {setting}.",
+        "not_you": "Ha nem számítottál erre a változásra, ellenőrizd a rendszerszerepköröket a konzolban.",
+        "subject": "Megváltozott egy rendszerszerepkör"
+      },
       "settings_by_token": {
         "lead": "{username} {name} nevű API-tokenje módosította: {setting}. Ezek a beállítások döntik el, hová mennek a bejelentkezések és a jelszó-visszaállítások.",
         "lead_unnamed": "{username} egyik API-tokenje módosította: {setting}. Ezek a beállítások döntik el, hová mennek a bejelentkezések és a jelszó-visszaállítások.",

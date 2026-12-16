@@ -9404,6 +9404,11 @@
         "subject": "Indirizzi bloccati: {count}",
         "until": "fino a {time}"
       },
+      "settings_by_session": {
+        "lead": "{username} ha modificato nella console: {setting}.",
+        "not_you": "Se non ti aspettavi questa modifica, controlla i ruoli di sistema nella console.",
+        "subject": "Un ruolo di sistema è cambiato"
+      },
       "settings_by_token": {
         "lead": "Il token API {name} di {username} ha modificato: {setting}. Queste impostazioni decidono dove vanno gli accessi e i ripristini della password.",
         "lead_unnamed": "Un token API di {username} ha modificato: {setting}. Queste impostazioni decidono dove vanno gli accessi e i ripristini della password.",

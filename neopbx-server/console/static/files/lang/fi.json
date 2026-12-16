@@ -9404,6 +9404,11 @@
         "subject": "Estetyt osoitteet: {count}",
         "until": "{time} asti"
       },
+      "settings_by_session": {
+        "lead": "{username} muutti konsolissa: {setting}.",
+        "not_you": "Jos et odottanut tätä muutosta, tarkista järjestelmäroolit konsolissa.",
+        "subject": "Järjestelmärooli muuttui"
+      },
       "settings_by_token": {
         "lead": "Käyttäjän {username} API-tunnus {name} muutti kohdetta: {setting}. Nämä asetukset ratkaisevat, minne kirjautumiset ja salasanojen palautukset menevät.",
         "lead_unnamed": "Käyttäjän {username} API-tunnus muutti kohdetta: {setting}. Nämä asetukset ratkaisevat, minne kirjautumiset ja salasanojen palautukset menevät.",

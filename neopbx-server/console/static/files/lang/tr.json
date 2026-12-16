@@ -9404,6 +9404,11 @@
         "subject": "Engellenen adresler: {count}",
         "until": "{time} tarihine kadar"
       },
+      "settings_by_session": {
+        "lead": "{username} konsolda şunu değiştirdi: {setting}.",
+        "not_you": "Bu değişikliği beklemiyorsan konsoldaki sistem rollerini kontrol et.",
+        "subject": "Bir sistem rolü değişti"
+      },
       "settings_by_token": {
         "lead": "{username} kullanıcısının {name} API anahtarı şunu değiştirdi: {setting}. Bu ayarlar oturum açmaların ve parola sıfırlamaların nereye gideceğine karar verir.",
         "lead_unnamed": "{username} kullanıcısının bir API anahtarı şunu değiştirdi: {setting}. Bu ayarlar oturum açmaların ve parola sıfırlamaların nereye gideceğine karar verir.",
