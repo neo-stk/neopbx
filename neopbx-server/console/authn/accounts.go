@@ -41,6 +41,11 @@ type Account struct {
 	// as verified. Only such an address links a provider's person
 	// (console/identity).
 	EmailConfirmed bool
+	// EmailByHolder says the holder confirmed the address through the
+	// link mailed to it, or set it up as the first owner. A password reset
+	// of an account with a system role goes only to such an address
+	// (decision P151e).
+	EmailByHolder  bool
 	FirstName      string
 	LastName       string
 	Language       string
@@ -97,7 +102,8 @@ func (a Account) DisplayName() string {
 const accountColumns = `id, username, email, first_name, last_name, language, time_zone, formats, clock, status,
 	identity_source, external_id, system_role, password_hash, password_changed_at, second_factor, totp_secret,
 	totp_pending_secret, totp_last_step, recovery_codes, accessibility, theme, last_sign_in_at, last_sign_in_ip,
-	disabled_at, created_at, updated_at, identity_provider_id, app_auth_version, email_confirmed, directory_entry_id, provider_signed_in_at`
+	disabled_at, created_at, updated_at, identity_provider_id, app_auth_version, email_confirmed, directory_entry_id, provider_signed_in_at,
+	email_confirmed_by_holder`
 
 func scanAccount(s interface{ Scan(...any) error }) (Account, error) {
 	var a Account
@@ -106,7 +112,7 @@ func scanAccount(s interface{ Scan(...any) error }) (Account, error) {
 		&a.Clock, &a.Status, &a.IdentitySource, &a.ExternalID, &a.SystemRole, &a.PasswordHash, &a.PasswordChangedAt,
 		&a.SecondFactor, &a.TOTPSecret, &a.TOTPPending, &a.TOTPLastStep, &a.RecoveryCodes, &a.Accessibility, &a.Theme,
 		&a.LastSignInAt, &a.LastSignInIP, &a.DisabledAt, &a.CreatedAt, &a.UpdatedAt, &provider, &a.AppAuthVersion, &a.EmailConfirmed,
-		&a.DirectoryEntryID, &a.ProviderSignedInAt)
+		&a.DirectoryEntryID, &a.ProviderSignedInAt, &a.EmailByHolder)
 	a.IdentityProviderID = provider.Int64
 	return a, err
 }
@@ -282,10 +288,16 @@ func CreateAccount(ctx context.Context, tx *store.Tx, proof signinproof.Proof, n
 	if n.IdentityProviderID > 0 {
 		provider = n.IdentityProviderID
 	}
-	return tx.Insert(ctx, `INSERT INTO accounts (username, email, email_confirmed, first_name, last_name, language, time_zone, formats, clock,
-		system_role, password_hash, password_changed_at, identity_source, identity_provider_id, external_id, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		name, p.Email, flag(n.EmailConfirmed && p.Email != ""), strings.TrimSpace(p.FirstName), strings.TrimSpace(p.LastName), p.Language,
+	// The first owner sets their own address up; an address anyone else
+	// gives an account made with a system role counts as unconfirmed
+	// (decision P151e)
+	byHolder := p.Email != "" && proof.ByHolder()
+	confirmed := n.EmailConfirmed && p.Email != "" && (n.SystemRole == "" || byHolder)
+	return tx.Insert(ctx, `INSERT INTO accounts (username, email, email_confirmed, email_confirmed_by_holder, first_name, last_name, language,
+		time_zone, formats, clock, system_role, password_hash, password_changed_at, identity_source, identity_provider_id, external_id,
+		created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		name, p.Email, flag(confirmed), flag(byHolder), strings.TrimSpace(p.FirstName), strings.TrimSpace(p.LastName), p.Language,
 		p.TimeZone, p.Formats, p.Clock, n.SystemRole, n.PasswordHash, changed, source, provider, n.ExternalID, t, t)
 }
 
@@ -323,8 +335,19 @@ func SetEmail(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int
 	if err := (Profile{Email: email}).Check(); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE accounts SET email = ?, email_confirmed = ?, updated_at = ? WHERE id = ?`,
-		email, flag(confirmed && email != ""), store.TimeValue(now), id); err != nil {
+	// Only the holder's own confirmation through the mailed link counts as
+	// the holder's, and on an account with a system role no other
+	// confirmation counts (decision P151e)
+	byHolder := confirmed && email != "" && proof.ByHolder()
+	var role string
+	if err := tx.QueryRow(ctx, `SELECT system_role FROM accounts WHERE id = ?`, id).Scan(&role); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if role != "" && !byHolder {
+		confirmed = false
+	}
+	if _, err := tx.Exec(ctx, `UPDATE accounts SET email = ?, email_confirmed = ?, email_confirmed_by_holder = ?, updated_at = ? WHERE id = ?`,
+		email, flag(confirmed && email != ""), flag(byHolder), store.TimeValue(now), id); err != nil {
 		return err
 	}
 	_, err := tx.Exec(ctx, `DELETE FROM email_confirmations WHERE account_id = ?`, id)

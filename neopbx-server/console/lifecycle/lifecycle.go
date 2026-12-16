@@ -148,7 +148,34 @@ func SetSystemRole(ctx context.Context, tx *store.Tx, proof signinproof.Proof, i
 			return err
 		}
 	}
-	_, err := tx.Exec(ctx, `UPDATE accounts SET system_role = ?, updated_at = ? WHERE id = ?`, role, store.TimeValue(now), id)
+	var had string
+	if err := tx.QueryRow(ctx, `SELECT system_role FROM accounts WHERE id = ?`, id).Scan(&had); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE accounts SET system_role = ?, updated_at = ? WHERE id = ?`, role, store.TimeValue(now), id); err != nil {
+		return err
+	}
+	if had == "" && role != "" {
+		return FirstSystemRole(ctx, tx, id, now)
+	}
+	return nil
+}
+
+// FirstSystemRole ends what others set up to sign in as an account that
+// gets its first system role, in the transaction that gives it (decision
+// P151e): its open password links and app invitations end, and an address
+// its holder did not confirm through the mailed link counts as unconfirmed.
+// A token may take over an ordinary account; nothing it planted there
+// carries over to the system role.
+func FirstSystemRole(ctx context.Context, tx *store.Tx, id int64, now time.Time) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM password_links WHERE account_id = ? AND used_at IS NULL`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE app_invitations SET state = 'withdrawn', ended_at = ? WHERE account_id = ? AND state = 'open'`,
+		store.TimeValue(now), id); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `UPDATE accounts SET email_confirmed = 0 WHERE id = ? AND email_confirmed_by_holder = 0`, id)
 	return err
 }
 

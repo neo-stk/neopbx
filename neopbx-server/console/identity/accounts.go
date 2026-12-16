@@ -179,6 +179,11 @@ func apply(ctx context.Context, tx *store.Tx, proof signinproof.Proof, a authn.A
 		if _, err := tx.Exec(ctx, `UPDATE accounts SET system_role = ? WHERE id = ?`, d.SystemRole, a.ID); err != nil {
 			return false, err
 		}
+		if a.SystemRole == "" && d.SystemRole != "" {
+			if err := lifecycle.FirstSystemRole(ctx, tx, a.ID, time.Now()); err != nil {
+				return false, err
+			}
+		}
 		changed = true
 	}
 	return changed, nil

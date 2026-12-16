@@ -47,7 +47,7 @@ var (
 // proofColumns are the accounts' columns of signing in, state and role:
 // address, password, second factor, state, system role, the sign-in
 // method (provider or directory entry) and the app sign-ins' version.
-var proofColumns = []string{"email", "email_confirmed", "password_hash", "password_changed_at", "second_factor",
+var proofColumns = []string{"email", "email_confirmed", "email_confirmed_by_holder", "password_hash", "password_changed_at", "second_factor",
 	"totp_secret", "totp_pending_secret", "recovery_codes", "status", "disabled_at", "system_role", "identity_source",
 	"identity_provider_id", "external_id", "directory_entry_id", "directory_dn_key", "app_auth_version"}
 
@@ -71,7 +71,7 @@ var ownHelpers = []string{
 // ownWrites are what a person's own proof may write: how one signs in as
 // the account, and its own sign-ins and the ways in it opened ending.
 var ownWrites = map[string]bool{
-	"accounts.email": true, "accounts.email_confirmed": true, "accounts.password_hash": true,
+	"accounts.email": true, "accounts.email_confirmed": true, "accounts.email_confirmed_by_holder": true, "accounts.password_hash": true,
 	"accounts.password_changed_at": true, "accounts.second_factor": true, "accounts.totp_secret": true,
 	"accounts.totp_pending_secret": true, "accounts.recovery_codes": true, "accounts.app_auth_version": true,
 	"table passkeys": true, "sign-ins ended (sessions)": true, "sign-ins ended (app_sessions)": true,
@@ -90,6 +90,7 @@ var stateWrites = map[string]string{
 	modulePath + "/console/invitations.endOpen":                          "open invitations end when the account's sign-in changes",
 	modulePath + "/console/invitations.logExpired":                       "expired invitations noted as such",
 	"(*" + modulePath + "/console/routes/signin.handlers).useInvitation": "open password links end once an invitation set the password",
+	modulePath + "/console/lifecycle.FirstSystemRole":                    "ways in others set up end when an account gets its first system role (P151e)",
 	modulePath + "/console/passwordlinks.Use":                            "a link used up; what it sets takes its own proof",
 	modulePath + "/console/passkeys.Rename":                              "a passkey's name",
 	"(*" + modulePath + "/console/passkeys.Store).used":                  "a passkey's use count after a sign-in with it",

@@ -339,7 +339,9 @@ func (h *handlers) sendConfirmation(w http.ResponseWriter, r *http.Request) {
 	}
 	email := pending.Email
 	if !waiting {
-		if a.Email == "" || a.EmailConfirmed {
+		// An account with a system role confirms an address someone else
+		// confirmed for it again, so password resets reach it (P151e)
+		if a.Email == "" || (a.EmailConfirmed && (a.SystemRole == "" || a.EmailByHolder)) {
 			routeutil.Fail(w, r, http.StatusConflict, "api_errors.email_nothing_to_confirm", "email_nothing_to_confirm")
 			return
 		}

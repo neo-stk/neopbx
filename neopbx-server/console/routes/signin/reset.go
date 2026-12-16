@@ -91,6 +91,12 @@ func (h *handlers) requestReset(w http.ResponseWriter, r *http.Request) {
 			if err != nil || !found || a.Status != access.StatusActive || a.IdentitySource != authn.SourceLocal || a.Email == "" {
 				return err
 			}
+			// An account with a system role gets the mail only at an
+			// address its holder confirmed through the mailed link
+			// (decision P151e)
+			if a.SystemRole != "" && !a.EmailByHolder {
+				return nil
+			}
 			if recent, err := passwordlinks.RecentReset(ctx, tx, id, now.Add(-ResetCooldown)); err != nil || recent {
 				return err
 			}

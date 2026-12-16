@@ -64,6 +64,13 @@ func (p Proof) ServerKind() string {
 	return p.c.server
 }
 
+// ByHolder reports whether the proof is the account holder's own word on
+// their address: the confirmation through the link mailed to it, or the
+// first owner setting the server up (decision P151e).
+func (p Proof) ByHolder() bool {
+	return p.c != nil && (p.c.server == EmailConfirmation.name || p.c.server == FirstRun.name)
+}
+
 // Require is nil for a proof of the check or a server kind, and ErrNoProof
 // otherwise. A person's own proof is no proof here.
 func Require(p Proof) error {
