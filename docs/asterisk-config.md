@@ -212,11 +212,13 @@ calls to it.
 - Before `Stasis` they check, in the shared `neopbx-utf8-check` context, that the strings the
   channel hands to the engine are valid UTF-8 (#1933, a fault in Asterisk, details with the lead).
   Each byte becomes the letter of its class (`REPLACE` with `\\xNN` escapes, so no locale is
-  involved) and `REGEX` reads the letters. The dialled string and the Call-ID must be valid: a bad
-  one is refused, the device side through its failsafe (an emergency number in it is still one,
-  and the rest is refused), the trunk side with a hang-up (an inbound call needs no emergency
-  reading). A caller-identity field (caller name and number, connected line, redirecting number)
-  that is not valid UTF-8 is cleared, so the call still goes through, without it. Valid UTF-8,
+  involved) and `REGEX` reads the letters. The dialled string, the Call-ID and the caller's number must be valid:
+  a bad one is refused, the device side through its failsafe (an emergency number in it is still
+  one, and the rest is refused), the trunk side with a hang-up (an inbound call needs no emergency
+  reading). The caller's number is refused rather than cleared because a cleared number reads as
+  anonymous, which would take a blocked number past its block. The other caller-identity fields
+  (caller name, connected line, redirecting number) that are not valid UTF-8 are cleared, so the
+  call still goes through, without them. Valid UTF-8,
   such as the typographic dashes and spaces a phone sends percent-encoded, reaches the engine.
   A quick `REGEX("^.*$")` on the raw string runs first, so a bad string is refused before it is set
   into any variable (Asterisk logs a warning for each variable set to invalid UTF-8); the server

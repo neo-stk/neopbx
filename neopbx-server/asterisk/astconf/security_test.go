@@ -338,10 +338,10 @@ func TestEveryEngineEntryChecksUTF8(t *testing.T) {
 	// the inbound failsafe, which rings the fallback (#1935 review).
 	trunks := ext[strings.Index(ext, "["+TrunkContext+"]"):]
 	trunks = trunks[:strings.Index(trunks[1:], "\n[")+1]
-	if strings.Count(trunks, "n(bad),Log(") == 0 || strings.Contains(trunks, "n(bad),Log(NOTICE,Refused a call whose number or Call-ID is not valid UTF-8 on ${CHANNEL})\n same => n,Goto(") {
+	if strings.Count(trunks, "n(bad),Log(") == 0 || strings.Contains(trunks, "n(bad),Log(NOTICE,Refused a call whose number, caller number or Call-ID is not valid UTF-8 on ${CHANNEL})\n same => n,Goto(") {
 		t.Errorf("the trunk entry does not hang up a bad string at once:\n%s", trunks)
 	}
-	if !strings.Contains(trunks, "Log(NOTICE,Refused a call whose number or Call-ID is not valid UTF-8 on ${CHANNEL})\n same => n,Hangup(1)") {
+	if !strings.Contains(trunks, "Log(NOTICE,Refused a call whose number, caller number or Call-ID is not valid UTF-8 on ${CHANNEL})\n same => n,Hangup(1)") {
 		t.Errorf("the trunk entry's bad path is not Hangup(1):\n%s", trunks)
 	}
 }

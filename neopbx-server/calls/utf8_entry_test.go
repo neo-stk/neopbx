@@ -134,7 +134,7 @@ func TestABadCallWritesOneLogLine(t *testing.T) {
 	ctx := pbx.WaitRegistered()
 	count := func() (replaced, ours int) {
 		out, _ := pbx.Asterisk.Output(ctx)
-		return strings.Count(out, "invalid UTF-8 sequences which were replaced"), strings.Count(out, "Refused a call whose number or Call-ID is not valid UTF-8")
+		return strings.Count(out, "invalid UTF-8 sequences which were replaced"), strings.Count(out, "Refused a call whose number, caller number or Call-ID is not valid UTF-8")
 	}
 	r0, o0 := count()
 	const n = 5
@@ -155,4 +155,64 @@ func TestABadCallWritesOneLogLine(t *testing.T) {
 		t.Errorf("the server wrote %d lines for %d refused calls, want one each", o1-o0, n)
 	}
 	pbx.AssertIdle(ctx)
+}
+
+// A caller number that is not valid UTF-8 is refused, not cleared: a
+// cleared number reads as anonymous, so a blocked number with a bad byte
+// added would get past its block. Raw bytes in the From user part, from
+// the provider's address, to a number the engine would put through.
+func TestABadCallerNumberCannotGetPastABlock(t *testing.T) {
+	pbx := calls.Start(t, calls.Setup{
+		PhoneTimeout: 40 * time.Second,
+		Extensions:   failsafeUsers(),
+		Carrier:      &carriersim.Options{},
+		Routing: func(p *calls.PBX) *engine.Routing {
+			r := calls.SimRouting(p, map[string]string{carriersim.AddressDID(0): "bob"})
+			r.Blocked = append(r.Blocked, engine.Block{Pattern: "+4930999123", Direction: "inbound"})
+			return r
+		},
+	})
+	ctx := pbx.WaitRegistered()
+	b1 := pbx.Phone("b1")
+	neo := pbx.Asterisk.IP
+	did := carriersim.AddressDID(0)
+	send := func(user, pai, tag string) {
+		t.Helper()
+		perl := fmt.Sprintf(`use IO::Socket::INET;
+my $s = IO::Socket::INET->new(PeerAddr=>"%s", PeerPort=>5060, Proto=>"udp") or die "sock $!";
+my $sdp = "v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\ns=-\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\nm=audio 40000 RTP/AVP 0\r\na=rtpmap:0 PCMU/8000\r\n";
+my $user = "%s";
+my $msg = "INVITE sip:%s\@%s SIP/2.0\r\nVia: SIP/2.0/UDP 0.0.0.0:5074;branch=z9hG4bK%s;rport\r\nMax-Forwards: 70\r\nFrom: <sip:$user\@%s>;tag=%s\r\nTo: <sip:%s\@%s>\r\nCall-ID: %s\@%s\r\nCSeq: 1 INVITE\r\nContact: <sip:x\@%s:5074>\r\n%sContent-Type: application/sdp\r\nContent-Length: " . length($sdp) . "\r\n\r\n" . $sdp;
+$s->send($msg);
+`, neo, user, did, neo, tag, neo, tag, did, neo, tag, neo, neo, pai)
+		if _, _, err := pbx.Carrier.Asterisk().Exec(ctx, "perl", "-e", perl); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rings := func() bool {
+		wctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		in, err := b1.WaitCall(wctx)
+		if err == nil {
+			_ = in.Hangup(ctx)
+			return true
+		}
+		return false
+	}
+	// The blocked number itself, in P-Asserted-Identity, which a line
+	// trusts for the caller's number: the engine's block holds.
+	send("+4930999000", `P-Asserted-Identity: <sip:+4930999123\@x>\r\n`, "blk1")
+	if rings() {
+		t.Fatal("the blocked number rang bob")
+	}
+	// The same number with a byte that is not valid UTF-8 added
+	// (percent-encoded, as SIP carries it).
+	send("+4930999000", `P-Asserted-Identity: <sip:+4930999123%E2%80\@x>\r\n`, "blk2")
+	if rings() {
+		t.Error("the blocked number with a bad byte added got past its block")
+	}
+	out, _ := pbx.Asterisk.Output(ctx)
+	if n := strings.Count(out, "Refused a call whose number, caller number or Call-ID is not valid UTF-8"); n != 1 {
+		t.Errorf("%d refusal lines, want 1 for the bad caller number", n)
+	}
 }

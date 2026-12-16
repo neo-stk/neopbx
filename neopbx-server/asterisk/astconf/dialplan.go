@@ -88,15 +88,17 @@ func utf8CheckSteps(value string) []string {
 const utf8CallIDVar = "NPBX_CALLID"
 
 // utf8RefuseValue is the strings that must be valid UTF-8 for the call to
-// reach the engine: the dialled string and the SIP Call-ID. A bad one in
-// either is refused (#1933, a fault in Asterisk, details with the lead);
-// the sender chooses both.
-const utf8RefuseValue = "${" + utf8DialledVar + "}" + utf8Sep + "${" + utf8CallIDVar + "}"
+// reach the engine: the dialled string, the SIP Call-ID and the caller's
+// number. A bad one is refused (#1933, a fault in Asterisk, details with
+// the lead); the sender chooses all three. The caller's number is refused,
+// not cleared: a cleared number reads as anonymous, so a blocked number
+// with a bad byte added would get past its block.
+const utf8RefuseValue = "${" + utf8DialledVar + "}" + utf8Sep + "${" + utf8CallIDVar + "}" + utf8Sep + "${CALLERID(num)}"
 
-// utf8ClearFields are the caller-identity strings that also travel to the
-// engine. A bad one is cleared, not refused, so the call still goes
-// through, without that field.
-var utf8ClearFields = []string{"CALLERID(name)", "CALLERID(num)", "CONNECTEDLINE(name)", "CONNECTEDLINE(num)", "CALLERID(rdnis)"}
+// utf8ClearFields are the other caller-identity strings that travel to the
+// engine. No rule of the engine is keyed on them, so a bad one is cleared,
+// not refused, and the call still goes through, without that field.
+var utf8ClearFields = []string{"CALLERID(name)", "CONNECTEDLINE(name)", "CONNECTEDLINE(num)", "CALLERID(rdnis)"}
 
 // utf8ClearValue joins utf8ClearFields for one check.
 func utf8ClearValue() string {
@@ -134,12 +136,9 @@ func renderUTF8Check(w *confWriter) {
 	w.dialplan(` same => n,GotoIf($["${CHANNEL(channeltype)}" != "PJSIP"]?letters)`)
 	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[%s]?:bad)", utf8Quick("${CHANNEL(pjsip,call-id)}")))
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${CHANNEL(pjsip,call-id)})", utf8CallIDVar))
-	for i, step := range utf8CheckSteps(utf8RefuseValue) {
-		if i == 0 {
-			w.dialplan(" same => n(letters)," + step)
-		} else {
-			w.dialplan(" same => n," + step)
-		}
+	w.dialplan(fmt.Sprintf(" same => n(letters),GotoIf($[%s]?:bad)", utf8Quick("${CALLERID(num)}")))
+	for _, step := range utf8CheckSteps(utf8RefuseValue) {
+		w.dialplan(" same => n," + step)
 	}
 	w.dialplan(fmt.Sprintf(` same => n,GotoIf($[${REGEX("%s" ${%s})}]?ids)`, utf8Sequence, utf8Var))
 	w.dialplan(fmt.Sprintf(" same => n(bad),Set(%s=1)", utf8BadVar))
@@ -224,7 +223,7 @@ func renderExtensions(cfg Config) *confWriter {
 	// UTF-8 is cleared, so the call still goes through, without it.
 	entry := func(context, kind, failsafe, failsafeExten, onBad string, extens ...string) {
 		w.section(context, fmt.Sprintf("Calls from %ss enter the call engine. The failsafe takes them when", kind),
-			"the engine is not connected; a dialled string or Call-ID that is not valid UTF-8 is refused.")
+			"the engine is not connected; a number, caller number or Call-ID that is not valid UTF-8 is refused.")
 		for _, e := range extens {
 			w.dialplan(fmt.Sprintf("exten => %s,1,GotoIf($[%s]?:bad)", e, utf8Quick("${EXTEN}")))
 			w.dialplan(fmt.Sprintf(" same => n,Set(%s=${EXTEN})", utf8DialledVar))
@@ -235,7 +234,7 @@ func renderExtensions(cfg Config) *confWriter {
 			w.dialplan(" same => n,Hangup()")
 			// The one line the server writes for such a call; it names the
 			// channel and nothing that came from the wire.
-			w.dialplan(" same => n(bad),Log(NOTICE,Refused a call whose number or Call-ID is not valid UTF-8 on ${CHANNEL})")
+			w.dialplan(" same => n(bad),Log(NOTICE,Refused a call whose number, caller number or Call-ID is not valid UTF-8 on ${CHANNEL})")
 			w.dialplan(" same => n," + onBad)
 		}
 	}
