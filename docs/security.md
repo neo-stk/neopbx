@@ -59,16 +59,22 @@ another process (the local command below) reaches a running server within 15 sec
    under `/api` and a plain 403 elsewhere. The web caller's and the console's WebSockets are checked
    the same way before the upgrade.
 
-3. **The firewall set**, where the server may change the firewall (decision P154). The server keeps
-   one nftables table of its own, `inet neopbx_sip`: a set of the blocked networks and one input
-   chain that drops what they send to the SIP ports (the UDP, TCP and TLS listeners' ports), without
-   an answer and without a log line. Nothing else of the firewall is touched. The set never holds an
-   allowed network, a trunk's address (literal, or its host name looked up), an address a phone or
-   trunk was registered from in the last day (Asterisk's contacts), the server's own addresses, or
-   loopback: such an address is cut out of a blocked network, which then becomes the smallest
-   number of CIDR networks around it. The server rebuilds the table at start, after every change
-   of the list and every 30 seconds for the phones' addresses, and removes it when it stops. The
-   ACL above stays as the second wall.
+3. **The firewall set**, where the server may change the firewall (decisions P154, P154a). The
+   server keeps one nftables table of its own, `inet neopbx_sip_<id>`, named after the server's id,
+   so two servers on one host keep a table each: a set of the blocked networks and one input chain
+   that drops what they send to each SIP listener's port with that listener's protocol only (UDP to
+   the UDP port, TCP to the TCP and TLS ports), without an answer and without a log line. Nothing
+   else of the firewall is touched. The set never holds an allowed network, a trunk's address
+   (literal, or its host name looked up; when a lookup fails the last addresses stay), an address a
+   phone or trunk was registered from in the last day (Asterisk's contacts), the server's own
+   addresses, or loopback: such an address is cut out of a blocked network, which then becomes the
+   smallest number of CIDR networks around it. The server rebuilds the table at start and whenever
+   the list, one of these addresses or a port changes; every 30 seconds it looks again and, when
+   nothing changed, only checks that the table is still there (a reload of the host's firewall rules
+   removes it). It removes the table when it stops. The ACL above stays as the second wall.
+
+   The same addresses are permitted in Asterisk's ACL, after its denies, with or without the
+   firewall: a registered phone or a trunk is never blocked, also inside a blocked network.
 
 ### Where the server may change the firewall
 
@@ -89,22 +95,34 @@ it says so in the log and falls back.
 | What runs | With which rights |
 |---|---|
 | The server | `CAP_NET_ADMIN` (and `CAP_NET_BIND_SERVICE` for ports below 1024) as user `neopbx`, only where granted |
-| `nft -f -` | started by the server, inherits that capability; changes only `inet neopbx_sip` |
+| `nft -f -` | started by the server, inherits that capability; changes only `inet neopbx_sip_<id>` |
 | Asterisk | unchanged: no capability, and its ACL as before |
 
 ### Without the firewall
 
-Where the server may not change the firewall, Asterisk's ACL rejects blocked addresses with 403,
-and Asterisk's launcher keeps the two lines Asterisk writes for each rejected packet ("SIP ACL:
-Rejecting" and "did not pass ACL test") out of the log: it writes one line when an address is first
-rejected and one with the count once it has been quiet for a minute. Asterisk's remote console
-(`asterisk -r`) still shows every line. The Security page says which of the two is in
-effect and, without the firewall, why (`sip_block` in `GET /api/security/status`).
+Where the server may not change the firewall, Asterisk's ACL rejects blocked addresses with 403.
+A small program between Asterisk and its log (`neopbx-asterisk-log`, next to the launcher) keeps
+the two lines Asterisk writes for each rejected packet out of the log: it writes one line when an
+address is first rejected and one with the count once it has been quiet for a minute. It touches
+only lines that start exactly as Asterisk's own two lines start (`acl.c:<line>
+ast_apply_acl_internal: SIP ACL: Rejecting '<address>' ...` and
+`res_pjsip/pjsip_distributor.c:<line> apply_acl: Incoming SIP message from <address> did not pass
+ACL test`), takes nothing from them but an address that reads as an IP address, and runs or
+evaluates nothing it reads; every other line passes byte for byte, also one that holds these words
+in a caller's name or Call-ID. It counts at most 4,096 addresses at a time, the lines of further ones
+pass; a line more than five seconds behind the clock passes too, and when the program stops, the
+rest of the log passes as it is. It handles well over 20,000 lines a second with 2,000 addresses.
+Only Asterisk's standard output goes through it, and a restart of Asterisk keeps the one program
+it has. Asterisk's remote console (`asterisk -r`) still shows every line. The Security page says
+which of the two is in effect and, without the firewall, why (`sip_block` in
+`GET /api/security/status`).
 
-A new block changes `pjsip_acl.conf` alone. While calls are up, its reload of `res_pjsip.so`
-waits and comes within 30 seconds of the last call's end, so a block never touches running calls.
-With the firewall the new address is dropped at once all the same; without it, Asterisk rejects
-it from that reload on. A change of another SIP file reloads at once as before.
+A new block changes `pjsip_acl.conf` alone. Without the firewall Asterisk reloads `res_pjsip.so`
+for it at once, as for every other change. With the firewall, which drops the new address at
+once, the reload of a change that only adds blocks the table holds already waits while calls are
+up and comes within 30 seconds of the last call's end, so such a block never touches running
+calls. A removed block, a new allowed address, or a block the table does not hold yet reloads at
+once, calls or not.
 
 ### The admin's own address
 
