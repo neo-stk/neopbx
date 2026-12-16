@@ -3067,6 +3067,12 @@ abstract class AppLocalizations {
   /// **'{count} printouts are waiting and will be discarded.'**
   String desktopFaxQuitWaitingOther(String count);
 
+  /// Product key mobile.desktop.fax_refused_foreign
+  ///
+  /// In en, this message translates to:
+  /// **'A print from another account was removed. NeoPBX Fax takes prints from your account only.'**
+  String get desktopFaxRefusedForeign;
+
   /// Product key mobile.desktop.fax_refused_full
   ///
   /// In en, this message translates to:
@@ -3121,6 +3127,12 @@ abstract class AppLocalizations {
   /// **'{name} works as before. An administrator sets it up once more to finish an update.'**
   String desktopFaxStateMove(String name);
 
+  /// Product key mobile.desktop.fax_state_name_taken
+  ///
+  /// In en, this message translates to:
+  /// **'Another printer on this computer already has the fax printer\'s name. An administrator renames or removes it, then sets up the fax printer.'**
+  String get desktopFaxStateNameTaken;
+
   /// Product key mobile.desktop.fax_state_needs_admin
   ///
   /// In en, this message translates to:
@@ -3156,6 +3168,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} is ready. Printouts wait in the print queue while NeoPBX is closed.'**
   String desktopFaxStateReady(String name);
+
+  /// Product key mobile.desktop.fax_state_set_up_again
+  ///
+  /// In en, this message translates to:
+  /// **'The fax printer needs setting up again by an administrator.'**
+  String get desktopFaxStateSetUpAgain;
 
   /// Product key mobile.desktop.fax_state_signed_out
   ///
@@ -3402,6 +3420,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not connected: rings on the computer\'s output'**
   String get desktopRingDeviceGone;
+
+  /// Product key mobile.desktop.ring_needs_microphone
+  ///
+  /// In en, this message translates to:
+  /// **'Ringing on a headset needs the microphone permission.'**
+  String get desktopRingNeedsMicrophone;
 
   /// Product key mobile.desktop.ring_tone_system
   ///
@@ -6390,12 +6414,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove {name}?'**
   String settingsRemoveTitle(String name);
-
-  /// Product key mobile.settings.ring_mac_output
-  ///
-  /// In en, this message translates to:
-  /// **'A Mac rings on its own sound output.'**
-  String get settingsRingMacOutput;
 
   /// Product key webcaller.settings.ring_tone
   ///

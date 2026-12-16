@@ -1152,16 +1152,16 @@ Who else can use the install key and the session on the same computer:
 - CallKit, the telecom framework, push and the car have no desktop part: the call service runs
   without them, and a computer stays registered while the app runs.
 - Sound: the call engine plays and records the call itself. The app's own tones (ring-back, the
-  ring tone of Settings, the test tone) are the phone app's (`CallToneGenerator`), played on
-  Windows and Linux by the system's own player (`DesktopTonePlayer`: `PlaySound` in
-  `windows/runner/desktop_sound.cpp`; `paplay`, `pw-play` or `aplay` on Linux) and on macOS with
-  `just_audio`. There is no audio engine of the app's; devices come with the call engine.
+  ring tone of Settings, the test tone) are the phone app's (`CallToneGenerator`), played by the
+  system's own player (`DesktopTonePlayer`: `PlaySound` in `windows/runner/desktop_sound.cpp`;
+  `paplay`, `pw-play` or `aplay` on Linux; an AVPlayer in `DesktopSoundPlugin` of
+  `macos/Runner/AppDelegate.swift`). The call's own audio is the call engine's.
 - Ringing: a phone's call system rings (CallKit, the Android ringer); a computer has none, so the
   app rings itself while a call rings and no other call runs (`MobileCallService.ringsItself`).
   A call that rings during a call plays the call-waiting tone instead (425 Hz, twice 0.2 s, then
   5 s quiet, low under the call; `CallToneGenerator.callWaitingWav`), silent under do not disturb
   like the ringer (#1289). A phone's call system plays its own.
-- **Ring on** (Settings, Calls; Windows and Linux, #1291): the output the ringer and the test tone
+- **Ring on** (Settings, Calls; #1291, on macOS #1502): the output the ringer and the test tone
   play on, "Same as the computer" by default, so a loudspeaker can ring while the headset talks.
   Ring-back and the call-waiting tone belong to the call and play where it plays. The list is read
   again each time the picker opens, so an output plugged in since Settings opened is in it. A call
@@ -1186,9 +1186,26 @@ Who else can use the install key and the session on the same computer:
     Settings' preview and test tone. A ring tone preview never stops a call's ringing, and ring-back
     waits while the call-waiting tone plays. On a computer the app plays the call-waiting tone
     itself (a phone's call system plays its own).
-  - macOS plays the tones through `just_audio`, which cannot pick an output, so the row is not
-    shown there and the ring tone sheet says so; where the system lists no outputs the row is not
-    shown either. A preview whose sound is still being prepared when a call rings does not start.
+  - macOS lists the devices with output channels by name and UID (CoreAudio) and keeps the UID.
+    It plays through an AVPlayer set to that device (`audioOutputDeviceUniqueID`), as `just_audio`
+    plays: an AVAudioEngine or AVAudioPlayer opens the input side too on a device that has one (a
+    headset), and macOS asks for the microphone. A ring never makes macOS ask for it (P160): while the
+    app does not have the microphone permission (not asked, or denied), a ring on an output that also
+    takes sound in plays on the computer's own output, and Settings says under Ring on that ringing on
+    a headset needs the microphone permission, with the one action that gets it. With the permission
+    the chosen output rings; an output without an input side rings either way. The app only reads the
+    permission at a ring, never asks. On the default output the ring is checked no more than
+    `just_audio`'s was (coreaudiod checks a process's first sound, whichever player plays it; the
+    macOS job counts both). An output that is not there rings on the default. While it
+    rings the app looks every second whether the chosen output is still there and the ring still
+    plays; when not, the ring goes on on the default and the row says so. When the player cannot
+    play at all (an error, a build without the player), the same sound plays through `just_audio`
+    on the default (`BackedSoundPlayer`), the log says so with the system's code
+    (`ring_fallback`) and the row says it rings on the computer's output. Where the system lists
+    no outputs the row is not shown. A preview whose sound is still being prepared when a call
+    rings does not start. The macOS job plays all of this on two virtual outputs, measures it in
+    recordings of both, and checks that no microphone request reached macOS while it rang
+    (`tool/ci_desktop_sound_macos.sh`).
 - **The incoming-call window** (`incomingPopupProvider`, `IncomingPopup`): while the app is in the
   tray, a ringing call turns the window into concept C's small window, 360 by 104, at the lower
   corner on the strip's side, on top of other programs and without taking the keyboard: who

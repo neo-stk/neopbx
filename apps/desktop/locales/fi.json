@@ -97,6 +97,7 @@
 	"desktop.fax_quit_discard": "Lopeta ja hylkää",
 	"desktop.fax_printout_too_many": "Tulosteessa on yli {max} sivua, enemmän kuin faksissa saa olla.",
 	"desktop.fax_refused_full": "Tulostetta ei otettu vastaan: liian monta sivua odottaa. Lähetä tai peru ne ensin.",
+	"desktop.fax_refused_foreign": "Toisen tilin tuloste poistettiin. NeoPBX Fax ottaa vastaan vain sinun tilisi tulosteet.",
 	"desktop.fax_note_title": "Faksi numeroon {number}",
 	"desktop.fax_note_queued": "Odottaa lähetystä.",
 	"desktop.fax_note_sent": "Lähetetty, {pages} sivua.",
@@ -129,5 +130,7 @@
 	"desktop.fax_state_policy_off": "Ylläpitäjä on poistanut faksitulostimen käytöstä.",
 	"desktop.fax_state_busy": "Tulostinta otetaan käyttöön",
 	"desktop.fax_state_storage_error": "NeoPBX ei voinut tallentaa tulostimen asetusten muutoksia. Määritä tulostin uudelleen.",
-	"desktop.fax_state_failed": "Tulostinta ei voitu ottaa käyttöön: {reason}"
+	"desktop.fax_state_failed": "Faksitulostinta ei voitu ottaa käyttöön. Yritä uudelleen; jos se ei auta, käynnistä tietokone uudelleen ja yritä vielä kerran.",
+	"desktop.fax_state_set_up_again": "Järjestelmänvalvojan on otettava faksitulostin käyttöön uudelleen.",
+	"desktop.fax_state_name_taken": "Toisella tämän tietokoneen tulostimella on jo faksitulostimen nimi. Järjestelmänvalvoja nimeää sen uudelleen tai poistaa sen ja ottaa sitten faksitulostimen käyttöön."
 }

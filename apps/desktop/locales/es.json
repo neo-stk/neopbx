@@ -97,6 +97,7 @@
 	"desktop.fax_quit_discard": "Salir y descartar",
 	"desktop.fax_printout_too_many": "La impresión tiene más de {max} páginas, más de las que puede tener un fax.",
 	"desktop.fax_refused_full": "No se ha aceptado la impresión: hay demasiadas páginas esperando. Envíalas o cancélalas primero.",
+	"desktop.fax_refused_foreign": "Se ha quitado una impresión de otra cuenta. NeoPBX Fax solo acepta impresiones de tu cuenta.",
 	"desktop.fax_note_title": "Fax a {number}",
 	"desktop.fax_note_queued": "Esperando para enviarse.",
 	"desktop.fax_note_sent": "Enviado, {pages} páginas.",
@@ -129,5 +130,7 @@
 	"desktop.fax_state_policy_off": "Tu administrador ha desactivado la impresora de fax.",
 	"desktop.fax_state_busy": "Configurando la impresora",
 	"desktop.fax_state_storage_error": "NeoPBX no pudo guardar los cambios en la configuración de la impresora. Vuelve a configurarla.",
-	"desktop.fax_state_failed": "No se ha podido configurar la impresora: {reason}"
+	"desktop.fax_state_failed": "No se ha podido configurar la impresora de fax. Vuelve a intentarlo; si no funciona, reinicia el ordenador e inténtalo de nuevo.",
+	"desktop.fax_state_set_up_again": "Un administrador tiene que volver a configurar la impresora de fax.",
+	"desktop.fax_state_name_taken": "Otra impresora de este ordenador ya tiene el nombre de la impresora de fax. Un administrador le cambia el nombre o la elimina y luego configura la impresora de fax."
 }

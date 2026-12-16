@@ -65,6 +65,9 @@ func AccountAppData(sid string) (roaming, local string) {
 	if err != nil || profile == "" {
 		return "", ""
 	}
-	profile, _ = registry.ExpandString(profile)
+	// As the administrator's step reads it: no variable but %SystemDrive%, from Windows' own folder
+	if profile, err = expandProfile(profile); err != nil {
+		return "", ""
+	}
 	return filepath.Join(profile, "AppData", "Roaming"), filepath.Join(profile, "AppData", "Local")
 }
