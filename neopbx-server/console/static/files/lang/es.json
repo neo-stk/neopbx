@@ -2970,6 +2970,7 @@
     "kind_ring_group": "Grupo de timbrado",
     "kind_route_point": "Punto de enrutamiento",
     "length_invalid": "Las longitudes van de 0 a 32 dígitos, y la mayor no es menor que la menor.",
+    "lines_cannot_hide": "Las llamadas ocultas nunca usan estas líneas, porque su proveedor no puede ocultar un número: {lines}",
     "list_failed": "No se pudieron cargar las reglas.",
     "loading": "Cargando reglas…",
     "max_length": "Como mucho",

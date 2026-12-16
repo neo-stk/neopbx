@@ -2970,6 +2970,7 @@
     "kind_ring_group": "Ring group",
     "kind_route_point": "Route point",
     "length_invalid": "Lengths are 0 to 32 digits, and the longest is not below the shortest.",
+    "lines_cannot_hide": "Hidden calls never use these lines, as their provider cannot hide a number: {lines}",
     "list_failed": "The rules could not be loaded.",
     "loading": "Loading rules…",
     "max_length": "Longest",

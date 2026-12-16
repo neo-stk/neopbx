@@ -2970,6 +2970,7 @@
     "kind_ring_group": "Csengetési csoport",
     "kind_route_point": "Útválasztási pont",
     "length_invalid": "A hosszak 0–32 számjegyek, és a leghosszabb nem rövidebb a legrövidebbnél.",
+    "lines_cannot_hide": "A rejtett hívások soha nem használják ezeket a vonalakat, mert szolgáltatójuk nem tud számot elrejteni: {lines}",
     "list_failed": "A szabályokat nem sikerült betölteni.",
     "loading": "Szabályok betöltése…",
     "max_length": "Legfeljebb",

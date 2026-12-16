@@ -2970,6 +2970,7 @@
     "kind_ring_group": "響鈴群組",
     "kind_route_point": "路由點",
     "length_invalid": "長度為 0 到 32 位,且最長不可小於最短。",
+    "lines_cannot_hide": "隱藏號碼的通話不會使用這些線路,因為其供應商無法隱藏號碼:{lines}",
     "list_failed": "無法載入規則。",
     "loading": "正在載入規則…",
     "max_length": "最多",

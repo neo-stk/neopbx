@@ -2970,6 +2970,7 @@
     "kind_ring_group": "Belgroep",
     "kind_route_point": "Routeringspunt",
     "length_invalid": "Lengtes zijn 0 tot 32 cijfers, en de langste is niet korter dan de kortste.",
+    "lines_cannot_hide": "Verborgen gesprekken gebruiken deze lijnen nooit, omdat hun provider geen nummer kan verbergen: {lines}",
     "list_failed": "De regels konden niet worden geladen.",
     "loading": "Regels laden…",
     "max_length": "Hoogstens",

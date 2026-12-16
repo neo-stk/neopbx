@@ -2970,6 +2970,7 @@
     "kind_ring_group": "Ringgrupp",
     "kind_route_point": "Routningspunkt",
     "length_invalid": "Längder är 0 till 32 siffror, och den längsta är inte kortare än den kortaste.",
+    "lines_cannot_hide": "Dolda samtal använder aldrig de här linjerna, eftersom leverantören inte kan dölja ett nummer: {lines}",
     "list_failed": "Reglerna kunde inte läsas in.",
     "loading": "Läser in regler…",
     "max_length": "Högst",

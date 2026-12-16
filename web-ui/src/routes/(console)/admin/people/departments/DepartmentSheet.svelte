@@ -8,7 +8,14 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { ApiError } from '#lib/api/client.ts';
-	import { createDepartment, updateDepartment, type Department } from '#lib/api/departments.ts';
+	import {
+		createDepartment,
+		getDepartment,
+		updateDepartment,
+		type Department,
+		type NamedLine
+	} from '#lib/api/departments.ts';
+	import LinesThatCannotHide from '#lib/callrules/LinesThatCannotHide.svelte';
 	import { timeZones } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { changedOnly, rangeProblem } from '#lib/people/people.ts';
@@ -98,6 +105,26 @@
 			onclose();
 		}
 	});
+	// The lines a hidden call of the department's extensions never uses
+	// (P161a (5)), named while hiding is on
+	let linesThatCannotHide = $state<NamedLine[]>([]);
+	$effect(() => {
+		const id = department?.id;
+		if (!id || !form.values.hide_number) {
+			linesThatCannotHide = [];
+			return;
+		}
+		let current = true;
+		getDepartment(id).then(
+			(answer) => {
+				if (current) linesThatCannotHide = answer.lines_that_cannot_hide ?? [];
+			},
+			() => {}
+		);
+		return () => {
+			current = false;
+		};
+	});
 </script>
 
 <Sheet
@@ -143,6 +170,7 @@
 			error={form.errors.hide_number}
 			bind:checked={form.values.hide_number}
 		/>
+		<LinesThatCannotHide lines={linesThatCannotHide} />
 		<FormSection title={t('departments.range_title')}>
 			<p class="note">
 				{multiCompany || locked ? t('departments.range_note_companies') : t('departments.range_note')}

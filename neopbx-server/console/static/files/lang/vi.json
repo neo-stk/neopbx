@@ -2970,6 +2970,7 @@
     "kind_ring_group": "Nhóm đổ chuông",
     "kind_route_point": "Điểm định tuyến",
     "length_invalid": "Độ dài từ 0 đến 32 chữ số, và dài nhất không ngắn hơn ngắn nhất.",
+    "lines_cannot_hide": "Cuộc gọi ẩn số không bao giờ dùng các đường này, vì nhà cung cấp không ẩn được số: {lines}",
     "list_failed": "Không tải được các quy tắc.",
     "loading": "Đang tải quy tắc…",
     "max_length": "Tối đa",

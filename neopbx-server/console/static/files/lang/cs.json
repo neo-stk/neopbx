@@ -2970,6 +2970,7 @@
     "kind_ring_group": "Vyzváněcí skupina",
     "kind_route_point": "Směrovací bod",
     "length_invalid": "Délky jsou 0 až 32 číslic a nejdelší není kratší než nejkratší.",
+    "lines_cannot_hide": "Skryté hovory tyto linky nikdy nepoužijí, protože jejich poskytovatel neumí skrýt číslo: {lines}",
     "list_failed": "Pravidla se nepodařilo načíst.",
     "loading": "Načítání pravidel…",
     "max_length": "Nejvýše",

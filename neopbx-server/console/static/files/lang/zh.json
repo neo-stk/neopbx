@@ -2970,6 +2970,7 @@
     "kind_ring_group": "振铃组",
     "kind_route_point": "路由点",
     "length_invalid": "长度为 0 到 32 位,且最长不能小于最短。",
+    "lines_cannot_hide": "隐藏号码的通话不会使用这些线路,因为其供应商无法隐藏号码:{lines}",
     "list_failed": "无法加载规则。",
     "loading": "正在加载规则…",
     "max_length": "最多",

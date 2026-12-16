@@ -2970,6 +2970,7 @@
     "kind_ring_group": "링 그룹",
     "kind_route_point": "라우트 포인트",
     "length_invalid": "길이는 0~32자리이고, 최대는 최소보다 작을 수 없습니다.",
+    "lines_cannot_hide": "번호를 숨긴 통화는 이 회선을 사용하지 않습니다. 제공자가 번호를 숨길 수 없습니다: {lines}",
     "list_failed": "규칙을 불러오지 못했습니다.",
     "loading": "규칙을 불러오는 중…",
     "max_length": "최대",

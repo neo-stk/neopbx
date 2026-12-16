@@ -2970,6 +2970,7 @@
     "kind_ring_group": "Grup de apel",
     "kind_route_point": "Punct de rutare",
     "length_invalid": "Lungimile sunt între 0 și 32 de cifre, iar cea mai mare nu este sub cea mai mică.",
+    "lines_cannot_hide": "Apelurile ascunse nu folosesc niciodată aceste linii, deoarece furnizorul lor nu poate ascunde un număr: {lines}",
     "list_failed": "Regulile nu au putut fi încărcate.",
     "loading": "Se încarcă regulile…",
     "max_length": "Cel mult",

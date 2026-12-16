@@ -96,7 +96,10 @@ department's range, else 100 to 999), `GET /api/numbers/{number}` says who owns 
   fax, which has its own sender number that the setting must not touch (P161 (1)). Calls inside the phone system always show it, and an
   emergency call always carries it, whatever is set and dialled. In the console it is Show the
   number on outside calls on the extension and Hide the number on outside calls on the
-  department.
+  department. While hiding is on, both sheets name the lines a hidden call never uses because
+  their provider cannot hide a number (`lines_that_cannot_hide` on `GET /api/extensions/{id}`
+  and `GET /api/departments/{id}`, the lines the extension's or the department's outbound rules
+  use; P161a (5)).
 
 ### Destinations
 

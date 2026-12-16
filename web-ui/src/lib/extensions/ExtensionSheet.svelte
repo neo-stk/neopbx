@@ -12,7 +12,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { ApiError } from '#lib/api/client.ts';
-	import type { Department } from '#lib/api/departments.ts';
+	import { getDepartment, type Department, type NamedLine } from '#lib/api/departments.ts';
+	import LinesThatCannotHide from '#lib/callrules/LinesThatCannotHide.svelte';
 	import {
 		OUTBOUND_CALLS,
 		SHOW_NUMBER,
@@ -21,6 +22,7 @@
 		allExtensions,
 		createExtension,
 		freeNumbers,
+		getExtension,
 		setDIDDestination,
 		updateExtension,
 		type DID,
@@ -234,6 +236,33 @@
 	const departmentHides = $derived(
 		departments.find((d) => d.id === form.values.department_id)?.hide_number ?? false
 	);
+	// While the extension hides its number, the lines a hidden call never
+	// uses (P161a (5)): its own once saved in this department, else the
+	// department's
+	let linesThatCannotHide = $state<NamedLine[]>([]);
+	$effect(() => {
+		const hides =
+			form.values.show_number === 'never' || (form.values.show_number === 'department' && departmentHides);
+		const department = form.values.department_id;
+		if (!hides || !department) {
+			linesThatCannotHide = [];
+			return;
+		}
+		const own = extension && extension.department_id === department;
+		const read = own ? getExtension(extension.id) : getDepartment(department);
+		let current = true;
+		read.then(
+			(answer) => {
+				if (current) linesThatCannotHide = answer.lines_that_cannot_hide ?? [];
+			},
+			() => {
+				if (current) linesThatCannotHide = [];
+			}
+		);
+		return () => {
+			current = false;
+		};
+	});
 	const showNumberOptions = $derived(
 		SHOW_NUMBER.map((o) => ({
 			value: o,
@@ -369,6 +398,7 @@
 						bind:value={form.values.show_number}
 					/>{/snippet}
 			</Field>
+			<LinesThatCannotHide lines={linesThatCannotHide} />
 			<Field
 				label={t('extensions.emergency_caller_id')}
 				hint={t('extensions.emergency_caller_id_hint')}

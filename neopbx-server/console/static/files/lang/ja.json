@@ -2970,6 +2970,7 @@
     "kind_ring_group": "着信グループ",
     "kind_route_point": "ルートポイント",
     "length_invalid": "桁数は 0〜32 で、最大は最小以上にしてください。",
+    "lines_cannot_hide": "非通知の発信はこれらの回線を使いません。事業者が番号を非通知にできないためです: {lines}",
     "list_failed": "ルールを読み込めませんでした。",
     "loading": "ルールを読み込み中…",
     "max_length": "最大",

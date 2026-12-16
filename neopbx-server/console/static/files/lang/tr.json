@@ -2970,6 +2970,7 @@
     "kind_ring_group": "Çalma grubu",
     "kind_route_point": "Yönlendirme noktası",
     "length_invalid": "Uzunluklar 0 ile 32 rakam arasıdır ve en uzun, en kısadan kısa değildir.",
+    "lines_cannot_hide": "Gizli aramalar bu hatları hiç kullanmaz, çünkü sağlayıcıları numara gizleyemez: {lines}",
     "list_failed": "Kurallar yüklenemedi.",
     "loading": "Kurallar yükleniyor…",
     "max_length": "En fazla",

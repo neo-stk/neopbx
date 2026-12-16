@@ -9,6 +9,7 @@
 
 import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
+import { NamedLine } from './departments.ts';
 import { pageOf } from './users.ts';
 
 export const GroupMember = v.object({
@@ -90,7 +91,9 @@ export const ExtensionChoice = v.object({
 	ring_seconds: v.number(),
 	devices: v.number(),
 	created_at: v.string(),
-	updated_at: v.string()
+	updated_at: v.string(),
+	/** Only on one extension's answer; the pickers do not read it */
+	lines_that_cannot_hide: v.optional(v.array(NamedLine))
 });
 export type ExtensionChoice = v.InferOutput<typeof ExtensionChoice>;
 export const ExtensionChoicePage = pageOf(ExtensionChoice);

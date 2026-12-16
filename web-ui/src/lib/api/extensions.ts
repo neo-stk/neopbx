@@ -11,6 +11,7 @@
 
 import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
+import { NamedLine } from './departments.ts';
 import { DID, DIDPage } from './schedules.ts';
 import { pageOf } from './users.ts';
 
@@ -42,7 +43,9 @@ export const Extension = v.object({
 	ring_seconds: v.number(),
 	devices: v.number(),
 	created_at: Time,
-	updated_at: Time
+	updated_at: Time,
+	/** Only on one extension's answer: the lines a hidden call of it never uses, as their provider cannot hide a number */
+	lines_that_cannot_hide: v.optional(v.array(NamedLine))
 });
 export type Extension = v.InferOutput<typeof Extension>;
 

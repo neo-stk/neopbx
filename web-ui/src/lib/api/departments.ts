@@ -9,6 +9,10 @@ import * as v from 'valibot';
 import { Ok, api, wrapped } from './client.ts';
 import { pageOf } from './users.ts';
 
+/** A line by id and name; both empty for a line the viewer may not see */
+export const NamedLine = v.object({ id: v.string(), name: v.string() });
+export type NamedLine = v.InferOutput<typeof NamedLine>;
+
 export const Department = v.object({
 	id: v.string(),
 	name: v.string(),
@@ -27,7 +31,9 @@ export const Department = v.object({
 	/** How many accounts belong to it */
 	members: v.number(),
 	created_at: v.string(),
-	updated_at: v.string()
+	updated_at: v.string(),
+	/** Only on one department's answer: the lines a hidden call of its extensions never uses */
+	lines_that_cannot_hide: v.optional(v.array(NamedLine))
 });
 export type Department = v.InferOutput<typeof Department>;
 

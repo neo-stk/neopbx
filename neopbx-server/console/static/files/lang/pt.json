@@ -2970,6 +2970,7 @@
     "kind_ring_group": "Grupo de toque",
     "kind_route_point": "Ponto de encaminhamento",
     "length_invalid": "Os comprimentos vão de 0 a 32 dígitos, e o maior não é inferior ao menor.",
+    "lines_cannot_hide": "As chamadas ocultas nunca usam estas linhas, porque o seu fornecedor não pode ocultar um número: {lines}",
     "list_failed": "Não foi possível carregar as regras.",
     "loading": "A carregar regras…",
     "max_length": "No máximo",

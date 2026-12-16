@@ -2970,6 +2970,7 @@
     "kind_ring_group": "Gruppo di squillo",
     "kind_route_point": "Punto di instradamento",
     "length_invalid": "Le lunghezze vanno da 0 a 32 cifre, e la più lunga non è inferiore alla più corta.",
+    "lines_cannot_hide": "Le chiamate nascoste non usano mai queste linee, perché il loro operatore non può nascondere un numero: {lines}",
     "list_failed": "Impossibile caricare le regole.",
     "loading": "Caricamento delle regole…",
     "max_length": "Al massimo",

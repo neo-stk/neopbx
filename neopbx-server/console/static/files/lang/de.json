@@ -2970,6 +2970,7 @@
     "kind_ring_group": "Ringgruppe",
     "kind_route_point": "Routingpunkt",
     "length_invalid": "Längen sind 0 bis 32 Ziffern, und die längste ist nicht kürzer als die kürzeste.",
+    "lines_cannot_hide": "Anrufe mit unterdrückter Rufnummer nehmen diese Leitungen nie, weil ihr Anbieter keine Rufnummer unterdrücken kann: {lines}",
     "list_failed": "Die Regeln konnten nicht geladen werden.",
     "loading": "Regeln werden geladen…",
     "max_length": "Höchstens",

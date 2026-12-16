@@ -2970,6 +2970,7 @@
     "kind_ring_group": "Grupa dzwonienia",
     "kind_route_point": "Punkt routingu",
     "length_invalid": "Długości to od 0 do 32 cyfr, a najdłuższa nie jest krótsza niż najkrótsza.",
+    "lines_cannot_hide": "Ukryte połączenia nigdy nie używają tych linii, bo ich operator nie może ukryć numeru: {lines}",
     "list_failed": "Nie udało się wczytać reguł.",
     "loading": "Wczytywanie reguł…",
     "max_length": "Najwyżej",

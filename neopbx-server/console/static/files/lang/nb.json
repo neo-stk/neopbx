@@ -2970,6 +2970,7 @@
     "kind_ring_group": "Ringegruppe",
     "kind_route_point": "Rutingpunkt",
     "length_invalid": "Lengder er 0 til 32 sifre, og den lengste er ikke kortere enn den korteste.",
+    "lines_cannot_hide": "Skjulte anrop bruker aldri disse linjene, fordi leverandøren ikke kan skjule et nummer: {lines}",
     "list_failed": "Reglene kunne ikke lastes inn.",
     "loading": "Laster inn regler…",
     "max_length": "Høyst",

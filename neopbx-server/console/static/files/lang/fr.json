@@ -2970,6 +2970,7 @@
     "kind_ring_group": "Groupe d'appel",
     "kind_route_point": "Point de routage",
     "length_invalid": "Les longueurs vont de 0 à 32 chiffres, et la plus longue n'est pas inférieure à la plus courte.",
+    "lines_cannot_hide": "Les appels masqués n'utilisent jamais ces lignes, car leur opérateur ne peut pas masquer un numéro : {lines}",
     "list_failed": "Impossible de charger les règles.",
     "loading": "Chargement des règles…",
     "max_length": "Au plus",

@@ -2970,6 +2970,7 @@
     "kind_ring_group": "Soittoryhmä",
     "kind_route_point": "Reitityspiste",
     "length_invalid": "Pituudet ovat 0–32 numeroa, eikä pisin ole lyhyempi kuin lyhin.",
+    "lines_cannot_hide": "Piilotetut puhelut eivät koskaan käytä näitä linjoja, koska niiden palveluntarjoaja ei voi piilottaa numeroa: {lines}",
     "list_failed": "Sääntöjä ei voitu ladata.",
     "loading": "Ladataan sääntöjä…",
     "max_length": "Enintään",

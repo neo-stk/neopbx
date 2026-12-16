@@ -2970,6 +2970,7 @@
     "kind_ring_group": "Grup dering",
     "kind_route_point": "Titik rute",
     "length_invalid": "Panjang 0 sampai 32 digit, dan yang terpanjang tidak lebih pendek dari yang terpendek.",
+    "lines_cannot_hide": "Panggilan tersembunyi tidak pernah memakai saluran ini, karena penyedianya tidak bisa menyembunyikan nomor: {lines}",
     "list_failed": "Aturan tidak dapat dimuat.",
     "loading": "Memuat aturan…",
     "max_length": "Paling banyak",
