@@ -535,7 +535,9 @@ wait_healthy() {
 			state=$(health_of "$c")
 			[ "$state" = healthy ] && break
 			if [ "$SECONDS" -ge "$deadline" ]; then
-				docker logs --tail 40 "$c" 2>&1 | sed 's/^/  | /' >&2 || true
+				# The log holds text callers sent: no control characters
+				# reach the terminal
+				docker logs --tail 40 "$c" 2>&1 | LC_ALL=C tr -d '\000-\010\013-\037\177' | sed 's/^/  | /' >&2 || true
 				die "$c is not healthy after $HEALTH_TIMEOUT seconds (state: $state)." \
 					"Its log: neopbx-docker.sh logs ${c#neopbx-}"
 			fi
