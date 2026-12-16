@@ -3005,6 +3005,33 @@ class AppLocalizationsUk extends AppLocalizations {
   String get password => 'Пароль';
 
   @override
+  String get phoneSetupCopy => 'Копіювати посилання';
+
+  @override
+  String get phoneSetupExpired => 'Термін дії посилання для налаштування минув.';
+
+  @override
+  String get phoneSetupHide => 'Сховати';
+
+  @override
+  String get phoneSetupLink => 'Посилання для налаштування застосунку';
+
+  @override
+  String get phoneSetupQr => 'QR-код для налаштування застосунку';
+
+  @override
+  String get phoneSetupReplace => 'Замінити';
+
+  @override
+  String get phoneSetupScan => 'Відскануйте цей код у NeoPBX. Посилання одноразове й діє п’ять хвилин.';
+
+  @override
+  String get phoneSetupShow => 'Показати QR-код';
+
+  @override
+  String get phoneSetupTitle => 'Налаштувати застосунок на телефоні';
+
+  @override
   String get pushCheckBattery => 'Економія заряду може заважати дзвінкам дзвонити, коли NeoPBX працює у фоні.';
 
   @override

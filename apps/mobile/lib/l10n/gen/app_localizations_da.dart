@@ -3003,6 +3003,33 @@ class AppLocalizationsDa extends AppLocalizations {
   String get password => 'Adgangskode';
 
   @override
+  String get phoneSetupCopy => 'Kopiér link';
+
+  @override
+  String get phoneSetupExpired => 'Opsætningslinket er udløbet.';
+
+  @override
+  String get phoneSetupHide => 'Skjul';
+
+  @override
+  String get phoneSetupLink => 'Link til opsætning af telefonappen';
+
+  @override
+  String get phoneSetupQr => 'QR-kode til opsætning af telefonappen';
+
+  @override
+  String get phoneSetupReplace => 'Erstat';
+
+  @override
+  String get phoneSetupScan => 'Scan koden i NeoPBX-appen. Linket virker én gang og udløber efter fem minutter.';
+
+  @override
+  String get phoneSetupShow => 'Vis QR-kode';
+
+  @override
+  String get phoneSetupTitle => 'Konfigurer telefonappen';
+
+  @override
   String get pushCheckBattery => 'Batterisparing kan forhindre opkald i at ringe, når NeoPBX er i baggrunden.';
 
   @override

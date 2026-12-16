@@ -3019,6 +3019,33 @@ class AppLocalizationsNl extends AppLocalizations {
   String get password => 'Wachtwoord';
 
   @override
+  String get phoneSetupCopy => 'Link kopiëren';
+
+  @override
+  String get phoneSetupExpired => 'De instellink is verlopen.';
+
+  @override
+  String get phoneSetupHide => 'Verbergen';
+
+  @override
+  String get phoneSetupLink => 'Instellink voor de telefoonapp';
+
+  @override
+  String get phoneSetupQr => 'QR-code voor het instellen van de telefoonapp';
+
+  @override
+  String get phoneSetupReplace => 'Vervangen';
+
+  @override
+  String get phoneSetupScan => 'Scan deze code in de NeoPBX-app. De link werkt één keer en verloopt na vijf minuten.';
+
+  @override
+  String get phoneSetupShow => 'QR-code tonen';
+
+  @override
+  String get phoneSetupTitle => 'De telefoonapp instellen';
+
+  @override
   String get pushCheckBattery => 'Batterijbesparing kan gesprekken tegenhouden als NeoPBX op de achtergrond is.';
 
   @override

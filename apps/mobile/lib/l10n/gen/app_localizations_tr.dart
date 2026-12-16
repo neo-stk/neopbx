@@ -3004,6 +3004,34 @@ class AppLocalizationsTr extends AppLocalizations {
   String get password => 'Parola';
 
   @override
+  String get phoneSetupCopy => 'Bağlantıyı kopyala';
+
+  @override
+  String get phoneSetupExpired => 'Kurulum bağlantısının süresi doldu.';
+
+  @override
+  String get phoneSetupHide => 'Gizle';
+
+  @override
+  String get phoneSetupLink => 'Telefon uygulaması kurulum bağlantısı';
+
+  @override
+  String get phoneSetupQr => 'Telefon uygulaması kurulum QR kodu';
+
+  @override
+  String get phoneSetupReplace => 'Değiştir';
+
+  @override
+  String get phoneSetupScan =>
+      'Bu kodu NeoPBX uygulamasında tara. Bağlantı bir kez kullanılır ve beş dakika sonra süresi dolar.';
+
+  @override
+  String get phoneSetupShow => 'QR kodunu göster';
+
+  @override
+  String get phoneSetupTitle => 'Telefon uygulamasını kur';
+
+  @override
   String get pushCheckBattery => 'NeoPBX arka plandayken pil tasarrufu aramaların çalmasını engelleyebilir.';
 
   @override

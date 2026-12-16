@@ -3008,6 +3008,34 @@ class AppLocalizationsId extends AppLocalizations {
   String get password => 'Kata sandi';
 
   @override
+  String get phoneSetupCopy => 'Salin tautan';
+
+  @override
+  String get phoneSetupExpired => 'Tautan penyiapan telah kedaluwarsa.';
+
+  @override
+  String get phoneSetupHide => 'Sembunyikan';
+
+  @override
+  String get phoneSetupLink => 'Tautan penyiapan aplikasi ponsel';
+
+  @override
+  String get phoneSetupQr => 'Kode QR penyiapan aplikasi ponsel';
+
+  @override
+  String get phoneSetupReplace => 'Ganti';
+
+  @override
+  String get phoneSetupScan =>
+      'Pindai kode ini di aplikasi NeoPBX. Tautan berlaku sekali dan kedaluwarsa dalam lima menit.';
+
+  @override
+  String get phoneSetupShow => 'Tampilkan kode QR';
+
+  @override
+  String get phoneSetupTitle => 'Siapkan aplikasi di ponsel';
+
+  @override
   String get pushCheckBattery =>
       'Penghemat baterai dapat menghalangi panggilan berdering saat NeoPBX berjalan di latar belakang.';
 
