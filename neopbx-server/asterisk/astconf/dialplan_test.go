@@ -186,15 +186,17 @@ func TestFailsafeTakesExactlyTheEnginesEmergencyNumbers(t *testing.T) {
 		seps := filterChars(numbering.EmergencySeparators)
 		raw := "${" + failsafeVar + "}"
 		num := "${" + dialledVar + "}"
-		// A string that starts with a separator goes in again with an
-		// opening bracket in front, which the reading drops (#1957)
+		// A string that starts with a separator sets the variable the
+		// reading reads and goes on at its next step, so it never goes
+		// into a Goto, which would cut it at 79 bytes (#1957)
 		var want []string
-		for _, p := range separatorFirst() {
-			want = append(want, "exten => "+p+",1,Goto("+FailsafeDeviceContext+",(${REPLACE(EXTEN,\\,:X,x)},1)")
+		for _, p := range []string{"_[ ).]!", "_[\u00a0\u2010\u3000]!"} {
+			want = append(want, "exten => "+p+",1,Set("+failsafeVar+"=${REPLACE(EXTEN,\\,:X,x)})",
+				"same => n,Goto("+FailsafeDeviceContext+",(,read)")
 		}
 		want = append(want,
 			"exten => "+anyNumber+",1,Set("+failsafeVar+"=${REPLACE(EXTEN,\\,:X,x)})",
-			"same => n,Set("+dialledVar+"="+raw+")",
+			"same => n(read),Set("+dialledVar+"="+raw+")",
 			"same => n,Set("+dialledVar+"=${TOLOWER("+num+")})",
 		)
 		// The dashes and spaces text carries go, each as a whole character

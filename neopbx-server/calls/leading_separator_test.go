@@ -4,6 +4,9 @@ package calls_test
 
 import (
 	"context"
+	"fmt"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -27,7 +30,7 @@ func TestAnEmergencyNumberWithASeparatorInFrontIsPlaced(t *testing.T) {
 			placed := []string{
 				"%20112",       // a space
 				")112",         // a closing bracket
-				"-112",         // a hyphen
+				"-112",         // a hyphen, which matched already: Asterisk skips it
 				".112",         // a dot
 				"%C2%A0112",    // a no-break space
 				"%C2%AD112",    // a soft hyphen
@@ -75,3 +78,79 @@ func TestAnEmergencyNumberWithASeparatorInFrontIsPlaced(t *testing.T) {
 	}
 }
 
+// The engine and the failsafe read a long string with a separator in
+// front alike, at 78, 79 and 80 bytes (Asterisk keeps 79): the failsafe
+// reads every byte the engine reads, so ")" and 75 dashes before 112 are
+// placed and ")" and 74 dashes before 1125 are not, with the engine up and
+// down (#1957).
+func TestTheEngineAndTheFailsafeReadALongStringWithASeparatorInFrontAlike(t *testing.T) {
+	t.Parallel()
+	pad := func(first, fill, number string, size int) string {
+		return first + strings.Repeat(fill, size-len(first)-len(number)) + number
+	}
+	var dialled []string
+	for _, size := range []int{78, 79, 80} {
+		for _, fill := range []string{"-", "."} {
+			dialled = append(dialled, pad(")", fill, "112", size), pad(")", fill, "1125", size))
+		}
+	}
+	// What the engine's reading gives for the strings Asterisk keeps whole
+	want := map[string]bool{}
+	for _, size := range []int{78, 79} {
+		for _, fill := range []string{"-", "."} {
+			want[pad(")", fill, "112", size)] = true
+			want[pad(")", fill, "1125", size)] = false
+		}
+	}
+	var mu sync.Mutex
+	placed := map[string]map[string]bool{}
+	t.Run("modes", func(t *testing.T) {
+		for _, mode := range []string{"engine", "failsafe"} {
+			t.Run(mode, func(t *testing.T) {
+				t.Parallel()
+				pbx := calls.Start(t, emergencyFormsSetup(mode == "failsafe"))
+				ctx := pbx.Context()
+				a1 := pbx.Phone("a1")
+				got := map[string]bool{}
+				for _, d := range dialled {
+					out, err := a1.Dial(ctx, d)
+					must(t, err)
+					wctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+					err = out.WaitAnswered(wctx)
+					cancel()
+					if err != nil {
+						_ = out.Hangup(ctx)
+						got[d] = false
+						continue
+					}
+					got[d] = true
+					must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
+					must(t, out.Hangup(ctx))
+				}
+				recs, err := pbx.Carrier.Records(ctx)
+				must(t, err)
+				for _, r := range recs {
+					if r.Emergency() && r.Number != "112" {
+						t.Errorf("an emergency call went out as %q", r.Number)
+					}
+				}
+				pbx.AssertIdle(ctx)
+				mu.Lock()
+				placed[mode] = got
+				mu.Unlock()
+			})
+		}
+	})
+	if len(placed) != 2 {
+		t.Fatal("a mode did not finish")
+	}
+	for _, d := range dialled {
+		name := fmt.Sprintf("%d bytes, %q between, ends %s", len(d), d[1:2], d[len(d)-4:])
+		if placed["engine"][d] != placed["failsafe"][d] {
+			t.Errorf("%s: the engine placed it %v, the failsafe %v", name, placed["engine"][d], placed["failsafe"][d])
+		}
+		if w, ok := want[d]; ok && placed["engine"][d] != w {
+			t.Errorf("%s: placed %v, want %v", name, placed["engine"][d], w)
+		}
+	}
+}

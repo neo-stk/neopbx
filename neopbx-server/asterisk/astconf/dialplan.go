@@ -16,13 +16,17 @@ const anyNumber = "_[0-9*#+(]!"
 
 // separatorFirst are the patterns of a dialled string that starts with a
 // separator the engine and the failsafe drop when they read a number: a
-// space, ")", "-" or ".", and the no-break space and the dashes and
-// spaces text carries (numbering.TypographicSeparators), by their first
-// byte. What either would read as an emergency number reaches them, also
-// pasted as " 112" (P158a (1), #1957). None matches a letter, so none
-// matches a special extension (h, i, s, t). Tabs and the other control
-// characters cannot be written into the dialplan, nor can a "/", so a
-// string that starts with one still matches nothing.
+// space, ")" or ".", and the no-break space and the dashes and spaces
+// text carries (numbering.TypographicSeparators). What either would read
+// as an emergency number reaches them, also pasted as " 112" (P158a (1),
+// #1957). A "-" in front needs no pattern: Asterisk skips a dash in the
+// dialled string while it matches, so anyNumber takes "-112". The last
+// set holds every byte of those characters, so a string that starts with
+// one of their bytes alone (0x80, 0x90 or 0xA0) enters too; the engine
+// and the failsafe read it as they read any byte. None matches a letter,
+// so none matches a special extension (h, i, s, t). Tabs and the other
+// control characters cannot be written into the dialplan, nor can a "/",
+// so a string that starts with one still matches nothing.
 func separatorFirst() []string {
 	set := "\u00a0"
 	seen := map[byte]bool{set[0]: true}
@@ -35,7 +39,7 @@ func separatorFirst() []string {
 	// No "/": written in an extension name it starts its caller ID part,
 	// and a range around it would take digits too, which the failsafe
 	// would then send round in a loop
-	return []string{"_[ )]!", "_[-.]!", "_[" + set + "]!"}
+	return []string{"_[ ).]!", "_[" + set + "]!"}
 }
 
 // dialledVar holds a dialled string without the characters people write
@@ -415,13 +419,18 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 	// expression; the REGEX only reads digits, *, # and +.
 	digits := filterChars(numbering.EmergencyDigits)
 	// A string that starts with a separator (separatorFirst) is read the
-	// same way: an opening bracket goes in front, which the reading drops
-	// as it drops the separator, and anyNumber takes it.
+	// same way: it sets the variable the reading reads and goes on at the
+	// reading's next step, under "(", which anyNumber takes. The string
+	// itself never goes into a Goto, which would cut it at 79 bytes, so
+	// the failsafe reads every byte the engine reads. The reading drops
+	// the separator, so the clean string is always shorter and goes on as
+	// that.
 	for _, p := range separatorFirst() {
-		w.dialplan(fmt.Sprintf("exten => %s,1,Goto(%s,(%s,1)", p, FailsafeDeviceContext, safeExten))
+		w.dialplan(fmt.Sprintf("exten => %s,1,Set(%s=%s)", p, failsafeVar, safeExten))
+		w.dialplan(fmt.Sprintf(" same => n,Goto(%s,(,read)", FailsafeDeviceContext))
 	}
 	w.dialplan(fmt.Sprintf("exten => %s,1,Set(%s=%s)", anyNumber, failsafeVar, safeExten))
-	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${%s})", dialledVar, failsafeVar))
+	w.dialplan(fmt.Sprintf(" same => n(read),Set(%s=${%s})", dialledVar, failsafeVar))
 	// A p or w (a phone's pause and wait) and the word "ext" end the
 	// number too (P158): in small letters, "ext" and both become an x.
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${TOLOWER(${%s})})", dialledVar, dialledVar))
