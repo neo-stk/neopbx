@@ -6,8 +6,10 @@ function watch() {
 	const said: string[] = [];
 	const timers: Array<{ run: () => void; ms: number; cancelled: boolean }> = [];
 	let gaveUp = 0;
+	let onItsWay = true;
 	const w = new LoadWatch({
 		load: (url) => loads.push(url),
+		pending: () => onItsWay,
 		stuck: (url, attempt) => said.push(`${url} ${attempt}`),
 		giveUp: () => gaveUp++,
 		later: (run, ms) => {
@@ -23,7 +25,17 @@ function watch() {
 		t.cancelled = true;
 		t.run();
 	};
-	return { w, loads, said, pending, elapse, gaveUp: () => gaveUp };
+	return {
+		w,
+		loads,
+		said,
+		pending,
+		elapse,
+		gaveUp: () => gaveUp,
+		arrived: () => {
+			onItsWay = false;
+		}
+	};
 }
 
 describe('a page the app loads into a system window', () => {
@@ -75,5 +87,18 @@ describe('a page the app loads into a system window', () => {
 		for (let i = 0; i < LOAD_RETRIES; i++) s.elapse();
 		expect(s.gaveUp()).toBe(0);
 		expect(s.loads.slice(2)).toEqual(Array(LOAD_RETRIES + 1).fill('https://pbx.example/faxes'));
+	});
+});
+
+describe('a page the app loaded that ended without arriving', () => {
+	it('(replaced by a move inside the page) is not loaded again', () => {
+		const s = watch();
+		s.w.load('https://pbx.example/phone/fax');
+		s.arrived();
+		s.elapse();
+		expect(s.loads).toEqual(['https://pbx.example/phone/fax']);
+		expect(s.said).toEqual([]);
+		expect(s.gaveUp()).toBe(0);
+		expect(s.pending()).toHaveLength(0);
 	});
 });

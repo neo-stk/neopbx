@@ -727,6 +727,7 @@ function createSystemHost(system: PhoneSystem, show: boolean): SystemHost {
 				// A load that does not arrive is said by did-fail-load, or by the watch
 				if (!win.isDestroyed()) win.loadURL(url).catch(() => undefined);
 			},
+			pending: () => !win.isDestroyed() && win.webContents.isLoadingMainFrame(),
 			stuck: (_url, attempt) => diagnostics.warn('system.load_stuck', `id=${system.id} attempt=${attempt}`),
 			giveUp: () => enterOffline(host, false),
 			later: (run, ms) => {
@@ -829,8 +830,11 @@ function createSystemHost(system: PhoneSystem, show: boolean): SystemHost {
 		enterOffline(host, isCertErr);
 	});
 
-	// A page arrived in the window: what the app loaded or where the person went
+	// A page arrived in the window: what the app loaded, where the person went, or a move inside the page
 	win.webContents.on('did-navigate', () => host.loads.settled());
+	win.webContents.on('did-navigate-in-page', (_e, _url, isMainFrame) => {
+		if (isMainFrame) host.loads.settled();
+	});
 
 	host.loads.load(`${system.origin}/phone`);
 	return host;
