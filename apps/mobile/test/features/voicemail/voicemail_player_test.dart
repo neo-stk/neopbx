@@ -1,7 +1,9 @@
 import 'dart:convert';
 
+import 'package:audio_session/audio_session.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neopbx/features/car/car_wiring.dart' show carVoicemailAudio;
 import 'package:neopbx/features/voicemail/voicemail_audio_platform.dart';
 import 'package:neopbx/features/voicemail/voicemail_player.dart';
 import 'package:neopbx/features/voicemail/wav_encoder.dart';
@@ -82,6 +84,9 @@ void main() {
     expect(native.loaded, wav);
     expect(ascii.decode(native.loaded!.sublist(0, 4)), 'RIFF');
     expect(native.argsOf('load', 'speaker').single, isFalse);
+    // Media, as just_audio played it while nothing set the session.
+    expect(native.argsOf('load', 'usage').single, AndroidAudioUsage.media.value);
+    expect(native.argsOf('load', 'contentType').single, AndroidAudioContentType.unknown.index);
     expect(player.current.status, VoicemailPlaybackStatus.paused);
     expect(player.current.duration, const Duration(milliseconds: 2500));
     expect(justAudio, isEmpty);
@@ -149,6 +154,22 @@ void main() {
     await player.play();
     expect(native.argsOf('seek', 'positionMs').last, 0);
     expect(player.current.position, Duration.zero);
+  });
+
+  test('a message played from the car plays as spoken media (#967)', () async {
+    final native = _NativePlayerFake();
+    final platform = FakeVoicemailAudioPlatform();
+    final player = NativeVoicemailPlayer(platform);
+    addTearDown(() async {
+      await player.dispose();
+      await platform.dispose();
+      native.dispose();
+    });
+    await player.loadBytes('msg:v1', encodePcm16Wav(Uint8List(16000)));
+    await carVoicemailAudio();
+    await player.play();
+    expect(native.argsOf('play', 'usage').single, AndroidAudioUsage.media.value);
+    expect(native.argsOf('play', 'contentType').single, AndroidAudioContentType.speech.index);
   });
 
   test('defaults to earpiece and cycles speeds 1x, 1.5x, 2x', () async {
