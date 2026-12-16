@@ -249,6 +249,12 @@ class FaxProcessWindow : public Win32Window {
       if (g_channel) g_channel->InvokeMethod("closed", nullptr);
       return 0;
     }
+    if (message == kFaxEnded) {
+      // The app is gone: the engine ends inside the message loop, as the main
+      // window's does, and the process quits after it
+      DestroyWindow(window);
+      return 0;
+    }
     if (auto handled = HandleFaxProcessMessage(window, message, wparam, lparam)) return *handled;
     if (controller_) {
       if (auto handled = controller_->HandleTopLevelWindowProc(window, message, wparam, lparam)) return *handled;
@@ -299,7 +305,6 @@ std::optional<LRESULT> HandleFaxProcessMessage(HWND window, UINT message, WPARAM
   }
   if (message == kFaxEnded) {
     if (g_channel) g_channel->InvokeMethod("ended", nullptr);
-    if (g_app_window == nullptr) PostQuitMessage(0);
     return 0;
   }
   return std::nullopt;
@@ -312,6 +317,7 @@ int RunFaxWindowProcess(const flutter::DartProject& project, const std::wstring&
                             FILE_FLAG_OVERLAPPED, nullptr);
   if (pipe == INVALID_HANDLE_VALUE) return EXIT_FAILURE;
   FaxProcessWindow window(project);
+  window.SetQuitOnClose(true);
   if (!window.Create(L"NeoPBX Fax", Win32Window::Point(0, 0), Win32Window::Size(392, 720))) {
     CloseHandle(pipe);
     return EXIT_FAILURE;
