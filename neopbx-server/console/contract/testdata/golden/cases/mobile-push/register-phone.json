@@ -41,7 +41,8 @@
     "kind": "json",
     "json": {
      "data": {
-      "server_id": ""
+      "server_id": "",
+      "wakes_failing": false
      },
      "success": true
     }

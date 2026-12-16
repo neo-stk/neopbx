@@ -702,16 +702,17 @@ class _FakePushApi implements PushServerApi {
   /// What `GET .../push/pending?handle=` answers, by handle.
   final Map<String, List<PushItem>> items = <String, List<PushItem>>{};
   String serverId = 'srv-fernhill';
+  bool wakesFailing = false;
   Future<void> Function()? beforeReply;
 
   @override
-  Future<String> register({
+  Future<PushRegistrationAnswer> register({
     required String deviceId,
     required String sipPassword,
     required PushRegistration registration,
   }) async {
     registered.add((deviceId: deviceId, sipPassword: sipPassword, registration: registration));
-    return serverId;
+    return PushRegistrationAnswer(serverId: serverId, wakesFailing: wakesFailing);
   }
 
   @override
@@ -3290,6 +3291,43 @@ void main() {
         service.pushReachable = push.isRegistered;
         expect(push.isRegistered('fernhill'), isFalse);
         expect(telecom.config.pushServerIds, isEmpty);
+        service.setScreenShown(false);
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        expect(service.registrationStateOf('fernhill'), ce.RegistrationState.registered);
+      });
+
+      test('an app whose wakes stopped going out stays registered off the screen (#903)', () async {
+        await sync([_system('fernhill')]);
+        await startPush();
+        service
+          ..pushReachable = push.isRegistered
+          ..confirmPushReach = push.confirmReach;
+        expect(push.isRegistered('fernhill'), isTrue);
+
+        // The relay starts refusing this phone's wakes while the app runs.
+        pushApi.wakesFailing = true;
+        final before = pushApi.registered.length;
+        service.setScreenShown(false);
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        expect(pushApi.registered.length, greaterThan(before), reason: 'asked again before leaving SIP');
+        expect(push.isRegistered('fernhill'), isFalse);
+        expect(service.registrationStateOf('fernhill'), ce.RegistrationState.registered);
+
+        // Wakes go out again: the next time it leaves the screen it sleeps.
+        pushApi.wakesFailing = false;
+        service.setScreenShown(true);
+        service.setScreenShown(false);
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        expect(service.registrationStateOf('fernhill'), ce.RegistrationState.off);
+      });
+
+      test('push turned off while the app runs keeps it registered off the screen (#903)', () async {
+        await sync([_system('fernhill')]);
+        await startPush();
+        service
+          ..pushReachable = push.isRegistered
+          ..confirmPushReach = push.confirmReach;
+        pushApi.serverId = '';
         service.setScreenShown(false);
         await Future<void>.delayed(const Duration(milliseconds: 120));
         expect(service.registrationStateOf('fernhill'), ce.RegistrationState.registered);

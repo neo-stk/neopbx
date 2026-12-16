@@ -225,6 +225,11 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   /// sets it. Without it the app stays registered, the only way calls arrive.
   bool Function(String systemId)? pushReachable;
 
+  /// Asks the server again whether a wake reaches this phone on [systemId],
+  /// right before the app leaves SIP (#903): push turned off or wakes that
+  /// no longer go out keep it registered.
+  Future<void> Function(String systemId)? confirmPushReach;
+
   // Whether the app is on the screen (resumed or inactive). A push that
   // starts the app runs it without a screen.
   bool _screenShown;
@@ -590,6 +595,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     if (shown) {
       _idleTimer?.cancel();
       _idleTimer = null;
+      _reachAsked = false;
       for (final slot in _slots.values) {
         if (!slot.sleeping) continue;
         slot.sleeping = false;
@@ -610,37 +616,60 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       _movedCall == null &&
       _slots.values.every((s) => s.engine.state.calls.every((c) => c.isEnded));
 
-  bool _canSleep(_SystemSlot slot) {
+  bool _canSleep(_SystemSlot slot, {bool askReach = false}) {
     final reachable = pushReachable;
     final reg = slot.engine.state.registration;
     return reachable != null &&
         !slot.sleeping &&
         reg != ce.RegistrationState.off &&
         reg != ce.RegistrationState.failed &&
-        reachable(slot.system.id);
+        (askReach || reachable(slot.system.id));
   }
+
+  /// Whether the app asked the servers about push since it left the screen:
+  /// once per time off the screen, so a phone whose wakes fail asks again
+  /// the next time, not every few seconds (#903).
+  bool _reachAsked = false;
+
+  bool get _mayAskReach => confirmPushReach != null && !_reachAsked;
 
   /// Looks again whether the app may unregister (#868): no screen, no call,
   /// and a phone system a push can reach. The push service calls it once a
   /// registration reached the server.
   void checkIdle() {
     if (_disposed) return;
-    if (!_idle || !_slots.values.any(_canSleep)) {
+    if (!_idle || !_slots.values.any((s) => _canSleep(s, askReach: _mayAskReach))) {
       _idleTimer?.cancel();
       _idleTimer = null;
       return;
     }
     _idleTimer ??= Timer(idleUnregisterAfter, () {
       _idleTimer = null;
-      if (_disposed || !_idle) return;
-      for (final slot in _slots.values.where(_canSleep).toList(growable: false)) {
-        slot.sleeping = true;
-        diagnostics.record('sip_asleep', 'system=${_slots.keys.toList().indexOf(slot.system.id) + 1}', {
-          'system': _slots.keys.toList().indexOf(slot.system.id) + 1,
-        });
-        unawaited(slot.engine.stop());
-      }
+      unawaited(_sleepIdle());
     });
+  }
+
+  Future<void> _sleepIdle() async {
+    if (_disposed || !_idle) return;
+    final confirm = confirmPushReach;
+    if (confirm != null && !_reachAsked) {
+      _reachAsked = true;
+      for (final slot in _slots.values.where((s) => _canSleep(s, askReach: true)).toList(growable: false)) {
+        try {
+          await confirm(slot.system.id);
+        } on Object {
+          // Unanswered: what the last registration said stands.
+        }
+      }
+      if (_disposed || !_idle) return;
+    }
+    for (final slot in _slots.values.where(_canSleep).toList(growable: false)) {
+      slot.sleeping = true;
+      diagnostics.record('sip_asleep', 'system=${_slots.keys.toList().indexOf(slot.system.id) + 1}', {
+        'system': _slots.keys.toList().indexOf(slot.system.id) + 1,
+      });
+      unawaited(slot.engine.stop());
+    }
   }
 
   /// Notifies the call service of app lifecycle transitions (for example resume

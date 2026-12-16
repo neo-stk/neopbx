@@ -143,7 +143,7 @@ func (h *handlers) register(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	kit.OK(w, r, map[string]string{"server_id": serverID})
+	kit.OK(w, r, map[string]any{"server_id": serverID, "wakes_failing": serverID != "" && h.s.WakesFailing(in)})
 }
 
 func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {

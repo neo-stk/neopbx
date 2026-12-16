@@ -108,6 +108,10 @@ class PushService {
   final StreamController<tc.PushTokens> _tokenChanges = StreamController<tc.PushTokens>.broadcast();
   final Map<String, PushSystemState?> _states = <String, PushSystemState?>{};
   final Set<String> _registered = <String>{};
+
+  /// Phone systems whose last registration answered that wakes to this
+  /// phone do not go out (#903).
+  final Set<String> _wakesFailing = <String>{};
   final Map<String, Future<void>> _syncs = <String, Future<void>>{};
   final Map<String, String> _handles = <String, String>{};
   // The phone system of each handle in _handles, for a decline.
@@ -150,7 +154,17 @@ class PushService {
   /// Whether [systemId] has this install's push registration and the relay's
   /// id for it, so a wake can reach this phone.
   bool isRegistered(String systemId) =>
-      (_states[systemId]?.serverId.isNotEmpty ?? false) && _registered.any((k) => k.startsWith('$systemId|'));
+      (_states[systemId]?.serverId.isNotEmpty ?? false) &&
+      _registered.any((k) => k.startsWith('$systemId|')) &&
+      !_wakesFailing.contains(systemId);
+
+  /// Registers this phone with [systemId] again, so that [isRegistered]
+  /// says what the server knows now: push turned off, or wakes that no
+  /// longer go out (#903). The call service asks before it leaves SIP.
+  Future<void> confirmReach(String systemId) {
+    _registered.removeWhere((k) => k.startsWith('$systemId|'));
+    return _sync(systemId);
+  }
 
   /// Starts listening for wakes and token changes, and asks the platform for
   /// its tokens.
@@ -272,12 +286,18 @@ class PushService {
       final key = '$systemId|${device.deviceId}|${registration.platform}|${registration.token}';
       if (_registered.contains(key)) continue;
       try {
-        final serverId = await api.register(
+        final answer = await api.register(
           deviceId: device.deviceId,
           sipPassword: device.sipPassword,
           registration: registration,
         );
+        final serverId = answer.serverId;
         _registered.add(key);
+        // The first registration is the one calls wake (Android, or the
+        // iPhone's VoIP token).
+        if (identical(registration, registrations.first)) {
+          answer.wakesFailing ? _wakesFailing.add(systemId) : _wakesFailing.remove(systemId);
+        }
         _trace('registered ${registration.platform}, relay id ${serverId.isNotEmpty}');
         // No relay id: push is off on that server now. The id an earlier
         // registration kept must go, or the app would leave SIP with
