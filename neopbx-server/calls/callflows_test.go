@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"io"
 	"net"
 	"net/http"
@@ -932,7 +933,7 @@ func TestCallFlowTextsPostsAndTellsTheWebhooks(t *testing.T) {
 	must(t, err)
 	hooks := webhooks.New(webhooks.Options{DB: db, Sealer: sealer})
 	must(t, db.InTx(ctx, func(tx *store.Tx) error {
-		_, _, err := hooks.Create(ctx, tx, webhooks.Input{Name: "Shop", URL: receiver.URL, Events: []string{webhooks.TypeCallFlowEvent},
+		_, _, err := hooks.Create(ctx, tx, &access.Grants{Owner: true}, webhooks.Input{Name: "Shop", URL: receiver.URL, Events: []string{webhooks.TypeCallFlowEvent},
 			AllowedNetworks: []string{"127.0.0.0/8"}, Enabled: true})
 		return err
 	}))

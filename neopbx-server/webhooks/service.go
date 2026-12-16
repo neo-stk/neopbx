@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"io"
 	"math/rand/v2"
 	"net/http"
@@ -214,13 +215,18 @@ func (s *Service) emit(ctx context.Context, typ, department string, data any, st
 	return id, nil
 }
 
-// Create adds a webhook with a new secret, which it returns once.
-func (s *Service) Create(ctx context.Context, tx *store.Tx, in Input) (Webhook, string, error) {
+// Create adds a webhook with a new secret, which it returns once. g, the
+// grants of whoever sets it up, must read every event it carries in its
+// department (MayRead), or it answers ErrEventsNotAllowed.
+func (s *Service) Create(ctx context.Context, tx *store.Tx, g *access.Grants, in Input) (Webhook, string, error) {
 	if s.o.Sealer == nil {
 		return Webhook{}, "", ErrNoSealer
 	}
 	if err := in.check(ctx, tx); err != nil {
 		return Webhook{}, "", err
+	}
+	if !mayAll(g, in.Events, in.DepartmentID) {
+		return Webhook{}, "", ErrEventsNotAllowed
 	}
 	secret := NewSecret()
 	sealed, err := s.o.Sealer.Seal(secret)
@@ -239,14 +245,36 @@ func (s *Service) Create(ctx context.Context, tx *store.Tx, in Input) (Webhook, 
 }
 
 // Update saves a webhook. Switching it on again clears its run of
-// failures and the reason it was paused.
-func (s *Service) Update(ctx context.Context, tx *store.Tx, id int64, in Input) (Webhook, error) {
+// failures and the reason it was paused. Changing where its deliveries go
+// (address, networks, department) or switching it on needs g, the grants
+// of whoever changes it, to read the events it carried in the department
+// it was in and the ones it carries in the department it goes to
+// (P151a, P151b); otherwise the events added. Else it answers
+// ErrEventsNotAllowed and changes nothing.
+func (s *Service) Update(ctx context.Context, tx *store.Tx, g *access.Grants, id int64, in Input) (Webhook, error) {
 	old, err := Get(ctx, tx, id)
 	if err != nil {
 		return old, err
 	}
 	if err := in.check(ctx, tx); err != nil {
 		return old, err
+	}
+	where := in.URL != old.URL || !slices.Equal(in.AllowedNetworks, old.AllowedNetworks) ||
+		in.DepartmentID != old.Department() || (in.Enabled && !old.Enabled)
+	if where && !mayAll(g, old.Events, old.Department()) {
+		return old, ErrEventsNotAllowed
+	}
+	check := in.Events
+	if !where {
+		check = nil
+		for _, typ := range in.Events {
+			if !slices.Contains(old.Events, typ) {
+				check = append(check, typ)
+			}
+		}
+	}
+	if !mayAll(g, check, in.DepartmentID) {
+		return old, ErrEventsNotAllowed
 	}
 	reset := ""
 	if in.Enabled && !old.Enabled {
@@ -303,11 +331,16 @@ func (s *Service) Delete(ctx context.Context, tx *store.Tx, id int64) (Webhook, 
 }
 
 // RotateSecret gives a webhook a new secret and returns it once. The old
-// one stops working at once.
-func (s *Service) RotateSecret(ctx context.Context, tx *store.Tx, id int64) (Webhook, string, error) {
+// one stops working at once. A new secret lets its holder take the events
+// as the receiver: g must read all of them (P151), or it answers
+// ErrEventsNotAllowed.
+func (s *Service) RotateSecret(ctx context.Context, tx *store.Tx, g *access.Grants, id int64) (Webhook, string, error) {
 	w, err := Get(ctx, tx, id)
 	if err != nil {
 		return w, "", err
+	}
+	if !mayAll(g, w.Events, w.Department()) {
+		return w, "", ErrEventsNotAllowed
 	}
 	if s.o.Sealer == nil {
 		return w, "", ErrNoSealer
@@ -752,11 +785,17 @@ func (s *Service) pause(ctx context.Context, id int64, reason string) {
 
 var errNothing = errors.New("nothing to do")
 
-// Redeliver queues a delivery again, due now, as if it were new.
-func (s *Service) Redeliver(ctx context.Context, webhookID, id int64) (Delivery, error) {
-	d, err := GetDelivery(ctx, s.o.DB, webhookID, id)
+// Redeliver queues a delivery again, due now, as if it were new. It sends
+// the delivery's event again: only for g that may read it, by its type and
+// the department it came from (P151b), or it answers ErrEventsNotAllowed.
+// The webhook sends it only while it still reaches the event (Reaches).
+func (s *Service) Redeliver(ctx context.Context, g *access.Grants, webhookID, id int64) (Delivery, error) {
+	d, err := getDelivery(ctx, s.o.DB, webhookID, id)
 	if err != nil {
 		return d, err
+	}
+	if !MayRead(g, d.EventType, d.eventDepartment) {
+		return forReader(g, d), ErrEventsNotAllowed
 	}
 	now := store.TimeValue(s.o.Now())
 	if _, err := s.o.DB.Exec(ctx, `UPDATE webhook_deliveries SET status = 'pending', attempts = 0, next_attempt_at = ?,
@@ -764,13 +803,13 @@ func (s *Service) Redeliver(ctx context.Context, webhookID, id int64) (Delivery,
 		return d, err
 	}
 	s.poke()
-	return GetDelivery(ctx, s.o.DB, webhookID, id)
+	return GetDelivery(ctx, s.o.DB, g, webhookID, id)
 }
 
 // Test sends a webhook.test event to one webhook at once, whether it is
 // switched on or not, records it in the delivery log and returns the
 // delivery. It does not count against the webhook's run of failures.
-func (s *Service) Test(ctx context.Context, webhookID int64, by string) (Delivery, error) {
+func (s *Service) Test(ctx context.Context, g *access.Grants, webhookID int64, by string) (Delivery, error) {
 	w, err := Get(ctx, s.o.DB, webhookID)
 	if err != nil {
 		return Delivery{}, err
@@ -793,7 +832,7 @@ func (s *Service) Test(ctx context.Context, webhookID int64, by string) (Deliver
 	}
 	a := s.send(ctx, w, id, e.ev)
 	s.record(context.WithoutCancel(ctx), id, 1, a, true)
-	return GetDelivery(ctx, s.o.DB, webhookID, id)
+	return GetDelivery(ctx, s.o.DB, g, webhookID, id)
 }
 
 // Prune deletes deliveries that ended more than KeepDeliveries ago and the
