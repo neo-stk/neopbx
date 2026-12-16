@@ -3099,6 +3099,7 @@ void main() {
       Future<void> startPush({
         Set<String> signedIn = const {'fernhill'},
         Duration ringPoll = const Duration(milliseconds: 20),
+        DateTime Function()? clock,
       }) async {
         push = PushService(
           telecom: telecom,
@@ -3108,6 +3109,7 @@ void main() {
           recordSecretKey: (id, key) async => recordedKeys.add((id, key)),
           alerts: alerts,
           ringPoll: ringPoll,
+          clock: clock,
         );
         push.syncSystems(signedIn);
         await push.start();
@@ -3512,7 +3514,7 @@ void main() {
         expect(telecom.config.pushServerIds, isEmpty);
       });
 
-      Future<void> Function({required bool offline}) controlReplies() {
+      Future<void> Function({required bool offline, ApiException? error}) controlReplies() {
         final requests = StreamController<Completer<void>>();
         final pending = StreamIterator(requests.stream);
         addTearDown(() async {
@@ -3525,10 +3527,10 @@ void main() {
           requests.add(reply);
           return reply.future;
         };
-        return ({required bool offline}) async {
+        return ({required bool offline, ApiException? error}) async {
           expect(await pending.moveNext(), isTrue);
           if (offline) {
-            pending.current.completeError(const ApiException(ApiFailure.network));
+            pending.current.completeError(error ?? const ApiException(ApiFailure.network));
           } else {
             pending.current.complete();
           }
@@ -3536,20 +3538,25 @@ void main() {
         };
       }
 
-      test('a pushed call stops ringing after three reads without contact and says so (#870)', () async {
+      test('a pushed call stops ringing after 20 seconds without contact and says so (#870, #904)', () async {
+        var now = DateTime.utc(2026, 12, 16, 9);
         await sync([_system('fernhill')]);
-        await startPush();
+        await startPush(clock: () => now);
         pushApi.items['h-1'] = [_ringing('h-1', 'pending-77')];
         final provisional = await wake('h-1');
         expect(telecom.calls[provisional]?.state, tc.FakeCallState.ringing);
 
-        // The phone loses the network: two failed reads keep it ringing.
+        // The phone moves from Wi-Fi to mobile data: 15 seconds of failed
+        // reads keep it ringing.
         final reply = controlReplies();
-        await reply(offline: true);
-        await reply(offline: true);
+        for (var i = 0; i < 4; i++) {
+          now = now.add(const Duration(seconds: 4));
+          await reply(offline: true);
+        }
         expect(telecom.calls[provisional]?.state, tc.FakeCallState.ringing);
         expect(alerts.endedOffline, isEmpty);
 
+        now = now.add(const Duration(seconds: 5));
         await reply(offline: true);
         expect(telecom.calls[provisional]?.state, tc.FakeCallState.ended);
         expect(telecom.calls[provisional]?.endReason, tc.TelecomEndReason.unanswered);
@@ -3557,19 +3564,54 @@ void main() {
         expect(missedCalls, isEmpty, reason: 'the server lists the missed call');
       });
 
-      test('a read that comes through again starts the count anew (#870)', () async {
+      test('a read that comes through again starts the time anew (#870)', () async {
+        var now = DateTime.utc(2026, 12, 16, 9);
         await sync([_system('fernhill')]);
-        await startPush();
+        await startPush(clock: () => now);
         pushApi.items['h-2'] = [_ringing('h-2', 'pending-78')];
         final provisional = await wake('h-2');
         final reply = controlReplies();
         for (var round = 0; round < 3; round++) {
-          await reply(offline: true);
+          now = now.add(const Duration(seconds: 15));
           await reply(offline: true);
           await reply(offline: false);
         }
         expect(telecom.calls[provisional]?.state, tc.FakeCallState.ringing);
         expect(alerts.endedOffline, isEmpty);
+      });
+
+      test('a phone system that answers with an error is not taken for no network (#904)', () async {
+        var now = DateTime.utc(2026, 12, 16, 9);
+        await sync([_system('fernhill')]);
+        await startPush(clock: () => now);
+        pushApi.items['h-3'] = [_ringing('h-3', 'pending-79')];
+        final provisional = await wake('h-3');
+        final reply = controlReplies();
+        for (var i = 0; i < 4; i++) {
+          now = now.add(const Duration(seconds: 10));
+          await reply(offline: true, error: const ApiException(ApiFailure.badAnswer, status: 503));
+        }
+        expect(telecom.calls[provisional]?.state, tc.FakeCallState.ringing);
+        expect(alerts.endedOffline, isEmpty);
+      });
+
+      test('a pushed call the person tapped Answer on does not end as offline (#904)', () async {
+        var now = DateTime.utc(2026, 12, 16, 9);
+        await sync([_system('fernhill')]);
+        await startPush(clock: () => now);
+        pushApi.items['h-4'] = [_ringing('h-4', 'pending-80')];
+        // The first read of the call hangs on a network change; the person
+        // taps Answer meanwhile.
+        final reply = controlReplies();
+        final provisional = await wake('h-4');
+        telecom.simulateSystemAnswer(provisional);
+        await _pumpMicrotasks(12);
+        now = now.add(const Duration(seconds: 30));
+        await reply(offline: true);
+        now = now.add(const Duration(seconds: 4));
+        await reply(offline: true);
+        expect(alerts.endedOffline, isEmpty);
+        expect(telecom.calls[provisional]?.state, isNot(tc.FakeCallState.ended));
       });
 
       test('a call that ended, was answered elsewhere or was missed never rings on', () async {

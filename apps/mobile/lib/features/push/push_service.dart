@@ -73,7 +73,7 @@ class PushService {
     PreferencesStore? preferences,
     this.ringPoll = const Duration(seconds: 4),
     this.testCallDelay = const Duration(seconds: 10),
-    this.offlineReadsLimit = 3,
+    this.offlineEndAfter = const Duration(seconds: 20),
     DateTime Function()? clock,
     Random? random,
   }) : _random = random ?? Random.secure(),
@@ -94,10 +94,10 @@ class PushService {
   /// the app or lock the phone first.
   final Duration testCallDelay;
 
-  /// How many reads of a ringing call in a row may fail (no network, no
-  /// answer from the phone system) before it stops ringing (#870): with
-  /// [ringPoll] of 4 seconds about 12 seconds.
-  final int offlineReadsLimit;
+  /// How long a ringing push call may go without a read that came through
+  /// before it stops ringing as offline (#870). Long enough for a phone
+  /// that moves from Wi-Fi to mobile data (#904).
+  final Duration offlineEndAfter;
 
   /// The name a test call shows on the call screen, in the person's language.
   String testCallName = 'NeoPBX test call';
@@ -120,7 +120,9 @@ class PushService {
   final Set<String> _declinedEarly = <String>{};
   final Map<String, Timer> _polls = <String, Timer>{};
   // Failed reads in a row of each ringing call, by provisional id.
-  final Map<String, int> _failedReads = <String, int>{};
+  /// When a ringing push call was last read, or woke the phone: the offline
+  /// time counts from there.
+  final Map<String, DateTime> _lastGoodRead = <String, DateTime>{};
   // Handles of wakes handled already: the event and the platform's list of
   // recent wakes can both bring one.
   final Set<String> _seenWakes = <String>{};
@@ -441,6 +443,7 @@ class PushService {
     }
     _handles[provisionalCallId] = payload.handle;
     _handleSystems[provisionalCallId] = systemId;
+    _lastGoodRead[provisionalCallId] = _clock();
     _calls.trackPushCall(systemId: systemId, provisionalTelecomId: provisionalCallId);
     await _resolveCall(systemId, provisionalCallId);
     _ensurePolling(systemId);
@@ -468,23 +471,26 @@ class PushService {
       if (e.failure == ApiFailure.refused && (e.status == 401 || e.status == 404)) {
         // The credential belongs to a sign-in that ended.
         _handles.remove(provisionalCallId);
-        _failedReads.remove(provisionalCallId);
+        _lastGoodRead.remove(provisionalCallId);
         await _calls.dropPushCall(provisionalCallId);
         return;
       }
       // No contact with the phone system: the next poll asks again, but a
-      // call the phone cannot follow must not ring on for long (#870).
-      final failed = (_failedReads[provisionalCallId] ?? 0) + 1;
-      _failedReads[provisionalCallId] = failed;
-      if (failed >= offlineReadsLimit) {
+      // call the phone cannot follow must not ring on for long (#870). Only
+      // the network counts, not a server that answered with an error, and
+      // not once the person tapped Answer (#904).
+      final since = _lastGoodRead[provisionalCallId] ??= _clock();
+      if (e.failure == ApiFailure.network &&
+          !_calls.pushCallAnswerRequested(provisionalCallId) &&
+          _clock().difference(since) >= offlineEndAfter) {
         _handles.remove(provisionalCallId);
         _handleSystems.remove(provisionalCallId);
-        _failedReads.remove(provisionalCallId);
+        _lastGoodRead.remove(provisionalCallId);
         if (await _calls.endPushCallOffline(provisionalCallId)) await _alerts.callEndedOffline(systemId: systemId);
       }
       return;
     }
-    _failedReads.remove(provisionalCallId);
+    _lastGoodRead[provisionalCallId] = _clock();
     final item = items.where((i) => i.kind == 'incoming_call' && i.handle == handle).firstOrNull;
     _trace('call item ${item?.state ?? 'gone'}');
     if (item != null && item.isTestCall) {
@@ -492,6 +498,7 @@ class PushService {
       // remembers that it came.
       _handles.remove(provisionalCallId);
       _handleSystems.remove(provisionalCallId);
+      _lastGoodRead.remove(provisionalCallId);
       await _recordTestCallRang(handle);
       await _calls.ringTestCall(provisionalCallId, name: testCallName);
       return;
@@ -503,7 +510,10 @@ class PushService {
       fromName: item?.fromName ?? '',
       fromNumber: item?.fromNumber ?? '',
     );
-    if (!_calls.hasPushCall(provisionalCallId)) _handles.remove(provisionalCallId);
+    if (!_calls.hasPushCall(provisionalCallId)) {
+      _handles.remove(provisionalCallId);
+      _lastGoodRead.remove(provisionalCallId);
+    }
   }
 
   void _ensurePolling(String systemId) {
