@@ -231,3 +231,10 @@ func aceSDDL(kind, flags uint8, mask uint32, sid string) string {
 	}
 	return fmt.Sprintf("(XA;%s;0x%x;;;S-1-0-0)", f.String(), mask)
 }
+
+// setsOwner says whether a descriptor's owner is written with its access
+// list: only by a step with the administrators' rights. Windows refuses the
+// administrators as owner to the account's own rights, so the account's own
+// set-up writes the access list alone and its printer keeps its owner until
+// an administrator's step (#1983).
+func setsOwner(hasOwner, raised bool) bool { return hasOwner && raised }
