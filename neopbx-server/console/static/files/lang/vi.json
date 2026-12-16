@@ -4103,6 +4103,8 @@
     "who_gets_in": "Ai được vào"
   },
   "errors": {
+    "connection_message": "Một phần của trang này không đến được, ví dụ vì mạng đã đổi. Máy chủ vẫn ổn: hãy thử lại.",
+    "connection_title": "Kết nối bị ngắt khi trang đang tải",
     "error_details": "Chi tiết lỗi",
     "forbidden_message": "Vai trò của bạn không bao gồm trang này. Nếu cần trang này cho công việc, hãy nhờ quản trị viên cấp quyền truy cập cho vai trò của bạn.",
     "forbidden_title": "Bạn không có quyền truy cập trang này",

@@ -4103,6 +4103,8 @@
     "who_gets_in": "Who gets in"
   },
   "errors": {
+    "connection_message": "Part of this page did not arrive, for example because the network changed. The server is fine: try again.",
+    "connection_title": "The connection dropped while the page loaded",
     "error_details": "Error details",
     "forbidden_message": "Your role does not include this page. If you need it for your work, ask an administrator to give your role access.",
     "forbidden_title": "You don't have access to this page",

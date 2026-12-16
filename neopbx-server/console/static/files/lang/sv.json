@@ -4103,6 +4103,8 @@
     "who_gets_in": "Vem som kommer in"
   },
   "errors": {
+    "connection_message": "En del av sidan kom inte fram, till exempel för att nätverket bytte. Servern fungerar: försök igen.",
+    "connection_title": "Anslutningen bröts medan sidan laddades",
     "error_details": "Felinformation",
     "forbidden_message": "Din roll omfattar inte den här sidan. Om du behöver den i ditt arbete, be en administratör ge din roll åtkomst.",
     "forbidden_title": "Du har inte åtkomst till den här sidan",

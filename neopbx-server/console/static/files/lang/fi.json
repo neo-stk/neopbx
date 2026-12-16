@@ -4103,6 +4103,8 @@
     "who_gets_in": "Kuka pääsee sisään"
   },
   "errors": {
+    "connection_message": "Osa sivusta ei tullut perille, esimerkiksi koska verkko vaihtui. Palvelin on kunnossa: yritä uudelleen.",
+    "connection_title": "Yhteys katkesi sivun latautuessa",
     "error_details": "Virheen tiedot",
     "forbidden_message": "Roolisi ei sisällä tätä sivua. Jos tarvitset sitä työssäsi, pyydä järjestelmänvalvojaa antamaan roolillesi pääsy.",
     "forbidden_title": "Sinulla ei ole pääsyä tälle sivulle",

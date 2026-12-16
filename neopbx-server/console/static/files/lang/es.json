@@ -4103,6 +4103,8 @@
     "who_gets_in": "Quién entra"
   },
   "errors": {
+    "connection_message": "Una parte de esta página no llegó, por ejemplo porque cambió la red. El servidor está bien: inténtalo de nuevo.",
+    "connection_title": "La conexión se cortó mientras se cargaba la página",
     "error_details": "Detalles del error",
     "forbidden_message": "Su rol no incluye esta página. Si la necesita para su trabajo, pida a un administrador que dé acceso a su rol.",
     "forbidden_title": "No tiene acceso a esta página",

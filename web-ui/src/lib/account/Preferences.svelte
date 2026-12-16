@@ -5,6 +5,7 @@
   console's format settings follow without a reload).
 -->
 <script lang="ts">
+	import { keepPage } from '#lib/state/keep-page.ts';
 	import { untrack } from 'svelte';
 	import { updateMe, type Me } from '#lib/api/me.ts';
 	import { formatsChoices, timeZones } from '#lib/i18n/format.ts';
@@ -48,6 +49,10 @@
 	});
 
 	$effect(() => warnOnLeave(() => form.dirty));
+	// Unsaved changes: the page never loads again by itself
+	$effect(() => {
+		if (form.dirty) return keepPage();
+	});
 </script>
 
 <section class="section account-part" id="preferences" aria-labelledby="preferences-title">

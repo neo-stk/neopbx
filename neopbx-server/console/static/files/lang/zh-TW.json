@@ -4103,6 +4103,8 @@
     "who_gets_in": "誰能進入"
   },
   "errors": {
+    "connection_message": "此頁面的部分內容沒有送達,例如因為網路切換。伺服器運作正常,請再試一次。",
+    "connection_title": "頁面載入時連線中斷",
     "error_details": "錯誤詳細資訊",
     "forbidden_message": "您的角色不包含此頁面。如果工作需要，請向管理員申請為您的角色開放存取權限。",
     "forbidden_title": "您沒有存取此頁面的權限",

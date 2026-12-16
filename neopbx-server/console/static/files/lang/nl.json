@@ -4103,6 +4103,8 @@
     "who_gets_in": "Wie erin komt"
   },
   "errors": {
+    "connection_message": "Een deel van deze pagina kwam niet aan, bijvoorbeeld omdat het netwerk wisselde. De server is in orde: probeer het opnieuw.",
+    "connection_title": "De verbinding viel weg terwijl de pagina laadde",
     "error_details": "Foutdetails",
     "forbidden_message": "Uw rol omvat deze pagina niet. Hebt u hem nodig voor uw werk, vraag dan een beheerder om uw rol toegang te geven.",
     "forbidden_title": "U hebt geen toegang tot deze pagina",

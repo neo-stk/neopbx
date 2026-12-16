@@ -4103,6 +4103,8 @@
     "who_gets_in": "Kto wchodzi"
   },
   "errors": {
+    "connection_message": "Część tej strony nie dotarła, na przykład z powodu zmiany sieci. Serwer działa: spróbuj ponownie.",
+    "connection_title": "Połączenie zostało przerwane podczas ładowania strony",
     "error_details": "Szczegóły błędu",
     "forbidden_message": "Twoja rola nie obejmuje tej strony. Jeśli potrzebujesz jej w pracy, poproś administratora o nadanie dostępu Twojej roli.",
     "forbidden_title": "Nie masz dostępu do tej strony",

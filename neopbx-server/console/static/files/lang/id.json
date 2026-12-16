@@ -4103,6 +4103,8 @@
     "who_gets_in": "Siapa yang bisa masuk"
   },
   "errors": {
+    "connection_message": "Sebagian halaman ini tidak sampai, misalnya karena jaringan berganti. Server baik-baik saja: coba lagi.",
+    "connection_title": "Koneksi terputus saat halaman dimuat",
     "error_details": "Detail kesalahan",
     "forbidden_message": "Peran Anda tidak mencakup halaman ini. Jika Anda membutuhkannya untuk pekerjaan, minta administrator memberi akses ke peran Anda.",
     "forbidden_title": "Anda tidak memiliki akses ke halaman ini",

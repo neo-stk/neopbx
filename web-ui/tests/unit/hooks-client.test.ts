@@ -7,6 +7,7 @@ let logged: unknown[][];
 beforeEach(async () => {
 	// A fresh module each time: whether the page is being left is its own
 	vi.resetModules();
+	sessionStorage.clear();
 	({ handleError } = await import('../../src/hooks.client.ts'));
 	logged = [];
 	vi.spyOn(console, 'error').mockImplementation((...args) => {
@@ -63,6 +64,34 @@ describe('the client error hook', () => {
 		dispatchEvent(new Event('pageshow'));
 		await unknown(notLoaded[1]);
 		expect(logged).toEqual([[notLoaded[0]], [notLoaded[1]]]);
+	});
+
+	test('loads a page whose code did not arrive once more, then says the connection dropped (#1908)', async () => {
+		const [nodeMissing, chunkMissing, cssMissing] = notLoaded as [TypeError, TypeError, Error];
+		expect(await unknown(cssMissing)).toEqual({ message: cssMissing.message, connection: 'retrying' });
+		// Back within the window: no loop, the page says so
+		expect(await unknown(nodeMissing)).toEqual({ message: nodeMissing.message, connection: 'dropped' });
+		// Another page loads once more by itself
+		const other = { ...event, url: new URL('http://localhost/phone') };
+		const answer = await handleError({ kind: 'unknown', error: chunkMissing, event: other } as Parameters<
+			typeof handleError
+		>[0]);
+		expect(answer).toEqual({ message: chunkMissing.message, connection: 'retrying' });
+	});
+
+	test('never loads the page again by itself while a call is up or changes are unsaved', async () => {
+		const { keepPage } = await import('../../src/lib/state/keep-page.ts');
+		const [, , cssMissing] = notLoaded as [TypeError, TypeError, Error];
+		const release = keepPage();
+		expect(await unknown(cssMissing)).toEqual({ message: cssMissing.message, connection: 'dropped' });
+		expect(await unknown(cssMissing)).toEqual({ message: cssMissing.message, connection: 'dropped' });
+		// Once nothing keeps it, the page loads once more by itself: the kept page used no retry
+		release();
+		expect(await unknown(cssMissing)).toEqual({ message: cssMissing.message, connection: 'retrying' });
+	});
+
+	test('answers nothing of its own for other errors', async () => {
+		expect(await unknown(new Error('boom'))).toBeUndefined();
 	});
 
 	test('leaves app and framework errors to SvelteKit, as before', async () => {
