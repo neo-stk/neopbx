@@ -39,6 +39,10 @@ type Profile struct {
 	// a call's presentation is restricted.
 	PrivacyID     bool `json:"privacy_id"`
 	AnonymousFrom bool `json:"anonymous_from"`
+	// HidesOnPrivacy is set when the template's CLIR says the provider
+	// hides the number on Privacy: id; a template without CLIR says
+	// nothing about it (P161a (1)).
+	HidesOnPrivacy bool `json:"-"`
 	// EmergencyNumbers are the short codes the provider takes as they are.
 	EmergencyNumbers []string `json:"emergency_numbers"`
 	// CallLimit is the provider's published number of calls at once, 0
@@ -127,6 +131,7 @@ func (v Variant) profile() Profile {
 	}
 	if c := v.CLIR; c != nil {
 		p.PrivacyID = c.Privacy == "id"
+		p.HidesOnPrivacy = p.PrivacyID
 		p.AnonymousFrom = c.AnonymousFrom == nil || *c.AnonymousFrom
 		if c.Notes != "" {
 			p.Notes = append(p.Notes, c.Notes)

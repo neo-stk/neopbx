@@ -518,8 +518,9 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			Domain: orDefault(at.FromDomain, at.Host), NetworkHeader: profile.NetworkHeader,
 			CallerIDFormat: profile.CallerIDFormat, DialFormat: profile.DialFormat, InboundFormat: profile.InboundFormat,
 			InboundSource: profile.InboundSource, InboundHeader: profile.InboundHeader,
-			HidesCallerID: !at.CarriesCallerID(),
-			HideMode:      hideMode(profile),
+			HidesCallerID:  !at.CarriesCallerID(),
+			HideMode:       hideMode(profile),
+			HidesOnPrivacy: profile.HidesOnPrivacy,
 		}
 		for _, u := range []string{at.Username, at.AuthUsername, at.FromUser, at.ContactUser} {
 			if u != "" && !slices.Contains(et.AccountUsers, u) {

@@ -14,25 +14,33 @@ import (
 )
 
 // What the line receives for a hidden call (#31#), per kind of provider
-// template (P161 (2)): the identity header it reads keeps the real number,
-// marked private, and From is anonymous only where the provider takes that.
+// template (P161 (2), P161a (1)). An identity header with the real number,
+// marked private, goes out where Asterisk sends P-Asserted-Identity or the
+// template says the provider hides on Privacy: id; a P-Preferred-Identity
+// line whose template says nothing gets only the anonymous From. From is
+// anonymous only where the provider takes that.
 func TestWhatTheLineReceivesForAHiddenCall(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name          string
 		header, mode  string
+		onPrivacy     bool
+		wantIdentity  bool
+		wantPrivacy   bool
 		anonymousFrom bool
 	}{
-		{"P-Asserted-Identity, anonymous From", "pai", engine.HideAnonymousFrom, true},
-		{"P-Preferred-Identity, anonymous From", "ppi", engine.HideAnonymousFrom, true},
-		{"P-Asserted-Identity, real From with Privacy", "pai", engine.HidePrivacy, false},
-		{"P-Preferred-Identity, real From with Privacy", "ppi", engine.HidePrivacy, false},
+		{"P-Asserted-Identity, anonymous From", "pai", engine.HideAnonymousFrom, false, true, true, true},
+		{"P-Preferred-Identity, anonymous From, template says Privacy", "ppi", engine.HideAnonymousFrom, true, true, true, true},
+		{"P-Preferred-Identity, anonymous From, template silent", "ppi", engine.HideAnonymousFrom, false, false, false, true},
+		{"P-Asserted-Identity, real From with Privacy", "pai", engine.HidePrivacy, true, true, true, false},
+		{"P-Preferred-Identity, real From with Privacy", "ppi", engine.HidePrivacy, true, true, true, false},
+		{"no identity header, real From with Privacy", "", engine.HidePrivacy, true, false, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			setup := outsideSetup(func(r *engine.Routing) {
 				for id, tr := range r.Trunks {
-					tr.NetworkHeader, tr.HideMode = tc.header, tc.mode
+					tr.NetworkHeader, tr.HideMode, tr.HidesOnPrivacy = tc.header, tc.mode, tc.onPrivacy
 					r.Trunks[id] = tr
 				}
 			})
@@ -54,18 +62,18 @@ func TestWhatTheLineReceivesForAHiddenCall(t *testing.T) {
 			if sim.Trunk == carriersim.Registration {
 				number = carriersim.RegistrationDID(1)
 			}
-			identity := sim.PAI
-			if tc.header == "ppi" {
-				identity = sim.PPI
-				if sim.PAI != "" {
-					t.Errorf("a P-Preferred-Identity line got P-Asserted-Identity %q", sim.PAI)
-				}
+			if tc.header != "pai" && sim.PAI != "" {
+				t.Errorf("a line that does not read P-Asserted-Identity got %q", sim.PAI)
 			}
-			if !strings.Contains(identity, number) {
-				t.Errorf("the identity header %q does not carry the real number %s", identity, number)
+			if tc.header != "ppi" && sim.PPI != "" {
+				t.Errorf("a line that does not read P-Preferred-Identity got %q", sim.PPI)
 			}
-			if !strings.Contains(sim.Privacy, "id") {
-				t.Errorf("Privacy %q, want id", sim.Privacy)
+			identity := sim.PAI + sim.PPI
+			if got := strings.Contains(identity, number); got != tc.wantIdentity {
+				t.Errorf("identity header %q carries the real number %s: %v, want %v", identity, number, got, tc.wantIdentity)
+			}
+			if got := strings.Contains(sim.Privacy, "id"); got != tc.wantPrivacy {
+				t.Errorf("Privacy %q: id %v, want %v", sim.Privacy, got, tc.wantPrivacy)
 			}
 			fromAnonymous := strings.Contains(strings.ToLower(sim.FromHeader), "anonymous") && !strings.Contains(sim.FromHeader, number)
 			if fromAnonymous != tc.anonymousFrom {
@@ -80,6 +88,42 @@ func TestWhatTheLineReceivesForAHiddenCall(t *testing.T) {
 			pbx.AssertIdle(ctx)
 		})
 	}
+}
+
+// An emergency call with #31# on a line that hides with the real number in
+// From and no identity header (TNG) goes out with the number and no
+// Privacy header (#1947 review).
+func TestAnEmergencyCallOnAPrivacyLineWithoutIdentityHeaderShowsTheNumber(t *testing.T) {
+	t.Parallel()
+	setup := outsideSetup(func(r *engine.Routing) {
+		for id, tr := range r.Trunks {
+			tr.NetworkHeader, tr.HideMode, tr.HidesOnPrivacy = "", engine.HidePrivacy, true
+			r.Trunks[id] = tr
+		}
+	})
+	setup.Configure = func(_ *calls.PBX, cfg *astconf.Config) error {
+		for i := range cfg.Trunks {
+			cfg.Trunks[i].SendPAI = false
+		}
+		return nil
+	}
+	pbx := calls.Start(t, setup)
+	ctx := pbx.WaitRegistered()
+	out, err := pbx.Phone("a1").Dial(ctx, "#31#112")
+	must(t, err)
+	must(t, out.WaitAnswered(ctx))
+	sim, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Source == "pbx" })
+	must(t, err)
+	if !sim.Emergency() || sim.Privacy != "" || strings.Contains(strings.ToLower(sim.FromHeader), "anonymous") {
+		t.Errorf("the emergency call went out hidden: From %q, Privacy %q, emergency %v", sim.FromHeader, sim.Privacy, sim.Emergency())
+	}
+	must(t, out.Hangup(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	if rec.Anonymous {
+		t.Errorf("record %+v", rec)
+	}
+	pbx.AssertIdle(ctx)
 }
 
 // A line whose provider has no way to hide a number is not used for a

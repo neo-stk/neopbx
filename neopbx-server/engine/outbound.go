@@ -292,15 +292,17 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 	// A hidden call goes out as the line's provider takes it (P161 (2)):
 	// most take an anonymous From, which Asterisk writes when the
 	// presentation is restricted; some need the real number in From and
-	// only "Privacy: id". Either way the identity header the provider
-	// reads keeps the real number, marked private.
+	// only "Privacy: id". A P-Preferred-Identity line keeps the real number
+	// in that header, marked private, only where its template says the
+	// provider hides on Privacy: id (P161a (1)).
+	hidesInPPI := trunk.NetworkHeader == "ppi" && trunk.HidesOnPrivacy
 	if anonymous && trunk.HideMode != HidePrivacy {
 		pres = "prohib"
 		if shown.Number == "" {
 			shown.Number = "anonymous"
 		}
 	}
-	if anonymous && (trunk.HideMode == HidePrivacy || trunk.NetworkHeader == "ppi") {
+	if anonymous && (trunk.HideMode == HidePrivacy || hidesInPPI) {
 		// Asterisk writes Privacy: id only with the identity header it
 		// sends itself (send_pai) and only for a restricted presentation.
 		vars["PJSIP_HEADER(add,Privacy)"] = "id"
@@ -314,11 +316,9 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 		vars[k] = v
 	}
 	if routing != nil {
-		if t, ok := routing.Trunks[choice.TrunkID]; ok && t.NetworkHeader == "ppi" && choice.CallerID != "" {
-			// The network identity stays on a hidden call too, or the
-			// provider has no number to bill or to show the emergency
-			// services.
-			vars["PJSIP_HEADER(add,P-Preferred-Identity)"] = fmt.Sprintf("<sip:%s@%s>", choice.CallerID, t.Domain)
+		if trunk.NetworkHeader == "ppi" && choice.CallerID != "" && (!anonymous || hidesInPPI) {
+			// On a hidden call the provider still has a number to bill.
+			vars["PJSIP_HEADER(add,P-Preferred-Identity)"] = fmt.Sprintf("<sip:%s@%s>", choice.CallerID, trunk.Domain)
 		}
 		if t, ok := routing.Trunks[choice.TrunkID]; ok && t.Bridge != nil {
 			// The other side shows the caller's name too, and learns the

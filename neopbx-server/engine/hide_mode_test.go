@@ -8,29 +8,37 @@ import (
 
 // A hidden call goes out as the line's provider takes it (P161 (2)). Carrier
 // A reads P-Asserted-Identity (send_pai), carrier B P-Preferred-Identity.
+// A P-Preferred-Identity line keeps the real number in that header only
+// where its template says the provider hides on Privacy: id; one whose
+// template says nothing sends an anonymous From and no such header, as
+// before (P161a (1)).
 func TestAHiddenCallGoesOutAsTheLinesProviderTakesIt(t *testing.T) {
 	for _, tc := range []struct {
 		name              string
 		trunk             string
 		mode              string
+		onPrivacy         bool // the template says the provider hides on Privacy: id
 		wantPres          string
 		wantFrom          string // the caller number the line gets in From
 		wantPPI           bool
 		wantPrivacyHeader bool // the engine adds Privacy: id itself
 	}{
 		// Asterisk writes the anonymous From and, with send_pai, Privacy: id
-		{"anonymous From, P-Asserted-Identity", "1", HideAnonymousFrom, "prohib", "+493023125001", false, false},
-		// The engine keeps P-Preferred-Identity with the real number and adds Privacy: id
-		{"anonymous From, P-Preferred-Identity", "2", HideAnonymousFrom, "prohib", "04066969000", true, true},
+		{"anonymous From, P-Asserted-Identity", "1", HideAnonymousFrom, false, "prohib", "+493023125001", false, false},
+		{"anonymous From, P-Asserted-Identity, template says Privacy", "1", HideAnonymousFrom, true, "prohib", "+493023125001", false, false},
+		// The template says nothing about hiding: no identity header at all
+		{"anonymous From, P-Preferred-Identity, template silent", "2", HideAnonymousFrom, false, "prohib", "04066969000", false, false},
+		// The template says Privacy: id: the engine keeps P-Preferred-Identity and adds Privacy: id
+		{"anonymous From, P-Preferred-Identity, template says Privacy", "2", HideAnonymousFrom, true, "prohib", "04066969000", true, true},
 		// The real number stays in From; the engine adds Privacy: id
-		{"privacy only, P-Asserted-Identity", "1", HidePrivacy, "allowed", "+493023125001", false, true},
-		{"privacy only, P-Preferred-Identity", "2", HidePrivacy, "allowed", "04066969000", true, true},
+		{"privacy only, P-Asserted-Identity", "1", HidePrivacy, true, "allowed", "+493023125001", false, true},
+		{"privacy only, P-Preferred-Identity", "2", HidePrivacy, true, "allowed", "04066969000", true, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newRoutingHarness(t, func(r *Routing) {
 				r.Outbound = []OutboundRule{{ID: "r1", TrunkIDs: []string{tc.trunk}}}
 				tr := r.Trunks[tc.trunk]
-				tr.HideMode = tc.mode
+				tr.HideMode, tr.HidesOnPrivacy = tc.mode, tc.onPrivacy
 				r.Trunks[tc.trunk] = tr
 			})
 			h.a1.Dial("#31#04066969123")
@@ -60,6 +68,41 @@ func TestAHiddenCallGoesOutAsTheLinesProviderTakesIt(t *testing.T) {
 			}
 			h.assertClean()
 		})
+	}
+}
+
+// A shown call and an emergency call on a line that hides on Privacy: id
+// carry no Privacy header and show the number; a P-Preferred-Identity line
+// keeps that header (#1947 review, mutant A4c).
+func TestAShownOrEmergencyCallOnAPrivacyLineCarriesNoPrivacyHeader(t *testing.T) {
+	for _, mode := range []string{HidePrivacy, HideAnonymousFrom} {
+		for _, dial := range []string{"04066969123", "112", "#31#112"} {
+			t.Run(mode+" "+dial, func(t *testing.T) {
+				h := newRoutingHarness(t, func(r *Routing) {
+					for id, tr := range r.Trunks {
+						tr.HideMode, tr.HidesOnPrivacy = mode, true
+						r.Trunks[id] = tr
+					}
+				})
+				h.a1.Dial(dial)
+				h.advance(time.Second)
+				dials := append(h.carrierA.Dials(), h.carrierB.Dials()...)
+				if len(dials) == 0 {
+					t.Fatal("nothing was dialled")
+				}
+				for _, d := range dials {
+					if got, ok := d.Variables["PJSIP_HEADER(add,Privacy)"]; ok {
+						t.Errorf("%s: Privacy header %q on a call that shows the number", d.Number, got)
+					}
+					if got := d.Variables["CALLERID(pres)"]; got != "allowed" {
+						t.Errorf("%s: presentation %q, want allowed", d.Number, got)
+					}
+				}
+				h.a1.HangUp()
+				h.settle()
+				h.assertClean()
+			})
+		}
 	}
 }
 
