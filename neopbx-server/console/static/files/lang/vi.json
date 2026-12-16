@@ -2044,7 +2044,8 @@
       "none_missed": "Không có cuộc gọi nhỡ.",
       "none_outgoing": "Không có cuộc gọi đi.",
       "open_dial_pad": "Mở bàn phím quay số",
-      "recording": "Bản ghi âm"
+      "recording": "Bản ghi âm",
+      "unseen": "cuộc gọi nhỡ mới"
     },
     "search": {
       "call_number": "Gọi {number}",

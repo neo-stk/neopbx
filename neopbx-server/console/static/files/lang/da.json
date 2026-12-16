@@ -2044,7 +2044,8 @@
       "none_missed": "Ingen ubesvarede opkald.",
       "none_outgoing": "Ingen udgående opkald.",
       "open_dial_pad": "Åbn taltastaturet",
-      "recording": "Optagelse"
+      "recording": "Optagelse",
+      "unseen": "nye ubesvarede opkald"
     },
     "search": {
       "call_number": "Ring til {number}",

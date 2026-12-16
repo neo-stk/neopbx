@@ -2044,7 +2044,8 @@
       "none_missed": "Nincsenek nem fogadott hívások.",
       "none_outgoing": "Nincsenek kimenő hívások.",
       "open_dial_pad": "Tárcsázó megnyitása",
-      "recording": "Felvétel"
+      "recording": "Felvétel",
+      "unseen": "új nem fogadott hívás"
     },
     "search": {
       "call_number": "{number} hívása",

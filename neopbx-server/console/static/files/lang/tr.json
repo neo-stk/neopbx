@@ -2044,7 +2044,8 @@
       "none_missed": "Cevapsız arama yok.",
       "none_outgoing": "Giden arama yok.",
       "open_dial_pad": "Tuş takımını aç",
-      "recording": "Kayıt"
+      "recording": "Kayıt",
+      "unseen": "yeni cevapsız arama"
     },
     "search": {
       "call_number": "{number} numarasını ara",

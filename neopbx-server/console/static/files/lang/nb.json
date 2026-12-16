@@ -2044,7 +2044,8 @@
       "none_missed": "Ingen tapte samtaler.",
       "none_outgoing": "Ingen utgående samtaler.",
       "open_dial_pad": "Åpne talltastaturet",
-      "recording": "Opptak"
+      "recording": "Opptak",
+      "unseen": "nye tapte anrop"
     },
     "search": {
       "call_number": "Ring {number}",

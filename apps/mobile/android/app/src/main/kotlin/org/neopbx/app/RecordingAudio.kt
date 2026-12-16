@@ -8,18 +8,32 @@ import android.media.MediaDataSource
 import android.media.MediaPlayer
 import android.os.Build
 import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * The channel org.neopbx.app/recording_audio: plays WAV bytes of a call
- * recording from memory through the earpiece or speaker with scrubbing,
- * without writing audio files to disk.
+ * Plays WAV bytes from memory with scrubbing and speed, without writing audio
+ * files to disk or serving them over a local socket.
+ *
+ * org.neopbx.app/recording_audio (call recordings) routes to the earpiece or
+ * speaker itself. org.neopbx.app/voicemail_audio (voicemail and greetings)
+ * is built with [ownsRoute] false: the telecom package picks the output, and
+ * the audio attributes come from Dart (the app's audio session, as just_audio
+ * took them): media on the phone, spoken media from the car (#967).
  */
-class RecordingAudio(private val context: Context) {
+class RecordingAudio(
+    private val context: Context,
+    private val channel: String = CHANNEL,
+    private val ownsRoute: Boolean = true,
+) {
     private var player: MediaPlayer? = null
     private var dataSource: ByteArrayDataSource? = null
     private var useSpeaker: Boolean = false
     private var routeActive: Boolean = false
+    private var speed: Float = 1f
+    private var bytes: ByteArray? = null
+    private var usage: Int = AudioAttributes.USAGE_VOICE_COMMUNICATION
+    private var contentType: Int = AudioAttributes.CONTENT_TYPE_SPEECH
     private val audioManager: AudioManager
         get() = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
@@ -35,7 +49,7 @@ class RecordingAudio(private val context: Context) {
     }
 
     fun attach(messenger: BinaryMessenger) {
-        MethodChannel(messenger, CHANNEL).setMethodCallHandler { call, result ->
+        MethodChannel(messenger, channel).setMethodCallHandler { call, result ->
             when (call.method) {
                 "load" -> {
                     val bytes = call.argument<ByteArray>("bytes")
@@ -43,13 +57,27 @@ class RecordingAudio(private val context: Context) {
                     if (bytes == null || bytes.isEmpty()) {
                         result.error("bad_arguments", "audio bytes are needed", null)
                     } else {
+                        takeAttributes(call)
                         load(bytes, speaker, result)
                     }
                 }
                 "play" -> {
                     applyRoute(useSpeaker)
                     try {
-                        player?.start()
+                        if (takeAttributes(call) && player != null) {
+                            // Attributes count only from prepare: the same
+                            // bytes again, at the same place.
+                            val at = player?.currentPosition ?: 0
+                            preparePlayer()
+                            player?.seekTo(at)
+                        }
+                        val p = player
+                        if (p != null && p.playbackParams.speed != speed) {
+                            // A speed other than zero starts a prepared or paused player.
+                            p.playbackParams = p.playbackParams.setSpeed(speed)
+                        } else {
+                            p?.start()
+                        }
                         result.success(null)
                     } catch (e: Exception) {
                         result.error("play_failed", e.message, null)
@@ -71,6 +99,19 @@ class RecordingAudio(private val context: Context) {
                         result.success(null)
                     } catch (e: Exception) {
                         result.error("seek_failed", e.message, null)
+                    }
+                }
+                "setSpeed" -> {
+                    val next = (call.argument<Double>("speed") ?: 1.0).toFloat()
+                    speed = if (next > 0f) next else 1f
+                    try {
+                        val p = player
+                        if (p?.isPlaying == true) {
+                            p.playbackParams = p.playbackParams.setSpeed(speed)
+                        }
+                        result.success(null)
+                    } catch (e: Exception) {
+                        result.error("speed_failed", e.message, null)
                     }
                 }
                 "setRoute" -> {
@@ -104,34 +145,51 @@ class RecordingAudio(private val context: Context) {
         }
     }
 
-    private fun load(bytes: ByteArray, speaker: Boolean, result: MethodChannel.Result) {
+    /** Takes "usage" and "contentType" when the call has them; true when they changed. */
+    private fun takeAttributes(call: MethodCall): Boolean {
+        val nextUsage = call.argument<Int>("usage") ?: return false
+        val nextContent = call.argument<Int>("contentType") ?: contentType
+        val changed = nextUsage != usage || nextContent != contentType
+        usage = nextUsage
+        contentType = nextContent
+        return changed
+    }
+
+    private fun load(audio: ByteArray, speaker: Boolean, result: MethodChannel.Result) {
         releasePlayer()
         useSpeaker = speaker
         try {
-            val source = ByteArrayDataSource(bytes.copyOf())
-            dataSource = source
-            val mp = MediaPlayer().apply {
-                setAudioAttributes(buildAttributes())
-                setDataSource(source)
-                setOnCompletionListener { resetRoute() }
-                prepare()
-            }
-            player = mp
-            result.success(mapOf("durationMs" to mp.duration))
+            bytes = audio.copyOf()
+            preparePlayer()
+            result.success(mapOf("durationMs" to (player?.duration ?: 0)))
         } catch (e: Exception) {
             releasePlayer()
             result.error("load_failed", e.message, null)
         }
     }
 
+    private fun preparePlayer() {
+        val audio = bytes ?: return
+        releaseMediaPlayer()
+        val source = ByteArrayDataSource(audio)
+        dataSource = source
+        player = MediaPlayer().apply {
+            setAudioAttributes(buildAttributes())
+            setDataSource(source)
+            setOnCompletionListener { resetRoute() }
+            prepare()
+        }
+    }
+
     private fun buildAttributes(): AudioAttributes =
         AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .setUsage(usage)
+            .setContentType(contentType)
             .build()
 
     @Suppress("DEPRECATION")
     private fun applyRoute(speaker: Boolean) {
+        if (!ownsRoute) return
         routeActive = true
         val am = audioManager
         am.mode = AudioManager.MODE_IN_COMMUNICATION
@@ -172,6 +230,13 @@ class RecordingAudio(private val context: Context) {
     }
 
     fun releasePlayer() {
+        releaseMediaPlayer()
+        bytes?.fill(0)
+        bytes = null
+        resetRoute()
+    }
+
+    private fun releaseMediaPlayer() {
         try {
             player?.stop()
         } catch (_: Exception) {
@@ -186,7 +251,6 @@ class RecordingAudio(private val context: Context) {
         } catch (_: Exception) {
         }
         dataSource = null
-        resetRoute()
     }
 
     private class ByteArrayDataSource(private var data: ByteArray?) : MediaDataSource() {
@@ -202,13 +266,14 @@ class RecordingAudio(private val context: Context) {
 
         override fun getSize(): Long = data?.size?.toLong() ?: -1L
 
+        // The owner wipes the bytes; a new player may read them again.
         override fun close() {
-            data?.fill(0)
             data = null
         }
     }
 
     companion object {
         const val CHANNEL = "org.neopbx.app/recording_audio"
+        const val VOICEMAIL_CHANNEL = "org.neopbx.app/voicemail_audio"
     }
 }

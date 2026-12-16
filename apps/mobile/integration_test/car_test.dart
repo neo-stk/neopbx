@@ -251,8 +251,10 @@ void main() {
       for (var i = 0; i < 8000 * 4; i++) {
         pcm.setInt16(i * 2, (16000 * math.sin(2 * math.pi * 1000 * i / 8000)).round(), Endian.little);
       }
+      final toneFile = File('${Directory.systemTemp.path}/car-test-tone.wav')
+        ..writeAsBytesSync(encodePcm16Wav(pcm.buffer.asUint8List(), sampleRate: 8000));
       final tone = ja.AudioPlayer();
-      await tone.setAudioSource(MemoryWavAudioSource(encodePcm16Wav(pcm.buffer.asUint8List(), sampleRate: 8000)));
+      await tone.setFilePath(toneFile.path);
       String? toneHeard;
       var toneAsked = false;
       unawaited(
@@ -266,6 +268,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       await tone.dispose();
+      toneFile.deleteSync();
       debugPrint('car voicemail: a 1 kHz tone through just_audio was $toneHeard');
     }
 

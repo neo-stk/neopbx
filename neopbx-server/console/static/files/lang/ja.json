@@ -2044,7 +2044,8 @@
       "none_missed": "不在着信はありません。",
       "none_outgoing": "発信はありません。",
       "open_dial_pad": "ダイヤルパッドを開く",
-      "recording": "録音"
+      "recording": "録音",
+      "unseen": "件の新しい不在着信"
     },
     "search": {
       "call_number": "{number} に発信",
