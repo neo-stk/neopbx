@@ -43,7 +43,8 @@ export const ATTENTION_KINDS = [
 	'number_emergency',
 	'phone_config_not_loaded',
 	'site_emergency_line',
-	'asterisk_outdated'
+	'asterisk_outdated',
+	'emergency_line_caller_id'
 ] as const;
 export type AttentionKind = (typeof ATTENTION_KINDS)[number];
 

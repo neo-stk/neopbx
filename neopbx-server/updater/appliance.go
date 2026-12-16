@@ -97,8 +97,14 @@ type ApplianceRun struct {
 	GoBack func(ctx context.Context) error
 	// Installed is the version the installed server binary says it is.
 	Installed func(ctx context.Context) string
-	Now       func() time.Time
-	Logf      func(string, ...any)
+	// DatabaseBytes is the size of the database files the update copies
+	// (the SQLite file and its log), 0 for PostgreSQL.
+	DatabaseBytes func() int64
+	// Free is the bytes free on the file system that holds a folder, and
+	// that file system's id; nil asks the system (statfs).
+	Free func(dir string) (free int64, fs uint64, err error)
+	Now  func() time.Time
+	Logf func(string, ...any)
 }
 
 func (a ApplianceRun) now() time.Time {
@@ -164,8 +170,27 @@ func (a ApplianceRun) install(ctx context.Context, req Request, step func(string
 	defer os.RemoveAll(a.WorkDir)
 	bundle := filepath.Join(a.WorkDir, "bundle.tar")
 	step(StepDownload, req.Version)
+	// Room first for the bundle, its files unpacked and the copies of the
+	// database (the backup and the manager's), then again once the bundle
+	// is unpacked: a disk that fills on the way stops the update before it
+	// changes anything
+	upload := filepath.Join(UploadDir(a.DataDir), filepath.Base(req.File))
+	size := int64(0)
 	if req.File != "" {
-		err := copyUpload(filepath.Join(UploadDir(a.DataDir), filepath.Base(req.File)), bundle)
+		if info, err := os.Lstat(upload); err == nil {
+			size = info.Size()
+		}
+	} else if rel, err := a.Source.Exact(ctx, req.Version); err == nil {
+		size = rel.AssetSize(BundleName(req.Version, a.Arch))
+	}
+	if size <= 0 || size > bundleFileLimit {
+		size = bundleFileLimit
+	}
+	if res, err := a.room(2*size, failed); err != nil {
+		return res, err
+	}
+	if req.File != "" {
+		err := copyUpload(upload, bundle)
 		_ = os.RemoveAll(UploadDir(a.DataDir))
 		if err != nil {
 			return failed, fmt.Errorf("the uploaded file: %w", err)
@@ -182,6 +207,9 @@ func (a ApplianceRun) install(ctx context.Context, req Request, step func(string
 	_ = os.Remove(bundle)
 	if m.Version != req.Version {
 		return failed, fmt.Errorf("%w: asked for %s, the file is %s", ErrBadBundle, req.Version, m.Version)
+	}
+	if res, err := a.room(0, failed); err != nil {
+		return res, err
 	}
 	step(StepBackup, req.Version)
 	if a.Backup != nil {
@@ -205,6 +233,62 @@ func (a ApplianceRun) install(ctx context.Context, req Request, step func(string
 		}
 		return failed, ierr
 	}
+}
+
+// ErrNoSpace is an update the disk has no room for.
+var ErrNoSpace = errors.New("not enough free disk space for the update")
+
+// spareBytes is what an update leaves free for the system, its logs and
+// the database's growth while the new version migrates it.
+const spareBytes int64 = 512 << 20
+
+// room checks that the update's files (work bytes in WorkDir) and two
+// copies of the database (in DataDir: the backup and the manager's copy)
+// fit, with spareBytes left on each file system. When they do not, it
+// answers the failed result with the reason and the numbers.
+func (a ApplianceRun) room(work int64, failed Result) (Result, error) {
+	free := a.Free
+	if free == nil {
+		free = statFree
+	}
+	db := int64(0)
+	if a.DatabaseBytes != nil {
+		db = a.DatabaseBytes()
+	}
+	type need struct {
+		dir         string
+		bytes, have int64
+	}
+	byFS := map[uint64]*need{}
+	var order []uint64
+	for _, n := range []need{{dir: a.WorkDir, bytes: work}, {dir: a.DataDir, bytes: 2 * db}} {
+		dir := n.dir
+		// The work folder is made later; its parent holds it
+		for {
+			if _, err := os.Stat(dir); err == nil || dir == filepath.Dir(dir) {
+				break
+			}
+			dir = filepath.Dir(dir)
+		}
+		have, fs, err := free(dir)
+		if err != nil {
+			return failed, fmt.Errorf("the free disk space of %s: %w", dir, err)
+		}
+		if byFS[fs] == nil {
+			byFS[fs] = &need{dir: dir, have: have}
+			order = append(order, fs)
+		}
+		byFS[fs].bytes += n.bytes
+	}
+	for _, fs := range order {
+		n := byFS[fs]
+		if want := n.bytes + spareBytes; n.have < want {
+			res := failed
+			res.Reason, res.NeedBytes, res.FreeBytes = ReasonNoSpace, want, n.have
+			return res, fmt.Errorf("%w: %d bytes free in %s, it needs %d", ErrNoSpace, n.have, n.dir, want)
+		}
+	}
+	return Result{}, nil
 }
 
 func (a ApplianceRun) goBack(ctx context.Context) (Result, error) {

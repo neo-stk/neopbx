@@ -122,6 +122,24 @@ describe('TryNumber', () => {
 		expect(rows[2]).not.toHaveTextContent(en.callrules.try_no_caller_id);
 	});
 
+	test('says a line that cannot send the caller ID shows its own number (P42a)', async () => {
+		const visible = dryRun.data.trunks[0]!;
+		const hiding = { ...visible, skipped: '', carries_caller_id: false, caller_id: '+493023125099' };
+		serve(
+			at('GET', '/api/destinations', () => destinations),
+			at('POST', '/api/outbound-rules/dry-run', () => ({
+				...dryRun,
+				data: { ...dryRun.data, trunks: [hiding] }
+			}))
+		);
+		render(TryNumber, { number: '112' });
+		await screen.findByRole('option', { name: /200/ });
+		await fireEvent.click(screen.getByRole('button', { name: 'Try' }));
+		const rows = await screen.findAllByRole('listitem');
+		expect(rows[0]).toHaveTextContent(en.callrules.try_caller_id_own_line);
+		expect(rows[0]).not.toHaveTextContent('+493023125099');
+	});
+
 	test('sends the number from the extension and shows each trunk, with why one is not tried', async () => {
 		const calls = serve(
 			at('GET', '/api/destinations', () => destinations),

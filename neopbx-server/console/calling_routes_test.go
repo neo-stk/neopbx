@@ -209,13 +209,14 @@ func TestDryRunShowsTheRuleTrunkAndCallerID(t *testing.T) {
 			t.Fatalf("emergency dry run through a PAI trunk warns: %v", em)
 		}
 
-		// A PPI trunk that sets the From user cannot carry the emergency
-		// caller ID: without a chosen trunk it comes after the PAI trunk,
-		// and alone it is tried with a warning (decision P42).
-		ppi := owner.do("POST", "/api/trunks", map[string]any{"name": "PPI line", "template_id": "generic", "transport": "udp",
+		// A trunk that sets the From user and sends the caller ID nowhere
+		// else cannot carry the emergency caller ID: without a chosen trunk
+		// it comes after the PAI trunk, and alone it is tried with a
+		// warning (decision P42). A PPI trunk carries it (P42a).
+		ppi := owner.do("POST", "/api/trunks", map[string]any{"name": "From line", "template_id": "generic", "transport": "udp",
 			"main_number": "+493023125100", "numbers": []string{"+493023125100"},
-			"settings": map[string]any{"mode": "address", "host": "192.0.2.20", "from_user": "3023125", "caller_id_mode": "ppi"}}).
-			want(t, 201, "PPI trunk").data()["id"].(string)
+			"settings": map[string]any{"mode": "address", "host": "192.0.2.20", "from_user": "3023125", "caller_id_mode": "from"}}).
+			want(t, 201, "From trunk").data()["id"].(string)
 		owner.do("PUT", "/api/emergency", map[string]any{"trunk_id": "", "caller_id": "+493023125000"}).want(t, 200, "no emergency trunk")
 		em = owner.do("POST", "/api/emergency/dry-run", map[string]any{"extension_id": ext, "number": "112"}).want(t, 200, "automatic route").data()
 		hops := em["trunks"].([]any)

@@ -238,6 +238,9 @@ class FaxPrinterController extends Notifier<PrinterView> {
 
   /// How often each printout was announced (the app's log says so, and a printout on its way is announced once)
   final _announced = <String, int>{};
+  /// The program at sign-in is another build's (an update kept it, as it held a printout): replaced at the
+  /// first moment it holds none (#1996)
+  bool _otherBuild = false;
   bool _activating = true;
   ({_Arrival arrival, int count})? _buffered;
 
@@ -453,6 +456,9 @@ class FaxPrinterController extends Notifier<PrinterView> {
         return;
       }
       faxPrinterLog('start', kind: started.background ? 'background' : 'own');
+      final own = started.background ? (ref.read(backgroundPrinterProvider)()?.version() ?? '') : '';
+      _otherBuild = own.isNotEmpty && started.version.isNotEmpty && started.version != own;
+      if (_otherBuild) faxPrinterLog('start', kind: 'other_build');
       _link = started;
       // Printouts the program before held when the app went away without a decision: said once, by count
       if (started.lost > 0) _notice = (reason: 'lost', max: started.lost);
@@ -772,7 +778,20 @@ class FaxPrinterController extends Notifier<PrinterView> {
         _disconnected = false;
         if (_access.keep && arrival.generation != _generation) return;
         await _deliver(link, arrival);
+        await _renewWhenIdle(link);
     }
+  }
+
+  /// Replaces a program at sign-in of another build once it holds no printout, none waits to be listed and
+  /// none is open (#1996): it quits, and the app starts its own build's copy (the next start finds no program).
+  Future<void> _renewWhenIdle(PrinterLink link) async {
+    if (!_otherBuild || link != _link || _popup != null || _queue.held != null) return;
+    if (_queue.outstanding > 0 || _queue.waiting.isNotEmpty || (_jobs?.isNotEmpty ?? false)) return;
+    if (_confirmedRevision != _listRevision) return;
+    if (!await link.quitAgent()) return;
+    faxPrinterLog('renew', kind: 'other_build');
+    _otherBuild = false;
+    _agentGone = true;
   }
 
   void _markUnlisted() {
@@ -879,6 +898,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       rethrow;
     }
     if (_fresh(arrival)) await _open(asked: false);
+    await _renewWhenIdle(link);
   }
 
   Future<void> _open({required bool asked}) async {
@@ -942,6 +962,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       if (_queue.waiting.any((waiting) => waiting.id == item.id)) await link.delete(item.id);
     }
     await _readList(link);
+    await _renewWhenIdle(link);
   });
 }
 

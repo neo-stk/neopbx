@@ -37,7 +37,11 @@ export const UpdateResult = v.object({
 	from: v.string(),
 	to: v.string(),
 	outcome: v.picklist(OUTCOMES),
-	at: v.string()
+	at: v.string(),
+	/** no_space: the disk had no room and nothing changed; need_bytes and free_bytes say how much */
+	reason: v.picklist(['', 'no_space']),
+	need_bytes: v.number(),
+	free_bytes: v.number()
 });
 export const UpdateStatus = v.object({
 	version: v.string(),

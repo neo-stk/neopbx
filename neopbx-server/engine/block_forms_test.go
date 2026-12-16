@@ -28,6 +28,8 @@ func TestABlockedCallerStaysBlockedInAnyForm(t *testing.T) {
 		"030\t23125100", "0302312\r5100", "03023\n125100", "030\v23125100", "030\f23125100",
 		"03023125200", "+493023125200",
 		"03023125301", "030 23125 309p",
+		// a separator before the plus (#1976)
+		"(+493023125100)x5", "-+493023125100;x=1",
 	}
 	for i, caller := range callers {
 		h.carrierA.CallIn("03023125001", asterisk.Party{Number: caller}, nil)

@@ -57,7 +57,9 @@
 				r.reason === 'rule'
 					? t('recordings.reason_rule')
 					: r.reason === 'call_flow'
-						? t('recordings.reason_call_flow')
+						? r.consent_numbers?.length
+							? t('recordings.reason_call_flow_yes', { numbers: r.consent_numbers.join(', ') })
+							: t('recordings.reason_call_flow')
 						: t('recordings.reason_on_demand', {
 								name: r.started_by_extension_id
 									? extensionName(r.started_by_extension_id)

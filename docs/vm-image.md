@@ -121,12 +121,19 @@ what changed. **Install** installs it after a step-up:
 1. The server asks the appliance's root unit for the version. The unit downloads the release's
    appliance bundle, checks its signature with the key compiled into the running NeoPBX, and
    refuses it when anything does not match.
-2. It makes a backup in the backup folder and keeps a copy of the database.
+2. It makes a backup in the backup folder and keeps a copy of the database. Only the three newest
+   backups made before an update stay; the others of that kind are removed.
 3. It installs the bundle with the native manager: the new server, the new Asterisk build when it
    changed and no call is up, the sound packs, and the appliance's own files.
 4. It waits until the new server answers as the new version and is connected to Asterisk. When it
    does not within four minutes, it puts the old server and the database copy back and starts it
    again: a failed update rolls back by itself.
+
+Before the download, and again once the bundle is unpacked, the unit checks the free disk space:
+room for the bundle and its unpacked files, two copies of the database (the backup and the
+manager's copy) and 512 MB to spare. When it is short, the update stops before it changes anything
+and the page says how much was free and how much it needed. The manager checks once more before it
+copies the database; when the copy cannot be made, it starts the server it stopped again and ends.
 
 The page shows each step while it runs. The steps are written to a file the root unit keeps, so
 the page picks them up again after the server's own restart. The outcome goes to the event log

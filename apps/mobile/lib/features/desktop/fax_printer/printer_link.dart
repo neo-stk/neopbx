@@ -200,6 +200,10 @@ abstract interface class PrinterLink {
   /// holds some. A program that ends with the app: true.
   Future<bool> quitAgent();
 
+  /// The build of the program at sign-in (a hash of the program, from its
+  /// agent.json); '' when unknown or for one that ends with the app.
+  String get version;
+
   /// Whether the program still answers: the program at sign-in proves itself
   /// unless its event stream is open (P149); one that does not is let go.
   Future<bool> proven();
@@ -442,6 +446,7 @@ class LocalPrinter implements PrinterLink {
   int get lost => _lost + _lostAtStart;
 
   /// The build of the program at sign-in this link follows ('' otherwise).
+  @override
   final String version;
   String _directory = '';
 

@@ -488,6 +488,10 @@ type Trunk struct {
 	SRTP bool
 	// SendPAI sends the caller ID in a P-Asserted-Identity header.
 	SendPAI bool
+	// SendPPI marks a trunk whose provider reads the caller ID from a
+	// P-Preferred-Identity header: the engine adds it to its calls, and
+	// the failsafe to its emergency calls (P42a).
+	SendPPI bool
 	// RegistrationSeconds is the registration interval the trunk asks for.
 	// Zero keeps Asterisk's default (3600).
 	RegistrationSeconds int
@@ -592,9 +596,18 @@ type EmergencyHop struct {
 
 // CarriesCallerID reports whether the trunk can send the caller ID a call
 // asks for: from_user replaces the user of From with the trunk's own,
-// so without send_pai the provider sees the trunk's number whatever the
-// call sends.
-func (t Trunk) CarriesCallerID() bool { return t.FromUser == "" || t.SendPAI }
+// so without P-Asserted-Identity or P-Preferred-Identity the provider sees
+// the trunk's number whatever the call sends.
+func (t Trunk) CarriesCallerID() bool { return t.FromUser == "" || t.SendPAI || t.SendPPI }
+
+// ppiDomain is the host in a trunk's P-Preferred-Identity header, as the
+// engine writes it: the From domain, else the provider's host.
+func (t Trunk) ppiDomain() string {
+	if t.FromDomain != "" {
+		return t.FromDomain
+	}
+	return t.Host
+}
 
 // IPv6 reports whether the trunk's next hop (its outbound proxy, or else
 // its host) is an IPv6 address. Such a trunk sends on the IPv6 transport
@@ -635,6 +648,32 @@ type InboundFallback struct {
 	TrunkID string
 	// RingSeconds is how long the fallback rings. Zero means 60.
 	RingSeconds int
+	// Blocks are the server's blocks of inbound callers, which the
+	// failsafe applies before it rings. A department's blocks need the
+	// engine: the failsafe does not know the DID's department.
+	Blocks CallerBlocks
+}
+
+// CallerBlocks are the blocks the inbound failsafe applies, and what it
+// needs to read a caller number into E.164 as the engine does
+// (numbering.Plan.Received).
+type CallerBlocks struct {
+	// Patterns are block patterns (numbering.ValidPattern, never "*"),
+	// matched against the caller's E.164 number as numbering.Match does:
+	// each block in the form it was written and in E.164
+	// (numbering.Plan.PatternE164). "anonymous" blocks a caller without a
+	// number the failsafe can read.
+	Patterns []string
+	// The server's number plan: a caller number in national or
+	// international form is read into E.164 with these. Where
+	// NationalPrefix is empty (open numbering) a number without a prefix
+	// is a national one, as dialled.
+	CountryCode         string
+	NationalPrefix      string
+	InternationalPrefix string
+	// TrunksWithoutPlus are the trunks whose provider sends E.164 numbers
+	// without the plus (numbering.FormatE164NoPlus).
+	TrunksWithoutPlus []string
 }
 
 // Hint is a dialplan hint: the state of an extension for BLF keys.

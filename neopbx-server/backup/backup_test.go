@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"net/url"
 	"os"
@@ -839,5 +840,41 @@ func TestLeavingOutAGroupOnlyWorksForOptionalOnes(t *testing.T) {
 	}
 	if g := sizes["recordings"]; !g.Optional || g.SizeBytes != 5000 {
 		t.Errorf("recordings size %+v", g)
+	}
+}
+
+// The VM image's backups before an update stay the newest few, whatever
+// else the folder holds (#840).
+func TestOnlyTheNewestBackupsOfANameStay(t *testing.T) {
+	ctx := context.Background()
+	a := newInstall(t, "sqlite")
+	at := time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
+	a.env.Now = func() time.Time { return at }
+	made := map[string]string{}
+	for i, name := range []string{"before-update-from-1.0.0", "mine", "before-update-from-1.1.0", "before-update-from-1.2.0", "", "before-update-from-1.3.0"} {
+		at = at.Add(time.Hour)
+		info, err := Create(ctx, a.env, CreateOptions{Kind: KindManual, Name: name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		made[info.Manifest.ID] = fmt.Sprintf("%d %s", i, name)
+	}
+	gone, err := KeepNamed(a.cfg().BackupDir, "before-update-from-", 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gone) != 1 || made[gone[0]] != "0 before-update-from-1.0.0" {
+		t.Errorf("removed %v, want the oldest before an update only", gone)
+	}
+	list, err := List(a.cfg().BackupDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var left []string
+	for _, in := range list {
+		left = append(left, made[in.Manifest.ID])
+	}
+	if want := "5 before-update-from-1.3.0, 4 , 3 before-update-from-1.2.0, 2 before-update-from-1.1.0, 1 mine"; strings.Join(left, ", ") != want {
+		t.Errorf("left %q, want %q", strings.Join(left, ", "), want)
 	}
 }

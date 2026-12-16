@@ -399,6 +399,32 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'emergency_line_caller_id',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/lines/providers/4',
+				details: { line: 'Branch line', department: 'Sales' }
+			},
+			title: 'The emergency line Branch line cannot send the emergency caller ID',
+			detail:
+				"Emergency calls of Sales over it show the line's own number. Choose another emergency line for Sales, or set this line to send the caller ID.",
+			action: 'Open the line'
+		},
+		{
+			item: {
+				kind: 'emergency_line_caller_id',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/lines/providers/4',
+				details: { line: 'Branch line', department: '' }
+			},
+			title: 'The emergency line Branch line cannot send the emergency caller ID',
+			detail:
+				"Emergency calls over it show the line's own number. Choose another emergency line, or set this line to send the caller ID.",
+			action: 'Open the line'
+		},
+		{
+			item: {
 				kind: 'site_emergency_line',
 				severity: 'critical',
 				count: 1,

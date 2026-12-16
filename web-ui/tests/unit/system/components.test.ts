@@ -77,7 +77,15 @@ describe('UpdatesTab on the VM image', () => {
 		key_configured: true,
 		can_upload: true,
 		previous_version: '0.0.79',
-		last_result: { from: '0.0.79', to: '0.0.80', outcome: 'installed', at: '2026-12-08T03:10:00.000Z' }
+		last_result: {
+			from: '0.0.79',
+			to: '0.0.80',
+			outcome: 'installed',
+			at: '2026-12-08T03:10:00.000Z',
+			reason: '',
+			need_bytes: 0,
+			free_bytes: 0
+		}
 	};
 	afterEach(() => closeDialogs());
 

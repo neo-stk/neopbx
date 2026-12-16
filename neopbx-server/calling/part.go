@@ -3,6 +3,7 @@ package calling
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -99,6 +100,17 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 		}
 	}
 	m.Asterisk.InboundFallback.DeviceIDs = fb
+	if len(pm.blocks.Patterns) > 0 {
+		bl := pm.blocks
+		bl.Patterns = slices.Clone(bl.Patterns)
+		bl.TrunksWithoutPlus = nil
+		for _, id := range pm.blocks.TrunksWithoutPlus {
+			if _, ok := trunks[id]; ok {
+				bl.TrunksWithoutPlus = append(bl.TrunksWithoutPlus, id)
+			}
+		}
+		m.Asterisk.InboundFallback.Blocks = bl
+	}
 	m.Extensions = append(m.Extensions, pm.extensions...)
 	m.Devices = append(m.Devices, pm.engDevs...)
 	return nil

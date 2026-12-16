@@ -1,6 +1,7 @@
 package recording
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -102,6 +103,22 @@ func TestAYesCoversOnlyThePeopleItWasGivenBy(t *testing.T) {
 			}
 			if got != tc.want {
 				t.Errorf("after the join the call is recorded by %q, want %q", got, tc.want)
+			}
+			// Each recording a yes started names whose yes it rests on (#1770)
+			for _, row := range h.recordings() {
+				var want []string
+				switch {
+				case row.Reason != ReasonFlow:
+				case row.CallID == "c2":
+					want = []string{"+493023125951"}
+				case row.StartedAt.Before(joinedAt):
+					want = []string{"+493023125950"}
+				default:
+					want = []string{"+493023125950", "+493023125951"}
+				}
+				if !slices.Equal(row.ConsentNumbers, want) {
+					t.Errorf("recording %s (%s) rests on the yes of %q, want %q", row.ID, row.Reason, row.ConsentNumbers, want)
+				}
 			}
 			carrier.HangUp()
 			h.advance(40 * time.Second)

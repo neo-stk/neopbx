@@ -430,7 +430,8 @@ rule for `0` takes ` 030 23125100`.
 5. The first outbound rule that matches and names a trunk the caller may use wins. A rule matches
    on the number as dialled (prefix, length), the calling extension (`200-299,301`) and its
    department (a rule of a department applies only to its calls; a rule without one to all). It
-   strips digits and prepends some, and names up to five trunks in order. Trunks the caller's
+   strips digits and prepends some, and names up to five trunks in order; a trunk that owns the
+   extension's own caller ID goes first, so the call shows that number (#1076). Trunks the caller's
    department may not use, that are off or do not carry outbound calls are listed with the reason
    and not tried. A matching rule whose trunks are all skipped does not end the search: the next
    matching rule is tried, and when none has a usable trunk the answer is `no_route` with the
@@ -655,7 +656,10 @@ A call from a trunk:
    A block pattern written in national or international form (`03023125100`, `00493023125100`,
    `030231*`) matches the same numbers as its E.164 form, here, for outside calls and for texts.
    Over a bridge only a caller that starts with `+` is read this way; an internal number of the
-   other server is matched as it came.
+   other server is matched as it came. While the engine is down, the inbound failsafe refuses the
+   callers the server's blocks (inbound or both) name before it rings the fallback; how it reads
+   them and where it differs from the engine is in [asterisk-config.md](asterisk-config.md). A
+   department's blocks are not applied then: the failsafe does not know the DID's department.
 5. The DID's inbound rules are tried in order: the first whose caller pattern matches sends the
    call to its destination. Patterns are `anonymous`, `*`, or digits with a `*` at the start or the
    end, read in any form as a block's are (`040*` and `+4940*` are the same pattern). A rule may follow office hours (`schedule_id`): while they are not open it sends the call

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater"
 )
@@ -66,8 +67,21 @@ func runAppliance(args []string, stdout, stderr io.Writer) int {
 		Source: updateSource(cfg), DataDir: cfg.DataDir, WorkDir: applianceWork,
 		Version: version(), Arch: runtime.GOARCH, Logf: logf,
 		Backup: func(ctx context.Context, from string) error {
-			return run(ctx, applianceCLI, "local", "backup", "--name", "before-update-from-"+from)
+			if err := run(ctx, applianceCLI, "local", "backup", "--name", beforeUpdate+from); err != nil {
+				return err
+			}
+			// Each update adds one; the retention rules keep only
+			// scheduled backups in check
+			gone, err := backup.KeepNamed(cfg.BackupDir, beforeUpdate, keepBeforeUpdate)
+			for _, id := range gone {
+				logf("removed the older backup %s", id)
+			}
+			if err != nil {
+				logf("WARN: the older backups before an update: %v", err)
+			}
+			return nil
 		},
+		DatabaseBytes: func() int64 { return sqliteBytes(cfg) },
 		Install: func(ctx context.Context, dir string) error {
 			return run(ctx, "bash", dir+"/appliance/apply.sh", dir)
 		},
@@ -83,6 +97,32 @@ func runAppliance(args []string, stdout, stderr io.Writer) int {
 		return exitFailed
 	}
 	return exitOK
+}
+
+// beforeUpdate names the backup the VM image makes before an update, and
+// keepBeforeUpdate is how many of them stay.
+const (
+	beforeUpdate     = "before-update-from-"
+	keepBeforeUpdate = 3
+)
+
+// sqliteBytes is the size of the SQLite database and its log, 0 for
+// PostgreSQL.
+func sqliteBytes(cfg *config.Config) int64 {
+	if cfg.Database.Postgres {
+		return 0
+	}
+	path := cfg.Database.DSN
+	if path == "" {
+		path = cfg.DatabasePath
+	}
+	var n int64
+	for _, f := range []string{path, path + "-wal", path + "-shm"} {
+		if info, err := os.Stat(f); err == nil {
+			n += info.Size()
+		}
+	}
+	return n
 }
 
 // binaryVersion is the version a server binary says it is, "" when it does
