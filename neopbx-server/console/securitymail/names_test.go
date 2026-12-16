@@ -47,7 +47,7 @@ var notMail = map[string]string{
 
 // providerNames are the kinds whose name is a sign-in provider's, which
 // an owner names in the settings, not a token's or a device's.
-var providerNames = map[string]bool{securitymail.KindIdentityLinked: true}
+var providerNames = map[string]bool{securitymail.KindIdentityLinked: true, securitymail.KindRoleByMapping: true}
 
 // mayLink are names in which a mail program may link something.
 var mayLink = []string{"ops@fernhill", "backup.fernhill-it.example", "fernhill-it.example/x",
