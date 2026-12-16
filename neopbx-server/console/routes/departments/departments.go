@@ -106,6 +106,7 @@ type fields struct {
 	Published        *bool   `json:"published"`
 	NumberRangeStart *string `json:"number_range_start"`
 	NumberRangeEnd   *string `json:"number_range_end"`
+	HideNumber       *bool   `json:"hide_number"`
 }
 
 // apply puts the sent fields onto d and checks language and time zone.
@@ -127,6 +128,9 @@ func (f fields) apply(d *access.Department) error {
 	}
 	if f.NumberRangeEnd != nil {
 		d.NumberRangeEnd = *f.NumberRangeEnd
+	}
+	if f.HideNumber != nil {
+		d.HideNumber = *f.HideNumber
 	}
 	return authn.Profile{Language: d.Language, TimeZone: d.TimeZone}.Check()
 }
@@ -169,6 +173,9 @@ func (h *handlers) create(w http.ResponseWriter, r *http.Request) {
 type departmentDetail struct {
 	access.Department
 	CanEditCompanySettings bool `json:"can_edit_company_settings"`
+	// LinesThatCannotHide are the lines a hidden call of the department's
+	// extensions never uses; the sheet names them while hiding is on.
+	LinesThatCannotHide []routeutil.NamedLine `json:"lines_that_cannot_hide,omitempty"`
 }
 
 func canEditCompanySettings(r *http.Request, query store.Querier, id int64) (bool, error) {
@@ -190,7 +197,12 @@ func (h *handlers) get(w http.ResponseWriter, r *http.Request) {
 			routeutil.Internal(w, r, "read", err)
 			return
 		}
-		kit.OK(w, r, departmentDetail{d, allowed})
+		lines, err := routeutil.LinesThatCannotHide(r, h.d.Calling, d.ID, "")
+		if err != nil {
+			routeutil.Internal(w, r, "routing", err)
+			return
+		}
+		kit.OK(w, r, departmentDetail{d, allowed, lines})
 	}
 }
 
@@ -223,6 +235,9 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		// The number range and publication reach other companies; hiding
+		// the number on outside calls is the department's own preference,
+		// which its administrator may change in any mode (P161 (3)).
 		changed := d.Published != current.Published || d.NumberRangeStart != current.NumberRangeStart || d.NumberRangeEnd != current.NumberRangeEnd
 		if changed && !allowed {
 			return forbidden
@@ -249,7 +264,8 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Office hours and IVR menus take the department's time zone and
-	// language; the engine reads them again.
+	// language, and its extensions its default for their number; the
+	// engine reads them again.
 	if h.d.Calling != nil {
 		h.d.Calling.Changed()
 	}
@@ -258,7 +274,12 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read", err)
 		return
 	}
-	kit.OK(w, r, departmentDetail{d, allowed})
+	lines, err := routeutil.LinesThatCannotHide(r, h.d.Calling, d.ID, "")
+	if err != nil {
+		routeutil.Internal(w, r, "routing", err)
+		return
+	}
+	kit.OK(w, r, departmentDetail{d, allowed, lines})
 }
 
 func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {

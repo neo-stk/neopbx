@@ -82,6 +82,25 @@ department's range, else 100 to 999), `GET /api/numbers/{number}` says who owns 
   and the API).
 - `outbound_calls` bars outside calls: `all`, `national` (only numbers of the server's country) or
   `internal`. Emergency calls are never barred.
+- `show_number` says whether its outside calls show its number (#1873): `department` (the
+  default) takes the department's `hide_number`, `always` and `never` decide for the extension.
+  The directory resolves it into `engine.Extension.HideNumber`. It covers the calls the person
+  places themselves: from their phone, the apps, the dial pad, their own click to call (also
+  through a paired token, `CallRequest.Personal`), and a call back from their own voicemail menu;
+  `engine.DecideOwn` hides the number on such a call that goes out on a trunk unless `*31#` shows
+  it for that call. The setting is decided before the line is chosen, so a line that cannot hide
+  a number is skipped for it as for `#31#` (P161a (3)). What the phone system places for them
+  shows the number as before (`engine.Decide`): a forward, Send elsewhere, a transfer's new leg,
+  a queue callback, a call flow's call, a phone participant a meeting adds (P161a (4)), a call
+  someone else or an integration places through the console or API for their extension, and a
+  fax, which has its own sender number that the setting must not touch (P161 (1)). Calls inside
+  the phone system always show it, and an emergency call always carries it, whatever is set and
+  dialled. In the console it is Show the number on outside calls on the extension and Hide the
+  number on outside calls on the department. While hiding is on, both sheets name the lines a
+  hidden call never uses because their provider cannot hide a number, among the lines the
+  extension or department may use (`lines_that_cannot_hide` on `GET /api/extensions/{id}`
+  and `GET /api/departments/{id}`, the lines the extension's or the department's outbound rules
+  use; P161a (5)).
 
 ### Destinations
 
@@ -225,9 +244,10 @@ country-specific is data in `numbering/countries/<country>.json`:
   as `112`; this settles #36);
 - the prefixes that hide the caller's number for one call (`#31#`; France also `3651`, digits
   that can begin an internal number, which then wins). In every country `#31#` hides the number
-  and `*31#` shows it for one call (3GPP TS 22.030); `*31#` does not override an API call that
-  asks to hide it. Other countries' codes (`*67`, `*82`) are no codes here: Paste in the web
-  caller and the phone app turns `*67` into `#31#` and drops `*82`. A desk phone that dials as
+  and `*31#` shows it for one call (3GPP TS 22.030), also for an extension that hides its number
+  (`show_number`); `*31#` does not override an API call that asks to hide it. Other countries'
+  codes (`*67`, `*82`) are no codes here: Paste in the web caller and the phone app turns `*67`
+  into `#31#` and drops `*82`. A desk phone that dials as
   soon as `#` is pressed sends `*31` when someone types `*31#030...`, which is the Away code, and
   `#31` for `#31#...`: showing or hiding the number by prefix needs a phone that does not dial on
   `#`. Every desk phone that dials on `#` cuts `#31#` and `*31#` short this way, and Yealink and

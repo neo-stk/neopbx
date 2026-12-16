@@ -460,6 +460,14 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
+	depts, _, err := access.ListDepartments(ctx, q, all, 1000000, 0)
+	if err != nil {
+		return nil, err
+	}
+	hides := map[int64]bool{}
+	for _, d := range depts {
+		hides[d.ID] = d.HideNumber
+	}
 	extByID := map[int64]Extension{}
 	for _, x := range exts {
 		extByID[x.ID] = x
@@ -468,6 +476,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		}
 		u := engine.Extension{ID: idText(x.ID), Number: x.Number, Name: x.Name, DepartmentID: idText(x.DepartmentID),
 			OutboundCallerID: x.OutboundCallerID, EmergencyCallerID: x.EmergencyCallerID, OutboundCalls: x.OutboundCalls,
+			HideNumber:  HidesNumber(x.ShowNumber, hides[x.DepartmentID]),
 			RingTimeout: time.Duration(x.RingSeconds) * time.Second}
 		snap.extensions[u.ID] = u
 		snap.byNumber[x.Number] = u.ID

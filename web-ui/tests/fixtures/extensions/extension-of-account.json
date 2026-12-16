@@ -13,6 +13,7 @@
 				"outbound_caller_id": "+493023125000",
 				"emergency_caller_id": "",
 				"outbound_calls": "all",
+				"show_number": "department",
 				"ring_seconds": 0,
 				"devices": 3,
 				"created_at": "2026-12-05T18:40:45.490Z",

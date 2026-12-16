@@ -58,6 +58,10 @@ func (c *Call) DialAs(dev Device, from Extension, number string) {
 	if c.ended {
 		return
 	}
+	// The call back from a voicemail menu is the person's own call, also
+	// when the call reached the menu by a transfer or a forward: their
+	// setting for the number applies (P161a (4)).
+	c.personal = true
 	c.e.routeNumber(c, dev, from, number, false)
 }
 

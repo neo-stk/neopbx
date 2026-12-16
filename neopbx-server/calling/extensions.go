@@ -12,7 +12,7 @@ import (
 )
 
 const extensionColumns = `e.id, e.number, e.department_id, e.account_id, e.name, e.enabled, e.outbound_caller_id,
-	e.emergency_caller_id, e.outbound_calls, e.ring_seconds,
+	e.emergency_caller_id, e.outbound_calls, e.show_number, e.ring_seconds,
 	(SELECT COUNT(*) FROM devices d WHERE d.extension_id = e.id), e.created_at, e.updated_at,
 	COALESCE(a.first_name, ''), COALESCE(a.last_name, ''), COALESCE(a.username, '')`
 
@@ -26,7 +26,7 @@ func scanExtension(s interface{ Scan(...any) error }) (Extension, error) {
 	var enabled int
 	var first, last, username string
 	err := s.Scan(&x.ID, &x.Number, &x.DepartmentID, &account, &x.Name, &enabled, &x.OutboundCallerID,
-		&x.EmergencyCallerID, &x.OutboundCalls, &x.RingSeconds, &x.Devices, &x.CreatedAt, &x.UpdatedAt,
+		&x.EmergencyCallerID, &x.OutboundCalls, &x.ShowNumber, &x.RingSeconds, &x.Devices, &x.CreatedAt, &x.UpdatedAt,
 		&first, &last, &username)
 	x.AccountID = account
 	x.Enabled = enabled == 1
@@ -139,6 +139,11 @@ func checkExtension(ctx context.Context, q store.Querier, x Extension) error {
 	default:
 		return ErrOutboundCallsInvalid
 	}
+	switch x.ShowNumber {
+	case ShowDepartment, ShowAlways, ShowNever:
+	default:
+		return ErrShowNumberInvalid
+	}
 	if x.RingSeconds < 0 || x.RingSeconds > 600 {
 		return ErrLimitInvalid
 	}
@@ -179,6 +184,9 @@ func (s *Store) CreateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 	if x.OutboundCalls == "" {
 		x.OutboundCalls = OutboundAll
 	}
+	if x.ShowNumber == "" {
+		x.ShowNumber = ShowDepartment
+	}
 	if err := checkExtension(ctx, tx, x); err != nil {
 		return 0, err
 	}
@@ -189,9 +197,9 @@ func (s *Store) CreateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 	}
 	now := s.now()
 	id, err := tx.Insert(ctx, `INSERT INTO extensions (number, department_id, account_id, name, enabled, outbound_caller_id,
-		emergency_caller_id, outbound_calls, ring_seconds, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		emergency_caller_id, outbound_calls, show_number, ring_seconds, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.Number, x.DepartmentID, x.AccountID, x.Name, boolInt(x.Enabled), x.OutboundCallerID, x.EmergencyCallerID,
-		x.OutboundCalls, x.RingSeconds, store.TimeValue(now), store.TimeValue(now))
+		x.OutboundCalls, x.ShowNumber, x.RingSeconds, store.TimeValue(now), store.TimeValue(now))
 	if err != nil {
 		return 0, err
 	}
@@ -248,9 +256,9 @@ func (s *Store) UpdateExtension(ctx context.Context, tx *store.Tx, x Extension) 
 		}
 	}
 	_, err = tx.Exec(ctx, `UPDATE extensions SET number = ?, department_id = ?, account_id = ?, name = ?, enabled = ?,
-		outbound_caller_id = ?, emergency_caller_id = ?, outbound_calls = ?, ring_seconds = ?, updated_at = ? WHERE id = ?`,
+		outbound_caller_id = ?, emergency_caller_id = ?, outbound_calls = ?, show_number = ?, ring_seconds = ?, updated_at = ? WHERE id = ?`,
 		x.Number, x.DepartmentID, x.AccountID, x.Name, boolInt(x.Enabled), x.OutboundCallerID, x.EmergencyCallerID,
-		x.OutboundCalls, x.RingSeconds, store.TimeValue(s.now()), x.ID)
+		x.OutboundCalls, x.ShowNumber, x.RingSeconds, store.TimeValue(s.now()), x.ID)
 	if err != nil {
 		return MoveEffect{}, err
 	}

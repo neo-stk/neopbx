@@ -503,7 +503,7 @@ func (h *handlers) decide(w http.ResponseWriter, r *http.Request, emergencyOnly 
 		routeutil.Internal(w, r, "routing", err)
 		return
 	}
-	d, err := engine.Decide(ctx, dir, routing, u, dev, in.Number, in.Anonymous)
+	d, err := engine.DecideOwn(ctx, dir, routing, u, dev, in.Number, in.Anonymous)
 	if err != nil {
 		routeutil.Internal(w, r, "decide", err)
 		return

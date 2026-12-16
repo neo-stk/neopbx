@@ -183,8 +183,22 @@ func List(country string) ([]Template, error) {
 	return result, nil
 }
 
+// extraTemplates are templates a test added (AddForTest), by id.
+var extraTemplates sync.Map
+
+// AddForTest makes t a template Get finds until the test ends, for tests of
+// code that needs a provider the catalogue does not have, such as one with
+// no way to hide a number. List does not show it.
+func AddForTest(tb interface{ Cleanup(func()) }, t Template) {
+	extraTemplates.Store(t.ID, t)
+	tb.Cleanup(func() { extraTemplates.Delete(t.ID) })
+}
+
 // Get returns the product with the given ID, or an error wrapping fs.ErrNotExist.
 func Get(id string) (Template, error) {
+	if t, ok := extraTemplates.Load(id); ok {
+		return t.(Template), nil
+	}
 	c, err := readCatalog()
 	if err != nil {
 		return Template{}, err

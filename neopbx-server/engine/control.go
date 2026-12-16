@@ -33,6 +33,12 @@ type CallRequest struct {
 	// call made for someone else) is handed on: it changes none of the
 	// extension's settings (Call.DialledBy, P147a).
 	Own bool
+	// Personal says the person placed the call themselves, also through a
+	// click to call token they paired: their setting for the number on
+	// outside calls applies (P161 (1)). Own implies it. A flow's call, a
+	// queue callback or a call made for someone else is not personal and
+	// shows the number as before.
+	Personal bool
 }
 
 // clickToCall rings the extension's devices and, when one answers, places
@@ -143,6 +149,7 @@ func (e *Engine) makeCall(req CallRequest) (string, error) {
 	}
 	c.precall = true
 	c.handedOn = !req.Own
+	c.personal = req.Own || req.Personal
 	e.calls[c.ID] = c
 	e.order = append(e.order, c)
 	c.app = app
@@ -211,8 +218,10 @@ func (e *Engine) HangUp(ctx context.Context, id string) error {
 	}
 }
 
-// Route decides what a number dialled by an extension would do, without
-// placing a call: the dry run of the API.
+// Route decides what a number would do for a call the server places for an
+// extension, such as a meeting's dial-out, without placing it. It decides
+// as Decide does: the extension's own setting for its number does not
+// apply, as it does not to the call itself (P161a (4)).
 func (e *Engine) Route(ctx context.Context, extensionID, deviceID, number string, anonymous bool) (Decision, error) {
 	u, err := e.cfg.Directory.Extension(ctx, extensionID)
 	if err != nil {
