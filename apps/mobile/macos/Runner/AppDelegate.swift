@@ -945,7 +945,8 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
     let item = AVPlayerItem(url: url)
     let player = AVQueuePlayer()
     // On the chosen output by its UID; the default when there is none or it is not there
-    player.audioOutputDeviceUniqueID = there ? uid : nil
+    // Only when one is chosen: just_audio never sets it, and macOS asks nothing then
+    if there { player.audioOutputDeviceUniqueID = uid }
     if loop {
       looper = AVPlayerLooper(player: player, templateItem: item)
     } else {
@@ -1002,11 +1003,23 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
   }
 
   /// The output device with [uid], if it is there.
+  /// The output device with [uid], looked up by its UID alone: going
+  /// through every device's properties at a ring made macOS check the
+  /// microphone on devices with an input side.
   private static func device(uid: String) -> AudioDeviceID? {
-    for (id, deviceUID, _) in devices() where deviceUID == uid {
-      return id
+    var property = address(kAudioHardwarePropertyTranslateUIDToDevice)
+    var cfUID = uid as CFString
+    var id = AudioDeviceID(0)
+    var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+    let status = withUnsafeMutablePointer(to: &cfUID) { qualifier in
+      AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &property,
+                                 UInt32(MemoryLayout<CFString>.size), qualifier, &size, &id)
     }
-    return nil
+    guard status == noErr, id != kAudioObjectUnknown else { return nil }
+    var streams = address(kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput)
+    var streamsSize: UInt32 = 0
+    guard AudioObjectGetPropertyDataSize(id, &streams, 0, nil, &streamsSize) == noErr, streamsSize > 0 else { return nil }
+    return id
   }
 
   /// The outputs a sound can play on: devices with output channels, by UID and name.

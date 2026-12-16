@@ -46,6 +46,8 @@ for _ in $(seq 1 1200); do
   kill -0 "$test" 2>/dev/null || break
   sleep 0.5
 done
+# The processes while the app still runs, to name the ones TCC's log names by process id
+ps -axo pid=,comm= >"$work/ps.txt" 2>/dev/null || true
 recorders_from=$(python3 -c 'import time; print(int(time.time() * 1000) - 1000)')
 record() {
   ffmpeg -hide_banner -loglevel error -nostdin -f avfoundation -i ":$1" -ac 1 -ar 16000 -c:a pcm_s16le -y "$2" &
@@ -94,8 +96,13 @@ while IFS=$'\t' read -r name from to; do
   lines=$(asks "$(local_time "$from")" "$(local_time "$((to + 1000))")" | grep 'service=kTCCServiceMicrophone, preflight=no' || true)
   n=$(grep -c . <<<"$lines" || true)
   echo "     $name: $n microphone requests"
-  # Which process asked, as TCC wrote it
-  [ "$n" -eq 0 ] || cut -c1-400 <<<"$lines" | sed 's/^/       /'
+  # Which process asked, as TCC wrote it: msgID starts with its process id
+  if [ "$n" -gt 0 ]; then
+    cut -c1-400 <<<"$lines" | sed 's/^/       /'
+    for p in $(grep -o 'msgID=[0-9]*' <<<"$lines" | cut -d= -f2 | sort -u); do
+      echo "       process $p: $(awk -v p="$p" '$1 == p { $1 = ""; print; exit }' "$work/ps.txt" 2>/dev/null)"
+    done
+  fi
   case "$name" in
     just_audio*) before=$n ;;
     *) ours=$((ours + n)) ;;
