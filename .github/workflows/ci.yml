@@ -2912,6 +2912,12 @@ jobs:
         working-directory: apps/mobile
         run: bash tool/ci_desktop_smoke.sh windows optional
 
+      # The registry through Windows' own API, on Windows (#1900)
+      - name: The registry on Windows
+        if: matrix.part == 'windows'
+        working-directory: apps/mobile
+        run: flutter test test/core/platform/windows_registry_test.dart --reporter expanded
+
       - name: Linux desktop, PulseAudio, keyring and X tools
         if: matrix.part == 'linux'
         uses: ./.github/actions/apt
