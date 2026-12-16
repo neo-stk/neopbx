@@ -181,6 +181,10 @@ type Setup struct {
 	// that takes the configuration from the store's calling.Part puts it
 	// in here. The trunks it leaves must still point at the simulator.
 	Configure func(p *PBX, cfg *astconf.Config) error
+	// CustomFiles are files for Asterisk's custom folder (astconf.CustomDir)
+	// of this test only, such as a dialplan context that reaches the
+	// engine without the entry's checks. The product never writes them.
+	CustomFiles map[string]string
 	// Peers are the addresses of other phone systems of the test, NeoPBX
 	// Asterisks started in the same sandbox, that trunks may point at: the
 	// other end of a bridge.
@@ -344,6 +348,11 @@ func Start(t *testing.T, s Setup) *PBX {
 	if err := os.WriteFile(filepath.Join(p.confDir, astconf.CustomDir, "logger_calls.conf"),
 		[]byte("full.log => notice,warning,error,verbose(3)\n"), 0o644); err != nil {
 		t.Fatal(err)
+	}
+	for name, body := range s.CustomFiles {
+		if err := os.WriteFile(filepath.Join(p.confDir, astconf.CustomDir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	conf, err := readTree(p.confDir)
 	if err != nil {

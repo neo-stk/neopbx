@@ -1,0 +1,18 @@
+# Captured from NeoPBX's Asterisk 24.0.0 (neopbx-asterisk:24.0.0-b8bd3c992d89) with the
+# logger.conf and the address list NeoPBX writes: three SIP requests from a blocked
+# 127.0.0.2 and two from a blocked ::1. Capture again when docker/asterisk/versions.env
+# names another Asterisk (logfilter's TestTheLinesOfTheShippedAsteriskAreCounted).
+[2026-12-16T05:47:39.716Z] NOTICE[12]: loader.c:2568 load_modules: 135 modules will be loaded.
+[2026-12-16T05:47:39.957Z] NOTICE[12]: cdr.c:4656 cdr_toggle_runtime_options: CDR simple logging enabled.
+[2026-12-16T05:47:40.271Z] WARNING[12]: res_musiconhold.c:2319 load_module: No music on hold classes configured, disabling music on hold.
+[2026-12-16T05:47:40.294Z] NOTICE[12]: res_fax.c:4545 set_config: Configuration file 'res_fax.conf' not found, using default options.
+[2026-12-16T05:47:47.172Z] NOTICE[48]: acl.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '127.0.0.2' due to a failure to pass ACL '(BASELINE)'
+[2026-12-16T05:47:47.172Z] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from 127.0.0.2:55368 did not pass ACL test
+[2026-12-16T05:47:47.180Z] NOTICE[48]: acl.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '127.0.0.2' due to a failure to pass ACL '(BASELINE)'
+[2026-12-16T05:47:47.180Z] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from 127.0.0.2:53869 did not pass ACL test
+[2026-12-16T05:47:47.187Z] NOTICE[48]: acl.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '127.0.0.2' due to a failure to pass ACL '(BASELINE)'
+[2026-12-16T05:47:47.187Z] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from 127.0.0.2:56857 did not pass ACL test
+[2026-12-16T05:47:47.195Z] NOTICE[48]: acl.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '::1' due to a failure to pass ACL '(BASELINE)'
+[2026-12-16T05:47:47.195Z] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from [::1]:43255 did not pass ACL test
+[2026-12-16T05:47:47.202Z] NOTICE[48]: acl.c:783 ast_apply_acl_internal: SIP ACL: Rejecting '::1' due to a failure to pass ACL '(BASELINE)'
+[2026-12-16T05:47:47.203Z] WARNING[48]: res_pjsip_acl.c:158 apply_acl: Incoming SIP message from [::1]:52821 did not pass ACL test

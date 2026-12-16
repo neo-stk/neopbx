@@ -19,7 +19,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="0.0.429"
+VERSION="0.0.435"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -28,10 +28,10 @@ SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 # and the Asterisk tarball, each by the SHA-256 of its blob in the public
 # registry packages. .github/workflows/native-pins.yml writes these lines on
 # main after a build is published; repotool native-pins checks them.
-PIN_VERSION="0.0.429"
-PIN_COMMIT="769b5abd74e7610ad440ff605f5759684b472c86"
-PIN_SERVER_AMD64="sha256:88f1eb4f94ed2bb371bdcd306d686ecac2d5a524e40e1f7a646fb57462dd7725"
-PIN_SERVER_ARM64="sha256:4df732c9a0e2be3c364fba94b463950ae5359adcaecf0c00b6b8b1c735ff852e"
+PIN_VERSION="0.0.434"
+PIN_COMMIT="e95eccc663c908445e56de619e3c3a8b32315e54"
+PIN_SERVER_AMD64="sha256:6e78e7d505d9a90bf6b541d414771997a76da6b8dd3d4272b07f01b3d1752682"
+PIN_SERVER_ARM64="sha256:5a9997719516bfe073cb277886b585d1b05c17c7e47b20b5e0d2bf36639d0473"
 PIN_ASTERISK_REF="24.0.0-abfe4742874c"
 PIN_ASTERISK_AMD64="sha256:d2b5b9e071c58f841c220be36ca0b8afbcc44ed0b8c671cfdc4ed47e050c5ff1"
 PIN_ASTERISK_ARM64="sha256:c5c7f7a0e9c676ef84d77a27ca22a89bb41941c91551ead403570470b1a86531"
@@ -73,6 +73,9 @@ CLI=/usr/local/bin/neopbx
 
 SERVER_UNIT=neopbx-server.service
 ASTERISK_UNIT=neopbx-asterisk.service
+# The firewall helper, only with --sip-firewall (decision P154b)
+FIREWALL_UNIT=neopbx-sip-firewall.service
+FIREWALL_SOCKET=/run/neopbx-sip-firewall/sock
 # The real-network smoke test (docs/real-network-test.md), off until
 # realnet-timer on
 REALNET_SERVICE=neopbx-realnet.service
@@ -103,6 +106,9 @@ FOLLOW=false
 TAIL=200
 HEALTH_TIMEOUT=240
 WITH_DATABASE=false
+# SIP_FIREWALL: true or false from --sip-firewall and --no-sip-firewall;
+# empty keeps what the installed unit grants (sip_firewall_wanted).
+SIP_FIREWALL=
 WORK=""
 REALNET_ACTION=""
 NEW_SOUNDS=""
@@ -165,6 +171,10 @@ Options:
   --owner NAME            User name of the owner account the install makes (default owner)
   --force                 update: replace Asterisk even while calls are up; stop: without asking
   --with-database         rollback: also put back the database from before the update
+  --sip-firewall          install, update: drop blocked addresses' SIP packets in the
+                          firewall (nftables) through a helper of its own, the only part
+                          with CAP_NET_ADMIN; kept by updates
+  --no-sip-firewall       install, update: stop and remove that helper and its table
   --purge                 uninstall: also delete the data, the settings and the system users
   --yes, -y               Answer yes to every question
   --follow, -f            logs: keep following
@@ -193,6 +203,8 @@ parse_args() {
 		--owner) OWNER=${2:?--owner needs a name}; shift ;;
 		--force) FORCE=true ;;
 		--with-database) WITH_DATABASE=true ;;
+		--sip-firewall) SIP_FIREWALL=true ;;
+		--no-sip-firewall) SIP_FIREWALL=false ;;
 		--purge) PURGE=true ;;
 		--yes | -y) ASSUME_YES=true ;;
 		--follow | -f) FOLLOW=true ;;
@@ -915,13 +927,100 @@ low_ports() {
 	return 1
 }
 
+# sip_firewall_wanted: whether the firewall helper keeps a table of blocked
+# SIP addresses (docs/security.md): as --sip-firewall or --no-sip-firewall
+# say, else as the installed helper unit says, so an update keeps the
+# choice.
+sip_firewall_wanted() {
+	case "$SIP_FIREWALL" in
+	true) return 0 ;;
+	false) return 1 ;;
+	esac
+	[ -f "$(at "$UNIT_DIR/$FIREWALL_UNIT")" ]
+}
+
+# uid_of USER FALLBACK: the user's id, or FALLBACK before it exists
+uid_of() {
+	id -u "$1" 2>/dev/null || echo "$2"
+}
+
+# firewall_unit prints neopbx-sip-firewall.service: the helper that alone
+# holds CAP_NET_ADMIN and keeps the table inet neopbx_sip_neopbx. It
+# answers the server's user alone on its socket, in the server's group, and
+# keeps its table when it stops or starts again (decisions P154b, P154c).
+firewall_unit() {
+	cat <<EOF
+# Written by neopbx.sh $VERSION; an update writes it again, --no-sip-firewall removes it.
+[Unit]
+Description=NeoPBX firewall helper for blocked SIP addresses
+Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/security.md
+Before=$SERVER_UNIT
+
+[Service]
+Type=simple
+DynamicUser=yes
+User=neopbx-sip-firewall
+Group=$SERVER_USER
+ExecStart=$OPT/bin/neopbx-server sip-firewall --socket $FIREWALL_SOCKET --instance neopbx --peer-uid $(uid_of "$SERVER_USER" "$SERVER_ID") --asterisk-uid $(uid_of "$ASTERISK_USER" "$ASTERISK_ID")
+RuntimeDirectory=neopbx-sip-firewall
+RuntimeDirectoryMode=0750
+Restart=always
+RestartSec=2
+TimeoutStopSec=30
+UMask=0007
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+
+[Install]
+WantedBy=multi-user.target
+EOF
+}
+
+# remove_firewall stops the helper, takes its unit away and removes its
+# table, which the helper keeps when it stops (decision P154c)
+remove_firewall() {
+	if [ -f "$(at "$UNIT_DIR/$FIREWALL_UNIT")" ]; then
+		systemctl disable --now "$FIREWALL_UNIT" >/dev/null 2>&1 || true
+		rm -f "$(at "$UNIT_DIR/$FIREWALL_UNIT")"
+		systemctl reset-failed "$FIREWALL_UNIT" >/dev/null 2>&1 || true
+		systemctl daemon-reload
+	fi
+	if command -v nft >/dev/null 2>&1 && nft list table inet neopbx_sip_neopbx >/dev/null 2>&1; then
+		nft delete table inet neopbx_sip_neopbx || warn "Could not remove the firewall table inet neopbx_sip_neopbx."
+	fi
+}
+
 # server_unit prints neopbx-server.service. The unit asks for nothing of
 # Asterisk: stopping, restarting or failing the server never touches it.
 server_unit() {
+	local list=
+	low_ports && list="CAP_NET_BIND_SERVICE"
 	local caps="CapabilityBoundingSet="
-	if low_ports; then
-		caps="AmbientCapabilities=CAP_NET_BIND_SERVICE
-CapabilityBoundingSet=CAP_NET_BIND_SERVICE"
+	# The firewall helper starts first, so the server finds it
+	local wants=network-online.target
+	sip_firewall_wanted && wants="$wants $FIREWALL_UNIT"
+	if [ -n "$list" ]; then
+		caps="AmbientCapabilities=$list
+CapabilityBoundingSet=$list"
 	fi
 	cat <<EOF
 # Written by neopbx.sh $VERSION; an update writes it again.
@@ -929,8 +1028,8 @@ CapabilityBoundingSet=CAP_NET_BIND_SERVICE"
 [Unit]
 Description=NeoPBX server
 Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/install.md
-After=network-online.target
-Wants=network-online.target
+After=network-online.target $FIREWALL_UNIT
+Wants=$wants
 
 [Service]
 Type=simple
@@ -1265,6 +1364,20 @@ cmd_realnet_timer() {
 
 # write_system_files: units, rotation, the command line, and systemd told
 write_system_files() {
+	if sip_firewall_wanted && ! command -v nft >/dev/null 2>&1; then
+		warn "The firewall helper needs nft: install nftables (apt-get install nftables). Until then Asterisk rejects blocked SIP addresses (docs/security.md)."
+	fi
+	# The server looks for the helper when it starts, so a running server
+	# starts again when the helper comes or goes
+	local had_helper=false changed=false
+	[ -f "$(at "$UNIT_DIR/$FIREWALL_UNIT")" ] && had_helper=true
+	if sip_firewall_wanted; then
+		firewall_unit | write_file "$UNIT_DIR/$FIREWALL_UNIT" 0644
+		[ "$had_helper" = true ] || changed=true
+	else
+		remove_firewall
+		[ "$had_helper" = false ] || changed=true
+	fi
 	server_unit | write_file "$UNIT_DIR/$SERVER_UNIT" 0644
 	asterisk_unit | write_file "$UNIT_DIR/$ASTERISK_UNIT" 0644
 	logrotate_conf | write_file "$LOGROTATE" 0644
@@ -1276,6 +1389,14 @@ write_system_files() {
 	systemctl daemon-reload
 	systemctl enable --now "$LOGROTATE_TIMER" >/dev/null 2>&1 || warn "Could not start $LOGROTATE_TIMER."
 	systemctl enable --now "$UPDATE_PATH" >/dev/null 2>&1 || warn "Could not start $UPDATE_PATH."
+	if sip_firewall_wanted; then
+		# Started again, so it runs this release's binary
+		{ systemctl enable "$FIREWALL_UNIT" >/dev/null 2>&1 && systemctl restart "$FIREWALL_UNIT" >/dev/null 2>&1; } ||
+			warn "Could not start $FIREWALL_UNIT."
+	fi
+	if [ "$changed" = true ]; then
+		systemctl try-restart "$SERVER_UNIT" >/dev/null 2>&1 || warn "Could not start $SERVER_UNIT again."
+	fi
 	ok "Wrote $UNIT_DIR/$SERVER_UNIT, $UNIT_DIR/$ASTERISK_UNIT, $LOGROTATE with its timer, and $CLI"
 }
 
@@ -2009,6 +2130,8 @@ cmd_uninstall() {
 			die "Nothing removed."
 	fi
 	local unit
+	# The helper and its table
+	remove_firewall
 	for unit in "$UPDATE_PATH" "$UPDATE_SERVICE" "$REALNET_TIMER" "$REALNET_SERVICE" "$LOGROTATE_TIMER" "$LOGROTATE_SERVICE" "$SERVER_UNIT" "$ASTERISK_UNIT"; do
 		systemctl disable --now "$unit" >/dev/null 2>&1 || true
 		rm -f "$(at "$UNIT_DIR/$unit")"

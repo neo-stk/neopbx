@@ -2422,6 +2422,10 @@
       }
     }
   },
+  "desktopFaxRefusedForeign": "A print from another account was removed. NeoPBX Fax takes prints from your account only.",
+  "@desktopFaxRefusedForeign": {
+    "description": "Product key mobile.desktop.fax_refused_foreign"
+  },
   "desktopFaxRefusedFull": "The printout was not taken: too many pages are waiting. Send or cancel them first.",
   "@desktopFaxRefusedFull": {
     "description": "Product key mobile.desktop.fax_refused_full"
@@ -2473,6 +2477,10 @@
       }
     }
   },
+  "desktopFaxStateNameTaken": "Another printer on this computer already has the fax printer's name. An administrator renames or removes it, then sets up the fax printer.",
+  "@desktopFaxStateNameTaken": {
+    "description": "Product key mobile.desktop.fax_state_name_taken"
+  },
   "desktopFaxStateNeedsAdmin": "Your account may not add printers. An administrator can allow it once.",
   "@desktopFaxStateNeedsAdmin": {
     "description": "Product key mobile.desktop.fax_state_needs_admin"
@@ -2501,6 +2509,10 @@
         "type": "String"
       }
     }
+  },
+  "desktopFaxStateSetUpAgain": "The fax printer needs setting up again by an administrator.",
+  "@desktopFaxStateSetUpAgain": {
+    "description": "Product key mobile.desktop.fax_state_set_up_again"
   },
   "desktopFaxStateSignedOut": "The printer appears once you are signed in to a phone system where you may send faxes.",
   "@desktopFaxStateSignedOut": {
@@ -2685,6 +2697,10 @@
   "desktopRingDeviceGone": "Not connected: rings on the computer's output",
   "@desktopRingDeviceGone": {
     "description": "Product key mobile.desktop.ring_device_gone"
+  },
+  "desktopRingNeedsMicrophone": "Ringing on a headset needs the microphone permission.",
+  "@desktopRingNeedsMicrophone": {
+    "description": "Product key mobile.desktop.ring_needs_microphone"
   },
   "desktopRingToneSystem": "Default",
   "@desktopRingToneSystem": {
@@ -5000,10 +5016,6 @@
         "type": "String"
       }
     }
-  },
-  "settingsRingMacOutput": "A Mac rings on its own sound output.",
-  "@settingsRingMacOutput": {
-    "description": "Product key mobile.settings.ring_mac_output"
   },
   "settingsRingTone": "Ring tone",
   "@settingsRingTone": {

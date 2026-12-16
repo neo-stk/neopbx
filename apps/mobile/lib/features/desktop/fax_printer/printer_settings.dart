@@ -42,7 +42,9 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
       'storage' => l10n.desktopFaxStorage,
       'failed' when view.status.registrationNotSaved => l10n.desktopFaxNotSaved,
       'failed' when view.status.profileMismatch => l10n.desktopFaxStateProfileMismatch,
-      'failed' => [l10n.desktopFaxUnavailable, ?view.status.message].join(' '),
+      // The step's own words stay in the log: the person reads what to do (P146b (3))
+      'failed' when view.status.message == 'name_taken' => l10n.desktopFaxStateNameTaken,
+      'failed' => l10n.desktopFaxUnavailable,
       _ when fixed == false => l10n.desktopFaxStatePolicyOff,
       _ when !enabled => null,
       _ when view.busy => l10n.desktopFaxStateBusy,
@@ -52,8 +54,9 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
       'ready' => l10n.desktopFaxStateReady(name),
       'needs-admin' || 'cancelled' => l10n.desktopFaxStateNeedsAdmin,
       'port-taken' => l10n.desktopFaxStatePortTaken,
-      // A queue from before the hold default: the printer works, and the set-up step finishes an update
-      'set-up-again' => l10n.desktopFaxStateMove(name),
+      // A printer that needs the set-up step again: a queue from before the hold default, a Windows printer
+      // others may print to (P146b)
+      'set-up-again' => l10n.desktopFaxStateSetUpAgain,
       'elsewhere' => l10n.desktopFaxStateElsewhere(view.status.name ?? ''),
       'no-spooler' when !windows => l10n.desktopFaxStateNoSpooler,
       'offline' => l10n.errorNetwork,

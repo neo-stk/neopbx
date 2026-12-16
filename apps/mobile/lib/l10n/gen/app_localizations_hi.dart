@@ -1656,6 +1656,10 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign =>
+      'किसी दूसरे अकाउंट का प्रिंट हटा दिया गया। NeoPBX Fax सिर्फ़ आपके अकाउंट के प्रिंट लेता है।';
+
+  @override
   String get desktopFaxRefusedFull =>
       'प्रिंट नहीं लिया गया: बहुत सारे पेज इंतज़ार कर रहे हैं। पहले उन्हें भेजें या रद्द करें।';
 
@@ -1691,6 +1695,10 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'इस कंप्यूटर पर किसी दूसरे प्रिंटर का नाम पहले से फ़ैक्स प्रिंटर का नाम है। एक व्यवस्थापक उसका नाम बदलता है या उसे हटाता है, फिर फ़ैक्स प्रिंटर सेट अप करता है।';
+
+  @override
   String get desktopFaxStateNeedsAdmin =>
       'आपका खाता प्रिंटर नहीं जोड़ सकता। कोई व्यवस्थापक एक बार इसकी अनुमति दे सकता है।';
 
@@ -1713,6 +1721,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name तैयार है। NeoPBX बंद होने पर प्रिंट, प्रिंट कतार में इंतज़ार करते हैं।';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'किसी व्यवस्थापक को फ़ैक्स प्रिंटर फिर से सेट अप करना होगा।';
 
   @override
   String get desktopFaxStateSignedOut =>
@@ -1847,6 +1858,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get desktopRingDeviceGone => 'जुड़ा नहीं है: कंप्यूटर के आउटपुट पर बजता है';
+
+  @override
+  String get desktopRingNeedsMicrophone => 'हेडसेट पर घंटी बजाने के लिए NeoPBX को माइक्रोफ़ोन की अनुमति चाहिए।';
 
   @override
   String get desktopRingToneSystem => 'डिफ़ॉल्ट';
@@ -3472,9 +3486,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return '$name हटाएँ?';
   }
-
-  @override
-  String get settingsRingMacOutput => 'Mac अपने ही साउंड आउटपुट पर बजता है।';
 
   @override
   String get settingsRingTone => 'रिंग टोन';

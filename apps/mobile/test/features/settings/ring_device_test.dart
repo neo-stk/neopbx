@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/router.dart';
 import 'package:neopbx/core/logging/app_log.dart';
+import 'package:neopbx/core/platform/app_permissions.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/desktop/desktop_tone_player.dart';
 import 'package:neopbx/features/settings/call_audio_service.dart';
@@ -25,7 +26,7 @@ import '../../support/settings.dart';
 class _Runner {
   _Runner(this.outputs);
 
-  List<Map<String, String>> outputs;
+  List<Map<String, Object>> outputs;
   final plays = <Map<Object?, Object?>>[];
 
   /// Whether the runner played on the system's own output instead.
@@ -33,7 +34,7 @@ class _Runner {
 
   void install() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      WindowsSoundPlayer.defaultChannel,
+      ChannelSoundPlayer.defaultChannel,
       (call) async {
         switch (call.method) {
           case 'devices':
@@ -48,7 +49,7 @@ class _Runner {
   }
 
   void uninstall() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-    WindowsSoundPlayer.defaultChannel,
+    ChannelSoundPlayer.defaultChannel,
     null,
   );
 }
@@ -58,12 +59,19 @@ const _two = [
   {'id': '{0.0.0.00000000}.{headset}', 'name': 'Headset'},
 ];
 
-Future<ProviderContainer> _settings(WidgetTester tester, {List<Override> overrides = const []}) async {
+Future<ProviderContainer> _settings(
+  WidgetTester tester, {
+  List<Override> overrides = const [],
+  FakeAppPermissions? permissions,
+}) async {
   final container = await pumpApp(
     tester,
     size: const Size(416, 900),
+    appPermissions: permissions,
     overrides: [
-      soundPlayerProvider.overrideWithValue(WindowsSoundPlayer()),
+      soundPlayerProvider.overrideWithValue(
+        ChannelSoundPlayer()..microphoneAllowed = permissions == null ? null : () => macMicrophoneAllowed(permissions),
+      ),
       // The harness plays no tones; here the computer's own player does.
       callTonePlayerProvider.overrideWith(desktopTonePlayer),
       ...overrides,
@@ -116,7 +124,7 @@ void main() {
     expect(runner.plays.last.containsKey('device'), isFalse);
     await tester.runAsync(tones.stopRingback);
     await tester.runAsync(tones.dispose);
-  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
   testWidgets('a picked output that is not there, or would not play, says it rings on the computer\'s own', (
     tester,
@@ -145,7 +153,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_rowSays('Not connected: rings on the computer\'s output'), findsOneWidget);
     await tester.runAsync(tones.dispose);
-  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
   testWidgets('unplugged during a ring: the runner rings on the system\'s own, and the row says so', (tester) async {
     final runner = _Runner([..._two])..install();
@@ -164,7 +172,7 @@ void main() {
     // The runner's watch finds the output gone and rings on the default.
     await tester.runAsync(
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
-        WindowsSoundPlayer.defaultChannel.name,
+        ChannelSoundPlayer.defaultChannel.name,
         const StandardMethodCodec().encodeMethodCall(const MethodCall('fellBack')),
         (_) {},
       ),
@@ -172,7 +180,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_rowSays('Not connected: rings on the computer\'s output'), findsOneWidget);
     await tester.runAsync(tones.dispose);
-  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
   testWidgets('no list of outputs, no ring output row', (tester) async {
     final runner = _Runner(const [])..install();
@@ -180,7 +188,7 @@ void main() {
     await pumpApp(
       tester,
       size: const Size(416, 900),
-      overrides: [soundPlayerProvider.overrideWithValue(WindowsSoundPlayer())],
+      overrides: [soundPlayerProvider.overrideWithValue(ChannelSoundPlayer())],
     );
     final container = ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
     container.read(routerProvider).go('/settings');
@@ -190,18 +198,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Ring tone'), 200, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('ring-device'), skipOffstage: false), findsNothing);
-  }, variant: const TargetPlatformVariant({TargetPlatform.windows}));
-
-  testWidgets('a Mac says in the ring tone sheet that it rings on its own output', (tester) async {
-    final container = await pumpApp(tester, size: const Size(416, 900));
-    container.read(routerProvider).go('/settings');
-    await tester.pumpAndSettle();
-    await openSettingsTopic(tester, 'sound');
-    await tester.scrollUntilVisible(find.text('Ring tone'), 200, scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.text('Ring tone'));
-    await tester.pumpAndSettle();
-    expect(find.text('A Mac rings on its own sound output.'), findsOneWidget);
-  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
+  }, variant: const TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS}));
 
   test('a ring the computer cannot play goes into the log with the system\'s code', () async {
     final dir = Directory.systemTemp.createTempSync('neopbx-ring-log');
@@ -212,21 +209,122 @@ void main() {
     });
     TestWidgetsFlutterBinding.ensureInitialized();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      WindowsSoundPlayer.defaultChannel,
+      ChannelSoundPlayer.defaultChannel,
       (call) async => throw PlatformException(code: 'play_failed', details: 263),
     );
     addTearDown(
       () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-        WindowsSoundPlayer.defaultChannel,
+        ChannelSoundPlayer.defaultChannel,
         null,
       ),
     );
-    final player = WindowsSoundPlayer();
+    final player = ChannelSoundPlayer();
     await expectLater(player.play('ring.wav', loop: true), throwsA(isA<PlatformException>()));
     await log.flush(limit: const Duration(minutes: 2));
     final records = [for (final l in File(log.path).readAsLinesSync()) jsonDecode(l) as Map<String, Object?>];
     expect(records.where((r) => r['event'] == 'ring_failed').single['error'], 263);
     await log.close();
+  });
+
+  // P160: a ring never makes macOS ask for the microphone. Without the permission a headset (an output
+  // that also takes sound in) is not rung on: the computer's own output rings, and Settings says why with
+  // the one action that gets the permission. With it, the headset rings; an output without an input side
+  // rings either way.
+  testWidgets('macOS: a headset rings once the app has the microphone permission, and Settings says so until then', (
+    tester,
+  ) async {
+    final runner = _Runner([
+      {'id': 'usb-speaker', 'name': 'USB speaker'},
+      {'id': 'headset', 'name': 'Headset', 'input': true},
+    ])..install();
+    addTearDown(runner.uninstall);
+    final permissions = FakeAppPermissions(microphone: PermissionState.notDetermined);
+    final container = await _settings(
+      tester,
+      permissions: permissions,
+      overrides: [callSettingsProvider.overrideWith(() => _Settings(const CallSettings(ringDevice: 'headset')))],
+    );
+    final notice = find.byKey(const ValueKey('ring-needs-microphone'));
+    // Not asked yet: the ring is held off the headset, the row says why and asks
+    expect(notice, findsOneWidget);
+    expect(
+      find.descendant(of: notice, matching: find.text('Ringing on a headset needs the microphone permission.')),
+      findsOneWidget,
+    );
+    expect(find.descendant(of: notice, matching: find.text('Allow microphone')), findsOneWidget);
+    final tones = container.read(callTonePlayerProvider);
+    await tester.runAsync(() => tones.playRingtone(RingToneChoice.chord));
+    expect(runner.plays.last['device'], 'headset');
+    expect(runner.plays.last['microphone'], isFalse);
+    expect(permissions.requestedMicrophoneCount, 0, reason: 'a ring never asks');
+    await tester.runAsync(tones.stopRingtone);
+    // Not in the row's own words: Settings still names the headset as chosen, not as gone
+    expect(_rowSays('Headset'), findsOneWidget);
+
+    // The one action asks; with the permission the headset rings and the row goes
+    await tester.tap(notice);
+    await tester.pumpAndSettle();
+    expect(permissions.requestedMicrophoneCount, 1);
+    expect(notice, findsNothing);
+    await tester.runAsync(() => tones.playRingtone(RingToneChoice.chord));
+    expect(runner.plays.last['microphone'], isTrue);
+    await tester.runAsync(tones.stopRingtone);
+
+    // Denied: the row opens the system's settings instead, as nothing can ask again
+    permissions.microphone = PermissionState.denied;
+    await container.read(permissionsProvider.notifier).refresh();
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: notice, matching: find.text('Open system settings')), findsOneWidget);
+    await tester.tap(notice);
+    await tester.pumpAndSettle();
+    expect(permissions.openedSettingsCount, 1);
+    expect(permissions.requestedMicrophoneCount, 1);
+
+    // An output without an input side: no row, and nothing held
+    await container
+        .read(callSettingsProvider.notifier)
+        .updateSettings((s) => s.copyWith(ringDevice: () => 'usb-speaker'));
+    await tester.pumpAndSettle();
+    expect(notice, findsNothing);
+    await tester.runAsync(tones.dispose);
+  }, variant: const TargetPlatformVariant({TargetPlatform.macOS}));
+
+  test('the headset rule: macOS only, an output that takes sound in, and no microphone permission', () {
+    const devices = [SoundDevice('usb', 'USB speaker'), SoundDevice('headset', 'Headset', input: true)];
+    bool needs(TargetPlatform platform, String? chosen, PermissionState? microphone) =>
+        ringNeedsMicrophone(platform: platform, chosen: chosen, devices: devices, microphone: microphone);
+    expect(needs(TargetPlatform.macOS, 'headset', PermissionState.notDetermined), isTrue);
+    expect(needs(TargetPlatform.macOS, 'headset', PermissionState.denied), isTrue);
+    expect(needs(TargetPlatform.macOS, 'headset', null), isTrue);
+    expect(needs(TargetPlatform.macOS, 'headset', PermissionState.granted), isFalse);
+    expect(needs(TargetPlatform.macOS, 'usb', PermissionState.denied), isFalse);
+    expect(needs(TargetPlatform.macOS, null, PermissionState.denied), isFalse);
+    expect(needs(TargetPlatform.windows, 'headset', PermissionState.denied), isFalse);
+  });
+
+  test('the player asks only whether the permission is there, and only for a chosen output', () async {
+    final runner = _Runner(const [])..install();
+    addTearDown(runner.uninstall);
+    var asked = 0;
+    var allowed = false;
+    final player = ChannelSoundPlayer()
+      ..microphoneAllowed = () async {
+        asked++;
+        return allowed;
+      };
+    await player.play('/ring.wav', loop: true, device: 'headset');
+    expect(runner.plays.last['microphone'], isFalse);
+    allowed = true;
+    await player.play('/ring.wav', loop: true, device: 'headset');
+    expect(runner.plays.last['microphone'], isTrue);
+    await player.play('/ring.wav', loop: true);
+    expect(runner.plays.last['microphone'], isTrue, reason: 'the default needs no answer');
+    expect(asked, 2);
+    // No answer is no
+    final permissions = _ThrowingPermissions();
+    expect(await macMicrophoneAllowed(permissions), isFalse);
+    expect(await macMicrophoneAllowed(FakeAppPermissions(microphone: PermissionState.granted)), isTrue);
+    expect(await macMicrophoneAllowed(FakeAppPermissions(microphone: PermissionState.denied)), isFalse);
   });
 
   test('the ring output is kept with the call settings, and cleared again', () {
@@ -245,4 +343,9 @@ class _Settings extends CallSettingsController {
 
   @override
   Future<CallSettings> build() async => start;
+}
+
+class _ThrowingPermissions extends FakeAppPermissions {
+  @override
+  Future<PermissionState> microphoneStatus() => Future.error(PlatformException(code: 'gone'));
 }

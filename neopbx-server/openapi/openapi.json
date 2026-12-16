@@ -78051,7 +78051,7 @@
       },
       "SecurityStatus": {
         "type": "object",
-        "required": ["blocked_entries", "allowed_entries", "feed_networks", "acl_deny", "acl_permit", "acl_left_out", "sip_events", "your_address", "your_address_known"],
+        "required": ["blocked_entries", "allowed_entries", "feed_networks", "acl_deny", "acl_permit", "acl_left_out", "sip_events", "sip_block", "your_address", "your_address_known"],
         "additionalProperties": false,
         "properties": {
           "blocked_entries": {
@@ -78086,6 +78086,42 @@
             "type": "string",
             "enum": ["connected", "disconnected", "off"],
             "description": "Whether Asterisk's security events reach the server."
+          },
+          "sip_block": {
+            "type": "object",
+            "description": "How blocked addresses' SIP packets are kept out at this moment: dropped by the firewall helper's table (firewall), or rejected by Asterisk's ACL with their log lines counted (acl).",
+            "required": ["mode", "reason", "entries", "protected", "applied_at", "left"],
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": ["firewall", "acl"]
+              },
+              "reason": {
+                "type": "string",
+                "enum": ["", "off", "no_helper", "helper_gone", "no_nft", "no_permission", "failed"],
+                "description": "Why Asterisk's ACL is in effect and not the firewall; empty in firewall mode. helper_gone: the helper answered since the server started and went; its table keeps dropping what was blocked until it is back."
+              },
+              "entries": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Networks the firewall set holds."
+              },
+              "protected": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Allowed networks and trunk, phone and own addresses kept out of the set."
+              },
+              "applied_at": {
+                "type": ["string", "null"],
+                "format": "date-time"
+              },
+              "left": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "Blocked networks the firewall left out because they hold one of the host's own addresses; Asterisk's ACL rejects them, but for the host's own addresses."
+              }
+            }
           },
           "your_address": {
             "type": "string"
