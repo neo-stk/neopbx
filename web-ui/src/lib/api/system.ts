@@ -5,11 +5,12 @@
  * /api/system/storage, POST .../measure, GET and PUT /api/settings/storage),
  * system notifications (GET and PUT /api/settings/alerts, POST .../test),
  * the texts of the mails (/api/mail-templates), the advanced settings (GET
- * /api/system/parameters) and the standby server (/api/system/standby).
+ * /api/system/parameters), the standby server (/api/system/standby) and
+ * SSH on the VM image (GET and PUT /api/system/ssh).
  * Every route needs server.config; the standby's changes need
  * backup.restore. Shapes as in openapi.json (UpdateStatus, UpdateSettings,
  * StorageReport, StorageThresholds, AlertSettings, MailTemplateItemPage,
- * MailTemplate, MailPreview, ParameterPage, Standby).
+ * MailTemplate, MailPreview, ParameterPage, Standby, SSHStatus, SSHKey).
  */
 
 import * as v from 'valibot';
@@ -92,6 +93,31 @@ export function goBackUpdate(): Promise<UpdateStatus> {
 /** The VM image without internet access: the release's appliance bundle */
 export function uploadUpdate(file: Blob): Promise<UpdateStatus> {
 	return api(wrapped(UpdateStatus), '/api/system/updates/upload', { method: 'POST', body: file });
+}
+/** SSH on the VM image (docs/vm-image.md): the account admin with sudo */
+export const SSHKey = v.object({
+	type: v.string(),
+	fingerprint: v.string(),
+	comment: v.optional(v.string())
+});
+export type SSHKey = v.InferOutput<typeof SSHKey>;
+export const SSHStatus = v.object({
+	available: v.boolean(),
+	enabled: v.boolean(),
+	user: v.string(),
+	keys: v.array(SSHKey),
+	waiting: v.boolean(),
+	changed_at: v.nullable(v.string()),
+	changed_by: v.string(),
+	error: v.string()
+});
+export type SSHStatus = v.InferOutput<typeof SSHStatus>;
+export function getSSH(signal?: AbortSignal): Promise<SSHStatus> {
+	return api(wrapped(SSHStatus), '/api/system/ssh', { signal });
+}
+/** On needs the public keys, one per line; the VM's root unit carries it out */
+export function saveSSH(body: { enabled: boolean; keys?: string }): Promise<SSHStatus> {
+	return api(wrapped(SSHStatus), '/api/system/ssh', { method: 'PUT', body });
 }
 export function cancelUpdate(): Promise<UpdateStatus> {
 	return api(wrapped(UpdateStatus), '/api/system/updates/request', { method: 'DELETE' });

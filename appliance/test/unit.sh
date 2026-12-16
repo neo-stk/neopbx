@@ -153,6 +153,36 @@ else
 	pass "the step of an update that ended with the power goes at the next start"
 fi
 
+# SSH, which the console switches on (#820): the screen says it is on and
+# switches it off through the server's root command
+state=$work/root/var/lib/neopbx/updates/ssh-state.json
+mkdir -p "$(dirname "$state")"
+if [ "$(run ssh show)" = off ]; then
+	pass "SSH counts as off before the root unit ever ran"
+else
+	fail "ssh show without a state: $(run ssh show)"
+fi
+printf '{\n  "enabled": true,\n  "user": "admin"\n}\n' >"$state"
+if [ "$(run ssh show)" = on ]; then
+	pass "SSH shows as on once the root unit switched it on"
+else
+	fail "ssh show with SSH on: $(run ssh show)"
+fi
+# shellcheck disable=SC2016 # the stub expands them when it runs
+printf '#!/bin/sh\necho "$NEOPBX_ENV_FILE $*" >"%s/server-args"\n' "$work" >"$work/bin/server"
+chmod +x "$work/bin/server"
+if NEOPBX_APPLIANCE_SERVER_BIN=$work/bin/server run ssh off && [ "$(cat "$work/server-args")" = "/etc/neopbx/neopbx.env appliance ssh-off" ]; then
+	pass "ssh off runs the server's root command with the settings file"
+else
+	fail "ssh off ran: $(cat "$work/server-args" 2>/dev/null)"
+fi
+printf '#!/bin/sh\nexit 1\n' >"$work/bin/server"
+if [ "$(NEOPBX_APPLIANCE_SERVER_BIN=$work/bin/server run ssh off 2>&1)" = "neopbx-appliance: SSH did not switch off; the journal of this machine says why." ]; then
+	pass "a failed ssh off says so"
+else
+	fail "a failed ssh off: $(NEOPBX_APPLIANCE_SERVER_BIN=$work/bin/server run ssh off 2>&1)"
+fi
+
 # The texts the console screen shows: the server's, in the owner's
 # language; English while the server does not answer
 if [ "$(run timezone set Mars/Olympus 2>&1)" = "neopbx-appliance: Mars/Olympus is no time zone this system knows." ]; then

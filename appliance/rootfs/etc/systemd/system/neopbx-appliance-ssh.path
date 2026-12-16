@@ -1,0 +1,10 @@
+# The NeoPBX appliance (docs/vm-image.md): the console asked to switch SSH
+# on or off.
+[Unit]
+Description=NeoPBX appliance: an SSH change the console asked for
+
+[Path]
+PathExists=/var/lib/neopbx/updates/ssh-request.json
+
+[Install]
+WantedBy=multi-user.target

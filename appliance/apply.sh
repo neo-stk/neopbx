@@ -40,6 +40,8 @@ install_files() {
 		install -D -m 0644 "$f" "$rel"
 	done < <(find "$rootfs" -type f -print0)
 	systemctl daemon-reload
+	# An SSH change the console asks for (#820)
+	systemctl enable --now neopbx-appliance-ssh.path
 }
 
 if [ "$files_only" = true ]; then

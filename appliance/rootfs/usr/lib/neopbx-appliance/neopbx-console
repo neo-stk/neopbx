@@ -59,6 +59,9 @@ screen() {
 		server="$(unit_state neopbx-server.service)" asterisk="$(unit_state neopbx-asterisk.service)")"
 	printf '  %s\n' "$(t zone_host "Time zone: {zone}    Host name: {host}" \
 		zone="$("$AGENT" timezone show 2>/dev/null)" host="$(hostname)")"
+	if [ "$("$AGENT" ssh show 2>/dev/null)" = on ]; then
+		printf '  %s\n' "$(t ssh_on "SSH is on for the account admin.")"
+	fi
 	printf '\n  %s\n' "$(t press_enter "Press Enter for the menu.")"
 }
 
@@ -118,19 +121,37 @@ password_menu() {
 	fi
 }
 
+# ssh_off: SSH is switched on in the console only; here it goes off
+ssh_off() {
+	local out
+	box yesno "$TITLE" "$(t ssh_off_ask "Switch SSH off? Its open sessions end. The console switches it on again.")" 9 60 || return
+	if out=$("$AGENT" ssh off 2>&1); then
+		message "$(t ssh_off_done "SSH is off.")"
+	else
+		message "$out"
+	fi
+}
+
 menu() {
-	local choice
-	choice=$(box menu "$TITLE" "" 16 60 6 \
-		network "$(t menu_network "Network")" \
-		timezone "$(t menu_timezone "Time zone")" \
-		password "$(t menu_password "New password for an account")" \
-		restart "$(t menu_restart "Restart")" \
-		shutdown "$(t menu_shutdown "Shut down")" \
-		back "$(t back "Back")" 3>&1 1>&2 2>&3) || return
+	local choice entries=(
+		network "$(t menu_network "Network")"
+		timezone "$(t menu_timezone "Time zone")"
+		password "$(t menu_password "New password for an account")"
+	)
+	if [ "$("$AGENT" ssh show 2>/dev/null)" = on ]; then
+		entries+=(ssh "$(t menu_ssh_off "Switch SSH off")")
+	fi
+	entries+=(
+		restart "$(t menu_restart "Restart")"
+		shutdown "$(t menu_shutdown "Shut down")"
+		back "$(t back "Back")"
+	)
+	choice=$(box menu "$TITLE" "" 17 60 $((${#entries[@]} / 2)) "${entries[@]}" 3>&1 1>&2 2>&3) || return
 	case "$choice" in
 	network) network_menu ;;
 	timezone) timezone_menu ;;
 	password) password_menu ;;
+	ssh) ssh_off ;;
 	restart) box yesno "$TITLE" "$(t restart_ask "Restart now? Calls that are up end.")" 8 60 && systemctl reboot ;;
 	shutdown) box yesno "$TITLE" "$(t shutdown_ask "Shut down now? Calls that are up end, and NeoPBX stays off until the VM is started.")" 9 60 && systemctl poweroff ;;
 	esac
