@@ -249,7 +249,7 @@ func (a ApplianceRun) install(ctx context.Context, req Request, step func(string
 }
 
 // NotesPath is the file the native manager writes its notes on an update
-// to (NEOPBX_UPDATE_NOTES), in the root unit's work folder.
+// to (APPLIANCE_UPDATE_NOTES), in the root unit's work folder.
 func NotesPath(workDir string) string { return filepath.Join(workDir, "notes") }
 
 // ErrNoSpace is an update the disk has no room for.

@@ -1921,11 +1921,11 @@ update_server() {
 }
 
 # note_update NOTE: tells the caller of an update what it did besides
-# succeeding, one word a line, in the file NEOPBX_UPDATE_NOTES names (the
+# succeeding, one word a line, in the file APPLIANCE_UPDATE_NOTES names (the
 # VM image's update service, which shows it on the Updates page)
 note_update() {
-	[ -n "${NEOPBX_UPDATE_NOTES:-}" ] || return 0
-	echo "$1" >>"$NEOPBX_UPDATE_NOTES"
+	[ -n "${APPLIANCE_UPDATE_NOTES:-}" ] || return 0
+	echo "$1" >>"$APPLIANCE_UPDATE_NOTES"
 }
 
 # update_asterisk: the new tarball when it changed and no call is up
