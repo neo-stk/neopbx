@@ -24,6 +24,115 @@ const dialledVar = "NPBX_DIALLED"
 // (numbering.NumberEnds), and the failsafe ends it at the first x.
 const safeExten = `${REPLACE(EXTEN,\,:X,x)}`
 
+// utf8Classes sort the bytes of a string for the entry's check of valid
+// UTF-8 (#1933): each range of bytes becomes one ASCII letter (REPLACE,
+// which reads \xNN escapes), and utf8Sequence then reads the letters. A
+// string that is not valid UTF-8 is refused at the entry. The check needs
+// no locale: Asterisk's REGEX reads bytes as the process's locale says.
+var utf8Classes = []struct {
+	letter byte
+	lo, hi byte
+}{
+	{'z', 0x01, 0x7f},                                       // ASCII first, so the letters below stay as they are
+	{'a', 0x80, 0x8f}, {'b', 0x90, 0x9f}, {'c', 0xa0, 0xbf}, // continuation bytes
+	{'x', 0xc0, 0xc1}, {'d', 0xc2, 0xdf}, // a two-byte lead, overlong ones never
+	{'e', 0xe0, 0xe0}, {'f', 0xe1, 0xec}, {'g', 0xed, 0xed}, {'f', 0xee, 0xef},
+	{'h', 0xf0, 0xf0}, {'i', 0xf1, 0xf3}, {'j', 0xf4, 0xf4}, {'x', 0xf5, 0xff},
+}
+
+// utf8Sequence holds for the letters of valid UTF-8: no lone or overlong
+// sequence, no surrogate, nothing above U+10FFFF.
+const utf8Sequence = "^(z|d[abc]|ec[abc]|f[abc][abc]|g[ab][abc]|h[bc][abc][abc]|i[abc][abc][abc]|ja[abc][abc])*$"
+
+// utf8Var holds the letters of a string while the check classifies it.
+const utf8Var = "NPBX_UTF8"
+
+// utf8StringVar carries the string to check into the check context (a
+// Gosub's own EXTEN is "s"); utf8BadVar is the check's verdict: "1" when
+// the string is not valid UTF-8.
+const (
+	utf8StringVar = "NPBX_UTF8_STRING"
+	utf8BadVar    = "NPBX_UTF8_BAD"
+)
+
+// UTF8CheckContext holds the one copy of the letter check that every entry
+// calls with Gosub, so the check is written once, not per extension.
+const UTF8CheckContext = "neopbx-utf8-check"
+
+// utf8CheckSteps are the dialplan steps that leave the letters of value in
+// utf8Var; value is a dialplan expression such as "${EXTEN}". Each Set
+// turns one byte range into its letter.
+func utf8CheckSteps(value string) []string {
+	steps := []string{fmt.Sprintf("Set(%s=%s)", utf8Var, value)}
+	for _, c := range utf8Classes {
+		var find strings.Builder
+		for b := int(c.lo); b <= int(c.hi); b++ {
+			fmt.Fprintf(&find, `\\x%02x`, b)
+		}
+		steps = append(steps, fmt.Sprintf("Set(%s=${REPLACE(%s,%s,%c)})", utf8Var, utf8Var, find.String(), c.letter))
+	}
+	return steps
+}
+
+// utf8ASCII holds when value has no byte above 0x7F: the dialled string
+// and the Call-ID of every ordinary call. Such a string is valid UTF-8 and
+// needs no other step; nothing is set, so nothing is logged. A Call-ID
+// with any other byte is refused: SIP allows only ASCII in it.
+func utf8ASCII(value string) string {
+	return fmt.Sprintf(`$[${LEN(${FILTER(\x80-\xff,%s)})} = 0]`, value)
+}
+
+// utf8Quick is the check that needs no variable: REGEX("^.*$") on the raw
+// string. Where Asterisk reads strings as UTF-8, "." takes no invalid
+// byte, so a bad string gives 0 and is refused at once, before it is set
+// into any variable. Where it reads bytes (a C locale) the quick check
+// passes everything, and the letter check (utf8Classes) decides; it is
+// the one that holds in every locale.
+func utf8Quick(value string) string {
+	return fmt.Sprintf(`${REGEX("^.*$" %s)}`, value)
+}
+
+// refusalLog is the one line the server writes for a call the entry
+// refuses; it names the channel and nothing that came from the wire.
+const refusalLog = "Refused a call whose number is not valid UTF-8 or whose Call-ID is not ASCII on ${CHANNEL}"
+
+// pjsipNext is the label after the dialled string's check: the Call-ID's
+// check on a PJSIP channel, Stasis on any other (a Local channel of a
+// transfer has no Call-ID, and reading one there logs an error).
+const pjsipNext = `${IF($["${CHANNEL(channeltype)}" = "PJSIP"]?callid:enter)}`
+
+// utf8Entry writes the steps of an entry that check the dialled string
+// value. The first step decides the common cases: an ASCII value goes on
+// to the Call-ID's check (pjsipNext), one the quick check finds bad goes
+// to bad. Every step a channel with a bad string runs makes Asterisk log,
+// so a bad string reaches bad after this one step. Any other value (valid
+// UTF-8 in a UTF-8 locale, or any value in a C locale) is set into
+// utf8StringVar for the letter check, which goes to bad when it is not
+// valid UTF-8.
+func utf8Entry(line func(string), value string) {
+	line(fmt.Sprintf("GotoIf(%s?%s:${IF($[%s]?letters:bad)})", utf8ASCII(value), pjsipNext, utf8Quick(value)))
+	line(fmt.Sprintf("(letters),Set(%s=%s)", utf8StringVar, value))
+	line(fmt.Sprintf("Gosub(%s,s,1)", UTF8CheckContext))
+	line(fmt.Sprintf(`GotoIf($["${%s}" = "1"]?bad:%s)`, utf8BadVar, pjsipNext))
+}
+
+// renderUTF8Check writes the shared letter check the entries Gosub into
+// for a string that is not ASCII. It sets utf8BadVar to "1" when the string
+// in utf8StringVar is not valid UTF-8 (#1933).
+func renderUTF8Check(w *confWriter) {
+	w.section(UTF8CheckContext, "The letter check of a dialled string or Call-ID that is not ASCII:",
+		utf8BadVar+" says whether it is valid UTF-8.")
+	for i, step := range utf8CheckSteps("${" + utf8StringVar + "}") {
+		if i == 0 {
+			w.dialplan("exten => s,1," + step)
+		} else {
+			w.dialplan(" same => n," + step)
+		}
+	}
+	w.dialplan(fmt.Sprintf(` same => n,Set(%s=${IF($[${REGEX("%s" ${%s})}]?0:1)})`, utf8BadVar, utf8Sequence, utf8Var))
+	w.dialplan(" same => n,Return()")
+}
+
 // failsafeVar holds the dialled string in the failsafe, with safeExten's
 // replacements, so no comma splits a function's arguments.
 const failsafeVar = "NPBX_FAILSAFE_EXTEN"
@@ -74,18 +183,53 @@ func renderExtensions(cfg Config) *confWriter {
 	// Stasis application, Stasis sets STASISSTATUS to FAILED right away and
 	// the call goes on to the failsafe. When the engine is done with a call
 	// and hands it back without a new place in the dialplan, it ends.
-	entry := func(context, kind, failsafe, failsafeExten string, extens ...string) {
+	//
+	// Before Stasis the entry checks that the dialled string is valid UTF-8
+	// and the SIP Call-ID ASCII, as SIP has it (#1933, a fault in Asterisk,
+	// details with the lead); a call that fails is refused here: the device
+	// side reads it through its failsafe, so an emergency number in it is
+	// still one; the trunk side hangs up, since an inbound call needs no
+	// emergency reading. Both are ASCII in an ordinary call, which then
+	// takes two steps to Stasis and sets nothing. A bad one reaches the
+	// refusal in the fewest steps the dialplan allows, since every step of
+	// such a channel makes Asterisk log: the first for the dialled string,
+	// the second for the Call-ID. The Call-ID is read on PJSIP channels
+	// only; a Local channel of a transfer has none.
+	entry := func(context, kind, failsafe, failsafeExten, onBad string, extens ...string) {
 		w.section(context, fmt.Sprintf("Calls from %ss enter the call engine. The failsafe takes them when", kind),
-			"the engine is not connected.")
+			"the engine is not connected; a dialled string that is not valid UTF-8 or a Call-ID that is not ASCII is refused.")
 		for _, e := range extens {
-			w.dialplan(fmt.Sprintf("exten => %s,1,Stasis(%s,%s)", e, ARIApplication, kind))
+			first := true
+			line := func(step string) {
+				switch {
+				case first:
+					w.dialplan(fmt.Sprintf("exten => %s,1,%s", e, step))
+					first = false
+				case strings.HasPrefix(step, "("):
+					w.dialplan(" same => n" + step)
+				default:
+					w.dialplan(" same => n," + step)
+				}
+			}
+			utf8Entry(line, "${EXTEN}")
+			w.dialplan(fmt.Sprintf(" same => n(callid),GotoIf(%s?enter:bad)", utf8ASCII("${CHANNEL(pjsip,call-id)}")))
+			w.dialplan(fmt.Sprintf(" same => n(enter),Stasis(%s,%s)", ARIApplication, kind))
 			w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${STASISSTATUS}" = "FAILED"]?%s,%s,1)`, failsafe, failsafeExten))
 			w.dialplan(" same => n,Hangup()")
+			w.dialplan(" same => n(bad),Log(NOTICE," + refusalLog + ")")
+			w.dialplan(" same => n," + onBad)
 		}
 	}
-	entry(DeviceContext, "device", FailsafeDeviceContext, safeExten, anyNumber)
-	entry(TrunkContext, "trunk", FailsafeInboundContext, "s", append([]string{anyNumber, "s"}, contactExtensions(cfg)...)...)
+	// A bad dialled string or Call-ID: the device reads the string through its
+	// failsafe (an emergency number in it is still one, and the rest is
+	// refused); the trunk hangs up at once (an inbound call needs no
+	// emergency reading, and the inbound failsafe would ring the fallback).
+	entry(DeviceContext, "device", FailsafeDeviceContext, safeExten,
+		fmt.Sprintf("Goto(%s,%s,1)", FailsafeDeviceContext, safeExten), anyNumber)
+	entry(TrunkContext, "trunk", FailsafeInboundContext, "s", "Hangup(1)",
+		append([]string{anyNumber, "s"}, contactExtensions(cfg)...)...)
 	faxDetectEntry(w, cfg)
+	renderUTF8Check(w)
 
 	// SIP MESSAGE requests of every endpoint land here. The context has no
 	// extensions, so Asterisk answers them with 404.
