@@ -3,6 +3,7 @@
 package faxprinter
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -70,4 +71,44 @@ func AccountAppData(sid string) (roaming, local string) {
 		return "", ""
 	}
 	return filepath.Join(profile, "AppData", "Roaming"), filepath.Join(profile, "AppData", "Local")
+}
+
+// OwnFolder reports whether the program may write into dir: a folder that
+// is no link or junction and belongs to the running account, the
+// administrators or the system. An administrator who sets the printer up
+// for another account (add --account) writes nothing into that account's
+// folder, which the account could point elsewhere; the account's own app
+// keeps its state. A folder that is not there yet is the account's own to
+// make.
+func OwnFolder(dir string) bool {
+	p, err := windows.UTF16PtrFromString(dir)
+	if err != nil {
+		return false
+	}
+	h, err := windows.CreateFile(p, windows.READ_CONTROL|windows.FILE_READ_ATTRIBUTES, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE,
+		nil, windows.OPEN_EXISTING, windows.FILE_FLAG_BACKUP_SEMANTICS|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+	if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) || errors.Is(err, windows.ERROR_PATH_NOT_FOUND) {
+		return true
+	}
+	if err != nil {
+		return false
+	}
+	defer windows.CloseHandle(h)
+	var info windows.ByHandleFileInformation
+	if windows.GetFileInformationByHandle(h, &info) != nil || info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+		return false
+	}
+	sd, err := windows.GetSecurityInfo(h, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION)
+	if err != nil {
+		return false
+	}
+	owner, _, err := sd.Owner()
+	if err != nil || owner == nil {
+		return false
+	}
+	switch owner.String() {
+	case WindowsSID(), "S-1-5-32-544", "S-1-5-18":
+		return true
+	}
+	return false
 }

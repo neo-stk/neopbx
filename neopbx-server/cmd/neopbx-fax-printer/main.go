@@ -134,10 +134,15 @@ func addCmd(args []string) int {
 	if *dir == "" {
 		usage()
 	}
-	st, err := faxprinter.LoadState(*dir)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return 1
+	// Another account's folder (add --account): read, never written; that account's app keeps its state
+	own := faxprinter.OwnFolder(*dir)
+	st := faxprinter.ReadState(*dir)
+	if own {
+		var err error
+		if st, err = faxprinter.LoadState(*dir); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
 	}
 	// CUPS's queue takes the secret the app keeps, on standard input; Windows' printer has none
 	secret := ""
@@ -160,7 +165,12 @@ func addCmd(args []string) int {
 		}
 		reg.User, reg.SID = *acct, sid
 	}
-	return report(control(*dir, &st, reg, true, func(string) {}, func() string { return secret }).Apply(true, *admin), faxprinter.StateReady)
+	c := control(*dir, &st, reg, true, func(string) {}, func() string { return secret })
+	if !own {
+		fmt.Fprintln(os.Stderr, "printer: the folder is not this account's own: nothing is written there, the account's app keeps its state")
+		c.OnRegistered = func(bool, string) error { return nil }
+	}
+	return report(c.Apply(true, *admin), faxprinter.StateReady)
 }
 
 // report prints the printer's state as JSON; the exit code is 0 for the wanted state, 3 otherwise.
@@ -548,6 +558,15 @@ func removeCmd(args []string) int {
 	// The printer never ran for this account: there is nothing to remove
 	if !faxprinter.HasState(*dir) {
 		return 0
+	}
+	// A folder that is not this account's own is read, never written to, nor are processes it names ended
+	own := faxprinter.OwnFolder(*dir)
+	if !own {
+		fmt.Fprintln(os.Stderr, "printer: the folder is not this account's own: only the printer is taken out")
+		st := faxprinter.ReadState(*dir)
+		c := control(*dir, &st, registration(st, ""), true, func(string) {}, faxprinter.NewSecret)
+		c.OnRegistered = func(bool, string) error { return nil }
+		return report(c.Apply(false, *admin), faxprinter.StateOff)
 	}
 	st, err := faxprinter.LoadState(*dir)
 	if err != nil {

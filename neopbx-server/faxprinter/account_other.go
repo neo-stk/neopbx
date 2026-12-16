@@ -14,3 +14,7 @@ func AccountAppData(string) (roaming, local string) { return "", "" }
 
 // RoamingRedirected reports a roaming AppData outside the profile: Windows only.
 func RoamingRedirected(string) bool { return false }
+
+// OwnFolder reports whether the program may write into dir: on Windows only
+// a folder of the running account's own (see account_windows.go).
+func OwnFolder(string) bool { return true }
