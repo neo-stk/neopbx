@@ -786,26 +786,6 @@ function ownJobs(printer: string, drop: boolean, control: 'pause' | 'resume' | n
 	].join('\r\n');
 }
 
-/**
- * Runs a command file as this administrator with a limited token that has its full one linked, as a
- * person's own program runs with UAC on (a scheduled task with RunLevel Limited, S4U): Windows' prompt
- * raises such a program, here without asking (the runner's administrators are raised without a prompt).
- * A token from `runas /trustlevel` has no full token linked and cannot be raised.
- */
-function asLimitedAdmin(cmd: string): void {
-	const task = `neopbx-limited-${Math.random().toString(36).slice(2, 10)}`;
-	ps(
-		[
-			`$a = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument ('/c "' + '${cmd}' + '"')`,
-			"$p = New-ScheduledTaskPrincipal -UserId \"$env:USERDOMAIN\\$env:USERNAME\" -LogonType S4U -RunLevel Limited",
-			`Register-ScheduledTask -TaskName '${task}' -Action $a -Principal $p -Force | Out-Null`,
-			`Start-ScheduledTask -TaskName '${task}'`,
-			`for ($i = 0; $i -lt 240 -and (Get-ScheduledTask -TaskName '${task}').State -eq 'Running'; $i++) { Start-Sleep -Milliseconds 500 }`,
-			`Unregister-ScheduledTask -TaskName '${task}' -Confirm:$false`
-		].join('\n')
-	);
-}
-
 /** Runs a PowerShell script as another local account (a scheduled task) and returns what it printed. */
 
 async function asAccount(name: string, pw: string, body: string): Promise<string> {
@@ -1207,38 +1187,26 @@ test("the elevated step removes the account's own printer", async () => {
 	await expect.poll(() => fs.existsSync(path.join(dir, 'state.json')), { timeout: 60_000 }).toBe(true);
 });
 
-test("from an administrator's limited token the remove asks Windows for elevation, and the raised step removes the printer", async () => {
+test("the remove through Windows' prompt: the raised step gets its arguments, removes the printer and answers with its code", async () => {
 	test.setTimeout(300_000);
 	test.skip(!win, 'Windows only');
 	const program = path.join(path.dirname(exe), 'resources', 'fax-printer', 'neopbx-fax-printer.exe');
 	const dir = path.join(userData(), 'fax-printer');
-	// Not elevated, so the program asks Windows' prompt to start its administrator's step (the runner grants
-	// it without asking)
+	// The prompt's way from the runner's program, which has the rights (NEOPBX_FAX_PRINTER_ASK_WINDOWS): the
+	// runner gives no administrator a limited token with a full one linked, so Windows raising such a token
+	// (a person's UAC prompt) is Windows' own part and not played here; the step's arguments on the command
+	// line, its exit code and its words over the pipe are
 	setPrinterAccess(
 		'NeoPBX Fax',
 		'O:BAG:SYD:(A;;LCSWSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)(A;;SWRC;;;WD)(A;CIIO;GX;;;WD)(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)(A;;LCSWDTSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)'
 	);
-	const out = path.join('C:\\Users\\Public', 'neopbx-raised.txt');
-	const cmd = path.join('C:\\Users\\Public', 'neopbx-raised.cmd');
-	fs.rmSync(out, { force: true });
-	fs.writeFileSync(cmd, `@whoami /groups | findstr /i "Mandatory" > "${out}"\r\n@"${program}" remove --dir "${dir}" --admin >> "${out}" 2>&1\r\n`);
-	// Nobody can answer a prompt on the runner: administrators elevate without one for this case
-	const uac = 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System';
-	const before = ps(`$p = Get-ItemProperty '${uac}'; [string]$p.EnableLUA + ' ' + [string]$p.ConsentPromptBehaviorAdmin`).trim();
-	console.log(`UAC (EnableLUA ConsentPromptBehaviorAdmin): ${before}`);
-	ps(`Set-ItemProperty '${uac}' -Name ConsentPromptBehaviorAdmin -Value 0 -Type DWord`);
-	let said = '';
-	try {
-		asLimitedAdmin(cmd);
-		await expect.poll(() => (fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : ''), { timeout: 120_000 }).toContain('"state"');
-		said = fs.readFileSync(out, 'utf8');
-	} finally {
-		const consent = before.split(' ')[1];
-		if (consent) ps(`Set-ItemProperty '${uac}' -Name ConsentPromptBehaviorAdmin -Value ${Number(consent)} -Type DWord`);
-	}
-	console.log(`raised remove: ${said}`);
+	const removed = spawnSync(program, ['remove', '--dir', dir, '--admin'], {
+		encoding: 'utf8',
+		env: { ...process.env, NEOPBX_FAX_PRINTER_ASK_WINDOWS: '1' }
+	});
+	const said = `${removed.stdout}${removed.stderr}`;
+	console.log(`remove through the prompt: exit ${removed.status}\n${said}`);
 	expect(said).toContain('"state":"off"');
-	// Through Windows' prompt, not in the filtered program itself
 	expect(said).toContain("asking Windows for an administrator's rights for the step");
 	await expect.poll(hasPrinter, { timeout: 60_000 }).toBe(false);
 	fake.state.signedIn = false;
@@ -1276,14 +1244,12 @@ test("both of the printer's names taken by other printers: said as such, through
 		console.log(`both names taken, elevated: exit ${direct.status}\n${direct.stdout}\n${direct.stderr}`);
 		expect(direct.stdout).toContain('"message":"name_taken"');
 		expect(direct.stderr).toContain("the administrator's step runs in this program, which has the rights");
-		// Through Windows' prompt from a filtered token: the same code, not "wrong profile"
-		const out = path.join('C:\\Users\\Public', 'neopbx-taken.txt');
-		const cmd = path.join('C:\\Users\\Public', 'neopbx-taken.cmd');
-		fs.rmSync(out, { force: true });
-		fs.writeFileSync(cmd, `@whoami /groups | findstr /i "Mandatory" > "${out}"\r\n@"${program}" add --dir "${dir}" --admin >> "${out}" 2>&1\r\n`);
-		asLimitedAdmin(cmd);
-		await expect.poll(() => (fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : ''), { timeout: 120_000 }).toContain('"state"');
-		const prompted = fs.readFileSync(out, 'utf8');
+		// Through Windows' prompt: the raised step's own exit code, not "wrong profile"
+		const viaPrompt = spawnSync(program, ['add', '--dir', dir, '--admin'], {
+			encoding: 'utf8',
+			env: { ...process.env, NEOPBX_FAX_PRINTER_ASK_WINDOWS: '1' }
+		});
+		const prompted = `${viaPrompt.stdout}${viaPrompt.stderr}`;
 		console.log(`both names taken, through the prompt: ${prompted}`);
 		expect(prompted).toContain('"message":"name_taken"');
 		expect(prompted).not.toContain('profile_mismatch');

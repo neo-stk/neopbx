@@ -259,6 +259,8 @@ requesting account and points to `ipp://127.0.0.1:<port>/ipp/print`, including d
 different ports. A matching name alone does not make an office printer a fax queue.
 On Windows an administrator can set the printer up for another account with
 `add --dir <that account's folder> --account <name>`, which is what the admin prompt does.
+With `NEOPBX_FAX_PRINTER_ASK_WINDOWS=1` the program asks Windows' prompt for its administrator's step
+even when it has the rights already (the Windows runner's tests take the prompt's way with it).
 On Windows the printer writes into the local AppData in the account's profile,
 `<profile>\AppData\Local\NeoPBX\fax-printer\spool\printout.pdf`, the folder the elevated step
 takes from the profile; folder redirection by group policy does not move it, and where the system's

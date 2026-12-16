@@ -317,7 +317,9 @@ func (w Windows) runStep(s AdminStep, admin bool) stepOutcome {
 	if w.step != nil {
 		return w.step(s, admin)
 	}
-	if admin && !runsElevated() {
+	// NEOPBX_FAX_PRINTER_ASK_WINDOWS=1 asks Windows even when the program has the rights already: it adds a
+	// prompt, nothing else (the Windows runner's tests take the prompt's way with it)
+	if admin && (!runsElevated() || os.Getenv("NEOPBX_FAX_PRINTER_ASK_WINDOWS") == "1") {
 		fmt.Fprintln(os.Stderr, "printer: asking Windows for an administrator's rights for the step")
 		return elevatedStep(s)
 	}
