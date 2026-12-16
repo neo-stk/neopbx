@@ -728,7 +728,11 @@ function createSystemHost(system: PhoneSystem, show: boolean): SystemHost {
 				if (!win.isDestroyed()) win.loadURL(url).catch(() => undefined);
 			},
 			pending: () => !win.isDestroyed() && win.webContents.isLoadingMainFrame(),
-			stuck: (_url, attempt) => diagnostics.warn('system.load_stuck', `id=${system.id} attempt=${attempt}`),
+			stuck: (url, attempt) =>
+				diagnostics.warn(
+					'system.load_stuck',
+					`id=${system.id} path=${new URL(url).pathname} attempt=${attempt}`
+				),
 			giveUp: () => enterOffline(host, false),
 			later: (run, ms) => {
 				const t = setTimeout(run, ms);
