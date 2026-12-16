@@ -4355,6 +4355,7 @@
     "problem_no_name": "Baris ini tidak punya nama.",
     "problem_no_number": "Baris ini tidak punya nomor.",
     "problem_outbound": "Panggilan luar \"{value}\" bukan all, national, atau internal.",
+    "problem_show_number": "Tampilkan nomor \"{value}\" bukan department, always, atau never.",
     "reg_asterisk_down": "Saat ini tidak ada koneksi ke Asterisk, jadi registrasi tidak diketahui.",
     "reg_asterisk_off": "Server ini berjalan tanpa Asterisk, jadi tidak ada perangkat yang bisa mendaftar.",
     "reg_offline": "Tidak terdaftar",

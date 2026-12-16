@@ -4355,6 +4355,7 @@
     "problem_no_name": "Dòng này không có tên.",
     "problem_no_number": "Dòng này không có số.",
     "problem_outbound": "Cuộc gọi ra ngoài \"{value}\" không phải all, national hay internal.",
+    "problem_show_number": "Hiện số \"{value}\" không phải department, always hoặc never.",
     "reg_asterisk_down": "Hiện không có kết nối tới Asterisk, nên chưa biết trạng thái đăng ký.",
     "reg_asterisk_off": "Máy chủ này chạy không có Asterisk, nên không thiết bị nào đăng ký được.",
     "reg_offline": "Chưa đăng ký",

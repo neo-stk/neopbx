@@ -4355,6 +4355,7 @@
     "problem_no_name": "Řádek nemá název.",
     "problem_no_number": "Řádek nemá číslo.",
     "problem_outbound": "Externí hovory „{value}“ není all, national ani internal.",
+    "problem_show_number": "Zobrazit číslo „{value}“ není department, always ani never.",
     "reg_asterisk_down": "Teď není spojení s Asteriskem, takže registrace nejsou známé.",
     "reg_asterisk_off": "Tento server běží bez Asterisku, takže se žádné zařízení nemůže registrovat.",
     "reg_offline": "Neregistrováno",

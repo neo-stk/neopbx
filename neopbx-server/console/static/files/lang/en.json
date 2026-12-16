@@ -4355,6 +4355,7 @@
     "problem_no_name": "The row has no name.",
     "problem_no_number": "The row has no number.",
     "problem_outbound": "Outside calls \"{value}\" is not all, national or internal.",
+    "problem_show_number": "Show the number \"{value}\" is not department, always or never.",
     "reg_asterisk_down": "There is no connection to Asterisk now, so registrations are not known.",
     "reg_asterisk_off": "This server runs without Asterisk, so no device can register.",
     "reg_offline": "Not registered",

@@ -4355,6 +4355,7 @@
     "problem_no_name": "La fila no tiene nombre.",
     "problem_no_number": "La fila no tiene número.",
     "problem_outbound": "Llamadas externas «{value}» no es all, national ni internal.",
+    "problem_show_number": "Mostrar el número \"{value}\" no es department, always ni never.",
     "reg_asterisk_down": "Ahora no hay conexión con Asterisk, así que no se conocen los registros.",
     "reg_asterisk_off": "Este servidor funciona sin Asterisk, así que ningún dispositivo puede registrarse.",
     "reg_offline": "No registrado",

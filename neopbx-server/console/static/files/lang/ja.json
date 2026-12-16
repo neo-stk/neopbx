@@ -4355,6 +4355,7 @@
     "problem_no_name": "行に名前がありません。",
     "problem_no_number": "行に番号がありません。",
     "problem_outbound": "外線発信 \"{value}\" は all、national、internal のいずれでもありません。",
+    "problem_show_number": "番号通知 \"{value}\" は department、always、never のいずれでもありません。",
     "reg_asterisk_down": "現在 Asterisk に接続していないため、登録状態は不明です。",
     "reg_asterisk_off": "このサーバーは Asterisk なしで動いているため、端末は登録できません。",
     "reg_offline": "未登録",

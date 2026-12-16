@@ -4355,6 +4355,7 @@
     "problem_no_name": "У рядку немає назви.",
     "problem_no_number": "У рядку немає номера.",
     "problem_outbound": "Зовнішні дзвінки «{value}» не є all, national чи internal.",
+    "problem_show_number": "Показувати номер «{value}» не є department, always чи never.",
     "reg_asterisk_down": "Зараз немає з'єднання з Asterisk, тож реєстрації невідомі.",
     "reg_asterisk_off": "Цей сервер працює без Asterisk, тож жоден пристрій не може зареєструватися.",
     "reg_offline": "Не зареєстровано",

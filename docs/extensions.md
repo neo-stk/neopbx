@@ -75,7 +75,7 @@ list from 3CX imports as it is:
 | `DID` | One or more DIDs, joined with `:`, as 3CX writes them. Each is matched to a DID here by its number, or for 3CX's masks (`*4930...`) and numbers without the country code by the one DID whose number ends in its digits. A DID that does not match is named in the preview and left out; the row is still made. |
 | `Department` | The department by name; a name that does not exist leaves the row out. Rows without the column take the department chosen in the sheet. |
 | `Disabled` | `1` makes the extension off. |
-| `OutboundCalls`, `EmergencyCallerID`, `RingSeconds` | NeoPBX's own columns, as Export CSV writes them. |
+| `OutboundCalls`, `EmergencyCallerID`, `RingSeconds`, `ShowNumber` | NeoPBX's own columns, as Export CSV writes them. `ShowNumber` is `department`, `always` or `never`. |
 
 Other columns (phones, voicemail, BLF keys, roles) are named in the preview as not read. The file
 may use commas or semicolons and may start with a byte order mark; at most 500 rows are read.
@@ -83,7 +83,7 @@ After the import, the matched DIDs are pointed at their new extensions (with num
 
 **Export CSV** writes the list as it is filtered, in the same columns: the 3CX columns `Number`,
 `FirstName`, `LastName`, `EmailAddress`, `OutboundCallerID`, `DID`, `Department`, `Disabled`,
-then `OutboundCalls`, `EmergencyCallerID` and `RingSeconds`. The name is split at its first space;
+then `OutboundCalls`, `EmergencyCallerID`, `RingSeconds` and `ShowNumber`. The name is split at its first space;
 the address is the linked account's. A name, address or department that starts with `=`, `+`, `-`
 or `@` gets a single quote in front, so a spreadsheet opens it as text and not as a formula;
 Import CSV takes the quote off again.

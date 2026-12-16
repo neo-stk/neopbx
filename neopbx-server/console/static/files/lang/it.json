@@ -4355,6 +4355,7 @@
     "problem_no_name": "La riga non ha un nome.",
     "problem_no_number": "La riga non ha un numero.",
     "problem_outbound": "Chiamate esterne «{value}» non è all, national o internal.",
+    "problem_show_number": "Mostra il numero \"{value}\" non è department, always né never.",
     "reg_asterisk_down": "Ora non c'è connessione con Asterisk, quindi le registrazioni non sono note.",
     "reg_asterisk_off": "Questo server funziona senza Asterisk, quindi nessun dispositivo può registrarsi.",
     "reg_offline": "Non registrato",

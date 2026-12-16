@@ -4355,6 +4355,7 @@
     "problem_no_name": "该行没有名称。",
     "problem_no_number": "该行没有号码。",
     "problem_outbound": "外线呼叫 \"{value}\" 不是 all、national 或 internal。",
+    "problem_show_number": "显示号码“{value}”不是 department、always 或 never。",
     "reg_asterisk_down": "当前与 Asterisk 没有连接,因此注册状态未知。",
     "reg_asterisk_off": "此服务器在没有 Asterisk 的情况下运行,因此没有设备能注册。",
     "reg_offline": "未注册",

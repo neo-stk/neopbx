@@ -4355,6 +4355,7 @@
     "problem_no_name": "A sornak nincs neve.",
     "problem_no_number": "A sornak nincs száma.",
     "problem_outbound": "Külső hívások „{value}” nem all, national vagy internal.",
+    "problem_show_number": "Szám megjelenítése: „{value}” nem department, always vagy never.",
     "reg_asterisk_down": "Most nincs kapcsolat az Asteriskkel, ezért a regisztrációk nem ismertek.",
     "reg_asterisk_off": "Ez a szerver Asterisk nélkül fut, ezért egy eszköz sem tud regisztrálni.",
     "reg_offline": "Nincs regisztrálva",

@@ -4355,6 +4355,7 @@
     "problem_no_name": "पंक्ति में नाम नहीं है।",
     "problem_no_number": "पंक्ति में नंबर नहीं है।",
     "problem_outbound": "बाहरी कॉल \"{value}\" all, national या internal नहीं है।",
+    "problem_show_number": "नंबर दिखाएँ \"{value}\" department, always या never नहीं है।",
     "reg_asterisk_down": "अभी Asterisk से कोई कनेक्शन नहीं है, इसलिए पंजीकरण पता नहीं हैं।",
     "reg_asterisk_off": "यह सर्वर Asterisk के बिना चलता है, इसलिए कोई डिवाइस पंजीकृत नहीं हो सकता।",
     "reg_offline": "पंजीकृत नहीं",

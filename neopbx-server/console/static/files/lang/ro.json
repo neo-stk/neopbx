@@ -4355,6 +4355,7 @@
     "problem_no_name": "Rândul nu are nume.",
     "problem_no_number": "Rândul nu are număr.",
     "problem_outbound": "Apeluri externe „{value}” nu este all, national sau internal.",
+    "problem_show_number": "Arată numărul „{value}” nu este department, always sau never.",
     "reg_asterisk_down": "Acum nu există conexiune cu Asterisk, așa că înregistrările nu sunt cunoscute.",
     "reg_asterisk_off": "Acest server rulează fără Asterisk, așa că niciun dispozitiv nu se poate înregistra.",
     "reg_offline": "Neînregistrat",

@@ -4355,6 +4355,7 @@
     "problem_no_name": "Rækken har intet navn.",
     "problem_no_number": "Rækken har intet nummer.",
     "problem_outbound": "Eksterne opkald \"{value}\" er hverken all, national eller internal.",
+    "problem_show_number": "Vis nummeret \"{value}\" er hverken department, always eller never.",
     "reg_asterisk_down": "Der er ingen forbindelse til Asterisk lige nu, så registreringerne kendes ikke.",
     "reg_asterisk_off": "Denne server kører uden Asterisk, så ingen enhed kan registrere sig.",
     "reg_offline": "Ikke registreret",

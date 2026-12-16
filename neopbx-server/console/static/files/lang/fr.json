@@ -4355,6 +4355,7 @@
     "problem_no_name": "La ligne n'a pas de nom.",
     "problem_no_number": "La ligne n'a pas de numéro.",
     "problem_outbound": "Appels externes « {value} » n'est ni all, ni national, ni internal.",
+    "problem_show_number": "Afficher le numéro « {value} » n'est ni department, ni always, ni never.",
     "reg_asterisk_down": "Il n'y a pas de connexion à Asterisk en ce moment, les enregistrements ne sont donc pas connus.",
     "reg_asterisk_off": "Ce serveur fonctionne sans Asterisk, aucun appareil ne peut donc s'enregistrer.",
     "reg_offline": "Non enregistré",

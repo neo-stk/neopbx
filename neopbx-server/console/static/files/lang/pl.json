@@ -4355,6 +4355,7 @@
     "problem_no_name": "Wiersz nie ma nazwy.",
     "problem_no_number": "Wiersz nie ma numeru.",
     "problem_outbound": "Połączenia zewnętrzne „{value}” to nie all, national ani internal.",
+    "problem_show_number": "Pokazuj numer „{value}” to nie department, always ani never.",
     "reg_asterisk_down": "Teraz nie ma połączenia z Asteriskiem, więc rejestracje nie są znane.",
     "reg_asterisk_off": "Ten serwer działa bez Asteriska, więc żadne urządzenie nie może się zarejestrować.",
     "reg_offline": "Niezarejestrowane",

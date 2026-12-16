@@ -4355,6 +4355,7 @@
     "problem_no_name": "Raden har inget namn.",
     "problem_no_number": "Raden har inget nummer.",
     "problem_outbound": "Externa samtal \"{value}\" är varken all, national eller internal.",
+    "problem_show_number": "Visa numret \"{value}\" är varken department, always eller never.",
     "reg_asterisk_down": "Det finns ingen anslutning till Asterisk just nu, så registreringarna är okända.",
     "reg_asterisk_off": "Den här servern körs utan Asterisk, så ingen enhet kan registrera sig.",
     "reg_offline": "Inte registrerad",

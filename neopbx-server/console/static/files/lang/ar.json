@@ -4355,6 +4355,7 @@
     "problem_no_name": "لا اسم في هذا السطر.",
     "problem_no_number": "لا رقم في هذا السطر.",
     "problem_outbound": "المكالمات الخارجية \"{value}\" ليست all أو national أو internal.",
+    "problem_show_number": "إظهار الرقم \"{value}\" ليست department أو always أو never.",
     "reg_asterisk_down": "لا يوجد اتصال بـ Asterisk الآن، لذا التسجيلات غير معروفة.",
     "reg_asterisk_off": "يعمل هذا الخادم دون Asterisk، لذا لا يستطيع أي جهاز التسجيل.",
     "reg_offline": "غير مسجّل",

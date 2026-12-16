@@ -4355,6 +4355,7 @@
     "problem_no_name": "แถวนี้ไม่มีชื่อ",
     "problem_no_number": "แถวนี้ไม่มีหมายเลข",
     "problem_outbound": "การโทรออกภายนอก \"{value}\" ไม่ใช่ all, national หรือ internal",
+    "problem_show_number": "แสดงหมายเลข \"{value}\" ไม่ใช่ department, always หรือ never",
     "reg_asterisk_down": "ตอนนี้ไม่มีการเชื่อมต่อกับ Asterisk จึงไม่ทราบการลงทะเบียน",
     "reg_asterisk_off": "เซิร์ฟเวอร์นี้ทำงานโดยไม่มี Asterisk จึงไม่มีอุปกรณ์ใดลงทะเบียนได้",
     "reg_offline": "ไม่ได้ลงทะเบียน",

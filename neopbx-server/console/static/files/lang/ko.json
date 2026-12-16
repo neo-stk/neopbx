@@ -4355,6 +4355,7 @@
     "problem_no_name": "행에 이름이 없습니다.",
     "problem_no_number": "행에 번호가 없습니다.",
     "problem_outbound": "외부 발신 \"{value}\"은(는) all, national, internal 중 어느 것도 아닙니다.",
+    "problem_show_number": "번호 표시 \"{value}\"은(는) department, always, never 중 하나가 아닙니다.",
     "reg_asterisk_down": "지금은 Asterisk와 연결되어 있지 않아 등록 상태를 알 수 없습니다.",
     "reg_asterisk_off": "이 서버는 Asterisk 없이 실행되므로 어떤 기기도 등록할 수 없습니다.",
     "reg_offline": "등록 안 됨",

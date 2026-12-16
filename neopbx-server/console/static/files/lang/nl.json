@@ -4355,6 +4355,7 @@
     "problem_no_name": "De regel heeft geen naam.",
     "problem_no_number": "De regel heeft geen nummer.",
     "problem_outbound": "Externe gesprekken \"{value}\" is niet all, national of internal.",
+    "problem_show_number": "Nummer tonen \"{value}\" is geen department, always of never.",
     "reg_asterisk_down": "Er is nu geen verbinding met Asterisk, dus de registraties zijn niet bekend.",
     "reg_asterisk_off": "Deze server draait zonder Asterisk, dus geen apparaat kan zich registreren.",
     "reg_offline": "Niet geregistreerd",

@@ -4355,6 +4355,7 @@
     "problem_no_name": "Die Zeile hat keinen Namen.",
     "problem_no_number": "Die Zeile hat keine Nummer.",
     "problem_outbound": "Externe Anrufe „{value}“ ist weder all, national noch internal.",
+    "problem_show_number": "Rufnummer zeigen „{value}“ ist weder department, always noch never.",
     "reg_asterisk_down": "Gerade gibt es keine Verbindung zu Asterisk, daher sind die Anmeldungen nicht bekannt.",
     "reg_asterisk_off": "Dieser Server läuft ohne Asterisk, daher kann sich kein Gerät registrieren.",
     "reg_offline": "Nicht registriert",

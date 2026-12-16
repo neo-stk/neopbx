@@ -4355,6 +4355,7 @@
     "problem_no_name": "Satırın adı yok.",
     "problem_no_number": "Satırın numarası yok.",
     "problem_outbound": "Dış aramalar \"{value}\" all, national veya internal değil.",
+    "problem_show_number": "Numarayı göster \"{value}\" department, always veya never değil.",
     "reg_asterisk_down": "Şu anda Asterisk ile bağlantı yok, bu yüzden kayıtlar bilinmiyor.",
     "reg_asterisk_off": "Bu sunucu Asterisk olmadan çalışıyor, bu yüzden hiçbir cihaz kaydolamaz.",
     "reg_offline": "Kayıtlı değil",

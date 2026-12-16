@@ -4355,6 +4355,7 @@
     "problem_no_name": "Rivillä ei ole nimeä.",
     "problem_no_number": "Rivillä ei ole numeroa.",
     "problem_outbound": "Ulkopuhelut \"{value}\" ei ole all, national eikä internal.",
+    "problem_show_number": "Näytä numero \"{value}\" ei ole department, always eikä never.",
     "reg_asterisk_down": "Yhteyttä Asteriskiin ei nyt ole, joten rekisteröintejä ei tiedetä.",
     "reg_asterisk_off": "Tämä palvelin toimii ilman Asteriskia, joten mikään laite ei voi rekisteröityä.",
     "reg_offline": "Ei rekisteröity",
