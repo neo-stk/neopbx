@@ -43,6 +43,7 @@ const ext = (over: Partial<Extension>): Extension => ({
 	outbound_caller_id: '',
 	emergency_caller_id: '',
 	outbound_calls: 'all',
+	show_number: 'department',
 	ring_seconds: 0,
 	devices: 0,
 	created_at: '2026-12-05T09:00:00.000Z',
