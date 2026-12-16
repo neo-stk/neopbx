@@ -502,16 +502,18 @@ or a directory's or provider's group mapping, what others set up to sign in as i
 transaction (decisions P151e, P151f): its browser and app sign-ins, its open password links, app
 invitations and address changes waiting for their link end, and its address counts as confirmed
 only when its holder confirmed it through the mailed link (or set it up as the first owner). A
-sign-in that brings the role through a mapping keeps the session it opens. A password reset of an
+sign-in that brings the role through a mapping keeps the session it opens. The person's phone app
+stops ringing until they sign in to it again; a call that is up stays up. A password reset of an
 account with a system role goes only to an address its holder confirmed that way; the holder
 confirms it again from their own signed-in session, and nobody else may mark it confirmed (409
 `email_confirmed_by_holder_only`). The password, the second factor, passkeys and a provider's link
 carry over. Before the role is given, the console names the account's address, where it signs in
 when that is a provider or the directory, and everything another party did to how it signs in since
-it was made: a password link made, a password set through a link or on the server, the address set
-or confirmed by someone else, an app invitation made, used and its set-up finished, a sign-in
-provider linked, the second factor removed, and by whom. The newest 50 are listed, and the dialog
-says when there are more. The other owners' notice names the same. When a group mapping gives the
+it was made: the account made with a password its maker chose, a password link made, a password set
+through a link or on the server, the address set or confirmed by someone else, an app invitation
+made, used and its set-up finished, a sign-in provider linked, the second factor removed, and by
+whom. Each kind of change by one party is one line with how often and the last time, so a run of
+one kind never hides another. The other owners' notice names the same. When a group mapping gives the
 role, the owners get that notice too, naming the mapping as the cause, and the event log names the
 sync as the one that changed the roles. A token with user rights may take over an ordinary account
 by design; giving such an account a system role is the owner's decision, and this is what they see

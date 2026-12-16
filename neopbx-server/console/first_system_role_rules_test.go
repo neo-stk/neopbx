@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,8 +18,8 @@ import (
 
 // The list before a first system role holds everything another party did
 // to how one signs in as the account since it was made, found in the query,
-// so no run of other entries pushes them out; the holder's own changes stay
-// out; with more than the limit it says so (decision P151f).
+// one row per kind and party with how often, so no run of entries hides
+// another kind; the holder's own changes stay out (decision P151f).
 func TestTheSignInChangesListEveryWayInSinceTheAccountWasMade(t *testing.T) {
 	eachDB(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
@@ -49,6 +50,7 @@ func TestTheSignInChangesListEveryWayInSinceTheAccountWasMade(t *testing.T) {
 			t.Fatal(err)
 		}
 		// Oldest first, each a way in
+		write(other, "account.created", "account", target, map[string]any{"username": "carl", "maker_set_sign_in": true})
 		write(other, "account.password_link_created", "account", target, nil)
 		write(self, "account.password_set_by_link", "account", target, nil)
 		write(auditlog.Actor{Name: "root", Via: auditlog.ViaSystem}, "account.password_reset_locally", "account", target, nil)
@@ -66,32 +68,40 @@ func TestTheSignInChangesListEveryWayInSinceTheAccountWasMade(t *testing.T) {
 			write(other, "account.updated", "account", target, map[string]any{"first_name": fmt.Sprint("Carl", i)})
 		}
 		write(other, "account.password_link_created", "account", strconv.FormatInt(olga, 10), nil)
-		// The oldest entry is older than any window
-		if _, err := db.Exec(ctx, `UPDATE audit_log SET at = ? WHERE action = 'account.password_link_created' AND target_id = ?`,
+		// An account made without a password is no way in
+		write(other, "account.created", "account", strconv.FormatInt(olga, 10), map[string]any{"maker_set_sign_in": false})
+		// The oldest entries are older than any window
+		if _, err := db.Exec(ctx, `UPDATE audit_log SET at = ? WHERE action IN ('account.created', 'account.password_link_created') AND target_id = ?`,
 			store.TimeValue(time.Now().AddDate(-1, 0, 0)), target); err != nil {
 			t.Fatal(err)
 		}
 
-		changes, more, err := lifecycle.SignInChanges(ctx, db, carl)
-		if err != nil {
-			t.Fatal(err)
+		list := func() string {
+			t.Helper()
+			changes, err := lifecycle.SignInChanges(ctx, db, carl)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var whats []string
+			for _, c := range changes {
+				whats = append(whats, fmt.Sprintf("%s %d", c.What, c.Count))
+			}
+			return strings.Join(whats, ",")
 		}
-		var whats []string
-		for _, c := range changes {
-			whats = append(whats, c.What)
-		}
-		want := "second_factor_removed,identity_linked,app_setup_finished,app_invitation_used,app_invitation,email_confirmed,email,password_reset,password_set,password_link"
-		if strings.Join(whats, ",") != want || more {
-			t.Errorf("changes %v (more %v), want %s", whats, more, want)
+		want := "second_factor_removed 1,identity_linked 1,app_setup_finished 1,app_invitation_used 1,app_invitation 1,email_confirmed 1,email 1," +
+			"password_reset 1,password_set 1,password_link 1,account_created 1"
+		if got := list(); got != want {
+			t.Errorf("changes %s, want %s", got, want)
 		}
 
-		// More than the limit: the newest are listed, and it says so
-		for range lifecycle.SignInChangeLimit {
-			write(other, "account.password_link_created", "account", target, nil)
+		// A run of one kind is one row with its count: no other kind goes
+		for range 60 {
+			write(other, "account.updated", "account", target, map[string]any{"email_changed": true, "email_confirmed": false})
 		}
-		changes, more, err = lifecycle.SignInChanges(ctx, db, carl)
-		if err != nil || len(changes) != lifecycle.SignInChangeLimit || !more {
-			t.Errorf("past the limit: %d changes, more %v, %v", len(changes), more, err)
+		want = "email 61,second_factor_removed 1,identity_linked 1,app_setup_finished 1,app_invitation_used 1,app_invitation 1,email_confirmed 1," +
+			"password_reset 1,password_set 1,password_link 1,account_created 1"
+		if got := list(); got != want {
+			t.Errorf("after a run of address changes: %s, want %s", got, want)
 		}
 	})
 }
@@ -124,8 +134,8 @@ func TestNoRunOfOtherChangesHidesTheWaysInFromTheDialogAndTheNotice(t *testing.T
 		for _, c := range got["changes"].([]any) {
 			whats = append(whats, c.(map[string]any)["what"].(string))
 		}
-		if strings.Join(whats, ",") != "email,password_link" || got["more"] != false {
-			t.Errorf("the dialog lists %v (more %v), want the address and the link", whats, got["more"])
+		if strings.Join(whats, ",") != "email,password_link" {
+			t.Errorf("the dialog lists %v, want the address and the link", whats)
 		}
 		s.deliver()
 		before := len(relay.Mails())
@@ -184,8 +194,14 @@ func TestAFirstSystemRoleEndsSignInsAndAnAddressChangeWaitingForItsLink(t *testi
 			t.Fatal("no app sign-in")
 		}
 
+		// Calling hears of it, so Asterisk lets the app's devices go
+		var changed atomic.Int32
+		s.srv.Deps().Calling.OnChange(func() { changed.Add(1) })
 		for _, id := range []string{carl, nora} {
 			owner.do("PUT", "/api/users/"+id+"/system-role", map[string]any{"role": "system_admin"}).want(t, 200, "promote")
+		}
+		if changed.Load() < 2 {
+			t.Errorf("calling heard of %d of the two first system roles", changed.Load())
 		}
 		if n := count(`SELECT COUNT(*) FROM sessions WHERE account_id = ?`, carl); n != 0 {
 			t.Errorf("%d browser sessions of carl after his first system role", n)

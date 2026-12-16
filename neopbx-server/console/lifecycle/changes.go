@@ -2,7 +2,6 @@ package lifecycle
 
 import (
 	"context"
-	"encoding/json"
 	"strconv"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
@@ -27,99 +26,89 @@ const (
 	ChangeAppSetupFinished   = "app_setup_finished"
 	ChangeIdentityLinked     = "identity_linked"
 	ChangeSecondFactorRemove = "second_factor_removed"
+	// Someone made the account with a password they chose
+	ChangeAccountCreated = "account_created"
 )
 
-// SignInChangeLimit is how many changes the dialog that gives an account
-// its first system role, and the owners' notice of it, list at most; when
-// there are more, they say so (decision P151f).
-const SignInChangeLimit = 50
-
-// SignInChange is one thing another party did to how one signs in as an
-// account, from the event log.
+// SignInChange is what one party did to how one signs in as an account,
+// from the event log: one row per kind and party, with how often and the
+// last time, so a run of one kind never hides another (decision P151f).
 type SignInChange struct {
+	// At is the last time.
 	At httpx.Time `json:"at"`
 	// By is who did it, Via through what (session, token, app, system,
 	// ...).
-	By   string `json:"by"`
-	Via  string `json:"via"`
-	What string `json:"what"`
+	By    string `json:"by"`
+	Via   string `json:"via"`
+	What  string `json:"what"`
+	Count int    `json:"count"`
 }
 
-// signInChangesSQL finds the changes in the query, so a run of other
-// entries cannot push them past the limit (decision P151f): a password
-// link, an app invitation and a removed second factor by someone other
-// than the holder; a password set through a link or on the server, a
-// provider's identity linked, an app invitation used and its set-up
-// finished, whoever did it; and the address set or confirmed by someone
-// other than the holder.
-const signInChangesSQL = `SELECT at, actor_id, actor_name, via, action, details FROM audit_log
+// signInChangesSQL finds the changes, one row per kind and party: a
+// password link, an app invitation and a removed second factor by someone
+// other than the holder; the account made with a password its maker chose;
+// a password set through a link or on the server, a provider's identity
+// linked, an app invitation used and its set-up finished, whoever did it;
+// and the address set or confirmed by someone other than the holder.
+const signInChangesSQL = `SELECT MAX(at), actor_name, via, action, email_changed, COUNT(*) FROM (
+	SELECT id, at, actor_id, actor_name, via, action,
+		CASE WHEN action = 'account.updated' AND details LIKE '%"email_changed":true%' THEN 1 ELSE 0 END AS email_changed
+	FROM audit_log
 	WHERE (target_type = 'account' AND target_id = ? AND (
 		(action IN ('account.password_link_created', 'app_invitation.created', 'account.second_factor_removed')
 			AND (actor_id IS NULL OR actor_id <> ?))
+		OR (action = 'account.created' AND details LIKE '%"maker_set_sign_in":true%' AND (actor_id IS NULL OR actor_id <> ?))
 		OR action IN ('account.password_set_by_link', 'account.password_reset_locally', 'account.identity_linked',
 			'app_invitation.used')
 		OR (action = 'account.updated' AND (actor_id IS NULL OR actor_id <> ?)
 			AND (details LIKE '%"email_changed":true%' OR details LIKE '%"email_confirmed":true%'))))
 	OR (target_type = 'app_session' AND action = 'app_invitation.setup_finished'
-		AND target_id IN (SELECT id FROM app_sessions WHERE account_id = ?))
-	ORDER BY at DESC, id DESC LIMIT ?`
+		AND target_id IN (SELECT id FROM app_sessions WHERE account_id = ?))) c
+	GROUP BY action, email_changed, actor_id, actor_name, via
+	ORDER BY MAX(at) DESC, MAX(id) DESC`
+
+// changeKinds are the kinds of the event log's actions.
+var changeKinds = map[string]string{
+	"account.password_link_created":  ChangePasswordLink,
+	"account.password_set_by_link":   ChangePasswordSet,
+	"account.password_reset_locally": ChangePasswordReset,
+	"account.identity_linked":        ChangeIdentityLinked,
+	"account.created":                ChangeAccountCreated,
+	"app_invitation.created":         ChangeAppInvitation,
+	"app_invitation.used":            ChangeAppInvitationUsed,
+	"app_invitation.setup_finished":  ChangeAppSetupFinished,
+	"account.second_factor_removed":  ChangeSecondFactorRemove,
+}
 
 // SignInChanges lists what other parties did to how one signs in as the
-// account since it was made, newest first, at most SignInChangeLimit;
-// more says there were more. The person who gives the account its first
-// system role sees them first, and the owners' notice names them
-// (decisions P151e, P151f).
-func SignInChanges(ctx context.Context, q store.Querier, id int64) (changes []SignInChange, more bool, err error) {
+// account since it was made, the last first. The person who gives the
+// account its first system role sees them first, and the owners' notice
+// names them (decisions P151e, P151f).
+func SignInChanges(ctx context.Context, q store.Querier, id int64) ([]SignInChange, error) {
 	key := strconv.FormatInt(id, 10)
-	rows, err := q.Query(ctx, signInChangesSQL, key, id, id, id, SignInChangeLimit+1)
+	rows, err := q.Query(ctx, signInChangesSQL, key, id, id, id, id)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	defer rows.Close()
 	out := []SignInChange{}
 	for rows.Next() {
 		var c SignInChange
-		var actor *int64
-		var action, details string
-		if err := rows.Scan(&c.At, &actor, &c.By, &c.Via, &action, &details); err != nil {
-			return nil, false, err
+		var action string
+		var emailChanged int
+		if err := rows.Scan(&c.At, &c.By, &c.Via, &action, &emailChanged, &c.Count); err != nil {
+			return nil, err
 		}
-		switch action {
-		case "account.password_link_created":
-			c.What = ChangePasswordLink
-		case "account.password_set_by_link":
-			c.What = ChangePasswordSet
-		case "account.password_reset_locally":
-			c.What = ChangePasswordReset
-		case "account.identity_linked":
-			c.What = ChangeIdentityLinked
-		case "app_invitation.created":
-			c.What = ChangeAppInvitation
-		case "app_invitation.used":
-			c.What = ChangeAppInvitationUsed
-		case "app_invitation.setup_finished":
-			c.What = ChangeAppSetupFinished
-		case "account.second_factor_removed":
-			c.What = ChangeSecondFactorRemove
-		case "account.updated":
-			var d struct {
-				EmailChanged bool `json:"email_changed"`
-			}
-			_ = json.Unmarshal([]byte(details), &d)
+		c.What = changeKinds[action]
+		if action == "account.updated" {
 			c.What = ChangeEmailConfirmed
-			if d.EmailChanged {
+			if emailChanged == 1 {
 				c.What = ChangeEmail
 			}
 		}
 		out = append(out, c)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, false, err
-	}
-	if len(out) > SignInChangeLimit {
-		return out[:SignInChangeLimit], true, nil
-	}
-	return out, false, nil
+	return out, rows.Err()
 }
 
 // ProviderName is the name of the sign-in provider an account is linked

@@ -131,7 +131,8 @@
 		app_invitation_used: 'users.sign_in_change_app_invitation_used',
 		app_setup_finished: 'users.sign_in_change_app_setup_finished',
 		identity_linked: 'users.sign_in_change_identity_linked',
-		second_factor_removed: 'users.sign_in_change_second_factor_removed'
+		second_factor_removed: 'users.sign_in_change_second_factor_removed',
+		account_created: 'users.sign_in_change_account_created'
 	} as const;
 
 	/**
@@ -143,7 +144,8 @@
 		const name = user.display_name;
 		const items = c.changes.map((ch) => {
 			const who = ch.via === 'token' ? t('users.sign_in_change_by_token', { username: ch.by }) : ch.by;
-			return `${formatDateTime(ch.at)}: ${t(changeKeys[ch.what], { who })}`;
+			const what = t(changeKeys[ch.what], { who });
+			return `${formatDateTime(ch.at)}: ${ch.count > 1 ? `${what} ${t('users.sign_in_change_count', { count: formatNumber(ch.count) })}` : what}`;
 		});
 		const source =
 			c.source === 'oidc'
@@ -163,12 +165,7 @@
 				.filter(Boolean)
 				.join(' '),
 			items,
-			after: [
-				c.more ? t('users.first_role_more', { count: formatNumber(items.length) }) : '',
-				t('users.first_role_after', { name })
-			]
-				.filter(Boolean)
-				.join(' '),
+			after: `${t('users.first_role_after', { name })} ${t('users.first_role_apps', { name })}`,
 			confirmLabel: t('users.first_role_confirm')
 		});
 	}

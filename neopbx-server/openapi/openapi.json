@@ -12276,20 +12276,17 @@
                           "type": "string",
                           "description": "The provider's name when the account signs in with one."
                         },
-                        "more": {
-                          "type": "boolean",
-                          "description": "The list holds the newest 50 and there are more."
-                        },
                         "changes": {
                           "type": "array",
-                          "description": "Newest first, at most 50 (more).",
+                          "description": "One row per kind of change and party, the last first.",
                           "items": {
                             "type": "object",
                             "required": [
                               "at",
                               "by",
                               "via",
-                              "what"
+                              "what",
+                              "count"
                             ],
                             "additionalProperties": false,
                             "properties": {
@@ -12317,8 +12314,13 @@
                                   "app_invitation_used",
                                   "app_setup_finished",
                                   "identity_linked",
-                                  "second_factor_removed"
+                                  "second_factor_removed",
+                                  "account_created"
                                 ]
+                              },
+                              "count": {
+                                "type": "integer",
+                                "description": "How often; at is the last time."
                               }
                             }
                           }

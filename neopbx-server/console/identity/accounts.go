@@ -356,6 +356,9 @@ func dnHolders(ctx context.Context, q store.Querier, dn string) ([]int64, error)
 // Outcome says what Account did, for the audit entry of the sign-in.
 type Outcome struct {
 	Created, Linked, RolesChanged bool
+	// Promoted says the group mapping gave the account its first system
+	// role, which ended its app sign-ins (lifecycle.FirstSystemRole)
+	Promoted bool
 }
 
 // Account finds, links or makes the account of a person, under the
@@ -530,9 +533,12 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 					return authn.Account{}, out, err
 				}
 			}
-			if had == "" && desired.SystemRole != "" && rules.Promoted != nil {
-				if err := rules.Promoted(ctx, tx, a, p.Source, rules.ProviderName); err != nil {
-					return authn.Account{}, out, err
+			if had == "" && desired.SystemRole != "" {
+				out.Promoted = true
+				if rules.Promoted != nil {
+					if err := rules.Promoted(ctx, tx, a, p.Source, rules.ProviderName); err != nil {
+						return authn.Account{}, out, err
+					}
 				}
 			}
 		}
