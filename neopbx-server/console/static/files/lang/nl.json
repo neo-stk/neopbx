@@ -50,6 +50,7 @@
     "clock_24": "24 uur",
     "clock_auto": "Zoals de notaties zeggen",
     "description": "Je naam, taal, wachtwoord, tweede factor en sessies.",
+    "email_confirm_for_reset": "Bevestig je adres, zodat een wachtwoordherstel je kan bereiken.",
     "email_confirm_send": "Bevestigingslink sturen",
     "email_confirm_sent": "Er ging een link naar {email}. Open die om het adres te bevestigen.",
     "email_pending": "{email} wordt je adres zodra je de link opent die ernaartoe is gestuurd.",
@@ -9497,7 +9498,7 @@
         "subject_ok": "Gesprekken worden weer opgenomen"
       },
       "role_by_mapping": {
-        "lead": "De groepskoppeling van {cause} heeft een account een systeemrol gegeven bij een aanmelding of een run van de directory.",
+        "lead": "De groepskoppeling van {cause} heeft een account een systeemrol gegeven bij een aanmelding.",
         "not_you": "Als je dit niet verwachtte, controleer dan de groepskoppeling in de console.",
         "subject": "Een groepskoppeling heeft een account een systeemrol gegeven"
       },

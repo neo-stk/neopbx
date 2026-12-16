@@ -7,8 +7,9 @@ release notes of each version repeat its paragraph.
 
 A password reset of an account with a system role goes only to an address its holder confirmed
 through the link mailed to it (decisions P151e, P151f). After the update, owners and system admins
-have to confirm their address once before reset mail reaches them: the account page shows the
-address as not confirmed, with **Send a confirmation link**. Until then a reset asked for at the
+have to confirm their address once before reset mail reaches them: the account page says
+"Confirm your address so a password reset can reach you." with **Send a confirmation link**, and
+the same note shows once after each sign-in until they do. Until then a reset asked for at the
 sign-in page sends nothing. Owners still get every notice about changes; those are not reset mails.
 Another owner, or `neopbx-server reset-password` on the server, helps an owner who forgot the
 password meanwhile.

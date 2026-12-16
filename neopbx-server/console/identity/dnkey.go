@@ -154,7 +154,7 @@ func FillDNKeys(ctx context.Context, db *store.DB, now time.Time, at EntryAt) er
 			continue
 		}
 		if len(list) == 1 {
-			if err := db.InTx(ctx, func(tx *store.Tx) error { return setDNKey(ctx, tx, directoryProof, list[0].id, list[0].dn) }); err != nil {
+			if err := db.InTx(ctx, func(tx *store.Tx) error { return setDNKey(ctx, tx, directoryProof(), list[0].id, list[0].dn) }); err != nil {
 				return err
 			}
 			continue
@@ -175,13 +175,13 @@ func FillDNKeys(ctx context.Context, db *store.DB, now time.Time, at EntryAt) er
 			for i, c := range list {
 				if i == keeper {
 					if !c.keyed {
-						if err := setDNKey(ctx, tx, directoryProof, c.id, c.dn); err != nil {
+						if err := setDNKey(ctx, tx, directoryProof(), c.id, c.dn); err != nil {
 							return err
 						}
 					}
 					continue
 				}
-				if err := release(ctx, tx, directoryProof, c.id, c.name, c.dn, ReleasedSharedDN, auditlog.Actor{Via: auditlog.ViaSystem}, now); err != nil {
+				if err := release(ctx, tx, directoryProof(), c.id, c.name, c.dn, ReleasedSharedDN, auditlog.Actor{Via: auditlog.ViaSystem}, now); err != nil {
 					return err
 				}
 			}

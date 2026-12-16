@@ -67272,7 +67272,8 @@
           "email_pending",
           "email_pending_until",
           "avatar_version",
-          "avatar_source"
+          "avatar_source",
+          "email_confirm_for_reset"
         ],
         "properties": {
           "recovery_codes_left": { "type": "integer" },
@@ -67310,6 +67311,10 @@
           "avatar_source": {
             "enum": ["", "upload", "admin", "provider", "directory"],
             "description": "Where the picture came from; empty without one."
+          },
+          "email_confirm_for_reset": {
+            "type": "boolean",
+            "description": "A password reset does not reach the address until its holder confirms it through the mailed link (POST /api/me/email-confirmation): an account with a system role that signs in with a password, whose address someone else confirmed or nobody did."
           }
         },
         "unevaluatedProperties": false

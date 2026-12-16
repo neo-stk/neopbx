@@ -184,14 +184,14 @@ func ProofOf(r *http.Request) signinproof.Proof {
 // account's current password itself (verified). It is good for that
 // account alone.
 func Own(r *http.Request, a *authn.Service, verified bool) signinproof.Proof {
-	p := authn.From(r)
-	if p == nil || p.Token != nil || p.Impersonator != nil || (p.Session == nil && p.App == nil) {
+	account, ok := authn.OwnAccount(r)
+	if !ok {
 		return signinproof.Proof{}
 	}
 	if (!verified && !a.SessionSteppedUp(r)) || lost.Load() {
 		return signinproof.Proof{}
 	}
-	return mint(signinproof.AreaOwnAccount, p.Account.ID)
+	return mint(signinproof.AreaOwnAccount, account)
 }
 
 func (h *declared) ServeHTTP(w http.ResponseWriter, r *http.Request) {

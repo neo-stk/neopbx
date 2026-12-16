@@ -2,6 +2,7 @@ package authn
 
 import (
 	"context"
+	"reflect"
 	"testing"
 )
 
@@ -18,4 +19,13 @@ func TestWithPrincipalPanicsOutsideATestBinary(t *testing.T) {
 		}
 	}()
 	WithPrincipal(context.Background(), &Principal{})
+}
+
+// Whether this is a test binary is Go's own word (testing.Testing, set by
+// the link step of go test), so no server build takes a principal from
+// anywhere but the middleware.
+func TestOnlyGoTestMakesATestBinary(t *testing.T) {
+	if reflect.ValueOf(inTestBinary).Pointer() != reflect.ValueOf(testing.Testing).Pointer() {
+		t.Fatal("inTestBinary is not testing.Testing")
+	}
 }

@@ -505,7 +505,8 @@ only when its holder confirmed it through the mailed link (or set it up as the f
 sign-in that brings the role through a mapping keeps the session it opens. The person's phone app
 stops ringing until they sign in to it again; a call that is up stays up. A password reset of an
 account with a system role goes only to an address its holder confirmed that way; the holder
-confirms it again from their own signed-in session, and nobody else may mark it confirmed (409
+confirms it again from their own signed-in session (the account page says so, and a note once after
+each sign-in, with **Send a confirmation link**), and nobody else may mark it confirmed (409
 `email_confirmed_by_holder_only`). The password, the second factor, passkeys and a provider's link
 carry over. Before the role is given, the console names the account's address, where it signs in
 when that is a provider or the directory, and everything another party did to how it signs in since

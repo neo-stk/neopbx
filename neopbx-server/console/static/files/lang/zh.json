@@ -50,6 +50,7 @@
     "clock_24": "24 小时制",
     "clock_auto": "按格式",
     "description": "你的姓名、语言、密码、第二因素和会话。",
+    "email_confirm_for_reset": "请确认你的地址，重置密码的邮件才能发到你这里。",
     "email_confirm_send": "发送确认链接",
     "email_confirm_sent": "链接已发送到 {email}。打开它以确认该地址。",
     "email_pending": "打开发送到 {email} 的链接后，它就会成为你的地址。",
@@ -9497,7 +9498,7 @@
         "subject_ok": "通话已恢复录音"
       },
       "role_by_mapping": {
-        "lead": "{cause} 的群组映射在登录或目录运行时授予了某个账户系统角色。",
+        "lead": "{cause} 的群组映射在登录时授予了某个账户系统角色。",
         "not_you": "如果这出乎你的预期,请在控制台中检查群组映射。",
         "subject": "群组映射授予了某个账户系统角色"
       },

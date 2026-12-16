@@ -50,6 +50,7 @@
     "clock_24": "24 heures",
     "clock_auto": "Selon les formats",
     "description": "Votre nom, votre langue, votre mot de passe, votre second facteur et vos sessions.",
+    "email_confirm_for_reset": "Confirmez votre adresse pour qu'une réinitialisation du mot de passe puisse vous parvenir.",
     "email_confirm_send": "Envoyer un lien de confirmation",
     "email_confirm_sent": "Un lien est parti à {email}. Ouvrez-le pour confirmer l'adresse.",
     "email_pending": "{email} devient votre adresse lorsque vous ouvrez le lien qui lui a été envoyé.",
@@ -9497,7 +9498,7 @@
         "subject_ok": "Les appels sont de nouveau enregistrés"
       },
       "role_by_mapping": {
-        "lead": "La correspondance de groupes de {cause} a donné un rôle système à un compte lors d'une connexion ou d'une synchronisation de l'annuaire.",
+        "lead": "La correspondance de groupes de {cause} a donné un rôle système à un compte lors d'une connexion.",
         "not_you": "Si vous ne vous y attendiez pas, vérifiez la correspondance de groupes dans la console.",
         "subject": "Une correspondance de groupes a donné un rôle système à un compte"
       },

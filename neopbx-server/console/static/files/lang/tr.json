@@ -50,6 +50,7 @@
     "clock_24": "24 saat",
     "clock_auto": "Biçimlere göre",
     "description": "Adın, dilin, parolan, ikinci faktörün ve oturumların.",
+    "email_confirm_for_reset": "Parola sıfırlamanın sana ulaşabilmesi için adresini onayla.",
     "email_confirm_send": "Onay bağlantısı gönder",
     "email_confirm_sent": "{email} adresine bir bağlantı gitti. Adresi onaylamak için aç.",
     "email_pending": "{email}, ona gönderilen bağlantıyı açtığında adresin olur.",
@@ -9497,7 +9498,7 @@
         "subject_ok": "Aramalar yeniden kaydediliyor"
       },
       "role_by_mapping": {
-        "lead": "{cause} grup eşlemesi, bir oturum açmada veya dizin çalışmasında bir hesaba sistem rolü verdi.",
+        "lead": "{cause} grup eşlemesi, bir oturum açmada bir hesaba sistem rolü verdi.",
         "not_you": "Bunu beklemiyorsanız konsolda grup eşlemesini kontrol edin.",
         "subject": "Bir grup eşlemesi bir hesaba sistem rolü verdi"
       },

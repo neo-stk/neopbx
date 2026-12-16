@@ -50,6 +50,7 @@
     "clock_24": "24 giờ",
     "clock_auto": "Theo định dạng",
     "description": "Tên, ngôn ngữ, mật khẩu, yếu tố thứ hai và phiên của bạn.",
+    "email_confirm_for_reset": "Hãy xác nhận địa chỉ của bạn để thư đặt lại mật khẩu có thể đến được với bạn.",
     "email_confirm_send": "Gửi liên kết xác nhận",
     "email_confirm_sent": "Đã gửi một liên kết đến {email}. Hãy mở nó để xác nhận địa chỉ.",
     "email_pending": "{email} sẽ thành địa chỉ của bạn khi bạn mở liên kết gửi đến đó.",
@@ -9497,7 +9498,7 @@
         "subject_ok": "Cuộc gọi lại được ghi âm"
       },
       "role_by_mapping": {
-        "lead": "Ánh xạ nhóm của {cause} đã cấp cho một tài khoản vai trò hệ thống khi đăng nhập hoặc khi thư mục chạy.",
+        "lead": "Ánh xạ nhóm của {cause} đã cấp cho một tài khoản vai trò hệ thống khi đăng nhập.",
         "not_you": "Nếu bạn không mong đợi điều này, hãy kiểm tra ánh xạ nhóm trong bảng điều khiển.",
         "subject": "Một ánh xạ nhóm đã cấp cho tài khoản một vai trò hệ thống"
       },

@@ -154,7 +154,7 @@ func SetSystemRole(ctx context.Context, tx *store.Tx, proof signinproof.Proof, i
 	}
 	// The roles it holds, so what one of them grants is not changed under
 	// the old system role meanwhile (access.LockRole)
-	if err := lockHeldRoles(ctx, tx, id); err != nil {
+	if err := LockHeldRoles(ctx, tx, id); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE accounts SET system_role = ?, updated_at = ? WHERE id = ?`, role, store.TimeValue(now), id); err != nil {
@@ -383,8 +383,9 @@ func endExtensionSecrets(ctx context.Context, tx *store.Tx, id int64, e *Ended) 
 	return rows.Err()
 }
 
-// lockHeldRoles locks the roles the account holds in its departments.
-func lockHeldRoles(ctx context.Context, tx *store.Tx, id int64) error {
+// LockHeldRoles locks the roles the account holds in its departments, as
+// every writer of a system role does before it writes one (P151f).
+func LockHeldRoles(ctx context.Context, tx *store.Tx, id int64) error {
 	rows, err := tx.Query(ctx, `SELECT DISTINCT role FROM memberships WHERE account_id = ? ORDER BY role`, id)
 	if err != nil {
 		return err

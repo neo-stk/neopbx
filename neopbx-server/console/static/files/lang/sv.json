@@ -50,6 +50,7 @@
     "clock_24": "24 timmar",
     "clock_auto": "Som formaten anger",
     "description": "Ditt namn, språk, lösenord, andra faktor och sessioner.",
+    "email_confirm_for_reset": "Bekräfta din adress så att en återställning av lösenordet kan nå dig.",
     "email_confirm_send": "Skicka en bekräftelselänk",
     "email_confirm_sent": "En länk gick till {email}. Öppna den för att bekräfta adressen.",
     "email_pending": "{email} blir din adress när du öppnar länken som skickades till den.",
@@ -9497,7 +9498,7 @@
         "subject_ok": "Samtal spelas in igen"
       },
       "role_by_mapping": {
-        "lead": "Gruppmappningen i {cause} gav ett konto en systemroll vid en inloggning eller en körning av katalogen.",
+        "lead": "Gruppmappningen i {cause} gav ett konto en systemroll vid en inloggning.",
         "not_you": "Om du inte väntade dig detta, kontrollera gruppmappningen i konsolen.",
         "subject": "En gruppmappning gav ett konto en systemroll"
       },

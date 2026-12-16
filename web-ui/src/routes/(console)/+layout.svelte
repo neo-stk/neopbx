@@ -8,6 +8,7 @@
   here.
 -->
 <script lang="ts">
+	import { promptAddressOnce } from '#lib/account/address-prompt.ts';
 	import type { Snippet } from 'svelte';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -38,6 +39,7 @@
 			const boot = session.raw;
 			if (boot) initTheme(boot.branding.theme_mode, boot.palettes, boot.user.theme);
 			initPresence();
+			void promptAddressOnce();
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 401) {
 				goLogin(err.code);

@@ -67,7 +67,23 @@ func WithPrincipal(ctx context.Context, p *Principal) context.Context {
 var inTestBinary = testing.Testing
 
 func withPrincipal(ctx context.Context, p *Principal) context.Context {
-	return context.WithValue(ctx, principalKey{}, p)
+	ctx = context.WithValue(ctx, principalKey{}, p)
+	if p != nil && p.Token == nil && p.Impersonator == nil && (p.Session != nil || p.App != nil) {
+		ctx = context.WithValue(ctx, ownKey{}, p.Account.ID)
+	}
+	return ctx
+}
+
+type ownKey struct{}
+
+// OwnAccount is the account a browser session or an app sign-in of its
+// own sent the request as, never an API token's and never "sign in as",
+// as the middleware saw it. It is kept apart from the *Principal, which
+// code can change, since a person's own proof rests on it
+// (signinsettings.Own).
+func OwnAccount(r *http.Request) (int64, bool) {
+	id, ok := r.Context().Value(ownKey{}).(int64)
+	return id, ok
 }
 
 // Grants are the request's grants, nil for nobody.

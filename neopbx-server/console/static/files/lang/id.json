@@ -50,6 +50,7 @@
     "clock_24": "24 jam",
     "clock_auto": "Sesuai format",
     "description": "Nama, bahasa, kata sandi, faktor kedua, dan sesi kamu.",
+    "email_confirm_for_reset": "Konfirmasi alamat Anda agar atur ulang kata sandi dapat sampai kepada Anda.",
     "email_confirm_send": "Kirim tautan konfirmasi",
     "email_confirm_sent": "Tautan dikirim ke {email}. Buka tautan itu untuk mengonfirmasi alamat.",
     "email_pending": "{email} menjadi alamat Anda setelah Anda membuka tautan yang dikirim ke sana.",
@@ -9497,7 +9498,7 @@
         "subject_ok": "Panggilan direkam lagi"
       },
       "role_by_mapping": {
-        "lead": "Pemetaan grup {cause} memberi akun peran sistem saat masuk atau saat direktori dijalankan.",
+        "lead": "Pemetaan grup {cause} memberi akun peran sistem saat masuk.",
         "not_you": "Jika Anda tidak mengharapkannya, periksa pemetaan grup di konsol.",
         "subject": "Pemetaan grup memberi akun peran sistem"
       },

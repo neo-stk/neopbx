@@ -50,6 +50,7 @@
     "clock_24": "24 hodin",
     "clock_auto": "Podle formátů",
     "description": "Tvoje jméno, jazyk, heslo, druhý faktor a relace.",
+    "email_confirm_for_reset": "Potvrďte svou adresu, aby vás mohl zastihnout odkaz pro obnovení hesla.",
     "email_confirm_send": "Poslat potvrzovací odkaz",
     "email_confirm_sent": "Odkaz šel na {email}. Otevřete ho a adresu tím potvrdíte.",
     "email_pending": "{email} se stane vaší adresou, až otevřete odkaz, který na ni přišel.",
@@ -9498,7 +9499,7 @@
         "subject_ok": "Hovory se znovu nahrávají"
       },
       "role_by_mapping": {
-        "lead": "Mapování skupin v {cause} dalo účtu systémovou roli při přihlášení nebo běhu adresáře.",
+        "lead": "Mapování skupin v {cause} dalo účtu systémovou roli při přihlášení.",
         "not_you": "Pokud jste to nečekali, zkontrolujte mapování skupin v konzoli.",
         "subject": "Mapování skupin dalo účtu systémovou roli"
       },

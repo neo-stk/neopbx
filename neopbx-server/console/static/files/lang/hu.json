@@ -50,6 +50,7 @@
     "clock_24": "24 órás",
     "clock_auto": "A formátumok szerint",
     "description": "A neved, nyelved, jelszavad, második faktorod és munkameneteid.",
+    "email_confirm_for_reset": "Erősítsd meg a címed, hogy a jelszó-visszaállítás elérhessen.",
     "email_confirm_send": "Megerősítő link küldése",
     "email_confirm_sent": "Egy link ment a(z) {email} címre. Nyisd meg a cím megerősítéséhez.",
     "email_pending": "A(z) {email} akkor lesz a címed, amikor megnyitod a neki küldött linket.",
@@ -9497,7 +9498,7 @@
         "subject_ok": "A hívásokat újra rögzítjük"
       },
       "role_by_mapping": {
-        "lead": "A(z) {cause} csoportleképezése rendszerszerepkört adott egy fióknak egy bejelentkezéskor vagy címtárfuttatáskor.",
+        "lead": "A(z) {cause} csoportleképezése rendszerszerepkört adott egy fióknak egy bejelentkezéskor.",
         "not_you": "Ha erre nem számított, ellenőrizze a csoportleképezést a konzolon.",
         "subject": "Egy csoportleképezés rendszerszerepkört adott egy fióknak"
       },

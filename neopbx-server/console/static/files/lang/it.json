@@ -50,6 +50,7 @@
     "clock_24": "24 ore",
     "clock_auto": "Come dicono i formati",
     "description": "Il tuo nome, la lingua, la password, il secondo fattore e le sessioni.",
+    "email_confirm_for_reset": "Conferma il tuo indirizzo, così un ripristino della password può raggiungerti.",
     "email_confirm_send": "Invia un link di conferma",
     "email_confirm_sent": "Un link è stato inviato a {email}. Aprilo per confermare l'indirizzo.",
     "email_pending": "{email} diventa il tuo indirizzo quando apri il link che gli è stato inviato.",
@@ -9497,7 +9498,7 @@
         "subject_ok": "Le chiamate vengono di nuovo registrate"
       },
       "role_by_mapping": {
-        "lead": "La mappatura dei gruppi di {cause} ha dato a un account un ruolo di sistema durante un accesso o un'esecuzione della directory.",
+        "lead": "La mappatura dei gruppi di {cause} ha dato a un account un ruolo di sistema durante un accesso.",
         "not_you": "Se non te lo aspettavi, controlla la mappatura dei gruppi nella console.",
         "subject": "Una mappatura dei gruppi ha dato a un account un ruolo di sistema"
       },

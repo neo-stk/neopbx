@@ -52,7 +52,7 @@ func TestAPITokenCreateQueuesTheAccountNotice(t *testing.T) {
 			}
 			const recipient = "owner@fernhill-it.example"
 			const subject = "Neuer Zugang für Fernhill"
-			if _, err := mailtemplates.Save(ctx, db, signinproof.ForTest(), nil, map[string]string{"server.mail.token_created.subject": subject}, "de", time.Now()); err != nil {
+			if _, err := mailtemplates.Save(ctx, db, signinproof.ForTest(), map[string]string{"server.mail.token_created.subject": subject}, "de", time.Now()); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := db.Exec(ctx, `UPDATE accounts SET email = ?, language = 'de'`, recipient); err != nil {

@@ -3,6 +3,7 @@ package console
 import (
 	"context"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/fakeoidc"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -58,7 +59,7 @@ func TestTheSignInChangesListEveryWayInSinceTheAccountWasMade(t *testing.T) {
 		write(other, "account.updated", "account", target, map[string]any{"email_changed": false, "email_confirmed": true})
 		write(other, "app_invitation.created", "account", target, nil)
 		write(self, "app_invitation.used", "account", target, nil)
-		write(self, "app_invitation.setup_finished", "app_session", "app-1", nil)
+		write(self, "app_invitation.setup_finished", "app_session", "app-1", map[string]any{"method": "password", "account_id": target})
 		write(self, "account.identity_linked", "account", target, map[string]any{"identity_source": "oidc"})
 		write(other, "account.second_factor_removed", "account", target, nil)
 		// Not ways in: the holder's own address, others' changes of the
@@ -70,6 +71,11 @@ func TestTheSignInChangesListEveryWayInSinceTheAccountWasMade(t *testing.T) {
 		write(other, "account.password_link_created", "account", strconv.FormatInt(olga, 10), nil)
 		// An account made without a password is no way in
 		write(other, "account.created", "account", strconv.FormatInt(olga, 10), map[string]any{"maker_set_sign_in": false})
+		// A first system role ended the app sign-in the set-up was made
+		// through: the set-up still counts
+		if _, err := db.Exec(ctx, `DELETE FROM app_sessions WHERE id = 'app-1'`); err != nil {
+			t.Fatal(err)
+		}
 		// The oldest entries are older than any window
 		if _, err := db.Exec(ctx, `UPDATE audit_log SET at = ? WHERE action IN ('account.created', 'account.password_link_created') AND target_id = ?`,
 			store.TimeValue(time.Now().AddDate(-1, 0, 0)), target); err != nil {
@@ -347,6 +353,84 @@ func TestAGroupMappingsFirstSystemRoleEndsSignInsAndTellsTheOwners(t *testing.T)
 		}
 		if after != before {
 			t.Errorf("a later sign-in wrote the account again: %s, then %s", before, after)
+		}
+
+		// An account the mapping makes with the role: the owners are told,
+		// and the event log names the sync
+		lea := fakeoidc.Person{Subject: "sub-lea", Username: "lea.wolf", Email: "lea.wolf@fernhill.test", EmailVerified: true,
+			Name: "Lea Wolf", Groups: []string{"it"}}
+		mails()
+		providerSignIn(t, s.client("192.0.2.153"), p, id, lea)
+		var made int64
+		if err := db.QueryRow(t.Context(), `SELECT id, system_role FROM accounts WHERE username = ?`, lea.Username).Scan(&made, &role); err != nil || role != "system_admin" {
+			t.Fatalf("the new account holds %q (%v)", role, err)
+		}
+		told = false
+		for _, m := range mails() {
+			if m.to == "olivia@fernhill-it.example" && m.subject == "A group mapping gave an account a system role" && strings.Contains(m.text, lea.Username) {
+				told = true
+			}
+		}
+		if !told {
+			t.Error("the owner was not told of the account the mapping made with a system role")
+		}
+		if err := db.QueryRow(t.Context(), `SELECT actor_id, actor_name FROM audit_log WHERE action = 'account.roles_synced' AND target_id = ?
+			ORDER BY id DESC LIMIT 1`, strconv.FormatInt(made, 10)).Scan(&actorID, &actorName); err != nil {
+			t.Fatalf("no roles_synced for the account made with the role: %v", err)
+		}
+		if actorID != nil || actorName != "Fernhill Login" {
+			t.Errorf("the event log names %v %q as the one that gave the new account its role", actorID, actorName)
+		}
+	})
+}
+
+// Your account says when a password reset waits for the address to be
+// confirmed by its holder: an account with a system role that signs in
+// with a password, at an address someone else confirmed or nobody did
+// (decision P151e). Nobody else is asked.
+func TestYourAccountSaysWhenAPasswordResetWaitsForTheAddress(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		department := defaultDepartment(t, owner)
+		s.addUser(owner, "bea", department, "user")
+		set := func(query string) {
+			t.Helper()
+			if _, err := db.Exec(t.Context(), `UPDATE accounts SET `+query+` WHERE username = 'bea'`); err != nil {
+				t.Fatal(err)
+			}
+		}
+		asks := func(what string) bool {
+			t.Helper()
+			bea := s.login("bea", "bea-password", "192.0.2.160")
+			return bea.do("GET", "/api/me", nil).want(t, 200, what).data()["email_confirm_for_reset"] == true
+		}
+		set(`email = 'bea@fernhill-it.example', email_confirmed = 1, email_confirmed_by_holder = 0`)
+		if asks("an account without a system role") {
+			t.Error("an account without a system role is asked to confirm for a reset")
+		}
+		set(`system_role = 'system_admin'`)
+		if !asks("a system admin whose address someone else confirmed") {
+			t.Error("a system admin whose address someone else confirmed is not asked")
+		}
+		set(`email_confirmed = 0`)
+		if !asks("a system admin whose address nobody confirmed") {
+			t.Error("a system admin whose address nobody confirmed is not asked")
+		}
+		set(`email_confirmed = 1, email_confirmed_by_holder = 1`)
+		if asks("a system admin who confirmed the address") {
+			t.Error("a system admin who confirmed the address is still asked")
+		}
+		set(`email_confirmed_by_holder = 0, email = ''`)
+		if asks("a system admin without an address") {
+			t.Error("a system admin without an address is asked to confirm one")
+		}
+		// One who signs in through single sign-on gets no reset mail at all
+		set(`email = 'bea@fernhill-it.example'`)
+		bea := s.login("bea", "bea-password", "192.0.2.161")
+		set(`identity_source = 'oidc'`)
+		if bea.do("GET", "/api/me", nil).want(t, 200, "single sign-on").data()["email_confirm_for_reset"] == true {
+			t.Error("a system admin who signs in through single sign-on is asked to confirm for a reset")
 		}
 	})
 }
