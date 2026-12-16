@@ -125,6 +125,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -151,6 +152,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -177,6 +179,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -203,6 +206,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "custom_2",
         "status_message": "At a customer in Potsdam"
        }
@@ -260,58 +264,7 @@
       "queues": [
        {
         "abandoned": 0,
-        "agents": [
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "<id>",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Lea Brandt",
-          "number": "202",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "{ext203}",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Lukas Meyer",
-          "number": "203",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "{dept}",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Clara Fernhill",
-          "number": "200",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "{ext201}",
-          "logged_in": false,
-          "monitor_call_id": null,
-          "name": "Jonas Weber",
-          "number": "201",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         }
-        ],
         "answered": 0,
-        "callers": [],
         "department_id": "{dept}",
         "free_agents": 0,
         "id": "{dept}",
@@ -399,6 +352,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -425,6 +379,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -451,6 +406,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        }
@@ -489,46 +445,7 @@
       "queues": [
        {
         "abandoned": 0,
-        "agents": [
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "{ext300}",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Mira Novak",
-          "number": "300",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "<id>",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Ben Schulz",
-          "number": "301",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "<id>",
-          "logged_in": false,
-          "monitor_call_id": null,
-          "name": "Tobias Lang",
-          "number": "400",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         }
-        ],
         "answered": 0,
-        "callers": [],
         "department_id": "<id>",
         "free_agents": 0,
         "id": "{ext201}",
@@ -616,6 +533,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -642,6 +560,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -668,6 +587,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -694,6 +614,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "custom_2",
         "status_message": "At a customer in Potsdam"
        },
@@ -720,6 +641,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -746,6 +668,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -772,6 +695,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        }
@@ -820,58 +744,7 @@
       "queues": [
        {
         "abandoned": 0,
-        "agents": [
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "<id>",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Lea Brandt",
-          "number": "202",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "{ext203}",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Lukas Meyer",
-          "number": "203",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "{dept}",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Clara Fernhill",
-          "number": "200",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "{ext201}",
-          "logged_in": false,
-          "monitor_call_id": null,
-          "name": "Jonas Weber",
-          "number": "201",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         }
-        ],
         "answered": 0,
-        "callers": [],
         "department_id": "{dept}",
         "free_agents": 0,
         "id": "{dept}",
@@ -889,46 +762,7 @@
        },
        {
         "abandoned": 0,
-        "agents": [
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "{ext300}",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Mira Novak",
-          "number": "300",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "<id>",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Ben Schulz",
-          "number": "301",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "<id>",
-          "logged_in": false,
-          "monitor_call_id": null,
-          "name": "Tobias Lang",
-          "number": "400",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         }
-        ],
         "answered": 0,
-        "callers": [],
         "department_id": "<id>",
         "free_agents": 0,
         "id": "{ext201}",
@@ -1030,6 +864,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -1056,6 +891,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -1082,6 +918,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -1108,6 +945,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "custom_2",
         "status_message": "At a customer in Potsdam"
        },
@@ -1134,6 +972,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -1170,6 +1009,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -1196,6 +1036,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -1222,6 +1063,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        }
@@ -1288,58 +1130,7 @@
       "queues": [
        {
         "abandoned": 0,
-        "agents": [
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "{board}",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Lea Brandt",
-          "number": "202",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "{ext203}",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Lukas Meyer",
-          "number": "203",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "{dept}",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Clara Fernhill",
-          "number": "200",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "{ext201}",
-          "logged_in": false,
-          "monitor_call_id": null,
-          "name": "Jonas Weber",
-          "number": "201",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         }
-        ],
         "answered": 0,
-        "callers": [],
         "department_id": "{dept}",
         "free_agents": 0,
         "id": "{dept}",
@@ -1357,46 +1148,7 @@
        },
        {
         "abandoned": 0,
-        "agents": [
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "{ext300}",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Mira Novak",
-          "number": "300",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "<id>",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Ben Schulz",
-          "number": "301",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "<id>",
-          "logged_in": false,
-          "monitor_call_id": null,
-          "name": "Tobias Lang",
-          "number": "400",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         }
-        ],
         "answered": 0,
-        "callers": [],
         "department_id": "{board}",
         "free_agents": 0,
         "id": "{ext201}",
@@ -1414,34 +1166,7 @@
        },
        {
         "abandoned": 0,
-        "agents": [
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "<id>",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Nora Wagner",
-          "number": "500",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "<id>",
-          "logged_in": false,
-          "monitor_call_id": null,
-          "name": "Ben Schulz",
-          "number": "301",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         }
-        ],
         "answered": 0,
-        "callers": [],
         "department_id": "{ext203}",
         "free_agents": 0,
         "id": "{board}",
@@ -1556,6 +1281,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -1582,6 +1308,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -1608,6 +1335,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -1634,6 +1362,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "custom_2",
         "status_message": "At a customer in Potsdam"
        },
@@ -1660,6 +1389,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -1696,6 +1426,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -1722,6 +1453,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        },
@@ -1748,6 +1480,7 @@
           "wrap_up_until": null
          }
         ],
+        "call_id": null,
         "status": "available",
         "status_message": ""
        }
@@ -1814,58 +1547,7 @@
       "queues": [
        {
         "abandoned": 0,
-        "agents": [
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "<id>",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Lea Brandt",
-          "number": "202",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "{board}",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Lukas Meyer",
-          "number": "203",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "{dept}",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Clara Fernhill",
-          "number": "200",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "{ext201}",
-          "logged_in": false,
-          "monitor_call_id": null,
-          "name": "Jonas Weber",
-          "number": "201",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         }
-        ],
         "answered": 0,
-        "callers": [],
         "department_id": "{dept}",
         "free_agents": 0,
         "id": "{dept}",
@@ -1883,46 +1565,7 @@
        },
        {
         "abandoned": 0,
-        "agents": [
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "{ext300}",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Mira Novak",
-          "number": "300",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "<id>",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Ben Schulz",
-          "number": "301",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "<id>",
-          "logged_in": false,
-          "monitor_call_id": null,
-          "name": "Tobias Lang",
-          "number": "400",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         }
-        ],
         "answered": 0,
-        "callers": [],
         "department_id": "<id>",
         "free_agents": 0,
         "id": "{ext201}",
@@ -1940,34 +1583,7 @@
        },
        {
         "abandoned": 0,
-        "agents": [
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "<id>",
-          "logged_in": true,
-          "monitor_call_id": null,
-          "name": "Nora Wagner",
-          "number": "500",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         },
-         {
-          "answered": 0,
-          "call_id": null,
-          "extension_id": "<id>",
-          "logged_in": false,
-          "monitor_call_id": null,
-          "name": "Ben Schulz",
-          "number": "301",
-          "on_break": false,
-          "state": null,
-          "wrap_up_until": null
-         }
-        ],
         "answered": 0,
-        "callers": [],
         "department_id": "{board}",
         "free_agents": 0,
         "id": "<id>",

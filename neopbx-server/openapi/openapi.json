@@ -93450,7 +93450,8 @@
           "calls",
           "may_open_status",
           "free",
-          "queues"
+          "queues",
+          "call_id"
         ],
         "additionalProperties": false,
         "properties": {
@@ -93501,6 +93502,13 @@
             "items": {
               "$ref": "#/components/schemas/SupervisorLiveAgentQueue"
             }
+          },
+          "call_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The queue call the agent talks in now, when the person may see or listen to it."
           }
         },
         "description": "One agent on the supervisor live board: a member of a queue the person may watch."
@@ -93758,9 +93766,7 @@
           "abandoned",
           "service_level_percent",
           "free_agents",
-          "total_agents",
-          "callers",
-          "agents"
+          "total_agents"
         ],
         "additionalProperties": false,
         "properties": {
@@ -93820,21 +93826,9 @@
           },
           "total_agents": {
             "type": "integer"
-          },
-          "callers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MonitorCaller"
-            }
-          },
-          "agents": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MonitorAgent"
-            }
           }
         },
-        "description": "One queue on the supervisor live board."
+        "description": "One queue on the supervisor live board. Its agents are in the board's agents and its callers in waiting."
       },
       "SupervisorLiveCall": {
         "type": "object",
