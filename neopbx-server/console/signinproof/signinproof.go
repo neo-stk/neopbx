@@ -16,8 +16,12 @@
 //     from the list in server.go, each with its reason. A test holds each
 //     kind to the packages listed for it.
 //
-// Code that did not pass the check has no Proof, so it cannot write, through
-// whatever route, command, import, restore, sync or job.
+// Whatever route, command, import, sync or job calls these functions, they
+// do not write without a Proof. A restore does not go through them: it puts
+// a whole backup's database back (kind Restore), and its routes hold it to
+// a signed-in person after the step-up or the server's own command. A
+// person's own proof (AreaOwnAccount) covers their own account's sign-in
+// alone.
 package signinproof
 
 import (

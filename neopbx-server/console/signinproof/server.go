@@ -40,6 +40,12 @@ var (
 	// commands (owner password, accounts), already holds every right
 	// (package main).
 	CommandLine = Kind{"command_line"}
+	// Restore: a restore puts a whole backup's database back, each row
+	// written under the check of its own time, and ends every sign-in
+	// after it. Only a signed-in person with backup.restore after the
+	// step-up, or neopbx-server restore on the server, starts one; a
+	// standby's take-over is one (package main).
+	Restore = Kind{"restore"}
 	// DevSeed: the development seed tool fills a throwaway database
 	// (cmd/devseed).
 	DevSeed = Kind{"dev_seed"}

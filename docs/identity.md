@@ -488,12 +488,26 @@ such an account follows the rules:
   the panel access of a department role that such an account also holds.
 
 A browser session needs a step-up for these; a token needs the setting on, and the owners are told
-before the change. Nobody else's proof stands in for a person's own: a person changes the sign-in of
-their own account (password, address, second factor, passkeys, their own sign-ins) only in a browser
+before the change. A person changes the sign-in of their own account (password, address, second
+factor, passkeys) only in a browser session, and ends their own sign-ins and devices in a browser
 session or the phone app, never with an API token and never while viewing the console as another
-account, after a step-up, or with their current password where the page asks for it. Signing out
-always works. Accounts without a system role, department roles held by none, and creating a role,
-which has no holders yet, are not affected.
+account, after a step-up, or with their current password where the page asks for it. That proof of
+their own covers their own account's sign-in and nothing else: never a role, a membership, panel
+access, the account's state, a new account or a setting (decision P151e). Signing out always works.
+Accounts without a system role, department roles held by none, and creating a role, which has no
+holders yet, are not affected.
+
+When an account without a system role gets one, through the console, a new account made with one,
+or the directory's group mapping, what others set up to sign in as it ends in the same transaction
+(decision P151e): its open password links and app invitations end, and its address counts as
+confirmed only when its holder confirmed it through the mailed link (or set it up as the first
+owner). A password reset of an account with a system role goes only to an address its holder
+confirmed that way; the holder confirms it again from their own signed-in session. Before the role
+is given, the console names the account's address and what others changed about how it signs in
+during the last 30 days (a password link made, the address changed or confirmed, an app invitation
+made, the second factor removed, and by whom), and the other owners' notice names the same. A token
+with user rights may take over an ordinary account by design; giving such an account a system role
+is the owner's decision, and this is what they see before it.
 
 The server's own writes follow fixed rules, each named in one place
 (`console/signinproof/server.go`) and allowed only in the packages listed there: the first setup
@@ -507,12 +521,19 @@ server itself act as root does.
 The stores enforce this, not only the routes. Every function that writes one of these settings, a
 provider, the directory, a standby's backup target, a role's permissions, panel access, or any of
 the above about an account with a system role, takes a proof that only the one check of
-`signinsettings` can make (a value whose zero refuses), or one of the server's own kinds. Code that
-did not pass the check cannot write them, whatever route, command, import or job it is. A test of
-the server's code finds every function whose SQL writes these tables or the accounts' columns of
-signing in, state and role, and fails for one that does not check a proof first; the few that write
-state only (a passkey's use count, an expired session, an invitation used up) are listed with their
-reason.
+`signinsettings` can make (a value whose zero refuses), or one of the server's own kinds. Whatever
+route, command, import or job calls these functions, they do not write without such a proof. A
+restore does not go through them: it puts a whole backup's database back, each row written under
+the check of its own time (kind `restore`), and only a signed-in person with `backup.restore` after
+the step-up, or `neopbx-server restore` on the server, starts one; every sign-in ends after it. A
+standby's take-over is a restore. Whether an account holds a system role is read under a lock on its
+row in the write's own transaction, so a role given meanwhile is the role the write sees. A write
+refused for want of a proof answers as a refusal with its sentence (403 `step_up_required`,
+`token_sign_in_settings_off` or `not_while_impersonating`), never as a server error. A test of the
+server's code finds every function whose SQL writes these tables or the accounts' columns of
+signing in, state and role, and fails for one that calls no check of a proof (it does not follow
+whether the check's answer is used, or for which account); the few that write state only (a
+passkey's use count, an expired session, an invitation used up) are listed with their reason.
 
 The owners are told of a token's change of the mail server or of a system role before it takes
 effect, through the mail server as it is: the first decides where mail goes, the second who the

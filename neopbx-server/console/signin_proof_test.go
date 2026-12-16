@@ -79,7 +79,6 @@ var ownWrites = map[string]bool{
 
 // stateWrites write state only, each with why.
 var stateWrites = map[string]string{
-	modulePath + ".afterRestore":                                         "every sign-in ends after a restore: the restored database may know ones that ended",
 	"(*" + modulePath + "/console/appsession.Store).create":              "a new app sign-in of the account itself replaces its install's earlier one",
 	"(*" + modulePath + "/console/appsession.Store).Refresh":             "a refresh token used twice ends its own app sign-in",
 	modulePath + "/console/access.UpdateCustomRole":                      "a custom role's name and description",
@@ -112,6 +111,7 @@ var kindPackages = map[string][]string{
 	"DirectorySync":     {modulePath + "/console/identity"},
 	"ProviderSignIn":    {modulePath + "/console/identity"},
 	"CommandLine":       {modulePath},
+	"Restore":           {modulePath},
 	"DevSeed":           {modulePath + "/cmd/devseed"},
 	"OtherMailTexts":    {modulePath + "/mailtemplates"},
 	"MailSender":        {modulePath + "/console/mail"},
