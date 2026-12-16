@@ -44,7 +44,7 @@
     "system_admin",
     "owner"
    ],
-   "status": 409,
+   "status": 200,
    "headers": {
     "cache-control": "no-store",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -64,9 +64,13 @@
    "body": {
     "kind": "json",
     "json": {
-     "code": "asterisk_off",
-     "error": "This server runs without Asterisk.",
-     "success": false
+     "data": {
+      "items": [],
+      "limit": 50,
+      "offset": 0,
+      "total": 0
+     },
+     "success": true
     }
    }
   }

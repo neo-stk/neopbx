@@ -64,19 +64,21 @@ func myParked(pc engine.ParkedCall, s engine.ParkSlot) myParkedCall {
 // myParked lists the calls parked now that the signed-in person's
 // extension may take back (parking.Reaches, the rule of the retrieve
 // route and code), oldest first: the web caller's Parked list. Needs no
-// permission beyond an extension (decision of #932).
+// permission beyond an extension (decision of #932). Without Asterisk
+// nothing can be parked, so the list is empty, not a refusal: the caller
+// reads it on every page.
 func (h *handlers) myParked(w http.ResponseWriter, r *http.Request) {
 	limit, offset, ok := kit.PageParams(w, r, 50, 500)
 	if !ok {
 		return
 	}
-	eng := h.engineOf()
-	if eng == nil {
-		off(w, r)
-		return
-	}
 	x, ok := h.actor(w, r, "")
 	if !ok {
+		return
+	}
+	eng := h.engineOf()
+	if eng == nil {
+		kit.OK(w, r, page([]myParkedCall{}, 0, limit, offset))
 		return
 	}
 	multi, err := access.MultiCompany(r.Context(), h.d.Store)
