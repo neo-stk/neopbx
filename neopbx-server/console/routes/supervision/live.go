@@ -58,14 +58,14 @@ type liveBoardQueue struct {
 	DepartmentID string `json:"department_id"`
 	SLASeconds   int    `json:"sla_seconds"`
 	supervisorRights
-	MayEditSupervisors  bool            `json:"may_edit_supervisors"`
-	Waiting             int             `json:"waiting"`
-	LongestWaitingSince *httpx.Time     `json:"longest_waiting_since"`
-	Answered            int             `json:"answered"`
-	Abandoned           int             `json:"abandoned"`
-	ServiceLevelPercent *int            `json:"service_level_percent"`
-	FreeAgents          int             `json:"free_agents"`
-	TotalAgents         int             `json:"total_agents"`
+	MayEditSupervisors  bool        `json:"may_edit_supervisors"`
+	Waiting             int         `json:"waiting"`
+	LongestWaitingSince *httpx.Time `json:"longest_waiting_since"`
+	Answered            int         `json:"answered"`
+	Abandoned           int         `json:"abandoned"`
+	ServiceLevelPercent *int        `json:"service_level_percent"`
+	FreeAgents          int         `json:"free_agents"`
+	TotalAgents         int         `json:"total_agents"`
 }
 
 // liveBoardRingGroup is one ring group shown alongside queues on the board.
