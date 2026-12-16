@@ -223,7 +223,7 @@ func (s *Service) Create(ctx context.Context, tx *store.Tx, g *access.Grants, in
 		return Webhook{}, "", ErrNoSealer
 	}
 	if err := in.check(ctx, tx); err != nil {
-		return Webhook{}, "", err
+		return Webhook{}, "", refusalFirst(g, in, err)
 	}
 	if !mayAll(g, in.Events, in.DepartmentID) {
 		return Webhook{}, "", ErrEventsNotAllowed
@@ -257,7 +257,7 @@ func (s *Service) Update(ctx context.Context, tx *store.Tx, g *access.Grants, id
 		return old, err
 	}
 	if err := in.check(ctx, tx); err != nil {
-		return old, err
+		return old, refusalFirst(g, in, err)
 	}
 	where := in.URL != old.URL || !slices.Equal(in.AllowedNetworks, old.AllowedNetworks) ||
 		in.DepartmentID != old.Department() || (in.Enabled && !old.Enabled)
@@ -792,7 +792,7 @@ var errNothing = errors.New("nothing to do")
 func (s *Service) Redeliver(ctx context.Context, g *access.Grants, webhookID, id int64) (Delivery, error) {
 	d, err := getDelivery(ctx, s.o.DB, webhookID, id)
 	if err != nil {
-		return d, err
+		return Delivery{}, err
 	}
 	if !MayRead(g, d.EventType, d.eventDepartment) {
 		return forReader(g, d), ErrEventsNotAllowed
@@ -800,7 +800,7 @@ func (s *Service) Redeliver(ctx context.Context, g *access.Grants, webhookID, id
 	now := store.TimeValue(s.o.Now())
 	if _, err := s.o.DB.Exec(ctx, `UPDATE webhook_deliveries SET status = 'pending', attempts = 0, next_attempt_at = ?,
 		locked_until = NULL, updated_at = ? WHERE id = ?`, now, now, id); err != nil {
-		return d, err
+		return Delivery{}, err
 	}
 	s.poke()
 	return GetDelivery(ctx, s.o.DB, g, webhookID, id)
@@ -867,4 +867,14 @@ func boolInt(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// refusalFirst answers a department that does not exist as a refusal to
+// whoever may not read the events in it: only who may read them learns
+// whether the department exists (ErrDept).
+func refusalFirst(g *access.Grants, in Input, err error) error {
+	if errors.Is(err, ErrDept) && !mayAll(g, in.Events, in.DepartmentID) {
+		return ErrEventsNotAllowed
+	}
+	return err
 }
