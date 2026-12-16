@@ -295,6 +295,9 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	if running, ok := faxSessions.(fax.SessionChecker); ok {
 		faxes.SetSessions(running)
 	}
+	if control != nil {
+		faxes.SetResults(astdbFaxResults{c: control})
+	}
 	faxes.OnChange(calls.Changed)
 	// Voicemail reads its recordings over ARI and lights the lamps
 	// through presence. The simulated Asterisk keeps no recordings, so

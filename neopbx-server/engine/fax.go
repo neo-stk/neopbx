@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -133,7 +134,7 @@ func faxVars(file string, s FaxSettings, send bool) (map[string]string, error) {
 	if station == "" {
 		station = "0"
 	}
-	return map[string]string{
+	vars := map[string]string{
 		astconf.FaxVarFile:      file,
 		astconf.FaxVarOptions:   options,
 		astconf.FaxVarECM:       ecm,
@@ -141,7 +142,24 @@ func faxVars(file string, s FaxSettings, send bool) (map[string]string, error) {
 		astconf.FaxVarMaxRate:   strconv.Itoa(maxRate),
 		astconf.FaxVarStationID: station,
 		astconf.FaxVarHeader:    strings.TrimSpace(header),
-	}, nil
+	}
+	// A sent fax's result also goes into AstDB under the fax's folder, so
+	// the server reads it after its own restart (#1554)
+	if key := FaxDBKey(file); send && key != "" {
+		vars[astconf.FaxVarDBKey] = key
+	}
+	return vars, nil
+}
+
+var reFaxDBKey = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+
+// FaxDBKey is a sent fax's key in astconf.FaxDBFamily: the name of the
+// folder its file lies in, "" when that is no plain name.
+func FaxDBKey(file string) string {
+	if key := filepath.Base(filepath.Dir(file)); reFaxDBKey.MatchString(key) {
+		return key
+	}
+	return ""
 }
 
 // handOff sends a leg into a helper context. The leg stays in the call:

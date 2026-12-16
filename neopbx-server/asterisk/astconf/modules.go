@@ -53,6 +53,8 @@ func requiredModules(cfg Config) []string {
 	if cfg.Fax.Enabled {
 		// ReceiveFAX and SendFAX, the result's Gosub and hangup handler.
 		add("res_fax", "res_fax_spandsp", "app_stack", "func_channel")
+		// A sent fax's result in AstDB, for after a restart of the server
+		add("func_db")
 	}
 	for _, d := range cfg.Devices {
 		if d.SRTP || d.WebRTC {
