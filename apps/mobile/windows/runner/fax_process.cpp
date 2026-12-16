@@ -26,7 +26,9 @@ constexpr UINT kFaxEnded = WM_APP + 0x52;
 constexpr char kChannel[] = "org.neopbx.app/fax_process";
 
 // One end of the pipe: writes from the window's thread, a reader thread that
-// posts each line to the window and says when the other end went away.
+// posts each line to the window and says when the other end went away. The
+// handle is overlapped: a read waiting on a synchronous handle holds every
+// write to it until something arrives, which would hold the window's thread.
 class PipeEnd {
  public:
   ~PipeEnd() { Close(); }
@@ -41,8 +43,19 @@ class PipeEnd {
     std::lock_guard<std::mutex> lock(write_);
     if (pipe_ == INVALID_HANDLE_VALUE) return false;
     std::string out = line + "\n";
+    OVERLAPPED overlapped{};
+    overlapped.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     DWORD written = 0;
-    return WriteFile(pipe_, out.data(), static_cast<DWORD>(out.size()), &written, nullptr) && written == out.size();
+    BOOL ok = WriteFile(pipe_, out.data(), static_cast<DWORD>(out.size()), nullptr, &overlapped);
+    if (!ok && GetLastError() == ERROR_IO_PENDING) {
+      // The other end reads all the time; one that does not is given up after a while
+      if (WaitForSingleObject(overlapped.hEvent, 5000) != WAIT_OBJECT_0) CancelIoEx(pipe_, &overlapped);
+      ok = GetOverlappedResult(pipe_, &overlapped, &written, TRUE);
+    } else if (ok) {
+      ok = GetOverlappedResult(pipe_, &overlapped, &written, TRUE);
+    }
+    CloseHandle(overlapped.hEvent);
+    return ok && written == out.size();
   }
 
   void Close() {
@@ -62,9 +75,14 @@ class PipeEnd {
   void Read() {
     std::string pending;
     std::vector<char> buffer(64 * 1024);
+    OVERLAPPED overlapped{};
+    overlapped.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     for (;;) {
       DWORD read = 0;
-      if (!ReadFile(pipe_, buffer.data(), static_cast<DWORD>(buffer.size()), &read, nullptr) || read == 0) break;
+      ResetEvent(overlapped.hEvent);
+      BOOL ok = ReadFile(pipe_, buffer.data(), static_cast<DWORD>(buffer.size()), nullptr, &overlapped);
+      if (!ok && GetLastError() != ERROR_IO_PENDING) break;
+      if (!GetOverlappedResult(pipe_, &overlapped, &read, TRUE) || read == 0) break;
       pending.append(buffer.data(), read);
       for (size_t end; (end = pending.find('\n')) != std::string::npos;) {
         auto* line = new std::string(pending.substr(0, end));
@@ -72,6 +90,7 @@ class PipeEnd {
         if (!PostMessage(window_, kFaxLine, 0, reinterpret_cast<LPARAM>(line))) delete line;
       }
     }
+    CloseHandle(overlapped.hEvent);
     PostMessage(window_, kFaxEnded, 0, 0);
   }
 
@@ -132,7 +151,7 @@ bool StartChild() {
     return false;
   }
   SECURITY_ATTRIBUTES attributes{sizeof(attributes), descriptor, FALSE};
-  HANDLE pipe = CreateNamedPipeW(name, PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
+  HANDLE pipe = CreateNamedPipeW(name, PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE | FILE_FLAG_OVERLAPPED,
                                  PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 1,
                                  1 << 20, 1 << 20, 0, &attributes);
   LocalFree(descriptor);
@@ -155,7 +174,19 @@ bool StartChild() {
   // Only the process just started may be at the other end
   const DWORD child = process.dwProcessId;
   std::thread([pipe, child]() {
-    BOOL connected = ConnectNamedPipe(pipe, nullptr) || GetLastError() == ERROR_PIPE_CONNECTED;
+    OVERLAPPED overlapped{};
+    overlapped.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    BOOL connected = ConnectNamedPipe(pipe, &overlapped);
+    if (!connected) {
+      const DWORD error = GetLastError();
+      DWORD unused = 0;
+      // The child connects within moments of its start, or not at all
+      connected = error == ERROR_PIPE_CONNECTED ||
+                  (error == ERROR_IO_PENDING && WaitForSingleObject(overlapped.hEvent, 20000) == WAIT_OBJECT_0 &&
+                   GetOverlappedResult(pipe, &overlapped, &unused, FALSE));
+      if (!connected) CancelIoEx(pipe, &overlapped);
+    }
+    CloseHandle(overlapped.hEvent);
     ULONG client = 0;
     if (!connected || !GetNamedPipeClientProcessId(pipe, &client) || client != child) {
       CloseHandle(pipe);
@@ -277,7 +308,8 @@ std::optional<LRESULT> HandleFaxProcessMessage(HWND window, UINT message, WPARAM
 void StopFaxProcess() { StopChild(); }
 
 int RunFaxWindowProcess(const flutter::DartProject& project, const std::wstring& pipe_name) {
-  HANDLE pipe = CreateFileW(pipe_name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+  HANDLE pipe = CreateFileW(pipe_name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+                            FILE_FLAG_OVERLAPPED, nullptr);
   if (pipe == INVALID_HANDLE_VALUE) return EXIT_FAILURE;
   FaxProcessWindow window(project);
   if (!window.Create(L"NeoPBX Fax", Win32Window::Point(0, 0), Win32Window::Size(392, 720))) {
