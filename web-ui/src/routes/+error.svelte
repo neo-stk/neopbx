@@ -8,7 +8,11 @@
 	import ErrorPage from '#lib/public/ErrorPage.svelte';
 </script>
 
-<ErrorPage
-	status={page.status === 403 || page.status === 404 ? page.status : 500}
-	details={import.meta.env.DEV ? (page.error?.message ?? '') : ''}
-/>
+<!-- A page loading once more by itself shows nothing meanwhile -->
+{#if page.error?.connection !== 'retrying'}
+	<ErrorPage
+		status={page.status === 403 || page.status === 404 ? page.status : 500}
+		connection={page.error?.connection === 'dropped'}
+		details={import.meta.env.DEV ? (page.error?.message ?? '') : ''}
+	/>
+{/if}

@@ -67,7 +67,10 @@ $s->send($msg);
 		return lines
 	}
 	before := len(problems())
-	for i, pai := range []string{"+493023125150", "+493023125150%E2%80", "+493023125150%FF", "+493023125150x5", "+49302312%095150"} {
+	// The last one has its digits past byte 64, then a byte that is not
+	// ASCII: the trunk entry cuts at that byte, which it finds up to byte 79
+	long := "+49" + strings.Repeat("-", 60) + "3023125150%E2%80"
+	for i, pai := range []string{"+493023125150", "+493023125150%E2%80", "+493023125150%FF", "+493023125150x5", "+49302312%095150", long} {
 		send(pai, fmt.Sprintf("blk%d", i))
 		if rings() {
 			t.Errorf("%s rang bob past its block", pai)

@@ -78,6 +78,7 @@ type partModel struct {
 	hints      []astconf.Hint
 	emergency  astconf.Emergency
 	fallback   astconf.InboundFallback
+	blocks     astconf.CallerBlocks
 	extensions []engine.Extension
 	engDevs    []engine.Device
 }
@@ -510,6 +511,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		r.DIDs[d.Number] = ed
 	}
 	formats := map[string]numbering.Format{}
+	carries := map[string]bool{}
 	for _, t := range trunks {
 		password, err := s.TrunkPassword(t)
 		if err != nil {
@@ -550,8 +552,12 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		}
 		r.Trunks[et.ID] = et
 		formats[et.ID] = profile.CallerIDFormat
+		carries[et.ID] = at.CarriesCallerID()
 		if t.Enabled {
 			snap.model.trunks = append(snap.model.trunks, at)
+			if profile.InboundFormat == numbering.FormatE164NoPlus {
+				snap.model.blocks.TrunksWithoutPlus = append(snap.model.blocks.TrunksWithoutPlus, at.ID)
+			}
 		}
 	}
 	// The failsafe's emergency routes are the engine's own order
@@ -561,6 +567,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	// with the caller ID in that trunk's format. The trunks an admin chose
 	// are marked; Part leaves out the trunks the server does not offer
 	// (offeredHops).
+	stale := map[string]bool{}
 	route := func(department, callerID string) []astconf.EmergencyHop {
 		var out []astconf.EmergencyHop
 		chosen := r.EmergencyChosen(department)
@@ -570,7 +577,16 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			if cid == "" {
 				cid = t.MainNumber
 			}
-			hop := astconf.EmergencyHop{TrunkID: id, Chosen: chosen[id]}
+			// A chosen line that cannot carry the caller ID (chosen before
+			// the check of the API, or changed by a template or a restore,
+			// #921) stays first: where the call lands comes before the
+			// caller ID (P42a). It is not marked chosen, so the rest of
+			// the configuration still applies; its calls show the line's
+			// own number, and the server says so once per line and read.
+			hop := astconf.EmergencyHop{TrunkID: id, Chosen: chosen[id] && carries[id]}
+			if chosen[id] && !carries[id] {
+				stale[id] = true
+			}
 			if cid != "" {
 				hop.CallerID = plan.Format(cid, formats[id])
 			}
@@ -673,6 +689,9 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			snap.model.hints = append(snap.model.hints, *h)
 		}
 	}
+	for _, id := range sortedIDs(stale) {
+		logging.Logf("calling", "WARN: the emergency line %q (%s) cannot carry the emergency caller ID: its emergency calls show the line's own number; choose another emergency line", r.Trunks[id].Name, id)
+	}
 	snap.model.emergency = astconf.Emergency{Countries: countries, Route: serverRoute}
 	if fb, err := config(ctx, q, KeyFallbackExtension); err != nil {
 		return nil, err
@@ -721,6 +740,24 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			eb.DepartmentID = idText(*b.DepartmentID)
 		}
 		r.Blocked = append(r.Blocked, eb)
+		// The inbound failsafe applies the server's blocks: it does not
+		// know the DID's department, and must never refuse a caller for a
+		// department that did not block them
+		if b.DepartmentID == nil && b.Direction != "outbound" && plan != nil {
+			// Only the forms that can match the E.164 number the failsafe
+			// reads: a form longer than E.164 allows would make the whole
+			// configuration invalid, and one in national form never matches
+			for _, p := range plan.E164Patterns(b.Pattern) {
+				if !slices.Contains(snap.model.blocks.Patterns, p) {
+					snap.model.blocks.Patterns = append(snap.model.blocks.Patterns, p)
+				}
+			}
+		}
+	}
+	if plan != nil {
+		snap.model.blocks.CountryCode = plan.CountryCode
+		snap.model.blocks.NationalPrefix = plan.NationalPrefix
+		snap.model.blocks.InternationalPrefix = plan.InternationalPrefix
 	}
 	ranges, _, err := ListRefusedRanges(ctx, q, 100000, 0)
 	if err != nil {

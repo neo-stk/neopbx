@@ -73,10 +73,13 @@ another process (the local command below) reaches a running server within 15 sec
    smallest number of CIDR networks around it. The server works out the networks and ports and
    sends them to the helper at start and whenever the list, one of these addresses or a port
    changes; every 30 seconds it looks again and, when nothing changed, only asks whether the table
-   is still there (a reload of the host's firewall rules removes it). The table stays when the
+   is still there (a reload of the host's firewall rules removes it). While a reload of Asterisk's
+   list waits for the firewall, it asks every 2 seconds, so a removed table puts the held blocks
+   back into Asterisk's list at once (decision P154d). The table stays when the
    helper or the server stops or starts again, as at an update, so what is blocked stays dropped
    meanwhile; it goes when nothing is blocked any more, with `--no-sip-firewall`, with `uninstall`,
-   and when the server starts with `NEOPBX_SIP_FIREWALL=off` (decision P154c). The ACL above
+   and when the server runs with `NEOPBX_SIP_FIREWALL=off` (decision P154c). The helper's check at
+   its start and at each hello leaves a table it cannot list alone. The ACL above
    stays as the second wall.
 
    The server holds a connection to the helper and hears the moment it goes. From then on it
@@ -86,7 +89,10 @@ another process (the local command below) reaches a running server within 15 sec
    for the helper again by itself, at once and then at growing intervals up to 30 seconds, so a
    helper that starts after the server, or again after an update, is taken up without a restart of
    the server. At its own start the server reloads what Asterisk still owes, the address list
-   included.
+   included; when Asterisk itself starts again, it reads the list and nothing waits any more. A
+   server that starts while the helper is down cannot see a table the helper left: the Security
+   page then says that such a table keeps dropping what was blocked until the helper answers, and
+   that an unblock waits for it.
 
    The same addresses are permitted in Asterisk's ACL, after its denies, with or without the
    firewall, the server's own included (its interface addresses and its external address): a
@@ -140,10 +146,12 @@ table, and never loopback or the host's own addresses.
 
 The installers set up one server per host, named `neopbx`. A second server on the same host needs
 `NEOPBX_INSTANCE` set to a name of its own, for the server and its helper, so each keeps its own
-table.
+table. A table outlives its helper, so after renaming an instance, remove the old one by hand:
+`nft delete table inet neopbx_sip_<old name>`.
 
-`NEOPBX_SIP_FIREWALL=off` keeps the server from using the helper; it only asks a helper that still
-runs to remove its table once, at its start, since the table would no longer follow the list.
+`NEOPBX_SIP_FIREWALL=off` keeps the server from using the helper; it only asks a helper to remove
+its table, since the table would no longer follow the list: at its start, and every 30 seconds
+until a helper answers, so a helper that starts later loses its old table too.
 Where no helper answers, `nft` is missing, or the helper may not change the firewall, Asterisk's
 ACL rejects blocked addresses, and the Security page says so, with the reason in one sentence in
 the reader's language; the log has the error once. This holds at every moment: when the helper

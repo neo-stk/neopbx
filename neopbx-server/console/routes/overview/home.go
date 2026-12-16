@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -133,6 +134,13 @@ const (
 	// AttentionDirectoryUnchecked: directory accounts whose entry the
 	// check could not check for longer than the set time.
 	AttentionDirectoryUnchecked = "directory_accounts_unchecked"
+	// AttentionEmergencyCallerID: a chosen emergency line, of the server
+	// or a department, that cannot carry the emergency caller ID (chosen
+	// before the check of #921, or changed by a template or a restore):
+	// its emergency calls show the line's own number (P42a (3)). Details
+	// line and department name the first; it goes once the line carries
+	// the number or another line is chosen.
+	AttentionEmergencyCallerID = "emergency_line_caller_id"
 	// AttentionNumberEmergency: internal numbers that call the emergency
 	// services when dialled (P153), so nobody reaches what they belong to.
 	AttentionNumberEmergency = "number_emergency"
@@ -485,6 +493,12 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		item, ok, err := h.emergencyAttention(ctx, g)
 		if err != nil {
 			routeutil.Internal(w, r, "home emergency", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
+		if item, ok, err := h.emergencyCallerIDAttention(ctx, g); err != nil {
+			routeutil.Internal(w, r, "home emergency caller id", err)
 			return
 		} else if ok {
 			attention = append(attention, item)
@@ -1629,6 +1643,53 @@ func (h *homeHandlers) emergencyAttention(ctx context.Context, g *access.Grants)
 		item.Details["department"] = names[0]
 	}
 	return item, true, nil
+}
+
+// emergencyCallerIDAttention names a chosen emergency line that cannot
+// carry the emergency caller ID: the server's to someone who may change
+// the server's route (trunk.edit everywhere), a department's to someone
+// who may change that department's route (route.edit). Lines that are off
+// take no emergency calls and say nothing here.
+func (h *homeHandlers) emergencyCallerIDAttention(ctx context.Context, g *access.Grants) (AttentionItem, bool, error) {
+	view, err := h.d.Calling.Directory().Fresh(ctx)
+	if err != nil {
+		return AttentionItem{}, false, err
+	}
+	routing, err := view.Routing(ctx)
+	if err != nil || routing == nil {
+		return AttentionItem{}, false, err
+	}
+	hides := func(id string) bool {
+		t, ok := routing.Trunks[id]
+		return ok && t.Enabled && t.HidesCallerID
+	}
+	type stale struct{ line, department string }
+	var found []stale
+	if id := routing.Emergency.TrunkID; id != "" && hides(id) && g.Scope("trunk.edit").All {
+		found = append(found, stale{line: id})
+	}
+	edits := g.Scope("route.edit")
+	for _, dept := range slices.Sorted(maps.Keys(routing.DepartmentEmergency)) {
+		id := routing.DepartmentEmergency[dept].TrunkID
+		n, err := strconv.ParseInt(dept, 10, 64)
+		if id != "" && hides(id) && err == nil && edits.Contains(n) {
+			found = append(found, stale{line: id, department: dept})
+		}
+	}
+	if len(found) == 0 {
+		return AttentionItem{}, false, nil
+	}
+	first := found[0]
+	details := map[string]string{"line": routing.Trunks[first.line].Name, "department": ""}
+	if first.department != "" {
+		names, err := departmentNames(ctx, h.d.Store, []string{first.department})
+		if err != nil {
+			return AttentionItem{}, false, err
+		}
+		details["department"] = names[0]
+	}
+	return AttentionItem{Kind: AttentionEmergencyCallerID, Severity: SeverityWarning, Count: len(found),
+		Href: "/admin/lines/providers/" + first.line, Details: details}, true, nil
 }
 
 // numberAttention names the internal numbers in the scope that call the

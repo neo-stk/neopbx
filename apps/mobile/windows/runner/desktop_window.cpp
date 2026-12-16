@@ -465,6 +465,22 @@ void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND wind
   });
 }
 
+std::optional<LRESULT> HandleDesktopCloseToTray(HWND window, UINT message) {
+  if (message != WM_CLOSE || !g_state.close_to_tray) return std::nullopt;
+  // The app keeps running in the tray or quits as the person's setting
+  // says (lib/features/desktop/tray/tray_providers.dart). Without an
+  // answer the window hides, so a close never ends a call by accident.
+  HWND hwnd = window;
+  auto hide = [hwnd]() { ShowWindow(hwnd, SW_HIDE); };
+  g_channel->InvokeMethod(
+      "onClose", nullptr,
+      std::make_unique<flutter::MethodResultFunctions<EncodableValue>>(
+          nullptr,
+          [hide](const std::string&, const std::string&, const EncodableValue*) { hide(); },
+          [hide]() { hide(); }));
+  return 0;
+}
+
 std::optional<LRESULT> HandleDesktopWindowMessage(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
   if (message == kAppBarMessage && g_state.registered) {
     switch (wparam) {
@@ -479,20 +495,7 @@ std::optional<LRESULT> HandleDesktopWindowMessage(HWND window, UINT message, WPA
     }
     return 0;
   }
-  if (message == WM_CLOSE && g_state.close_to_tray) {
-    // The app keeps running in the tray or quits as the person's setting
-    // says (lib/features/desktop/tray/tray_providers.dart). Without an
-    // answer the window hides, so a close never ends a call by accident.
-    HWND hwnd = window;
-    auto hide = [hwnd]() { ShowWindow(hwnd, SW_HIDE); };
-    g_channel->InvokeMethod(
-        "onClose", nullptr,
-        std::make_unique<flutter::MethodResultFunctions<EncodableValue>>(
-            nullptr,
-            [hide](const std::string&, const std::string&, const EncodableValue*) { hide(); },
-            [hide]() { hide(); }));
-    return 0;
-  }
+  if (auto handled = HandleDesktopCloseToTray(window, message)) return *handled;
   if (message == WM_CLOSE) {
     // Without the tray a close quits: the app first writes what its log
     // still holds (lib/core/platform/desktop_window.dart), at most 1.5 s.

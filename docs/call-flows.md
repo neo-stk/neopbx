@@ -193,7 +193,10 @@ Tables `call_flows`, `call_flow_versions` and `call_flow_secrets` (migration 002
 - A flow, or any other destination, that a published flow points at (a transfer, the fallback, a
   sub-flow, an extension it calls or checks, a queue its `queue_status` step checks) is not deleted: the delete answers
   `destination_in_use` until that flow publishes a version without it or is deleted itself (#592).
-  Drafts do not hold it; their check names the step once it is gone.
+  Drafts do not hold it; their check names the step once it is gone. A publish checks what the
+  flow names in the transaction that saves it, and a delete waits for a publish in progress and the
+  other way round (a transaction lock on PostgreSQL, the one writer on SQLite), so nothing deleted
+  at the same moment slips into a published version (#1763).
 - In multi-company mode a flow moves to another department only when what its published version
   points at (destinations, extensions, queues it checks, office hours) lies there, and a record moves to another
   department only while no published flow of the one it leaves points at it (#585). Both are

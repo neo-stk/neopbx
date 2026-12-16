@@ -1,7 +1,10 @@
 package astconf
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -13,6 +16,41 @@ import (
 // carry a number). It does not match the special extensions (h, i, s, t),
 // which a pattern such as "_." would.
 const anyNumber = "_[0-9*#+(]!"
+
+// deviceNumber matches every string a device dials that starts with a
+// digit, "*", "#", "+" or a separator the engine drops when it reads a
+// number: "(", ")", and the range from "." to "9", which holds "." and
+// the digits and covers "/" without writing it (in an extension name it
+// starts the caller ID part). A "-" needs no place in it: Asterisk skips
+// a dash in the dialled string while it matches. A "," is left out (it
+// lies between "+" and "-"): a string that starts with one is no number
+// to the engine, and it gets 404 at the entry, as before. The failsafe's
+// reading runs under the same pattern, so a string with a separator in
+// front is read there without a jump (#1972).
+const deviceNumber = "_[()*+#.-9]!"
+
+// separatorFirst are the patterns of a dialled string that starts with a
+// separator deviceNumber does not take: a space, and the no-break space
+// and the dashes and spaces text carries (numbering.TypographicSeparators).
+// What either would read as an emergency number reaches them, also pasted
+// as " 112" (P158a (1), #1957). The last set holds every byte of those
+// characters, so a string that starts with one of their bytes alone (0x80,
+// 0x90 or 0xA0) enters too; the engine and the failsafe read it as they
+// read any byte. None matches a letter, so none matches a special
+// extension (h, i, s, t). Tabs, line breaks and the other control
+// characters cannot be written into the dialplan (confWriter refuses
+// them), so a string that starts with one still matches nothing.
+func separatorFirst() []string {
+	set := "\u00a0"
+	seen := map[byte]bool{set[0]: true}
+	for _, t := range numbering.TypographicSeparators {
+		if !seen[t[0]] {
+			seen[t[0]] = true
+			set += t
+		}
+	}
+	return []string{"_[ ]!", "_[" + set + "]!"}
+}
 
 // dialledVar holds a dialled string without the characters people write
 // numbers with, in the failsafe.
@@ -128,7 +166,7 @@ const callerAtVar = "NPBX_CALLER_AT"
 
 // callerMax is the longest caller number the cut reads; a longer one is
 // cut there.
-const callerMax = 64
+const callerMax = 79
 
 // callerEntry writes the trunk entry's step for the caller number: an
 // ASCII number goes on to Stasis at once, any other is cut first. Neither
@@ -270,7 +308,7 @@ func renderExtensions(cfg Config) *confWriter {
 	// refused); the trunk hangs up at once (an inbound call needs no
 	// emergency reading, and the inbound failsafe would ring the fallback).
 	entry(DeviceContext, "device", FailsafeDeviceContext, safeExten,
-		fmt.Sprintf("Goto(%s,%s,1)", FailsafeDeviceContext, safeExten), anyNumber)
+		fmt.Sprintf("Goto(%s,%s,1)", FailsafeDeviceContext, safeExten), append([]string{deviceNumber}, separatorFirst()...)...)
 	entry(TrunkContext, "trunk", FailsafeInboundContext, "s", "Hangup(1)",
 		append([]string{anyNumber, "s"}, contactExtensions(cfg)...)...)
 	faxDetectEntry(w, cfg)
@@ -436,8 +474,19 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 	// lengths are compared, so the dialled string never goes into an
 	// expression; the REGEX only reads digits, *, # and +.
 	digits := filterChars(numbering.EmergencyDigits)
-	w.dialplan(fmt.Sprintf("exten => %s,1,Set(%s=%s)", anyNumber, failsafeVar, safeExten))
-	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${%s})", dialledVar, failsafeVar))
+	// A string that starts with a separator (separatorFirst) is read the
+	// same way: it sets the variable the reading reads and goes on at the
+	// reading's next step, under "(", which deviceNumber takes. The string
+	// itself never goes into a Goto, which would cut it at 79 bytes, so
+	// the failsafe reads every byte the engine reads. The reading drops
+	// the separator, so the clean string is always shorter and goes on as
+	// that.
+	for _, p := range separatorFirst() {
+		w.dialplan(fmt.Sprintf("exten => %s,1,Set(%s=%s)", p, failsafeVar, safeExten))
+		w.dialplan(fmt.Sprintf(" same => n,Goto(%s,(,read)", FailsafeDeviceContext))
+	}
+	w.dialplan(fmt.Sprintf("exten => %s,1,Set(%s=%s)", deviceNumber, failsafeVar, safeExten))
+	w.dialplan(fmt.Sprintf(" same => n(read),Set(%s=${%s})", dialledVar, failsafeVar))
 	// A p or w (a phone's pause and wait) and the word "ext" end the
 	// number too (P158): in small letters, "ext" and both become an x.
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${TOLOWER(${%s})})", dialledVar, dialledVar))
@@ -651,6 +700,13 @@ func renderFailsafe(w *confWriter, cfg Config) {
 			"its endpoint) or else of the server's, in turn, the next one after any",
 			"failure. Each trunk carries its own caller ID, and they are never anonymous.",
 		)
+		var ppiTrunks []Trunk
+		for _, t := range cfg.Trunks {
+			if t.SendPPI {
+				ppiTrunks = append(ppiTrunks, t)
+			}
+		}
+		ppi := len(ppiTrunks) > 0
 		trunk := func(i int) string { return fmt.Sprintf("%s%d", EmergencyTrunkVar, i) }
 		cid := func(i int) string { return fmt.Sprintf("%s%d", EmergencyCallerIDVar, i) }
 		for _, n := range numbers {
@@ -667,12 +723,31 @@ func renderFailsafe(w *confWriter, cfg Config) {
 			w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s${NPBX_HOP}}" = ""]?dial)`, EmergencyCallerIDVar))
 			w.dialplan(fmt.Sprintf(" same => n,Set(CALLERID(num)=${%s${NPBX_HOP}})", EmergencyCallerIDVar))
 			w.dialplan(" same => n(dial),Set(CALLERID(num-pres)=allowed)")
-			w.dialplan(" same => n,Dial(PJSIP/${EXTEN}@${NPBX_TRUNK})")
+			if ppi {
+				// The emergency caller ID in P-Preferred-Identity on the
+				// trunks whose provider reads it there, as the engine
+				// sends it (P42a): the trunk's own extension of
+				// FailsafePPIContext adds it to the new channel
+				w.dialplan(fmt.Sprintf(" same => n,Set(_%s=${%s${NPBX_HOP}})", ppiVar, EmergencyCallerIDVar))
+				w.dialplan(fmt.Sprintf(" same => n,Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},,b(%s^${NPBX_TRUNK}^1))", FailsafePPIContext))
+			} else {
+				w.dialplan(" same => n,Dial(PJSIP/${EXTEN}@${NPBX_TRUNK})")
+			}
 			w.dialplan(` same => n,GotoIf($["${DIALSTATUS}" = "ANSWER"]?done)`)
 			w.dialplan(" same => n,Set(NPBX_HOP=$[${NPBX_HOP} + 1])")
 			w.dialplan(" same => n,Goto(next)")
 			w.dialplan(" same => n(none),Hangup(34)")
 			w.dialplan(" same => n(done),Hangup()")
+		}
+		if ppi {
+			w.section(FailsafePPIContext, "Before an emergency call goes out on a trunk whose provider reads the caller ID",
+				"from P-Preferred-Identity, the header with the emergency caller ID.")
+			w.dialplan("exten => _[a-z]!,1,Return()")
+			for _, t := range ppiTrunks {
+				w.dialplan(fmt.Sprintf(`exten => %s,1,GotoIf($["${%s}" = ""]?done)`, TrunkEndpoint(t.ID), ppiVar))
+				w.dialplan(fmt.Sprintf(" same => n,Set(PJSIP_HEADER(add,P-Preferred-Identity)=<sip:${%s}@%s>)", ppiVar, t.ppiDomain()))
+				w.dialplan(" same => n(done),Return()")
+			}
 		}
 	}
 
@@ -690,8 +765,180 @@ func renderFailsafe(w *confWriter, cfg Config) {
 	if ring == 0 {
 		ring = 60
 	}
-	w.dialplan(fmt.Sprintf("exten => s,1,Dial(%s,%d)", strings.Join(targets, "&"), ring))
+	steps, version := blockSteps(fb.Blocks.Patterns)
+	renderCallerCheck(w, fb.Blocks, version)
+	w.dialplan(fmt.Sprintf(" same => n(ring),Dial(%s,%d)", strings.Join(targets, "&"), ring))
 	w.dialplan(" same => n,Hangup()")
+	w.dialplan(" same => n(blocked),Log(NOTICE,The failsafe refused a caller the server blocks on ${CHANNEL})")
+	w.dialplan(" same => n,Hangup(21)")
+	w.section(FailsafeBlocksContext, "The steps of the inbound failsafe's block check: each returns 1 when the",
+		"caller's E.164 number matches one of its blocks; a step past the last returns end.")
+	w.dialplan("exten => _X!,1,Return(end)")
+	for i, st := range steps {
+		w.dialplan(fmt.Sprintf(`exten => %d,1,Return(${REGEX("%s" ${%s})})`, i+1, st, blockE164Var))
+	}
+}
+
+// FailsafeBlocksContext holds the steps of the inbound failsafe's block
+// check, one extension each, so their number never moves a priority of
+// FailsafeInboundContext.
+const FailsafeBlocksContext = "neopbx-failsafe-blocks"
+
+// The inbound failsafe's variables: the position its reading has reached,
+// the caller number it read, that number in E.164, the step of the block
+// check and the version of the steps it started with.
+const (
+	blockAtVar      = "NPBX_FS_AT"
+	blockCallerVar  = "NPBX_FS_CALLER"
+	blockE164Var    = "NPBX_FS_E164"
+	blockStepVar    = "NPBX_FS_STEP"
+	blockVersionVar = "NPBX_FS_VERSION"
+)
+
+// funcArgBytes is what Asterisk holds of a dialplan function's arguments
+// once their variables are in: a longer REGEX is cut, and from about 100
+// bytes more it fails and its step never blocks (review of #1976).
+const funcArgBytes = 4095
+
+// blockSubjectBytes is the longest E.164 number the failsafe reads: a
+// plus, a country code of three digits and callerMax digits (a plan
+// without a national prefix reads the whole caller as the national
+// number).
+const blockSubjectBytes = 4 + callerMax
+
+// blockStepBytes bounds the regular expression of one step, so that
+// REGEX("<step>" <number>) always fits in funcArgBytes.
+const blockStepBytes = funcArgBytes - len(`REGEX("`) - len(`" `) - len(`)`) - blockSubjectBytes
+
+// blockSteps puts the block patterns' regular expressions into steps of
+// at most blockStepBytes, and gives their version: a hash of the steps.
+func blockSteps(patterns []string) (steps []string, version string) {
+	var step []string
+	size := 0
+	flush := func() {
+		if len(step) > 0 {
+			steps = append(steps, strings.Join(step, "|"))
+		}
+		step, size = nil, 0
+	}
+	for _, p := range patterns {
+		re := blockRegex(p)
+		if re == "" {
+			continue
+		}
+		if size > 0 && size+1+len(re) > blockStepBytes {
+			flush()
+		}
+		step = append(step, re)
+		size += 1 + len(re)
+	}
+	flush()
+	h := sha256.Sum256([]byte(strings.Join(steps, "\n")))
+	return steps, hex.EncodeToString(h[:6])
+}
+
+// renderCallerCheck writes the inbound failsafe's check of the server's
+// blocks, the steps before its Dial (label ring). The same number of
+// steps runs whatever the blocks are, so a dialplan reload never moves a
+// call's place in this context; the steps of the blocks are extensions of
+// FailsafeBlocksContext, and a reload in the middle of them starts the
+// check again (the version it started with is no longer the one written).
+//
+// It reads the caller as the engine reads the number at the start of what
+// the line sent (numbering.LeadingNumber): up to the first byte that is
+// neither a digit, a separator nor a plus with only separators before it,
+// at most callerMax bytes, without its separators. A caller without a
+// digit is anonymous. One with digits is read into E.164 with the
+// server's plan; one the plan cannot read so rings, as the failsafe
+// cannot tell its blocks. Each block pattern is a regular expression on
+// the E.164 number with numbering.Match's meaning; a match ends the call
+// with cause 21, as the engine refuses a blocked caller. Every value that
+// goes into an expression is digits and a leading plus by then, and the
+// caller's bytes go through FILTER one at a time, as in
+// CallerNumberContext.
+func renderCallerCheck(w *confWriter, bl CallerBlocks, version string) {
+	num := "CALLERID(num)"
+	digitsSeps := filterChars("0123456789" + numbering.EmergencySeparators)
+	// What may not come before the plus: a digit or another plus
+	w.dialplan(fmt.Sprintf("exten => s,1,Set(%s=0)", blockAtVar))
+	w.dialplan(fmt.Sprintf(" same => n(lead),GotoIf($[${%s} >= ${LEN(${%s})} | ${%s} >= %d]?cut)", blockAtVar, num, blockAtVar, callerMax))
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${FILTER(%s,${%s:${%s}:1})})} = 0]?plus)", digitsSeps, num, blockAtVar))
+	w.dialplan(fmt.Sprintf(" same => n(on),Set(%s=$[${%s} + 1])", blockAtVar, blockAtVar))
+	w.dialplan(" same => n,Goto(lead)")
+	w.dialplan(fmt.Sprintf(" same => n(plus),GotoIf($[${LEN(${FILTER(+,${%s:${%s}:1})})} = 0]?cut)", num, blockAtVar))
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${FILTER(0-9+,${%s:0:${%s}})})} = 0]?on)", num, blockAtVar))
+	w.dialplan(fmt.Sprintf(" same => n(cut),Set(%s=${FILTER(0-9+,${%s:0:${%s}})})", blockCallerVar, num, blockAtVar))
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[${LEN(${FILTER(0-9,${%s})})} = 0]?anonymous)", blockCallerVar))
+	// Into E.164, in numbering.Plan.Received's order. Each branch has its
+	// step whatever the plan and the trunks are, with a condition that
+	// does not hold when it does not apply.
+	caller := "${" + blockCallerVar + "}"
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=)", blockE164Var))
+	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s:0:1}" = "+"]?e164)`, blockCallerVar))
+	noPlus := "0"
+	if len(bl.TrunksWithoutPlus) > 0 {
+		var is []string
+		for _, id := range bl.TrunksWithoutPlus {
+			is = append(is, fmt.Sprintf(`"${CHANNEL(endpoint)}" = "%s"`, TrunkEndpoint(id)))
+		}
+		noPlus = fmt.Sprintf(`("${%s:0:1}" != "0") & (%s)`, blockCallerVar, strings.Join(is, " | "))
+	}
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[%s]?noplus)", noPlus))
+	ip, np := bl.InternationalPrefix, bl.NationalPrefix
+	international := "0"
+	if ip != "" {
+		international = fmt.Sprintf(`"${%s:0:%d}" = "%s"`, blockCallerVar, len(ip), ip)
+	}
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[%s]?international)", international))
+	// Without a national prefix the number is national as dialled
+	national := "1"
+	if np != "" {
+		national = fmt.Sprintf(`"${%s:0:%d}" = "%s"`, blockCallerVar, len(np), np)
+	}
+	w.dialplan(fmt.Sprintf(" same => n,GotoIf($[%s]?national)", national))
+	w.dialplan(" same => n,Goto(ring)")
+	w.dialplan(fmt.Sprintf(" same => n(e164),Set(%s=%s)", blockE164Var, caller))
+	w.dialplan(" same => n,Goto(check)")
+	w.dialplan(fmt.Sprintf(" same => n(noplus),Set(%s=+%s)", blockE164Var, caller))
+	w.dialplan(" same => n,Goto(check)")
+	w.dialplan(fmt.Sprintf(" same => n(international),Set(%s=+${%s:%d})", blockE164Var, blockCallerVar, len(ip)))
+	w.dialplan(" same => n,Goto(check)")
+	w.dialplan(fmt.Sprintf(" same => n(national),Set(%s=+%s${%s:%d})", blockE164Var, bl.CountryCode, blockCallerVar, len(np)))
+	// The steps, until one returns 1 or the steps end
+	w.dialplan(fmt.Sprintf(" same => n(check),Set(%s=1)", blockStepVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=%s)", blockVersionVar, version))
+	w.dialplan(fmt.Sprintf(` same => n(step),GotoIf($["${%s}" != "%s"]?check)`, blockVersionVar, version))
+	w.dialplan(fmt.Sprintf(" same => n,Gosub(%s,${%s},1)", FailsafeBlocksContext, blockStepVar))
+	w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${%s}" != "%s"]?check)`, blockVersionVar, version))
+	w.dialplan(` same => n,GotoIf($["${GOSUB_RETVAL}" = "end"]?ring)`)
+	w.dialplan(` same => n,GotoIf($["${GOSUB_RETVAL}" = "1"]?blocked)`)
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=$[${%s} + 1])", blockStepVar, blockStepVar))
+	w.dialplan(" same => n,Goto(step)")
+	anonymous := "ring"
+	if slices.Contains(bl.Patterns, numbering.Anonymous) {
+		anonymous = "blocked"
+	}
+	w.dialplan(fmt.Sprintf(" same => n(anonymous),Goto(%s)", anonymous))
+}
+
+// blockRegex is a block pattern as a regular expression on an E.164
+// number, with numbering.Match's meaning; "" for "anonymous", which is no
+// number. The plus is written as a set: a backslash means something to
+// the dialplan's reader.
+func blockRegex(pattern string) string {
+	if pattern == numbering.Anonymous {
+		return ""
+	}
+	body := strings.Trim(pattern, "*")
+	body = strings.ReplaceAll(body, "+", "[+]")
+	first, last := strings.HasPrefix(pattern, "*"), strings.HasSuffix(pattern, "*")
+	if !first {
+		body = "^" + body
+	}
+	if !last {
+		body += "$"
+	}
+	return body
 }
 
 // sortedEndpoints returns "PJSIP/dev-<id>" for each device, sorted.
@@ -720,3 +967,11 @@ func sortedAliases(aliases map[string]string, numbers []string) []string {
 	sort.Strings(out)
 	return out
 }
+
+// FailsafePPIContext is the pre-dial handler of the failsafe's emergency
+// calls: an extension per trunk that sends P-Preferred-Identity (P42a).
+const FailsafePPIContext = "neopbx-failsafe-ppi"
+
+// ppiVar carries the emergency caller ID to the new channel of an
+// emergency call, for its P-Preferred-Identity header.
+const ppiVar = "NPBX_PPI"

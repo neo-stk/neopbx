@@ -56,10 +56,7 @@ type discordWorld struct {
 func newDiscordWorld(t *testing.T) *discordWorld {
 	t.Helper()
 	ctx := context.Background()
-	db := storetest.SQLite(t)
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t)
 	const secret = "test-only-server-secret-of-some-length"
 	cs, err := calling.New(db, secret)
 	must(t, err)

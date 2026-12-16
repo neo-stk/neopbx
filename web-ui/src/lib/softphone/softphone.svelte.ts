@@ -8,6 +8,7 @@
  *   {phone.snapshot.registration}
  */
 
+import { keepPage } from '#lib/state/keep-page.ts';
 import { Softphone, type SoftphoneDeps } from './softphone.ts';
 import type { Snapshot } from './types.ts';
 
@@ -35,10 +36,21 @@ export class SoftphoneState {
 	snapshot = $state.raw<Snapshot>(EMPTY_SNAPSHOT);
 	readonly phone: Softphone;
 	private unsubscribe: (() => void) | null = null;
+	/** Keeps the page from loading again by itself while a call is here */
+	private release: (() => void) | null = null;
 
 	constructor(deps: SoftphoneDeps) {
 		this.phone = new Softphone(deps);
-		this.unsubscribe = this.phone.subscribe((s) => (this.snapshot = s));
+		this.unsubscribe = this.phone.subscribe((s) => {
+			this.snapshot = s;
+			if (s.calls.some((c) => c.state !== 'ended')) this.release ??= keepPage();
+			else this.letGo();
+		});
+	}
+
+	private letGo() {
+		this.release?.();
+		this.release = null;
 	}
 
 	/** The call the microphone and speaker belong to. */
@@ -61,5 +73,6 @@ export class SoftphoneState {
 		this.phone.stop();
 		this.unsubscribe?.();
 		this.unsubscribe = null;
+		this.letGo();
 	}
 }

@@ -222,7 +222,7 @@ func startedBy() asker {
 	}
 	defer windows.CloseHandle(h)
 	// The process now under that number, compared by its start with this one's: what opened is what is read
-	parentStart, selfStart := processStart(h), processStart(windows.CurrentProcess())
+	parentStart, selfStart := startOf(h), startOf(windows.CurrentProcess())
 	var token windows.Token
 	if windows.OpenProcessToken(h, windows.TOKEN_QUERY, &token) != nil {
 		return asker{}
@@ -242,6 +242,9 @@ func startedBy() asker {
 	}
 	return parentAsker(parentStart, selfStart, user.User.Sid.String(), admin)
 }
+
+// startOf reads a process's start: processStart, or a test's own.
+var startOf = processStart
 
 // processStart is when a process started; zero when it cannot be read.
 func processStart(h windows.Handle) time.Time {

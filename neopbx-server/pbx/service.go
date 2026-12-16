@@ -1070,14 +1070,22 @@ func (s *Service) onConnect(ctx context.Context) {
 		s.mu.Lock()
 		s.st.info = &info
 		var pending []string
-		if info.StartedAt.After(s.st.pendingAt) {
+		read := info.StartedAt.After(s.st.pendingAt)
+		if read {
 			// Asterisk started after the files were written and read
-			// them then.
+			// them then, the address list too: nothing is held any more
 			s.st.pending = map[string]bool{}
+			s.st.aclHeld = false
+			s.st.aclLoaded = s.st.applied[astconf.FilePJSIPACL]
 		} else {
 			pending = sortedKeys(s.st.pending)
 		}
 		s.mu.Unlock()
+		if read {
+			s.cmu.Lock()
+			s.aclRetry = time.Time{}
+			s.cmu.Unlock()
+		}
 		if len(pending) > 0 {
 			for _, m := range astconf.ReloadOrder(pending) {
 				if m == "res_pjsip.so" {
@@ -1323,6 +1331,16 @@ func (s *Service) observe(ev asterisk.Event) {
 // aclRecheck is how often a held ACL reload looks whether the calls have
 // ended.
 const aclRecheck = 30 * time.Second
+
+// ACLHeld reports whether a reload of Asterisk's address list waits for a
+// moment without calls (holdACL): the firewall's table is then the only
+// wall for the new blocks, so the security service looks for it more often
+// (decision P154d).
+func (s *Service) ACLHeld() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.st.aclHeld
+}
 
 // SetFirewallCovers tells the service whether the firewall drops every
 // SIP packet from a network now (security.SIPBlocker.Covers).

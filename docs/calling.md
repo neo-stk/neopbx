@@ -413,7 +413,10 @@ in once, at the first start.
 ## How a call is routed
 
 `engine.Decide` decides what a number dialled by an extension does. The engine routes every call
-from a device with it, and the dry runs of the API answer with it, so both always agree.
+from a device with it, and the dry runs of the API answer with it, so both always agree. It reads
+the number without its separators (spaces, hyphens, dots, slashes, brackets and the dashes and
+spaces text carries), as the apps send it: ` 202` and `(202` are extension 202, and an outbound
+rule for `0` takes ` 030 23125100`.
 
 1. An anonymous prefix is taken off and the call is marked anonymous, unless the whole number is
    an internal one (France's 3651 is digits).
@@ -427,7 +430,8 @@ from a device with it, and the dry runs of the API answer with it, so both alway
 5. The first outbound rule that matches and names a trunk the caller may use wins. A rule matches
    on the number as dialled (prefix, length), the calling extension (`200-299,301`) and its
    department (a rule of a department applies only to its calls; a rule without one to all). It
-   strips digits and prepends some, and names up to five trunks in order. Trunks the caller's
+   strips digits and prepends some, and names up to five trunks in order; a trunk that owns the
+   extension's own caller ID goes first, so the call shows that number (#1076). Trunks the caller's
    department may not use, that are off or do not carry outbound calls are listed with the reason
    and not tried. A matching rule whose trunks are all skipped does not end the search: the next
    matching rule is tried, and when none has a usable trunk the answer is `no_route` with the
@@ -642,7 +646,9 @@ A call from a trunk:
    account's name). The caller's number is read in the trunk's format and kept in E.164; the
    devices show it in the national form, which they can dial back. A caller number with a byte
    that is not ASCII arrives cut at that byte (asterisk-config.md), so it shows as the number in
-   front of it.
+   front of it. A caller number the engine cannot read at all (`x+49...`, `+49302312_5150`) shows as
+   anonymous on the phones, in the call log (`caller_id_received` too) and in webhooks, the same
+   over a bridge: a block cannot see such a number, so nobody is shown it.
 3. A trunk at its call limit refuses the call as busy.
 4. A blocked caller (inbound or both, of the server or the DID's department) is refused. The
    caller's number is checked as read and as the number at the start of what the trunk sent, so a
@@ -650,10 +656,13 @@ A call from a trunk:
    A block pattern written in national or international form (`03023125100`, `00493023125100`,
    `030231*`) matches the same numbers as its E.164 form, here, for outside calls and for texts.
    Over a bridge only a caller that starts with `+` is read this way; an internal number of the
-   other server is matched as it came.
+   other server is matched as it came. While the engine is down, the inbound failsafe refuses the
+   callers the server's blocks (inbound or both) name before it rings the fallback; how it reads
+   them and where it differs from the engine is in [asterisk-config.md](asterisk-config.md). A
+   department's blocks are not applied then: the failsafe does not know the DID's department.
 5. The DID's inbound rules are tried in order: the first whose caller pattern matches sends the
    call to its destination. Patterns are `anonymous`, `*`, or digits with a `*` at the start or the
-   end. A rule may follow office hours (`schedule_id`): while they are not open it sends the call
+   end, read in any form as a block's are (`040*` and `+4940*` are the same pattern). A rule may follow office hours (`schedule_id`): while they are not open it sends the call
    to the destination of the state, or does not apply when that state has none
    ([office-hours.md](office-hours.md)).
 6. Otherwise the DID's destination, or the destination of the state of the DID's office hours

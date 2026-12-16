@@ -150,9 +150,11 @@
 							{:else if tr.trunk_id}
 								<span>{t('callrules.try_dials', { number: tr.number })}</span>
 								<span
-									>{t('callrules.try_caller_id', {
-										number: tr.caller_id || t('callrules.try_no_caller_id')
-									})}</span
+									>{tr.carries_caller_id
+										? t('callrules.try_caller_id', {
+												number: tr.caller_id || t('callrules.try_no_caller_id')
+											})
+										: t('callrules.try_caller_id_own_line')}</span
 								>
 							{/if}
 							{#if tr.last_resort}<span class="muted">{t('callrules.try_last_resort')}</span>{/if}

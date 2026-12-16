@@ -76,7 +76,7 @@ func (f fakeScanner) Scan(context.Context, []byte) (bool, string, error) {
 }
 
 func TestUploadsAreCheckedKeptAndOnlyTheirReadersOpenThem(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		w := newWorld(t, db)
 		ada, ben, carl := w.account("ada", w.main, "user"), w.account("ben", w.main, "user"), w.account("carl", w.main, "user")
 		av, bv, cv := w.viewer(ada), w.viewer(ben), w.viewer(carl)

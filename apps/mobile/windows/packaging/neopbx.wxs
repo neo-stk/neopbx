@@ -30,6 +30,14 @@
     </Property>
     <SetProperty Id="SERVER" Value="[SERVER_KEPT]" After="AppSearch" Sequence="both" Condition="NOT SERVER AND SERVER_KEPT" />
 
+    <!-- One kind of install a computer: with this account's installer for one person there, the MSI
+         stops and says what to remove. -->
+    <Property Id="PERSONAL_INSTALL">
+      <RegistrySearch Id="PersonalInstall" Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\org.neopbx.app" Name="InstallLocation" Type="raw" />
+    </Property>
+    <Launch Condition="Installed OR NOT PERSONAL_INSTALL"
+            Message="NeoPBX is already installed for this account alone. Remove it in Settings &gt; Apps &gt; Installed apps first, then run this package again." />
+
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="NeoPBX">
         <Files Include="$(var.Build)\**" />

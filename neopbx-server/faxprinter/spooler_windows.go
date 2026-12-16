@@ -112,7 +112,7 @@ func (winSpooler) SetDescriptor(name, sddl string) error {
 		return err
 	}
 	info := windows.SECURITY_INFORMATION(windows.DACL_SECURITY_INFORMATION)
-	if owner != nil {
+	if setsOwner(owner != nil, runsElevated()) {
 		info |= windows.OWNER_SECURITY_INFORMATION
 	}
 	if err := windows.SetNamedSecurityInfo(name, windows.SE_PRINTER, info, owner, nil, dacl, nil); err != nil {

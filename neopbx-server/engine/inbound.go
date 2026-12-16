@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 var (
@@ -172,6 +171,9 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		})
 	} else {
 		c.shownNumber = "anonymous"
+		if ch.Caller.Number != "" && !strings.EqualFold(ch.Caller.Number, "anonymous") {
+			c.hideUnreadableCaller(ch.ID)
+		}
 	}
 	c.syncLeg(c.caller)
 
@@ -231,7 +233,9 @@ func (e *Engine) routeTrunkCall(c *Call, ch asterisk.Channel) {
 		// The name comes in the background; the phones ring meanwhile.
 		c.lookUpName(caller, true)
 	}
-	dest := routing.InboundDestination(t, did, hasDID, func(pattern string) bool { return numbering.Match(pattern, caller) }, c.Hours)
+	// A rule's caller pattern reads as a block's does: "030*" and
+	// "+4930*" are the same pattern
+	dest := routing.InboundDestination(t, did, hasDID, func(pattern string) bool { return plan.MatchAnyForm(pattern, caller) }, c.Hours)
 	// A DID listens for fax machines by its own detection; a call for a
 	// number no DID knows by the trunk's.
 	detect, seconds := t.FaxDetect, t.FaxDetectSeconds
@@ -317,4 +321,15 @@ func (c *Call) sendTo(ref Ref) {
 	}
 	c.save()
 	c.Enter(app)
+}
+
+// hideUnreadableCaller shows a caller number the engine cannot read as
+// anonymous, on the phones and in the call's record and webhooks: a block
+// cannot see such a number, so nobody is shown it either (#1944). The
+// block check reads the number as it came.
+func (c *Call) hideUnreadableCaller(channel asterisk.ChannelID) {
+	c.rec.CallerIDReceived = "anonymous"
+	c.Do("hide an unreadable caller id", func(ctx context.Context, p asterisk.Port) error {
+		return p.SetVariable(ctx, channel, "CALLERID(num)", "anonymous")
+	})
 }

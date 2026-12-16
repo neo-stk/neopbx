@@ -353,12 +353,11 @@ each with the values the provider gives per number (`per_number`, such as
 named after it. When one of them fails, the lines added so far stay, the sheet
 says which number failed and why, and keeps the rest for another try.
 
-Incoming calls reach each number's line. An outgoing call goes over the first
-line its outgoing rule names and shows that line's number (or the
-extension's own caller ID when it is one of that line's numbers). To call out
-with another number, give the extensions of that number an outgoing rule that
-names its line: a rule can match the calling extensions (`200-209`) or a
-department ([calling.md](calling.md)).
+Incoming calls reach each number's line. An outgoing call goes first over the
+line of its outgoing rule that owns the extension's own caller ID, and shows
+that number; an extension without one of the lines' numbers takes the lines in
+the rule's order and shows the first one's number. So one rule that names all
+the lines is enough: each extension calls out with its own number (#1076).
 
 ## Setting up a provider that has no template
 

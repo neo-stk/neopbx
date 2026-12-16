@@ -337,3 +337,48 @@ test('112 on the dial pad while the connection is down says to use another phone
 	await expect(line).toHaveCount(0, { timeout: 60_000 });
 	await expect(page.getByText('Calls go out again.')).toBeVisible();
 });
+
+test("a page's stylesheet fails while a call is up: the page says the connection dropped and the call stays up (#1908)", async ({
+	page
+}) => {
+	const loaded = new Set<string>();
+	page.on('requestfinished', (r) => loaded.add(new URL(r.url()).pathname));
+	let loads = 0;
+	page.on('load', () => loads++);
+	await openApp(page);
+	const { id, far, farTone } = await dialFromPad(page, '202', 'b1');
+	const before = loads;
+
+	// The next page's own stylesheet fails once, as when the network changes
+	let failed = 0;
+	await page.route(
+		(url) => /^\/_ui\/immutable\/assets\/.+\.css$/.test(url.pathname) && !loaded.has(url.pathname),
+		(route) => (failed++ < 1 ? route.abort('failed') : route.fallback())
+	);
+	// A link inside the app: SvelteKit moves there without a page load
+	await page.evaluate(() => {
+		const a = document.createElement('a');
+		a.href = '/phone/settings';
+		a.textContent = 'next';
+		document.body.append(a);
+		a.click();
+	});
+	const dropped = page.getByRole('heading', { name: 'The connection dropped while the page loaded' });
+	await expect(dropped).toBeVisible({ timeout: 15_000 });
+	expect(failed, 'the settings page has a stylesheet of its own').toBeGreaterThan(0);
+	expect(loads, 'the page did not load again by itself').toBe(before);
+	await expectCallState(page, id, 'active');
+	await browserHearsOnly(page, id, farTone);
+	await far.do('hears-only', { hz: BROWSER_TONE });
+
+	// Try again moves inside the app: the page comes up, the call stays
+	await page.getByRole('button', { name: 'Try again' }).click();
+	await expect(dropped).toHaveCount(0);
+	await expect(page).toHaveURL(/\/phone\/settings$/);
+	expect(loads, 'Try again did not load the page').toBe(before);
+	await expectCallState(page, id, 'active');
+	await browserHearsOnly(page, id, farTone);
+
+	await far.do('hangup');
+	await expectCallState(page, id, 'ended');
+});

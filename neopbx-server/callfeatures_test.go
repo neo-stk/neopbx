@@ -44,10 +44,7 @@ func TestThePromptsOfParkingConferencesAndHotDeskingExist(t *testing.T) {
 // logged in at it, as the engine does.
 func TestTheLiveStateSeesASharedPhoneAsItsPerson(t *testing.T) {
 	ctx := context.Background()
-	db := storetest.SQLite(t)
-	if _, err := db.Migrate(ctx); err != nil {
-		t.Fatal(err)
-	}
+	db := storetest.Migrated(t)
 	const secret = "test-only-server-secret-of-some-length"
 	calls, err := calling.New(db, secret)
 	if err != nil {

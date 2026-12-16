@@ -159,6 +159,7 @@ func (t Template) ToTrunk(in Inputs) (astconf.Trunk, []string, error) {
 	}
 	profile := v.profile()
 	trunk.SendPAI = profile.NetworkHeader == HeaderPAI
+	trunk.SendPPI = profile.NetworkHeader == HeaderPPI
 	trunk.T38 = v.Media.T38 != nil && *v.Media.T38
 	if v.Media.DTMF != "" && v.Media.DTMF != "rfc4733" {
 		trunk.DTMF = v.Media.DTMF

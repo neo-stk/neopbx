@@ -47,9 +47,6 @@ type flood struct {
 // the default limits and no challenge.
 func newFlood(t *testing.T, db *store.DB) *flood {
 	f := &flood{ctx: context.Background(), db: db, pushes: &pushes{per: map[int64]int{}}, now: time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)}
-	if _, err := db.Migrate(f.ctx); err != nil {
-		t.Fatal(err)
-	}
 	clock := func() time.Time { return f.now }
 	dept, err := access.DefaultDepartment(f.ctx, db)
 	if err != nil {
@@ -119,7 +116,7 @@ func (f *flood) waitingInChat(t *testing.T) int {
 // one push, the rest are refused as busy, and the list drains by itself
 // after AnswerMinutes.
 func TestAFloodOfChatsReachesTheStaffOnlyUpToTheWidgetsLimit(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFlood(t, db)
 		limit := f.w.Limits.WaitingChats
 		if limit != widget.DefaultWaitingChats {
@@ -181,7 +178,7 @@ func TestAFloodOfChatsReachesTheStaffOnlyUpToTheWidgetsLimit(t *testing.T) {
 // After the burst, a widget takes new chats only slowly, however many
 // addresses a script has.
 func TestAWidgetTakesNewChatsSlowlyAfterABurst(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFlood(t, db)
 		f.w.Limits.WaitingChats = 4
 		for i := 0; i < 4; i++ {
@@ -215,7 +212,7 @@ func TestAWidgetTakesNewChatsSlowlyAfterABurst(t *testing.T) {
 // them at once; it still counts as unanswered until they write, so the
 // limit and the end of unanswered chats hold there too.
 func TestAFloodToOnePersonsExtensionIsHeldBackToo(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFlood(t, db)
 		var ext int64
 		if err := db.QueryRow(f.ctx, `SELECT id FROM extensions WHERE number = '201'`).Scan(&ext); err != nil {
@@ -257,7 +254,7 @@ func TestAFloodToOnePersonsExtensionIsHeldBackToo(t *testing.T) {
 // does not keep the chats of other widgets from ending: the job looks at
 // every candidate, not only the first page of them.
 func TestUnansweredChatsEndBehindAWidgetThatWaitsLong(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFlood(t, db)
 		// The job reads five chats at a time.
 		f.widgets = widget.NewService(widget.Options{DB: db, Now: func() time.Time { return f.now }, PollWait: time.Millisecond, EndPage: 5})

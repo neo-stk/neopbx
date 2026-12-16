@@ -8,6 +8,7 @@
 	import type { Snippet } from 'svelte';
 	import { tick, untrack } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
+	import { keepPage } from '#lib/state/keep-page.ts';
 	import { page } from '$app/state';
 	import { t, tf } from '#lib/i18n/i18n.svelte.ts';
 	import { appPath, link } from '#lib/nav.ts';
@@ -92,6 +93,11 @@
 
 	/* ── Unsaved changes ── */
 	$effect(() => warnOnLeave(anyDirty));
+
+	// Unsaved changes: the page never loads again by itself
+	$effect(() => {
+		if (anyDirty()) return keepPage();
+	});
 
 	let leaving = false;
 	let leaveTo: URL | null = null;

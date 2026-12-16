@@ -211,7 +211,7 @@ func checkTextDepartment(ctx context.Context, q store.Querier, department int64,
 		if err := rows.Scan(&pattern); err != nil {
 			return err
 		}
-		if plan.MatchBlock(pattern, to) {
+		if plan.MatchAnyForm(pattern, to) {
 			return ErrSMSNotAllowed
 		}
 	}

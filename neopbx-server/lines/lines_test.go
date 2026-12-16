@@ -198,3 +198,23 @@ func TestPlanMarksOtherCompaniesLinesAsALastResort(t *testing.T) {
 		t.Errorf("single-company routes %+v", got.Routes)
 	}
 }
+
+// The Emergency calls page marks a chosen line that cannot send the
+// emergency caller ID, which stays first (P42a (3)), and no other line.
+func TestTheEmergencyPlanMarksALineThatHidesTheCallerID(t *testing.T) {
+	r := &engine.Routing{
+		Trunks: map[string]engine.Trunk{
+			"1": {ID: "1", Enabled: true, Outbound: true, HidesCallerID: true, MainNumber: "+493023125000"},
+			"2": {ID: "2", Enabled: true, Outbound: true, MainNumber: "+493023125001"},
+		},
+		Emergency: engine.EmergencyRoute{TrunkID: "1", CallerID: "+493023125099"},
+	}
+	plan := Plan(PlanInput{Routing: r, SeesLine: func(string) bool { return true }, SeesDepartment: func(string) bool { return true }})
+	if len(plan.Routes) == 0 || len(plan.Routes[0].Lines) != 2 {
+		t.Fatalf("routes %+v", plan.Routes)
+	}
+	first, second := plan.Routes[0].Lines[0], plan.Routes[0].Lines[1]
+	if first.TrunkID != "1" || !first.HidesCallerID || second.HidesCallerID {
+		t.Errorf("lines %+v", plan.Routes[0].Lines)
+	}
+}
