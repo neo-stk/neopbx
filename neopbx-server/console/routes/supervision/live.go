@@ -294,9 +294,10 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// The departments of the extensions the board asks about beside
-	// presence (agents, parties of calls), read once.
+	// The queues the board shows: those of queue.view and those the
+	// person's extension supervises.
 	var queueList []queuestore.Queue
+	supervisedQueues := map[int64]bool{}
 	if canQueues {
 		queueList, err = allPages(func(limit, offset int) ([]queuestore.Queue, int, error) {
 			return queuestore.List(ctx, h.d.Store, g.Scope("queue.view"), queuestore.Filter{}, limit, offset)
@@ -305,7 +306,32 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 			routeutil.Internal(w, r, "queues", err)
 			return
 		}
+		var outside []int64
+		for _, id := range sup {
+			supervisedQueues[id] = true
+			if !slices.ContainsFunc(queueList, func(q queuestore.Queue) bool { return q.ID == id }) {
+				outside = append(outside, id)
+			}
+		}
+		// The supervised queues queue.view does not reach, in one read
+		if len(outside) > 0 {
+			more, err := allPages(func(limit, offset int) ([]queuestore.Queue, int, error) {
+				return queuestore.List(ctx, h.d.Store, accessAll(), queuestore.Filter{IDs: outside}, limit, offset)
+			})
+			if err != nil {
+				routeutil.Internal(w, r, "supervised queues", err)
+				return
+			}
+			for _, x := range more {
+				if !multi || g.Member(x.DepartmentID) || (hasOwn && own.DepartmentID == x.DepartmentID) {
+					queueList = append(queueList, x)
+				}
+			}
+		}
 	}
+	// The departments of the extensions the board asks about beside
+	// presence (the agents of all those queues, parties of calls), read
+	// once (#888).
 	extDeptCache, err := h.extensionDepartments(r, presenceByExt, queueList, calls)
 	if err != nil {
 		routeutil.Internal(w, r, "extensions", err)
@@ -318,7 +344,7 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 		if d, ok := extDeptCache[extID]; ok || extID == "" {
 			return d
 		}
-		// An agent of a supervised queue outside queue.view
+		// An extension the board did not ask about up front
 		id, ok := routeutil.ParseID(extID)
 		var dept int64
 		if ok {
@@ -337,7 +363,6 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 	// and callers currently waiting in those queues.
 	queueByID := map[string]queuestore.Queue{}
 	queueByNumber := map[string]queuestore.Queue{}
-	supervisedQueues := map[int64]bool{}
 	agentQueuesByExt := map[string][]liveBoardAgentQueue{}
 	// The agents of each queue in the queue's order, read once for the
 	// board's agents below
@@ -352,15 +377,6 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		reads.talking, reads.monitored = agentCallsOf(calls)
-		for _, id := range sup {
-			supervisedQueues[id] = true
-			if !slices.ContainsFunc(qList, func(q queuestore.Queue) bool { return q.ID == id }) {
-				x, err := queuestore.Get(ctx, h.d.Store, id)
-				if err == nil && (!multi || g.Member(x.DepartmentID) || (hasOwn && own.DepartmentID == x.DepartmentID)) {
-					qList = append(qList, x)
-				}
-			}
-		}
 		slices.SortStableFunc(qList, func(a, b queuestore.Queue) int {
 			if len(a.Number) != len(b.Number) {
 				return len(a.Number) - len(b.Number)

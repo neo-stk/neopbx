@@ -323,6 +323,8 @@ type Filter struct {
 	DepartmentID int64
 	// ExtensionID keeps the queues the extension is an agent of.
 	ExtensionID int64
+	// IDs, when not empty, keeps only these queues.
+	IDs []int64
 }
 
 // List lists the queues in scope by number, with their agents.
@@ -340,6 +342,11 @@ func List(ctx context.Context, q store.Querier, scope access.Scope, f Filter, li
 	if f.ExtensionID != 0 {
 		cond += ` AND q.id IN (SELECT queue_id FROM queue_agents WHERE extension_id = ?)`
 		args = append(args, f.ExtensionID)
+	}
+	if len(f.IDs) > 0 {
+		in, inArgs := store.In(f.IDs)
+		cond += ` AND q.id IN ` + in
+		args = append(args, inArgs...)
 	}
 	var total int
 	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM queues q WHERE `+cond, args...).Scan(&total); err != nil {
