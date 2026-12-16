@@ -69,6 +69,35 @@ func TestOwnCallsStartWhenThePersonGotTheExtension(t *testing.T) {
 		if err != nil || missed.Unseen != 1 {
 			t.Fatalf("missed %+v %v, want only the new person's", missed, err)
 		}
+
+		// A recording of the earlier call is not the new person's either,
+		// also for one who may see the call itself (call.view): no flag,
+		// no recording id, not under "recorded".
+		f.tx(func(tx *store.Tx) error {
+			at := store.TimeValue(now.Add(-time.Hour))
+			if _, err := tx.Exec(f.ctx, `INSERT INTO recordings (id, call_id, reason, started_at, state, transcript_state, created_at)
+				VALUES ('rec-before', 'before', 'always', ?, 'ready', 'done', ?)`, at, at); err != nil {
+				return err
+			}
+			_, err := tx.Exec(f.ctx, `INSERT INTO recording_parties (recording_id, extension_id) VALUES ('rec-before', ?)`, xid)
+			return err
+		})
+		acc := CallNameAccess{OwnExtensionID: xid, OwnSince: x.AccountSince}
+		c, found, err := GetVisibleCall(f.ctx, db, "before", access.Scope{All: true}, none, own, x.AccountSince)
+		if err != nil || !found {
+			t.Fatalf("the call through call.view: %v %v", found, err)
+		}
+		list := []Call{c}
+		if err := ResolveCallListMeta(f.ctx, db, list, acc); err != nil {
+			t.Fatal(err)
+		}
+		if list[0].HasRecording || list[0].HasTranscript {
+			t.Errorf("the previous person's recording shows: recording %v, transcript %v", list[0].HasRecording, list[0].HasTranscript)
+		}
+		recorded, _, err := ListCalls(f.ctx, db, access.Scope{All: true}, CallFilter{Own: own, OwnSince: x.AccountSince, Recorded: true}, 50, 0)
+		if err != nil || len(recorded) != 0 {
+			t.Errorf("recorded calls %v %v", ids(recorded), err)
+		}
 	})
 }
 

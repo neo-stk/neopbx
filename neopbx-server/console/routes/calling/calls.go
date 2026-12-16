@@ -46,13 +46,15 @@ func (h *handlers) callNameAccess(r *http.Request) (calling.CallNameAccess, erro
 		return calling.CallNameAccess{}, err
 	}
 	var ownID int64
+	var ownSince *time.Time
 	if hasOwn {
-		ownID = own.ID
+		ownID, ownSince = own.ID, own.AccountSince
 	}
 	return calling.CallNameAccess{
 		TrunkScope:     unionScope(g.Scope("trunk.view"), g.Scope("call.view")),
 		RecordingScope: g.Scope("recording.view"),
 		OwnExtensionID: ownID,
+		OwnSince:       ownSince,
 		MaySeeQueue: func(_ int64, deptID int64, isMember bool) bool {
 			if g.HasIn("queue.view", deptID) || g.HasIn("queue.edit", deptID) {
 				return true

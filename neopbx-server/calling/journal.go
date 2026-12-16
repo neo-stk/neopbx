@@ -663,8 +663,13 @@ func ListCalls(ctx context.Context, q store.Querier, scope access.Scope, f CallF
 		recCond, recArgs := f.RecordingScope.SQL("r.department_id")
 		vis := "(" + recCond
 		if ownID, ok := parseID(f.Own); ok {
-			vis += " OR EXISTS (SELECT 1 FROM recording_parties rp WHERE rp.recording_id = r.id AND rp.extension_id = ?)"
+			vis += " OR (EXISTS (SELECT 1 FROM recording_parties rp WHERE rp.recording_id = r.id AND rp.extension_id = ?)"
 			recArgs = append(recArgs, ownID)
+			if f.OwnSince != nil {
+				vis += " AND r.started_at >= ?"
+				recArgs = append(recArgs, store.TimeValue(*f.OwnSince))
+			}
+			vis += ")"
 		}
 		vis += ")"
 		add(`EXISTS (SELECT 1 FROM recordings r WHERE r.call_id = c.id AND `+vis+`)`, recArgs...)
@@ -808,9 +813,12 @@ func getCall(ctx context.Context, q store.Querier, id, cond string, args []any) 
 // trunks, queues, routing targets, devices, or recordings that the
 // console would not show them.
 type CallNameAccess struct {
-	TrunkScope      access.Scope
-	RecordingScope  access.Scope
-	OwnExtensionID  int64
+	TrunkScope     access.Scope
+	RecordingScope access.Scope
+	OwnExtensionID int64
+	// OwnSince is when the person got OwnExtensionID: its recordings and
+	// calls from before are not the person's own (nil for no limit).
+	OwnSince        *time.Time
 	MaySeeQueue     func(queueID, deptID int64, isMember bool) bool
 	MaySeeDevice    func(extID, deptID int64) bool
 	MaySeeRingGroup func(deptID int64) bool
@@ -1075,8 +1083,13 @@ func permittedRecordingsOf(ctx context.Context, q store.Querier, callIDs []strin
 	recCond, recArgs := acc.RecordingScope.SQL("r.department_id")
 	vis := "(" + recCond
 	if acc.OwnExtensionID > 0 {
-		vis += " OR EXISTS (SELECT 1 FROM recording_parties rp WHERE rp.recording_id = r.id AND rp.extension_id = ?)"
+		vis += " OR (EXISTS (SELECT 1 FROM recording_parties rp WHERE rp.recording_id = r.id AND rp.extension_id = ?)"
 		recArgs = append(recArgs, acc.OwnExtensionID)
+		if acc.OwnSince != nil {
+			vis += " AND r.started_at >= ?"
+			recArgs = append(recArgs, store.TimeValue(*acc.OwnSince))
+		}
+		vis += ")"
 	}
 	vis += ")"
 	qArgs := append(append([]any{}, idArgs...), recArgs...)
@@ -1384,7 +1397,8 @@ func ResolveCallNames(ctx context.Context, q store.Querier, c *Call, acc CallNam
 		ownExt = idText(acc.OwnExtensionID)
 	}
 	canSeeUnlinkedRecSeg := (hasDept && acc.RecordingScope.Contains(callDept)) ||
-		(ownExt != "" && (c.FromExtensionID == ownExt || c.ToExtensionID == ownExt || c.AnsweredExtensionID == ownExt))
+		(ownExt != "" && (c.FromExtensionID == ownExt || c.ToExtensionID == ownExt || c.AnsweredExtensionID == ownExt) &&
+			(acc.OwnSince == nil || !c.StartedAt.Time.Before(*acc.OwnSince)))
 	kept := make([]CallSegment, 0, len(c.Segments))
 	for _, s := range c.Segments {
 		if s.Kind == "recording" {
