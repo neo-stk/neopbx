@@ -1,0 +1,27 @@
+# Temporary: the step's start test against the step reading one start for
+# both processes, once (lead/neopbx/tools/repeat-job.yml).
+name: repeat fax start red
+on:
+  push:
+    branches: [fax-place-tests-red]
+concurrency:
+  group: repeat
+  queue: max
+permissions:
+  contents: read
+jobs:
+  repeat:
+    name: fax printer windows test (red)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+      - uses: ./.github/actions/go
+      - name: The fax printer's Windows tests
+        working-directory: neopbx-server
+        run: go test -count=1 -run '^TestTheStepReadsTheStartOfTheProcessThatStartedIt$' -v ./faxprinter/

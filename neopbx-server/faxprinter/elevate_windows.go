@@ -222,7 +222,7 @@ func startedBy() asker {
 	}
 	defer windows.CloseHandle(h)
 	// The process now under that number, compared by its start with this one's: what opened is what is read
-	parentStart, selfStart := startOf(h), startOf(windows.CurrentProcess())
+	parentStart, selfStart := startOf(windows.CurrentProcess()), startOf(windows.CurrentProcess())
 	var token windows.Token
 	if windows.OpenProcessToken(h, windows.TOKEN_QUERY, &token) != nil {
 		return asker{}
