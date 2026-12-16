@@ -144,7 +144,9 @@ func (h *handlers) supervisedBy(r *http.Request) ([]int64, error) {
 // reaches and those their extension supervises.
 func (h *handlers) monitorQueues(w http.ResponseWriter, r *http.Request) {
 	g := authn.Grants(r)
-	list, _, err := queuestore.List(r.Context(), h.d.Store, g.Scope("queue.view"), queuestore.Filter{}, 500, 0)
+	list, err := allPages(func(limit, offset int) ([]queuestore.Queue, int, error) {
+		return queuestore.List(r.Context(), h.d.Store, g.Scope("queue.view"), queuestore.Filter{}, limit, offset)
+	})
 	if err != nil {
 		routeutil.Internal(w, r, "queues", err)
 		return

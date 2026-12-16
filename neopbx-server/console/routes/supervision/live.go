@@ -58,14 +58,14 @@ type liveBoardQueue struct {
 	DepartmentID string `json:"department_id"`
 	SLASeconds   int    `json:"sla_seconds"`
 	supervisorRights
-	MayEditSupervisors  bool            `json:"may_edit_supervisors"`
-	Waiting             int             `json:"waiting"`
-	LongestWaitingSince *httpx.Time     `json:"longest_waiting_since"`
-	Answered            int             `json:"answered"`
-	Abandoned           int             `json:"abandoned"`
-	ServiceLevelPercent *int            `json:"service_level_percent"`
-	FreeAgents          int             `json:"free_agents"`
-	TotalAgents         int             `json:"total_agents"`
+	MayEditSupervisors  bool        `json:"may_edit_supervisors"`
+	Waiting             int         `json:"waiting"`
+	LongestWaitingSince *httpx.Time `json:"longest_waiting_since"`
+	Answered            int         `json:"answered"`
+	Abandoned           int         `json:"abandoned"`
+	ServiceLevelPercent *int        `json:"service_level_percent"`
+	FreeAgents          int         `json:"free_agents"`
+	TotalAgents         int         `json:"total_agents"`
 }
 
 // liveBoardRingGroup is one ring group shown alongside queues on the board.
@@ -298,7 +298,9 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 	// presence (agents, parties of calls), read once.
 	var queueList []queuestore.Queue
 	if canQueues {
-		queueList, _, err = queuestore.List(ctx, h.d.Store, g.Scope("queue.view"), queuestore.Filter{}, 500, 0)
+		queueList, err = allPages(func(limit, offset int) ([]queuestore.Queue, int, error) {
+			return queuestore.List(ctx, h.d.Store, g.Scope("queue.view"), queuestore.Filter{}, limit, offset)
+		})
 		if err != nil {
 			routeutil.Internal(w, r, "queues", err)
 			return
@@ -480,7 +482,9 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 
 	// 3. Ring groups (ringgroup.view scope; free count only uses caller-visible presence).
 	if canRingGroups {
-		rgList, _, err := ringgroups.ListRingGroups(ctx, h.d.Store, g.Scope("ringgroup.view"), ringgroups.Filter{}, 500, 0)
+		rgList, err := allPages(func(limit, offset int) ([]ringgroups.RingGroup, int, error) {
+			return ringgroups.ListRingGroups(ctx, h.d.Store, g.Scope("ringgroup.view"), ringgroups.Filter{}, limit, offset)
+		})
 		if err != nil {
 			routeutil.Internal(w, r, "ring groups", err)
 			return
@@ -511,7 +515,9 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 	parkSlotDepts := map[int64]bool{}
 	hasAnyParkSlot := false
 	if canParking {
-		slots, _, err := parking.List(ctx, h.d.Store, g.Scope("parking.view"), 500, 0)
+		slots, err := allPages(func(limit, offset int) ([]parking.Slot, int, error) {
+			return parking.List(ctx, h.d.Store, g.Scope("parking.view"), limit, offset)
+		})
 		if err != nil {
 			routeutil.Internal(w, r, "park slots", err)
 			return
@@ -978,7 +984,9 @@ func (h *handlers) visibleTrunkNames(r *http.Request, g *access.Grants) (map[str
 	if scope.None() {
 		return out, nil
 	}
-	trunks, _, err := calling.ListTrunks(r.Context(), h.d.Store, scope, 500, 0)
+	trunks, err := allPages(func(limit, offset int) ([]calling.Trunk, int, error) {
+		return calling.ListTrunks(r.Context(), h.d.Store, scope, limit, offset)
+	})
 	if err != nil {
 		return nil, err
 	}
