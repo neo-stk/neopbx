@@ -143,7 +143,7 @@ test.describe('Settings › Single sign-on', () => {
 			.getByRole('list', { name: 'Identity providers' })
 			.getByRole('listitem')
 			.filter({ hasText: name });
-		await expect(row.getByText('Off')).toBeVisible();
+		await expect(row.getByText('Off', { exact: true })).toBeVisible();
 		await rowMenu(page, `Actions for ${name}`, 'Remove…');
 		await confirm(page, 'Remove provider', 'Remove');
 		await expect(toastSaying(page, `${name} removed.`)).toBeVisible();
