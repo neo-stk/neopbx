@@ -6433,6 +6433,8 @@
       "emergency_through_pbx": "この端末には電話アプリがないため、緊急通報は NeoPBX を通して発信されます。",
       "emergency_title": "緊急通報",
       "find_colleague": "同僚を検索",
+      "hand_over": "引き渡す",
+      "hand_over_to": "{name} を {target} に引き渡す",
       "hang_up": "通話終了",
       "here_now": "この通話は今ここにあります",
       "hold_answer": "保留して応答",

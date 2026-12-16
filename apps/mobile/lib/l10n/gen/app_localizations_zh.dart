@@ -192,6 +192,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callFindColleague => '查找同事';
 
   @override
+  String get callHandOver => '交接';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return '将 $name 交给 $target';
+  }
+
+  @override
   String get callHangUp => '挂断';
 
   @override
@@ -4631,6 +4639,14 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get callFindColleague => '尋找同事';
+
+  @override
+  String get callHandOver => '交接';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return '將 $name 交給 $target';
+  }
 
   @override
   String get callHangUp => '掛斷';

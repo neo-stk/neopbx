@@ -262,6 +262,22 @@
   "@callFindColleague": {
     "description": "Product key mobile.call.find_colleague"
   },
+  "callHandOver": "Hand over",
+  "@callHandOver": {
+    "description": "Product key mobile.call.hand_over"
+  },
+  "callHandOverTo": "Hand {name} over to {target}",
+  "@callHandOverTo": {
+    "description": "Product key mobile.call.hand_over_to",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
   "callHangUp": "Hang up",
   "@callHangUp": {
     "description": "Product key mobile.call.hang_up"

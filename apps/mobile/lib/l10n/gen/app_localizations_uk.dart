@@ -196,6 +196,14 @@ class AppLocalizationsUk extends AppLocalizations {
   String get callFindColleague => 'Знайти колегу';
 
   @override
+  String get callHandOver => 'Передати';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return 'Передати $name до $target';
+  }
+
+  @override
   String get callHangUp => 'Завершити';
 
   @override

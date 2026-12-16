@@ -6433,6 +6433,8 @@
       "emergency_through_pbx": "이 기기에는 전화 앱이 없어 긴급 전화가 NeoPBX를 통해 연결됩니다.",
       "emergency_title": "긴급 통화",
       "find_colleague": "동료 찾기",
+      "hand_over": "넘기기",
+      "hand_over_to": "{name}을(를) {target}에게 넘기기",
       "hang_up": "통화 종료",
       "here_now": "이 통화는 이제 여기 있습니다",
       "hold_answer": "보류하고 받기",

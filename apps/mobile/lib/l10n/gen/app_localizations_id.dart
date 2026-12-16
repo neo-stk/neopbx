@@ -196,6 +196,14 @@ class AppLocalizationsId extends AppLocalizations {
   String get callFindColleague => 'Cari rekan';
 
   @override
+  String get callHandOver => 'Serahkan';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return 'Serahkan $name ke $target';
+  }
+
+  @override
   String get callHangUp => 'Tutup telepon';
 
   @override

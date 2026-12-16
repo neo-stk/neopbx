@@ -192,6 +192,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get callFindColleague => '동료 찾기';
 
   @override
+  String get callHandOver => '넘기기';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return '$name을(를) $target에게 넘기기';
+  }
+
+  @override
   String get callHangUp => '통화 종료';
 
   @override

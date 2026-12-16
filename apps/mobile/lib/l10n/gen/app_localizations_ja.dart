@@ -192,6 +192,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get callFindColleague => '同僚を検索';
 
   @override
+  String get callHandOver => '引き渡す';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return '$name を $target に引き渡す';
+  }
+
+  @override
   String get callHangUp => '通話終了';
 
   @override

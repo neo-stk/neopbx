@@ -194,6 +194,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get callFindColleague => 'Tìm đồng nghiệp';
 
   @override
+  String get callHandOver => 'Bàn giao';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return 'Bàn giao $name cho $target';
+  }
+
+  @override
   String get callHangUp => 'Gác máy';
 
   @override

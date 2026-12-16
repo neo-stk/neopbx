@@ -18,10 +18,15 @@ class CallControl extends StatelessWidget {
     this.size = NeoSize.control,
     this.labelWidth,
     this.whyOff,
+    this.semanticLabel,
   });
 
   final IconData icon;
   final String label;
+
+  /// What a screen reader says instead of [label], when the word alone does
+  /// not say enough (whom a transfer hands over to).
+  final String? semanticLabel;
   final VoidCallback? onPressed;
 
   /// Null for a control without an on-state (Keypad, Transfer).
@@ -54,7 +59,7 @@ class CallControl extends StatelessWidget {
     final iconSize = (24 * size / NeoSize.control).clamp(20.0, 32.0);
     return NeoPressable(
       onPressed: onPressed,
-      semanticLabel: label,
+      semanticLabel: semanticLabel ?? label,
       semanticHint: why,
       toggled: on,
       builder: (context, state) {

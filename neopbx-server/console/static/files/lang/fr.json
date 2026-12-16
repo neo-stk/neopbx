@@ -6433,6 +6433,8 @@
       "emergency_through_pbx": "Cet appareil n'a pas d'application Téléphone : l'appel d'urgence passe par NeoPBX.",
       "emergency_title": "Appel d'urgence",
       "find_colleague": "Chercher un collègue",
+      "hand_over": "Passer",
+      "hand_over_to": "Passer {name} à {target}",
       "hang_up": "Raccrocher",
       "here_now": "Cet appel est ici maintenant",
       "hold_answer": "Mettre en attente et répondre",

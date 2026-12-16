@@ -6433,6 +6433,8 @@
       "emergency_through_pbx": "อุปกรณ์นี้ไม่มีแอปโทรออก การโทรฉุกเฉินจึงผ่าน NeoPBX",
       "emergency_title": "การโทรฉุกเฉิน",
       "find_colleague": "ค้นหาเพื่อนร่วมงาน",
+      "hand_over": "ส่งต่อ",
+      "hand_over_to": "ส่ง {name} ต่อให้ {target}",
       "hang_up": "วางสาย",
       "here_now": "สายนี้อยู่ที่นี่แล้ว",
       "hold_answer": "พักสายแล้วรับ",

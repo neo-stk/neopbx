@@ -195,6 +195,14 @@ class AppLocalizationsTr extends AppLocalizations {
   String get callFindColleague => 'İş arkadaşı bul';
 
   @override
+  String get callHandOver => 'Devret';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return '$name kişisini $target kişisine devret';
+  }
+
+  @override
   String get callHangUp => 'Kapat';
 
   @override

@@ -6433,6 +6433,8 @@
       "emergency_through_pbx": "To urządzenie nie ma aplikacji do dzwonienia, więc połączenie alarmowe idzie przez NeoPBX.",
       "emergency_title": "Połączenie alarmowe",
       "find_colleague": "Znajdź współpracownika",
+      "hand_over": "Połącz",
+      "hand_over_to": "Połącz {name} z {target}",
       "hang_up": "Rozłącz",
       "here_now": "To połączenie jest teraz tutaj",
       "hold_answer": "Wstrzymaj i odbierz",

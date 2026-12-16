@@ -56,6 +56,8 @@
   "callFaxPage": "หน้า {page}",
   "callFaxTaken": "แฟกซ์จะเข้ากล่องแฟกซ์ของคุณ",
   "callFindColleague": "ค้นหาเพื่อนร่วมงาน",
+  "callHandOver": "ส่งต่อ",
+  "callHandOverTo": "ส่ง {name} ต่อให้ {target}",
   "callHangUp": "วางสาย",
   "callHereNow": "สายนี้อยู่ที่นี่แล้ว",
   "callHoldAnswer": "พักสายแล้วรับ",

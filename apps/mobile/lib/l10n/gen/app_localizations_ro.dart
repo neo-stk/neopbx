@@ -197,6 +197,14 @@ class AppLocalizationsRo extends AppLocalizations {
   String get callFindColleague => 'Caută un coleg';
 
   @override
+  String get callHandOver => 'Predă';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return 'Predă pe $name către $target';
+  }
+
+  @override
   String get callHangUp => 'Închide';
 
   @override

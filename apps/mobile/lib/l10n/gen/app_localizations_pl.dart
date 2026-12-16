@@ -198,6 +198,14 @@ class AppLocalizationsPl extends AppLocalizations {
   String get callFindColleague => 'Znajdź współpracownika';
 
   @override
+  String get callHandOver => 'Połącz';
+
+  @override
+  String callHandOverTo(String name, String target) {
+    return 'Połącz $name z $target';
+  }
+
+  @override
   String get callHangUp => 'Rozłącz';
 
   @override

@@ -6433,6 +6433,8 @@
       "emergency_through_pbx": "Tässä laitteessa ei ole soittosovellusta, joten hätäpuhelu kulkee NeoPBX:n kautta.",
       "emergency_title": "Hätäpuhelu",
       "find_colleague": "Etsi kollega",
+      "hand_over": "Yhdistä",
+      "hand_over_to": "Yhdistä {name} ja {target}",
       "hang_up": "Lopeta puhelu",
       "here_now": "Tämä puhelu on nyt täällä",
       "hold_answer": "Pito ja vastaa",
