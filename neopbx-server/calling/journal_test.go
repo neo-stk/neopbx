@@ -152,8 +152,11 @@ func TestJournalQueueIsBounded(t *testing.T) {
 // call that was up at a restart (#2016): from its queue before a flush,
 // from the database after one, and nothing for an unknown call.
 func TestJournalGivesBackACallsHistory(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) { journalHistory(t, db) })
+}
+
+func journalHistory(t *testing.T, db *store.DB) {
 	ctx := context.Background()
-	db := storetest.Migrated(t)
 	j := NewJournal(db)
 	at := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
 	rec := journalCall("c1", at)
