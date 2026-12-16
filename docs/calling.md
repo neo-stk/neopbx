@@ -285,11 +285,22 @@ the phone and desktop apps, the browser extension and `neopbx calls make` keep a
 `#31#`, `*31#` or a plan's anonymous prefix (`3651 +33 17`). Each of their tests reads every form
 from `numbering/testdata/emergency_forms.json`, which the server's own code writes
 (`NEOPBX_UPDATE_FORMS=1 go test ./numbering`; `TestEmergencyFormsFileIsCurrent` fails while it is
-stale), and fails when one is refused. Every signed-in person reads the server's
+stale), and fails when one is refused. The phone and desktop apps, the browser extension and the web caller also
+read every dialled string of `numbering/testdata/emergency_readings.json` (written the same way,
+`TestEmergencyReadingsFileIsCurrent`): each country's forms with a run of `#`, tones, URI
+parameters, a phone's pause and wait, an extension and separators after them, any number of
+codes before them, and strings that only look like one (`11##2`, `##112`, `112a`), each with the
+number the server sends or none. They read each string as
+the server does, so a phone that hands `112##` to its own dialer and a server that places it agree.
+Every signed-in person reads the server's
 country, its emergency numbers and these forms at `GET /api/emergency/numbers` (`neopbx emergency
 numbers`): the apps decide by them which calls go out with the microphone off and which links say
 they may be an emergency number, and keep them for when the server cannot be reached. The routes,
-lines and caller IDs behind the numbers stay behind route.view (`GET /api/emergency`).
+lines and caller IDs behind the numbers stay behind route.view (`GET /api/emergency`). Whether one
+dialled string is an emergency call for the signed-in person at one of their devices, with their
+department's outside lines and the country of the device's site, says `POST /api/emergency/check`
+(`neopbx emergency check --number 9112`), at most 60 times a minute per person; the web caller asks
+it before a call without a microphone.
 
 An outbound rule that takes digits off the front of what people dial (an outside-line 9) makes
 each of these forms after those digits an emergency number too. The engine reads the rules that
@@ -308,7 +319,9 @@ second line. When no line reads the string, a code comes off and the rest is rea
 and all, any number of times. So `#31#*31#9112` and `9#31#*31#112` are 112, `99112` with only a
 rule for 9 is none, and a rule whose prefix runs into a code (a rule for 365 and France's 3651)
 loses nothing: `365112` is 112. With a rule that takes two digits
-off before a rule that takes a 9 off, France's `9115` is 15; the other way round it is 115. Since
+off before a rule that takes a 9 off, France's `9115` is 15; the other way round it is 115. At
+each step a form comes before the lines: with a rule that takes five digits off, France's
+`#31#3651115` is 115, since `3651115` is a form, and not the 15 the rule would leave. Since
 the failsafe also reads other companies' lines, a string both read can reach another emergency
 service through the failsafe than through the engine (France: another company's line that takes
 two digits off before Alice's company's 9 makes her `9115` the 15 in the failsafe and the 115 in

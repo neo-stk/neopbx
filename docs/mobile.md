@@ -648,7 +648,19 @@ PushKit and Android self-managed `ConnectionService`).
   suffixes. Every outgoing call, transfer, add-person and system/car outgoing call passes through
   this check first. An emergency number of the country the phone is in, or 110, 112 or 911, opens
   the phone's own dialer over `org.neopbx.app/phone` and shows an explanatory sheet without sending
-  a SIP `INVITE` or `REFER`. Another country's emergency number goes through the phone system, which
+  a SIP `INVITE` or `REFER`. The dialer gets the bare number, whatever was dialled around it
+  (`#31#112##` and `112,5` reach it as `112`). Whether the device has a dialer is asked first, by
+  what the system says it can do: voice capable with a default dialer on Android (the intent goes
+  to that dialer only), able to open a `tel:` link on iOS. A device that has none (a data-only
+  tablet, an iPad without a linked iPhone) places the call through the phone system as the bare
+  number, with the microphone optional, listed with the phone's call system as a SIP call, and a
+  note says so; a refusal of the phone's call system never ends it. It goes out on any signed-in
+  phone system that is registered, the one on screen first, and waits up to 20 seconds for one to
+  register; when none can, the note says "The emergency call did not go out. Use another phone."
+  Once the dialer was offered the number the app places nothing more, also when the dialer says no:
+  on iOS that may be the person cancelling "Call 112?" (P158c, P158d). A transfer or an added
+  person moves the phone system's own call, so its target always goes to the phone system, an
+  emergency number as the bare number, never to the phone's dialer. Another country's emergency number goes through the phone system, which
   routes it by its own number plan, because the phone's network would read the short code as one of
   its own: a German phone on a French server that dials 115 or `+33 17` places the call through the
   server, which sends it to France's emergency service, where the German network would have taken
@@ -1100,7 +1112,19 @@ Who else can use the install key and the session on the same computer:
   `00049 112`, `3651 17`): an emergency call is never held back because the app was unsure (P90).
   `emergency_forms_test.dart` reads those forms from the server's list of them
   (`neopbx-server/numbering/testdata/emergency_forms.json`) and fails when the app misses one or a
-  server's country is missing from the app. For an office that uses 15, 17 or
+  server's country is missing from the app. It also reads how the server reads dialled strings
+  (`emergency_readings.json` beside it) and fails when the app reads one differently: `112#` and
+  `112##` are 112, the number ends at a comma, colon, p, w, x or "ext" (`112p4` and `112 ext 5`
+  are 112), and any number of codes that hide or show the number may come before it
+  (`#31#*31#112` is 112). Where the app read more than the server before, it still does (P158c):
+  `*67` before an emergency number on every phone (`*82` only in North America, since elsewhere it
+  is the barge code), a plus anywhere but at the start or after a code (`112+`), a `?` after the
+  number and one before it (`?112`), typographic dashes and spaces, full-width and heavy `#`, `*`
+  and `+`, and a `tel:` link with a host. Letters next to the number (`112a`), a colon inside the
+  digits (`11:5`), digits joined across p, w, x or ext (`11ext5`), a number in a link's host part
+  (`tel:@112`) and `+39 0112` stay refused. A phone whose country is not known counts as outside
+  North America for `*82`. A link of any length is
+  read, and one with broken percent-encoding is refused. For an office that uses 15, 17 or
   18 (France's emergency numbers) or another country's emergency number as extensions, this means,
   until the app has the list: the call is placed, never refused; with the microphone off it goes
   out with the note on the call screen instead of being refused; a link to it says it may be an

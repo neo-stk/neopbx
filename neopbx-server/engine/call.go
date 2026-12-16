@@ -103,6 +103,12 @@ type Leg struct {
 	// held is set while the leg's phone holds the call (SIP re-INVITE
 	// with sendonly or inactive, ChannelHold).
 	held bool
+	// heldBack is set on the call a phone's transfer replaced while the
+	// engine waits before it hangs it up (hangUpReplacedLater): the
+	// call's clean-up leaves it alone meanwhile. heldBackTimer is that
+	// wait; the leg's end stops it.
+	heldBack      bool
+	heldBackTimer *timer
 	// expectLeave is set while the engine has sent the leg into the
 	// dialplan and expects it back (fax, fax detection): its StasisEnd
 	// does not make it gone.
@@ -197,6 +203,12 @@ func (l *Leg) gone(now time.Time) {
 	}
 	l.Gone = true
 	l.EndedAt = now
+	if l.heldBackTimer != nil && l.call != nil && l.call.e != nil {
+		// The phone ended the replaced call first: nothing to wait for
+		l.call.e.cancel(l.heldBackTimer)
+		l.heldBackTimer = nil
+		l.heldBack = false
+	}
 	if l.bargeInto != "" && l.call != nil && l.call.e != nil {
 		// A barge ended: the call it spoke into looks at its parties
 		// again (Barging)
@@ -1352,7 +1364,7 @@ func callerResult(o Outcome) LegResult {
 func (c *Call) cleanup() {
 	c.cleanupSnoops()
 	for _, l := range c.legs {
-		if l.Gone {
+		if l.Gone || l.heldBack {
 			continue
 		}
 		cause := asterisk.CauseNormal
@@ -1388,7 +1400,7 @@ func (c *Call) unclean() bool {
 		return true
 	}
 	for _, l := range c.legs {
-		if !l.Gone {
+		if !l.Gone && !l.heldBack {
 			return true
 		}
 	}

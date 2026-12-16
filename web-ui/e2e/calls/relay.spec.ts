@@ -57,7 +57,7 @@ test('only the TURN relay reaches Asterisk: both hear each other through it', as
 	await expectCallState(page, id, 'ended');
 	await expect
 		.poll(
-			async () => (await latestCall()).legs.find((l) => l.device_id === 'web1')?.quality?.relayed ?? null,
+			async () => (await latestCall()).legs.find((l) => l.device_id === '7001')?.quality?.relayed ?? null,
 			{
 				timeout: 20_000
 			}
@@ -82,7 +82,7 @@ test('the relay stops passing audio for eight seconds: the call notices, restart
 	await expectCallState(page, id, 'ended');
 	await expect
 		.poll(
-			async () => (await latestCall()).legs.find((l) => l.device_id === 'web1')?.quality?.recoveries ?? 0,
+			async () => (await latestCall()).legs.find((l) => l.device_id === '7001')?.quality?.recoveries ?? 0,
 			{
 				timeout: 20_000
 			}

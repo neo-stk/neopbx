@@ -19,6 +19,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/lines"
+	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
 
 // The routes of the Lines pages (docs/lines.md): the state of every line
@@ -65,6 +66,8 @@ type trunkTest struct {
 // OPTIONS request, then for a line that signs in the sign-in, sent again
 // now, waiting for the provider's answer up to lines.TestLimit. One test
 // of a line runs at a time and tests are rate limited (lines.TestGate).
+// While the line's last sign-in still waits for its answer, the test
+// starts none (signInUnderWay).
 func (h *handlers) testTrunk(w http.ResponseWriter, r *http.Request) {
 	t, ok := h.trunk(w, r, "trunk.edit")
 	if !ok {
@@ -73,6 +76,9 @@ func (h *handlers) testTrunk(w http.ResponseWriter, r *http.Request) {
 	at, err := lineAddress(t)
 	if err != nil {
 		fail(w, r, "config", err)
+		return
+	}
+	if at.Mode != astconf.TrunkAddress && signInUnderWay(w, r, h.d.PBX.SignInUnderWay(r.Context(), engine.TrunkEndpointPrefix+idText(t.ID))) {
 		return
 	}
 	rd := h.lineReader()
@@ -101,6 +107,9 @@ func (h *handlers) testTrunk(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), lines.MaxTestTime)
 	defer cancel()
 	res, err := lines.Test(ctx, probe)
+	if signInUnderWay(w, r, err) {
+		return
+	}
 	if err != nil {
 		routeutil.Internal(w, r, "test", err)
 		return
@@ -113,6 +122,19 @@ func (h *handlers) testTrunk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.OK(w, r, trunkTest{Result: res, Host: at.Host, Port: at.Port, Transport: string(at.Transport), State: rd.Of(t)})
+}
+
+// signInUnderWay answers 409 trunk_sign_in_under_way, with Retry-After,
+// when err says the line's last sign-in still waits for its answer
+// (pbx.SignInUnderWay, #1867), and says whether it did.
+func signInUnderWay(w http.ResponseWriter, r *http.Request, err error) bool {
+	var under pbx.SignInUnderWay
+	if !errors.As(err, &under) {
+		return false
+	}
+	w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(under.RetryAfter.Seconds()))))
+	routeutil.Fail(w, r, http.StatusConflict, "api_errors.trunk_sign_in_under_way", "trunk_sign_in_under_way")
+	return true
 }
 
 // addressPassword stands in for a line's password where only its address

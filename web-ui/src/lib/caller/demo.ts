@@ -203,6 +203,9 @@ class DemoMedia implements Media {
 	async microphone() {
 		return new DemoStream() as unknown as MediaStream;
 	}
+	silence() {
+		return { stream: new DemoStream() as unknown as MediaStream, stop: () => undefined };
+	}
 	streamOf() {
 		return new DemoStream() as unknown as MediaStream;
 	}

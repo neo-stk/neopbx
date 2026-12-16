@@ -42,6 +42,12 @@
 		moveBusy?: boolean;
 		/** Status of a move of this call (ringing on the target, or why it failed) */
 		moveNote?: { message: string; error?: boolean } | null;
+		/**
+		 * An emergency call the far end can't hear yet (P84, P84a): the note
+		 * while `off`, and while the microphone is `missing` the one action
+		 * that turns it on.
+		 */
+		microphone?: { off: boolean; missing: boolean; turnOn: () => void; busy: boolean } | null;
 		on: {
 			mute: () => void;
 			hold: () => void;
@@ -78,6 +84,7 @@
 		contact = null,
 		moveBusy = false,
 		moveNote = null,
+		microphone = null,
 		on,
 		takingFax = false
 	}: Props = $props();
@@ -293,6 +300,15 @@
 				><Glyph name="mini" size={20} /><span>{t('caller.mini.open')}</span></button
 			>
 		{/if}
+		<!-- In the page empty first and filled when it applies, so a screen reader announces it -->
+		{#if microphone}<p class="mic-off" role="status">{microphone.off ? t('caller.call.mic_off') : ''}</p>{/if}
+		{#if microphone?.missing}
+			<div class="mic-on">
+				<Btn variant="primary" disabled={microphone.busy} onclick={microphone.turnOn}
+					>{t('caller.call.mic_turn_on')}</Btn
+				>
+			</div>
+		{/if}
 		{#if moveNote}
 			<p class={['move-note', moveNote.error && 'err']} role="status">{moveNote.message}</p>
 		{/if}
@@ -446,6 +462,19 @@
 	}
 	.move-note.err {
 		color: var(--np-red);
+	}
+	.mic-off {
+		margin: var(--np-space-3) 0 0;
+		color: var(--np-red);
+		text-align: center;
+	}
+	.mic-off:empty {
+		margin: 0;
+	}
+	.mic-on {
+		display: flex;
+		justify-content: center;
+		margin-top: var(--np-space-2);
 	}
 	.contact {
 		margin-top: var(--np-space-4);

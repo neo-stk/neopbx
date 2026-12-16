@@ -6136,7 +6136,7 @@
       "summary": "Have Asterisk send a trunk's registration again now.",
       "route": "POST /api/trunks/{id}/register",
       "permission": "trunk.edit",
-      "description": "The provider answers after the command returns; neopbx trunks status shows the result.",
+      "description": "The provider answers after the command returns; neopbx trunks status shows the result. On NeoPBX's Asterisk a trunk takes one sign-in at a time: while its last one waits for the provider's answer, at most 70 seconds, the command is refused with trunk_sign_in_under_way (exit 6) and the trunk signs in by itself.",
       "args": [
         {
           "name": "id",
@@ -7232,6 +7232,31 @@
       "route": "GET /api/emergency/numbers",
       "examples": [
         "neopbx emergency numbers"
+      ]
+    },
+    {
+      "name": "emergency check",
+      "summary": "Say whether a dialled number is an emergency call for you.",
+      "route": "POST /api/emergency/check",
+      "description": "Reads the number as the call engine does when you dial it: your department's outside lines, the country of your device's site and the server's. Nothing is dialled.",
+      "flags": [
+        {
+          "name": "number",
+          "in": "body",
+          "type": "string",
+          "help": "the number as dialled",
+          "required": true
+        },
+        {
+          "name": "device",
+          "in": "body",
+          "type": "string",
+          "help": "one of your devices, for the country of its site",
+          "field": "device_id"
+        }
+      ],
+      "examples": [
+        "neopbx emergency check --number 9112"
       ]
     },
     {

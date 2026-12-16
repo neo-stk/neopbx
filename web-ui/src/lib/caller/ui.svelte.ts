@@ -97,7 +97,12 @@ class CallerUi {
 
 	/** The words of a softphone or server error */
 	errorText(err: unknown): string {
-		if (err instanceof SoftphoneError) return t(ERROR_KEY[err.code]);
+		if (err instanceof SoftphoneError) {
+			// Say which it is: no microphone, or another program holds it
+			if (err.microphone === 'missing') return t('softphone.error.microphone_missing');
+			if (err.microphone === 'busy') return t('softphone.error.microphone_busy');
+			return t(ERROR_KEY[err.code]);
+		}
 		if (err instanceof ApiError && err.message) return err.message;
 		return t('webcaller.call_failed');
 	}
@@ -144,7 +149,10 @@ class CallerUi {
 	/** Places a call to a number or a name's number; says why when it cannot */
 	async dial(input: string): Promise<boolean> {
 		this.failure = '';
-		const n = cleanNumber(input);
+		// A number, or an emergency number the server reads in a form the
+		// field would refuse (112p4, "112 ext 5"): the softphone sends the
+		// bare number (P158a (5))
+		const n = cleanNumber(input) ?? (caller.phone?.phone.dialTargetOf(input.trim()) || null);
 		if (!n) {
 			this.say(t('webcaller.number_needed'));
 			return false;

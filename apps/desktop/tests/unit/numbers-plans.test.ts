@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { cleanNumber, numberOfLink, PLUS_PREFIXES } from '../../src/numbers.ts';
+import { cleanNumber, isEmergencyNumber, numberOfLink, PLUS_PREFIXES } from '../../src/numbers.ts';
 
 // The server's number plans: the server decides by them which dialled
 // strings are emergency calls.
@@ -32,6 +32,17 @@ const plans: Plan[] = fs
  */
 const formsByCountry = JSON.parse(
 	fs.readFileSync(path.resolve(plansDir, '../testdata/emergency_forms.json'), 'utf8')
+) as Record<string, Record<string, string>>;
+
+/**
+ * How the server reads dialled strings: each country's forms with what
+ * phones, links and people add after them, and strings that only look like
+ * one, mapped to the number it sends or "" (numbering/testdata/
+ * emergency_readings.json, which TestEmergencyReadingsFileIsCurrent keeps
+ * current, P157b).
+ */
+const readingsByCountry = JSON.parse(
+	fs.readFileSync(path.resolve(plansDir, '../testdata/emergency_readings.json'), 'utf8')
 ) as Record<string, Record<string, string>>;
 
 function serverForms(p: Plan): Set<string> {
@@ -65,6 +76,23 @@ describe('cleanNumber and the number plans (#1325)', () => {
 		expect(cleanNumber('#31# +49 112')).toBe('#31#+49112');
 		expect(numberOfLink('tel:3651+33-17')).toBe('3651+3317');
 	});
+});
+
+describe('isEmergencyNumber reads a number as the server does (P157b)', () => {
+	for (const p of plans) {
+		it(`${p.country}: every dialable string of the server's readings`, () => {
+			const list = { country: p.country, numbers: p.emergency.numbers, forms: formsByCountry[p.country]! };
+			const wrong = Object.entries(readingsByCountry[p.country]!).flatMap(([dialled, want]) => {
+				// Tones, URI parameters and letters are no number here: the
+				// app takes no such link or selection at all.
+				if (cleanNumber(dialled) === null) return [];
+				return isEmergencyNumber(dialled, [list]) === (want !== '')
+					? []
+					: [`${dialled}: the server says "${want}"`];
+			});
+			expect(wrong).toEqual([]);
+		});
+	}
 });
 
 describe('cleanNumber keeps the 0 of countries without a national prefix', () => {

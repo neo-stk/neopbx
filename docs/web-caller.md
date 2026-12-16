@@ -257,7 +257,39 @@ What it does:
 - Tones: ringback (the German one, 425 Hz, 1 s on, 4 s off) while a call rings without early
   media, and a ring tone on the chosen device. Both are generated with Web Audio; no sound files.
 - The microphone is opened only for a call and closed with the last one, so the browser's
-  recording mark goes away. `requestMicrophone()` asks ahead and closes it again.
+  recording mark goes away. `requestMicrophone()` asks ahead and closes it again. One request is
+  open at a time: a call, an answer, a turn-on or a change of microphone while the prompt is open
+  shares it, so no second stream is left open after the calls.
+- An emergency call is never refused for the microphone (P84, P84a). It waits at most a second for
+  the microphone; when the browser blocks it, has none or leaves its prompt open, the call goes out
+  with a silent track that sends packets from the first moment (`Media.silence()`: a constant
+  source at 0 into a Web Audio destination, in an audio context of the call's own), so a key
+  pressed on the call reaches the far end. The call's own click lets the context run under the
+  browser's autoplay rules; a call placed without a click on the page (the desktop app's tray, a
+  `tel:` link) starts sending at the next click or key press, and the desktop app lets audio start
+  without one (P84b). The microphone joins the call when the person allows
+  it, or with `turnOnMicrophone(id)` or a change of microphone, without a re-INVITE; the silent
+  track and its context end then, or with the call. A microphone allowed after the call ended is
+  closed at once. The call's `microphone_off` stays until the far end can hear the person (the
+  microphone is on the call and the call is neither muted nor on hold); `microphone_missing` says
+  the microphone is not on it yet. When turning it on fails, the call screen says why: the browser
+  blocks it, there is no microphone, or another program uses it (`SoftphoneError.microphone`).
+  Whether a number is an emergency number the server says: while
+  the microphone opens, the softphone asks `POST /api/emergency/check` (`neopbx emergency check`),
+  which reads the number as the call engine does for the person at this device, with their
+  department's outside lines (`9112`) and the country of the device's site (`144` at an Austrian
+  site). A call that gets its microphone does not wait for the answer. The server's answer within
+  the second decides; without one (no answer in time, an error) the softphone reads the number
+  itself (`softphone/emergency.ts`): the server's list from `GET /api/emergency/numbers`, a run of
+  `#` as the send key, any number of codes that hide or show the number before it, France's 3651
+  only on a French server; without the list every country's numbers count (P90). Any other number
+  is still refused without a microphone.
+- An emergency number in a form that is no SIP target and that the number field refuses (a pause
+  or tones after it, an extension written down, a plus after more than one code: `112p4`,
+  `112 ext 5`, `112,1`, `#31#*31#+49112`) goes out as the bare emergency number, as the server would
+  place it (`Softphone.dialTargetOf`, P158a (5)). Any other such text is still no number. The
+  softphone's reading is tested against every string of `numbering/testdata/emergency_readings.json`
+  (`emergency-readings.test.ts`).
 - Quality: every two seconds per call from `getStats()`: loss, concealment, jitter, round trip,
   bitrate and codec, with a score on the MOS scale, a level and the main reason; a summary to the
   server when the call ends ([call-quality.md](call-quality.md)).
@@ -342,7 +374,8 @@ is on hold or reconnecting.
 
 The first time a browser opens the caller it offers an audio test (speaker, microphone with its
 level, a test sound, Start). When the browser blocks the microphone, a call shows what to
-do and one button that asks again.
+do and one button that asks again. An emergency call goes out anyway; its call screen says the
+emergency service can't hear you, with one button that turns the microphone on.
 
 A call the phone system knows as a fax (`kind: fax` with its `fax` member, kept current by `call.fax`) shows as a fax: the fax mark, "Incoming fax" or "Outgoing fax" with the box, and the page (of the page count when it is a sent fax); it has no controls but Hang up. On an answered voice call from outside, a person with a fax box of their own has Take as fax, a round key with its word like the others (`POST /api/calls/{id}/fax`).
 

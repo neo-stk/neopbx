@@ -99,10 +99,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get callElsewhereTaking => 'جارٍ تولّي المكالمة…';
 
   @override
+  String get callEmergencyNotPlaced => 'لم تخرج مكالمة الطوارئ. استخدم هاتفًا آخر.';
+
+  @override
   String get callEmergencyOpen => 'فتح تطبيق الاتصال';
 
   @override
   String get callEmergencyText => 'تُجرى مكالمات الطوارئ عبر تطبيق الاتصال في الهاتف وليس عبر NeoPBX.';
+
+  @override
+  String get callEmergencyThroughPbx => 'لا يوجد في هذا الجهاز تطبيق اتصال، لذلك تمر مكالمة الطوارئ عبر NeoPBX.';
 
   @override
   String get callEmergencyTitle => 'مكالمة طوارئ';
