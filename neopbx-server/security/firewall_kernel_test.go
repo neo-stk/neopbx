@@ -22,7 +22,8 @@ func TestTheFirewallSetOnARealKernel(t *testing.T) {
 	if mode == "" {
 		t.Skip("NEOPBX_TEST_NFT is not set")
 	}
-	fw, reason := DetectNFTables(t.Context())
+	table, _ := FirewallTableName("kerneltest")
+	fw, reason := DetectNFTables(t.Context(), table)
 	if mode == "denied" {
 		if fw != nil || reason != FirewallNoPermission {
 			t.Fatalf("without the right: firewall %v, reason %q", fw, reason)
@@ -34,10 +35,10 @@ func TestTheFirewallSetOnARealKernel(t *testing.T) {
 	}
 	entries := FirewallEntries([]netip.Prefix{netip.MustParsePrefix("10.213.47.0/24")},
 		[]netip.Prefix{netip.MustParsePrefix("10.213.47.12/32"), netip.MustParsePrefix("10.213.47.2/32")})
-	if err := fw.Apply(t.Context(), entries, []int{5060}); err != nil {
+	if err := fw.Apply(t.Context(), entries, []SIPPort{{Proto: "udp", Port: 5060}}); err != nil {
 		t.Fatal(err)
 	}
-	out, err := exec.Command("nft", "list", "table", "inet", FirewallTable).CombinedOutput()
+	out, err := exec.Command("nft", "list", "table", "inet", table).CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
@@ -80,7 +81,7 @@ func TestTheFirewallSetOnARealKernel(t *testing.T) {
 	if err := fw.Clear(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.Command("nft", "list", "table", "inet", FirewallTable).CombinedOutput(); err == nil {
+	if out, err := exec.Command("nft", "list", "table", "inet", table).CombinedOutput(); err == nil {
 		t.Errorf("the table is still there after Clear:\n%s", out)
 	}
 }

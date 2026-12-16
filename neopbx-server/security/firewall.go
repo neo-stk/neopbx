@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/netip"
 	"os/exec"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,9 +21,34 @@ import (
 // SIP ports; the server rebuilds it from the list and empties it when it
 // stops. Elsewhere Asterisk's ACL rejects such packets as before.
 
-// FirewallTable is the nftables table the server owns. Nothing else of
-// the packet filter is touched.
-const FirewallTable = "neopbx_sip"
+// FirewallTablePrefix starts the name of every nftables table a server
+// owns; FirewallTableName adds the instance. Nothing else of the packet
+// filter is touched.
+const FirewallTablePrefix = "neopbx_sip_"
+
+var instanceName = regexp.MustCompile(`^[a-z0-9]{1,32}$`)
+
+// FirewallTableName is the table of one server instance, named after its
+// id, so two servers on one host keep a table each. ok is false for an
+// id that is not 1 to 32 lower-case letters and digits.
+func FirewallTableName(instance string) (name string, ok bool) {
+	if !instanceName.MatchString(instance) {
+		return "", false
+	}
+	return FirewallTablePrefix + instance, true
+}
+
+// SIPPort is a SIP listener's port with its transport's protocol: "udp"
+// for UDP, "tcp" for TCP and TLS.
+type SIPPort struct {
+	Proto string
+	Port  int
+}
+
+// Valid reports a port of 1 to 65535 with protocol udp or tcp.
+func (p SIPPort) Valid() bool {
+	return (p.Proto == "udp" || p.Proto == "tcp") && p.Port > 0 && p.Port <= 65535
+}
 
 // FirewallEntries are the networks of the block list the firewall drops:
 // each blocked network minus every protected one (an allowed network, a
@@ -99,16 +125,24 @@ func normalize(in []netip.Prefix) []netip.Prefix {
 	return out
 }
 
-// FirewallScript is the nftables script that replaces the server's table
-// in one transaction: a set for IPv4 and one for IPv6 networks, and one
-// input chain that drops what they send to the SIP ports. Without
-// entries or ports the table is only removed.
-func FirewallScript(entries []netip.Prefix, ports []int) string {
+// FirewallScript is the nftables script that replaces the table in one
+// transaction: a set for IPv4 and one for IPv6 networks, and one input
+// chain that drops what they send to each SIP listener's port, with that
+// listener's protocol only. Without entries or ports the table is only
+// removed. The table name comes from FirewallTableName, the networks from
+// netip and the ports are numbers: nothing else reaches the script.
+func FirewallScript(table string, entries []netip.Prefix, ports []SIPPort) string {
 	var b strings.Builder
 	// "add" before "delete" makes the delete succeed when the table is
 	// not there yet; the whole script applies or nothing does
-	fmt.Fprintf(&b, "add table inet %s\ndelete table inet %s\n", FirewallTable, FirewallTable)
-	if len(entries) == 0 || len(ports) == 0 {
+	fmt.Fprintf(&b, "add table inet %s\ndelete table inet %s\n", table, table)
+	byProto := map[string][]string{}
+	for _, p := range ports {
+		if p.Valid() && !slices.Contains(byProto[p.Proto], strconv.Itoa(p.Port)) {
+			byProto[p.Proto] = append(byProto[p.Proto], strconv.Itoa(p.Port))
+		}
+	}
+	if len(entries) == 0 || len(byProto) == 0 {
 		return b.String()
 	}
 	var v4, v6 []string
@@ -119,12 +153,7 @@ func FirewallScript(entries []netip.Prefix, ports []int) string {
 			v6 = append(v6, e.String())
 		}
 	}
-	ps := make([]string, 0, len(ports))
-	for _, p := range ports {
-		ps = append(ps, strconv.Itoa(p))
-	}
-	portSet := "{ " + strings.Join(ps, ", ") + " }"
-	fmt.Fprintf(&b, "table inet %s {\n", FirewallTable)
+	fmt.Fprintf(&b, "table inet %s {\n", table)
 	set := func(name, typ string, elems []string) {
 		fmt.Fprintf(&b, "\tset %s {\n\t\ttype %s\n\t\tflags interval\n", name, typ)
 		if len(elems) > 0 {
@@ -135,8 +164,14 @@ func FirewallScript(entries []netip.Prefix, ports []int) string {
 	set("blocked4", "ipv4_addr", v4)
 	set("blocked6", "ipv6_addr", v6)
 	b.WriteString("\tchain input {\n\t\ttype filter hook input priority filter - 10; policy accept;\n")
-	fmt.Fprintf(&b, "\t\tip saddr @blocked4 meta l4proto { tcp, udp } th dport %s drop\n", portSet)
-	fmt.Fprintf(&b, "\t\tip6 saddr @blocked6 meta l4proto { tcp, udp } th dport %s drop\n", portSet)
+	for _, proto := range []string{"udp", "tcp"} {
+		if ps := byProto[proto]; len(ps) > 0 {
+			slices.SortFunc(ps, func(a, b string) int { x, _ := strconv.Atoi(a); y, _ := strconv.Atoi(b); return x - y })
+			set := "{ " + strings.Join(ps, ", ") + " }"
+			fmt.Fprintf(&b, "\t\tip saddr @blocked4 %s dport %s drop\n", proto, set)
+			fmt.Fprintf(&b, "\t\tip6 saddr @blocked6 %s dport %s drop\n", proto, set)
+		}
+	}
 	b.WriteString("\t}\n}\n")
 	return b.String()
 }
@@ -144,13 +179,15 @@ func FirewallScript(entries []netip.Prefix, ports []int) string {
 // Firewall is the packet filter the server keeps its table in.
 type Firewall interface {
 	// Apply replaces the table with these entries and ports.
-	Apply(ctx context.Context, entries []netip.Prefix, ports []int) error
+	Apply(ctx context.Context, entries []netip.Prefix, ports []SIPPort) error
 	// Clear removes the table.
 	Clear(ctx context.Context) error
 }
 
-// NFTables runs the nft command.
+// NFTables runs the nft command on one table.
 type NFTables struct {
+	// Table is the table's name (FirewallTableName).
+	Table string
 	// Run runs nft with the script on its standard input; nil runs the
 	// nft on the path.
 	Run func(ctx context.Context, script string) error
@@ -171,13 +208,13 @@ func (n NFTables) run(ctx context.Context, script string) error {
 }
 
 // Apply implements Firewall.
-func (n NFTables) Apply(ctx context.Context, entries []netip.Prefix, ports []int) error {
-	return n.run(ctx, FirewallScript(entries, ports))
+func (n NFTables) Apply(ctx context.Context, entries []netip.Prefix, ports []SIPPort) error {
+	return n.run(ctx, FirewallScript(n.Table, entries, ports))
 }
 
 // Clear implements Firewall.
 func (n NFTables) Clear(ctx context.Context) error {
-	return n.run(ctx, FirewallScript(nil, nil))
+	return n.run(ctx, FirewallScript(n.Table, nil, nil))
 }
 
 // Why the server does not manage the firewall.
@@ -194,11 +231,11 @@ var ErrNoNFT = errors.New("nft is not installed")
 // DetectNFTables reports whether the server may manage its table: nft is
 // installed and an empty table goes in, which needs the right to change
 // the packet filter (CAP_NET_ADMIN). It answers the reason when not.
-func DetectNFTables(ctx context.Context) (*NFTables, string) {
+func DetectNFTables(ctx context.Context, table string) (*NFTables, string) {
 	if _, err := exec.LookPath("nft"); err != nil {
 		return nil, FirewallNoNFT
 	}
-	n := &NFTables{}
+	n := &NFTables{Table: table}
 	if err := n.Clear(ctx); err != nil {
 		if strings.Contains(err.Error(), "Operation not permitted") || strings.Contains(err.Error(), "Permission denied") {
 			return nil, FirewallNoPermission

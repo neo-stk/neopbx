@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -15,13 +16,13 @@ import (
 type recordingFirewall struct {
 	mu      sync.Mutex
 	entries []netip.Prefix
-	ports   []int
+	ports   []SIPPort
 	applies int
 	cleared int
 	fail    error
 }
 
-func (f *recordingFirewall) Apply(_ context.Context, entries []netip.Prefix, ports []int) error {
+func (f *recordingFirewall) Apply(_ context.Context, entries []netip.Prefix, ports []SIPPort) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fail != nil {
@@ -89,8 +90,8 @@ func TestTheSIPBlockerKeepsTrunksPhonesAndAllowedAddressesOut(t *testing.T) {
 	if err := b.Sync(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if len(fw.ports) != 2 || fw.ports[0] != 5060 || fw.ports[1] != 5061 {
-		t.Errorf("ports %v, want the SIP ports 5060 and 5061", fw.ports)
+	if want := []SIPPort{{"udp", 5060}, {"tcp", 5060}, {"tcp", 5061}}; !slices.Equal(fw.ports, want) {
+		t.Errorf("ports %v, want each listener's port with its protocol %v", fw.ports, want)
 	}
 	for _, kept := range []string{
 		"198.51.100.200", "198.51.100.203", // allowed network
@@ -160,7 +161,7 @@ func TestTheSIPBlockerWaitsForTheConfigurationAndSaysWhyItIsOff(t *testing.T) {
 // The set follows the list at once and is emptied when the server stops.
 func TestTheSIPBlockerFollowsTheListAndEmptiesTheSetAtTheEnd(t *testing.T) {
 	s := New(Options{})
-	lastSIP.Store(&sipModel{ports: []int{5060}})
+	lastSIP.Store(&sipModel{ports: []SIPPort{{Proto: "udp", Port: 5060}}})
 	t.Cleanup(func() { lastSIP.Store(nil) })
 	fw := &recordingFirewall{}
 	b := &SIPBlocker{S: s, Firewall: fw}
@@ -217,5 +218,53 @@ func TestTheBlockerSaysWhichNetworksItsSetDrops(t *testing.T) {
 	b.Firewall = nil
 	if b.Covers(netip.MustParsePrefix("192.0.2.66/32")) {
 		t.Error("without the firewall nothing is covered")
+	}
+}
+
+// A trunk's host name that cannot be looked up keeps the addresses its
+// last lookup gave: the set never takes the trunk in because the
+// resolver failed once (decision P154a).
+func TestAFailedLookupKeepsTheTrunksLastAddressesOut(t *testing.T) {
+	s := New(Options{})
+	s.matcher.Store(NewMatcher([]Rule{rule(t, ActionBlock, "203.0.113.0/24")}))
+	cfg := astconf.Config{
+		System: astconf.System{UDP: astconf.Listener{Enabled: true, Port: 5060}},
+		Trunks: []astconf.Trunk{{Host: "sip.provider.example"}},
+	}
+	lastSIP.Store(sipModelOf(cfg, nil))
+	t.Cleanup(func() { lastSIP.Store(nil) })
+	fw := &recordingFirewall{}
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	fail := false
+	b := &SIPBlocker{S: s, Firewall: fw, Now: func() time.Time { return now },
+		Contacts: func(context.Context) ([]netip.Addr, error) { return nil, nil },
+		Resolve: func(context.Context, string) ([]netip.Addr, error) {
+			if fail {
+				return nil, errors.New("no answer")
+			}
+			return []netip.Addr{netip.MustParseAddr("203.0.113.20")}, nil
+		}}
+	trunk := netip.MustParseAddr("203.0.113.20")
+	held := func() bool {
+		for _, e := range fw.entries {
+			if e.Contains(trunk) {
+				return true
+			}
+		}
+		return false
+	}
+	if err := b.Sync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if held() {
+		t.Fatalf("the trunk's address is in the set: %v", fw.entries)
+	}
+	fail = true
+	now = now.Add(time.Hour)
+	if err := b.Sync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if held() {
+		t.Errorf("after a failed lookup the trunk's last address is in the set: %v", fw.entries)
 	}
 }

@@ -78,12 +78,16 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 func sipModelOf(c astconf.Config, own []netip.Addr) *sipModel {
 	out := &sipModel{own: slices.Clone(own)}
 	s := c.System
-	for _, l := range []astconf.Listener{s.UDP, s.TCP, s.TLS} {
-		if l.Enabled && l.Port > 0 && !slices.Contains(out.ports, l.Port) {
-			out.ports = append(out.ports, l.Port)
+	// Each listener with its own protocol: TLS is TCP
+	for _, l := range []struct {
+		astconf.Listener
+		proto string
+	}{{s.UDP, "udp"}, {s.TCP, "tcp"}, {s.TLS, "tcp"}} {
+		p := SIPPort{Proto: l.proto, Port: l.Port}
+		if l.Enabled && p.Valid() && !slices.Contains(out.ports, p) {
+			out.ports = append(out.ports, p)
 		}
 	}
-	slices.Sort(out.ports)
 	if a, err := netip.ParseAddr(s.ExternalAddress); err == nil {
 		out.own = append(out.own, a.Unmap())
 	}

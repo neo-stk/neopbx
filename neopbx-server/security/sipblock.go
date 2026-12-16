@@ -34,7 +34,7 @@ const syncEvery = 30 * time.Second
 // sipModel is what the last configuration says about SIP: the ports the
 // set covers, the trunks' hosts and the server's own addresses (Part.Fill).
 type sipModel struct {
-	ports      []int
+	ports      []SIPPort
 	trunkHosts []string
 	own        []netip.Addr
 }

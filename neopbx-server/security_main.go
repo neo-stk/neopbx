@@ -10,6 +10,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/ami"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
+	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
@@ -99,9 +100,10 @@ func (a amiFaxSessions) FaxSession(ctx context.Context, channel string) (engine.
 // CAP_NET_ADMIN, which the installer and the compose file grant only on
 // request. Elsewhere, or with NEOPBX_SIP_FIREWALL=off, Asterisk's ACL
 // keeps them out and the status says why.
-func startSIPBlocker(ctx context.Context, cfg *config.Config, sec *security.Service, contacts func(context.Context) ([]netip.Addr, error),
+func startSIPBlocker(ctx context.Context, cfg *config.Config, db *store.DB, sec *security.Service, contacts func(context.Context) ([]netip.Addr, error),
 	registry *jobs.Registry) *security.SIPBlocker {
 	b := &security.SIPBlocker{S: sec, Contacts: contacts}
+	table := ""
 	switch {
 	case cfg.SIPFirewall == "off":
 		b.Reason = security.FirewallOff
@@ -109,7 +111,17 @@ func startSIPBlocker(ctx context.Context, cfg *config.Config, sec *security.Serv
 		// A simulated Asterisk listens on no SIP port
 		b.Reason = security.FirewallOff
 	default:
-		fw, reason := security.DetectNFTables(ctx)
+		// The table is named after this server, so two on one host keep
+		// a table each
+		id, err := bridges.ServerID(ctx, db)
+		name, ok := security.FirewallTableName(id)
+		if err != nil || !ok {
+			log.Printf("WARN: blocked SIP addresses: no id for the firewall table (%v)", err)
+			b.Reason = security.FirewallFailed
+			break
+		}
+		table = name
+		fw, reason := detectFirewall(ctx, table)
 		if fw == nil {
 			b.Reason = reason
 		} else {
@@ -121,7 +133,17 @@ func startSIPBlocker(ctx context.Context, cfg *config.Config, sec *security.Serv
 		log.Printf("Blocked SIP addresses: Asterisk rejects them (firewall: %s)", b.Reason)
 		return b
 	}
-	log.Printf("Blocked SIP addresses: the firewall drops them (nftables table inet %s)", security.FirewallTable)
+	log.Printf("Blocked SIP addresses: the firewall drops them (nftables table inet %s)", table)
 	registry.Add("sip firewall", b.Run)
 	return b
+}
+
+// detectFirewall finds out whether the server may manage its table; tests
+// replace it.
+var detectFirewall = func(ctx context.Context, table string) (security.Firewall, string) {
+	fw, reason := security.DetectNFTables(ctx, table)
+	if fw == nil {
+		return nil, reason
+	}
+	return fw, reason
 }
