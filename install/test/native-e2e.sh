@@ -84,6 +84,10 @@ user_backups='^/etc/(passwd|group|shadow|gshadow)-$|^/var/log/(lastlog|faillog)$
 pid() { systemctl show -p MainPID --value "$1"; }
 mode() { stat -c '%U:%G %a' "$1"; }
 ast() { timeout 10 /opt/neopbx/asterisk/sbin/asterisk -C /etc/asterisk/asterisk.conf -rx "$1"; }
+# moh_files: how many files Asterisk lists in the default music on hold
+# class
+moh_files() { ast "moh show files" | awk '/^Class: /{c=($2=="default")} c && /File:/{n++} END{print n+0}'; }
+moh_listed() { [ "$(moh_files)" -gt 0 ]; }
 
 # wait_for WHAT SECONDS COMMAND...: until the command succeeds
 wait_for() {
@@ -164,6 +168,9 @@ grep -qw asterisk <<<"$(id -nG neopbx)" || fail "neopbx is not in the group aste
 # server fills
 [ -d /var/lib/neopbx-media/moh ] || fail "the server made no music on hold folder in /var/lib/neopbx-media"
 runuser -u asterisk -- ls /var/lib/neopbx-media/moh >/dev/null || fail "Asterisk cannot read the media folder"
+music=$(readlink -f /var/lib/neopbx-media/moh/default)
+[ "$(mode "$music")" = "neopbx:asterisk 2750" ] || fail "the music folder is $(mode "$music")"
+wait_for "Asterisk to list the default music on hold" 30 moh_listed
 for d in /var/lib/asterisk /var/spool/asterisk /var/log/asterisk /var/cache/asterisk /run/asterisk; do
 	[ "$(mode "$d")" = "asterisk:asterisk 750" ] || fail "$d is $(mode "$d")"
 done
@@ -239,10 +246,18 @@ systemctl start neopbx-asterisk-logrotate.service
 [ "$(systemctl show -p ConditionResult --value neopbx-asterisk-logrotate.service)" = no ] ||
 	fail "the rotation ran without log files"
 echo 'NEOPBX_ASTERISK_LOG_FILES=on' >>/etc/neopbx/neopbx.env
+# With this restart: a music folder as a sound pack unpacked before #359
+# left it, the server's own group and mode 750 (#1885)
+chgrp -R neopbx "$music" && chmod 750 "$music"
+ast "moh reload" >/dev/null
+[ "$(moh_files)" = 0 ] || fail "Asterisk still lists music it cannot read: $(ast 'moh show files')"
 systemctl restart "$SERVER"
 wait_for "messages.log and security.log after NEOPBX_ASTERISK_LOG_FILES=on" 60 \
 	test -f /var/log/asterisk/messages.log -a -f /var/log/asterisk/security.log
 wait_for "the link after the server's restart" 60 connected
+[ "$(mode "$music")" = "neopbx:asterisk 2750" ] || fail "the music folder after the restart is $(mode "$music")"
+wait_for "the music on hold back in Asterisk after the restart" 30 moh_listed
+pass "a music folder Asterisk could not read is put right by the server's restart"
 systemctl start neopbx-asterisk-logrotate.service || fail "the rotation service failed"
 [ "$(systemctl show -p ConditionResult --value neopbx-asterisk-logrotate.service)" = yes ] ||
 	fail "the rotation service skipped the log files"

@@ -7266,6 +7266,31 @@
       ]
     },
     {
+      "name": "emergency check",
+      "summary": "Say whether a dialled number is an emergency call for you.",
+      "route": "POST /api/emergency/check",
+      "description": "Reads the number as the call engine does when you dial it: your department's outside lines, the country of your device's site and the server's. Nothing is dialled.",
+      "flags": [
+        {
+          "name": "number",
+          "in": "body",
+          "type": "string",
+          "help": "the number as dialled",
+          "required": true
+        },
+        {
+          "name": "device",
+          "in": "body",
+          "type": "string",
+          "help": "one of your devices, for the country of its site",
+          "field": "device_id"
+        }
+      ],
+      "examples": [
+        "neopbx emergency check --number 9112"
+      ]
+    },
+    {
       "name": "emergency set",
       "summary": "Set the server's emergency trunk and caller ID.",
       "route": "PUT /api/emergency",
@@ -22875,6 +22900,18 @@
     {
       "route": "POST /api/me/devices/{id}/push/decline",
       "reason": "The phone a wake rang declines with its own device credential."
+    },
+    {
+      "route": "PUT /api/me/push",
+      "reason": "Only the phone app, signed in without a calling device, registers its push token for the account."
+    },
+    {
+      "route": "DELETE /api/me/push",
+      "reason": "Only the phone app removes its own account push registration."
+    },
+    {
+      "route": "GET /api/me/push/pending",
+      "reason": "The phone authenticates with its own device credential."
     },
     {
       "route": "POST /api/webcaller/push/subscriptions",

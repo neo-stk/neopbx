@@ -9,6 +9,7 @@
  *   await caller.dial('202');
  */
 
+import { followEmergencyList } from '#lib/softphone/emergency.ts';
 import { ApiError } from '#lib/api/client.ts';
 import { lookupNumber, type PhonebookLookup } from '#lib/api/phonebook.ts';
 import {
@@ -131,6 +132,9 @@ class Caller {
 		this.stops.push(phone.phone.subscribe((s) => this.follow(s)));
 		phone.start();
 		void profileRead.then(() => this.ownCalls?.refresh());
+		// The server's emergency numbers, so an emergency call goes out
+		// without a microphone too (P84); without them every country's count
+		this.stops.push(poll(() => followEmergencyList(phone.phone), { every: 3_600_000 }));
 		startLiveEvents();
 		this.stops.push(poll(() => this.loadColleagues(), { every: 15_000 }));
 		this.stops.push(poll(() => this.ownCalls?.refresh() ?? Promise.resolve(), { every: 30_000 }));

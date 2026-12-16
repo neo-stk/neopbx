@@ -15,6 +15,7 @@
 	import { callerFax } from './fax.svelte.ts';
 	import CallPanel from './CallPanel.svelte';
 	import IncomingPanel from './IncomingPanel.svelte';
+	import { microphoneView } from './microphone.ts';
 	import { mini } from './mini.svelte.ts';
 	import { secondNow } from './tick.svelte.ts';
 	import type { CallSnapshot } from '#lib/softphone/types.ts';
@@ -148,6 +149,20 @@
 		}
 		replyReady = Boolean(num && num.toLowerCase() !== 'anonymous' && caller.hasSMS);
 	});
+
+	// An emergency call that went out without the microphone (P84)
+	let micBusy = $state(false);
+	async function turnOnMicrophone(id: string) {
+		micBusy = true;
+		try {
+			await phone?.phone.turnOnMicrophone(id);
+		} catch (err) {
+			// Blocked, no microphone or in use by another program
+			ui.say(ui.errorText(err));
+		} finally {
+			micBusy = false;
+		}
+	}
 </script>
 
 {#if current}
@@ -170,6 +185,11 @@
 		waiting={waitingCall ? ringingView(named(waitingCall), nameOf) : null}
 		{moveBusy}
 		{moveNote}
+		microphone={{
+			...microphoneView(current),
+			turnOn: () => void turnOnMicrophone(current.id),
+			busy: micBusy
+		}}
 		on={{
 			mute: () => ui.toggleMute(),
 			hold: () => ui.toggleHold(current),

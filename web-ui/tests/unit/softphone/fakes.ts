@@ -25,12 +25,19 @@ export class FakeTrack {
 	stop() {
 		this.readyState = 'ended';
 	}
+	clones: FakeTrack[] = [];
+	clone() {
+		const t = new FakeTrack(`${this.label}+`);
+		t.enabled = this.enabled;
+		this.clones.push(t);
+		return t;
+	}
 }
 
 export class FakeStream {
 	readonly tracks: FakeTrack[];
-	constructor(label = 'mic') {
-		this.tracks = [new FakeTrack(label)];
+	constructor(label = 'mic', track?: FakeTrack) {
+		this.tracks = [track ?? new FakeTrack(label)];
 	}
 	getAudioTracks() {
 		return this.tracks;
@@ -132,6 +139,11 @@ export class FakeSession implements SipSession {
 	async replaceTrack(track: MediaStreamTrack) {
 		this.tracks.push(track);
 	}
+	/** What setMuted was told, in order */
+	mutes: boolean[] = [];
+	setMuted(muted: boolean) {
+		this.mutes.push(muted);
+	}
 	peerConnection() {
 		return this.pc as unknown as RTCPeerConnection | null;
 	}
@@ -176,9 +188,12 @@ export class FakeUA implements SipUA {
 	connectNow() {
 		this.connectNows++;
 	}
-	call(target: string, _stream: MediaStream): SipSession {
+	/** The stream each call went out with */
+	streams: MediaStream[] = [];
+	call(target: string, stream: MediaStream): SipSession {
 		const s = new FakeSession('outgoing', { number: target, name: '' });
 		this.sessions.push(s);
+		this.streams.push(stream);
 		return s;
 	}
 	on<K extends keyof UAEvents>(event: K, fn: UAEvents[K]) {
@@ -226,7 +241,23 @@ export class FakeOutput implements AudioOutput {
 export class FakeMedia implements Media {
 	permissionState: MicrophoneState = 'unknown';
 	/** What the next microphone() does: a stream, or an error name. */
-	next: 'ok' | 'NotAllowedError' | 'NotFoundError' = 'ok';
+	next: 'ok' | 'NotAllowedError' | 'NotFoundError' | 'pending' = 'ok';
+	/** The microphone() calls left pending (next 'pending'): settle them with allow() or deny() */
+	private waiting: { resolve: (s: MediaStream) => void; reject: (e: unknown) => void; deviceId: string }[] =
+		[];
+	/** The browser allows the pending microphone requests now. */
+	allow() {
+		for (const w of this.waiting.splice(0)) {
+			const stream = new FakeStream(w.deviceId || 'default');
+			this.opened.push({ deviceId: w.deviceId, stream });
+			w.resolve(stream as unknown as MediaStream);
+		}
+	}
+	/** The browser refuses the pending microphone requests now. */
+	deny() {
+		for (const w of this.waiting.splice(0))
+			w.reject(Object.assign(new Error('NotAllowedError'), { name: 'NotAllowedError' }));
+	}
 	opened: { deviceId: string; stream: FakeStream }[] = [];
 	outputs: FakeOutput[] = [];
 	tones: { kind: ToneKind; deviceId: string; stopped: boolean }[] = [];
@@ -236,11 +267,27 @@ export class FakeMedia implements Media {
 	async permission() {
 		return this.permissionState;
 	}
+	streamOf(track: MediaStreamTrack) {
+		return new FakeStream('own', track as unknown as FakeTrack) as unknown as MediaStream;
+	}
 	async microphone(deviceId: string) {
+		if (this.next === 'pending')
+			return new Promise<MediaStream>((resolve, reject) => this.waiting.push({ resolve, reject, deviceId }));
 		if (this.next !== 'ok') throw Object.assign(new Error(this.next), { name: this.next });
 		const stream = new FakeStream(deviceId || 'default');
 		this.opened.push({ deviceId, stream });
 		return stream as unknown as MediaStream;
+	}
+	silences: { stream: FakeStream; stopped: boolean }[] = [];
+	silence() {
+		const entry = { stream: new FakeStream('silence'), stopped: false };
+		this.silences.push(entry);
+		return {
+			stream: entry.stream as unknown as MediaStream,
+			stop: () => {
+				entry.stopped = true;
+			}
+		};
 	}
 	async devices() {
 		return {

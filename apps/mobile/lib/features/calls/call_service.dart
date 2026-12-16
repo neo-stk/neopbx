@@ -353,7 +353,14 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     return AppDevice(systemId: systemId, deviceId: id, sipPassword: password);
   }
 
-  /// Every time the server issues SIP credentials for a phone system.
+  /// Whether the server said this sign-in has no extension on [systemId]
+  /// since its last SIP credentials. Only then does the app register for
+  /// the account's notices; a device not known yet is no reason (#1614).
+  bool noExtensionOf(String systemId) => _slots[systemId]?.noExtension ?? false;
+
+  /// Every time the server issues SIP credentials for a phone system, and
+  /// when it says the sign-in has no extension (then with an empty device
+  /// id and password: [appDeviceOf] is null).
   Stream<AppDevice> get appDeviceChanges => _appDevices.stream;
 
   /// Whether a call a push rang still waits on the phone's call screen.
@@ -1166,6 +1173,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       slot.deviceId = res.deviceId;
       slot.deviceName = res.deviceName;
       slot.sipPassword = res.password;
+      slot.noExtension = false;
       if (!_appDevices.isClosed) {
         _appDevices.add(AppDevice(systemId: slot.system.id, deviceId: res.deviceId, sipPassword: res.password));
       }
@@ -1661,7 +1669,22 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
         slot.retryOnResume = true;
         unawaited(_confirmAppSessionSignedOut(slot));
       } else {
-        _emitRegistrationError(state.error);
+        // A person without an extension may get one later: resuming the app
+        // asks again, and says "no extension" only once (#1614)
+        final noExtension = state.error == ce.CallEngineErrorCode.noExtension;
+        if (!noExtension || !slot.noExtensionShown) _emitRegistrationError(state.error);
+        slot.noExtensionShown = noExtension;
+        if (noExtension) {
+          slot.retryOnResume = true;
+          // The calling device went with the extension: push moves to the
+          // account's notices (#1614)
+          slot.noExtension = true;
+          slot.deviceId = null;
+          slot.sipPassword = null;
+          if (!_appDevices.isClosed) {
+            _appDevices.add(AppDevice(systemId: slot.system.id, deviceId: '', sipPassword: ''));
+          }
+        }
         if (state.error == ce.CallEngineErrorCode.signedOut) {
           unawaited(onSignedOut?.call(slot.system.id, slot.connection.appSessionId));
         }
@@ -1669,6 +1692,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     }
     if (state.registration == ce.RegistrationState.registered && prevReg != ce.RegistrationState.registered) {
       slot.retryOnResume = false;
+      slot.noExtensionShown = false;
       unawaited(_refreshSlotOwnState(slot.system.id));
     }
 
@@ -3534,6 +3558,14 @@ class _SystemSlot {
   }
 
   bool retryOnResume = false;
+
+  // "No extension" was said for this phone system since its last
+  // registration (#1614).
+  bool noExtensionShown = false;
+
+  // The server said this sign-in has no extension, and has issued no SIP
+  // credentials since: push registers for the account (#1614).
+  bool noExtension = false;
 
   // Unregistered because no screen and no call needed it and a push can
   // reach this phone system (#868).

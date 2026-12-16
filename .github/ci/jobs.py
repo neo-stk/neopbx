@@ -279,8 +279,9 @@ JOBS = {
     "mobile-car-ios": ["!", "apps/mobile/packages/car/**"],
     "desktop-calls": [SERVER, WEB, "apps/desktop/**"],
     # The fax printer on Windows and macOS: the desktop app, its printer
-    # program and the server's fax code and routes it sends through (the
-    # apps job runs its Linux part)
+    # program, the server's fax code and routes it sends through, and the
+    # web caller's fax sender the app opens a printout in, with the sheet it
+    # sits in (the apps job runs its Linux part, #1909)
     "desktop-fax": [
         "!",
         "apps/desktop/**",
@@ -288,6 +289,10 @@ JOBS = {
         "neopbx-server/cmd/neopbx-fax-printer/**",
         "neopbx-server/fax/**",
         "neopbx-server/console/routes/fax/**",
+        "web-ui/src/lib/caller/**",
+        "web-ui/src/lib/fax/**",
+        "web-ui/src/lib/api/fax*",
+        "web-ui/src/routes/(caller)/phone/fax/**",
     ],
     "mobile-telecom-android": ["!", "apps/mobile/packages/telecom/**"],
     "mobile-telecom-ios": ["!", "apps/mobile/packages/telecom/**"],

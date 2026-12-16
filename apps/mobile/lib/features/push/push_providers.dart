@@ -63,13 +63,20 @@ final pushServiceProvider = Provider<PushService>((ref) {
     service.testCallName = l10n.pushTestCallName;
   }
 
+  void alerts(NotificationSettings? s) {
+    if (s == null) return;
+    service.setAlertsOff([if (!s.messages) 'message', if (!s.voicemail) 'voicemail', if (!s.fax) 'fax']);
+  }
+
   sync(ref.read(phoneSystemsProvider).value);
   name(ref.read(localeProvider).value);
+  alerts(ref.read(notificationSettingsProvider).value);
   ref
     ..listen(phoneSystemsProvider, (_, next) => sync(next.value))
     ..listen(localeProvider, (_, next) {
       if (next.hasValue) name(next.value);
-    });
+    })
+    ..listen(notificationSettingsProvider, (_, next) => alerts(next.value));
   unawaited(service.start());
   ref.onDispose(() => unawaited(service.dispose()));
   return service;

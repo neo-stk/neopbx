@@ -23392,6 +23392,59 @@
         }
       }
     },
+    "/api/emergency/check": {
+      "post": {
+        "operationId": "checkEmergencyNumber",
+        "tags": ["call_rules"],
+        "summary": "Say whether a dialled string is an emergency call",
+        "description": "Whether the server places the dialled string as an emergency call when the signed-in person dials it from one of their devices, and to which number. It reads the string as the call engine does: the outside lines of the person's department, the country of the device's site or department and the server's country, codes that hide or show the number, pauses and the send key. The web caller asks before it places a call without a microphone. device_id is one of the person's own devices; without it the person's extension decides. A string over 80 characters is none. Needs no permission; at most 60 a minute per person.",
+        "security": [
+          { "session": [] },
+          { "apiToken": [] }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["number"],
+                "additionalProperties": false,
+                "properties": {
+                  "number": { "type": "string", "description": "The string as dialled" },
+                  "device_id": { "type": "string", "description": "One of the person's own devices" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["success", "data"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": { "const": true },
+                    "data": { "$ref": "#/components/schemas/EmergencyCheck" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/SignInRequired" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" },
+          "429": { "$ref": "#/components/responses/RateLimited" }
+        }
+      }
+    },
     "/api/emergency/dry-run": {
       "post": {
         "operationId": "dryRunEmergency",
@@ -39053,6 +39106,19 @@
                   "device_credential": {
                     "type": "string",
                     "writeOnly": true
+                  },
+                  "alerts_off": {
+                    "type": "array",
+                    "description": "The alert wakes the app's notification settings turned off, each named once. The server sends none of them to this device and keeps no pending item for them. Left out, every alert is on.",
+                    "maxItems": 3,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "message",
+                        "voicemail",
+                        "fax"
+                      ]
+                    }
                   }
                 }
               }
@@ -39212,6 +39278,295 @@
               "pattern": "^[0-9]+$"
             }
           },
+          {
+            "name": "handle",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MobilePushPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/me/push": {
+      "put": {
+        "operationId": "registerAccountPush",
+        "tags": [
+          "mobile-push"
+        ],
+        "summary": "Register the phone for the account's notices",
+        "description": "For a sign-in without a calling device (#1614): the phone app's alert token (`android` or `ios_alert`; `ios_voip` is refused, since calls wake only a calling device) for message, voicemail and fax wakes of the account. One registration per sign-in; it ends with the sign-in, with the account's disabling and its deletion, and a new device credential drops the earlier registration's items. The same token leaves any other registration. Needs the session or app session, not a SIP password.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Neopbx-Sip-Password",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "writeOnly": true
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "platform",
+                  "kind",
+                  "token",
+                  "app_version",
+                  "app_id",
+                  "device_credential"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "platform": {
+                    "type": "string",
+                    "enum": [
+                      "ios_voip",
+                      "ios_alert",
+                      "android"
+                    ]
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "voip",
+                      "alert"
+                    ]
+                  },
+                  "token": {
+                    "type": "string",
+                    "writeOnly": true
+                  },
+                  "app_version": {
+                    "type": "string"
+                  },
+                  "app_id": {
+                    "type": "string"
+                  },
+                  "device_credential": {
+                    "type": "string",
+                    "writeOnly": true
+                  },
+                  "alerts_off": {
+                    "type": "array",
+                    "description": "The alert wakes the app's notification settings turned off, each named once. The server sends none of them to this phone and keeps no pending item for them. Left out, every alert is on.",
+                    "maxItems": 3,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "message",
+                        "voicemail",
+                        "fax"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "server_id"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "server_id": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeAccountPush",
+        "tags": [
+          "mobile-push"
+        ],
+        "summary": "Remove the account push registration",
+        "description": "Ends the sign-in's account push registration; `removed` says whether there was one.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Neopbx-Sip-Password",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "writeOnly": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "removed"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "removed": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/me/push/pending": {
+      "get": {
+        "operationId": "accountPushPending",
+        "tags": [
+          "mobile-push"
+        ],
+        "summary": "Items of the account push registration",
+        "description": "Lists the waiting items of the account registration whose device credential the phone sends (`Authorization: Device <credential>`), newest first.",
+        "security": [
+          {
+            "mobileDevice": []
+          }
+        ],
+        "parameters": [
           {
             "name": "handle",
             "in": "query",
@@ -73326,6 +73681,15 @@
           "caller_id": { "type": "string" }
         }
       },
+      "EmergencyCheck": {
+        "type": "object",
+        "required": ["emergency", "number"],
+        "additionalProperties": false,
+        "properties": {
+          "emergency": { "type": "boolean", "description": "The server places the string as an emergency call" },
+          "number": { "type": ["string", "null"], "description": "The emergency number the call goes to, null for none" }
+        }
+      },
       "EmergencyNumbers": {
         "type": "object",
         "required": ["country", "numbers", "forms"],
@@ -77286,11 +77650,12 @@
               "directory_accounts_unchecked",
               "rtp_blocked_port",
               "rtp_too_small",
+              "music_unreadable",
               "call_flow_messages_capped",
               "dial_code_emergency",
-              "site_emergency_line",
               "number_emergency",
-              "phone_config_not_loaded"
+              "phone_config_not_loaded",
+              "site_emergency_line"
             ]
           },
           "severity": {
