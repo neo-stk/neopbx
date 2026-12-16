@@ -199,11 +199,8 @@ func (h *handlers) saveMailTemplate(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var next map[string]string
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		current, err := mailtemplates.Changed(ctx, h.d.Store, lang)
-		if err != nil {
-			return err
-		}
-		if next, err = mailtemplates.Save(ctx, tx, signinsettings.ProofOf(r), current, in.Texts, lang, time.Now()); err != nil {
+		var err error
+		if next, err = mailtemplates.Save(ctx, tx, signinsettings.ProofOf(r), in.Texts, lang, time.Now()); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "mail_template.changed", TargetType: "mail_template",
@@ -233,11 +230,8 @@ func (h *handlers) resetMailTemplate(w http.ResponseWriter, r *http.Request) {
 	}
 	var next map[string]string
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		current, err := mailtemplates.Changed(ctx, h.d.Store, lang)
-		if err != nil {
-			return err
-		}
-		if next, err = mailtemplates.Save(ctx, tx, signinsettings.ProofOf(r), current, reset, lang, time.Now()); err != nil {
+		var err error
+		if next, err = mailtemplates.Save(ctx, tx, signinsettings.ProofOf(r), reset, lang, time.Now()); err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, authn.Actor(r), auditlog.Entry{Action: "mail_template.reset", TargetType: "mail_template",
