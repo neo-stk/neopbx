@@ -239,6 +239,27 @@ struct RunnerTests {
         #expect(store.currentDrivingState().driving == false)
     }
 
+    @Test func aColleaguesPictureShowsRoundInPlaceOfTheSymbol() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let png = try #require(UIGraphicsImageRenderer(size: CGSize(width: 12, height: 8), format: format).image { context in
+            UIColor.systemBlue.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 12, height: 8))
+        }.pngData())
+        let screen = CarScreenItem(id: "favourites", title: "Favourites", sections: [CarSectionItem(rows: [
+            CarRowItem(id: "f:201", title: "Jonas Weber", icon: .person, actionId: "call|201|", picture: png),
+            CarRowItem(id: "f:202", title: "Lea Brandt", icon: .person, actionId: "call|202|", picture: Data([1, 2, 3])),
+        ])])
+        let items = CarPlayTemplateBuilder.sections(screen, maxItems: 6, onRow: { _ in }).flatMap(\.items)
+        let withPicture = try #require(items.first as? CPListItem)
+        #expect(withPicture.image?.size.width == withPicture.image?.size.height)
+        #expect(withPicture.image?.size.height == 8)
+        // A picture that does not decode: the symbol as before.
+        #expect((items.last as? CPListItem)?.image != nil)
+        #expect(CarPlayTemplateBuilder.roundPicture(Data([1, 2, 3])) == nil)
+        #expect(CarPlayTemplateBuilder.roundPicture(Data(count: 300 * 1024)) == nil)
+    }
+
     @Test func rowsSendTheirActionOrOpenTheirScreenWithinTheDepth() {
         let store = CarDataStore()
         store.updateModel(sampleModel())

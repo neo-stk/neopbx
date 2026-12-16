@@ -66,6 +66,7 @@ CarModel sanitizeCarModel(CarModel model, {int maxListItems = CarLimits.defaultL
     actionId: i.actionId,
     screenId: i.screenId,
     selected: i.selected,
+    picture: i.picture,
   );
   CarScreen screen(CarScreen s) {
     var left = limit;

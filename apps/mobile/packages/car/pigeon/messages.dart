@@ -95,6 +95,7 @@ class WireCarItem {
     this.actionId,
     this.screenId,
     required this.selected,
+    this.picture,
   });
 
   String id;
@@ -112,6 +113,10 @@ class WireCarItem {
 
   /// Shown as chosen (the current status, the phone system in use).
   bool selected;
+
+  /// A person's picture (PNG or JPEG, 96 px), drawn round in place of the
+  /// icon; null for none.
+  Uint8List? picture;
 }
 
 class WireCarSection {

@@ -70,6 +70,7 @@ class CarItem {
     this.actionId,
     this.screenId,
     this.selected = false,
+    this.picture,
   });
 
   final String id;
@@ -78,6 +79,9 @@ class CarItem {
   /// At most two short lines under the title.
   final List<String> texts;
   final CarIcon icon;
+
+  /// A person's picture (PNG or JPEG), shown round in place of [icon].
+  final Uint8List? picture;
 
   /// What a tap does; null when the row only opens [screenId] or is text.
   final String? actionId;
@@ -94,11 +98,13 @@ class CarItem {
     actionId: actionId,
     screenId: screenId,
     selected: selected,
+    picture: picture,
   );
 
   @override
   bool operator ==(Object other) =>
       other is CarItem &&
+      identical(other.picture, picture) &&
       other.id == id &&
       other.title == title &&
       listEquals(other.texts, texts) &&
@@ -108,7 +114,8 @@ class CarItem {
       other.selected == selected;
 
   @override
-  int get hashCode => Object.hash(id, title, Object.hashAll(texts), icon, actionId, screenId, selected);
+  int get hashCode =>
+      Object.hash(id, title, Object.hashAll(texts), icon, actionId, screenId, selected, identityHashCode(picture));
 
   @override
   String toString() => 'CarItem($id, $title, $texts, action: $actionId, screen: $screenId)';

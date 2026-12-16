@@ -1,5 +1,12 @@
 package org.neopbx.neopbx_car
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Shader
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.constraints.ConstraintManager
@@ -104,7 +111,12 @@ internal class CarTemplates(
         for (text in item.texts.take(2)) {
             if (text.isNotBlank()) row.addText(text)
         }
-        CarIcons.forIcon(carContext, item.icon)?.let { row.setImage(it, Row.IMAGE_TYPE_ICON) }
+        val picture = CarPictures.round(item.picture)
+        if (picture != null) {
+            row.setImage(picture, Row.IMAGE_TYPE_SMALL)
+        } else {
+            CarIcons.forIcon(carContext, item.icon)?.let { row.setImage(it, Row.IMAGE_TYPE_ICON) }
+        }
         val target = item.screenId
         val action = item.actionId
         when {
@@ -235,6 +247,25 @@ class CarModelScreen(
     }
 
     override fun onGetTemplate(): Template = templates.build(store.screen(screenId), header = true)
+}
+
+/** A colleague's picture on a row, cut round like the phone app's. */
+internal object CarPictures {
+    /** A picture larger than this is no 96 px avatar: it is left out. */
+    private const val MAX_BYTES = 256 * 1024
+
+    fun round(picture: ByteArray?): CarIcon? {
+        if (picture == null || picture.isEmpty() || picture.size > MAX_BYTES) return null
+        val source = runCatching { BitmapFactory.decodeByteArray(picture, 0, picture.size) }.getOrNull() ?: return null
+        val size = minOf(source.width, source.height)
+        if (size <= 0) return null
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val shader = BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        shader.setLocalMatrix(Matrix().apply { setTranslate(-(source.width - size) / 2f, -(source.height - size) / 2f) })
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.shader = shader }
+        Canvas(out).drawCircle(size / 2f, size / 2f, size / 2f, paint)
+        return CarIcon.Builder(IconCompat.createWithBitmap(out)).build()
+    }
 }
 
 internal object CarIcons {

@@ -107,7 +107,7 @@ enum CarPlayTemplateBuilder {
                 let item = CPListItem(
                     text: row.title,
                     detailText: row.texts.isEmpty ? nil : row.texts.joined(separator: ", "),
-                    image: symbol(row.icon)
+                    image: roundPicture(row.picture) ?? symbol(row.icon)
                 )
                 if row.screenId != nil {
                     item.accessoryType = .disclosureIndicator
@@ -123,6 +123,21 @@ enum CarPlayTemplateBuilder {
             out.append(CPListSection(items: items, header: section.title, sectionIndexTitle: nil))
         }
         return out
+    }
+
+    /// A colleague's picture cut round like the phone app's; nil for none, one over 256 KB or one
+    /// that does not decode.
+    static func roundPicture(_ data: Data?) -> UIImage? {
+        guard let data, !data.isEmpty, data.count <= 256 * 1024, let image = UIImage(data: data) else { return nil }
+        let side = min(image.size.width, image.size.height)
+        guard side > 0 else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format)
+        return renderer.image { _ in
+            UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: side, height: side)).addClip()
+            image.draw(at: CGPoint(x: (side - image.size.width) / 2, y: (side - image.size.height) / 2))
+        }
     }
 
     static func symbol(_ icon: CarIconKind) -> UIImage? {

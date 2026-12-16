@@ -317,7 +317,12 @@ data class WireCarItem (
   /** The screen the row opens instead of an action. */
   val screenId: String? = null,
   /** Shown as chosen (the current status, the phone system in use). */
-  val selected: Boolean
+  val selected: Boolean,
+  /**
+   * A person's picture (PNG or JPEG, 96 px), drawn round in place of the
+   * icon; null for none.
+   */
+  val picture: ByteArray? = null
 )
  {
   companion object {
@@ -329,7 +334,8 @@ data class WireCarItem (
       val actionId = pigeonVar_list[4] as String?
       val screenId = pigeonVar_list[5] as String?
       val selected = pigeonVar_list[6] as Boolean
-      return WireCarItem(id, title, texts, icon, actionId, screenId, selected)
+      val picture = pigeonVar_list[7] as ByteArray?
+      return WireCarItem(id, title, texts, icon, actionId, screenId, selected, picture)
     }
   }
   fun toList(): List<Any?> {
@@ -341,6 +347,7 @@ data class WireCarItem (
       actionId,
       screenId,
       selected,
+      picture,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -351,7 +358,7 @@ data class WireCarItem (
       return true
     }
     val other = other as WireCarItem
-    return MessagesPigeonUtils.deepEquals(this.id, other.id) && MessagesPigeonUtils.deepEquals(this.title, other.title) && MessagesPigeonUtils.deepEquals(this.texts, other.texts) && MessagesPigeonUtils.deepEquals(this.icon, other.icon) && MessagesPigeonUtils.deepEquals(this.actionId, other.actionId) && MessagesPigeonUtils.deepEquals(this.screenId, other.screenId) && MessagesPigeonUtils.deepEquals(this.selected, other.selected)
+    return MessagesPigeonUtils.deepEquals(this.id, other.id) && MessagesPigeonUtils.deepEquals(this.title, other.title) && MessagesPigeonUtils.deepEquals(this.texts, other.texts) && MessagesPigeonUtils.deepEquals(this.icon, other.icon) && MessagesPigeonUtils.deepEquals(this.actionId, other.actionId) && MessagesPigeonUtils.deepEquals(this.screenId, other.screenId) && MessagesPigeonUtils.deepEquals(this.selected, other.selected) && MessagesPigeonUtils.deepEquals(this.picture, other.picture)
   }
 
   override fun hashCode(): Int {
@@ -363,10 +370,11 @@ data class WireCarItem (
     result = 31 * result + MessagesPigeonUtils.deepHash(this.actionId)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.screenId)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.selected)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.picture)
     return result
   }
   override fun toString(): String {
-    return "WireCarItem(id=$id, title=$title, texts=$texts, icon=$icon, actionId=$actionId, screenId=$screenId, selected=$selected)"
+    return "WireCarItem(id=$id, title=$title, texts=$texts, icon=$icon, actionId=$actionId, screenId=$screenId, selected=$selected, picture=${picture?.contentToString()})"
   }
 }
 

@@ -120,6 +120,7 @@ class CarPerson {
     this.otherNumbers = const <CarNumber>[],
     this.presence = CarPresence.unknown,
     this.detail,
+    this.picture,
   });
 
   final String id;
@@ -132,6 +133,9 @@ class CarPerson {
 
   /// A department or company, shown when there is room.
   final String? detail;
+
+  /// A colleague's profile picture (PNG or JPEG, 96 px), null for none.
+  final Uint8List? picture;
 }
 
 enum CarCallKind { missed, incoming, outgoing }
@@ -145,6 +149,7 @@ class CarRecentCall {
     required this.kind,
     required this.time,
     this.unseen = false,
+    this.picture,
   });
 
   final String id;
@@ -161,6 +166,9 @@ class CarRecentCall {
 
   /// A missed call the person has not seen yet.
   final bool unseen;
+
+  /// The colleague's profile picture, null for none or someone outside.
+  final Uint8List? picture;
 }
 
 @immutable

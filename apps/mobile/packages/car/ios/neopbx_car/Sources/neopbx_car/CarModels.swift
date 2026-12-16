@@ -36,6 +36,8 @@ public struct CarRowItem: Equatable, Sendable {
     public let actionId: String?
     public let screenId: String?
     public let selected: Bool
+    /// A colleague's picture (PNG or JPEG), drawn round in place of the icon.
+    public let picture: Data?
 
     public init(
         id: String,
@@ -44,7 +46,8 @@ public struct CarRowItem: Equatable, Sendable {
         icon: CarIconKind = .none,
         actionId: String? = nil,
         screenId: String? = nil,
-        selected: Bool = false
+        selected: Bool = false,
+        picture: Data? = nil
     ) {
         self.id = id
         self.title = title
@@ -53,6 +56,7 @@ public struct CarRowItem: Equatable, Sendable {
         self.actionId = actionId
         self.screenId = screenId
         self.selected = selected
+        self.picture = picture
     }
 }
 
@@ -304,7 +308,8 @@ enum CarWireMapper {
                             icon: fromWire(item.icon),
                             actionId: item.actionId,
                             screenId: item.screenId,
-                            selected: item.selected
+                            selected: item.selected,
+                            picture: item.picture?.data
                         )
                     }
                 )
