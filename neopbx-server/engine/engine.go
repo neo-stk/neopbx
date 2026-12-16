@@ -214,9 +214,11 @@ type Engine struct {
 	// (ApplicationReplaced). The reconnect after it does not remove
 	// channels and bridges no call knows: they may be that client's calls.
 	replaced bool
-	// scanTimer is the orphan scan's next tick (scheduleOrphanScan). It is
-	// not in timers, which count what calls hold, and stops with the engine.
+	// scanTimer is the orphan scan's next tick (scheduleOrphanScan) and
+	// scanGrace its second look after the grace. Neither is in timers,
+	// which count what calls hold; both stop with the engine.
 	scanTimer clock.Timer
+	scanGrace clock.Timer
 
 	dests         *Destinations
 	trunkFailures map[string]trunkFailure
@@ -520,6 +522,9 @@ func (e *Engine) stopTimers() {
 	}
 	if e.scanTimer != nil {
 		e.scanTimer.Stop()
+	}
+	if e.scanGrace != nil {
+		e.scanGrace.Stop()
 	}
 }
 
@@ -937,22 +942,26 @@ func (e *Engine) scanStasisOrphans() {
 	if len(chans) == 0 {
 		return
 	}
-	e.after(e.cfg.OrphanGrace, func() {
-		for _, id := range chans {
-			if !e.unknownChannel(id) {
-				continue
-			}
-			ctx, cancel := e.command()
-			err := e.port.Hangup(ctx, id, asterisk.CauseNormal)
-			cancel()
-			switch {
-			case errors.Is(err, asterisk.ErrNotFound):
-				// Already gone on its own; nothing to report.
-			case err != nil:
-				e.log.Warn("could not end a channel in the application that was never reported", "channel", id, "err", err)
-			default:
-				e.log.Warn("ended a channel in the application that was never reported", "channel", id)
-			}
+	e.scanGrace = e.clock.AfterFunc(e.cfg.OrphanGrace, func() { e.post(func() { e.endUnreported(chans) }) })
+}
+
+// endUnreported ends the channels of an orphan scan that the engine still
+// does not know after the grace.
+func (e *Engine) endUnreported(chans []asterisk.ChannelID) {
+	for _, id := range chans {
+		if !e.unknownChannel(id) {
+			continue
 		}
-	})
+		ctx, cancel := e.command()
+		err := e.port.Hangup(ctx, id, asterisk.CauseNormal)
+		cancel()
+		switch {
+		case errors.Is(err, asterisk.ErrNotFound):
+			// Already gone on its own; nothing to report.
+		case err != nil:
+			e.log.Warn("could not end a channel in the application that was never reported", "channel", id, "err", err)
+		default:
+			e.log.Warn("ended a channel in the application that was never reported", "channel", id)
+		}
+	}
 }
