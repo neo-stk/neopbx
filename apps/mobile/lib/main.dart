@@ -16,6 +16,7 @@ import 'features/desktop/fax_printer/fax_popup.dart';
 import 'features/desktop/strip/strip_state.dart';
 import 'features/desktop/window/window_place.dart';
 import 'features/push/push_providers.dart';
+import 'features/shell/app_icon_badge.dart';
 
 Future<void> main() async {
   if (isDesktopPlatform && runFaxPopup()) return;
@@ -62,6 +63,7 @@ ProviderContainer createAppContainer() {
   // Listened, not read: a provider nobody listens to is paused, and the car
   // must follow the app all the time.
   container.listen(carServiceProvider, (_, _) {});
+  container.listen(phoneIconBadgeKeeperProvider, (_, _) {});
   // The log first, so that it has what desktop integration does.
   if (isDesktopPlatform) startAppLog(desktopAppDirectory());
   startDesktopIntegration(container);
