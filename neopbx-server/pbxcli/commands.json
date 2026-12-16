@@ -22877,6 +22877,18 @@
       "reason": "The phone a wake rang declines with its own device credential."
     },
     {
+      "route": "PUT /api/me/push",
+      "reason": "Only the phone app, signed in without a calling device, registers its push token for the account."
+    },
+    {
+      "route": "DELETE /api/me/push",
+      "reason": "Only the phone app removes its own account push registration."
+    },
+    {
+      "route": "GET /api/me/push/pending",
+      "reason": "The phone authenticates with its own device credential."
+    },
+    {
       "route": "POST /api/webcaller/push/subscriptions",
       "reason": "A browser subscribes itself with the keys of its push service; only the web caller in that browser can do it, with its session."
     },
