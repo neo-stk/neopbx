@@ -16,8 +16,8 @@ import (
 
 // A blocked number in P-Asserted-Identity, which a line trusts for the
 // caller's number, stays blocked with something after it: a byte that is
-// not valid UTF-8 (percent-encoded, as SIP carries it) or the extension
-// of a written number (#1944). The next number up still rings, and the
+// not valid UTF-8 (percent-encoded, as SIP carries it), the extension of a
+// written number, or a tab inside it (#1944). The next number up still rings, and the
 // cut of the caller number writes no warning or error.
 func TestABlockedCallerNumberStaysBlockedWithSomethingAfterIt(t *testing.T) {
 	pbx := calls.Start(t, calls.Setup{
@@ -67,7 +67,7 @@ $s->send($msg);
 		return lines
 	}
 	before := len(problems())
-	for i, pai := range []string{"+493023125150", "+493023125150%E2%80", "+493023125150%FF", "+493023125150x5"} {
+	for i, pai := range []string{"+493023125150", "+493023125150%E2%80", "+493023125150%FF", "+493023125150x5", "+49302312%095150"} {
 		send(pai, fmt.Sprintf("blk%d", i))
 		if rings() {
 			t.Errorf("%s rang bob past its block", pai)

@@ -235,7 +235,7 @@ func (r *Routing) blocked(number, direction, department string) bool {
 		if b.Direction != "both" && b.Direction != direction {
 			continue
 		}
-		if numbering.Match(b.Pattern, number) || r.Plan != nil && numbering.Match(r.Plan.PatternE164(b.Pattern), number) {
+		if r.Plan.MatchBlock(b.Pattern, number) {
 			return true
 		}
 	}
@@ -253,7 +253,7 @@ func (r *Routing) callerBlocked(received, caller string, as numbering.Format, de
 	if r.Plan == nil {
 		return false
 	}
-	lead, ok := r.Plan.Received(numbering.LeadingNumber(received), as)
+	lead, ok := r.Plan.Received(numbering.DropSeparators(numbering.LeadingNumber(received)), as)
 	return ok && lead != caller && r.blocked(lead, "inbound", department)
 }
 

@@ -53,8 +53,24 @@ func TestABlockPatternInAnyFormIsReadInE164(t *testing.T) {
 			t.Errorf("DE PatternE164(%q) = %q, want %q", in, got, want)
 		}
 	}
-	// Open numbering: the national number is written whole
-	if got := plan(t, "IT").PatternE164("06*"); got != "+3906*" {
-		t.Errorf("IT PatternE164(06*) = %q", got)
+	// Open numbering: the national number is written whole, a pattern that
+	// starts with "*" stays as written
+	it := plan(t, "IT")
+	for in, want := range map[string]string{"06*": "+3906*", "*231*": "*231*", "*100": "*100"} {
+		if got := it.PatternE164(in); got != want {
+			t.Errorf("IT PatternE164(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// DropSeparators takes out every separator byte, tabs and line breaks too.
+func TestDropSeparatorsLeavesTheDigits(t *testing.T) {
+	for in, want := range map[string]string{
+		"+49 (30) 23125-100": "+493023125100", "030\t23125\r\n100": "03023125100", "030\v231\f25100": "03023125100",
+		"030\u00a023125100": "03023125100", "+493023125100": "+493023125100",
+	} {
+		if got := DropSeparators(in); got != want {
+			t.Errorf("DropSeparators(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

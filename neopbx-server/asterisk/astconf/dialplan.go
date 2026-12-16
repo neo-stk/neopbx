@@ -144,7 +144,8 @@ func callerEntry(w *confWriter) {
 func renderCallerNumber(w *confWriter) {
 	w.section(CallerNumberContext, "Cuts an inbound caller number at its first byte that is not ASCII, so the",
 		"engine reads the number in front of it.")
-	w.dialplan(fmt.Sprintf("exten => s,1,Set(%s=0)", callerAtVar))
+	// LOCAL: the count ends with the Gosub, it is no variable of the channel
+	w.dialplan(fmt.Sprintf("exten => s,1,Set(LOCAL(%s)=0)", callerAtVar))
 	w.dialplan(fmt.Sprintf(" same => n(next),GotoIf($[${%s} >= ${LEN(${CALLERID(num)})} | ${%s} >= %d]?cut)", callerAtVar, callerAtVar, callerMax))
 	w.dialplan(fmt.Sprintf(` same => n,GotoIf($[${LEN(${FILTER(\x80-\xff,${CALLERID(num):${%s}:1})})} > 0]?cut)`, callerAtVar))
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=$[${%s} + 1])", callerAtVar, callerAtVar))
