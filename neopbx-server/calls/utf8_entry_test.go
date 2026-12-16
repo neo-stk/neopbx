@@ -160,10 +160,9 @@ func TestOrdinaryCallsWithNamesWriteNoWarnings(t *testing.T) {
 }
 
 // At most one log line per refused bad call, and it is the server's own
-// (#1935 review): Asterisk writes a warning for every variable set to
-// invalid UTF-8, so the entry refuses before it sets any. Measured on the
-// trunk entry; the device entry hands the string to its failsafe, which
-// logs as it always did in failsafe mode.
+// (#1935 review): the entry refuses before it sets any variable. Measured
+// on the trunk entry; the device entry hands the string to its failsafe,
+// which logs as it always did in failsafe mode.
 func TestABadCallWritesOneLogLine(t *testing.T) {
 	setup := outsideSetup(nil)
 	setup.Carrier = &carriersim.Options{}
