@@ -296,8 +296,12 @@ setup file import right below it:
    (`SignInStep.setupSignIn`) is the choice of a password (`POST /api/app/setup/password`) or a
    passkey made on the phone (`PasskeyCreator`, `createCredential` on the channel
    `org.neopbx.app/passkey`, then `POST /api/app/setup/passkey` and the recovery codes once).
-   Nothing is stored before that; afterwards the app refreshes to the full session and stores
-   the phone system as in step 7. When the server allows neither in the app (it requires a
+   No phone system is stored before that; afterwards the app refreshes to the full session and
+   stores the phone system as in step 7. Until then the setup session, its install key id and
+   whose account it is wait in the secret store (`invitation_setup.unfinished`): when the app is
+   closed or the person leaves, the next sign-in screen, or a scan of the same code, goes on at
+   the choice of the sign-in, and a setup whose session ended is removed with its install key.
+   When the server allows neither in the app (it requires a
    second factor and passkeys are not set up for this platform), the app says to open the link in
    a browser and leaves the invitation unused.
 7. **Profile and storage**: `GET /api/console/bootstrap` names the phone system and the person,

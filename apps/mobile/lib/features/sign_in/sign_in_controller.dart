@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -110,6 +111,12 @@ enum SignInProblem {
 /// A key no secret is kept under: reading it asks the keyring whether it is
 /// there at all.
 const _keyringProbe = 'keyring.probe';
+
+/// The secret store entry of an invitation setup the person has not finished
+/// (#835): the setup session, its install key and whose account it is. The
+/// app can be closed between the invitation and the own password or passkey;
+/// the next start goes on from there instead of spending the invitation.
+const unfinishedSetupKey = 'invitation_setup.unfinished';
 
 /// Whose account an invitation is for, and how the person can set up their
 /// sign-in in the app.
@@ -322,12 +329,15 @@ class SignInFlow extends Notifier<SignInState> {
   }
 
   void _disposeResources() {
+    // An invitation setup the person left keeps its key: the next sign-in
+    // screen goes on with it (resumeUnfinishedSetup) or removes it.
+    final setupGoesOn = _setupSession != null;
     _closeConnection();
     _closeSetup();
     final keyId = _pendingKeyId;
     _pendingKeyId = null;
     _pendingInstall = null;
-    if (keyId != null) {
+    if (keyId != null && !setupGoesOn) {
       unawaited(_deleteKeyBestEffort(keyId));
     }
   }
@@ -854,6 +864,11 @@ class SignInFlow extends Notifier<SignInState> {
       );
     } on ApiException catch (e) {
       if (!ref.mounted) return null;
+      // A code scanned again after the app was closed during its setup.
+      if (e.status == 404 && e.code == 'invitation_invalid' && await resumeUnfinishedSetup(server: link.server)) {
+        return null;
+      }
+      if (!ref.mounted) return null;
       state = e.status == 404 && e.code == 'invitation_invalid'
           ? state.copyWith(
               step: SignInStep.address,
@@ -997,21 +1012,9 @@ class SignInFlow extends Notifier<SignInState> {
       );
       if (!ref.mounted) return;
       _closeConnection();
-      var current = AppSessionCredentials.fromPair(pair, keyId: keyId);
-      _setupSession = current;
-      _setupConnection = _factory.connectApp(
-        systemId: 'setup_$keyId',
-        address: invite.server,
-        session: current,
-        keyStore: ref.read(installKeyStoreProvider),
-        readStored: () async => _setupSession ?? current,
-        writeStored: (next) async {
-          _setupSession = current = next;
-          return true;
-        },
-        onRevoked: (_, _) async {},
-        lock: ref.read(sessionRefreshLockProvider),
-      );
+      _openSetup(invite.server, AppSessionCredentials.fromPair(pair, keyId: keyId));
+      await _saveUnfinishedSetup(invite.server, details, install);
+      if (!ref.mounted) return;
       state = state.copyWith(
         step: SignInStep.setupSignIn,
         busy: false,
@@ -1021,6 +1024,12 @@ class SignInFlow extends Notifier<SignInState> {
     } on ApiException catch (e) {
       _closeConnection();
       await _discardPendingKey();
+      if (!ref.mounted) return;
+      // The same code again after the app was closed during its setup: the
+      // invitation is spent, but the setup it started goes on.
+      if (e.status == 404 && e.code == 'invitation_invalid' && await resumeUnfinishedSetup(server: invite.server)) {
+        return;
+      }
       if (!ref.mounted) return;
       state = e.status == 404 && e.code == 'invitation_invalid'
           ? state.copyWith(
@@ -1041,6 +1050,113 @@ class SignInFlow extends Notifier<SignInState> {
         problem: SignInProblem.unknown,
       );
     }
+  }
+
+  void _openSetup(ServerAddress address, AppSessionCredentials session) {
+    var current = session;
+    _setupSession = current;
+    _setupConnection = _factory.connectApp(
+      systemId: 'setup_${session.keyId}',
+      address: address,
+      session: current,
+      keyStore: ref.read(installKeyStoreProvider),
+      readStored: () async => _setupSession ?? current,
+      writeStored: (next) async {
+        _setupSession = current = next;
+        final saved = await _readUnfinishedSetup();
+        if (saved != null && saved['key_id'] == next.keyId) {
+          saved['session'] = next.encode();
+          await _writeUnfinishedSetup(saved);
+        }
+        return true;
+      },
+      onRevoked: (_, _) async {},
+      lock: ref.read(sessionRefreshLockProvider),
+    );
+  }
+
+  Future<void> _saveUnfinishedSetup(ServerAddress address, InvitationDetails details, AppInstall install) async {
+    final session = _setupSession;
+    if (session == null) return;
+    await _writeUnfinishedSetup({
+      'address': address.origin,
+      'key_id': session.keyId,
+      'session': session.encode(),
+      'username': details.username,
+      'display_name': details.displayName,
+      'password': details.password,
+      'passkey': details.passkey,
+      'install_name': install.name,
+    });
+  }
+
+  Future<void> _writeUnfinishedSetup(Map<String, Object?> value) async {
+    try {
+      await ref.read(secretStoreProvider).write(unfinishedSetupKey, jsonEncode(value));
+    } on Object {
+      // Without the keyring the setup lasts as long as this run of the app.
+    }
+  }
+
+  Future<Map<String, Object?>?> _readUnfinishedSetup() async {
+    try {
+      final raw = await ref.read(secretStoreProvider).read(unfinishedSetupKey);
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      return decoded is Map<String, Object?> ? decoded : <String, Object?>{};
+    } on Object {
+      return <String, Object?>{};
+    }
+  }
+
+  Future<void> _forgetUnfinishedSetup() async {
+    try {
+      await ref.read(secretStoreProvider).delete(unfinishedSetupKey);
+    } on Object {
+      // Nothing stored.
+    }
+  }
+
+  /// Goes on with an invitation setup the app was closed in (#835), at the
+  /// step where the person chooses their password or passkey. With [server],
+  /// only a setup for that server. A setup whose session ended is removed
+  /// with its install key. Returns true when the setup goes on.
+  Future<bool> resumeUnfinishedSetup({ServerAddress? server}) async {
+    final saved = await _readUnfinishedSetup();
+    if (saved == null || !ref.mounted) return false;
+    final session = AppSessionCredentials.decode(saved['session'] as String?);
+    final allowHttp = ref.read(appConfigProvider).allowPlainHttp;
+    final address = ServerAddress.stored(saved['address'] as String? ?? '', allowPlainHttp: allowHttp);
+    if (session == null || address == null || !session.refreshExpiresAt.isAfter(DateTime.now().toUtc())) {
+      if (session != null) await _deleteKeyBestEffort(session.keyId);
+      await _forgetUnfinishedSetup();
+      return false;
+    }
+    if (server != null && server.origin != address.origin) return false;
+    if (!ref.mounted) return false;
+    final details = InvitationDetails(
+      username: saved['username'] as String? ?? '',
+      displayName: saved['display_name'] as String? ?? '',
+      password: saved['password'] == true,
+      passkey: saved['passkey'] == true,
+    );
+    _closeConnection();
+    _closeSetup();
+    await _discardPendingKey();
+    if (!ref.mounted) return false;
+    _pendingKeyId = session.keyId;
+    _pendingInstall = AppInstall(name: saved['install_name'] as String? ?? '', kind: installKind);
+    _openSetup(address, session);
+    state = state.copyWith(
+      step: SignInStep.setupSignIn,
+      busy: false,
+      clearProblem: true,
+      clearPendingEnrolment: true,
+      address: address,
+      invitation: details,
+      username: details.username,
+    );
+    return true;
   }
 
   /// Chooses the invited person's own password via
@@ -1139,6 +1255,7 @@ class SignInFlow extends Notifier<SignInState> {
       // The setup session ended (an hour passed or the admin ended it).
       _closeSetup();
       unawaited(_discardPendingKey());
+      unawaited(_forgetUnfinishedSetup());
       return const SignInState(problem: SignInProblem.inviteInvalid);
     }
     if (e.code == 'second_factor_enrolment_required') {
@@ -1160,6 +1277,7 @@ class SignInFlow extends Notifier<SignInState> {
     }
     _closeSetup();
     await _discardPendingKey();
+    await _forgetUnfinishedSetup();
     if (!ref.mounted) return;
     state = const SignInState();
   }
@@ -1174,6 +1292,7 @@ class SignInFlow extends Notifier<SignInState> {
     connection.close();
     _setupSession = null;
     await _finishWith(session, username: state.invitation?.username ?? state.username);
+    await _forgetUnfinishedSetup();
   }
 
   /// Learns the server's name, the person's name and extension using the new
