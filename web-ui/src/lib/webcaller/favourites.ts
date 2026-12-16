@@ -1,34 +1,31 @@
 /**
- * The web caller's favourites are the BLF keys of its own web device
- * (PUT /api/devices/{id}/keys): the same model desk phones use, so a
- * person's favourites live on the server and follow them to every
- * browser.
+ * The web caller's favourites are the account's own
+ * (GET and PUT /api/me/favourites): they belong to the person, follow
+ * them to every browser and phone app, and stay when a browser's device
+ * is removed. The server keeps the web devices' BLF keys in step.
  */
 
-import type { DeviceKey, KeyInput } from '#lib/api/presence.ts';
+import type { Favourite, FavouriteInput } from '#lib/api/presence.ts';
 
-/** The extensions the favourites show, in key order. */
-export function favouriteIds(keys: readonly DeviceKey[]): string[] {
-	return keys.filter((k) => k.kind === 'blf' && k.extension_id).map((k) => k.extension_id as string);
-}
-
-function asInput(k: DeviceKey): KeyInput {
-	return { kind: k.kind, label: k.label, extension_id: k.extension_id, value: k.value, line: k.line };
+/** The extensions the favourites show, in order. */
+export function favouriteIds(items: readonly Favourite[]): string[] {
+	return items.map((f) => f.extension_id);
 }
 
 /**
- * The keys after adding or removing a favourite: other keys stay as they
- * are, a new favourite goes last, and at most max keys are kept.
+ * The favourites after adding or removing one: the others keep their
+ * order and labels, a new one goes last, and at most max are kept.
  */
 export function toggleFavourite(
-	keys: readonly DeviceKey[],
+	items: readonly Favourite[],
 	extensionId: string,
 	label: string,
 	max: number
-): KeyInput[] {
-	const has = keys.some((k) => k.kind === 'blf' && k.extension_id === extensionId);
-	const out = keys.filter((k) => !(k.kind === 'blf' && k.extension_id === extensionId)).map(asInput);
-	if (!has && out.length < max)
-		out.push({ kind: 'blf', label, extension_id: extensionId, value: '', line: 1 });
+): FavouriteInput[] {
+	const has = items.some((f) => f.extension_id === extensionId);
+	const out = items
+		.filter((f) => f.extension_id !== extensionId)
+		.map((f) => ({ extension_id: f.extension_id, label: f.label }));
+	if (!has && out.length < max) out.push({ extension_id: extensionId, label });
 	return out;
 }

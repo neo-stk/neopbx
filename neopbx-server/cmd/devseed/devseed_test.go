@@ -278,6 +278,10 @@ func TestSeedFillsFernhillIT(t *testing.T) {
 		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM device_keys WHERE kind = 'blf' AND device_id IN (SELECT id FROM devices WHERE kind = 'web')`).Scan(&favs); err != nil || favs != 4 {
 			t.Errorf("%d favourites on web callers, want 4 (%v)", favs, err)
 		}
+		// They are the owner's own, so removing the web device keeps them (#925)
+		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM account_favourites WHERE account_id = (SELECT id FROM accounts WHERE username = 'e2e_owner')`).Scan(&favs); err != nil || favs != 4 {
+			t.Errorf("%d favourites on the owner's account, want 4 (%v)", favs, err)
+		}
 		// Quality summaries on three web caller legs, one of each level.
 		var summaries, levels int
 		if err := db.QueryRow(ctx, `SELECT COUNT(*), COUNT(DISTINCT level) FROM call_quality

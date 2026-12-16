@@ -6,7 +6,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Call, LiveCall, LiveParty } from '../../../src/lib/api/calls.ts';
 import type { PhonebookEntry } from '../../../src/lib/api/phonebook.ts';
-import type { DeviceKey, PresenceEntry } from '../../../src/lib/api/presence.ts';
+import type { Favourite, PresenceEntry } from '../../../src/lib/api/presence.ts';
 import type { CallSnapshot } from '../../../src/lib/softphone/types.ts';
 import { levelOf } from '../../../src/lib/webcaller/audio.ts';
 import { callDeviceId, conferenceParties, engineCallFor } from '../../../src/lib/webcaller/callmatch.ts';
@@ -253,33 +253,26 @@ describe('BLF lamps', () => {
 	});
 });
 
-const key = (over: Partial<DeviceKey>): DeviceKey => ({
+const fav = (over: Partial<Favourite>): Favourite => ({
 	position: 1,
-	kind: 'blf',
-	label: '',
 	extension_id: '1',
 	number: '201',
 	name: 'Ada Lang',
-	value: '',
-	line: 1,
+	label: '',
 	...over
 });
 
-describe('favourites are the web device BLF keys', () => {
-	test('adding keeps the other keys and goes last; removing drops only that key', () => {
-		const keys = [
-			key({ kind: 'speed_dial', extension_id: null, value: '+493023125000' }),
-			key({ position: 2 })
-		];
-		expect(favouriteIds(keys)).toEqual(['1']);
-		const added = toggleFavourite(keys, '2', 'Ben Kohl', 36);
-		expect(added.map((k) => [k.kind, k.extension_id])).toEqual([
-			['speed_dial', null],
-			['blf', '1'],
-			['blf', '2']
+describe("favourites are the account's own", () => {
+	test('adding keeps the others with their labels and goes last; removing drops only that one', () => {
+		const items = [fav({ label: 'Ada' }), fav({ position: 2, extension_id: '3', number: '203' })];
+		expect(favouriteIds(items)).toEqual(['1', '3']);
+		expect(toggleFavourite(items, '2', 'Ben Kohl', 36)).toEqual([
+			{ extension_id: '1', label: 'Ada' },
+			{ extension_id: '3', label: '' },
+			{ extension_id: '2', label: 'Ben Kohl' }
 		]);
-		expect(toggleFavourite(keys, '1', 'Ada', 36).map((k) => k.kind)).toEqual(['speed_dial']);
-		expect(toggleFavourite(keys, '2', 'Ben', 2)).toHaveLength(2);
+		expect(toggleFavourite(items, '1', 'Ada', 36)).toEqual([{ extension_id: '3', label: '' }]);
+		expect(toggleFavourite(items, '2', 'Ben', 2)).toHaveLength(2);
 	});
 });
 

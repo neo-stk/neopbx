@@ -13,10 +13,10 @@ import { followEmergencyList } from '#lib/softphone/emergency.ts';
 import { ApiError } from '#lib/api/client.ts';
 import { lookupNumber, type PhonebookLookup } from '#lib/api/phonebook.ts';
 import {
-	getDeviceKeys,
+	getMyFavourites,
 	listPresence,
-	setDeviceKeys,
-	type DeviceKey,
+	setMyFavourites,
+	type Favourite,
 	type PresenceEntry
 } from '#lib/api/presence.ts';
 import { getWebCallerProfile, type WebCallerProfile } from '#lib/api/webcaller.ts';
@@ -75,7 +75,7 @@ class Caller {
 	names = $state.raw<Record<string, PhonebookLookup>>({});
 	colleagues = $state.raw<PresenceEntry[]>([]);
 	colleaguesState = $state<'loading' | 'ready' | 'error'>('loading');
-	favKeys = $state.raw<DeviceKey[]>([]);
+	favs = $state.raw<Favourite[]>([]);
 	favMax = $state(0);
 	/** A call a push notification asked to take, by the engine's id */
 	answerCall = $state<string | null>(null);
@@ -165,7 +165,7 @@ class Caller {
 		try {
 			this.profile = await getWebCallerProfile();
 			this.profileFailed = false;
-			if (this.profile.web_device_id) await this.loadFavourites();
+			await this.loadFavourites();
 			if (this.profile.extension) {
 				void this.loadMyDevices();
 				void this.loadMobile(this.profile.extension.id);
@@ -346,18 +346,16 @@ class Caller {
 		return callDeviceId(this.phone?.snapshot.device_id, this.profile?.web_device_id);
 	}
 
-	/** The device whose BLF keys are the favourites: the person's web device, the same in every browser */
-	get favouritesDeviceId(): string | null {
-		return this.profile?.web_device_id ?? null;
+	/** Favourites can be read and changed once the profile is there; they need no web device */
+	get favouritesReady(): boolean {
+		return this.profile !== null;
 	}
 
 	async loadFavourites(): Promise<void> {
-		const id = this.favouritesDeviceId;
-		if (!id) return;
 		try {
-			const keys = await getDeviceKeys(id);
-			this.favKeys = keys.keys;
-			this.favMax = keys.max_keys;
+			const f = await getMyFavourites();
+			this.favs = f.items;
+			this.favMax = f.max;
 		} catch {
 			/* the favourites stay as they were */
 		}
@@ -365,7 +363,7 @@ class Caller {
 
 	get favourites(): PresenceEntry[] {
 		const by = new Map(this.colleagues.map((c) => [c.extension_id, c]));
-		return favouriteIds(this.favKeys)
+		return favouriteIds(this.favs)
 			.map((id) => by.get(id))
 			.filter((c): c is PresenceEntry => !!c);
 	}
@@ -377,16 +375,15 @@ class Caller {
 	}
 
 	isFavourite(extensionId: string): boolean {
-		return favouriteIds(this.favKeys).includes(extensionId);
+		return favouriteIds(this.favs).includes(extensionId);
 	}
 
 	/** Adds or removes a favourite; throws the server's refusal. */
 	async toggleFavourite(c: PresenceEntry): Promise<boolean> {
-		const id = this.favouritesDeviceId;
-		if (!id) throw new ApiError('', 0, { code: 'no_device' });
-		const next = toggleFavourite(this.favKeys, c.extension_id, c.name, this.favMax || 36);
-		const saved = await setDeviceKeys(id, next);
-		this.favKeys = saved.keys;
+		const next = toggleFavourite(this.favs, c.extension_id, c.name, this.favMax || 36);
+		const saved = await setMyFavourites(next);
+		this.favs = saved.items;
+		this.favMax = saved.max;
 		return this.isFavourite(c.extension_id);
 	}
 
