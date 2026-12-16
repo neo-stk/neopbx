@@ -99,7 +99,7 @@
       "items": [
        {
         "changed": 0,
-        "keys": 19,
+        "keys": 21,
         "name": "common",
         "subject": ""
        },
@@ -231,7 +231,7 @@
        },
        {
         "changed": 0,
-        "keys": 12,
+        "keys": 13,
         "name": "settings_by_token",
         "subject": "An API token changed where sign-ins go"
        },

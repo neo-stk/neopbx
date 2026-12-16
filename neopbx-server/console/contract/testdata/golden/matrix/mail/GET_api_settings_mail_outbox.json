@@ -204,6 +204,18 @@
         "subject": "NeoPBX: This is a test notification."
        },
        {
+        "attempts": 1,
+        "created_at": "<time>",
+        "id": "<id>",
+        "kind": "email_confirm",
+        "last_error": "",
+        "next_attempt_at": null,
+        "recipient": "jonas.weber@fernhill.example",
+        "sent_at": "<time>",
+        "status": "sent",
+        "subject": "Confirm your email address"
+       },
+       {
         "attempts": 8,
         "created_at": "<time>",
         "id": "<id>",
@@ -242,7 +254,7 @@
       ],
       "limit": 50,
       "offset": 0,
-      "total": 6
+      "total": 7
      },
      "success": true
     }
