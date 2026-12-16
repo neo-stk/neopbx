@@ -848,7 +848,7 @@
   "forwardingNoExtension": "Kontoen din har ikke noe internnummer, og dermed ingen status eller viderekobling. Be en administrator om et.",
   "forwardingPush": "Varsle appene om innkommende samtaler",
   "forwardingQueues": "Køer",
-  "forwardingQueuesHint": "Hva denne statusen gjør med innloggingene dine i køer.",
+  "forwardingQueuesHint": "Hva denne statusen gjør med køpåloggingene dine. Logg ut tar deg ut av køene og inn igjen når du velger en status som ikke logger ut.",
   "forwardingQueuesKeep": "La dem være",
   "forwardingQueuesLogIn": "Logg meg inn i køene mine",
   "forwardingQueuesLogOut": "Logg meg ut av køene mine",

@@ -2889,7 +2889,8 @@ class AppLocalizationsRo extends AppLocalizations {
   String get forwardingQueues => 'Cozi';
 
   @override
-  String get forwardingQueuesHint => 'Ce face această stare cu autentificările tale în cozi.';
+  String get forwardingQueuesHint =>
+      'Ce face această stare cu autentificările tale în cozi. Delogarea te scoate din cozi și te readuce când alegi o stare care nu deloghează.';
 
   @override
   String get forwardingQueuesKeep => 'Lasă-le cum sunt';

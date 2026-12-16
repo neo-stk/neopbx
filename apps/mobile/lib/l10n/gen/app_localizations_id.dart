@@ -2884,7 +2884,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get forwardingQueues => 'Antrean';
 
   @override
-  String get forwardingQueuesHint => 'Apa yang dilakukan status ini pada login antrean Anda.';
+  String get forwardingQueuesHint =>
+      'Apa yang dilakukan status ini pada login antreanmu. Keluar mengeluarkanmu dari antrean dan memasukkanmu lagi saat kamu memilih status yang tidak mengeluarkan.';
 
   @override
   String get forwardingQueuesKeep => 'Biarkan seperti apa adanya';

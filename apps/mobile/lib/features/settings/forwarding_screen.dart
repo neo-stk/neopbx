@@ -674,6 +674,8 @@ class _ForwardingScreenState extends ConsumerState<ForwardingScreen> {
                 }),
         ),
         GroupLabel(l10n.forwardingQueues, key: _target.keyFor(l10n.forwardingQueues)),
+        Text(l10n.forwardingQueuesHint, style: NeoText.caption.copyWith(color: context.neo.ink2)),
+        const SizedBox(height: NeoSpace.s2),
         FilterChips<String>(
           values: const ['keep', 'log_in', 'log_out'],
           selected: profile.queues,

@@ -848,7 +848,7 @@
   "forwardingNoExtension": "Váš účet nemá linku, a tedy ani stav a přesměrování. Požádejte o ni správce.",
   "forwardingPush": "Upozorňovat aplikace na příchozí hovory",
   "forwardingQueues": "Fronty",
-  "forwardingQueuesHint": "Co tento stav udělá s vašimi přihlášeními do front.",
+  "forwardingQueuesHint": "Co tento stav dělá s tvým přihlášením do front. Odhlášení tě z front odhlásí a znovu přihlásí, jakmile zvolíš stav, který neodhlašuje.",
   "forwardingQueuesKeep": "Nechat beze změny",
   "forwardingQueuesLogIn": "Přihlásit do mých front",
   "forwardingQueuesLogOut": "Odhlásit z mých front",

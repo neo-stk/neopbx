@@ -2892,7 +2892,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get forwardingQueues => 'Filas';
 
   @override
-  String get forwardingQueuesHint => 'O que este status faz às suas entradas nas filas.';
+  String get forwardingQueuesHint =>
+      'O que este estado faz aos teus inícios de sessão nas filas. Terminar sessão tira-te das filas e volta a ligar-te quando escolhes um estado que não termina sessão.';
 
   @override
   String get forwardingQueuesKeep => 'Deixar como estão';

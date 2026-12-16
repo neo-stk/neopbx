@@ -2879,7 +2879,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String get forwardingQueues => 'Hàng đợi';
 
   @override
-  String get forwardingQueuesHint => 'Trạng thái này làm gì với việc đăng nhập hàng đợi của bạn.';
+  String get forwardingQueuesHint =>
+      'Trạng thái này làm gì với việc đăng nhập hàng chờ của bạn. Đăng xuất đưa bạn ra khỏi hàng chờ và vào lại khi bạn chọn trạng thái không đăng xuất.';
 
   @override
   String get forwardingQueuesKeep => 'Giữ nguyên';

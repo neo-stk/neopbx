@@ -2901,7 +2901,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get forwardingQueues => 'Files d\'attente';
 
   @override
-  String get forwardingQueuesHint => 'Ce que ce statut fait de vos connexions aux files d\'attente.';
+  String get forwardingQueuesHint =>
+      'Ce que ce statut fait de tes connexions aux files. Se déconnecter te retire de tes files et t’y reconnecte dès que tu choisis un statut qui ne déconnecte pas.';
 
   @override
   String get forwardingQueuesKeep => 'Ne rien changer';

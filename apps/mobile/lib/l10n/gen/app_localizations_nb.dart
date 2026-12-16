@@ -2879,7 +2879,8 @@ class AppLocalizationsNb extends AppLocalizations {
   String get forwardingQueues => 'Køer';
 
   @override
-  String get forwardingQueuesHint => 'Hva denne statusen gjør med innloggingene dine i køer.';
+  String get forwardingQueuesHint =>
+      'Hva denne statusen gjør med køpåloggingene dine. Logg ut tar deg ut av køene og inn igjen når du velger en status som ikke logger ut.';
 
   @override
   String get forwardingQueuesKeep => 'La dem være';

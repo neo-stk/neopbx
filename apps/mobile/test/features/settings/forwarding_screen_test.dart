@@ -79,6 +79,16 @@ void main() {
     expect(find.text('Forwarding saved.'), findsOneWidget);
   });
 
+  testWidgets("a status's Queues choice says what Log out does to the queues (#2116)", (tester) async {
+    await _openForwarding(tester);
+    const hint =
+        'What this status does to your queue logins. Log out takes you out of your queues and back in once you pick '
+        'a status that does not log out.';
+    await tester.ensureVisible(find.text(hint));
+    await tester.pumpAndSettle();
+    expect(find.text(hint), findsOneWidget);
+  });
+
   testWidgets('shows server validation messages at the exact field', (tester) async {
     final repo = FakeForwardingRepository()
       ..saveError = const ApiException(

@@ -2892,7 +2892,8 @@ class AppLocalizationsIt extends AppLocalizations {
   String get forwardingQueues => 'Code';
 
   @override
-  String get forwardingQueuesHint => 'Cosa fa questo stato con i tuoi accessi alle code.';
+  String get forwardingQueuesHint =>
+      'Cosa fa questo stato con i tuoi accessi alle code. Esci ti toglie dalle code e ti fa rientrare quando scegli uno stato che non disconnette.';
 
   @override
   String get forwardingQueuesKeep => 'Lasciali come sono';

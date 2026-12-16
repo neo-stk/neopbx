@@ -2877,7 +2877,8 @@ class AppLocalizationsCs extends AppLocalizations {
   String get forwardingQueues => 'Fronty';
 
   @override
-  String get forwardingQueuesHint => 'Co tento stav udělá s vašimi přihlášeními do front.';
+  String get forwardingQueuesHint =>
+      'Co tento stav dělá s tvým přihlášením do front. Odhlášení tě z front odhlásí a znovu přihlásí, jakmile zvolíš stav, který neodhlašuje.';
 
   @override
   String get forwardingQueuesKeep => 'Nechat beze změny';

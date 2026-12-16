@@ -2882,7 +2882,8 @@ class AppLocalizationsUk extends AppLocalizations {
   String get forwardingQueues => 'Черги';
 
   @override
-  String get forwardingQueuesHint => 'Що цей статус робить із вашими входами в черги.';
+  String get forwardingQueuesHint =>
+      'Що цей статус робить із твоїми входами в черги. Вихід виводить тебе з черг і повертає, щойно ти обираєш статус, який не виводить.';
 
   @override
   String get forwardingQueuesKeep => 'Залишити як є';

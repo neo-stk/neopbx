@@ -2902,7 +2902,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get forwardingQueues => 'Warteschlangen';
 
   @override
-  String get forwardingQueuesHint => 'Was dieser Status mit deinen Anmeldungen in Warteschlangen macht.';
+  String get forwardingQueuesHint =>
+      'Was dieser Status mit deinen Warteschlangen-Anmeldungen macht. Abmelden nimmt dich aus deinen Warteschlangen und meldet dich wieder an, sobald du einen Status wählst, der nicht abmeldet.';
 
   @override
   String get forwardingQueuesKeep => 'So lassen';

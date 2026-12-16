@@ -2889,7 +2889,8 @@ class AppLocalizationsHu extends AppLocalizations {
   String get forwardingQueues => 'Várólisták';
 
   @override
-  String get forwardingQueuesHint => 'Mit tesz ez az állapot a várólistás bejelentkezéseiddel.';
+  String get forwardingQueuesHint =>
+      'Mit tesz ez az állapot a sorbejelentkezéseiddel. A kijelentkezés kivesz a soraidból, és visszavesz, amint olyan állapotot választasz, amely nem jelentkeztet ki.';
 
   @override
   String get forwardingQueuesKeep => 'Maradjanak, ahogy vannak';
