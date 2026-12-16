@@ -11351,6 +11351,7 @@
     "tab_storage": "Tárhely",
     "tab_updates": "Frissítések",
     "updates": {
+      "asterisk_waits": "Hívások zajlottak, ezért az Asterisk az előző buildet tartja meg; az újat a következő frissítéssel kapja meg.",
       "available": "Elérhető a NeoPBX {version}.",
       "bad_signature": "Találtunk egy kiadást, de az aláírása nem stimmel. Semmi sem lesz telepítve.",
       "cancel": "Kérés visszavonása…",
@@ -11376,6 +11377,7 @@
       "go_back_failed": "A visszaállás nem sikerült.",
       "go_back_message": "A frissítőszolgáltatás visszaállítja a(z) {version} verziót, az adatbázissal együtt a legutóbbi frissítés előtti állapotban. Minden, ami azóta változott, elvész. A folyamatban lévő hívások véget érnek.",
       "go_back_title": "Vissza a NeoPBX {version} verzióra?",
+      "incomplete": "Az új szerver fut, de a frissítés egy későbbi lépése nem fejeződött be (Asterisk vagy a VM-lemezkép fájljai); hogy melyik, azt a frissítési szolgáltatás naplója mondja meg.",
       "install": "{version} telepítése…",
       "install_appliance_message": "A frissítőszolgáltatás ellenőrzi a kiadást, biztonsági mentést készít, telepíti és újraindítja a szervert. A folyamatban lévő hívások véget érnek. Ha az új verzió nem válaszol, a régi visszatér az adatbázisával együtt.",
       "install_confirm": "Telepítés és újraindítás",

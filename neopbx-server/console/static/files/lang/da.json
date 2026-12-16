@@ -11351,6 +11351,7 @@
     "tab_storage": "Lager",
     "tab_updates": "Opdateringer",
     "updates": {
+      "asterisk_waits": "Der var opkald i gang, så Asterisk beholder det forrige build; det nye kommer med næste opdatering.",
       "available": "NeoPBX {version} er tilgængelig.",
       "bad_signature": "Der blev fundet en udgivelse, men dens signatur passer ikke. Intet installeres.",
       "cancel": "Træk anmodningen tilbage…",
@@ -11376,6 +11377,7 @@
       "go_back_failed": "Kunne ikke gå tilbage.",
       "go_back_message": "Opdateringstjenesten sætter {version} tilbage med databasen, som den var før den sidste opdatering. Alt, der er ændret siden den opdatering, går tabt. Igangværende opkald afsluttes.",
       "go_back_title": "Gå tilbage til NeoPBX {version}?",
+      "incomplete": "Den nye server kører, men et senere trin i opdateringen blev ikke færdigt (Asterisk eller VM-imagets filer); opdateringstjenestens log siger hvilket.",
       "install": "Installer {version}…",
       "install_appliance_message": "Opdateringstjenesten tjekker udgivelsen, laver en sikkerhedskopi, installerer den og genstarter serveren. Igangværende opkald afsluttes. Svarer den nye version ikke, kommer den gamle tilbage med sin database.",
       "install_confirm": "Installer og genstart",

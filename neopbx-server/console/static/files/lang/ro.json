@@ -11353,6 +11353,7 @@
     "tab_storage": "Stocare",
     "tab_updates": "Actualizări",
     "updates": {
+      "asterisk_waits": "Erau apeluri în curs, așa că Asterisk păstrează versiunea anterioară; pe cea nouă o primește la următoarea actualizare.",
       "available": "NeoPBX {version} este disponibil.",
       "bad_signature": "S-a găsit o lansare, dar semnătura ei nu se potrivește. Nu se va instala nimic.",
       "cancel": "Retrage cererea…",
@@ -11378,6 +11379,7 @@
       "go_back_failed": "Nu s-a putut reveni.",
       "go_back_message": "Serviciul de actualizare readuce {version}, cu baza de date așa cum era înainte de ultima actualizare. Tot ce s-a schimbat de atunci se pierde. Apelurile în curs se încheie.",
       "go_back_title": "Revii la NeoPBX {version}?",
+      "incomplete": "Noul server rulează, dar un pas ulterior al actualizării nu s-a încheiat (Asterisk sau fișierele imaginii VM); jurnalul serviciului de actualizare spune care.",
       "install": "Instalează {version}…",
       "install_appliance_message": "Serviciul de actualizare verifică versiunea, face o copie de rezervă, o instalează și repornește serverul. Apelurile în curs se încheie. Dacă noua versiune nu răspunde, cea veche revine cu baza ei de date.",
       "install_confirm": "Instalează și repornește",

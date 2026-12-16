@@ -11353,6 +11353,7 @@
     "tab_storage": "Úložiště",
     "tab_updates": "Aktualizace",
     "updates": {
+      "asterisk_waits": "Probíhaly hovory, proto Asterisk zůstal u předchozího sestavení; nové převezme s příští aktualizací.",
       "available": "NeoPBX {version} je k dispozici.",
       "bad_signature": "Bylo nalezeno vydání, ale jeho podpis nesouhlasí. Nic se nenainstaluje.",
       "cancel": "Vzít žádost zpět…",
@@ -11378,6 +11379,7 @@
       "go_back_failed": "Vrátit se nepodařilo.",
       "go_back_message": "Aktualizační služba vrátí {version} s databází ve stavu před poslední aktualizací. Vše, co se od té aktualizace změnilo, se ztratí. Probíhající hovory skončí.",
       "go_back_title": "Vrátit se na NeoPBX {version}?",
+      "incomplete": "Nový server běží, ale pozdější krok aktualizace se nedokončil (Asterisk nebo soubory obrazu VM); který, uvádí protokol aktualizační služby.",
       "install": "Nainstalovat {version}…",
       "install_appliance_message": "Aktualizační služba zkontroluje vydání, vytvoří zálohu, nainstaluje ho a restartuje server. Probíhající hovory skončí. Když nová verze neodpoví, vrátí se stará i s databází.",
       "install_confirm": "Nainstalovat a restartovat",

@@ -11351,6 +11351,7 @@
     "tab_storage": "Penyimpanan",
     "tab_updates": "Pembaruan",
     "updates": {
+      "asterisk_waits": "Ada panggilan yang berlangsung, jadi Asterisk tetap memakai build sebelumnya; build baru dipasang pada pembaruan berikutnya.",
       "available": "NeoPBX {version} tersedia.",
       "bad_signature": "Rilis ditemukan, tetapi tanda tangannya tidak cocok. Tidak ada yang akan dipasang.",
       "cancel": "Tarik permintaan…",
@@ -11376,6 +11377,7 @@
       "go_back_failed": "Tidak bisa kembali.",
       "go_back_message": "Layanan pembaruan mengembalikan {version} dengan basis data seperti sebelum pembaruan terakhir. Semua yang berubah sejak pembaruan itu hilang. Panggilan yang sedang berjalan berakhir.",
       "go_back_title": "Kembali ke NeoPBX {version}?",
+      "incomplete": "Server baru berjalan, tetapi langkah pembaruan berikutnya tidak selesai (Asterisk atau berkas image VM); log layanan pembaruan menyebutkan yang mana.",
       "install": "Pasang {version}…",
       "install_appliance_message": "Layanan pembaruan memeriksa rilis, membuat cadangan, memasangnya, lalu memulai ulang server. Panggilan yang sedang berjalan berakhir. Jika versi baru tidak menjawab, versi lama kembali bersama basis datanya.",
       "install_confirm": "Pasang dan mulai ulang",

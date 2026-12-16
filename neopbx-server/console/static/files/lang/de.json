@@ -11351,6 +11351,7 @@
     "tab_storage": "Speicher",
     "tab_updates": "Updates",
     "updates": {
+      "asterisk_waits": "Es liefen Anrufe, deshalb behält Asterisk den Build davor; den neuen bekommt es mit dem nächsten Update.",
       "available": "NeoPBX {version} ist verfügbar.",
       "bad_signature": "Ein Release wurde gefunden, aber seine Signatur stimmt nicht. Es wird nichts installiert.",
       "cancel": "Anforderung zurücknehmen…",
@@ -11376,6 +11377,7 @@
       "go_back_failed": "Zurückholen hat nicht geklappt.",
       "go_back_message": "Der Update-Dienst holt {version} zurück, mit der Datenbank wie vor dem letzten Update. Alles, was seit diesem Update geändert wurde, geht verloren. Laufende Gespräche enden.",
       "go_back_title": "Zurück zu NeoPBX {version}?",
+      "incomplete": "Der neue Server läuft, aber ein späterer Schritt des Updates wurde nicht fertig (Asterisk oder die Dateien des VM-Images); welcher, steht im Log des Update-Dienstes.",
       "install": "{version} installieren…",
       "install_appliance_message": "Der Update-Dienst prüft das Release, legt eine Sicherung an, installiert es und startet den Server neu. Laufende Gespräche enden. Antwortet die neue Version nicht, kommt die alte mit ihrer Datenbank zurück.",
       "install_confirm": "Installieren und neu starten",

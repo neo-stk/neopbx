@@ -11351,6 +11351,7 @@
     "tab_storage": "저장 공간",
     "tab_updates": "업데이트",
     "updates": {
+      "asterisk_waits": "통화가 진행 중이어서 Asterisk는 이전 빌드를 유지합니다. 새 빌드는 다음 업데이트 때 적용됩니다.",
       "available": "NeoPBX {version}을(를) 사용할 수 있습니다.",
       "bad_signature": "릴리스를 찾았지만 서명이 맞지 않습니다. 아무것도 설치하지 않습니다.",
       "cancel": "요청 취소…",
@@ -11376,6 +11377,7 @@
       "go_back_failed": "되돌리지 못했습니다.",
       "go_back_message": "업데이트 서비스가 {version}을(를) 마지막 업데이트 전 상태의 데이터베이스와 함께 되돌립니다. 그 업데이트 이후의 모든 변경은 사라집니다. 진행 중인 통화는 끝납니다.",
       "go_back_title": "NeoPBX {version}(으)로 되돌릴까요?",
+      "incomplete": "새 서버는 실행 중이지만 업데이트의 이후 단계가 끝나지 않았습니다(Asterisk 또는 VM 이미지 파일). 어느 단계인지는 업데이트 서비스 로그에 있습니다.",
       "install": "{version} 설치…",
       "install_appliance_message": "업데이트 서비스가 릴리스를 확인하고 백업을 만든 뒤 설치하고 서버를 다시 시작합니다. 진행 중인 통화는 끝납니다. 새 버전이 응답하지 않으면 이전 버전이 데이터베이스와 함께 돌아옵니다.",
       "install_confirm": "설치 후 다시 시작",
