@@ -56,6 +56,18 @@ func TestWebhookEventsNeedThePermissionOverTheirData(t *testing.T) {
 				t.Errorf("%s without the permission: %d %s", c.what, a.status, a.raw)
 			}
 		}
+		// Whether a department exists is no answer to someone who may not
+		// read the events in it: 403 first, 400 only for whoever may
+		if a := ines.do("POST", "/api/webhooks", hook([]string{"fax.received"}, "999999")); a.status != 403 || a.code() != "webhook_events_not_allowed" {
+			t.Errorf("fax events of a department that does not exist, without the permission: %d %s", a.status, a.raw)
+		}
+		if a := owner.do("POST", "/api/webhooks", hook([]string{"fax.received"}, "999999")); a.status != 400 || a.code() != "department_invalid" {
+			t.Errorf("fax events of a department that does not exist, by the owner: %d %s", a.status, a.raw)
+		}
+		ownersFaxes := owner.do("POST", "/api/webhooks", hook([]string{"fax.received"}, sales)).want(t, 201, "the owner's fax webhook").data()["webhook"].(map[string]any)["id"].(string)
+		if a := ines.do("PATCH", "/api/webhooks/"+ownersFaxes, map[string]any{"department_id": "999999"}); a.status != 403 || a.code() != "webhook_events_not_allowed" {
+			t.Errorf("a fax webhook moved to a department that does not exist, without the permission: %d %s", a.status, a.raw)
+		}
 		calls := ines.do("POST", "/api/webhooks", hook([]string{"call.record", "webhook.paused"}, "")).want(t, 201, "call events with call.view").
 			data()["webhook"].(map[string]any)["id"].(string)
 		if a := ines.do("PATCH", "/api/webhooks/"+calls, map[string]any{"events": []string{"call.record", "fax.received"}}); a.code() != "webhook_events_not_allowed" {
