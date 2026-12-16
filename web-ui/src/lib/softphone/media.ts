@@ -33,6 +33,8 @@ export interface Media {
 	output(): AudioOutput;
 	/** Plays a tone on a speaker until stop() is called. */
 	tone(kind: ToneKind, deviceId: string): { stop(): void };
+	/** A stream of one track: each call sends its own clone of the microphone. */
+	streamOf(track: MediaStreamTrack): MediaStream;
 }
 
 /** A microphone error as the softphone's state. */
@@ -123,6 +125,9 @@ export function browserMedia(): Media {
 				},
 				video: false
 			});
+		},
+		streamOf(track) {
+			return new MediaStream([track]);
 		},
 		async devices() {
 			const all = await navigator.mediaDevices.enumerateDevices();

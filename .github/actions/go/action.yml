@@ -14,20 +14,35 @@ runs:
         go-version-file: neopbx-server/go.mod
         cache: false
 
+    # The folders go into the job's environment, not only into step
+    # outputs: the cache's save at the end of the job reads its path again,
+    # and there this action's step outputs are empty (#1903)
     - name: Go's cache folders
       id: go
       shell: bash
       run: |
+        echo "key=go-${RUNNER_OS}-${RUNNER_ARCH}-${ImageOS:-image}-$(go env GOVERSION)-" >>"$GITHUB_OUTPUT"
         {
-          echo "key=go-${RUNNER_OS}-${RUNNER_ARCH}-${ImageOS:-image}-$(go env GOVERSION)-"
-          echo "paths<<EOF"
+          echo "NEOPBX_GO_CACHE_PATHS<<EOF"
           go env GOMODCACHE GOCACHE
           echo "EOF"
-        } >>"$GITHUB_OUTPUT"
+        } >>"$GITHUB_ENV"
 
+    # actions/cache itself, not ./.github/actions/cache: nested one composite
+    # action deeper, the save at the end of the job loses its inputs (#1903).
+    # Runs on main save, the rest only restore (#1687).
     - name: Go's modules and builds from the cache
-      uses: ./.github/actions/cache
+      if: github.ref == 'refs/heads/main'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ steps.go.outputs.paths }}
+        path: ${{ env.NEOPBX_GO_CACHE_PATHS }}
+        key: ${{ steps.go.outputs.key }}${{ hashFiles('neopbx-server/go.sum') }}
+        restore-keys: ${{ steps.go.outputs.key }}
+
+    - name: Go's modules and builds from the cache (restore only)
+      if: github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ env.NEOPBX_GO_CACHE_PATHS }}
         key: ${{ steps.go.outputs.key }}${{ hashFiles('neopbx-server/go.sum') }}
         restore-keys: ${{ steps.go.outputs.key }}

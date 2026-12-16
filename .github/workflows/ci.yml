@@ -57,6 +57,9 @@
 #                           neopbx-server/cmd/neopbx-fax-printer,
 #                           neopbx-server/fax,
 #                           neopbx-server/console/routes/fax,
+#                           web-ui/src/lib/caller, web-ui/src/lib/fax,
+#                           web-ui/src/lib/api/fax*,
+#                           web-ui/src/routes/(caller)/phone/fax,
 #                           (not for shared files)
 #   mobile-telecom-android  apps/mobile/packages/telecom,
 #                           (not for shared files)
