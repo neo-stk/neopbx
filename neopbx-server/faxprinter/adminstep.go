@@ -90,6 +90,41 @@ func ParseAdminStep(args []string) (AdminStep, string, error) {
 	return s, report, nil
 }
 
+// asker is what Windows says of the process that started the raised step.
+type asker struct {
+	// Known is false when the starting process could not be read (it ended, or refused): the step refuses.
+	Known bool
+	// SID is the starting process's account.
+	SID string
+	// Admin is true when its token has the Administrators group enabled.
+	Admin bool
+}
+
+// parentAsker is the asker read from the process that started the step,
+// with both processes' start times. A parent that started after the step is
+// not the one that started it: that one ended and another process got its
+// number. It counts as unknown, as does a start time that was not read.
+func parentAsker(parentStart, selfStart time.Time, sid string, admin bool) asker {
+	if parentStart.IsZero() || selfStart.IsZero() || parentStart.After(selfStart) || sid == "" {
+		return asker{}
+	}
+	return asker{Known: true, SID: sid, Admin: admin}
+}
+
+// askerMayAct reports whether the raised step may act for sid (P146c
+// follow-up): through the prompt only for the account that asked; for
+// another account only when an administrator's own program asked (an
+// administrator who runs add --account).
+func askerMayAct(a asker, sid string) error {
+	switch {
+	case !a.Known:
+		return errors.New("the program that asked for the step is not known")
+	case a.SID == sid || a.Admin:
+		return nil
+	}
+	return errors.New("the step acts only for the account that asked, or for an administrator")
+}
+
 // QueueNames are the two names the account's printer may have: the plain
 // one, or the account's when another account's printer has that one.
 func QueueNames(user string) [2]string {
@@ -305,9 +340,10 @@ func removeStep(sp stepSpooler, local, old string) stepOutcome {
 			continue
 		}
 		if err := sp.DeletePrinter(p.Name); err != nil {
-			// A descriptor without the administrators' delete right: take it, then delete
+			// A descriptor without the administrators' delete right: take it, then delete. The administrators
+			// become the owner: Windows lets the step set no other owner, also not the one there was
 			d, derr := sp.Descriptor(p.Name)
-			if derr != nil || sp.SetDescriptor(p.Name, d+adminsFull) != nil || sp.DeletePrinter(p.Name) != nil {
+			if derr != nil || sp.SetDescriptor(p.Name, sddlWithOwner(d, "BA")+adminsFull) != nil || sp.DeletePrinter(p.Name) != nil {
 				return failed(err)
 			}
 		}

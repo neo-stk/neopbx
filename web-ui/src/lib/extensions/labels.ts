@@ -3,7 +3,13 @@
  * keys so the language file test finds every one.
  */
 
-import type { DeviceKind, OutboundCalls, RegistrationState, Transport } from '#lib/api/extensions.ts';
+import type {
+	DeviceKind,
+	OutboundCalls,
+	RegistrationState,
+	ShowNumber,
+	Transport
+} from '#lib/api/extensions.ts';
 
 type Tone = 'good' | 'waiting' | 'neutral' | 'warning' | 'danger';
 
@@ -34,6 +40,12 @@ export const OUTBOUND_KEY: Readonly<Record<OutboundCalls, string>> = {
 	all: 'extensions.outbound_all',
 	national: 'extensions.outbound_national',
 	internal: 'extensions.outbound_internal'
+};
+
+/** The choices of their own; the department's default names what it does */
+export const SHOW_NUMBER_KEY: Readonly<Record<Exclude<ShowNumber, 'department'>, string>> = {
+	always: 'extensions.show_number_always',
+	never: 'extensions.show_number_never'
 };
 
 /** The word and tone of a device's registration */

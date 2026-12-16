@@ -56,6 +56,7 @@ describe('SMS permission', () => {
 		published: false,
 		number_range_start: '',
 		number_range_end: '',
+		hide_number: false,
 		members: 0,
 		created_at: '',
 		updated_at: ''

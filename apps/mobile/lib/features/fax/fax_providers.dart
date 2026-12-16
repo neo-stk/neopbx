@@ -360,6 +360,25 @@ class FaxController extends AsyncNotifier<FaxState> {
 /// app shows outside the Fax view; null when none runs.
 final faxSendingProvider = NotifierProvider<FaxSending, FaxItem?>(FaxSending.new);
 
+/// How many faxes are being handed to the phone system now (the upload of
+/// Send): an update of the app waits until none is (P155).
+final faxUploadsProvider = NotifierProvider<FaxUploads, int>(FaxUploads.new);
+
+class FaxUploads extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  /// Runs [upload], counted while it runs.
+  Future<T> during<T>(Future<T> Function() upload) async {
+    state++;
+    try {
+      return await upload();
+    } finally {
+      state--;
+    }
+  }
+}
+
 /// Follows the faxes the person sent from this app until each ends, and
 /// says when one ends while the app is in the background.
 class FaxSending extends Notifier<FaxItem?> {

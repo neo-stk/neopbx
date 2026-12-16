@@ -13,6 +13,11 @@ build() {
   local goos="$1" goarch="$2" file="$3" ldflags='-s -w'
   # Windows: a program without a console, so starting it opens no window
   [ "$goos" = windows ] && ldflags='-s -w -H windowsgui'
+  # The CI's package job only: a key for its own signed test update (never set for a release)
+  if [ -n "${NEOPBX_TEST_RELEASE_KEY:-}" ]; then
+    [[ "$NEOPBX_TEST_RELEASE_KEY" =~ ^[0-9a-f]{64}$ ]] || { echo "fax_printer.sh: NEOPBX_TEST_RELEASE_KEY is not a key" >&2; exit 2; }
+    ldflags="$ldflags -X main.testReleaseKey=$NEOPBX_TEST_RELEASE_KEY"
+  fi
   (cd "$server" && CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" "$go" build -trimpath -ldflags="$ldflags" \
     -o "$file" ./cmd/neopbx-fax-printer)
 }

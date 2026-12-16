@@ -561,8 +561,18 @@ test('the end of the computer session quits the app at once without asking, also
 	lp(path.join(docs, 'letter-2.pdf'));
 	await new Promise((r) => setTimeout(r, 3000));
 	expect(jobs()).not.toBe('');
+	// What of the ended app still runs when it starts again (#1931)
+	let left = '';
+	try {
+		left = execFileSync('pgrep', ['-af', profile], { encoding: 'utf8' }).trim();
+	} catch {
+		left = 'nothing';
+	}
 	await launch();
 	await expect.poll(notes, { timeout: 60_000 }).toContainEqual({ title: 'NeoPBX Fax', body: 'A printout was lost when NeoPBX closed. Print it again.' });
+	const restarted = fs.readFileSync(log, 'utf8').split('app.ready').at(-1)!;
+	if (restarted.includes('system.load_stuck'))
+		console.log(`#1931 a page did not arrive and was loaded again; of the ended app still ran:\n${left}\nlog:\n${restarted}`);
 	await expect.poll(jobs, { timeout: 60_000 }).toBe('');
 	await expect(phone.getByText(/^1 printout waiting since \d/).first().or(sheet()).first()).toBeVisible({ timeout: 60_000 });
 });

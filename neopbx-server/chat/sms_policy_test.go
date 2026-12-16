@@ -180,3 +180,23 @@ func TestSMSRechecksRefusedRangesOnReplyAndRetry(t *testing.T) {
 		}
 	})
 }
+
+// A block written in national or international form stops texts to the
+// number as it stops calls (#1944).
+func TestABlockInNationalFormStopsTextsToTheNumber(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		world := newSMSWorld(t, db)
+		ctx, now := world.ctx, store.TimeValue(world.clock.now())
+		world.tx(func(tx *store.Tx) error {
+			_, err := tx.Exec(ctx, `INSERT INTO blocked_numbers (department_id, pattern, direction, created_at) VALUES
+				(NULL, '03023125851', 'outbound', ?), (NULL, '0049302312586*', 'both', ?)`, now, now)
+			return err
+		})
+		ben := world.viewer(world.ben)
+		expectTextRefusal(t, world.startText(ben, world.number, "+493023125851"), "chat_sms_not_allowed")
+		expectTextRefusal(t, world.startText(ben, world.number, "+493023125869"), "chat_sms_not_allowed")
+		if err := world.startText(ben, world.number, "+493023125852"); err != nil {
+			t.Fatal(err)
+		}
+	})
+}

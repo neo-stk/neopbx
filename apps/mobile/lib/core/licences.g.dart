@@ -29,6 +29,7 @@ class ThirdPartyNotice {
 
 /// The packages in use from pubspec.lock.
 const appPackageLicences = <PackageLicence>[
+  PackageLicence(name: 'adaptive_number', version: '1.0.0', licence: 'BSD-3-Clause'),
   PackageLicence(name: 'args', version: '2.7.0', licence: 'BSD-3-Clause'),
   PackageLicence(name: 'async', version: '2.13.1', licence: 'BSD-3-Clause'),
   PackageLicence(name: 'audio_session', version: '0.2.4', licence: 'MIT'),
@@ -41,6 +42,7 @@ const appPackageLicences = <PackageLicence>[
   PackageLicence(name: 'cupertino_ui', version: '1.1.7', licence: 'BSD-3-Clause'),
   PackageLicence(name: 'dart_webrtc', version: '1.9.0', licence: 'MIT'),
   PackageLicence(name: 'dbus', version: '0.8.1', licence: 'MPL-2.0'),
+  PackageLicence(name: 'ed25519_edwards', version: '0.3.2', licence: 'Apache-2.0'),
   PackageLicence(name: 'ffi', version: '2.2.0', licence: 'BSD-3-Clause'),
   PackageLicence(name: 'file_selector', version: '1.1.0', licence: 'BSD-3-Clause'),
   PackageLicence(name: 'file_selector_android', version: '0.5.2+11', licence: 'BSD-3-Clause', ships: PackageShips.phone),
@@ -132,6 +134,8 @@ const appThirdPartyNotices = <ThirdPartyNotice>[
   ThirdPartyNotice(name: 'xml, petitparser', licence: 'MIT', detail: 'Parts of dbus'),
   ThirdPartyNotice(name: 'file_selector and its platform packages, cross_file', licence: 'BSD-3-Clause', detail: 'The system\'s file dialog on a computer, for a setup file'),
   ThirdPartyNotice(name: 'pointycastle 4.0.0', licence: 'MIT', detail: 'The install key\'s P-256 signatures on Linux, which has no key store every computer has'),
+  ThirdPartyNotice(name: 'ed25519_edwards 0.3.2', licence: 'Apache-2.0', detail: 'Checks the ed25519 signature of a desktop app update before it is installed'),
+  ThirdPartyNotice(name: 'adaptive_number', licence: 'BSD-3-Clause', detail: 'Part of ed25519_edwards'),
   ThirdPartyNotice(name: 'local_auth and its platform packages', licence: 'BSD-3-Clause', detail: 'App lock with fingerprint, face or the device\'s unlock prompt'),
   ThirdPartyNotice(name: 'shared_preferences and its platform packages', licence: 'BSD-3-Clause', detail: 'Settings that are no secret: the phone systems, the theme, the language'),
   ThirdPartyNotice(name: 'intl', licence: 'BSD-3-Clause', detail: 'The app\'s texts in 26 languages (with flutter_localizations from the SDK)'),

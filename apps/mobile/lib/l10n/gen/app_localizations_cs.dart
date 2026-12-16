@@ -2043,6 +2043,36 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopTrayShow => 'Zobrazit NeoPBX';
 
   @override
+  String get desktopUpdateBadSignature =>
+      'Aktualizace neprošla kontrolou: její podpis není od NeoPBX. Nic se nenainstalovalo.';
+
+  @override
+  String desktopUpdateByAdmin(String version) {
+    return 'Vyšla verze $version. Na tomto počítači ji instaluje váš správce.';
+  }
+
+  @override
+  String get desktopUpdateCheckFailed => 'NeoPBX nemohl vyhledat aktualizace. Zkusí to znovu později.';
+
+  @override
+  String desktopUpdateFailed(String version) {
+    return 'Verzi $version se nepodařilo nainstalovat. NeoPBX běží dál jako dosud.';
+  }
+
+  @override
+  String desktopUpdateInstall(String version) {
+    return 'Nainstalovat verzi $version';
+  }
+
+  @override
+  String get desktopUpdateNotWritable =>
+      'NeoPBX se nemůže nahradit ve své složce. Pro aktualizace přesuňte AppImage do složky, kterou můžete měnit.';
+
+  @override
+  String get desktopUpdateOthersOpen =>
+      'Na tomto počítači má NeoPBX otevřené někdo jiný. Aktualizaci nainstalujte, až ho zavře.';
+
+  @override
   String get desktopVoicemailMicDenied =>
       'NeoPBX potřebuje mikrofon, aby mohl nahrát pozdrav. Povolte mikrofon pro NeoPBX v nastavení počítače a zkuste to znovu.';
 

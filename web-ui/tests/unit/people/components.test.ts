@@ -37,13 +37,22 @@ const json = (body: unknown, status = 200) =>
 	new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 describe('DepartmentSheet', () => {
-	async function edit(canEdit: boolean, response: Response) {
-		const fetchMock = vi
-			.fn<typeof fetch>()
-			.mockResolvedValueOnce(
-				json({ success: true, data: { ...department.data, can_edit_company_settings: canEdit } })
+	async function edit(canEdit: boolean, response: Response, lines: { id: string; name: string }[] = []) {
+		// Reads answer the department, the change the given answer
+		const fetchMock = vi.fn<typeof fetch>((_input, init) =>
+			Promise.resolve(
+				(init?.method ?? 'GET') === 'GET'
+					? json({
+							success: true,
+							data: {
+								...department.data,
+								can_edit_company_settings: canEdit,
+								...(lines.length ? { lines_that_cannot_hide: lines } : {})
+							}
+						})
+					: response.clone()
 			)
-			.mockResolvedValueOnce(response);
+		);
 		vi.stubGlobal('fetch', fetchMock);
 		const onsaved = vi.fn();
 		render(DepartmentSheet, { department: await getDepartment('3'), onclose: vi.fn(), onsaved });
@@ -65,10 +74,19 @@ describe('DepartmentSheet', () => {
 		expect(end).toHaveValue('399');
 		expect(start).toBeDisabled();
 		expect(end).toBeDisabled();
+		// Hiding the number is the company's own preference (P161 (3))
+		const hide = screen.getByRole('checkbox', { name: /Hide the number on outside calls/ });
+		expect(hide).toBeEnabled();
+		await fireEvent.click(hide);
 		await fireEvent.input(screen.getByRole('textbox', { name: /^Name/ }), { target: { value: 'Service' } });
 		await fireEvent.click(save);
 		await waitFor(() => expect(onsaved).toHaveBeenCalledOnce());
-		expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ name: 'Service' });
+		expect(JSON.parse(String(fetchMock.mock.calls.find((c) => c[1]?.method === 'PATCH')?.[1]?.body))).toEqual(
+			{
+				name: 'Service',
+				hide_number: true
+			}
+		);
 	});
 
 	test('a server administrator can change the range and publication', async () => {
@@ -81,11 +99,26 @@ describe('DepartmentSheet', () => {
 		await fireEvent.input(end, { target: { value: '390' } });
 		await fireEvent.click(save);
 		await waitFor(() => expect(onsaved).toHaveBeenCalledOnce());
-		expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({
-			published: false,
-			number_range_start: '310',
-			number_range_end: '390'
-		});
+		expect(JSON.parse(String(fetchMock.mock.calls.find((c) => c[1]?.method === 'PATCH')?.[1]?.body))).toEqual(
+			{
+				published: false,
+				number_range_start: '310',
+				number_range_end: '390'
+			}
+		);
+	});
+
+	test('while hiding is on it names the lines a hidden call never uses', async () => {
+		await edit(true, json(department), [
+			{ id: '7', name: 'No hiding line' },
+			{ id: '', name: '' }
+		]);
+		const named = en.callrules.lines_cannot_hide.replace('{lines}', 'No hiding line, ');
+		expect(screen.queryByText(named, { exact: false })).not.toBeInTheDocument();
+		await fireEvent.click(screen.getByRole('checkbox', { name: /Hide the number on outside calls/ }));
+		expect(await screen.findByText(named, { exact: false })).toBeInTheDocument();
+		await fireEvent.click(screen.getByRole('checkbox', { name: /Hide the number on outside calls/ }));
+		await waitFor(() => expect(screen.queryByText(named, { exact: false })).not.toBeInTheDocument());
 	});
 
 	test('a change in permission while editing explains the refusal at the field', async () => {
