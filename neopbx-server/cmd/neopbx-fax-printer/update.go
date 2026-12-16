@@ -453,6 +453,13 @@ func updateRaised(args []string, sys updateSystem) int {
 		_ = os.RemoveAll(work)
 		return raisedOthersOpen
 	}
+	// Checked: the account's waiting program runs from here, and the account reads the result. Before the
+	// hand-over, so a failure here leaves nothing running and this step writes nowhere but in its own folder
+	if err := sys.letAccountsRead(work); err != nil {
+		fmt.Fprintln(os.Stderr, "update raised:", err)
+		_ = os.RemoveAll(work)
+		return raisedFailed
+	}
 	// The rest runs from the proven folder: a copy of this program there, raised, and one for the account
 	copyOfSelf := filepath.Join(work, "neopbx-update.exe")
 	if err := copyNew(self, copyOfSelf, 256<<20); err != nil {
@@ -468,12 +475,6 @@ func updateRaised(args []string, sys updateSystem) int {
 		return raisedFailed
 	}
 	writeText(filepath.Join(work, "pid"), strconv.Itoa(pid))
-	// Checked: the account's waiting program runs from here, and the account reads the result
-	if err := sys.letAccountsRead(work); err != nil {
-		fmt.Fprintln(os.Stderr, "update raised:", err)
-		writeText(a.cancel, "")
-		return raisedFailed
-	}
 	return raisedOK
 }
 

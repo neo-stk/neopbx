@@ -31,6 +31,7 @@ type fakeUpdate struct {
 	started  [][]string
 	ran      [][]string
 	startErr error
+	openErr  error
 	// folders: what was done to folders, in order ("private <path>", "readable <path>", "open <path>")
 	folders []string
 }
@@ -60,7 +61,7 @@ func (f *fakeUpdate) makeAdminDir(path string, readable bool) error {
 
 func (f *fakeUpdate) letAccountsRead(path string) error {
 	f.folders = append(f.folders, "open "+path)
-	return nil
+	return f.openErr
 }
 
 func (f *fakeUpdate) proveAdminDir(path string, _ bool) error {
@@ -268,6 +269,20 @@ func TestTheRaisedStepCopiesOnlyWhatTheSignedListNames(t *testing.T) {
 	work := filepath.Join(dir, "updates", nonce)
 	if len(f.folders) == 0 || f.folders[len(f.folders)-1] != "open "+work || !slices.Contains(f.folders, "private "+work) {
 		t.Fatalf("folders %q: private until checked, open last", f.folders)
+	}
+	// The folder cannot be opened to the accounts: nothing is handed over, the folder is gone, and the step
+	// has written nothing at the cancel path the asker names
+	closed := signedRelease(t, body)
+	closedDir := installFolder(t, "msi")
+	f = &fakeUpdate{openErr: errors.New("no access list")}
+	if code := runUpdate(raisedArgs(closed), f); code != raisedFailed {
+		t.Fatalf("a folder that cannot be opened to the accounts: %d", code)
+	}
+	if len(f.started) != 0 || exists(filepath.Join(closed, "cancel")) {
+		t.Fatalf("started %q, cancel file written %v", f.started, exists(filepath.Join(closed, "cancel")))
+	}
+	if entries, err := os.ReadDir(filepath.Join(closedDir, "updates")); err != nil || len(entries) != 0 {
+		t.Fatalf("the step's folder was left behind: %v", entries)
 	}
 	// A list not signed with the release key: the package is never opened, the folder never opened to accounts
 	unsigned := signedRelease(t, body)
