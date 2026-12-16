@@ -568,14 +568,12 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 	raw, _ := json.Marshal(savedOf(set))
 	now := h.a.Now()
 	err = h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		if _, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-			ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, keySettings, string(raw), store.TimeValue(now)); err != nil {
+		if err := store.PutConfig(ctx, tx, keySettings, string(raw), now); err != nil {
 			return err
 		}
 		if rpsChanged {
 			accRaw, _ := json.Marshal(acc)
-			if _, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-				ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, keyYealinkRPS, string(accRaw), store.TimeValue(now)); err != nil {
+			if err := store.PutConfig(ctx, tx, keyYealinkRPS, string(accRaw), now); err != nil {
 				return err
 			}
 		}

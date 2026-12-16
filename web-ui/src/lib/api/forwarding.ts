@@ -225,6 +225,14 @@ export function listFeatureCodes(signal?: AbortSignal): Promise<FeatureCode[]> {
 	return api(wrapped(FeatureCodePage), '/api/feature-codes', { signal }).then((p) => p.items);
 }
 
+/** Changes a dial code or switches it off (server.config; a step-up for browser sessions) */
+export function updateFeatureCode(
+	id: string,
+	body: { code?: string; enabled?: boolean }
+): Promise<FeatureCode> {
+	return api(wrapped(FeatureCode), `/api/feature-codes/${encodeURIComponent(id)}`, { method: 'PATCH', body });
+}
+
 export function getStatusNames(signal?: AbortSignal): Promise<StatusNames> {
 	return api(wrapped(StatusNames), '/api/status-settings', { signal });
 }

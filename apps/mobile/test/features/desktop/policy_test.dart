@@ -11,8 +11,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/providers.dart';
 import 'package:neopbx/app/router.dart';
 import 'package:neopbx/core/api/server_address.dart';
+import 'package:neopbx/core/logging/app_log.dart';
 import 'package:neopbx/core/platform/desktop_links.dart';
+import 'package:neopbx/core/platform/windows_registry.dart';
 import 'package:neopbx/core/storage/stores.dart';
+import 'package:neopbx/features/desktop/desktop_diagnostics.dart';
 import 'package:neopbx/features/desktop/desktop_integration.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
 import 'package:neopbx/features/desktop/policy.dart';
@@ -20,6 +23,7 @@ import 'package:neopbx/features/desktop/shortcuts/global_shortcuts.dart';
 import 'package:neopbx/features/desktop/shortcuts/hotkey.dart';
 import 'package:neopbx/features/sign_in/sign_in_controller.dart';
 
+import '../../support/fake_registry.dart';
 import '../../support/harness.dart';
 import '../../support/settings.dart';
 
@@ -113,12 +117,14 @@ void main() {
     ProviderContainer start(
       String? policy, {
       String? startServer,
+      String? machineServer,
       DesktopIntegration? integration,
       GlobalShortcuts? shortcuts,
     }) {
       final c = ProviderContainer(
         overrides: [
           desktopLinksProvider.overrideWithValue(_Links(const Stream.empty(), server: startServer)),
+          machineServerProvider.overrideWith((ref) async => (server: machineServer, refused: false)),
           if (shortcuts != null) globalShortcutsProvider.overrideWithValue(shortcuts),
           preferencesProvider.overrideWithValue(prefs),
           secretStoreProvider.overrideWithValue(MemorySecretStore()),
@@ -203,6 +209,106 @@ void main() {
       final none = start(null);
       expect(await none.read(presetServerProvider.future), isNull);
     });
+
+    test('Windows: the MSI\'s server is the administrator\'s, after the file\'s and before --server=', () async {
+      const msi = 'https://pbx.fernhill.example';
+      final fileWins = start('{"server": "https://pbx.example.com"}', machineServer: msi);
+      expect(await fileWins.read(presetServerProvider.future), (
+        server: 'https://pbx.example.com',
+        source: PresetSource.policy,
+      ));
+      final msiOnly = start(null, machineServer: msi, startServer: 'https://cli.example.com');
+      expect(await msiOnly.read(presetServerProvider.future), (server: msi, source: PresetSource.policy));
+    });
+
+    test('the MSI\'s server reaches the sign-in preset through the app\'s own lookup, on Windows only', () async {
+      final asked = <String>[];
+      for (final platform in [TargetPlatform.windows, TargetPlatform.linux, TargetPlatform.macOS]) {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final c = ProviderContainer(
+          overrides: [
+            desktopLinksProvider.overrideWithValue(_Links(const Stream.empty())),
+            policyReaderProvider.overrideWithValue(() async => PolicyFile.none),
+            machineServerRegistryProvider.overrideWithValue(
+              _AskedRegistry(() => asked.add(platform.name))
+                ..set(RegistryHive.localMachine, machineServerKey, 'Server', 'https://pbx.fernhill.example'),
+            ),
+            preferencesProvider.overrideWithValue(prefs),
+            secretStoreProvider.overrideWithValue(MemorySecretStore()),
+          ],
+        );
+        addTearDown(c.dispose);
+        final preset = await c.read(presetServerProvider.future);
+        expect(
+          preset,
+          platform == TargetPlatform.windows
+              ? (server: 'https://pbx.fernhill.example', source: PresetSource.policy)
+              : null,
+          reason: platform.name,
+        );
+      }
+      expect(asked, ['windows'], reason: 'the registry is asked on Windows only');
+    });
+
+    test(
+      'Windows: the MSI\'s value read from the 64-bit registry, as the sign-in reads an address, and logged',
+      () async {
+        final logs = await Directory.systemTemp.createTemp('neopbx-preset-log');
+        final log = appLog = AppLog(logs.path);
+        addTearDown(() async {
+          appLog = null;
+          await log.close();
+          await logs.delete(recursive: true);
+        });
+        MachineServer read(String? value) {
+          final registry = FakeRegistry();
+          if (value != null) registry.set(RegistryHive.localMachine, machineServerKey, 'Server', value);
+          final got = readMachineServer(registry);
+          if (value != null) expect(registry.view64, [machineServerKey], reason: 'the 64-bit view');
+          return got;
+        }
+
+        expect(read('https://pbx.fernhill.example'), (server: 'https://pbx.fernhill.example', refused: false));
+        // What the sign-in refuses is refused here, and said in the diagnostics
+        for (final bad in [
+          'http://pbx.fernhill.example',
+          'https://user:pw@pbx.fernhill.example',
+          'https://pbx.fernhill.example/?q=1',
+        ]) {
+          expect(read(bad), (server: null, refused: true), reason: bad);
+        }
+        expect(machineServerDiagnosticLine((server: null, refused: true)), 'MSI server: refused, not an https address');
+        expect(
+          machineServerDiagnosticLine((server: 'https://pbx.fernhill.example', refused: false)),
+          'MSI server: set',
+        );
+        // No value or an empty one: nothing
+        expect(read(null), (server: null, refused: false));
+        expect(read('   '), (server: null, refused: false));
+        // HKLM only: the same value under HKCU, which the account writes itself, is no preset
+        final mine = FakeRegistry()
+          ..set(RegistryHive.currentUser, machineServerKey, 'Server', 'https://pbx.fernhill.example');
+        expect(readMachineServer(mine), (server: null, refused: false));
+        // A registry that refuses, a value of another type, or one with a NUL inside: refused and logged
+        expect(readMachineServer(FakeRegistry()..failing = true), (server: null, refused: true));
+        final typed = FakeRegistry()..set(RegistryHive.localMachine, machineServerKey, 'Server', 1);
+        expect(readMachineServer(typed), (server: null, refused: true));
+        expect(read('https://pbx.fernhill.example\x00https://elsewhere.example'), (server: null, refused: true));
+        // The log says it was taken once and refused six times, with Windows' code where there is one,
+        // never the address
+        await log.flush(limit: const Duration(minutes: 1));
+        final lines = File(log.path).readAsLinesSync();
+        final records = [for (final l in lines) jsonDecode(l) as Map<String, Object?>]
+            .where((r) => r['event'] == 'preset_server')
+            .toList();
+        expect([for (final r in records) r['taken']], [true, false, false, false, false, false, false]);
+        expect([for (final r in records.skip(4)) r['error']], [5, 1630, registryInvalidData]);
+        expect(lines.join('\n'), isNot(contains('elsewhere')));
+        expect(records.every((r) => r['from'] == 'msi'), isTrue);
+        expect(lines.join('\n'), isNot(contains('fernhill')));
+      },
+    );
 
     test(
       'a restore of start at sign-in that fails is tried again; an unknown first state is not taken for off',
@@ -807,4 +913,17 @@ class _Discovers extends SignInFlow {
   }
 
   void second() => state = SignInState(step: SignInStep.secondFactor, address: state.address);
+}
+
+/// A registry in memory that says when it is asked.
+class _AskedRegistry extends FakeRegistry {
+  _AskedRegistry(this.asked);
+
+  final void Function() asked;
+
+  @override
+  String? readString(RegistryHive hive, String key, String? name, {bool view64 = false}) {
+    asked();
+    return super.readString(hive, key, name, view64: view64);
+  }
 }

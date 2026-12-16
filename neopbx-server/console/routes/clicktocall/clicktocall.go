@@ -400,7 +400,9 @@ func DialCode(number string) bool {
 }
 
 // CleanNumber takes away what people write numbers with (spaces,
-// dashes, dots, slashes, parentheses), a tel: in front and URI parameters
+// dashes, dots, slashes, parentheses, and the typographic dashes and
+// spaces of numbering.TypographicSeparators, first, as the engine drops
+// them before it finds the end of the number), a tel: in front and URI parameters
 // after a semicolon, and keeps tones after the number as commas and digits
 // ("tel:+49 30 23125 100;ext=5" gives "+493023125100", "030 23125 100,,5"
 // gives "03023125100,,5"), as the engine reads them
@@ -411,11 +413,14 @@ func CleanNumber(s string) string {
 	if len(s) > 4 && strings.EqualFold(s[:4], "tel:") {
 		s = s[4:]
 	}
+	for _, sep := range numbering.TypographicSeparators {
+		s = strings.ReplaceAll(s, sep, "")
+	}
 	_, tones, ok := numbering.SplitDialled(s)
 	if !ok {
 		return ""
 	}
-	if i := strings.IndexAny(s, numbering.NumberEnds); i >= 0 {
+	if i := numbering.NumberEnd(s); i >= 0 {
 		s = s[:i]
 	}
 	s = strings.Map(func(r rune) rune {

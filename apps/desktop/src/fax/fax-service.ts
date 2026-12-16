@@ -45,6 +45,8 @@ export interface FaxDeps {
 	offline: (systemId: string) => boolean;
 	showSystem: (systemId: string, path: string) => void;
 	openSettings: () => void;
+	/** Opens the window that adds a phone system */
+	addSystem: () => void;
 	icon: () => Electron.NativeImage;
 	info: (event: string, detail?: string) => void;
 	warn: (event: string, detail?: string) => void;
@@ -739,15 +741,22 @@ export class FaxService {
 		const tr = this.d.tr();
 		const systems = this.d.systems();
 		const sys = systems.find((s) => s.id === systemId) ?? systems[0];
-		const title = count === 1 ? tr('desktop.fax_printouts_waiting_one') : tr('desktop.fax_printouts_waiting_other', { count });
-		let body = tr('desktop.fax_printouts_open');
-		if (sys) {
-			const st = this.d.offline(sys.id) ? 'offline' : this.states.get(sys.id);
-			if (st === 'offline') body = tr('desktop.fax_offline', { system: sys.name });
-			else if (st === 'signed-out') body = tr('desktop.fax_signed_out', { system: sys.name });
-		}
+		const one = count === 1;
+		const title = one ? tr('desktop.fax_printouts_waiting_one') : tr('desktop.fax_printouts_waiting_other', { count });
 		this.d.info('fax.printouts_waiting', `count=${count}`);
-		this.notify(title, body, sys ? () => this.d.showSystem(sys.id, '/phone/fax') : undefined);
+		if (!sys) {
+			// No phone system left: one has to be added before they can go
+			this.notify(title, tr(one ? 'desktop.fax_printouts_add_system_one' : 'desktop.fax_printouts_add_system_other'), () =>
+				this.d.addSystem()
+			);
+			return;
+		}
+		let body = tr(one ? 'desktop.fax_printouts_open_one' : 'desktop.fax_printouts_open_other');
+		const st = this.d.offline(sys.id) ? 'offline' : this.states.get(sys.id);
+		if (st === 'offline') body = tr('desktop.fax_offline', { system: sys.name });
+		else if (st === 'signed-out')
+			body = tr(one ? 'desktop.fax_signed_out_one' : 'desktop.fax_signed_out_other', { system: sys.name });
+		this.notify(title, body, () => this.d.showSystem(sys.id, '/phone/fax'));
 	}
 
 	/**

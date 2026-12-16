@@ -23,7 +23,21 @@ runs:
       shell: bash
       run: echo "os=${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
 
-    - uses: ./.github/actions/cache
+    # actions/cache itself, not ./.github/actions/cache: nested one composite
+    # action deeper, the save at the end of the job loses its inputs (#1903).
+    # Runs on main save, the rest only restore (#1687).
+    - if: github.ref == 'refs/heads/main'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          apps/mobile/packages/sip_core/.dart_tool/hooks_runner/shared/sip_core/**/sipcore-*/prefix
+          apps/mobile/packages/sip_core/.dart_tool/hooks_runner/shared/sip_core/**/sipcore-*/stamp
+          apps/mobile/packages/sip_core/example/.dart_tool/hooks_runner/shared/sip_core/**/sipcore-*/prefix
+          apps/mobile/packages/sip_core/example/.dart_tool/hooks_runner/shared/sip_core/**/sipcore-*/stamp
+        key: sipcore-${{ inputs.job }}-${{ steps.image.outputs.os }}-${{ runner.arch }}-${{ hashFiles('apps/mobile/packages/sip_core/native/**', 'apps/mobile/packages/sip_core/hook/**') }}
+
+    - if: github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           apps/mobile/packages/sip_core/.dart_tool/hooks_runner/shared/sip_core/**/sipcore-*/prefix

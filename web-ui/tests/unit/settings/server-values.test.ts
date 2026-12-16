@@ -5,6 +5,7 @@
 import { expect, test } from 'vitest';
 import type { GeneralSettings, NetworkSettings } from '../../../src/lib/api/settings.ts';
 import {
+	accountChange,
 	cidrOk,
 	generalChange,
 	generalValues,
@@ -60,4 +61,18 @@ test('ports and networks', () => {
 	]);
 	expect(['192.168.1.0/24', '10.0.0.0/8', 'fd00::/8'].every(cidrOk)).toBe(true);
 	expect(['192.168.1.0', '300.1.1.1/24', '10.0.0.0/33', 'office', 'fd00::/129'].some(cidrOk)).toBe(false);
+});
+
+test('the account settings send only what changed, the token switch too', () => {
+	const v = {
+		public_url: ' https://pbx.example.org ',
+		multi_company: false,
+		api_tokens_change_sign_in: true
+	};
+	expect(accountChange(v, ['api_tokens_change_sign_in'])).toEqual({ api_tokens_change_sign_in: true });
+	expect(accountChange({ ...v, api_tokens_change_sign_in: false }, ['api_tokens_change_sign_in'])).toEqual({
+		api_tokens_change_sign_in: false
+	});
+	expect(accountChange(v, ['public_url', 'server_name'])).toEqual({ public_url: 'https://pbx.example.org' });
+	expect(accountChange(v, ['server_name'])).toBeNull();
 });

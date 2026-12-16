@@ -256,11 +256,9 @@ func WriteSettings(ctx context.Context, q store.Querier, set Settings, now time.
 // value removes the row, so the default applies again.
 func SetConfig(ctx context.Context, q store.Querier, key, value string, now time.Time) error {
 	if value == "" {
-		_, err := q.Exec(ctx, `DELETE FROM server_config WHERE key = ?`, key)
-		return err
+		return store.DropConfig(ctx, q, key)
 	}
-	_, err := q.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, key, value, store.TimeValue(now))
+	err := store.PutConfig(ctx, q, key, value, now)
 	return err
 }
 

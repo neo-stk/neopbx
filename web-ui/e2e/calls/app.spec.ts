@@ -51,7 +51,7 @@ async function openApp(page: Page): Promise<void> {
 		)
 		.toBe('registered');
 	await expect
-		.poll(() => deviceState('web1'), { timeout: 20_000, message: 'the web device is online' })
+		.poll(() => deviceState('7001'), { timeout: 20_000, message: 'the web device is online' })
 		.toBe('online');
 }
 
@@ -269,4 +269,71 @@ test('the call screen shows the connection only when it goes bad, and how long a
 	await browserHearsOnly(page, id, farTone);
 	await far.do('hangup');
 	await expectCallState(page, id, 'ended');
+});
+
+// P84 (#1883): with the microphone blocked an emergency call goes out
+// anyway; the call screen says the emergency service can't hear you, and
+// its one button turns the microphone on during the call.
+test('an emergency call goes out with the microphone blocked and the call screen turns it on', async ({
+	page
+}) => {
+	await page.addInitScript(() => {
+		const w = window as unknown as { micAllowed: boolean };
+		w.micAllowed = false;
+		const md = navigator.mediaDevices;
+		const open = md.getUserMedia.bind(md);
+		md.getUserMedia = (c) =>
+			w.micAllowed ? open(c) : Promise.reject(new DOMException('blocked', 'NotAllowedError'));
+	});
+	await openApp(page);
+	const operator = phone('operator');
+	const pad = page.getByRole('group', { name: 'Keys' });
+	for (const key of '112') await pad.getByRole('button', { name: key, exact: true }).click();
+	await page.locator('.np-call-button').click();
+	const id = await newestCallId(page);
+	const incoming = await operator.waitCall();
+	await incoming.do('answer');
+	await expectCallState(page, id, 'active');
+	await incoming.do('hears-silence');
+	const note = page.locator('.mic-off');
+	await expect(note).toHaveText("The microphone is off: the emergency service can't hear you.");
+	await shot(page, 'emergency-microphone-off');
+	await page.evaluate(() => ((window as unknown as { micAllowed: boolean }).micAllowed = true));
+	await page.getByRole('button', { name: 'Turn on microphone' }).click();
+	await incoming.do('hears-only', { hz: BROWSER_TONE });
+	// The region stays in the page, empty, and the action goes
+	await expect(note).toHaveText('');
+	await expect(page.getByRole('button', { name: 'Turn on microphone' })).toHaveCount(0);
+	await incoming.do('hangup');
+	await expectCallState(page, id, 'ended');
+});
+
+// #1904: no call leaves without the connection. An emergency number on the
+// dial pad while the web caller reconnects says to use another phone at
+// once, and the dial pad says when calls go out again.
+test('112 on the dial pad while the connection is down says to use another phone, then that calls go out again', async ({
+	page
+}) => {
+	await openApp(page);
+	expect(await cutSockets(6)).toBe(1);
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() =>
+					(window as unknown as { neopbxWebCaller: { snapshot: { registration: string } } }).neopbxWebCaller
+						.snapshot.registration
+			)
+		)
+		.toMatch(/reconnecting|failed/);
+	const pad = page.getByRole('group', { name: 'Keys' });
+	for (const key of '112') await pad.getByRole('button', { name: key, exact: true }).click();
+	const line = page.getByRole('alert');
+	await expect(line).toHaveText(
+		"This phone can't call the emergency services right now. Use another phone, such as a mobile."
+	);
+	await expectNoAxeViolations(page);
+	await shot(page, 'phone-emergency-down');
+	// The web caller connects again within its backoff after the cut
+	await expect(line).toHaveCount(0, { timeout: 60_000 });
+	await expect(page.getByText('Calls go out again.')).toBeVisible();
 });

@@ -187,10 +187,55 @@ export function parseEmergencyList(data: unknown): EmergencyList | null {
 export function isEmergencyNumber(input: string, lists: readonly (EmergencyList | null)[] = []): boolean {
 	const cleaned = cleanNumber(input);
 	if (!cleaned) return false;
+	const key = emergencyKey(cleaned);
 	if (lists.length > 0 && lists.every((l) => l !== null))
-		return lists.some((l) => Object.hasOwn(l!.forms, cleaned));
-	const bare = cleaned.startsWith('+') ? cleaned.slice(1) : cleaned;
-	return EMERGENCY_NUMBERS.has(bare);
+		return lists.some((l) =>
+			readAfterCodes(key, presentationCodes(l!.country), (k) => Object.hasOwn(l!.forms, k))
+		);
+	return readAfterCodes(key, presentationCodes(null), (k) =>
+		EMERGENCY_NUMBERS.has(k.startsWith('+') ? k.slice(1) : k)
+	);
+}
+
+/** Codes of a country beside #31# and *31# that hide the caller's number for one call ("3651 17"). */
+const ANONYMOUS_PREFIXES: Record<string, readonly string[]> = { FR: ['3651'] };
+
+/**
+ * The codes that hide or show the caller's number for one call before a
+ * number, in a country or, without one, in every country a server can be
+ * in (Go Plan.PresentationCodes).
+ */
+function presentationCodes(country: string | null): readonly string[] {
+	const own =
+		country === null ? Object.values(ANONYMOUS_PREFIXES).flat() : (ANONYMOUS_PREFIXES[country] ?? []);
+	// *67 too, as the server reads it before an emergency number (#1916)
+	return ['#31#', '*31#', '*67', ...own];
+}
+
+/**
+ * Whether a key is a form, also after any number of codes come off its
+ * front, as the server reads it (Go Plan.EmergencyReading, P158):
+ * "#31#*31#112" is 112. At most one code fits at each place, so it is a
+ * loop over the key, not a recursion (P158c (5)).
+ */
+function readAfterCodes(key: string, codes: readonly string[], isForm: (k: string) => boolean): boolean {
+	let i = 0;
+	for (;;) {
+		if (isForm(key.slice(i))) return true;
+		const code = codes.find((c) => key.length - i > c.length && key.startsWith(c, i));
+		if (!code) return false;
+		i += code.length;
+	}
+}
+
+/**
+ * A cleaned number as the server compares it with its emergency forms (Go
+ * numbering.EmergencyKey): a run of # after the last digit is a phone's
+ * send key and goes ("112##" is 112, P157b).
+ */
+export function emergencyKey(cleaned: string): string {
+	const rest = cleaned.replace(/#+$/, '');
+	return rest !== cleaned && /[0-9]$/.test(rest) ? rest : cleaned;
 }
 
 /** Formats a dialable number for display with single spaces (Quiet rules). */

@@ -1,0 +1,151 @@
+package media
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+)
+
+// The modes of the media folder's contents: Asterisk reads them through
+// the group of the media folder (docs/prompts.md).
+const (
+	dirMode  = 0o750 | os.ModeSetgid
+	fileMode = 0o640
+)
+
+// repair gives every folder and file of the media folder that the server
+// owns the folder's group and the modes Asterisk reads them with. A sound
+// pack unpacked before #359, or a folder a restore or a hand made, can
+// hold a folder of the server's own group with mode 0750, which Asterisk
+// cannot list: music on hold then stays silent (#1885). It reports how
+// many it put right and the first it could not.
+func repair(dir string) (fixed int, err error) {
+	top, err := os.Stat(dir)
+	if err != nil {
+		return 0, err
+	}
+	gid := int(top.Sys().(*syscall.Stat_t).Gid)
+	me := os.Geteuid()
+	walkErr := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Type()&fs.ModeSymlink != 0 || path == dir {
+			return nil
+		}
+		st, err := os.Lstat(path)
+		if err != nil {
+			return err
+		}
+		sys := st.Sys().(*syscall.Stat_t)
+		if int(sys.Uid) != me {
+			// Not the server's to change; MusicProblem names it when it
+			// keeps Asterisk from the music
+			return nil
+		}
+		want := os.FileMode(fileMode)
+		if st.IsDir() {
+			want = dirMode
+		}
+		changed := false
+		if int(sys.Gid) != gid {
+			if err := os.Lchown(path, -1, gid); err != nil {
+				return fmt.Errorf("give %s the group %d: %w", path, gid, err)
+			}
+			changed = true
+		}
+		if st.Mode()&(fs.ModePerm|os.ModeSetgid) != want {
+			if err := os.Chmod(path, want); err != nil {
+				return err
+			}
+			changed = true
+		}
+		if changed {
+			fixed++
+		}
+		return nil
+	})
+	return fixed, walkErr
+}
+
+// readable reports whether Asterisk, through the group gid, reads the
+// file or lists the folder.
+func readable(st fs.FileInfo, gid int) bool {
+	need := fs.FileMode(0o004)
+	if st.IsDir() {
+		need = 0o005
+	}
+	perm := st.Mode().Perm()
+	if perm&need == need {
+		return true
+	}
+	return int(st.Sys().(*syscall.Stat_t).Gid) == gid && perm&(need<<3) == need<<3
+}
+
+// musicProblem names the first folder or file of the default music on
+// hold that Asterisk cannot read through the media folder's group, "" when
+// it reads them all.
+func (s *Service) musicProblem() (string, error) {
+	top, err := os.Stat(s.dir)
+	if err != nil {
+		return "", err
+	}
+	gid := int(top.Sys().(*syscall.Stat_t).Gid)
+	music, err := filepath.EvalSymlinks(s.MusicOnHoldDir())
+	if errors.Is(err, fs.ErrNotExist) {
+		return s.MusicOnHoldDir(), nil
+	}
+	if err != nil {
+		return "", err
+	}
+	// Every folder from the media folder down to the music, then the
+	// music's files
+	base, err := filepath.EvalSymlinks(s.dir)
+	if err != nil {
+		return "", err
+	}
+	rel, err := filepath.Rel(base, music)
+	if err != nil {
+		return "", err
+	}
+	path, steps := base, []string{base}
+	for _, part := range strings.Split(filepath.ToSlash(rel), "/") {
+		if part == "." || part == "" {
+			continue
+		}
+		path = filepath.Join(path, part)
+		steps = append(steps, path)
+	}
+	for _, p := range steps {
+		st, err := os.Stat(p)
+		if err != nil {
+			return p, nil
+		}
+		if !readable(st, gid) {
+			return p, nil
+		}
+	}
+	entries, err := os.ReadDir(music)
+	if err != nil {
+		return music, nil
+	}
+	files := 0
+	for _, e := range entries {
+		st, err := os.Stat(filepath.Join(music, e.Name()))
+		if err != nil || st.IsDir() {
+			continue
+		}
+		files++
+		if !readable(st, gid) {
+			return filepath.Join(music, e.Name()), nil
+		}
+	}
+	if files == 0 {
+		return music, nil
+	}
+	return "", nil
+}

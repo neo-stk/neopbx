@@ -49,7 +49,7 @@ func TestFailsafeEmergencyWithOnlyADevicesRoute(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := extensionsOf(t, cfg)
-	if !strings.Contains(got, "exten => 112,1,Goto("+FailsafeEmergencyContext+",${EXTEN},1)") {
+	if !strings.Contains(got, "exten => 112,1,Goto("+FailsafeEmergencyContext+",112,1)") {
 		t.Fatal("112 does not reach the emergency context")
 	}
 	i := strings.Index(got, "["+FailsafeEmergencyContext+"]")
@@ -63,7 +63,7 @@ func TestFailsafeEmergencyNumbersComeFromTheCountries(t *testing.T) {
 	cfg.Emergency.Numbers = []string{"19222"}
 	got := extensionsOf(t, cfg)
 	for _, n := range []string{"110", "112", "19222"} {
-		if !strings.Contains(got, "exten => "+n+",1,Goto("+FailsafeEmergencyContext+",${EXTEN},1)") {
+		if !strings.Contains(got, "exten => "+n+",1,Goto("+FailsafeEmergencyContext+","+n+",1)") {
 			t.Errorf("%s does not reach the emergency context", n)
 		}
 		if !strings.Contains(got, "exten => "+n+`,1,GotoIf($["${`+EmergencyTrunkVar+`1}" != ""]?route)`) {
@@ -171,6 +171,12 @@ func TestFailsafeTakesExactlyTheEnginesEmergencyNumbers(t *testing.T) {
 				}
 			}
 		}
+		// Every form sends the number it reads, never the string as
+		// dialled: Asterisk skips a hyphen while matching, EXTEN keeps it
+		// (P158a)
+		if strings.Contains(extensionsOf(t, cfg), "Goto("+FailsafeEmergencyContext+",${EXTEN},1)") {
+			t.Errorf("%s: a form of the failsafe sends the string as dialled", country)
+		}
 		for f := range lit {
 			if !regexp.MustCompile(`^[0-9*#+]`).MatchString(f) {
 				t.Errorf("%s: %q does not reach the device context's pattern %s", country, f, anyNumber)
@@ -183,15 +189,31 @@ func TestFailsafeTakesExactlyTheEnginesEmergencyNumbers(t *testing.T) {
 		want := []string{
 			"exten => " + anyNumber + ",1,Set(" + failsafeVar + "=${REPLACE(EXTEN,\\,:X,x)})",
 			"same => n,Set(" + dialledVar + "=" + raw + ")",
-			"same => n,Set(" + dialledVar + "=${SHIFT(" + dialledVar + ",x)})",
-			"same => n,GotoIf($[${LEN(${FILTER(" + digits + seps + "," + num + ")})} != ${LEN(" + num + ")}]?refuse)",
-			"same => n,Set(" + dialledVar + "=${FILTER(" + digits + "," + num + ")})",
-			`same => n(send),Set(` + dialledVar + `=${` + dialledVar + `:0:$[${LEN(` + num + `)} - ${REGEX("[0-9]#+$" ` + num + `)}]})`,
-			`same => n,GotoIf($[${REGEX("[0-9]#+$" ` + num + `)}]?send)`,
-			"same => n,GotoIf($[${LEN(" + num + ")} = 0 | ${LEN(" + num + ")} = ${LEN(" + raw + ")}]?refuse)",
-			"same => n,Goto(" + FailsafeDeviceContext + "," + num + ",1)",
-			"same => n(refuse),Hangup(34)",
+			"same => n,Set(" + dialledVar + "=${TOLOWER(" + num + ")})",
 		}
+		// The dashes and spaces text carries go, each as a whole character
+		for _, t := range numbering.TypographicSeparators {
+			want = append(want, "same => n,Set("+dialledVar+"=${STRREPLACE("+dialledVar+","+t+",)})")
+		}
+		want = append(want,
+			"same => n,Set("+dialledVar+"=${STRREPLACE("+dialledVar+",ext,x)})",
+			"same => n,Set("+dialledVar+"=${REPLACE("+dialledVar+",pw,x)})",
+			"same => n,Set("+dialledVar+"=${SHIFT("+dialledVar+",x)})",
+			"same => n,GotoIf($[${LEN(${FILTER("+digits+seps+","+num+")})} != ${LEN("+num+")}]?refuse)",
+			"same => n,Set("+dialledVar+"=${FILTER("+digits+","+num+")})",
+			`same => n(send),Set(`+dialledVar+`=${`+dialledVar+`:0:$[${LEN(`+num+`)} - ${REGEX("[0-9]#+$" `+num+`)}]})`,
+			`same => n,GotoIf($[${REGEX("[0-9]#+$" `+num+`)}]?send)`,
+			"same => n,GotoIf($[${LEN("+num+")} = 0]?refuse)",
+			"same => n,GotoIf($[${LEN("+num+")} != ${LEN("+raw+")}]?"+FailsafeDeviceContext+","+num+",1)",
+		)
+		// Any number of codes before the number: one off, the rest again
+		for _, c := range presentationCodes(cfg.Emergency.Countries) {
+			want = append(want, fmt.Sprintf(`same => n,GotoIf($["${%s:0:%d}" = "%s" & ${LEN(%s)} > %d]?%s,${%s:%d},1)`,
+				dialledVar, len(c), c, num, len(c), FailsafeDeviceContext, dialledVar, len(c)))
+		}
+		want = append(want,
+			"same => n(refuse),Hangup(34)",
+		)
 		if !slices.Equal(rest, want) {
 			t.Errorf("%s: the failsafe's second try is\n%s\nwant\n%s", country, strings.Join(rest, "\n"), strings.Join(want, "\n"))
 		}
@@ -204,7 +226,7 @@ func TestFailsafeTakesExactlyTheEnginesEmergencyNumbers(t *testing.T) {
 			!strings.Contains(extensionsOf(t, cfg), "?"+FailsafeDeviceContext+",${REPLACE(EXTEN,\\,:X,x)},1)") {
 			t.Errorf("%s: the device context hands a dialled string with a comma to the failsafe as it is", country)
 		}
-		if ends := ",:X" + "x" + ";"; len(ends) != len(numbering.NumberEnds) || strings.Trim(numbering.NumberEnds, ends) != "" {
+		if ends := ",:X" + "x" + ";" + "pPwW"; len(ends) != len(numbering.NumberEnds) || strings.Trim(numbering.NumberEnds, ends) != "" {
 			t.Errorf("the engine ends a number at %q, the failsafe at %q", numbering.NumberEnds, ends)
 		}
 		if !strings.Contains(renderPJSIP(cfg).b.String(), "\nignore_uri_user_options = yes\n") {
@@ -246,7 +268,41 @@ func TestFailsafeTakesExactlyTheEnginesEmergencyNumbers(t *testing.T) {
 				t.Errorf("the failsafe reads %q as %q, want %q", in, got, want)
 			}
 		}
+		// A pause, a wait and "ext" end the number in both (P158)
+		for _, in := range []string{"112p4", "112P4", "112w", "112W5", "112ext5", "112 EXT 5", "112Ext.5", "11p2",
+			"112 e5", "112e", "1ex12", "11E2", "112,p", "112x5p"} {
+			key, ok := numbering.EmergencyKey(in)
+			got, gok := failsafeClean(in)
+			if key != got || ok != gok {
+				t.Errorf("%q: EmergencyKey %q %v, the failsafe %q %v", in, key, ok, got, gok)
+			}
+		}
 	}
+}
+
+// failsafeClean is the failsafe's second try on a dialled string, step by
+// step as the dialplan writes it: an x for a comma, colon or X, small
+// letters, an x for "ext", p and w, the part before the first x, the
+// separators and the send key off; false when a byte FILTER does not keep
+// is left.
+func failsafeClean(dialled string) (string, bool) {
+	s := strings.NewReplacer(",", "x", ":", "x", "X", "x").Replace(dialled)
+	s = strings.ToLower(s)
+	s = strings.ReplaceAll(s, "ext", "x")
+	s = strings.NewReplacer("p", "x", "w", "x").Replace(s)
+	s, _, _ = strings.Cut(s, "x")
+	s, _, _ = strings.Cut(s, ";")
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		switch {
+		case strings.IndexByte(numbering.EmergencyDigits, s[i]) >= 0:
+			b.WriteByte(s[i])
+		case strings.IndexByte(numbering.EmergencySeparators, s[i]) >= 0:
+		default:
+			return "", false
+		}
+	}
+	return failsafeSendKey(b.String()), true
 }
 
 // failsafeSendKey runs the failsafe's send key passes on a clean string:
@@ -460,10 +516,11 @@ func TestFailsafeReadsTheOutsideLinesInOneSmallContext(t *testing.T) {
 			`same => n,GotoIf($[${LEN(${FILTER(0123456789,${EXTEN:0:2})})} = 2 & ${LEN(${EXTEN})} > 2]?neopbx-failsafe-devices,${EXTEN:2},1)`,
 			`same => n,GotoIf($["${EXTEN:0:2}" = "*7" & ${LEN(${FILTER(0123456789,${EXTEN:2:1})})} = 1 & ${LEN(${EXTEN})} > 3]?neopbx-failsafe-devices,${EXTEN:3},1)`,
 			`same => n(s5),Set(NPBX_LINE_NEXT=codes)`,
+			`same => n(codes),NoOp(no line took it)`,
+			// No line took it: one code off, the rest from the start (P158a)
 			`same => n,GotoIf($["${EXTEN:0:4}" = "#31#" & ${LEN(${EXTEN})} > 4]?code1)`,
-			`same => n,Goto(neopbx-failsafe-lines,${NPBX_LINE_REST},s1)`,
-			`same => n,GotoIf($["${NPBX_LINE_CODE}" != ""]?none)`,
-			`same => n(code1),Set(NPBX_LINE_CODE=1)`,
+			`same => n(code1),Set(NPBX_LINE_NEXT=)`,
+			`same => n,Goto(neopbx-failsafe-devices,${EXTEN:4},1)`,
 		} {
 			if !slices.Contains(steps, want) {
 				t.Errorf("%s: no %q in\n%s", country, want, strings.Join(steps, "\n"))
@@ -472,12 +529,18 @@ func TestFailsafeReadsTheOutsideLinesInOneSmallContext(t *testing.T) {
 		// The device context hands a clean string that is no form to the
 		// lines, and comes back to the step after the last one tried.
 		devices := strings.Join(sectionOf(t, conf, FailsafeDeviceContext), "\n")
+		// Inside a line's rest the codes come off there, any number of
+		// them; before any line the lines are read first (P158a).
 		for _, want := range []string{
-			`same => n,GotoIf($["${NPBX_LINE_NEXT}" != ""]?neopbx-failsafe-lines,${NPBX_LINE_REST},${NPBX_LINE_NEXT})`,
+			`same => n,GotoIf($["${NPBX_LINE_NEXT}" = ""]?lines)
+same => n,GotoIf($["${NPBX_DIALLED:0:4}" = "#31#" & ${LEN(${NPBX_DIALLED})} > 4]?neopbx-failsafe-devices,${NPBX_DIALLED:4},1)
+same => n,GotoIf($["${NPBX_DIALLED:0:4}" = "*31#" & ${LEN(${NPBX_DIALLED})} > 4]?neopbx-failsafe-devices,${NPBX_DIALLED:4},1)`,
+			`same => n,Goto(neopbx-failsafe-lines,${NPBX_LINE_REST},${NPBX_LINE_NEXT})
+same => n(lines),NoOp(the outside lines)`,
 			`same => n,Goto(neopbx-failsafe-lines,${EXTEN},1)`,
 		} {
 			if !strings.Contains(devices, want) {
-				t.Errorf("%s: no %q in the device context", country, want)
+				t.Errorf("%s: no %q in the device context:\n%s", country, want, devices)
 			}
 		}
 	}
@@ -518,7 +581,7 @@ func TestFailsafeReadsTheDevicesOwnCountryFirst(t *testing.T) {
 	for _, want := range []string{
 		`exten => 133,1,GotoIf($["${NPBX_EMERGENCY_PASS}" != "all" & ("${NPBX_EMERGENCY_COUNTRY}" = "DE")]?other)`,
 		`exten => 110,1,GotoIf($["${NPBX_EMERGENCY_PASS}" != "all" & ("${NPBX_EMERGENCY_COUNTRY}" = "AT")]?other)`,
-		"exten => 112,1,Goto(" + FailsafeEmergencyContext + ",${EXTEN},1)",
+		"exten => 112,1,Goto(" + FailsafeEmergencyContext + ",112,1)",
 		"[" + FailsafeOtherContext + "]",
 	} {
 		if !strings.Contains(conf, want) {
@@ -561,7 +624,6 @@ func TestFailsafeReadsAgainOverEveryCountryAfterTheOwnPass(t *testing.T) {
 		want := []string{
 			"exten => s,1,Set(" + passVar + "=all)",
 			" same => n,Set(" + lineNextVar + "=)",
-			" same => n,Set(" + lineCodeVar + "=)",
 			" same => n,Goto(" + FailsafeDeviceContext + ",${" + origVar + "},1)",
 		}
 		if !strings.Contains(other, strings.Join(want, "\n")) {

@@ -80,11 +80,11 @@ import { Config, readCallPage, type CallPageTrigger, type HotkeySettings, type S
 import { DiagnosticsLog, formatDiagnosticsReport } from './diagnostics.ts';
 import { detectSystemDoNotDisturb, shouldShowIncomingCall } from './dnd.ts';
 import { registerHotkeys, validateHotkeys, type HotkeyAction, type HotkeyError } from './hotkey.ts';
-import { EmergencyLists, fetchEmergencyList } from './emergency-lists.ts';
+import { checkEmergency, EmergencyLists, fetchEmergencyList } from './emergency-lists.ts';
 import { decideLinkAction } from './links.ts';
 import { hasExternalNetwork, networkFingerprint } from './network.ts';
 import { actionFromNotificationIndex, buildIncomingNotification } from './notifications.ts';
-import { formatDisplayNumber, linkInArgs, numberInText } from './numbers.ts';
+import { formatDisplayNumber, linkInArgs, numberInText, numberOfLink } from './numbers.ts';
 import { fetchPicture, PICTURE_WAIT_MS, pictureDataUrl } from './pictures.ts';
 import type {
 	HidPickerPayload,
@@ -139,6 +139,7 @@ import { QuitQuestion } from './fax/fax-quit.ts';
 import { onSessionEnd, watchSessionEnd } from './session-end.ts';
 import { programPath } from './fax/fax-printer-link.ts';
 import { policyPath, readPolicy, type ManagedPolicy } from './managed-policy.ts';
+import { callerWebPreferences } from './webprefs.ts';
 
 const argv = process.argv;
 const arg = (name: string) => argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -688,27 +689,13 @@ function createSystemHost(system: PhoneSystem, show: boolean): SystemHost {
 		icon: icon(64),
 		show: false,
 		autoHideMenuBar: false,
-		webPreferences: {
-			partition: system.partition,
-			preload: path.join(__dirname, 'preload.cjs'),
-			// The computer's name names the app's device on each server
-			// ("Desktop app on clara-laptop", docs/own-devices.md).
-			additionalArguments: [
-				`--neopbx-server=${system.origin}`,
-				`--neopbx-system-id=${system.id}`,
-				`--neopbx-device-name=${deviceNameHint(os.hostname())}`
-			],
-			contextIsolation: true,
-			sandbox: true,
-			nodeIntegration: false,
-			webSecurity: true,
-			allowRunningInsecureContent: false,
-			experimentalFeatures: false,
-			webviewTag: false,
-			navigateOnDragDrop: false,
-			spellcheck: false,
-			backgroundThrottling: false
-		}
+		// The computer's name names the app's device on each server
+		// ("Desktop app on clara-laptop", docs/own-devices.md).
+		webPreferences: callerWebPreferences(system.partition, path.join(__dirname, 'preload.cjs'), [
+			`--neopbx-server=${system.origin}`,
+			`--neopbx-system-id=${system.id}`,
+			`--neopbx-device-name=${deviceNameHint(os.hostname())}`
+		])
 	});
 	win.webContents.setBackgroundThrottling(false);
 
@@ -987,6 +974,7 @@ function startFaxService(): void {
 		offline: (id) => hosts.get(id)?.offline ?? true,
 		showSystem: showSystemAt,
 		openSettings: () => openSetup('settings'),
+		addSystem: () => openSetup('add'),
 		icon: () => icon(64),
 		info: (ev, detail) => diagnostics.info(ev, detail),
 		warn: (ev, detail) => diagnostics.warn(ev, detail),
@@ -1123,18 +1111,34 @@ function openSetup(mode: 'first' | 'add' | 'settings', address = ''): void {
 }
 
 function handleIncomingLink(link: string): void {
-	void Promise.all([...hosts.values()].map((h) => refreshEmergencyList(h, LINK_LIST_WAIT_MS))).then(() =>
-		decideIncomingLink(link)
+	// The lists, and each server's own reading of the number, which knows
+	// the person's outside lines and site (#1916), within the same wait
+	const number = numberOfLink(link);
+	const live = [...hosts.values()].filter((h) => !h.offline && !h.window.isDestroyed());
+	const checks = number
+		? live.map((h) =>
+				checkEmergency(h.system.origin, (u, init) => h.session.fetch(u, init), number, LINK_LIST_WAIT_MS)
+			)
+		: [];
+	void Promise.all([
+		Promise.all([...hosts.values()].map((h) => refreshEmergencyList(h, LINK_LIST_WAIT_MS))),
+		Promise.all(checks)
+	]).then(([, said]) =>
+		decideIncomingLink(
+			link,
+			said.some((s) => s === true)
+		)
 	);
 }
 
-function decideIncomingLink(link: string): void {
+function decideIncomingLink(link: string, serverSaysEmergency = false): void {
 	const decision = decideLinkAction(link, {
 		systems: settings.systems,
 		activeSystemId: settings.activeSystemId,
 		defaultLinkSystemId: settings.defaultLinkSystemId,
 		confirmLinks: settings.confirmLinks,
-		emergencyList: (id) => emergencyLists?.get(id) ?? null
+		emergencyList: (id) => emergencyLists?.get(id) ?? null,
+		serverSaysEmergency
 	});
 	if (decision.kind === 'ignore') return;
 	const emergency = 'emergency' in decision ? decision.emergency : false;
@@ -1590,14 +1594,16 @@ function updateTray(): void {
 	const template: MenuItemConstructorOptions[] = [
 		{ label: statusLine, enabled: false },
 		// Printouts that wait: one click to the Fax tab, where Open and Discard are
-		...(printoutsHeld > 0 && settings.activeSystemId
+		// With no phone system left, the row leads to adding one: the printouts go out from there
+		...(printoutsHeld > 0
 			? [
 					{
 						label:
 							printoutsHeld === 1
 								? tr('desktop.fax_printouts_waiting_one')
 								: tr('desktop.fax_printouts_waiting_other', { count: printoutsHeld }),
-						click: () => showSystemAt(settings.activeSystemId, '/phone/fax')
+						click: () =>
+							settings.activeSystemId ? showSystemAt(settings.activeSystemId, '/phone/fax') : openSetup('add')
 					}
 				]
 			: []),
@@ -2158,7 +2164,8 @@ function handleIpc(): void {
 				next.faxPrinter = o.faxPrinter;
 			}
 			if ('faxBackground' in o) {
-				if (!faxBackgroundAvailable || typeof o.faxBackground !== 'boolean') return { ok: false, error: 'invalid' };
+				if (!faxBackgroundAvailable || typeof o.faxBackground !== 'boolean')
+					return { ok: false, error: 'invalid' };
 				faxChanged ||= next.faxBackground !== o.faxBackground;
 				next.faxBackground = o.faxBackground;
 			}

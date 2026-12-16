@@ -33,6 +33,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/admintoken"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/linktext"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
 
@@ -153,6 +154,21 @@ func cleanName(name string) (string, error) {
 		}
 	}
 	return name, nil
+}
+
+// tokenPrefix starts the name of a pairing's token.
+const tokenPrefix = "Click to call: "
+
+// tokenName is the name of a pairing's token: the prefix and the client's
+// name, cut in letters so it fits a token's name, without a part that
+// holds a link. A name the server builds is cleaned, never refused, so the
+// pairing never fails on it (decisions P151b, P151c).
+func tokenName(client string) string {
+	runes := []rune(client)
+	if room := admintoken.MaxNameLength - utf8.RuneCountInString(tokenPrefix); len(runes) > room {
+		runes = runes[:room]
+	}
+	return linktext.FreeName(tokenPrefix+strings.TrimSpace(string(runes)), "Click to call")
 }
 
 // Started is what Start answers: the pairing and its code, formatted.
@@ -316,7 +332,7 @@ func (s *Store) Poll(ctx context.Context, id, secret string) (Polled, error) {
 		return Polled{Status: StatusExpired, Pairing: p}, nil
 	}
 	full, tok, err := s.tokens.Create(ctx, admintoken.New{
-		AccountID: p.AccountID, Name: "Click to call: " + p.ClientName,
+		AccountID: p.AccountID, Name: tokenName(p.ClientName),
 		Purpose: admintoken.PurposeClickToCall, ExpiresAt: now.Add(TokenLifetime),
 	})
 	if err != nil {

@@ -30,7 +30,9 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/middleware"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neodeskapp/neopbx/neopbx-server/failover"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -43,6 +45,7 @@ var uploadTypes = []string{"application/x-tar", "application/octet-stream"}
 
 type handlers struct {
 	d   *kit.Deps
+	a   *authn.Service
 	svc *backup.Service
 }
 
@@ -68,7 +71,7 @@ func Register(d *kit.Deps, a *authn.Service) *backup.Service {
 
 // RegisterService adds the routes over a service a test made.
 func RegisterService(d *kit.Deps, a *authn.Service, svc *backup.Service) {
-	h := &handlers{d: d, svc: svc}
+	h := &handlers{d: d, a: a, svc: svc}
 	view := d.RequirePermission("backup.view")
 	run := d.RequirePermission("backup.run")
 	// Restoring replaces every account and a backup with keys holds the
@@ -83,13 +86,15 @@ func RegisterService(d *kit.Deps, a *authn.Service, svc *backup.Service) {
 	d.Router.Get("/api/backup-targets", h.targets, view)
 	d.Router.Post("/api/backup-targets", h.createTarget, run)
 	d.Router.Get("/api/backup-targets/{id}", h.target, view)
-	d.Router.Patch("/api/backup-targets/{id}", h.updateTarget, run)
-	d.Router.Delete("/api/backup-targets/{id}", h.deleteTarget, run)
-	d.Router.Post("/api/backup-targets/{id}/test", h.testTarget, run)
+	// The backup target of a standby with automatic take-over is a
+	// sign-in setting (signinsettings, decision P151a)
+	d.Router.Patch("/api/backup-targets/{id}", h.updateTarget, run, signinsettings.ChangesPart(d, a, signinsettings.AreaStandbyTarget))
+	d.Router.Delete("/api/backup-targets/{id}", h.deleteTarget, run, signinsettings.ChangesPart(d, a, signinsettings.AreaStandbyTarget))
+	d.Router.Post("/api/backup-targets/{id}/test", h.testTarget, run, signinsettings.Tests(signinsettings.AreaStandbyTarget))
 	d.Router.Get("/api/backups/{id}", h.get, view)
 	d.Router.Delete("/api/backups/{id}", h.delete, run)
 	d.Router.Get("/api/backups/{id}/download", h.download, run, a.StepUpForSessions)
-	d.Router.Post("/api/backups/{id}/restore", h.restore, restore, a.StepUpForSessions)
+	d.Router.Post("/api/backups/{id}/restore", h.restore, restore, routeutil.RestoreNeedsConsole(a, "api_errors.restore_needs_console", "restore_needs_console"))
 }
 
 // notify tells of a failed operation: the log, an event on the bus, and a
@@ -768,6 +773,11 @@ func (h *handlers) updateTarget(w http.ResponseWriter, r *http.Request) {
 	if in.Enabled != nil {
 		enabled = *in.Enabled
 	}
+	// A standby with automatic take-over restores from this target by
+	// itself (decision P151a)
+	if h.standbyTarget(r.Context(), id) && !signinsettings.Change(w, r) {
+		return
+	}
 	t, err := h.svc.UpdateTarget(r.Context(), id, in.Name, enabled, in.settings())
 	if err != nil {
 		fail(w, r, err)
@@ -777,10 +787,28 @@ func (h *handlers) updateTarget(w http.ResponseWriter, r *http.Request) {
 	kit.OK(w, r, targetOf(t))
 }
 
+// standbyTarget reports whether this server is a standby with automatic
+// take-over whose settings name the target. A settings row that cannot be
+// read counts as yes: the stricter answer.
+func (h *handlers) standbyTarget(ctx context.Context, id int64) bool {
+	if h.d.Store == nil {
+		return false
+	}
+	set, err := failover.Read(ctx, h.d.Store)
+	if err != nil {
+		return true
+	}
+	return set.Role == failover.RoleStandby && set.AutoTakeOver && set.TargetID == id
+}
+
 // deleteTarget answers DELETE /api/backup-targets/{id}.
 func (h *handlers) deleteTarget(w http.ResponseWriter, r *http.Request) {
 	id, ok := h.targetID(w, r)
 	if !ok {
+		return
+	}
+	// Deleting the standby's target takes away what it restores from
+	if h.standbyTarget(r.Context(), id) && !signinsettings.Change(w, r) {
 		return
 	}
 	t, err := h.svc.Target(r.Context(), id)

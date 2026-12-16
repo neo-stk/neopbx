@@ -301,9 +301,12 @@ class _FakeSipUa implements ce.SipUserAgent {
     Future<void>.microtask(() {
       if (stopped) return;
       onConnected?.call();
-      onRegistered?.call();
+      if (registers) onRegistered?.call();
     });
   }
+
+  /// Whether the phone system answers REGISTER (false: down, unreachable).
+  bool registers = true;
 
   @override
   Future<void> stop() async {
@@ -313,7 +316,7 @@ class _FakeSipUa implements ce.SipUserAgent {
 
   @override
   void register() {
-    if (!stopped) onRegistered?.call();
+    if (!stopped && registers) onRegistered?.call();
   }
 
   @override
@@ -340,7 +343,7 @@ class _FakeSipUa implements ce.SipUserAgent {
       if (stopped) return;
       whenRegisteredAgain?.call();
       onConnected?.call();
-      onRegistered?.call();
+      if (registers) onRegistered?.call();
     });
     return false;
   }
@@ -350,7 +353,7 @@ class _FakeSipUa implements ce.SipUserAgent {
     reconnectCalls++;
     if (!stopped) {
       onConnected?.call();
-      onRegistered?.call();
+      if (registers) onRegistered?.call();
     }
   }
 
@@ -447,9 +450,23 @@ class _FakeApiCaller implements ApiCaller {
   List<Map<String, Object?>> liveCalls = <Map<String, Object?>>[];
   Map<String, String> phonebookNames = <String, String>{};
 
+  /// What POST /api/emergency/check says, by dialled string; null fails it.
+  Map<String, String?>? emergencyCheck = <String, String?>{};
+
+  /// Holds POST /api/emergency/check this long, as a slow server does.
+  Duration emergencyCheckDelay = Duration.zero;
+
   @override
   Future<Object?> json(String method, String path, {Map<String, String>? query, Object? body, bool raw = false}) async {
     requests.add(_RecordedRequest(method, path, body));
+
+    if (method == 'POST' && path == '/api/emergency/check') {
+      await Future<void>.delayed(emergencyCheckDelay);
+      final check = emergencyCheck;
+      if (check == null) throw const ApiException(ApiFailure.network, message: 'down');
+      final n = check[(body! as Map<String, Object?>)['number']];
+      return <String, Object?>{'emergency': n != null, 'number': n};
+    }
 
     if (method == 'POST' && path == '/api/webcaller/credentials') {
       throw const ApiException(
@@ -685,6 +702,14 @@ class _FakePushApi implements PushServerApi {
   @override
   Future<void> remove({required String deviceId, required String sipPassword}) async {}
 
+  final List<PushRegistration> accountRegistered = [];
+
+  @override
+  Future<String> registerAccount({required PushRegistration registration}) async {
+    accountRegistered.add(registration);
+    return serverId;
+  }
+
   final List<({String deviceId, String credential, String handle})> declined = [];
   final List<({String deviceId, String sipPassword, int delaySeconds})> testCalls = [];
 
@@ -804,6 +829,7 @@ void main() {
         '3651 17',
         '3651 0 18',
         '#31#3651112',
+        '3651#31#17',
         '3651 0033 15',
         '+15',
         '0015',
@@ -837,13 +863,80 @@ void main() {
       expect(EmergencyNumbers.match('callto://112'), '112');
       expect(EmergencyNumbers.match('112,1'), '112');
       expect(EmergencyNumbers.match('112;9'), '112');
+      // The number ends at a phone's pause or wait and at "ext", as for the
+      // server (P158).
       expect(EmergencyNumbers.match('112p4'), '112');
       expect(EmergencyNumbers.match('112w4'), '112');
       expect(EmergencyNumbers.match('112 ext 5'), '112');
+      expect(EmergencyNumbers.match('112EXT5'), '112');
+      expect(EmergencyNumbers.match('112#'), '112');
+      expect(EmergencyNumbers.match('112##'), '112');
+      expect(EmergencyNumbers.match('#31#112#'), '112');
+      expect(EmergencyNumbers.match('112:1'), '112');
+      // Any number of codes that hide or show the number (P158)
+      expect(EmergencyNumbers.match('#31#*31#112'), '112');
+      expect(EmergencyNumbers.match('*31#*31#*31#112#'), '112');
       expect(EmergencyNumbers.match('#31#112'), '112');
       expect(EmergencyNumbers.match('#31#+49 112'), '112');
       expect(EmergencyNumbers.match('*31#0112'), '112');
-      expect(EmergencyNumbers.match('*67 911'), '911');
+      expect(EmergencyNumbers.match('*67 911', countryIso: 'US'), '911');
+      // *67 before an emergency number on every phone, as before; *82 only
+      // in North America, elsewhere it is the barge code (P158c (2))
+      expect(EmergencyNumbers.match('*67 911', countryIso: 'DE'), '911');
+      expect(EmergencyNumbers.match('*67 112', countryIso: 'DE'), '112');
+      expect(EmergencyNumbers.match('#31#*67112', countryIso: 'FR'), '112');
+      expect(EmergencyNumbers.match('*82 911', countryIso: 'US'), '911');
+      expect(EmergencyNumbers.match('*82110', countryIso: 'DE'), isNull);
+      // A phone whose country is not known counts as outside North America
+      // (P158d (5))
+      expect(EmergencyNumbers.match('*82 911'), isNull);
+      expect(EmergencyNumbers.match('*82112'), isNull);
+      // A ? before the number is read, as before (P158d (5))
+      expect(EmergencyNumbers.match('?112', countryIso: 'DE'), '112');
+      expect(EmergencyNumbers.match(' ? 110', countryIso: 'DE'), '110');
+      expect(EmergencyNumbers.readForms('*67112', const {'112': '112'}, 'DE'), '112');
+      expect(EmergencyNumbers.readForms('*82112', const {'112': '112'}, 'DE'), isNull);
+      expect(EmergencyNumbers.readForms('*82112', const {'112': '112'}, 'DE', phoneIso: 'CA'), '112');
+      // What the app read before it still reads (P158c (2)): a plus at
+      // the end, a question mark, typographic dashes and spaces, a tel link
+      // with a host
+      for (final s in [
+        '112+',
+        '+112+',
+        '1+12',
+        '112\uff03',
+        '\u2795112',
+        '112?',
+        '1–1–2',
+        '1‑12',
+        '−112',
+        '1­12',
+        '1 12',
+        '1 12',
+        'tel:112@pbx.example.com',
+      ]) {
+        expect(EmergencyNumbers.match(s, countryIso: 'DE'), '112', reason: s);
+      }
+      expect(EmergencyNumbers.match('18+', countryIso: 'FR'), '18');
+      // The named faults of the old reading stay refused
+      for (final s in ['112a', 'x112', 'sip:peter112@pbx.example.com', '11:5', '+39 0112']) {
+        expect(EmergencyNumbers.match(s, countryIso: s.startsWith('+39') ? 'IT' : 'DE'), isNull, reason: s);
+      }
+      expect(EmergencyNumbers.match('091:1', countryIso: 'ES'), '091');
+      // 110west and "112 Polizei": the number ends at the w and the p (P158c (3))
+      expect(EmergencyNumbers.match('110west', countryIso: 'DE'), '110');
+      expect(EmergencyNumbers.match('112 Polizei', countryIso: 'DE'), '112');
+      // A link of any length is read without a recursion, a broken one is
+      // refused without an exception (P158c (5))
+      final long = '${'#31#' * 8000}112';
+      expect(EmergencyNumbers.match(long, countryIso: 'DE'), '112');
+      expect(EmergencyNumbers.readForms(long, const {'112': '112'}, 'DE'), '112');
+      expect(EmergencyNumbers.match('${'#31#' * 8000}1120', countryIso: 'DE'), isNull);
+      for (final s in ['tel:%FF', 'tel:%E0%A4', 'sip:%C3@h', 'callto:%80', 'tel:11%2']) {
+        expect(EmergencyNumbers.serverKey(s), isNull, reason: s);
+        expect(EmergencyNumbers.match(s, countryIso: 'DE'), isNull, reason: s);
+        expect(EmergencyNumbers.normalize(s), '', reason: s);
+      }
       expect(EmergencyNumbers.match('19222', countryIso: 'DE', extraNumbers: const ['19222']), '19222');
       expect(EmergencyNumbers.isEmergency('+49 30 23125 201', countryIso: 'DE'), isFalse);
       expect(EmergencyNumbers.isEmergency('+49 30 112000', countryIso: 'DE'), isFalse);
@@ -985,6 +1078,8 @@ void main() {
     late FakeCallTonePlayer tones;
     late _FakeMediaEngine media;
     late Map<String, _FakeSipUa> uas;
+    // Phone systems that answer no REGISTER, also after a reconnect
+    late Set<String> down;
     late Map<String, _FakeApiCaller> callers;
     late DateTime now;
     late List<(String, CallParty)> missedCalls;
@@ -1015,6 +1110,7 @@ void main() {
       tones = FakeCallTonePlayer();
       media = _FakeMediaEngine();
       uas = <String, _FakeSipUa>{};
+      down = <String>{};
       callers = <String, _FakeApiCaller>{};
       now = DateTime.utc(2026, 12, 7, 14, 0, 0);
       missedCalls = <(String, CallParty)>[];
@@ -1033,6 +1129,8 @@ void main() {
         tickInterval: const Duration(hours: 1),
         wakeRegistrationTimeout: const Duration(seconds: 2),
         idleUnregisterAfter: const Duration(milliseconds: 40),
+        emergencyRegistrationWait: const Duration(milliseconds: 300),
+        emergencyCheckWait: const Duration(milliseconds: 200),
         onMissedCall: (sysId, party) async => missedCalls.add((sysId, party)),
         onSignedOut: (sysId, _) async => signedOutSystems.add(sysId),
         onVibrate: () async => vibrateCount++,
@@ -1047,7 +1145,7 @@ void main() {
             mergeDelegate: config.mergeDelegate,
             mediaEngine: media,
             userAgentFactory: (uaCfg) {
-              final ua = _FakeSipUa(uaCfg);
+              final ua = _FakeSipUa(uaCfg)..registers = !down.contains(systemId);
               uas[systemId] = ua;
               return ua;
             },
@@ -1107,7 +1205,212 @@ void main() {
       expect(service.registrationStateOf('fernhill'), ce.RegistrationState.registered);
     });
 
-    test('emergency numbers NEVER dial SIP across call, transfer, addPerson or car intent in any format', () async {
+    // Handed to the phone's dialer before the app looks at its phone
+    // systems: also signed out, with the send key pressed twice (P157b).
+    test('112## goes to the phone dialer while signed out', () async {
+      await service.call('112##');
+      await _pumpMicrotasks();
+      expect(dialer.openedNumbers, ['112']);
+      expect(notices.where((n) => n.kind == CallNoticeKind.signedOut), isEmpty);
+    });
+
+    // A device without a dialer of its own (a tablet, an iPad without a
+    // linked iPhone) loses no emergency call: whether there is one is asked
+    // first, and then the call goes through the phone system as the bare
+    // number, microphone optional, listed with the phone's call system as
+    // a SIP call (P158c (1), P158d (1), (2)).
+    // A number only the server knows as an emergency number (an outside
+    // line's 9112) goes out without the microphone when the server's check
+    // says so; without its answer in time the call is refused as before
+    // (#1916).
+    test('the server\'s check lets a number its list does not know go out without the microphone', () async {
+      final s1 = _system('fernhill');
+      final caller = callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      caller.emergencyCheck = {'9112': '112'};
+      await sync([s1]);
+      permissions.microphone = PermissionState.denied;
+      permissions.requestMicrophoneResult = PermissionState.denied;
+      media.failMicWith = ce.CallEngineErrorCode.microphoneDenied;
+      await service.call('9112');
+      await _pumpMicrotasks();
+      expect(uas['fernhill']!.dialedTargets, ['112']);
+      expect(dialer.openedNumbers, isEmpty);
+      expect(notices.map((x) => x.kind), isNot(contains(CallNoticeKind.microphoneDenied)));
+      final sent = caller.requests.where((r) => r.path == '/api/emergency/check').single.body! as Map<String, Object?>;
+      expect(sent['number'], '9112');
+      expect(sent['device_id'], isNotNull);
+      uas['fernhill']!.sessions.last.simulateRemoteEnd();
+      await _pumpMicrotasks();
+      notices.clear();
+      // An ordinary number: refused for the microphone, as before
+      await service.call('202');
+      await _pumpMicrotasks();
+      expect(uas['fernhill']!.dialedTargets, ['112']);
+      expect(notices.map((x) => x.kind), [CallNoticeKind.microphoneDenied]);
+      notices.clear();
+      // No answer in time, or an error: refused as before
+      caller.emergencyCheckDelay = const Duration(seconds: 5);
+      final slow = service.call('9112');
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      await slow;
+      caller
+        ..emergencyCheckDelay = Duration.zero
+        ..emergencyCheck = null;
+      await service.call('9112');
+      await _pumpMicrotasks();
+      expect(uas['fernhill']!.dialedTargets, ['112']);
+      expect(notices.map((x) => x.kind), [CallNoticeKind.microphoneDenied, CallNoticeKind.microphoneDenied]);
+      // With the microphone allowed the server is not asked
+      final asked = caller.requests.where((r) => r.path == '/api/emergency/check').length;
+      permissions.microphone = PermissionState.granted;
+      await service.call('202');
+      await _pumpMicrotasks();
+      expect(caller.requests.where((r) => r.path == '/api/emergency/check'), hasLength(asked));
+    });
+
+    test('a device without a dialer places an emergency number through the phone system', () async {
+      final s1 = _system('fernhill');
+      callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      await sync([s1]);
+      dialer.canDialResult = false;
+      permissions.microphone = PermissionState.denied;
+      permissions.requestMicrophoneResult = PermissionState.denied;
+      media.failMicWith = ce.CallEngineErrorCode.microphoneDenied;
+      for (final n in ['112', '112#', '112##', '#31#*31#112', '112p4']) {
+        final before = uas['fernhill']!.dialedTargets.length;
+        await service.call(n);
+        await _pumpMicrotasks();
+        expect(dialer.openedNumbers, isEmpty, reason: '$n: the dialer is never offered');
+        expect(uas['fernhill']!.dialedTargets, hasLength(before + 1), reason: n);
+        expect(uas['fernhill']!.dialedTargets.last, '112', reason: n);
+        expect(telecom.calls.values.last.handleType, tc.TelecomHandleType.generic, reason: n);
+        expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyThroughPhoneSystem], reason: n);
+        notices.clear();
+        uas['fernhill']!.sessions.last.simulateRemoteEnd();
+        await _pumpMicrotasks();
+      }
+    });
+
+    // Once the phone's own dialer was offered the number, the app places
+    // nothing more: on iOS a no may be the person cancelling "Call 112?"
+    // (P158d (1)).
+    test('a dialer that was offered the number gets the call alone, also when it says no', () async {
+      final s1 = _system('fernhill');
+      callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      await sync([s1]);
+      dialer.openResult = false;
+      await service.call('112#');
+      await _pumpMicrotasks();
+      expect(dialer.openedNumbers, ['112']);
+      expect(uas['fernhill']!.dialedTargets, isEmpty);
+      expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyHandedToDialer]);
+    });
+
+    // Android lets only the dialer place an emergency call in its call
+    // system: when it refuses to list the app's call, the call goes on
+    // (P158d (2)).
+    test('an emergency call goes on when the phone\'s call system refuses to list it', () async {
+      final s1 = _system('fernhill');
+      callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      await sync([s1]);
+      dialer.canDialResult = false;
+      await service.call('112');
+      await _pumpMicrotasks();
+      final session = uas['fernhill']!.sessions.single;
+      telecom.simulateSystemEnd(telecom.calls.keys.last, reason: tc.TelecomEndReason.failed);
+      await _pumpMicrotasks();
+      expect(session.hungUp, isFalse);
+      await session.simulateRemoteAnswer();
+      await _pumpMicrotasks();
+      expect(service.current?.phase, CallPhase.active);
+      // An ordinary call is still ended with it
+      session.simulateRemoteEnd();
+      await _pumpMicrotasks();
+      await service.call('202');
+      await _pumpMicrotasks();
+      final ordinary = uas['fernhill']!.sessions.last;
+      telecom.simulateSystemEnd(telecom.calls.keys.last, reason: tc.TelecomEndReason.failed);
+      await _pumpMicrotasks();
+      expect(ordinary.hungUp, isTrue);
+    });
+
+    // A fallback that cannot place the call says so, and only that, after
+    // it tried every signed-in phone system that is registered (P158d (3)).
+    test('an emergency call that no phone system can place says so: signed out', () async {
+      dialer.canDialResult = false;
+      await service.call('112');
+      await _pumpMicrotasks();
+      expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyNotPlaced]);
+    });
+
+    test('an emergency call that no phone system can place says so: not registered', () async {
+      final s1 = _system('fernhill');
+      callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      await sync([s1]);
+      down.add('fernhill');
+      uas['fernhill']!
+        ..registers = false
+        ..simulateSocketDrop();
+      await _pumpMicrotasks();
+      dialer.canDialResult = false;
+      final placed = service.call('112');
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await placed;
+      await _pumpMicrotasks();
+      expect(uas['fernhill']!.dialedTargets, isEmpty);
+      expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyNotPlaced]);
+    });
+
+    test(
+      'an emergency call goes out on another signed-in phone system when the one on screen is not registered',
+      () async {
+        final s1 = _system('fernhill', host: 'pbx1.fernhill.example', ext: '200');
+        final s2 = _system('branch', host: 'pbx2.fernhill.example', ext: '300');
+        callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+        callers['branch'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+        await sync([s1, s2], activeId: 'fernhill');
+        down.add('fernhill');
+        uas['fernhill']!
+          ..registers = false
+          ..simulateSocketDrop();
+        await _pumpMicrotasks();
+        dialer.canDialResult = false;
+        await service.call('112');
+        await _pumpMicrotasks();
+        expect(uas['fernhill']!.dialedTargets, isEmpty);
+        expect(uas['branch']!.dialedTargets, ['112']);
+        expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyThroughPhoneSystem]);
+      },
+    );
+
+    // What the phone's dialer gets is the bare emergency number, whatever
+    // was dialled around it: codes, tones, a run of #, separators, a link.
+    test('the phone\'s dialer gets the bare emergency number for every form the server reads', () async {
+      final s1 = _system('fernhill');
+      callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      await sync([s1]);
+      final readings =
+          (jsonDecode(File('../../neopbx-server/numbering/testdata/emergency_readings.json').readAsStringSync())
+                  as Map<String, Object?>)['DE']!
+              as Map<String, Object?>;
+      final wrong = <String>[];
+      var handed = 0;
+      for (final MapEntry(key: dialled, value: want) in readings.entries) {
+        if (want == '' || !EmergencyNumbers.isOwnNumberOf('DE', want! as String)) continue;
+        final before = dialer.openedNumbers.length;
+        await service.call(dialled);
+        await _pumpMicrotasks();
+        if (dialer.openedNumbers.length != before + 1 || dialer.openedNumbers.last != want) {
+          wrong.add('"$dialled": ${dialer.openedNumbers.skip(before).toList()}, want $want');
+        }
+        handed++;
+      }
+      expect(wrong, isEmpty);
+      expect(handed, greaterThan(500));
+      expect(uas['fernhill']!.dialedTargets, isEmpty);
+    });
+
+    test('an emergency number goes to the phone\'s dialer for a call or a car intent, and to the phone system for a transfer or an added person', () async {
       final s1 = _system('fernhill');
       callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
       await sync([s1]);
@@ -1119,12 +1422,32 @@ void main() {
       await service.call('112,1');
       await service.call('sip:110@pbx.fernhill.example');
       await service.call('#31#+49 112');
+      // A phone's send key, also pressed more than once (P157b)
+      await service.call('112#');
+      await service.call('112##');
+      await service.call('#31#110###');
+      // Codes, a pause, an extension written down (P158)
+      await service.call('#31#*31#110p1');
+      await service.call('112 ext 5');
       await _pumpMicrotasks();
 
-      expect(dialer.openedNumbers, ['112', '112', '112', '112', '112', '110', '112']);
+      expect(dialer.openedNumbers, [
+        '112',
+        '112',
+        '112',
+        '112',
+        '112',
+        '110',
+        '112',
+        '112',
+        '112',
+        '110',
+        '110',
+        '112',
+      ]);
       expect(uas['fernhill']!.dialedTargets, isEmpty);
       expect(telecom.activeCalls, isEmpty);
-      expect(notices.where((n) => n.kind == CallNoticeKind.emergencyHandedToDialer).length, 7);
+      expect(notices.where((n) => n.kind == CallNoticeKind.emergencyHandedToDialer).length, 12);
 
       // Car / CallKit system-initiated outgoing emergency call also hands off and ends the system call cleanly.
       telecom.simulateSystemOutgoingCall(callId: 'car-emg-1', handle: '+49 112');
@@ -1141,19 +1464,35 @@ void main() {
       await _pumpMicrotasks();
       expect(service.current?.phase, CallPhase.active);
 
+      // A transfer or an added person moves the phone system's own call:
+      // the target goes to the phone system as the bare number, never to
+      // the phone's dialer (P158d (4))
       final beforeCount = dialer.openedNumbers.length;
-      service.transfer('+49 112', askFirst: false);
+      service.transfer('112p4', askFirst: false);
       await _pumpMicrotasks();
-      service.transfer('0112', askFirst: true);
+      expect(activeSession.lastReferTarget, '112');
+      activeSession.simulateRemoteEnd();
       await _pumpMicrotasks();
+      Future<void> talking(String n) async {
+        await service.call(n);
+        await _pumpMicrotasks();
+        await uas['fernhill']!.sessions.last.simulateRemoteAnswer();
+        await _pumpMicrotasks();
+      }
+
+      await talking('202');
+      service.transfer('#31#0112##', askFirst: true);
+      await _pumpMicrotasks();
+      expect(uas['fernhill']!.dialedTargets.last, '112');
+      for (final x in uas['fernhill']!.sessions.reversed.take(2)) {
+        x.simulateRemoteEnd();
+      }
+      await _pumpMicrotasks();
+      await talking('203');
       service.addPerson('tel:112;phone-context=+49');
       await _pumpMicrotasks();
-
-      expect(dialer.openedNumbers.sublist(beforeCount), ['112', '112', '112']);
-      expect(activeSession.lastReferTarget, isNull);
-      expect(uas['fernhill']!.dialedTargets, ['201']);
-      expect(service.current?.consulting, isFalse);
-      expect(service.current?.phase, CallPhase.active);
+      expect(uas['fernhill']!.dialedTargets, ['201', '202', '112', '203', '112']);
+      expect(dialer.openedNumbers.sublist(beforeCount), isEmpty);
     });
 
     test('on a computer emergency numbers go through the phone system, with no dialer (#1098)', () async {
@@ -1235,6 +1574,8 @@ void main() {
             return region;
           case 'openDialer':
             opened.add((call.arguments as Map)['number'] as String);
+            return true;
+          case 'canDial':
             return true;
         }
         return null;
@@ -1324,6 +1665,12 @@ void main() {
       ('a German phone without the server\'s list, 17', 'DE', null, '17', 'placed'),
       ('a German phone without the server\'s list, 0039 1530', 'DE', null, '0039 1530', 'placed'),
       ('a phone without a country or the server\'s list, 144', null, null, '144', 'placed'),
+      // A run of # is the send key, as the server reads it (P157b)
+      ('a German phone on a German server, 112##', 'DE', const ['110', '112'], '112##', 'dialer'),
+      ('a French phone on a German server, 115#', 'FR', const ['110', '112'], '115#', 'dialer'),
+      ('a German phone on a French server, 17##', 'DE', frenchServer, '17##', 'placed'),
+      ('a German phone without the server\'s list, 0039 1530#', 'DE', null, '0039 1530#', 'placed'),
+      ('a German phone on a German server, 11##2', 'DE', const ['110', '112'], '11##2', 'refused'),
     ]) {
       test('emergency numbers on a phone abroad: $label is $outcome (P83, P90)', () async {
         final localTelecom = tc.FakeTelecom();
@@ -2791,6 +3138,37 @@ void main() {
       });
 
       test(
+        'the registration names the alerts the notification settings turned off, and a change registers again (#1527)',
+        () async {
+          await sync([_system('fernhill')]);
+          await startPush();
+          expect(pushApi.registered, hasLength(2));
+          expect(
+            pushApi.registered.every((r) => !r.registration.toJson().containsKey('alerts_off')),
+            isTrue,
+            reason: 'every alert on: the body is the one every server takes',
+          );
+
+          push.setAlertsOff(['fax', 'message']);
+          await _pumpMicrotasks(12);
+          expect(pushApi.registered, hasLength(4));
+          expect(pushApi.registered.skip(2).map((r) => r.registration.toJson()['alerts_off']), [
+            ['fax', 'message'],
+            ['fax', 'message'],
+          ]);
+
+          push.setAlertsOff(['message', 'fax']);
+          await _pumpMicrotasks(12);
+          expect(pushApi.registered, hasLength(4), reason: 'the same switches register nothing again');
+
+          push.setAlertsOff([]);
+          await _pumpMicrotasks(12);
+          expect(pushApi.registered, hasLength(6));
+          expect(pushApi.registered.last.registration.toJson().containsKey('alerts_off'), isFalse);
+        },
+      );
+
+      test(
         'a call push rings as the localized NeoPBX call, then names the caller, and Answer takes that call',
         () async {
           await service.setProvisionalCallerName('NeoPBX-Anruf');
@@ -3292,6 +3670,123 @@ void main() {
         );
         expect(service.pushCallsOf('fernhill'), isEmpty, reason: 'the declined call is not followed');
       });
+
+      test('a sign-in without a calling device registers only the alert token for the account, and its wakes read the account\'s items (#1614)', () async {
+        // A person without an extension: the server gives no SIP credentials
+        callers['fernhill'] = _FakeApiCaller()
+          ..credentialsError = const ApiException(ApiFailure.refused, status: 409, code: 'no_extension');
+        await sync([_system('fernhill')]);
+        await startPush();
+        expect(pushApi.registered, isEmpty, reason: 'no calling device');
+        expect(pushApi.accountRegistered.map((r) => r.platform), [
+          'ios_alert',
+        ], reason: 'calls never wake an account registration');
+        expect(pushApi.accountRegistered.single.deviceCredential, hasLength(44));
+        pushApi.items['h-v'] = [const PushItem(handle: 'h-v', kind: 'voicemail', itemId: 'vm-9', state: 'new')];
+        await telecom.simulatePush(
+          tc.PushWakePayload(handle: 'h-v', serverId: 'srv-fernhill', kind: tc.PushWakeKind.alert),
+        );
+        await _pumpMicrotasks(12);
+        expect(pushApi.pendingReads.last.deviceId, isEmpty, reason: 'the account route, not a device');
+        expect(pushApi.pendingReads.last.credential, pushApi.accountRegistered.single.deviceCredential);
+        expect(alerts.voicemails, [('fernhill', 'vm-9')]);
+      });
+
+      test(
+        'a person who gets an extension moves the phone to the calling device when the app comes back (#1614)',
+        () async {
+          final caller = _FakeApiCaller()
+            ..credentialsError = const ApiException(ApiFailure.refused, status: 409, code: 'no_extension');
+          callers['fernhill'] = caller;
+          await sync([_system('fernhill')]);
+          await startPush();
+          final account = pushApi.accountRegistered.single;
+          expect(pushApi.registered, isEmpty);
+
+          // Still without an extension: one notice, however often the app comes back
+          await service.onAppResumed();
+          await _pumpMicrotasks(12);
+          await service.onAppResumed();
+          await _pumpMicrotasks(12);
+          expect(notices.where((n) => n.kind == CallNoticeKind.noExtension), hasLength(1));
+          expect(pushApi.registered, isEmpty);
+
+          // The administrator gives the person an extension
+          caller.credentialsError = null;
+          await service.onAppResumed();
+          await _pumpUntil(() => pushApi.registered.length == 2);
+          expect(pushApi.registered.map((r) => r.registration.platform), ['ios_voip', 'ios_alert']);
+          expect(pushApi.registered.every((r) => r.deviceId == 'dev-app-1'), isTrue);
+          final alert = pushApi.registered.last.registration;
+          expect(alert.token, account.token, reason: 'the calling device takes the phone\'s alert token over');
+          expect(alert.deviceCredential, isNot(account.deviceCredential), reason: 'a new credential for the device');
+
+          pushApi.items['h-m'] = [const PushItem(handle: 'h-m', kind: 'message', itemId: 'c-3', state: 'new')];
+          await telecom.simulatePush(
+            tc.PushWakePayload(handle: 'h-m', serverId: 'srv-fernhill', kind: tc.PushWakeKind.alert),
+          );
+          await _pumpMicrotasks(12);
+          expect(pushApi.pendingReads.last.deviceId, 'dev-app-1', reason: 'the device route now');
+        },
+      );
+
+      test('a cold start before the SIP credentials keeps the calling device\'s registration and registers nothing for the account (#1614)', () async {
+        // A person with an extension and a registered calling device. A
+        // wake starts the app; the call engine has no SIP credentials yet,
+        // the push service starts first.
+        pushApi.items['h-cold'] = [_ringing('h-cold', 'pending-97')];
+        await telecom.simulatePush(
+          const tc.PushWakePayload(handle: 'h-cold', serverId: 'srv-fernhill', kind: tc.PushWakeKind.incomingCall),
+        );
+        telecom.recentWakes = [telecom.emittedEvents.whereType<tc.PushWakeReceivedEvent>().last];
+        final stored = jsonEncode({'device_id': 'dev-app-1', 'credential': 'A' * 44, 'server_id': 'srv-fernhill'});
+        secrets.values['push.fernhill'] = stored;
+        await startPush(ringPoll: const Duration(hours: 1));
+        await _pumpMicrotasks(24);
+        expect(pushApi.accountRegistered, isEmpty, reason: 'a device not known yet is no "no extension"');
+        expect(secrets.values['push.fernhill'], stored, reason: 'the calling device\'s state stays');
+        // The engine gets its SIP credentials: the device registers again, never the account
+        await sync([_system('fernhill')]);
+        await _pumpUntil(() => pushApi.registered.isNotEmpty);
+        expect(pushApi.registered.every((r) => r.deviceId == 'dev-app-1'), isTrue);
+        expect(pushApi.accountRegistered, isEmpty);
+      });
+
+      test(
+        'a person whose extension is taken away while the app runs moves to the account\'s notices, and back (#1614)',
+        () async {
+          final caller = _FakeApiCaller();
+          callers['fernhill'] = caller;
+          await sync([_system('fernhill')]);
+          await startPush();
+          await _pumpUntil(() => pushApi.registered.length == 2);
+          expect(pushApi.accountRegistered, isEmpty);
+          expect(service.noExtensionOf('fernhill'), isFalse);
+
+          // The administrator takes the extension away: the registrar refuses
+          // the device, the server says "no extension"
+          caller.credentialsError = const ApiException(ApiFailure.refused, status: 409, code: 'no_extension');
+          uas['fernhill']!.onRegistrationFailed?.call(403);
+          await _pumpUntil(() => pushApi.accountRegistered.isNotEmpty);
+          expect(service.noExtensionOf('fernhill'), isTrue);
+          expect(service.appDeviceOf('fernhill'), isNull, reason: 'the dead calling device is dropped');
+          expect(pushApi.accountRegistered.map((r) => r.platform), ['ios_alert']);
+          pushApi.items['h-f'] = [const PushItem(handle: 'h-f', kind: 'fax', itemId: 'fx-4', state: 'new')];
+          await telecom.simulatePush(
+            tc.PushWakePayload(handle: 'h-f', serverId: 'srv-fernhill', kind: tc.PushWakeKind.alert),
+          );
+          await _pumpMicrotasks(12);
+          expect(pushApi.pendingReads.last.deviceId, isEmpty, reason: 'the account route');
+
+          // The extension comes back: the next return to the app moves the phone to the device
+          caller.credentialsError = null;
+          final before = pushApi.registered.length;
+          await service.onAppResumed();
+          await _pumpUntil(() => pushApi.registered.length >= before + 2);
+          expect(service.noExtensionOf('fernhill'), isFalse);
+          expect(pushApi.registered.last.deviceId, 'dev-app-1');
+        },
+      );
 
       test('message and voicemail wakes become notifications of the right phone system', () async {
         await sync([_system('fernhill')]);
@@ -4739,6 +5234,9 @@ class _DelayedCountryPhoneDialer implements PhoneDialer {
     openedNumbers.add(number);
     return true;
   }
+
+  @override
+  Future<bool> canDial() async => true;
 
   @override
   Future<String?> countryIso() => _isoFuture;

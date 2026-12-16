@@ -55,6 +55,7 @@ const Map<String, Map<String, LogField>> logEvents = {
   'ring_failed': {'error': LogField.integer},
   // macOS: a ring the chosen output's player could not play, played by just_audio instead.
   'ring_fallback': {'error': LogField.integer},
+  'preset_server': {'from': LogField.code, 'taken': LogField.flag, 'error': LogField.integer},
   'lifecycle': {'state': LogField.code},
   'phone_systems': {'count': LogField.integer, 'signed_in': LogField.integer},
   'sip_registration': {'system': LogField.integer, 'state': LogField.code, 'error': LogField.code},

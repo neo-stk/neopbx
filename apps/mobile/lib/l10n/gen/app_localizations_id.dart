@@ -100,11 +100,18 @@ class AppLocalizationsId extends AppLocalizations {
   String get callElsewhereTaking => 'Mengambil panggilan…';
 
   @override
+  String get callEmergencyNotPlaced => 'Panggilan darurat tidak terkirim. Gunakan telepon lain.';
+
+  @override
   String get callEmergencyOpen => 'Buka aplikasi telepon';
 
   @override
   String get callEmergencyText =>
       'Nomor darurat selalu dihubungi melalui aplikasi telepon perangkat, tidak pernah melalui NeoPBX.';
+
+  @override
+  String get callEmergencyThroughPbx =>
+      'Perangkat ini tidak memiliki aplikasi telepon, jadi panggilan darurat melalui NeoPBX.';
 
   @override
   String get callEmergencyTitle => 'Panggilan darurat';
@@ -1593,6 +1600,12 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundOff => 'Hasil cetak menunggu di antrean cetak sampai Anda membuka NeoPBX.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'Buka NeoPBX saat sesuatu dicetak';
+
+  @override
   String get desktopFaxNotSaved => 'Pengaturan printer tidak dapat disimpan. Siapkan ulang printer.';
 
   @override
@@ -1658,7 +1671,21 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopFaxSetup => 'Siapkan printer';
 
   @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Untuk mencetak di latar belakang, mulai ulang NeoPBX tanpa hak administrator.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name siap.';
+  }
+
+  @override
   String get desktopFaxStateBusy => 'Menyiapkan printer';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'Printer faks sedang digunakan di $host.';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -1675,6 +1702,10 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Administrator Anda mematikan printer faks.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Program lain memakai port printer faks. Siapkan printer untuk memindahkannya ke port yang kosong.';
 
   @override
   String get desktopFaxStateProfileMismatch =>
@@ -1708,6 +1739,18 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get desktopKeepInTray => 'Tetap berjalan di baki sistem saat jendela ditutup';
+
+  @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'Spasi';
 
   @override
   String get desktopLinkEmergency => 'Ini nomor darurat. Periksa sebelum menelepon.';

@@ -224,8 +224,7 @@ func onOff(b bool) string {
 // WriteSettings saves the settings in tx.
 func WriteSettings(ctx context.Context, tx *store.Tx, st Settings, now time.Time) error {
 	for k, v := range map[string]string{SettingPush: onOff(st.Enabled), SettingShowCaller: onOff(st.ShowCaller)} {
-		if _, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-			ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, k, v, store.TimeValue(now)); err != nil {
+		if err := store.PutConfig(ctx, tx, k, v, now); err != nil {
 			return err
 		}
 	}

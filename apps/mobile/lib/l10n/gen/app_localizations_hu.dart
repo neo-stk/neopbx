@@ -101,11 +101,18 @@ class AppLocalizationsHu extends AppLocalizations {
   String get callElsewhereTaking => 'Hívás átvétele…';
 
   @override
+  String get callEmergencyNotPlaced => 'A segélyhívás nem ment ki. Használj másik telefont.';
+
+  @override
   String get callEmergencyOpen => 'Telefon alkalmazás megnyitása';
 
   @override
   String get callEmergencyText =>
       'A segélyhívó számok mindig a telefon saját tárcsázóján keresztül indulnak, soha nem a NeoPBX-en.';
+
+  @override
+  String get callEmergencyThroughPbx =>
+      'Ezen az eszközön nincs tárcsázó, ezért a segélyhívás a NeoPBX-en keresztül megy.';
 
   @override
   String get callEmergencyTitle => 'Segélyhívás';
@@ -1596,6 +1603,12 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundOff => 'A nyomatok a nyomtatási sorban várnak, amíg meg nem nyitod a NeoPBX-et.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'A NeoPBX megnyitása, ha valamit nyomtatnak';
+
+  @override
   String get desktopFaxNotSaved => 'A nyomtató beállításait nem sikerült menteni. Állítsd be újra a nyomtatót.';
 
   @override
@@ -1660,7 +1673,21 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopFaxSetup => 'Nyomtató beállítása';
 
   @override
+  String get desktopFaxStateBackgroundElevated =>
+      'A háttérben történő nyomtatáshoz indítsd újra a NeoPBX-et rendszergazdai jogosultság nélkül.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name kész.';
+  }
+
+  @override
   String get desktopFaxStateBusy => 'A nyomtató beállítása folyamatban';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'A faxnyomtató a(z) $host gépen van használatban.';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -1677,6 +1704,10 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'A rendszergazda kikapcsolta a faxnyomtatót.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Egy másik program használja a faxnyomtató portját. Állítsd be a nyomtatót, hogy szabad portra kerüljön.';
 
   @override
   String get desktopFaxStateProfileMismatch =>
@@ -1711,6 +1742,18 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get desktopKeepInTray => 'Az ablak bezárása után fusson tovább a tálcán';
+
+  @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'Szóköz';
 
   @override
   String get desktopLinkEmergency => 'Ez egy segélyhívó szám. Hívás előtt ellenőrizd.';

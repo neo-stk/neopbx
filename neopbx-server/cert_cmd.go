@@ -192,9 +192,7 @@ func certFiles(cmd string, args []string, stdout, stderr io.Writer) int {
 	ownLikeTheDataFolder(cfg.DataDir, st.Path())
 	err = db.InTx(ctx, func(tx *store.Tx) error {
 		if !*noUse {
-			if _, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-				ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-				"certs.source", string(certs.SourceUploaded), store.TimeValue(now)); err != nil {
+			if err := store.PutConfig(ctx, tx, "certs.source", string(certs.SourceUploaded), now); err != nil {
 				return err
 			}
 		}

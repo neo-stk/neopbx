@@ -99,11 +99,18 @@ class AppLocalizationsUk extends AppLocalizations {
   String get callElsewhereTaking => 'Дзвінок переймається…';
 
   @override
+  String get callEmergencyNotPlaced => 'Екстрений виклик не відбувся. Скористайтеся іншим телефоном.';
+
+  @override
   String get callEmergencyOpen => 'Відкрити телефон';
 
   @override
   String get callEmergencyText =>
       'Екстрені номери завжди набираються через стандартний телефон пристрою, ніколи через NeoPBX.';
+
+  @override
+  String get callEmergencyThroughPbx =>
+      'На цьому пристрої немає застосунку для дзвінків, тому екстрений виклик іде через NeoPBX.';
 
   @override
   String get callEmergencyTitle => 'Екстрений виклик';
@@ -1592,6 +1599,12 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundOff => 'Роздруківки чекають у черзі друку, доки ви не відкриєте NeoPBX.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'Відкривати NeoPBX, коли щось друкується';
+
+  @override
   String get desktopFaxNotSaved => 'Не вдалося зберегти налаштування принтера. Налаштуйте принтер ще раз.';
 
   @override
@@ -1656,7 +1669,21 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopFaxSetup => 'Налаштувати принтер';
 
   @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Щоб друкувати у фоновому режимі, перезапустіть NeoPBX без прав адміністратора.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name готовий.';
+  }
+
+  @override
   String get desktopFaxStateBusy => 'Налаштування принтера';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'Факс-принтер використовується на $host.';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -1673,6 +1700,10 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Адміністратор вимкнув факсовий принтер.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Порт факс-принтера використовує інша програма. Налаштуйте принтер, щоб перенести його на вільний порт.';
 
   @override
   String get desktopFaxStateProfileMismatch =>
@@ -1707,6 +1738,18 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get desktopKeepInTray => 'Працювати далі в системному лотку після закриття вікна';
+
+  @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'Пробіл';
 
   @override
   String get desktopLinkEmergency => 'Це номер екстреної служби. Перевірте його перед дзвінком.';

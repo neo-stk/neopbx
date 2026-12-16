@@ -30,7 +30,7 @@ func TestCleanNumberKeepsEveryEmergencyForm(t *testing.T) {
 }
 
 func TestCleanNumberRefusesAPlusElsewhere(t *testing.T) {
-	for _, s := range []string{"", "+", "12+34", "3652+3317", "++4930", "+49+30", "112a", "#31#++49112", ",5", "03023125100,5p", "0302312510a,5"} {
+	for _, s := range []string{"", "+", "12+34", "3652+3317", "++4930", "+49+30", "112a", "#31#++49112", ",5", "03023125100,5q", "0302312510a,5"} {
 		if got := CleanNumber(s); got != "" {
 			t.Errorf("CleanNumber(%q) = %q, want refused", s, got)
 		}
@@ -74,6 +74,25 @@ func TestDialCodesAreNoPhoneNumbers(t *testing.T) {
 		"03023125100,,1234#", "+493023125100,1#", "03023125100,,*5"} {
 		if DialCode(n) {
 			t.Errorf("DialCode(%q) is true", n)
+		}
+	}
+}
+
+// A CRM page writes numbers with typographic dashes and spaces: the
+// emergency reading and the dial take them as the engine does (P158e (3)).
+func TestCleanNumberDropsTypographicDashesAndSpaces(t *testing.T) {
+	for in, want := range map[string]string{
+		"1\u20131\u20132":            "112",
+		"112\u2009":                  "112",
+		"\u2212112":                  "112",
+		"1\u202f1\u202f2":            "112",
+		"1\u00ad10":                  "110",
+		"030\u201323125\u2009100":    "03023125100",
+		"112e\u2013xt5":              "112,5",
+		"tel:+49\u200830\u200823125": "+493023125",
+	} {
+		if got := CleanNumber(in); got != want {
+			t.Errorf("CleanNumber(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

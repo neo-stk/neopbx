@@ -399,7 +399,8 @@
 		} catch (err) {
 			testLine = {
 				message: err instanceof Error && err.message ? err.message : t('lines.test_failed'),
-				tone: 'error'
+				// The line's last sign-in still waits for its answer: nothing failed
+				tone: err instanceof ApiError && err.code === 'trunk_sign_in_under_way' ? 'neutral' : 'error'
 			};
 		} finally {
 			testing = false;

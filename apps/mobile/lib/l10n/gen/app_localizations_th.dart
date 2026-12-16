@@ -99,10 +99,16 @@ class AppLocalizationsTh extends AppLocalizations {
   String get callElsewhereTaking => 'กำลังรับสายต่อ…';
 
   @override
+  String get callEmergencyNotPlaced => 'การโทรฉุกเฉินไม่ได้ออกไป โปรดใช้โทรศัพท์เครื่องอื่น';
+
+  @override
   String get callEmergencyOpen => 'เปิดแอปโทรศัพท์';
 
   @override
   String get callEmergencyText => 'หมายเลขฉุกเฉินจะโทรผ่านแอปโทรศัพท์ของเครื่องเสมอ ไม่ผ่าน NeoPBX';
+
+  @override
+  String get callEmergencyThroughPbx => 'อุปกรณ์นี้ไม่มีแอปโทรออก การโทรฉุกเฉินจึงผ่าน NeoPBX';
 
   @override
   String get callEmergencyTitle => 'การโทรฉุกเฉิน';
@@ -1586,6 +1592,12 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundOff => 'งานพิมพ์จะรออยู่ในคิวการพิมพ์จนกว่าคุณจะเปิด NeoPBX';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'เปิด NeoPBX เมื่อมีการพิมพ์';
+
+  @override
   String get desktopFaxNotSaved => 'บันทึกการตั้งค่าเครื่องพิมพ์ไม่ได้ โปรดตั้งค่าเครื่องพิมพ์อีกครั้ง';
 
   @override
@@ -1649,7 +1661,21 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopFaxSetup => 'ตั้งค่าเครื่องพิมพ์';
 
   @override
+  String get desktopFaxStateBackgroundElevated =>
+      'หากต้องการพิมพ์ในเบื้องหลัง ให้เปิด NeoPBX ใหม่โดยไม่ใช้สิทธิ์ผู้ดูแลระบบ';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name พร้อมแล้ว';
+  }
+
+  @override
   String get desktopFaxStateBusy => 'กำลังตั้งค่าเครื่องพิมพ์';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'เครื่องพิมพ์แฟกซ์กำลังใช้งานอยู่บน $host';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -1664,6 +1690,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'ผู้ดูแลระบบปิดเครื่องพิมพ์แฟกซ์แล้ว';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'โปรแกรมอื่นกำลังใช้พอร์ตของเครื่องพิมพ์แฟกซ์ ตั้งค่าเครื่องพิมพ์เพื่อย้ายไปยังพอร์ตที่ว่าง';
 
   @override
   String get desktopFaxStateProfileMismatch =>
@@ -1697,6 +1727,18 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get desktopKeepInTray => 'ทำงานต่อในถาดระบบเมื่อปิดหน้าต่าง';
+
+  @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'เว้นวรรค';
 
   @override
   String get desktopLinkEmergency => 'นี่คือหมายเลขฉุกเฉิน ตรวจสอบก่อนโทร';

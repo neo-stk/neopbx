@@ -27,7 +27,7 @@
 	import PanelAccessEditor from '#lib/people/PanelAccessEditor.svelte';
 	import { roleList } from '#lib/people/roles-cache.svelte.ts';
 	import SessionsList from '#lib/people/SessionsList.svelte';
-	import { failureText } from '#lib/people/step-up.svelte.ts';
+	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Facts from '#lib/ui/Facts.svelte';
@@ -123,7 +123,7 @@
 	async function saveSystemRole() {
 		busy = true;
 		try {
-			await setSystemRole(user.id, systemRole);
+			await withStepUp(() => setSystemRole(user.id, systemRole));
 			systemLine = { message: t('users.system_role_saved'), tone: 'ok' };
 			onchanged();
 		} catch (err) {
@@ -301,7 +301,7 @@
 		<PanelAccessEditor
 			id="user-access"
 			load={() => getUserPanelAccess(user.id)}
-			save={canEditAccess ? (rows) => setUserPanelAccess(user.id, rows) : undefined}
+			save={canEditAccess ? (rows) => withStepUp(() => setUserPanelAccess(user.id, rows)) : undefined}
 		/>
 	</Sheet>
 {/if}

@@ -161,8 +161,7 @@ func SavePasswordPolicy(ctx context.Context, tx *store.Tx, now time.Time, p Pass
 		return err
 	}
 	b, _ := json.Marshal(p)
-	_, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, keyPasswordPolicy, string(b), store.TimeValue(now))
+	err := store.PutConfig(ctx, tx, keyPasswordPolicy, string(b), now)
 	return err
 }
 

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'app_permissions.dart';
 import 'desktop_platform.dart';
+import 'windows_registry.dart';
 
 /// [AppPermissions] on a computer.
 ///
@@ -15,14 +16,20 @@ import 'desktop_platform.dart';
 ///
 /// Notifications and Bluetooth need no permission on Windows and Linux.
 class DesktopAppPermissions implements AppPermissions {
-  DesktopAppPermissions({TargetPlatform? platform, AppPermissions? macOS, ProgramRunner? run})
-    : _platform = platform ?? defaultTargetPlatform,
-      _macOS = macOS ?? const PlatformAppPermissions(),
-      _run = run ?? runProgram;
+  DesktopAppPermissions({
+    TargetPlatform? platform,
+    AppPermissions? macOS,
+    ProgramRunner? run,
+    WindowsRegistry? registry,
+  }) : _platform = platform ?? defaultTargetPlatform,
+       _macOS = macOS ?? const PlatformAppPermissions(),
+       _run = run ?? runProgram,
+       _registry = registry ?? windowsRegistry;
 
   final TargetPlatform _platform;
   final AppPermissions _macOS;
   final ProgramRunner _run;
+  final WindowsRegistry _registry;
 
   static const _consentStore =
       r'Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone';
@@ -30,14 +37,10 @@ class DesktopAppPermissions implements AppPermissions {
   bool get _isMac => _platform == TargetPlatform.macOS;
   bool get _isWindows => _platform == TargetPlatform.windows;
 
-  /// Whether a `reg query` answer says `Value REG_SZ Deny`.
-  static bool saysDeny(String regOutput) =>
-      RegExp(r'^\s*Value\s+REG_SZ\s+Deny\s*$', multiLine: true, caseSensitive: false).hasMatch(regOutput);
-
-  Future<bool> _windowsDenied(String key) async {
+  /// Whether the switch under [key] says Deny.
+  bool _windowsDenied(RegistryHive hive, String key) {
     try {
-      final r = await _run('reg', ['query', key, '/v', 'Value']);
-      return r.exitCode == 0 && saysDeny(r.stdout);
+      return _registry.readString(hive, key, 'Value')?.trim().toLowerCase() == 'deny';
     } on Object {
       return false;
     }
@@ -49,13 +52,10 @@ class DesktopAppPermissions implements AppPermissions {
     if (_isWindows) {
       // Off for the computer ("Microphone access" in HKLM, set by an
       // administrator), for this account, or for this account's desktop apps.
-      for (final key in [
-        'HKLM\\$_consentStore',
-        'HKLM\\$_consentStore\\NonPackaged',
-        'HKCU\\$_consentStore',
-        'HKCU\\$_consentStore\\NonPackaged',
-      ]) {
-        if (await _windowsDenied(key)) return PermissionState.denied;
+      for (final hive in RegistryHive.values) {
+        for (final key in [_consentStore, '$_consentStore\\NonPackaged']) {
+          if (_windowsDenied(hive, key)) return PermissionState.denied;
+        }
       }
     }
     return PermissionState.granted;

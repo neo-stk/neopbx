@@ -36,11 +36,50 @@ class FakeRTC extends EventEmitter {
 	terminate(...a: unknown[]) {
 		this.calls.push(['terminate', a]);
 	}
+	// JsSIP's rule for the sender's track, as in RTCSession's
+	// _setLocalMediaStatus: off while either side holds or the call is
+	// muted. hold, unhold, mute, unmute and renegotiate all apply it.
+	localHold = false;
+	remoteHold = false;
+	audioMuted = false;
+	isMuted() {
+		return { audio: this.audioMuted, video: false };
+	}
+	isOnHold() {
+		return { local: this.localHold, remote: this.remoteHold };
+	}
+	private setLocalMediaStatus() {
+		const on = !this.localHold && !this.remoteHold && !this.audioMuted;
+		const pc = this.connection as RTCPeerConnection | null;
+		for (const s of pc?.getSenders() ?? []) if (s.track?.kind === 'audio') s.track.enabled = on;
+	}
+	mute(...a: unknown[]) {
+		this.calls.push(['mute', a]);
+		this.audioMuted = true;
+		this.setLocalMediaStatus();
+	}
+	unmute(...a: unknown[]) {
+		this.calls.push(['unmute', a]);
+		this.audioMuted = false;
+		this.setLocalMediaStatus();
+	}
 	hold(...a: unknown[]) {
 		this.calls.push(['hold', a]);
+		this.localHold = true;
+		this.setLocalMediaStatus();
+		this.emit('hold', { originator: 'local' });
 	}
 	unhold(...a: unknown[]) {
 		this.calls.push(['unhold', a]);
+		this.localHold = false;
+		this.setLocalMediaStatus();
+		this.emit('unhold', { originator: 'local' });
+	}
+	/** The far end holds or resumes the call (a re-INVITE in JsSIP). */
+	remote(held: boolean) {
+		this.remoteHold = held;
+		this.setLocalMediaStatus();
+		this.emit(held ? 'hold' : 'unhold', { originator: 'remote' });
 	}
 	sendDTMF(...a: unknown[]) {
 		this.calls.push(['sendDTMF', a]);
@@ -50,6 +89,8 @@ class FakeRTC extends EventEmitter {
 	}
 	renegotiate(...a: unknown[]) {
 		this.calls.push(['renegotiate', a]);
+		// JsSIP applies the rule again after the new offer, with no event
+		this.setLocalMediaStatus();
 		return true;
 	}
 }
@@ -316,5 +357,96 @@ describe('the JsSIP adapter', () => {
 		expect(refer[1].replaces).toBe(rb);
 		const reneg = ra.calls.find(([m]) => m === 'renegotiate')![1] as [{ rtcOfferConstraints: unknown }];
 		expect(reneg[0].rtcOfferConstraints).toEqual({ iceRestart: true });
+	});
+
+	describe("a call's microphone track follows mute and hold", () => {
+		/** A session with a peer connection whose sender carries a track. */
+		function withTrack() {
+			const ua = createJsSIPUA(config);
+			const s = ua.call('202', {} as MediaStream);
+			const rtc = (s as unknown as { rtc: FakeRTC }).rtc;
+			const sender = {
+				track: { kind: 'audio', enabled: true } as { kind: string; enabled: boolean },
+				async replaceTrack(t: { kind: string; enabled: boolean }) {
+					this.track = t;
+				}
+			};
+			const pc = Object.assign(new EventTarget(), { getSenders: () => [sender] });
+			rtc.connection = pc;
+			rtc.emit('peerconnection', { peerconnection: pc });
+			return { s, rtc, sender, on: () => sender.track.enabled };
+		}
+
+		test('mute, then hold, then resume: the track stays off', () => {
+			const { s, on } = withTrack();
+			s.setMuted(true);
+			expect(on()).toBe(false);
+			s.hold();
+			s.unhold();
+			expect(on()).toBe(false);
+			s.setMuted(false);
+			expect(on()).toBe(true);
+		});
+
+		test('the far end holds and resumes: off, then on', () => {
+			const { rtc, on } = withTrack();
+			rtc.remote(true);
+			expect(on()).toBe(false);
+			rtc.remote(false);
+			expect(on()).toBe(true);
+		});
+
+		test('unmute while the far end holds keeps it off', () => {
+			const { s, rtc, on } = withTrack();
+			s.setMuted(true);
+			rtc.remote(true);
+			s.setMuted(false);
+			expect(on()).toBe(false);
+		});
+
+		test('a track put on a held call is off, on a muted call too', async () => {
+			const { s, sender } = withTrack();
+			s.hold();
+			await s.replaceTrack({ kind: 'audio', enabled: true } as unknown as MediaStreamTrack);
+			expect(sender.track.enabled).toBe(false);
+			s.unhold();
+			s.setMuted(true);
+			await s.replaceTrack({ kind: 'audio', enabled: true } as unknown as MediaStreamTrack);
+			expect(sender.track.enabled).toBe(false);
+		});
+
+		test('a mute before the peer connection reaches JsSIP once it exists', () => {
+			const ua = createJsSIPUA(config);
+			const s = ua.call('202', {} as MediaStream);
+			const rtc = (s as unknown as { rtc: FakeRTC }).rtc;
+			s.setMuted(true);
+			expect(rtc.calls.some(([m]) => m === 'mute')).toBe(false);
+			const pc = Object.assign(new EventTarget(), { getSenders: () => [] });
+			rtc.connection = pc;
+			rtc.emit('peerconnection', { peerconnection: pc });
+			expect(rtc.isMuted().audio).toBe(true);
+		});
+
+		test('a call answered while muted tells JsSIP', () => {
+			const inbound = new FakeRTC();
+			inbound.direction = 'incoming';
+			inbound.answer = function () {
+				this.connection = Object.assign(new EventTarget(), { getSenders: () => [] });
+			};
+			const ua = createJsSIPUA(config);
+			let s: import('#lib/softphone/sip.ts').SipSession | undefined;
+			ua.on('incoming', (x) => (s = x));
+			made.ua[0]!.emit('newRTCSession', { originator: 'remote', session: inbound });
+			s!.setMuted(true);
+			s!.answer({} as MediaStream);
+			expect(inbound.isMuted().audio).toBe(true);
+		});
+
+		test('a renegotiation of a muted call keeps the track off', () => {
+			const { s, on } = withTrack();
+			s.setMuted(true);
+			s.renegotiate();
+			expect(on()).toBe(false);
+		});
 	});
 });

@@ -382,28 +382,42 @@ const (
 
 // NumberEnds are the bytes that end the number in a dialled string. A
 // semicolon starts URI user parameters (";phone-context=+49"), which
-// Asterisk drops itself (ignore_uri_user_options in pjsip.conf). A comma,
-// the pause of phones, a colon or an x ("+49 30 23125000 x 5", the
-// extension of a number written down) starts the tones for after the
-// answer. The failsafe dialplan ends the number at the same bytes
-// (package astconf).
-const NumberEnds = ";,:xX"
+// Asterisk drops itself (ignore_uri_user_options in pjsip.conf). A comma
+// or a p, the pause of phones, a w, their wait, a colon or an x ("+49 30
+// 23125000 x 5", the extension of a number written down) starts the tones
+// for after the answer, and so does the word "ext" (NumberEnd). The
+// failsafe dialplan ends the number at the same places (package astconf).
+const NumberEnds = ";,:xXpPwW"
+
+// NumberEnd is where the number ends in a dialled string: at the first
+// byte of NumberEnds or at the word "ext" in any case ("112 ext 5"), -1
+// when it runs to the end.
+func NumberEnd(s string) int {
+	i := strings.IndexAny(s, NumberEnds)
+	for j := 0; j+3 <= len(s) && (i < 0 || j < i); j++ {
+		if (s[j] == 'e' || s[j] == 'E') && (s[j+1] == 'x' || s[j+1] == 'X') && (s[j+2] == 't' || s[j+2] == 'T') {
+			return j
+		}
+	}
+	return i
+}
 
 // SplitDialled reads a dialled string the way phones, links and the API
-// write it. The number ends at the first byte of NumberEnds. What follows
-// a comma, colon or x, up to any semicolon, are tones for after the
+// write it. The number ends where NumberEnd says. What follows a comma,
+// colon, p, w, x or "ext", up to any semicolon, are tones for after the
 // answer, written with a comma for each of these pauses and without
-// separators ("+49 30 23125000,,5" gives ",,5", "+49 30 23125000 x 5"
-// gives ",5"); ok is false when that part holds anything but pauses,
-// separators, 0-9, A-D, * and #. A
+// separators ("+49 30 23125000,,5" gives ",,5", "+49 30 23125000 x 5" and
+// "030 23125000p5" give ",5"). A w, a phone's wait for a key press, is a
+// pause too: nobody is there to press it. ok is false when that part holds
+// anything but pauses, separators, 0-9, A-D, * and #. A
 // # after the number's last digit is the send key of a phone and is
 // dropped, also a run of them ("112#" and "112##" give "112").
 func SplitDialled(dialled string) (number, tones string, ok bool) {
 	number, ok = dialled, true
-	if i := strings.IndexAny(number, NumberEnds); i >= 0 {
+	if i := NumberEnd(number); i >= 0 {
 		number = dialled[:i]
 		tones, _, _ = strings.Cut(dialled[i:], ";")
-		tones = strings.NewReplacer(":", ",", "X", ",").Replace(strings.ToUpper(tones))
+		tones = strings.NewReplacer("EXT", ",", ":", ",", "X", ",", "P", ",", "W", ",").Replace(strings.ToUpper(tones))
 		tones = strings.Map(func(r rune) rune {
 			if strings.ContainsRune(EmergencySeparators, r) {
 				return -1
@@ -425,13 +439,28 @@ func SplitDialled(dialled string) (number, tones string, ok bool) {
 	return number, tones, ok
 }
 
+// TypographicSeparators are the dashes and spaces text carries between the
+// digits of a number (en and em dash, hyphen and non-breaking hyphen,
+// figure dash, minus sign, soft hyphen, the narrow and wide spaces).
+// EmergencyKey drops them as it drops EmergencySeparators, so the server
+// reads "1–1–2" as the phone app does (P158c (4), #1916). They are whole
+// characters, not bytes: the failsafe takes each off with STRREPLACE.
+var TypographicSeparators = []string{
+	"\u00ad", "\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2015", "\u2212",
+	"\u2002", "\u2003", "\u2004", "\u2005", "\u2006", "\u2007", "\u2008", "\u2009", "\u200a",
+	"\u202f", "\u205f", "\u3000",
+}
+
 // EmergencyKey is a dialled string without separators, as Emergency
 // compares it with the forms; false when it holds a byte that is neither a
 // separator nor in EmergencyDigits. It reads the number as SplitDialled
-// does: it ends at the first byte of NumberEnds, and the # after its last
+// does: it ends where NumberEnd says, and the # after its last
 // digit is dropped, also a run of them ("112##" gives "112"). It works on bytes, as FILTER does.
 func EmergencyKey(dialled string) (string, bool) {
-	if i := strings.IndexAny(dialled, NumberEnds); i >= 0 {
+	for _, t := range TypographicSeparators {
+		dialled = strings.ReplaceAll(dialled, t, "")
+	}
+	if i := NumberEnd(dialled); i >= 0 {
 		dialled = dialled[:i]
 	}
 	var b strings.Builder
@@ -460,12 +489,7 @@ func EmergencyKey(dialled string) (string, bool) {
 // "112#"). Only whole forms match: "1120", "112 5" or "11x2" is no
 // emergency number.
 func (p *Plan) Emergency(dialled string) (string, bool) {
-	key, ok := EmergencyKey(dialled)
-	if !ok {
-		return "", false
-	}
-	n, ok := p.EmergencyForms()[key]
-	return n, ok
+	return p.EmergencyReading(nil)(dialled)
 }
 
 // clirCodes are the codes of 3GPP TS 22.030 (annex B) that hide (#31#) or

@@ -12,6 +12,8 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/auth"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/failover"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
@@ -62,14 +64,16 @@ func Register(d *kit.Deps, a *authn.Service) *updater.Service {
 
 	d.Router.Get("/api/mail-templates", h.listMailTemplates, view)
 	d.Router.Get("/api/mail-templates/{name}", h.getMailTemplate, view)
-	d.Router.Put("/api/mail-templates/{name}", h.saveMailTemplate, view, step)
-	d.Router.Delete("/api/mail-templates/{name}", h.resetMailTemplate, view, step)
+	// The texts of sign-in mails are sign-in settings (signinsettings,
+	// decision P148a); the other mails' are not
+	d.Router.Put("/api/mail-templates/{name}", h.saveMailTemplate, view, step, signinsettings.ChangesPart(d, a, signinsettings.AreaMailTexts))
+	d.Router.Delete("/api/mail-templates/{name}", h.resetMailTemplate, view, step, signinsettings.ChangesPart(d, a, signinsettings.AreaMailTexts))
 	d.Router.Post("/api/mail-templates/{name}/preview", h.previewMailTemplate, view)
 
 	d.Router.Get("/api/system/standby", h.getStandby, view)
-	d.Router.Put("/api/system/standby", h.saveStandby, restore, step)
+	d.Router.Put("/api/system/standby", h.saveStandby, restore, routeutil.RestoreNeedsConsole(a, "api_errors.standby_needs_console", "standby_needs_console"))
 	d.Router.Post("/api/system/standby/sync", h.syncStandby, view)
-	d.Router.Post("/api/system/standby/take-over", h.takeOver, restore, step)
+	d.Router.Post("/api/system/standby/take-over", h.takeOver, restore, routeutil.RestoreNeedsConsole(a, "api_errors.standby_needs_console", "standby_needs_console"))
 
 	if d.Store == nil {
 		return h.updates
@@ -94,9 +98,7 @@ func Register(d *kit.Deps, a *authn.Service) *updater.Service {
 
 // setConfig saves a setting inside a transaction, like store.SetConfig.
 func setConfig(ctx context.Context, q store.Querier, key, value string) error {
-	_, err := q.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-		key, value, store.TimeValue(time.Now()))
+	err := store.PutConfig(ctx, q, key, value, time.Now())
 	return err
 }
 

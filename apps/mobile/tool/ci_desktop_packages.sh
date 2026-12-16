@@ -171,14 +171,23 @@ windows() {
   local_app_data="$(cygpath -u "$LOCALAPPDATA")"
 
   # Starts $1 with an app folder of its own (LOCALAPPDATA), as a new
-  # person's first start.
+  # person's first start; $3, when given, is a line its log must show, $4 one
+  # it must not show (looked for after 15 seconds).
   start() {
-    local program="$1" label="$2" home
+    local program="$1" label="$2" want="${3:-}" unwanted="${4:-}" home
     bash tool/check_fax_printer.sh "$(dirname "$program")" .exe
     home="$(mktemp -d)"
     LOCALAPPDATA="$(cygpath -w "$home")" APPDATA="$(cygpath -w "$home")" "$program" >"$home/out.log" 2>&1 &
     local pid=$!
     started "$home/NeoPBX/logs" "$pid" "$label" "$home/out.log"
+    if [ -n "$want" ]; then
+      for _ in $(seq 1 30); do grep -rEqs "$want" "$home/NeoPBX/logs" && break; sleep 1; done
+      grep -rEqs "$want" "$home/NeoPBX/logs" || fail "$label: the app's log does not show $want"
+    fi
+    if [ -n "$unwanted" ]; then
+      sleep 15
+      if grep -rEqs "$unwanted" "$home/NeoPBX/logs"; then fail "$label: the app's log shows $unwanted"; fi
+    fi
     taskkill //F //IM neopbx.exe >/dev/null 2>&1 || true
     wait "$pid" 2>/dev/null || true
   }
@@ -203,7 +212,11 @@ windows() {
   [ -f "$dir/neopbx.exe" ] || fail "the installer put no neopbx.exe in $dir"
   [ "$(tr -d '\r\n' <"$dir/package-kind")" = exe ] || fail "the installer's package kind is not exe"
   reg query "$uninstall_key" //v DisplayVersion | grep "$version" >/dev/null || fail "Apps & features does not list $version"
-  start "$dir/neopbx.exe" installer
+  # A server under HKCU, which the account writes itself, is no administrator's preset (#1900): HKLM only
+  reg add 'HKCU\SOFTWARE\NeoPBX' //v Server //t REG_SZ //d https://pbx.account.example //f >/dev/null
+  start "$dir/neopbx.exe" installer '' '"event":"preset_server"'
+  reg delete 'HKCU\SOFTWARE\NeoPBX' //f >/dev/null
+  echo "installer: a server under HKCU is no preset"
   add_printer "$dir"
   MSYS_NO_PATHCONV=1 "$dir/uninstall.exe" /S
   for _ in $(seq 1 60); do [ ! -e "$dir" ] && break; sleep 1; done
@@ -221,15 +234,31 @@ windows() {
   program_files="$(cygpath -u "$PROGRAMFILES")/NeoPBX"
   [ -f "$program_files/neopbx.exe" ] || fail "the MSI put no neopbx.exe in $program_files"
   [ "$(tr -d '\r\n' <"$program_files/package-kind")" = msi ] || fail "the MSI's package kind is not msi"
-  local args
-  args="$(ask_windows "(New-Object -ComObject WScript.Shell).CreateShortcut(\"\$env:ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\NeoPBX.lnk\").Arguments")"
-  [ "${args//[$'\r\n']/}" = "--server=https://pbx.fernhill.example" ] || fail "the Start menu entry has no preset server: $args"
-  start "$program_files/neopbx.exe" MSI
+  # The server where the app reads it at every start, for administrators only.
+  local preset
+  preset="$(reg query 'HKLM\SOFTWARE\NeoPBX' //v Server //reg:64 || true)"
+  grep -q 'https://pbx.fernhill.example' <<<"$preset" || fail "the MSI did not keep the preset server: $preset"
+  # The app reads it through the registry's API and takes it for the sign-in (#1900)
+  start "$program_files/neopbx.exe" MSI '"event":"preset_server".*"from":"msi".*"taken":true'
+  echo "MSI: the app took the administrator's server from the registry"
+  # A newer MSI without SERVER (an administrator's roll-out of the update) keeps the preset server
+  local next next_msi
+  next="${version%.*}.$((${version##*.} + 1))"
+  bash tool/package_windows.sh "$next" >/dev/null
+  next_msi="$(ls "$packages"/neopbx-desktop-"$next"-windows-x64.msi)"
+  code="$(ask_windows "(Start-Process msiexec -ArgumentList '/i','$(cygpath -w "$next_msi")','/qn' -Wait -PassThru).ExitCode")"
+  [ "${code//[$'\r\n ']/}" = 0 ] || fail "the upgrade to $next ended with $code"
+  preset="$(reg query 'HKLM\SOFTWARE\NeoPBX' //v Server //reg:64 || true)"
+  grep -q 'https://pbx.fernhill.example' <<<"$preset" || fail "the upgrade without SERVER lost the preset server: $preset"
+  msi="$next_msi"
   add_printer "$program_files"
   code="$(ask_windows "(Start-Process msiexec -ArgumentList '/x','$(cygpath -w "$msi")','/qn' -Wait -PassThru).ExitCode")"
   [ "${code//[$'\r\n ']/}" = 0 ] || fail "msiexec /x ended with $code"
   [ ! -e "$program_files" ] || fail "$program_files is still there after uninstalling the MSI"
   printer_removed MSI
+  if reg query 'HKLM\SOFTWARE\NeoPBX' //v Server //reg:64 >/dev/null 2>&1; then
+    fail "the preset server is still there after uninstalling the MSI"
+  fi
   echo "MSI: installed with a preset server, started and removed"
 }
 

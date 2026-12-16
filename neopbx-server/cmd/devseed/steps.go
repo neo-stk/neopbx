@@ -97,6 +97,7 @@ var steps = []step{
 	{"click-to-call", "a browser extension e2e_user paired a week ago, with its click to call token", seedClickToCall},
 	{"live-chat", "a live chat widget for the website and one for the shop, with a visitor on the site, a rated chat and an offline message", seedLiveChat},
 	{"own-devices", "a browser and the desktop app Ben Schulz (301) uses next to his desk phone", seedOwnDevices},
+	{"api-tokens", "API tokens may change sign-in and mail server settings, as on a server set up by script", seedTokensChangeSignIn},
 }
 
 // seeder is what the steps share.

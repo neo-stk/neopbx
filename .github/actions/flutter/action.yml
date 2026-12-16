@@ -48,19 +48,53 @@ runs:
         flutter-version-file: ${{ inputs.flutter-version-file }}
         dry-run: 'true'
 
+    # The paths go into the job's environment: the cache's save at the end
+    # of the job reads them again, and there this action's step outputs are
+    # empty (#1903)
+    - name: Flutter's cache folders
+      shell: bash
+      env:
+        SDK: ${{ steps.flutter.outputs.CACHE-PATH }}
+        PUB: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+      run: |
+        {
+          echo "NEOPBX_FLUTTER_CACHE_PATH=$SDK"
+          echo "NEOPBX_PUB_CACHE_PATH=$PUB"
+        } >>"$GITHUB_ENV"
+
+    # actions/cache itself, not ./.github/actions/cache: nested one composite
+    # action deeper, the save at the end of the job loses its inputs (#1903).
+    # Runs on main save, the rest only restore (#1687).
     - name: Flutter from the cache
-      if: inputs.cache == 'true'
-      uses: ./.github/actions/cache
+      if: (inputs.cache == 'true') && github.ref == 'refs/heads/main'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ steps.flutter.outputs.CACHE-PATH }}
+        path: ${{ env.NEOPBX_FLUTTER_CACHE_PATH }}
+        key: ${{ steps.flutter.outputs.CACHE-KEY }}
+
+    - name: Flutter from the cache (restore only)
+      if: (inputs.cache == 'true') && github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ env.NEOPBX_FLUTTER_CACHE_PATH }}
         key: ${{ steps.flutter.outputs.CACHE-KEY }}
 
     # The action's rule: the pub cache goes with the SDK's unless set apart
+    # actions/cache itself, not ./.github/actions/cache: nested one composite
+    # action deeper, the save at the end of the job loses its inputs (#1903).
+    # Runs on main save, the rest only restore (#1687).
     - name: Dart's packages from the cache
-      if: (inputs.pub-cache == '' && inputs.cache == 'true') || inputs.pub-cache == 'true'
-      uses: ./.github/actions/cache
+      if: ((inputs.pub-cache == '' && inputs.cache == 'true') || inputs.pub-cache == 'true') && github.ref == 'refs/heads/main'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+        path: ${{ env.NEOPBX_PUB_CACHE_PATH }}
+        key: ${{ steps.flutter.outputs.PUB-CACHE-KEY }}-${{ hashFiles('**/pubspec.lock') }}
+
+    - name: Dart's packages from the cache (restore only)
+      if: ((inputs.pub-cache == '' && inputs.cache == 'true') || inputs.pub-cache == 'true') && github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ env.NEOPBX_PUB_CACHE_PATH }}
         key: ${{ steps.flutter.outputs.PUB-CACHE-KEY }}-${{ hashFiles('**/pubspec.lock') }}
 
     # Downloads the SDK only when the cache did not bring it

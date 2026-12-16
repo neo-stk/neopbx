@@ -102,10 +102,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get callElsewhereTaking => 'Anruf wird übernommen…';
 
   @override
+  String get callEmergencyNotPlaced => 'Der Notruf wurde nicht abgesetzt. Nutze ein anderes Telefon.';
+
+  @override
   String get callEmergencyOpen => 'Telefon-App öffnen';
 
   @override
   String get callEmergencyText => 'Notrufe gehen immer über die Telefon-App deines Geräts, nie über NeoPBX.';
+
+  @override
+  String get callEmergencyThroughPbx => 'Dieses Gerät hat keine eigene Telefon-App, daher geht der Notruf über NeoPBX.';
 
   @override
   String get callEmergencyTitle => 'Notruf';
@@ -1599,6 +1605,12 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundOff => 'Ausdrucke warten in der Druckwarteschlange, bis du NeoPBX öffnest.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'NeoPBX öffnen, wenn etwas gedruckt wird';
+
+  @override
   String get desktopFaxNotSaved =>
       'Die Druckereinstellungen konnten nicht gespeichert werden. Richte den Drucker noch einmal ein.';
 
@@ -1666,7 +1678,21 @@ class AppLocalizationsDe extends AppLocalizations {
   String get desktopFaxSetup => 'Drucker einrichten';
 
   @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Starte NeoPBX ohne Administratorrechte neu, um im Hintergrund zu drucken.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name ist bereit.';
+  }
+
+  @override
   String get desktopFaxStateBusy => 'Der Drucker wird eingerichtet';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'Der Faxdrucker wird auf $host verwendet.';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -1683,6 +1709,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Deine Administration hat den Faxdrucker ausgeschaltet.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Ein anderes Programm verwendet den Port des Faxdruckers. Richte den Drucker ein, um ihn auf einen freien Port zu legen.';
 
   @override
   String get desktopFaxStateProfileMismatch =>
@@ -1718,6 +1748,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get desktopKeepInTray => 'Im Infobereich weiterlaufen, wenn du das Fenster schließt';
+
+  @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Strg';
+
+  @override
+  String get desktopKeyShift => 'Umschalt';
+
+  @override
+  String get desktopKeySpace => 'Leertaste';
 
   @override
   String get desktopLinkEmergency => 'Das ist eine Notrufnummer. Prüfe sie, bevor du anrufst.';

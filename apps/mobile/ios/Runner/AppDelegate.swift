@@ -2064,6 +2064,14 @@ class PhonePlatformPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
           result(ok)
         }
       }
+    case "canDial":
+      // A device that cannot open a tel link (an iPad without a linked
+      // iPhone, an iPod) has no dialer for an emergency call (P158d (1))
+      guard let url = URL(string: "tel:112") else {
+        result(false)
+        return
+      }
+      result(UIApplication.shared.canOpenURL(url))
     case "telephonyCountry":
       // iOS 16 and later give no carrier country (CTCarrier is deprecated).
       result(nil)

@@ -33,6 +33,16 @@ type Route struct {
 	// provider's webhook, MachineCall): the pipeline's CSRF gate lets a
 	// request without cookies through.
 	Machine bool
+	// SignInSetting is the area of sign-in settings the route writes or
+	// tests, and SignInKind how (signinsettings.Changes, ChangesPart,
+	// Tests); empty for a route that touches none (decision P151b).
+	SignInSetting, SignInKind string
+}
+
+// signInDeclaration is a middleware's handler that declares a route of
+// sign-in settings (package signinsettings).
+type signInDeclaration interface {
+	SignInSetting() (area, kind string)
 }
 
 // Router is the server's route table, on http.ServeMux: patterns match
@@ -100,6 +110,7 @@ func (rt *Router) Handle(method, pattern string, h http.Handler, mw ...Middlewar
 		panic(fmt.Sprintf("kit: route %q must start with /", pattern))
 	}
 	var needs, uploads []string
+	var area, kind string
 	machine := false
 	guarded := false
 	endpoint := &struct{ http.Handler }{h}
@@ -118,6 +129,8 @@ func (rt *Router) Handle(method, pattern string, h http.Handler, mw ...Middlewar
 			uploads = append(uploads, "multipart/form-data")
 		case *machineMark:
 			machine = true
+		case signInDeclaration:
+			area, kind = g.SignInSetting()
 		}
 	}
 	if rt.bodies != nil && method != http.MethodGet {
@@ -132,7 +145,8 @@ func (rt *Router) Handle(method, pattern string, h http.Handler, mw ...Middlewar
 		metrics.SetRoute(r.Context(), pattern)
 		h.ServeHTTP(w, r)
 	}))
-	rt.routes = append(rt.routes, Route{Method: method, Path: pattern, Permissions: needs, Uploads: uploads, Machine: machine})
+	rt.routes = append(rt.routes, Route{Method: method, Path: pattern, Permissions: needs, Uploads: uploads, Machine: machine,
+		SignInSetting: area, SignInKind: kind})
 }
 
 // Routes lists the routes, sorted by path and method.

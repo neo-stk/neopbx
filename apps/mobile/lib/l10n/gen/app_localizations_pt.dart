@@ -100,11 +100,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get callElsewhereTaking => 'Assumindo a chamada…';
 
   @override
+  String get callEmergencyNotPlaced => 'A chamada de emergência não saiu. Use outro telefone.';
+
+  @override
   String get callEmergencyOpen => 'Abrir discador do telefone';
 
   @override
   String get callEmergencyText =>
       'Números de emergência são sempre chamados pelo discador do telefone, nunca pelo NeoPBX.';
+
+  @override
+  String get callEmergencyThroughPbx =>
+      'Este dispositivo não tem marcador telefónico, por isso a chamada de emergência passa pelo NeoPBX.';
 
   @override
   String get callEmergencyTitle => 'Chamada de emergência';
@@ -1595,6 +1602,12 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundOff => 'As impressões aguardam na fila de impressão até você abrir o NeoPBX.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'Abrir o NeoPBX quando algo for impresso';
+
+  @override
   String get desktopFaxNotSaved =>
       'Não foi possível guardar as definições da impressora. Configure a impressora novamente.';
 
@@ -1661,7 +1674,21 @@ class AppLocalizationsPt extends AppLocalizations {
   String get desktopFaxSetup => 'Configurar a impressora';
 
   @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Para imprimir em segundo plano, reinicie o NeoPBX sem privilégios de administrador.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name está pronta.';
+  }
+
+  @override
   String get desktopFaxStateBusy => 'A configurar a impressora';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'A impressora de fax está em uso em $host.';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -1678,6 +1705,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'O seu administrador desativou a impressora de fax.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Outro programa está usando a porta da impressora de fax. Configure a impressora para movê-la para uma porta livre.';
 
   @override
   String get desktopFaxStateProfileMismatch =>
@@ -1713,6 +1744,18 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get desktopKeepInTray => 'Continuar na bandeja do sistema ao fechar a janela';
+
+  @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'Espaço';
 
   @override
   String get desktopLinkEmergency => 'Este é um número de emergência. Verifique-o antes de ligar.';

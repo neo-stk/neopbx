@@ -167,6 +167,17 @@ func TestGermanEmergencyNumbers(t *testing.T) {
 		// that does not send on # passes every # on (P157b).
 		"112##": "112", "112###": "112", "#31#112##": "112", "0112##": "112", "112 # #": "112", "112##,1": "112",
 		"112" + strings.Repeat("#", 20): "112", "#31#0112" + strings.Repeat("#", 20): "112",
+		// A pause, a wait or "ext" ends the number too, and any number of
+		// codes that hide or show it may come before it (P158).
+		"112p4": "112", "112P4": "112", "112w4": "112", "112 ext 5": "112", "112EXT5": "112", "112p": "112",
+		"#31##31#112": "112", "#31#*31#112": "112", "*31##31#*31#110#": "110", "#31# #31# +49 112": "112",
+		// *67 before it, and the dashes and spaces text carries, as the phone
+		// app reads them (P158c (4), #1916)
+		"*67112": "112", "*67 0112": "112", "#31#*67 110": "110", "1\u20131\u20132": "112", "\u2212112": "112",
+		"1\u00ad12": "112", "112\u2009": "112", "1\u202f12": "112", "+49\u2011112": "112",
+		// They go before the end of the number is found: a dash inside "ext" still ends it, as in the
+		// failsafe (review35 M8)
+		"112e\u2013xt5": "112", "110\u2009p\u20094": "110",
 	} {
 		if got, ok := p.Emergency(in); !ok || got != want {
 			t.Errorf("Emergency(%q) = %q, %v; want %q", in, got, ok, want)
@@ -180,8 +191,8 @@ func TestGermanEmergencyNumbers(t *testing.T) {
 		// E.164 without its plus: a local number with an area code.
 		"49112", "490112", "49110", "490110",
 		"491123", "4912", "4900112", "+4900112", "0+49112", "049112", "0490112",
-		"11x2", "11,2", "1;12", ",112", "x112", "11#2", "11##2", "##112", "112a", "112a,1", "#31##31#112", "#31#*31#112",
-		"\uff11\uff11\uff12", "112\u2009",
+		"11x2", "11,2", "1;12", ",112", "x112", "11#2", "11##2", "##112", "112a", "112a,1", "11p2", "1125", "112e", "112 e5",
+		"\uff11\uff11\uff12", "*82112", "1\u20ac12",
 	} {
 		if got, ok := p.Emergency(in); ok {
 			t.Errorf("Emergency(%q) = %q, want no emergency number", in, got)
@@ -342,7 +353,12 @@ func TestSplitDialled(t *testing.T) {
 		{"03023125000;phone-context=+49", "03023125000", "", true},
 		{"03023125000,5;user=phone", "03023125000", ",5", true},
 		{"03023125000,", "03023125000", "", true},
-		{"03023125000,5p", "03023125000", "", false},
+		{"03023125000,5p", "03023125000", ",5,", true},
+		{"030 23125000p5", "030 23125000", ",5", true},
+		{"03023125000w5", "03023125000", ",5", true},
+		{"03023125000 ext 5", "03023125000 ", ",5", true},
+		{"03023125000Ext.5", "03023125000", ",5", true},
+		{"03023125000,5q", "03023125000", "", false},
 		{"03023125000#", "03023125000", "", true},
 		{"030 23125000 # ", "030 23125000", "", true},
 		{"03023125000##", "03023125000", "", true},

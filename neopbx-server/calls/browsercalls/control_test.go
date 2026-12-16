@@ -28,10 +28,14 @@ import (
 // state, and breaking the browser's socket. Every step waits for its
 // condition up to stepTimeout and answers 409 with what went wrong.
 type control struct {
-	pbx   *calls.PBX
-	proxy *sipws.Proxy
-	db    *store.DB
-	sb    *sandbox.Sandbox
+	pbx *calls.PBX
+	// operator is the emergency operator's phone at the carrier: the
+	// emergency sink rings it, so a spec checks an emergency call's audio
+	// (#1883).
+	operator *phonefarm.Phone
+	proxy    *sipws.Proxy
+	db       *store.DB
+	sb       *sandbox.Sandbox
 
 	mu    sync.Mutex
 	calls map[string]*phonefarm.Call
@@ -64,6 +68,13 @@ func startControl(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, proxy *sipw
 		calls:  map[string]*phonefarm.Call{},
 		joined: map[string]bool{},
 		lossy:  map[string]func(){},
+	}
+	if pbx.Carrier != nil {
+		op, err := pbx.Carrier.RegisterPhone(pbx.Context(), pbx.Farm, emergencyOperator)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.operator = op
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /phones/{dev}/tone", c.tone)
@@ -124,6 +135,9 @@ func body(r *http.Request) stepBody {
 }
 
 func (c *control) phone(dev string) (*phonefarm.Phone, error) {
+	if dev == emergencyOperator && c.operator != nil {
+		return c.operator, nil
+	}
 	for _, d := range c.pbx.Devices() {
 		// The browsers' devices have no phone of the farm
 		if d == dev && d != browserDevice && d != secondDevice {

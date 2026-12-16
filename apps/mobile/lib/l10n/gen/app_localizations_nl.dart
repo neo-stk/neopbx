@@ -101,10 +101,17 @@ class AppLocalizationsNl extends AppLocalizations {
   String get callElsewhereTaking => 'Gesprek wordt overgenomen…';
 
   @override
+  String get callEmergencyNotPlaced => 'De noodoproep is niet uitgegaan. Gebruik een andere telefoon.';
+
+  @override
   String get callEmergencyOpen => 'Telefoon-app openen';
 
   @override
   String get callEmergencyText => 'Noodnummers gaan altijd via de eigen telefoon-app van je toestel, nooit via NeoPBX.';
+
+  @override
+  String get callEmergencyThroughPbx =>
+      'Dit toestel heeft geen telefoon-app, dus het noodnummer wordt gebeld via NeoPBX.';
 
   @override
   String get callEmergencyTitle => 'Noodoproep';
@@ -1597,6 +1604,12 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundOff => 'Afdrukken wachten in de afdrukwachtrij tot je NeoPBX opent.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'NeoPBX openen als er iets wordt afgedrukt';
+
+  @override
   String get desktopFaxNotSaved => 'De printerinstellingen konden niet worden opgeslagen. Stel de printer opnieuw in.';
 
   @override
@@ -1662,7 +1675,21 @@ class AppLocalizationsNl extends AppLocalizations {
   String get desktopFaxSetup => 'Printer instellen';
 
   @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Start NeoPBX opnieuw zonder beheerdersrechten om op de achtergrond af te drukken.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name is klaar.';
+  }
+
+  @override
   String get desktopFaxStateBusy => 'Printer wordt ingesteld';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'De faxprinter is in gebruik op $host.';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -1679,6 +1706,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Je beheerder heeft de faxprinter uitgeschakeld.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Een ander programma gebruikt de poort van de faxprinter. Stel de printer in om hem naar een vrije poort te verplaatsen.';
 
   @override
   String get desktopFaxStateProfileMismatch =>
@@ -1714,6 +1745,18 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get desktopKeepInTray => 'Blijf actief in het systeemvak als je het venster sluit';
+
+  @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'Spatiebalk';
 
   @override
   String get desktopLinkEmergency => 'Dit is een alarmnummer. Controleer het voordat je belt.';

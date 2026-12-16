@@ -99,10 +99,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get callElsewhereTaking => '통화를 넘겨받는 중…';
 
   @override
+  String get callEmergencyNotPlaced => '긴급 전화가 걸리지 않았습니다. 다른 전화를 사용하세요.';
+
+  @override
   String get callEmergencyOpen => '전화 앱 열기';
 
   @override
   String get callEmergencyText => '긴급 전화번호는 NeoPBX가 아니라 휴대전화의 기본 전화 앱으로 연결됩니다.';
+
+  @override
+  String get callEmergencyThroughPbx => '이 기기에는 전화 앱이 없어 긴급 전화가 NeoPBX를 통해 연결됩니다.';
 
   @override
   String get callEmergencyTitle => '긴급 통화';
@@ -1581,6 +1587,12 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundOff => 'NeoPBX를 열 때까지 인쇄물은 인쇄 대기열에서 기다립니다.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => '무언가를 인쇄하면 NeoPBX 열기';
+
+  @override
   String get desktopFaxNotSaved => '프린터 설정을 저장하지 못했습니다. 프린터를 다시 설정하세요.';
 
   @override
@@ -1644,7 +1656,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopFaxSetup => '프린터 설정';
 
   @override
+  String get desktopFaxStateBackgroundElevated => '백그라운드에서 인쇄하려면 관리자 권한 없이 NeoPBX를 다시 시작하세요.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name이 준비되었습니다.';
+  }
+
+  @override
   String get desktopFaxStateBusy => '프린터를 설정하는 중';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return '팩스 프린터가 $host에서 사용 중입니다.';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -1659,6 +1684,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => '관리자가 팩스 프린터를 껐습니다.';
+
+  @override
+  String get desktopFaxStatePortTaken => '다른 프로그램이 팩스 프린터의 포트를 사용하고 있습니다. 프린터를 설정해 빈 포트로 옮기세요.';
 
   @override
   String get desktopFaxStateProfileMismatch => '팩스 프린터가 NeoPBX가 데이터를 저장하는 폴더를 사용할 수 없습니다. 관리자에게 문의하세요.';
@@ -1690,6 +1718,18 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get desktopKeepInTray => '창을 닫아도 트레이에서 계속 실행';
+
+  @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => '스페이스';
 
   @override
   String get desktopLinkEmergency => '긴급 번호입니다. 전화하기 전에 확인하세요.';

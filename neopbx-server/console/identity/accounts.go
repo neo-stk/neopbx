@@ -15,6 +15,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/lifecycle"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/linktext"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/eventlog"
 )
@@ -182,6 +183,11 @@ func apply(ctx context.Context, tx *store.Tx, a authn.Account, d Desired) (bool,
 // names splits a display name into first and last name at the last space.
 func names(display string) (string, string) {
 	display = strings.TrimSpace(display)
+	// A name with a link is never stored: it would reach sign-in mails
+	// (P151). The account keeps the name it has.
+	if linktext.InName(display) {
+		return "", ""
+	}
 	if utf8.RuneCountInString(display) > 200 {
 		display = string([]rune(display)[:200])
 	}

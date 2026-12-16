@@ -99,11 +99,17 @@ class AppLocalizationsVi extends AppLocalizations {
   String get callElsewhereTaking => 'Đang nhận cuộc gọi…';
 
   @override
+  String get callEmergencyNotPlaced => 'Cuộc gọi khẩn cấp chưa được thực hiện. Hãy dùng điện thoại khác.';
+
+  @override
   String get callEmergencyOpen => 'Mở trình gọi điện';
 
   @override
   String get callEmergencyText =>
       'Số khẩn cấp luôn được gọi bằng ứng dụng điện thoại của thiết bị, không bao giờ qua NeoPBX.';
+
+  @override
+  String get callEmergencyThroughPbx => 'Thiết bị này không có ứng dụng gọi điện, nên cuộc gọi khẩn cấp đi qua NeoPBX.';
 
   @override
   String get callEmergencyTitle => 'Cuộc gọi khẩn cấp';
@@ -1590,6 +1596,12 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundOff => 'Bản in sẽ chờ trong hàng đợi in cho đến khi bạn mở NeoPBX.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'Mở NeoPBX khi có tài liệu được in';
+
+  @override
   String get desktopFaxNotSaved => 'Không thể lưu cài đặt máy in. Hãy thiết lập lại máy in.';
 
   @override
@@ -1655,7 +1667,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopFaxSetup => 'Thiết lập máy in';
 
   @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Để in trong nền, hãy khởi động lại NeoPBX mà không dùng quyền quản trị viên.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name đã sẵn sàng.';
+  }
+
+  @override
   String get desktopFaxStateBusy => 'Đang thiết lập máy in';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'Máy in fax đang được dùng trên $host.';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -1671,6 +1697,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Quản trị viên đã tắt máy in fax.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Một chương trình khác đang dùng cổng của máy in fax. Hãy thiết lập máy in để chuyển nó sang một cổng trống.';
 
   @override
   String get desktopFaxStateProfileMismatch =>
@@ -1705,6 +1735,18 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get desktopKeepInTray => 'Tiếp tục chạy trong khay hệ thống khi đóng cửa sổ';
+
+  @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'Dấu cách';
 
   @override
   String get desktopLinkEmergency => 'Đây là số khẩn cấp. Hãy kiểm tra trước khi gọi.';

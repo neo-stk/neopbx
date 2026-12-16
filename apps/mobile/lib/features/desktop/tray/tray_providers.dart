@@ -12,6 +12,7 @@ import '../../../app/router.dart';
 import '../../../core/phone_systems/phone_system.dart';
 import '../../../core/platform/desktop_platform.dart';
 import '../../../core/platform/desktop_window.dart';
+import '../../../core/platform/windows_registry.dart';
 import '../../../design/design.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../calls/call_providers.dart';
@@ -25,8 +26,8 @@ import '../desktop_providers.dart';
 import '../desktop_settings_section.dart';
 import '../fax_printer/printer_controller.dart';
 import '../shortcuts/global_shortcuts.dart';
+import '../shortcuts/hotkey.dart';
 import '../strip/strip_state.dart';
-import '../system_do_not_disturb.dart';
 import 'system_tray.dart';
 import 'tray_icon.dart';
 import 'tray_model.dart';
@@ -55,15 +56,12 @@ final trayMarkToneProvider = FutureProvider<TrayMarkTone>((ref) async {
       return TrayMarkTone.onLight;
     case TargetPlatform.windows:
       try {
-        final r = await runProgram('reg', [
-          'query',
-          r'HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize',
-          '/v',
+        final light = windowsRegistry.readDword(
+          RegistryHive.currentUser,
+          r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize',
           'SystemUsesLightTheme',
-        ]);
-        return SystemDoNotDisturb.regDword(r.stdout, 'SystemUsesLightTheme') == 1
-            ? TrayMarkTone.onLight
-            : TrayMarkTone.onDark;
+        );
+        return light == 1 ? TrayMarkTone.onLight : TrayMarkTone.onDark;
       } on Object {
         return TrayMarkTone.onDark;
       }
@@ -132,7 +130,10 @@ Future<String?> _gtkTheme() async {
 /// while there is none, or the desktop gives apps no shortcuts.
 final showShortcutLabelProvider = Provider<String>(
   (ref) => ref.watch(globalShortcutsSupportedProvider).value ?? false
-      ? showShortcutLabel(ref.watch(hotkeySettingsProvider).value)
+      ? showShortcutLabel(
+          ref.watch(hotkeySettingsProvider).value,
+          HotkeyWords.of(pushL10n(ref.watch(localeProvider).value)),
+        )
       : '',
 );
 

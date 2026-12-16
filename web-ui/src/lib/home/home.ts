@@ -107,6 +107,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_config_detail'),
 				actionLabel: t('home.att_engine_action')
 			};
+		case 'asterisk_outdated':
+			return {
+				title: t('home.att_asterisk_outdated_title'),
+				detail: t('home.att_asterisk_outdated_detail'),
+				actionLabel: t('home.att_engine_action')
+			};
 		case 'phone_engine_down':
 			return {
 				title: t('home.att_engine_down_title'),
@@ -295,7 +301,7 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: tn('home.att_dial_code_detail_one', 'home.att_dial_code_detail_other', item.count, {
 					codes: d.codes ?? d.code ?? ''
 				}),
-				actionLabel: t('home.att_emergency_action')
+				actionLabel: t('home.att_dial_codes_action')
 			};
 		case 'site_emergency_line':
 			return {
@@ -314,6 +320,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				title: t('home.att_rtp_blocked_title'),
 				detail: t('home.att_rtp_blocked_detail', { start: d.start ?? '', end: d.end ?? '' }),
 				actionLabel: t('home.att_rtp_blocked_action')
+			};
+		case 'music_unreadable':
+			return {
+				title: t('home.att_music_title'),
+				detail: t('home.att_music_detail', { path: d.path ?? '' }),
+				actionLabel: t('home.att_music_action')
 			};
 		case 'rtp_too_small':
 			return {

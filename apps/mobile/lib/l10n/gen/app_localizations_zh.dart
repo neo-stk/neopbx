@@ -99,10 +99,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callElsewhereTaking => '正在接过通话…';
 
   @override
+  String get callEmergencyNotPlaced => '紧急电话没有拨出。请改用其他电话。';
+
+  @override
   String get callEmergencyOpen => '打开电话应用';
 
   @override
   String get callEmergencyText => '紧急号码始终通过手机自带的拨号应用拨打，不会通过 NeoPBX。';
+
+  @override
+  String get callEmergencyThroughPbx => '这台设备没有拨号程序，因此紧急电话会通过 NeoPBX 拨出。';
 
   @override
   String get callEmergencyTitle => '紧急呼叫';
@@ -1581,6 +1587,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundOff => '打印内容会在打印队列中等待，直到你打开 NeoPBX。';
+
+  @override
+  String get desktopFaxBackgroundSwitch => '打印时打开 NeoPBX';
+
+  @override
   String get desktopFaxNotSaved => '无法保存打印机设置。请重新设置打印机。';
 
   @override
@@ -1644,7 +1656,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopFaxSetup => '设置打印机';
 
   @override
+  String get desktopFaxStateBackgroundElevated => '如需在后台打印，请以非管理员身份重新启动 NeoPBX。';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name 已就绪。';
+  }
+
+  @override
   String get desktopFaxStateBusy => '正在设置打印机';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return '传真打印机正在 $host 上使用。';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -1659,6 +1684,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => '管理员已关闭传真打印机。';
+
+  @override
+  String get desktopFaxStatePortTaken => '另一个程序正在使用传真打印机的端口。请设置打印机，将其移到空闲端口。';
 
   @override
   String get desktopFaxStateProfileMismatch => '传真打印机无法使用 NeoPBX 存放数据的文件夹。请联系管理员。';
@@ -1690,6 +1718,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get desktopKeepInTray => '关闭窗口后在托盘中继续运行';
+
+  @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => '空格';
 
   @override
   String get desktopLinkEmergency => '这是紧急号码。拨打前请核对。';
@@ -4464,10 +4504,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get callElsewhereTaking => '正在接手通話…';
 
   @override
+  String get callEmergencyNotPlaced => '緊急電話沒有撥出。請改用其他電話。';
+
+  @override
   String get callEmergencyOpen => '開啟電話應用程式';
 
   @override
   String get callEmergencyText => '緊急號碼一律透過手機內建的撥號程式撥打，不會透過 NeoPBX。';
+
+  @override
+  String get callEmergencyThroughPbx => '這部裝置沒有撥號程式，因此緊急電話會透過 NeoPBX 撥出。';
 
   @override
   String get callEmergencyTitle => '緊急通話';
@@ -5946,6 +5992,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
+  String get desktopFaxBackgroundOff => '列印內容會在列印佇列中等待，直到你開啟 NeoPBX。';
+
+  @override
+  String get desktopFaxBackgroundSwitch => '列印時開啟 NeoPBX';
+
+  @override
   String get desktopFaxNotSaved => '無法儲存印表機設定。請重新設定印表機。';
 
   @override
@@ -6009,7 +6061,20 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get desktopFaxSetup => '設定印表機';
 
   @override
+  String get desktopFaxStateBackgroundElevated => '如要在背景列印，請以非系統管理員身分重新啟動 NeoPBX。';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name 已就緒。';
+  }
+
+  @override
   String get desktopFaxStateBusy => '正在設定印表機';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return '傳真印表機正在 $host 上使用。';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -6024,6 +6089,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopFaxStatePolicyOff => '管理員已關閉傳真印表機。';
+
+  @override
+  String get desktopFaxStatePortTaken => '另一個程式正在使用傳真印表機的連接埠。請設定印表機，將它移到可用的連接埠。';
 
   @override
   String get desktopFaxStateProfileMismatch => '傳真印表機無法使用 NeoPBX 存放資料的資料夾。請聯絡管理員。';
@@ -6055,6 +6123,18 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopKeepInTray => '關閉視窗後在系統匣中繼續執行';
+
+  @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => '空白鍵';
 
   @override
   String get desktopLinkEmergency => '這是緊急號碼。撥打前請核對。';

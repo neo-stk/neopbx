@@ -131,6 +131,10 @@
   "@callElsewhereTaking": {
     "description": "Product key webcaller.elsewhere.taking"
   },
+  "callEmergencyNotPlaced": "The emergency call did not go out. Use another phone.",
+  "@callEmergencyNotPlaced": {
+    "description": "Product key mobile.call.emergency_not_placed"
+  },
   "callEmergencyOpen": "Open phone dialer",
   "@callEmergencyOpen": {
     "description": "Product key mobile.call.emergency_open"
@@ -138,6 +142,10 @@
   "callEmergencyText": "Emergency numbers go through your phone's own dialer, never through NeoPBX.",
   "@callEmergencyText": {
     "description": "Product key mobile.call.emergency_text"
+  },
+  "callEmergencyThroughPbx": "This device has no phone dialer, so the emergency call goes through NeoPBX.",
+  "@callEmergencyThroughPbx": {
+    "description": "Product key mobile.call.emergency_through_pbx"
   },
   "callEmergencyTitle": "Emergency call",
   "@callEmergencyTitle": {
@@ -2331,6 +2339,14 @@
       }
     }
   },
+  "desktopFaxBackgroundOff": "Printouts wait in the print queue until you open NeoPBX.",
+  "@desktopFaxBackgroundOff": {
+    "description": "Product key mobile.desktop.fax_background_off"
+  },
+  "desktopFaxBackgroundSwitch": "Open NeoPBX when something is printed",
+  "@desktopFaxBackgroundSwitch": {
+    "description": "Product key mobile.desktop.fax_background_switch"
+  },
   "desktopFaxNotSaved": "The printer settings could not be saved. Set up the printer again.",
   "@desktopFaxNotSaved": {
     "description": "Product key mobile.desktop.fax_not_saved"
@@ -2422,9 +2438,31 @@
   "@desktopFaxSetup": {
     "description": "Product key mobile.desktop.fax_setup"
   },
+  "desktopFaxStateBackgroundElevated": "To print in the background, restart NeoPBX without administrator rights.",
+  "@desktopFaxStateBackgroundElevated": {
+    "description": "Product key mobile.desktop.fax_state_background_elevated"
+  },
+  "desktopFaxStateBackgroundReady": "{name} is ready.",
+  "@desktopFaxStateBackgroundReady": {
+    "description": "Product key mobile.desktop.fax_state_background_ready",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "desktopFaxStateBusy": "Setting up the printer",
   "@desktopFaxStateBusy": {
     "description": "Product key mobile.desktop.fax_state_busy"
+  },
+  "desktopFaxStateElsewhere": "The fax printer is in use on {host}.",
+  "@desktopFaxStateElsewhere": {
+    "description": "Product key mobile.desktop.fax_state_elsewhere",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
   },
   "desktopFaxStateMove": "{name} works as before. An administrator sets it up once more to finish an update.",
   "@desktopFaxStateMove": {
@@ -2446,6 +2484,10 @@
   "desktopFaxStatePolicyOff": "Your administrator turned the fax printer off.",
   "@desktopFaxStatePolicyOff": {
     "description": "Product key mobile.desktop.fax_state_policy_off"
+  },
+  "desktopFaxStatePortTaken": "Another program uses the fax printer's port. Set up the printer to move it to a free port.",
+  "@desktopFaxStatePortTaken": {
+    "description": "Product key mobile.desktop.fax_state_port_taken"
   },
   "desktopFaxStateProfileMismatch": "The fax printer cannot use the folder where NeoPBX keeps its data. Ask your administrator.",
   "@desktopFaxStateProfileMismatch": {
@@ -2492,6 +2534,22 @@
   "desktopKeepInTray": "Keep running in the tray when you close the window",
   "@desktopKeepInTray": {
     "description": "Product key mobile.desktop.keep_in_tray"
+  },
+  "desktopKeyAlt": "Alt",
+  "@desktopKeyAlt": {
+    "description": "Product key mobile.desktop.key_alt"
+  },
+  "desktopKeyCtrl": "Ctrl",
+  "@desktopKeyCtrl": {
+    "description": "Product key mobile.desktop.key_ctrl"
+  },
+  "desktopKeyShift": "Shift",
+  "@desktopKeyShift": {
+    "description": "Product key mobile.desktop.key_shift"
+  },
+  "desktopKeySpace": "Space",
+  "@desktopKeySpace": {
+    "description": "Product key mobile.desktop.key_space"
   },
   "desktopLinkEmergency": "This is an emergency number. Check it before you call.",
   "@desktopLinkEmergency": {

@@ -256,9 +256,7 @@ func (h *handlers) setup(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if publicURL != "" {
-			if _, err := tx.Exec(ctx, `INSERT INTO server_config (key, value, updated_at) VALUES (?, ?, ?)
-				ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at WHERE server_config.value = ''`,
-				authn.KeyPublicURL, publicURL, store.TimeValue(now)); err != nil {
+			if _, err := store.SwapConfig(ctx, tx, authn.KeyPublicURL, "", publicURL, now); err != nil {
 				return err
 			}
 		}
@@ -329,6 +327,7 @@ func AccountError(w http.ResponseWriter, r *http.Request, err error) bool {
 		authn.ErrUsernameTaken:        {"api_errors.username_taken", "username_taken"},
 		authn.ErrEmail:                {"api_errors.email_invalid", "email_invalid"},
 		authn.ErrName:                 {"api_errors.name_too_long", "name_too_long"},
+		authn.ErrNameLink:             {"api_errors.name_has_link", "name_has_link"},
 		authn.ErrLanguage:             {"api_errors.language_invalid", "language_invalid"},
 		authn.ErrTimeZone:             {"api_errors.time_zone_invalid", "time_zone_invalid"},
 		authn.ErrFormats:              {"api_errors.formats_invalid", "formats_invalid"},

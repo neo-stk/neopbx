@@ -74,6 +74,20 @@ The build uses fixed source paths, a fixed build time and sorted tar entries. As
 generator also sorts its C, C++ and XML inputs. The local and GitHub builds had different orders
 in both copies of `core-en_US.xml` when the generator used the filesystem's directory order.
 
+## Which build the server talks to
+
+The build user that Asterisk reports (`core show version`, `GET /asterisk/info`) is
+`neopbx level <level> <recipe ref>`, for example `neopbx level 1 24.0.0-b8bd3c992d89`. The level is
+`NEOPBX_LEVEL` in `versions.env`: it goes up with a patch whose behaviour the server relies on and
+never goes down. The server reads it at every connect, turns on what needs a level only when the
+running Asterisk has it, and says on Admin Home when the Asterisk it talks to is not the build it
+expects (P159, [lines.md](lines.md)). A stock Asterisk, or one of ours from before the level,
+reports another user and counts as level 0, as does a version that names no build.
+
+| Level | What the server relies on |
+|---|---|
+| 1 | A scheduled sign-in waits for the unregister's final answer (`defer-register.patch`, A2) |
+
 ## The steps of the build
 
 1. `packages.sh` installs the build packages from the archive snapshot.
@@ -81,7 +95,7 @@ in both copies of `core-en_US.xml` when the generator used the filesystem's dire
 3. `build.sh` builds libsrtp against OpenSSL and rebuilds Ubuntu's patched libtiff with JBIG
    disabled, both with the flags Ubuntu hardens its own packages with (`dpkg-buildflags` with
    `hardening=+all`, without LTO), so they get full RELRO with BIND_NOW. When `make` fails it
-   prints the lines with errors and the end of `make.log`. It configures Asterisk with bundled pjproject, turns every module off in menuselect and then turns on exactly the ones in `modules.txt`. It turns
+   prints the lines with errors and the end of `make.log`. It configures Asterisk with bundled pjproject, with `pjproject-order.patch` on Asterisk's pjproject makefile and `pjproject-object-dirs.patch` on pjproject's own build rules (both so `make -j` can't race, #1864 and #1927; Asterisk applies the second with its own pjproject patches and the build checks it is in), turns every module off in menuselect and then turns on exactly the ones in `modules.txt`. It turns
    `BUILD_NATIVE` off so the code runs on every CPU of the architecture. It stops when menuselect
    cannot build a listed module (a missing dependency) and when the installed modules differ from
    the list in either direction.

@@ -157,6 +157,11 @@ type Settings struct {
 	// PasskeySignIn lets a passkey sign in without a password
 	// (auth.passkey_sign_in, on unless saved as "0").
 	PasskeySignIn bool
+	// TokensChangeSignIn lets API tokens change the settings that decide
+	// where a sign-in or a reset goes: single sign-on providers, the
+	// directory connection and the mail relay (auth.tokens_change_sign_in,
+	// off unless saved as "1"; decision P148).
+	TokensChangeSignIn bool
 }
 
 // The saved settings' keys.
@@ -174,6 +179,8 @@ const (
 	// address follows with HTTPS on when no address of its own is set.
 	KeyPublicHost    = "server.public_host"
 	KeyPasskeySignIn = "auth.passkey_sign_in"
+	// KeyTokensChangeSignIn is Settings.TokensChangeSignIn.
+	KeyTokensChangeSignIn = "auth.tokens_change_sign_in"
 )
 
 // settingsTTL is how long the settings are read from memory.
@@ -214,6 +221,7 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 		RequireSecondFactor: c.RequireSecondFactor,
 		PublicURL:           c.PublicURL,
 		PasskeySignIn:       saved[KeyPasskeySignIn] != "0",
+		TokensChangeSignIn:  saved[KeyTokensChangeSignIn] == "1",
 	}
 	if v, ok := saved[KeyPublicURL]; ok && strings.TrimSpace(v) != "" {
 		if u, err := config.ParsePublicURL(v); err == nil {

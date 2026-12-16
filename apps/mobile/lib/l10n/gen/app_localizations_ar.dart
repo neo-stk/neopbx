@@ -99,10 +99,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get callElsewhereTaking => 'جارٍ تولّي المكالمة…';
 
   @override
+  String get callEmergencyNotPlaced => 'لم تخرج مكالمة الطوارئ. استخدم هاتفًا آخر.';
+
+  @override
   String get callEmergencyOpen => 'فتح تطبيق الاتصال';
 
   @override
   String get callEmergencyText => 'تُجرى مكالمات الطوارئ عبر تطبيق الاتصال في الهاتف وليس عبر NeoPBX.';
+
+  @override
+  String get callEmergencyThroughPbx => 'لا يوجد في هذا الجهاز تطبيق اتصال، لذلك تمر مكالمة الطوارئ عبر NeoPBX.';
 
   @override
   String get callEmergencyTitle => 'مكالمة طوارئ';
@@ -1588,6 +1594,12 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundOff => 'تنتظر المطبوعات في قائمة انتظار الطباعة حتى تفتح NeoPBX.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'فتح NeoPBX عند طباعة شيء';
+
+  @override
   String get desktopFaxNotSaved => 'تعذّر حفظ إعدادات الطابعة. أعد إعداد الطابعة.';
 
   @override
@@ -1652,7 +1664,20 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopFaxSetup => 'إعداد الطابعة';
 
   @override
+  String get desktopFaxStateBackgroundElevated => 'للطباعة في الخلفية، أعد تشغيل NeoPBX دون صلاحيات المسؤول.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name جاهزة.';
+  }
+
+  @override
   String get desktopFaxStateBusy => 'جارٍ إعداد الطابعة';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'طابعة الفاكس قيد الاستخدام على $host.';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -1667,6 +1692,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'أوقف المسؤول طابعة الفاكس.';
+
+  @override
+  String get desktopFaxStatePortTaken => 'يستخدم برنامج آخر منفذ طابعة الفاكس. أعد إعداد الطابعة لنقلها إلى منفذ متاح.';
 
   @override
   String get desktopFaxStateProfileMismatch =>
@@ -1699,6 +1727,18 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get desktopKeepInTray => 'مواصلة العمل في شريط النظام عند إغلاق النافذة';
+
+  @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Shift';
+
+  @override
+  String get desktopKeySpace => 'مسافة';
 
   @override
   String get desktopLinkEmergency => 'هذا رقم طوارئ. تحقق منه قبل الاتصال.';

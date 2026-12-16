@@ -5,7 +5,10 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/api/server_address.dart';
+import '../../core/logging/app_log.dart';
 import '../../core/platform/desktop_platform.dart';
+import '../../core/platform/windows_registry.dart';
 import 'call_page.dart';
 import 'desktop_providers.dart';
 import 'policy_file.dart';
@@ -67,19 +70,9 @@ class DesktopPolicy {
       return null;
     }
 
-    String? server;
     final s = raw['server'];
-    if (s is String && s.trim().isNotEmpty) {
-      final text = s.trim();
-      final uri = Uri.tryParse(text.contains('://') ? text : 'https://$text');
-      if (uri != null && uri.scheme == 'https' && uri.host.isNotEmpty) {
-        server = text;
-      } else {
-        problems.add('server_not_https');
-      }
-    } else if (s != null) {
-      problems.add('server_not_https');
-    }
+    final server = administratorServer(s);
+    if (server == null && s != null) problems.add('server_not_https');
 
     final shortcuts = <ShortcutAction, Hotkey?>{};
     final keys = raw['shortcuts'];
@@ -290,15 +283,68 @@ final desktopPolicyProvider = FutureProvider<DesktopPolicy>((ref) async {
 });
 
 /// Where the server preset at the first start came from.
+/// [policy]: an administrator's, from the policy file or, on Windows, the
+/// value the MSI wrote ([readMachineServer]); the sign-in screen says so.
 enum PresetSource { policy, commandLine }
 
-/// The phone system to set up on the first start: the policy's, else
-/// `--server=` of the start.
+/// A server as an administrator gives it, as written, when the sign-in
+/// takes it as an address ([ServerAddress.parse]): https only (a bare host
+/// is https), no credentials, query or fragment; else null.
+String? administratorServer(Object? raw) {
+  if (raw is! String) return null;
+  final (address, _) = ServerAddress.parse(raw);
+  return address == null ? null : raw.trim();
+}
+
+/// Where the MSI puts `SERVER=` (windows/packaging/neopbx.wxs): a key only
+/// administrators can write, in HKLM.
+const machineServerKey = r'SOFTWARE\NeoPBX';
+
+/// The server the MSI wrote on this Windows computer: [server] when there is
+/// one the sign-in can use, [refused] when there is one it cannot (plain
+/// http, a malformed address), which the diagnostics and the log say.
+typedef MachineServer = ({String? server, bool refused});
+
+/// Reads the MSI's server through the registry's own API, in the 64-bit
+/// view where the 64-bit MSI writes.
+MachineServer readMachineServer(WindowsRegistry registry) {
+  const none = (server: null, refused: false);
+  final String? value;
+  try {
+    // HKLM only: a value an account could write itself is never an administrator's
+    value = registry.readString(RegistryHive.localMachine, machineServerKey, 'Server', view64: true);
+  } on RegistryException catch (e) {
+    // There, but not a string, with a NUL inside, or not readable: refused, and said
+    appLog?.log('preset_server', {'from': 'msi', 'taken': false, 'error': e.code});
+    return (server: null, refused: true);
+  } on Object {
+    return none;
+  }
+  if (value == null || value.trim().isEmpty) return none;
+  final server = administratorServer(value);
+  appLog?.log('preset_server', {'from': 'msi', 'taken': server != null});
+  return (server: server, refused: server == null);
+}
+
+/// The registry [machineServerProvider] reads (tests give their own).
+final machineServerRegistryProvider = Provider<WindowsRegistry>((ref) => windowsRegistry);
+
+/// [readMachineServer] on Windows; nothing elsewhere.
+final machineServerProvider = FutureProvider<MachineServer>(
+  (ref) async => defaultTargetPlatform == TargetPlatform.windows
+      ? readMachineServer(ref.watch(machineServerRegistryProvider))
+      : (server: null, refused: false),
+);
+
+/// The phone system to set up on the first start: the policy file's, else
+/// the one the MSI wrote (Windows), else `--server=` of the start.
 final presetServerProvider = FutureProvider<({String server, PresetSource source})?>((ref) async {
   if (!isDesktopPlatform) return null;
   final policy = await ref.watch(desktopPolicyProvider.future);
   final fromPolicy = policy.server;
   if (fromPolicy != null) return (server: fromPolicy, source: PresetSource.policy);
+  final fromMachine = (await ref.watch(machineServerProvider.future)).server;
+  if (fromMachine != null) return (server: fromMachine, source: PresetSource.policy);
   final fromStart = await ref.watch(desktopLinksProvider).startServer();
   return fromStart == null ? null : (server: fromStart, source: PresetSource.commandLine);
 });

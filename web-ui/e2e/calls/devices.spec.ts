@@ -98,7 +98,7 @@ test('two browsers of one person ring together; the other stops as answered else
 	browser
 }) => {
 	const second = await secondBrowser(browser);
-	await openApp(page, 'web1');
+	await openApp(page, '7001');
 	await openApp(second, 'web2');
 	const ben = phone('b1');
 	const benTone = await ben.tone();
@@ -122,7 +122,7 @@ test('two browsers of one person ring together; the other stops as answered else
 
 test('declining in one browser declines in both', async ({ page, browser }) => {
 	const second = await secondBrowser(browser);
-	await openApp(page, 'web1');
+	await openApp(page, '7001');
 	await openApp(second, 'web2');
 	const out = await phone('b1').dial('201');
 	const id1 = await newestCallId(page);
@@ -140,7 +140,7 @@ test('declining in one browser declines in both', async ({ page, browser }) => {
 /** Answers the own devices and own calls routes the way the server would for Ada. */
 async function serveOwnRoutes(page: Page): Promise<{ moves: unknown[] }> {
 	const sent = { moves: [] as unknown[] };
-	await serveAdasProfile(page, { move: true, webDeviceId: 'web1' });
+	await serveAdasProfile(page, { move: true, webDeviceId: '7001' });
 	await page.route('**/api/me/devices**', (route: Route) =>
 		route.fulfill({
 			json: {
@@ -148,7 +148,7 @@ async function serveOwnRoutes(page: Page): Promise<{ moves: unknown[] }> {
 				data: {
 					items: [
 						{
-							id: 'web1',
+							id: '7001',
 							name: 'Chrome on Linux',
 							kind: 'web',
 							client_kind: 'web',
@@ -247,7 +247,7 @@ async function serveOwnRoutes(page: Page): Promise<{ moves: unknown[] }> {
 
 test("Move this call moves the browser's call to the desk phone with audio both ways", async ({ page }) => {
 	const sent = await serveOwnRoutes(page);
-	await openApp(page, 'web1');
+	await openApp(page, '7001');
 	const register = await fetch(`${CONTROL}/phones/a2/register`, { method: 'POST' });
 	expect(register.ok, 'the desk phone registers').toBe(true);
 	const ben = phone('b1');
@@ -287,7 +287,7 @@ test("Move this call moves the browser's call to the desk phone with audio both 
 
 test('Take it here takes the call from the desk phone; the browser answers by itself', async ({ page }) => {
 	const sent = await serveOwnRoutes(page);
-	await openApp(page, 'web1');
+	await openApp(page, '7001');
 	const register = await fetch(`${CONTROL}/phones/a2/register`, { method: 'POST' });
 	expect(register.ok, 'the desk phone registers').toBe(true);
 	const ben = phone('b1');
@@ -305,7 +305,7 @@ test('Take it here takes the call from the desk phone; the browser answers by it
 	await onDesk.do('hears-only', { hz: benTone });
 
 	// The page learns of the call on the desk phone and offers to take it
-	await openApp(page, 'web1');
+	await openApp(page, '7001');
 	const banner = page.getByRole('group', { name: 'In a call on your Desk phone' });
 	await expect(banner).toContainText('Ben Kohl', { timeout: 40_000 });
 	await expectNoAxeViolations(page);
@@ -313,7 +313,7 @@ test('Take it here takes the call from the desk phone; the browser answers by it
 	await expect(banner.getByRole('status')).toHaveText('Taking the call…');
 	const taken = await newestCallId(page);
 	await expectCallState(page, taken, 'active');
-	expect(sent.moves).toEqual([{ take: 'web1' }]);
+	expect(sent.moves).toEqual([{ take: '7001' }]);
 	await onDesk.do('wait-ended');
 	await browserHearsOnly(page, taken, benTone);
 	await out.do('hears-only', { hz: BROWSER_TONE });

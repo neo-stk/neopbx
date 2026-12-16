@@ -378,24 +378,24 @@ describe('attentionCopy describes each condition', () => {
 				kind: 'dial_code_emergency',
 				severity: 'warning',
 				count: 2,
-				href: '/admin/lines/emergency',
+				href: '/admin/lines/dial-codes',
 				details: { code: '*31#5', feature: 'status.away', codes: '*31#5, #5' }
 			},
 			title: '2 dial codes call the emergency services',
 			detail: 'Dialling *31#5, #5 calls the emergency services instead of their features.',
-			action: 'Open emergency calls'
+			action: 'Open dial codes'
 		},
 		{
 			item: {
 				kind: 'dial_code_emergency',
 				severity: 'warning',
 				count: 1,
-				href: '/admin/lines/emergency',
+				href: '/admin/lines/dial-codes',
 				details: { code: '*31#5', feature: 'status.away', codes: '*31#5' }
 			},
 			title: 'A dial code calls the emergency services',
 			detail: 'Dialling *31#5 calls the emergency services instead of its feature.',
-			action: 'Open emergency calls'
+			action: 'Open dial codes'
 		},
 		{
 			item: {
@@ -438,6 +438,19 @@ describe('attentionCopy describes each condition', () => {
 			title: 'The audio ports are too few for the call limits',
 			detail: "The audio ports carry 5 calls at once; the trunks' and bridges' call limits add up to 30.",
 			action: 'Change the audio ports'
+		},
+		{
+			item: {
+				kind: 'music_unreadable',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/incoming-calls/announcements',
+				details: { path: 'sounds/music-default-2/music' }
+			},
+			title: 'Callers on hold hear no music',
+			detail:
+				'Asterisk cannot read sounds/music-default-2/music in the media folder, so callers on hold and in queues hear nothing. The server puts its own files right when it starts; give anything else in the media folder the server as owner.',
+			action: 'Open music on hold'
 		},
 		{
 			item: {

@@ -37,6 +37,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/linktext"
 	"regexp"
 	"strings"
 	"time"
@@ -99,7 +100,10 @@ type Token struct {
 
 // The refusals.
 var (
-	ErrName       = errors.New("admintoken: a token needs a name of 1 to 80 characters")
+	ErrName = errors.New("admintoken: a token needs a name of 1 to 80 characters")
+	// ErrNameLink refuses a name that holds a link: the name goes into the
+	// owners' security mails (decision P151a).
+	ErrNameLink   = errors.New("admintoken: a token's name may not hold a web address")
 	ErrExpiry     = errors.New("admintoken: the end must lie in the future and within a year")
 	ErrTooMany    = errors.New("admintoken: the account holds the most tokens it may")
 	ErrPermission = errors.New("admintoken: a scoped token can hold only permissions its creator holds")
@@ -150,6 +154,9 @@ func (s *Store) Create(ctx context.Context, n New) (string, Token, error) {
 	name := strings.TrimSpace(n.Name)
 	if name == "" || utf8.RuneCountInString(name) > MaxNameLength {
 		return "", Token{}, ErrName
+	}
+	if linktext.InName(name) {
+		return "", Token{}, ErrNameLink
 	}
 	now := s.now()
 	if !n.ExpiresAt.IsZero() && (!n.ExpiresAt.After(now) || n.ExpiresAt.Sub(now) > MaxLifetime) {

@@ -100,11 +100,18 @@ class AppLocalizationsFi extends AppLocalizations {
   String get callElsewhereTaking => 'Otetaan puhelua…';
 
   @override
+  String get callEmergencyNotPlaced => 'Hätäpuhelu ei lähtenyt. Käytä toista puhelinta.';
+
+  @override
   String get callEmergencyOpen => 'Avaa puhelinsovellus';
 
   @override
   String get callEmergencyText =>
       'Hätänumerot soitetaan aina puhelimen omalla puhelinsovelluksella, ei koskaan NeoPBX:n kautta.';
+
+  @override
+  String get callEmergencyThroughPbx =>
+      'Tässä laitteessa ei ole soittosovellusta, joten hätäpuhelu kulkee NeoPBX:n kautta.';
 
   @override
   String get callEmergencyTitle => 'Hätäpuhelu';
@@ -1592,6 +1599,12 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxBackgroundOff => 'Tulosteet odottavat tulostusjonossa, kunnes avaat NeoPBX:n.';
+
+  @override
+  String get desktopFaxBackgroundSwitch => 'Avaa NeoPBX, kun jotain tulostetaan';
+
+  @override
   String get desktopFaxNotSaved => 'Tulostimen asetuksia ei voitu tallentaa. Määritä tulostin uudelleen.';
 
   @override
@@ -1657,7 +1670,21 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopFaxSetup => 'Ota tulostin käyttöön';
 
   @override
+  String get desktopFaxStateBackgroundElevated =>
+      'Jos haluat tulostaa taustalla, käynnistä NeoPBX uudelleen ilman järjestelmänvalvojan oikeuksia.';
+
+  @override
+  String desktopFaxStateBackgroundReady(String name) {
+    return '$name on valmis.';
+  }
+
+  @override
   String get desktopFaxStateBusy => 'Tulostinta otetaan käyttöön';
+
+  @override
+  String desktopFaxStateElsewhere(String host) {
+    return 'Faksitulostin on käytössä laitteella $host.';
+  }
 
   @override
   String desktopFaxStateMove(String name) {
@@ -1673,6 +1700,10 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get desktopFaxStatePolicyOff => 'Ylläpitäjä on poistanut faksitulostimen käytöstä.';
+
+  @override
+  String get desktopFaxStatePortTaken =>
+      'Toinen ohjelma käyttää faksitulostimen porttia. Ota tulostin käyttöön, niin se siirtyy vapaaseen porttiin.';
 
   @override
   String get desktopFaxStateProfileMismatch =>
@@ -1707,6 +1738,18 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get desktopKeepInTray => 'Jatka ilmaisinalueella, kun suljet ikkunan';
+
+  @override
+  String get desktopKeyAlt => 'Alt';
+
+  @override
+  String get desktopKeyCtrl => 'Ctrl';
+
+  @override
+  String get desktopKeyShift => 'Vaihto';
+
+  @override
+  String get desktopKeySpace => 'Välilyönti';
 
   @override
   String get desktopLinkEmergency => 'Tämä on hätänumero. Tarkista se ennen soittamista.';

@@ -4,10 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/platform/desktop_platform.dart';
+import '../../core/platform/windows_registry.dart';
 
-/// The schemes the app always takes: setup links and the identity
-/// provider's way back.
-const appLinkSchemes = ['neopbx', 'org.neopbx.app'];
+/// The schemes the app always takes: setup links, the identity provider's
+/// way back and the fax printer's link (#1720).
+const appLinkSchemes = ['neopbx', 'org.neopbx.app', 'neopbx-fax'];
 
 /// The phone links the app takes when the person lets it (Settings).
 const phoneLinkSchemes = ['tel', 'callto', 'sip'];
@@ -26,22 +27,26 @@ class DesktopIntegration {
   DesktopIntegration({
     TargetPlatform? platform,
     ProgramRunner? run,
+    WindowsRegistry? registry,
     Map<String, String>? environment,
     String? executable,
     MethodChannel? macChannel,
   }) : _platform = platform ?? defaultTargetPlatform,
        _run = run ?? runProgram,
+       _registry = registry ?? windowsRegistry,
        _env = environment ?? Platform.environment,
        _exe = executable ?? Platform.resolvedExecutable,
        _mac = macChannel ?? const MethodChannel('org.neopbx.app/desktop_links');
 
   final TargetPlatform _platform;
   final ProgramRunner _run;
+  final WindowsRegistry _registry;
   final Map<String, String> _env;
   final String _exe;
   final MethodChannel _mac;
 
-  static const _runKey = r'HKCU\Software\Microsoft\Windows\CurrentVersion\Run';
+  /// The account's start-at-sign-in entries (HKCU).
+  static const _runKey = r'Software\Microsoft\Windows\CurrentVersion\Run';
   static const desktopId = 'org.neopbx.app';
 
   /// What the system starts: the AppImage itself when the app runs from one.
@@ -81,11 +86,12 @@ class DesktopIntegration {
   Future<bool> autostartEnabled() async {
     switch (_platform) {
       case TargetPlatform.windows:
-        // The whole Run key: it is always there, so a failed query means
-        // the system did not answer (not known), never "off".
-        final r = await _run('reg', ['query', _runKey]);
-        if (r.exitCode != 0) throw const FileSystemException('the Run key could not be read');
-        return RegExp(r'^\s+NeoPBX\s+REG_', multiLine: true, caseSensitive: false).hasMatch(r.stdout);
+        // A registry that does not answer throws (not known), never "off"
+        try {
+          return _registry.readString(RegistryHive.currentUser, _runKey, 'NeoPBX') != null;
+        } on RegistryException {
+          throw const FileSystemException('the Run key could not be read');
+        }
       case TargetPlatform.macOS:
         final f = macLaunchAgent;
         return f != null && File(f).existsSync();
@@ -101,14 +107,17 @@ class DesktopIntegration {
   Future<void> setAutostart(bool on) async {
     switch (_platform) {
       case TargetPlatform.windows:
-        if (on) {
-          await _check(_run('reg', ['add', _runKey, '/v', 'NeoPBX', '/t', 'REG_SZ', '/d', '"$_exe" --hidden', '/f']));
-        } else {
-          final r = await _run('reg', ['delete', _runKey, '/v', 'NeoPBX', '/f']);
-          // Not there is fine; there and not deleted is not.
-          if (r.exitCode != 0 && await autostartEnabled()) {
-            throw const FileSystemException('the start at sign-in could not be removed');
+        try {
+          if (on) {
+            _registry.writeString(RegistryHive.currentUser, _runKey, 'NeoPBX', '"$_exe" --hidden');
+          } else {
+            // Not there is fine
+            _registry.deleteValue(RegistryHive.currentUser, _runKey, 'NeoPBX');
           }
+        } on RegistryException {
+          throw FileSystemException(
+            on ? 'the start at sign-in could not be set' : 'the start at sign-in could not be removed',
+          );
         }
       case TargetPlatform.macOS:
         final f = macLaunchAgent;
@@ -140,20 +149,28 @@ class DesktopIntegration {
     final schemes = [...appLinkSchemes, if (phoneLinks) ...phoneLinkSchemes];
     switch (_platform) {
       case TargetPlatform.windows:
-        for (final s in schemes) {
-          final key = 'HKCU\\Software\\Classes\\$s';
-          await _check(_run('reg', ['add', key, '/ve', '/d', 'URL:$s', '/f']));
-          await _check(_run('reg', ['add', key, '/v', 'URL Protocol', '/d', '', '/f']));
-          await _check(_run('reg', ['add', '$key\\shell\\open\\command', '/ve', '/d', '"$_exe" "%1"', '/f']));
+        const hive = RegistryHive.currentUser;
+        try {
+          for (final s in schemes) {
+            final key = 'Software\\Classes\\$s';
+            _registry.writeString(hive, key, null, 'URL:$s');
+            _registry.writeString(hive, key, 'URL Protocol', '');
+            _registry.writeString(hive, '$key\\shell\\open\\command', null, '"$_exe" "%1"');
+          }
+        } on RegistryException catch (e) {
+          throw FileSystemException('the links could not be registered ($e)');
         }
         if (!phoneLinks) {
           for (final s in phoneLinkSchemes) {
             // Only a key that starts this program goes: another phone
             // program's stays.
-            final key = 'HKCU\\Software\\Classes\\$s\\shell\\open\\command';
-            final r = await _run('reg', ['query', key, '/ve']);
-            if (r.exitCode == 0 && r.stdout.toLowerCase().contains(_exe.toLowerCase())) {
-              await _run('reg', ['delete', 'HKCU\\Software\\Classes\\$s', '/f']);
+            try {
+              final command = _registry.readString(hive, 'Software\\Classes\\$s\\shell\\open\\command', null);
+              if (command != null && command.toLowerCase().contains(_exe.toLowerCase())) {
+                _registry.deleteKey(hive, 'Software\\Classes\\$s');
+              }
+            } on RegistryException {
+              // Left as it is: the next start tries again
             }
           }
         }
@@ -178,11 +195,6 @@ class DesktopIntegration {
       default:
         return;
     }
-  }
-
-  Future<void> _check(Future<({int exitCode, String stdout})> step) async {
-    final r = await step;
-    if (r.exitCode != 0) throw StateError('the system refused the change (${r.exitCode})');
   }
 
   static Future<void> _write(String path, String text) async {

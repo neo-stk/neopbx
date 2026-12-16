@@ -58,10 +58,13 @@ var Sources = []string{SourceServer, SourceAsterisk, SourceTrunk, SourceCertific
 // The codes of the events this package and the server's parts write.
 // Each has the sentence server.eventlog.<code with "_" for ".">.
 const (
-	CodeServerStarted        = "server.started"
-	CodeServerStopped        = "server.stopped"
-	CodeAsteriskConnected    = "asterisk.connected"
-	CodeAsteriskLost         = "asterisk.lost"
+	CodeServerStarted     = "server.started"
+	CodeServerStopped     = "server.stopped"
+	CodeAsteriskConnected = "asterisk.connected"
+	CodeAsteriskLost      = "asterisk.lost"
+	// CodeAsteriskOutdated: the Asterisk the server talks to is an older
+	// build than it expects (details: build), once per start (P159).
+	CodeAsteriskOutdated     = "asterisk.outdated"
 	CodeTrunkUp              = "trunk.up"
 	CodeTrunkDown            = "trunk.down"
 	CodeCertificateRenewed   = "certificate.renewed"
@@ -105,6 +108,7 @@ var Codes = map[string][2]string{
 	CodeServerStopped:        {LevelInfo, SourceServer},
 	CodeAsteriskConnected:    {LevelInfo, SourceAsterisk},
 	CodeAsteriskLost:         {LevelError, SourceAsterisk},
+	CodeAsteriskOutdated:     {LevelWarning, SourceAsterisk},
 	CodeTrunkUp:              {LevelInfo, SourceTrunk},
 	CodeTrunkDown:            {LevelWarning, SourceTrunk},
 	CodeCertificateRenewed:   {LevelInfo, SourceCertificate},
