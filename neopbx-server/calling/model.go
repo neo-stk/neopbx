@@ -13,6 +13,7 @@ package calling
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 )
@@ -178,6 +179,10 @@ type Extension struct {
 	Devices     int        `json:"devices"`
 	CreatedAt   httpx.Time `json:"created_at"`
 	UpdatedAt   httpx.Time `json:"updated_at"`
+	// AccountSince is when the person got the extension, nil before it was
+	// kept (and without a person). A person's own calls and recordings by
+	// extension are those started since then.
+	AccountSince *time.Time `json:"-"`
 }
 
 // The outbound call classes of an extension (call barring). Emergency

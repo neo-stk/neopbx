@@ -576,6 +576,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get carMarkNew => 'Markera som nytt';
 
   @override
+  String get carMeetingLocked => 'Låst';
+
+  @override
   String get carMeetings => 'Möten och rum';
 
   @override
@@ -617,6 +620,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get carNoNumber => 'Inget nummer';
+
+  @override
+  String get carNoPhoneOnline => 'Ingen telefon online';
 
   @override
   String get carNoQueues => 'Du är inte med i någon kö';

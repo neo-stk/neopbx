@@ -575,6 +575,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get carMarkNew => 'Označit jako nové';
 
   @override
+  String get carMeetingLocked => 'Zamčeno';
+
+  @override
   String get carMeetings => 'Schůzky a místnosti';
 
   @override
@@ -615,6 +618,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get carNoNumber => 'Bez čísla';
+
+  @override
+  String get carNoPhoneOnline => 'Žádný telefon online';
 
   @override
   String get carNoQueues => 'Nejsi v žádné frontě';

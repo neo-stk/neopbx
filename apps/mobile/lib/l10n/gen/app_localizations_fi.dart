@@ -578,6 +578,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get carMarkNew => 'Merkitse uudeksi';
 
   @override
+  String get carMeetingLocked => 'Lukittu';
+
+  @override
   String get carMeetings => 'Kokoukset ja huoneet';
 
   @override
@@ -618,6 +621,9 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get carNoNumber => 'Ei numeroa';
+
+  @override
+  String get carNoPhoneOnline => 'Ei puhelinta verkossa';
 
   @override
   String get carNoQueues => 'Et ole missään jonossa';

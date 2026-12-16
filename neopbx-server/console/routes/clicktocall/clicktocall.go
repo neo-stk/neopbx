@@ -338,7 +338,7 @@ func (h *handlers) calls(w http.ResponseWriter, r *http.Request) {
 	}
 	own := routeutil.IDText(x.ID)
 	// Only the extension's own calls, whatever else the account may see
-	items, total, err := calling.ListCalls(ctx, h.d.Store, nothing, calling.CallFilter{Own: own}, limit, offset)
+	items, total, err := calling.ListCalls(ctx, h.d.Store, nothing, calling.CallFilter{Own: own, OwnSince: x.AccountSince}, limit, offset)
 	if err != nil {
 		routeutil.Internal(w, r, "calls", err)
 		return

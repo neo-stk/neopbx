@@ -501,14 +501,17 @@ type Filter struct {
 	Scope        string
 	ScopeArgs    []any
 	OwnExtension string
-	ExtensionID  string
-	Direction    string
-	State        string
-	Number       string
-	CallID       string
-	From, To     time.Time
-	Limit        int
-	Offset       int
+	// OwnSince limits OwnExtension to recordings started since the person
+	// got the extension; nil for no limit.
+	OwnSince    *time.Time
+	ExtensionID string
+	Direction   string
+	State       string
+	Number      string
+	CallID      string
+	From, To    time.Time
+	Limit       int
+	Offset      int
 }
 
 func (f Filter) where() (string, []any) {
@@ -519,8 +522,13 @@ func (f Filter) where() (string, []any) {
 	args := append([]any{}, f.ScopeArgs...)
 	vis := "(" + scope
 	if n, ok := parseID(f.OwnExtension); ok {
-		vis += " OR EXISTS (SELECT 1 FROM recording_parties p WHERE p.recording_id = r.id AND p.extension_id = ?)"
+		vis += " OR (EXISTS (SELECT 1 FROM recording_parties p WHERE p.recording_id = r.id AND p.extension_id = ?)"
 		args = append(args, n)
+		if f.OwnSince != nil {
+			vis += " AND r.started_at >= ?"
+			args = append(args, store.TimeValue(*f.OwnSince))
+		}
+		vis += ")"
 	}
 	vis += ")"
 	where := []string{vis}

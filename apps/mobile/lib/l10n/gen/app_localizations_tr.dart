@@ -578,6 +578,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get carMarkNew => 'Yeni olarak işaretle';
 
   @override
+  String get carMeetingLocked => 'Kilitli';
+
+  @override
   String get carMeetings => 'Toplantılar ve odalar';
 
   @override
@@ -618,6 +621,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get carNoNumber => 'Numara yok';
+
+  @override
+  String get carNoPhoneOnline => 'Çevrimiçi telefon yok';
 
   @override
   String get carNoQueues => 'Hiçbir kuyrukta değilsin';

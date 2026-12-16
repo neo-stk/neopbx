@@ -572,6 +572,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get carMarkNew => '새 메시지로 표시';
 
   @override
+  String get carMeetingLocked => '잠김';
+
+  @override
   String get carMeetings => '회의 및 회의실';
 
   @override
@@ -612,6 +615,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get carNoNumber => '번호 없음';
+
+  @override
+  String get carNoPhoneOnline => '온라인 전화 없음';
 
   @override
   String get carNoQueues => '어떤 대기열에도 속해 있지 않습니다';

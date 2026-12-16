@@ -572,6 +572,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get carMarkNew => '标为新留言';
 
   @override
+  String get carMeetingLocked => '已锁定';
+
+  @override
   String get carMeetings => '会议和会议室';
 
   @override
@@ -612,6 +615,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get carNoNumber => '没有号码';
+
+  @override
+  String get carNoPhoneOnline => '没有电话在线';
 
   @override
   String get carNoQueues => '你不在任何队列中';
@@ -5048,6 +5054,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get carMarkNew => '標為新留言';
 
   @override
+  String get carMeetingLocked => '已鎖定';
+
+  @override
   String get carMeetings => '會議和會議室';
 
   @override
@@ -5088,6 +5097,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get carNoNumber => '沒有號碼';
+
+  @override
+  String get carNoPhoneOnline => '沒有電話在線上';
 
   @override
   String get carNoQueues => '你不在任何佇列中';

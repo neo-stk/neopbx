@@ -576,6 +576,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get carMarkNew => 'नया चिह्नित करें';
 
   @override
+  String get carMeetingLocked => 'लॉक है';
+
+  @override
   String get carMeetings => 'मीटिंग और कमरे';
 
   @override
@@ -616,6 +619,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get carNoNumber => 'कोई नंबर नहीं';
+
+  @override
+  String get carNoPhoneOnline => 'कोई फ़ोन ऑनलाइन नहीं';
 
   @override
   String get carNoQueues => 'आप किसी कतार में नहीं हैं';

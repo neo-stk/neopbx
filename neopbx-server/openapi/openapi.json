@@ -51781,10 +51781,11 @@
               "type": "string",
               "enum": [
                 "mine",
-                "all"
+                "all",
+                "invited"
               ]
             },
-            "description": "mine (the default) or all."
+            "description": "mine (the default), all, or invited: the meetings you are invited to, without their invitees."
           },
           {
             "name": "kind",
@@ -52775,6 +52776,90 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/meetings/{id}/join-by-phone": {
+      "post": {
+        "operationId": "joinMeetingByPhone",
+        "tags": [
+          "meetings"
+        ],
+        "summary": "Join a meeting by your own phone",
+        "description": "Calls your own extension (its phones ring) and, when one answers, joins you to the meeting: into the lobby when the meeting has one, as a join in the browser does; organisers and co-organisers come in at once. For the meeting's invitees and for those who may see it; who may only see it is asked the meeting's passcode on the phone, as in the browser. The lock and the invitation are checked again when the phone answers. One ring at a time per person and meeting. Writes `meeting.joined_by_phone` once a phone rings. 403 `meeting_dial_out_refused` (no extension of your own, or a token that does not act for you), `meeting_locked`; 404 `meeting_not_found`; 409 `meeting_no_phone_online` (none of your phones is online), `meeting_phone_join_busy` (your phone rings for it already, or you are in it by phone), `meeting_dial_out_off`; 410 `meeting_closed`; 429 the server's request limit; 503 `meetings_off`.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The meeting's id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Your phone rings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "state"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "state": {
+                          "const": "ringing"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
             "$ref": "#/components/responses/Error"
           },
           "429": {

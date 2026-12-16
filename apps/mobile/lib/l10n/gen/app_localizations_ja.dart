@@ -572,6 +572,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get carMarkNew => '新着にする';
 
   @override
+  String get carMeetingLocked => 'ロック中';
+
+  @override
   String get carMeetings => '会議とルーム';
 
   @override
@@ -612,6 +615,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get carNoNumber => '番号なし';
+
+  @override
+  String get carNoPhoneOnline => 'オンラインの電話なし';
 
   @override
   String get carNoQueues => 'どのキューにも参加していません';

@@ -720,7 +720,14 @@ The housekeeping rule "call journal" deletes calls older than `calling.journal_r
 `GET /api/calls` lists the journal with filters (extension, direction, outcome, trunk, number,
 department, who ended it, time); `GET /api/calls/export` writes the same as CSV. A person sees the
 calls of their own extension without a permission, and `call.view` adds the calls of the
-departments it reaches. `GET /api/calls/live` answers from the engine's state, and the console
+departments it reaches. Their own calls are those started since they got the extension
+(`extensions.account_since`, set whenever its person changes; a new extension has none): when an
+extension goes to someone else, the previous person's calls are not the new person's, in the list,
+one by one, in click to call's list, in the export, as missed calls (counted or marked seen), in
+the caller lookup of the phone book and in the recording flags of a call. The previous person then
+sees them only through `call.view`. Each change of person starts the count again, so a person who
+gets their earlier extension back does not see their earlier calls again (#2098). Extensions whose
+person changed before this rule count all their calls until their person changes next. `GET /api/calls/live` answers from the engine's state, and the console
 follows it over its events socket ([live-events.md](live-events.md)). The console's pages are in
 [calls.md](calls.md).
 

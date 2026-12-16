@@ -521,7 +521,12 @@ func TestReview3MissedCallsColleagueAnsweredPickupOutcomesAndAudience(t *testing
 		owner.do("PATCH", "/api/extensions/"+freshExt, map[string]any{"account_id": ""}).want(t, 200, "unlink 209")
 		owner.do("PATCH", "/api/extensions/"+aliceExt, map[string]any{"account_id": aliceID}).want(t, 200, "relink 201")
 
-		alice.do("POST", "/api/me/missed-calls/seen", map[string]any{"call_id": "real-missed-alice"}).want(t, 200, "alice mark seen")
+		// Back on 201 her count starts again: her earlier call is no
+		// longer hers to name, so she marks seen up to now
+		if a := alice.do("POST", "/api/me/missed-calls/seen", map[string]any{"call_id": "real-missed-alice"}); a.status != 404 {
+			t.Fatalf("alice named a call from before she got 201 back: %d", a.status)
+		}
+		alice.do("POST", "/api/me/missed-calls/seen", map[string]any{}).want(t, 200, "alice mark seen")
 		isSeen := func(ev map[string]any) bool { return ev["type"] == live.TypeCallsMissedSeen }
 		if waitLiveEvent(t, a2Sock, 3*time.Second, isSeen) == nil {
 			t.Fatal("alice second socket missed calls.missed_seen")

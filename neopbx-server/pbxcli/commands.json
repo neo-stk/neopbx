@@ -15455,6 +15455,22 @@
       ]
     },
     {
+      "name": "meetings join-by-phone",
+      "summary": "Join a meeting by your own phone: your extension rings, the lobby applies.",
+      "route": "POST /api/meetings/{id}/join-by-phone",
+      "permission": "",
+      "args": [
+        {
+          "name": "id",
+          "help": "the meeting's id"
+        }
+      ],
+      "exec": true,
+      "examples": [
+        "neopbx meetings join-by-phone 12"
+      ]
+    },
+    {
       "name": "meetings invite",
       "summary": "Mail the invitations of a scheduled meeting.",
       "route": "POST /api/meetings/{id}/invitations",

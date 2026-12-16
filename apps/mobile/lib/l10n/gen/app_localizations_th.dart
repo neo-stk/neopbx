@@ -574,6 +574,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get carMarkNew => 'ทำเครื่องหมายว่าใหม่';
 
   @override
+  String get carMeetingLocked => 'ล็อกอยู่';
+
+  @override
   String get carMeetings => 'การประชุมและห้อง';
 
   @override
@@ -614,6 +617,9 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get carNoNumber => 'ไม่มีหมายเลข';
+
+  @override
+  String get carNoPhoneOnline => 'ไม่มีโทรศัพท์ออนไลน์';
 
   @override
   String get carNoQueues => 'คุณไม่ได้อยู่ในคิวใด';

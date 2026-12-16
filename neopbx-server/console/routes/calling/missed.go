@@ -63,8 +63,9 @@ func (h *handlers) markMissedCallsSeen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	extID := ""
+	var since *time.Time
 	if x, ok := h.ownExtension(r); ok {
-		extID = idText(x.ID)
+		extID, since = idText(x.ID), x.AccountSince
 	}
 	now := time.Now().UTC()
 	var target time.Time
@@ -75,7 +76,9 @@ func (h *handlers) markMissedCallsSeen(w http.ResponseWriter, r *http.Request) {
 			routeutil.Internal(w, r, "read call", err)
 			return
 		}
-		if !found || extID == "" || (c.ToExtensionID != extID && c.FromExtensionID != extID && c.AnsweredExtensionID != extID) {
+		// A call from before the person got the extension is not theirs
+		if !found || extID == "" || (c.ToExtensionID != extID && c.FromExtensionID != extID && c.AnsweredExtensionID != extID) ||
+			(since != nil && c.StartedAt.Time.Before(*since)) {
 			routeutil.Fail(w, r, http.StatusNotFound, "api_errors.call_not_found", "call_not_found")
 			return
 		}
