@@ -262,8 +262,12 @@ type ownCall struct {
 	DeviceName       string     `json:"device_name"`
 	RingingDeviceIDs []string   `json:"ringing_device_ids"`
 	Remote           live.Party `json:"remote"`
-	OnHold           bool       `json:"on_hold"`
-	Emergency        bool       `json:"emergency"`
+	// Called is the line, queue or ring group a call to the person was
+	// dialled to ("Incoming on the Support line"); null for a call to
+	// their own extension and for calls they placed.
+	Called    *live.Party `json:"called"`
+	OnHold    bool        `json:"on_hold"`
+	Emergency bool        `json:"emergency"`
 	// HelpLine marks a call to a help line: Remote has no number.
 	HelpLine bool `json:"help_line"`
 	// Movable: the person may move it now.
@@ -275,6 +279,18 @@ type ownCall struct {
 	// which box, which way and how far the fax got (docs/fax.md).
 	Kind string        `json:"kind"`
 	Fax  *live.CallFax `json:"fax"`
+}
+
+// calledOf is the line, queue or ring group a call to the person's
+// extension went to, as the journal names it later; nil when it was
+// dialled to an extension or the person placed it.
+func calledOf(c engine.CallSnapshot, ext string) *live.Party {
+	lc := live.CallOf(c, nil)
+	if lc.HelpLine || lc.From.ExtensionID == ext || lc.To.ExtensionID != "" || (lc.To.Name == "" && lc.To.Number == "") {
+		return nil
+	}
+	to := lc.To
+	return &to
 }
 
 // remoteOf is the other side of a call for the person's extension.
@@ -325,7 +341,7 @@ func (h *handlers) calls(w http.ResponseWriter, r *http.Request) {
 		}
 		c := oc.Call
 		v := ownCall{ID: c.ID, State: string(c.State), Direction: string(c.Direction), DeviceID: oc.DeviceID,
-			DeviceName: names[oc.DeviceID], RingingDeviceIDs: oc.RingingDeviceIDs, Remote: remoteOf(c, ext), OnHold: c.Held,
+			DeviceName: names[oc.DeviceID], RingingDeviceIDs: oc.RingingDeviceIDs, Remote: remoteOf(c, ext), Called: calledOf(c, ext), OnHold: c.Held,
 			Emergency: c.Emergency, HelpLine: c.HelpLine, Movable: oc.Movable, StartedAt: httpx.TimeOf(c.StartedAt), AnsweredAt: routeutil.TimeOrNil(c.AnsweredAt),
 			Kind: live.KindOf(c.Fax), Fax: live.CallFaxOf(c.Fax)}
 		if v.RingingDeviceIDs == nil {

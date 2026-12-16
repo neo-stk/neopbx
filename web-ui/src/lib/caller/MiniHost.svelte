@@ -76,7 +76,9 @@
 
 <MiniCall
 	call={current ? { ...callView(current, ctx), fax: faxView } : null}
-	ringing={ringing[0] ? ringingView(ringing[0], nameOf) : null}
+	ringing={ringing[0]
+		? ringingView(ringing[0], nameOf, caller.ringingOwnCall(ringing[0])?.called ?? null)
+		: null}
 	parkedName={other ? parkedView(other, ctx).name : ''}
 	on={{
 		mute: () => ui.toggleMute(),

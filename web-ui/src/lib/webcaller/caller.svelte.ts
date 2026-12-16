@@ -206,6 +206,13 @@ class Caller {
 		return Boolean(this.hooks.onDemoVoicemail);
 	}
 
+	/** The server's own call for a call ringing here, once it knows it: what it was called on */
+	ringingOwnCall(call: CallSnapshot): OwnCall | null {
+		// Read the own calls' state, so a view of it follows each refresh
+		void this.own;
+		return this.ownCalls?.ringingEngineCallOf(call) ?? null;
+	}
+
 	private async resolveRingingCallId(call: CallSnapshot): Promise<string> {
 		if (!this.ownCalls) throw new ApiError('', 404, { code: 'call_not_found' });
 		let oc = this.ownCalls.ringingEngineCallOf(call);
