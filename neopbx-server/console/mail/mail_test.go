@@ -422,8 +422,7 @@ func TestMailSettingsRememberThatARelayWasSaved(t *testing.T) {
 // sender and the notices share the row and change without one (decision
 // P151d).
 func TestTheMailStoreTakesARelayChangeOnlyWithAProof(t *testing.T) {
-	storetest.Each(t, func(t *testing.T, db *store.DB) {
-		migrated(t, db)
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		ctx := context.Background()
 		sl := sealer(t)
 		set := mail.Settings{Host: "smtp.fernhill-it.example", Port: 587, Security: mail.SecurityStartTLS, Username: "pbx",
