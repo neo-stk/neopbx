@@ -67,15 +67,16 @@ describe('the client error hook', () => {
 	});
 
 	test('loads a page whose code did not arrive once more, then says the connection dropped (#1908)', async () => {
-		expect(await unknown(notLoaded[2])).toEqual({ message: notLoaded[2].message, connection: 'retrying' });
+		const [nodeMissing, chunkMissing, cssMissing] = notLoaded as [TypeError, TypeError, Error];
+		expect(await unknown(cssMissing)).toEqual({ message: cssMissing.message, connection: 'retrying' });
 		// Back within the window: no loop, the page says so
-		expect(await unknown(notLoaded[0])).toEqual({ message: notLoaded[0].message, connection: 'dropped' });
+		expect(await unknown(nodeMissing)).toEqual({ message: nodeMissing.message, connection: 'dropped' });
 		// Another page loads once more by itself
 		const other = { ...event, url: new URL('http://localhost/phone') };
-		const answer = await handleError({ kind: 'unknown', error: notLoaded[1], event: other } as Parameters<
+		const answer = await handleError({ kind: 'unknown', error: chunkMissing, event: other } as Parameters<
 			typeof handleError
 		>[0]);
-		expect(answer).toEqual({ message: notLoaded[1].message, connection: 'retrying' });
+		expect(answer).toEqual({ message: chunkMissing.message, connection: 'retrying' });
 	});
 
 	test('answers nothing of its own for other errors', async () => {
