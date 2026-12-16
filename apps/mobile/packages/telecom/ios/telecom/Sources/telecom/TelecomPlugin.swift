@@ -36,7 +36,8 @@ public final class TelecomRuntime {
       proximityMonitor: proximityMonitor,
       pushRegistry: pushRegistry,
       backgroundEngineStarter: backgroundEngineStarter,
-      provisionalNameStore: UserDefaultsProvisionalNameStore()
+      provisionalNameStore: UserDefaultsProvisionalNameStore(),
+      tonePlayer: SystemCallTonePlayer()
     )
   }
 
@@ -80,6 +81,29 @@ public final class TelecomPlugin: NSObject, FlutterPlugin, TelecomHostApi, @unch
       let instance = TelecomPlugin(manager: TelecomRuntime.shared.manager, flutterApi: flutterApi)
       TelecomHostApiSetup.setUp(binaryMessenger: registrar.messenger(), api: instance)
       registrar.addApplicationDelegate(instance)
+      // The call's tones (#796), as Android's playTone and stopTone.
+      let tones = FlutterMethodChannel(name: "org.neopbx.telecom/tones", binaryMessenger: registrar.messenger())
+      // Flutter calls the handler on the main thread.
+      tones.setMethodCallHandler { call, result in
+        MainActor.assumeIsolated {
+          let manager = TelecomRuntime.shared.manager
+          switch call.method {
+          case "playTone":
+            let name = (call.arguments as? [String: Any])?["tone"] as? String ?? ""
+            guard let tone = NativeCallTone(rawValue: name.uppercased()) else {
+              result(FlutterError(code: "unknown_tone", message: "Unknown call tone", details: nil))
+              return
+            }
+            manager.playTone(tone)
+            result(true)
+          case "stopTone":
+            manager.stopTone()
+            result(nil)
+          default:
+            result(FlutterMethodNotImplemented)
+          }
+        }
+      }
     }
   }
 

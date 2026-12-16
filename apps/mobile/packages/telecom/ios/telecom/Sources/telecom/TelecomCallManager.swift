@@ -36,7 +36,12 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
   private let pushRegistry: PushRegistryProtocol
   private let provisionalNameStore: ProvisionalNameStoreProtocol
   private let backgroundEngineStarter: BackgroundEngineStarterProtocol
+  private let tonePlayer: CallTonePlayerProtocol
   private let now: () -> Date
+  /// A tone asked for before CallKit activated the audio session: it starts
+  /// with the activation, never on an inactive session (#796).
+  private(set) var pendingTone: NativeCallTone?
+  private(set) var playingTone: NativeCallTone?
 
   private var config = WireTelecomConfig(
     appName: "NeoPBX",
@@ -68,8 +73,10 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
     pushRegistry: PushRegistryProtocol,
     backgroundEngineStarter: BackgroundEngineStarterProtocol,
     provisionalNameStore: ProvisionalNameStoreProtocol = NoProvisionalNameStore(),
+    tonePlayer: CallTonePlayerProtocol = NoCallTonePlayer(),
     now: @escaping () -> Date = Date.init
   ) {
+    self.tonePlayer = tonePlayer
     self.provider = provider
     self.controller = controller
     self.audioSession = audioSession
@@ -846,14 +853,43 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
     fulfill()
   }
 
+  /// Plays a call tone on the call's audio session, or as soon as CallKit
+  /// activates it.
+  func playTone(_ tone: NativeCallTone) {
+    stopTone()
+    if isAudioSessionActive {
+      tonePlayer.play(tone)
+      playingTone = tone
+    } else {
+      pendingTone = tone
+    }
+  }
+
+  func stopTone() {
+    pendingTone = nil
+    if playingTone != nil {
+      tonePlayer.stop()
+      playingTone = nil
+    }
+  }
+
   func providerDidActivateAudioSession() {
     isAudioSessionActive = true
+    if let tone = pendingTone {
+      pendingTone = nil
+      tonePlayer.play(tone)
+      playingTone = tone
+    }
     emit(.audioSessionStateChanged(active: true))
     emitCurrentAudioRoutes()
   }
 
   func providerDidDeactivateAudioSession() {
     isAudioSessionActive = false
+    if playingTone != nil {
+      tonePlayer.stop()
+      playingTone = nil
+    }
     audioSession.resetVoiceChatOverrides()
     emit(.audioSessionStateChanged(active: false))
   }
