@@ -898,8 +898,8 @@ final class AppPermissionsPlugin: NSObject, FlutterPlugin {
 /// silently.
 final class DesktopSoundPlugin: NSObject, FlutterPlugin {
   private var channel: FlutterMethodChannel?
-  private var player: AVQueuePlayer?
-  private var looper: AVPlayerLooper?
+  private var player: AVPlayer?
+  private var ended: NSObjectProtocol?
   private var playing: (path: String, loop: Bool, uid: String?)?
   private var watch: Timer?
 
@@ -940,17 +940,22 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
     let there = uid.flatMap { Self.device(uid: $0) }.map { Self.alive($0) } ?? false
     let fallback = uid != nil && !there
     let url = URL(fileURLWithPath: path)
-    // A file that cannot play says so now, not later and silently: reading it opens no device
-    _ = try AVAudioFile(forReading: url)
+    // A file that is not there says so now; one that cannot play fails the item, which the watch below sees
+    guard FileManager.default.isReadableFile(atPath: path) else {
+      throw NSError(domain: "org.neopbx.app.desktop_sound", code: -3)
+    }
+    // One player and one item, played again from the start at its end, as just_audio loops: no looper
     let item = AVPlayerItem(url: url)
-    let player = AVQueuePlayer()
-    // On the chosen output by its UID; the default when there is none or it is not there
-    // Only when one is chosen: just_audio never sets it, and macOS asks nothing then
+    let player = AVPlayer(playerItem: item)
+    // On the chosen output by its UID, only when one is chosen: just_audio never sets it
     if there { player.audioOutputDeviceUniqueID = uid }
     if loop {
-      looper = AVPlayerLooper(player: player, templateItem: item)
-    } else {
-      player.insert(item, after: nil)
+      // Not paused at the end, so the watch never takes the moment between two rounds for a stop
+      player.actionAtItemEnd = .none
+      ended = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak player] _ in
+        player?.seek(to: .zero)
+        player?.play()
+      }
     }
     player.play()
     self.player = player
@@ -960,7 +965,8 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
     watch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
       guard let self = self, let now = self.playing, let player = self.player else { return }
       let gone = now.uid.map { uid in Self.device(uid: uid).map { !Self.alive($0) } ?? true } ?? false
-      if !gone && (Self.plays(player, self.looper) || !now.loop) { return }
+      let failed = player.error != nil || player.currentItem?.error != nil || player.currentItem?.status == .failed
+      if !gone && !failed && (Self.plays(player) || !now.loop) { return }
       if (try? self.play(path: now.path, loop: now.loop, uid: nil)) != nil {
         if now.uid != nil { self.channel?.invokeMethod("fellBack", arguments: nil) }
       } else {
@@ -973,9 +979,8 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
 
   /// Whether a ring still plays: not stopped and not failed (waiting for its
   /// sound counts as playing).
-  private static func plays(_ player: AVQueuePlayer, _ looper: AVPlayerLooper?) -> Bool {
-    player.timeControlStatus != .paused && player.error == nil && player.currentItem?.error == nil
-      && looper?.status != .failed
+  private static func plays(_ player: AVPlayer) -> Bool {
+    player.timeControlStatus != .paused
   }
 
   /// Whether [device] still works (CoreAudio keeps a gone device's object a moment).
@@ -990,10 +995,10 @@ final class DesktopSoundPlugin: NSObject, FlutterPlugin {
     watch?.invalidate()
     watch = nil
     playing = nil
-    looper?.disableLooping()
-    looper = nil
+    if let ended = ended { NotificationCenter.default.removeObserver(ended) }
+    ended = nil
     player?.pause()
-    player?.removeAllItems()
+    player?.replaceCurrentItem(with: nil)
     player = nil
   }
 

@@ -99,12 +99,14 @@ while IFS=$'\t' read -r name from to; do
   # Which process asked, as TCC wrote it: msgID starts with its process id
   if [ "$n" -gt 0 ]; then
     cut -c1-400 <<<"$lines" | sed 's/^/       /'
-    for p in $(grep -o 'msgID=[0-9]*' <<<"$lines" | cut -d= -f2 | sort -u); do
+    grep -o 'msgID=[0-9]*' <<<"$lines" | cut -d= -f2 | sort -u | while read -r p; do
       echo "       process $p: $(awk -v p="$p" '$1 == p { $1 = ""; print; exit }' "$work/ps.txt" 2>/dev/null)"
     done
   fi
   case "$name" in
     just_audio*) before=$n ;;
+    # Settings' list, no ring: said, not counted as the ring's
+    "the outputs listed"*) ;;
     *) ours=$((ours + n)) ;;
   esac
 done < <(python3 -I -c '

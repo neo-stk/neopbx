@@ -105,6 +105,8 @@ void main() {
         await quiet('our player on the default, BlackHole 16ch', () => player.play(tone.path, loop: true), player.stop);
         final before = JustAudioSoundPlayer();
         await quiet('just_audio on the default, BlackHole 16ch', () => before.play(tone.path, loop: true), before.stop);
+        // Settings' list of outputs alone, no sound: whether reading the devices makes macOS ask
+        await quiet('the outputs listed, no sound', () async => player.devices(), () async {});
         File('$_sync/quiet-done').writeAsStringSync('');
         final recording = File('$_sync/recording');
         for (var i = 0; i < 120 && !recording.existsSync(); i++) {
