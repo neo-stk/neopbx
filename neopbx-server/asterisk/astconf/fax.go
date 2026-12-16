@@ -53,6 +53,10 @@ const (
 	FaxVarRemoteID = "NPBX_FAX_REMOTE"
 	FaxVarECMUsed  = "NPBX_FAX_ECM_USED"
 	FaxVarMode     = "NPBX_FAX_MODE"
+	// FaxVarDBKey names a sent fax's key in FaxDBFamily: the result helper
+	// writes the result there too, so the server reads it after its own
+	// restart (#1554). Empty for a received fax.
+	FaxVarDBKey = "NPBX_FAX_DB_KEY"
 )
 
 // FaxResultVars are the variables a helper sets with the result, in the
@@ -88,7 +92,11 @@ func renderFax(w *confWriter, cfg Config) {
 	w.dialplan(" same => n,Set(" + FaxVarRemoteID + "=${FAXOPT(remotestationid)})")
 	w.dialplan(" same => n,Set(" + FaxVarECMUsed + "=${FAXOPT(ecm)})")
 	w.dialplan(" same => n,Set(" + FaxVarMode + "=${FAXMODE})")
-	w.dialplan(" same => n,Return()")
+	// A sent fax's result also goes into AstDB, as FaxDBValue reads it:
+	// the time, then the words of res_fax, the remote station last
+	w.dialplan(` same => n,GotoIf($["${` + FaxVarDBKey + `}" = ""]?done)`)
+	w.dialplan(" same => n,Set(DB(" + FaxDBFamily + "/${" + FaxVarDBKey + "})=${EPOCH}|${FAXOPT(status)}|${FAXOPT(error)}|${FAXOPT(pages)}|${FAXOPT(rate)}|${FAXOPT(ecm)}|${FAXMODE}|${FILTER(0-9A-Za-z" + filterChars(" +._-") + ",${FAXOPT(remotestationid)})})")
+	w.dialplan(" same => n(done),Return()")
 }
 
 // faxDetectEntry is the extension of TrunkContext fax detection jumps to.
@@ -99,3 +107,6 @@ func faxDetectEntry(w *confWriter, cfg Config) {
 	w.dialplan("exten => " + FaxDetectExtension + ",1,Stasis(" + ARIApplication + "," + FaxDetectedArg + ")")
 	w.dialplan(" same => n,Hangup()")
 }
+
+// FaxDBFamily is the AstDB family of sent faxes' results (#1554).
+const FaxDBFamily = "neopbx-fax"

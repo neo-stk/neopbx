@@ -735,7 +735,13 @@ When the server starts, it looks at the faxes a previous run left `sending` or `
 - one that Asterisk still runs (the manager's `FAXSessions` names its file) is waited for, and shows
   as `dialling` (sent) or `receiving` (received; one whose first page had not begun stays unseen)
   until its result comes back;
-- one Asterisk no longer runs had its call end while the server was down. A fax sent whose call was
+- one Asterisk no longer runs had its call end while the server was down. A fax sent ends as it
+  went when Asterisk kept its result: the fax helper writes it into Asterisk's database (family
+  `neopbx-fax`, the fax's folder as the key, with the time), and the server reads it over the
+  control socket, then removes it; one no fax took is removed after a day. The database lives in
+  `/var/lib/asterisk`, which the Docker and native installs keep across an update; the Helm chart
+  does not, so there a recreated Asterisk loses it and the fax ends as below (#1554). Without a
+  kept result, a fax sent whose call was
   placed may have reached the recipient, so it is not sent again on its own: it ends `failed` with
   `maybe_sent` ("The server restarted during this fax, so it may have reached the recipient"), the
   delivery report says so, and the person decides with "Send again". A fax sent whose call was never

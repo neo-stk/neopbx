@@ -633,6 +633,11 @@ func (s *Service) sent(ctx context.Context, j job) error {
 	if f.Status != StatusSending {
 		return nil
 	}
+	// The result Asterisk stored for after a restart is not needed any
+	// more (#1554)
+	if s.o.Results != nil {
+		_ = s.o.Results.ForgetFaxResult(ctx, f.file)
+	}
 	r := j.result
 	now := s.now()
 	code := errorCode(r)

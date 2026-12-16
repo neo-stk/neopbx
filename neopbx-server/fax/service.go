@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -46,6 +47,39 @@ type SessionChecker interface {
 	FaxRunning(ctx context.Context, file string) (bool, error)
 }
 
+// ResultStore holds the results Asterisk wrote at the end of sent faxes'
+// calls (astconf.FaxDBFamily, by engine.FaxDBKey): a fax whose call ended
+// while the server was down ends as it went (#1554).
+type ResultStore interface {
+	// FaxResults are the stored results by key.
+	FaxResults(ctx context.Context) (map[string]string, error)
+	ForgetFaxResult(ctx context.Context, key string) error
+}
+
+// SetResults gives the service the results Asterisk keeps.
+func (s *Service) SetResults(r ResultStore) { s.o.Results = r }
+
+// resultsKeptFor is how long a stored result no fax took is kept.
+const resultsKeptFor = 24 * time.Hour
+
+// parseStoredResult reads a value of astconf.FaxDBFamily: the time it was
+// written, then res_fax's status, error, pages, rate, ECM, mode and the
+// remote station, separated by |.
+func parseStoredResult(v string) (engine.FaxResult, time.Time, bool) {
+	f := strings.SplitN(v, "|", 8)
+	if len(f) != 8 || f[1] == "" {
+		return engine.FaxResult{}, time.Time{}, false
+	}
+	at, err := strconv.ParseInt(f[0], 10, 64)
+	if err != nil {
+		return engine.FaxResult{}, time.Time{}, false
+	}
+	pages, _ := strconv.Atoi(f[3])
+	rate, _ := strconv.Atoi(f[4])
+	return engine.FaxResult{Success: f[1] == "SUCCESS", Status: f[1], Error: f[2], Pages: pages, RateBPS: rate,
+		ECM: f[5] == "yes", T38: strings.EqualFold(f[6], "T38"), RemoteStationID: f[7]}, time.Unix(at, 0), true
+}
+
 // Options are what a Service is made of.
 type Options struct {
 	DB *store.DB
@@ -77,6 +111,10 @@ type Options struct {
 	// Sessions tells whether a fax runs in Asterisk after a restart; nil
 	// waits for such a fax up to StaleAfter.
 	Sessions SessionChecker
+	// Results holds what Asterisk wrote at the end of a sent fax's call;
+	// nil leaves a fax whose call ended while the server was down
+	// MAYBE_SENT.
+	Results ResultStore
 	// StaleAfter is how long a fax a previous run left sending or
 	// receiving is waited for when Sessions cannot tell; zero means an
 	// hour, the longest a fax may run.
@@ -773,6 +811,10 @@ func (s *Service) finishStale(ctx context.Context) {
 	}
 	rows.Close()
 	waiting := false
+	var stored map[string]string
+	if s.o.Results != nil && len(list) > 0 {
+		stored, _ = s.o.Results.FaxResults(ctx)
+	}
 	for _, x := range list {
 		file := s.spoolFile(x.file)
 		if x.direction == DirectionOut {
@@ -794,6 +836,10 @@ func (s *Service) finishStale(ctx context.Context) {
 			// pages: not sent again on its own, the person decides (#1497).
 			// A fax whose call was never placed goes again.
 			result.Error = "MAYBE_SENT"
+			// Unless Asterisk kept how it went (#1554)
+			if r, _, ok := parseStoredResult(stored[x.file]); ok {
+				result = r
+			}
 		}
 		if x.direction == DirectionOut {
 			s.enqueue(job{kind: jobSent, faxID: x.id, result: result})
@@ -830,6 +876,7 @@ func (s *Service) Returned(file string, r engine.FaxResult) {
 // files no fax names.
 func (s *Service) sweep(ctx context.Context) {
 	now := s.now()
+	s.sweepStoredResults(ctx, now)
 	stale, err := folders(ctx, s.o.DB, `SELECT file FROM faxes WHERE status IN ('receiving', 'connecting') AND started_at < ?`, store.TimeValue(now.Add(-2*time.Hour)))
 	if err == nil {
 		for _, token := range stale {
@@ -904,6 +951,23 @@ func (s *Service) removeOrphans(ctx context.Context, now time.Time) {
 				continue
 			}
 			_ = os.Remove(filepath.Join(s.o.SpoolDir, Dir, e.Name()))
+		}
+	}
+}
+
+// sweepStoredResults removes the stored results no fax took within a day,
+// so nothing piles up in Asterisk's database (#1554).
+func (s *Service) sweepStoredResults(ctx context.Context, now time.Time) {
+	if s.o.Results == nil {
+		return
+	}
+	stored, err := s.o.Results.FaxResults(ctx)
+	if err != nil {
+		return
+	}
+	for key, v := range stored {
+		if _, at, ok := parseStoredResult(v); !ok || now.Sub(at) > resultsKeptFor {
+			_ = s.o.Results.ForgetFaxResult(ctx, key)
 		}
 	}
 }

@@ -3,6 +3,7 @@ package fax
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -755,6 +756,53 @@ func TestATryCarriesItsCallIDBeforeItsCallIsPlaced(t *testing.T) {
 		f.s.RunOnce(f.ctx)
 		if got, _ = GetFax(f.ctx, db, x.ID); got.Status != StatusFailed || got.Error != ReasonMaybeSent || len(again.reqs) != 0 {
 			t.Fatalf("after the restart %+v, %d calls", got, len(again.reqs))
+		}
+	})
+}
+
+// fakeResults is Asterisk's database of sent faxes' results.
+type fakeResults map[string]string
+
+func (r fakeResults) FaxResults(context.Context) (map[string]string, error) { return r, nil }
+func (r fakeResults) ForgetFaxResult(_ context.Context, key string) error {
+	delete(r, key)
+	return nil
+}
+
+// A sent fax whose call ended while the server was down ends as Asterisk
+// stored it, not MAYBE_SENT, and the stored result goes; one no fax took
+// is swept after a day (#1554).
+func TestARestartReadsTheResultAsteriskStored(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		jana, b := f.sender()
+		x, _ := f.submit(jana, b, "03023125950", pngUpload(t), false)
+		f.s.Attach(&fakeSender{})
+		f.s.RunOnce(f.ctx)
+		sent, _ := GetFax(f.ctx, db, x.ID)
+		f.now = f.now.Add(time.Minute)
+		stored := fakeResults{
+			sent.file: fmt.Sprintf("%d|SUCCESS||2|9600|yes|audio|+49 30 23125960", f.now.Unix()),
+			"old":     fmt.Sprintf("%d|FAILED|HANGUP|0|0|no|audio|", f.now.Add(-25*time.Hour).Unix()),
+		}
+		f.s = New(Options{DB: db, MediaDir: f.s.o.MediaDir, SpoolDir: f.s.o.SpoolDir, Mail: f.mail, Now: func() time.Time { return f.now },
+			Sessions: fakeSessions{}, Results: stored})
+		_ = f.s.Reload(f.ctx)
+		f.s.Attach(&fakeSender{})
+		f.s.runStart = f.now
+		f.s.stale.Store(true)
+		f.s.RunOnce(f.ctx)
+		f.s.RunOnce(f.ctx)
+		g, _ := GetFax(f.ctx, db, x.ID)
+		if g.Status != StatusSent || g.PagesDone != 2 {
+			t.Fatalf("the fax whose call ended %+v", g)
+		}
+		if _, ok := stored[sent.file]; ok {
+			t.Error("the stored result stayed after the fax took it")
+		}
+		f.s.sweep(f.ctx)
+		if _, ok := stored["old"]; ok {
+			t.Error("a result older than a day stayed")
 		}
 	})
 }

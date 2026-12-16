@@ -401,3 +401,15 @@ func TestAFaxTakesTheCallIDItsSenderChose(t *testing.T) {
 	}
 	h.assertClean()
 }
+
+// A sent fax names its key for the result Asterisk stores; a received one
+// none (#1554).
+func TestASentFaxNamesItsStoredResult(t *testing.T) {
+	v, _ := faxVars("/var/spool/asterisk/fax/out/Ab3_x-9/fax.tif", FaxSettings{}, true)
+	if v[astconf.FaxVarDBKey] != "Ab3_x-9" {
+		t.Errorf("sent: %q", v[astconf.FaxVarDBKey])
+	}
+	if v, _ := faxVars("/var/spool/asterisk/fax/out/Ab3_x-9/fax.tif", FaxSettings{}, false); v[astconf.FaxVarDBKey] != "" {
+		t.Errorf("received: %q", v[astconf.FaxVarDBKey])
+	}
+}
