@@ -133,6 +133,12 @@ forms of their emergency numbers have no `+39 0` or `+352 0`, and in Luxembourg 
 with 0 are an operator's own and no number (`not_public_prefixes`), so `0112` there is only 112
 after an outside-line 0.
 
+North America's `*67` before an emergency number is read on every server and the number dialled,
+so behind an outside line `*` or `*6` a number that starts with 67 and goes on with an emergency
+number is that emergency call: `*67112` with an outside line `*` is 112, not the local number
+67112. Dial codes are refused that would start one: `*6` or `*67` for a code that takes an
+extension, and any code that starts with `*67` and goes on.
+
 The country is the server's: every company, department and site of one server takes its number
 plan. A site in another country can have that country's emergency numbers and tones, as the next
 section says; everything else about numbers (the area code, how numbers are written and sent, the
