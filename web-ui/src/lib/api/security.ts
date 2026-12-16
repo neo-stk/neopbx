@@ -60,7 +60,7 @@ export const SecurityStatus = v.object({
 		entries: v.number(),
 		protected: v.number(),
 		applied_at: v.nullable(v.string()),
-		error: v.string()
+		left: v.array(v.string())
 	}),
 	your_address: v.string(),
 	your_address_known: v.boolean()

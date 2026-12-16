@@ -100,8 +100,10 @@ func normalize(in []netip.Prefix) []netip.Prefix {
 
 // Firewall is the packet filter the server keeps its table in.
 type Firewall interface {
-	// Apply replaces the table with these entries and ports.
-	Apply(ctx context.Context, entries []netip.Prefix, ports []SIPPort) error
+	// Apply replaces the table with these entries and ports. It answers
+	// the entries the firewall left out (those that hold one of the host's
+	// own addresses); the others went in.
+	Apply(ctx context.Context, entries []netip.Prefix, ports []SIPPort) ([]netip.Prefix, error)
 	// Clear removes the table.
 	Clear(ctx context.Context) error
 	// Present reports whether the table is there: a reload of the host's
@@ -114,8 +116,24 @@ type Firewall interface {
 type Helper struct{ C sipfirewall.Client }
 
 // Apply implements Firewall.
-func (h Helper) Apply(ctx context.Context, entries []netip.Prefix, ports []SIPPort) error {
+func (h Helper) Apply(ctx context.Context, entries []netip.Prefix, ports []SIPPort) ([]netip.Prefix, error) {
 	return h.C.Apply(ctx, entries, ports)
+}
+
+// reasonOf is the reason of a status for a failed request to the helper:
+// what its answer says, and no_helper when none answers.
+func reasonOf(err error) string {
+	var e *sipfirewall.Error
+	if errors.As(err, &e) {
+		switch e.Code {
+		case sipfirewall.CodeNoNFT:
+			return FirewallNoNFT
+		case sipfirewall.CodeNoPermission:
+			return FirewallNoPermission
+		}
+		return FirewallFailed
+	}
+	return FirewallNoHelper
 }
 
 // Clear implements Firewall.

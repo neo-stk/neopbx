@@ -40,6 +40,10 @@ type Response struct {
 	Present bool   `json:"present,omitempty"`
 	Code    string `json:"code,omitempty"`
 	Error   string `json:"error,omitempty"`
+	// Left are the networks of an apply the helper left out: those that
+	// hold loopback, the unspecified address or one of the host's own
+	// addresses. The others went in.
+	Left []string `json:"left,omitempty"`
 }
 
 // The codes of a failed request.
@@ -166,7 +170,7 @@ func (h *Helper) Handle(ctx context.Context, req Request) Response {
 		}
 		return Response{OK: true}
 	case OpApply:
-		networks, resp := h.networks(req.Networks)
+		networks, left, resp := h.networks(req.Networks)
 		if !resp.OK {
 			return resp
 		}
@@ -177,47 +181,50 @@ func (h *Helper) Handle(ctx context.Context, req Request) Response {
 		if err := h.run(ctx, Script(h.table(), networks, ports)); err != nil {
 			return Response{Code: CodeFailed, Error: err.Error()}
 		}
-		return Response{OK: true}
+		return Response{OK: true, Left: left}
 	}
 	return refused("unknown request %q", req.Op)
 }
 
 // networks reads the message's networks. A network that is not one, or
 // that holds loopback, the unspecified address or one of the host's own
-// addresses, refuses the message.
-func (h *Helper) networks(in []string) ([]netip.Prefix, Response) {
+// addresses is left out alone, and named in left.
+func (h *Helper) networks(in []string) (out []netip.Prefix, left []string, resp Response) {
 	if len(in) > MaxNetworks {
-		return nil, refused("%d networks, at most %d", len(in), MaxNetworks)
+		return nil, nil, refused("%d networks, at most %d", len(in), MaxNetworks)
 	}
 	local := h.LocalAddrs
 	if local == nil {
-		local = interfaceAddrs
+		local = HostAddrs
 	}
 	own, err := local()
 	if err != nil {
-		return nil, Response{Code: CodeFailed, Error: "the host's addresses: " + err.Error()}
+		return nil, nil, Response{Code: CodeFailed, Error: "the host's addresses: " + err.Error()}
 	}
-	out := make([]netip.Prefix, 0, len(in))
+	out = make([]netip.Prefix, 0, len(in))
+next:
 	for _, s := range in {
 		p, err := netip.ParsePrefix(s)
 		if err != nil || p.Addr().Zone() != "" {
-			return nil, refused("%q is no network", s)
+			return nil, nil, refused("%q is no network", s)
 		}
 		if p.Addr().Is4In6() {
-			return nil, refused("%q is an IPv4 network written as IPv6", s)
+			return nil, nil, refused("%q is an IPv4 network written as IPv6", s)
 		}
 		p = p.Masked()
 		if NeverBlocked(p) {
-			return nil, refused("%s holds loopback or the unspecified address, which is never blocked", p)
+			left = append(left, p.String())
+			continue
 		}
 		for _, a := range own {
 			if p.Contains(a) {
-				return nil, refused("%s holds the host's own address %s, which is never blocked", p, a)
+				left = append(left, p.String())
+				continue next
 			}
 		}
 		out = append(out, p)
 	}
-	return out, Response{OK: true}
+	return out, left, Response{OK: true}
 }
 
 // ports reads the message's ports. Each must be one Asterisk listens on
@@ -269,7 +276,9 @@ func (h *Helper) listening() (map[Port]bool, error) {
 	return out, nil
 }
 
-func interfaceAddrs() ([]netip.Addr, error) {
+// HostAddrs are the addresses of the host's network interfaces, which the
+// helper never blocks.
+func HostAddrs() ([]netip.Addr, error) {
 	addrs, err := net.InterfaceAddrs()
 	if err != nil {
 		return nil, err
@@ -323,7 +332,8 @@ func (h *Helper) conn(ctx context.Context, c *net.UnixConn) {
 	if sc.Scan() {
 		dec := json.NewDecoder(bytes.NewReader(sc.Bytes()))
 		dec.DisallowUnknownFields()
-		if dec.Decode(&req) == nil {
+		// One request a line: anything after it refuses the line
+		if dec.Decode(&req) == nil && !dec.More() {
 			resp = h.Handle(ctx, req)
 		}
 	}
@@ -398,14 +408,25 @@ func (c Client) Hello(ctx context.Context) error {
 	return err
 }
 
-// Apply replaces the table.
-func (c Client) Apply(ctx context.Context, networks []netip.Prefix, ports []Port) error {
+// Apply replaces the table. It answers the networks the helper left out:
+// those that hold loopback, the unspecified address or one of the host's
+// own addresses.
+func (c Client) Apply(ctx context.Context, networks []netip.Prefix, ports []Port) ([]netip.Prefix, error) {
 	ns := make([]string, len(networks))
 	for i, n := range networks {
 		ns[i] = n.String()
 	}
-	_, err := c.do(ctx, Request{Op: OpApply, Networks: ns, Ports: ports})
-	return err
+	resp, err := c.do(ctx, Request{Op: OpApply, Networks: ns, Ports: ports})
+	if err != nil {
+		return nil, err
+	}
+	var left []netip.Prefix
+	for _, s := range resp.Left {
+		if p, err := netip.ParsePrefix(s); err == nil {
+			left = append(left, p)
+		}
+	}
+	return left, nil
 }
 
 // Clear removes the table.

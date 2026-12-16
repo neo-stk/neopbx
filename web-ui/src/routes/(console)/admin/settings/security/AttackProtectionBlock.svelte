@@ -338,8 +338,11 @@
 	<h3 class="attack-title">{t('settings.attack_protection')}</h3>
 	{#if status}
 		<p class="sip-block">{t(sipBlockKey(status.sip_block))}</p>
-		{#if status.sip_block.error}
-			<Notice tone="warning" message={t('security.sip_block_error', { error: status.sip_block.error })} />
+		{#if status.sip_block.left.length > 0}
+			<Notice
+				tone="warning"
+				message={t('security.sip_block_left', { count: status.sip_block.left.length })}
+			/>
 		{/if}
 		{#if status.sip_events === 'disconnected'}
 			<Notice tone="warning" message={t('security.sip_events_disconnected')} />

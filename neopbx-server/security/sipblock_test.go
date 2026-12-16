@@ -3,6 +3,7 @@ package security
 import (
 	"context"
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/sipfirewall"
 	"net/netip"
 	"slices"
 	"sync"
@@ -23,22 +24,38 @@ type recordingFirewall struct {
 	fail    error
 	// gone says the table was removed behind the server's back
 	gone bool
+	// leaves are left out of every apply, as the helper leaves out a
+	// network that holds one of the host's own addresses
+	leaves []netip.Prefix
 }
 
-func (f *recordingFirewall) Apply(_ context.Context, entries []netip.Prefix, ports []SIPPort) error {
+func (f *recordingFirewall) Apply(_ context.Context, entries []netip.Prefix, ports []SIPPort) ([]netip.Prefix, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.fail != nil {
-		return f.fail
+		return nil, f.fail
 	}
-	f.entries, f.ports = entries, ports
+	var left []netip.Prefix
+	f.entries = nil
+	for _, e := range entries {
+		if slices.Contains(f.leaves, e) {
+			left = append(left, e)
+			continue
+		}
+		f.entries = append(f.entries, e)
+	}
+	f.ports = ports
 	f.applies++
-	return nil
+	f.gone = false
+	return left, nil
 }
 
 func (f *recordingFirewall) Present(context.Context) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.fail != nil {
+		return false, f.fail
+	}
 	return !f.gone, nil
 }
 
@@ -119,7 +136,7 @@ func TestTheSIPBlockerKeepsTrunksPhonesAndAllowedAddressesOut(t *testing.T) {
 			t.Errorf("the set does not hold blocked %s", dropped)
 		}
 	}
-	if st := b.Status(); st.Mode != SIPBlockFirewall || st.Entries == 0 || st.AppliedAt == nil || st.Error != "" {
+	if st := b.Status(); st.Mode != SIPBlockFirewall || st.Entries == 0 || st.AppliedAt == nil || len(st.Left) != 0 {
 		t.Errorf("status %+v", st)
 	}
 
@@ -140,15 +157,91 @@ func TestTheSIPBlockerKeepsTrunksPhonesAndAllowedAddressesOut(t *testing.T) {
 		t.Error("an address no phone used for a day stays out of the block")
 	}
 
-	// A failure keeps the last set's count and says why: the table went
-	// and the rebuild fails
+	// A failure turns the status to Asterisk's list with the reason: the
+	// table went and the rebuild fails
 	fw.gone = true
-	fw.fail = errors.New("nft: busy")
+	fw.fail = &sipfirewall.Error{Code: sipfirewall.CodeFailed, Message: "nft: busy"}
 	if err := b.Sync(t.Context()); err == nil {
 		t.Fatal("no error")
 	}
-	if st := b.Status(); st.Error == "" || st.Entries == 0 {
+	if st := b.Status(); st.Mode != SIPBlockACL || st.Reason != FirewallFailed || st.Entries != 0 {
 		t.Errorf("status after a failure %+v", st)
+	}
+}
+
+// Once the helper is gone, its table with it, no block counts as covered
+// by the firewall any more, and the listeners hear of it at once, so a
+// reload of Asterisk's list held back for the firewall goes out now. The
+// page says Asterisk's list is in effect, and why.
+func TestABlockIsNoLongerCoveredOnceTheHelperIsGone(t *testing.T) {
+	s := New(Options{})
+	lastSIP.Store(&sipModel{ports: []SIPPort{{Proto: "udp", Port: 5060}}})
+	t.Cleanup(func() { lastSIP.Store(nil) })
+	s.matcher.Store(NewMatcher([]Rule{rule(t, ActionBlock, "192.0.2.9")}))
+	fw := &recordingFirewall{}
+	b := &SIPBlocker{S: s, Firewall: fw}
+	if err := b.Sync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	p := netip.MustParsePrefix("192.0.2.9/32")
+	if !b.Covers(p) {
+		t.Fatal("a block the firewall holds is not covered")
+	}
+	fired := 0
+	s.OnChange(func() { fired++ })
+	for name, gone := range map[string]error{
+		"the socket is gone":   errors.New("dial unix /run/neopbx-sip-firewall/sock: connect: no such file or directory"),
+		"nft refuses the rule": &sipfirewall.Error{Code: sipfirewall.CodeFailed, Message: "nft: busy"},
+	} {
+		if err := b.Sync(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		fired = 0
+		fw.mu.Lock()
+		fw.gone, fw.fail = true, gone
+		fw.mu.Unlock()
+		if err := b.Sync(t.Context()); err == nil {
+			t.Fatalf("%s: no error", name)
+		}
+		if b.Covers(p) {
+			t.Errorf("%s: the firewall still counts as dropping %s", name, p)
+		}
+		if fired == 0 {
+			t.Errorf("%s: nobody heard that the firewall no longer covers the block", name)
+		}
+		want := map[string]string{"the socket is gone": FirewallNoHelper, "nft refuses the rule": FirewallFailed}[name]
+		if st := b.Status(); st.Mode != SIPBlockACL || st.Reason != want {
+			t.Errorf("%s: status %+v, want Asterisk's list with %s", name, st, want)
+		}
+		fw.mu.Lock()
+		fw.gone, fw.fail = false, nil
+		fw.mu.Unlock()
+	}
+	// Back: the firewall drops it again
+	if err := b.Sync(t.Context()); err != nil || !b.Covers(p) || b.Status().Mode != SIPBlockFirewall {
+		t.Errorf("after the helper came back: %v, covers %v, status %+v", err, b.Covers(p), b.Status())
+	}
+}
+
+// A blocked network the helper leaves out (it holds one of the host's own
+// addresses) is no reason to stop: the others go in, the page names the
+// one left out, and only the others count as covered.
+func TestANetworkTheHelperLeavesOutIsNamedAndTheOthersApply(t *testing.T) {
+	s := New(Options{})
+	lastSIP.Store(&sipModel{ports: []SIPPort{{Proto: "udp", Port: 5060}}})
+	t.Cleanup(func() { lastSIP.Store(nil) })
+	s.matcher.Store(NewMatcher([]Rule{rule(t, ActionBlock, "10.0.0.0/8"), rule(t, ActionBlock, "192.0.2.9")}))
+	fw := &recordingFirewall{leaves: []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")}}
+	b := &SIPBlocker{S: s, Firewall: fw}
+	if err := b.Sync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	st := b.Status()
+	if st.Mode != SIPBlockFirewall || len(st.Left) != 1 || st.Left[0] != "10.0.0.0/8" || st.Entries != 1 {
+		t.Errorf("status %+v", st)
+	}
+	if !b.Covers(netip.MustParsePrefix("192.0.2.9/32")) || b.Covers(netip.MustParsePrefix("10.1.2.3/32")) {
+		t.Error("the networks covered are not the ones the firewall took")
 	}
 }
 
@@ -379,5 +472,38 @@ func TestAsteriskListNeverBlocksPhonesAndTrunksWithoutTheFirewall(t *testing.T) 
 	}
 	if !slices.Contains(m.Asterisk.ACL.Deny, "203.0.113.0/24") {
 		t.Errorf("the block is gone from Asterisk's list: %v", m.Asterisk.ACL.Deny)
+	}
+}
+
+// The firewall's cut keeps the host's interface addresses out of a blocked
+// network: a private address behind NAT inside a blocked 10.0.0.0/8 is
+// never dropped, and the rest of the network is (#1842).
+func TestTheHostsOwnAddressesAreCutOutBeforeTheHelperIsAsked(t *testing.T) {
+	was := hostAddrs
+	hostAddrs = func() ([]netip.Addr, error) {
+		return []netip.Addr{netip.MustParseAddr("10.10.10.86"), netip.MustParseAddr("fe80::1")}, nil
+	}
+	t.Cleanup(func() { hostAddrs = was; lastSIP.Store(nil) })
+	s := New(Options{})
+	s.matcher.Store(NewMatcher([]Rule{rule(t, ActionBlock, "10.0.0.0/8"), rule(t, ActionBlock, "fe80::/10")}))
+	m := &pbx.Model{}
+	m.Asterisk.System.UDP = astconf.Listener{Enabled: true, Port: 5060}
+	if err := (Part{S: s}).Fill(t.Context(), m); err != nil {
+		t.Fatal(err)
+	}
+	fw := &recordingFirewall{}
+	b := &SIPBlocker{S: s, Firewall: fw}
+	if err := b.Sync(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for _, kept := range []string{"10.10.10.86", "fe80::1"} {
+		if fw.holds(netip.MustParseAddr(kept)) {
+			t.Errorf("the set holds the host's address %s", kept)
+		}
+	}
+	for _, dropped := range []string{"10.10.10.85", "10.200.0.1", "fe80::2"} {
+		if !fw.holds(netip.MustParseAddr(dropped)) {
+			t.Errorf("the set does not hold blocked %s", dropped)
+		}
 	}
 }

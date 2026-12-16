@@ -50,17 +50,20 @@ var lastSIP atomic.Pointer[sipModel]
 type SIPBlockStatus struct {
 	// Mode is SIPBlockFirewall or SIPBlockACL.
 	Mode string `json:"mode"`
-	// Reason says why the server does not manage the firewall
-	// (FirewallOff, FirewallNoNFT, FirewallNoPermission, FirewallFailed),
-	// "" in firewall mode.
+	// Reason says why Asterisk's list is in effect and not the firewall
+	// (FirewallOff, FirewallNoHelper, FirewallNoNFT, FirewallNoPermission,
+	// FirewallFailed), "" in firewall mode. It holds at every moment: when
+	// the helper stops answering, the mode turns to SIPBlockACL at once.
 	Reason string `json:"reason"`
 	// Entries is how many networks the set holds; Protected how many
 	// addresses were kept out of it.
 	Entries   int         `json:"entries"`
 	Protected int         `json:"protected"`
 	AppliedAt *httpx.Time `json:"applied_at"`
-	// Error is the last failure to apply the set, "" when it applied.
-	Error string `json:"error"`
+	// Left are the blocked networks the firewall left out because they
+	// hold one of the host's own addresses; Asterisk's list still rejects
+	// them.
+	Left []string `json:"left"`
 }
 
 // SIPBlocker keeps the firewall set in step with the block list.
@@ -86,7 +89,9 @@ type SIPBlocker struct {
 	applied atomic.Pointer[[]netip.Prefix]
 	// lastFingerprint is fingerprint of what the applied set was made of
 	lastFingerprint atomic.Pointer[string]
-	wake            chan struct{}
+	// lastError is the text of the last failure, logged once
+	lastError atomic.Pointer[string]
+	wake      chan struct{}
 }
 
 // Covers reports whether the firewall drops every SIP packet from the
@@ -249,31 +254,64 @@ func (b *SIPBlocker) Sync(ctx context.Context) error {
 	// exception or a port changed, or the table went; otherwise a look
 	// at the table's name is all (decision P154a)
 	fp := fingerprint(blocked, protected, m.ports)
-	if b.lastFingerprint.Load() != nil && *b.lastFingerprint.Load() == fp {
-		if present, perr := b.Firewall.Present(ctx); perr == nil && present {
+	if last := b.lastFingerprint.Load(); last != nil && *last == fp {
+		present, err := b.Firewall.Present(ctx)
+		if err != nil {
+			b.fail(err)
+			return err
+		}
+		if present {
 			return nil
 		}
+		// The table went (a reload of the host's firewall rules): nothing
+		// is dropped until it is in again
+		b.forget()
 	}
 	entries := FirewallEntries(blocked, protected)
-	err := b.Firewall.Apply(ctx, entries, slices.Clone(m.ports))
-	if err == nil {
-		b.lastFingerprint.Store(&fp)
-	} else {
-		b.lastFingerprint.Store(nil)
-	}
-	st := SIPBlockStatus{Mode: SIPBlockFirewall, Entries: len(entries), Protected: len(protected)}
+	left, err := b.Firewall.Apply(ctx, entries, slices.Clone(m.ports))
 	if err != nil {
-		st.Error = err.Error()
-		if old := b.status.Load(); old != nil {
-			st.Entries, st.AppliedAt = old.Entries, old.AppliedAt
-		}
-	} else {
-		at := httpx.TimeOf(b.now())
-		st.AppliedAt = &at
-		b.applied.Store(&entries)
+		b.fail(err)
+		return err
 	}
+	b.lastFingerprint.Store(&fp)
+	held := entries
+	st := SIPBlockStatus{Mode: SIPBlockFirewall, Protected: len(protected), Left: []string{}}
+	if len(left) > 0 {
+		held = slices.DeleteFunc(slices.Clone(entries), func(e netip.Prefix) bool { return slices.Contains(left, e) })
+		for _, l := range left {
+			st.Left = append(st.Left, l.String())
+		}
+	}
+	st.Entries = len(held)
+	at := httpx.TimeOf(b.now())
+	st.AppliedAt = &at
+	b.applied.Store(&held)
 	b.status.Store(&st)
-	return err
+	b.lastError.Store(nil)
+	return nil
+}
+
+// fail is what a request to the firewall that did not work leaves: the set
+// counts as gone, Asterisk's list is in effect, and the status says why.
+// Each new failure is logged once.
+func (b *SIPBlocker) fail(err error) {
+	b.lastFingerprint.Store(nil)
+	b.forget()
+	reason := reasonOf(err)
+	b.status.Store(&SIPBlockStatus{Mode: SIPBlockACL, Reason: reason, Left: []string{}})
+	text := err.Error()
+	if last := b.lastError.Swap(&text); last == nil || *last != text {
+		logging.Logf("security", "WARN: the firewall set of blocked SIP addresses (%s): %v; Asterisk's list rejects them", reason, err)
+	}
+}
+
+// forget drops the record of the applied set: the firewall no longer holds
+// it, so no block counts as covered (Covers). A change wakes the listeners,
+// so a reload of Asterisk's list held back for the firewall goes out now.
+func (b *SIPBlocker) forget() {
+	if b.applied.Swap(nil) != nil && b.S != nil {
+		b.S.fire()
+	}
 }
 
 // Run keeps the set in step until ctx ends: at once, after every change
@@ -296,8 +334,9 @@ func (b *SIPBlocker) Run(ctx context.Context) {
 			// Without the firewall only Asterisk's list keeps them out:
 			// its exceptions are kept up to date all the same
 			b.refresh(ctx)
-		} else if err := b.Sync(ctx); err != nil && ctx.Err() == nil {
-			logging.Logf("security", "WARN: the firewall set of blocked SIP addresses: %v", err)
+		} else {
+			// A failure is logged once and turns the status to Asterisk's list
+			_ = b.Sync(ctx)
 		}
 		if !slices.Equal(before, b.Exceptions()) {
 			// Asterisk's list permits them: write it again

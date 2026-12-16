@@ -77976,8 +77976,8 @@
           },
           "sip_block": {
             "type": "object",
-            "description": "How blocked addresses' SIP packets are kept out: dropped by the server's firewall set (firewall), or rejected by Asterisk's ACL with their log lines counted (acl).",
-            "required": ["mode", "reason", "entries", "protected", "applied_at", "error"],
+            "description": "How blocked addresses' SIP packets are kept out at this moment: dropped by the firewall helper's table (firewall), or rejected by Asterisk's ACL with their log lines counted (acl).",
+            "required": ["mode", "reason", "entries", "protected", "applied_at", "left"],
             "additionalProperties": false,
             "properties": {
               "mode": {
@@ -77987,7 +77987,7 @@
               "reason": {
                 "type": "string",
                 "enum": ["", "off", "no_helper", "no_nft", "no_permission", "failed"],
-                "description": "Why the server does not manage the firewall; empty in firewall mode."
+                "description": "Why Asterisk's ACL is in effect and not the firewall, also when the helper stopped answering; empty in firewall mode."
               },
               "entries": {
                 "type": "integer",
@@ -78003,9 +78003,10 @@
                 "type": ["string", "null"],
                 "format": "date-time"
               },
-              "error": {
-                "type": "string",
-                "description": "Why the last change of the set failed; empty when it applied."
+              "left": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "Blocked networks the firewall left out because they hold one of the host's own addresses; Asterisk's ACL rejects them."
               }
             }
           },

@@ -2,7 +2,9 @@ package sipfirewall
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/netip"
 	"os"
@@ -78,9 +80,8 @@ func TestTheHelperBuildsItsOwnTableFromTypedValues(t *testing.T) {
 }
 
 // The helper refuses what it does not do: another table, a port Asterisk
-// does not listen on with that protocol, a network that holds an address
-// that is never blocked, and anything it cannot read. It writes nothing
-// for a refused request.
+// does not listen on with that protocol, and anything it cannot read. It
+// writes nothing for a refused request.
 func TestTheHelperRefusesWhatItDoesNotDo(t *testing.T) {
 	for name, req := range map[string]Request{
 		"another table":          {Op: OpApply, Instance: "other", Networks: []string{"203.0.113.0/24"}, Ports: []Port{{"udp", 5060}}},
@@ -96,10 +97,6 @@ func TestTheHelperRefusesWhatItDoesNotDo(t *testing.T) {
 			Ports: []Port{{"udp", 53}}},
 		"a protocol nft knows otherwise": {Op: OpApply, Instance: "fernhill", Networks: []string{"203.0.113.0/24"},
 			Ports: []Port{{"sctp", 5060}}},
-		"loopback":           {Op: OpApply, Instance: "fernhill", Networks: []string{"127.0.0.0/8"}, Ports: []Port{{"udp", 5060}}},
-		"everything":         {Op: OpApply, Instance: "fernhill", Networks: []string{"0.0.0.0/0"}, Ports: []Port{{"udp", 5060}}},
-		"the host's address": {Op: OpApply, Instance: "fernhill", Networks: []string{"192.0.2.0/24"}, Ports: []Port{{"udp", 5060}}},
-		"the host's IPv6":    {Op: OpApply, Instance: "fernhill", Networks: []string{"2001:db8::/64"}, Ports: []Port{{"udp", 5060}}},
 		"nft text":           {Op: OpApply, Instance: "fernhill", Networks: []string{"203.0.113.0/24 } ; flush ruleset ; {"}, Ports: []Port{{"udp", 5060}}},
 		"an address alone":   {Op: OpApply, Instance: "fernhill", Networks: []string{"203.0.113.7"}, Ports: []Port{{"udp", 5060}}},
 		"a mapped network":   {Op: OpApply, Instance: "fernhill", Networks: []string{"::ffff:203.0.113.0/120"}, Ports: []Port{{"udp", 5060}}},
@@ -133,7 +130,7 @@ func TestTheHelperAnswersOnlyTheServersUser(t *testing.T) {
 		done := make(chan error, 1)
 		go func() { done <- h.Serve(ctx, ln) }()
 		c := Client{Socket: sock, Instance: "fernhill"}
-		err = c.Apply(t.Context(), []netip.Prefix{netip.MustParsePrefix("203.0.113.0/24")}, []Port{{"udp", 5060}})
+		_, err = c.Apply(t.Context(), []netip.Prefix{netip.MustParsePrefix("203.0.113.0/24")}, []Port{{"udp", 5060}})
 		var refusal *Error
 		if own && err != nil {
 			t.Errorf("the server's user: %v", err)
@@ -174,5 +171,98 @@ func TestTheHelperAnswersOnlyTheServersUser(t *testing.T) {
 	n, _ := conn.Read(buf)
 	if !strings.Contains(string(buf[:n]), `"refused"`) || len(*scripts) != 0 {
 		t.Errorf("a request with a script field: %s, %d scripts", buf[:n], len(*scripts))
+	}
+}
+
+// A network that holds an address that is never blocked (loopback, the
+// unspecified address, one of the host's own) is left out alone: the
+// others of the request go in, and the answer names the one left out.
+func TestTheHelperLeavesOutOnlyANetworkItMayNotBlock(t *testing.T) {
+	for name, never := range map[string]string{
+		"loopback": "127.0.0.0/8", "everything": "0.0.0.0/0", "the host's address": "192.0.2.0/24", "the host's IPv6": "2001:db8::/64",
+	} {
+		h, scripts := newHelper(t)
+		resp := h.Handle(t.Context(), Request{Op: OpApply, Instance: "fernhill", Networks: []string{never, "203.0.113.0/24"},
+			Ports: []Port{{"udp", 5060}}})
+		if !resp.OK || len(resp.Left) != 1 || resp.Left[0] != never {
+			t.Errorf("%s: %+v", name, resp)
+			continue
+		}
+		s := (*scripts)[len(*scripts)-1]
+		if !strings.Contains(s, "203.0.113.0/24") || strings.Contains(s, never) {
+			t.Errorf("%s: the table is not the other network alone:\n%s", name, s)
+		}
+	}
+}
+
+// One request a line: a second one after it refuses the line.
+func TestTheHelperRefusesASecondRequestOnTheLine(t *testing.T) {
+	h, _ := newHelper(t)
+	h.PeerUID = os.Getuid()
+	sock := filepath.Join(t.TempDir(), "sock")
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: sock, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() { _ = h.Serve(ctx, ln) }()
+	c, err := net.Dial("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	fmt.Fprint(c, `{"op":"present","instance":"fernhill"}{"op":"remove","instance":"fernhill"}`+"\n")
+	var resp Response
+	if err := json.NewDecoder(c).Decode(&resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.OK || resp.Code != CodeRefused {
+		t.Errorf("two requests on one line: %+v", resp)
+	}
+}
+
+// The client reads the helper's refusal even when the helper closed before
+// it read the request: a request larger than the socket's buffer cannot
+// be written then, and the answer is there all the same.
+func TestTheClientReadsARefusalAfterItsWriteFailed(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "sock")
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: sock, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		_ = json.NewEncoder(c).Encode(refused("only the server's user may use this socket"))
+		c.Close()
+	}()
+	networks := make([]netip.Prefix, 0, 50000)
+	for i := range 50000 {
+		networks = append(networks, netip.PrefixFrom(netip.AddrFrom4([4]byte{10, byte(i >> 16), byte(i >> 8), byte(i)}), 32))
+	}
+	_, err = Client{Socket: sock, Instance: "fernhill"}.Apply(t.Context(), networks, []Port{{"udp", 5060}})
+	var refusal *Error
+	if !errors.As(err, &refusal) || refusal.Code != CodeRefused {
+		t.Fatalf("the refusal was lost: %v", err)
+	}
+}
+
+// A request with more networks than MaxNetworks is refused whole.
+func TestTheHelperRefusesTooManyNetworks(t *testing.T) {
+	h, scripts := newHelper(t)
+	many := make([]string, MaxNetworks+1)
+	for i := range many {
+		many[i] = netip.PrefixFrom(netip.AddrFrom4([4]byte{10, byte(i >> 16), byte(i >> 8), byte(i)}), 32).String()
+	}
+	resp := h.Handle(t.Context(), Request{Op: OpApply, Instance: "fernhill", Networks: many, Ports: []Port{{"udp", 5060}}})
+	if resp.OK || resp.Code != CodeRefused || len(*scripts) != 0 {
+		t.Errorf("%d networks: %+v, wrote %d", len(many), resp, len(*scripts))
+	}
+	if resp := h.Handle(t.Context(), Request{Op: OpApply, Instance: "fernhill", Networks: many[:MaxNetworks], Ports: []Port{{"udp", 5060}}}); !resp.OK {
+		t.Errorf("%d networks: %+v", MaxNetworks, resp)
 	}
 }

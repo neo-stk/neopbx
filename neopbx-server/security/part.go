@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"github.com/neodeskapp/neopbx/neopbx-server/sipfirewall"
 	"net/netip"
 	"slices"
 	"sync/atomic"
@@ -72,9 +73,16 @@ func (p Part) Fill(ctx context.Context, m *pbx.Model) error {
 	deny, permit, left := p.S.Matcher().acl(astconf.MaxACLEntries, own, extra)
 	m.Asterisk.ACL = astconf.ACL{Deny: deny, Permit: permit}
 	lastACL.Store(&aclState{deny: len(deny), permit: len(permit), left: left})
-	lastSIP.Store(sipModelOf(m.Asterisk, own))
+	// The firewall's cut also keeps the host's interface addresses out
+	// (a private address behind NAT, docker0, link-local IPv6): the helper
+	// takes no network that holds one
+	host, _ := hostAddrs()
+	lastSIP.Store(sipModelOf(m.Asterisk, append(slices.Clone(own), host...)))
 	return nil
 }
+
+// hostAddrs are the host's interface addresses; tests replace it.
+var hostAddrs = sipfirewall.HostAddrs
 
 // sipModelOf is what the firewall set needs of the configuration: the
 // ports of the SIP listeners, the trunks' hosts and match entries, and
