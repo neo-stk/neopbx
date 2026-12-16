@@ -79,8 +79,9 @@ the same `alerts_off`; calls never do. There is one such registration per sign-i
 sign-in (sign-out, a revoked or expired session, a new sign-in of the app on the same phone), with
 the account's disabling and with its deletion, and it is never tied to an extension, so it never
 passes to an extension's next holder or to the phone's next sign-in. A new device credential drops
-the earlier registration's items, and a credential another registration holds is refused with 409
-`mobile_push_credential_taken`. A token registered here leaves the phone's calling device
+the earlier registration's items. A credential that a registration of another account holds is
+refused with 409 `mobile_push_credential_taken`; one that another sign-in of the same account
+holds replaces that sign-in's registration. A token registered here leaves the phone's calling device
 registration and the other way round, also when both registrations come at the same moment, so
 the phone gets each wake once. A wake already on its way while the token moves is dropped, not
 sent twice; its item stays in the registration it was meant for. `DELETE /api/me/push` ends it
@@ -89,7 +90,8 @@ sent twice; its item stays in the registration it was meant for. `DELETE /api/me
 phone system said the sign-in has no extension, never because it does not know its calling device
 yet, as at a cold start. It switches to the calling device's registration, with a new credential,
 as soon as the sign-in has one (at the next start, call or return to the screen), and back here
-when the extension is taken away.
+when the extension is taken away while the app runs. When it is taken away while the app is
+closed, the phone gets no wakes until the app is opened again.
 
 After a wake, use `GET /api/me/devices/{id}/push/pending?handle=<handle>&limit=20&offset=0` with
 `Authorization: Device <device_credential>`. The phone can look up one handle or omit the filter
