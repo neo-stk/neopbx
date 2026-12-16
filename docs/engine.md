@@ -312,7 +312,12 @@ adopts the calls it can rebuild instead of ending them (#2016):
   rebuilds the call as `Talk`, with the live legs and the open segment reopened where the journal
   closed them at its start, and attaches the companions again, so hold, transfer, recording and
   hang-up work as before. After a takeover by another client it adopts nothing.
-- Anything else is an orphan as before: a call that rang, waited in a queue or a menu, or was in a
+- A call that rang an extension's devices (as it came in, or after a menu or a flow) keeps a
+  snapshot too, with where it goes and when its ring time ends. The new engine takes it over as a
+  ringing call (`adoptedRing`): the device that answers is connected and the others stop as
+  answered elsewhere, the caller's hang-up ends it, and when the ring time runs out, or every
+  device fails, it goes on as a call nobody answered (to the voicemail box where there is one).
+- Anything else is an orphan as before: a call that waited in a queue or a menu, or was in a
   transfer, conference or park when the server stopped. A recording that ran keeps writing its
   file in Asterisk, which the new server does not know.
 - Emergency calls are never ended as orphans and never left stuck. Their channels carry
