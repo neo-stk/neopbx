@@ -87,7 +87,7 @@ export async function openWebCaller(page: Page, state = 'registered'): Promise<v
 	// the engine rings only devices that are online.
 	if (state === 'registered')
 		await expect
-			.poll(() => deviceState('web1'), { timeout: 20_000, message: 'the web device is online' })
+			.poll(() => deviceState('7001'), { timeout: 20_000, message: 'the web device is online' })
 			.toBe('online');
 }
 

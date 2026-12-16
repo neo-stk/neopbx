@@ -5,7 +5,7 @@
  * the real one; the unit tests use a fake.
  */
 
-import type { AudioDevice, MicrophoneState } from './types.ts';
+import type { AudioDevice, MicrophoneProblem, MicrophoneState } from './types.ts';
 
 export interface AudioOutput {
 	/** Plays a call's audio from the far end. */
@@ -33,6 +33,13 @@ export interface Media {
 	output(): AudioOutput;
 	/** Plays a tone on a speaker until stop() is called. */
 	tone(kind: ToneKind, deviceId: string): { stop(): void };
+	/**
+	 * A stream with one silent audio track that sends packets, which an
+	 * emergency call sends while the microphone is off (P84, P84a): the
+	 * call goes out as any call, and the microphone's track takes its
+	 * place once it is allowed. stop() ends the track and its audio.
+	 */
+	silence(): { stream: MediaStream; stop(): void };
 	/** A stream of one track: each call sends its own clone of the microphone. */
 	streamOf(track: MediaStreamTrack): MediaStream;
 }
@@ -42,6 +49,18 @@ export function microphoneState(err: unknown): MicrophoneState {
 	const name = (err as { name?: string } | null)?.name ?? '';
 	if (name === 'NotAllowedError' || name === 'SecurityError') return 'denied';
 	return 'unavailable';
+}
+
+/**
+ * Why a microphone the browser does not block failed to open: none there
+ * (NotFoundError, or a chosen one that is gone) or held by another program
+ * (NotReadableError, AbortError); null when it is not known.
+ */
+export function microphoneProblem(err: unknown): MicrophoneProblem | null {
+	const name = (err as { name?: string } | null)?.name ?? '';
+	if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'missing';
+	if (name === 'NotReadableError' || name === 'AbortError') return 'busy';
+	return null;
 }
 
 /**
@@ -125,6 +144,49 @@ export function browserMedia(): Media {
 				},
 				video: false
 			});
+		},
+		silence() {
+			// Chromium sends no packets from a destination without a
+			// source: a constant source at 0 feeds it, so silence is sent
+			// from the first moment and a key reaches the far end (P84a).
+			// The call's own context, closed with the call.
+			const ctx = new AudioContext();
+			const source = ctx.createConstantSource();
+			source.offset.value = 0;
+			const dest = ctx.createMediaStreamDestination();
+			source.connect(dest);
+			source.start();
+			// The call's own click lets the context run. A browser that
+			// still holds it suspended (no click on the page yet, as a call
+			// from the desktop app's tray) gets it resumed at the next
+			// click or key press on the page, until it runs (P84b (1)).
+			const resume = () => void ctx.resume().catch(() => undefined);
+			const gestures = ['pointerdown', 'keydown', 'touchend'] as const;
+			const unlisten = () => {
+				for (const g of gestures) window.removeEventListener(g, resume, true);
+				ctx.removeEventListener('statechange', onState);
+			};
+			const onState = () => {
+				if (ctx.state !== 'suspended') unlisten();
+			};
+			resume();
+			if (ctx.state === 'suspended') {
+				for (const g of gestures) window.addEventListener(g, resume, true);
+				ctx.addEventListener('statechange', onState);
+			}
+			return {
+				stream: dest.stream,
+				stop() {
+					unlisten();
+					try {
+						source.stop();
+					} catch {
+						// already stopped
+					}
+					for (const t of dest.stream.getTracks()) t.stop();
+					void ctx.close().catch(() => undefined);
+				}
+			};
 		},
 		streamOf(track) {
 			return new MediaStream([track]);

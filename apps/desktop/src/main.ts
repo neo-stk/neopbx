@@ -139,6 +139,7 @@ import { QuitQuestion } from './fax/fax-quit.ts';
 import { onSessionEnd, watchSessionEnd } from './session-end.ts';
 import { programPath } from './fax/fax-printer-link.ts';
 import { policyPath, readPolicy, type ManagedPolicy } from './managed-policy.ts';
+import { callerWebPreferences } from './webprefs.ts';
 
 const argv = process.argv;
 const arg = (name: string) => argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -688,27 +689,13 @@ function createSystemHost(system: PhoneSystem, show: boolean): SystemHost {
 		icon: icon(64),
 		show: false,
 		autoHideMenuBar: false,
-		webPreferences: {
-			partition: system.partition,
-			preload: path.join(__dirname, 'preload.cjs'),
-			// The computer's name names the app's device on each server
-			// ("Desktop app on clara-laptop", docs/own-devices.md).
-			additionalArguments: [
-				`--neopbx-server=${system.origin}`,
-				`--neopbx-system-id=${system.id}`,
-				`--neopbx-device-name=${deviceNameHint(os.hostname())}`
-			],
-			contextIsolation: true,
-			sandbox: true,
-			nodeIntegration: false,
-			webSecurity: true,
-			allowRunningInsecureContent: false,
-			experimentalFeatures: false,
-			webviewTag: false,
-			navigateOnDragDrop: false,
-			spellcheck: false,
-			backgroundThrottling: false
-		}
+		// The computer's name names the app's device on each server
+		// ("Desktop app on clara-laptop", docs/own-devices.md).
+		webPreferences: callerWebPreferences(system.partition, path.join(__dirname, 'preload.cjs'), [
+			`--neopbx-server=${system.origin}`,
+			`--neopbx-system-id=${system.id}`,
+			`--neopbx-device-name=${deviceNameHint(os.hostname())}`
+		])
 	});
 	win.webContents.setBackgroundThrottling(false);
 
@@ -2161,7 +2148,8 @@ function handleIpc(): void {
 				next.faxPrinter = o.faxPrinter;
 			}
 			if ('faxBackground' in o) {
-				if (!faxBackgroundAvailable || typeof o.faxBackground !== 'boolean') return { ok: false, error: 'invalid' };
+				if (!faxBackgroundAvailable || typeof o.faxBackground !== 'boolean')
+					return { ok: false, error: 'invalid' };
 				faxChanged ||= next.faxBackground !== o.faxBackground;
 				next.faxBackground = o.faxBackground;
 			}

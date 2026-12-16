@@ -13,8 +13,9 @@
  * docs/web-caller.md describes the states and how a call recovers.
  */
 
+import { emergencyNumber, type EmergencyList } from './emergency.ts';
 import { dialTarget, type CreateUA, type SessionEnd, type SipSession, type SipUA } from './sip.ts';
-import { microphoneState, type AudioOutput, type Media } from './media.ts';
+import { microphoneProblem, microphoneState, type AudioOutput, type Media } from './media.ts';
 import type { OwnerState, TabOwner } from './owner.ts';
 import { QualityTracker, sampleOf, transportOf } from './quality.ts';
 import { connectionInfo } from './diagnostics.ts';
@@ -80,6 +81,13 @@ export interface SoftphoneDeps {
 	relayAvailable?: () => boolean;
 	/** Diagnostics for the browser's console: recoveries, ICE and DTLS states. */
 	log?: (event: string, detail: Record<string, unknown>) => void;
+	/**
+	 * Asks the server whether it places a dialled string from this device
+	 * as an emergency call (POST /api/emergency/check). Its answer within
+	 * MIC_WAIT_MS decides whether a call without a microphone goes out;
+	 * without one the softphone's own reading does (P84a).
+	 */
+	checkEmergency?: (number: string, deviceId: string | null, signal: AbortSignal) => Promise<boolean>;
 	/** Sends a call's quality summary when it ends (an answered call only). */
 	reportQuality?: (call: CallSnapshot, summary: QualitySummary, deviceId: string) => void;
 	now?: () => number;
@@ -139,6 +147,14 @@ interface Call {
 	qualityAt: number | null;
 	tracker: QualityTracker;
 	/**
+	 * The silent track an emergency call sends while it has no
+	 * microphone (P84): stopped once the microphone joins or the call
+	 * ends.
+	 */
+	silence: { stream: MediaStream; stop(): void } | null;
+	/** The call went out without the microphone: its note stays until the far end can hear the person (P84a). */
+	startedSilent: boolean;
+	/**
 	 * The call's own clone of the microphone track: hold and the SIP
 	 * library's mute switch it, not the other calls' (a call on hold sends
 	 * no microphone audio while the person talks on another).
@@ -181,6 +197,9 @@ export function endReason(e: SessionEnd, call: { transferredOk: boolean }): EndR
 	return 'failed';
 }
 
+/** How long an emergency call waits for the microphone before it goes out silent (P84a) */
+export const MIC_WAIT_MS = 1_000;
+
 export class Softphone {
 	private deps: SoftphoneDeps;
 	private ua: SipUA | null = null;
@@ -192,6 +211,7 @@ export class Softphone {
 	private error: ErrorCode | null = null;
 	private microphone: MicrophoneState = 'unknown';
 	private micStream: MediaStream | null = null;
+	private emergencyList: EmergencyList | null = null;
 	private muted = false;
 	private micId = '';
 	private speakerId = '';
@@ -271,7 +291,11 @@ export class Softphone {
 			remote_hold: c.remoteHold,
 			transferring: c.transferring,
 			quality: c.quality,
-			recovering_since: c.recoveringSince
+			recovering_since: c.recoveringSince,
+			// Until the far end can hear the person: the microphone is on
+			// the call, and the call is neither muted nor on hold
+			microphone_off: c.silence !== null || (c.startedSilent && (this.muted || c.localHold || c.remoteHold)),
+			microphone_missing: c.silence !== null
 		};
 	}
 
@@ -620,9 +644,22 @@ export class Softphone {
 		return this.microphone;
 	}
 
-	private async openMicrophone(): Promise<MediaStream> {
+	/**
+	 * The microphone request under way. Every call, answer, turn-on and
+	 * change that needs the microphone meanwhile shares it: a second
+	 * request next to it would open a second stream that no call holds
+	 * and nothing closes.
+	 */
+	private micOpening: Promise<MediaStream> | null = null;
+
+	private openMicrophone(): Promise<MediaStream> {
 		if (this.micStream && this.micStream.getAudioTracks().some((t) => t.readyState === 'live'))
-			return this.micStream;
+			return Promise.resolve(this.micStream);
+		this.micOpening ??= this.openMicrophoneOnce().finally(() => (this.micOpening = null));
+		return this.micOpening;
+	}
+
+	private async openMicrophoneOnce(): Promise<MediaStream> {
 		this.microphone = 'asking';
 		this.emit();
 		try {
@@ -636,7 +673,9 @@ export class Softphone {
 		} catch (err) {
 			this.microphone = microphoneState(err);
 			this.emit();
-			throw new SoftphoneError(this.microphone === 'denied' ? 'microphone_denied' : 'microphone_unavailable');
+			throw this.microphone === 'denied'
+				? new SoftphoneError('microphone_denied')
+				: new SoftphoneError('microphone_unavailable', undefined, microphoneProblem(err));
 		}
 	}
 
@@ -669,7 +708,12 @@ export class Softphone {
 	async selectMicrophone(id: string): Promise<void> {
 		this.micId = id;
 		this.emit();
-		if (!this.micStream) return;
+		// A request under way opens the microphone chosen before: let it
+		// settle, then open this one in place of it
+		if (this.micOpening) await this.micOpening.catch(() => undefined);
+		// A silent emergency call takes the chosen microphone too (P84a)
+		const silent = this.liveCalls().some((c) => c.silence !== null);
+		if (!this.micStream && !silent) return;
 		const old = this.micStream;
 		this.micStream = null;
 		let stream: MediaStream;
@@ -677,38 +721,56 @@ export class Softphone {
 			stream = await this.openMicrophone();
 		} catch (err) {
 			// The calls still send the old microphone: keep it, so mute reaches it.
-			this.micStream = old;
-			this.microphone = 'granted';
-			this.emit();
+			if (old) {
+				this.micStream = old;
+				this.microphone = 'granted';
+				this.emit();
+			}
 			throw err;
 		}
 		// Each call its own clone: the SIP library switches a call's track
 		// off while that call is on hold, which must not reach the others.
 		// A call that ended meanwhile, or whose track could not be
 		// replaced, keeps no new clone.
-		const results = await Promise.allSettled(
-			this.liveCalls().map(async (c) => {
-				const own = this.ownTrack(stream, c);
-				if (!own) return;
-				try {
-					await c.session.replaceTrack(own);
-				} catch (err) {
-					own.stop();
-					throw err;
-				}
-				if ((c.state as CallState) === 'ended') {
-					own.stop();
-					return;
-				}
-				c.micTrack?.stop();
-				c.micTrack = own;
-			})
-		);
+		const results = await Promise.allSettled(this.liveCalls().map((c) => this.putMicrophone(c, stream)));
 		// No call sends the old microphone's original track
-		for (const t of old.getTracks()) t.stop();
+		for (const t of old?.getTracks() ?? []) t.stop();
 		if (this.liveCalls().length === 0) this.releaseMicrophone();
 		const failed = results.find((r) => r.status === 'rejected');
 		if (failed) throw failed.reason;
+	}
+
+	/**
+	 * Sends the microphone on a call from now on, in place of its old
+	 * track or its silence; the call's own track is off while the call is
+	 * muted or held. A call that ended meanwhile takes nothing, and the
+	 * microphone closes when no call is left (P84a). A track that can't be
+	 * put on the call is stopped, and the call keeps what it sent.
+	 */
+	private async putMicrophone(c: Call, stream: MediaStream): Promise<void> {
+		if (c.state === 'ended') {
+			if (this.liveCalls().length === 0) this.releaseMicrophone();
+			return;
+		}
+		const own = this.ownTrack(stream, c);
+		if (!own) return;
+		try {
+			await c.session.replaceTrack(own);
+		} catch (err) {
+			own.stop();
+			throw err;
+		}
+		// The call may have ended while the track was replaced
+		if ((c.state as CallState) === 'ended') {
+			own.stop();
+			if (this.liveCalls().length === 0) this.releaseMicrophone();
+			return;
+		}
+		c.micTrack?.stop();
+		c.micTrack = own;
+		c.silence?.stop();
+		c.silence = null;
+		this.emit();
 	}
 
 	/** Plays calls on another speaker, also during calls. */
@@ -773,6 +835,8 @@ export class Softphone {
 			transportAt: 0,
 			qualityAt: null,
 			tracker: new QualityTracker(),
+			silence: null,
+			startedSilent: false,
 			micTrack: null,
 			output,
 			tone: null,
@@ -862,6 +926,8 @@ export class Softphone {
 		c.output.stop();
 		c.micTrack?.stop();
 		c.micTrack = null;
+		c.silence?.stop();
+		c.silence = null;
 		this.sendSummary(c);
 		if (this.current === c.id) {
 			const next = this.liveCalls().find((o) => o.state === 'held' || o.state === 'active');
@@ -933,21 +999,114 @@ export class Softphone {
 		if (c && c.state !== 'ended') c.moving = moving;
 	}
 
-	/** Places a call. Resolves with its id once the INVITE is out. */
+	/**
+	 * The server's emergency numbers (GET /api/emergency/numbers); null
+	 * while they are not known, and then every country's count (P90).
+	 */
+	setEmergencyList(list: EmergencyList | null): void {
+		this.emergencyList = list;
+	}
+
+	/**
+	 * Places a call. Resolves with its id once the INVITE is out. An
+	 * emergency call is never refused for the microphone (P84): without
+	 * it the call sends silence and says so until turnOnMicrophone.
+	 */
 	async call(input: string): Promise<string> {
 		const target = dialTarget(input);
 		if (!target) throw new Error('softphone: not a number');
 		if (!this.ua || this.registration !== 'registered') throw new SoftphoneError('network');
-		const stream = await this.openMicrophone();
+		// The server says whether this is an emergency call while the
+		// microphone opens; a call that gets its microphone needs no answer
+		const asked = this.askEmergency(target);
+		const opening = this.openMicrophone();
+		// A call waits at most a second for the microphone before it is
+		// known whether it may go out without one (P84a)
+		const first = await Promise.race([
+			opening.then(
+				(s) => ({ s }),
+				() => ({ s: null })
+			),
+			new Promise<null>((r) => setTimeout(() => r(null), MIC_WAIT_MS))
+		]);
+		let stream: MediaStream | null = null;
+		let late: Promise<MediaStream> | null = null;
+		if (first?.s) {
+			stream = first.s;
+			asked.abort();
+		} else {
+			// The server's answer within the second wins; without one the
+			// softphone reads the number itself (P90)
+			const server = await asked.answer;
+			const emergency = server ?? emergencyNumber(target, this.emergencyList) !== null;
+			if (!emergency) stream = await opening;
+			else if (first === null) late = opening;
+			else void opening.catch(() => undefined);
+		}
+		// The socket may have gone while the microphone opened
+		if (!this.ua) {
+			void late?.catch(() => undefined);
+			if (this.liveCalls().length === 0) this.releaseMicrophone();
+			throw new SoftphoneError('network');
+		}
 		this.holdOthers(null);
-		const own = this.ownTrack(stream);
-		const session = this.ua.call(target, own ? this.deps.media.streamOf(own) : stream);
+		const own = stream ? this.ownTrack(stream) : null;
+		const silence = own ? null : this.deps.media.silence();
+		const session = this.ua.call(
+			target,
+			silence ? silence.stream : this.deps.media.streamOf(own as MediaStreamTrack)
+		);
 		const c = this.add(session, 'dialing');
 		c.micTrack = own;
+		c.silence = silence;
+		c.startedSilent = silence !== null;
+		if (late) {
+			// A microphone that can't be put on the call leaves it silent,
+			// and the note with its action stays
+			void late.then((s) => this.putMicrophone(c, s)).catch(() => undefined);
+		}
 		if (!c.remote.number) c.remote.number = target;
 		this.current = c.id;
 		this.emit();
 		return c.id;
+	}
+
+	/**
+	 * The server's answer whether a dialled string is an emergency call
+	 * from this device: true or false within MIC_WAIT_MS, else null (no
+	 * check, no answer in time, an error). abort ends the question.
+	 */
+	private askEmergency(target: string): { answer: Promise<boolean | null>; abort(): void } {
+		const check = this.deps.checkEmergency;
+		const ctl = new AbortController();
+		if (!check) return { answer: Promise.resolve(null), abort: () => undefined };
+		const answer = new Promise<boolean | null>((resolve) => {
+			const timer = setTimeout(() => {
+				ctl.abort();
+				resolve(null);
+			}, MIC_WAIT_MS);
+			check(target, this.creds?.device_id ?? null, ctl.signal).then(
+				(yes) => {
+					clearTimeout(timer);
+					resolve(yes);
+				},
+				() => {
+					clearTimeout(timer);
+					resolve(null);
+				}
+			);
+		});
+		return { answer, abort: () => ctl.abort() };
+	}
+
+	/**
+	 * Asks for the microphone during an emergency call that went out
+	 * without it, and sends it on that call from then on.
+	 */
+	async turnOnMicrophone(id: string): Promise<void> {
+		const c = this.get(id);
+		const stream = await this.openMicrophone();
+		await this.putMicrophone(c, stream);
 	}
 
 	/** Answers a ringing call; the current call goes on hold. */

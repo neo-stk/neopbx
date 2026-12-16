@@ -97,7 +97,12 @@ class CallerUi {
 
 	/** The words of a softphone or server error */
 	errorText(err: unknown): string {
-		if (err instanceof SoftphoneError) return t(ERROR_KEY[err.code]);
+		if (err instanceof SoftphoneError) {
+			// Say which it is: no microphone, or another program holds it
+			if (err.microphone === 'missing') return t('softphone.error.microphone_missing');
+			if (err.microphone === 'busy') return t('softphone.error.microphone_busy');
+			return t(ERROR_KEY[err.code]);
+		}
 		if (err instanceof ApiError && err.message) return err.message;
 		return t('webcaller.call_failed');
 	}

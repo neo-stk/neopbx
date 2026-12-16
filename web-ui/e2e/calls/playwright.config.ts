@@ -13,24 +13,28 @@ import { defineConfig } from '@playwright/test';
  *   CALLS_WAV       the WAV file with that tone
  *
  * The projects: chromium runs the specs on the network Asterisk is on;
- * relay runs relay.spec.ts on a network of its own, where only the TURN
- * relay reaches Asterisk. The harness runs chromium first, then relay.
+ * autoplay runs autoplay.spec.ts there with Chromium's own autoplay
+ * policy, which the other specs turn off; relay runs relay.spec.ts on a
+ * network of its own, where only the TURN relay reaches Asterisk. The
+ * harness runs chromium and autoplay first, then relay.
  *
  * docs/web-caller.md says how to run them.
  */
 const url = process.env.CALLS_URL ?? 'https://localhost:3376';
 const wav = process.env.CALLS_WAV ?? '/tmp/calls/tone.wav';
 
-const args = [
+const ownPolicyArgs = [
 	// The microphone is a file with one tone; nobody is asked
 	'--use-fake-ui-for-media-stream',
 	'--use-fake-device-for-media-stream',
 	`--use-file-for-fake-audio-capture=${wav}`,
-	'--autoplay-policy=no-user-gesture-required',
 	// Asterisk must see Chromium's address in its ICE candidates,
 	// not an mDNS name it cannot resolve
 	'--disable-features=WebRtcHideLocalIpsWithMdns'
 ];
+// Audio plays without a click in the window, so a spec need not click
+// before every tone it listens for
+const args = [...ownPolicyArgs, '--autoplay-policy=no-user-gesture-required'];
 
 export default defineConfig({
 	testDir: '.',
@@ -49,7 +53,12 @@ export default defineConfig({
 		launchOptions: { args }
 	},
 	projects: [
-		{ name: 'chromium', testIgnore: /relay\.spec\.ts/, use: { browserName: 'chromium' } },
+		{ name: 'chromium', testIgnore: /(relay|autoplay)\.spec\.ts/, use: { browserName: 'chromium' } },
+		{
+			name: 'autoplay',
+			testMatch: /autoplay\.spec\.ts/,
+			use: { browserName: 'chromium', launchOptions: { args: ownPolicyArgs } }
+		},
 		{ name: 'relay', testMatch: /relay\.spec\.ts/, use: { browserName: 'chromium' } }
 	]
 });
