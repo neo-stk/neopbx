@@ -130,7 +130,8 @@ APPLE = [
 
 # A merge to main runs these: what breaks when two pull requests that passed
 # alone meet (a route or a setting next to another one, a name both use, a
-# generated file), in a few runners. The nightly run runs the rest.
+# generated file), in a few runners. ON_MAIN_IF adds the jobs for what the
+# merged commits touch; the nightly run runs the rest.
 ON_MAIN = ["checks", "go", "web", "contract"]
 
 # The jobs on Apple's runners, of which GitHub gives a pull request far fewer
@@ -159,6 +160,12 @@ ON_MAIN_IF = {
     "apps": list(LEAVES),
     "browser-calls": list(LEAVES),
     "sbc": ["neopbx-server/providers/templates/**"],
+    # The call farm, the Go tests on PostgreSQL and the browser tests with
+    # seeded data: pull requests merge without waiting for their checks, and
+    # two of them can meet in a call path, a query or a page
+    "calls": [SERVER],
+    "go-foundation": [SERVER],
+    "e2e": [SERVER, WEB],
 }
 
 # Jobs that only the nightly run and a run by hand run, never a pull request
