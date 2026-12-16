@@ -16,13 +16,15 @@ const anyNumber = "_[0-9*#+(]!"
 
 // deviceNumber matches every string a device dials that starts with a
 // digit, "*", "#", "+" or a separator the engine drops when it reads a
-// number: the range from "(" to "9" holds "( ) * + , - . /" and the digits,
-// so a "/" is covered without being written (in an extension name it
-// starts the caller ID part). A string that starts with "," reaches the
-// engine and the failsafe, which read it as no number. The failsafe's
+// number: "(", ")", and the range from "." to "9", which holds "." and
+// the digits and covers "/" without writing it (in an extension name it
+// starts the caller ID part). A "-" needs no place in it: Asterisk skips
+// a dash in the dialled string while it matches. A "," is left out (it
+// lies between "+" and "-"): a string that starts with one is no number
+// to the engine, and it gets 404 at the entry, as before. The failsafe's
 // reading runs under the same pattern, so a string with a separator in
 // front is read there without a jump (#1972).
-const deviceNumber = "_[(-9#]!"
+const deviceNumber = "_[()*+#.-9]!"
 
 // separatorFirst are the patterns of a dialled string that starts with a
 // separator deviceNumber does not take: a space, and the no-break space
