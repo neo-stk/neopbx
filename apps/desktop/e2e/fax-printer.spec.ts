@@ -145,13 +145,49 @@ async function launch(): Promise<void> {
 	});
 	// Both systems open a window: Ben signs in to the stack's
 	const origin = new URL(server).origin;
-	await expect.poll(() => app.windows().some((w) => w.url().startsWith(origin)), { timeout: 60_000 }).toBe(true);
+	try {
+		await expect.poll(() => app.windows().some((w) => w.url().startsWith(origin)), { timeout: 60_000 }).toBe(true);
+	} catch (e) {
+		console.log(`#1931 no window on ${origin}:\n${await launchState()}`);
+		throw e;
+	}
 	phone = app.windows().find((w) => w.url().startsWith(origin))!;
 	const username = phone.getByLabel('Username');
 	const fax = phone.getByRole('link', { name: 'Fax', exact: true }).first();
 	await expect(username.or(fax)).toBeVisible({ timeout: 30_000 });
 	if (await username.isVisible()) await signIn();
 	await expect(fax).toBeVisible({ timeout: 30_000 });
+}
+
+/**
+ * #1931: the app's windows as the app and Playwright see them, the systems in its settings, and the end of
+ * its log, when a start opened no window on the stack's origin.
+ */
+async function launchState(): Promise<string> {
+	const seen = app.windows().map((w) => w.url());
+	const own = await Promise.race([
+		app
+			.evaluate(({ BrowserWindow }) =>
+				BrowserWindow.getAllWindows().map((w) => `${w.getTitle()} | ${w.webContents.getURL()} | shown ${w.isVisible()} | loading ${w.webContents.isLoading()}`)
+			)
+			.catch((e: Error) => [`the app did not answer: ${e.message}`]),
+		new Promise<string[]>((r) => setTimeout(() => r(['the app did not answer within 10 s']), 10_000))
+	]);
+	const read = (f: string, tail: number) => {
+		try {
+			return fs.readFileSync(path.join(profile, f), 'utf8').slice(-tail);
+		} catch (e) {
+			return `${f}: ${(e as Error).message}`;
+		}
+	};
+	let systems = read('settings.json', 100_000);
+	try {
+		const parsed = JSON.parse(systems) as { systems?: { id: string; origin: string; name: string }[]; activeSystemId?: string };
+		systems = JSON.stringify({ systems: parsed.systems?.map((x) => ({ id: x.id, origin: x.origin, name: x.name })), active: parsed.activeSystemId });
+	} catch {
+		// shown as it is
+	}
+	return [`Playwright's pages: ${seen.join(', ')}`, `the app's windows:\n${own.join('\n')}`, `settings: ${systems}`, `log:\n${read(path.join('logs', 'desktop.log'), 6000)}`].join('\n');
 }
 
 async function signIn(): Promise<void> {

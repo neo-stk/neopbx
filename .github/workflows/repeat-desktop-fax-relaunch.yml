@@ -1,0 +1,80 @@
+# #1931: the desktop app's fax printer tests with CUPS, the relaunch after
+# SIGTERM among them, 20 times, with the window dump of
+# e2e/fax-printer.spec.ts when a start opens no window on the stack.
+# Temporary: on a -repeat branch only (lead/neopbx/tools/repeat-job.yml).
+name: repeat desktop fax relaunch
+on:
+  push:
+    branches: [flake-1931-repeat, flake-1931-red]
+concurrency:
+  group: repeat
+  queue: max
+permissions:
+  contents: read
+jobs:
+  repeat:
+    name: desktop fax relaunch (rep ${{ matrix.rep }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        rep: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    defaults:
+      run:
+        shell: bash
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
+          fetch-depth: 1
+      - uses: ./.github/actions/node
+        with:
+          lockfiles: |
+            apps/desktop/package-lock.json
+            web-ui/package-lock.json
+      - uses: ./.github/actions/go
+      - name: Install the app's packages
+        working-directory: apps/desktop
+        run: npx -y npm@11.6.2 ci --no-audit --no-fund
+      - name: Electron's binary, tried again when the download breaks
+        working-directory: apps/desktop
+        run: |
+          for i in 1 2 3; do
+            node node_modules/electron/install.js && exit 0
+            sleep $((20 * i))
+          done
+          exit 1
+      - name: CUPS, its filters and ipptool for the fax printer
+        run: |
+          bash .github/actions/apt/sources.sh
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cups cups-client cups-filters cups-ipp-utils ghostscript
+          sudo usermod -aG lpadmin,sudo "$USER"
+          sudo systemctl start cups
+          lpstat -r
+      - name: Build the web app, the server and devseed, and start the test stack
+        run: |
+          (cd web-ui && npx -y npm@11.6.2 ci --no-audit --no-fund && npm run build)
+          (cd neopbx-server && go run ./cmd/embed-webui \
+            && CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/bin/neopbx-server" . \
+            && CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/bin/devseed" ./cmd/devseed)
+          s=.github/test-stack/up.sh
+          STACK_SESSION_LIMIT=off $s start main "$RUNNER_TEMP/bin"
+          {
+            echo "NEOPBX_URL=$($s url main)"
+            echo "E2E_SECRETS_DIR=$($s secrets main)"
+          } >> "$GITHUB_ENV"
+      - name: The fax printer's tests in Electron
+        working-directory: apps/desktop
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          node build.ts
+          node build-fax-printer.ts
+          FAX_E2E=cups xvfb-run -a npx playwright test e2e/fax-printer.spec.ts --retries=0
+      - name: The server's log
+        if: failure()
+        run: .github/test-stack/up.sh logs main || true
