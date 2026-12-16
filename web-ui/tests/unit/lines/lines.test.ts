@@ -279,6 +279,7 @@ describe('what an emergency call does', () => {
 				name: 'Sales',
 				text: 'Calls from Sales go out over Sales line, then Main line and show +493023125100.',
 				lastResort: '',
+				hiding: '',
 				off: 'The line chosen for Sales is off, so its calls take the other lines in this order.'
 			}
 		]);
@@ -313,6 +314,33 @@ describe('what an emergency call does', () => {
 			'As a last resort the call takes Backup line, then 1 line you cannot see, lines of other companies. The emergency service may then see the number of the line it takes.',
 			"As a last resort the call takes 1 line you cannot see, a line of another company. The emergency service may then see that line's number."
 		]);
+	});
+
+	test('a line that cannot send the emergency caller ID is named under its route (P42a)', () => {
+		const s = emergencyStatement(
+			{
+				numbers: ['112'],
+				routes: [
+					route({
+						lines: [
+							{ trunk_id: '1', caller_id: '+493023125099', last_resort: false, hides_caller_id: true },
+							{ trunk_id: '2', caller_id: '+493023125099', last_resort: false }
+						]
+					}),
+					route({ department_id: '7', lines: [{ trunk_id: '2', caller_id: '', last_resort: false }] })
+				],
+				callers: []
+			},
+			lineName,
+			deptName,
+			phone,
+			t,
+			tn
+		);
+		expect(s.topHiding).toBe(
+			`${lineName('1')} cannot send the emergency caller ID: emergency calls over it show the line's own number.`
+		);
+		expect(s.departments.map((d) => d.hiding)).toEqual(['']);
 	});
 
 	test("a route without other companies' lines says nothing about them", () => {

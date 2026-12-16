@@ -73905,6 +73905,10 @@
           "last_resort": {
             "type": "boolean",
             "description": "True in multi-company mode for a line only other companies may use: the call takes it after every line its company may use, and the emergency service may then see that line's number. Lines the person may not see carry it too."
+          },
+          "hides_caller_id": {
+            "type": "boolean",
+            "description": "True for a line that cannot send the emergency caller ID (chosen before that was refused): its calls show the line's own number, whatever caller_id says. Left out when false."
           }
         }
       },
@@ -77749,7 +77753,8 @@
               "number_emergency",
               "phone_config_not_loaded",
               "site_emergency_line",
-              "asterisk_outdated"
+              "asterisk_outdated",
+              "emergency_line_caller_id"
             ]
           },
           "severity": {
