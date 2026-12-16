@@ -34,6 +34,7 @@ import (
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/securitymail"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 )
 
@@ -129,6 +130,38 @@ type change struct {
 	tell     bool
 }
 
+// mint makes proofs; only this package holds it (decision P151d)
+var mint = signinproof.Minter()
+
+// ProofOf is the proof the stores of sign-in settings take, once the
+// request passed the rules of its declared route: Changes before the
+// handler, Change, ChangeTellingFirst or ChangeRoles in it, SessionOnly
+// after the step-up. Before that, and on a route without the declaration,
+// it is the zero value, which every such store refuses.
+func ProofOf(r *http.Request) signinproof.Proof {
+	c, ok := r.Context().Value(changeKey{}).(*change)
+	if !ok || !c.answered || c.h.kind == KindTests {
+		return signinproof.Proof{}
+	}
+	return mint(c.h.area, 0)
+}
+
+// Own is the proof a person holds for a change of their own account's
+// sign-in: a browser session or an app sign-in, never an API token and
+// never "sign in as", after a step-up, or once the handler checked the
+// account's current password itself (verified). It is good for that
+// account alone.
+func Own(r *http.Request, a *authn.Service, verified bool) signinproof.Proof {
+	p := authn.From(r)
+	if p == nil || p.Token != nil || p.Impersonator != nil || (p.Session == nil && p.App == nil) {
+		return signinproof.Proof{}
+	}
+	if !verified && !a.SessionSteppedUp(r) {
+		return signinproof.Proof{}
+	}
+	return mint(signinproof.AreaOwnAccount, p.Account.ID)
+}
+
 func (h *declared) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	c := &change{h: h}
 	r = r.WithContext(context.WithValue(r.Context(), changeKey{}, c))
@@ -137,7 +170,11 @@ func (h *declared) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.next.ServeHTTP(w, r)
 		return
 	case KindSessionOnly:
-		h.a.RequireStepUp(h.next).ServeHTTP(w, r)
+		h.a.RequireStepUp(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// Only a browser session after its step-up gets here
+			c.answered = !byToken(r)
+			h.next.ServeHTTP(w, r)
+		})).ServeHTTP(w, r)
 		return
 	}
 	if h.kind == KindChanges && !c.apply(w, r, nil) {
@@ -420,3 +457,25 @@ func (s *status) Write(b []byte) (int, error) {
 }
 
 func (s *status) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
+// OwnChange is Own for a handler that changes its own account's sign-in.
+// An account without a system role needs no proof. For one with a system
+// role and no proof it answers 403 and reports false: step_up_required for
+// a session or app sign-in that has not stepped up, not_while_impersonating
+// for "sign in as", token_sign_in_settings_off for an API token.
+func OwnChange(w http.ResponseWriter, r *http.Request, a *authn.Service, verified bool) (signinproof.Proof, bool) {
+	proof := Own(r, a, verified)
+	p := authn.From(r)
+	if proof.Valid() || p == nil || p.Account.SystemRole == "" {
+		return proof, true
+	}
+	switch {
+	case p.Token != nil:
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.token_sign_in_settings_off", "token_sign_in_settings_off")
+	case p.Impersonator != nil:
+		routeutil.Fail(w, r, http.StatusForbidden, "api_errors.not_while_impersonating", "not_while_impersonating")
+	default:
+		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.step_up_required", nil), "step_up_required")
+	}
+	return proof, false
+}
