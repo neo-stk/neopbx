@@ -261,6 +261,9 @@ helper_table() {
 # caps CONTAINER FIELD: a capability set of the container's first process
 caps() { docker exec "$1" sed -n "s/^$2:[[:space:]]*//p" /proc/1/status; }
 
+FW_PASSWORD=$(owner_password)
+fw_acl_check docker logs "$ASTERISK"
+
 step "the firewall helper: update --sip-firewall adds it, the server holds no right to the firewall"
 keep_logs
 [ "$(fw_mode)" = acl ] || fail "the Security page says $(fw_mode) before the helper runs"

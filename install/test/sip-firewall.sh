@@ -139,3 +139,49 @@ fw_check() {
 	grep -q '"code":"refused"' <<<"$answer" || fail "another user in the server's group gets $answer"
 	pass "the server's user is answered; another user cannot connect, and in the server's group is refused"
 }
+
+# fw_logged PATTERN LOGGER...: the log the command prints has a line with
+# the fixed text PATTERN
+fw_logged() {
+	local pattern=$1
+	shift
+	"$@" 2>&1 | grep -qF -- "$pattern"
+}
+
+# fw_acl_check LOGGER...: without the firewall, Asterisk's list rejects a
+# blocked address with 403, and the log filter between Asterisk and its log
+# (neopbx-asterisk-log) keeps Asterisk's two lines per rejected packet out
+# of the log the command prints: one line when the address is first
+# rejected and one with the count once it has been quiet for a minute. An
+# unrelated line of Asterisk's passes untouched.
+fw_acl_check() {
+	local id i
+	step "without the firewall: the log counts a blocked address's rejected packets"
+	fw_net_up
+	[ "$(fw_mode)" = acl ] || fail "the Security page says $(fw_mode) before the helper runs"
+	id=$(fw_block)
+	# Asterisk's list takes the block with its next reload: until then the
+	# address is answered as any other
+	for ((i = 0; i < 30; i++)); do
+		fw_answered "$FW_BLOCKED" || true
+		fw_logged "SIP from $FW_BLOCKED is rejected by the address list" "$@" && break
+		sleep 1
+	done
+	fw_logged "SIP from $FW_BLOCKED is rejected by the address list" "$@" ||
+		fail "no first-rejection line of the log filter for $FW_BLOCKED"
+	for ((i = 0; i < 3; i++)); do
+		[ "$(fw_options "$FW_BLOCKED")" = answered ] || fail "Asterisk's list does not answer the blocked address with a refusal"
+	done
+	fw_answered "$FW_ALLOWED" || fail "the address that is not blocked gets no answer"
+	fw_logged "SIP ACL: Rejecting '$FW_BLOCKED'" "$@" && fail "Asterisk's ACL line for $FW_BLOCKED reached the log"
+	fw_logged "Incoming SIP message from $FW_BLOCKED:" "$@" && fail "Asterisk's res_pjsip_acl line for $FW_BLOCKED reached the log"
+	fw_logged "probe@$FW_ALLOWED" "$@" || fail "Asterisk's line about the address that is not blocked did not pass"
+	pass "Asterisk rejects the blocked address; its two lines are out of the log, the filter's first line in, other lines pass"
+	wait_for "the count once the address was quiet for a minute" 100 \
+		fw_logged "SIP from $FW_BLOCKED: " "$@"
+	"$@" 2>&1 | grep -E -- "SIP from $FW_BLOCKED: [0-9]+ messages? rejected by the address list" | grep -qvE ': [012] messages? ' ||
+		fail "the count of $FW_BLOCKED is not at least three: $("$@" 2>&1 | grep -F "SIP from $FW_BLOCKED: ")"
+	pass "the count line follows a quiet minute"
+	fw_api DELETE "/api/security/addresses/$id" >/dev/null
+	fw_net_down
+}

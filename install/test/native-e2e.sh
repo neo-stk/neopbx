@@ -358,6 +358,9 @@ pass "Asterisk runs the new tree, the old one is kept, the server reconnected"
 FIREWALL=neopbx-sip-firewall.service
 helper_table() { nft list table inet "$FW_TABLE"; }
 
+FW_PASSWORD=$(owner_password)
+fw_acl_check journalctl -u "$ASTERISK" -o cat --no-pager
+
 step "the firewall helper: update --sip-firewall adds it, the server holds no right to the firewall"
 [ "$(fw_mode)" = acl ] || fail "the Security page says $(fw_mode) before the helper runs"
 bash "$manager" update --sip-firewall --from "$work/c" 2>&1 | tee "$work/update-fw.out"
