@@ -21,19 +21,38 @@ class FakeRegistry implements WindowsRegistry {
 
   Object? get(RegistryHive hive, String key, [String? name]) => values[path(hive, key, name)];
 
+  /// A value of another type throws, as Windows answers ERROR_UNSUPPORTED_TYPE; a NUL inside a string
+  /// throws as the advapi32 layer does.
   @override
   String? readString(RegistryHive hive, String key, String? name, {bool view64 = false}) {
     _check();
     if (view64) this.view64.add(key);
     final v = values[path(hive, key, name)];
-    return v is String ? v : null;
+    if (v == null) return null;
+    if (v is! String) throw const RegistryException(1630, 'fake: not a string');
+    if (v.replaceFirst(RegExp(r'\x00+$'), '').contains('\x00')) {
+      throw const RegistryException(registryInvalidData, 'fake: a NUL inside');
+    }
+    return v;
   }
 
   @override
   int? readDword(RegistryHive hive, String key, String name) {
     _check();
     final v = values[path(hive, key, name)];
-    return v is int ? v : null;
+    if (v == null) return null;
+    if (v is! int) throw const RegistryException(1630, 'fake: not a DWORD');
+    return v;
+  }
+
+  @override
+  int? valueType(RegistryHive hive, String key, String? name) {
+    _check();
+    return switch (values[path(hive, key, name)]) {
+      null => null,
+      String() => 1,
+      _ => 4,
+    };
   }
 
   @override

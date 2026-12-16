@@ -309,15 +309,21 @@ typedef MachineServer = ({String? server, bool refused});
 /// view where the 64-bit MSI writes.
 MachineServer readMachineServer(WindowsRegistry registry) {
   const none = (server: null, refused: false);
+  final String? value;
   try {
-    final value = registry.readString(RegistryHive.localMachine, machineServerKey, 'Server', view64: true);
-    if (value == null || value.trim().isEmpty) return none;
-    final server = administratorServer(value);
-    appLog?.log('preset_server', {'from': 'msi', 'taken': server != null});
-    return (server: server, refused: server == null);
+    // HKLM only: a value an account could write itself is never an administrator's
+    value = registry.readString(RegistryHive.localMachine, machineServerKey, 'Server', view64: true);
+  } on RegistryException catch (e) {
+    // There, but not a string, with a NUL inside, or not readable: refused, and said
+    appLog?.log('preset_server', {'from': 'msi', 'taken': false, 'error': e.code});
+    return (server: null, refused: true);
   } on Object {
     return none;
   }
+  if (value == null || value.trim().isEmpty) return none;
+  final server = administratorServer(value);
+  appLog?.log('preset_server', {'from': 'msi', 'taken': server != null});
+  return (server: server, refused: server == null);
 }
 
 /// The registry [machineServerProvider] reads (tests give their own).

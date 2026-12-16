@@ -283,17 +283,28 @@ void main() {
           machineServerDiagnosticLine((server: 'https://pbx.fernhill.example', refused: false)),
           'MSI server: set',
         );
-        // No value, an empty one, or a registry that does not answer: nothing
+        // No value or an empty one: nothing
         expect(read(null), (server: null, refused: false));
         expect(read('   '), (server: null, refused: false));
-        expect(readMachineServer(FakeRegistry()..failing = true), (server: null, refused: false));
-        // The log says it was taken once and refused three times, never the address
+        // HKLM only: the same value under HKCU, which the account writes itself, is no preset
+        final mine = FakeRegistry()
+          ..set(RegistryHive.currentUser, machineServerKey, 'Server', 'https://pbx.fernhill.example');
+        expect(readMachineServer(mine), (server: null, refused: false));
+        // A registry that refuses, a value of another type, or one with a NUL inside: refused and logged
+        expect(readMachineServer(FakeRegistry()..failing = true), (server: null, refused: true));
+        final typed = FakeRegistry()..set(RegistryHive.localMachine, machineServerKey, 'Server', 1);
+        expect(readMachineServer(typed), (server: null, refused: true));
+        expect(read('https://pbx.fernhill.example\x00https://elsewhere.example'), (server: null, refused: true));
+        // The log says it was taken once and refused six times, with Windows' code where there is one,
+        // never the address
         await log.flush(limit: const Duration(minutes: 1));
         final lines = File(log.path).readAsLinesSync();
         final records = [for (final l in lines) jsonDecode(l) as Map<String, Object?>]
             .where((r) => r['event'] == 'preset_server')
             .toList();
-        expect([for (final r in records) r['taken']], [true, false, false, false]);
+        expect([for (final r in records) r['taken']], [true, false, false, false, false, false, false]);
+        expect([for (final r in records.skip(4)) r['error']], [5, 1630, registryInvalidData]);
+        expect(lines.join('\n'), isNot(contains('elsewhere')));
         expect(records.every((r) => r['from'] == 'msi'), isTrue);
         expect(lines.join('\n'), isNot(contains('fernhill')));
       },

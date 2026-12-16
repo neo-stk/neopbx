@@ -31,6 +31,10 @@ abstract class WindowsRegistry {
   /// A REG_DWORD value.
   int? readDword(RegistryHive hive, String key, String name);
 
+  /// The type Windows keeps a value as (REG_SZ is 1, REG_DWORD 4), or null
+  /// when it is not there.
+  int? valueType(RegistryHive hive, String key, String? name);
+
   /// Writes a REG_SZ value, making the key when it is not there.
   void writeString(RegistryHive hive, String key, String? name, String value);
 
@@ -54,6 +58,8 @@ class _NoRegistry implements WindowsRegistry {
   @override
   int? readDword(RegistryHive hive, String key, String name) => _fail();
   @override
+  int? valueType(RegistryHive hive, String key, String? name) => _fail();
+  @override
   void writeString(RegistryHive hive, String key, String? name, String value) => _fail();
   @override
   void deleteValue(RegistryHive hive, String key, String name) => _fail();
@@ -64,6 +70,11 @@ class _NoRegistry implements WindowsRegistry {
 const _errorSuccess = 0;
 const _errorFileNotFound = 2;
 const _errorMoreData = 234;
+
+/// ERROR_INVALID_DATA: a string with a NUL inside it, read as refused, not
+/// cut short at the NUL.
+const registryInvalidData = 13;
+const _rrfRtAny = 0x0000ffff;
 const _rrfRtRegSz = 0x00000002;
 const _rrfRtRegExpandSz = 0x00000004;
 const _rrfRtRegDword = 0x00000010;
@@ -160,8 +171,14 @@ class _Advapi32Registry implements WindowsRegistry {
             if (r != _errorSuccess) throw RegistryException(r, 'read $key');
             final units = size.value ~/ 2;
             final text = data.cast<Uint16>().asTypedList(units);
-            final end = text.indexOf(0);
-            return String.fromCharCodes(end < 0 ? text : text.sublist(0, end));
+            var end = text.length;
+            while (end > 0 && text[end - 1] == 0) {
+              end--;
+            }
+            if (text.sublist(0, end).contains(0)) {
+              throw RegistryException(registryInvalidData, 'read $key: a NUL inside');
+            }
+            return String.fromCharCodes(text.sublist(0, end));
           } finally {
             calloc.free(data);
           }
@@ -186,6 +203,19 @@ class _Advapi32Registry implements WindowsRegistry {
       calloc
         ..free(data)
         ..free(size);
+    }
+  });
+
+  @override
+  int? valueType(RegistryHive hive, String key, String? name) => _named(key, name, (k, n) {
+    final type = calloc<Uint32>();
+    try {
+      final r = _get(_root(hive), k, n, _rrfRtAny, type, nullptr, nullptr);
+      if (r == _errorFileNotFound) return null;
+      if (r != _errorSuccess) throw RegistryException(r, 'read $key');
+      return type.value;
+    } finally {
+      calloc.free(type);
     }
   });
 
