@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io' show Platform, ProcessSignal, exit;
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/services.dart';
@@ -22,7 +21,6 @@ import '../features/settings/settings_providers.dart';
 import '../l10n/l10n.dart';
 import 'providers.dart';
 import 'router.dart';
-import 'session_end.dart';
 
 /// The app: the theme in light and dark, the 26 languages, the router.
 class NeoPbxApp extends ConsumerStatefulWidget {
@@ -36,7 +34,6 @@ class _NeoPbxAppState extends ConsumerState<NeoPbxApp> {
   StreamSubscription<String>? _enrolLinks;
   StreamSubscription<String>? _desktopLinks;
   AppLifecycleListener? _desktopLifecycle;
-  StreamSubscription<ProcessSignal>? _sessionEnd;
 
   @override
   void initState() {
@@ -44,18 +41,6 @@ class _NeoPbxAppState extends ConsumerState<NeoPbxApp> {
     Future.microtask(_listenForEnrolmentLinks);
     if (isDesktopPlatform) {
       Future.microtask(_listenForDesktopLinks);
-      // Linux ends a session's programs with a signal: the app goes without
-      // its question and says why in its log (#1819).
-      if (Platform.isLinux) {
-        _sessionEnd = watchSessionEnd(
-          signals: sessionEndSignals(),
-          onEnd: (source) async {
-            appLog?.log('session_ending', {'source': source});
-            await appLog?.close();
-          },
-          exit: exit,
-        );
-      }
       _desktopLifecycle = AppLifecycleListener(
         onStateChange: (state) => appLog?.log('lifecycle', {'state': state.name}),
         onExitRequested: () async {
@@ -157,7 +142,6 @@ class _NeoPbxAppState extends ConsumerState<NeoPbxApp> {
     unawaited(_enrolLinks?.cancel());
     unawaited(_desktopLinks?.cancel());
     _desktopLifecycle?.dispose();
-    unawaited(_sessionEnd?.cancel());
     super.dispose();
   }
 

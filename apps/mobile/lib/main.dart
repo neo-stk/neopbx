@@ -1,11 +1,12 @@
 import 'dart:async';
-import 'dart:io' show Platform;
+import 'dart:io' show Platform, exit;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/app.dart';
 import 'app/providers.dart';
+import 'app/session_end.dart';
 import 'core/api/http_api_caller.dart' show appVersion;
 import 'core/licences.dart';
 import 'core/logging/app_log.dart';
@@ -27,6 +28,18 @@ Future<void> main([List<String> args = const []]) async {
   WidgetsFlutterBinding.ensureInitialized();
   registerFontLicences();
   final container = createAppContainer();
+  // Linux ends a session's programs with a signal: the app goes without its question and says why in its
+  // log (#1819). Watched before the start line, so a session that ends right after it finds the watch there
+  if (Platform.isLinux) {
+    watchSessionEnd(
+      signals: sessionEndSignals(),
+      onEnd: (source) async {
+        appLog?.log('session_ending', {'source': source});
+        await appLog?.close();
+      },
+      exit: exit,
+    );
+  }
   // On a computer the window opens in its place before its first frame, so
   // it does not jump (P87).
   if (isDesktopPlatform) {
