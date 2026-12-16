@@ -27,14 +27,26 @@ runs:
         LOCKFILES: ${{ inputs.lockfiles }}
       run: |
         hash=$(while read -r f; do [ -z "$f" ] || sha256sum "$f"; done <<<"$LOCKFILES" | sha256sum | cut -c1-16)
-        {
-          echo "path=$(npm config get cache)"
-          echo "hash=$hash"
-        } >>"$GITHUB_OUTPUT"
+        echo "hash=$hash" >>"$GITHUB_OUTPUT"
+        # In the job's environment: the cache's save at the end of the job
+        # reads the path again, and there step outputs are empty (#1903)
+        echo "NEOPBX_NPM_CACHE_PATH=$(npm config get cache)" >>"$GITHUB_ENV"
 
+    # actions/cache itself, not ./.github/actions/cache: nested one composite
+    # action deeper, the save at the end of the job loses its inputs (#1903).
+    # Runs on main save, the rest only restore (#1687).
     - name: npm's downloads from the cache
-      uses: ./.github/actions/cache
+      if: github.ref == 'refs/heads/main'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ steps.npm.outputs.path }}
+        path: ${{ env.NEOPBX_NPM_CACHE_PATH }}
+        key: npm-${{ runner.os }}-${{ runner.arch }}-${{ steps.npm.outputs.hash }}
+        restore-keys: npm-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: npm's downloads from the cache (restore only)
+      if: github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ env.NEOPBX_NPM_CACHE_PATH }}
         key: npm-${{ runner.os }}-${{ runner.arch }}-${{ steps.npm.outputs.hash }}
         restore-keys: npm-${{ runner.os }}-${{ runner.arch }}-

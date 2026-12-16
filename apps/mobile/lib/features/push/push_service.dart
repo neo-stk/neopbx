@@ -248,7 +248,14 @@ class PushService {
   Future<void> _syncNow(String systemId) async {
     if (_disposed || !_signedIn.contains(systemId)) return;
     final device = _calls.appDeviceOf(systemId);
-    if (device == null || _tokens == null) return;
+    if (_tokens == null) return;
+    if (device == null) {
+      // Only a sign-in the server told "no extension" registers for the
+      // account. At a cold start the calling device is not known yet; the
+      // registration it has stays (#1614).
+      if (_calls.noExtensionOf(systemId)) return _syncAccount(systemId);
+      return;
+    }
     var state = await _state(systemId);
     if (state == null || state.deviceId != device.deviceId || state.credential.isEmpty) {
       // A new sign-in or a new calling device: a new credential, and the
@@ -286,6 +293,39 @@ class PushService {
       } on ApiException catch (e) {
         _trace('registration ${registration.platform}: ${e.failure.name} ${e.status} ${e.code}');
         // Tried again with the next credentials or token.
+      }
+    }
+  }
+
+  // A sign-in without a calling device (no extension) registers the alert
+  // token for the account's notices: messages, voicemail and faxes still
+  // wake the phone, calls never do (#1614). Its state has no device id.
+  Future<void> _syncAccount(String systemId) async {
+    var state = await _state(systemId);
+    if (state == null || state.deviceId.isNotEmpty || state.credential.isEmpty) {
+      state = PushSystemState(deviceId: '', credential: newDeviceCredential(_random));
+      await _saveState(systemId, state);
+      _registered.removeWhere((k) => k.startsWith('$systemId|'));
+    }
+    final registrations = _registrations(state.credential).where((r) => r.platform != 'ios_voip').toList();
+    if (registrations.isEmpty) return;
+    final api = await _apiFor(systemId);
+    if (api == null) return;
+    for (final registration in registrations) {
+      final key = '$systemId||${registration.platform}|${registration.token}';
+      if (_registered.contains(key)) continue;
+      try {
+        final serverId = await api.registerAccount(registration: registration);
+        _registered.add(key);
+        _trace('registered ${registration.platform} for the account, relay id ${serverId.isNotEmpty}');
+        if (serverId != state!.serverId) {
+          state = state.withServerId(serverId);
+          await _saveState(systemId, state);
+          // The native side drops wakes of servers it does not know (#869)
+          unawaited(_publishServerIds());
+        }
+      } on ApiException catch (e) {
+        _trace('account registration ${registration.platform}: ${e.failure.name} ${e.status} ${e.code}');
       }
     }
   }
