@@ -6,6 +6,7 @@
   Nothing is published yet; the designer opens next.
 -->
 <script lang="ts">
+	import { departmentHours } from '#lib/callflows/officehours.ts';
 	import {
 		checkFlow,
 		createFlow,
@@ -123,13 +124,12 @@
 			return doc;
 		}
 		const dept = departmentId || departments.find((d) => d.is_default)?.id || '';
-		const own = list.filter((x) => !dept || x.department_id === dept);
-		const pick = own.find((x) => x.department_hours) ?? (own.length === 1 ? own[0] : undefined);
+		const pick = departmentHours(list, dept);
 		if (!pick) return doc;
 		return {
 			...doc,
 			nodes: doc.nodes.map((n) =>
-				open.includes(n) ? { ...n, config: { ...n.config, schedule_id: pick.id } } : n
+				open.includes(n) ? { ...n, config: { ...n.config, schedule_id: pick } } : n
 			)
 		};
 	}
