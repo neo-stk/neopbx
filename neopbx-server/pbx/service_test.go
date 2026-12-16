@@ -880,13 +880,15 @@ func TestStatusSaysWhenTheFirstEmergencyTrunkHidesTheCallerID(t *testing.T) {
 	}
 }
 
-// A new block changes pjsip_acl.conf alone: its reload of res_pjsip
-// waits while calls are up and comes once they ended (decision P154). A
-// change of another SIP file still reloads at once.
+// A new block changes pjsip_acl.conf alone: where the firewall already
+// drops it, its reload of res_pjsip waits while calls are up and comes
+// once they ended (decisions P154, P154a). A change of another SIP file
+// still reloads at once.
 func TestTheAddressListDoesNotReloadTheSIPModuleWhileCallsAreUp(t *testing.T) {
 	h := newHarness(t)
 	var up atomic.Bool
 	h.svc.busy = func(context.Context) bool { return up.Load() }
+	h.svc.SetFirewallCovers(func(netip.Prefix) bool { return true })
 	h.start()
 	h.connect(time.Now())
 	reloadsOf := func(module string) int {
@@ -955,4 +957,54 @@ func TestTheAddressListDoesNotReloadTheSIPModuleWhileCallsAreUp(t *testing.T) {
 	if n := reloadsOf("res_pjsip.so"); n != 2 {
 		t.Fatalf("a change of pjsip.conf during a call reloaded res_pjsip.so %d times in all, want 2", n)
 	}
+}
+
+// Only new blocks the firewall drops already wait for a moment without
+// calls. A removed block, a new allowed network, a block without the
+// firewall, or one the firewall does not hold yet reloads res_pjsip at
+// once, calls or not (decision P154a).
+func TestAnUnblockOrABlockTheFirewallDoesNotDropReloadsAtOnce(t *testing.T) {
+	h := newHarness(t)
+	h.svc.busy = func(context.Context) bool { return true }
+	covered := map[string]bool{}
+	var firewall atomic.Bool
+	h.svc.SetFirewallCovers(func(p netip.Prefix) bool { return firewall.Load() && covered[p.String()] })
+	h.start()
+	h.connect(time.Now())
+	reloads := func() int {
+		n := 0
+		for _, m := range h.link.Reloads() {
+			if m == "res_pjsip.so" {
+				n++
+			}
+		}
+		return n
+	}
+	step := func(what string, acl astconf.ACL, wantReload bool) {
+		t.Helper()
+		before := reloads()
+		h.change(func(m *Model) { m.Asterisk.ACL = acl })
+		if got := reloads() - before; got != map[bool]int{true: 1, false: 0}[wantReload] {
+			t.Fatalf("%s during a call: res_pjsip.so reloaded %d times, want reload %v", what, got, wantReload)
+		}
+	}
+	// Without the firewall a new block takes effect at once, as before
+	step("a block without the firewall", astconf.ACL{Deny: []string{"192.0.2.66/32"}}, true)
+	// With it, a block it holds waits; one it does not hold yet does not
+	firewall.Store(true)
+	covered["192.0.2.67/32"] = true
+	step("a block the firewall drops", astconf.ACL{Deny: []string{"192.0.2.66/32", "192.0.2.67/32"}}, false)
+	step("a block the firewall does not hold yet", astconf.ACL{Deny: []string{"192.0.2.66/32", "192.0.2.67/32", "192.0.2.68/32"}}, true)
+	// The office is unblocked: at once, also while a held block waits
+	covered["192.0.2.69/32"] = true
+	step("another block the firewall drops", astconf.ACL{Deny: []string{"192.0.2.66/32", "192.0.2.67/32", "192.0.2.68/32", "192.0.2.69/32"}}, false)
+	step("an unblock", astconf.ACL{Deny: []string{"192.0.2.67/32", "192.0.2.68/32", "192.0.2.69/32"}}, true)
+	if strings.Contains(h.file(astconf.FilePJSIPACL), "192.0.2.66/32") {
+		t.Fatalf("the unblocked address is still in the file:\n%s", h.file(astconf.FilePJSIPACL))
+	}
+	// A new allowed network takes effect at once, alone or with a block
+	step("a new allowed network", astconf.ACL{Deny: []string{"192.0.2.67/32", "192.0.2.68/32", "192.0.2.69/32"}, Permit: []string{"198.51.100.0/24"}}, true)
+	covered["192.0.2.70/32"] = true
+	step("a block the firewall drops with a new allowed network",
+		astconf.ACL{Deny: []string{"192.0.2.67/32", "192.0.2.68/32", "192.0.2.69/32", "192.0.2.70/32"}, Permit: []string{"198.51.100.0/24", "203.0.113.0/24"}}, true)
 }

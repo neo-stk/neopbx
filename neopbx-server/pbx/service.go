@@ -7,6 +7,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -271,6 +273,9 @@ type Service struct {
 	eng   *engine.Engine
 	// busy replaces callsUp in tests.
 	busy func(context.Context) bool
+	// firewallCovers says whether the firewall drops a network's SIP
+	// packets now (SetFirewallCovers); guarded by mu
+	firewallCovers func(netip.Prefix) bool
 
 	changed  chan struct{}
 	requests chan applyRequest
@@ -342,7 +347,9 @@ type state struct {
 	pendingAt       time.Time
 	// aclHeld says the pending res_pjsip.so reload is one the address
 	// list alone asked for, held while calls are up (holdACL).
-	aclHeld      bool
+	aclHeld bool
+	// aclLoaded is pjsip_acl.conf as Asterisk last loaded it
+	aclLoaded    []byte
 	loginPending int
 
 	restartFiles []string
@@ -850,15 +857,17 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 		return fail(ErrCodeWrite, ctx.Err())
 	}
 	// A new block in the address list changes pjsip_acl.conf alone. Its
-	// reload of res_pjsip waits while calls are up (decision P154): the
-	// firewall set, where the server manages one, already drops the
-	// address, and a reload of the SIP module touches every call.
+	// reload of res_pjsip waits while calls are up, since a reload of the
+	// SIP module touches every call, but only where the firewall set
+	// already drops the new blocks and the change adds blocks and nothing
+	// else. A removed block, a new allowed network, or a block the
+	// firewall does not drop yet reloads at once (decisions P154, P154a).
 	busy := s.callsUp(ctx)
 	s.mu.Lock()
 	before := s.st.applied
 	aclOnly := len(model.LoginChanges) == 0 && before != nil && pjsipOthersEqual(before, files) &&
 		(s.st.aclHeld || (!s.st.pending["res_pjsip.so"] && !bytes.Equal(before[astconf.FilePJSIPACL], files[astconf.FilePJSIPACL])))
-	hold := aclOnly && busy
+	hold := aclOnly && busy && s.onlyDropped(s.st.aclLoaded, files[astconf.FilePJSIPACL])
 	var opts astconf.Options
 	if (s.st.pending["res_pjsip.so"] && !(s.st.aclHeld && hold)) || len(model.LoginChanges) > 0 {
 		opts.Reload = append(opts.Reload, "res_pjsip.so")
@@ -906,6 +915,10 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	}
 	s.dir.set(model.Extensions, model.Devices)
 	s.mu.Lock()
+	if before == nil && !s.st.pending["res_pjsip.so"] {
+		// Asterisk reads the files at hand
+		s.st.aclLoaded = files[astconf.FilePJSIPACL]
+	}
 	s.st.applied, s.st.revision = files, rev
 	s.st.emergency = emergencyStatus(model.Asterisk)
 	s.st.natConfigured = model.Asterisk.System.ExternalAddress != ""
@@ -918,6 +931,11 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 			delete(s.st.pending, module)
 			if module == "res_pjsip.so" {
 				s.st.aclHeld = false
+				// A held reload counts as done for astconf; Asterisk
+				// still has the list it had
+				if !rl.held {
+					s.st.aclLoaded = files[astconf.FilePJSIPACL]
+				}
 			}
 		}
 	}
@@ -1264,6 +1282,70 @@ func (s *Service) observe(ev asterisk.Event) {
 // aclRecheck is how often a held ACL reload looks whether the calls have
 // ended.
 const aclRecheck = 30 * time.Second
+
+// SetFirewallCovers tells the service whether the firewall drops every
+// SIP packet from a network now (security.SIPBlocker.Covers).
+func (s *Service) SetFirewallCovers(covers func(netip.Prefix) bool) {
+	s.mu.Lock()
+	s.firewallCovers = covers
+	s.mu.Unlock()
+}
+
+// onlyDropped reports whether the address list now differs from the one
+// Asterisk loaded only by blocks the firewall drops already: no block
+// gone, no allowed network added or gone. Called with s.mu held.
+func (s *Service) onlyDropped(loaded, now []byte) bool {
+	if loaded == nil || s.firewallCovers == nil {
+		return false
+	}
+	oldDeny, oldPermit := aclLists(loaded)
+	newDeny, newPermit := aclLists(now)
+	if !maps.Equal(oldPermit, newPermit) {
+		return false
+	}
+	added := 0
+	for n := range oldDeny {
+		if !newDeny[n] {
+			return false
+		}
+	}
+	for n := range newDeny {
+		if oldDeny[n] {
+			continue
+		}
+		p, err := netip.ParsePrefix(n)
+		if err != nil {
+			if a, aerr := netip.ParseAddr(n); aerr == nil {
+				p = netip.PrefixFrom(a, a.BitLen())
+			} else {
+				return false
+			}
+		}
+		if !s.firewallCovers(p) {
+			return false
+		}
+		added++
+	}
+	return added > 0
+}
+
+// aclLists reads the networks of pjsip_acl.conf's deny and permit lines.
+func aclLists(b []byte) (deny, permit map[string]bool) {
+	deny, permit = map[string]bool{}, map[string]bool{}
+	for line := range strings.SplitSeq(string(b), "\n") {
+		k, v, ok := strings.Cut(strings.TrimSpace(line), "=")
+		if !ok {
+			continue
+		}
+		switch strings.TrimSpace(k) {
+		case "deny":
+			deny[strings.TrimSpace(v)] = true
+		case "permit":
+			permit[strings.TrimSpace(v)] = true
+		}
+	}
+	return deny, permit
+}
 
 // callsUp reports whether the engine has a call now.
 func (s *Service) callsUp(ctx context.Context) bool {

@@ -185,3 +185,37 @@ func TestTheSIPBlockerFollowsTheListAndEmptiesTheSetAtTheEnd(t *testing.T) {
 		t.Errorf("the set was not emptied at the end: cleared %d", fw.cleared)
 	}
 }
+
+// Covers answers for the set as applied: a network inside one of its
+// entries, written as IPv4 or mapped, and nothing without a firewall or
+// before the first apply (decision P154a).
+func TestTheBlockerSaysWhichNetworksItsSetDrops(t *testing.T) {
+	var none *SIPBlocker
+	if none.Covers(netip.MustParsePrefix("192.0.2.1/32")) {
+		t.Error("no blocker covers a network")
+	}
+	b := &SIPBlocker{Firewall: &recordingFirewall{}}
+	if b.Covers(netip.MustParsePrefix("192.0.2.1/32")) {
+		t.Error("a set never applied covers a network")
+	}
+	entries := []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24"), netip.MustParsePrefix("2001:db8::/48")}
+	b.applied.Store(&entries)
+	for p, want := range map[string]bool{
+		"192.0.2.66/32":        true,
+		"192.0.2.0/25":         true,
+		"192.0.2.0/24":         true,
+		"192.0.0.0/16":         false,
+		"198.51.100.7/32":      false,
+		"::ffff:192.0.2.9/128": true,
+		"2001:db8:0:1::/64":    true,
+		"2001:db9::/48":        false,
+	} {
+		if got := b.Covers(netip.MustParsePrefix(p)); got != want {
+			t.Errorf("Covers(%s) = %v, want %v", p, got, want)
+		}
+	}
+	b.Firewall = nil
+	if b.Covers(netip.MustParsePrefix("192.0.2.66/32")) {
+		t.Error("without the firewall nothing is covered")
+	}
+}

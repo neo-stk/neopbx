@@ -75,7 +75,32 @@ type SIPBlocker struct {
 	mu     sync.Mutex
 	seen   map[netip.Addr]time.Time
 	status atomic.Pointer[SIPBlockStatus]
-	wake   chan struct{}
+	// applied are the networks of the set as the firewall holds it now
+	applied atomic.Pointer[[]netip.Prefix]
+	wake    chan struct{}
+}
+
+// Covers reports whether the firewall drops every SIP packet from the
+// network now: the set as applied holds it whole. Asterisk's reload for a
+// new block may then wait for a moment without calls (decision P154a).
+func (b *SIPBlocker) Covers(p netip.Prefix) bool {
+	if b == nil || b.Firewall == nil {
+		return false
+	}
+	entries := b.applied.Load()
+	if entries == nil {
+		return false
+	}
+	if a := p.Addr(); a.Is4In6() && p.Bits() >= 96 {
+		p = netip.PrefixFrom(a.Unmap(), p.Bits()-96)
+	}
+	p = p.Masked()
+	for _, e := range *entries {
+		if e.Bits() <= p.Bits() && e.Contains(p.Addr()) {
+			return true
+		}
+	}
+	return false
 }
 
 func (b *SIPBlocker) now() time.Time {
@@ -195,6 +220,7 @@ func (b *SIPBlocker) Sync(ctx context.Context) error {
 	} else {
 		at := httpx.TimeOf(b.now())
 		st.AppliedAt = &at
+		b.applied.Store(&entries)
 	}
 	b.status.Store(&st)
 	return err
@@ -223,6 +249,7 @@ func (b *SIPBlocker) Run(ctx context.Context) {
 		}
 		select {
 		case <-ctx.Done():
+			b.applied.Store(nil)
 			clear, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			if err := b.Firewall.Clear(clear); err != nil {
 				logging.Logf("security", "WARN: empty the firewall set of blocked SIP addresses: %v", err)
