@@ -1085,7 +1085,12 @@ Who else can use the install key and the session on the same computer:
   to its own dialer. An emergency call is never refused because the microphone is off or not allowed
   (P84): it is placed with the microphone optional (`CallEngine.dial(microphoneOptional:)`), the
   control centre gets the number and can call back, and the call screen says the microphone is off
-  with Turn on microphone, after which the call tries it again every 2 s for 2 minutes. On a
+  with Turn on microphone, after which the call tries it again every 2 s for 2 minutes. A number
+  the app's list does not know as one (an outside line's `9112`, a site's own number) is asked of
+  the server (`POST /api/emergency/check`, at most 2 s) before the call would be refused for the
+  microphone: when the server reads it as an emergency call for the person at this device, it goes
+  out as the bare number, microphone optional; without its answer the call is refused as before
+  (#1916). On a
   computer the same holds for every call whose microphone goes away during it (#1259): the engine
   watches the system's microphones and the sound the call captures (`MediaEngine.microphoneWatch`,
   the `media-source` statistics). When the one in use is unplugged and another is left, the call

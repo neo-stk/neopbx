@@ -179,14 +179,15 @@ func TestACountryChangeBringsNoFeatureCodeIntoAnEmergencyNumber(t *testing.T) {
 			})
 		}
 		// No plan today has a form beginning with * or # of its own, so a
-		// made-up one, Switzerland with *67 to hide the caller's number.
+		// made-up one, Switzerland with *68 to hide the caller's number
+		// (*67 is read before an emergency number on every server).
 		ch, err := numbering.Get("CH")
 		if err != nil {
 			t.Fatal(err)
 		}
 		hides := *ch
-		hides.AnonymousPrefixes = append(slices.Clone(ch.AnonymousPrefixes), "*67")
-		setCode("hotdesk", "*67117")
+		hides.AnonymousPrefixes = append(slices.Clone(ch.AnonymousPrefixes), "*68")
+		setCode("hotdesk", "*68117")
 		wantProblem(t, f.try(func(tx *store.Tx) error { return checkCountryChange(f.ctx, tx, &hides) }), ErrCountryFeatureCodes)
 		setCode("hotdesk", "*77*")
 		if err := f.try(func(tx *store.Tx) error { return checkCountryChange(f.ctx, tx, &hides) }); err != nil {

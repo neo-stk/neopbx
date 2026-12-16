@@ -450,9 +450,23 @@ class _FakeApiCaller implements ApiCaller {
   List<Map<String, Object?>> liveCalls = <Map<String, Object?>>[];
   Map<String, String> phonebookNames = <String, String>{};
 
+  /// What POST /api/emergency/check says, by dialled string; null fails it.
+  Map<String, String?>? emergencyCheck = <String, String?>{};
+
+  /// Holds POST /api/emergency/check this long, as a slow server does.
+  Duration emergencyCheckDelay = Duration.zero;
+
   @override
   Future<Object?> json(String method, String path, {Map<String, String>? query, Object? body, bool raw = false}) async {
     requests.add(_RecordedRequest(method, path, body));
+
+    if (method == 'POST' && path == '/api/emergency/check') {
+      await Future<void>.delayed(emergencyCheckDelay);
+      final check = emergencyCheck;
+      if (check == null) throw const ApiException(ApiFailure.network, message: 'down');
+      final n = check[(body! as Map<String, Object?>)['number']];
+      return <String, Object?>{'emergency': n != null, 'number': n};
+    }
 
     if (method == 'POST' && path == '/api/webcaller/credentials') {
       throw const ApiException(
@@ -1116,6 +1130,7 @@ void main() {
         wakeRegistrationTimeout: const Duration(seconds: 2),
         idleUnregisterAfter: const Duration(milliseconds: 40),
         emergencyRegistrationWait: const Duration(milliseconds: 300),
+        emergencyCheckWait: const Duration(milliseconds: 200),
         onMissedCall: (sysId, party) async => missedCalls.add((sysId, party)),
         onSignedOut: (sysId, _) async => signedOutSystems.add(sysId),
         onVibrate: () async => vibrateCount++,
@@ -1204,6 +1219,55 @@ void main() {
     // first, and then the call goes through the phone system as the bare
     // number, microphone optional, listed with the phone's call system as
     // a SIP call (P158c (1), P158d (1), (2)).
+    // A number only the server knows as an emergency number (an outside
+    // line's 9112) goes out without the microphone when the server's check
+    // says so; without its answer in time the call is refused as before
+    // (#1916).
+    test('the server\'s check lets a number its list does not know go out without the microphone', () async {
+      final s1 = _system('fernhill');
+      final caller = callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      caller.emergencyCheck = {'9112': '112'};
+      await sync([s1]);
+      permissions.microphone = PermissionState.denied;
+      permissions.requestMicrophoneResult = PermissionState.denied;
+      media.failMicWith = ce.CallEngineErrorCode.microphoneDenied;
+      await service.call('9112');
+      await _pumpMicrotasks();
+      expect(uas['fernhill']!.dialedTargets, ['112']);
+      expect(dialer.openedNumbers, isEmpty);
+      expect(notices.map((x) => x.kind), isNot(contains(CallNoticeKind.microphoneDenied)));
+      final sent = caller.requests.where((r) => r.path == '/api/emergency/check').single.body! as Map<String, Object?>;
+      expect(sent['number'], '9112');
+      expect(sent['device_id'], isNotNull);
+      uas['fernhill']!.sessions.last.simulateRemoteEnd();
+      await _pumpMicrotasks();
+      notices.clear();
+      // An ordinary number: refused for the microphone, as before
+      await service.call('202');
+      await _pumpMicrotasks();
+      expect(uas['fernhill']!.dialedTargets, ['112']);
+      expect(notices.map((x) => x.kind), [CallNoticeKind.microphoneDenied]);
+      notices.clear();
+      // No answer in time, or an error: refused as before
+      caller.emergencyCheckDelay = const Duration(seconds: 5);
+      final slow = service.call('9112');
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      await slow;
+      caller
+        ..emergencyCheckDelay = Duration.zero
+        ..emergencyCheck = null;
+      await service.call('9112');
+      await _pumpMicrotasks();
+      expect(uas['fernhill']!.dialedTargets, ['112']);
+      expect(notices.map((x) => x.kind), [CallNoticeKind.microphoneDenied, CallNoticeKind.microphoneDenied]);
+      // With the microphone allowed the server is not asked
+      final asked = caller.requests.where((r) => r.path == '/api/emergency/check').length;
+      permissions.microphone = PermissionState.granted;
+      await service.call('202');
+      await _pumpMicrotasks();
+      expect(caller.requests.where((r) => r.path == '/api/emergency/check'), hasLength(asked));
+    });
+
     test('a device without a dialer places an emergency number through the phone system', () async {
       final s1 = _system('fernhill');
       callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];

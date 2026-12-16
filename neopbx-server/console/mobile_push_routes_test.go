@@ -51,7 +51,13 @@ func mobileServer(t *testing.T, db *store.DB, upstream *httptest.Server, registe
 
 func waitMobile(t *testing.T, what string, ready func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	waitUpTo(t, 5*time.Second, what, ready)
+}
+
+// waitUpTo waits until ready or fails after limit.
+func waitUpTo(t *testing.T, limit time.Duration, what string, ready func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(limit)
 	for !ready() {
 		if time.Now().After(deadline) {
 			t.Fatalf("waiting for %s", what)

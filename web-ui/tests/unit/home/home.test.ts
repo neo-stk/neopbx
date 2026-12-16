@@ -378,24 +378,24 @@ describe('attentionCopy describes each condition', () => {
 				kind: 'dial_code_emergency',
 				severity: 'warning',
 				count: 2,
-				href: '/admin/lines/emergency',
+				href: '/admin/lines/dial-codes',
 				details: { code: '*31#5', feature: 'status.away', codes: '*31#5, #5' }
 			},
 			title: '2 dial codes call the emergency services',
 			detail: 'Dialling *31#5, #5 calls the emergency services instead of their features.',
-			action: 'Open emergency calls'
+			action: 'Open dial codes'
 		},
 		{
 			item: {
 				kind: 'dial_code_emergency',
 				severity: 'warning',
 				count: 1,
-				href: '/admin/lines/emergency',
+				href: '/admin/lines/dial-codes',
 				details: { code: '*31#5', feature: 'status.away', codes: '*31#5' }
 			},
 			title: 'A dial code calls the emergency services',
 			detail: 'Dialling *31#5 calls the emergency services instead of its feature.',
-			action: 'Open emergency calls'
+			action: 'Open dial codes'
 		},
 		{
 			item: {

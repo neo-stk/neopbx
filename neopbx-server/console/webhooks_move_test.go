@@ -132,7 +132,9 @@ func TestAWaitingDeliveryTheWebhookNoLongerReachesIsNeverSent(t *testing.T) {
 			_ = db.QueryRow(t.Context(), `SELECT status, error FROM webhook_deliveries WHERE event_id = ?`, event).Scan(&st, &msg)
 			return st, msg
 		}
-		waitMobile(t, "the three tries", func() bool {
+		// Rows written straight into the table wake no one: the service takes them at its next poll, up to
+		// five seconds away (webhooks.Options.Poll)
+		waitUpTo(t, 15*time.Second, "the three tries", func() bool {
 			a, _ := status(salesFax)
 			b, _ := status(aCall)
 			c, _ := status(supportFax)

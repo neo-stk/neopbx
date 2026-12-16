@@ -301,7 +301,7 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: tn('home.att_dial_code_detail_one', 'home.att_dial_code_detail_other', item.count, {
 					codes: d.codes ?? d.code ?? ''
 				}),
-				actionLabel: t('home.att_emergency_action')
+				actionLabel: t('home.att_dial_codes_action')
 			};
 		case 'site_emergency_line':
 			return {

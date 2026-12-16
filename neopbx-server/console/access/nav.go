@@ -237,6 +237,7 @@ var navigation = []navAreaDef{
 					{id: "providers", href: "/admin/lines", textKey: "server.nav.providers", keywords: "sip trunks carrier lines", permission: "trunk.view", panel: "trunks"},
 					{id: "outgoing-rules", href: "/admin/lines/outgoing-rules", textKey: "server.nav.outgoing_rules", keywords: "call rules outbound inbound blocked", permission: "route.view", panel: "call_rules"},
 					{id: "emergency", href: "/admin/lines/emergency", textKey: "server.nav.emergency", keywords: "112 911 110 emergency route", permission: "route.view", panel: "call_rules"},
+					{id: "dial-codes", href: "/admin/lines/dial-codes", textKey: "server.nav.dial_codes", keywords: "feature codes star codes status away pickup park voicemail listen whisper barge", permission: "route.view", panel: "call_rules"},
 					{id: "sites", href: "/admin/lines/sites", textKey: "server.nav.sites_links", keywords: "remote sites sbc gateway bridges links inter-pbx other phone systems", permission: "trunk.view", panel: "trunks"},
 				},
 			},
@@ -333,6 +334,7 @@ var panelPages = []PanelPage{
 	{Prefix: "/admin/lines/providers", Section: "trunks"},
 	{Prefix: "/admin/lines/outgoing-rules", Section: "call_rules"},
 	{Prefix: "/admin/lines/emergency", Section: "call_rules"},
+	{Prefix: "/admin/lines/dial-codes", Section: "call_rules"},
 	{Prefix: "/admin/lines/sites", Section: "trunks"},
 	{Prefix: "/admin/lines/links", Section: "trunks"},
 	// Admin > Devices (base prefix covers /admin/devices, /phones/[id], /[id]/keys, /hot-desking)
