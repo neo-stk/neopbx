@@ -94,6 +94,14 @@ var controller = map[string]bool{
 	"(*" + modulePath + "/console/signinsettings.change).apply":       true,
 }
 
+// declarationCalls work only under a declaration of the route.
+var declarationCalls = []string{
+	modulePath + "/console/signinsettings.Change",
+	modulePath + "/console/signinsettings.ChangeTellingFirst",
+	modulePath + "/console/signinsettings.ChangeRoles",
+	modulePath + "/console/signinsettings.ProofOf",
+}
+
 // undeclared touch these stores and need no declaration.
 var undeclared = map[string]string{
 	"POST /api/setup":          "makes the first owner and its settings, only while the server has no account",
@@ -274,6 +282,20 @@ func TestEveryRouteThatTouchesASignInSettingDeclaresIt(t *testing.T) {
 		sort.Strings(session)
 		sort.Strings(held)
 		kind := declared[key]
+		// A route that asks for the declaration's proof or its change
+		// declares it: without, the proof is the zero value and the
+		// route refuses every write
+		var asks []string
+		for _, fn := range declarationCalls {
+			if _, ok := from[fn]; ok {
+				asks = append(asks, trail(from, fn))
+			}
+		}
+		sort.Strings(asks)
+		if len(asks) > 0 && kind == "" && undeclared[key] == "" {
+			t.Errorf("%s asks for the proof or the change of a declaration it does not make (signinsettings.Changes or ChangesPart where it is registered):\n  %s",
+				key, strings.Join(asks, "\n  "))
+		}
 		switch {
 		case undeclared[key] != "":
 			if kind != "" || len(wrote)+len(tested)+len(session)+len(held) == 0 {

@@ -27,6 +27,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/signin"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/securitymail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/session"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinsettings"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 )
@@ -335,19 +336,22 @@ func (h *handlers) insertAccount(r *http.Request, tx *store.Tx, n newAccount, se
 	if err != nil {
 		return 0, nil, err
 	}
-	id, err := authn.CreateAccount(ctx, tx, signinsettings.ProofOf(r), authn.NewAccount{Username: in.Username, PasswordHash: n.hash, EmailConfirmed: !elsewhere,
+	// These routes make accounts without a system role and are not
+	// declared: they hold no proof, and a write that needs one is refused
+	var none signinproof.Proof
+	id, err := authn.CreateAccount(ctx, tx, none, authn.NewAccount{Username: in.Username, PasswordHash: n.hash, EmailConfirmed: !elsewhere,
 		Profile: authn.Profile{
 			Email: strings.TrimSpace(in.Email), FirstName: in.FirstName, LastName: in.LastName, Language: in.Language, TimeZone: in.TimeZone,
 		}}, now)
 	if err != nil {
 		return 0, nil, err
 	}
-	if err := access.SetMembership(ctx, tx, signinsettings.ProofOf(r), id, n.dept, n.role); err != nil {
+	if err := access.SetMembership(ctx, tx, none, id, n.dept, n.role); err != nil {
 		return 0, nil, err
 	}
 	var link *linkAnswer
 	if n.hash == "" {
-		token, end, err := passwordlinks.Create(ctx, tx, signinsettings.ProofOf(r), id, authn.Grants(r).AccountID, passwordlinks.MadeWithCreate, now)
+		token, end, err := passwordlinks.Create(ctx, tx, none, id, authn.Grants(r).AccountID, passwordlinks.MadeWithCreate, now)
 		if err != nil {
 			return 0, nil, err
 		}

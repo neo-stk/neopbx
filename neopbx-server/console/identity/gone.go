@@ -441,7 +441,7 @@ func followAll(ctx context.Context, db *store.DB, list []entryAccount, answers [
 // (account.directory_entry_moved). A DN another directory account has is
 // left alone. It reports whether the entry moved.
 func follow(ctx context.Context, tx *store.Tx, a entryAccount, ans ldap.EntryAnswer, actor auditlog.Actor, now time.Time) (bool, error) {
-	if err := authn.ProvedFor(ctx, tx, directoryProof, a.id); err != nil {
+	if err := authn.ProvedFor(ctx, tx, directoryProof(), a.id); err != nil {
 		return false, err
 	}
 	ref := ldap.EntryRef{DN: a.dn, ID: a.entryID}
@@ -450,7 +450,7 @@ func follow(ctx context.Context, tx *store.Tx, a entryAccount, ans ldap.EntryAns
 	var done bool
 	err := func() error {
 		if newID {
-			if err := learnEntryID(ctx, tx, directoryProof, a.id, a.entryID, ans.ID); err != nil {
+			if err := learnEntryID(ctx, tx, directoryProof(), a.id, a.entryID, ans.ID); err != nil {
 				return err
 			}
 		}
@@ -494,7 +494,7 @@ func entryBack(ctx context.Context, db *store.DB, a entryAccount, actor auditlog
 			store.TimeValue(now), a.id, access.StatusDisabled); err != nil || !ok {
 			return err
 		}
-		if err := lifecycle.Enable(ctx, tx, directoryProof, a.id, now); err != nil {
+		if err := lifecycle.Enable(ctx, tx, directoryProof(), a.id, now); err != nil {
 			return err
 		}
 		enabled = true
@@ -507,7 +507,7 @@ func entryBack(ctx context.Context, db *store.DB, a entryAccount, actor auditlog
 		// entry Active Directory disabled and enabled again is too: both
 		// keep their credentials.
 		if a.reason == "missing" && a.entryID == "" {
-			ended, err := lifecycle.EndCredentials(ctx, tx, directoryProof, a.id, now)
+			ended, err := lifecycle.EndCredentials(ctx, tx, directoryProof(), a.id, now)
 			if err != nil {
 				return err
 			}
@@ -536,7 +536,7 @@ func disableGone(ctx context.Context, db *store.DB, a entryAccount, ans ldap.Ent
 			return err
 		}
 		disabled = true
-		if err := lifecycle.Disable(ctx, tx, directoryProof, a.id, now); err != nil {
+		if err := lifecycle.Disable(ctx, tx, directoryProof(), a.id, now); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE accounts SET directory_disabled_at = ?, directory_disabled_reason = ?, directory_gone_since = NULL WHERE id = ?`,
@@ -577,7 +577,7 @@ func replacedWhileDisabled(ctx context.Context, db *store.DB, a entryAccount, an
 // endReplaced ends the credentials of an account whose DN holds another
 // entry, and adds what ended and both ids to the audit details.
 func endReplaced(ctx context.Context, tx *store.Tx, a entryAccount, ans ldap.EntryAnswer, details map[string]any, now time.Time) (map[string]any, error) {
-	ended, err := lifecycle.EndCredentials(ctx, tx, directoryProof, a.id, now)
+	ended, err := lifecycle.EndCredentials(ctx, tx, directoryProof(), a.id, now)
 	if err != nil {
 		return nil, err
 	}

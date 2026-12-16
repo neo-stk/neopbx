@@ -219,7 +219,7 @@ func (h *handlers) update(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if change && prof.Email != "" {
-			if err := h.queueConfirmation(r, tx, sender, a, prof.Email, base, now); err != nil {
+			if err := h.queueConfirmation(r, tx, proof, false, sender, a, prof.Email, base, now); err != nil {
 				return err
 			}
 		}
@@ -304,10 +304,20 @@ func (h *handlers) mailLimits(w http.ResponseWriter, r *http.Request, email stri
 
 // queueConfirmation makes the link that gives the account the address and
 // mails it there.
-func (h *handlers) queueConfirmation(r *http.Request, tx *store.Tx, sender *securitymail.Sender, a authn.Account, email, base string,
-	now time.Time) error {
+// again mails the link again for the address the account has or waits
+// for, which needs no proof; otherwise the proof makes the link for a new
+// address.
+func (h *handlers) queueConfirmation(r *http.Request, tx *store.Tx, proof signinproof.Proof, again bool, sender *securitymail.Sender, a authn.Account,
+	email, base string, now time.Time) error {
 	ctx := r.Context()
-	token, end, err := emailconfirm.Create(ctx, tx, a.ID, email, now)
+	var token string
+	var end time.Time
+	var err error
+	if again {
+		token, end, err = emailconfirm.Again(ctx, tx, a.ID, email, now)
+	} else {
+		token, end, err = emailconfirm.Create(ctx, tx, proof, a.ID, email, now)
+	}
 	if err != nil {
 		return err
 	}
@@ -357,7 +367,7 @@ func (h *handlers) sendConfirmation(w http.ResponseWriter, r *http.Request) {
 	}
 	sender := securitymail.New(h.d)
 	if err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
-		return h.queueConfirmation(r, tx, sender, a, email, base, now)
+		return h.queueConfirmation(r, tx, signinproof.Proof{}, true, sender, a, email, base, now)
 	}); err != nil {
 		routeutil.Internal(w, r, "confirmation", err)
 		return

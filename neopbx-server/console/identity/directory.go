@@ -27,9 +27,9 @@ func SameServer(a, b Directory) bool {
 		a.SkipVerify == b.SkipVerify && a.CACertificate == b.CACertificate
 }
 
-// directoryProof is the proof of the directory's own writes to the
+// directoryProof() is the proof of the directory's own writes to the
 // accounts it holds (decision P151d).
-var directoryProof = signinproof.Server(signinproof.DirectorySync)
+func directoryProof() signinproof.Proof { return signinproof.Server(signinproof.DirectorySync) }
 
 // DirectoryKey is the server_config row of the directory's settings.
 const DirectoryKey = "ldap.directory"
@@ -321,7 +321,7 @@ func (d directory) SignIn(ctx context.Context, username, password, ip string) (a
 	actor := auditlog.Actor{Via: auditlog.ViaSession, IP: ip}
 	err = d.s.db.InTx(ctx, func(tx *store.Tx) error {
 		var err error
-		a, _, err = Account(ctx, tx, directoryProof, p, Rules{Create: set.AutoCreate, Mapping: set.Mapping(), Promoted: d.s.promoted}, actor, d.s.now())
+		a, _, err = Account(ctx, tx, directoryProof(), p, Rules{Create: set.AutoCreate, Mapping: set.Mapping(), Promoted: d.s.promoted}, actor, d.s.now())
 		return err
 	})
 	var changed *EntryError
