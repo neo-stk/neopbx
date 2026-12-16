@@ -134,10 +134,28 @@ func addCmd(args []string) int {
 	if *dir == "" {
 		usage()
 	}
-	// Another account's folder (add --account): read, never written; that account's app keeps its state
-	own := faxprinter.OwnFolder(*dir)
+	// The account the printer is for: the running one, or another one an administrator sets it up for
+	forUser, forSID := "", ""
+	if *acct != "" {
+		if runtime.GOOS != "windows" {
+			fmt.Fprintln(os.Stderr, "--account is for Windows")
+			return 2
+		}
+		sid, err := faxprinter.AccountSID(*acct)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		forUser, forSID = *acct, sid
+	}
+	other := forSID != "" && forSID != faxprinter.WindowsSID()
+	// Another account's folder is read, never written: that account's app keeps its state
 	st := faxprinter.ReadState(*dir)
-	if own {
+	if !other {
+		if !mayChange(*dir) {
+			fmt.Fprintln(os.Stderr, notMine)
+			return 2
+		}
 		var err error
 		if st, err = faxprinter.LoadState(*dir); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -153,24 +171,37 @@ func addCmd(args []string) int {
 		}
 	}
 	reg := registration(st, secret)
-	if *acct != "" {
-		if runtime.GOOS != "windows" {
-			fmt.Fprintln(os.Stderr, "--account is for Windows")
-			return 2
-		}
-		sid, err := faxprinter.AccountSID(*acct)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			return 1
-		}
-		reg.User, reg.SID = *acct, sid
+	if forSID != "" {
+		reg.User, reg.SID = forUser, forSID
 	}
 	c := control(*dir, &st, reg, true, func(string) {}, func() string { return secret })
-	if !own {
-		fmt.Fprintln(os.Stderr, "printer: the folder is not this account's own: nothing is written there, the account's app keeps its state")
+	if other {
+		fmt.Fprintln(os.Stderr, "printer: another account's folder: nothing is written there, that account's app keeps its state")
 		c.OnRegistered = func(bool, string) error { return nil }
 	}
 	return report(c.Apply(true, *admin), faxprinter.StateReady)
+}
+
+// notMine is why a program with the administrators' rights changes nothing in a folder.
+const notMine = "printer: the folder is not in this account's own folders, or a link is on its way: nothing is changed"
+
+// mayChange says whether this program may write and delete in a printer
+// folder and, on Windows, in the spool folders in the local AppData that go
+// with it (P140): a program with the administrators' rights only in its own
+// account's folders, with no link on the way.
+func mayChange(dir string) bool {
+	paths := []string{dir}
+	if runtime.GOOS == "windows" {
+		roaming, local := faxprinter.AccountAppData(faxprinter.WindowsSID())
+		spool := faxprinter.LocalSpoolFile(dir, roaming, local)
+		paths = append(paths, filepath.Dir(spool), faxprinter.SpoolTaken(spool))
+	}
+	for _, p := range paths {
+		if !faxprinter.MayChange(p) {
+			return false
+		}
+	}
+	return true
 }
 
 // report prints the printer's state as JSON; the exit code is 0 for the wanted state, 3 otherwise.
@@ -284,6 +315,10 @@ func runCmd(args []string) int {
 	}
 	if *background && !canStartAgent() {
 		return refuseElevatedStart()
+	}
+	if !mayChange(*dir) {
+		fmt.Fprintln(os.Stderr, notMine)
+		return 2
 	}
 	if *background {
 		// One program at sign-in a folder, decided by the folder's lock alone: launchd's and the one the
@@ -559,14 +594,11 @@ func removeCmd(args []string) int {
 	if !faxprinter.HasState(*dir) {
 		return 0
 	}
-	// A folder that is not this account's own is read, never written to, nor are processes it names ended
-	own := faxprinter.OwnFolder(*dir)
-	if !own {
-		fmt.Fprintln(os.Stderr, "printer: the folder is not this account's own: only the printer is taken out")
-		st := faxprinter.ReadState(*dir)
-		c := control(*dir, &st, registration(st, ""), true, func(string) {}, faxprinter.NewSecret)
-		c.OnRegistered = func(bool, string) error { return nil }
-		return report(c.Apply(false, *admin), faxprinter.StateOff)
+	// The removal acts for the running account: in another account's folder it writes, deletes and ends
+	// nothing (an administrator takes that account's printer out with admin-step remove --sid)
+	if !mayChange(*dir) {
+		fmt.Fprintln(os.Stderr, notMine)
+		return 2
 	}
 	st, err := faxprinter.LoadState(*dir)
 	if err != nil {

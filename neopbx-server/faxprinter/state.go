@@ -49,7 +49,7 @@ func LoadState(dir string) (State, error) {
 
 // ReadState reads the state of a folder and makes what is missing or broken,
 // without writing anything there: for a folder that is not the running
-// account's own (OwnFolder).
+// account's own to change (MayChange).
 func ReadState(dir string) State {
 	_, fixed, _ := readState(dir)
 	return fixed

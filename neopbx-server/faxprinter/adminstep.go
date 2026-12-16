@@ -100,6 +100,17 @@ type asker struct {
 	Admin bool
 }
 
+// parentAsker is the asker read from the process that started the step,
+// with both processes' start times. A parent that started after the step is
+// not the one that started it: that one ended and another process got its
+// number. It counts as unknown, as does a start time that was not read.
+func parentAsker(parentStart, selfStart time.Time, sid string, admin bool) asker {
+	if parentStart.IsZero() || selfStart.IsZero() || parentStart.After(selfStart) || sid == "" {
+		return asker{}
+	}
+	return asker{Known: true, SID: sid, Admin: admin}
+}
+
 // askerMayAct reports whether the raised step may act for sid (P146c
 // follow-up): through the prompt only for the account that asked; for
 // another account only when an administrator's own program asked (an
@@ -329,9 +340,10 @@ func removeStep(sp stepSpooler, local, old string) stepOutcome {
 			continue
 		}
 		if err := sp.DeletePrinter(p.Name); err != nil {
-			// A descriptor without the administrators' delete right: take it, then delete
+			// A descriptor without the administrators' delete right: take it, then delete. The administrators
+			// become the owner: Windows lets the step set no other owner, also not the one there was
 			d, derr := sp.Descriptor(p.Name)
-			if derr != nil || sp.SetDescriptor(p.Name, d+adminsFull) != nil || sp.DeletePrinter(p.Name) != nil {
+			if derr != nil || sp.SetDescriptor(p.Name, sddlWithOwner(d, "BA")+adminsFull) != nil || sp.DeletePrinter(p.Name) != nil {
 				return failed(err)
 			}
 		}

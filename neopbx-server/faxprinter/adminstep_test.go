@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // stepSpoolerFake is the spooler as the administrator's step sees it; ops
@@ -332,13 +333,27 @@ func TestTheRemoveTakesTheAccountsPrintersByTheirPorts(t *testing.T) {
 	if sp.printers[PrinterName] == nil || len(sp.printers) != 1 || sp.ports[strings.ToLower(claraLocal)] || sp.ports[strings.ToLower(claraOld)] {
 		t.Fatalf("after the remove: %v %v %q", sp.printers, sp.ports, sp.ops)
 	}
-	// A delete Windows refuses: the step takes the rights first, then deletes
-	sp = newStepSpoolerFake().with("NeoPBX Fax (clara)", claraLocal, sddl)
+	// A delete Windows refuses: the step takes the rights first, then deletes. The printer's owner is the
+	// account; the step makes it the administrators, the one owner Windows lets it set
+	owned := sddlWithOwner(sddl, clara)
+	sp = newStepSpoolerFake().with("NeoPBX Fax (clara)", claraLocal, owned)
 	refused := true
 	sp.refuse = "delprinter"
 	o := runAdminStep(&refusingOnce{sp, &refused}, claraAccount, AdminStep{Action: "remove", SID: clara})
-	if o.Code != StepOK || len(sp.printers) != 0 || !slices.Contains(sp.ops, "setdesc NeoPBX Fax (clara) "+sddl+adminsFull) {
+	if o.Code != StepOK || len(sp.printers) != 0 || !slices.Contains(sp.ops, "setdesc NeoPBX Fax (clara) "+sddlWithOwner(owned, "BA")+adminsFull) {
 		t.Fatalf("%+v %q", o, sp.ops)
+	}
+}
+
+func TestADescriptorGetsAnotherOwner(t *testing.T) {
+	for in, want := range map[string]string{
+		"O:S-1-5-21-1-2-3-1001G:SYD:(A;;LCSWSDRCWDWO;;;BA)": "O:BAG:SYD:(A;;LCSWSDRCWDWO;;;BA)",
+		"O:SYD:P(A;;SWRC;;;S-1-5-21-1)":                     "O:BAD:P(A;;SWRC;;;S-1-5-21-1)",
+		"D:(A;;SWRC;;;BU)":                                  "O:BAD:(A;;SWRC;;;BU)",
+	} {
+		if got := sddlWithOwner(in, "BA"); got != want {
+			t.Errorf("%s: %s, want %s", in, got, want)
+		}
 	}
 }
 
@@ -462,5 +477,23 @@ func TestReadingAnotherAccountsStateWritesNothing(t *testing.T) {
 	}
 	if st := ReadState(dir); st.Port != 23456 || st.Queue != PrinterName {
 		t.Fatalf("%+v", st)
+	}
+}
+
+// The step's asker is the process that started it: a process that started
+// after the step has only taken over the number of one that ended.
+func TestAProcessThatStartedAfterTheStepIsNotItsAsker(t *testing.T) {
+	step := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
+	if a := parentAsker(step.Add(-time.Second), step, clara, false); !a.Known || a.SID != clara || a.Admin {
+		t.Fatalf("the asking program: %+v", a)
+	}
+	for name, a := range map[string]asker{
+		"a process with the ended asker's number": parentAsker(step.Add(time.Millisecond), step, "S-1-5-18", true),
+		"a start time not read":                   parentAsker(time.Time{}, step, "S-1-5-18", true),
+		"the step's own start not read":           parentAsker(step.Add(-time.Second), time.Time{}, "S-1-5-18", true),
+	} {
+		if a.Known || askerMayAct(a, clara) == nil {
+			t.Errorf("%s counts as the asker: %+v", name, a)
+		}
 	}
 }

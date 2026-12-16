@@ -259,10 +259,13 @@ requesting account and points to `ipp://127.0.0.1:<port>/ipp/print`, including d
 different ports. A matching name alone does not make an office printer a fax queue.
 On Windows an administrator can set the printer up for another account with
 `add --dir <that account's folder> --account <name>`, run from a program that has the
-administrators' rights. The program only reads that account's folder: it writes nothing into a
-folder that is a link or junction or belongs to another account, and that account's own app keeps
-the printer's state at its next start. Through the admin prompt the step acts only for the account
-that asked.
+administrators' rights. The program only reads that account's folder and writes nothing there,
+whoever owns it; that account's own app records the printer at its next start. With the
+administrators' rights the program writes and deletes only in its own account's profile and AppData
+folders, and only where every folder on the way is a plain folder (no link or junction); `add`,
+`remove`, `run` and `background` refuse any other folder with exit code 2 and change nothing.
+Through the admin prompt the step acts only for the account that asked; the step reads that from
+the program that started it, and a process that started after the step does not count as it.
 With `NEOPBX_FAX_PRINTER_ASK_WINDOWS=1` the program asks Windows' prompt for its administrator's step
 even when it has the rights already (the Windows runner's tests take the prompt's way with it).
 On Windows the printer writes into the local AppData in the account's profile,
@@ -548,12 +551,14 @@ and CUPS's driverless printing are the systems' own. Unsigned builds still bring
   system can read the account's files anyway, so nothing of the account's goes anywhere.
 - The account's descriptor leaves administrators the right to read and change it, and to manage
   documents, nothing more: Windows' own tools (Settings, Print Management, `Remove-Printer`) refuse
-  them. An administrator removes the printer by uninstalling NeoPBX or with
-  `neopbx-fax-printer remove --dir <folder> --admin`. The administrator's set-up step adds the
+  them. An account removes its printer by uninstalling NeoPBX or with
+  `neopbx-fax-printer remove --dir <its folder> --admin`; an administrator removes another account's
+  printer with `neopbx-fax-printer admin-step remove --sid <that account's SID>`, run from a program
+  that has the administrators' rights. The administrator's set-up step adds the
   printer with the account's descriptor from its first moment and sets it again as its last step,
   after re-pointing the printer; a repair first gives the printer the account's descriptor with full
   rights for the administrators, which cuts every other account off before their waiting prints are
-  taken out, and makes the administrators the printer's owner again. A step cut off in between (a crash, a closed window) can
+  taken out, and makes the administrators the printer's owner again. A removal Windows refuses at first gives the administrators every right and makes them the owner, then deletes the printer. A step cut off in between (a crash, a closed window) can
   leave the administrators able to print, or Windows' default, which lets every account print. The
   program reads its printer's descriptor (the account may read it) and calls the printer ready only
   when that works and nobody but the account, the system and the account's app containers may

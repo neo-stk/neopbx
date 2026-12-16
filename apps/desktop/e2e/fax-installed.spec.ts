@@ -852,6 +852,87 @@ async function asAccount(name: string, pw: string, body: string): Promise<string
 	return fs.readFileSync(out, 'utf8').replace('END-OF-RUN', '').trim();
 }
 
+/** Starts a program of the account that keeps running: its process id, and how to end it. */
+async function accountProcess(name: string, pw: string): Promise<{ pid: number; end: () => void }> {
+	const id = Math.random().toString(36).slice(2, 10);
+	const out = path.join('C:\\Users\\Public', `neopbx-${id}.pid`);
+	const script = path.join('C:\\Users\\Public', `neopbx-${id}.ps1`);
+	fs.writeFileSync(script, `Set-Content -LiteralPath '${out}' -Value $PID\r\nStart-Sleep 600\r\n`);
+	ps(
+		[
+			`schtasks /create /tn neopbx-${id} /tr "powershell -NoProfile -ExecutionPolicy Bypass -File ${script}" /sc once /st 23:59 /ru ${name} /rp '${pw}' /f | Out-Null`,
+			`schtasks /run /tn neopbx-${id} | Out-Null`
+		].join('\n')
+	);
+	await expect.poll(() => (fs.existsSync(out) ? fs.readFileSync(out, 'utf8').trim() : ''), { timeout: 120_000 }).toMatch(/^\d+$/);
+	const pid = Number(fs.readFileSync(out, 'utf8').trim());
+	return {
+		pid,
+		end: () => {
+			ps(`Stop-Process -Id ${pid} -Force -ErrorAction SilentlyContinue; schtasks /delete /tn neopbx-${id} /f | Out-Null`);
+			fs.rmSync(out, { force: true });
+			fs.rmSync(script, { force: true });
+		}
+	};
+}
+
+/**
+ * Starts a program with this administrator's rights and another process as its parent, as Windows' prompt
+ * starts the raised program for the account that asked; its exit code.
+ */
+function startedUnder(parent: number, program: string, args: string[]): number {
+	const out = ps(
+		[
+			"$ErrorActionPreference = 'Stop'",
+			"Add-Type -TypeDefinition @'",
+			'using System;',
+			'using System.ComponentModel;',
+			'using System.Diagnostics;',
+			'using System.Runtime.InteropServices;',
+			'public static class E2eStartedUnder {',
+			'  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct StartupInfo { public int cb; public string reserved, desktop, title; public int x, y, xSize, ySize, xChars, yChars, fill, flags; public short show, reserved2; public IntPtr reserved3, stdIn, stdOut, stdErr; }',
+			'  [StructLayout(LayoutKind.Sequential)] struct StartupInfoEx { public StartupInfo info; public IntPtr attributes; }',
+			'  [StructLayout(LayoutKind.Sequential)] struct ProcessInfo { public IntPtr process, thread; public int pid, tid; }',
+			'  [DllImport("kernel32.dll", SetLastError = true)] static extern bool InitializeProcThreadAttributeList(IntPtr list, int count, int flags, ref IntPtr size);',
+			'  [DllImport("kernel32.dll", SetLastError = true)] static extern bool UpdateProcThreadAttribute(IntPtr list, uint flags, IntPtr attribute, IntPtr value, IntPtr size, IntPtr previous, IntPtr returned);',
+			'  [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);',
+			'  [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();',
+			'  [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr handle, uint ms);',
+			'  [DllImport("kernel32.dll")] static extern bool GetExitCodeProcess(IntPtr handle, out uint code);',
+			'  [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);',
+			'  [DllImport("advapi32.dll", SetLastError = true)] static extern bool DuplicateTokenEx(IntPtr token, uint access, IntPtr attributes, int level, int type, out IntPtr copy);',
+			'  [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CreateProcessAsUser(IntPtr token, string app, string line, IntPtr pa, IntPtr ta, bool inherit, uint flags, IntPtr env, string dir, ref StartupInfoEx info, out ProcessInfo pi);',
+			'  public static uint Run(int parent, string app, string line) {',
+			'    Process.EnterDebugMode();',
+			'    IntPtr p = OpenProcess(0x0080, false, parent);',
+			'    if (p == IntPtr.Zero) throw new Win32Exception();',
+			'    IntPtr own, copy;',
+			'    if (!OpenProcessToken(GetCurrentProcess(), 0x000B, out own) || !DuplicateTokenEx(own, 0x02000000, IntPtr.Zero, 2, 1, out copy)) throw new Win32Exception();',
+			'    IntPtr size = IntPtr.Zero;',
+			'    InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref size);',
+			'    IntPtr list = Marshal.AllocHGlobal(size);',
+			'    if (!InitializeProcThreadAttributeList(list, 1, 0, ref size)) throw new Win32Exception();',
+			'    IntPtr value = Marshal.AllocHGlobal(IntPtr.Size);',
+			'    Marshal.WriteIntPtr(value, p);',
+			'    if (!UpdateProcThreadAttribute(list, 0, (IntPtr)0x00020000, value, (IntPtr)IntPtr.Size, IntPtr.Zero, IntPtr.Zero)) throw new Win32Exception();',
+			'    StartupInfoEx info = new StartupInfoEx();',
+			'    info.info.cb = Marshal.SizeOf(typeof(StartupInfoEx));',
+			'    info.attributes = list;',
+			'    ProcessInfo pi;',
+			'    if (!CreateProcessAsUser(copy, app, line, IntPtr.Zero, IntPtr.Zero, false, 0x00080000 | 0x08000000, IntPtr.Zero, null, ref info, out pi)) throw new Win32Exception();',
+			'    WaitForSingleObject(pi.process, 120000);',
+			'    uint code;',
+			'    GetExitCodeProcess(pi.process, out code);',
+			'    return code;',
+			'  }',
+			'}',
+			"'@",
+			`[E2eStartedUnder]::Run(${parent}, '${program}', '"${program}" ${args.join(' ')}')`
+		].join('\n')
+	);
+	return Number(out.trim().split(/\r?\n/).pop());
+}
+
 test('a second, standard account gets its own printer from an administrator, prints only to itself, and removes it itself', async () => {
 	test.setTimeout(600_000);
 	test.skip(!win, 'Windows: on macOS a standard account sets the printer up through the system password dialog');
@@ -937,29 +1018,72 @@ test('a second, standard account gets its own printer from an administrator, pri
 		// Asked by this administrator's own program, it goes on (nothing to remove yet)
 		const byAdmin = spawnSync(program, ['admin-step', 'remove', '--sid', stdSid], { encoding: 'utf8' });
 		expect(byAdmin.status, byAdmin.stderr).toBe(0);
-		// A junction the account puts where its printer folder is: the administrator's set-up writes nothing
-		// through it, the account's own app keeps its state
-		const planted = 'C:\\neopbx-planted';
-		fs.mkdirSync(planted, { recursive: true });
-		fs.writeFileSync(path.join(planted, 'keep.txt'), 'the administrator\'s file');
-		const realDir = `${dir}.real`;
-		fs.renameSync(dir, realDir);
+		// The step reads the account of the program that started it, not its own: started with this
+		// administrator's rights from the account's program, as Windows' prompt does for the account that asked,
+		// it acts for that account only
+		const parent = await accountProcess('faxstd', pw);
 		try {
-			ps(`cmd /c mklink /J "${dir}" "${planted}"`);
-			const through = spawnSync(program, ['add', '--dir', dir, '--account', 'faxstd'], { encoding: 'utf8' });
-			console.log(`set up through a junction: exit ${through.status}\n${through.stdout}\n${through.stderr}`);
-			expect(through.stderr).toContain("the folder is not this account's own");
-			expect(fs.readdirSync(planted)).toEqual(['keep.txt']);
-			expect(fs.readFileSync(path.join(planted, 'keep.txt'), 'utf8')).toBe("the administrator's file");
+			const forOther = startedUnder(parent.pid, program, ['admin-step', 'remove', '--sid', 'S-1-5-21-1000000001-1000000002-1000000003-1999']);
+			const forItself = startedUnder(parent.pid, program, ['admin-step', 'remove', '--sid', stdSid]);
+			console.log(`the raised step from the account's program: for another account ${forOther}, for the account ${forItself}`);
+			expect(forOther).toBe(6);
+			expect(forItself).toBe(0);
 		} finally {
-			ps(`cmd /c rmdir "${dir}"`);
-			fs.renameSync(realDir, dir);
-			fs.rmSync(planted, { recursive: true, force: true });
+			parent.end();
 		}
+		// The administrator's set-up for the account writes nothing in the account's folders, whoever owns them
+		// and whatever is on the way; the account's own app keeps its state
+		const nothingIn = (folder: string) => {
+			const found: string[] = [];
+			const walk = (d: string) => {
+				for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+					const p = path.join(d, e.name);
+					found.push(`${p} ${fs.statSync(p).mtimeMs}`);
+					if (e.isDirectory()) walk(p);
+				}
+			};
+			walk(folder);
+			return found.sort().join('\n');
+		};
+		// A folder that is not there yet: not made
+		const missingRoot = path.join(appData, 'NeoPBX-new');
+		const unmade = spawnSync(program, ['add', '--dir', path.join(missingRoot, 'fax-printer'), '--account', 'faxstd'], { encoding: 'utf8' });
+		console.log(`set up for a folder not there yet: exit ${unmade.status}\n${unmade.stdout}\n${unmade.stderr}`);
+		expect(fs.existsSync(missingRoot)).toBe(false);
+		// A junction where its printer folder is, and one in a folder above it
+		const planted = 'C:\\neopbx-planted';
+		const above = path.dirname(dir);
+		for (const [at, target, inside] of <[string, string, string][]>[
+			[dir, planted, planted],
+			[above, planted, path.join(planted, 'fax-printer')]
+		]) {
+			fs.mkdirSync(inside, { recursive: true });
+			fs.writeFileSync(path.join(inside, 'state.json'), stateBefore);
+			fs.writeFileSync(path.join(planted, 'keep.txt'), "the administrator's file");
+			const seen = nothingIn(planted);
+			fs.renameSync(at, `${at}.real`);
+			try {
+				ps(`cmd /c mklink /J "${at}" "${target}"`);
+				const through = spawnSync(program, ['add', '--dir', dir, '--account', 'faxstd'], { encoding: 'utf8' });
+				console.log(`set up through a junction at ${at}: exit ${through.status}\n${through.stdout}\n${through.stderr}`);
+				expect(through.stderr).toContain("another account's folder: nothing is written there");
+				expect(nothingIn(planted)).toBe(seen);
+			} finally {
+				ps(`cmd /c rmdir "${at}"`);
+				fs.renameSync(`${at}.real`, at);
+				fs.rmSync(planted, { recursive: true, force: true });
+			}
+		}
+		// A folder the administrators own (an administrator made it): the account's all the same
+		const setOwner = (folder: string, who: string) => ps(`& (Join-Path $env:SystemRoot 'System32\\icacls.exe') '${folder}' /setowner ${who} | Out-Null`);
+		setOwner(dir, '*S-1-5-32-544');
+		const stateNow = fs.readFileSync(stateFile, 'utf8');
 		// What the admin prompt does: an administrator sets it up for the account
 		const admin = execFileSync(program, ['add', '--dir', dir, '--account', 'faxstd'], { encoding: 'utf8' });
 		console.log('Windows setup after restoring the plain folder:', admin);
 		expect(admin).toContain('"state":"ready"');
+		expect(fs.readFileSync(stateFile, 'utf8')).toBe(stateNow);
+		expect(fs.existsSync(`${stateFile}.tmp`)).toBe(false);
 		// The first account's printer has the plain name: the administrator's step names this one after the account
 		expect(admin).toContain('"name":"NeoPBX Fax (faxstd)"');
 		expect(printers()).toContain(path.join(ownSpool(), 'printout.pdf'));
@@ -969,13 +1093,34 @@ test('a second, standard account gets its own printer from an administrator, pri
 		const asAdmin = adminPrint(name);
 		console.log(`an administrator's print: ${asAdmin}`);
 		expect(asAdmin).toMatch(/^refused/);
-		for (const flags of [[], ['--admin']]) {
-			const result = spawnSync(program, ['remove', '--dir', dir, ...flags], { encoding: 'utf8' });
-			expect(result.status, result.stdout + result.stderr).toBe(3);
-			expect(JSON.parse(result.stdout)).toMatchObject({ state: 'stuck', name });
-			expect(printers()).toContain(name);
-			expect(printers()).toContain(path.join(ownSpool(), 'printout.pdf'));
+		// The removal acts for the account that runs it: on the account's folder an administrator's changes
+		// nothing, also with a junction where the account's local folder is
+		const localRoot = path.join(localData, 'NeoPBX');
+		const beyond = 'C:\\neopbx-marker';
+		fs.mkdirSync(path.join(beyond, 'fax-printer', 'spool'), { recursive: true });
+		fs.mkdirSync(path.join(beyond, 'fax-printer', 'taken'), { recursive: true });
+		fs.writeFileSync(path.join(beyond, 'fax-printer', 'spool', 'keep.txt'), "the administrator's file");
+		fs.writeFileSync(path.join(beyond, 'fax-printer', 'taken', 'keep.txt'), "the administrator's file");
+		const markerSeen = nothingIn(beyond);
+		fs.renameSync(localRoot, `${localRoot}.real`);
+		try {
+			ps(`cmd /c mklink /J "${localRoot}" "${beyond}"`);
+			for (const flags of [[], ['--admin']]) {
+				const result = spawnSync(program, ['remove', '--dir', dir, ...flags], { encoding: 'utf8' });
+				console.log(`an administrator's removal on the account's folder ${flags.join(' ')}: exit ${result.status}\n${result.stdout}\n${result.stderr}`);
+				expect(result.status).toBe(2);
+				expect(result.stderr).toContain("the folder is not in this account's own folders");
+				expect(nothingIn(beyond)).toBe(markerSeen);
+				expect(fs.readFileSync(stateFile, 'utf8')).toBe(stateNow);
+				expect(printers()).toContain(name);
+				expect(printers()).toContain(path.join(ownSpool(), 'printout.pdf'));
+			}
+		} finally {
+			ps(`cmd /c rmdir "${localRoot}"`);
+			fs.renameSync(`${localRoot}.real`, localRoot);
+			fs.rmSync(beyond, { recursive: true, force: true });
 		}
+		setOwner(dir, 'faxstd');
 		// The administrator's set-up wrote nothing into the account's folder: the account's own app keeps the
 		// printer's state at its next start, which finds the printer ready without a prompt
 		const next = await asAccount('faxstd', pw, `& '${program}' add --dir '${dir}' | Write-Output; 'exit ' + $LASTEXITCODE`);

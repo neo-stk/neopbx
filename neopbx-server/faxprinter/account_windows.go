@@ -73,42 +73,82 @@ func AccountAppData(sid string) (roaming, local string) {
 	return filepath.Join(profile, "AppData", "Roaming"), filepath.Join(profile, "AppData", "Local")
 }
 
-// OwnFolder reports whether the program may write into dir: a folder that
-// is no link or junction and belongs to the running account, the
-// administrators or the system. An administrator who sets the printer up
-// for another account (add --account) writes nothing into that account's
-// folder, which the account could point elsewhere; the account's own app
-// keeps its state. A folder that is not there yet is the account's own to
-// make.
-func OwnFolder(dir string) bool {
-	p, err := windows.UTF16PtrFromString(dir)
-	if err != nil {
-		return false
-	}
-	h, err := windows.CreateFile(p, windows.READ_CONTROL|windows.FILE_READ_ATTRIBUTES, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE,
-		nil, windows.OPEN_EXISTING, windows.FILE_FLAG_BACKUP_SEMANTICS|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
-	if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) || errors.Is(err, windows.ERROR_PATH_NOT_FOUND) {
+// MayChange reports whether this program may write and delete in path. A
+// program without the administrators' rights may: it reaches only what its
+// account may change anyway. One with them only inside the running
+// account's own profile or AppData folders, with every folder from the top
+// of the drive down a plain folder, each opened without following a link.
+// So an administrator's program writes and deletes nothing in another
+// account's folders, whoever owns them, and follows no link anybody put on
+// the way; that account's own app keeps its printer's state.
+func MayChange(path string) bool {
+	if !runsElevated() {
 		return true
 	}
+	var roots []string
+	for _, id := range []*windows.KNOWNFOLDERID{windows.FOLDERID_Profile, windows.FOLDERID_RoamingAppData, windows.FOLDERID_LocalAppData} {
+		if p, err := windows.KnownFolderPath(id, 0); err == nil && p != "" {
+			if final, ok := finalPath(p, true); ok {
+				roots = append(roots, final)
+			}
+		}
+	}
+	return placeIsOwn(path, roots, func(p string) (string, bool, bool) {
+		h, err := openFolder(p, false)
+		if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) || errors.Is(err, windows.ERROR_PATH_NOT_FOUND) {
+			return "", false, false
+		}
+		if err != nil {
+			return "", true, false
+		}
+		defer windows.CloseHandle(h)
+		var info windows.ByHandleFileInformation
+		if windows.GetFileInformationByHandle(h, &info) != nil ||
+			info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 || info.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY == 0 {
+			return "", true, false
+		}
+		final, ok := handlePath(h)
+		return final, true, ok
+	})
+}
+
+// openFolder opens a folder to read its attributes and path, following a
+// link only when asked.
+func openFolder(path string, follow bool) (windows.Handle, error) {
+	p, err := windows.UTF16PtrFromString(path)
 	if err != nil {
-		return false
+		return 0, err
+	}
+	flags := uint32(windows.FILE_FLAG_BACKUP_SEMANTICS)
+	if !follow {
+		flags |= windows.FILE_FLAG_OPEN_REPARSE_POINT
+	}
+	return windows.CreateFile(p, windows.FILE_READ_ATTRIBUTES, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE,
+		nil, windows.OPEN_EXISTING, flags, 0)
+}
+
+// finalPath is a folder's full path as the system has it.
+func finalPath(path string, follow bool) (string, bool) {
+	h, err := openFolder(path, follow)
+	if err != nil {
+		return "", false
 	}
 	defer windows.CloseHandle(h)
-	var info windows.ByHandleFileInformation
-	if windows.GetFileInformationByHandle(h, &info) != nil || info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-		return false
+	return handlePath(h)
+}
+
+func handlePath(h windows.Handle) (string, bool) {
+	buf := make([]uint16, windows.MAX_LONG_PATH)
+	n, err := windows.GetFinalPathNameByHandle(h, &buf[0], uint32(len(buf)), 0) // FILE_NAME_NORMALIZED, VOLUME_NAME_DOS
+	if err != nil || n == 0 || int(n) >= len(buf) {
+		return "", false
 	}
-	sd, err := windows.GetSecurityInfo(h, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION)
-	if err != nil {
-		return false
+	p := windows.UTF16ToString(buf[:n])
+	switch {
+	case strings.HasPrefix(p, `\\?\UNC\`):
+		p = `\\` + p[len(`\\?\UNC\`):]
+	case strings.HasPrefix(p, `\\?\`):
+		p = p[len(`\\?\`):]
 	}
-	owner, _, err := sd.Owner()
-	if err != nil || owner == nil {
-		return false
-	}
-	switch owner.String() {
-	case WindowsSID(), "S-1-5-32-544", "S-1-5-18":
-		return true
-	}
-	return false
+	return p, true
 }

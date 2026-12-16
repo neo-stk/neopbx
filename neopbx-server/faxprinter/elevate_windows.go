@@ -195,7 +195,8 @@ func sayWords(pipe, words string) {
 }
 
 // startedBy reads the account and the rights of the process that started
-// this one. The asking program waits for the step, so it is still there.
+// this one. The asking program waits for the step, so it is still there; a
+// process that took its number after it ended is told apart by its start.
 func startedBy() asker {
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
@@ -220,6 +221,8 @@ func startedBy() asker {
 		return asker{}
 	}
 	defer windows.CloseHandle(h)
+	// The process now under that number, compared by its start with this one's: what opened is what is read
+	parentStart, selfStart := processStart(h), processStart(windows.CurrentProcess())
 	var token windows.Token
 	if windows.OpenProcessToken(h, windows.TOKEN_QUERY, &token) != nil {
 		return asker{}
@@ -229,13 +232,22 @@ func startedBy() asker {
 	if err != nil {
 		return asker{}
 	}
-	a := asker{Known: true, SID: user.User.Sid.String()}
+	admin := false
 	if groups, err := token.GetTokenGroups(); err == nil {
 		for _, g := range groups.AllGroups() {
 			if g.Sid.String() == "S-1-5-32-544" && g.Attributes&windows.SE_GROUP_ENABLED != 0 {
-				a.Admin = true
+				admin = true
 			}
 		}
 	}
-	return a
+	return parentAsker(parentStart, selfStart, user.User.Sid.String(), admin)
+}
+
+// processStart is when a process started; zero when it cannot be read.
+func processStart(h windows.Handle) time.Time {
+	var created, exited, kernel, user windows.Filetime
+	if windows.GetProcessTimes(h, &created, &exited, &kernel, &user) != nil {
+		return time.Time{}
+	}
+	return time.Unix(0, created.Nanoseconds())
 }

@@ -199,6 +199,15 @@ func sddlOwner(sddl string) (string, bool) {
 	return rest[:end], end > 0
 }
 
+// sddlWithOwner is the descriptor with another owner (O:), added when it
+// names none.
+func sddlWithOwner(sddl, owner string) string {
+	if old, ok := sddlOwner(sddl); ok {
+		return "O:" + owner + sddl[len("O:")+len(old):]
+	}
+	return "O:" + owner + sddl
+}
+
 // aceSDDL writes one entry of an access list as SDDL with the full SID,
 // never an alias: Windows writes the computer's own Administrator as LA,
 // which a check by SID would take for someone else. An entry other than a
