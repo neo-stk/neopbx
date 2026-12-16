@@ -12,7 +12,8 @@ import {
 	startsGroup,
 	systemText,
 	typingText,
-	upsertMessage
+	upsertMessage,
+	withOnline
 } from '../../../src/lib/chat/logic.ts';
 import { conv, msg } from './fixtures.ts';
 
@@ -149,5 +150,34 @@ describe('the words of a list', () => {
 		expect(conversationTitle({ kind: 'external', title: '+493023125821' })).toBe('+49 30 23125 821');
 		expect(conversationTitle({ kind: 'external', title: 'Frieda Lorenz' })).toBe('Frieda Lorenz');
 		expect(conversationTitle({ kind: 'group', title: '2026' })).toBe('2026');
+	});
+});
+
+describe('withOnline (#524)', () => {
+	const members = [
+		{ id: '3', name: 'Mira Novak', online: true },
+		{ id: '5', name: 'Ben Schulz', online: false }
+	];
+	const event = (account_id: unknown, online: unknown) => ({
+		type: 'chat.online',
+		chat: { account_id, online }
+	});
+
+	test('a person coming online or going changes only their row', () => {
+		const next = withOnline(members, event('5', true));
+		expect(next.map((m) => m.online)).toEqual([true, true]);
+		expect(next[0]).toBe(members[0]);
+		expect(withOnline(next, event('3', false)).map((m) => m.online)).toEqual([false, true]);
+	});
+
+	test('anything else leaves the very list', () => {
+		expect(withOnline(members, event('5', false))).toBe(members);
+		expect(withOnline(members, event('9', true))).toBe(members);
+		expect(withOnline(members, { type: 'chat.typing', chat: { account_id: '5', online: true } })).toBe(
+			members
+		);
+		expect(withOnline(members, event(5, true))).toBe(members);
+		expect(withOnline(members, event('5', 'yes'))).toBe(members);
+		expect(withOnline(members, null)).toBe(members);
 	});
 });

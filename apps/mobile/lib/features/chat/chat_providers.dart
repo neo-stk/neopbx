@@ -302,6 +302,13 @@ class _ThreadResyncEvent extends _ThreadEvent {
   const _ThreadResyncEvent(super.systemId);
 }
 
+/// A person's first app or browser came online, or their last went (`chat.online`).
+class _ThreadOnlineEvent extends _ThreadEvent {
+  const _ThreadOnlineEvent(super.systemId, this.accountId, {required this.online});
+  final String accountId;
+  final bool online;
+}
+
 /// Container-scoped coordinator that fans out thread events and wipes cached
 /// data whenever any phone system signs out, switches accounts or is removed.
 final _chatCoordinatorProvider = Provider<_ChatCoordinator>((ref) {
@@ -1000,6 +1007,22 @@ class ChatController extends Notifier<ChatListState> {
         final name = chat['name'] as String? ?? '';
         if (convId.isEmpty || accountId.isEmpty || accountId == state.viewer.accountId) return;
         _threadEvents.add(_ThreadTypingEvent(systemId, convId, accountId, name));
+      case 'chat.online':
+        // The members list and the people picker show it at once (#524)
+        final chat = msg.member('chat');
+        final accountId = chat?['account_id'] as String? ?? '';
+        final online = chat?['online'];
+        if (accountId.isEmpty || online is! bool) return;
+        final person = state.people[accountId];
+        if (person != null && person.online != online) {
+          state = state.copyWith(
+            people: {
+              ...state.people,
+              accountId: personOnline(person, online: online),
+            },
+          );
+        }
+        _threadEvents.add(_ThreadOnlineEvent(systemId, accountId, online: online));
       case 'extension.presence':
         final raw = msg.member('extension');
         if (raw == null) return;
@@ -1955,6 +1978,11 @@ class ChatThreadController extends Notifier<ChatThreadState> {
         }
       case _ThreadResyncEvent():
         unawaited(catchUp());
+      case _ThreadOnlineEvent(:final accountId, :final online):
+        if (!state.members.any((m) => m.id == accountId && m.online != online)) return;
+        state = state.copyWith(
+          members: [for (final m in state.members) m.id == accountId ? memberOnline(m, online: online) : m],
+        );
     }
   }
 }
