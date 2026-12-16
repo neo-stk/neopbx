@@ -55,6 +55,17 @@ type Service struct {
 
 	// pictures takes the picture of a sign-in beside it
 	pictures *pictures.Service
+
+	// promoted tells the owners that a group mapping gave an account its
+	// first system role (Rules.Promoted); set by the routes, which have
+	// the mail
+	promoted func(ctx context.Context, tx *store.Tx, a authn.Account, source, provider string) error
+}
+
+// SetPromoted sets what tells the owners that a group mapping gave an
+// account its first system role.
+func (s *Service) SetPromoted(fn func(ctx context.Context, tx *store.Tx, a authn.Account, source, provider string) error) {
+	s.promoted = fn
 }
 
 // SetPictures sets what takes the provider's and the directory's

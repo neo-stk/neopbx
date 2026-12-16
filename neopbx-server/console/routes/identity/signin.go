@@ -52,6 +52,10 @@ func Register(d *kit.Deps, a *authn.Service, id *identity.Service, appComplete f
 	h := &handlers{d: d, a: a, id: id, appComplete: appComplete}
 	a.SetProviderSignOut(h.signOutURL)
 	id.SetLinked(h.linked)
+	// A group mapping's first system role tells the owners (P151f)
+	id.SetPromoted(func(ctx context.Context, tx *store.Tx, acct authn.Account, source, provider string) error {
+		return signinsettings.RoleByMapping(ctx, tx, d, a, acct, source, provider)
+	})
 	login := d.Limits.Login.Middleware
 	d.Router.Get("/api/auth/sign-in-options", h.options)
 	d.Router.Get("/api/auth/oidc/{id}/icon", h.getIcon(true))

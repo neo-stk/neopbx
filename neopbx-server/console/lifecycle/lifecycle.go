@@ -152,24 +152,43 @@ func SetSystemRole(ctx context.Context, tx *store.Tx, proof signinproof.Proof, i
 	if err := tx.QueryRow(ctx, `SELECT system_role FROM accounts WHERE id = ?`, id).Scan(&had); err != nil {
 		return err
 	}
+	// The roles it holds, so what one of them grants is not changed under
+	// the old system role meanwhile (access.LockRole)
+	if err := lockHeldRoles(ctx, tx, id); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `UPDATE accounts SET system_role = ?, updated_at = ? WHERE id = ?`, role, store.TimeValue(now), id); err != nil {
 		return err
 	}
 	if had == "" && role != "" {
-		return FirstSystemRole(ctx, tx, id, now)
+		return FirstSystemRole(ctx, tx, proof, id, now)
 	}
 	return nil
 }
 
 // FirstSystemRole ends what others set up to sign in as an account that
-// gets its first system role, in the transaction that gives it (decision
-// P151e): its open password links and app invitations end, and an address
-// its holder did not confirm through the mailed link counts as unconfirmed.
-// A token may take over an ordinary account; nothing it planted there
-// carries over to the system role.
-func FirstSystemRole(ctx context.Context, tx *store.Tx, id int64, now time.Time) error {
-	if _, err := tx.Exec(ctx, `DELETE FROM password_links WHERE account_id = ? AND used_at IS NULL`, id); err != nil {
+// gets its first system role, in the transaction that gives it (decisions
+// P151e, P151f): its browser and app sign-ins, its open password links,
+// app invitations and address changes waiting for their link end, and an
+// address its holder did not confirm through the mailed link counts as
+// unconfirmed. The password, the second factor, passkeys and a provider's
+// link carry over: whoever gives the role sees them first
+// (SignInChanges).
+func FirstSystemRole(ctx context.Context, tx *store.Tx, proof signinproof.Proof, id int64, now time.Time) error {
+	// Its browser and app sign-ins end, also an app's: an app session
+	// reaches what the account may (decision P151f). A sign-in that brings
+	// the role through a group mapping makes its own session afterwards.
+	if err := endAccess(ctx, tx, proof, id); err != nil {
 		return err
+	}
+	for _, stmt := range []string{
+		`DELETE FROM password_links WHERE account_id = ? AND used_at IS NULL`,
+		// An address change waiting for its link is a way in too
+		`DELETE FROM email_confirmations WHERE account_id = ?`,
+	} {
+		if _, err := tx.Exec(ctx, stmt, id); err != nil {
+			return err
+		}
 	}
 	if _, err := tx.Exec(ctx, `UPDATE app_invitations SET state = 'withdrawn', ended_at = ? WHERE account_id = ? AND state = 'open'`,
 		store.TimeValue(now), id); err != nil {
@@ -362,4 +381,30 @@ func endExtensionSecrets(ctx context.Context, tx *store.Tx, id int64, e *Ended) 
 		e.Phones = append(e.Phones, p)
 	}
 	return rows.Err()
+}
+
+// lockHeldRoles locks the roles the account holds in its departments.
+func lockHeldRoles(ctx context.Context, tx *store.Tx, id int64) error {
+	rows, err := tx.Query(ctx, `SELECT DISTINCT role FROM memberships WHERE account_id = ? ORDER BY role`, id)
+	if err != nil {
+		return err
+	}
+	var roles []string
+	for rows.Next() {
+		var role string
+		if err := rows.Scan(&role); err != nil {
+			rows.Close()
+			return err
+		}
+		roles = append(roles, role)
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	for _, role := range roles {
+		if err := access.LockRole(ctx, tx, role); err != nil {
+			return err
+		}
+	}
+	return nil
 }

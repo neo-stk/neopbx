@@ -321,7 +321,7 @@ func (d directory) SignIn(ctx context.Context, username, password, ip string) (a
 	actor := auditlog.Actor{Via: auditlog.ViaSession, IP: ip}
 	err = d.s.db.InTx(ctx, func(tx *store.Tx) error {
 		var err error
-		a, _, err = Account(ctx, tx, directoryProof, p, Rules{Create: set.AutoCreate, Mapping: set.Mapping()}, actor, d.s.now())
+		a, _, err = Account(ctx, tx, directoryProof, p, Rules{Create: set.AutoCreate, Mapping: set.Mapping(), Promoted: d.s.promoted}, actor, d.s.now())
 		return err
 	})
 	var changed *EntryError

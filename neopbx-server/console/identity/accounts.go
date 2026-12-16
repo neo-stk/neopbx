@@ -62,6 +62,12 @@ type Rules struct {
 	Linked func(ctx context.Context, tx *store.Tx, a authn.Account, provider string, ended lifecycle.Ended) error
 	// ProviderName is the provider's name, for Linked.
 	ProviderName string
+	// Promoted runs in the transaction in which the group mapping gave an
+	// account its first system role: the owners' notice, naming the
+	// mapping as the cause (decision P151f). source is the account's
+	// identity source, provider the provider's name ("" for the
+	// directory).
+	Promoted func(ctx context.Context, tx *store.Tx, a authn.Account, source, provider string) error
 }
 
 // Desired is the roles a person's groups give: department roles by
@@ -180,7 +186,7 @@ func apply(ctx context.Context, tx *store.Tx, proof signinproof.Proof, a authn.A
 			return false, err
 		}
 		if a.SystemRole == "" && d.SystemRole != "" {
-			if err := lifecycle.FirstSystemRole(ctx, tx, a.ID, time.Now()); err != nil {
+			if err := lifecycle.FirstSystemRole(ctx, tx, proof, a.ID, time.Now()); err != nil {
 				return false, err
 			}
 		}
@@ -455,6 +461,12 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 		} else {
 			confirmed = true
 		}
+		if a.SystemRole != "" {
+			// What SetEmail stores for an account with a system role: a new
+			// address waits for its holder's confirmation, the address it
+			// has stays as it is, so a sign-in does not write it again
+			confirmed = email == a.Email && a.EmailConfirmed
+		}
 		if first == "" && last == "" {
 			first, last = a.FirstName, a.LastName
 		}
@@ -506,14 +518,20 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 			}
 		}
 		if len(rules.Mapping.Rules) > 0 {
+			had := a.SystemRole
 			if out.RolesChanged, err = apply(ctx, tx, proof, a, desired); err != nil {
 				return authn.Account{}, out, err
 			}
 			if out.RolesChanged {
-				actor.ID, actor.Name = a.ID, a.Username
-				if err := auditlog.Write(ctx, tx, actor, auditlog.Entry{Action: "account.roles_synced", TargetType: "account",
+				// The sync changed the roles, not the account (P151f)
+				if err := auditlog.Write(ctx, tx, syncActor(p, rules, actor), auditlog.Entry{Action: "account.roles_synced", TargetType: "account",
 					TargetID: itoa(a.ID), Details: map[string]any{"identity_source": p.Source, "system_role": desired.SystemRole,
 						"departments": departmentRoles(desired)}}); err != nil {
+					return authn.Account{}, out, err
+				}
+			}
+			if had == "" && desired.SystemRole != "" && rules.Promoted != nil {
+				if err := rules.Promoted(ctx, tx, a, p.Source, rules.ProviderName); err != nil {
 					return authn.Account{}, out, err
 				}
 			}
@@ -562,6 +580,11 @@ func Account(ctx context.Context, tx *store.Tx, proof signinproof.Proof, p Perso
 	}
 	if _, err := apply(ctx, tx, proof, a, desired); err != nil {
 		return authn.Account{}, out, err
+	}
+	if desired.SystemRole != "" && rules.Promoted != nil {
+		if err := rules.Promoted(ctx, tx, a, p.Source, rules.ProviderName); err != nil {
+			return authn.Account{}, out, err
+		}
 	}
 	out.Created = true
 	actor.ID, actor.Name = a.ID, a.Username
@@ -643,4 +666,15 @@ func notePhones(ctx context.Context, tx *store.Tx, username, source string, e li
 	}
 	return eventlog.Write(ctx, tx, eventlog.CodeLinkedPhonesKept, map[string]string{"username": username, "source": source,
 		"phones": lifecycle.PhoneNames(e.Phones)}, now)
+}
+
+// syncActor is who the event log names for a change the directory or a
+// provider's group mapping made: the sync, not the account (decision
+// P151f).
+func syncActor(p Person, rules Rules, actor auditlog.Actor) auditlog.Actor {
+	name := rules.ProviderName
+	if p.Source == authn.SourceLDAP || name == "" {
+		name = "directory"
+	}
+	return auditlog.Actor{Name: name, Via: auditlog.ViaSystem, IP: actor.IP}
 }
