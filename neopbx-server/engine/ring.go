@@ -160,6 +160,12 @@ func (r *RingExtension) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		c.Hangup(leg, asterisk.CauseNormal, resultFor(leg))
 	}
 	if leg.Gone {
+		if leg.Result == LegUnavailable && r.winner == nil && !r.declined && c.OfferWake(leg.Device) {
+			// The device went away between the choice and the dial, such as
+			// a phone app that unregistered to sleep: it gets a wake (#903).
+			r.wake = true
+			c.publish(LiveCallChanged)
+		}
 		if leg.Result == LegRejected && r.winner == nil && !r.declined {
 			// The person declined on one device: declined for all of them.
 			r.declined = true

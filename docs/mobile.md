@@ -1666,6 +1666,10 @@ SIP socket open and answers nothing, so the server would ring it there and send 
 therefore unregisters 5 seconds after it left the screen, when no call is up and push reaches that
 phone system (`MobileCallService.checkIdle`), and registers again when it is back on the screen or
 a wake needs SIP. A build without push stays registered: that is its only way to get calls.
+Before it leaves SIP the app registers its push token once more (`PushService.confirmReach`, once
+per time off the screen): when the answer has no relay id (push turned off) or says
+`wakes_failing` (the last wake to this token did not go out, such as a relay without keys for the
+platform or a token the provider dropped), it stays registered.
 
 The server does not trust a registration it cannot hear either. The app sends a keep-alive every 25
 seconds; an app device whose socket carried nothing for 40 seconds (`sipws.SilentAfter`) still rings
@@ -1673,7 +1677,12 @@ over SIP and gets a wake as well, because the phone may have frozen the app befo
 unregister. Asking the app first (a qualify) would hold up every ring to such a device by the time
 the question takes, while ringing both costs nothing: the app shows a SIP call and a push call from
 the same caller as one, and Answer on the push call waits for the SIP call when the server says it
-rings this device already (`answer_in_progress`).
+rings this device already (`answer_in_progress`). The app pairs the two by the call id in
+`X-NeoPBX-Call`.
+
+An app that unregisters in the moment a call reaches the server was still registered when the call
+chose its devices: its SIP leg fails as unavailable, and the server then offers it a wake instead
+(`RingExtension.Event`).
 
 ### Message, voicemail and fax wakes
 

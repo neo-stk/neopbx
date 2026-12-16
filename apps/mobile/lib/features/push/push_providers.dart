@@ -48,6 +48,7 @@ final pushServiceProvider = Provider<PushService>((ref) {
   );
 
   calls.pushReachable = service.isRegistered;
+  calls.confirmPushReach = service.confirmReach;
 
   void sync(PhoneSystems? systems) {
     if (systems == null) return;

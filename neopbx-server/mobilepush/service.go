@@ -60,15 +60,19 @@ type Service struct {
 	relayClient      *protocol.Client
 	refreshMu        sync.Mutex
 	wakeable         atomic.Pointer[map[string]bool]
-	silent           atomic.Pointer[func(string) bool]
-	events           chan notification
-	refresh          chan struct{}
-	deliveries       [16]chan delivery
-	active           map[string]map[int64]waitingCall
-	statusMu         sync.Mutex
-	testMu           sync.Mutex
-	lastTest         map[int64]time.Time
-	status           Status
+	// wakeFailures holds the hashes of push tokens whose last wake the relay
+	// did not send (#903); a wake that goes out clears it. Kept in memory:
+	// after a restart the next wake tells again.
+	wakeFailures sync.Map
+	silent       atomic.Pointer[func(string) bool]
+	events       chan notification
+	refresh      chan struct{}
+	deliveries   [16]chan delivery
+	active       map[string]map[int64]waitingCall
+	statusMu     sync.Mutex
+	testMu       sync.Mutex
+	lastTest     map[int64]time.Time
+	status       Status
 }
 
 func New(o Options) (*Service, error) {

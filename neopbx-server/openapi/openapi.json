@@ -39301,12 +39301,17 @@
                     "data": {
                       "type": "object",
                       "required": [
-                        "server_id"
+                        "server_id",
+                        "wakes_failing"
                       ],
                       "additionalProperties": false,
                       "properties": {
                         "server_id": {
                           "type": "string"
+                        },
+                        "wakes_failing": {
+                          "type": "boolean",
+                          "description": "The last wake to this token did not go out (no keys for its platform at the relay, the provider refused it): the app stays registered over SIP."
                         }
                       }
                     }
