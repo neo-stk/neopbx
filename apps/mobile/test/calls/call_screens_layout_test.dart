@@ -275,6 +275,23 @@ void main() {
     expect(actions.asked, ['completeTransfer']);
   });
 
+  testWidgets('keys below the fold at the largest text show the scroll bar (#1036)', (tester) async {
+    ScrollPosition body() => tester
+        .state<ScrollableState>(
+          find.descendant(of: find.byType(SingleChildScrollView), matching: find.byType(Scrollable)).first,
+        )
+        .position;
+
+    await _pump(tester, CallSamples.twoCalls, w: 320, h: 568, look: Look.large);
+    expect(body().maxScrollExtent, greaterThan(0), reason: 'some keys are below the fold');
+    await tester.pump();
+    expect(tester.widget<Scrollbar>(find.byType(Scrollbar)).thumbVisibility, isTrue);
+
+    await _pump(tester, CallSamples.twoCalls);
+    await tester.pump();
+    expect(body().maxScrollExtent, 0);
+  });
+
   testWidgets('a key this server or phone cannot offer is not drawn', (tester) async {
     await _pump(tester, CallSamples.active);
     expect(_keyLabels(tester), [

@@ -259,7 +259,7 @@ double _textHeight(BuildContext context, String text, TextStyle style, double wi
 /// The screen's parts in a column that fills the space: [top] (the other
 /// call), [body] (with Spacers, scrolling only when nothing else helps) and
 /// [bottom] pinned at the foot.
-class _Frame extends StatelessWidget {
+class _Frame extends StatefulWidget {
   const _Frame({required this.layout, required this.body, required this.bottom, this.top = const [], this.label});
 
   final CallLayout layout;
@@ -267,6 +267,25 @@ class _Frame extends StatelessWidget {
   final List<Widget> body;
   final Widget bottom;
   final String? label;
+
+  @override
+  State<_Frame> createState() => _FrameState();
+}
+
+class _FrameState extends State<_Frame> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  CallLayout get layout => widget.layout;
+  List<Widget> get top => widget.top;
+  List<Widget> get body => widget.body;
+  Widget get bottom => widget.bottom;
+  String? get label => widget.label;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -283,12 +302,21 @@ class _Frame extends StatelessWidget {
             children: [
               ...top,
               Expanded(
+                // At the largest text on a small phone the keys may not all
+                // fit: the scroll bar stays in sight then, so the person
+                // sees there is more below (#1036). It shows only when the
+                // part scrolls.
                 child: LayoutBuilder(
-                  builder: (context, box) => SingleChildScrollView(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: box.maxHeight.isFinite ? box.maxHeight : 0),
-                      child: IntrinsicHeight(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body),
+                  builder: (context, box) => Scrollbar(
+                    controller: _scroll,
+                    thumbVisibility: true,
+                    child: SingleChildScrollView(
+                      controller: _scroll,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: box.maxHeight.isFinite ? box.maxHeight : 0),
+                        child: IntrinsicHeight(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body),
+                        ),
                       ),
                     ),
                   ),
