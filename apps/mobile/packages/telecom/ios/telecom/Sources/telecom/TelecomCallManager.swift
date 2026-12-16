@@ -63,6 +63,10 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
   private var eventSink: ((TelecomManagerEvent) -> Void)?
   private var activeSinkId: UUID?
   private var bufferedEvents: [TelecomManagerEvent] = []
+  /// The wakes of the last [recentWakeWindow], for a Dart that started
+  /// later than the event queue waits (#872), as Android keeps them.
+  private var recentWakes: [(at: Date, payload: WirePushWakePayload, provisionalCallId: String?)] = []
+  static let recentWakeWindow: TimeInterval = 120
   private(set) var isAudioSessionActive = false
 
   init(
@@ -980,7 +984,19 @@ final class TelecomCallManager: CallKitProviderEventDelegate {
     return update
   }
 
+  /// The wakes of the last two minutes, each handed out once (#872).
+  func takeRecentWakes() -> [(payload: WirePushWakePayload, provisionalCallId: String?)] {
+    let oldest = now().addingTimeInterval(-Self.recentWakeWindow)
+    let out = recentWakes.filter { $0.at >= oldest }.map { (payload: $0.payload, provisionalCallId: $0.provisionalCallId) }
+    recentWakes.removeAll()
+    return out
+  }
+
   private func emit(_ event: TelecomManagerEvent) {
+    if case .pushWakeReceived(let payload, let provisionalCallId) = event {
+      recentWakes.append((at: now(), payload: payload, provisionalCallId: provisionalCallId))
+      if recentWakes.count > 16 { recentWakes.removeFirst(recentWakes.count - 16) }
+    }
     if let eventSink {
       eventSink(event)
     } else {

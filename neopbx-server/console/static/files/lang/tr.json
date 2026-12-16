@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "{name} tarafından {slot} üzerine park edildi",
+      "parked": "{name} park edildi.",
       "take": "Geri al",
       "waiting": "{name}, bekliyor {time}"
     },
@@ -4385,6 +4386,7 @@
     "owner_extension": "Dahili",
     "pages": "Sayfalar",
     "person": "Kişi",
+    "person_change_hint": "Önceki kişinin web telefonları ve kendi uygulamaları onunla birlikte gider. Masa telefonları kalır; bir yöneticinin kurduğu telefon uygulamaları ve softphone'lar yeni bir parola alır.",
     "person_hint": "Bu dahilinin ait olduğu hesap. Bir kişinin en çok bir dahilisi olur.",
     "plan_counts": "Boş: {free}, dolu: {taken}, acil aramalara ayrılan: {reserved}",
     "plan_default_range": "{start} ile {end} arası numaralar, varsayılan alan.",

@@ -3007,6 +3007,34 @@ class AppLocalizationsSv extends AppLocalizations {
   String get password => 'Lösenord';
 
   @override
+  String get phoneSetupCopy => 'Kopiera länk';
+
+  @override
+  String get phoneSetupExpired => 'Konfigurationslänken har upphört att gälla.';
+
+  @override
+  String get phoneSetupHide => 'Dölj';
+
+  @override
+  String get phoneSetupLink => 'Länk för att konfigurera telefonappen';
+
+  @override
+  String get phoneSetupQr => 'QR-kod för att konfigurera telefonappen';
+
+  @override
+  String get phoneSetupReplace => 'Ersätt';
+
+  @override
+  String get phoneSetupScan =>
+      'Skanna koden i NeoPBX-appen. Länken fungerar en gång och upphör att gälla efter fem minuter.';
+
+  @override
+  String get phoneSetupShow => 'Visa QR-kod';
+
+  @override
+  String get phoneSetupTitle => 'Konfigurera telefonappen';
+
+  @override
   String get pushCheckBattery => 'Batterisparläge kan hindra samtal från att ringa när NeoPBX är i bakgrunden.';
 
   @override

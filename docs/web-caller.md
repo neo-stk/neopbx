@@ -96,6 +96,39 @@ Metrics (with `NEOPBX_METRICS_ASTERISK`): `neopbx_asterisk_ws_sockets` (open now
 `neopbx_asterisk_ws_refused_total` and `neopbx_asterisk_ws_closed_total` by reason. The log
 names a socket's device when it opens and closes, and why; it never logs a message.
 
+### Across a server restart: the SIP keeper
+
+A server restart or update closes the browser's socket, and the web caller connects again within
+seconds. Asterisk keeps the call, but the dialog is bound to the WebSocket connection it came on:
+a new connection is a new transport, so Asterisk's requests in the dialog (the far end's BYE, a
+hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keeper`, package
+`sipkeep`) holds that connection instead of the server (#2016):
+
+- It runs as its own unit or container under the server's user, in the server's network
+  namespace (it reaches Asterisk's transport where the server would), and answers that user alone
+  on its Unix socket (`/run/neopbx-sip-keeper/sock`, mode 0600, checked with `SO_PEERCRED`).
+- The socket's checks stay in the server. The server attaches each checked browser socket to the
+  keeper by its device and names its owner: the account and the id of its sign-in session. The
+  keeper holds the Asterisk connection, the device and that owner, never a session's token. Only an
+  attach for the same device, account and session takes a held connection over; any other ends it
+  and gets a new one. A second tab of the same browser takes it over and the older tab ends as
+  replaced (4000), as without the keeper.
+- The server waits at most a second for the keeper and then opens Asterisk's transport itself. It
+  attaches only to a keeper that runs as its own user (`SO_PEERCRED` on its side too).
+- A second keeper started at the same socket refuses to start while the first answers there; only
+  a dead socket file is replaced.
+- A browser that leaves (tab closed, sign-out, a broken rule) closes its side normally, and the
+  keeper closes the Asterisk connection at once, as before. A server that stops closes its side
+  with "going away" (1001), and one that dies just drops it: the keeper then keeps the Asterisk
+  connection for 30 seconds, holding Asterisk's messages (at most 64 or 256 KiB), also one whose
+  write failed as the server went away. When the server stops, the Asterisk side closes first. The browser's
+  reconnect, checked again by the new server, takes the same connection over and gets what waited.
+  A browser that does not come back within the 30 seconds ends as before.
+- `neopbx-server sip-keeper status` prints how many connections the keeper holds; an update
+  replaces the keeper only at 0.
+- Without a keeper at its socket the server opens Asterisk's transport itself, and a restart ends
+  the web callers' calls. Guests of the website widget (`/ws/widget-sip`) always go straight to Asterisk.
+
 ## Credentials of a web device
 
 `POST /api/webcaller/credentials` requires the person's own browser session. An administrator
@@ -499,7 +532,7 @@ sandbox network (internal: no route out)
 | the far side sends no RTP packets for fifteen seconds | the phone pauses RTP for fifteen seconds so zero inbound audio packets arrive while ICE consent stays healthy; the call stays active with zero recoveries and both hear each other again after RTP resumes |
 | a call with lost audio | the phone drops its audio in bursts (30 % of the time); the call view shows "Poor connection: high packet loss" and the summary stored on the browser's leg says poor |
 | signing out ends the registration | the socket closes, Asterisk drops the contact, a call to the browser fails |
-| a blind transfer hands the phone to another one | marked fixme until the engine carries out transfers (#233) |
+| a blind transfer hands the phone to another one | the browser transfers the phone call to a second phone, the call ends as transferred, and the two phones hear each other |
 | two browsers of one person (`devices.spec.ts`) | both ring; the one that answers takes the call and the other ends as answered elsewhere; a decline in one declines in both |
 | Move this call, Take it here (`devices.spec.ts`) | the browser's call moves to Ada's desk phone, and a call on the desk phone comes to the browser, which answers by itself; audio checked both ways. The page's own calls and devices are answered by the spec, because the harness's console has no store of Ada's devices; the moves go through the harness's engine |
 | (the first spec) | axe finds no violation on the test page during a call |

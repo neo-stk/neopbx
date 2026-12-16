@@ -1,0 +1,25 @@
+# Lets the runner's Docker daemon pull Docker Hub's images through
+# mirror.gcr.io, which needs no sign-in: Docker Hub refuses the runners'
+# anonymous pulls at times ("too many failed login attempts for username or
+# IP address"). For jobs that pull or build through the daemon (docker run,
+# a plain docker build); buildx builders take the mirror in their own setup.
+# Images keep their names and digests; only CI pulls through the mirror.
+#
+#   - uses: ./.github/actions/docker-mirror
+name: Docker Hub through mirror.gcr.io
+description: The Docker daemon's registry mirror, then a restart of the daemon
+runs:
+  using: composite
+  steps:
+    - name: Pull Docker Hub's images through mirror.gcr.io
+      shell: bash
+      run: |
+        # Only Linux runners run Docker's daemon this way
+        [ "$RUNNER_OS" = Linux ] || exit 0
+        f=/etc/docker/daemon.json
+        cfg=$(sudo cat "$f" 2>/dev/null) || true
+        [ -n "$cfg" ] || cfg='{}'
+        jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' <<<"$cfg" | sudo tee "$f" >/dev/null
+        sudo systemctl restart docker
+        for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 1; done
+        docker info --format '{{.RegistryConfig.Mirrors}}'

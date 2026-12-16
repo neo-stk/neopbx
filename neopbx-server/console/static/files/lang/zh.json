@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "由 {name} 停泊在 {slot}",
+      "parked": "已停泊 {name}。",
       "take": "取回",
       "waiting": "{name}，等待 {time}"
     },
@@ -4385,6 +4386,7 @@
     "owner_extension": "分机",
     "pages": "页面",
     "person": "人员",
+    "person_change_hint": "前一个人的网页电话和自己设置的应用会随其一起移除。桌面电话保留；管理员设置的电话应用和软电话会获得新密码。",
     "person_hint": "这个分机所属的账号。每人最多一个分机。",
     "plan_counts": "空闲 {free},已占用 {taken},为紧急呼叫保留 {reserved}",
     "plan_default_range": "号码 {start} 到 {end},默认号段。",

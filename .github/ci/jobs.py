@@ -146,6 +146,10 @@ ON_MAIN_IF = {
     "desktop-app-macos": [APP, "design/**", "neopbx-server/openapi/openapi.json",
                           "neopbx-server/console/static/files/lang/**"],
     "apps-macos": ["apps/desktop/**", WEB],
+    # The telecom package's Swift tests (RunnerTests) run only here and in
+    # its pull request; a merge that skipped its pull request's run (#2070)
+    # still runs them
+    "mobile-telecom-ios": ["apps/mobile/packages/telecom/**"],
     # The phone app's checks (format, analyzer, unit and golden tests, its
     # checks part alone on main) for what its pull request rule names and the
     # files its client and texts are made from: two pull requests that were

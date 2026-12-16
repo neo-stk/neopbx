@@ -310,6 +310,26 @@ struct RunnerTests {
     #expect(wav.count == 44 + NativeCallTone.busy.pcm().count * 2)
   }
 
+  // A wake that started the app waits for a Dart that starts late (#872).
+  @Test func aWakeWaitsForDartToTakeItOnce() async throws {
+    let h = makeHarness()
+    let wake = WirePushWakePayload(
+      handle: "opaque-voip-9",
+      serverId: "pbx.example.org",
+      kind: .incomingCall,
+      callId: nil,
+      alreadyEnded: false,
+      hasVideo: false
+    )
+    h.push.deliverVoipPush(wake) {}
+    let taken = h.manager.takeRecentWakes()
+    #expect(taken.count == 1)
+    #expect(taken.first?.payload.handle == "opaque-voip-9")
+    #expect(taken.first?.provisionalCallId != nil)
+    #expect(h.manager.takeRecentWakes().isEmpty, "each wake is handed out once")
+    #expect(wakeKindName(.incomingCall) == "INCOMING_CALL")
+  }
+
   @Test func configuresProviderWithRecentsVideoAndCallGroupLimits() async throws {
     let h = makeHarness()
     h.manager.configure(

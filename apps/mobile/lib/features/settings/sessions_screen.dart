@@ -10,6 +10,7 @@ import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../sign_in/app_step_up.dart';
 import 'account_security_repository.dart';
+import 'phone_app_setup.dart';
 import 'setting_target.dart';
 
 /// Shows the person's active app sessions, browser sessions, and registered
@@ -212,6 +213,8 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
             final sessionsCol = Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // The computer sets up the phone app with a QR code (#530).
+                if (isDesktopPlatform) ...[const PhoneAppSetup(), const SizedBox(height: NeoSpace.s5)],
                 if (hasAppSection) ...[
                   GroupLabel(l10n.sessionsAppHeading),
                   Text(l10n.sessionsOwnNote, style: NeoText.body.copyWith(color: c.ink2)),

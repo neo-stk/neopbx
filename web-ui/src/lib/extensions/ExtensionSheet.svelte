@@ -290,12 +290,21 @@
 		return t('extensions.did_elsewhere');
 	}
 
-	// Picking a person gives an empty name the person's name
+	// Picking a person gives the name the person's name when it is empty or
+	// was the previous person's; a name that is no person's (a role) stays,
+	// as on the server
 	function pickAccount(id: string) {
 		form.values.account_id = id;
 		const u = users.find((x) => x.id === id);
-		if (u && !form.values.name.trim()) form.values.name = u.display_name;
+		const name = form.values.name.trim();
+		if (u && (!name || (extension?.account_name && name === extension.account_name.trim())))
+			form.values.name = u.display_name;
 	}
+
+	// A change of person: what goes with the previous one and what stays
+	const changesHands = $derived(
+		!adding && !!extension?.account_id && form.values.account_id !== extension.account_id
+	);
 
 	const title = $derived(
 		adding ? t('extensions.add_title') : t('extensions.edit_title', { number: extension?.number ?? '' })
@@ -339,7 +348,11 @@
 			</Field>
 		{/if}
 		{#if canPickAccount}
-			<Field label={t('extensions.person')} hint={t('extensions.person_hint')} error={form.errors.account_id}>
+			<Field
+				label={t('extensions.person')}
+				hint={changesHands ? t('extensions.person_change_hint') : t('extensions.person_hint')}
+				error={form.errors.account_id}
+			>
 				{#snippet children(f)}<Select
 						{...f}
 						options={accountOptions}

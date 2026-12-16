@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "Zaparkováno na {slot}, zaparkoval(a) {name}",
+      "parked": "{name} je zaparkováno.",
       "take": "Převzít zpět",
       "waiting": "{name}, čeká {time}"
     },
@@ -4385,6 +4386,7 @@
     "owner_extension": "Linka",
     "pages": "Stránky",
     "person": "Osoba",
+    "person_change_hint": "Webové telefony a vlastní aplikace předchozí osoby odcházejí s ní. Stolní telefony zůstávají; aplikace a softphony nastavené správcem dostanou nové heslo.",
     "person_hint": "Účet, ke kterému linka patří. Osoba má nejvýš jednu linku.",
     "plan_counts": "Volná: {free}, obsazená: {taken}, vyhrazená pro tísňová volání: {reserved}",
     "plan_default_range": "Čísla {start} až {end}, výchozí rozsah.",

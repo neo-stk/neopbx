@@ -1245,6 +1245,10 @@ Who else can use the install key and the session on the same computer:
   with Keep running and Quit, and the answer becomes the setting of that name (Settings, on by
   default, P87); after that the setting decides without asking. A start at sign-in goes straight to the tray. Where there is no tray (GNOME
   without the extension) the window closes and starts as usual, and the setting is not shown.
+- **The end of the computer's session**: the app quits without its question. On Linux the session
+  manager's SIGTERM (or a closed terminal's SIGHUP) ends it with code 0 after the log line
+  `session_ending` with `source` `sigterm` or `sighup` (`lib/app/session_end.dart`);
+  `tool/ci_desktop_session_end.sh` checks both in the Linux desktop job.
 - **The badge** (`badgeProvider`, `lib/features/desktop/badge.dart`): the tray's count on the
   app's icon. Windows: an overlay icon on the taskbar button the app draws
   (`ITaskbarList3::SetOverlayIcon`); macOS: the dock icon's badge; Linux: the
@@ -1621,7 +1625,9 @@ in one sentence that calls arrive only while the app is open (`pushAvailableProv
    start.
 2. On Android a push that finds no Dart listener starts the app's process-wide Flutter engine
    without a screen (`NeoPbxApplication` sets `TelecomRuntime.backgroundEngineStarter`); iOS
-   starts its background engine from PushKit.
+   starts its background engine from PushKit. Both keep the wakes of the last two minutes, and
+   `PushService.start` takes them (`Telecom.takeRecentWakes`), so a Dart that starts late still
+   names and answers the call.
 3. `PushService` finds the phone system by the server id and reads the item with
    `GET /api/me/devices/{id}/push/pending?handle=` and `Authorization: Device <credential>`, which
    needs no session. `MobileCallService.resolvePushCall` names the caller on the call screen, or

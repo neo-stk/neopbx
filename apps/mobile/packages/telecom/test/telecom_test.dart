@@ -284,6 +284,35 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
 
+    test('an iPhone takes the wakes Dart missed from its own channel (#872)', () async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const wakes = MethodChannel('org.neopbx.telecom/wakes');
+      messenger.setMockMethodCallHandler(wakes, (call) async {
+        expect(call.method, 'takeRecentWakes');
+        return <Object?>[
+          <String, Object?>{
+            'handle': 'h-ios',
+            'serverId': 'srv',
+            'kind': 'INCOMING_CALL',
+            'hasVideo': false,
+            'provisionalCallId': 'call-9',
+          },
+        ];
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(wakes, null);
+        debugDefaultTargetPlatformOverride = null;
+      });
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      final telecom = PlatformTelecom(hostApi: _RecordingHostApi());
+      addTearDown(telecom.dispose);
+      final taken = await telecom.takeRecentWakes();
+      expect(taken.single.payload.handle, 'h-ios');
+      expect(taken.single.provisionalCallId, 'call-9');
+      debugDefaultTargetPlatformOverride = null;
+    });
+
     late _RecordingHostApi hostApi;
     late PlatformTelecom telecom;
 

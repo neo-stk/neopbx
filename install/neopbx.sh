@@ -19,7 +19,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="0.0.496"
+VERSION="0.0.503"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -28,10 +28,10 @@ SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 # and the Asterisk tarball, each by the SHA-256 of its blob in the public
 # registry packages. .github/workflows/native-pins.yml writes these lines on
 # main after a build is published; repotool native-pins checks them.
-PIN_VERSION="0.0.465"
-PIN_COMMIT="bc027ff331b8ddbb58f428f26276fc3c82f03b9b"
-PIN_SERVER_AMD64="sha256:28361c614a41568911752569ee701aa5d09ee274485542a8f606aecfc15eba3b"
-PIN_SERVER_ARM64="sha256:65536f639ae734c0080790e2ea57ffaba1015996dc989f56c1eb5ea637aeab41"
+PIN_VERSION="0.0.503"
+PIN_COMMIT="3d786cb6bf21cc6bb6d3487a8f4b9d4774e4e349"
+PIN_SERVER_AMD64="sha256:4fdd924f68a3e34c137927c5212872c2fba24813389d33ca63666d0a4a0937a3"
+PIN_SERVER_ARM64="sha256:0de27f69ccc717503a46e41188cf1613735e32689ccb8f70a781c7bc8b77687c"
 PIN_ASTERISK_REF="24.0.0-4b9ae9a1162c"
 PIN_ASTERISK_AMD64="sha256:5743b7b6c35edb7c18d5914579531337690537d050bae2d2f3e44f7e178a0777"
 PIN_ASTERISK_ARM64="sha256:694f39159a2da8d843bd902853f789dc90c593c5481e4283d99c4e5ceee18bb9"
@@ -169,7 +169,7 @@ Where the build comes from (install and update):
 Options:
   --no-setup              Leave the owner account to the console's first-run page
   --owner NAME            User name of the owner account the install makes (default owner)
-  --force                 update: replace Asterisk even while calls are up; stop: without asking
+  --force                 update, rollback: replace Asterisk even while calls are up; stop: without asking
   --with-database         rollback: also put back the database from before the update
   --sip-firewall          install, update: drop blocked addresses' SIP packets in the
                           firewall (nftables) through a helper of its own, the only part
@@ -1446,6 +1446,7 @@ swap_asterisk() {
 	if [ -d "$dir" ]; then
 		rm -rf "$dir.prev"
 		mv "$dir" "$dir.prev"
+		state_set asterisk_prev_sha256 "$(state_get asterisk_sha256)"
 	fi
 	mv "$dir.new" "$dir"
 	state_set asterisk_ref "$(tarball_ref "$1")"
@@ -1920,11 +1921,11 @@ update_server() {
 }
 
 # note_update NOTE: tells the caller of an update what it did besides
-# succeeding, one word a line, in the file NEOPBX_UPDATE_NOTES names (the
+# succeeding, one word a line, in the file APPLIANCE_UPDATE_NOTES names (the
 # VM image's update service, which shows it on the Updates page)
 note_update() {
-	[ -n "${NEOPBX_UPDATE_NOTES:-}" ] || return 0
-	echo "$1" >>"$NEOPBX_UPDATE_NOTES"
+	[ -n "${APPLIANCE_UPDATE_NOTES:-}" ] || return 0
+	echo "$1" >>"$APPLIANCE_UPDATE_NOTES"
 }
 
 # update_asterisk: the new tarball when it changed and no call is up
@@ -1943,10 +1944,12 @@ update_asterisk() {
 	case "$plan" in
 	keep)
 		ok "Asterisk's tarball is unchanged; it keeps running"
+		state_set asterisk_changed_by ""
 		return
 		;;
 	start)
 		step "Starting Asterisk"
+		state_set asterisk_changed_by ""
 		systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1
 		wait_asterisk || die "Asterisk did not come up." "Its log: sudo bash $OPT/neopbx.sh logs asterisk"
 		return
@@ -1959,6 +1962,7 @@ update_asterisk() {
 		fi
 		say "  Update again once the calls are over, or end them now: neopbx.sh update --force"
 		note_update asterisk_waits
+		state_set asterisk_changed_by ""
 		return
 		;;
 	esac
@@ -1971,6 +1975,8 @@ update_asterisk() {
 	systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1
 	if wait_asterisk; then
 		ok "Asterisk runs $NEW_ASTERISK_REF; the tree before is $OPT/asterisk.prev"
+		# Going back from this version puts that tree back too (#823)
+		state_set asterisk_changed_by "$NEW_SERVER_VERSION"
 		return
 	fi
 	journal "$ASTERISK_UNIT"
@@ -1985,12 +1991,54 @@ update_asterisk() {
 		rm -rf "$dir.failed"
 		state_set asterisk_sha256 "$have"
 		state_set asterisk_ref "$(cat "$dir/share/neopbx/buildinfo.txt" 2>/dev/null | sed -n 's/^recipe_ref=//p')"
+		state_set asterisk_changed_by ""
 	fi
 	systemctl reset-failed "$ASTERISK_UNIT" 2>/dev/null || true
 	systemctl start "$ASTERISK_UNIT"
 	wait_asterisk || die "The new Asterisk did not come up, and the one before does not either." \
 		"Look at the log: sudo bash $OPT/neopbx.sh logs asterisk"
 	die "The Asterisk update failed and was rolled back."
+}
+
+# asterisk_goes_back FROM: the update that brought server FROM changed
+# Asterisk, and its tree from before is still there
+asterisk_goes_back() {
+	[ -n "$1" ] && [ "$(state_get asterisk_changed_by)" = "$1" ] && [ -d "$(at "$OPT/asterisk").prev" ]
+}
+
+# rollback_asterisk FROM TO: the Asterisk tree from before the update that
+# brought FROM back in place, as the binaries change places, so going
+# forward again (TO back to FROM) swaps the trees once more (#823)
+rollback_asterisk() {
+	local dir now prev
+	asterisk_goes_back "$1" || return 0
+	dir=$(at "$OPT/asterisk")
+	now=$(state_get asterisk_sha256)
+	prev=$(state_get asterisk_prev_sha256)
+	step "Putting back the Asterisk build from before $1"
+	systemctl stop "$ASTERISK_UNIT" || true
+	mv "$dir" "$dir.swap"
+	mv "$dir.prev" "$dir"
+	mv "$dir.swap" "$dir.prev"
+	state_set asterisk_sha256 "$prev"
+	state_set asterisk_prev_sha256 "$now"
+	state_set asterisk_ref "$(sed -n 's/^recipe_ref=//p' "$dir/share/neopbx/buildinfo.txt" 2>/dev/null)"
+	state_set asterisk_changed_by "$2"
+	systemctl reset-failed "$ASTERISK_UNIT" 2>/dev/null || true
+	systemctl start "$ASTERISK_UNIT"
+	wait_asterisk || die "The Asterisk build from before does not come up." "Its log: sudo bash $OPT/neopbx.sh logs asterisk"
+	ok "Asterisk runs $(state_get asterisk_ref) again; the newer build is $OPT/asterisk.prev"
+}
+
+# rollback_calls_check FROM: Asterisk goes back with the server when the
+# update that brought FROM changed it, never while calls are up unless
+# asked (calls it cannot count count as up)
+rollback_calls_check() {
+	local calls
+	asterisk_goes_back "$1" && active "$ASTERISK_UNIT" && [ "$FORCE" != true ] || return 0
+	calls=$(active_calls) || calls=unknown
+	[ "$calls" = 0 ] || die "Calls are up, and going back also puts back the Asterisk build from before $1, which ends them. Nothing changed." \
+		"Go back once the calls are over, or end them now: neopbx.sh rollback --force"
 }
 
 need_installed() {
@@ -2036,6 +2084,7 @@ cmd_rollback() {
 	else
 		ask "Go back from the server $now to $before? The database stays as it is." || die "Nothing changed."
 	fi
+	rollback_calls_check "$now"
 	step "Going back to $before"
 	systemctl stop "$SERVER_UNIT" || true
 	# The two binaries change places, so a second rollback goes forward again
@@ -2048,6 +2097,7 @@ cmd_rollback() {
 		restore_db || die "The copy of the database could not be put back."
 		ok "Put back the database from before the update"
 	fi
+	rollback_asterisk "$now" "$before"
 	systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
 	local base
 	base=$(restarts "$SERVER_UNIT")

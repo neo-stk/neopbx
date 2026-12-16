@@ -54,7 +54,8 @@ func (s *Store) Engine(bus *events.Bus, speak engine.Speaker) *engine.Parking {
 			bus.Publish(events.Event{Type: EventChanged, Data: map[string]string{
 				"slot_id": slot.ID, "department_id": slot.DepartmentID, "number": slot.Number, "calls": strconv.Itoa(len(calls)),
 			}})
-			live.PublishParking(bus, live.ParkSlot{ID: slot.ID, DepartmentID: slot.DepartmentID, Number: slot.Number, Calls: len(calls)})
+			_, _, multi, _ := s.load(context.Background())
+			live.PublishParking(bus, live.ParkSlot{ID: slot.ID, DepartmentID: slot.DepartmentID, Number: slot.Number, Calls: len(calls)}, multi)
 		},
 	}
 }

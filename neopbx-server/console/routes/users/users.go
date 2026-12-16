@@ -7,6 +7,7 @@ package users
 
 import (
 	"errors"
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/identity"
 	"net/http"
 	"slices"
@@ -564,10 +565,26 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	var handedOver calling.MoveEffect
 	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
 		if err := auditAccount(r, tx, a.ID, auditlog.Entry{Action: "account.deleted", TargetType: "account",
 			TargetID: routeutil.IDText(a.ID), Details: map[string]any{"username": a.Username}}); err != nil {
 			return err
+		}
+		// The person's extension lets them go first, as an unassign does:
+		// their devices, forwards and hot-desk PIN do not stay for the
+		// next person
+		if h.d.Calling != nil {
+			x, effect, found, err := h.d.Calling.HandOverAccount(ctx, tx, a.ID)
+			if err != nil {
+				return err
+			}
+			if found {
+				handedOver = effect
+				if err := auditHandOver(r, tx, x, effect); err != nil {
+					return err
+				}
+			}
 		}
 		return lifecycle.Delete(ctx, tx, signinsettings.ProofOf(r), a.ID)
 	})
@@ -579,9 +596,37 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h.d.Calling != nil {
+		h.d.Calling.DevicesRemoved(handedOver.Removed)
 		h.d.Calling.Changed()
 	}
 	kit.OK(w, r, nil)
+}
+
+// auditHandOver writes what the extension of a deleted account let go.
+func auditHandOver(r *http.Request, tx *store.Tx, x calling.Extension, effect calling.MoveEffect) error {
+	actor := authn.Actor(r)
+	ext := routeutil.IDText(x.ID)
+	for _, d := range effect.Removed {
+		if err := auditlog.Write(r.Context(), tx, actor, auditlog.Entry{Action: "device.deleted", TargetType: "device",
+			TargetID: routeutil.IDText(d.ID), DepartmentID: x.DepartmentID,
+			Details: map[string]any{"name": d.Name, "reason": "extension_reassigned", "extension_id": ext}}); err != nil {
+			return err
+		}
+	}
+	for _, id := range effect.Renewed {
+		if err := auditlog.Write(r.Context(), tx, actor, auditlog.Entry{Action: "device.password_regenerated", TargetType: "device",
+			TargetID: routeutil.IDText(id), DepartmentID: x.DepartmentID,
+			Details: map[string]any{"reason": "extension_reassigned", "extension_id": ext}}); err != nil {
+			return err
+		}
+	}
+	prev := ""
+	if effect.PreviousAccount != nil {
+		prev = routeutil.IDText(*effect.PreviousAccount)
+	}
+	return auditlog.Write(r.Context(), tx, actor, auditlog.Entry{Action: "extension.updated", TargetType: "extension", TargetID: ext,
+		DepartmentID: x.DepartmentID, Details: map[string]any{"number": x.Number, "previous_account_id": prev, "account_id": "",
+			"reason": "account_deleted"}})
 }
 
 func (h *handlers) disable(w http.ResponseWriter, r *http.Request) {

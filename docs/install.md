@@ -636,7 +636,10 @@ the new binary added no migration. Take a backup with `pg_dump` first.
 `rollback` swaps `neopbx-server` and `neopbx-server.prev`, so a second rollback goes forward
 again. The database stays as it is, which works while the newer binary added no migration; the
 older one refuses a database that is newer than itself and says so. `rollback --with-database`
-also puts back the copy from before the last update, and every change since then is lost.
+also puts back the copy from before the last update, and every change since then is lost. When
+the update that brought the running version also changed Asterisk, the rollback puts the Asterisk
+tree from before back in its place too (the two trees change places like the binaries). That ends
+calls, so while calls are up the rollback changes nothing and says so; `--force` goes back anyway.
 
 ### Backup by hand
 

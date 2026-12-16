@@ -357,8 +357,13 @@ class CallerUi {
 		try {
 			const pc = await caller.park(call);
 			await parked.load();
-			const slot = parked.items.find((p) => p.call_id === pc.call_id);
-			this.say(t('supervisor.live_parked_done', { caller: name, slot: slot ? parked.slotOf(slot) : '' }));
+			const slot = parked.items.find((p) => p.slot_id === pc.slot_id);
+			// Without the slot (the list failed, or the call was taken back at once) the sentence names none
+			this.say(
+				slot
+					? t('supervisor.live_parked_done', { caller: name, slot: parked.slotOf(slot) })
+					: t('caller.park.parked', { name })
+			);
 		} catch (err) {
 			this.say(err instanceof ApiError && err.message ? err.message : t('supervisor.live_park_failed'));
 		}

@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "Aparcada en {slot} por {name}",
+      "parked": "{name} está aparcada.",
       "take": "Recuperar",
       "waiting": "{name}, esperando {time}"
     },
@@ -4385,6 +4386,7 @@
     "owner_extension": "Extensión",
     "pages": "Páginas",
     "person": "Persona",
+    "person_change_hint": "Los teléfonos web y las apps propias de la persona anterior se van con ella. Los teléfonos de escritorio se quedan; las apps y softphones que configuró un administrador reciben una contraseña nueva.",
     "person_hint": "La cuenta a la que pertenece esta extensión. Una persona tiene como máximo una extensión.",
     "plan_counts": "{free} libres, {taken} ocupados, {reserved} reservados para emergencias",
     "plan_default_range": "Números del {start} al {end}, el espacio por defecto.",

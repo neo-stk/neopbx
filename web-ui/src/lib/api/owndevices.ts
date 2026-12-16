@@ -73,7 +73,7 @@ export const OwnCall = v.object({
 	ringing_device_ids: v.array(v.string()),
 	remote: LiveParty,
 	/** The line, queue or ring group a call to you was dialled to; null for your own extension and calls you placed */
-	called: v.optional(v.nullable(LiveParty)),
+	called: v.nullable(LiveParty),
 	on_hold: v.boolean(),
 	emergency: v.boolean(),
 	/** A call to a help line (decision P86): the server sends no number; show "Help line" */

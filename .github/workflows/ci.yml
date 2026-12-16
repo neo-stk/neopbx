@@ -176,6 +176,7 @@
 #                           neopbx-server/openapi/openapi.json,
 #                           neopbx-server/console/static/files/lang
 #   apps-macos              apps/desktop, web-ui
+#   mobile-telecom-ios      apps/mobile/packages/telecom
 #   mobile                  its pull request paths,
 #                           neopbx-server/openapi/openapi.json,
 #                           neopbx-server/console/static/files/lang, design
@@ -305,6 +306,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 1
+
+      - uses: ./.github/actions/docker-mirror
 
       - name: Test the merge driver
         run: python3 -I -m unittest discover -s .github/merge -t .github/merge
@@ -513,6 +516,8 @@ jobs:
           # The merge commit and its first parent, the base it is tested on
           fetch-depth: 2
 
+      - uses: ./.github/actions/docker-mirror
+
       # A pull request builds only when it changes the recipe. The nightly
       # run and a run by hand always build, so a download that disappeared
       # shows up there.
@@ -537,6 +542,11 @@ jobs:
 
       - if: steps.changed.outputs.build == 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       # Read access to the layer cache the Asterisk build workflow keeps
       - if: steps.changed.outputs.build == 'true'
@@ -665,6 +675,11 @@ jobs:
 
       - if: steps.pull.outputs.pulled != 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - name: Build the Asterisk image
         if: steps.pull.outputs.pulled != 'true'
@@ -749,6 +764,11 @@ jobs:
 
       - if: steps.pull.outputs.pulled != 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - name: Build the Asterisk image
         if: steps.pull.outputs.pulled != 'true'
@@ -985,6 +1005,8 @@ jobs:
           submodules: true
           fetch-depth: 1
 
+      - uses: ./.github/actions/docker-mirror
+
       # get.sh pulls the Asterisk image of this checkout's recipe, which
       # the package keeps private until the first release
       - uses: ./.github/actions/ghcr
@@ -1010,6 +1032,11 @@ jobs:
 
       - if: steps.pull.outputs.pulled != 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - name: Build the Asterisk image
         if: steps.pull.outputs.pulled != 'true'
@@ -1112,6 +1139,8 @@ jobs:
           submodules: true
           fetch-depth: 1
 
+      - uses: ./.github/actions/docker-mirror
+
       - name: Name the builds
         id: meta
         run: |
@@ -1125,6 +1154,11 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       # Read access to the layer caches the publish workflows keep
       - uses: ./.github/actions/ghcr
@@ -1248,6 +1282,11 @@ jobs:
 
       - if: steps.pull.outputs.pulled != 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - name: Build the Asterisk image
         if: steps.pull.outputs.pulled != 'true'
@@ -1723,6 +1762,8 @@ jobs:
         with:
           fetch-depth: 1
 
+      - uses: ./.github/actions/docker-mirror
+
       - uses: ./.github/actions/go
 
       - name: Build the gateway for amd64, arm64 and armv7
@@ -1823,6 +1864,11 @@ jobs:
 
       - if: steps.pull.outputs.pulled != 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - name: Build the Asterisk image
         if: steps.pull.outputs.pulled != 'true'
@@ -2160,6 +2206,11 @@ jobs:
 
       - if: steps.pull.outputs.pulled != 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - name: Build the Asterisk image
         if: steps.pull.outputs.pulled != 'true'
@@ -2701,6 +2752,11 @@ jobs:
 
       - if: steps.pull.outputs.pulled != 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - name: Build the Asterisk image
         if: steps.pull.outputs.pulled != 'true'
@@ -2991,6 +3047,11 @@ jobs:
 
       - if: matrix.part == 'linux' && steps.pull.outputs.pulled != 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - name: Build the Asterisk image
         if: matrix.part == 'linux' && steps.pull.outputs.pulled != 'true'
@@ -3199,6 +3260,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - uses: ./.github/actions/docker-mirror
+
       - name: ShellCheck the package scripts
         if: matrix.part == 'linux'
         run: |
@@ -3347,6 +3410,11 @@ jobs:
 
       - if: steps.pull.outputs.pulled != 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - name: Build the Asterisk image
         if: steps.pull.outputs.pulled != 'true'
@@ -3595,6 +3663,11 @@ jobs:
 
       - if: steps.pull.outputs.pulled != 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - name: Build the Asterisk image
         if: steps.pull.outputs.pulled != 'true'
@@ -4009,6 +4082,11 @@ jobs:
 
       - if: steps.pull.outputs.pulled != 'true'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       - name: Build the Asterisk image
         if: steps.pull.outputs.pulled != 'true'

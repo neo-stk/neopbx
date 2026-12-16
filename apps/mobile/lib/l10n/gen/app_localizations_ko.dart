@@ -2962,6 +2962,33 @@ class AppLocalizationsKo extends AppLocalizations {
   String get password => '비밀번호';
 
   @override
+  String get phoneSetupCopy => '링크 복사';
+
+  @override
+  String get phoneSetupExpired => '설정 링크가 만료되었습니다.';
+
+  @override
+  String get phoneSetupHide => '숨기기';
+
+  @override
+  String get phoneSetupLink => '전화 앱 설정 링크';
+
+  @override
+  String get phoneSetupQr => '전화 앱 설정용 QR 코드';
+
+  @override
+  String get phoneSetupReplace => '교체';
+
+  @override
+  String get phoneSetupScan => 'NeoPBX 앱에서 이 코드를 스캔하세요. 링크는 한 번만 사용할 수 있으며 5분 후에 만료됩니다.';
+
+  @override
+  String get phoneSetupShow => 'QR 코드 표시';
+
+  @override
+  String get phoneSetupTitle => '전화 앱 설정';
+
+  @override
   String get pushCheckBattery => 'NeoPBX가 백그라운드에 있을 때 배터리 절약 기능 때문에 통화 벨이 울리지 않을 수 있습니다.';
 
   @override

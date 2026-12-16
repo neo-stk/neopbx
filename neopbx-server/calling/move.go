@@ -52,6 +52,22 @@ type MoveEffect struct {
 	// again once the move is committed (#1382). Calling does not read
 	// them.
 	Phones []MovedPhone
+	// Removed are the previous person's own devices a change of the
+	// extension's account removed, and Renewed the devices an
+	// administrator set up that got a new SIP password with it
+	// (UpdateExtension).
+	Removed []RemovedDevice
+	Renewed []int64
+	// Reassigned is set when the extension's person changed or went, and
+	// PreviousAccount names the previous person (nil for none).
+	Reassigned      bool
+	PreviousAccount *int64
+}
+
+// RemovedDevice is a device UpdateExtension removed, for the audit.
+type RemovedDevice struct {
+	ID   int64
+	Name string
 }
 
 type MovedPhone struct {

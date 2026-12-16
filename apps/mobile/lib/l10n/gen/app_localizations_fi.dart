@@ -3008,6 +3008,34 @@ class AppLocalizationsFi extends AppLocalizations {
   String get password => 'Salasana';
 
   @override
+  String get phoneSetupCopy => 'Kopioi linkki';
+
+  @override
+  String get phoneSetupExpired => 'Käyttöönottolinkki on vanhentunut.';
+
+  @override
+  String get phoneSetupHide => 'Piilota';
+
+  @override
+  String get phoneSetupLink => 'Puhelinsovelluksen käyttöönottolinkki';
+
+  @override
+  String get phoneSetupQr => 'Puhelinsovelluksen käyttöönoton QR-koodi';
+
+  @override
+  String get phoneSetupReplace => 'Korvaa';
+
+  @override
+  String get phoneSetupScan =>
+      'Skannaa tämä koodi NeoPBX-sovelluksessa. Linkki toimii kerran ja vanhenee viidessä minuutissa.';
+
+  @override
+  String get phoneSetupShow => 'Näytä QR-koodi';
+
+  @override
+  String get phoneSetupTitle => 'Ota puhelinsovellus käyttöön';
+
+  @override
   String get pushCheckBattery => 'Virransäästö voi estää puheluiden soimisen, kun NeoPBX on taustalla.';
 
   @override

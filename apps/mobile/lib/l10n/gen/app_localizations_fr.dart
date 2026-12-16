@@ -3025,6 +3025,34 @@ class AppLocalizationsFr extends AppLocalizations {
   String get password => 'Mot de passe';
 
   @override
+  String get phoneSetupCopy => 'Copier le lien';
+
+  @override
+  String get phoneSetupExpired => 'Le lien de configuration a expiré.';
+
+  @override
+  String get phoneSetupHide => 'Masquer';
+
+  @override
+  String get phoneSetupLink => 'Lien de configuration de l’application';
+
+  @override
+  String get phoneSetupQr => 'Code QR de configuration de l’application';
+
+  @override
+  String get phoneSetupReplace => 'Remplacer';
+
+  @override
+  String get phoneSetupScan =>
+      'Scannez ce code dans l’application NeoPBX. Le lien fonctionne une fois et expire au bout de cinq minutes.';
+
+  @override
+  String get phoneSetupShow => 'Afficher le code QR';
+
+  @override
+  String get phoneSetupTitle => 'Configurer l’application pour téléphone';
+
+  @override
   String get pushCheckBattery =>
       'L’économie de batterie peut empêcher les appels de sonner quand NeoPBX est en arrière-plan.';
 

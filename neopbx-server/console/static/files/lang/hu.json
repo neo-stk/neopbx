@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "Parkolva itt: {slot}, parkoltatta: {name}",
+      "parked": "{name} parkolva.",
       "take": "Visszavétel",
       "waiting": "{name}, vár: {time}"
     },
@@ -4385,6 +4386,7 @@
     "owner_extension": "Mellék",
     "pages": "Oldalak",
     "person": "Személy",
+    "person_change_hint": "Az előző személy webes telefonjai és saját alkalmazásai vele mennek. Az asztali telefonok maradnak; a rendszergazda által beállított telefonos alkalmazások és softphone-ok új jelszót kapnak.",
     "person_hint": "A fiók, amelyhez a mellék tartozik. Egy személynek legfeljebb egy melléke van.",
     "plan_counts": "Szabad: {free}, foglalt: {taken}, segélyhívásra fenntartva: {reserved}",
     "plan_default_range": "{start}–{end} számok, az alapértelmezett tartomány.",

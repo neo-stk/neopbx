@@ -2962,6 +2962,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get password => 'パスワード';
 
   @override
+  String get phoneSetupCopy => 'リンクをコピー';
+
+  @override
+  String get phoneSetupExpired => '設定リンクの有効期限が切れました。';
+
+  @override
+  String get phoneSetupHide => '非表示';
+
+  @override
+  String get phoneSetupLink => '電話アプリの設定リンク';
+
+  @override
+  String get phoneSetupQr => '電話アプリ設定用 QR コード';
+
+  @override
+  String get phoneSetupReplace => '置き換える';
+
+  @override
+  String get phoneSetupScan => 'NeoPBX アプリでこのコードを読み取ってください。リンクは 1 回だけ使え、5 分で期限切れになります。';
+
+  @override
+  String get phoneSetupShow => 'QR コードを表示';
+
+  @override
+  String get phoneSetupTitle => '電話アプリを設定';
+
+  @override
   String get pushCheckBattery => 'NeoPBX がバックグラウンドにあると、バッテリー節約機能で着信音が鳴らないことがあります。';
 
   @override

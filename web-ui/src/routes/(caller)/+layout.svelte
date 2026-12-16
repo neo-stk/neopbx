@@ -38,7 +38,7 @@
 	import { mini } from '#lib/caller/mini.svelte.ts';
 	import { missed } from '#lib/caller/missed.svelte.ts';
 	import NoMicrophone from '#lib/caller/NoMicrophone.svelte';
-	import { PARKED_POLL_MS, parked } from '#lib/caller/parked.svelte.ts';
+	import { PARKED_POLL_MS, changesParked, parked } from '#lib/caller/parked.svelte.ts';
 	import { recent } from '#lib/caller/recent.svelte.ts';
 	import ReturnStrip from '#lib/caller/ReturnStrip.svelte';
 	import SearchBox from '#lib/caller/SearchBox.svelte';
@@ -416,17 +416,19 @@
 			(!ui.firstRun && parked.items.length > 0)
 	);
 
-	// Parked calls one may take back: read with the extension, after one's
-	// own call events and every 15 seconds while the page shows
+	// Parked calls one may take back: read with the extension, when a slot
+	// changes or a call of one's own does, and once a minute as a
+	// fallback; a hidden page reads nothing
 	$effect(() => {
-		if (!caller.profile?.extension?.id) {
+		const own = caller.profile?.extension?.id;
+		if (!own) {
 			parked.reset();
 			return;
 		}
 		let soon: ReturnType<typeof setTimeout> | null = null;
 		const stopPoll = poll(() => parked.load(), { every: PARKED_POLL_MS });
 		const stopEvents = onConsoleEvents((ev) => {
-			if (!ev.type.startsWith('call.') && ev.type !== 'resync') return;
+			if (document.visibilityState === 'hidden' || !changesParked(ev, own)) return;
 			if (soon) clearTimeout(soon);
 			soon = setTimeout(() => void parked.load(), 500);
 		});
