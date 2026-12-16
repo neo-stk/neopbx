@@ -59,43 +59,73 @@ another process (the local command below) reaches a running server within 15 sec
    under `/api` and a plain 403 elsewhere. The web caller's and the console's WebSockets are checked
    the same way before the upgrade.
 
-3. **The firewall set**, where the server may change the firewall (decisions P154, P154a). The
-   server keeps one nftables table of its own, `inet neopbx_sip_<id>`, named after the server's id,
-   so two servers on one host keep a table each: a set of the blocked networks and one input chain
+3. **The firewall set**, where the firewall helper runs (decisions P154, P154a, P154b). The
+   helper keeps one nftables table, `inet neopbx_sip_<instance>`, named after the server's instance
+   (`NEOPBX_INSTANCE`, `neopbx` unless set; `inet neopbx_sip_neopbx`), so two servers on one host
+   keep a table each: a set of the blocked networks and one input chain
    that drops what they send to each SIP listener's port with that listener's protocol only (UDP to
    the UDP port, TCP to the TCP and TLS ports), without an answer and without a log line. Nothing
    else of the firewall is touched. The set never holds an allowed network, a trunk's address
    (literal, or its host name looked up; when a lookup fails the last addresses stay), an address a
    phone or trunk was registered from in the last day (Asterisk's contacts), the server's own
    addresses, or loopback: such an address is cut out of a blocked network, which then becomes the
-   smallest number of CIDR networks around it. The server rebuilds the table at start and whenever
-   the list, one of these addresses or a port changes; every 30 seconds it looks again and, when
-   nothing changed, only checks that the table is still there (a reload of the host's firewall rules
-   removes it). It removes the table when it stops. The ACL above stays as the second wall.
+   smallest number of CIDR networks around it. The server works out the networks and ports and
+   sends them to the helper at start and whenever the list, one of these addresses or a port
+   changes; every 30 seconds it looks again and, when nothing changed, only asks whether the table
+   is still there (a reload of the host's firewall rules removes it). The server asks the helper to
+   remove the table when it stops, and the helper removes it when it stops itself. The ACL above
+   stays as the second wall.
 
    The same addresses are permitted in Asterisk's ACL, after its denies, with or without the
    firewall: a registered phone or a trunk is never blocked, also inside a blocked network.
 
 ### Where the server may change the firewall
 
-The server manages the table only where it has the right and the tool, both granted on request:
+The server never holds the right to change the firewall. A helper of its own does, and only where
+the installer's `--sip-firewall` turned it on (decision P154b). The helper is the server binary's
+`neopbx-server sip-firewall`; it runs apart from the server and talks to it over a Unix socket,
+`/run/neopbx-sip-firewall/sock`.
 
-- **Docker**: add `NET_ADMIN` to the server's `cap_add` in `compose.yml`. The image carries `nft`;
-  the entrypoint keeps `NET_ADMIN` as the only extra capability of the unprivileged `neopbx` user.
-  The server shares the host's network namespace (`network_mode: host`), so its table is in the
-  host's firewall.
-- **Native install**: `neopbx.sh install --sip-firewall` (or `update --sip-firewall`) gives the
-  server unit `CAP_NET_ADMIN` as an ambient capability; updates keep the choice, and
-  `--no-sip-firewall` takes it away. Install `nftables` if `nft` is missing; the installer says so.
+- **Native install**: `neopbx.sh install --sip-firewall` (or `update --sip-firewall`) writes and
+  starts the unit `neopbx-sip-firewall.service`. It runs as a user of its own made by systemd
+  (`DynamicUser`), in the server's group, with `CAP_NET_ADMIN` as its only capability, ambient and
+  in its bounding set alike, and the server unit's hardening (`NoNewPrivileges`,
+  `ProtectSystem=strict`, no home folders, kernel settings, modules, logs or clock, Unix and
+  netlink sockets only). The server unit starts after it and holds no `CAP_NET_ADMIN`. Updates
+  keep the choice; `--no-sip-firewall` stops the helper, which removes its table, and removes the
+  unit, and so does `uninstall`. Install `nftables` if `nft` is missing; the installer says so.
+- **Docker**: `neopbx-docker.sh install --sip-firewall` (or `update --sip-firewall`) writes
+  `compose.sip-firewall.yml` next to `compose.yml`, and every later `docker compose` call of the
+  script takes both. It adds the container `neopbx-sip-firewall`: the server image's binary as root
+  with `NET_ADMIN` alone (`cap_drop: [ALL]`), `no-new-privileges`, a read-only root, the host's
+  network namespace so its table is in the host's firewall, and no volume but the socket's (an
+  in-memory volume the server reads read-only). Updates rewrite the file for the new image and keep
+  the choice; `--no-sip-firewall` removes the container, its table and the file, and so does
+  `uninstall`. The server container holds no `NET_ADMIN`, not even in its bounding set.
 
-`NEOPBX_SIP_FIREWALL=off` keeps the server out of the firewall even with the right. At the start
-the server tries to put an empty table in; if `nft` is missing or refuses for want of the right,
-it says so in the log and falls back.
+A container of its own rather than a process the entrypoint starts before it drops rights: the
+server's container then never holds `NET_ADMIN` at any moment, not even as root at its start, and
+the right is added to the host only by a file the installer writes on request.
+
+The socket answers the server's user alone: the helper checks every connection's peer (`SO_PEERCRED`)
+and the socket is open to its group only. A message is one line of JSON with a typed request:
+`hello`, `apply` with networks and ports (each a protocol and a number), `present`, or `remove`, and
+the instance's name. The helper parses every value itself and refuses a message it cannot parse, an
+unknown field, another instance, a port that is not one of Asterisk's SIP listeners with that
+protocol (it reads Asterisk's listening sockets from the kernel), and a network that holds loopback,
+the unspecified address or one of the host's own addresses. It builds the table's rules itself and
+writes nothing but `inet neopbx_sip_<instance>`; it takes no nft text and runs no command built from
+a message.
+
+`NEOPBX_SIP_FIREWALL=off` keeps the server from asking the helper. Where no helper answers, `nft` is
+missing, or the helper may not change the firewall, the server says so in the log, Asterisk's ACL
+rejects blocked addresses, and the Security page says which of the two is in effect and why.
 
 | What runs | With which rights |
 |---|---|
-| The server | `CAP_NET_ADMIN` (and `CAP_NET_BIND_SERVICE` for ports below 1024) as user `neopbx`, only where granted |
-| `nft -f -` | started by the server, inherits that capability; changes only `inet neopbx_sip_<id>` |
+| The server | no capability to change the firewall (`CAP_NET_BIND_SERVICE` for ports below 1024 only) as user `neopbx` |
+| The firewall helper | `CAP_NET_ADMIN` alone, only where `--sip-firewall` turned it on; changes only `inet neopbx_sip_<instance>` |
+| `nft -f -` | started by the helper with the rules it built, inherits that capability |
 | Asterisk | unchanged: no capability, and its ACL as before |
 
 ### Without the firewall
