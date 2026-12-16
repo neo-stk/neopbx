@@ -40,9 +40,8 @@ var utf8Classes = []struct {
 	{'h', 0xf0, 0xf0}, {'i', 0xf1, 0xf3}, {'j', 0xf4, 0xf4}, {'x', 0xf5, 0xff},
 }
 
-// utf8Sequence holds for the letters of valid UTF-8, as the engine's
-// connection needs it: no lone or overlong sequence, no surrogate, nothing
-// above U+10FFFF.
+// utf8Sequence holds for the letters of valid UTF-8: no lone or overlong
+// sequence, no surrogate, nothing above U+10FFFF.
 const utf8Sequence = "^(z|d[abc]|ec[abc]|f[abc][abc]|g[ab][abc]|h[bc][abc][abc]|i[abc][abc][abc]|ja[abc][abc])*$"
 
 // utf8Var holds the letters of a string while the check classifies it.
@@ -77,7 +76,8 @@ func utf8CheckSteps(value string) []string {
 
 // utf8ASCII holds when value has no byte above 0x7F: the dialled string
 // and the Call-ID of every ordinary call. Such a string is valid UTF-8 and
-// needs no other step; nothing is set, so nothing is logged.
+// needs no other step; nothing is set, so nothing is logged. A Call-ID
+// with any other byte is refused: SIP allows only ASCII in it.
 func utf8ASCII(value string) string {
 	return fmt.Sprintf(`$[${LEN(${FILTER(\x80-\xff,%s)})} = 0]`, value)
 }
@@ -85,24 +85,35 @@ func utf8ASCII(value string) string {
 // utf8Quick is the check that needs no variable: REGEX("^.*$") on the raw
 // string. Where Asterisk reads strings as UTF-8, "." takes no invalid
 // byte, so a bad string gives 0 and is refused at once, before it is set
-// into any variable: Asterisk logs a warning for every variable set to
-// invalid UTF-8. Where it reads bytes (a C locale) the quick check passes
-// everything, and the letter check (utf8Classes) decides; it is the one
-// that holds in every locale.
+// into any variable. Where it reads bytes (a C locale) the quick check
+// passes everything, and the letter check (utf8Classes) decides; it is
+// the one that holds in every locale.
 func utf8Quick(value string) string {
 	return fmt.Sprintf(`${REGEX("^.*$" %s)}`, value)
 }
 
-// utf8Entry writes the steps of an entry that check value: an ASCII value
-// goes on to next at once; a value the quick check finds bad goes to bad;
-// any other is set into utf8StringVar for the letter check, which goes to
-// bad when it is not valid UTF-8.
-func utf8Entry(line func(string), value, next string) {
-	line(fmt.Sprintf("GotoIf(%s?%s)", utf8ASCII(value), next))
-	line(fmt.Sprintf("GotoIf($[%s]?:bad)", utf8Quick(value)))
-	line(fmt.Sprintf("Set(%s=%s)", utf8StringVar, value))
+// refusalLog is the one line the server writes for a call the entry
+// refuses; it names the channel and nothing that came from the wire.
+const refusalLog = "Refused a call whose number is not valid UTF-8 or whose Call-ID is not ASCII on ${CHANNEL}"
+
+// pjsipNext is the label after the dialled string's check: the Call-ID's
+// check on a PJSIP channel, Stasis on any other (a Local channel of a
+// transfer has no Call-ID, and reading one there logs an error).
+const pjsipNext = `${IF($["${CHANNEL(channeltype)}" = "PJSIP"]?callid:enter)}`
+
+// utf8Entry writes the steps of an entry that check the dialled string
+// value. The first step decides the common cases: an ASCII value goes on
+// to the Call-ID's check (pjsipNext), one the quick check finds bad goes
+// to bad. Every step a channel with a bad string runs makes Asterisk log,
+// so a bad string reaches bad after this one step. Any other value (valid
+// UTF-8 in a UTF-8 locale, or any value in a C locale) is set into
+// utf8StringVar for the letter check, which goes to bad when it is not
+// valid UTF-8.
+func utf8Entry(line func(string), value string) {
+	line(fmt.Sprintf("GotoIf(%s?%s:${IF($[%s]?letters:bad)})", utf8ASCII(value), pjsipNext, utf8Quick(value)))
+	line(fmt.Sprintf("(letters),Set(%s=%s)", utf8StringVar, value))
 	line(fmt.Sprintf("Gosub(%s,s,1)", UTF8CheckContext))
-	line(fmt.Sprintf(`GotoIf($["${%s}" = "1"]?bad)`, utf8BadVar))
+	line(fmt.Sprintf(`GotoIf($["${%s}" = "1"]?bad:%s)`, utf8BadVar, pjsipNext))
 }
 
 // CallerNumberContext cuts an inbound caller number at its first byte that
@@ -210,32 +221,37 @@ func renderExtensions(cfg Config) *confWriter {
 	// the call goes on to the failsafe. When the engine is done with a call
 	// and hands it back without a new place in the dialplan, it ends.
 	//
-	// Before Stasis the entry checks that the dialled string and the SIP
-	// Call-ID are valid UTF-8 (#1933, a fault in Asterisk, details with the
-	// lead); one that is not is refused here: the device side reads it
-	// through its failsafe, so an emergency number in it is still one; the
-	// trunk side hangs up, since an inbound call needs no emergency
-	// reading. Both are ASCII in an ordinary call, which then takes three
-	// steps to Stasis and sets nothing. The Call-ID is read on PJSIP
-	// channels only; a Local channel of a transfer has none. The trunk
-	// entry takes one step more for the caller number (callerEntry,
-	// #1944), so an ordinary inbound call takes four.
+	// Before Stasis the entry checks that the dialled string is valid UTF-8
+	// and the SIP Call-ID ASCII, as SIP has it (#1933, a fault in Asterisk,
+	// details with the lead); a call that fails is refused here: the device
+	// side reads it through its failsafe, so an emergency number in it is
+	// still one; the trunk side hangs up, since an inbound call needs no
+	// emergency reading. Both are ASCII in an ordinary call, which then
+	// takes two steps to Stasis and sets nothing. A bad one reaches the
+	// refusal in the fewest steps the dialplan allows, since every step of
+	// such a channel makes Asterisk log: the first for the dialled string,
+	// the second for the Call-ID. The Call-ID is read on PJSIP channels
+	// only; a Local channel of a transfer has none. The trunk entry takes
+	// one step more for the caller number (callerEntry, #1944), so an
+	// ordinary inbound call takes three.
 	entry := func(context, kind, failsafe, failsafeExten, onBad string, extens ...string) {
 		w.section(context, fmt.Sprintf("Calls from %ss enter the call engine. The failsafe takes them when", kind),
-			"the engine is not connected; a dialled string or Call-ID that is not valid UTF-8 is refused.")
+			"the engine is not connected; a dialled string that is not valid UTF-8 or a Call-ID that is not ASCII is refused.")
 		for _, e := range extens {
 			first := true
 			line := func(step string) {
-				if first {
+				switch {
+				case first:
 					w.dialplan(fmt.Sprintf("exten => %s,1,%s", e, step))
 					first = false
-				} else {
+				case strings.HasPrefix(step, "("):
+					w.dialplan(" same => n" + step)
+				default:
 					w.dialplan(" same => n," + step)
 				}
 			}
-			utf8Entry(line, "${EXTEN}", "callid")
-			w.dialplan(` same => n(callid),GotoIf($["${CHANNEL(channeltype)}" != "PJSIP"]?enter)`)
-			utf8Entry(line, "${CHANNEL(pjsip,call-id)}", "enter")
+			utf8Entry(line, "${EXTEN}")
+			w.dialplan(fmt.Sprintf(" same => n(callid),GotoIf(%s?enter:bad)", utf8ASCII("${CHANNEL(pjsip,call-id)}")))
 			stasis := "enter"
 			if kind == "trunk" {
 				callerEntry(w)
@@ -244,13 +260,11 @@ func renderExtensions(cfg Config) *confWriter {
 			w.dialplan(fmt.Sprintf(" same => n(%s),Stasis(%s,%s)", stasis, ARIApplication, kind))
 			w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${STASISSTATUS}" = "FAILED"]?%s,%s,1)`, failsafe, failsafeExten))
 			w.dialplan(" same => n,Hangup()")
-			// The one line the server writes for such a call; it names the
-			// channel and nothing that came from the wire.
-			w.dialplan(" same => n(bad),Log(NOTICE,Refused a call whose number or Call-ID is not valid UTF-8 on ${CHANNEL})")
+			w.dialplan(" same => n(bad),Log(NOTICE," + refusalLog + ")")
 			w.dialplan(" same => n," + onBad)
 		}
 	}
-	// A bad dialled string or Call-ID: the device reads it through its
+	// A bad dialled string or Call-ID: the device reads the string through its
 	// failsafe (an emergency number in it is still one, and the rest is
 	// refused); the trunk hangs up at once (an inbound call needs no
 	// emergency reading, and the inbound failsafe would ring the fallback).
@@ -426,6 +440,12 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 	// A p or w (a phone's pause and wait) and the word "ext" end the
 	// number too (P158): in small letters, "ext" and both become an x.
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${TOLOWER(${%s})})", dialledVar, dialledVar))
+	// The dashes and spaces text carries between the digits go, each as
+	// the whole character it is, as the engine drops them
+	// (numbering.TypographicSeparators, #1916)
+	for _, t := range numbering.TypographicSeparators {
+		w.dialplan(fmt.Sprintf(" same => n,Set(%s=${STRREPLACE(%s,%s,)})", dialledVar, dialledVar, t))
+	}
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${STRREPLACE(%s,ext,x)})", dialledVar, dialledVar))
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${REPLACE(%s,pw,x)})", dialledVar, dialledVar))
 	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${SHIFT(%s,x)})", dialledVar, dialledVar))

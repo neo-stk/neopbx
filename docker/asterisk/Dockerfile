@@ -18,6 +18,17 @@
 # what is built here runs on all of them.
 ARG BUILD_BASE=ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
 ARG RUN_BASE=debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+# The server's Go (docker/Dockerfile)
+ARG GO_IMAGE=golang:1.26.12-alpine3.24@sha256:f473c015711368d851c672cbbffac9492ca04923772cac4ca142e41a1c18f183
+
+# The launcher's log filter (logfilter/, decision P154a): Go without cgo,
+# so one static program runs on every system the tree goes to.
+FROM --platform=$BUILDPLATFORM ${GO_IMAGE} AS logfilter
+ARG TARGETARCH
+COPY logfilter/ /src/
+RUN cd /src && CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH GOTOOLCHAIN=local \
+	go build -trimpath -ldflags=-s -o /out/neopbx-asterisk-log . && \
+	cp "$(go env GOROOT)/LICENSE" /out/go-LICENSE
 
 FROM ${BUILD_BASE} AS build
 COPY packages.sh /recipe/
@@ -29,7 +40,8 @@ RUN /recipe/fetch.sh /recipe
 # The recipe's tag goes into Asterisk's build user (build.sh), which the
 # server reads
 ARG RECIPE_REF=unknown
-COPY modules.txt build.sh asterisk-launcher.sh openssl.cnf sort-xml-docs.patch lgpl-notices.patch defer-register.patch pjproject-order.patch /recipe/
+COPY modules.txt build.sh asterisk-launcher.sh openssl.cnf sort-xml-docs.patch lgpl-notices.patch defer-register.patch pjproject-order.patch pjproject-object-dirs.patch /recipe/
+COPY --from=logfilter /out/ /recipe/logfilter-build/
 RUN /recipe/build.sh /recipe
 COPY bundle.sh manifest.sh manifest.txt /recipe/
 RUN /recipe/bundle.sh /recipe && /recipe/manifest.sh /recipe

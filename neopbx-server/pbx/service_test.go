@@ -8,8 +8,10 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -883,6 +885,188 @@ func TestStatusSaysWhenTheFirstEmergencyTrunkHidesTheCallerID(t *testing.T) {
 	if e := h.status().Emergency; e == nil || e.TrunkID != "7" || !e.CarriesCallerID {
 		t.Fatalf("the trunk with send_pai: %+v", e)
 	}
+}
+
+// A new block changes pjsip_acl.conf alone: where the firewall already
+// drops it, its reload of res_pjsip waits while calls are up and comes
+// once they ended (decisions P154, P154a). A change of another SIP file
+// still reloads at once.
+func TestTheAddressListDoesNotReloadTheSIPModuleWhileCallsAreUp(t *testing.T) {
+	h := newHarness(t)
+	var up atomic.Bool
+	h.svc.busy = func(context.Context) bool { return up.Load() }
+	h.svc.SetFirewallCovers(func(netip.Prefix) bool { return true })
+	h.start()
+	h.connect(time.Now())
+	reloadsOf := func(module string) int {
+		n := 0
+		for _, m := range h.link.Reloads() {
+			if m == module {
+				n++
+			}
+		}
+		return n
+	}
+
+	up.Store(true)
+	h.change(func(m *Model) { m.Asterisk.ACL = astconf.ACL{Deny: []string{"192.0.2.66/32"}} })
+	if !strings.Contains(h.file(astconf.FilePJSIPACL), "192.0.2.66/32") {
+		t.Fatalf("the new block is not in the file:\n%s", h.file(astconf.FilePJSIPACL))
+	}
+	if n := reloadsOf("res_pjsip.so"); n != 0 {
+		t.Fatalf("res_pjsip.so reloaded %d times while a call was up", n)
+	}
+	// The held reload stays owed on disk, so a restart does not forget it,
+	// and it is no failure: no error and no failure retry
+	if p, err := astconf.ReadPending(h.dir); err != nil || !slices.Contains(p.Reload, "res_pjsip.so") {
+		t.Fatalf("the held reload is not owed on disk: %+v, %v", p, err)
+	}
+	if st := h.status(); st.Config.LastError != nil {
+		t.Fatalf("a held reload reports %+v", st.Config.LastError)
+	}
+	h.svc.cmu.Lock()
+	retry := h.svc.reloadRetry
+	h.svc.cmu.Unlock()
+	if !retry.IsZero() {
+		t.Fatalf("a held reload set the failure retry for %v", retry)
+	}
+	// The recheck finds the call still up: no reload
+	n := h.svc.applies.Load()
+	h.clk.Advance(aclRecheck)
+	h.waitApplies(n + 1)
+	if n := reloadsOf("res_pjsip.so"); n != 0 {
+		t.Fatalf("res_pjsip.so reloaded %d times at the recheck while the call was still up", n)
+	}
+	// Another block while the call is up: still held
+	h.change(func(m *Model) { m.Asterisk.ACL = astconf.ACL{Deny: []string{"192.0.2.66/32", "192.0.2.67/32"}} })
+	if n := reloadsOf("res_pjsip.so"); n != 0 {
+		t.Fatalf("a second block reloaded res_pjsip.so %d times", n)
+	}
+	// The call ends: the next recheck reloads once
+	up.Store(false)
+	n = h.svc.applies.Load()
+	h.clk.Advance(aclRecheck)
+	h.waitApplies(n + 1)
+	if n := reloadsOf("res_pjsip.so"); n != 1 {
+		t.Fatalf("res_pjsip.so reloaded %d times after the call ended, want 1", n)
+	}
+	if p, err := astconf.ReadPending(h.dir); err != nil || slices.Contains(p.Reload, "res_pjsip.so") {
+		t.Errorf("res_pjsip.so is still owed after its reload: %+v, %v", p, err)
+	}
+	// Nothing held any more: a later recheck time does nothing
+	if _, ok := h.svc.due(); ok {
+		t.Error("a recheck is still due after the reload")
+	}
+
+	// A device change during a call reloads at once, as before
+	up.Store(true)
+	h.change(func(m *Model) { m.Asterisk.System.UserAgent = "NeoPBX test" })
+	if n := reloadsOf("res_pjsip.so"); n != 2 {
+		t.Fatalf("a change of pjsip.conf during a call reloaded res_pjsip.so %d times in all, want 2", n)
+	}
+}
+
+// A reload held for the firewall reaches Asterisk when the server
+// restarts with Asterisk still running and calls still up, whether the
+// firewall still drops the block then or not: the new server does not take
+// Asterisk's list to be the file (decision P154c).
+func TestAReloadHeldForTheFirewallGoesOutWhenTheServerRestarts(t *testing.T) {
+	for _, firewallAfter := range []bool{false, true} {
+		t.Run(fmt.Sprintf("firewall after the restart %v", firewallAfter), func(t *testing.T) {
+			acl := func(deny ...string) func(m *Model) {
+				return func(m *Model) { m.Asterisk.ACL = astconf.ACL{Deny: deny} }
+			}
+			busy := func(context.Context) bool { return true }
+			first := newHarness(t)
+			first.svc.busy = busy
+			first.svc.SetFirewallCovers(func(p netip.Prefix) bool { return p.String() == "192.0.2.67/32" })
+			first.start()
+			started := time.Now().Add(-2 * time.Hour)
+			first.connect(started)
+			first.change(acl("192.0.2.66/32"))
+			before := len(first.link.Reloads())
+			first.change(acl("192.0.2.66/32", "192.0.2.67/32"))
+			if len(first.link.Reloads()) != before {
+				t.Fatalf("the block the firewall drops was not held: %v", first.link.Reloads())
+			}
+			first.svc.Stop()
+
+			h := newHarnessIn(t, first.dir)
+			h.svc.busy = busy
+			h.svc.SetFirewallCovers(func(p netip.Prefix) bool { return firewallAfter && p.String() == "192.0.2.67/32" })
+			h.src.edit(acl("192.0.2.66/32", "192.0.2.67/32"))
+			h.start()
+			h.connect(started)
+			pjsip := func() int {
+				n := 0
+				for _, m := range h.link.Reloads() {
+					if m == "res_pjsip.so" {
+						n++
+					}
+				}
+				for _, c := range h.control.got() {
+					if c == "module reload res_pjsip.so" {
+						n++
+					}
+				}
+				return n
+			}
+			h.eventually("the new server's reload of res_pjsip.so", func() bool { return pjsip() > 0 })
+			if p, err := astconf.ReadPending(h.dir); err != nil || slices.Contains(p.Reload, "res_pjsip.so") {
+				t.Errorf("res_pjsip.so is still owed after the new server's reload: %+v, %v", p, err)
+			}
+		})
+	}
+}
+
+// Only new blocks the firewall drops already wait for a moment without
+// calls. A removed block, a new allowed network, a block without the
+// firewall, or one the firewall does not hold yet reloads res_pjsip at
+// once, calls or not (decision P154a).
+func TestAnUnblockOrABlockTheFirewallDoesNotDropReloadsAtOnce(t *testing.T) {
+	h := newHarness(t)
+	h.svc.busy = func(context.Context) bool { return true }
+	covered := map[string]bool{}
+	var firewall atomic.Bool
+	h.svc.SetFirewallCovers(func(p netip.Prefix) bool { return firewall.Load() && covered[p.String()] })
+	h.start()
+	h.connect(time.Now())
+	reloads := func() int {
+		n := 0
+		for _, m := range h.link.Reloads() {
+			if m == "res_pjsip.so" {
+				n++
+			}
+		}
+		return n
+	}
+	step := func(what string, acl astconf.ACL, wantReload bool) {
+		t.Helper()
+		before := reloads()
+		h.change(func(m *Model) { m.Asterisk.ACL = acl })
+		if got := reloads() - before; got != map[bool]int{true: 1, false: 0}[wantReload] {
+			t.Fatalf("%s during a call: res_pjsip.so reloaded %d times, want reload %v", what, got, wantReload)
+		}
+	}
+	// Without the firewall a new block takes effect at once, as before
+	step("a block without the firewall", astconf.ACL{Deny: []string{"192.0.2.66/32"}}, true)
+	// With it, a block it holds waits; one it does not hold yet does not
+	firewall.Store(true)
+	covered["192.0.2.67/32"] = true
+	step("a block the firewall drops", astconf.ACL{Deny: []string{"192.0.2.66/32", "192.0.2.67/32"}}, false)
+	step("a block the firewall does not hold yet", astconf.ACL{Deny: []string{"192.0.2.66/32", "192.0.2.67/32", "192.0.2.68/32"}}, true)
+	// The office is unblocked: at once, also while a held block waits
+	covered["192.0.2.69/32"] = true
+	step("another block the firewall drops", astconf.ACL{Deny: []string{"192.0.2.66/32", "192.0.2.67/32", "192.0.2.68/32", "192.0.2.69/32"}}, false)
+	step("an unblock", astconf.ACL{Deny: []string{"192.0.2.67/32", "192.0.2.68/32", "192.0.2.69/32"}}, true)
+	if strings.Contains(h.file(astconf.FilePJSIPACL), "192.0.2.66/32") {
+		t.Fatalf("the unblocked address is still in the file:\n%s", h.file(astconf.FilePJSIPACL))
+	}
+	// A new allowed network takes effect at once, alone or with a block
+	step("a new allowed network", astconf.ACL{Deny: []string{"192.0.2.67/32", "192.0.2.68/32", "192.0.2.69/32"}, Permit: []string{"198.51.100.0/24"}}, true)
+	covered["192.0.2.70/32"] = true
+	step("a block the firewall drops with a new allowed network",
+		astconf.ACL{Deny: []string{"192.0.2.67/32", "192.0.2.68/32", "192.0.2.69/32", "192.0.2.70/32"}, Permit: []string{"198.51.100.0/24", "203.0.113.0/24"}}, true)
 }
 
 // Music on hold that a start of the server made readable again is

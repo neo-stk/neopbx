@@ -209,24 +209,27 @@ calls to it.
 - `neopbx-devices` and `neopbx-trunks` match every dialled string that starts with a digit, `*`, `#`
   or `+` (and `s` for trunks) and run `Stasis(neopbx,device)` or `Stasis(neopbx,trunk)`. The
   pattern does not match Asterisk's special extensions such as `h`.
-- Before `Stasis` they check that the dialled string and the SIP Call-ID are valid UTF-8 (#1933, a
-  fault in Asterisk, details with the lead). In an ordinary call both are ASCII: a `FILTER` of the
-  bytes above 0x7F finds none, and the call reaches `Stasis` after three steps without setting
-  anything, so nothing is logged. A string with such bytes is read by a quick `REGEX("^.*$")`,
-  which refuses it at once where Asterisk reads UTF-8, and then by the letter check in the shared
-  `neopbx-utf8-check` context (each byte becomes the letter of its class with `REPLACE` and
-  `\\xNN` escapes, and `REGEX` reads the letters), which holds in every locale. A bad one is
-  refused: the device side through its failsafe (an emergency number in it is still one, and the
-  rest is refused), the trunk side with a hang-up (an inbound call needs no emergency reading).
-  The server writes one line per refused call, naming the channel only. The Call-ID is read on
-  PJSIP channels only; a Local channel of a transfer has none. Caller name and number, connected
-  line and redirecting number are not checked.
+- Before `Stasis` they check that the dialled string is valid UTF-8 and the SIP Call-ID is ASCII,
+  which is all SIP allows in it (#1933, a fault in Asterisk, details with the lead). In an ordinary
+  call both are ASCII: a `FILTER` of the bytes above 0x7F finds none, and the call reaches `Stasis`
+  after two steps (the dialled string with the channel type, then the Call-ID) without setting
+  anything, so nothing is logged. A Call-ID with a byte above 0x7F is refused. A dialled string
+  with one is read by a quick `REGEX("^.*$")` in the same first step, which refuses it at once where
+  Asterisk reads UTF-8, and otherwise by the letter check in the shared `neopbx-utf8-check` context
+  (each byte becomes the letter of its class with `REPLACE` and `\\xNN` escapes, and `REGEX` reads
+  the letters), which holds in every locale. The check reads the dialled string as Asterisk keeps
+  it, at most 79 bytes. A refused call is refused in the fewest steps the dialplan allows: every step
+  of such a channel makes Asterisk log errors. The device side goes through its failsafe (an
+  emergency number in it is still one, and the rest is refused), the trunk side hangs up (an
+  inbound call needs no emergency reading). The server writes one line per refused call, naming
+  the channel only. The Call-ID is read on PJSIP channels only; a Local channel of a transfer has
+  none. Caller name and number, connected line and redirecting number are not checked.
 - The trunk entry then cuts the caller number at its first byte that is not ASCII, in the shared
   `neopbx-caller-number` context, one byte a step up to 64 (#1944). Asterisk hands the engine no
   caller number at all when it holds such a byte, so a blocked number with one added would reach
   the engine as an anonymous caller; cut, it is the number, and the engine checks it against the
   block list. An ASCII caller number takes one step (the same `FILTER` test), so an ordinary
-  inbound call reaches `Stasis` after four steps and still sets nothing.
+  inbound call reaches `Stasis` after three steps and still sets nothing.
 - A provider sends calls to the contact a registration trunk registered, so they arrive with its
   contact user as the extension. `neopbx-trunks` has an entry for each contact user the pattern
   does not match, such as sipgate's `inbound-calls`. Asterisk ignores dashes when it compares

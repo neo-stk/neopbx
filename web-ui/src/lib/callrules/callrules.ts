@@ -47,6 +47,7 @@ export const DECISION: Readonly<Record<string, { key: string; tone: Tone }>> = {
 	refused: { key: 'callrules.decision_refused', tone: 'danger' },
 	barred: { key: 'callrules.decision_barred', tone: 'danger' },
 	no_route: { key: 'callrules.decision_no_route', tone: 'warning' },
+	cannot_hide: { key: 'callrules.decision_cannot_hide', tone: 'warning' },
 	unknown_number: { key: 'callrules.decision_unknown', tone: 'warning' }
 };
 
@@ -59,6 +60,7 @@ export const SKIPPED: Readonly<Record<string, string>> = {
 	disabled: 'callrules.skipped_disabled',
 	outbound_off: 'callrules.skipped_outbound_off',
 	not_assigned: 'callrules.skipped_not_assigned',
+	cannot_hide: 'callrules.skipped_cannot_hide',
 	unknown_trunk: 'callrules.skipped_unknown'
 };
 

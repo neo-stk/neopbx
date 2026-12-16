@@ -97,6 +97,7 @@
 	"desktop.fax_quit_discard": "結束並捨棄",
 	"desktop.fax_printout_too_many": "列印件超過 {max} 頁，超出一份傳真的上限。",
 	"desktop.fax_refused_full": "未接收列印件：等待的頁面太多。請先傳送或取消它們。",
+	"desktop.fax_refused_foreign": "已移除來自其他帳戶的列印。NeoPBX Fax 只接受您帳戶的列印。",
 	"desktop.fax_note_title": "傳給 {number} 的傳真",
 	"desktop.fax_note_queued": "等待傳送。",
 	"desktop.fax_note_sent": "已傳送，{pages} 頁。",
@@ -129,5 +130,7 @@
 	"desktop.fax_state_policy_off": "管理員已關閉傳真印表機。",
 	"desktop.fax_state_busy": "正在設定印表機",
 	"desktop.fax_state_storage_error": "NeoPBX 無法儲存印表機設定的變更。請重新設定印表機。",
-	"desktop.fax_state_failed": "無法設定印表機：{reason}"
+	"desktop.fax_state_failed": "無法設定傳真印表機。請再試一次；如果還是不行，請重新啟動電腦後再試一次。",
+	"desktop.fax_state_set_up_again": "需要管理員重新設定傳真印表機。",
+	"desktop.fax_state_name_taken": "這台電腦上的另一台印表機已經使用傳真印表機的名稱。管理員先將它重新命名或移除，再設定傳真印表機。"
 }

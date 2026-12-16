@@ -97,6 +97,7 @@
 	"desktop.fax_quit_discard": "Quit and discard",
 	"desktop.fax_printout_too_many": "The printout has more than {max} pages, more than a fax may have.",
 	"desktop.fax_refused_full": "The printout was not taken: too many pages are waiting. Send or cancel them first.",
+	"desktop.fax_refused_foreign": "A print from another account was removed. NeoPBX Fax takes prints from your account only.",
 	"desktop.fax_note_title": "Fax to {number}",
 	"desktop.fax_note_queued": "Waiting to be sent.",
 	"desktop.fax_note_sent": "Sent, {pages} pages.",
@@ -129,5 +130,7 @@
 	"desktop.fax_state_policy_off": "Your administrator turned the fax printer off.",
 	"desktop.fax_state_busy": "Setting up the printer",
 	"desktop.fax_state_storage_error": "NeoPBX couldn't save the change to your printer settings. Set up the printer again.",
-	"desktop.fax_state_failed": "The printer could not be set up: {reason}"
+	"desktop.fax_state_failed": "The fax printer could not be set up. Try again; if that does not help, restart the computer and try once more.",
+	"desktop.fax_state_set_up_again": "The fax printer needs setting up again by an administrator.",
+	"desktop.fax_state_name_taken": "Another printer on this computer already has the fax printer's name. An administrator renames or removes it, then sets up the fax printer."
 }

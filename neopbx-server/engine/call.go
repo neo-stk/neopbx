@@ -570,6 +570,12 @@ func (e *Engine) routeNumber(c *Call, dev Device, from Extension, number string,
 		c.rec.Direction, c.rec.To, c.rec.OutboundRuleID = DirectionOutbound, Party{Number: d.Number}, d.RuleID
 		c.Refuse(OutcomeNoRoute, asterisk.CauseNoRoute, PromptNoRoute)
 		return
+	case DecideCannotHide:
+		// The call log names why; the phone hears that the number cannot
+		// be reached this way.
+		c.rec.Direction, c.rec.To, c.rec.OutboundRuleID = DirectionOutbound, Party{Number: d.Number}, d.RuleID
+		c.Refuse(OutcomeCannotHide, asterisk.CauseNoRoute, PromptNoRoute)
+		return
 	default:
 		c.Refuse(OutcomeUnknownNumber, asterisk.CauseUnallocated, PromptUnknown)
 		return

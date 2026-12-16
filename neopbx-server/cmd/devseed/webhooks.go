@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"strconv"
 	"time"
 
@@ -36,12 +37,12 @@ func seedWebhooks(ctx context.Context, s *seeder, tx *store.Tx) (string, error) 
 		return "", err
 	}
 	svc := webhooks.New(webhooks.Options{Sealer: sealer, Now: func() time.Time { return s.now }, ServerName: func() string { return "Fernhill IT" }})
-	tickets, ticketSecret, err := svc.Create(ctx, tx, webhooks.Input{Name: "Ticket system", URL: "https://tickets.fernhill.example/neopbx/hooks",
+	tickets, ticketSecret, err := svc.Create(ctx, tx, &access.Grants{Owner: true}, webhooks.Input{Name: "Ticket system", URL: "https://tickets.fernhill.example/neopbx/hooks",
 		Events: []string{webhooks.TypeCallRecord, webhooks.TypeCallEnded, webhooks.TypeRoutePointOffered}, Enabled: true})
 	if err != nil {
 		return "", fmt.Errorf("ticket system: %w", err)
 	}
-	wall, wallSecret, err := svc.Create(ctx, tx, webhooks.Input{Name: "Support wallboard", URL: "http://10.20.0.15:8080/neopbx",
+	wall, wallSecret, err := svc.Create(ctx, tx, &access.Grants{Owner: true}, webhooks.Input{Name: "Support wallboard", URL: "http://10.20.0.15:8080/neopbx",
 		Events: []string{webhooks.TypeQueueChanged, webhooks.TypeCallStarted, webhooks.TypeCallEnded}, DepartmentID: s.departments["Support"],
 		AllowedNetworks: []string{"10.20.0.0/16"}, Enabled: true})
 	if err != nil {

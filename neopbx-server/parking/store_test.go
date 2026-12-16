@@ -172,11 +172,11 @@ func TestTheSettingsKeepTheCodesApart(t *testing.T) {
 				t.Errorf("retrieve row %+v", r)
 			}
 			r.Enabled = true
-			r.Code = "*6"
+			r.Code = "*64"
 			f.tx(func(tx *store.Tx) error { return forwarding.New(f.db, nil).UpdateFeatureCode(f.ctx, tx, r) })
 		}
 	}
-	if got, _ := GetSettings(f.ctx, f.db); got.RetrieveCode != "*6" {
+	if got, _ := GetSettings(f.ctx, f.db); got.RetrieveCode != "*64" {
 		t.Errorf("after a change in the table %+v", got)
 	}
 }

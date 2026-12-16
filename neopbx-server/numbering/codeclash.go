@@ -13,8 +13,11 @@ import (
 // shows the caller's number, or starts with one ("#31#", "*31#5"); or the
 // start of a code that hides it ("#3", "#31"), whatever the code takes,
 // since a phone's digit map cannot tell a finished "#31" from the start
-// of "#31#". The engine reads emergency numbers and these codes before
-// any dial code, so such a code never runs as itself.
+// of "#31#". North America's *67 counts as such a code before an
+// emergency number (P158e (1)): a code that takes digits may not be its
+// start ("*6", "*67"), and no code may start with it and go on ("*671").
+// The engine reads emergency numbers and these codes before any dial
+// code, so such a code never runs as itself.
 func (p *Plan) CodeClash(code string, takesDigits bool) bool {
 	if code == "" {
 		return false
@@ -24,10 +27,13 @@ func (p *Plan) CodeClash(code string, takesDigits bool) bool {
 	}
 	if takesDigits {
 		for form := range p.EmergencyForms() {
-			if strings.HasPrefix(form, code) {
+			if strings.HasPrefix(form, code) || strings.HasPrefix(northAmericanHide+form, code) {
 				return true
 			}
 		}
+	}
+	if rest, ok := strings.CutPrefix(code, northAmericanHide); ok && rest != "" {
+		return true
 	}
 	for _, pre := range PlusPrefixes() {
 		if strings.HasPrefix(code, pre) {

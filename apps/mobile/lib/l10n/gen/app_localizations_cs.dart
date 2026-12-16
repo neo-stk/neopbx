@@ -1654,6 +1654,9 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxRefusedForeign => 'Tisk z jiného účtu byl odstraněn. NeoPBX Fax přijímá tisky jen z tvého účtu.';
+
+  @override
   String get desktopFaxRefusedFull => 'Výtisk nebyl přijat: čeká příliš mnoho stran. Nejdřív je odešlete nebo zrušte.';
 
   @override
@@ -1688,6 +1691,10 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get desktopFaxStateNameTaken =>
+      'Jiná tiskárna na tomto počítači už má název faxové tiskárny. Správce ji přejmenuje nebo odebere a pak faxovou tiskárnu nastaví.';
+
+  @override
   String get desktopFaxStateNeedsAdmin => 'Váš účet nesmí přidávat tiskárny. Správce to může jednou povolit.';
 
   @override
@@ -1709,6 +1716,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String desktopFaxStateReady(String name) {
     return '$name je připravena. Výtisky čekají ve frontě tisku, dokud je NeoPBX zavřený.';
   }
+
+  @override
+  String get desktopFaxStateSetUpAgain => 'Správce musí faxovou tiskárnu nastavit znovu.';
 
   @override
   String get desktopFaxStateSignedOut =>
@@ -1844,6 +1854,9 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get desktopRingDeviceGone => 'Nepřipojeno: zvoní na výstupu počítače';
+
+  @override
+  String get desktopRingNeedsMicrophone => 'Aby zvonilo na náhlavní soupravě, potřebuje NeoPBX oprávnění k mikrofonu.';
 
   @override
   String get desktopRingToneSystem => 'Výchozí';
@@ -3474,9 +3487,6 @@ class AppLocalizationsCs extends AppLocalizations {
   String settingsRemoveTitle(String name) {
     return 'Odebrat $name?';
   }
-
-  @override
-  String get settingsRingMacOutput => 'Mac zvoní na svém vlastním zvukovém výstupu.';
 
   @override
   String get settingsRingTone => 'Vyzvánění';

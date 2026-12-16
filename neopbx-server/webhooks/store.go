@@ -29,6 +29,9 @@ var (
 	ErrDept      = errors.New("webhooks: the department does not exist")
 	ErrNoSealer  = errors.New("webhooks: secrets cannot be stored without a sealer")
 	ErrNoDeliver = errors.New("webhooks: no such delivery")
+	// ErrEventsNotAllowed is the answer when the grants given may not read
+	// an event type in the department concerned (MayRead).
+	ErrEventsNotAllowed = errors.New("webhooks: the events are not the reader's to see")
 )
 
 // SecretPrefix starts every signing secret.
@@ -91,6 +94,34 @@ func MayRead(g *access.Grants, typ string, department int64) bool {
 		return g.Scope(p).All
 	}
 	return g.HasIn(p, department)
+}
+
+// mayAll reports whether g may read every one of the types from the
+// department.
+func mayAll(g *access.Grants, types []string, department int64) bool {
+	for _, typ := range types {
+		if !MayRead(g, typ, department) {
+			return false
+		}
+	}
+	return true
+}
+
+// forReader leaves out what a delivery sent and got back when g may not
+// read the data of its event, by its type and the department it came
+// from: the reader sees that it happened, when, and how it ended.
+func forReader(g *access.Grants, d Delivery) Delivery {
+	if MayRead(g, d.EventType, d.eventDepartment) {
+		return d
+	}
+	d.Request.Body = ""
+	if d.Response != nil {
+		answer := *d.Response
+		answer.Body = ""
+		d.Response = &answer
+	}
+	d.BodyHidden = true
+	return d
 }
 
 // Reaches reports whether the webhook takes an event of this type from
@@ -352,9 +383,10 @@ func scanDelivery(sc interface{ Scan(...any) error }) (Delivery, error) {
 	return d, nil
 }
 
-// Deliveries lists a webhook's deliveries, newest first. status narrows
-// them to one state when set.
-func Deliveries(ctx context.Context, q store.Querier, webhookID int64, status string, limit, offset int) ([]Delivery, int, error) {
+// Deliveries lists a webhook's deliveries, newest first, as the reader
+// with grants g may see them: the bodies of an event g may not read are
+// left out (MayRead). status narrows them to one state when set.
+func Deliveries(ctx context.Context, q store.Querier, g *access.Grants, webhookID int64, status string, limit, offset int) ([]Delivery, int, error) {
 	cond, args := `d.webhook_id = ?`, []any{webhookID}
 	if status != "" {
 		cond += ` AND d.status = ?`
@@ -376,13 +408,20 @@ func Deliveries(ctx context.Context, q store.Querier, webhookID int64, status st
 		if err != nil {
 			return nil, 0, err
 		}
-		out = append(out, d)
+		out = append(out, forReader(g, d))
 	}
 	return out, total, rows.Err()
 }
 
-// GetDelivery reads one delivery of a webhook.
-func GetDelivery(ctx context.Context, q store.Querier, webhookID, id int64) (Delivery, error) {
+// GetDelivery reads one delivery of a webhook as the reader with grants g
+// may see it (Deliveries).
+func GetDelivery(ctx context.Context, q store.Querier, g *access.Grants, webhookID, id int64) (Delivery, error) {
+	d, err := getDelivery(ctx, q, webhookID, id)
+	return forReader(g, d), err
+}
+
+// getDelivery reads one delivery whole, for the package's own checks.
+func getDelivery(ctx context.Context, q store.Querier, webhookID, id int64) (Delivery, error) {
 	d, err := scanDelivery(q.QueryRow(ctx, `SELECT `+deliveryColumns+deliveryFrom+`
 		WHERE d.id = ? AND d.webhook_id = ?`, id, webhookID))
 	if errors.Is(err, sql.ErrNoRows) {

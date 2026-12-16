@@ -142,6 +142,26 @@ describe('TryNumber', () => {
 		});
 	});
 
+	test('names a rule the call passed and why each of its trunks was not tried', async () => {
+		const passedRule = outboundRules.data.items[0]!;
+		const skipped = { ...dryRun.data.trunks[0]!, skipped: 'cannot_hide' };
+		serve(
+			at('GET', '/api/destinations', () => destinations),
+			at('POST', '/api/outbound-rules/dry-run', () => ({
+				...dryRun,
+				data: { ...dryRun.data, passed_rules: [{ rule_id: passedRule.id, trunks: [skipped] }] }
+			}))
+		);
+		render(TryNumber, { rules: outboundRules.data.items as never });
+		await screen.findByRole('option', { name: /200/ });
+		await fireEvent.input(screen.getByLabelText('Number'), { target: { value: '#31#030 23125999' } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Try' }));
+		expect(
+			await screen.findByText(en.callrules.try_rule_passed.replace('{name}', passedRule.name))
+		).toBeInTheDocument();
+		expect(screen.getByText(en.callrules.skipped_cannot_hide)).toBeInTheDocument();
+	});
+
 	test('a number the server refuses says why near the box', async () => {
 		serve(
 			at('GET', '/api/destinations', () => destinations),
@@ -385,9 +405,15 @@ describe('EmergencyTab', () => {
 		render(EmergencyTab, { trunks, departments: [] });
 		expect(
 			await screen.findByText(
-				'The dial code *31#5 (Away) calls the emergency services, so its feature never runs. Give it another code with neopbx dial-codes set.'
+				'The dial code *31#5 (Away) calls the emergency services, so its feature never runs.',
+				{ exact: false }
 			)
 		).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: 'Change the dial codes' })).toHaveAttribute(
+			'href',
+			'/admin/lines/dial-codes'
+		);
+		expect(screen.queryByText(/neopbx dial-codes set/)).toBeNull();
 	});
 
 	test("two dial codes are named, with the console's word for a feature that has one", async () => {
@@ -407,7 +433,8 @@ describe('EmergencyTab', () => {
 		render(EmergencyTab, { trunks, departments: [] });
 		expect(
 			await screen.findByText(
-				'These dial codes call the emergency services, so their features never run: *31#5 (Away), *4. Give them other codes with neopbx dial-codes set.'
+				'These dial codes call the emergency services, so their features never run: *31#5 (Away), *4 (Leave a message).',
+				{ exact: false }
 			)
 		).toBeInTheDocument();
 	});

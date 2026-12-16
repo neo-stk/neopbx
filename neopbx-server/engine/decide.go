@@ -29,6 +29,10 @@ const (
 	// DecideNoRoute: no outbound rule takes the number, or none of its
 	// trunks may be used.
 	DecideNoRoute DecisionKind = "no_route"
+	// DecideCannotHide: the call is to go out with the number hidden, and
+	// no line that would take it has a way to hide it (Trunk.HideMode,
+	// P161 (2)).
+	DecideCannotHide DecisionKind = "cannot_hide"
 	// DecideUnknown: the number is neither internal nor a phone number.
 	DecideUnknown DecisionKind = "unknown_number"
 )
@@ -39,6 +43,9 @@ const (
 	SkipOutboundOff = "outbound_off"
 	SkipNotAssigned = "not_assigned"
 	SkipUnknown     = "unknown_trunk"
+	// SkipCannotHide: the call is hidden and the line's provider has no
+	// way to hide a number (HideNone).
+	SkipCannotHide = "cannot_hide"
 )
 
 // TrunkChoice is one trunk a call would try, in order.
@@ -94,6 +101,17 @@ type Decision struct {
 	// number nowhere (helpline.go).
 	HelpLine bool
 	// Trunks are tried in order, skipping those with a reason.
+	Trunks []TrunkChoice
+	// PassedRules are the rules that matched the number before the one
+	// named here but could use none of their trunks, each with the reason
+	// every trunk was skipped: a hidden call on a rule whose lines cannot
+	// hide goes on to a later rule, and the dry run shows that (P161a (2)).
+	PassedRules []PassedRule
+}
+
+// PassedRule is a matching rule none of whose trunks a call could use.
+type PassedRule struct {
+	RuleID string
 	Trunks []TrunkChoice
 }
 
@@ -183,6 +201,7 @@ func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 	// usable trunk the answer names the first one that matched, with the
 	// reason each of its trunks is skipped.
 	var first *Decision
+	var passed []PassedRule
 	for _, rule := range r.Outbound {
 		form := ""
 		for _, f := range forms {
@@ -238,6 +257,8 @@ func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 				c.Skipped = SkipOutboundOff
 			case !r.usable(t, u.DepartmentID):
 				c.Skipped = SkipNotAssigned
+			case try.Anonymous && t.HideMode == HideNone:
+				c.Skipped = SkipCannotHide
 			default:
 				usable++
 				c.For, c.E164 = u, number
@@ -251,13 +272,27 @@ func Decide(ctx context.Context, dir Directory, r *Routing, u Extension, dev Dev
 		}
 		if usable > 0 {
 			try.Kind = DecideOutbound
+			try.PassedRules = passed
 			return try, nil
+		}
+		if len(try.Trunks) > 0 {
+			passed = append(passed, PassedRule{RuleID: rule.ID, Trunks: try.Trunks})
 		}
 		if first == nil {
 			first = &try
 		}
 	}
 	if first != nil {
+		for _, p := range passed {
+			if p.RuleID != first.RuleID {
+				first.PassedRules = append(first.PassedRules, p)
+			}
+		}
+		// Every usable trunk of the first rule only lacks a way to hide
+		// the number: say so, so the person learns why.
+		if first.Kind == DecideNoRoute && cannotHideOnly(first.Trunks) {
+			first.Kind = DecideCannotHide
+		}
 		return *first, nil
 	}
 	if k := r.screen(e164, u); k != "" {
@@ -480,4 +515,19 @@ func (r *Routing) lastResort(department, trunkID string) bool {
 		return false
 	}
 	return !r.EmergencyChosen(department)[trunkID]
+}
+
+// cannotHideOnly reports whether every trunk of a rule was skipped and at
+// least one of them only because it cannot hide the number.
+func cannotHideOnly(trunks []TrunkChoice) bool {
+	hide := false
+	for _, c := range trunks {
+		switch c.Skipped {
+		case SkipCannotHide:
+			hide = true
+		case "":
+			return false
+		}
+	}
+	return hide
 }

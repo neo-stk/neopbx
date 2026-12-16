@@ -52,6 +52,11 @@ func main() {
 		os.Exit(serveCmd(os.Args[2:]))
 	case "remove":
 		os.Exit(removeCmd(os.Args[2:]))
+	case "admin-step":
+		// Windows: the administrator's step, which the program starts itself with raised rights
+		os.Exit(faxprinter.RunAdminStep(os.Args[2:]))
+	case "dnd":
+		os.Exit(dndCmd())
 	case "add":
 		os.Exit(addCmd(os.Args[2:]))
 	case "cups-setup":
@@ -63,7 +68,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: neopbx-fax-printer run --dir DIR | add --dir DIR [--admin] [--account NAME] | remove --dir DIR [--admin] [--discard] | serve --port N --secret S | background on|off --dir DIR | cups-setup add|remove --dir DIR (as root, from the admin prompt)")
+	fmt.Fprintln(os.Stderr, "usage: neopbx-fax-printer run --dir DIR | add --dir DIR [--admin] [--account NAME] | remove --dir DIR [--admin] [--discard] | dnd | serve --port N --secret S | background on|off --dir DIR | cups-setup add|remove --dir DIR (as root, from the admin prompt)")
 	os.Exit(2)
 }
 
@@ -72,6 +77,7 @@ func usage() {
 // queue goes in, none while it is out.
 func control(dir string, st *faxprinter.State, reg faxprinter.Registration, manage bool, serve func(string), fresh func() string) *faxprinter.Control {
 	c := &faxprinter.Control{Setup: setup(dir, reg.SID), Reg: reg, Manage: manage,
+		Log: func(line string) { fmt.Fprintf(os.Stderr, "%s %s\n", time.Now().UTC().Format(time.RFC3339), line) },
 		OnRegistered: func(in bool, queue string) error {
 			if st.Registered == in && st.Queue == queue && (!in || faxprinter.HasState(dir)) {
 				return nil

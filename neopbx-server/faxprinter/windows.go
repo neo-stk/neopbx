@@ -2,7 +2,6 @@ package faxprinter
 
 import (
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -39,10 +38,18 @@ type Windows struct {
 	// there (P140b). "" or Spool when there is nothing to move.
 	Target string
 
-	// lister and runner stand in for PowerShell in the tests: the printer
-	// list, and running a script with the account's rights or elevated
+	// lister and step stand in for the spooler in the tests: the printer
+	// list, and the set-up or remove step with the account's rights or the
+	// administrators'
 	lister func() []winPrinter
-	runner func(script string, admin bool) error
+	step   func(s AdminStep, admin bool) stepOutcome
+	// profile stands in for Windows' list of profiles: the account's
+	// profile folder by its SID
+	profile func(sid string) (string, error)
+	// descriptor stands in for reading a printer's access list
+	descriptor func(name string) (string, error)
+	// deleter stands in for deleting a printer with the account's rights
+	deleter func(name, sid string) error
 }
 
 // MovePending reports a printer that still writes into the earlier folder.
@@ -51,7 +58,9 @@ func (w Windows) MovePending() bool {
 }
 
 // Moved is the set-up once the printer writes into the local folder.
-func (w Windows) Moved() Setup { return Windows{Spool: w.target(), lister: w.lister, runner: w.runner} }
+func (w Windows) Moved() Setup {
+	return Windows{Spool: w.target(), lister: w.lister, step: w.step, profile: w.profile, descriptor: w.descriptor}
+}
 
 // target is the spool file a set-up points the printer at: the local one,
 // also while the printer still writes into the earlier folder. The
@@ -74,31 +83,14 @@ func (w Windows) OnTarget(r Registration) bool {
 // account's own rights or, with admin, in the elevated step (asking once).
 // The printer itself stays, with its queue and whatever waits in it.
 func (w Windows) Move(r Registration, admin bool) error {
-	to := Windows{Spool: w.Target, lister: w.lister, runner: w.runner}
-	to.prepare(r)
-	script, err := to.addScript(r)
-	if err != nil {
-		return err
-	}
-	if err := w.runScript(script, admin); err != nil {
+	to := Windows{Spool: w.Target, lister: w.lister, step: w.step, profile: w.profile, descriptor: w.descriptor}
+	if err := to.addStep(r, admin); err != nil {
 		return err
 	}
 	if to.mine(to.rows(), r) == nil {
 		return errors.New("faxprinter: the printer did not move")
 	}
 	return nil
-}
-
-// runScript runs a set-up script with the account's rights, or elevated
-// (asking once) with admin.
-func (w Windows) runScript(script string, admin bool) error {
-	if w.runner != nil {
-		return w.runner(script, admin)
-	}
-	if admin {
-		return elevated(script)
-	}
-	return readResult(powershell(script, 2*time.Minute))
 }
 
 // rows is the printer list.
@@ -121,154 +113,49 @@ func (w Windows) own(rows []winPrinter, r Registration) *winPrinter {
 	return nil
 }
 
-// PSQuote quotes a string for PowerShell.
-func PSQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+// PSQuote quotes a string for PowerShell the way PowerShell's own escaping
+// does, for scripts that run with the account's own rights only (the
+// printout's render). Nothing raised runs a script (P146c (1)).
+func PSQuote(s string) string {
+	var b strings.Builder
+	b.WriteByte('\'')
+	for _, r := range s {
+		b.WriteRune(r)
+		switch r {
+		case '\'', '\u2018', '\u2019', '\u201a', '\u201b':
+			b.WriteRune(r)
+		}
+	}
+	b.WriteByte('\'')
+	return b.String()
+}
 
 var sidRE = regexp.MustCompile(`^S-1-[0-9-]+$`)
 
-// PrinterSDDL is Windows' default security descriptor of a printer with
-// Everyone (WD) replaced by the account: only it, the system and the
-// administrators (who manage printers) may print to it. The account may
-// also delete it (SD), so turning the printer off, signing out and
-// uninstalling take it out without an administrator; it may not change it.
+// PrinterSDDL is the security descriptor of the account's printer
+// (P146a): the account prints to it (SW, PRINTER_ACCESS_USE), and so does
+// the system, without which Windows does not create the printer. The
+// account may manage every document on it (an inheriting ACE for documents
+// with RP, JOB_ACCESS_ADMINISTER), so the program can take out the
+// system's print. The administrators keep only the rights to read and
+// change the descriptor and to manage documents (LC, SD, WD, WO without
+// SW): Windows' own tools refuse them, and the program's elevated steps
+// add full rights for them first (TakeRights). The account may also
+// delete the printer (SD), so turning the printer off, signing out and
+// uninstalling take it out without an administrator; it may not change
+// it. App containers of the account (AC) print with it, as Windows'
+// default descriptor lets them.
 func PrinterSDDL(sid string) (string, error) {
 	if !sidRE.MatchString(sid) {
 		return "", errors.New("faxprinter: not a security identifier")
 	}
 	return "O:BAG:SYD:" +
 		"(A;;LCSWSDRCWDWO;;;SY)(A;OIIO;RPWPSDRCWDWO;;;SY)" +
-		"(A;;LCSWSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)" +
+		"(A;;LCSDRCWDWO;;;BA)(A;OIIO;RPWPSDRCWDWO;;;BA)" +
 		"(A;OIIO;GA;;;CO)(A;OIIO;GA;;;AC)" +
-		"(A;;SWRCSD;;;" + sid + ")(A;CIIO;GX;;;" + sid + ")" +
+		"(A;;SWRCSD;;;" + sid + ")(A;CIIO;GX;;;" + sid + ")(A;OIIO;RPWPSDRC;;;" + sid + ")" +
 		"(A;;SWRC;;;AC)(A;CIIO;GX;;;AC)", nil
 }
-
-// The account's spool file as the elevated step finds it: from the
-// account's profile in the machine's registry (ProfileList, by the SID of
-// the account's token), not from a folder or a file the account names.
-// Nothing on the way from the profile may be a reparse point, so a
-// junction the account placed cannot lead the elevated step elsewhere.
-var windowsSpoolOfAccount = []string{
-	"function ProfileOf($sid) {",
-	"  $key = 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList\\' + $sid",
-	"  (Get-ItemProperty -LiteralPath $key -ErrorAction Stop).ProfileImagePath",
-	"}",
-	// The port of a printer set up before the spool moved to the local AppData (P140): only ever removed
-	"function OldPortOf($sid) {",
-	`  Join-Path (ProfileOf $sid) 'AppData\Roaming\NeoPBX\fax-printer\spool\printout.pdf'`,
-	"}",
-	// $old: a printer set up under the roaming AppData may be removed too, never set up there again
-	"function SpoolOf($sid, $expected, $old) {",
-	"  $profile = ProfileOf $sid",
-	"  $parts = @('AppData', 'Local', 'NeoPBX', 'fax-printer', 'spool')",
-	`  $port = Join-Path (Join-Path $profile ($parts -join '\')) 'printout.pdf'`,
-	"  if ($port -ne $expected -and $old) {",
-	"    $parts = @('AppData', 'Roaming', 'NeoPBX', 'fax-printer', 'spool')",
-	`    $port = Join-Path (Join-Path $profile ($parts -join '\')) 'printout.pdf'`,
-	"  }",
-	"  if ($port -ne $expected) { throw 'profile_mismatch' }",
-	"  $path = $profile",
-	"  foreach ($part in $parts) {",
-	"    $path = Join-Path $path $part",
-	"    $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue",
-	"    if (-not $item -or -not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw ('not a plain folder of the account: ' + $path) }",
-	"  }",
-	"  $port",
-	"}",
-	// Whether a printer's descriptor gives the account print (0x8) and delete (0x10000) rights directly.
-	// Windows writes a descriptor's rights in its own order, so the ACE is read, not matched as text
-	// (as numbers: -band on AceFlags, an enum of bytes, fails with "Specified cast is not valid";
-	// AccessAllowed is 0, InheritOnly 8)
-	"function IsAccounts($printer, $sid) {",
-	"  $sd = New-Object System.Security.AccessControl.RawSecurityDescriptor($printer.PermissionSDDL)",
-	"  @($sd.DiscretionaryAcl | Where-Object { [int]$_.AceType -eq 0 -and $_.SecurityIdentifier.Value -eq $sid -and ([int]$_.AceFlags -band 8) -eq 0 -and ([int64]$_.AccessMask -band 0x10008) -eq 0x10008 }).Count -gt 0",
-	"}",
-}
-
-// WindowsAddScript is the PowerShell that adds the printer; it prints OK,
-// DENIED or FAILED and the reason. The spool folder is made before, by the
-// account itself; the script takes the port from the account's profile
-// and refuses when it is not the one the app writes to (spool). It names
-// the printer name, or alt when another account's printer has that name.
-func WindowsAddScript(name, alt, spool string, r Registration) (string, error) {
-	sddl, err := PrinterSDDL(r.SID)
-	if err != nil {
-		return "", err
-	}
-	return strings.Join(append(append([]string{"$ErrorActionPreference = 'Stop'"}, windowsSpoolOfAccount...),
-		"$name = "+PSQuote(name),
-		"$alt = "+PSQuote(alt),
-		"try {",
-		"  $port = SpoolOf "+PSQuote(r.SID)+" "+PSQuote(spool)+" $false",
-		"  $oldPort = OldPortOf "+PSQuote(r.SID),
-		// The account's printer from before the move (P140b), on its roaming AppData's spool file (the
-		// profile's, or a redirected one), is pointed at the local folder, not replaced: its queue and
-		// whatever waits in it stay. Only a printer whose descriptor is the account's
-		"  $moving = @(Get-Printer -Full | Where-Object { $_.Name -like 'NeoPBX Fax*' -and $_.PortName -ne $port -and ($_.PortName -eq $oldPort -or $_.PortName -like '*\\NeoPBX\\fax-printer\\spool\\printout.pdf') } | Where-Object { IsAccounts $_ "+PSQuote(r.SID)+" }) | Select-Object -First 1",
-		"  if ($moving) {",
-		"    if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }",
-		"    Set-Printer -Name $moving.Name -PortName $port",
-		"    Set-Printer -Name $moving.Name -PermissionSDDL "+PSQuote(sddl),
-		"  } else {",
-		// The name is the plain one or the account's: never one from the account's state file
-		"  if ($name -ne "+PSQuote(PrinterName)+" -and $name -ne $alt) { $name = "+PSQuote(PrinterName)+" }",
-		"  $old = Get-Printer -Name $name -ErrorAction SilentlyContinue",
-		// Only this account's own printer, the one writing into its folder, is replaced
-		"  if ($old -and $old.PortName -ne $port) { $name = $alt; $old = Get-Printer -Name $name -ErrorAction SilentlyContinue }",
-		"  if ($old -and $old.PortName -ne $port) { throw ('another printer is named ' + $name) }",
-		"  if ($old) { Remove-Printer -Name $name }",
-		"  if (-not (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue)) { Add-PrinterPort -Name $port }",
-		// The account's rights from the start, and set again exactly: a descriptor given at creation did not
-		// keep the administrator who adds it out (CI). A printer whose rights could not be set does not stay
-		"  Add-Printer -Name $name -DriverName 'Microsoft Print To PDF' -PortName $port -PermissionSDDL "+PSQuote(sddl),
-		"  try { Set-Printer -Name $name -PermissionSDDL "+PSQuote(sddl)+" } catch { Remove-Printer -Name $name -ErrorAction SilentlyContinue; throw }",
-		"  }",
-		// The port of the account's printer from before the move goes once no printer uses it
-		// (the spooler lets go of a port a moment after its printer moved off it)
-		"  for ($i = 0; $i -lt 10 -and (Get-PrinterPort -Name $oldPort -ErrorAction SilentlyContinue) -and -not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort }); $i++) {",
-		"    try { Remove-PrinterPort -Name $oldPort -ErrorAction Stop } catch { Start-Sleep -Milliseconds 500 }",
-		"  }",
-		"  Write-Output 'OK'",
-		"} catch {",
-		"  if ($_.Exception.Message -eq 'profile_mismatch') { Write-Output 'FAILED profile_mismatch'; exit 2 }",
-		"  if ($_.Exception.HResult -eq -2147024891 -or $_.Exception.Message -match 'Access is denied|0x80070005|denied') { Write-Output 'DENIED' }",
-		"  else { Write-Output ('FAILED ' + $_.Exception.Message) }",
-		"}",
-	), "\n"), nil
-}
-
-// windowsRemoveScript removes the account's printer and its port,
-// elevated: only a printer whose port is the account's spool file (from
-// its profile) and whose security descriptor is the account's.
-func windowsRemoveScript(spool string, r Registration) (string, error) {
-	if !sidRE.MatchString(r.SID) {
-		return "", errors.New("faxprinter: not a security identifier")
-	}
-	return strings.Join(append(append([]string{"$ErrorActionPreference = 'Stop'"}, windowsSpoolOfAccount...),
-		"try {",
-		"  $port = SpoolOf "+PSQuote(r.SID)+" "+PSQuote(spool)+" $true",
-		"  foreach ($p in @(Get-Printer -Full | Where-Object { $_.PortName -eq $port -and $_.Name -like 'NeoPBX Fax*' })) {",
-		"    if (-not (IsAccounts $p "+PSQuote(r.SID)+")) { throw ('the printer ' + $p.Name + ' is not the account''s') }",
-		"    Remove-Printer -Name $p.Name",
-		"  }",
-		// The port goes when the spooler lets go of it; one left behind is taken again at the next set-up
-		"  for ($i = 0; $i -lt 10 -and (Get-PrinterPort -Name $port -ErrorAction SilentlyContinue); $i++) {",
-		"    try { Remove-PrinterPort -Name $port } catch { Start-Sleep -Milliseconds 500 }",
-		"  }",
-		// So does a port of the account's printer from before that a move left behind, once nothing uses it
-		"  $oldPort = OldPortOf "+PSQuote(r.SID),
-		"  for ($i = 0; $i -lt 10 -and (Get-PrinterPort -Name $oldPort -ErrorAction SilentlyContinue) -and -not @(Get-Printer | Where-Object { $_.PortName -eq $oldPort }); $i++) {",
-		"    try { Remove-PrinterPort -Name $oldPort -ErrorAction Stop } catch { Start-Sleep -Milliseconds 500 }",
-		"  }",
-		"  Write-Output 'OK'",
-		"} catch {",
-		"  if ($_.Exception.Message -match 'Access is denied|0x80070005|denied') { Write-Output 'DENIED' } else { Write-Output ('FAILED ' + $_.Exception.Message) }",
-		"}",
-	), "\n"), nil
-}
-
-const windowsListScript = "$ErrorActionPreference = 'SilentlyContinue'\n" +
-	"Get-Printer | Where-Object { $_.Name -like 'NeoPBX Fax*' } | ForEach-Object { [pscustomobject]@{ name = $_.Name; port = $_.PortName } | ConvertTo-Json -Compress }"
 
 func powershell(script string, timeout time.Duration) (string, string, int) {
 	return run("", timeout, "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encodedCommand(script))
@@ -276,16 +163,16 @@ func powershell(script string, timeout time.Duration) (string, string, int) {
 
 type winPrinter struct{ Name, Port string }
 
+// listPrinters lists the NeoPBX Fax printers the account can see, from the spooler.
 func listPrinters() []winPrinter {
-	out, _, _ := powershell(windowsListScript, time.Minute)
+	all, err := newSpooler().Printers()
+	if err != nil {
+		return nil
+	}
 	var rows []winPrinter
-	for _, line := range strings.Split(out, "\n") {
-		var v struct {
-			Name string `json:"name"`
-			Port string `json:"port"`
-		}
-		if json.Unmarshal([]byte(strings.TrimSpace(line)), &v) == nil && v.Name != "" {
-			rows = append(rows, winPrinter{v.Name, v.Port})
+	for _, p := range all {
+		if isOurs(p.Name) {
+			rows = append(rows, winPrinter{p.Name, p.Port})
 		}
 	}
 	return rows
@@ -313,7 +200,7 @@ func (w Windows) mine(rows []winPrinter, _ Registration) *winPrinter {
 // Pick is "NeoPBX Fax". Windows adds a printer only in an administrator's
 // step, and that step, which sees every printer, names the account's
 // "NeoPBX Fax (<account>)" when another account's printer has the plain
-// name (WindowsAddScript): an account may not see a printer it has no
+// name (addStep): an account may not see a printer it has no
 // rights on. The program reads the name back by the port (Actual).
 func (w Windows) Pick(Registration) string { return PrinterName }
 
@@ -346,29 +233,53 @@ func (w Windows) DisplayName(r Registration) string {
 
 // State says whether the account's printer is there.
 func (w Windows) State(r Registration) (string, error) {
-	if w.own(w.rows(), r) != nil {
-		return StateReady, nil
+	rows := w.rows()
+	p := w.own(rows, r)
+	// Get-Printer leaves out a printer it cannot read at the moment (as while the spooler starts a
+	// job): the list is read again before the printer counts as gone, which sets it up anew without its queue
+	for i := 0; p == nil && i < 4; i++ {
+		time.Sleep(descriptorRetry)
+		rows = w.rows()
+		p = w.own(rows, r)
 	}
-	return StateMissing, nil
+	if p == nil {
+		var listed []string
+		for _, row := range rows {
+			listed = append(listed, row.Name+" on "+row.Port)
+		}
+		return StateMissing, fmt.Errorf("%w: no printer writes into %s (listed: %s)", ErrNotAccounts, w.Spool, strings.Join(listed, "; "))
+	}
+	// Ready only with a descriptor that can be read and lets nobody but the account, the system and the
+	// account's app containers print (P149a), also a printer from before on its earlier port: anything
+	// else (Windows' default after a cut-off step, the administrators left with their rights, the
+	// descriptor from before) is set up again, which sets the account's descriptor (and makes the move
+	// of P140b)
+	read := w.descriptor
+	if read == nil {
+		read = printerDescriptor
+	}
+	// The spooler refuses a read now and then while it starts a job: a set-up again would take the
+	// printer out with its queue, so a read is tried a few times before it counts as unreadable
+	sddl, err := read(p.Name)
+	for i := 0; err != nil && i < 4; i++ {
+		time.Sleep(descriptorRetry)
+		sddl, err = read(p.Name)
+	}
+	if err != nil {
+		return StateSetUpAgain, fmt.Errorf("%w: the descriptor of %q cannot be read: %v", ErrNotAccounts, p.Name, err)
+	}
+	if !OnlyAccountPrints(sddl, r.SID) {
+		return StateSetUpAgain, fmt.Errorf("%w: the descriptor of %q is not only %s's: %s", ErrNotAccounts, p.Name, r.SID, sddl)
+	}
+	return StateReady, nil
 }
 
-func readResult(out, errOut string, _ int) error {
-	lines := strings.Split(strings.TrimSpace(out), "\n")
-	last := strings.TrimSpace(lines[len(lines)-1])
-	switch {
-	case last == "OK":
-		return nil
-	case last == "DENIED":
-		return ErrNeedsAdmin
-	case last == "CANCELLED":
-		return ErrCancelled
-	}
-	msg := strings.TrimSpace(strings.TrimPrefix(last, "FAILED "))
-	if msg == "" {
-		msg = strings.TrimSpace(errOut)
-	}
-	return fmt.Errorf("faxprinter: %s", msg)
-}
+// descriptorRetry is the wait between reads of a printer's descriptor.
+var descriptorRetry = 250 * time.Millisecond
+
+// ErrNotAccounts is why the account's printer is set up: it is not in
+// the list, or its descriptor cannot be read or is not the account's.
+var ErrNotAccounts = errors.New("faxprinter: the printer is set up again")
 
 // prepare makes the spool folder as the account itself, before any
 // elevated step (Windows adds a port only where its folder is), and only
@@ -378,22 +289,6 @@ func (w Windows) prepare(r Registration) {
 	if r.SID != "" && r.SID == WindowsSID() {
 		_ = os.MkdirAll(filepath.Dir(w.target()), 0o700)
 	}
-}
-
-// addScript is the set-up step for the local spool file, also while a move
-// is pending: it points a printer from before there or adds one (P140b).
-func (w Windows) addScript(r Registration) (string, error) {
-	return WindowsAddScript(w.DisplayName(r), fmt.Sprintf("%s (%s)", PrinterName, r.User), w.target(), r)
-}
-
-// Add adds the printer with the account's rights.
-func (w Windows) Add(r Registration) error {
-	w.prepare(r)
-	script, err := w.addScript(r)
-	if err != nil {
-		return err
-	}
-	return w.runScript(script, false)
 }
 
 // Actual is the name of the account's printer in the system, found by its
@@ -415,29 +310,54 @@ func encodedCommand(script string) string {
 	return base64.StdEncoding.EncodeToString(b)
 }
 
-// elevated runs a script that prints OK in a PowerShell that asks for elevation once.
-func elevated(script string) error {
-	script = strings.Replace(script, "Write-Output 'OK'", "Write-Output 'OK'; exit 0", 1) + "\nexit 1"
-	outer := strings.Join([]string{
-		"$ErrorActionPreference = 'Stop'",
-		"try {",
-		"  $p = Start-Process -FilePath powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand','" + encodedCommand(script) + "'",
-		"  if ($p.ExitCode -eq 0) { Write-Output 'OK' } elseif ($p.ExitCode -eq 2) { Write-Output 'FAILED profile_mismatch' } else { Write-Output ('FAILED the elevated step ended with ' + $p.ExitCode) }",
-		"} catch {",
-		"  if ($_.Exception.Message -match 'canceled|cancelled|1223') { Write-Output 'CANCELLED' } else { Write-Output ('FAILED ' + $_.Exception.Message) }",
-		"}",
-	}, "\n")
-	return readResult(powershell(outer, 5*time.Minute))
+// runStep runs the administrator's step: with the account's own rights, or
+// with the administrators' (asking Windows once, or here when the program
+// runs elevated already).
+func (w Windows) runStep(s AdminStep, admin bool) stepOutcome {
+	if w.step != nil {
+		return w.step(s, admin)
+	}
+	// NEOPBX_FAX_PRINTER_ASK_WINDOWS=1 asks Windows even when the program has the rights already: it adds a
+	// prompt, nothing else (the Windows runner's tests take the prompt's way with it)
+	if admin && (!runsElevated() || os.Getenv("NEOPBX_FAX_PRINTER_ASK_WINDOWS") == "1") {
+		fmt.Fprintln(os.Stderr, "printer: asking Windows for an administrator's rights for the step")
+		return elevatedStep(s)
+	}
+	if admin {
+		fmt.Fprintln(os.Stderr, "printer: the administrator's step runs in this program, which has the rights")
+	}
+	return runAdminStep(newSpooler(), newStepAccount(), s)
 }
 
-// AddAsAdmin asks for elevation once and adds the printer in the elevated PowerShell.
-func (w Windows) AddAsAdmin(r Registration) error {
+// addStep points the account's printer at its local spool file, repairs it
+// or adds it. A spool file that is not the one in the account's profile (an
+// app started with --profile) is said before any step: no step sets a
+// printer up on a folder the account named.
+func (w Windows) addStep(r Registration, admin bool) error {
 	w.prepare(r)
-	script, err := w.addScript(r)
-	if err != nil {
-		return err
+	profile := w.profile
+	if profile == nil {
+		profile = newStepAccount().Profile
 	}
-	if err := w.runScript(script, true); err != nil {
+	home, err := profile(r.SID)
+	if err != nil {
+		return StepError{Code: "step", Detail: "the account's profile: " + err.Error()}
+	}
+	if local, _ := spoolFiles(home); !strings.EqualFold(local, w.target()) {
+		return StepError{Code: "profile_mismatch", Detail: w.target() + " is not " + local}
+	}
+	return stepError(w.runStep(AdminStep{Action: "add", SID: r.SID, Queue: w.DisplayName(r)}, admin))
+}
+
+// Add adds the printer with the account's rights.
+func (w Windows) Add(r Registration) error {
+	return w.addStep(r, false)
+}
+
+// AddAsAdmin adds the printer in the administrator's step, asking Windows
+// once.
+func (w Windows) AddAsAdmin(r Registration) error {
+	if err := w.addStep(r, true); err != nil {
 		return err
 	}
 	if st, _ := w.State(r); st != StateReady {
@@ -454,7 +374,11 @@ func (w Windows) Remove(r Registration) error {
 	if p == nil {
 		return nil
 	}
-	if err := deletePrinter(p.Name, r.SID); err != nil {
+	del := deletePrinter
+	if w.deleter != nil {
+		del = w.deleter
+	}
+	if err := del(p.Name, r.SID); err != nil {
 		return err
 	}
 	if w.own(w.rows(), r) != nil {
@@ -463,19 +387,27 @@ func (w Windows) Remove(r Registration) error {
 	return nil
 }
 
-// RemoveAsAdmin asks for elevation once and removes the printer and its port.
+// RemoveAsAdmin removes the printer and its port in the administrator's
+// step, asking Windows once.
 func (w Windows) RemoveAsAdmin(r Registration) error {
 	p := w.own(w.rows(), r)
 	if p == nil {
 		return nil
 	}
-	// The elevated step finds the port by the account's folders, which the spool may have taken away
-	w.prepare(r)
-	script, err := windowsRemoveScript(p.Port, r)
-	if err != nil {
-		return err
+	// The step removes the account's printers by the account's own spool files: a printer found through
+	// a folder that is not the account's is not the step's to remove
+	profile := w.profile
+	if profile == nil {
+		profile = newStepAccount().Profile
 	}
-	if err := w.runScript(script, true); err != nil {
+	home, err := profile(r.SID)
+	if err != nil {
+		return StepError{Code: "step", Detail: "the account's profile: " + err.Error()}
+	}
+	if local, old := spoolFiles(home); !strings.EqualFold(p.Port, local) && !strings.EqualFold(p.Port, old) {
+		return StepError{Code: "profile_mismatch", Detail: p.Port + " is not the account's"}
+	}
+	if err := stepError(w.runStep(AdminStep{Action: "remove", SID: r.SID}, true)); err != nil {
 		return err
 	}
 	if w.own(w.rows(), r) != nil {

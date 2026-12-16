@@ -97,6 +97,7 @@
 	"desktop.fax_quit_discard": "Quitter et supprimer",
 	"desktop.fax_printout_too_many": "L'impression a plus de {max} pages, plus qu'un fax ne peut en avoir.",
 	"desktop.fax_refused_full": "L'impression n'a pas été prise : trop de pages attendent. Envoyez-les ou annulez-les d'abord.",
+	"desktop.fax_refused_foreign": "Une impression d’un autre compte a été supprimée. NeoPBX Fax n’accepte que les impressions de votre compte.",
 	"desktop.fax_note_title": "Fax à {number}",
 	"desktop.fax_note_queued": "En attente d'envoi.",
 	"desktop.fax_note_sent": "Envoyé, {pages} pages.",
@@ -129,5 +130,7 @@
 	"desktop.fax_state_policy_off": "Votre administrateur a désactivé l'imprimante fax.",
 	"desktop.fax_state_busy": "Installation de l'imprimante",
 	"desktop.fax_state_storage_error": "NeoPBX n’a pas pu enregistrer les modifications des paramètres de l’imprimante. Configurez-la de nouveau.",
-	"desktop.fax_state_failed": "L'imprimante n'a pas pu être installée : {reason}"
+	"desktop.fax_state_failed": "L'imprimante fax n'a pas pu être installée. Réessaie ; si cela ne suffit pas, redémarre l'ordinateur et réessaie.",
+	"desktop.fax_state_set_up_again": "L'imprimante fax doit être réinstallée par un administrateur.",
+	"desktop.fax_state_name_taken": "Une autre imprimante de cet ordinateur porte déjà le nom de l'imprimante fax. Un administrateur la renomme ou la supprime, puis installe l'imprimante fax."
 }

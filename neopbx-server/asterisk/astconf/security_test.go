@@ -301,7 +301,7 @@ func TestFallbackNumberIsNotAnOwnNumber(t *testing.T) {
 
 // entryCheck begins every entry into the engine: the dialled string's
 // ASCII test, the first step of its UTF-8 check (#1933).
-var entryCheck = "GotoIf(" + utf8ASCII("${EXTEN}") + "?callid)"
+var entryCheck = "GotoIf(" + utf8ASCII("${EXTEN}") + "?" + pjsipNext + ":"
 
 // TestEveryEngineEntryChecksUTF8 (review #1935 finding 4): every entry that
 // runs Stasis for a device or a trunk calls the UTF-8 check first, so a
@@ -338,11 +338,27 @@ func TestEveryEngineEntryChecksUTF8(t *testing.T) {
 	// the inbound failsafe, which rings the fallback (#1935 review).
 	trunks := ext[strings.Index(ext, "["+TrunkContext+"]"):]
 	trunks = trunks[:strings.Index(trunks[1:], "\n[")+1]
-	if strings.Count(trunks, "n(bad),Log(") == 0 || strings.Contains(trunks, "n(bad),Log(NOTICE,Refused a call whose number or Call-ID is not valid UTF-8 on ${CHANNEL})\n same => n,Goto(") {
+	if strings.Count(trunks, "n(bad),Log(") == 0 || strings.Contains(trunks, "n(bad),Log(NOTICE,"+refusalLog+")\n same => n,Goto(") {
 		t.Errorf("the trunk entry does not hang up a bad string at once:\n%s", trunks)
 	}
-	if !strings.Contains(trunks, "Log(NOTICE,Refused a call whose number or Call-ID is not valid UTF-8 on ${CHANNEL})\n same => n,Hangup(1)") {
+	if !strings.Contains(trunks, "Log(NOTICE,"+refusalLog+")\n same => n,Hangup(1)") {
 		t.Errorf("the trunk entry's bad path is not Hangup(1):\n%s", trunks)
+	}
+	// The tests read every byte above 0x7F, from 0x80 on: a string whose
+	// only high byte is 0x80 must not pass as ASCII. The dialled string's
+	// first step goes to bad when the quick check finds it bad; a Call-ID
+	// with any such byte goes to bad (#1935 recheck).
+	dialled := "GotoIf($[${LEN(${FILTER(\\x80-\\xff,${EXTEN})})} = 0]?${IF($[\"${CHANNEL(channeltype)}\" = \"PJSIP\"]?callid:enter)}:${IF($[${REGEX(\"^.*$\" ${EXTEN})}]?letters:bad)})"
+	callID := " same => n(callid),GotoIf($[${LEN(${FILTER(\\x80-\\xff,${CHANNEL(pjsip,call-id)})})} = 0]?enter:bad)"
+	for _, ctx := range []string{DeviceContext, TrunkContext} {
+		sec := ext[strings.Index(ext, "["+ctx+"]"):]
+		sec = sec[:strings.Index(sec[1:], "\n[")+1]
+		// The trunk entry cuts the caller number first (#1944), so its
+		// Stasis step has its own label
+		n := strings.Count(sec, "same => n(enter),Stasis(") + strings.Count(sec, "same => n(stasis),Stasis(")
+		if n == 0 || strings.Count(sec, ",1,"+dialled+"\n") != n || strings.Count(sec, callID+"\n") != n {
+			t.Errorf("%s: not every entry reads the dialled string and the Call-ID from 0x80 on:\n%s", ctx, sec)
+		}
 	}
 }
 

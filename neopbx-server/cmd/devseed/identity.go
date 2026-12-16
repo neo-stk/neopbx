@@ -36,7 +36,14 @@ const (
 	LDAPPasswordFile = "fake_ldap_password"
 	// LDAPCAFile holds the fake directory's certificate.
 	LDAPCAFile = "fake_ldap_ca.pem"
+	// FakeReadyFile appears once every fake service listens and every file
+	// above is written: wait for it, not for a port (#1938).
+	FakeReadyFile = "fake_ready"
 )
+
+// afterDirectoryStart runs between the fake directory's start and the
+// writing of its certificate; tests slow it down.
+var afterDirectoryStart = func() {}
 
 // The environment of the identity step: where the fake provider and the
 // fake directory of "devseed fake-idp" listen. Without them the step adds
@@ -80,6 +87,11 @@ func fakeIdP(secrets, idpAddr, ldapAddr, neodeskAddr string) error {
 	if err := os.MkdirAll(secrets, 0o700); err != nil {
 		return err
 	}
+	// A ready file from an earlier start says nothing about this one
+	ready := filepath.Join(secrets, FakeReadyFile)
+	if err := os.Remove(ready); err != nil && !os.IsNotExist(err) {
+		return err
+	}
 	clientSecret, err := readOrMake(filepath.Join(secrets, IdPSecretFile))
 	if err != nil {
 		return err
@@ -115,6 +127,7 @@ func fakeIdP(secrets, idpAddr, ldapAddr, neodeskAddr string) error {
 		return err
 	}
 	defer d.Close()
+	afterDirectoryStart()
 	if err := os.WriteFile(filepath.Join(secrets, LDAPCAFile), []byte(d.CertificatePEM), 0o600); err != nil {
 		return err
 	}
@@ -129,6 +142,10 @@ func fakeIdP(secrets, idpAddr, ldapAddr, neodeskAddr string) error {
 		}
 		defer nd.Close()
 		fmt.Printf("devseed: fake NeoDesk at %s\n", nd.URL)
+	}
+	// Last: everything above listens and is written
+	if err := os.WriteFile(ready, nil, 0o600); err != nil {
+		return err
 	}
 	fmt.Printf("devseed: fake identity provider at %s, fake directory at %s\n", p.URL, ldapAddr)
 	stop := make(chan os.Signal, 1)

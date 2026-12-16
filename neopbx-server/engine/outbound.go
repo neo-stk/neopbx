@@ -279,14 +279,33 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 	// channel's connected line. The dial names no caller channel, which
 	// would copy the caller's own number there, so the connected line
 	// keeps what is set here.
+	ctx, cancel := c.e.command()
+	routing, _ := c.e.routing(ctx)
+	cancel()
+	var trunk Trunk
+	if routing != nil {
+		trunk = routing.Trunks[choice.TrunkID]
+	}
 	shown := asterisk.Party{Number: choice.CallerID}
 	vars := map[string]string{"CONNECTEDLINE(num)": choice.CallerID, "CONNECTEDLINE(name)": ""}
 	pres := "allowed"
-	if anonymous {
+	// A hidden call goes out as the line's provider takes it (P161 (2)):
+	// most take an anonymous From, which Asterisk writes when the
+	// presentation is restricted; some need the real number in From and
+	// only "Privacy: id". A P-Preferred-Identity line keeps the real number
+	// in that header, marked private, only where its template says the
+	// provider hides on Privacy: id (P161a (1)).
+	hidesInPPI := trunk.NetworkHeader == "ppi" && trunk.HidesOnPrivacy
+	if anonymous && trunk.HideMode != HidePrivacy {
 		pres = "prohib"
 		if shown.Number == "" {
 			shown.Number = "anonymous"
 		}
+	}
+	if anonymous && (trunk.HideMode == HidePrivacy || hidesInPPI) {
+		// Asterisk writes Privacy: id only with the identity header it
+		// sends itself (send_pai) and only for a restricted presentation.
+		vars["PJSIP_HEADER(add,Privacy)"] = "id"
 	}
 	vars["CALLERID(pres)"], vars["CONNECTEDLINE(pres)"] = pres, pres
 	vars[asterisk.TransferHandlingVar] = asterisk.TransferHandlingARI
@@ -296,12 +315,10 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 	for k, v := range extra {
 		vars[k] = v
 	}
-	ctx, cancel := c.e.command()
-	routing, _ := c.e.routing(ctx)
-	cancel()
 	if routing != nil {
-		if t, ok := routing.Trunks[choice.TrunkID]; ok && t.NetworkHeader == "ppi" && !anonymous && choice.CallerID != "" {
-			vars["PJSIP_HEADER(add,P-Preferred-Identity)"] = fmt.Sprintf("<sip:%s@%s>", choice.CallerID, t.Domain)
+		if trunk.NetworkHeader == "ppi" && choice.CallerID != "" && (!anonymous || hidesInPPI) {
+			// On a hidden call the provider still has a number to bill.
+			vars["PJSIP_HEADER(add,P-Preferred-Identity)"] = fmt.Sprintf("<sip:%s@%s>", choice.CallerID, trunk.Domain)
 		}
 		if t, ok := routing.Trunks[choice.TrunkID]; ok && t.Bridge != nil {
 			// The other side shows the caller's name too, and learns the

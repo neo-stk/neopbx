@@ -148,16 +148,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // A Mac cannot pick the output it rings on (#1502).
-              if (defaultTargetPlatform == TargetPlatform.macOS)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: NeoSpace.s2),
-                  child: Text(
-                    l10n.settingsRingMacOutput,
-                    key: const ValueKey('ring-mac-output'),
-                    style: NeoText.caption.copyWith(color: context.neo.ink2),
-                  ),
-                ),
               const Hairline(),
               for (final tone in RingToneChoice.values)
                 OptionRow(
@@ -549,6 +539,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             },
             onPressed: () => _pickRingDevice(anchor, callSettings, ringDevices),
           ),
+        ),
+      // A headset rings only with the microphone permission (macOS, P160): the one action that gets it
+      if (ringNeedsMicrophone(
+        platform: defaultTargetPlatform,
+        chosen: callSettings.ringDevice,
+        devices: ringDevices,
+        microphone: permissions?.microphone,
+      ))
+        LineRow(
+          key: const ValueKey('ring-needs-microphone'),
+          icon: NeoIcons.mic,
+          label: permissions?.microphone == PermissionState.denied
+              ? l10n.desktopOpenSystemSettings
+              : l10n.setupMicAllow,
+          subtitle: l10n.desktopRingNeedsMicrophone,
+          onPressed: () {
+            final controller = ref.read(permissionsProvider.notifier);
+            if (permissions?.microphone == PermissionState.denied) {
+              unawaited(controller.openAppSettings());
+            } else {
+              unawaited(controller.requestMicrophone());
+            }
+          },
         ),
     ];
     final callOptions = <Widget>[

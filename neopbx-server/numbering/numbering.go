@@ -439,12 +439,27 @@ func SplitDialled(dialled string) (number, tones string, ok bool) {
 	return number, tones, ok
 }
 
+// TypographicSeparators are the dashes and spaces text carries between the
+// digits of a number (en and em dash, hyphen and non-breaking hyphen,
+// figure dash, minus sign, soft hyphen, the narrow and wide spaces).
+// EmergencyKey drops them as it drops EmergencySeparators, so the server
+// reads "1–1–2" as the phone app does (P158c (4), #1916). They are whole
+// characters, not bytes: the failsafe takes each off with STRREPLACE.
+var TypographicSeparators = []string{
+	"\u00ad", "\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2015", "\u2212",
+	"\u2002", "\u2003", "\u2004", "\u2005", "\u2006", "\u2007", "\u2008", "\u2009", "\u200a",
+	"\u202f", "\u205f", "\u3000",
+}
+
 // EmergencyKey is a dialled string without separators, as Emergency
 // compares it with the forms; false when it holds a byte that is neither a
 // separator nor in EmergencyDigits. It reads the number as SplitDialled
 // does: it ends where NumberEnd says, and the # after its last
 // digit is dropped, also a run of them ("112##" gives "112"). It works on bytes, as FILTER does.
 func EmergencyKey(dialled string) (string, bool) {
+	for _, t := range TypographicSeparators {
+		dialled = strings.ReplaceAll(dialled, t, "")
+	}
 	if i := NumberEnd(dialled); i >= 0 {
 		dialled = dialled[:i]
 	}

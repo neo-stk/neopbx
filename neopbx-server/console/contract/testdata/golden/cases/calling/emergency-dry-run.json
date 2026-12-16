@@ -133,6 +133,7 @@
       "emergency": true,
       "kind": "emergency",
       "number": "112",
+      "passed_rules": [],
       "rule_id": "",
       "trunks": [
        {
@@ -183,6 +184,7 @@
       "emergency": true,
       "kind": "emergency",
       "number": "112",
+      "passed_rules": [],
       "rule_id": "",
       "trunks": [
        {

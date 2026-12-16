@@ -20,6 +20,7 @@
 				"last_resort": false
 			}
 		],
+		"passed_rules": [],
 		"caller_id_warning": false
 	}
 }

@@ -88,10 +88,14 @@ if [ "$(id -u)" = 0 ]; then
 	# With NET_BIND_SERVICE (compose.yml adds it) the server keeps that one
 	# capability as an ambient capability, so it can open the HTTPS and
 	# HTTP ports below 1024 as neopbx. Ambient capabilities pass
-	# no-new-privileges; file capabilities would not.
-	if has_cap 10; then
+	# no-new-privileges; file capabilities would not. The server never
+	# keeps the right to the firewall: a helper container of its own holds
+	# it (docs/security.md).
+	caps=
+	has_cap 10 && caps=$caps,+net_bind_service
+	if [ -n "$caps" ]; then
 		exec setpriv --reuid=neopbx --regid=neopbx --init-groups \
-			--inh-caps=-all,+net_bind_service --ambient-caps=-all,+net_bind_service -- "$@"
+			--inh-caps=-all$caps --ambient-caps=-all$caps -- "$@"
 	fi
 	# su-exec takes neopbx's groups from /etc/group: neopbx and asterisk
 	exec su-exec neopbx "$@"
