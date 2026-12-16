@@ -397,7 +397,7 @@ windows() {
   work="$program_files/updates/$nonce"
   # The step's own folder, read back: owned by the administrators or the system, and nobody else may change it
   local folder
-  folder="$(ask_windows "\$a = Get-Acl -LiteralPath '$(cygpath -w "$work")'; 'owner ' + \$a.GetOwner([Security.Principal.SecurityIdentifier]).Value; \$write = [Security.AccessControl.FileSystemRights]'WriteData, AppendData, WriteExtendedAttributes, DeleteSubdirectoriesAndFiles, WriteAttributes, Delete, ChangePermissions, TakeOwnership'; foreach (\$r in \$a.Access) { if (\$r.AccessControlType -eq 'Allow') { 'entry ' + \$r.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value + ' ' + [int]((\$r.FileSystemRights -band \$write) -ne 0) } }")"
+  folder="$(ask_windows "\$a = Get-Acl -LiteralPath '$(cygpath -w "$work")'; 'owner ' + \$a.GetOwner([Security.Principal.SecurityIdentifier]).Value; \$write = [Security.AccessControl.FileSystemRights]'WriteData, AppendData, WriteExtendedAttributes, DeleteSubdirectoriesAndFiles, WriteAttributes, Delete, ChangePermissions, TakeOwnership'; foreach (\$r in \$a.Access) { if (\$r.AccessControlType -eq 'Allow') { 'entry ' + \$r.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value + ' ' + [int]((\$r.FileSystemRights -band \$write) -ne 0) } }" | tr -d '\r')"
   echo "$folder"
   grep -Eq '^owner (S-1-5-32-544|S-1-5-18)' <<<"$folder" || fail "the raised step's folder has another owner: $folder"
   grep -q '^entry ' <<<"$folder" || fail "the raised step's folder's entries were not read: $folder"

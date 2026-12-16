@@ -6,6 +6,7 @@ python3 -I -m unittest discover -s .github/ci -t .github/ci
 import json
 import os
 import re
+import subprocess
 import sys
 import unittest
 
@@ -392,14 +393,26 @@ class Rules(unittest.TestCase):
 
     def test_only_the_ci_workflow_gives_the_fax_printer_a_test_release_key(self):
         # A release build of the fax printer program checks desktop updates against the release key
-        # alone: the CI's package job adds its own key for its signed test update, nothing else does
-        workflows = os.path.join(ROOT, ".github", "workflows")
-        for name in sorted(os.listdir(workflows)):
-            with self.subTest(workflow=name):
-                with open(os.path.join(workflows, name), encoding="utf-8") as f:
-                    text = f.read()
-                if name != "ci.yml":
-                    self.assertNotIn("NEOPBX_TEST_RELEASE_KEY", text)
+        # alone: the CI's package job adds its own key for its signed test update, nothing else does.
+        # The key is made and set in tool/ci_desktop_packages.sh, fax_printer.sh builds it in, and only
+        # ci.yml runs that script.
+        files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+        sets = re.compile(r"\bNEOPBX_TEST_RELEASE_KEY\s*=")
+        packages = "apps/mobile/tool/ci_desktop_packages.sh"
+        for name in files:
+            if name == ".github/ci/test_ci.py" or not name.endswith((".sh", ".yml", ".yaml", ".py", ".ts", ".dart", ".go", ".ps1", ".nsi", ".wxs")):
+                continue
+            with open(os.path.join(ROOT, name), encoding="utf-8", errors="replace") as f:
+                text = f.read()
+            with self.subTest(file=name):
+                if sets.search(text):
+                    self.assertEqual(name, packages, "only the CI's package script sets the test key")
+                if "NEOPBX_TEST_RELEASE_KEY" in text:
+                    self.assertIn(name, (packages, "apps/mobile/tool/fax_printer.sh"))
+                runs = name.endswith((".sh", ".yml", ".yaml", ".ps1", ".py", ".ts"))
+                if runs and "ci_desktop_packages.sh" in text and name != packages:
+                    self.assertIn(name, (".github/workflows/ci.yml", ".github/ci/jobs.py"),
+                                  "only ci.yml runs the script that builds with the test key")
 
     def test_the_vm_image_is_built_for_its_own_parts_only(self):
         self.assertNotIn("vm-image", run(".github/workflows/ci.yml"))
