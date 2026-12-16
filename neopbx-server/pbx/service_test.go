@@ -1,9 +1,12 @@
 package pbx
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"log"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -671,8 +674,18 @@ func TestHandEditedFilesAreReportedAndReplaced(t *testing.T) {
 	if !st.Config.Checked || st.Config.MatchesDisk || !reflect.DeepEqual(st.Config.Drift, want) {
 		t.Errorf("drift %+v", st.Config)
 	}
-	if _, err := h.svc.Apply(context.Background()); err != nil {
+	// The log names the files the apply wrote over (#115)
+	var logged bytes.Buffer
+	previous := log.Writer()
+	log.SetOutput(io.MultiWriter(previous, &logged))
+	_, err := h.svc.Apply(context.Background())
+	log.SetOutput(previous)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if want := "WARN: replaced files that were changed by hand since the last apply: " + astconf.FilePJSIP + ", " + astconf.FileRTP +
+		" (keep local changes in " + filepath.Join(h.dir, astconf.CustomDir) + ")"; !strings.Contains(logged.String(), want) {
+		t.Errorf("the log does not say %q:\n%s", want, logged.String())
 	}
 	if st := h.status(); !st.Config.MatchesDisk || len(st.Config.Drift) != 0 {
 		t.Errorf("after the apply: %+v", st.Config)
