@@ -371,6 +371,32 @@ func TestAnotherProfileIsSaidBeforeAnyStep(t *testing.T) {
 	}
 }
 
+// A printer found through another account's folder is not the step's to
+// remove: the step goes by the account's own spool files, so it would take
+// the asking account's printer instead.
+func TestTheRemoveRefusesAPrinterOutsideTheAccountsProfile(t *testing.T) {
+	bob := `C:\Users\bob\AppData\Local\NeoPBX\fax-printer\spool\printout.pdf`
+	f := &fakePrinters{rows: []winPrinter{{"NeoPBX Fax (bob)", bob}}}
+	w := f.windows(bob, "")
+	w.profile = func(string) (string, error) { return `C:\Users\clara`, nil }
+	err := w.RemoveAsAdmin(Registration{SID: clara, User: "clara"})
+	if st := statusOf(err); st.Message != "profile_mismatch" || len(f.steps) != 0 {
+		t.Fatalf("%+v %d steps", st, len(f.steps))
+	}
+	// The account's own printer, local or from before, is
+	for _, port := range []string{claraLocal, claraOld} {
+		f := &fakePrinters{rows: []winPrinter{{PrinterName, port}}, apply: func(f *fakePrinters, _ AdminStep, _ bool) stepOutcome {
+			f.rows = nil
+			return stepOutcome{}
+		}}
+		w := f.windows(port, "")
+		w.profile = func(string) (string, error) { return `C:\Users\clara`, nil }
+		if err := w.RemoveAsAdmin(Registration{SID: clara, User: "clara"}); err != nil || len(f.steps) != 1 || f.steps[0].Action != "remove" {
+			t.Fatalf("%s: %v %+v", port, err, f.steps)
+		}
+	}
+}
+
 // P146c (1): nothing that runs with raised rights builds a script or a
 // command line for a shell: the step's files call no PowerShell, cmd or
 // other program.

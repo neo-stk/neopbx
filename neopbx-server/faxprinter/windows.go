@@ -388,8 +388,22 @@ func (w Windows) Remove(r Registration) error {
 // RemoveAsAdmin removes the printer and its port in the administrator's
 // step, asking Windows once.
 func (w Windows) RemoveAsAdmin(r Registration) error {
-	if w.own(w.rows(), r) == nil {
+	p := w.own(w.rows(), r)
+	if p == nil {
 		return nil
+	}
+	// The step removes the account's printers by the account's own spool files: a printer found through
+	// a folder that is not the account's is not the step's to remove
+	profile := w.profile
+	if profile == nil {
+		profile = newStepAccount().Profile
+	}
+	home, err := profile(r.SID)
+	if err != nil {
+		return StepError{Code: "step", Detail: "the account's profile: " + err.Error()}
+	}
+	if local, old := spoolFiles(home); !strings.EqualFold(p.Port, local) && !strings.EqualFold(p.Port, old) {
+		return StepError{Code: "profile_mismatch", Detail: p.Port + " is not the account's"}
 	}
 	if err := stepError(w.runStep(AdminStep{Action: "remove", SID: r.SID}, true)); err != nil {
 		return err
