@@ -75,6 +75,7 @@ const queue: Queue = {
 	callback_on_timeout: false,
 	callback_prefix: '',
 	leave_prompts: true,
+	followup_days: 7,
 	priority_callers: ['+4930231255*'],
 	timeout_destination: { kind: 'extension', id: '7' },
 	full_destination: null,

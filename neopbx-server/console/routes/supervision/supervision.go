@@ -61,6 +61,9 @@ func Register(d *kit.Deps, a *authn.Service) {
 	d.Router.Get("/api/kiosk/wallboard", h.kioskBoard)
 
 	d.Router.Get("/api/switchboard", h.switchboard, d.RequireAuth)
+
+	d.Router.Get("/api/me/queue-missed", h.queueMissed, d.RequireAuth)
+	d.Router.Post("/api/me/queue-missed/{call_id}/handled", h.queueMissedHandled, d.RequireAuth)
 }
 
 // fail answers a refusal of the store with its code, anything else as 500.

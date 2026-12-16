@@ -128,6 +128,9 @@ type Queue struct {
 	// LeavePrompts plays queue.full or queue.no_agents to a caller before
 	// the queue sends them on or hangs up (#310).
 	LeavePrompts bool `json:"leave_prompts"`
+	// FollowupDays is how many days the queue's abandoned calls stay on
+	// its team's follow-up list (#309); 0 keeps no list.
+	FollowupDays int `json:"followup_days"`
 
 	TimeoutDestination  *calling.Destination `json:"timeout_destination"`
 	FullDestination     *calling.Destination `json:"full_destination"`
@@ -156,7 +159,7 @@ func Defaults() Queue {
 		Strategy: string(queues.RingAll), Escalation: string(queues.EscalateAvailability), EscalationSeconds: 30,
 		RingSeconds: 20, Callback: string(queues.CallbackOff), CallbackAfterSeconds: 120, CallbackKey: "2",
 		StatsReset: string(queues.ResetDaily), ComfortPrompts: []string{}, PriorityCallers: []string{}, Agents: []Agent{},
-		LeavePrompts: true,
+		LeavePrompts: true, FollowupDays: 7,
 	}
 }
 
@@ -188,7 +191,7 @@ func check(x *Queue) error {
 	}
 	if !inRange(x.RingSeconds, 5, 600) || !inRange(x.EscalationSeconds, 5, 3600) || !inRange(x.MaxWaitSeconds, 0, 86400) ||
 		!inRange(x.MaxCallers, 0, 1000) || !inRange(x.WrapUpSeconds, 0, 3600) || !inRange(x.Priority, 0, 100) ||
-		!inRange(x.SLASeconds, 0, 3600) || !inRange(x.MissedCallsLogout, 0, 20) ||
+		!inRange(x.SLASeconds, 0, 3600) || !inRange(x.MissedCallsLogout, 0, 20) || !inRange(x.FollowupDays, 0, 365) ||
 		!interval(x.PositionIntervalSeconds, 15, 3600) || !interval(x.ComfortIntervalSeconds, 10, 3600) {
 		return ErrTimingInvalid
 	}
@@ -265,7 +268,7 @@ const columns = `q.id, q.number, q.department_id, q.name, q.strategy, q.escalati
 	q.music_class, q.language, q.intro_prompt, q.intro_full, q.position_interval_seconds, q.announce_wait,
 	q.comfort_prompts, q.comfort_interval_seconds, q.comfort_random, q.callback, q.callback_after_seconds,
 	q.callback_key, q.callback_on_timeout, q.callback_prefix, q.priority_callers, q.timeout_kind, q.timeout_id,
-	q.full_kind, q.full_id, q.no_agents_kind, q.no_agents_id, q.leave_prompts, q.stats_reset, q.created_at, q.updated_at`
+	q.full_kind, q.full_id, q.no_agents_kind, q.no_agents_id, q.leave_prompts, q.followup_days, q.stats_reset, q.created_at, q.updated_at`
 
 func scan(r interface{ Scan(...any) error }) (Queue, error) {
 	var x Queue
@@ -276,7 +279,7 @@ func scan(r interface{ Scan(...any) error }) (Queue, error) {
 		&x.RingSeconds, &x.MaxWaitSeconds, &x.MaxCallers, &x.WrapUpSeconds, &x.Priority, &x.SLASeconds,
 		&x.MissedCallsLogout, &x.MusicClass, &x.Language, &x.IntroPrompt, &introFull, &x.PositionIntervalSeconds,
 		&announce, &comfort, &x.ComfortIntervalSeconds, &random, &x.Callback, &x.CallbackAfterSeconds,
-		&x.CallbackKey, &onTimeout, &x.CallbackPrefix, &prio, &tk, &ti, &fk, &fi, &nk, &ni, &leave, &x.StatsReset,
+		&x.CallbackKey, &onTimeout, &x.CallbackPrefix, &prio, &tk, &ti, &fk, &fi, &nk, &ni, &leave, &x.FollowupDays, &x.StatsReset,
 		&x.CreatedAt, &x.UpdatedAt)
 	if err != nil {
 		return x, err
@@ -540,14 +543,14 @@ func (s *Store) Create(ctx context.Context, tx *store.Tx, x Queue) (int64, error
 		music_class, language, intro_prompt, intro_full, position_interval_seconds, announce_wait, comfort_prompts,
 		comfort_interval_seconds, comfort_random, callback, callback_after_seconds, callback_key, callback_on_timeout,
 		callback_prefix, priority_callers, timeout_kind, timeout_id, full_kind, full_id, no_agents_kind, no_agents_id,
-		leave_prompts, stats_reset, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		leave_prompts, followup_days, stats_reset, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.Number, x.DepartmentID, x.Name, x.Strategy, x.Escalation, x.EscalationSeconds, x.RingSeconds,
 		x.MaxWaitSeconds, x.MaxCallers, x.WrapUpSeconds, x.Priority, x.SLASeconds, x.MissedCallsLogout,
 		x.MusicClass, x.Language, x.IntroPrompt, boolInt(x.IntroFull), x.PositionIntervalSeconds,
 		boolInt(x.AnnounceWait), jsonList(x.ComfortPrompts), x.ComfortIntervalSeconds, boolInt(x.ComfortRandom),
 		x.Callback, x.CallbackAfterSeconds, x.CallbackKey, boolInt(x.CallbackOnTimeout), x.CallbackPrefix,
-		jsonList(x.PriorityCallers), tk, ti, fk, fi, nk, ni, boolInt(x.LeavePrompts), x.StatsReset, now, now)
+		jsonList(x.PriorityCallers), tk, ti, fk, fi, nk, ni, boolInt(x.LeavePrompts), x.FollowupDays, x.StatsReset, now, now)
 	if err != nil {
 		return 0, err
 	}
@@ -578,14 +581,14 @@ func (s *Store) Update(ctx context.Context, tx *store.Tx, x Queue) error {
 		intro_full = ?, position_interval_seconds = ?, announce_wait = ?, comfort_prompts = ?,
 		comfort_interval_seconds = ?, comfort_random = ?, callback = ?, callback_after_seconds = ?, callback_key = ?,
 		callback_on_timeout = ?, callback_prefix = ?, priority_callers = ?, timeout_kind = ?, timeout_id = ?,
-		full_kind = ?, full_id = ?, no_agents_kind = ?, no_agents_id = ?, leave_prompts = ?, stats_reset = ?, updated_at = ?
+		full_kind = ?, full_id = ?, no_agents_kind = ?, no_agents_id = ?, leave_prompts = ?, followup_days = ?, stats_reset = ?, updated_at = ?
 		WHERE id = ?`,
 		x.Number, x.DepartmentID, x.Name, x.Strategy, x.Escalation, x.EscalationSeconds, x.RingSeconds,
 		x.MaxWaitSeconds, x.MaxCallers, x.WrapUpSeconds, x.Priority, x.SLASeconds, x.MissedCallsLogout,
 		x.MusicClass, x.Language, x.IntroPrompt, boolInt(x.IntroFull), x.PositionIntervalSeconds,
 		boolInt(x.AnnounceWait), jsonList(x.ComfortPrompts), x.ComfortIntervalSeconds, boolInt(x.ComfortRandom),
 		x.Callback, x.CallbackAfterSeconds, x.CallbackKey, boolInt(x.CallbackOnTimeout), x.CallbackPrefix,
-		jsonList(x.PriorityCallers), tk, ti, fk, fi, nk, ni, boolInt(x.LeavePrompts), x.StatsReset, store.TimeValue(s.now()), x.ID); err != nil {
+		jsonList(x.PriorityCallers), tk, ti, fk, fi, nk, ni, boolInt(x.LeavePrompts), x.FollowupDays, x.StatsReset, store.TimeValue(s.now()), x.ID); err != nil {
 		return err
 	}
 	if old.Number != x.Number || old.DepartmentID != x.DepartmentID {

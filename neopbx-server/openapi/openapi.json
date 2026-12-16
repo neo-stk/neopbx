@@ -8741,6 +8741,190 @@
         }
       }
     },
+    "/api/me/queue-missed": {
+      "get": {
+        "operationId": "listQueueFollowUp",
+        "tags": [
+          "supervision"
+        ],
+        "summary": "List the abandoned queue calls to follow up",
+        "description": "The calls that hung up while waiting in a queue whose waiting callers you see (an agent or supervisor of the queue, or queue.view in its department and company), within the queue's followup_days, newest first. A call drops off once someone of the team handles it or the caller gets through to the queue later. A caller who hid their number shows no number and no name. Needs no permission.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many items, 1 to the route's maximum."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "How many to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/QueueMissedCallPage"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/api/me/queue-missed/{call_id}/handled": {
+      "post": {
+        "operationId": "handleQueueFollowUp",
+        "tags": [
+          "supervision"
+        ],
+        "summary": "Mark an abandoned queue call handled",
+        "description": "Takes the call off the follow-up list of everyone who sees it and publishes queue.missed_handled. Only a call on your own list; any other answers 404 call_not_found. Needs no permission.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The call's id in the journal."
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "additionalProperties": false,
+                "properties": {
+                  "called_back": {
+                    "type": "boolean",
+                    "description": "Someone called the caller back, rather than only marking the call handled."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "call_id",
+                        "how"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "call_id": {
+                          "type": "string"
+                        },
+                        "how": {
+                          "enum": [
+                            "marked",
+                            "called_back"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/me/calls": {
       "get": {
         "operationId": "listMyLiveCalls",
@@ -31318,6 +31502,10 @@
                     "type": "boolean",
                     "description": "Tell a caller why the queue sends them on before it does: queue.full when it is full, queue.no_agents when no agent is logged in or the maximum wait is reached. The queue answers the call for it. On by default."
                   },
+                  "followup_days": {
+                    "type": "integer",
+                    "description": "How many days the queue's abandoned calls stay on its team's follow-up list, 0 to 365; 0 keeps no list. 7 by default."
+                  },
                   "callback_prefix": {
                     "type": "string",
                     "description": "Up to four digits dialled before a callback number that is not in E.164."
@@ -31678,6 +31866,10 @@
                   "leave_prompts": {
                     "type": "boolean",
                     "description": "Tell a caller why the queue sends them on before it does: queue.full when it is full, queue.no_agents when no agent is logged in or the maximum wait is reached. The queue answers the call for it. On by default."
+                  },
+                  "followup_days": {
+                    "type": "integer",
+                    "description": "How many days the queue's abandoned calls stay on its team's follow-up list, 0 to 365; 0 keeps no list. 7 by default."
                   },
                   "callback_prefix": {
                     "type": "string",
@@ -77037,6 +77229,7 @@
           "callback_key",
           "callback_on_timeout",
           "leave_prompts",
+          "followup_days",
           "callback_prefix",
           "priority_callers",
           "timeout_destination",
@@ -77187,6 +77380,10 @@
             "type": "boolean",
             "description": "Tell a caller why the queue sends them on before it does: queue.full when it is full, queue.no_agents when no agent is logged in or the maximum wait is reached. The queue answers the call for it. On by default."
           },
+          "followup_days": {
+            "type": "integer",
+            "description": "How many days the queue's abandoned calls stay on its team's follow-up list, 0 to 365; 0 keeps no list. 7 by default."
+          },
           "callback_prefix": {
             "type": "string",
             "description": "Up to four digits dialled before a callback number that is not in E.164."
@@ -77289,6 +77486,78 @@
         },
         "description": "An extension in a queue, in the queue's order."
       },
+      "QueueMissedCall": {
+        "type": "object",
+        "required": [
+          "call_id",
+          "queue",
+          "number",
+          "name",
+          "started_at",
+          "waited_ms"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "type": "string",
+            "description": "The call's id in the journal."
+          },
+          "queue": {
+            "type": "object",
+            "required": [
+              "id",
+              "number",
+              "name"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "An id: digits as text."
+              },
+              "number": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "number": {
+            "type": "string",
+            "description": "The caller's number; empty for a caller who hid it."
+          },
+          "name": {
+            "type": "string",
+            "description": "The caller's name; empty for a caller who hid their number."
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "RFC 3339 in UTC with milliseconds."
+          },
+          "waited_ms": {
+            "type": "integer"
+          }
+        },
+        "description": "An abandoned queue call on the follow-up list."
+      },
+      "QueueMissedCallPage": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Page"
+          }
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QueueMissedCall"
+            }
+          }
+        },
+        "unevaluatedProperties": false
+      },
       "QueueListItem": {
         "type": "object",
         "required": [
@@ -77320,6 +77589,7 @@
           "callback_key",
           "callback_on_timeout",
           "leave_prompts",
+          "followup_days",
           "callback_prefix",
           "priority_callers",
           "timeout_destination",
@@ -77470,6 +77740,10 @@
           "leave_prompts": {
             "type": "boolean",
             "description": "Tell a caller why the queue sends them on before it does: queue.full when it is full, queue.no_agents when no agent is logged in or the maximum wait is reached. The queue answers the call for it. On by default."
+          },
+          "followup_days": {
+            "type": "integer",
+            "description": "How many days the queue's abandoned calls stay on its team's follow-up list, 0 to 365; 0 keeps no list. 7 by default."
           },
           "callback_prefix": {
             "type": "string",

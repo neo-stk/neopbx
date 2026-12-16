@@ -119,6 +119,19 @@ number are not offered a callback.
 - Agent states: `available`, `ringing`, `busy` (on any call), `wrap_up`, `on_break`, `logged_out`.
 - After a queue call ends, the agent stays in `wrap_up` for the queue's `wrap_up_seconds`.
 
+### Following up abandoned calls
+
+A caller who hangs up while waiting stays on the queue's follow-up list for `followup_days` (7 by
+default, 0 keeps no list). `GET /api/me/queue-missed` lists the entries of every queue whose waiting
+callers the person sees: the queue's agents and supervisors, and `queue.view` in its department
+(in multi-company mode only in their own company). The web caller shows them under Recent, Queues.
+
+An entry drops off when someone of the team marks it handled or calls back
+(`POST /api/me/queue-missed/{call_id}/handled`, which publishes `queue.missed_handled`), when the
+caller later gets through to the queue (a call from the same number that went through the queue
+and was answered), or when the days pass. A caller who hid their number shows no number and no
+name, and offers no call back. The CLI has `neopbx queue-missed list` and `handle`.
+
 ## The journal
 
 The engine writes the stretches of a queue call into `call_segments`, each with `target`

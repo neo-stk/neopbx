@@ -185,6 +185,10 @@
       "summary": "Your live calls on all your devices, and moving one to another device of yours."
     },
     {
+      "name": "queue-missed",
+      "summary": "Abandoned queue calls to follow up, and marking them handled."
+    },
+    {
       "name": "recordings",
       "summary": "Call recordings: list, play, download and delete them, and the recording settings."
     },
@@ -7968,6 +7972,13 @@
           "field": "leave_prompts"
         },
         {
+          "name": "followup-days",
+          "in": "body",
+          "type": "int",
+          "help": "days abandoned calls stay on the follow-up list, 0 for none (7 by default)",
+          "field": "followup_days"
+        },
+        {
           "name": "callback-prefix",
           "in": "body",
           "type": "string",
@@ -8243,6 +8254,13 @@
           "type": "bool",
           "help": "tell a caller why before the queue sends them on (on by default)",
           "field": "leave_prompts"
+        },
+        {
+          "name": "followup-days",
+          "in": "body",
+          "type": "int",
+          "help": "days abandoned calls stay on the follow-up list, 0 for none (7 by default)",
+          "field": "followup_days"
         },
         {
           "name": "callback-prefix",
@@ -13154,6 +13172,48 @@
       "destructive": true,
       "examples": [
         "neopbx my-devices remove 14 --yes"
+      ]
+    },
+    {
+      "name": "queue-missed list",
+      "summary": "List the abandoned calls of your queues to follow up.",
+      "description": "The calls that hung up while waiting in a queue you are an agent or supervisor of, or that queue.view reaches, within the queue's follow-up days, newest first.",
+      "route": "GET /api/me/queue-missed",
+      "permission": "",
+      "list": true,
+      "columns": [
+        "call_id",
+        "number",
+        "name",
+        "started_at",
+        "waited_ms"
+      ],
+      "examples": [
+        "neopbx queue-missed list"
+      ]
+    },
+    {
+      "name": "queue-missed handle",
+      "summary": "Take an abandoned queue call off the follow-up list of the team.",
+      "route": "POST /api/me/queue-missed/{call_id}/handled",
+      "permission": "",
+      "args": [
+        {
+          "name": "call_id",
+          "help": "the call's id, from neopbx queue-missed list"
+        }
+      ],
+      "flags": [
+        {
+          "name": "called-back",
+          "in": "body",
+          "type": "bool",
+          "help": "you called the caller back",
+          "field": "called_back"
+        }
+      ],
+      "examples": [
+        "neopbx queue-missed handle 8b77f6ec61610162 --called-back"
       ]
     },
     {

@@ -72,6 +72,7 @@
         "department_id": "<id>",
         "escalation": "availability",
         "escalation_seconds": 30,
+        "followup_days": 7,
         "full_destination": null,
         "id": "{q820}",
         "intro_full": false,
