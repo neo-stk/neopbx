@@ -105,6 +105,7 @@ func TestAFolderIsTheProgramsToChangeOnlyInsideItsOwnAccountsFoldersWithNoLinkOn
 			}
 			return f
 		}(), j(users, "ADMIN~1", "AppData", "Roaming", "NeoPBX", "fax-printer"), true},
+		{"an account whose name starts with the administrator's", plain(chain(j(users, "admin2", "AppData", "Roaming", "NeoPBX", "fax-printer"))...), j(users, "admin2", "AppData", "Roaming", "NeoPBX", "fax-printer"), false},
 		{"a folder elsewhere on the computer", plain(chain(j(root, "ProgramData", "NeoPBX"))...), j(root, "ProgramData", "NeoPBX"), false},
 	}
 	for _, c := range cases {
