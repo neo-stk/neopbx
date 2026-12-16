@@ -1,10 +1,10 @@
 /**
  * BLF and presence: /api/presence (what extensions are doing),
  * /api/devices/{id}/keys (a device's programmable keys and the extensions
- * they may show) and /api/departments/{id}/presence (who may pick up a
+ * they may show), /api/me/favourites (one's own favourite colleagues) and /api/departments/{id}/presence (who may pick up a
  * department's calls and who else sees its presence). Shapes as in
  * openapi.json (PresenceEntry, DeviceKeys, DeviceKey, KeyTargetPage,
- * PresenceRules); docs/presence.md describes the model.
+ * Favourites, PresenceRules); docs/presence.md describes the model.
  */
 
 import * as v from 'valibot';
@@ -105,6 +105,31 @@ export function getDeviceKeys(deviceId: string, signal?: AbortSignal): Promise<D
 
 export function setDeviceKeys(deviceId: string, keys: KeyInput[]): Promise<DeviceKeys> {
 	return api(wrapped(DeviceKeys), `/api/devices/${enc(deviceId)}/keys`, { method: 'PUT', body: { keys } });
+}
+
+/** One favourite colleague of the signed-in account, in order */
+export const Favourite = v.object({
+	position: v.number(),
+	extension_id: v.string(),
+	number: v.string(),
+	name: v.string(),
+	label: v.string()
+});
+export type Favourite = v.InferOutput<typeof Favourite>;
+
+export const Favourites = v.object({ max: v.number(), items: v.array(Favourite) });
+export type Favourites = v.InferOutput<typeof Favourites>;
+
+export type FavouriteInput = { extension_id: string; label: string };
+
+/** The account's favourites: they belong to the person, not to a browser, and need no web device */
+export function getMyFavourites(signal?: AbortSignal): Promise<Favourites> {
+	return api(wrapped(Favourites), '/api/me/favourites', { signal });
+}
+
+/** Replaces the account's favourites; the server keeps the web devices' keys in step */
+export function setMyFavourites(items: FavouriteInput[]): Promise<Favourites> {
+	return api(wrapped(Favourites), '/api/me/favourites', { method: 'PUT', body: { items } });
 }
 
 /** Every extension a key of the device may show (the server caps a page at 500) */
