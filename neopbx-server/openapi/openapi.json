@@ -31314,6 +31314,10 @@
                     "type": "boolean",
                     "description": "Book a callback instead of the timeout destination when the maximum wait is reached."
                   },
+                  "leave_prompts": {
+                    "type": "boolean",
+                    "description": "Tell a caller why the queue sends them on before it does: queue.full when it is full, queue.no_agents when no agent is logged in or the maximum wait is reached. The queue answers the call for it. On by default."
+                  },
                   "callback_prefix": {
                     "type": "string",
                     "description": "Up to four digits dialled before a callback number that is not in E.164."
@@ -31670,6 +31674,10 @@
                   "callback_on_timeout": {
                     "type": "boolean",
                     "description": "Book a callback instead of the timeout destination when the maximum wait is reached."
+                  },
+                  "leave_prompts": {
+                    "type": "boolean",
+                    "description": "Tell a caller why the queue sends them on before it does: queue.full when it is full, queue.no_agents when no agent is logged in or the maximum wait is reached. The queue answers the call for it. On by default."
                   },
                   "callback_prefix": {
                     "type": "string",
@@ -76943,6 +76951,7 @@
           "callback_after_seconds",
           "callback_key",
           "callback_on_timeout",
+          "leave_prompts",
           "callback_prefix",
           "priority_callers",
           "timeout_destination",
@@ -77089,6 +77098,10 @@
             "type": "boolean",
             "description": "Book a callback instead of the timeout destination when the maximum wait is reached."
           },
+          "leave_prompts": {
+            "type": "boolean",
+            "description": "Tell a caller why the queue sends them on before it does: queue.full when it is full, queue.no_agents when no agent is logged in or the maximum wait is reached. The queue answers the call for it. On by default."
+          },
           "callback_prefix": {
             "type": "string",
             "description": "Up to four digits dialled before a callback number that is not in E.164."
@@ -77221,6 +77234,7 @@
           "callback_after_seconds",
           "callback_key",
           "callback_on_timeout",
+          "leave_prompts",
           "callback_prefix",
           "priority_callers",
           "timeout_destination",
@@ -77367,6 +77381,10 @@
           "callback_on_timeout": {
             "type": "boolean",
             "description": "Book a callback instead of the timeout destination when the maximum wait is reached."
+          },
+          "leave_prompts": {
+            "type": "boolean",
+            "description": "Tell a caller why the queue sends them on before it does: queue.full when it is full, queue.no_agents when no agent is logged in or the maximum wait is reached. The queue answers the call for it. On by default."
           },
           "callback_prefix": {
             "type": "string",

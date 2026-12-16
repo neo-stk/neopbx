@@ -8420,6 +8420,7 @@
     "key_invalid": "Tek tuş kullanın: 0–9, * veya #.",
     "language": "Anons dili",
     "language_default": "Sunucunun dili",
+    "leave_prompts": "Arayanlara yönlendirmeden önce nedenini söyle",
     "list_failed": "Kuyruklar yüklenemedi.",
     "live_agents": "Boş temsilci: {free} / {total}",
     "live_failed": "Canlı durum yüklenemedi.",

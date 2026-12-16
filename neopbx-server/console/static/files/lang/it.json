@@ -8420,6 +8420,7 @@
     "key_invalid": "Usa un solo tasto: da 0 a 9, * o #.",
     "language": "Lingua degli annunci",
     "language_default": "La lingua del server",
+    "leave_prompts": "Dire al chiamante il motivo prima di inoltrarlo",
     "list_failed": "Impossibile caricare le code.",
     "live_agents": "Agenti liberi: {free} su {total}",
     "live_failed": "Impossibile caricare lo stato in tempo reale.",

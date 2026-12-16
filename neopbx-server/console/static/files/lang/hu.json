@@ -8420,6 +8420,7 @@
     "key_invalid": "Egy gombot használj: 0–9, * vagy #.",
     "language": "A bemondások nyelve",
     "language_default": "A szerver nyelve",
+    "leave_prompts": "A továbbküldés előtt mondja meg a hívónak, miért",
     "list_failed": "A várólisták nem tölthetők be.",
     "live_agents": "Szabad ügynökök: {free} / {total}",
     "live_failed": "Az élő állapot nem tölthető be.",

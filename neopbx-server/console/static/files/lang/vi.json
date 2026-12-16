@@ -8420,6 +8420,7 @@
     "key_invalid": "Dùng một phím: 0 đến 9, * hoặc #.",
     "language": "Ngôn ngữ lời nhắn",
     "language_default": "Ngôn ngữ của máy chủ",
+    "leave_prompts": "Cho người gọi biết lý do trước khi chuyển tiếp",
     "list_failed": "Không tải được hàng đợi.",
     "live_agents": "Nhân viên rảnh: {free} trên {total}",
     "live_failed": "Không tải được trạng thái trực tiếp.",

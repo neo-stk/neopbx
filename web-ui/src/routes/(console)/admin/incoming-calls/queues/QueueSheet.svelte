@@ -485,6 +485,7 @@
 							bind:value={form.values.no_agents_destination}
 						/>{/snippet}
 				</Field>
+				<Checkbox label={t('queues.leave_prompts')} bind:checked={form.values.leave_prompts} />
 			</FormSection>
 		</form>
 	{/if}

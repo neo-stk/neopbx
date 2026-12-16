@@ -8420,6 +8420,7 @@
     "key_invalid": "Použijte jednu klávesu: 0 až 9, * nebo #.",
     "language": "Jazyk hlášení",
     "language_default": "Jazyk serveru",
+    "leave_prompts": "Před přepojením volajícím řekni proč",
     "list_failed": "Fronty se nepodařilo načíst.",
     "live_agents": "Volní agenti: {free} z {total}",
     "live_failed": "Živý stav se nepodařilo načíst.",

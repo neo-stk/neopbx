@@ -95,8 +95,11 @@ number are not offered a callback.
 
 - `max_wait_seconds` (0 is no limit): the caller goes to `timeout_destination`.
 - `max_callers` (0 is no limit): a caller beyond it goes to `full_destination`.
-- `no_agents_destination`: when no agent is logged in, callers go there at once; without it they
-  wait.
+- `no_agents_destination`: when no agent is logged in, callers go there; without it they wait.
+- `leave_prompts` (on by default): before the queue sends a caller on or ends the call, it answers
+  and tells them why: `queue.full` at a full queue, `queue.no_agents` when no agent is logged in or
+  the maximum wait is reached. The agents' phones stop ringing while it plays. A caller who hangs up
+  during it counts as sent on, not as abandoned. Off sends them on at once.
 - A missing destination ends the call with no answer (`engine.Config.Next` may still send it on).
 - A queue's destinations may not lead back to it through other queues (`queue_loop`), and one call
   passes through at most five queues.
