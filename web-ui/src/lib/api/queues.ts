@@ -79,6 +79,8 @@ const queueEntries = {
 	leave_prompts: v.boolean(),
 	/** Days abandoned calls stay on the team's follow-up list; 0 keeps none */
 	followup_days: v.number(),
+	/** The office hours the queue follows; "" for none */
+	schedule_id: v.string(),
 	priority_callers: v.array(v.string()),
 	timeout_destination: v.nullable(Destination),
 	full_destination: v.nullable(Destination),

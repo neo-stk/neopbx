@@ -75,6 +75,9 @@ var (
 	ErrPatternInvalid  = problem(http.StatusBadRequest, "queue_pattern_invalid")
 	ErrAgentInvalid    = problem(http.StatusBadRequest, "queue_agent_invalid")
 	ErrNotAnAgent      = problem(http.StatusNotFound, "queue_not_an_agent")
+	// ErrQueueClosed: the queue is closed by its office hours, so no agent
+	// logs in until they open (#308)
+	ErrQueueClosed     = problem(http.StatusConflict, "queue_closed")
 	ErrAgentSignedOut  = problem(http.StatusConflict, "queue_agent_signed_out")
 	ErrQueueLoop       = problem(http.StatusBadRequest, "queue_loop")
 	ErrMusicInvalid    = problem(http.StatusBadRequest, "queue_music_invalid")
@@ -86,7 +89,7 @@ var (
 var Refusals = []error{
 	ErrQueueNotFound, ErrStrategyInvalid, ErrTimingInvalid, ErrPromptInvalid, ErrCallbackInvalid,
 	ErrPatternInvalid, ErrAgentInvalid, ErrNotAnAgent, ErrQueueLoop, ErrMusicInvalid, ErrLanguageInvalid,
-	ErrNoExtension,
+	ErrNoExtension, ErrQueueClosed,
 }
 
 // Queue is a row of queues with its agents, as the API answers it.
@@ -128,6 +131,12 @@ type Queue struct {
 	// LeavePrompts plays queue.full or queue.no_agents to a caller before
 	// the queue sends them on or hangs up (#310).
 	LeavePrompts bool `json:"leave_prompts"`
+	// ScheduleID is the schedule whose office hours the queue follows
+	// (#308): outside its open hours the agents are logged out. "" none.
+	ScheduleID string `json:"schedule_id"`
+	// HoursClosed is set while the office hours are closed: no agent logs
+	// in until they open.
+	HoursClosed bool `json:"-"`
 	// FollowupDays is how many days the queue's abandoned calls stay on
 	// its team's follow-up list (#309); 0 keeps no list.
 	FollowupDays int `json:"followup_days"`
@@ -268,24 +277,24 @@ const columns = `q.id, q.number, q.department_id, q.name, q.strategy, q.escalati
 	q.music_class, q.language, q.intro_prompt, q.intro_full, q.position_interval_seconds, q.announce_wait,
 	q.comfort_prompts, q.comfort_interval_seconds, q.comfort_random, q.callback, q.callback_after_seconds,
 	q.callback_key, q.callback_on_timeout, q.callback_prefix, q.priority_callers, q.timeout_kind, q.timeout_id,
-	q.full_kind, q.full_id, q.no_agents_kind, q.no_agents_id, q.leave_prompts, q.followup_days, q.stats_reset, q.created_at, q.updated_at`
+	q.full_kind, q.full_id, q.no_agents_kind, q.no_agents_id, q.leave_prompts, q.followup_days, q.schedule_id, q.hours_closed, q.stats_reset, q.created_at, q.updated_at`
 
 func scan(r interface{ Scan(...any) error }) (Queue, error) {
 	var x Queue
-	var introFull, announce, random, onTimeout, leave int
+	var introFull, announce, random, onTimeout, leave, closed int
 	var comfort, prio string
 	var tk, ti, fk, fi, nk, ni string
 	err := r.Scan(&x.ID, &x.Number, &x.DepartmentID, &x.Name, &x.Strategy, &x.Escalation, &x.EscalationSeconds,
 		&x.RingSeconds, &x.MaxWaitSeconds, &x.MaxCallers, &x.WrapUpSeconds, &x.Priority, &x.SLASeconds,
 		&x.MissedCallsLogout, &x.MusicClass, &x.Language, &x.IntroPrompt, &introFull, &x.PositionIntervalSeconds,
 		&announce, &comfort, &x.ComfortIntervalSeconds, &random, &x.Callback, &x.CallbackAfterSeconds,
-		&x.CallbackKey, &onTimeout, &x.CallbackPrefix, &prio, &tk, &ti, &fk, &fi, &nk, &ni, &leave, &x.FollowupDays, &x.StatsReset,
+		&x.CallbackKey, &onTimeout, &x.CallbackPrefix, &prio, &tk, &ti, &fk, &fi, &nk, &ni, &leave, &x.FollowupDays, &x.ScheduleID, &closed, &x.StatsReset,
 		&x.CreatedAt, &x.UpdatedAt)
 	if err != nil {
 		return x, err
 	}
 	x.IntroFull, x.AnnounceWait, x.ComfortRandom, x.CallbackOnTimeout = introFull == 1, announce == 1, random == 1, onTimeout == 1
-	x.LeavePrompts = leave == 1
+	x.LeavePrompts, x.HoursClosed = leave == 1, closed == 1
 	x.ComfortPrompts, x.PriorityCallers = []string{}, []string{}
 	_ = json.Unmarshal([]byte(comfort), &x.ComfortPrompts)
 	_ = json.Unmarshal([]byte(prio), &x.PriorityCallers)
@@ -451,6 +460,9 @@ func checkAll(ctx context.Context, q store.Querier, x *Queue) error {
 	if err := calling.CheckInternalNumber(ctx, q, x.Number, x.DepartmentID); err != nil {
 		return err
 	}
+	if err := (calling.OfficeHours{ScheduleID: x.ScheduleID}).Check(ctx, q, x.DepartmentID); err != nil {
+		return err
+	}
 	var taken int
 	if err := q.QueryRow(ctx, `SELECT COUNT(*) FROM numbers WHERE number = ? AND NOT (kind = ? AND owner_id = ?)`,
 		x.Number, queues.Kind, x.ID).Scan(&taken); err != nil {
@@ -543,14 +555,14 @@ func (s *Store) Create(ctx context.Context, tx *store.Tx, x Queue) (int64, error
 		music_class, language, intro_prompt, intro_full, position_interval_seconds, announce_wait, comfort_prompts,
 		comfort_interval_seconds, comfort_random, callback, callback_after_seconds, callback_key, callback_on_timeout,
 		callback_prefix, priority_callers, timeout_kind, timeout_id, full_kind, full_id, no_agents_kind, no_agents_id,
-		leave_prompts, followup_days, stats_reset, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		leave_prompts, followup_days, schedule_id, stats_reset, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.Number, x.DepartmentID, x.Name, x.Strategy, x.Escalation, x.EscalationSeconds, x.RingSeconds,
 		x.MaxWaitSeconds, x.MaxCallers, x.WrapUpSeconds, x.Priority, x.SLASeconds, x.MissedCallsLogout,
 		x.MusicClass, x.Language, x.IntroPrompt, boolInt(x.IntroFull), x.PositionIntervalSeconds,
 		boolInt(x.AnnounceWait), jsonList(x.ComfortPrompts), x.ComfortIntervalSeconds, boolInt(x.ComfortRandom),
 		x.Callback, x.CallbackAfterSeconds, x.CallbackKey, boolInt(x.CallbackOnTimeout), x.CallbackPrefix,
-		jsonList(x.PriorityCallers), tk, ti, fk, fi, nk, ni, boolInt(x.LeavePrompts), x.FollowupDays, x.StatsReset, now, now)
+		jsonList(x.PriorityCallers), tk, ti, fk, fi, nk, ni, boolInt(x.LeavePrompts), x.FollowupDays, x.ScheduleID, x.StatsReset, now, now)
 	if err != nil {
 		return 0, err
 	}
@@ -581,14 +593,14 @@ func (s *Store) Update(ctx context.Context, tx *store.Tx, x Queue) error {
 		intro_full = ?, position_interval_seconds = ?, announce_wait = ?, comfort_prompts = ?,
 		comfort_interval_seconds = ?, comfort_random = ?, callback = ?, callback_after_seconds = ?, callback_key = ?,
 		callback_on_timeout = ?, callback_prefix = ?, priority_callers = ?, timeout_kind = ?, timeout_id = ?,
-		full_kind = ?, full_id = ?, no_agents_kind = ?, no_agents_id = ?, leave_prompts = ?, followup_days = ?, stats_reset = ?, updated_at = ?
+		full_kind = ?, full_id = ?, no_agents_kind = ?, no_agents_id = ?, leave_prompts = ?, followup_days = ?, schedule_id = ?, stats_reset = ?, updated_at = ?
 		WHERE id = ?`,
 		x.Number, x.DepartmentID, x.Name, x.Strategy, x.Escalation, x.EscalationSeconds, x.RingSeconds,
 		x.MaxWaitSeconds, x.MaxCallers, x.WrapUpSeconds, x.Priority, x.SLASeconds, x.MissedCallsLogout,
 		x.MusicClass, x.Language, x.IntroPrompt, boolInt(x.IntroFull), x.PositionIntervalSeconds,
 		boolInt(x.AnnounceWait), jsonList(x.ComfortPrompts), x.ComfortIntervalSeconds, boolInt(x.ComfortRandom),
 		x.Callback, x.CallbackAfterSeconds, x.CallbackKey, boolInt(x.CallbackOnTimeout), x.CallbackPrefix,
-		jsonList(x.PriorityCallers), tk, ti, fk, fi, nk, ni, boolInt(x.LeavePrompts), x.FollowupDays, x.StatsReset, store.TimeValue(s.now()), x.ID); err != nil {
+		jsonList(x.PriorityCallers), tk, ti, fk, fi, nk, ni, boolInt(x.LeavePrompts), x.FollowupDays, x.ScheduleID, x.StatsReset, store.TimeValue(s.now()), x.ID); err != nil {
 		return err
 	}
 	if old.Number != x.Number || old.DepartmentID != x.DepartmentID {
@@ -600,12 +612,37 @@ func (s *Store) Update(ctx context.Context, tx *store.Tx, x Queue) error {
 }
 
 func (s *Store) writeAgents(ctx context.Context, tx *store.Tx, id int64, list []Agent) error {
+	// An agent who stays keeps the marks of a logout by status or by
+	// office hours, so they still come back afterwards
+	type marks struct{ status, hours int }
+	kept := map[int64]marks{}
+	rows, err := tx.Query(ctx, `SELECT extension_id, status_out, hours_out FROM queue_agents WHERE queue_id = ?`, id)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var ext int64
+		var m marks
+		if err := rows.Scan(&ext, &m.status, &m.hours); err != nil {
+			rows.Close()
+			return err
+		}
+		kept[ext] = m
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `DELETE FROM queue_agents WHERE queue_id = ?`, id); err != nil {
 		return err
 	}
 	for i, a := range list {
-		if _, err := tx.Exec(ctx, `INSERT INTO queue_agents (queue_id, extension_id, position, skill, logged_in)
-			VALUES (?, ?, ?, ?, ?)`, id, a.ExtensionID, i, a.Skill, boolInt(a.LoggedIn)); err != nil {
+		m := kept[a.ExtensionID]
+		if a.LoggedIn {
+			m = marks{}
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO queue_agents (queue_id, extension_id, position, skill, logged_in, status_out, hours_out)
+			VALUES (?, ?, ?, ?, ?, ?, ?)`, id, a.ExtensionID, i, a.Skill, boolInt(a.LoggedIn), m.status, m.hours); err != nil {
 			return err
 		}
 	}
@@ -636,20 +673,26 @@ func (s *Store) SetLogin(ctx context.Context, tx *store.Tx, queueID, extensionID
 		cond += ` AND queue_id = ?`
 		args = append(args, queueID)
 	}
-	rows, err := tx.Query(ctx, `SELECT queue_id, logged_in FROM queue_agents WHERE `+cond+` ORDER BY queue_id`, args...)
+	rows, err := tx.Query(ctx, `SELECT a.queue_id, a.logged_in, q.hours_closed FROM queue_agents a JOIN queues q ON q.id = a.queue_id
+		WHERE a.`+strings.ReplaceAll(cond, "AND queue_id", "AND a.queue_id")+` ORDER BY a.queue_id`, args...)
 	if err != nil {
 		return nil, err
 	}
 	var changed []int64
-	found := false
+	found, open := false, false
 	for rows.Next() {
 		var q int64
-		var v int
-		if err := rows.Scan(&q, &v); err != nil {
+		var v, closed int
+		if err := rows.Scan(&q, &v, &closed); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		found = true
+		// A queue closed by its office hours takes no login (#308)
+		if in && closed == 1 {
+			continue
+		}
+		open = true
 		if (v == 1) != in {
 			changed = append(changed, q)
 		}
@@ -661,6 +704,9 @@ func (s *Store) SetLogin(ctx context.Context, tx *store.Tx, queueID, extensionID
 	if !found {
 		return nil, ErrNotAnAgent
 	}
+	if !open {
+		return nil, ErrQueueClosed
+	}
 	for _, q := range changed {
 		if _, err := tx.Exec(ctx, `UPDATE queue_agents SET logged_in = ?, status_out = 0, login_changed_at = ? WHERE queue_id = ? AND extension_id = ?`,
 			boolInt(in), store.TimeValue(s.now()), q, extensionID); err != nil {
@@ -671,6 +717,13 @@ func (s *Store) SetLogin(ctx context.Context, tx *store.Tx, queueID, extensionID
 	// does not log the agent in again where they chose otherwise
 	if _, err := tx.Exec(ctx, `UPDATE queue_agents SET status_out = 0 WHERE `+cond, args...); err != nil {
 		return nil, err
+	}
+	// and a logout by hand during closed hours keeps the agent out when
+	// the queue opens
+	if !in {
+		if _, err := tx.Exec(ctx, `UPDATE queue_agents SET hours_out = 0 WHERE `+cond, args...); err != nil {
+			return nil, err
+		}
 	}
 	return changed, nil
 }
@@ -691,23 +744,24 @@ const (
 // manual login or logout (SetLogin) clears the mark.
 func (s *Store) ApplyStatus(ctx context.Context, tx *store.Tx, extensionID int64, mode string) (in, out []int64, err error) {
 	now := store.TimeValue(s.now())
-	rows, err := tx.Query(ctx, `SELECT queue_id, logged_in, status_out FROM queue_agents WHERE extension_id = ? ORDER BY queue_id`, extensionID)
+	rows, err := tx.Query(ctx, `SELECT a.queue_id, a.logged_in, a.status_out, q.hours_closed FROM queue_agents a
+		JOIN queues q ON q.id = a.queue_id WHERE a.extension_id = ? ORDER BY a.queue_id`, extensionID)
 	if err != nil {
 		return nil, nil, err
 	}
 	type member struct {
-		queue           int64
-		loggedIn, marks bool
+		queue                   int64
+		loggedIn, marks, closed bool
 	}
 	var list []member
 	for rows.Next() {
 		var m member
-		var li, so int
-		if err := rows.Scan(&m.queue, &li, &so); err != nil {
+		var li, so, hc int
+		if err := rows.Scan(&m.queue, &li, &so, &hc); err != nil {
 			rows.Close()
 			return nil, nil, err
 		}
-		m.loggedIn, m.marks = li == 1, so == 1
+		m.loggedIn, m.marks, m.closed = li == 1, so == 1, hc == 1
 		list = append(list, m)
 	}
 	rows.Close()
@@ -720,6 +774,11 @@ func (s *Store) ApplyStatus(ctx context.Context, tx *store.Tx, extensionID int64
 			_, err = tx.Exec(ctx, `UPDATE queue_agents SET logged_in = 0, status_out = 1, login_changed_at = ? WHERE queue_id = ? AND extension_id = ?`,
 				now, m.queue, extensionID)
 			out = append(out, m.queue)
+		case mode != statusLogOut && m.closed && m.marks:
+			// The queue closed by its office hours meanwhile: the agent
+			// comes back when it opens (#308)
+			_, err = tx.Exec(ctx, `UPDATE queue_agents SET status_out = 0, hours_out = 1 WHERE queue_id = ? AND extension_id = ?`, m.queue, extensionID)
+		case mode != statusLogOut && m.closed:
 		case mode != statusLogOut && !m.loggedIn && (m.marks || mode == statusLogIn):
 			_, err = tx.Exec(ctx, `UPDATE queue_agents SET logged_in = 1, status_out = 0, login_changed_at = ? WHERE queue_id = ? AND extension_id = ?`,
 				now, m.queue, extensionID)
@@ -732,6 +791,55 @@ func (s *Store) ApplyStatus(ctx context.Context, tx *store.Tx, extensionID int64
 		}
 	}
 	return in, out, nil
+}
+
+// ApplyHours acts on a queue's office hours changing state (#308): at
+// closing it logs out every agent logged in and marks them, at opening it
+// logs the marked ones in again. It answers the agents logged in and out;
+// nothing when the queue is already in that state.
+func (s *Store) ApplyHours(ctx context.Context, tx *store.Tx, queueID int64, closed bool) (in, out []int64, err error) {
+	var was int
+	if err := tx.QueryRow(ctx, `SELECT hours_closed FROM queues WHERE id = ?`, queueID).Scan(&was); err != nil {
+		return nil, nil, err
+	}
+	if (was == 1) == closed {
+		return nil, nil, nil
+	}
+	if _, err := tx.Exec(ctx, `UPDATE queues SET hours_closed = ? WHERE id = ?`, boolInt(closed), queueID); err != nil {
+		return nil, nil, err
+	}
+	cond := `logged_in = 1`
+	if !closed {
+		cond = `hours_out = 1`
+	}
+	rows, err := tx.Query(ctx, `SELECT extension_id FROM queue_agents WHERE queue_id = ? AND `+cond+` ORDER BY extension_id`, queueID)
+	if err != nil {
+		return nil, nil, err
+	}
+	var list []int64
+	for rows.Next() {
+		var ext int64
+		if err := rows.Scan(&ext); err != nil {
+			rows.Close()
+			return nil, nil, err
+		}
+		list = append(list, ext)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	now := store.TimeValue(s.now())
+	for _, ext := range list {
+		if _, err := tx.Exec(ctx, `UPDATE queue_agents SET logged_in = ?, hours_out = ?, login_changed_at = ? WHERE queue_id = ? AND extension_id = ?`,
+			boolInt(!closed), boolInt(closed), now, queueID, ext); err != nil {
+			return nil, nil, err
+		}
+	}
+	if closed {
+		return nil, list, nil
+	}
+	return list, nil, nil
 }
 
 // SetBreak starts or ends an extension's break. It reports whether it
@@ -836,7 +944,7 @@ func Engine(x Queue) queues.Queue {
 		Callback: queues.CallbackMode(x.Callback), CallbackAfter: secs(x.CallbackAfterSeconds), CallbackKey: x.CallbackKey,
 		CallbackOnTimeout: x.CallbackOnTimeout, CallbackPrefix: x.CallbackPrefix, PriorityCallers: x.PriorityCallers,
 		Timeout: ref(x.TimeoutDestination), Full: ref(x.FullDestination), NoAgents: ref(x.NoAgentsDestination),
-		LeavePrompts: x.LeavePrompts, StatsReset: queues.Reset(x.StatsReset),
+		LeavePrompts: x.LeavePrompts, Closed: x.HoursClosed, StatsReset: queues.Reset(x.StatsReset),
 	}
 	for _, a := range x.Agents {
 		q.Agents = append(q.Agents, queues.Agent{ExtensionID: strconv.FormatInt(a.ExtensionID, 10), Skill: a.Skill, LoggedIn: a.LoggedIn})

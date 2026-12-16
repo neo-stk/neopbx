@@ -233,6 +233,7 @@ type fields struct {
 	CallbackOnTimeout       *bool      `json:"callback_on_timeout"`
 	LeavePrompts            *bool      `json:"leave_prompts"`
 	FollowupDays            *int       `json:"followup_days"`
+	ScheduleID              *string    `json:"schedule_id"`
 	CallbackPrefix          *string    `json:"callback_prefix"`
 	PriorityCallers         *[]string  `json:"priority_callers"`
 	TimeoutDestination      optDest    `json:"timeout_destination"`
@@ -285,6 +286,7 @@ func (f fields) apply(x *queuestore.Queue) error {
 	set(&x.CallbackOnTimeout, f.CallbackOnTimeout)
 	set(&x.LeavePrompts, f.LeavePrompts)
 	set(&x.FollowupDays, f.FollowupDays)
+	set(&x.ScheduleID, f.ScheduleID)
 	set(&x.CallbackPrefix, f.CallbackPrefix)
 	set(&x.PriorityCallers, f.PriorityCallers)
 	set(&x.StatsReset, f.StatsReset)

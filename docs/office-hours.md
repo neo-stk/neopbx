@@ -108,7 +108,7 @@ entry names the account and the extension. The engine's directory knows the code
 | `GET /api/holiday-sets`, `GET /api/holiday-sets/{id}?year=` | officehours.view |
 
 A schedule answers with its state now (`state`), and one schedule also with what follows it
-(`used_by`: DIDs, inbound rules, IVR menus and live chat widgets). Office hours something still
+(`used_by`: DIDs, inbound rules, IVR menus, live chat widgets and queues). Office hours something still
 follows cannot be deleted (`schedule_in_use`), and in multi-company mode they do not move to a
 department of another company while something of their company follows them
 (`used_by_another_company`). The audit

@@ -20,6 +20,7 @@
 		type ExtensionChoice,
 		type Queue
 	} from '#lib/api/queues.ts';
+	import { allSchedules, type Schedule } from '#lib/api/schedules.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import {
@@ -62,6 +63,7 @@
 	let queue = $state.raw<Queue | null>(null);
 	let extensions = $state.raw<ExtensionChoice[]>([]);
 	let others = $state.raw<{ id: string; number: string; name: string }[]>([]);
+	let schedules = $state.raw<Schedule[]>([]);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let adding_ext = $state('');
@@ -87,12 +89,14 @@
 	async function load() {
 		loading = true;
 		try {
-			const [q, ext, qs] = await Promise.all([
+			const [q, ext, qs, sc] = await Promise.all([
 				id ? getQueue(id) : Promise.resolve(null),
 				searchExtensions('').catch(() => ({ items: [] as ExtensionChoice[] })),
-				listQueues({ limit: 500, offset: 0 })
+				listQueues({ limit: 500, offset: 0 }),
+				allSchedules().catch(() => [] as Schedule[])
 			]);
 			queue = q;
+			schedules = sc;
 			extensions = ext.items;
 			others = qs.items.filter((x) => x.id !== id).map((x) => ({ id: x.id, number: x.number, name: x.name }));
 			form.reset(formFrom(q));
@@ -121,6 +125,10 @@
 	const languageOptions = $derived([
 		{ value: '', label: t('queues.language_default') },
 		...(session.raw?.lang.available ?? []).map((l) => ({ value: l.code, label: l.native }))
+	]);
+	const scheduleOptions = $derived([
+		{ value: '', label: t('queues.schedule_none') },
+		...schedules.map((s) => ({ value: s.id, label: s.name }))
 	]);
 	const destinationOptions = $derived([
 		{ value: '', label: t('queues.destination_none') },
@@ -317,6 +325,13 @@
 					>
 				</div>
 				<p class="note">{t('queues.agents_note')}</p>
+				<Field label={t('queues.schedule')} hint={t('queues.schedule_hint')} width="medium">
+					{#snippet children(f)}<Select
+							{...f}
+							options={scheduleOptions}
+							bind:value={form.values.schedule_id}
+						/>{/snippet}
+				</Field>
 			</FormSection>
 
 			<FormSection title={t('queues.section_waiting')}>

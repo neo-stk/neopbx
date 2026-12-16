@@ -196,6 +196,9 @@ type Queue struct {
 	// CallbackPrefix is dialled before the caller's number, as an outside
 	// line prefix.
 	CallbackPrefix string
+	// Closed is set while the queue's office hours are closed (#308): no
+	// agent logs in to it until they open.
+	Closed bool
 	// LeavePrompts tells a caller why the queue sends them on: queue.full
 	// when it is full, queue.no_agents when no agent is logged in or the
 	// longest wait has passed. The queue answers the call for it.
