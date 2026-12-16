@@ -575,6 +575,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get carMarkNew => 'Mark as new';
 
   @override
+  String get carMeetingLocked => 'Locked';
+
+  @override
   String get carMeetings => 'Meetings and rooms';
 
   @override
@@ -615,6 +618,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get carNoNumber => 'No number';
+
+  @override
+  String get carNoPhoneOnline => 'No phone online';
 
   @override
   String get carNoQueues => 'You are in no queue';

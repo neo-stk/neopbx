@@ -130,12 +130,20 @@ final _meetingsProvider = FutureProvider<_Meetings>((ref) async {
 
   final rooms = await soft(connection.api.listConferenceRooms(limit: 50));
   final channels = await soft(connection.api.listDiscordChannels(limit: 50));
-  final meetings = await soft(connection.api.listMeetings(upcoming: 'true', limit: 20));
+  final own = await soft(connection.api.listMeetings(upcoming: 'true', limit: 20));
+  // And the meetings the person is invited to: the car joins those by
+  // phone too (#939).
+  final invited = await soft(connection.api.listMeetings(scope: 'invited', upcoming: 'true', limit: 20));
+  final seen = <String>{};
+  final meetings = [
+    for (final m in [...?own?.items, ...?invited?.items])
+      if (seen.add(m.id)) m,
+  ];
   final me = await soft(connection.api.getBootstrap());
   return _Meetings(
     rooms: rooms?.items ?? const [],
     channels: channels?.items ?? const [],
-    meetings: meetings?.items ?? const [],
+    meetings: meetings,
     accountId: me?.user.id ?? '',
     extensionId: status.extensionId,
     extensionNumber: status.number,
@@ -210,6 +218,7 @@ final carStateProvider = Provider<CarState>((ref) {
   final vm = ref.watch(voicemailControllerProvider).value;
   final playback = ref.watch(voicemailPlaybackProvider).value;
   final meetings = ref.watch(_meetingsProvider).value ?? const _Meetings();
+  final notes = ref.watch(_meetingNotesProvider);
   final status = ref.watch(myStatusProvider).value;
   final contacts = ref.watch(_contactsProvider).value ?? const <ContactRecord>[];
   final appL10n = lookupAppLocalizations(Locale(language.split('_').first));
@@ -274,8 +283,10 @@ final carStateProvider = Provider<CarState>((ref) {
             time: m.startsAt == null ? '' : time.clock(DateTime.parse(m.startsAt!)),
             live: m.liveSince != null,
             startsSoon: _soon(m),
-            // The server calls the organiser's own extension into the meeting.
+            // The server calls the person's own extension into the meeting;
+            // a locked meeting takes only its organiser.
             canJoin: carMeetingJoinable(m, accountId: meetings.accountId, extensionNumber: meetings.extensionNumber),
+            note: carMeetingNote(m, accountId: meetings.accountId, failed: notes[m.id]),
           ),
     ],
     status: status == null || !status.hasExtension
@@ -316,12 +327,39 @@ CarRoom carRoomOf(api.ConferenceRoom r, {required String extensionId}) {
   );
 }
 
-/// Whether the car may join [m] by phone: the server calls a phone into a
-/// meeting for its organiser only (`POST /api/meetings/{id}/dial-out`), and it
-/// calls the person's own extension, so they need one (#939).
+/// Whether the car may join [m] by phone: the server calls the person's own
+/// extension into a meeting they organise, are invited to or may see
+/// (`POST /api/meetings/{id}/join-by-phone`, the lobby as in the browser),
+/// so they need an extension, the meeting must not have ended, and a locked
+/// meeting takes only its organiser (#939).
 @visibleForTesting
 bool carMeetingJoinable(api.Meeting m, {required String accountId, required String extensionNumber}) =>
-    accountId.isNotEmpty && m.organiser?.id == accountId && extensionNumber.isNotEmpty;
+    extensionNumber.isNotEmpty && m.endedAt == null && (!m.locked || _organises(m, accountId));
+
+bool _organises(api.Meeting m, String accountId) => accountId.isNotEmpty && m.organiser?.id == accountId;
+
+/// What the car says in place of "Not by phone": "Locked" for a locked
+/// meeting the person does not organise, "No phone online" after a join
+/// that found none of their phones (#939).
+@visibleForTesting
+CarText? carMeetingNote(api.Meeting m, {required String accountId, CarText? failed}) {
+  if (m.locked && !_organises(m, accountId)) return CarText.meetingLocked;
+  return failed;
+}
+
+/// Notes of joins that failed, by meeting id, until the next join.
+final _meetingNotesProvider = NotifierProvider<_MeetingNotes, Map<String, CarText>>(_MeetingNotes.new);
+
+class _MeetingNotes extends Notifier<Map<String, CarText>> {
+  @override
+  Map<String, CarText> build() => const {};
+
+  void put(String id, CarText? note) => state = {
+    for (final e in state.entries)
+      if (e.key != id) e.key: e.value,
+    id: ?note,
+  };
+}
 
 /// A Discord channel as the car offers it. The phone system asks only callers
 /// from outside for a channel's PIN; the app calls as one of the person's
@@ -555,13 +593,14 @@ class CarService {
     final connection = await _ref.read(activeConnectionProvider.future);
     if (data == null || connection == null || data.extensionNumber.isEmpty) return;
     try {
-      await connection.api.dialOutFromMeeting(
-        id: id,
-        body: api.MeetingDialOut(number: data.extensionNumber),
-      );
-    } on ApiException {
-      // The meeting ended or the server refused; the car's list shows the
-      // meeting's state at the next refresh.
+      await connection.api.joinMeetingByPhone(id: id);
+      _ref.read(_meetingNotesProvider.notifier).put(id, null);
+    } on ApiException catch (e) {
+      // None of the person's phones is online: the meeting says so. Any
+      // other refusal shows in the meeting's state at the next refresh.
+      if (e.code == 'meeting_no_phone_online') {
+        _ref.read(_meetingNotesProvider.notifier).put(id, CarText.noPhoneOnline);
+      }
       _ref.invalidate(_meetingsProvider);
     }
   }
@@ -712,6 +751,8 @@ String _text(AppLocalizations l, CarText t) => switch (t) {
   CarText.emptyRoom => l.carEmptyRoom,
   CarText.needsPin => l.carNeedsPin,
   CarText.notByPhone => l.carNotByPhone,
+  CarText.noPhoneOnline => l.carNoPhoneOnline,
+  CarText.meetingLocked => l.carMeetingLocked,
   CarText.loggedIn => l.carLoggedIn,
   CarText.loggedOut => l.carLoggedOut,
   CarText.waiting => l.carWaiting('{count}'),

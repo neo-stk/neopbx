@@ -54,12 +54,18 @@ func clientsForExtension(t *testing.T, db *store.DB, srv *server, multi bool) ex
 		scoped: token(map[string]any{"name": "directory", "permissions": []string{"phonebook.view"}})}
 }
 
-type meetingDialer struct{ calls []string }
+type meetingDialer struct{ calls, rings []string }
 
 func (*meetingDialer) CheckDialOut(context.Context, string, string) error { return nil }
 func (dialer *meetingDialer) DialOut(_ context.Context, extension, number, room string, participant *meetings.Participant) (string, error) {
 	dialer.calls = append(dialer.calls, extension)
 	return "test-channel", nil
+}
+
+// RingOwnPhone records the extension a join by phone rings (#939).
+func (dialer *meetingDialer) RingOwnPhone(_ context.Context, extension string, _ *meetings.Meeting, _ meetings.PhoneJoin) error {
+	dialer.rings = append(dialer.rings, extension)
+	return nil
 }
 
 func TestMeetingDialOutRequiresOwnExtension(t *testing.T) {

@@ -48,6 +48,7 @@ func init() {
 		contract.Case{Name: "participant-missing", Method: "POST", Path: "/api/meetings/{meeting}/participants/999999999/actions", Body: map[string]any{"action": "admit"}},
 		contract.Case{Name: "end-not-live", Method: "POST", Path: "/api/meetings/{meeting}/actions", Body: map[string]any{"action": "end"}},
 		contract.Case{Name: "dial-out-off", Method: "POST", Path: "/api/meetings/{meeting}/dial-out", Body: map[string]any{"number": "030 23125017"}},
+		contract.Case{Name: "join-by-phone-off", Method: "POST", Path: "/api/meetings/{meeting}/join-by-phone", Body: map[string]any{}},
 		contract.Case{Name: "invite", Method: "POST", Path: "/api/meetings/{meeting}/invitations", Body: map[string]any{}},
 		contract.Case{Name: "invitation-file", Path: "/api/meetings/{meeting}/invitation.ics", Volatile: []string{"$"}},
 		contract.Case{Name: "recordings", Path: "/api/meetings/{meeting}/recordings"},

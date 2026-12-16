@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx/core/api/generated/neopbx_api.g.dart' as api;
 import 'package:neopbx/features/car/car_wiring.dart';
+import 'package:neopbx_car/neopbx_car.dart' show CarText;
 
 api.Meeting meeting({String? organiser}) => api.Meeting.fromJson({
   'id': 'm1',
@@ -31,7 +32,7 @@ api.Meeting meeting({String? organiser}) => api.Meeting.fromJson({
 });
 
 void main() {
-  test('the car joins a meeting by phone only for its organiser with an extension (#939)', () {
+  test('the car joins by phone every meeting the person is in, with an extension of their own (#939)', () {
     expect(
       carMeetingJoinable(
         meeting(organiser: '7'),
@@ -40,13 +41,14 @@ void main() {
       ),
       isTrue,
     );
+    // A meeting someone else organises: the person is invited to it.
     expect(
       carMeetingJoinable(
         meeting(organiser: '8'),
         accountId: '7',
         extensionNumber: '200',
       ),
-      isFalse,
+      isTrue,
     );
     expect(
       carMeetingJoinable(
@@ -56,14 +58,24 @@ void main() {
       ),
       isFalse,
     );
-    expect(carMeetingJoinable(meeting(), accountId: '', extensionNumber: '200'), isFalse);
+    final ended = api.Meeting.fromJson({...meeting(organiser: '7').toJson(), 'ended_at': '2026-12-09T10:00:00.000Z'});
+    expect(carMeetingJoinable(ended, accountId: '7', extensionNumber: '200'), isFalse);
+  });
+
+  test('a locked meeting takes only its organiser, and says Locked to everyone else', () {
+    api.Meeting locked(String organiser) =>
+        api.Meeting.fromJson({...meeting(organiser: organiser).toJson(), 'locked': true});
+    expect(carMeetingJoinable(locked('8'), accountId: '7', extensionNumber: '200'), isFalse);
+    expect(carMeetingNote(locked('8'), accountId: '7'), CarText.meetingLocked);
+    expect(carMeetingJoinable(locked('7'), accountId: '7', extensionNumber: '200'), isTrue);
+    expect(carMeetingNote(locked('7'), accountId: '7'), isNull);
     expect(
-      carMeetingJoinable(
-        meeting(organiser: ''),
-        accountId: '',
-        extensionNumber: '200',
+      carMeetingNote(
+        meeting(organiser: '8'),
+        accountId: '7',
+        failed: CarText.noPhoneOnline,
       ),
-      isFalse,
+      CarText.noPhoneOnline,
     );
   });
 }

@@ -280,9 +280,14 @@ var (
 	ErrNotLive             = &Problem{Status: http.StatusConflict, Code: "meeting_not_live"}
 	ErrDialOutOff          = &Problem{Status: http.StatusConflict, Code: "meeting_dial_out_off"}
 	ErrDialOutRefused      = &Problem{Status: http.StatusForbidden, Code: "meeting_dial_out_refused"}
-	ErrNumberInvalid       = invalid("meeting_number_invalid")
-	ErrMailOff             = &Problem{Status: http.StatusConflict, Code: "meeting_mail_off"}
-	ErrNoInvitees          = &Problem{Status: http.StatusConflict, Code: "meeting_no_invitees"}
+	// ErrNoPhoneOnline: none of the person's own phones is online to ring.
+	ErrNoPhoneOnline = &Problem{Status: http.StatusConflict, Code: "meeting_no_phone_online"}
+	// ErrPhoneJoinBusy: the person's phone rings for the meeting already, or
+	// they are in it by phone.
+	ErrPhoneJoinBusy = &Problem{Status: http.StatusConflict, Code: "meeting_phone_join_busy"}
+	ErrNumberInvalid = invalid("meeting_number_invalid")
+	ErrMailOff       = &Problem{Status: http.StatusConflict, Code: "meeting_mail_off"}
+	ErrNoInvitees    = &Problem{Status: http.StatusConflict, Code: "meeting_no_invitees"}
 	// ErrInvitationsNeedAddress refuses invitations by mail while no
 	// console address is set: their links are never built from a request.
 	ErrInvitationsNeedAddress = &Problem{Status: http.StatusConflict, Code: "meeting_invitations_need_address"}

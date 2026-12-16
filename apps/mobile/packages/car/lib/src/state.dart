@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'strings.dart';
+
 /// What the car shows, as plain data the phone app fills in. Numbers come
 /// formatted for people (`+49 30 23125 417`, `030 23125 417`, `202`) and
 /// times as the phone shows them (`09:42`).
@@ -214,10 +216,15 @@ class CarMeeting {
     this.live = false,
     this.startsSoon = false,
     this.canJoin = true,
+    this.note,
   });
 
   final String id;
   final String title;
+
+  /// Why the meeting cannot be joined now ("Locked", "No phone online"),
+  /// shown in place of "Not by phone"; null for none.
+  final CarText? note;
 
   /// "09:00", empty for a personal room.
   final String time;

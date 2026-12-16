@@ -56,6 +56,7 @@ func Register(d *kit.Deps, a *authn.Service, svc *meetings.Service) {
 	r.Post("/api/meetings/{id}/participants/{pid}/actions", h.participantAction, d.RequireAuth)
 	r.Post("/api/meetings/{id}/actions", h.meetingAction, d.RequireAuth)
 	r.Post("/api/meetings/{id}/dial-out", h.dialOut, d.RequireAuth)
+	r.Post("/api/meetings/{id}/join-by-phone", h.joinByPhone, d.RequireAuth)
 	r.Post("/api/meetings/{id}/invitations", h.invite, d.RequireAuth)
 	r.Get("/api/meetings/{id}/invitation.ics", h.ics, d.RequireAuth)
 	r.Get("/api/meetings/{id}/recordings", h.recordings, d.RequireAuth)
@@ -169,6 +170,8 @@ func (h *handlers) list(w http.ResponseWriter, r *http.Request) {
 	case "", "mine":
 		f.Mine = true
 	case "all":
+	case "invited":
+		f.Invited = true
 	default:
 		routeutil.Fail(w, r, http.StatusBadRequest, "api_errors.meeting_scope_invalid", "meeting_scope_invalid")
 		return
@@ -374,6 +377,26 @@ func (h *handlers) dialOut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.Created(w, r, p)
+}
+
+// joinByPhone calls the signed-in person's own extension into a meeting
+// they are invited to or may see (#939). The phone enters the lobby when the
+// meeting has one, as a browser join does.
+func (h *handlers) joinByPhone(w http.ResponseWriter, r *http.Request) {
+	id, ok := routeutil.ID(w, r, "id", "api_errors.meeting_not_found", "meeting_not_found")
+	if !ok {
+		return
+	}
+	if !authn.Grants(r).ActsForSelf() {
+		fail(w, r, "", meetings.ErrDialOutRefused)
+		return
+	}
+	p := authn.From(r)
+	if err := h.svc.RingOwnPhone(r.Context(), viewer(r), id, authn.Actor(r), p.Account.Username); err != nil {
+		fail(w, r, "join by phone", err)
+		return
+	}
+	kit.OK(w, r, map[string]string{"state": "ringing"})
 }
 
 func (h *handlers) recordings(w http.ResponseWriter, r *http.Request) {

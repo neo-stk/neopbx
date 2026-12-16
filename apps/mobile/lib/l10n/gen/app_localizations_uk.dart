@@ -578,6 +578,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get carMarkNew => 'Позначити як нове';
 
   @override
+  String get carMeetingLocked => 'Заблоковано';
+
+  @override
   String get carMeetings => 'Зустрічі й кімнати';
 
   @override
@@ -619,6 +622,9 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get carNoNumber => 'Без номера';
+
+  @override
+  String get carNoPhoneOnline => 'Немає телефона в мережі';
 
   @override
   String get carNoQueues => 'Ти не в жодній черзі';

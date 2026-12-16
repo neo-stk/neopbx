@@ -476,7 +476,10 @@ class _Builder {
                     id: 'm:${m.id}',
                     title: m.title,
                     texts: [
-                      formatAttributeLine([_meetingWhen(m), if (!m.canJoin) t[CarText.notByPhone]]),
+                      formatAttributeLine([
+                        _meetingWhen(m),
+                        if (m.note != null) t[m.note!] else if (!m.canJoin) t[CarText.notByPhone],
+                      ]),
                     ],
                     icon: CarIcon.meeting,
                     actionId: m.canJoin ? JoinMeeting(m.id).id : null,

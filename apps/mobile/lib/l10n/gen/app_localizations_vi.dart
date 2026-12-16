@@ -575,6 +575,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get carMarkNew => 'Đánh dấu là mới';
 
   @override
+  String get carMeetingLocked => 'Đã khóa';
+
+  @override
   String get carMeetings => 'Cuộc họp và phòng';
 
   @override
@@ -615,6 +618,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get carNoNumber => 'Không có số';
+
+  @override
+  String get carNoPhoneOnline => 'Không có điện thoại trực tuyến';
 
   @override
   String get carNoQueues => 'Bạn không ở hàng đợi nào';

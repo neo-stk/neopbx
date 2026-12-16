@@ -576,6 +576,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String get carMarkNew => 'Marker som ny';
 
   @override
+  String get carMeetingLocked => 'Låst';
+
+  @override
   String get carMeetings => 'Møder og rum';
 
   @override
@@ -617,6 +620,9 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get carNoNumber => 'Intet nummer';
+
+  @override
+  String get carNoPhoneOnline => 'Ingen telefon online';
 
   @override
   String get carNoQueues => 'Du er ikke i nogen kø';

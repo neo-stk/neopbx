@@ -580,6 +580,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get carMarkNew => 'Marchează ca nou';
 
   @override
+  String get carMeetingLocked => 'Blocată';
+
+  @override
   String get carMeetings => 'Ședințe și săli';
 
   @override
@@ -620,6 +623,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get carNoNumber => 'Fără număr';
+
+  @override
+  String get carNoPhoneOnline => 'Niciun telefon online';
 
   @override
   String get carNoQueues => 'Nu ești în nicio coadă';

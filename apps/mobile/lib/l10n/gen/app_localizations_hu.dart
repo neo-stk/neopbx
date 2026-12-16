@@ -580,6 +580,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get carMarkNew => 'Megjelölés újként';
 
   @override
+  String get carMeetingLocked => 'Zárolva';
+
+  @override
   String get carMeetings => 'Megbeszélések és termek';
 
   @override
@@ -621,6 +624,9 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get carNoNumber => 'Nincs szám';
+
+  @override
+  String get carNoPhoneOnline => 'Nincs online telefon';
 
   @override
   String get carNoQueues => 'Egyik várólistában sem vagy';

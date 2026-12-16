@@ -1147,6 +1147,12 @@ abstract class AppLocalizations {
   /// **'Mark as new'**
   String get carMarkNew;
 
+  /// Product key mobile.car.meeting_locked
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get carMeetingLocked;
+
   /// Product key mobile.car.meetings
   ///
   /// In en, this message translates to:
@@ -1230,6 +1236,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No number'**
   String get carNoNumber;
+
+  /// Product key mobile.car.no_phone_online
+  ///
+  /// In en, this message translates to:
+  /// **'No phone online'**
+  String get carNoPhoneOnline;
 
   /// Product key mobile.car.no_queues
   ///

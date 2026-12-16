@@ -73,6 +73,8 @@ enum CarText {
   emptyRoom('empty_room', 'Nobody in the room', 'Niemand im Raum'),
   needsPin('needs_pin', 'Needs a PIN', 'Braucht eine PIN'),
   notByPhone('not_by_phone', 'Not by phone', 'Nicht per Telefon'),
+  noPhoneOnline('no_phone_online', 'No phone online', 'Kein Telefon online'),
+  meetingLocked('meeting_locked', 'Locked', 'Gesperrt'),
   loggedIn('logged_in', 'Logged in', 'Angemeldet'),
   loggedOut('logged_out', 'Logged out', 'Abgemeldet'),
   waiting('waiting', '{count} waiting', '{count} warten'),
