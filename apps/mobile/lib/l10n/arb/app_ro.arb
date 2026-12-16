@@ -1199,6 +1199,7 @@
   "stepUpPasswordRequired": "Introdu parola.",
   "stepUpProvider": "Confirmă la {name} că ești tu. Se deschide în browser, apoi revii în aplicație.",
   "stepUpProviderContinue": "Continuă",
+  "stepUpProviderNoBrowser": "Niciun browser de pe acest dispozitiv nu a putut deschide {name}. Instalați sau activați un browser și încercați din nou.",
   "stepUpProviderNotAgain": "{name} nu ți-a cerut să te conectezi din nou, așa că nu a putut confirma că ești tu. Deconectează-te de la {name}, conectează-te din nou acolo și mai încearcă o dată.",
   "stepUpProviderOtherPerson": "Te-ai conectat la {name} ca altă persoană. Conectează-te acolo cu contul tău și încearcă din nou.",
   "stepUpProviderRefused": "{name} nu a confirmat că ești tu. Conectarea de acolo a fost anulată sau refuzată.",

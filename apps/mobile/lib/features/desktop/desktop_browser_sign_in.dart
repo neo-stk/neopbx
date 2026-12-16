@@ -8,9 +8,11 @@ import '../../core/platform/desktop_platform.dart';
 /// `org.neopbx.app:/sign-in#...`. The system hands that link to the app (a
 /// second start passes it to the running one), and [complete] finishes the
 /// sign-in that waits for it. The sign-in's code is single use and lives two
-/// minutes; a sign-in nobody finishes ends after [timeout].
+/// minutes; a sign-in nobody finishes ends after [timeout], as long as the
+/// server waits (its sign-in lifetime), with a [TimeoutException] the
+/// caller tells from a cancel (#1422).
 class DesktopBrowserSignIn implements BrowserSignIn {
-  DesktopBrowserSignIn({Future<bool> Function(Uri url)? open, this.timeout = const Duration(minutes: 3)})
+  DesktopBrowserSignIn({Future<bool> Function(Uri url)? open, this.timeout = const Duration(minutes: 10)})
     : _open = open ?? openInSystemBrowser;
 
   final Future<bool> Function(Uri url) _open;
@@ -27,13 +29,13 @@ class DesktopBrowserSignIn implements BrowserSignIn {
     final pending = _pending = Completer<Uri?>();
     if (!await _open(start)) {
       _finish(null);
-      throw StateError('no browser opened the sign-in page');
+      throw const NoBrowserException();
     }
     return pending.future.timeout(
       timeout,
       onTimeout: () {
         if (identical(_pending, pending)) _pending = null;
-        return null;
+        throw TimeoutException('the sign-in in the browser took too long', timeout);
       },
     );
   }

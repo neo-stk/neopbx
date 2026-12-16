@@ -1199,6 +1199,7 @@
   "stepUpPasswordRequired": "Introduza a sua palavra-passe.",
   "stepUpProvider": "Confirme em {name} que é você. Isso abre no seu navegador e depois volta à app.",
   "stepUpProviderContinue": "Continuar",
+  "stepUpProviderNoBrowser": "Nenhum navegador deste dispositivo conseguiu abrir {name}. Instale ou ative um navegador e tente novamente.",
   "stepUpProviderNotAgain": "{name} não pediu que iniciasse sessão de novo, por isso não conseguiu confirmar que é você. Termine a sessão em {name}, inicie sessão lá de novo e tente outra vez.",
   "stepUpProviderOtherPerson": "Iniciou sessão em {name} como outra pessoa. Inicie sessão lá com a sua conta e tente de novo.",
   "stepUpProviderRefused": "{name} não confirmou que é você. O início de sessão lá foi cancelado ou recusado.",

@@ -7002,6 +7002,7 @@
       "setup_save_password": "Lagre passord",
       "setup_text": "Fra nå av logger du på med dette. Ingen andre får vite det, heller ikke administratoren din.",
       "setup_title": "Velg hvordan du logger på",
+      "step_up_no_browser": "Ingen nettleser på denne enheten kunne åpne {name}. Installer eller slå på en nettleser og prøv igjen.",
       "step_up_provider": "Bekreft hos {name} at det er deg. Det åpnes i nettleseren din, og etterpå kommer du tilbake til appen.",
       "title": "Logg inn på {name}",
       "use_app_code": "Bruk koden fra appen",

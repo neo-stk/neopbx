@@ -1199,6 +1199,7 @@
   "stepUpPasswordRequired": "输入你的密码。",
   "stepUpProvider": "请在 {name} 确认是你本人。这会在浏览器中打开，之后你会回到应用。",
   "stepUpProviderContinue": "继续",
+  "stepUpProviderNoBrowser": "此设备上没有浏览器能打开 {name}。请安装或启用浏览器后重试。",
   "stepUpProviderNotAgain": "{name} 没有要求你重新登录，因此无法确认是你本人。请退出 {name}，再在那里重新登录，然后再试一次。",
   "stepUpProviderOtherPerson": "你在 {name} 以其他人的身份登录。请在那里用你自己的账号登录，然后再试一次。",
   "stepUpProviderRefused": "{name} 没有确认是你本人。那里的登录已被取消或拒绝。",

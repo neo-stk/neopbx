@@ -7333,6 +7333,12 @@ abstract class AppLocalizations {
   /// **'Continue'**
   String get stepUpProviderContinue;
 
+  /// Product key mobile.sign_in.step_up_no_browser
+  ///
+  /// In en, this message translates to:
+  /// **'No browser on this device could open {name}. Set up or turn on a browser and try again.'**
+  String stepUpProviderNoBrowser(String name);
+
   /// Product key identity.step_up_not_again
   ///
   /// In en, this message translates to:

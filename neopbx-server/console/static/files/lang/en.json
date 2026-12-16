@@ -7002,6 +7002,7 @@
       "setup_save_password": "Save password",
       "setup_text": "From now on you sign in with this. Nobody else learns it, not your administrator either.",
       "setup_title": "Choose how you sign in",
+      "step_up_no_browser": "No browser on this device could open {name}. Set up or turn on a browser and try again.",
       "step_up_provider": "Confirm at {name} that it is you. It opens in your browser, and you come back to the app afterwards.",
       "title": "Sign in to {name}",
       "use_app_code": "Use the code from the app",

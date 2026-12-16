@@ -5746,6 +5746,15 @@
   "@stepUpProviderContinue": {
     "description": "Product key identity.step_up_continue"
   },
+  "stepUpProviderNoBrowser": "No browser on this device could open {name}. Set up or turn on a browser and try again.",
+  "@stepUpProviderNoBrowser": {
+    "description": "Product key mobile.sign_in.step_up_no_browser",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "stepUpProviderNotAgain": "{name} did not ask you to sign in again, so it could not confirm it is you. Sign out at {name}, sign in there again and try once more.",
   "@stepUpProviderNotAgain": {
     "description": "Product key identity.step_up_not_again",

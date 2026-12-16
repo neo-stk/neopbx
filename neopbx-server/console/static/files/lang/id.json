@@ -7002,6 +7002,7 @@
       "setup_save_password": "Simpan kata sandi",
       "setup_text": "Mulai sekarang Anda masuk dengan ini. Tidak ada orang lain yang mengetahuinya, administrator Anda juga tidak.",
       "setup_title": "Pilih cara Anda masuk",
+      "step_up_no_browser": "Tidak ada browser di perangkat ini yang dapat membuka {name}. Pasang atau aktifkan browser, lalu coba lagi.",
       "step_up_provider": "Konfirmasikan di {name} bahwa ini kamu. Ini terbuka di browsermu, lalu kamu kembali ke aplikasi.",
       "title": "Masuk ke {name}",
       "use_app_code": "Gunakan kode dari aplikasi",

@@ -4041,6 +4041,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get stepUpProviderContinue => 'Weiter';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return 'Kein Browser auf diesem Gerät konnte $name öffnen. Richte einen Browser ein oder schalte ihn ein und versuch es noch einmal.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name hat dich nicht erneut nach der Anmeldung gefragt und konnte deshalb nicht bestätigen, dass du es bist. Melde dich bei $name ab, dort wieder an und versuche es noch einmal.';
   }

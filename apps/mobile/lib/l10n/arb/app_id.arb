@@ -1199,6 +1199,7 @@
   "stepUpPasswordRequired": "Masukkan kata sandi kamu.",
   "stepUpProvider": "Konfirmasikan di {name} bahwa ini kamu. Ini terbuka di browsermu, lalu kamu kembali ke aplikasi.",
   "stepUpProviderContinue": "Lanjutkan",
+  "stepUpProviderNoBrowser": "Tidak ada browser di perangkat ini yang dapat membuka {name}. Pasang atau aktifkan browser, lalu coba lagi.",
   "stepUpProviderNotAgain": "{name} tidak memintamu masuk lagi, jadi tidak bisa memastikan bahwa ini kamu. Keluar dari {name}, masuk lagi di sana, lalu coba sekali lagi.",
   "stepUpProviderOtherPerson": "Kamu masuk ke {name} sebagai orang lain. Masuk di sana dengan akunmu sendiri, lalu coba lagi.",
   "stepUpProviderRefused": "{name} tidak mengonfirmasi bahwa ini kamu. Proses masuk di sana dibatalkan atau ditolak.",

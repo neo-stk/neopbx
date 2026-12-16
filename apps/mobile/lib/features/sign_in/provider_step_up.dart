@@ -23,8 +23,9 @@ enum ProviderStepUpOutcome {
 /// The server's reasons, as in `docs/identity.md` ("Step-up"): the
 /// provider let the person through on an older sign-in, someone else signed
 /// in there, it took too long, the provider said no, it cannot be reached,
-/// or the app session ended meanwhile.
-enum ProviderStepUpReason { notSignedInAgain, otherPerson, tooLate, refused, unavailable, signedOut }
+/// or the app session ended meanwhile; or no browser on this device could
+/// open the provider's page.
+enum ProviderStepUpReason { notSignedInAgain, otherPerson, tooLate, refused, unavailable, signedOut, noBrowser }
 
 ProviderStepUpReason _reasonOf(String? code) => switch (code) {
   'not_signed_in_again' => ProviderStepUpReason.notSignedInAgain,
@@ -106,6 +107,8 @@ class ProviderStepUp {
       back = await browser.authenticate(browserUri).timeout(browserTimeout);
     } on TimeoutException {
       return const ProviderStepUpResult(ProviderStepUpOutcome.failed, ProviderStepUpReason.tooLate);
+    } on NoBrowserException {
+      return const ProviderStepUpResult(ProviderStepUpOutcome.failed, ProviderStepUpReason.noBrowser);
     }
     if (back == null) return const ProviderStepUpResult(ProviderStepUpOutcome.cancelled);
     if (back.scheme != returnUri.scheme ||

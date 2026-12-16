@@ -1199,6 +1199,7 @@
   "stepUpPasswordRequired": "비밀번호를 입력하세요.",
   "stepUpProvider": "{name}에서 본인임을 확인하세요. 브라우저에서 열리며, 그다음 앱으로 돌아옵니다.",
   "stepUpProviderContinue": "계속",
+  "stepUpProviderNoBrowser": "이 기기의 어떤 브라우저도 {name}을(를) 열 수 없습니다. 브라우저를 설치하거나 켠 다음 다시 시도하세요.",
   "stepUpProviderNotAgain": "{name}이(가) 다시 로그인하라고 요청하지 않아 본인임을 확인할 수 없었습니다. {name}에서 로그아웃한 뒤 다시 로그인하고 한 번 더 시도하세요.",
   "stepUpProviderOtherPerson": "{name}에 다른 사람으로 로그인했습니다. 본인 계정으로 로그인한 뒤 다시 시도하세요.",
   "stepUpProviderRefused": "{name}이(가) 본인임을 확인하지 않았습니다. 그곳의 로그인이 취소되었거나 거부되었습니다.",

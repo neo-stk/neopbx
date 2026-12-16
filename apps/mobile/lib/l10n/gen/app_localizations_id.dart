@@ -4020,6 +4020,11 @@ class AppLocalizationsId extends AppLocalizations {
   String get stepUpProviderContinue => 'Lanjutkan';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return 'Tidak ada browser di perangkat ini yang dapat membuka $name. Pasang atau aktifkan browser, lalu coba lagi.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name tidak memintamu masuk lagi, jadi tidak bisa memastikan bahwa ini kamu. Keluar dari $name, masuk lagi di sana, lalu coba sekali lagi.';
   }

@@ -4001,6 +4001,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stepUpProviderContinue => 'Continue';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return 'No browser on this device could open $name. Set up or turn on a browser and try again.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name did not ask you to sign in again, so it could not confirm it is you. Sign out at $name, sign in there again and try once more.';
   }

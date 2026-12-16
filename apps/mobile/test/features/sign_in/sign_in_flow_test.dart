@@ -40,9 +40,14 @@ class _FakeBrowser implements BrowserSignIn {
   bool hangForever = false;
   Uri? Function(Uri redirect)? tamper;
 
+  /// Thrown instead of opening the page: no browser, or the computer's
+  /// browser wait that ran out.
+  Object? fails;
+
   @override
   Future<Uri?> authenticate(Uri start) async {
     opened = start;
+    if (fails case final e?) throw e;
     if (hangForever) return Completer<Uri?>().future;
     if (cancel) return null;
     final client = HttpClient();
@@ -880,6 +885,14 @@ void main() {
     browser.cancel = true;
     expect((await stepUp.run(conn)).outcome, ProviderStepUpOutcome.cancelled);
     browser.cancel = false;
+
+    // No browser could open the page; the computer's browser wait ran out (#1422)
+    browser.fails = const NoBrowserException();
+    expect((await stepUp.run(conn)).reason, ProviderStepUpReason.noBrowser);
+    browser.fails = TimeoutException('waited');
+    final late = await stepUp.run(conn);
+    expect((late.outcome, late.reason), (ProviderStepUpOutcome.failed, ProviderStepUpReason.tooLate));
+    browser.fails = null;
 
     // An answer with another state is not this step-up's: the code is not handed in
     browser.tamper = (u) =>

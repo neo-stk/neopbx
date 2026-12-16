@@ -7002,6 +7002,7 @@
       "setup_save_password": "Salva password",
       "setup_text": "D'ora in poi accedi con questo. Nessun altro lo conosce, nemmeno il tuo amministratore.",
       "setup_title": "Scegli come accedere",
+      "step_up_no_browser": "Nessun browser su questo dispositivo ha potuto aprire {name}. Installa o attiva un browser e riprova.",
       "step_up_provider": "Conferma presso {name} che sei tu. Si apre nel browser e poi torni all'app.",
       "title": "Accedi a {name}",
       "use_app_code": "Usa il codice dell’app",

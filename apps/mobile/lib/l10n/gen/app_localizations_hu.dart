@@ -4025,6 +4025,11 @@ class AppLocalizationsHu extends AppLocalizations {
   String get stepUpProviderContinue => 'Tovább';
 
   @override
+  String stepUpProviderNoBrowser(String name) {
+    return 'Ezen az eszközön egyetlen böngésző sem tudta megnyitni ezt: $name. Telepítsen vagy kapcsoljon be egy böngészőt, és próbálja újra.';
+  }
+
+  @override
   String stepUpProviderNotAgain(String name) {
     return '$name nem kért újra bejelentkezést, ezért nem tudta megerősíteni, hogy te vagy az. Jelentkezz ki itt: $name, jelentkezz be újra, és próbáld meg még egyszer.';
   }
