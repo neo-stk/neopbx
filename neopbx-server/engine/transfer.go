@@ -388,9 +388,16 @@ func (c *Call) hangUpReplacedLater(y *Leg, result LegResult) {
 	y.Result = result
 	c.syncLeg(y)
 	y.heldBack = true
-	c.e.after(replacedLegGrace, func() {
+	y.heldBackTimer = c.e.after(replacedLegGrace, func() {
+		y.heldBackTimer = nil
 		y.heldBack = false
 		c.Hangup(y, asterisk.CauseNormal, result)
+		// As End's clean-up does: a hang-up that failed is tried again,
+		// and the leg's end reaches the record
+		c.retryCleanup()
+		if c.dirty {
+			c.save()
+		}
 		c.e.maybeRemove(c)
 	})
 }
