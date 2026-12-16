@@ -1,6 +1,8 @@
 package faxprinter
 
 import (
+	"bytes"
+	"compress/gzip"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -543,17 +545,54 @@ func encodedCommand(script string) string {
 
 // elevated runs a script that prints OK in a PowerShell that asks for elevation once.
 func elevated(script string) error {
+	outer, err := elevatedCommand(script)
+	if err != nil {
+		return err
+	}
+	return readResult(powershell(outer, 5*time.Minute))
+}
+
+// maxCommandLine is the longest command line Windows starts a program
+// with (CreateProcess, in UTF-16 units).
+const maxCommandLine = 32767
+
+// elevatedCommand is the PowerShell that runs script elevated. The script
+// goes in once, compressed: the outer PowerShell makes the elevated one's
+// encoded command from it. Encoded inside an encoded command, the step's
+// script grows about sevenfold and passes the longest command line Windows
+// takes.
+func elevatedCommand(script string) (string, error) {
 	script = strings.Replace(script, "Write-Output 'OK'", "Write-Output 'OK'; exit 0", 1) + "\nexit 1"
+	var packed bytes.Buffer
+	z := gzip.NewWriter(&packed)
+	if _, err := z.Write([]byte(script)); err != nil {
+		return "", err
+	}
+	if err := z.Close(); err != nil {
+		return "", err
+	}
+	// The elevated PowerShell unpacks the script and runs it; exit in it ends that PowerShell with its code
+	unpack := "$z = New-Object IO.Compression.GZipStream((New-Object IO.MemoryStream(,[Convert]::FromBase64String('" +
+		base64.StdEncoding.EncodeToString(packed.Bytes()) + "'))), ([IO.Compression.CompressionMode]::Decompress); " +
+		"& ([scriptblock]::Create((New-Object IO.StreamReader($z, [Text.Encoding]::UTF8)).ReadToEnd())); exit $LASTEXITCODE"
 	outer := strings.Join([]string{
 		"$ErrorActionPreference = 'Stop'",
 		"try {",
-		"  $p = Start-Process -FilePath powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand','" + encodedCommand(script) + "'",
+		"  $inner = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes(" + PSQuote(unpack) + "))",
+		"  $p = Start-Process -FilePath powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand',$inner",
 		"  if ($p.ExitCode -eq 0) { Write-Output 'OK' } elseif ($p.ExitCode -eq 2) { Write-Output 'FAILED profile_mismatch' } else { Write-Output ('FAILED the elevated step ended with ' + $p.ExitCode) }",
 		"} catch {",
 		"  if ($_.Exception.Message -match 'canceled|cancelled|1223') { Write-Output 'CANCELLED' } else { Write-Output ('FAILED ' + $_.Exception.Message) }",
 		"}",
 	}, "\n")
-	return readResult(powershell(outer, 5*time.Minute))
+	// powershell.exe -NoProfile ... -EncodedCommand <outer>, and the elevated one's with the unpacking
+	if n := len(encodedCommand(outer)) + 100; n > maxCommandLine {
+		return "", fmt.Errorf("faxprinter: the elevated step's command line is %d long", n)
+	}
+	if n := 2*2*len(unpack) + 100; n > maxCommandLine {
+		return "", fmt.Errorf("faxprinter: the elevated step's own command line is %d long", n)
+	}
+	return outer, nil
 }
 
 // AddAsAdmin asks for elevation once and adds the printer in the elevated PowerShell.

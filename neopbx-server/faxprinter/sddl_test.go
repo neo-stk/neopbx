@@ -1,7 +1,12 @@
 package faxprinter
 
 import (
+	"bytes"
+	"compress/gzip"
+	"encoding/base64"
 	"errors"
+	"io"
+	"math/rand/v2"
 	"strings"
 	"testing"
 )
@@ -296,5 +301,57 @@ func TestAFailedStepGivesTheAppACodeAndTheLogItsWords(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(lines, "\n"), "the remove step failed: The printer is in use") {
 		t.Fatalf("the remove's log: %q", lines)
+	}
+}
+
+// The elevated steps fit on a Windows command line: the add and remove
+// scripts went past it once encoded twice. The script goes in once,
+// compressed, and comes out the same.
+func TestTheElevatedStepsFitOnACommandLine(t *testing.T) {
+	r := Registration{SID: "S-1-5-21-1326781838-1725453237-3268527573-500", User: "runneradmin", Queue: PrinterName}
+	spool := `C:\Users\runneradmin\AppData\Local\NeoPBX\fax-printer\spool\printout.pdf`
+	remove, err := windowsRemoveScript(spool, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	add, err := Windows{Spool: spool}.addScript(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, script := range map[string]string{"add": add, "remove": remove} {
+		outer, err := elevatedCommand(script)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if n := len(encodedCommand(outer)); n > maxCommandLine/2 {
+			t.Errorf("%s: the command line is %d long, with little room to grow", name, n)
+		}
+		// Inside the outer command's quoted string, as PowerShell reads it back
+		_, packed, _ := strings.Cut(outer, "FromBase64String(''")
+		packed, _, _ = strings.Cut(packed, "''")
+		raw, err := base64.StdEncoding.DecodeString(packed)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		z, err := gzip.NewReader(bytes.NewReader(raw))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		got, err := io.ReadAll(z)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if want := strings.Replace(script, "Write-Output 'OK'", "Write-Output 'OK'; exit 0", 1) + "\nexit 1"; string(got) != want {
+			t.Errorf("%s: the elevated PowerShell runs another script", name)
+		}
+	}
+	// One that would not fit is refused, not handed to Windows (random text packs no smaller)
+	rng := rand.New(rand.NewPCG(1, 2))
+	big := make([]byte, 40000)
+	for i := range big {
+		big[i] = "abcdefghijklmnopqrstuvwxyz0123456789"[rng.IntN(36)]
+	}
+	if _, err := elevatedCommand(string(big)); err == nil {
+		t.Error("a script too long for the command line was not refused")
 	}
 }
