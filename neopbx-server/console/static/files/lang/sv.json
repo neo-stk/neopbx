@@ -11373,6 +11373,7 @@
       "last_check": "Senaste sökning",
       "last_install": "Senaste uppdatering",
       "no_key": "Den här versionen saknar releasenyckel och kan inte installera releaser. Nyckeln kommer med den första releasen.",
+      "no_space": "Disken hade inte plats för uppdateringen, så inget ändrades: {free} ledigt, {need} behövs.",
       "not_checked": "Ingen sökning efter releaser ännu.",
       "outcome_failed": "Uppdateringen från {from} till {to} misslyckades",
       "outcome_installed": "Uppdaterad från {from} till {to}",

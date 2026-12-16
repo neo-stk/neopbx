@@ -50,7 +50,15 @@ type Result struct {
 	// Error is the reason of a failure, in English for the log; the
 	// console shows the outcome in the reader's language.
 	Error string `json:"error,omitempty"`
+	// Reason is a failure the console words (ReasonNoSpace), "" for
+	// others; NeedBytes and FreeBytes go with ReasonNoSpace.
+	Reason    string `json:"reason,omitempty"`
+	NeedBytes int64  `json:"need_bytes,omitempty"`
+	FreeBytes int64  `json:"free_bytes,omitempty"`
 }
+
+// ReasonNoSpace is an update the disk had no room for; nothing changed.
+const ReasonNoSpace = "no_space"
 
 // WriteMarker writes the marker beside the binary.
 func WriteMarker(p Paths, m Marker) error { return writeJSON(p.Pending, m) }

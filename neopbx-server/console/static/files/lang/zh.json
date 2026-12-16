@@ -11373,6 +11373,7 @@
       "last_check": "上次查找",
       "last_install": "上次更新",
       "no_key": "此构建没有发布密钥，因此无法安装发布版本。密钥将随第一个发布版本提供。",
+      "no_space": "磁盘空间不足以更新，因此没有任何更改：可用 {free}，需要 {need}。",
       "not_checked": "尚未查找发布版本。",
       "outcome_failed": "从 {from} 更新到 {to} 失败",
       "outcome_installed": "已从 {from} 更新到 {to}",

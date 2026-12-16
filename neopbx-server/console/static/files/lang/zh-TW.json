@@ -11373,6 +11373,7 @@
       "last_check": "上次尋找",
       "last_install": "上次更新",
       "no_key": "此建置沒有發行金鑰，因此無法安裝發行版本。金鑰將隨第一個發行版本提供。",
+      "no_space": "磁碟空間不足以更新，因此沒有任何變更：可用 {free}，需要 {need}。",
       "not_checked": "尚未尋找發行版本。",
       "outcome_failed": "從 {from} 更新為 {to} 失敗",
       "outcome_installed": "已從 {from} 更新為 {to}",

@@ -11373,6 +11373,7 @@
       "last_check": "Seneste søgning",
       "last_install": "Seneste opdatering",
       "no_key": "Dette build har ingen udgivelsesnøgle og kan derfor ikke installere udgivelser. Nøglen kommer med den første udgivelse.",
+      "no_space": "Disken havde ikke plads til opdateringen, så intet blev ændret: {free} ledigt, {need} nødvendigt.",
       "not_checked": "Der er ikke søgt efter udgivelser endnu.",
       "outcome_failed": "Opdateringen fra {from} til {to} mislykkedes",
       "outcome_installed": "Opdateret fra {from} til {to}",

@@ -498,6 +498,31 @@ echo "a new one" >"$ROOT/var/lib/neopbx/neopbx.db-shm"
 restore_db
 check "the database copy comes back" "the database|its log|none" \
 	"$(cat "$ROOT/var/lib/neopbx/neopbx.db")|$(cat "$ROOT/var/lib/neopbx/neopbx.db-wal")|$([ -e "$ROOT/var/lib/neopbx/neopbx.db-shm" ] && echo shm || echo none)"
+# No room on the disk, or a copy that fails: no copy, nothing half done (#840)
+# shellcheck disable=SC2329 # the stubs run inside snapshot_db and update_server
+out=$( (free_bytes() { echo 1000; }; snapshot_db) 2>&1)
+check "a disk without room for the copy fails it" "1 yes" "$? $(grep -q 'no room for a copy of the database' <<<"$out" && echo yes || echo no)"
+check "and leaves no copy" no "$([ -e "$ROOT/var/lib/neopbx/before-update" ] && echo yes || echo no)"
+out=$( (cp() { return 1; }; snapshot_db) 2>&1)
+check "a copy that fails fails the snapshot" "1 yes" "$? $(grep -q 'copy of the database failed' <<<"$out" && echo yes || echo no)"
+check "and leaves no half copy" no "$([ -e "$ROOT/var/lib/neopbx/before-update" ] && echo yes || echo no)"
+# The update stops before it changes anything and starts the server before
+units=$work/units.log
+# shellcheck disable=SC2329
+out=$( (
+	systemctl() { echo "$*" >>"$units"; }
+	restarts() { echo 0; }
+	wait_server() { return 0; }
+	free_bytes() { echo 1000; }
+	NEW_SERVER=$work/s1 NEW_SERVER_VERSION=0.0.8
+	update_server
+) 2>&1)
+check "an update without room for the copy ends with an error" 1 "$?"
+check "and says the server runs the version before again" yes "$(grep -q 'stopped before it changed anything.*runs 0.0.9 again' <<<"$out" && echo yes || echo no)"
+check "the server is stopped and started again" "stop neopbx-server.service|start neopbx-server.service" "$(paste -sd'|' "$units")"
+check "the binary stays the one before" "$(sha256 "$work/s2")" "$(sha256 "$ROOT/opt/neopbx/bin/neopbx-server")"
+rm -f "$units"
+
 echo 'NEOPBX_DATABASE_URL=postgres://pbx@db/pbx' >>"$env_file"
 out=$(snapshot_db 2>&1)
 check "PostgreSQL: no copy, and a warning" yes "$(grep -q 'keeps no copy of it' <<<"$out" && echo yes || echo no)"

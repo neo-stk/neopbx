@@ -11373,6 +11373,7 @@
       "last_check": "Legutóbbi keresés",
       "last_install": "Legutóbbi frissítés",
       "no_key": "Ebben a buildben nincs kiadási kulcs, ezért nem tud kiadásokat telepíteni. A kulcs az első kiadással érkezik.",
+      "no_space": "A lemezen nem volt hely a frissítésnek, így semmi sem változott: {free} szabad, {need} kell.",
       "not_checked": "Még nem kerestünk kiadást.",
       "outcome_failed": "A(z) {from} → {to} frissítés nem sikerült",
       "outcome_installed": "Frissítve: {from} → {to}",

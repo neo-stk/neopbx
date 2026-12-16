@@ -11373,6 +11373,7 @@
       "last_check": "마지막 확인",
       "last_install": "마지막 업데이트",
       "no_key": "이 빌드에는 릴리스 키가 없어 릴리스를 설치할 수 없습니다. 키는 첫 릴리스와 함께 제공됩니다.",
+      "no_space": "디스크에 업데이트할 공간이 없어 아무것도 바뀌지 않았습니다. 여유 {free}, 필요 {need}.",
       "not_checked": "아직 릴리스를 확인하지 않았습니다.",
       "outcome_failed": "{from}에서 {to}(으)로의 업데이트 실패",
       "outcome_installed": "{from}에서 {to}(으)로 업데이트됨",

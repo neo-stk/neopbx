@@ -11373,6 +11373,7 @@
       "last_check": "Viimeisin haku",
       "last_install": "Viimeisin päivitys",
       "no_key": "Tässä koontiversiossa ei ole julkaisuavainta, joten se ei voi asentaa julkaisuja. Avain tulee ensimmäisen julkaisun mukana.",
+      "no_space": "Levyllä ei ollut tilaa päivitykselle, joten mitään ei muutettu: vapaana {free}, tarvitaan {need}.",
       "not_checked": "Julkaisuja ei ole vielä haettu.",
       "outcome_failed": "Päivitys {from} → {to} epäonnistui",
       "outcome_installed": "Päivitetty versiosta {from} versioon {to}",

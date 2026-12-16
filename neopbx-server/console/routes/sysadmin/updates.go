@@ -86,6 +86,11 @@ type UpdateResult struct {
 	To      string     `json:"to"`
 	Outcome string     `json:"outcome"`
 	At      httpx.Time `json:"at"`
+	// Reason is why it failed when the page can say it: no_space, with
+	// the bytes it needed and those free; "" otherwise.
+	Reason    string `json:"reason"`
+	NeedBytes int64  `json:"need_bytes"`
+	FreeBytes int64  `json:"free_bytes"`
 }
 
 // ReleaseKeys are the keys releases must be signed with; tests trust
@@ -120,7 +125,8 @@ func (h *handlers) updateStatus(ctx context.Context, st updater.Status) UpdateSt
 			Prerelease: rel.Manifest.Prerelease, PageURL: rel.PageURL}
 	}
 	if st.Last != nil {
-		out.LastResult = &UpdateResult{From: st.Last.From, To: st.Last.To, Outcome: st.Last.Outcome, At: httpx.TimeOf(st.Last.At)}
+		out.LastResult = &UpdateResult{From: st.Last.From, To: st.Last.To, Outcome: st.Last.Outcome, At: httpx.TimeOf(st.Last.At),
+			Reason: st.Last.Reason, NeedBytes: st.Last.NeedBytes, FreeBytes: st.Last.FreeBytes}
 	}
 	if p := st.Progress; p != nil {
 		out.Progress = &UpdateProgress{Action: p.Action, Version: p.Version, Step: p.Step, StartedAt: httpx.TimeOf(p.StartedAt)}

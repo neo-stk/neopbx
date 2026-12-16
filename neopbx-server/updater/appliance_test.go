@@ -205,6 +205,8 @@ func newAppliance(t *testing.T, src updater.Source, from string, installs string
 			return nil
 		},
 		Installed: func(ctx context.Context) string { return f.installed },
+		// A disk with room, one file system for both folders
+		Free: func(string) (int64, uint64, error) { return 64 << 30, 1, nil },
 	}
 	return f
 }

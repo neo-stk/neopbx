@@ -11373,6 +11373,7 @@
       "last_check": "Última procura",
       "last_install": "Última atualização",
       "no_key": "Esta compilação não tem chave de versões, por isso não pode instalá-las. A chave chega com a primeira versão.",
+      "no_space": "O disco não tinha espaço para a atualização, então nada mudou: {free} livres, {need} necessários.",
       "not_checked": "Ainda não se procuraram versões.",
       "outcome_failed": "A atualização de {from} para {to} falhou",
       "outcome_installed": "Atualizado de {from} para {to}",
