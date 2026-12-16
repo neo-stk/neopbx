@@ -3004,6 +3004,34 @@ class AppLocalizationsHi extends AppLocalizations {
   String get password => 'पासवर्ड';
 
   @override
+  String get phoneSetupCopy => 'लिंक कॉपी करें';
+
+  @override
+  String get phoneSetupExpired => 'सेटअप लिंक की समय सीमा समाप्त हो गई है।';
+
+  @override
+  String get phoneSetupHide => 'छिपाएँ';
+
+  @override
+  String get phoneSetupLink => 'फ़ोन ऐप सेटअप का लिंक';
+
+  @override
+  String get phoneSetupQr => 'फ़ोन ऐप सेटअप का QR कोड';
+
+  @override
+  String get phoneSetupReplace => 'बदलें';
+
+  @override
+  String get phoneSetupScan =>
+      'NeoPBX ऐप में यह कोड स्कैन करें। लिंक एक बार काम करता है और पाँच मिनट में समाप्त हो जाता है।';
+
+  @override
+  String get phoneSetupShow => 'QR कोड दिखाएँ';
+
+  @override
+  String get phoneSetupTitle => 'फ़ोन ऐप सेट अप करें';
+
+  @override
   String get pushCheckBattery => 'NeoPBX बैकग्राउंड में होने पर बैटरी बचत कॉल को बजने से रोक सकती है।';
 
   @override

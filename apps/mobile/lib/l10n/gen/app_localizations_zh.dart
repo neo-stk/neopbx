@@ -2961,6 +2961,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get password => '密码';
 
   @override
+  String get phoneSetupCopy => '复制链接';
+
+  @override
+  String get phoneSetupExpired => '设置链接已失效。';
+
+  @override
+  String get phoneSetupHide => '隐藏';
+
+  @override
+  String get phoneSetupLink => '手机应用设置链接';
+
+  @override
+  String get phoneSetupQr => '手机应用设置二维码';
+
+  @override
+  String get phoneSetupReplace => '替换';
+
+  @override
+  String get phoneSetupScan => '在 NeoPBX 应用中扫描此二维码。链接只能使用一次，五分钟后失效。';
+
+  @override
+  String get phoneSetupShow => '显示二维码';
+
+  @override
+  String get phoneSetupTitle => '设置手机应用';
+
+  @override
   String get pushCheckBattery => 'NeoPBX 在后台时，省电功能可能让来电不响铃。';
 
   @override
@@ -7408,6 +7435,33 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get password => '密碼';
+
+  @override
+  String get phoneSetupCopy => '複製連結';
+
+  @override
+  String get phoneSetupExpired => '設定連結已失效。';
+
+  @override
+  String get phoneSetupHide => '隱藏';
+
+  @override
+  String get phoneSetupLink => '手機應用程式設定連結';
+
+  @override
+  String get phoneSetupQr => '手機應用程式設定 QR 碼';
+
+  @override
+  String get phoneSetupReplace => '取代';
+
+  @override
+  String get phoneSetupScan => '在 NeoPBX 應用程式中掃描此條碼。連結只能使用一次，五分鐘後失效。';
+
+  @override
+  String get phoneSetupShow => '顯示 QR 碼';
+
+  @override
+  String get phoneSetupTitle => '設定手機應用程式';
 
   @override
   String get pushCheckBattery => 'NeoPBX 在背景時，省電功能可能讓來電不響鈴。';

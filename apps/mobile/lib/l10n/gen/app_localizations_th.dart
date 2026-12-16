@@ -2988,6 +2988,33 @@ class AppLocalizationsTh extends AppLocalizations {
   String get password => 'รหัสผ่าน';
 
   @override
+  String get phoneSetupCopy => 'คัดลอกลิงก์';
+
+  @override
+  String get phoneSetupExpired => 'ลิงก์ตั้งค่าหมดอายุแล้ว';
+
+  @override
+  String get phoneSetupHide => 'ซ่อน';
+
+  @override
+  String get phoneSetupLink => 'ลิงก์ตั้งค่าแอปโทรศัพท์';
+
+  @override
+  String get phoneSetupQr => 'คิวอาร์โค้ดสำหรับตั้งค่าแอปโทรศัพท์';
+
+  @override
+  String get phoneSetupReplace => 'แทนที่';
+
+  @override
+  String get phoneSetupScan => 'สแกนโค้ดนี้ในแอป NeoPBX ลิงก์ใช้ได้ครั้งเดียวและหมดอายุในห้านาที';
+
+  @override
+  String get phoneSetupShow => 'แสดงคิวอาร์โค้ด';
+
+  @override
+  String get phoneSetupTitle => 'ตั้งค่าแอปโทรศัพท์';
+
+  @override
   String get pushCheckBattery => 'การประหยัดแบตเตอรี่อาจทำให้สายไม่ดังเมื่อ NeoPBX ทำงานอยู่เบื้องหลัง';
 
   @override

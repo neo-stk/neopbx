@@ -175,6 +175,7 @@ licence page lists every package's licence text, which Flutter collects at build
 | shared_preferences and its platform packages | BSD-3-Clause | Settings that are no secret: the phone systems, the theme, the language |
 | intl | BSD-3-Clause | The app's texts in 26 languages (with flutter_localizations from the SDK) |
 | crypto | BSD-3-Clause | SHA-256 for PKCE, SHA-1 for the websocket handshake |
+| qr | BSD-3-Clause | The QR code that sets up the phone app, shown by the desktop app |
 | just_audio, just_audio_platform_interface, just_audio_web, audio_session, synchronized | MIT | Ring tone and ringback playback, audio session |
 | record and its platform packages | BSD-3-Clause | Recording voicemail greetings and Settings microphone level metering |
 | flutter_webrtc, dart_webrtc, webrtc_interface, logger | MIT | WebRTC peer connections, ICE, DTLS-SRTP and call audio capture (via `packages/call_engine`); links Google's libwebrtc (BSD-3-Clause) and `com.twilio:audioswitch` (Apache-2.0) on Android |

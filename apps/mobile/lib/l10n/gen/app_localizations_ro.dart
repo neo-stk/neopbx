@@ -3013,6 +3013,34 @@ class AppLocalizationsRo extends AppLocalizations {
   String get password => 'Parolă';
 
   @override
+  String get phoneSetupCopy => 'Copiază linkul';
+
+  @override
+  String get phoneSetupExpired => 'Linkul de configurare a expirat.';
+
+  @override
+  String get phoneSetupHide => 'Ascunde';
+
+  @override
+  String get phoneSetupLink => 'Link pentru configurarea aplicației';
+
+  @override
+  String get phoneSetupQr => 'Cod QR pentru configurarea aplicației';
+
+  @override
+  String get phoneSetupReplace => 'Înlocuiește';
+
+  @override
+  String get phoneSetupScan =>
+      'Scanează acest cod în aplicația NeoPBX. Linkul funcționează o singură dată și expiră după cinci minute.';
+
+  @override
+  String get phoneSetupShow => 'Afișează codul QR';
+
+  @override
+  String get phoneSetupTitle => 'Configurează aplicația pe telefon';
+
+  @override
   String get pushCheckBattery =>
       'Economisirea bateriei poate împiedica apelurile să sune când NeoPBX rulează în fundal.';
 

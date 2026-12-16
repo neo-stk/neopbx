@@ -3013,6 +3013,34 @@ class AppLocalizationsHu extends AppLocalizations {
   String get password => 'Jelszó';
 
   @override
+  String get phoneSetupCopy => 'Hivatkozás másolása';
+
+  @override
+  String get phoneSetupExpired => 'A beállítási hivatkozás lejárt.';
+
+  @override
+  String get phoneSetupHide => 'Elrejtés';
+
+  @override
+  String get phoneSetupLink => 'A telefonos alkalmazás beállítási hivatkozása';
+
+  @override
+  String get phoneSetupQr => 'A telefonos alkalmazás beállítási QR-kódja';
+
+  @override
+  String get phoneSetupReplace => 'Csere';
+
+  @override
+  String get phoneSetupScan =>
+      'Olvasd be ezt a kódot a NeoPBX alkalmazásban. A hivatkozás egyszer használható, és öt perc után lejár.';
+
+  @override
+  String get phoneSetupShow => 'QR-kód megjelenítése';
+
+  @override
+  String get phoneSetupTitle => 'A telefonos alkalmazás beállítása';
+
+  @override
   String get pushCheckBattery =>
       'Az akkumulátorkímélés megakadályozhatja a hívások csörgését, amikor a NeoPBX a háttérben fut.';
 
