@@ -2323,7 +2323,7 @@ void main() {
         ..liveCalls = [
           <String, Object?>{
             'id': 'srv-call-1',
-            'state': 'answered',
+            'state': 'talking',
             'direction': 'internal',
             'department_id': '',
             'trunk_id': '',
@@ -2649,12 +2649,14 @@ void main() {
       String trunk = 'tr-1',
       String number = '+493023125417',
       Map<String, Object?>? fax,
+      String? sipCallId,
     }) => <String, Object?>{
       'id': id,
-      'state': 'answered',
+      'state': 'talking',
       'direction': 'outbound',
       'device_id': 'dev-app-1',
       'device_name': 'Phone app on Pixel 8',
+      'sip_call_id': ?sipCallId,
       'ringing_device_ids': <Object?>[],
       'remote': <String, Object?>{
         'extension_id': '',
@@ -2692,6 +2694,29 @@ void main() {
       service.takeAsFax();
       await _pumpMicrotasks();
       expect(api.requests.where((r) => r.method == 'POST' && r.path == '/api/calls/srv-fax-1/fax'), hasLength(1));
+    });
+
+    test('two calls from this phone to one number: the Call-ID of its INVITE tells which (#761)', () async {
+      final api = _FakeApiCaller()..deviceId = 'dev-app-1';
+      callers['fernhill'] = api;
+      await sync([_system('fernhill')]);
+      await service.call('201');
+      await _pumpMicrotasks();
+      final session = uas['fernhill']!.sessions.last;
+      // The other call to 201 comes first, as the older one would.
+      api.ownCalls = [
+        ownCall(id: 'srv-other', number: '201', sipCallId: 'other-invite@pixel'),
+        ownCall(id: 'srv-mine', number: '201', sipCallId: session.id),
+      ];
+      await session.simulateRemoteAnswer();
+      service.handleLiveMessage('fernhill', LiveMessage('call.answered', now, const {'type': 'call.answered'}));
+      await _pumpMicrotasks();
+      expect(service.current?.takeFaxAllowed, isTrue);
+      service.takeAsFax();
+      await _pumpMicrotasks();
+      expect(api.requests.where((r) => r.method == 'POST' && r.path.endsWith('/fax')).map((r) => r.path), [
+        '/api/calls/srv-mine/fax',
+      ]);
     });
 
     test('Take as fax is not offered on a call on hold', () async {
@@ -2837,7 +2862,7 @@ void main() {
       api.liveCalls = [
         <String, Object?>{
           'id': 'srv-201',
-          'state': 'answered',
+          'state': 'talking',
           'direction': 'internal',
           'department_id': '',
           'trunk_id': '',
@@ -2870,7 +2895,7 @@ void main() {
         },
         <String, Object?>{
           'id': 'srv-203',
-          'state': 'answered',
+          'state': 'talking',
           'direction': 'internal',
           'department_id': '',
           'trunk_id': '',
@@ -2945,7 +2970,7 @@ void main() {
       api.ownCalls = [
         <String, Object?>{
           'id': 'srv-201',
-          'state': 'answered',
+          'state': 'talking',
           'direction': 'internal',
           'device_id': 'dev-app-1',
           'device_name': 'Phone app on Pixel 8',
@@ -4011,7 +4036,7 @@ void main() {
         ..ownCalls = [
           <String, Object?>{
             'id': 'call-desk-9',
-            'state': 'answered',
+            'state': 'talking',
             'direction': 'outbound',
             'device_id': 'dev-desk-other',
             'device_name': 'Desktop app',

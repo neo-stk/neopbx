@@ -117,6 +117,9 @@ mobile number of their forwarding settings:
   `X-NeoPBX-Call: <call id>`. The phone app pairs a SIP call with its push wake and with the call
   in `GET /api/me/calls` by that id, so a withheld number or two calls from the same number show
   as the right calls; without the header it falls back to the caller's number.
+- **Call-ID of a call the device made**: for a call the person's device placed, `GET /api/me/calls`
+  gives the Call-ID of the device's INVITE (`sip_call_id`), so the phone app finds its own call
+  among two to the same number; it is empty for a call the server rang the device with.
 - **Answer a pending ringing call**: a waking phone app calls `POST /api/me/calls/{id}/answer` with
   its `device_id` to take the exact ringing call it showed from push. The engine checks that the
   device belongs to the signed-in person's extension and that the call is ringing that extension or

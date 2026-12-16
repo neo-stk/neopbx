@@ -58,6 +58,10 @@ type Leg struct {
 	// DialStatus is the last status of the dial, for legs the engine
 	// dialled.
 	DialStatus asterisk.DialStatus
+	// SIPCallID is the Call-ID of the INVITE a device sent for its own
+	// call (the caller leg of a device's call), "" until Asterisk told it.
+	// The phone app finds its call among the person's by it (#761).
+	SIPCallID string
 	// Gone is set when the channel hung up or left the application.
 	Gone bool
 	// Destroyed is set when Asterisk no longer has the channel.
@@ -472,6 +476,7 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 		from = Extension{ID: dev.ExtensionID}
 	}
 	c.setCaller(dev, from)
+	e.readSIPCallID(c.caller)
 	pctx, pcancel := e.command()
 	code := e.pickupCode(pctx)
 	// An emergency number is never a pickup, also when it starts like the
@@ -484,6 +489,35 @@ func (e *Engine) routeDeviceCall(c *Call, ch asterisk.Channel) {
 	}
 	c.publish(LiveCallStarted)
 	e.routeNumber(c, dev, from, ch.Dialplan.Extension, false)
+}
+
+// sipCallIDVar is the channel function that gives the Call-ID of the
+// INVITE that made a PJSIP channel.
+const sipCallIDVar = "CHANNEL(pjsip,call-id)"
+
+// readSIPCallID asks Asterisk for the Call-ID of the INVITE behind a
+// device's own call, outside the loop, so routing never waits for it (an
+// emergency call least of all). Sync waits for the answer.
+func (e *Engine) readSIPCallID(l *Leg) {
+	e.stopsOut.Add(1)
+	port, parent, timeout, ch := e.port, e.runCtx, e.cfg.CommandTimeout, l.Channel
+	go func() {
+		ctx, cancel := context.WithTimeout(parent, timeout)
+		v, err := port.Variable(ctx, ch, sipCallIDVar)
+		cancel()
+		if !e.post(func() {
+			defer e.stopsOut.Add(-1)
+			if err != nil {
+				if !errors.Is(err, asterisk.ErrNotFound) {
+					e.log.Debug("no SIP Call-ID for a device's call", "channel", ch, "err", err)
+				}
+				return
+			}
+			l.SIPCallID = strings.TrimSpace(v)
+		}) {
+			e.stopsOut.Add(-1)
+		}
+	}()
 }
 
 // setCaller fills the caller's side of the record from its device.

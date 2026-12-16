@@ -226,6 +226,10 @@ func (p *Phone) Dial(number string) asterisk.ChannelID {
 	return p.DialFrom("neopbx-devices", number, "device")
 }
 
+// SIPCallID is the Call-ID of the INVITE behind a call a phone made
+// (DialFrom).
+func SIPCallID(id asterisk.ChannelID) string { return "fake-" + string(id) + "@phone.example" }
+
 // DialFrom is Dial from another dialplan context with other arguments of
 // the application, such as a website visitor's call ("neopbx-guests",
 // "guest").
@@ -245,8 +249,9 @@ func (p *Phone) DialFrom(context, number string, args ...string) asterisk.Channe
 		},
 		inApp: f.connected,
 		phone: p,
-		vars:  map[string]string{},
 	}
+	// Every INVITE has a Call-ID; Asterisk gives it as CHANNEL(pjsip,call-id).
+	c.vars = map[string]string{"CHANNEL(pjsip,call-id)": SIPCallID(c.ID)}
 	f.channels[c.ID] = c
 	p.channels = append(p.channels, c.ID)
 	if !c.inApp && !f.endpointWatchedLocked(c) {

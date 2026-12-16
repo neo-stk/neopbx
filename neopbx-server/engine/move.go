@@ -707,6 +707,10 @@ type OwnCall struct {
 	// DeviceID is the person's device in the call now; "" while the call
 	// rings at their devices.
 	DeviceID string
+	// SIPCallID is the Call-ID of the INVITE the person's device sent,
+	// for a call the device made; "" for a call the server rang it with
+	// (that INVITE names the call in X-NeoPBX-Call).
+	SIPCallID string
 	// RingingDeviceIDs are the person's devices that ring for it.
 	RingingDeviceIDs []string
 	// Movable is set when the person may move it now (MoveCall).
@@ -727,9 +731,11 @@ func (e *Engine) OwnCalls(ctx context.Context, extensionID string) ([]OwnCall, e
 			oc := OwnCall{}
 			if l, err := c.moverLeg(extensionID); err == nil {
 				oc.DeviceID = l.Device.ID
+				oc.SIPCallID = l.SIPCallID
 				oc.Movable = c.move == nil && c.holder != l
 			} else if c.state != CallTalking && c.caller != nil && !c.caller.Gone && c.caller.Device.ExtensionID == extensionID {
 				oc.DeviceID = c.caller.Device.ID
+				oc.SIPCallID = c.caller.SIPCallID
 			}
 			if c.state != CallTalking {
 				seen := map[string]bool{}
