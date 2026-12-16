@@ -207,6 +207,11 @@ machine first when the line has fax detection ([fax.md](fax.md#fax-detection)).
 
 ## Emergency calls
 
+A line can be the server's or a department's emergency line only when it carries the emergency
+caller ID: a line that sets the user in From needs **Caller ID in** set to P-Asserted-Identity.
+Choosing another line, or changing an emergency line's caller ID setting so it no longer carries
+the number, is refused with `emergency_line_hides_caller_id` (#921).
+
 `GET /api/emergency` says what an emergency call does with the engine's own decision
 (`engine.Routing.EmergencyTrunks`, which `engine.Decide` and the emergency dry run use), worked out
 by `lines.Plan`:

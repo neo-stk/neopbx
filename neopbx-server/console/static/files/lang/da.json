@@ -448,6 +448,7 @@
     "email_invalid": "Dette er ikke en e-mailadresse.",
     "email_nothing_to_confirm": "Der er ingen adresse at bekræfte.",
     "emergency_check_rate_limited": "Du har tjekket mange numre på kort tid. Vent et minut, og prøv igen.",
+    "emergency_line_hides_caller_id": "Denne linje sætter brugeren i From, så den kan kun sende nødnummeret, når “Vist nummer i” står på P-Asserted-Identity. Vælg det, eller vælg en anden nødlinje.",
     "endpoint_invalid": "Et endpoint er ikke en https-URL.",
     "enrolment_invalid": "Denne opsætningskode virker ikke. Vis en ny i din konto, og scan den igen.",
     "export_format_invalid": "Vælg CSV eller PDF.",

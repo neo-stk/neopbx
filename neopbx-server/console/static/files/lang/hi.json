@@ -448,6 +448,7 @@
     "email_invalid": "यह ईमेल पता नहीं है।",
     "email_nothing_to_confirm": "पुष्टि करने के लिए कोई पता नहीं है।",
     "emergency_check_rate_limited": "आपने थोड़े समय में कई नंबर जाँचे हैं। एक मिनट रुकें और फिर से कोशिश करें।",
+    "emergency_line_hides_caller_id": "यह लाइन From में उपयोगकर्ता डालती है, इसलिए यह आपातकालीन नंबर तभी भेजती है जब “दिखने वाला नंबर इसमें” P-Asserted-Identity पर हो। इसे सेट करें या कोई दूसरी आपातकालीन लाइन चुनें।",
     "endpoint_invalid": "कोई endpoint https URL नहीं है।",
     "enrolment_invalid": "यह सेटअप कोड काम नहीं करता। अपने खाते में नया कोड दिखाएँ और उसे फिर से स्कैन करें।",
     "export_format_invalid": "CSV या PDF चुनें।",

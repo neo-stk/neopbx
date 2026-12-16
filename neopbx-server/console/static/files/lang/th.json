@@ -448,6 +448,7 @@
     "email_invalid": "นี่ไม่ใช่ที่อยู่อีเมล",
     "email_nothing_to_confirm": "ไม่มีที่อยู่ที่ต้องยืนยัน",
     "emergency_check_rate_limited": "คุณตรวจสอบหมายเลขจำนวนมากในเวลาสั้นๆ โปรดรอหนึ่งนาทีแล้วลองอีกครั้ง",
+    "emergency_line_hides_caller_id": "สายนี้ใส่ผู้ใช้ไว้ใน From จึงส่งหมายเลขฉุกเฉินได้เฉพาะเมื่อ “หมายเลขที่แสดงอยู่ใน” เป็น P-Asserted-Identity ตั้งค่านี้หรือเลือกสายฉุกเฉินอื่น",
     "endpoint_invalid": "มี endpoint ที่ไม่ใช่ URL แบบ https",
     "enrolment_invalid": "รหัสตั้งค่านี้ใช้ไม่ได้ แสดงรหัสใหม่ในบัญชีของคุณแล้วสแกนอีกครั้ง",
     "export_format_invalid": "เลือก CSV หรือ PDF",

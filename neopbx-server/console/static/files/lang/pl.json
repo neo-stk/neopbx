@@ -448,6 +448,7 @@
     "email_invalid": "To nie jest adres e-mail.",
     "email_nothing_to_confirm": "Nie ma adresu do potwierdzenia.",
     "emergency_check_rate_limited": "W krótkim czasie sprawdzono wiele numerów. Poczekaj minutę i spróbuj ponownie.",
+    "emergency_line_hides_caller_id": "Ta linia ustawia użytkownika w From, więc przekazuje numer alarmowy tylko wtedy, gdy „Prezentowany numer w” to P-Asserted-Identity. Ustaw to albo wybierz inną linię alarmową.",
     "endpoint_invalid": "Któryś endpoint nie jest adresem https.",
     "enrolment_invalid": "Ten kod konfiguracji nie działa. Wyświetl nowy na swoim koncie i zeskanuj go ponownie.",
     "export_format_invalid": "Wybierz CSV lub PDF.",

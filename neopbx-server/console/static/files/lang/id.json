@@ -448,6 +448,7 @@
     "email_invalid": "Ini bukan alamat email.",
     "email_nothing_to_confirm": "Tidak ada alamat untuk dikonfirmasi.",
     "emergency_check_rate_limited": "Anda telah memeriksa banyak nomor dalam waktu singkat. Tunggu satu menit lalu coba lagi.",
+    "emergency_line_hides_caller_id": "Saluran ini menaruh pengguna di From, jadi nomor darurat hanya terkirim jika “Nomor tampilan di” diatur ke P-Asserted-Identity. Atur itu atau pilih saluran darurat lain.",
     "endpoint_invalid": "Sebuah endpoint bukan URL https.",
     "enrolment_invalid": "Kode penyiapan ini tidak berfungsi. Tampilkan kode baru di akun Anda dan pindai lagi.",
     "export_format_invalid": "Pilih CSV atau PDF.",

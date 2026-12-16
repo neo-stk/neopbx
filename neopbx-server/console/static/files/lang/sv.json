@@ -448,6 +448,7 @@
     "email_invalid": "Det här är ingen e-postadress.",
     "email_nothing_to_confirm": "Det finns ingen adress att bekräfta.",
     "emergency_check_rate_limited": "Du har kontrollerat många nummer på kort tid. Vänta en minut och försök igen.",
+    "emergency_line_hides_caller_id": "Den här linjen sätter användaren i From, så den kan bara skicka nödnumret när ”Visat nummer i” är P-Asserted-Identity. Ställ in det eller välj en annan nödlinje.",
     "endpoint_invalid": "En slutpunkt är ingen https-URL.",
     "enrolment_invalid": "Den här konfigurationskoden fungerar inte. Visa en ny i ditt konto och skanna den igen.",
     "export_format_invalid": "Välj CSV eller PDF.",

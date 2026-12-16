@@ -448,6 +448,7 @@
     "email_invalid": "Esto no es una dirección de correo electrónico.",
     "email_nothing_to_confirm": "No hay ninguna dirección que confirmar.",
     "emergency_check_rate_limited": "Has comprobado muchos números en poco tiempo. Espera un minuto y vuelve a intentarlo.",
+    "emergency_line_hides_caller_id": "Esta línea pone el usuario en From, así que solo transmite el número de emergencia con «Número saliente en» en P-Asserted-Identity. Cámbialo o elige otra línea de emergencias.",
     "endpoint_invalid": "Un endpoint no es una URL https.",
     "enrolment_invalid": "Este código de configuración no funciona. Muestra uno nuevo en tu cuenta y escanéalo de nuevo.",
     "export_format_invalid": "Elige CSV o PDF.",

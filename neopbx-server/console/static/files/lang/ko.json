@@ -448,6 +448,7 @@
     "email_invalid": "이메일 주소가 아닙니다.",
     "email_nothing_to_confirm": "확인할 주소가 없습니다.",
     "emergency_check_rate_limited": "짧은 시간에 많은 번호를 확인했습니다. 1분 후에 다시 시도하세요.",
+    "emergency_line_hides_caller_id": "이 회선은 From에 사용자를 넣기 때문에 '표시 번호 헤더'가 P-Asserted-Identity일 때만 긴급 전화 번호를 보냅니다. 이를 설정하거나 다른 긴급 전화 회선을 선택하세요.",
     "endpoint_invalid": "엔드포인트 중 하나가 https URL이 아닙니다.",
     "enrolment_invalid": "이 설정 코드는 사용할 수 없습니다. 계정에서 새 코드를 표시하고 다시 스캔하세요.",
     "export_format_invalid": "CSV 또는 PDF를 선택하세요.",

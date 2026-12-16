@@ -2,6 +2,7 @@ package calling
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -384,10 +385,13 @@ func TestEmergencyRoutesTryTrunksThatHideTheCallerIDLast(t *testing.T) {
 			t.Errorf("route with the PAI trunk off: %q", got)
 		}
 
-		// The PPI trunk chosen as the emergency trunk is refused.
-		f.tx(func(tx *store.Tx) error {
+		// The PPI trunk cannot be chosen as the emergency trunk, and the
+		// configuration stays valid (#921).
+		if err := f.try(func(tx *store.Tx) error {
 			return f.s.SetServerEmergency(f.ctx, tx, "DE", "30", idText(hidden), "+493023125000")
-		})
+		}); !errors.Is(err, ErrEmergencyLineHidesCallerID) {
+			t.Errorf("a PPI trunk chosen as the emergency trunk: %v", err)
+		}
 		f.s.Changed()
 		m = pbx.Model{Asterisk: astconf.Defaults()}
 		m.Asterisk.System.ARIPassword = "test-only-ari-password"
@@ -395,8 +399,8 @@ func TestEmergencyRoutesTryTrunksThatHideTheCallerIDLast(t *testing.T) {
 		if err := f.s.Part().Fill(f.ctx, &m); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := astconf.Render(m.Asterisk); err == nil || !strings.Contains(err.Error(), "send_pai") {
-			t.Errorf("a chosen emergency trunk that hides the caller ID was accepted: %v", err)
+		if _, err := astconf.Render(m.Asterisk); err != nil {
+			t.Errorf("the configuration: %v", err)
 		}
 	})
 }

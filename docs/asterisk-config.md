@@ -317,7 +317,11 @@ What Validate refuses so the failsafe keeps working:
   sets `from_user` without `send_pai`. With `from_user`, the From header carries the account's
   user instead of the caller ID, so the emergency caller ID reaches the provider only in
   P-Asserted-Identity. A trunk the route adds by itself is never refused: `calling.Part` puts such
-  trunks after those that carry the caller ID, and they are tried last (decision P42).
+  trunks after those that carry the caller ID, and they are tried last (decision P42). The API
+  refuses to choose such a line as the server's or a department's emergency line, and refuses a
+  change that would make a chosen one such a line (`emergency_line_hides_caller_id`). A chosen line
+  that is one anyway (written before that check) is not marked chosen: it is tried as a line the
+  route adds by itself, the server logs a warning, and the rest of the configuration still applies.
   `astconf.FirstHopWithoutCallerID` tells the status when the first trunk of a route is one.
 - A route that names an unknown trunk, a trunk twice or more than 16 trunks.
 - A trunk contact user that starts with `_`, is only dashes, or is one of Asterisk's special

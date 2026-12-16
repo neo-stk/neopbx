@@ -510,6 +510,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		r.DIDs[d.Number] = ed
 	}
 	formats := map[string]numbering.Format{}
+	carries := map[string]bool{}
 	for _, t := range trunks {
 		password, err := s.TrunkPassword(t)
 		if err != nil {
@@ -550,6 +551,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		}
 		r.Trunks[et.ID] = et
 		formats[et.ID] = profile.CallerIDFormat
+		carries[et.ID] = at.CarriesCallerID()
 		if t.Enabled {
 			snap.model.trunks = append(snap.model.trunks, at)
 		}
@@ -570,7 +572,14 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			if cid == "" {
 				cid = t.MainNumber
 			}
-			hop := astconf.EmergencyHop{TrunkID: id, Chosen: chosen[id]}
+			// A chosen line that cannot carry the caller ID (its settings
+			// changed outside the checks of the API, #921) is tried as a
+			// line the route adds by itself, so the rest of the
+			// configuration still applies
+			hop := astconf.EmergencyHop{TrunkID: id, Chosen: chosen[id] && carries[id]}
+			if chosen[id] && !carries[id] {
+				logging.Logf("calling", "WARN: emergency line %s cannot carry the emergency caller ID (it sets the user in From without P-Asserted-Identity); choose another emergency line", id)
+			}
 			if cid != "" {
 				hop.CallerID = plan.Format(cid, formats[id])
 			}

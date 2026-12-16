@@ -379,6 +379,15 @@ func (s *Store) UpdateTrunk(ctx context.Context, tx *store.Tx, t Trunk, password
 	if err := checkTrunk(t, plain); err != nil {
 		return err
 	}
+	// An emergency line keeps carrying the emergency caller ID: a change
+	// that would lose it waits until another line is chosen (#921)
+	if !carriesCallerID(t) {
+		if is, err := emergencyLine(ctx, tx, t.ID); err != nil {
+			return err
+		} else if is {
+			return ErrEmergencyLineHidesCallerID
+		}
+	}
 	if err := checkDestination(ctx, tx, t.DefaultDestination); err != nil {
 		return err
 	}

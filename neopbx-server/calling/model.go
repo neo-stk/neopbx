@@ -68,6 +68,10 @@ var (
 	ErrTrunkInvalid         = invalid("trunk_invalid")
 	ErrTemplateNotFound     = notFound("template_not_found")
 	ErrTrunkInUse           = conflict("trunk_in_use")
+	// ErrEmergencyLineHidesCallerID: a line that sets the user in From
+	// without P-Asserted-Identity cannot carry the emergency caller ID,
+	// so it cannot be an emergency line (#921).
+	ErrEmergencyLineHidesCallerID = invalid("emergency_line_hides_caller_id")
 	ErrDIDNotFound          = notFound("did_not_found")
 	ErrDIDTaken             = conflict("did_taken")
 	ErrDestinationInvalid   = invalid("destination_invalid")
