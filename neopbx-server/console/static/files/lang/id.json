@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "Diparkir di {slot} oleh {name}",
+      "parked": "{name} diparkir.",
       "take": "Ambil kembali",
       "waiting": "{name}, menunggu {time}"
     },

@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "{name}님이 {slot}에 파킹",
+      "parked": "{name} 통화를 파킹했습니다.",
       "take": "다시 받기",
       "waiting": "{name}, 대기 {time}"
     },

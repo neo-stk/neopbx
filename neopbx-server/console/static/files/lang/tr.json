@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "{name} tarafından {slot} üzerine park edildi",
+      "parked": "{name} park edildi.",
       "take": "Geri al",
       "waiting": "{name}, bekliyor {time}"
     },

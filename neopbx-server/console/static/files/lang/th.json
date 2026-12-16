@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "{name} พักสายไว้ที่ {slot}",
+      "parked": "พักสาย {name} แล้ว",
       "take": "รับสายคืน",
       "waiting": "{name} รอ {time}"
     },

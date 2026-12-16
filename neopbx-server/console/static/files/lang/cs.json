@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "Zaparkováno na {slot}, zaparkoval(a) {name}",
+      "parked": "{name} je zaparkováno.",
       "take": "Převzít zpět",
       "waiting": "{name}, čeká {time}"
     },

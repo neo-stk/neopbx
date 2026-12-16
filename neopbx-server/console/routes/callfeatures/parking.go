@@ -32,11 +32,33 @@ func (h *handlers) registerParking() {
 }
 
 // myParkedCall is a parked call the signed-in person may take back, with
-// the slot it waits on.
+// the slot it waits on. Its parties carry no extension ids: the list
+// reaches everyone with an extension, and Take back needs only the call
+// and the slot.
 type myParkedCall struct {
-	parking.ParkedCall
-	SlotNumber string `json:"slot_number"`
-	SlotName   string `json:"slot_name"`
+	CallID     string        `json:"call_id"`
+	SlotID     string        `json:"slot_id"`
+	SlotNumber string        `json:"slot_number"`
+	SlotName   string        `json:"slot_name"`
+	Party      myParkedParty `json:"party"`
+	Parker     myParkedParty `json:"parker"`
+	ParkedAt   httpx.Time    `json:"parked_at"`
+	ReturnsAt  httpx.Time    `json:"returns_at"`
+}
+
+// myParkedParty is who waits or who parked, as the caller shows them.
+type myParkedParty struct {
+	Extension string `json:"extension"`
+	Name      string `json:"name"`
+	Number    string `json:"number"`
+}
+
+func myParked(pc engine.ParkedCall, s engine.ParkSlot) myParkedCall {
+	party := func(p engine.Party) myParkedParty {
+		return myParkedParty{Extension: p.Extension, Name: p.Name, Number: p.Number}
+	}
+	return myParkedCall{CallID: pc.CallID, SlotID: pc.SlotID, SlotNumber: s.Number, SlotName: s.Name,
+		Party: party(pc.Party), Parker: party(pc.Parker), ParkedAt: httpx.TimeOf(pc.ParkedAt), ReturnsAt: httpx.TimeOf(pc.ReturnsAt)}
 }
 
 // myParked lists the calls parked now that the signed-in person's
@@ -78,7 +100,7 @@ func (h *handlers) myParked(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		for _, pc := range parked[s.ID] {
-			all = append(all, myParkedCall{ParkedCall: parkedView(pc), SlotNumber: s.Number, SlotName: s.Name})
+			all = append(all, myParked(pc, s))
 		}
 	}
 	slices.SortStableFunc(all, func(a, b myParkedCall) int { return a.ParkedAt.Time.Compare(b.ParkedAt.Time) })

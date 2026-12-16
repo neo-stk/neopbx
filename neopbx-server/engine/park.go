@@ -421,7 +421,11 @@ func (a *parkApp) Leave(c *Call) {
 func (a *parkApp) parked() ParkedCall {
 	c := a.call
 	pc := ParkedCall{CallID: c.ID, SlotID: a.slot.ID, ParkedAt: a.parkedAt, ReturnsAt: a.parkedAt.Add(a.slot.timeout())}
-	if c.caller != nil {
+	// An outside caller who hid their number shows neither number nor
+	// name: lists of parked calls reach more people than the phones that
+	// rang, and the carrier's name of a hidden caller stays hidden too, as
+	// in LineCaller
+	if c.caller != nil && !c.caller.anonymous {
 		pc.Party = c.partyOf(c.caller)
 	}
 	pc.Parker = Party{ExtensionID: a.parker.ID, Extension: a.parker.Number, Name: a.parker.Name}

@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "Parcat pe {slot} de {name}",
+      "parked": "{name} este parcat.",
       "take": "Preia înapoi",
       "waiting": "{name}, așteaptă {time}"
     },

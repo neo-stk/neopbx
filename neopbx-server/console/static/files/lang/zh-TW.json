@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "由 {name} 停泊於 {slot}",
+      "parked": "已停泊 {name}。",
       "take": "取回",
       "waiting": "{name}，等待 {time}"
     },

@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "Pysäköity paikkaan {slot}, pysäköijä {name}",
+      "parked": "{name} on pysäköity.",
       "take": "Ota takaisin",
       "waiting": "{name}, odottaa {time}"
     },

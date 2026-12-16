@@ -2016,6 +2016,7 @@
     },
     "park": {
       "on_slot": "{name} が {slot} にパーク",
+      "parked": "{name} をパークしました。",
       "take": "取り戻す",
       "waiting": "{name}、待機 {time}"
     },

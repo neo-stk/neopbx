@@ -59,10 +59,21 @@ type AppEnrolment struct {
 }
 
 // PublishParking puts a slot's change on the bus for the console's
-// sockets: people with parking.view in the slot's department get it.
-func PublishParking(bus *events.Bus, slot ParkSlot) {
-	publish(bus, &Message{Type: TypeParking, Parking: &slot,
-		Audience: Audience{Permission: "parking.view", Department: parseID(slot.DepartmentID)}})
+// sockets: people with parking.view in the slot's department, and the
+// people who may take a call back from the slot (parking.Reaches), so the
+// web caller's parked calls follow without polling (#932): in
+// multi-company mode the members of the slot's department, otherwise
+// everyone signed in. The message says only the slot and how many calls
+// wait there; GET /api/me/parked holds the calls.
+func PublishParking(bus *events.Bus, slot ParkSlot, multi bool) {
+	dept := parseID(slot.DepartmentID)
+	a := Audience{Permission: "parking.view", Department: dept}
+	if multi {
+		a.MemberDepartments = []int64{dept}
+	} else {
+		a.PublishedDepartment = true
+	}
+	publish(bus, &Message{Type: TypeParking, Parking: &slot, Audience: a})
 }
 
 // PublishConference puts a room's change on the bus: people with

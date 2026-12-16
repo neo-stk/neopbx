@@ -51,10 +51,10 @@ func frameOf(t *testing.T, g *access.Grants, ext string, ms []*live.Message) str
 
 func TestParkingConferenceAndHotDeskMessagesReachWhoMaySeeThem(t *testing.T) {
 	viewer := access.TestGrants(map[int64][]string{7: {"parking.view", "conference.view", "device.view"}})
-	nobody := access.TestGrants(map[int64][]string{7: {"call.view"}})
+	nobody := access.TestGrants(map[int64][]string{9: {"call.view"}})
 
 	slot := published(t, func(bus *events.Bus) {
-		live.PublishParking(bus, live.ParkSlot{ID: "3", DepartmentID: "7", Number: "700", Calls: 1})
+		live.PublishParking(bus, live.ParkSlot{ID: "3", DepartmentID: "7", Number: "700", Calls: 1}, true)
 	})
 	if len(slot) != 1 || slot[0].Type != live.TypeParking {
 		t.Fatalf("parking published %+v", slot)
@@ -68,18 +68,30 @@ func TestParkingConferenceAndHotDeskMessagesReachWhoMaySeeThem(t *testing.T) {
 		t.Errorf("parking frame %q", f)
 	}
 	if f := frameOf(t, nobody, "", slot); f != "" {
-		t.Errorf("a socket without parking.view got %s", f)
+		t.Errorf("a socket of another company without parking.view got %s", f)
+	}
+	// Who may take a call back from the slot gets it too (#932): in
+	// multi-company mode a member of its department, otherwise everyone
+	member := access.TestGrants(map[int64][]string{7: {"call.view"}})
+	if f := frameOf(t, member, "", slot); f == "" {
+		t.Error("a member of the slot's department did not get the change")
+	}
+	single := published(t, func(bus *events.Bus) {
+		live.PublishParking(bus, live.ParkSlot{ID: "3", DepartmentID: "7", Number: "700", Calls: 1}, false)
+	})
+	if f := frameOf(t, nobody, "", single); f == "" {
+		t.Error("with one company, someone of another department did not get the change")
 	}
 	other := published(t, func(bus *events.Bus) {
-		live.PublishParking(bus, live.ParkSlot{ID: "4", DepartmentID: "8", Number: "800"})
+		live.PublishParking(bus, live.ParkSlot{ID: "4", DepartmentID: "8", Number: "800"}, true)
 	})
 	if f := frameOf(t, viewer, "", other); f != "" {
 		t.Errorf("a slot of another department reached the socket: %s", f)
 	}
 	// Changes of two slots within a frame both arrive.
 	two := published(t, func(bus *events.Bus) {
-		live.PublishParking(bus, live.ParkSlot{ID: "3", DepartmentID: "7", Number: "700", Calls: 1})
-		live.PublishParking(bus, live.ParkSlot{ID: "6", DepartmentID: "7", Number: "701", Calls: 2})
+		live.PublishParking(bus, live.ParkSlot{ID: "3", DepartmentID: "7", Number: "700", Calls: 1}, true)
+		live.PublishParking(bus, live.ParkSlot{ID: "6", DepartmentID: "7", Number: "701", Calls: 2}, true)
 	})
 	var batch struct {
 		Type   string            `json:"type"`
