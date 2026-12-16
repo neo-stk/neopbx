@@ -425,7 +425,17 @@ func printerDescriptor(name string) (string, error) {
 }
 
 // runsElevated reports a program with an administrator's full rights (an
-// elevated process, or one where UAC is off): its steps need no prompt.
+// elevated process, or one where UAC is off): its steps need no prompt. A
+// token filtered from an elevated one (the Administrators group for deny
+// only) still says it is elevated, so the group itself must be enabled.
 func runsElevated() bool {
-	return windows.GetCurrentProcessToken().IsElevated()
+	if !windows.GetCurrentProcessToken().IsElevated() {
+		return false
+	}
+	admins, err := windows.CreateWellKnownSid(windows.WinBuiltinAdministratorsSid)
+	if err != nil {
+		return false
+	}
+	member, err := windows.Token(0).IsMember(admins)
+	return err == nil && member
 }
