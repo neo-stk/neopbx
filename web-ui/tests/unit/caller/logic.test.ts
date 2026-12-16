@@ -354,6 +354,8 @@ describe('call views', () => {
 		transferring: false,
 		quality: null,
 		recovering_since: null,
+		microphone_off: false,
+		microphone_missing: false,
 		...over
 	});
 	const ctx = (over: Partial<ViewContext> = {}): ViewContext => ({

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { audioDevices } from '#lib/softphone/media.ts';
+import { audioDevices, browserMedia } from '#lib/softphone/media.ts';
 
 const d = (kind: MediaDeviceKind, deviceId: string, label = '') => ({ kind, deviceId, label });
 
@@ -34,5 +34,75 @@ describe('audioDevices', () => {
 		];
 		expect(audioDevices(all, 'audioinput')).toEqual([{ id: 'mic', label: 'Microphone' }]);
 		expect(audioDevices(all, 'audiooutput')).toEqual([{ id: 'out', label: 'Speakers' }]);
+	});
+});
+
+describe('the silent track of an emergency call', () => {
+	/** An AudioContext held suspended until a click lets it run, as Chromium's autoplay policy does. */
+	class HeldContext extends EventTarget {
+		static made: HeldContext[] = [];
+		state: AudioContextState = 'suspended';
+		allowed = false;
+		resumes = 0;
+		constructor() {
+			super();
+			HeldContext.made.push(this);
+		}
+		createConstantSource() {
+			return { offset: { value: 1 }, connect() {}, start() {}, stop() {} };
+		}
+		createMediaStreamDestination() {
+			return { stream: { getTracks: () => [] } };
+		}
+		async resume() {
+			this.resumes++;
+			if (this.allowed && this.state === 'suspended') {
+				this.state = 'running';
+				this.dispatchEvent(new Event('statechange'));
+			}
+		}
+		async close() {
+			this.state = 'closed';
+		}
+	}
+
+	it('runs at the next click on the page when the browser held it suspended (P84b (1))', async () => {
+		const real = globalThis.AudioContext;
+		globalThis.AudioContext = HeldContext as unknown as typeof AudioContext;
+		try {
+			const s = browserMedia().silence();
+			const ctx = HeldContext.made.at(-1)!;
+			expect(ctx.state).toBe('suspended');
+			// A key pressed before the browser allows it: still held, still listening
+			window.dispatchEvent(new KeyboardEvent('keydown'));
+			expect(ctx.state).toBe('suspended');
+			ctx.allowed = true;
+			window.dispatchEvent(new Event('pointerdown'));
+			await Promise.resolve();
+			expect(ctx.state).toBe('running');
+			// Running: later clicks leave it alone
+			const n = ctx.resumes;
+			window.dispatchEvent(new Event('pointerdown'));
+			expect(ctx.resumes).toBe(n);
+			s.stop();
+			expect(ctx.state).toBe('closed');
+		} finally {
+			globalThis.AudioContext = real;
+		}
+	});
+
+	it('stops listening when the call ends while it is held', () => {
+		const real = globalThis.AudioContext;
+		globalThis.AudioContext = HeldContext as unknown as typeof AudioContext;
+		try {
+			const s = browserMedia().silence();
+			const ctx = HeldContext.made.at(-1)!;
+			s.stop();
+			const n = ctx.resumes;
+			window.dispatchEvent(new Event('pointerdown'));
+			expect(ctx.resumes).toBe(n);
+		} finally {
+			globalThis.AudioContext = real;
+		}
 	});
 });

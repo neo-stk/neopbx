@@ -121,6 +121,12 @@ func TestAWaitingDeliveryTheWebhookNoLongerReachesIsNeverSent(t *testing.T) {
 		aCall := queue("call.record", support, "A Support call")
 		supportFax := queue("fax.received", support, "A Support fax")
 		hooks.Changed()
+		// The rows were written behind the service's back, which nothing
+		// nudges: the running loop would find them only at its next poll,
+		// up to 5 s later, as long as the wait below (#1912). Run one step
+		// here, which tries every due delivery before it returns; the loop's
+		// claim keeps it from trying one twice.
+		hooks.Step(t.Context(), nil, nil)
 		status := func(event int64) (string, string) {
 			var st, msg string
 			_ = db.QueryRow(t.Context(), `SELECT status, error FROM webhook_deliveries WHERE event_id = ?`, event).Scan(&st, &msg)

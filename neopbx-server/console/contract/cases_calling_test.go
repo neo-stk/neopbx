@@ -144,6 +144,10 @@ func init() {
 		contract.Case{Name: "emergency", Path: "/api/emergency"},
 		contract.Case{Name: "emergency-numbers", Path: "/api/emergency/numbers"},
 		contract.Case{
+			Name: "emergency-check", Method: "POST", Path: "/api/emergency/check",
+			Body: map[string]any{"number": "0112##"},
+		},
+		contract.Case{
 			Name: "emergency-set-without-caller-id", Method: "PUT", Path: "/api/emergency",
 			Body: map[string]any{"caller_id": ""}, Roles: contract.Roles("system_admin"),
 		},
