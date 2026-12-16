@@ -1697,6 +1697,13 @@ so a phone system sends no wake at all for a kind that is off. On iOS that matte
 system shows an alert wake (`push_message`, `push_voicemail`, `push_fax`) by itself until a
 notification service extension exists (#861).
 
+The app's icon carries the count of missed calls, new voicemail and unread chat, the sum the
+tabs show (`phoneIconBadgeKeeperProvider`, `lib/features/shell/app_icon_badge.dart`). It is
+set whenever the count changes while the app runs, a wake's run in the background included,
+and once more when the app leaves the screen, through `setBadge` on `org.neopbx.app/phone`:
+iOS sets the icon's badge (`setBadgeCount`), Android keeps the number for the app's
+notifications (`Notification.Builder.setNumber`), which launchers that show a number read.
+
 ### Locked phones, Doze and Do Not Disturb
 
 The relay sends Android high-priority data messages, which Doze and app standby deliver and which

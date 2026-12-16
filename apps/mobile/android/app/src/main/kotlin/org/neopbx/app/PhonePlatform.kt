@@ -67,6 +67,13 @@ class PhonePlatform(context: Context) :
             "region" -> result.success(Locale.getDefault().country.trim().uppercase(Locale.US).takeIf { it.length == 2 })
             "deviceModel" -> result.success(readableModel())
             "networkStatus" -> result.success(currentNetworkStatus())
+            "setBadge" -> {
+                // Missed calls, new voicemail and unread chat (#862): the
+                // number the app's notifications carry for launchers that
+                // show one.
+                AppBadge.set(appContext, call.argument<Int>("count") ?: 0)
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
     }
