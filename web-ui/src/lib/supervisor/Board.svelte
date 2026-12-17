@@ -2,7 +2,8 @@
   A wallboard: a queue's or a group of queues' numbers, read across a
   room. Plain large sentences and rows, no tiles and no charts: who waits,
   the longest wait, the service level against the SLA time, the calls of
-  the day, a row per queue on a board of several, and the agents by state.
+  the day, the chats beside the calls when there are any, a row per queue
+  on a board of several, and the agents by state.
   The text grows with the screen from the type tokens. Used by the
   console's board page and the kiosk page.
 -->
@@ -13,6 +14,8 @@
 	import {
 		agentGroups,
 		boardSLA,
+		chatLines,
+		chatLongestWaitSeconds,
 		dayLines,
 		headNumbers,
 		longestWaitSeconds,
@@ -20,7 +23,7 @@
 		waitingLine,
 		type Line
 	} from '#lib/supervisor/board.ts';
-	import { waitedSeconds } from '#lib/queues/queues.ts';
+	import { hasChats, waitedSeconds } from '#lib/queues/queues.ts';
 	import Notice from '#lib/ui/Notice.svelte';
 	import Status from '#lib/ui/Status.svelte';
 	import Table from '#lib/ui/Table.svelte';
@@ -41,6 +44,9 @@
 	const longest = $derived(longestWaitSeconds(head, now));
 	const sla = $derived(serviceLevelLine(head, boardSLA(board)));
 	const day = $derived(dayLines(head));
+	const chats = $derived(chatLines(head, boardSLA(board)));
+	const chatLongest = $derived(chatLongestWaitSeconds(head, now));
+	const queuesWithChats = $derived(board.queues.some((q) => hasChats(q.numbers.chats)));
 	const groups = $derived(agentGroups(board));
 	const since = $derived(board.queues.find((q) => q.counters_since)?.counters_since ?? null);
 
@@ -59,7 +65,10 @@
 		{ id: 'longest', label: t('wallboard.col_longest'), cell: longestCell, align: 'num' },
 		{ id: 'answered', label: t('wallboard.col_answered'), cell: answeredCell, align: 'num' },
 		{ id: 'abandoned', label: t('wallboard.col_abandoned'), cell: abandonedCell, align: 'num' },
-		{ id: 'sla', label: t('wallboard.col_service_level'), cell: slaCell, align: 'num' }
+		{ id: 'sla', label: t('wallboard.col_service_level'), cell: slaCell, align: 'num' },
+		...(queuesWithChats
+			? [{ id: 'chats', label: t('wallboard.col_chats'), cell: chatsCell, align: 'num' as const }]
+			: [])
 	]);
 </script>
 
@@ -70,6 +79,7 @@
 		)}{:else}{t('wallboard.none')}{/if}{/snippet}
 {#snippet answeredCell(q: Row)}{formatNumber(q.numbers.answered)}{/snippet}
 {#snippet abandonedCell(q: Row)}{formatNumber(q.numbers.abandoned)}{/snippet}
+{#snippet chatsCell(q: Row)}{formatNumber(q.numbers.chats.waiting)}{/snippet}
 {#snippet slaCell(q: Row)}{#if q.numbers.service_level_percent !== null}{t('wallboard.percent', {
 			percent: formatNumber(q.numbers.service_level_percent)
 		})}{:else}{t('wallboard.none')}{/if}{/snippet}
@@ -100,6 +110,20 @@
 				<p class="board-since">{t('wallboard.counted_since', { time: formatDateTime(since) })}</p>
 			{/if}
 		</div>
+
+		{#if chats.length}
+			<section class="board-chats" aria-labelledby="board-chats-title">
+				<h3 id="board-chats-title" class="board-section-title">{t('wallboard.chats_title')}</h3>
+				<div class="day">
+					{#each chats as line, i (line.key)}
+						<p class="mid tone-{line.tone ?? 'neutral'}">{say(line)}</p>
+						{#if i === 0 && chatLongest !== null}
+							<p class="mid">{t('wallboard.longest_wait', { duration: formatDuration(chatLongest) })}</p>
+						{/if}
+					{/each}
+				</div>
+			</section>
+		{/if}
 
 		{#if board.queues.length > 1}
 			<section class="board-queues" aria-labelledby="board-queues-title">

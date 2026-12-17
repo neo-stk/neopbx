@@ -53,6 +53,12 @@ func systemOf(code, vars string) *SystemLine {
 	if vars != "" {
 		_ = json.Unmarshal([]byte(vars), &l.Vars)
 	}
+	// Vars that start with "_" are the server's own (queuestats.go).
+	for k := range l.Vars {
+		if strings.HasPrefix(k, "_") {
+			delete(l.Vars, k)
+		}
+	}
 	return l
 }
 

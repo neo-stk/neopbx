@@ -117,3 +117,65 @@ func TestChatOrderFollowsTheStrategy(t *testing.T) {
 		t.Error("ChatOrder changed its input")
 	}
 }
+
+// A change of a queue's chats publishes its live numbers again, for the
+// pages that follow queue.changed, and changes none of its call counters
+// (#523).
+func TestChatsChangedRepublishesTheCallNumbersUnchanged(t *testing.T) {
+	h := newHarness(t)
+	ag := h.agents(1, fake.Behaviour{})
+	k := h.callers(1)
+	h.load(h.queue("q1", "801", Hunt, 1), h.queue("q2", "802", Hunt, 1))
+	k[0].Dial("801")
+	h.settle()
+	ag[0].Answer()
+	h.advance(10 * time.Second)
+	k[0].HangUp()
+	h.settle()
+	before, err := h.m.Live(context.Background(), "q1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.mu.Lock()
+	n := len(h.published)
+	h.mu.Unlock()
+	h.m.ChatsChanged("q1")
+	var got []LiveSummary
+	deadline := time.Now().Add(5 * time.Second)
+	for len(got) == 0 && time.Now().Before(deadline) {
+		h.settle()
+		h.mu.Lock()
+		got = slices.Clone(h.published[n:])
+		h.mu.Unlock()
+	}
+	if len(got) != 1 || got[0].QueueID != "q1" {
+		t.Fatalf("after ChatsChanged published %+v, want q1 once", got)
+	}
+	// Marked as a chat change, so the queue.changed webhook skips it; the
+	// call side's own summaries are not.
+	if !got[0].ChatsOnly {
+		t.Error("the summary of a chat change is not marked ChatsOnly")
+	}
+	h.mu.Lock()
+	for _, s := range h.published[:n] {
+		if s.ChatsOnly {
+			t.Errorf("a summary of the calls is marked ChatsOnly: %+v", s)
+		}
+	}
+	h.mu.Unlock()
+	if got[0].Counters != before.Counters || got[0].Waiting != before.Waiting {
+		t.Errorf("the call numbers changed: %+v, before %+v", got[0].Counters, before.Counters)
+	}
+	if before.Counters.Calls != 1 || before.Counters.Answered != 1 {
+		t.Errorf("the call counters %+v, want the one call", before.Counters)
+	}
+	// An unknown queue publishes nothing.
+	h.m.ChatsChanged("q9")
+	time.Sleep(50 * time.Millisecond)
+	h.settle()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.published) != n+1 {
+		t.Errorf("an unknown queue published %+v", h.published[n+1:])
+	}
+}

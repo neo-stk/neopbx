@@ -132,11 +132,15 @@ type event struct {
 	// lost: the accounts may have lost the conversation; those that can no
 	// longer read it get it as gone, the others as a change.
 	lost bool
+	// leftQueue is the queue a hand on took the conversation from, whose
+	// chat numbers change too.
+	leftQueue string
 }
 
 // publish sends the events on the bus, each to whoever may read its
 // conversation now.
 func (s *Service) publish(ctx context.Context, evs []event) {
+	s.tellQueues(evs)
 	if s.o.Bus == nil {
 		return
 	}

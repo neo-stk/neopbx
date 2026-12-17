@@ -1,7 +1,8 @@
 /**
  * The logic of the queue pages without DOM: the language keys of
- * strategies and agent states, the live numbers as sentences, and the
- * queue sheet's form with its checks and the body it sends.
+ * strategies and agent states, the live numbers and the chats as
+ * sentences, and the queue sheet's form with its checks and the body it
+ * sends.
  */
 
 import type {
@@ -9,6 +10,7 @@ import type {
 	Destination,
 	Queue,
 	QueueBody,
+	QueueChats,
 	QueueLiveSummary,
 	Strategy
 } from '#lib/api/queues.ts';
@@ -111,6 +113,23 @@ export function countersLine(live: QueueLiveSummary | null): Line | null {
 		};
 	}
 	return { key: 'queues.counters', values: { answered: c.answered, abandoned: c.abandoned } };
+}
+
+/** Whether a queue has chats to show: one waits or one was taken (#523) */
+export function hasChats(c: QueueChats): boolean {
+	return c.waiting > 0 || c.taken > 0;
+}
+
+/** A queue's chats as one sentence, beside its calls; null without chats */
+export function chatsLine(c: QueueChats): Line | null {
+	if (!hasChats(c)) return null;
+	if (c.service_level_percent !== null) {
+		return {
+			key: 'queues.chats_summary_sla',
+			values: { waiting: c.waiting, taken: c.taken, percent: c.service_level_percent }
+		};
+	}
+	return { key: 'queues.chats_summary', values: { waiting: c.waiting, taken: c.taken } };
 }
 
 /** A destination as the value of a Select: kind:id, "" for none */

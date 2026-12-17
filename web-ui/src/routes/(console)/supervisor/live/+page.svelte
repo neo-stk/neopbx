@@ -51,7 +51,7 @@
 	import { MODE_KEY } from '#lib/supervisor/forms.ts';
 	import { listenIn } from '#lib/supervisor/listen.ts';
 	import PeopleSheet from '#lib/supervisor/PeopleSheet.svelte';
-	import { AGENT_STATE_KEY } from '#lib/queues/queues.ts';
+	import { AGENT_STATE_KEY, hasChats } from '#lib/queues/queues.ts';
 	import type { AgentState } from '#lib/api/queues.ts';
 	import {
 		activeCallsForBoard,
@@ -753,6 +753,16 @@
 		callback: 'queues.caller_callback'
 	};
 
+	/** A queue's chats beside its calls, '' while it has none (#523) */
+	function queueChats(q: SupervisorLiveBoard['queues'][number]): string {
+		const c = q.chats;
+		if (!hasChats(c)) return '';
+		const values = { waiting: formatNumber(c.waiting), taken: formatNumber(c.taken) };
+		return c.service_level_percent !== null
+			? t('supervisor.live_queue_chats_sla', { ...values, percent: formatNumber(c.service_level_percent) })
+			: t('supervisor.live_queue_chats', values);
+	}
+
 	function queueCounts(q: SupervisorLiveBoard['queues'][number]): string {
 		const values = { answered: formatNumber(q.answered), abandoned: formatNumber(q.abandoned) };
 		return q.service_level_percent !== null
@@ -1347,6 +1357,9 @@
 															})}
 														{/if}
 													</span>
+													{#if hasChats(q.chats)}
+														<span class="row-sub num">{queueChats(q)}</span>
+													{/if}
 												</button>
 												<div class="row-end-group">
 													{#if q.waiting > 0}

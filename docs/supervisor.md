@@ -138,8 +138,10 @@ A wallboard shows one or more queues of one department (`wallboards`, at most 20
 board (`GET /api/wallboards/{id}/live`, `supervisor.BuildBoard`) has per queue and in all: callers
 waiting and those past the SLA time, the longest wait, the agents by state, calls, answered and
 abandoned since the counters' reset (today with the default daily reset), the share answered
-within the SLA time, and every agent of its queues in the state that says most about them (busy
-before ringing before wrap-up before available before on a break before logged out).
+within the SLA time, the queue's chats beside its calls (`chats`, [queues.md](queues.md#chat-numbers)),
+and every agent of its queues in the state that says most about them (busy before ringing before
+wrap-up before available before on a break before logged out). The page shows the chats as their
+own group only while a queue of the board has a chat waiting or taken.
 
 The page (`/supervisor/wallboard/{id}`) is read across a room: plain large sentences and rows, no tiles and
 no charts, text that grows with the screen from the type tokens, Full screen through the browser's
@@ -193,7 +195,8 @@ The server defines the words the board counts with, in `live.go`:
 
 What the old Queue monitor showed sits here: each waiting row has the caller's place in the queue
 and its marks (past the SLA time, a priority caller, a booked callback); a queue's card opens to
-its answered and abandoned calls and its service level since the counters started; an agent's row
+its answered and abandoned calls and its service level since the counters started, and a queue
+with chats has a second line with its chats waiting, taken and their service level; an agent's row
 counts down their wrap-up and, with a queue chosen, says how many of its calls they took. An agent
 of a queue without queue.view sees only their own queues ("Your queues": state, how many wait, the
 calls offered to them now).

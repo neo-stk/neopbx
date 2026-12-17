@@ -13,6 +13,7 @@ import (
 	"strconv"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
@@ -535,6 +536,8 @@ type liveQueue struct {
 	liveSummary
 	Callers []liveCaller `json:"callers"`
 	Agents  []liveAgent  `json:"agent_states"`
+	// Chats are the queue's chat numbers, beside the calls' (#523).
+	Chats chat.QueueChats `json:"chats"`
 }
 
 func (h *handlers) live(w http.ResponseWriter, r *http.Request) {
@@ -557,6 +560,13 @@ func (h *handlers) live(w http.ResponseWriter, r *http.Request) {
 		names[idText(a.ExtensionID)] = a
 	}
 	out := liveQueue{QueueID: idText(x.ID), liveSummary: summary(l.LiveSummary), Callers: []liveCaller{}, Agents: []liveAgent{}}
+	chats, err := chat.QueueChatNumbers(r.Context(), h.d.Store, map[string]chat.QueueWindow{
+		out.QueueID: {Since: l.Counters.Since, SLASeconds: x.SLASeconds}})
+	if err != nil {
+		routeutil.Internal(w, r, "chats", err)
+		return
+	}
+	out.Chats = chats[out.QueueID]
 	for _, c := range l.Callers {
 		out.Callers = append(out.Callers, liveCaller{Position: c.Position, Number: c.Number, Name: c.Name,
 			WaitingSince: httpx.Time{Time: c.Since}, Priority: c.Priority, SLABreached: c.SLABreached, Callback: c.Callback,

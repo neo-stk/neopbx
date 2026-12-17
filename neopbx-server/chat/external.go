@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neodeskapp/neopbx/neopbx-server/queues"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
 	"golang.org/x/text/width"
 )
@@ -302,6 +303,12 @@ func (s *Service) assign(ctx context.Context, tx *store.Tx, c *conversationRow, 
 	if err != nil {
 		return err
 	}
+	vars := map[string]string{"name": v.Name}
+	if code == "taken" {
+		if err := s.takeVars(ctx, tx, *c, vars); err != nil {
+			return err
+		}
+	}
 	now := s.now()
 	if _, err := tx.Exec(ctx, `UPDATE chat_conversations SET assignee_id = ?, state = 'active', updated_at = ? WHERE id = ?`,
 		v.AccountID, store.TimeValue(now), c.ID); err != nil {
@@ -311,7 +318,7 @@ func (s *Service) assign(ctx context.Context, tx *store.Tx, c *conversationRow, 
 	if err := s.clearOffer(ctx, tx, c); err != nil {
 		return err
 	}
-	m, err := s.systemLine(ctx, tx, *c, code, map[string]string{"name": v.Name})
+	m, err := s.systemLine(ctx, tx, *c, code, vars)
 	if err != nil {
 		return err
 	}
@@ -399,6 +406,10 @@ func (s *Service) Transfer(ctx context.Context, v Viewer, act auditlog.Actor, id
 		if err != nil {
 			return err
 		}
+		left := ""
+		if c.DestinationKind == queues.Kind {
+			left = c.DestinationID
+		}
 		now := s.now()
 		dept := c.DepartmentID.Int64
 		var code string
@@ -472,7 +483,9 @@ func (s *Service) Transfer(ctx context.Context, v Viewer, act auditlog.Actor, id
 			return err
 		}
 		c.LastMessageID = mustID(m.ID)
-		evs = append(evs, conversationEvent(c), messageEvent(c, m), conversationEventTo(c, before))
+		moved := conversationEvent(c)
+		moved.leftQueue = left
+		evs = append(evs, moved, messageEvent(c, m), conversationEventTo(c, before))
 		after, err := accessOf(ctx, tx, v, c)
 		if err != nil {
 			return err

@@ -15,7 +15,7 @@ import * as v from 'valibot';
 import { LiveCall } from './calls.ts';
 import { Ok, api, wrapped } from './client.ts';
 import { ParkedParty } from './parking.ts';
-import { AGENT_STATES } from './queues.ts';
+import { AGENT_STATES, QueueChats } from './queues.ts';
 import { pageOf } from './users.ts';
 
 export const MODES = ['listen', 'whisper', 'barge'] as const;
@@ -164,7 +164,8 @@ export const MonitorQueue = v.object({
 	abandoned: v.number(),
 	service_level_percent: v.nullable(v.number()),
 	callers: v.array(MonitorCaller),
-	agents: v.array(MonitorAgent)
+	agents: v.array(MonitorAgent),
+	chats: QueueChats
 });
 export type MonitorQueue = v.InferOutput<typeof MonitorQueue>;
 
@@ -223,7 +224,8 @@ export const WallboardNumbers = v.object({
 	answered_in_sla: count,
 	service_level_percent: v.nullable(v.number()),
 	average_wait_ms: count,
-	sla_breached_waiting: count
+	sla_breached_waiting: count,
+	chats: QueueChats
 });
 export type WallboardNumbers = v.InferOutput<typeof WallboardNumbers>;
 
@@ -441,7 +443,8 @@ export const SupervisorLiveQueue = v.object({
 	abandoned: v.number(),
 	service_level_percent: v.nullable(v.number()),
 	free_agents: v.number(),
-	total_agents: v.number()
+	total_agents: v.number(),
+	chats: QueueChats
 });
 export type SupervisorLiveQueue = v.InferOutput<typeof SupervisorLiveQueue>;
 

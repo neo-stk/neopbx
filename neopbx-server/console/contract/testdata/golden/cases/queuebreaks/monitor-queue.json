@@ -150,6 +150,13 @@
       ],
       "answered": 0,
       "callers": [],
+      "chats": {
+       "longest_waiting_since": null,
+       "service_level_percent": null,
+       "taken": 0,
+       "taken_in_sla": 0,
+       "waiting": 0
+      },
       "id": "{q700}",
       "live": false,
       "longest_waiting_since": null,
@@ -250,6 +257,13 @@
       ],
       "answered": 0,
       "callers": [],
+      "chats": {
+       "longest_waiting_since": null,
+       "service_level_percent": null,
+       "taken": 0,
+       "taken_in_sla": 0,
+       "waiting": 0
+      },
       "id": "{q700}",
       "live": false,
       "longest_waiting_since": null,
@@ -350,6 +364,13 @@
       ],
       "answered": 0,
       "callers": [],
+      "chats": {
+       "longest_waiting_since": null,
+       "service_level_percent": null,
+       "taken": 0,
+       "taken_in_sla": 0,
+       "waiting": 0
+      },
       "id": "{q700}",
       "live": false,
       "longest_waiting_since": null,
@@ -450,6 +471,13 @@
       ],
       "answered": 0,
       "callers": [],
+      "chats": {
+       "longest_waiting_since": null,
+       "service_level_percent": null,
+       "taken": 0,
+       "taken_in_sla": 0,
+       "waiting": 0
+      },
       "id": "{q700}",
       "live": false,
       "longest_waiting_since": null,
