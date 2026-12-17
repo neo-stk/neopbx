@@ -588,20 +588,24 @@ func (h *handlers) resetCounters(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	err := h.s.Manager.ResetCounters(r.Context(), idText(x.ID))
-	if errors.Is(err, queues.ErrNotRunning) || errors.Is(err, queues.ErrUnknownQueue) {
+	// The entry is written first and the counters reset inside its
+	// transaction: a failed entry resets nothing, a refused reset writes
+	// no entry (#362)
+	var reset error
+	err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
+		if err := audit(r, tx, auditlog.Entry{Action: "queue.counters_reset", TargetType: "queue", TargetID: idText(x.ID),
+			DepartmentID: x.DepartmentID}); err != nil {
+			return err
+		}
+		reset = h.s.Manager.ResetCounters(r.Context(), idText(x.ID))
+		return reset
+	})
+	if errors.Is(reset, queues.ErrNotRunning) || errors.Is(reset, queues.ErrUnknownQueue) {
 		off(w, r)
 		return
 	}
 	if err != nil {
 		routeutil.Internal(w, r, "reset", err)
-		return
-	}
-	if err := h.d.Store.InTx(r.Context(), func(tx *store.Tx) error {
-		return audit(r, tx, auditlog.Entry{Action: "queue.counters_reset", TargetType: "queue", TargetID: idText(x.ID),
-			DepartmentID: x.DepartmentID})
-	}); err != nil {
-		routeutil.Internal(w, r, "audit", err)
 		return
 	}
 	kit.OK(w, r, nil)
