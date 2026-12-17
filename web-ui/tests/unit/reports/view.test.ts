@@ -13,6 +13,7 @@ import {
 	shownParams,
 	totalsRow
 } from '#lib/reports/view.ts';
+import { fixtureOf } from '../helpers/openapi.ts';
 
 const def: ReportDefinition = {
 	id: 'queue_sla',
@@ -33,6 +34,7 @@ const def: ReportDefinition = {
 };
 
 const week = (w: number, y: number) => `W${w}/${y}`;
+const fixture = fixtureOf('reports');
 
 describe('the view in the address', () => {
 	it('reads what it knows and leaves out what does not read', () => {
@@ -104,6 +106,15 @@ describe('cells', () => {
 		expect(cellText('count', null, {}, week)).toBe('');
 		expect(cellText('weekday', 7, {}, week)).toMatch(/Sun/);
 		expect(cellText('weekday', 1, {}, week)).toMatch(/Mon/);
+	});
+
+	it('rounds a duration to the nearest second, as the PDF and CSV do', () => {
+		// The same values as reports/value_test.go reads in a PDF: "0:14", "0:53"
+		expect(cellText('duration_ms', 13600, {}, week)).toMatch(/^14\s*sec/);
+		expect(cellText('duration_ms', 13400, {}, week)).toMatch(/^13\s*sec/);
+		const abandoned = fixture('abandoned') as { data: { totals: { wait_ms: number } } };
+		expect(abandoned.data.totals.wait_ms).toBe(52998);
+		expect(cellText('duration_ms', abandoned.data.totals.wait_ms, {}, week)).toMatch(/^53\s*sec/);
 	});
 
 	it('shows no ids, and puts the totals label into the first column without a total', () => {

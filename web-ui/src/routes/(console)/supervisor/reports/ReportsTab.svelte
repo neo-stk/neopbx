@@ -260,7 +260,7 @@
 			{@render periodControls()}
 			{#each shown as name (name)}
 				{#if NUMBER_PARAMS.includes(name)}
-					<label class="day-filter">
+					<label class="day-filter number-filter">
 						<span>{labelOf(name)}</span>
 						<Input
 							type="number"
@@ -365,6 +365,20 @@
 		align-items: center;
 		gap: var(--space-2);
 		color: var(--text-muted);
+	}
+	/* The label keeps its line beside a field of a set width (a field as
+	   wide as its label squeezes the label); a label longer than the row
+	   wraps and puts the field below it */
+	.number-filter {
+		flex-wrap: wrap;
+		max-width: 100%;
+	}
+	.number-filter > span {
+		flex: none;
+		max-width: 100%;
+	}
+	.number-filter > :global(.form-input) {
+		width: 12ch;
 	}
 	.list-count {
 		margin: 0;

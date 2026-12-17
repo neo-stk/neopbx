@@ -71,7 +71,8 @@ func (x Texts) Value(c Column, v any) string {
 	case TypeCount, TypeSeconds, TypeMinutes:
 		return x.H.Int(int64(toFloat(v)))
 	case TypeDurationMS:
-		return x.H.Clock(time.Duration(toFloat(v)) * time.Millisecond)
+		// To the nearest second, as the console and CSV round it
+		return x.H.Clock(time.Duration(math.Round(toFloat(v)/1000)) * time.Second)
 	case TypePercent:
 		return x.H.Percent(toFloat(v), 1)
 	case TypeHour:
