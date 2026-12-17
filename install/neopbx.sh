@@ -1348,6 +1348,11 @@ check_meetings() {
 	fi
 }
 
+# LISTEN_PORTS_AWK prints the port of each line of ss, but not of the
+# lines that name one of the "pid=N," in own
+# shellcheck disable=SC2016 # an awk program, for awk to expand
+LISTEN_PORTS_AWK='BEGIN { k = split(own, o, " ") } { for (i = 1; i <= k; i++) if (index($0, o[i])) next; n = split($4, a, ":"); print a[n] }'
+
 # check_meeting_ports: with meetings on, the TCP ports LiveKit and the
 # server's listener for its events take are free; the processes of
 # NeoPBX's own units count as free. The UDP media range lies inside the
@@ -1357,7 +1362,7 @@ check_meetings() {
 check_meeting_ports() {
 	meetings_on || return 0
 	command -v ss >/dev/null 2>&1 || return 0
-	local sfu tcp_port events start end p tcp udp busy=() others=() filter=(cat) unit
+	local sfu tcp_port events start end p tcp udp busy=() others=() own="" unit
 	sfu=$(env_get NEOPBX_MEETINGS_SFU_URL http://127.0.0.1:7880)
 	sfu=${sfu%/}
 	sfu=${sfu##*:}
@@ -1367,12 +1372,12 @@ check_meeting_ports() {
 	end=$(env_get NEOPBX_MEETINGS_RTC_PORT_END 50999)
 	for unit in "$LIVEKIT_UNIT" "$SERVER_UNIT" "$ASTERISK_UNIT" "$KEEPER_UNIT"; do
 		p=$(main_pid "$unit")
-		[ "${p:-0}" = 0 ] && continue
-		[ "${filter[0]}" = cat ] && filter=(grep -vF)
-		filter+=(-e "pid=$p,")
+		[ "${p:-0}" = 0 ] || own+=" pid=$p,"
 	done
-	tcp=$(ss -Hltnp 2>/dev/null | "${filter[@]}" | awk '{n = split($4, a, ":"); print a[n]}' | sort -u)
-	udp=$(ss -Hlunp 2>/dev/null | "${filter[@]}" | awk '{n = split($4, a, ":"); print a[n]}' | sort -u)
+	# awk drops the own processes' lines and always succeeds: a filter that
+	# leaves no line must not end the script under pipefail
+	tcp=$( { ss -Hltnp 2>/dev/null || true; } | awk -v own="$own" "$LISTEN_PORTS_AWK" | sort -u)
+	udp=$( { ss -Hlunp 2>/dev/null || true; } | awk -v own="$own" "$LISTEN_PORTS_AWK" | sort -u)
 	for p in "$sfu" "$events" "$tcp_port"; do
 		grep -qx "$p" <<<"$tcp" && busy+=("TCP $p")
 	done

@@ -944,6 +944,8 @@ printf 'NEOPBX_MEETINGS=on\n' >"$env_file"
 mp_run() {
 	# shellcheck disable=SC2329 # the stubs run inside check_meeting_ports
 	(
+		# As neopbx.sh runs: a command that fails ends it
+		set -eo pipefail
 		main_pid() { case "$1" in "$ASTERISK_UNIT") echo 300 ;; *) echo 0 ;; esac; }
 		ss() {
 			case "$*" in
@@ -966,6 +968,10 @@ mp_udp='UNCONN 0 0 0.0.0.0:50111 0.0.0.0:* users:(("asterisk",pid=300,fd=9))'
 out=$(mp_run)
 check "Asterisk's own UDP port in the range is no warning" "0 no" \
 	"$? $(grep -q 'other programs hold' <<<"$out" && echo yes || echo no)"
+mp_tcp='LISTEN 0 4096 127.0.0.1:7880 0.0.0.0:* users:(("neopbx-server",pid=300,fd=7))' mp_udp=""
+out=$(mp_run)
+check "only NeoPBX's own ports, under set -e and pipefail: the check goes on and says so" "0 yes" \
+	"$? $(grep -q 'Meeting ports free' <<<"$out" && echo yes || echo no)"
 mp_tcp='LISTEN 0 511 0.0.0.0:7881 0.0.0.0:* users:(("nginx",pid=12,fd=6))' mp_udp=""
 out=$(mp_run)
 check "another program on ICE's TCP port stops, naming it" "1 yes" \
