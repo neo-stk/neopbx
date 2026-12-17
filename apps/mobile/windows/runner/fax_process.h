@@ -20,6 +20,11 @@ void RegisterFaxProcessChannel(flutter::BinaryMessenger* messenger, HWND window)
 // processes hand their window's messages here first.
 std::optional<LRESULT> HandleFaxProcessMessage(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
+// A print started the app: the fax window's process starts now, before the app's
+// engine, and shows at once (#2401). Its pipe goes to the app's window once that
+// registers the channel.
+void StartFaxWindowEarly();
+
 // Ends the fax window's process with the app.
 void StopFaxProcess();
 

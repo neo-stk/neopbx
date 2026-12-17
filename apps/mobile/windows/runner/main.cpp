@@ -45,6 +45,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     return EXIT_SUCCESS;
   }
   SetStartArguments(command_line_arguments);
+  // A print started the app: its fax window first, before the app's own engine (#2401)
+  if (StartedByPrint()) StartFaxWindowEarly();
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
