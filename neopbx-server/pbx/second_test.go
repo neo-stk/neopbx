@@ -3,6 +3,7 @@ package pbx
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -285,5 +286,94 @@ func TestALineStaysOnItsSecondServerAcrossARestart(t *testing.T) {
 	fresh := &Service{clock: manual, o: Options{ConfigDir: t.TempDir()}}
 	if got := fresh.noteSecondServers(secondTrunks()); got[0].SecondRegisters {
 		t.Error("a server without a written configuration starts on the second server")
+	}
+}
+
+// The failsafe's emergency routes try the second server of a line that
+// runs there first and the line's first right after it, in the server's
+// route and in a device's own, and go back to the line's order once the
+// line is back on its first; the configuration it was given is not
+// changed (#213, the lead's ruling on review 95).
+func TestTheFailsafeTriesTheServerTheLineRunsOnFirst(t *testing.T) {
+	manual := clock.NewManual(time.Date(2027, 3, 3, 10, 0, 0, 0, time.UTC))
+	s := &Service{clock: manual}
+	s.noteSecondServers(secondTrunks())
+	hop := func(id string, second bool) astconf.EmergencyHop {
+		return astconf.EmergencyHop{TrunkID: id, CallerID: "+493023125000", Second: second}
+	}
+	cfg := astconf.Config{
+		Emergency: astconf.Emergency{Route: []astconf.EmergencyHop{hop("6", false), hop("6", true), hop("5", false), hop("5", true), hop("7", false)}},
+		Devices: []astconf.Device{
+			{ID: "a1", EmergencyRoute: []astconf.EmergencyHop{hop("5", false), hop("5", true)}},
+			{ID: "b1"},
+		},
+	}
+	order := func(route []astconf.EmergencyHop) string {
+		var out []string
+		for _, h := range route {
+			out = append(out, h.Endpoint())
+		}
+		return strings.Join(out, ",")
+	}
+	const lineOrder, secondOrder = "trk-6,trk-6-2,trk-5,trk-5-2,trk-7", "trk-6,trk-6-2,trk-5-2,trk-5,trk-7"
+
+	if got := s.secondFirst(cfg); order(got.Emergency.Route) != lineOrder || order(got.Devices[0].EmergencyRoute) != "trk-5,trk-5-2" {
+		t.Errorf("on the first: %s / %s", order(got.Emergency.Route), order(got.Devices[0].EmergencyRoute))
+	}
+	s.followSecondServers(map[string]string{"trk-5": "Rejected"})
+	manual.Advance(SecondServerAfter)
+	s.followSecondServers(map[string]string{"trk-5": "Rejected"})
+	got := s.secondFirst(cfg)
+	if order(got.Emergency.Route) != secondOrder || order(got.Devices[0].EmergencyRoute) != "trk-5-2,trk-5" || len(got.Devices[1].EmergencyRoute) != 0 {
+		t.Errorf("on the second: %s / %s", order(got.Emergency.Route), order(got.Devices[0].EmergencyRoute))
+	}
+	if order(cfg.Emergency.Route) != lineOrder || order(cfg.Devices[0].EmergencyRoute) != "trk-5,trk-5-2" {
+		t.Error("secondFirst changed the configuration it was given")
+	}
+	manual.Advance(SecondServerStay)
+	s.followSecondServers(map[string]string{"trk-5": "Registered"})
+	if got := s.secondFirst(cfg); order(got.Emergency.Route) != lineOrder {
+		t.Errorf("back on the first: %s", order(got.Emergency.Route))
+	}
+}
+
+// Through the service: the apply after a line moved to its second server
+// writes the failsafe with that server first and the registration there,
+// and the apply after it moved back writes the line's order again.
+func TestTheWrittenFailsafeFollowsTheLinesServer(t *testing.T) {
+	h := newHarness(t)
+	h.start()
+	h.connect(time.Now())
+	h.change(func(m *Model) {
+		m.Asterisk.Emergency.Countries = []string{"DE"}
+		m.Asterisk.Trunks = []astconf.Trunk{{ID: "5", Mode: astconf.TrunkRegister, Host: "sip1.example.net", Transport: astconf.TransportUDP,
+			Username: "493023125005", Password: "test-only-trunk-password-213", Codecs: []string{"alaw"},
+			Second: &astconf.TrunkServer{Host: "sip2.example.net"}}}
+		m.Asterisk.Emergency.Route = []astconf.EmergencyHop{{TrunkID: "5", CallerID: "+493023125000"}, {TrunkID: "5", CallerID: "+493023125000", Second: true}}
+	})
+	first := "Set(" + astconf.EmergencyTrunkVar + "1=trk-5)"
+	second := "Set(" + astconf.EmergencyTrunkVar + "1=trk-5-2)"
+	if ext := h.file(astconf.FileExtensions); !strings.Contains(ext, first) || strings.Contains(ext, second) {
+		t.Fatalf("on the first, the failsafe does not try the line first:\n%s", ext)
+	}
+	moveTo := func(status string, wait time.Duration) {
+		t.Helper()
+		n := h.svc.applies.Load()
+		h.svc.followSecondServers(map[string]string{"trk-5": status})
+		h.clk.Advance(wait)
+		h.svc.followSecondServers(map[string]string{"trk-5": status})
+		h.clk.Advance(time.Second)
+		h.waitApplies(n + 1)
+	}
+	moveTo("Rejected", SecondServerAfter)
+	if ext := h.file(astconf.FileExtensions); !strings.Contains(ext, second) || !strings.Contains(ext, "Set("+astconf.EmergencyTrunkVar+"2=trk-5)") {
+		t.Fatalf("on the second, the failsafe does not try the second server first:\n%s", ext)
+	}
+	if !strings.Contains(h.file(astconf.FilePJSIPTrunks), "[trk-5-2]") {
+		t.Error("on the second, no registration at the second server")
+	}
+	moveTo("Registered", SecondServerStay)
+	if ext := h.file(astconf.FileExtensions); !strings.Contains(ext, first) {
+		t.Fatalf("back on the first, the failsafe does not try the line first:\n%s", ext)
 	}
 }

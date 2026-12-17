@@ -221,6 +221,46 @@ func (s *Service) ServerOf(trunkID string) (server string, since time.Time) {
 	return ServerFirst, st.since
 }
 
+// secondFirst returns cfg with the failsafe's emergency routes trying the
+// second server of each line that runs there first, and the line's first
+// server right after it, as the engine does (#213). The routes have a
+// line's second server right after the line (calling's offeredHops);
+// cfg itself is not changed.
+func (s *Service) secondFirst(cfg astconf.Config) astconf.Config {
+	swap := func(route []astconf.EmergencyHop) []astconf.EmergencyHop {
+		var out []astconf.EmergencyHop
+		for i := 0; i+1 < len(route); i++ {
+			a, b := route[i], route[i+1]
+			if a.Second || !b.Second || a.TrunkID != b.TrunkID || !s.onSecond(a.TrunkID) {
+				continue
+			}
+			if out == nil {
+				out = slices.Clone(route)
+			}
+			out[i], out[i+1] = b, a
+			i++
+		}
+		if out == nil {
+			return route
+		}
+		return out
+	}
+	cfg.Emergency.Route = swap(cfg.Emergency.Route)
+	var devices []astconf.Device
+	for i, d := range cfg.Devices {
+		if r := swap(d.EmergencyRoute); len(r) > 0 && &r[0] != &d.EmergencyRoute[0] {
+			if devices == nil {
+				devices = slices.Clone(cfg.Devices)
+			}
+			devices[i].EmergencyRoute = r
+		}
+	}
+	if devices != nil {
+		cfg.Devices = devices
+	}
+	return cfg
+}
+
 // onSecond reports whether a line runs on its second server.
 func (s *Service) onSecond(trunkID string) bool {
 	server, _ := s.ServerOf(trunkID)

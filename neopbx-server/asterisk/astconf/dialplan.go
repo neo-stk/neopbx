@@ -717,7 +717,7 @@ func renderFailsafe(w *confWriter, cfg Config) {
 		for _, n := range numbers {
 			w.dialplan(fmt.Sprintf(`exten => %s,1,GotoIf($["${%s}" != ""]?route)`, n, trunk(1)))
 			for i, hop := range e.Route {
-				w.dialplan(fmt.Sprintf(" same => n,Set(%s=%s)", trunk(i+1), TrunkEndpoint(hop.TrunkID)))
+				w.dialplan(fmt.Sprintf(" same => n,Set(%s=%s)", trunk(i+1), hop.Endpoint()))
 				if hop.CallerID != "" {
 					w.dialplan(fmt.Sprintf(" same => n,Set(%s=%s)", cid(i+1), hop.CallerID))
 				}
@@ -749,9 +749,16 @@ func renderFailsafe(w *confWriter, cfg Config) {
 				"from P-Preferred-Identity, the header with the emergency caller ID.")
 			w.dialplan("exten => _[a-z]!,1,Return()")
 			for _, t := range ppiTrunks {
-				w.dialplan(fmt.Sprintf(`exten => %s,1,GotoIf($["${%s}" = ""]?done)`, TrunkEndpoint(t.ID), ppiVar))
-				w.dialplan(fmt.Sprintf(" same => n,Set(PJSIP_HEADER(add,P-Preferred-Identity)=<sip:${%s}@%s>)", ppiVar, t.ppiDomain()))
-				w.dialplan(" same => n(done),Return()")
+				endpoints := []string{TrunkEndpoint(t.ID)}
+				if t.Second != nil && t.Mode != TrunkPeer {
+					// The line's second server sends the header too (#213)
+					endpoints = append(endpoints, SecondEndpoint(t.ID))
+				}
+				for _, ep := range endpoints {
+					w.dialplan(fmt.Sprintf(`exten => %s,1,GotoIf($["${%s}" = ""]?done)`, ep, ppiVar))
+					w.dialplan(fmt.Sprintf(" same => n,Set(PJSIP_HEADER(add,P-Preferred-Identity)=<sip:${%s}@%s>)", ppiVar, t.ppiDomain()))
+					w.dialplan(" same => n(done),Return()")
+				}
 			}
 		}
 	}
