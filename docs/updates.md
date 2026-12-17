@@ -19,6 +19,8 @@ by the workflow Release. What an admin has to do after an update is in
 | `manifest.json` | Product, version, commit, time, pre-release flag, and each binary's size and SHA-256 |
 | `manifest.json.sig` | The ed25519 signature of `manifest.json`, the 64 raw bytes |
 | `install.sh`, `neopbx-docker.sh`, `neopbx.sh`, `compose.yml` | The install files |
+| `neopbx-VERSION-amd64.qcow2`, `.ova`, `.vhdx.zip`, `.raw.xz`, `.packages.txt` | The VM image in four formats and its Debian packages ([vm-image.md](vm-image.md)) |
+| `neopbx-appliance-VERSION-linux-amd64.tar` | The VM image's update bundle, signed, which its update service installs |
 | `SHA256SUMS`, `SHA256SUMS.sig` | The SHA-256 of every file and its ed25519 signature, for the installers |
 
 The public key is compiled into the server: `neopbx-server/updater/release-key.pub`, a PEM

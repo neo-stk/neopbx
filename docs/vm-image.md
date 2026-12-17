@@ -13,28 +13,27 @@ work on it. The image is not a fourth way to run NeoPBX: inside is the native in
 
 ### The files
 
-Each release will carry the image in four formats, built from the same disk, the list of the
-Debian packages in it, and `SHA256SUMS` with the SHA-256 of each:
+Each release carries the image in four formats, built from the same disk, and the list of the
+Debian packages in it. The release's signed `SHA256SUMS` has the SHA-256 of each:
 
 | File | For |
 |---|---|
 | `neopbx-VERSION-amd64.qcow2` | Proxmox VE, KVM, libvirt, OpenStack |
 | `neopbx-VERSION-amd64.ova` | VMware ESXi and Workstation, VirtualBox |
-| `neopbx-VERSION-amd64.vhdx` | Hyper-V, generation 2 |
+| `neopbx-VERSION-amd64.vhdx.zip` | Hyper-V, generation 2; unpack the VHDX from it first |
 | `neopbx-VERSION-amd64.raw.xz` | Anything that takes a raw disk; unpack it with `xz -d` |
 | `neopbx-VERSION-amd64.packages.txt` | Each Debian package in the image with its version, one per line |
 
 There is no release yet, so there is no download either: until there is, build the image from a
 checkout (see [Building the image](#building-the-image)).
 
-Check a download before you import it:
+Check a download before you import it: the signature of the release's `SHA256SUMS` with the
+[release key](updates.md) (saved as `release-key.pub`), then the files against it:
 
 ```sh
+openssl pkeyutl -verify -pubin -inkey release-key.pub -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig
 sha256sum -c SHA256SUMS --ignore-missing
 ```
-
-When images ship with a release, check `SHA256SUMS.sig` with the [release key](updates.md)
-before checking the files. The installer uses `openssl pkeyutl -verify` for this check.
 
 The virtual machine needs 2 CPUs, 4 GB of memory and the disk of the image (32 GB, thin: it takes
 about 2 GB on the host until NeoPBX stores more). Give it one network card in the network of the
@@ -60,7 +59,7 @@ controller and an E1000 network card.
 so phones reach the VM; NAT hides it from the network.
 
 **Hyper-V.** New > Virtual Machine, generation 2, 4096 MB of startup memory, a virtual switch with
-the phones' network, "Use an existing virtual hard disk" with the VHDX. Before the first start, in
+the phones' network, "Use an existing virtual hard disk" with the VHDX unpacked from the `.vhdx.zip`. Before the first start, in
 the VM's settings under Security, set the Secure Boot template to "Microsoft UEFI Certificate
 Authority": Debian starts through the shim that Microsoft signs with that authority.
 
@@ -298,7 +297,7 @@ through the server's own items.
 | Base | Debian 13's generic cloud image, pinned by build and SHA-512, and its packages from Debian's archive as snapshot.debian.org kept it at a set time, so two builds of one commit hold the same packages (`appliance/base.env`); the VM's own updates come from the live archive | Ubuntu 24.04 LTS: also supported by the native install, but larger, with snap and cloud tooling the appliance removes. Debian's image is what the Asterisk image builds on. The "generic" image over "genericcloud": its kernel drives the disks and cards of VMware, Hyper-V and VirtualBox. |
 | What runs inside | The native install (`install/neopbx.sh`) | The Docker install: its updates and rollbacks are image swaps, but in a VM it adds an engine to patch, a second copy of every layer on the disk, and the console cannot update it today (the page only shows the command). The native install has the console's update path through a root unit, a rollback with the database copy, journald, the units' sandbox and the same server and Asterisk builds. |
 | Build | QEMU boots Debian's image once with a seed disk; cloud-init runs `appliance/provision.sh`, which runs the native installer and removes everything of one machine, then cloud-init itself; `qemu-img` converts | Packer: its licence is no longer open source, and it adds a plugin download. mkosi: builds from packages without booting, but its configuration changes between versions and the runners ship an old one. debootstrap by hand: we would own the partitions and the boot loader. |
-| Formats | qcow2, OVA (streamOptimized VMDK, LSI Logic, E1000, BIOS), VHDX (dynamic), raw.xz | VMDK alone (VirtualBox and VMware take the OVA), a Vagrant box (not for this audience). |
+| Formats | qcow2, OVA (streamOptimized VMDK, LSI Logic, E1000, BIOS), VHDX (dynamic, zipped in a release because it passes 2 GiB), raw.xz | VMDK alone (VirtualBox and VMware take the OVA), a Vagrant box (not for this audience). |
 | Checks of a download | `SHA256SUMS`, signed with the release key (P60) | A second key for images: one key is easier to keep. |
 | First start | DHCP on every Ethernet port (systemd-networkd), the screen on tty1 with the address and a setup code, the first-run page in the browser asks for the code | An open first-run page (whoever comes first becomes owner), a default password (forbidden), cloud-init at every start (it would own the network and SSH keys; admins of Proxmox's cloud-init drive set the network on the screen instead). |
 | Root access | `root` locked, no user, SSH off and masked; the console switches it on for `admin` with sudo and the keys pasted there, root writes the keys outside the account's home | A console login with a password shown on the screen; root over SSH; keys in `~/.ssh`, which the account itself could change. |
@@ -407,7 +406,8 @@ starts with the chime for music on hold.
 
 | What | Where it runs | What it proves |
 |---|---|---|
-| `appliance/test/unit.sh` | CI (install-checks) | The root tasks refuse addresses, prefixes, gateways, DNS servers, time zones and user names that do not read; the network file for DHCP and for a fixed address; the setup code's form and alphabet; a refusal in English without the server and in the server's language with it; `ssh show` and `ssh off`; the scripts' English texts are en.json's; ShellCheck covers the scripts |
+| `appliance/test/unit.sh` | CI (install-checks) | The root tasks refuse addresses, prefixes, gateways, DNS servers, time zones and user names that do not read; the network file for DHCP and for a fixed address; the setup code's form and alphabet; a refusal in English without the server and in the server's language with it; `ssh show` and `ssh off`; the scripts' English texts are en.json's; ShellCheck covers the scripts; `release-dist.sh` refuses a server binary of another version and an Asterisk tarball without the SHA-256 `neopbx.sh` pins |
+| `install/test/release.sh`, `updater/bundle_name_test.go` | CI (install-checks, go) | The Release workflow runs `vm-release` on the build job's binary without a secret, `publish` waits for it and the update test, takes its files only with the SHA-256 it printed and makes the bundle before Sign, under the name the update service fetches |
 | `TestSSHKeysAreOnlyPlainStrongPublicKeys`, `TestTheSSHRequestIsTakenOnceAndCheckedAgain`, `TestSSHOnTheVMImageIsSwitchedOnAndOffByRoot`, `TestTheVMImageSwitchesSSHOnWithAKeyFromTheConsole`, `TestOnlyTheVMImageSwitchesSSH` | CI (go) | SSH takes only plain public keys (no options, no weak RSA, no second key on a line, at most 10); the root unit takes a request once, never through a link, and checks its keys again; on makes admin with sudo, its keys in root's folder and starts SSH, off takes all of it away, a failed step leaves SSH off; the routes need server.config and a step-up, write the request, audit the fingerprints, and refuse outside the VM image |
 | `TestTheTextsCommandPrintsTheConsoleScreensTextsInTheOwnersLanguage` | CI (go) | `texts` prints the screen's texts in the language saved in Settings > General, else the environment's, in English for a language outside `--within` or unknown, and never makes a database |
 | `appliance/test/update.sh IMAGE OLD NEW GOOD BROKEN` | CI (VM image) | Through the console's routes, with the owner signed in and stepped up: a bundle whose server never starts is uploaded, installed and rolled back by itself (the page says rolled_back, OLD answers, the owner signs in with the same password); the good bundle of NEW installs (the page shows the steps download, backup and install, NEW answers and is connected to Asterisk, the owner signs in with the same password, the page offers to go back); Go back puts OLD back (went_back). The image trusts a key made for the run alone |
@@ -437,17 +437,39 @@ tested in Go against `updater/updatertest`, a fake of GitHub's API: the server i
 only takes `https` sources or `http` on a loopback address, and the test's VM has no loopback
 address of the host.
 
-### What a release needs
+### What a release does
 
-The server uses the [release key](updates.md#making-a-release) to check appliance bundles.
-The same key signs `SHA256SUMS` for the images. Two steps remain before images can ship.
+The Release workflow builds the image twice. The update test needs an image that trusts a key
+made for that run, and the image that ships must trust only the real release key, so one image
+can't be both.
 
-1. **Where the images are downloaded from.** The four images of a release are about 2.5 GB
-   together; a GitHub release takes files up to 2 GB each, so the release itself can carry them.
-   A download page on neopbx.org then links to the release.
-2. **The release workflow's part**: build the images with `appliance/build.sh` from the
-   release's own binary and Asterisk tarball, boot-test the qcow2, make and sign the appliance
-   bundle, and attach both.
+1. `vm-image` (`.github/workflows/vm-image.yml`) builds an image from source with a key made
+   for the run, boots it and runs the update test, as CI does.
+2. `vm-release` (`.github/workflows/vm-release.yml`) lays out the build job's own amd64 server
+   binary, the Asterisk tarball `install/neopbx.sh` pins (checked against its SHA-256, and its
+   ref must be the checkout's recipe) and the locked sound packs (`appliance/release-dist.sh`).
+   It builds the four formats from them, checks them and boots the qcow2 with a call
+   (`.github/actions/vm-image`, the same steps as CI). It stops when a file is 2 GiB or more,
+   which a GitHub release does not take, and prints the SHA-256 of every file it hands on. It has
+   no secret.
+3. `publish` waits for both. It takes `vm-release`'s files only when each has the SHA-256 that
+   job printed, so the release carries the image that was booted, byte for byte. It makes
+   `neopbx-appliance-VERSION-linux-amd64.tar` with `appliance/bundle.sh` from the same layout,
+   signed with the release key, which stays in that job, and both go into the release before it
+   signs `SHA256SUMS`.
+
+`vm-release` can be run by hand on a ref (Actions, VM release image, Run workflow). It then
+builds the server binary of that ref itself and keeps the files as an artifact for a day;
+nothing is published. A run of 0.0.624 gave these files:
+
+| File | Size |
+|---|---|
+| `neopbx-0.0.624-amd64.qcow2` | 677 MB |
+| `neopbx-0.0.624-amd64.ova` | 662 MB |
+| `neopbx-0.0.624-amd64.vhdx.zip` | 647 MB (the VHDX in it: 2.2 GB) |
+| `neopbx-0.0.624-amd64.raw.xz` | 564 MB |
+
+A download page on neopbx.org is a separate task (neodeskapp/neopbx-website#36).
 
 Neither the image nor this repository holds a private signing key or a default password. The
 image sends nothing but the update check and the downloads described above.

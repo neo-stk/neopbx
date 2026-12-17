@@ -1,0 +1,83 @@
+# The VM image built and checked (docs/vm-image.md): appliance/build.sh in
+# every format from a --from layout, the formats compared with the qcow2,
+# the qcow2 checked for anything that belongs to one machine, and booted in
+# QEMU with KVM and checked from the outside with a call. CI's VM image
+# workflow and the release's vm-release job run these same steps.
+#
+#   - uses: ./.github/actions/vm-image
+#     with:
+#       from: dist
+#       out: vm-out
+#       version: 1.2.3
+name: VM image, built and booted
+description: appliance/build.sh in every format, then formats.sh, contents.sh and boot.sh
+inputs:
+  from:
+    description: The --from layout (server binary, Asterisk tarball, sounds/)
+    required: true
+  out:
+    description: The folder the images go to
+    required: true
+  version:
+    description: The server's version, as the image's file names carry it
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: QEMU with KVM
+      shell: bash
+      run: |
+        bash .github/actions/apt/sources.sh
+        sudo apt-get update -q
+        sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils mtools dosfstools xz-utils e2fsprogs fdisk dnsmasq-base
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+        ls -l /dev/kvm
+
+    - name: Debian's image, by the version base.env pins
+      id: base
+      shell: bash
+      run: |
+        . appliance/base.env
+        echo "debian=$DEBIAN_IMAGE" >> "$GITHUB_OUTPUT"
+
+    - name: Keep Debian's image between runs
+      uses: ./.github/actions/cache
+      with:
+        path: vm-cache
+        key: vm-image-base-${{ steps.base.outputs.debian }}
+
+    - name: Build the image in every format
+      shell: bash
+      run: appliance/build.sh --from "${{ inputs.from }}" --out "${{ inputs.out }}" --cache vm-cache --formats qcow2,ova,vhdx,raw
+
+    - name: The formats hold the same disk
+      shell: bash
+      run: appliance/test/formats.sh "${{ inputs.out }}"
+
+    - name: The image holds nothing that belongs to one machine
+      shell: bash
+      run: appliance/test/contents.sh "${{ inputs.out }}/neopbx-${{ inputs.version }}-amd64.qcow2"
+
+    # The boot test's call (#822): RTP needs addresses the VM and the farm
+    # phones on the runner both reach, which QEMU's user network does not
+    # give. A tap interface does, with dnsmasq handing the VM one address
+    # and no route or DNS, so its own traffic keeps going out the user
+    # network.
+    - name: A tap network for the boot test's call
+      shell: bash
+      run: |
+        # The log is the runner's file, so the failure artifact can take it
+        touch "${{ inputs.out }}/dnsmasq.log"
+        sudo ip tuntap add dev neopbxtap0 mode tap user "$(id -un)"
+        sudo ip addr add 192.168.100.1/24 dev neopbxtap0
+        sudo ip link set neopbxtap0 up
+        sudo dnsmasq --interface=neopbxtap0 --bind-interfaces --except-interface=lo --port=0 \
+          --dhcp-range=192.168.100.10,192.168.100.10,12h --dhcp-option=3 --dhcp-option=6 \
+          --pid-file="$RUNNER_TEMP/dnsmasq.pid" --log-dhcp --log-facility="$PWD/${{ inputs.out }}/dnsmasq.log"
+        echo NEOPBX_VM_TAP=neopbxtap0 >> "$GITHUB_ENV"
+
+    - name: Boot the qcow2 and check it from the outside, with a call
+      shell: bash
+      run: appliance/test/boot.sh "${{ inputs.out }}/neopbx-${{ inputs.version }}-amd64.qcow2" "${{ inputs.version }}"

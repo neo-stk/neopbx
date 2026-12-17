@@ -279,7 +279,7 @@ JOBS = {
     "install": [SERVER, WEB, INSTALL],
     "contract": [SERVER],
     "native-install": [SERVER, WEB, INSTALL],
-    "vm-image": ["!", "appliance/**", INSTALL, "@vm-image", ".github/workflows/vm-image.yml"],
+    "vm-image": ["!", "appliance/**", INSTALL, "@vm-image", ".github/workflows/vm-image.yml", ".github/actions/vm-image/**"],
     "helm": [SERVER, WEB, "deploy/**"],
     "meetings": [SERVER, WEB],
     "apps": [SERVER, WEB, "apps/desktop/**", "apps/browser-extension/**"],

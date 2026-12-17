@@ -42,7 +42,7 @@
 #   native-install          neopbx-server, web-ui, install
 #   vm-image                appliance, install, @vm-image,
 #                           .github/workflows/vm-image.yml,
-#                           (not for shared files)
+#                           .github/actions/vm-image, (not for shared files)
 #   helm                    neopbx-server, web-ui, deploy
 #   meetings                neopbx-server, web-ui
 #   apps                    neopbx-server, web-ui, apps/desktop,

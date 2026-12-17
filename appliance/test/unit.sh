@@ -261,6 +261,40 @@ else
 	fail "the scripts' texts and en.json differ: $out"
 fi
 
+# release-dist.sh (#821): the release's binary must say this checkout's
+# version, and the Asterisk tarball must have the SHA-256 neopbx.sh pins
+rd=$work/rd
+mkdir -p "$rd"
+version=$(tr -d '[:space:]' <"$here/../../VERSION")
+printf '#!/bin/sh\necho "neopbx-server %s (test)"\n' "$version" >"$rd/good"
+printf '#!/bin/sh\necho "neopbx-server 0.0.1 (test)"\n' >"$rd/old"
+cat >"$rd/registry" <<'EOF'
+#!/bin/sh
+echo "not the pinned tarball" >"$3"
+EOF
+cat >"$rd/sounds" <<'EOF'
+#!/bin/sh
+mkdir -p "$2"
+EOF
+chmod +x "$rd/good" "$rd/old" "$rd/registry" "$rd/sounds"
+# release_dist BINARY: its output, then "exit N"
+release_dist() {
+	REGISTRY_GET=$rd/registry FETCH_SOUNDS=$rd/sounds "$here/../release-dist.sh" "$1" "$rd/out-$(basename "$1")" 2>&1
+	echo "exit $?"
+}
+out=$(release_dist "$rd/old")
+if grep -q 'not version' <<<"$out" && grep -qx 'exit 1' <<<"$out"; then
+	pass "release-dist.sh refuses a binary of another version"
+else
+	fail "release-dist.sh took a binary of another version: $out"
+fi
+out=$(release_dist "$rd/good")
+if grep -q 'does not have the SHA-256 install/neopbx.sh pins' <<<"$out" && grep -qx 'exit 1' <<<"$out"; then
+	pass "release-dist.sh refuses a tarball without the pinned SHA-256"
+else
+	fail "release-dist.sh took a tarball without the pinned SHA-256: $out"
+fi
+
 if [ "$failures" -gt 0 ]; then
 	echo "$failures failed"
 	exit 1

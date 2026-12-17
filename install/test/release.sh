@@ -136,5 +136,35 @@ PY
 )
 check "release.yml runs pin-digests in a step before Sign" yes "$order"
 
+# The VM image the release ships (#821): vm-release builds and boots it
+# without a secret, publish takes exactly its files, makes the bundle and
+# both land in dist before Sign; publish waits for the update test too
+vm=$(python3 - "$wf" "$install/../.github/workflows/vm-release.yml" <<'PY'
+import re, sys
+text = open(sys.argv[1]).read()
+def job(name):
+    body = text[text.index("\n  %s:\n" % name):]
+    nxt = re.search(r"\n  [a-z-]+:\n", body[1:])
+    return body[:nxt.start() + 1] if nxt else body
+vmr, pub = job("vm-release"), job("publish")
+needs = re.search(r"needs: \[([^]]*)\]", pub).group(1).replace(" ", "").split(",")
+steps = re.split(r"\n      - ", pub)[1:]
+def runs(step, cmd):
+    lines = [l.strip() for l in step.splitlines()]
+    return not any(l.startswith("if:") for l in lines) and any(cmd in l for l in lines)
+vm = [i for i, s in enumerate(steps) if runs(s, 'appliance/bundle.sh --from vm-release/layout') and 'if [ -z "$SUMS" ] || [ "$got" != "$SUMS" ]; then' in s]
+sign = [i for i, s in enumerate(steps) if s.startswith("name: Sign\n")]
+called = open(sys.argv[2]).read()
+print(" ".join([
+    "uses" if "uses: ./.github/workflows/vm-release.yml" in vmr and "if:" not in vmr and "build" in vmr and "binary-from: artifact" in vmr else "no-uses",
+    "needs" if {"vm-release", "vm-image"} <= set(needs) else "no-needs",
+    "order" if len(vm) == 1 and len(sign) == 1 and vm[0] < sign[0] else "no-order",
+    "nosecret" if "secrets." not in called and "secrets." not in vmr else "secret",
+]))
+PY
+)
+check "vm-release runs after build on its binary, publish needs it and the update test, checks its files and bundles them before Sign, no secret in vm-release" \
+	"uses needs order nosecret" "$vm"
+
 [ "$failures" -eq 0 ] || { printf '%d failed\n' "$failures"; exit 1; }
 printf 'all passed\n'

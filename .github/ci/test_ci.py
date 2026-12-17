@@ -435,7 +435,8 @@ class Rules(unittest.TestCase):
         self.assertNotIn("vm-image", run("neopbx-server/openapi/openapi.json"))
         self.assertNotIn("vm-image", run("neopbx-server/console/routes/people/people.go"))
         for f in ("appliance/build.sh", "install/neopbx.sh", "neopbx-server/updater/apply.go",
-                  "neopbx-server/subcommands_update.go", ".github/workflows/vm-image.yml"):
+                  "neopbx-server/subcommands_update.go", ".github/workflows/vm-image.yml",
+                  ".github/actions/vm-image/action.yml"):
             with self.subTest(f=f):
                 self.assertIn("vm-image", run(f))
         for event in ("schedule", "workflow_dispatch"):
