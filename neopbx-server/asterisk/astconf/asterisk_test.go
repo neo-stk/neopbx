@@ -250,6 +250,9 @@ func TestRealAsterisk(t *testing.T) {
 		Transport: TransportUDP, Codecs: []string{"alaw"}, QualifySeconds: -1})
 	cfg.Emergency.Route = []EmergencyHop{{TrunkID: "t2", CallerID: "+49305550100"}}
 	cfg.InboundFallback.TrunkID = "t2"
+	// A queue login key's hint: a name of digits and stars that follows a
+	// state of its own (#308)
+	cfg.Hints = append(cfg.Hints, Hint{Extension: "*64801*100", State: "queuelogin-7-1", Department: "2"})
 	cfg.System.TLSCAFile = "/etc/neopbx/tls/ca.pem"
 	// ARI is reached from the host on the container's address on network
 	// a, a private address the test has to allow.
@@ -436,7 +439,7 @@ func TestRealAsterisk(t *testing.T) {
 	mustContain(t, "HTTP", c.cli("http show status"), astA.String()+":8088", "/ari", "/ws")
 	mustContain(t, "music on hold", c.cli("moh show classes"), "Class: default", "Class: jazz")
 	mustContain(t, "hints", c.cli("core show hints"), "100@neopbx-hints-d2", "101@neopbx-hints ",
-		"Stasis:ext-100", "CustomPresence:")
+		"Stasis:ext-100", "CustomPresence:", "*64801*100@neopbx-hints-d2", "Stasis:queuelogin-7-1")
 	mustContain(t, "hint 100", c.cli("dialplan show 100@neopbx-hints-d2"), "CustomPresence:100")
 	mustContain(t, "subscribe scope", c.cli("dialplan show neopbx-blf-s1"),
 		"Include =>        'neopbx-hints-d2'", "Include =>        'neopbx-hints-d3'")

@@ -8300,7 +8300,7 @@
     "value": "Värde",
     "value_hint_dtmf": "Siffror, * och # som telefonen skickar under ett samtal, till exempel en dörröppningskod.",
     "value_hint_park": "Numret på den delade parkeringsplatsen.",
-    "value_hint_queue_login": "Köns nummer, eller tomt för alla köer.",
+    "value_hint_queue_login": "Köns nummer, eller tomt för alla köer. Lampan lyser så länge agenten är inloggad; för alla köer, så länge agenten är inloggad i minst en.",
     "value_hint_speed_dial": "Ett internt eller externt nummer, eller en kod som *20*.",
     "value_hint_status": "Statusen att byta till, till exempel dnd eller away."
   },

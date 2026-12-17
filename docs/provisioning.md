@@ -43,7 +43,8 @@ phone ── HTTPS ──> GET /provisioning/<phone id>/<token>/<file>   (its ow
    keys are the device's keys (the presence part's `device_keys`, which the device's own person may
    change) when it has any, else the phone's own; `FitKeys` leaves out keys past the model's
    capacity and turns a key the profile cannot write (a line the phone does not have, DTMF letters,
-   queue login and status keys) into an empty key.
+   status keys) into an empty key. A queue login key becomes a BLF key on `*64<queue>*<own number>`
+   on every model with BLF keys.
 3. **Catalog** (`catalog.go`) reads `vendors/*/vendor.json`: the vendor's documents, its maps from
    generic values to its own (languages, tones, time zones, codecs), its redirect service, its
    certificate authority, and its models with their capabilities: lines, keys on the phone,

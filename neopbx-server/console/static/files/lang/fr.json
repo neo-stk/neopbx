@@ -8300,7 +8300,7 @@
     "value": "Valeur",
     "value_hint_dtmf": "Chiffres, * et # envoyés par le téléphone pendant un appel, comme un code d'ouverture de porte.",
     "value_hint_park": "Le numéro de la place de parcage partagée.",
-    "value_hint_queue_login": "Le numéro de la file, ou vide pour toutes les files.",
+    "value_hint_queue_login": "Le numéro de la file, ou vide pour toutes les files. Le voyant est allumé tant que l'agent est connecté ; pour toutes les files, tant qu'il est connecté à au moins une.",
     "value_hint_speed_dial": "Un numéro interne ou externe, ou un code comme *20*.",
     "value_hint_status": "Le statut à activer, comme dnd ou away."
   },

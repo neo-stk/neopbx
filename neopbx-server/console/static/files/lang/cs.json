@@ -8300,7 +8300,7 @@
     "value": "Hodnota",
     "value_hint_dtmf": "Číslice, * a #, které telefon pošle během hovoru, například kód pro otevření dveří.",
     "value_hint_park": "Číslo sdíleného parkovacího místa.",
-    "value_hint_queue_login": "Číslo fronty, nebo prázdné pro všechny fronty.",
+    "value_hint_queue_login": "Číslo fronty, nebo prázdné pro všechny fronty. Kontrolka svítí, dokud je agent přihlášen; u všech, dokud je přihlášen alespoň do jedné.",
     "value_hint_speed_dial": "Interní nebo externí číslo, nebo kód jako *20*.",
     "value_hint_status": "Stav, na který se přepne, například dnd nebo away."
   },

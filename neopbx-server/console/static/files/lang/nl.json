@@ -8300,7 +8300,7 @@
     "value": "Waarde",
     "value_hint_dtmf": "Cijfers, * en # die de telefoon tijdens een gesprek stuurt, zoals een code voor de deuropener.",
     "value_hint_park": "Het nummer van de gedeelde parkeerplaats.",
-    "value_hint_queue_login": "Het nummer van de wachtrij, of leeg voor alle.",
+    "value_hint_queue_login": "Het nummer van de wachtrij, of leeg voor alle. Het lampje brandt zolang de agent is aangemeld; bij alle, zolang die bij minstens één is aangemeld.",
     "value_hint_speed_dial": "Een intern of extern nummer, of een code zoals *20*.",
     "value_hint_status": "De status waarnaar wordt gewisseld, zoals dnd of away."
   },

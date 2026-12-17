@@ -367,6 +367,9 @@ func renderHints(w *confWriter, cfg Config) {
 		if h.CustomState {
 			devs = append(devs, "Stasis:"+CustomStateName(h.Extension))
 		}
+		if h.State != "" {
+			devs = append(devs, "Stasis:"+h.State)
+		}
 		l := fmt.Sprintf("exten => %s,hint,%s", h.Extension, strings.Join(devs, "&"))
 		if h.Presence {
 			l += ",CustomPresence:" + h.Extension

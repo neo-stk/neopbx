@@ -8300,7 +8300,7 @@
     "value": "Érték",
     "value_hint_dtmf": "Számjegyek, * és #, amelyeket a telefon hívás közben küld, például ajtónyitó kód.",
     "value_hint_park": "A közös parkolóhely száma.",
-    "value_hint_queue_login": "A sor száma, vagy üres minden sorhoz.",
+    "value_hint_queue_login": "A sor száma, vagy üres minden sorhoz. A lámpa világít, amíg az ügynök be van jelentkezve; minden sornál, amíg legalább egybe be van jelentkezve.",
     "value_hint_speed_dial": "Belső vagy külső szám, vagy kód, például *20*.",
     "value_hint_status": "Az állapot, amelyre vált, például dnd vagy away."
   },

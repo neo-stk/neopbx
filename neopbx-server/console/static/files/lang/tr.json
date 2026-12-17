@@ -8300,7 +8300,7 @@
     "value": "Değer",
     "value_hint_dtmf": "Telefonun görüşme sırasında gönderdiği rakamlar, * ve #, örneğin bir kapı açma kodu.",
     "value_hint_park": "Ortak park yerinin numarası.",
-    "value_hint_queue_login": "Kuyruğun numarası, tüm kuyruklar için boş.",
+    "value_hint_queue_login": "Kuyruğun numarası, tüm kuyruklar için boş. Temsilci oturum açtığı sürece lamba yanar; tüm kuyruklarda, en az birinde oturum açık olduğu sürece.",
     "value_hint_speed_dial": "Dahili veya harici bir numara ya da *20* gibi bir kod.",
     "value_hint_status": "Geçilecek durum, örneğin dnd veya away."
   },

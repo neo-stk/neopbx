@@ -8300,7 +8300,7 @@
     "value": "Arvo",
     "value_hint_dtmf": "Numerot, * ja #, jotka puhelin lähettää puhelun aikana, esimerkiksi oven avauskoodi.",
     "value_hint_park": "Jaetun pysäköintipaikan numero.",
-    "value_hint_queue_login": "Jonon numero, tai tyhjä kaikille jonoille.",
+    "value_hint_queue_login": "Jonon numero, tai tyhjä kaikille jonoille. Merkkivalo palaa, kun agentti on kirjautunut; kaikille jonoille, kun agentti on kirjautunut vähintään yhteen.",
     "value_hint_speed_dial": "Sisäinen tai ulkoinen numero tai koodi, kuten *20*.",
     "value_hint_status": "Tila, johon vaihdetaan, esimerkiksi dnd tai away."
   },

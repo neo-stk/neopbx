@@ -124,6 +124,8 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	// Parking slots get their BLF hints, shared phones follow who is
 	// logged in at them.
 	feats.addParts(source)
+	// Queue login keys get a hint that follows the agent's login (#308).
+	source.Add(qs.Part())
 	// The address list becomes Asterisk's SIP ACL, after the trunks,
 	// whose addresses it always permits; the manager interface reports
 	// failed SIP requests (docs/security.md).
@@ -275,6 +277,8 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		return nil, err
 	}
 	calls.OnChange(svc.Changed)
+	// A queue's number or department moves its login keys' hints
+	qs.Store.OnChange(svc.Changed)
 	if sec != nil {
 		sec.OnChange(svc.Changed)
 	}

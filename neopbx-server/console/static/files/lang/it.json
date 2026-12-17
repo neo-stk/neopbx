@@ -8300,7 +8300,7 @@
     "value": "Valore",
     "value_hint_dtmf": "Cifre, * e # che il telefono invia durante una chiamata, ad esempio un codice apriporta.",
     "value_hint_park": "Il numero del posto di parcheggio condiviso.",
-    "value_hint_queue_login": "Il numero della coda, o vuoto per tutte.",
+    "value_hint_queue_login": "Il numero della coda, o vuoto per tutte. La spia è accesa finché l'agente è connesso; con tutte, finché è connesso ad almeno una.",
     "value_hint_speed_dial": "Un numero interno o esterno, o un codice come *20*.",
     "value_hint_status": "Lo stato da attivare, ad esempio dnd o away."
   },
