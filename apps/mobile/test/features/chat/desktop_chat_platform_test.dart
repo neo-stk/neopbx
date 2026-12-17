@@ -85,15 +85,20 @@ void main() {
   });
 
   test('picked files keep their place: sent, they are not deleted', () async {
+    List<String>? asked;
     final mine = received('offer.docx');
     final skipped = received('photo.png');
     final chat = DesktopChatPlatform(
       run: run,
       platform: TargetPlatform.windows,
       directory: dir.path,
-      pickFiles: () async => [XFile(mine.path), XFile(skipped.path)],
+      pickFiles: (extensions) async {
+        asked = extensions;
+        return [XFile(mine.path), XFile(skipped.path)];
+      },
     );
-    final picked = await chat.pickFiles(allowedExtensions: const ['docx']);
+    final picked = await chat.pickFiles(allowedExtensions: const ['.docx', '.PDF']);
+    expect(asked, ['docx', 'pdf']);
     expect(picked.single.path, mine.path);
     expect(picked.single.name, 'offer.docx');
     expect(picked.single.mimeType, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');

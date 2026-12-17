@@ -26,10 +26,10 @@ class DesktopChatPlatform implements ChatPlatform {
     ProgramRunner? run,
     this.platform,
     this.directory,
-    Future<List<XFile>> Function()? pickFiles,
+    Future<List<XFile>> Function(List<String> extensions)? pickFiles,
     Future<String?> Function(String suggestedName)? saveLocation,
   }) : _run = run ?? runProgram,
-       _pick = pickFiles ?? openFiles,
+       _pick = pickFiles ?? _openFiles,
        _saveLocation = saveLocation ?? ((name) async => (await getSaveLocation(suggestedName: name))?.path);
 
   /// The computer's system; the running one when null.
@@ -38,7 +38,12 @@ class DesktopChatPlatform implements ChatPlatform {
   /// The app's data folder; the computer's when null.
   final String? directory;
   final ProgramRunner _run;
-  final Future<List<XFile>> Function() _pick;
+  final Future<List<XFile>> Function(List<String> extensions) _pick;
+
+  /// The system's file dialog, showing the types the phone system takes.
+  static Future<List<XFile>> _openFiles(List<String> extensions) => openFiles(
+    acceptedTypeGroups: [if (extensions.isNotEmpty) XTypeGroup(label: 'NeoPBX', extensions: extensions)],
+  );
   final Future<String?> Function(String suggestedName) _saveLocation;
 
   TargetPlatform get _system => platform ?? defaultTargetPlatform;
@@ -122,14 +127,16 @@ class DesktopChatPlatform implements ChatPlatform {
 
   @override
   Future<List<ChatPickedFile>> pickFiles({List<String> allowedExtensions = const []}) async {
-    final files = await _pick();
+    // The phone system names them with their dot (".pdf"); the dialog wants them without
+    final extensions = [
+      for (final e in allowedExtensions)
+        if (e.replaceFirst(RegExp(r'^\.+'), '').toLowerCase() case final bare when bare.isNotEmpty) bare,
+    ];
+    final files = await _pick(extensions);
     final picked = <ChatPickedFile>[];
     for (final f in files) {
       final name = f.name;
-      if (allowedExtensions.isNotEmpty &&
-          !allowedExtensions.any((e) => name.toLowerCase().endsWith('.${e.toLowerCase()}'))) {
-        continue;
-      }
+      if (extensions.isNotEmpty && !extensions.any((e) => name.toLowerCase().endsWith('.$e'))) continue;
       picked.add(
         ChatPickedFile(path: f.path, name: name, mimeType: f.mimeType ?? _mimeOf(name), sizeBytes: await f.length()),
       );
