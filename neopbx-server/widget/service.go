@@ -271,20 +271,27 @@ func (s *Service) WaitingOffline(ctx context.Context, widgetID int64) (int, erro
 // public config counts on every page view.
 func (s *Service) countWaiting(ctx context.Context, widgetID int64, offline bool) (int, error) {
 	var n int
-	err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM chat_conversations c WHERE c.channel = 'web' AND `+unansweredSQL+`
-		AND EXISTS (SELECT 1 FROM chat_widget_sessions s WHERE s.conversation_id = c.id AND s.widget_id = ? AND s.offline = ?)`,
-		widgetID, boolInt(offline)).Scan(&n)
+	err := s.o.DB.QueryRow(ctx, waitingQuery, widgetID, boolInt(offline)).Scan(&n)
 	return n, err
 }
+
+// waitingQuery counts a widget's open web conversations nobody answered.
+// It names channel = 'web' and state <> 'closed' as the index
+// chat_conversations_open_web does, so the planner reads only those (#1070).
+const waitingQuery = `SELECT COUNT(*) FROM chat_conversations c WHERE c.channel = 'web' AND ` + unansweredSQL + `
+		AND EXISTS (SELECT 1 FROM chat_widget_sessions s WHERE s.conversation_id = c.id AND s.widget_id = ? AND s.offline = ?)`
+
+// waitingByWidgetQuery is waitingQuery for every widget at once.
+const waitingByWidgetQuery = `SELECT w, COUNT(*) FROM (SELECT (SELECT s.widget_id FROM chat_widget_sessions s
+		WHERE s.conversation_id = c.id AND s.offline = 0 LIMIT 1) AS w FROM chat_conversations c
+		WHERE c.channel = 'web' AND ` + unansweredSQL + `) x WHERE w IS NOT NULL GROUP BY w`
 
 // WaitingByWidget is Waiting for every widget at once, by widget id;
 // widgets without a waiting chat are left out.
 func (s *Service) WaitingByWidget(ctx context.Context) (map[int64]int, error) {
 	// The widget is looked up per conversation, so the planner starts
 	// from the conversations here too.
-	rows, err := s.o.DB.Query(ctx, `SELECT w, COUNT(*) FROM (SELECT (SELECT s.widget_id FROM chat_widget_sessions s
-		WHERE s.conversation_id = c.id AND s.offline = 0 LIMIT 1) AS w FROM chat_conversations c
-		WHERE c.channel = 'web' AND `+unansweredSQL+`) x WHERE w IS NOT NULL GROUP BY w`)
+	rows, err := s.o.DB.Query(ctx, waitingByWidgetQuery)
 	if err != nil {
 		return nil, err
 	}
