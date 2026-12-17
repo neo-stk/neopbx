@@ -1608,6 +1608,7 @@
     "network_n": "Jaringan {n}",
     "networks_hint": "Server hanya menghubungi alamat publik, kecuali alamat atau jaringan dicantumkan di sini.",
     "next_run": "Cadangan berikutnya dibuat pada {at}.",
+    "no_keys_note": "Cadangan Anda tidak berisi kunci maupun berkas pengaturan. Cadangan dengan kunci memerlukan izin untuk memulihkan cadangan, yang dimiliki pemilik.",
     "no_passphrase_warning": "Tanpa frasa sandi, cadangan tidak memuat kunci. Cadangan dapat dipulihkan di server ini; di server lain Anda juga memerlukan file secret milik server ini.",
     "passphrase": "Frasa sandi",
     "passphrase_mismatch": "Kedua frasa sandi tidak sama.",

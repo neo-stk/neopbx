@@ -1608,6 +1608,7 @@
     "network_n": "Netz {n}",
     "networks_hint": "Der Server erreicht nur öffentliche Adressen, außer eine Adresse oder ein Netz steht hier.",
     "next_run": "Die nächste Sicherung entsteht am {at}.",
+    "no_keys_note": "Deine Backups enthalten keine Schlüssel und keine Einstellungsdatei. Ein Backup mit Schlüsseln braucht das Recht, Backups wiederherzustellen, das der Inhaber hat.",
     "no_passphrase_warning": "Ohne Passphrase enthält die Sicherung keine Schlüssel. Auf diesem Server lässt sie sich wiederherstellen; auf einem anderen Server brauchst du auch die Geheimnis-Datei dieses Servers.",
     "passphrase": "Passphrase",
     "passphrase_mismatch": "Die beiden Passphrasen sind nicht gleich.",

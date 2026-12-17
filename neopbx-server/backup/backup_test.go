@@ -878,3 +878,60 @@ func TestOnlyTheNewestBackupsOfANameStay(t *testing.T) {
 		t.Errorf("left %q, want %q", strings.Join(left, ", "), want)
 	}
 }
+
+// The settings file a restore puts beside is always 0600, whatever was
+// there before, and a later restore without one removes it (review 85).
+func TestTheRestoredSettingsFileIsPrivateAndBelongsToItsRestore(t *testing.T) {
+	ctx := context.Background()
+	a := newInstall(t, "sqlite")
+	own := filepath.Join(t.TempDir(), "neopbx.env")
+	writeFile(t, own, "NEOPBX_PORT=4000\n")
+	a.env.Config.EnvFile = own
+	withSettings, err := Create(ctx, a.env, CreateOptions{Passphrase: testPassphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.env.Config.EnvFile = ""
+	withoutSettings, err := Create(ctx, a.env, CreateOptions{Passphrase: testPassphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	b := newInstall(t, "sqlite")
+	restored := filepath.Join(b.env.Config.DataDir, RestoredEnvFile)
+	// A file left from an interrupted restore, readable by all
+	writeFile(t, restored+".tmp", "old\n")
+	if err := os.Chmod(restored+".tmp", 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.restore(withSettings.Path, StageOptions{Passphrase: testPassphrase}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(restored)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("the restored settings file: %v %v", info, err)
+	}
+	if _, err := b.restore(withoutSettings.Path, StageOptions{Passphrase: testPassphrase}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(restored); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a restore without a settings file left the earlier one: %v", err)
+	}
+}
+
+// A backup's settings file listed as 0644 is put beside as 0600.
+func TestTheRestoredSettingsFileIsAlways0600(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "neopbx.env")
+	writeFile(t, src, "NEOPBX_PORT=4000\n")
+	if err := os.Chmod(src, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	data := t.TempDir()
+	if err := putRestoredEnv(src, data); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(filepath.Join(data, RestoredEnvFile))
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("the restored settings file: %v %v", info.Mode(), err)
+	}
+}

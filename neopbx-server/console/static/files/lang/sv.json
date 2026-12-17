@@ -1608,6 +1608,7 @@
     "network_n": "Nätverk {n}",
     "networks_hint": "Servern når bara offentliga adresser om inte en adress eller ett nätverk anges här.",
     "next_run": "Nästa säkerhetskopia skapas {at}.",
+    "no_keys_note": "Dina säkerhetskopior innehåller inga nycklar och ingen inställningsfil. En säkerhetskopia med nycklar kräver behörigheten att återställa säkerhetskopior, som ägaren har.",
     "no_passphrase_warning": "Utan lösenfras innehåller säkerhetskopian inga nycklar. Den kan återställas på den här servern; på en annan server behöver du även den här serverns hemlighetsfil.",
     "passphrase": "Lösenfras",
     "passphrase_mismatch": "De två lösenfraserna stämmer inte överens.",

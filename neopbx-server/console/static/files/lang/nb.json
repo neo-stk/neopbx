@@ -1608,6 +1608,7 @@
     "network_n": "Nettverk {n}",
     "networks_hint": "Serveren når bare offentlige adresser, med mindre en adresse eller et nettverk står her.",
     "next_run": "Neste sikkerhetskopi lages {at}.",
+    "no_keys_note": "Sikkerhetskopiene dine inneholder ingen nøkler og ingen innstillingsfil. En sikkerhetskopi med nøkler krever tillatelsen til å gjenopprette sikkerhetskopier, som eieren har.",
     "no_passphrase_warning": "Uten passordfrase inneholder sikkerhetskopien ingen nøkler. Den kan gjenopprettes på denne serveren; på en annen server trenger du også hemmelighetsfilen fra denne serveren.",
     "passphrase": "Passordfrase",
     "passphrase_mismatch": "De to passordfrasene er ikke like.",

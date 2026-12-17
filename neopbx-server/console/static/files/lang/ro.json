@@ -1608,6 +1608,7 @@
     "network_n": "Rețeaua {n}",
     "networks_hint": "Serverul accesează doar adrese publice, cu excepția adreselor sau rețelelor listate aici.",
     "next_run": "Următoarea copie de siguranță se creează la {at}.",
+    "no_keys_note": "Copiile tale de rezervă nu conțin chei și nici fișierul de setări. O copie cu chei necesită dreptul de a restaura copii, pe care îl are proprietarul.",
     "no_passphrase_warning": "Fără o frază de acces, copia nu conține chei. Se restaurează pe acest server; pe alt server ai nevoie și de fișierul secret al acestui server.",
     "passphrase": "Frază de acces",
     "passphrase_mismatch": "Cele două fraze de acces nu coincid.",

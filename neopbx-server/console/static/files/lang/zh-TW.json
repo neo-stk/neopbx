@@ -1608,6 +1608,7 @@
     "network_n": "網路 {n}",
     "networks_hint": "除非在此列出位址或網段，否則伺服器僅連線至公開位址。",
     "next_run": "下次備份將於 {at} 執行。",
+    "no_keys_note": "你的備份不含金鑰和設定檔。含金鑰的備份需要還原備份的權限，此權限由擁有者持有。",
     "no_passphrase_warning": "未設定通關密語的備份不含金鑰。可在此伺服器還原；若還原到其他伺服器，還需要此伺服器的 secret 檔案。",
     "passphrase": "通關密語",
     "passphrase_mismatch": "兩次輸入的通關密語不相符。",

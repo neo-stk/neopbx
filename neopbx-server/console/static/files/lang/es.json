@@ -1608,6 +1608,7 @@
     "network_n": "Red {n}",
     "networks_hint": "El servidor solo conecta a direcciones públicas, salvo que indiques aquí una dirección o red.",
     "next_run": "La próxima copia se hará el {at}.",
+    "no_keys_note": "Tus copias de seguridad no contienen claves ni el archivo de ajustes. Una copia con claves necesita el permiso para restaurar copias, que tiene el propietario.",
     "no_passphrase_warning": "Sin frase de contraseña la copia no incluye claves. Se restaura en este servidor; en otro servidor necesitarás también el archivo secret de este servidor.",
     "passphrase": "Frase de contraseña",
     "passphrase_mismatch": "Las dos frases de contraseña no coinciden.",

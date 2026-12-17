@@ -1608,6 +1608,7 @@
     "network_n": "Verkko {n}",
     "networks_hint": "Palvelin yhdistää vain julkisiin osoitteisiin, ellei osoitetta tai verkkoa ole mainittu tässä.",
     "next_run": "Seuraava varmuuskopio tehdään {at}.",
+    "no_keys_note": "Varmuuskopiosi eivät sisällä avaimia eivätkä asetustiedostoa. Avaimet sisältävä varmuuskopio vaatii oikeuden palauttaa varmuuskopioita, joka on omistajalla.",
     "no_passphrase_warning": "Ilman tunnuslausetta varmuuskopiossa ei ole avaimia. Sen voi palauttaa tälle palvelimelle; toisella palvelimella tarvitset myös tämän palvelimen secret-tiedoston.",
     "passphrase": "Tunnuslause",
     "passphrase_mismatch": "Tunnuslauseet eivät ole samat.",

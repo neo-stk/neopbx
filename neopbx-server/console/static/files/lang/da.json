@@ -1608,6 +1608,7 @@
     "network_n": "Netværk {n}",
     "networks_hint": "Serveren forbinder kun til offentlige adresser, medmindre en adresse eller et netværk er angivet her.",
     "next_run": "Næste sikkerhedskopi laves {at}.",
+    "no_keys_note": "Dine sikkerhedskopier indeholder ingen nøgler og ingen indstillingsfil. En sikkerhedskopi med nøgler kræver tilladelsen til at gendanne sikkerhedskopier, som ejeren har.",
     "no_passphrase_warning": "Uden adgangsfrase indeholder sikkerhedskopien ingen nøgler. Den kan gendannes på denne server; på en anden server skal du også bruge denne servers secret-fil.",
     "passphrase": "Adgangsfrase",
     "passphrase_mismatch": "De to adgangsfraser er ikke ens.",

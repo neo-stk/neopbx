@@ -121,6 +121,11 @@ func Stage(ctx context.Context, env Env, path string, o StageOptions) (*Staged, 
 
 func stage(ctx context.Context, env Env, path string, o StageOptions, dir string) (*Staged, error) {
 	cfg := env.Config
+	// The settings file an earlier restore put beside belongs to that
+	// restore: the status names one only when this restore brings it
+	if err := os.Remove(filepath.Join(cfg.DataDir, RestoredEnvFile)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
 	head, err := ReadManifest(path)
 	if err != nil {
 		return nil, err
@@ -338,10 +343,7 @@ func Prepare(ctx context.Context, env Env, s *Staged, safetyBackup string) (*Pla
 		}
 	}
 	if envFile := filepath.Join(s.Dir, "settings", "neopbx.env"); fileExists(envFile) {
-		if err := copyTree(envFile, filepath.Join(cfg.DataDir, RestoredEnvFile)+".tmp"); err != nil {
-			return fail(err)
-		}
-		if err := os.Rename(filepath.Join(cfg.DataDir, RestoredEnvFile)+".tmp", filepath.Join(cfg.DataDir, RestoredEnvFile)); err != nil {
+		if err := putRestoredEnv(envFile, cfg.DataDir); err != nil {
 			return fail(err)
 		}
 	}
@@ -805,6 +807,21 @@ func copyTree(src, dst string) error {
 		}
 		return nil
 	})
+}
+
+// putRestoredEnv puts the backup's settings file beside the data, always
+// 0600 whatever the backup's file list says: it holds the passwords and
+// keys of the server it came from.
+func putRestoredEnv(src, dataDir string) error {
+	dst := filepath.Join(dataDir, RestoredEnvFile)
+	_ = os.Remove(dst + ".tmp")
+	if err := copyFile(src, dst+".tmp", 0o600); err != nil {
+		return err
+	}
+	if err := os.Chmod(dst+".tmp", 0o600); err != nil {
+		return err
+	}
+	return os.Rename(dst+".tmp", dst)
 }
 
 func copyFile(src, dst string, mode fs.FileMode) error {

@@ -1608,6 +1608,7 @@
     "network_n": "Sieć {n}",
     "networks_hint": "Serwer łączy się tylko z adresami publicznymi, chyba że adres lub sieć są wymienione tutaj.",
     "next_run": "Następna kopia zapasowa zostanie utworzona {at}.",
+    "no_keys_note": "Twoje kopie zapasowe nie zawierają kluczy ani pliku ustawień. Kopia z kluczami wymaga uprawnienia do przywracania kopii, które ma właściciel.",
     "no_passphrase_warning": "Bez hasła szyfrującego kopia nie zawiera kluczy. Można ją przywrócić na tym serwerze; na innym serwerze potrzebny jest też plik secret z tego serwera.",
     "passphrase": "Hasło szyfrujące",
     "passphrase_mismatch": "Oba hasła szyfrujące nie są identyczne.",

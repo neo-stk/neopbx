@@ -15705,7 +15705,7 @@
         "operationId": "createBackup",
         "tags": ["backups"],
         "summary": "Make a backup",
-        "description": "Starts a backup in the background and answers its operation; GET /api/backups/status says when it is done. With a passphrase (at least 12 characters) the backup is encrypted and holds the server secret, the ARI password, the certificates and the settings file; without one it holds none of them. `leave_out` names optional groups (recordings) to leave out. `target_ids` are targets to copy it to. One backup or restore runs at a time (409 `backup_busy`). Needs `backup.run`.",
+        "description": "Starts a backup in the background and answers its operation; GET /api/backups/status says when it is done. With a passphrase (at least 12 characters) the backup is encrypted and holds the server secret, the ARI password, the certificates and the settings file; without one it holds none of them. A passphrase needs `backup.restore` (403 permission_denied with `backup.run` alone). `leave_out` names optional groups (recordings) to leave out. `target_ids` are targets to copy it to. One backup or restore runs at a time (409 `backup_busy`). Needs `backup.run`.",
         "x-permission": "backup.run",
         "security": [
           { "session": [] },
@@ -15883,7 +15883,7 @@
         "operationId": "setBackupSchedule",
         "tags": ["backups"],
         "summary": "Change the backup schedule",
-        "description": "Saves the whole schedule. `time` is HH:MM in the server's time zone (an hourly schedule uses its minutes), `weekday` 0 (Sunday) to 6 for a weekly one. `keep_count` and `keep_days` remove older scheduled backups here and on the targets; at least one is above 0. `passphrase` left out keeps the saved one, an empty string removes it; it is stored sealed and never answered. Needs `backup.run`.",
+        "description": "Saves the whole schedule. `time` is HH:MM in the server's time zone (an hourly schedule uses its minutes), `weekday` 0 (Sunday) to 6 for a weekly one. `keep_count` and `keep_days` remove older scheduled backups here and on the targets; at least one is above 0. `passphrase` left out keeps the saved one, an empty string removes it; it is stored sealed and never answered. Needs `backup.run`; setting a passphrase needs `backup.restore` (403 permission_denied).",
         "x-permission": "backup.run",
         "security": [
           { "session": [] },
@@ -16193,7 +16193,7 @@
         "tags": ["backups"],
         "summary": "Add a backup target",
         "description": "Checks the settings without connecting; POST /api/backup-targets/{id}/test connects. Secrets are stored sealed with the server secret. Needs `backup.run`.",
-        "x-permission": "backup.run",
+        "x-permission": "backup.restore",
         "security": [
           { "session": [] },
           { "apiToken": [] }
@@ -16333,7 +16333,7 @@
         "tags": ["backups"],
         "summary": "Change a backup target",
         "description": "Replaces the target's settings; a secret left empty keeps the stored one while the kind stays. Needs `backup.run`.",
-        "x-permission": "backup.run",
+        "x-permission": "backup.restore",
         "security": [
           { "session": [] },
           { "apiToken": [] }
@@ -16439,7 +16439,7 @@
         "tags": ["backups"],
         "summary": "Remove a backup target",
         "description": "The files on it stay. A target the schedule copies to is refused (409 `backup_target_in_use`). Needs `backup.run`.",
-        "x-permission": "backup.run",
+        "x-permission": "backup.restore",
         "security": [
           { "session": [] },
           { "apiToken": [] }
@@ -16482,7 +16482,7 @@
         "tags": ["backups"],
         "summary": "Test a backup target",
         "description": "Connects and lists the backups there. A failure is an answer too: `ok` false with the reason; an SFTP server whose host key is not the trusted one answers `backup_target_host_key` with the key it showed, so the admin can compare the fingerprint and trust it. Needs `backup.run`.",
-        "x-permission": "backup.run",
+        "x-permission": "backup.restore",
         "security": [
           { "session": [] },
           { "apiToken": [] }

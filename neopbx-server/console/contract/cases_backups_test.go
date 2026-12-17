@@ -49,33 +49,63 @@ func init() {
 		},
 		contract.Case{Name: "targets", Path: "/api/backup-targets", Volatile: []string{"data.items[*].path"}},
 		contract.Case{
-			Name: "target-create", Method: "POST", Path: "/api/backup-targets", Roles: admin,
+			Name: "target-create", Method: "POST", Path: "/api/backup-targets", Roles: owner,
 			Body:    map[string]any{"name": "Offsite S3", "kind": "s3", "endpoint": "https://s3.eu-central-1.amazonaws.com", "region": "eu-central-1", "bucket": "fernhill-pbx-backups", "access_key_id": "AKIDFERNHILLEXAMPLE", "secret_access_key": "{secret:e2e_password}"},
 			Capture: map[string]string{"target": "data.id"},
 		},
 		contract.Case{
-			Name: "target-wrong-kind", Method: "POST", Path: "/api/backup-targets", Roles: admin,
+			Name: "target-wrong-kind", Method: "POST", Path: "/api/backup-targets", Roles: owner,
 			Body: map[string]any{"name": "Floppy", "kind": "floppy"}, BadBody: "kind is folder, sftp or s3",
 		},
 		contract.Case{
-			Name: "target-no-secret", Method: "POST", Path: "/api/backup-targets", Roles: admin,
+			Name: "target-no-secret", Method: "POST", Path: "/api/backup-targets", Roles: owner,
 			Body: map[string]any{"name": "Offsite SFTP", "kind": "sftp", "host": "backup.fernhill-it.example", "user": "pbx"},
 		},
 		contract.Case{
-			Name: "target-name-taken", Method: "POST", Path: "/api/backup-targets", Roles: admin,
+			Name: "target-name-taken", Method: "POST", Path: "/api/backup-targets", Roles: owner,
 			Body: map[string]any{"name": "fernhill nas", "kind": "folder", "path": "/srv/neopbx-copies"},
 		},
-		contract.Case{Name: "target-get", Path: "/api/backup-targets/{target}", Roles: admin},
+		contract.Case{Name: "target-get", Path: "/api/backup-targets/{target}", Roles: owner},
 		contract.Case{
-			Name: "target-change", Method: "PATCH", Path: "/api/backup-targets/{target}", Roles: admin,
+			Name: "target-change", Method: "PATCH", Path: "/api/backup-targets/{target}", Roles: owner,
 			Body: map[string]any{"name": "Offsite S3", "kind": "s3", "enabled": false, "endpoint": "https://s3.eu-central-1.amazonaws.com",
 				"region": "eu-central-1", "bucket": "fernhill-pbx-backups", "prefix": "pbx", "access_key_id": "AKIDFERNHILLEXAMPLE"},
 		},
-		contract.Case{Name: "target-in-use", Method: "DELETE", Path: "/api/backup-targets/1", Roles: admin},
-		contract.Case{Name: "target-delete", Method: "DELETE", Path: "/api/backup-targets/{target}", Roles: admin},
+		contract.Case{Name: "target-in-use", Method: "DELETE", Path: "/api/backup-targets/1", Roles: owner},
+		contract.Case{Name: "target-delete", Method: "DELETE", Path: "/api/backup-targets/{target}", Roles: owner},
 		contract.Case{Name: "target-delete-left", Method: "DELETE", Path: "/api/backup-targets/{target}", As: "owner"},
-		contract.Case{Name: "target-test-unknown", Method: "POST", Path: "/api/backup-targets/999999999/test", Roles: admin},
-		contract.Case{Name: "target-test", Method: "POST", Path: "/api/backup-targets/1/test", Roles: admin},
+		contract.Case{Name: "target-test-unknown", Method: "POST", Path: "/api/backup-targets/999999999/test", Roles: owner},
+		contract.Case{Name: "target-test", Method: "POST", Path: "/api/backup-targets/1/test", Roles: owner},
+		// A backup with keys holds the server secret and a target is where
+		// backups leave the server: both need backup.restore, which the
+		// system admin does not hold (review 85 of #2254). The owner's
+		// backup with keys is not started here (see above); the Go test
+		// TestABackupWithKeysAndTheTargetsNeedBackupRestore makes one.
+		contract.Case{
+			Name: "target-create-refused", Method: "POST", Path: "/api/backup-targets", Roles: admin,
+			Body: map[string]any{"name": "Mine", "kind": "folder", "path": "/srv/neopbx-mine"},
+		},
+		contract.Case{Name: "target-change-refused", Method: "PATCH", Path: "/api/backup-targets/1", Roles: admin,
+			Body: map[string]any{"name": "Elsewhere", "kind": "folder", "path": "/srv/neopbx-elsewhere"}},
+		contract.Case{Name: "target-test-refused", Method: "POST", Path: "/api/backup-targets/1/test", Roles: admin},
+		contract.Case{Name: "target-delete-refused", Method: "DELETE", Path: "/api/backup-targets/1", Roles: admin},
+		contract.Case{Name: "backup-with-keys-refused", Method: "POST", Path: "/api/backups", Roles: admin,
+			Body: map[string]any{"name": "With keys", "passphrase": "a long passphrase for keys"}},
+		contract.Case{
+			Name: "schedule-passphrase-refused", Method: "PUT", Path: "/api/backups/schedule", Roles: admin,
+			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "weekday": 1,
+				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{"1"}, "passphrase": "a long passphrase for keys"},
+		},
+		contract.Case{
+			Name: "schedule-passphrase", Method: "PUT", Path: "/api/backups/schedule", As: "owner",
+			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "weekday": 1,
+				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{"1"}, "passphrase": "a long passphrase for keys"},
+		},
+		contract.Case{
+			Name: "schedule-passphrase-removed", Method: "PUT", Path: "/api/backups/schedule", As: "owner",
+			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "weekday": 1,
+				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{"1"}, "passphrase": ""},
+		},
 		contract.Case{Name: "download-without-step-up", Path: "/api/backups/{backup}/download", Roles: readers},
 		contract.Case{
 			Name: "restore-without-step-up", Method: "POST", Path: "/api/backups/{backup}/restore", Roles: readers,
@@ -120,7 +150,8 @@ func init() {
 			Roles: owner, Headers: ownerBearer, NoCookies: true},
 		contract.Case{Name: "owner-token-revoke", Method: "DELETE", Path: "/api/tokens/{owner_token_id}", Roles: owner},
 		contract.Case{
-			Name: "create-short-passphrase", Method: "POST", Path: "/api/backups", Roles: admin,
+			// The owner: a system admin's passphrase is refused before its length
+			Name: "create-short-passphrase", Method: "POST", Path: "/api/backups", Roles: owner,
 			Body: map[string]any{"name": "Contract run", "passphrase": "short"},
 		},
 		contract.Case{

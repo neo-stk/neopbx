@@ -1608,6 +1608,7 @@
     "network_n": "{n}. hálózat",
     "networks_hint": "A szerver csak nyilvános címeket ér el, hacsak egy cím vagy hálózat nincs itt megadva.",
     "next_run": "A következő mentés időpontja: {at}.",
+    "no_keys_note": "A mentéseid nem tartalmaznak kulcsokat és beállításfájlt. A kulcsokat tartalmazó mentéshez a mentések visszaállításának joga kell, amely a tulajdonosé.",
     "no_passphrase_warning": "Jelmondat nélkül a mentés nem tartalmaz kulcsokat. Ezen a szerveren visszaállítható; másik szerveren ennek a szervernek a secret fájlja is kell.",
     "passphrase": "Jelmondat",
     "passphrase_mismatch": "A két jelmondat nem egyezik.",

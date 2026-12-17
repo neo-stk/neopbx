@@ -1608,6 +1608,7 @@
     "network_n": "Rede {n}",
     "networks_hint": "O servidor só contacta endereços públicos, salvo se o endereço ou a rede constar aqui.",
     "next_run": "A próxima cópia de segurança será criada em {at}.",
+    "no_keys_note": "As tuas cópias de segurança não contêm chaves nem o ficheiro de definições. Uma cópia com chaves precisa da permissão para restaurar cópias, que o proprietário tem.",
     "no_passphrase_warning": "Sem frase-passe, a cópia de segurança não contém chaves. Pode ser restaurada neste servidor; noutro servidor precisa também do ficheiro secret deste servidor.",
     "passphrase": "Frase-passe",
     "passphrase_mismatch": "As duas frases-passe não são iguais.",

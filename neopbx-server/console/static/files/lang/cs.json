@@ -1608,6 +1608,7 @@
     "network_n": "Síť {n}",
     "networks_hint": "Server se připojuje jen na veřejné adresy, pokud zde není uvedena adresa nebo síť.",
     "next_run": "Další záloha proběhne {at}.",
+    "no_keys_note": "Vaše zálohy neobsahují klíče ani soubor nastavení. Záloha s klíči vyžaduje oprávnění obnovovat zálohy, které má vlastník.",
     "no_passphrase_warning": "Bez heslové fráze záloha neobsahuje klíče. Na tomto serveru se obnoví; na jiném serveru budete potřebovat i soubor secret tohoto serveru.",
     "passphrase": "Heslová fráze",
     "passphrase_mismatch": "Obě heslové fráze se neshodují.",

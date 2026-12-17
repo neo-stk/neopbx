@@ -1608,6 +1608,7 @@
     "network_n": "Mạng {n}",
     "networks_hint": "Máy chủ chỉ kết nối tới địa chỉ công khai, trừ khi địa chỉ hoặc mạng được liệt kê tại đây.",
     "next_run": "Bản sao lưu tiếp theo sẽ chạy vào {at}.",
+    "no_keys_note": "Bản sao lưu của bạn không chứa khóa và tệp cài đặt. Bản sao lưu có khóa cần quyền khôi phục bản sao lưu, quyền mà chủ sở hữu có.",
     "no_passphrase_warning": "Không có cụm mật khẩu thì bản sao lưu không chứa khóa. Có thể khôi phục trên máy chủ này; trên máy chủ khác bạn cần thêm tệp secret của máy chủ này.",
     "passphrase": "Cụm mật khẩu",
     "passphrase_mismatch": "Hai cụm mật khẩu không giống nhau.",

@@ -1608,6 +1608,7 @@
     "network_n": "Netwerk {n}",
     "networks_hint": "De server bereikt alleen openbare adressen, tenzij een adres of netwerk hier staat vermeld.",
     "next_run": "De volgende back-up wordt gemaakt op {at}.",
+    "no_keys_note": "Je back-ups bevatten geen sleutels en geen instellingenbestand. Een back-up met sleutels vraagt het recht om back-ups terug te zetten, dat de eigenaar heeft.",
     "no_passphrase_warning": "Zonder wachtwoordzin bevat de back-up geen sleutels. Herstellen op deze server lukt wel; op een andere server heb je ook het geheimbestand van deze server nodig.",
     "passphrase": "Wachtwoordzin",
     "passphrase_mismatch": "De twee wachtwoordzinnen komen niet overeen.",
