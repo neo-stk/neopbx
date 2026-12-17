@@ -1,0 +1,47 @@
+# Temporary: the Windows packages of this branch for the lab VM, without the
+# package checks (lead/neopbx/tools/repeat-job.yml).
+name: windows packages once
+on:
+  push:
+    branches: [main-pkg]
+permissions:
+  contents: read
+jobs:
+  packages:
+    name: windows packages
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+      - uses: ./.github/actions/go
+      - uses: ./.github/actions/flutter
+        with:
+          flutter-version-file: apps/mobile/pubspec.yaml
+          cache: true
+          pub-cache: true
+      - name: NSIS and WiX
+        run: |
+          if ! command -v makensis >/dev/null && [ ! -f "/c/Program Files (x86)/NSIS/makensis.exe" ]; then
+            choco install nsis --version=3.11 --no-progress -y
+          fi
+          dotnet tool install --global wix --version 5.0.2
+          echo "$USERPROFILE/.dotnet/tools" >> "$GITHUB_PATH"
+      - name: Build and package
+        working-directory: apps/mobile
+        run: |
+          v="$(cat ../../VERSION)"
+          flutter pub get --enforce-lockfile
+          dart run tool/gen_api.dart
+          flutter build windows --release --build-name="$v" --dart-define=NEOPBX_VERSION="$v"
+          bash tool/package_windows.sh "$v"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: desktop-packages-windows
+          path: apps/mobile/build/packages/
+          if-no-files-found: error
+          retention-days: 7
