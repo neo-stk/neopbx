@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -65,6 +66,8 @@ const (
 	resultBusy              = "busy"
 	resultUnavailable       = "unavailable"
 	resultCancelled         = "cancelled"
+	// valueVisits counts the ring groups a call entered (#364)
+	valueVisits = "ring_group.visits"
 	// resultInCall: the member was in another call and was not rung.
 	resultInCall = "in_call"
 	// resultStatus: the member's status refuses ring group calls.
@@ -122,9 +125,8 @@ func (m *memberRing) result() string {
 // else it ends with no_answer. Each member rung leaves a journal segment
 // ring_group_member with its result.
 type ringGroupApp struct {
-	rt   *Runtime
-	g    RingGroup
-	hops int
+	rt *Runtime
+	g  RingGroup
 
 	order   []string // members to ring, user ids, in the order they ring
 	next    int
@@ -147,6 +149,17 @@ func (a *ringGroupApp) ref() engine.Ref {
 func (a *ringGroupApp) ringTime() time.Duration { return time.Duration(a.g.RingSeconds) * time.Second }
 
 func (a *ringGroupApp) Enter(c *engine.Call) {
+	// A call enters at most maxDestinationHops ring groups, however it
+	// comes back to one: straight from another group, through a queue, a
+	// menu or a forward (#364)
+	visits, _ := strconv.Atoi(c.StringValue(valueVisits))
+	visits++
+	c.SetValue(valueVisits, strconv.Itoa(visits))
+	if visits > maxDestinationHops {
+		c.Logger().Warn("the call went through too many ring groups", "ring_group", a.g.ID, "visits", visits)
+		c.GiveUp(engine.OutcomeNoAnswer, asterisk.CauseNoAnswer)
+		return
+	}
 	// The group's office hours come first: outside them the call goes
 	// where they say without ringing a member (#316)
 	if _, other := c.Hours(a.g.OfficeHours.Engine()); !other.IsZero() {
@@ -419,7 +432,7 @@ func (a *ringGroupApp) noAnswer(c *engine.Call) {
 			c.GiveUp(outcome, cause)
 			return
 		}
-		app, err := a.rt.next(c, ref, a.hops)
+		app, err := a.rt.next(c, ref)
 		if err == nil && app != nil {
 			c.EndRinging(string(outcome))
 			c.Enter(app)

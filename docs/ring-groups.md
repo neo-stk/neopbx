@@ -39,9 +39,11 @@ member is left out when:
 Members do not follow their own forwarding in a ring group, as in 3CX: when nobody answers, the
 call goes to the group's no-answer destination (`no_answer_destination`, any destination kind,
 another ring group too), else it ends with `no_answer`, or `busy` when every member was busy. A
-ring group cannot name itself or a chain of ring groups that leads back to it; at call time a chain
-stops after eight ring groups in a row, so groups that point at each other through other kinds
-cannot ring forever.
+ring group cannot name itself or a chain of ring groups that leads back to it. At call time a call
+enters at most eight ring groups, however it comes back to one: straight from another group, or
+through a queue, a menu or a forward. The ninth ends it with `no_answer`, so groups that point at
+each other through other kinds cannot ring forever. A menu that leads back to a group is allowed
+when it is saved: the caller chooses that path.
 
 A ring group may follow office hours (`schedule_id`, none by default; **Office hours** in the
 group's sheet), as an IVR menu does: outside them its calls go to the destination of the state
