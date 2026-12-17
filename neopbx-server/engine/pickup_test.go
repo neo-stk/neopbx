@@ -541,11 +541,28 @@ func TestAPickerWhoHangsUpDuringTheWaitTakesNothingOver(t *testing.T) {
 	o := newPickupOffice(t, func(c *Config) { c.Pickup.Allowed = rule })
 	o.a1.Dial("202")
 	o.advance(2 * time.Second)
-	o.c1.Dial("*20*202")
+	picker := o.c1.Dial("*20*202")
 	waitAsked(t, asked)
 	o.c1.HangUp()
+	// The hang-up ends the picker's call before the rule answers
+	for deadline := time.Now().Add(5 * time.Second); !slices.Contains(o.sink.Types("c2"), LiveCallEnded); {
+		if time.Now().After(deadline) {
+			close(release)
+			t.Fatal("the picker's call did not end at its hang-up")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 	close(release)
 	o.settle()
+	// Nothing more happens to the picker's call: no answer to Asterisk
+	// for its gone channel, no live event after its end
+	if o.ast.Did("answer " + string(picker)) {
+		t.Errorf("the engine answered the picker's gone channel: %v", o.ast.Actions())
+	}
+	types := o.sink.Types("c2")
+	if n := len(types); n > 0 && types[n-1] != LiveCallEnded {
+		t.Errorf("the picker's call has live events after its end: %v", types)
+	}
 	if !o.b1.Ringing() || o.a1.Hears() != "ringback" {
 		t.Fatalf("after the picker hung up: bob rings %v, alice hears %s", o.b1.Ringing(), o.a1.Hears())
 	}

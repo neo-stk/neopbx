@@ -117,7 +117,10 @@ The engine asks `presence.Service.MayPickUpAll`, beside its loop, so a store tha
 holds up only the pickup and no other call: once for a directed pickup, and once for every
 extension where a call rings for a group pickup. It reads the store again when extensions or
 devices changed since its last reading, and the picker's grants once per pickup, so a role that
-lost `call.control` picks up nothing from that moment.
+lost `call.control` picks up nothing from that moment. A rule that has not answered after 5
+seconds ends the pickup as one that finds nothing; its late answer is dropped. A picker who hangs
+up while the rule is asked takes nothing over, and a call answered meanwhile is no longer there to
+pick up.
 
 ## Keys of a device
 
