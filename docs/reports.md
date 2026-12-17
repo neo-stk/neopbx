@@ -179,7 +179,8 @@ looks for due schedules every 30 seconds; a run sets the next time first, so a f
 tried again at once. `POST /api/report-schedules/{id}/send` runs a schedule now; a schedule is
 sent by hand at most 3 times in 10 minutes, and one more answers 429 (`report_send_rate_limited`)
 with `Retry-After`. Every change and
-every run writes an audit entry (`report_schedule.created`, `.updated`, `.deleted`, `.sent`).
+every run writes an audit entry (`report_schedule.created`, `.updated`, `.deleted`, `.sent`). A run
+that was sent is also the webhook event `report.sent` ([webhooks.md](webhooks.md)).
 
 ## The event log
 
