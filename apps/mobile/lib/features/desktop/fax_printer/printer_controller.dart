@@ -426,13 +426,6 @@ class FaxPrinterController extends Notifier<PrinterView> {
     _publish();
   }
 
-  /// A printout refused while it was on its way to the main window: said as
-  /// for one no window showed.
-  void refusedOutsideTheWindow(String? reason, int? max) {
-    _notice = (reason: reason ?? 'unreadable', max: max);
-    _publish();
-  }
-
   Future<void> _apply({required bool admin}) async {
     if (_exiting) return;
     final access = _access;

@@ -19,6 +19,7 @@ import {
 	UPDATE_TOPIC,
 	featured,
 	participantIdOf,
+	pictureAccountOf,
 	readUpdate,
 	tileOrder
 } from '../../../src/lib/meetings/room.ts';
@@ -408,5 +409,22 @@ describe('a meeting session', () => {
 		await s.join('Kai', '0000', { mic: false, camera: false });
 		expect(s.phase).toBe('prejoin');
 		expect(s.error).toBe('The passcode is not right.');
+	});
+});
+
+describe('pictureAccountOf (#1102)', () => {
+	const roster = [
+		{ id: '11', account_id: '7' },
+		{ id: '12', account_id: null }
+	];
+	test("a colleague's tile shows their picture to a viewer who joined with an account", () => {
+		expect(pictureAccountOf({ account_id: '3' }, roster, '11')).toBe('7');
+	});
+	test('a guest participant has none; a guest viewer asks for none', () => {
+		expect(pictureAccountOf({ account_id: '3' }, roster, '12')).toBeNull();
+		expect(pictureAccountOf({ account_id: null }, roster, '11')).toBeNull();
+		expect(pictureAccountOf(null, roster, '11')).toBeNull();
+		expect(pictureAccountOf({ account_id: '3' }, roster, '')).toBeNull();
+		expect(pictureAccountOf({ account_id: '3' }, roster, '99')).toBeNull();
 	});
 });

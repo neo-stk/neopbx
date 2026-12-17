@@ -1,10 +1,8 @@
 #include "desktop_window.h"
 
 #include "../../native/close_flow.h"
-#include "win32_window.h"
 
 #include <flutter/dart_project.h>
-#include <flutter/flutter_view_controller.h>
 #include <flutter/method_channel.h>
 #include <flutter/method_result_functions.h>
 #include <flutter/standard_method_codec.h>
@@ -252,74 +250,7 @@ int IntArg(const EncodableMap* args, const char* name, int fallback) {
   return fallback;
 }
 
-// The fax window (lib/features/desktop/fax_printer/fax_popup.dart) keeps its
-// engine between printouts: closing only hides it, and the next printout
-// shows it again. Its engine goes with the main window.
-class FaxWindow : public Win32Window {
- public:
-  void Present() {
-    HWND window = GetHandle();
-    SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
-    SetForegroundWindow(window);
-    SetFocus(controller_->view()->GetNativeWindow());
-  }
-
-  bool Open(int width, int height) {
-    if (!Create(L"NeoPBX Fax", Point(0, 0), Size(width, height))) return false;
-    HWND window = GetHandle();
-    MONITORINFO monitor{};
-    monitor.cbSize = sizeof(monitor);
-    GetMonitorInfo(MonitorFromWindow(g_state.window, MONITOR_DEFAULTTOPRIMARY), &monitor);
-    RECT work = monitor.rcWork;
-    RECT frame = {0, 0, Scale(width), Scale(height)};
-    AdjustWindowRectExForDpi(&frame, WS_OVERLAPPEDWINDOW, FALSE, 0, GetDpiForWindow(g_state.window));
-    const LONG frame_width = (std::min)(frame.right - frame.left, work.right - work.left);
-    const LONG frame_height = (std::min)(frame.bottom - frame.top, work.bottom - work.top);
-    SetWindowPos(window, HWND_TOPMOST, (work.left + work.right - frame_width) / 2,
-                 (work.top + work.bottom - frame_height) / 2, frame_width, frame_height, 0);
-    const RECT area = GetClientArea();
-    flutter::DartProject project(L"data");
-    controller_ = std::make_unique<flutter::FlutterViewController>(area.right, area.bottom, project);
-    if (!controller_->engine() || !controller_->view()) return false;
-    SetChildContent(controller_->view()->GetNativeWindow());
-    controller_->engine()->SetNextFrameCallback([this]() {
-      if (shown_) Present();
-    });
-    controller_->ForceRedraw();
-    return true;
-  }
-
- protected:
-  LRESULT MessageHandler(HWND window, UINT message, WPARAM wparam, LPARAM lparam) noexcept override {
-    if (message == WM_CLOSE) {
-      g_channel->InvokeMethod("onFaxClose", nullptr);
-      return 0;
-    }
-    if (message == WM_GETMINMAXINFO) {
-      auto* limits = reinterpret_cast<MINMAXINFO*>(lparam);
-      limits->ptMinTrackSize = {Scale(320), Scale(440)};
-      return 0;
-    }
-    if (controller_) {
-      auto handled = controller_->HandleTopLevelWindowProc(window, message, wparam, lparam);
-      if (handled) return *handled;
-    }
-    return Win32Window::MessageHandler(window, message, wparam, lparam);
-  }
-
- private:
-  std::unique_ptr<flutter::FlutterViewController> controller_;
-
- public:
-  // Whether the app wants the window on screen; the first frame shows it.
-  bool shown_ = true;
-};
-
-std::unique_ptr<FaxWindow> fax_window;
-
 }  // namespace
-
-void CloseDesktopFaxWindow() { fax_window.reset(); }
 
 void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND window) {
   g_state.window = window;
@@ -366,26 +297,6 @@ void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND wind
     } else if (method == "undock") {
       Undock();
       result->Success();
-    } else if (method == "faxPopup") {
-      if (fax_window) {
-        fax_window->shown_ = true;
-        fax_window->Present();
-        result->Success();
-        return;
-      }
-      fax_window = std::make_unique<FaxWindow>();
-      if (!fax_window->Open(IntArg(args, "width", 392), IntArg(args, "height", 720))) {
-        fax_window.reset();
-        result->Error("fax_window", "Could not open the fax window");
-        return;
-      }
-      result->Success();
-    } else if (method == "closeFaxPopup") {
-      if (fax_window) {
-        fax_window->shown_ = false;
-        ShowWindow(fax_window->GetHandle(), SW_HIDE);
-      }
-      result->Success();
     } else if (method == "popup") {
       const auto* width = Arg(args, "width");
       const auto* height = Arg(args, "height");
@@ -397,9 +308,6 @@ void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND wind
       result->Success(EncodableValue(IsWindowVisible(hwnd) != FALSE && IsIconic(hwnd) == FALSE));
     } else if (method == "show") {
       HWND hwnd = g_state.window;
-      if (fax_window) {
-        SetWindowPos(fax_window->GetHandle(), HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-      }
       // From the incoming-call window back to the strip: the dock that
       // follows takes the edge again.
       g_state.popup = false;
