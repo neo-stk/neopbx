@@ -25572,7 +25572,7 @@
           "statuses"
         ],
         "summary": "Change an extension's forwarding settings",
-        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit. Each profile sent replaces that status's profile. A forward to an outside number follows the barring, block lists, refused ranges and outbound rules of the extension and of the caller when the call is placed. Codes: forward_target_invalid, status_profile_invalid, phone_number_invalid.",
+        "description": "Your own extension needs no permission. Another extension needs, in its department, status.edit or extension.edit. Each profile sent replaces that status's profile. A forward to an outside number follows the barring, block lists, refused ranges and outbound rules of the extension and of the caller when the call is placed. Codes: forward_target_invalid, status_profile_invalid, phone_number_invalid, changed_meanwhile.",
         "security": [
           {
             "session": []
@@ -25590,6 +25590,15 @@
               "type": "string"
             },
             "description": "The extension's id."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The updated_at of the settings the change was made on, as their answer had it. When they were saved since, the change is refused with 412 `changed_meanwhile`; without the header it goes through."
           }
         ],
         "requestBody": {
@@ -25659,6 +25668,9 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
             "$ref": "#/components/responses/Error"
           },
           "429": {
@@ -76597,7 +76609,8 @@
           "mobile_confirm",
           "custom_1_name",
           "custom_2_name",
-          "profiles"
+          "profiles",
+          "updated_at"
         ],
         "additionalProperties": false,
         "properties": {
@@ -76616,6 +76629,11 @@
           "custom_1_name": {
             "type": "string",
             "description": "The extension's own name of custom_1; empty takes the server's."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The settings' version for If-Match on their change: when they were last saved, the extension's creation before the first save."
           },
           "custom_2_name": {
             "type": "string"

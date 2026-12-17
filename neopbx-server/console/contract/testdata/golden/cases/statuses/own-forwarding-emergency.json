@@ -191,7 +191,8 @@
         "ring_mobile": false,
         "status": "custom_2"
        }
-      ]
+      ],
+      "updated_at": "<time>"
      },
      "success": true
     }

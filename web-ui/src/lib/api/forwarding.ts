@@ -76,7 +76,8 @@ export const Forwarding = v.object({
 	mobile_confirm: v.boolean(),
 	custom_1_name: v.string(),
 	custom_2_name: v.string(),
-	profiles: v.array(StatusProfile)
+	profiles: v.array(StatusProfile),
+	updated_at: v.string()
 });
 export type Forwarding = v.InferOutput<typeof Forwarding>;
 
@@ -164,8 +165,13 @@ export interface ForwardingChange {
 	profiles?: StatusProfile[];
 }
 
-export function updateForwarding(id: string, body: ForwardingChange): Promise<Forwarding> {
-	return api(wrapped(Forwarding), `${ext(id)}/forwarding`, { method: 'PATCH', body });
+/** With `version` (the settings' updated_at as loaded), a change on an older copy is refused with 412 changed_meanwhile */
+export function updateForwarding(id: string, body: ForwardingChange, version?: string): Promise<Forwarding> {
+	return api(wrapped(Forwarding), `${ext(id)}/forwarding`, {
+		method: 'PATCH',
+		body,
+		...(version ? { headers: { 'If-Match': `"${version}"` } } : {})
+	});
 }
 
 export function listExceptions(id: string, signal?: AbortSignal): Promise<ForwardException[]> {
