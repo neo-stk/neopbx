@@ -881,19 +881,38 @@ func (h *handlers) deleteBlock(w http.ResponseWriter, r *http.Request) {
 // the chat's visitor retention (chat.visitor_retention_days): each
 // session with its messages, and the chat's conversation with them (c,
 // nil without the chat). The chat's visitors whose session went with its
-// widget go once their conversations were quiet that long. One audit
-// entry counts what went, without who or what was written. It answers
-// how many sessions went.
+// widget go once their conversations were quiet that long. A visitor
+// whose conversation has messages the chat archive has not written yet
+// stays until it has (#519). One audit entry counts what went, without
+// who or what was written. It answers how many sessions went.
 func PurgeVisitors(ctx context.Context, db *store.DB, c *chat.Service, now time.Time) (int, error) {
 	st, err := chat.ReadSettings(ctx, db)
 	if err != nil {
 		return 0, err
 	}
 	before := now.Add(-time.Duration(st.VisitorRetentionDays) * 24 * time.Hour)
+	// waiting: the chat archive has not written the messages from then
+	// on yet.
+	var waiting []any
+	if c != nil {
+		from, ok, err := c.ArchiveWaitsFrom(ctx)
+		if err != nil {
+			return 0, err
+		}
+		if ok {
+			waiting = []any{store.TimeValue(from)}
+		}
+	}
+	unless := ""
+	if waiting != nil {
+		unless = `EXISTS (SELECT 1 FROM chat_contacts ct JOIN chat_conversations cv ON cv.contact_id = ct.id
+			JOIN chat_messages m ON m.conversation_id = cv.id
+			WHERE ct.channel = 'web' AND ct.address = 'session-' || CAST(chat_widget_sessions.id AS TEXT) AND m.created_at >= ?)`
+	}
 	sessions, contacts := 0, 0
 	err = func() error {
 		for {
-			ids, err := widget.OldSessions(ctx, db, before, 200)
+			ids, err := widget.OldSessions(ctx, db, before, 200, unless, waiting...)
 			if err != nil || len(ids) == 0 {
 				return err
 			}
@@ -913,7 +932,7 @@ func PurgeVisitors(ctx context.Context, db *store.DB, c *chat.Service, now time.
 	}()
 	if err == nil {
 		var k int
-		k, err = forgetOrphanVisitors(ctx, db, before)
+		k, err = forgetOrphanVisitors(ctx, db, before, waiting)
 		contacts += k
 	}
 	if sessions+contacts > 0 {
@@ -928,12 +947,20 @@ func PurgeVisitors(ctx context.Context, db *store.DB, c *chat.Service, now time.
 
 // forgetOrphanVisitors deletes the chat's website visitors whose session
 // is gone (its widget or department was deleted), with their
-// conversations, once none of those changed since before.
-func forgetOrphanVisitors(ctx context.Context, db *store.DB, before time.Time) (int, error) {
-	res, err := db.Exec(ctx, `DELETE FROM chat_contacts WHERE channel = 'web'
+// conversations, once none of those changed since before. waiting, when
+// not nil, is the moment from which on the chat archive has not written
+// the messages yet: a visitor with messages from then on stays.
+func forgetOrphanVisitors(ctx context.Context, db *store.DB, before time.Time, waiting []any) (int, error) {
+	query, args := `DELETE FROM chat_contacts WHERE channel = 'web'
 		AND NOT EXISTS (SELECT 1 FROM chat_widget_sessions s WHERE 'session-' || CAST(s.id AS TEXT) = chat_contacts.address)
-		AND NOT EXISTS (SELECT 1 FROM chat_conversations c WHERE c.contact_id = chat_contacts.id AND c.updated_at >= ?)`,
-		store.TimeValue(before))
+		AND NOT EXISTS (SELECT 1 FROM chat_conversations c WHERE c.contact_id = chat_contacts.id AND c.updated_at >= ?)`, []any{store.TimeValue(before)}
+	if waiting != nil {
+		query += `
+		AND NOT EXISTS (SELECT 1 FROM chat_conversations c JOIN chat_messages m ON m.conversation_id = c.id
+			WHERE c.contact_id = chat_contacts.id AND m.created_at >= ?)`
+		args = append(args, waiting...)
+	}
+	res, err := db.Exec(ctx, query, args...)
 	if err != nil {
 		return 0, err
 	}

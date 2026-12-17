@@ -163,3 +163,46 @@ func TestRunOnceTakesAKeyOfTwoColumnsAndTellsRemoved(t *testing.T) {
 		}
 	})
 }
+
+// TestUnlessKeepsRowsPastTheirTime: a rule's Unless keeps the old rows
+// that meet it, read at every run, and the others go on time (#519).
+func TestUnlessKeepsRowsPastTheirTime(t *testing.T) {
+	storetest.Each(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		ddl := db.Pick(`CREATE TABLE held (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, created_at TEXT NOT NULL)`,
+			`CREATE TABLE held (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL)`)
+		if _, err := db.Exec(ctx, ddl); err != nil {
+			t.Fatal(err)
+		}
+		now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
+		for id, kind := range map[int]string{1: "kept", 2: "gone", 3: "kept"} {
+			if _, err := db.Exec(ctx, `INSERT INTO held (id, kind, created_at) VALUES (?, ?, ?)`, id, kind, store.TimeValue(now.AddDate(0, 0, -40))); err != nil {
+				t.Fatal(err)
+			}
+		}
+		s := NewAt(db, func() time.Time { return now })
+		hold := "kept"
+		s.Add(Rule{Name: "held", Table: "held", Column: "created_at",
+			Keep: func(context.Context) time.Duration { return 30 * 24 * time.Hour },
+			Unless: func(context.Context) (string, []any, error) {
+				if hold == "" {
+					return "", nil, nil
+				}
+				return `kind = ?`, []any{hold}, nil
+			}})
+		count := func() int {
+			var n int
+			if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM held`).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		if res, err := s.RunOnce(ctx); err != nil || len(res) != 1 || res[0].Deleted != 1 || count() != 2 {
+			t.Fatalf("with the rows held: %+v, %v, %d left; want the one not held gone", res, err, count())
+		}
+		hold = ""
+		if res, err := s.RunOnce(ctx); err != nil || len(res) != 1 || res[0].Deleted != 2 || count() != 0 {
+			t.Errorf("released: %+v, %v, %d left; want all gone", res, err, count())
+		}
+	})
+}

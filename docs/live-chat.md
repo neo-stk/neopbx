@@ -378,7 +378,8 @@ see nothing else of a visitor.
 long after a visitor was last seen both are deleted: a job runs every hour, deletes the chat's
 contact with its conversations and messages first and the session with its messages after it.
 Deleting a widget deletes its sessions at once; the chat's conversations with its visitors go when
-they were quiet that long. Each run that deletes something writes one audit entry
+they were quiet that long. While the chat archive is on, a visitor whose conversation holds
+messages the archive has not written yet stays until it has ([chat.md](chat.md), Archive). Each run that deletes something writes one audit entry
 `live_chat.visitors_deleted` with the numbers of sessions and chat contacts and the days kept,
 nothing of who the visitors were or what they wrote.
 The visitor's token stops working after a day without a request (`SessionIdle`) anyway.

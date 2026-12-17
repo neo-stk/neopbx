@@ -158,15 +158,7 @@ func Register(d *kit.Deps, a *authn.Service, sends *notifications.Notifier) *Cha
 	r.Post("/api/chat/sms/webhook/{token}", h.webhook, kit.MachineCall)
 
 	if d.Housekeeping != nil {
-		db := d.Store
-		d.Housekeeping.Add(housekeeping.Rule{Name: "chat messages", Table: "chat_messages", Column: "created_at",
-			Keep: func(ctx context.Context) time.Duration {
-				st, err := chat.ReadSettings(ctx, db)
-				if err != nil || st.RetentionDays <= 0 {
-					return 0
-				}
-				return time.Duration(st.RetentionDays) * 24 * time.Hour
-			}})
+		d.Housekeeping.Add(s.RetentionRule())
 		d.Housekeeping.Add(housekeeping.Rule{Name: "chat webhook nonces", Table: "chat_webhook_nonces", Column: "seen_at", Key: "nonce",
 			Keep: func(context.Context) time.Duration { return 10 * time.Minute }})
 	}
@@ -1059,6 +1051,14 @@ type archiveOption struct {
 type archiveAnswer struct {
 	chat.ArchiveStatus
 	Encrypted bool `json:"encrypted"`
+	// StaysEncrypted: the archive was saved, or last written, with a
+	// passphrase, so without one it stops until a save with
+	// archive_without_encryption.
+	StaysEncrypted bool `json:"stays_encrypted"`
+	// NotArchivedDays are the days after the mark up to yesterday with
+	// messages the archive takes (chat.Service.NotArchivedDays), which
+	// switching it off leaves to retention.
+	NotArchivedDays int `json:"not_archived_days"`
 }
 
 // archiveFailed is the last error for a reader without backup.view from
@@ -1085,6 +1085,10 @@ func (h *handlers) settingsOf(r *http.Request) (settingsAnswer, error) {
 		return ans, err
 	}
 	ans.Archive.Encrypted = h.backups.SchedulePassphraseSet(ctx)
+	ans.Archive.StaysEncrypted = st.ArchiveTargetID != "" && ans.Archive.SavedEncrypted
+	if ans.Archive.NotArchivedDays, err = h.s.NotArchivedDays(ctx); err != nil {
+		return ans, err
+	}
 	if !authn.Grants(r).HasSystem("backup.view") {
 		if ans.Archive.Failed {
 			ans.Archive.LastError = archiveFailed
@@ -1140,6 +1144,10 @@ type settingsInput struct {
 	// (mayEditArchive).
 	ArchiveTargetID  *string `json:"archive_target_id"`
 	ArchiveTeamChats *bool   `json:"archive_team_chats"`
+	// ArchiveWithoutEncryption confirms that an archive saved or written
+	// encrypted goes on unencrypted now that the backup schedule has no
+	// passphrase; without it such an archive stays stopped.
+	ArchiveWithoutEncryption *bool `json:"archive_without_encryption"`
 }
 
 func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
@@ -1227,12 +1235,14 @@ var errArchiveNeedsBackupView = errors.New("the chat archive needs backup.view")
 
 // changeArchive applies the archive's members of in to st. It answers
 // the audit details, with the old and the new value of each change, nil
-// when nothing changes, and whether the archive is saved encrypted (the
-// backup schedule has a passphrase). A change needs backup.view too, and
-// a backup target that is on. Saving the archive as it is with backup.view
-// is a save too when the schedule's passphrase came or went since: the
-// archive that stopped because its passphrase is gone goes plain from
-// then on (chat.SaveArchive).
+// when nothing changes, and whether the archive is saved encrypted. A
+// change needs backup.view too, and a backup target that is on. The
+// archive is saved encrypted when the backup schedule has a passphrase,
+// and also without one when it was saved or written encrypted before:
+// only archive_without_encryption takes it plain from then on, which is
+// a change of its own. Saving the archive as it is with backup.view is a
+// save too when the schedule's passphrase came since: it is encrypted
+// from then on (chat.SaveArchive).
 func (h *handlers) changeArchive(r *http.Request, tx *store.Tx, st *chat.Settings, in settingsInput) (map[string]any, bool, error) {
 	ctx := r.Context()
 	details := map[string]any{}
@@ -1246,8 +1256,9 @@ func (h *handlers) changeArchive(r *http.Request, tx *store.Tx, st *chat.Setting
 		details["previous_team_chats"], details["team_chats"] = st.ArchiveTeamChats, *in.ArchiveTeamChats
 		st.ArchiveTeamChats = *in.ArchiveTeamChats
 	}
-	given := in.ArchiveTargetID != nil || in.ArchiveTeamChats != nil
-	if len(details) == 0 && (!given || !mayEditArchive(r) || st.ArchiveTargetID == "") {
+	plain := in.ArchiveWithoutEncryption != nil && *in.ArchiveWithoutEncryption
+	given := in.ArchiveTargetID != nil || in.ArchiveTeamChats != nil || plain
+	if len(details) == 0 && (!given || st.ArchiveTargetID == "" || !mayEditArchive(r) && !plain) {
 		return nil, false, nil
 	}
 	if !mayEditArchive(r) {
@@ -1274,8 +1285,18 @@ func (h *handlers) changeArchive(r *http.Request, tx *store.Tx, st *chat.Setting
 		if err != nil {
 			return nil, false, err
 		}
+		// An archive switched on now starts plain or encrypted as the
+		// schedule is; one that was on stays encrypted without the
+		// confirm.
+		on := before.ArchiveTargetID != ""
+		if on && was.SavedEncrypted && !encrypted && !plain {
+			encrypted = true
+		}
 		if len(details) == 0 && was.SavedEncrypted == encrypted {
 			return nil, false, nil
+		}
+		if on && was.SavedEncrypted != encrypted {
+			details["previous_encrypted"] = was.SavedEncrypted
 		}
 		details["encrypted"] = encrypted
 	}

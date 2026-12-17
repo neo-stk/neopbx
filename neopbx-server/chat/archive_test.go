@@ -494,7 +494,8 @@ func TestARemovedPassphraseStopsTheArchiveUntilItIsSavedAgain(t *testing.T) {
 		if st := w.status(); st.ArchivedThrough != "2026-12-06" || !st.Failed || !strings.Contains(st.LastError, "no passphrase any more") {
 			t.Errorf("the status %+v", st)
 		}
-		// Saving it again, with the warning shown, archives plain.
+		// A save that confirms it (Chat settings with the warning shown and
+		// its box ticked) archives plain.
 		w.setArchive("7", false)
 		w.run()
 		if got := w.written(); !slices.Equal(got, []string{"chat-2026-12-06.tar.gz.age", "chat-2026-12-07.tar.gz"}) {

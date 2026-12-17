@@ -5,16 +5,20 @@
   messages, and how long website visitors of the live chat are kept. They are the server's: a system role with chat.edit saves them
   (after the password again in a browser), everyone else reads them.
   The daily archive to a backup target also needs backup.view: without
-  it the select and the box stay read only.
+  it the select and the box stay read only. Turning the archive off asks
+  first when days with chats are not archived yet, since retention may
+  delete them then; an archive that stopped because the backup schedule
+  lost its passphrase goes on unencrypted only with its box ticked.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { getChatSettings, saveChatSettings, type ChatSettings } from '#lib/api/chat.ts';
 	import { formatDate } from '#lib/i18n/format.ts';
-	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
+	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import Field from '#lib/ui/Field.svelte';
 	import FormStatus from '#lib/ui/FormStatus.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -44,6 +48,16 @@
 		archive: ''
 	});
 	let archiveTeam = $state(false);
+	let archivePlain = $state(false);
+
+	/** The saved archive stopped: saved encrypted, and the schedule lost its passphrase */
+	const archiveStopped = $derived(
+		!!settings &&
+			!!settings.archive_target_id &&
+			values.archive === settings.archive_target_id &&
+			settings.archive.stays_encrypted &&
+			!settings.archive.encrypted
+	);
 
 	/** Off, then the backup targets; a target the reader may not see keeps a plain name */
 	const archiveOptions = $derived.by(() => {
@@ -87,6 +101,7 @@
 			archive: s.archive_target_id
 		};
 		archiveTeam = s.archive_team_chats;
+		archivePlain = false;
 	}
 
 	async function load() {
@@ -107,6 +122,20 @@
 
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
+		const behind = settings?.archive.not_archived_days ?? 0;
+		if (settings?.can_edit_archive && settings.archive_target_id && !values.archive && behind > 0) {
+			const yes = await confirm({
+				title: t('chat.settings.archive_off_title'),
+				message: tn(
+					'chat.settings.archive_off_message_one',
+					'chat.settings.archive_off_message_other',
+					behind
+				),
+				confirmLabel: t('chat.settings.archive_off_confirm'),
+				danger: true
+			});
+			if (!yes) return;
+		}
 		busy = true;
 		status = '';
 		try {
@@ -120,7 +149,11 @@
 					digest_minutes: num(values.digest),
 					clamd_address: String(values.clamd).trim(),
 					...(settings?.can_edit_archive
-						? { archive_target_id: String(values.archive), archive_team_chats: archiveTeam }
+						? {
+								archive_target_id: String(values.archive),
+								archive_team_chats: archiveTeam,
+								...(archiveStopped && archivePlain ? { archive_without_encryption: true } : {})
+							}
 						: {})
 				})
 			);
@@ -268,11 +301,16 @@
 							bind:value={values.archive}
 						/>{/snippet}
 				</Field>
-				{#if values.archive && !settings.archive.encrypted}
+				{#if archiveStopped}
+					<p class="archive-line is-warning">{t('chat.settings.archive_stopped_plain')}</p>
+				{:else if values.archive && !settings.archive.encrypted}
 					<p class="archive-line is-warning">{t('chat.settings.archive_plain')}</p>
 				{/if}
 				{#if settings.archive_target_id && values.archive === settings.archive_target_id}
-					<p class={['archive-line', settings.archive.failed && 'is-error']}>{archiveStatus}</p>
+					<!-- Stopped, the line above says why: its run's error would say it twice -->
+					{#if !archiveStopped}
+						<p class={['archive-line', settings.archive.failed && 'is-error']}>{archiveStatus}</p>
+					{/if}
 					{#if settings.archive.second_name}
 						<p class="archive-line is-warning">
 							{t('chat.settings.archive_second_name', { name: settings.archive.second_name })}
@@ -280,6 +318,14 @@
 					{/if}
 				{/if}
 			</div>
+			{#if archiveStopped}
+				<Checkbox
+					label={t('chat.settings.archive_plain_confirm')}
+					hint={t('chat.settings.archive_plain')}
+					disabled={!settings.can_edit_archive}
+					bind:checked={archivePlain}
+				/>
+			{/if}
 			{#if values.archive}
 				<Checkbox
 					label={t('chat.settings.archive_team')}

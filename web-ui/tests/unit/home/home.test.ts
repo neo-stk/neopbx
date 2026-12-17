@@ -694,6 +694,39 @@ describe('attentionCopy describes each condition', () => {
 		expect(two.detail).toBe("Website, Shop: new visitors can't start a chat now.");
 	});
 
+	test('the chat archive behind says how many days, and the error only when the server sends it', () => {
+		const item = {
+			kind: 'chat_archive_behind' as const,
+			severity: 'warning' as const,
+			href: '/admin/messaging'
+		};
+		const owner = attentionCopy({
+			...item,
+			count: 1,
+			details: { days: '1', through: '2026-12-15', failed: 'true', error: '2026-12-16: /srv/nas is full' }
+		});
+		expect(owner.title).toBe('The chat archive is 1 day behind');
+		expect(owner.detail).toMatch(
+			/^Archived up to (15 December 2026|December 15, 2026)\. The last run failed: 2026-12-16: \/srv\/nas is full$/
+		);
+		expect(owner.actionLabel).toBe('Open Chat settings');
+		const manager = attentionCopy({
+			...item,
+			count: 3,
+			details: { days: '3', through: '2026-12-15', failed: 'true' }
+		});
+		expect(manager.title).toBe('The chat archive is 3 days behind');
+		expect(manager.detail).toMatch(
+			/^Archived up to (15 December 2026|December 15, 2026)\. The last run failed\.$/
+		);
+		const late = attentionCopy({
+			...item,
+			count: 1,
+			details: { days: '1', through: '2026-12-15', failed: 'false' }
+		});
+		expect(late.detail).toMatch(/^Archived up to (15 December 2026|December 15, 2026)\.$/);
+	});
+
 	test('the waiting security updates say how many and since when', () => {
 		const since = '2026-12-10T03:12:00.000Z';
 		const item = {

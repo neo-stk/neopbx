@@ -309,10 +309,16 @@ func init() {
 }
 
 // OldSessions lists up to limit visitor sessions last seen before
-// before, oldest first: the ones PurgeSessions deletes.
-func OldSessions(ctx context.Context, q store.Querier, before time.Time, limit int) ([]int64, error) {
-	rows, err := q.Query(ctx, `SELECT id FROM chat_widget_sessions WHERE last_seen_at < ? ORDER BY last_seen_at, id LIMIT ?`,
-		store.TimeValue(before), limit)
+// before, oldest first: the ones PurgeSessions deletes. unless, when not
+// "", is a condition on chat_widget_sessions with its arguments that
+// keeps a session out of the list (the chat archive's, #519).
+func OldSessions(ctx context.Context, q store.Querier, before time.Time, limit int, unless string, args ...any) ([]int64, error) {
+	where, all := `last_seen_at < ?`, []any{store.TimeValue(before)}
+	if unless != "" {
+		where += ` AND NOT (` + unless + `)`
+		all = append(all, args...)
+	}
+	rows, err := q.Query(ctx, `SELECT id FROM chat_widget_sessions WHERE `+where+` ORDER BY last_seen_at, id LIMIT ?`, append(all, limit)...)
 	if err != nil {
 		return nil, err
 	}

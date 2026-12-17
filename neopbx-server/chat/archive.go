@@ -20,13 +20,15 @@ package chat
 // on sets it to the day before, so the archive starts with that day and
 // nothing older goes. A run writes every day after it up to yesterday,
 // oldest first and at most maxArchiveDays, and moves the mark after each,
-// so a day missed (server off, target down) is caught up.
+// so a day missed (server off, target down) is caught up. Retention keeps
+// what the archive takes until it is written (RetentionRule).
 
 import (
 	"archive/tar"
 	"bufio"
 	"compress/gzip"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -41,6 +43,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/housekeeping"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
@@ -66,8 +69,8 @@ type Archive struct {
 	Zone func() *time.Location
 }
 
-// The archive's state in server_config. The mark and the last error are
-// what retention will wait for (#519).
+// The archive's state in server_config. Retention waits for the mark,
+// and Admin home reads the mark and the last error (#519).
 const (
 	keyArchiveThrough = "chat.archive_through"
 	keyArchiveRunAt   = "chat.archive_last_run_at"
@@ -76,7 +79,7 @@ const (
 	// 3339): their messages from before stay out.
 	keyArchiveTeamSince = "chat.archive_team_since"
 	// keyArchiveEncrypted: the archive was saved, or last written, with a
-	// passphrase, so it may not go plain until it is saved again.
+	// passphrase, so it may not go plain until a save confirms it.
 	keyArchiveEncrypted = "chat.archive_encrypted"
 	// keyArchiveSecondName is a day's file the last run wrote under a
 	// second name, because the target had a file of that day already.
@@ -99,9 +102,9 @@ const maxArchiveDays = 30
 const archiveAfter = 5 * time.Minute
 
 // ErrArchivePassphraseGone stops the archive: it was saved encrypted and
-// the backup schedule has no passphrase any more. Saving the archive again
-// writes it plain from then on.
-var ErrArchivePassphraseGone = errors.New("the backup schedule has no passphrase any more; save Chat settings again to archive without encryption")
+// the backup schedule has no passphrase any more. A save that confirms it
+// (archive_without_encryption) writes it plain from then on.
+var ErrArchivePassphraseGone = errors.New("the backup schedule has no passphrase any more; give it one again, or choose Archive without encryption from now on in Chat settings")
 
 // ArchiveStatus is how far the archive got.
 type ArchiveStatus struct {
@@ -116,8 +119,8 @@ type ArchiveStatus struct {
 	// SecondName is a file the last run that wrote days wrote under a
 	// second name, because the target held a file of that day already.
 	SecondName string `json:"second_name"`
-	// SavedEncrypted: the archive may only be written encrypted until it
-	// is saved again.
+	// SavedEncrypted: the archive may only be written encrypted until a
+	// save confirms going plain.
 	SavedEncrypted bool `json:"-"`
 }
 
@@ -717,4 +720,161 @@ func (s *Service) RunArchiveJob(ctx context.Context) {
 		}
 		wait.Reset(time.Hour)
 	}
+}
+
+// archiveWait is what of the chat waits for the archive (#519): with the
+// archive on and a mark, the messages it would take from the start of
+// the day after the mark on. Those of conversations with people outside
+// always; those of the team chats only with ArchiveTeamChats, from team
+// on. Messages before the archive's start are at or before its mark, so
+// none of them waits; without a mark (settings written by hand) the
+// archive starts today, and nothing older waits either.
+type archiveWait struct {
+	from time.Time
+	team time.Time
+}
+
+// archiveWaits reads what waits for the archive; false with the archive
+// off or without a mark.
+func (s *Service) archiveWaits(ctx context.Context) (archiveWait, bool, error) {
+	st, err := ReadSettings(ctx, s.o.DB)
+	if err != nil || st.ArchiveTargetID == "" {
+		return archiveWait{}, false, err
+	}
+	mark, ok, err := s.o.DB.GetConfig(ctx, keyArchiveThrough)
+	if err != nil || !ok || mark == "" {
+		return archiveWait{}, false, err
+	}
+	d, err := time.ParseInLocation(dayFormat, mark, s.archiveZone())
+	if err != nil {
+		return archiveWait{}, false, fmt.Errorf("the archive's mark %q: %w", mark, err)
+	}
+	w := archiveWait{from: nextDay(d)}
+	if st.ArchiveTeamChats {
+		if v, ok, err := s.o.DB.GetConfig(ctx, keyArchiveTeamSince); err != nil {
+			return w, false, err
+		} else if ok {
+			w.team, _ = time.Parse(time.RFC3339Nano, v)
+		}
+	}
+	return w, true, nil
+}
+
+// ArchiveWaitsFrom is the moment from which on the archive has not
+// written the conversations with people outside yet (the start of the
+// day after its mark); false with the archive off. The live chat's
+// retention of website visitors keeps a visitor with messages from then
+// on.
+func (s *Service) ArchiveWaitsFrom(ctx context.Context) (time.Time, bool, error) {
+	w, ok, err := s.archiveWaits(ctx)
+	return w.from, ok, err
+}
+
+// RetentionRule is the chat's retention for the housekeeping job:
+// messages older than chat.retention_days are deleted, and their files
+// with them (SweepFiles), except the messages the archive has not written
+// yet and would take (archiveWait), which stay until it has. Switching
+// the archive off releases them.
+func (s *Service) RetentionRule() housekeeping.Rule {
+	return housekeeping.Rule{Name: "chat messages", Table: "chat_messages", Column: "created_at",
+		Keep: func(ctx context.Context) time.Duration {
+			st, err := ReadSettings(ctx, s.o.DB)
+			if err != nil || st.RetentionDays <= 0 {
+				return 0
+			}
+			return time.Duration(st.RetentionDays) * 24 * time.Hour
+		},
+		Unless: s.retentionWaits}
+}
+
+// retentionWaits is the condition on chat_messages of the messages that
+// wait for the archive, "" for none.
+func (s *Service) retentionWaits(ctx context.Context) (string, []any, error) {
+	w, ok, err := s.archiveWaits(ctx)
+	if err != nil || !ok {
+		return "", nil, err
+	}
+	external := `conversation_id IN (SELECT id FROM chat_conversations WHERE kind = '` + KindExternal + `')`
+	if w.team.IsZero() {
+		return `created_at >= ? AND ` + external, []any{store.TimeValue(w.from)}, nil
+	}
+	return `created_at >= ? AND (` + external + ` OR created_at >= ?)`, []any{store.TimeValue(w.from), store.TimeValue(w.team)}, nil
+}
+
+// NotArchivedDays counts the days after the archive's mark up to
+// yesterday that hold messages the archive would take: what switching it
+// off leaves unwritten for good, and to retention. 0 with the archive off
+// or up to date.
+func (s *Service) NotArchivedDays(ctx context.Context) (int, error) {
+	w, ok, err := s.archiveWaits(ctx)
+	if err != nil || !ok {
+		return 0, err
+	}
+	today := dayOf(s.now().In(w.from.Location()))
+	if !w.from.Before(today) {
+		return 0, nil
+	}
+	// The first such message, so a mark far behind costs one query per
+	// day from there on only.
+	where, args := dayFilter(w.from, today, w.team)
+	var first httpx.Time
+	if err := s.o.DB.QueryRow(ctx, `SELECT MIN(m.created_at) FROM chat_messages m JOIN chat_conversations c ON c.id = m.conversation_id WHERE`+where,
+		args...).Scan(&first); err != nil {
+		return 0, err
+	}
+	if first.IsZero() {
+		return 0, nil
+	}
+	n := 0
+	for day := dayOf(first.In(w.from.Location())); day.Before(today); day = nextDay(day) {
+		where, args := dayFilter(day, nextDay(day), w.team)
+		var one int
+		err := s.o.DB.QueryRow(ctx, `SELECT 1 FROM chat_messages m JOIN chat_conversations c ON c.id = m.conversation_id WHERE`+where+` LIMIT 1`, args...).Scan(&one)
+		switch {
+		case err == nil:
+			n++
+		case !errors.Is(err, sql.ErrNoRows):
+			return n, err
+		}
+	}
+	return n, nil
+}
+
+// ArchiveLag is how far the archive is behind, for Admin home (#519).
+type ArchiveLag struct {
+	// Days are the days after the mark up to yesterday, not written yet.
+	Days int
+	// Late: yesterday, or an older day, is not written although it is
+	// due: a run failed with it, or it is two hours past its time
+	// (archiveAfter) and no run wrote it, or the days are two or more.
+	Late   bool
+	Status ArchiveStatus
+}
+
+// lateAfter is how long after archiveAfter a day not written makes the
+// archive late without a failed run: the job runs every hour.
+const lateAfter = 2 * time.Hour
+
+// ReadArchiveLag reads how far the archive is behind at now, with days
+// in loc (the server's time zone); nothing with the archive off.
+func ReadArchiveLag(ctx context.Context, db *store.DB, now time.Time, loc *time.Location) (ArchiveLag, error) {
+	var lag ArchiveLag
+	st, err := ReadSettings(ctx, db)
+	if err != nil || st.ArchiveTargetID == "" {
+		return lag, err
+	}
+	if lag.Status, err = ReadArchiveStatus(ctx, db); err != nil || lag.Status.ArchivedThrough == "" {
+		return lag, err
+	}
+	mark, err := time.ParseInLocation(dayFormat, lag.Status.ArchivedThrough, loc)
+	if err != nil {
+		return lag, fmt.Errorf("the archive's mark %q: %w", lag.Status.ArchivedThrough, err)
+	}
+	today := dayOf(now.In(loc))
+	yesterday := today.AddDate(0, 0, -1)
+	for day := nextDay(mark); !day.After(yesterday); day = nextDay(day) {
+		lag.Days++
+	}
+	lag.Late = lag.Days >= 2 || lag.Days == 1 && (lag.Status.Failed || !now.Before(today.Add(archiveAfter+lateAfter)))
+	return lag, nil
 }

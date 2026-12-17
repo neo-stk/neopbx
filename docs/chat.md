@@ -376,7 +376,7 @@ A new conversation with a person outside and each message from one are also the 
 
 | Key | Default | What it does |
 |---|---|---|
-| `chat.retention_days` | 0 | delete messages (and their files) older than this; 0 keeps them |
+| `chat.retention_days` | 0 | delete messages (and their files) older than this; 0 keeps them. While the archive is on, not before it wrote them (Archive, below) |
 | `chat.close_after_days` | 0 | close external conversations without a message for this long |
 | `chat.edit_minutes` | 60 | how long authors may change a message |
 | `chat.max_file_bytes` | 26214400 | the largest file |
@@ -448,9 +448,16 @@ run that wrote it, so after a change of the passphrase older days need the one t
 with. Without a passphrase the files are written unencrypted: Chat settings says so under the
 select before saving, and the status line says "not encrypted". An archive saved, or once written,
 while the schedule had a passphrase does not go unencrypted by itself: when the passphrase is
-removed, the run stops with "the backup schedule has no passphrase any more; save Chat settings
-again to archive without encryption", and writes nothing until Chat settings is saved again with
-the warning shown. A sealed passphrase that no longer opens (a database restored without its server
+removed, the run stops with "the backup schedule has no passphrase any more; give it one again, or
+choose Archive without encryption from now on in Chat settings" and writes nothing. Chat settings
+then says that the archive stopped and offers the box Archive without encryption from now on.
+Saving with the box ticked (`archive_without_encryption: true` in the API,
+`--archive-without-encryption` on the command line, both with `backup.view`) writes the next days
+plain and `chat.archive_changed` with `previous_encrypted: true` and `encrypted: false`; a save
+without it, also of other settings, leaves the archive encrypted and stopped. The answer's
+`archive.stays_encrypted` says that the archive holds on to encryption. Switching the archive off
+and on again starts it as the schedule is, plain without a passphrase, with a new start (From
+when, above). A sealed passphrase that no longer opens (a database restored without its server
 secret) stops the archive with an error too.
 
 **The mark.** `chat.archive_through` is the last day written; `chat.archive_last_run_at` and
@@ -458,8 +465,34 @@ secret) stops the archive with an error too.
 that the last run failed. The error itself can name the target's path, host or bucket, so only
 `backup.view` from a system role reads it; everyone else who opens Chat settings reads "The last
 archive run failed." A failed day leaves the mark where it was and is written again on the next run.
-Retention does not wait for the archive yet: messages older than `chat.retention_days` are deleted
-whether or not they were archived (#519).
+
+**Behind.** Admin home lists "The chat archive is N days behind" under Needs attention once a day
+that is due is not written: a run failed while yesterday or an older day was due, or yesterday is
+still not written two hours after its time (02:05 in the server's time zone; the job runs every
+hour), or two days or more are not written. N counts the days after the mark up to yesterday. The
+line under it says "Archived up to <date>." and, after a failed run, that it failed; the error
+itself only for `backup.view` from a system role, as on Chat settings. Everyone who opens Chat
+settings (`chat.edit` in any department) sees the entry, and it links there. It goes as soon as
+the archive caught up.
+
+**Retention waits.** While the archive is on, chat retention (`chat.retention_days`) does not
+delete a message the archive takes and has not written yet: a message from the start of the day
+after the mark on (in the server's time zone) in a conversation with someone outside, or in a
+team chat while `chat.archive_team_chats` is on and the message is from
+`chat.archive_team_since` on. It stays, with its files, until the archive wrote its day and the
+next retention run deletes it. Everything else goes on time: team chats while their box is off,
+team messages from before the box was ticked, and messages from before the archive's start (the
+mark is set to the day before the start, so they are never written). The live chat's visitor
+retention waits the same way: a website visitor whose conversation has messages from the day
+after the mark on stays, with the conversation, until the archive wrote them, also when the
+widget is gone. Conversations and messages deleted by hand go at once.
+
+**Switching it off.** Off releases what retention held back: the next run deletes it on time, and
+the archive never writes it. Chat settings asks first when `archive.not_archived_days` is more than
+0: "N days of chats were not archived yet. Retention may delete them once the archive is off."
+`not_archived_days` counts the days after the mark up to yesterday that hold messages the
+archive takes (days without such messages and today are not counted). The API and the command
+line turn the archive off without asking (`--archive-target ""`).
 
 **Deleting.** A conversation or message deleted by hand, and what retention deletes, is deleted on
 the server at once. What is already on the target stays: the archive is the owner's to clean up on
@@ -469,8 +502,8 @@ the target, as the backups are.
 
 ```sh
 cd neopbx-server
-go test ./chat/... ./webpush/ ./console/livepush/ ./console/routes/chat/
-go test ./console/ -run 'TestChat|TestAnSMS'
+go test ./chat/... ./webpush/ ./console/livepush/ ./console/routes/chat/ ./console/housekeeping/
+go test ./console/ -run 'TestChat|TestAnSMS|TestLiveChatVisitors'
 cd ../web-ui && npx vitest run tests/unit/chat
 npx playwright test e2e/chat --project chromium    # against a seeded stack (docs/test-stack.md)
 ```
@@ -530,12 +563,23 @@ meanwhile left out (`TestAConversationDeletedWhileTheDayIsWrittenStaysOut`), not
 archive off (`TestNothingIsArchivedWithTheArchiveOff`), the encryption
 (`TestTheArchiveIsEncryptedWithTheBackupPassphrase`) and nothing unencrypted after the passphrase
 is removed until it is saved again (`TestARemovedPassphraseStopsTheArchiveUntilItIsSavedAgain`);
+`retention_test.go` retention that waits for the archive and lets go of team chats while their box
+is off, of messages from before the start and of everything with the archive off, with the count of
+days not archived (`TestRetentionWaitsForTheArchive`), and when the archive counts as behind
+(`TestTheArchiveIsLateAfterOneFailedDay`); `console/housekeeping` a rule's condition that keeps rows
+(`TestUnlessKeepsRowsPastTheirTime`); `console/chat_archive_behind_test.go` the Needs attention
+entry: not while current, after one failed day with the days behind, the error only with
+backup.view, gone after the catch-up, and turning the archive off through the API
+(`TestChatArchiveBehindIsOnAdminHome`); `console/livechat_inbox_test.go` website visitors kept
+until the archive wrote their chat (`TestLiveChatVisitorsWaitForTheChatArchive`);
 `backup/service_test.go` a schedule passphrase that does not open is an error
 (`TestASchedulePassphraseThatDoesNotOpenIsAnError`); `console/chat_routes_test.go` (archive,
 archive-run) the permission: backup.view besides chat.edit, only a backup target that is on, the
 audit entries, the wired archive that stops on a passphrase that does not open and the error only
-for backup.view; `web-ui/tests/unit/chat/archive.svelte.test.ts` the settings page and the line
-in team conversations; `console/store/migration_0096_test.go` carries the earlier opt-outs over, also of a contact with no
+for backup.view, and that only Archive without encryption from now on takes it plain;
+`web-ui/tests/unit/chat/archive.svelte.test.ts` the settings page (the confirm when turning it off,
+the box after a lost passphrase) and the line in team conversations;
+`web-ui/tests/unit/home/home.test.ts` the Needs attention entry's text; `console/store/migration_0096_test.go` carries the earlier opt-outs over, also of a contact with no
 conversation left (`TestMigration0096KeepsEveryOptOutPerNumber`); `files_test.go` the
 file types, uploads, the scanner and clamd's protocol; `sms/sms_test.go` seven's sending, its
 signed webhooks and the test provider. The browser tests let two browsers chat through the real
@@ -543,6 +587,5 @@ server, take an SMS that comes in through the webhook, and save the chat setting
 
 ## Not built here
 
-WhatsApp, Facebook Messenger and RCS (deferred by the owner), retention that waits for the
-archive and a Needs attention entry when the archive fails (#519), adding an unknown contact to the phonebook from the chat (CHAT-08; a
+WhatsApp, Facebook Messenger and RCS (deferred by the owner), adding an unknown contact to the phonebook from the chat (CHAT-08; a
 supervisor names contacts under Contacts), MMS, and chat reports. Each has an issue.

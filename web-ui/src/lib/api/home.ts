@@ -52,7 +52,8 @@ export const ATTENTION_KINDS = [
 	'appliance_clock_not_synced',
 	'appliance_backup_on_vm_only',
 	'appliance_update_rolled_back',
-	'live_chat_widget_full'
+	'live_chat_widget_full',
+	'chat_archive_behind'
 ] as const;
 export type AttentionKind = (typeof ATTENTION_KINDS)[number];
 

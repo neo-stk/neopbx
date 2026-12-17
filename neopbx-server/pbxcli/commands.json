@@ -20719,7 +20719,7 @@
           "name": "archive-target",
           "in": "body",
           "type": "string",
-          "help": "the backup target the chat is archived to every day; empty for none (needs backup.view). Written unencrypted when the backup schedule has no passphrase",
+          "help": "the backup target the chat is archived to every day; empty for none (needs backup.view). Written unencrypted when the backup schedule has no passphrase. Empty turns it off without asking: retention then deletes the days not archived yet on time (chat settings shows them as archive.not_archived_days)",
           "field": "archive_target_id"
         },
         {
@@ -20728,6 +20728,13 @@
           "type": "bool",
           "help": "archive the chats of colleagues with each other too (needs backup.view)",
           "field": "archive_team_chats"
+        },
+        {
+          "name": "archive-without-encryption",
+          "in": "body",
+          "type": "bool",
+          "help": "go on unencrypted with an archive that stopped because the backup schedule lost its passphrase (needs backup.view)",
+          "field": "archive_without_encryption"
         }
       ],
       "examples": [

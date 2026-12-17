@@ -425,14 +425,38 @@ func theWiredArchiveStopsWhenThePassphraseDoesNotOpen(t *testing.T, s *liveServe
 	if got := files(); len(got) != 1 {
 		t.Errorf("the archive without its passphrase wrote %v", got)
 	}
-	st = owner.do("PATCH", "/api/chat/settings", map[string]any{"archive_target_id": tgt, "archive_team_chats": true}).want(t, 200, "saved again").data()
-	if a := st["archive"].(map[string]any); a["encrypted"] != false {
-		t.Errorf("the archive without a passphrase %v", a)
+	audited := func() int {
+		var n int
+		if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM audit_log WHERE action = 'chat.archive_changed'`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	// Saved as it is, without the confirm, it stays encrypted and
+	// stopped (#519).
+	entries := audited()
+	st = owner.do("PATCH", "/api/chat/settings", map[string]any{"archive_target_id": tgt, "archive_team_chats": true}).want(t, 200, "saved as it is").data()
+	if a := st["archive"].(map[string]any); a["encrypted"] != false || a["stays_encrypted"] != true {
+		t.Errorf("the archive saved without the confirm %v", a)
+	}
+	again()
+	if _, err := s.srv.Chat().RunArchive(ctx); err == nil || !strings.Contains(err.Error(), "no passphrase any more") {
+		t.Errorf("the archive saved without the confirm went on: %v", err)
+	}
+	if got := files(); len(got) != 1 || audited() != entries {
+		t.Errorf("the save without the confirm wrote %v and %d audit entries", got, audited()-entries)
+	}
+	// Archive without encryption from now on: plain, audited with the
+	// old and the new value.
+	st = owner.do("PATCH", "/api/chat/settings", map[string]any{"archive_target_id": tgt, "archive_team_chats": true,
+		"archive_without_encryption": true}).want(t, 200, "confirmed").data()
+	if a := st["archive"].(map[string]any); a["encrypted"] != false || a["stays_encrypted"] != false {
+		t.Errorf("the archive confirmed plain %v", a)
 	}
 	var details string
 	if err := db.QueryRow(ctx, `SELECT details FROM audit_log WHERE action = 'chat.archive_changed' ORDER BY id DESC LIMIT 1`).Scan(&details); err != nil ||
-		!strings.Contains(details, `"encrypted":false`) {
-		t.Errorf("the save without a passphrase is not audited: %s %v", details, err)
+		!strings.Contains(details, `"encrypted":false`) || !strings.Contains(details, `"previous_encrypted":true`) {
+		t.Errorf("the confirmed save is not audited with the old and the new value: %s %v", details, err)
 	}
 	again()
 	if _, err := s.srv.Chat().RunArchive(ctx); err != nil {

@@ -58419,7 +58419,7 @@
           "chat"
         ],
         "summary": "Change the chat's settings",
-        "description": "Only the members given change. Needs chat.edit from a system role; a browser session needs a step-up, an API token does not. Changing archive_target_id or archive_team_chats also needs backup.view from a system role (403 otherwise) and writes `chat.archive_changed` with the old and the new value and whether the archive is encrypted. Switching the archive on starts it with that day; switching the team chats on starts them at that moment. Saving the archive as it is, with backup.view, after the backup schedule's passphrase came or went, notes whether it is encrypted from then on. Writes `chat.settings_changed`. 400 `chat_settings_invalid`, `chat_archive_target_invalid`, `chat_archive_target_off`.",
+        "description": "Only the members given change. Needs chat.edit from a system role; a browser session needs a step-up, an API token does not. Changing archive_target_id or archive_team_chats also needs backup.view from a system role (403 otherwise) and writes `chat.archive_changed` with the old and the new value and whether the archive is encrypted. Switching the archive on starts it with that day; switching the team chats on starts them at that moment. Saving the archive as it is, with backup.view, after the backup schedule got a passphrase, notes that it is encrypted from then on; an archive saved or written encrypted goes plain only with archive_without_encryption, which writes `chat.archive_changed` with previous_encrypted and encrypted. Switching the archive off (archive_target_id empty) needs no confirm: chat retention then deletes the messages the archive had not written yet (archive.not_archived_days counts their days) on time again, and they are never archived. Writes `chat.settings_changed`. 400 `chat_settings_invalid`, `chat_archive_target_invalid`, `chat_archive_target_off`.",
         "x-permission": "chat.edit",
         "security": [
           {
@@ -58465,6 +58465,10 @@
                   },
                   "archive_team_chats": {
                     "type": "boolean"
+                  },
+                  "archive_without_encryption": {
+                    "type": "boolean",
+                    "description": "true confirms that an archive saved, or last written, with the backup schedule's passphrase goes on unencrypted now that the schedule has none (archive.stays_encrypted without archive.encrypted). Without it such an archive stays stopped. Needs backup.view from a system role."
                   }
                 }
               }
@@ -79513,7 +79517,8 @@
               "appliance_clock_not_synced",
               "appliance_backup_on_vm_only",
               "appliance_update_rolled_back",
-              "live_chat_widget_full"
+              "live_chat_widget_full",
+              "chat_archive_behind"
             ]
           },
           "severity": {
@@ -91688,7 +91693,7 @@
           "retention_days": {
             "type": "integer",
             "minimum": 0,
-            "description": "Messages older than this are deleted; 0 keeps them."
+            "description": "Messages older than this are deleted; 0 keeps them. While the archive is on, the messages it takes and has not written yet stay until it has."
           },
           "close_after_days": {
             "type": "integer",
@@ -91717,7 +91722,7 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 3650,
-            "description": "Website visitors of the live chat (their session, messages and the chat with them) are deleted this long after they were last seen."
+            "description": "Website visitors of the live chat (their session, messages and the chat with them) are deleted this long after they were last seen; while the archive is on, not before it wrote their chat."
           },
           "archive_target_id": {
             "type": "string",
@@ -91771,7 +91776,9 @@
               "last_error",
               "failed",
               "second_name",
-              "encrypted"
+              "encrypted",
+              "stays_encrypted",
+              "not_archived_days"
             ],
             "additionalProperties": false,
             "properties": {
@@ -91800,7 +91807,16 @@
               },
               "encrypted": {
                 "type": "boolean",
-                "description": "The archive's files are encrypted with the backup schedule's passphrase, as the backups are; false when the schedule has none, and then they are written unencrypted. An archive saved while the schedule had a passphrase stops when it is gone, until the archive is saved again."
+                "description": "The archive's files are encrypted with the backup schedule's passphrase, as the backups are; false when the schedule has none, and then they are written unencrypted."
+              },
+              "stays_encrypted": {
+                "type": "boolean",
+                "description": "The archive is on and was saved, or last written, with the backup schedule's passphrase: without a passphrase (encrypted false) it stops until it is saved with archive_without_encryption."
+              },
+              "not_archived_days": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "The days after archived_through up to yesterday that hold messages the archive takes and has not written yet; 0 with the archive off or up to date. While the archive is on, chat retention keeps those messages; switching it off leaves them to retention."
               }
             }
           }
