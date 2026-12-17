@@ -502,11 +502,14 @@ pass "the second install uses the kept data: the owner signs in with the first p
 step "a backup restored on another install"
 printf 'Fernhill passphrase\n' >"$work/passphrase"
 old_password=$(owner_password)
+# The backups the updates above made stay in the kept data: this step's
+# file is the one that was not there before
+before_e2e=$(find "$DIR/data/neopbx/backups" -name 'neopbx-*.tar' | sort)
 bash "$manager" backup --passphrase-file "$work/passphrase" --name "e2e" >"$work/backup.out" 2>&1 || {
 	cat "$work/backup.out"
 	fail "the backup failed"
 }
-backup_file=$(find "$DIR/data/neopbx/backups" -name 'neopbx-*-manual-*.tar' | head -n 1)
+backup_file=$(comm -13 <(printf '%s\n' "$before_e2e") <(find "$DIR/data/neopbx/backups" -name 'neopbx-*.tar' | sort) | head -n 1)
 [ -n "$backup_file" ] || fail "no backup file in $DIR/data/neopbx/backups"
 cp "$backup_file" "$work/backup.tar"
 grep -qx 'payload.tar.gz.age' <<<"$(tar -tf "$work/backup.tar")" || fail "the backup is not encrypted: $(tar -tf "$work/backup.tar")"
