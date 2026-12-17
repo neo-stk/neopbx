@@ -51,8 +51,10 @@ test('which changes need a restart of Asterisk', () => {
 });
 
 test('ports and networks', () => {
+	// Asterisk cannot listen below 1024 (#218)
+	expect([portOk(1023), portOk(1024)]).toEqual([false, true]);
 	expect([portOk(1), portOk(65535), portOk(0), portOk(65536), portOk(5060.5), portOk('x')]).toEqual([
-		true,
+		false,
 		true,
 		false,
 		false,

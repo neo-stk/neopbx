@@ -236,7 +236,7 @@ change touches.
 | `NEOPBX_CERT_SOURCE`, `NEOPBX_ACME_DIRECTORY`, `NEOPBX_ACME_EMAIL` | `self_signed`, `letsencrypt`, none | Where the certificate comes from, which ACME directory, and the account's mail address ([certificates.md](certificates.md)). |
 | `NEOPBX_HOST` | `0.0.0.0` (the image's) | The server's address; `127.0.0.1` behind a local proxy. |
 | `NEOPBX_PLAIN_HOST` | none | The address of the plain HTTP port alone, when HTTPS stays on `NEOPBX_HOST`: `127.0.0.1` closes port 3376 to the network. The VM image sets it. |
-| `NEOPBX_SIP_PORT`, `NEOPBX_SIP_TLS_PORT` | `5060`, `5061` | SIP ports. |
+| `NEOPBX_SIP_PORT`, `NEOPBX_SIP_TLS_PORT` | `5060`, `5061` | SIP ports, from 1024 up: Asterisk runs without any capability and cannot listen below 1024, so the installers, an update and the console refuse such a port. |
 | `NEOPBX_SIP_BIND` | none | The one IP address SIP and audio listen on, for a machine with several addresses (a VPN address for phones next to a public one); empty for every address. It replaces the IPv6 transports and needs a restart of Asterisk. |
 | `NEOPBX_SIP_TLS_CIPHERS` | none | TLS 1.2 suites of SIP over TLS in OpenSSL's names; empty takes ECDHE with AEAD only. |
 | `NEOPBX_SIP_IPV6` | `off` | SIP and audio over IPv6 next to IPv4: `on`, `off`, or `auto`, which is on when the machine has a public IPv6 address. |

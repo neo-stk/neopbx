@@ -112,10 +112,11 @@ export function needsRestart(changed: readonly string[]): boolean {
 	return changed.some((f) => RESTART_FIELDS.includes(f));
 }
 
-/** A port: a whole number from 1 to 65535 */
+/** A SIP port: a whole number from 1024 to 65535; Asterisk runs without any
+ * capability and cannot listen below 1024 (#218) */
 export function portOk(value: unknown): boolean {
 	const n = Number(value);
-	return Number.isInteger(n) && n >= 1 && n <= 65535;
+	return Number.isInteger(n) && n >= 1024 && n <= 65535;
 }
 
 /** A network in CIDR form, IPv4 or IPv6 */

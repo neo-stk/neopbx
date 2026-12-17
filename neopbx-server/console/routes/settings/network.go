@@ -87,7 +87,9 @@ func (h *handlers) network(w http.ResponseWriter, r *http.Request) {
 // checkNetwork names the first value that does not read: the key of its
 // text, the code and the text's values.
 func (h *handlers) checkNetwork(cfg *config.Config, n Network) (key, code string, vars kit.Vars) {
-	port := func(p int) bool { return p >= 1 && p <= 65535 }
+	// Asterisk runs without any capability, so it cannot listen on a port
+	// below 1024 (#218)
+	port := func(p int) bool { return p >= 1024 && p <= 65535 }
 	switch {
 	case !port(n.SIPPort):
 		return "api_errors.network_sip_port_invalid", "sip_port_invalid", nil
