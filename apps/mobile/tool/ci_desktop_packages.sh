@@ -322,22 +322,31 @@ windows() {
   # A print that starts the app (the fax printer's link) keeps the main window hidden, not even in the
   # taskbar: the fax window shows the printout (#2023). With no printout waiting the main window comes
   # up after 20 s, so it is read for the first 12 s after the app's start.
-  local printhome printapp seen
+  # The fax window comes up before anything that needs the network (#2391): this app has no phone system
+  # to reach, and the window still shows, "Receiving the printout", within 3 s of the process's start.
+  local printhome printapp seen launched shown
   printhome="$(mktemp -d)"
+  launched="$(date -u +%s%3N)"
   LOCALAPPDATA="$(cygpath -w "$printhome")" "$dir/neopbx.exe" neopbx-fax://printouts >"$printhome/out.log" 2>&1 &
   printapp=$!
   for _ in $(seq 1 60); do grep -rqs '"event":"start"' "$printhome/NeoPBX/logs" && break; sleep 1; done
   grep -rqs '"event":"start"' "$printhome/NeoPBX/logs" || { cat "$printhome/out.log" >&2; fail "the app a print started did not start"; }
   seen=''
   for _ in $(seq 1 12); do
-    seen="$seen$(powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/tool/windows_app_windows.ps1")" | tr -d '\r' | grep '^NeoPBX|' || true)"$'\n'
+    seen="$seen$(powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/tool/windows_app_windows.ps1")" | tr -d '\r' | grep '^NeoPBX' || true)"$'\n'
     sleep 1
   done
   grep -q '^NeoPBX|hidden' <<<"$seen" || fail "no main window after a print's start: $seen"
   if grep -q '^NeoPBX|visible' <<<"$seen"; then fail "a print's start showed the main window: $seen"; fi
+  grep -q '^NeoPBX Fax|visible' <<<"$seen" || fail "a print's start showed no fax window: $seen"
+  shown="$(cat "$printhome"/NeoPBX/logs/* 2>/dev/null | grep -m1 '"step":"window","kind":"show"' | sed 's/.*"t":"\([^"]*\)".*/\1/')"
+  [ -n "$shown" ] || fail "the app logged no fax window shown after a print's start"
+  shown=$(( $(date -u -d "$shown" +%s%3N) - launched ))
+  echo "installer: the fax window showed ${shown} ms after a print started the app"
+  [ "$shown" -le 3000 ] || fail "the fax window took ${shown} ms after a print's start (3000 at most)"
   taskkill //F //IM neopbx.exe >/dev/null 2>&1 || true
   wait "$printapp" 2>/dev/null || true
-  echo "installer: a print's start kept the main window hidden for 12 s"
+  echo "installer: a print's start kept the main window hidden for 12 s, with the fax window up"
   # The uninstall as Apps & features runs it quietly, with the app running: the app quits first, as Quit
   # does, and the uninstaller's exit code is its own (#2351)
   local apphome app quiet code=0

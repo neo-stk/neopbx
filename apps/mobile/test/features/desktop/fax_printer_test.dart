@@ -1832,8 +1832,8 @@ void main() {
       popup.act({'action': 'send', 'number': '030 23125999'});
       await _settle(tester);
       expect(repo.sent, isEmpty);
-      // The phone system says no: signed out, or the permission was taken away
-      answer.complete((want: false, keep: true, active: null));
+      // The phone system says no: the permission was taken away
+      answer.complete((want: false, keep: false, active: null));
       await _settle(tester);
       expect(popup.visible, isTrue);
       expect(find.text('This account may not send faxes. Nothing was sent.'), findsOneWidget);
@@ -1886,44 +1886,55 @@ void main() {
     await _settle(tester);
   }, variant: linux);
 
-  testWidgets('a print that starts the app with no known yes shows the window and says what it waits for', (
-    tester,
-  ) async {
-    final printer = _Printer();
-    final popup = _Popup();
-    final answer = Completer<PrinterAccess>();
-    final links = StreamController<String>.broadcast();
-    addTearDown(links.close);
-    final container = await _desktop(
-      tester,
-      printer,
-      FakeFaxRepository(),
-      popup: popup,
-      extra: [
-        desktopLinksProvider.overrideWithValue(_WakeLinks(links.stream)),
-        printerAccessProvider.overrideWith((ref) => answer.future),
-      ],
-    );
-    await container.read(desktopWindowProvider).hide();
-    popup.mount(tester);
-    links.add('neopbx-fax://printouts');
-    await _settle(tester);
-    expect(popup.visible, isTrue);
-    expect(find.text('Printout'), findsOneWidget);
-    expect(find.text('Waiting for the phone system.'), findsOneWidget);
-    expect(printer.applied, isEmpty);
-    answer.complete((want: true, keep: false, active: 'fernhill'));
-    await _settle(tester);
-    expect(printer.applied, isNotEmpty);
-    expect(find.text('Waiting for the phone system.'), findsNothing);
-    // What the phone system said yes for is what the next start works from
-    expect(await container.read(preferencesProvider).getString(lastFaxAccessKey), 'fernhill');
-    // No print came: the window goes and the main window comes up
-    await tester.pump(const Duration(seconds: 21));
-    await _settle(tester);
-    expect(popup.visible, isFalse);
-    expect(await container.read(desktopWindowProvider).visible(), isTrue);
-  }, variant: linux);
+  for (final signedIn in [true, false]) {
+    testWidgets('a print that starts the app with no known yes shows the window and says what it waits for '
+        '(signed in: $signedIn)', (tester) async {
+      final printer = _Printer();
+      final popup = _Popup();
+      final answer = Completer<PrinterAccess>();
+      final links = StreamController<String>.broadcast();
+      addTearDown(links.close);
+      final container = await _desktop(
+        tester,
+        printer,
+        FakeFaxRepository(),
+        popup: popup,
+        extra: [
+          desktopLinksProvider.overrideWithValue(_WakeLinks(links.stream)),
+          printerAccessProvider.overrideWith((ref) => answer.future),
+        ],
+      );
+      await container.read(desktopWindowProvider).hide();
+      popup.mount(tester);
+      links.add('neopbx-fax://printouts');
+      await _settle(tester);
+      expect(popup.visible, isTrue);
+      expect(find.text('Printout'), findsOneWidget);
+      expect(find.text('Waiting for the phone system.'), findsOneWidget);
+      expect(printer.applied, isEmpty);
+      answer.complete(
+        signedIn ? (want: true, keep: false, active: 'fernhill') : (want: false, keep: true, active: null),
+      );
+      await _settle(tester);
+      expect(find.text('Waiting for the phone system.'), findsNothing);
+      if (signedIn) {
+        expect(printer.applied.first.want, isTrue);
+        // What the phone system said yes for is what the next start works from
+        expect(await container.read(preferencesProvider).getString(lastFaxAccessKey), 'fernhill');
+      } else {
+        expect(
+          find.text('The printer appears once you are signed in to a phone system where you may send faxes.'),
+          findsOneWidget,
+        );
+        expect(await container.read(preferencesProvider).getString(lastFaxAccessKey), isNull);
+      }
+      // No print came: the window goes and the main window comes up
+      await tester.pump(const Duration(seconds: 21));
+      await _settle(tester);
+      expect(popup.visible, isFalse);
+      expect(await container.read(desktopWindowProvider).visible(), isTrue);
+    }, variant: linux);
+  }
 
   for (final locked in [true, false]) {
     testWidgets(

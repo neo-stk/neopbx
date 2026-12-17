@@ -298,15 +298,16 @@ class FaxPrinterController extends Notifier<PrinterView> {
       if (next.isLoading) return;
       if (value.keep && !_access.keep) _link?.cancelPending();
       if (refused) {
-        _popup?.refuse('not_allowed', null);
-        _waitingFor(refused: true);
+        _popup?.refuse(value.keep ? 'signed_out' : 'not_allowed', null);
+        // The window it came up in stays and says so, also past the wait for a print
+        _waitingRefused = true;
       }
       final confirmed = _provisional && value.want == true;
       _provisional = false;
       _access = value;
       _remember(value);
       if (confirmed) _popup?.accessChanged();
-      if (value.want == true) _waitingFor();
+      _waitingFor();
       unawaited(_run(() => _apply(admin: false)));
     }, fireImmediately: true);
     // Until the server answers, the last known yes starts the printer, so a print that started the app
@@ -355,6 +356,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
   /// answers: "Receiving the printout", and what it waits for when the app knows no yes (#2391).
   void _showWaiting() {
     if (_popup != null || _waiting != null) return;
+    faxPrinterLog('window', kind: 'waiting');
     final window = _waiting = ref.read(faxPopupFactoryProvider)();
     unawaited(
       window
@@ -366,12 +368,21 @@ class FaxPrinterController extends Notifier<PrinterView> {
     _waitingFor();
   }
 
-  void _waitingFor({bool refused = false}) {
+  void _waitingFor() {
     final window = _waiting;
     if (window == null) return;
-    if (refused) _waitingRefused = true;
+    final access = _access;
     window.update(
-      waitingPopupState(ref, account: _access.active, waitingServer: _access.want != true, notAllowed: _waitingRefused),
+      waitingPopupState(
+        ref,
+        account: access.active,
+        note: switch (access.want) {
+          null => WaitingNote.server,
+          true => WaitingNote.none,
+          false when access.keep => WaitingNote.signedOut,
+          false => WaitingNote.notAllowed,
+        },
+      ),
     );
   }
 

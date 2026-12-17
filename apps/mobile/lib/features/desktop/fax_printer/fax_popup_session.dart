@@ -64,7 +64,10 @@ String printoutTitle(String? raw, String printout) {
 /// The fax window before its printout is there, after a print started the
 /// app (#2391): "Receiving the printout", with what it waits for in [error]
 /// and the lines to send from as last known for [account].
-PopupMessage waitingPopupState(Ref ref, {String? account, bool waitingServer = false, bool notAllowed = false}) {
+/// What the fax window says while it waits for its printout (#2391).
+enum WaitingNote { none, server, signedOut, notAllowed }
+
+PopupMessage waitingPopupState(Ref ref, {String? account, WaitingNote note = WaitingNote.none}) {
   final locale = resolveAppLocale([
     if (ref.read(localeProvider).value case final locale?)
       locale
@@ -86,10 +89,15 @@ PopupMessage waitingPopupState(Ref ref, {String? account, bool waitingServer = f
     'sending': false,
     'busy': false,
     'another': false,
-    'error': notAllowed ? l10n.desktopFaxPopupNotAllowed : (waitingServer ? l10n.desktopFaxPopupWaitingServer : null),
+    'error': switch (note) {
+      WaitingNote.none => null,
+      WaitingNote.server => l10n.desktopFaxPopupWaitingServer,
+      WaitingNote.signedOut => l10n.desktopFaxStateSignedOut,
+      WaitingNote.notAllowed => l10n.desktopFaxPopupNotAllowed,
+    },
     'recipientError': false,
     'retry': false,
-    'refused': notAllowed,
+    'refused': note == WaitingNote.signedOut || note == WaitingNote.notAllowed,
     'matches': const <List<String>>[],
     'boxes': [
       for (final box in boxes) [box.id, box.name, if (box.faxNumber.isNotEmpty) formatNumber(box.faxNumber) else ''],
@@ -189,6 +197,7 @@ class FaxPopupSession {
       'too_many_pages' => _l10n.faxRefuseTooManyPages('${max ?? 200}'),
       // The phone system said no after the window came up on the last known yes (#2391)
       'not_allowed' => _l10n.desktopFaxPopupNotAllowed,
+      'signed_out' => _l10n.desktopFaxStateSignedOut,
       'full' => _l10n.desktopFaxRefusedFull,
       _ => _l10n.desktopFaxUnreadable,
     };
