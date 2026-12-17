@@ -125,6 +125,8 @@ export type HomeSetupGuide = v.InferOutput<typeof HomeSetupGuide>;
 export const ConsoleHome = v.object({
 	mode: v.picklist(HOME_MODES),
 	server_name: v.string(),
+	/** The company the first run asked for (the default department's name); "" without one */
+	company: v.string(),
 	attention: v.array(HomeAttentionItem),
 	figures: HomeFigures,
 	recent_activity: v.nullable(v.array(HomeActivityItem)),
