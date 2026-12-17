@@ -57,12 +57,14 @@ func (c *Call) ExtensionInEmergencyCall(extensionID string) bool {
 // bridge, which it makes on first use. A listen-only leg hears the bridge
 // but its own audio stays out of it, as a paged phone's microphone does.
 // Unlike Connect, the application stays in charge and the bridge may hold
-// any number of legs.
+// any number of legs. The bridge Join makes sends its audio through
+// Asterisk's core: in a native bridge of two, Asterisk would pass a
+// listen-only leg's audio on (#142).
 func (c *Call) Join(leg *Leg, listenOnly bool) error {
 	if err := c.Answer(); err != nil {
 		return err
 	}
-	if err := c.ensureBridge(); err != nil {
+	if err := c.ensureBridgeWith(true); err != nil {
 		return err
 	}
 	id := leg.Channel

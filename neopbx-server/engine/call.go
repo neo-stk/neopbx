@@ -1316,13 +1316,19 @@ func (c *Call) Connect(leg *Leg) {
 }
 
 // ensureBridge makes the call's mixing bridge if it has none.
-func (c *Call) ensureBridge() error {
+func (c *Call) ensureBridge() error { return c.ensureBridgeWith(false) }
+
+// ensureBridgeWith makes the call's bridge; proxy sends its audio through
+// Asterisk's core, so a listen-only leg stays muted also with two in it
+// (#142).
+func (c *Call) ensureBridgeWith(proxy bool) error {
 	if c.bridgeAlive {
 		return nil
 	}
 	id := asterisk.BridgeID(c.ID)
 	err := c.Do("create bridge", func(ctx context.Context, p asterisk.Port) error {
-		_, err := p.CreateBridge(ctx, asterisk.BridgeRequest{ID: id, Type: asterisk.BridgeMixing, Name: "call " + c.ID, DTMFEvents: c.e.cfg.BridgeDTMF})
+		_, err := p.CreateBridge(ctx, asterisk.BridgeRequest{ID: id, Type: asterisk.BridgeMixing, Name: "call " + c.ID,
+			DTMFEvents: c.e.cfg.BridgeDTMF, ProxyMedia: proxy})
 		return err
 	})
 	if err != nil {

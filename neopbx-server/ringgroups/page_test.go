@@ -77,6 +77,30 @@ func TestPagePutsEveryDeviceIntoOneBridgeListenOnly(t *testing.T) {
 	h.assertClean()
 }
 
+// A page to one phone keeps that room away from the caller too: in a
+// native bridge of two Asterisk would pass the paged phone's audio on, so
+// the page's bridge sends its audio through Asterisk's core (#142).
+func TestAPageToOnePhoneDoesNotCarryItsRoomBack(t *testing.T) {
+	h := newHarness(t)
+	caller := h.user("1", "201", fake.Behaviour{})[0]
+	paged := h.user("2", "202", autoAnswering)[0]
+	h.pagingGroup(PagingGroup{ID: 5, DepartmentID: 1, Number: "650", Name: "Warehouse", Members: members(2)})
+	caller.Dial("650")
+	h.advance(time.Second)
+	if ch := h.channelOf("c1", "2a"); h.ast.Muted(ch) != asterisk.DirectionIn {
+		t.Errorf("the paged phone is not listen-only: muted %q", h.ast.Muted(ch))
+	}
+	if got := caller.Hears(); got != "silence" {
+		t.Errorf("the caller hears %s, want silence", got)
+	}
+	if got := paged.Hears(); got == "silence" {
+		t.Error("the paged phone does not hear the caller")
+	}
+	caller.HangUp()
+	h.advance(time.Second)
+	h.assertClean()
+}
+
 func TestPageSendsEachVendorsAutoAnswerHeaders(t *testing.T) {
 	h := newHarness(t, func(o *options) {
 		o.vendorOf = func(dev string) string {

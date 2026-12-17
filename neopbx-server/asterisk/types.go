@@ -205,6 +205,10 @@ type BridgeRequest struct {
 	Name string
 	// DTMFEvents passes DTMF through the bridge as events.
 	DTMFEvents bool
+	// ProxyMedia sends all audio through Asterisk's core. Without it a
+	// mixing bridge of two RTP channels passes the audio natively, past
+	// a channel added with BridgeOptions.Mute.
+	ProxyMedia bool
 }
 
 // Bridge is a bridge as Asterisk reports it.
@@ -219,7 +223,9 @@ type Bridge struct {
 type BridgeOptions struct {
 	// Role is "announcer" or "participant" in a holding bridge.
 	Role string
-	// Mute keeps the channel's audio out of the bridge.
+	// Mute keeps the channel's audio out of the bridge. Asterisk honours
+	// it only where the audio goes through its core: a bridge made with
+	// ProxyMedia, or one of three or more channels.
 	Mute bool
 	// AbsorbDTMF keeps the channel's DTMF out of the bridge.
 	AbsorbDTMF bool

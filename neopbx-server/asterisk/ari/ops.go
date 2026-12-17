@@ -316,6 +316,9 @@ func (c *Client) CreateBridge(ctx context.Context, req asterisk.BridgeRequest) (
 	if req.DTMFEvents {
 		typ += ",dtmf_events"
 	}
+	if req.ProxyMedia {
+		typ += ",proxy_media"
+	}
 	q := url.Values{"type": {typ}}
 	if req.Name != "" {
 		q.Set("name", req.Name)

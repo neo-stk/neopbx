@@ -181,9 +181,11 @@ type channel struct {
 	held        bool
 	phoneHeld   bool // the phone put the call on hold
 	muted       asterisk.Direction
-	moh         string
-	ringing     bool // the far end hears ringing from us (Ring)
-	snoopOf     asterisk.ChannelID
+	// bridgeMute: added to its bridge with BridgeOptions.Mute
+	bridgeMute bool
+	moh        string
+	ringing    bool // the far end hears ringing from us (Ring)
+	snoopOf    asterisk.ChannelID
 	// external is the host of an external media channel, format its
 	// format.
 	external  string
@@ -207,7 +209,8 @@ type channel struct {
 
 type bridge struct {
 	asterisk.Bridge
-	moh string
+	moh   string
+	proxy bool
 }
 
 type playback struct {
@@ -660,7 +663,7 @@ func causeText(c asterisk.Cause) string {
 
 func (f *Fake) leaveBridgeLocked(c *channel) {
 	b, ok := f.bridges[c.bridge]
-	c.bridge = ""
+	c.bridge, c.bridgeMute = "", false
 	if !ok {
 		return
 	}
@@ -685,7 +688,20 @@ func (f *Fake) Muted(id asterisk.ChannelID) asterisk.Direction {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if c, ok := f.channels[id]; ok {
+		return f.mutedLocked(c)
+	}
+	return ""
+}
+
+// mutedLocked is the direction c is muted in. A mute from AddToBridge
+// counts as Asterisk 24 honours it: only in a bridge with proxy media or
+// of three or more channels, never in a native bridge of two.
+func (f *Fake) mutedLocked(c *channel) asterisk.Direction {
+	if c.muted != "" || !c.bridgeMute {
 		return c.muted
+	}
+	if b := f.bridges[c.bridge]; b != nil && (b.proxy || len(b.Channels) > 2) {
+		return asterisk.DirectionIn
 	}
 	return ""
 }
