@@ -1357,7 +1357,7 @@ check_meetings() {
 check_meeting_ports() {
 	meetings_on || return 0
 	command -v ss >/dev/null 2>&1 || return 0
-	local sfu tcp_port events start end p tcp udp busy=() held=() filter=(cat) unit
+	local sfu tcp_port events start end p tcp udp busy=() others=() filter=(cat) unit
 	sfu=$(env_get NEOPBX_MEETINGS_SFU_URL http://127.0.0.1:7880)
 	sfu=${sfu%/}
 	sfu=${sfu##*:}
@@ -1379,7 +1379,7 @@ check_meeting_ports() {
 	while read -r p; do
 		[ -n "$p" ] || continue
 		if [ "$p" -ge "$start" ] && [ "$p" -le "$end" ]; then
-			held+=("UDP $p$(port_holder UDP "$p")")
+			others+=("UDP $p$(port_holder UDP "$p")")
 		fi
 	done <<<"$udp"
 	if [ ${#busy[@]} -gt 0 ]; then
@@ -1392,7 +1392,7 @@ check_meeting_ports() {
 			"See which: ss -ltnup" \
 			"Or give the meetings other ports in $ENV_FILE (docs/meetings.md)."
 	fi
-	[ ${#held[@]} -eq 0 ] || warn "Inside the meetings' UDP range $start-$end other programs hold ${held[*]}; LiveKit uses the rest."
+	[ ${#others[@]} -eq 0 ] || warn "Inside the meetings' UDP range $start-$end other programs hold ${others[*]}; LiveKit uses the rest."
 	ok "Meeting ports free: TCP $sfu, $events (loopback), $tcp_port; UDP $start-$end"
 }
 
