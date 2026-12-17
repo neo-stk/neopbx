@@ -62950,6 +62950,11 @@
                     "minimum": 0,
                     "maximum": 23
                   },
+                  "window_hours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8
+                  },
                   "restart": {
                     "type": "boolean"
                   }
@@ -94077,6 +94082,7 @@
         "type": "object",
         "required": [
           "window_start",
+          "window_hours",
           "restart"
         ],
         "additionalProperties": false,
@@ -94085,14 +94091,95 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 23,
-            "description": "The hour the window starts, in the VM's time zone; it lasts an hour."
+            "description": "The hour the window starts, in the VM's time zone; security updates start in its first hour."
+          },
+          "window_hours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8,
+            "description": "How many hours the window lasts: a restart waits in it until no call is up."
           },
           "restart": {
             "type": "boolean",
-            "description": "The VM restarts in the window when an update needs it."
+            "description": "The VM restarts in the window when an update needs it, once no call is up."
           }
         },
         "description": "The VM image's update window."
+      },
+      "OSRestart": {
+        "type": "object",
+        "required": [
+          "at",
+          "packages",
+          "needed_since",
+          "held_since"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The updates that needed it."
+          },
+          "needed_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "held_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The first check that let it wait; null when it never waited."
+          }
+        },
+        "description": "The VM image's last restart for updates."
+      },
+      "OSRestartHold": {
+        "type": "object",
+        "required": [
+          "at",
+          "reason",
+          "calls",
+          "since"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "calls",
+              "calls_unknown",
+              "updates_running",
+              "server_update"
+            ],
+            "description": "calls: calls were up; calls_unknown: Asterisk did not say; updates_running: the system's updates still ran; server_update: NeoPBX updated itself."
+          },
+          "calls": {
+            "type": "integer",
+            "description": "The calls that were up, for calls."
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The first check that let this restart wait."
+          }
+        },
+        "description": "The restart unit's last check in the window that let the restart wait."
       },
       "OSStatusView": {
         "type": "object",
@@ -94105,6 +94192,9 @@
           "last_run",
           "restart_needed",
           "restart_packages",
+          "restart_since",
+          "restart_hold",
+          "last_restart",
           "clock_synced",
           "journal_bytes",
           "error"
@@ -94151,6 +94241,34 @@
             "items": {
               "type": "string"
             }
+          },
+          "restart_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Since when the restart an update needs waits."
+          },
+          "restart_hold": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OSRestartHold"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_restart": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OSRestart"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "clock_synced": {
             "type": "boolean"

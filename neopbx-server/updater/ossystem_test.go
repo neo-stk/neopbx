@@ -28,7 +28,6 @@ type osRun struct {
 	apt   string
 	ntp   string
 	timer string
-	apt2  string
 	fail  string
 }
 
@@ -45,8 +44,6 @@ func (r *osRun) run(_ context.Context, name string, args ...string) (string, err
 		return r.ntp, nil
 	case strings.HasPrefix(cmd, "systemctl show"):
 		return r.timer, nil
-	case strings.HasPrefix(cmd, "apt-config"):
-		return r.apt2, nil
 	}
 	return "", nil
 }
@@ -125,26 +122,28 @@ func TestTheVMImagesUpdateWindowIsWrittenAndReadBack(t *testing.T) {
 	root := t.TempDir()
 	r := &osRun{}
 	a := OSAccess{Run: r.run, Root: root}
-	if err := a.Apply(t.Context(), OSSettings{WindowStart: 22, Restart: false}); err != nil {
+	if err := a.Apply(t.Context(), OSSettings{WindowStart: 22, WindowHours: 4, Restart: false}); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(root + OSWindowFile); !strings.Contains(string(b), "OnCalendar=\nOnCalendar=*-*-* 22:00\n") {
 		t.Errorf("the timer's drop-in: %s", b)
 	}
-	if b, _ := os.ReadFile(root + OSRestartFile); !strings.Contains(string(b), `Unattended-Upgrade::Automatic-Reboot "false";`) {
+	if b, _ := os.ReadFile(root + OSRestartFile); !strings.Contains(string(b), "\nrestart=false\nhours=4\n") {
 		t.Errorf("apt's setting: %s", b)
 	}
 	if strings.Join(r.calls, "; ") != "systemctl daemon-reload; systemctl restart apt-daily-upgrade.timer" {
 		t.Errorf("calls: %q", r.calls)
 	}
 	// systemd and apt say nothing here: the files are read back
-	if got := a.Settings(t.Context()); got != (OSSettings{WindowStart: 22, Restart: false}) {
+	if got := a.Settings(t.Context()); got != (OSSettings{WindowStart: 22, WindowHours: 4, Restart: false}) {
 		t.Errorf("read back: %+v", got)
 	}
-	if err := a.Apply(t.Context(), OSSettings{WindowStart: 24}); !errors.Is(err, ErrOSSettings) {
-		t.Errorf("hour 24 is taken: %v", err)
+	for _, bad := range []OSSettings{{WindowStart: 24, WindowHours: 3}, {WindowStart: 2}, {WindowStart: 2, WindowHours: 9}} {
+		if err := a.Apply(t.Context(), bad); !errors.Is(err, ErrOSSettings) {
+			t.Errorf("%+v is taken: %v", bad, err)
+		}
 	}
-	if err := a.Apply(t.Context(), OSSettings{WindowStart: 0, Restart: true}); err != nil || a.Settings(t.Context()) != (OSSettings{WindowStart: 0, Restart: true}) {
+	if err := a.Apply(t.Context(), OSSettings{WindowStart: 0, WindowHours: 1, Restart: true}); err != nil || a.Settings(t.Context()) != (OSSettings{WindowStart: 0, WindowHours: 1, Restart: true}) {
 		t.Errorf("midnight: %v %+v", err, a.Settings(t.Context()))
 	}
 }
@@ -155,7 +154,7 @@ func TestTheSystemSettingsRequestIsTakenOnceAndChecked(t *testing.T) {
 	if err := WriteOSRequest(dir, OSRequest{OSSettings: OSSettings{WindowStart: 25}}); !errors.Is(err, ErrOSSettings) {
 		t.Errorf("the console wrote hour 25: %v", err)
 	}
-	if err := WriteOSRequest(dir, OSRequest{OSSettings: OSSettings{WindowStart: 1, Restart: true}, By: "olivia"}); err != nil {
+	if err := WriteOSRequest(dir, OSRequest{OSSettings: OSSettings{WindowStart: 1, WindowHours: 3, Restart: true}, By: "olivia"}); err != nil {
 		t.Fatal(err)
 	}
 	if !OSRequestWaits(dir) {

@@ -1,14 +1,15 @@
 <!--
   System › Updates on the VM image (docs/vm-image.md): Debian's updates of
   the VM's own system as its root timer saw them (waiting updates, the last
-  run, a waiting restart, the clock, the journal), and the update window:
-  the hour it starts and whether the VM may restart in it. The root unit
+  run, a waiting restart and why it waits, the clock, the journal), and the
+  update window: the hour it starts, how long it lasts and whether the VM
+  may restart in it once no call is up (#2184). The root unit
   carries a change out within seconds; while one waits the part asks again
   every three seconds. Outside the VM image it shows nothing.
 -->
 <script lang="ts">
 	import { getOS, saveOS, type OSView } from '#lib/api/system.ts';
-	import { formatBytes } from '#lib/i18n/format.ts';
+	import { formatBytes, formatDuration, formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
@@ -23,6 +24,7 @@
 
 	let os = $state<OSView | null>(null);
 	let start = $state(3);
+	let length = $state(3);
 	let restart = $state(true);
 	let busy = $state(false);
 	let line = $state<{ message: string; tone: 'ok' | 'error' }>({ message: '', tone: 'ok' });
@@ -31,11 +33,24 @@
 		value: h,
 		label: `${String(h).padStart(2, '0')}:00`
 	}));
-	const changed = $derived(!!os && (start !== os.settings.window_start || restart !== os.settings.restart));
+	const lengths = Array.from({ length: 8 }, (_, i) => ({
+		value: i + 1,
+		label: t('system.os.window_hours_value', { hours: formatNumber(i + 1) })
+	}));
+	const change = $derived.by(() => {
+		const body: { window_start?: number; window_hours?: number; restart?: boolean } = {};
+		if (!os) return body;
+		if (start !== os.settings.window_start) body.window_start = start;
+		if (length !== os.settings.window_hours) body.window_hours = length;
+		if (restart !== os.settings.restart) body.restart = restart;
+		return body;
+	});
+	const changed = $derived(Object.keys(change).length > 0);
 
 	function take(v: OSView) {
 		os = v;
 		start = v.settings.window_start;
+		length = v.settings.window_hours;
 		restart = v.settings.restart;
 	}
 	$effect(() => {
@@ -57,7 +72,8 @@
 		busy = true;
 		line = { message: '', tone: 'ok' };
 		try {
-			take(await withStepUp(() => saveOS({ window_start: start, restart })));
+			const body = change;
+			take(await withStepUp(() => saveOS(body)));
 		} catch (err) {
 			const text = failureText(err, t('system.os.save_failed'));
 			if (text) line = { message: text, tone: 'error' };
@@ -70,6 +86,8 @@
 {#snippet since()}<Time value={os?.status?.security_since} />{/snippet}
 {#snippet lastRun()}<Time value={os?.status?.last_run} />{/snippet}
 {#snippet checked()}<Time value={os?.status?.at} />{/snippet}
+{#snippet restartSince()}<Time value={os?.status?.restart_since} />{/snippet}
+{#snippet lastRestart()}<Time value={os?.status?.last_restart?.at} />{/snippet}
 
 {#if os?.available}
 	<section class="section" aria-labelledby="os-title">
@@ -94,6 +112,35 @@
 							? t('system.os.restart_needed', { packages: st.restart_packages.join(', ') })
 							: t('system.os.restart_none')
 					},
+					...(st.restart_needed && st.restart_since
+						? [{ label: t('system.os.restart_since'), value: restartSince }]
+						: []),
+					...(st.restart_needed && st.restart_hold
+						? [
+								{
+									label: t('system.os.restart_hold'),
+									value:
+										st.restart_hold.reason === 'calls'
+											? t('system.os.restart_held_calls', { calls: formatNumber(st.restart_hold.calls) })
+											: st.restart_hold.reason === 'updates_running'
+												? t('system.os.restart_held_updates')
+												: st.restart_hold.reason === 'server_update'
+													? t('system.os.restart_held_server_update')
+													: t('system.os.restart_held_unknown')
+								}
+							]
+						: []),
+					...(st.last_restart ? [{ label: t('system.os.restart_last'), value: lastRestart }] : []),
+					...(st.last_restart?.held_since
+						? [
+								{
+									label: t('system.os.restart_last_waited'),
+									value: formatDuration(
+										(Date.parse(st.last_restart.at) - Date.parse(st.last_restart.held_since)) / 1000
+									)
+								}
+							]
+						: []),
 					{
 						label: t('system.os.clock'),
 						value: st.clock_synced ? t('system.os.clock_synced') : t('system.os.clock_not_synced')
@@ -111,6 +158,9 @@
 		{#if writable}
 			<Field label={t('system.os.window')} hint={t('system.os.window_hint')} width="short">
 				{#snippet children(f)}<Select {...f} options={hours} bind:value={start} />{/snippet}
+			</Field>
+			<Field label={t('system.os.window_hours')} hint={t('system.os.window_hours_hint')} width="short">
+				{#snippet children(f)}<Select {...f} options={lengths} bind:value={length} />{/snippet}
 			</Field>
 			<Switch
 				label={t('system.os.restart_switch')}

@@ -42,8 +42,9 @@ install_files() {
 	systemctl daemon-reload
 	# An SSH change the console asks for (#820)
 	systemctl enable --now neopbx-appliance-ssh.path
-	# The update window the console sets, and the system's updates it shows (#818)
-	systemctl enable --now neopbx-appliance-os.path neopbx-appliance-os-status.timer
+	# The update window the console sets, the system's updates it shows (#818)
+	# and the restart that waits for calls (#2184)
+	systemctl enable --now neopbx-appliance-os.path neopbx-appliance-os-status.timer neopbx-appliance-os-restart.timer
 }
 
 if [ "$files_only" = true ]; then

@@ -29,7 +29,7 @@ const (
 
 func init() {
 	subcommands["appliance"] = subcommand{
-		usage: "appliance apply-request|ssh-apply|ssh-off|os-apply|os-status   on the VM image, as root: carry out the update, the SSH change or the update window the console asked for, switch SSH off, or record the system's updates (docs/vm-image.md)",
+		usage: "appliance apply-request|ssh-apply|ssh-off|os-apply|os-status|os-restart   on the VM image, as root: carry out the update, the SSH change or the update window the console asked for, switch SSH off, record the system's updates, or restart for an update in the window once no call is up (docs/vm-image.md)",
 		run:   runAppliance,
 	}
 }
@@ -40,6 +40,9 @@ func init() {
 func runAppliance(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 1 && (args[0] == "os-apply" || args[0] == "os-status") {
 		return runApplianceOS(args[0] == "os-apply", stdout, stderr)
+	}
+	if len(args) == 1 && args[0] == "os-restart" {
+		return runApplianceOSRestart(stdout, stderr)
 	}
 	if len(args) != 1 || (args[0] != "apply-request" && args[0] != "ssh-apply" && args[0] != "ssh-off") {
 		fmt.Fprintln(stderr, "usage: neopbx-server "+subcommands["appliance"].usage)

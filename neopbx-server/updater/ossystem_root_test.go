@@ -112,17 +112,20 @@ func TestRootKeepsItsOwnCopyOfTheSystemsState(t *testing.T) {
 	}
 }
 
-// The settings shown are those systemd and apt have in effect; the files
-// only where they do not answer.
+// The window's start shown is the one systemd's timer has in effect, the
+// file only where it does not answer; the restart and the length are the
+// restart unit's own file, which it reads itself.
 func TestTheWindowIsReadFromSystemd(t *testing.T) {
 	root := t.TempDir()
 	a := OSAccess{Root: root}
 	if err := writeRootFile(root+OSWindowFile, "[Timer]\nOnCalendar=\nOnCalendar=*-*-* 22:00\n", 0o644); err != nil {
 		t.Fatal(err)
 	}
-	a.Run = (&osRun{timer: "{ OnCalendar=*-*-* 05:00:00 ; next_elapse=Fri 2026-12-18 05:00:00 UTC }\n",
-		apt2: "Unattended-Upgrade::Automatic-Reboot \"false\";\n"}).run
-	if got := a.Settings(t.Context()); got != (OSSettings{WindowStart: 5, Restart: false}) {
+	if err := writeRootFile(root+OSRestartFile, "restart=false\nhours=2\n", 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a.Run = (&osRun{timer: "{ OnCalendar=*-*-* 05:00:00 ; next_elapse=Fri 2026-12-18 05:00:00 UTC }\n"}).run
+	if got := a.Settings(t.Context()); got != (OSSettings{WindowStart: 5, WindowHours: 2, Restart: false}) {
 		t.Errorf("systemd's word: %+v", got)
 	}
 	// Two calendars: the window is not one hour, the files say what was set

@@ -25,7 +25,10 @@
 #     workflow sets up: RTP needs addresses both sides reach
 #   - the console shows the system's updates as the root timer read them,
 #     and the root unit sets the update window the console asks for, as
-#     systemd's timer and apt have it in effect, read over SSH
+#     systemd's timer and apt have it in effect, read over SSH; with the
+#     window on and no call up, the restart unit restarts the VM for an
+#     update that needs it (a waiting call is a unit test: it needs a call
+#     held through the check)
 #   - after a clean shutdown and a new start the owner still signs in, the
 #     server is connected to Asterisk again and the setup code is gone
 #
@@ -246,7 +249,7 @@ grep -q '"clock_synced":' <<<"$(os_status)" || fail "the system's state: $(os_st
 pass "the console shows the system's updates as the root timer read them"
 c=$(post /api/system/os '{"window_start":5,"restart":false}' PUT)
 [ "$c" = 202 ] || fail "the update window answered $c: $(cat "$work/answer")"
-os_set() { grep -q '"settings":{"window_start":5,"restart":false},"waiting":false' <<<"$(os_status)"; }
+os_set() { grep -q '"settings":{"window_start":5,"window_hours":3,"restart":false},"waiting":false' <<<"$(os_status)"; }
 wait_for "the root unit sets the update window" 60 os_set
 calendar=$(guest admin "$work/id" 'systemctl show -p TimersCalendar --value apt-daily-upgrade.timer')
 if ! grep -q 'OnCalendar=\*-\*-\* 05:00:00' <<<"$calendar" || grep -q 'OnCalendar=\*-\*-\* 03:00:00' <<<"$calendar"; then
@@ -255,6 +258,32 @@ fi
 reboot=$(guest admin "$work/id" 'apt-config dump Unattended-Upgrade::Automatic-Reboot')
 grep -q 'Automatic-Reboot "false"' <<<"$reboot" || fail "apt still restarts the VM: $reboot"
 pass "systemd's timer starts the update window at 05:00 and apt does not restart the VM, as the console asked"
+
+step "a restart an update needs, in the window once no call is up"
+boot_id() { guest admin "$work/id" 'cat /proc/sys/kernel/random/boot_id'; }
+first_boot=$(boot_id)
+hour=$((10#$(guest admin "$work/id" 'date +%H')))
+c=$(post /api/system/os "{\"window_start\":$hour,\"window_hours\":2,\"restart\":true}" PUT)
+[ "$c" = 202 ] || fail "the window from now on answered $c: $(cat "$work/answer")"
+os_now() { grep -q "\"settings\":{\"window_start\":$hour,\"window_hours\":2,\"restart\":true},\"waiting\":false" <<<"$(os_status)"; }
+wait_for "the root unit sets the window from now on" 60 os_now
+guest admin "$work/id" 'sudo -n systemctl start neopbx-appliance-os-restart.service'
+[ "$(boot_id)" = "$first_boot" ] || fail "the VM restarted although no update needed it"
+pass "no restart while no update needs one"
+guest admin "$work/id" 'sudo -n touch /run/reboot-required && sudo -n systemctl start --no-block neopbx-appliance-os-restart.service'
+booted_again() { b=$(boot_id) && [ -n "$b" ] && [ "$b" != "$first_boot" ]; }
+wait_for "the VM restarts for the update" 300 booted_again
+wait_for "the server answers after the restart" 300 health
+wait_for "the server is connected to Asterisk after the restart" 300 connected
+sign_in
+c=$(post /api/auth/step-up "{\"password\":\"$password\"}")
+[ "$c" = 200 ] || fail "the step-up after the restart answered $c: $(cat "$work/answer")"
+pass "with no call up the restart unit restarted the VM in the window, and the server is back"
+last_restart() { grep -q '"last_restart":{"at":' <<<"$(os_status)"; }
+wait_for "the System page shows the restart for updates" 300 last_restart
+restart_audited() { grep -q '"action":"system.restarted_for_updates"' <<<"$(curl -fsSk -b "$work/jar" "$HTTPS/api/audit-log?action=system.restarted_for_updates")"; }
+wait_for "the audit log has the restart for updates" 60 restart_audited
+pass "the System page and the audit log show the restart for updates"
 
 step "SSH, switched off in the console"
 c=$(post /api/system/ssh '' DELETE)
