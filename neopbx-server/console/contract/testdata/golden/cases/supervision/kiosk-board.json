@@ -63,6 +63,13 @@
          "answered_in_sla": 0,
          "average_wait_ms": 0,
          "calls": 0,
+         "chats": {
+          "longest_waiting_since": null,
+          "service_level_percent": null,
+          "taken": 0,
+          "taken_in_sla": 0,
+          "waiting": 0
+         },
          "longest_waiting_since": null,
          "service_level_percent": null,
          "sla_breached_waiting": 0,
@@ -85,6 +92,13 @@
        "answered_in_sla": 0,
        "average_wait_ms": 0,
        "calls": 0,
+       "chats": {
+        "longest_waiting_since": null,
+        "service_level_percent": null,
+        "taken": 0,
+        "taken_in_sla": 0,
+        "waiting": 0
+       },
        "longest_waiting_since": null,
        "service_level_percent": null,
        "sla_breached_waiting": 0,

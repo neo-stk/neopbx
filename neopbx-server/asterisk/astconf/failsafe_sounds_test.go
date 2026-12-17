@@ -1,6 +1,7 @@
 package astconf
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -79,7 +80,7 @@ func refusal(label string, quiet bool, sounds []string) string {
 func TestTheFailsafePlaysItsPromptsBeforeItRefuses(t *testing.T) {
 	got := extensionsOf(t, soundConfig(t))
 	device := contextOf(t, got, FailsafeDeviceContext)
-	if want := refusal("refuse", true, testRefused); !strings.Contains(device, want) {
+	if want := waitStep("refuse") + "\n" + refusal("", true, testRefused); !strings.Contains(device, want) {
 		t.Errorf("a refused call does not hear the failsafe's prompt first:\n%s", device)
 	}
 	emergency := contextOf(t, got, FailsafeEmergencyContext)
@@ -91,7 +92,7 @@ func TestTheFailsafePlaysItsPromptsBeforeItRefuses(t *testing.T) {
 	}
 
 	plain := extensionsOf(t, sampleConfig())
-	if strings.Contains(plain, "Playback(") || !strings.Contains(plain, " same => n(refuse),Hangup(34)") {
+	if strings.Contains(plain, "Playback(") || !strings.Contains(plain, waitStep("refuse")+"\n same => n,Hangup(34)") {
 		t.Error("without sounds the failsafe does not refuse at once as before")
 	}
 
@@ -156,7 +157,7 @@ func TestWithoutAnEmergencyRouteTheFailsafeSaysNoLineTookIt(t *testing.T) {
 		t.Error("the emergency mode prompt plays without an emergency route")
 	}
 	device := contextOf(t, got, FailsafeDeviceContext)
-	if !strings.Contains(device, " same => n(refuse),Hangup(34)") {
+	if !strings.Contains(device, waitStep("refuse")+"\n same => n,Hangup(34)") {
 		t.Errorf("another number is not refused at once:\n%s", device)
 	}
 	for _, n := range emergencyNumberSet(cfg.Emergency) {
@@ -207,5 +208,147 @@ func TestTheFailsafesPromptsNeedPlayback(t *testing.T) {
 	}
 	if slices.Contains(requiredModules(sampleConfig()), "app_playback") {
 		t.Error("app_playback is required without sounds")
+	}
+}
+
+// While the engine is away for a moment (an update, the seconds after
+// Asterisk came back), a device's call the failsafe would refuse goes back
+// to the engine first, a second at a time, ringing, ServerWaitTries times
+// (#2357). Emergency numbers never wait: with a route no path to their
+// first Dial goes through ServerWaitContext, without one every number and
+// every form of it (the plans' forms, the aliases, after an outside line)
+// has its own extension that refuses it at once. Only a refusal's first
+// step waits, and only for a call whose failed Stasis marked it with its
+// dialled string of waitable characters. The wait takes the mark off on
+// its way back, so a call the engine took on a try and sent to the
+// failsafe itself is refused at once. Calls from lines never wait.
+func TestTheFailsafeWaitsForTheServerOnlyBeforeARefusal(t *testing.T) {
+	lines := []numbering.OutsideLine{{Prefix: "9"}, {Prefix: "8", Prepend: "030"}}
+	for _, c := range []struct {
+		name    string
+		noRoute bool
+		change  func(cfg *Config)
+	}{
+		{"one country", false, nil},
+		{"outside lines and countries", false, func(cfg *Config) {
+			cfg.Emergency.Countries = []string{"DE", "AT"}
+			cfg.Emergency.OutsideLines = lines
+		}},
+		{"no route", true, func(cfg *Config) {
+			cfg.Emergency.Countries = []string{"DE", "AT"}
+			cfg.Emergency.OutsideLines = lines
+			cfg.Emergency.Route = nil
+			for i := range cfg.Devices {
+				cfg.Devices[i].EmergencyRoute = nil
+			}
+		}},
+		{"no route, no sounds, no fallback", true, func(cfg *Config) {
+			cfg.Emergency.Countries = []string{"DE", "AT"}
+			cfg.Emergency.OutsideLines = lines
+			cfg.Emergency.Sounds = FailsafeSounds{}
+			cfg.InboundFallback = InboundFallback{}
+			cfg.Emergency.Route = nil
+			for i := range cfg.Devices {
+				cfg.Devices[i].EmergencyRoute = nil
+			}
+		}},
+	} {
+		cfg := soundConfig(t)
+		if c.change != nil {
+			c.change(&cfg)
+		}
+		got := extensionsOf(t, cfg)
+		jump := "?" + ServerWaitContext + ","
+		if strings.Contains(got, "\n["+FailsafeEmergencyContext+"]\n") && strings.Contains(contextOf(t, got, FailsafeEmergencyContext), ServerWaitContext) {
+			t.Errorf("%s: the emergency context waits for the server", c.name)
+		}
+		forms := map[string]bool{}
+		for _, n := range emergencyNumberSet(cfg.Emergency) {
+			forms[n] = true
+		}
+		for a := range emergencyAliases(cfg.Emergency) {
+			forms[a] = true
+		}
+		device := extensionsIn(contextOf(t, got, FailsafeDeviceContext))
+		own := map[string][]string{}
+		for _, ext := range device {
+			own[strings.SplitN(strings.TrimPrefix(ext[0], "exten => "), ",", 2)[0]] = ext
+		}
+		for f := range forms {
+			ext, ok := own[f]
+			switch {
+			case !ok:
+				t.Errorf("%s: the emergency form %s has no extension of its own", c.name, f)
+			case strings.Contains(strings.Join(ext, "\n"), ServerWaitContext):
+				t.Errorf("%s: the emergency form %s can wait for the server: %v", c.name, f, ext)
+			case c.noRoute && !strings.HasSuffix(ext[len(ext)-1], ",Hangup(34)"):
+				t.Errorf("%s: without a route %s is not refused on its own extension: %v", c.name, f, ext)
+			}
+		}
+		// After an outside line the number reaches its own extension
+		if c.change != nil && !strings.Contains(contextOf(t, got, FailsafeLinesContext), `"${EXTEN:0:1}" = "9"`) {
+			t.Errorf("%s: the failsafe does not read the outside lines", c.name)
+		}
+		gate := ""
+		for _, name := range []string{FailsafeDeviceContext, FailsafeOtherContext, FailsafeLinesContext} {
+			if !strings.Contains(got, "\n["+name+"]\n") {
+				continue
+			}
+			for _, ext := range extensionsIn(contextOf(t, got, name)) {
+				for i, l := range ext {
+					if !strings.Contains(l, jump) {
+						continue
+					}
+					// Only a refusal starts with it: the next step is the
+					// refusal's (the quiet check, the prompt or the hang-up)
+					if i+1 >= len(ext) || !(strings.HasSuffix(ext[i+1], ",Hangup(34)") || strings.Contains(ext[i+1], EmergencyOnlyVar)) {
+						t.Errorf("%s, %s: the wait is not the first step of a refusal: %v", c.name, name, ext[i:])
+					}
+					gate = l
+				}
+			}
+		}
+		// The gate: the mark is there, holds only waitable characters,
+		// and the tries are not used up
+		cond := fmt.Sprintf(`GotoIf($[${LEN(${%s})} > 0 & ${LEN(${FILTER(%s,${%s})})} = ${LEN(${%s})} & 0${%s} < %d]?%s,s,1)`,
+			serverExtenVar, filterChars(waitable), serverExtenVar, serverExtenVar, serverTriesVar, ServerWaitTries, ServerWaitContext)
+		if gate == "" || !strings.HasSuffix(gate, ","+cond) {
+			t.Errorf("%s: the gate is %q, want %q", c.name, gate, cond)
+		}
+		// The wait rings, waits a second, takes the mark off and goes back
+		// to the device entry's Stasis with the string it carried
+		want := fmt.Sprintf("exten => s,1,Set(%s=$[0${%s} + 1])\n same => n,Ringing()\n same => n,Wait(1)\n"+
+			" same => n,Set(%s=${%s})\n same => n,Set(%s=)\n same => n,Goto(%s,${%s},enter)",
+			serverTriesVar, serverTriesVar, serverBackVar, serverExtenVar, serverExtenVar, DeviceContext, serverBackVar)
+		if wait := contextOf(t, got, ServerWaitContext); !strings.Contains(wait, want) || len(extensionsIn(wait)) != 1 {
+			t.Errorf("%s: the wait is not\n%s\nalone in\n%s", c.name, want, wait)
+		}
+		// The device entry marks a call only when Stasis failed, never on
+		// the path that refuses a bad string, and ends a call the engine
+		// had; the line entry marks nothing
+		for _, ext := range extensionsIn(contextOf(t, got, DeviceContext)) {
+			joined := strings.Join(ext, "\n")
+			if !strings.Contains(joined, "(enter),Stasis(") {
+				continue
+			}
+			if !strings.Contains(joined, "Stasis("+ARIApplication+",device)\n"+` same => n,GotoIf($["${STASISSTATUS}" = "FAILED"]?failed)`+"\n same => n,Hangup()") {
+				t.Errorf("%s: the device entry does not end a call the engine had:\n%s", c.name, joined)
+			}
+			marked := 0
+			for i, l := range ext {
+				if strings.Contains(l, serverExtenVar) {
+					marked++
+					if !strings.HasPrefix(l, " same => n(failed),Set("+serverExtenVar+"=${EXTEN})") || i == 0 || !strings.Contains(ext[i-1], "Goto(") {
+						t.Errorf("%s: the device entry marks a call outside its failed step: %q", c.name, l)
+					}
+				}
+			}
+			if marked != 1 {
+				t.Errorf("%s: the device entry marks a call %d times:\n%s", c.name, marked, joined)
+			}
+		}
+		if strings.Contains(contextOf(t, got, TrunkContext), serverExtenVar) || strings.Contains(contextOf(t, got, FailsafeInboundContext), ServerWaitContext) {
+			t.Errorf("%s: a call from a line waits for the server", c.name)
+		}
 	}
 }

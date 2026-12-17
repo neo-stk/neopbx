@@ -79263,7 +79263,8 @@
           "agents",
           "counters",
           "callers",
-          "agent_states"
+          "agent_states",
+          "chats"
         ],
         "additionalProperties": false,
         "properties": {
@@ -79299,9 +79300,53 @@
             "items": {
               "$ref": "#/components/schemas/QueueLiveAgent"
             }
+          },
+          "chats": {
+            "$ref": "#/components/schemas/QueueChats"
           }
         },
         "description": "A queue's whole live state."
+      },
+      "QueueChats": {
+        "type": "object",
+        "required": [
+          "waiting",
+          "longest_waiting_since",
+          "taken",
+          "taken_in_sla",
+          "service_level_percent"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "waiting": {
+            "type": "integer",
+            "description": "The chats that wait for the queue now, also those offered to an agent."
+          },
+          "longest_waiting_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the chat that waits longest started waiting for the queue: when it started, or was handed on to the queue or reopened; null while none waits."
+          },
+          "taken": {
+            "type": "integer",
+            "description": "Chats of the queue agents took since the queue's counters were last reset."
+          },
+          "taken_in_sla": {
+            "type": "integer",
+            "description": "Taken chats that waited no longer than the queue's SLA time."
+          },
+          "service_level_percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "taken_in_sla of taken in percent; null without an SLA time or a taken chat. Chats that ended untaken are not counted, as abandoned calls are not."
+          }
+        },
+        "description": "A queue's chat numbers, beside its call numbers (#523)."
       },
       "MyQueue": {
         "type": "object",
@@ -86687,7 +86732,8 @@
           "abandoned",
           "service_level_percent",
           "callers",
-          "agents"
+          "agents",
+          "chats"
         ],
         "additionalProperties": false,
         "properties": {
@@ -86751,6 +86797,9 @@
             "items": {
               "$ref": "#/components/schemas/MonitorAgent"
             }
+          },
+          "chats": {
+            "$ref": "#/components/schemas/QueueChats"
           }
         },
         "description": "A queue in the live queue monitor."
@@ -86881,7 +86930,8 @@
           "answered_in_sla",
           "service_level_percent",
           "average_wait_ms",
-          "sla_breached_waiting"
+          "sla_breached_waiting",
+          "chats"
         ],
         "additionalProperties": false,
         "properties": {
@@ -86922,6 +86972,9 @@
           },
           "sla_breached_waiting": {
             "type": "integer"
+          },
+          "chats": {
+            "$ref": "#/components/schemas/QueueChats"
           }
         },
         "description": "The numbers of a wallboard, since the counters' last reset."
@@ -96237,7 +96290,8 @@
           "abandoned",
           "service_level_percent",
           "free_agents",
-          "total_agents"
+          "total_agents",
+          "chats"
         ],
         "additionalProperties": false,
         "properties": {
@@ -96297,6 +96351,9 @@
           },
           "total_agents": {
             "type": "integer"
+          },
+          "chats": {
+            "$ref": "#/components/schemas/QueueChats"
           }
         },
         "description": "One queue on the supervisor live board. Its agents are in the board's agents and its callers in waiting."

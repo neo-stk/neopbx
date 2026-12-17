@@ -308,16 +308,34 @@ When the server is down, no application is connected to ARI. `Stasis` then fails
   why, and the rest of the configuration applies. `Validate` keeps the path check as the last
   guard. With sounds, `app_playback` is a required module.
   Without an emergency route (no line offered, or every line left out at apply time) an
-  emergency number hears `emergency.no_route` and every other number is refused at once, without
-  `emergency.failsafe`, which would say that emergency calls are possible. A device that may
+  emergency number, and every form of it (the plans' forms, the aliases, after an outside line),
+  has its own extension: it hears `emergency.no_route` when that prompt is there and is refused at
+  once. Every other number is refused without `emergency.failsafe`, which would say that
+  emergency calls are possible. A device that may
   only make emergency calls runs in this context while the server runs too; its endpoint sets
   `NPBX_EMERGENCY_ONLY`, and a number it may not call is refused without `emergency.failsafe`.
+  Before a refusal the call waits for the server, which may only be on its way back (an update,
+  the seconds after Asterisk came back, #2357). When `Stasis` fails, the entry keeps the dialled
+  string in `NPBX_SERVER_EXTEN` before it hands the call to the failsafe. A refusal's first step
+  sends such a call to `neopbx-server-wait`, which indicates ringing (`Ringing`, nothing is played,
+  the call is not answered), waits a second, takes `NPBX_SERVER_EXTEN` off and goes back to the
+  entry's `Stasis` with the dialled string. Stasis either takes the call, which then goes on as
+  any call and ends with the engine, or fails at once, marks the call again, and the call comes
+  back through the failsafe, which counts the tries in `NPBX_SERVER_TRIES`. After five tries,
+  about five seconds, the call is refused as above. Emergency numbers never wait: they go out, or
+  without a route are refused on their own extension, before any refusal. Nor do calls without
+  the mark: one that never entered the engine (an emergency-only device, a dialled string the
+  entry refused) and one the engine took on a try and sent to the failsafe itself. Nor does a
+  dialled string with a character other than digits, `*`, `#`, `+`, `-` and `.`, which Goto
+  would not take as it is. `neopbx-server-wait` is no failsafe
+  context, so a call waiting there holds no reload as an emergency call in the failsafe does.
 - From a device while the engine is connected but has no directory to route with (the store
   could not be read since the start): the engine sends the call to `neopbx-failsafe-devices`
   itself, so emergency calls go out the same way.
 - From a trunk (`neopbx-failsafe-inbound`): the call rings the fallback destination, the listed
   devices together and an outside number through a trunk, for the set time. Without a fallback the
-  call is refused with cause 34. Before it rings, the failsafe checks the server's blocks of inbound
+  call is refused with cause 34 at once: a call from outside never waits for the server, since
+  a ringing call holds one of the line's channels. Before it rings, the failsafe checks the server's blocks of inbound
   callers (`InboundFallback.Blocks`, the blocks without a department whose direction is inbound or
   both). A blocked caller gets one NOTICE line in the log, without the number, and is refused with
   cause 21, as the engine refuses one. The failsafe reads the caller number Asterisk took for the

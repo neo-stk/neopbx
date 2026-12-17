@@ -120,7 +120,15 @@ test.describe('step-up through authentik', () => {
 			await owner.ctx.get(`/api/users?q=${ak.AK_USERNAME}`)
 		);
 		const mira = people.items.find((p) => p.username === ak.AK_USERNAME)!;
+		// A first system role ends the account's sign-ins (decisions P151e,
+		// P151f): the console leaves first, so nothing of it asks while
+		// signed out, and mira signs in through authentik again after it
+		await page.goto('about:blank');
 		await write(owner, 'PUT', `/api/users/${mira.id}/system-role`, { role: 'system_admin' });
+		await page.goto(`${UI}/login`);
+		await page.getByRole('link', { name: 'Sign in with Fernhill ID' }).click();
+		await atAuthentik(page, ak);
+		await page.waitForURL((u) => u.pathname !== '/login' && !u.pathname.startsWith('/api/'));
 
 		const stepUpAndSave = async (name: string) => {
 			await page.goto(`${UI}/admin/settings/server`);

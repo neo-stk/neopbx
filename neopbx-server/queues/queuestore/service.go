@@ -446,6 +446,11 @@ func (s *Service) publish(l queues.LiveSummary) {
 	if s.bus == nil {
 		return
 	}
+	s.bus.Publish(ChangedEvent(l))
+}
+
+// ChangedEvent is the bus event queue_changed of a queue's live numbers.
+func ChangedEvent(l queues.LiveSummary) events.Event {
 	data := map[string]string{
 		"queue_id":              l.QueueID,
 		"waiting":               strconv.Itoa(l.Waiting),
@@ -457,5 +462,5 @@ func (s *Service) publish(l queues.LiveSummary) {
 	for st, n := range l.Agents {
 		data["agents_"+string(st)] = strconv.Itoa(n)
 	}
-	s.bus.Publish(events.Event{Type: EventQueueChanged, Data: data, Payload: l})
+	return events.Event{Type: EventQueueChanged, Data: data, Payload: l}
 }

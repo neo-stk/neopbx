@@ -202,9 +202,10 @@ describe('the JsSIP adapter', () => {
 		const socket = (js.config.sockets as unknown[])[0] as {
 			events: { reopened(): void; hiddenClose(code: number): void };
 		};
-		// The restart: the softphone hears 4012, a renewal it asked for says nothing
+		// The restart: the softphone hears 4012; a renewal it asked for and a move to another keeper (4013) say nothing
 		socket.events.hiddenClose(4012);
 		socket.events.hiddenClose(4010);
+		socket.events.hiddenClose(4013);
 		socket.events.reopened();
 		expect(seen).toEqual(['disconnected 4012', 'connected']);
 		expect(js.registers).toBe(1);

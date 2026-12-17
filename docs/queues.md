@@ -163,8 +163,8 @@ offers chats to agents on a call or in wrap-up too; off, such an agent is skippe
 agent is busy the chat waits for the first one who is free. An agent declines a chat with
 **Decline**; neither a declined nor a missed chat counts towards the missed-calls logout. The chat
 side reads the agents' states and the strategy's order from `queues/chat.go`
-(`Manager.ChatAgentStates`, `ChatOrder`) and changes nothing on the call side. Chats do not count
-in the queue's live numbers yet.
+(`Manager.ChatAgentStates`, `ChatOrder`) and changes nothing on the call side. The queue's chats
+have numbers of their own beside the calls' ([Chat numbers](#chat-numbers)).
 
 ### Mails to supervisors
 
@@ -240,6 +240,46 @@ They live in memory and start at zero when the server starts.
 After every change the Manager publishes the queue's numbers on the event bus as `queue_changed`
 (`queue_id`, `waiting`, `longest_waiting_since`, `agents_<state>`).
 
+### Chat numbers
+
+A queue's chats count beside its calls, never in them (#523): `chats` in
+`GET /api/queues/{id}/live`, `GET /api/supervisor/queues/{id}`, each queue of
+`GET /api/supervisor/live`, and each queue and the totals of a wallboard. They are worked out from
+the stored conversations (`chat/queuestats.go`), so a restart keeps them.
+
+- **Waiting** (`waiting`): conversations that wait for the queue now (waiting, nobody's, the
+  queue as destination), also one offered to an agent, as `GET /api/chat/unread` counts them for
+  the agents.
+- **Longest wait** (`longest_waiting_since`): when the chat that waits longest started waiting
+  for the queue: when the conversation started, or its latest hand on to a destination or
+  reopening when that came later; null while none waits.
+- **Taken** (`taken`): chats an agent or supervisor took (Take, or the first answer) while they
+  waited for the queue, since the call counters started (`counters.since`: midnight in the
+  server's time zone with the default daily reset, a reset, or the server's start). The take's
+  system line stores the queue and the wait in the vars `_queue_id` and `_waited_ms`, which the
+  API leaves out, so a chat counts for the queue it waited in, also after it moved on.
+- **Service level** (`taken_in_sla`, `service_level_percent`): the share of taken chats that
+  waited no longer than the queue's **SLA time** (`sla_seconds`, the calls' setting), from the
+  start of their wait to the take. Like the calls', it counts taken chats only: a chat that was
+  closed, expired or handed on while it waited is in neither part, as a caller who hung up is
+  not in the calls' share. Null without an SLA time or a chat taken. A wallboard's total counts
+  only the queues with an SLA time.
+
+A close or a hand on of a chat that waits for the queue stores the queue and the wait in its line
+too; the report `queue_chats` counts the chats per period from these lines
+([reports.md](reports.md#queue-chats)).
+
+The numbers need the call engine for `counters.since`; without it the pages show no live
+numbers at all. A chat that starts waiting for a queue, is taken, handed on or closed makes the
+Manager publish the queue's numbers again (`Manager.ChatsChanged`, `queue_changed` with the call
+numbers unchanged and `ChatsOnly` set), so the pages that follow `queue.changed` load them anew;
+the `queue.changed` webhook skips such a summary, as its call numbers did not change. The queue's live
+sheet, the live board's queue row and the wallboard show the chats only while the queue has one
+waiting or taken: the sheet and the row as one line, the wallboard as its own group (chats
+waiting, the longest wait, taken, the service level) and, on a board of several queues, a column
+of waiting chats. While chats wait and no caller does, the wallboard's headline says "No caller
+is waiting" instead of "Nobody is waiting".
+
 ## The API
 
 | Route | Permission | What it does |
@@ -277,7 +317,11 @@ and its loop guard, SLA flags, counter resets, announcements, callbacks, feature
 and a load of 200 callers and 50 agents with four strategies. `calls/queues_test.go` places queue
 calls through the real Asterisk with music on hold, a prompt, a callback and a feature code, and
 checks the audio by frequency. `queues/chat_test.go` covers what the chat side reads (the agents'
-states and the strategies' order for chats), `chat/offers_test.go` the offers of chats. The console pages have unit tests in `web-ui/tests/unit/queues`
+states and the strategies' order for chats) and that a change of a queue's chats publishes its
+call numbers unchanged, `chat/offers_test.go` the offers of chats, `chat/queuestats_test.go` the
+chat numbers (an offered chat waits, the longest wait from a hand on, the SLA time and exactly at
+it, a chat closed untaken, another queue's chats, the counters' midnight) and
+`supervisor/board_chats_test.go` a wallboard's sum. The console pages have unit tests in `web-ui/tests/unit/queues`
 and browser tests in `web-ui/e2e/queues`.
 
 Queue supervisors, their live queue monitor, listen, whisper and barge, the wallboards and the
@@ -285,5 +329,5 @@ switchboard are in [supervisor.md](supervisor.md).
 
 ## Not built here
 
-Queue reports, chats in the live numbers, the wallboard and the reports (#523), mails to supervisors, the abandoned-calls follow-up list, logging agents in and out by
+Queue reports, mails to supervisors, the abandoned-calls follow-up list, logging agents in and out by
 status or office hours, and following an agent's forwarding: the issues of this part name them.

@@ -112,6 +112,15 @@ func (q *query) ms(a, b string) string {
 	return "CAST(ROUND((julianday(" + b + ") - julianday(" + a + ")) * 86400000.0) AS INTEGER)"
 }
 
+// epochMS is the time in col as milliseconds since 1970, for sums with
+// durations the database holds as numbers.
+func (q *query) epochMS(col string) string {
+	if q.pg {
+		return "CAST(ROUND(EXTRACT(EPOCH FROM " + col + ") * 1000) AS BIGINT)"
+	}
+	return "CAST(ROUND((julianday(" + col + ") - 2440587.5) * 86400000.0) AS INTEGER)"
+}
+
 // greatest and least of two time expressions.
 func (q *query) greatest(a, b string) string {
 	if q.pg {

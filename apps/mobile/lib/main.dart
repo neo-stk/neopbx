@@ -59,7 +59,7 @@ Future<void> main([List<String> args = const []]) async {
     unawaited(
       Future<void>.delayed(
         printStart ? Duration.zero : const Duration(seconds: 3),
-        () => container.read(faxWindowProcessProvider).start(),
+        () => container.read(faxWindowProcessProvider).start(receiving: printStart),
       ),
     );
   }
@@ -70,6 +70,8 @@ Future<void> main([List<String> args = const []]) async {
       if (systems == null) return;
       appLog?.log('phone_systems', {'count': systems.length, 'signed_in': systems.where((s) => s.signedIn).length});
     }, fireImmediately: true);
+    // What the fax window shows before its engine has drawn, in the app's language and theme (#2401)
+    container.listen(faxWindowLookProvider, (_, look) => unawaited(writeFaxWindowLook(look)), fireImmediately: true);
   }
 }
 

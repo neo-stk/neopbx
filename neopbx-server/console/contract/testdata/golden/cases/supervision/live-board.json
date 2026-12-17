@@ -273,6 +273,13 @@
        {
         "abandoned": 0,
         "answered": 0,
+        "chats": {
+         "longest_waiting_since": null,
+         "service_level_percent": null,
+         "taken": 0,
+         "taken_in_sla": 0,
+         "waiting": 0
+        },
         "department_id": "{dept}",
         "free_agents": 0,
         "id": "{dept}",
@@ -460,6 +467,13 @@
        {
         "abandoned": 0,
         "answered": 0,
+        "chats": {
+         "longest_waiting_since": null,
+         "service_level_percent": null,
+         "taken": 0,
+         "taken_in_sla": 0,
+         "waiting": 0
+        },
         "department_id": "<id>",
         "free_agents": 0,
         "id": "{ext201}",
@@ -773,6 +787,13 @@
        {
         "abandoned": 0,
         "answered": 0,
+        "chats": {
+         "longest_waiting_since": null,
+         "service_level_percent": null,
+         "taken": 0,
+         "taken_in_sla": 0,
+         "waiting": 0
+        },
         "department_id": "{dept}",
         "free_agents": 0,
         "id": "{dept}",
@@ -791,6 +812,13 @@
        {
         "abandoned": 0,
         "answered": 0,
+        "chats": {
+         "longest_waiting_since": null,
+         "service_level_percent": null,
+         "taken": 0,
+         "taken_in_sla": 0,
+         "waiting": 0
+        },
         "department_id": "<id>",
         "free_agents": 0,
         "id": "{ext201}",
@@ -1177,6 +1205,13 @@
        {
         "abandoned": 0,
         "answered": 0,
+        "chats": {
+         "longest_waiting_since": null,
+         "service_level_percent": null,
+         "taken": 0,
+         "taken_in_sla": 0,
+         "waiting": 0
+        },
         "department_id": "{dept}",
         "free_agents": 0,
         "id": "{dept}",
@@ -1195,6 +1230,13 @@
        {
         "abandoned": 0,
         "answered": 0,
+        "chats": {
+         "longest_waiting_since": null,
+         "service_level_percent": null,
+         "taken": 0,
+         "taken_in_sla": 0,
+         "waiting": 0
+        },
         "department_id": "{board}",
         "free_agents": 0,
         "id": "{ext201}",
@@ -1213,6 +1255,13 @@
        {
         "abandoned": 0,
         "answered": 0,
+        "chats": {
+         "longest_waiting_since": null,
+         "service_level_percent": null,
+         "taken": 0,
+         "taken_in_sla": 0,
+         "waiting": 0
+        },
         "department_id": "{ext203}",
         "free_agents": 0,
         "id": "{board}",
@@ -1612,6 +1661,13 @@
        {
         "abandoned": 0,
         "answered": 0,
+        "chats": {
+         "longest_waiting_since": null,
+         "service_level_percent": null,
+         "taken": 0,
+         "taken_in_sla": 0,
+         "waiting": 0
+        },
         "department_id": "{dept}",
         "free_agents": 0,
         "id": "{dept}",
@@ -1630,6 +1686,13 @@
        {
         "abandoned": 0,
         "answered": 0,
+        "chats": {
+         "longest_waiting_since": null,
+         "service_level_percent": null,
+         "taken": 0,
+         "taken_in_sla": 0,
+         "waiting": 0
+        },
         "department_id": "<id>",
         "free_agents": 0,
         "id": "{ext201}",
@@ -1648,6 +1711,13 @@
        {
         "abandoned": 0,
         "answered": 0,
+        "chats": {
+         "longest_waiting_since": null,
+         "service_level_percent": null,
+         "taken": 0,
+         "taken_in_sla": 0,
+         "waiting": 0
+        },
         "department_id": "{board}",
         "free_agents": 0,
         "id": "<id>",

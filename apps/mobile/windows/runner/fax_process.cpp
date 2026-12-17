@@ -6,7 +6,9 @@
 #include <flutter/standard_method_codec.h>
 #include <sddl.h>
 
+#include <cstdlib>
 #include <cwchar>
+#include <fstream>
 #include <iterator>
 #include <memory>
 #include <mutex>
@@ -137,8 +139,9 @@ void StopChild() {
   }
 }
 
-// Starts the fax window's process and connects the pipe to it. True when it runs.
-bool StartChild() {
+// Starts the fax window's process and connects the pipe to it. True when it runs. [receiving]: a
+// print started the app, and the window shows at once, before its engine (#2401).
+bool StartChild(bool receiving) {
   if (g_child && WaitForSingleObject(g_child, 0) == WAIT_TIMEOUT && g_pipe) return true;
   StopChild();
   std::random_device random;
@@ -163,6 +166,7 @@ bool StartChild() {
     return false;
   }
   std::wstring command = L"\"" + std::wstring(self) + L"\" --fax-window " + name;
+  if (receiving) command += L" --receiving";
   STARTUPINFOW startup{sizeof(startup)};
   PROCESS_INFORMATION process{};
   if (!CreateProcessW(self, command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process)) {
@@ -200,12 +204,106 @@ bool StartChild() {
 
 // ---- The fax window's own process
 
+// What the window shows before its engine has drawn: "Receiving the printout" in the app's language,
+// in the app's theme (#2401). The app writes it (fax_process.dart, writeFaxWindowLook) as lines:
+// the text, the theme (0 system, 1 light, 2 dark), then background and text colour as AARRGGBB in
+// hex, light first, then dark.
+struct WindowLook {
+  std::wstring text = L"Receiving the printout";
+  int theme = 0;
+  COLORREF light_bg = RGB(0xFF, 0xFF, 0xFF), light_ink = RGB(0x59, 0x61, 0x5D);
+  COLORREF dark_bg = RGB(0x14, 0x16, 0x16), dark_ink = RGB(0xA3, 0xAB, 0xAA);
+};
+
+std::wstring Wide(const std::string& text) {
+  if (text.empty()) return L"";
+  const int size = MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
+  std::wstring out(size > 0 ? size : 0, L'\0');
+  if (size > 0) MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), out.data(), size);
+  return out;
+}
+
+COLORREF Colour(const std::string& argb, COLORREF fallback) {
+  if (argb.size() != 8) return fallback;
+  char* end = nullptr;
+  const unsigned long value = std::strtoul(argb.c_str(), &end, 16);
+  if (end != argb.c_str() + 8) return fallback;
+  return RGB((value >> 16) & 0xFF, (value >> 8) & 0xFF, value & 0xFF);
+}
+
+std::wstring LookPath() {
+  wchar_t base[MAX_PATH];
+  const DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH);
+  if (length == 0 || length >= MAX_PATH) return L"";
+  return std::wstring(base) + L"\\NeoPBX\\fax-window.txt";
+}
+
+WindowLook ReadLook() {
+  WindowLook look;
+  const std::wstring path = LookPath();
+  if (path.empty()) return look;
+  std::ifstream file(path, std::ios::binary);
+  std::vector<std::string> lines;
+  for (std::string line; lines.size() < 6 && std::getline(file, line);) {
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    lines.push_back(line);
+  }
+  if (lines.size() < 6) return look;
+  if (!lines[0].empty() && lines[0].size() < 200) look.text = Wide(lines[0]);
+  if (lines[1] == "1" || lines[1] == "2") look.theme = lines[1][0] - '0';
+  look.light_bg = Colour(lines[2], look.light_bg);
+  look.light_ink = Colour(lines[3], look.light_ink);
+  look.dark_bg = Colour(lines[4], look.dark_bg);
+  look.dark_ink = Colour(lines[5], look.dark_ink);
+  return look;
+}
+
+// Windows' app mode: dark when apps are set to dark
+bool SystemDark() {
+  DWORD light = 1, size = sizeof(light);
+  if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                   L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size) != ERROR_SUCCESS) {
+    return false;
+  }
+  return light == 0;
+}
+
+// Where the waiting window's text sits, in logical pixels from the client area's top: the middle of the
+// preview above the rows (fax_popup.dart)
+constexpr int kReceivingMiddle = 178;
+
 class FaxProcessWindow : public Win32Window {
  public:
-  explicit FaxProcessWindow(const flutter::DartProject& project) : project_(project) {}
+  FaxProcessWindow(const flutter::DartProject& project, bool receiving)
+      : project_(project), placeholder_(receiving) {
+    if (receiving) {
+      look_ = ReadLook();
+      dark_ = look_.theme == 2 || (look_.theme == 0 && SystemDark());
+    }
+  }
+
+  // Centred on the main screen's work area, above other windows
+  void Place(UINT flags) {
+    HWND handle = GetHandle();
+    MONITORINFO monitor{sizeof(monitor)};
+    GetMonitorInfo(MonitorFromWindow(handle, MONITOR_DEFAULTTOPRIMARY), &monitor);
+    RECT frame{};
+    GetWindowRect(handle, &frame);
+    const LONG width = frame.right - frame.left, height = frame.bottom - frame.top;
+    SetWindowPos(handle, HWND_TOPMOST, (monitor.rcWork.left + monitor.rcWork.right - width) / 2,
+                 (monitor.rcWork.top + monitor.rcWork.bottom - height) / 2, 0, 0, SWP_NOSIZE | flags);
+  }
 
   bool OnCreate() override {
     if (!Win32Window::OnCreate()) return false;
+    if (placeholder_) {
+      // A print started the app: the window is there now, saying it receives the printout, and the engine
+      // starts behind it (#2401)
+      LoadFont();
+      Place(SWP_SHOWWINDOW);
+      SetForegroundWindow(GetHandle());
+      UpdateWindow(GetHandle());
+    }
     const RECT area = GetClientArea();
     controller_ = std::make_unique<flutter::FlutterViewController>(area.right - area.left, area.bottom - area.top,
                                                                    project_);
@@ -213,31 +311,42 @@ class FaxProcessWindow : public Win32Window {
     g_channel = std::make_unique<flutter::MethodChannel<EncodableValue>>(
         controller_->engine()->messenger(), kChannel, &flutter::StandardMethodCodec::GetInstance());
     HWND window = GetHandle();
-    g_channel->SetMethodCallHandler([window](const flutter::MethodCall<EncodableValue>& call,
-                                             std::unique_ptr<flutter::MethodResult<EncodableValue>> result) {
+    g_channel->SetMethodCallHandler([this, window](const flutter::MethodCall<EncodableValue>& call,
+                                                   std::unique_ptr<flutter::MethodResult<EncodableValue>> result) {
       const std::string& method = call.method_name();
       if (method == "send") {
         const auto* line = std::get_if<std::string>(call.arguments());
         result->Success(EncodableValue(line && g_pipe && g_pipe->Send(*line)));
       } else if (method == "show") {
+        if (placeholder_) {
+          // Already up with its own text: the engine's frame with the printout's state replaces it
+          RevealAfterFrame();
+          result->Success();
+          return;
+        }
         // Raised once for each printout: nothing else raises it
         SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
         SetForegroundWindow(window);
         result->Success();
       } else if (method == "hide") {
         ShowWindow(window, SW_HIDE);
+        Reveal();
         result->Success();
       } else {
         result->NotImplemented();
       }
     });
     SetChildContent(controller_->view()->GetNativeWindow());
+    // Until the engine has drawn the printout's state, the window shows its own text
+    if (placeholder_) ShowWindow(controller_->view()->GetNativeWindow(), SW_HIDE);
     return true;
   }
 
   void OnDestroy() override {
     g_channel.reset();
     controller_ = nullptr;
+    if (font_) DeleteObject(font_);
+    font_ = nullptr;
     Win32Window::OnDestroy();
   }
 
@@ -246,7 +355,18 @@ class FaxProcessWindow : public Win32Window {
     if (message == WM_CLOSE) {
       // Closing it keeps the printout in Fax: the app hears of it and hides it
       ShowWindow(window, SW_HIDE);
-      if (g_channel) g_channel->InvokeMethod("closed", nullptr);
+      if (placeholder_) {
+        // The engine may not listen yet: the app hears it straight from here
+        Reveal();
+        if (g_pipe) g_pipe->Send(R"({"type":"action","data":{"action":"close"}})");
+      } else if (g_channel) {
+        g_channel->InvokeMethod("closed", nullptr);
+      }
+      return 0;
+    }
+    if (placeholder_ && message == WM_ERASEBKGND) return 1;
+    if (placeholder_ && message == WM_PAINT) {
+      Paint(window);
       return 0;
     }
     if (message == kFaxEnded) {
@@ -263,8 +383,69 @@ class FaxProcessWindow : public Win32Window {
   }
 
  private:
+  // The engine's next frame shows the state the app sent before its show: then the engine's view
+  // replaces the window's own text
+  void RevealAfterFrame() {
+    if (!controller_) return Reveal();
+    controller_->engine()->SetNextFrameCallback([this]() { Reveal(); });
+    controller_->ForceRedraw();
+  }
+
+  void Reveal() {
+    if (!placeholder_) return;
+    placeholder_ = false;
+    if (controller_) {
+      HWND view = controller_->view()->GetNativeWindow();
+      ShowWindow(view, SW_SHOW);
+      SetFocus(view);
+    }
+  }
+
+ private:
+  void LoadFont() {
+    // The app's own text font, from its assets, when it is there: as the engine draws it
+    wchar_t self[MAX_PATH * 2];
+    const DWORD length = GetModuleFileNameW(nullptr, self, static_cast<DWORD>(std::size(self)));
+    if (length > 0 && length < std::size(self)) {
+      std::wstring path(self, length);
+      path = path.substr(0, path.find_last_of(L'\\') + 1) +
+             L"data\\flutter_assets\\assets\\fonts\\IBMPlexSans-Regular.ttf";
+      if (AddFontResourceExW(path.c_str(), FR_PRIVATE, nullptr) > 0) family_ = L"IBM Plex Sans";
+    }
+    const UINT dpi = GetDpiForWindow(GetHandle());
+    font_ = CreateFontW(-MulDiv(14, dpi, 96), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                        OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, family_.c_str());
+  }
+
+  void Paint(HWND window) {
+    PAINTSTRUCT paint;
+    HDC dc = BeginPaint(window, &paint);
+    RECT area{};
+    GetClientRect(window, &area);
+    HBRUSH background = CreateSolidBrush(dark_ ? look_.dark_bg : look_.light_bg);
+    FillRect(dc, &area, background);
+    DeleteObject(background);
+    const UINT dpi = GetDpiForWindow(window);
+    const int middle = MulDiv(kReceivingMiddle, dpi, 96);
+    const int half = MulDiv(10, dpi, 96);
+    RECT line{area.left, middle - half, area.right, middle + half};
+    HGDIOBJ old = font_ ? SelectObject(dc, font_) : nullptr;
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, dark_ ? look_.dark_ink : look_.light_ink);
+    DrawTextW(dc, look_.text.c_str(), static_cast<int>(look_.text.size()), &line,
+              DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    if (old) SelectObject(dc, old);
+    EndPaint(window, &paint);
+  }
+
   flutter::DartProject project_;
+  // Up with the window's own text, before the engine has drawn (#2401)
+  bool placeholder_;
   std::unique_ptr<flutter::FlutterViewController> controller_;
+  WindowLook look_;
+  bool dark_ = false;
+  std::wstring family_ = L"Segoe UI";
+  HFONT font_ = nullptr;
 };
 
 }  // namespace
@@ -277,7 +458,8 @@ void RegisterFaxProcessChannel(flutter::BinaryMessenger* messenger, HWND window)
                                      std::unique_ptr<flutter::MethodResult<EncodableValue>> result) {
     const std::string& method = call.method_name();
     if (method == "start") {
-      result->Success(EncodableValue(StartChild()));
+      const auto* receiving = std::get_if<bool>(call.arguments());
+      result->Success(EncodableValue(StartChild(receiving && *receiving)));
     } else if (method == "send") {
       const auto* line = std::get_if<std::string>(call.arguments());
       result->Success(EncodableValue(line && g_pipe && g_pipe->Send(*line)));
@@ -312,25 +494,19 @@ std::optional<LRESULT> HandleFaxProcessMessage(HWND window, UINT message, WPARAM
 
 void StopFaxProcess() { StopChild(); }
 
-int RunFaxWindowProcess(const flutter::DartProject& project, const std::wstring& pipe_name) {
+int RunFaxWindowProcess(const flutter::DartProject& project, const std::wstring& pipe_name, bool receiving) {
   HANDLE pipe = CreateFileW(pipe_name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
                             FILE_FLAG_OVERLAPPED, nullptr);
   if (pipe == INVALID_HANDLE_VALUE) return EXIT_FAILURE;
-  FaxProcessWindow window(project);
+  FaxProcessWindow window(project, receiving);
   window.SetQuitOnClose(true);
   if (!window.Create(L"NeoPBX Fax", Win32Window::Point(0, 0), Win32Window::Size(392, 720))) {
     CloseHandle(pipe);
     return EXIT_FAILURE;
   }
-  // Centred on the main screen's work area, hidden until a printout
+  // Centred on the main screen's work area, hidden until a printout; one a print started is up already
   HWND handle = window.GetHandle();
-  MONITORINFO monitor{sizeof(monitor)};
-  GetMonitorInfo(MonitorFromWindow(handle, MONITOR_DEFAULTTOPRIMARY), &monitor);
-  RECT frame{};
-  GetWindowRect(handle, &frame);
-  const LONG width = frame.right - frame.left, height = frame.bottom - frame.top;
-  SetWindowPos(handle, HWND_TOPMOST, (monitor.rcWork.left + monitor.rcWork.right - width) / 2,
-               (monitor.rcWork.top + monitor.rcWork.bottom - height) / 2, 0, 0, SWP_NOSIZE | SWP_HIDEWINDOW);
+  if (!receiving) window.Place(SWP_HIDEWINDOW);
   g_pipe = std::make_unique<PipeEnd>();
   g_pipe->Attach(pipe, handle);
   ::MSG msg;

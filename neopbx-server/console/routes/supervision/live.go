@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
@@ -67,6 +68,8 @@ type liveBoardQueue struct {
 	ServiceLevelPercent *int        `json:"service_level_percent"`
 	FreeAgents          int         `json:"free_agents"`
 	TotalAgents         int         `json:"total_agents"`
+	// Chats are the queue's chat numbers, beside the calls' (#523).
+	Chats chat.QueueChats `json:"chats"`
 }
 
 // liveBoardRingGroup is one ring group shown alongside queues on the board.
@@ -489,6 +492,7 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 				ServiceLevelPercent: mq.ServiceLevelPercent,
 				FreeAgents:          free,
 				TotalAgents:         len(mq.Agents),
+				Chats:               mq.Chats,
 			})
 			agentsOfQueue[mq.ID] = mq.Agents
 		}

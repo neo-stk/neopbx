@@ -67,6 +67,16 @@ const (
 	// FailsafeInboundContext rings the fallback destination for inbound
 	// calls when Stasis fails.
 	FailsafeInboundContext = "neopbx-failsafe-inbound"
+	// ServerWaitContext holds a device's call the failsafe would refuse
+	// for a second, ringing, and hands it to the call engine again
+	// (#2357): the
+	// engine may only be on its way back. It is no context of the
+	// failsafe (FailsafeContextPrefix), so a call waiting there holds no
+	// reload as an emergency call does.
+	ServerWaitContext = "neopbx-server-wait"
+	// ServerWaitTries is how often a call goes back to the engine before
+	// the failsafe refuses it, a second apart.
+	ServerWaitTries = 5
 	// EmergencyTrunkVar and EmergencyCallerIDVar, each followed by the
 	// position from 1, are the channel variables of a device's own
 	// emergency route (Device.EmergencyRoute): the PJSIP endpoint of each

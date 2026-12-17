@@ -5,9 +5,11 @@
  * This socket keeps the change of WebSocket from JsSIP while the SIP keeper
  * holds the connection to Asterisk:
  *
- * - The server closes with 4012 at a restart (the keeper holds), and the
- *   web caller renews a stalled socket itself, closing with 4010 so the
- *   server leaves the connection to the keeper. In both cases JsSIP still
+ * - The server closes with 4012 at a restart (the keeper holds), and with
+ *   4013 when it moves the idle device to another keeper after an update
+ *   (#2319); the web caller renews a stalled socket itself, closing with
+ *   4010 so the server leaves the connection to the keeper. In each case
+ *   JsSIP still
  *   sees a connected socket for up to `windowMs`, a little less than the
  *   keeper's 30 seconds, and keeps its sessions and transactions.
  *   Whatever it sends meanwhile waits here.
@@ -37,6 +39,8 @@ import type { Socket } from 'jssip/lib/Socket';
 export const CLOSE_COMING_BACK = 4010;
 /** The close of a server restart while the SIP keeper holds the connection. */
 export const CLOSE_RESTART_HELD = 4012;
+/** The close of a move to another SIP keeper: the device had no call, and a new socket goes to the new keeper at once (#2319). */
+export const CLOSE_MOVED = 4013;
 /** Closes after which no new socket helps; JsSIP is told at once. */
 export const FATAL_CLOSES = new Set([4000, 4401, 4403, 4404, 1008, 1009]);
 
@@ -64,7 +68,7 @@ interface Waiting {
 export interface KeptSocketEvents {
 	/** A new WebSocket opened while JsSIP believed the old one still up. */
 	reopened(): void;
-	/** A WebSocket closed and JsSIP was not told: a restart (4012) or a renewal. */
+	/** A WebSocket closed and JsSIP was not told: a restart (4012), a move (4013) or a renewal. */
 	hiddenClose(code: number): void;
 	/** The window ran out without a socket; JsSIP is told right after, and hang-ups sent now still wait. */
 	givingUp(): void;
@@ -151,7 +155,12 @@ export class KeptSocket implements Socket {
 	/** The UA stopped: no new socket opens again; one that is open may still send. */
 	private halted = false;
 	private waiting: Waiting[] = [];
-	/** Requests sent on the current socket that had no answer yet, by Via branch. */
+	/**
+	 * Requests sent on the current socket that had no answer yet, by Via
+	 * branch. A CANCEL shares its INVITE's branch and takes its place here:
+	 * JsSIP sends a CANCEL only after the INVITE got a provisional answer,
+	 * so the INVITE arrived and is not sent again.
+	 */
 	private unanswered = new Map<string, string>();
 	private windowTimer: ReturnType<typeof setTimeout> | null = null;
 	private retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -353,6 +362,13 @@ export class KeptSocket implements Socket {
 			if (line.startsWith('SIP/2.0 ')) {
 				// An INVITE that got anything arrived; other requests wait for a
 				// final answer. One that still waits to go out again is done.
+				// The branch is the key, not the method: a CANCEL and its
+				// INVITE share it, so the final answer to either ends both.
+				// A 200 to the INVITE while its CANCEL waits: the call was
+				// answered first, the CANCEL is moot, and JsSIP sends ACK and
+				// BYE for the 200. A 200 to the CANCEL while its INVITE waits:
+				// Asterisk had the INVITE and ends it with 487; sent again it
+				// would be a second call.
 				const status = Number(line.split(' ')[1]);
 				const answered = (text: string) => status >= 200 || firstLine(text).startsWith('INVITE ');
 				const text = this.unanswered.get(branch);
@@ -376,9 +392,10 @@ export class KeptSocket implements Socket {
 			this.real(code);
 			return;
 		}
-		if (code === CLOSE_RESTART_HELD && this.up && !this.halted) {
+		if ((code === CLOSE_RESTART_HELD || code === CLOSE_MOVED) && this.up && !this.halted) {
 			this.lost(code);
-			this.retryTimer = setTimeout(() => this.retryNow(), this.opts.retryMs);
+			// A moved device's new keeper is there already
+			this.retryTimer = setTimeout(() => this.retryNow(), code === CLOSE_MOVED ? 0 : this.opts.retryMs);
 			return;
 		}
 		this.real(code);

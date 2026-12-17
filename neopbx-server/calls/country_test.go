@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 )
 
 // A server in Austria, Switzerland, France, Italy or Luxembourg sends its
@@ -117,14 +118,28 @@ func TestEmergencyNumbersOfOtherCountriesReachTheEmergencySink(t *testing.T) {
 						}
 					}
 				}
-				for _, dialled := range tc.lookalikes {
-					placed++
-					out, err := a1.Dial(ctx, dialled)
-					must(t, err)
-					if _, err := out.WaitFailed(ctx); err != nil {
-						t.Errorf("%s: %v", dialled, err)
+				if mode == "failsafe" {
+					// Each waits for the server a few seconds before the
+					// refusal (#2357): all at once
+					var outs []*phonefarm.Call
+					for _, dialled := range tc.lookalikes {
+						out, err := a1.Dial(ctx, dialled)
+						must(t, err)
+						outs = append(outs, out)
 					}
-					if mode == "engine" {
+					for i, out := range outs {
+						if _, err := out.WaitFailed(ctx); err != nil {
+							t.Errorf("%s: %v", tc.lookalikes[i], err)
+						}
+					}
+				} else {
+					for _, dialled := range tc.lookalikes {
+						placed++
+						out, err := a1.Dial(ctx, dialled)
+						must(t, err)
+						if _, err := out.WaitFailed(ctx); err != nil {
+							t.Errorf("%s: %v", dialled, err)
+						}
 						rec, err := pbx.WaitEnded(ctx, fmt.Sprintf("c%d", placed))
 						must(t, err)
 						if rec.Emergency || rec.Direction == engine.DirectionEmergency {

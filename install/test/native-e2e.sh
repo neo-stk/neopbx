@@ -31,6 +31,7 @@ BASE=http://127.0.0.1:3376
 SERVER=neopbx-server.service
 ASTERISK=neopbx-asterisk.service
 KEEPER=neopbx-sip-keeper.service
+KEEPER_B=neopbx-sip-keeper-b.service
 since=$(date '+%Y-%m-%d %H:%M:%S')
 
 step() { printf '\n=== %s\n' "$*"; }
@@ -138,7 +139,14 @@ release_keeper() {
 	kill "$holder"
 	wait "$holder" 2>/dev/null || true
 }
-keeper_held() { runuser -u neopbx -- /opt/neopbx/bin/neopbx-server sip-keeper status; }
+# keeper_held [SOCKET]: what the keeper at SOCKET (the first slot's) holds
+keeper_held() { runuser -u neopbx -- /opt/neopbx/bin/neopbx-server sip-keeper status --socket "${1:-/run/neopbx-sip-keeper/sock}"; }
+# keepers_active: how many of the two keeper units run
+keepers_active() {
+	local n=0 unit
+	for unit in "$KEEPER" "$KEEPER_B"; do ! systemctl is-active --quiet "$unit" || n=$((n + 1)); done
+	echo "$n"
+}
 
 # status_of PID FIELD: a line of /proc/PID/status, without its name
 status_of() { sed -n "s/^$2:[[:space:]]*//p" "/proc/$1/status"; }
@@ -163,7 +171,9 @@ pass "both units are active and enabled, started once; GET /api/health says aste
 systemctl is-active --quiet "$KEEPER" || fail "the SIP keeper's unit is not active"
 systemctl is-enabled --quiet "$KEEPER" || fail "the SIP keeper's unit is not enabled"
 [ "$(keeper_held)" = 0 ] || fail "the SIP keeper does not say it holds 0 connections: $(keeper_held 2>&1)"
-pass "the SIP keeper runs, is enabled and holds nothing"
+systemctl cat "$KEEPER_B" >/dev/null 2>&1 || fail "the SIP keeper's second slot has no unit"
+systemctl is-active --quiet "$KEEPER_B" && fail "the SIP keeper's second slot runs before any update"
+pass "the SIP keeper runs, is enabled and holds nothing; its second slot waits for an update"
 
 step "units"
 for unit in "$SERVER" "$ASTERISK"; do
@@ -178,12 +188,14 @@ done
 grep -q '/opt/neopbx/asterisk/sbin/asterisk ' <<<"$(systemctl show -p ExecStart --value "$ASTERISK")" ||
 	fail "the Asterisk unit does not start Asterisk through the tarball's launcher"
 pass "both units are hardened, restart always, and the server's does not hold on to Asterisk"
-for want in NoNewPrivileges=yes ProtectSystem=strict ProtectHome=yes PrivateTmp=yes Restart=on-failure User=neopbx; do
-	[ "$(systemctl show -p "${want%%=*}" --value "$KEEPER")" = "${want#*=}" ] || fail "$KEEPER: ${want%%=*} is not ${want#*=}"
-done
-for dep in Requires BindsTo PartOf Requisite; do
-	grep -q neopbx-server <<<"$(systemctl show -p "$dep" --value "$KEEPER")" &&
-		fail "the SIP keeper's unit names the server in $dep, so the server's restart could stop it"
+for unit in "$KEEPER" "$KEEPER_B"; do
+	for want in NoNewPrivileges=yes ProtectSystem=strict ProtectHome=yes PrivateTmp=yes Restart=on-failure User=neopbx RuntimeDirectoryPreserve=yes; do
+		[ "$(systemctl show -p "${want%%=*}" --value "$unit")" = "${want#*=}" ] || fail "$unit: ${want%%=*} is not ${want#*=}"
+	done
+	for dep in Requires BindsTo PartOf Requisite; do
+		grep -q neopbx-server <<<"$(systemctl show -p "$dep" --value "$unit")" &&
+			fail "the SIP keeper's unit $unit names the server in $dep, so the server's restart could stop it"
+	done
 done
 pass "the SIP keeper's unit is hardened, runs as neopbx and does not follow the server"
 
@@ -328,9 +340,25 @@ wait_for "the link after the update" 60 connected
 pass "the server runs the second build, the first is kept, Asterisk ran on"
 [ "$(pid "$KEEPER")" = "$kpid" ] || fail "the SIP keeper was restarted while it held a connection"
 [ "$(keeper_held)" = 1 ] || fail "the SIP keeper lost the connection it held over the server's update"
-grep -q "The SIP keeper holds 1 connection(s) of signed-in apps and web callers" "$work/update-b.out" || fail "the update does not say the SIP keeper stays"
+# Two keepers side by side (#2319): the new binary in the second slot, the
+# one before drained with its connection
+systemctl is-active --quiet "$KEEPER_B" || fail "the update did not start the new keeper in the second slot"
+[ "$(keeper_held /run/neopbx-sip-keeper/sock-b)" = 0 ] || fail "the new keeper does not answer: $(keeper_held /run/neopbx-sip-keeper/sock-b 2>&1)"
+systemctl is-enabled --quiet "$KEEPER" && fail "the keeper before is still enabled after the update"
+grep -q "The SIP keeper runs the new binary ($KEEPER_B); the one before ($KEEPER) ends once its 1 connection(s)" "$work/update-b.out" ||
+	fail "the update does not say the keeper before ends with its connection"
+grep -q '"draining":true' <<<"$(runuser -u neopbx -- /opt/neopbx/bin/neopbx-server sip-keeper status --json)" ||
+	fail "the keeper before does not say it drains"
+pass "the SIP keeper with a call ran on through the server's update with the same process, the new keeper beside it"
 release_keeper
-pass "the SIP keeper with a call ran on through the server's update, with the same process"
+# The dropped connection waits 30 s for its browser; then the keeper before ends
+for _ in $(seq 1 45); do
+	systemctl is-active --quiet "$KEEPER" || break
+	sleep 1
+done
+systemctl is-active --quiet "$KEEPER" && fail "the keeper before still runs once it holds nothing"
+systemctl is-active --quiet "$KEEPER_B" || fail "the new keeper stopped with the one before"
+pass "the keeper before ended once it held nothing; the new one runs"
 
 step "rollback and forward again"
 bash "$manager" rollback --yes
@@ -341,11 +369,15 @@ bash "$manager" rollback --yes
 [ "$(pid "$ASTERISK")" = "$apid" ] || fail "Asterisk was restarted by a rollback"
 wait_for "the link after the second rollback" 60 connected
 pass "rollback swaps the two builds, Asterisk ran on"
-# The connection dropped above waited for its browser for 30 s; the first
-# rollback waited for that and then replaced the keeper
+# Each rollback put the other build into the free keeper slot and drained
+# the keeper before, which held nothing and ended
+for _ in $(seq 1 15); do
+	[ "$(keepers_active)" = 1 ] && break
+	sleep 1
+done
+[ "$(keepers_active)" = 1 ] || fail "after the rollbacks $(keepers_active) SIP keepers run, not one"
 [ "$(pid "$KEEPER")" != "$kpid" ] || fail "the SIP keeper still runs the first build once it holds nothing"
-systemctl is-active --quiet "$KEEPER" || fail "the SIP keeper does not run after the rollbacks"
-pass "the SIP keeper is replaced once it holds nothing"
+pass "the rollbacks move the keeper between its slots; one runs"
 
 step "stop the server only: Asterisk keeps running with the failsafe"
 bash "$manager" stop server
@@ -470,6 +502,7 @@ bash "$manager" uninstall --yes
 systemctl cat "$SERVER" >/dev/null 2>&1 && fail "the server unit is still there"
 systemctl cat "$ASTERISK" >/dev/null 2>&1 && fail "the Asterisk unit is still there"
 systemctl cat "$KEEPER" >/dev/null 2>&1 && fail "the SIP keeper's unit is still there"
+systemctl cat "$KEEPER_B" >/dev/null 2>&1 && fail "the SIP keeper's second unit is still there"
 systemctl cat "$FIREWALL" >/dev/null 2>&1 && fail "the firewall helper's unit is still there"
 helper_table >/dev/null 2>&1 && fail "the uninstall left the table inet $FW_TABLE"
 pgrep -f /opt/neopbx/ >/dev/null && fail "a NeoPBX process still runs"

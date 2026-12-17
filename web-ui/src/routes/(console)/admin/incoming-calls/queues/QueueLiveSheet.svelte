@@ -1,9 +1,9 @@
 <!--
   A queue's live view (queue.view): who waits in which order and for how
   long, whether they are a priority caller, past the SLA time or a booked
-  callback, and what each agent does now. queue.agents logs an agent in or
-  out on their behalf. It polls every three seconds; while the call engine
-  does not run it says so.
+  callback, the queue's chats when it has any, and what each agent does
+  now. queue.agents logs an agent in or out on their behalf. It polls
+  every three seconds; while the call engine does not run it says so.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -17,7 +17,7 @@
 	} from '#lib/api/queues.ts';
 	import { formatDuration, formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
-	import { AGENT_STATE_KEY, AGENT_STATE_TONE, waitedSeconds } from '#lib/queues/queues.ts';
+	import { AGENT_STATE_KEY, AGENT_STATE_TONE, chatsLine, waitedSeconds } from '#lib/queues/queues.ts';
 	import { poll } from '#lib/state/live.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -74,6 +74,20 @@
 		} catch (err) {
 			toast.error(err instanceof Error && err.message ? err.message : t('queues.action_failed'));
 		}
+	}
+
+	// The queue's chats beside its calls, only while it has any (#523)
+	const chats = $derived(live ? chatsLine(live.chats) : null);
+	const chatLongest = $derived(
+		live && live.chats.waiting > 0 && live.chats.longest_waiting_since
+			? waitedSeconds(live.chats.longest_waiting_since, now)
+			: null
+	);
+
+	function sayChats(key: string, values: Record<string, number>): string {
+		const out: Record<string, string> = {};
+		for (const [k, v] of Object.entries(values)) out[k] = formatNumber(v);
+		return t(key, out);
 	}
 
 	type Caller = QueueLive['callers'][number];
@@ -191,6 +205,15 @@
 				emptyText={t('queues.live_nobody')}
 			/>
 		</section>
+		{#if chats}
+			<section class="live-section" aria-labelledby="live-chats">
+				<h3 id="live-chats">{t('queues.chats_title')}</h3>
+				<p class="chats-line">{sayChats(chats.key, chats.values)}</p>
+				{#if chatLongest !== null}
+					<p class="chats-line">{t('wallboard.longest_wait', { duration: formatDuration(chatLongest) })}</p>
+				{/if}
+			</section>
+		{/if}
 		<section class="live-section" aria-labelledby="live-agents">
 			<h3 id="live-agents">{t('queues.agents_title')}</h3>
 			<Table
@@ -221,6 +244,10 @@
 		display: block;
 		color: var(--text-muted);
 		font-size: var(--text-sm);
+	}
+	.chats-line {
+		margin: 0;
+		font-variant-numeric: tabular-nums;
 	}
 	.live-section :global(td.col-nowrap) {
 		white-space: nowrap;

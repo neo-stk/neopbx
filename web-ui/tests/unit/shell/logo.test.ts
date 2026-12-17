@@ -6,8 +6,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { cleanup, render } from '@testing-library/svelte';
-import { afterEach, describe, expect, test } from 'vitest';
+import { cleanup, fireEvent, render } from '@testing-library/svelte';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import BrandLogo from '../../../src/lib/shell/BrandLogo.svelte';
 import { logoAddress, logoPicture } from '../../../src/lib/shell/logo.ts';
 import { theme } from '#lib/state/theme.svelte.ts';
@@ -60,6 +60,28 @@ describe('the NeoPBX logo comes from the branding files, for the background show
 		const { container } = render(BrandLogo, { mark: true });
 		expect(container.querySelector('img')!.getAttribute('src')).toBe('/img/brand/mark-on-light.svg');
 		expect(container.textContent?.trim()).toBe('');
+	});
+
+	test('a file that does not load shows the name, not a broken image, and loads again (#2372)', async () => {
+		vi.useFakeTimers();
+		try {
+			const { container, getByText } = render(BrandLogo, {});
+			const first = container.querySelector('img')!;
+			await fireEvent.error(first);
+			expect(getByText('NeoPBX')).toBeInTheDocument();
+			expect(container.querySelector('img')).toHaveClass('brand-logo-failed');
+			// The server is back: the next try loads the file
+			await vi.advanceTimersByTimeAsync(5000);
+			const again = container.querySelector('img')!;
+			// A new image, so the browser asks for the file again
+			expect(again).not.toBe(first);
+			await fireEvent.load(again);
+			expect(again).not.toHaveClass('brand-logo-failed');
+			expect(again).toHaveAttribute('alt', 'NeoPBX');
+			expect(container.querySelector('.brand-name')).toBeNull();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	test('the logo files are the ones of the branding repository, as the README shows them', () => {

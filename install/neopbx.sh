@@ -19,7 +19,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="0.0.643"
+VERSION="0.0.653"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -28,10 +28,10 @@ SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 # and the Asterisk tarball, each by the SHA-256 of its blob in the public
 # registry packages. .github/workflows/native-pins.yml writes these lines on
 # main after a build is published; repotool native-pins checks them.
-PIN_VERSION="0.0.642"
-PIN_COMMIT="fa81954149004be54365d64c89e0105f832b4c75"
-PIN_SERVER_AMD64="sha256:d1dde757c7036df97397c00f9c87be7a79573c78feea7ffdca554b34ff8d75e9"
-PIN_SERVER_ARM64="sha256:d814450c1adbb2d8d4df052719cf2befbe3051dadb7d94c20ead491a2c00cd3c"
+PIN_VERSION="0.0.653"
+PIN_COMMIT="4a7761447bab59061db28a0e6dda5edbb36c6f5f"
+PIN_SERVER_AMD64="sha256:8624c1b8cde5506b59624046e13a74e65ff88f3e902efa3766be6a6d613d61ce"
+PIN_SERVER_ARM64="sha256:521244b3fa6e1063ade9c04b08b3bad053bf2e712d036e735f9a599defd720c4"
 PIN_ASTERISK_REF="24.0.0-4b9ae9a1162c"
 PIN_ASTERISK_AMD64="sha256:5743b7b6c35edb7c18d5914579531337690537d050bae2d2f3e44f7e178a0777"
 PIN_ASTERISK_ARM64="sha256:694f39159a2da8d843bd902853f789dc90c593c5481e4283d99c4e5ceee18bb9"
@@ -77,9 +77,15 @@ ASTERISK_UNIT=neopbx-asterisk.service
 # restarts; its socket's folder is kept across its own restarts
 KEEPER_UNIT=neopbx-sip-keeper.service
 KEEPER_RUN=/run/neopbx-sip-keeper
-# How long an update waits for the keeper to hold no call before it
-# leaves the old keeper running
+# The second slot (#2319): an update starts the new keeper there while the
+# one before still holds calls, and drains the one before
+KEEPER_UNIT_B=neopbx-sip-keeper-b.service
+KEEPER_SOCK=$KEEPER_RUN/sock
+KEEPER_SOCK_B=$KEEPER_RUN/sock-b
+# How long an update waits for a keeper to hold no call when both slots
+# hold calls, and for the new keeper to answer
 KEEPER_WAIT=${KEEPER_WAIT:-60}
+KEEPER_ANSWER=${KEEPER_ANSWER:-15}
 # Set when an update or rollback put another server binary in place
 SERVER_CHANGED=false
 # The firewall helper, only with --sip-firewall (decision P154b)
@@ -1168,19 +1174,22 @@ WantedBy=multi-user.target
 EOF
 }
 
-# keeper_unit prints neopbx-sip-keeper.service: the SIP keeper (#2016)
-# holds Asterisk's side of the web caller's WebSocket while the server
-# restarts, so a restart of the server alone ends no web caller call. It
-# runs the server's binary as the server's user and depends on nothing of
-# the server: a restart or update of the server leaves it running, and an
-# update replaces it only while it holds no connection of a signed-in app or
-# web caller (renew_keeper).
+# keeper_unit [b] prints neopbx-sip-keeper.service, or with b the second
+# slot's neopbx-sip-keeper-b.service: the SIP keeper (#2016) holds
+# Asterisk's side of the web caller's WebSocket while the server restarts,
+# so a restart of the server alone ends no web caller call. It runs the
+# server's binary as the server's user and depends on nothing of the
+# server: a restart or update of the server leaves it running. An update
+# starts the new binary in the slot that is free and drains the keeper in
+# the other, which ends once it holds no connection (renew_keeper, #2319).
 keeper_unit() {
+	local socket=$KEEPER_SOCK slot=""
+	[ "${1:-}" != b ] || { socket=$KEEPER_SOCK_B; slot=", second slot"; }
 	cat <<EOF
 # Written by neopbx.sh $VERSION; an update writes it again.
 # docs/install.md describes the unit.
 [Unit]
-Description=NeoPBX SIP keeper (the web caller's calls across a server restart)
+Description=NeoPBX SIP keeper (the web caller's calls across a server restart$slot)
 Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/web-caller.md
 After=network-online.target
 Wants=network-online.target
@@ -1190,7 +1199,7 @@ Type=simple
 User=$SERVER_USER
 Group=$SERVER_USER
 Environment=NEOPBX_ENV_FILE=$ENV_FILE
-ExecStart=$OPT/bin/neopbx-server sip-keeper
+ExecStart=$OPT/bin/neopbx-server sip-keeper --socket $socket
 RuntimeDirectory=${KEEPER_RUN#/run/}
 RuntimeDirectoryMode=0700
 RuntimeDirectoryPreserve=yes
@@ -1224,35 +1233,142 @@ WantedBy=multi-user.target
 EOF
 }
 
-# keeper_calls prints how many connections of signed-in apps and web
-# callers the keeper holds,
-# asked as the server's user; empty when it does not answer
+# keeper_calls [SOCKET] prints how many connections of signed-in apps and
+# web callers the keeper at SOCKET (the first slot's) holds, asked as the
+# server's user; empty when it does not answer
 keeper_calls() {
-	runuser -u "$SERVER_USER" -- "$(at "$OPT/bin/neopbx-server")" sip-keeper status 2>/dev/null | tr -d '[:space:]'
+	runuser -u "$SERVER_USER" -- "$(at "$OPT/bin/neopbx-server")" sip-keeper status --socket "${1:-$KEEPER_SOCK}" 2>/dev/null | tr -d '[:space:]'
 }
 
-# renew_keeper: a keeper that does not run starts; one that runs an older
-# binary is replaced only while it holds no connection (it says 0), waiting up to
-# KEEPER_WAIT seconds. Else the old keeper keeps running, and the next
-# update tries again.
+# keeper_slots_known BIN: the server binary BIN knows the SIP keeper's
+# second slot (#2319); one from before takes status --json as a usage error
+keeper_slots_known() {
+	local rc=0
+	"$1" sip-keeper status --json --socket /nonexistent/neopbx-sip-keeper/sock >/dev/null 2>&1 || rc=$?
+	[ "$rc" != 2 ]
+}
+
+# keepers_held prints how many connections the keepers of both slots hold;
+# it fails when a running one does not say
+keepers_held() {
+	local n=0 h unit sock
+	for unit in "$KEEPER_UNIT" "$KEEPER_UNIT_B"; do
+		sock=$KEEPER_SOCK
+		[ "$unit" = "$KEEPER_UNIT" ] || sock=$KEEPER_SOCK_B
+		active "$unit" || continue
+		h=$(keeper_calls "$sock") || return 1
+		[ -n "$h" ] || return 1
+		n=$((n + h))
+	done
+	echo "$n"
+}
+
+# rollback_keeper_check VERSION: a server from before the second slot
+# dials only the first slot's keeper, which then has to run that version:
+# both keepers restart (review 107 of #2319). That cuts what they hold, so
+# without --force it stops here.
+rollback_keeper_check() {
+	local n
+	n=$(keepers_held) || n=""
+	[ "$n" != 0 ] || return 0
+	[ "$FORCE" = true ] ||
+		die "The server $1 knows only the SIP keeper's first slot, so going back restarts the SIP keeper and cuts the ${n:-unknown number of} connection(s) of signed-in apps and web callers it holds. Nothing changed." \
+			"Wait until they are over, or run the rollback with --force."
+	warn "Cutting ${n:-the} connection(s) of signed-in apps and web callers: the SIP keeper restarts with the server before (--force)."
+}
+
+# keeper_first_slot: after going back to a server from before the second
+# slot, the first slot's keeper runs that binary and the second stops
+keeper_first_slot() {
+	systemctl disable --now "$KEEPER_UNIT_B" >/dev/null 2>&1 || true
+	systemctl enable "$KEEPER_UNIT" >/dev/null 2>&1 || true
+	if systemctl restart "$KEEPER_UNIT" >/dev/null 2>&1; then
+		ok "The SIP keeper runs the binary before in its first slot; the second slot waits for the next update"
+	else
+		warn "Could not start $KEEPER_UNIT. Its log: journalctl -u $KEEPER_UNIT"
+	fi
+}
+
+# keeper_drain SOCKET: the keeper there takes no new device and ends once
+# it holds no connection; prints how many it holds now
+keeper_drain() {
+	runuser -u "$SERVER_USER" -- "$(at "$OPT/bin/neopbx-server")" sip-keeper drain --socket "$1" 2>/dev/null | tr -d '[:space:]'
+}
+
+# renew_keeper (#2016, #2319): with no keeper running, the first slot's
+# starts. After a new server binary, it goes into the slot whose keeper
+# holds no connection (replaced in place, as with one slot), else into the
+# slot where no keeper runs; once that keeper answers, the keeper in the
+# other slot is drained (it ends once it holds nothing) and its unit
+# disabled. A new keeper that does not answer leaves the one before taking
+# connections. A keeper from before the second slot takes no drain and
+# keeps running until an update finds it holding none. When both slots
+# hold connections it waits up to KEEPER_WAIT seconds for one to hold none;
+# else both keep running the binary before, and the next update tries again.
 renew_keeper() {
-	if ! active "$KEEPER_UNIT"; then
+	local slot_units=("$KEEPER_UNIT" "$KEEPER_UNIT_B") slot_socks=("$KEEPER_SOCK" "$KEEPER_SOCK_B")
+	local slot_on=(false false) slot_held=("" "") i target="" deadline=$((SECONDS + KEEPER_WAIT))
+	for i in 0 1; do ! active "${slot_units[$i]}" || slot_on[i]=true; done
+	if [ "${slot_on[0]}" = false ] && [ "${slot_on[1]}" = false ]; then
 		systemctl enable --now "$KEEPER_UNIT" >/dev/null 2>&1 || warn "Could not start $KEEPER_UNIT."
 		return 0
 	fi
 	[ "$SERVER_CHANGED" = true ] || return 0
-	local n="" deadline=$((SECONDS + KEEPER_WAIT))
 	while :; do
-		n=$(keeper_calls) || n=""
-		if [ "$n" = 0 ]; then
-			systemctl restart "$KEEPER_UNIT" >/dev/null 2>&1 || warn "Could not start $KEEPER_UNIT again."
-			ok "The SIP keeper runs the new binary"
-			return 0
+		# A keeper that holds nothing is replaced in place, as with one slot;
+		# else the new one starts in the slot that does not run
+		for i in 0 1; do
+			slot_held[i]=""
+			[ "${slot_on[$i]}" = false ] || slot_held[i]=$(keeper_calls "${slot_socks[$i]}") || slot_held[i]=""
+		done
+		for i in 0 1; do
+			if [ "${slot_held[$i]}" = 0 ]; then
+				target=$i
+				break
+			fi
+		done
+		if [ -z "$target" ]; then
+			for i in 0 1; do
+				if [ "${slot_on[$i]}" = false ]; then
+					target=$i
+					break
+				fi
+			done
 		fi
-		[ "$SECONDS" -lt "$deadline" ] || break
+		[ -z "$target" ] || break
+		[ "$SECONDS" -lt "$deadline" ] || {
+			warn "Both SIP keepers hold connections of signed-in apps and web callers (${slot_held[0]:-an unknown number} and ${slot_held[1]:-an unknown number}), so they keep running the binary before; the next update replaces one."
+			return 0
+		}
 		sleep 2
 	done
-	warn "The SIP keeper holds ${n:-an unknown number of} connection(s) of signed-in apps and web callers, so it keeps running the binary before; the next update replaces it."
+	local other=$((1 - target)) n=""
+	systemctl enable "${slot_units[$target]}" >/dev/null 2>&1 || true
+	if ! systemctl restart "${slot_units[$target]}" >/dev/null 2>&1; then
+		warn "The new SIP keeper (${slot_units[$target]}) did not start, so the one before keeps taking the web callers' connections. Its log: journalctl -u ${slot_units[$target]}"
+		return 0
+	fi
+	deadline=$((SECONDS + KEEPER_ANSWER))
+	until n=$(keeper_calls "${slot_socks[$target]}") && [ -n "$n" ]; do
+		if [ "$SECONDS" -ge "$deadline" ]; then
+			warn "The new SIP keeper (${slot_units[$target]}) does not answer, so the one before keeps taking the web callers' connections. Its log: journalctl -u ${slot_units[$target]}"
+			return 0
+		fi
+		sleep 1
+	done
+	if [ "${slot_on[$other]}" = true ]; then
+		n=$(keeper_drain "${slot_socks[$other]}") || n=""
+		if [ -z "$n" ]; then
+			warn "The SIP keeper before (${slot_units[$other]}) did not take the drain (a release before the second slot), so it keeps taking the web callers' connections; the next update that finds it holding none replaces it."
+			return 0
+		fi
+		systemctl disable "${slot_units[$other]}" >/dev/null 2>&1 || true
+		if [ "$n" != 0 ]; then
+			ok "The SIP keeper runs the new binary (${slot_units[$target]}); the one before (${slot_units[$other]}) ends once its $n connection(s) of signed-in apps and web callers are over"
+			return 0
+		fi
+	fi
+	ok "The SIP keeper runs the new binary (${slot_units[$target]})"
 }
 
 # ---- Meetings: LiveKit (#506) ----
@@ -1393,7 +1509,7 @@ check_meeting_ports() {
 	events=$(env_get NEOPBX_MEETINGS_EVENTS_PORT 3378)
 	start=$(env_get NEOPBX_MEETINGS_RTC_PORT_START 50000)
 	end=$(env_get NEOPBX_MEETINGS_RTC_PORT_END 50999)
-	for unit in "$LIVEKIT_UNIT" "$SERVER_UNIT" "$ASTERISK_UNIT" "$KEEPER_UNIT" "$SIP_UNIT" "$VALKEY_UNIT"; do
+	for unit in "$LIVEKIT_UNIT" "$SERVER_UNIT" "$ASTERISK_UNIT" "$KEEPER_UNIT" "$KEEPER_UNIT_B" "$SIP_UNIT" "$VALKEY_UNIT"; do
 		p=$(main_pid "$unit")
 		[ "${p:-0}" = 0 ] || own+=" pid=$p,"
 	done
@@ -2382,6 +2498,7 @@ write_system_files() {
 	server_unit | write_file "$UNIT_DIR/$SERVER_UNIT" 0644
 	asterisk_unit | write_file "$UNIT_DIR/$ASTERISK_UNIT" 0644
 	keeper_unit | write_file "$UNIT_DIR/$KEEPER_UNIT" 0644
+	keeper_unit b | write_file "$UNIT_DIR/$KEEPER_UNIT_B" 0644
 	logrotate_conf | write_file "$LOGROTATE" 0644
 	logrotate_service_unit | write_file "$UNIT_DIR/$LOGROTATE_SERVICE" 0644
 	logrotate_timer_unit | write_file "$UNIT_DIR/$LOGROTATE_TIMER" 0644
@@ -2401,7 +2518,7 @@ write_system_files() {
 	if [ "$changed" = true ]; then
 		systemctl try-restart "$SERVER_UNIT" >/dev/null 2>&1 || warn "Could not start $SERVER_UNIT again."
 	fi
-	ok "Wrote $UNIT_DIR/$SERVER_UNIT, $UNIT_DIR/$ASTERISK_UNIT, $UNIT_DIR/$KEEPER_UNIT, $LOGROTATE with its timer, and $CLI"
+	ok "Wrote $UNIT_DIR/$SERVER_UNIT, $UNIT_DIR/$ASTERISK_UNIT, the SIP keeper's two units, $LOGROTATE with its timer, and $CLI"
 }
 
 # install_server BIN: BIN becomes the server binary; the one before stays
@@ -3262,6 +3379,9 @@ cmd_rollback() {
 		ask "Go back from the server $now to $before? The database stays as it is." || die "Nothing changed."
 	fi
 	rollback_calls_check "$now"
+	local one_slot=false
+	keeper_slots_known "$bin.prev" || one_slot=true
+	[ "$one_slot" = false ] || rollback_keeper_check "$before"
 	step "Going back to $before"
 	systemctl stop "$SERVER_UNIT" || true
 	# The two binaries change places, so a second rollback goes forward again
@@ -3285,8 +3405,12 @@ cmd_rollback() {
 			"Its log: sudo bash $OPT/neopbx.sh logs server"
 	fi
 	wait_link
-	SERVER_CHANGED=true
-	renew_keeper
+	if [ "$one_slot" = true ]; then
+		keeper_first_slot
+	else
+		SERVER_CHANGED=true
+		renew_keeper
+	fi
 	ok "The server runs $before again."
 }
 
@@ -3296,11 +3420,16 @@ cmd_status() {
 	say "NeoPBX native manager $VERSION"
 	say "Server:   $(systemctl is-active "$SERVER_UNIT" 2>/dev/null || true)  $(state_get server_version)  $OPT/bin/neopbx-server"
 	say "Asterisk: $(systemctl is-active "$ASTERISK_UNIT" 2>/dev/null || true)  $(state_get asterisk_ref)  $OPT/asterisk"
-	if active "$KEEPER_UNIT"; then
-		say "Keeper:   active  $(keeper_calls || true) connection(s) of signed-in apps and web callers held"
-	else
-		say "Keeper:   $(systemctl is-active "$KEEPER_UNIT" 2>/dev/null || true)"
-	fi
+	local unit sock
+	for unit in "$KEEPER_UNIT" "$KEEPER_UNIT_B"; do
+		sock=$KEEPER_SOCK
+		[ "$unit" = "$KEEPER_UNIT" ] || sock=$KEEPER_SOCK_B
+		if active "$unit"; then
+			say "Keeper:   active  $(keeper_calls "$sock" || true) connection(s) of signed-in apps and web callers held  $unit"
+		elif [ "$unit" = "$KEEPER_UNIT" ] || systemctl is-enabled --quiet "$unit" 2>/dev/null; then
+			say "Keeper:   $(systemctl is-active "$unit" 2>/dev/null || true)  $unit"
+		fi
+	done
 	if meetings_on; then
 		say "Meetings: $(systemctl is-active "$LIVEKIT_UNIT" 2>/dev/null || true)  LiveKit $(state_get livekit_running)  $(meetings_live || echo unknown) live"
 		if livekit_waits; then
@@ -3364,7 +3493,7 @@ cmd_stop() {
 		ok "Asterisk stopped. No calls until it starts again."
 		;;
 	*)
-		systemctl disable --now "$SERVER_UNIT" "$ASTERISK_UNIT" "$KEEPER_UNIT" >/dev/null 2>&1
+		systemctl disable --now "$SERVER_UNIT" "$ASTERISK_UNIT" "$KEEPER_UNIT" "$KEEPER_UNIT_B" >/dev/null 2>&1
 		systemctl disable --now "$SIP_UNIT" "$LIVEKIT_UNIT" "$VALKEY_UNIT" >/dev/null 2>&1 || true
 		ok "NeoPBX stopped."
 		;;
@@ -3451,7 +3580,7 @@ cmd_uninstall() {
 	local unit
 	# The helper and its table
 	remove_firewall
-	for unit in "$UPDATE_PATH" "$UPDATE_SERVICE" "$REALNET_TIMER" "$REALNET_SERVICE" "$LOGROTATE_TIMER" "$LOGROTATE_SERVICE" "$SERVER_UNIT" "$ASTERISK_UNIT" "$KEEPER_UNIT" "$SIP_UNIT" "$LIVEKIT_UNIT" "$VALKEY_UNIT"; do
+	for unit in "$UPDATE_PATH" "$UPDATE_SERVICE" "$REALNET_TIMER" "$REALNET_SERVICE" "$LOGROTATE_TIMER" "$LOGROTATE_SERVICE" "$SERVER_UNIT" "$ASTERISK_UNIT" "$KEEPER_UNIT" "$KEEPER_UNIT_B" "$SIP_UNIT" "$LIVEKIT_UNIT" "$VALKEY_UNIT"; do
 		systemctl disable --now "$unit" >/dev/null 2>&1 || true
 		rm -f "$(at "$UNIT_DIR/$unit")"
 		systemctl reset-failed "$unit" >/dev/null 2>&1 || true

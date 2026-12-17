@@ -138,7 +138,7 @@ func keeperFor(t *testing.T, ast *fakeAsterisk) string {
 
 // rigWithKeeper is the rig of proxy_test.go with its socket going through
 // a SIP keeper at sock.
-func rigWithKeeper(t *testing.T, sock string) *rig {
+func rigWithKeeper(t *testing.T, sock string, now ...func() time.Time) *rig {
 	t.Helper()
 	r := &rig{t: t, ast: newFakeAsterisk(t), devices: NewMemoryDevices(nil), sessions: &fakeSessions{}, metrics: metrics.New(metrics.Settings{Asterisk: true})}
 	if sock == "" {
@@ -150,7 +150,7 @@ func rigWithKeeper(t *testing.T, sock string) *rig {
 	}
 	reg := ws.New(ws.Options{Subject: func(*http.Request) string { return "account:1" }})
 	d := &kit.Deps{Router: kit.NewRouter(), Sockets: reg, Metrics: r.metrics}
-	r.proxy = Register(d, nil, Options{Devices: r.devices, Upstream: r.ast.url(), CheckEvery: time.Hour, Sessions: r.sessions, Keeper: sock})
+	r.proxy = Register(d, nil, Options{Devices: r.devices, Upstream: r.ast.url(), CheckEvery: time.Hour, Sessions: r.sessions, Keeper: sock, Now: firstOr(now)})
 	r.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if reg.Serves(req) {
 			reg.ServeHTTP(w, req)
@@ -255,4 +255,12 @@ func TestASocketAfterTheBrowserLeftRegistersThroughTheKeeper(t *testing.T) {
 			_ = c.Close(websocket.StatusNormalClosure, "")
 		})
 	}
+}
+
+// firstOr is the clock a rig was given, nil for the real one.
+func firstOr(now []func() time.Time) func() time.Time {
+	if len(now) == 0 {
+		return nil
+	}
+	return now[0]
 }

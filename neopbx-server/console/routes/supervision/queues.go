@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
@@ -263,6 +264,8 @@ type monitorQueueOut struct {
 	ServiceLevelPercent *int            `json:"service_level_percent"`
 	Callers             []monitorCaller `json:"callers"`
 	Agents              []monitorAgent  `json:"agents"`
+	// Chats are the queue's chat numbers, beside the calls' (#523).
+	Chats chat.QueueChats `json:"chats"`
 }
 
 func (h *handlers) monitorQueue(w http.ResponseWriter, r *http.Request) {
@@ -328,6 +331,12 @@ func (h *handlers) monitorQueueWith(r *http.Request, x queuestore.Queue, supervi
 		for _, m := range live.Members {
 			states[m.ExtensionID] = m
 		}
+		chats, err := chat.QueueChatNumbers(r.Context(), h.d.Store, map[string]chat.QueueWindow{
+			out.ID: {Since: c.Since, SLASeconds: x.SLASeconds}})
+		if err != nil {
+			return out, err
+		}
+		out.Chats = chats[out.ID]
 	}
 	talking, monitored := reads.talking, reads.monitored
 	for _, a := range x.Agents {
