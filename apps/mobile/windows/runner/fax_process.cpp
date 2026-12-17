@@ -104,6 +104,11 @@ class PipeEnd {
 
 std::unique_ptr<flutter::MethodChannel<EncodableValue>> g_channel;
 std::unique_ptr<PipeEnd> g_pipe;
+// The window's process: lines wait until its Dart side says it listens ("ready"), so none is lost to an
+// engine that is still starting
+bool g_hold_lines = false;
+bool g_dart_ready = false;
+std::vector<std::string> g_early_lines;
 
 // ---- The app's side
 
@@ -331,7 +336,16 @@ class FaxProcessWindow : public Win32Window {
       Place(SWP_SHOWWINDOW);
       SetForegroundWindow(GetHandle());
       UpdateWindow(GetHandle());
+      // The engine starts with the app's first line: until then the app's own engine has the machine,
+      // which a second engine starting beside it held back by seconds (#2401)
+      return true;
     }
+    return StartEngine();
+  }
+
+  // The window's engine, its channel and its view; hidden behind the window's own text while that shows
+  bool StartEngine() {
+    if (controller_) return true;
     const RECT area = GetClientArea();
     controller_ = std::make_unique<flutter::FlutterViewController>(area.right - area.left, area.bottom - area.top,
                                                                    project_);
@@ -359,6 +373,12 @@ class FaxProcessWindow : public Win32Window {
       } else if (method == "hide") {
         ShowWindow(window, SW_HIDE);
         Reveal();
+        result->Success();
+      } else if (method == "ready") {
+        // The window's Dart side listens: the lines that came before it go to it now, in order
+        g_dart_ready = true;
+        for (auto& line : g_early_lines) g_channel->InvokeMethod("line", std::make_unique<EncodableValue>(line));
+        g_early_lines.clear();
         result->Success();
       } else {
         result->NotImplemented();
@@ -390,6 +410,11 @@ class FaxProcessWindow : public Win32Window {
       } else if (g_channel) {
         g_channel->InvokeMethod("closed", nullptr);
       }
+      return 0;
+    }
+    // The app's first line starts the engine (a print's start: deferred until then)
+    if (message == kFaxLine && wparam == 0 && !controller_ && !StartEngine()) {
+      DestroyWindow(window);
       return 0;
     }
     if (placeholder_ && message == WM_ERASEBKGND) return 1;
@@ -521,7 +546,12 @@ std::optional<LRESULT> HandleFaxProcessMessage(HWND window, UINT message, WPARAM
   }
   if (message == kFaxLine) {
     std::unique_ptr<std::string> line(reinterpret_cast<std::string*>(lparam));
-    if (g_channel) g_channel->InvokeMethod("line", std::make_unique<EncodableValue>(*line));
+    if (g_hold_lines && !g_dart_ready) {
+      // The window's Dart side does not listen yet: the line waits for its "ready"
+      g_early_lines.push_back(*line);
+    } else if (g_channel) {
+      g_channel->InvokeMethod("line", std::make_unique<EncodableValue>(*line));
+    }
     return 0;
   }
   if (message == kFaxEnded) {
@@ -538,6 +568,7 @@ int RunFaxWindowProcess(const flutter::DartProject& project, const std::wstring&
   HANDLE pipe = CreateFileW(pipe_name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
                             FILE_FLAG_OVERLAPPED, nullptr);
   if (pipe == INVALID_HANDLE_VALUE) return EXIT_FAILURE;
+  g_hold_lines = true;
   FaxProcessWindow window(project, receiving);
   window.SetQuitOnClose(true);
   if (!window.Create(L"NeoPBX Fax", Win32Window::Point(0, 0), Win32Window::Size(392, 720))) {
