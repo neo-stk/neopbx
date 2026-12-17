@@ -2709,6 +2709,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile => 'その間に転送が変更されました。現在の状態が表示されています。変更をもう一度行ってください。';
+
+  @override
   String get forwardingChooseBox => 'ボイスメールボックスを選択';
 
   @override

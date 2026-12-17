@@ -2709,6 +2709,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile => '그사이 착신 전환이 변경되었습니다. 이제 현재 상태가 표시됩니다. 변경을 다시 하세요.';
+
+  @override
   String get forwardingChooseBox => '음성 사서함 선택';
 
   @override

@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "Người gọi",
   "forwardingCallerPatternHint": "Một số, một máy nhánh, anonymous, hoặc chữ số có * ở đầu hoặc cuối. Để trống cho tất cả người gọi.",
   "forwardingCallersLine": "Người gọi: {pattern}",
+  "forwardingChangedMeanwhile": "Chuyển tiếp đã được thay đổi trong lúc đó. Hiện đang hiển thị trạng thái hiện tại; hãy thực hiện lại thay đổi của bạn.",
   "forwardingChooseBox": "Chọn hộp thư",
   "forwardingChooseExtension": "Chọn máy nhánh",
   "forwardingColDays": "Ngày",

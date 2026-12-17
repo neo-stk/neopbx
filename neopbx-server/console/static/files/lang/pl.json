@@ -4798,6 +4798,7 @@
     "caller_pattern": "Dzwoniący",
     "caller_pattern_hint": "Numer, numer wewnętrzny, anonymous lub cyfry z * na początku albo na końcu. Puste dla wszystkich dzwoniących.",
     "callers_line": "Dzwoniący: {pattern}",
+    "changed_meanwhile": "Przekierowanie zostało w międzyczasie zmienione. Widzisz teraz aktualny stan; wprowadź swoją zmianę ponownie.",
     "choose_box": "Wybierz skrzynkę",
     "choose_extension": "Wybierz numer wewnętrzny",
     "col_days": "Dni",

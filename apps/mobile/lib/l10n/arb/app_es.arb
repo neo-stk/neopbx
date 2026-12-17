@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "Llamantes",
   "forwardingCallerPatternHint": "Un número, una extensión, anonymous, o dígitos con * al principio o al final. Vacío para todos los llamantes.",
   "forwardingCallersLine": "Llamantes: {pattern}",
+  "forwardingChangedMeanwhile": "El desvío ha cambiado mientras tanto. Ahora se muestra lo vigente; vuelve a hacer tu cambio.",
   "forwardingChooseBox": "Elegir un buzón",
   "forwardingChooseExtension": "Elige una extensión",
   "forwardingColDays": "Días",

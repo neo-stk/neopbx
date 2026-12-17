@@ -2756,6 +2756,10 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'L\'inoltro è stato modificato nel frattempo. Ora è mostrato lo stato attuale; rifai la tua modifica.';
+
+  @override
   String get forwardingChooseBox => 'Scegli una casella';
 
   @override

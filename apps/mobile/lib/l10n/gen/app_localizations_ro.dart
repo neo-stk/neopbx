@@ -2753,6 +2753,10 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'Redirecționarea a fost modificată între timp. Acum se vede starea actuală; fă din nou modificarea.';
+
+  @override
   String get forwardingChooseBox => 'Alege o căsuță';
 
   @override

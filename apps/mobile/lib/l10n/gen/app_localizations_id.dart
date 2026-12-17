@@ -2749,6 +2749,10 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'Penerusan telah diubah sementara itu. Kini ditampilkan keadaan terbaru; lakukan perubahan Anda lagi.';
+
+  @override
   String get forwardingChooseBox => 'Pilih kotak pesan suara';
 
   @override

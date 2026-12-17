@@ -2748,6 +2748,10 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'Переадресацію тим часом змінено. Тепер показано поточний стан; зроби свою зміну ще раз.';
+
+  @override
   String get forwardingChooseBox => 'Вибери скриньку';
 
   @override

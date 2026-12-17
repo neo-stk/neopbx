@@ -4798,6 +4798,7 @@
     "caller_pattern": "Soittajat",
     "caller_pattern_hint": "Numero, alanumero, anonymous tai numeroita, joiden alussa tai lopussa on *. Tyhjä kaikille soittajille.",
     "callers_line": "Soittajat: {pattern}",
+    "changed_meanwhile": "Siirtoja muutettiin sillä välin. Nyt näkyy voimassa oleva tila; tee muutoksesi uudelleen.",
     "choose_box": "Valitse vastaaja",
     "choose_extension": "Valitse alanumero",
     "col_days": "Päivät",

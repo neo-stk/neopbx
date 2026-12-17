@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "Dzwoniący",
   "forwardingCallerPatternHint": "Numer, numer wewnętrzny, anonymous lub cyfry z * na początku albo na końcu. Puste dla wszystkich dzwoniących.",
   "forwardingCallersLine": "Dzwoniący: {pattern}",
+  "forwardingChangedMeanwhile": "Przekierowanie zostało w międzyczasie zmienione. Widzisz teraz aktualny stan; wprowadź swoją zmianę ponownie.",
   "forwardingChooseBox": "Wybierz skrzynkę",
   "forwardingChooseExtension": "Wybierz numer wewnętrzny",
   "forwardingColDays": "Dni",

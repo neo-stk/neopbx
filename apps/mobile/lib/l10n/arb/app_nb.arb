@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "Innringere",
   "forwardingCallerPatternHint": "Et nummer, et internnummer, anonymous, eller sifre med * i starten eller slutten. Tomt for alle som ringer.",
   "forwardingCallersLine": "Innringere: {pattern}",
+  "forwardingChangedMeanwhile": "Viderekoblingen er endret i mellomtiden. Nå vises det som gjelder; gjør endringen din på nytt.",
   "forwardingChooseBox": "Velg en talepostkasse",
   "forwardingChooseExtension": "Velg et internnummer",
   "forwardingColDays": "Dager",

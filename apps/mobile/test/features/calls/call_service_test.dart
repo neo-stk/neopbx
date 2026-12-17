@@ -551,7 +551,14 @@ class _FakeApiCaller implements ApiCaller {
   Duration emergencyCheckDelay = Duration.zero;
 
   @override
-  Future<Object?> json(String method, String path, {Map<String, String>? query, Object? body, bool raw = false}) async {
+  Future<Object?> json(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    bool raw = false,
+    Map<String, String> headers = const {},
+  }) async {
     requests.add(_RecordedRequest(method, path, body));
 
     if (method == 'POST' && path == '/api/emergency/check') {

@@ -3999,6 +3999,10 @@
       }
     }
   },
+  "forwardingChangedMeanwhile": "The forwarding was changed meanwhile. The screen now shows what holds; make your change again.",
+  "@forwardingChangedMeanwhile": {
+    "description": "Product key forwarding.changed_meanwhile"
+  },
   "forwardingChooseBox": "Choose a mailbox",
   "@forwardingChooseBox": {
     "description": "Product key forwarding.choose_box"

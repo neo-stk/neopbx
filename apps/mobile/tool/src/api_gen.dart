@@ -366,14 +366,24 @@ class _ApiGenerator {
     final args = <String>[];
     final pathParts = <String, String>{};
     final query = <String, (String, _Type, bool)>{};
+    final headers = <String, String>{};
     final usedArgs = <String>{};
     for (final p in params) {
       final where = p['in'];
-      if (where != 'path' && where != 'query') continue;
+      // A required header (DPoP, the app version, the SIP password) is the
+      // transport's or the feature's own; an optional one (If-Match) is the
+      // route's choice and becomes an argument
+      final optionalHeader = where == 'header' && p['required'] != true;
+      if (where != 'path' && where != 'query' && !optionalHeader) continue;
       final name = p['name']! as String;
       var dart = _identifier(name);
       while (!usedArgs.add(dart)) {
         dart = '${dart}2';
+      }
+      if (optionalHeader) {
+        args.add('String? $dart');
+        headers[name] = dart;
+        continue;
       }
       final schema = (p['schema'] as Map<String, Object?>?) ?? const {'type': 'string'};
       final t = where == 'path' ? _string : _queryType(schema);
@@ -422,19 +432,27 @@ class _ApiGenerator {
         ? ''
         : ', query: {${query.entries.map((e) => e.value.$3 ? "'${e.key}': ${_queryString(e.value.$1, e.value.$2, '')}" : "if (${e.value.$1} != null) '${e.key}': ${_queryString(e.value.$1, e.value.$2, '')}").join(', ')}}';
     final bodyPart = body == null ? '' : ', body: $bodyExpr';
+    final headersPart = headers.isEmpty
+        ? ''
+        : ', headers: {${headers.entries.map((e) => "if (${e.value} != null) '${e.key}': ${e.value}").join(', ')}}';
+    if (result == null && headers.isNotEmpty) {
+      throw StateError('$id: a header argument on a route that does not answer JSON');
+    }
     if (result == null) {
       final rawPart = body == null ? '' : (rawBody ? bodyPart : ', body: ApiBody.json($bodyExpr)');
       out.writeln("  Future<ApiResponse> $id($signature) => _caller.raw('$method', '$pathExpr'$queryExpr$rawPart);");
     } else if (result.name == 'void') {
       out
         ..writeln('  Future<void> $id($signature) async {')
-        ..writeln("    await _caller.json('$method', '$pathExpr'$queryExpr$bodyPart${rawBody ? ', raw: true' : ''});")
+        ..writeln(
+          "    await _caller.json('$method', '$pathExpr'$queryExpr$bodyPart${rawBody ? ', raw: true' : ''}$headersPart);",
+        )
         ..writeln('  }');
     } else {
       out
         ..writeln('  Future<${result.declared}> $id($signature) async {')
         ..writeln(
-          "    final data = await _caller.json('$method', '$pathExpr'$queryExpr$bodyPart${rawBody ? ', raw: true' : ''});",
+          "    final data = await _caller.json('$method', '$pathExpr'$queryExpr$bodyPart${rawBody ? ', raw: true' : ''}$headersPart);",
         )
         ..writeln('    return ${result.read('data')};')
         ..writeln('  }');

@@ -4798,6 +4798,7 @@
     "caller_pattern": "Chiamanti",
     "caller_pattern_hint": "Un numero, un interno, anonymous, o cifre con * all'inizio o alla fine. Vuoto per tutti i chiamanti.",
     "callers_line": "Chiamanti: {pattern}",
+    "changed_meanwhile": "L'inoltro è stato modificato nel frattempo. Ora è mostrato lo stato attuale; rifai la tua modifica.",
     "choose_box": "Scegli una casella",
     "choose_extension": "Scegli un interno",
     "col_days": "Giorni",

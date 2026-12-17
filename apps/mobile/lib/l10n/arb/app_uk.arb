@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "Абоненти",
   "forwardingCallerPatternHint": "Номер, внутрішній номер, anonymous або цифри з * на початку чи в кінці. Порожньо для всіх абонентів.",
   "forwardingCallersLine": "Абоненти: {pattern}",
+  "forwardingChangedMeanwhile": "Переадресацію тим часом змінено. Тепер показано поточний стан; зроби свою зміну ще раз.",
   "forwardingChooseBox": "Вибери скриньку",
   "forwardingChooseExtension": "Виберіть внутрішній номер",
   "forwardingColDays": "Дні",

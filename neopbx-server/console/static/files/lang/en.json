@@ -4798,6 +4798,7 @@
     "caller_pattern": "Callers",
     "caller_pattern_hint": "A number, an extension, anonymous, or digits with * at the start or end. Empty for all callers.",
     "callers_line": "Callers: {pattern}",
+    "changed_meanwhile": "The forwarding was changed meanwhile. The screen now shows what holds; make your change again.",
     "choose_box": "Choose a mailbox",
     "choose_extension": "Choose an extension",
     "col_days": "Days",

@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "المتصلون",
   "forwardingCallerPatternHint": "رقم أو تحويلة أو anonymous أو أرقام مع * في البداية أو النهاية. اتركه فارغًا لكل المتصلين.",
   "forwardingCallersLine": "المتصلون: {pattern}",
+  "forwardingChangedMeanwhile": "تم تغيير التحويل في الأثناء. يُعرض الآن ما هو سارٍ؛ أجرِ تغييرك مرة أخرى.",
   "forwardingChooseBox": "اختر صندوق بريد صوتي",
   "forwardingChooseExtension": "اختر تحويلة",
   "forwardingColDays": "الأيام",

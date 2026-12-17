@@ -96,7 +96,11 @@ class ForwardingSnapshot {
 /// exceptions.
 abstract interface class ForwardingRepository {
   Future<ForwardingSnapshot> load();
-  Future<Forwarding> updateForwarding(String extensionId, UpdateForwardingBody body);
+
+  /// Saves [body] on the settings as they were at [version] (their
+  /// `updated_at` when loaded). When someone saved them since, the server
+  /// refuses it with 412 `changed_meanwhile`.
+  Future<Forwarding> updateForwarding(String extensionId, UpdateForwardingBody body, {String? version});
   Future<ForwardException> createException(String extensionId, CreateForwardExceptionBody body);
   Future<ForwardException> updateException(String extensionId, String exceptionId, UpdateForwardExceptionBody body);
   Future<void> deleteException(String extensionId, String exceptionId);
@@ -185,10 +189,14 @@ class ServerForwardingRepository implements ForwardingRepository {
   }
 
   @override
-  Future<Forwarding> updateForwarding(String extensionId, UpdateForwardingBody body) async {
+  Future<Forwarding> updateForwarding(String extensionId, UpdateForwardingBody body, {String? version}) async {
     final conn = await getConnection();
     if (conn == null) throw const ApiException(ApiFailure.network);
-    return conn.api.updateForwarding(id: extensionId, body: body);
+    return conn.api.updateForwarding(
+      id: extensionId,
+      ifMatch: version == null || version.isEmpty ? null : '"$version"',
+      body: body,
+    );
   }
 
   @override
@@ -275,11 +283,16 @@ class FakeForwardingRepository implements ForwardingRepository {
   ApiException? deleteError;
 
   final List<UpdateForwardingBody> recordedUpdates = [];
+  final List<String?> recordedVersions = [];
   final List<CreateForwardExceptionBody> recordedCreates = [];
   final List<(String, UpdateForwardExceptionBody)> recordedExceptionUpdates = [];
   final List<String> recordedDeletes = [];
 
   ForwardingSnapshot get snapshot => _snapshot;
+
+  /// Someone else saves the forwarding: a save on an older version is then
+  /// refused like the server does.
+  void changeElsewhere(Forwarding forwarding) => _snapshot = _snapshot.copyWith(forwarding: forwarding);
 
   @override
   Future<ForwardingSnapshot> load() async {
@@ -288,10 +301,14 @@ class FakeForwardingRepository implements ForwardingRepository {
   }
 
   @override
-  Future<Forwarding> updateForwarding(String extensionId, UpdateForwardingBody body) async {
+  Future<Forwarding> updateForwarding(String extensionId, UpdateForwardingBody body, {String? version}) async {
     recordedUpdates.add(body);
+    recordedVersions.add(version);
     if (saveError != null) throw saveError!;
     final current = _snapshot.forwarding!;
+    if (version != null && version != current.updatedAt) {
+      throw const ApiException(ApiFailure.refused, status: 412, code: 'changed_meanwhile');
+    }
     final updated = Forwarding(
       extensionId: current.extensionId,
       mobileNumber: body.mobileNumber ?? current.mobileNumber,
@@ -380,9 +397,13 @@ class ForwardingController extends AsyncNotifier<ForwardingSnapshot> {
     state = await AsyncValue.guard(repo.load);
   }
 
-  Future<Forwarding> saveForwarding(UpdateForwardingBody body) async {
+  /// Saves [body] on the settings at [version], the `updated_at` the form
+  /// was filled from, so a change someone made since is not overwritten.
+  Future<Forwarding> saveForwarding(UpdateForwardingBody body, {required String? version}) async {
     final current = state.value ?? await future;
-    final saved = await ref.read(forwardingRepositoryProvider).updateForwarding(current.extensionId, body);
+    final saved = await ref
+        .read(forwardingRepositoryProvider)
+        .updateForwarding(current.extensionId, body, version: version);
     state = AsyncData(current.copyWith(forwarding: saved));
     // Custom status names and profile details show in the status picker too.
     ref.invalidate(myStatusProvider);

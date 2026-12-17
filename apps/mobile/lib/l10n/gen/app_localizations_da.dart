@@ -2745,6 +2745,10 @@ class AppLocalizationsDa extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'Viderestillingen er blevet ændret i mellemtiden. Her vises nu, hvad der gælder; foretag din ændring igen.';
+
+  @override
   String get forwardingChooseBox => 'Vælg en telefonsvarer';
 
   @override

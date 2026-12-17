@@ -2731,6 +2731,10 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'ระหว่างนี้การโอนสายถูกเปลี่ยน ตอนนี้แสดงสถานะปัจจุบันแล้ว โปรดทำการเปลี่ยนแปลงอีกครั้ง';
+
+  @override
   String get forwardingChooseBox => 'เลือกกล่องข้อความเสียง';
 
   @override

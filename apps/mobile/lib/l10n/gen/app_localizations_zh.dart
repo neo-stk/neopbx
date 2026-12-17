@@ -2707,6 +2707,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile => '转接在此期间已被更改。现在显示当前状态；请再做一次你的更改。';
+
+  @override
   String get forwardingChooseBox => '选择语音信箱';
 
   @override
@@ -7239,6 +7242,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String forwardingCallersLine(String pattern) {
     return '來電者：$pattern';
   }
+
+  @override
+  String get forwardingChangedMeanwhile => '轉接在此期間已被變更。現在顯示目前的狀態；請再做一次你的變更。';
 
   @override
   String get forwardingChooseBox => '選擇語音信箱';

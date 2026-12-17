@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "Bellers",
   "forwardingCallerPatternHint": "Een nummer, een toestel, anonymous, of cijfers met * aan het begin of eind. Leeg voor alle bellers.",
   "forwardingCallersLine": "Bellers: {pattern}",
+  "forwardingChangedMeanwhile": "De doorschakeling is intussen gewijzigd. Nu zie je wat geldt; voer je wijziging opnieuw uit.",
   "forwardingChooseBox": "Kies een voicemailbox",
   "forwardingChooseExtension": "Kies een toestel",
   "forwardingColDays": "Dagen",

@@ -4798,6 +4798,7 @@
     "caller_pattern": "Arayanlar",
     "caller_pattern_hint": "Bir numara, bir dahili, anonymous veya başında ya da sonunda * olan rakamlar. Tüm arayanlar için boş bırakın.",
     "callers_line": "Arayanlar: {pattern}",
+    "changed_meanwhile": "Yönlendirme bu arada değiştirildi. Artık geçerli durum gösteriliyor; değişikliğini yeniden yap.",
     "choose_box": "Bir posta kutusu seç",
     "choose_extension": "Bir dahili seçin",
     "col_days": "Günler",

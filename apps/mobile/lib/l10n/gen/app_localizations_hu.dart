@@ -2754,6 +2754,10 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'Az átirányítást időközben módosították. Most az érvényes állapot látható; végezd el újra a módosítást.';
+
+  @override
   String get forwardingChooseBox => 'Válassz hangpostát';
 
   @override

@@ -4798,6 +4798,7 @@
     "caller_pattern": "Llamantes",
     "caller_pattern_hint": "Un número, una extensión, anonymous, o dígitos con * al principio o al final. Vacío para todos los llamantes.",
     "callers_line": "Llamantes: {pattern}",
+    "changed_meanwhile": "El desvío ha cambiado mientras tanto. Ahora se muestra lo vigente; vuelve a hacer tu cambio.",
     "choose_box": "Elegir un buzón",
     "choose_extension": "Elige una extensión",
     "col_days": "Días",

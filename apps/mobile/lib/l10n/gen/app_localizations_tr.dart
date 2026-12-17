@@ -2744,6 +2744,10 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get forwardingChangedMeanwhile =>
+      'Yönlendirme bu arada değiştirildi. Artık geçerli durum gösteriliyor; değişikliğini yeniden yap.';
+
+  @override
   String get forwardingChooseBox => 'Bir posta kutusu seç';
 
   @override

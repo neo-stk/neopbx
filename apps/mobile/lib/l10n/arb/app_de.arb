@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "Anrufer",
   "forwardingCallerPatternHint": "Eine Rufnummer, eine Nebenstelle, anonymous, oder Ziffern mit * am Anfang oder Ende. Leer für alle Anrufer.",
   "forwardingCallersLine": "Anrufer: {pattern}",
+  "forwardingChangedMeanwhile": "Die Weiterleitung wurde inzwischen geändert. Hier steht jetzt der aktuelle Stand; nimm deine Änderung noch einmal vor.",
   "forwardingChooseBox": "Mailbox wählen",
   "forwardingChooseExtension": "Nebenstelle wählen",
   "forwardingColDays": "Tage",

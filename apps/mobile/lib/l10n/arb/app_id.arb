@@ -807,6 +807,7 @@
   "forwardingCallerPattern": "Penelepon",
   "forwardingCallerPatternHint": "Nomor, ekstensi, anonymous, atau angka dengan * di awal atau akhir. Kosongkan untuk semua penelepon.",
   "forwardingCallersLine": "Penelepon: {pattern}",
+  "forwardingChangedMeanwhile": "Penerusan telah diubah sementara itu. Kini ditampilkan keadaan terbaru; lakukan perubahan Anda lagi.",
   "forwardingChooseBox": "Pilih kotak pesan suara",
   "forwardingChooseExtension": "Pilih ekstensi",
   "forwardingColDays": "Hari",
