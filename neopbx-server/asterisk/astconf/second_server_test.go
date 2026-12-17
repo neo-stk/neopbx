@@ -123,8 +123,13 @@ func TestAnEmergencyHopAtTheSecondServer(t *testing.T) {
 	cfg := sampleConfig()
 	cfg.System.IPv6Address = ""
 	for i := range cfg.Trunks {
-		if cfg.Trunks[i].ID == "t1" {
+		switch cfg.Trunks[i].ID {
+		case "t1":
 			cfg.Trunks[i].Second = &TrunkServer{Host: "sip2.example.net"}
+			cfg.Trunks[i].SendPAI, cfg.Trunks[i].SendPPI = false, true
+		case "t2":
+			// A P-Preferred-Identity line without a second server keeps
+			// its own step, and gets none for a server it has not
 			cfg.Trunks[i].SendPAI, cfg.Trunks[i].SendPPI = false, true
 		}
 	}
@@ -141,11 +146,14 @@ func TestAnEmergencyHopAtTheSecondServer(t *testing.T) {
 	ext := string(files[FileExtensions])
 	for _, want := range []string{
 		"Set(" + EmergencyTrunkVar + "1=trk-t1)", "Set(" + EmergencyTrunkVar + "2=trk-t1-2)", "Set(" + EmergencyTrunkVar + "3=trk-t2)",
-		"exten => trk-t1-2,1,GotoIf(",
+		"exten => trk-t1-2,1,GotoIf(", "exten => trk-t1,1,GotoIf(", "exten => trk-t2,1,GotoIf(",
 	} {
 		if !strings.Contains(ext, want) {
 			t.Errorf("the failsafe has no %q", want)
 		}
+	}
+	if strings.Contains(ext, "exten => trk-t2-2,") {
+		t.Error("a line without a second server got a P-Preferred-Identity step for one")
 	}
 	if !strings.Contains(string(files[FilePJSIPDevices]), "set_var = "+EmergencyTrunkVar+"2=trk-t1-2") &&
 		!strings.Contains(string(files[FilePJSIP]), "set_var = "+EmergencyTrunkVar+"2=trk-t1-2") {

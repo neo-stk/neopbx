@@ -223,10 +223,15 @@ a second registrar.
   line's call limits. A busy or refused number goes to no other server.
 - Emergency calls: the line's second server comes right after the line in the emergency order,
   with the same caller ID, after any failure, busy included, as for the next line; the line's
-  limits and registrations count for neither server, as for the line. The failsafe's route has
-  the same hop (`NPBX_EMERGENCY_TRUNK_<n>=trk-<id>-2`, also in a device's own route), and its
-  256 hops count the second servers. A line whose first server does not answer at all costs the
-  call Asterisk's transaction timeout (32 s) before the second is tried, as before the next line.
+  limits and registrations count for neither server, as for the line. While the line runs on its
+  second server (`server` is `second`), the second comes first and the line's first server right
+  after it; neither is ever skipped. The failsafe's route has the same hops in the same order
+  (`NPBX_EMERGENCY_TRUNK_<n>=trk-<id>-2`, also in a device's own route), as of the configuration
+  last written: a line that signs in writes it when it moves, the others at the next apply.
+  Under the failsafe's 256 hops every line of the order comes first; second servers fill the room
+  that is left, each right after its line, the earliest lines' first. A server that does not
+  answer at all costs the call Asterisk's transaction timeout (32 s) before the next hop, so a
+  line whose two servers are both silent reaches the next line after 64 s.
 
 ## Where the called number arrives
 

@@ -28,8 +28,9 @@ type OutboundDial struct {
 	next      int
 	leg       *Leg
 	choice    TrunkChoice
-	// second is the current line's second server, to try before the next
-	// line (#213); nil when there is none to try.
+	// second is the current line's other server, to try before the next
+	// line (#213): its second, or its first for an emergency call on a
+	// line that runs on its second; nil when there is none to try.
 	second *TrunkChoice
 }
 
@@ -109,6 +110,12 @@ func (o *OutboundDial) tryNext(c *Call) {
 				second := choice
 				second.Second = true
 				o.second = &second
+				if o.emergency && c.e.cfg.OnSecondServer != nil && c.e.cfg.OnSecondServer(choice.TrunkID) {
+					// The line runs on its second server: an emergency
+					// call tries it first, then the first server
+					first := choice
+					choice, o.second = second, &first
+				}
 			}
 		}
 		if reason := c.e.trunkUnusableAt(c, choice.TrunkID, o.emergency, nil, choice.Second); reason != "" {

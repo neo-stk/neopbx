@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -180,6 +181,10 @@ func TestAnEmergencyCallTriesTheLinesSecondServerRightAfterTheLine(t *testing.T)
 	if marked != 1 {
 		t.Errorf("%d channels carry the emergency callee mark, want the second server's leg", marked)
 	}
+	// The leg's own flag, which the snapshot and the takeover read
+	if !secondLegIsEmergency(t, h, app.Channels) {
+		t.Error("the second server's leg is not an emergency leg in the snapshot")
+	}
 	h.stopEngine()
 	h.startEngine()
 	h.ast.Disconnect()
@@ -269,4 +274,94 @@ func TestAnEmergencyCallAtTheSecondServerWithoutASnapshotIsTakenOver(t *testing.
 	}
 	h.a1.HangUp()
 	h.assertClean()
+}
+
+// secondLegIsEmergency reads the snapshot the engine keeps in Asterisk and
+// reports whether the leg at line 1 is an emergency leg.
+func secondLegIsEmergency(t *testing.T, h *routingHarness, channels []asterisk.ChannelID) bool {
+	t.Helper()
+	ctx := context.Background()
+	for _, id := range channels {
+		v, _ := h.ast.GlobalVariable(ctx, SnapshotVar(id))
+		if v == "" {
+			continue
+		}
+		var snap struct {
+			Legs []adoptLeg `json:"legs"`
+		}
+		if err := json.Unmarshal([]byte(v), &snap); err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range snap.Legs {
+			if l.Trunk == "1" {
+				return l.Emergency
+			}
+		}
+	}
+	return false
+}
+
+// While the line runs on its second server, an emergency call tries that
+// server first and the line's first right after it, then the next line;
+// once the line is back on its first, the first comes first again
+// (#213, the lead's ruling on review 95).
+func TestAnEmergencyCallTriesTheServerTheLineRunsOnFirst(t *testing.T) {
+	onSecond := true
+	h, second := newSecondHarness(t, nil)
+	h.stopEngine()
+	h.cfg.OnSecondServer = func(id string) bool { return id == "1" && onSecond }
+	h.startEngine()
+	h.settle()
+	second.SetNumber("112", fake.Behaviour{Busy: true})
+	h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	h.a1.Dial("112")
+	h.advance(2 * time.Second)
+	if len(second.Dials()) != 1 || len(h.carrierA.Dials()) != 1 || len(h.carrierB.Dials()) != 0 || !h.a1.TalksTo(h.carrierA) {
+		t.Fatalf("on the second: second %v, first %v, next line %v", second.Dials(), h.carrierA.Dials(), h.carrierB.Dials())
+	}
+	if !secondCameFirst(h, second) {
+		t.Error("the first server was dialled before the second the line runs on")
+	}
+	h.a1.HangUp()
+	h.settle()
+
+	// Both busy: the next line
+	h.carrierA.SetNumber("112", fake.Behaviour{Busy: true})
+	h.a1.Dial("112")
+	h.advance(2 * time.Second)
+	if len(second.Dials()) != 2 || len(h.carrierA.Dials()) != 2 || !h.a1.TalksTo(h.carrierB) {
+		t.Fatalf("both busy: second %v, first %v, next line %v", second.Dials(), h.carrierA.Dials(), h.carrierB.Dials())
+	}
+	h.a1.HangUp()
+	h.settle()
+
+	// Back on the first: first, then second
+	onSecond = false
+	h.carrierA.SetNumber("112", fake.Behaviour{Busy: true})
+	second.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+	h.a1.Dial("112")
+	h.advance(2 * time.Second)
+	if len(h.carrierA.Dials()) != 3 || len(second.Dials()) != 3 || !h.a1.TalksTo(second) {
+		t.Fatalf("back on the first: first %v, second %v", h.carrierA.Dials(), second.Dials())
+	}
+	if secondCameFirst(h, second) {
+		t.Error("back on the first, the second server was dialled first")
+	}
+	h.a1.HangUp()
+	h.assertClean()
+}
+
+// secondCameFirst reports whether the last emergency call's first two
+// dials went to the second server first, from the fake's log.
+func secondCameFirst(h *routingHarness, second *fake.Phone) bool {
+	var dials []string
+	for _, a := range h.ast.Actions() {
+		if strings.HasPrefix(a, "originate ") && strings.Contains(a, "PJSIP/112@trk-1") {
+			dials = append(dials, a)
+		}
+	}
+	if len(dials) < 2 {
+		return false
+	}
+	return strings.HasSuffix(dials[len(dials)-2], "@trk-1"+SecondServerSuffix)
 }

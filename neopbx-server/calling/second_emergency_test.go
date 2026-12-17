@@ -57,31 +57,45 @@ func TestTheFailsafeTriesALinesSecondServerRightAfterTheLine(t *testing.T) {
 	})
 }
 
-// The 256 hops of an emergency route count the second servers: 129 lines
-// with one each keep the first 128 lines with both servers, each second
-// right after its line.
-func TestTheEmergencyRouteCapCountsTheSecondServers(t *testing.T) {
-	trunks := map[string]astconf.Trunk{}
-	var route []astconf.EmergencyHop
-	for i := range 129 {
-		id := strconv.Itoa(1000 + i)
-		trunks[id] = astconf.Trunk{ID: id, Mode: astconf.TrunkAddress, Second: &astconf.TrunkServer{Host: "192.0.2.20"}}
-		route = append(route, astconf.EmergencyHop{TrunkID: id, CallerID: "+493023125000"})
-	}
-	trunks["peer"] = astconf.Trunk{ID: "peer", Mode: astconf.TrunkPeer, Second: &astconf.TrunkServer{Host: "192.0.2.21"}}
-	got := offeredHops(append([]astconf.EmergencyHop{{TrunkID: "peer"}}, route...), trunks)
-	if len(got) != astconf.MaxEmergencyHops {
-		t.Fatalf("%d hops, want %d", len(got), astconf.MaxEmergencyHops)
-	}
-	if got[0].TrunkID != "peer" || got[0].Second || got[1].TrunkID != "1000" || got[1].Second {
-		t.Errorf("a peer line got a second hop: %+v %+v", got[0], got[1])
-	}
-	for i := 1; i+1 < len(got); i += 2 {
-		if got[i].Second || !got[i+1].Second || got[i].TrunkID != got[i+1].TrunkID || got[i+1].CallerID != got[i].CallerID {
-			t.Fatalf("hops %d and %d: %+v %+v, want a line and then its second server", i, i+1, got[i], got[i+1])
+// The 256 hops of an emergency route keep every line first: second
+// servers fill only the room the lines leave, each right after its line,
+// the earliest lines' first. 200 lines with second servers keep all 200
+// and 56 second servers; 129 keep all 129 and 127 (#213, review 95).
+func TestTheEmergencyRouteCapKeepsEveryLineBeforeSecondServers(t *testing.T) {
+	for _, c := range []struct{ lines, seconds int }{{200, 56}, {129, 127}, {100, 100}} {
+		trunks := map[string]astconf.Trunk{}
+		var route []astconf.EmergencyHop
+		for i := range c.lines {
+			id := strconv.Itoa(1000 + i)
+			trunks[id] = astconf.Trunk{ID: id, Mode: astconf.TrunkAddress, Second: &astconf.TrunkServer{Host: "192.0.2.20"}}
+			route = append(route, astconf.EmergencyHop{TrunkID: id, CallerID: "+493023125000"})
+		}
+		got := offeredHops(route, trunks)
+		lines, seconds := 0, 0
+		for i, h := range got {
+			if !h.Second {
+				if h.TrunkID != strconv.Itoa(1000+lines) {
+					t.Fatalf("%d lines: hop %d is line %s, want line %d", c.lines, i, h.TrunkID, 1000+lines)
+				}
+				lines++
+				continue
+			}
+			seconds++
+			if i == 0 || got[i-1].TrunkID != h.TrunkID || got[i-1].Second || h.CallerID != got[i-1].CallerID {
+				t.Fatalf("%d lines: second server of %s at hop %d is not right after its line", c.lines, h.TrunkID, i)
+			}
+			if n, _ := strconv.Atoi(h.TrunkID); n-1000 >= c.seconds {
+				t.Fatalf("%d lines: line %s has a second hop, a later line than the first %d", c.lines, h.TrunkID, c.seconds)
+			}
+		}
+		if lines != c.lines || seconds != c.seconds || len(got) > astconf.MaxEmergencyHops {
+			t.Errorf("%d lines: %d hops, %d lines and %d second servers; want every line and %d second servers",
+				c.lines, len(got), lines, seconds, c.seconds)
 		}
 	}
-	if got[255].TrunkID != "1127" || got[255].Second {
-		t.Errorf("last hop %+v, want line 1127 itself (its second server is past the cap)", got[255])
+	// A peer line gets no second hop
+	trunks := map[string]astconf.Trunk{"peer": {ID: "peer", Mode: astconf.TrunkPeer, Second: &astconf.TrunkServer{Host: "192.0.2.21"}}}
+	if got := offeredHops([]astconf.EmergencyHop{{TrunkID: "peer"}}, trunks); len(got) != 1 {
+		t.Errorf("a peer line: %+v", got)
 	}
 }

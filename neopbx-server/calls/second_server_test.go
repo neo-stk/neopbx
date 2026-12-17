@@ -4,6 +4,7 @@ package calls_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -182,13 +183,14 @@ func TestAnEmergencyCallReachesTheLinesSecondServerWithAndWithoutTheEngine(t *te
 	silent, err := p.Sandbox.NewIP(wctx)
 	must(t, err)
 	carrier := p.Carrier.IP()
+	var cid string
 	if _, err := p.Reconfigure(wctx, func(cfg *astconf.Config) {
 		for i := range cfg.Trunks {
 			if tr := &cfg.Trunks[i]; tr.ID == calls.TrunkAddress {
 				tr.Host, tr.Second = silent, &astconf.TrunkServer{Host: carrier, Port: 5060}
 			}
 		}
-		cid := cfg.Emergency.Route[0].CallerID
+		cid = cfg.Emergency.Route[0].CallerID
 		cfg.Emergency.Route = []astconf.EmergencyHop{{TrunkID: calls.TrunkAddress, CallerID: cid},
 			{TrunkID: calls.TrunkAddress, CallerID: cid, Second: true}}
 	}); err != nil {
@@ -222,6 +224,11 @@ func TestAnEmergencyCallReachesTheLinesSecondServerWithAndWithoutTheEngine(t *te
 	for _, r := range recs {
 		if r.Emergency() && r.Trunk == carriersim.Address {
 			reached++
+			// The second server's leg carries the emergency caller ID
+			// in From and P-Asserted-Identity, as the line's would
+			if r.CallerNumber != cid || !strings.Contains(r.PAI, cid) {
+				t.Errorf("the carrier saw caller %q, P-Asserted-Identity %q; want %s in both", r.CallerNumber, r.PAI, cid)
+			}
 		}
 	}
 	if reached != 2 {
