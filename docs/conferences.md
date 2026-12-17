@@ -90,8 +90,16 @@ and number, and the first to answer joins without a PIN, as a participant or a m
 A conference goes on when the server restarts or updates (#2016). The people in a room stay in its
 bridge, which Asterisk keeps mixing, and the new engine gives each call back to the room: the room
 keeps its bridge, its start, its lock and its music, and each person their role, name and mute. The
-live state shows them again once the engine is connected. Someone still entering the room (the PIN,
-the name) is ended as before, and so is a call that rings an invited extension.
+live state shows them again once the engine is connected. This holds for a person invited into the
+room too. Someone still entering the room (the PIN, the name) is ended as before, and so is a call
+that still rings an invited extension.
+
+Once everyone is back, the room's settings apply to who is there now: one left alone by someone
+who hung up during the restart hears the music, and a room that ends with its moderator ends when
+the moderator left meanwhile. A muted person stays muted (Asterisk is told again), a locked room
+stays locked, a room that asks for a PIN lets nobody in without it, and someone removed or a room
+that was ended does not come back. When the rooms cannot be read from the database at the start,
+the engine keeps the people in the room and tries again every two seconds, for up to 30 seconds.
 
 ## Live state
 
