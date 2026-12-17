@@ -18,7 +18,9 @@ const PromptText = v.object({ form: v.string(), text: v.string() });
 const Prompt = v.object({
 	key: v.string(),
 	group: v.string(),
-	texts: v.array(PromptText)
+	texts: v.array(PromptText),
+	/** Its placeholders; a prompt with some needs their values to play */
+	vars: v.optional(v.array(v.object({ name: v.string() })), [])
 });
 export type Prompt = v.InferOutput<typeof Prompt>;
 const PromptPage = pageOf(v.looseObject(Prompt.entries));
@@ -31,7 +33,7 @@ export async function loadPrompts(language: string, signal?: AbortSignal): Promi
 			query: { language, limit: 500, offset },
 			signal
 		});
-		out.push(...page.items.map((p) => ({ key: p.key, group: p.group, texts: p.texts })));
+		out.push(...page.items.map((p) => ({ key: p.key, group: p.group, texts: p.texts, vars: p.vars })));
 		if (out.length >= page.total || !page.items.length) break;
 	}
 	return out;
