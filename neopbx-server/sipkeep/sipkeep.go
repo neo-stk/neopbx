@@ -53,6 +53,11 @@ import (
 // DefaultSocket is where the server looks for the keeper.
 const DefaultSocket = "/run/neopbx-sip-keeper/sock"
 
+// Sockets are where the two keepers of a server answer for a socket base
+// such as DefaultSocket: an update that finds the keeper holding calls
+// starts the newer one on the other and drains the older (#2319).
+func Sockets(base string) []string { return []string{base, base + "-b"} }
+
 // Subprotocol is SIP over WebSocket (RFC 7118).
 const Subprotocol = "sip"
 
@@ -91,9 +96,16 @@ type Keeper struct {
 	ParkFor time.Duration
 	// Logf logs; nil logs nothing.
 	Logf func(format string, args ...any)
+	// Version is the build the keeper runs, which /status says (#2319).
+	Version string
 
 	mu   sync.Mutex
 	held map[string]*held
+	// started is when Serve began; draining says an update asked the
+	// keeper to end once it holds nothing (#2319), and stop ends Serve.
+	started  time.Time
+	draining bool
+	stop     context.CancelFunc
 	// attaches numbers the server's sockets in the log
 	attaches atomic.Int64
 	// handlers counts the attaches being served, so Serve returns after
@@ -149,13 +161,80 @@ func (k *Keeper) Held() int {
 	return len(k.held)
 }
 
+// State is what GET /status answers: how many connections the keeper
+// holds, the build it runs, when it started, and whether it drains (an
+// update started a newer keeper beside it, #2319).
+type State struct {
+	Held     int       `json:"held"`
+	Version  string    `json:"version"`
+	Started  time.Time `json:"started"`
+	Draining bool      `json:"draining"`
+	// Holds says whether the keeper holds the connection of the device
+	// asked about, for that owner (GET /status?device=&owner=)
+	Holds bool `json:"holds,omitempty"`
+}
+
+func (k *Keeper) state() State {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return State{Held: len(k.held), Version: k.Version, Started: k.started, Draining: k.draining}
+}
+
+// holds reports whether the keeper holds device's connection for owner.
+func (k *Keeper) holds(device, owner string) bool {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	h, ok := k.held[device]
+	return ok && h.owner == owner
+}
+
+// drain makes the keeper end once it holds nothing: at once when it holds
+// nothing now. It still takes attaches meanwhile, so the server can fall
+// back to it while the newer keeper does not answer.
+func (k *Keeper) drain() {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if !k.draining {
+		k.draining = true
+		k.logf("draining: a newer keeper runs beside this one; it ends once it holds no connection (%d now)", len(k.held))
+	}
+}
+
+// stopIfDrained ends Serve when the keeper drains and holds nothing.
+func (k *Keeper) stopIfDrained() {
+	k.mu.Lock()
+	done := k.draining && len(k.held) == 0 && k.stop != nil
+	stop := k.stop
+	k.mu.Unlock()
+	if done {
+		k.logf("drained: no connection is left, the keeper ends")
+		stop()
+	}
+}
+
 // Serve answers on ln until ctx ends, then closes every connection.
 func (k *Keeper) Serve(ctx context.Context, ln *net.UnixListener) error {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	k.mu.Lock()
+	k.started, k.stop = time.Now(), stop
+	k.mu.Unlock()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /attach", k.attach)
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
+		st := k.state()
+		if device := r.URL.Query().Get("device"); device != "" {
+			st.Holds = k.holds(device, r.URL.Query().Get("owner"))
+		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]int{"held": k.Held()})
+		_ = json.NewEncoder(w).Encode(st)
+	})
+	mux.HandleFunc("POST /drain", func(w http.ResponseWriter, r *http.Request) {
+		k.drain()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(k.state())
+		// After the answer: the keeper may end right away
+		go k.stopIfDrained()
 	})
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second,
 		BaseContext: func(net.Listener) context.Context { return ctx }}
@@ -449,6 +528,7 @@ func (h *held) end(why string) {
 		delete(h.k.held, h.device)
 	}
 	h.k.mu.Unlock()
+	defer h.k.stopIfDrained()
 	if server != nil {
 		_ = server.Close(CloseAsterisk, "the phone system closed the connection")
 	}
@@ -493,23 +573,50 @@ func Dial(ctx context.Context, socket, device, owner string) (*websocket.Conn, e
 
 // Status asks the keeper at socket how many connections it holds.
 func Status(ctx context.Context, socket string) (int, error) {
+	st, err := StatusOf(ctx, socket)
+	return st.Held, err
+}
+
+// StatusOf asks the keeper at socket for its state.
+func StatusOf(ctx context.Context, socket string) (State, error) {
+	var st State
+	err := keeperCall(ctx, socket, http.MethodGet, "/status", &st)
+	return st, err
+}
+
+// StatusFor asks the keeper at socket for its state and whether it holds
+// device's connection for owner: the server attaches a device to the
+// keeper that holds it (#2319).
+func StatusFor(ctx context.Context, socket, device, owner string) (State, error) {
+	var st State
+	q := url.Values{"device": {device}, "owner": {owner}}
+	err := keeperCall(ctx, socket, http.MethodGet, "/status?"+q.Encode(), &st)
+	return st, err
+}
+
+// Drain asks the keeper at socket to end once it holds no connection
+// (an update started a newer one beside it, #2319).
+func Drain(ctx context.Context, socket string) (State, error) {
+	var st State
+	err := keeperCall(ctx, socket, http.MethodPost, "/drain", &st)
+	return st, err
+}
+
+func keeperCall(ctx context.Context, socket, method, path string, out *State) error {
 	hc := &http.Client{Transport: &http.Transport{DialContext: ownUserDial(socket)}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://keeper/status", nil)
+	req, err := http.NewRequestWithContext(ctx, method, "http://keeper"+path, nil)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	defer resp.Body.Close()
-	var st struct {
-		Held int `json:"held"`
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("sip keeper: %s %s answered %d", method, path, resp.StatusCode)
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&st); err != nil {
-		return 0, err
-	}
-	return st.Held, nil
+	return json.NewDecoder(resp.Body).Decode(out)
 }
 
 // ownUserDial dials socket and keeps the connection only when the process

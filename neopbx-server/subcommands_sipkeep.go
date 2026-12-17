@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neodeskapp/neopbx/neopbx-server/internal/productversion"
 	"github.com/neodeskapp/neopbx/neopbx-server/sipkeep"
 )
 
@@ -27,7 +29,7 @@ import (
 
 func init() {
 	subcommands["sip-keeper"] = subcommand{
-		usage: "sip-keeper [--socket PATH --peer-uid UID --upstream URL] | sip-keeper status [--socket PATH]   run the SIP keeper, or say how many connections it holds",
+		usage: "sip-keeper [--socket PATH --peer-uid UID --upstream URL] | sip-keeper status [--socket PATH] [--json] | sip-keeper drain [--socket PATH]   run the SIP keeper, say how many connections it holds, or let it end once it holds none",
 		run:   runSIPKeeper,
 	}
 }
@@ -35,6 +37,9 @@ func init() {
 func runSIPKeeper(args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "status" {
 		return sipKeeperStatus(args[1:], stdout, stderr)
+	}
+	if len(args) > 0 && args[0] == "drain" {
+		return sipKeeperDrain(args[1:], stdout, stderr)
 	}
 	flags := flag.NewFlagSet("sip-keeper", flag.ContinueOnError)
 	flags.SetOutput(stderr)
@@ -61,7 +66,8 @@ func runSIPKeeper(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "neopbx-server sip-keeper: %v\n", err)
 		return 1
 	}
-	k := &sipkeep.Keeper{Upstream: *upstream, PeerUID: *peer, Logf: log.New(stderr, "[sip-keeper] ", log.LstdFlags).Printf}
+	k := &sipkeep.Keeper{Upstream: *upstream, PeerUID: *peer, Logf: log.New(stderr, "[sip-keeper] ", log.LstdFlags).Printf,
+		Version: productversion.Product()}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 	fmt.Fprintf(stdout, "neopbx-server sip-keeper: socket %s, answering uid %d, Asterisk at %s\n", *socket, *peer, *upstream)
@@ -78,17 +84,43 @@ func sipKeeperStatus(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("sip-keeper status", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	socket := flags.String("socket", sipkeep.DefaultSocket, "the keeper's Unix socket")
+	asJSON := flags.Bool("json", false, "print the keeper's state as JSON: held, version, started, draining")
 	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
 		return exitUsage
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	n, err := sipkeep.Status(ctx, *socket)
+	st, err := sipkeep.StatusOf(ctx, *socket)
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server sip-keeper status: %v\n", err)
 		return 1
 	}
-	fmt.Fprintln(stdout, n)
+	if *asJSON {
+		_ = json.NewEncoder(stdout).Encode(st)
+		return exitOK
+	}
+	fmt.Fprintln(stdout, st.Held)
+	return exitOK
+}
+
+// sipKeeperDrain asks the keeper to end once it holds no connection: an
+// update started a newer keeper beside it (#2319). It prints how many it
+// holds now.
+func sipKeeperDrain(args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("sip-keeper drain", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	socket := flags.String("socket", sipkeep.DefaultSocket, "the keeper's Unix socket")
+	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
+		return exitUsage
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	st, err := sipkeep.Drain(ctx, *socket)
+	if err != nil {
+		fmt.Fprintf(stderr, "neopbx-server sip-keeper drain: %v\n", err)
+		return 1
+	}
+	fmt.Fprintln(stdout, st.Held)
 	return exitOK
 }
 

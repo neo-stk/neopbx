@@ -38,6 +38,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -570,14 +571,23 @@ const keeperTimeout = time.Second
 // reconnect takes the same one over (#2016), else straight to Asterisk's
 // WebSocket transport.
 func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*websocket.Conn, string, bool) {
-	if _, err := os.Stat(p.keeper); err == nil {
+	keepers := p.keepers(ctx, deviceID, owner)
+	for _, k := range keepers {
 		kctx, cancel := context.WithTimeout(ctx, keeperTimeout)
-		c, err := sipkeep.Dial(kctx, p.keeper, deviceID, owner)
+		c, err := sipkeep.Dial(kctx, k.socket, deviceID, owner)
 		cancel()
-		if err == nil {
-			return c, viaKeeper, true
+		if err != nil {
+			logging.Logf("sipws", "WARN: device %s: the SIP keeper at %s does not answer: %v", deviceID, k.socket, err)
+			continue
 		}
-		logging.Logf("sipws", "WARN: device %s: the SIP keeper does not answer, so a restart ends its calls: %v", deviceID, err)
+		// A new connection goes to a draining keeper only while no newer one answers
+		if k.state.Draining && !k.state.Holds {
+			logging.Logf("sipws", "WARN: device %s: the newer SIP keeper does not answer; attached to the one an update drains", deviceID)
+		}
+		return c, viaKeeper, true
+	}
+	if len(keepers) > 0 {
+		logging.Logf("sipws", "WARN: device %s: no SIP keeper answers, so a restart ends its calls", deviceID)
 	}
 	if p.upstream == "" {
 		return nil, "", false
@@ -598,6 +608,45 @@ func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*webs
 		return nil, "", false
 	}
 	return ast, "connected to Asterisk", true
+}
+
+// keeper is a SIP keeper that answered, and what it said.
+type keeper struct {
+	socket string
+	state  sipkeep.State
+}
+
+// keepers are the SIP keepers that answer, in the order a device's socket
+// tries them (#2319): the one that holds the device's connection for this
+// owner, so a call or registration stays where it is; then those an
+// update does not drain, newest first; then a draining one, which takes
+// sockets while the newer keeper does not answer.
+func (p *Proxy) keepers(ctx context.Context, deviceID, owner string) []keeper {
+	var out []keeper
+	for _, socket := range sipkeep.Sockets(p.keeper) {
+		if _, err := os.Stat(socket); err != nil {
+			continue
+		}
+		kctx, cancel := context.WithTimeout(ctx, keeperTimeout)
+		st, err := sipkeep.StatusFor(kctx, socket, deviceID, owner)
+		cancel()
+		if err != nil {
+			logging.Logf("sipws", "WARN: device %s: the SIP keeper at %s does not answer: %v", deviceID, socket, err)
+			continue
+		}
+		out = append(out, keeper{socket, st})
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i].state, out[j].state
+		if a.Holds != b.Holds {
+			return a.Holds
+		}
+		if a.Draining != b.Draining {
+			return !a.Draining
+		}
+		return a.Started.After(b.Started)
+	})
+	return out
 }
 
 func (p *Proxy) refuse(u *ws.Upgrade, status int, reason string) {

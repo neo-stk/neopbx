@@ -410,3 +410,119 @@ func closeStatusOf(t *testing.T, c *websocket.Conn) websocket.StatusCode {
 		}
 	}
 }
+
+// startServing runs a keeper with a version and returns it, its socket and
+// a channel closed when Serve returned.
+func startServing(t *testing.T, ast *fakeAsterisk) (*Keeper, string, <-chan struct{}) {
+	t.Helper()
+	sock := filepath.Join(t.TempDir(), "sock")
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: sock, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := &Keeper{Upstream: ast.url(), PeerUID: os.Getuid(), ParkFor: time.Minute, Logf: t.Logf, Version: "1.2.3"}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { _ = k.Serve(ctx, ln); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	waitFor(t, "the keeper to answer", func() bool { _, err := StatusOf(context.Background(), sock); return err == nil })
+	return k, sock, done
+}
+
+// The status says the build and the start, so the server can take the
+// newest of two keepers (#2319).
+func TestTheStatusSaysTheVersionAndTheStart(t *testing.T) {
+	_, sock, _ := startServing(t, newFakeAsterisk(t))
+	st, err := StatusOf(context.Background(), sock)
+	if err != nil || st.Version != "1.2.3" || st.Started.IsZero() || st.Draining || st.Held != 0 {
+		t.Fatalf("status %+v, %v", st, err)
+	}
+}
+
+// The status says whether the keeper holds a device's connection for its
+// owner, so the server attaches the device to that keeper (#2319).
+func TestTheStatusSaysWhetherItHoldsADevice(t *testing.T) {
+	_, sock, _ := startServing(t, newFakeAsterisk(t))
+	ctx := context.Background()
+	c, err := Dial(ctx, sock, "w1", "1:s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Write(ctx, websocket.MessageText, []byte("REGISTER")); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, c); got != "ack REGISTER" {
+		t.Fatalf("got %q", got)
+	}
+	for _, q := range []struct {
+		device, owner string
+		holds         bool
+	}{{"w1", "1:s1", true}, {"w1", "1:s2", false}, {"w2", "1:s1", false}} {
+		st, err := StatusFor(ctx, sock, q.device, q.owner)
+		if err != nil || st.Holds != q.holds || st.Held != 1 {
+			t.Errorf("%s for %s: %+v, %v", q.device, q.owner, st, err)
+		}
+	}
+	if st, _ := StatusOf(ctx, sock); st.Holds {
+		t.Errorf("a status without a device says it holds one: %+v", st)
+	}
+}
+
+// A keeper asked to drain while it holds nothing ends at once (#2319).
+func TestADrainedKeeperWithoutConnectionsEnds(t *testing.T) {
+	_, sock, done := startServing(t, newFakeAsterisk(t))
+	st, err := Drain(context.Background(), sock)
+	if err != nil || st.Held != 0 {
+		t.Fatalf("drain %+v, %v", st, err)
+	}
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the drained keeper did not end")
+	}
+}
+
+// A draining keeper keeps its connections, still takes an attach (the
+// server falls back to it while the newer keeper does not answer), and
+// ends once the last connection is gone (#2319).
+func TestADrainingKeeperEndsWithItsLastConnection(t *testing.T) {
+	ast := newFakeAsterisk(t)
+	_, sock, done := startServing(t, ast)
+	ctx := context.Background()
+	c, err := Dial(ctx, sock, "w1", "1:s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Write(ctx, websocket.MessageText, []byte("REGISTER")); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, c); got != "ack REGISTER" {
+		t.Fatalf("got %q", got)
+	}
+	if st, err := Drain(ctx, sock); err != nil || st.Held != 1 || !st.Draining {
+		t.Fatalf("drain %+v, %v", st, err)
+	}
+	// Still answering: another device attaches as a fallback
+	c2, err := Dial(ctx, sock, "w2", "1:s1")
+	if err != nil {
+		t.Fatalf("a draining keeper refused an attach: %v", err)
+	}
+	if err := c2.Write(ctx, websocket.MessageText, []byte("REGISTER 2")); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, c2); got != "ack REGISTER 2" {
+		t.Fatalf("got %q", got)
+	}
+	_ = c.Close(websocket.StatusNormalClosure, "")
+	select {
+	case <-done:
+		t.Fatal("the keeper ended while it still held a connection")
+	case <-time.After(300 * time.Millisecond):
+	}
+	_ = c2.Close(websocket.StatusNormalClosure, "")
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the keeper did not end with its last connection")
+	}
+}
