@@ -204,9 +204,9 @@ test('Transfer now from the call screen hands the phone to another one', async (
 });
 
 // Without the call engine's link (NEOPBX_ASTERISK=off here) the app completes with a REFER with
-// Replaces, which reaches the engine as a blind transfer (#403); with the link it uses POST
+// Replaces, which the engine joins to the consultation call (#403); with the link it uses POST
 // /api/calls/{id}/transfer
-test.fixme('Ask first calls the target while the first call waits, then Transfer connects them', async ({
+test('Ask first calls the target while the first call waits, then Transfer connects them', async ({
 	page
 }) => {
 	await openApp(page);
