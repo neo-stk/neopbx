@@ -512,7 +512,11 @@ func TestAPickupRuleThatDoesNotAnswerEndsThePickupInTime(t *testing.T) {
 }
 
 // A call answered while the rule is asked is no longer there to pick up:
-// the picker does not get it and hears the usual notice.
+// the picker does not get it and hears the usual notice. The rule answers
+// only once the engine has seen the answer: an answer still on its way
+// from Asterisk when the rule answers loses to the pickup, which is the
+// race of two people answering at once (bob's leg then ends as answered
+// elsewhere, alice talks to carol).
 func TestACallAnsweredWhileTheRuleIsAskedIsNotPickedUp(t *testing.T) {
 	rule, asked, release := heldRule()
 	o := newPickupOffice(t, func(c *Config) { c.Pickup.Allowed = rule })
@@ -521,6 +525,13 @@ func TestACallAnsweredWhileTheRuleIsAskedIsNotPickedUp(t *testing.T) {
 	o.c1.Dial("*20*202")
 	waitAsked(t, asked)
 	o.b1.Answer()
+	for deadline := time.Now().Add(5 * time.Second); !slices.Contains(o.sink.Types("c1"), LiveCallAnswered); {
+		if time.Now().After(deadline) {
+			close(release)
+			t.Fatal("the engine did not see bob's answer")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 	close(release)
 	o.settle()
 	if !o.a1.TalksTo(o.b1) || o.c1.Calls() != 0 {
