@@ -18,11 +18,17 @@ type roomSource struct {
 	rooms     map[string]ConferenceRoom
 	pins      map[string][2]string // participant, moderator
 	pinChecks int
+	// failing makes the rooms unreadable, as a database that does not
+	// answer.
+	failing bool
 }
 
 func (s *roomSource) ConferenceRoom(_ context.Context, id string) (ConferenceRoom, bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.failing {
+		return ConferenceRoom{}, false, errors.New("the database does not answer")
+	}
 	r, ok := s.rooms[id]
 	return r, ok, nil
 }
@@ -610,4 +616,254 @@ func TestAFullRoomRefusesTheNextCaller(t *testing.T) {
 	if _, err := w.eng.ConferenceInvite(context.Background(), "r1", "dave", ""); !errors.Is(err, ErrConferenceFull) {
 		t.Errorf("inviting into a full room answered %v", err)
 	}
+}
+
+// A conference goes on across a server restart (#2016): the three still
+// talk in the room's bridge, the room keeps its lock, its start and who is
+// muted, the live state shows them again, and a person who leaves after
+// the restart leaves the others in the room.
+func TestAConferenceGoesOnAcrossARestart(t *testing.T) {
+	w := newConfWorld(t, openRoom(), [2]string{}, false)
+	ctx := context.Background()
+	w.a1.Dial("800")
+	w.b1.Dial("800")
+	w.c1.Dial("800")
+	w.settle()
+	b, _ := member(w.room("r1"), "202")
+	if err := w.eng.ConferenceMute(ctx, "r1", b.CallID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.eng.ConferenceLock(ctx, "r1", true); err != nil {
+		t.Fatal(err)
+	}
+	w.settle()
+	before := w.room("r1")
+
+	w.stopEngine()
+	w.startEngine()
+	w.ast.Disconnect()
+	w.ast.Reconnect()
+	w.settle()
+	w.advance(5 * time.Second)
+	if !w.a1.TalksTo(w.c1) || !w.c1.TalksTo(w.a1) {
+		t.Fatalf("the room does not talk after the restart: %v", w.ast.Leftovers())
+	}
+	s := w.room("r1")
+	if len(s.Members) != 3 || !s.Locked || !s.StartedAt.Equal(before.StartedAt) {
+		t.Fatalf("room after the restart %+v, before %+v", s, before)
+	}
+	for i, m := range s.Members {
+		if m.CallID != before.Members[i].CallID || !m.JoinedAt.Equal(before.Members[i].JoinedAt) || m.Muted != before.Members[i].Muted {
+			t.Errorf("member %d after the restart %+v, before %+v", i, m, before.Members[i])
+		}
+	}
+	if !w.last().Locked || len(w.last().Members) != 3 {
+		t.Errorf("the live state after the restart %+v", w.last())
+	}
+	w.d1.Dial("800")
+	w.settle()
+	if w.d1.Calls() != 0 {
+		t.Error("dave got into the locked room after the restart")
+	}
+	w.c1.HangUp()
+	w.settle()
+	if got := len(w.room("r1").Members); got != 2 {
+		t.Errorf("%d left after carol hung up", got)
+	}
+	w.a1.HangUp()
+	w.b1.HangUp()
+	w.settle()
+	if got := len(w.room("r1").Members); got != 0 {
+		t.Errorf("%d in the empty room", got)
+	}
+	wantSegments(t, w.call("c3"), "conference_room:carol:left")
+	w.assertClean()
+}
+
+// restart stops the engine and starts a fresh one that connects.
+func (w *confWorld) restart(during ...func()) {
+	w.t.Helper()
+	w.stopEngine()
+	for _, fn := range during {
+		fn()
+	}
+	w.startEngine()
+	w.ast.Disconnect()
+	w.ast.Reconnect()
+	w.settle()
+}
+
+// A conference its moderator ended stays ended when the server restarts
+// while "conference ended" plays (#2016).
+func TestAnEndedConferenceStaysEndedAcrossARestart(t *testing.T) {
+	w := newConfWorld(t, openRoom(), [2]string{}, true)
+	w.a1.Dial("800")
+	w.b1.Dial("800")
+	w.advance(10 * time.Second)
+	if err := w.eng.ConferenceEnd(context.Background(), "r1"); err != nil {
+		t.Fatal(err)
+	}
+	w.restart()
+	w.advance(5 * time.Second)
+	if s := w.room("r1"); len(s.Members) != 0 || w.a1.TalksTo(w.b1) {
+		t.Fatalf("an ended conference is back after the restart: %d people", len(s.Members))
+	}
+	w.advance(time.Minute)
+	w.assertClean()
+}
+
+// A person invited into the room, here as its moderator, stays in it
+// across a restart (#2016).
+func TestAnInvitedModeratorStaysInTheRoomAcrossARestart(t *testing.T) {
+	w := newConfWorld(t, openRoom(), [2]string{}, false)
+	ctx := context.Background()
+	w.a1.Dial("800")
+	w.settle()
+	id, err := w.eng.ConferenceInvite(ctx, "r1", "carol", ConferenceModerator)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.settle()
+	w.c1.Answer()
+	w.advance(time.Second)
+	w.restart()
+	w.advance(3 * time.Second)
+	if m, ok := member(w.room("r1"), "203"); !ok || m.Role != ConferenceModerator || m.CallID != id {
+		t.Fatalf("carol after the restart %+v %v: %v", m, ok, w.ast.Leftovers())
+	}
+	if !w.c1.TalksTo(w.a1) || !w.a1.TalksTo(w.c1) {
+		t.Fatal("carol and alice do not talk after the restart")
+	}
+	if err := w.eng.ConferenceEnd(ctx, "r1"); err != nil {
+		t.Fatal(err)
+	}
+	w.advance(time.Minute)
+	w.assertClean()
+}
+
+// A person left alone by someone who hung up during the restart hears the
+// room's music when alone (#2016).
+func TestAPersonLeftAloneDuringARestartHearsTheMusic(t *testing.T) {
+	w := newConfWorld(t, openRoom(), [2]string{}, false)
+	w.a1.Dial("800")
+	w.b1.Dial("800")
+	w.advance(2 * time.Second)
+	if w.a1.Hears() == "moh" {
+		t.Fatal("alice hears music with bob in the room")
+	}
+	w.restart(func() { w.b1.HangUp() })
+	w.advance(3 * time.Second)
+	if got := w.a1.Hears(); got != "moh" {
+		t.Fatalf("alice alone after the restart hears %q, want the music", got)
+	}
+	w.a1.HangUp()
+	w.advance(time.Minute)
+	w.assertClean()
+}
+
+// A room that ends with its moderator ends when the moderator hung up
+// during the restart (#2016).
+func TestARoomEndsWhenItsModeratorLeftDuringARestart(t *testing.T) {
+	room := openRoom()
+	room.EndWithModerator = true
+	room.Moderators = []string{"alice"}
+	w := newConfWorld(t, room, [2]string{}, false)
+	w.a1.Dial("800")
+	w.b1.Dial("800")
+	w.c1.Dial("800")
+	w.advance(2 * time.Second)
+	w.restart(func() { w.a1.HangUp() })
+	w.advance(10 * time.Second)
+	if w.b1.Calls() != 0 || w.c1.Calls() != 0 {
+		t.Fatalf("the room goes on without its moderator: %v", w.ast.Leftovers())
+	}
+	w.advance(time.Minute)
+	w.assertClean()
+}
+
+// Rooms that cannot be read when the new engine connects make the
+// takeover wait and try again, so nobody is hung up (#2016).
+func TestAConferenceWaitsForRoomsThatCannotBeReadAtTheStart(t *testing.T) {
+	w := newConfWorld(t, openRoom(), [2]string{}, false)
+	w.a1.Dial("800")
+	w.b1.Dial("800")
+	w.advance(2 * time.Second)
+	w.restart(func() { w.src.mu.Lock(); w.src.failing = true; w.src.mu.Unlock() })
+	w.advance(6 * time.Second)
+	if w.a1.Calls() != 1 || w.b1.Calls() != 1 {
+		t.Fatalf("people were hung up while the rooms could not be read: %v", w.ast.Leftovers())
+	}
+	w.src.mu.Lock()
+	w.src.failing = false
+	w.src.mu.Unlock()
+	w.advance(3 * time.Second)
+	if s := w.room("r1"); len(s.Members) != 2 || !w.a1.TalksTo(w.b1) {
+		t.Fatalf("room after the rooms could be read %+v", s)
+	}
+	w.a1.HangUp()
+	w.b1.HangUp()
+	w.advance(time.Minute)
+	w.assertClean()
+}
+
+// What people may do holds across a restart (#2016): a muted person stays
+// muted, also when an unmute reached Asterisk but not the snapshot; a room
+// that asks for a PIN lets nobody in without it; a removed person is not
+// back.
+func TestRightsInARoomHoldAcrossARestart(t *testing.T) {
+	room := openRoom()
+	room.AskPIN = true
+	w := newConfWorld(t, room, [2]string{"1234", ""}, false)
+	ctx := context.Background()
+	for _, p := range []*fake.Phone{w.a1, w.b1, w.c1} {
+		p.Dial("800")
+		w.settle()
+		p.SendDTMF("1234#")
+		w.settle()
+	}
+	w.advance(time.Second)
+	if n := len(w.room("r1").Members); n != 3 {
+		t.Fatalf("%d in the room", n)
+	}
+	b, _ := member(w.room("r1"), "202")
+	c, _ := member(w.room("r1"), "203")
+	if err := w.eng.ConferenceMute(ctx, "r1", b.CallID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.eng.ConferenceKick(ctx, "r1", c.CallID); err != nil {
+		t.Fatal(err)
+	}
+	w.advance(time.Second)
+	w.restart(func() {
+		// An unmute reaches Asterisk, the snapshot does not hear of it
+		app, _ := w.ast.Application(ctx)
+		for _, id := range app.Channels {
+			_ = w.ast.Unmute(ctx, id, asterisk.DirectionIn)
+		}
+	})
+	w.advance(2 * time.Second)
+	if w.b1.Muted() != asterisk.DirectionIn {
+		t.Error("bob is not muted after the restart")
+	}
+	if m, ok := member(w.room("r1"), "202"); !ok || !m.Muted {
+		t.Errorf("bob after the restart %+v", m)
+	}
+	if _, ok := member(w.room("r1"), "203"); ok || w.c1.Calls() != 0 {
+		t.Error("carol, who was removed, is back")
+	}
+	w.d1.Dial("800")
+	w.settle()
+	if _, ok := member(w.room("r1"), "204"); ok {
+		t.Fatal("dave got in without the PIN after the restart")
+	}
+	w.d1.SendDTMF("1234#")
+	w.settle()
+	if _, ok := member(w.room("r1"), "204"); !ok {
+		t.Error("dave did not get in with the PIN")
+	}
+	if err := w.eng.ConferenceEnd(ctx, "r1"); err != nil {
+		t.Fatal(err)
+	}
+	w.advance(time.Minute)
+	w.assertClean()
 }

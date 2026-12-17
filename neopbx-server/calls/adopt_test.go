@@ -17,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 	"github.com/neodeskapp/neopbx/neopbx-server/queues"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording"
 )
@@ -596,4 +597,73 @@ func TestAParkedCallStaysParkedAcrossARestart(t *testing.T) {
 			pbx.AssertIdle(ctx)
 		})
 	}
+}
+
+// A conference goes on across a server restart (#2016), with the server's
+// set-up and new destinations and conferences on each engine start: the
+// three still hear each other, the person muted before is still muted and
+// the room's live state shows all three again.
+func TestAConferenceGoesOnAcrossARestart(t *testing.T) {
+	t.Parallel()
+	src := &roomSource{room: engine.ConferenceRoom{ID: "r1", Number: "800", Name: "Weekly call", Announce: engine.AnnounceNone}}
+	setup := forwardingSetup(t, forwarding.NewMemorySource())
+	setup.Destinations = nil
+	setup.Resolve = func(n string) (engine.Destination, bool) {
+		return engine.Destination{Kind: engine.DestinationConferenceRoom, ID: src.room.ID, Number: n}, n == src.room.Number
+	}
+	setup.RunInEngine = func(cfg *engine.Config) func(*engine.Engine) {
+		dests := engine.NewDestinations(20 * time.Second)
+		forwarding.Register(dests, forwarding.Options{Source: forwarding.NewMemorySource()})
+		cfg.Destinations = dests
+		src.mu.Lock()
+		src.last = engine.ConferenceState{}
+		src.mu.Unlock()
+		cfg.Conferences = &engine.Conferences{Source: src, OnChange: func(s engine.ConferenceState) {
+			src.mu.Lock()
+			src.last = s
+			src.mu.Unlock()
+		}}
+		return nil
+	}
+	pbx := calls.Start(t, setup)
+	ctx := pbx.WaitRegistered()
+	phones := []*phonefarm.Phone{pbx.Phone("a1"), pbx.Phone("b1"), pbx.Phone("c1")}
+	var legs []*phonefarm.Call
+	for _, p := range phones {
+		c, err := p.Dial(ctx, "800")
+		must(t, err)
+		must(t, c.WaitAnswered(ctx))
+		legs = append(legs, c)
+	}
+	must(t, waitState(ctx, src, func(s engine.ConferenceState) bool { return len(s.Members) == 3 }))
+	bob, _ := memberOf(src.state(), "202")
+	must(t, pbx.Engine().ConferenceMute(ctx, "r1", bob.CallID, true))
+	must(t, legs[0].StopsHearing(ctx, phones[1].Tone()))
+
+	pbx.StopEngine()
+	must(t, legs[0].Hears(ctx, phones[2].Tone()))
+	pbx.StartEngine()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	must(t, waitState(ctx, src, func(s engine.ConferenceState) bool { return len(s.Members) == 3 }))
+	if m, _ := memberOf(src.state(), "202"); !m.Muted {
+		t.Errorf("bob is not muted in the live state after the restart: %+v", src.state())
+	}
+	time.Sleep(2 * time.Second)
+	must(t, legs[0].Hears(ctx, phones[2].Tone()))
+	must(t, legs[2].Hears(ctx, phones[0].Tone()))
+	must(t, legs[1].Hears(ctx, phones[0].Tone()))
+	short, cancelShort := context.WithTimeout(ctx, 3*time.Second)
+	if err := legs[0].Hears(short, phones[1].Tone()); err == nil {
+		t.Error("alice hears bob, who was muted before the restart")
+	}
+	cancelShort()
+
+	must(t, legs[2].Hangup(ctx))
+	must(t, waitState(ctx, src, func(s engine.ConferenceState) bool { return len(s.Members) == 2 }))
+	must(t, legs[1].Hears(ctx, phones[0].Tone()))
+	must(t, legs[0].Hangup(ctx))
+	must(t, legs[1].Hangup(ctx))
+	must(t, waitState(ctx, src, func(s engine.ConferenceState) bool { return len(s.Members) == 0 }))
+	pbx.AssertIdle(ctx)
 }
