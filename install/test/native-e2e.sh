@@ -8,7 +8,7 @@
 # the end no file of the install is left but the data, and after the purge
 # not even that.
 #
-# It takes the ports 3376, 5060, 5061, 8088 and 10000-10999 and writes to
+# It takes the ports 80, 443, 3376, 5060, 5061, 8088 and 10000-10999 and writes to
 # /etc, /opt and /var: run it in a throwaway container or machine only.
 # install/test/native-container.sh runs it in a systemd container.
 #
@@ -225,12 +225,21 @@ apid=$(pid "$ASTERISK")
 [ "$(status_of "$spid" Uid | awk '{print $1}')" = 5061 ] || fail "the server does not run as neopbx"
 grep -qw 5060 <<<"$(status_of "$spid" Groups)" || fail "the server is not in Asterisk's group"
 [ "$(status_of "$spid" NoNewPrivs)" = 1 ] || fail "the server may gain privileges"
-[ "$(status_of "$spid" CapEff)" = 0000000000000000 ] || fail "the server holds capabilities on port 3376: $(status_of "$spid" CapEff)"
+# HTTPS on 443 and 80 as in the Docker install (#207): CAP_NET_BIND_SERVICE
+# alone, ambient, and nothing else
+[ "$(status_of "$spid" CapEff)" = 0000000000000400 ] || fail "the server holds $(status_of "$spid" CapEff), not CAP_NET_BIND_SERVICE alone"
+[ "$(status_of "$spid" CapAmb)" = 0000000000000400 ] || fail "the server's ambient capabilities are $(status_of "$spid" CapAmb), not CAP_NET_BIND_SERVICE"
 [ "$(status_of "$apid" Uid | awk '{print $1}')" = 5060 ] || fail "Asterisk does not run as asterisk"
 [ "$(status_of "$apid" CapEff)" = 0000000000000000 ] || fail "Asterisk holds capabilities"
 grep -q "OPENSSL_CONF=/opt/neopbx/asterisk/share/neopbx/openssl.cnf" <<<"$(tr '\0' '\n' <"/proc/$apid/environ")" ||
 	fail "Asterisk runs without the launcher's OpenSSL settings"
-pass "the server as neopbx in Asterisk's group, Asterisk as asterisk with its OpenSSL, no capabilities"
+pass "the server as neopbx in Asterisk's group with CAP_NET_BIND_SERVICE alone, Asterisk as asterisk with its OpenSSL and no capability"
+curl -fsSk --max-time 10 https://127.0.0.1/api/health >/dev/null || fail "the server does not answer HTTPS on 443"
+redirect=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 10 http://127.0.0.1/api/health || true)
+[ "$redirect" = "301 https://127.0.0.1/api/health" ] || fail "port 80 does not send to HTTPS: $redirect"
+plain=$(ss -Hltn 'sport = :3376' | awk '{print $4}' | sort -u | xargs)
+[ "$plain" = 127.0.0.1:3376 ] || fail "plain HTTP listens on $plain, not on the loopback alone"
+pass "a new native install serves HTTPS on 443, sends port 80 to it, and keeps plain HTTP on the loopback"
 
 step "the owner account and the command line"
 password=$(owner_password)

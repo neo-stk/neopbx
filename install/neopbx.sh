@@ -329,11 +329,27 @@ env_template() {
 # docs/install.md lists the ones that matter for an install; neopbx-server
 # env template prints every setting.
 
-# The console, the API and the web caller: plain HTTP on this address and
-# port. Put a reverse proxy with HTTPS in front of it (docs/install.md);
-# behind a proxy on this machine set NEOPBX_HOST=127.0.0.1.
+# The console, the API and the web caller: HTTPS on NEOPBX_HTTPS_PORT on
+# this address, and plain HTTP on NEOPBX_PORT, for a reverse proxy or the
+# machine itself (docs/install.md).
 NEOPBX_HOST=0.0.0.0
 NEOPBX_PORT=3376
+
+# HTTPS on 443 with the server's certificate, and port 80 for Let's
+# Encrypt's challenges and the redirect to HTTPS. Set the host name that
+# points at this machine, then choose Let's Encrypt in the console
+# (Settings, Certificates) or with: neopbx certificates use --source acme
+# Until then the server uses a self-signed certificate. Behind your own
+# reverse proxy set NEOPBX_HTTPS=off.
+NEOPBX_HTTPS=on
+NEOPBX_HTTPS_PORT=443
+NEOPBX_HTTP_PORT=80
+# NEOPBX_PUBLIC_HOST=pbx.example.com
+
+# The plain HTTP port (NEOPBX_PORT) answers on this machine only, so nobody
+# signs in from the network without TLS. For a reverse proxy on another
+# machine name the address it reaches here instead (docs/install.md#https).
+NEOPBX_PLAIN_HOST=127.0.0.1
 
 # The first-run setup asks for the code in this file, so nobody else on the
 # network can make the owner while the server waits for it. The installer
@@ -427,7 +443,7 @@ write_env() {
 		ok "Wrote $ENV_FILE"
 		return
 	fi
-	local key missing=()
+	local key line missing=()
 	while read -r key; do
 		env_has "$file" "$key" || missing+=("$key")
 	done < <(env_keys)
@@ -435,7 +451,13 @@ write_env() {
 		{
 			printf '\n# Added by neopbx.sh %s on %s\n' "$VERSION" "$(date -u +%Y-%m-%d)"
 			for key in "${missing[@]}"; do
-				env_template | grep -E "^#? ?$key=" | head -n 1
+				line=$(env_template | grep -E "^#? ?$key=" | head -n 1)
+				# HTTPS would change how an existing install runs and which
+				# ports it takes: those keys come commented out
+				case $key in
+				NEOPBX_HTTPS | NEOPBX_HTTPS_PORT | NEOPBX_HTTP_PORT | NEOPBX_PLAIN_HOST) line="# ${line#\# }" ;;
+				esac
+				printf '%s\n' "$line"
 			done
 		} >>"$file"
 		ok "Kept $ENV_FILE and added ${missing[*]}"

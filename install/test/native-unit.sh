@@ -52,6 +52,14 @@ env_file=$ROOT/etc/neopbx/neopbx.env
 check "a new settings file has the template's content" "$(env_template)" "$(cat "$env_file")"
 check "a new settings file is not readable by others" 640 "$(stat -c %a "$env_file")"
 check "the server listens on every address" 0.0.0.0 "$(env_get NEOPBX_HOST)"
+# A new install serves HTTPS on 443 as the Docker install does (#207): the
+# unit gets the capability for ports below 1024, plain HTTP stays on this
+# machine
+check "a new settings file turns HTTPS on, with plain HTTP on the loopback" "on 443 80 127.0.0.1" \
+	"$(https_on && echo on || echo off) $(env_get NEOPBX_HTTPS_PORT) $(env_get NEOPBX_HTTP_PORT) $(env_get NEOPBX_PLAIN_HOST)"
+check "so the server's unit holds the capability for 443 and 80" \
+	"AmbientCapabilities=CAP_NET_BIND_SERVICE CapabilityBoundingSet=CAP_NET_BIND_SERVICE" \
+	"$(server_unit | grep -E '^(AmbientCapabilities|CapabilityBoundingSet)=' | xargs)"
 check "env_get reads a set key" 3376 "$(env_get NEOPBX_PORT)"
 check "env_get takes the default for a commented-out key" fallback "$(env_get NEOPBX_EXTERNAL_ADDRESS fallback)"
 
@@ -68,8 +76,11 @@ write_env >/dev/null
 after=$(cat "$env_file")
 check "an existing file keeps every line it had" "$before" "$(head -n "$(wc -l <<<"$before")" <<<"$after")"
 check "the keys it lacks are added once" \
-	"NEOPBX_HOST NEOPBX_SETUP_CODE_FILE NEOPBX_PROVISIONING_PORT NEOPBX_PROVISIONING_HTTP_PORT NEOPBX_DATA_DIR NEOPBX_MEDIA_DIR NEOPBX_SOUND_PACKS_DIR NEOPBX_RTP_PORT_START NEOPBX_RTP_PORT_END NEOPBX_LOCAL_NETWORKS NEOPBX_TRUST_PROXY NEOPBX_TIMEZONE NEOPBX_LOG_LEVEL" \
+	"NEOPBX_HOST NEOPBX_HTTPS NEOPBX_HTTPS_PORT NEOPBX_HTTP_PORT NEOPBX_PUBLIC_HOST NEOPBX_PLAIN_HOST NEOPBX_SETUP_CODE_FILE NEOPBX_PROVISIONING_PORT NEOPBX_PROVISIONING_HTTP_PORT NEOPBX_DATA_DIR NEOPBX_MEDIA_DIR NEOPBX_SOUND_PACKS_DIR NEOPBX_RTP_PORT_START NEOPBX_RTP_PORT_END NEOPBX_LOCAL_NETWORKS NEOPBX_TRUST_PROXY NEOPBX_TIMEZONE NEOPBX_LOG_LEVEL" \
 	"$(tail -n +"$(($(wc -l <<<"$before") + 1))" <<<"$after" | sed -n 's/^#\{0,1\} \{0,1\}\([A-Z][A-Z0-9_]*\)=.*/\1/p' | xargs)"
+check "an existing file gets the HTTPS keys commented out, so an update does not turn HTTPS on" \
+	"# NEOPBX_HTTPS=on|# NEOPBX_HTTPS_PORT=443|# NEOPBX_HTTP_PORT=80|# NEOPBX_PLAIN_HOST=127.0.0.1|off" \
+	"$(grep -E '^# NEOPBX_(HTTPS|HTTPS_PORT|HTTP_PORT|PLAIN_HOST)=' "$env_file" | paste -sd'|')|$(https_on && echo on || echo off)"
 write_env >/dev/null
 check "a second run adds nothing" "$after" "$(cat "$env_file")"
 check "env_get strips double quotes" 4000 "$(env_get NEOPBX_PORT)"

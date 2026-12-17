@@ -112,7 +112,7 @@ the issuer of a staging certificate names `(STAGING)`.
 
 | Setting | Default | What it does |
 |---|---|---|
-| `NEOPBX_HTTPS` | `off` (`on` in the Docker install) | Serve the console, the API and the web caller over HTTPS too. |
+| `NEOPBX_HTTPS` | `off` (`on` in a new Docker or native install) | Serve the console, the API and the web caller over HTTPS too. |
 | `NEOPBX_HTTPS_PORT` | `443` | The HTTPS port. |
 | `NEOPBX_HTTP_PORT` | `80` | Answers ACME's HTTP-01 challenges and sends every other request to HTTPS (301, 308 for writes). `0` for none. |
 | `NEOPBX_HSTS` | `off` | Send Strict-Transport-Security on HTTPS answers. Turn it on only once the certificate is trusted. |
