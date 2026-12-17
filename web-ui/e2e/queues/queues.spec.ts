@@ -60,9 +60,18 @@ test.describe('Queues', () => {
 		await expect(edit.getByLabel('Name', { exact: true })).toHaveValue('Field service');
 		await expect(edit.getByRole('list', { name: 'Agents' }).getByText(/Lukas Meyer/)).toBeVisible();
 		await edit.getByLabel('SLA time (seconds)').fill('25');
+		// The music on hold class is picked from the classes that exist (#447)
+		const music = edit.getByRole('combobox', { name: 'Music on hold class' });
+		await expect(music.locator('option')).toHaveText([
+			'The default class',
+			'default',
+			'fernhill-lobby',
+			'fernhill-sales'
+		]);
+		await music.selectOption('fernhill-lobby');
 		const changed = nextRequest(page, 'PATCH', /^\/api\/queues\/\d+$/);
 		await edit.getByRole('button', { name: 'Save' }).click();
-		expect((await changed).postDataJSON()).toEqual({ sla_seconds: 25 });
+		expect((await changed).postDataJSON()).toEqual({ sla_seconds: 25, music_class: 'fernhill-lobby' });
 		await expect(page.getByText('Queue Field service saved.').first()).toBeVisible();
 
 		await queueMenu(page, 'Field service', 'Delete…');

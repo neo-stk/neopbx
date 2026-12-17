@@ -9,6 +9,7 @@
 	import { createSlot, updateSlot, type ParkSlot } from '#lib/api/parking.ts';
 	import { slotForm, slotInput, slotProblems, type SlotProblem } from '#lib/callfeatures/parking.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import MusicClassPicker from '#lib/media/MusicClassPicker.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -138,7 +139,7 @@
 			error={form.errors.music_class}
 			width="medium"
 		>
-			{#snippet children(f)}<Input {...f} bind:value={form.values.music_class} />{/snippet}
+			{#snippet children(f)}<MusicClassPicker {...f} bind:value={form.values.music_class} />{/snippet}
 		</Field>
 	</form>
 	{#snippet footer()}
