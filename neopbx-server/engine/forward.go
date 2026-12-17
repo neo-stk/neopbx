@@ -124,8 +124,12 @@ func (c *Call) Destinations() *Destinations { return c.e.dests }
 // can.
 func (c *Call) TrunkUnusable(trunkID string) string { return c.e.trunkUnusable(c, trunkID, false) }
 
-// RingCaller lets the caller hear ringing.
+// RingCaller lets the caller hear ringing, unless they hear the music of
+// a transfer or a parked call's return, which goes on instead.
 func (c *Call) RingCaller() {
+	if c.bridgeMOH {
+		return
+	}
 	caller := c.caller.Channel
 	c.Do("ring caller", func(ctx context.Context, p asterisk.Port) error { return p.Ring(ctx, caller) })
 }

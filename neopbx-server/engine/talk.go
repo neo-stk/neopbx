@@ -13,6 +13,9 @@ type Talk struct {
 // Name returns "talk".
 func (t *Talk) Name() string { return "talk" }
 
+// KeepsBridgeMusic: the caller waits here with the music (BridgeMusicKeeper).
+func (t *Talk) KeepsBridgeMusic() bool { return true }
+
 // Enter does nothing; Call.Connect has bridged the two legs.
 func (t *Talk) Enter(c *Call) {}
 

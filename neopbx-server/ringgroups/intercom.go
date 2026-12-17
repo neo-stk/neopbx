@@ -25,6 +25,9 @@ type intercomApp struct {
 
 func (a *intercomApp) Name() string { return "intercom" }
 
+// KeepsBridgeMusic: the caller waits here with the music (BridgeMusicKeeper).
+func (a *intercomApp) KeepsBridgeMusic() bool { return true }
+
 func (a *intercomApp) allowed(c *engine.Call) bool {
 	from := c.From().ExtensionID
 	switch {

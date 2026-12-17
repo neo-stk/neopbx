@@ -324,6 +324,9 @@ type parkApp struct {
 
 func (a *parkApp) Name() string { return "park" }
 
+// KeepsBridgeMusic: the caller waits here with the music (BridgeMusicKeeper).
+func (a *parkApp) KeepsBridgeMusic() bool { return true }
+
 func (a *parkApp) Enter(c *Call) {
 	a.call = c
 	a.parkedAt = c.e.now()
@@ -570,6 +573,9 @@ func (e *Engine) syncParkLamps() {
 type parkWait struct{}
 
 func (w *parkWait) Name() string { return "park_wait" }
+
+// KeepsBridgeMusic: the caller waits here with the music (BridgeMusicKeeper).
+func (w *parkWait) KeepsBridgeMusic() bool { return true }
 func (w *parkWait) Enter(c *Call) {
 	caller := c.caller.Channel
 	c.Do("ring caller", func(ctx context.Context, p asterisk.Port) error { return p.Ring(ctx, caller) })
@@ -590,6 +596,9 @@ type retrieveApp struct {
 }
 
 func (r *retrieveApp) Name() string { return "retrieve" }
+
+// KeepsBridgeMusic: the caller waits here with the music (BridgeMusicKeeper).
+func (r *retrieveApp) KeepsBridgeMusic() bool { return true }
 
 func (r *retrieveApp) Enter(c *Call) {
 	e := c.e

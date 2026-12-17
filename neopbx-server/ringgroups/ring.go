@@ -51,12 +51,7 @@ func inCall(c *engine.Call, devices []engine.Device) bool {
 	return false
 }
 
-func ringCaller(c *engine.Call) {
-	caller := c.Caller().Channel
-	c.Do("ring caller", func(ctx context.Context, p asterisk.Port) error {
-		return p.Ring(ctx, caller)
-	})
-}
+func ringCaller(c *engine.Call) { c.RingCaller() }
 
 // The results of a member's journal segment.
 const (
@@ -139,6 +134,9 @@ type ringGroupApp struct {
 }
 
 func (a *ringGroupApp) Name() string { return "ring_group" }
+
+// KeepsBridgeMusic: the caller waits here with the music (BridgeMusicKeeper).
+func (a *ringGroupApp) KeepsBridgeMusic() bool { return true }
 
 // ref is the group as the target of its members' journal segments, which
 // the reports read.

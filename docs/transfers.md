@@ -53,8 +53,11 @@ number) or from the API (`POST /api/calls/{id}/transfer` with `number`).
    SIP URIs").
 2. The transferring leg is hung up with the result `transferred`, and the talk segment closes with the
    same word. The phone is told the transfer worked (NOTIFY with 200).
-3. The other party stays in the call's bridge and hears music on hold while the target rings. The
-   target's devices show the waiting party's name and number.
+3. The other party stays in the call's bridge and hears music on hold while the target rings, in
+   place of the ringing tone. The target's devices show the waiting party's name and number. A
+   target that talks to the caller instead (a voice menu, voicemail, a call flow, a conference, a
+   page, a queue) stops the music first, so the caller hears it alone. The same holds for a parked
+   call that comes back.
 4. When the target answers, the two talk. Both phones are told who they talk to now (connected line,
    see below). The call keeps its first answer time and who answered first; the new talk segment
    names the target.

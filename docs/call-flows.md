@@ -231,8 +231,9 @@ loads the published version through a cache that a publish clears, and enters th
   ([calling.md](calling.md)) for every kind of destination (#584): what they reach must lie in the
   call's department and in the flow's, also for a call without a department. Anything else is an
   error, which takes the fallback.
-- A flow that takes over a call stops the hold music of a blind transfer or of a parked call that
-  came back, so the caller hears the flow alone. After a queue, the flow starts once the caller has
+- A flow that takes over a call starts without the hold music of a blind transfer or of a parked
+  call that came back, as every destination that talks to the caller does
+  ([transfers.md](transfers.md)). After a queue, the flow starts once the caller has
   left the queue's waiting music: Asterisk lets them out a moment after the server asked, and a
   prompt played in that moment would be lost (the engine waits at most two seconds).
 - An error or a limit that allows a fallback sends the call there. The fallback follows the same

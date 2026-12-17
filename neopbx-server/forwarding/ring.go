@@ -97,6 +97,9 @@ func (r *ringer) Name() string {
 	return "ring_extension"
 }
 
+// KeepsBridgeMusic: the caller waits here with the music (engine.BridgeMusicKeeper).
+func (r *ringer) KeepsBridgeMusic() bool { return true }
+
 // callerClass says whether a call came from the outside world.
 func callerClass(c *engine.Call) Caller {
 	if c.Caller().Trunk != "" {

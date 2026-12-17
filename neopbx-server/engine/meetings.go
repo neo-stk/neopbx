@@ -76,6 +76,9 @@ type endpointFirst struct {
 
 func (a *endpointFirst) Name() string { return "endpoint_first" }
 
+// KeepsBridgeMusic: the caller waits here with the music (BridgeMusicKeeper).
+func (a *endpointFirst) KeepsBridgeMusic() bool { return true }
+
 func (a *endpointFirst) Enter(c *Call) {}
 
 func (a *endpointFirst) Event(c *Call, leg *Leg, ev asterisk.Event) {
