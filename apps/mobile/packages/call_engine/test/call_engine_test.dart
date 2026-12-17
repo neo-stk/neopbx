@@ -1865,6 +1865,28 @@ void main() {
       });
     });
 
+    test(
+        'a cancelled call acknowledges its 487 and sends no BYE: the answer '
+        'to the CANCEL is no answer to the call (#2371)', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = ringingCall(h, async);
+        final from = h.server.receivedMessages.length;
+        unawaited(h.engine.hangup(callId));
+        async.elapse(const Duration(seconds: 2));
+        final requests = sentAfter(h, from).whereType<SipRequest>().toList();
+        expect(requests.map((r) => r.method), <String>['CANCEL', 'ACK']);
+        expect(requests.last.cseq?.method, 'ACK');
+        expect(requests.last.cseq?.sequence,
+            requests.first.cseq?.sequence,
+            reason: 'the ACK is for the INVITE that got the 487');
+        expect(h.server.byeCount, 0);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
     test('a hold in a restart waits for the new socket and goes out on it',
         () {
       fakeAsync((async) {

@@ -78,7 +78,7 @@ Options:
   --remote-dir DIR    Where the images and the install files go on HOST
                       (default /var/tmp/neopbx-update; removed after a good update)
   --port PORT         The server's port on HOST, for the health check (default 3376)
-  --install           Install instead of update: runs install.sh --images-from --yes
+  --install           Install instead of update: runs install.sh --images-from --load-unchecked-images --yes
   --force             update: recreate Asterisk even while calls are up
   --timeout SECONDS   How long to wait for health (default 240)
   --keep-images       Leave the copied tarballs on HOST
@@ -294,13 +294,13 @@ copy_images() {
 apply() {
 	if [ "$MODE" = install ]; then
 		step "Installing NeoPBX on $HOST"
-		on_host "${SUDO[@]}" bash "$REMOTE_DIR/install/install.sh" --images-from "$REMOTE_DIR/images" \
+		on_host "${SUDO[@]}" bash "$REMOTE_DIR/install/install.sh" --images-from "$REMOTE_DIR/images" --load-unchecked-images \
 			--dir "$INSTALL_DIR" --timeout "$TIMEOUT" --yes
 	else
 		local force=()
 		[ "$FORCE" = true ] && force=(--force)
 		step "Updating NeoPBX on $HOST"
-		on_host "${SUDO[@]}" bash "$REMOTE_DIR/install/neopbx-docker.sh" update --images-from "$REMOTE_DIR/images" \
+		on_host "${SUDO[@]}" bash "$REMOTE_DIR/install/neopbx-docker.sh" update --images-from "$REMOTE_DIR/images" --load-unchecked-images \
 			--dir "$INSTALL_DIR" --timeout "$TIMEOUT" "${force[@]}"
 	fi
 }

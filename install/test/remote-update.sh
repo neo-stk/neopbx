@@ -192,7 +192,7 @@ check "it makes the upload folder its own before copying" yes \
 	"$(grep -qF "+ on pbx1: sh -c $(printf '%q' "$PREPARE_REMOTE_DIR") sh /var/tmp/neopbx-update" <<<"$out" && echo yes || echo no)"
 check "it copies both images and the install files" 2 "$(grep -c '^+ scp -q -o BatchMode=yes' <<<"$out")"
 check "it runs the manager's update from the copied files with the images" yes \
-	"$(grep -qx '+ on pbx1: sudo -n bash /var/tmp/neopbx-update/install/neopbx-docker.sh update --images-from /var/tmp/neopbx-update/images --dir /opt/neopbx --timeout 240' <<<"$out" && echo yes || echo no)"
+	"$(grep -qx '+ on pbx1: sudo -n bash /var/tmp/neopbx-update/install/neopbx-docker.sh update --images-from /var/tmp/neopbx-update/images --load-unchecked-images --dir /opt/neopbx --timeout 240' <<<"$out" && echo yes || echo no)"
 check "it asks the health of the server's port on the host" yes \
 	"$(grep -qx '+ on pbx1: curl -fsS --max-time 5 http://127.0.0.1:3376/api/health' <<<"$out" && echo yes || echo no)"
 check "it removes the copied files at the end" yes \
@@ -200,7 +200,7 @@ check "it removes the copied files at the end" yes \
 
 out=$(dry --install --dir /srv/pbx --remote-dir /srv/up --port 4000 --keep-images pbx1)
 check "--install runs the installer with --yes" yes \
-	"$(grep -qx '+ on pbx1: sudo -n bash /srv/up/install/install.sh --images-from /srv/up/images --dir /srv/pbx --timeout 240 --yes' <<<"$out" && echo yes || echo no)"
+	"$(grep -qx '+ on pbx1: sudo -n bash /srv/up/install/install.sh --images-from /srv/up/images --load-unchecked-images --dir /srv/pbx --timeout 240 --yes' <<<"$out" && echo yes || echo no)"
 check "--port goes into the health check" yes \
 	"$(grep -qx '+ on pbx1: curl -fsS --max-time 5 http://127.0.0.1:4000/api/health' <<<"$out" && echo yes || echo no)"
 check "--keep-images leaves the files" yes "$(grep -qx 'OK  The tarballs stay in pbx1:/srv/up/images' <<<"$(tail -n 1 <<<"$out")" && echo yes || echo no)"

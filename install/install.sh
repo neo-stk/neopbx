@@ -79,7 +79,10 @@ Usage: sudo bash install.sh [--images-from DIR | --pull] [options]
 
 On Docker Compose, where the images come from:
   --images-from DIR   Load the server's and Asterisk's images from tarballs made by
-                      docker save (*.tar, *.tar.gz) in DIR
+                      docker save (*.tar, *.tar.gz) in DIR, checked first against a
+                      release's SHA256SUMS and SHA256SUMS.sig there
+  --load-unchecked-images  With --images-from: load tarballs without a release's
+                      SHA256SUMS, images you built or trust yourself
   --pull              Pull them from ghcr.io/neodeskapp
   --release VERSION   Check and install a signed release (also with --native).
 
@@ -127,6 +130,7 @@ parse_args() {
 			shift
 			;;
 		--no-setup) PASS+=(--no-setup) ;;
+		--load-unchecked-images) PASS+=(--load-unchecked-images) ;;
 		--yes | -y) ASSUME_YES=true PASS+=(--yes) ;;
 		--any-os) ANY_OS=true ;;
 		--help | -h)
