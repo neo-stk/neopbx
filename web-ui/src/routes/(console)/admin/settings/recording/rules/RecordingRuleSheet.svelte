@@ -33,8 +33,10 @@
 		ruleProblem,
 		announcementsFor,
 		ruleValues,
+		queueOptions,
 		serverWide,
-		takesKey
+		takesKey,
+		type QueueChoice
 	} from '#lib/recordings/recordings.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
@@ -53,6 +55,8 @@
 		rule: RecordingRule | null;
 		extensions: readonly ExtensionChoice[];
 		trunks: readonly TrunkChoice[];
+		/** The queues the person may see; a queue rule picks one of its department's */
+		queues: readonly QueueChoice[];
 		departments: readonly Department[];
 		/** Whether the person may make rules of the whole server (a system role) */
 		systemWide: boolean;
@@ -60,7 +64,7 @@
 		onsaved: (r: RecordingRule) => void;
 	}
 
-	let { rule, extensions, trunks, departments, systemWide, onclose, onsaved }: Props = $props();
+	let { rule, extensions, trunks, queues, departments, systemWide, onclose, onsaved }: Props = $props();
 
 	const adding = untrack(() => rule === null);
 
@@ -107,6 +111,17 @@
 	});
 
 	const applies = $derived(form.values.applies_to);
+	const queueChoices = $derived(
+		queueOptions(queues, form.values.department_id, t('recording_rules.pick_queue'))
+	);
+	// Another department of a queue rule: its queue is picked anew
+	let shownDepartment = untrack(() => form.values.department_id);
+	$effect(() => {
+		const department = form.values.department_id;
+		if (department === shownDepartment) return;
+		shownDepartment = department;
+		if (untrack(() => applies) === 'queue') form.values.target_id = '';
+	});
 	const announceChoices = $derived(
 		announcementsFor(applies).map((a) => ({
 			value: a,
@@ -186,15 +201,11 @@
 						/>{/snippet}
 				</Field>
 			{:else if applies === 'queue'}
-				<Field
-					label={t('recording_rules.field_queue')}
-					hint={t('recording_rules.field_queue_hint')}
-					error={form.errors.target_id}
-					width="short"
-				>
-					{#snippet children(f)}<Input
+				<Field label={t('recording_rules.field_queue')} error={form.errors.target_id} width="medium">
+					{#snippet children(f)}<Select
 							{...f}
 							class="rule-queue"
+							options={queueChoices}
 							bind:value={form.values.target_id}
 						/>{/snippet}
 				</Field>

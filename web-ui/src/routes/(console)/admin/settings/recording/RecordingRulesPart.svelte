@@ -10,6 +10,7 @@
 	import { untrack } from 'svelte';
 	import { ApiError } from '#lib/api/client.ts';
 	import { allDepartments, type Department } from '#lib/api/departments.ts';
+	import { allQueues } from '#lib/api/queues.ts';
 	import { allExtensions, type ExtensionChoice } from '#lib/api/ringgroups.ts';
 	import {
 		allTrunks,
@@ -26,7 +27,8 @@
 		MODE_KEY,
 		RULE_DIRECTION_KEY,
 		serverWide,
-		targetText
+		targetText,
+		type QueueChoice
 	} from '#lib/recordings/recordings.ts';
 	import { can, canWrite, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -73,16 +75,19 @@
 	let extensions = $state.raw<ExtensionChoice[]>([]);
 	let trunks = $state.raw<TrunkChoice[]>([]);
 	let departments = $state.raw<Department[]>([]);
+	let queues = $state.raw<QueueChoice[]>([]);
 	async function loadChoices() {
 		const none = Promise.resolve([]);
-		const [x, tr, d] = await Promise.allSettled([
+		const [x, tr, d, q] = await Promise.allSettled([
 			can('extension.view') ? allExtensions() : none,
 			can('trunk.view') ? allTrunks() : none,
-			can('department.view') ? allDepartments() : none
+			can('department.view') ? allDepartments() : none,
+			can('queue.view') ? allQueues() : none
 		]);
 		extensions = x.status === 'fulfilled' ? x.value : [];
 		trunks = tr.status === 'fulfilled' ? tr.value : [];
 		departments = d.status === 'fulfilled' ? d.value : [];
+		queues = q.status === 'fulfilled' ? q.value : [];
 	}
 
 	$effect(() => {
@@ -96,7 +101,8 @@
 	const lookups = $derived({
 		extension: (id: string) => extensions.find((x) => x.id === id),
 		trunk: (id: string) => trunks.find((x) => x.id === id),
-		department: (id: string) => departments.find((d) => d.id === id)?.name
+		department: (id: string) => departments.find((d) => d.id === id)?.name,
+		queue: (id: string) => queues.find((q) => q.id === id)
 	});
 
 	let editing = $state<{ rule: RecordingRule | null } | null>(null);
@@ -236,6 +242,7 @@
 			rule={editing.rule}
 			{extensions}
 			{trunks}
+			{queues}
 			{departments}
 			{systemWide}
 			onclose={() => (editing = null)}
