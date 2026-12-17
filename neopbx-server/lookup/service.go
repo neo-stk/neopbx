@@ -63,6 +63,9 @@ type Service struct {
 	journal chan journalJob
 	logged  map[string]bool
 	order   []string
+	// queues are the providers' own queues of calls to log, by provider
+	// id, each with its own worker while Run runs (journal.go).
+	queues map[int64]chan providerJob
 }
 
 type cacheKey struct {

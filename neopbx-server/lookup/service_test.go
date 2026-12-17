@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -630,5 +631,65 @@ func TestARedirectFromHTTPSToHTTPIsRefused(t *testing.T) {
 	same, _ := http.NewRequest(http.MethodGet, "https://desk.example/b", nil)
 	if err := c.CheckRedirect(same, []*http.Request{first}); err != nil {
 		t.Errorf("https to https: %v", err)
+	}
+}
+
+// A provider whose journal requests time out, with its retries, holds up
+// only its own calls: another provider of the department logs every
+// ended call at once (#648).
+func TestASlowProviderHoldsUpOnlyItsOwnCallJournal(t *testing.T) {
+	f := newFixture(t)
+	release := make(chan struct{})
+	defer close(release)
+	provider := func(hang bool) (*httptest.Server, *atomic.Int32) {
+		var logged atomic.Int32
+		api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case r.Method == http.MethodGet && r.URL.Path == "/contacts":
+				_, _ = io.WriteString(w, `{"contacts":[{"id":"c-9","first_name":"Nora","last_name":"Vogel"}]}`)
+			case r.Method == http.MethodPost && r.URL.Path == "/calls":
+				if hang {
+					select {
+					case <-release:
+					case <-r.Context().Done():
+					}
+					return
+				}
+				logged.Add(1)
+				w.WriteHeader(http.StatusCreated)
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+		t.Cleanup(api.Close)
+		return api, &logged
+	}
+	tpl, _ := Shipped(TemplateRESTJSON)
+	add := func(name string, api *httptest.Server) {
+		p := Provider{Name: name, Template: tpl.ID, Enabled: true, BaseURL: api.URL, AuthKind: AuthAPIKey, AuthHeader: tpl.AuthHeader,
+			AllowedNetworks: []string{"127.0.0.0/8"}, TimeoutMS: 1000, CacheSeconds: 60, LogCalls: true, Mapping: tpl.Mapping}
+		p.SealedSecret, _ = f.s.SealSecret("key", api.URL)
+		f.save(p)
+	}
+	slow, _ := provider(true)
+	fast, logged := provider(false)
+	add("Slow CRM", slow)
+	add("Fast CRM", fast)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go f.s.Run(ctx)
+	j := f.s.Journal(engine.NewMemoryJournal())
+	start := time.Date(2026, 12, 6, 8, 0, 0, 0, time.UTC)
+	for i := range 3 {
+		_ = j.Save(ctx, engine.CallRecord{ID: fmt.Sprintf("call-%d", i), Direction: engine.DirectionInbound, DepartmentID: "1",
+			From: engine.Party{Number: nora}, To: engine.Party{Extension: "201", Name: "Lea Brandt", ExtensionID: "9"},
+			StartedAt: start, AnsweredAt: start.Add(5 * time.Second), EndedAt: start.Add(65 * time.Second), Outcome: engine.OutcomeAnswered})
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for logged.Load() < 3 {
+		if time.Now().After(deadline) {
+			t.Fatalf("the fast provider logged %d of 3 calls while the slow one timed out", logged.Load())
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

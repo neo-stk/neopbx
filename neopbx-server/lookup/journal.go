@@ -9,15 +9,17 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // "Log this call": when a call with an outside number ends, each provider
 // of the call's department that has a journal request and LogCalls on
 // gets it, filled with the call's values, for the contact the number
 // belongs to. A number no provider knows is not logged. The requests run
-// in the background, one after the other, with two more tries after a
-// timeout, a failed connection or a 5xx answer; the call engine never
-// waits for them.
+// in the background, each provider's one after the other in its own queue
+// and worker, with two more tries after a timeout, a failed connection or
+// a 5xx answer, so a provider that is down or slow holds up only its own
+// calls (#648); the call engine never waits for them.
 
 // journalJob is one ended call.
 type journalJob struct {
@@ -81,8 +83,14 @@ func (s *Service) LogCall(rec engine.CallRecord) {
 }
 
 // Run sends the queued calls until ctx ends. The server runs it as the
-// job "lookup journal".
+// job "lookup journal". It hands each call to the queue of every provider
+// that logs it; the providers' workers end with ctx.
 func (s *Service) Run(ctx context.Context) {
+	defer func() {
+		s.mu.Lock()
+		s.queues = nil
+		s.mu.Unlock()
+	}()
 	for {
 		select {
 		case <-ctx.Done():
@@ -91,6 +99,71 @@ func (s *Service) Run(ctx context.Context) {
 			s.sendJournal(ctx, job.rec)
 		}
 	}
+}
+
+// providerQueue is how many calls one provider's queue holds.
+const providerQueue = 1000
+
+// providerJob is one ended call for one provider.
+type providerJob struct {
+	p          Provider
+	rec        engine.CallRecord
+	e164       string
+	plan       *numbering.Plan
+	ext, agent string
+}
+
+// queueFor hands a call to the provider's queue, and starts its worker on
+// the first. A full queue drops the call for that provider alone.
+func (s *Service) queueFor(ctx context.Context, j providerJob) {
+	s.mu.Lock()
+	if s.queues == nil {
+		s.queues = map[int64]chan providerJob{}
+	}
+	q := s.queues[j.p.ID]
+	if q == nil {
+		q = make(chan providerJob, providerQueue)
+		s.queues[j.p.ID] = q
+		go s.providerWorker(ctx, q)
+	}
+	s.mu.Unlock()
+	select {
+	case q <- j:
+	default:
+		s.log.Warn("lookup: the provider's call journal queue is full, a call is not logged there", "provider", j.p.ID, "call", j.rec.ID)
+	}
+}
+
+// providerWorker logs one provider's calls one after the other until ctx
+// ends.
+func (s *Service) providerWorker(ctx context.Context, q chan providerJob) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case j := <-q:
+			s.logAt(ctx, j)
+		}
+	}
+}
+
+// logAt logs a call at one provider: the contact the number belongs to,
+// then the journal request.
+func (s *Service) logAt(ctx context.Context, j providerJob) {
+	p := j.p
+	lctx, cancel := context.WithTimeout(ctx, time.Duration(p.TimeoutMS*len(p.Mapping.NumberFormats)+p.TimeoutMS)*time.Millisecond)
+	contact, err := s.lookupOne(lctx, p, j.plan, j.e164)
+	cancel()
+	if err != nil || contact == nil {
+		return
+	}
+	vars := JournalVars(j.rec, j.ext, j.agent)
+	format := p.Mapping.NumberFormats[0]
+	for k, v := range numberVars(j.plan, j.e164, format) {
+		vars[k] = v
+	}
+	vars["contact.id"], vars["contact.name"] = contact.ID, contact.Display()
+	s.journalTo(ctx, p, vars)
 }
 
 // outside returns the outside party's number of a call in E.164.
@@ -179,19 +252,7 @@ func (s *Service) sendJournal(ctx context.Context, rec engine.CallRecord) {
 		if !p.LogCalls || p.Mapping.Journal == nil {
 			continue
 		}
-		lctx, cancel := context.WithTimeout(ctx, time.Duration(p.TimeoutMS*len(p.Mapping.NumberFormats)+p.TimeoutMS)*time.Millisecond)
-		contact, err := s.lookupOne(lctx, p, plan, e164)
-		cancel()
-		if err != nil || contact == nil {
-			continue
-		}
-		vars := JournalVars(rec, ext, agent)
-		format := p.Mapping.NumberFormats[0]
-		for k, v := range numberVars(plan, e164, format) {
-			vars[k] = v
-		}
-		vars["contact.id"], vars["contact.name"] = contact.ID, contact.Display()
-		s.journalTo(ctx, p, vars)
+		s.queueFor(ctx, providerJob{p: p, rec: rec, e164: e164, plan: plan, ext: ext, agent: agent})
 	}
 }
 
