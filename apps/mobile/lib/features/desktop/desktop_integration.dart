@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/platform/desktop_platform.dart';
 import '../../core/platform/windows_registry.dart';
+import 'app_image.dart';
 
 /// The schemes the app always takes: setup links, the identity provider's
 /// way back and the fax printer's link (#1720).
@@ -50,7 +51,8 @@ class DesktopIntegration {
   static const desktopId = 'org.neopbx.app';
 
   /// What the system starts: the AppImage itself when the app runs from one.
-  String get _program => _platform == TargetPlatform.linux ? (_env['APPIMAGE'] ?? _exe) : _exe;
+  String get _program =>
+      _platform == TargetPlatform.linux ? (ownAppImage(executable: _exe, environment: _env) ?? _exe) : _exe;
 
   String? get _home => _env['HOME'];
 
