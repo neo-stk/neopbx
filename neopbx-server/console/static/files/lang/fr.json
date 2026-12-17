@@ -6641,6 +6641,7 @@
       "add_person": "Ajouter une personne",
       "add_title": "Ajouter une personne à l’appel",
       "and": "{first} et {second}",
+      "emergency_may_not_be_out": "L'appel d'urgence n'est peut-être pas parti. Utilisez un autre téléphone si vous le pouvez. Nouvel essai en cours.",
       "emergency_not_placed": "L'appel d'urgence n'est pas parti. Utilisez un autre téléphone.",
       "emergency_open": "Ouvrir l'application Téléphone",
       "emergency_text": "Les numéros d'urgence passent toujours par l'application Téléphone de l'appareil, jamais par NeoPBX.",

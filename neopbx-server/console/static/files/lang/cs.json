@@ -6641,6 +6641,7 @@
       "add_person": "Přidat osobu",
       "add_title": "Přidat osobu do hovoru",
       "and": "{first} a {second}",
+      "emergency_may_not_be_out": "Tísňové volání možná neodešlo. Pokud můžeš, použij jiný telefon. Stále se zkouší.",
       "emergency_not_placed": "Tísňové volání se neuskutečnilo. Použijte jiný telefon.",
       "emergency_open": "Otevřít aplikaci Telefon",
       "emergency_text": "Tísňová čísla volá přímo telefon, nikdy NeoPBX.",

@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "Het gesprek kon niet worden overgenomen. Het blijft op {device}.",
   "callElsewhereTakeHere": "Hier overnemen",
   "callElsewhereTaking": "Gesprek wordt overgenomen…",
+  "callEmergencyMayNotBeOut": "De noodoproep is misschien niet uitgegaan. Gebruik een andere telefoon als dat kan. Er wordt nog geprobeerd.",
   "callEmergencyNotPlaced": "De noodoproep is niet uitgegaan. Gebruik een andere telefoon.",
   "callEmergencyOpen": "Telefoon-app openen",
   "callEmergencyText": "Noodnummers gaan altijd via de eigen telefoon-app van je toestel, nooit via NeoPBX.",

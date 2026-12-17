@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "L'appel n'a pas pu être repris. Il reste sur {device}.",
   "callElsewhereTakeHere": "Le reprendre ici",
   "callElsewhereTaking": "Reprise de l'appel…",
+  "callEmergencyMayNotBeOut": "L'appel d'urgence n'est peut-être pas parti. Utilisez un autre téléphone si vous le pouvez. Nouvel essai en cours.",
   "callEmergencyNotPlaced": "L'appel d'urgence n'est pas parti. Utilisez un autre téléphone.",
   "callEmergencyOpen": "Ouvrir l'application Téléphone",
   "callEmergencyText": "Les numéros d'urgence passent toujours par l'application Téléphone de l'appareil, jamais par NeoPBX.",

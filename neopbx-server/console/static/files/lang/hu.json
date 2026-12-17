@@ -6641,6 +6641,7 @@
       "add_person": "Személy hozzáadása",
       "add_title": "Személy hozzáadása a híváshoz",
       "and": "{first} és {second}",
+      "emergency_may_not_be_out": "Lehet, hogy a segélyhívás nem ment ki. Ha tudsz, használj másik telefont. A próbálkozás folytatódik.",
       "emergency_not_placed": "A segélyhívás nem ment ki. Használj másik telefont.",
       "emergency_open": "Telefon alkalmazás megnyitása",
       "emergency_text": "A segélyhívó számok mindig a telefon saját tárcsázóján keresztül indulnak, soha nem a NeoPBX-en.",

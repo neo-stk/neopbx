@@ -197,6 +197,13 @@ enum CallNoticeKind {
   /// back, and the other side may still be connected (#2324).
   hangupDropped,
 
+  /// An emergency call rings while its server restarts and the socket has
+  /// been down a few seconds: it may not have gone out (#2324).
+  emergencyMayNotBeOut,
+
+  /// The socket of that emergency call is back: its notice goes (#2324).
+  emergencyBack,
+
   /// The call went to the person's fax box ("Take as fax").
   faxTaken,
 

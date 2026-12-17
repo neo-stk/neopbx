@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "Çağrı devralınamadı. {device} üzerinde kalıyor.",
   "callElsewhereTakeHere": "Burada devral",
   "callElsewhereTaking": "Çağrı devralınıyor…",
+  "callEmergencyMayNotBeOut": "Acil arama gitmemiş olabilir. Yapabiliyorsan başka bir telefon kullan. Hâlâ deneniyor.",
   "callEmergencyNotPlaced": "Acil arama yapılamadı. Başka bir telefon kullanın.",
   "callEmergencyOpen": "Telefon uygulamasını aç",
   "callEmergencyText": "Acil numaralar her zaman telefonun kendi arama uygulamasından aranır, asla NeoPBX üzerinden aranmaz.",

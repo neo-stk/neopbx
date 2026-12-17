@@ -6641,6 +6641,7 @@
       "add_person": "Kişi ekle",
       "add_title": "Aramaya bir kişi ekle",
       "and": "{first} ve {second}",
+      "emergency_may_not_be_out": "Acil arama gitmemiş olabilir. Yapabiliyorsan başka bir telefon kullan. Hâlâ deneniyor.",
       "emergency_not_placed": "Acil arama yapılamadı. Başka bir telefon kullanın.",
       "emergency_open": "Telefon uygulamasını aç",
       "emergency_text": "Acil numaralar her zaman telefonun kendi arama uygulamasından aranır, asla NeoPBX üzerinden aranmaz.",

@@ -102,6 +102,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get callElsewhereTaking => '通話を引き継いでいます…';
 
   @override
+  String get callEmergencyMayNotBeOut => '緊急通報が発信されていない可能性があります。できれば別の電話を使ってください。引き続き試行しています。';
+
+  @override
   String get callEmergencyNotPlaced => '緊急通報は発信されませんでした。別の電話を使ってください。';
 
   @override

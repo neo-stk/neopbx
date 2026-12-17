@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "تعذّر تولّي المكالمة. تبقى على {device}.",
   "callElsewhereTakeHere": "استلامها هنا",
   "callElsewhereTaking": "جارٍ تولّي المكالمة…",
+  "callEmergencyMayNotBeOut": "ربما لم تُجرَ مكالمة الطوارئ. استخدم هاتفًا آخر إن أمكنك. ما زالت المحاولة جارية.",
   "callEmergencyNotPlaced": "لم تخرج مكالمة الطوارئ. استخدم هاتفًا آخر.",
   "callEmergencyOpen": "فتح تطبيق الاتصال",
   "callEmergencyText": "تُجرى مكالمات الطوارئ عبر تطبيق الاتصال في الهاتف وليس عبر NeoPBX.",

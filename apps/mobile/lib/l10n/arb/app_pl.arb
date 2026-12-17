@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "Nie udało się przejąć połączenia. Zostaje na {device}.",
   "callElsewhereTakeHere": "Przejmij tutaj",
   "callElsewhereTaking": "Przejmowanie połączenia…",
+  "callEmergencyMayNotBeOut": "Połączenie alarmowe mogło nie wyjść. Jeśli możesz, użyj innego telefonu. Wciąż próbujemy.",
   "callEmergencyNotPlaced": "Połączenie alarmowe nie zostało wykonane. Użyj innego telefonu.",
   "callEmergencyOpen": "Otwórz aplikację Telefon",
   "callEmergencyText": "Numery alarmowe są zawsze wybierane przez aplikację Telefon, nigdy przez NeoPBX.",

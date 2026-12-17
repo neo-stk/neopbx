@@ -325,7 +325,15 @@ class _FakeSipUa implements ce.SipUserAgent {
 
   // Hang-ups this fake holds back, as the SIP client does without a socket
   // (#2324): sent when [sendHangups] runs
-  int heldHangups = 0;
+  int _heldHangups = 0;
+  int get heldHangups => _heldHangups;
+  set heldHangups(int count) {
+    _heldHangups = count;
+    onPendingHangups?.call(count);
+  }
+
+  @override
+  void Function(int count)? onPendingHangups;
   final List<Completer<void>> _hangupsGone = <Completer<void>>[];
   @override
   int get pendingHangups => heldHangups;
@@ -462,6 +470,7 @@ class _FakeSipUa implements ce.SipUserAgent {
   /// socket is down while the phone stays registered (#2311).
   void simulateServerRestart() {
     connected = false;
+    onStep?.call(ce.SipStep.serverRestart, 0, null);
     onDisconnected?.call(ce.sipCloseRestartHeld, 'the server restarts');
   }
 
@@ -469,6 +478,7 @@ class _FakeSipUa implements ce.SipUserAgent {
   /// waits in the keeper.
   void simulateSocketBack() {
     connected = true;
+    onStep?.call(ce.SipStep.socketOpen, 0, null);
     onConnected?.call();
   }
 
@@ -1219,6 +1229,7 @@ void main() {
         idleUnregisterAfter: const Duration(milliseconds: 40),
         hangupWaitWhileIdle: const Duration(milliseconds: 400),
         hangupWaitOnSignOut: const Duration(milliseconds: 300),
+        emergencyRestartNoticeAfter: const Duration(milliseconds: 150),
         emergencyRegistrationWait: const Duration(milliseconds: 300),
         emergencyCheckWait: const Duration(milliseconds: 200),
         onMissedCall: (sysId, party) async => missedCalls.add((sysId, party)),
@@ -1559,6 +1570,62 @@ void main() {
       expect(ua.stopped, isTrue);
       expect(notices.map((x) => x.kind), isNot(contains(CallNoticeKind.hangupDropped)));
     });
+
+    // An emergency call that rings while its server restarts: after a few
+    // seconds without a socket the person is told it may not have gone out;
+    // the notice goes when the socket is back, and the "not placed" one
+    // replaces it when the restart ends without one (#2324 review 99)
+    Future<void> ringingEmergencyInRestart() async {
+      callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      await sync([_system('fernhill')]);
+      dialer.canDialResult = false;
+      await service.call('112');
+      await _pumpMicrotasks();
+      expect(uas['fernhill']!.dialedTargets, ['112']);
+      // What placing it said ("through the phone system") is not this test's
+      expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyThroughPhoneSystem]);
+      notices.clear();
+      uas['fernhill']!.simulateServerRestart();
+      await _pumpMicrotasks();
+    }
+
+    test('an emergency call ringing in a restart says after a few seconds that it may not have gone out', () async {
+      await ringingEmergencyInRestart();
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(notices, isEmpty, reason: 'told before the few seconds were over');
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyMayNotBeOut]);
+      expect(notices.single.number, '112');
+    });
+
+    test('the notice that an emergency call may not have gone out goes when the socket is back', () async {
+      await ringingEmergencyInRestart();
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      uas['fernhill']!.simulateSocketBack();
+      await _pumpMicrotasks();
+      expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyMayNotBeOut, CallNoticeKind.emergencyBack]);
+    });
+
+    test('a socket back within the few seconds says nothing about the emergency call', () async {
+      await ringingEmergencyInRestart();
+      uas['fernhill']!.simulateSocketBack();
+      await _pumpMicrotasks();
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      expect(notices, isEmpty);
+    });
+
+    test(
+      'an emergency call whose restart ends without a socket says it was not placed after the first notice',
+      () async {
+        await ringingEmergencyInRestart();
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        uas['fernhill']!.sessions.last.simulateRemoteEnd(statusCode: 0, cause: 'connection_error');
+        await _pumpMicrotasks();
+        uas['fernhill']!.simulateSocketBack();
+        await _pumpMicrotasks();
+        expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyMayNotBeOut, CallNoticeKind.emergencyNotPlaced]);
+      },
+    );
 
     test(
       'an emergency call the phone system lost before it was answered says it was not placed (review 96 B3)',

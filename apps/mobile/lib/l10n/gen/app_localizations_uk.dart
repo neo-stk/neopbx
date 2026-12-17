@@ -102,6 +102,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String get callElsewhereTaking => 'Дзвінок переймається…';
 
   @override
+  String get callEmergencyMayNotBeOut =>
+      'Екстрений виклик, можливо, не пішов. Якщо можеш, скористайся іншим телефоном. Спроби тривають.';
+
+  @override
   String get callEmergencyNotPlaced => 'Екстрений виклик не відбувся. Скористайтеся іншим телефоном.';
 
   @override

@@ -103,6 +103,10 @@ class AppLocalizationsFi extends AppLocalizations {
   String get callElsewhereTaking => 'Otetaan puhelua…';
 
   @override
+  String get callEmergencyMayNotBeOut =>
+      'Hätäpuhelu ei ehkä lähtenyt. Käytä toista puhelinta, jos voit. Yritetään yhä.';
+
+  @override
   String get callEmergencyNotPlaced => 'Hätäpuhelu ei lähtenyt. Käytä toista puhelinta.';
 
   @override

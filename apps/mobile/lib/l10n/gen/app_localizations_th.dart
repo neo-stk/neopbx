@@ -102,6 +102,10 @@ class AppLocalizationsTh extends AppLocalizations {
   String get callElsewhereTaking => 'กำลังรับสายต่อ…';
 
   @override
+  String get callEmergencyMayNotBeOut =>
+      'การโทรฉุกเฉินอาจยังไม่ได้ออกไป ใช้โทรศัพท์เครื่องอื่นถ้าทำได้ ระบบยังพยายามอยู่';
+
+  @override
   String get callEmergencyNotPlaced => 'การโทรฉุกเฉินไม่ได้ออกไป โปรดใช้โทรศัพท์เครื่องอื่น';
 
   @override

@@ -6641,6 +6641,7 @@
       "add_person": "Aggiungi persona",
       "add_title": "Aggiungi una persona alla chiamata",
       "and": "{first} e {second}",
+      "emergency_may_not_be_out": "La chiamata di emergenza potrebbe non essere partita. Usa un altro telefono se puoi. Si sta ancora provando.",
       "emergency_not_placed": "La chiamata di emergenza non è partita. Usa un altro telefono.",
       "emergency_open": "Apri tastierino del telefono",
       "emergency_text": "I numeri di emergenza passano sempre dal tastierino del telefono, mai da NeoPBX.",

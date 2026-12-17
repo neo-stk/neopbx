@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "通話を引き継げませんでした。{device} のままです。",
   "callElsewhereTakeHere": "ここで受ける",
   "callElsewhereTaking": "通話を引き継いでいます…",
+  "callEmergencyMayNotBeOut": "緊急通報が発信されていない可能性があります。できれば別の電話を使ってください。引き続き試行しています。",
   "callEmergencyNotPlaced": "緊急通報は発信されませんでした。別の電話を使ってください。",
   "callEmergencyOpen": "電話アプリを開く",
   "callEmergencyText": "緊急通報番号は NeoPBX ではなく、端末の標準の電話アプリから発信します。",

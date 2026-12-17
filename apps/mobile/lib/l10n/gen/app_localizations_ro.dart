@@ -104,6 +104,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get callElsewhereTaking => 'Se preia apelul…';
 
   @override
+  String get callEmergencyMayNotBeOut =>
+      'Apelul de urgență poate nu a plecat. Folosește alt telefon dacă poți. Se încearcă în continuare.';
+
+  @override
   String get callEmergencyNotPlaced => 'Apelul de urgență nu a plecat. Folosește alt telefon.';
 
   @override

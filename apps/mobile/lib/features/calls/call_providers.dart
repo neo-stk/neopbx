@@ -144,6 +144,9 @@ final callEngineBuilderProvider = Provider<CallEngineBuilder?>((ref) => null);
 abstract interface class WaitingHangups {
   bool get hasPendingHangups;
 
+  /// [hasPendingHangups] each time it may have changed.
+  Stream<bool> get pendingChanges;
+
   /// Waits at most [limit]: true when no hang-up waits any more.
   Future<bool> sendWaitingHangups(Duration limit);
 }

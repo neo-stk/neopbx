@@ -103,6 +103,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get callElsewhereTaking => 'Mengambil panggilan…';
 
   @override
+  String get callEmergencyMayNotBeOut =>
+      'Panggilan darurat mungkin belum keluar. Gunakan telepon lain jika bisa. Masih dicoba.';
+
+  @override
   String get callEmergencyNotPlaced => 'Panggilan darurat tidak terkirim. Gunakan telepon lain.';
 
   @override

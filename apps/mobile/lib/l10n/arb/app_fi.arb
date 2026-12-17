@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "Puhelua ei voitu ottaa. Se jää laitteeseen {device}.",
   "callElsewhereTakeHere": "Ota tähän",
   "callElsewhereTaking": "Otetaan puhelua…",
+  "callEmergencyMayNotBeOut": "Hätäpuhelu ei ehkä lähtenyt. Käytä toista puhelinta, jos voit. Yritetään yhä.",
   "callEmergencyNotPlaced": "Hätäpuhelu ei lähtenyt. Käytä toista puhelinta.",
   "callEmergencyOpen": "Avaa puhelinsovellus",
   "callEmergencyText": "Hätänumerot soitetaan aina puhelimen omalla puhelinsovelluksella, ei koskaan NeoPBX:n kautta.",

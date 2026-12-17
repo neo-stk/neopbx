@@ -307,6 +307,12 @@ abstract class AppLocalizations {
   /// **'Taking the call…'**
   String get callElsewhereTaking;
 
+  /// Product key mobile.call.emergency_may_not_be_out
+  ///
+  /// In en, this message translates to:
+  /// **'The emergency call may not have gone out. Use another phone if you can. Still trying.'**
+  String get callEmergencyMayNotBeOut;
+
   /// Product key mobile.call.emergency_not_placed
   ///
   /// In en, this message translates to:

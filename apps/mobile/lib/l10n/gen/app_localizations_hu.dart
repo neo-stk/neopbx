@@ -104,6 +104,10 @@ class AppLocalizationsHu extends AppLocalizations {
   String get callElsewhereTaking => 'Hívás átvétele…';
 
   @override
+  String get callEmergencyMayNotBeOut =>
+      'Lehet, hogy a segélyhívás nem ment ki. Ha tudsz, használj másik telefont. A próbálkozás folytatódik.';
+
+  @override
   String get callEmergencyNotPlaced => 'A segélyhívás nem ment ki. Használj másik telefont.';
 
   @override

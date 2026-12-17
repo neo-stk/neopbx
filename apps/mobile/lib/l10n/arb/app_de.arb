@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "Der Anruf konnte nicht übernommen werden. Er bleibt auf {device}.",
   "callElsewhereTakeHere": "Hier übernehmen",
   "callElsewhereTaking": "Anruf wird übernommen…",
+  "callEmergencyMayNotBeOut": "Der Notruf ist vielleicht nicht abgesetzt worden. Nutze ein anderes Telefon, wenn du kannst. Es wird weiter versucht.",
   "callEmergencyNotPlaced": "Der Notruf wurde nicht abgesetzt. Nutze ein anderes Telefon.",
   "callEmergencyOpen": "Telefon-App öffnen",
   "callEmergencyText": "Notrufe gehen immer über die Telefon-App deines Geräts, nie über NeoPBX.",

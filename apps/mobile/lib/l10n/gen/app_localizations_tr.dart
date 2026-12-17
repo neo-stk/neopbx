@@ -102,6 +102,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get callElsewhereTaking => 'Çağrı devralınıyor…';
 
   @override
+  String get callEmergencyMayNotBeOut =>
+      'Acil arama gitmemiş olabilir. Yapabiliyorsan başka bir telefon kullan. Hâlâ deneniyor.';
+
+  @override
   String get callEmergencyNotPlaced => 'Acil arama yapılamadı. Başka bir telefon kullanın.';
 
   @override

@@ -102,6 +102,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get callElsewhereTaking => 'Đang nhận cuộc gọi…';
 
   @override
+  String get callEmergencyMayNotBeOut =>
+      'Cuộc gọi khẩn cấp có thể chưa đi. Hãy dùng điện thoại khác nếu có thể. Vẫn đang thử.';
+
+  @override
   String get callEmergencyNotPlaced => 'Cuộc gọi khẩn cấp chưa được thực hiện. Hãy dùng điện thoại khác.';
 
   @override

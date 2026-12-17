@@ -180,14 +180,21 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
     socket, or the connection was lost without a restart, the app says the other side may still
     be connected, and once the hang-up goes out it says so.
   - The app does not stop while a hang-up waits: off the screen it stays awake for up to two
-    minutes, a sign-out waits up to 5 seconds, and Quit on a computer waits up to 5 seconds and
-    then asks, saying the other side may still be connected. A hang-up given up at a stop is
-    said as such.
+    minutes (on a phone the system may suspend it sooner; the hang-up then goes out when the app
+    runs again), and a sign-out waits up to 5 seconds. On a computer, every way to quit waits up
+    to 5 seconds and then asks, saying the other side may still be connected: Quit in the tray,
+    closing the window (also without a tray) and quitting for an update, which waits. A hang-up
+    given up at a stop is said as such.
   - An answer, hold, resume, key or transfer waits at most those 30 seconds. One that cannot go
     out leaves the call as it was and the app says it did not go through; a call whose answer
     could not go out ends and never shows as connected. One of a call hung up meanwhile is dropped.
   - A ringing outgoing call whose server does not come back within 30 seconds ends as a failure
-    (an emergency number says it was not placed), and its CANCEL goes out on the next socket.
+    (an emergency number says it was not placed), and its CANCEL goes out on the next socket. An
+    answer that still comes, also after a later failed attempt or for a call cancelled in the
+    restart, gets its ACK and BYE.
+  - An emergency number that rings while its socket is down says after 5 seconds that it may not
+    have gone out and to use another phone if possible, until the socket is back or "not placed"
+    replaces it. Emergency notices stay until closed; other notices wait behind them.
   - An answer's 200 OK is sent again until its ACK comes, and after 32 seconds without one the
     call ends with a BYE and the app says the answer did not go through.
 - The Helm chart runs no keeper, so on Kubernetes a server restart ends the web callers' calls.

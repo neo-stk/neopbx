@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "कॉल नहीं ली जा सकी। यह {device} पर रहेगी।",
   "callElsewhereTakeHere": "यहाँ लें",
   "callElsewhereTaking": "कॉल ली जा रही है…",
+  "callEmergencyMayNotBeOut": "आपातकालीन कॉल शायद नहीं गई। हो सके तो दूसरा फ़ोन इस्तेमाल करें। कोशिश जारी है।",
   "callEmergencyNotPlaced": "आपातकालीन कॉल नहीं गई। किसी दूसरे फ़ोन का इस्तेमाल करें।",
   "callEmergencyOpen": "फ़ोन डायलर खोलें",
   "callEmergencyText": "आपातकालीन नंबर हमेशा फ़ोन के अपने डायलर से लगाए जाते हैं, कभी NeoPBX से नहीं।",

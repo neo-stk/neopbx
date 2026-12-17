@@ -103,6 +103,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get callElsewhereTaking => 'Presa della chiamata…';
 
   @override
+  String get callEmergencyMayNotBeOut =>
+      'La chiamata di emergenza potrebbe non essere partita. Usa un altro telefono se puoi. Si sta ancora provando.';
+
+  @override
   String get callEmergencyNotPlaced => 'La chiamata di emergenza non è partita. Usa un altro telefono.';
 
   @override

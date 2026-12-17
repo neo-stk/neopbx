@@ -103,6 +103,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String get callElsewhereTaking => 'कॉल ली जा रही है…';
 
   @override
+  String get callEmergencyMayNotBeOut =>
+      'आपातकालीन कॉल शायद नहीं गई। हो सके तो दूसरा फ़ोन इस्तेमाल करें। कोशिश जारी है।';
+
+  @override
   String get callEmergencyNotPlaced => 'आपातकालीन कॉल नहीं गई। किसी दूसरे फ़ोन का इस्तेमाल करें।';
 
   @override

@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "无法接过通话。通话仍在 {device} 上。",
   "callElsewhereTakeHere": "在这里接听",
   "callElsewhereTaking": "正在接过通话…",
+  "callEmergencyMayNotBeOut": "紧急呼叫可能没有拨出。如有可能，请使用另一部电话。仍在尝试。",
   "callEmergencyNotPlaced": "紧急电话没有拨出。请改用其他电话。",
   "callEmergencyOpen": "打开电话应用",
   "callEmergencyText": "紧急号码始终通过手机自带的拨号应用拨打，不会通过 NeoPBX。",

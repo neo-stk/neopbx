@@ -102,6 +102,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callElsewhereTaking => 'Taking the call…';
 
   @override
+  String get callEmergencyMayNotBeOut =>
+      'The emergency call may not have gone out. Use another phone if you can. Still trying.';
+
+  @override
   String get callEmergencyNotPlaced => 'The emergency call did not go out. Use another phone.';
 
   @override

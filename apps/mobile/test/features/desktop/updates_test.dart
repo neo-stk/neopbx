@@ -608,6 +608,9 @@ void main() {
       await dir.delete(recursive: true);
     });
 
+    var hangups = _WaitingHangups();
+    setUp(() => hangups = _WaitingHangups());
+
     ProviderContainer start({String kind = 'exe', bool admin = true, bool replaceable = true}) {
       final c = ProviderContainer(
         overrides: [
@@ -626,6 +629,7 @@ void main() {
           updateResultFileProvider.overrideWithValue(resultFile),
           installGateProvider.overrideWithValue(gate),
           desktopPolicyProvider.overrideWith((ref) async => policy),
+          waitingHangupsProvider.overrideWithValue(hangups),
         ],
       );
       addTearDown(c.dispose);
@@ -801,6 +805,16 @@ void main() {
         await c.read(packageInstallerProvider)(File('x.exe'), 'exe', AppVersion.parse('1.1.0')!);
       }
       expect(seen, [false, true]);
+    });
+
+    test('a hang-up that has not reached its server holds the install back, so Quit asks about it (#2324)', () async {
+      final c = start();
+      await c.read(updatesProvider.notifier).check();
+      hangups.set(true);
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.notNow);
+      expect(installed, isEmpty);
+      hangups.set(false);
+      expect(await c.read(updatesProvider.notifier).installNow(), InstallOutcome.started);
     });
 
     test('a fax being sent holds the install back', () async {
@@ -1128,4 +1142,28 @@ class _Calls implements CallStateSource {
 
   @override
   bool get microphoneAllowed => true;
+}
+
+/// Hang-ups a test lets wait for their server (#2324).
+class _WaitingHangups implements WaitingHangups {
+  bool waiting = false;
+  Duration? waited;
+  final _changes = StreamController<bool>.broadcast();
+
+  void set(bool now) {
+    waiting = now;
+    _changes.add(now);
+  }
+
+  @override
+  bool get hasPendingHangups => waiting;
+
+  @override
+  Stream<bool> get pendingChanges => _changes.stream;
+
+  @override
+  Future<bool> sendWaitingHangups(Duration limit) async {
+    waited = limit;
+    return !waiting;
+  }
 }

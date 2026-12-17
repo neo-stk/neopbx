@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "Samtalen kunne ikke tas over. Den blir på {device}.",
   "callElsewhereTakeHere": "Ta den her",
   "callElsewhereTaking": "Tar over samtalen…",
+  "callEmergencyMayNotBeOut": "Nødanropet har kanskje ikke gått ut. Bruk en annen telefon hvis du kan. Prøver fortsatt.",
   "callEmergencyNotPlaced": "Nødanropet gikk ikke ut. Bruk en annen telefon.",
   "callEmergencyOpen": "Åpne telefonappen",
   "callEmergencyText": "Nødnumre ringes alltid gjennom telefonens egen telefonapp, aldri gjennom NeoPBX.",

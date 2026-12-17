@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "Apelul nu a putut fi preluat. Rămâne pe {device}.",
   "callElsewhereTakeHere": "Preia aici",
   "callElsewhereTaking": "Se preia apelul…",
+  "callEmergencyMayNotBeOut": "Apelul de urgență poate nu a plecat. Folosește alt telefon dacă poți. Se încearcă în continuare.",
   "callEmergencyNotPlaced": "Apelul de urgență nu a plecat. Folosește alt telefon.",
   "callEmergencyOpen": "Deschide aplicația Telefon",
   "callEmergencyText": "Numerele de urgență se apelează întotdeauna prin aplicația Telefon a dispozitivului, niciodată prin NeoPBX.",

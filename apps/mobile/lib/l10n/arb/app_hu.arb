@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "A hívást nem sikerült átvenni. Marad itt: {device}.",
   "callElsewhereTakeHere": "Átvétel ide",
   "callElsewhereTaking": "Hívás átvétele…",
+  "callEmergencyMayNotBeOut": "Lehet, hogy a segélyhívás nem ment ki. Ha tudsz, használj másik telefont. A próbálkozás folytatódik.",
   "callEmergencyNotPlaced": "A segélyhívás nem ment ki. Használj másik telefont.",
   "callEmergencyOpen": "Telefon alkalmazás megnyitása",
   "callEmergencyText": "A segélyhívó számok mindig a telefon saját tárcsázóján keresztül indulnak, soha nem a NeoPBX-en.",

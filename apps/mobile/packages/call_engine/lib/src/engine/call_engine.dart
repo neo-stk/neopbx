@@ -237,6 +237,12 @@ class CallEngine {
   /// unless it has to (#2324).
   bool get hasPendingHangups => (_ua?.pendingHangups ?? 0) > 0;
 
+  final StreamController<bool> _pendingHangupChanges =
+      StreamController<bool>.broadcast(sync: true);
+
+  /// [hasPendingHangups] each time it changes.
+  Stream<bool> get pendingHangupChanges => _pendingHangupChanges.stream;
+
   /// Waits at most [limit] for the waiting hang-ups to go out: true when
   /// none waits any more.
   Future<bool> sendPendingHangups(Duration limit) =>
@@ -343,6 +349,7 @@ class CallEngine {
     await _stateController.close();
     await _stepController.close();
     await _deliveries.close();
+    await _pendingHangupChanges.close();
   }
 
   // ---- Calling controls ----------------------------------------------------
@@ -955,6 +962,11 @@ class CallEngine {
         return;
       }
       _setRegistration(RegistrationState.registering, clearError: true);
+    };
+    ua.onPendingHangups = (count) {
+      if ((isMine() || count == 0) && !_pendingHangupChanges.isClosed) {
+        _pendingHangupChanges.add(count > 0);
+      }
     };
     ua.onDelivery = (callId, what) {
       // A hang-up dropped at a stop comes after the engine let go of its UA

@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "Не вдалося перейняти дзвінок. Він залишається на {device}.",
   "callElsewhereTakeHere": "Прийняти тут",
   "callElsewhereTaking": "Дзвінок переймається…",
+  "callEmergencyMayNotBeOut": "Екстрений виклик, можливо, не пішов. Якщо можеш, скористайся іншим телефоном. Спроби тривають.",
   "callEmergencyNotPlaced": "Екстрений виклик не відбувся. Скористайтеся іншим телефоном.",
   "callEmergencyOpen": "Відкрити телефон",
   "callEmergencyText": "Екстрені номери завжди набираються через стандартний телефон пристрою, ніколи через NeoPBX.",

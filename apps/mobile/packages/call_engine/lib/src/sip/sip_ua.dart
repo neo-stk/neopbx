@@ -276,6 +276,9 @@ abstract interface class SipUserAgent {
   /// socket.
   int get pendingHangups;
 
+  /// Called with [pendingHangups] each time it changes.
+  set onPendingHangups(void Function(int count)? handler);
+
   /// Waits at most [limit] for the waiting hang-ups to go out: true when
   /// none waits any more.
   Future<bool> sendPendingHangups(Duration limit);

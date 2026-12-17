@@ -105,6 +105,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get callElsewhereTaking => 'Reprise de l\'appel…';
 
   @override
+  String get callEmergencyMayNotBeOut =>
+      'L\'appel d\'urgence n\'est peut-être pas parti. Utilisez un autre téléphone si vous le pouvez. Nouvel essai en cours.';
+
+  @override
   String get callEmergencyNotPlaced => 'L\'appel d\'urgence n\'est pas parti. Utilisez un autre téléphone.';
 
   @override

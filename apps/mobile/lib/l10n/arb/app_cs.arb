@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "Hovor se nepodařilo převzít. Zůstává na {device}.",
   "callElsewhereTakeHere": "Převzít tady",
   "callElsewhereTaking": "Přebírání hovoru…",
+  "callEmergencyMayNotBeOut": "Tísňové volání možná neodešlo. Pokud můžeš, použij jiný telefon. Stále se zkouší.",
   "callEmergencyNotPlaced": "Tísňové volání se neuskutečnilo. Použijte jiný telefon.",
   "callEmergencyOpen": "Otevřít aplikaci Telefon",
   "callEmergencyText": "Tísňová čísla volá přímo telefon, nikdy NeoPBX.",

@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "Não foi possível assumir a chamada. Ela continua em {device}.",
   "callElsewhereTakeHere": "Atender aqui",
   "callElsewhereTaking": "Assumindo a chamada…",
+  "callEmergencyMayNotBeOut": "A chamada de emergência pode não ter saído. Usa outro telefone se puderes. Ainda a tentar.",
   "callEmergencyNotPlaced": "A chamada de emergência não saiu. Use outro telefone.",
   "callEmergencyOpen": "Abrir discador do telefone",
   "callEmergencyText": "Números de emergência são sempre chamados pelo discador do telefone, nunca pelo NeoPBX.",

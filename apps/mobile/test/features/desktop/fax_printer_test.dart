@@ -2983,6 +2983,9 @@ class _Hangups implements WaitingHangups {
   bool get hasPendingHangups => waited == null || !goOut;
 
   @override
+  Stream<bool> get pendingChanges => const Stream.empty();
+
+  @override
   Future<bool> sendWaitingHangups(Duration limit) async {
     waited = limit;
     return goOut;

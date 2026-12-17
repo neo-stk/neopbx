@@ -104,6 +104,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get callElsewhereTaking => 'Gesprek wordt overgenomen…';
 
   @override
+  String get callEmergencyMayNotBeOut =>
+      'De noodoproep is misschien niet uitgegaan. Gebruik een andere telefoon als dat kan. Er wordt nog geprobeerd.';
+
+  @override
   String get callEmergencyNotPlaced => 'De noodoproep is niet uitgegaan. Gebruik een andere telefoon.';
 
   @override

@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "Non è stato possibile prendere la chiamata. Resta su {device}.",
   "callElsewhereTakeHere": "Prendila qui",
   "callElsewhereTaking": "Presa della chiamata…",
+  "callEmergencyMayNotBeOut": "La chiamata di emergenza potrebbe non essere partita. Usa un altro telefono se puoi. Si sta ancora provando.",
   "callEmergencyNotPlaced": "La chiamata di emergenza non è partita. Usa un altro telefono.",
   "callEmergencyOpen": "Apri tastierino del telefono",
   "callEmergencyText": "I numeri di emergenza passano sempre dal tastierino del telefono, mai da NeoPBX.",

@@ -102,6 +102,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callElsewhereTaking => '正在接过通话…';
 
   @override
+  String get callEmergencyMayNotBeOut => '紧急呼叫可能没有拨出。如有可能，请使用另一部电话。仍在尝试。';
+
+  @override
   String get callEmergencyNotPlaced => '紧急电话没有拨出。请改用其他电话。';
 
   @override
@@ -4614,6 +4617,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get callElsewhereTaking => '正在接手通話…';
+
+  @override
+  String get callEmergencyMayNotBeOut => '緊急通話可能沒有撥出。如有可能，請使用另一支電話。仍在嘗試。';
 
   @override
   String get callEmergencyNotPlaced => '緊急電話沒有撥出。請改用其他電話。';

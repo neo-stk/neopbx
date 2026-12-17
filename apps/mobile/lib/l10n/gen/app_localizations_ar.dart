@@ -102,6 +102,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get callElsewhereTaking => 'جارٍ تولّي المكالمة…';
 
   @override
+  String get callEmergencyMayNotBeOut =>
+      'ربما لم تُجرَ مكالمة الطوارئ. استخدم هاتفًا آخر إن أمكنك. ما زالت المحاولة جارية.';
+
+  @override
   String get callEmergencyNotPlaced => 'لم تخرج مكالمة الطوارئ. استخدم هاتفًا آخر.';
 
   @override

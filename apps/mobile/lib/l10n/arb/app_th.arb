@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "รับสายต่อไม่ได้ สายยังอยู่บน {device}",
   "callElsewhereTakeHere": "รับที่นี่",
   "callElsewhereTaking": "กำลังรับสายต่อ…",
+  "callEmergencyMayNotBeOut": "การโทรฉุกเฉินอาจยังไม่ได้ออกไป ใช้โทรศัพท์เครื่องอื่นถ้าทำได้ ระบบยังพยายามอยู่",
   "callEmergencyNotPlaced": "การโทรฉุกเฉินไม่ได้ออกไป โปรดใช้โทรศัพท์เครื่องอื่น",
   "callEmergencyOpen": "เปิดแอปโทรศัพท์",
   "callEmergencyText": "หมายเลขฉุกเฉินจะโทรผ่านแอปโทรศัพท์ของเครื่องเสมอ ไม่ผ่าน NeoPBX",

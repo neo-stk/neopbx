@@ -104,6 +104,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get callElsewhereTaking => 'Przejmowanie połączenia…';
 
   @override
+  String get callEmergencyMayNotBeOut =>
+      'Połączenie alarmowe mogło nie wyjść. Jeśli możesz, użyj innego telefonu. Wciąż próbujemy.';
+
+  @override
   String get callEmergencyNotPlaced => 'Połączenie alarmowe nie zostało wykonane. Użyj innego telefonu.';
 
   @override

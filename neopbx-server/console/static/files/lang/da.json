@@ -6641,6 +6641,7 @@
       "add_person": "Tilføj person",
       "add_title": "Tilføj en person til opkaldet",
       "and": "{first} og {second}",
+      "emergency_may_not_be_out": "Nødopkaldet er måske ikke gået ud. Brug en anden telefon, hvis du kan. Prøver stadig.",
       "emergency_not_placed": "Nødopkaldet gik ikke igennem. Brug en anden telefon.",
       "emergency_open": "Åbn telefonappen",
       "emergency_text": "Nødnumre ringes altid op via telefonens egen opkaldsapp, aldrig via NeoPBX.",

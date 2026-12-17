@@ -6641,6 +6641,7 @@
       "add_person": "Add person",
       "add_title": "Add a person to the call",
       "and": "{first} and {second}",
+      "emergency_may_not_be_out": "The emergency call may not have gone out. Use another phone if you can. Still trying.",
       "emergency_not_placed": "The emergency call did not go out. Use another phone.",
       "emergency_open": "Open phone dialer",
       "emergency_text": "Emergency numbers go through your phone's own dialer, never through NeoPBX.",

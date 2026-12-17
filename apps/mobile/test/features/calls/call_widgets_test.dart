@@ -317,6 +317,54 @@ void main() {
     expect(permissions.requestedMicrophoneCount, 1);
   });
 
+  // An emergency notice stays until it is closed, and a later notice of
+  // another kind waits behind it (#2324 review 99)
+  testWidgets('an emergency notice stays until closed and is not replaced by a later notice', (tester) async {
+    final notices = StreamController<CallNotice>.broadcast();
+    addTearDown(notices.close);
+    await pumpLook(
+      tester,
+      ProviderScope(
+        overrides: [
+          callStateSourceProvider.overrideWithValue(const _NoCalls()),
+          callNoticesProvider.overrideWith((ref) => notices.stream),
+        ],
+        child: const CallSessionHost(child: Center(child: Text('Body'))),
+      ),
+      look: Look.light,
+      height: 780,
+    );
+    const mayNot = 'The emergency call may not have gone out. Use another phone if you can. Still trying.';
+    const notPlaced = 'The emergency call did not go out. Use another phone.';
+    notices.add(const CallNotice(kind: CallNoticeKind.emergencyMayNotBeOut, number: '112'));
+    await tester.pumpAndSettle();
+    expect(find.text(mayNot), findsOneWidget);
+    // The socket is back: it goes
+    notices.add(const CallNotice(kind: CallNoticeKind.emergencyBack));
+    await tester.pumpAndSettle();
+    expect(find.text(mayNot), findsNothing);
+
+    notices.add(const CallNotice(kind: CallNoticeKind.emergencyMayNotBeOut, number: '112'));
+    await tester.pumpAndSettle();
+    // The restart ended without a socket: "not placed" replaces it
+    notices.add(const CallNotice(kind: CallNoticeKind.emergencyNotPlaced, number: '112'));
+    await tester.pumpAndSettle();
+    expect(find.text(mayNot), findsNothing);
+    expect(find.text(notPlaced), findsOneWidget);
+    // A later notice of another kind waits behind it, also past the 4 s a notice shows
+    notices.add(const CallNotice(kind: CallNoticeKind.hangupSent));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(find.text(notPlaced), findsOneWidget);
+    expect(find.text('The hang-up reached the server.'), findsNothing);
+    // Closed by the person: the waiting one shows
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.text(notPlaced), findsNothing);
+    expect(find.text('The hang-up reached the server.'), findsOneWidget);
+  });
+
   testWidgets('ElsewhereCallStrip shows device name and triggers Take it here', (tester) async {
     var took = false;
     await pumpLook(
@@ -334,4 +382,20 @@ void main() {
     await tester.tap(find.text('Take it here'));
     expect(took, isTrue);
   });
+}
+
+class _NoCalls implements CallStateSource {
+  const _NoCalls();
+
+  @override
+  CallViewState? get current => null;
+
+  @override
+  Stream<CallViewState?> get changes => const Stream.empty();
+
+  @override
+  CallActions get actions => CallActions.none;
+
+  @override
+  bool get microphoneAllowed => true;
 }

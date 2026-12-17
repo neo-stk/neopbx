@@ -77,6 +77,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     this.idleUnregisterAfter = const Duration(seconds: 5),
     this.hangupWaitWhileIdle = const Duration(minutes: 2),
     this.hangupWaitOnSignOut = const Duration(seconds: 5),
+    this.emergencyRestartNoticeAfter = const Duration(seconds: 5),
     this._screenShown = true,
     this.endToneHold = Duration.zero,
     this.emergencyToPhoneDialer = true,
@@ -239,6 +240,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
   /// How long a hang-up that waits gets before a sign-out removes its phone
   /// system (#2324).
   final Duration hangupWaitOnSignOut;
+
+  /// How long an emergency call rings with its server's socket down in a
+  /// restart before the person is told it may not have gone out (#2324).
+  final Duration emergencyRestartNoticeAfter;
 
   /// Whether a push can wake this phone for a phone system; the push service
   /// sets it. Without it the app stays registered, the only way calls arrive.
@@ -717,6 +722,51 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     if (_disposed || !_idle || !identical(_slots[slot.system.id], slot) || !_canSleep(slot)) return;
     _sleep(slot);
   }
+
+  /// An emergency call that rings while its server restarts goes on through
+  /// the restart, but the person is not left waiting in silence: after a
+  /// few seconds without a socket they are told it may not have gone out,
+  /// until the socket is back or the call ends as not placed (#2324).
+  void _emergencyThroughRestart(_SystemSlot slot, ce.SipStep step) {
+    if (step == ce.SipStep.serverRestart) {
+      if (_ringingEmergency(slot) == null) return;
+      slot.emergencyRestartTimer?.cancel();
+      slot.emergencyRestartTimer = Timer(emergencyRestartNoticeAfter, () {
+        slot.emergencyRestartTimer = null;
+        final number = _ringingEmergency(slot);
+        if (_disposed || number == null) return;
+        slot.emergencyRestartTold = true;
+        _emitNotice(CallNotice(kind: CallNoticeKind.emergencyMayNotBeOut, number: number));
+      });
+    } else if (step == ce.SipStep.socketOpen) {
+      slot.emergencyRestartTimer?.cancel();
+      slot.emergencyRestartTimer = null;
+      if (slot.emergencyRestartTold) {
+        slot.emergencyRestartTold = false;
+        _emitNotice(const CallNotice(kind: CallNoticeKind.emergencyBack));
+      }
+    }
+  }
+
+  /// The number of an emergency call of [slot] that rings there, not
+  /// answered yet.
+  String? _ringingEmergency(_SystemSlot slot) {
+    for (final call in slot.engine.state.calls) {
+      if (call.isEnded || call.direction != ce.CallDirection.outgoing) continue;
+      if (call.state != ce.CallState.dialing &&
+          call.state != ce.CallState.ringingOut &&
+          call.state != ce.CallState.earlyMedia) {
+        continue;
+      }
+      if (_callMeta[_callKey(slot.system.id, call.id)]?.emergency ?? false) return call.remote.number;
+    }
+    return null;
+  }
+
+  final StreamController<bool> _pendingHangupChanges = StreamController<bool>.broadcast();
+
+  @override
+  Stream<bool> get pendingChanges => _pendingHangupChanges.stream;
 
   /// Whether a hang-up still waits for a phone system's server (#2324).
   @override
@@ -1197,12 +1247,18 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
 
     slot.attachSubscription(engine.states.listen((state) => _onEngineState(slot, state)));
     slot.attachStepSubscription(
-      engine.sipSteps.listen(
-        (s) => diagnostics.sipStep(_slots.keys.toList().indexOf(slot.system.id) + 1, s.step, s.ms, s.status),
-      ),
+      engine.sipSteps.listen((s) {
+        diagnostics.sipStep(_slots.keys.toList().indexOf(slot.system.id) + 1, s.step, s.ms, s.status);
+        _emergencyThroughRestart(slot, s.step);
+      }),
     );
     // A hang-up or an answer that could not go out at once, and what became
     // of it (#2324)
+    slot.attachPendingSubscription(
+      engine.pendingHangupChanges.listen((_) {
+        if (!_pendingHangupChanges.isClosed) _pendingHangupChanges.add(hasPendingHangups);
+      }),
+    );
     slot.attachDeliverySubscription(
       engine.deliveries.listen(
         (d) => _emitNotice(
@@ -2089,6 +2145,10 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
         !meta.everAnswered &&
         snap.direction == ce.CallDirection.outgoing &&
         reason == ce.CallEndReason.lostNetwork) {
+      // It replaces the "may not have gone out" notice
+      slot.emergencyRestartTimer?.cancel();
+      slot.emergencyRestartTimer = null;
+      slot.emergencyRestartTold = false;
       _emitNotice(CallNotice(kind: CallNoticeKind.emergencyNotPlaced, number: snap.remote.number));
     }
 
@@ -3681,6 +3741,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter, Wa
     await _viewChanges.close();
     await _elsewhereChanges.close();
     await _notices.close();
+    await _pendingHangupChanges.close();
     await _appDevices.close();
     await _systemsInCallChanges.close();
   }
@@ -3754,9 +3815,20 @@ class _SystemSlot {
     _deliverySub = sub;
   }
 
+  StreamSubscription<bool>? _pendingSub;
+
+  void attachPendingSubscription(StreamSubscription<bool> sub) {
+    _pendingSub = sub;
+  }
+
   // The app left the screen while a hang-up waited: the slot sleeps once it
   // went out (#2324)
   bool sleepAfterHangups = false;
+
+  // An emergency call rings through a server's restart: the notice that it
+  // may not have gone out, and whether it is shown (#2324)
+  Timer? emergencyRestartTimer;
+  bool emergencyRestartTold = false;
 
   void attachLiveSubscription(StreamSubscription<LiveMessage> sub) {
     _liveSub = sub;
@@ -3779,6 +3851,10 @@ class _SystemSlot {
     _stepSub = null;
     await _deliverySub?.cancel();
     _deliverySub = null;
+    await _pendingSub?.cancel();
+    _pendingSub = null;
+    emergencyRestartTimer?.cancel();
+    emergencyRestartTimer = null;
     await _liveSub?.cancel();
     _liveSub = null;
     await releaseLiveLease();

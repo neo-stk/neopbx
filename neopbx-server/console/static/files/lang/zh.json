@@ -6641,6 +6641,7 @@
       "add_person": "添加人员",
       "add_title": "向通话添加人员",
       "and": "{first}和{second}",
+      "emergency_may_not_be_out": "紧急呼叫可能没有拨出。如有可能，请使用另一部电话。仍在尝试。",
       "emergency_not_placed": "紧急电话没有拨出。请改用其他电话。",
       "emergency_open": "打开电话应用",
       "emergency_text": "紧急号码始终通过手机自带的拨号应用拨打，不会通过 NeoPBX。",

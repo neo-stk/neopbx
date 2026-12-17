@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "Samtalet kunde inte tas över. Det stannar på {device}.",
   "callElsewhereTakeHere": "Ta det här",
   "callElsewhereTaking": "Tar över samtalet…",
+  "callEmergencyMayNotBeOut": "Nödsamtalet kanske inte gick ut. Använd en annan telefon om du kan. Försöker fortfarande.",
   "callEmergencyNotPlaced": "Nödsamtalet gick inte ut. Använd en annan telefon.",
   "callEmergencyOpen": "Öppna telefonappen",
   "callEmergencyText": "Nödnummer rings alltid via telefonens egen uppringare, aldrig via NeoPBX.",

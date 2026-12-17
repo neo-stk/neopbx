@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "Không nhận được cuộc gọi. Cuộc gọi vẫn ở {device}.",
   "callElsewhereTakeHere": "Nhận ở đây",
   "callElsewhereTaking": "Đang nhận cuộc gọi…",
+  "callEmergencyMayNotBeOut": "Cuộc gọi khẩn cấp có thể chưa đi. Hãy dùng điện thoại khác nếu có thể. Vẫn đang thử.",
   "callEmergencyNotPlaced": "Cuộc gọi khẩn cấp chưa được thực hiện. Hãy dùng điện thoại khác.",
   "callEmergencyOpen": "Mở trình gọi điện",
   "callEmergencyText": "Số khẩn cấp luôn được gọi bằng ứng dụng điện thoại của thiết bị, không bao giờ qua NeoPBX.",

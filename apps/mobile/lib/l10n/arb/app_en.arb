@@ -135,6 +135,10 @@
   "@callElsewhereTaking": {
     "description": "Product key webcaller.elsewhere.taking"
   },
+  "callEmergencyMayNotBeOut": "The emergency call may not have gone out. Use another phone if you can. Still trying.",
+  "@callEmergencyMayNotBeOut": {
+    "description": "Product key mobile.call.emergency_may_not_be_out"
+  },
   "callEmergencyNotPlaced": "The emergency call did not go out. Use another phone.",
   "@callEmergencyNotPlaced": {
     "description": "Product key mobile.call.emergency_not_placed"

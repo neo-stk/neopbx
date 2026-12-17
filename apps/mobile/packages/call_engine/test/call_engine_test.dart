@@ -1784,6 +1784,43 @@ void main() {
       });
     });
 
+    for (final cancelled in [false, true]) {
+      test(
+          'a late answer to a ringing call ${cancelled ? 'cancelled in a restart' : 'given up after a restart'} '
+          'gets its ACK and BYE on the next socket, past failed attempts '
+          '(review 99 N2)', () {
+        fakeAsync((async) {
+          final h = started(async);
+          final callId = ringingCall(h, async);
+          h.server.ignoreCancel = true;
+          restart(h, async, failures: 100000);
+          if (cancelled) {
+            unawaited(h.engine.hangup(callId));
+            async.flushMicrotasks();
+          }
+          // The restart is over, and more attempts fail after it
+          async.elapse(const Duration(seconds: 50));
+          final ended = h.engine.state.callById(callId);
+          expect(ended == null || ended.isEnded, isTrue);
+          h.server.failNextConnects = 0;
+          async.elapse(const Duration(seconds: 60));
+          expect(h.server.cancelCount, 1);
+          final from = h.server.receivedMessages.length;
+          h.server.respondToOutgoingInvite(callId,
+              statusCode: 200, sdp: buildTestSdp());
+          async.elapse(const Duration(seconds: 2));
+          final requests = sentAfter(h, from)
+              .whereType<SipRequest>()
+              .map((r) => r.method)
+              .toList();
+          expect(requests, containsAllInOrder(<String>['ACK', 'BYE']));
+
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      });
+    }
+
     test('a hold in a restart waits for the new socket and goes out on it',
         () {
       fakeAsync((async) {

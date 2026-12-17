@@ -102,6 +102,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String get callElsewhereTaking => 'Přebírání hovoru…';
 
   @override
+  String get callEmergencyMayNotBeOut =>
+      'Tísňové volání možná neodešlo. Pokud můžeš, použij jiný telefon. Stále se zkouší.';
+
+  @override
   String get callEmergencyNotPlaced => 'Tísňové volání se neuskutečnilo. Použijte jiný telefon.';
 
   @override

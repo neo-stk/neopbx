@@ -6641,6 +6641,7 @@
       "add_person": "Adicionar pessoa",
       "add_title": "Adicionar uma pessoa à chamada",
       "and": "{first} e {second}",
+      "emergency_may_not_be_out": "A chamada de emergência pode não ter saído. Usa outro telefone se puderes. Ainda a tentar.",
       "emergency_not_placed": "A chamada de emergência não saiu. Use outro telefone.",
       "emergency_open": "Abrir discador do telefone",
       "emergency_text": "Números de emergência são sempre chamados pelo discador do telefone, nunca pelo NeoPBX.",

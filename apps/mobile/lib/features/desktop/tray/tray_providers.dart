@@ -319,7 +319,12 @@ Future<void> _quit(Ref ref, DesktopWindow window) async {
 /// person's answer becomes the setting; after that the setting decides
 /// (P87: keep running, on by default).
 Future<void> _closeWindow(Ref ref, DesktopWindow window) async {
-  if (!ref.read(trayShownProvider) && ref.read(faxPrinterProvider).mayHavePrintouts) return _quit(ref, window);
+  // Without the tray a close quits: Quit's questions first, for waiting
+  // printouts and for a hang-up that has not reached its server (#2324)
+  if (!ref.read(trayShownProvider) &&
+      (ref.read(faxPrinterProvider).mayHavePrintouts || ref.read(waitingHangupsProvider).hasPendingHangups)) {
+    return _quit(ref, window);
+  }
   final prefs = ref.read(preferencesProvider);
   final controller = ref.read(desktopSettingsProvider.notifier);
   if (await prefs.getString(trayCloseToldKey) != 'true') {
@@ -366,6 +371,11 @@ final trayProvider = Provider<void>((ref) {
   Future<void> pending = Future.value();
   Timer? blink;
 
+  // Without the tray a close must go through Dart while printouts or a
+  // hang-up wait: Quit asks about them (#2324)
+  bool closeNeedsAsking() =>
+      ref.read(faxPrinterProvider).mayHavePrintouts || ref.read(waitingHangupsProvider).hasPendingHangups;
+
   Future<void> push() async {
     final view = ref.read(trayViewProvider);
     mark ??= await loadTrayMark(await ref.read(trayMarkToneProvider.future));
@@ -382,7 +392,7 @@ final trayProvider = Provider<void>((ref) {
     if (ok == shown) return;
     shown = ok;
     ref.read(trayShownProvider.notifier).set(ok);
-    await window.setCloseToTray(ok || ref.read(faxPrinterProvider).mayHavePrintouts);
+    await window.setCloseToTray(ok || closeNeedsAsking());
     if (ok && !startChecked) {
       startChecked = true;
       if (await ref.read(desktopLinksProvider).startedHidden()) await window.hide();
@@ -413,7 +423,10 @@ final trayProvider = Provider<void>((ref) {
   }, fireImmediately: true);
 
   ref.listen(faxPrinterProvider.select((view) => view.mayHavePrintouts), (_, pending) {
-    if (!shown) unawaited(window.setCloseToTray(pending));
+    if (!shown) unawaited(window.setCloseToTray(closeNeedsAsking()));
+  });
+  final hangups = ref.read(waitingHangupsProvider).pendingChanges.listen((_) {
+    if (!shown) unawaited(window.setCloseToTray(closeNeedsAsking()));
   });
 
   final clicks = tray.clicks.listen((id) {
@@ -456,6 +469,7 @@ final trayProvider = Provider<void>((ref) {
     blink?.cancel();
     unawaited(clicks.cancel());
     unawaited(closes.cancel());
+    unawaited(hangups.cancel());
     mark?.dispose();
     unawaited(tray.remove());
   });

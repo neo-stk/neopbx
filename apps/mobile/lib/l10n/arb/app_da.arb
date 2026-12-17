@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "Opkaldet kunne ikke overtages. Det bliver på {device}.",
   "callElsewhereTakeHere": "Tag det her",
   "callElsewhereTaking": "Overtager opkaldet…",
+  "callEmergencyMayNotBeOut": "Nødopkaldet er måske ikke gået ud. Brug en anden telefon, hvis du kan. Prøver stadig.",
   "callEmergencyNotPlaced": "Nødopkaldet gik ikke igennem. Brug en anden telefon.",
   "callEmergencyOpen": "Åbn telefonappen",
   "callEmergencyText": "Nødnumre ringes altid op via telefonens egen opkaldsapp, aldrig via NeoPBX.",

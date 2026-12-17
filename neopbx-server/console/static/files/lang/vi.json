@@ -6641,6 +6641,7 @@
       "add_person": "Thêm người",
       "add_title": "Thêm người vào cuộc gọi",
       "and": "{first} và {second}",
+      "emergency_may_not_be_out": "Cuộc gọi khẩn cấp có thể chưa đi. Hãy dùng điện thoại khác nếu có thể. Vẫn đang thử.",
       "emergency_not_placed": "Cuộc gọi khẩn cấp chưa được thực hiện. Hãy dùng điện thoại khác.",
       "emergency_open": "Mở trình gọi điện",
       "emergency_text": "Số khẩn cấp luôn được gọi bằng ứng dụng điện thoại của thiết bị, không bao giờ qua NeoPBX.",

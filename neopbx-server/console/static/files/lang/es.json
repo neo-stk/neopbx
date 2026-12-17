@@ -6641,6 +6641,7 @@
       "add_person": "Añadir persona",
       "add_title": "Añadir una persona a la llamada",
       "and": "{first} y {second}",
+      "emergency_may_not_be_out": "Puede que la llamada de emergencia no haya salido. Usa otro teléfono si puedes. Se sigue intentando.",
       "emergency_not_placed": "La llamada de emergencia no ha salido. Usa otro teléfono.",
       "emergency_open": "Abrir marcador del teléfono",
       "emergency_text": "Los números de emergencia se llaman desde el marcador del teléfono, nunca desde NeoPBX.",

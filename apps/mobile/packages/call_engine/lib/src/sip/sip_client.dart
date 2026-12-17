@@ -136,6 +136,9 @@ class SipClient implements SipUserAgent {
   int get pendingHangups => _pendingHangups.length;
 
   @override
+  void Function(int count)? onPendingHangups;
+
+  @override
   Future<bool> sendPendingHangups(Duration limit) {
     if (_pendingHangups.isEmpty) return Future<bool>.value(true);
     final gone = Completer<void>();
@@ -184,7 +187,10 @@ class SipClient implements SipUserAgent {
   Future<bool> _socketForHangup(String callId, {bool bye = false}) {
     if (isConnected) return Future<bool>.value(true);
     if (_stopped) return Future<bool>.value(false);
-    _pendingHangups.putIfAbsent(callId, () => _PendingHangup(bye: bye));
+    if (!_pendingHangups.containsKey(callId)) {
+      _pendingHangups[callId] = _PendingHangup(bye: bye);
+      onPendingHangups?.call(_pendingHangups.length);
+    }
     if (!_restarting) _reportHangups();
     final waiter = Completer<bool>();
     _hangupWaiters.add(waiter);
@@ -196,6 +202,7 @@ class SipClient implements SipUserAgent {
   void _hangupDone(String callId, {required bool sent}) {
     final pending = _pendingHangups.remove(callId);
     if (pending == null) return;
+    onPendingHangups?.call(_pendingHangups.length);
     if (sent && pending.bye && pending.reported) {
       onDelivery?.call(callId, SipDelivery.hangupSent);
     }
@@ -242,6 +249,13 @@ class SipClient implements SipUserAgent {
         onDelivery?.call(entry.key, SipDelivery.hangupDropped);
       }
     }
+  }
+
+  /// Keeps the INVITE transaction of [branch] until its answer comes or the
+  /// client stops (#2324).
+  void _keepInvite(String? branch) {
+    final tx = branch == null ? null : _transactions[branch];
+    if (tx != null && tx.method == 'INVITE') tx.kept = true;
   }
 
   void _settleHangupWaiters(bool open) {
@@ -339,7 +353,7 @@ class SipClient implements SipUserAgent {
     }
 
     _registered = false;
-    _failAllTransactions('UA stopped');
+    _failAllTransactions('UA stopped', stopping: true);
     await _closeCurrentSocket(1000, 'stopped');
   }
 
@@ -1130,8 +1144,10 @@ class SipClient implements SipUserAgent {
   void _failAllTransactions(
     String reason, {
     bool Function(_ClientTransaction tx)? keep,
+    bool stopping = false,
   }) {
     final pending = _transactions.values
+        .where((tx) => stopping || !tx.kept)
         .where((tx) => keep == null || !keep(tx))
         .toList();
     for (final tx in pending) {
@@ -1505,6 +1521,11 @@ class _ClientTransaction {
   final Completer<SipResponse> completer;
   final void Function(SipResponse response)? onProvisional;
   Timer? timer;
+
+  // The INVITE of a call given up or cancelled while the socket was down:
+  // its answer, however late, still gets its ACK and BYE (#2324). Only a
+  // stop ends it.
+  bool kept = false;
 }
 
 class _SipClientSession implements SipCallSession {
@@ -1902,6 +1923,7 @@ class _SipClientSession implements SipCallSession {
       return false;
     }
     _cancelPending = true;
+    _client._keepInvite(_activeInitialInvite?.topViaBranch);
     if (_provisionalSeen) _sendCancel();
     _finish(
       const SipSessionEnd(
@@ -1947,6 +1969,8 @@ class _SipClientSession implements SipCallSession {
 
     if (direction == CallDirection.outgoing && !_answered) {
       _cancelPending = true;
+      // An answer that crosses the CANCEL, however late, gets its ACK and BYE
+      _client._keepInvite(_activeInitialInvite?.topViaBranch);
       if (_provisionalSeen) {
         _sendCancel();
       } else {

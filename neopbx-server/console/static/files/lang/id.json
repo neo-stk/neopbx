@@ -6641,6 +6641,7 @@
       "add_person": "Tambah orang",
       "add_title": "Tambahkan orang ke panggilan",
       "and": "{first} dan {second}",
+      "emergency_may_not_be_out": "Panggilan darurat mungkin belum keluar. Gunakan telepon lain jika bisa. Masih dicoba.",
       "emergency_not_placed": "Panggilan darurat tidak terkirim. Gunakan telepon lain.",
       "emergency_open": "Buka aplikasi telepon",
       "emergency_text": "Nomor darurat selalu dihubungi melalui aplikasi telepon perangkat, tidak pernah melalui NeoPBX.",

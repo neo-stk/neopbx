@@ -6641,6 +6641,7 @@
       "add_person": "Lisää henkilö",
       "add_title": "Lisää henkilö puheluun",
       "and": "{first} ja {second}",
+      "emergency_may_not_be_out": "Hätäpuhelu ei ehkä lähtenyt. Käytä toista puhelinta, jos voit. Yritetään yhä.",
       "emergency_not_placed": "Hätäpuhelu ei lähtenyt. Käytä toista puhelinta.",
       "emergency_open": "Avaa puhelinsovellus",
       "emergency_text": "Hätänumerot soitetaan aina puhelimen omalla puhelinsovelluksella, ei koskaan NeoPBX:n kautta.",

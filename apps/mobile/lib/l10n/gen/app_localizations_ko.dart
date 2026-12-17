@@ -102,6 +102,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get callElsewhereTaking => '통화를 넘겨받는 중…';
 
   @override
+  String get callEmergencyMayNotBeOut => '긴급 전화가 걸리지 않았을 수 있습니다. 가능하면 다른 전화를 사용하세요. 계속 시도하고 있습니다.';
+
+  @override
   String get callEmergencyNotPlaced => '긴급 전화가 걸리지 않았습니다. 다른 전화를 사용하세요.';
 
   @override

@@ -105,6 +105,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get callElsewhereTaking => 'Anruf wird übernommen…';
 
   @override
+  String get callEmergencyMayNotBeOut =>
+      'Der Notruf ist vielleicht nicht abgesetzt worden. Nutze ein anderes Telefon, wenn du kannst. Es wird weiter versucht.';
+
+  @override
   String get callEmergencyNotPlaced => 'Der Notruf wurde nicht abgesetzt. Nutze ein anderes Telefon.';
 
   @override

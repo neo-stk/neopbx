@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "Panggilan tidak dapat diambil. Panggilan tetap di {device}.",
   "callElsewhereTakeHere": "Ambil di sini",
   "callElsewhereTaking": "Mengambil panggilan…",
+  "callEmergencyMayNotBeOut": "Panggilan darurat mungkin belum keluar. Gunakan telepon lain jika bisa. Masih dicoba.",
   "callEmergencyNotPlaced": "Panggilan darurat tidak terkirim. Gunakan telepon lain.",
   "callEmergencyOpen": "Buka aplikasi telepon",
   "callEmergencyText": "Nomor darurat selalu dihubungi melalui aplikasi telepon perangkat, tidak pernah melalui NeoPBX.",

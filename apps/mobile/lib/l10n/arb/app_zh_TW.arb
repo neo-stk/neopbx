@@ -28,6 +28,7 @@
   "callElsewhereTakeFailed": "無法接手通話。通話仍在 {device} 上。",
   "callElsewhereTakeHere": "在這裡接聽",
   "callElsewhereTaking": "正在接手通話…",
+  "callEmergencyMayNotBeOut": "緊急通話可能沒有撥出。如有可能，請使用另一支電話。仍在嘗試。",
   "callEmergencyNotPlaced": "緊急電話沒有撥出。請改用其他電話。",
   "callEmergencyOpen": "開啟電話應用程式",
   "callEmergencyText": "緊急號碼一律透過手機內建的撥號程式撥打，不會透過 NeoPBX。",
