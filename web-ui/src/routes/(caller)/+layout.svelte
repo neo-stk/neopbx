@@ -738,6 +738,12 @@
 								<MenuItem href={link(entry.href)}>{entry.text}</MenuItem>
 							{/each}
 							{#if moreEntries.length > 0}<MenuDivider />{/if}
+							{#if mini.kind && !mini.open && viewport.layout !== 'phone'}
+								<!-- The pop-out phone (#402): a small window on top with the dial pad and the call -->
+								<MenuItem onselect={() => void mini.show({ dialer: true })}
+									>{t('caller.mini.popout')}</MenuItem
+								>
+							{/if}
 							<MenuItem href={link('/account')}>{t('account.title')}</MenuItem>
 							<MenuItem onselect={() => (helpOpen = true)}>{t('nav.help')}</MenuItem>
 							<MenuDivider />

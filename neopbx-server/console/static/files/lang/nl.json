@@ -2080,6 +2080,7 @@
     "mini": {
       "empty": "Verschijnt tijdens een gesprek",
       "open": "Minivenster",
+      "popout": "Telefoon in eigen venster",
       "with_parked": "{state}, {name} in de wacht"
     },
     "move": {

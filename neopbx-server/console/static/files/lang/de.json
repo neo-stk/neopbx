@@ -2080,6 +2080,7 @@
     "mini": {
       "empty": "Erscheint während eines Anrufs",
       "open": "Mini-Fenster",
+      "popout": "Telefon als eigenes Fenster",
       "with_parked": "{state}, {name} gehalten"
     },
     "move": {

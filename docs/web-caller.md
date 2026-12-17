@@ -443,7 +443,15 @@ server cannot carry out is not shown:
   caller as a strip (`DeskCallStrip`) with Take it here ([own-devices.md](own-devices.md)).
 - Status: when the statuses part's `GET /api/me/status` exists (`features.status`), the status shows
   on the dial pad (phone) or in the top bar (desktop) and opens the status sheet.
-- Mini window: where the browser has Document Picture-in-Picture, or in the desktop app.
+- Mini window: a small window on top of the others with the call (320 by 120). It is Document
+  Picture-in-Picture where the browser has it (Chromium), the app's own window in the desktop app,
+  and a normal pop-up in a desktop browser without it (Firefox, Safari); a phone's browser has
+  none. All are documents of the page's origin that the page draws into, so the one softphone of
+  the tab serves them, with no second registration (`lib/caller/mini.ts`).
+- Pop out the phone (More menu, #402): the same window, taller, as a small phone of its own. While
+  no call is up it shows a dial pad that dials through the main window (Call from and Number shown
+  apply); a call that goes out or comes in shows there with its controls, and after the call the
+  dial pad comes back. It stays open until the person closes it, unlike the mini window of a call.
 
 Favourites belong to the account (`GET` and `PUT /api/me/favourites`): they need no web device,
 follow the person to every browser and phone app, and stay when a browser's device is removed. The
@@ -639,5 +647,5 @@ states in the test's output.
 ## Not built yet
 
 - QR sign-in for the phone apps (#397).
-- Banners and branding (#402). The mini window covers the pop-out dialer.
+- Banners and branding (#402).
 - Push per status for the statuses part (#400).

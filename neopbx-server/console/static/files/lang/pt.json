@@ -2080,6 +2080,7 @@
     "mini": {
       "empty": "Aparece durante uma chamada",
       "open": "Minijanela",
+      "popout": "Abrir o telefone numa janela",
       "with_parked": "{state}, {name} em espera"
     },
     "move": {

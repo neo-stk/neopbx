@@ -2080,6 +2080,7 @@
     "mini": {
       "empty": "Apare în timpul unui apel",
       "open": "Mini fereastră",
+      "popout": "Deschide telefonul într-o fereastră",
       "with_parked": "{state}, {name} în așteptare"
     },
     "move": {

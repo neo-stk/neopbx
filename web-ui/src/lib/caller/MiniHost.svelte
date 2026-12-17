@@ -1,13 +1,15 @@
 <!--
   The mini window's content wired to the softphone: the current call or
   the call that rings, with M, H and Escape twice as in the main window.
-  Drawn by mini.svelte.ts into the picture-in-picture or desktop window
-  `win`; it closes that window when no call is left.
+  Drawn by mini.svelte.ts into the picture-in-picture, desktop or pop-up
+  window `win`; it closes that window when no call is left, unless it is
+  the pop-out phone, which shows its dial pad then (#402).
 -->
 <script lang="ts">
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import { keyAction } from './keyboard.ts';
 	import MiniCall from './MiniCall.svelte';
+	import MiniDialer from './MiniDialer.svelte';
 	import { mini } from './mini.svelte.ts';
 	import { secondNow } from './tick.svelte.ts';
 	import { ringingCalls, ui, upCalls } from './ui.svelte.ts';
@@ -37,9 +39,9 @@
 	// A fax call has Hang up only, as on the call screen
 	const faxView = $derived(faxCallView(current ? caller.ownCallOf(current) : null, () => ''));
 
-	// The window goes once nothing is up or ringing any more
+	// The window goes once nothing is up or ringing any more; the pop-out phone stays
 	$effect(() => {
-		if (!up.length && !ringing.length) mini.hide();
+		if (!up.length && !ringing.length && !mini.dialer) mini.hide();
 	});
 
 	$effect(() => {
@@ -74,17 +76,39 @@
 	});
 </script>
 
-<MiniCall
-	call={current ? { ...callView(current, ctx), fax: faxView } : null}
-	ringing={ringing[0]
-		? ringingView(ringing[0], nameOf, caller.ringingOwnCall(ringing[0])?.called ?? null)
-		: null}
-	parkedName={other ? parkedView(other, ctx).name : ''}
-	on={{
-		mute: () => ui.toggleMute(),
-		hold: () => current && ui.toggleHold(current),
-		hangup: () => current && ui.hangup(current),
-		answer: () => ringing[0] && void ui.answer(ringing[0]),
-		decline: () => ringing[0] && ui.decline(ringing[0])
-	}}
-/>
+{#if mini.dialer && !current && !ringing.length}
+	<MiniDialer {win} />
+{:else}
+	<!-- In the taller pop-out phone the call keeps its own height, in the middle -->
+	<div class={['call', mini.dialer && 'popout']}>
+		<MiniCall
+			call={current ? { ...callView(current, ctx), fax: faxView } : null}
+			ringing={ringing[0]
+				? ringingView(ringing[0], nameOf, caller.ringingOwnCall(ringing[0])?.called ?? null)
+				: null}
+			parkedName={other ? parkedView(other, ctx).name : ''}
+			on={{
+				mute: () => ui.toggleMute(),
+				hold: () => current && ui.toggleHold(current),
+				hangup: () => current && ui.hangup(current),
+				answer: () => ringing[0] && void ui.answer(ringing[0]),
+				decline: () => ringing[0] && ui.decline(ringing[0])
+			}}
+		/>
+	</div>
+{/if}
+
+<style>
+	.call {
+		height: 100%;
+	}
+	.popout {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		background: var(--np-bg);
+	}
+	.popout :global(.np-mini) {
+		height: auto;
+	}
+</style>

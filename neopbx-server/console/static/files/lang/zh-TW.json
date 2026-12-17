@@ -2080,6 +2080,7 @@
     "mini": {
       "empty": "通話期間顯示",
       "open": "小視窗",
+      "popout": "在獨立視窗中開啟電話",
       "with_parked": "{state}，{name} 保留中"
     },
     "move": {

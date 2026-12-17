@@ -2080,6 +2080,7 @@
     "mini": {
       "empty": "Arama sırasında görünür",
       "open": "Mini pencere",
+      "popout": "Telefonu ayrı pencerede aç",
       "with_parked": "{state}, {name} beklemede"
     },
     "move": {

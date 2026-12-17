@@ -2080,6 +2080,7 @@
     "mini": {
       "empty": "Muncul selama panggilan",
       "open": "Jendela mini",
+      "popout": "Buka telepon di jendela terpisah",
       "with_parked": "{state}, {name} ditahan"
     },
     "move": {

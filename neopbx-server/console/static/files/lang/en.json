@@ -2080,6 +2080,7 @@
     "mini": {
       "empty": "Shows during a call",
       "open": "Mini window",
+      "popout": "Pop out the phone",
       "with_parked": "{state}, {name} on hold"
     },
     "move": {

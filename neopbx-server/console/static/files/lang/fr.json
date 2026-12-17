@@ -2080,6 +2080,7 @@
     "mini": {
       "empty": "S’affiche pendant un appel",
       "open": "Mini-fenêtre",
+      "popout": "Détacher le téléphone",
       "with_parked": "{state}, {name} en attente"
     },
     "move": {
