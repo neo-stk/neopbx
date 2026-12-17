@@ -428,10 +428,21 @@ func (e *Engine) post(fn func()) bool {
 // was waiting when it was called, and everything they caused in turn,
 // including the answers of recording stops sent outside the loop. A test
 // calls it after it made a phone act or moved the clock.
+//
+// It returns only after a drain that found nothing to do while nothing was
+// out beside the loop: work that comes back through the inbox (a pickup's
+// answer, #1053) sends commands whose events the loop handles after it,
+// and a drain that ran before them would return too early.
 func (e *Engine) Sync(ctx context.Context) error {
 	for {
 		done := make(chan struct{})
-		if !e.post(func() { e.drain(); close(done) }) {
+		var handled int
+		quiet := false
+		if !e.post(func() {
+			quiet = e.stopsOut.Load() == 0 && e.writesOut.Load() == 0
+			handled = e.drain()
+			close(done)
+		}) {
 			return ErrStopped
 		}
 		select {
@@ -441,8 +452,11 @@ func (e *Engine) Sync(ctx context.Context) error {
 		case <-e.done:
 			return ErrStopped
 		}
-		if e.stopsOut.Load() == 0 && e.writesOut.Load() == 0 {
+		if quiet && handled == 0 && e.stopsOut.Load() == 0 && e.writesOut.Load() == 0 {
 			return nil
+		}
+		if handled > 0 {
+			continue
 		}
 		// A request is out: wait for its answer to be handled.
 		select {
@@ -453,22 +467,26 @@ func (e *Engine) Sync(ctx context.Context) error {
 	}
 }
 
-// drain handles events and queued work until both queues are empty.
-func (e *Engine) drain() {
+// drain handles events and queued work until both queues are empty, and
+// says how many it handled.
+func (e *Engine) drain() int {
 	events := e.port.Events()
+	n := 0
 	for {
 		select {
 		case ev, ok := <-events:
 			if !ok {
-				return
+				return n
 			}
 			e.handle(ev)
 			e.stepDone()
+			n++
 		case fn := <-e.inbox:
 			fn()
 			e.stepDone()
+			n++
 		default:
-			return
+			return n
 		}
 	}
 }

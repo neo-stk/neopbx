@@ -798,6 +798,14 @@ func TestStopLeavesAsteriskAlone(t *testing.T) {
 	h.svc.Start(context.Background())
 	h.waitApplies(1)
 	h.connect(time.Now())
+	// The engine's first connect reads and marks its snapshots in
+	// Asterisk: what it sends then is the start's, not the stop's
+	h.eventually("the engine's first connect", func() bool { return h.link.Did("set-global NPBX_ADOPTIDX_V=1") })
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	if err := h.svc.eng.Sync(ctx); err != nil {
+		t.Fatal(err)
+	}
+	cancel()
 	before, commands := len(h.link.Actions()), len(h.control.got())
 	h.svc.Stop()
 	h.link.mu.Lock()
