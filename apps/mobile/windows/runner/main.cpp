@@ -25,10 +25,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       GetCommandLineArguments();
   // The fax window's own process (fax_process.cpp): never the single
   // instance, never handed over to the running app.
-  if (command_line_arguments.size() == 2 && command_line_arguments[0] == "--fax-window") {
+  if ((command_line_arguments.size() == 2 ||
+       (command_line_arguments.size() == 3 && command_line_arguments[2] == "--receiving")) &&
+      command_line_arguments[0] == "--fax-window") {
     const std::string& name = command_line_arguments[1];
     project.set_dart_entrypoint_arguments({"--fax-window"});
-    const int code = RunFaxWindowProcess(project, std::wstring(name.begin(), name.end()));
+    const int code = RunFaxWindowProcess(project, std::wstring(name.begin(), name.end()),
+                                         command_line_arguments.size() == 3);
     ::CoUninitialize();
     return code;
   }

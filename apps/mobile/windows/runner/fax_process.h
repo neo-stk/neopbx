@@ -23,8 +23,9 @@ std::optional<LRESULT> HandleFaxProcessMessage(HWND window, UINT message, WPARAM
 // Ends the fax window's process with the app.
 void StopFaxProcess();
 
-// The fax window's own process: started as `neopbx.exe --fax-window <pipe>`.
-// Returns the process's exit code.
-int RunFaxWindowProcess(const flutter::DartProject& project, const std::wstring& pipe);
+// The fax window's own process: started as `neopbx.exe --fax-window <pipe>`, with
+// `--receiving` when a print started the app: then it shows at once with its own
+// text, before its engine has drawn (#2401). Returns the process's exit code.
+int RunFaxWindowProcess(const flutter::DartProject& project, const std::wstring& pipe, bool receiving);
 
 #endif  // RUNNER_FAX_PROCESS_H_

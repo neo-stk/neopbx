@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api/api_caller.dart';
+import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
 import '../../calls/call_providers.dart';
 import '../../contacts/contacts_providers.dart';
@@ -31,6 +32,27 @@ final faxPopupFactoryProvider = Provider<FaxPopupWindow Function()>((ref) {
 /// The lines each phone system last let this person send faxes from: the fax
 /// window shows them in its first frame and fills in the current ones in place.
 final lastFaxBoxesProvider = Provider<Map<String, List<FaxBoxInfo>>>((ref) => {});
+
+/// What the fax window shows before its engine has drawn, after a print started the app (#2401): the
+/// runner reads it (windows/runner/fax_process.cpp, ReadLook). Lines: "Receiving the printout" in the app's
+/// language, the theme mode's index, then background and text colour as AARRGGBB, light, then dark.
+final faxWindowLookProvider = Provider<String>((ref) {
+  final locale = resolveAppLocale([
+    if (ref.watch(localeProvider).value case final locale?)
+      locale
+    else
+      ...WidgetsBinding.instance.platformDispatcher.locales,
+  ], appLocales);
+  String argb(Color colour) => colour.toARGB32().toRadixString(16).padLeft(8, '0').toUpperCase();
+  return [
+    lookupAppLocalizations(locale).desktopFaxPopupReceiving.replaceAll(RegExp(r'[\r\n]'), ' '),
+    (ref.watch(themeModeProvider).value ?? ThemeMode.system).index,
+    argb(neoLight.bg),
+    argb(neoLight.ink2),
+    argb(neoDark.bg),
+    argb(neoDark.ink2),
+  ].join('\n');
+});
 
 /// Names Windows and print dialogs give a print job when the program gave none.
 const _genericJobNames = {

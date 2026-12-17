@@ -98,6 +98,20 @@ Future<void> runFaxWindowProcess([List<String> args = const []]) async {
   );
 }
 
+/// Writes [look] (faxWindowLookProvider) where the Windows runner reads it, when it changed.
+Future<void> writeFaxWindowLook(String look) async {
+  final base = Platform.environment['LOCALAPPDATA'];
+  if (!Platform.isWindows || base == null || base.isEmpty) return;
+  final file = File('$base\\NeoPBX\\fax-window.txt');
+  try {
+    if (file.existsSync() && await file.readAsString() == look) return;
+    await file.parent.create(recursive: true);
+    await file.writeAsString(look);
+  } on Object {
+    // Without it the window shows its English text in the system's theme
+  }
+}
+
 void _log(String kind) => appLog?.log('fax_printer', {'step': 'window', 'kind': kind});
 
 /// The app's side of the fax window's process: started with the app and kept hidden, so a print shows at once.
@@ -120,15 +134,16 @@ class FaxWindowProcess {
   /// What the person does in the window.
   Stream<PopupMessage> get actions => _actions.stream;
 
-  /// Starts the window's process when it does not run; true once it is connected.
-  Future<bool> start() async {
+  /// Starts the window's process when it does not run; true once it is connected. [receiving]: a print
+  /// started the app, and the window shows at once with its own text, before its engine (Windows, #2401).
+  Future<bool> start({bool receiving = false}) async {
     if (_connected) return true;
     final pending = _connecting;
     if (pending != null) return pending.future;
     final connecting = _connecting = Completer<bool>();
     _log('start');
     final started = Platform.isWindows
-        ? await _channel.invokeMethod<bool>('start').catchError((Object _) => false) ?? false
+        ? await _channel.invokeMethod<bool>('start', receiving).catchError((Object _) => false) ?? false
         : await _startOverSocket();
     if (!started) {
       _log('start_failed');

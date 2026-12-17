@@ -323,27 +323,34 @@ windows() {
   # taskbar: the fax window shows the printout (#2023). With no printout waiting the main window comes
   # up after 20 s, so it is read for the first 12 s after the app's start.
   # The fax window comes up before anything that needs the network (#2391): this app has no phone system
-  # to reach, and the window still shows, "Receiving the printout", within 3 s of the process's start.
-  local printhome printapp seen launched shown
+  # to reach, and the window still shows, "Receiving the printout", within 2 s of the process's start, as
+  # a watcher started before the app sees it on screen (#2401).
+  local printhome printapp seen watcher shown
   printhome="$(mktemp -d)"
-  launched="$(date -u +%s%3N)"
+  powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/tool/windows_fax_window_time.ps1")" \
+    -Seconds 30 >"$printhome/visible.txt" 2>&1 &
+  watcher=$!
+  # The watcher compiles its window look before the app starts
+  sleep 4
   LOCALAPPDATA="$(cygpath -w "$printhome")" "$dir/neopbx.exe" neopbx-fax://printouts >"$printhome/out.log" 2>&1 &
   printapp=$!
   for _ in $(seq 1 60); do grep -rqs '"event":"start"' "$printhome/NeoPBX/logs" && break; sleep 1; done
   grep -rqs '"event":"start"' "$printhome/NeoPBX/logs" || { cat "$printhome/out.log" >&2; fail "the app a print started did not start"; }
+  # Read for 12 s by the clock: each look starts a PowerShell, which takes a second or more itself
   seen=''
-  for _ in $(seq 1 12); do
+  local until=$((SECONDS + 12))
+  while [ "$SECONDS" -lt "$until" ]; do
     seen="$seen$(powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/tool/windows_app_windows.ps1")" | tr -d '\r' | grep '^NeoPBX' || true)"$'\n'
-    sleep 1
+    sleep 0.5
   done
   grep -q '^NeoPBX|hidden' <<<"$seen" || fail "no main window after a print's start: $seen"
   if grep -q '^NeoPBX|visible' <<<"$seen"; then fail "a print's start showed the main window: $seen"; fi
   grep -q '^NeoPBX Fax|visible' <<<"$seen" || fail "a print's start showed no fax window: $seen"
-  shown="$(cat "$printhome"/NeoPBX/logs/* 2>/dev/null | sed -n '/"step":"window","kind":"show"/{s/.*"t":"\([^"]*\)".*/\1/p;q;}')"
-  [ -n "$shown" ] || fail "the app logged no fax window shown after a print's start"
-  shown=$(( $(date -u -d "$shown" +%s%3N) - launched ))
-  echo "installer: the fax window showed ${shown} ms after a print started the app"
-  [ "$shown" -le 3000 ] || fail "the fax window took ${shown} ms after a print's start (3000 at most)"
+  wait "$watcher" 2>/dev/null || true
+  shown="$(tr -d '\r' <"$printhome/visible.txt" | sed -n 's/^fax_window_visible_ms=\([0-9]*\)$/\1/p')"
+  [ -n "$shown" ] || fail "the watcher saw no fax window after a print's start: $(cat "$printhome/visible.txt")"
+  echo "installer: the fax window was on screen ${shown} ms after a print started the app"
+  [ "$shown" -le 2000 ] || fail "the fax window took ${shown} ms after a print's start (2000 at most)"
   taskkill //F //IM neopbx.exe >/dev/null 2>&1 || true
   wait "$printapp" 2>/dev/null || true
   echo "installer: a print's start kept the main window hidden for 12 s, with the fax window up"

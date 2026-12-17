@@ -38,6 +38,7 @@ import 'package:neopbx/features/fax/fax_providers.dart';
 import 'package:neopbx/features/fax/fax_repository.dart';
 import 'package:neopbx/features/fax/fax_sender.dart';
 import 'package:neopbx/features/settings/app_lock_guard.dart';
+import 'package:neopbx/features/settings/settings_providers.dart';
 import 'package:neopbx/features/settings/settings_screen.dart';
 
 import '../../support/harness.dart';
@@ -1935,6 +1936,20 @@ void main() {
       expect(await container.read(desktopWindowProvider).visible(), isTrue);
     }, variant: linux);
   }
+
+  testWidgets("the fax window's look before its engine follows the app's language and theme", (tester) async {
+    final container = await pumpApp(tester, extraPrefs: {'appearance': 'dark', 'language': 'de'});
+    await container.read(themeModeProvider.future);
+    await container.read(localeProvider.future);
+    expect(container.read(faxWindowLookProvider).split('\n'), [
+      'Ausdruck wird empfangen',
+      '${ThemeMode.dark.index}',
+      'FFFFFFFF',
+      'FF59615D',
+      'FF141616',
+      'FFA3ABAA',
+    ]);
+  }, variant: linux);
 
   for (final locked in [true, false]) {
     testWidgets(
