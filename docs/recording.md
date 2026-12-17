@@ -33,7 +33,13 @@ When the call is answered the recorder applies the rules (below). When they say 
    bridge. Both parties hear it first; the recording starts only when the playback finished. With
    `notice_key`, a party that presses the objection key during the notice ends it: nothing is
    recorded on this call, `recording.objected` plays, and the journal gets a `recording` segment with
-   the result `objected`.
+   the result `objected`. With `notice_optin` (queue rules only, #416) it plays `recording.ask_key`
+   followed by three seconds of silence, and the call is recorded only when the caller presses the
+   key (`objection_key`, 1 when empty) during it; the agent's keys do not count. The journal gets
+   a `recording` segment with the result `agreed`, and the recording starts at once; without the
+   key it gets `not_agreed` and nothing is recorded. When someone starts a recording by hand
+   later, the caller is asked again, and only their key starts it. Among the rules of a call's
+   parties `notice_optin` is the strictest announcement, before `notice_key` and `notice`.
 2. It starts a span: a new recording id (16 hex digits) and a journal segment of kind `recording`
    that names it (`recording_id`).
 3. Stereo (the setting, on by default) with two parties: a snoop channel per party that hears what
@@ -163,7 +169,7 @@ start again, and on-demand recording answers `call_is_fax`
 | `department_id` | the department of a department rule, the queue's for a queue rule, the extension's for an extension rule, empty for server and trunk rules |
 | `direction` | `all`, `external` (inbound and outbound), `inbound`, `outbound`, `internal`, `emergency` |
 | `mode` | `always`, `on_demand`, `never` |
-| `announcement` | `none`, `notice`, `notice_key` with `objection_key` (5 when empty) |
+| `announcement` | `none`, `notice`, `notice_key` with `objection_key` (5 when empty), and for queue rules `notice_optin` with the key the caller agrees with in `objection_key` (1 when empty) |
 | `allow_control` | parties of an `always` rule may pause, stop and start it (on demand always may) |
 | `protect` | extension rules: others may not record this extension's calls |
 | `retention_days` | how long its recordings are kept; 0 for the setting |

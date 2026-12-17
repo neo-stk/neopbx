@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 393 |
-| done | 87 |
+| planned | 392 |
+| done | 88 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -24,7 +24,7 @@ it names exist and pass.
 | 1 | Core calling | 78 | 20 |
 | 2 | Web caller | 22 | 1 |
 | 3 | Groups and call centre | 73 | 24 |
-| 4 | Voicemail, recording, fax | 31 | 0 |
+| 4 | Voicemail, recording, fax | 31 | 1 |
 | 5 | Desk phones | 34 | 1 |
 | 6 | Reports and logs | 29 | 20 |
 | 7 | Security and system | 40 | 5 |
@@ -252,7 +252,7 @@ it names exist and pass.
 | QUE-13 | Holiday prompt | planned | 3 |  |  |
 | QUE-14 | Queue callback | planned | 3 |  | Callback on request and after the maximum wait, prefix and failed count are built; the failed-callback mail is open. |
 | QUE-15 | Callback on request | done | 3 | `go:TestQueueCallbackRingsTheAgentAndThenTheCaller`<br>`go:TestQueuePromptsPlayFromTheSoundPack` | Offered with its key and confirmed through the prompt resolver from the sound pack; the callback rings the agent first, then the caller. |
-| QUE-16 | Caller recording consent | planned | 4 | `go:TestAnnouncementPlaysBeforeTheRecordingStarts`<br>`go:TestObjectionKeyKeepsTheCallUnrecorded`<br>`go:TestQueueRulesMatchTheQueuesOfTheJournal` | Queue rules with a notice and an objection key are built; asking callers to opt in is missing. |
+| QUE-16 | Caller recording consent | done | 4 | `go:TestAnnouncementPlaysBeforeTheRecordingStarts`<br>`go:TestObjectionKeyKeepsTheCallUnrecorded`<br>`go:TestQueueRulesMatchTheQueuesOfTheJournal`<br>`go:TestACallerWhoAgreesIsRecorded`<br>`go:TestNoRecordingWithoutTheCallersKey`<br>`go:TestOnlyAQueueRuleAsksTheCallerToAgree` | Queue rules play a notice with an objection key, or ask the caller to agree with a key first (notice_optin, #416). |
 | QUE-17 | Wrap-up time | done | 3 | `go:TestWrapUpHoldsTheAgentBack`<br>`e2e:a new queue is made with its agent, changed and deleted` |  |
 | QUE-18 | Max callers in queue | done | 3 | `go:TestAFullQueueSendsCallersOn`<br>`go:TestQueueSettingsAreChecked` |  |
 | QUE-19 | Priority queue | done | 3 | `go:TestAnAgentInTwoQueuesServesTheHigherPriorityFirst`<br>`go:TestPriorityCallersWaitAhead` |  |

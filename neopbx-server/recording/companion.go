@@ -95,6 +95,10 @@ type span struct {
 	retention int
 }
 
+// consentPause follows the question for the caller's key: three seconds of
+// silence in which the key still counts.
+const consentPause = "tone:!0/3000"
+
 // pendingStart waits for an announcement before a span starts.
 type pendingStart struct {
 	parties   string
@@ -103,6 +107,9 @@ type pendingStart struct {
 	account   int64
 	playback  asterisk.PlaybackID
 	objection string
+	// consent is the key the caller agrees with (AnnounceNoticeOptIn):
+	// the span starts only once they pressed it during the question.
+	consent string
 }
 
 // recorder is the companion that records one call.
@@ -488,6 +495,9 @@ func (r *recorder) begin(c *engine.Call, reason, by string, account int64, ruleI
 	}
 	key := ""
 	switch {
+	case r.decision.Announcement == AnnounceNoticeOptIn && !r.announced:
+		// Also when someone starts it by hand: the caller is asked again
+		key = "recording.ask_key"
 	case r.decision.Announcement == AnnounceNoticeKey && !r.announced:
 		key = "recording.notice_key"
 	case r.decision.Announcement == AnnounceNotice && !r.announced:
@@ -510,6 +520,11 @@ func (r *recorder) begin(c *engine.Call, reason, by string, account int64, ruleI
 		c.AddSpan(engine.Segment{Kind: "recording", Result: "notice_failed", EndedAt: c.Now()})
 		return
 	}
+	if key == "recording.ask_key" {
+		// A moment after the question for the key: it counts until the
+		// playback ends
+		media = append(media, consentPause)
+	}
 	id, err := c.PlayFor(r, nil, media...)
 	if err != nil {
 		c.AddSpan(engine.Segment{Kind: "recording", Result: "notice_failed", EndedAt: c.Now()})
@@ -518,6 +533,9 @@ func (r *recorder) begin(c *engine.Call, reason, by string, account int64, ruleI
 	r.pending = &pendingStart{reason: reason, by: by, account: account, playback: id, parties: partyKey(c)}
 	if key == "recording.notice_key" {
 		r.pending.objection = r.decision.ObjectionKey
+	}
+	if key == "recording.ask_key" {
+		r.pending.consent = r.decision.ObjectionKey
 	}
 }
 
@@ -629,6 +647,13 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 		if r.pending != nil && e.Playback.ID == r.pending.playback {
 			p := r.pending
 			r.pending = nil
+			if p.consent != "" {
+				// The question ended without the caller's key: nothing is
+				// recorded unless someone asks them again
+				r.objected = true
+				c.AddSpan(engine.Segment{Kind: "recording", Result: "not_agreed", EndedAt: c.Now()})
+				return
+			}
 			if r.objected || p.parties != partyKey(c) || (p.reason == ReasonFlow && !r.decision.MayStart("")) {
 				return
 			}
@@ -698,6 +723,11 @@ func (r *recorder) dtmf(c *engine.Call, leg *engine.Leg, e asterisk.ChannelDTMF)
 		r.object(c, leg)
 		return
 	}
+	// Only the caller agrees for themselves (#416)
+	if r.pending != nil && r.pending.consent != "" && e.Digit == r.pending.consent && leg == c.Caller() {
+		r.agree(c, leg)
+		return
+	}
 	b.keys += e.Digit
 	if len(b.keys) > 8 {
 		b.keys = b.keys[len(b.keys)-8:]
@@ -727,6 +757,23 @@ func (r *recorder) dtmf(c *engine.Call, leg *engine.Leg, e asterisk.ChannelDTMF)
 		} else {
 			_ = r.control(c, ActionPause, ext, 0)
 		}
+	}
+}
+
+// agree ends the question after the caller pressed the key: the journal
+// says they agreed, and the recording starts.
+func (r *recorder) agree(c *engine.Call, leg *engine.Leg) {
+	p := r.pending
+	r.pending = nil
+	_ = c.StopPlaybackFor(p.playback)
+	c.AddSpan(engine.Segment{Kind: "recording", Result: "agreed", ExtensionID: leg.Device.ExtensionID,
+		TrunkID: leg.Trunk, EndedAt: c.Now()})
+	if p.parties != partyKey(c) {
+		return
+	}
+	r.announced = true
+	if c.State() == engine.CallTalking && !c.Ended() {
+		r.startSpan(c)
 	}
 }
 
