@@ -133,7 +133,11 @@ export default defineConfig({
 		environment: 'jsdom',
 		globals: true,
 		setupFiles: ['tests/unit/setup.ts'],
-		restoreMocks: true
+		restoreMocks: true,
+		// The settings pages render 40-odd parts: 2 s alone, three times that
+		// on a loaded machine. A test that hangs still ends, just later.
+		testTimeout: 20_000,
+		hookTimeout: 30_000
 	},
 	resolve: {
 		// One Svelte for the console and the kit, also if the kit got a node_modules of its own
