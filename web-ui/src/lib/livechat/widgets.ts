@@ -214,7 +214,18 @@ export function bodyOf(f: WidgetForm): WidgetFields & { name: string } {
 	};
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** JSON with every object's members sorted, so the order a server writes them in doesn't count */
+const sorted = (v: unknown): unknown =>
+	Array.isArray(v)
+		? v.map(sorted)
+		: v && typeof v === 'object'
+			? Object.fromEntries(
+					Object.keys(v)
+						.sort()
+						.map((k) => [k, sorted((v as Record<string, unknown>)[k])])
+				)
+			: v;
+const same = (a: unknown, b: unknown) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 
 /** The members of a change: only what differs from the widget */
 export function changesOf(w: Widget, f: WidgetForm): WidgetFields {

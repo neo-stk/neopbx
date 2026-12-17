@@ -97,6 +97,21 @@ test.describe('Live chat as the owner', () => {
 		await expect(page.getByText(`${NAME} was saved.`).first()).toBeVisible();
 	});
 
+	test('only a limit changed sends only limits', async ({ page }) => {
+		await open(page, '/admin/messaging/live-chat', /^(Messaging|Live chat)$/);
+		await page.getByRole('row', { name: new RegExp(NAME) }).click();
+		const sheet = dialog(page, `Edit ${NAME}`);
+		await sheet.getByLabel('New chats per address and day').fill('9');
+		const saved = page.waitForRequest(
+			(r) => r.method() === 'PATCH' && /\/api\/live-chat\/widgets\/\d+$/.test(r.url())
+		);
+		await sheet.getByRole('button', { name: 'Save' }).click();
+		const body = (await saved).postDataJSON() as Record<string, unknown>;
+		expect(Object.keys(body)).toEqual(['limits']);
+		expect((body.limits as { chats_per_day: number }).chats_per_day).toBe(9);
+		await expect(page.getByText(`${NAME} was saved.`).first()).toBeVisible();
+	});
+
 	test('a new key and the delete are confirmed first', async ({ page }) => {
 		await open(page, '/admin/messaging/live-chat', /^(Messaging|Live chat)$/);
 		await rowMenu(page, `Actions for ${NAME}`, 'New key…');
