@@ -1675,6 +1675,8 @@
     "section_s3": "Stocare compatibilă S3",
     "section_sftp": "Server SFTP",
     "section_target": "Destinație",
+    "settings_file_note": "La fel ca baza de date, fișierul de setări conține parolele și cheile serverului.",
+    "settings_unreadable": "fără fișierul de setări, pe care serverul nu l-a putut citi",
     "sheet_title": "Creează copie acum",
     "someone": "Cineva",
     "start": "Pornește copia de siguranță",

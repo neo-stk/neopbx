@@ -473,6 +473,13 @@ env_get() {
 	printf '%s\n' "${value:-${2:-}}"
 }
 
+# env_readable FILE: the server's group reads the settings file, which the
+# server's container mounts read-only for its backups (#254); others do not
+env_readable() {
+	chgrp "$SERVER_ID" "$1" 2>/dev/null || true
+	chmod g+r,o-rwx "$1"
+}
+
 # write_env: a new settings file, or the keys an existing one lacks,
 # commented out: a key a new install sets (NEOPBX_HTTPS=on) would change
 # how an older install runs and which ports it takes. The setup code is
@@ -482,9 +489,11 @@ write_env() {
 	if [ ! -f "$file" ]; then
 		env_template >"$file"
 		chmod 0640 "$file"
+		env_readable "$file"
 		ok "Wrote $file"
 		return
 	fi
+	env_readable "$file"
 	move_old_rtp_range "$file"
 	local key missing=()
 	while read -r key; do

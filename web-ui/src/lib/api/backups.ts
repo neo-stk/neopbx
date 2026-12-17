@@ -28,7 +28,7 @@ export const Backup = v.object({
 	encrypted: v.boolean(),
 	contents: v.array(v.string()),
 	left_out: v.array(
-		v.object({ group: v.string(), reason: v.picklist(['passphrase', 'not_found', 'asked']) })
+		v.object({ group: v.string(), reason: v.picklist(['passphrase', 'not_found', 'unreadable', 'asked']) })
 	),
 	size_bytes: v.number(),
 	files_count: v.number(),

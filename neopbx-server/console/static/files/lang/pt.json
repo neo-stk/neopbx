@@ -1675,6 +1675,8 @@
     "section_s3": "Armazenamento compatível com S3",
     "section_sftp": "Servidor SFTP",
     "section_target": "Destino",
+    "settings_file_note": "Tal como a base de dados, o ficheiro de definições contém as palavras-passe e chaves do servidor.",
+    "settings_unreadable": "sem o ficheiro de definições, que o servidor não conseguiu ler",
     "sheet_title": "Criar cópia agora",
     "someone": "Alguém",
     "start": "Iniciar cópia de segurança",

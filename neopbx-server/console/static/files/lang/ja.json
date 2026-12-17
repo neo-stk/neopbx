@@ -1675,6 +1675,8 @@
     "section_s3": "S3 互換ストレージ",
     "section_sftp": "SFTP サーバー",
     "section_target": "保存先",
+    "settings_file_note": "データベースと同じく、設定ファイルにはサーバーのパスワードと鍵が含まれます。",
+    "settings_unreadable": "サーバーが読めなかった設定ファイルを除く",
     "sheet_title": "今すぐバックアップ",
     "someone": "不明なユーザー",
     "start": "バックアップを開始",

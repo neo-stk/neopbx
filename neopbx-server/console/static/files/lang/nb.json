@@ -1675,6 +1675,8 @@
     "section_s3": "S3-kompatibel lagring",
     "section_sftp": "SFTP-server",
     "section_target": "Mål",
+    "settings_file_note": "Som databasen inneholder innstillingsfilen serverens passord og nøkler.",
+    "settings_unreadable": "uten innstillingsfilen, som serveren ikke kunne lese",
     "sheet_title": "Ta sikkerhetskopi nå",
     "someone": "Noen",
     "start": "Start sikkerhetskopiering",

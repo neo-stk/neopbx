@@ -1675,6 +1675,8 @@
     "section_s3": "Magazyn zgodny z S3",
     "section_sftp": "Serwer SFTP",
     "section_target": "Cel",
+    "settings_file_note": "Podobnie jak baza danych, plik ustawień zawiera hasła i klucze serwera.",
+    "settings_unreadable": "bez pliku ustawień, którego serwer nie mógł odczytać",
     "sheet_title": "Utwórz kopię teraz",
     "someone": "Ktoś",
     "start": "Rozpocznij tworzenie kopii",

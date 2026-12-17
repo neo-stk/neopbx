@@ -71021,7 +71021,7 @@
               "additionalProperties": false,
               "properties": {
                 "group": { "type": "string" },
-                "reason": { "enum": ["passphrase", "not_found", "asked"] }
+                "reason": { "enum": ["passphrase", "not_found", "unreadable", "asked"] }
               }
             }
           },

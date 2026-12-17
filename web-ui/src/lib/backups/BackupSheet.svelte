@@ -40,6 +40,8 @@
 	// A backup with keys holds the server secret: only with backup.restore
 	const withKeys = canWritePanel('backup.restore', 'backup');
 	const optional = untrack(() => status.contents.filter((g) => g.optional));
+	// The settings file only where a backup holds one
+	const withSettings = untrack(() => status.contents.some((g) => g.group === 'settings_file'));
 
 	const form = createForm({
 		initial: { name: '', passphrase: '', repeat: '', leave_out: [] as string[], target_ids: [] as string[] },
@@ -102,7 +104,10 @@
 			{#if !withKeys}
 				<p class="note">{t('backups.no_keys_note')}</p>
 			{:else}
-				<p class="note">{t('backups.passphrase_note', { min })}</p>
+				<p class="note">
+					{t('backups.passphrase_note', { min })}
+					{#if withSettings}{t('backups.settings_file_note')}{/if}
+				</p>
 				<Field label={t('backups.passphrase')} error={form.errors.passphrase}>
 					{#snippet children(f)}<Input
 							{...f}

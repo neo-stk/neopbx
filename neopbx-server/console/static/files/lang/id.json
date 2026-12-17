@@ -1675,6 +1675,8 @@
     "section_s3": "Penyimpanan kompatibel S3",
     "section_sftp": "Server SFTP",
     "section_target": "Tujuan",
+    "settings_file_note": "Seperti basis data, berkas pengaturan menyimpan kata sandi dan kunci server.",
+    "settings_unreadable": "tanpa berkas pengaturan, yang tidak dapat dibaca server",
     "sheet_title": "Cadangkan sekarang",
     "someone": "Seseorang",
     "start": "Mulai pencadangan",

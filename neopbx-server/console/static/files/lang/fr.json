@@ -1675,6 +1675,8 @@
     "section_s3": "Stockage compatible S3",
     "section_sftp": "Serveur SFTP",
     "section_target": "Cible",
+    "settings_file_note": "Comme la base de données, le fichier de réglages contient les mots de passe et les clés du serveur.",
+    "settings_unreadable": "sans le fichier de réglages, que le serveur n'a pas pu lire",
     "sheet_title": "Sauvegarder maintenant",
     "someone": "Quelqu'un",
     "start": "Lancer la sauvegarde",

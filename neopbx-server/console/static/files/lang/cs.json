@@ -1675,6 +1675,8 @@
     "section_s3": "Úložiště kompatibilní s S3",
     "section_sftp": "Server SFTP",
     "section_target": "Cíl",
+    "settings_file_note": "Stejně jako databáze obsahuje soubor nastavení hesla a klíče serveru.",
+    "settings_unreadable": "bez souboru nastavení, který server nemohl přečíst",
     "sheet_title": "Zálohovat nyní",
     "someone": "Někdo",
     "start": "Spustit zálohování",

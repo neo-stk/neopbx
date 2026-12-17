@@ -176,20 +176,34 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 		}
 	}
 
-	// The settings file, with a passphrase only
+	// The settings file, with a passphrase only: without one it is not
+	// even read
 	envData := o.EnvFile
-	if envData == nil && cfg.EnvFile != "" {
-		if b, err := os.ReadFile(cfg.EnvFile); err == nil {
+	envFile, backupOnly := SettingsFilePath(cfg)
+	unreadable := false
+	if envData == nil && envFile != "" && o.Passphrase != "" {
+		if b, err := os.ReadFile(envFile); err == nil {
 			envData = b
 		} else if !errors.Is(err, fs.ErrNotExist) {
-			return nil, fmt.Errorf("read the settings file: %w", err)
+			if !backupOnly {
+				// The server's own settings file: it could not have
+				// started without it
+				return nil, fmt.Errorf("read the settings file: %w", err)
+			}
+			// The file a server names only for its backups (Docker's
+			// .env): a mode or a mount gone wrong leaves it out, it does
+			// not fail the backup (#254)
+			slog.Warn("backup: the settings file is left out, the server cannot read it", "file", envFile, "error", err)
+			unreadable = true
 		}
 	}
 	switch {
+	case o.Passphrase == "" && (envData != nil || envFile != ""):
+		left[ContentSettings] = "passphrase"
+	case unreadable:
+		left[ContentSettings] = "unreadable"
 	case envData == nil:
 		left[ContentSettings] = "not_found"
-	case o.Passphrase == "":
-		left[ContentSettings] = "passphrase"
 	default:
 		if err := pw.addBytes("settings/neopbx.env", envData, 0o600); err != nil {
 			return nil, err
