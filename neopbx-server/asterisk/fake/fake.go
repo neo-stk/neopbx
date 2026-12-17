@@ -59,6 +59,7 @@ type Fake struct {
 	bridges    map[asterisk.BridgeID]*bridge
 	playbacks  map[asterisk.PlaybackID]*playback
 	recordings map[string]*recording
+	globals    map[string]string
 	// stored are the files of finished recordings (StoredRecording).
 	stored    map[string][]byte
 	phones    map[string]*Phone

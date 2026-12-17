@@ -127,7 +127,7 @@ func TestANewEngineStillEndsACallItCannotAdopt(t *testing.T) {
 	app, err := cl.Application(ctx)
 	must(t, err)
 	for _, id := range app.Channels {
-		must(t, cl.SetVariable(ctx, id, engine.AdoptVar, ""))
+		must(t, cl.SetGlobalVariable(ctx, engine.SnapshotVar(id), ""))
 	}
 	pbx.StartEngine()
 	must(t, out.WaitEnded(ctx))

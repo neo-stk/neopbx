@@ -232,7 +232,7 @@ func TestACallersNoHoldsAcrossARestart(t *testing.T) {
 			app, _ := h.ast.Application(t.Context())
 			kept := false
 			for _, id := range app.Channels {
-				if v, _ := h.ast.Variable(t.Context(), id, engine.AdoptVar); strings.Contains(v, `"recording":"no"`) {
+				if v, _ := h.ast.GlobalVariable(t.Context(), engine.SnapshotVar(id)); strings.Contains(v, `"recording":"no"`) {
 					kept = true
 				}
 			}
