@@ -39,6 +39,13 @@ UNIT_DIR=/etc/systemd/system
 REALNET_SERVICE=neopbx-realnet.service
 REALNET_TIMER=neopbx-realnet.timer
 
+# The same ed25519 public key as neopbx-server/updater/release-key.pub and
+# install.sh: it checks a release's SHA256SUMS next to --images-from's
+# tarballs
+RELEASE_KEY="-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAQFt6U8jEDRTL3/8aPE20bzftW8H5i4O0rSdeSU2tsaY=
+-----END PUBLIC KEY-----"
+
 DIR=/opt/neopbx
 COMMAND=""
 TARGET=""
@@ -49,6 +56,7 @@ PURGE=false
 # empty keeps what the install has (sip_firewall_wanted)
 SIP_FIREWALL=
 IMAGES_FROM=""
+LOAD_UNCHECKED=false
 PULL=false
 SETUP=true
 OWNER=owner
@@ -86,6 +94,8 @@ die() {
 	# the error was told.
 	[ "${BASH_SUBSHELL:-0}" = 0 ] || [ "${FAULTS_TRAPPED:-}" != yes ] ||
 		: >"${TMPDIR:-/tmp}/neopbx-told.$$" 2>/dev/null || true
+	# The checked copies of image tarballs go with the script
+	[ "${BASH_SUBSHELL:-0}" != 0 ] || [ -z "${IMAGES_STAGE:-}" ] || rm -rf "$IMAGES_STAGE"
 	exit 1
 }
 
@@ -120,7 +130,10 @@ Commands:
 
 Options:
   --dir DIR               Install folder (default /opt/neopbx)
-  --images-from DIR       Load the images from tarballs made by docker save (*.tar, *.tar.gz)
+  --images-from DIR       Load the images from tarballs made by docker save (*.tar, *.tar.gz),
+                          checked first against a release's SHA256SUMS(.sig) in DIR
+  --load-unchecked-images With --images-from: load tarballs without a release's SHA256SUMS,
+                          images you built or trust yourself
   --pull                  Pull the images from the registry (the default for install and update)
   --no-setup              Leave the owner account to the console's first-run page
   --owner NAME            User name of the owner account the install makes (default owner)
@@ -160,6 +173,7 @@ parse_args() {
 			;;
 		--dir) DIR=${2:?--dir needs a folder}; shift ;;
 		--images-from) IMAGES_FROM=${2:?--images-from needs a folder}; shift ;;
+		--load-unchecked-images) LOAD_UNCHECKED=true ;;
 		--pull) PULL=true ;;
 		--no-setup) SETUP=false ;;
 		--owner) OWNER=${2:?--owner needs a name}; shift ;;
@@ -182,6 +196,9 @@ parse_args() {
 	[ -n "$COMMAND" ] || COMMAND=help
 	if [ -n "$IMAGES_FROM" ] && [ "$PULL" = true ]; then
 		die "Use --images-from or --pull, not both."
+	fi
+	if [ "$LOAD_UNCHECKED" = true ] && [ -z "$IMAGES_FROM" ]; then
+		die "--load-unchecked-images goes with --images-from."
 	fi
 	if [ -n "$TARGET" ]; then
 		case "$COMMAND" in
@@ -661,7 +678,8 @@ copy_files() {
 # IMAGE_TAGS: each image's tag setting and its name
 IMAGE_TAGS="SERVER_TAG:server ASTERISK_TAG:Asterisk LIVEKIT_TAG:LiveKit VALKEY_TAG:Valkey LIVEKIT_SIP_TAG:LiveKit-SIP EGRESS_TAG:Egress"
 
-PIN_LOADED="# Set by neopbx-docker.sh: images loaded with --images-from carry no registry digest, so the next line takes this one by tag. An update without --images-from removes both lines."
+PIN_LOADED="# Set by neopbx-docker.sh: images loaded unchecked with --images-from carry no registry digest, so the next line takes this one by tag. An update without --images-from removes both lines."
+PIN_LOADED_CHECKED="# Set by neopbx-docker.sh: images loaded with --images-from and checked against a release's signed SHA256SUMS carry no registry digest, so the next line takes this one by tag. An update without --images-from removes both lines."
 PIN_ROLLBACK="# Set by neopbx-docker.sh rollback: the next line takes the image from before the update by tag. The next update removes both lines."
 
 # compose_default TAG_KEY: the default compose.yml names for the tag
@@ -675,17 +693,21 @@ pinned_default() {
 	return 1
 }
 
-# tag_set_by TAG_KEY: who set the tag in .env, by its last line: loaded,
-# rollback (the script's marked lines), user, or nothing for none or an
-# empty value, which compose takes as the default
+# tag_set_by TAG_KEY: who set the tag in .env, by its last line: loaded
+# (unchecked), checked, rollback (the script's marked lines), user, or
+# nothing for none or an empty value, which compose takes as the default
 tag_set_by() {
 	[ -f "$DIR/.env" ] || return 0
-	awk -v key="$1" -v loaded="$PIN_LOADED" -v rollback="$PIN_ROLLBACK" '
-		$0 ~ "^[[:space:]]*(export[[:space:]]+)?" key "=" {
+	KEY=$1 LOADED=$PIN_LOADED CHECKED=$PIN_LOADED_CHECKED ROLLBACK=$PIN_ROLLBACK awk '
+		$0 ~ "^[[:space:]]*(export[[:space:]]+)?" ENVIRON["KEY"] "=" {
 			value = $0
 			sub(/^[^=]*=/, "", value)
 			gsub(/["\047[:space:]]/, "", value)
-			who = (value == "") ? "" : (prev == loaded ? "loaded" : (prev == rollback ? "rollback" : "user"))
+			who = "user"
+			if (prev == ENVIRON["LOADED"]) who = "loaded"
+			if (prev == ENVIRON["CHECKED"]) who = "checked"
+			if (prev == ENVIRON["ROLLBACK"]) who = "rollback"
+			if (value == "") who = ""
 		}
 		{ prev = $0 }
 		END { print who }' "$DIR/.env"
@@ -711,7 +733,7 @@ pin_tag() {
 	by=$(tag_set_by "$1")
 	case "$by:$2" in
 	user:*) return 0 ;;
-	loaded:"$PIN_LOADED" | rollback:"$PIN_ROLLBACK") return 0 ;;
+	loaded:"$PIN_LOADED" | checked:"$PIN_LOADED_CHECKED" | rollback:"$PIN_ROLLBACK") return 0 ;;
 	esac
 	tag=$(compose_default "$1")
 	if [ -s "$DIR/.env" ] && [ -n "$(tail -c 1 "$DIR/.env")" ]; then
@@ -720,16 +742,35 @@ pin_tag() {
 	printf '%s\n%s=%s\n' "$2" "$1" "${tag%@sha256:*}" >>"$DIR/.env"
 }
 
+# loaded_marker: the marker for images this run loads, by whether
+# check_image_tarballs checked them against a release's sums
+loaded_marker() {
+	if [ "$IMAGES_CHECKED" = yes ]; then
+		printf '%s\n' "$PIN_LOADED_CHECKED"
+	else
+		printf '%s\n' "$PIN_LOADED"
+	fi
+}
+
 # pin_loaded_images: with --images-from the server's and Asterisk's images
-# are taken by tag, before anything names them; without, the lines an
-# earlier --images-from wrote go
+# are taken by tag, before anything names them, under the marker that says
+# whether they were checked; without, the lines an earlier --images-from
+# wrote go
 pin_loaded_images() {
 	if [ -z "$IMAGES_FROM" ]; then
 		unpin_tags "$PIN_LOADED"
+		unpin_tags "$PIN_LOADED_CHECKED"
 		return 0
 	fi
-	pin_tag SERVER_TAG "$PIN_LOADED"
-	pin_tag ASTERISK_TAG "$PIN_LOADED"
+	local marker
+	marker=$(loaded_marker)
+	if [ "$marker" = "$PIN_LOADED" ]; then
+		unpin_tags "$PIN_LOADED_CHECKED"
+	else
+		unpin_tags "$PIN_LOADED"
+	fi
+	pin_tag SERVER_TAG "$marker"
+	pin_tag ASTERISK_TAG "$marker"
 }
 
 # pin_loaded_others: after the tarballs are loaded, each other image
@@ -746,7 +787,7 @@ pin_loaded_others() {
 		image=$(compose_default "${key%_TAG}_IMAGE")
 		tag=$(compose_default "$key")
 		docker image inspect "$image:${tag%@sha256:*}" >/dev/null 2>&1 || continue
-		pin_tag "$key" "$PIN_LOADED"
+		pin_tag "$key" "$(loaded_marker)"
 	done
 }
 
@@ -776,7 +817,8 @@ digest_notes() {
 		pinned_default "$key" || continue
 		value=$(env_get "$key")
 		case "$(tag_set_by "$key")" in
-		loaded) warn "The $name's image is taken from the loaded images (--images-from), by tag $value, not by the release's digest." ;;
+		loaded) warn "The $name's image is taken from tarballs loaded unchecked (--images-from with --load-unchecked-images), by tag $value, not by the release's digest." ;;
+		checked) warn "The $name's image is taken from tarballs checked against a release's signed SHA256SUMS (--images-from), by tag $value, not by the release's digest." ;;
 		rollback) warn "The $name's image is the one from before the last update (rollback), taken by tag $value, not by the release's digest; the next update takes the release's again." ;;
 		user)
 			case "$value" in
@@ -804,6 +846,140 @@ image_of() {
 	compose config 2>/dev/null | awk -v s="  $1:" '$0 == s { found = 1; next } found && /^  [^ ]/ { exit } found && $1 == "image:" { print $2; exit }'
 }
 
+# machine_arch: this machine's architecture as images name it
+machine_arch() {
+	case "$(uname -m)" in
+	x86_64 | amd64) echo amd64 ;;
+	aarch64 | arm64) echo arm64 ;;
+	*) uname -m ;;
+	esac
+}
+
+# IMAGE_FILES: the tarballs get_images loads, listed once by
+# check_image_tarballs; with a release's sums, the checked copies in
+# IMAGES_STAGE, a folder only root can enter, not the files in the folder
+# --images-from names. IMAGES_CHECKED: yes when they were checked against
+# the release's signed sums, no when loaded unchecked on purpose.
+IMAGE_FILES=()
+IMAGES_CHECKED=""
+IMAGES_STAGE=""
+IMAGES_STAGE_IN=/var/tmp
+
+# collect_image_tarballs: IMAGE_FILES from the folder, once: every *.tar
+# and *.tar.gz except a release's tarball for another architecture, so a
+# folder with the whole release loads this machine's. A name outside
+# letters, digits, dot, dash and underscore, or a tarball that is no plain
+# file, stops.
+collect_image_tarballs() {
+	local f name arch
+	arch=$(machine_arch)
+	IMAGE_FILES=()
+	for f in "$IMAGES_FROM"/*.tar "$IMAGES_FROM"/*.tar.gz; do
+		[ -e "$f" ] || [ -L "$f" ] || continue
+		name=${f##*/}
+		[[ $name =~ ^[A-Za-z0-9._-]+$ ]] || die "A tarball in $IMAGES_FROM has a name with other characters than letters, digits, dot, dash and underscore, so no image was loaded." \
+			"Rename it, or take it out of the folder."
+		[ -f "$f" ] && [ ! -L "$f" ] || die "$name in $IMAGES_FROM is not a plain file, so no image was loaded." \
+			"Put the tarball itself into the folder, not a link or a folder."
+		case "$name" in
+		neopbx-image-linux-*.tar.gz | neopbx-asterisk-image-linux-*.tar.gz)
+			case "$name" in neopbx-image-linux-"$arch".tar.gz | neopbx-asterisk-image-linux-"$arch".tar.gz) ;; *) continue ;; esac
+			;;
+		esac
+		IMAGE_FILES+=("$f")
+	done
+}
+
+# looks_like_release: the folder holds a release's SHA256SUMS.sig or a
+# tarball with a release's name
+looks_like_release() {
+	local f
+	[ ! -e "$IMAGES_FROM/SHA256SUMS.sig" ] || return 0
+	for f in "$IMAGES_FROM"/neopbx-image-linux-*.tar.gz "$IMAGES_FROM"/neopbx-asterisk-image-linux-*.tar.gz; do
+		[ ! -e "$f" ] || return 0
+	done
+	return 1
+}
+
+# sums_line SUMS NAME: the SHA-256 SUMS names for the file NAME
+sums_line() {
+	NAME=$2 awk '$2 == ENVIRON["NAME"] || $2 == "*" ENVIRON["NAME"] { print $1; exit }' "$1"
+}
+
+# drop_image_copies: the checked copies go
+drop_image_copies() {
+	[ -z "$IMAGES_STAGE" ] || rm -rf "$IMAGES_STAGE"
+	IMAGES_STAGE=""
+}
+
+# check_image_tarballs, before anything changes (#2332): with --images-from
+# the tarballs to load are listed once. With a release's SHA256SUMS beside
+# them, SHA256SUMS.sig checks with RELEASE_KEY, compose.yml of this script
+# is the release's, and each tarball is copied into a folder only root can
+# enter, the copy hashed against its line and only the copies loaded, so a
+# file changed or added in the folder afterwards is not what loads.
+# Without SHA256SUMS nothing loads unless --load-unchecked-images says so;
+# a folder that looks like a release's download says SHA256SUMS is missing.
+check_image_tarballs() {
+	[ -n "$IMAGES_FROM" ] || return 0
+	[ -d "$IMAGES_FROM" ] || die "$IMAGES_FROM is not a folder."
+	collect_image_tarballs
+	[ ${#IMAGE_FILES[@]} -gt 0 ] || die "$IMAGES_FROM has no image tarballs for linux/$(machine_arch) (*.tar or *.tar.gz from docker save). Nothing was changed."
+	local sums=$IMAGES_FROM/SHA256SUMS f name want copy copies=() compose
+	if [ ! -e "$sums" ]; then
+		if [ "$LOAD_UNCHECKED" != true ]; then
+			if looks_like_release; then
+				die "$IMAGES_FROM looks like a release's download, but SHA256SUMS is missing, so the tarballs cannot be checked. Nothing was changed." \
+					"Put the release's SHA256SUMS and SHA256SUMS.sig beside the tarballs." \
+					"To load these tarballs unchecked on purpose: --load-unchecked-images"
+			fi
+			die "The tarballs in $IMAGES_FROM cannot be checked: no release's SHA256SUMS and SHA256SUMS.sig are beside them. Nothing was changed." \
+				"For a release's tarballs, put its SHA256SUMS and SHA256SUMS.sig beside them." \
+				"For images you built or trust yourself: --load-unchecked-images"
+		fi
+		warn "The tarballs in $IMAGES_FROM load unchecked (--load-unchecked-images)."
+		IMAGES_CHECKED=no
+		return 0
+	fi
+	[ -f "$sums.sig" ] || die "$IMAGES_FROM has SHA256SUMS but not its signature, SHA256SUMS.sig. Nothing was changed." \
+		"Download SHA256SUMS.sig from the same release, next to SHA256SUMS."
+	command -v openssl >/dev/null 2>&1 || die "openssl is missing; it checks the signature of $sums." \
+		"Install it: apt-get install openssl"
+	openssl pkeyutl -verify -pubin -inkey <(printf '%s\n' "$RELEASE_KEY") -rawin -in "$sums" -sigfile "$sums.sig" >/dev/null 2>&1 ||
+		die "The signature of $sums does not check, so no image was loaded. Nothing was changed." \
+			"Download SHA256SUMS and SHA256SUMS.sig again from the release the tarballs come from," \
+			"and use the install.sh and neopbx-docker.sh of that same release." \
+			"An openssl older than 1.1.1 cannot check the signature either: openssl version"
+	compose=$SCRIPT_DIR/compose.yml
+	want=$(sums_line "$sums" compose.yml)
+	if [ -f "$compose" ] && [ -n "$want" ] && [ "$(sha256sum <"$compose" | cut -d' ' -f1)" != "$want" ]; then
+		die "The tarballs in $IMAGES_FROM come from another release than $compose. Nothing was changed." \
+			"Run the neopbx-docker.sh (or install.sh) of the same release as the tarballs."
+	fi
+	IMAGES_STAGE=$(mktemp -d "$IMAGES_STAGE_IN/neopbx-images.XXXXXX") ||
+		die "Could not make a folder in $IMAGES_STAGE_IN for the checked copies of the tarballs."
+	chmod 0700 "$IMAGES_STAGE"
+	for f in "${IMAGE_FILES[@]}"; do
+		name=${f##*/}
+		want=$(sums_line "$sums" "$name")
+		if [ -z "$want" ]; then
+			drop_image_copies
+			die "$name is not in the release's SHA256SUMS in $IMAGES_FROM, so no image was loaded. Nothing was changed." \
+				"Take it out of the folder; load other images in a separate run."
+		fi
+		copy=$IMAGES_STAGE/$name
+		if ! cp -- "$f" "$copy" || [ "$(sha256sum <"$copy" | cut -d' ' -f1)" != "$want" ]; then
+			drop_image_copies
+			die "$name does not match its line in the release's SHA256SUMS, so no image was loaded. Nothing was changed." \
+				"Download it again from the release."
+		fi
+		copies+=("$copy")
+	done
+	IMAGE_FILES=("${copies[@]}")
+	IMAGES_CHECKED=yes
+	ok "Image tarballs in $IMAGES_FROM: the release's signature and checksums check"
+}
+
 get_images() {
 	local server asterisk
 	server=$(image_of server)
@@ -811,15 +987,15 @@ get_images() {
 	[ -n "$server" ] && [ -n "$asterisk" ] || die "compose.yml names no images; docker compose config fails." \
 		"Check it: cd $DIR && docker compose config"
 	if [ -n "$IMAGES_FROM" ]; then
-		[ -d "$IMAGES_FROM" ] || die "$IMAGES_FROM is not a folder."
-		local f loaded=0
-		for f in "$IMAGES_FROM"/*.tar "$IMAGES_FROM"/*.tar.gz; do
-			[ -f "$f" ] || continue
-			step "Loading $(basename "$f")"
-			docker load -q -i "$f" >/dev/null || die "docker load could not read $f."
-			loaded=$((loaded + 1))
+		# Only what check_image_tarballs listed and checked, never the
+		# folder again
+		[ ${#IMAGE_FILES[@]} -gt 0 ] || die "No checked image tarballs to load from $IMAGES_FROM."
+		local f
+		for f in "${IMAGE_FILES[@]}"; do
+			step "Loading ${f##*/}"
+			docker load -q -i "$f" </dev/null >/dev/null || die "docker load could not read ${f##*/}."
 		done
-		[ "$loaded" -gt 0 ] || die "$IMAGES_FROM has no image tarballs (*.tar or *.tar.gz from docker save)."
+		drop_image_copies
 	else
 		step "Pulling $server and $asterisk"
 		if ! compose pull --quiet; then
@@ -1186,6 +1362,7 @@ cmd_install() {
 	if installed; then
 		die "NeoPBX is installed already in $DIR." "Update it: neopbx-docker.sh update"
 	fi
+	check_image_tarballs
 	mkdir -p "$DIR"
 	write_env
 	check_rtp_range install
@@ -1619,6 +1796,7 @@ cmd_update() {
 	need_docker
 	[ -f "$DIR/compose.yml" ] || [ -f "$SCRIPT_DIR/compose.yml" ] || die "NeoPBX is not installed in $DIR."
 	[ -f "$DIR/.env" ] || die "NeoPBX is not installed in $DIR: .env is missing." "Install it: neopbx-docker.sh install"
+	check_image_tarballs
 	copy_files
 	# The images by tag or digest before anything names them: the firewall
 	# helper's file below takes the server's image (#121)
@@ -2056,6 +2234,7 @@ trap_faults() {
 # installer_fault LINE COMMAND STATUS
 installer_fault() {
 	[ "$BASH_SUBSHELL" = 0 ] || return 0
+	[ -z "${IMAGES_STAGE:-}" ] || rm -rf "$IMAGES_STAGE"
 	if [ -e "${TMPDIR:-/tmp}/neopbx-told.$$" ]; then
 		rm -f "${TMPDIR:-/tmp}/neopbx-told.$$"
 		return 0
