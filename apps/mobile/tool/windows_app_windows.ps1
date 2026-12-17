@@ -1,5 +1,5 @@
 # Prints each top-level window of the running neopbx.exe processes, one per
-# line: its title, then "visible" or "hidden" (tool/ci_desktop_packages.sh).
+# line: its title, then "visible" or "hidden" (the Windows package test reads it).
 Add-Type @'
 using System; using System.Text; using System.Runtime.InteropServices; using System.Collections.Generic;
 public class NeoWindows {
