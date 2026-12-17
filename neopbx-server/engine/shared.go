@@ -125,6 +125,23 @@ func (e *Engine) OnCallEnd(fn func(*Call)) {
 	e.endWatchers = append(e.endWatchers, fn)
 }
 
+// OnConnect adds fn to what runs in the loop each time the link to
+// Asterisk is up again, after the park lamps: lamps of the server's own
+// go out again then. Call it from the loop.
+func (e *Engine) OnConnect(fn func()) {
+	e.connectWatchers = append(e.connectWatchers, fn)
+}
+
+// SetLamp sets a device state of the server's own that a hint follows
+// ("Stasis:<name>"): on is in use, off not in use. Call it from the loop.
+func (e *Engine) SetLamp(name string, on bool) {
+	state := asterisk.DeviceNotInUse
+	if on {
+		state = asterisk.DeviceInUse
+	}
+	e.setDeviceState(name, state)
+}
+
 // HoldID returns the id of the call's holding bridge, "" when it has none.
 func (c *Call) HoldID() asterisk.BridgeID {
 	if !c.holdBridgeAlive {

@@ -936,7 +936,14 @@ func (s *Store) Snapshot(ctx context.Context) (queues.Snapshot, error) {
 			}
 			snap.Breaks[strconv.FormatInt(id, 10)] = true
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		keys, err := loginKeys(ctx, tx)
+		for _, k := range keys {
+			snap.Lamps = append(snap.Lamps, k.lamp)
+		}
+		return err
 	})
 	return snap, err
 }

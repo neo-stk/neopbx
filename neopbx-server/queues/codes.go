@@ -11,10 +11,15 @@ import (
 
 // The agents' feature codes. *62 logs the agent into every queue they
 // belong to, *63 out of every one; followed by a queue's number they log
-// into or out of that queue alone (*62801).
+// into or out of that queue alone (*62801). *64 toggles: out of every queue
+// when the agent is logged in to any, else into every one; *64801 toggles
+// queue 801. A queue login key dials it with "*" and the agent's own
+// number after it (*64801*201, *64*201), the name of its lamp's hint
+// (#308); a number that is not the caller's own changes nothing.
 const (
 	CodeLogin  = "*62"
 	CodeLogout = "*63"
+	CodeToggle = "*64"
 )
 
 // Directory wraps the engine's directory so a dialled queue number and the
@@ -40,7 +45,7 @@ func (d *directory) ResolveNumber(ctx context.Context, number string) (engine.De
 	if ok {
 		return engine.Destination{Kind: Kind, ID: id, Number: number}, nil
 	}
-	for _, code := range []string{CodeLogin, CodeLogout} {
+	for _, code := range []string{CodeLogin, CodeLogout, CodeToggle} {
 		if rest, ok := strings.CutPrefix(number, code); ok {
 			return engine.Destination{Kind: KindAgentCode, ID: code + ":" + rest, Number: number}, nil
 		}
@@ -51,7 +56,11 @@ func (d *directory) ResolveNumber(ctx context.Context, number string) (engine.De
 // resolveCode makes the application of a feature code.
 func (m *Manager) resolveCode(c *engine.Call, ref engine.Ref) (engine.Application, error) {
 	code, queue, _ := strings.Cut(ref.ID, ":")
-	return &codeApp{m: m, login: code == CodeLogin, queue: queue}, nil
+	app := &codeApp{m: m, login: code == CodeLogin, toggle: code == CodeToggle, queue: queue}
+	if app.toggle {
+		app.queue, app.own, app.named = strings.Cut(queue, "*")
+	}
+	return app, nil
 }
 
 // codeApp logs the extension whose own phone dialled the code in or out,
@@ -59,9 +68,14 @@ func (m *Manager) resolveCode(c *engine.Call, ref engine.Ref) (engine.Applicatio
 // forward, a pick-up, a park) changes nobody's log-in and hears that this
 // is not possible from this call (P147a).
 type codeApp struct {
-	m        *Manager
-	login    bool
-	queue    string
+	m      *Manager
+	login  bool
+	toggle bool
+	queue  string
+	// own is the number after a toggle's "*" (named): it must be the
+	// caller's own.
+	own      string
+	named    bool
 	playback asterisk.PlaybackID
 }
 
@@ -73,6 +87,14 @@ func (a *codeApp) Enter(c *engine.Call) {
 		return
 	}
 	ext := c.DialledBy()
+	if a.named && (ext == "" || a.own != c.From().Number) {
+		// A key with another extension's number toggles nobody
+		c.RefuseNotFromThisCall()
+		return
+	}
+	if a.toggle && ext != "" {
+		a.login = !a.m.loggedInWhere(ext, a.queue)
+	}
 	found, closed := false, false
 	if ext != "" {
 		found, closed = a.m.loginAll(ext, a.queue, a.login, c.ID)

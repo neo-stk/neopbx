@@ -46,9 +46,13 @@ var (
 var reCipherList = regexp.MustCompile(`^[A-Za-z0-9_+!:-]+(,[A-Za-z0-9_+!:-]+)*$`)
 
 var (
-	reCertID          = regexp.MustCompile(`^[0-9a-f]{64}$`)
-	reID              = regexp.MustCompile(`^[a-z0-9]{1,40}$`)
-	reExtension       = regexp.MustCompile(`^[0-9]{1,20}$`)
+	reCertID    = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	reID        = regexp.MustCompile(`^[a-z0-9]{1,40}$`)
+	reExtension = regexp.MustCompile(`^[0-9]{1,20}$`)
+	// reHintExtension is a hint's extension: an extension's number, or a
+	// dial code of digits and stars such as a queue login key's *64801*201
+	reHintExtension   = regexp.MustCompile(`^[0-9*]{1,32}$`)
+	reHintState       = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 	reNumber          = regexp.MustCompile(`^\+?[0-9]{1,20}$`)
 	reEmergencyNumber = regexp.MustCompile(`^[0-9]{1,15}$`)
 	reEmergencyAlias  = regexp.MustCompile(`^\+?[0-9]{1,15}$`)
@@ -460,13 +464,16 @@ func Validate(cfg Config) error {
 		if h.Department != "" && !reID.MatchString(h.Department) {
 			c.add(f+".department", "must be 1 to 40 lowercase letters and digits")
 		}
-		if !reExtension.MatchString(h.Extension) {
-			c.add(f+".extension", "must be 1 to 20 digits")
+		if !reHintExtension.MatchString(h.Extension) || !strings.ContainsAny(h.Extension, "0123456789") {
+			c.add(f+".extension", "must be 1 to 32 digits and stars")
 		} else if hints[h.Extension] {
 			c.add(f+".extension", "%q has two hints", h.Extension)
 		}
 		hints[h.Extension] = true
-		if len(h.DeviceIDs) == 0 && !h.CustomState {
+		if h.State != "" && !reHintState.MatchString(h.State) {
+			c.add(f+".state", "must be 1 to 64 lowercase letters, digits and dashes")
+		}
+		if len(h.DeviceIDs) == 0 && !h.CustomState && h.State == "" {
 			c.add(f+".device_ids", "needs at least one device or the custom state")
 		} else if len(h.DeviceIDs) > MaxRingDevices {
 			c.add(f+".device_ids", "follows at most %d devices", MaxRingDevices)

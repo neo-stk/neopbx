@@ -8300,7 +8300,7 @@
     "value": "值",
     "value_hint_dtmf": "通話中電話傳送的數字、* 和 #，例如開門密碼。",
     "value_hint_park": "共用駐留位的號碼。",
-    "value_hint_queue_login": "佇列號碼，留空表示所有佇列。",
+    "value_hint_queue_login": "佇列號碼，留空表示所有佇列。專員登入時指示燈亮；所有佇列時，只要登入至少一個佇列即亮。",
     "value_hint_speed_dial": "內部或外部號碼，或像 *20* 這樣的代碼。",
     "value_hint_status": "要切換到的狀態，例如 dnd 或 away。"
   },

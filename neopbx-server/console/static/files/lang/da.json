@@ -8300,7 +8300,7 @@
     "value": "Værdi",
     "value_hint_dtmf": "Cifre, * og #, som telefonen sender under et opkald, for eksempel en kode til døråbneren.",
     "value_hint_park": "Nummeret på den delte parkeringsplads.",
-    "value_hint_queue_login": "Køens nummer, eller tom for alle køer.",
+    "value_hint_queue_login": "Køens nummer, eller tom for alle køer. Lampen lyser, mens agenten er logget ind; for alle køer, mens agenten er logget ind i mindst én.",
     "value_hint_speed_dial": "Et internt eller eksternt nummer eller en kode som *20*.",
     "value_hint_status": "Den status, der skiftes til, for eksempel dnd eller away."
   },

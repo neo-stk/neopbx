@@ -8300,7 +8300,7 @@
     "value": "值",
     "value_hint_dtmf": "通话中电话发送的数字、* 和 #，例如开门密码。",
     "value_hint_park": "共享驻留位的号码。",
-    "value_hint_queue_login": "队列号码，留空表示所有队列。",
+    "value_hint_queue_login": "队列号码，留空表示所有队列。坐席登录时指示灯亮；所有队列时，只要登录至少一个队列即亮。",
     "value_hint_speed_dial": "内部或外部号码，或像 *20* 这样的代码。",
     "value_hint_status": "要切换到的状态，例如 dnd 或 away。"
   },

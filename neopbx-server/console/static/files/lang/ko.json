@@ -8300,7 +8300,7 @@
     "value": "값",
     "value_hint_dtmf": "통화 중에 전화기가 보내는 숫자, * 및 #. 예: 문 열림 코드.",
     "value_hint_park": "공유 파킹 슬롯 번호.",
-    "value_hint_queue_login": "대기열 번호. 비워 두면 모든 대기열입니다.",
+    "value_hint_queue_login": "대기열 번호. 비워 두면 모든 대기열입니다. 상담원이 로그인한 동안 램프가 켜집니다. 모든 대기열이면 하나 이상에 로그인한 동안입니다.",
     "value_hint_speed_dial": "내부 또는 외부 번호, 또는 *20* 같은 코드.",
     "value_hint_status": "바꿀 상태. 예: dnd 또는 away."
   },

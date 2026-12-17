@@ -249,8 +249,10 @@ type Engine struct {
 	trunkFailures map[string]trunkFailure
 	// endWatchers run when any call ends (OnCallEnd), moveWatchers after
 	// each move (OnMove).
-	endWatchers  []func(*Call)
-	moveWatchers []func(c *Call, from, to *Leg)
+	endWatchers []func(*Call)
+	// connectWatchers run after each connect (OnConnect).
+	connectWatchers []func()
+	moveWatchers    []func(c *Call, from, to *Leg)
 	// emergencyWatchers run when a call becomes an emergency call
 	// (OnEmergency).
 	emergencyWatchers []func(*Call)
@@ -596,6 +598,9 @@ func (e *Engine) handle(ev asterisk.Event) {
 		e.discordReconcile()
 		e.replaced = false
 		e.syncParkLamps()
+		for _, fn := range e.connectWatchers {
+			fn()
+		}
 		return
 	case asterisk.ChannelTransfer:
 		e.phoneTransfer(ev)

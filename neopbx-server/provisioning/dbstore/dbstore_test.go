@@ -329,6 +329,8 @@ func TestDeviceLookupUnsealsThePasswordAndReadsTheExtensionAndKeys(t *testing.T)
 				{Kind: presence.KeySpeedDial, Value: "+493023125001"},
 				{Kind: presence.KeyStatus, Value: "away", Label: "Away"},
 				{Kind: presence.KeyLine, Line: 1},
+				{Kind: presence.KeyQueueLogin, Value: "801", Label: "Support"},
+				{Kind: presence.KeyQueueLogin, Label: "All queues"},
 			}, func(int64) bool { return true })
 			if err != nil {
 				return err
@@ -348,6 +350,10 @@ func TestDeviceLookupUnsealsThePasswordAndReadsTheExtensionAndKeys(t *testing.T)
 			{Index: 2, Kind: prov.KeySpeedDial, Value: "+493023125001"},
 			{Index: 3, Kind: prov.KeyNone},
 			{Index: 4, Kind: prov.KeyLine, Line: 1},
+			// A queue login key watches and dials *64<queue>*<own number>
+			// (#308)
+			{Index: 5, Kind: prov.KeyBLF, Value: "*64801*201", Label: "Support"},
+			{Index: 6, Kind: prov.KeyBLF, Value: "*64*201", Label: "All queues"},
 		}
 		if len(d.Keys) != len(want) {
 			t.Fatalf("keys: %+v", d.Keys)

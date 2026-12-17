@@ -8300,7 +8300,7 @@
     "value": "Valor",
     "value_hint_dtmf": "Dígitos, * e # que o telefone envia durante uma chamada, como um código de abertura de porta.",
     "value_hint_park": "O número da vaga de estacionamento compartilhada.",
-    "value_hint_queue_login": "O número da fila, ou vazio para todas.",
+    "value_hint_queue_login": "O número da fila, ou vazio para todas. A luz acende enquanto o agente está ligado; com todas, enquanto estiver ligado a pelo menos uma.",
     "value_hint_speed_dial": "Um número interno ou externo, ou um código como *20*.",
     "value_hint_status": "O status para o qual mudar, como dnd ou away."
   },
