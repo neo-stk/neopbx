@@ -9266,6 +9266,8 @@
     "sip_events_disconnected": "Evenimentele de securitate ale Asterisk nu ajung acum la server, așa că atacatorii SIP noi nu sunt blocați. Blocările existente rămân valabile.",
     "sip_events_off": "Blocările SIP automate sunt oprite: acest server nu citește evenimentele de securitate ale Asterisk.",
     "sip_password_failures": "Parole greșite",
+    "sip_reload_held_no_answer": "Reîncărcarea listei de adrese a Asterisk așteaptă: de 10 minute Asterisk nu răspunde dacă există un apel în curs în modul său de avarie. Are loc imediat ce Asterisk răspunde și nu există niciun apel în curs.",
+    "sip_reload_held_no_engine": "Reîncărcarea listei de adrese a Asterisk așteaptă: de 10 minute motorul de apeluri nu răspunde dacă există un apel în curs. Are loc imediat ce motorul răspunde și nu există niciun apel în curs.",
     "sip_title": "SIP",
     "sip_unknown_users": "Utilizatori necunoscuți",
     "source": {

@@ -9265,6 +9265,8 @@
     "sip_events_disconnected": "Sự kiện bảo mật của Asterisk hiện không tới được máy chủ, nên kẻ tấn công SIP mới sẽ không bị chặn. Các lệnh chặn hiện có vẫn còn hiệu lực.",
     "sip_events_off": "Chặn SIP tự động đang tắt: máy chủ này không đọc sự kiện bảo mật của Asterisk.",
     "sip_password_failures": "Sai mật khẩu",
+    "sip_reload_held_no_answer": "Việc tải lại danh sách địa chỉ của Asterisk đang chờ: đã 10 phút Asterisk không trả lời liệu có cuộc gọi nào đang diễn ra trong chế độ dự phòng hay không. Việc này sẽ diễn ra ngay khi Asterisk trả lời và không có cuộc gọi nào.",
+    "sip_reload_held_no_engine": "Việc tải lại danh sách địa chỉ của Asterisk đang chờ: đã 10 phút bộ xử lý cuộc gọi không trả lời liệu có cuộc gọi nào đang diễn ra hay không. Việc này sẽ diễn ra ngay khi bộ xử lý trả lời và không có cuộc gọi nào.",
     "sip_title": "SIP",
     "sip_unknown_users": "Người dùng không xác định",
     "source": {

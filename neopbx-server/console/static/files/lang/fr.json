@@ -9265,6 +9265,8 @@
     "sip_events_disconnected": "Les événements de sécurité d’Asterisk n’atteignent pas le serveur en ce moment : aucun nouvel attaquant SIP n’est bloqué. Les blocages existants restent en place.",
     "sip_events_off": "Les blocages SIP automatiques sont désactivés : ce serveur ne lit pas les événements de sécurité d’Asterisk.",
     "sip_password_failures": "Mots de passe erronés",
+    "sip_reload_held_no_answer": "Le rechargement de la liste d'adresses d'Asterisk est retenu : depuis 10 minutes, Asterisk ne répond pas pour dire si un appel est en cours dans son mode de secours. Il a lieu dès qu'Asterisk répond et qu'aucun appel n'est en cours.",
+    "sip_reload_held_no_engine": "Le rechargement de la liste d'adresses d'Asterisk est retenu : depuis 10 minutes, le moteur d'appels ne répond pas pour dire si un appel est en cours. Il a lieu dès que le moteur répond et qu'aucun appel n'est en cours.",
     "sip_title": "SIP",
     "sip_unknown_users": "Utilisateurs inconnus",
     "source": {

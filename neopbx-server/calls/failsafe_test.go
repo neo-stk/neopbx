@@ -5,6 +5,7 @@ package calls_test
 import (
 	"context"
 	"errors"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -307,7 +308,7 @@ func TestACallInTheFailsafeCountsAsACallUp(t *testing.T) {
 	}
 	calls, err := pbx.Asterisk.CLI(ctx, "core show calls")
 	must(t, err)
-	if strings.Contains(calls, "0 active calls") {
+	if m := regexp.MustCompile(`(?m)^(\d+) active calls?`).FindStringSubmatch(calls); m == nil || m[1] == "0" {
 		t.Errorf("Asterisk counts no call: %q", calls)
 	}
 	must(t, out.Hangup(ctx))

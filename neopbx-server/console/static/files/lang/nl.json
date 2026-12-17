@@ -9265,6 +9265,8 @@
     "sip_events_disconnected": "De beveiligingsgebeurtenissen van Asterisk bereiken de server nu niet, dus er worden geen nieuwe SIP-aanvallers geblokkeerd. Bestaande blokkades blijven gelden.",
     "sip_events_off": "Automatische SIP-blokkades staan uit: deze server leest de beveiligingsgebeurtenissen van Asterisk niet.",
     "sip_password_failures": "Verkeerde wachtwoorden",
+    "sip_reload_held_no_answer": "Het herladen van de adreslijst van Asterisk wacht: Asterisk antwoordt al 10 minuten niet of er een gesprek loopt in zijn noodmodus. Het gebeurt zodra Asterisk antwoordt en er geen gesprek loopt.",
+    "sip_reload_held_no_engine": "Het herladen van de adreslijst van Asterisk wacht: de gesprekkenengine antwoordt al 10 minuten niet of er een gesprek loopt. Het gebeurt zodra de engine antwoordt en er geen gesprek loopt.",
     "sip_title": "SIP",
     "sip_unknown_users": "Onbekende gebruikers",
     "source": {

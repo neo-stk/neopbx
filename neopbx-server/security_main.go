@@ -100,8 +100,8 @@ func (a amiFaxSessions) FaxSession(ctx context.Context, channel string) (engine.
 // NEOPBX_SIP_FIREWALL=off, Asterisk's ACL keeps them out and the status
 // says why.
 func startSIPBlocker(ctx context.Context, cfg *config.Config, sec *security.Service, contacts func(context.Context) ([]netip.Addr, error),
-	held func() bool, registry *jobs.Registry) *security.SIPBlocker {
-	b := &security.SIPBlocker{S: sec, Contacts: contacts, Held: held}
+	held func() bool, heldReason func() string, registry *jobs.Registry) *security.SIPBlocker {
+	b := &security.SIPBlocker{S: sec, Contacts: contacts, Held: held, HeldReason: heldReason}
 	switch {
 	case cfg.SIPFirewall == "off":
 		b.Reason = security.FirewallOff

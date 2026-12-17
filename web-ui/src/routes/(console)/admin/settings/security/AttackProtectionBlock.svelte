@@ -338,6 +338,11 @@
 	<h3 class="attack-title">{t('settings.attack_protection')}</h3>
 	{#if status}
 		<p class="sip-block">{t(sipBlockKey(status.sip_block))}</p>
+		{#if status.sip_block.reload_held === 'no_answer'}
+			<p class="sip-block">{t('security.sip_reload_held_no_answer')}</p>
+		{:else if status.sip_block.reload_held === 'no_engine'}
+			<p class="sip-block">{t('security.sip_reload_held_no_engine')}</p>
+		{/if}
 		{#if status.sip_block.left.length > 0}
 			<Notice
 				tone="warning"

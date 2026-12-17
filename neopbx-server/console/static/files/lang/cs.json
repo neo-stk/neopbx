@@ -9266,6 +9266,8 @@
     "sip_events_disconnected": "Bezpečnostní události Asterisku se teď nedostávají na server, takže noví útočníci SIP se neblokují. Stávající blokace platí dál.",
     "sip_events_off": "Automatické blokace SIP jsou vypnuté: tento server nečte bezpečnostní události Asterisku.",
     "sip_password_failures": "Chybná hesla",
+    "sip_reload_held_no_answer": "Opětovné načtení seznamu adres Asterisku čeká: Asterisk už 10 minut neodpovídá, zda v jeho nouzovém režimu probíhá hovor. Proběhne, jakmile Asterisk odpoví a nebude probíhat žádný hovor.",
+    "sip_reload_held_no_engine": "Opětovné načtení seznamu adres Asterisku čeká: hovorový modul už 10 minut neodpovídá, zda probíhá hovor. Proběhne, jakmile modul odpoví a nebude probíhat žádný hovor.",
     "sip_title": "SIP",
     "sip_unknown_users": "Neznámí uživatelé",
     "source": {

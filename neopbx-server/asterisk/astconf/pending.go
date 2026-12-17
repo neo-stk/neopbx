@@ -22,6 +22,10 @@ const PendingFile = ".neopbx-pending"
 type Pending struct {
 	// Reload lists the modules whose reload is owed, in reload order.
 	Reload []string `json:"reload"`
+	// Held lists the owed reloads the Reloader held back on purpose
+	// (ErrReloadHeld): the server, also a new one after a restart, knows
+	// they wait for a reason and not for a failure (P154e).
+	Held []string `json:"held,omitempty"`
 	// RestartFiles lists the files read only at start that changed since
 	// Asterisk last started. A restart is owed while it is not empty.
 	RestartFiles []string `json:"restart_files"`
@@ -68,7 +72,7 @@ func readPending(fsys fileSystem, dir string) (Pending, error) {
 	if err := json.Unmarshal(b, &p); err != nil {
 		return Pending{}, errCorruptPending
 	}
-	for _, m := range p.Reload {
+	for _, m := range append(append([]string(nil), p.Reload...), p.Held...) {
 		if !reloadable[m] {
 			return Pending{}, errCorruptPending
 		}
@@ -119,10 +123,11 @@ func writePending(fsys fileSystem, dir string, p Pending) error {
 	}
 	b, err := json.Marshal(struct {
 		Reload           []string `json:"reload"`
+		Held             []string `json:"held,omitempty"`
 		RestartFiles     []string `json:"restart_files"`
 		WrittenAt        string   `json:"written_at"`
 		RestartWrittenAt string   `json:"restart_written_at,omitempty"`
-	}{nonNil(p.Reload), nonNil(p.RestartFiles), p.WrittenAt.Format("2006-01-02T15:04:05.000Z"), restartAt})
+	}{nonNil(p.Reload), p.Held, nonNil(p.RestartFiles), p.WrittenAt.Format("2006-01-02T15:04:05.000Z"), restartAt})
 	if err != nil {
 		return err
 	}
@@ -187,7 +192,7 @@ func asteriskStarted(fsys fileSystem, dir string, startedAt time.Time) (Pending,
 	// they are owed for were in place.
 	left := p
 	if startedAt.After(p.WrittenAt) {
-		left.Reload = nil
+		left.Reload, left.Held = nil, nil
 	}
 	if startedAt.After(p.restartAt()) {
 		left.RestartFiles = nil

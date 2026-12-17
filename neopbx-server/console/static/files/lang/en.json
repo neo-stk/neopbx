@@ -9265,6 +9265,8 @@
     "sip_events_disconnected": "Asterisk's security events do not reach the server right now, so no new SIP attackers are blocked. Existing blocks still hold.",
     "sip_events_off": "Automatic SIP blocks are off: this server does not read Asterisk's security events.",
     "sip_password_failures": "Wrong passwords",
+    "sip_reload_held_no_answer": "The reload of Asterisk's address list is held: for 10 minutes Asterisk has not answered whether a call is up in its failsafe. It goes out once Asterisk answers and no call is up.",
+    "sip_reload_held_no_engine": "The reload of Asterisk's address list is held: for 10 minutes the call engine has not answered whether a call is up. It goes out once the engine answers and no call is up.",
     "sip_title": "SIP",
     "sip_unknown_users": "Unknown users",
     "source": {

@@ -72,6 +72,12 @@ type SIPBlockStatus struct {
 	// hold one of the host's own addresses; Asterisk's list still rejects
 	// them.
 	Left []string `json:"left"`
+	// ReloadHeld says why a reload of Asterisk's list is held, "" when
+	// none is (pbx.Service.ACLHeldReason): "calls" while a call is up,
+	// "no_answer" when Asterisk has not answered the look for calls in its
+	// failsafe for 10 minutes (P154e), "no_engine" when the call engine
+	// has not answered for its calls for 10 minutes (P154f).
+	ReloadHeld string `json:"reload_held"`
 }
 
 // SIPBlocker keeps the firewall set in step with the block list.
@@ -88,8 +94,10 @@ type SIPBlocker struct {
 	Resolve func(ctx context.Context, host string) ([]netip.Addr, error)
 	Now     func() time.Time
 	// Held reports whether a reload of Asterisk's list waits for the
-	// firewall (pbx.Service.ACLHeld); nil for never.
-	Held func() bool
+	// firewall (pbx.Service.ACLHeld); nil for never. HeldReason says why
+	// (pbx.Service.ACLHeldReason); nil for never.
+	Held       func() bool
+	HeldReason func() string
 
 	mu   sync.Mutex
 	seen map[netip.Addr]time.Time
@@ -146,6 +154,9 @@ func (b *SIPBlocker) Status() SIPBlockStatus {
 	st := b.status0()
 	if st.Left == nil {
 		st.Left = []string{}
+	}
+	if b != nil && b.HeldReason != nil {
+		st.ReloadHeld = b.HeldReason()
 	}
 	return st
 }

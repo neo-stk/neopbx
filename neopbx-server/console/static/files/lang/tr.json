@@ -9265,6 +9265,8 @@
     "sip_events_disconnected": "Asterisk'in güvenlik olayları şu anda sunucuya ulaşmıyor, bu yüzden yeni SIP saldırganları engellenmiyor. Mevcut engellemeler geçerli kalır.",
     "sip_events_off": "Otomatik SIP engellemeleri kapalı: bu sunucu Asterisk'in güvenlik olaylarını okumuyor.",
     "sip_password_failures": "Yanlış parolalar",
+    "sip_reload_held_no_answer": "Asterisk'in adres listesinin yeniden yüklenmesi bekliyor: Asterisk 10 dakikadır acil durum modunda bir görüşme olup olmadığını yanıtlamıyor. Asterisk yanıt verdiğinde ve görüşme olmadığında yapılır.",
+    "sip_reload_held_no_engine": "Asterisk'in adres listesinin yeniden yüklenmesi bekliyor: Arama motoru 10 dakikadır bir görüşme olup olmadığını yanıtlamıyor. Motor yanıt verdiğinde ve görüşme olmadığında yapılır.",
     "sip_title": "SIP",
     "sip_unknown_users": "Bilinmeyen kullanıcılar",
     "source": {

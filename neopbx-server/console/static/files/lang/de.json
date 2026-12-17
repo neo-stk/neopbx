@@ -9265,6 +9265,8 @@
     "sip_events_disconnected": "Die Sicherheitsereignisse von Asterisk erreichen den Server gerade nicht, also werden keine neuen SIP-Angreifer gesperrt. Bestehende Sperren gelten weiter.",
     "sip_events_off": "Automatische SIP-Sperren sind aus: Dieser Server liest die Sicherheitsereignisse von Asterisk nicht.",
     "sip_password_failures": "Falsche Passwörter",
+    "sip_reload_held_no_answer": "Das Neuladen der Adressliste von Asterisk wartet: Seit 10 Minuten beantwortet Asterisk nicht, ob in seinem Notbetrieb ein Gespräch läuft. Es geschieht, sobald Asterisk antwortet und kein Gespräch läuft.",
+    "sip_reload_held_no_engine": "Das Neuladen der Adressliste von Asterisk wartet: Seit 10 Minuten beantwortet die Anruf-Engine nicht, ob ein Gespräch läuft. Es geschieht, sobald die Engine antwortet und kein Gespräch läuft.",
     "sip_title": "SIP",
     "sip_unknown_users": "Unbekannte Benutzer",
     "source": {

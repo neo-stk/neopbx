@@ -9265,6 +9265,8 @@
     "sip_events_disconnected": "現在 Asterisk のセキュリティイベントがサーバーに届いていないため、新しい SIP 攻撃者はブロックされません。既存のブロックは有効なままです。",
     "sip_events_off": "SIP の自動ブロックはオフです。このサーバーは Asterisk のセキュリティイベントを読みません。",
     "sip_password_failures": "誤ったパスワード",
+    "sip_reload_held_no_answer": "Asterisk のアドレスリストの再読み込みは保留中です。Asterisk が 10 分間、フェイルセーフで通話中かどうかに応答していません。Asterisk が応答し、通話がなくなった時点で実行されます。",
+    "sip_reload_held_no_engine": "Asterisk のアドレスリストの再読み込みは保留中です。通話エンジンが 10 分間、通話中かどうかに応答していません。エンジンが応答し、通話がなくなった時点で実行されます。",
     "sip_title": "SIP",
     "sip_unknown_users": "存在しないユーザー",
     "source": {

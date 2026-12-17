@@ -9265,6 +9265,8 @@
     "sip_events_disconnected": "目前 Asterisk 的安全事件无法到达服务器，因此不会阻止新的 SIP 攻击者。现有阻止仍然有效。",
     "sip_events_off": "SIP 自动阻止已关闭：此服务器不读取 Asterisk 的安全事件。",
     "sip_password_failures": "密码错误",
+    "sip_reload_held_no_answer": "Asterisk 地址列表的重新加载已暂缓：Asterisk 已有 10 分钟未回答其应急模式中是否有通话。待 Asterisk 回答且没有通话时即会进行。",
+    "sip_reload_held_no_engine": "Asterisk 地址列表的重新加载已暂缓：通话引擎已有 10 分钟未回答是否有通话。待引擎回答且没有通话时即会进行。",
     "sip_title": "SIP",
     "sip_unknown_users": "未知用户",
     "source": {

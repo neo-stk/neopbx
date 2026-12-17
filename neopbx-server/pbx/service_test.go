@@ -109,6 +109,9 @@ type testControl struct {
 	mu       sync.Mutex
 	commands []string
 	down     bool
+	// mute makes every command fail as an Asterisk that runs but does not
+	// answer (a timeout)
+	mute bool
 	// hang, when set, holds each command until it is closed; entered
 	// gets a value as a command starts to wait.
 	hang    chan struct{}
@@ -132,6 +135,9 @@ func (c *testControl) Command(ctx context.Context, command string) (string, erro
 	defer c.mu.Unlock()
 	if c.down {
 		return "", fmt.Errorf("%w: test", ErrNotRunning)
+	}
+	if c.mute {
+		return "", fmt.Errorf("test: %w", context.DeadlineExceeded)
 	}
 	c.commands = append(c.commands, command)
 	if c.reply != nil {
@@ -1014,22 +1020,54 @@ func TestTheAddressListWaitsForACallInTheFailsafe(t *testing.T) {
 	}
 	inFailsafe.Store(false)
 	h.control.mu.Lock()
-	h.control.down = true
+	h.control.mute = true
 	h.control.mu.Unlock()
 	n := h.svc.applies.Load()
 	h.clk.Advance(aclRecheck)
 	h.waitApplies(n + 1)
 	if n := reloads(); n != 0 {
-		t.Fatalf("res_pjsip.so reloaded %d times while Asterisk could not be asked", n)
+		t.Fatalf("res_pjsip.so reloaded %d times while Asterisk did not answer", n)
 	}
 	h.control.mu.Lock()
-	h.control.down = false
+	h.control.mute = false
 	h.control.mu.Unlock()
 	n = h.svc.applies.Load()
 	h.clk.Advance(aclRecheck)
 	h.waitApplies(n + 1)
 	if n := reloads(); n != 1 {
 		t.Fatalf("res_pjsip.so reloaded %d times after the call ended, want 1", n)
+	}
+}
+
+// A call that comes up in the failsafe between the look and the reload
+// holds it too: the server looks once more right before the reload goes
+// out (P154f).
+func TestASecondLookRightBeforeTheReloadHoldsIt(t *testing.T) {
+	h := newHarness(t)
+	var looks atomic.Int32
+	h.control.mu.Lock()
+	h.control.reply = func(command string) string {
+		if command == "core show channels concise" && looks.Add(1) > 1 {
+			return emergencyFailsafeLine
+		}
+		return ""
+	}
+	h.control.mu.Unlock()
+	h.svc.SetFirewallCovers(func(netip.Prefix) bool { return true })
+	h.start()
+	h.connect(time.Now())
+	before := looks.Load()
+	h.change(func(m *Model) { m.Asterisk.ACL = astconf.ACL{Deny: []string{"192.0.2.66/32"}} })
+	if looks.Load()-before < 2 {
+		t.Fatalf("%d looks before the reload, want 2", looks.Load()-before)
+	}
+	for _, m := range h.link.Reloads() {
+		if m == "res_pjsip.so" {
+			t.Fatal("res_pjsip.so reloaded under a call that came up before the reload")
+		}
+	}
+	if !h.svc.ACLHeld() {
+		t.Error("the reload is not held")
 	}
 }
 
@@ -1083,6 +1121,215 @@ func TestAReloadHeldForTheFirewallGoesOutWhenTheServerRestarts(t *testing.T) {
 				t.Errorf("res_pjsip.so is still owed after the new server's reload: %+v, %v", p, err)
 			}
 		})
+	}
+}
+
+// startHeldServer holds a block reload for calls on a first server, stops
+// it and starts a second one on the same folder whose Asterisk answers the
+// look for failsafe calls with line while inFailsafe is set; firewall says
+// whether the firewall drops the held block after the restart.
+func startHeldServer(t *testing.T, firewall bool, line string, inFailsafe *atomic.Bool) (*harness, func() int) {
+	t.Helper()
+	acl := func(deny ...string) func(m *Model) {
+		return func(m *Model) { m.Asterisk.ACL = astconf.ACL{Deny: deny} }
+	}
+	first := newHarness(t)
+	first.svc.busy = func(context.Context) bool { return true }
+	first.svc.SetFirewallCovers(func(p netip.Prefix) bool { return p.String() == "192.0.2.67/32" })
+	first.start()
+	started := time.Now().Add(-2 * time.Hour)
+	first.connect(started)
+	first.change(acl("192.0.2.66/32"))
+	first.change(acl("192.0.2.66/32", "192.0.2.67/32"))
+	if p, err := astconf.ReadPending(first.dir); err != nil || !slices.Contains(p.Held, "res_pjsip.so") {
+		t.Fatalf("the held reload is not marked held on disk: %+v, %v", p, err)
+	}
+	first.svc.Stop()
+
+	h := newHarnessIn(t, first.dir)
+	h.control.mu.Lock()
+	h.control.reply = func(command string) string {
+		if command == "core show channels concise" && inFailsafe.Load() {
+			return line
+		}
+		return ""
+	}
+	h.control.mu.Unlock()
+	h.svc.SetFirewallCovers(func(p netip.Prefix) bool { return firewall && p.String() == "192.0.2.67/32" })
+	h.src.edit(acl("192.0.2.66/32", "192.0.2.67/32"))
+	h.start()
+	h.connect(started)
+	pjsip := func() int {
+		n := 0
+		for _, m := range h.link.Reloads() {
+			if m == "res_pjsip.so" {
+				n++
+			}
+		}
+		for _, c := range h.control.got() {
+			if c == "module reload res_pjsip.so" {
+				n++
+			}
+		}
+		return n
+	}
+	h.eventually("the new server's first apply", func() bool { return h.svc.applies.Load() > 0 })
+	return h, pjsip
+}
+
+const (
+	emergencyFailsafeLine = "PJSIP/dev-a1-00000001!neopbx-failsafe-emergency!112!3!Up!Dial!PJSIP/112@trk-7!201!!!3!42!!1797474855.1\n"
+	inboundFailsafeLine   = "PJSIP/trk-7-00000002!neopbx-failsafe-inbound!+493023125100!2!Ring!Dial!PJSIP/dev-b1!!!!3!2!!1797474855.2\n"
+)
+
+// A reload the server held for calls before it restarted waits, at the
+// new server's start, while an emergency call is up in the failsafe, and
+// only for that: the start is the moment calls are there, and an
+// emergency call is not disturbed to refresh a block list, with the
+// firewall or without it. Once the call has ended it goes out (P154e).
+func TestAHeldReloadWaitsAtTheStartForAnEmergencyCallInTheFailsafe(t *testing.T) {
+	for _, firewall := range []bool{false, true} {
+		t.Run(fmt.Sprintf("firewall %v", firewall), func(t *testing.T) {
+			var inFailsafe atomic.Bool
+			inFailsafe.Store(true)
+			h, pjsip := startHeldServer(t, firewall, emergencyFailsafeLine, &inFailsafe)
+			if n := pjsip(); n != 0 {
+				t.Fatalf("res_pjsip.so reloaded %d times while an emergency call was up in the failsafe", n)
+			}
+			if r := h.svc.ACLHeldReason(); r != ACLHeldForCalls {
+				t.Errorf("held for %q", r)
+			}
+			inFailsafe.Store(false)
+			n := h.svc.applies.Load()
+			h.clk.Advance(aclRecheck)
+			h.waitApplies(n + 1)
+			h.eventually("the reload after the call", func() bool { return pjsip() == 1 })
+			if p, err := astconf.ReadPending(h.dir); err != nil || slices.Contains(p.Reload, "res_pjsip.so") || len(p.Held) != 0 {
+				t.Errorf("still owed after the reload: %+v, %v", p, err)
+			}
+		})
+	}
+}
+
+// A call that came in on a line and waits in the failsafe at the start is
+// an ordinary call: it does not hold the reload held before the restart
+// (P154f), so an outside caller cannot.
+func TestAnInboundCallInTheFailsafeDoesNotHoldTheReloadAtTheStart(t *testing.T) {
+	var inFailsafe atomic.Bool
+	inFailsafe.Store(true)
+	h, pjsip := startHeldServer(t, true, inboundFailsafeLine, &inFailsafe)
+	h.eventually("the reload at the start", func() bool { return pjsip() == 1 })
+}
+
+// The start hold is for the list that was held at the restart alone: a
+// new block that no firewall drops goes out at once, as before (P154f).
+func TestANewBlockDuringTheStartHoldFollowsTheOrdinaryRule(t *testing.T) {
+	var inFailsafe atomic.Bool
+	inFailsafe.Store(true)
+	h, pjsip := startHeldServer(t, false, emergencyFailsafeLine, &inFailsafe)
+	if n := pjsip(); n != 0 {
+		t.Fatalf("res_pjsip.so reloaded %d times while an emergency call was up in the failsafe", n)
+	}
+	h.change(func(m *Model) {
+		m.Asterisk.ACL = astconf.ACL{Deny: []string{"192.0.2.66/32", "192.0.2.67/32", "198.51.100.9/32"}}
+	})
+	h.eventually("the new block's reload", func() bool { return pjsip() == 1 })
+}
+
+// An engine that cannot be asked for its calls may have some: the held
+// reload waits as for a call (P154e).
+func TestAnEngineThatCannotBeAskedCountsAsACallUp(t *testing.T) {
+	ast := fake.New(clock.NewManual(time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)), fake.Options{})
+	eng, err := engine.New(engine.Config{Asterisk: ast, Directory: engine.NewMemoryDirectory(), Journal: engine.NewMemoryJournal()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewControlOnly(&testControl{}, nil)
+	s.eng = eng
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	if !s.callsUp(ctx) {
+		t.Error("an engine that does not answer counts as no call")
+	}
+}
+
+// Looks at Asterisk that keep failing hold the reload as a call up would,
+// and after ten minutes the server says it holds it because Asterisk does
+// not answer; an answer ends that. An Asterisk that is not running has no
+// call: nothing to reload into (P154e, P154f).
+func TestFailingLooksAtTheFailsafeAreNamedAfterTenMinutes(t *testing.T) {
+	ctrl := &testControl{mute: true}
+	s := NewControlOnly(ctrl, nil)
+	manual := clock.NewManual(time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC))
+	s.clock = manual
+	s.st.aclHeld = true
+	ctx := context.Background()
+	if !s.failsafeUp(ctx, false) {
+		t.Fatal("a look Asterisk does not answer counts as no call")
+	}
+	manual.Advance(failsafeLookStuck - time.Minute)
+	s.failsafeUp(ctx, false)
+	if r := s.ACLHeldReason(); r != ACLHeldForCalls {
+		t.Fatalf("after nine minutes held for %q", r)
+	}
+	manual.Advance(2 * time.Minute)
+	s.failsafeUp(ctx, false)
+	if r := s.ACLHeldReason(); r != ACLHeldNoAnswer {
+		t.Fatalf("after eleven minutes held for %q", r)
+	}
+	ctrl.mu.Lock()
+	ctrl.mute, ctrl.down = false, true
+	ctrl.mu.Unlock()
+	if s.failsafeUp(ctx, false) {
+		t.Error("an Asterisk that is not running counts as a call")
+	}
+	if r := s.ACLHeldReason(); r != ACLHeldForCalls {
+		t.Errorf("with Asterisk not running held for %q", r)
+	}
+}
+
+// An engine that cannot be asked for its calls holds the reload as a call
+// up would, and after ten minutes the server says so (P154f).
+func TestAnEngineThatCannotBeAskedIsNamedAfterTenMinutes(t *testing.T) {
+	ast := fake.New(clock.NewManual(time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)), fake.Options{})
+	eng, err := engine.New(engine.Config{Asterisk: ast, Directory: engine.NewMemoryDirectory(), Journal: engine.NewMemoryJournal()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := NewControlOnly(&testControl{}, nil)
+	manual := clock.NewManual(time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC))
+	s.clock, s.eng = manual, eng
+	s.st.aclHeld = true
+	ask := func() bool {
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		defer cancel()
+		return s.callsUp(ctx)
+	}
+	if !ask() {
+		t.Fatal("an engine that does not answer counts as no call")
+	}
+	manual.Advance(failsafeLookStuck + time.Minute)
+	ask()
+	if r := s.ACLHeldReason(); r != ACLHeldNoEngine {
+		t.Fatalf("after eleven minutes held for %q", r)
+	}
+}
+
+// Only the context column counts: an ordinary call whose dialplan names a
+// failsafe context in its data is no call in the failsafe.
+func TestOnlyTheContextColumnNamesAFailsafeCall(t *testing.T) {
+	for _, c := range []struct {
+		line string
+		want bool
+	}{
+		{"PJSIP/dev-a1-00000001!neopbx-devices!s!4!Up!GotoIf!$[\"${NPBX_DIALLED:0:4}\" = \"3651\"]?neopbx-failsafe-devices,${NPBX_DIALLED:4},1!201!!!3!42!!1797474855.1", false},
+		{"PJSIP/dev-a1-00000001!neopbx-devices!112!1!Up!Stasis!neopbx!neopbx-failsafe-emergency!!!3!42!!1797474855.1", false},
+		{"PJSIP/dev-a1-00000001!" + astconf.FailsafeEmergencyContext + "!112!3!Up!Dial!PJSIP/112@trk-7!201!!!3!42!!1797474855.1", true},
+		{"PJSIP/trk-7-00000002!" + astconf.FailsafeInboundContext + "!+493023125100!2!Ring!Dial!PJSIP/dev-b1!!!!3!2!!1797474855.2", true},
+	} {
+		if got := failsafeChannelIn(c.line + "\n"); got != c.want {
+			t.Errorf("%s: %v, want %v", c.line, got, c.want)
+		}
 	}
 }
 
