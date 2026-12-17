@@ -8920,6 +8920,7 @@
     "pages": "Soittoryhmien sivut",
     "ring_seconds_hint_all": "Kuinka kauan kaikki jäsenet soivat yhdessä: 5–600 sekuntia.",
     "ring_seconds_hint_hunt": "Kuinka kauan kukin jäsen soi ennen seuraavaa: 5–600 sekuntia.",
+    "ringing_now": "Soi: {names}",
     "save": "Tallenna",
     "saved_done": "{name} tallennettiin.",
     "search": "Hae soittoryhmiä",

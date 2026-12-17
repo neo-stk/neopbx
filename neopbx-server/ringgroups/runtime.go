@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"math/rand/v2"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neodeskapp/neopbx/neopbx-server/live"
 )
 
 // Source gives the engine's applications the groups and settings. The
@@ -70,8 +72,24 @@ const (
 )
 
 func (rt *Runtime) publish(t events.Type, data map[string]string) {
-	if rt.Bus != nil {
-		rt.Bus.Publish(events.Event{Type: t, Data: data})
+	if rt.Bus == nil {
+		return
+	}
+	rt.Bus.Publish(events.Event{Type: t, Data: data})
+	// The console's sockets get the same as a live message (#319)
+	switch t {
+	case EventRingGroupCall:
+		var ringing []string
+		if data["ringing"] != "" {
+			ringing = strings.Split(data["ringing"], ",")
+		}
+		live.PublishRingGroupCall(rt.Bus, live.RingGroupCall{RingGroupID: data["ring_group_id"], DepartmentID: data["department_id"],
+			CallID: data["call_id"], State: data["state"], Ringing: ringing, AnsweredBy: data["answered_by"]})
+	case EventPagingCall:
+		devices, _ := strconv.Atoi(data["devices"])
+		answered, _ := strconv.Atoi(data["answered"])
+		live.PublishPagingCall(rt.Bus, live.PagingCall{PagingGroupID: data["paging_group_id"], DepartmentID: data["department_id"],
+			CallID: data["call_id"], State: data["state"], Devices: devices, Answered: answered})
 	}
 }
 

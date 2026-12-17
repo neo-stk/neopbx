@@ -8920,6 +8920,7 @@
     "pages": "Stránky vyzváněcích skupin",
     "ring_seconds_hint_all": "Jak dlouho vyzvánějí všichni členové spolu: 5 až 600 sekund.",
     "ring_seconds_hint_hunt": "Jak dlouho vyzvání každý člen před dalším: 5 až 600 sekund.",
+    "ringing_now": "Zvoní u: {names}",
     "save": "Uložit",
     "saved_done": "{name} byla uložena.",
     "search": "Hledat vyzváněcí skupiny",

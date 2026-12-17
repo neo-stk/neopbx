@@ -8920,6 +8920,7 @@
     "pages": "Çalma grubu sayfaları",
     "ring_seconds_hint_all": "Tüm üyelerin birlikte ne kadar çalacağı: 5 ile 600 saniye.",
     "ring_seconds_hint_hunt": "Sıradakine geçmeden önce her üyenin ne kadar çalacağı: 5 ile 600 saniye.",
+    "ringing_now": "Çalıyor: {names}",
     "save": "Kaydet",
     "saved_done": "{name} kaydedildi.",
     "search": "Çalma gruplarında ara",

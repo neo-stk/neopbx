@@ -8920,6 +8920,7 @@
     "pages": "響鈴群組的頁面",
     "ring_seconds_hint_all": "所有成員一起響鈴的時間：5 到 600 秒。",
     "ring_seconds_hint_hunt": "每位成員在輪到下一位之前響鈴的時間：5 到 600 秒。",
+    "ringing_now": "正在響鈴：{names}",
     "save": "儲存",
     "saved_done": "已儲存 {name}。",
     "search": "搜尋響鈴群組",

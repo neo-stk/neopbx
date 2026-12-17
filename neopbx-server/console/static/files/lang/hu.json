@@ -8920,6 +8920,7 @@
     "pages": "Csengetési csoportok oldalai",
     "ring_seconds_hint_all": "Mennyi ideig csenget az összes tag együtt: 5–600 másodperc.",
     "ring_seconds_hint_hunt": "Mennyi ideig csenget minden tag a következő előtt: 5–600 másodperc.",
+    "ringing_now": "Csörög: {names}",
     "save": "Mentés",
     "saved_done": "{name} mentve.",
     "search": "Csengetési csoportok keresése",

@@ -8920,6 +8920,7 @@
     "pages": "Páginas de grupos de timbrado",
     "ring_seconds_hint_all": "Cuánto tiempo suenan todos los miembros a la vez: de 5 a 600 segundos.",
     "ring_seconds_hint_hunt": "Cuánto tiempo suena cada miembro antes del siguiente: de 5 a 600 segundos.",
+    "ringing_now": "Sonando: {names}",
     "save": "Guardar",
     "saved_done": "{name} se ha guardado.",
     "search": "Buscar grupos de timbrado",

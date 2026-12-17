@@ -8920,6 +8920,7 @@
     "pages": "着信グループのページ",
     "ring_seconds_hint_all": "全メンバーを同時に呼び出す時間: 5〜600 秒。",
     "ring_seconds_hint_hunt": "次のメンバーに移るまで各メンバーを呼び出す時間: 5〜600 秒。",
+    "ringing_now": "呼び出し中: {names}",
     "save": "保存",
     "saved_done": "{name} を保存しました。",
     "search": "着信グループを検索",

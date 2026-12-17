@@ -8920,6 +8920,7 @@
     "pages": "링 그룹 페이지",
     "ring_seconds_hint_all": "모든 멤버가 함께 울리는 시간: 5~600초.",
     "ring_seconds_hint_hunt": "다음 멤버로 넘어가기 전에 각 멤버가 울리는 시간: 5~600초.",
+    "ringing_now": "울리는 중: {names}",
     "save": "저장",
     "saved_done": "{name}을(를) 저장했습니다.",
     "search": "링 그룹 검색",

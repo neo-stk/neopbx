@@ -8920,6 +8920,7 @@
     "pages": "Seiten der Ringgruppen",
     "ring_seconds_hint_all": "Wie lange alle Mitglieder gemeinsam klingeln: 5 bis 600 Sekunden.",
     "ring_seconds_hint_hunt": "Wie lange jedes Mitglied klingelt, bevor das nächste dran ist: 5 bis 600 Sekunden.",
+    "ringing_now": "Es klingelt bei: {names}",
     "save": "Speichern",
     "saved_done": "{name} wurde gespeichert.",
     "search": "Ringgruppen durchsuchen",

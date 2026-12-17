@@ -8920,6 +8920,7 @@
     "pages": "Pagine dei gruppi di squillo",
     "ring_seconds_hint_all": "Per quanto squillano tutti i membri insieme: da 5 a 600 secondi.",
     "ring_seconds_hint_hunt": "Per quanto squilla ogni membro prima del successivo: da 5 a 600 secondi.",
+    "ringing_now": "Squilla: {names}",
     "save": "Salva",
     "saved_done": "{name} è stato salvato.",
     "search": "Cerca gruppi di squillo",

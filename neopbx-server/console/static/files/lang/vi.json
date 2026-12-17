@@ -8920,6 +8920,7 @@
     "pages": "Các trang nhóm đổ chuông",
     "ring_seconds_hint_all": "Thời gian tất cả thành viên cùng đổ chuông: 5 đến 600 giây.",
     "ring_seconds_hint_hunt": "Thời gian mỗi thành viên đổ chuông trước người kế tiếp: 5 đến 600 giây.",
+    "ringing_now": "Đang đổ chuông: {names}",
     "save": "Lưu",
     "saved_done": "Đã lưu {name}.",
     "search": "Tìm nhóm đổ chuông",
