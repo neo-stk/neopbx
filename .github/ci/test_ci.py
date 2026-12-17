@@ -764,6 +764,159 @@ def needs_for(expected, results=None):
     return n
 
 
+def _workflow_jobs(text):
+    """The jobs of a workflow file by name, each as its text (two-space job keys under jobs:)."""
+    jobs, current = {}, None
+    for line in text.split("\njobs:\n", 1)[1].split("\n"):
+        m = re.match(r"^  ([A-Za-z0-9_-]+):\s*$", line)
+        if m:
+            current = m.group(1)
+            jobs[current] = []
+        elif current:
+            jobs[current].append(line)
+    return {name: "\n".join(lines) for name, lines in jobs.items()}
+
+
+def _steps(job):
+    """A job's steps, each as its text."""
+    return [part for part in re.split(r"\n(?=      - )", job) if part.startswith("      - ")]
+
+
+class DesktopRelease(unittest.TestCase):
+    """The desktop release workflow (#1519): the key only where it signs, on a tag; no secret in a build
+    job; each system's packages compared with its own build job's sums before anything is signed."""
+
+    WORKFLOW = ".github/workflows/desktop-release.yml"
+    BUILD = ".github/workflows/desktop-release-build.yml"
+
+    def read(self, name):
+        with open(os.path.join(ROOT, name), encoding="utf-8") as f:
+            return f.read()
+
+    def rules(self, text, build):
+        """What breaks in the workflow text and the build workflow text, as a list of reasons."""
+        broken = []
+        jobs = _workflow_jobs(text)
+        on = text.split("\npermissions:", 1)[0]
+        if "pull_request" in on or "workflow_run" in on:
+            broken.append("a trigger other than a tag push or a dry run by hand")
+        publish = ("if: steps.v.outputs.publish == 'true'", "if: needs.check.outputs.publish == 'true'")
+        keyed = [(job, step) for job, body in jobs.items() for step in _steps(body) if "secrets.RELEASE_SIGNING_KEY" in step]
+        if sorted(job for job, _ in keyed) != ["check", "sign"]:
+            broken.append("the key outside the key test and the signing step")
+        for _, step in keyed:
+            if not any(cond in step for cond in publish):
+                broken.append("the key in a step that runs without a tag push")
+        if "secrets" in build:
+            broken.append("a secret in the build workflow")
+        for part in ("linux", "windows", "macos"):
+            call = jobs.get(part, "")
+            if "uses: ./.github/workflows/desktop-release-build.yml" not in call or f"part: {part}" not in call:
+                broken.append(f"no build job of its own for {part}")
+            if "secrets" in call:
+                broken.append(f"a secret handed to the {part} build")
+        sign = _steps(jobs.get("sign", ""))
+        if "pattern:" in jobs.get("sign", "") or "merge-multiple" in jobs.get("sign", ""):
+            broken.append("artifacts merged by a pattern")
+        for part in ("linux", "windows", "macos"):
+            if not any(f"name: desktop-release-{part}\n" in step and f"path: parts/{part}" in step for step in sign):
+                broken.append(f"the {part} artifact not taken by its name into its own folder")
+
+        def first(pred):
+            return next((i for i, step in enumerate(sign) if pred(step)), None)
+
+        check = first(lambda step: "desktop_release_check.sh" in step
+                      and all(f"needs.{p}.outputs.sums" in step for p in ("linux", "windows", "macos")))
+        signs = [i for i, step in enumerate(sign) if re.search(r"releasesign\"? desktop -dir", step)]
+        if check is None or not signs or min(signs) < check:
+            broken.append("no compare with the build jobs' sums before the sign")
+        if re.search(r"go run \./cmd/releasesign (desktop|keygen)", jobs.get("sign", "")):
+            broken.append("releasesign compiled in a signing step")
+        built = first(lambda step: "go mod verify" in step and "go build -o \"$RUNNER_TEMP/releasesign\"" in step)
+        if built is None or "secrets." in sign[built] or (signs and built > min(signs)):
+            broken.append("releasesign not built before the key, in a step of its own")
+        pub = first(lambda step: "gh release create" in step)
+        verify = [i for i, step in enumerate(sign) if "desktop-verify" in step]
+        if pub is None or not verify or pub < max(verify) or "needs.check.outputs.commit" not in sign[pub]:
+            broken.append("publish not after the check, or without the tag check")
+        if pub is not None and "--latest=false" not in sign[pub]:
+            broken.append("the desktop release made the repo's latest")
+        if "git merge-base --is-ancestor" not in jobs.get("check", "") or "fetch-depth: 0" not in jobs.get("check", ""):
+            broken.append("a tag not checked against main")
+        return broken
+
+    def test_the_workflow_keeps_its_rules(self):
+        self.assertEqual(self.rules(self.read(self.WORKFLOW), self.read(self.BUILD)), [])
+
+    def test_each_rule_fails_with_its_mutation(self):
+        text, build = self.read(self.WORKFLOW), self.read(self.BUILD)
+        mutations = {
+            "the key outside the key test and the signing step": lambda t, b: (
+                t.replace("      - uses: ./.github/actions/go\n\n      # Built",
+                          "      - uses: ./.github/actions/go\n        env:\n          K: ${{ secrets.RELEASE_SIGNING_KEY }}\n\n      # Built", 1), b),
+            "the key in a step that runs without a tag push": lambda t, b: (
+                t.replace("        if: needs.check.outputs.publish == 'true'\n        working-directory: neopbx-server",
+                          "        working-directory: neopbx-server", 1), b),
+            "a secret in the build workflow": lambda t, b: (t, b.replace("        env:\n          VERSION: ${{ inputs.version }}\n        run: bash",
+                                                                       "        env:\n          VERSION: ${{ inputs.version }}\n          T: ${{ secrets.GITHUB_TOKEN }}\n        run: bash", 1)),
+            "a secret handed to the windows build": lambda t, b: (
+                t.replace("      part: windows\n", "      part: windows\n    secrets: inherit\n", 1), b),
+            "artifacts merged by a pattern": lambda t, b: (
+                t.replace("          name: desktop-release-linux\n", "          pattern: desktop-release-*\n          merge-multiple: true\n          name: desktop-release-linux\n", 1), b),
+            "no compare with the build jobs' sums before the sign": lambda t, b: (
+                t.replace("bash apps/mobile/tool/desktop_release_check.sh", "true", 1), b),
+            "releasesign compiled in a signing step": lambda t, b: (
+                t.replace('"$RUNNER_TEMP/releasesign" desktop -dir ../dist -version "$VERSION" -commit "$COMMIT" "${flags[@]}"\n          "$RUNNER_TEMP/releasesign" desktop-verify -dir ../dist -key updater',
+                          'go run ./cmd/releasesign desktop -dir ../dist -version "$VERSION" -commit "$COMMIT" "${flags[@]}"\n          "$RUNNER_TEMP/releasesign" desktop-verify -dir ../dist -key updater', 1), b),
+            "the desktop release made the repo's latest": lambda t, b: (t.replace(" --latest=false", "", 1), b),
+            "a tag not checked against main": lambda t, b: (t.replace("git merge-base --is-ancestor", "true", 1), b),
+            "a trigger other than a tag push or a dry run by hand": lambda t, b: (t.replace("on:\n", "on:\n  pull_request:\n", 1), b),
+        }
+        for reason, mutate in mutations.items():
+            with self.subTest(reason):
+                mt, mb = mutate(text, build)
+                self.assertNotEqual((mt, mb), (text, build), "the mutation changed nothing")
+                self.assertIn(reason, self.rules(mt, mb))
+
+    def test_the_check_takes_only_the_build_job_s_own_packages(self):
+        import tempfile
+        sums_script = os.path.join(ROOT, "apps/mobile/tool/desktop_release_sums.sh")
+        check_script = os.path.join(ROOT, "apps/mobile/tool/desktop_release_check.sh")
+        names = "neopbx-desktop-1.2.0-windows-x64.exe\nneopbx-desktop-1.2.0-windows-x64.msi"
+        with tempfile.TemporaryDirectory() as work:
+            part = os.path.join(work, "windows")
+            os.mkdir(part)
+            for name in names.split("\n"):
+                with open(os.path.join(part, name), "w") as f:
+                    f.write(name)
+            sums = subprocess.run(["bash", sums_script, part], capture_output=True, text=True, check=True).stdout.strip()
+
+            def check():
+                env = dict(os.environ, SUMS=sums, NAMES=names)
+                return subprocess.run(["bash", check_script, part, "windows"], env=env, capture_output=True, text=True).returncode
+
+            self.assertEqual(check(), 0)
+            other = os.path.join(part, "neopbx-desktop-1.2.0-linux-amd64.deb")
+            with open(other, "w") as f:
+                f.write("from the Windows job")
+            self.assertEqual(check(), 1, "another system's package in the Windows folder")
+            os.remove(other)
+            msi = os.path.join(part, "neopbx-desktop-1.2.0-windows-x64.msi")
+            with open(msi, "a") as f:
+                f.write(" changed")
+            self.assertEqual(check(), 1, "a package that is not the one its job made")
+            os.remove(msi)
+            os.symlink(os.path.join(part, "neopbx-desktop-1.2.0-windows-x64.exe"), msi)
+            self.assertEqual(check(), 1, "a link in place of a package")
+            os.remove(msi)
+            with open(msi, "w") as f:
+                f.write("neopbx-desktop-1.2.0-windows-x64.msi")
+            self.assertEqual(check(), 0)
+            sums, saved = "", sums
+            self.assertEqual(check(), 1, "no sums from the build job")
+            sums = saved
+
+
 class Verdict(unittest.TestCase):
     def test_a_missing_or_skipped_static_gate_fails_the_run(self):
         needs = needs_for(["checks"], {"static": "skipped"})

@@ -1,0 +1,224 @@
+# The desktop app's release (#1519, docs/updates.md): on a tag desktop-vX.Y.Z
+# of a commit on main, the packages for Windows, macOS and Linux built with
+# that version, each system in a job of its own (desktop-release-build.yml)
+# that prints its packages' sums; the sign job takes each system's artifact by
+# its name, checks it holds that system's full set with those sums
+# (apps/mobile/tool/desktop_release_check.sh), and only then writes the
+# manifest.json and manifest.json.sig the app's updater reads, signed with the
+# release key (the secret RELEASE_SIGNING_KEY, in the signing step alone) and
+# checked against neopbx-server/updater/release-key.pub as the app checks them.
+# The release is published with all of it, not as the repo's latest release
+# (that stays the server's). A release is never published unsigned.
+#
+# Started by hand it is a dry run: the same build and manifest, signed with a
+# key made for the run and checked with it, kept as the artifact
+# desktop-release; nothing is tagged, signed with the release key or published.
+name: Desktop release
+
+on:
+  push:
+    tags: ["desktop-v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version of a dry run, X.Y.Z (nothing is published)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: the version and the keys
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+      publish: ${{ steps.v.outputs.publish }}
+      commit: ${{ steps.v.outputs.commit }}
+    steps:
+      # The whole history: a tag's commit must be on main
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: The version
+        id: v
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref_name }}
+          INPUT: ${{ inputs.version }}
+        run: |
+          if [ "$EVENT" = push ]; then v="${REF#desktop-v}"; publish=true; else v="$INPUT"; publish=false; fi
+          # X.Y.Z only: the deb, rpm and MSI take no pre-release versions
+          # (tool/package_*.sh), so there is no pre-release desktop release yet
+          if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$v is no version X.Y.Z"
+            exit 1
+          fi
+          commit=$(git rev-parse HEAD)
+          # A release is built from reviewed code only: the tag's commit is on main
+          if [ "$publish" = true ] && ! git merge-base --is-ancestor "$commit" origin/main; then
+            echo "::error::$REF names $commit, which is not on main."
+            exit 1
+          fi
+          pre=false
+          { echo "version=$v"; echo "prerelease=$pre"; echo "publish=$publish"; echo "commit=$commit"; } >> "$GITHUB_OUTPUT"
+
+      - name: The signing key exists
+        if: steps.v.outputs.publish == 'true'
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          if [ -z "$RELEASE_SIGNING_KEY" ]; then
+            echo "::error::The secret RELEASE_SIGNING_KEY is not set: a release is never published unsigned."
+            exit 1
+          fi
+          if ! grep -q 'BEGIN PUBLIC KEY' neopbx-server/updater/release-key.pub; then
+            echo "::error::neopbx-server/updater/release-key.pub has no public key: the app could not check the release."
+            exit 1
+          fi
+
+  # Each system in a job of its own: its sums are its output alone
+  linux:
+    needs: check
+    uses: ./.github/workflows/desktop-release-build.yml
+    with:
+      part: linux
+      runner: ubuntu-latest
+      version: ${{ needs.check.outputs.version }}
+      commit: ${{ needs.check.outputs.commit }}
+
+  windows:
+    needs: check
+    uses: ./.github/workflows/desktop-release-build.yml
+    with:
+      part: windows
+      runner: windows-latest
+      version: ${{ needs.check.outputs.version }}
+      commit: ${{ needs.check.outputs.commit }}
+
+  macos:
+    needs: check
+    uses: ./.github/workflows/desktop-release-build.yml
+    with:
+      part: macos
+      runner: macos-latest
+      version: ${{ needs.check.outputs.version }}
+      commit: ${{ needs.check.outputs.commit }}
+
+  sign:
+    needs: [check, linux, windows, macos]
+    name: sign, check and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.check.outputs.commit }}
+
+      - uses: ./.github/actions/go
+
+      # Built and its modules checked before any key is in reach; the signing steps run this binary
+      - name: releasesign
+        working-directory: neopbx-server
+        run: go mod verify && go build -o "$RUNNER_TEMP/releasesign" ./cmd/releasesign
+
+      # Each system's artifact by its exact name, into a folder of its own
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: desktop-release-linux
+          path: parts/linux
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: desktop-release-windows
+          path: parts/windows
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: desktop-release-macos
+          path: parts/macos
+
+      # Before anything is signed: each folder holds its system's full set and nothing else, with the
+      # sums its build job printed (apps/mobile/tool/desktop_release_check.sh)
+      - name: Each system's packages, as its build job made them
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          SUMS_LINUX: ${{ needs.linux.outputs.sums }}
+          SUMS_WINDOWS: ${{ needs.windows.outputs.sums }}
+          SUMS_MACOS: ${{ needs.macos.outputs.sums }}
+        run: |
+          for part in linux windows macos; do
+            var="SUMS_${part^^}"
+            SUMS="${!var}" NAMES="$("$RUNNER_TEMP/releasesign" desktop-names -version "$VERSION" -os "$part")" \
+              bash apps/mobile/tool/desktop_release_check.sh "parts/$part" "$part"
+          done
+          mkdir dist
+          mv parts/linux/* parts/windows/* parts/macos/* dist/
+
+      - name: Signed with the release key, and checked as the app checks it
+        if: needs.check.outputs.publish == 'true'
+        working-directory: neopbx-server
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          VERSION: ${{ needs.check.outputs.version }}
+          PRE: ${{ needs.check.outputs.prerelease }}
+          COMMIT: ${{ needs.check.outputs.commit }}
+        run: |
+          flags=()
+          if [ "$PRE" = true ]; then flags+=(-prerelease); fi
+          "$RUNNER_TEMP/releasesign" desktop -dir ../dist -version "$VERSION" -commit "$COMMIT" "${flags[@]}"
+          "$RUNNER_TEMP/releasesign" desktop-verify -dir ../dist -key updater/release-key.pub -version "$VERSION"
+
+      # A dry run: a key of the run's own, never the release key
+      - name: Signed with a key of this run, and checked with it
+        if: needs.check.outputs.publish != 'true'
+        working-directory: neopbx-server
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          PRE: ${{ needs.check.outputs.prerelease }}
+          COMMIT: ${{ needs.check.outputs.commit }}
+        run: |
+          keys="$RUNNER_TEMP/dry-run-key"
+          mkdir -p "$keys"
+          "$RUNNER_TEMP/releasesign" keygen -out "$keys"
+          flags=()
+          if [ "$PRE" = true ]; then flags+=(-prerelease); fi
+          RELEASE_SIGNING_KEY="$(cat "$keys/release-signing-key.pem")" \
+            "$RUNNER_TEMP/releasesign" desktop -dir ../dist -version "$VERSION" -commit "$COMMIT" "${flags[@]}"
+          "$RUNNER_TEMP/releasesign" desktop-verify -dir ../dist -key "$keys/release-key.pub" -version "$VERSION"
+          cat ../dist/manifest.json
+
+      - name: Keep the dry run
+        if: needs.check.outputs.publish != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: desktop-release
+          path: dist/
+          retention-days: 7
+
+      - name: Publish the release
+        if: needs.check.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          COMMIT: ${{ needs.check.outputs.commit }}
+          PRE: ${{ needs.check.outputs.prerelease }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          now=$(git ls-remote origin "refs/tags/$TAG^{}" | cut -f1)
+          [ -n "$now" ] || now=$(git ls-remote origin "refs/tags/$TAG" | cut -f1)
+          if [ "$now" != "$COMMIT" ]; then
+            echo "::error::The tag $TAG names ${now:-nothing} now; this run built $COMMIT."
+            exit 1
+          fi
+          # Not the repo's latest release: that stays the server's, which servers look for among the newest
+          flags=(--verify-tag --latest=false --title "NeoPBX Desktop $VERSION" --notes "See CHANGELOG.md for what changed.")
+          if [ "$PRE" = true ]; then flags+=(--prerelease); fi
+          gh release create "$TAG" "${flags[@]}" dist/*
