@@ -36,6 +36,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::CoUninitialize();
     return EXIT_SUCCESS;
   }
+  // The uninstaller's --quit with no app running: nothing to do (#2351)
+  if (QuitRequested(command_line_arguments)) {
+    ::CoUninitialize();
+    return EXIT_SUCCESS;
+  }
   SetStartArguments(command_line_arguments);
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));

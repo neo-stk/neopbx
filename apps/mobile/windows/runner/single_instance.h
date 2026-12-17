@@ -22,6 +22,10 @@ void SetStartArguments(const std::vector<std::string>& arguments);
 // Whether the app was started with --hidden (at sign-in).
 bool StartedHidden();
 
+// Whether [arguments] ask the running app to quit: the uninstaller starts
+// neopbx.exe --quit (#2351). A start with it never opens the app.
+bool QuitRequested(const std::vector<std::string>& arguments);
+
 void RegisterDesktopLinksChannel(flutter::BinaryMessenger* messenger);
 
 // Handles a WM_COPYDATA from a second start: true when it was one.

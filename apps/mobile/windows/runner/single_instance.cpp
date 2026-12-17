@@ -30,6 +30,11 @@ HANDLE g_mutex = nullptr;
 EncodableList Links(const std::vector<std::string>& arguments) {
   EncodableList out;
   for (const auto& a : arguments) {
+    // The uninstaller's --quit goes to Dart as is (#2351)
+    if (a == "--quit") {
+      out.push_back(EncodableValue(a));
+      continue;
+    }
     // Switches (--hidden, the tool's flags) are no links.
     if (a.rfind("--", 0) == 0 || a.empty()) continue;
     out.push_back(EncodableValue(a));
@@ -114,6 +119,13 @@ std::string StartServer() {
   return std::string();
 }
 
+bool QuitRequested(const std::vector<std::string>& arguments) {
+  for (const auto& a : arguments) {
+    if (a == "--quit") return true;
+  }
+  return false;
+}
+
 bool StartedHidden() {
   for (const auto& a : g_start_arguments) {
     if (a == "--hidden") return true;
@@ -163,10 +175,13 @@ bool HandleSecondStart(HWND window, LPARAM lparam) {
       current.push_back(text[i]);
     }
   }
-  // The person started the app again: show it.
-  if (IsIconic(window)) ShowWindow(window, SW_RESTORE);
-  ShowWindow(window, SW_SHOW);
-  SetForegroundWindow(window);
+  // The person started the app again: show it. The uninstaller's --quit
+  // shows nothing (#2351).
+  if (!QuitRequested(arguments)) {
+    if (IsIconic(window)) ShowWindow(window, SW_RESTORE);
+    ShowWindow(window, SW_SHOW);
+    SetForegroundWindow(window);
+  }
   Deliver(arguments);
   return true;
 }
