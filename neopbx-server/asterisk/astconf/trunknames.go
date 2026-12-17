@@ -84,6 +84,9 @@ func TrunkNameProblems(ctx context.Context, cfg Config, lookup Lookup) []TrunkNa
 		for j, m := range t.Match {
 			check(t.ID, fmt.Sprintf("%s.match[%d]", f, j), m)
 		}
+		if t.Second != nil {
+			check(t.ID, f+".second.host", t.Second.Host)
+		}
 	}
 	return out
 }

@@ -9,6 +9,7 @@ package lines
 
 import (
 	"strconv"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
@@ -67,6 +68,12 @@ type State struct {
 	SinceAtLeast bool        `json:"since_at_least"`
 	// CallsUp counts the live calls on the line.
 	CallsUp int `json:"calls_up"`
+	// Server is the server a line with a second server is on, "first" or
+	// "second", and ServerSince when it moved there, nil when it has not
+	// moved since the server started; "" and nil for a line without a
+	// second server, or one that is off (#213).
+	Server      string      `json:"server"`
+	ServerSince *httpx.Time `json:"server_since"`
 }
 
 // Engine is how the phone engine stands.
@@ -176,6 +183,11 @@ func (r Reader) of(t calling.Trunk, eng Engine) State {
 	if r.PBX != nil && s.State != StateOff && s.State != StateNoEngine {
 		if _, out := r.PBX.LeftOut()[id]; out {
 			s.State, s.Reason, s.Since, s.SinceAtLeast = StateDown, ReasonHostIsLocal, nil, false
+		}
+		var since time.Time
+		if s.Server, since = r.PBX.ServerOf(id); !since.IsZero() {
+			at := httpx.TimeOf(since)
+			s.ServerSince = &at
 		}
 	}
 	return s

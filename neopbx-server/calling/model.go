@@ -331,6 +331,30 @@ type GenericSettings struct {
 	// naming it (such as P-Called-Party-ID).
 	InboundSource string `json:"inbound_source"`
 	InboundHeader string `json:"inbound_header"`
+	// SecondServer is the line's second server, nil for none (#213).
+	SecondServer *SecondServer `json:"second_server"`
+}
+
+// When a line with a second server registers there (SecondServer.Register).
+const (
+	// RegisterSecondOnFailure registers at the second server only while
+	// the first fails, the default.
+	RegisterSecondOnFailure = "on_failure"
+	// RegisterSecondAlways registers at both servers all the time.
+	RegisterSecondAlways = "always"
+)
+
+// SecondServer is a line's second server at the same provider, with the
+// line's own sign-in: calls from it are the line's, and a line that
+// registers signs in there too, always or while the first fails.
+type SecondServer struct {
+	Host              string `json:"host"`
+	Port              int    `json:"port"`
+	OutboundProxy     string `json:"outbound_proxy"`
+	OutboundProxyPort int    `json:"outbound_proxy_port"`
+	// Register is RegisterSecondOnFailure ("" reads as it) or
+	// RegisterSecondAlways; a line that does not register ignores it.
+	Register string `json:"register"`
 }
 
 // TrunkDepartment says that a department may use a trunk, with how many
