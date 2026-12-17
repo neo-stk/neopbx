@@ -276,8 +276,15 @@ class FaxPrinterController extends Notifier<PrinterView> {
       unawaited(_link?.stop());
     });
     ref.listen(printerAccessProvider, (_, next) {
-      _generation++;
       final value = next.value ?? _unknown;
+      // A print on its way counts as new for what it was printed under: only a change of the system,
+      // the permission or the sign-in starts another generation. A check again with the same answer, or
+      // the phone system confirming the last known yes while a print that started the app waits, leaves
+      // it to open (#2401)
+      if (!next.isLoading &&
+          (value.active != _access.active || value.want != _access.want || value.keep != _access.keep)) {
+        _generation++;
+      }
       // The last known yes holds until the phone system answers; no answer (a network gap) leaves it
       // standing, still unconfirmed (#2391)
       if (_provisional && !next.isLoading && value.want == null) return;
