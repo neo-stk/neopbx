@@ -194,8 +194,11 @@ A new block changes `pjsip_acl.conf` alone. Without the firewall Asterisk reload
 for it at once, as for every other change. With the firewall, which drops the new address at
 once, the reload of a change that only adds blocks the table holds already waits while calls are
 up and comes within 30 seconds of the last call's end, so such a block never touches running
-calls. A removed block, a new allowed address, or a block the table does not hold yet reloads at
-once, calls or not.
+calls. The calls are the call engine's and those in Asterisk's failsafe (a call the engine handed
+over when it could not read its data, or one that came while the server was away), which the
+server asks Asterisk for (`core show channels concise`, a channel in a `neopbx-failsafe-` context);
+when Asterisk cannot be asked, the reload waits too. A removed block, a new allowed address, or a
+block the table does not hold yet reloads at once, calls or not.
 
 ### The admin's own address
 
