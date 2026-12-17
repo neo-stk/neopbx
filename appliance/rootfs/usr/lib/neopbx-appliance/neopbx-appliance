@@ -35,6 +35,16 @@ die() {
 	exit 1
 }
 
+# shellcheck source=appliance/rootfs/usr/lib/neopbx-appliance/texts.sh
+. "$(dirname "$(readlink -f "$0")")/texts.sh"
+
+# refuse KEY ENGLISH [NAME=VALUE...]: die with a text the console screen
+# shows, in its language
+refuse() {
+	load_texts
+	die "$(t "$@")"
+}
+
 usage() {
 	sed -n '3,16s/^# \{0,1\}//p' "$0"
 	exit 2
@@ -252,12 +262,12 @@ cmd_network() {
 	static)
 		[ $# -eq 4 ] || die "usage: network static ADDRESS/PREFIX GATEWAY DNS[,DNS]"
 		local cidr=$2 gw=$3 dns=$4 d list=()
-		valid_cidr "$cidr" || die "$cidr is no address with a prefix length, such as 192.168.1.20/24."
-		valid_address "$gw" || die "$gw is no IP address."
+		valid_cidr "$cidr" || refuse error_address "{value} is no address with a prefix length, such as 192.168.1.20/24." value="$cidr"
+		valid_address "$gw" || refuse error_ip "{value} is no IP address." value="$gw"
 		IFS=, read -r -a list <<<"${dns// /}"
-		[ ${#list[@]} -gt 0 ] || die "Name at least one DNS server."
+		[ ${#list[@]} -gt 0 ] || refuse error_dns "Name at least one DNS server."
 		for d in "${list[@]}"; do
-			valid_address "$d" || die "$d is no IP address."
+			valid_address "$d" || refuse error_ip "{value} is no IP address." value="$d"
 		done
 		{
 			network_header
@@ -279,8 +289,8 @@ cmd_timezone() {
 	show) timedatectl show -p Timezone --value ;;
 	set)
 		local zone=${2:-}
-		[[ $zone =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ ]] || die "$zone is no time zone name, such as Europe/Berlin."
-		[ -f "$ROOT/usr/share/zoneinfo/$zone" ] || die "$zone is no time zone this system knows."
+		[[ $zone =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ ]] || refuse error_zone "{value} is no time zone name, such as Europe/Berlin." value="$zone"
+		[ -f "$ROOT/usr/share/zoneinfo/$zone" ] || refuse error_zone_unknown "{value} is no time zone this system knows." value="$zone"
 		timedatectl set-timezone "$zone"
 		;;
 	*) usage ;;
@@ -294,10 +304,10 @@ cmd_timezone() {
 # here, and goes into no file and no log.
 cmd_new_password() {
 	local user=${1:-} pw
-	[[ $user =~ ^[A-Za-z0-9._@-]{1,128}$ ]] || die "$user is no user name."
+	[[ $user =~ ^[A-Za-z0-9._@-]{1,128}$ ]] || refuse error_user "{value} is no user name." value="$user"
 	pw=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')
 	printf '%s\n' "$pw" | /usr/local/bin/neopbx local reset-password "$user" --password-stdin >/dev/null ||
-		die "The server did not set a new password for $user."
+		refuse error_password "The server did not set a new password for {user}." user="$user"
 	printf '%s\n' "$pw"
 }
 

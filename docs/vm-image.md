@@ -113,6 +113,12 @@ screen controls the VM anyway.
 
 The screen refreshes every 30 seconds, so an address that arrives later shows by itself.
 
+The screen speaks the console's default language (Settings > General), which it reads again at
+each refresh. Its texts come from the console's language files through `neopbx local texts`. The
+VM's text console draws Latin, Cyrillic and Greek letters (the font Uni2), so in Arabic, Hindi,
+Japanese, Korean, Thai, Vietnamese and both Chinese the screen stays English. Before the server
+has started once, it is English too.
+
 ### Updates of NeoPBX
 
 Under Admin > Settings > Backup and updates, the System page (tab Updates) shows the running version, the
@@ -292,6 +298,8 @@ appliance/
     etc/ssh/                                              keys only, host keys made at the first SSH start
     usr/lib/neopbx-appliance/neopbx-appliance             the root tasks
     usr/lib/neopbx-appliance/neopbx-console               the screen
+    usr/lib/neopbx-appliance/texts.sh                     the screen's texts in the owner's language
+    etc/default/console-setup                             the console font that draws them
     usr/share/doc/neopbx-appliance/NOTICE                 what the image holds and its licences
   test/boot.sh           boots an image and checks it from the outside
   test/update.sh         updates an image through the console, a rollback, go back
@@ -339,7 +347,8 @@ starts with the chime for music on hold.
 
 | What | Where it runs | What it proves |
 |---|---|---|
-| `appliance/test/unit.sh` | CI (install-checks) | The root tasks refuse addresses, prefixes, gateways, DNS servers, time zones and user names that do not read; the network file for DHCP and for a fixed address; the setup code's form and alphabet; ShellCheck covers the scripts |
+| `appliance/test/unit.sh` | CI (install-checks) | The root tasks refuse addresses, prefixes, gateways, DNS servers, time zones and user names that do not read; the network file for DHCP and for a fixed address; the setup code's form and alphabet; a refusal in English without the server and in the server's language with it; the scripts' English texts are en.json's; ShellCheck covers the scripts |
+| `TestTheTextsCommandPrintsTheConsoleScreensTextsInTheOwnersLanguage` | CI (go) | `texts` prints the screen's texts in the language saved in Settings > General, else the environment's, in English for a language outside `--within` or unknown, and never makes a database |
 | `appliance/test/update.sh IMAGE OLD NEW GOOD BROKEN` | CI (VM image) | Through the console's routes, with the owner signed in and stepped up: a bundle whose server never starts is uploaded, installed and rolled back by itself (the page says rolled_back, OLD answers, the owner signs in with the same password); the good bundle of NEW installs (the page shows the steps download, backup and install, NEW answers and is connected to Asterisk, the owner signs in with the same password, the page offers to go back); Go back puts OLD back (went_back). The image trusts a key made for the run alone |
 | `updater/appliance_test.go`, `console/sysadmin_updates_routes_test.go` | CI (go) | The bundle: a changed file, another key, another processor, a file not listed, a path out of the folder, a missing file and a cut-off file are refused and leave nothing behind. The root unit's run downloads the release's bundle from a fake of GitHub's API, makes the backup before the install, records installed, rolled_back and went_back by what the installed binary says, refuses a version that is not newer and a bundle that does not check before its backup, installs an upload. The routes: upload and go back need a step-up, only the VM image takes them, a file that is no bundle is refused and not kept, the progress shows while the root unit works |
 | `appliance/test/boot.sh IMAGE VERSION` | CI (VM image) | Boots the qcow2 in QEMU with a disk 8 GB bigger: the server answers on HTTPS with its own certificate and names the version, the plain HTTP port 3376 does not answer from outside the VM, it is connected to Asterisk, the serial port shows the address and a setup code, SSH is closed, the setup refuses no code and a wrong one and makes the owner with the code, the owner signs in, `GET /api/pbx/status` is connected, the file system grew; after a clean shutdown and a new start the owner signs in again and the code is gone |

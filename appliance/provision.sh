@@ -73,9 +73,10 @@ APT+=(-o Acquire::Retries=5)
 "${APT[@]}" full-upgrade
 # unattended-upgrades: security updates in the window; cloud-guest-utils:
 # growpart for a disk the admin made bigger; whiptail: the console screen;
-# systemd-resolved: DNS for systemd-networkd; the rest is what the native
-# installer calls
-"${APT[@]}" install --no-install-recommends unattended-upgrades cloud-guest-utils whiptail \
+# console-setup: its font, which draws the screen's languages
+# (/etc/default/console-setup); systemd-resolved: DNS for systemd-networkd;
+# the rest is what the native installer calls
+"${APT[@]}" install --no-install-recommends unattended-upgrades cloud-guest-utils whiptail console-setup \
 	systemd-resolved systemd-timesyncd openssh-server curl ca-certificates openssl iproute2 \
 	logrotate procps psmisc
 

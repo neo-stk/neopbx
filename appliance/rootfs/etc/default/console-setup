@@ -1,0 +1,9 @@
+# Written by the NeoPBX appliance (docs/vm-image.md). The font draws Latin,
+# Cyrillic and Greek, which covers the languages of the console screen
+# (CONSOLE_LANGUAGES in /usr/lib/neopbx-appliance/texts.sh).
+ACTIVE_CONSOLES="/dev/tty[1-6]"
+CHARMAP="UTF-8"
+CODESET="Uni2"
+FONTFACE="Fixed"
+FONTSIZE="8x16"
+VIDEOMODE=
