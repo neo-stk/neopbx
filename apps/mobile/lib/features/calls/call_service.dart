@@ -1496,13 +1496,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   /// none can (P158d (3)).
   Future<_SystemSlot?> _slotForEmergency() async {
     final active = _activeSlot();
-    // A phone system in a server's restart whose socket is still down counts
-    // as not registered, at once: an emergency call never waits for the
-    // reconnect (#2311)
-    final order = [
-      ?active,
-      ..._slots.values.where((s) => !identical(s, active)),
-    ].where((s) => s.engine.canPlaceCalls || s.engine.state.registration != ce.RegistrationState.registered).toList();
+    final order = [?active, ..._slots.values.where((s) => !identical(s, active))];
     for (final s in order) {
       if (s.engine.canPlaceCalls) return s;
     }
@@ -1510,12 +1504,18 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     final found = Completer<_SystemSlot?>();
     var left = order.length;
     for (final s in order) {
+      // A system in a server's restart takes the call the moment its socket
+      // is back; the others once they register (#2311)
+      final held = s.engine.state.registration == ce.RegistrationState.registered;
       unawaited(
-        _waitForRegistration(s, timeout: emergencyRegistrationWait).then((ok) {
-          left--;
-          if (ok && !found.isCompleted) found.complete(s);
-          if (left == 0 && !found.isCompleted) found.complete(null);
-        }),
+        (held
+                ? s.engine.whenPlaceable(emergencyRegistrationWait)
+                : _waitForRegistration(s, timeout: emergencyRegistrationWait))
+            .then((ok) {
+              left--;
+              if (ok && !found.isCompleted) found.complete(s);
+              if (left == 0 && !found.isCompleted) found.complete(null);
+            }),
       );
     }
     return found.future;
@@ -1625,7 +1625,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     _clearMovedCall();
     final emergency = emergencyCall || await _matchEmergency(target, slot: slot) != null;
     try {
-      final engineCallId = await slot.engine.dial(target, microphoneOptional: emergency);
+      // An emergency call never waits for a socket that dropped: the person
+      // is told at once (#2311)
+      final engineCallId = await slot.engine.dial(target, microphoneOptional: emergency, waitForSocket: !emergency);
       final key = _callKey(slot.system.id, engineCallId);
       final meta = _callMeta.putIfAbsent(key, () => _CallMeta(systemId: slot.system.id, engineCallId: engineCallId));
       meta.emergency = emergency;

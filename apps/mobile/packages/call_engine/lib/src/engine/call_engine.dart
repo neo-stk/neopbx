@@ -54,6 +54,7 @@ class CallEngineConfig {
     this.iceGatheringTimeout = const Duration(seconds: 3),
     this.userAgent = 'NeoPBX mobile',
     this.restartGrace = const Duration(seconds: 30),
+    this.random,
     DateTime Function()? clock,
   })  : iceServers = List<IceServer>.unmodifiable(iceServers),
         audioRouteController =
@@ -125,6 +126,10 @@ class CallEngineConfig {
   /// restart or an update): the SIP keeper holds Asterisk's side that long
   /// (#2311). Not registered again by then, it shows as reconnecting.
   final Duration restartGrace;
+
+  /// The randomness of the SIP client (its tags, branches and retry
+  /// jitter); a secure one when null. Tests pass a seeded one.
+  final Random? random;
   final DateTime Function() clock;
 
   static DateTime _utcNow() => DateTime.now().toUtc();
@@ -218,9 +223,32 @@ class CallEngine {
     sync: true,
   );
 
+  final List<Completer<bool>> _placeableWaiters = <Completer<bool>>[];
+
+  void _settlePlaceable() {
+    if (!canPlaceCalls) return;
+    final waiters = List<Completer<bool>>.of(_placeableWaiters);
+    _placeableWaiters.clear();
+    for (final w in waiters) {
+      if (!w.isCompleted) w.complete(true);
+    }
+  }
+
+  /// True as soon as a call can go out ([canPlaceCalls]), false when that
+  /// does not happen within [limit]: an emergency call waits for a system in
+  /// a server's restart the moment its socket is back (#2311).
+  Future<bool> whenPlaceable(Duration limit) {
+    if (canPlaceCalls) return Future<bool>.value(true);
+    final waiter = Completer<bool>();
+    _placeableWaiters.add(waiter);
+    return waiter.future.timeout(limit, onTimeout: () {
+      _placeableWaiters.remove(waiter);
+      return false;
+    });
+  }
+
   /// Whether a call can go out now: registered, and not in a server's
-  /// restart with the socket still down. An emergency call never waits for
-  /// the socket (#2311).
+  /// restart with the socket still down (#2311).
   bool get canPlaceCalls =>
       _registration == RegistrationState.registered &&
       (!_restarting || (_ua?.isConnected ?? false));
@@ -308,7 +336,15 @@ class CallEngine {
   ///
   /// Throws [ArgumentError] if [input] is not a dialable number, or
   /// [CallEngineException] when not registered.
-  Future<String> dial(String input, {bool microphoneOptional = false}) async {
+  ///
+  /// [waitForSocket] false (an emergency call): during a server's restart a
+  /// call whose socket is down fails at once instead of waiting for it, so
+  /// the caller is told at once (#2311).
+  Future<String> dial(
+    String input, {
+    bool microphoneOptional = false,
+    bool waitForSocket = true,
+  }) async {
     _ensureNotDisposed();
     final target = dialTarget(input);
     if (target == null) {
@@ -346,6 +382,14 @@ class CallEngine {
       throw const CallEngineException(
         CallEngineErrorCode.network,
         'Call engine disconnected before INVITE could be sent',
+      );
+    }
+
+    if (!waitForSocket && !ua.isConnected) {
+      await pc.close();
+      throw const CallEngineException(
+        CallEngineErrorCode.network,
+        'The socket is down: the call does not wait for it',
       );
     }
 
@@ -872,8 +916,10 @@ class CallEngine {
       }
       _consecutiveFailures = 0;
       _everConnected = true;
-      // Back after a server restart: still ready while it registers again
+      // Back after a server restart: still ready while it registers again,
+      // and calls can go out again (#2311)
       if (_restarting) {
+        _settlePlaceable();
         return;
       }
       _setRegistration(RegistrationState.registering, clearError: true);
@@ -903,6 +949,7 @@ class CallEngine {
       }
       _endRestartGrace();
       _setRegistration(RegistrationState.registered, clearError: true);
+      _settlePlaceable();
       _recoverReconnectingCalls();
     };
     ua.onUnregistered = () {
@@ -946,6 +993,7 @@ class CallEngine {
       config: config,
       connectSocket: _config.socketConnector ?? IoSipSocket.connect,
       lateSockets: _lateSockets,
+      random: _config.random,
     );
   }
 

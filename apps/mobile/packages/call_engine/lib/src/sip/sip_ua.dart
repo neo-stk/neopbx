@@ -44,7 +44,8 @@ class SipUaConfig {
   /// nothing held the phone back for 19 s (#2311).
   final Duration registerAnswerTimeout;
 
-  /// After the server said it goes away (1001, a restart or an update), the
+  /// After the server said it restarts with the keeper holding the device
+  /// ([sipCloseRestartHeld], a restart or an update), the
   /// socket opens again every [restartRetry], at most [restartRetries]
   /// times, instead of backing off as after a network error.
   final Duration restartRetry;

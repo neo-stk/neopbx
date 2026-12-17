@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:call_engine/call_engine.dart';
 import 'package:fake_async/fake_async.dart';
@@ -40,6 +41,8 @@ class _TestHarness {
         recoveryTimeout: recoveryTimeout,
         maxIceRestartAttempts: maxIceRestartAttempts,
         clock: clock,
+        // Seeded: the restart's retries are jittered, and a test counts them
+        random: Random(2311),
       ),
     );
   }
@@ -707,6 +710,61 @@ void main() {
         async.elapse(const Duration(seconds: 2));
         expect(h.engine.state.registration, RegistrationState.reconnecting);
         expect(h.engine.state.error, CallEngineErrorCode.network);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'the retries in a server restart come about every half second, 0.75 '
+        'to 1.25 of it apart (#2311 review N2)', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 17, 13)).now(),
+        );
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        h.server.failNextConnects = 8;
+        h.server.activeSocket!.closeFromServer(sipCloseRestartHeld, 'the server restarts');
+        async.flushMicrotasks();
+        final at = <int>[0];
+        var seen = h.server.connectCount;
+        for (var ms = 0; ms < 6000 && at.length < 9; ms += 5) {
+          async.elapse(const Duration(milliseconds: 5));
+          if (h.server.connectCount != seen) {
+            seen = h.server.connectCount;
+            at.add(ms + 5);
+          }
+        }
+        expect(at.length, 9);
+        for (var i = 1; i < at.length; i++) {
+          final gap = at[i] - at[i - 1];
+          expect(gap, inInclusiveRange(375, 630), reason: 'retry $i came $gap ms after the one before');
+        }
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a socket that stalls after a restart ends the window: the phone no '
+        'longer shows as ready (#2311 review 93)', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 17, 13)).now(),
+        );
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        h.server.silentNextSockets = 2;
+        h.server.activeSocket!.closeFromServer(sipCloseRestartHeld, 'the server restarts');
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 5));
+        expect(h.engine.state.registration, RegistrationState.registered);
+        async.elapse(const Duration(seconds: 3));
+        expect(h.engine.state.registration, isNot(RegistrationState.registered),
+            reason: 'the window outlived the stall');
 
         unawaited(h.dispose());
         async.flushMicrotasks();

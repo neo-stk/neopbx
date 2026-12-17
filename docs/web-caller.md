@@ -85,8 +85,9 @@ What the socket holds a browser to:
 
 ### Close codes
 
-Every close code of `/ws/sip` in one place. The web caller, the desktop app and the phone app read
-them the same way.
+Every close code of `/ws/sip` in one place. The last column is what the desktop and phone apps do.
+The web caller stops on 4000, 4401, 4403, 4404 and 1008 with their error and handles every other
+close, 4012 included, as a lost connection: it shows reconnecting and connects again.
 
 | Code | Who sends it | Meaning | What the client does |
 |---|---|---|---|
@@ -97,7 +98,7 @@ them the same way.
 | 1013 | server | Asterisk closed its side | a lost connection: reconnect |
 | 4000 | server | replaced: a newer socket of the device took over | stop |
 | 4010 | client | coming back: the client gives up a socket that stalled and opens a new one at once | the server leaves the connection to Asterisk to the keeper, as at its own stop, for the new socket; without one within 30 seconds the keeper ends it |
-| 4012 | server | the server restarts and the SIP keeper holds this device's connection to Asterisk and its registration | reconnect every half second, keep the phone shown as ready for up to 30 seconds, calls stay as they are; a call placed meanwhile waits up to 5 seconds for the socket, an emergency call never waits |
+| 4012 | server | the server restarts and the SIP keeper holds this device's connection to Asterisk and its registration | reconnect every half second, keep the phone shown as ready for up to 30 seconds, calls stay as they are; a call placed meanwhile waits up to 5 seconds for the socket; an emergency call goes out on a system whose socket is up at once, else waits up to 20 seconds for the first system that can place it, this one included the moment its socket is back |
 | 4013 | server | moved: reserved for the keeper's update ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)) | defined there |
 | 4401 | server | signed out | stop, signed out |
 | 4403 | server | the device is disabled | stop |

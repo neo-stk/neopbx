@@ -27,6 +27,7 @@ type restartRig struct {
 	keeper  *sipkeep.Keeper
 	sock    string
 	devices *MemoryDevices
+	proxy   *Proxy
 }
 
 func newRestartRig(t *testing.T, withKeeper bool, park time.Duration) *restartRig {
@@ -55,7 +56,7 @@ func newRestartRig(t *testing.T, withKeeper bool, park time.Duration) *restartRi
 func (r *restartRig) server() (*ws.Registry, *httptest.Server) {
 	reg := ws.New(ws.Options{Subject: func(*http.Request) string { return "account:1" }})
 	d := &kit.Deps{Router: kit.NewRouter(), Sockets: reg, Metrics: metrics.New(metrics.Settings{Asterisk: true})}
-	Register(d, nil, Options{Devices: r.devices, Upstream: r.ast.url(), CheckEvery: time.Hour, Sessions: &fakeSessions{}, Keeper: r.sock})
+	r.proxy = Register(d, nil, Options{Devices: r.devices, Upstream: r.ast.url(), CheckEvery: time.Hour, Sessions: &fakeSessions{}, Keeper: r.sock})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if reg.Serves(req) {
 			reg.ServeHTTP(w, req)
@@ -177,4 +178,26 @@ func stopAndRead(t *testing.T, reg *ws.Registry, c *websocket.Conn) websocket.St
 		t.Errorf("the stop took %v", took)
 	}
 	return <-read
+}
+
+// A client that answers the server's own close (the device disabled) with
+// "coming back" does not keep its connection to Asterisk: only a client's own
+// close parks it (#2311 review 93).
+func TestComingBackInAnswerToTheServersCloseEndsTheConnection(t *testing.T) {
+	r := newRestartRig(t, true, 5*time.Second)
+	_, srv := r.server()
+	c := r.client(srv)
+	r.devices.SetDisabled(1, true)
+	r.proxy.CheckNow()
+	// The server's close (4403) is on its way; the client answers it with 4010
+	time.Sleep(300 * time.Millisecond)
+	_ = c.Close(CloseComingBack, "a new socket follows")
+	// At once, not after the keeper's 5 s park
+	deadline := time.Now().Add(time.Second)
+	for r.keeper.Held() != 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the keeper parked the connection of a device the server had closed")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }

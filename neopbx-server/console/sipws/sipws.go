@@ -177,6 +177,16 @@ type link struct {
 	// reason is why the link ended, for the metrics; the first one set wins.
 	once   sync.Once
 	reason string
+	// serverClosed is set when the server closed the browser's socket: a
+	// client's "coming back" (4010) in answer to that close does not keep
+	// its connection to Asterisk (#2311)
+	serverClosed atomic.Bool
+}
+
+// closeBrowser closes the browser's socket from the server's side.
+func (l *link) closeBrowser(code int, reason string) {
+	l.serverClosed.Store(true)
+	l.browser.Close(code, reason)
 }
 
 func (l *link) setReason(reason string) {
@@ -262,7 +272,7 @@ func (p *Proxy) Drop(deviceID string) {
 	p.mu.Unlock()
 	if l != nil {
 		l.setReason("device")
-		l.browser.Close(CloseDeviceRemoved, "the device was removed")
+		l.closeBrowser(CloseDeviceRemoved, "the device was removed")
 	}
 }
 
@@ -606,7 +616,7 @@ func (p *Proxy) add(deviceID string, browser *ws.Conn, ast *websocket.Conn) *lin
 	p.mu.Unlock()
 	if old != nil {
 		old.setReason("replaced")
-		old.browser.Close(CloseReplaced, "replaced by a newer connection")
+		old.closeBrowser(CloseReplaced, "replaced by a newer connection")
 	}
 	return l
 }
@@ -665,10 +675,10 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 					// A newer socket of the device took the keeper's
 					// connection over: the same as a replacement here.
 					l.setReason("replaced")
-					l.browser.Close(CloseReplaced, "replaced by a newer connection")
+					l.closeBrowser(CloseReplaced, "replaced by a newer connection")
 				default:
 					l.setReason("asterisk")
-					l.browser.Close(CloseAsterisk, "the phone system closed the connection")
+					l.closeBrowser(CloseAsterisk, "the phone system closed the connection")
 				}
 				return
 			}
@@ -689,12 +699,12 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 					return false
 				}
 				l.setReason("signed_out")
-				l.browser.Close(CloseSignedOut, "signed out")
+				l.closeBrowser(CloseSignedOut, "signed out")
 				return false
 			}
 			if _, err := p.socketDevice(ctx, ss, dev.ID); errors.Is(err, ErrDisabled) {
 				l.setReason("device")
-				l.browser.Close(CloseDeviceGone, "the device was disabled")
+				l.closeBrowser(CloseDeviceGone, "the device was disabled")
 				return false
 			} else if errors.Is(err, ErrNotYours) {
 				// An app session's device goes with the session. When the
@@ -703,11 +713,11 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 				// final (#786)
 				if !p.sessions.SocketSessionActive(ctx, ss) && ctx.Err() == nil {
 					l.setReason("signed_out")
-					l.browser.Close(CloseSignedOut, "signed out")
+					l.closeBrowser(CloseSignedOut, "signed out")
 					return false
 				}
 				l.setReason("device")
-				l.browser.Close(CloseDeviceRemoved, "the device was removed")
+				l.closeBrowser(CloseDeviceRemoved, "the device was removed")
 				return false
 			}
 			return true
@@ -737,7 +747,8 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 			l.heard.Store(p.now().UnixNano())
 		}
 		if err != nil {
-			comingBack = websocket.CloseStatus(err) == CloseComingBack
+			// Only a client's own close: never its answer to one of the server's
+			comingBack = websocket.CloseStatus(err) == CloseComingBack && !l.serverClosed.Load()
 			switch {
 			case errors.Is(err, ws.ErrTooBig):
 				l.setReason("too_big")
@@ -750,13 +761,13 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 		}
 		if !bucket.take(p.now()) {
 			l.setReason("rate")
-			l.browser.Close(ClosePolicy, "too many messages")
+			l.closeBrowser(ClosePolicy, "too many messages")
 			break
 		}
 		if err := checkFromBrowser(data, dev.Username); err != nil {
 			l.setReason("refused_message")
 			logging.Logf("sipws", "WARN: device %s sent %v; closing its socket", dev.ID, err)
-			l.browser.Close(ClosePolicy, "message refused")
+			l.closeBrowser(ClosePolicy, "message refused")
 			break
 		}
 		p.metrics.Message("to_asterisk", len(data))
@@ -769,7 +780,7 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 		wcancel()
 		if err != nil {
 			l.setReason("asterisk")
-			l.browser.Close(CloseAsterisk, "the phone system closed the connection")
+			l.closeBrowser(CloseAsterisk, "the phone system closed the connection")
 			break
 		}
 		if !sent {
