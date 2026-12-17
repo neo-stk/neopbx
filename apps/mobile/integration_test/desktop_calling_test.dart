@@ -462,6 +462,32 @@ void main() {
       await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
       expect(notReady, isEmpty, reason: 'the phone showed as not ready with a call up');
 
+      // A hang-up while the server is down ends the call here at once, and
+      // its BYE goes out on the new socket, so B is hung up too (#2324)
+      int steps(String step) => callService.diagnostics.lines.where((l) => l.contains('step=$step')).length;
+      final answeredBeforeDown = control.post('/step/ring-answer-b');
+      await typeAndCall('201');
+      await pumpWhileWaiting(tester, answeredBeforeDown);
+      await waitUntil(
+        tester,
+        () => callService.current?.phase == CallPhase.active,
+        label: 'call before the server stops',
+      );
+      final restartsBefore = steps('serverRestart');
+      final opensBefore = steps('socketOpen');
+      final restarting = control.post('/step/restart-server', const <String, Object?>{'down_seconds': 3});
+      await waitUntil(tester, () => steps('serverRestart') > restartsBefore, label: 'the server stopping');
+      expect(steps('socketOpen'), opensBefore, reason: 'the socket was back before the hang-up');
+      await tester.tap(find.text('Hang up'));
+      await waitUntil(
+        tester,
+        () => callService.current == null,
+        label: 'hung up while the server is down',
+        timeout: const Duration(seconds: 2),
+      );
+      debugPrint('desktop calling: server restart ${await pumpWhileWaiting(tester, restarting)}');
+      await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
+
       // Without a call the stalled socket is given up after 6 s and the next
       // one registers once Asterisk answers; the keeper kept the device's
       // connection, so a call rings as before
