@@ -4,21 +4,21 @@
  "packs": [
   {
    "name": "de-thorsten",
-   "version": "49bc9c9222fd",
+   "version": "84aee2b5967f",
    "kind": "prompts",
    "language": "de",
-   "tag": "sounds-de-thorsten-49bc9c9222fd",
-   "digest": "sha256:e7b2a1902f26580e05c5dd38bcedf308a86b53596a3080016eaf6c28dcaa0568",
-   "size_bytes": 37523606
+   "tag": "sounds-de-thorsten-84aee2b5967f",
+   "digest": "sha256:7ffd50343da979c4484b3bc1a9631b94b0cbf45a9692435d1748500c3e6c0885",
+   "size_bytes": 37715079
   },
   {
    "name": "en-cori",
-   "version": "0eb75ca07a85",
+   "version": "2d8172c55e45",
    "kind": "prompts",
    "language": "en",
-   "tag": "sounds-en-cori-0eb75ca07a85",
-   "digest": "sha256:2ec5e577f3a2588d0fce56776650cd3bb5c473d2770b5418b4f4a1624b4c2069",
-   "size_bytes": 32033142
+   "tag": "sounds-en-cori-2d8172c55e45",
+   "digest": "sha256:34fae73c2e1060e86d49de80cce11e9039ba1736f6fcde986cf6fc7b9e458b96",
+   "size_bytes": 32154660
   },
   {
    "name": "music-default",
