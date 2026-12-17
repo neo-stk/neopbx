@@ -191,6 +191,82 @@ func TestWatchRegistrationSendsADroppedSignInAgain(t *testing.T) {
 	}
 }
 
+// The background poll brings back a sign-in Asterisk dropped, also one
+// whose watch a server restart ended (#923): it starts a watch for an
+// overdue registration, never for a refused one or one that is only due,
+// and leaves a line a watch gave up on alone for registrationRetryAfter.
+func TestThePollSendsADroppedSignInAgain(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		look   string
+		gaveUp time.Duration
+		watch  bool
+	}{
+		{"dropped", registration("Unregistered", "40s ago"), 0, true},
+		{"refused", registration("Rejected", "40s ago"), 0, false},
+		{"due", registration("Registered", "3s ago"), 0, false},
+		{"given up a while ago", registration("Unregistered", "40s ago"), registrationRetryAfter + time.Minute, true},
+		{"given up just now", registration("Unregistered", "40s ago"), time.Minute, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			// The poll's look, the watch's, the one before its send, then
+			// the answer
+			ctrl := &scriptControl{looks: []string{c.look, c.look, c.look, registration("Registered", "118s")}}
+			s := NewControlOnly(ctrl, nil)
+			manual := clock.NewManual(time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC))
+			s.clock = manual
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			s.life = ctx
+			if c.gaveUp > 0 {
+				s.watchGaveUp("trk-1")
+				manual.Advance(c.gaveUp)
+			}
+			if err := s.PollSignIns(ctx); err != nil {
+				t.Fatal(err)
+			}
+			deadline := time.Now().Add(5 * time.Second)
+			for {
+				ctrl.mu.Lock()
+				sent := ctrl.sent
+				ctrl.mu.Unlock()
+				if sent > 0 || !c.watch && time.Now().After(deadline.Add(-4*time.Second)) {
+					if (sent > 0) != c.watch {
+						t.Fatalf("%d sign-ins sent", sent)
+					}
+					return
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("no sign-in sent for a dropped registration")
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+		})
+	}
+}
+
+// A watch that ends with the sign-in still dropped notes it, so the poll
+// does not start the next one at once (#923).
+func TestAWatchThatGivesUpIsNoted(t *testing.T) {
+	ctrl := &scriptControl{looks: []string{registration("Unregistered", "40s ago")}, version: stockVersion}
+	s := NewControlOnly(ctrl, nil)
+	manual := clock.NewManual(time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC))
+	s.clock = manual
+	s.watchRegistration(context.Background(), "trk-1", func(d time.Duration) bool { manual.Advance(d); return true })
+	s.testMu.Lock()
+	_, noted := s.gaveUp["trk-1"]
+	s.testMu.Unlock()
+	if !noted {
+		t.Fatal("the watch gave up without a note")
+	}
+	ok := &scriptControl{looks: []string{registration("Registered", "118s")}}
+	s2 := NewControlOnly(ok, nil)
+	s2.watchRegistration(context.Background(), "trk-1", func(time.Duration) bool { return true })
+	if _, noted := s2.gaveUp["trk-1"]; noted {
+		t.Error("a registered line was noted as given up")
+	}
+}
+
 // One watch runs per trunk, and the service's end ends it.
 func TestWatchRegistrationRunsOncePerTrunk(t *testing.T) {
 	ctrl := &scriptControl{looks: []string{registration("Unregistered", "1s")}}
