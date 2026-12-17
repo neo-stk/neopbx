@@ -80,6 +80,15 @@ const (
 	// EmergencyCountryVar is the channel variable of a device's
 	// Device.EmergencyCountry.
 	EmergencyCountryVar = "NPBX_EMERGENCY_COUNTRY"
+	// EmergencyOnlyVar is set on the endpoint of a device that may only
+	// make emergency calls (Device.EmergencyOnly). Its calls run in the
+	// failsafe's context while the server runs too, so a call it refuses
+	// does not hear that the phone system is in emergency mode.
+	EmergencyOnlyVar = "NPBX_EMERGENCY_ONLY"
+	// FailsafeRefusalLimit is how long, in seconds, a call the failsafe
+	// refuses may hear its prompt before it ends (a recording can run for
+	// minutes). It is set only on a path that dials no more.
+	FailsafeRefusalLimit = 60
 	// MaxEmergencyHops is how many trunks an emergency route may name: far
 	// more than any server has lines (lines have no limit of their own),
 	// so the failsafe keeps every line the engine's order has (#1997).

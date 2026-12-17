@@ -1,7 +1,9 @@
 package prompts
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -74,5 +76,35 @@ func TestTheFailsafePlaysTheServersLanguage(t *testing.T) {
 	cfg.Emergency.Sounds = fill("de")
 	if err := astconf.Validate(cfg); err != nil && strings.Contains(err.Error(), "emergency.sounds") {
 		t.Errorf("the configuration refuses the sounds: %v", err)
+	}
+}
+
+// A sound file the failsafe cannot play (a media folder with a + or @ in
+// its path, which the server works with) leaves the prompt out, with a log
+// line, and the configuration still applies: one prompt never stops every
+// change from reaching Asterisk (#232).
+func TestAPromptTheFailsafeCannotPlayIsLeftOutAndTheConfigurationApplies(t *testing.T) {
+	c := MustLoad()
+	dir := filepath.Join(t.TempDir(), "neopbx+lab", "sounds")
+	lib := NewLibrary(c)
+	lib.SetPacks([]*pack.Installed{installPack(t, c, dir, "de")})
+	var logged bytes.Buffer
+	m := pbx.Model{Asterisk: astconf.Defaults()}
+	m.Asterisk.System.ARIPassword = "test-only-ari-password"
+	m.Asterisk.Modules = pbx.Modules()
+	part := FailsafePart{Library: lib, Language: "de", Log: slog.New(slog.NewTextHandler(&logged, nil))}
+	if err := part.Fill(context.Background(), &m); err != nil {
+		t.Fatal(err)
+	}
+	if s := m.Asterisk.Emergency.Sounds; len(s.Refused) != 0 || len(s.NoRoute) != 0 {
+		t.Errorf("the prompts with paths the failsafe cannot play are in: %+v", s)
+	}
+	if _, err := astconf.Render(m.Asterisk); err != nil {
+		t.Fatalf("the configuration does not apply: %v", err)
+	}
+	for _, key := range []string{PromptFailsafe, PromptNoRoute} {
+		if !strings.Contains(logged.String(), "prompt="+key) || !strings.Contains(logged.String(), "neopbx+lab") {
+			t.Errorf("no log line names %s and its path:\n%s", key, logged.String())
+		}
 	}
 }

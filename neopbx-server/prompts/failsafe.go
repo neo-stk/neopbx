@@ -2,9 +2,11 @@ package prompts
 
 import (
 	"context"
+	"log/slog"
 	"path/filepath"
 	"strings"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
 
@@ -24,6 +26,8 @@ type FailsafePart struct {
 	Library *Library
 	// Language is the server's default language.
 	Language string
+	// Log gets a prompt left out (nil: slog.Default).
+	Log *slog.Logger
 }
 
 var _ pbx.Part = FailsafePart{}
@@ -40,7 +44,10 @@ func (p FailsafePart) Fill(_ context.Context, m *pbx.Model) error {
 }
 
 // files are the absolute paths, without extension, of a prompt; nil when
-// it does not resolve to sound files alone (a tone, a missing sound).
+// it does not resolve to sound files alone (a tone, a missing sound), or
+// when the failsafe cannot play one of them (astconf.FailsafeSoundOK, a
+// media folder with a + or @ in its path): Asterisk's configuration
+// refuses such a path, and one prompt must never stop every apply.
 func (p FailsafePart) files(key string) []string {
 	player := Player{Library: p.Library, Languages: Languages("", "", "", p.Language)}
 	media, err := player.Media(Say(key, nil))
@@ -53,7 +60,22 @@ func (p FailsafePart) files(key string) []string {
 		if !ok || !filepath.IsAbs(path) {
 			return nil
 		}
+		if !astconf.FailsafeSoundOK(path) {
+			p.log().Warn("the failsafe plays no prompt: Asterisk cannot take the path of its sound file", "prompt", key, "path", path)
+			return nil
+		}
 		out = append(out, path)
 	}
+	if len(out) > astconf.MaxFailsafeSounds {
+		p.log().Warn("the failsafe plays no prompt: it has too many sound files", "prompt", key, "files", len(out), "max", astconf.MaxFailsafeSounds)
+		return nil
+	}
 	return out
+}
+
+func (p FailsafePart) log() *slog.Logger {
+	if p.Log != nil {
+		return p.Log
+	}
+	return slog.Default()
 }
