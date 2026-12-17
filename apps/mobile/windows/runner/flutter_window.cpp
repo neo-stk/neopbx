@@ -64,7 +64,10 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
-  StopFaxProcess();
+  // Create calls this before the window exists: the fax window a print's start opened then stays, and
+  // only a window that had its engine ends it with the app. Ending it there held the app's start for 3 s
+  // and closed the window (#2401)
+  if (flutter_controller_) StopFaxProcess();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

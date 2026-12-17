@@ -52,8 +52,9 @@ Future<void> main([List<String> args = const []]) async {
   }
   runApp(UncontrolledProviderScope(container: container, child: const NeoPbxApp()));
   // The fax window's process starts with the app and waits hidden, so a print shows at once. A print
-  // that started the app needs it now (#2391); a normal start leaves the main window's first frames
-  // three seconds without a second engine starting beside it.
+  // that started the app needs it now (#2391); on Windows the runner started it already, before this
+  // engine (#2401), and this finds it. A normal start leaves the main window's first frames three
+  // seconds without a second engine starting beside it.
   if (isDesktopPlatform) {
     final printStart = args.any((a) => a.toLowerCase().startsWith('neopbx-fax://printouts'));
     unawaited(

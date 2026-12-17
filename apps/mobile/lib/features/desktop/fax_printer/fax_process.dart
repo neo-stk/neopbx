@@ -78,6 +78,8 @@ Future<void> runFaxWindowProcess([List<String> args = const []]) async {
         send({'action': 'close'});
     }
   });
+  // The runner holds the app's lines until this side listens (windows/runner/fax_process.cpp)
+  if (Platform.isWindows) unawaited(_channel.invokeMethod<void>('ready').catchError((Object _) {}));
   if (!Platform.isWindows) {
     final path = _socketOf(args);
     if (path == null) exit(2);
