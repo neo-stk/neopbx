@@ -59,7 +59,6 @@ class _RecordedFaxWindow extends FaxPopupWindow {
 }
 
 void main() {
-  if (runFaxPopup()) return;
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   // A printout shows in the fax window, a process of its own (#1969), and the main window stays in the tray

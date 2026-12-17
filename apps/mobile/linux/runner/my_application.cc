@@ -163,6 +163,11 @@ static int my_application_command_line(GApplication* application,
     self->dart_entrypoint_arguments = g_strdupv(args);
     for (char** a = args; a != nullptr && *a != nullptr; a++) {
       if (g_strcmp0(*a, "--hidden") == 0) self->hidden = TRUE;
+      // Started by a print: the fax window shows it, the app stays in the tray (#2023)
+      g_autofree gchar* lower = g_ascii_strdown(*a, -1);
+      if (g_strcmp0(lower, "neopbx-fax://printouts") == 0 || g_strcmp0(lower, "neopbx-fax://printouts/") == 0) {
+        self->hidden = TRUE;
+      }
       if (g_strcmp0(*a, "--fax-window") == 0) self->fax_window = TRUE;
       if (g_str_has_prefix(*a, "--server=")) {
         g_free(self->server);

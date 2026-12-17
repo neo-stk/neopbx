@@ -14,9 +14,6 @@
 // windows beside it.
 void RegisterDesktopWindowChannel(flutter::BinaryMessenger* messenger, HWND window);
 
-// Releases the fax window and its engine; before the main engine goes.
-void CloseDesktopFaxWindow();
-
 // The app bar's messages from the shell (another app bar moved, a
 // full-screen app came or went); nothing when [message] is none of them.
 // A close while the app keeps running in the tray: the app's to decide

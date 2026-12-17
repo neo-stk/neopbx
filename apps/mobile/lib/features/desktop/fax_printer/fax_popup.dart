@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:isolate';
-import 'dart:ui' show AppExitResponse, IsolateNameServer;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,128 +8,21 @@ import '../../../design/design.dart';
 import '../../../l10n/l10n.dart';
 import '../../dialpad/number_format.dart';
 
-const _portName = 'org.neopbx.app/fax-popup';
-// The fax window keeps its engine between printouts: its isolate listens
-// here, and one starting up looks for its parent under the second name.
-const _viewPort = '$_portName/view';
-const _viewStarting = '$_viewPort/starting';
-// The main isolate answers the system's quit requests that reach the fax
-// window's engine (macOS asks the engine started last) with its own.
-const _exitPort = '$_portName/exit';
-ReceivePort? _exits;
-
-void _answerExits() {
-  if (_exits != null) return;
-  final exits = _exits = ReceivePort();
-  IsolateNameServer.removePortNameMapping(_exitPort);
-  IsolateNameServer.registerPortWithName(exits.sendPort, _exitPort);
-  exits.listen((reply) async {
-    final answer = await WidgetsBinding.instance.handleRequestAppExit();
-    (reply as SendPort).send(answer.index);
-  });
-}
-
-Future<AppExitResponse> _askMain() async {
-  final main = IsolateNameServer.lookupPortByName(_exitPort);
-  if (main == null) return AppExitResponse.exit;
-  final reply = ReceivePort();
-  main.send(reply.sendPort);
-  try {
-    return AppExitResponse.values[await reply.first as int];
-  } finally {
-    reply.close();
-  }
-}
-
 typedef PopupMessage = Map<String, Object?>;
 
-bool runFaxPopup() {
-  final parent = IsolateNameServer.lookupPortByName(_portName) ?? IsolateNameServer.lookupPortByName(_viewStarting);
-  if (parent == null) return false;
-  WidgetsFlutterBinding.ensureInitialized();
-  AppLifecycleListener(onExitRequested: _askMain);
-  final incoming = ReceivePort();
-  IsolateNameServer.registerPortWithName(incoming.sendPort, _viewPort);
-  IsolateNameServer.removePortNameMapping(_viewStarting);
-  var main = parent;
-  final state = ValueNotifier<PopupMessage?>(null);
-  runApp(
-    ValueListenableBuilder<PopupMessage?>(
-      valueListenable: state,
-      builder: (context, data, _) =>
-          data == null ? const SizedBox.shrink() : FaxPopupApp(key: ValueKey(main), data: data, send: main.send),
-    ),
-  );
-  main.send(incoming.sendPort);
-  incoming.listen((message) {
-    if (message is SendPort) {
-      main = message;
-      main.send(incoming.sendPort);
-      return;
-    }
-    if (message == null) {
-      state.value = null;
-      PaintingBinding.instance.imageCache.clear();
-      return;
-    }
-    final data = (message as Map).cast<String, Object?>();
-    state.value = data.containsKey('image') ? data : {...data, 'image': state.value?['image']};
-  });
-  return true;
-}
-
-class FaxPopupWindow {
+/// The window the popup session shows a printout in: the fax window's own
+/// process (fax_process.dart). [open] shows it and hands it what the person
+/// does; [update] what it shows; [close] hides it.
+abstract class FaxPopupWindow {
   FaxPopupWindow(this.window);
 
   final DesktopWindow window;
-  late final _incoming = ReceivePort();
-  StreamSubscription<void>? _close;
-  SendPort? _out;
-  PopupMessage? _latest;
-  Timer? _timeout;
-  bool _registered = false;
 
-  Future<void> open(void Function(PopupMessage) action) async {
-    _answerExits();
-    _registered = IsolateNameServer.registerPortWithName(_incoming.sendPort, _portName);
-    if (!_registered) throw StateError('Fax popup is already open');
-    _incoming.listen((message) {
-      if (message is SendPort) {
-        _timeout?.cancel();
-        _out = message;
-        if (_latest != null) message.send(_latest);
-      } else {
-        action((message as Map).cast<String, Object?>());
-      }
-    });
-    _close = window.faxCloseRequests.listen((_) => action({'action': 'close'}));
-    _timeout = Timer(const Duration(seconds: 8), () => action({'action': 'failed'}));
-    final view = IsolateNameServer.lookupPortByName(_viewPort);
-    if (view == null) {
-      IsolateNameServer.registerPortWithName(_incoming.sendPort, _viewStarting);
-    } else {
-      view.send(_incoming.sendPort);
-    }
-    await window.showFaxPopup();
-  }
+  Future<void> open(void Function(PopupMessage) action);
 
-  void update(PopupMessage data) {
-    final samePage = identical(_latest?['image'], data['image']);
-    _latest = data;
-    _out?.send(samePage ? (PopupMessage.of(data)..remove('image')) : data);
-  }
+  void update(PopupMessage data);
 
-  void close() {
-    _timeout?.cancel();
-    unawaited(_close?.cancel());
-    _incoming.close();
-    if (!_registered) return;
-    _registered = false;
-    _latest = null;
-    _out?.send(null);
-    IsolateNameServer.removePortNameMapping(_portName);
-    unawaited(window.closeFaxPopup());
-  }
+  void close();
 }
 
 class FaxPopupApp extends StatelessWidget {
