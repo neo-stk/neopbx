@@ -650,6 +650,16 @@ func (c *Call) refuse(ctx context.Context, code int) {
 // Reject refuses an incoming call with a SIP status code such as Busy (486)
 // or Decline (603).
 func (c *Call) Reject(ctx context.Context, code int) error {
+	return c.reject(ctx, code)
+}
+
+// Redirect answers an incoming call that rings with 302 Moved Temporarily
+// and a Contact of target, as a phone's forward or deflect key does.
+func (c *Call) Redirect(ctx context.Context, target string) error {
+	return c.reject(ctx, 302, sip.NewHeader("Contact", "<"+target+">"))
+}
+
+func (c *Call) reject(ctx context.Context, code int, headers ...sip.Header) error {
 	if !c.incoming {
 		return errors.New("phonefarm: Reject is for incoming calls")
 	}
@@ -666,7 +676,7 @@ func (c *Call) Reject(ctx context.Context, code int) error {
 	c.mu.Unlock()
 	reason := reasonPhrase(code)
 	errc := make(chan error, 1)
-	if !c.p.goTracked(func() { errc <- c.ss.Respond(code, reason, nil) }) {
+	if !c.p.goTracked(func() { errc <- c.ss.Respond(code, reason, nil, headers...) }) {
 		errc <- errors.New("phonefarm: phone is closed")
 	}
 	var err error

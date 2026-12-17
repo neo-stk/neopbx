@@ -211,6 +211,12 @@ func renderUTF8Check(w *confWriter) {
 
 // failsafeVar holds the dialled string in the failsafe, with safeExten's
 // replacements, so no comma splits a function's arguments.
+// dialOptions go on every Dial the dialplan writes: i ignores a call
+// forward the far end asks for (a 302): Asterisk never follows a redirect
+// on its own, past the outbound rules, the caller ID rules and the call
+// records. The engine's calls do not follow one either (ARI channels).
+const dialOptions = "i"
+
 const failsafeVar = "NPBX_FAILSAFE_EXTEN"
 
 // serverExtenVar is the dialled string a call entered the engine with
@@ -858,9 +864,9 @@ func renderFailsafe(w *confWriter, cfg Config) {
 				// sends it (P42a): the trunk's own extension of
 				// FailsafePPIContext adds it to the new channel
 				w.dialplan(fmt.Sprintf(" same => n,Set(_%s=${%s${NPBX_HOP}})", ppiVar, EmergencyCallerIDVar))
-				w.dialplan(fmt.Sprintf(" same => n,Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},,b(%s^${NPBX_TRUNK}^1))", FailsafePPIContext))
+				w.dialplan(fmt.Sprintf(" same => n,Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},,%sb(%s^${NPBX_TRUNK}^1))", dialOptions, FailsafePPIContext))
 			} else {
-				w.dialplan(" same => n,Dial(PJSIP/${EXTEN}@${NPBX_TRUNK})")
+				w.dialplan(" same => n,Dial(PJSIP/${EXTEN}@${NPBX_TRUNK},," + dialOptions + ")")
 			}
 			w.dialplan(` same => n,GotoIf($["${DIALSTATUS}" = "ANSWER"]?done)`)
 			w.dialplan(" same => n,Set(NPBX_HOP=$[${NPBX_HOP} + 1])")
@@ -905,7 +911,7 @@ func renderFailsafe(w *confWriter, cfg Config) {
 	}
 	steps, version := blockSteps(fb.Blocks.Patterns)
 	renderCallerCheck(w, fb.Blocks, version)
-	w.dialplan(fmt.Sprintf(" same => n(ring),Dial(%s,%d)", strings.Join(targets, "&"), ring))
+	w.dialplan(fmt.Sprintf(" same => n(ring),Dial(%s,%d,%s)", strings.Join(targets, "&"), ring, dialOptions))
 	w.dialplan(" same => n,Hangup()")
 	w.dialplan(" same => n(blocked),Log(NOTICE,The failsafe refused a caller the server blocks on ${CHANNEL})")
 	w.dialplan(" same => n,Hangup(21)")

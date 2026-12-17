@@ -557,3 +557,36 @@ func TestWithoutAnEmergencyRouteTheFailsafeRefusesEmergencyFormsAtOnce(t *testin
 	pbx.StartEngine()
 	pbx.AssertIdle(pbx.Context())
 }
+
+// The failsafe's Dial never follows a forward the far end asks for: a
+// fallback phone that answers a caller from outside with a redirect
+// (302) to a number through a line places no call; the caller's call
+// ends.
+func TestTheFailsafeFollowsNoRedirect(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, calls.Setup{
+		Extensions: failsafeUsers(),
+		Carrier:    &carriersim.Options{Phones: []carriersim.Phone{{User: "outside"}}},
+		Fallback:   []string{"b1"},
+	})
+	ctx := pbx.Context()
+	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
+	must(t, err)
+	pbx.StopEngine()
+	out, err := outside.Dial(ctx, carriersim.AddressDID(0))
+	must(t, err)
+	in, err := pbx.Phone("b1").WaitCall(ctx)
+	must(t, err)
+	must(t, in.Redirect(ctx, "sip:PJSIP%2F%2B493023125999%40"+astconf.TrunkEndpoint(calls.TrunkAddress)+"@203.0.113.9"))
+	must(t, out.WaitEnded(ctx))
+	time.Sleep(2 * time.Second)
+	recs, err := pbx.Carrier.Records(ctx)
+	must(t, err)
+	for _, r := range recs {
+		if r.Source != "phone" {
+			t.Errorf("the redirect placed a call: %+v", r)
+		}
+	}
+	pbx.StartEngine()
+	pbx.AssertIdle(pbx.Context())
+}
