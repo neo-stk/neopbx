@@ -193,3 +193,82 @@ func TestAComingBackDeviceKeepsItsWaitingDialWithinFiveSeconds(t *testing.T) {
 	s.advance(MoveWait)
 	s.assertClean()
 }
+
+// Without its connection the engine does not see the failsafe's calls,
+// which ring devices with a plain Dial: no device moves then (review 109).
+func TestNoDeviceMovesWhileTheEngineHasNoConnection(t *testing.T) {
+	s := newTwoUsers(t, fake.Behaviour{}, fake.Behaviour{})
+	s.ast.Disconnect()
+	s.settle()
+	if startMove(t, s.harness, "b1") {
+		t.Fatal("a device may move while the engine has no connection to Asterisk")
+	}
+	s.ast.Reconnect()
+	s.settle()
+	if !startMove(t, s.harness, "b1") {
+		t.Fatal("an idle device may not move once the engine is connected again")
+	}
+	if err := s.eng.DeviceMoved(context.Background(), "b1"); err != nil {
+		t.Fatal(err)
+	}
+	s.assertClean()
+}
+
+// An emergency call's dial never waits for a move: it goes to the old
+// contact at once, whose keeper hands it to the client (review 109).
+func TestAnEmergencyCallsDialDoesNotWaitForAMove(t *testing.T) {
+	s := newTwoUsers(t, fake.Behaviour{}, fake.Behaviour{})
+	carol := s.user("carol", "203", "Carol Example")
+	c1 := s.device(carol, "c1", fake.Behaviour{})
+	startMove(t, s.harness, "c1")
+	s.a1.Dial("202")
+	s.settle()
+	err := s.eng.inLoop(context.Background(), func() error {
+		c := s.eng.calls["c1"]
+		c.becomeEmergency()
+		_, err := c.Dial(Device{ID: "c1", ExtensionID: carol.ID, Name: "c1"}, 30*time.Second)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.settle()
+	if n := originates(s.harness, c1); n != 1 {
+		t.Fatalf("the emergency call's dial waits for the move: %v", s.ast.Actions())
+	}
+	if err := s.eng.DeviceMoved(context.Background(), "c1"); err != nil {
+		t.Fatal(err)
+	}
+	s.a1.HangUp()
+	s.advance(MoveWait)
+	s.assertClean()
+}
+
+// A dial that waits for its device's move takes nothing from the ring
+// time: the extension's ring timer starts when the dial goes out (review
+// 109).
+func TestAWaitingDialTakesNothingFromTheRingTime(t *testing.T) {
+	s := newTwoUsers(t, fake.Behaviour{}, fake.Behaviour{})
+	s.b2.SetOnline(false)
+	s.settle()
+	startMove(t, s.harness, "b1")
+	s.a1.Dial("202")
+	s.advance(3 * time.Second)
+	if err := s.eng.DeviceMoved(context.Background(), "b1"); err != nil {
+		t.Fatal(err)
+	}
+	s.settle()
+	if !s.b1.Ringing() {
+		t.Fatal("the device does not ring after its move")
+	}
+	// The ring time is 30 s from the dial that went out at 3 s
+	s.advance(30*time.Second - time.Millisecond)
+	if !s.b1.Ringing() {
+		t.Fatal("the wait for the move took from the ring time")
+	}
+	s.advance(time.Millisecond)
+	if s.b1.Ringing() {
+		t.Fatal("the device rings past its ring time")
+	}
+	s.assertClean()
+}

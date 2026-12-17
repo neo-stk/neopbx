@@ -209,7 +209,7 @@ func (a *ringGroupApp) Enter(c *engine.Call) {
 		}
 		ringCaller(c)
 		c.SetRinging("")
-		c.After("ring", a.ringTime())
+		c.AfterDials("ring", a.ringTime())
 		a.live(c, "ringing")
 		return
 	}
@@ -270,7 +270,7 @@ func (a *ringGroupApp) advance(c *engine.Call) {
 			a.step++
 			ringCaller(c)
 			c.SetRinging("")
-			c.After("member", a.ringTime())
+			c.AfterDials("member", a.ringTime())
 			a.live(c, "ringing")
 			return
 		}

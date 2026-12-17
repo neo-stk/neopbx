@@ -120,7 +120,7 @@ func (r *RingExtension) Enter(c *Call) {
 	}
 	c.SetRinging(r.Extension.ID)
 	r.ends = c.e.now().Add(r.Timeout)
-	c.After("ring", r.Timeout)
+	c.AfterDials("ring", r.Timeout)
 }
 
 // endpointState asks Asterisk about a device's endpoint. known is false

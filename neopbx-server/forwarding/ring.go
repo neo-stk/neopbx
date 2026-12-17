@@ -205,7 +205,7 @@ func (r *ringer) ring(c *engine.Call) {
 	c.RingCaller()
 	c.StartRinging(r.ext.ID)
 	r.ends = c.Now().Add(r.timeout)
-	c.After("ring", r.timeout)
+	c.AfterDials("ring", r.timeout)
 }
 
 // dialMobile tries the next usable trunk of the mobile's decision.

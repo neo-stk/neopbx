@@ -195,7 +195,7 @@ func (e *Engine) makeCall(req CallRequest) (string, error) {
 		c.End(OutcomeUnavailable, EndedBySystem, asterisk.CauseSubscriberAbsent)
 		return "", ErrNoDevice
 	}
-	c.After("click", e.cfg.RingTimeout)
+	c.AfterDials("click", e.cfg.RingTimeout)
 	c.publish(LiveCallStarted)
 	c.save()
 	return c.ID, nil
