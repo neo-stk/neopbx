@@ -87,7 +87,8 @@ What the socket holds a browser to:
 
 Every close code of `/ws/sip` in one place. The last column is what the desktop and phone apps do.
 The web caller stops on 4000, 4401, 4403, 4404, 1008 and 1009 with their error, takes 4012 as a
-server restart ([A call across the network](#a-call-across-the-network)), closes its own socket
+server restart ([A call across the network](#a-call-across-the-network)), takes 4013 the same way
+but opens its new socket at once and shows nothing meanwhile, closes its own socket
 with 4010 when it renews it, and handles every other close as a lost connection: it shows
 reconnecting and connects again.
 
