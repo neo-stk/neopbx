@@ -38,6 +38,16 @@ type BridgeLink struct {
 	MaxHops int
 }
 
+// bridgeReaches are the kinds a bridge limited to departments reaches
+// without a list of exposed numbers.
+var bridgeReaches = map[DestinationKind]bool{
+	DestinationExtension: true,
+	"ring_group":         true,
+	"queue":              true,
+	"ivr_menu":           true,
+	"call_flow":          true,
+}
+
 // BridgePathHeader carries the ids of the servers a call passed on its
 // way across bridges, oldest first, comma separated.
 const BridgePathHeader = "X-NeoPBX-Path"
@@ -208,13 +218,21 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 		c.End(OutcomeUnknownNumber, EndedBySystem, asterisk.CauseUnallocated)
 		return
 	}
+	// The department of whatever the number reaches: an extension, a ring
+	// group, a queue, a menu, a flow (#472)
 	dept := ""
 	if dest.Kind == DestinationExtension {
 		dept = dest.Extension.DepartmentID
+	} else if routing != nil {
+		dept = routing.Departments[Ref{Kind: dest.Kind, ID: dest.ID}]
 	}
-	// A bridge limited to departments reaches only their extensions.
+	// A bridge limited to departments reaches only their numbers, and
+	// without a list of exposed numbers only the kinds people are called
+	// at: paging, intercom, the voicemail menu and the rest need their
+	// number exposed.
 	if len(t.Departments) > 0 {
-		if _, ok := t.Departments[dept]; !ok {
+		_, ok := t.Departments[dept]
+		if !ok || (b.Exposed == "" && !bridgeReaches[dest.Kind]) {
 			c.End(OutcomeUnknownNumber, EndedBySystem, asterisk.CauseUnallocated)
 			return
 		}
