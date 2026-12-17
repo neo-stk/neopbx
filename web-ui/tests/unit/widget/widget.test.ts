@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
 // The live chat widget's script (neopbx-server/widget/assets/widget.js):
 // plain JavaScript without a build, loaded here as a page would, but
@@ -473,6 +473,171 @@ describe('the visitor’s files', () => {
 		);
 		expect(root().querySelector('textarea')).not.toBeNull();
 		expect(root().querySelector('button.at, input[type=file]')).toBeNull();
+	});
+});
+
+describe('the offer of a call', () => {
+	const T0 = Date.parse('2026-12-17T09:00:00Z');
+	const at = (s: number) => new Date(T0 + s * 1000).toISOString();
+	const msg = (id: string, direction: string, s: number, text = '') => ({
+		id,
+		direction,
+		author: direction === 'out' ? 'Mira' : '',
+		text,
+		code: '',
+		created_at: at(s),
+		files: []
+	});
+	const first = msg('1', 'in', 0, 'My router has blinked red since this morning.');
+	type Poll = { messages: unknown[]; waiting: boolean; ended?: boolean };
+
+	// polls answers the widget's polls in order, then holds the next one
+	// until the test answers it.
+	function polls(list: Poll[]) {
+		let hold: ((r: Reply) => void) | null = null;
+		const answer = (p: Poll): Reply => ({ body: { success: true, data: { ended: false, ...p } } });
+		return {
+			route: () => {
+				const p = list.shift();
+				return p ? answer(p) : new Promise<Reply>((done) => (hold = done));
+			},
+			answer: (p: Poll) => {
+				const done = hold;
+				hold = null;
+				done?.(answer(p));
+			}
+		};
+	}
+
+	// settle lets the widget's requests and answers run.
+	async function settle() {
+		for (let i = 0; i < 20; i++) await new Promise((done) => setImmediate(done));
+	}
+
+	// open runs the chat of the tab's token, as after the first message
+	// or a reload.
+	async function open(poll: { route: () => Reply | Promise<Reply> }, cfg: Record<string, unknown> = {}) {
+		sessionStorage.setItem('neopbx-widget:k1', 'npv_t');
+		const calls = server({
+			'/config': () => ({ body: config({ call_online: true, offer_call_after_seconds: 30, ...cfg }) }),
+			'/lang/en.json': () => ({ body: en }),
+			'/poll': poll.route,
+			'/call': () => ({ status: 503, body: { success: false, code: 'widget_call_offline', error: 'x' } })
+		});
+		document.body.textContent = '';
+		const m = await mounted();
+		await settle();
+		return { calls, root: m.root() };
+	}
+	const line = (r: ShadowRoot) => r.querySelector('.o');
+	async function wait(s: number) {
+		vi.advanceTimersByTime(s * 1000);
+		await settle();
+	}
+
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+		vi.setSystemTime(T0);
+	});
+	afterEach(() => vi.useRealTimers());
+
+	test('comes after the widget’s seconds as one line whose button calls', async () => {
+		const { calls, root } = await open(polls([{ messages: [first], waiting: true }]));
+		await wait(29);
+		expect(line(root)).toBeNull();
+		await wait(1);
+		expect(line(root)?.textContent).toBe(en.offer_call + en.call);
+		expect(root.querySelectorAll('.o')).toHaveLength(1);
+		(line(root)!.querySelector('button') as HTMLButtonElement).click();
+		await settle();
+		expect(calls.filter((c) => c.path.endsWith('/call'))).toHaveLength(1);
+		expect(calls.find((c) => c.path.endsWith('/call'))!.body).toEqual({ token: 'npv_t' });
+		expect(root.querySelector('.cb')?.textContent).toContain(en.call_failed);
+		expect(line(root)).toBeNull();
+	});
+
+	test('does not come once the visitor called', async () => {
+		const { calls, root } = await open(polls([{ messages: [first], waiting: true }]));
+		(root.querySelector('.row button.se') as HTMLButtonElement).click();
+		await settle();
+		expect(calls.filter((c) => c.path.endsWith('/call'))).toHaveLength(1);
+		const reloaded = await open(polls([{ messages: [first], waiting: true }]));
+		await wait(2000);
+		expect(line(root)).toBeNull();
+		expect(line(reloaded.root)).toBeNull();
+	});
+
+	test('does not come with 0 seconds or without calls', async () => {
+		for (const cfg of [{ offer_call_after_seconds: 0 }, { call_online: false }]) {
+			sessionStorage.clear();
+			const { root } = await open(polls([{ messages: [first], waiting: true }]), cfg);
+			await wait(2000);
+			expect(line(root)).toBeNull();
+		}
+	});
+
+	test('does not come once an agent wrote', async () => {
+		const { root } = await open(
+			polls([{ messages: [first, msg('2', 'out', 10, 'Hello, I am looking into it.')], waiting: false }])
+		);
+		await wait(2000);
+		expect(line(root)).toBeNull();
+	});
+
+	test('goes away when an agent writes, and when the chat ends', async () => {
+		const p = polls([{ messages: [first], waiting: true }]);
+		const { root } = await open(p);
+		await wait(30);
+		expect(line(root)).not.toBeNull();
+		p.answer({ messages: [msg('2', 'out', 40, 'Hello, I am looking into it.')], waiting: false });
+		await settle();
+		expect(line(root)).toBeNull();
+		expect(root.textContent).toContain('Hello, I am looking into it.');
+
+		sessionStorage.clear();
+		const q = polls([{ messages: [first], waiting: true }]);
+		const again = await open(q);
+		await wait(30);
+		expect(line(again.root)).not.toBeNull();
+		q.answer({ messages: [], waiting: true, ended: true });
+		await settle();
+		expect(line(again.root)).toBeNull();
+		expect(sessionStorage.length).toBe(0);
+	});
+
+	test('comes once per chat, also across a reload', async () => {
+		const { root } = await open(polls([{ messages: [first], waiting: true }]));
+		await wait(30);
+		expect(line(root)).not.toBeNull();
+		const reloaded = await open(polls([{ messages: [first], waiting: true }]));
+		await wait(2000);
+		expect(line(reloaded.root)).toBeNull();
+	});
+
+	test('counts from the first message, also across a reload', async () => {
+		await open(polls([{ messages: [first], waiting: true }]));
+		await wait(20);
+		// The reload reads every message again, a later one included.
+		const { root } = await open(
+			polls([{ messages: [first, msg('2', 'in', 15, 'Still red.')], waiting: true }])
+		);
+		await wait(9);
+		expect(line(root)).toBeNull();
+		await wait(1);
+		expect(line(root)).not.toBeNull();
+	});
+
+	test('counts in the server’s time when the browser’s clock is off', async () => {
+		// The browser is an hour ahead, and then an hour behind.
+		for (const off of [3600, -3600]) {
+			sessionStorage.clear();
+			vi.setSystemTime(T0 + off * 1000);
+			const { root } = await open(polls([{ messages: [first], waiting: true }]));
+			await wait(29);
+			expect(line(root)).toBeNull();
+			await wait(1);
+			expect(line(root)).not.toBeNull();
+		}
 	});
 });
 
