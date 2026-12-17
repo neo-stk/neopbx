@@ -211,3 +211,23 @@ func TestBumpVersionInstallFiles(t *testing.T) {
 	}
 	runBump(root, nil, "--verify").want(t, 0, "All version files match VERSION (1.0.5).\n", "")
 }
+
+// The version bump writes the server's tag in install/compose.yml on one
+// top-level line, which the services name by its anchor: a change to a
+// service never edits that line, so a bump on main does not conflict with
+// it.
+func TestTheComposeFileHoldsTheServersTagOnItsOwnTopLevelLine(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(repoRoot(t), "install", "compose.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for _, line := range strings.Split(string(data), "\n") {
+		if reServerTag.MatchString(line) {
+			lines = append(lines, line)
+		}
+	}
+	if len(lines) != 1 || !strings.HasPrefix(lines[0], "x-server-image: &server-image ") {
+		t.Errorf("the server's tag should be on the one line x-server-image: &server-image ...; it is on %q", lines)
+	}
+}
