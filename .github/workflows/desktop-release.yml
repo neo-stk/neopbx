@@ -202,6 +202,7 @@ jobs:
           COMMIT: ${{ needs.check.outputs.commit }}
         run: |
           keys="$RUNNER_TEMP/dry-run-key"
+          mkdir -p "$keys"
           go run ./cmd/releasesign keygen -out "$keys"
           flags=()
           if [ "$PRE" = true ]; then flags+=(-prerelease); fi
