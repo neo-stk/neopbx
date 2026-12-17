@@ -5911,6 +5911,7 @@
        "route.edit",
        "route.view",
        "server.config",
+       "server.ssh",
        "status.edit",
        "token.create",
        "token.manage",

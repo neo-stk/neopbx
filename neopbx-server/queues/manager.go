@@ -66,6 +66,9 @@ type AgentChange struct {
 	// step did, "" for none.
 	CallID string
 	FlowID string
+	// At is when the engine made the change: the store keeps a person's
+	// own change made after it (#362).
+	At time.Time
 }
 
 // ErrNotRunning is returned while the Manager has no engine.
@@ -92,7 +95,7 @@ type Manager struct {
 	agents  map[string]*agentState
 	waiting []*caller
 	seq     int
-	overlay map[overlayKey]bool
+	overlay map[overlayKey]overlaid
 	// lamps are the queue login keys' lamps to keep set, lampState what
 	// each was set to last (#308).
 	lamps       []Lamp
@@ -103,6 +106,12 @@ type Manager struct {
 }
 
 type overlayKey struct{ queue, ext string }
+
+// overlaid is a login state the engine changed, and when.
+type overlaid struct {
+	in bool
+	at time.Time
+}
 
 // queueState is one queue with its counters.
 type queueState struct {
@@ -201,7 +210,7 @@ func New(opts Options) *Manager {
 		opts: opts, log: opts.Logger,
 		numbers: map[string]string{},
 		queues:  map[string]*queueState{}, agents: map[string]*agentState{},
-		overlay: map[overlayKey]bool{}, lampState: map[Lamp]bool{},
+		overlay: map[overlayKey]overlaid{}, lampState: map[Lamp]bool{},
 	}
 }
 
@@ -299,7 +308,7 @@ func (m *Manager) apply(snap Snapshot) {
 				*mb = *o
 			}
 			mb.skill, mb.pos = a.Skill, i
-			mb.loggedIn = m.overlaid(cfg.ID, a.ExtensionID, a.LoggedIn)
+			mb.loggedIn = m.overlaid(cfg.ID, a.ExtensionID, a.LoggedIn, a.ChangedAt)
 			q.members = append(q.members, mb)
 			q.byExt[a.ExtensionID] = mb
 			if m.agents[a.ExtensionID] == nil {
@@ -319,6 +328,13 @@ func (m *Manager) apply(snap Snapshot) {
 			delete(m.queues, id)
 		}
 	}
+	// An engine change the store never took (the queue or the agent went
+	// meanwhile) does not outlive the membership (#362)
+	for k := range m.overlay {
+		if q := m.queues[k.queue]; q == nil || q.byExt[k.ext] == nil {
+			delete(m.overlay, k)
+		}
+	}
 	for ext, a := range m.agents {
 		a.onBreak = snap.Breaks[ext]
 	}
@@ -335,17 +351,20 @@ func (m *Manager) apply(snap Snapshot) {
 }
 
 // overlaid answers a login state the engine changed and the store has not
-// written yet, so a reload in between does not undo it.
-func (m *Manager) overlaid(queue, ext string, stored bool) bool {
+// written yet, so a reload in between does not undo it. A stored change
+// made after the engine's (a person logging in or out themselves) wins
+// (#362).
+func (m *Manager) overlaid(queue, ext string, stored bool, storedAt time.Time) bool {
 	k := overlayKey{queue, ext}
 	v, ok := m.overlay[k]
 	if !ok {
 		return stored
 	}
-	if v == stored {
+	if v.in == stored || storedAt.After(v.at) {
 		delete(m.overlay, k)
+		return stored
 	}
-	return v
+	return v.in
 }
 
 // dropQueue ends the waiting of the callers of a deleted queue.
@@ -927,7 +946,9 @@ func (m *Manager) setLogin(q *queueState, mb *member, in bool, by AgentChange) {
 			a.freeSince = m.eng.Now()
 		}
 	}
-	m.overlay[overlayKey{q.cfg.ID, mb.ext}] = in
+	now := m.eng.Now()
+	m.overlay[overlayKey{q.cfg.ID, mb.ext}] = overlaid{in: in, at: now}
+	by.At = now
 	if m.opts.Persist != nil {
 		v := in
 		by.QueueID, by.ExtensionID, by.LoggedIn = q.cfg.ID, mb.ext, &v

@@ -135,7 +135,7 @@ func quick() (context.Context, context.CancelFunc) {
 func (rt *Runtime) Register(d *engine.Destinations) {
 	rt.Destinations = d
 	d.Register(KindRingGroup, engine.ResolverFunc(func(c *engine.Call, ref engine.Ref) (engine.Application, error) {
-		return rt.ringGroup(ref.ID, 0)
+		return rt.ringGroup(ref.ID)
 	}))
 	d.Register(KindPagingGroup, engine.ResolverFunc(func(c *engine.Call, ref engine.Ref) (engine.Application, error) {
 		ctx, cancel := quick()
@@ -164,7 +164,7 @@ func (rt *Runtime) Register(d *engine.Destinations) {
 	}))
 }
 
-func (rt *Runtime) ringGroup(id string, hops int) (engine.Application, error) {
+func (rt *Runtime) ringGroup(id string) (engine.Application, error) {
 	ctx, cancel := quick()
 	defer cancel()
 	g, ok, err := rt.Source.RingGroup(ctx, id)
@@ -174,19 +174,15 @@ func (rt *Runtime) ringGroup(id string, hops int) (engine.Application, error) {
 	if !ok {
 		return nil, engine.ErrUnknown
 	}
-	return &ringGroupApp{rt: rt, g: g, hops: hops}, nil
+	return &ringGroupApp{rt: rt, g: g}, nil
 }
 
-// next resolves a no-answer destination. A ring group that follows
-// another counts as one more hop; after maxDestinationHops the chain
-// stops, so groups that send their calls to each other cannot ring
-// forever.
-func (rt *Runtime) next(c *engine.Call, ref engine.Ref, hops int) (engine.Application, error) {
+// next resolves a no-answer destination. The call's visits to ring
+// groups are counted when one starts (ringGroupApp.Enter), whatever kinds
+// lie between them (#364).
+func (rt *Runtime) next(c *engine.Call, ref engine.Ref) (engine.Application, error) {
 	if ref.Kind == KindRingGroup {
-		if hops+1 >= maxDestinationHops {
-			return nil, ErrDestinationLoop
-		}
-		return rt.ringGroup(ref.ID, hops+1)
+		return rt.ringGroup(ref.ID)
 	}
 	if rt.Destinations == nil {
 		return nil, engine.ErrNoResolver

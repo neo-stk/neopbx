@@ -55,8 +55,9 @@ var Roles = []Role{
 	{Key: RoleOwner, System: true, Rank: 100, Defaults: all, Ceiling: all, Fixed: true},
 	{Key: RoleSystemAdmin, System: true, Rank: 90,
 		// backup.restore is the owner's: a backup with keys holds the server
-		// secret, and a restore replaces every account, the owner too (#263)
-		Defaults: without(all, "recording.view", "recording.delete", "report.view", "report.schedule", "call.listen", "backup.restore"),
+		// secret, and a restore replaces every account, the owner too (#263).
+		// server.ssh too: SSH on the VM image gives root on the machine (#820)
+		Defaults: without(all, "recording.view", "recording.delete", "report.view", "report.schedule", "call.listen", "backup.restore", "server.ssh"),
 		Ceiling:  all},
 	{Key: RoleManager, Rank: 40, Ceiling: departmentPermissions(), Defaults: []string{
 		"account.view", "account.create", "account.edit", "account.delete", "account.sessions",

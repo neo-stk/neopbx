@@ -545,8 +545,8 @@ sandbox network (internal: no route out)
 call from the dial pad with Mute, Hold and Hang up; an incoming call answered with Enter on the
 focused Answer button and keys from the left column; a call to a number nobody has, which ends at
 once and says why; Decline; a second call during the first, taken with Hold and answer and
-swapped; Send now; Ask first and Transfer (fixme until #403 in this harness, which runs without
-the engine's link). Builds with the component kit expose the app's
+swapped; Send now; Ask first and Transfer (in this harness, which runs without the engine's link,
+through a REFER with Replaces). Builds with the component kit expose the app's
 softphone as `window.neopbxWebCaller`, so the specs use the same audio checks.
 
 Run them (Linux, Docker, the Asterisk image, about 3.6 GB for the Playwright image):

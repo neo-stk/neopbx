@@ -31,7 +31,7 @@ beforeEach(() => {
 	setStrings('en', 'ltr', en as unknown as Strings);
 	setCsrfToken('t0k');
 	session.isOwner = true;
-	session.permissions = ['server.config', 'backup.restore'];
+	session.permissions = ['server.config', 'backup.restore', 'server.ssh'];
 	server = fakeServer();
 });
 
@@ -150,6 +150,94 @@ describe('UpdatesTab on the VM image', () => {
 			await screen.findByText('The file checks out. The update service installs 0.0.81 now.')
 		).toBeInTheDocument();
 		expect(server.posted('POST /api/system/updates/upload')).toHaveLength(1);
+	});
+
+	const sshOff = {
+		available: true,
+		enabled: false,
+		user: '',
+		keys: [],
+		waiting: false,
+		changed_at: null,
+		changed_by: '',
+		error: ''
+	};
+
+	test('switches SSH on with the pasted keys only after saying they get root', async () => {
+		server.reply('GET /api/system/updates', ok(appliance));
+		server.reply('GET /api/system/ssh', ok(sshOff));
+		server.reply('PUT /api/system/ssh', {
+			status: 202,
+			body: { success: true, data: { ...sshOff, waiting: true } }
+		});
+		render(DialogHost);
+		render(UpdatesTab);
+		const keys = await screen.findByLabelText(/^Public keys/);
+		expect(screen.getByRole('button', { name: 'Switch SSH on' })).toBeDisabled();
+		const key = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK0 anna@laptop';
+		await fireEvent.input(keys, { target: { value: key } });
+		await userEvent.click(screen.getByRole('button', { name: 'Switch SSH on' }));
+		const dialog = await screen.findByRole('dialog', { name: 'Switch SSH on?' });
+		expect(
+			within(dialog).getByText('Whoever holds one of these keys gets root on this VM.')
+		).toBeInTheDocument();
+		await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+		expect(server.posted('PUT /api/system/ssh')).toHaveLength(0);
+		await userEvent.click(screen.getByRole('button', { name: 'Switch SSH on' }));
+		await userEvent.click(
+			within(await screen.findByRole('dialog')).getByRole('button', { name: 'Switch on' })
+		);
+		await waitFor(() => expect(server.posted('PUT /api/system/ssh')).toEqual([{ keys: key }]));
+		expect(await screen.findByText('The VM carries the change out within seconds.')).toBeInTheDocument();
+	});
+
+	test('shows the keys SSH takes and switches it off without sending keys', async () => {
+		const on = {
+			...sshOff,
+			enabled: true,
+			user: 'admin',
+			keys: [{ type: 'ssh-ed25519', fingerprint: 'SHA256:abc', comment: 'anna@laptop' }],
+			changed_at: '2026-12-17T09:00:00Z',
+			changed_by: 'olivia'
+		};
+		server.reply('GET /api/system/updates', ok(appliance));
+		server.reply('GET /api/system/ssh', ok(on));
+		server.reply('PUT /api/system/ssh', {
+			status: 202,
+			body: { success: true, data: { ...on, waiting: true } }
+		});
+		render(DialogHost);
+		render(UpdatesTab);
+		expect(await screen.findByText('On for admin')).toBeInTheDocument();
+		expect(screen.getByText('SHA256:abc anna@laptop')).toBeInTheDocument();
+		await userEvent.click(screen.getByRole('button', { name: 'Switch SSH off' }));
+		await userEvent.click(
+			within(await screen.findByRole('dialog')).getByRole('button', { name: 'Switch off' })
+		);
+		await waitFor(() => expect(server.posted('DELETE /api/system/ssh')).toHaveLength(1));
+		expect(server.posted('PUT /api/system/ssh')).toHaveLength(0);
+	});
+
+	test('without server.ssh offers off but not on', async () => {
+		session.isOwner = false;
+		session.permissions = ['server.config'];
+		server.reply('GET /api/system/updates', ok(appliance));
+		server.reply('GET /api/system/ssh', ok({ ...sshOff, enabled: true, user: 'admin' }));
+		render(UpdatesTab);
+		expect(await screen.findByRole('button', { name: 'Switch SSH off' })).toBeInTheDocument();
+		expect(screen.queryByLabelText(/^Public keys/)).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Save keys' })).toBeNull();
+		expect(
+			screen.getByText('Switching off closes SSH; what was changed as root while it was on stays.')
+		).toBeInTheDocument();
+	});
+
+	test('shows no SSH outside the VM image', async () => {
+		server.reply('GET /api/system/updates', { body: updates });
+		render(UpdatesTab);
+		await screen.findByText(updates.data.version);
+		expect(screen.queryByRole('heading', { name: 'SSH' })).toBeNull();
+		expect(server.posted('GET /api/system/ssh')).toHaveLength(0);
 	});
 });
 

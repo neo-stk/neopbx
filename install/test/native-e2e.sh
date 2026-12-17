@@ -503,8 +503,9 @@ done <"$here/log-allow.txt"
 found=$(cat "$work"/journal-*.log | grep -E '(^|[^A-Za-z_])ERROR([^A-Za-z_]|$)' | grep -v -E "${allow[@]}" |
 	grep -v 'broken on purpose' || true)
 if [ -n "$found" ]; then
-	printf '%s\n' "$found" >&2
-	fail "ERROR lines in the journal that log-allow.txt does not list"
+	# Only the lines it objects to: the journal's tail would bury them
+	printf 'FAIL ERROR lines in the journal that log-allow.txt does not list:\n%s\n' "$found" >&2
+	exit 1
 fi
 pass "no ERROR in the journal outside the allow list"
 rm -rf "$work"

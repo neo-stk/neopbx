@@ -11,6 +11,7 @@
 #   neopbx-appliance network static ADDRESS/PREFIX GATEWAY DNS[,DNS]
 #   neopbx-appliance timezone show|set ZONE
 #   neopbx-appliance new-password USER    a new random password for USER, printed once
+#   neopbx-appliance ssh show|off         whether SSH is on (on or off); switch it off
 #
 # Everything a person types reaches this script as an argument and is
 # checked here; nothing is passed to a shell.
@@ -27,6 +28,9 @@ UPDATE_PROGRESS=$ROOT/var/lib/neopbx/updates/progress.json
 AST_CONF=$ROOT/etc/asterisk/asterisk.conf
 SERVER=${NEOPBX_APPLIANCE_SERVER:-http://127.0.0.1:3376}
 SERVER_USER=neopbx
+# The keys SSH lets in, a file only root writes (#820)
+SSH_KEYS=$ROOT/etc/ssh/neopbx-authorized-keys/admin
+SERVER_BIN=${NEOPBX_APPLIANCE_SERVER_BIN:-/opt/neopbx/bin/neopbx-server}
 # Letters and digits that cannot be read as one another
 CODE_ALPHABET=ACDEFGHJKMNPQRTUVWXY34679
 
@@ -46,7 +50,7 @@ refuse() {
 }
 
 usage() {
-	sed -n '3,16s/^# \{0,1\}//p' "$0"
+	sed -n '3,17s/^# \{0,1\}//p' "$0"
 	exit 2
 }
 
@@ -311,6 +315,29 @@ cmd_new_password() {
 	printf '%s\n' "$pw"
 }
 
+# ---- SSH ----
+
+# cmd_ssh show|off: SSH is switched on in the console; the screen shows
+# that it is on and can switch it off, through the same root command. On
+# is what the system says, sshd running or keys in root's file, never a
+# file the server's account could write.
+cmd_ssh() {
+	case "${1:-show}" in
+	show)
+		if systemctl is-active --quiet ssh.service || [ -e "$SSH_KEYS" ]; then
+			echo on
+		else
+			echo off
+		fi
+		;;
+	off)
+		NEOPBX_ENV_FILE=/etc/neopbx/neopbx.env "$SERVER_BIN" appliance ssh-off >/dev/null ||
+			refuse error_ssh_off "SSH did not switch off; the journal of this machine says why."
+		;;
+	*) usage ;;
+	esac
+}
+
 main() {
 	local cmd=${1:-}
 	[ $# -eq 0 ] || shift
@@ -322,6 +349,7 @@ main() {
 	network) cmd_network "$@" ;;
 	timezone) cmd_timezone "$@" ;;
 	new-password) cmd_new_password "$@" ;;
+	ssh) cmd_ssh "$@" ;;
 	*) usage ;;
 	esac
 }

@@ -168,6 +168,7 @@ export const PERMISSION_KEY: Readonly<Record<string, string>> = {
 	'backup.run': 'perm.backup_run',
 	'backup.restore': 'perm.backup_restore',
 	'server.config': 'perm.server_config',
+	'server.ssh': 'perm.server_ssh',
 	'metrics.view': 'perm.metrics_view'
 };
 
@@ -194,6 +195,7 @@ export const AUDIT_AREA_KEY: Readonly<Record<string, string>> = {
 	mail_template: 'audit.area_mail_template',
 	standby: 'audit.area_standby',
 	update: 'audit.area_update',
+	system: 'audit.area_system',
 	department: 'audit.area_department',
 	device: 'audit.area_device',
 	phonebook: 'audit.area_phonebook',
@@ -350,6 +352,7 @@ export const PERMISSION_SECTION: Readonly<Record<string, string>> = {
 	'backup.run': 'backup',
 	'backup.restore': 'backup',
 	'server.config': 'settings',
+	'server.ssh': 'settings',
 	'metrics.view': ''
 };
 

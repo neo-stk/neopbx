@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -175,6 +176,21 @@ type harness struct {
 	states     map[string]string
 	// menus are voice menus the test runs beside its flows (ivr.Kind).
 	menus ivrMenus
+	cfg   engine.Config
+	stop  context.CancelFunc
+	done  chan struct{}
+	// down makes the flows unreadable, as a database that does not answer.
+	down atomic.Bool
+}
+
+// flakyFlows are the test's flows, unreadable while down is set.
+type flakyFlows struct{ h *harness }
+
+func (f flakyFlows) Running(ctx context.Context, id int64) (*Running, error) {
+	if f.h.down.Load() {
+		return nil, errors.New("the database does not answer")
+	}
+	return f.h.flows.Running(ctx, id)
 }
 
 // ivrMenus gives the voice menus of a test.
@@ -225,7 +241,7 @@ func newHarness(t *testing.T, docs ...Document) *harness {
 			Destination: engine.Ref{Kind: Kind, ID: "1"}}},
 	}
 	h.routing = routing
-	h.rt = &Runtime{Flows: h.flows, Speaker: ToneSpeaker{Dir: "/t", Tones: tones}, Requests: h.requests,
+	h.rt = &Runtime{Flows: flakyFlows{h}, Speaker: ToneSpeaker{Dir: "/t", Tones: tones}, Requests: h.requests,
 		Lookups: map[string]LookupProvider{"phonebook": phonebook{"+493023125017": {Name: "Ben Schulz", Company: "Fernhill IT"}}},
 		Mailer:  h.mailer,
 		Outbox:  &scriptMessages{},
@@ -245,7 +261,7 @@ func newHarness(t *testing.T, docs ...Document) *harness {
 			return []engine.Extension{{ID: "alice", Number: "201", DepartmentID: "1"}, {ID: "bob", Number: "202", DepartmentID: "1"}}, nil
 		}})
 	h.dests = dests
-	h.eng, err = engine.New(engine.Config{
+	h.cfg = engine.Config{
 		Asterisk: h.ast, Directory: directory{h.dir, numbers}, Journal: h.journal, Clock: h.clk,
 		Routing: engine.StaticRouting{R: routing}, Destinations: dests,
 		Logger: slog.New(slog.NewTextHandler(testWriter{t}, &slog.HandlerOptions{Level: slog.LevelWarn})),
@@ -253,14 +269,9 @@ func newHarness(t *testing.T, docs ...Document) *harness {
 			h.ids++
 			return fmt.Sprintf("c%d", h.ids)
 		},
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() { _ = h.eng.Run(ctx); close(done) }()
-	t.Cleanup(func() { h.rt.Wait(); cancel(); <-done })
+	h.run()
+	t.Cleanup(func() { h.rt.Wait(); h.stop(); <-h.done })
 	for _, u := range []struct{ id, ext, name string }{{"alice", "201", "Alice"}, {"bob", "202", "Bob"}} {
 		h.dir.AddExtension(engine.Extension{ID: u.id, Number: u.ext, Name: u.name, DepartmentID: "1"})
 		h.dir.AddDevice(engine.Device{ID: u.id[:1] + "1", ExtensionID: u.id})
@@ -269,6 +280,38 @@ func newHarness(t *testing.T, docs ...Document) *harness {
 	h.bob = h.ast.AddPhone("dev-b1", asterisk.Party{Name: "Bob", Number: "202"}, fake.Behaviour{})
 	h.trunk = h.ast.AddPhone("trk-1", asterisk.Party{}, fake.Behaviour{})
 	return h
+}
+
+func (h *harness) run() {
+	h.t.Helper()
+	eng, err := engine.New(h.cfg)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	h.eng = eng
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	h.stop, h.done = cancel, done
+	go func() { _ = eng.Run(ctx); close(done) }()
+}
+
+// restart stops the engine as a server restart does and starts a fresh
+// one on the same Asterisk and journal (#2016).
+func (h *harness) restart() {
+	h.t.Helper()
+	h.rt.Wait()
+	h.restartNow()
+}
+
+// restartNow restarts while the flow's requests may still be out.
+func (h *harness) restartNow() {
+	h.t.Helper()
+	h.stop()
+	<-h.done
+	h.run()
+	h.ast.Disconnect()
+	h.ast.Reconnect()
+	h.settle()
 }
 
 type testWriter struct{ t *testing.T }

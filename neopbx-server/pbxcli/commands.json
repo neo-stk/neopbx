@@ -285,6 +285,10 @@
       "summary": "Updates of the server: what is available, installing a signed release, the channel."
     },
     {
+      "name": "ssh",
+      "summary": "SSH on the VM image: whether it is on, switching it on with keys and off."
+    },
+    {
       "name": "storage",
       "summary": "What the server keeps on disk, how long, and how full the disks are."
     },
@@ -21845,6 +21849,27 @@
       ]
     },
     {
+      "name": "ssh show",
+      "summary": "On the VM image: whether SSH is on, for which account and keys, and whether a change still waits. Switching it on is done in the console.",
+      "route": "GET /api/system/ssh",
+      "permission": "server.config",
+      "examples": [
+        "neopbx ssh show"
+      ]
+    },
+    {
+      "name": "ssh off",
+      "summary": "On the VM image: switch SSH off. Open SSH sessions end, the keys and the sudo rule go.",
+      "description": "Switching SSH on gives root on the machine, so it takes a browser session: in the console under Settings, Backup and updates, Updates, SSH. What was changed as root while SSH was on stays. Other installs answer ssh_not_here.",
+      "route": "DELETE /api/system/ssh",
+      "permission": "server.config",
+      "destructive": true,
+      "examples": [
+        "neopbx ssh off --yes"
+      ]
+    },
+
+    {
       "name": "storage show",
       "summary": "Show the disks and what each kind of data takes, with its retention.",
       "route": "GET /api/system/storage",
@@ -22656,6 +22681,10 @@
     }
   ],
   "excluded": [
+    {
+      "route": "PUT /api/system/ssh",
+      "reason": "Switching SSH on on the VM image gives root on the machine, so an API token cannot do it: switch it on in the console (Settings, Backup and updates, Updates, SSH). neopbx ssh off switches it off."
+    },
     {
       "route": "POST /api/backups/{id}/restore",
       "reason": "A restore replaces every account and setting, so an API token cannot start one: restore in the console (Settings, Backup) or with neopbx-server restore on the server."

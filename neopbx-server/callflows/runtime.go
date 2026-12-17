@@ -2,6 +2,7 @@ package callflows
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"sync"
@@ -435,7 +436,15 @@ func (r *Runtime) resolve(c *engine.Call, ref engine.Ref) (*app, error) {
 	} else {
 		run, err = r.Flows.Running(ctx, id)
 	}
+	if err != nil && c != nil && c.TakingOver() && errors.Is(err, ErrNotFound) {
+		// Deleted meanwhile: the takeover tells the caller (Resume)
+		run, err = nil, nil
+	}
 	if err != nil && err != ErrNotPublished {
+		if c != nil && c.TakingOver() {
+			// The flows cannot be read now: the takeover waits (#2016)
+			return nil, engine.ErrNotReady
+		}
 		return nil, err
 	}
 	return &app{r: r, run: run, ref: engine.Ref{Kind: Kind, ID: ref.ID}}, nil

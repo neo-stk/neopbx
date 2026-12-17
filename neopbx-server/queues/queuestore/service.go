@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -36,8 +37,12 @@ type Service struct {
 	db      *store.DB
 	bus     *events.Bus
 
-	wake    chan struct{}
-	changes chan queues.AgentChange
+	wake chan struct{}
+	// pending are the engine's changes Run has not written yet, in
+	// order; changed wakes Run for them. Nothing is dropped (#362).
+	mu      sync.Mutex
+	pending []queues.AgentChange
+	changed chan struct{}
 	notices chan queues.Notice
 	mailer  atomic.Pointer[MailSender]
 	// loads counts the readings, for tests.
@@ -50,7 +55,7 @@ func NewService(db *store.DB, bus *events.Bus, location *time.Location, announce
 	s := &Service{
 		Store: New(db), db: db, bus: bus,
 		wake:    make(chan struct{}, 1),
-		changes: make(chan queues.AgentChange, 1024),
+		changed: make(chan struct{}, 1),
 		notices: make(chan queues.Notice, 1024),
 	}
 	s.Manager = queues.New(queues.Options{
@@ -106,8 +111,14 @@ func (s *Service) Run(ctx context.Context) {
 			s.sendDigests(ctx)
 		case <-s.wake:
 			s.load(ctx)
-		case c := <-s.changes:
-			s.write(ctx, c)
+		case <-s.changed:
+			s.mu.Lock()
+			list := s.pending
+			s.pending = nil
+			s.mu.Unlock()
+			for _, c := range list {
+				s.write(ctx, c)
+			}
 		case ev, ok := <-statuses:
 			if !ok {
 				statuses = nil
@@ -368,10 +379,12 @@ func (s *Service) load(ctx context.Context) {
 
 // persist queues a change of the engine for Run. It never blocks.
 func (s *Service) persist(c queues.AgentChange) {
+	s.mu.Lock()
+	s.pending = append(s.pending, c)
+	s.mu.Unlock()
 	select {
-	case s.changes <- c:
+	case s.changed <- struct{}{}:
 	default:
-		logging.Logf("queues", "WARN: dropped an agent change of extension %s", c.ExtensionID)
 	}
 }
 
@@ -401,7 +414,7 @@ func (s *Service) write(ctx context.Context, c queues.AgentChange) {
 		if c.FlowID != "" {
 			details["call_flow_id"] = c.FlowID
 		}
-		changed, err := s.Store.SetLogin(ctx, tx, queueID, ext, *c.LoggedIn)
+		changed, err := s.Store.SetLoginAt(ctx, tx, queueID, ext, *c.LoggedIn, c.At)
 		if err != nil {
 			return err
 		}

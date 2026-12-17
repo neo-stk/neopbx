@@ -13,6 +13,8 @@
 #     and is connected to Asterisk; the plain HTTP port (3376) is closed
 #     from outside the VM
 #   - the serial port shows the address and a setup code, SSH is closed
+#   - SSH switched on in the console lets the key in as admin with sudo,
+#     no other key and not root; off closes it again
 #   - the first-run setup refuses no code and a wrong one, and makes the
 #     owner with the code; the owner signs in, the root file system was
 #     grown to the bigger disk
@@ -122,12 +124,24 @@ setup_code() { serial | sed -n 's/^Setup code for the first owner: \([A-Z0-9-]*\
 state() { curl -fsSk -c "$work/jar" -b "$work/jar" "$HTTPS/api/auth/state"; }
 csrf_of() { sed -n 's/.*"csrf_token":"\([^"]*\)".*/\1/p' <<<"$1"; }
 
-# post PATH JSON: status code, answer in $work/answer
+# post PATH JSON [METHOD]: status code, answer in $work/answer
 post() {
 	local csrf
 	csrf=$(csrf_of "$(state)")
-	curl -sSk -o "$work/answer" -w '%{http_code}' -c "$work/jar" -b "$work/jar" \
+	curl -sSk -o "$work/answer" -w '%{http_code}' -c "$work/jar" -b "$work/jar" -X "${3:-POST}" \
 		-H 'Content-Type: application/json' -H "X-CSRF-Token: $csrf" --data-binary "$2" "$HTTPS$1"
+}
+
+# SSH, which the console switches on (#820)
+ssh_status() { curl -fsSk -b "$work/jar" "$HTTPS/api/system/ssh"; }
+ssh_on() { grep -q '"enabled":true' <<<"$(ssh_status)" && grep -q '"waiting":false' <<<"$(ssh_status)"; }
+ssh_off() { grep -q '"enabled":false' <<<"$(ssh_status)" && grep -q '"waiting":false' <<<"$(ssh_status)"; }
+ssh_banner() { timeout 5 bash -c "exec 3<>/dev/tcp/127.0.0.1/$P_SSH && head -c 4 <&3" 2>/dev/null || true; }
+ssh_closed() { [ "$(ssh_banner)" != "SSH-" ]; }
+# guest USER KEY COMMAND: runs COMMAND over SSH on the VM
+guest() {
+	ssh -i "$2" -p "$P_SSH" -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+		-o ConnectTimeout=10 -o LogLevel=ERROR "$1@127.0.0.1" "$3"
 }
 
 password=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')
@@ -167,8 +181,7 @@ pass "the serial port shows where to open NeoPBX"
 code=$(setup_code)
 [[ $code =~ ^[A-Z0-9]{4}-[A-Z0-9]{4}$ ]] || fail "the serial port shows no setup code"
 pass "the serial port shows a setup code"
-banner=$(timeout 5 bash -c "exec 3<>/dev/tcp/127.0.0.1/$P_SSH && head -c 4 <&3" 2>/dev/null || true)
-[ "$banner" != "SSH-" ] || fail "SSH answers on port 22"
+ssh_closed || fail "SSH answers on port 22"
 pass "SSH is closed"
 
 step "the first owner"
@@ -201,6 +214,31 @@ if [ -n "$TAP" ]; then
 else
 	echo "skipped: no tap network (NEOPBX_VM_TAP), so no call"
 fi
+
+step "SSH, switched on and off in the console"
+ssh-keygen -q -t ed25519 -N '' -C boot-test -f "$work/id"
+ssh-keygen -q -t ed25519 -N '' -C other -f "$work/other"
+c=$(post /api/auth/step-up "{\"password\":\"$password\"}")
+[ "$c" = 200 ] || fail "the step-up answered $c: $(cat "$work/answer")"
+c=$(post /api/system/ssh "$(python3 -c 'import json, sys; print(json.dumps({"keys": open(sys.argv[1]).read()}))' "$work/id.pub")" PUT)
+[ "$c" = 202 ] || fail "switching SSH on answered $c: $(cat "$work/answer")"
+ssh_on_or_say() {
+	ssh_on && return 0
+	[ "${ssh_tries:=0}" -lt 59 ] || echo "SSH's state at the end: $(ssh_status)" >&2
+	ssh_tries=$((ssh_tries + 1))
+	return 1
+}
+wait_for "the root unit switches SSH on" 60 ssh_on_or_say
+[ "$(guest admin "$work/id" 'sudo -n id -un')" = root ] || fail "the key does not get in as admin with sudo"
+pass "the key gets in as admin, and admin has sudo"
+guest root "$work/id" true 2>/dev/null && fail "the key gets in as root"
+guest admin "$work/other" true 2>/dev/null && fail "another key gets in"
+pass "neither root nor another key gets in"
+c=$(post /api/system/ssh '' DELETE)
+[ "$c" = 202 ] || fail "switching SSH off answered $c: $(cat "$work/answer")"
+wait_for "the root unit switches SSH off" 60 ssh_off
+wait_for "port 22 closes" 30 ssh_closed
+pass "off closes SSH"
 
 step "a clean shutdown and a new start"
 stop_vm
