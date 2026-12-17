@@ -478,9 +478,7 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 			w.dialplan(fmt.Sprintf("exten => %s,1,NoOp(no emergency route)", n))
 			failsafePrompt(w, "", e.Sounds.NoRoute, false)
 		}
-		failsafeLimit(w, e.Sounds.NoRoute)
 	}
-	failsafeLimit(w, refused)
 	// A number written with spaces, brackets or dots ("+49 (0) 112"),
 	// with tones after it ("112,1") or a phone's send key ("112#") matches
 	// nothing above: it is tried once more as the engine reads it
@@ -702,22 +700,21 @@ func renderOutsideLines(w *confWriter, e Emergency, multi bool) {
 		w.dialplan(fmt.Sprintf(" same => n(code%d),Set(%s=)", i+1, lineNextVar))
 		w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${EXTEN:%d},1)", FailsafeDeviceContext, len(c)))
 	}
-	failsafeLimit(w, e.Sounds.Refused)
 }
 
 // failsafeRefusal ends a call the failsafe refuses, at label when it is
-// not "": with sounds, as early media (the call is never answered) for at
-// most FailsafeRefusalLimit seconds (failsafeLimit), then with cause 34
-// (no circuit), as without them (#232). The prompt says the phone system
-// is in emergency mode, so a device that may only make emergency calls
-// (EmergencyOnlyVar) is refused without it: its calls come here while the
-// server runs too.
+// not "": with sounds, as early media (the call is never answered), then
+// with cause 34 (no circuit), as without them (#232). The prompt says the
+// phone system is in emergency mode, so a device that may only make
+// emergency calls (EmergencyOnlyVar) is refused without it: its calls come
+// here while the server runs too.
 func failsafeRefusal(w *confWriter, label string, sounds []string) {
 	failsafePrompt(w, label, sounds, true)
 }
 
 // failsafePrompt is failsafeRefusal; quiet says whether an emergency only
-// device is refused without the sounds.
+// device is refused without the sounds. How long the sounds play is
+// bounded where they are chosen (Emergency.Sounds).
 func failsafePrompt(w *confWriter, label string, sounds []string, quiet bool) {
 	step := " same => n"
 	if label != "" {
@@ -727,23 +724,15 @@ func failsafePrompt(w *confWriter, label string, sounds []string, quiet bool) {
 		w.dialplan(step + ",Hangup(34)")
 		return
 	}
+	end := " same => n,Hangup(34)"
 	if quiet {
-		w.dialplan(fmt.Sprintf(`%s,ExecIf($["${%s}" != ""]?Hangup(34))`, step, EmergencyOnlyVar))
+		w.dialplan(fmt.Sprintf(`%s,GotoIf($["${%s}" != ""]?quiet)`, step, EmergencyOnlyVar))
 		step = " same => n"
+		end = " same => n(quiet),Hangup(34)"
 	}
-	w.dialplan(fmt.Sprintf("%s,Set(TIMEOUT(absolute)=%d)", step, FailsafeRefusalLimit))
-	w.dialplan(" same => n,Progress()")
+	w.dialplan(step + ",Progress()")
 	w.dialplan(" same => n,Playback(" + strings.Join(sounds, "&") + ",noanswer)")
-	w.dialplan(" same => n,Hangup(34)")
-}
-
-// failsafeLimit ends a refused call whose prompt ran past
-// FailsafeRefusalLimit, with cause 34 as the refusal does: Asterisk goes to
-// the context's T extension when the absolute timeout fires.
-func failsafeLimit(w *confWriter, sounds []string) {
-	if len(sounds) > 0 {
-		w.dialplan("exten => T,1,Hangup(34)")
-	}
+	w.dialplan(end)
 }
 
 func renderFailsafe(w *confWriter, cfg Config) {
@@ -803,7 +792,6 @@ func renderFailsafe(w *confWriter, cfg Config) {
 			failsafePrompt(w, "none", e.Sounds.NoRoute, false)
 			w.dialplan(" same => n(done),Hangup()")
 		}
-		failsafeLimit(w, e.Sounds.NoRoute)
 		if ppi {
 			w.section(FailsafePPIContext, "Before an emergency call goes out on a trunk whose provider reads the caller ID",
 				"from P-Preferred-Identity, the header with the emergency caller ID.")

@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
@@ -64,11 +66,12 @@ func TestTheFailsafePlaysTheServersLanguage(t *testing.T) {
 	}
 	// An admin's recording of the first sound wins over the pack's
 	sound := c.PromptSounds(PromptFailsafe, "de")[0].ID
-	lib.SetCustom(map[CustomKey]string{{Language: "de", Sound: sound}: "/var/lib/neopbx/media/prompts/7/sound"})
+	recording := writeRecording(t, 10*time.Second)
+	lib.SetCustom(map[CustomKey]string{{Language: "de", Sound: sound}: recording})
 	if changes != 2 {
 		t.Errorf("%d changes after the recordings were set, want 2", changes)
 	}
-	if got := fill("de"); len(got.Refused) == 0 || got.Refused[0] != "/var/lib/neopbx/media/prompts/7/sound" {
+	if got := fill("de"); len(got.Refused) == 0 || got.Refused[0] != recording {
 		t.Errorf("with a recording: %+v", got.Refused)
 	}
 	// What Fill writes is what the configuration takes
@@ -105,6 +108,54 @@ func TestAPromptTheFailsafeCannotPlayIsLeftOutAndTheConfigurationApplies(t *test
 	for _, key := range []string{PromptFailsafe, PromptNoRoute} {
 		if !strings.Contains(logged.String(), "prompt="+key) || !strings.Contains(logged.String(), "neopbx+lab") {
 			t.Errorf("no log line names %s and its path:\n%s", key, logged.String())
+		}
+	}
+}
+
+// writeRecording writes a recording's G.711 file of length d, as the
+// console stores it, and returns its path without the extension.
+func writeRecording(t *testing.T, d time.Duration) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "sound")
+	if err := os.WriteFile(path+".ulaw", make([]byte, int(d/time.Second)*8000), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// A failsafe prompt plays for a minute at most: a longer one, a recording
+// of minutes, or one whose length is unknown, is left out with a log line,
+// as a refused call would hear all of it before it ends (#232).
+func TestALongFailsafePromptIsLeftOut(t *testing.T) {
+	c := MustLoad()
+	lib := NewLibrary(c)
+	lib.SetPacks([]*pack.Installed{installPack(t, c, t.TempDir(), "de")})
+	sound := c.PromptSounds(PromptFailsafe, "de")[0].ID
+	for _, tc := range []struct {
+		name string
+		path string
+		in   bool
+	}{
+		{"a short recording", writeRecording(t, 20*time.Second), true},
+		{"a recording longer than a minute", writeRecording(t, FailsafeMaxLength+time.Second), false},
+		{"a recording without its file", filepath.Join(t.TempDir(), "sound"), false},
+	} {
+		lib.SetCustom(map[CustomKey]string{{Language: "de", Sound: sound}: tc.path})
+		var logged bytes.Buffer
+		m := pbx.Model{}
+		part := FailsafePart{Library: lib, Language: "de", Log: slog.New(slog.NewTextHandler(&logged, nil))}
+		if err := part.Fill(context.Background(), &m); err != nil {
+			t.Fatal(err)
+		}
+		got := m.Asterisk.Emergency.Sounds
+		if in := len(got.Refused) > 0; in != tc.in {
+			t.Errorf("%s: the prompt is in %v, want %v: %+v", tc.name, in, tc.in, got.Refused)
+		}
+		if logs := strings.Contains(logged.String(), "prompt="+PromptFailsafe); logs == tc.in {
+			t.Errorf("%s: logged %v:\n%s", tc.name, logs, logged.String())
+		}
+		if len(got.NoRoute) == 0 {
+			t.Errorf("%s: the other prompt is left out too", tc.name)
 		}
 	}
 }

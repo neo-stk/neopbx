@@ -3,8 +3,10 @@ package prompts
 import (
 	"context"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
@@ -15,6 +17,10 @@ const (
 	PromptFailsafe = "emergency.failsafe"
 	PromptNoRoute  = "emergency.no_route"
 )
+
+// FailsafeMaxLength is how long a failsafe prompt may play: a refused call
+// hears all of it before it ends, and a recording can run for minutes.
+const FailsafeMaxLength = time.Minute
 
 // FailsafePart writes the failsafe's prompts into Asterisk's
 // configuration (astconf.FailsafeSounds): the sound files of the server's
@@ -70,7 +76,33 @@ func (p FailsafePart) files(key string) []string {
 		p.log().Warn("the failsafe plays no prompt: it has too many sound files", "prompt", key, "files", len(out), "max", astconf.MaxFailsafeSounds)
 		return nil
 	}
+	var total time.Duration
+	for _, m := range media {
+		l, ok := p.length(m)
+		if !ok {
+			p.log().Warn("the failsafe plays no prompt: the length of a sound file is unknown", "prompt", key, "path", strings.TrimPrefix(m, "sound:"))
+			return nil
+		}
+		total += l
+	}
+	if total > FailsafeMaxLength {
+		p.log().Warn("the failsafe plays no prompt: it is too long", "prompt", key, "length", total, "max", FailsafeMaxLength)
+		return nil
+	}
 	return out
+}
+
+// length is how long a sound plays: by its pack's manifest, or a
+// recording's by its G.711 file (8000 bytes a second).
+func (p FailsafePart) length(media string) (time.Duration, bool) {
+	if l, ok := p.Library.Length(media); ok {
+		return l, true
+	}
+	fi, err := os.Stat(strings.TrimPrefix(media, "sound:") + ".ulaw")
+	if err != nil || !fi.Mode().IsRegular() {
+		return 0, false
+	}
+	return time.Duration(fi.Size()) * time.Second / 8000, true
 }
 
 func (p FailsafePart) log() *slog.Logger {

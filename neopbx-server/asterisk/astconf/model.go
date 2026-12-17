@@ -85,10 +85,6 @@ const (
 	// failsafe's context while the server runs too, so a call it refuses
 	// does not hear that the phone system is in emergency mode.
 	EmergencyOnlyVar = "NPBX_EMERGENCY_ONLY"
-	// FailsafeRefusalLimit is how long, in seconds, a call the failsafe
-	// refuses may hear its prompt before it ends (a recording can run for
-	// minutes). It is set only on a path that dials no more.
-	FailsafeRefusalLimit = 60
 	// MaxEmergencyHops is how many trunks an emergency route may name: far
 	// more than any server has lines (lines have no limit of their own),
 	// so the failsafe keeps every line the engine's order has (#1997).
@@ -629,7 +625,9 @@ type Emergency struct {
 	// Sounds are what the failsafe plays (#232), each a list of sound
 	// files Asterisk plays one after the other: absolute paths without
 	// their extension, from the installed sound pack or a recording of
-	// the server's language. Empty plays nothing.
+	// the server's language. Empty plays nothing. Whoever fills them keeps
+	// each list short (a minute at most): a refused call hears all of it
+	// before it ends.
 	Sounds FailsafeSounds
 }
 

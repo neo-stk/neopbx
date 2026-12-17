@@ -301,7 +301,17 @@ When the server is down, no application is connected to ARI. `Stasis` then fails
   an admin's recording first, then the installed sound pack, then English, resolved as calls
   hear them (`prompts.FailsafePart`, `Emergency.Sounds`) and written with every apply; a new pack
   or recording applies the configuration again. A prompt that does not resolve leaves its list
-  empty, and the failsafe refuses at once, as it did before.
+  empty, and the failsafe refuses at once, as it did before. So does a prompt the failsafe
+  cannot take: a path with a character other than `A-Z a-z 0-9 . _ / -` (a media folder with a
+  `+` or `@`), more than 20 files, or more than a minute of sound (a pack's length from its
+  manifest, a recording's from its `.ulaw` file); the server logs which prompt it left out and
+  why, and the rest of the configuration applies. `Validate` keeps the path check as the last
+  guard. With sounds, `app_playback` is a required module.
+  Without an emergency route (no line offered, or every line left out at apply time) an
+  emergency number hears `emergency.no_route` and every other number is refused at once, without
+  `emergency.failsafe`, which would say that emergency calls are possible. A device that may
+  only make emergency calls runs in this context while the server runs too; its endpoint sets
+  `NPBX_EMERGENCY_ONLY`, and a number it may not call is refused without `emergency.failsafe`.
 - From a device while the engine is connected but has no directory to route with (the store
   could not be read since the start): the engine sends the call to `neopbx-failsafe-devices`
   itself, so emergency calls go out the same way.

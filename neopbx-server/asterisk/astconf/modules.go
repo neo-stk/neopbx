@@ -35,6 +35,10 @@ func requiredModules(cfg Config) []string {
 	if cfg.System.WebSocket {
 		add("res_pjsip_transport_websocket")
 	}
+	if len(cfg.Emergency.Sounds.Refused) > 0 || len(cfg.Emergency.Sounds.NoRoute) > 0 {
+		// The failsafe's prompts (#232)
+		add("app_playback")
+	}
 	for _, t := range cfg.Trunks {
 		add("res_pjsip_endpoint_identifier_ip")
 		if t.Password != "" {

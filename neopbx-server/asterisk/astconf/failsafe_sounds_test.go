@@ -1,7 +1,7 @@
 package astconf
 
 import (
-	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,6 +18,8 @@ func soundConfig(t *testing.T) Config {
 	t.Helper()
 	cfg := sampleConfig()
 	cfg.Emergency.Sounds = FailsafeSounds{Refused: testRefused, NoRoute: testNoRoute}
+	// The Asterisk build has it (pbx/modules.txt)
+	cfg.Modules = append(cfg.Modules, "app_playback")
 	if err := Validate(cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -59,13 +61,14 @@ func refusal(label string, quiet bool, sounds []string) string {
 	if label != "" {
 		step += "(" + label + ")"
 	}
+	end := " same => n,Hangup(34)"
 	var b strings.Builder
 	if quiet {
-		b.WriteString(step + `,ExecIf($["${` + EmergencyOnlyVar + `}" != ""]?Hangup(34))` + "\n")
+		b.WriteString(step + `,GotoIf($["${` + EmergencyOnlyVar + `}" != ""]?quiet)` + "\n")
 		step = " same => n"
+		end = " same => n(quiet),Hangup(34)"
 	}
-	fmt.Fprintf(&b, "%s,Set(TIMEOUT(absolute)=%d)\n", step, FailsafeRefusalLimit)
-	b.WriteString(" same => n,Progress()\n same => n,Playback(" + strings.Join(sounds, "&") + ",noanswer)\n same => n,Hangup(34)")
+	b.WriteString(step + ",Progress()\n same => n,Playback(" + strings.Join(sounds, "&") + ",noanswer)\n" + end)
 	return b.String()
 }
 
@@ -88,8 +91,7 @@ func TestTheFailsafePlaysItsPromptsBeforeItRefuses(t *testing.T) {
 	}
 
 	plain := extensionsOf(t, sampleConfig())
-	if strings.Contains(plain, "Playback(") || strings.Contains(plain, "TIMEOUT(") || strings.Contains(plain, "exten => T,") ||
-		!strings.Contains(plain, " same => n(refuse),Hangup(34)") {
+	if strings.Contains(plain, "Playback(") || !strings.Contains(plain, " same => n(refuse),Hangup(34)") {
 		t.Error("without sounds the failsafe does not refuse at once as before")
 	}
 
@@ -124,7 +126,7 @@ func TestTheFailsafePlaysNothingBeforeAnEmergencyCallsLastLine(t *testing.T) {
 				dialled = true
 			case strings.Contains(l, "n(none)"):
 				dialled = true
-			case strings.Contains(l, "Progress(") || strings.Contains(l, "Playback(") || strings.Contains(l, "TIMEOUT("):
+			case strings.Contains(l, "Progress(") || strings.Contains(l, "Playback("):
 				if !dialled {
 					t.Errorf("%s: %q comes before the first Dial", ext[0], l)
 				}
@@ -163,9 +165,6 @@ func TestWithoutAnEmergencyRouteTheFailsafeSaysNoLineTookIt(t *testing.T) {
 			t.Errorf("%s does not hear that no line took it:\n%s", n, device)
 		}
 	}
-	if !strings.Contains(device, "exten => T,1,Hangup(34)") {
-		t.Error("the no route prompt has no time limit")
-	}
 }
 
 // A device that may only make emergency calls runs in the failsafe's
@@ -174,6 +173,10 @@ func TestWithoutAnEmergencyRouteTheFailsafeSaysNoLineTookIt(t *testing.T) {
 func TestAnEmergencyOnlyDeviceIsRefusedWithoutTheEmergencyModePrompt(t *testing.T) {
 	cfg := soundConfig(t)
 	cfg.Devices[0].EmergencyOnly = true
+	// The outside lines and a second country add the refusals of the
+	// lines' context
+	cfg.Emergency.Countries = []string{"DE", "AT"}
+	cfg.Emergency.OutsideLines = []numbering.OutsideLine{{Prefix: "9"}, {Prefix: "8", Prepend: "030"}}
 	files, err := Render(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -190,60 +193,19 @@ func TestAnEmergencyOnlyDeviceIsRefusedWithoutTheEmergencyModePrompt(t *testing.
 	// Every refusal with the emergency mode prompt first ends the call of
 	// such a device
 	dialplan := string(files[FileExtensions])
-	plays, quiet := strings.Count(dialplan, "Playback("+strings.Join(testRefused, "&")), strings.Count(dialplan, `ExecIf($["${`+EmergencyOnlyVar+`}" != ""]?Hangup(34))`)
-	if plays == 0 || plays != quiet {
+	plays, quiet := strings.Count(dialplan, "Playback("+strings.Join(testRefused, "&")), strings.Count(dialplan, `GotoIf($["${`+EmergencyOnlyVar+`}" != ""]?quiet)`)
+	if plays < 2 || plays != quiet {
 		t.Errorf("%d refusals with the emergency mode prompt, %d of them end an emergency only device's call first", plays, quiet)
 	}
 }
 
-// A refused call hears its prompt for at most FailsafeRefusalLimit
-// seconds, then ends with cause 34; the limit is never set on a path that
-// dials.
-func TestTheFailsafeLimitsTheRefusal(t *testing.T) {
-	for _, c := range []struct {
-		name   string
-		change func(cfg *Config)
-	}{
-		{"one country", nil},
-		{"outside lines and countries", func(cfg *Config) {
-			cfg.Emergency.Countries = []string{"DE", "AT"}
-			cfg.Emergency.OutsideLines = []numbering.OutsideLine{{Prefix: "9"}, {Prefix: "8", Prepend: "030"}}
-		}},
-		{"no route", func(cfg *Config) {
-			cfg.Emergency.Route = nil
-			for i := range cfg.Devices {
-				cfg.Devices[i].EmergencyRoute = nil
-			}
-		}},
-	} {
-		cfg := soundConfig(t)
-		if c.change != nil {
-			c.change(&cfg)
-		}
-		got := extensionsOf(t, cfg)
-		for _, name := range []string{FailsafeDeviceContext, FailsafeEmergencyContext, FailsafeLinesContext} {
-			if !strings.Contains(got, "\n["+name+"]\n") {
-				continue
-			}
-			ctx := contextOf(t, got, name)
-			limited := false
-			for _, ext := range extensionsIn(ctx) {
-				for i, l := range ext {
-					if !strings.Contains(l, "TIMEOUT(absolute)") {
-						continue
-					}
-					limited = true
-					// Nothing between the limit and the end of the call: it
-					// never sits on a path that dials
-					if !strings.Contains(l, fmt.Sprintf("Set(TIMEOUT(absolute)=%d)", FailsafeRefusalLimit)) || i+3 >= len(ext) ||
-						!strings.HasSuffix(ext[i+1], ",Progress()") || !strings.Contains(ext[i+2], ",Playback(") || !strings.HasSuffix(ext[i+3], ",Hangup(34)") {
-						t.Errorf("%s, %s: the limit is not right before the prompt and the end: %v", c.name, name, ext)
-					}
-				}
-			}
-			if limited != strings.Contains(ctx, "exten => T,1,Hangup(34)") {
-				t.Errorf("%s, %s: a limit without a T extension that ends with cause 34, or the other way round:\n%s", c.name, name, ctx)
-			}
-		}
+// The prompts play through Playback, so Asterisk must load its module;
+// without sounds the failsafe needs none.
+func TestTheFailsafesPromptsNeedPlayback(t *testing.T) {
+	if !slices.Contains(requiredModules(soundConfig(t)), "app_playback") {
+		t.Error("app_playback is not required with sounds")
+	}
+	if slices.Contains(requiredModules(sampleConfig()), "app_playback") {
+		t.Error("app_playback is required without sounds")
 	}
 }
