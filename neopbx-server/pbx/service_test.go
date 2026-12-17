@@ -247,13 +247,19 @@ func (h *harness) start() {
 	h.waitApplies(1)
 }
 
-// eventually waits up to five seconds for cond.
+// testWait bounds a wait for something that does happen: the condition
+// ends the wait, and the bound only stops a test that would hang. The
+// service's loop runs on its own goroutine and is slower on a busy
+// machine; a bound of a few seconds failed there (#2342).
+const testWait = time.Minute
+
+// eventually waits for cond, at most testWait.
 func (h *harness) eventually(what string, cond func() bool) {
 	h.t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testWait)
 	for !cond() {
 		if time.Now().After(deadline) {
-			h.t.Fatalf("timed out waiting for %s", what)
+			h.t.Fatalf("%s did not happen within %s", what, testWait)
 		}
 		time.Sleep(2 * time.Millisecond)
 	}
@@ -801,7 +807,7 @@ func TestStopLeavesAsteriskAlone(t *testing.T) {
 	// The engine's first connect reads and marks its snapshots in
 	// Asterisk: what it sends then is the start's, not the stop's
 	h.eventually("the engine's first connect", func() bool { return h.link.Did("set-global NPBX_ADOPTIDX_V=1") })
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testWait)
 	if err := h.svc.eng.Sync(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -872,7 +878,7 @@ func TestStatusDoesNotWaitForAHangingApply(t *testing.T) {
 	h.clk.Advance(500 * time.Millisecond)
 	select {
 	case <-h.control.entered:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testWait):
 		t.Fatal("the apply did not reach the reload")
 	}
 	begin := time.Now()
