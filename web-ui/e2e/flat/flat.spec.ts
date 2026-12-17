@@ -251,8 +251,10 @@ test.describe('web caller pages', () => {
 				if (href.includes('demo=')) {
 					await expect(page.locator('.np-incoming, .np-call').first()).toBeVisible({ timeout: 10_000 });
 					if (href.endsWith('=two')) {
+						// The demo answers the second call itself 100 ms after it rings: the
+						// button can go while the click waits for it, which is fine
 						const take = page.getByRole('button', { name: 'Hold and answer' });
-						if (await take.isVisible()) await take.click();
+						if (await take.isVisible()) await take.click({ timeout: 2_000 }).catch(() => undefined);
 						await expect(page.locator('.np-call .other')).toBeVisible();
 					}
 				}
