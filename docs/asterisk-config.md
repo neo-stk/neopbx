@@ -277,8 +277,9 @@ When the server is down, no application is connected to ARI. `Stasis` then fails
   company's own trunks before other companies', or its own emergency caller ID) names it on its
   endpoint in the channel variables `NPBX_EMERGENCY_TRUNK_1`, `NPBX_EMERGENCY_CALLERID_1`,
   `NPBX_EMERGENCY_TRUNK_2` and so on; the others take the server's
-  route (`Emergency.Route`), which the dialplan sets. A route names at most 16 trunks. When no
-  trunk answers the call is refused with cause 34. The other forms of an emergency number, those of
+  route (`Emergency.Route`), which the dialplan sets. A route names at most 256 trunks, more than
+  any server has lines, so the failsafe tries every line the engine would. When no trunk answers
+  the call is refused with cause 34. The other forms of an emergency number, those of
   the countries' number plans (`0112`, `+49112`, `0049112` and the rest of calling.md's list) and
   any in `Emergency.Aliases`, go out as the number itself. A comma, colon or `X` in the dialled
   string becomes an `x` before it is handed to the failsafe, since Goto would split at a comma or
@@ -368,7 +369,7 @@ What Validate refuses so the failsafe keeps working:
   applies; its emergency calls show the line's own number, and the server logs one warning per line
   and read, with the line's name.
   `astconf.FirstHopWithoutCallerID` tells the status when the first trunk of a route is one.
-- A route that names an unknown trunk, a trunk twice or more than 16 trunks.
+- A route that names an unknown trunk, a trunk twice or more than 256 trunks.
 - A trunk contact user that starts with `_`, is only dashes, or is one of Asterisk's special
   extensions `a e h i o t T`. Calls to the registered contact carry it as the extension, and
   `neopbx-trunks` gets an entry for each contact user its number pattern does not match.

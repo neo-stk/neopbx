@@ -79,8 +79,10 @@ const (
 	// EmergencyCountryVar is the channel variable of a device's
 	// Device.EmergencyCountry.
 	EmergencyCountryVar = "NPBX_EMERGENCY_COUNTRY"
-	// MaxEmergencyHops is how many trunks an emergency route may name.
-	MaxEmergencyHops = 16
+	// MaxEmergencyHops is how many trunks an emergency route may name: far
+	// more than any server has lines (lines have no limit of their own),
+	// so the failsafe keeps every line the engine's order has (#1997).
+	MaxEmergencyHops = 256
 	// MailboxContext is the context part of every mailbox name
 	// ("<extension>@neopbx").
 	MailboxContext = "neopbx"

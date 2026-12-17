@@ -126,7 +126,9 @@ export const DryRunTrunk = v.object({
 	/** False when the trunk sends its own number whatever caller ID the call asks for */
 	carries_caller_id: v.boolean(),
 	/** An emergency call's line that only other companies may use, tried last */
-	last_resort: v.boolean()
+	last_resort: v.boolean(),
+	/** An emergency call's line with outgoing calls off, tried after every line with them on */
+	outgoing_off: v.optional(v.boolean())
 });
 export type DryRunTrunk = v.InferOutput<typeof DryRunTrunk>;
 
@@ -245,6 +247,8 @@ export const EmergencyHop = v.object({
 	trunk_id: v.string(),
 	caller_id: v.string(),
 	last_resort: v.boolean(),
+	/** A line with outgoing calls off: the call takes it only when every line with them on failed */
+	outgoing_off: v.optional(v.boolean()),
 	/** A line that cannot send the emergency caller ID: its calls show its own number (P42a) */
 	hides_caller_id: v.optional(v.boolean())
 });

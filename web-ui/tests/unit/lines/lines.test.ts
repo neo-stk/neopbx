@@ -279,6 +279,7 @@ describe('what an emergency call does', () => {
 				name: 'Sales',
 				text: 'Calls from Sales go out over Sales line, then Main line and show +493023125100.',
 				lastResort: '',
+				outgoingOff: '',
 				hiding: '',
 				off: 'The line chosen for Sales is off, so its calls take the other lines in this order.'
 			}
@@ -357,6 +358,70 @@ describe('what an emergency call does', () => {
 			tn
 		);
 		expect(s.topLastResort).toBe('');
+	});
+
+	test('lines with outgoing calls off are named as tried only when every other line failed', () => {
+		const s = emergencyStatement(
+			{
+				numbers: ['112'],
+				routes: [
+					route({
+						lines: [
+							{ trunk_id: '1', caller_id: '+493023125000', last_resort: false },
+							{ trunk_id: '2', caller_id: '+493023125000', last_resort: false, outgoing_off: true }
+						],
+						caller_id: '+493023125000'
+					}),
+					route({
+						department_id: '7',
+						lines: [
+							{ trunk_id: '3', caller_id: '+493023125100', last_resort: false },
+							{ trunk_id: '1', caller_id: '+493023125100', last_resort: false, outgoing_off: true },
+							{ trunk_id: '2', caller_id: '+493023125100', last_resort: false, outgoing_off: true }
+						],
+						caller_id: '+493023125100'
+					})
+				],
+				callers: []
+			},
+			lineName,
+			deptName,
+			phone,
+			t,
+			tn
+		);
+		expect(s.topOutgoingOff).toBe(
+			'A line with outgoing calls off comes last: the call takes Backup line only when every other line failed.'
+		);
+		expect(s.topLastResort).toBe('');
+		expect(s.departments.map((d) => d.outgoingOff)).toEqual([
+			'Lines with outgoing calls off come last: the call takes Main line, then Backup line only when every other line failed.'
+		]);
+	});
+
+	test('when every line has outgoing calls off, the page says emergency calls still go out over them', () => {
+		const s = emergencyStatement(
+			{
+				numbers: ['112'],
+				routes: [
+					route({
+						lines: [
+							{ trunk_id: '1', caller_id: '', last_resort: false, outgoing_off: true },
+							{ trunk_id: '2', caller_id: '', last_resort: false, outgoing_off: true }
+						]
+					})
+				],
+				callers: []
+			},
+			lineName,
+			deptName,
+			phone,
+			t,
+			tn
+		);
+		expect(s.topOutgoingOff).toBe(
+			'Every line has outgoing calls off: emergency calls still go out over them.'
+		);
 	});
 
 	test('no line on leaves the top empty', () => {

@@ -425,6 +425,9 @@ type dryRunTrunk struct {
 	// LastResort marks an emergency call's trunk that only other companies
 	// may use (multi-company mode, decision P71).
 	LastResort bool `json:"last_resort"`
+	// OutgoingOff marks an emergency call's trunk whose outgoing calls are
+	// off: tried only after every trunk with outgoing calls on (#1997).
+	OutgoingOff bool `json:"outgoing_off,omitempty"`
 }
 
 type dryRunDestination struct {
@@ -528,7 +531,7 @@ func (h *handlers) decide(w http.ResponseWriter, r *http.Request, emergencyOnly 
 	rows := func(choices []engine.TrunkChoice) []dryRunTrunk {
 		out := []dryRunTrunk{}
 		for _, candidate := range choices {
-			row := dryRunTrunk{Skipped: candidate.Skipped, LastResort: candidate.LastResort}
+			row := dryRunTrunk{Skipped: candidate.Skipped, LastResort: candidate.LastResort, OutgoingOff: candidate.OutgoingOff}
 			if trunk, found := routing.Trunks[candidate.TrunkID]; found && live.AccessToTrunk(trunk, routing.MultiCompany).VisibleTo(grants, "trunk.view") {
 				row.TrunkID, row.TrunkName, row.Number = candidate.TrunkID, trunk.Name, candidate.Number
 				row.CallerID, row.CallerIDE164 = candidate.CallerID, candidate.CallerIDE164

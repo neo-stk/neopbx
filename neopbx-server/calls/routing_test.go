@@ -342,6 +342,71 @@ func TestEmergencyCallsTryTheCompanysOwnLinesFirst(t *testing.T) {
 	pbx.AssertIdle(ctx)
 }
 
+// An emergency call over the carrier simulator's two lines with the
+// address line's outgoing calls off (#1997): the registration line goes
+// first though its id sorts after; when it refuses, the call takes the
+// address line; and with the address line alone it still goes out there.
+func TestEmergencyCallsTryALineWithOutgoingCallsOffLast(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		refuse carriersim.Trunk
+		alone  bool
+		want   []carriersim.Trunk
+	}{
+		{"the other line first", "", false, []carriersim.Trunk{carriersim.Registration}},
+		{"after the other line failed", carriersim.Registration, false, []carriersim.Trunk{carriersim.Registration, carriersim.Address}},
+		{"the only line", "", true, []carriersim.Trunk{carriersim.Address}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			pbx := calls.Start(t, calls.Setup{
+				Extensions: []calls.Extension{{ID: "alice", Number: "201", Name: "Alice", EmergencyCallerID: "+493023125201",
+					Devices: []calls.Device{{ID: "a1"}}}},
+				Carrier: &carriersim.Options{RefuseEmergency: tc.refuse, RefuseEmergencyCode: 503},
+				Routing: func(p *calls.PBX) *engine.Routing {
+					r := calls.SimRouting(p, nil)
+					r.Emergency = engine.EmergencyRoute{}
+					tr := r.Trunks[calls.TrunkAddress]
+					tr.Outbound = false
+					r.Trunks[calls.TrunkAddress] = tr
+					if tc.alone {
+						delete(r.Trunks, calls.TrunkRegistration)
+					}
+					return r
+				},
+			})
+			ctx := pbx.WaitRegistered()
+			out, err := pbx.Phone("a1").Dial(ctx, "112")
+			must(t, err)
+			must(t, out.WaitAnswered(ctx))
+			must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
+			must(t, out.Hangup(ctx))
+			rec, err := pbx.WaitEnded(ctx, "c1")
+			must(t, err)
+			if !rec.Emergency || rec.Outcome != engine.OutcomeAnswered {
+				t.Errorf("record %+v", rec)
+			}
+			recs, err := pbx.Carrier.Records(ctx)
+			must(t, err)
+			var tried []carriersim.Trunk
+			for _, r := range recs {
+				if r.Emergency() {
+					tried = append(tried, r.Trunk)
+					// The last-resort line sends the emergency caller ID too
+					if r.CallerNumber != "+493023125201" {
+						t.Errorf("%s sent %s, want the emergency caller ID", r.Trunk, r.CallerNumber)
+					}
+				}
+			}
+			if !slices.Equal(tried, tc.want) {
+				t.Errorf("the emergency call tried %v, want %v", tried, tc.want)
+			}
+			pbx.AssertIdle(ctx)
+		})
+	}
+}
+
 // While a connection test holds a line, the provider may refuse calls on
 // it for a few seconds (the test sends its sign-in again). An outside
 // call refused there with 403 tries the rule's next line, as it would for
