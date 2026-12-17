@@ -136,9 +136,7 @@
 		'@media (prefers-color-scheme:light){.auto .e{color:#b3261e}}',
 		'.cb{display:flex;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--bd)}',
 		'.cb .st{flex:1}',
-		'.o{display:flex;align-items:center;gap:8px;color:var(--mu);font-size:13px}',
-		'.o span{flex:1}',
-		'.o .se{font-size:15px;white-space:nowrap}',
+		'.o{margin:0;color:var(--mu);font-size:13px}',
 		'@media (prefers-reduced-motion:no-preference){.p{transition:opacity .15s}}',
 		'[hidden]{display:none!important}',
 		'.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'
@@ -457,7 +455,8 @@
 		var actions = el('div', 'row');
 		actions.style.padding = '0 8px';
 		if (this.cfg.call_online) {
-			var call = el('button', 'se', this.t('call'));
+			// While the offer of a call shows, this is the primary button.
+			var call = el('button', this.offerLine ? 'pr' : 'se', this.t('call'));
 			call.type = 'button';
 			call.addEventListener('click', function () { self.call(); });
 			actions.appendChild(call);
@@ -722,8 +721,8 @@
 	};
 
 	// offer shows, offer_call_after_seconds after the visitor's first
-	// message and while no agent wrote, one line with a call button, once
-	// per chat. The first message's server time becomes a time of this
+	// message and while no agent wrote, one line of text and the call
+	// button as the primary one, once per chat. The first message's server time becomes a time of this
 	// browser through the newest server time at hand (the newest message
 	// stands for now), so a browser clock that is off does not count; a
 	// reload reads the time back.
@@ -743,14 +742,12 @@
 			self.offerTimer = null;
 			if (self.answered || self.ended) return;
 			self.offerMark('shown');
-			var line = el('div', 'o');
-			line.appendChild(el('span', '', self.t('offer_call')));
-			var call = el('button', 'se', self.t('call'));
-			call.type = 'button';
-			call.addEventListener('click', function () { self.call(); });
-			line.appendChild(call);
+			// The offer is a line of text; the composer's call button turns
+			// into the primary one while it shows.
+			var line = el('p', 'o', self.t('offer_call'));
 			self.offerLine = line;
 			self.log.appendChild(line);
+			if (self.callButton) self.callButton.className = 'pr';
 			self.body.scrollTop = self.body.scrollHeight;
 		}, Math.max(0, +mark + secs * 1000 - Date.now()));
 	};
@@ -762,6 +759,7 @@
 		this.offerTimer = null;
 		if (this.offerLine) this.offerLine.remove();
 		this.offerLine = null;
+		if (this.callButton) this.callButton.className = 'se';
 	};
 
 	Widget.prototype.reset = function () {

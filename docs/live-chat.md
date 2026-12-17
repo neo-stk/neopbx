@@ -386,8 +386,9 @@ the messages the poll answers). The poll's `waiting` is true while the visitor w
 answered in the chat; the first agent message arrives as a message with `direction` `out`. An
 agent who took the chat but has not written yet still counts as waiting.
 
-The widget's script shows the offer as one line, "Nobody has answered yet. You can call us
-instead.", with a Call us button that starts the same call as the one under the chat. It comes
+The widget's script shows the offer as one line of text, "Nobody has answered yet. You can call
+us instead.", and turns the Call us button under the chat into the primary one while the line
+shows; it turns plain again when the line goes. It comes
 once per chat, `offer_call_after_seconds` after the first message, while the poll says `waiting`,
 and goes away as soon as an agent writes, the chat ends or the visitor calls. The browser's clock
 may be off from the server's, and the poll answers no server time, so the script counts in the

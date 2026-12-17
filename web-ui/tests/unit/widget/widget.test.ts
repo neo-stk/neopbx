@@ -530,6 +530,9 @@ describe('the offer of a call', () => {
 		return { calls, root: m.root() };
 	}
 	const line = (r: ShadowRoot) => r.querySelector('.o');
+	// callButton is the composer's call button, next to End chat.
+	const callButton = (r: ShadowRoot) =>
+		[...r.querySelectorAll('.row button')].find((b) => b.textContent === en.call) as HTMLButtonElement;
 	async function wait(s: number) {
 		vi.advanceTimersByTime(s * 1000);
 		await settle();
@@ -541,19 +544,24 @@ describe('the offer of a call', () => {
 	});
 	afterEach(() => vi.useRealTimers());
 
-	test('comes after the widget’s seconds as one line whose button calls', async () => {
+	test('comes after the widget’s seconds as a line of text and makes the call button the primary one', async () => {
 		const { calls, root } = await open(polls([{ messages: [first], waiting: true }]));
 		await wait(29);
 		expect(line(root)).toBeNull();
+		expect(callButton(root).className).toBe('se');
 		await wait(1);
-		expect(line(root)?.textContent).toBe(en.offer_call + en.call);
+		expect(line(root)?.textContent).toBe(en.offer_call);
 		expect(root.querySelectorAll('.o')).toHaveLength(1);
-		(line(root)!.querySelector('button') as HTMLButtonElement).click();
+		expect(line(root)!.querySelector('button')).toBeNull();
+		expect([...root.querySelectorAll('button')].filter((b) => b.textContent === en.call)).toHaveLength(1);
+		expect(callButton(root).className).toBe('pr');
+		callButton(root).click();
 		await settle();
 		expect(calls.filter((c) => c.path.endsWith('/call'))).toHaveLength(1);
 		expect(calls.find((c) => c.path.endsWith('/call'))!.body).toEqual({ token: 'npv_t' });
 		expect(root.querySelector('.cb')?.textContent).toContain(en.call_failed);
 		expect(line(root)).toBeNull();
+		expect(callButton(root).className).toBe('se');
 	});
 
 	test('does not come once the visitor called', async () => {
@@ -589,9 +597,11 @@ describe('the offer of a call', () => {
 		const { root } = await open(p);
 		await wait(30);
 		expect(line(root)).not.toBeNull();
+		expect(callButton(root).className).toBe('pr');
 		p.answer({ messages: [msg('2', 'out', 40, 'Hello, I am looking into it.')], waiting: false });
 		await settle();
 		expect(line(root)).toBeNull();
+		expect(callButton(root).className).toBe('se');
 		expect(root.textContent).toContain('Hello, I am looking into it.');
 
 		sessionStorage.clear();
