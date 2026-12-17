@@ -158,9 +158,11 @@ this package keeps its own small one.
 When a call with an outside number ends, each provider of the call's department that has a
 `journal` request and `log_calls` on gets it, filled with the call's values, for the contact the
 number belongs to. A number the provider does not know is not logged. The requests run in the
-background, one after the other, with two more tries (after 2 and 10 seconds) after a timeout, a
-failed connection or a 5xx answer; the engine never waits for them. The provider's `status` shows
-the last journal request and its failure.
+background, each provider's one after the other in a queue of its own (up to 1000 calls), with two
+more tries (after 2 and 10 seconds) after a timeout, a failed connection or a 5xx answer. So a
+provider that is down or slow holds up only its own calls, and the others log theirs at once; the
+engine never waits for them. When a provider's queue is full, a call is not logged there and the
+server log says so. The provider's `status` shows the last journal request and its failure.
 
 ## Search and new contacts
 
