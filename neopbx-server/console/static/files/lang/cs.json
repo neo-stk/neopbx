@@ -2080,6 +2080,7 @@
     "mini": {
       "empty": "Zobrazí se během hovoru",
       "open": "Mini okno",
+      "popout": "Otevřít telefon v okně",
       "with_parked": "{state}, {name} podrženo"
     },
     "move": {

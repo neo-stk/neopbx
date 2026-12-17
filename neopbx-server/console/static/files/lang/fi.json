@@ -2080,6 +2080,7 @@
     "mini": {
       "empty": "Näkyy puhelun aikana",
       "open": "Mini-ikkuna",
+      "popout": "Avaa puhelin omaan ikkunaan",
       "with_parked": "{state}, {name} pidossa"
     },
     "move": {

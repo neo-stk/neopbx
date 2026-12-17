@@ -2080,6 +2080,7 @@
     "mini": {
       "empty": "Pojawia się podczas rozmowy",
       "open": "Mini okno",
+      "popout": "Otwórz telefon w osobnym oknie",
       "with_parked": "{state}, {name} zawieszona"
     },
     "move": {

@@ -2080,6 +2080,7 @@
     "mini": {
       "empty": "通話中に表示されます",
       "open": "ミニウィンドウ",
+      "popout": "電話を別ウィンドウで開く",
       "with_parked": "{state}、{name} 保留中"
     },
     "move": {

@@ -2080,6 +2080,7 @@
     "mini": {
       "empty": "Vises under et opkald",
       "open": "Minivindue",
+      "popout": "Åbn telefonen i et vindue",
       "with_parked": "{state}, {name} parkeret"
     },
     "move": {

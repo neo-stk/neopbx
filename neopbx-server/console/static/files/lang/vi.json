@@ -2080,6 +2080,7 @@
     "mini": {
       "empty": "Hiện trong cuộc gọi",
       "open": "Cửa sổ nhỏ",
+      "popout": "Mở điện thoại trong cửa sổ riêng",
       "with_parked": "{state}, {name} đang giữ"
     },
     "move": {

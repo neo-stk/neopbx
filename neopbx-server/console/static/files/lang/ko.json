@@ -2080,6 +2080,7 @@
     "mini": {
       "empty": "통화 중에 표시됩니다",
       "open": "미니 창",
+      "popout": "전화를 별도 창으로 열기",
       "with_parked": "{state}, {name} 보류 중"
     },
     "move": {

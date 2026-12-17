@@ -304,6 +304,13 @@ describe('places and layouts', () => {
 		expect(miniKind({})).toBeNull();
 		expect(miniKind({ documentPictureInPicture: { requestWindow: () => Promise.resolve() } })).toBe('pip');
 		expect(miniKind({}, true)).toBe('desktop');
+		// Without Picture-in-Picture a desktop browser opens a pop-up; a phone's browser has none (#402)
+		const open = () => null;
+		expect(miniKind({ open }, false, true)).toBe('popup');
+		expect(miniKind({ open }, false, false)).toBeNull();
+		expect(
+			miniKind({ open, documentPictureInPicture: { requestWindow: () => Promise.resolve() } }, false, true)
+		).toBe('pip');
 	});
 });
 

@@ -595,6 +595,34 @@ test.describe('on a desktop', () => {
 		expect((await demoSessions(page))?.[0]?.did).toContain('hangup');
 	});
 
+	test('the pop-out phone opens from More, dials through the main window and shows the call (#402)', async ({
+		page,
+		context
+	}) => {
+		await openDemo(page, 'idle');
+		const opened = context.waitForEvent('page');
+		await page.getByRole('button', { name: 'More' }).click();
+		await page.getByRole('menuitem', { name: 'Pop out the phone' }).click();
+		// Picture-in-Picture in Chromium, a pop-up window in Firefox
+		const pop = await opened;
+		const keys = pop.getByRole('group', { name: 'Keys' });
+		for (const k of ['2', '0', '2']) await keys.getByRole('button', { name: k, exact: true }).click();
+		await pop.getByRole('button', { name: 'Call 202' }).click();
+		// One softphone: the call is the main window's, and the pop-out shows it
+		await expect.poll(async () => (await demoSessions(page))?.length ?? 0).toBe(1);
+		await expect(pop.getByRole('button', { name: 'Hang up' })).toBeVisible();
+		await expect(page.getByRole('menuitem', { name: 'Pop out the phone' })).toHaveCount(0);
+		await pop.getByRole('button', { name: 'Hang up' }).click();
+		// The pop-out stays open with its dial pad after the call
+		await expect(pop.getByRole('group', { name: 'Keys' })).toBeVisible();
+		// Closed by the person: Playwright's own close of a pop-up hangs in Firefox
+		const closed = pop.waitForEvent('close');
+		await pop.evaluate(() => window.close());
+		await closed;
+		await page.getByRole('button', { name: 'More' }).click();
+		await expect(page.getByRole('menuitem', { name: 'Pop out the phone' })).toBeVisible();
+	});
+
 	test('a call in the side column: flat, the dial pad sends tones, key caps in the tooltips', async ({
 		page
 	}) => {

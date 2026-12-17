@@ -3,28 +3,41 @@
  * windows (320 by 120). In a browser with Document Picture-in-Picture
  * (Chromium) it is that window; in the desktop app it is a window the app
  * keeps on top at a corner of the screen (apps/desktop, frame name
- * "neopbx-mini"). Both are documents of this page's origin, so the page
- * draws the same component into them; elsewhere there is no mini window
- * and the call screen offers none.
+ * "neopbx-mini"). In a desktop browser without it (Firefox, Safari) it is
+ * a normal pop-up window. All are documents of this page's origin, so the
+ * page draws the same component into them and the one softphone of this
+ * tab serves them: no second registration. A phone's browser has none.
+ *
+ * Opened as the pop-out phone (#402) it is taller and shows a small dial
+ * pad while no call is up; it stays open until the person closes it.
  */
 
 /** The frame name the desktop app lets through as its mini window */
 export const MINI_FRAME = 'neopbx-mini';
 export const MINI_WIDTH = 320;
 export const MINI_HEIGHT = 120;
+/** The pop-out phone: the dial pad, or the call */
+export const DIALER_HEIGHT = 440;
+/** The pop-up's window name: a second Pop out finds the one already open */
+export const POPUP_FRAME = 'neopbx-popout';
 
-export type MiniKind = 'pip' | 'desktop' | null;
+export type MiniKind = 'pip' | 'desktop' | 'popup' | null;
 
 interface PipApi {
 	requestWindow(o: { width: number; height: number }): Promise<Window>;
 	window: Window | null;
 }
 
-/** Which mini window this page can open */
-export function miniKind(w: unknown = globalThis, inDesktopApp = false): MiniKind {
+/**
+ * Which mini window this page can open: the desktop app's, Document
+ * Picture-in-Picture, a pop-up where the pointer is a mouse (a desktop
+ * browser), else none.
+ */
+export function miniKind(w: unknown = globalThis, inDesktopApp = false, finePointer = false): MiniKind {
 	if (inDesktopApp) return 'desktop';
 	const pip = (w as { documentPictureInPicture?: Partial<PipApi> }).documentPictureInPicture;
-	return pip && typeof pip.requestWindow === 'function' ? 'pip' : null;
+	if (pip && typeof pip.requestWindow === 'function') return 'pip';
+	return finePointer && typeof (w as { open?: unknown }).open === 'function' ? 'popup' : null;
 }
 
 /** Copies the page's styles, theme, language and direction into the mini window's document */
@@ -53,14 +66,17 @@ export function dressDocument(from: Document, to: Document): void {
 export async function openMini(
 	kind: MiniKind,
 	draw: (target: HTMLElement, win: Window) => () => void,
-	onclosed: () => void
+	onclosed: () => void,
+	height = MINI_HEIGHT
 ): Promise<(() => void) | null> {
 	let win: Window | null = null;
 	if (kind === 'pip') {
 		const pip = (window as unknown as { documentPictureInPicture: PipApi }).documentPictureInPicture;
-		win = await pip.requestWindow({ width: MINI_WIDTH, height: MINI_HEIGHT });
+		win = await pip.requestWindow({ width: MINI_WIDTH, height });
 	} else if (kind === 'desktop') {
-		win = window.open('', MINI_FRAME, `popup,width=${MINI_WIDTH},height=${MINI_HEIGHT}`);
+		win = window.open('', MINI_FRAME, `popup,width=${MINI_WIDTH},height=${height}`);
+	} else if (kind === 'popup') {
+		win = window.open('', POPUP_FRAME, `popup,width=${MINI_WIDTH},height=${height}`);
 	}
 	if (!win) return null;
 	dressDocument(document, win.document);
