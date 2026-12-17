@@ -72,7 +72,13 @@ comparison of every flow designer try-out with a real call (`TestTheTryOutTakesT
 24 cases, each with its own phone system), `CALLS_PART=slow` the call tests that took a third of
 the package's time (the connection tests against the carrier simulator and the real network, the slow
 provider's four, the incoming paths), `CALLS_PART=restart` the tests of calls that go on across a
-server restart (every test in `calls/adopt_test.go`), `CALLS_PART=rest` everything else; without it `run.sh` runs all of it. `NEOPBX_ASTERISK_IMAGE` names another image. The tests use Docker's Unix socket (`DOCKER_HOST`
+server restart (every test in `calls/adopt_test.go`), `CALLS_PART=rest-1` and `CALLS_PART=rest-2`
+everything else; without it `run.sh` runs all of it. The two rest halves split the calls package's
+other tests by the last byte of the MD5 of each test's name, so a test always runs in the same half
+and a new test needs no list; both skip the tests the other parts run. `rest-1` also runs the calls
+package's other packages, `rest-2` the carrier simulator, provisioning, the phone farm, the
+gateway, ARI, the certificates and the server's link. With `CALLS_PART` set, every `go test` has
+`-timeout 12m`, below the CI step's 15 minutes, so a test that hangs shows up in a stack dump. `NEOPBX_ASTERISK_IMAGE` names another image. The tests use Docker's Unix socket (`DOCKER_HOST`
 may name another one) and need nothing else: no Docker command line inside, no published ports, no
 fixed address ranges. Test packages and the tests in them run in parallel.
 
@@ -81,9 +87,10 @@ A run that is killed can leave containers and a network behind; they carry the l
 
 CI runs them in the job "calls through Asterisk" on every pull request, after it pulled the image
 of the recipe (or built it with the registry's layer cache when the recipe changed). The job runs
-five times side by side, `(rest)`, `(fax)`, `(tryout)`, `(slow)` and `(restart)` with `CALLS_PART`: together
-the call tests came close to Go's ten minutes per test binary (#1465, #1499), and pull requests ran
-only 8 of the 24 try-out comparisons (#1389). A new fax test goes into `calls/faxcalls`. A new test of a call
+six times side by side, `(rest-1)`, `(rest-2)`, `(fax)`, `(tryout)`, `(slow)` and `(restart)` with
+`CALLS_PART`: together the call tests came close to Go's ten minutes per test binary (#1465, #1499),
+the calls package's rest alone took 540 of them, and pull requests ran only 8 of the 24 try-out
+comparisons (#1389). A new fax test goes into `calls/faxcalls`. A new test of a call
 across a restart goes into `calls/adopt_test.go`.
 
 ## How the sandbox works
