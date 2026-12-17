@@ -1636,6 +1636,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopFaxPopupMore => 'Diğer seçenekler';
 
   @override
+  String get desktopFaxPopupPrintout => 'Çıktı';
+
+  @override
   String get desktopFaxPreviewReadyOff => 'Çıktılar yaklaşık bir saniye geç görünür.';
 
   @override

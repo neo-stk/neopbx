@@ -10,6 +10,7 @@ import type { LineState } from '../../../src/lib/api/trunks.ts';
 import {
 	TEST_RESULT,
 	changesState,
+	emergencySiteCallerText,
 	emergencyStatement,
 	historyKey,
 	lineWords,
@@ -434,5 +435,26 @@ describe('what an emergency call does', () => {
 			tn
 		);
 		expect(s.top).toBe('');
+	});
+});
+
+describe('what a phone at a site shows on emergency calls', () => {
+	const dept = (id: string) => ({ '7': 'Sales' })[id] ?? id;
+	const phone = (n: string) => n;
+	const site = { site_id: '3', name: 'Hamburg', department_id: '7', caller_id: '+494023125900' };
+
+	test('names the number and where it comes from', () => {
+		expect(emergencySiteCallerText({ ...site, source: 'site' }, dept, phone, t)).toBe(
+			"Phones at Hamburg show +494023125900 on emergency calls, the site's own number, unless the phone or its extension has one of its own."
+		);
+		expect(emergencySiteCallerText({ ...site, source: 'department' }, dept, phone, t)).toBe(
+			'Phones at Hamburg show +494023125900 on emergency calls, the number of Sales, unless the phone or its extension has one of its own.'
+		);
+		expect(emergencySiteCallerText({ ...site, source: 'server' }, dept, phone, t)).toBe(
+			"Phones at Hamburg show +494023125900 on emergency calls, the server's number, unless the phone or its extension has one of its own."
+		);
+		expect(emergencySiteCallerText({ ...site, caller_id: '', source: '' }, dept, phone, t)).toBe(
+			'Phones at Hamburg show the number of the line each emergency call takes, unless the phone or its extension has one of its own.'
+		);
 	});
 });

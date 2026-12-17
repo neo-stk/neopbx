@@ -1625,6 +1625,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopFaxPopupMore => '更多选项';
 
   @override
+  String get desktopFaxPopupPrintout => '打印件';
+
+  @override
   String get desktopFaxPreviewReadyOff => '打印内容的显示会晚约一秒。';
 
   @override
@@ -6116,6 +6119,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopFaxPopupMore => '更多選項';
+
+  @override
+  String get desktopFaxPopupPrintout => '列印文件';
 
   @override
   String get desktopFaxPreviewReadyOff => '列印內容的顯示會晚約一秒。';

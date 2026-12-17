@@ -249,6 +249,13 @@ by `lines.Plan`:
 - `outgoing_off` marks a line with **Outgoing calls** off that nobody chose for emergency calls.
   The page says, under the route's sentence, that such lines come last and that the call takes
   them only when every other line failed. Try a number marks them too.
+- `site_caller_ids` names, for each site the person sees, the number an emergency call from a
+  phone of the site's department there shows and its `source` (`site`, `department`, `server`, or
+  empty when each line shows its own). The page says it in one sentence per site.
+- Try a number (`POST /api/emergency/dry-run`) takes the extension and, when one is picked, one of
+  its phones (`device_id`): a phone at a site, or with a number of its own, decides the caller ID.
+  The answer's `caller_id_source` says where it comes from (`device`, `extension`, `site`,
+  `department`, `server`, empty when each line shows its own), and the page says it in one line.
 - `callers` are the extensions and devices whose emergency calls show another number than their
   department's (at most 200, `callers_total` counts them all), in the departments the person sees.
   Only extensions the person may also see with extension.view are named, and their devices only

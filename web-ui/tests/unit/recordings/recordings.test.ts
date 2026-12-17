@@ -17,6 +17,7 @@ import {
 	playable,
 	quotaShare,
 	announcementsFor,
+	queueOptions,
 	ruleBody,
 	ruleChanges,
 	ruleProblem,
@@ -97,7 +98,8 @@ describe('rules', () => {
 	const lookups = {
 		extension: (id: string) => (id === '9' ? { number: '500', name: 'Nora Wagner' } : undefined),
 		trunk: (id: string) => (id === '1' ? { name: 'Main line' } : undefined),
-		department: (id: string) => (id === '2' ? 'Support' : undefined)
+		department: (id: string) => (id === '2' ? 'Support' : undefined),
+		queue: (id: string) => (id === '7' ? { number: '700', name: 'Support queue' } : undefined)
 	};
 
 	test('read their target by kind', () => {
@@ -108,6 +110,22 @@ describe('rules', () => {
 		);
 		expect(targetText(rule({ applies_to: 'extension', target_id: '77' }), lookups)).toBe('77');
 		expect(targetText(rule({ applies_to: 'server', department_id: '' }), lookups)).toBe('');
+		expect(targetText(rule({ applies_to: 'queue', target_id: '7' }), lookups)).toBe('700 Support queue');
+		expect(targetText(rule({ applies_to: 'queue', target_id: '8' }), lookups)).toBe('8');
+	});
+
+	test("offer the queues of the rule's department only, a prompt first (#419)", () => {
+		const queues = [
+			{ id: '7', number: '700', name: 'Support queue', department_id: '2' },
+			{ id: '8', number: '800', name: 'Sales queue', department_id: '3' },
+			{ id: '9', number: '701', name: 'Callbacks', department_id: '2' }
+		];
+		expect(queueOptions(queues, '2', 'Pick a queue')).toEqual([
+			{ value: '', label: 'Pick a queue' },
+			{ value: '7', label: '700 Support queue' },
+			{ value: '9', label: '701 Callbacks' }
+		]);
+		expect(queueOptions(queues, '4', 'Pick a queue')).toEqual([{ value: '', label: 'Pick a queue' }]);
 	});
 
 	test('of the whole server are the server and trunk rules', () => {

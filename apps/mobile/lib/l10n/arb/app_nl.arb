@@ -483,6 +483,7 @@
   "desktopFaxPopupCancelled": "Het afdrukken is geannuleerd.",
   "desktopFaxPopupGetting": "Pagina’s ophalen",
   "desktopFaxPopupMore": "Meer opties",
+  "desktopFaxPopupPrintout": "Afdruk",
   "desktopFaxPreviewReadyOff": "Afdrukken verschijnen ongeveer een seconde later.",
   "desktopFaxPreviewReadySwitch": "Faxvoorbeeld gereed houden",
   "desktopFaxPrintoutsLostOne": "1 afdruk ging verloren toen NeoPBX sloot. Druk hem opnieuw af.",

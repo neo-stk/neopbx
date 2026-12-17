@@ -54443,6 +54443,10 @@
                     "type": "string",
                     "description": "The country for emergency numbers and phone tones (ISO 3166-1 alpha-2) of every site of the site's department; empty or the server's own for the server's. Another country needs a department with an emergency line of its own. Left out, a site saved into a department takes the country its sites have."
                   },
+                  "emergency_caller_id": {
+                    "type": "string",
+                    "description": "The site's emergency caller ID (E.164), empty for none. Code: phone_number_invalid."
+                  },
                   "enabled": {
                     "type": "boolean",
                     "description": "false refuses the site's gateway."
@@ -54720,6 +54724,10 @@
                   "country": {
                     "type": "string",
                     "description": "The country for emergency numbers and phone tones (ISO 3166-1 alpha-2) of every site of the site's department; empty or the server's own for the server's. Another country needs a department with an emergency line of its own. Left out, a site saved into a department takes the country its sites have."
+                  },
+                  "emergency_caller_id": {
+                    "type": "string",
+                    "description": "The site's emergency caller ID (E.164), empty for none. Code: phone_number_invalid."
                   },
                   "enabled": {
                     "type": "boolean",
@@ -75135,7 +75143,7 @@
       },
       "DryRun": {
         "type": "object",
-        "required": ["kind", "dialled", "number", "emergency", "anonymous", "rule_id", "destination", "trunks", "passed_rules", "caller_id_warning"],
+        "required": ["kind", "dialled", "number", "emergency", "anonymous", "rule_id", "destination", "trunks", "passed_rules", "caller_id_warning", "caller_id_source"],
         "additionalProperties": false,
         "properties": {
           "kind": {
@@ -75173,6 +75181,11 @@
           "caller_id_warning": {
             "type": "boolean",
             "description": "True for an emergency number whose first trunk that is tried cannot carry the emergency caller ID: the call goes out with the trunk's own number. Trunks that can carry it are tried first, so this means none of them is usable."
+          },
+          "caller_id_source": {
+            "type": "string",
+            "enum": ["device", "extension", "site", "department", "server", ""],
+            "description": "Where an emergency call's caller ID comes from; empty when each trunk shows its own number, and for other calls."
           }
         },
         "description": "What a number dialled by an extension would do. Nothing is dialled."
@@ -75264,7 +75277,7 @@
       },
       "Emergency": {
         "type": "object",
-        "required": ["country", "area_code", "numbers", "trunk_id", "caller_id", "departments", "routes", "callers", "callers_total", "dial_code_clashes", "number_clashes", "sites"],
+        "required": ["country", "area_code", "numbers", "trunk_id", "caller_id", "departments", "routes", "callers", "callers_total", "dial_code_clashes", "number_clashes", "sites", "site_caller_ids"],
         "additionalProperties": false,
         "properties": {
           "country": { "type": "string" },
@@ -75291,6 +75304,11 @@
             "description": "The extensions that are on, and their devices, in departments the person may see with route.view, whose emergency calls show another number than their department's; at most 200. Only extensions the person may also see with extension.view are named, and their devices only with device.view."
           },
           "callers_total": { "type": "integer", "description": "How many such callers there are, also those past the first 200." },
+          "site_caller_ids": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/EmergencySiteCallerID" },
+            "description": "The sites the person may see (trunk.view and route.view), each with the number an emergency call from a phone of its department there shows, and where that number comes from."
+          },
           "number_clashes": {
             "type": "array",
             "description": "Internal numbers in the departments the person sees that call the emergency services when dialled, also behind an outside line of an outbound rule: saved before such a number was refused, or under other rules or another country.",
@@ -75379,6 +75397,18 @@
             "type": "boolean",
             "description": "True for a line that cannot send the emergency caller ID (chosen before that was refused): its calls show the line's own number, whatever caller_id says. Left out when false."
           }
+        }
+      },
+      "EmergencySiteCallerID": {
+        "type": "object",
+        "required": ["site_id", "name", "department_id", "caller_id", "source"],
+        "additionalProperties": false,
+        "properties": {
+          "site_id": { "type": "string" },
+          "name": { "type": "string" },
+          "department_id": { "type": "string", "description": "Empty for a site of no department." },
+          "caller_id": { "type": "string", "description": "The number (E.164) the call shows; empty when each line shows its own." },
+          "source": { "type": "string", "enum": ["site", "department", "server", ""], "description": "Where the number comes from; empty with no caller_id." }
         }
       },
       "EmergencyCaller": {
@@ -89845,6 +89875,7 @@
           "name",
           "department_id",
           "country",
+          "emergency_caller_id",
           "enabled",
           "settings",
           "paired",
@@ -89882,6 +89913,10 @@
           "country": {
             "type": "string",
             "description": "The country of the site's department for emergency numbers and phone tones (ISO 3166-1 alpha-2), the same on every site of that department; empty for the server's."
+          },
+          "emergency_caller_id": {
+            "type": "string",
+            "description": "The number (E.164) an emergency call from a phone at the site shows, after the device's and the extension's and before the department's and the server's; empty for none."
           },
           "enabled": {
             "type": "boolean"

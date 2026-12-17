@@ -65,7 +65,8 @@ who arrived at the same moment are served in the order they arrived.
 ### What callers hear
 
 - The caller is answered and waits in a holding bridge of their own with the queue's music on hold
-  class (`music_class`; empty is the default class).
+  class (`music_class`; empty is the default class; a class that does not exist is refused with
+  `music_class_not_found`).
 - `intro_prompt` plays when the caller enters; with `intro_full` no agent rings before it ends.
 - Every `position_interval_seconds` the caller hears their place, with `announce_wait` also the
   expected wait: the queue's mean handling time (talk plus wrap-up) times the callers ahead per

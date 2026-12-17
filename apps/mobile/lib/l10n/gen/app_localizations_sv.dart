@@ -1638,6 +1638,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get desktopFaxPopupMore => 'Fler alternativ';
 
   @override
+  String get desktopFaxPopupPrintout => 'Utskrift';
+
+  @override
   String get desktopFaxPreviewReadyOff => 'Utskrifter visas ungefär en sekund senare.';
 
   @override

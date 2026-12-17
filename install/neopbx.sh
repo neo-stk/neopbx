@@ -19,7 +19,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="0.0.592"
+VERSION="0.0.600"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -28,10 +28,10 @@ SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 # and the Asterisk tarball, each by the SHA-256 of its blob in the public
 # registry packages. .github/workflows/native-pins.yml writes these lines on
 # main after a build is published; repotool native-pins checks them.
-PIN_VERSION="0.0.591"
-PIN_COMMIT="6a0075cab95dacc3a8d70147af579237d148b891"
-PIN_SERVER_AMD64="sha256:ac2f2a7172849c28b87d7969ad6de86d363f6486b044b711c93c12c597d6c100"
-PIN_SERVER_ARM64="sha256:88928d779ffba2795fb30009b51c73531be2aaa5a5e933cff68dddad415fae02"
+PIN_VERSION="0.0.599"
+PIN_COMMIT="e4acb1bdcaa8f915f9a58a423c752ed9ed6102d4"
+PIN_SERVER_AMD64="sha256:b1451b59c35426357eff098d620205fb3c5fdd1e38eb760db8c280e423b817ec"
+PIN_SERVER_ARM64="sha256:c57416fcea8f8a72cc69f23d399ecae78f5129265f41993457e42b53c835043e"
 PIN_ASTERISK_REF="24.0.0-4b9ae9a1162c"
 PIN_ASTERISK_AMD64="sha256:5743b7b6c35edb7c18d5914579531337690537d050bae2d2f3e44f7e178a0777"
 PIN_ASTERISK_ARM64="sha256:694f39159a2da8d843bd902853f789dc90c593c5481e4283d99c4e5ceee18bb9"
@@ -329,11 +329,27 @@ env_template() {
 # docs/install.md lists the ones that matter for an install; neopbx-server
 # env template prints every setting.
 
-# The console, the API and the web caller: plain HTTP on this address and
-# port. Put a reverse proxy with HTTPS in front of it (docs/install.md);
-# behind a proxy on this machine set NEOPBX_HOST=127.0.0.1.
+# The console, the API and the web caller: HTTPS on NEOPBX_HTTPS_PORT on
+# this address, and plain HTTP on NEOPBX_PORT, for a reverse proxy or the
+# machine itself (docs/install.md).
 NEOPBX_HOST=0.0.0.0
 NEOPBX_PORT=3376
+
+# HTTPS on 443 with the server's certificate, and port 80 for Let's
+# Encrypt's challenges and the redirect to HTTPS. Set the host name that
+# points at this machine, then choose Let's Encrypt in the console
+# (Settings, Certificates) or with: neopbx certificates use --source acme
+# Until then the server uses a self-signed certificate. Behind your own
+# reverse proxy set NEOPBX_HTTPS=off.
+NEOPBX_HTTPS=on
+NEOPBX_HTTPS_PORT=443
+NEOPBX_HTTP_PORT=80
+# NEOPBX_PUBLIC_HOST=pbx.example.com
+
+# The plain HTTP port (NEOPBX_PORT) answers on this machine only, so nobody
+# signs in from the network without TLS. For a reverse proxy on another
+# machine name the address it reaches here instead (docs/install.md#https).
+NEOPBX_PLAIN_HOST=127.0.0.1
 
 # The first-run setup asks for the code in this file, so nobody else on the
 # network can make the owner while the server waits for it. The installer
@@ -427,7 +443,7 @@ write_env() {
 		ok "Wrote $ENV_FILE"
 		return
 	fi
-	local key missing=()
+	local key line missing=()
 	while read -r key; do
 		env_has "$file" "$key" || missing+=("$key")
 	done < <(env_keys)
@@ -435,7 +451,13 @@ write_env() {
 		{
 			printf '\n# Added by neopbx.sh %s on %s\n' "$VERSION" "$(date -u +%Y-%m-%d)"
 			for key in "${missing[@]}"; do
-				env_template | grep -E "^#? ?$key=" | head -n 1
+				line=$(env_template | grep -E "^#? ?$key=" | head -n 1)
+				# HTTPS would change how an existing install runs and which
+				# ports it takes: those keys come commented out
+				case $key in
+				NEOPBX_HTTPS | NEOPBX_HTTPS_PORT | NEOPBX_HTTP_PORT | NEOPBX_PLAIN_HOST) line="# ${line#\# }" ;;
+				esac
+				printf '%s\n' "$line"
 			done
 		} >>"$file"
 		ok "Kept $ENV_FILE and added ${missing[*]}"
@@ -1787,6 +1809,17 @@ check_ports() {
 			# shellcheck disable=SC2086
 			named+=("$b$(port_holder $b)")
 		done
+		local web=""
+		if https_on; then
+			for b in "${busy[@]}"; do
+				case $b in "TCP $(env_get NEOPBX_HTTPS_PORT 443)" | "TCP $(env_get NEOPBX_HTTP_PORT 80)") web=yes ;; esac
+			done
+		fi
+		if [ -n "$web" ]; then
+			die "Another program uses ports NeoPBX needs: ${named[*]}." \
+				"See which: ss -ltnup" \
+				"Free the port, or keep that web server: set NEOPBX_HTTPS=off in $ENV_FILE and let it proxy to port 3376 (docs/install.md#https), or move NEOPBX_HTTPS_PORT and NEOPBX_HTTP_PORT; then run the install again."
+		fi
 		die "Another program uses ports NeoPBX needs: ${named[*]}." \
 			"See which: ss -ltnup" \
 			"Or give NeoPBX other ports in $ENV_FILE and run the install again."

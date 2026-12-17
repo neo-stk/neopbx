@@ -74,6 +74,9 @@ type Device struct {
 	// emergency calls, for a site with or without a country of its own
 	// (P156b).
 	AtSite bool
+	// SiteEmergencyCallerID is the emergency caller ID of the site the
+	// device is at, "" for none or at no site (#1859).
+	SiteEmergencyCallerID string
 	// Video says the device is a web device (browser or app) whose
 	// department allows video calls between colleagues (#396): a talking
 	// call between two such devices may carry video (CallSnapshot.Video).

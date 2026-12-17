@@ -113,6 +113,22 @@ class _FaxPopupState extends State<_FaxPopup> {
     );
   }
 
+  Widget _boxLabel(List<Object?> box, NeoColors colors) => Text.rich(
+    TextSpan(
+      text: box[1] as String,
+      style: NeoText.body.copyWith(color: colors.ink),
+      children: [
+        if (box[2] != '')
+          TextSpan(
+            text: '  ${box[2]}',
+            style: TextStyle(color: colors.ink2),
+          ),
+      ],
+    ),
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -190,8 +206,14 @@ class _FaxPopupState extends State<_FaxPopup> {
                                   textAlign: TextAlign.center,
                                   style: NeoText.body.copyWith(color: colors.ink2),
                                 ),
-                              if (pages > 1)
-                                Row(
+                              // Kept in place before the pages are there, so the rows under it never move (#2286)
+                              Visibility(
+                                visible: pages > 1,
+                                maintainSize: true,
+                                maintainAnimation: true,
+                                maintainState: true,
+                                child: Row(
+                                  key: const ValueKey('fax-popup-pages'),
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     NeoIconButton(
@@ -210,6 +232,7 @@ class _FaxPopupState extends State<_FaxPopup> {
                                     ),
                                   ],
                                 ),
+                              ),
                               if (data['another'] == true)
                                 Row(
                                   children: [
@@ -258,52 +281,46 @@ class _FaxPopupState extends State<_FaxPopup> {
                                     _act('select');
                                   },
                                 ),
-                              if (boxes.length > 1)
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                                  textBaseline: TextBaseline.alphabetic,
+                              // There from the first frame, filled in place when the lines come (#2286)
+                              SizedBox(
+                                key: const ValueKey('fax-popup-from'),
+                                height: 48,
+                                child: Row(
                                   children: [
                                     Text(l10n.faxFrom, style: NeoText.body.copyWith(color: colors.ink2)),
                                     const SizedBox(width: NeoSpace.s4),
                                     Expanded(
-                                      child: FocusTraversalOrder(
-                                        order: const NumericFocusOrder(2),
-                                        child: DropdownButton<String>(
-                                          value: _box ?? (boxes.first as List).first as String,
-                                          isExpanded: true,
-                                          elevation: 0,
-                                          underline: const SizedBox.shrink(),
-                                          style: NeoText.body.copyWith(color: colors.ink),
-                                          items: [
-                                            for (final box in boxes.cast<List<Object?>>())
-                                              DropdownMenuItem(
-                                                value: box[0] as String,
-                                                child: Text.rich(
-                                                  TextSpan(
-                                                    text: box[1] as String,
-                                                    children: [
-                                                      if (box[2] != '')
-                                                        TextSpan(
-                                                          text: '  ${box[2]}',
-                                                          style: TextStyle(color: colors.ink2),
-                                                        ),
-                                                    ],
-                                                  ),
-                                                  overflow: TextOverflow.ellipsis,
-                                                ),
+                                      child: boxes.length > 1
+                                          ? FocusTraversalOrder(
+                                              order: const NumericFocusOrder(2),
+                                              child: DropdownButton<String>(
+                                                value: _box ?? (boxes.first as List).first as String,
+                                                isExpanded: true,
+                                                elevation: 0,
+                                                underline: const SizedBox.shrink(),
+                                                style: NeoText.body.copyWith(color: colors.ink),
+                                                items: [
+                                                  for (final box in boxes.cast<List<Object?>>())
+                                                    DropdownMenuItem(
+                                                      value: box[0] as String,
+                                                      child: _boxLabel(box, colors),
+                                                    ),
+                                                ],
+                                                onChanged: busy
+                                                    ? null
+                                                    : (value) {
+                                                        setState(() => _box = value);
+                                                        _act('select');
+                                                      },
                                               ),
-                                          ],
-                                          onChanged: busy
-                                              ? null
-                                              : (value) {
-                                                  setState(() => _box = value);
-                                                  _act('select');
-                                                },
-                                        ),
-                                      ),
+                                            )
+                                          : boxes.length == 1
+                                          ? _boxLabel(boxes.first as List<Object?>, colors)
+                                          : const SizedBox.shrink(),
                                     ),
                                   ],
                                 ),
+                              ),
                               if (error != null && data['recipientError'] != true)
                                 Row(
                                   children: [

@@ -178,8 +178,8 @@ type SiteEmergency struct {
 	// does not share: without the department's line they reach nobody.
 	Unreached []string `json:"unreached"`
 	// Line is whether the department's line carries the site's emergency
-	// calls: ok, none (it has none), off (off or no outside calls) or
-	// down (its sign-in fails); lines.Reader.SiteLines fills it.
+	// calls: ok, none (it has none), off (the line is off) or down (its
+	// sign-in fails); lines.Reader.SiteLines fills it.
 	Line string `json:"line"`
 }
 

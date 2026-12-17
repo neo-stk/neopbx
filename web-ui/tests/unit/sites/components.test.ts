@@ -50,6 +50,7 @@ const site: Site = {
 	name: 'Potsdam',
 	department_id: null,
 	country: '',
+	emergency_caller_id: '',
 	enabled: true,
 	settings: {
 		sip_port: 5060,
@@ -110,6 +111,7 @@ describe('SiteSheet', () => {
 			name: 'Potsdam',
 			department_id: '',
 			country: '',
+			emergency_caller_id: '',
 			enabled: true,
 			settings: {
 				sip_port: 5060,

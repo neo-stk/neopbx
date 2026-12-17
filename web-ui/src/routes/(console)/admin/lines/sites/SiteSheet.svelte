@@ -21,6 +21,7 @@
 	import { can } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Field from '#lib/ui/Field.svelte';
+	import { toE164 } from '#lib/trunks/trunks.ts';
 	import FormSection from '#lib/ui/FormSection.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
@@ -50,6 +51,7 @@
 			name: initial?.name ?? '',
 			department_id: initial?.department_id ?? '',
 			country: initial?.country ?? '',
+			emergency_caller_id: initial?.emergency_caller_id ?? '',
 			enabled: initial?.enabled ?? true,
 			sip_port: String(s?.sip_port ?? 5060),
 			media_ports: s?.media_ports ?? '20000-20999',
@@ -63,6 +65,10 @@
 			const text = (k?: string) => (k ? t(k) : undefined);
 			return {
 				name: v.name.trim() ? undefined : t('sites.name_required'),
+				emergency_caller_id:
+					v.emergency_caller_id.trim() && !toE164(v.emergency_caller_id)
+						? t('callrules.caller_id_invalid')
+						: undefined,
 				sip_port: text(e.sip_port),
 				media_ports: text(e.media_ports),
 				provisioning_port: text(e.provisioning_port),
@@ -82,6 +88,7 @@
 				name: v.name.trim(),
 				department_id: v.department_id,
 				country: v.country,
+				emergency_caller_id: v.emergency_caller_id.trim() ? (toE164(v.emergency_caller_id) ?? '') : '',
 				enabled: v.enabled,
 				settings
 			};
@@ -265,6 +272,19 @@
 					/>{/snippet}
 			</Field>
 		{/if}
+		<Field
+			label={t('sites.emergency_caller_id')}
+			hint={t('sites.emergency_caller_id_hint')}
+			error={form.errors.emergency_caller_id}
+			width="medium"
+		>
+			{#snippet children(f)}<Input
+					{...f}
+					inputmode="tel"
+					placeholder="+49 30 23125000"
+					bind:value={form.values.emergency_caller_id}
+				/>{/snippet}
+		</Field>
 		{#if !isNew}
 			<Switch label={t('sites.enabled')} hint={t('sites.enabled_hint')} bind:checked={form.values.enabled} />
 		{/if}

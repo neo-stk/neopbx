@@ -250,6 +250,11 @@ func TestCallHandlingSettings(t *testing.T) {
 				t.Errorf("%v: %d %s", tc.body, a.status, a.raw)
 			}
 		}
+		// Only a class that exists (#2297)
+		if a := owner.do("PATCH", "/api/calling/call-handling", map[string]any{"music_on_hold_class": "office"}); a.code() != "music_class_not_found" {
+			t.Errorf("a class that does not exist: %d %s", a.status, a.raw)
+		}
+		owner.do("POST", "/api/music/classes", map[string]any{"name": "office", "sort": "alpha"}).want(t, 201, "class")
 		got = owner.do("PATCH", "/api/calling/call-handling", map[string]any{"music_on_hold_class": "office", "transfer_ring_seconds": 25,
 			"transfer_ring_back": false}).want(t, 200, "change").data()
 		if got["music_on_hold_class"] != "office" || got["transfer_ring_seconds"] != float64(25) || got["transfer_ring_back"] != false {

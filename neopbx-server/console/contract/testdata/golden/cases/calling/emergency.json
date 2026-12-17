@@ -137,6 +137,22 @@
         ]
        }
       ],
+      "site_caller_ids": [
+       {
+        "caller_id": "+493023125100",
+        "department_id": "3",
+        "name": "Leipzig office",
+        "site_id": "2",
+        "source": "department"
+       },
+       {
+        "caller_id": "+493023125000",
+        "department_id": "",
+        "name": "Potsdam warehouse",
+        "site_id": "1",
+        "source": "server"
+       }
+      ],
       "sites": [],
       "trunk_id": "{ext200}"
      },
@@ -194,6 +210,15 @@
           "trunk_id": "<id>"
          }
         ]
+       }
+      ],
+      "site_caller_ids": [
+       {
+        "caller_id": "+493023125000",
+        "department_id": "",
+        "name": "Potsdam warehouse",
+        "site_id": "1",
+        "source": "server"
        }
       ],
       "sites": [],
@@ -274,6 +299,22 @@
         ]
        }
       ],
+      "site_caller_ids": [
+       {
+        "caller_id": "+493023125100",
+        "department_id": "3",
+        "name": "Leipzig office",
+        "site_id": "2",
+        "source": "department"
+       },
+       {
+        "caller_id": "+493023125000",
+        "department_id": "",
+        "name": "Potsdam warehouse",
+        "site_id": "1",
+        "source": "server"
+       }
+      ],
       "sites": [],
       "trunk_id": "{ext200}"
      },
@@ -350,6 +391,22 @@
           "trunk_id": "{inbound}"
          }
         ]
+       }
+      ],
+      "site_caller_ids": [
+       {
+        "caller_id": "+493023125100",
+        "department_id": "3",
+        "name": "Leipzig office",
+        "site_id": "2",
+        "source": "department"
+       },
+       {
+        "caller_id": "+493023125000",
+        "department_id": "",
+        "name": "Potsdam warehouse",
+        "site_id": "1",
+        "source": "server"
        }
       ],
       "sites": [],

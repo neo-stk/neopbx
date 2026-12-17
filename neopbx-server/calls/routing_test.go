@@ -469,3 +469,32 @@ func TestARefusalOnALineUnderTestTakesTheNextLine(t *testing.T) {
 	}
 	p.AssertIdle(ctx)
 }
+
+// A phone at a site with an emergency caller ID of its own shows that
+// number on an emergency call (#1859); a phone of the same department at
+// no site shows the server's.
+func TestAPhoneAtASiteShowsTheSitesNumberOnAnEmergencyCall(t *testing.T) {
+	t.Parallel()
+	const site = "+494023125900"
+	pbx := calls.Start(t, calls.Setup{
+		Extensions: []calls.Extension{
+			{ID: "alice", Number: "201", Name: "Alice", DepartmentID: "d1",
+				Devices: []calls.Device{{ID: "a1", AtSite: true, SiteDepartment: "d1", SiteEmergencyCallerID: site}}},
+			{ID: "bob", Number: "202", Name: "Bob", DepartmentID: "d1", Devices: []calls.Device{{ID: "b1"}}},
+		},
+		Carrier: &carriersim.Options{},
+		Routing: func(p *calls.PBX) *engine.Routing { return calls.SimRouting(p, nil) },
+	})
+	ctx := pbx.WaitRegistered()
+	for _, c := range []struct{ phone, want string }{{"a1", site}, {"b1", calls.DefaultEmergencyCallerID}} {
+		out, err := pbx.Phone(c.phone).Dial(ctx, "112")
+		must(t, err)
+		must(t, out.WaitAnswered(ctx))
+		must(t, out.Hangup(ctx))
+		if _, err := pbx.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Emergency() && r.Ended() && r.CallerNumber == c.want }); err != nil {
+			recs, _ := pbx.Carrier.Records(ctx)
+			t.Fatalf("%s's emergency call: %v; the carrier saw %+v", c.phone, err, recs)
+		}
+	}
+	pbx.AssertIdle(ctx)
+}
