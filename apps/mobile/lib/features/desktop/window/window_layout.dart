@@ -9,7 +9,7 @@ import '../../../core/platform/desktop_window.dart';
 const windowFirstSize = Size(416, 720);
 
 /// The smallest the window may be made, in logical pixels.
-const windowMinimumSize = Size(416, 480);
+const windowMinimumSize = Size(416, 560);
 
 /// The screen [point] is on; the nearest screen when it is on none, the
 /// primary one when there are no points to go by.

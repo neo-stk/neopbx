@@ -21,7 +21,9 @@ import 'package:neopbx/features/calls/call_state.dart';
 import 'package:neopbx/features/desktop/desktop_integration.dart';
 import 'package:neopbx/features/desktop/desktop_providers.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
+import 'package:neopbx/features/desktop/window/window_layout.dart';
 import 'package:neopbx/features/desktop/window/window_place.dart';
+import 'package:neopbx/features/fax/fax_providers.dart';
 import 'package:neopbx/features/settings/first_run_screen.dart';
 import 'package:neopbx/features/settings/settings_screen.dart';
 import 'package:neopbx/features/team/team_providers.dart';
@@ -72,6 +74,9 @@ class _Recorded implements CallActions {
 }
 
 /// A ringing call pulses for ever: pump a while instead of settling.
+/// The inside of the smallest window: its smallest size less a title bar.
+final _smallestInside = Size(windowMinimumSize.width, windowMinimumSize.height - 40);
+
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 10; i++) {
     await tester.pump(const Duration(milliseconds: 100));
@@ -316,6 +321,21 @@ void main() {
       screen(0, 2560, 1440, 1.25, primary: true),
       screen(2560, 1920, 1080, 1),
     ];
+
+    testWidgets('at the smallest window every button of the strip is whole, Team too', (tester) async {
+      await _pump(
+        tester,
+        docked: false,
+        size: _smallestInside,
+        overrides: [faxAvailableProvider.overrideWithValue(true)],
+      );
+      final team = tester.getRect(find.text('Team'));
+      final list = tester.getRect(find.ancestor(of: find.text('Team'), matching: find.byType(Scrollable)).first);
+      expect(team.top >= list.top && team.bottom <= list.bottom, isTrue, reason: 'Team $team is cut by its list $list');
+      expect(find.byKey(const ValueKey('strip-fax')), findsOneWidget);
+      final settings = tester.getRect(find.byKey(const ValueKey('strip-settings')));
+      expect(settings.bottom <= _smallestInside.height, isTrue);
+    }, variant: _desktop);
 
     testWidgets('where the system can dock, the app is still a window: strip and content, nothing folds', (
       tester,
@@ -617,7 +637,7 @@ void main() {
   group('window goldens (P87)', () {
     // The window at the scalings a computer has, at its smallest, its first
     // and its two-column size.
-    const smallest = Size(416, 480);
+    final smallest = _smallestInside;
     const first = Size(416, 720);
     const twoColumns = Size(760, 720);
     final cases = <(String, Size, double, bool, Locale)>[

@@ -32,7 +32,7 @@ State g_state;
 
 // The smallest the window may be made while it is a window (logical).
 constexpr int kMinWidth = 416;
-constexpr int kMinHeight = 480;
+constexpr int kMinHeight = 560;
 
 #ifdef GDK_WINDOWING_X11
 bool IsX11(GtkWindow* window) { return GDK_IS_X11_DISPLAY(gtk_widget_get_display(GTK_WIDGET(window))); }
