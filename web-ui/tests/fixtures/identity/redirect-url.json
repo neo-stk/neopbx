@@ -1,0 +1,4 @@
+{
+	"success": true,
+	"data": { "redirect_url": "https://pbx.fernhill.example/api/auth/oidc/callback" }
+}

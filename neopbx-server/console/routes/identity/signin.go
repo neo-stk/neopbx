@@ -72,6 +72,7 @@ func Register(d *kit.Deps, a *authn.Service, id *identity.Service, appComplete f
 	// (signinsettings, decision P151b)
 	d.Router.Post("/api/settings/oidc/providers", h.createProvider, edit, signinsettings.Changes(d, a, signinsettings.AreaSingleSignOn))
 	d.Router.Post("/api/settings/oidc/discover", h.discover, edit)
+	d.Router.Get("/api/settings/oidc/redirect-url", h.redirectURL, view)
 	d.Router.Get("/api/settings/oidc/providers/{id}", h.getProvider, view)
 	d.Router.Patch("/api/settings/oidc/providers/{id}", h.updateProvider, edit, signinsettings.Changes(d, a, signinsettings.AreaSingleSignOn))
 	d.Router.Delete("/api/settings/oidc/providers/{id}", h.deleteProvider, edit, signinsettings.Changes(d, a, signinsettings.AreaSingleSignOn))
@@ -172,6 +173,17 @@ func (h *handlers) registeredRedirectURL(r *http.Request) string {
 		return strings.TrimSuffix(set.PublicURL, "/") + CallbackPath
 	}
 	return RedirectURL(r)
+}
+
+// redirectURLView is the callback address to register at a provider.
+type redirectURLView struct {
+	RedirectURL string `json:"redirect_url"`
+}
+
+// redirectURL answers the callback address to register at a provider
+// before one is saved (#236): the address a saved provider shows.
+func (h *handlers) redirectURL(w http.ResponseWriter, r *http.Request) {
+	kit.OK(w, r, redirectURLView{RedirectURL: h.registeredRedirectURL(r)})
 }
 
 // SafeReturn is a path on this server to send the browser to after the

@@ -160,6 +160,15 @@ export interface DiscoverInput {
 	end_session_url?: string;
 }
 
+export const OidcRedirectUrl = v.object({ redirect_url: v.string() });
+
+/** The callback address to register at a provider, the one a saved provider shows */
+export function getOidcRedirectUrl(signal?: AbortSignal): Promise<string> {
+	return api(wrapped(OidcRedirectUrl), '/api/settings/oidc/redirect-url', { signal }).then(
+		(r) => r.redirect_url
+	);
+}
+
 /** Reads the issuer's discovery document and keys; nothing is saved */
 export function discoverOidc(body: DiscoverInput): Promise<OidcDiscovery> {
 	return api(wrapped(OidcDiscovery), '/api/settings/oidc/discover', { method: 'POST', body });

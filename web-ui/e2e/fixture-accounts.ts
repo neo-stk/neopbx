@@ -94,6 +94,7 @@ const ROUTES: Route[] = [
 	['GET', /^\/api\/settings\/accounts$/, 'account-settings'],
 	['PATCH', /^\/api\/settings\/accounts$/, 'account-settings'],
 	['GET', /^\/api\/settings\/oidc\/providers$/, '../identity/providers'],
+	['GET', /^\/api\/settings\/oidc\/redirect-url$/, '../identity/redirect-url'],
 	['GET', /^\/api\/settings\/ldap$/, '../identity/ldap'],
 	['GET', /^\/api\/security\/status$/, '../security/status'],
 	['GET', /^\/api\/security\/addresses$/, '../security/addresses'],
