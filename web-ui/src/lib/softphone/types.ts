@@ -297,6 +297,8 @@ export interface Snapshot {
 export const NOTICE_CODES = [
 	/** A hang-up waits for the server: the other side may still be connected. */
 	'hangup_not_sent',
+	/** A hang-up that waited went out once the server was back. */
+	'hangup_sent',
 	/** An answer, hold or resume could not go out in time; the call is as it was. */
 	'action_not_sent'
 ] as const;

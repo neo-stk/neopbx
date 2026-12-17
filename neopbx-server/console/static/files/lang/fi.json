@@ -1864,6 +1864,7 @@
       "good_connection": "Hyvä yhteys",
       "hangup": "Lopeta puhelu",
       "hangup_not_sent": "Puhelu lopetettu täällä, mutta toinen osapuoli voi olla yhä linjalla. Lopetus lähetetään heti, kun palvelin on taas tavoitettavissa.",
+      "hangup_sent": "Puhelun lopetus tavoitti palvelimen.",
       "hold": "Pito",
       "hold_and_answer": "Laita pitoon ja vastaa",
       "join": "Yhdistä",

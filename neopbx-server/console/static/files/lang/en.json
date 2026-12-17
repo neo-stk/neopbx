@@ -1864,6 +1864,7 @@
       "good_connection": "Good connection",
       "hangup": "Hang up",
       "hangup_not_sent": "Hung up here, but the other side may still be connected. The hang-up goes out as soon as the server is back.",
+      "hangup_sent": "The hang-up reached the server.",
       "hold": "Hold",
       "hold_and_answer": "Hold and answer",
       "join": "Join",

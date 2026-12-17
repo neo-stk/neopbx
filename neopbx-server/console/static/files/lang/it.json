@@ -1864,6 +1864,7 @@
       "good_connection": "Buona connessione",
       "hangup": "Riaggancia",
       "hangup_not_sent": "Hai riagganciato qui, ma l'altra persona potrebbe essere ancora collegata. La chiusura viene inviata appena il server torna disponibile.",
+      "hangup_sent": "La chiusura è arrivata al server.",
       "hold": "Attesa",
       "hold_and_answer": "Metti in attesa e rispondi",
       "join": "Unisci",

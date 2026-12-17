@@ -1864,6 +1864,7 @@
       "good_connection": "Bonne connexion",
       "hangup": "Raccrocher",
       "hangup_not_sent": "Raccroché ici, mais l'autre personne est peut-être encore en ligne. Le raccrochage sera envoyé dès que le serveur sera de retour.",
+      "hangup_sent": "Le raccrochage est arrivé au serveur.",
       "hold": "Attente",
       "hold_and_answer": "Mettre en attente et répondre",
       "join": "Réunir",

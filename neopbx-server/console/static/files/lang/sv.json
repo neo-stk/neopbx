@@ -1864,6 +1864,7 @@
       "good_connection": "Bra anslutning",
       "hangup": "Lägg på",
       "hangup_not_sent": "Lagt på här, men den andra parten kan fortfarande vara ansluten. Avslutet skickas så snart servern är tillbaka.",
+      "hangup_sent": "Avslutet nådde servern.",
       "hold": "Parkera",
       "hold_and_answer": "Parkera och svara",
       "join": "Koppla ihop",

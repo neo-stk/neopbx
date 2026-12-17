@@ -1864,6 +1864,7 @@
       "good_connection": "Buena conexión",
       "hangup": "Colgar",
       "hangup_not_sent": "Colgado aquí, pero la otra parte puede seguir conectada. El cuelgue se envía en cuanto vuelva el servidor.",
+      "hangup_sent": "El cuelgue ha llegado al servidor.",
       "hold": "Retener",
       "hold_and_answer": "Retener y contestar",
       "join": "Unir",

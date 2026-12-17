@@ -457,8 +457,10 @@ cable or mobile, a VPN that goes up or down, sleep and wake) and a transport tha
 - **What the person does while the socket is down.** A hang-up ends the call at once, and its
   BYE, CANCEL or refusal waits for the next socket without a time limit. When the restart outlasts
   the 30 seconds, or the connection was lost without a restart, the web caller says the other side
-  may still be connected and tries for a socket every two seconds. While a hang-up waits, the
-  browser asks before the tab closes or reloads. An answer (shown as connecting), a hold (the
+  may still be connected, tries for a socket every two seconds, and says so once the hang-up went
+  out. While a hang-up waits, the browser asks before the tab closes or reloads. A call ringing
+  out when the 30 seconds run out ends as a lost connection, and its CANCEL goes out on the next
+  socket. An answer (shown as connecting), a hold (the
   microphone goes off at once) and a resume wait up to 30 seconds; one that cannot go out puts the
   call back as it was and says it did not go through. An answer that could not go out ends the
   call here only, never shown as connected. A transfer does not wait: it says the network error.
@@ -712,7 +714,7 @@ sandbox network (internal: no route out)
 | Move this call, Take it here (`devices.spec.ts`) | the browser's call moves to Ada's desk phone, and a call on the desk phone comes to the browser, which answers by itself; audio checked both ways. The page's own calls and devices are answered by the spec, because the harness's console has no store of Ada's devices; the moves go through the harness's engine |
 | (the first spec) | axe finds no violation on the test page during a call |
 | the server restarts during a call (`restart.spec.ts`, [#2356](https://github.com/neodeskapp/neopbx/issues/2356)) | a hold, a resume and a hang-up made while the console is down go out once it is back; a call that rang through the restart is answered in the browser; a call ringing out through it is answered by the phone or cancelled from the browser; after the restart the call stays as it is and the keeper keeps its connection to Asterisk |
-| the server is down longer than the keeper waits | a hang-up says nothing for the keeper's 30 seconds, then says the other side may still be connected, and the BYE ends the phone's call well before Asterisk's 45 second audio timeout would |
+| the server is down longer than the keeper waits | a hang-up says nothing for the keeper's 30 seconds, then says the other side may still be connected, and the BYE ends the phone's call well before Asterisk's 45 second audio timeout would, which the web caller says once it went out; a call ringing out ends after the 30 seconds and its CANCEL stops the phone ringing once the server is back |
 | the web caller renews its socket | the old socket closes with 4010 and the keeper ends no connection to Asterisk; the call goes on and both hear each other |
 
 `e2e/calls/app.spec.ts` runs the app (`/phone`, at 1280 px) the same way, through its buttons: a

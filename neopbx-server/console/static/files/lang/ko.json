@@ -1864,6 +1864,7 @@
       "good_connection": "연결 양호",
       "hangup": "끊기",
       "hangup_not_sent": "여기서는 통화를 끊었지만 상대방은 아직 연결되어 있을 수 있습니다. 서버가 돌아오는 즉시 통화 종료를 보냅니다.",
+      "hangup_sent": "통화 종료가 서버에 전달되었습니다.",
       "hold": "보류",
       "hold_and_answer": "보류하고 받기",
       "join": "합치기",

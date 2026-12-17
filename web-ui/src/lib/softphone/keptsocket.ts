@@ -56,6 +56,8 @@ export interface KeptSocketEvents {
 	reopened(): void;
 	/** A WebSocket closed and JsSIP was not told: a restart (4012) or a renewal. */
 	hiddenClose(code: number): void;
+	/** The window ran out without a socket; JsSIP is told right after, and hang-ups sent now still wait. */
+	givingUp(): void;
 }
 
 export interface KeptSocketOptions {
@@ -375,6 +377,7 @@ export class KeptSocket implements Socket {
 	/** The window ran out without a socket: JsSIP is told now. */
 	private giveUp(): void {
 		this.windowTimer = null;
+		this.events.givingUp?.();
 		if (this.retryTimer) clearTimeout(this.retryTimer);
 		this.retryTimer = null;
 		this.drop(1000, '');

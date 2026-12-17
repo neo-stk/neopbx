@@ -374,6 +374,7 @@ class JsSIPUA implements SipUA {
 		this.socket = new KeptSocket(config.socketUrl);
 		// A restart (4012) JsSIP does not see: the softphone says it
 		// reconnects; a renewal the softphone asked for says nothing
+		this.socket.on('givingUp', () => this.on_.get('restartOver')?.());
 		this.socket.on('hiddenClose', (code) => {
 			if (code !== CLOSE_COMING_BACK) this.on_.get('disconnected')?.(code);
 		});

@@ -1864,6 +1864,7 @@
       "good_connection": "Goede verbinding",
       "hangup": "Ophangen",
       "hangup_not_sent": "Hier opgehangen, maar de andere kant is misschien nog verbonden. Het ophangen wordt verstuurd zodra de server terug is.",
+      "hangup_sent": "Het ophangen is bij de server aangekomen.",
       "hold": "In de wacht",
       "hold_and_answer": "In de wacht zetten en opnemen",
       "join": "Samenvoegen",

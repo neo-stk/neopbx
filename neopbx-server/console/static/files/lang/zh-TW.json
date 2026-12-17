@@ -1864,6 +1864,7 @@
       "good_connection": "連線良好",
       "hangup": "掛斷",
       "hangup_not_sent": "已在此處掛斷，但對方可能仍在通話中。伺服器恢復後會立即送出掛斷。",
+      "hangup_sent": "掛斷已送達伺服器。",
       "hold": "保留",
       "hold_and_answer": "保留並接聽",
       "join": "合併",

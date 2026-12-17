@@ -426,6 +426,40 @@ describe('a server restart the SIP keeper holds (4012, #2356)', () => {
 		expect(r.ua().connectNows).toBe(3);
 	});
 
+	test('once a hang-up that was said to wait went out, the person is told', async () => {
+		const { s } = await inCall();
+		r.ua().emit('disconnected', 1006);
+		s.onDid = (what) => {
+			if (what === 'hangup') r.ua().hangupsWaiting = 1;
+		};
+		phone.hangup(call().id);
+		expect(notices()).toBe('hangup_not_sent');
+		// The library sends what waited before it says registered
+		r.ua().hangupsWaiting = 0;
+		r.ua().up();
+		expect(notices()).toBe('hangup_sent');
+		// Only once
+		const seq = phone.snapshot().notice!.seq;
+		r.ua().up();
+		expect(phone.snapshot().notice!.seq).toBe(seq);
+	});
+
+	test('a call ringing out ends when the restart outlasts the keeper, and its CANCEL waits', async () => {
+		phone = new Softphone(r.deps);
+		phone.start();
+		await settle();
+		r.ua().up();
+		await phone.call('202');
+		const s = r.ua().sessions[0]!;
+		s.emit('progress', false);
+		expect(call().state).toBe('ringing_out');
+		r.ua().emit('disconnected', 4012);
+		expect(call().state).toBe('ringing_out');
+		r.ua().emit('restartOver');
+		expect(call()).toMatchObject({ state: 'ended', end: 'network' });
+		expect(s.did).toEqual(['hangup']);
+	});
+
 	test('a hang-up while the connection is lost is told at once', async () => {
 		const { s } = await inCall();
 		r.ua().emit('disconnected', 1006);

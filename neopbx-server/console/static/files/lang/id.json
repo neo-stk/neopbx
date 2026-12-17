@@ -1864,6 +1864,7 @@
       "good_connection": "Koneksi bagus",
       "hangup": "Tutup",
       "hangup_not_sent": "Panggilan ditutup di sini, tetapi pihak lain mungkin masih tersambung. Penutupan dikirim begitu server kembali.",
+      "hangup_sent": "Penutupan panggilan sudah sampai ke server.",
       "hold": "Tahan",
       "hold_and_answer": "Tahan dan jawab",
       "join": "Gabungkan",

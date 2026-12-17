@@ -1864,6 +1864,7 @@
       "good_connection": "Boa conexão",
       "hangup": "Desligar",
       "hangup_not_sent": "Desligaste aqui, mas a outra pessoa pode continuar em linha. O fim da chamada é enviado assim que o servidor voltar.",
+      "hangup_sent": "O fim da chamada chegou ao servidor.",
       "hold": "Em espera",
       "hold_and_answer": "Colocar em espera e atender",
       "join": "Juntar",

@@ -268,6 +268,8 @@ export class Softphone {
 	/** Actions that wait for the socket, by call (#2356). */
 	private pending = new Map<string, Pending>();
 	private notice: { seq: number; code: NoticeCode } | null = null;
+	/** The person was told a hang-up waits: once none waits, they are told it went out. */
+	private toldHangupWaits = false;
 
 	constructor(deps: SoftphoneDeps) {
 		this.deps = deps;
@@ -360,6 +362,7 @@ export class Softphone {
 
 	/** Tells the person something the call screen shows for a moment. */
 	private say(code: NoticeCode) {
+		if (code === 'hangup_not_sent') this.toldHangupWaits = true;
 		this.notice = { seq: (this.notice?.seq ?? 0) + 1, code };
 		this.emit();
 	}
@@ -522,6 +525,11 @@ export class Softphone {
 			this.setRegistration('registered', null);
 			this.recoverCalls();
 			this.runPending();
+			// The SIP library sent what waited before it said registered
+			if (this.toldHangupWaits && (this.ua?.waitingHangups() ?? 0) === 0) {
+				this.toldHangupWaits = false;
+				this.say('hangup_sent');
+			}
 		});
 		ua.on('unregistered', () => {
 			if (!mine() || !this.wanted) return;
@@ -539,6 +547,18 @@ export class Softphone {
 		ua.on('incoming', (session) => {
 			if (!mine()) return;
 			this.incoming(session);
+		});
+		ua.on('restartOver', () => {
+			if (!mine()) return;
+			// A call ringing out ends as the apps' does: its CANCEL waits for
+			// the next socket, since the library fails the call next
+			for (const c of this.liveCalls()) {
+				if (c.state !== 'dialing' && c.state !== 'ringing_out') continue;
+				this.log('call_not_placed', { call: c.id });
+				// Ended first: the library reports the cancel at once, as a local end
+				this.finish(c, 'network');
+				c.session.hangup();
+			}
 		});
 		this.setRegistration('connecting', null);
 		ua.start();
@@ -1449,8 +1469,9 @@ export class Softphone {
 		} else {
 			// Never shown as connected: the call ends here, and the refusal
 			// of this device (not of the person's other devices) waits
-			c.session.hangup();
+			// Ended first: the SIP library reports its own hang-up at once, as a local end
 			this.finish(c, 'network');
+			c.session.hangup();
 		}
 		this.say('action_not_sent');
 	}
@@ -1529,8 +1550,9 @@ export class Softphone {
 			c.recoverTimer = null;
 			if (c.state === 'ended') return;
 			this.log('call_lost', { call: c.id, after_ms: this.now() - (c.recoveringSince ?? this.now()) });
-			c.session.hangup();
+			// Ended first: the SIP library reports its own hang-up at once, as a local end
 			this.finish(c, 'network');
+			c.session.hangup();
 		}, this.deps.recoverMs ?? 30_000);
 		this.emit();
 	}
@@ -1559,8 +1581,9 @@ export class Softphone {
 	private renegotiated(c: Call, ok: boolean) {
 		if (c.recovery === null || c.state === 'ended') return;
 		if (!ok) {
-			c.session.hangup();
+			// Ended first: the SIP library reports its own hang-up at once, as a local end
 			this.finish(c, 'network');
+			c.session.hangup();
 			return;
 		}
 		// The transport may have stayed healthy all along (only the socket

@@ -1864,6 +1864,7 @@
       "good_connection": "God tilkobling",
       "hangup": "Legg på",
       "hangup_not_sent": "Lagt på her, men den andre parten kan fortsatt være tilkoblet. Påleggingen sendes så snart serveren er tilbake.",
+      "hangup_sent": "Påleggingen kom frem til serveren.",
       "hold": "Sett på vent",
       "hold_and_answer": "Sett på vent og svar",
       "join": "Slå sammen",

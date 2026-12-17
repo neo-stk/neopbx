@@ -1864,6 +1864,7 @@
       "good_connection": "İyi bağlantı",
       "hangup": "Kapat",
       "hangup_not_sent": "Burada kapattın ama karşı taraf hâlâ bağlı olabilir. Kapatma, sunucu geri gelir gelmez gönderilecek.",
+      "hangup_sent": "Kapatma sunucuya ulaştı.",
       "hold": "Beklet",
       "hold_and_answer": "Beklet ve cevapla",
       "join": "Birleştir",

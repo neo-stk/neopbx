@@ -1864,6 +1864,7 @@
       "good_connection": "Jó kapcsolat",
       "hangup": "Bontás",
       "hangup_not_sent": "Itt letetted, de a másik fél talán még kapcsolódik. A bontás elmegy, amint a szerver újra elérhető.",
+      "hangup_sent": "A bontás megérkezett a szerverre.",
       "hold": "Tartás",
       "hold_and_answer": "Tartás és fogadás",
       "join": "Összekapcsolás",

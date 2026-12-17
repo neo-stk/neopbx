@@ -1864,6 +1864,7 @@
       "good_connection": "Dobre połączenie",
       "hangup": "Rozłącz",
       "hangup_not_sent": "Rozłączono tutaj, ale druga strona może być nadal połączona. Rozłączenie zostanie wysłane, gdy tylko serwer wróci.",
+      "hangup_sent": "Rozłączenie dotarło do serwera.",
       "hold": "Zawieś",
       "hold_and_answer": "Zawieś i odbierz",
       "join": "Połącz",

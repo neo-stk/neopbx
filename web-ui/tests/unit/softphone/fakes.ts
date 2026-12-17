@@ -112,13 +112,23 @@ export class FakeSession implements SipSession {
 	}
 	/** Called with each thing the session is told to do, as it happens. */
 	onDid: ((what: string) => void) | null = null;
+	/** Whether hangup() and decline() report the end at once, as JsSIP does: a local end. */
+	reportsEnd = true;
+	private ended = false;
 	hangup() {
 		this.did.push('hangup');
 		this.onDid?.('hangup');
+		this.endHere('terminated');
 	}
 	decline() {
 		this.did.push('decline');
 		this.onDid?.('decline');
+		this.endHere('rejected');
+	}
+	private endHere(cause: string) {
+		if (!this.reportsEnd || this.ended) return;
+		this.ended = true;
+		this.emit('ended', { by: 'local', status: 0, cause });
 	}
 	hold() {
 		this.did.push('hold');

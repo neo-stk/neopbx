@@ -1864,6 +1864,7 @@
       "good_connection": "Gute Verbindung",
       "hangup": "Auflegen",
       "hangup_not_sent": "Hier aufgelegt, aber die andere Seite ist vielleicht noch verbunden. Das Auflegen geht raus, sobald der Server wieder da ist.",
+      "hangup_sent": "Das Auflegen ist beim Server angekommen.",
       "hold": "Halten",
       "hold_and_answer": "Halten und annehmen",
       "join": "Verbinden",

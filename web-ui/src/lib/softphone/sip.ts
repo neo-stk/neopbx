@@ -31,6 +31,12 @@ export interface UAEvents {
 	registrationFailed(status: number): void;
 	/** A call came in. */
 	incoming(session: SipSession): void;
+	/**
+	 * The server's restart outlasts the SIP keeper's 30 seconds: the
+	 * library is told the socket is gone right after. A hang-up sent now
+	 * still waits for the next socket (#2356).
+	 */
+	restartOver(): void;
 }
 
 export interface SipUA {
