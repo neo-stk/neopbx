@@ -421,3 +421,22 @@ func TestANativeServerRefusesDialInAndRecordings(t *testing.T) {
 		}
 	}
 }
+
+// With LiveKit SIP and Valkey as units, which neopbx.sh says in the
+// server's unit, a native server takes dial-in; recordings stay refused
+// (#2257).
+func TestANativeServerTakesDialInWithItsUnits(t *testing.T) {
+	set := map[string]string{"NEOPBX_MEETINGS": "on", "NEOPBX_MEETINGS_DIAL_IN": "on", "NEOPBX_INSTALL_KIND": "native", "NEOPBX_MEETINGS_NATIVE_DIAL_IN": "on"}
+	if _, err := Load(env(set), nil); err != nil {
+		t.Errorf("native with its dial-in units: %v", err)
+	}
+	set["NEOPBX_MEETINGS_RECORDING"] = "on"
+	if _, err := Load(env(set), nil); err == nil || !strings.Contains(err.Error(), "NEOPBX_MEETINGS_RECORDING") {
+		t.Errorf("native recordings with the dial-in units: %v", err)
+	}
+	delete(set, "NEOPBX_MEETINGS_RECORDING")
+	set["NEOPBX_MEETINGS_NATIVE_DIAL_IN"] = "off"
+	if _, err := Load(env(set), nil); err == nil || !strings.Contains(err.Error(), "NEOPBX_MEETINGS_DIAL_IN") {
+		t.Errorf("native dial-in without its units: %v", err)
+	}
+}

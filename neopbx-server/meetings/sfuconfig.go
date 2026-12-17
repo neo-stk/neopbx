@@ -196,7 +196,9 @@ func Configs(s Settings, k Keys) (map[string][]byte, error) {
 	if s.NeedsBus() {
 		var b bytes.Buffer
 		b.WriteString(header)
-		fmt.Fprintf(&b, "bind %s\nport %s\nprotected-mode yes\nrequirepass %s\nsave \"\"\nappendonly no\n", busHost, busPort, quote(k.BusPassword))
+		// A bus with nothing to keep: no file on disk, and a memory limit
+		// that refuses writes past it rather than dropping keys
+		fmt.Fprintf(&b, "bind %s\nport %s\nprotected-mode yes\nrequirepass %s\nsave \"\"\nappendonly no\nmaxmemory 64mb\nmaxmemory-policy noeviction\n", busHost, busPort, quote(k.BusPassword))
 		out[FileValkey] = b.Bytes()
 	}
 	return out, nil

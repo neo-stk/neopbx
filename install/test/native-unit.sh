@@ -978,6 +978,105 @@ check "another program on ICE's TCP port stops, naming it" "1 yes" \
 	"$? $(grep -q 'TCP 7881 (nginx)' <<<"$out" && echo yes || echo no)"
 printf '%s\n' "$kept_env" >"$env_file"
 
+# --- Dial-in by phone natively: LiveKit SIP and Valkey (#2257) ---
+
+kept_env=$(cat "$env_file")
+printf 'NEOPBX_MEETINGS=on\nNEOPBX_MEETINGS_DIAL_IN=on\n' >"$env_file"
+out=$( (FROM="" check_meetings) 2>&1)
+check "without the builds, dial-in is refused as before: no pin, no --from" "1 yes" \
+	"$? $(grep -q 'NEOPBX_MEETINGS_DIAL_IN is on.*for now (#2257)' <<<"$out" && echo yes || echo no)"
+check "the pins are empty until the builds are published" "|||||" \
+	"$BUNDLED_SIP_AMD64|$BUNDLED_SIP_ARM64|$BUNDLED_VALKEY_AMD64|$BUNDLED_VALKEY_ARM64|$BUNDLED_URL|"
+check "the versions are install/bundled's" "$(sed -n 's/^LIVEKIT_SIP_VERSION=//p' "$here/../bundled/pins.env") $(sed -n 's/^VALKEY_VERSION=//p' "$here/../bundled/pins.env")" \
+	"$SIP_VERSION $VALKEY_VERSION"
+# Two tarballs as install/bundled/build.sh makes them, beside the build
+bd=$work/bundled-from
+mkdir -p "$bd/x/livekit-sip/bin" "$bd/x/valkey/bin"
+printf '#!/bin/sh\necho sip "$@"\n' >"$bd/x/livekit-sip/bin/livekit-sip"
+printf '#!/bin/sh\necho valkey "$@"\n' >"$bd/x/valkey/bin/valkey-server"
+chmod 0755 "$bd/x/livekit-sip/bin/livekit-sip" "$bd/x/valkey/bin/valkey-server"
+tar -czf "$bd/$(bundled_file sip)" -C "$bd/x" livekit-sip
+tar -czf "$bd/$(bundled_file valkey)" -C "$bd/x" valkey
+(cd "$bd" && sha256sum "$(bundled_file sip)" >"$(bundled_file sip).sha256" && sha256sum "$(bundled_file valkey)" >"$(bundled_file valkey).sha256")
+out=$( (FROM=$bd check_meetings) 2>&1)
+check "with both tarballs beside the build, dial-in passes; recordings do not" "0 " "$? $out"
+printf 'NEOPBX_MEETINGS=on\nNEOPBX_MEETINGS_DIAL_IN=on\nNEOPBX_MEETINGS_RECORDING=on\n' >"$env_file"
+out=$( (FROM=$bd check_meetings) 2>&1)
+check "recordings stay refused with the dial-in builds" "1 yes" "$? $(grep -q 'NEOPBX_MEETINGS_RECORDING is on' <<<"$out" && echo yes || echo no)"
+printf 'NEOPBX_MEETINGS=on\nNEOPBX_MEETINGS_DIAL_IN=on\n' >"$env_file"
+mv "$bd/$(bundled_file valkey)" "$work/valkey.keep"
+out=$( (FROM=$bd check_meetings) 2>&1)
+check "one tarball alone is not enough" "1" "$?"
+mv "$work/valkey.keep" "$bd/$(bundled_file valkey)"
+FROM=$bd
+get_bundled >/dev/null
+check "the tarballs unpack to LiveKit SIP and Valkey" "sip --help|valkey --version" \
+	"$("$NEW_SIP/bin/livekit-sip" --help)|$("$NEW_VALKEY/bin/valkey-server" --version)"
+cp "$bd/$(bundled_file sip)" "$work/sip.keep"
+printf 'cut' >>"$bd/$(bundled_file sip)"
+out=$( (get_bundled) 2>&1)
+check "a tarball that does not match its .sha256 is refused" "1 yes" "$? $(grep -q 'does not match its .sha256' <<<"$out" && echo yes || echo no)"
+cp "$work/sip.keep" "$bd/$(bundled_file sip)"
+saved=$BUNDLED_SIP_AMD64 saved_arm=$BUNDLED_SIP_ARM64
+BUNDLED_SIP_AMD64="sha256:$(printf '0%.0s' $(seq 64))" BUNDLED_SIP_ARM64=$BUNDLED_SIP_AMD64
+out=$( (get_bundled) 2>&1)
+check "once pinned, a tarball other than the pinned build is refused" "1 yes" "$? $(grep -q 'is not the build this script pins' <<<"$out" && echo yes || echo no)"
+BUNDLED_SIP_AMD64=$saved BUNDLED_SIP_ARM64=$saved_arm
+FROM=""
+
+# The units: users of their own, no capability, the configuration copied
+# as root into a runtime folder only the unit's user enters
+for u in valkey sip; do
+	unit=$(${u}_unit)
+	check "$u runs as a user of its own start, with no capability and no credentials" "yes no CapabilityBoundingSet= " \
+		"$(grep -qx 'DynamicUser=yes' <<<"$unit" && echo yes || echo no) $(grep -qE '^(User|Group|SupplementaryGroups)=' <<<"$unit" && echo yes || echo no) $(grep '^CapabilityBoundingSet' <<<"$unit") $(grep -E '^(LoadCredential|SetCredential|ImportCredential)' <<<"$unit")"
+done
+check "Valkey's unit copies valkey.conf into its own runtime folder and runs it" \
+	"RuntimeDirectory=neopbx-valkey|RuntimeDirectoryMode=0700|ExecStartPre=+/usr/bin/install -m 0644 /var/lib/neopbx/meetings/valkey.conf %t/neopbx-valkey/valkey.conf|ExecStart=/opt/neopbx/valkey/bin/valkey-server %t/neopbx-valkey/valkey.conf" \
+	"$(valkey_unit | grep -E '^(RuntimeDirectory|RuntimeDirectoryMode|ExecStartPre|ExecStart)=' | paste -sd '|')"
+check "LiveKit SIP's unit copies sip.yaml and starts after Valkey and LiveKit" \
+	"RuntimeDirectory=neopbx-livekit-sip|ExecStartPre=+/usr/bin/install -m 0644 /var/lib/neopbx/meetings/sip.yaml %t/neopbx-livekit-sip/sip.yaml|ExecStart=/opt/neopbx/livekit-sip/bin/livekit-sip --config=%t/neopbx-livekit-sip/sip.yaml|yes" \
+	"$(sip_unit | grep -E '^(RuntimeDirectory|ExecStartPre|ExecStart)=' | paste -sd '|')|$(grep -q '^After=.*neopbx-valkey.service neopbx-livekit.service' <<<"$(sip_unit)" && echo yes || echo no)"
+check "LiveKit starts after Valkey" yes "$(grep -q '^After=.*neopbx-valkey.service' <<<"$(livekit_unit)" && echo yes || echo no)"
+check "the server's unit says dial-in runs natively only with dial-in on" "on off" \
+	"$(server_unit | sed -n 's/^Environment=NEOPBX_MEETINGS_NATIVE_DIAL_IN=//p') $(printf 'NEOPBX_MEETINGS=on\n' >"$env_file"; server_unit | sed -n 's/^Environment=NEOPBX_MEETINGS_NATIVE_DIAL_IN=//p')"
+printf 'NEOPBX_MEETINGS=on\nNEOPBX_MEETINGS_DIAL_IN=on\n' >"$env_file"
+
+# The ports: LiveKit SIP's on the loopback and Valkey's, named when taken
+check "LiveKit SIP's RTP ports follow the media range, as the server sets them" "51000 51199|65136 65335" \
+	"$(sip_rtp_range)|$(printf 'NEOPBX_MEETINGS=on\nNEOPBX_MEETINGS_DIAL_IN=on\nNEOPBX_MEETINGS_RTC_PORT_START=65336\nNEOPBX_MEETINGS_RTC_PORT_END=65400\n' >"$env_file"; sip_rtp_range)"
+printf 'NEOPBX_MEETINGS=on\nNEOPBX_MEETINGS_DIAL_IN=on\n' >"$env_file"
+mp_tcp='LISTEN 0 511 127.0.0.1:6390 0.0.0.0:* users:(("redis-server",pid=44,fd=6))' mp_udp=""
+out=$(mp_run)
+check "another program on Valkey's port stops, naming it" "1 yes" "$? $(grep -q 'TCP 6390 (redis-server)' <<<"$out" && echo yes || echo no)"
+mp_tcp="" mp_udp='UNCONN 0 0 127.0.0.1:5070 0.0.0.0:* users:(("kamailio",pid=45,fd=6))'
+out=$(mp_run)
+check "another program on LiveKit SIP's port stops, naming it" "1 yes" "$? $(grep -q 'UDP 5070 (kamailio)' <<<"$out" && echo yes || echo no)"
+mp_tcp="" mp_udp='UNCONN 0 0 127.0.0.1:51010 0.0.0.0:* users:(("other",pid=46,fd=6))'
+out=$(mp_run)
+check "another program in LiveKit SIP's RTP ports stops, naming it" "1 yes" "$? $(grep -q 'UDP 51010 (other)' <<<"$out" && echo yes || echo no)"
+mp_tcp="" mp_udp=""
+out=$(mp_run)
+check "free dial-in ports are said" "0 yes" "$? $(grep -q 'Dial-in ports free on the loopback: LiveKit SIP TCP and UDP 5070, UDP 51000-51199; Valkey TCP 6390' <<<"$out" && echo yes || echo no)"
+
+# Dial-in turned off: both units, their programs and notes go
+mkdir -p "$ROOT$UNIT_DIR" "$ROOT$SIP_DIR/bin" "$ROOT$VALKEY_DIR/bin"
+: >"$ROOT$UNIT_DIR/$SIP_UNIT"
+: >"$ROOT$UNIT_DIR/$VALKEY_UNIT"
+state_set sip_started x
+printf 'NEOPBX_MEETINGS=on\n' >"$env_file"
+# shellcheck disable=SC2329 # the stub runs inside write_bundled
+systemctl() { echo "systemctl $*" >>"$work/bundled-systemctl"; }
+: >"$work/bundled-systemctl"
+write_bundled >/dev/null
+unset -f systemctl
+check "dial-in off removes both units, their programs and notes" "no no no no " \
+	"$([ -e "$ROOT$UNIT_DIR/$SIP_UNIT" ] && echo yes || echo no) $([ -e "$ROOT$UNIT_DIR/$VALKEY_UNIT" ] && echo yes || echo no) $([ -e "$ROOT$SIP_DIR" ] && echo yes || echo no) $([ -e "$ROOT$VALKEY_DIR" ] && echo yes || echo no) $(state_get sip_started)"
+check "and stops them first" 2 "$(grep -c 'disable --now neopbx-\(livekit-sip\|valkey\).service' "$work/bundled-systemctl")"
+check "stop, start and uninstall name both units" "yes yes" \
+	"$(grep -q 'SIP_UNIT.*LIVEKIT_UNIT.*VALKEY_UNIT' <<<"$(declare -f cmd_stop)" && echo yes || echo no) $(grep -q 'SIP_UNIT.*LIVEKIT_UNIT.*VALKEY_UNIT' <<<"$(declare -f cmd_uninstall)" && echo yes || echo no)"
+printf '%s\n' "$kept_env" >"$env_file"
+
 # The count of live meetings
 # shellcheck disable=SC2329 # the stub runs inside meetings_live
 runuser() { echo " 3 "; }

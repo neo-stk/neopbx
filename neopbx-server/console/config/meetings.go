@@ -51,10 +51,11 @@ func (r *reader) meetings(c *Config) {
 		SIPPort:      int(r.number("NEOPBX_MEETINGS_SIP_PORT", 1024, 65535)),
 		Recording:    r.on("NEOPBX_MEETINGS_RECORDING"),
 	}
-	// The native install runs LiveKit alone: no LiveKit SIP, no Egress (#2257)
+	// The native install runs LiveKit, and LiveKit SIP and Valkey only when
+	// neopbx.sh has installed them (#2257); Egress never
 	if c.InstallKind == "native" {
-		if m.On && m.DialIn {
-			r.fail("NEOPBX_MEETINGS_DIAL_IN", "dial-in by phone needs the Docker install for now (#2257); set it off")
+		if m.On && m.DialIn && !r.on("NEOPBX_MEETINGS_NATIVE_DIAL_IN") {
+			r.fail("NEOPBX_MEETINGS_DIAL_IN", "dial-in by phone needs the Docker install, or a native install with LiveKit SIP and Valkey (#2257); set it off")
 		}
 		if m.On && m.Recording {
 			r.fail("NEOPBX_MEETINGS_RECORDING", "recordings need the Docker install for now (#2257); set it off")

@@ -215,6 +215,7 @@ built yet.
 | `NEOPBX_MEETINGS_RTC_TCP_PORT` | 7881 | ICE over TCP for networks that block UDP |
 | `NEOPBX_MEETINGS_NODE_IP` | (none) | The address browsers reach the media ports by, such as the public one behind NAT |
 | `NEOPBX_MEETINGS_DIAL_IN` | off | Runs LiveKit SIP for dial-in and dial-out |
+| `NEOPBX_MEETINGS_NATIVE_DIAL_IN` | off | Set by `neopbx.sh` in the server's unit when it runs LiveKit SIP and Valkey; a native server refuses dial-in without it |
 | `NEOPBX_MEETINGS_SIP_PORT` | 5070 | LiveKit SIP on 127.0.0.1; its RTP ports follow the media range (200 ports after it) |
 | `NEOPBX_MEETINGS_BUS_ADDRESS` | `127.0.0.1:6390` | Valkey, which LiveKit SIP and Egress need |
 | `NEOPBX_MEETINGS_RECORDING` | off | Runs Egress |
@@ -307,14 +308,46 @@ configuration the server writes.
   binary or configuration waits for the meetings to end; `stop` stops it with the rest; `uninstall`
   removes the unit and the binary. With meetings off again, an update removes them.
 
-Dial-in by phone (LiveKit SIP) and recordings (Egress) run in the Docker install only for now: the
-native install refuses `NEOPBX_MEETINGS_DIAL_IN` and `NEOPBX_MEETINGS_RECORDING` with an error that
-names Docker, and so does a native server started by hand (#2257). The Helm chart runs no SFU and leaves meetings off
-([kubernetes.md](kubernetes.md)).
+Recordings (Egress) run in the Docker install only: the native install refuses
+`NEOPBX_MEETINGS_RECORDING` with an error that names Docker, and so does a native server started by
+hand. The Helm chart runs no SFU and leaves meetings off ([kubernetes.md](kubernetes.md)).
 
-LiveKit SIP and Valkey publish container images only, so for a native dial-in NeoPBX builds them
-itself (`install/bundled/`). The native install doesn't use these builds yet. Each is pinned in
-`install/bundled/pins.env` by the version `compose.yml` runs and the commit its tag names:
+Dial-in by phone runs natively with LiveKit SIP and Valkey as units of their own (#2257). It needs
+their builds: the two tarballs `neopbx-livekit-sip-1.25.0-linux-ARCH.tar.gz` and
+`neopbx-valkey-9.1.4-linux-ARCH.tar.gz`, each with its `.sha256`, beside the build with
+`--from DIR`. The script will also download them by the SHA-256 it pins, once the builds are
+published; until then it pins none. Without the tarballs the native install refuses
+`NEOPBX_MEETINGS_DIAL_IN` with an error that names Docker, and so does a native server started by
+hand. With them, `install` and `update` do the following:
+
+- They check each tarball against its `.sha256`, and against the pin once there is one, and put the
+  programs with their licences in `/opt/neopbx/livekit-sip` and `/opt/neopbx/valkey` (root's). The
+  distribution's libopus0, libopusfile0 and libsoxr0 are installed when missing.
+- They run `neopbx-valkey.service`, then LiveKit, then `neopbx-livekit-sip.service`. LiveKit's
+  configuration names Valkey while dial-in is on. The server's unit says
+  `NEOPBX_MEETINGS_NATIVE_DIAL_IN=on`, so the server takes dial-in.
+- Both units are of LiveKit's kind: a user systemd makes for each start, no capability (all their
+  ports are above 1024), no access to the server's database, settings or configuration files, and
+  the configuration the server writes copied by a root step into the unit's runtime folder
+  (`/run/neopbx-valkey`, `/run/neopbx-livekit-sip`, 0700, the unit's user's, gone when it stops).
+  Each has a memory limit of 512 MB.
+- Valkey's password is made by the server at random, kept sealed in its database, and written only
+  into `valkey.conf`, `livekit.yaml` and `sip.yaml` in `/var/lib/neopbx/meetings` (neopbx:neopbx,
+  0640) and into the units' runtime copies. It appears in no unit file, no command line and not in
+  the settings. Valkey listens on 127.0.0.1 only (port 6390, `NEOPBX_MEETINGS_BUS_ADDRESS`), keeps
+  nothing on disk (`save ""`, no append-only file) and refuses writes past 64 MB. Only LiveKit and
+  LiveKit SIP hold the password.
+- LiveKit SIP listens on 127.0.0.1:5070 (UDP and TCP, `NEOPBX_MEETINGS_SIP_PORT`) and takes its RTP
+  on the 200 UDP ports after the media range, on 127.0.0.1. Nothing of dial-in needs a port in the
+  firewall. The install, and an update that changes the meetings settings, check that these ports
+  and Valkey's are free and name the program that holds one.
+- A new program or configuration replaces a running one only while no meeting is live, as for
+  LiveKit; `--force` ends the meetings. Turning dial-in off, or meetings, removes both units, their
+  programs and Valkey's configuration; `stop` stops them; `uninstall` removes them; `status` shows
+  both with their versions.
+
+The builds come from `install/bundled/`. Each is pinned in `install/bundled/pins.env` by the version
+`compose.yml` runs and the commit its tag names:
 
 - LiveKit SIP comes through the Go module proxy, whose checksum database vouches for the pinned
   module sum. It links the distribution's libopus, libopusfile and libsoxr at run time.
@@ -324,7 +357,7 @@ itself (`install/bundled/`). The native install doesn't use these builds yet. Ea
 Each tarball holds the program, the project's licence and notice, the licences of everything linked
 into it, and `SOURCE` with the commit and the command that builds it again. The workflow Native
 bundled builds builds and checks them for a pull request that changes `install/bundled/`, and keeps
-them as artifacts for a week. The check runs them on Debian 12 and 13 and Ubuntu 22.04 and 24.04,
+them as artifacts for a week; CI's native install builds them too, for its dial-in part. The check runs them on Debian 12 and 13 and Ubuntu 22.04 and 24.04,
 including Valkey on 127.0.0.1 with a password, no persistence and a memory limit.
 
 `install/bundled/check-pins.sh` fails when a tag no longer names its pinned commit, or when the
@@ -472,7 +505,7 @@ Each has an issue:
 
 - Dial-in with a real phone of the phone farm through Asterisk and LiveKit SIP in CI (the engine's
   side is tested against the fake Asterisk) (#505).
-- Dial-in by phone and recordings in the native install (#2257).
+- Recordings in the native install, and published, pinned builds of LiveKit SIP and Valkey for its dial-in (#2257).
 - Meeting recordings in the recording part's storage, archive targets and rights; a recording test
   through a real Egress in CI (#507).
 - Whiteboard, PDF and image sharing, files in the chat, Q&A, polls, YouTube streaming and playback,

@@ -259,6 +259,9 @@
 //	                                                 address; empty offers every address of the machine.
 //	NEOPBX_MEETINGS_DIAL_IN      off                 On runs LiveKit SIP for dial-in and dial-out by phone; Asterisk
 //	                                                 bridges callers to it on 127.0.0.1.
+//	NEOPBX_MEETINGS_NATIVE_DIAL_IN off               On: the native install runs LiveKit SIP and Valkey as units of their
+//	                                                 own; neopbx.sh sets it in the server's unit. Without it a native
+//	                                                 server refuses NEOPBX_MEETINGS_DIAL_IN.
 //	NEOPBX_MEETINGS_SIP_PORT     5070                LiveKit SIP's port on 127.0.0.1.
 //	NEOPBX_MEETINGS_BUS_ADDRESS  127.0.0.1:6390      Valkey's address on the loopback; LiveKit SIP and Egress need it.
 //	NEOPBX_MEETINGS_RECORDING    off                 On runs Egress, which records meetings.
