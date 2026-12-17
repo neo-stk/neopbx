@@ -52,6 +52,9 @@ const (
 	MessageContext = "neopbx-messages"
 	// FailsafeDeviceContext takes calls from devices when Stasis fails.
 	FailsafeDeviceContext = "neopbx-failsafe-devices"
+	// FailsafeContextPrefix begins the name of every context of the
+	// failsafe: a channel in one is a call outside the engine.
+	FailsafeContextPrefix = "neopbx-failsafe-"
 	// FailsafeLinesContext reads an emergency number after the outside
 	// line of an outbound rule (Emergency.OutsideLines).
 	FailsafeLinesContext = "neopbx-failsafe-lines"
