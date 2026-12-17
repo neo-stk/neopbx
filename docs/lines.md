@@ -294,6 +294,11 @@ by `lines.Plan`:
 - `outgoing_off` marks a line with **Outgoing calls** off that nobody chose for emergency calls.
   The page says, under the route's sentence, that such lines come last and that the call takes
   them only when every other line failed. Try a number marks them too.
+- `second_server` says what the call does with a line's second server: `after`, right after the
+  line, or `first`, first while the line runs on it, with the line right after. The page names it
+  in the route's sentence ("Main line and its second server", "Main line (its second server
+  first)"), and Try a number marks the line's row. Left out for a line without one and for a line
+  the person may not see.
 - `site_caller_ids` names, for each site the person sees, the number an emergency call from a
   phone of the site's department there shows and its `source` (`site`, `department`, `server`, or
   empty when each line shows its own). The page says it in one sentence per site.

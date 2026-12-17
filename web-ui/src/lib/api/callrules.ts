@@ -128,7 +128,9 @@ export const DryRunTrunk = v.object({
 	/** An emergency call's line that only other companies may use, tried last */
 	last_resort: v.boolean(),
 	/** An emergency call's line with outgoing calls off, tried after every line with them on */
-	outgoing_off: v.optional(v.boolean())
+	outgoing_off: v.optional(v.boolean()),
+	/** after: the line's second server right after it; first: first while the line runs on it */
+	second_server: v.optional(v.picklist(['after', 'first']))
 });
 export type DryRunTrunk = v.InferOutput<typeof DryRunTrunk>;
 
@@ -252,7 +254,9 @@ export const EmergencyHop = v.object({
 	/** A line with outgoing calls off: the call takes it only when every line with them on failed */
 	outgoing_off: v.optional(v.boolean()),
 	/** A line that cannot send the emergency caller ID: its calls show its own number (P42a) */
-	hides_caller_id: v.optional(v.boolean())
+	hides_caller_id: v.optional(v.boolean()),
+	/** after: the line's second server right after it; first: first while the line runs on it */
+	second_server: v.optional(v.picklist(['after', 'first']))
 });
 export type EmergencyHop = v.InferOutput<typeof EmergencyHop>;
 

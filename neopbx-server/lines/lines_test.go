@@ -239,3 +239,43 @@ func TestTheEmergencyPlanMarksALineThatHidesTheCallerID(t *testing.T) {
 		t.Errorf("lines %+v", plan.Routes[0].Lines)
 	}
 }
+
+// The Emergency calls page says what a call does with a line's second
+// server: right after the line, or first while the line runs on it; a
+// line without one, or one the person may not see, says nothing (#2359).
+func TestPlanSaysWhatTheCallDoesWithASecondServer(t *testing.T) {
+	r := &engine.Routing{
+		Trunks: map[string]engine.Trunk{
+			"1": {ID: "1", Enabled: true, Outbound: true, MainNumber: "+493023125000", Second: true},
+			"2": {ID: "2", Enabled: true, Outbound: true, MainNumber: "+493023125200", Second: true},
+			"3": {ID: "3", Enabled: true, Outbound: true, MainNumber: "+493023125300"},
+			"4": {ID: "4", Enabled: true, Outbound: true, MainNumber: "+493023125400", Second: true},
+		},
+		Emergency: engine.EmergencyRoute{TrunkID: "1"},
+	}
+	got := Plan(PlanInput{
+		Routing:  r,
+		SeesLine: func(id string) bool { return id != "4" },
+		OnSecond: func(id string) bool { return id == "2" },
+	})
+	want := map[string]string{"1": SecondAfter, "2": SecondFirst, "3": ""}
+	hidden := 0
+	for _, h := range got.Routes[0].Lines {
+		if h.TrunkID == "" {
+			hidden++
+			if h.SecondServer != "" {
+				t.Errorf("a line the person may not see says %q", h.SecondServer)
+			}
+			continue
+		}
+		if h.SecondServer != want[h.TrunkID] {
+			t.Errorf("line %s: %q, want %q", h.TrunkID, h.SecondServer, want[h.TrunkID])
+		}
+	}
+	if hidden != 1 {
+		t.Errorf("%d hidden lines, want 1", hidden)
+	}
+	if got := SecondServerOf(r, "1", nil); got != SecondAfter {
+		t.Errorf("without the engine: %q", got)
+	}
+}
