@@ -135,6 +135,20 @@ taken from the `@twemoji/svg` 15.0.0 package. Graphics licensed under CC-BY 4.0
 (https://creativecommons.org/licenses/by/4.0/), copyright Twitter, Inc and other contributors. The
 files are renamed to the language code they stand for; the drawings are unchanged.
 
+## Programs built for the native install (install/bundled)
+
+NeoPBX builds two programs from their pinned sources for the native install's dial-in by phone
+([meetings.md](docs/meetings.md)). Each tarball carries the licence texts below, and `SOURCE` names
+the commit and how to build it again.
+
+- LiveKit SIP, copyright LiveKit, Inc., under the Apache License 2.0, with its `NOTICE`. The
+  tarball also carries the licence of every Go module linked into it and of the Go standard
+  library. github.com/gotranspile/g722 states its terms (BSD, and public domain for parts) in its
+  README only, which goes in as its licence. libopus, libopusfile and libsoxr (LGPL-2.1) are not
+  in the tarball: the program links the distribution's packages at run time.
+- Valkey (`valkey-server`), under the BSD 3-Clause License, with jemalloc and Lua from its own
+  sources under the licences its `COPYING` lists.
+
 ## Desktop app (apps/desktop)
 
 | Component | Licence | Used for |
