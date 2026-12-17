@@ -8300,7 +8300,7 @@
     "value": "Hodnota",
     "value_hint_dtmf": "Číslice, * a #, které telefon pošle během hovoru, například kód pro otevření dveří.",
     "value_hint_park": "Číslo sdíleného parkovacího místa.",
-    "value_hint_queue_login": "Číslo fronty, nebo prázdné pro všechny fronty.",
+    "value_hint_queue_login": "Číslo fronty, nebo prázdné pro všechny fronty. Kontrolka svítí, dokud je agent přihlášen; u všech, dokud je přihlášen alespoň do jedné.",
     "value_hint_speed_dial": "Interní nebo externí číslo, nebo kód jako *20*.",
     "value_hint_status": "Stav, na který se přepne, například dnd nebo away."
   },
@@ -11294,6 +11294,8 @@
       "reset_title": "Vrátit všechny změny?",
       "sheet_subtitle": "Jazyk: {lang}",
       "template_common": "Společné pro všechny e-maily",
+      "template_fax_forwarded": "Fax přeposlaný kolegou",
+      "template_live_chat": "Živý chat: zpráva z webu a přepis",
       "text_button": "Tlačítko",
       "text_fact": "Údaj",
       "text_footer": "Zápatí",
@@ -11371,6 +11373,7 @@
     "storage": {
       "area_backups": "Zálohy",
       "area_call_journal": "Deník hovorů",
+      "area_chat_files": "Soubory chatu",
       "area_database": "Databáze",
       "area_event_log": "Záznam událostí",
       "area_fax": "Faxy",

@@ -333,13 +333,17 @@ adopts the calls it can rebuild instead of ending them (#2016):
   The resolver sees `Call.TakingOver` and skips checks meant for new entries; one that cannot read
   its configuration right now answers `ErrNotReady`, and the engine holds the takeover the same
   way and tries again every two seconds.
+- A companion can hand its work over too (`CompanionTakeover`): its state rides in the snapshot
+  (rewritten with every save, or at once with `Call.SnapshotChanged`), and the new engine attaches
+  the companions of an adopted call at once and lets them `Resume` before their first `Changed`.
+  They claim what runs on in Asterisk with `AdoptRecordingFor` and `AdoptSnoopFor`. The recorder
+  does so with a running recording ([recording.md](recording.md#across-a-restart)).
 - A snapshot lives only while the call is in the state it describes: once the call leaves it (a
   parked call that comes back, a talking call put on hold), the engine takes the snapshot off the
   channels, so a fresh engine never takes a call over as it was. A ringing or app snapshot names
   the caller first, whatever its role, so a call whose caller left by a transfer is taken over too.
 - Anything else is an orphan as before: a call that waited in a menu, or was in a transfer or
-  conference when the server stopped. A recording that ran keeps writing its
-  file in Asterisk, which the new server does not know.
+  conference when the server stopped.
 - Emergency calls are never ended as orphans and never left stuck. Their channels carry
   `NPBX_EMERGENCY=<call id>:<role>` from the moment the call becomes one (set on the legs that are
   up, and in the originate of legs dialled later), and an emergency call keeps a snapshot while its

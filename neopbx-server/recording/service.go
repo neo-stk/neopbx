@@ -438,16 +438,18 @@ func (s *Service) Run(ctx context.Context) {
 	lastCheck := time.Time{}
 	startedAt := s.o.Now()
 	for {
-		if !s.recovered && s.o.Now().Sub(startedAt) >= 15*time.Second {
-			s.recovered = s.recover(ctx)
-		}
 		if s.dirty.Swap(false) {
 			if err := s.Reload(ctx); err != nil && ctx.Err() == nil {
 				s.log.Warn("could not read the recording rules", "err", err)
 				s.dirty.Store(true)
 			}
 		}
+		// Spans a new engine took over are this service's before the
+		// clean-up of left spans looks at them
 		s.drain(ctx)
+		if !s.recovered && s.o.Now().Sub(startedAt) >= 15*time.Second {
+			s.recovered = s.recover(ctx)
+		}
 		if now := s.o.Now(); now.Sub(lastCheck) >= time.Minute {
 			lastCheck = now
 			s.CheckStorage(ctx)
@@ -502,6 +504,19 @@ func (s *Service) handle(ctx context.Context, m any) {
 		}
 		p := s.pendingFor(m.ID)
 		p.start = &m
+		for _, t := range m.Tracks {
+			if s.early[t] {
+				delete(s.early, t)
+				p.done[t] = true
+			}
+		}
+	case adopted:
+		// A span a former server started: its row is there
+		p := s.pendingFor(m.ID)
+		p.start = &m.started
+		for _, t := range m.done {
+			p.done[t] = true
+		}
 		for _, t := range m.Tracks {
 			if s.early[t] {
 				delete(s.early, t)
@@ -776,6 +791,12 @@ func (s *Service) recover(ctx context.Context) bool {
 			_, _ = s.o.Store.Exec(ctx, `UPDATE recordings SET state = ?, error = ? WHERE id = ?`, StateFailed, "server_stopped", l.id)
 			continue
 		}
+		if s.anyLive(ctx, l.tracks) {
+			// Asterisk still writes it: a call the new engine takes over,
+			// or one that ends soon. Look again later.
+			done = false
+			continue
+		}
 		var tracks []trackInfo
 		for _, t := range l.tracks {
 			tracks = append(tracks, trackInfo{Name: t})
@@ -792,6 +813,27 @@ func (s *Service) recover(ctx context.Context) bool {
 		}
 	}
 	return done
+}
+
+// liveRecordings is a port that can say whether Asterisk still writes a
+// recording (the ARI client, the fake).
+type liveRecordings interface {
+	LiveRecording(ctx context.Context, name string) (bool, error)
+}
+
+// anyLive reports whether Asterisk still writes one of the tracks, or
+// cannot say.
+func (s *Service) anyLive(ctx context.Context, tracks []string) bool {
+	lr, ok := s.recordings().(liveRecordings)
+	if !ok {
+		return false
+	}
+	for _, t := range tracks {
+		if live, err := lr.LiveRecording(ctx, t); live || (err != nil && !errors.Is(err, asterisk.ErrNotFound)) {
+			return true
+		}
+	}
+	return false
 }
 
 // StorageStatus is what the recordings take and what is left.

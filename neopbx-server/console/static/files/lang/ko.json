@@ -8300,7 +8300,7 @@
     "value": "값",
     "value_hint_dtmf": "통화 중에 전화기가 보내는 숫자, * 및 #. 예: 문 열림 코드.",
     "value_hint_park": "공유 파킹 슬롯 번호.",
-    "value_hint_queue_login": "대기열 번호. 비워 두면 모든 대기열입니다.",
+    "value_hint_queue_login": "대기열 번호. 비워 두면 모든 대기열입니다. 상담원이 로그인한 동안 램프가 켜집니다. 모든 대기열이면 하나 이상에 로그인한 동안입니다.",
     "value_hint_speed_dial": "내부 또는 외부 번호, 또는 *20* 같은 코드.",
     "value_hint_status": "바꿀 상태. 예: dnd 또는 away."
   },
@@ -11292,6 +11292,8 @@
       "reset_title": "모든 변경을 되돌릴까요?",
       "sheet_subtitle": "언어: {lang}",
       "template_common": "모든 메일 공통",
+      "template_fax_forwarded": "동료가 전달한 팩스",
+      "template_live_chat": "라이브 채팅: 웹사이트에서 온 메시지와 대화 기록",
       "text_button": "버튼",
       "text_fact": "항목",
       "text_footer": "바닥글",
@@ -11369,6 +11371,7 @@
     "storage": {
       "area_backups": "백업",
       "area_call_journal": "통화 기록",
+      "area_chat_files": "채팅 파일",
       "area_database": "데이터베이스",
       "area_event_log": "이벤트 로그",
       "area_fax": "팩스",

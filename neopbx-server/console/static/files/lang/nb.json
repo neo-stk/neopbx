@@ -8300,7 +8300,7 @@
     "value": "Verdi",
     "value_hint_dtmf": "Sifre, * og # som telefonen sender under en samtale, for eksempel en kode til døråpneren.",
     "value_hint_park": "Nummeret til den delte parkeringsplassen.",
-    "value_hint_queue_login": "Nummeret til køen, eller tomt for alle køer.",
+    "value_hint_queue_login": "Nummeret til køen, eller tomt for alle køer. Lampen lyser så lenge agenten er logget inn; for alle køer, så lenge agenten er logget inn i minst én.",
     "value_hint_speed_dial": "Et internt eller eksternt nummer, eller en kode som *20*.",
     "value_hint_status": "Statusen det byttes til, for eksempel dnd eller away."
   },
@@ -11292,6 +11292,8 @@
       "reset_title": "Angre alle endringer?",
       "sheet_subtitle": "Språk: {lang}",
       "template_common": "Felles for alle e-poster",
+      "template_fax_forwarded": "Faks videresendt av en kollega",
+      "template_live_chat": "Livechat: melding fra nettstedet og utskrift",
       "text_button": "Knapp",
       "text_fact": "Opplysning",
       "text_footer": "Bunntekst",
@@ -11369,6 +11371,7 @@
     "storage": {
       "area_backups": "Sikkerhetskopier",
       "area_call_journal": "Samtalejournal",
+      "area_chat_files": "Chatfiler",
       "area_database": "Database",
       "area_event_log": "Hendelseslogg",
       "area_fax": "Fakser",

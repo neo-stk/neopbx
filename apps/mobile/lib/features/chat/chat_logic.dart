@@ -399,6 +399,30 @@ String? callableTargetOf(ChatConversation conversation, ChatPeerInfo? peerInfo) 
   return null;
 }
 
+/// [member] with the online flag a `chat.online` event gave (#524).
+ChatMember memberOnline(ChatMember member, {required bool online}) => ChatMember(
+  id: member.id,
+  username: member.username,
+  name: member.name,
+  extension: member.extension,
+  extensionId: member.extensionId,
+  role: member.role,
+  online: online,
+  lastReadId: member.lastReadId,
+  joinedAt: member.joinedAt,
+);
+
+/// [person] with the online flag a `chat.online` event gave (#524).
+ChatPersonResult personOnline(ChatPersonResult person, {required bool online}) => ChatPersonResult(
+  id: person.id,
+  username: person.username,
+  name: person.name,
+  online: online,
+  extension: person.extension,
+  extensionId: person.extensionId,
+  departments: person.departments,
+);
+
 /// Resolves [ChatPeerInfo] for a direct conversation from loaded people and presence maps.
 ChatPeerInfo? peerInfoFor(
   ChatConversation conversation,

@@ -8300,7 +8300,7 @@
     "value": "Value",
     "value_hint_dtmf": "Digits, * and # the phone sends during a call, such as a door opener code.",
     "value_hint_park": "The number of the shared parking slot.",
-    "value_hint_queue_login": "The queue's number, or empty for every queue.",
+    "value_hint_queue_login": "The queue's number, or empty for every queue. The lamp is on while logged in; with every queue, while logged in to at least one.",
     "value_hint_speed_dial": "An internal or outside number, or a dial code such as *20*.",
     "value_hint_status": "The status to switch to, such as dnd or away."
   },
@@ -11292,6 +11292,8 @@
       "reset_title": "Take back all changes?",
       "sheet_subtitle": "Language: {lang}",
       "template_common": "Shared by all mails",
+      "template_fax_forwarded": "Fax forwarded by a colleague",
+      "template_live_chat": "Live chat: message from the website and transcript",
       "text_button": "Button",
       "text_fact": "Fact",
       "text_footer": "Footer",
@@ -11369,6 +11371,7 @@
     "storage": {
       "area_backups": "Backups",
       "area_call_journal": "Call journal",
+      "area_chat_files": "Chat files",
       "area_database": "Database",
       "area_event_log": "Event log",
       "area_fax": "Faxes",

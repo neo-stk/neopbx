@@ -8300,7 +8300,7 @@
     "value": "Wert",
     "value_hint_dtmf": "Ziffern, * und #, die das Telefon während eines Gesprächs sendet, etwa ein Türöffnercode.",
     "value_hint_park": "Die Nummer des gemeinsamen Parkplatzes.",
-    "value_hint_queue_login": "Die Nummer der Warteschlange, oder leer für alle.",
+    "value_hint_queue_login": "Die Nummer der Warteschlange, oder leer für alle. Die Lampe leuchtet, solange du angemeldet bist; bei allen, solange du in mindestens einer angemeldet bist.",
     "value_hint_speed_dial": "Eine interne oder externe Nummer oder ein Wählcode wie *20*.",
     "value_hint_status": "Der Status, zu dem gewechselt wird, etwa dnd oder away."
   },
@@ -11292,6 +11292,8 @@
       "reset_title": "Alle Änderungen zurücknehmen?",
       "sheet_subtitle": "Sprache: {lang}",
       "template_common": "Gemeinsam für alle Mails",
+      "template_fax_forwarded": "Weitergeleitetes Fax",
+      "template_live_chat": "Live-Chat: Nachricht von der Website und Verlauf",
       "text_button": "Schaltfläche",
       "text_fact": "Angabe",
       "text_footer": "Fußzeile",
@@ -11369,6 +11371,7 @@
     "storage": {
       "area_backups": "Sicherungen",
       "area_call_journal": "Anrufjournal",
+      "area_chat_files": "Chat-Dateien",
       "area_database": "Datenbank",
       "area_event_log": "Ereignisprotokoll",
       "area_fax": "Faxe",

@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 397 |
-| done | 83 |
+| planned | 395 |
+| done | 85 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -23,7 +23,7 @@ it names exist and pass.
 | 0 | Foundation | 20 | 0 |
 | 1 | Core calling | 78 | 20 |
 | 2 | Web caller | 22 | 1 |
-| 3 | Groups and call centre | 73 | 20 |
+| 3 | Groups and call centre | 73 | 22 |
 | 4 | Voicemail, recording, fax | 31 | 0 |
 | 5 | Desk phones | 34 | 1 |
 | 6 | Reports and logs | 29 | 20 |
@@ -246,12 +246,12 @@ it names exist and pass.
 | QUE-07 | Intro prompt | planned | 3 |  | Plays through the prompt resolver (queues.PromptPlayer); the call tests hear it as a tone, a call test with the sound packs is open. |
 | QUE-08 | Queue MOH and language | planned | 3 | `go:TestMusicOnHoldKeepsTheClassAQueuePlays` | Music on hold class and prompt language per queue are built, and a class a queue plays is not deleted; a class picker on the queue sheet and a call test with the sound packs are open. |
 | QUE-09 | Comfort prompts | planned | 3 |  | Plays through the prompt resolver; the console takes the order as a comma list for now. |
-| QUE-10 | Position announcement | planned | 3 |  | Plays through the prompt resolver; heard as a tone in calls/queues_test.go. |
+| QUE-10 | Position announcement | done | 3 | `go:TestQueueCallerHearsTheirPosition`<br>`go:TestQueuePromptsPlayFromTheSoundPack` | Said through the prompt resolver from the sound pack, with the number in the caller's language. |
 | QUE-11 | Estimated wait time | planned | 3 |  | Built (queues.estimatedWait), said through the prompt resolver. |
 | QUE-12 | No-answer prompt | planned | 3 |  |  |
 | QUE-13 | Holiday prompt | planned | 3 |  |  |
 | QUE-14 | Queue callback | planned | 3 |  | Callback on request and after the maximum wait, prefix and failed count are built; the failed-callback mail is open. |
-| QUE-15 | Callback on request | planned | 3 |  | Plays through the prompt resolver; offered and booked in calls/queues_test.go. |
+| QUE-15 | Callback on request | done | 3 | `go:TestQueueCallbackRingsTheAgentAndThenTheCaller`<br>`go:TestQueuePromptsPlayFromTheSoundPack` | Offered with its key and confirmed through the prompt resolver from the sound pack; the callback rings the agent first, then the caller. |
 | QUE-16 | Caller recording consent | planned | 4 | `go:TestAnnouncementPlaysBeforeTheRecordingStarts`<br>`go:TestObjectionKeyKeepsTheCallUnrecorded`<br>`go:TestQueueRulesMatchTheQueuesOfTheJournal` | Queue rules with a notice and an objection key are built; asking callers to opt in is missing. |
 | QUE-17 | Wrap-up time | done | 3 | `go:TestWrapUpHoldsTheAgentBack`<br>`e2e:a new queue is made with its agent, changed and deleted` |  |
 | QUE-18 | Max callers in queue | done | 3 | `go:TestAFullQueueSendsCallersOn`<br>`go:TestQueueSettingsAreChecked` |  |

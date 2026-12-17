@@ -8300,7 +8300,7 @@
     "value": "Valor",
     "value_hint_dtmf": "Dígitos, * y # que el teléfono envía durante una llamada, como un código de apertura de puerta.",
     "value_hint_park": "El número de la plaza de aparcamiento compartida.",
-    "value_hint_queue_login": "El número de la cola, o vacío para todas.",
+    "value_hint_queue_login": "El número de la cola, o vacío para todas. La luz se enciende mientras el agente está conectado; con todas, mientras esté conectado al menos a una.",
     "value_hint_speed_dial": "Un número interno o externo, o un código como *20*.",
     "value_hint_status": "El estado al que cambiar, como dnd o away."
   },
@@ -11292,6 +11292,8 @@
       "reset_title": "¿Deshacer todos los cambios?",
       "sheet_subtitle": "Idioma: {lang}",
       "template_common": "Común a todos los correos",
+      "template_fax_forwarded": "Fax reenviado por un compañero",
+      "template_live_chat": "Chat en vivo: mensaje del sitio web y transcripción",
       "text_button": "Botón",
       "text_fact": "Dato",
       "text_footer": "Pie",
@@ -11369,6 +11371,7 @@
     "storage": {
       "area_backups": "Copias de seguridad",
       "area_call_journal": "Registro de llamadas",
+      "area_chat_files": "Archivos del chat",
       "area_database": "Base de datos",
       "area_event_log": "Registro de eventos",
       "area_fax": "Faxes",

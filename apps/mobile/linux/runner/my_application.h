@@ -16,6 +16,8 @@ G_DECLARE_FINAL_TYPE(MyApplication,
  *
  * Returns: a new #MyApplication.
  */
-MyApplication* my_application_new();
+// fax_window: the fax window's own process (fax_window.h), not unique on the
+// session bus.
+MyApplication* my_application_new(gboolean fax_window);
 
 #endif  // FLUTTER_MY_APPLICATION_H_

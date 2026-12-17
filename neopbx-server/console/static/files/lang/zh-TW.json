@@ -8300,7 +8300,7 @@
     "value": "值",
     "value_hint_dtmf": "通話中電話傳送的數字、* 和 #，例如開門密碼。",
     "value_hint_park": "共用駐留位的號碼。",
-    "value_hint_queue_login": "佇列號碼，留空表示所有佇列。",
+    "value_hint_queue_login": "佇列號碼，留空表示所有佇列。專員登入時指示燈亮；所有佇列時，只要登入至少一個佇列即亮。",
     "value_hint_speed_dial": "內部或外部號碼，或像 *20* 這樣的代碼。",
     "value_hint_status": "要切換到的狀態，例如 dnd 或 away。"
   },
@@ -11292,6 +11292,8 @@
       "reset_title": "復原所有修改？",
       "sheet_subtitle": "語言：{lang}",
       "template_common": "所有郵件共用",
+      "template_fax_forwarded": "同事轉寄的傳真",
+      "template_live_chat": "線上聊天：來自網站的訊息和聊天紀錄",
       "text_button": "按鈕",
       "text_fact": "資訊項",
       "text_footer": "頁尾",
@@ -11369,6 +11371,7 @@
     "storage": {
       "area_backups": "備份",
       "area_call_journal": "通話紀錄",
+      "area_chat_files": "聊天檔案",
       "area_database": "資料庫",
       "area_event_log": "事件紀錄",
       "area_fax": "傳真",

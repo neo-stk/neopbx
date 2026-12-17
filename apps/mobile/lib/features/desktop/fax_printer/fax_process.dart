@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,16 +8,29 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/logging/app_log.dart';
 import 'fax_popup.dart';
 
-// The fax window in a process of its own (Windows, #1969): one Flutter engine
-// per process. The app starts it hidden (windows/runner/fax_process.cpp) and
-// talks to it over a named pipe only this account may open: the window's
-// state as the popup session renders it, and the person's actions back. The
-// window gets no token and calls nothing itself.
+// The fax window in a process of its own (#1969): one Flutter engine per
+// process. The app starts it hidden and talks to it over a connection only
+// this account may open: the window's state as the popup session renders it,
+// and the person's actions back, one JSON object per line. The window gets no
+// token and calls nothing itself.
+//
+// Windows: a named pipe the runner makes (windows/runner/fax_process.cpp).
+// Linux and macOS: a Unix socket in a folder of the account's own (0700) that
+// goes once the window connects; the runners give the window's process show,
+// hide and "closed" (linux/runner/fax_window.cc, macos/Runner/AppDelegate.swift).
 
 const _channel = MethodChannel('org.neopbx.app/fax_process');
 
 /// Whether this engine is the fax window's own process (`--fax-window`).
 bool isFaxWindowProcess(List<String> args) => args.contains('--fax-window');
+
+/// The socket a Linux or macOS fax window connects to: the argument after `--fax-window`.
+String? _socketOf(List<String> args) {
+  final at = args.indexOf('--fax-window');
+  return at >= 0 && at + 1 < args.length ? args[at + 1] : null;
+}
+
+Stream<String> _lines(Socket socket) => utf8.decoder.bind(socket).transform(const LineSplitter());
 
 Map<String, Object?> _encode(PopupMessage data) => {
   for (final entry in data.entries)
@@ -24,33 +38,57 @@ Map<String, Object?> _encode(PopupMessage data) => {
 };
 
 /// The fax window's own process: shows what the app sends and sends back what the person does.
-void runFaxWindowProcess() {
+Future<void> runFaxWindowProcess([List<String> args = const []]) async {
   WidgetsFlutterBinding.ensureInitialized();
   final state = ValueNotifier<PopupMessage?>(null);
   var session = 0;
-  void send(PopupMessage action) =>
-      unawaited(_channel.invokeMethod<bool>('send', jsonEncode({'type': 'action', 'data': action})));
+  Socket? socket;
+  void send(PopupMessage action) {
+    final line = jsonEncode({'type': 'action', 'data': action});
+    final out = socket;
+    if (out != null) {
+      out.writeln(line);
+    } else {
+      unawaited(_channel.invokeMethod<bool>('send', line));
+    }
+  }
+
+  Future<void> take(String line) async {
+    final message = jsonDecode(line) as Map<String, Object?>;
+    switch (message['type']) {
+      case 'state':
+        final data = (message['data']! as Map).cast<String, Object?>();
+        if (data['image'] is String) data['image'] = base64Decode(data['image']! as String);
+        state.value = data.containsKey('image') ? data : {...data, 'image': state.value?['image']};
+      case 'show':
+        session++;
+        await _channel.invokeMethod<void>('show');
+      case 'hide':
+        state.value = null;
+        PaintingBinding.instance.imageCache.clear();
+        await _channel.invokeMethod<void>('hide');
+    }
+  }
+
   _channel.setMethodCallHandler((call) async {
     switch (call.method) {
       case 'line':
-        final message = jsonDecode(call.arguments as String) as Map<String, Object?>;
-        switch (message['type']) {
-          case 'state':
-            final data = (message['data']! as Map).cast<String, Object?>();
-            if (data['image'] is String) data['image'] = base64Decode(data['image']! as String);
-            state.value = data.containsKey('image') ? data : {...data, 'image': state.value?['image']};
-          case 'show':
-            session++;
-            await _channel.invokeMethod<void>('show');
-          case 'hide':
-            state.value = null;
-            PaintingBinding.instance.imageCache.clear();
-            await _channel.invokeMethod<void>('hide');
-        }
+        await take(call.arguments as String);
       case 'closed':
         send({'action': 'close'});
     }
   });
+  if (!Platform.isWindows) {
+    final path = _socketOf(args);
+    if (path == null) exit(2);
+    try {
+      socket = await Socket.connect(InternetAddress(path, type: InternetAddressType.unix), 0);
+    } on Object {
+      exit(1);
+    }
+    // Without the app the window has nothing to show: it ends with it
+    _lines(socket).listen((line) => unawaited(take(line)), onDone: () => exit(0), onError: (Object _) => exit(0));
+  }
   runApp(
     ValueListenableBuilder<PopupMessage?>(
       valueListenable: state,
@@ -64,10 +102,17 @@ void _log(String kind) => appLog?.log('fax_printer', {'step': 'window', 'kind': 
 
 /// The app's side of the fax window's process: started with the app and kept hidden, so a print shows at once.
 class FaxWindowProcess {
-  FaxWindowProcess() {
-    _channel.setMethodCallHandler(_handle);
+  /// [launch] starts the window's process with the socket to connect to (Linux and macOS); the app starts itself.
+  FaxWindowProcess({Future<Process> Function(String socket)? launch}) : _launch = launch ?? _launchSelf {
+    if (Platform.isWindows) _channel.setMethodCallHandler(_handle);
   }
 
+  static Future<Process> _launchSelf(String socket) =>
+      Process.start(Platform.resolvedExecutable, ['--fax-window', socket]);
+
+  final Future<Process> Function(String socket) _launch;
+  Socket? _socket;
+  Process? _child;
   final _actions = StreamController<PopupMessage>.broadcast();
   Completer<bool>? _connecting;
   bool _connected = false;
@@ -82,7 +127,9 @@ class FaxWindowProcess {
     if (pending != null) return pending.future;
     final connecting = _connecting = Completer<bool>();
     _log('start');
-    final started = await _channel.invokeMethod<bool>('start').catchError((Object _) => false) ?? false;
+    final started = Platform.isWindows
+        ? await _channel.invokeMethod<bool>('start').catchError((Object _) => false) ?? false
+        : await _startOverSocket();
     if (!started) {
       _log('start_failed');
       _connecting = null;
@@ -99,6 +146,42 @@ class FaxWindowProcess {
     );
   }
 
+  /// Linux and macOS: the window's process connects to a socket in a folder only this account may open, and
+  /// the socket goes once it did, so nothing else connects after it.
+  Future<bool> _startOverSocket() async {
+    Directory? folder;
+    ServerSocket? server;
+    try {
+      folder = await Directory.systemTemp.createTemp('neopbx-fax-');
+      final path = '${folder.path}${Platform.pathSeparator}window';
+      server = await ServerSocket.bind(InternetAddress(path, type: InternetAddressType.unix), 0);
+      final child = _child = await _launch(path);
+      unawaited(child.stdout.drain<void>());
+      unawaited(child.stderr.drain<void>());
+      final accepted = server.first;
+      final socket = await accepted.timeout(const Duration(seconds: 20));
+      _socket = socket;
+      _lines(socket).listen(
+        (line) => unawaited(_handle(MethodCall('line', line))),
+        onDone: () => unawaited(_handle(const MethodCall('ended'))),
+        onError: (Object _) {},
+      );
+      scheduleMicrotask(() => unawaited(_handle(const MethodCall('connected'))));
+      return true;
+    } on Object {
+      _child?.kill();
+      _child = null;
+      return false;
+    } finally {
+      await server?.close();
+      try {
+        await folder?.delete(recursive: true);
+      } on Object {
+        // A folder in the account's temporary files; nothing else uses it.
+      }
+    }
+  }
+
   Future<dynamic> _handle(MethodCall call) async {
     switch (call.method) {
       case 'connected':
@@ -112,6 +195,7 @@ class FaxWindowProcess {
       case 'ended':
         final was = _connected;
         _connected = false;
+        _socket = null;
         _connecting?.complete(false);
         _connecting = null;
         // A window that ended while it showed a printout: the printout stays in Fax
@@ -120,8 +204,19 @@ class FaxWindowProcess {
     }
   }
 
-  Future<bool> _send(Map<String, Object?> message) async =>
-      await _channel.invokeMethod<bool>('send', jsonEncode(message)).catchError((Object _) => false) ?? false;
+  Future<bool> _send(Map<String, Object?> message) async {
+    if (!Platform.isWindows) {
+      final socket = _socket;
+      if (socket == null) return false;
+      try {
+        socket.writeln(jsonEncode(message));
+        return true;
+      } on Object {
+        return false;
+      }
+    }
+    return await _channel.invokeMethod<bool>('send', jsonEncode(message)).catchError((Object _) => false) ?? false;
+  }
 
   Future<void> state(PopupMessage data) => _send({'type': 'state', 'data': _encode(data)});
 

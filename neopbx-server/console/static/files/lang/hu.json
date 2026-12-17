@@ -8300,7 +8300,7 @@
     "value": "Érték",
     "value_hint_dtmf": "Számjegyek, * és #, amelyeket a telefon hívás közben küld, például ajtónyitó kód.",
     "value_hint_park": "A közös parkolóhely száma.",
-    "value_hint_queue_login": "A sor száma, vagy üres minden sorhoz.",
+    "value_hint_queue_login": "A sor száma, vagy üres minden sorhoz. A lámpa világít, amíg az ügynök be van jelentkezve; minden sornál, amíg legalább egybe be van jelentkezve.",
     "value_hint_speed_dial": "Belső vagy külső szám, vagy kód, például *20*.",
     "value_hint_status": "Az állapot, amelyre vált, például dnd vagy away."
   },
@@ -11292,6 +11292,8 @@
       "reset_title": "Visszavonod az összes módosítást?",
       "sheet_subtitle": "Nyelv: {lang}",
       "template_common": "Minden levélben közös",
+      "template_fax_forwarded": "Kolléga által továbbított fax",
+      "template_live_chat": "Élő csevegés: üzenet a weboldalról és átirat",
       "text_button": "Gomb",
       "text_fact": "Adat",
       "text_footer": "Lábléc",
@@ -11369,6 +11371,7 @@
     "storage": {
       "area_backups": "Biztonsági mentések",
       "area_call_journal": "Hívásnapló",
+      "area_chat_files": "Csevegőfájlok",
       "area_database": "Adatbázis",
       "area_event_log": "Eseménynapló",
       "area_fax": "Faxok",

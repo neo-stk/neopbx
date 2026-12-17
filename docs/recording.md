@@ -99,10 +99,25 @@ by the time each track started, writes it to `<media>/recordings/YYYY/MM/<id>.wa
 `.wav.enc`), stores size, SHA-256, length and pauses, and deletes Asterisk's copies. A track Asterisk
 never reported done is fetched after 30 seconds anyway. Spans a stopped server left are finished at
 the next start from what Asterisk kept, cut where their stop was asked for, or marked failed
-(`server_stopped`).
+(`server_stopped`); a span whose call the new server took over is not one of them, and neither is
+one Asterisk still writes (`GET /recordings/live/{name}`), which is looked at again later.
 
 Asterisk does not make its `recording/` folder; the installs do (`docker/entrypoint.sh`,
 `install/neopbx.sh`, `install/neopbx-docker.sh`, the call test harness).
+
+### Across a restart
+
+A recording that runs when the server restarts or updates goes on (#2016). Asterisk keeps writing
+the files, of the bridge or of the snoop channels, and the call's adoption snapshot holds what the
+recorder needs: the span, its tracks and when each started, and whether it is paused, stopped or
+was refused. The new server's recorder takes the span over (`engine.CompanionTakeover`): it plays
+no second notice and starts no second recording, the journal's `recording` segment stays one
+segment, and the one file covers the call before and after the restart, with the pauses in their
+places. A recording someone stopped stays stopped. A notice that was playing at the restart is
+played again, and the recording starts after it as usual. A stop that was out at the restart is
+asked again, and no new recording starts until it is answered. The recording keeps the retention
+of the rule that started it. What a caller said about recording in a call flow is in the call's
+snapshot from the moment they said it, so a "no" holds after a restart in every state of the call.
 
 ### Pausing
 

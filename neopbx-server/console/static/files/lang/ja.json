@@ -8300,7 +8300,7 @@
     "value": "値",
     "value_hint_dtmf": "通話中に電話機が送る数字、* と #。たとえばドア開錠コード。",
     "value_hint_park": "共有パーク枠の番号。",
-    "value_hint_queue_login": "キューの番号。空欄ならすべてのキュー。",
+    "value_hint_queue_login": "キューの番号。空欄ならすべてのキュー。ログイン中はランプが点灯します。すべてのキューの場合は、1つ以上にログインしている間です。",
     "value_hint_speed_dial": "内線または外線の番号、または *20* などのコード。",
     "value_hint_status": "切り替え先のステータス。たとえば dnd や away。"
   },
@@ -11292,6 +11292,8 @@
       "reset_title": "すべての変更を元に戻しますか？",
       "sheet_subtitle": "言語：{lang}",
       "template_common": "すべてのメールで共通",
+      "template_fax_forwarded": "同僚が転送したFAX",
+      "template_live_chat": "ライブチャット: ウェブサイトからのメッセージと会話の記録",
       "text_button": "ボタン",
       "text_fact": "項目",
       "text_footer": "フッター",
@@ -11369,6 +11371,7 @@
     "storage": {
       "area_backups": "バックアップ",
       "area_call_journal": "通話履歴",
+      "area_chat_files": "チャットのファイル",
       "area_database": "データベース",
       "area_event_log": "イベントログ",
       "area_fax": "FAX",
