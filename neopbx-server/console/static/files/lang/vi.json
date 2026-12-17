@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Thêm người",
       "audio": "Âm thanh",
+      "camera": "Camera",
+      "camera_own": "Camera của bạn",
       "controls": "Điều khiển cuộc gọi",
       "duration": "Thời lượng cuộc gọi",
       "ended_after": "Cuộc gọi kết thúc sau {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Không tìm được tài khoản.",
     "time_zone": "Múi giờ",
     "time_zone_hint": "Cho giờ làm việc và báo cáo của phòng ban này.",
+    "video_calls": "Gọi video giữa đồng nghiệp",
+    "video_calls_hint": "Người của bộ phận có thể bật camera trong cuộc gọi giữa hai điện thoại web hoặc ứng dụng.",
     "zone_default": "Múi giờ của máy chủ"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Không liên lạc được với ai."
     },
     "error": {
+      "camera_denied": "Trình duyệt đang chặn camera. Hãy cho phép trên thanh địa chỉ để bật camera.",
+      "camera_unavailable": "Không thể bật camera. Có thể một chương trình khác đang dùng nó.",
       "device_disabled": "Điện thoại web của bạn đang tắt. Hãy nhờ quản trị viên bật lên.",
       "device_limit": "Bạn đã dùng số thiết bị tối đa được phép. Hãy gỡ một thiết bị trong Thiết bị của bạn ở phần cài đặt.",
       "device_removed": "Thiết bị này đã bị xóa. Hãy kết nối lại để thực hiện và nhận cuộc gọi tại đây.",

@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Legg til person",
       "audio": "Lyd",
+      "camera": "Kamera",
+      "camera_own": "Kameraet ditt",
       "controls": "Samtaleknapper",
       "duration": "Samtalens varighet",
       "ended_after": "Samtalen ble avsluttet etter {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Kunne ikke søke i kontoene.",
     "time_zone": "Tidssone",
     "time_zone_hint": "For åpningstider og rapporter for avdelingen.",
+    "video_calls": "Videosamtaler mellom kolleger",
+    "video_calls_hint": "Personene kan slå på kameraet i en samtale mellom to nettelefoner eller apper.",
     "zone_default": "Serverens tidssone"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Ingen kunne nås."
     },
     "error": {
+      "camera_denied": "Nettleseren blokkerer kameraet. Tillat det i adressefeltet for å slå det på.",
+      "camera_unavailable": "Kameraet kunne ikke slås på. Kanskje et annet program bruker det.",
       "device_disabled": "Nettelefonen din er slått av. Be en administrator om å slå den på.",
       "device_limit": "Du bruker allerede så mange enheter som du har lov til. Fjern én under Dine enheter i innstillingene.",
       "device_removed": "Denne enheten ble fjernet. Koble til på nytt for å ringe og motta samtaler her.",

@@ -42,6 +42,11 @@ export interface Media {
 	silence(): { stream: MediaStream; stop(): void };
 	/** A stream of one track: each call sends its own clone of the microphone. */
 	streamOf(track: MediaStreamTrack): MediaStream;
+	/**
+	 * Opens the camera, only on the person's click (#396). Rejects with a
+	 * DOMException like microphone().
+	 */
+	camera(): Promise<MediaStream>;
 }
 
 /** A microphone error as the softphone's state. */
@@ -190,6 +195,12 @@ export function browserMedia(): Media {
 		},
 		streamOf(track) {
 			return new MediaStream([track]);
+		},
+		camera() {
+			return navigator.mediaDevices.getUserMedia({
+				audio: false,
+				video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }
+			});
 		},
 		async devices() {
 			const all = await navigator.mediaDevices.enumerateDevices();

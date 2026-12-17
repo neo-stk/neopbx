@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Add person",
       "audio": "Audio",
+      "camera": "Camera",
+      "camera_own": "Your camera",
       "controls": "Call controls",
       "duration": "Call duration",
       "ended_after": "Call ended after {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Could not search the accounts.",
     "time_zone": "Time zone",
     "time_zone_hint": "For office hours and reports of this department.",
+    "video_calls": "Video calls between colleagues",
+    "video_calls_hint": "Its people may turn their camera on in a call between two web callers or apps.",
     "zone_default": "Server time zone"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Nobody could be reached."
     },
     "error": {
+      "camera_denied": "The browser blocks the camera. Allow it in the address bar to turn it on.",
+      "camera_unavailable": "The camera could not be turned on. Another program may be using it.",
       "device_disabled": "Your web caller is switched off. Ask an administrator to switch it on.",
       "device_limit": "You already use as many devices as you may. Remove one under Your devices in the settings.",
       "device_removed": "This device was removed. Connect again to make and take calls here.",

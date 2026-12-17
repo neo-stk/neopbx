@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Tilføj person",
       "audio": "Lyd",
+      "camera": "Kamera",
+      "camera_own": "Dit kamera",
       "controls": "Opkaldsknapper",
       "duration": "Opkaldets varighed",
       "ended_after": "Opkald afsluttet efter {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Kontiene kunne ikke gennemsøges.",
     "time_zone": "Tidszone",
     "time_zone_hint": "Til åbningstider og rapporter for afdelingen.",
+    "video_calls": "Videoopkald mellem kolleger",
+    "video_calls_hint": "Dens personer kan tænde kameraet i et opkald mellem to webtelefoner eller apps.",
     "zone_default": "Serverens tidszone"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Ingen kunne nås."
     },
     "error": {
+      "camera_denied": "Browseren blokerer kameraet. Tillad det i adresselinjen for at tænde det.",
+      "camera_unavailable": "Kameraet kunne ikke tændes. Måske bruger et andet program det.",
       "device_disabled": "Din webtelefon er slået fra. Bed en administrator om at slå den til.",
       "device_limit": "Du bruger allerede så mange enheder, som du må. Fjern en under Dine enheder i indstillingerne.",
       "device_removed": "Denne enhed blev fjernet. Opret forbindelse igen for at foretage og modtage opkald her.",

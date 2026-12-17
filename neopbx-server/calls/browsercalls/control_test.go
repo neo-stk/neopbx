@@ -134,13 +134,23 @@ func body(r *http.Request) stepBody {
 	return b
 }
 
+// isBrowser says whether a device is a browser's: it has no phone of the
+// farm.
+func isBrowser(dev string) bool {
+	switch dev {
+	case browserDevice, secondDevice, videoDevice, audioDevice:
+		return true
+	}
+	return false
+}
+
 func (c *control) phone(dev string) (*phonefarm.Phone, error) {
 	if dev == emergencyOperator && c.operator != nil {
 		return c.operator, nil
 	}
 	for _, d := range c.pbx.Devices() {
 		// The browsers' devices have no phone of the farm
-		if d == dev && d != browserDevice && d != secondDevice {
+		if d == dev && !isBrowser(d) {
 			return c.pbx.Phone(dev), nil
 		}
 	}
@@ -203,10 +213,11 @@ func (c *control) ownCalls(w http.ResponseWriter, r *http.Request) {
 		ID       string `json:"id"`
 		State    string `json:"state"`
 		DeviceID string `json:"device_id"`
+		Video    bool   `json:"video"`
 	}
 	out := []row{}
 	for _, oc := range list {
-		out = append(out, row{ID: oc.Call.ID, State: string(oc.Call.State), DeviceID: oc.DeviceID})
+		out = append(out, row{ID: oc.Call.ID, State: string(oc.Call.State), DeviceID: oc.DeviceID, Video: oc.Call.Video})
 	}
 	answer(w, map[string]any{"calls": out})
 }
@@ -326,6 +337,9 @@ func (c *control) act(w http.ResponseWriter, r *http.Request) {
 		err = call.WaitAnswered(ctx)
 	case "wait-ended":
 		err = call.WaitEnded(ctx)
+	case "offer-sdp":
+		answer(w, map[string]string{"sdp": call.OfferSDP()})
+		return
 	case "wait-failed":
 		var code int
 		code, err = call.WaitFailed(ctx)
@@ -524,7 +538,7 @@ func (c *control) idle(w http.ResponseWriter, r *http.Request) {
 	}
 	c.mu.Unlock()
 	for _, dev := range c.pbx.Devices() {
-		if dev == browserDevice || dev == secondDevice || (dev == deskDevice && !joined[dev]) {
+		if isBrowser(dev) || (dev == deskDevice && !joined[dev]) {
 			continue
 		}
 		ph, err := c.phone(dev)
@@ -538,6 +552,14 @@ func (c *control) idle(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := c.pbx.WaitOnline(ctx, dev); err != nil {
 			fail(w, err)
+			return
+		}
+	}
+	// The emergency operator's phone at the carrier too: a run longer
+	// than its registration left emergency calls without an operator
+	if c.operator != nil {
+		if err := c.operator.Register(ctx); err != nil {
+			fail(w, fmt.Errorf("register the operator again: %w", err))
 			return
 		}
 	}

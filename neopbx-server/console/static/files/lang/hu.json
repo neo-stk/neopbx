@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Személy hozzáadása",
       "audio": "Hang",
+      "camera": "Kamera",
+      "camera_own": "A kamerád",
       "controls": "Hívásvezérlők",
       "duration": "Hívás hossza",
       "ended_after": "A hívás véget ért, időtartam: {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "A fiókokban nem sikerült keresni.",
     "time_zone": "Időzóna",
     "time_zone_hint": "A részleg nyitvatartásához és jelentéseihez.",
+    "video_calls": "Videohívások a kollégák között",
+    "video_calls_hint": "Az emberei bekapcsolhatják a kamerájukat két webes telefon vagy alkalmazás közötti hívásban.",
     "zone_default": "A szerver időzónája"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Senkit sem lehetett elérni."
     },
     "error": {
+      "camera_denied": "A böngésző letiltja a kamerát. Engedélyezd a címsorban a bekapcsoláshoz.",
+      "camera_unavailable": "A kamerát nem sikerült bekapcsolni. Lehet, hogy egy másik program használja.",
       "device_disabled": "A webes telefonod ki van kapcsolva. Kérd meg egy rendszergazdát, hogy kapcsolja be.",
       "device_limit": "Már annyi eszközt használsz, amennyit szabad. Távolíts el egyet a beállítások Saját eszközök részében.",
       "device_removed": "Ez az eszköz el lett távolítva. Csatlakozzon újra, ha innen szeretne hívásokat indítani és fogadni.",

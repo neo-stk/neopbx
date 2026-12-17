@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Person hinzufügen",
       "audio": "Audio",
+      "camera": "Kamera",
+      "camera_own": "Deine Kamera",
       "controls": "Anrufsteuerung",
       "duration": "Anrufdauer",
       "ended_after": "Anruf nach {time} beendet",
@@ -3990,6 +3992,8 @@
     "search_failed": "Die Konten konnten nicht durchsucht werden.",
     "time_zone": "Zeitzone",
     "time_zone_hint": "Für Öffnungszeiten und Berichte dieser Abteilung.",
+    "video_calls": "Videoanrufe unter Kollegen",
+    "video_calls_hint": "Die Personen der Abteilung können in einem Anruf zwischen zwei Web-Telefonen oder Apps ihre Kamera einschalten.",
     "zone_default": "Zeitzone des Servers"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Niemand war erreichbar."
     },
     "error": {
+      "camera_denied": "Der Browser blockiert die Kamera. Erlaube sie in der Adressleiste, um sie einzuschalten.",
+      "camera_unavailable": "Die Kamera ließ sich nicht einschalten. Vielleicht nutzt sie ein anderes Programm.",
       "device_disabled": "Dein Web-Telefon ist ausgeschaltet. Bitte einen Administrator, es einzuschalten.",
       "device_limit": "Du nutzt schon so viele Geräte, wie du darfst. Entferne eines unter „Deine Geräte“ in den Einstellungen.",
       "device_removed": "Dieses Gerät wurde entfernt. Verbinde dich erneut, um hier anzurufen und Anrufe anzunehmen.",

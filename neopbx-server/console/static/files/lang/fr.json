@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Ajouter une personne",
       "audio": "Audio",
+      "camera": "Caméra",
+      "camera_own": "Votre caméra",
       "controls": "Commandes de l’appel",
       "duration": "Durée de l’appel",
       "ended_after": "Appel terminé après {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Impossible de rechercher les comptes.",
     "time_zone": "Fuseau horaire",
     "time_zone_hint": "Pour les horaires d'ouverture et les rapports de ce service.",
+    "video_calls": "Appels vidéo entre collègues",
+    "video_calls_hint": "Ses membres peuvent allumer leur caméra lors d'un appel entre deux téléphones web ou applications.",
     "zone_default": "Fuseau horaire du serveur"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Personne n'a pu être joint."
     },
     "error": {
+      "camera_denied": "Le navigateur bloque la caméra. Autorisez-la dans la barre d'adresse pour l'allumer.",
+      "camera_unavailable": "La caméra n'a pas pu être allumée. Un autre programme l'utilise peut-être.",
       "device_disabled": "Votre téléphone web est désactivé. Demandez à un administrateur de l'activer.",
       "device_limit": "Vous utilisez déjà autant d'appareils que permis. Retirez-en un sous Vos appareils dans les réglages.",
       "device_removed": "Cet appareil a été supprimé. Reconnectez-vous pour passer et recevoir des appels ici.",

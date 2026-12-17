@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Lisää henkilö",
       "audio": "Ääni",
+      "camera": "Kamera",
+      "camera_own": "Oma kamerasi",
       "controls": "Puhelun painikkeet",
       "duration": "Puhelun kesto",
       "ended_after": "Puhelu päättyi, kesto {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Tilejä ei voitu hakea.",
     "time_zone": "Aikavyöhyke",
     "time_zone_hint": "Osaston aukioloaikoja ja raportteja varten.",
+    "video_calls": "Videopuhelut kollegoiden kesken",
+    "video_calls_hint": "Sen henkilöt voivat laittaa kameran päälle kahden verkkopuhelimen tai sovelluksen välisessä puhelussa.",
     "zone_default": "Palvelimen aikavyöhyke"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Ketään ei tavoitettu."
     },
     "error": {
+      "camera_denied": "Selain estää kameran. Salli se osoiterivillä, jotta voit laittaa sen päälle.",
+      "camera_unavailable": "Kameraa ei voitu laittaa päälle. Ehkä toinen ohjelma käyttää sitä.",
       "device_disabled": "Selainpuhelimesi on pois päältä. Pyydä ylläpitäjää kytkemään se päälle.",
       "device_limit": "Käytät jo niin monta laitetta kuin saat. Poista yksi asetusten kohdassa Omat laitteet.",
       "device_removed": "Tämä laite poistettiin. Yhdistä uudelleen, jotta voit soittaa ja vastata puheluihin täällä.",

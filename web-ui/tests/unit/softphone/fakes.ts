@@ -139,6 +139,15 @@ export class FakeSession implements SipSession {
 	async replaceTrack(track: MediaStreamTrack) {
 		this.tracks.push(track);
 	}
+	/** The camera tracks setVideo was given, null for off */
+	video: (MediaStreamTrack | null)[] = [];
+	/** What setVideo answers: false for a call without a video line */
+	videoLine = true;
+	async setVideo(track: MediaStreamTrack | null) {
+		if (!this.videoLine) return false;
+		this.video.push(track);
+		return true;
+	}
 	/** What setMuted was told, in order */
 	mutes: boolean[] = [];
 	setMuted(muted: boolean) {
@@ -272,6 +281,16 @@ export class FakeMedia implements Media {
 	}
 	streamOf(track: MediaStreamTrack) {
 		return new FakeStream('own', track as unknown as FakeTrack) as unknown as MediaStream;
+	}
+	/** What the next camera() does: open it, or fail with that DOMException name */
+	nextCamera: 'ok' | 'NotAllowedError' | 'NotFoundError' = 'ok';
+	cameras: FakeTrack[] = [];
+	async camera() {
+		if (this.nextCamera !== 'ok') throw Object.assign(new Error(this.nextCamera), { name: this.nextCamera });
+		const t = new FakeTrack('camera');
+		t.kind = 'video';
+		this.cameras.push(t);
+		return { getVideoTracks: () => [t], getTracks: () => [t] } as unknown as MediaStream;
 	}
 	async microphone(deviceId: string) {
 		if (this.next === 'pending')

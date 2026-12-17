@@ -143,6 +143,36 @@ function callHandlers() {
 	};
 }
 
+test('a call that may carry video has the camera next to Mute, the far picture large and the own small (#396)', async () => {
+	const on = { ...callHandlers(), camera: vi.fn() };
+	const own = {} as MediaStream;
+	const far = {} as MediaStream;
+	const { rerender, unmount } = render(CallPanel, {
+		call: baseCall,
+		features: baseFeatures,
+		video: { on: false, busy: false, own: null, far: null },
+		on
+	});
+	const controls = screen.getByRole('group', { name: 'Call controls' });
+	const names = within(controls)
+		.getAllByRole('button')
+		.map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
+	expect(names.indexOf('Camera')).toBe(names.indexOf('Mute') + 1);
+	expect(screen.getByRole('button', { name: 'Camera' })).toHaveAttribute('aria-pressed', 'false');
+	expect(document.querySelectorAll('video')).toHaveLength(0);
+	await fireEvent.click(screen.getByRole('button', { name: 'Camera' }));
+	expect(on.camera).toHaveBeenCalledOnce();
+	await rerender({ call: baseCall, features: baseFeatures, video: { on: true, busy: false, own, far }, on });
+	expect(screen.getByRole('button', { name: 'Camera' })).toHaveAttribute('aria-pressed', 'true');
+	expect(document.querySelector('video.far')).toHaveAttribute('aria-label', 'Ben Kohl');
+	expect(document.querySelector('video.own')).toHaveAttribute('aria-label', 'Your camera');
+	unmount();
+	// An audio call: no camera, no pictures
+	render(CallPanel, { call: baseCall, features: baseFeatures, on });
+	expect(screen.queryByRole('button', { name: 'Camera' })).toBeNull();
+	expect(document.querySelectorAll('video')).toHaveLength(0);
+});
+
 test('the call screen says which number an outside call really shows (#402)', () => {
 	const { unmount } = render(CallPanel, {
 		call: { ...baseCall, shown: '+493023125002' },

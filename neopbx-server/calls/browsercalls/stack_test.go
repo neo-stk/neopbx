@@ -93,6 +93,19 @@ const (
 	deskDevice = "a2"
 )
 
+// The people of the video calls (#396): Dana's browser may carry video
+// like Ada's; Erik's department has video calls between colleagues off,
+// so his browser's endpoint offers audio only. Their pages sign in with
+// these test-only passwords (e2e/calls/harness.ts).
+const (
+	videoUser     = "dana"
+	videoPassword = "test-only-dana-password"
+	videoDevice   = "7004"
+	audioUser     = "erik"
+	audioPassword = "test-only-erik-password"
+	audioDevice   = "7005"
+)
+
 // emergencyOperator answers emergency calls at the carrier's sink.
 const emergencyOperator = "operator"
 
@@ -103,10 +116,12 @@ const browserTone = 2700
 func setup() calls.Setup {
 	return calls.Setup{
 		Extensions: []calls.Extension{
-			{ID: "ada", Number: "201", Name: "Ada Lang", Devices: []calls.Device{{ID: browserDevice, WebRTC: true},
+			{ID: "ada", Number: "201", Name: "Ada Lang", Devices: []calls.Device{{ID: browserDevice, WebRTC: true, Video: true},
 				{ID: secondDevice, WebRTC: true}, {ID: deskDevice, Offline: true}}},
 			{ID: "ben", Number: "202", Name: "Ben Kohl", Devices: []calls.Device{{ID: "b1"}}},
 			{ID: "cleo", Number: "203", Name: "Cleo Brandt", Devices: []calls.Device{{ID: "c1"}}},
+			{ID: videoUser, Number: "204", Name: "Dana Wolf", Devices: []calls.Device{{ID: videoDevice, WebRTC: true, Video: true}}},
+			{ID: audioUser, Number: "205", Name: "Erik Sommer", Devices: []calls.Device{{ID: audioDevice, WebRTC: true}}},
 		},
 		RingTimeout:  45 * time.Second,
 		PhoneTimeout: 20 * time.Second,
@@ -292,6 +307,12 @@ func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, 
 	id, c := setupOwner(t, base, pool)
 	seedAdasPhone(t, c, base, db, id)
 	devices.Add(id, browserDevice, "201", "Ada Lang", pbx.DevicePassword(browserDevice))
+	for _, u := range []struct{ user, password, device, number, name string }{
+		{videoUser, videoPassword, videoDevice, "204", "Dana Wolf"},
+		{audioUser, audioPassword, audioDevice, "205", "Erik Sommer"},
+	} {
+		devices.Add(addColleague(t, c, base, u.user, u.password), u.device, u.number, u.name, pbx.DevicePassword(u.device))
+	}
 	devices.AddClient(id, secondClient, secondDevice, "201", "Ada Lang", pbx.DevicePassword(secondDevice))
 	return consoleServer{url: base, proxy: srv.WebCaller(), handler: srv, ip: sb.IP}
 }
@@ -389,6 +410,34 @@ func seedAdasPhone(t *testing.T, c *http.Client, base string, db *store.DB, acco
 		browserDevice, ext, now, now); err != nil {
 		t.Fatalf("Ada's web device: %v", err)
 	}
+}
+
+// addColleague makes an account of the setup's department with a
+// password, for a second browser in a call (#396), and returns its id.
+func addColleague(t *testing.T, c *http.Client, base, username, password string) int64 {
+	t.Helper()
+	var depts struct {
+		Data struct {
+			Items []struct {
+				ID string `json:"id"`
+			} `json:"items"`
+		} `json:"data"`
+	}
+	getJSON(t, c, base+"/api/departments", &depts)
+	var made struct {
+		Data struct {
+			User struct {
+				ID string `json:"id"`
+			} `json:"user"`
+		} `json:"data"`
+	}
+	postJSON(t, c, base, "/api/users", map[string]any{"username": username, "password": password, "role": "user",
+		"department_id": depts.Data.Items[0].ID}, &made)
+	var id int64
+	if _, err := fmt.Sscan(made.Data.User.ID, &id); err != nil || id == 0 {
+		t.Fatalf("account %s: id %q", username, made.Data.User.ID)
+	}
+	return id
 }
 
 // postJSON sends a write as the client, with its CSRF token, and reads

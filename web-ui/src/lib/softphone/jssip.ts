@@ -158,7 +158,13 @@ class JsSIPSession implements SipSession {
 		// a re-INVITE): JsSIP answers re-INVITEs by itself.
 		const watch = (pc: RTCPeerConnection) => {
 			pc.addEventListener('track', (ev) => {
-				const stream = ev.streams[0] ?? new MediaStream([ev.track]);
+				if (ev.track.kind === 'video') {
+					this.followVideo(ev.track);
+					return;
+				}
+				// Only the audio goes to the speaker: a stream with the far
+				// video would take the audio element's place
+				const stream = new MediaStream([ev.track]);
 				this.trackSeen = true;
 				this.on_.get('track')?.(stream);
 			});
@@ -172,6 +178,23 @@ class JsSIPSession implements SipSession {
 			watch(e.peerconnection);
 			this.applyMute();
 		});
+	}
+
+	/**
+	 * The far side's video track: a stream while pictures arrive, null
+	 * while they don't (the far camera is off, or the line only receives).
+	 */
+	private farVideo: MediaStream | null = null;
+
+	private followVideo(track: MediaStreamTrack) {
+		const say = () => {
+			this.farVideo = track.readyState === 'live' && !track.muted ? new MediaStream([track]) : null;
+			this.on_.get('video')?.(this.farVideo);
+		};
+		track.addEventListener('mute', say);
+		track.addEventListener('unmute', say);
+		track.addEventListener('ended', say);
+		say();
 	}
 
 	answer(stream: MediaStream) {
@@ -269,6 +292,17 @@ class JsSIPSession implements SipSession {
 		this.syncTrack();
 	}
 
+	async setVideo(track: MediaStreamTrack | null): Promise<boolean> {
+		const pc = this.rtc.connection;
+		const line = pc
+			?.getTransceivers()
+			.find((t) => t.receiver.track.kind === 'video' && t.currentDirection !== 'stopped' && t.mid !== null);
+		if (!pc || !line || line.currentDirection === 'inactive') return false;
+		await line.sender.replaceTrack(track);
+		line.direction = track ? 'sendrecv' : 'recvonly';
+		return this.rtc.renegotiate({ useUpdate: false }, () => undefined);
+	}
+
 	peerConnection(): RTCPeerConnection | null {
 		return this.rtc.connection ?? null;
 	}
@@ -278,9 +312,14 @@ class JsSIPSession implements SipSession {
 		// A track that arrived before the listener came is handed over now.
 		if (event === 'track' && this.trackSeen) {
 			const pc = this.rtc.connection;
-			const tracks = pc?.getReceivers().map((r) => r.track) ?? [];
+			const tracks =
+				pc
+					?.getReceivers()
+					.map((r) => r.track)
+					.filter((t) => t.kind === 'audio') ?? [];
 			if (tracks.length) (fn as SessionEvents['track'])(new MediaStream(tracks));
 		}
+		if (event === 'video' && this.farVideo) (fn as SessionEvents['video'])(this.farVideo);
 	}
 }
 
@@ -374,6 +413,9 @@ class JsSIPUA implements SipUA {
 		const rtc = this.ua.call(target, {
 			mediaStream: stream,
 			pcConfig: pcConfig(),
+			// A video line that only receives: no camera is asked for until
+			// the person turns theirs on (#396)
+			rtcOfferConstraints: { offerToReceiveAudio: true, offerToReceiveVideo: true },
 			...(headers?.length ? { extraHeaders: headers } : {})
 		});
 		return new JsSIPSession(rtc);

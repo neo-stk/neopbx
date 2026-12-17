@@ -1841,6 +1841,8 @@
     "call": {
       "add": "新增人員",
       "audio": "音訊",
+      "camera": "攝影機",
+      "camera_own": "你的攝影機",
       "controls": "通話控制",
       "duration": "通話時間",
       "ended_after": "通話已結束，時間 {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "無法搜尋帳戶。",
     "time_zone": "時區",
     "time_zone_hint": "用於此部門的工作時間和報告。",
+    "video_calls": "同事之間的視訊通話",
+    "video_calls_hint": "其成員可以在兩個網頁電話或應用程式之間的通話中開啟攝影機。",
     "zone_default": "伺服器時區"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "無法聯絡到任何人。"
     },
     "error": {
+      "camera_denied": "瀏覽器封鎖了攝影機。請在網址列中允許後再開啟。",
+      "camera_unavailable": "無法開啟攝影機。可能有其他程式正在使用它。",
       "device_disabled": "你的網頁電話已關閉。請管理員將它開啟。",
       "device_limit": "你使用的裝置已達上限。請在設定的「你的裝置」中移除一台。",
       "device_removed": "此裝置已被移除。重新連線後即可在此撥打和接聽電話。",

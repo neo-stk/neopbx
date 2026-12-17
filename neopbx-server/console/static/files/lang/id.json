@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Tambah orang",
       "audio": "Audio",
+      "camera": "Kamera",
+      "camera_own": "Kamera Anda",
       "controls": "Kontrol panggilan",
       "duration": "Durasi panggilan",
       "ended_after": "Panggilan berakhir setelah {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Akun tidak dapat dicari.",
     "time_zone": "Zona waktu",
     "time_zone_hint": "Untuk jam kerja dan laporan departemen ini.",
+    "video_calls": "Panggilan video antar rekan kerja",
+    "video_calls_hint": "Orang-orangnya dapat menyalakan kamera dalam panggilan antara dua telepon web atau aplikasi.",
     "zone_default": "Zona waktu server"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Tidak ada yang bisa dihubungi."
     },
     "error": {
+      "camera_denied": "Browser memblokir kamera. Izinkan di bilah alamat untuk menyalakannya.",
+      "camera_unavailable": "Kamera tidak dapat dinyalakan. Mungkin program lain sedang menggunakannya.",
       "device_disabled": "Telepon web Anda dimatikan. Minta administrator untuk menyalakannya.",
       "device_limit": "Anda sudah memakai perangkat sebanyak yang diizinkan. Hapus satu di Perangkat Anda pada pengaturan.",
       "device_removed": "Perangkat ini telah dihapus. Hubungkan kembali untuk melakukan dan menerima panggilan di sini.",

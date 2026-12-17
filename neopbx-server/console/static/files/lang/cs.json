@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Přidat osobu",
       "audio": "Zvuk",
+      "camera": "Kamera",
+      "camera_own": "Vaše kamera",
       "controls": "Ovládání hovoru",
       "duration": "Délka hovoru",
       "ended_after": "Hovor skončil po {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Účty se nepodařilo prohledat.",
     "time_zone": "Časové pásmo",
     "time_zone_hint": "Pro otevírací dobu a přehledy tohoto oddělení.",
+    "video_calls": "Videohovory mezi kolegy",
+    "video_calls_hint": "Jeho lidé mohou zapnout kameru při hovoru mezi dvěma webovými telefony nebo aplikacemi.",
     "zone_default": "Časové pásmo serveru"
   },
   "desktop": {
@@ -10885,6 +10889,8 @@
       "unavailable": "Nikoho se nepodařilo zastihnout."
     },
     "error": {
+      "camera_denied": "Prohlížeč blokuje kameru. Povolte ji v adresním řádku, abyste ji mohli zapnout.",
+      "camera_unavailable": "Kameru se nepodařilo zapnout. Možná ji používá jiný program.",
       "device_disabled": "Tvůj webový telefon je vypnutý. Požádej správce, aby ho zapnul.",
       "device_limit": "Už používáte tolik zařízení, kolik smíte. Odeberte jedno v nastavení v části Vaše zařízení.",
       "device_removed": "Toto zařízení bylo odebráno. Připojte se znovu, abyste zde mohli volat a přijímat hovory.",

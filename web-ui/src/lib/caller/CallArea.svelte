@@ -19,7 +19,7 @@
 	import { mini } from './mini.svelte.ts';
 	import { secondNow } from './tick.svelte.ts';
 	import type { CallSnapshot } from '#lib/softphone/types.ts';
-	import type { CallFeatures } from './types.ts';
+	import type { CallFeatures, VideoView } from './types.ts';
 	import { ringingCalls, ui, upCalls } from './ui.svelte.ts';
 	import {
 		callView,
@@ -79,6 +79,33 @@
 			!caller.colleagues.some((x) => sameNumber(x.number, current.remote.number))
 	);
 	const ownCall = $derived(current ? caller.ownCallOf(current) : null);
+
+	// Video between two web devices (#396): the server says when the call
+	// may carry it; the camera goes on only by the person's click
+	let cameraBusy = $state(false);
+	const video = $derived.by((): VideoView | null => {
+		if (!current || current.state !== 'active' || !ownCall?.video) return null;
+		const v = caller.phone?.phone.videoOf(current.id) ?? { own: null, far: null };
+		return { on: current.camera, busy: cameraBusy, own: v.own, far: current.far_video ? v.far : null };
+	});
+	// The call left the two web devices (a transfer to a desk phone, a
+	// third party, a queue): the camera goes off and the call stays
+	$effect(() => {
+		if (current?.camera && ownCall && !ownCall.video) caller.phone?.phone.turnOffCamera(current.id);
+	});
+
+	async function toggleCamera() {
+		if (!current || cameraBusy) return;
+		cameraBusy = true;
+		try {
+			if (current.camera) caller.phone?.phone.turnOffCamera(current.id);
+			else await caller.phone?.phone.turnOnCamera(current.id);
+		} catch (err) {
+			ui.say(ui.errorText(err));
+		} finally {
+			cameraBusy = false;
+		}
+	}
 	// The number the outside call really shows, once its line took it: the
 	// routing may use another line than the chosen number's (#402)
 	const shown = $derived(
@@ -200,8 +227,10 @@
 			turnOn: () => void turnOnMicrophone(current.id),
 			busy: micBusy
 		}}
+		{video}
 		on={{
 			mute: () => ui.toggleMute(),
+			camera: () => void toggleCamera(),
 			hold: () => ui.toggleHold(current),
 			keypad: (a) => ui.openSheet('keypad', a),
 			audio: (a) => ui.openSheet('audio', a),

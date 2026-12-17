@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Adicionar pessoa",
       "audio": "Áudio",
+      "camera": "Câmara",
+      "camera_own": "A sua câmara",
       "controls": "Controles da chamada",
       "duration": "Duração da chamada",
       "ended_after": "Chamada encerrada após {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Não foi possível procurar as contas.",
     "time_zone": "Fuso horário",
     "time_zone_hint": "Para o horário e os relatórios deste departamento.",
+    "video_calls": "Videochamadas entre colegas",
+    "video_calls_hint": "As suas pessoas podem ligar a câmara numa chamada entre dois telefones web ou aplicações.",
     "zone_default": "Fuso horário do servidor"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Não foi possível contactar ninguém."
     },
     "error": {
+      "camera_denied": "O navegador bloqueia a câmara. Permita-a na barra de endereço para a ligar.",
+      "camera_unavailable": "Não foi possível ligar a câmara. Talvez outro programa a esteja a usar.",
       "device_disabled": "O seu telefone web está desligado. Peça a um administrador que o ligue.",
       "device_limit": "Você já usa todos os dispositivos permitidos. Remova um em Seus dispositivos, nas configurações.",
       "device_removed": "Este dispositivo foi removido. Ligue-se novamente para fazer e receber chamadas aqui.",

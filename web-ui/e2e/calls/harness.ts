@@ -18,12 +18,12 @@ const PASSWORD = process.env.CALLS_PASSWORD ?? '';
 export const TONES = [1550, 1700, 1900, 2000, 2200, 2500, 2700, 2800];
 
 /** Signs the browser's account in; the page's context keeps the cookie. */
-export async function signIn(page: Page): Promise<void> {
+export async function signIn(page: Page, username = USER, password = PASSWORD): Promise<void> {
 	const state = (await (await page.request.get('/api/auth/state')).json()) as {
 		data: { csrf_token: string };
 	};
 	const res = await page.request.post('/api/auth/login', {
-		data: { username: USER, password: PASSWORD, remember: false },
+		data: { username, password, remember: false },
 		headers: { 'X-CSRF-Token': state.data.csrf_token, Accept: 'application/json' }
 	});
 	expect(res.ok(), `sign-in: ${res.status()}`).toBe(true);
@@ -512,4 +512,96 @@ export async function shot(page: Page, name: string): Promise<void> {
 	}
 	await page.emulateMedia({ colorScheme: null });
 	if (size) await page.setViewportSize(size);
+}
+
+/** A colleague with a browser of their own in the Go harness (#396): their extension in the phone farm. */
+export interface Colleague {
+	user: string;
+	password: string;
+	extension: { id: string; number: string; name: string };
+	device: string;
+}
+
+/** Dana: her browser may carry video, like Ada's. */
+export const DANA: Colleague = {
+	user: 'dana',
+	password: 'test-only-dana-password',
+	extension: { id: 'dana', number: '204', name: 'Dana Wolf' },
+	device: '7004'
+};
+
+/** Erik: his department has video calls between colleagues off, so his browser offers audio only. */
+export const ERIK: Colleague = {
+	user: 'erik',
+	password: 'test-only-erik-password',
+	extension: { id: 'erik', number: '205', name: 'Erik Sommer' },
+	device: '7005'
+};
+
+/** Ada as a colleague record, for the helpers below. */
+export const ADA: Colleague = {
+	user: USER,
+	password: PASSWORD,
+	extension: { id: 'ada', number: '201', name: 'Ada Lang' },
+	device: '7001'
+};
+
+/**
+ * Answers the person's profile with their farm extension, as
+ * serveAdasProfile does for Ada, and GET /api/me/calls from the engine's
+ * own calls of that extension, with the video mark (#396).
+ */
+export async function serveColleague(page: Page, who: Colleague): Promise<void> {
+	await page.route('**/api/webcaller/me', async (route: Route) => {
+		try {
+			const res = await route.fetch();
+			const body = (await res.json()) as { data: { extension: unknown } };
+			body.data.extension = { ...who.extension, department_id: '1', enabled: true };
+			await route.fulfill({ response: res, json: body });
+		} catch {
+			// The page or its context closed while the profile was asked for
+		}
+	});
+	await page.route('**/api/me/calls?**', async (route: Route) => {
+		const engine = (await (await fetch(`${CONTROL}/own-calls/${who.extension.id}`)).json()) as {
+			calls: { id: string; state: string; device_id: string; video: boolean }[];
+		};
+		const items = engine.calls.map((c) => ({
+			id: c.id,
+			state: c.state,
+			direction: 'internal',
+			device_id: c.device_id,
+			device_name: 'Chrome on Linux',
+			ringing_device_ids: [],
+			remote: { extension_id: '', extension: '', name: '', device_id: '', number: '', trunk_id: '' },
+			called: null,
+			on_hold: false,
+			emergency: false,
+			help_line: false,
+			movable: false,
+			move: null,
+			started_at: new Date().toISOString(),
+			answered_at: null,
+			video: c.video
+		}));
+		await route.fulfill({
+			json: { success: true, data: { items, total: items.length, limit: 500, offset: 0 } }
+		});
+	});
+}
+
+/** What the far side of a farm phone's incoming call was offered: the SDP of its INVITE. */
+export async function offerSDP(call: PhoneCall): Promise<string> {
+	return (await call.do('offer-sdp')).sdp as string;
+}
+
+/** Whether a page shows pictures in a video element of the call screen, moving ones. */
+export async function showsPictures(page: Page, selector: string): Promise<boolean> {
+	return page.evaluate(async (sel) => {
+		const v = document.querySelector<HTMLVideoElement>(sel);
+		if (!v || v.videoWidth === 0) return false;
+		const before = v.currentTime;
+		await new Promise((r) => setTimeout(r, 500));
+		return v.currentTime > before;
+	}, selector);
 }
