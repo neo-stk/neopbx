@@ -106,6 +106,8 @@
       "registered": null,
       "registers": true,
       "registration": "",
+      "server": "",
+      "server_since": null,
       "since": null,
       "since_at_least": false,
       "state": "no_engine",

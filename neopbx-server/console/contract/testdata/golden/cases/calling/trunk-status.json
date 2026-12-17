@@ -135,6 +135,8 @@
       "registered": null,
       "registers": false,
       "registration": "",
+      "server": "",
+      "server_since": null,
       "since": null,
       "since_at_least": false,
       "state": "off",
