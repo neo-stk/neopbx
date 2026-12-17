@@ -376,7 +376,8 @@ as `compose.yml.prev`) and itself into `/opt/neopbx`. Then it adds the settings 
 checks the folders, loads or pulls the images, and:
 
 1. Recreates the server when its image or configuration changed, and waits until it is healthy.
-   Calls that are up go on; new calls take the failsafe for those seconds.
+   Calls that are up go on ([updates.md](updates.md#calls-during-an-update)); new calls take the
+   failsafe for those seconds.
 2. Recreates Asterisk only when its image changed and no call is up. Asterisk counts the calls
    itself (`core show calls`), so the script needs no sign-in. With calls up, or when Asterisk
    does not answer the question, it keeps the old Asterisk and says so; `update --force`
