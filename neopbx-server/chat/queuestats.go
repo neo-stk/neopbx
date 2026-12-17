@@ -29,6 +29,10 @@ import (
 //     writes the queue and the wait into its "taken" line, as the internal
 //     vars _queue_id and _waited_ms, which the API leaves out. So the take
 //     counts for the queue it waited in, also after the chat moved on.
+//   - So does every other end of the wait: the line of a close (by a
+//     person, the idle close, a web chat's end) and of a hand on to a
+//     person or a destination. The queue reports read these lines
+//     (reports/defs_queues.go).
 //
 // The SLA share follows the calls': the chats taken within the queue's SLA
 // time over the chats taken; a chat that ended untaken is not in it, as a
@@ -214,9 +218,10 @@ func waitSince(ctx context.Context, q store.Querier, id int64) (time.Time, error
 	return created.Time, nil
 }
 
-// takeVars adds to the vars of a take the queue the chat waited for and
-// how long, when it waited for one.
-func (s *Service) takeVars(ctx context.Context, q store.Querier, c conversationRow, vars map[string]string) error {
+// waitVars adds to the vars of the line that ends a chat's wait (a take,
+// a close, a hand on) the queue the chat waited for and how long, when it
+// waited for one.
+func (s *Service) waitVars(ctx context.Context, q store.Querier, c conversationRow, vars map[string]string) error {
 	if c.Kind != KindExternal || c.State != StateWaiting || c.AssigneeID.Valid || c.DestinationKind != queues.Kind {
 		return nil
 	}

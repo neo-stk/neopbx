@@ -1,0 +1,354 @@
+{
+ "id": "reports/queue-chats",
+ "request": {
+  "method": "GET",
+  "path": "/api/reports/queue_chats"
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out"
+   ],
+   "status": 401,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.from",
+    "data.to"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "session_required",
+     "error": "Sign in to continue.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "user",
+    "receptionist",
+    "group_admin",
+    "system_admin"
+   ],
+   "status": 403,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.from",
+    "data.to"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "permission_denied",
+     "error": "You do not have the permission report.view.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "manager"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.from",
+    "data.to"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "columns": [
+       {
+        "key": "queue_id",
+        "label": "Queue",
+        "type": "text"
+       },
+       {
+        "key": "queue",
+        "label": "Queue",
+        "type": "text"
+       },
+       {
+        "key": "name",
+        "label": "Name",
+        "type": "text"
+       },
+       {
+        "key": "sla_seconds",
+        "label": "SLA time (s)",
+        "type": "seconds"
+       },
+       {
+        "key": "chats",
+        "label": "Chats",
+        "type": "count"
+       },
+       {
+        "key": "chats_taken",
+        "label": "Taken",
+        "type": "count"
+       },
+       {
+        "key": "chats_not_taken",
+        "label": "Not taken",
+        "type": "count"
+       },
+       {
+        "key": "chats_taken_in_sla",
+        "label": "Taken within SLA",
+        "type": "count"
+       },
+       {
+        "key": "sla_percent",
+        "label": "SLA %",
+        "type": "percent"
+       },
+       {
+        "key": "wait_ms_avg",
+        "label": "Average wait",
+        "type": "duration_ms"
+       },
+       {
+        "key": "wait_ms_max",
+        "label": "Longest wait",
+        "type": "duration_ms"
+       }
+      ],
+      "from": "<volatile>",
+      "items": [],
+      "limit": 100,
+      "name": "Queue chats",
+      "note": "",
+      "offset": 0,
+      "report": "queue_chats",
+      "time_zone": "Europe/Berlin",
+      "to": "<volatile>",
+      "total": 0,
+      "totals": {
+       "chats": 0,
+       "chats_not_taken": 0,
+       "chats_taken": 0,
+       "chats_taken_in_sla": 0,
+       "name": null,
+       "queue": null,
+       "queue_id": null,
+       "sla_percent": null,
+       "sla_seconds": null,
+       "wait_ms_avg": null,
+       "wait_ms_max": 0
+      },
+      "words": {}
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.from",
+    "data.to"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "columns": [
+       {
+        "key": "queue_id",
+        "label": "Queue",
+        "type": "text"
+       },
+       {
+        "key": "queue",
+        "label": "Queue",
+        "type": "text"
+       },
+       {
+        "key": "name",
+        "label": "Name",
+        "type": "text"
+       },
+       {
+        "key": "sla_seconds",
+        "label": "SLA time (s)",
+        "type": "seconds"
+       },
+       {
+        "key": "chats",
+        "label": "Chats",
+        "type": "count"
+       },
+       {
+        "key": "chats_taken",
+        "label": "Taken",
+        "type": "count"
+       },
+       {
+        "key": "chats_not_taken",
+        "label": "Not taken",
+        "type": "count"
+       },
+       {
+        "key": "chats_taken_in_sla",
+        "label": "Taken within SLA",
+        "type": "count"
+       },
+       {
+        "key": "sla_percent",
+        "label": "SLA %",
+        "type": "percent"
+       },
+       {
+        "key": "wait_ms_avg",
+        "label": "Average wait",
+        "type": "duration_ms"
+       },
+       {
+        "key": "wait_ms_max",
+        "label": "Longest wait",
+        "type": "duration_ms"
+       }
+      ],
+      "from": "<volatile>",
+      "items": [
+       {
+        "chats": 0,
+        "chats_not_taken": 0,
+        "chats_taken": 0,
+        "chats_taken_in_sla": 0,
+        "name": "Support line",
+        "queue": "700",
+        "queue_id": "<id>",
+        "sla_percent": null,
+        "sla_seconds": 30,
+        "wait_ms_avg": null,
+        "wait_ms_max": 0
+       },
+       {
+        "chats": 0,
+        "chats_not_taken": 0,
+        "chats_taken": 0,
+        "chats_taken_in_sla": 0,
+        "name": "Sales",
+        "queue": "710",
+        "queue_id": "<id>",
+        "sla_percent": null,
+        "sla_seconds": 20,
+        "wait_ms_avg": null,
+        "wait_ms_max": 0
+       },
+       {
+        "chats": 0,
+        "chats_not_taken": 0,
+        "chats_taken": 0,
+        "chats_taken_in_sla": 0,
+        "name": "Billing questions",
+        "queue": "720",
+        "queue_id": "{manager}",
+        "sla_percent": null,
+        "sla_seconds": 20,
+        "wait_ms_avg": null,
+        "wait_ms_max": 0
+       }
+      ],
+      "limit": 100,
+      "name": "Queue chats",
+      "note": "",
+      "offset": 0,
+      "report": "queue_chats",
+      "time_zone": "Europe/Berlin",
+      "to": "<volatile>",
+      "total": 3,
+      "totals": {
+       "chats": 0,
+       "chats_not_taken": 0,
+       "chats_taken": 0,
+       "chats_taken_in_sla": 0,
+       "name": null,
+       "queue": null,
+       "queue_id": null,
+       "sla_percent": null,
+       "sla_seconds": null,
+       "wait_ms_avg": null,
+       "wait_ms_max": 0
+      },
+      "words": {}
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

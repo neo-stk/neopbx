@@ -1,14 +1,18 @@
 package chat
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
+	"github.com/neodeskapp/neopbx/neopbx-server/reports"
 )
 
 // toldAgents is the call side that also hears which queues' chats changed.
@@ -229,6 +233,87 @@ func TestQueueChatChangesTellTheQueue(t *testing.T) {
 		must(w.s.Close(w.ctx, w.viewer(w.mia), act, b))
 		if got := told.take(); !slices.Contains(got, idText(sales)) {
 			t.Errorf("a close told %v", got)
+		}
+	})
+}
+
+// Every end of a chat's wait for a queue keeps the queue and the wait in
+// its line, which the queue chats report reads (#523): a take, a close
+// and a hand on. A close of a chat that no longer waited keeps nothing,
+// and the API shows none of it.
+func TestTheEndOfAChatsWaitFeedsTheQueueChatsReport(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newQueueWorld(t, db, "hunt", 3, false)
+		sales := w.secondQueue()
+		a := w.chat()
+		w.clock.add(10 * time.Second)
+		must(w.s.Take(w.ctx, w.viewer(w.ben), act, a))
+		b := w.chat()
+		w.clock.add(40 * time.Second)
+		must(w.s.Close(w.ctx, w.viewer(w.mia), act, b))
+		c := w.chat()
+		w.clock.add(30 * time.Second)
+		must(w.s.Transfer(w.ctx, w.viewer(w.mia), act, c, TransferInput{Destination: &calling.Destination{Kind: "queue", ID: idText(sales)}}))
+		w.clock.add(5 * time.Second)
+		must(w.s.Take(w.ctx, w.viewer(w.mia), act, c))
+		d := w.chat()
+		w.clock.add(25 * time.Second)
+		must(w.s.Take(w.ctx, w.viewer(w.ben), act, d))
+		w.clock.add(time.Minute)
+		must(w.s.Close(w.ctx, w.viewer(w.ben), act, d))
+
+		lines := map[string]string{}
+		rows, err := db.Query(w.ctx, `SELECT conversation_id, system_code, system_vars FROM chat_messages WHERE author_kind = 'system' ORDER BY id`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for rows.Next() {
+			var id int64
+			var code, vars string
+			if err := rows.Scan(&id, &code, &vars); err != nil {
+				t.Fatal(err)
+			}
+			lines[idText(id)+" "+code] += vars
+		}
+		rows.Close()
+		support := `"_queue_id":"` + idText(w.queue) + `"`
+		for key, want := range map[string][]string{
+			idText(b) + " closed":                     {support, `"_waited_ms":"40000"`},
+			idText(c) + " transferred_to_destination": {support, `"_waited_ms":"30000"`},
+			idText(c) + " taken":                      {`"_queue_id":"` + idText(sales) + `"`, `"_waited_ms":"5000"`},
+		} {
+			for _, part := range want {
+				if !strings.Contains(lines[key], part) {
+					t.Errorf("%s: %s, want %s", key, lines[key], part)
+				}
+			}
+		}
+		if l := lines[idText(d)+" closed"]; l == "" || strings.Contains(l, "_queue_id") {
+			t.Errorf("the close of a taken chat: %q, want no queue", l)
+		}
+		page := must(w.s.Messages(w.ctx, w.viewer(w.mia), b, 0, 0, 50))
+		for _, m := range page.Items {
+			if m.System != nil && m.System.Code == "closed" && (len(m.System.Vars) != 1 || m.System.Vars["name"] == "") {
+				t.Errorf("the closed line's vars %v", m.System.Vars)
+			}
+		}
+
+		def, _ := reports.Get("queue_chats")
+		day := w.clock.now().Format("2006-01-02")
+		p, err := reports.Parse(def, func(k string) string { return map[string]string{"from": day, "to": day}[k] }, w.clock.now(), time.UTC)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := reports.Run(w.ctx, db, def, p, access.Scope{All: true}, 100, 0, w.clock.now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string]string{}
+		for _, r := range res.Rows {
+			got[r["queue"].(string)] = fmt.Sprint(r["chats"], r["chats_taken"], r["chats_not_taken"], r["chats_taken_in_sla"], r["wait_ms_avg"], r["wait_ms_max"])
+		}
+		if got["700"] != "4 2 2 1 17500 40000" || got["701"] != "1 1 0 1 5000 5000" {
+			t.Errorf("queue chats: %v, want 700 with two taken (one within the 20 s default SLA) and two not, 701 with the one handed on", got)
 		}
 	})
 }

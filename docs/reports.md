@@ -63,6 +63,36 @@ answered within the SLA when its wait is shorter than the SLA time (the queue fl
 waits that long). `short_abandon_seconds` leaves callers who hung up within that time out of the
 SLA percentage.
 
+### Queue chats
+
+A queue's chats count in a report of their own, `queue_chats`, beside the calls' and never in
+them (#523). A chat waits for a queue while its conversation does: waiting, nobody's, the queue as
+destination ([queues.md](queues.md#chat-numbers)). The system line that ends the wait stores the
+queue and the wait in milliseconds in the vars `_queue_id` and `_waited_ms`, which the API leaves
+out: a take (`taken`: Take, or an agent's first answer), a close (`closed`, the idle close
+`closed_idle`, a web chat's end) and a hand on to a person or a destination. The report reads these
+lines (`chat_messages`), one per wait:
+
+- **Chats** (`chats`): the waits for the queue that began in the period. A wait began at its line's
+  time less the wait: when the conversation started, or its latest hand on to a destination or
+  reopening. A chat that still waits is left out until its wait ends, like a call still up. A chat
+  that waits twice (handed back, reopened) counts twice, once per wait.
+- **Taken** (`chats_taken`): those that ended with a take. **Not taken** (`chats_not_taken`): those
+  closed or handed on while they waited. A chat handed on to another queue counts as not taken in
+  the first and, when taken there, as taken in the second, with the wait from the hand on.
+- **Taken within SLA** (`chats_taken_in_sla`): taken chats that waited at most the SLA time (the
+  report's `sla_seconds`, else the queue's, else 20 seconds, as for the calls; exactly the SLA time
+  is within it, as on the live board). **SLA %** (`sla_percent`) is that over the chats taken:
+  as on the live board, a chat not taken is in neither part. The call report `queue_sla` counts
+  unanswered calls in its share instead.
+- **Average wait** (`wait_ms_avg`): the waits of the taken chats over the chats taken. **Longest
+  wait** (`wait_ms_max`): the longest of all the waits, taken or not.
+
+A queue without chats shows zeros, and no SLA % or average wait. Closes and hand ons written
+before this report carry no queue, so older periods count only their takes, and takes from before
+the queues counted chats (#523) count nowhere. The report forgets the chats chat retention deletes
+([chat.md](chat.md)).
+
 ### Ring group calls
 
 A ring group writes one segment `ring_group_member` per member with the group as its target
@@ -115,6 +145,7 @@ and page in the database; the others answer one row per group with the totals ov
 | `queue_abandoned` (list) | queues | department, queue | each abandoned visit with the wait and the agents rung | REP-07 |
 | `queue_callbacks` | queues | department, queue | each queue: callbacks booked, placed, answered, failed, not taken | REP-09 |
 | `queue_callbacks_failed` (list) | queues | department, queue, extension | each callback the agent took and the caller did not answer | REP-10 |
+| `queue_chats` | queues | department, queue, SLA time | each queue: chats, taken, not taken, taken within the SLA, SLA %, average and longest wait | REP-24 (queues) |
 | `agent_performance` | agents | department, queue, extension | each agent of each queue: offered, answered, missed, talk time | REP-16 |
 | `agent_states` | agents | department, queue, extension | each agent of each queue: time logged in, available, ringing, on a call, in wrap-up, on a break | |
 | `agent_logins` (list) | agents | department, queue, extension | each login, logout and break from the audit log, with why and by whom | REP-17 |
@@ -297,6 +328,12 @@ npx playwright test e2e/reports --project chromium   # with the stacks of test-s
   CI) with queue, ring group and agent data, then runs every report over a month, for all
   departments and for one, and fails any that takes more than a second. `NEOPBX_TEST_REPORT_DB`
   keeps the SQLite file to try indexes without writing it again.
+- **Queue chats** (`TestTheQueueChatsReportCountsEachQueuesChatWaits`): the lines that end chat
+  waits beside the scripted morning: taken within, at and after the SLA time, closed and handed on,
+  waits at both ends of the Berlin day, another queue's chats, a queue without chats, the report's
+  SLA time, the CSV file, and the call reports unchanged. `chat/queuestats_test.go`
+  (`TestTheEndOfAChatsWaitFeedsTheQueueChatsReport`) runs the chat service's take, close and hand
+  on into the report.
 - Unit tests for time zones and summer time, periods, the destination classes, calls at once,
   schedules' next run and period, the event log's watcher and the table writer of `pdfdoc`.
 - Browser tests on the seeded server (cmd/devseed, step `reports`): a report with its totals, its
@@ -308,7 +345,8 @@ npx playwright test e2e/reports --project chromium   # with the stacks of test-s
 
 - Call prices and the rate table (REP-23 costs, REP-27): reports count minutes only.
 - CDR output to files and sockets (REP-28).
-- The chat log and chat reports (REP-04, REP-24): they come with chat.
+- The chat log and chat reports per agent (REP-04, REP-24): only the queues' chats have a report
+  (`queue_chats`).
 - The per-call activity log of the server (REP-30); the call log's timeline shows a call's steps.
 - Inbound rules in the journal, for the inbound report per rule (REP-02).
 - Charts of the reports, mail alerts for events, and the sentiment and summaries of 3CX's reports
