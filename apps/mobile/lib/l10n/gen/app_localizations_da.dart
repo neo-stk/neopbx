@@ -1629,13 +1629,13 @@ class AppLocalizationsDa extends AppLocalizations {
   String get desktopFaxPopupCancelled => 'Udskrivningen blev annulleret.';
 
   @override
-  String get desktopFaxPopupGetting => 'Henter sider';
-
-  @override
   String get desktopFaxPopupMore => 'Flere muligheder';
 
   @override
   String get desktopFaxPopupPrintout => 'Udskrift';
+
+  @override
+  String get desktopFaxPopupReceiving => 'Modtager udskriften';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Udskrifter vises omkring et sekund senere.';

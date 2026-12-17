@@ -1619,13 +1619,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopFaxPopupCancelled => '인쇄가 취소되었습니다.';
 
   @override
-  String get desktopFaxPopupGetting => '페이지 가져오는 중';
-
-  @override
   String get desktopFaxPopupMore => '추가 옵션';
 
   @override
   String get desktopFaxPopupPrintout => '인쇄물';
+
+  @override
+  String get desktopFaxPopupReceiving => '인쇄물을 받는 중';
 
   @override
   String get desktopFaxPreviewReadyOff => '인쇄물이 약 1초 늦게 표시됩니다.';

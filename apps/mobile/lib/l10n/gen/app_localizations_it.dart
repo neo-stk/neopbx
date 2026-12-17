@@ -1636,13 +1636,13 @@ class AppLocalizationsIt extends AppLocalizations {
   String get desktopFaxPopupCancelled => 'La stampa è stata annullata.';
 
   @override
-  String get desktopFaxPopupGetting => 'Caricamento delle pagine';
-
-  @override
   String get desktopFaxPopupMore => 'Altre opzioni';
 
   @override
   String get desktopFaxPopupPrintout => 'Stampa';
+
+  @override
+  String get desktopFaxPopupReceiving => 'Ricezione della stampa';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Le stampe compaiono circa un secondo dopo.';
