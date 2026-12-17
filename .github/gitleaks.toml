@@ -12,6 +12,9 @@ useDefault = true
     '''\.github/gitleaks\.toml$''',
     '''.*package-lock\.json$''',
     '''.*go\.sum$''',
+    # Commits and module sums of install/bundled's sources (VALKEY_COMMIT
+    # reads as a key to the generic rule)
+    '''^install/bundled/pins\.env$''',
     '''node_modules/''',
   ]
 
