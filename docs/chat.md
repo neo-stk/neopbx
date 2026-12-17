@@ -164,7 +164,8 @@ change.
   departments' blocks and country limits, the refused ranges and emergency numbers; a refused
   reply is left out with a log line. Delivery reports never come in as messages, and the
   providers mark no incoming SMS as an auto reply, so the one reply per stretch is what keeps two
-  auto replies from talking on.
+  auto replies from talking on. One number sends at most 60 auto replies an hour, however many
+  people write (`AutoRepliesPerHour`); the ones over it are left out, with one log line an hour.
 - **Checks.** The schedule exists and, in multi-company mode, lies in the number's department; a
   closed destination comes only with a schedule (else 400 `schedule_invalid`), and is an
   extension, ring group or queue of the company (else 400 `chat_destination_invalid`). The auto
@@ -419,7 +420,8 @@ restart (`TestTheAutoReplyMarkSurvivesARestart`), none without a text or a sched
 to STOP and START (`TestNoAutoReplyToAnOptOutOrTheKeywords`), none to a delivery report
 (`TestADeliveryReportGetsNoAutoReply`), a STOP before the outbox sends it fails it
 (`TestTheAutoReplyAsksMayTextInTheOutbox`), the supervisor notice still goes out
-(`TestTheAutoReplyDoesNotEndTheNoticesWait`) and the text is checked
+(`TestTheAutoReplyDoesNotEndTheNoticesWait`), a number sends at most 60 an hour
+(`TestAnSMSNumbersAutoRepliesAreCappedPerHour`) and the text is checked
 (`TestTheAutoReplyIsChecked`); `schedules/schedules_test.go` finds the open minute between two
 moments (`TestOpenBetweenFindsAnOpenMinute`); `optout_test.go` the opt-out of a number: it holds at a
 closed destination in another department (`TestAStopHoldsAtTheClosedDestinationInAnotherDepartment`)
