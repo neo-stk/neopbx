@@ -304,10 +304,8 @@ func (s *Service) assign(ctx context.Context, tx *store.Tx, c *conversationRow, 
 		return err
 	}
 	vars := map[string]string{"name": v.Name}
-	if code == "taken" {
-		if err := s.takeVars(ctx, tx, *c, vars); err != nil {
-			return err
-		}
+	if err := s.waitVars(ctx, tx, *c, vars); err != nil {
+		return err
 	}
 	now := s.now()
 	if _, err := tx.Exec(ctx, `UPDATE chat_conversations SET assignee_id = ?, state = 'active', updated_at = ? WHERE id = ?`,
@@ -414,6 +412,9 @@ func (s *Service) Transfer(ctx context.Context, v Viewer, act auditlog.Actor, id
 		dept := c.DepartmentID.Int64
 		var code string
 		vars := map[string]string{"name": v.Name}
+		if err := s.waitVars(ctx, tx, c, vars); err != nil {
+			return err
+		}
 		details := map[string]any{}
 		if in.AccountID != "" {
 			to, ok := parseID(in.AccountID)
@@ -557,6 +558,9 @@ func (s *Service) Close(ctx context.Context, v Viewer, act auditlog.Actor, id in
 }
 
 func (s *Service) closeRow(ctx context.Context, tx *store.Tx, c *conversationRow, by int64, code string, vars map[string]string, evs *[]event) error {
+	if err := s.waitVars(ctx, tx, *c, vars); err != nil {
+		return err
+	}
 	now := s.now()
 	var closer any
 	if by != 0 {

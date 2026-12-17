@@ -265,6 +265,10 @@ the stored conversations (`chat/queuestats.go`), so a restart keeps them.
   not in the calls' share. Null without an SLA time or a chat taken. A wallboard's total counts
   only the queues with an SLA time.
 
+A close or a hand on of a chat that waits for the queue stores the queue and the wait in its line
+too; the report `queue_chats` counts the chats per period from these lines
+([reports.md](reports.md#queue-chats)).
+
 The numbers need the call engine for `counters.since`; without it the pages show no live
 numbers at all. A chat that starts waiting for a queue, is taken, handed on or closed makes the
 Manager publish the queue's numbers again (`Manager.ChatsChanged`, `queue_changed` with the call
@@ -325,5 +329,5 @@ switchboard are in [supervisor.md](supervisor.md).
 
 ## Not built here
 
-Queue reports, chats in the reports (#523), mails to supervisors, the abandoned-calls follow-up list, logging agents in and out by
+Queue reports, mails to supervisors, the abandoned-calls follow-up list, logging agents in and out by
 status or office hours, and following an agent's forwarding: the issues of this part name them.

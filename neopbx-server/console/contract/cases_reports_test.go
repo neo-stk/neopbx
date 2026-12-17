@@ -23,6 +23,7 @@ func init() {
 		contract.Case{Name: "filters", Path: "/api/reports/filters"},
 		contract.Case{Name: "calls-by-direction", Path: "/api/reports/calls_by_direction", Volatile: period},
 		contract.Case{Name: "queue-sla", Path: "/api/reports/queue_sla", Query: url.Values{"sla_seconds": {"30"}}, Volatile: period},
+		contract.Case{Name: "queue-chats", Path: "/api/reports/queue_chats", Volatile: period},
 		contract.Case{Name: "abandoned-queue-calls", Path: "/api/reports/queue_abandoned", Query: url.Values{"limit": {"2"}}, Volatile: period},
 		contract.Case{Name: "by-period", Path: "/api/reports/calls_by_period", Query: url.Values{"group_by": {"week"}},
 			Volatile: append(period, "data.items", "data.total")},

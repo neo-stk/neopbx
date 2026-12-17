@@ -43,6 +43,31 @@ func (q *query) queueVisits() string {
 		WHERE ` + cbWhere + `)`
 }
 
+// A queue's chats (#523) stand beside its calls in a report of their own,
+// never mixed into the call numbers. A chat waits for a queue while its
+// conversation does (waiting, no assignee, the queue as destination). The
+// line that ends the wait writes the queue and the wait in milliseconds
+// into its internal vars _queue_id and _waited_ms (chat/queuestats.go): a
+// take ("taken"), a close (by a person, the idle close, a web chat's end)
+// and a hand on to a person or a destination. Each such line is one chat
+// wait: taken when its code is "taken", not taken otherwise. A wait counts
+// in the period in which it began, the line's time less the wait; a chat
+// that still waits is left out, like a call still up.
+
+// chatWaits is a derived table of the chat waits that began in the
+// period, one row each: queue_id, wait_ms and taken (1 or 0).
+func (q *query) chatWaits() string {
+	guard := `m.system_vars LIKE '%"_queue_id"%'`
+	from, to := strconv.FormatInt(q.p.From().UnixMilli(), 10), strconv.FormatInt(q.p.To().UnixMilli(), 10)
+	return `(SELECT x.queue_id AS queue_id, x.wait_ms AS wait_ms, x.taken AS taken FROM (SELECT
+			CASE WHEN ` + guard + ` THEN ` + q.json("m.system_vars", "_queue_id") + ` END AS queue_id,
+			CAST(CASE WHEN ` + guard + ` THEN ` + q.json("m.system_vars", "_waited_ms") + ` END AS BIGINT) AS wait_ms,
+			CASE WHEN m.system_code = 'taken' THEN 1 ELSE 0 END AS taken, ` + q.epochMS("m.created_at") + ` AS ended_ms
+			FROM chat_messages m WHERE m.author_kind = 'system' AND m.created_at >= ` + q.from() + ` AND ` + guard + `) x
+		WHERE x.queue_id IS NOT NULL AND x.wait_ms IS NOT NULL AND x.ended_ms - x.wait_ms >= ` + from + `
+		AND x.ended_ms - x.wait_ms < ` + to + `)`
+}
+
 // queueWhere scopes by the department of the queue in alias qu.
 func (q *query) queueWhere(qu string) string {
 	w := []string{q.inScope(qu + ".department_id")}
@@ -340,4 +365,39 @@ func init() {
 				`cb.placed_at DESC, cb.call_id`)
 		},
 	})
+
+	// The SLA time is the report's, else the queue's, else 20 seconds, as
+	// for the calls; a chat is taken within it when its wait is at most the
+	// SLA time, as on the live board. The share is of the chats taken: one
+	// that was not taken is not in it, as on the live board.
+	var chats *Definition
+	chats = &Definition{
+		ID: "queue_chats", Group: "queues",
+		Params: []Param{ParamDepartment, ParamQueue, ParamSLASeconds},
+		Columns: cols(queueKeys(), []Column{
+			keyCol("sla_seconds", TypeSeconds),
+			sumCol("chats", TypeCount), sumCol("chats_taken", TypeCount), sumCol("chats_not_taken", TypeCount),
+			sumCol("chats_taken_in_sla", TypeCount),
+			derivedCol("sla_percent", TypePercent, derivePercent("chats_taken_in_sla", "chats_taken")),
+			hiddenSum("taken_wait_ms"),
+			derivedCol("wait_ms_avg", TypeDurationMS, deriveAvg("taken_wait_ms", "chats_taken")),
+			maxCol("wait_ms_max", TypeDurationMS),
+		}),
+		rows: func(q *query) ([]Row, int, error) {
+			rows, err := q.readRows(`SELECT ` + q.text("qu.id") + ` AS queue_id, qu.number AS queue, qu.name AS name,
+					` + q.sla("qu") + ` AS sla_seconds, ch.chats AS chats, ch.chats_taken AS chats_taken,
+					ch.chats_not_taken AS chats_not_taken, ch.chats_taken_in_sla AS chats_taken_in_sla,
+					ch.taken_wait_ms AS taken_wait_ms, ch.wait_ms_max AS wait_ms_max
+				FROM queues qu LEFT JOIN (SELECT w.queue_id AS queue_id, COUNT(*) AS chats, ` + q.sum("w.taken") + ` AS chats_taken,
+					` + q.sum("1 - w.taken") + ` AS chats_not_taken,
+					` + q.count("w.taken = 1 AND w.wait_ms <= "+q.sla("cq")+" * 1000") + ` AS chats_taken_in_sla,
+					` + q.sum("CASE WHEN w.taken = 1 THEN w.wait_ms ELSE 0 END") + ` AS taken_wait_ms, ` + q.max("w.wait_ms") + ` AS wait_ms_max
+					FROM ` + q.chatWaits() + ` w JOIN queues cq ON ` + q.text("cq.id") + ` = w.queue_id GROUP BY w.queue_id) ch
+					ON ch.queue_id = ` + q.text("qu.id") + `
+				WHERE ` + q.queueWhere("qu"))
+			return zeroNulls(chats, rows), len(rows), err
+		},
+		sort: byInternalNumber("queue"),
+	}
+	register(chats)
 }

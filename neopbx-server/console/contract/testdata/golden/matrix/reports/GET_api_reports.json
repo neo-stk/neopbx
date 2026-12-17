@@ -1851,6 +1851,87 @@
           "type": "text"
          },
          {
+          "key": "name",
+          "label": "Name",
+          "type": "text"
+         },
+         {
+          "key": "sla_seconds",
+          "label": "SLA time (s)",
+          "type": "seconds"
+         },
+         {
+          "key": "chats",
+          "label": "Chats",
+          "type": "count"
+         },
+         {
+          "key": "chats_taken",
+          "label": "Taken",
+          "type": "count"
+         },
+         {
+          "key": "chats_not_taken",
+          "label": "Not taken",
+          "type": "count"
+         },
+         {
+          "key": "chats_taken_in_sla",
+          "label": "Taken within SLA",
+          "type": "count"
+         },
+         {
+          "key": "sla_percent",
+          "label": "SLA %",
+          "type": "percent"
+         },
+         {
+          "key": "wait_ms_avg",
+          "label": "Average wait",
+          "type": "duration_ms"
+         },
+         {
+          "key": "wait_ms_max",
+          "label": "Longest wait",
+          "type": "duration_ms"
+         }
+        ],
+        "group": "queues",
+        "group_name": "Queues",
+        "id": "<id>",
+        "list": false,
+        "name": "Queue chats",
+        "params": [
+         {
+          "choices": [],
+          "label": "Department",
+          "name": "department_id"
+         },
+         {
+          "choices": [],
+          "label": "Queue",
+          "name": "queue_id"
+         },
+         {
+          "choices": [],
+          "label": "SLA time (s)",
+          "name": "sla_seconds"
+         }
+        ]
+       },
+       {
+        "columns": [
+         {
+          "key": "queue_id",
+          "label": "Queue",
+          "type": "text"
+         },
+         {
+          "key": "queue",
+          "label": "Queue",
+          "type": "text"
+         },
+         {
           "key": "queue_name",
           "label": "Queue name",
           "type": "text"
@@ -2785,7 +2866,7 @@
       ],
       "limit": 100,
       "offset": 0,
-      "total": 32
+      "total": 33
      },
      "success": true
     }
