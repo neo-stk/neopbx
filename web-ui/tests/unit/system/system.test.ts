@@ -14,6 +14,7 @@ import {
 	retentionSaid,
 	standbySummary,
 	tabHref,
+	templateTitle,
 	textKind,
 	textName,
 	unknownVariables,
@@ -168,6 +169,19 @@ describe('extra recipients', () => {
 });
 
 describe('mail texts', () => {
+	test('the live chat names its two mails, the shared texts their own title, the rest their subject (#653)', () => {
+		const t = (key: string) => `<${key}>`;
+		expect(templateTitle({ name: 'live_chat', subject: '' }, t)).toBe('<system.mail.template_live_chat>');
+		expect(templateTitle({ name: 'common', subject: '' }, t)).toBe('<system.mail.template_common>');
+		expect(templateTitle({ name: 'welcome', subject: 'Welcome to Fernhill IT' }, t)).toBe(
+			'Welcome to Fernhill IT'
+		);
+		expect(templateTitle({ name: 'odd', subject: '' }, t)).toBe('odd');
+		expect(textKind('server.mail.live_chat.offline_subject')).toBe('system.mail.text_subject');
+		expect(textKind('server.mail.live_chat.transcript_subject')).toBe('system.mail.text_subject');
+		expect(textKind('server.mail.fax_mail_refused.how_subject')).toBe('system.mail.text_other');
+	});
+
 	const texts: MailTemplateText[] = [
 		{ key: 'server.mail.welcome.subject', default: 'Welcome to {company}', text: '', variables: ['company'] },
 		{ key: 'server.mail.welcome.lead', default: 'Your account is ready.', text: 'Old change', variables: [] },

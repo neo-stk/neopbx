@@ -11292,6 +11292,7 @@
       "reset_title": "모든 변경을 되돌릴까요?",
       "sheet_subtitle": "언어: {lang}",
       "template_common": "모든 메일 공통",
+      "template_live_chat": "라이브 채팅: 웹사이트에서 온 메시지와 대화 기록",
       "text_button": "버튼",
       "text_fact": "항목",
       "text_footer": "바닥글",
