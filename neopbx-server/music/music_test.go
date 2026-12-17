@@ -268,3 +268,59 @@ func TestTheDefaultPackClassIsListed(t *testing.T) {
 }
 
 func noAudit(*store.Tx, File) error { return nil }
+
+// A reorder whose rename fails at any step leaves every file under its
+// old name and the old order in the database: none stays under the
+// temporary name Asterisk skips (#474).
+func TestAFailedReorderPutsEveryFileBack(t *testing.T) {
+	f := newFixture(t, storetest.Migrated(t))
+	if err := f.tx(func(tx *store.Tx) error { return f.s.CreateClass(f.ctx, tx, "fernhill-jazz", SortAlpha) }); err != nil {
+		t.Fatal(err)
+	}
+	first := f.add("fernhill-jazz", "Morning", 440)
+	second := f.add("fernhill-jazz", "Evening", 660)
+	c, _, err := f.s.Class(f.ctx, "fernhill-jazz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	listing := func() []string {
+		entries, _ := os.ReadDir(c.dir)
+		var names []string
+		for _, e := range entries {
+			names = append(names, e.Name())
+		}
+		return names
+	}
+	before := listing()
+	// Every rename of the reorder in turn is the one that fails.
+	for fail := 1; ; fail++ {
+		calls := 0
+		f.s.rename = func(from, to string) error {
+			calls++
+			if calls == fail {
+				return errors.New("disk said no")
+			}
+			return os.Rename(from, to)
+		}
+		err := f.s.Reorder(f.ctx, "fernhill-jazz", []int64{second.ID, first.ID}, func(*store.Tx) error { return nil })
+		if err == nil {
+			if fail == 1 {
+				t.Fatal("no rename failed")
+			}
+			break
+		}
+		if !errors.Is(err, ErrUnavailable) {
+			t.Fatalf("rename %d: %v", fail, err)
+		}
+		if got := listing(); !slices.Equal(got, before) {
+			t.Fatalf("rename %d failed, the folder is %v, want %v", fail, got, before)
+		}
+		if _, files, _ := f.s.Class(f.ctx, "fernhill-jazz"); files[0].ID != first.ID {
+			t.Fatalf("rename %d failed, the database has the new order", fail)
+		}
+	}
+	f.s.rename = os.Rename
+	if got := f.folder("fernhill-jazz"); !slices.Equal(got, []string{"001-" + second.token + ".sln16", "002-" + first.token + ".sln16"}) {
+		t.Fatalf("folder after the reorder that went through %v", got)
+	}
+}
