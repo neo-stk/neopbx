@@ -692,11 +692,6 @@ api() {
 	curl -fsS --max-time 5 "http://127.0.0.1:$(server_port)$1"
 }
 
-# console_url: the address people open. With HTTPS the public host name or
-# the external address; plain HTTP is for this network, so the LAN address,
-# never the external one: the docs keep its port closed to the internet
-# (#155).
-# host's first address
 # lan_address: the host's address on its own network, for the plain HTTP
 # console: its first address, else the address of the route out
 lan_address() {
@@ -709,6 +704,10 @@ lan_address() {
 	printf '%s\n' "$host"
 }
 
+# console_url: the address people open. With HTTPS the public host name or
+# the external address; plain HTTP is for this network, so the LAN address,
+# never the external one, whose port the docs keep closed to the internet
+# (#155)
 console_url() {
 	local host
 	if https_on; then
