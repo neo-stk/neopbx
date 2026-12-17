@@ -521,11 +521,13 @@ check_paths() {
 	local key want got bad=()
 	for key in NEOPBX_DATA_DIR:$DATA NEOPBX_ASTERISK_CONFIG_DIR:$AST_ETC \
 		NEOPBX_ASTERISK_SPOOL_DIR:$AST_SPOOL NEOPBX_ASTERISK_CONTROL:$AST_RUN/asterisk.ctl \
-		NEOPBX_MEDIA_DIR:$MEDIA NEOPBX_SOUND_PACKS_DIR:$SOUNDS; do
+		NEOPBX_MEDIA_DIR:$MEDIA NEOPBX_SOUND_PACKS_DIR:$SOUNDS \
+		NEOPBX_MEETINGS_CONFIG_DIR:$DATA/meetings; do
 		want=${key#*:}
 		key=${key%%:*}
 		got=$(env_get "$key" "$want")
 		got=${got%/}
+		case $got in DATA_DIR/*) got=$DATA/${got#DATA_DIR/} ;; esac
 		[ "$got" = "$want" ] || bad+=("$key=$got (the native install uses $want)")
 	done
 	[ ${#bad[@]} -eq 0 ] || die "$ENV_FILE moves folders the native install keeps at fixed places: ${bad[*]}." \
@@ -1224,6 +1226,15 @@ renew_keeper() {
 # for now (#2257). The unit runs as a user systemd makes for each start
 # (DynamicUser), which cannot read the server's data or settings; systemd
 # hands it livekit.yaml, which the server writes, as a credential.
+#
+# What LiveKit runs is in the state file: livekit_started holds the SHA-256
+# of the binary and of livekit.yaml the script last started it with,
+# livekit_running that binary's version, livekit_version the version on
+# disk. An update or start compares livekit_started with the disk, so a
+# replacement held back for a live meeting happens at the next one with
+# none. A restart systemd makes by itself (Restart=on-failure) already
+# reads the disk; the next update then restarts LiveKit once more while no
+# meeting is live, which changes nothing.
 LIVEKIT_VERSION=1.13.11
 LIVEKIT_AMD64="sha256:1e9ee90ca301e1842b2887fc77cb122759756a9c8aeb4334ee91de3325ec43fb"
 LIVEKIT_ARM64="sha256:2af6ce091d6b3c79d1677f8ff1bbb91a8007f40b2325c059b52d38383c0830b6"
@@ -1231,10 +1242,7 @@ LIVEKIT_RELEASES=https://github.com/livekit/livekit/releases/download
 LIVEKIT_DIR=$OPT/livekit
 LIVEKIT_UNIT=neopbx-livekit.service
 LIVEKIT_CONFIG=$DATA/meetings/livekit.yaml
-# systemd's copy of the credential the running LiveKit read
-LIVEKIT_CREDENTIAL=/run/credentials/$LIVEKIT_UNIT/livekit.yaml
 NEW_LIVEKIT=""
-LIVEKIT_CHANGED=false
 
 # on_off KEY: the setting is on in the settings file
 on_off() {
@@ -1246,17 +1254,103 @@ on_off() {
 
 meetings_on() { on_off NEOPBX_MEETINGS; }
 
-# check_meetings: dial-in by phone and recordings run in the Docker install
-# only; a native install with them on stops before anything changes
-check_meetings() {
-	meetings_on || return 0
+# MEETINGS_KEYS are the settings the server reads for meetings, only at
+# its start
+MEETINGS_KEYS="NEOPBX_MEETINGS NEOPBX_MEETINGS_RTC_PORT_START NEOPBX_MEETINGS_RTC_PORT_END
+NEOPBX_MEETINGS_RTC_TCP_PORT NEOPBX_MEETINGS_EVENTS_PORT NEOPBX_MEETINGS_NODE_IP
+NEOPBX_MEETINGS_SFU_URL NEOPBX_MEETINGS_CONFIG_DIR NEOPBX_MEETINGS_DIAL_IN
+NEOPBX_MEETINGS_RECORDING NEOPBX_MEETINGS_SIP_PORT NEOPBX_MEETINGS_BUS_ADDRESS
+NEOPBX_MEETINGS_RECORDINGS_DIR"
+
+# meetings_settings: the SHA-256 of the meetings' settings as the settings
+# file has them now
+meetings_settings() {
 	local key
+	for key in $MEETINGS_KEYS; do
+		printf '%s=%s\n' "$key" "$(env_get "$key")"
+	done | sha256sum | cut -d' ' -f1
+}
+
+# meetings_changed: the meetings' settings differ from those the server
+# was last started with by this script
+meetings_changed() {
+	[ "$(meetings_settings)" != "$(state_get meetings_settings)" ]
+}
+
+# meetings_live: how many meetings are live, as the server's database
+# says; it fails when the count does not come
+meetings_live() {
+	local n
+	n=$(runuser -u "$SERVER_USER" -- env NEOPBX_ENV_FILE="$ENV_FILE" "$(at "$OPT/bin/neopbx-server")" meetings live 2>/dev/null) || return 1
+	n=$(tr -d '[:space:]' <<<"$n")
+	[[ $n =~ ^[0-9]+$ ]] || return 1
+	echo "$n"
+}
+
+# check_meetings, before anything changes: dial-in by phone and recordings
+# run in the Docker install only; the ICE TCP port is one LiveKit can bind
+# without a capability; and meetings turned off end live ones only with
+# --force, like a restart of LiveKit
+check_meetings() {
+	if ! meetings_on; then
+		if active "$LIVEKIT_UNIT" && [ "$FORCE" != true ]; then
+			local live
+			live=$(meetings_live) || live=""
+			[ "$live" = 0 ] || die "NEOPBX_MEETINGS is off, but ${live:-an unknown number of} meeting(s) are live, so nothing changed." \
+				"Run the update again when they have ended, or end them now: --force"
+		fi
+		return 0
+	fi
+	local key port
 	for key in NEOPBX_MEETINGS_DIAL_IN NEOPBX_MEETINGS_RECORDING; do
 		if on_off "$key"; then
 			die "$key is on, and the native install runs meetings without dial-in by phone and recordings for now (#2257)." \
 				"Set it off in $ENV_FILE, or install NeoPBX with Docker for them: install.sh without --native (docs/meetings.md)."
 		fi
 	done
+	port=$(env_get NEOPBX_MEETINGS_RTC_TCP_PORT 7881)
+	if [[ $port =~ ^[0-9]+$ ]] && [ "$port" -lt 1024 ]; then
+		die "NEOPBX_MEETINGS_RTC_TCP_PORT is $port. LiveKit runs without the capability for ports below 1024, so it could not take it." \
+			"Set a port from 1024 up in $ENV_FILE (the default is 7881)."
+	fi
+}
+
+# check_meeting_ports: with meetings on, the ports LiveKit and the server's
+# listener for its events take are free; those NeoPBX's own LiveKit and
+# server hold already count as free
+check_meeting_ports() {
+	meetings_on || return 0
+	command -v ss >/dev/null 2>&1 || return 0
+	local sfu tcp_port events start end p tcp udp busy=() filter=(cat)
+	sfu=$(env_get NEOPBX_MEETINGS_SFU_URL http://127.0.0.1:7880)
+	sfu=${sfu%/}
+	sfu=${sfu##*:}
+	tcp_port=$(env_get NEOPBX_MEETINGS_RTC_TCP_PORT 7881)
+	events=$(env_get NEOPBX_MEETINGS_EVENTS_PORT 3378)
+	start=$(env_get NEOPBX_MEETINGS_RTC_PORT_START 50000)
+	end=$(env_get NEOPBX_MEETINGS_RTC_PORT_END 50999)
+	for p in "$(main_pid "$LIVEKIT_UNIT")" "$(main_pid "$SERVER_UNIT")"; do
+		[ "${p:-0}" = 0 ] && continue
+		[ "${filter[0]}" = cat ] && filter=(grep -vF)
+		filter+=(-e "pid=$p,")
+	done
+	tcp=$(ss -Hltnp 2>/dev/null | "${filter[@]}" | awk '{n = split($4, a, ":"); print a[n]}' | sort -u)
+	udp=$(ss -Hlunp 2>/dev/null | "${filter[@]}" | awk '{n = split($4, a, ":"); print a[n]}' | sort -u)
+	for p in "$sfu" "$events" "$tcp_port"; do
+		grep -qx "$p" <<<"$tcp" && busy+=("TCP $p")
+	done
+	while read -r p; do
+		[ -n "$p" ] || continue
+		if [ "$p" -ge "$start" ] && [ "$p" -le "$end" ]; then
+			busy+=("UDP $p")
+		fi
+	done <<<"$udp"
+	if [ ${#busy[@]} -gt 0 ]; then
+		die "Another program uses ports the meetings need: ${busy[*]}." \
+			"See which: ss -ltnup" \
+			"Or give the meetings other ports in $ENV_FILE (docs/meetings.md)."
+	fi
+	ok "Meeting ports free: TCP $sfu, $events (loopback), $tcp_port; UDP $start-$end"
 }
 
 # livekit_file: the release tarball's name for this machine
@@ -1292,13 +1386,13 @@ get_livekit() {
 	got="sha256:$(sha256sum "$dir/$name" | cut -d' ' -f1)"
 	[ "$got" = "$want" ] || die "$name does not match the SHA-256 this script names. Nothing was installed." \
 		"Someone may have changed it; report it at github.com/neodeskapp/neopbx/issues."
-	tar -xzf "$dir/$name" -C "$dir" livekit-server || die "$name holds no livekit-server."
+	tar -xzf "$dir/$name" -C "$dir" --no-same-owner --no-same-permissions livekit-server || die "$name holds no livekit-server."
 	NEW_LIVEKIT=$dir/livekit-server
 	ok "LiveKit $LIVEKIT_VERSION checked against its SHA-256"
 }
 
-# install_livekit: the new binary in place, root's (LIVEKIT_CHANGED when it
-# differs from the one there)
+# install_livekit: the new binary in place, root's, when it differs from
+# the one there
 install_livekit() {
 	[ -n "$NEW_LIVEKIT" ] || return 0
 	local to
@@ -1309,7 +1403,7 @@ install_livekit() {
 	install -d -m 0755 "$(at "$LIVEKIT_DIR")"
 	install -m 0755 "$NEW_LIVEKIT" "$to.new"
 	mv -f "$to.new" "$to"
-	LIVEKIT_CHANGED=true
+	state_set livekit_version "$LIVEKIT_VERSION"
 }
 
 # livekit_unit prints neopbx-livekit.service
@@ -1330,7 +1424,7 @@ Type=simple
 # hands it over.
 DynamicUser=yes
 LoadCredential=livekit.yaml:$LIVEKIT_CONFIG
-ExecStart=$LIVEKIT_DIR/livekit-server --config $LIVEKIT_CREDENTIAL
+ExecStart=$LIVEKIT_DIR/livekit-server --config /run/credentials/$LIVEKIT_UNIT/livekit.yaml
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=20
@@ -1361,21 +1455,21 @@ WantedBy=multi-user.target
 EOF
 }
 
-# meetings_live: how many meetings are live, as the server's database says
-meetings_live() {
-	runuser -u "$SERVER_USER" -- env NEOPBX_ENV_FILE="$ENV_FILE" "$(at "$OPT/bin/neopbx-server")" meetings live 2>/dev/null | tr -d '[:space:]'
-}
-
 # write_livekit: with meetings on the unit and its binary; without, neither
+# (check_meetings has held this back while meetings are live)
 write_livekit() {
 	if ! meetings_on; then
 		if [ -f "$(at "$UNIT_DIR/$LIVEKIT_UNIT")" ]; then
 			systemctl disable --now "$LIVEKIT_UNIT" >/dev/null 2>&1 || true
+			systemctl reset-failed "$LIVEKIT_UNIT" 2>/dev/null || true
 			rm -f "$(at "$UNIT_DIR/$LIVEKIT_UNIT")"
 			systemctl daemon-reload
 			ok "Meetings are off: $LIVEKIT_UNIT is removed"
 		fi
 		rm -rf "$(at "$LIVEKIT_DIR")"
+		state_set livekit_started ""
+		state_set livekit_running ""
+		state_set livekit_version ""
 		return 0
 	fi
 	install_livekit
@@ -1383,37 +1477,95 @@ write_livekit() {
 	systemctl daemon-reload
 }
 
+# apply_meetings: the server reads the meetings' settings, and writes
+# livekit.yaml from them, only at its start. When they changed since the
+# start this script last gave it, the server starts again; that ends no
+# call (Asterisk holds the calls, the keeper the web caller's). The file
+# from the settings before goes first, so LiveKit waits for the new one.
+apply_meetings() {
+	local now
+	now=$(meetings_settings)
+	if [ "$now" = "$(state_get meetings_settings)" ] && { ! meetings_on || [ -f "$(at "$LIVEKIT_CONFIG")" ]; }; then
+		return 0
+	fi
+	if [ "$SERVER_CHANGED" != true ] && active "$SERVER_UNIT"; then
+		step "Restarting the server for the new meetings settings"
+		rm -f "$(at "$LIVEKIT_CONFIG")"
+		local base
+		base=$(restarts "$SERVER_UNIT")
+		systemctl restart "$SERVER_UNIT"
+		wait_server "$base" || {
+			journal "$SERVER_UNIT"
+			die "The server did not come up with the new meetings settings." "Its log: sudo bash $OPT/neopbx.sh logs server"
+		}
+	fi
+	state_set meetings_settings "$now"
+}
+
+# livekit_want: what LiveKit should run, the SHA-256 of its binary and of
+# livekit.yaml
+livekit_want() {
+	printf '%s:%s\n' "$(sha256 "$(at "$LIVEKIT_DIR/livekit-server")")" "$(sha256 "$(at "$LIVEKIT_CONFIG")")"
+}
+
+# livekit_waits: LiveKit runs, and something else waits on disk for it
+livekit_waits() {
+	active "$LIVEKIT_UNIT" && [ -f "$(at "$LIVEKIT_CONFIG")" ] && [ "$(state_get livekit_started)" != "$(livekit_want)" ]
+}
+
+# livekit_started WANT: notes what LiveKit was started with
+livekit_started() {
+	state_set livekit_started "$1"
+	state_set livekit_running "$(state_get livekit_version)"
+}
+
 # renew_livekit: after the server has written the configuration, LiveKit
-# runs it. A running LiveKit is started again for a new binary or a new
+# runs it. A running LiveKit starts again for another binary or
 # configuration only while no meeting is live; else it keeps running and
-# the next update or start tries again. --force ends the meetings.
+# the next update or start tries again. --force ends the meetings. The
+# count and the restart are a moment apart: a meeting that starts in that
+# moment ends with the restart. It fails when LiveKit does not start.
 renew_livekit() {
 	meetings_on || return 0
-	local wait=0
+	local wait=0 want live
 	until [ -f "$(at "$LIVEKIT_CONFIG")" ]; do
 		[ "$wait" -lt 30 ] || {
 			warn "The server wrote no $LIVEKIT_CONFIG, so $LIVEKIT_UNIT does not start. Its log: sudo bash $OPT/neopbx.sh logs server"
-			return 0
+			return 1
 		}
 		sleep 1
 		wait=$((wait + 1))
 	done
+	want=$(livekit_want)
 	if ! active "$LIVEKIT_UNIT"; then
-		systemctl enable --now "$LIVEKIT_UNIT" >/dev/null 2>&1 || warn "Could not start $LIVEKIT_UNIT."
+		systemctl reset-failed "$LIVEKIT_UNIT" 2>/dev/null || true
+		if ! systemctl enable --now "$LIVEKIT_UNIT" >/dev/null 2>&1; then
+			warn "Could not start $LIVEKIT_UNIT. Its log: journalctl -u $LIVEKIT_UNIT"
+			return 1
+		fi
+		livekit_started "$want"
+		ok "LiveKit $(state_get livekit_running) runs"
 		return 0
 	fi
-	if [ "$LIVEKIT_CHANGED" != true ] && cmp -s "$(at "$LIVEKIT_CONFIG")" "$LIVEKIT_CREDENTIAL"; then
-		return 0
+	[ "$(state_get livekit_started)" != "$want" ] || return 0
+	if ! live=$(meetings_live); then
+		if [ "$FORCE" != true ]; then
+			warn "LiveKit has a new binary or configuration, but the live meetings could not be counted, so it keeps running; the next update or start tries again, or start it now: --force"
+			return 0
+		fi
+		live=""
 	fi
-	local live
-	live=$(meetings_live) || live=""
 	if [ "$live" != 0 ] && [ "$FORCE" != true ]; then
-		warn "LiveKit has a new binary or configuration, but ${live:-an unknown number of} meeting(s) are live, so it keeps running; the next update or start replaces it, or end them now: --force"
+		warn "LiveKit has a new binary or configuration, but $live meeting(s) are live, so it keeps running; the next update or start replaces it, or end them now: --force"
 		return 0
 	fi
 	[ "$live" = 0 ] || warn "Ending ${live:-the} live meeting(s): LiveKit starts again (--force)."
-	systemctl restart "$LIVEKIT_UNIT" >/dev/null 2>&1 || warn "Could not start $LIVEKIT_UNIT again."
-	ok "LiveKit runs the new binary and configuration"
+	if ! systemctl restart "$LIVEKIT_UNIT" >/dev/null 2>&1; then
+		warn "Could not start $LIVEKIT_UNIT again. Its log: journalctl -u $LIVEKIT_UNIT"
+		return 1
+	fi
+	livekit_started "$want"
+	ok "LiveKit $(state_get livekit_running) runs the new binary and configuration"
 }
 
 # asterisk_unit prints neopbx-asterisk.service. It starts Asterisk through
@@ -1975,21 +2127,13 @@ check_ports() {
 	local tcp udp p
 	tcp=$(ss -Hltn 2>/dev/null | awk '{n = split($4, a, ":"); print a[n]}' | sort -u)
 	udp=$(ss -Hlun 2>/dev/null | awk '{n = split($4, a, ":"); print a[n]}' | sort -u)
-	# With meetings, LiveKit's API (7880, on the loopback), its ICE over TCP
-	# and its UDP media range (#506)
-	local meet=() meet_start=0 meet_end=-1
-	if meetings_on; then
-		meet=(7880 "$(env_get NEOPBX_MEETINGS_RTC_TCP_PORT 7881)")
-		meet_start=$(env_get NEOPBX_MEETINGS_RTC_PORT_START 50000)
-		meet_end=$(env_get NEOPBX_MEETINGS_RTC_PORT_END 50999)
-	fi
-	for p in "${ports[@]}" "$sip" "$tls" "$ari" "${meet[@]}"; do
+	for p in "${ports[@]}" "$sip" "$tls" "$ari"; do
 		grep -qx "$p" <<<"$tcp" && busy+=("TCP $p")
 	done
 	grep -qx "$sip" <<<"$udp" && busy+=("UDP $sip")
 	while read -r p; do
 		[ -n "$p" ] || continue
-		if { [ "$p" -ge "$rtp_start" ] && [ "$p" -le "$rtp_end" ]; } || { [ "$p" -ge "$meet_start" ] && [ "$p" -le "$meet_end" ]; }; then
+		if [ "$p" -ge "$rtp_start" ] && [ "$p" -le "$rtp_end" ]; then
 			busy+=("UDP $p")
 		fi
 	done <<<"$udp"
@@ -2004,6 +2148,7 @@ check_ports() {
 			"Or give NeoPBX other ports in $ENV_FILE and run the install again."
 	fi
 	ok "Ports free: TCP $port, $sip, $tls, $ari (loopback); UDP $sip, $rtp_start-$rtp_end"
+	check_meeting_ports
 }
 
 # check_foreign_asterisk refuses an Asterisk configuration NeoPBX did not
@@ -2118,6 +2263,7 @@ cmd_install() {
 		journal "$SERVER_UNIT"
 		die "The server did not come up." "Its log: sudo bash $OPT/neopbx.sh logs server"
 	}
+	state_set meetings_settings "$(meetings_settings)"
 	systemctl enable --now "$KEEPER_UNIT" >/dev/null 2>&1 || warn "Could not start $KEEPER_UNIT."
 	step "Starting Asterisk"
 	systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1
@@ -2126,7 +2272,7 @@ cmd_install() {
 		die "Asterisk did not come up." "Its log: sudo bash $OPT/neopbx.sh logs asterisk"
 	}
 	wait_link
-	renew_livekit
+	renew_livekit || die "Meetings are on, and LiveKit did not start." "Its log: journalctl -u $LIVEKIT_UNIT"
 	if [ "$SETUP" = true ]; then
 		make_owner
 	fi
@@ -2442,8 +2588,11 @@ cmd_update() {
 	check_rtp_range update
 	check_sip_ports
 	check_meetings
-	get_livekit
 	check_paths
+	if meetings_changed; then
+		check_meeting_ports
+	fi
+	get_livekit
 	make_users
 	make_folders
 	install_sounds
@@ -2451,9 +2600,10 @@ cmd_update() {
 	update_asterisk
 	write_system_files
 	write_livekit
+	apply_meetings
 	wait_link
 	renew_keeper
-	renew_livekit
+	renew_livekit || warn "Meetings are on, and LiveKit does not run. Its log: journalctl -u $LIVEKIT_UNIT"
 	warn_setup_open
 	[ -z "$WORK" ] || rm -rf "$WORK"
 	ok "Updated. Console: $(console_url)"
@@ -2517,7 +2667,13 @@ cmd_status() {
 		say "Keeper:   $(systemctl is-active "$KEEPER_UNIT" 2>/dev/null || true)"
 	fi
 	if meetings_on; then
-		say "Meetings: $(systemctl is-active "$LIVEKIT_UNIT" 2>/dev/null || true)  LiveKit $LIVEKIT_VERSION  $(meetings_live || echo unknown) live"
+		say "Meetings: $(systemctl is-active "$LIVEKIT_UNIT" 2>/dev/null || true)  LiveKit $(state_get livekit_running)  $(meetings_live || echo unknown) live"
+		if livekit_waits; then
+			say "          LiveKit $(state_get livekit_version) or a new configuration waits until no meeting is live (or: update --force)"
+		fi
+		if meetings_changed; then
+			say "          The server runs other meetings settings than $ENV_FILE has: sudo bash $OPT/neopbx.sh update"
+		fi
 	fi
 	say "Health:   $(api /api/health 2>/dev/null || echo 'no answer')"
 	if active "$ASTERISK_UNIT"; then
@@ -2581,12 +2737,16 @@ cmd_start() {
 		systemctl enable --now "$KEEPER_UNIT" >/dev/null 2>&1 || warn "Could not start $KEEPER_UNIT."
 	fi
 	if [ "$TARGET" != asterisk ]; then
+		local was=false
+		! active "$SERVER_UNIT" || was=true
 		systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
 		systemctl enable --now "$SERVER_UNIT" >/dev/null 2>&1
 		wait_server || {
 			journal "$SERVER_UNIT"
 			die "The server did not come up." "Its log: sudo bash $OPT/neopbx.sh logs server"
 		}
+		# A server this start started read the settings as they are now
+		[ "$was" = true ] || state_set meetings_settings "$(meetings_settings)"
 	fi
 	if [ "$TARGET" != server ]; then
 		systemctl reset-failed "$ASTERISK_UNIT" 2>/dev/null || true
@@ -2597,7 +2757,7 @@ cmd_start() {
 		}
 	fi
 	wait_link
-	[ -n "$TARGET" ] || renew_livekit
+	[ -n "$TARGET" ] || renew_livekit || warn "Meetings are on, and LiveKit does not run. Its log: journalctl -u $LIVEKIT_UNIT"
 	warn_setup_open
 }
 

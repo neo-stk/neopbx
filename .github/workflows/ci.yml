@@ -343,6 +343,11 @@ jobs:
           install/test/release.sh
           appliance/test/unit.sh
 
+      # LiveKit's pins, amd64 and arm64, against its release's checksums.txt;
+      # native-unit.sh checks how they are used without the network
+      - name: LiveKit's pins
+        run: install/test/livekit-pins.sh
+
       # The mobile push relay (relay, its own Go module)
       - name: Build and test the relay
         working-directory: relay

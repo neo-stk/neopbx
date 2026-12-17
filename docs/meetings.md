@@ -282,24 +282,32 @@ firewall. The installer checks that they are free when meetings are on.
 With `NEOPBX_MEETINGS=on` in `/etc/neopbx/neopbx.env`, `neopbx.sh install` and `update` fetch
 LiveKit's release binary (1.13.11, from LiveKit's GitHub releases, or `livekit_1.13.11_linux_ARCH.tar.gz`
 beside the build with `--from DIR`), check it against the SHA-256 the script names, put it in
-`/opt/neopbx/livekit` and run it as `neopbx-livekit.service`, after the server:
+`/opt/neopbx/livekit` and run it as `neopbx-livekit.service`, after the server. To turn meetings on
+or off, or to change a meetings setting, edit the settings file and run
+`sudo bash /opt/neopbx/neopbx.sh update`: the server reads these settings only at its start, so the
+update starts it again when they changed (that ends no call), and LiveKit then runs the
+configuration the server writes.
 
 - The unit runs as a user systemd makes for each start (`DynamicUser=yes`), not the server's: it
   cannot read the server's database, settings or data folder. systemd reads the `livekit.yaml` the
   server writes into `/var/lib/neopbx/meetings` and hands it over as a credential
-  (`LoadCredential=`). LiveKit writes no files.
+  (`LoadCredential=`). LiveKit writes no files. `NEOPBX_MEETINGS_CONFIG_DIR` stays at that folder.
 - It holds no capability, and its API listens on 127.0.0.1:7880 only, behind the server; its media
-  use UDP 50000 to 50999 and TCP 7881 on every address (open them in the firewall). The install
-  checks that these ports are free.
-- An update or a start runs a new binary or a new configuration (new settings in the env file, then
-  an update) only while no meeting is live, as `neopbx-server meetings live` says; otherwise LiveKit
-  keeps running and the next update or start tries again. `--force` ends the meetings.
-- `status` shows the unit, the version and the live meetings; `stop` stops it with the rest;
-  `uninstall` removes the unit and the binary. With meetings off again, an update removes them.
+  use UDP 50000 to 50999 and TCP 7881 on every address (open them in the firewall). Without a
+  capability it cannot take a port below 1024, so the install refuses such a
+  `NEOPBX_MEETINGS_RTC_TCP_PORT`. The install, and an update that changes the meetings settings,
+  check that these ports and the server's events port (3378) are free.
+- An update or a start runs a new binary or a new configuration only while no meeting is live, as
+  `neopbx-server meetings live` says; otherwise LiveKit keeps running and the next update or start
+  tries again. A count that fails holds it too. Turning meetings off follows the same rule: the
+  update stops before it changes anything while a meeting is live. `--force` ends the meetings.
+- `status` shows the unit, the LiveKit version that runs and the live meetings, and says when a new
+  binary or configuration waits for the meetings to end; `stop` stops it with the rest; `uninstall`
+  removes the unit and the binary. With meetings off again, an update removes them.
 
 Dial-in by phone (LiveKit SIP) and recordings (Egress) run in the Docker install only for now: the
 native install refuses `NEOPBX_MEETINGS_DIAL_IN` and `NEOPBX_MEETINGS_RECORDING` with an error that
-names Docker (#2257). The Helm chart runs no SFU and leaves meetings off
+names Docker, and so does a native server started by hand (#2257). The Helm chart runs no SFU and leaves meetings off
 ([kubernetes.md](kubernetes.md)).
 
 ## Dial-in and dial-out
