@@ -198,7 +198,7 @@
        },
        {
         "code": "number_invalid",
-        "error": "An internal number is 2 to 8 digits, does not start with 0 and is no emergency number.",
+        "error": "An internal number is 2 to 8 digits, does not start with 0, and is no emergency number or help line.",
         "index": 3,
         "number": "112",
         "ok": false

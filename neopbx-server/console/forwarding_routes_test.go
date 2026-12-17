@@ -102,14 +102,22 @@ func TestStatusAndForwardingRoutesFollowOwnershipAndDepartments(t *testing.T) {
 		}
 
 		// A forward to Gus's department's extension in single-company mode
-		// is fine; one to an emergency number never is.
-		if a := u.do("PATCH", "/api/extensions/"+mine+"/forwarding", map[string]any{"profiles": []any{map[string]any{
-			"status": "away", "no_answer_seconds": 0, "ring_devices": true, "ring_mobile": false, "accept_multiple_calls": true,
-			"push": true, "ignore_ring_group_calls": false, "queues": "keep",
-			"forward": map[string]any{"no_answer": map[string]any{"internal": map[string]any{"kind": "external_number", "id": "112"}, "external": nil},
-				"busy": map[string]any{"internal": nil, "external": nil}, "unregistered": map[string]any{"internal": nil, "external": nil}},
-		}}}); a.status != 400 || a.code() != "forward_target_invalid" {
-			t.Errorf("forward to 112: %d %s", a.status, a.raw)
+		// is fine; one to an emergency number or a help line never is, and
+		// the refusal says which (#1402).
+		for number, code := range map[string]string{"112": "forward_target_emergency", "116 123": "forward_target_help_line", "+49": "forward_target_invalid"} {
+			if a := u.do("PATCH", "/api/extensions/"+mine+"/forwarding", map[string]any{"profiles": []any{map[string]any{
+				"status": "away", "no_answer_seconds": 0, "ring_devices": true, "ring_mobile": false, "accept_multiple_calls": true,
+				"push": true, "ignore_ring_group_calls": false, "queues": "keep",
+				"forward": map[string]any{"no_answer": map[string]any{"internal": map[string]any{"kind": "external_number", "id": number}, "external": nil},
+					"busy": map[string]any{"internal": nil, "external": nil}, "unregistered": map[string]any{"internal": nil, "external": nil}},
+			}}}); a.status != 400 || a.code() != code {
+				t.Errorf("forward to %s: %d %s, want %s", number, a.status, a.raw, code)
+			}
+		}
+		for number, code := range map[string]string{"112": "forward_target_emergency", "116123": "forward_target_help_line", "+49": "phone_number_invalid"} {
+			if a := u.do("PATCH", "/api/extensions/"+mine+"/forwarding", map[string]any{"mobile_number": number}); a.status != 400 || a.code() != code {
+				t.Errorf("mobile number %s: %d %s, want %s", number, a.status, a.raw, code)
+			}
 		}
 
 		// Dial codes: everyone reads, only server.config changes.

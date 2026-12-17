@@ -242,14 +242,19 @@ func TestForwardingSettingsRoundTrip(t *testing.T) {
 			err := f.try(func(tx *store.Tx) error {
 				return f.s.UpdateForwarding(f.ctx, tx, f.alice, forwarding.ForwardingChange{Profiles: []forwarding.Profile{p}})
 			})
-			if !errors.Is(err, forwarding.ErrTargetInvalid) {
+			want := forwarding.ErrTargetInvalid
+			if target.ID == "112" {
+				// The refusal names an emergency number (#1402)
+				want = forwarding.ErrTargetEmergency
+			}
+			if !errors.Is(err, want) {
 				t.Errorf("%+v: %v", target, err)
 			}
 		}
 		emergency := "112"
 		if err := f.try(func(tx *store.Tx) error {
 			return f.s.UpdateForwarding(f.ctx, tx, f.alice, forwarding.ForwardingChange{MobileNumber: &emergency})
-		}); !errors.Is(err, calling.ErrPhoneNumberInvalid) {
+		}); !errors.Is(err, forwarding.ErrTargetEmergency) {
 			t.Errorf("an emergency number as mobile: %v", err)
 		}
 	})
