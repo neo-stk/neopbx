@@ -39,6 +39,13 @@ UNIT_DIR=/etc/systemd/system
 REALNET_SERVICE=neopbx-realnet.service
 REALNET_TIMER=neopbx-realnet.timer
 
+# The same ed25519 public key as neopbx-server/updater/release-key.pub and
+# install.sh: it checks a release's SHA256SUMS next to --images-from's
+# tarballs
+RELEASE_KEY="-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAQFt6U8jEDRTL3/8aPE20bzftW8H5i4O0rSdeSU2tsaY=
+-----END PUBLIC KEY-----"
+
 DIR=/opt/neopbx
 COMMAND=""
 TARGET=""
@@ -121,6 +128,7 @@ Commands:
 Options:
   --dir DIR               Install folder (default /opt/neopbx)
   --images-from DIR       Load the images from tarballs made by docker save (*.tar, *.tar.gz)
+                          checked first against a release's SHA256SUMS(.sig) in DIR
   --pull                  Pull the images from the registry (the default for install and update)
   --no-setup              Leave the owner account to the console's first-run page
   --owner NAME            User name of the owner account the install makes (default owner)
@@ -804,6 +812,67 @@ image_of() {
 	compose config 2>/dev/null | awk -v s="  $1:" '$0 == s { found = 1; next } found && /^  [^ ]/ { exit } found && $1 == "image:" { print $2; exit }'
 }
 
+# machine_arch: this machine's architecture as images name it
+machine_arch() {
+	case "$(uname -m)" in
+	x86_64 | amd64) echo amd64 ;;
+	aarch64 | arm64) echo arm64 ;;
+	*) uname -m ;;
+	esac
+}
+
+# image_tarballs: the tarballs --images-from loads, one a line: every *.tar
+# and *.tar.gz in the folder except a release's tarball for another
+# architecture (NAME-linux-ARCH.tar.gz), so a folder with the whole
+# release loads this machine's images
+image_tarballs() {
+	local f arch
+	arch=$(machine_arch)
+	for f in "$IMAGES_FROM"/*.tar "$IMAGES_FROM"/*.tar.gz; do
+		[ -f "$f" ] || continue
+		case "$(basename "$f")" in
+		*-linux-amd64.tar | *-linux-amd64.tar.gz | *-linux-arm64.tar | *-linux-arm64.tar.gz)
+			case "$(basename "$f")" in *-linux-"$arch".tar | *-linux-"$arch".tar.gz) ;; *) continue ;; esac
+			;;
+		esac
+		printf '%s\n' "$f"
+	done
+}
+
+# check_image_tarballs, before anything changes: with --images-from and a
+# release's SHA256SUMS and SHA256SUMS.sig next to the tarballs, the
+# signature checks with RELEASE_KEY and every tarball has its line there
+# and matches it (#2332); otherwise nothing is loaded and the error names
+# the file. Without SHA256SUMS the tarballs load unchecked, and one line
+# says so.
+check_image_tarballs() {
+	[ -n "$IMAGES_FROM" ] || return 0
+	[ -d "$IMAGES_FROM" ] || die "$IMAGES_FROM is not a folder."
+	local sums=$IMAGES_FROM/SHA256SUMS f name want n=0
+	if [ ! -f "$sums" ]; then
+		warn "The images in $IMAGES_FROM are not checked: no release's SHA256SUMS and SHA256SUMS.sig are next to them."
+		return 0
+	fi
+	[ -f "$sums.sig" ] || die "$IMAGES_FROM has SHA256SUMS but not its signature, SHA256SUMS.sig. No image was loaded." \
+		"Download SHA256SUMS.sig from the same release, next to SHA256SUMS."
+	command -v openssl >/dev/null 2>&1 || die "openssl is missing; it checks the signature of $sums." \
+		"Install it: apt-get install openssl"
+	openssl pkeyutl -verify -pubin -inkey <(printf '%s\n' "$RELEASE_KEY") -rawin -in "$sums" -sigfile "$sums.sig" >/dev/null 2>&1 ||
+		die "The signature of $sums does not check, so no image was loaded." \
+			"Download SHA256SUMS and SHA256SUMS.sig again from the release the tarballs come from."
+	while IFS= read -r f; do
+		name=$(basename "$f")
+		want=$(awk -v n="$name" '$2 == n || $2 == "*" n { print $1; exit }' "$sums")
+		[ -n "$want" ] || die "$name is not in the release's SHA256SUMS in $IMAGES_FROM, so no image was loaded." \
+			"Take it out of the folder; load other images in a separate run without SHA256SUMS."
+		[ "$(sha256sum "$f" | cut -d' ' -f1)" = "$want" ] ||
+			die "$name does not match its line in the release's SHA256SUMS, so no image was loaded." \
+				"Download it again from the release."
+		n=$((n + 1))
+	done < <(image_tarballs)
+	[ "$n" -eq 0 ] || ok "Image tarballs in $IMAGES_FROM: the release's signature and checksums check"
+}
+
 get_images() {
 	local server asterisk
 	server=$(image_of server)
@@ -813,13 +882,12 @@ get_images() {
 	if [ -n "$IMAGES_FROM" ]; then
 		[ -d "$IMAGES_FROM" ] || die "$IMAGES_FROM is not a folder."
 		local f loaded=0
-		for f in "$IMAGES_FROM"/*.tar "$IMAGES_FROM"/*.tar.gz; do
-			[ -f "$f" ] || continue
+		while IFS= read -r f; do
 			step "Loading $(basename "$f")"
-			docker load -q -i "$f" >/dev/null || die "docker load could not read $f."
+			docker load -q -i "$f" </dev/null >/dev/null || die "docker load could not read $f."
 			loaded=$((loaded + 1))
-		done
-		[ "$loaded" -gt 0 ] || die "$IMAGES_FROM has no image tarballs (*.tar or *.tar.gz from docker save)."
+		done < <(image_tarballs)
+		[ "$loaded" -gt 0 ] || die "$IMAGES_FROM has no image tarballs for linux/$(machine_arch) (*.tar or *.tar.gz from docker save)."
 	else
 		step "Pulling $server and $asterisk"
 		if ! compose pull --quiet; then
@@ -1166,6 +1234,7 @@ cmd_install() {
 	if installed; then
 		die "NeoPBX is installed already in $DIR." "Update it: neopbx-docker.sh update"
 	fi
+	check_image_tarballs
 	mkdir -p "$DIR"
 	write_env
 	check_rtp_range install
@@ -1598,6 +1667,7 @@ cmd_update() {
 	need_docker
 	[ -f "$DIR/compose.yml" ] || [ -f "$SCRIPT_DIR/compose.yml" ] || die "NeoPBX is not installed in $DIR."
 	[ -f "$DIR/.env" ] || die "NeoPBX is not installed in $DIR: .env is missing." "Install it: neopbx-docker.sh install"
+	check_image_tarballs
 	copy_files
 	# The images by tag or digest before anything names them: the firewall
 	# helper's file below takes the server's image (#121)

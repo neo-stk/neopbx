@@ -739,6 +739,76 @@ cp "$install/compose.yml" "$DIR/compose.yml"
 printf 'SERVER_TAG=dev\n' >"$DIR/.env"
 check "a build from the repository has no release digest to note" "" "$(digest_notes 2>&1)"
 
+# --- The image tarballs against a release's SHA256SUMS (#2332) ---
+
+openssl genpkey -algorithm ed25519 -out "$work/tk.pem" 2>/dev/null
+openssl genpkey -algorithm ed25519 -out "$work/tk-other.pem" 2>/dev/null
+kept_key=$RELEASE_KEY
+RELEASE_KEY=$(openssl pkey -in "$work/tk.pem" -pubout)
+tb=$work/tarballs
+mkdir -p "$tb"
+printf 'server image\n' | gzip -n >"$tb/neopbx-image-linux-amd64.tar.gz"
+printf 'asterisk image\n' >"$tb/neopbx-asterisk-image-linux-amd64.tar"
+sign_sums() { openssl pkeyutl -sign -inkey "${1:-$work/tk.pem}" -rawin -in "$tb/SHA256SUMS" -out "$tb/SHA256SUMS.sig"; }
+(cd "$tb" && sha256sum neopbx-image-linux-amd64.tar.gz neopbx-asterisk-image-linux-amd64.tar && printf '%s  compose.yml\n' "$(printf x | sha256sum | cut -d' ' -f1)") >"$tb/SHA256SUMS"
+sign_sums
+kept_sums=$(cat "$tb/SHA256SUMS")
+ct() { (IMAGES_FROM=$tb check_image_tarballs) 2>&1; }
+out=$(ct)
+check "signed sums that name every tarball pass, and say so" "0 1" "$? $(grep -c 'signature and checksums check' <<<"$out")"
+printf 'another image\n' >"$tb/livekit.tar"
+out=$(ct)
+check "a tarball the sums do not name stops and is named" "1 1" "$? $(grep -c 'livekit.tar is not in the release' <<<"$out")"
+rm -f "$tb/livekit.tar"
+printf 'changed\n' >>"$tb/neopbx-asterisk-image-linux-amd64.tar"
+out=$(ct)
+check "a tarball that does not match its line stops and is named" "1 1" \
+	"$? $(grep -c 'neopbx-asterisk-image-linux-amd64.tar does not match' <<<"$out")"
+printf 'asterisk image\n' >"$tb/neopbx-asterisk-image-linux-amd64.tar"
+sign_sums "$work/tk-other.pem"
+out=$(ct)
+check "sums signed with another key stop" "1 1" "$? $(grep -c 'signature of .* does not check' <<<"$out")"
+sign_sums
+printf '%s  livekit.tar\n' "$(printf y | sha256sum | cut -d' ' -f1)" >>"$tb/SHA256SUMS"
+out=$(ct)
+check "sums changed after signing stop" "1 1" "$? $(grep -c 'does not check' <<<"$out")"
+printf '%s\n' "$kept_sums" >"$tb/SHA256SUMS"
+sign_sums
+rm -f "$tb/SHA256SUMS.sig"
+out=$(ct)
+check "sums without their signature stop" "1 1" "$? $(grep -c 'not its signature' <<<"$out")"
+rm -f "$tb/SHA256SUMS"
+out=$(ct)
+check "without a release's sums the tarballs load unchecked, in one line" "0 1 1" \
+	"$? $(grep -c 'not checked' <<<"$out") $(wc -l <<<"$out")"
+check "without --images-from nothing is checked" "" "$(IMAGES_FROM="" check_image_tarballs 2>&1)"
+# A folder with the whole release loads this machine's architecture only
+rel=$work/release
+mkdir -p "$rel"
+for f in neopbx-image-linux-amd64.tar.gz neopbx-image-linux-arm64.tar.gz neopbx-asterisk-image-linux-amd64.tar.gz \
+	neopbx-asterisk-image-linux-arm64.tar.gz own.tar compose.yml; do
+	: >"$rel/$f"
+done
+# shellcheck disable=SC2329 # runs inside machine_arch
+uname() { echo "$fake_machine"; }
+fake_machine=x86_64
+check "on amd64 the release's amd64 tarballs and the folder's own load" \
+	"neopbx-asterisk-image-linux-amd64.tar.gz neopbx-image-linux-amd64.tar.gz own.tar" \
+	"$(IMAGES_FROM=$rel image_tarballs | xargs -n1 basename | sort | xargs)"
+fake_machine=aarch64
+check "on arm64 the release's arm64 tarballs and the folder's own load" \
+	"neopbx-asterisk-image-linux-arm64.tar.gz neopbx-image-linux-arm64.tar.gz own.tar" \
+	"$(IMAGES_FROM=$rel image_tarballs | xargs -n1 basename | sort | xargs)"
+unset -f uname
+RELEASE_KEY=$kept_key
+check "neopbx-docker.sh carries the server's release key" \
+	"$(grep -v '^#' "$install/../neopbx-server/updater/release-key.pub" | sed '/^$/d')" "$RELEASE_KEY"
+# Install and update check the tarballs before anything changes
+# shellcheck disable=SC2016 # a pattern, not an expansion
+first_of() { declare -f "$1" | grep -Eo '^ *(check_image_tarballs|mkdir -p "\$DIR"|copy_files|write_env);?$' | head -n 1 | tr -d ' ;'; }
+check "install checks the tarballs before it writes anything" check_image_tarballs "$(first_of cmd_install)"
+check "update checks the tarballs before it writes anything" check_image_tarballs "$(first_of cmd_update)"
+
 if [ "$failures" -gt 0 ]; then
 	printf '\n%d failed\n' "$failures"
 	exit 1

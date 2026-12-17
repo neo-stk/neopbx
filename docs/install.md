@@ -97,6 +97,20 @@ sudo install/install.sh --pull
 The images can be built on another machine: copy the tarballs and the checkout's `install/`
 folder over and run the last line there.
 
+A release has the same images as tarballs, for a machine that can't reach the registry. Download
+these into one folder, then run the release's `install.sh --images-from` on it:
+
+- `neopbx-image-linux-<arch>.tar.gz` and `neopbx-asterisk-image-linux-<arch>.tar.gz`, where
+  `<arch>` is `amd64` or `arm64`;
+- `SHA256SUMS` and `SHA256SUMS.sig`;
+- `install.sh`, `neopbx-docker.sh` and `compose.yml`.
+
+With `SHA256SUMS` and its signature in the folder, `--images-from` checks the signature with the
+release key and each tarball against its line before it loads any. A tarball the sums don't name,
+or one that doesn't match, stops the install and names the file. Without `SHA256SUMS` the tarballs
+load unchecked, and the install says so in one line. From a folder with both architectures it
+loads this machine's.
+
 The installer:
 
 1. Checks the system, `curl`, Docker and the compose plugin, and offers to install what is

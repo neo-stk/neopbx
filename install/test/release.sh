@@ -117,7 +117,35 @@ out=$(ri env FAKE_SERVER="" FAKE_AMD=$c FAKE_ARM=$c)
 check "a missing image stops with what the registry said" "1 yes" \
 	"$? $(grep -q 'not found' <<<"$out" && echo yes || echo no)"
 
-# The workflow's step pins, runs (no condition), and comes before Sign
+# release-tarballs.sh saves both images for both architectures by the
+# digests compose.yml names, under their tags (#2332)
+cp "$install/compose.yml" "$work/compose.yml"
+PIN_SERVER_DIGEST=$sd PIN_ASTERISK_DIGEST=$ad bash "$install/pin-digests.sh" "$work/compose.yml"
+cat >"$work/skopeo" <<'EOF'
+#!/bin/bash
+# copy --quiet --override-os linux --override-arch ARCH docker://SRC docker-archive:PATH:REF
+printf '%s\n' "$*" >>"$FAKE_LOG"
+[ -z "${FAKE_FAIL:-}" ] || [[ $* != *"$FAKE_FAIL"* ]] || { echo "manifest unknown" >&2; exit 1; }
+dest=${8#docker-archive:}
+printf '%s %s\n' "$7" "${dest#*:}" >"${dest%%:*}"
+EOF
+chmod +x "$work/skopeo"
+mkdir "$work/dist"
+rt() { FAKE_LOG=$work/skopeo.log SKOPEO=$work/skopeo bash "$install/release-tarballs.sh" "$work/compose.yml" "$work/dist" 2>&1; }
+rt >/dev/null
+check "release-tarballs.sh writes one tarball per image and architecture" \
+	"neopbx-asterisk-image-linux-amd64.tar.gz neopbx-asterisk-image-linux-arm64.tar.gz neopbx-image-linux-amd64.tar.gz neopbx-image-linux-arm64.tar.gz" \
+	"$(cd "$work/dist" && printf '%s ' * | sed 's/ $//')"
+check "each is copied by the pinned digest for its architecture, under the image's tag" "1 1 1 1" \
+	"$(grep -c "override-arch amd64 docker://ghcr.io/neodeskapp/neopbx@$sd docker-archive:[^ ]*neopbx-image-linux-amd64.tar:ghcr.io/neodeskapp/neopbx:[0-9.]*\$" "$work/skopeo.log") $(grep -c "override-arch arm64 docker://ghcr.io/neodeskapp/neopbx@$sd .*:ghcr.io/neodeskapp/neopbx:[0-9.]*\$" "$work/skopeo.log") $(grep -c "override-arch amd64 docker://ghcr.io/neodeskapp/neopbx-asterisk@$ad " "$work/skopeo.log") $(grep -c "override-arch arm64 docker://ghcr.io/neodeskapp/neopbx-asterisk@$ad " "$work/skopeo.log")"
+check "the tarballs are gzip" "ghcr.io/neodeskapp/neopbx-asterisk@$ad" "$(gzip -dc "$work/dist/neopbx-asterisk-image-linux-arm64.tar.gz" | cut -d' ' -f1 | sed 's|^docker://||')"
+out=$(FAKE_FAIL="arm64 docker://ghcr.io/neodeskapp/neopbx-asterisk" rt)
+check "a copy that fails stops the release and names the image" "1 1" "$? $(grep -c "neopbx-asterisk@$ad for linux/arm64 could not be saved" <<<"$out")"
+out=$(FAKE_LOG=/dev/null SKOPEO=$work/skopeo bash "$install/release-tarballs.sh" "$install/compose.yml" "$work/dist" 2>&1)
+check "a compose.yml without digests is refused" "1 1" "$? $(grep -c 'run install/pin-digests.sh first' <<<"$out")"
+
+# The workflow's steps pin and save the tarballs, run (no condition), and
+# come before Sign, in that order
 wf=$install/../.github/workflows/release.yml
 order=$(python3 - "$wf" <<'PY'
 import re, sys
@@ -130,11 +158,12 @@ def runs(step, cmd):
     lines = [l.strip() for l in step.splitlines()]
     return not any(l.startswith("if:") for l in lines) and cmd in lines
 pin = [i for i, s in enumerate(steps) if runs(s, "install/pin-digests.sh dist/compose.yml")]
+save = [i for i, s in enumerate(steps) if runs(s, "install/release-tarballs.sh dist/compose.yml dist")]
 sign = [i for i, s in enumerate(steps) if s.startswith("name: Sign\n")]
-print("yes" if len(pin) == 1 and len(sign) == 1 and pin[0] < sign[0] else "no")
+print("yes" if len(pin) == 1 and len(save) == 1 and len(sign) == 1 and pin[0] < save[0] < sign[0] else "no")
 PY
 )
-check "release.yml runs pin-digests in a step before Sign" yes "$order"
+check "release.yml runs pin-digests, then release-tarballs, in steps before Sign" yes "$order"
 
 [ "$failures" -eq 0 ] || { printf '%d failed\n' "$failures"; exit 1; }
 printf 'all passed\n'
