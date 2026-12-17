@@ -32,6 +32,11 @@ type OutboundDial struct {
 	// line (#213): its second, or its first for an emergency call on a
 	// line that runs on its second; nil when there is none to try.
 	second *TrunkChoice
+	// reached are the lines whose hops the dial started, in order, and
+	// ends when the ringing hop's time runs out: an emergency call keeps
+	// them in its snapshot, so a fresh engine goes on from there (#2358).
+	reached []string
+	ends    time.Time
 }
 
 func newOutboundDial(d Decision, emergency bool) *OutboundDial {
@@ -106,6 +111,7 @@ func (o *OutboundDial) tryNext(c *Call) {
 			if choice.Skipped != "" {
 				continue
 			}
+			o.reached = append(o.reached, choice.TrunkID)
 			if c.e.hasSecond(choice.TrunkID) {
 				second := choice
 				second.Second = true
@@ -141,7 +147,7 @@ func (o *OutboundDial) tryNext(c *Call) {
 		if choice.Second {
 			c.Logger().Info("outside call goes to the line's second server", "trunk", choice.TrunkID)
 		}
-		o.leg = leg
+		o.leg, o.ends = leg, c.e.now().Add(c.e.cfg.OutboundRingTimeout)
 		if c.caller == nil || c.caller.Trunk == "" {
 			// A call that came in on a line keeps that line in its
 			// record when it goes out on another; the legs name both
@@ -168,6 +174,18 @@ func (o *OutboundDial) tryNext(c *Call) {
 		return
 	}
 	c.GiveUp(outcome, asterisk.CauseCongestion)
+}
+
+// place is where an emergency call's dial is, for its snapshot.
+func (o *OutboundDial) place() *adoptDial {
+	p := &adoptDial{Reached: slices.Clone(o.reached), Second: o.choice.Second, Ends: o.ends}
+	if o.second != nil {
+		p.Other = "first"
+		if o.second.Second {
+			p.Other = "second"
+		}
+	}
+	return p
 }
 
 // Event follows the trunk's leg.

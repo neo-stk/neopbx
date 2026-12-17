@@ -1066,3 +1066,59 @@ func TestACallerInAFlowKeepsWhatTheyEnteredAcrossARestart(t *testing.T) {
 	}
 	pbx.AssertIdle(ctx)
 }
+
+// An emergency call that rings at its first line when the engine restarts
+// goes on to the next line when that line then gives up, through
+// Asterisk: the emergency service declines on the address line, the call
+// rings again over the registration line and is answered there; the
+// caller's phone rings the whole time (#2358). The simulator's 112 is a
+// phone here, not its sink, which would answer at once.
+func TestAnEmergencyCallThatRingsAtARestartGoesOnToTheNextLineWhenItsLineFails(t *testing.T) {
+	t.Parallel()
+	setup := outsideSetup(nil)
+	setup.Carrier = &carriersim.Options{Phones: []carriersim.Phone{{User: "operator", Number: "112"}}, EmergencyNumbers: []string{"110"}}
+	pbx := calls.Start(t, setup)
+	ctx := pbx.WaitRegistered()
+	operator, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "operator")
+	must(t, err)
+	a1 := pbx.Phone("a1")
+	out, err := a1.Dial(ctx, "112")
+	must(t, err)
+	in, err := operator.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Ring(ctx))
+	must(t, out.WaitRinging(ctx))
+	if _, err := pbx.WaitRecord(ctx, "c1", func(r engine.CallRecord) bool { return len(r.Legs) >= 2 }); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(500 * time.Millisecond)
+
+	pbx.StopEngine()
+	pbx.StartEngine()
+	time.Sleep(3 * time.Second)
+
+	must(t, in.Reject(ctx, 603))
+	again, err := operator.WaitCall(ctx)
+	must(t, err)
+	must(t, again.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, operator.Tone()))
+	recs, err := pbx.Carrier.Records(ctx)
+	must(t, err)
+	var via []carriersim.Trunk
+	for _, r := range recs {
+		if r.Source == "pbx" && r.Number == "112" {
+			via = append(via, r.Trunk)
+		}
+	}
+	if len(via) != 2 || via[0] != carriersim.Address || via[1] != carriersim.Registration {
+		t.Errorf("the emergency service got the call over %v, want the address line, then the registration line", via)
+	}
+	must(t, out.Hangup(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	if !rec.Emergency || rec.TrunkID != calls.TrunkRegistration || rec.Outcome != engine.OutcomeAnswered {
+		t.Errorf("record: emergency %v, line %q, %s; want the registration line, answered", rec.Emergency, rec.TrunkID, rec.Outcome)
+	}
+	pbx.AssertIdle(ctx)
+}

@@ -420,9 +420,18 @@ adopts the calls it can rebuild instead of ending them (#2016):
   up, and in the originate of legs dialled later), and an emergency call keeps a snapshot while its
   lines ring too. The adoption takes emergency calls first, before any other call is taken over
   (other takeovers ring agents and devices): a talking one as any call, one whose
-  line still rings as a ringing call that connects when the line answers (`adoptedRing`). Without a
-  usable snapshot it pairs the marked channels of one call, the caller's and the line legs, from
-  the marks. A marked channel it cannot pair is ended 10 seconds after the start, with its call's
+  line still rings by resuming its dial where it was (#2358). The snapshot of a ringing emergency
+  call keeps the dial's place: the lines it reached, whether the ringing hop is the line's second
+  server and whether the line's other server is still to try, and when the hop's ring time ends.
+  The fresh engine builds the route again from the routing, leaves out the lines the call reached,
+  and goes on as without the restart: an answer connects, a failure goes to the line's other
+  server or the next line, and the hop keeps the rest of its ring time. A line removed meanwhile
+  is not tried again. A snapshot without the place (an older server's) or channels paired without
+  one leave out the lines up to the ringing line in the route built again; a ringing line that
+  left during the restart is followed by the next hop at once, and the caller's phone is told to
+  ring again. The caller hears their phone's ringing tone throughout. Without a usable snapshot it
+  pairs the marked channels of one call, the caller's and the line legs, from the marks, and
+  reads the number the caller dialled again. A marked channel it cannot pair is ended 10 seconds after the start, with its call's
   bridge, so the caller can dial again; the orphan check and the orphan scan leave marked channels
   to that.
 

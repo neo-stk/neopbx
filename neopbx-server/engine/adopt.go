@@ -128,6 +128,19 @@ type adoptSnapshot struct {
 	// state, so a "no" keeps every later recording off.
 	Recording string   `json:"recording,omitempty"`
 	Asked     []string `json:"asked,omitempty"`
+	// Dial is where a ringing emergency call is in its route (#2358).
+	Dial *adoptDial `json:"dial,omitempty"`
+}
+
+// adoptDial is where a ringing emergency call's dial is in its route: the
+// lines whose hops it started (the ringing hop's line last), whether the
+// ringing hop is the line's second server, the line's other server still
+// to try ("first", "second" or ""), and when the hop's time runs out.
+type adoptDial struct {
+	Reached []string  `json:"reached"`
+	Second  bool      `json:"second,omitempty"`
+	Other   string    `json:"other,omitempty"`
+	Ends    time.Time `json:"ends,omitzero"`
 }
 
 // CompanionTakeover is an optional part of a Companion whose work goes on
@@ -315,6 +328,9 @@ func (c *Call) keepForAdoption() {
 		if c.holdBridgeAlive {
 			s.HoldBridge = string(c.holdBridge)
 		}
+	}
+	if o, ok := c.app.(*OutboundDial); ok && state == adoptRinging && c.rec.Emergency {
+		s.Dial = o.place()
 	}
 	if r, ok := c.app.(RingTakeover); ok && state == adoptRinging {
 		_, ends, tones, _ := r.RingingLegs()
@@ -878,7 +894,9 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		}
 		legs = append(legs, l)
 	}
-	if len(legs) < 2 && s.State != adoptApp {
+	// An emergency call whose ringing line left during the restart goes
+	// on with its next line (#2358)
+	if len(legs) < 2 && s.State != adoptApp && !(s.State == adoptRinging && s.Head.Emergency) {
 		return "no line leg left"
 	}
 
@@ -972,6 +990,15 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 				}
 				return ""
 			}
+		}
+		if c.rec.Emergency {
+			e.resumeEmergencyDial(c, s, legs)
+			if !c.ended {
+				c.dirty = true
+				c.publish(LiveCallChanged)
+				c.save()
+			}
+			return ""
 		}
 		ring := &adoptedRing{}
 		c.app = ring
