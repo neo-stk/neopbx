@@ -220,8 +220,11 @@ test.describe('Inbound rules, blocked numbers, emergency calls', () => {
 		const tryBox = page.getByRole('form', { name: 'Try an emergency call' });
 		await tryBox.getByLabel('From extension').selectOption({ label: '200 Clara Fernhill' });
 		await tryBox.getByRole('button', { name: 'Try' }).click();
-		await expect(tryBox.getByText('Emergency call')).toBeVisible();
+		await expect(tryBox.getByText('Emergency call', { exact: true })).toBeVisible();
 		await expect(tryBox.getByText('Fernhill backup line')).toBeVisible();
+		// Where the caller ID comes from (#1859): Clara's phones and
+		// extension have none of their own
+		await expect(tryBox.getByText("The emergency caller ID is the server's.")).toBeVisible();
 	});
 });
 
