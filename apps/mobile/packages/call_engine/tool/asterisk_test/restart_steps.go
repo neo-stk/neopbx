@@ -27,6 +27,69 @@ import (
 func (c *controlServer) addRestartSteps(mux *http.ServeMux) {
 	mux.HandleFunc("GET /step/restart-server", canRestart)
 	mux.HandleFunc("POST /step/restart-server", c.restartServer)
+	mux.HandleFunc("POST /step/ring-b", c.ringB)
+	mux.HandleFunc("POST /step/answer-ringing-b", c.answerRingingB)
+	mux.HandleFunc("POST /step/verify-b-stopped-ringing", c.verifyBStoppedRinging)
+}
+
+// ringB waits until phone B rings and leaves the call ringing: it rings
+// through a server's restart, then B answers it or the app cancels it
+// (#2324 review 96 B3).
+func (c *controlServer) ringB(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), stepTimeout)
+	defer cancel()
+	call, err := c.phoneB.WaitCall(ctx)
+	if err != nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": fmt.Sprintf("phone B wait call: %v", err)})
+		return
+	}
+	c.mu.Lock()
+	c.ringingB = call
+	c.mu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// answerRingingB answers the call ring-b left ringing.
+func (c *controlServer) answerRingingB(w http.ResponseWriter, r *http.Request) {
+	c.mu.Lock()
+	call := c.ringingB
+	c.ringingB = nil
+	c.mu.Unlock()
+	if call == nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "phone B has no call ringing"})
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), stepTimeout)
+	defer cancel()
+	if err := call.Answer(ctx); err != nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": fmt.Sprintf("phone B answer: %v", err)})
+		return
+	}
+	c.mu.Lock()
+	c.activeCallB = call
+	c.mu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// verifyBStoppedRinging waits until the call ring-b left ringing ended
+// without an answer, and says after how long.
+func (c *controlServer) verifyBStoppedRinging(w http.ResponseWriter, r *http.Request) {
+	c.mu.Lock()
+	call := c.ringingB
+	c.ringingB = nil
+	c.mu.Unlock()
+	if call == nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "phone B has no call ringing"})
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), stepTimeout)
+	defer cancel()
+	start := time.Now()
+	if err := call.WaitEnded(ctx); err != nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": fmt.Sprintf("phone B still rings: %v", err)})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "took_ms": time.Since(start).Milliseconds()})
 }
 
 // canRestart says whether the restart cases can run. ci.yml sets the restart

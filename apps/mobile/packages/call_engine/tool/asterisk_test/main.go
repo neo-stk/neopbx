@@ -289,8 +289,10 @@ type controlServer struct {
 	speaker *speakerAnalyser
 	audio   *audioKeeper
 
-	mu              sync.Mutex
-	activeCallB     *phonefarm.Call
+	mu          sync.Mutex
+	activeCallB *phonefarm.Call
+	// ringingB is phone B's call that rings unanswered (ring-b)
+	ringingB        *phonefarm.Call
 	pendingDialDone <-chan error
 
 	// push is the relay with the fake Google service (push_steps.go), nil
