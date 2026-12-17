@@ -2,6 +2,7 @@ package forwarding
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"time"
@@ -110,10 +111,26 @@ func (s *Store) Tick(ctx context.Context, done map[int64]string) error {
 			changes = append(changes, change{ext: e.ExtensionID, ch: StatusChange{Status: e.Status, By: "schedule"}, action: "schedule", entry: e.ID})
 		}
 	}
+	if s.afterTickRead != nil {
+		s.afterTickRead()
+	}
 	changed := false
 	for _, c := range changes {
 		var info StatusInfo
 		err := s.db.InTx(ctx, func(tx *store.Tx) error {
+			if c.action == "expiry" {
+				// Only while the temporary status is still the one that
+				// ended: a status someone set since stays (#369). The
+				// update takes the row, so nobody changes it until commit
+				res, err := tx.Exec(ctx, `UPDATE extension_status SET until_at = NULL WHERE extension_id = ? AND until_at IS NOT NULL AND until_at <= ?`,
+					c.ext, store.TimeValue(now))
+				if err != nil {
+					return err
+				}
+				if n, err := res.RowsAffected(); err != nil || n == 0 {
+					return errStatusChanged
+				}
+			}
 			before, err := s.SetStatus(ctx, tx, c.ext, c.ch)
 			if err != nil {
 				return err
@@ -129,6 +146,9 @@ func (s *Store) Tick(ctx context.Context, done map[int64]string) error {
 			info, err = s.GetStatus(ctx, tx, c.ext)
 			return err
 		})
+		if errors.Is(err, errStatusChanged) {
+			continue
+		}
 		if err != nil {
 			logging.Logf("forwarding", "WARN: status of extension %d: %v", c.ext, err)
 			continue
@@ -142,6 +162,9 @@ func (s *Store) Tick(ctx context.Context, done map[int64]string) error {
 	return nil
 }
 
+// errStatusChanged: the temporary status that ended was changed since.
+var errStatusChanged = errors.New("forwarding: the status changed meanwhile")
+
 // SetStatusByCode changes a status for a dial code, in the background: the
 // engine's loop must not wait for the database. It writes the audit entry
 // as the system on behalf of the extension.
@@ -150,18 +173,28 @@ func (s *Store) SetStatusByCode(extensionID string, st Status, code string) {
 	if err != nil {
 		return
 	}
-	// The engine reads the new status from the cache at once.
+	// The engine reads the new status from the cache at once, also when
+	// the cache is read again before the write commits (#369).
 	s.mu.Lock()
-	if s.states != nil {
-		cur, ok := s.states[extensionID]
-		if !ok {
-			cur = DefaultState(extensionID)
-		}
-		cur.Status, cur.Until, cur.RevertTo = st, time.Time{}, ""
-		s.states[extensionID] = cur
+	if s.byCode == nil {
+		s.byCode = map[string]Status{}
 	}
+	s.byCode[extensionID] = st
+	s.applyByCodeLocked()
 	s.mu.Unlock()
+	done := func() {
+		s.mu.Lock()
+		if s.byCode[extensionID] == st {
+			delete(s.byCode, extensionID)
+		}
+		s.mu.Unlock()
+	}
 	go func() {
+		defer s.Changed()
+		defer done()
+		if s.beforeCodeWrite != nil {
+			s.beforeCodeWrite()
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		var info StatusInfo
@@ -180,10 +213,8 @@ func (s *Store) SetStatusByCode(extensionID string, st Status, code string) {
 		})
 		if err != nil {
 			logging.Logf("forwarding", "WARN: status of extension %s by dial code: %v", extensionID, err)
-			s.Changed()
 			return
 		}
-		s.Changed()
 		s.Publish(info, "dial_code")
 	}()
 }

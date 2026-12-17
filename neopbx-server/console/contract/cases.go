@@ -70,6 +70,11 @@ type Case struct {
 	// without any cookie.
 	NoSession bool
 	NoCookies bool
+	// PlainIDs keeps every id of the answer as "<id>": its ids are of a
+	// kind no variable holds, and one that happens to equal a variable
+	// of another kind would take its name, so a seed change would rewrite
+	// the golden (feature codes next to forwarding exceptions, #369).
+	PlainIDs bool
 	// FollowRedirects follows redirects and records the last answer, with
 	// the list of redirects on the way. Without it the redirect itself is
 	// the answer.
@@ -814,7 +819,11 @@ func (s *Suite) runGroup(t *testing.T, group *CaseGroup) {
 						answer = s.Client.remask(answer)
 					}
 					s.checkSchema(t, c.Method, strings.SplitN(request.Path, "?", 2)[0], answer)
-					s.judge(t, slots[i], role, placeheld(answer, tn.vars))
+					vars := tn.vars
+					if c.PlainIDs {
+						vars = nil
+					}
+					s.judge(t, slots[i], role, placeheld(answer, vars))
 					if answer.Failed != "" && !s.serverAnswers(90*time.Second) {
 						t.Fatalf("the server stopped answering. The last requests were: %s", strings.Join(s.recent, "; "))
 					}

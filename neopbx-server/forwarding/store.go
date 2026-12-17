@@ -95,6 +95,12 @@ type Store struct {
 	states map[string]State
 	codes  []engine.FeatureCode
 	dirty  bool
+	// byCode are the statuses dial codes set whose write has not
+	// committed yet: a reload of the cache keeps them (#369)
+	byCode map[string]Status
+	// afterTickRead and beforeCodeWrite are test hooks: after Tick read
+	// the ended statuses, before a dial code's status is written.
+	afterTickRead, beforeCodeWrite func()
 
 	onChange []func()
 
@@ -163,7 +169,23 @@ func (s *Store) load(ctx context.Context) error {
 		return err
 	}
 	s.states, s.codes, s.dirty = states, codes, false
+	s.applyByCodeLocked()
 	return nil
+}
+
+// applyByCodeLocked puts the statuses dial codes set into the cache.
+func (s *Store) applyByCodeLocked() {
+	if s.states == nil {
+		return
+	}
+	for id, st := range s.byCode {
+		cur, ok := s.states[id]
+		if !ok {
+			cur = DefaultState(id)
+		}
+		cur.Status, cur.Until, cur.RevertTo = st, time.Time{}, ""
+		s.states[id] = cur
+	}
 }
 
 // State returns an extension's state for the engine.
@@ -545,7 +567,17 @@ func (s *Store) ListStatuses(ctx context.Context, q store.Querier, scope access.
 	}
 	cond, args := scope.SQL("e.department_id")
 	if status != "" {
-		cond += ` AND COALESCE(s.status, 'available') = ?`
+		// The status each item shows (scanStatus): a temporary one that
+		// ended shows the status it reverts to, also before the job
+		// writes it (#369)
+		valid := make([]string, len(Statuses))
+		args = append(args, store.TimeValue(s.now()))
+		for i, st := range Statuses {
+			valid[i] = "?"
+			args = append(args, string(st))
+		}
+		cond += ` AND (CASE WHEN s.until_at IS NOT NULL AND s.until_at <= ? AND s.revert_to IN (` + strings.Join(valid, ", ") + `)
+			THEN s.revert_to ELSE COALESCE(s.status, 'available') END) = ?`
 		args = append(args, string(status))
 	}
 	var total int
