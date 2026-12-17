@@ -248,16 +248,20 @@ func TestThePollSendsADroppedSignInAgain(t *testing.T) {
 // A watch that ends with the sign-in still dropped notes it, so the poll
 // does not start the next one at once (#923).
 func TestAWatchThatGivesUpIsNoted(t *testing.T) {
-	ctrl := &scriptControl{looks: []string{registration("Unregistered", "40s ago")}, version: stockVersion}
-	s := NewControlOnly(ctrl, nil)
-	manual := clock.NewManual(time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC))
-	s.clock = manual
-	s.watchRegistration(context.Background(), "trk-1", func(d time.Duration) bool { manual.Advance(d); return true })
-	s.testMu.Lock()
-	_, noted := s.gaveUp["trk-1"]
-	s.testMu.Unlock()
-	if !noted {
-		t.Fatal("the watch gave up without a note")
+	// An older Asterisk ends the watch after five sends, NeoPBX's at the
+	// watch's end with fewer
+	for _, version := range []string{stockVersion, patchedVersion} {
+		ctrl := &scriptControl{looks: []string{registration("Unregistered", "40s ago")}, version: version}
+		s := NewControlOnly(ctrl, nil)
+		manual := clock.NewManual(time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC))
+		s.clock = manual
+		s.watchRegistration(context.Background(), "trk-1", func(d time.Duration) bool { manual.Advance(d); return true })
+		s.testMu.Lock()
+		_, noted := s.gaveUp["trk-1"]
+		s.testMu.Unlock()
+		if !noted {
+			t.Fatalf("the watch gave up without a note (%d sends)", ctrl.sent)
+		}
 	}
 	ok := &scriptControl{looks: []string{registration("Registered", "118s")}}
 	s2 := NewControlOnly(ok, nil)
