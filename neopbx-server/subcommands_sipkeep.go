@@ -29,7 +29,7 @@ import (
 
 func init() {
 	subcommands["sip-keeper"] = subcommand{
-		usage: "sip-keeper [--socket PATH --peer-uid UID --upstream URL] | sip-keeper status [--socket PATH] [--json] | sip-keeper drain [--socket PATH]   run the SIP keeper, say how many connections it holds, or let it end once it holds none",
+		usage: "sip-keeper [--socket PATH --peer-uid UID --upstream URL --when-drained exit|idle] | sip-keeper status [--socket PATH] [--json] | sip-keeper drain [--socket PATH]   run the SIP keeper, say how many connections it holds, or let it end once it holds none",
 		run:   runSIPKeeper,
 	}
 }
@@ -46,7 +46,8 @@ func runSIPKeeper(args []string, stdout, stderr io.Writer) int {
 	socket := flags.String("socket", sipkeep.DefaultSocket, "the Unix socket the server attaches to")
 	peer := flags.Int("peer-uid", os.Getuid(), "the server's user, the only one answered")
 	upstream := flags.String("upstream", "", "Asterisk's WebSocket transport; empty is the address of NEOPBX_ASTERISK_ARI_URL with path /ws")
-	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
+	whenDrained := flags.String("when-drained", "exit", "what a keeper an update drained does once it holds nothing: exit, or idle without its socket until it is stopped (a container that restarts by itself)")
+	if err := flags.Parse(args); err != nil || flags.NArg() != 0 || (*whenDrained != "exit" && *whenDrained != "idle") {
 		return exitUsage
 	}
 	if *upstream == "" {
@@ -74,6 +75,14 @@ func runSIPKeeper(args []string, stdout, stderr io.Writer) int {
 	if err := k.Serve(ctx, ln); err != nil {
 		fmt.Fprintf(stderr, "neopbx-server sip-keeper: %v\n", err)
 		return 1
+	}
+	// Serve ended without a signal: an update drained the keeper (#2319). In
+	// a container that restarts by itself, an exit would bring it back as a
+	// fresh keeper of the old image, so it waits without its socket until
+	// the next update replaces it.
+	if ctx.Err() == nil && *whenDrained == "idle" {
+		fmt.Fprintln(stdout, "neopbx-server sip-keeper: drained; idle without a socket until the next update replaces this keeper")
+		<-ctx.Done()
 	}
 	return exitOK
 }
