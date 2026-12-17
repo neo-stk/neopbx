@@ -6,7 +6,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseEmergencyList, type EmergencyList } from './numbers.ts';
+import { NO_LIST, parseEmergencyList, readEmergencyAnswer, type EmergencyList } from './numbers.ts';
 
 export class EmergencyLists {
 	private readonly lists = new Map<string, EmergencyList>();
@@ -47,12 +47,15 @@ export class EmergencyLists {
 	}
 }
 
-/** A phone system's list from its server, or null when it gives none. */
+/**
+ * A phone system's list from its server: NO_LIST when it answers with a
+ * list that counts as none (#1444), null when it gives no answer.
+ */
 export async function fetchEmergencyList(
 	origin: string,
 	fetchFn: (url: string, init: RequestInit) => Promise<Response>,
 	timeoutMs = 8_000
-): Promise<EmergencyList | null> {
+): Promise<EmergencyList | typeof NO_LIST | null> {
 	try {
 		const res = await fetchFn(`${origin}/api/emergency/numbers`, {
 			redirect: 'error',
@@ -60,7 +63,7 @@ export async function fetchEmergencyList(
 		});
 		if (!res.ok) return null;
 		const body = (await res.json()) as { data?: unknown };
-		return parseEmergencyList(body.data);
+		return readEmergencyAnswer(body.data);
 	} catch {
 		return null;
 	}

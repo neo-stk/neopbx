@@ -4,8 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { checkEmergency, EmergencyLists, fetchEmergencyList } from '../../src/emergency-lists.ts';
-import { decideLinkAction } from '../../src/links.ts';
-import { isEmergencyNumber, parseEmergencyList, PLAN_FILES, type EmergencyList } from '../../src/numbers.ts';
+import { decideLinkAction, inArrivalOrder } from '../../src/links.ts';
+import { isEmergencyNumber, NO_LIST, parseEmergencyList, PLAN_FILES, type EmergencyList } from '../../src/numbers.ts';
 import type { PhoneSystem } from '../../src/systems.ts';
 
 const plansDir = path.resolve(
@@ -86,11 +86,16 @@ describe('emergency numbers in the desktop app (#1258, P90)', () => {
 		// to 112 still asks
 		expect(parseEmergencyList({ country: 'DE', numbers: [], forms: {} })).toBeNull();
 		expect(parseEmergencyList({ country: 'DE', numbers: ['112'], forms: {} })).toBeNull();
+		// The server's answer that its list counts as none drops a kept one
+		// (#1444); an answer that is no list at all keeps it, as no answer does
 		expect(
 			await fetchEmergencyList(
 				'https://one.example.com',
 				answer(200, { success: true, data: { country: 'DE', numbers: [], forms: {} } })
 			)
+		).toBe(NO_LIST);
+		expect(
+			await fetchEmergencyList('https://one.example.com', answer(200, { success: true, data: { status: 'ok' } }))
 		).toBeNull();
 	});
 
@@ -169,5 +174,20 @@ describe("the server's own reading of a link's number", () => {
 			kind: 'confirm',
 			emergency: true
 		});
+	});
+});
+
+describe('links decided in the order they arrived (#1444)', () => {
+	it('a link that waits longer for its checks does not let the next one go first', async () => {
+		const decided: string[] = [];
+		const decide = inArrivalOrder<string>();
+		let first!: (v: string) => void;
+		decide(new Promise<string>((r) => (first = r)), (v) => decided.push(v));
+		decide(Promise.resolve('second'), (v) => decided.push(v));
+		await new Promise((r) => setTimeout(r, 20));
+		expect(decided).toEqual([]);
+		first('first');
+		await new Promise((r) => setTimeout(r, 20));
+		expect(decided).toEqual(['first', 'second']);
 	});
 });

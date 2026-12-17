@@ -160,6 +160,24 @@ export interface EmergencyList {
  */
 export const LIST_LIMITS = { numbers: 64, forms: 5000, formLength: 40 } as const;
 
+/**
+ * What a server's answer to GET /api/emergency/numbers is: its list, NO_LIST
+ * when it is a list that counts as none (over the limits, or empty), and
+ * null when it is not a list at all. As in the phone app, NO_LIST drops a
+ * kept list, so every country's numbers count (P90, #1444); null keeps it,
+ * as when the server does not answer.
+ */
+export const NO_LIST = 'none' as const;
+
+export function readEmergencyAnswer(data: unknown): EmergencyList | typeof NO_LIST | null {
+	if (!data || typeof data !== 'object') return null;
+	const d = data as Record<string, unknown>;
+	if (typeof d.country !== 'string' || !Array.isArray(d.numbers) || !d.forms || typeof d.forms !== 'object')
+		return null;
+	if (!d.numbers.every((n) => typeof n === 'string')) return null;
+	return parseEmergencyList(data) ?? NO_LIST;
+}
+
 export function parseEmergencyList(data: unknown): EmergencyList | null {
 	if (!data || typeof data !== 'object') return null;
 	const d = data as Record<string, unknown>;

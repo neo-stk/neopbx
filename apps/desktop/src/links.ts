@@ -89,3 +89,15 @@ export function decideLinkAction(link: string, ctx: LinkContext): LinkDecision {
 		targetSystemId
 	};
 }
+
+/**
+ * Decides links in the order they arrived, each once its own checks are in:
+ * a link that waits longer for its server's answer never lets the one after
+ * it go first (#1444). The checks of all of them run at once.
+ */
+export function inArrivalOrder<T>(): (ready: Promise<T>, decide: (value: T) => void) => void {
+	let last: Promise<unknown> = Promise.resolve();
+	return (ready, decide) => {
+		last = last.then(() => ready).then(decide, () => undefined);
+	};
+}
