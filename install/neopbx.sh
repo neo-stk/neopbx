@@ -533,6 +533,20 @@ add_user() {
 		--shell /usr/sbin/nologin --comment "$comment" "$name" 2>&1) || die "Could not make the user $name: $out"
 }
 
+# The accounts the install made, one per line ("group asterisk", "user
+# asterisk", "member neopbx asterisk"), so a purge removes only those and
+# leaves an asterisk user or group that was there before (#219). It lives
+# with the settings, which an uninstall without --purge keeps.
+ACCOUNTS_FILE=$ETC/accounts-made
+
+# made WHAT...: notes an account the install made
+made() {
+	local file
+	file=$(at "$ACCOUNTS_FILE")
+	install -d -m 0755 "$(dirname "$file")"
+	grep -qxF "$*" "$file" 2>/dev/null || printf '%s\n' "$*" >>"$file"
+}
+
 make_users() {
 	if ! getent group "$ASTERISK_USER" >/dev/null; then
 		if id_free group "$ASTERISK_ID"; then
@@ -540,11 +554,13 @@ make_users() {
 		else
 			groupadd --system "$ASTERISK_USER"
 		fi
+		made group "$ASTERISK_USER"
 	fi
 	if ! id -u "$ASTERISK_USER" >/dev/null 2>&1; then
 		local uid=()
 		id_free passwd "$ASTERISK_ID" && uid=(--uid "$ASTERISK_ID")
 		add_user "$ASTERISK_USER" "$AST_LIB" "Asterisk for NeoPBX" "${uid[@]}"
+		made user "$ASTERISK_USER"
 	fi
 	if ! getent group "$SERVER_USER" >/dev/null; then
 		if id_free group "$SERVER_ID"; then
@@ -552,15 +568,20 @@ make_users() {
 		else
 			groupadd --system "$SERVER_USER"
 		fi
+		made group "$SERVER_USER"
 	fi
 	if ! id -u "$SERVER_USER" >/dev/null 2>&1; then
 		local uid=()
 		id_free passwd "$SERVER_ID" && uid=(--uid "$SERVER_ID")
 		add_user "$SERVER_USER" "$DATA" "NeoPBX server" "${uid[@]}"
+		made user "$SERVER_USER"
 	fi
 	# The server reads Asterisk's folders and reaches its control socket
 	# through Asterisk's group (docs/pbx-link.md)
-	usermod -a -G "$ASTERISK_USER" "$SERVER_USER"
+	if ! grep -qxF "$ASTERISK_USER" <<<"$(id -nG "$SERVER_USER" | tr ' ' '\n')"; then
+		usermod -a -G "$ASTERISK_USER" "$SERVER_USER"
+		made member "$SERVER_USER" "$ASTERISK_USER"
+	fi
 	ok "Users: $SERVER_USER ($(id -u "$SERVER_USER"), also in group $ASTERISK_USER), $ASTERISK_USER ($(id -u "$ASTERISK_USER"))"
 }
 
@@ -2301,17 +2322,38 @@ cmd_start() {
 	warn_setup_open
 }
 
-# remove_users: the two system users and their groups
+# remove_users: the users, groups and group memberships the install made,
+# as it noted them; an account that was there before stays. Before the
+# settings folder goes, which holds the notes.
 remove_users() {
-	local u
-	for u in "$SERVER_USER" "$ASTERISK_USER"; do
-		if id -u "$u" >/dev/null 2>&1; then
-			userdel "$u" >/dev/null 2>&1 || warn "Could not remove the user $u."
+	local file kind name group kept=()
+	file=$(at "$ACCOUNTS_FILE")
+	if [ ! -f "$file" ]; then
+		warn "The users $SERVER_USER and $ASTERISK_USER stay: this install did not note whether it made them. Remove them with userdel if nothing else uses them."
+		return 0
+	fi
+	# Memberships first, then the users, then their groups
+	while read -r kind name group; do
+		[ "$kind" = member ] || continue
+		id -u "$name" >/dev/null 2>&1 && gpasswd -d "$name" "$group" >/dev/null 2>&1 || true
+	done <"$file"
+	while read -r kind name _; do
+		[ "$kind" = user ] || continue
+		if id -u "$name" >/dev/null 2>&1; then
+			userdel "$name" >/dev/null 2>&1 || warn "Could not remove the user $name."
 		fi
-		if getent group "$u" >/dev/null 2>&1; then
-			groupdel "$u" >/dev/null 2>&1 || true
+	done <"$file"
+	while read -r kind name _; do
+		[ "$kind" = group ] || continue
+		if getent group "$name" >/dev/null 2>&1; then
+			groupdel "$name" >/dev/null 2>&1 || true
 		fi
+	done <"$file"
+	for name in "$SERVER_USER" "$ASTERISK_USER"; do
+		grep -qx "user $name" "$file" || kept+=("$name")
 	done
+	[ ${#kept[@]} -eq 0 ] || ok "Kept the user(s) ${kept[*]}: they were there before the install."
+	rm -f "$file"
 }
 
 cmd_uninstall() {
@@ -2319,7 +2361,7 @@ cmd_uninstall() {
 	need_systemd
 	installed || [ -d "$(at "$DATA")" ] || die "NeoPBX is not installed natively on this machine."
 	if [ "$PURGE" = true ]; then
-		ask "Remove NeoPBX and DELETE its data ($DATA, $MEDIA, $AST_ETC, $AST_LIB, $AST_SPOOL), its settings ($ETC) and its system users?" ||
+		ask "Remove NeoPBX and DELETE its data ($DATA, $MEDIA, $AST_ETC, $AST_LIB, $AST_SPOOL), its settings ($ETC) and the system users it made?" ||
 			die "Nothing removed."
 	else
 		ask "Remove NeoPBX? The data in $DATA, $MEDIA, $AST_ETC, $AST_LIB and $AST_SPOOL and the settings in $ETC stay." ||
@@ -2341,8 +2383,9 @@ cmd_uninstall() {
 	# /usr/share/neopbx, which the install made for the sound packs
 	rmdir "$(at "${SOUNDS%/*}")" 2>/dev/null || true
 	if [ "$PURGE" = true ]; then
-		rm -rf "$(at "$DATA")" "$(at "$MEDIA")" "$(at "$ETC")" "$(at "$AST_ETC")" "$(at "$AST_LIB")" "$(at "$AST_SPOOL")"
+		# The notes of what the install made are in $ETC
 		remove_users
+		rm -rf "$(at "$DATA")" "$(at "$MEDIA")" "$(at "$ETC")" "$(at "$AST_ETC")" "$(at "$AST_LIB")" "$(at "$AST_SPOOL")"
 		ok "NeoPBX and its data are removed."
 	else
 		ok "NeoPBX is removed. Kept: $DATA, $MEDIA, $AST_ETC, $AST_LIB, $AST_SPOOL, $ETC and the users $SERVER_USER and $ASTERISK_USER; an install uses them again."
