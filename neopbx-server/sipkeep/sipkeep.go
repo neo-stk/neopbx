@@ -43,6 +43,7 @@ import (
 	"regexp"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -93,6 +94,8 @@ type Keeper struct {
 
 	mu   sync.Mutex
 	held map[string]*held
+	// attaches numbers the server's sockets in the log
+	attaches atomic.Int64
 	// handlers counts the attaches being served, so Serve returns after
 	// the last.
 	handlers sync.WaitGroup
@@ -112,13 +115,18 @@ type held struct {
 	owner string
 	ast   *websocket.Conn
 
-	mu      sync.Mutex
-	server  *websocket.Conn // nil while parked
-	buf     []message
-	bufSize int
-	park    *time.Timer
-	parks   int // counts the parks, so a late timer of an earlier one does nothing
-	ended   bool
+	mu     sync.Mutex
+	server *websocket.Conn // nil while parked
+	// serverN is the log number of the server side, attached the time
+	// attachedAt; heard says Asterisk's first message to it was logged
+	serverN    int64
+	attachedAt time.Time
+	heard      bool
+	buf        []message
+	bufSize    int
+	park       *time.Timer
+	parks      int // counts the parks, so a late timer of an earlier one does nothing
+	ended      bool
 }
 
 func (k *Keeper) logf(format string, args ...any) {
@@ -221,38 +229,65 @@ func (k *Keeper) attach(w http.ResponseWriter, r *http.Request) {
 	}
 	c.SetReadLimit(MaxMessage)
 	owner := r.URL.Query().Get("owner")
-	h, err := k.take(r.Context(), device, owner)
+	// Each socket of the server gets a number, so its lines can be read
+	// together: when it came, how long Asterisk took, its first message
+	// each way, and how it ended (#2311)
+	n := k.attaches.Add(1)
+	start := time.Now()
+	k.logf("device %s: socket %d attached", device, n)
+	h, fresh, err := k.take(r.Context(), device, owner)
 	if err != nil {
-		k.logf("WARN: device %s: Asterisk's WebSocket transport does not answer: %v", device, err)
+		k.logf("WARN: device %s: socket %d: Asterisk's WebSocket transport does not answer after %s: %v", device, n, ms(time.Since(start)), err)
 		_ = c.Close(CloseAsterisk, "the phone system does not answer")
 		return
 	}
-	h.attach(c)
+	how := "took over the held connection to Asterisk"
+	if fresh {
+		how = "connected to Asterisk"
+	}
+	k.logf("device %s: socket %d: %s in %s", device, n, how, ms(time.Since(start)))
+	h.attach(c, n)
 	ctx := context.Background()
+	sent := false
 	for {
 		typ, data, err := c.Read(ctx)
 		if err != nil {
+			k.logf("device %s: socket %d: the server side ended (%s) after %s", device, n, statusText(websocket.CloseStatus(err)), ms(time.Since(start)))
 			h.detach(c, websocket.CloseStatus(err))
 			return
 		}
 		wctx, cancel := context.WithTimeout(ctx, writeTimeout)
+		began := time.Now()
 		err = h.ast.Write(wctx, typ, data)
 		cancel()
 		if err != nil {
 			h.end("Asterisk did not take a message")
 			return
 		}
+		if d := time.Since(began); d > slowWrite {
+			k.logf("WARN: device %s: socket %d: Asterisk took %s to take a message", device, n, ms(d))
+		}
+		if !sent {
+			sent = true
+			k.logf("device %s: socket %d: first message to Asterisk after %s", device, n, ms(time.Since(start)))
+		}
 	}
 }
 
+// slowWrite is how long a write to Asterisk may take before it is logged.
+const slowWrite = time.Second
+
+// ms is a duration in whole milliseconds, for the log.
+func ms(d time.Duration) string { return strconv.FormatInt(d.Milliseconds(), 10) + " ms" }
+
 // take returns the device's held connection when it was attached for the
 // same owner, or ends it and dials Asterisk for a new one.
-func (k *Keeper) take(ctx context.Context, device, owner string) (*held, error) {
+func (k *Keeper) take(ctx context.Context, device, owner string) (*held, bool, error) {
 	k.mu.Lock()
 	if h, ok := k.held[device]; ok {
 		k.mu.Unlock()
 		if h.owner == owner {
-			return h, nil
+			return h, false, nil
 		}
 		h.end("the device was attached for another owner")
 	} else {
@@ -265,11 +300,11 @@ func (k *Keeper) take(ctx context.Context, device, owner string) (*held, error) 
 		_ = resp.Body.Close()
 	}
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if ast.Subprotocol() != Subprotocol {
 		_ = ast.CloseNow()
-		return nil, errors.New("Asterisk did not take the subprotocol sip")
+		return nil, false, errors.New("Asterisk did not take the subprotocol sip")
 	}
 	ast.SetReadLimit(MaxMessage)
 	h := &held{k: k, device: device, owner: owner, ast: ast}
@@ -282,26 +317,29 @@ func (k *Keeper) take(ctx context.Context, device, owner string) (*held, error) 
 		k.mu.Unlock()
 		_ = ast.CloseNow()
 		if other.owner != owner {
-			return nil, errors.New("another owner attached the device at the same time")
+			return nil, false, errors.New("another owner attached the device at the same time")
 		}
-		return other, nil
+		return other, false, nil
 	}
 	k.held[device] = h
 	k.mu.Unlock()
 	go h.fromAsterisk()
-	return h, nil
+	return h, true, nil
 }
 
-// attach makes c the device's server side and sends it what waited.
-func (h *held) attach(c *websocket.Conn) {
+// attach makes c, the server's socket n, the device's server side and
+// sends it what waited.
+func (h *held) attach(c *websocket.Conn, n int64) {
 	h.mu.Lock()
 	if h.ended {
 		h.mu.Unlock()
+		h.k.logf("device %s: socket %d: the connection to Asterisk ended meanwhile", h.device, n)
 		_ = c.Close(CloseAsterisk, "the phone system closed the connection")
 		return
 	}
 	old := h.server
 	h.server = c
+	h.serverN, h.attachedAt, h.heard = n, time.Now(), false
 	if h.park != nil {
 		h.park.Stop()
 		h.park = nil
@@ -368,6 +406,10 @@ func (h *held) fromAsterisk() {
 		}
 		h.mu.Lock()
 		if h.server != nil && h.send(h.server, message{typ, data}) == nil {
+			if !h.heard {
+				h.heard = true
+				h.k.logf("device %s: socket %d: first message from Asterisk after %s", h.device, h.serverN, ms(time.Since(h.attachedAt)))
+			}
 			h.mu.Unlock()
 			continue
 		}

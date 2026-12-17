@@ -129,6 +129,14 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   minute, and otherwise the old keeper keeps running and the next update tries again. The native
   install runs it as `neopbx-sip-keeper.service`, the Docker install as the container
   `neopbx-sip-keeper` ([install.md](install.md)).
+- Both sides log each socket under a number, so one that hangs shows where. The keeper logs
+  `device <id>: socket <n> attached`, then how long Asterisk took (`connected to Asterisk` or
+  `took over the held connection`), the first message to and from Asterisk, a write to Asterisk
+  that took over a second, and `the server side ended (<code>)`. The server logs
+  `socket open (#<n>, attached to the SIP keeper in <ms>)`, the first message each way, and a
+  close that the keeper or Asterisk took over a second to answer. An attach with `attached` and
+  nothing after it waits for Asterisk's transport; one without its first message from Asterisk
+  waits for Asterisk's answer.
 - The Helm chart runs no keeper, so on Kubernetes a server restart ends the web callers' calls.
 - Without a keeper at its socket the server opens Asterisk's transport itself, and a restart ends
   the web callers' calls. Guests of the website widget (`/ws/widget-sip`) always go straight to Asterisk.
