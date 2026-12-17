@@ -307,6 +307,7 @@ remove_firewall_table() {
 
 need_docker() {
 	command -v docker >/dev/null 2>&1 || die "Docker is not installed." "install.sh installs it from Docker's repository."
+	command -v setpriv >/dev/null 2>&1 || die "setpriv is missing." "Install the package util-linux."
 	docker info >/dev/null 2>&1 || die "Docker does not answer." "Start it: systemctl start docker"
 	docker compose version >/dev/null 2>&1 || die "The Docker Compose plugin is missing." \
 		"install.sh installs Docker with it from Docker's repository."
@@ -369,6 +370,12 @@ env_template() {
 # The console, the API and the web caller: plain HTTP on this port, for a
 # reverse proxy or the machine itself (docs/install.md).
 NEOPBX_PORT=3376
+
+# The first-run setup asks for the code in this file, in the server's data
+# folder, so nobody else on the network can make the owner while the
+# server waits for it. The installer writes it and removes it once the
+# owner exists.
+NEOPBX_SETUP_CODE_FILE=/var/lib/neopbx/setup-code
 
 # HTTPS on 443 with the server's certificate, and port 80 for Let's
 # Encrypt's challenges and the redirect to HTTPS. Set the host name that
@@ -468,7 +475,8 @@ env_get() {
 
 # write_env: a new settings file, or the keys an existing one lacks,
 # commented out: a key a new install sets (NEOPBX_HTTPS=on) would change
-# how an older install runs and which ports it takes
+# how an older install runs and which ports it takes. The setup code is
+# the one key added set.
 write_env() {
 	local file="$DIR/.env"
 	if [ ! -f "$file" ]; then
@@ -491,8 +499,11 @@ write_env() {
 		local line
 		for key in "${missing[@]}"; do
 			line=$(env_template | grep -E "^#? ?$key=" | head -n 1)
-			case "$line" in
-			\#*) printf '%s\n' "$line" ;;
+			case "$key:$line" in
+			# The setup code acts only while no owner exists, so it goes
+			# in set: an install still without its owner gets it (#135)
+			NEOPBX_SETUP_CODE_FILE:*) printf '%s\n' "${line#\# }" ;;
+			*:\#*) printf '%s\n' "$line" ;;
 			*) printf '# %s\n' "$line" ;;
 			esac
 		done
@@ -572,7 +583,11 @@ make_folders() {
 	# spool/recording is where Asterisk records voicemail and calls; it does not make
 	# the folder itself
 	mkdir -p "$root/neopbx" "$root/neopbx/media" "$root/asterisk/etc" "$root/asterisk/spool" "$root/asterisk/spool/recording" "$root/asterisk/lib"
-	chmod 0700 "$root"
+	# The server's group passes through to its own folder: the installer
+	# does the file work there as the server's account (as_server), and
+	# nobody else gets in
+	chown "root:$SERVER_ID" "$root"
+	chmod 0710 "$root"
 	chmod 0755 "$root/asterisk"
 	chown "$SERVER_ID:$SERVER_ID" "$root/neopbx"
 	chmod 0700 "$root/neopbx"
@@ -840,9 +855,12 @@ make_owner() {
 		warn "curl is missing, so the owner account is left to the console's first-run page."
 		return
 	}
-	local tmp base state csrf password file
+	local tmp base state csrf password file code=""
 	tmp=$(mktemp -d)
 	base="http://127.0.0.1:$(server_port)"
+	if setup_code_ready; then
+		code=$(as_server cat "$(setup_code_file)" | tr -d '[:space:]')
+	fi
 	state=$(curl -fsS --max-time 10 -c "$tmp/jar" -b "$tmp/jar" "$base/api/auth/state") || {
 		rm -rf "$tmp"
 		die "The server does not answer GET /api/auth/state."
@@ -855,36 +873,111 @@ make_owner() {
 	csrf=$(sed -n 's/.*"csrf_token":"\([^"]*\)".*/\1/p' <<<"$state")
 	password=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')
 	[ ${#password} -eq 24 ] || die "Could not make a random password."
-	if ! printf '{"username":"%s","password":"%s"}' "$OWNER" "$password" |
+	if ! printf '{"username":"%s","password":"%s","setup_code":"%s"}' "$OWNER" "$password" "$code" |
 		curl -fsS --max-time 30 -o "$tmp/answer" -c "$tmp/jar" -b "$tmp/jar" \
 			-H 'Content-Type: application/json' -H "X-CSRF-Token: $csrf" \
 			--data-binary @- "$base/api/setup"; then
 		rm -rf "$tmp"
+		if setup_code_ready; then
+			die "The server refused to make the owner account $OWNER." \
+				"Make it on the console's first-run page, $(console_url), with the setup code: sudo cat $(setup_code_file)"
+		fi
 		die "The server refused to make the owner account $OWNER." \
 			"Make it on the console's first-run page: $(console_url)"
 	fi
 	rm -rf "$tmp"
 	file="$(data_root)/neopbx/$FIRST_PASSWORD_FILE"
-	# The mode is set before the password goes in: a default ACL on the
-	# folder would otherwise win over the umask
-	rm -f "$file"
-	(umask 077 && : >"$file")
-	chmod 0600 "$file"
-	chown "$SERVER_ID:$SERVER_ID" "$file"
 	printf '%s\n' \
 		"NeoPBX's first owner account, made by neopbx-docker.sh on $(date -u +%Y-%m-%dT%H:%M:%SZ)." \
 		"Sign in, change the password, then delete this file." \
 		"" \
 		"User name: $OWNER" \
-		"Password:  $password" >"$file"
+		"Password:  $password" | write_as_server "$file"
+	drop_setup_code
 	ok "Made the owner account $OWNER; its password is in $file"
 }
 
-# warn_setup_open: the server still has no account, so whoever reaches its
-# port first can make the owner
+# warn_setup_open: the server still has no account. With a setup code the
+# first-run page asks for it (one is made when it is missing); without one,
+# whoever reaches the port first can make the owner.
 warn_setup_open() {
-	grep -q '"setup_needed":true' <<<"$(api /api/auth/state 2>/dev/null)" || return 0
-	warn "The server has no owner account yet, and whoever reaches port $(server_port) first can make it. Make it now on the console's first-run page: $(console_url)"
+	local state
+	state=$(api /api/auth/state 2>/dev/null) || return 0
+	if ! grep -q '"setup_needed":true' <<<"$state"; then
+		# The owner was made, maybe on the first-run page: the code has
+		# done its work (the server ignores it from now on)
+		drop_setup_code
+		return 0
+	fi
+	# What the running server asks for, not what .env says: a changed
+	# .env acts only once the server is made again
+	if grep -q '"setup_code_required":true' <<<"$state" && make_setup_code; then
+		warn "The server has no owner account yet. Make it on the console's first-run page, $(console_url), with the setup code: sudo cat $(setup_code_file)"
+		return 0
+	fi
+	warn "The server has no owner account yet, and whoever reaches port $(server_port) first can make it. Make it now on the console's first-run page: $(console_url)" \
+		"Set NEOPBX_SETUP_CODE_FILE=/var/lib/neopbx/setup-code in $DIR/.env and run neopbx-docker.sh update to make the page ask for a code."
+}
+
+# The first-run setup's code (#135), as the VM image makes it: 8 letters
+# and digits that cannot be mixed up, in two groups
+SETUP_CODE_ALPHABET=ACDEFGHJKMNPQRTUVWXY34679
+
+# setup_code_file: on the host, the file NEOPBX_SETUP_CODE_FILE names in
+# the server's data folder (/var/lib/neopbx in the container); "" without
+# the setting or for a file elsewhere, also in a folder below it
+setup_code_file() {
+	local file
+	file=$(env_get NEOPBX_SETUP_CODE_FILE)
+	case "$file" in
+	/var/lib/neopbx/*/*) printf '\n' ;;
+	/var/lib/neopbx/?*) printf '%s\n' "$(data_root)/neopbx/${file#/var/lib/neopbx/}" ;;
+	*) printf '\n' ;;
+	esac
+}
+
+# as_server COMMAND...: runs the command as the server's account. The data
+# folder is the server's, and the server could put links into it: root
+# never writes, changes or reads a file there by name, the server's
+# account does (#135).
+as_server() {
+	setpriv --reuid="$SERVER_ID" --regid="$SERVER_ID" --clear-groups "$@"
+}
+
+# write_as_server FILE: standard input into FILE, as the server's account,
+# mode 0600 before anything goes in, through a new file and a rename
+write_as_server() {
+	# shellcheck disable=SC2016 # the variables are the inner shell's
+	as_server sh -c 'umask 077; rm -f "$1.tmp"; : >"$1.tmp" && chmod 0600 "$1.tmp" && cat >"$1.tmp" && mv -f "$1.tmp" "$1"' sh "$1"
+}
+
+# setup_code_ready: the code file is there and not empty
+setup_code_ready() {
+	local file
+	file=$(setup_code_file)
+	[ -n "$file" ] && as_server test -s "$file"
+}
+
+# make_setup_code: the code file, written when it is missing; only the
+# server's account reads it. Fails without NEOPBX_SETUP_CODE_FILE.
+make_setup_code() {
+	local file code="" byte n=${#SETUP_CODE_ALPHABET}
+	file=$(setup_code_file)
+	[ -n "$file" ] || return 1
+	setup_code_ready && return 0
+	while [ ${#code} -lt 8 ]; do
+		byte=$(od -An -N1 -tu1 /dev/urandom | tr -d ' ')
+		[ "$byte" -lt $((256 / n * n)) ] || continue
+		code+=${SETUP_CODE_ALPHABET:byte%n:1}
+	done
+	printf '%s-%s\n' "${code:0:4}" "${code:4:4}" | write_as_server "$file"
+}
+
+# drop_setup_code: the owner exists, so the code has done its work
+drop_setup_code() {
+	local file
+	file=$(setup_code_file)
+	[ -z "$file" ] || as_server rm -f "$file"
 }
 
 # ---- Commands ----
@@ -906,6 +999,8 @@ cmd_install() {
 	copy_files
 	apply_sip_firewall
 	make_folders
+	# Before the server listens: the first-run setup asks for this code
+	make_setup_code || true
 	get_images
 	step "Starting NeoPBX"
 	compose up -d
@@ -922,6 +1017,9 @@ cmd_install() {
 	if [ "$SETUP" = true ] && [ -f "$(data_root)/neopbx/$FIRST_PASSWORD_FILE" ]; then
 		say "  Sign in:  as $OWNER, with the password in $(data_root)/neopbx/$FIRST_PASSWORD_FILE"
 		say "            (sudo bash $DIR/neopbx-docker.sh owner-password prints it)"
+	elif [ "$SETUP" = false ] && setup_code_ready; then
+		say "  Sign in:  make the owner account on the console's first-run page; it asks for"
+		say "            the setup code: sudo cat $(setup_code_file)"
 	elif [ "$SETUP" = false ]; then
 		say "  Sign in:  open the console now and make the owner account on its first-run page."
 		say "            Until then, whoever reaches port $(server_port) first can make it."
@@ -1028,6 +1126,9 @@ cmd_update() {
 	check_rtp_range update
 	check_sip_ports
 	make_folders
+	# Before the server is made again: while it has no owner, its setup
+	# asks for this code
+	make_setup_code || true
 	get_images
 
 	if sip_firewall_wanted; then

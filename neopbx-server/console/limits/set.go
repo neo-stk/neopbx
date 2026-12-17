@@ -33,6 +33,7 @@ package limits
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"net/netip"
 	"strconv"
@@ -66,7 +67,13 @@ type Options struct {
 
 // Set is the server's limiters.
 type Set struct {
-	API, Read, Write, Login      *Limiter
+	API, Read, Write, Login *Limiter
+	// Setup limits the first-run setup like Login, but the installer's own
+	// request, from the loopback address without a proxy's forwarding
+	// header, has a bucket of its own: behind a reverse proxy on the same
+	// host every visitor comes from loopback too, and their tries must not
+	// lock the installer out (#135)
+	Setup                        *Limiter
 	SecondFactor, PasswordChange *Limiter
 	Invitation                   *Limiter
 	ConfirmMailTo                *Limiter
@@ -96,6 +103,14 @@ func NewSet(o Options) *Set {
 		Read:    New(Config{Name: "read", WindowMs: minute, Max: o.Read, Key: userKey, Now: o.Now, KeyKind: "person", OnRefused: o.OnRefused}),
 		Write:   New(Config{Name: "write", WindowMs: minute, Max: o.Write, Key: userKey, Now: o.Now, KeyKind: "person", OnRefused: o.OnRefused}),
 		Login: New(Config{Name: "login", WindowMs: (15 * time.Minute).Milliseconds(), Max: o.Login, Key: ip, Now: o.Now, KeyKind: "address", OnRefused: o.OnRefused,
+			Message: refusal{Error: "Too many sign-in attempts. Wait 15 minutes and try again.", Code: "login_rate_limited"}}),
+		Setup: New(Config{Name: "setup", WindowMs: (15 * time.Minute).Milliseconds(), Max: o.Login, Now: o.Now, KeyKind: "address", OnRefused: o.OnRefused,
+			Key: func(r *http.Request) string {
+				if directLoopback(r) {
+					return "loopback-direct"
+				}
+				return ip(r)
+			},
 			Message: refusal{Error: "Too many sign-in attempts. Wait 15 minutes and try again.", Code: "login_rate_limited"}}),
 		SecondFactor: New(Config{Name: "second_factor", WindowMs: (5 * time.Minute).Milliseconds(), Max: o.SecondFactor, Key: ip, Now: o.Now, KeyKind: "address", OnRefused: o.OnRefused,
 			Message: refusal{Error: "Too many codes. Wait 5 minutes and try again.", Code: "second_factor_rate_limited"}}),
@@ -174,6 +189,22 @@ func (s *Set) AppLevel(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 		}
 	})
+}
+
+// directLoopback reports a request from the loopback address that names no
+// other client: no proxy passed it on.
+func directLoopback(r *http.Request) bool {
+	for _, h := range []string{"X-Forwarded-For", "Forwarded", "X-Real-Ip"} {
+		if r.Header.Get(h) != "" {
+			return false
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	ip, err := netip.ParseAddr(host)
+	return err == nil && ip.Unmap().IsLoopback()
 }
 
 // AddressKey is what the address limiters count a client address under:
