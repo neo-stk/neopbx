@@ -3136,6 +3136,8 @@
     "try_anonymous": "Nascondi il numero del chiamante",
     "try_caller_id": "numero chiamante {number}",
     "try_caller_id_own_line": "numero chiamante: il numero della linea, non può inviarne un altro",
+    "try_device": "Telefono",
+    "try_device_any": "Nessuno in particolare",
     "try_dials": "compone {number}",
     "try_emergency_note": "Mostra quale linea e quale ID chiamante userebbe una chiamata di emergenza. Non viene composto nulla.",
     "try_emergency_title": "Prova una chiamata di emergenza",

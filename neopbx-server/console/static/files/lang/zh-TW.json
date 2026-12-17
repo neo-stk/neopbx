@@ -3136,6 +3136,8 @@
     "try_anonymous": "隱藏來電號碼",
     "try_caller_id": "顯示號碼 {number}",
     "try_caller_id_own_line": "顯示號碼：線路自己的號碼，無法傳送其他號碼",
+    "try_device": "電話",
+    "try_device_any": "不指定",
     "try_dials": "撥打 {number}",
     "try_emergency_note": "顯示緊急電話會使用哪條線路與來電號碼。不會撥出任何電話。",
     "try_emergency_title": "試撥緊急電話",

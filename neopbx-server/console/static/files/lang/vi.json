@@ -3136,6 +3136,8 @@
     "try_anonymous": "Ẩn số người gọi",
     "try_caller_id": "số hiển thị {number}",
     "try_caller_id_own_line": "số hiển thị: số riêng của đường dây, không gửi được số khác",
+    "try_device": "Điện thoại",
+    "try_device_any": "Không chọn cụ thể",
     "try_dials": "quay {number}",
     "try_emergency_note": "Cho biết cuộc gọi khẩn cấp sẽ dùng đường dây và số người gọi nào. Không có số nào được gọi.",
     "try_emergency_title": "Thử cuộc gọi khẩn cấp",

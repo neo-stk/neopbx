@@ -3136,6 +3136,8 @@
     "try_anonymous": "Ocultar el número del llamante",
     "try_caller_id": "número saliente {number}",
     "try_caller_id_own_line": "número saliente: el propio de la línea, no puede enviar otro",
+    "try_device": "Teléfono",
+    "try_device_any": "Ninguno en concreto",
     "try_dials": "marca {number}",
     "try_emergency_note": "Muestra qué línea e identificador usaría una llamada de emergencia. No se marca nada.",
     "try_emergency_title": "Probar una llamada de emergencia",

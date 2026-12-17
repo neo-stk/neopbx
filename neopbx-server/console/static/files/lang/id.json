@@ -3136,6 +3136,8 @@
     "try_anonymous": "Sembunyikan nomor penelepon",
     "try_caller_id": "nomor tampilan {number}",
     "try_caller_id_own_line": "nomor tampilan: nomor saluran itu sendiri, tidak dapat mengirim yang lain",
+    "try_device": "Telepon",
+    "try_device_any": "Tidak ada yang khusus",
     "try_dials": "memanggil {number}",
     "try_emergency_note": "Menampilkan saluran dan ID penelepon yang akan dipakai panggilan darurat. Tidak ada yang dipanggil.",
     "try_emergency_title": "Coba panggilan darurat",

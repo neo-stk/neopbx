@@ -3136,6 +3136,8 @@
     "try_anonymous": "Dölj uppringarens nummer",
     "try_caller_id": "visat nummer {number}",
     "try_caller_id_own_line": "visat nummer: linjens eget nummer, den kan inte skicka något annat",
+    "try_device": "Telefon",
+    "try_device_any": "Ingen särskild",
     "try_dials": "slår {number}",
     "try_emergency_note": "Visar vilken linje och nummerpresentation ett nödsamtal skulle ta. Inget rings upp.",
     "try_emergency_title": "Prova ett nödsamtal",

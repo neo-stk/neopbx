@@ -3136,6 +3136,8 @@
     "try_anonymous": "Hide the caller's number",
     "try_caller_id": "caller ID {number}",
     "try_caller_id_own_line": "caller ID: the line's own number, it cannot send another",
+    "try_device": "Phone",
+    "try_device_any": "No particular phone",
     "try_dials": "dials {number}",
     "try_emergency_note": "Shows which line and caller ID an emergency call would take. Nothing is dialled.",
     "try_emergency_title": "Try an emergency call",

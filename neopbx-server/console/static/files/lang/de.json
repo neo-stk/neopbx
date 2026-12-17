@@ -3136,6 +3136,8 @@
     "try_anonymous": "Rufnummer des Anrufers unterdrücken",
     "try_caller_id": "Rufnummer {number}",
     "try_caller_id_own_line": "Rufnummer: die eigene Nummer der Leitung, eine andere kann sie nicht senden",
+    "try_device": "Telefon",
+    "try_device_any": "Kein bestimmtes",
     "try_dials": "wählt {number}",
     "try_emergency_note": "Zeigt, welche Leitung und welche Rufnummer ein Notruf nehmen würde. Es wird nichts gewählt.",
     "try_emergency_title": "Notruf ausprobieren",

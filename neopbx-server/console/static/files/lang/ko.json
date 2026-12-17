@@ -3136,6 +3136,8 @@
     "try_anonymous": "발신자 번호 숨기기",
     "try_caller_id": "표시 번호 {number}",
     "try_caller_id_own_line": "표시 번호: 회선 자체 번호이며 다른 번호는 보낼 수 없습니다",
+    "try_device": "전화기",
+    "try_device_any": "지정 안 함",
     "try_dials": "{number} 다이얼",
     "try_emergency_note": "긴급 전화가 어떤 회선과 발신자 번호를 쓸지 보여 줍니다. 아무 번호도 걸지 않습니다.",
     "try_emergency_title": "긴급 전화 시험",

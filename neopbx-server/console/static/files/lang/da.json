@@ -3136,6 +3136,8 @@
     "try_anonymous": "Skjul opkalderens nummer",
     "try_caller_id": "vist nummer {number}",
     "try_caller_id_own_line": "vist nummer: linjens eget nummer, den kan ikke sende et andet",
+    "try_device": "Telefon",
+    "try_device_any": "Ingen bestemt",
     "try_dials": "kalder {number}",
     "try_emergency_note": "Viser, hvilken linje og hvilket opkalds-id et nødopkald ville tage. Der ringes ikke op.",
     "try_emergency_title": "Prøv et nødopkald",
