@@ -680,10 +680,18 @@ func (c *Call) toFailsafe(number string, why error) {
 	c.caller.gone(c.e.now())
 	c.caller.left = true
 	c.syncLeg(c.caller)
+	to := number
+	if n, ok := c.e.failsafeEmergency(number); ok {
+		// The failsafe passes it out as an emergency call: the journal
+		// says so, as for one the engine placed (#329)
+		c.rec.Emergency, c.rec.Direction, c.rec.Anonymous = true, DirectionEmergency, false
+		to = n
+		c.Logger().Warn("emergency call taken by the failsafe", "number", c.e.loggable(n))
+	}
 	if c.e.isHelpLine(number) {
 		c.markHelpLine()
 	} else {
-		c.rec.To = Party{Number: number}
+		c.rec.To = Party{Number: to}
 	}
 	c.End(OutcomeFailsafe, EndedBySystem, 0)
 }

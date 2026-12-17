@@ -2,6 +2,7 @@ package engine
 
 import (
 	"errors"
+	"slices"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
@@ -55,13 +56,54 @@ func (e *Engine) isHelpLine(number string) bool {
 // lastPlan returns the number plan of the current routing data, else of
 // the last routing data read.
 func (e *Engine) lastPlan() *numbering.Plan {
+	if r := e.lastRouting(); r != nil {
+		return r.Plan
+	}
+	return nil
+}
+
+// lastRouting returns the current routing data, else the last read; nil
+// when none with a number plan was ever read.
+func (e *Engine) lastRouting() *Routing {
 	ctx, cancel := e.command()
 	defer cancel()
 	if r, err := e.routing(ctx); err == nil && r != nil && r.Plan != nil {
-		e.plan.Store(r.Plan)
-		return r.Plan
+		e.seen.Store(r)
+		return r
 	}
-	return e.plan.Load()
+	return e.seen.Load()
+}
+
+// failsafeEmergency reports whether the failsafe takes number as an
+// emergency number, and which, judged as the failsafe reads it: by the
+// server's country and the departments' own, also after any company's
+// outside line (P153a). Without routing data it asks the last read, so a
+// call the failsafe takes while the store is down is journalled as an
+// emergency call too (#329).
+func (e *Engine) failsafeEmergency(number string) (string, bool) {
+	r := e.lastRouting()
+	if r == nil {
+		return "", false
+	}
+	lines := AllOutsideLines(r.Outbound)
+	if n, ok := r.Plan.EmergencyVia(number, lines); ok {
+		return n, true
+	}
+	countries := make([]string, 0, len(r.DepartmentCountry))
+	for _, c := range r.DepartmentCountry {
+		if c != r.Plan.Country && !slices.Contains(countries, c) {
+			countries = append(countries, c)
+		}
+	}
+	slices.Sort(countries)
+	for _, c := range countries {
+		if p, err := numbering.Get(c); err == nil {
+			if n, ok := p.EmergencyVia(number, lines); ok {
+				return n, true
+			}
+		}
+	}
+	return "", false
 }
 
 // loggable is number as the engine's log may write it: "help_line" for a
