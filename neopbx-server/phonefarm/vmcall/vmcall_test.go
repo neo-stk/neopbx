@@ -76,7 +76,15 @@ func TestACallThroughTheVMImage(t *testing.T) {
 			}
 			_ = p.Close()
 		})
-		if err := p.Register(ctx); err != nil {
+		// The server writes a new device into Asterisk's configuration a
+		// moment after it is made; until then Asterisk refuses the sign-in
+		for deadline := time.Now().Add(time.Minute); ; {
+			if err = p.Register(ctx); err == nil || time.Now().After(deadline) {
+				break
+			}
+			time.Sleep(2 * time.Second)
+		}
+		if err != nil {
 			t.Fatalf("%s's phone does not register at %s: %v", name, sipAddr, err)
 		}
 		c.waitOnline(ctx, t, device)

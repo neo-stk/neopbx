@@ -191,6 +191,8 @@ jobs:
       # network.
       - name: A tap network for the boot test's call
         run: |
+          # The log is the runner's file, so the failure artifact can take it
+          touch vm-out/dnsmasq.log
           sudo ip tuntap add dev neopbxtap0 mode tap user "$(id -un)"
           sudo ip addr add 192.168.100.1/24 dev neopbxtap0
           sudo ip link set neopbxtap0 up
