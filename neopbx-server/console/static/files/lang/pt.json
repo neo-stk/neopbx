@@ -8925,6 +8925,7 @@
     "pages": "Páginas de grupos de toque",
     "ring_seconds_hint_all": "Quanto tempo todos os membros tocam juntos: 5 a 600 segundos.",
     "ring_seconds_hint_hunt": "Quanto tempo cada membro toca antes do próximo: 5 a 600 segundos.",
+    "ringing_now": "A tocar: {names}",
     "save": "Salvar",
     "saved_done": "{name} foi salvo.",
     "search": "Pesquisar grupos de toque",

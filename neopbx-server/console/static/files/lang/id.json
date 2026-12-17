@@ -8925,6 +8925,7 @@
     "pages": "Halaman grup dering",
     "ring_seconds_hint_all": "Berapa lama semua anggota berdering bersama: 5 sampai 600 detik.",
     "ring_seconds_hint_hunt": "Berapa lama setiap anggota berdering sebelum berikutnya: 5 sampai 600 detik.",
+    "ringing_now": "Berdering: {names}",
     "save": "Simpan",
     "saved_done": "{name} telah disimpan.",
     "search": "Cari grup dering",

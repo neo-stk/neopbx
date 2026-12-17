@@ -8925,6 +8925,7 @@
     "pages": "振铃组的页面",
     "ring_seconds_hint_all": "所有成员一起振铃的时间：5 到 600 秒。",
     "ring_seconds_hint_hunt": "每个成员在轮到下一个之前振铃的时间：5 到 600 秒。",
+    "ringing_now": "正在振铃：{names}",
     "save": "保存",
     "saved_done": "已保存 {name}。",
     "search": "搜索振铃组",

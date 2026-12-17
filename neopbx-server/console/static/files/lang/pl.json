@@ -8925,6 +8925,7 @@
     "pages": "Strony grup dzwonienia",
     "ring_seconds_hint_all": "Jak długo wszyscy członkowie dzwonią razem: od 5 do 600 sekund.",
     "ring_seconds_hint_hunt": "Jak długo dzwoni każdy członek przed następnym: od 5 do 600 sekund.",
+    "ringing_now": "Dzwoni u: {names}",
     "save": "Zapisz",
     "saved_done": "Zapisano {name}.",
     "search": "Szukaj grup dzwonienia",

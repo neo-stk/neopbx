@@ -8925,6 +8925,7 @@
     "pages": "Pages of ring groups",
     "ring_seconds_hint_all": "How long all members ring together: 5 to 600 seconds.",
     "ring_seconds_hint_hunt": "How long each member rings before the next one: 5 to 600 seconds.",
+    "ringing_now": "Ringing: {names}",
     "save": "Save",
     "saved_done": "{name} was saved.",
     "search": "Search ring groups",

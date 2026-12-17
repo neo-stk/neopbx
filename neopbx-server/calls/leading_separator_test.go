@@ -124,23 +124,41 @@ func TestTheEngineAndTheFailsafeReadALongStringWithASeparatorInFrontAlike(t *tes
 				t.Parallel()
 				pbx := calls.Start(t, emergencyFormsSetup(mode == "failsafe"))
 				ctx := pbx.Context()
-				a1 := pbx.Phone("a1")
+				// Both phones dial, half of the strings each: whether a
+				// string is placed is what counts here; the audio of a
+				// placed call is TestAnEmergencyNumberWithASeparatorInFrontIsPlaced's
+				var gotMu sync.Mutex
 				got := map[string]bool{}
-				for _, d := range dialled {
-					out, err := a1.Dial(ctx, d)
-					must(t, err)
-					wctx, cancel := context.WithTimeout(ctx, 8*time.Second)
-					err = out.WaitAnswered(wctx)
-					cancel()
-					if err != nil {
-						_ = out.Hangup(ctx)
-						got[d] = false
-						continue
-					}
-					got[d] = true
-					must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
-					must(t, out.Hangup(ctx))
+				var wg sync.WaitGroup
+				for i, phone := range []string{"a1", "b1"} {
+					p := pbx.Phone(phone)
+					wg.Add(1)
+					go func() {
+						defer wg.Done()
+						for j := i; j < len(dialled); j += 2 {
+							d := dialled[j]
+							out, err := p.Dial(ctx, d)
+							if err != nil {
+								t.Errorf("%s dials %q: %v", phone, d, err)
+								return
+							}
+							wctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+							placed := out.WaitAnswered(wctx) == nil
+							cancel()
+							gotMu.Lock()
+							got[d] = placed
+							gotMu.Unlock()
+							if !placed {
+								_ = out.Hangup(ctx)
+								continue
+							}
+							if err := out.Hangup(ctx); err != nil {
+								t.Errorf("%s hangs up %q: %v", phone, d, err)
+							}
+						}
+					}()
 				}
+				wg.Wait()
 				recs, err := pbx.Carrier.Records(ctx)
 				must(t, err)
 				for _, r := range recs {
