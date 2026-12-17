@@ -1206,8 +1206,10 @@ class SipClient implements SipUserAgent {
   void _handleResponse(SipResponse response) {
     final branch = response.topViaBranch;
     if (branch != null) {
+      // A CANCEL shares its INVITE's branch: a response belongs to the
+      // transaction of its CSeq method too (RFC 3261 17.1.3, #2371)
       final tx = _transactions[branch];
-      if (tx != null) {
+      if (tx != null && tx.method == response.cseq?.method) {
         if (response.isProvisional) {
           // Reset transaction timer while provisional responses keep arriving
           // (for example ringing an outgoing INVITE longer than 32s).
