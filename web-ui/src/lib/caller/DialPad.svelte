@@ -14,7 +14,9 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { caller } from '#lib/webcaller/caller.svelte.ts';
 	import { matchDigits } from '#lib/webcaller/dial.ts';
+	import { offersChoice } from '#lib/webcaller/callfrom.ts';
 	import CallButton from './CallButton.svelte';
+	import CallFrom from './CallFrom.svelte';
 	import { canPaste, markHandled, offeredNumber, readNumber } from './clipboard.ts';
 	import Glyph from './Glyph.svelte';
 	import Keypad from './Keypad.svelte';
@@ -55,6 +57,7 @@
 		}
 	});
 	const ringing = $derived(snap?.calls.some((c) => c.state === 'ringing_in') ?? false);
+	const choosing = $derived(offersChoice(caller.myDevices, caller.deviceId, caller.callerIds));
 
 	const rows = $derived(
 		recent.rows((id) => caller.colleagues.find((c) => c.extension_id === id)?.number ?? '')
@@ -168,7 +171,7 @@
 </script>
 
 <section
-	class={['np-dial', tones && 'tones', column && 'column']}
+	class={['np-dial', tones && 'tones', column && 'column', choosing && 'choosing']}
 	aria-label={tones ? t('caller.call.keypad') : t('caller.dial.title')}
 >
 	{#if tones}
@@ -187,6 +190,7 @@
 			placeholder={t('caller.dial.empty')}
 			emptyLabel={t('caller.dial.nothing_typed')}
 		/>
+		<CallFrom />
 		<div class="assist">
 			{#if emergencyDown}
 				<p class="failed" role="alert">{t('softphone.error.emergency_unavailable')}</p>
@@ -300,6 +304,10 @@
 	.column .assist {
 		height: 132px;
 	}
+	/* Call from and Number shown take two rows in the column: two matches */
+	.column.choosing .assist {
+		height: 88px;
+	}
 	/* Why the last call failed: in place, until the next key, call or click */
 	.failed {
 		display: flex;
@@ -391,6 +399,10 @@
 		.assist {
 			height: 92px;
 			overflow: hidden;
+		}
+		/* Call from takes the room of a match */
+		.choosing .assist {
+			height: 48px;
 		}
 		/* A strip above the screen takes room: one match, and the keys of the desktop's dial pad */
 		:global(.np-app.has-strip) .assist {

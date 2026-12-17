@@ -301,6 +301,7 @@
     "call_quality_invalid": "品質の概要に範囲外の数値か、サーバーが知らない語があります。",
     "call_quality_no_call": "この端末の応答済み通話に、この概要に合うものはありません。",
     "call_recording_not_found": "この録音はありません。",
+    "caller_id_not_allowed": "この番号は通話で通知できません。一覧から選んでください。",
     "calls_not_joinable": "この2つの通話はつなげません。",
     "cannot_manage_account": "このアカウントは変更できません。",
     "certificate_ca_certificate": "鍵は CA 証明書のものです。サーバー自身の証明書を指定してください。",
@@ -1882,6 +1883,7 @@
     },
     "dial": {
       "call": "発信",
+      "call_from": "発信元",
       "call_name": "{name} に発信",
       "emergency_back": "再び発信できます。",
       "empty": "名前または番号を入力",
@@ -1891,6 +1893,8 @@
       "keys": "キー",
       "nothing_typed": "何も入力されていません",
       "plus": "プラス記号を追加",
+      "rings_on": "{device} が鳴っています。応答すると発信します。",
+      "show_number": "通知する番号",
       "title": "ダイヤルパッド",
       "tones_sent": "送信したトーン",
       "tones_to": "キーで {name} にトーンを送信"

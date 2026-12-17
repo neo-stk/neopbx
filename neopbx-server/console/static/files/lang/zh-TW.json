@@ -301,6 +301,7 @@
     "call_quality_invalid": "品質摘要中有超出範圍的數字或伺服器不認識的詞。",
     "call_quality_no_call": "此裝置沒有與該摘要相符的已接通話。",
     "call_recording_not_found": "此錄音不存在。",
+    "caller_id_not_allowed": "你的通話不能顯示此號碼。請從清單中選擇一個。",
     "calls_not_joinable": "這兩通通話無法連接。",
     "cannot_manage_account": "您無法變更此帳號。",
     "certificate_ca_certificate": "此金鑰屬於 CA 憑證。請提供伺服器自己的憑證。",
@@ -1882,6 +1883,7 @@
     },
     "dial": {
       "call": "撥打",
+      "call_from": "撥號裝置",
       "call_name": "撥給 {name}",
       "emergency_back": "已可再次撥出電話。",
       "empty": "輸入姓名或號碼",
@@ -1891,6 +1893,8 @@
       "keys": "按鍵",
       "nothing_typed": "尚未輸入",
       "plus": "加入加號",
+      "rings_on": "{device} 正在響鈴。接聽後開始撥號。",
+      "show_number": "顯示號碼",
       "title": "撥號鍵盤",
       "tones_sent": "已送出的按鍵音",
       "tones_to": "按鍵會向 {name} 送出按鍵音"

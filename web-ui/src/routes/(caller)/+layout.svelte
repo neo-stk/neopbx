@@ -228,7 +228,7 @@
 				const c = findActive(id);
 				if (c) phone.phone.hold(c.id);
 			},
-			dial: (n) => caller.dial(n),
+			dial: (n) => caller.place(n),
 			prefill: (n) => {
 				caller.prefill = n;
 				// eslint-disable-next-line svelte/no-navigation-without-resolve

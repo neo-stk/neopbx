@@ -301,6 +301,7 @@
     "call_quality_invalid": "Kvalitetssammendraget har et tall utenfor området eller et ord serveren ikke kjenner.",
     "call_quality_no_call": "Ingen besvarte samtaler fra denne enheten passer til sammendraget.",
     "call_recording_not_found": "Dette opptaket finnes ikke.",
+    "caller_id_not_allowed": "Samtalene dine kan ikke vise dette nummeret. Velg et fra listen.",
     "calls_not_joinable": "Disse to anropene kan ikke kobles sammen.",
     "cannot_manage_account": "Du kan ikke endre denne kontoen.",
     "certificate_ca_certificate": "Nøkkelen hører til et CA-sertifikat. Oppgi serverens eget sertifikat.",
@@ -1882,6 +1883,7 @@
     },
     "dial": {
       "call": "Ring",
+      "call_from": "Ring fra",
       "call_name": "Ring {name}",
       "emergency_back": "Anrop går ut igjen.",
       "empty": "Skriv et navn eller nummer",
@@ -1891,6 +1893,8 @@
       "keys": "Taster",
       "nothing_typed": "Ingenting skrevet",
       "plus": "Legg til et plusstegn",
+      "rings_on": "{device} ringer. Ta den, så starter samtalen.",
+      "show_number": "Vist nummer",
       "title": "Talltastatur",
       "tones_sent": "Sendte toner",
       "tones_to": "Tastene sender toner til {name}"

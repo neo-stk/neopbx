@@ -389,3 +389,37 @@ func (o OutboundRule) matches(dialled string, u Extension) bool {
 	}
 	return o.Extensions == "" || inExtensions(o.Extensions, u.Number)
 }
+
+// CallerIDs lists the numbers (E.164) an outside call of u may show
+// (#402): its own outbound caller ID first, then the main number and the
+// numbers of every enabled outbound trunk its department may use, each
+// once.
+func (r *Routing) CallerIDs(u Extension) []string {
+	var out []string
+	add := func(n string) {
+		if n != "" && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	ids := make([]string, 0, len(r.Trunks))
+	for id := range r.Trunks {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	var all []string
+	for _, id := range ids {
+		t := r.Trunks[id]
+		if !t.Enabled || !t.Outbound || !r.usable(t, u.DepartmentID) {
+			continue
+		}
+		all = append(all, t.MainNumber)
+		all = append(all, t.Numbers...)
+	}
+	if slices.Contains(all, u.OutboundCallerID) {
+		add(u.OutboundCallerID)
+	}
+	for _, n := range all {
+		add(n)
+	}
+	return out
+}

@@ -36,6 +36,10 @@ type CallRequest struct {
 	// call made for someone else) is handed on: it changes none of the
 	// extension's settings (Call.DialledBy, P147a).
 	Own bool
+	// CallerID is the number (E.164) the person chose to show on an
+	// outside call (#402); "" shows the usual one. It counts only when it
+	// is one of Routing.CallerIDs for the extension.
+	CallerID string
 	// Personal says the person placed the call themselves, also through a
 	// click to call token they paired: their setting for the number on
 	// outside calls applies (P161 (1)). Own implies it. A flow's call, a
@@ -153,6 +157,7 @@ func (e *Engine) makeCall(req CallRequest) (string, error) {
 	c.precall = true
 	c.handedOn = !req.Own
 	c.personal = req.Own || req.Personal
+	c.callerID = req.CallerID
 	e.calls[c.ID] = c
 	e.order = append(e.order, c)
 	c.app = app

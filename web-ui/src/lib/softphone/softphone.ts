@@ -1042,8 +1042,11 @@ export class Softphone {
 	 * Places a call. Resolves with its id once the INVITE is out. An
 	 * emergency call is never refused for the microphone (P84): without
 	 * it the call sends silence and says so until turnOnMicrophone.
+	 * callerId, when set, asks the server to show that number on an
+	 * outside call (X-NeoPBX-Caller-ID); the server shows it only when the
+	 * extension may, and never on an emergency call (#402).
 	 */
-	async call(input: string): Promise<string> {
+	async call(input: string, callerId = ''): Promise<string> {
 		const target = this.dialTargetOf(input);
 		if (!target) throw new Error('softphone: not a number');
 		if (!this.ua || this.registration !== 'registered') {
@@ -1094,7 +1097,8 @@ export class Softphone {
 		const silence = own ? null : this.deps.media.silence();
 		const session = this.ua.call(
 			target,
-			silence ? silence.stream : this.deps.media.streamOf(own as MediaStreamTrack)
+			silence ? silence.stream : this.deps.media.streamOf(own as MediaStreamTrack),
+			callerId ? [`X-NeoPBX-Caller-ID: ${callerId}`] : undefined
 		);
 		const c = this.add(session, 'dialing');
 		c.micTrack = own;

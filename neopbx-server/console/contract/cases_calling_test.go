@@ -181,6 +181,11 @@ func init() {
 		contract.Case{Name: "call", Path: "/api/calls/seed0001"},
 		contract.Case{Name: "calls-live", Path: "/api/calls/live"},
 		contract.Case{Name: "call-make", Method: "POST", Path: "/api/calls", Body: map[string]any{"extension_id": "{ext}", "number": "201"}},
+		contract.Case{
+			// A number the person may not show is refused before the PBX (#402)
+			Name: "call-make-caller-id-not-allowed", Method: "POST", Path: "/api/calls",
+			Body: map[string]any{"number": "+493023125999", "caller_id": "+493023125998"}, Roles: contract.Roles("owner"),
+		},
 		contract.Case{Name: "call-hangup", Method: "POST", Path: "/api/calls/seed0001/hangup"},
 		// The stack runs without Asterisk, so no call is live: call control
 		// answers 404 for every call.

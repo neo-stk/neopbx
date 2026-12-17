@@ -301,6 +301,7 @@
     "call_quality_invalid": "Le résumé de qualité contient un nombre hors limites ou un mot que le serveur ne connaît pas.",
     "call_quality_no_call": "Aucun appel décroché de cet appareil ne correspond au résumé.",
     "call_recording_not_found": "Cet enregistrement n'existe pas.",
+    "caller_id_not_allowed": "Vos appels ne peuvent pas afficher ce numéro. Choisissez-en un dans la liste.",
     "calls_not_joinable": "Ces deux appels ne peuvent pas être reliés.",
     "cannot_manage_account": "Vous ne pouvez pas modifier ce compte.",
     "certificate_ca_certificate": "La clé appartient à un certificat d'autorité. Fournissez le certificat propre au serveur.",
@@ -1882,6 +1883,7 @@
     },
     "dial": {
       "call": "Appeler",
+      "call_from": "Appeler depuis",
       "call_name": "Appeler {name}",
       "emergency_back": "Les appels passent à nouveau.",
       "empty": "Saisissez un nom ou un numéro",
@@ -1891,6 +1893,8 @@
       "keys": "Touches",
       "nothing_typed": "Rien de saisi",
       "plus": "Ajouter un signe plus",
+      "rings_on": "{device} sonne. Décrochez et l'appel démarre.",
+      "show_number": "Numéro affiché",
       "title": "Clavier de numérotation",
       "tones_sent": "Tonalités envoyées",
       "tones_to": "Les touches envoient des tonalités à {name}"

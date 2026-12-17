@@ -301,6 +301,7 @@
     "call_quality_invalid": "Laatuyhteenvedossa on luku sallitun alueen ulkopuolella tai sana, jota palvelin ei tunne.",
     "call_quality_no_call": "Mikään tämän laitteen vastattu puhelu ei vastaa yhteenvetoa.",
     "call_recording_not_found": "Tätä tallennetta ei ole.",
+    "caller_id_not_allowed": "Puhelusi eivät voi näyttää tätä numeroa. Valitse numero luettelosta.",
     "calls_not_joinable": "Näitä kahta puhelua ei voi yhdistää.",
     "cannot_manage_account": "Et voi muuttaa tätä tiliä.",
     "certificate_ca_certificate": "Avain kuuluu CA-varmenteeseen. Anna palvelimen oma varmenne.",
@@ -1882,6 +1883,7 @@
     },
     "dial": {
       "call": "Soita",
+      "call_from": "Soita laitteesta",
       "call_name": "Soita: {name}",
       "emergency_back": "Puhelut toimivat taas.",
       "empty": "Kirjoita nimi tai numero",
@@ -1891,6 +1893,8 @@
       "keys": "Näppäimet",
       "nothing_typed": "Ei mitään kirjoitettu",
       "plus": "Lisää plusmerkki",
+      "rings_on": "{device} soi. Vastaa, niin puhelu alkaa.",
+      "show_number": "Näytettävä numero",
       "title": "Numeronäppäimistö",
       "tones_sent": "Lähetetyt äänet",
       "tones_to": "Näppäimet lähettävät ääniä: {name}"

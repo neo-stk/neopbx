@@ -301,6 +301,7 @@
     "call_quality_invalid": "El resumen de calidad tiene un número fuera de rango o una palabra que el servidor no conoce.",
     "call_quality_no_call": "Ninguna llamada contestada de este dispositivo coincide con el resumen.",
     "call_recording_not_found": "Esta grabación no existe.",
+    "caller_id_not_allowed": "Tus llamadas no pueden mostrar este número. Elige uno de la lista.",
     "calls_not_joinable": "Estas dos llamadas no se pueden unir.",
     "cannot_manage_account": "No puedes modificar esta cuenta.",
     "certificate_ca_certificate": "La clave pertenece a un certificado de CA. Indica el certificado propio del servidor.",
@@ -1882,6 +1883,7 @@
     },
     "dial": {
       "call": "Llamar",
+      "call_from": "Llamar desde",
       "call_name": "Llamar a {name}",
       "emergency_back": "Las llamadas vuelven a salir.",
       "empty": "Escribe un nombre o un número",
@@ -1891,6 +1893,8 @@
       "keys": "Teclas",
       "nothing_typed": "Nada escrito",
       "plus": "Añadir un signo más",
+      "rings_on": "{device} está sonando. Descuelga y empieza la llamada.",
+      "show_number": "Número mostrado",
       "title": "Teclado de marcación",
       "tones_sent": "Tonos enviados",
       "tones_to": "Las teclas envían tonos a {name}"

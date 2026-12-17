@@ -301,6 +301,7 @@
     "call_quality_invalid": "De kwaliteitssamenvatting bevat een getal buiten bereik of een woord dat de server niet kent.",
     "call_quality_no_call": "Geen beantwoord gesprek van dit apparaat past bij de samenvatting.",
     "call_recording_not_found": "Deze opname bestaat niet.",
+    "caller_id_not_allowed": "Je gesprekken kunnen dit nummer niet tonen. Kies er een uit de lijst.",
     "calls_not_joinable": "Deze twee gesprekken kunnen niet worden verbonden.",
     "cannot_manage_account": "Je kunt dit account niet wijzigen.",
     "certificate_ca_certificate": "De sleutel hoort bij een CA-certificaat. Geef het eigen certificaat van de server.",
@@ -1882,6 +1883,7 @@
     },
     "dial": {
       "call": "Bellen",
+      "call_from": "Bellen vanaf",
       "call_name": "{name} bellen",
       "emergency_back": "Bellen lukt weer.",
       "empty": "Typ een naam of nummer",
@@ -1891,6 +1893,8 @@
       "keys": "Toetsen",
       "nothing_typed": "Niets getypt",
       "plus": "Plusteken toevoegen",
+      "rings_on": "{device} gaat over. Neem op en het gesprek begint.",
+      "show_number": "Getoond nummer",
       "title": "Kiesblok",
       "tones_sent": "Verzonden tonen",
       "tones_to": "Toetsen sturen tonen naar {name}"

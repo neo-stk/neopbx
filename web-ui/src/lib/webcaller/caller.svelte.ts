@@ -25,6 +25,8 @@ import { getForwarding } from '#lib/api/forwarding.ts';
 import { parkCall, type ParkedCall } from '#lib/api/parking.ts';
 import { listSMSNumbers } from '#lib/api/chat.ts';
 import {
+	callFromDevice,
+	getMyCallerIDs,
 	listMyCalls,
 	listMyDevices,
 	moveMyCall,
@@ -35,6 +37,7 @@ import {
 	type CallMove,
 	type CallReply,
 	type MoveTarget,
+	type MyCallerIDs,
 	type OwnDevice
 } from '#lib/api/owndevices.ts';
 import { OwnCalls, type OwnCallsSnapshot } from '#lib/softphone/owncalls.ts';
@@ -48,6 +51,7 @@ import { SoftphoneState } from '#lib/softphone/softphone.svelte.ts';
 import type { SoftphoneDeps } from '#lib/softphone/softphone.ts';
 import type { CallSnapshot, Snapshot } from '#lib/softphone/types.ts';
 import { readPref, writePref } from '#lib/util/storage.ts';
+import { choicePref, effectiveChoice, NO_CHOICE, parseChoice, type CallChoice } from './callfrom.ts';
 import { callDeviceId, conferenceParties, engineCallFor } from './callmatch.ts';
 import { favouriteIds, toggleFavourite } from './favourites.ts';
 import { afterProfile } from './profile-gate.ts';
@@ -94,6 +98,10 @@ class Caller {
 	);
 	/** The person's devices, for "Move this call" */
 	myDevices = $state.raw<OwnDevice[]>([]);
+	/** The numbers the person's outside calls may show (#402); null until read */
+	callerIds = $state.raw<MyCallerIDs | null>(null);
+	/** Call from and Show number as picked; see choice for what applies */
+	private picked = $state.raw<CallChoice>(NO_CHOICE);
 	/** The person has a mobile number a call can move to */
 	hasMobile = $state(false);
 	/** An enabled SMS number is available for replying to outside callers */
@@ -148,6 +156,7 @@ class Caller {
 				if (ev.type.startsWith('call.') || ev.type === 'resync' || ev.type === 'pbx.link')
 					this.refreshOwnSoon();
 				if (ev.type === 'device.registration' || ev.type === 'resync') void this.loadMyDevices();
+				if (ev.type === 'resync' && this.profile?.extension) void this.loadCallerIds();
 			})
 		);
 		this.stops.push(() => {
@@ -168,6 +177,8 @@ class Caller {
 			this.profileFailed = false;
 			await this.loadFavourites();
 			if (this.profile.extension) {
+				this.picked = parseChoice(readPref(choicePref(this.profile.extension.id)));
+				void this.loadCallerIds();
 				void this.loadMyDevices();
 				void this.loadMobile(this.profile.extension.id);
 				void this.loadSMS();
@@ -184,6 +195,30 @@ class Caller {
 		} catch {
 			/* the menu keeps the devices it had */
 		}
+	}
+
+	/** The numbers outside calls may show; none when they cannot be read */
+	async loadCallerIds(): Promise<void> {
+		try {
+			this.callerIds = await getMyCallerIDs();
+		} catch {
+			this.callerIds = null;
+		}
+	}
+
+	/**
+	 * Call from and Show number as they apply now (lib/webcaller/callfrom.ts):
+	 * device '' is this browser, number '' the usual one.
+	 */
+	get choice(): CallChoice {
+		return effectiveChoice(this.picked, this.myDevices, this.deviceId, this.callerIds);
+	}
+
+	/** Changes Call from or Show number; the choice stays for the next call */
+	choose(change: Partial<CallChoice>): void {
+		this.picked = { ...this.choice, ...change };
+		const ext = this.profile?.extension;
+		if (ext) writePref(choicePref(ext.id), JSON.stringify(this.picked));
 	}
 
 	private async loadMobile(extensionId: string): Promise<void> {
@@ -424,10 +459,29 @@ class Caller {
 		return c?.name || fallback;
 	}
 
-	/** Places a call; the softphone's errors come through. */
+	/**
+	 * Places a call in this browser, showing the chosen number on an
+	 * outside call; the softphone's errors come through.
+	 */
 	async dial(input: string): Promise<string> {
 		if (!this.phone) throw new Error('webcaller: not started');
-		return this.phone.phone.call(input);
+		const emergency = this.phone.phone.emergencyNumberOf(input) !== null;
+		return this.phone.phone.call(input, emergency ? '' : this.choice.number);
+	}
+
+	/**
+	 * Places a call the person starts: from the device of Call from, which
+	 * rings first and then dials (resolves with null), else in this browser
+	 * (resolves with the softphone's call id). An emergency call always goes
+	 * out here at once.
+	 */
+	async place(input: string): Promise<string | null> {
+		if (!this.phone) throw new Error('webcaller: not started');
+		const { device, number } = this.choice;
+		if (!device || this.phone.phone.emergencyNumberOf(input) !== null) return this.dial(input);
+		await callFromDevice(input, device, number);
+		this.refreshOwnSoon();
+		return null;
 	}
 
 	/** Picks up the call ringing at an extension (directed pickup). */

@@ -301,6 +301,7 @@
     "call_quality_invalid": "O resumo de qualidade tem um número fora do intervalo ou uma palavra que o servidor não conhece.",
     "call_quality_no_call": "Nenhuma chamada atendida deste dispositivo corresponde ao resumo.",
     "call_recording_not_found": "Esta gravação não existe.",
+    "caller_id_not_allowed": "As suas chamadas não podem mostrar este número. Escolha um da lista.",
     "calls_not_joinable": "Estas duas chamadas não podem ser unidas.",
     "cannot_manage_account": "Não pode alterar esta conta.",
     "certificate_ca_certificate": "A chave pertence a um certificado de CA. Indique o certificado próprio do servidor.",
@@ -1882,6 +1883,7 @@
     },
     "dial": {
       "call": "Ligar",
+      "call_from": "Ligar de",
       "call_name": "Ligar para {name}",
       "emergency_back": "As chamadas voltam a sair.",
       "empty": "Digite um nome ou número",
@@ -1891,6 +1893,8 @@
       "keys": "Teclas",
       "nothing_typed": "Nada digitado",
       "plus": "Adicionar um sinal de mais",
+      "rings_on": "{device} está a tocar. Atenda e a chamada começa.",
+      "show_number": "Número mostrado",
       "title": "Teclado de discagem",
       "tones_sent": "Tons enviados",
       "tones_to": "As teclas enviam tons para {name}"

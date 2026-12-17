@@ -301,6 +301,7 @@
     "call_quality_invalid": "Il riepilogo della qualità contiene un numero fuori intervallo o una parola che il server non conosce.",
     "call_quality_no_call": "Nessuna chiamata risposta di questo dispositivo corrisponde al riepilogo.",
     "call_recording_not_found": "Questa registrazione non esiste.",
+    "caller_id_not_allowed": "Le tue chiamate non possono mostrare questo numero. Scegline uno dall'elenco.",
     "calls_not_joinable": "Queste due chiamate non si possono unire.",
     "cannot_manage_account": "Non puoi modificare questo account.",
     "certificate_ca_certificate": "La chiave appartiene a un certificato CA. Fornisci il certificato del server.",
@@ -1882,6 +1883,7 @@
     },
     "dial": {
       "call": "Chiama",
+      "call_from": "Chiama da",
       "call_name": "Chiama {name}",
       "emergency_back": "Le chiamate partono di nuovo.",
       "empty": "Scrivi un nome o un numero",
@@ -1891,6 +1893,8 @@
       "keys": "Tasti",
       "nothing_typed": "Niente digitato",
       "plus": "Aggiungi un segno più",
+      "rings_on": "{device} squilla. Rispondi e la chiamata parte.",
+      "show_number": "Numero mostrato",
       "title": "Tastiera",
       "tones_sent": "Toni inviati",
       "tones_to": "I tasti inviano toni a {name}"

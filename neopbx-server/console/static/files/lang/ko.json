@@ -301,6 +301,7 @@
     "call_quality_invalid": "품질 요약에 범위를 벗어난 숫자나 서버가 모르는 단어가 있습니다.",
     "call_quality_no_call": "이 기기의 응답된 통화 중 요약과 맞는 통화가 없습니다.",
     "call_recording_not_found": "이 녹음은 없습니다.",
+    "caller_id_not_allowed": "이 번호는 통화에 표시할 수 없습니다. 목록에서 선택하세요.",
     "calls_not_joinable": "이 두 통화는 연결할 수 없습니다.",
     "cannot_manage_account": "이 계정을 변경할 수 없습니다.",
     "certificate_ca_certificate": "키가 CA 인증서의 것입니다. 서버 자체의 인증서를 지정하세요.",
@@ -1882,6 +1883,7 @@
     },
     "dial": {
       "call": "전화",
+      "call_from": "발신 기기",
       "call_name": "{name}에게 전화",
       "emergency_back": "다시 전화를 걸 수 있습니다.",
       "empty": "이름이나 번호를 입력하세요",
@@ -1891,6 +1893,8 @@
       "keys": "키",
       "nothing_typed": "입력한 내용 없음",
       "plus": "더하기 기호 추가",
+      "rings_on": "{device}이(가) 울립니다. 받으면 통화가 시작됩니다.",
+      "show_number": "표시 번호",
       "title": "다이얼 패드",
       "tones_sent": "보낸 톤",
       "tones_to": "키로 {name}에게 톤을 보냅니다"

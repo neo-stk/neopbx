@@ -190,10 +190,13 @@ export class FakeUA implements SipUA {
 	}
 	/** The stream each call went out with */
 	streams: MediaStream[] = [];
-	call(target: string, stream: MediaStream): SipSession {
+	/** The INVITE headers each call went out with */
+	headers: (string[] | undefined)[] = [];
+	call(target: string, stream: MediaStream, headers?: string[]): SipSession {
 		const s = new FakeSession('outgoing', { number: target, name: '' });
 		this.sessions.push(s);
 		this.streams.push(stream);
+		this.headers.push(headers);
 		return s;
 	}
 	on<K extends keyof UAEvents>(event: K, fn: UAEvents[K]) {

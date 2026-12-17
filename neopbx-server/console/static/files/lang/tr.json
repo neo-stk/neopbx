@@ -301,6 +301,7 @@
     "call_quality_invalid": "Kalite özetinde aralık dışında bir sayı ya da sunucunun bilmediği bir sözcük var.",
     "call_quality_no_call": "Bu cihazın yanıtlanmış hiçbir çağrısı özete uymuyor.",
     "call_recording_not_found": "Bu kayıt yok.",
+    "caller_id_not_allowed": "Aramalarınız bu numarayı gösteremez. Listeden birini seçin.",
     "calls_not_joinable": "Bu iki arama birleştirilemez.",
     "cannot_manage_account": "Bu hesabı değiştiremezsin.",
     "certificate_ca_certificate": "Anahtar bir CA sertifikasına ait. Sunucunun kendi sertifikasını ver.",
@@ -1882,6 +1883,7 @@
     },
     "dial": {
       "call": "Ara",
+      "call_from": "Şuradan ara",
       "call_name": "{name} kişisini ara",
       "emergency_back": "Aramalar yeniden yapılabiliyor.",
       "empty": "Bir ad veya numara yaz",
@@ -1891,6 +1893,8 @@
       "keys": "Tuşlar",
       "nothing_typed": "Bir şey yazılmadı",
       "plus": "Artı işareti ekle",
+      "rings_on": "{device} çalıyor. Açın, arama başlasın.",
+      "show_number": "Gösterilen numara",
       "title": "Tuş takımı",
       "tones_sent": "Gönderilen tonlar",
       "tones_to": "Tuşlar {name} kişisine ton gönderir"

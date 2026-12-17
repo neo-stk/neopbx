@@ -301,6 +301,7 @@
     "call_quality_invalid": "质量摘要中有超出范围的数字或服务器不认识的词。",
     "call_quality_no_call": "此设备没有与该摘要相符的已接通话。",
     "call_recording_not_found": "此录音不存在。",
+    "caller_id_not_allowed": "你的通话不能显示此号码。请从列表中选择一个。",
     "calls_not_joinable": "这两个通话无法连接。",
     "cannot_manage_account": "您无法修改此账户。",
     "certificate_ca_certificate": "该密钥属于 CA 证书。请提供服务器自己的证书。",
@@ -1882,6 +1883,7 @@
     },
     "dial": {
       "call": "呼叫",
+      "call_from": "呼叫设备",
       "call_name": "呼叫 {name}",
       "emergency_back": "已可再次拨出电话。",
       "empty": "输入姓名或号码",
@@ -1891,6 +1893,8 @@
       "keys": "按键",
       "nothing_typed": "尚未输入",
       "plus": "添加加号",
+      "rings_on": "{device} 正在响铃。接听后开始呼叫。",
+      "show_number": "显示号码",
       "title": "拨号盘",
       "tones_sent": "已发送的按键音",
       "tones_to": "按键会向 {name} 发送按键音"

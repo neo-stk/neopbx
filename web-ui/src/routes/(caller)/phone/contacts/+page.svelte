@@ -61,14 +61,10 @@
 
 	let search = $state('');
 
+	/** Calls from the device of Call from and goes to the phone; ui.dial says why when it cannot */
 	async function dial(number: string) {
-		try {
-			await caller.dial(number);
-			// eslint-disable-next-line svelte/no-navigation-without-resolve
-			void goto(link('/phone'));
-		} catch (err) {
-			ui.say(err instanceof SoftphoneError ? t(ERROR_KEY[err.code]) : t('webcaller.call_failed'));
-		}
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		if (await ui.dial(number)) void goto(link('/phone'));
 	}
 
 	/* Colleagues */

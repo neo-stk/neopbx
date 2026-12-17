@@ -1,0 +1,47 @@
+package console
+
+import (
+	"testing"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+)
+
+// A person may choose the number their outside call shows from the
+// numbers of the lines they may use (#402). The list comes from the
+// server, and the server refuses any other number when the call is placed:
+// here one sent by hand.
+func TestACallShowsOnlyANumberFromThePersonsList(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		department := defaultDepartment(t, owner)
+		ben := s.addUser(owner, "ben", department, "user")
+		owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Ben", "account_id": ben}).want(t, 201, "extension")
+		trunk := owner.do("POST", "/api/trunks", map[string]any{"name": "Carrier", "template_id": "generic", "transport": "udp",
+			"settings": map[string]any{"mode": "address", "host": "198.51.100.7"}}).want(t, 201, "trunk").data()["id"].(string)
+		owner.do("POST", "/api/dids", map[string]any{"number": "+493023125030", "trunk_id": trunk}).want(t, 201, "did")
+		b := s.login("ben", "ben-password", "192.0.2.72")
+
+		got := b.do("GET", "/api/me/caller-ids", nil).want(t, 200, "caller ids").data()
+		items, _ := got["items"].([]any)
+		found := false
+		for _, it := range items {
+			if it.(map[string]any)["number"] == "+493023125030" {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("caller ids %v lack the line's number", got)
+		}
+		// A number sent by hand that is not in the list
+		if a := b.do("POST", "/api/calls", map[string]any{"number": "04066969123", "caller_id": "+491701234567"}); a.status != 400 ||
+			a.code() != "caller_id_not_allowed" {
+			t.Fatalf("a number not in the list: %d %s", a.status, a.code())
+		}
+		// One from the list passes the check (this server has no link to
+		// Asterisk, so the call itself is refused for that)
+		if a := b.do("POST", "/api/calls", map[string]any{"number": "04066969123", "caller_id": "+493023125030"}); a.code() == "caller_id_not_allowed" {
+			t.Fatalf("a number from the list was refused: %d %s", a.status, a.code())
+		}
+	})
+}

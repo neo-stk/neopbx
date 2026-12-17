@@ -234,6 +234,17 @@ func SIPCallID(id asterisk.ChannelID) string { return "fake-" + string(id) + "@p
 // the application, such as a website visitor's call ("neopbx-guests",
 // "guest").
 func (p *Phone) DialFrom(context, number string, args ...string) asterisk.ChannelID {
+	return p.dialFrom(context, number, nil, args...)
+}
+
+// DialHeaders is Dial with SIP headers on the INVITE that the engine may
+// read (PJSIP_HEADER(read,<name>)), such as the web caller's choice of the
+// number to show (X-NeoPBX-Caller-ID).
+func (p *Phone) DialHeaders(number string, headers map[string]string) asterisk.ChannelID {
+	return p.dialFrom("neopbx-devices", number, headers, "device")
+}
+
+func (p *Phone) dialFrom(context, number string, headers map[string]string, args ...string) asterisk.ChannelID {
 	f := p.f
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -252,6 +263,9 @@ func (p *Phone) DialFrom(context, number string, args ...string) asterisk.Channe
 	}
 	// Every INVITE has a Call-ID; Asterisk gives it as CHANNEL(pjsip,call-id).
 	c.vars = map[string]string{"CHANNEL(pjsip,call-id)": SIPCallID(c.ID)}
+	for name, v := range headers {
+		c.vars["PJSIP_HEADER(read,"+name+")"] = v
+	}
 	f.channels[c.ID] = c
 	p.channels = append(p.channels, c.ID)
 	if !c.inApp && !f.endpointWatchedLocked(c) {

@@ -52,7 +52,8 @@ export interface SipUA {
 	 * retries while a call waits for its signalling.
 	 */
 	connectNow(): void;
-	call(target: string, stream: MediaStream): SipSession;
+	/** Places a call; headers go on the INVITE ("Name: value"), such as the number to show. */
+	call(target: string, stream: MediaStream, headers?: string[]): SipSession;
 	on<K extends keyof UAEvents>(event: K, fn: UAEvents[K]): void;
 }
 

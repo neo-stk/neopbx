@@ -301,6 +301,7 @@
     "call_quality_invalid": "Rezumatul calității conține un număr în afara intervalului sau un cuvânt pe care serverul nu îl cunoaște.",
     "call_quality_no_call": "Niciun apel preluat al acestui dispozitiv nu se potrivește cu rezumatul.",
     "call_recording_not_found": "Această înregistrare nu există.",
+    "caller_id_not_allowed": "Apelurile tale nu pot afișa acest număr. Alege unul din listă.",
     "calls_not_joinable": "Aceste două apeluri nu pot fi unite.",
     "cannot_manage_account": "Nu poți modifica acest cont.",
     "certificate_ca_certificate": "Cheia aparține unui certificat CA. Introdu certificatul propriu al serverului.",
@@ -1882,6 +1883,7 @@
     },
     "dial": {
       "call": "Sună",
+      "call_from": "Sună de pe",
       "call_name": "Sună pe {name}",
       "emergency_back": "Apelurile pleacă din nou.",
       "empty": "Scrie un nume sau un număr",
@@ -1891,6 +1893,8 @@
       "keys": "Taste",
       "nothing_typed": "Nimic scris",
       "plus": "Adaugă semnul plus",
+      "rings_on": "{device} sună. Răspunde și apelul începe.",
+      "show_number": "Număr afișat",
       "title": "Tastatură de apelare",
       "tones_sent": "Tonuri trimise",
       "tones_to": "Tastele trimit tonuri către {name}"

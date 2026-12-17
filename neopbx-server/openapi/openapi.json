@@ -8531,6 +8531,61 @@
         }
       }
     },
+    "/api/me/caller-ids": {
+      "get": {
+        "operationId": "getMyCallerIDs",
+        "tags": [
+          "me"
+        ],
+        "summary": "List the numbers my outside calls may show",
+        "description": "Lists the numbers (E.164) an outside call of the signed-in account's own extension may show: the extension's own outbound number first, then the main number and the numbers of every enabled outbound line its department may use, each with the line's name. default is the one shown without a choice. POST /api/calls takes one as caller_id; the web caller sends it in X-NeoPBX-Caller-ID. Needs no permission; 404 without an extension.",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MyCallerIDs"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/me/missed-calls": {
       "get": {
         "operationId": "getMyMissedCalls",
@@ -24459,6 +24514,10 @@
                   },
                   "anonymous": {
                     "type": "boolean"
+                  },
+                  "caller_id": {
+                    "type": "string",
+                    "description": "The number (E.164) an outside call shows, one of GET /api/me/caller-ids for the extension; empty shows the usual one. Any other number is refused with 400 caller_id_not_allowed. An emergency call ignores it."
                   }
                 }
               }
@@ -94386,6 +94445,42 @@
           }
         },
         "description": "The standby server's settings and state."
+      },
+      "MyCallerIDs": {
+        "type": "object",
+        "required": [
+          "items",
+          "default"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "number",
+                "line"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "number": {
+                  "type": "string",
+                  "description": "E.164."
+                },
+                "line": {
+                  "type": "string",
+                  "description": "The name of the line the number belongs to."
+                }
+              }
+            }
+          },
+          "default": {
+            "type": "string",
+            "description": "The number shown without a choice; empty when there is none."
+          }
+        },
+        "description": "The numbers the signed-in person's outside calls may show (#402)."
       },
       "MissedCallsSummary": {
         "type": "object",
