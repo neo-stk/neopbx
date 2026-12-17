@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -117,6 +118,10 @@ const (
 	// AttentionRTPBlockedPort: the audio ports hold 10080, which browsers
 	// never send to, so a browser call that gets it has no sound (#1201).
 	AttentionRTPBlockedPort = "rtp_blocked_port"
+	// AttentionPlainHTTPOpen: with HTTPS on, the plain HTTP port still
+	// answers on the network, so a sign-in there goes without TLS (#857);
+	// details port.
+	AttentionPlainHTTPOpen = "plain_http_open"
 	// AttentionRTPTooSmall: the audio ports carry fewer calls at once than
 	// the trunks' and bridges' call limits add up to (decision P96).
 	AttentionRTPTooSmall = "rtp_too_small"
@@ -368,6 +373,9 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			attention = append(attention, item)
 		}
 		if item, ok := h.certificateAttention(now); ok {
+			attention = append(attention, item)
+		}
+		if item, ok := h.plainHTTPAttention(); ok {
 			attention = append(attention, item)
 		}
 		if item, ok, err := h.mailAttention(ctx, now); err != nil {
@@ -883,6 +891,31 @@ func (h *homeHandlers) rtpAttention(ctx context.Context) (AttentionItem, bool, e
 			"end":   strconv.Itoa(cfg.RTPPortEnd),
 		},
 	}, true, nil
+}
+
+// plainHTTPAttention says when the server serves HTTPS and its plain HTTP
+// port still answers on the network: on every address, or on one that is
+// not this machine's own. Installs made before NEOPBX_PLAIN_HOST kept the
+// port open; the settings file closes it (docs/install.md#https).
+func (h *homeHandlers) plainHTTPAttention() (AttentionItem, bool) {
+	if h.d.Config == nil || !h.d.Config.HTTPS {
+		return AttentionItem{}, false
+	}
+	host := h.d.Config.Host
+	if h.d.Config.PlainHost != "" {
+		host = h.d.Config.PlainHost
+	}
+	if host == "localhost" {
+		return AttentionItem{}, false
+	}
+	if ip := net.ParseIP(strings.Trim(host, "[]")); ip != nil && ip.IsLoopback() {
+		return AttentionItem{}, false
+	}
+	return AttentionItem{
+		Kind: AttentionPlainHTTPOpen, Severity: SeverityWarning, Count: 1,
+		Href:    "/admin/settings/network#certificate-in-use",
+		Details: map[string]string{"port": strconv.Itoa(h.d.Config.Port)},
+	}, true
 }
 
 // musicAttention names the default music on hold when Asterisk cannot

@@ -455,6 +455,19 @@ describe('attentionCopy describes each condition', () => {
 		},
 		{
 			item: {
+				kind: 'plain_http_open',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/network#certificate-in-use',
+				details: { port: '3376' }
+			},
+			title: 'The console also answers without TLS',
+			detail:
+				'With HTTPS on, port 3376 still answers plain HTTP on the network, so a sign-in there is not encrypted. NEOPBX_PLAIN_HOST=127.0.0.1 in the settings file keeps it on this machine.',
+			action: 'Open HTTPS settings'
+		},
+		{
+			item: {
 				kind: 'rtp_too_small',
 				severity: 'warning',
 				count: 1,
