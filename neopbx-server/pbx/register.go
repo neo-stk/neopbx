@@ -303,7 +303,43 @@ const (
 	// again, registrationResendGap the least time between two sends.
 	registrationResends   = 5
 	registrationResendGap = 15 * time.Second
+	// registrationRetryAfter is how long the background poll leaves a
+	// trunk alone after a watch ended with its sign-in still dropped.
+	registrationRetryAfter = 30 * time.Minute
 )
+
+// resumeDropped starts a watch (WatchRegistration) for every trunk whose
+// sign-in the background poll finds overdue: Asterisk dropped it and
+// sends none by itself. So a line whose watch a server restart ended, or
+// one dropped at any other time, gets its sign-in back (#923). A refused
+// line is left to Asterisk's own retry, and one a watch gave up on is
+// left alone for registrationRetryAfter.
+func (s *Service) resumeDropped(lines map[string]RegistrationLine) {
+	now := s.now()
+	for resource, r := range lines {
+		if r.Status == "Rejected" || time.Duration(-r.Next)*time.Second <= registrationOverdue {
+			continue
+		}
+		s.testMu.Lock()
+		last, gave := s.gaveUp[resource]
+		s.testMu.Unlock()
+		if gave && now.Sub(last) < registrationRetryAfter {
+			continue
+		}
+		s.WatchRegistration(resource)
+	}
+}
+
+// watchGaveUp notes that a watch ended with the trunk's sign-in still
+// dropped.
+func (s *Service) watchGaveUp(resource string) {
+	s.testMu.Lock()
+	defer s.testMu.Unlock()
+	if s.gaveUp == nil {
+		s.gaveUp = map[string]time.Time{}
+	}
+	s.gaveUp[resource] = s.now()
+}
 
 // WatchRegistration follows a trunk's registration (its endpoint name,
 // trk-<id>) in the background after its sign-in was sent again and no
@@ -376,6 +412,7 @@ func (s *Service) watchRegistration(ctx context.Context, resource string, sleep 
 			(sends == 0 || waited-lastSend >= registrationResendGap):
 			if sends == registrationResends {
 				logging.Logf("pbx", "WARN: %s is still not registered after %d sign-ins sent again", resource, sends)
+				s.watchGaveUp(resource)
 				return
 			}
 			qctx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -391,7 +428,13 @@ func (s *Service) watchRegistration(ctx context.Context, resource string, sleep 
 				lastSend = waited
 			}
 		}
-		if waited >= registrationWatchFor || !sleep(registrationWatchEvery) {
+		if waited >= registrationWatchFor {
+			if time.Duration(-reg.Next)*time.Second > registrationOverdue {
+				s.watchGaveUp(resource)
+			}
+			return
+		}
+		if !sleep(registrationWatchEvery) {
 			return
 		}
 		waited += registrationWatchEvery

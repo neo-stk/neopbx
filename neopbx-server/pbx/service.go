@@ -332,6 +332,10 @@ type Service struct {
 	// ends those watches (Start sets it).
 	watching map[string]bool
 	life     context.Context
+	// gaveUp is when a watch last ended with the trunk's sign-in still
+	// dropped, by endpoint name: the poll leaves it alone for
+	// registrationRetryAfter.
+	gaveUp map[string]time.Time
 	// trunkLocks let one sign-in of a trunk through at a time; signIns
 	// holds the sign-ins still waiting for their answer. Both by endpoint
 	// name, under signMu (signin.go, #1867).

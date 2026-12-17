@@ -133,7 +133,11 @@ every 2 seconds for up to 3 minutes. When it is more than 5 seconds overdue it s
 again, at most 5 times and 15 seconds apart; it stops once Asterisk has the provider's answer (the
 next registration more than 12 seconds away: the provider's expiry, or Asterisk's own retry after
 a refusal or a timeout). Each look updates the line's state as the background poll does. One
-watch runs per line.
+watch runs per line. The background poll (every 15 seconds) starts the same watch for any line
+whose sign-in it finds more than 5 seconds overdue: Asterisk dropped it and sends none by itself.
+So a line whose watch a server restart or update ended gets its sign-in back, and so does one
+dropped at any other time (#923). A line Asterisk shows as Rejected is left to Asterisk's own
+retry, and a line whose watch ended with its sign-in still dropped is left alone for 30 minutes.
 
 One sign-in of a line is under way at a time (#1867). A second `pjsip send register` while the
 first one's unregister waits for its answer could start a second unregister in the moment before

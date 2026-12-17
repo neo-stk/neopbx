@@ -216,17 +216,39 @@ const registrationPoll = 15 * time.Second
 // pollRegistrations reads the outbound registrations from Asterisk's
 // control socket, keeps them for trunkDown and notifies the live listener.
 func (s *Service) pollRegistrations(ctx context.Context) (map[string]string, error) {
+	m, _, err := s.pollRegistrationLines(ctx)
+	return m, err
+}
+
+// PollSignIns is one look of the background poll: it reads the
+// registrations, keeps them for trunkDown and the live listener, and
+// starts a watch for every sign-in Asterisk dropped (resumeDropped).
+func (s *Service) PollSignIns(ctx context.Context) error {
+	if s == nil || s.o.Control == nil {
+		return ErrNotRunning
+	}
+	_, lines, err := s.pollRegistrationLines(ctx)
+	if err != nil {
+		return err
+	}
+	s.resumeDropped(lines)
+	return nil
+}
+
+// pollRegistrationLines is pollRegistrations with the time to each next
+// registration.
+func (s *Service) pollRegistrationLines(ctx context.Context) (map[string]string, map[string]RegistrationLine, error) {
 	s.regMu.Lock()
 	text, err := s.o.Control.Command(ctx, "pjsip show registrations")
 	if err != nil {
 		s.regMu.Unlock()
-		return nil, err
+		return nil, nil, err
 	}
 	m := ParseRegistrations(text)
 	s.regs.Store(&m)
 	s.regMu.Unlock()
 	s.liveTrunks()
-	return m, nil
+	return m, ParseRegistrationLines(text), nil
 }
 
 // watchRegistrations keeps the trunks' registration states, which ARI
@@ -240,7 +262,7 @@ func (s *Service) watchRegistrations(ctx context.Context) {
 	for {
 		if s.Connected() {
 			qctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-			_, _ = s.pollRegistrations(qctx)
+			_ = s.PollSignIns(qctx)
 			cancel()
 		}
 		select {
