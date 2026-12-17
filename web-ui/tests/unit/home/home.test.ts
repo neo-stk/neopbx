@@ -38,7 +38,7 @@ describe('Admin Home API schema and fixtures', () => {
 		['healthy', healthyFixture]
 	])('%s fixture validates against ConsoleHome schema', (_name, raw) => {
 		const parsed = v.parse(wrapped(ConsoleHome), raw);
-		expect(parsed.server_name).toBe('Fernhill IT');
+		expect(parsed.company).toBe('Fernhill IT');
 	});
 
 	test('ConsoleHome schema matches openapi.json member-for-member', () => {
@@ -47,7 +47,7 @@ describe('Admin Home API schema and fixtures', () => {
 		) as { components: { schemas: Record<string, { properties?: Record<string, unknown> }> } };
 		const apiHome = spec.components.schemas.ConsoleHome?.properties ?? {};
 		expect(Object.keys(apiHome).sort()).toEqual(
-			['attention', 'figures', 'mode', 'recent_activity', 'server_name', 'setup'].sort()
+			['attention', 'company', 'figures', 'mode', 'recent_activity', 'server_name', 'setup'].sort()
 		);
 		const apiItem = spec.components.schemas.HomeAttentionItem?.properties as {
 			kind?: { enum?: string[] };

@@ -65,7 +65,7 @@ func setHealthyDisks(t *testing.T) {
 func TestHomeSetupGuideProgressesFromServerState(t *testing.T) {
 	setHealthyDisks(t)
 	eachDB(t, func(t *testing.T, db *store.DB) {
-		s := newServer(t, db, nil)
+		s, hub := newHomeServerWithLines(t, db)
 		schema := newSchemaCheck(t)
 		owner := s.setup()
 		deptID := firstDepartment(t, owner)
@@ -75,6 +75,11 @@ func TestHomeSetupGuideProgressesFromServerState(t *testing.T) {
 		schema.want(h, "ConsoleHome")
 		if h["mode"] != overview.HomeModeSetup {
 			t.Fatalf("fresh mode = %v, want setup", h["mode"])
+		}
+		// The guide's heading names the company the first run asked for,
+		// which became the default department, not the server's name (#833)
+		if h["company"] != "Head office" || h["server_name"] != "NeoPBX" {
+			t.Fatalf("the heading's names: company %v, server %v", h["company"], h["server_name"])
 		}
 		setup := h["setup"].(map[string]any)
 		if setup["done"] != float64(0) || setup["count"] != float64(4) {
@@ -91,6 +96,15 @@ func TestHomeSetupGuideProgressesFromServerState(t *testing.T) {
 			t.Fatalf("a line that is off counts as connected: %v", h["setup"])
 		}
 		owner.do("PATCH", "/api/trunks/"+trunkID, map[string]any{"enabled": true}).want(t, 200, "line on")
+		// A line that is only switched on is not connected yet (#833)
+		h = owner.do("GET", "/api/console/home", nil).want(t, 200, "line on, not up").data()
+		if homeStepMap(t, h)["connect_line"]["done"].(bool) {
+			t.Fatalf("a line that is not up counts as connected: %v", h["setup"])
+		}
+		hub.TrunksRegistered(map[string]live.Registration{"trk-" + trunkID: {Status: "Registered"}})
+		if err := hub.Sync(context.Background()); err != nil {
+			t.Fatal(err)
+		}
 		h = owner.do("GET", "/api/console/home", nil).want(t, 200, "after line").data()
 		if h["mode"] != overview.HomeModeSetup {
 			t.Fatalf("after line mode = %v, want setup", h["mode"])
@@ -949,6 +963,42 @@ func TestHomeLargeSystemLatency(t *testing.T) {
 // The engine gets an empty model: Home only needs the registrations, and
 // building Asterisk's configuration for thousands of seeded devices would
 // run beside the latency measurement.
+// newHomeServerWithLines is a server whose lines' states come from the
+// returned live hub, as the phone engine reports them.
+func newHomeServerWithLines(t *testing.T, db *store.DB) (*server, *live.Hub) {
+	t.Helper()
+	link := &pbxLink{Fake: fake.New(iclock.Real(), fake.Options{}), out: make(chan asterisk.Event, 16)}
+	svc, err := pbx.New(pbx.Options{ConfigDir: t.TempDir(), Source: emptyPBXSource{}, Control: &pbxControl{}, Link: link})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.Start(context.Background())
+	t.Cleanup(svc.Stop)
+	deadline := time.Now().Add(10 * time.Second)
+	for !svc.Connected() {
+		if time.Now().After(deadline) {
+			t.Fatal("the phone engine never connected")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	var hub *live.Hub
+	s := newServerWith(t, db, nil, func(o *Options) {
+		o.PBX = svc
+		hub = live.NewHub(live.Options{Bus: o.Bus, Now: o.Now})
+		ctx, cancel := context.WithCancel(context.Background())
+		t.Cleanup(cancel)
+		go hub.Run(ctx)
+		o.Live = hub
+		c, err := calling.New(o.Store, o.Secret)
+		if err != nil {
+			t.Fatal(err)
+		}
+		o.Calling = c
+		go c.Directory().Run(ctx)
+	})
+	return s, hub
+}
+
 func newConnectedHomeServer(t *testing.T, db *store.DB) *server {
 	t.Helper()
 	return newConnectedHomeServerWith(t, db, &pbxControl{})

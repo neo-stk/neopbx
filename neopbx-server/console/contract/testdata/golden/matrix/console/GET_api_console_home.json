@@ -106,6 +106,7 @@
     "json": {
      "data": {
       "attention": [],
+      "company": "Fernhill IT",
       "figures": {
        "lines": null,
        "live_calls": {
@@ -172,6 +173,7 @@
     "json": {
      "data": {
       "attention": [],
+      "company": "Fernhill IT",
       "figures": {
        "lines": {
         "count": 2,
@@ -190,10 +192,10 @@
       "server_name": "Fernhill IT head office",
       "setup": {
        "count": 4,
-       "done": 3,
+       "done": 2,
        "steps": [
         {
-         "done": true,
+         "done": false,
          "href": "/admin/lines/providers/3",
          "key": "connect_line",
          "summary": "Fernhill backup line"
@@ -254,6 +256,7 @@
     "json": {
      "data": {
       "attention": [],
+      "company": "Fernhill IT",
       "figures": {
        "lines": {
         "count": 2,
@@ -272,10 +275,10 @@
       "server_name": "Fernhill IT head office",
       "setup": {
        "count": 4,
-       "done": 2,
+       "done": 1,
        "steps": [
         {
-         "done": true,
+         "done": false,
          "href": "/admin/lines/providers/3",
          "key": "connect_line",
          "summary": "Fernhill backup line"
@@ -339,6 +342,7 @@
     "json": {
      "data": {
       "attention": [],
+      "company": "Fernhill IT",
       "figures": {
        "lines": {
         "count": 3,
@@ -361,10 +365,10 @@
       "server_name": "Fernhill IT head office",
       "setup": {
        "count": 4,
-       "done": 3,
+       "done": 2,
        "steps": [
         {
-         "done": true,
+         "done": false,
          "href": "/admin/lines/providers/3",
          "key": "connect_line",
          "summary": "Fernhill backup line"

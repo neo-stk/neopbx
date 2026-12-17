@@ -164,8 +164,11 @@ const (
 
 // HomeAnswer is the payload of GET /api/console/home.
 type HomeAnswer struct {
-	Mode           string          `json:"mode"`
-	ServerName     string          `json:"server_name"`
+	Mode       string `json:"mode"`
+	ServerName string `json:"server_name"`
+	// Company is the default department's name: the company the first run
+	// asked for, which the setup guide's heading names; "" without one
+	Company        string          `json:"company"`
 	Attention      []AttentionItem `json:"attention"`
 	Figures        HomeFigures     `json:"figures"`
 	RecentActivity *[]ActivityItem `json:"recent_activity"`
@@ -298,9 +301,15 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		serverName = "NeoPBX"
 	}
 
+	var company string
+	if err := h.d.Store.QueryRow(ctx, `SELECT name FROM departments WHERE is_default = 1 ORDER BY id LIMIT 1`).Scan(&company); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		routeutil.Internal(w, r, "home company", err)
+		return
+	}
 	out := HomeAnswer{
 		Mode:       HomeModeRunning,
 		ServerName: serverName,
+		Company:    company,
 		Attention:  []AttentionItem{},
 		Setup:      SetupGuide{Steps: []SetupStep{}},
 	}
@@ -480,8 +489,11 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		if enabledCount == 1 && firstEnabledID != 0 {
 			lineHref = "/admin/lines/providers/" + idText(firstEnabledID)
 		}
+		// Done once a line is up: signed in at its provider, or answering
+		// for a line by address. A line that is only switched on is not
+		// connected yet, and the lines-down item says why.
 		out.Setup.Steps = append(out.Setup.Steps, SetupStep{
-			Key: StepConnectLine, Done: enabledCount > 0, Href: lineHref, Summary: lineSummary,
+			Key: StepConnectLine, Done: registeredCount > 0, Href: lineHref, Summary: lineSummary,
 		})
 	}
 
@@ -695,7 +707,7 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			out.Setup.Done++
 		}
 	}
-	running, err := h.serverIsRunning(ctx, adminDeptScope(g))
+	running, err := h.serverIsRunning(ctx, g, adminDeptScope(g))
 	if err != nil {
 		routeutil.Internal(w, r, "home mode", err)
 		return
@@ -782,7 +794,11 @@ func (h *homeHandlers) hasRow(ctx context.Context, query string, args ...any) (b
 	return true, nil
 }
 
-func (h *homeHandlers) serverIsRunning(ctx context.Context, deptScope access.Scope) (bool, error) {
+// serverIsRunning decides between the setup guide and the running page: a
+// server with calls, or with a line and a number whose path takes calls
+// (the same paths the step "Decide what happens to a call" reads), or
+// with something set up a call could go to, is running.
+func (h *homeHandlers) serverIsRunning(ctx context.Context, g *access.Grants, deptScope access.Scope) (bool, error) {
 	if deptScope.None() {
 		return false, nil
 	}
@@ -803,9 +819,11 @@ func (h *homeHandlers) serverIsRunning(ctx context.Context, deptScope access.Sco
 	if err != nil || !hasDIDs {
 		return false, err
 	}
-	routedDID, err := h.hasRow(ctx, `SELECT 1 FROM dids WHERE (destination_kind <> '' OR schedule_id <> '') AND `+cond+` LIMIT 1`, args...)
-	if err != nil || routedDID {
-		return routedDID, err
+	if h.d.Calling != nil {
+		routed, err := h.numberTakesCalls(ctx, g, deptScope, true)
+		if err != nil || routed {
+			return routed, err
+		}
 	}
 	for _, table := range []string{"schedules", "ring_groups", "queues", "ivr_menus", "call_flows"} {
 		ok, err := h.hasRow(ctx, `SELECT 1 FROM `+table+` WHERE `+cond+` LIMIT 1`, args...)
@@ -1414,40 +1432,7 @@ func firstRoutingHref(g *access.Grants) (string, bool) {
 // whether anything a call could be sent to is set up in the reader's scope.
 func (h *homeHandlers) hasIncomingRouting(ctx context.Context, g *access.Grants) (bool, error) {
 	if s := g.Scope("number.view"); !s.None() && h.d.Calling != nil {
-		// Whether a number refuses its calls is decided by its line and its
-		// first step, so the paths need only the routing data: not the
-		// statuses, presence or phone apps the Incoming calls page adds.
-		var src *incoming.Sources
-		const page = 50
-		for offset := 0; ; offset += page {
-			dids, total, err := calling.ListDIDsBy(ctx, h.d.Store, s, calling.DIDFilter{}, page, offset)
-			if err != nil || len(dids) == 0 {
-				return false, err
-			}
-			if src == nil {
-				view, err := h.d.Calling.Directory().Fresh(ctx)
-				if err != nil {
-					return false, err
-				}
-				routing, err := view.Routing(ctx)
-				if err != nil {
-					return false, err
-				}
-				src = &incoming.Sources{Q: h.d.Store, Routing: routing, Grants: g, Now: h.now()}
-			}
-			paths, err := incoming.Paths(ctx, *src, dids)
-			if err != nil {
-				return false, err
-			}
-			for _, p := range paths {
-				if !p.Refuses() {
-					return true, nil
-				}
-			}
-			if offset+page >= total {
-				return false, nil
-			}
-		}
+		return h.numberTakesCalls(ctx, g, s, false)
 	}
 	for _, q := range []struct {
 		perm  string
@@ -1477,6 +1462,54 @@ func (h *homeHandlers) hasIncomingRouting(ctx context.Context, g *access.Grants)
 		}
 	}
 	return false, nil
+}
+
+// numberTakesCalls says whether a number in scope has a path (GET
+// /api/incoming-paths, the engine's own choice) that takes calls while
+// office hours are open. With lineOff, a number whose path refuses also
+// counts when the number has a destination or office hours: a server that
+// ran does not go back to the setup guide while a line is switched off
+// (the line's own step and the lines-down item say so), also for someone
+// who cannot see the line and gets the refusal without its reason.
+func (h *homeHandlers) numberTakesCalls(ctx context.Context, g *access.Grants, scope access.Scope, lineOff bool) (bool, error) {
+	// Whether a number refuses its calls is decided by its line and its
+	// first step, so the paths need only the routing data: not the
+	// statuses, presence or phone apps the Incoming calls page adds.
+	var src *incoming.Sources
+	const page = 50
+	for offset := 0; ; offset += page {
+		dids, total, err := calling.ListDIDsBy(ctx, h.d.Store, scope, calling.DIDFilter{}, page, offset)
+		if err != nil || len(dids) == 0 {
+			return false, err
+		}
+		if src == nil {
+			view, err := h.d.Calling.Directory().Fresh(ctx)
+			if err != nil {
+				return false, err
+			}
+			routing, err := view.Routing(ctx)
+			if err != nil {
+				return false, err
+			}
+			src = &incoming.Sources{Q: h.d.Store, Routing: routing, Grants: g, Now: h.now()}
+		}
+		paths, err := incoming.Paths(ctx, *src, dids)
+		if err != nil {
+			return false, err
+		}
+		decided := map[string]bool{}
+		for _, d := range dids {
+			decided[idText(d.ID)] = d.Destination != nil || d.ScheduleID != ""
+		}
+		for _, p := range paths {
+			if !p.Refuses() || lineOff && decided[p.DIDID] {
+				return true, nil
+			}
+		}
+		if offset+page >= total {
+			return false, nil
+		}
+	}
 }
 
 func (h *homeHandlers) recentActivity(ctx context.Context, scope, acctScope access.Scope) ([]ActivityItem, error) {

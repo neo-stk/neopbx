@@ -2,7 +2,8 @@
 	"success": true,
 	"data": {
 		"mode": "setup",
-		"server_name": "Fernhill IT",
+		"server_name": "NeoPBX",
+		"company": "Fernhill IT",
 		"attention": [],
 		"figures": {
 			"people": {
