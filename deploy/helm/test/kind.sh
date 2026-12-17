@@ -64,30 +64,24 @@ until k exec "$pod" -c server -- wget -qO- http://127.0.0.1:3376/api/auth/state 
     fi
     sleep 2
 done
-k port-forward "pod/$pod" 13376:3376 >"$scratch/forward.log" 2>&1 &
-forward=$!
-deadline=$((SECONDS + 30))
-until curl -fsS -c "$scratch/jar" -b "$scratch/jar" -o "$scratch/state" http://127.0.0.1:13376/api/auth/state 2>/dev/null; do
-    if (( SECONDS >= deadline )); then
-        echo "The port-forward to the pod does not answer: $(cat "$scratch/forward.log")" >&2
-        exit 1
-    fi
-    sleep 1
-done
-csrf=$(jq -r '.data.csrf_token' "$scratch/state")
+# The pod stays Pending until the startup probe passes, so no
+# port-forward: the server listens on the node's network (hostNetwork), so
+# the node itself reaches it
+node=$cluster-control-plane
+on_node() { docker exec "$node" "$@"; }
+on_node curl -fsS -c /tmp/setup-jar -b /tmp/setup-jar -o /tmp/setup-state http://127.0.0.1:3376/api/auth/state
+csrf=$(on_node cat /tmp/setup-state | jq -r '.data.csrf_token')
 intruder=$(openssl rand -hex 12)
 for body in "{\"username\":\"intruder\",\"password\":\"$intruder\"}" \
     "{\"username\":\"intruder\",\"password\":\"$intruder\",\"setup_code\":\"ACDE-FGHJ\"}"; do
-    code=$(curl -sS -o "$scratch/answer" -w '%{http_code}' -c "$scratch/jar" -b "$scratch/jar" \
+    code=$(on_node curl -sS -o /tmp/setup-answer -w '%{http_code}' -c /tmp/setup-jar -b /tmp/setup-jar \
         -H 'Content-Type: application/json' -H "X-CSRF-Token: $csrf" --data-binary "$body" \
-        http://127.0.0.1:13376/api/setup)
-    if [ "$code" != 403 ] || ! jq -e '.code == "setup_code_wrong"' "$scratch/answer" >/dev/null; then
-        echo "A setup without the owner Secret's password answered $code: $(cat "$scratch/answer")" >&2
+        http://127.0.0.1:3376/api/setup)
+    if [ "$code" != 403 ] || ! on_node cat /tmp/setup-answer | jq -e '.code == "setup_code_wrong"' >/dev/null; then
+        echo "A setup without the owner Secret's password answered $code: $(on_node cat /tmp/setup-answer)" >&2
         exit 1
     fi
 done
-kill "$forward" 2>/dev/null || true
-wait "$forward" 2>/dev/null || true
 echo "A setup without the code, and with a wrong one, is refused while the pod waits."
 
 openssl rand -hex 12 | k create secret generic neopbx-owner --from-file=password=/dev/stdin

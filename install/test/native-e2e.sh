@@ -542,8 +542,10 @@ if [ "$answer" != 403 ] || ! grep -q '"setup_code_wrong"' "$work/setup-answer"; 
 fi
 pass "while the install waits, a setup without the code or with a wrong one is refused"
 code=$(tr -d '[:space:]' <"$code_file")
-[ "$(setup "{\"username\":\"owner\",\"password\":\"$intruder\",\"setup_code\":\"$code\"}")" = 200 ] ||
-	fail "the setup with the code from the file failed: $(cat "$work/setup-answer")"
+answer=$(setup "{\"username\":\"owner\",\"password\":\"$intruder\",\"setup_code\":\"$code\"}")
+if [ "$answer" != 201 ] || ! grep -q '"success":true' "$work/setup-answer"; then
+	fail "the setup with the code from the file answered $answer: $(cat "$work/setup-answer")"
+fi
 bash "$manager" status >"$work/status3.out" 2>&1 || true
 [ ! -e "$code_file" ] || fail "status left the setup code after the owner was made on the page"
 pass "the code from the file opens the setup, and status removes it afterwards"

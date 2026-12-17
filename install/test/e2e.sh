@@ -151,6 +151,7 @@ wait_for "the server's link to Asterisk" 60 connected
 pass "GET /api/health says asterisk connected"
 
 step "folders, owners and modes"
+[ "$(mode $DIR/data)" = "0:5061 710" ] || fail "data/ is $(mode $DIR/data)"
 [ "$(mode $DIR/data/neopbx)" = "5061:5061 700" ] || fail "data/neopbx is $(mode $DIR/data/neopbx)"
 [ "$(mode $DIR/data/asterisk/etc)" = "5061:5060 2750" ] || fail "data/asterisk/etc is $(mode $DIR/data/asterisk/etc)"
 [ "$(mode $DIR/data/asterisk/spool)" = "5060:5060 750" ] || fail "data/asterisk/spool is $(mode $DIR/data/asterisk/spool)"
@@ -477,8 +478,10 @@ if [ "$answer" != 403 ] || ! grep -q '"setup_code_wrong"' "$work/setup-answer"; 
 fi
 pass "while the install waits, a setup without the code or with a wrong one is refused"
 code=$(tr -d '[:space:]' <"$code_file")
-[ "$(setup "{\"username\":\"owner\",\"password\":\"$intruder\",\"setup_code\":\"$code\"}")" = 200 ] ||
-	fail "the setup with the code from the file failed: $(cat "$work/setup-answer")"
+answer=$(setup "{\"username\":\"owner\",\"password\":\"$intruder\",\"setup_code\":\"$code\"}")
+if [ "$answer" != 201 ] || ! grep -q '"success":true' "$work/setup-answer"; then
+	fail "the setup with the code from the file answered $answer: $(cat "$work/setup-answer")"
+fi
 bash "$manager" status >"$work/status4.out" 2>&1 || true
 [ ! -e "$code_file" ] || fail "status left the setup code after the owner was made on the page"
 pass "the code from the file opens the setup, and status removes it afterwards"

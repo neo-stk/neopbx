@@ -583,7 +583,11 @@ make_folders() {
 	# spool/recording is where Asterisk records voicemail and calls; it does not make
 	# the folder itself
 	mkdir -p "$root/neopbx" "$root/neopbx/media" "$root/asterisk/etc" "$root/asterisk/spool" "$root/asterisk/spool/recording" "$root/asterisk/lib"
-	chmod 0700 "$root"
+	# The server's group passes through to its own folder: the installer
+	# does the file work there as the server's account (as_server), and
+	# nobody else gets in
+	chown "root:$SERVER_ID" "$root"
+	chmod 0710 "$root"
 	chmod 0755 "$root/asterisk"
 	chown "$SERVER_ID:$SERVER_ID" "$root/neopbx"
 	chmod 0700 "$root/neopbx"
