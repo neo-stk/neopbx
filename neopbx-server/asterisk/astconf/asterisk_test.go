@@ -425,7 +425,7 @@ func TestRealAsterisk(t *testing.T) {
 	mustContain(t, "endpoint trk-t6", c.cli("pjsip show endpoint trk-t6"), "transport-udp6", "rtp_ipv6")
 	mustContain(t, "aor trk-t6", c.cli("pjsip show aor trk-t6"), "sip:[2001:db8:100:657::1]")
 	mustContain(t, "endpoint dev-w9c8", c.cli("pjsip show endpoint dev-w9c8"),
-		"webrtc", "media_encryption", "dtls", "neopbx-devices")
+		"webrtc", "media_encryption", "dtls", "neopbx-devices", "vp8", "h264")
 	mustContain(t, "endpoint dev-d1a2", c.cli("pjsip show endpoint dev-d1a2"),
 		"Anna Example", "NPBX_EMERGENCY_CALLERID", "+49305550101")
 	mustContain(t, "auth dev-d1a2", c.cli("pjsip show auth dev-d1a2"), "dev-d1a2")

@@ -111,6 +111,7 @@ type fields struct {
 	NumberRangeStart *string `json:"number_range_start"`
 	NumberRangeEnd   *string `json:"number_range_end"`
 	HideNumber       *bool   `json:"hide_number"`
+	VideoCalls       *bool   `json:"video_calls"`
 }
 
 // apply puts the sent fields onto d and checks language and time zone.
@@ -135,6 +136,10 @@ func (f fields) apply(d *access.Department) error {
 	}
 	if f.HideNumber != nil {
 		d.HideNumber = *f.HideNumber
+	}
+	if f.VideoCalls != nil {
+		on := *f.VideoCalls
+		d.VideoCalls = &on
 	}
 	return authn.Profile{Language: d.Language, TimeZone: d.TimeZone}.Check()
 }

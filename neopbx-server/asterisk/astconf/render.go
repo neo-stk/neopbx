@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -408,7 +409,11 @@ func renderDevices(cfg Config) *confWriter {
 			w.set("callerid", "<"+d.Extension+">")
 		}
 		w.set("disallow", "all")
-		w.set("allow", strings.Join(d.Codecs, ","))
+		codecs := d.Codecs
+		if d.Video && d.WebRTC {
+			codecs = append(slices.Clone(codecs), VideoCodecs...)
+		}
+		w.set("allow", strings.Join(codecs, ","))
 		w.set("dtmf_mode", orDefault(d.DTMF, "rfc4733"))
 		// Media always runs through Asterisk, so the engine can record,
 		// listen in and move calls.

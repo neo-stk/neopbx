@@ -28,11 +28,19 @@ type Department struct {
 	NumberRangeEnd   string `json:"number_range_end"`
 	// HideNumber hides the number on the outside calls of its extensions
 	// that take the department's default (#1873).
-	HideNumber bool       `json:"hide_number"`
+	HideNumber bool `json:"hide_number"`
+	// VideoCalls lets its people make video calls with each other in the
+	// web caller ("Video calls between colleagues", #396). Nil, on a new
+	// department, means on; every department read from the store has it.
+	VideoCalls *bool      `json:"video_calls"`
 	Members    int        `json:"members"`
 	CreatedAt  httpx.Time `json:"created_at"`
 	UpdatedAt  httpx.Time `json:"updated_at"`
 }
+
+// VideoCallsOn says whether the department's people may make video calls
+// with each other: on unless switched off.
+func (d Department) VideoCallsOn() bool { return d.VideoCalls == nil || *d.VideoCalls }
 
 // The refusals of the department functions.
 var (
@@ -95,15 +103,16 @@ func SetMultiCompany(ctx context.Context, tx *store.Tx, on bool) error {
 }
 
 const departmentColumns = `d.id, d.name, d.is_default, d.language, d.time_zone, d.published,
-	d.number_range_start, d.number_range_end, d.hide_number,
+	d.number_range_start, d.number_range_end, d.hide_number, d.video_calls,
 	(SELECT COUNT(*) FROM memberships m WHERE m.department_id = d.id), d.created_at, d.updated_at`
 
 func scanDepartment(s interface{ Scan(...any) error }) (Department, error) {
 	var d Department
-	var def, pub, hide int
+	var def, pub, hide, video int
 	err := s.Scan(&d.ID, &d.Name, &def, &d.Language, &d.TimeZone, &pub, &d.NumberRangeStart, &d.NumberRangeEnd,
-		&hide, &d.Members, &d.CreatedAt, &d.UpdatedAt)
-	d.IsDefault, d.Published, d.HideNumber = def == 1, pub == 1, hide == 1
+		&hide, &video, &d.Members, &d.CreatedAt, &d.UpdatedAt)
+	on := video == 1
+	d.IsDefault, d.Published, d.HideNumber, d.VideoCalls = def == 1, pub == 1, hide == 1, &on
 	return d, err
 }
 
@@ -247,9 +256,9 @@ func CreateDepartment(ctx context.Context, tx *store.Tx, d Department) (int64, e
 	}
 	now := store.TimeValue(time.Now())
 	return tx.Insert(ctx, `INSERT INTO departments (name, is_default, language, time_zone, published,
-		number_range_start, number_range_end, hide_number, created_at, updated_at) VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		number_range_start, number_range_end, hide_number, video_calls, created_at, updated_at) VALUES (?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		strings.TrimSpace(d.Name), d.Language, d.TimeZone, boolInt(d.Published), d.NumberRangeStart, d.NumberRangeEnd,
-		boolInt(d.HideNumber), now, now)
+		boolInt(d.HideNumber), boolInt(d.VideoCallsOn()), now, now)
 }
 
 // UpdateDepartment saves a department's fields.
@@ -258,9 +267,9 @@ func UpdateDepartment(ctx context.Context, tx *store.Tx, d Department) error {
 		return err
 	}
 	_, err := tx.Exec(ctx, `UPDATE departments SET name = ?, language = ?, time_zone = ?, published = ?,
-		number_range_start = ?, number_range_end = ?, hide_number = ?, updated_at = ? WHERE id = ?`,
+		number_range_start = ?, number_range_end = ?, hide_number = ?, video_calls = ?, updated_at = ? WHERE id = ?`,
 		strings.TrimSpace(d.Name), d.Language, d.TimeZone, boolInt(d.Published), d.NumberRangeStart, d.NumberRangeEnd,
-		boolInt(d.HideNumber), store.TimeValue(time.Now()), d.ID)
+		boolInt(d.HideNumber), boolInt(d.VideoCallsOn()), store.TimeValue(time.Now()), d.ID)
 	return err
 }
 

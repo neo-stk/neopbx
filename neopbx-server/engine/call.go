@@ -1670,6 +1670,7 @@ func (c *Call) snapshot() CallSnapshot {
 			p := c.partyOf(h)
 			s.Held, s.HeldBy = true, &p
 		}
+		s.Video = c.mayCarryVideo() && !s.Held
 	}
 	for _, seg := range c.rec.Segments {
 		if seg.Target.Kind == "queue" && seg.Target.ID != "" && (len(s.Queues) == 0 || s.Queues[len(s.Queues)-1] != seg.Target.ID) {
@@ -1677,6 +1678,21 @@ func (c *Call) snapshot() CallSnapshot {
 		}
 	}
 	return s
+}
+
+// mayCarryVideo says whether the call's parties may see each other: two
+// parties, both on devices that may carry video, and no emergency call,
+// fax or monitor (#396).
+func (c *Call) mayCarryVideo() bool {
+	if len(c.parties) != 2 || c.rec.Emergency || c.MonitorOf() != nil || c.FaxState() != nil {
+		return false
+	}
+	for _, l := range c.parties {
+		if l.Gone || !l.Device.Video {
+			return false
+		}
+	}
+	return true
 }
 
 // CallerIDHeader is the SIP header in which the web caller names the

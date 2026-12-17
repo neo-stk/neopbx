@@ -74,6 +74,10 @@ type Device struct {
 	// emergency calls, for a site with or without a country of its own
 	// (P156b).
 	AtSite bool
+	// Video says the device is a web device (browser or app) whose
+	// department allows video calls between colleagues (#396): a talking
+	// call between two such devices may carry video (CallSnapshot.Video).
+	Video bool
 }
 
 // EndpointPrefix starts the PJSIP endpoint name of every device.

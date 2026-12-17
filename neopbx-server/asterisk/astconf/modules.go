@@ -60,6 +60,10 @@ func requiredModules(cfg Config) []string {
 		if d.SRTP || d.WebRTC {
 			add("res_srtp")
 		}
+		if d.Video && d.WebRTC {
+			// The fmtp parameters of VP8 and H.264 in the SDP (#396)
+			add("res_format_attr_vp8", "res_format_attr_h264")
+		}
 		if d.T38 {
 			add("res_pjsip_t38")
 		}

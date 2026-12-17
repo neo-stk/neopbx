@@ -277,6 +277,9 @@ type ownCall struct {
 	// as the line it went out on sends it ("anonymous" for a hidden one),
 	// once a line took it (#402); "" otherwise.
 	ShownNumber string `json:"shown_number"`
+	// Video: the call may carry video now (#396), so the web caller offers
+	// the camera; when it clears, the web caller drops to audio.
+	Video bool `json:"video"`
 	// Movable: the person may move it now.
 	Movable    bool        `json:"movable"`
 	Move       *live.Move  `json:"move"`
@@ -354,6 +357,7 @@ func (h *handlers) calls(w http.ResponseWriter, r *http.Request) {
 		if c.From.ExtensionID == ext {
 			v.ShownNumber = c.CallerIDPresented
 		}
+		v.Video = c.Video
 		if v.RingingDeviceIDs == nil {
 			v.RingingDeviceIDs = []string{}
 		}

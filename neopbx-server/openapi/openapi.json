@@ -7693,7 +7693,8 @@
                   "published": { "type": "boolean" },
                   "number_range_start": { "type": "string" },
                   "number_range_end": { "type": "string" },
-                  "hide_number": { "type": "boolean" }
+                  "hide_number": { "type": "boolean" },
+                  "video_calls": { "type": "boolean", "description": "Video calls between colleagues in the web caller; on when left out of a new department." }
                 }
               }
             }
@@ -7803,7 +7804,8 @@
                   "published": { "type": "boolean" },
                   "number_range_start": { "type": "string" },
                   "number_range_end": { "type": "string" },
-                  "hide_number": { "type": "boolean" }
+                  "hide_number": { "type": "boolean" },
+                  "video_calls": { "type": "boolean", "description": "Video calls between colleagues in the web caller; on when left out of a new department." }
                 }
               }
             }
@@ -68354,6 +68356,7 @@
           "number_range_start",
           "number_range_end",
           "hide_number",
+          "video_calls",
           "members",
           "created_at",
           "updated_at"
@@ -68375,6 +68378,10 @@
           "hide_number": {
             "type": "boolean",
             "description": "Its extensions whose show_number is department hide their number on outside calls."
+          },
+          "video_calls": {
+            "type": "boolean",
+            "description": "Its people may make video calls with each other in the web caller (Video calls between colleagues). In multi-company mode it is the company's switch, which its administrator changes."
           },
           "members": { "type": "integer" },
           "created_at": {
@@ -72693,6 +72700,10 @@
           "shown_number": {
             "type": "string",
             "description": "The number an outside call you placed shows, as the line it went out on sends it (anonymous for a hidden call), once a line took it; empty otherwise."
+          },
+          "video": {
+            "type": "boolean",
+            "description": "The call may carry video now: it talks, is not on hold, and both parties are on web devices of departments that allow video calls between colleagues. When it clears, the web caller drops to audio."
           },
           "movable": {
             "type": "boolean",

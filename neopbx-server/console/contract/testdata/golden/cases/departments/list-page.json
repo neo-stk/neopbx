@@ -43,7 +43,8 @@
         "number_range_start": "",
         "published": true,
         "time_zone": "",
-        "updated_at": "<time>"
+        "updated_at": "<time>",
+        "video_calls": true
        },
        {
         "created_at": "<time>",
@@ -57,7 +58,8 @@
         "number_range_start": "",
         "published": true,
         "time_zone": "",
-        "updated_at": "<time>"
+        "updated_at": "<time>",
+        "video_calls": true
        }
       ],
       "limit": 2,

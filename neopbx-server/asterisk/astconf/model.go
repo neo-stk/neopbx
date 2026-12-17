@@ -370,6 +370,10 @@ func (h HTTPServer) SocketPeers() []string {
 	return h.Peers
 }
 
+// VideoCodecs are the video codecs a device with Video offers, VP8
+// first: every browser has it.
+var VideoCodecs = []string{"vp8", "h264"}
+
 // Device is a phone, a web caller or an app: one PJSIP endpoint of its own.
 type Device struct {
 	// ID is the store's id, lowercase letters and digits. The endpoint is
@@ -412,6 +416,10 @@ type Device struct {
 	// WebRTC turns on everything a browser needs: ICE, DTLS-SRTP, AVPF
 	// and RTCP multiplexing.
 	WebRTC bool
+	// Video lets a WebRTC device send and take video (#396): VP8 and
+	// H.264 after its audio codecs, one video stream. Asterisk passes it
+	// through between two such devices and never transcodes it.
+	Video bool
 	// MaxContacts is how many registrations the device may hold. Zero means
 	// one; a newer registration replaces the old one.
 	MaxContacts       int

@@ -84,6 +84,8 @@ export const OwnCall = v.object({
 	help_line: v.boolean(),
 	/** The number an outside call you placed shows, as its line sends it ('anonymous' for a hidden one); '' until a line took it */
 	shown_number: v.optional(v.string()),
+	/** The call may carry video now (#396); when it clears, the camera goes off and the call stays */
+	video: v.optional(v.boolean()),
 	movable: v.boolean(),
 	move: v.nullable(CallMove),
 	started_at: v.string(),

@@ -850,6 +850,13 @@
           "type": "bool",
           "help": "true hides the number on outside calls of its extensions that take its default",
           "field": "hide_number"
+        },
+        {
+          "name": "video-calls",
+          "in": "body",
+          "type": "bool",
+          "help": "false turns off video calls between its people in the web caller (on by default)",
+          "field": "video_calls"
         }
       ],
       "changes_access": true,
@@ -915,6 +922,13 @@
           "type": "bool",
           "help": "true hides the number on outside calls of its extensions that take its default",
           "field": "hide_number"
+        },
+        {
+          "name": "video-calls",
+          "in": "body",
+          "type": "bool",
+          "help": "false turns off video calls between its people in the web caller (on by default)",
+          "field": "video_calls"
         }
       ],
       "changes_access": true,

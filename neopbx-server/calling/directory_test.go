@@ -885,3 +885,78 @@ func TestTheInboundFailsafeGetsTheServersInboundBlocks(t *testing.T) {
 		}
 	})
 }
+
+// A web device may carry video while its department allows video calls
+// between colleagues (on by default, #396): the engine knows it, and its
+// endpoint offers VP8 and H.264 after its audio codecs. A desk phone never
+// does, and switching the department off takes video from its web devices.
+func TestWebDevicesCarryVideoWhileTheirDepartmentAllowsIt(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		x := f.extension("201", f.main)
+		var web, desk int64
+		f.tx(func(tx *store.Tx) error {
+			var err error
+			if web, _, err = f.s.CreateDevice(f.ctx, tx, Device{ExtensionID: x, Name: "Browser", Kind: DeviceWeb, Transport: "ws", Enabled: true}); err != nil {
+				return err
+			}
+			desk, _, err = f.s.CreateDevice(f.ctx, tx, Device{ExtensionID: x, Name: "Desk", Kind: DeviceDeskPhone, Enabled: true})
+			return err
+		})
+		check := func(step string, want bool) {
+			t.Helper()
+			view, err := f.s.Directory().Fresh(f.ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			devs, err := view.Devices(f.ctx, idText(x))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, d := range devs {
+				if got := d.Video; got != (want && d.ID == idText(web)) {
+					t.Errorf("%s: device %s video %v", step, d.Name, got)
+				}
+			}
+			m := pbx.Model{Asterisk: astconf.Defaults()}
+			m.Asterisk.System.ARIPassword = "test-only-ari-password"
+			m.Asterisk.Modules = pbx.Modules()
+			if err := f.s.Part().Fill(f.ctx, &m); err != nil {
+				t.Fatal(err)
+			}
+			files, err := astconf.Render(m.Asterisk)
+			if err != nil {
+				t.Fatalf("%s: the configuration is refused: %v", step, err)
+			}
+			devices := string(files["pjsip_devices.conf"])
+			webAllow := "[dev-" + idText(web) + "]"
+			i := strings.Index(devices, webAllow)
+			j := strings.Index(devices, "[dev-"+idText(desk)+"]")
+			if i < 0 || j < 0 {
+				t.Fatalf("%s: endpoints missing from pjsip_devices.conf", step)
+			}
+			section := devices[i:]
+			if k := strings.Index(section[1:], "\n["); k > 0 {
+				section = section[:k+1]
+			}
+			if got := strings.Contains(section, "vp8,h264"); got != want {
+				t.Errorf("%s: the web endpoint offers video %v:\n%s", step, got, section)
+			}
+			if strings.Contains(devices[j:j+400], "vp8") {
+				t.Errorf("%s: the desk phone offers video", step)
+			}
+		}
+		check("on by default", true)
+		f.tx(func(tx *store.Tx) error {
+			d, _, err := access.GetDepartmentForUpdate(f.ctx, tx, f.main)
+			if err != nil {
+				return err
+			}
+			off := false
+			d.VideoCalls = &off
+			return access.UpdateDepartment(f.ctx, tx, d)
+		})
+		f.s.Changed()
+		check("switched off", false)
+	})
+}
