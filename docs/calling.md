@@ -605,7 +605,10 @@ A number of the emergency list, dialled from any device in any state:
 - carries the emergency caller ID of the device, else of the extension, else of the department,
   else of the server, always shown;
 - is never queued behind anything, and is journalled with `emergency: true` and the direction
-  `emergency`.
+  `emergency`. So is one the engine hands to the failsafe because it cannot read the store: it
+  judges the number as the failsafe does (every company's outside lines, the server's country and
+  the departments' own) with the routing data it read last. Before the server read any, it cannot
+  tell, and the record has only the dialled number.
 
 The same data generates the failsafe (asterisk-config.md): the server's emergency route and, for a
 device whose route differs (its department's trunk first, or a caller ID of its own), a route of
