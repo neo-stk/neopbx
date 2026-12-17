@@ -68,7 +68,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "park",
-        "id": "{code}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -92,7 +92,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "status.available",
-        "id": "{ext200}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -108,7 +108,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "status.dnd",
-        "id": "{exc}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -116,7 +116,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "status.custom_1",
-        "id": "{entry}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -132,7 +132,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "status.dnd_toggle",
-        "id": "{own}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -225,7 +225,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "park",
-        "id": "{code}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -249,7 +249,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "status.available",
-        "id": "{ext200}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -265,7 +265,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "status.dnd",
-        "id": "{own}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -273,7 +273,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "status.custom_1",
-        "id": "{exc}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -281,7 +281,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "status.custom_2",
-        "id": "{entry}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -382,7 +382,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "park",
-        "id": "{code}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -406,7 +406,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "status.available",
-        "id": "{ext200}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -438,7 +438,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "status.custom_2",
-        "id": "{exc}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -446,7 +446,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "status.dnd_toggle",
-        "id": "{entry}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -494,7 +494,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "voicemail.menu",
-        "id": "{own}",
+        "id": "<id>",
         "updated_at": "<time>"
        }
       ],
@@ -539,7 +539,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "park",
-        "id": "{code}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -555,7 +555,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "pickup",
-        "id": "{entry}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -563,7 +563,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "status.available",
-        "id": "{ext200}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -595,7 +595,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "status.custom_2",
-        "id": "{own}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -603,7 +603,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "status.dnd_toggle",
-        "id": "{exc}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -696,7 +696,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "park",
-        "id": "{code}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -712,7 +712,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "pickup",
-        "id": "{exc}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -720,7 +720,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "status.available",
-        "id": "{ext200}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -728,7 +728,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "status.away",
-        "id": "{own}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -808,7 +808,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "voicemail.menu",
-        "id": "{entry}",
+        "id": "<id>",
         "updated_at": "<time>"
        }
       ],
@@ -853,7 +853,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "park",
-        "id": "{code}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -877,7 +877,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "status.available",
-        "id": "{ext200}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -925,7 +925,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "voicemail.leave",
-        "id": "{entry}",
+        "id": "<id>",
         "updated_at": "<time>"
        },
        {
@@ -965,7 +965,7 @@
         "emergency_clash": false,
         "enabled": true,
         "feature": "voicemail.menu",
-        "id": "{exc}",
+        "id": "<id>",
         "updated_at": "<time>"
        }
       ],

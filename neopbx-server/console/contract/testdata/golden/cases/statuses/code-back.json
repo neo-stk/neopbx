@@ -75,7 +75,7 @@
       "emergency_clash": false,
       "enabled": true,
       "feature": "park",
-      "id": "{code}",
+      "id": "<id>",
       "updated_at": "<time>"
      },
      "success": true

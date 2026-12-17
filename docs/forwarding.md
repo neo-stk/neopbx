@@ -26,7 +26,10 @@ the console shows it as busy.
 A status may carry a message (up to 120 characters) and an end. A status with an end is temporary:
 `until` says when it ends and `revert_to` what follows (by default the status before). The engine
 follows the end at once; the job of the store writes the new status within 20 seconds, with an
-audit entry by the system and the bus event.
+audit entry by the system and the bus event, unless someone set another status since: that one
+stays. Until the job wrote it, `GET /api/statuses?status=` lists the extension under the status it
+shows, the one that follows. A status set by a dial code holds in the engine from the moment it is
+dialled, also when the engine reads the statuses again before its write commits.
 
 A status changes in four ways, and each sends the bus event `extension_status_changed` with
 `extension_id`, `department_id`, `status`, `message`, `until` and `by`:

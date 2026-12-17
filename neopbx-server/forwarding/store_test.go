@@ -533,3 +533,103 @@ func TestAFeatureCodeIsNeverAnEmergencyNumberBehindAnOutsideLine(t *testing.T) {
 		}
 	})
 }
+
+// A status someone sets after the job read the ended temporary status
+// stays: the job reverts only while the temporary status is still the one
+// that ended (#369).
+func TestAStatusSetWhileTheJobRevertsStays(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		f.tx(func(tx *store.Tx) error {
+			_, err := f.s.SetStatus(f.ctx, tx, f.alice, forwarding.StatusChange{Status: forwarding.Custom1, Until: f.now.Add(time.Hour)})
+			return err
+		})
+		f.now = f.now.Add(time.Hour)
+		f.s.SetTestHooks(func() {
+			// Alice sets do not disturb between the job's read and its write
+			f.tx(func(tx *store.Tx) error {
+				_, err := f.s.SetStatus(f.ctx, tx, f.alice, forwarding.StatusChange{Status: forwarding.DND})
+				return err
+			})
+		}, nil)
+		if err := f.s.Tick(f.ctx, map[int64]string{}); err != nil {
+			t.Fatal(err)
+		}
+		if info, _ := f.s.GetStatus(f.ctx, db, f.alice); info.Status != forwarding.DND {
+			t.Fatalf("the job overwrote the status set meanwhile: %+v", info)
+		}
+	})
+}
+
+// A dial code's status holds in the engine's cache from the moment it is
+// dialled, also when the cache is read again before the write commits
+// (#369).
+func TestADialCodesStatusHoldsBeforeItsWriteCommits(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		if _, err := f.s.State(f.ctx, itoa(f.alice)); err != nil {
+			t.Fatal(err)
+		}
+		release := make(chan struct{})
+		f.s.SetTestHooks(nil, func() { <-release })
+		f.s.SetStatusByCode(itoa(f.alice), forwarding.DND, "*32")
+		// Something else changed: the cache is read again before the
+		// dial code's write commits
+		f.s.Changed()
+		written := make(chan struct{}, 1)
+		f.s.OnChange(func() {
+			select {
+			case written <- struct{}{}:
+			default:
+			}
+		})
+		st, err := f.s.State(f.ctx, itoa(f.alice))
+		close(release)
+		if err != nil || st.Current(f.now) != forwarding.DND {
+			t.Fatalf("before the write the engine sees %+v %v", st.Status, err)
+		}
+		select {
+		case <-written:
+		case <-time.After(10 * time.Second):
+			t.Fatal("the dial code's status was not written")
+		}
+		if info, _ := f.s.GetStatus(f.ctx, db, f.alice); info.Status != forwarding.DND {
+			t.Fatalf("after the write %+v", info)
+		}
+		st, _ = f.s.State(f.ctx, itoa(f.alice))
+		if st.Current(f.now) != forwarding.DND {
+			t.Errorf("after the write the engine sees %s", st.Status)
+		}
+	})
+}
+
+// The status filter goes by the status each item shows: a temporary
+// status that ended shows the one it reverts to, also before the job
+// wrote it (#369).
+func TestTheStatusFilterGoesByTheShownStatus(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		f.tx(func(tx *store.Tx) error {
+			_, err := f.s.SetStatus(f.ctx, tx, f.alice, forwarding.StatusChange{Status: forwarding.Away, Until: f.now.Add(time.Hour)})
+			return err
+		})
+		f.now = f.now.Add(2 * time.Hour)
+		list := func(st forwarding.Status) []string {
+			items, _, err := f.s.ListStatuses(f.ctx, db, access.Scope{All: true}, st, 50, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out []string
+			for _, x := range items {
+				out = append(out, x.Number+"="+string(x.Status))
+			}
+			return out
+		}
+		if got := list(forwarding.Away); len(got) != 0 {
+			t.Errorf("away lists %v, though the temporary status ended", got)
+		}
+		if got := list(forwarding.Available); len(got) != 2 {
+			t.Errorf("available lists %v, want alice and bob", got)
+		}
+	})
+}
