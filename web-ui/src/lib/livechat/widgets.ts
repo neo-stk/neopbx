@@ -260,3 +260,11 @@ export const VISITOR_STATE_TONE: Record<VisitorState, 'good' | 'neutral' | 'wait
 
 /** The hours a block lasts, as the block dialog offers them */
 export const BLOCK_HOURS = [1, 24, 168, 720] as const;
+
+/** The words of each of BLOCK_HOURS */
+export const BLOCK_HOURS_KEY: Record<(typeof BLOCK_HOURS)[number], string> = {
+	1: 'live_chat.block_hour',
+	24: 'live_chat.block_day',
+	168: 'live_chat.block_week',
+	720: 'live_chat.block_month'
+};

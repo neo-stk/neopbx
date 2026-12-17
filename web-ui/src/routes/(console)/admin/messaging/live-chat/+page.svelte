@@ -7,6 +7,8 @@
   opens what the agent may know of one, with End chat and Block address.
   Blocked addresses: active department blocks with Lift block (step-up for
   browser sessions via StepUpHost). The tab is in the address (?tab=).
+  Above the tabs' content, a line for each full widget with Block waiting
+  visitors… (BusyWidgets), where Admin Home's entry for a full widget leads.
 -->
 <script lang="ts">
 	import EntryTabs from '#lib/shell/EntryTabs.svelte';
@@ -29,6 +31,7 @@
 	} from '#lib/api/livechat.ts';
 	import { listDestinations, type DestinationOption } from '#lib/api/trunks.ts';
 	import { pluralKey, t } from '#lib/i18n/i18n.svelte.ts';
+	import BusyWidgets from '#lib/livechat/BusyWidgets.svelte';
 	import { VISITOR_STATE_KEY, VISITOR_STATE_TONE, visitorState } from '#lib/livechat/widgets.ts';
 	import { link } from '#lib/nav.ts';
 	import StepUpHost from '#lib/people/StepUpHost.svelte';
@@ -407,6 +410,14 @@
 				onchange={(id) => show({ tab: id })}
 			/>
 		{/if}
+
+		<BusyWidgets
+			stepUpHost={false}
+			onblocked={() => {
+				if (tab === 'blocks') void loadBlocks();
+				else if (tab === 'visitors') void loadVisitors();
+			}}
+		/>
 
 		{#if tab === 'widgets'}
 			<section class="section" aria-labelledby="widgets-title">

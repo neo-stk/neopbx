@@ -21726,7 +21726,8 @@
         "widget_id",
         "widget_name",
         "waiting",
-        "waiting_chats"
+        "waiting_chats",
+        "can_block"
       ]
     },
     {
@@ -21834,6 +21835,37 @@
       ],
       "examples": [
         "neopbx live-chat block 12 --hours 48 --reason spam --yes"
+      ]
+    },
+    {
+      "name": "live-chat block-waiting",
+      "summary": "Block the visitors whose chats wait on a widget.",
+      "route": "POST /api/live-chat/widgets/{id}/block-waiting",
+      "permission": "chat.edit",
+      "description": "Blocks the address of every visitor whose chat nobody answered yet on the widget, an IPv6 address by its /64, from the widget's department's live chat widgets until the block ends, and ends their chats. Addresses blocked already are skipped. For a widget that a flood keeps full (neopbx live-chat busy).",
+      "args": [
+        {
+          "name": "id",
+          "help": "the widget's id, from neopbx live-chat busy"
+        }
+      ],
+      "destructive": true,
+      "flags": [
+        {
+          "name": "reason",
+          "in": "body",
+          "type": "string",
+          "help": "why, at most 200 characters"
+        },
+        {
+          "name": "hours",
+          "in": "body",
+          "type": "int",
+          "help": "1 to 720; 24 when left out"
+        }
+      ],
+      "examples": [
+        "neopbx live-chat block-waiting 1 --hours 24 --reason flood --yes"
       ]
     },
     {
