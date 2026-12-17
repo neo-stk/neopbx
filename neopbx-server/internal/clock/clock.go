@@ -45,6 +45,18 @@ type Ticker interface {
 	Reset(d time.Duration)
 }
 
+// NewTimerAt returns a timer of c that fires at the time at. A clock that
+// keeps deadlines itself (the manual clock) sets the timer at at exactly,
+// so a clock that moves between the caller's reading of the time and the
+// timer does not move the deadline; the real clock fires it after the
+// time from now to at.
+func NewTimerAt(c Clock, at time.Time) Timer {
+	if a, ok := c.(interface{ NewTimerAt(time.Time) Timer }); ok {
+		return a.NewTimerAt(at)
+	}
+	return c.NewTimer(at.Sub(c.Now()))
+}
+
 // Real returns the system clock.
 func Real() Clock { return realClock{} }
 
