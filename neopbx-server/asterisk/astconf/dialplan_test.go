@@ -31,10 +31,10 @@ func TestFailsafeWithoutEmergencyRouteRefusesEverything(t *testing.T) {
 	if strings.Contains(got, "["+FailsafeEmergencyContext+"]") {
 		t.Error("an emergency context without an emergency route")
 	}
-	if strings.Contains(got, "exten => 112,") {
-		t.Error("112 has a route without an emergency route")
+	if !strings.Contains(got, "exten => 112,1,NoOp(no emergency route)\n same => n,Hangup(34)") {
+		t.Error("112 is not refused at once without an emergency route")
 	}
-	if !strings.Contains(got, "exten => "+deviceNumber+",1,Set("+failsafeVar) || !strings.Contains(got, " same => n(refuse),Hangup(34)") {
+	if !strings.Contains(got, "exten => "+deviceNumber+",1,Set("+failsafeVar) || !strings.Contains(got, waitStep("refuse")+"\n same => n,Hangup(34)") {
 		t.Error("the failsafe does not refuse other numbers")
 	}
 }
@@ -220,7 +220,8 @@ func TestFailsafeTakesExactlyTheEnginesEmergencyNumbers(t *testing.T) {
 				dialledVar, len(c), c, num, len(c), FailsafeDeviceContext, dialledVar, len(c)))
 		}
 		want = append(want,
-			"same => n(refuse),Hangup(34)",
+			strings.TrimPrefix(waitStep("refuse"), " "),
+			"same => n,Hangup(34)",
 		)
 		if !slices.Equal(rest, want) {
 			t.Errorf("%s: the failsafe's second try is\n%s\nwant\n%s", country, strings.Join(rest, "\n"), strings.Join(want, "\n"))
@@ -231,7 +232,7 @@ func TestFailsafeTakesExactlyTheEnginesEmergencyNumbers(t *testing.T) {
 		// (ignore_uri_user_options). So the number ends at exactly the
 		// bytes where the engine ends it (numbering.NumberEnds).
 		if strings.ContainsAny(numbering.EmergencyDigits+numbering.EmergencySeparators, "x,:X;") ||
-			!strings.Contains(extensionsOf(t, cfg), "?"+FailsafeDeviceContext+",${REPLACE(EXTEN,\\,:X,x)},1)") {
+			!strings.Contains(extensionsOf(t, cfg), " same => n,Goto("+FailsafeDeviceContext+",${REPLACE(EXTEN,\\,:X,x)},1)") {
 			t.Errorf("%s: the device context hands a dialled string with a comma to the failsafe as it is", country)
 		}
 		if ends := ",:X" + "x" + ";" + "pPwW"; len(ends) != len(numbering.NumberEnds) || strings.Trim(numbering.NumberEnds, ends) != "" {
@@ -365,8 +366,10 @@ func TestFailsafeWithoutFallbackRefusesInbound(t *testing.T) {
 	if i < 0 {
 		t.Fatal("no inbound failsafe context")
 	}
-	if !strings.Contains(got[i:], "exten => s,1,Hangup(34)") {
-		t.Errorf("inbound failsafe without a fallback:\n%s", got[i:])
+	// At once, as before: a caller from outside never waits for the
+	// server (#2357), a waiting call would hold one of the line's channels
+	if ctx := contextOf(t, got, FailsafeInboundContext); !strings.Contains(ctx, "exten => s,1,Hangup(34)") || strings.Contains(ctx, ServerWaitContext) {
+		t.Errorf("inbound failsafe without a fallback:\n%s", ctx)
 	}
 }
 
@@ -559,7 +562,7 @@ same => n(lines),NoOp(the outside lines)`,
 	for i := 0; i < MaxOutsideLines; i++ {
 		many = append(many, numbering.OutsideLine{Prefix: fmt.Sprint(10 + i), Digits: i % 3, Prepend: "0"})
 	}
-	if conf := render("FR", many); len(conf) > 67<<10 {
+	if conf := render("FR", many); len(conf) > 68<<10 {
 		t.Errorf("extensions.conf with %d lines in France: %d bytes", MaxOutsideLines, len(conf))
 	}
 }
@@ -641,11 +644,22 @@ func TestFailsafeReadsAgainOverEveryCountryAfterTheOwnPass(t *testing.T) {
 		if lines {
 			step := ` same => n(none),GotoIf($["${` + passVar + `}" = "own"]?` + FailsafeOtherContext + ",s,1)"
 			linesCtx := conf[strings.Index(conf, "["+FailsafeLinesContext+"]"):]
-			if !strings.Contains(linesCtx, step+"\n same => n,Hangup(34)") {
+			if !strings.Contains(linesCtx, step+"\n"+waitStep("")+"\n same => n,Hangup(34)") {
 				t.Errorf("the lines' last step does not read again over every country:\n%s", linesCtx)
 			}
 		} else if !strings.Contains(other, " same => n(go),Goto("+FailsafeOtherContext+",s,1)") {
 			t.Errorf("without lines the other countries' context does not read again:\n%s", other)
 		}
 	}
+}
+
+// waitStep is the first step of a refusal: back to the engine through
+// ServerWaitContext while it may be on its way back (#2357).
+func waitStep(label string) string {
+	step := " same => n"
+	if label != "" {
+		step += "(" + label + ")"
+	}
+	return fmt.Sprintf(`%s,GotoIf($[${LEN(${%s})} > 0 & ${LEN(${FILTER(%s,${%s})})} = ${LEN(${%s})} & 0${%s} < %d]?%s,s,1)`,
+		step, serverExtenVar, filterChars(waitable), serverExtenVar, serverExtenVar, serverTriesVar, ServerWaitTries, ServerWaitContext)
 }

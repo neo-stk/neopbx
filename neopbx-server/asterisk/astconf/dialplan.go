@@ -213,6 +213,23 @@ func renderUTF8Check(w *confWriter) {
 // replacements, so no comma splits a function's arguments.
 const failsafeVar = "NPBX_FAILSAFE_EXTEN"
 
+// serverExtenVar is the dialled string a call entered the engine with
+// when Stasis failed, and serverTriesVar how often it went back to the
+// engine since (ServerWaitContext).
+const (
+	serverExtenVar = "NPBX_SERVER_EXTEN"
+	serverTriesVar = "NPBX_SERVER_TRIES"
+	// serverBackVar carries the string back to the entry once the wait
+	// has cleared serverExtenVar
+	serverBackVar = "NPBX_SERVER_BACK"
+)
+
+// waitable are the characters of a dialled string the failsafe hands back
+// to the engine (serverWait): Goto takes them as they are. A string with
+// any other one (a comma, a bracket, a space) is refused at once, as
+// before.
+const waitable = "0123456789*#+-."
+
 // lineRestVar is the clean dialled string the failsafe's outside lines
 // read, lineNextVar the step of FailsafeLinesContext to go on with when a
 // rest is no form.
@@ -299,10 +316,23 @@ func renderExtensions(cfg Config) *confWriter {
 				stasis = "stasis"
 			}
 			w.dialplan(fmt.Sprintf(" same => n(%s),Stasis(%s,%s)", stasis, ARIApplication, kind))
-			w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${STASISSTATUS}" = "FAILED"]?%s,%s,1)`, failsafe, failsafeExten))
+			if kind != "device" {
+				w.dialplan(fmt.Sprintf(` same => n,GotoIf($["${STASISSTATUS}" = "FAILED"]?%s,%s,1)`, failsafe, failsafeExten))
+				w.dialplan(" same => n,Hangup()")
+				w.dialplan(" same => n(bad),Log(NOTICE," + refusalLog + ")")
+				w.dialplan(" same => n," + onBad)
+				continue
+			}
+			w.dialplan(` same => n,GotoIf($["${STASISSTATUS}" = "FAILED"]?failed)`)
 			w.dialplan(" same => n,Hangup()")
 			w.dialplan(" same => n(bad),Log(NOTICE," + refusalLog + ")")
 			w.dialplan(" same => n," + onBad)
+			// The engine is not there: the failsafe takes the call and
+			// may hand it back here later (serverWait), at the step
+			// Stasis is on. Only here: a string the checks above refused
+			// never goes back to the engine
+			w.dialplan(fmt.Sprintf(" same => n(failed),Set(%s=${EXTEN})", serverExtenVar))
+			w.dialplan(fmt.Sprintf(" same => n,Goto(%s,%s,1)", failsafe, failsafeExten))
 		}
 	}
 	// A bad dialled string or Call-ID: the device reads the string through its
@@ -324,6 +354,7 @@ func renderExtensions(cfg Config) *confWriter {
 
 	renderGuestContext(w, cfg)
 	renderHints(w, cfg)
+	renderServerWait(w)
 	renderFailsafe(w, cfg)
 	renderFax(w, cfg)
 
@@ -421,7 +452,10 @@ func renderHints(w *confWriter, cfg Config) {
 // renderFailsafeDevices writes the failsafe's device context, and its
 // outside lines when it has any.
 func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergency bool) {
-	lines := emergency && len(e.OutsideLines) > 0
+	// The outside lines are read without an emergency route too: an
+	// emergency number after one reaches its own extension, refused at
+	// once, not the refusal that waits for the server
+	lines := len(numbers) > 0 && len(e.OutsideLines) > 0
 	// The emergency mode prompt says emergency calls are possible: without
 	// an emergency route that is not true, and a call is refused at once
 	refused := e.Sounds.Refused
@@ -471,11 +505,16 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 		for _, a := range sortedAliases(aliases, numbers) {
 			form(a, aliases[a])
 		}
-	} else if len(e.Sounds.NoRoute) > 0 {
-		// No emergency route: an emergency number hears that no line took
-		// the call, then is refused as before
-		for _, n := range numbers {
-			w.dialplan(fmt.Sprintf("exten => %s,1,NoOp(no emergency route)", n))
+	} else {
+		// No emergency route: an emergency number, and every form of it,
+		// hears that no line took the call (when that prompt is there)
+		// and is refused at once, never after the wait for the server
+		// (serverWait)
+		forms := slices.Clone(numbers)
+		aliases := emergencyAliases(e)
+		forms = append(forms, sortedAliases(aliases, numbers)...)
+		for _, f := range forms {
+			w.dialplan(fmt.Sprintf("exten => %s,1,NoOp(no emergency route)", f))
 			failsafePrompt(w, "", e.Sounds.NoRoute, false)
 		}
 	}
@@ -564,7 +603,7 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 	}
 	w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${EXTEN},1)", FailsafeLinesContext))
 	failsafeRefusal(w, "refuse", refused)
-	renderOutsideLines(w, e, multi)
+	renderOutsideLines(w, e, multi, refused)
 	if multi {
 		renderOtherCountries(w, true)
 	}
@@ -647,7 +686,7 @@ func formOthers(e Emergency) map[string][]string {
 // on with the next step. After the last line one code that hides or
 // shows the caller's number is taken off and the lines tried again. Its
 // size is the number of lines, never the forms.
-func renderOutsideLines(w *confWriter, e Emergency, multi bool) {
+func renderOutsideLines(w *confWriter, e Emergency, multi bool, refused []string) {
 	w.section(FailsafeLinesContext,
 		"Failsafe: an emergency number after the outside line of an outbound rule, of",
 		"any company, goes out as the number (the rest after the line is a form of the",
@@ -692,9 +731,9 @@ func renderOutsideLines(w *confWriter, e Emergency, multi bool) {
 		// The first pass read the device's own country: read again over
 		// every country (P156a).
 		w.dialplan(fmt.Sprintf(` same => n(none),GotoIf($["${%s}" = "own"]?%s,s,1)`, passVar, FailsafeOtherContext))
-		failsafeRefusal(w, "", e.Sounds.Refused)
+		failsafeRefusal(w, "", refused)
 	} else {
-		failsafeRefusal(w, "none", e.Sounds.Refused)
+		failsafeRefusal(w, "none", refused)
 	}
 	for i, c := range codes {
 		w.dialplan(fmt.Sprintf(" same => n(code%d),Set(%s=)", i+1, lineNextVar))
@@ -709,7 +748,46 @@ func renderOutsideLines(w *confWriter, e Emergency, multi bool) {
 // emergency calls (EmergencyOnlyVar) is refused without it: its calls come
 // here while the server runs too.
 func failsafeRefusal(w *confWriter, label string, sounds []string) {
-	failsafePrompt(w, label, sounds, true)
+	serverWait(w, label)
+	failsafePrompt(w, "", sounds, true)
+}
+
+// serverWait writes the first step of a refusal, at label when it is not
+// "": a device's call that entered the engine when Stasis failed goes
+// back to it through ServerWaitContext, ServerWaitTries times a second
+// apart, before it is refused (#2357). The engine may only be on its way
+// back (an update, the seconds after Asterisk came back). A call without
+// serverExtenVar is refused at once: one that never entered the engine
+// (an emergency only device, a dialled string the entry refused), and one
+// the engine took on a try and sent here itself (the wait clears the
+// variable on its way back). So is one whose string has a character Goto
+// does not take as it is (waitable). Emergency numbers never come here:
+// they go out, or are refused on their own extension, before any refusal.
+func serverWait(w *confWriter, label string) {
+	step := " same => n"
+	if label != "" {
+		step += "(" + label + ")"
+	}
+	w.dialplan(fmt.Sprintf(`%s,GotoIf($[${LEN(${%s})} > 0 & ${LEN(${FILTER(%s,${%s})})} = ${LEN(${%s})} & 0${%s} < %d]?%s,s,1)`,
+		step, serverExtenVar, filterChars(waitable), serverExtenVar, serverExtenVar, serverTriesVar, ServerWaitTries, ServerWaitContext))
+}
+
+// renderServerWait writes ServerWaitContext: it rings the caller (nothing
+// is played, the call is not answered), waits a second and goes back to
+// the device entry's Stasis with the dialled string, which it takes out
+// of serverExtenVar. There Stasis either takes the call, which then goes
+// on as any call and ends with the engine, or fails at once (STASISSTATUS
+// FAILED), sets the variable again and the call comes back through the
+// failsafe, which counts the tries.
+func renderServerWait(w *confWriter) {
+	w.section(ServerWaitContext, "A device's call the failsafe would refuse waits here a second at a time, ringing,",
+		"and goes back to the call engine, which may only be on its way back.")
+	w.dialplan(fmt.Sprintf("exten => s,1,Set(%s=$[0${%s} + 1])", serverTriesVar, serverTriesVar))
+	w.dialplan(" same => n,Ringing()")
+	w.dialplan(" same => n,Wait(1)")
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=${%s})", serverBackVar, serverExtenVar))
+	w.dialplan(fmt.Sprintf(" same => n,Set(%s=)", serverExtenVar))
+	w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${%s},enter)", DeviceContext, serverBackVar))
 }
 
 // failsafePrompt is failsafeRefusal; quiet says whether an emergency only
