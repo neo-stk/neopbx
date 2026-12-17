@@ -329,6 +329,7 @@
     "chat_body_empty": "Schrijf een bericht of voeg een bestand toe.",
     "chat_body_too_long": "Het bericht is te lang.",
     "chat_channel_off": "Het kanaal is niet ingesteld. Kies een provider in de chatinstellingen.",
+    "chat_contact_no_number": "Er is geen sms-nummer om dit contact voor af te melden.",
     "chat_contact_not_found": "Dit contact bestaat niet.",
     "chat_contact_not_reachable": "Deze afzender kan geen antwoord ontvangen.",
     "chat_contact_opted_out": "Deze persoon wil geen berichten meer ontvangen (STOP).",

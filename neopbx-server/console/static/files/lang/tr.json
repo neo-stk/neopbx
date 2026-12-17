@@ -329,6 +329,7 @@
     "chat_body_empty": "Bir mesaj yaz veya dosya ekle.",
     "chat_body_too_long": "Mesaj çok uzun.",
     "chat_channel_off": "Kanal kurulu değil. Sohbet ayarlarından bir sağlayıcı seç.",
+    "chat_contact_no_number": "Bu kişinin aboneliğini iptal edecek bir SMS numarası yok.",
     "chat_contact_not_found": "Böyle bir kişi yok.",
     "chat_contact_not_reachable": "Bu gönderene yanıt verilemez.",
     "chat_contact_opted_out": "Bu kişi artık mesaj almak istemediğini bildirdi (STOP).",

@@ -58190,7 +58190,7 @@
                 "0"
               ]
             },
-            "description": "true for only the people who sent STOP."
+            "description": "true for only the people who opted out of a number they have conversations on."
           },
           {
             "name": "limit",
@@ -58257,7 +58257,7 @@
           "chat"
         ],
         "summary": "Change a contact",
-        "description": "name, and opted_out to lift or set an opt-out the person asked for in another way. Writes `chat.contact_updated`. 404 `chat_contact_not_found`.",
+        "description": "name, and opted_out to lift or set an opt-out the person asked for in another way. Writes `chat.contact_updated`. 404 `chat_contact_not_found`; A contact with no SMS conversation left is opted out of every SMS number of its department; 409 `chat_contact_no_number` when that department has none either.",
         "x-permission": "chat.edit",
         "security": [
           {
@@ -90612,7 +90612,7 @@
           },
           "opted_out": {
             "type": "boolean",
-            "description": "The person asked not to get messages (STOP)."
+            "description": "The person asked not to get texts (STOP): in a conversation from its number, in the contacts list from one of the numbers the contact has conversations on. The opt-out belongs to our number and the person's number, so it holds in every department."
           },
           "opted_out_at": {
             "type": [

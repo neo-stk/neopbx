@@ -329,6 +329,7 @@
     "chat_body_empty": "कोई संदेश लिखें या फ़ाइल जोड़ें।",
     "chat_body_too_long": "संदेश बहुत लंबा है।",
     "chat_channel_off": "चैनल सेट अप नहीं है। चैट सेटिंग में कोई प्रदाता चुनें।",
+    "chat_contact_no_number": "इस संपर्क को हटाने के लिए कोई SMS नंबर नहीं है।",
     "chat_contact_not_found": "ऐसा कोई संपर्क नहीं है।",
     "chat_contact_not_reachable": "इस प्रेषक को उत्तर नहीं भेजा जा सकता।",
     "chat_contact_opted_out": "इस व्यक्ति ने आगे संदेश न भेजने का अनुरोध किया है (STOP)।",

@@ -329,6 +329,7 @@
     "chat_body_empty": "Skriv en besked, eller vedhæft en fil.",
     "chat_body_too_long": "Beskeden er for lang.",
     "chat_channel_off": "Kanalen er ikke sat op. Vælg en udbyder i chatindstillingerne.",
+    "chat_contact_no_number": "Der er intet SMS-nummer at framelde denne kontakt fra.",
     "chat_contact_not_found": "Den kontakt findes ikke.",
     "chat_contact_not_reachable": "Denne afsender kan ikke få et svar.",
     "chat_contact_opted_out": "Personen har bedt om ikke at få flere beskeder (STOP).",

@@ -329,6 +329,7 @@
     "chat_body_empty": "اكتب رسالة أو أرفق ملفًا.",
     "chat_body_too_long": "الرسالة طويلة جدًا.",
     "chat_channel_off": "القناة غير مضبوطة. اختر مزوّدًا في إعدادات الدردشة.",
+    "chat_contact_no_number": "لا يوجد رقم SMS يمكن إلغاء اشتراك جهة الاتصال هذه منه.",
     "chat_contact_not_found": "لا توجد جهة اتصال بهذا الاسم.",
     "chat_contact_not_reachable": "لا يمكن لهذا المرسل تلقّي رد.",
     "chat_contact_opted_out": "طلب هذا الشخص عدم إرسال مزيد من الرسائل (STOP).",

@@ -329,6 +329,7 @@
     "chat_body_empty": "メッセージを入力するか、ファイルを添付してください。",
     "chat_body_too_long": "メッセージが長すぎます。",
     "chat_channel_off": "チャネルが設定されていません。チャット設定でプロバイダーを選んでください。",
+    "chat_contact_no_number": "この連絡先を配信停止にする SMS 番号がありません。",
     "chat_contact_not_found": "その連絡先は見つかりません。",
     "chat_contact_not_reachable": "この送信元には返信できません。",
     "chat_contact_opted_out": "相手がメッセージの受信停止を希望しています（STOP）。",
