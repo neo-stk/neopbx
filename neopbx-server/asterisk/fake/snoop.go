@@ -89,10 +89,10 @@ func (f *Fake) saidLocked(x *channel, depth int) map[string]bool {
 		}
 		return set
 	}
-	if x.phone != nil && !x.phoneHeld && !x.held && !hasDir(x.muted, asterisk.DirectionIn) {
+	if x.phone != nil && !x.phoneHeld && !x.held && !hasDir(f.mutedLocked(x), asterisk.DirectionIn) {
 		set[x.phone.endpoint()] = true
 	}
-	if x.external != "" && !hasDir(x.muted, asterisk.DirectionIn) {
+	if x.external != "" && !hasDir(f.mutedLocked(x), asterisk.DirectionIn) {
 		set["external:"+x.external] = true
 	}
 	for _, s := range f.channels {

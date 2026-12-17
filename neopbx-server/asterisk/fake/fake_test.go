@@ -232,6 +232,45 @@ func TestHoldAndMuteStopTalking(t *testing.T) {
 	}
 }
 
+// A mute from AddToBridge holds as in Asterisk 24: not in a native bridge
+// of two, but with proxy media or a third channel (#142).
+func TestABridgeMuteHoldsOnlyWhereAsteriskHonoursIt(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		proxy bool
+		third bool
+		muted bool
+	}{{"two, native", false, false, false}, {"two, proxy media", true, false, true}, {"three", false, true, true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, _ := newFake()
+			a := f.AddPhone("dev-a", asterisk.Party{}, Behaviour{})
+			b := f.AddPhone("dev-b", asterisk.Party{}, Behaviour{AnswerAfter: time.Millisecond})
+			ca := a.Dial("202")
+			f.Answer(ctx, ca)
+			f.Originate(ctx, asterisk.OriginateRequest{ID: "leg", Endpoint: "PJSIP/dev-b"})
+			b.Answer()
+			f.CreateBridge(ctx, asterisk.BridgeRequest{ID: "br", ProxyMedia: tc.proxy})
+			f.AddToBridge(ctx, "br", ca, asterisk.BridgeOptions{})
+			f.AddToBridge(ctx, "br", "leg", asterisk.BridgeOptions{Mute: true})
+			if tc.third {
+				c := f.AddPhone("dev-c", asterisk.Party{}, Behaviour{})
+				cc := c.Dial("203")
+				f.Answer(ctx, cc)
+				f.AddToBridge(ctx, "br", cc, asterisk.BridgeOptions{})
+			}
+			if got := f.Muted("leg") == asterisk.DirectionIn; got != tc.muted {
+				t.Errorf("muted %v, want %v", got, tc.muted)
+			}
+			if tc.third {
+				return
+			}
+			if hears := a.Hears(); (hears == "silence") != tc.muted {
+				t.Errorf("a hears %q", hears)
+			}
+		})
+	}
+}
+
 func TestDisconnectLosesEventsAndRefusesOperations(t *testing.T) {
 	f, _ := newFake()
 	a := f.AddPhone("dev-a", asterisk.Party{}, Behaviour{})

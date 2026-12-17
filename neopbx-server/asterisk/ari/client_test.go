@@ -709,7 +709,7 @@ func TestRequestsUseARIsPathsAndParameters(t *testing.T) {
 	c.TransferProgress(ctx, "c1", asterisk.TransferDeclined)
 	v, _ := c.Variable(ctx, "c1", "CALLERID(num)")
 	c.Continue(ctx, "c1", asterisk.DialplanTarget{Context: "neopbx-failsafe", Extension: "112", Priority: 1})
-	c.CreateBridge(ctx, asterisk.BridgeRequest{ID: "c1", Type: asterisk.BridgeMixing, Name: "call c1", DTMFEvents: true})
+	c.CreateBridge(ctx, asterisk.BridgeRequest{ID: "c1", Type: asterisk.BridgeMixing, Name: "call c1", DTMFEvents: true, ProxyMedia: true})
 	c.AddToBridge(ctx, "c1", "c1-1", asterisk.BridgeOptions{Role: "participant", Mute: true})
 	c.Play(ctx, asterisk.PlayRequest{ID: "c1-p2", Bridge: "c1", Media: []string{"sound:a", "tone:ring"}, Language: "de"})
 	c.Record(ctx, asterisk.RecordRequest{Name: "rec/c1", Channel: "c1", Format: "wav", MaxDuration: 90 * time.Second, IfExists: "overwrite", Beep: true})
@@ -741,7 +741,7 @@ func TestRequestsUseARIsPathsAndParameters(t *testing.T) {
 		"POST /channels/c1/transfer_progress?states=channel_declined",
 		"GET /channels/c1/variable?variable=CALLERID%28num%29",
 		"POST /channels/c1/continue?context=neopbx-failsafe&extension=112&priority=1",
-		"POST /bridges/c1?name=call+c1&type=mixing%2Cdtmf_events",
+		"POST /bridges/c1?name=call+c1&type=mixing%2Cdtmf_events%2Cproxy_media",
 		"POST /bridges/c1/addChannel?channel=c1-1&mute=true&role=participant",
 		"POST /bridges/c1/play/c1-p2?lang=de&media=sound%3Aa%2Ctone%3Aring",
 		"POST /channels/c1/record?beep=true&format=wav&ifExists=overwrite&maxDurationSeconds=90&name=rec%2Fc1",

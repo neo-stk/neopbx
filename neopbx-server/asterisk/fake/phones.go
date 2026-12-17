@@ -401,7 +401,7 @@ func (p *Phone) Muted() asterisk.Direction {
 	if c == nil {
 		return ""
 	}
-	return c.muted
+	return f.mutedLocked(c)
 }
 
 // Ringing reports whether the phone rings.
@@ -468,6 +468,9 @@ func (p *Phone) Hears() string {
 			return "moh"
 		}
 		if peer := f.peerLocked(c); peer != nil && peer.phone != nil {
+			if hasDir(f.mutedLocked(peer), asterisk.DirectionIn) {
+				return "silence"
+			}
 			return peer.phone.endpoint()
 		}
 	}
@@ -483,7 +486,7 @@ func (p *Phone) TalksTo(other *Phone) bool {
 	defer f.mu.Unlock()
 	for _, a := range p.channels {
 		ca := f.channels[a]
-		if ca == nil || !talking(ca) {
+		if ca == nil || !f.talkingLocked(ca) {
 			continue
 		}
 		b := f.bridges[ca.bridge]
@@ -492,7 +495,7 @@ func (p *Phone) TalksTo(other *Phone) bool {
 		}
 		for _, id := range b.Channels {
 			cb := f.channels[id]
-			if cb != nil && cb != ca && cb.phone == other && talking(cb) {
+			if cb != nil && cb != ca && cb.phone == other && f.talkingLocked(cb) {
 				return true
 			}
 		}
@@ -500,8 +503,8 @@ func (p *Phone) TalksTo(other *Phone) bool {
 	return false
 }
 
-func talking(c *channel) bool {
-	return c.State == asterisk.StateUp && c.bridge != "" && c.muted == "" && !c.held && !c.phoneHeld && c.moh == ""
+func (f *Fake) talkingLocked(c *channel) bool {
+	return c.State == asterisk.StateUp && c.bridge != "" && f.mutedLocked(c) == "" && !c.held && !c.phoneHeld && c.moh == ""
 }
 
 // peerLocked returns the one other channel in c's bridge, or nil.

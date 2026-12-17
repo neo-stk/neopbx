@@ -268,6 +268,32 @@ func TestPageCarriesTheCallersVoiceOneWayToEveryPhone(t *testing.T) {
 	pbx.AssertIdle(ctx)
 }
 
+// A page to a single phone keeps that room's sound away from the caller
+// too: in a bridge of two, Asterisk would pass the audio natively past
+// the paged phone's mute (#142).
+func TestAPageToOnePhoneDoesNotCarryItsRoomBack(t *testing.T) {
+	t.Parallel()
+	pbx := withGroups(t, &ringgroups.MemorySource{Paging: map[string]ringgroups.PagingGroup{
+		"5": {ID: 5, DepartmentID: 1, Number: "650", Name: "Workshop", Senders: ringgroups.SendersDepartment, Members: members(2)},
+	}})
+	ctx := pbx.Context()
+	a1 := pbx.Phone("a1")
+
+	out, err := a1.Dial(ctx, "650")
+	must(t, err)
+	in, err := pbx.Phone("b1").WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, in.HearsOnly(ctx, a1.Tone()))
+	must(t, out.HearsSilence(ctx))
+	must(t, out.Hangup(ctx))
+	must(t, in.WaitEnded(ctx))
+	_, err = pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	pbx.AssertIdle(ctx)
+}
+
 func TestIntercomAsksThePhoneToAnswerAndTalksBothWays(t *testing.T) {
 	t.Parallel()
 	pbx := withGroups(t, &ringgroups.MemorySource{})
