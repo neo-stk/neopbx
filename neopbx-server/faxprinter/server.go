@@ -83,6 +83,7 @@ type Server struct {
 	refusedLogged  int
 	refusedSkipped int
 	lastWake       atomic.Int64
+	lastConnect    atomic.Int64
 	modeMu         sync.Mutex
 	mode           *AgentMode
 }
@@ -119,8 +120,15 @@ func (s *Server) setMode(change func(*AgentMode)) error {
 // AppConnected reports whether an app follows the channel's events.
 func (s *Server) AppConnected() bool { return s.appClients.Load() > 0 }
 
+// wakeAgain is the least time between two openings of the app after one
+// that worked (an app connected since).
+const wakeAgain = 5 * time.Second
+
 // Knock opens the app when none is connected, at most once in WakeEvery;
-// true when it did.
+// true when it did. An app that connected since the last knock came and went:
+// the next print opens it again at once, not up to a minute later, with
+// wakeAgain between two openings, so an app that ends right after it connects
+// is not opened again and again (#2401).
 func (s *Server) Knock() bool {
 	if m := s.Mode(); s.Wake == nil || s.AppConnected() || !m.OpenApp || m.SignedOut {
 		return false
@@ -131,6 +139,9 @@ func (s *Server) Knock() bool {
 	}
 	now := time.Now().UnixNano()
 	last := s.lastWake.Load()
+	if s.lastConnect.Load() > last {
+		every = min(every, wakeAgain)
+	}
 	if now-last < int64(every) || !s.lastWake.CompareAndSwap(last, now) {
 		return false
 	}
@@ -757,6 +768,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	initial, wake, take, done := s.Jobs.subscribe()
 	defer done()
 	// An app follows the events: the printer takes printouts again
+	s.lastConnect.Store(time.Now().UnixNano())
 	s.appClients.Add(1)
 	defer s.appClients.Add(-1)
 	w.Header().Set("Content-Type", "text/event-stream")
