@@ -151,6 +151,8 @@ func (s *Service) followAddressLines(reach map[string]bool) {
 	now := s.now()
 	s.secMu.Lock()
 	defer s.secMu.Unlock()
+	// secondDown reads it here, so the engine never waits for s.mu
+	s.reach = reach
 	for id, st := range s.seconds {
 		if !st.address {
 			continue
@@ -171,9 +173,9 @@ func (s *Service) followAddressLines(reach map[string]bool) {
 // does not sign in counts out a server that does not answer Asterisk's
 // checks, the first only while the second does. known is false for a line
 // without a second server.
-func (s *Service) secondDown(trunkID string, second bool, regs map[string]string, reach map[string]bool) (down, known bool) {
+func (s *Service) secondDown(trunkID string, second bool, regs map[string]string) (down, known bool) {
 	s.secMu.Lock()
-	st := s.seconds[trunkID]
+	st, reach := s.seconds[trunkID], s.reach
 	s.secMu.Unlock()
 	if st == nil {
 		return false, false

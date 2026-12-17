@@ -3,7 +3,6 @@ package pbx
 import (
 	"context"
 	"errors"
-	"maps"
 	"net/netip"
 	"strings"
 	"time"
@@ -294,10 +293,7 @@ func (s *Service) trunkDown(trunkID string) bool {
 	// A line with a second server (#213): trunkID names its first server,
 	// or its second with engine.SecondServerSuffix
 	line, second := strings.CutSuffix(trunkID, engine.SecondServerSuffix)
-	s.mu.Lock()
-	reach := maps.Clone(s.st.trunkReach)
-	s.mu.Unlock()
-	if down, known := s.secondDown(line, second, regs, reach); known {
+	if down, known := s.secondDown(line, second, regs); known {
 		return down
 	}
 	switch regs[engine.TrunkEndpointPrefix+trunkID] {
