@@ -571,6 +571,16 @@ void main() {
     final logFile = File('${tempDir.path}/trace.log');
     final port = ReceivePort();
     addTearDown(port.close);
+    // It hung once in 280 runs under load (#2349): a run still going after
+    // 25 s says what it waits for, the lock files and the trace
+    final hangReport = Timer(const Duration(seconds: 25), () {
+      stderr.writeln('isolate lock test still running after 25 s; its folder:');
+      for (final f in tempDir.listSync()) {
+        final content = f is File ? f.readAsStringSync() : '';
+        stderr.writeln('  ${f.path} (modified ${f.statSync().modified.toIso8601String()}): $content');
+      }
+    });
+    addTearDown(hangReport.cancel);
 
     await Future.wait([
       Isolate.spawn(_isolateLockWorker, {
