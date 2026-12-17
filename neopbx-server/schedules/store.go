@@ -276,10 +276,10 @@ func (s *Store) Update(ctx context.Context, tx *store.Tx, x Schedule) error {
 }
 
 // checkMove refuses, in multi-company mode, to move a schedule to the
-// department dept while a DID, an inbound rule, an IVR menu or a live
-// chat widget of another department follows it: that company's calls and
-// chats would follow hours, overrides and feature codes another company
-// controls.
+// department dept while a DID, an inbound rule, an IVR menu, a live chat
+// widget, a queue, a ring group or an SMS number of another department
+// follows it: that company's calls and chats would follow hours,
+// overrides and feature codes another company controls.
 func checkMove(ctx context.Context, tx *store.Tx, id, dept int64) error {
 	var old int64
 	if err := tx.QueryRow(ctx, `SELECT department_id FROM schedules WHERE id = ?`, id).Scan(&old); err != nil || old == dept {
@@ -297,6 +297,7 @@ func checkMove(ctx context.Context, tx *store.Tx, id, dept int64) error {
 		`SELECT COUNT(*) FROM chat_widgets WHERE schedule_id = ? AND department_id <> ?`,
 		`SELECT COUNT(*) FROM queues WHERE schedule_id = ? AND department_id <> ?`,
 		`SELECT COUNT(*) FROM ring_groups WHERE schedule_id = ? AND department_id <> ?`,
+		`SELECT COUNT(*) FROM chat_sms_numbers WHERE schedule_id = ? AND department_id <> ?`,
 	} {
 		var n int
 		if err := tx.QueryRow(ctx, q, text, dept).Scan(&n); err != nil {
@@ -320,6 +321,7 @@ func Uses(ctx context.Context, q store.Querier, id int64) ([]Use, error) {
 		{UseLiveChatWidget, `SELECT id, name FROM chat_widgets WHERE schedule_id = ? ORDER BY name, id`},
 		{UseQueue, `SELECT id, name FROM queues WHERE schedule_id = ? ORDER BY number`},
 		{UseRingGroup, `SELECT id, name FROM ring_groups WHERE schedule_id = ? ORDER BY number`},
+		{UseSMSNumber, `SELECT n.id, d.number FROM chat_sms_numbers n JOIN dids d ON d.id = n.did_id WHERE n.schedule_id = ? ORDER BY d.number`},
 	} {
 		rows, err := q.Query(ctx, u.query, text)
 		if err != nil {

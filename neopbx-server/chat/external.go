@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/security"
@@ -513,6 +514,40 @@ type smsNumber struct {
 	DestinationKind string
 	DestinationID   string
 	Enabled         bool
+	// ScheduleID names the office hours the number follows, "" for none;
+	// ClosedKind and ClosedID are where a new conversation waits while
+	// they are not open, "" for the destination.
+	ScheduleID           string
+	ClosedKind, ClosedID string
+}
+
+// closed is the closed destination, nil for none.
+func (n smsNumber) closed() *calling.Destination {
+	if n.ClosedKind == "" {
+		return nil
+	}
+	return &calling.Destination{Kind: n.ClosedKind, ID: n.ClosedID}
+}
+
+// routed is the number as a new conversation on it starts now: while its
+// office hours are not open (closed, a break or a holiday, also by an
+// override) with the closed destination as its destination, else as it
+// is. A schedule that cannot be read counts as open, as the live chat
+// widget's does, so a broken schedule never sends the messages away.
+func (s *Service) routed(ctx context.Context, n smsNumber) smsNumber {
+	if n.ScheduleID == "" || n.ClosedKind == "" || s.o.Hours == nil {
+		return n
+	}
+	state, err := s.o.Hours(ctx, n.ScheduleID, s.now())
+	if err != nil {
+		logging.Logf("chat", "the office hours %s of the SMS number %s could not be read, so they count as open: %v", n.ScheduleID, n.Number, err)
+		return n
+	}
+	if state == engine.HoursOpen {
+		return n
+	}
+	n.DestinationKind, n.DestinationID = n.ClosedKind, n.ClosedID
+	return n
 }
 
 func smsDestination(ctx context.Context, query store.Querier, raw string) (string, error) {
@@ -648,26 +683,35 @@ func (s *Service) Receive(ctx context.Context, in channel.Inbound) error {
 			}
 		}
 		now := s.now()
-		dept := handlingDepartment(ctx, tx, n)
-		contact, err := contactFor(ctx, tx, dept, ChannelSMS, from, in.From.Name, now)
-		if err != nil {
-			return err
+		// The person's open conversation on the number takes the message
+		// wherever it waits: one that started outside the office hours
+		// stays with the closed destination when they open (#517).
+		depts := []int64{handlingDepartment(ctx, tx, n)}
+		if closed := n.closed(); closed != nil {
+			depts = append(depts, handlingDepartment(ctx, tx, smsNumber{DepartmentID: n.DepartmentID, DestinationKind: closed.Kind, DestinationID: closed.ID}))
 		}
-		var id int64
-		err = tx.QueryRow(ctx, `SELECT id FROM chat_conversations WHERE kind = 'external' AND contact_id = ? AND channel_address = ?
-			AND state <> 'closed' ORDER BY id DESC LIMIT 1`, contact, n.Number).Scan(&id)
+		var id, contact int64
+		err := tx.QueryRow(ctx, `SELECT c.id, c.contact_id FROM chat_conversations c JOIN chat_contacts ct ON ct.id = c.contact_id
+			WHERE c.kind = 'external' AND c.channel_address = ? AND c.state <> 'closed' AND ct.channel = ? AND ct.address = ?
+			AND ct.department_id IN (?, ?) ORDER BY c.id DESC LIMIT 1`, n.Number, ChannelSMS, from, depts[0], depts[len(depts)-1]).Scan(&id, &contact)
 		if errors.Is(err, sql.ErrNoRows) {
+			// A new conversation waits where the number sends it now.
+			r := s.routed(ctx, n)
+			dept := handlingDepartment(ctx, tx, r)
+			if contact, err = contactFor(ctx, tx, dept, ChannelSMS, from, in.From.Name, now); err != nil {
+				return err
+			}
 			state, assignee := StateWaiting, any(nil)
 			// A number that goes to one person's extension gives them the
 			// conversation at once.
-			if n.DestinationKind == calling.KindExtension {
-				if acc, ok := s.extensionAgent(ctx, tx, n.DestinationID, dept); ok {
+			if r.DestinationKind == calling.KindExtension {
+				if acc, ok := s.extensionAgent(ctx, tx, r.DestinationID, dept); ok {
 					state, assignee = StateActive, acc
 				}
 			}
 			id, err = tx.Insert(ctx, `INSERT INTO chat_conversations (kind, department_id, channel, channel_address, contact_id, state,
 				assignee_id, destination_kind, destination_id, created_at, updated_at) VALUES ('external', ?, 'sms', ?, ?, ?, ?, ?, ?, ?, ?)`,
-				dept, n.Number, contact, state, assignee, n.DestinationKind, n.DestinationID, store.TimeValue(now), store.TimeValue(now))
+				dept, n.Number, contact, state, assignee, r.DestinationKind, r.DestinationID, store.TimeValue(now), store.TimeValue(now))
 		}
 		if err != nil {
 			return err
@@ -680,6 +724,7 @@ func (s *Service) Receive(ctx context.Context, in channel.Inbound) error {
 		if err != nil {
 			return err
 		}
+		dept, _ := parseID(ct.DepartmentID)
 		name := ct.Name
 		if name == "" {
 			name = ct.Address
@@ -1112,25 +1157,34 @@ type SMSNumber struct {
 	// SupervisorNoticeMinutes is how long an SMS conversation on the
 	// number waits with nobody taking or answering it before its
 	// supervisors get a mail (notice.go); 0 sends none.
-	SupervisorNoticeMinutes int        `json:"supervisor_notice_minutes"`
-	CreatedAt               httpx.Time `json:"created_at"`
-	UpdatedAt               httpx.Time `json:"updated_at"`
+	SupervisorNoticeMinutes int `json:"supervisor_notice_minutes"`
+	// ScheduleID names the office hours the number follows (#517), ""
+	// for none (always open); ClosedDestination is where a conversation
+	// that starts while they are not open waits, nil for the destination.
+	ScheduleID        string               `json:"schedule_id"`
+	ClosedDestination *calling.Destination `json:"closed_destination"`
+	CreatedAt         httpx.Time           `json:"created_at"`
+	UpdatedAt         httpx.Time           `json:"updated_at"`
 }
 
 const smsNumberColumns = `n.id, n.did_id, d.number, d.name, n.department_id, n.destination_kind, n.destination_id, n.enabled,
-	n.supervisor_notice_minutes, n.created_at, n.updated_at`
+	n.supervisor_notice_minutes, n.schedule_id, n.closed_kind, n.closed_id, n.created_at, n.updated_at`
 
 func scanSMSNumber(sc interface{ Scan(...any) error }) (SMSNumber, error) {
 	var n SMSNumber
 	var id, did, dept int64
-	var kind, dest string
+	var kind, dest, closedKind, closedID string
 	var enabled int
-	if err := sc.Scan(&id, &did, &n.Number, &n.DIDName, &dept, &kind, &dest, &enabled, &n.SupervisorNoticeMinutes, &n.CreatedAt, &n.UpdatedAt); err != nil {
+	if err := sc.Scan(&id, &did, &n.Number, &n.DIDName, &dept, &kind, &dest, &enabled, &n.SupervisorNoticeMinutes, &n.ScheduleID,
+		&closedKind, &closedID, &n.CreatedAt, &n.UpdatedAt); err != nil {
 		return n, err
 	}
 	n.ID, n.DIDID, n.DepartmentID, n.Enabled = idText(id), idText(did), idText(dept), enabled == 1
 	if kind != "" {
 		n.Destination = &calling.Destination{Kind: kind, ID: dest}
+	}
+	if closedKind != "" {
+		n.ClosedDestination = &calling.Destination{Kind: closedKind, ID: closedID}
 	}
 	return n, nil
 }
@@ -1138,9 +1192,9 @@ func scanSMSNumber(sc interface{ Scan(...any) error }) (SMSNumber, error) {
 func getSMSNumber(ctx context.Context, q store.Querier, id int64) (smsNumber, error) {
 	var n smsNumber
 	var enabled int
-	err := q.QueryRow(ctx, `SELECT n.id, n.did_id, d.number, n.department_id, n.destination_kind, n.destination_id, n.enabled
-		FROM chat_sms_numbers n JOIN dids d ON d.id = n.did_id WHERE n.id = ?`, id).
-		Scan(&n.ID, &n.DIDID, &n.Number, &n.DepartmentID, &n.DestinationKind, &n.DestinationID, &enabled)
+	err := q.QueryRow(ctx, `SELECT n.id, n.did_id, d.number, n.department_id, n.destination_kind, n.destination_id, n.enabled,
+		n.schedule_id, n.closed_kind, n.closed_id FROM chat_sms_numbers n JOIN dids d ON d.id = n.did_id WHERE n.id = ?`, id).
+		Scan(&n.ID, &n.DIDID, &n.Number, &n.DepartmentID, &n.DestinationKind, &n.DestinationID, &enabled, &n.ScheduleID, &n.ClosedKind, &n.ClosedID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return n, ErrSMSNumberNotFound
 	}
@@ -1214,6 +1268,56 @@ type SMSNumberInput struct {
 	Destination             *calling.Destination `json:"destination"`
 	Enabled                 *bool                `json:"enabled"`
 	SupervisorNoticeMinutes *int                 `json:"supervisor_notice_minutes"`
+	// ScheduleID and ClosedDestination are the office hours (#517): a
+	// member that is there changes, null clears the closed destination,
+	// and an empty schedule_id clears it too, as on a DID.
+	ScheduleID        *string           `json:"schedule_id"`
+	ClosedDestination calling.DestPatch `json:"closed_destination"`
+}
+
+// hours applies the office hours of in to a schedule and a closed
+// destination.
+func (in SMSNumberInput) hours(schedule string, closed *calling.Destination) (string, *calling.Destination) {
+	if in.ScheduleID != nil {
+		schedule = *in.ScheduleID
+		if schedule == "" {
+			closed = nil
+		}
+	}
+	if in.ClosedDestination.Set {
+		closed = in.ClosedDestination.Value
+	}
+	if closed != nil && closed.IsZero() {
+		closed = nil
+	}
+	return schedule, closed
+}
+
+// checkSMSHours checks the office hours of a number of a department as a
+// DID's are checked: the schedule exists (and lies in the department in
+// multi-company mode), and a closed destination comes only with a
+// schedule and is one a conversation can wait for.
+func checkSMSHours(ctx context.Context, q store.Querier, schedule string, closed *calling.Destination, dept int64) error {
+	if schedule == "" {
+		if closed != nil {
+			return ErrScheduleInvalid
+		}
+		return nil
+	}
+	if err := (calling.OfficeHours{ScheduleID: schedule}).Check(ctx, q, dept); err != nil {
+		if errors.Is(err, calling.ErrScheduleInvalid) {
+			return ErrScheduleInvalid
+		}
+		return err
+	}
+	return checkSMSDestination(ctx, q, closed, dept)
+}
+
+func destParts(d *calling.Destination) (string, string) {
+	if d == nil {
+		return "", ""
+	}
+	return d.Kind, d.ID
 }
 
 // The bounds of an SMS number's supervisor notice, in minutes; 0 is off.
@@ -1314,9 +1418,15 @@ func (s *Service) CreateSMSNumber(ctx context.Context, v Viewer, act auditlog.Ac
 		if in.SupervisorNoticeMinutes != nil {
 			notice = *in.SupervisorNoticeMinutes
 		}
+		schedule, closed := in.hours("", nil)
+		if err := checkSMSHours(ctx, tx, schedule, closed, dept); err != nil {
+			return err
+		}
+		closedKind, closedID := destParts(closed)
 		now := store.TimeValue(s.now())
 		id, err := tx.Insert(ctx, `INSERT INTO chat_sms_numbers (did_id, department_id, destination_kind, destination_id, enabled,
-			supervisor_notice_minutes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, did, dept, kind, dest, enabled, notice, now, now)
+			supervisor_notice_minutes, schedule_id, closed_kind, closed_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			did, dept, kind, dest, enabled, notice, schedule, closedKind, closedID, now, now)
 		if err != nil {
 			return err
 		}
@@ -1325,13 +1435,14 @@ func (s *Service) CreateSMSNumber(ctx context.Context, v Viewer, act auditlog.Ac
 		}
 		return auditlog.Write(ctx, tx, act, auditlog.Entry{Action: "chat.sms_number_created", TargetType: "chat_sms_number",
 			TargetID: out.ID, DepartmentID: dept, Details: map[string]any{"number": number, "destination_kind": kind, "destination_id": dest,
-				"supervisor_notice_minutes": notice}})
+				"supervisor_notice_minutes": notice, "schedule_id": schedule, "closed_destination_kind": closedKind,
+				"closed_destination_id": closedID}})
 	})
 	return out, err
 }
 
-// UpdateSMSNumber changes where an SMS number's messages go, or turns it
-// off.
+// UpdateSMSNumber changes where an SMS number's messages go, its
+// supervisor notice or its office hours, or turns it off.
 func (s *Service) UpdateSMSNumber(ctx context.Context, v Viewer, act auditlog.Actor, id int64, in SMSNumberInput) (SMSNumber, error) {
 	var out SMSNumber
 	err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
@@ -1374,6 +1485,18 @@ func (s *Service) UpdateSMSNumber(ctx context.Context, v Viewer, act auditlog.Ac
 				return err
 			}
 			details["supervisor_notice_minutes"] = *in.SupervisorNoticeMinutes
+		}
+		if in.ScheduleID != nil || in.ClosedDestination.Set {
+			schedule, closed := in.hours(n.ScheduleID, n.closed())
+			if err := checkSMSHours(ctx, tx, schedule, closed, n.DepartmentID); err != nil {
+				return err
+			}
+			closedKind, closedID := destParts(closed)
+			if _, err := tx.Exec(ctx, `UPDATE chat_sms_numbers SET schedule_id = ?, closed_kind = ?, closed_id = ? WHERE id = ?`,
+				schedule, closedKind, closedID, id); err != nil {
+				return err
+			}
+			details["schedule_id"], details["closed_destination_kind"], details["closed_destination_id"] = schedule, closedKind, closedID
 		}
 		if _, err := tx.Exec(ctx, `UPDATE chat_sms_numbers SET updated_at = ? WHERE id = ?`, store.TimeValue(s.now()), id); err != nil {
 			return err

@@ -20801,6 +20801,20 @@
           "type": "int",
           "help": "minutes an SMS conversation waits with nobody taking or answering it before its supervisors get a mail, 1 to 1440; 0 sends none (the default)",
           "field": "supervisor_notice_minutes"
+        },
+        {
+          "name": "schedule",
+          "in": "body",
+          "type": "string",
+          "help": "the office hours the number follows (a schedule's id); empty for none, always open",
+          "field": "schedule_id"
+        },
+        {
+          "name": "closed-destination",
+          "in": "body",
+          "type": "json",
+          "help": "where a conversation that starts while the office hours are not open waits, as JSON: {\"kind\":\"ring_group\",\"id\":\"2\"}, or null for the number's destination",
+          "field": "closed_destination"
         }
       ],
       "examples": [
@@ -20809,7 +20823,7 @@
     },
     {
       "name": "chat sms-number-update",
-      "summary": "Change where an SMS number sends its messages, or turn it off.",
+      "summary": "Change where an SMS number sends its messages, its office hours, or turn it off.",
       "route": "PATCH /api/chat/sms/numbers/{id}",
       "permission": "chat.edit",
       "args": [
@@ -20837,6 +20851,20 @@
           "type": "int",
           "help": "minutes an SMS conversation waits with nobody taking or answering it before its supervisors get a mail, 1 to 1440; 0 sends none (the default)",
           "field": "supervisor_notice_minutes"
+        },
+        {
+          "name": "schedule",
+          "in": "body",
+          "type": "string",
+          "help": "the office hours the number follows (a schedule's id); empty for none, always open",
+          "field": "schedule_id"
+        },
+        {
+          "name": "closed-destination",
+          "in": "body",
+          "type": "json",
+          "help": "where a conversation that starts while the office hours are not open waits, as JSON: {\"kind\":\"ring_group\",\"id\":\"2\"}, or null for the number's destination",
+          "field": "closed_destination"
         }
       ]
     },

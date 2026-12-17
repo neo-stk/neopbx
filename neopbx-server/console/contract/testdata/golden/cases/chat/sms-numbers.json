@@ -62,6 +62,7 @@
      "data": {
       "items": [
        {
+        "closed_destination": null,
         "created_at": "<time>",
         "department_id": "{file}",
         "destination": {
@@ -74,6 +75,7 @@
         "enabled": true,
         "id": "{file}",
         "number": "+493023125005",
+        "schedule_id": "",
         "supervisor_notice_minutes": 0,
         "updated_at": "<time>"
        }
@@ -113,6 +115,7 @@
      "data": {
       "items": [
        {
+        "closed_destination": null,
         "created_at": "<time>",
         "department_id": "{number}",
         "destination": {
@@ -125,6 +128,7 @@
         "enabled": true,
         "id": "{number}",
         "number": "+493023125005",
+        "schedule_id": "",
         "supervisor_notice_minutes": 0,
         "updated_at": "<time>"
        }
@@ -200,6 +204,7 @@
      "data": {
       "items": [
        {
+        "closed_destination": null,
         "created_at": "<time>",
         "department_id": "{number}",
         "destination": {
@@ -212,6 +217,7 @@
         "enabled": true,
         "id": "{number}",
         "number": "+493023125005",
+        "schedule_id": "",
         "supervisor_notice_minutes": 0,
         "updated_at": "<time>"
        }

@@ -268,6 +268,10 @@ export const ChatSMSNumber = v.object({
 	enabled: v.boolean(),
 	/** Minutes a conversation waits with nobody taking or answering it before its supervisors get a mail; 0 sends none */
 	supervisor_notice_minutes: v.number(),
+	/** The office hours the number follows; '' for none, always open */
+	schedule_id: v.string(),
+	/** Where a conversation that starts outside the office hours waits; null for the destination */
+	closed_destination: v.nullable(Destination),
 	created_at: v.string(),
 	updated_at: v.string()
 });
@@ -518,13 +522,21 @@ export function createSMSNumber(input: {
 	destination?: Destination;
 	enabled?: boolean;
 	supervisor_notice_minutes?: number;
+	schedule_id?: string;
+	closed_destination?: Destination | null;
 }): Promise<ChatSMSNumber> {
 	return api(wrapped(ChatSMSNumber), '/api/chat/sms/numbers', { method: 'POST', body: input });
 }
 
 export function updateSMSNumber(
 	id: string,
-	input: { destination?: Destination; enabled?: boolean; supervisor_notice_minutes?: number }
+	input: {
+		destination?: Destination;
+		enabled?: boolean;
+		supervisor_notice_minutes?: number;
+		schedule_id?: string;
+		closed_destination?: Destination | null;
+	}
 ): Promise<ChatSMSNumber> {
 	return api(wrapped(ChatSMSNumber), `/api/chat/sms/numbers/${enc(id)}`, { method: 'PATCH', body: input });
 }

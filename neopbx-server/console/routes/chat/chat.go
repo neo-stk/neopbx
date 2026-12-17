@@ -89,7 +89,13 @@ func Register(d *kit.Deps, a *authn.Service, sends *notifications.Notifier) *Cha
 		dir = filepath.Join(d.Config.MediaDir, chat.FilesFolder)
 	}
 	note := &notifier{sends: sends}
-	s := chat.New(chat.Options{DB: d.Store, Bus: d.Bus, FilesDir: dir, Channels: reg, Notifier: note, Now: a.Now})
+	o := chat.Options{DB: d.Store, Bus: d.Bus, FilesDir: dir, Channels: reg, Notifier: note, Now: a.Now}
+	// SMS numbers follow the office hours the calls follow, from the same
+	// cache, which every change of a schedule refreshes.
+	if d.Calling != nil {
+		o.Hours = d.Calling.Schedules().HoursState
+	}
+	s := chat.New(o)
 	h := &handlers{d: d, a: a, s: s, sms: smsSvc}
 
 	auth := d.RequireAuth

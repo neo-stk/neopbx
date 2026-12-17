@@ -117,7 +117,38 @@ person's message.
 offered to the queue's logged-in agents who are not on a break, by the same rule as above; it does
 not take a place in the queue's call order, ring an agent or count in the queue's numbers. A
 conversation with no agent stays waiting and supervisors see it, and an SMS number can mail them
-about it ([When nobody takes an SMS](#when-nobody-takes-an-sms)). Department hours are still open.
+about it ([When nobody takes an SMS](#when-nobody-takes-an-sms)) or send its new conversations
+elsewhere outside its office hours ([Office hours](#office-hours)).
+
+### Office hours
+
+An SMS number can follow office hours ([office-hours.md](office-hours.md)), as a DID does (inventory
+CHAT-03, #517): **Office hours** (`schedule_id`, a schedule's id, empty for none) and **Outside office
+hours goes to** (`closed_destination`, an extension, ring group or queue of the number's
+department, or null). The fields are in the dialog that adds a number and under Office hours… in
+the number's menu under Messaging, SMS; the table names the schedule. On the API they are members of
+the SMS number; `neopbx chat sms-number-add` and `sms-number-update` take them as `--schedule` and
+`--closed-destination`. Changing them writes `schedule_id`, `closed_destination_kind` and
+`closed_destination_id` into the audit entry of the change.
+
+- **When the hours count.** When an SMS starts a conversation: a message from a person with no open
+  conversation on the number, also the first message after their last one was closed. If the
+  schedule is not open at that moment (closed, a break or a holiday, also by an override or a
+  feature code), the new conversation waits for the closed destination instead of the number's
+  destination, and belongs to that destination's department. A closed destination that is an
+  extension gives its person the conversation at once, as the number's destination does.
+- **What stays.** A conversation that waits already is not moved when the hours open or close:
+  the person's next message goes into it, in the department where it waits. A conversation an agent
+  starts, a hand-on and a reopening keep their destination.
+- **Always open.** A number without a schedule, or with a schedule and no closed destination,
+  sends every conversation to its destination. A schedule that cannot be read counts as open, and
+  the server log says so. An empty `schedule_id` clears the closed destination too.
+- **Checks.** The schedule exists and, in multi-company mode, lies in the number's department; a
+  closed destination comes only with a schedule (else 400 `schedule_invalid`), and is an
+  extension, ring group or queue of the company (else 400 `chat_destination_invalid`).
+- **Deleting.** Office hours an SMS number follows cannot be deleted (`schedule_in_use`, the number
+  is listed under the schedule's uses). A closed destination that is deleted lets go of the number:
+  the schedule stays, and outside the hours new conversations wait for the number's destination.
 
 ### When nobody takes an SMS
 
@@ -290,7 +321,7 @@ supervisors get them by `chat.edit` in the department too.
 | `POST`, `PATCH`, `DELETE /api/chat/quick-replies…` | chat.edit | change quick replies |
 | `GET /api/chat/contacts`, `PATCH /api/chat/contacts/{id}` | chat.edit | contacts and opt-outs |
 | `GET`, `PATCH /api/chat/settings`, `GET`, `PATCH /api/chat/sms` | chat.edit (writes from a system role, step-up from a browser) | the chat's settings, the SMS provider |
-| `GET /api/chat/sms/numbers`, `POST`, `PATCH`, `DELETE …` | signed in to read, chat.edit to change | SMS numbers, with their destination, on switch and supervisor notice |
+| `GET /api/chat/sms/numbers`, `POST`, `PATCH`, `DELETE …` | signed in to read, chat.edit to change | SMS numbers, with their destination, on switch, supervisor notice and office hours |
 | `POST /api/chat/sms/webhook/{token}` | none: the token and the provider's signature | incoming SMS and delivery reports |
 
 The webhook is a `kit.MachineCall`: a write without cookies passes the CSRF gate, because a
@@ -333,13 +364,23 @@ someone takes or answers first (`TestNoSupervisorNoticeWhenSomeoneTakesOrAnswers
 restart (`TestTheSupervisorNoticeSurvivesARestart`), to the right people
 (`TestTheSupervisorNoticeGoesToTheSupervisorsOfTheDestination`) and with its bounds
 (`TestTheSupervisorNoticeBoundsAreChecked`); `console/routes/chat/notice_test.go` the mail itself
-(`TestTheSupervisorNoticeMailCarriesNoTextAndAMaskedNumber`); `files_test.go` the
+(`TestTheSupervisorNoticeMailCarriesNoTextAndAMaskedNumber`); `hours_test.go` the office hours: a
+new conversation goes to the destination in the hours and to the closed destination outside them,
+or to the destination without one (`TestAnSMSFollowsTheNumbersOfficeHours`), a closed extension
+takes it at once (`TestAnSMSOutsideTheHoursGoesToAClosedExtensionAtOnce`), no schedule is always
+open (`TestAnSMSNumberWithoutOfficeHoursIsAlwaysOpen`), holidays and overrides count
+(`TestAnSMSFollowsHolidaysAndOverridesOfTheHours`), a waiting conversation is not moved
+(`TestAWaitingSMSIsNotMovedWhenTheHoursChange`), a deleted closed destination lets go
+(`TestADeletedClosedDestinationIsReleased`), the schedule cannot be deleted while the number follows
+it (`TestOfficeHoursAnSMSNumberFollowsCannotBeDeleted`) and bad hours are refused
+(`TestAnSMSNumbersOfficeHoursAreChecked`); `files_test.go` the
 file types, uploads, the scanner and clamd's protocol; `sms/sms_test.go` seven's sending, its
 signed webhooks and the test provider. The browser tests let two browsers chat through the real
 server, take an SMS that comes in through the webhook, and save the chat settings.
 
 ## Not built here
 
-WhatsApp, Facebook Messenger and RCS (deferred by the owner), following department hours, a remote
+WhatsApp, Facebook Messenger and RCS (deferred by the owner), an automatic answer outside an SMS
+number's office hours (#517), a remote
 archive for retention, adding an unknown contact to the phonebook from the chat (CHAT-08; a
 supervisor names contacts under Contacts), MMS, and chat reports. Each has an issue.

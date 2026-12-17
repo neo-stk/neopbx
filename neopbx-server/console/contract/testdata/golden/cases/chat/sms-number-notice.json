@@ -126,6 +126,7 @@
     "kind": "json",
     "json": {
      "data": {
+      "closed_destination": null,
       "created_at": "<time>",
       "department_id": "{number}",
       "destination": {
@@ -138,6 +139,7 @@
       "enabled": true,
       "id": "{number}",
       "number": "+493023125005",
+      "schedule_id": "",
       "supervisor_notice_minutes": 15,
       "updated_at": "<time>"
      },

@@ -324,6 +324,9 @@ var (
 	ErrExportFormatInvalid = problem(http.StatusBadRequest, "chat_export_format_invalid")
 	ErrMailAddressInvalid  = problem(http.StatusBadRequest, "chat_mail_address_invalid")
 	ErrMailOff             = problem(http.StatusConflict, "mail_not_configured")
+	// ErrScheduleInvalid refuses an SMS number's office hours with the
+	// code and words a DID's get.
+	ErrScheduleInvalid = problem(http.StatusBadRequest, "schedule_invalid")
 )
 
 func runes(s string) int { return utf8.RuneCountInString(s) }

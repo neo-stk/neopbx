@@ -1,0 +1,388 @@
+{
+ "id": "chat/sms-hours-schedule",
+ "request": {
+  "method": "GET",
+  "path": "/api/schedules?limit=1",
+  "notes": [
+   "sent as owner in every role's turn"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out",
+    "group_admin"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.items[*].state"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "breaks": [
+         {
+          "day": "monday",
+          "end": "12:30",
+          "start": "12:00"
+         },
+         {
+          "day": "tuesday",
+          "end": "12:30",
+          "start": "12:00"
+         },
+         {
+          "day": "wednesday",
+          "end": "12:30",
+          "start": "12:00"
+         },
+         {
+          "day": "thursday",
+          "end": "12:30",
+          "start": "12:00"
+         },
+         {
+          "day": "friday",
+          "end": "12:30",
+          "start": "12:00"
+         }
+        ],
+        "code": "1",
+        "created_at": "<time>",
+        "department_hours": true,
+        "department_id": "{office}",
+        "holiday_sets": [
+         "de",
+         "de-be"
+        ],
+        "holidays": [
+         {
+          "date": "2026-12-24",
+          "end_date": "2026-12-31",
+          "name": "Christmas break",
+          "yearly": true
+         },
+         {
+          "date": "2027-06-09",
+          "end_date": "",
+          "name": "Company outing",
+          "yearly": false
+         }
+        ],
+        "hours": [
+         {
+          "day": "monday",
+          "end": "17:00",
+          "start": "08:00"
+         },
+         {
+          "day": "tuesday",
+          "end": "17:00",
+          "start": "08:00"
+         },
+         {
+          "day": "wednesday",
+          "end": "17:00",
+          "start": "08:00"
+         },
+         {
+          "day": "thursday",
+          "end": "17:00",
+          "start": "08:00"
+         },
+         {
+          "day": "friday",
+          "end": "15:00",
+          "start": "08:00"
+         }
+        ],
+        "id": "{office}",
+        "name": "Fernhill IT office hours",
+        "override": null,
+        "state": {},
+        "time_zone": "Europe/Berlin",
+        "updated_at": "<time>"
+       }
+      ],
+      "limit": 1,
+      "offset": 0,
+      "total": 2
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "user"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.items[*].state"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "breaks": [
+         {
+          "day": "monday",
+          "end": "12:30",
+          "start": "12:00"
+         },
+         {
+          "day": "tuesday",
+          "end": "12:30",
+          "start": "12:00"
+         },
+         {
+          "day": "wednesday",
+          "end": "12:30",
+          "start": "12:00"
+         },
+         {
+          "day": "thursday",
+          "end": "12:30",
+          "start": "12:00"
+         },
+         {
+          "day": "friday",
+          "end": "12:30",
+          "start": "12:00"
+         }
+        ],
+        "code": "1",
+        "created_at": "<time>",
+        "department_hours": true,
+        "department_id": "{file}",
+        "holiday_sets": [
+         "de",
+         "de-be"
+        ],
+        "holidays": [
+         {
+          "date": "2026-12-24",
+          "end_date": "2026-12-31",
+          "name": "Christmas break",
+          "yearly": true
+         },
+         {
+          "date": "2027-06-09",
+          "end_date": "",
+          "name": "Company outing",
+          "yearly": false
+         }
+        ],
+        "hours": [
+         {
+          "day": "monday",
+          "end": "17:00",
+          "start": "08:00"
+         },
+         {
+          "day": "tuesday",
+          "end": "17:00",
+          "start": "08:00"
+         },
+         {
+          "day": "wednesday",
+          "end": "17:00",
+          "start": "08:00"
+         },
+         {
+          "day": "thursday",
+          "end": "17:00",
+          "start": "08:00"
+         },
+         {
+          "day": "friday",
+          "end": "15:00",
+          "start": "08:00"
+         }
+        ],
+        "id": "{file}",
+        "name": "Fernhill IT office hours",
+        "override": null,
+        "state": {},
+        "time_zone": "Europe/Berlin",
+        "updated_at": "<time>"
+       }
+      ],
+      "limit": 1,
+      "offset": 0,
+      "total": 2
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "receptionist",
+    "manager",
+    "system_admin",
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "volatile": [
+    "data.items[*].state"
+   ],
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "breaks": [
+         {
+          "day": "monday",
+          "end": "12:30",
+          "start": "12:00"
+         },
+         {
+          "day": "tuesday",
+          "end": "12:30",
+          "start": "12:00"
+         },
+         {
+          "day": "wednesday",
+          "end": "12:30",
+          "start": "12:00"
+         },
+         {
+          "day": "thursday",
+          "end": "12:30",
+          "start": "12:00"
+         },
+         {
+          "day": "friday",
+          "end": "12:30",
+          "start": "12:00"
+         }
+        ],
+        "code": "1",
+        "created_at": "<time>",
+        "department_hours": true,
+        "department_id": "{number}",
+        "holiday_sets": [
+         "de",
+         "de-be"
+        ],
+        "holidays": [
+         {
+          "date": "2026-12-24",
+          "end_date": "2026-12-31",
+          "name": "Christmas break",
+          "yearly": true
+         },
+         {
+          "date": "2027-06-09",
+          "end_date": "",
+          "name": "Company outing",
+          "yearly": false
+         }
+        ],
+        "hours": [
+         {
+          "day": "monday",
+          "end": "17:00",
+          "start": "08:00"
+         },
+         {
+          "day": "tuesday",
+          "end": "17:00",
+          "start": "08:00"
+         },
+         {
+          "day": "wednesday",
+          "end": "17:00",
+          "start": "08:00"
+         },
+         {
+          "day": "thursday",
+          "end": "17:00",
+          "start": "08:00"
+         },
+         {
+          "day": "friday",
+          "end": "15:00",
+          "start": "08:00"
+         }
+        ],
+        "id": "{number}",
+        "name": "Fernhill IT office hours",
+        "override": null,
+        "state": {},
+        "time_zone": "Europe/Berlin",
+        "updated_at": "<time>"
+       }
+      ],
+      "limit": 1,
+      "offset": 0,
+      "total": 2
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

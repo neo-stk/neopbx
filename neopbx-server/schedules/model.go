@@ -142,4 +142,7 @@ const (
 	// UseRingGroup is a ring group whose calls go elsewhere outside the
 	// hours (#316).
 	UseRingGroup = "ring_group"
+	// UseSMSNumber is an SMS number whose new conversations go to its
+	// closed destination outside the hours (#517).
+	UseSMSNumber = "sms_number"
 )

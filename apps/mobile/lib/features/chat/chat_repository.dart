@@ -930,6 +930,7 @@ class FakeChatRepository implements ChatRepository {
           destinationName: 'Support line',
           enabled: true,
           supervisorNoticeMinutes: 0,
+          scheduleId: '',
           createdAt: '2026-12-06T08:00:00.000Z',
           updatedAt: '2026-12-06T08:00:00.000Z',
         ),

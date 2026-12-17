@@ -213,7 +213,8 @@
 		ivr_menu: 'officehours.use_menu',
 		live_chat_widget: 'officehours.use_widget',
 		queue: 'officehours.use_queue',
-		ring_group: 'officehours.use_ring_group'
+		ring_group: 'officehours.use_ring_group',
+		sms_number: 'officehours.use_sms_number'
 	};
 
 	async function removeSchedule() {
@@ -327,7 +328,9 @@
 				href={link(`/admin/incoming-calls/numbers/${encodeURIComponent(u.id)}`)}>{formatPhone(u.name)}</a
 			>{:else}{formatPhone(u.name)}{/if}{:else if u.kind === 'live_chat_widget' && can('chat.edit')}<a
 			href={link('/admin/messaging/live-chat')}>{u.name}</a
-		>{:else}{u.name}{/if}{/snippet}
+		>{:else if u.kind === 'sms_number'}{#if can('chat.edit')}<a href={link('/admin/messaging/sms')}
+				>{formatPhone(u.name)}</a
+			>{:else}{formatPhone(u.name)}{/if}{:else}{u.name}{/if}{/snippet}
 
 {#if !allowed}
 	<NoAccess />
