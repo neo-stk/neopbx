@@ -619,7 +619,9 @@ wb_healthy=true
 # The safety backup needs room
 wb_restores="0"
 wb_way_back
+# shellcheck disable=SC2329 # the stubs run inside cmd_rollback
 du() { printf '1048576\t%s\n' "$2"; }
+# shellcheck disable=SC2329
 df() { printf 'Filesystem 1K-blocks Used Available Use%% Mounted\n/dev/x 2000000 1500000 500000 75%% /\n'; }
 out=$(wb_rollback)
 check "without room for the safety backup nothing changes" "1 yes" \
