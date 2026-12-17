@@ -331,10 +331,12 @@ windows() {
   printapp=$!
   for _ in $(seq 1 60); do grep -rqs '"event":"start"' "$printhome/NeoPBX/logs" && break; sleep 1; done
   grep -rqs '"event":"start"' "$printhome/NeoPBX/logs" || { cat "$printhome/out.log" >&2; fail "the app a print started did not start"; }
+  # Read for 12 s by the clock: each look starts a PowerShell, which takes a second or more itself
   seen=''
-  for _ in $(seq 1 12); do
+  local until=$((SECONDS + 12))
+  while [ "$SECONDS" -lt "$until" ]; do
     seen="$seen$(powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/tool/windows_app_windows.ps1")" | tr -d '\r' | grep '^NeoPBX' || true)"$'\n'
-    sleep 1
+    sleep 0.5
   done
   grep -q '^NeoPBX|hidden' <<<"$seen" || fail "no main window after a print's start: $seen"
   if grep -q '^NeoPBX|visible' <<<"$seen"; then fail "a print's start showed the main window: $seen"; fi
