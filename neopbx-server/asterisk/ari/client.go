@@ -55,6 +55,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strconv"
 	"strings"
@@ -87,7 +88,8 @@ type Config struct {
 	Subscriptions []string
 	// HTTPClient sends the REST requests. The default has no timeout of
 	// its own; each operation's context limits it, and RequestTimeout
-	// limits a request whose context has no deadline.
+	// limits a request whose context has no deadline. Its idle
+	// connections close after IdleTimeout, before Asterisk closes them.
 	HTTPClient *http.Client
 	// RequestTimeout limits every REST request whose context has no
 	// deadline of its own, and each clean-up request the client sends by
@@ -144,7 +146,7 @@ func New(cfg Config) (*Client, error) {
 		cfg.Subscriptions = []string{"endpoint:PJSIP"}
 	}
 	if cfg.HTTPClient == nil {
-		cfg.HTTPClient = &http.Client{}
+		cfg.HTTPClient = &http.Client{Transport: newTransport()}
 	}
 	if cfg.RequestTimeout <= 0 {
 		cfg.RequestTimeout = 10 * time.Second
@@ -553,30 +555,64 @@ func (c *Client) do(ctx context.Context, op, method, path string, q url.Values, 
 	if len(q) > 0 {
 		target += "?" + q.Encode()
 	}
-	var rd io.Reader
+	var payload []byte
 	if body != nil {
 		b, err := json.Marshal(body)
 		if err != nil {
 			return &asterisk.Error{Op: op, Kind: asterisk.ErrInvalid, Err: err}
 		}
-		rd = bytes.NewReader(b)
+		payload = b
 	}
-	req, err := http.NewRequestWithContext(ctx, method, target, rd)
-	if err != nil {
-		return &asterisk.Error{Op: op, Kind: asterisk.ErrInvalid, Err: err}
-	}
-	req.Header.Set("Authorization", basicAuth(c.cfg.Username, c.cfg.Password))
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	resp, err := c.http.Do(req)
-	if err != nil {
+	rule, again := repeatOf(op, method)
+	repeated := false
+	var resp *http.Response
+	for {
+		var rd io.Reader
+		if payload != nil {
+			rd = bytes.NewReader(payload)
+		}
+		// Whether the connection served a request before and whether any
+		// of the answer came: a reused connection that closes before the
+		// answer is Asterisk closing it as idle (repeat.go)
+		var reused, answered bool
+		trace := &httptrace.ClientTrace{
+			GotConn:              func(i httptrace.GotConnInfo) { reused = i.Reused },
+			GotFirstResponseByte: func() { answered = true },
+		}
+		req, err := http.NewRequestWithContext(httptrace.WithClientTrace(ctx, trace), method, target, rd)
+		if err != nil {
+			return &asterisk.Error{Op: op, Kind: asterisk.ErrInvalid, Err: err}
+		}
+		req.Header.Set("Authorization", basicAuth(c.cfg.Username, c.cfg.Password))
+		if payload != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		resp, err = c.http.Do(req)
+		if err == nil {
+			break
+		}
+		if again && !repeated && reused && !answered && ctx.Err() == nil && closedUnder(err) {
+			// Once more, on a new connection
+			repeated = true
+			c.http.CloseIdleConnections()
+			c.log.Debug("Asterisk closed the connection under a request; sending it again", "op", op, "err", err)
+			continue
+		}
 		return &asterisk.Error{Op: op, Kind: asterisk.ErrUnavailable, Err: err}
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 	if err != nil {
 		return &asterisk.Error{Op: op, Kind: asterisk.ErrUnavailable, Err: err}
+	}
+	if repeated && rule.done != 0 && resp.StatusCode == rule.done {
+		// The first request went through before its connection closed
+		if rule.get && out != nil {
+			if at := createdAt(path, q); at != "" {
+				return c.do(ctx, op, http.MethodGet, at, nil, nil, out, nil)
+			}
+		}
+		return nil
 	}
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		if out != nil && len(bytes.TrimSpace(data)) > 0 {

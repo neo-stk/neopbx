@@ -68,6 +68,25 @@ when the context has none. When the dial request of `Originate` fails, or its cr
 no answer, the client hangs the channel up in the background with its own deadline and returns
 the error at once, so `Originate` never takes longer than its context allows.
 
+Asterisk closes an HTTP connection that stays idle for `session_keep_alive` (15 s by default). The
+client's own HTTP client lets go of an idle connection after `ari.IdleTimeout` (5 s), so a command
+does not go out on a connection Asterisk is closing. When that still happens (the connection served
+a request before and closes under the next one before any byte of the answer), the client sends the
+request once more on a new connection, but only where a second request cannot act twice
+(`asterisk/ari/repeat.go`):
+
+- GET, PUT and DELETE, and the POSTs that set a state (answer, ring, progress, hold, mute, music on
+  hold, variables, presence, the subscription). A second DELETE of something the first removed
+  answers 404, which counts as done; so do 404 for stopping a recording and 422 for taking a
+  channel out of a bridge.
+- The POSTs that make something with an id of ours: a bridge, an originated or created channel and
+  an external media channel. When the first went through, Asterisk answers 409 "already exists" and
+  the client reads the object instead. A second dial of a created channel answers 409, since the
+  channel left the Down state, and counts as done.
+- Never again: playing media (Asterisk takes the same playback id twice and would play it twice),
+  DTMF, redirect, continue, transfer progress, recording, snooping (an existing snoop id fails as
+  500, not as "exists") and adding a channel to a bridge. Those fail as `ErrUnavailable`.
+
 `Client.Run` keeps the connection up. When it breaks, the stream gets `ConnectionLost` and the
 client dials again with a growing pause. After each connect it subscribes the application to
 `endpoint:PJSIP` again (for registration events) and sends `ConnectionRestored`, also after the
