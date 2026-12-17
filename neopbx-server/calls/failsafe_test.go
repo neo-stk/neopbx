@@ -3,12 +3,15 @@
 package calls_test
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 )
 
 // The failsafe is static dialplan that works without the engine: emergency
@@ -211,4 +214,41 @@ func wantInboundTrunk(t *testing.T, pbx *calls.PBX, trunk string) {
 			t.Errorf("the inbound call came in on the trunk %s", other)
 		}
 	}
+}
+
+// noDevices is a directory that cannot answer which device called: the
+// store could not be read yet.
+type noDevices struct{ engine.Directory }
+
+func (noDevices) DeviceByResource(context.Context, string) (engine.Device, error) {
+	return engine.Device{}, errors.New("the store could not be read yet")
+}
+
+// An emergency call the engine hands to the failsafe for want of data
+// reaches the emergency trunk, and the journal keeps it as an emergency
+// call (#329).
+func TestAnEmergencyCallTheEngineHandsToTheFailsafeIsJournalledAsOne(t *testing.T) {
+	t.Parallel()
+	setup := emergencyFormsSetup(false)
+	setup.Extend = func(_ *calls.PBX, _ *engine.Destinations, dir engine.Directory) engine.Directory {
+		return noDevices{dir}
+	}
+	pbx := calls.Start(t, setup)
+	ctx := pbx.Context()
+	out, err := pbx.Phone("a1").Dial(ctx, "112")
+	must(t, err)
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
+	must(t, out.Hangup(ctx))
+	recs, err := pbx.Carrier.Records(ctx)
+	must(t, err)
+	if len(recs) != 1 || !recs[0].Emergency() || recs[0].Number != "112" {
+		t.Fatalf("the carrier saw %+v", recs)
+	}
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	if rec.Outcome != engine.OutcomeFailsafe || !rec.Emergency || rec.Direction != engine.DirectionEmergency || rec.To.Number != "112" {
+		t.Errorf("record: outcome %s, emergency %v, direction %s, to %q", rec.Outcome, rec.Emergency, rec.Direction, rec.To.Number)
+	}
+	pbx.AssertIdle(ctx)
 }
