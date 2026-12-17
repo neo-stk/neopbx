@@ -227,3 +227,135 @@ func TestWebPSizeReadsTheCanvas(t *testing.T) {
 		t.Errorf("the size %v %v", w, h)
 	}
 }
+
+// webSession makes a live chat widget of the main department with one
+// visitor session and answers the session.
+func (w *webWorld) webSession(key string) int64 {
+	w.t.Helper()
+	var sid int64
+	w.tx(func(tx *store.Tx) error {
+		now := store.TimeValue(w.clock.now())
+		wid, err := tx.Insert(w.ctx, `INSERT INTO chat_widgets (department_id, name, public_key, created_at, updated_at) VALUES (?, 'Fernhill IT', ?, ?, ?)`,
+			w.main, key, now, now)
+		if err != nil {
+			return err
+		}
+		sid, err = tx.Insert(w.ctx, `INSERT INTO chat_widget_sessions (widget_id, token_hash, address, created_at, last_seen_at) VALUES (?, ?, '198.51.100.7', ?, ?)`,
+			wid, "hash-"+key, now, now)
+		return err
+	})
+	return sid
+}
+
+// A website visitor's file passes the team chat's checks, belongs to the
+// visitor's session, and goes into a message of that session only once;
+// the agents who read the conversation open it, nobody before.
+func TestVisitorUploadsPassTheChatsChecksAndOnlyTheirSessionSendsThem(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newWebWorld(t, db)
+		bv, dv, mv := w.viewer(w.ben), w.viewer(w.dan), w.viewer(w.mia)
+		pia, ola := w.webSession("pia"), w.webSession("ola")
+		f := must(w.s.UploadWeb(w.ctx, pia, w.main, "C:\\Users\\pia\\screenshot.png", pngOf(t, 5, 4)))
+		if f.Name != "screenshot.png" || f.MediaType != "image/png" || f.SizeBytes == 0 {
+			t.Errorf("the visitor's upload %+v", f)
+		}
+		var uploader, session any
+		if err := db.QueryRow(w.ctx, `SELECT uploader_id, widget_session_id FROM chat_files WHERE id = ?`, mustID(f.ID)).Scan(&uploader, &session); err != nil ||
+			uploader != nil || session == nil {
+			t.Errorf("the upload's owner: account %v, session %v, %v", uploader, session, err)
+		}
+		// The team chat's checks: type by content, no SVG, the size, malware.
+		for name, data := range map[string][]byte{
+			"logo.svg":  []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`),
+			"page.html": []byte("<html><script>alert(1)</script></html>"),
+			"fake.png":  []byte("<html>not a picture</html>"),
+		} {
+			_, err := w.s.UploadWeb(w.ctx, pia, w.main, name, data)
+			wantErr(t, name, err, ErrFileType)
+		}
+		w.tx(func(tx *store.Tx) error {
+			st := DefaultSettings()
+			st.MaxFileBytes = 2048
+			return WriteSettings(w.ctx, tx, st, w.clock.now())
+		})
+		_, err := w.s.UploadWeb(w.ctx, pia, w.main, "big.txt", bytes.Repeat([]byte("a"), 2049))
+		wantErr(t, "a file above the limit", err, ErrFileTooLarge)
+		w.s.o.Scanner = fakeScanner{infected: true}
+		_, err = w.s.UploadWeb(w.ctx, pia, w.main, "eicar.txt", []byte("X5O!P%@AP"))
+		wantErr(t, "an infected file", err, ErrFileInfected)
+		w.s.o.Scanner = nil
+		var refused, uploaded int
+		if err := db.QueryRow(w.ctx, `SELECT COUNT(*) FROM audit_log WHERE action = 'chat.file_refused' AND actor_name = ? AND department_id = ?`,
+			"session-"+idText(pia), w.main).Scan(&refused); err != nil || refused != 1 {
+			t.Errorf("audit entries of the refused file: %d %v", refused, err)
+		}
+		if err := db.QueryRow(w.ctx, `SELECT COUNT(*) FROM audit_log WHERE action = 'chat.file_uploaded' AND actor_name = ? AND target_id = ?`,
+			"session-"+idText(pia), f.ID).Scan(&uploaded); err != nil || uploaded != 1 {
+			t.Errorf("audit entries of the upload: %d %v", uploaded, err)
+		}
+		// Before a message takes it, nobody opens it, the agents included.
+		for name, v := range map[string]Viewer{"ben": bv, "mia": mv} {
+			if _, err := w.s.ReadFile(w.ctx, v, mustID(f.ID)); !errors.Is(err, ErrFileNotFound) {
+				t.Errorf("%s opens the unsent upload: %v", name, err)
+			}
+		}
+		// Another session cannot send it: the whole message is refused.
+		_, err = w.s.ReceiveWeb(w.ctx, WebMessage{SessionID: ola, DepartmentID: w.main, Destination: w.rg(w.ringGroup), Title: "Website",
+			Text: "Look at this", Files: []int64{mustID(f.ID)}})
+		wantErr(t, "another session's file", err, ErrFileNotFound)
+		var msgs int
+		if err := db.QueryRow(w.ctx, `SELECT COUNT(*) FROM chat_messages`).Scan(&msgs); err != nil || msgs != 0 {
+			t.Errorf("the refused message left %d messages, %v", msgs, err)
+		}
+		// Neither can an agent in the team chat.
+		team, _, _ := w.s.Create(w.ctx, bv, act, CreateInput{Kind: KindDirect, AccountID: idText(w.carl)})
+		_, err = w.s.Send(w.ctx, bv, act, mustID(team.ID), SendInput{FileIDs: []string{f.ID}})
+		wantErr(t, "an agent sends the visitor's file", err, ErrAttachmentInvalid)
+		// Pia sends it with no text; the agents of the conversation open it.
+		id := w.visitor(WebMessage{SessionID: pia, DepartmentID: w.main, Destination: w.rg(w.ringGroup), Title: "Website", VisitorName: "Pia",
+			Files: []int64{mustID(f.ID)}})
+		page := must(w.s.Messages(w.ctx, bv, id, 0, 0, 50))
+		if len(page.Items) != 1 || len(page.Items[0].Attachments) != 1 || page.Items[0].Attachments[0].URL != "/api/chat/files/"+f.ID {
+			t.Errorf("the visitor's message %+v", page.Items)
+		}
+		for name, v := range map[string]Viewer{"ben": bv, "mia": mv} {
+			if got, err := w.s.ReadFile(w.ctx, v, mustID(f.ID)); err != nil || got.MediaType != "image/png" || len(got.Data) == 0 {
+				t.Errorf("%s opens the sent file: %v", name, err)
+			}
+		}
+		if _, err := w.s.ReadFile(w.ctx, dv, mustID(f.ID)); !errors.Is(err, ErrFileNotFound) {
+			t.Errorf("dan, who does not read the conversation, opens it: %v", err)
+		}
+		// A file goes into one message only.
+		_, err = w.s.ReceiveWeb(w.ctx, WebMessage{ConversationID: id, SessionID: pia, DepartmentID: w.main, Destination: w.rg(w.ringGroup),
+			Title: "Website", Text: "Again", Files: []int64{mustID(f.ID)}})
+		wantErr(t, "the same file twice", err, ErrFileNotFound)
+		// A message without text and files is refused.
+		_, err = w.s.ReceiveWeb(w.ctx, WebMessage{ConversationID: id, SessionID: pia, DepartmentID: w.main, Destination: w.rg(w.ringGroup), Title: "Website"})
+		wantErr(t, "an empty message", err, ErrBodyEmpty)
+		// An upload no message took is swept after a day with its file; the
+		// sent one stays.
+		unsent := must(w.s.UploadWeb(w.ctx, pia, w.main, "notes.txt", []byte("Router serial 4711")))
+		var token string
+		if err := db.QueryRow(w.ctx, `SELECT token FROM chat_files WHERE id = ?`, mustID(unsent.ID)).Scan(&token); err != nil {
+			t.Fatal(err)
+		}
+		w.clock.add(UnusedFileAge + time.Minute)
+		if n := must(w.s.SweepFiles(w.ctx)); n != 1 {
+			t.Errorf("swept %d, want the unsent visitor upload", n)
+		}
+		if _, err := os.Stat(w.s.filePath(token)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("the swept visitor file is still there: %v", err)
+		}
+		if _, err := w.s.ReadFile(w.ctx, bv, mustID(f.ID)); err != nil {
+			t.Errorf("the sent visitor file was swept: %v", err)
+		}
+		// When the session goes, the sent file stays with its message.
+		if _, err := db.Exec(w.ctx, `DELETE FROM chat_widget_sessions WHERE id = ?`, pia); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.s.ReadFile(w.ctx, bv, mustID(f.ID)); err != nil {
+			t.Errorf("the sent file after the session went: %v", err)
+		}
+	})
+}

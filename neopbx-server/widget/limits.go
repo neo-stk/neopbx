@@ -5,6 +5,25 @@ import (
 	"time"
 )
 
+// The limits of a visitor's files (#616), the same for every widget. The
+// chat's own file size and types (chat settings) count on top.
+const (
+	// MaxFilesPerSession is how many files one visitor session may upload
+	// in all, sent or not; the files of the session in the database count.
+	MaxFilesPerSession = 10
+	// FilesPerMinute is how many files one session may upload a minute.
+	FilesPerMinute = 5
+	// FilesPerHourPerAddress is how many files one client address may
+	// upload an hour, across its sessions and the server's widgets.
+	FilesPerHourPerAddress = 30
+	// MaxFilesPerMessage is how many files one visitor message may carry.
+	MaxFilesPerMessage = 5
+	// UploadsAtOnce is how many visitor uploads the server reads at once,
+	// for all widgets; each is held in memory up to the chat's largest
+	// file.
+	UploadsAtOnce = 4
+)
+
 // counters are the widget's limits: fixed windows per key ("session|<widget>|<address>")
 // and holds of things that are open at once (polls of an address). They
 // live in memory, per process.

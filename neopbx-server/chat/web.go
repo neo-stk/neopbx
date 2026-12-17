@@ -18,7 +18,7 @@ const ChannelWeb = "web"
 
 // WebMessage is a website visitor's message, as the widget hands it on.
 // Every member comes from the server's own records of the session, never
-// from the visitor's browser, except Text and VisitorName.
+// from the visitor's browser, except Text, VisitorName and Files.
 type WebMessage struct {
 	// ConversationID is the conversation the session feeds, 0 for its
 	// first message.
@@ -34,6 +34,9 @@ type WebMessage struct {
 	Title       string
 	VisitorName string
 	Text        string
+	// Files are the session's uploads (UploadWeb) the message takes. Each
+	// must be one of this session's that no message took yet.
+	Files []int64
 	// Offline marks a message of the offline form: nobody was there, and
 	// nobody can answer it in the widget.
 	Offline bool
@@ -59,11 +62,16 @@ func webDepartment(ctx context.Context, q store.Querier, m WebMessage) int64 {
 // ReceiveWeb takes a visitor's message: into the session's conversation
 // while it is open, else into a new external conversation on the channel
 // "web" that waits for the widget's destination by the rules of
-// docs/chat.md. It answers the conversation.
+// docs/chat.md. A message with files may have no text; a file that is
+// not the session's own unsent upload refuses the whole message
+// (ErrFileNotFound). It answers the conversation.
 func (s *Service) ReceiveWeb(ctx context.Context, m WebMessage) (int64, error) {
 	text := strings.TrimSpace(m.Text)
-	if text == "" || m.SessionID <= 0 {
+	if (text == "" && len(m.Files) == 0) || m.SessionID <= 0 {
 		return 0, ErrBodyEmpty
+	}
+	if len(m.Files) > MaxAttachments {
+		return 0, ErrTooManyAttachments
 	}
 	if runes(text) > MaxBodyRunes {
 		text = cut(text, MaxBodyRunes)
@@ -117,6 +125,16 @@ func (s *Service) ReceiveWeb(ctx context.Context, m WebMessage) (int64, error) {
 			VALUES (?, 'contact', ?, ?, 'in', ?)`, c.ID, name, text, store.TimeValue(now))
 		if err != nil {
 			return err
+		}
+		for _, f := range m.Files {
+			res, err := tx.Exec(ctx, `UPDATE chat_files SET message_id = ? WHERE id = ? AND widget_session_id = ? AND message_id IS NULL`,
+				mid, f, m.SessionID)
+			if err != nil {
+				return err
+			}
+			if n, _ := res.RowsAffected(); n != 1 {
+				return ErrFileNotFound
+			}
 		}
 		if err := touch(ctx, tx, &c, mid, now); err != nil {
 			return err

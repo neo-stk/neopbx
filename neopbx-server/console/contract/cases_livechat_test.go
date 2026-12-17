@@ -3,6 +3,7 @@
 package contract_test
 
 import (
+	"encoding/base64"
 	"net/url"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
@@ -95,6 +96,22 @@ func init() {
 			Body: map[string]any{"token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "after_id": "0"}}),
 		visitor(contract.Case{Name: "send-without-chat", Method: "POST", Path: "/widget/v1/w/{key}/messages",
 			Body: map[string]any{"token": "{secret:visitor_token}", "text": "<script>alert(1)</script>"}}),
+		// A visitor's file (#616): kept for the next message; a guessed
+		// token and an SVG are refused, and the message with the file is
+		// refused as offline like any other of this widget.
+		visitor(contract.Case{Name: "upload", Method: "POST", Path: "/widget/v1/w/{key}/files",
+			Multipart: []contract.Part{{Field: "token", Content: []byte("{secret:visitor_token}")},
+				{Field: "file", FileName: "router.png", ContentType: "image/png", Content: tinyPNG}},
+			Capture: map[string]string{"visitor_file": "data.id"}}),
+		visitor(contract.Case{Name: "upload-guessed-token", Method: "POST", Path: "/widget/v1/w/{key}/files",
+			Multipart: []contract.Part{{Field: "token", Content: []byte("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")},
+				{Field: "file", FileName: "router.png", ContentType: "image/png", Content: tinyPNG}}}),
+		visitor(contract.Case{Name: "upload-svg", Method: "POST", Path: "/widget/v1/w/{key}/files",
+			Multipart: []contract.Part{{Field: "token", Content: []byte("{secret:visitor_token}")},
+				{Field: "file", FileName: "logo.svg", ContentType: "image/svg+xml",
+					Content: []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`)}}}),
+		visitor(contract.Case{Name: "send-with-file", Method: "POST", Path: "/widget/v1/w/{key}/messages",
+			Body: map[string]any{"token": "{secret:visitor_token}", "text": "The router blinks red.", "files": []string{"{visitor_file}"}}}),
 		visitor(contract.Case{Name: "call-off", Method: "POST", Path: "/widget/v1/w/{key}/call",
 			Body: map[string]any{"token": "{secret:visitor_token}"}}),
 		visitor(contract.Case{Name: "transcript-before-answer", Method: "POST", Path: "/widget/v1/w/{key}/transcript",
@@ -144,3 +161,6 @@ func init() {
 		contract.Case{Name: "teardown", Method: "DELETE", Path: "/api/live-chat/widgets/{widget}", As: "owner"},
 	)
 }
+
+// tinyPNG is a picture of one pixel.
+var tinyPNG, _ = base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")

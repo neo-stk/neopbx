@@ -80,11 +80,19 @@ var (
 	ErrBusy               = &Problem{Status: http.StatusTooManyRequests, Code: "widget_busy"}
 	ErrChatUnavailable    = &Problem{Status: http.StatusServiceUnavailable, Code: "widget_chat_unavailable"}
 	ErrRateLimited        = &Problem{Status: http.StatusTooManyRequests, Code: "widget_rate_limited"}
+	// ErrFilesInvalid: a message names more than MaxFilesPerMessage
+	// files, or a file id that is not one.
+	ErrFilesInvalid = invalid("widget_files_invalid")
+	// ErrFilesTooMany: the session uploaded MaxFilesPerSession files.
+	ErrFilesTooMany = &Problem{Status: http.StatusTooManyRequests, Code: "widget_files_too_many"}
+	// ErrFilesRateLimited: more files than FilesPerMinute (the session),
+	// FilesPerHourPerAddress (the address) or UploadsAtOnce (the server).
+	ErrFilesRateLimited = &Problem{Status: http.StatusTooManyRequests, Code: "widget_files_rate_limited"}
 )
 
 // Refusals lists every refusal of the package, for the check that each
 // has a text in the language files.
-var Refusals = []error{ErrNotFound, ErrNameInvalid, ErrDestinationInvalid, ErrOriginInvalid, ErrLookInvalid, ErrTextsInvalid, ErrPrechatInvalid, ErrLimitsInvalid, ErrLanguageInvalid, ErrMailInvalid, ErrChallengeInvalid, ErrScheduleInvalid, ErrBlockInvalid, ErrBlockExists, ErrBlockNotFound, ErrBlocked, ErrSessionNotFound, ErrVisitorNotFound, ErrFieldInvalid, ErrMessageInvalid, ErrRatingInvalid, ErrSessionEnded, ErrOffline, ErrCallsOff, ErrTranscriptOff, ErrRatingsOff, ErrChallengeFailed, ErrOriginRefused, ErrBusy, ErrChatUnavailable, ErrRateLimited, ErrBodyInvalid, ErrBodyTooLarge}
+var Refusals = []error{ErrNotFound, ErrNameInvalid, ErrDestinationInvalid, ErrOriginInvalid, ErrLookInvalid, ErrTextsInvalid, ErrPrechatInvalid, ErrLimitsInvalid, ErrLanguageInvalid, ErrMailInvalid, ErrChallengeInvalid, ErrScheduleInvalid, ErrBlockInvalid, ErrBlockExists, ErrBlockNotFound, ErrBlocked, ErrSessionNotFound, ErrVisitorNotFound, ErrFieldInvalid, ErrMessageInvalid, ErrRatingInvalid, ErrSessionEnded, ErrOffline, ErrCallsOff, ErrTranscriptOff, ErrRatingsOff, ErrChallengeFailed, ErrOriginRefused, ErrBusy, ErrChatUnavailable, ErrRateLimited, ErrFilesInvalid, ErrFilesTooMany, ErrFilesRateLimited, ErrBodyInvalid, ErrBodyTooLarge}
 
 // The refusals of the public routes' bodies.
 var (

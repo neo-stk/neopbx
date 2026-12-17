@@ -255,6 +255,38 @@ func randomToken() (string, error) {
 // size and, with a scanner, for malware. A message takes it within a day,
 // or it is swept.
 func (s *Service) Upload(ctx context.Context, v Viewer, act auditlog.Actor, name string, data []byte) (File, error) {
+	return s.upload(ctx, act, fileOwner{account: v.AccountID}, name, data)
+}
+
+// UploadWeb keeps a file a website visitor will send in the live chat,
+// with the checks of Upload. The file belongs to the visitor session: no
+// account uploaded it, so before a message of the session takes it
+// (ReceiveWeb) nobody opens it. departmentID is the widget's, for the
+// audit entry.
+func (s *Service) UploadWeb(ctx context.Context, sessionID, departmentID int64, name string, data []byte) (File, error) {
+	if sessionID <= 0 {
+		return File{}, ErrUploadMissing
+	}
+	return s.upload(ctx, webActor(sessionID), fileOwner{session: sessionID, department: departmentID}, name, data)
+}
+
+// webActor is who writes the audit entries of a website visitor: the
+// server for the visitor session, named by its contact address.
+func webActor(sessionID int64) auditlog.Actor {
+	return auditlog.Actor{Via: auditlog.ViaSystem, Name: webAddress(sessionID)}
+}
+
+// fileOwner is who an upload belongs to until a message takes it: an
+// account of the team chat, or a website visitor's session.
+type fileOwner struct {
+	account    int64
+	session    int64
+	department int64
+}
+
+// upload is Upload and UploadWeb: every upload passes the same checks
+// and is kept the same way.
+func (s *Service) upload(ctx context.Context, act auditlog.Actor, owner fileOwner, name string, data []byte) (File, error) {
 	st, err := ReadSettings(ctx, s.o.DB)
 	if err != nil {
 		return File{}, err
@@ -280,7 +312,7 @@ func (s *Service) Upload(ctx context.Context, v Viewer, act auditlog.Actor, name
 		if infected {
 			_ = s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 				return auditlog.Write(ctx, tx, act, auditlog.Entry{Action: "chat.file_refused", TargetType: "chat_file",
-					Details: map[string]any{"name": name, "signature": sig}})
+					DepartmentID: owner.department, Details: map[string]any{"name": name, "signature": sig}})
 			})
 			return File{}, ErrFileInfected
 		}
@@ -300,17 +332,24 @@ func (s *Service) Upload(ctx context.Context, v Viewer, act auditlog.Actor, name
 	if err := writeFile(path, data); err != nil {
 		return File{}, err
 	}
+	var uploader, session any
+	if owner.account > 0 {
+		uploader = owner.account
+	}
+	if owner.session > 0 {
+		session = owner.session
+	}
 	w, h := dimensions(mediaType, data)
 	var id int64
 	err = s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 		var err error
-		id, err = tx.Insert(ctx, `INSERT INTO chat_files (token, uploader_id, name, media_type, size_bytes, width, height, scan, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, token, v.AccountID, name, mediaType, len(data), w, h, scan, store.TimeValue(s.now()))
+		id, err = tx.Insert(ctx, `INSERT INTO chat_files (token, uploader_id, widget_session_id, name, media_type, size_bytes, width, height, scan, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, token, uploader, session, name, mediaType, len(data), w, h, scan, store.TimeValue(s.now()))
 		if err != nil {
 			return err
 		}
 		return auditlog.Write(ctx, tx, act, auditlog.Entry{Action: "chat.file_uploaded", TargetType: "chat_file", TargetID: idText(id),
-			Details: map[string]any{"name": name, "media_type": mediaType, "size_bytes": len(data), "scan": scan}})
+			DepartmentID: owner.department, Details: map[string]any{"name": name, "media_type": mediaType, "size_bytes": len(data), "scan": scan}})
 	})
 	if err != nil {
 		_ = os.Remove(path)

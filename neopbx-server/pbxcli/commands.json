@@ -23130,6 +23130,10 @@
       "reason": "A route of the widget on a website, for a visitor's browser on a site the widget lists; nobody calls it from a shell."
     },
     {
+      "route": "POST /widget/v1/w/{key}/files",
+      "reason": "A route of the widget on a website, for a visitor's browser on a site the widget lists; nobody calls it from a shell."
+    },
+    {
       "route": "POST /widget/v1/w/{key}/end",
       "reason": "A route of the widget on a website, for a visitor's browser on a site the widget lists; nobody calls it from a shell."
     },

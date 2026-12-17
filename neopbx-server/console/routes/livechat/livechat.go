@@ -103,6 +103,11 @@ func fail(w http.ResponseWriter, r *http.Request, where string, err error) {
 		routeutil.Fail(w, r, p.Status, "api_errors."+p.Code, p.Code)
 		return
 	}
+	// The chat's refusals of a visitor's file or message (chat_file_*).
+	if p, ok := chat.AsProblem(err); ok {
+		routeutil.Fail(w, r, p.Status, "api_errors."+p.Code, p.Code)
+		return
+	}
 	routeutil.Internal(w, r, where, err)
 }
 

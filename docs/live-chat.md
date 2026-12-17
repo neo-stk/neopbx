@@ -92,7 +92,8 @@ internet:
 | `POST w/{key}/challenge` | A challenge before a new chat or an offline message |
 | `POST w/{key}/sessions` | A new chat with the pre-chat fields and the answer to the challenge; answers the token |
 | `POST w/{key}/poll` | Messages after an id; waits up to 25 seconds for one, and keeps the visitor's page and title |
-| `POST w/{key}/messages` | A message of the visitor |
+| `POST w/{key}/messages` | A message of the visitor, with the ids of its files |
+| `POST w/{key}/files` | A file of the visitor for their next message ([Files](#files)) |
 | `POST w/{key}/end`, `rating`, `transcript` | End the chat, rate it, have it mailed |
 | `POST w/{key}/offline` | A message of the offline form, with the answer to a challenge |
 | `POST w/{key}/call` | A grant for a call (below) |
@@ -104,7 +105,7 @@ What they hold to:
   outside a browser can fake the header; it then meets the limits and the challenge like everyone
   else, and gets only what a visitor gets.
 - **No preflight, no cookies.** Writes are `POST` with a JSON body as `text/plain` (or
-  `application/json`) and no custom header. No route reads or sets a cookie: the token travels in
+  `application/json`), or a file as `multipart/form-data`, and no custom header. No route reads or sets a cookie: the token travels in
   the body. A request that carries the console's session cookie needs its CSRF token like every
   other write, so a page cannot use a signed-in agent's session.
 - **Sessions.** A token is 256 random bits; the store keeps only its SHA-256, and the token says
@@ -113,7 +114,7 @@ What they hold to:
 - **Sizes and kinds.** Bodies are at most 16 KB of JSON without unknown members. Messages are text
   up to 2000 characters, names up to 80, phone numbers up to 30 of digits and `+ -()/`, mail
   addresses up to 254. Control characters and the Unicode direction overrides are taken out, so a
-  visitor cannot turn around what an agent reads. The widget sends no files yet.
+  visitor cannot turn around what an agent reads. Files have their own rules ([Files](#files)).
 - **Limits.** Every address may make 240 public requests a minute in all, hold 20 polls open, start
   the widget's new chats per hour, send its messages per minute and start its calls per hour. A
   refusal is 429 with `Retry-After`. IPv6 addresses count per `/64`. On top of that each widget holds
@@ -137,6 +138,41 @@ What they hold to:
 - **No markup anywhere.** The server stores and hands on text. The console shows visitor input
   with Svelte's text binding, and the visitor's page is a link only when it lies on one of the
   widget's sites (`page_on_site`). Mails escape it in their HTML part.
+
+### Files
+
+A visitor sends a file in two steps, like an agent in the team chat: the upload, then a message
+that names it.
+
+- **Upload.** `POST w/{key}/files` takes a `multipart/form-data` form: the field `token` first, then
+  one file part `file`, nothing after it. The route checks the widget, the origin, the department's
+  blocks and the session before it reads the file, and reads no more than the chat's largest file
+  (`chat.max_file_bytes`) and a few KB for the form (413 `widget_body_too_large`). It answers the
+  file's `id`, `name`, `media_type` and `size_bytes`.
+- **Checks.** The file passes the team chat's checks ([chat.md](chat.md#files)) in the same
+  function (`chat.UploadWeb`): the types the chat takes, each only when its content matches its
+  name, so SVG, HTML and anything else a browser would run stay refused
+  (415 `chat_file_type_refused`); the size; and clamd when it is set (422 `chat_file_infected`,
+  503 `chat_scan_failed`). Each upload writes the audit entry `chat.file_uploaded`, malware
+  `chat.file_refused`, by the system with the session's contact address (`session-<id>`) as the
+  actor's name and the widget's department.
+- **Limits.** A session uploads at most 10 files in all (429 `widget_files_too_many`) and 5 a
+  minute, and an address at most 30 an hour across its sessions and the server's widgets
+  (429 `widget_files_rate_limited`, IPv6 per `/64`). The server reads at most 4 visitor uploads at
+  once. Refused files count too. The numbers are constants in `widget/limits.go`.
+- **Sending.** `POST w/{key}/messages` takes `files`, at most 5 ids of the session's uploads; a
+  message with files may have no text, and the visitor's own copy then names the files. Each file
+  must be an upload of the same session that no message took yet, or the whole message is refused
+  (404 `chat_file_not_found`); a file goes into one message only.
+- **The agents.** The file is a file of the visitor's message in the chat (`chat_files` with the
+  session in `widget_session_id` and no uploader), opened through `GET /api/chat/files/{id}` by
+  whoever reads the conversation, pictures inline and everything else as a download. Until a
+  message takes it nobody opens it. An upload no message takes within a day is deleted with the
+  chat's other unused uploads; when the session is deleted, sent files stay with their messages
+  until the chat's retention deletes those.
+
+The widget does not offer files yet, and the visitor does not get the files back to read; both
+follow.
 
 ### The challenge
 
@@ -179,6 +215,7 @@ type Inbox interface {
 	Deliver(ctx context.Context, d Delivery) (conversationID int64, err error)
 	Ended(ctx context.Context, conversationID, sessionID int64, byAgent bool) error
 	Staffed(ctx context.Context, departmentID int64, d calling.Destination) bool
+	Upload(ctx context.Context, u FileUpload) (File, error)
 }
 ```
 
@@ -326,6 +363,10 @@ cd ../web-ui && npx vitest run tests/unit/livechat tests/unit/widget
 
 - `chat/web_test.go`: who a visitor's conversation is offered to and who reads it, by department;
   answers back through the channel, closes and deletes, a visitor's end, and `Staffed`.
+- `chat/files_test.go`: a visitor's uploads pass the team chat's checks, go into a message of their
+  session once, are opened only by the conversation's readers and are swept unsent.
+- `console/livechat_files_test.go`: the file route through the server: refused bodies, files and
+  sessions, the limits per session and address, and what the agents open.
 - `console/livechat_inbox_test.go`: the whole path through the server with the real chat, the
   visitor's facts by department, nobody to answer, the retention, office hours in use and a call
   destination that goes.

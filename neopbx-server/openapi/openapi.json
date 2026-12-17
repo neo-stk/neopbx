@@ -61270,7 +61270,7 @@
           "live_chat"
         ],
         "summary": "Send a visitor's message",
-        "description": "At most 2000 characters of text; it goes to the agents as text. Needs no sign-in. Answers only a request whose Origin is one of the widget's allowed origins (403 widget_origin_refused), with Access-Control-Allow-Origin for it; a widget that is off or not there is 404 widget_not_found.",
+        "description": "At most 2000 characters of text; it goes to the agents as text. files names at most 5 of the session's uploads (POST /widget/v1/w/{key}/files) that no message took yet; a message with files may have no text. A file that is not such an upload refuses the whole message (404 chat_file_not_found); more than 5 files, or an id that is none, is 400 widget_files_invalid. Needs no sign-in. Answers only a request whose Origin is one of the widget's allowed origins (403 widget_origin_refused), with Access-Control-Allow-Origin for it; a widget that is off or not there is 404 widget_not_found.",
         "security": [],
         "parameters": [
           {
@@ -61291,8 +61291,7 @@
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "token",
-                  "text"
+                  "token"
                 ],
                 "properties": {
                   "token": {
@@ -61300,6 +61299,15 @@
                   },
                   "text": {
                     "type": "string"
+                  },
+                  "files": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string",
+                      "description": "An id: digits as text."
+                    },
+                    "description": "The ids of the session's uploads the message takes."
                   }
                 }
               }
@@ -61309,8 +61317,7 @@
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "token",
-                  "text"
+                  "token"
                 ],
                 "properties": {
                   "token": {
@@ -61318,6 +61325,15 @@
                   },
                   "text": {
                     "type": "string"
+                  },
+                  "files": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string",
+                      "description": "An id: digits as text."
+                    },
+                    "description": "The ids of the session's uploads the message takes."
                   }
                 }
               }
@@ -61364,6 +61380,104 @@
             "$ref": "#/components/responses/Error"
           },
           "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
+    "/widget/v1/w/{key}/files": {
+      "post": {
+        "operationId": "uploadWidgetFile",
+        "tags": [
+          "live_chat"
+        ],
+        "summary": "Upload a visitor's file to send",
+        "description": "A multipart form with the field token first and then one file part named file, the only one. The file passes the team chat's checks: PDF, Office and OpenDocument files, plain text and CSV, PNG, JPEG, GIF and WebP, whose content matches the name, up to `chat.max_file_bytes`; with a clamd set, checked for malware. A message of the same session takes it (files of POST /widget/v1/w/{key}/messages) within a day, or it is deleted; until then nobody opens it, after it the agents who read the conversation do. A session uploads at most 10 files, 5 a minute, and an address at most 30 an hour across its sessions (429 widget_files_too_many, widget_files_rate_limited). Writes `chat.file_uploaded`, or `chat.file_refused` for malware, by the system for the session. 400 widget_body_invalid; 404 widget_session_not_found; 409 widget_session_ended; 413 widget_body_too_large or chat_file_too_large; 415 widget_body_invalid (not a multipart form) or chat_file_type_refused; 422 chat_file_infected; 503 chat_scan_failed or widget_chat_unavailable. Needs no sign-in. Answers only a request whose Origin is one of the widget's allowed origins (403 widget_origin_refused), with Access-Control-Allow-Origin for it; a widget that is off or not there is 404 widget_not_found.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The widget's public key."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token",
+                  "file"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "description": "The session's token; the first part of the form."
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Kept until a message takes it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/WidgetFile"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
             "$ref": "#/components/responses/Error"
           },
           "503": {
@@ -92385,6 +92499,33 @@
           "waiting": {
             "type": "boolean",
             "description": "The first message went to the agents."
+          }
+        }
+      },
+      "WidgetFile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "media_type",
+          "size_bytes"
+        ],
+        "description": "A visitor's upload, for the files of a message.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "An id: digits as text."
+          },
+          "name": {
+            "type": "string",
+            "description": "The file's name without a path, at most 120 characters."
+          },
+          "media_type": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer"
           }
         }
       },
