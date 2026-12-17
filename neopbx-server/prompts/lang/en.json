@@ -70,6 +70,7 @@
  "queue.callback_enter_number": "Please enter the number we should call, then press the hash key.",
  "queue.callback_registered": "Thank you. We will call you back as soon as possible. Goodbye.",
  "queue.callback_announce": "This is the callback you asked for. Please hold, you are being connected.",
+ "queue.mobile_offer": "A call from queue {queue}. To take it, press {key}.",
  "queue.full": "Our queue is full at the moment. Please try again later.",
  "queue.no_agents": "Nobody is available to take your call at the moment.",
  "queue.leave_message": "Please leave a message after the tone, and we will call you back.",

@@ -8497,6 +8497,8 @@
     "reset_title": "重置计数器",
     "reset_weekly": "每周",
     "ring_invalid": "请使用 5 到 600 秒。",
+    "ring_mobiles": "同时呼叫坐席的手机号码",
+    "ring_mobiles_hint": "仅限状态设置为呼叫手机的坐席。坐席在手机上按 1 接听；接听的语音信箱不会接走来电。",
     "ring_seconds": "每次分配的振铃时间（秒）",
     "save": "保存",
     "saved_done": "已保存队列 {name}。",

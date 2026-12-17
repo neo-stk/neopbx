@@ -8497,6 +8497,8 @@
     "reset_title": "Resetează contoarele",
     "reset_weekly": "În fiecare săptămână",
     "ring_invalid": "Folosește 5–600 de secunde.",
+    "ring_mobiles": "Sună pe mobilele agenților",
+    "ring_mobiles_hint": "Doar pentru agenții al căror status sună mobilul. Agentul preia apelul apăsând 1; o căsuță vocală care răspunde nu preia nimic.",
     "ring_seconds": "Sună fiecare ofertă timp de (secunde)",
     "save": "Salvează",
     "saved_done": "Coada {name} a fost salvată.",

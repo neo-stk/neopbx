@@ -127,7 +127,18 @@ number are not offered a callback.
   log-in: the caller hears "You are not allowed to use this feature", and the call ends.
 - In the console: My queues (`/phone/queues`, under **Phone**) for one's own queues, logins and break; the live view of
   a queue for supervisors with `queue.agents`.
-- Agent states: `available`, `ringing`, `busy` (on any call), `wrap_up`, `on_break`, `logged_out`.
+- Mobiles: a queue with `ring_mobiles` (**Ring agents' mobile numbers**, off by default) rings an
+  agent's mobile number together with their devices, while the agent's current status has "Ring my
+  mobile" on and a mobile number is set. It goes out over the agent's outbound route with its
+  rights and limits. When the mobile answers, the agent hears `queue.mobile_offer` ("A call from
+  queue 801. To take it, press 1.") and has 10 seconds to press 1. Until then the caller hears
+  none of it; without the key the mobile leg goes (a mailbox that answers takes nothing) and the
+  devices ring on. With the key the devices stop and the call counts as answered by the agent:
+  the live board shows them busy, wrap-up and the queue's recording rules apply. The mobile leg
+  stops when a device answers or the offer ends, and rings only while a device of the agent rings.
+  A queue never follows an agent's forward rules (busy, always, no answer).
+- Agent states: `available`, `ringing`, `busy` (on any call, or talking on their mobile),
+  `wrap_up`, `on_break`, `logged_out`.
 - After a queue call ends, the agent stays in `wrap_up` for the queue's `wrap_up_seconds`.
 
 ### Office hours

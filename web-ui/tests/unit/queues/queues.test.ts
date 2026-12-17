@@ -76,6 +76,7 @@ const queue: Queue = {
 	callback_prefix: '',
 	leave_prompts: true,
 	followup_days: 7,
+	ring_mobiles: false,
 	schedule_id: '',
 	supervisor_mails: ['callback_failed'],
 	priority_callers: ['+4930231255*'],

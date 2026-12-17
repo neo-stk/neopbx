@@ -26,6 +26,10 @@ type Options struct {
 	// an automatic logout) for the store. It is called from the engine's
 	// loop and must not block.
 	Persist func(AgentChange)
+	// Mobile answers whether an offer to the agent rings their mobile too
+	// and how to dial it, for a queue that rings mobiles (#313); nil rings
+	// none. It is called from the engine's loop and must answer quickly.
+	Mobile func(c *engine.Call, extensionID string) (engine.Decision, bool)
 	// Notify gets the notices a queue's supervisors may be mailed about
 	// (#307). It is called from the engine's loop and must not block; nil
 	// drops them.
@@ -155,8 +159,11 @@ type caller struct {
 	internal bool
 	name     string
 	ringers  map[string]*engine.Ringer
-	tried    map[string]bool
-	start    int
+	// mobiles are the outside legs of offers to agents' mobiles (#313),
+	// by extension; each lives only while its offer's devices ring.
+	mobiles map[string]*mobileOffer
+	tried   map[string]bool
+	start   int
 	// holdOffers is set while an intro that must be heard in full plays.
 	holdOffers  bool
 	retryCancel func()
@@ -196,6 +203,12 @@ func New(opts Options) *Manager {
 		queues:  map[string]*queueState{}, agents: map[string]*agentState{},
 		overlay: map[overlayKey]bool{}, lampState: map[Lamp]bool{},
 	}
+}
+
+// SetMobile sets Options.Mobile: how an offer rings the agent's mobile
+// (#313). Call it before Attach.
+func (m *Manager) SetMobile(fn func(c *engine.Call, extensionID string) (engine.Decision, bool)) {
+	m.opts.Mobile = fn
 }
 
 // Attach starts the Manager on an engine: it loads the configuration
@@ -771,6 +784,7 @@ func (m *Manager) offer(cl *caller, mb *member) bool {
 		return false
 	}
 	cl.ringers[mb.ext] = r
+	m.ringMobile(cl, mb.ext)
 	m.agents[mb.ext].offer = cl
 	c.After(offerTimer+mb.ext, cl.q.cfg.Ring)
 	cl.app.segment(c)
@@ -871,6 +885,7 @@ func (m *Manager) talkEnded(queueID, ext string, talk time.Duration) {
 // offerEnded handles an offer that ended without an answer.
 func (m *Manager) offerEnded(cl *caller, ext string, result engine.LegResult) {
 	delete(cl.ringers, ext)
+	m.dropMobile(cl.call, cl, ext, engine.LegCancelled)
 	cl.call.Cancel(offerTimer + ext)
 	if a := m.agents[ext]; a != nil && a.offer == cl {
 		a.offer = nil

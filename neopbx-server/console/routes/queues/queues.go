@@ -249,6 +249,7 @@ type fields struct {
 	FollowupDays            *int       `json:"followup_days"`
 	ScheduleID              *string    `json:"schedule_id"`
 	SupervisorMails         *[]string  `json:"supervisor_mails"`
+	RingMobiles             *bool      `json:"ring_mobiles"`
 	CallbackPrefix          *string    `json:"callback_prefix"`
 	PriorityCallers         *[]string  `json:"priority_callers"`
 	TimeoutDestination      optDest    `json:"timeout_destination"`
@@ -303,6 +304,7 @@ func (f fields) apply(x *queuestore.Queue) error {
 	set(&x.FollowupDays, f.FollowupDays)
 	set(&x.ScheduleID, f.ScheduleID)
 	set(&x.SupervisorMails, f.SupervisorMails)
+	set(&x.RingMobiles, f.RingMobiles)
 	set(&x.CallbackPrefix, f.CallbackPrefix)
 	set(&x.PriorityCallers, f.PriorityCallers)
 	set(&x.StatsReset, f.StatsReset)

@@ -8497,6 +8497,8 @@
     "reset_title": "Számlálók nullázása",
     "reset_weekly": "Minden héten",
     "ring_invalid": "Használj 5–600 másodpercet.",
+    "ring_mobiles": "Az ügynökök mobilszámainak csengetése",
+    "ring_mobiles_hint": "Csak azoknál az ügynököknél, akiknek az állapota csengeti a mobiljukat. Az ügynök az 1-es gombbal veszi fel a hívást; a válaszoló hangposta semmit sem vesz fel.",
     "ring_seconds": "Minden ajánlat csengetése (másodperc)",
     "save": "Mentés",
     "saved_done": "{name} várólista mentve.",

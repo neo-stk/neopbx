@@ -8497,6 +8497,8 @@
     "reset_title": "Remettre les compteurs à zéro",
     "reset_weekly": "Chaque semaine",
     "ring_invalid": "Utilisez 5 à 600 secondes.",
+    "ring_mobiles": "Faire sonner les mobiles des agents",
+    "ring_mobiles_hint": "Seulement pour les agents dont le statut fait sonner leur mobile. L'agent prend l'appel en appuyant sur 1 ; une messagerie qui répond ne prend rien.",
     "ring_seconds": "Faire sonner chaque offre pendant (secondes)",
     "save": "Enregistrer",
     "saved_done": "File {name} enregistrée.",

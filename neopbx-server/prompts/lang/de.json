@@ -70,6 +70,7 @@
  "queue.callback_enter_number": "Bitte geben Sie die Rufnummer ein, unter der wir Sie erreichen, und drücken Sie danach die Rautetaste.",
  "queue.callback_registered": "Vielen Dank. Wir rufen Sie so schnell wie möglich zurück. Auf Wiederhören.",
  "queue.callback_announce": "Hier ist der Rückruf, um den Sie gebeten haben. Bitte bleiben Sie dran, Sie werden verbunden.",
+ "queue.mobile_offer": "Ein Anruf aus der Warteschlange {queue}. Um ihn anzunehmen, drücken Sie die Taste {key}.",
  "queue.full": "Unsere Warteschlange ist zurzeit voll. Bitte versuchen Sie es später noch einmal.",
  "queue.no_agents": "Zurzeit ist niemand erreichbar, der Ihren Anruf annehmen kann.",
  "queue.leave_message": "Bitte hinterlassen Sie nach dem Signalton eine Nachricht, wir rufen Sie zurück.",

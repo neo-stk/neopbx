@@ -8497,6 +8497,8 @@
     "reset_title": "Tellers resetten",
     "reset_weekly": "Elke week",
     "ring_invalid": "Gebruik 5 tot 600 seconden.",
+    "ring_mobiles": "Mobiele nummers van agents laten overgaan",
+    "ring_mobiles_hint": "Alleen voor agents van wie de status hun mobiel laat overgaan. De agent neemt het gesprek daar aan met 1; een voicemail die opneemt, neemt niets aan.",
     "ring_seconds": "Elk aanbod laten overgaan gedurende (seconden)",
     "save": "Opslaan",
     "saved_done": "Wachtrij {name} opgeslagen.",

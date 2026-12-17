@@ -8497,6 +8497,8 @@
     "reset_title": "Azzera contatori",
     "reset_weekly": "Ogni settimana",
     "ring_invalid": "Usa da 5 a 600 secondi.",
+    "ring_mobiles": "Far squillare i cellulari degli agenti",
+    "ring_mobiles_hint": "Solo per gli agenti il cui stato fa squillare il cellulare. L'agente prende la chiamata premendo 1; una segreteria che risponde non prende nulla.",
     "ring_seconds": "Fai squillare ogni offerta per (secondi)",
     "save": "Salva",
     "saved_done": "Coda {name} salvata.",

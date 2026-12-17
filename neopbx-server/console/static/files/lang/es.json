@@ -8497,6 +8497,8 @@
     "reset_title": "Restablecer contadores",
     "reset_weekly": "Cada semana",
     "ring_invalid": "Usa de 5 a 600 segundos.",
+    "ring_mobiles": "Hacer sonar los móviles de los agentes",
+    "ring_mobiles_hint": "Solo para agentes cuyo estado hace sonar su móvil. El agente toma la llamada pulsando 1; un buzón que conteste no toma nada.",
     "ring_seconds": "Hacer sonar cada oferta durante (segundos)",
     "save": "Guardar",
     "saved_done": "Cola {name} guardada.",

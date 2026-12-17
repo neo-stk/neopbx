@@ -79,6 +79,8 @@ const queueEntries = {
 	leave_prompts: v.boolean(),
 	/** Days abandoned calls stay on the team's follow-up list; 0 keeps none */
 	followup_days: v.number(),
+	/** Ring agents' mobiles too, while their status rings the mobile */
+	ring_mobiles: v.boolean(),
 	/** The office hours the queue follows; "" for none */
 	schedule_id: v.string(),
 	/** The events the queue mails its supervisors about */

@@ -47,7 +47,7 @@ Each extension has a profile per status; a status without one has the defaults o
 |---|---|---|
 | `no_answer_seconds` | How long the devices ring before the call counts as not answered; 0 takes the extension's ring time (`ring_seconds`), else 30 seconds | 0 |
 | `ring_devices` | Ring the extension's devices; off sends every call to the no-answer rule at once. Do not disturb never rings them | on, off for `dnd` |
-| `ring_mobile` | Ring the mobile number together with the devices | off |
+| `ring_mobile` | Ring the mobile number together with the devices; a queue that rings mobiles does too ([queues.md](queues.md)) | off |
 | `accept_multiple_calls` | Ring while the extension is on a call (call waiting); off takes the busy rule | on, off for `dnd` |
 | `push` | The apps get a push for incoming calls | on, off for `dnd` |
 | `ignore_ring_group_calls` | Ring groups leave the extension out (do not disturb always does) | off |

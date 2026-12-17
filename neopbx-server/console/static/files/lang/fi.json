@@ -8497,6 +8497,8 @@
     "reset_title": "Nollaa laskurit",
     "reset_weekly": "Joka viikko",
     "ring_invalid": "Käytä 5–600 sekuntia.",
+    "ring_mobiles": "Soita agenttien matkapuhelimiin",
+    "ring_mobiles_hint": "Vain agenteille, joiden tila soittaa heidän matkapuhelimeensa. Agentti ottaa puhelun painamalla 1; vastaava vastaaja ei ota mitään.",
     "ring_seconds": "Soita jokaista tarjousta (sekuntia)",
     "save": "Tallenna",
     "saved_done": "Jono {name} tallennettu.",

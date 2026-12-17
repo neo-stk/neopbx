@@ -8497,6 +8497,8 @@
     "reset_title": "重設計數器",
     "reset_weekly": "每週",
     "ring_invalid": "請使用 5 到 600 秒。",
+    "ring_mobiles": "同時撥打專員的手機號碼",
+    "ring_mobiles_hint": "僅限狀態設定為撥打手機的專員。專員在手機上按 1 接聽；接聽的語音信箱不會接走來電。",
     "ring_seconds": "每次分配的響鈴時間（秒）",
     "save": "儲存",
     "saved_done": "已儲存佇列 {name}。",

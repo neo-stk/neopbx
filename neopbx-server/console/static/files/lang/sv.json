@@ -8497,6 +8497,8 @@
     "reset_title": "Nollställ räknare",
     "reset_weekly": "Varje vecka",
     "ring_invalid": "Använd 5 till 600 sekunder.",
+    "ring_mobiles": "Ring agenternas mobilnummer",
+    "ring_mobiles_hint": "Bara för agenter vars status låter mobilen ringa. Agenten tar samtalet där genom att trycka 1; en röstbrevlåda som svarar tar inget.",
     "ring_seconds": "Ring varje erbjudande i (sekunder)",
     "save": "Spara",
     "saved_done": "Kön {name} har sparats.",
