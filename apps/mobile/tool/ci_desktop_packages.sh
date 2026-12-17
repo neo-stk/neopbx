@@ -339,7 +339,7 @@ windows() {
   grep -q '^NeoPBX|hidden' <<<"$seen" || fail "no main window after a print's start: $seen"
   if grep -q '^NeoPBX|visible' <<<"$seen"; then fail "a print's start showed the main window: $seen"; fi
   grep -q '^NeoPBX Fax|visible' <<<"$seen" || fail "a print's start showed no fax window: $seen"
-  shown="$(cat "$printhome"/NeoPBX/logs/* 2>/dev/null | grep -m1 '"step":"window","kind":"show"' | sed 's/.*"t":"\([^"]*\)".*/\1/')"
+  shown="$(cat "$printhome"/NeoPBX/logs/* 2>/dev/null | sed -n '/"step":"window","kind":"show"/{s/.*"t":"\([^"]*\)".*/\1/p;q;}')"
   [ -n "$shown" ] || fail "the app logged no fax window shown after a print's start"
   shown=$(( $(date -u -d "$shown" +%s%3N) - launched ))
   echo "installer: the fax window showed ${shown} ms after a print started the app"
