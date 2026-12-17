@@ -34,7 +34,7 @@ country). What one holds:
 | `offline_form`, `offline_mail_to` | The form for a message when nobody is there; its messages go into the chat and, with an address, by mail. |
 | `ratings_enabled`, `transcript_enabled` | Ask for a rating at the end; let the visitor have the chat mailed once, after an agent answered. |
 | `challenge` | `proof_of_work` (default) or `off`; see below. |
-| `limits` | New chats per address and hour (1 to 120), messages per chat and minute (1 to 60), calls per address and hour (1 to 30), calls at once (1 to 50), the longest call (60 to 14400 seconds), chats nobody answered yet that the widget holds at once (`waiting_chats`, 1 to 500, 20 by default) and the minutes until such a chat ends (`answer_minutes`, 1 to 1440, 30 by default); see [A flood of chats](#a-flood-of-chats). |
+| `limits` | New chats per address and hour (1 to 120), messages per chat and minute (1 to 60), calls per address and hour (1 to 30), calls at once (1 to 50), the longest call (60 to 14400 seconds), chats nobody answered yet that the widget holds at once (`waiting_chats`, 1 to 500, 20 by default), the minutes until such a chat ends (`answer_minutes`, 1 to 1440, 30 by default), new chats per address and day (`chats_per_day`, 1 to 1000, 10 by default) and new chats of the widget per day from all addresses (`widget_chats_per_day`, 1 to 10000, 500 by default); see [A flood of chats](#a-flood-of-chats). A change that leaves out `waiting_chats`, `answer_minutes` or the two daily limits keeps their defaults, and widgets saved before the daily limits have them too. |
 | `visitor_files_mb_per_day` | Files from visitors per day: how many MB of files all the widget's visitors may upload in 24 hours together, 0 to 10000, 200 by default; 0 takes no files ([Files](#files)). |
 
 `public_key` names the widget on the website. Giving it a new key (`POST .../key`) stops the old
@@ -313,6 +313,15 @@ not who may write:
 - **Few pushes.** New chats push each agent once in two minutes, whatever the widget, unless the
   agent opened the chat list since. Further messages of a chat nobody answered push nobody; the list
   shows them. A chat an agent answered pushes like any conversation.
+- **A day's chats.** One address starts at most `chats_per_day` (10 by default) new chats on a
+  widget in 24 hours, an IPv6 address together with its `/64`, and the widget takes at most
+  `widget_chats_per_day` (500 by default) from all addresses together. The 24 hours count from the
+  first new chat; a new chat is a chat that reached the agents, so sessions without a message and
+  offline messages do not count. Over either limit the widget is offline for that visitor: the
+  public config answers `online: false`, a new chat is refused with 409 `widget_offline`, and the
+  widget shows its offline form, which keeps what the visitor typed. Blocked addresses are refused
+  before the limits and do not count. Like the other limits, the counts are kept in memory, so a
+  restart of the server starts them again.
 - **Unanswered chats end.** A chat nobody answered within `answer_minutes` (30 by default) ends: the
   visitor reads "Nobody could answer in time. Leave us a message and we will get back to you." with
   the offline form, and the conversation closes with "Nobody answered in time." Its supervisors find
@@ -320,7 +329,8 @@ not who may write:
 
 What a script with a whole IPv6 `/48` (65,536 `/64`s) can still do against one widget with the
 defaults: put 20 chats into the agents' list at once, then about 20 more each half hour as the
-earlier ones end, so never more than 20 at a time; make each agent's phone ring for them at most
+earlier ones end, so never more than 20 at a time and at most 500 in a day, after which the widget
+offers only its offline form until the day is over; make each agent's phone ring for them at most
 once every two minutes, however many widgets the company has; and keep the widget's chat answering
 busy to honest visitors for as long as it keeps 20 chats waiting. Those visitors can still leave a
 message with the offline form. The challenge costs it about a million hashes per chat while the
@@ -438,6 +448,11 @@ cd ../web-ui && npx vitest run tests/unit/livechat tests/unit/widget
   offline form and office hours, per-department visitor blocks (with step-up, listing, lifting,
   expiry, IPv6 /64 matching, multi-company isolation and audit entries), departments kept apart,
   and call grants that reach only the destination.
+- `console/livechat_daily_test.go`: the daily limits through the server: an address's chats a day,
+  shared by its `/64` and not by another, refused as offline with the offline form still open, and
+  allowed again after 24 hours; the widget's chats a day for everybody; a blocked address refused
+  as blocked and not counted; widgets saved without the daily limits and changes that leave them
+  out read the defaults; bounds refused with `widget_limits_invalid`.
 - `console/sipws/guest_test.go`: the guest socket opens once for its origin, passes only one call
   and ends with it.
 - `engine/guest_test.go`: a guest call reaches only its grant's destination; without a grant or
@@ -451,7 +466,8 @@ cd ../web-ui && npx vitest run tests/unit/livechat tests/unit/widget
   after the widget's seconds and its button calls, not with 0 seconds or without calls, not once
   an agent wrote or the visitor called; it goes away when an agent writes and when the chat ends,
   comes once per chat across a reload, counts from the first message across a reload, and counts
-  in the server's time when the browser's clock is an hour off.
+  in the server's time when the browser's clock is an hour off. A new chat refused as offline (a
+  day's chats used up) turns into the offline form with the visitor's text.
 - `web-ui/tests/unit/livechat`: the console page's logic and parts.
 - `web-ui/e2e/livechat/caller-chat.spec.ts`: a visitor on a page of its own and Ben in the web
   caller chat both ways in Chromium and Firefox; Ben sees the visitor, closes the chat, and the

@@ -438,6 +438,14 @@
 				self.poll();
 			}).catch(function (err) {
 				self.pow = null;
+				if (err && err.code === 'widget_offline' && self.cfg.offline_form) {
+					// Nobody takes the chat now (or the day's chats are
+					// used up): the message goes through the offline form.
+					self.foot.textContent = '';
+					self.body.appendChild(el('p', '', self.t('error_offline')));
+					self.offlineForm(msg.value);
+					return;
+				}
 				send.disabled = false;
 				send.textContent = self.t('start');
 				self.error(form, err);
@@ -849,7 +857,9 @@
 		this.foot.appendChild(again);
 	};
 
-	Widget.prototype.offlineForm = function () {
+	// offlineForm asks for a message instead of a chat; text is what the
+	// visitor wrote already.
+	Widget.prototype.offlineForm = function (text) {
 		var self = this, p = this.cfg.prechat;
 		var form = el('form');
 		var name = this.field(form, 'name', 'required', 'text');
@@ -858,6 +868,7 @@
 		var msg = this.field(form, 'message', 'required', 'textarea');
 		msg.maxLength = this.cfg.max_message_runes;
 		msg.rows = 4;
+		if (text) msg.value = text;
 		var send = el('button', 'pr', this.t('offline_send'));
 		send.type = 'submit';
 		form.appendChild(send);

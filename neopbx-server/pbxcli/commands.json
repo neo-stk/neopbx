@@ -13622,14 +13622,15 @@
           "enum": [
             "none",
             "notice",
-            "notice_key"
+            "notice_key",
+            "notice_optin"
           ]
         },
         {
           "name": "objection-key",
           "in": "body",
           "type": "string",
-          "help": "the key that objects with notice_key; default 5",
+          "help": "the key that objects with notice_key (default 5), or the caller agrees with under notice_optin (default 1)",
           "field": "objection_key"
         },
         {
@@ -13748,14 +13749,15 @@
           "enum": [
             "none",
             "notice",
-            "notice_key"
+            "notice_key",
+            "notice_optin"
           ]
         },
         {
           "name": "objection-key",
           "in": "body",
           "type": "string",
-          "help": "the key that objects with notice_key; default 5",
+          "help": "the key that objects with notice_key (default 5), or the caller agrees with under notice_optin (default 1)",
           "field": "objection_key"
         },
         {

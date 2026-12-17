@@ -19,7 +19,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="0.0.582"
+VERSION="0.0.585"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -28,10 +28,10 @@ SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 # and the Asterisk tarball, each by the SHA-256 of its blob in the public
 # registry packages. .github/workflows/native-pins.yml writes these lines on
 # main after a build is published; repotool native-pins checks them.
-PIN_VERSION="0.0.581"
-PIN_COMMIT="6b5cde7d209a365381ec691ff30ff600e95461e8"
-PIN_SERVER_AMD64="sha256:51246b31fde8389f3bd2f74460ed0b311783134d6b9e43fd61d77ac4765d6ab3"
-PIN_SERVER_ARM64="sha256:728a87716f61b031f34322646dca47f73b9a89f454a495925905cf94057ad3f1"
+PIN_VERSION="0.0.584"
+PIN_COMMIT="9442eb6d7a0ac3364f2bdebfb4fd19e3b6b47dd3"
+PIN_SERVER_AMD64="sha256:a1994e0e2de643656c0e6911a4125d0b8a46e7eafc233bf7908367e45f928963"
+PIN_SERVER_ARM64="sha256:4fd9228570ac133215713a6e1f0670e09a1701e0d1075c24476faf48d3954933"
 PIN_ASTERISK_REF="24.0.0-4b9ae9a1162c"
 PIN_ASTERISK_AMD64="sha256:5743b7b6c35edb7c18d5914579531337690537d050bae2d2f3e44f7e178a0777"
 PIN_ASTERISK_ARM64="sha256:694f39159a2da8d843bd902853f789dc90c593c5481e4283d99c4e5ceee18bb9"
@@ -334,6 +334,11 @@ env_template() {
 # behind a proxy on this machine set NEOPBX_HOST=127.0.0.1.
 NEOPBX_HOST=0.0.0.0
 NEOPBX_PORT=3376
+
+# The first-run setup asks for the code in this file, so nobody else on the
+# network can make the owner while the server waits for it. The installer
+# writes it and removes it once the owner exists.
+NEOPBX_SETUP_CODE_FILE=/etc/neopbx/setup-code
 
 # HTTPS for desk phones only, with the server's certificate. It asks the
 # phones for their device certificates, which the console's port must not
@@ -1816,9 +1821,12 @@ make_owner() {
 		warn "curl is missing, so the owner account is left to the console's first-run page."
 		return
 	}
-	local tmp base state csrf password file
+	local tmp base state csrf password file code=""
 	tmp=$(mktemp -d)
 	base="http://127.0.0.1:$(server_port)"
+	if setup_code_ready; then
+		code=$(tr -d '[:space:]' <"$(at "$(setup_code_file)")")
+	fi
 	state=$(curl -fsS --max-time 10 -c "$tmp/jar" -b "$tmp/jar" "$base/api/auth/state") || {
 		rm -rf "$tmp"
 		die "The server does not answer GET /api/auth/state."
@@ -1831,36 +1839,116 @@ make_owner() {
 	csrf=$(sed -n 's/.*"csrf_token":"\([^"]*\)".*/\1/p' <<<"$state")
 	password=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')
 	[ ${#password} -eq 24 ] || die "Could not make a random password."
-	if ! printf '{"username":"%s","password":"%s"}' "$OWNER" "$password" |
+	if ! printf '{"username":"%s","password":"%s","setup_code":"%s"}' "$OWNER" "$password" "$code" |
 		curl -fsS --max-time 30 -o "$tmp/answer" -c "$tmp/jar" -b "$tmp/jar" \
 			-H 'Content-Type: application/json' -H "X-CSRF-Token: $csrf" \
 			--data-binary @- "$base/api/setup"; then
 		rm -rf "$tmp"
+		if setup_code_ready; then
+			die "The server refused to make the owner account $OWNER." \
+				"Make it on the console's first-run page, $(console_url), with the setup code: sudo cat $(setup_code_file)"
+		fi
 		die "The server refused to make the owner account $OWNER." \
 			"Make it on the console's first-run page: $(console_url)"
 	fi
 	rm -rf "$tmp"
-	file=$(at "$DATA/$FIRST_PASSWORD_FILE")
-	# The mode is set before the password goes in: a default ACL on the
-	# folder would otherwise win over the umask
-	rm -f "$file"
-	(umask 077 && : >"$file")
-	chmod 0600 "$file"
-	chown "$SERVER_USER:$SERVER_USER" "$file"
+	# The data folder is the server's: its account writes the file, so a
+	# link the server put there leads root nowhere (#135)
 	printf '%s\n' \
 		"NeoPBX's first owner account, made by neopbx.sh on $(date -u +%Y-%m-%dT%H:%M:%SZ)." \
 		"Sign in, change the password, then delete this file." \
 		"" \
 		"User name: $OWNER" \
-		"Password:  $password" >"$file"
+		"Password:  $password" | write_as_server "$(at "$DATA/$FIRST_PASSWORD_FILE")"
+	drop_setup_code
 	ok "Made the owner account $OWNER; its password is in $DATA/$FIRST_PASSWORD_FILE"
 }
 
-# warn_setup_open: the server still has no account, so whoever reaches its
-# port first can make the owner
+# warn_setup_open: the server still has no account. With a setup code the
+# first-run page asks for it (one is made when it is missing); without one,
+# whoever reaches the port first can make the owner.
 warn_setup_open() {
-	grep -q '"setup_needed":true' <<<"$(api /api/auth/state 2>/dev/null)" || return 0
-	warn "The server has no owner account yet, and whoever reaches port $(server_port) first can make it. Make it now on the console's first-run page: $(console_url)"
+	local state
+	state=$(api /api/auth/state 2>/dev/null) || return 0
+	if ! grep -q '"setup_needed":true' <<<"$state"; then
+		# The owner was made, maybe on the first-run page: the code has
+		# done its work (the server ignores it from now on)
+		drop_setup_code
+		return 0
+	fi
+	# What the running server asks for, not what the settings file says: a
+	# change there acts only once the server restarts
+	if grep -q '"setup_code_required":true' <<<"$state" && make_setup_code; then
+		warn "The server has no owner account yet. Make it on the console's first-run page, $(console_url), with the setup code: sudo cat $(setup_code_file)"
+		return 0
+	fi
+	warn "The server has no owner account yet, and whoever reaches port $(server_port) first can make it. Make it now on the console's first-run page: $(console_url)" \
+		"Set NEOPBX_SETUP_CODE_FILE=/etc/neopbx/setup-code in $ENV_FILE and restart the server to make the page ask for a code."
+}
+
+# as_server COMMAND...: runs the command as the server's account, for the
+# files of its data folder: root never writes there by name, where the
+# server could have put a link (#135)
+as_server() {
+	setpriv --reuid="$(id -u "$SERVER_USER")" --regid="$(id -g "$SERVER_USER")" --clear-groups "$@"
+}
+
+# write_as_server FILE: standard input into FILE, as the server's account,
+# mode 0600 before anything goes in, through a new file and a rename
+write_as_server() {
+	# shellcheck disable=SC2016 # the variables are the inner shell's
+	as_server sh -c 'umask 077; rm -f "$1.tmp"; : >"$1.tmp" && chmod 0600 "$1.tmp" && cat >"$1.tmp" && mv -f "$1.tmp" "$1"' sh "$1"
+}
+
+# The first-run setup's code (#135), as the VM image makes it: 8 letters
+# and digits that cannot be mixed up, in two groups
+SETUP_CODE_ALPHABET=ACDEFGHJKMNPQRTUVWXY34679
+
+# setup_code_file: the file NEOPBX_SETUP_CODE_FILE names, "" without it
+setup_code_file() {
+	env_get NEOPBX_SETUP_CODE_FILE
+}
+
+# make_setup_code: the code file, written when it is missing (root and the
+# server's group may read it). Fails without NEOPBX_SETUP_CODE_FILE.
+make_setup_code() {
+	local file code="" byte n=${#SETUP_CODE_ALPHABET}
+	file=$(setup_code_file)
+	[ -n "$file" ] || return 1
+	file=$(at "$file")
+	[ -s "$file" ] && return 0
+	while [ ${#code} -lt 8 ]; do
+		byte=$(od -An -N1 -tu1 /dev/urandom | tr -d ' ')
+		[ "$byte" -lt $((256 / n * n)) ] || continue
+		code+=${SETUP_CODE_ALPHABET:byte%n:1}
+	done
+	# A folder that is there keeps its mode
+	[ -d "$(dirname "$file")" ] || install -d -m 0755 "$(dirname "$file")"
+	# In a folder root does not own (a path set by hand in the data
+	# folder), the server's account writes it, not root
+	if [ "$(stat -c %u "$(dirname "$file")")" != 0 ]; then
+		printf '%s-%s\n' "${code:0:4}" "${code:4:4}" | write_as_server "$file"
+		return
+	fi
+	rm -f "$file.tmp"
+	(umask 077 && printf '%s-%s\n' "${code:0:4}" "${code:4:4}" >"$file.tmp")
+	chown "root:$SERVER_USER" "$file.tmp" 2>/dev/null || true
+	chmod 0640 "$file.tmp"
+	mv "$file.tmp" "$file"
+}
+
+# setup_code_ready: the code file is there and not empty
+setup_code_ready() {
+	local file
+	file=$(setup_code_file)
+	[ -n "$file" ] && [ -s "$(at "$file")" ]
+}
+
+# drop_setup_code: the owner exists, so the code has done its work
+drop_setup_code() {
+	local file
+	file=$(setup_code_file)
+	[ -z "$file" ] || rm -f "$(at "$file")"
 }
 
 # ---- Commands ----
@@ -1892,6 +1980,8 @@ cmd_install() {
 	install_server "$NEW_SERVER"
 	server_env_missing "$(at "$OPT/bin/neopbx-server")"
 	write_system_files
+	# Before the server listens: the first-run setup asks for this code
+	make_setup_code || true
 	step "Starting the server"
 	systemctl enable --now "$SERVER_UNIT" >/dev/null 2>&1
 	wait_server || {
@@ -1918,6 +2008,9 @@ cmd_install() {
 	if [ "$SETUP" = true ] && [ -f "$(at "$DATA/$FIRST_PASSWORD_FILE")" ]; then
 		say "  Sign in:  as $OWNER, with the password in $DATA/$FIRST_PASSWORD_FILE"
 		say "            (sudo bash $OPT/neopbx.sh owner-password prints it)"
+	elif [ "$SETUP" = false ] && setup_code_ready; then
+		say "  Sign in:  make the owner account on the console's first-run page; it asks for"
+		say "            the setup code: sudo cat $(setup_code_file)"
 	elif [ "$SETUP" = false ]; then
 		say "  Sign in:  open the console now and make the owner account on its first-run page."
 		say "            Until then, whoever reaches port $(server_port) first can make it."

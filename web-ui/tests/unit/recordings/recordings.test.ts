@@ -16,6 +16,7 @@ import {
 	partyText,
 	playable,
 	quotaShare,
+	announcementsFor,
 	ruleBody,
 	ruleChanges,
 	ruleProblem,
@@ -184,5 +185,21 @@ describe('settings', () => {
 		expect(quotaShare(50, 200)).toBe(0.25);
 		expect(quotaShare(300, 200)).toBe(1);
 		expect(quotaShare(10, 0)).toBeNull();
+	});
+});
+
+describe('asking a queue caller to agree (#416)', () => {
+	test('only a queue rule offers it, and it sends the key the caller agrees with', () => {
+		expect(announcementsFor('queue')).toContain('notice_optin');
+		for (const applies of ['server', 'trunk', 'department', 'extension'] as const)
+			expect(announcementsFor(applies)).not.toContain('notice_optin');
+		const v = { ...ruleValues(null, '4'), applies_to: 'queue' as const, target_id: 'q1', department_id: '4' };
+		expect(ruleBody({ ...v, announcement: 'notice_optin', objection_key: '1' })).toMatchObject({
+			announcement: 'notice_optin',
+			objection_key: '1'
+		});
+		expect(ruleProblem({ ...v, name: 'Support', announcement: 'notice_optin', objection_key: 'x' })).toBe(
+			'recording_rules.key_invalid'
+		);
 	});
 });

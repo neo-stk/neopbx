@@ -288,6 +288,37 @@ func secret() string {
 	return "test-only-" + hex.EncodeToString(b[:])
 }
 
+// running are the phone systems of the tests that run, by test name, for
+// Explain.
+var running sync.Map
+
+// Explain logs what the test's Asterisk holds now (Asterisk.CallState):
+// channels, bridges and adoption snapshots. A test helper calls it right
+// before it fails, while the calls are still up, so a red test about what
+// a phone hears names the source. A subtest finds its parent's phone
+// system.
+func Explain(t *testing.T) {
+	t.Helper()
+	name := t.Name()
+	for {
+		if v, ok := running.Load(name); ok {
+			p := v.(*PBX)
+			if p.Asterisk == nil {
+				return
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			t.Logf("Asterisk at the failure:\n%s", p.Asterisk.CallState(ctx))
+			return
+		}
+		i := strings.LastIndex(name, "/")
+		if i < 0 {
+			return
+		}
+		name = name[:i]
+	}
+}
+
 // Start starts the phone system the setup describes. Phones of devices that
 // are not Offline are registered when it returns, and the engine is
 // connected to Asterisk unless the setup says NoEngine.
@@ -451,6 +482,8 @@ func Start(t *testing.T, s Setup) *PBX {
 			}
 		}
 	}
+	running.Store(t.Name(), p)
+	t.Cleanup(func() { running.Delete(t.Name()) })
 	return p
 }
 

@@ -229,6 +229,16 @@ func TestDryRunShowsTheRuleTrunkAndCallerID(t *testing.T) {
 		if hops := em["trunks"].([]any); len(hops) != 1 || hops[0].(map[string]any)["trunk_id"] != ppi || em["caller_id_warning"] != true {
 			t.Fatalf("emergency route through the PPI trunk alone %v", em)
 		}
+		if _, ok := em["trunks"].([]any)[0].(map[string]any)["outgoing_off"]; ok {
+			t.Errorf("a line with outgoing calls on is marked outgoing_off: %v", em)
+		}
+		// With its outgoing calls off the line is still the route, marked
+		// as tried after every line with them on (#1997)
+		owner.do("PATCH", "/api/trunks/"+ppi, map[string]any{"outbound": false}).want(t, 200, "PPI trunk outgoing off")
+		em = owner.do("POST", "/api/emergency/dry-run", map[string]any{"extension_id": ext, "number": "112"}).want(t, 200, "outgoing off").data()
+		if hops := em["trunks"].([]any); len(hops) != 1 || hops[0].(map[string]any)["trunk_id"] != ppi || hops[0].(map[string]any)["outgoing_off"] != true {
+			t.Fatalf("emergency route through a line with outgoing calls off %v", em)
+		}
 	})
 }
 

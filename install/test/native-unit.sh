@@ -68,7 +68,7 @@ write_env >/dev/null
 after=$(cat "$env_file")
 check "an existing file keeps every line it had" "$before" "$(head -n "$(wc -l <<<"$before")" <<<"$after")"
 check "the keys it lacks are added once" \
-	"NEOPBX_HOST NEOPBX_PROVISIONING_PORT NEOPBX_PROVISIONING_HTTP_PORT NEOPBX_DATA_DIR NEOPBX_MEDIA_DIR NEOPBX_SOUND_PACKS_DIR NEOPBX_RTP_PORT_START NEOPBX_RTP_PORT_END NEOPBX_LOCAL_NETWORKS NEOPBX_TRUST_PROXY NEOPBX_TIMEZONE NEOPBX_LOG_LEVEL" \
+	"NEOPBX_HOST NEOPBX_SETUP_CODE_FILE NEOPBX_PROVISIONING_PORT NEOPBX_PROVISIONING_HTTP_PORT NEOPBX_DATA_DIR NEOPBX_MEDIA_DIR NEOPBX_SOUND_PACKS_DIR NEOPBX_RTP_PORT_START NEOPBX_RTP_PORT_END NEOPBX_LOCAL_NETWORKS NEOPBX_TRUST_PROXY NEOPBX_TIMEZONE NEOPBX_LOG_LEVEL" \
 	"$(tail -n +"$(($(wc -l <<<"$before") + 1))" <<<"$after" | sed -n 's/^#\{0,1\} \{0,1\}\([A-Z][A-Z0-9_]*\)=.*/\1/p' | xargs)"
 write_env >/dev/null
 check "a second run adds nothing" "$after" "$(cat "$env_file")"
@@ -745,6 +745,61 @@ printf 'user asterisk\ngroup asterisk\nuser neopbx\ngroup neopbx\n' >"$accounts"
 remove_users >/dev/null 2>&1
 check "without notes a purge removes no account" "" "$(cat "$acclog")"
 unset -f getent id id_free groupadd useradd usermod userdel groupdel gpasswd
+
+# --- The first-run setup's code (#135) ---
+
+# The test runs without root: its own account stands in for the server's,
+# and the folders are not root's, so the server's account writes the code
+aslog=$work/as-server.log
+as_server() { echo "$1" >>"$aslog"; "$@"; }
+: >"$aslog"
+printf 'NEOPBX_SETUP_CODE_FILE=/etc/neopbx/setup-code\n' >"$env_file"
+chmod 0700 "$ROOT/etc/neopbx"
+make_setup_code
+code=$(cat "$ROOT/etc/neopbx/setup-code")
+check "the setup code is 8 letters and digits in two groups" yes \
+	"$(grep -qxE '[ACDEFGHJKMNPQRTUVWXY34679]{4}-[ACDEFGHJKMNPQRTUVWXY34679]{4}' <<<"$code" && echo yes)"
+check "in a folder root does not own the server's account writes the code, 0600" "sh 600" \
+	"$(sort -u "$aslog" | xargs) $(stat -c %a "$ROOT/etc/neopbx/setup-code")"
+check "the code's folder keeps its mode" 700 "$(stat -c %a "$ROOT/etc/neopbx")"
+chmod 0755 "$ROOT/etc/neopbx"
+make_setup_code
+check "a second run keeps the code" "$code" "$(cat "$ROOT/etc/neopbx/setup-code")"
+check "setup_code_ready sees it" yes "$(setup_code_ready && echo yes)"
+drop_setup_code
+check "the code goes once the owner exists" no "$([ -e "$ROOT/etc/neopbx/setup-code" ] && echo yes || echo no)"
+printf '# NEOPBX_SETUP_CODE_FILE=/etc/neopbx/setup-code\n' >"$env_file"
+check "without the setting there is no code" "failed no" \
+	"$(make_setup_code && echo made || echo failed) $(setup_code_ready && echo yes || echo no)"
+
+# What the running server says decides the warning, not the settings file
+printf 'NEOPBX_SETUP_CODE_FILE=/etc/neopbx/setup-code\n' >"$env_file"
+state_answer=
+api() { printf '%s' "$state_answer"; }
+state_answer='{"data":{"setup_needed":true,"setup_code_required":false}}'
+out=$(warn_setup_open 2>&1)
+check "a server that asks for no code gets the old warning and no code" "yes no" \
+	"$(grep -q 'whoever reaches port' <<<"$out" && echo yes || echo no) $([ -e "$ROOT/etc/neopbx/setup-code" ] && echo yes || echo no)"
+state_answer='{"data":{"setup_needed":true,"setup_code_required":true}}'
+out=$(warn_setup_open 2>&1)
+check "a server that asks for the code gets one, and the warning names it" "yes yes" \
+	"$(grep -q 'sudo cat /etc/neopbx/setup-code' <<<"$out" && echo yes || echo no) $([ -s "$ROOT/etc/neopbx/setup-code" ] && echo yes || echo no)"
+state_answer='{"data":{"setup_needed":false,"setup_code_required":true}}'
+warn_setup_open >/dev/null 2>&1
+check "the code goes once the owner was made on the page" no "$([ -e "$ROOT/etc/neopbx/setup-code" ] && echo yes || echo no)"
+unset -f api
+# A refused setup says where the code is and how to finish
+curl() {
+	case "$*" in
+	*/api/auth/state*) printf '{"data":{"setup_needed":true,"csrf_token":"t"}}' ;;
+	*) return 22 ;;
+	esac
+}
+make_setup_code
+out=$( (make_owner) 2>&1)
+check "a refused setup names the code's file" yes "$(grep -q "with the setup code: sudo cat /etc/neopbx/setup-code" <<<"$out" && echo yes || echo no)"
+unset -f curl
+
 
 if [ "$failures" -gt 0 ]; then
 	printf '\n%d failed\n' "$failures"

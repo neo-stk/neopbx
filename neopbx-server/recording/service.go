@@ -359,7 +359,7 @@ func (s *Service) notice(key, objectionKey string) ([]string, error) {
 		lang = s.o.Language()
 	}
 	var vars map[string]prompts.Value
-	if key == "recording.notice_key" {
+	if key == "recording.notice_key" || key == "recording.ask_key" {
 		vars = map[string]prompts.Value{"key": prompts.Key(objectionKey)}
 	}
 	p := prompts.Player{Library: s.o.Library, Languages: prompts.Languages("", "", "", lang)}

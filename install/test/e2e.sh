@@ -151,6 +151,7 @@ wait_for "the server's link to Asterisk" 60 connected
 pass "GET /api/health says asterisk connected"
 
 step "folders, owners and modes"
+[ "$(mode $DIR/data)" = "0:5061 710" ] || fail "data/ is $(mode $DIR/data)"
 [ "$(mode $DIR/data/neopbx)" = "5061:5061 700" ] || fail "data/neopbx is $(mode $DIR/data/neopbx)"
 [ "$(mode $DIR/data/asterisk/etc)" = "5061:5060 2750" ] || fail "data/asterisk/etc is $(mode $DIR/data/asterisk/etc)"
 [ "$(mode $DIR/data/asterisk/spool)" = "5060:5060 750" ] || fail "data/asterisk/spool is $(mode $DIR/data/asterisk/spool)"
@@ -169,6 +170,10 @@ music="$DIR/data/neopbx/media/${music#/var/lib/neopbx/media/}"
 [ "$(mode $DIR/data/asterisk/etc/asterisk.conf)" = "5061:5060 640" ] || fail "asterisk.conf is $(mode $DIR/data/asterisk/etc/asterisk.conf)"
 [ "$(mode $DIR/data/asterisk/etc/custom)" = "5061:5060 2750" ] || fail "custom/ is $(mode $DIR/data/asterisk/etc/custom)"
 [ "$(mode $DIR/data/neopbx/first-owner-password)" = "5061:5061 600" ] || fail "the password file is $(mode $DIR/data/neopbx/first-owner-password)"
+# The first-run setup asked for a code (#135): the install sent it and
+# removed it once the owner existed
+grep -qx 'NEOPBX_SETUP_CODE_FILE=/var/lib/neopbx/setup-code' "$DIR/.env" || fail "the settings do not ask for a setup code"
+[ ! -e "$DIR/data/neopbx/setup-code" ] || fail "the setup code is still there after the owner was made"
 [ "$(mode $DIR/data/neopbx/ari-password)" = "5061:5061 600" ] || fail "ari-password is $(mode $DIR/data/neopbx/ari-password)"
 # The processes: the server as neopbx in Asterisk's group, Asterisk as asterisk
 docker exec "$SERVER" grep -q '^Uid:[[:space:]]*5061' /proc/1/status || fail "the server does not run as uid 5061"
@@ -456,5 +461,43 @@ if [ -n "$found" ]; then
 	exit 1
 fi
 pass "no ERROR in either container's log outside the allow list ($(find "$logs" -name "*.log" | wc -l) logs)"
+
+step "the first-run setup asks for its code while no owner exists (#135)"
+bash "$repo/install/install.sh" --images-from "$images" --no-setup --yes "$@" >"$work/install4.out" 2>&1 || {
+	cat "$work/install4.out"
+	fail "the install with --no-setup failed"
+}
+code_file=$DIR/data/neopbx/setup-code
+grep -q "sudo cat $code_file" "$work/install4.out" || fail "the summary does not say where the setup code is: $(cat "$work/install4.out")"
+[ "$(mode "$code_file")" = "5061:5061 600" ] || fail "the code file is $(mode "$code_file")"
+# setup BODY: POST /api/setup with a fresh session; prints the status
+setup() {
+	local state csrf
+	rm -f "$work/setup-jar"
+	state=$(curl -fsS -c "$work/setup-jar" -b "$work/setup-jar" "$BASE/api/auth/state")
+	csrf=$(sed -n 's/.*"csrf_token":"\([^"]*\)".*/\1/p' <<<"$state")
+	curl -sS -o "$work/setup-answer" -w '%{http_code}' -c "$work/setup-jar" -b "$work/setup-jar" \
+		-H 'Content-Type: application/json' -H "X-CSRF-Token: $csrf" --data-binary "$1" "$BASE/api/setup"
+}
+grep -q '"setup_code_required":true' <<<"$(curl -fsS "$BASE/api/auth/state")" || fail "the server asks for no setup code"
+intruder=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')
+answer=$(setup "{\"username\":\"intruder\",\"password\":\"$intruder\"}")
+if [ "$answer" != 403 ] || ! grep -q '"setup_code_wrong"' "$work/setup-answer"; then
+	fail "a setup without the code answered $answer: $(cat "$work/setup-answer")"
+fi
+answer=$(setup "{\"username\":\"intruder\",\"password\":\"$intruder\",\"setup_code\":\"ACDE-FGHJ\"}")
+if [ "$answer" != 403 ] || ! grep -q '"setup_code_wrong"' "$work/setup-answer"; then
+	fail "a setup with a wrong code answered $answer: $(cat "$work/setup-answer")"
+fi
+pass "while the install waits, a setup without the code or with a wrong one is refused"
+code=$(tr -d '[:space:]' <"$code_file")
+answer=$(setup "{\"username\":\"owner\",\"password\":\"$intruder\",\"setup_code\":\"$code\"}")
+if [ "$answer" != 201 ] || ! grep -q '"success":true' "$work/setup-answer"; then
+	fail "the setup with the code from the file answered $answer: $(cat "$work/setup-answer")"
+fi
+bash "$manager" status >"$work/status4.out" 2>&1 || true
+[ ! -e "$code_file" ] || fail "status left the setup code after the owner was made on the page"
+pass "the code from the file opens the setup, and status removes it afterwards"
+bash "$manager" uninstall --purge --yes >/dev/null
 rm -rf "$work"
 printf '\nThe Docker install works from start to end.\n'

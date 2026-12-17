@@ -63,7 +63,7 @@ write_env >/dev/null
 after=$(cat "$DIR/.env")
 check "an existing file keeps every line it had" "$before" "$(head -n "$(wc -l <<<"$before")" <<<"$after")"
 check "the keys it lacks are added once" \
-	"SERVER_IMAGE SERVER_TAG ASTERISK_IMAGE ASTERISK_TAG DATA_ROOT NEOPBX_HTTPS NEOPBX_HTTPS_PORT NEOPBX_HTTP_PORT NEOPBX_PUBLIC_HOST NEOPBX_PLAIN_HOST NEOPBX_PROVISIONING_PORT NEOPBX_PROVISIONING_HTTP_PORT NEOPBX_CERT_SOURCE NEOPBX_ACME_DIRECTORY NEOPBX_ACME_EMAIL NEOPBX_RTP_PORT_START NEOPBX_RTP_PORT_END NEOPBX_LOCAL_NETWORKS NEOPBX_TRUST_PROXY NEOPBX_TIMEZONE NEOPBX_LOG_LEVEL NEOPBX_MEETINGS COMPOSE_PROFILES NEOPBX_MEETINGS_RTC_PORT_START NEOPBX_MEETINGS_RTC_PORT_END NEOPBX_MEETINGS_RTC_TCP_PORT NEOPBX_MEETINGS_NODE_IP NEOPBX_MEETINGS_DIAL_IN NEOPBX_MEETINGS_RECORDING" \
+	"SERVER_IMAGE SERVER_TAG ASTERISK_IMAGE ASTERISK_TAG DATA_ROOT NEOPBX_SETUP_CODE_FILE NEOPBX_HTTPS NEOPBX_HTTPS_PORT NEOPBX_HTTP_PORT NEOPBX_PUBLIC_HOST NEOPBX_PLAIN_HOST NEOPBX_PROVISIONING_PORT NEOPBX_PROVISIONING_HTTP_PORT NEOPBX_CERT_SOURCE NEOPBX_ACME_DIRECTORY NEOPBX_ACME_EMAIL NEOPBX_RTP_PORT_START NEOPBX_RTP_PORT_END NEOPBX_LOCAL_NETWORKS NEOPBX_TRUST_PROXY NEOPBX_TIMEZONE NEOPBX_LOG_LEVEL NEOPBX_MEETINGS COMPOSE_PROFILES NEOPBX_MEETINGS_RTC_PORT_START NEOPBX_MEETINGS_RTC_PORT_END NEOPBX_MEETINGS_RTC_TCP_PORT NEOPBX_MEETINGS_NODE_IP NEOPBX_MEETINGS_DIAL_IN NEOPBX_MEETINGS_RECORDING" \
 	"$(tail -n +"$(($(wc -l <<<"$before") + 1))" <<<"$after" | sed -n 's/^#\{0,1\} \{0,1\}\([A-Z][A-Z0-9_]*\)=.*/\1/p' | xargs)"
 check "an added key is commented out, also one the template sets" "# NEOPBX_RTP_PORT_START=10082 # NEOPBX_TRUST_PROXY=off" \
 	"$(grep -E '^# (NEOPBX_RTP_PORT_START|NEOPBX_TRUST_PROXY)=' "$DIR/.env" | xargs)"
@@ -330,6 +330,70 @@ check "a held TCP port names its program once" " (nginx)" "$(port_holder TCP 443
 check "a held UDP port names its program" " (kamailio)" "$(port_holder UDP 5060)"
 check "a port ss names no program for adds nothing" "" "$(port_holder TCP 3376)"
 unset -f ss
+
+# --- The first-run setup's code (#135) ---
+
+# The data folder is the server's: its account does the file work there.
+# Here the test's own account stands in for it, and the calls are noted.
+aslog=$work/as-server.log
+as_server() { echo "$1" >>"$aslog"; "$@"; }
+: >"$aslog"
+DIR=$work/setup-code
+mkdir -p "$DIR" "$work/setup-data/neopbx"
+printf 'DATA_ROOT=%s\nNEOPBX_SETUP_CODE_FILE=/var/lib/neopbx/setup-code\n' "$work/setup-data" >"$DIR/.env"
+check "the code is in the server's data folder on the host" "$work/setup-data/neopbx/setup-code" "$(setup_code_file)"
+make_setup_code
+code=$(cat "$work/setup-data/neopbx/setup-code")
+check "the setup code is 8 letters and digits in two groups" yes \
+	"$(grep -qxE '[ACDEFGHJKMNPQRTUVWXY34679]{4}-[ACDEFGHJKMNPQRTUVWXY34679]{4}' <<<"$code" && echo yes)"
+check "only the server's account reads the code" 600 "$(stat -c %a "$work/setup-data/neopbx/setup-code")"
+check "the server's account wrote the code, not root" "sh test" "$(sort -u "$aslog" | xargs)"
+make_setup_code
+check "a second run keeps the code" "$code" "$(cat "$work/setup-data/neopbx/setup-code")"
+drop_setup_code
+check "the code goes once the owner exists" no "$([ -e "$work/setup-data/neopbx/setup-code" ] && echo yes || echo no)"
+check "the server's account removed it" yes "$(grep -qx rm "$aslog" && echo yes || echo no)"
+
+# What the running server says decides the warning, not .env
+state_answer=
+api() { printf '%s' "$state_answer"; }
+state_answer='{"data":{"setup_needed":true,"setup_code_required":false}}'
+out=$(warn_setup_open 2>&1)
+check "a server that asks for no code gets the old warning and no code" "yes no" \
+	"$(grep -q 'whoever reaches port' <<<"$out" && echo yes || echo no) $([ -e "$work/setup-data/neopbx/setup-code" ] && echo yes || echo no)"
+state_answer='{"data":{"setup_needed":true,"setup_code_required":true}}'
+out=$(warn_setup_open 2>&1)
+check "a server that asks for the code gets one, and the warning names it" "yes yes" \
+	"$(grep -q "sudo cat $work/setup-data/neopbx/setup-code" <<<"$out" && echo yes || echo no) $([ -s "$work/setup-data/neopbx/setup-code" ] && echo yes || echo no)"
+state_answer='{"data":{"setup_needed":false,"setup_code_required":true}}'
+warn_setup_open >/dev/null 2>&1
+check "the code goes once the owner was made on the page" no "$([ -e "$work/setup-data/neopbx/setup-code" ] && echo yes || echo no)"
+unset -f api
+# A refused setup says where the code is and how to finish
+curl() {
+	case "$*" in
+	*/api/auth/state*) printf '{"data":{"setup_needed":true,"csrf_token":"t"}}' ;;
+	*) return 22 ;;
+	esac
+}
+make_setup_code
+out=$( (make_owner) 2>&1)
+check "a refused setup names the code's file" yes "$(grep -q "with the setup code: sudo cat $work/setup-data/neopbx/setup-code" <<<"$out" && echo yes || echo no)"
+unset -f curl
+
+
+# An update of an older .env adds the code's setting set, the rest
+# commented out
+printf 'DATA_ROOT=%s\nNEOPBX_PORT=3376\n' "$work/setup-data" >"$DIR/.env"
+write_env >/dev/null
+check "an update adds the setup code's setting set" /var/lib/neopbx/setup-code "$(env_get NEOPBX_SETUP_CODE_FILE)"
+check "and the other keys commented out" "# NEOPBX_HTTPS=on" "$(grep -E '^#? ?NEOPBX_HTTPS=' "$DIR/.env")"
+printf 'DATA_ROOT=%s\nNEOPBX_SETUP_CODE_FILE=/var/lib/neopbx/codes/setup-code\n' "$work/setup-data" >"$DIR/.env"
+check "a code in a folder below the data folder is not the installer's" "" "$(setup_code_file)"
+printf 'DATA_ROOT=%s\nNEOPBX_SETUP_CODE_FILE=/etc/elsewhere\n' "$work/setup-data" >"$DIR/.env"
+check "a code outside the data folder is not the installer's" "failed" "$(make_setup_code && echo made || echo failed)"
+check "a new install's settings ask for the code" /var/lib/neopbx/setup-code \
+	"$(env_template | sed -n 's/^NEOPBX_SETUP_CODE_FILE=//p')"
 
 if [ "$failures" -gt 0 ]; then
 	printf '\n%d failed\n' "$failures"

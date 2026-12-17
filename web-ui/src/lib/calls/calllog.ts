@@ -182,7 +182,17 @@ export const RESULT_KEY: Readonly<Record<string, string>> = {
 	box_full: 'calls.result_vm_box_full',
 	operator: 'calls.result_vm_operator',
 	call_back: 'calls.result_vm_call_back',
-	call_back_refused: 'calls.result_vm_call_back_refused'
+	call_back_refused: 'calls.result_vm_call_back_refused',
+	// What a recording segment ended with
+	agreed: 'calls.result_rec_agreed',
+	not_agreed: 'calls.result_rec_not_agreed',
+	objected: 'calls.result_rec_objected',
+	notice_failed: 'calls.result_rec_notice_failed',
+	storage_full: 'calls.result_rec_storage_full',
+	stopped: 'calls.result_rec_stopped',
+	resumed: 'calls.result_rec_resumed',
+	parties_changed: 'calls.result_rec_parties_changed',
+	call_ended: 'calls.result_rec_call_ended'
 };
 
 /** What a segment was; a kind a later part adds shows as it is */
@@ -191,7 +201,21 @@ export const SEGMENT_KEY: Readonly<Record<string, string>> = {
 	talk: 'calls.segment_talk',
 	dial: 'calls.segment_dial',
 	voicemail: 'calls.segment_voicemail',
-	move: 'calls.segment_move'
+	move: 'calls.segment_move',
+	hours: 'supervisor.path_hours',
+	ivr: 'supervisor.path_menu',
+	queue: 'supervisor.path_queue',
+	queue_offer: 'calls.segment_queue_offer',
+	queue_callback: 'queues.callback',
+	ring_group: 'supervisor.path_ring_group',
+	ring_group_member: 'calls.segment_ring',
+	call_flow_consent: 'supervisor.path_flow_consent',
+	hold: 'live_calls.state_on_hold',
+	park: 'calls.segment_park',
+	conference: 'audit.target_conference_room',
+	fax_detect: 'supervisor.path_fax_detect',
+	recording: 'calls.segment_recording',
+	recording_paused: 'calls.segment_recording_paused'
 };
 
 export const ROLE_KEY: Readonly<Record<string, string>> = {

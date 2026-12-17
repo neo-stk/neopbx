@@ -200,16 +200,16 @@ func TestTheConfigSaysWhichFilesAVisitorMayAttach(t *testing.T) {
 	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
 		f := newFilesWorld(t, db)
 		f.inbox.Rules = FileRules{Types: []string{".pdf", ".png"}, MaxBytes: 25 << 20}
-		got := f.s.Config(f.ctx, f.w, "en").Files
+		got := f.s.Config(f.ctx, f.w, "192.0.2.1", "en").Files
 		if !got.Enabled || !slices.Equal(got.Types, []string{".pdf", ".png"}) || got.MaxBytes != 25<<20 || got.MaxPerMessage != MaxFilesPerMessage {
 			t.Errorf("a widget with files: %+v", got)
 		}
 		f.w.VisitorFilesMBPerDay = 2
-		if got := f.s.Config(f.ctx, f.w, "en").Files; got.MaxBytes != 2<<20 {
+		if got := f.s.Config(f.ctx, f.w, "192.0.2.1", "en").Files; got.MaxBytes != 2<<20 {
 			t.Errorf("a widget of 2 MB a day offers files of %d bytes", got.MaxBytes)
 		}
 		f.w.VisitorFilesMBPerDay = 0
-		got = f.s.Config(f.ctx, f.w, "en").Files
+		got = f.s.Config(f.ctx, f.w, "192.0.2.1", "en").Files
 		if got.Enabled || got.MaxBytes != 0 || got.MaxPerMessage != 0 || !strings.Contains(marshal(got), `"types":[]`) {
 			t.Errorf("a widget without files: %s", marshal(got))
 		}
