@@ -319,6 +319,25 @@ windows() {
   [ "${refused//[$'\r\n ']/}" = 1603 ] || fail "the MSI installed next to the installer's install: $refused"
   [ ! -e "$(cygpath -u "$PROGRAMFILES")/NeoPBX/neopbx.exe" ] || fail "the refused MSI left files in Program Files"
   echo "installer: the MSI refuses to install next to it"
+  # A print that starts the app (the fax printer's link) keeps the main window hidden, not even in the
+  # taskbar: the fax window shows the printout (#2023). With no printout waiting the main window comes
+  # up after 20 s, so it is read for the first 12 s after the app's start.
+  local printhome printapp seen
+  printhome="$(mktemp -d)"
+  LOCALAPPDATA="$(cygpath -w "$printhome")" "$dir/neopbx.exe" neopbx-fax://printouts >"$printhome/out.log" 2>&1 &
+  printapp=$!
+  for _ in $(seq 1 60); do grep -rqs '"event":"start"' "$printhome/NeoPBX/logs" && break; sleep 1; done
+  grep -rqs '"event":"start"' "$printhome/NeoPBX/logs" || { cat "$printhome/out.log" >&2; fail "the app a print started did not start"; }
+  seen=''
+  for _ in $(seq 1 12); do
+    seen="$seen$(powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(cygpath -w "$PWD/tool/windows_app_windows.ps1")" | tr -d '\r' | grep '^NeoPBX|' || true)"$'\n'
+    sleep 1
+  done
+  grep -q '^NeoPBX|hidden' <<<"$seen" || fail "no main window after a print's start: $seen"
+  if grep -q '^NeoPBX|visible' <<<"$seen"; then fail "a print's start showed the main window: $seen"; fi
+  taskkill //F //IM neopbx.exe >/dev/null 2>&1 || true
+  wait "$printapp" 2>/dev/null || true
+  echo "installer: a print's start kept the main window hidden for 12 s"
   # The uninstall as Apps & features runs it quietly, with the app running: the app quits first, as Quit
   # does, and the uninstaller's exit code is its own (#2351)
   local apphome app quiet code=0
