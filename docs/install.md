@@ -393,7 +393,9 @@ A third container, `neopbx-sip-keeper`, runs the server's image as the server's 
 `neopbx-server sip-keeper`. It holds Asterisk's side of the web caller's calls while the server
 restarts or is recreated, so they go on ([web-caller.md](web-caller.md#across-a-server-restart-the-sip-keeper)).
 It shares only its socket with the server, in the in-memory volume `sip-keeper` at
-`/run/neopbx-sip-keeper`, and has no capability and no health check of its own.
+`/run/neopbx-sip-keeper`, and has no capability and no health check of its own. A fourth,
+`neopbx-sip-keeper-b`, is the keeper's second slot on its own socket in the same volume: an
+update starts the new keeper there while the one before still holds calls.
 
 Both logs go to Docker's json-file driver with at most five files of 10 MB each. Asterisk logs to
 its output only and writes no log file in its container ([asterisk-config.md](asterisk-config.md#logs));
@@ -445,11 +447,18 @@ checks the folders, loads or pulls the images, and:
    itself (`core show calls`), so the script needs no sign-in. With calls up, or when Asterisk
    does not answer the question, it keeps the old Asterisk and says so; `update --force`
    recreates it anyway and ends those calls.
-4. Recreates the SIP keeper with the server's new image only while it holds no connection of a
-   signed-in app or web caller (`neopbx-server sip-keeper status` prints 0). It waits up to a
-   minute for those connections to end;
-   otherwise the old keeper keeps running and the next update replaces it. `--force` does not
-   change this.
+4. Gives the SIP keeper the server's new image in its free slot: the one whose keeper does not
+   answer (drained by an update before) or holds no connection of a signed-in app or web caller.
+   Once the new keeper answers, the keeper in the other slot is drained: it takes no new device,
+   and once its connections are over (a signed-in app's connection lasts as long as the app runs)
+   it closes its socket and waits idle in its container until the next update recreates it. It
+   stays drained: its restart policy is off, so a reboot does not start it; `start` leaves its
+   slot out (noted in `sip-keeper-drained` in the install folder); and a restart of its
+   container finds the mark it left beside its socket and comes back idle. A new keeper that does
+   not answer leaves the one before taking connections, and
+   the update says so. When both slots hold connections it waits up to a minute for one to hold
+   none; otherwise both keep the old image and the next update tries again. `--force` does not
+   change this ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)).
 5. Once all of that is healthy, removes the server's and Asterisk's images that are older than
    the ones the update replaced, and the backup of the update before. The replaced images, the
    way back's images and an image a container still runs (an Asterisk or a SIP keeper that waits
@@ -462,7 +471,11 @@ sudo bash /opt/neopbx/neopbx-docker.sh rollback
 ```
 
 `rollback` goes back to the version before the last update that replaced the server, only when you
-run it: after an update that does not come up, or one you do not want.
+run it: after an update that does not come up, or one you do not want. Going back to an image
+from before the SIP keeper's second slot (#2319), which dials only the first slot's keeper, puts
+the compose file from before the update back, so the first slot's keeper runs that image, and
+removes the second slot's container. That cuts the connections the keepers hold, so while they
+hold any the rollback changes nothing and says how many; `--force` goes back anyway.
 
 1. It says what changes, also with `--yes`. It counts what came since the update (calls in the
    journal, voicemail, faxes, recordings and chat messages), all of which leaves the lists, and so do
@@ -562,7 +575,8 @@ Without Docker, NeoPBX runs as two systemd units: `neopbx-server.service` runs t
 `neopbx-asterisk.service` runs Asterisk from the same tarball the Asterisk image is made from. The
 server binary is the one the server image carries (the `binary` target of `docker/Dockerfile`).
 A third unit, `neopbx-sip-keeper.service`, runs the same binary as the SIP keeper, which keeps the
-web caller's calls up while the server restarts.
+web caller's calls up while the server restarts. `neopbx-sip-keeper-b.service` is its second slot,
+where an update starts the new keeper while the one before still holds calls.
 The units do not depend on each other, so Asterisk keeps running when the server stops (decision
 P20), and its failsafe dialplan carries emergency and inbound calls then.
 
@@ -641,7 +655,7 @@ folders are fixed.
 | `/opt/neopbx/livekit/livekit-server` | root | 0755 | With `NEOPBX_MEETINGS=on`: LiveKit, which `neopbx-livekit.service` runs as a user of its own ([meetings.md](meetings.md#the-native-install)) |
 | `/opt/neopbx/state` | root | 0644 | The installed version and ref, and the SHA-256 of each file |
 | `/etc/neopbx/neopbx.env` | root:neopbx | 0640 | The settings |
-| `/etc/systemd/system/neopbx-server.service`, `neopbx-asterisk.service`, `neopbx-sip-keeper.service` | root | 0644 | The units, written again by each update |
+| `/etc/systemd/system/neopbx-server.service`, `neopbx-asterisk.service`, `neopbx-sip-keeper.service`, `neopbx-sip-keeper-b.service` | root | 0644 | The units, written again by each update |
 | `/etc/logrotate.d/neopbx-asterisk` | root | 0644 | The rotation of Asterisk's own log files, when `NEOPBX_ASTERISK_LOG_FILES` is on |
 | `/etc/systemd/system/neopbx-asterisk-logrotate.timer`, `.service` | root | 0644 | Run that rotation every 15 minutes |
 | `/usr/local/bin/neopbx` | root | 0755 | The command line |
@@ -654,7 +668,7 @@ folders are fixed.
 | `/var/log/asterisk/` | asterisk:asterisk | 0750 | `messages.log` and `security.log`, only with `NEOPBX_ASTERISK_LOG_FILES` on |
 | `/var/cache/asterisk/` | asterisk:asterisk | 0750 | Asterisk's cache |
 | `/run/asterisk/` | asterisk:asterisk | 0750 | The control socket (0660), made by systemd for the Asterisk unit and gone when it stops |
-| `/run/neopbx-sip-keeper/` | neopbx:neopbx | 0700 | The SIP keeper's socket (0600), made by systemd for its unit |
+| `/run/neopbx-sip-keeper/` | neopbx:neopbx | 0700 | The SIP keepers' sockets `sock` and `sock-b` (0600), made by systemd for their units |
 
 These are the folders [pbx-link.md](pbx-link.md) names, at their default paths, and the media
 folder outside the data folder. The installer refuses a settings file that moves the data folder,
@@ -690,9 +704,12 @@ the bundled OpenSSL's configuration before it starts `asterisk.bin`. Without
 may write only its four folders under `/var`, has the same sandbox as the server except the
 memory rule, and holds no capability. systemd makes `/run/asterisk` for it.
 
-`neopbx-sip-keeper.service` runs `/opt/neopbx/bin/neopbx-server sip-keeper` as `neopbx` with the
-server's sandbox, no capability and `Restart=on-failure`. It names neither of the other units, so
-the server's restart leaves it and the web caller's calls it holds alone.
+`neopbx-sip-keeper.service` runs `/opt/neopbx/bin/neopbx-server sip-keeper --socket
+/run/neopbx-sip-keeper/sock` as `neopbx` with the server's sandbox, no capability and
+`Restart=on-failure`. `neopbx-sip-keeper-b.service` is the same on `sock-b` in the same folder;
+both keep the folder when they stop (`RuntimeDirectoryPreserve`). They name neither of the other
+units, so the server's restart leaves them and the web caller's calls they hold alone. A keeper an
+update drained exits once it holds nothing, and its unit is disabled, so it stays stopped.
 
 Neither unit names the other: stopping, restarting or a crash of the server never touches
 Asterisk. On the first install the manager starts Asterisk after the server wrote its
@@ -766,9 +783,16 @@ settings the file lacks, checks the folders and:
    new tree is unpacked next to the old one and must start (`asterisk -V`) before Asterisk stops.
    The tree before stays as `asterisk.prev`; when the new Asterisk does not come up, it goes back.
 3. The units are written again; a change to the Asterisk unit applies at its next start.
-4. The SIP keeper, after a new server binary, restarts with it only while it holds no web caller
-   call. It waits up to a minute for those calls to end; otherwise it keeps running the binary
-   before and the next update replaces it. The update from the console does the same.
+4. The SIP keeper, after a new server binary, starts with it in its free slot: the one whose
+   keeper holds no connection (restarted in place), else the unit that does not run. Once the new
+   keeper answers, the one in the other slot is drained: it takes no new device, ends once its
+   connections are over (a signed-in app's connection lasts as long as the app runs), and its unit
+   is disabled. A new keeper that does not answer leaves the one before taking connections, and
+   the update says so. When both slots hold connections it waits up to a minute for one to hold
+   none; otherwise both keep running the binary before and the next update tries again. The
+   update from the console does the same once `neopbx.sh update` has written the second slot's
+   unit; before that it renews the one keeper as earlier releases did
+   ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)).
 
 With PostgreSQL there is no database copy: the update says so, and a rollback works only while
 the new binary added no migration. Take a backup with `pg_dump` first.
@@ -780,7 +804,11 @@ also puts back the copy from before the last update, and every change since then
 the update that brought the running version also changed Asterisk, the rollback puts the Asterisk
 tree from before back in its place too (the two trees change places like the binaries). That ends
 calls, so while calls are up the rollback changes nothing and says so; `--force` goes back anyway.
-A rollback gives the SIP keeper the other binary as an update does.
+A rollback gives the SIP keeper the other binary as an update does. Going back to a server from
+before the keeper's second slot (#2319), which dials only the first slot's keeper, restarts the
+first slot's keeper with that binary and stops the second. That cuts the connections the keepers
+hold, so while they hold any the rollback changes nothing and says how many; `--force` goes back
+anyway.
 
 ### Backup by hand
 
@@ -871,9 +899,9 @@ stage. `.node-version` and the Dockerfile's `ARG NODE_VERSION` must agree; CI ch
 
 | What | Where it runs | What it proves |
 |---|---|---|
-| `install/test/unit.sh` | CI (install-checks), anywhere | The settings file (written once, missing keys added once, values kept), versions, the supported systems, the update's plan for Asterisk (start, keep, recreate, wait for calls), the SIP keeper at an update (started, replaced at 0, kept with calls or without an answer), the backup before an update (without keys and the optional groups, a failure or a stopped server stopping the update, `--no-backup`) and the backup of the update before removed after a healthy one, `rollback` (refused without a way back or without room for the safety backup; the question with what came since and where its files go; the restore as-is with the image from before, else the update's, else the update's server started again and said as it is; the files since the update moved beside the data; Asterisk kept while calls are up or uncounted, put back by the next rollback; used once), the arguments, refusal to install a release without a key |
+| `install/test/unit.sh` | CI (install-checks), anywhere | The settings file (written once, missing keys added once, values kept), versions, the supported systems, the update's plan for Asterisk (start, keep, recreate, wait for calls), the SIP keeper at an update (the one-slot install: started, replaced at 0, kept with calls or without an answer; the two slots: the free one recreated and the one before drained, swapped back at the next update, the one before kept when the new keeper does not answer, both kept while both hold calls), the backup before an update (without keys and the optional groups, a failure or a stopped server stopping the update, `--no-backup`) and the backup of the update before removed after a healthy one, `rollback` (refused without a way back or without room for the safety backup; the question with what came since and where its files go; the restore as-is with the image from before, else the update's, else the update's server started again and said as it is; the files since the update moved beside the data; Asterisk kept while calls are up or uncounted, put back by the next rollback; used once), the arguments, refusal to install a release without a key |
 | `install/test/remote-update.sh` | CI (install-checks), anywhere | `remote-update.sh`: the arguments (hosts, folders and numbers it refuses), the quoting of commands for the remote shell, the upload folder (made for the ssh user alone, links refused), the host check (sudo, architecture), when Asterisk's image is copied, the health check, and a dry run that prints the whole update and calls no ssh, scp or Docker |
-| `install/test/native-unit.sh` | CI (install-checks), anywhere | The native manager: the settings file, the fixed folders, the database file, `--from` (one file per kind, copies checked and used, the folder left as it is, `.sha256` checked, a binary that is no server refused), a tarball with files outside `opt/neopbx/asterisk` refused, `--download` (refused without pins, both files fetched and read, a blob with another digest refused, the sound packs of the pinned commit's lock fetched and checked), the sound packs of `--from DIR/sounds` and their replacement, both units (no dependency on each other, hardening, the capability only below port 1024, also for the HTTPS ports, the launcher), the SIP keeper's unit and its restart only while it holds no call, meetings (dial-in and recordings refused naming Docker, an ICE TCP port below 1024 refused, the meetings folder fixed, LiveKit's unit as a user of its own with a root step copying the configuration into its runtime folder, no credentials and no capability, its tarball checked against the pin, its restart decided from what it was started with: held while meetings are live or the count fails, done at the next update with none or with `--force`, meetings off held the same way, changed meetings settings restarting the server once), the update's plan for Asterisk, the calls count, the binary and tree swaps with `.prev`, the database copy, the arguments, `install.sh --native` |
+| `install/test/native-unit.sh` | CI (install-checks), anywhere | The native manager: the settings file, the fixed folders, the database file, `--from` (one file per kind, copies checked and used, the folder left as it is, `.sha256` checked, a binary that is no server refused), a tarball with files outside `opt/neopbx/asterisk` refused, `--download` (refused without pins, both files fetched and read, a blob with another digest refused, the sound packs of the pinned commit's lock fetched and checked), the sound packs of `--from DIR/sounds` and their replacement, both units (no dependency on each other, hardening, the capability only below port 1024, also for the HTTPS ports, the launcher), the SIP keeper's two units (the second on its own socket in the same folder) and the update that starts the new keeper in the free slot and drains the one before once it answers, meetings (dial-in and recordings refused naming Docker, an ICE TCP port below 1024 refused, the meetings folder fixed, LiveKit's unit as a user of its own with a root step copying the configuration into its runtime folder, no credentials and no capability, its tarball checked against the pin, its restart decided from what it was started with: held while meetings are live or the count fails, done at the next update with none or with `--force`, meetings off held the same way, changed meetings settings restarting the server once), the update's plan for Asterisk, the calls count, the binary and tree swaps with `.prev`, the database copy, the arguments, `install.sh --native` |
 | `install/test/livekit-pins.sh` | CI (install-checks), with the network | LiveKit's pins in `install/neopbx.sh`, amd64 and arm64, against the `checksums.txt` of LiveKit's release |
 | `install/bundled/check-pins.sh`, `install/bundled/check.sh` | Native bundled builds (for a pull request that changes `install/bundled/`), with the network | The tags of LiveKit SIP and Valkey still name the pinned commits and the versions are `compose.yml`'s; both tarballs, built for amd64 and arm64, carry their licences and `SOURCE`, LiveKit SIP starts on Debian 12 and 13 and Ubuntu 22.04 and 24.04 with the distribution's libraries, and Valkey answers only with its password, on 127.0.0.1 only, without writing to disk ([meetings.md](meetings.md)) |
 | ShellCheck | CI (install-checks) | Every script |

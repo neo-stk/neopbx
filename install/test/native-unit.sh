@@ -399,8 +399,14 @@ check "Asterisk holds no capability" "CapabilityBoundingSet=" "$(asterisk_unit |
 # socket folder kept across its restarts, and nothing that ties it to the
 # server, so a restart of the server leaves it running
 check "the keeper runs the server's binary as the server's user" \
-	"User=neopbx Group=neopbx Environment=NEOPBX_ENV_FILE=/etc/neopbx/neopbx.env ExecStart=/opt/neopbx/bin/neopbx-server sip-keeper" \
+	"User=neopbx Group=neopbx Environment=NEOPBX_ENV_FILE=/etc/neopbx/neopbx.env ExecStart=/opt/neopbx/bin/neopbx-server sip-keeper --socket /run/neopbx-sip-keeper/sock" \
 	"$(keeper_unit | grep -E '^(User|Group|ExecStart|Environment)=' | xargs)"
+# The second slot (#2319): the same unit on the other socket, in the same folder
+check "the second keeper slot listens on its own socket in the same folder" \
+	"ExecStart=/opt/neopbx/bin/neopbx-server sip-keeper --socket /run/neopbx-sip-keeper/sock-b RuntimeDirectory=neopbx-sip-keeper RuntimeDirectoryPreserve=yes" \
+	"$(keeper_unit b | grep -E '^(ExecStart|RuntimeDirectory|RuntimeDirectoryPreserve)=' | xargs)"
+check "the second slot differs from the first only in its socket and name" \
+	"2" "$(diff <(keeper_unit) <(keeper_unit b) | grep -c '^>')"
 check "the keeper's socket folder is its own and outlives its restarts" \
 	"RuntimeDirectory=neopbx-sip-keeper RuntimeDirectoryMode=0700 RuntimeDirectoryPreserve=yes" \
 	"$(keeper_unit | grep -E '^RuntimeDirectory' | xargs)"
@@ -410,30 +416,109 @@ check "the keeper holds no capability and restarts when it fails" "Restart=on-fa
 check "the keeper has the server's hardening" yes "$(keeper_unit | grep -x 'ProtectSystem=strict' >/dev/null && keeper_unit | grep -x 'NoNewPrivileges=yes' >/dev/null && echo yes || echo no)"
 check "the keeper starts with the machine" "WantedBy=multi-user.target" "$(keeper_unit | grep '^WantedBy=')"
 
-# An update replaces the keeper only while it holds no connection
+# An update starts the new keeper in the free slot and drains the one
+# before once the new one answers (#2319)
 keeper_run() {
 	# shellcheck disable=SC2329 # the stubs run inside renew_keeper
 	(
-		systemctl() { echo "$*" >>"$work/keeper.log"; }
-		active() { [ "$1" != "$KEEPER_UNIT" ] || [ "$running" = yes ]; }
-		keeper_calls() { echo "$held"; }
+		started=""
+		systemctl() {
+			echo "$*" >>"$work/keeper.log"
+			[ "$1" != restart ] || started=$2
+		}
+		active() { { [ "$1" = "$KEEPER_UNIT" ] && [ "$run_a" = yes ]; } || { [ "$1" = "$KEEPER_UNIT_B" ] && [ "$run_b" = yes ]; }; }
+		keeper_calls() {
+			local unit=$KEEPER_UNIT held=$held_a
+			[ "$1" != "$KEEPER_SOCK_B" ] || { unit=$KEEPER_UNIT_B held=$held_b; }
+			if [ "$unit" = "$started" ]; then
+				[ "$answers" = no ] || echo 0
+				return 0
+			fi
+			echo "$held"
+		}
+		keeper_drain() {
+			# A keeper from before the second slot has no drain
+			[ "${drains:-yes}" = yes ] || return 1
+			if [ "$1" = "$KEEPER_SOCK_B" ]; then echo "$held_b"; else echo "$held_a"; fi
+		}
 		sleep() { :; }
-		KEEPER_WAIT=0 SERVER_CHANGED=$changed
+		KEEPER_WAIT=0 KEEPER_ANSWER=0 SERVER_CHANGED=$changed
 		renew_keeper
 	) 2>&1
 	cat "$work/keeper.log" 2>/dev/null | paste -sd'|'
 	rm -f "$work/keeper.log"
 }
-running=yes held=0 changed=true
-check "a new binary and no call held: the keeper starts again" "restart neopbx-sip-keeper.service" "$(keeper_run | tail -n 1)"
-running=yes held=2 changed=true
+run_a=yes held_a=2 run_b=no held_b="" answers=yes changed=true
 out=$(keeper_run)
-check "a call held: the old keeper keeps running" "" "$(tail -n 1 <<<"$out" | grep restart)"
-check "and the update says so" yes "$(grep -q 'holds 2 connection(s) of signed-in apps and web callers' <<<"$out" && echo yes || echo no)"
-running=yes held=0 changed=false
-check "the same binary: the keeper is left alone" "" "$(keeper_run | grep -E 'restart|start')"
-running=no held="" changed=false
-check "a keeper that does not run starts" "enable --now neopbx-sip-keeper.service" "$(keeper_run | tail -n 1)"
+check "calls held: the new keeper starts in the second slot and the one before is drained" \
+	"enable neopbx-sip-keeper-b.service|restart neopbx-sip-keeper-b.service|disable neopbx-sip-keeper.service" "$(tail -n 1 <<<"$out")"
+check "and the update says the one before ends with its calls" yes \
+	"$(grep -q 'the one before (neopbx-sip-keeper.service) ends once its 2 connection(s)' <<<"$out" && echo yes || echo no)"
+run_a=no held_a="" run_b=yes held_b=3 answers=yes changed=true
+check "the next update swaps back" \
+	"enable neopbx-sip-keeper.service|restart neopbx-sip-keeper.service|disable neopbx-sip-keeper-b.service" "$(keeper_run | tail -n 1)"
+run_a=yes held_a=0 run_b=yes held_b=4 answers=yes changed=true
+check "both run: the one that holds nothing takes the new binary" \
+	"enable neopbx-sip-keeper.service|restart neopbx-sip-keeper.service|disable neopbx-sip-keeper-b.service" "$(keeper_run | tail -n 1)"
+run_a=yes held_a=2 run_b=no held_b="" answers=no changed=true
+out=$(keeper_run)
+check "a new keeper that does not answer: the one before is not drained" \
+	"enable neopbx-sip-keeper-b.service|restart neopbx-sip-keeper-b.service" "$(tail -n 1 <<<"$out")"
+check "and the update says the one before keeps taking connections" yes \
+	"$(grep -q 'does not answer, so the one before keeps taking' <<<"$out" && echo yes || echo no)"
+run_a=yes held_a=1 run_b=yes held_b=2 answers=yes changed=true
+out=$(keeper_run)
+check "both hold calls: neither is restarted" "" "$(tail -n 1 <<<"$out" | grep restart)"
+check "and the update says so" yes "$(grep -q 'Both SIP keepers hold connections of signed-in apps and web callers (1 and 2)' <<<"$out" && echo yes || echo no)"
+run_a=yes held_a=0 run_b=no held_b="" answers=yes changed=true
+check "a keeper that holds nothing is replaced in place, the second slot stays free" \
+	"enable neopbx-sip-keeper.service|restart neopbx-sip-keeper.service" "$(keeper_run | tail -n 1)"
+run_a=yes held_a=2 run_b=no held_b="" answers=yes changed=true drains=no
+out=$(keeper_run)
+check "a keeper from before the second slot takes no drain: it is not disabled" \
+	"enable neopbx-sip-keeper-b.service|restart neopbx-sip-keeper-b.service" "$(tail -n 1 <<<"$out")"
+check "and the update says it keeps taking connections until it holds none" yes \
+	"$(grep -q 'did not take the drain (a release before the second slot)' <<<"$out" && echo yes || echo no)"
+drains=yes
+run_a=yes held_a=0 run_b=no held_b="" answers=yes changed=false
+check "the same binary: the keepers are left alone" "" "$(keeper_run | grep -E 'restart|start')"
+run_a=no held_a="" run_b=no held_b="" answers=yes changed=false
+check "no keeper runs: the first starts" "enable --now neopbx-sip-keeper.service" "$(keeper_run | tail -n 1)"
+
+# A rollback to a server from before the second slot (review 107)
+printf '#!/bin/sh\nexit 2\n' >"$work/old-server" && chmod +x "$work/old-server"
+printf '#!/bin/sh\nexit 1\n' >"$work/new-server" && chmod +x "$work/new-server"
+check "a server binary from before the second slot is told apart" "no yes" \
+	"$(keeper_slots_known "$work/old-server" && echo yes || echo no) $(keeper_slots_known "$work/new-server" && echo yes || echo no)"
+# shellcheck disable=SC2329 # the stubs run inside the functions
+rollback_keepers() {
+	(
+		active() { [ "$1" = "$KEEPER_UNIT" ] || [ "$run_b" = yes ]; }
+		keeper_calls() { if [ "$1" = "$KEEPER_SOCK_B" ]; then echo "$held_b"; else echo "$held_a"; fi; }
+		FORCE=$force
+		rollback_keeper_check 0.0.600
+	) 2>&1
+}
+run_b=yes held_a=1 held_b=2 force=false
+out=$(rollback_keepers)
+check "a rollback across the second slot stops while the keepers hold connections" yes \
+	"$(grep -q 'knows only the SIP keeper.s first slot.*cuts the 3 connection(s)' <<<"$out" && echo yes || echo no)"
+run_b=yes held_a=1 held_b=2 force=true
+check "with --force it says what it cuts and goes on" yes \
+	"$(grep -q 'Cutting 3 connection(s)' <<<"$(rollback_keepers)" && echo yes || echo no)"
+run_b=no held_a=0 held_b="" force=false
+check "with no connection held it goes on without a word" "" "$(rollback_keepers)"
+# shellcheck disable=SC2329
+first_slot_run() {
+	(
+		systemctl() { echo "$*" >>"$work/keeper.log"; }
+		keeper_first_slot
+	) >/dev/null 2>&1
+	paste -sd'|' "$work/keeper.log"
+	rm -f "$work/keeper.log"
+}
+check "after it the first slot runs the binary rolled back to, the second stops" \
+	"disable --now neopbx-sip-keeper-b.service|enable neopbx-sip-keeper.service|restart neopbx-sip-keeper.service" "$(first_slot_run)"
 check "the server on 3376 holds no capability" "CapabilityBoundingSet=" "$(server_unit | grep -E '^(Ambient|CapabilityBounding)' | xargs)"
 echo 'NEOPBX_PORT=80' >>"$env_file"
 check "the server on 80 holds only the capability to bind it" \

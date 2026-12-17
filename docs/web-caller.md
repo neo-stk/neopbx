@@ -149,11 +149,31 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   write failed as the server went away. When the server stops, the Asterisk side closes first. The browser's
   reconnect, checked again by the new server, takes the same connection over and gets what waited.
   A browser that does not come back within the 30 seconds ends as before.
-- `neopbx-server sip-keeper status` prints how many connections the keeper holds. An update
-  restarts or recreates the server alone and then replaces the keeper only at 0: it waits up to a
-  minute, and otherwise the old keeper keeps running and the next update tries again. The native
-  install runs it as `neopbx-sip-keeper.service`, the Docker install as the container
-  `neopbx-sip-keeper` ([install.md](install.md)).
+- `neopbx-server sip-keeper status` prints how many connections the keeper holds (`--json`: also
+  its version, its start and whether it drains). An install has two keeper slots, `sock` and
+  `sock-b` in the same folder ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)). An
+  update restarts or recreates the server alone, then starts the new keeper in the free slot and,
+  once it answers, drains the keeper in the other (`sip-keeper drain`): that one takes no new
+  device and ends once it holds no connection (in Docker it closes its socket and waits idle
+  instead, and stays drained across restarts, [install.md](install.md)). A signed-in app keeps
+  its connection as long as it runs, so a keeper with such an app ends only when the app's
+  socket moves; moving it is the next stage of #2319. The server attaches a device's socket to the
+  keeper that holds its connection, else to a keeper that does not drain, the newest first, and
+  to a draining one only while no other answers, which it logs as a warning. A new keeper that
+  does not answer leaves the one before taking sockets, and the update says so. A keeper from a
+  release before the second slot cannot say which devices it holds and takes no drain. The server
+  sends a device to it while the device's connection may still be there: in the server's first
+  minute, the reconnects after its restart (the keeper parks a connection 30 seconds from the old
+  server's stop, so a minute from this server's start covers those with a margin), and later
+  while this server process has the device's socket attached there or parked there within the
+  keeper's 30 seconds (a socket the client renews keeps its call). A device that left for real
+  (its app quit, the tab closed) or whose park ran out has nothing there and goes to the newer
+  keeper. So a signed-in app stays on the old keeper until it quits or its connection is gone
+  for longer than the park, and at its next start it moves; the old keeper empties, and an update
+  that finds it holding nothing replaces it in place. The native
+  install runs the slots as `neopbx-sip-keeper.service` and `neopbx-sip-keeper-b.service`, the
+  Docker install as the containers `neopbx-sip-keeper` and `neopbx-sip-keeper-b`
+  ([install.md](install.md)).
 - Both sides log each socket under a number, so one that hangs shows where. The keeper logs
   `device <id>: socket <n> attached`, then how long Asterisk took (`connected to Asterisk` or
   `took over the held connection`), the first message to and from Asterisk, a write to Asterisk
