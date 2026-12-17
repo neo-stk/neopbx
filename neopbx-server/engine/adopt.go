@@ -251,6 +251,10 @@ func (c *Call) snapshotLegs() ([]*Leg, string) {
 func (c *Call) keepForAdoption() {
 	legs, state := c.snapshotLegs()
 	if legs == nil {
+		// The call left the state its last snapshot describes (a parked
+		// call that comes back, a talking call put on hold): a fresh
+		// engine must not take it over as it was
+		c.clearSnapshot()
 		return
 	}
 	head := c.rec.clone()
@@ -315,6 +319,10 @@ func (c *Call) keepForAdoption() {
 		return
 	}
 	c.adoptWritten = string(b)
+	c.adoptOn = c.adoptOn[:0]
+	for _, l := range legs {
+		c.adoptOn = append(c.adoptOn, l.Channel)
+	}
 	var failed error
 	for _, l := range legs {
 		id := l.Channel
@@ -338,6 +346,28 @@ func (c *Call) keepForAdoption() {
 		c.adoptFailed = true
 		c.Logger().Warn("could not keep the call's adoption snapshot; a restart now ends the call", "bytes", len(b), "err", failed)
 	}
+}
+
+// clearSnapshot takes the last snapshot off the channels it was written
+// on.
+func (c *Call) clearSnapshot() {
+	if c.adoptWritten == "" {
+		return
+	}
+	c.adoptWritten = ""
+	for _, id := range c.adoptOn {
+		if l := c.e.legs[id]; l == nil || l.Gone {
+			continue
+		}
+		_ = c.Do("clear the adoption snapshot", func(ctx context.Context, p asterisk.Port) error {
+			err := p.SetVariable(ctx, id, AdoptVar, "")
+			if errors.Is(err, asterisk.ErrNotFound) {
+				return nil
+			}
+			return err
+		})
+	}
+	c.adoptOn = nil
 }
 
 // emergencyMark is a leg's EmergencyVar value.
@@ -472,28 +502,57 @@ func (e *Engine) adopt() {
 	}
 	for _, s := range rest {
 		if s.State == adoptApp && s.App != nil && e.dests != nil && e.dests.waits(s.App.Kind) {
-			e.hold(s)
+			e.hold(s, false)
 			continue
 		}
-		if why := e.adoptCall(s, app); why != "" {
+		why := e.adoptCall(s, app)
+		switch {
+		case why == whyNotReady:
+			e.hold(s, true)
+		case why != "":
 			e.log.Warn("could not adopt a call that was up at the start", "call", s.Call, "why", why, "emergency", false)
 		}
 	}
 	if len(e.held) > 0 {
 		e.heldTimer = e.after(adoptHoldMax, func() {
 			e.heldTimer = nil
-			e.adoptHeld(true)
+			e.adoptHeld(true, false)
 		})
 	}
 }
 
 // adoptHoldMax is how long a takeover waits for its destination's
-// configuration (Destinations.Wait) before it is tried as things are.
+// configuration (Destinations.Wait, or a resolver that answers
+// ErrNotReady) before it is tried as things are.
 const adoptHoldMax = 30 * time.Second
+
+// adoptRetry is how often a takeover whose resolver could not read its
+// configuration is tried again.
+const adoptRetry = 2 * time.Second
+
+// ErrNotReady is a resolver's answer when it cannot read its
+// configuration right now (a database that does not answer): a takeover
+// waits and tries again, up to adoptHoldMax.
+var ErrNotReady = errors.New("engine: the destination's configuration cannot be read yet")
+
+// whyNotReady is adoptCall's answer for ErrNotReady.
+const whyNotReady = "the destination's configuration cannot be read yet"
 
 // hold keeps a takeover until its destination's configuration is there:
 // its channels and bridges are no orphans meanwhile.
-func (e *Engine) hold(s adoptSnapshot) {
+func (e *Engine) hold(s adoptSnapshot, retry bool) {
+	if retry {
+		if e.retrying == nil {
+			e.retrying = map[string]bool{}
+		}
+		e.retrying[s.Call] = true
+		if e.retryTimer == nil {
+			e.retryTimer = e.after(adoptRetry, func() {
+				e.retryTimer = nil
+				e.adoptHeld(false, true)
+			})
+		}
+	}
 	if e.heldChans == nil {
 		e.heldChans, e.heldBridges = map[asterisk.ChannelID]bool{}, map[asterisk.BridgeID]bool{}
 	}
@@ -512,10 +571,10 @@ func (e *Engine) hold(s adoptSnapshot) {
 // adoptHeld takes over the held calls whose destination is ready, or all
 // of them when the wait is over. One that cannot be taken over is ended,
 // as the orphan clean-up would have.
-func (e *Engine) adoptHeld(all bool) {
+func (e *Engine) adoptHeld(all, retries bool) {
 	var due, keep []adoptSnapshot
 	for _, s := range e.held {
-		if all || !e.dests.waits(s.App.Kind) {
+		if all || (retries && e.retrying[s.Call]) || (!e.retrying[s.Call] && !e.dests.waits(s.App.Kind)) {
 			due = append(due, s)
 		} else {
 			keep = append(keep, s)
@@ -529,6 +588,10 @@ func (e *Engine) adoptHeld(all bool) {
 		e.cancel(e.heldTimer)
 		e.heldTimer = nil
 	}
+	if len(keep) == 0 && e.retryTimer != nil {
+		e.cancel(e.retryTimer)
+		e.retryTimer = nil
+	}
 	for _, s := range due {
 		for _, l := range s.Legs {
 			delete(e.heldChans, asterisk.ChannelID(l.Channel))
@@ -541,11 +604,16 @@ func (e *Engine) adoptHeld(all bool) {
 	app, err := e.port.Application(ctx)
 	cancel()
 	for _, s := range due {
+		delete(e.retrying, s.Call)
 		why := "the application's channels cannot be listed"
 		if err == nil {
 			why = e.adoptCall(s, app)
 		}
 		if why == "" {
+			continue
+		}
+		if why == whyNotReady && !all {
+			e.hold(s, true)
 			continue
 		}
 		e.log.Warn("could not adopt a call that waited for its destination", "call", s.Call, "why", why)
@@ -695,10 +763,12 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 	if _, taken := e.calls[s.Call]; taken {
 		return "the call id is taken"
 	}
-	if s.State == adoptApp && (len(s.Legs) < 1 || s.Legs[0].Role != RoleCaller || s.App == nil) {
+	// A ringing or app snapshot names the caller first, whatever its
+	// role: a callee whose caller left by a transfer is the caller now
+	if s.State == adoptApp && (len(s.Legs) < 1 || s.App == nil) {
 		return "no caller or application"
 	}
-	if s.State != adoptApp && (len(s.Legs) < 2 || (s.State == adoptRinging && s.Legs[0].Role != RoleCaller)) {
+	if s.State != adoptApp && len(s.Legs) < 2 {
 		return "no caller and callee"
 	}
 	if s.State == adoptTalking {
@@ -720,10 +790,10 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		}
 	}
 	legs := make([]*Leg, 0, len(s.Legs))
-	for _, sl := range s.Legs {
+	for i, sl := range s.Legs {
 		l, why := e.adoptLegOf(sl, s.State)
 		if why != "" {
-			if (s.State == adoptRinging || s.State == adoptApp) && sl.Role == RoleCallee {
+			if (s.State == adoptRinging || s.State == adoptApp) && i > 0 {
 				continue // a leg that is gone; the others may still answer
 			}
 			return why
@@ -756,7 +826,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 			c.caller = l
 		}
 	}
-	if c.caller == nil {
+	if c.caller == nil || s.State != adoptTalking {
 		c.caller = legs[0]
 	}
 	e.calls[c.ID] = c
@@ -999,6 +1069,9 @@ func (e *Engine) adoptApp(c *Call, s adoptSnapshot, legs []*Leg, app asterisk.Ap
 	c.takingOver = true
 	a, err := e.dests.Application(c, *s.App)
 	c.takingOver = false
+	if errors.Is(err, ErrNotReady) {
+		return whyNotReady
+	}
 	if err != nil || a == nil {
 		return "the application cannot be made again"
 	}

@@ -441,3 +441,275 @@ func TestAParkedCallReturnsOnlyWithinTheSlotsCompany(t *testing.T) {
 	w.settle()
 	w.assertClean()
 }
+
+// parkThenRestart parks alice's call with bob on 701, lets it wait, then
+// restarts the engine.
+func parkThenRestart(t *testing.T, waited time.Duration) *parkWorld {
+	t.Helper()
+	w := newParkWorld(t, twoSlots())
+	w.talking()
+	if !w.b1.Transfer("701") {
+		t.Fatal("bob could not transfer")
+	}
+	w.settle()
+	w.advance(waited)
+	if len(w.parked("s1")) != 1 {
+		t.Fatalf("parked %+v", w.parked("s1"))
+	}
+	w.mu.Lock()
+	w.changes = nil
+	w.mu.Unlock()
+	w.stopEngine()
+	w.startEngine()
+	w.ast.Disconnect()
+	w.ast.Reconnect()
+	w.settle()
+	return w
+}
+
+// A call parked at a server restart stays on its slot with its music, its
+// slot's lamp and the parked lists show it again, and dialling the slot
+// takes it (#2016).
+func TestAParkedCallStaysParkedAcrossARestart(t *testing.T) {
+	w := parkThenRestart(t, 10*time.Second)
+	w.advance(5 * time.Second)
+	if w.a1.Calls() != 1 || w.a1.Hears() != "moh" {
+		t.Fatalf("the parked party hears %q after the restart: %v", w.a1.Hears(), w.ast.Leftovers())
+	}
+	if got := w.ast.DeviceState("ext-701"); got != asterisk.DeviceInUse {
+		t.Errorf("slot lamp %q after the restart, want in use", got)
+	}
+	parked := w.parked("s1")
+	if len(parked) != 1 || parked[0].CallID != "c1" || parked[0].Parker.ExtensionID != "bob" ||
+		!parked[0].ReturnsAt.Equal(parked[0].ParkedAt.Add(time.Minute)) || !parked[0].ParkedAt.Equal(start.Add(time.Second)) {
+		t.Fatalf("parked after the restart %+v", parked)
+	}
+	w.mu.Lock()
+	changes := strings.Join(w.changes, " ")
+	w.mu.Unlock()
+	if !strings.Contains(changes, "701=c1") {
+		t.Errorf("the parked lists did not hear of the call again: %q", changes)
+	}
+	w.c1.Dial("701")
+	w.settle()
+	if !w.c1.TalksTo(w.a1) || !w.a1.TalksTo(w.c1) {
+		t.Fatalf("carol and alice do not talk: carol hears %q, alice hears %q", w.c1.Hears(), w.a1.Hears())
+	}
+	if got := w.ast.DeviceState("ext-701"); got != asterisk.DeviceNotInUse {
+		t.Errorf("slot lamp %q after the retrieve", got)
+	}
+	w.a1.HangUp()
+	w.settle()
+	wantSegments(t, w.call("c1"), "ring:bob:answered", "talk:bob:transferred", "park:bob:retrieved", "talk:carol:answered")
+	w.assertClean()
+}
+
+// The park time runs on from when the call was parked, and when it is up
+// the call rings the parker, as without the restart (#2016).
+func TestAParkedCallComesBackToTheParkerOnTimeAfterARestart(t *testing.T) {
+	w := parkThenRestart(t, 40*time.Second)
+	w.advance(15 * time.Second)
+	if w.b1.Ringing() || w.b1.Calls() != 0 {
+		t.Fatal("the call came back before its time")
+	}
+	w.advance(5 * time.Second)
+	if !w.b1.Ringing() && !w.b1.TalksTo(w.a1) {
+		t.Fatalf("the call did not come back to bob a minute after it was parked: %v", w.ast.Leftovers())
+	}
+	w.advance(2 * time.Second)
+	if !w.a1.TalksTo(w.b1) {
+		t.Fatalf("alice does not talk to bob: %v", w.ast.Leftovers())
+	}
+	w.a1.HangUp()
+	w.settle()
+	w.assertClean()
+}
+
+// restart stops the engine and starts a fresh one that connects.
+func (w *parkWorld) restart() {
+	w.t.Helper()
+	w.stopEngine()
+	w.startEngine()
+	w.ast.Disconnect()
+	w.ast.Reconnect()
+	w.settle()
+}
+
+// A call its own caller parked stays parked across a restart too: alice
+// parks bob, whose leg is the call's callee (#2016).
+func TestACallItsCallerParkedStaysParkedAcrossARestart(t *testing.T) {
+	w := newParkWorld(t, twoSlots())
+	w.talking()
+	if !w.a1.Transfer("701") {
+		t.Fatal("alice could not transfer")
+	}
+	w.settle()
+	w.advance(5 * time.Second)
+	w.restart()
+	w.advance(3 * time.Second)
+	if w.b1.Calls() != 1 || w.b1.Hears() != "moh" {
+		t.Fatalf("bob hears %q after the restart: %v", w.b1.Hears(), w.ast.Leftovers())
+	}
+	if p := w.parked("s1"); len(p) != 1 || p[0].Parker.ExtensionID != "alice" {
+		t.Fatalf("parked %+v", p)
+	}
+	w.c1.Dial("701")
+	w.settle()
+	if !w.c1.TalksTo(w.b1) {
+		t.Fatalf("carol and bob do not talk: %v", w.ast.Leftovers())
+	}
+	w.c1.HangUp()
+	w.settle()
+	w.assertClean()
+}
+
+// A call that left its slot is not put back on it by a restart: here its
+// time ran out and it rings alice, who parked it (#2016).
+func TestARestartWhileAParkedCallComesBackDoesNotParkItAgain(t *testing.T) {
+	w := newParkWorld(t, twoSlots())
+	w.talking()
+	if !w.a1.Transfer("701") {
+		t.Fatal("alice could not transfer")
+	}
+	w.settle()
+	w.advance(61 * time.Second)
+	if !w.a1.Ringing() {
+		t.Fatalf("the call does not come back to alice: %v", w.ast.Leftovers())
+	}
+	rings := w.ast.Count("originate")
+	w.restart()
+	if p := w.parked("s1"); len(p) != 0 {
+		t.Fatalf("the call is parked again after the restart: %+v", p)
+	}
+	w.advance(3 * time.Second)
+	if n := w.ast.Count("originate"); n != rings {
+		t.Errorf("the call came back %d more times after the restart", n-rings)
+	}
+	w.advance(time.Minute)
+	w.assertClean()
+}
+
+// A call taken off its slot before the restart stays with whoever took it
+// and is not parked again (#2016).
+func TestARestartAfterARetrieveDoesNotParkTheCallAgain(t *testing.T) {
+	w := newParkWorld(t, twoSlots())
+	w.talking()
+	if !w.b1.Transfer("701") {
+		t.Fatal("bob could not transfer")
+	}
+	w.settle()
+	w.c1.Dial("701")
+	w.settle()
+	if !w.c1.TalksTo(w.a1) {
+		t.Fatal("carol did not take the call")
+	}
+	w.restart()
+	w.advance(3 * time.Second)
+	if p := w.parked("s1"); len(p) != 0 {
+		t.Fatalf("the call is parked again after the restart: %+v", p)
+	}
+	if !w.c1.TalksTo(w.a1) || !w.a1.TalksTo(w.c1) {
+		t.Fatalf("carol and alice do not talk after the restart: %v", w.ast.Leftovers())
+	}
+	w.a1.HangUp()
+	w.settle()
+	w.assertClean()
+}
+
+// A call that came back from a slot and a call parked on the slot after
+// it: after a restart the slot holds the later call alone (#2016).
+func TestASlotHoldsOnlyTheCallParkedOnItAfterARestart(t *testing.T) {
+	w := newParkWorld(t, twoSlots())
+	dave := w.user("dave", "204", "Dave Example")
+	d1 := w.device(dave, "d1", fake.Behaviour{})
+	w.talking()
+	if !w.a1.Transfer("701") {
+		t.Fatal("alice could not transfer")
+	}
+	w.settle()
+	w.advance(61 * time.Second)
+	if !w.a1.Ringing() {
+		t.Fatalf("the call does not come back to alice: %v", w.ast.Leftovers())
+	}
+	// Dave calls carol, carol parks him on the slot bob's call left
+	d1.Dial("203")
+	w.settle()
+	w.c1.Answer()
+	w.advance(time.Second)
+	if !w.c1.Transfer("701") {
+		t.Fatal("carol could not transfer")
+	}
+	w.settle()
+	if p := w.parked("s1"); len(p) != 1 || p[0].Parker.ExtensionID != "carol" {
+		t.Fatalf("parked before the restart %+v", p)
+	}
+	w.restart()
+	if p := w.parked("s1"); len(p) != 1 || p[0].Parker.ExtensionID != "carol" {
+		t.Fatalf("parked right after the restart %+v", p)
+	}
+	w.advance(3 * time.Second)
+	if p := w.parked("s1"); len(p) != 1 || p[0].Parker.ExtensionID != "carol" {
+		t.Fatalf("parked after the restart %+v", p)
+	}
+	if d1.Hears() != "moh" {
+		t.Errorf("dave hears %q", d1.Hears())
+	}
+	d1.HangUp()
+	w.advance(time.Minute)
+	w.assertClean()
+}
+
+// flakySlots fails while failing is set, as a database that does not
+// answer.
+type flakySlots struct {
+	StaticParkSlots
+	mu      sync.Mutex
+	failing bool
+}
+
+func (f *flakySlots) ParkSlots(ctx context.Context) ([]ParkSlot, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.failing {
+		return nil, errors.New("the database does not answer")
+	}
+	return f.StaticParkSlots, nil
+}
+
+func (f *flakySlots) fail(on bool) {
+	f.mu.Lock()
+	f.failing = on
+	f.mu.Unlock()
+}
+
+// Slots that cannot be read when the new engine connects make the
+// takeover wait and try again, so the parked call stays (#2016).
+func TestAParkedCallWaitsForSlotsThatCannotBeReadAtTheStart(t *testing.T) {
+	src := &flakySlots{StaticParkSlots: StaticParkSlots(twoSlots())}
+	w := newParkWorld(t, twoSlots(), func(p *Parking) { p.Source = src })
+	w.talking()
+	if !w.b1.Transfer("701") {
+		t.Fatal("bob could not transfer")
+	}
+	w.settle()
+	w.advance(5 * time.Second)
+	src.fail(true)
+	w.restart()
+	w.advance(6 * time.Second)
+	if w.a1.Calls() != 1 {
+		t.Fatalf("alice was hung up while the slots could not be read: %v", w.ast.Leftovers())
+	}
+	src.fail(false)
+	w.advance(3 * time.Second)
+	if p := w.parked("s1"); len(p) != 1 || w.a1.Hears() != "moh" {
+		t.Fatalf("parked %+v, alice hears %q", p, w.a1.Hears())
+	}
+	w.c1.Dial("701")
+	w.settle()
+	if !w.c1.TalksTo(w.a1) {
+		t.Fatal("carol did not take the call")
+	}
+	w.a1.HangUp()
+	w.settle()
+	w.assertClean()
+}

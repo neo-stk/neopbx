@@ -474,3 +474,126 @@ func TestARecordingRunsOnAcrossARestart(t *testing.T) {
 		})
 	}
 }
+
+// parkRestartSetup is the server's set-up (forwardingSetup) with a parking
+// slot 700 of timeout. Each engine start makes new destinations and a new
+// parking, as a new server process does; parked counts the calls the
+// running engine's parking last reported on the slot (what the slot's
+// lamp and the parked lists follow).
+func parkRestartSetup(t *testing.T, timeout time.Duration) (setup calls.Setup, parked func() int) {
+	slots := engine.StaticParkSlots{{ID: "s1", Number: "700", Name: "Front desk", Timeout: timeout}}
+	s := forwardingSetup(t, forwarding.NewMemorySource())
+	s.Destinations = nil
+	s.Resolve = func(n string) (engine.Destination, bool) {
+		ref, ok := engine.ResolveParkNumber(n, engine.DefaultParkCodes, slots)
+		return engine.Destination{Kind: ref.Kind, ID: ref.ID, Number: n}, ok
+	}
+	var mu sync.Mutex
+	count := 0
+	s.RunInEngine = func(cfg *engine.Config) func(*engine.Engine) {
+		dests := engine.NewDestinations(20 * time.Second)
+		forwarding.Register(dests, forwarding.Options{Source: forwarding.NewMemorySource()})
+		cfg.Destinations = dests
+		mu.Lock()
+		count = 0
+		mu.Unlock()
+		cfg.Parking = &engine.Parking{Source: slots, OnChange: func(_ engine.ParkSlot, calls []engine.ParkedCall) {
+			mu.Lock()
+			count = len(calls)
+			mu.Unlock()
+		}}
+		return nil
+	}
+	return s, func() int {
+		mu.Lock()
+		defer mu.Unlock()
+		return count
+	}
+}
+
+// A call parked at a server restart stays on its slot with its music
+// (#2016). After the restart the parking reports it again, dialling the
+// slot takes it, and a call nobody takes comes back to the parker when its
+// time is up, counted from when it was parked.
+func TestAParkedCallStaysParkedAcrossARestart(t *testing.T) {
+	for _, way := range []string{"retrieve", "return", "caller"} {
+		t.Run(way, func(t *testing.T) {
+			t.Parallel()
+			setup, parked := parkRestartSetup(t, 12*time.Second)
+			pbx := calls.Start(t, setup)
+			ctx := pbx.WaitRegistered()
+			a1, b1, c1 := pbx.Phone("a1"), pbx.Phone("b1"), pbx.Phone("c1")
+			out, err := a1.Dial(ctx, "202")
+			must(t, err)
+			in, err := b1.WaitCall(ctx)
+			must(t, err)
+			must(t, in.Answer(ctx))
+			must(t, out.HearsOnly(ctx, b1.Tone()))
+			// Bob parks alice; in the "caller" way alice parks bob, whose
+			// leg is the call's callee
+			parker, waiting, waiter, parkerExt := in, out, a1, "bob"
+			if way == "caller" {
+				parker, waiting, waiter, parkerExt = out, in, b1, "alice"
+			}
+			must(t, parker.Transfer(ctx, "700"))
+			must(t, parker.WaitEnded(ctx))
+			must(t, waiting.Hears(ctx, calls.MusicOnHoldTones[0]))
+			parkedAt := time.Now()
+			if _, err := pbx.WaitRecord(ctx, "c1", func(r engine.CallRecord) bool {
+				return len(r.Segments) > 0 && r.Segments[len(r.Segments)-1].Kind == "park"
+			}); err != nil {
+				t.Fatal(err)
+			}
+			time.Sleep(2 * time.Second)
+
+			pbx.StopEngine()
+			must(t, waiting.Hears(ctx, calls.MusicOnHoldTones[0]))
+			pbx.StartEngine()
+			// The rest of the test has a minute of its own
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			defer cancel()
+			time.Sleep(3 * time.Second)
+			must(t, waiting.Hears(ctx, calls.MusicOnHoldTones[0]))
+			list, err := pbx.Engine().Parked(ctx)
+			must(t, err)
+			if len(list["s1"]) != 1 || list["s1"][0].Parker.ExtensionID != parkerExt || parked() != 1 {
+				t.Fatalf("parked after the restart %+v, reported %d", list, parked())
+			}
+
+			if way != "return" {
+				taker, err := c1.Dial(ctx, "700")
+				must(t, err)
+				must(t, taker.WaitAnswered(ctx))
+				must(t, taker.HearsOnly(ctx, waiter.Tone()))
+				must(t, waiting.HearsOnly(ctx, c1.Tone()))
+				must(t, taker.Hangup(ctx))
+			} else {
+				back, err := b1.WaitCall(ctx)
+				must(t, err)
+				if since := time.Since(parkedAt); since < 11*time.Second || since > 15*time.Second {
+					t.Errorf("the call came back %s after it was parked, want 12 s", since.Round(time.Second))
+				}
+				must(t, back.Answer(ctx))
+				must(t, back.HearsOnly(ctx, a1.Tone()))
+				must(t, out.HearsOnly(ctx, b1.Tone()))
+				must(t, back.Hangup(ctx))
+			}
+			must(t, waiting.WaitEnded(ctx))
+			rec, err := pbx.WaitEnded(ctx, "c1")
+			must(t, err)
+			park := ""
+			for _, s := range rec.Segments {
+				if s.Kind == "park" {
+					park += s.Result + " "
+				}
+			}
+			if want := map[string]string{"retrieve": "retrieved ", "return": "timeout ", "caller": "retrieved "}[way]; park != want {
+				t.Errorf("park segments %q, want one %q: %v", park, want, segments(rec))
+			}
+			if parked() != 0 {
+				t.Errorf("the parking still reports %d calls", parked())
+			}
+			pbx.AssertIdle(ctx)
+		})
+	}
+}

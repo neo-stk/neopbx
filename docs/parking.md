@@ -68,6 +68,19 @@ When the slot's time is up, the call rings the parker's devices (or the return d
 the parked party's caller ID; the music goes on while they ring. When nobody answers, the engine
 asks what follows a call nobody answered (forwarding, voicemail), else the call ends.
 
+### Across a restart
+
+A call parked when the server restarts or updates stays on its slot (#2016). The parked party
+waits in the call's bridge, where Asterisk keeps playing the slot's music, and the new engine puts
+the call back on its slot: its time runs on from when it was parked, and when it is up the call
+comes back as it would have, to the return destination or ringing the parker. The slot's lamp and
+the parked lists show it again as soon as the engine is connected, and dialling the slot or the
+retrieve code takes it. This holds whoever parked the call, its caller or the person called. A call
+that has left its slot (it came back, someone took it) is not put back on it. A slot holds no more
+calls after a restart than it takes: the calls parked last keep it, and an earlier one comes back
+as its time would. When the slots cannot be read from the database at the start, the engine keeps
+the parked calls and tries again every two seconds, for up to 30 seconds.
+
 ### The journal
 
 A parked call's record gets a segment `park` with the parker as its extension. It closes with
