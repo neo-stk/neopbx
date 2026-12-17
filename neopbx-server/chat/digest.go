@@ -152,14 +152,16 @@ type Mailer interface {
 	NoticeMailer
 }
 
-// RunUpkeep runs the chat's periodic work until ctx ends: supervisor
-// notices every minute, digests and sweeping unused files every five
+// RunUpkeep runs the chat's periodic work until ctx ends: the offers of
+// queue chats every OfferSweep, supervisor notices every minute, digests and sweeping unused files every five
 // minutes (a visitor's upload waits 30 minutes), closing idle
 // conversations every hour.
 func (s *Service) RunUpkeep(ctx context.Context, m Mailer) {
+	offers := time.NewTicker(OfferSweep)
 	notice := time.NewTicker(time.Minute)
 	digest := time.NewTicker(5 * time.Minute)
 	hourly := time.NewTicker(time.Hour)
+	defer offers.Stop()
 	defer notice.Stop()
 	defer digest.Stop()
 	defer hourly.Stop()
@@ -167,6 +169,10 @@ func (s *Service) RunUpkeep(ctx context.Context, m Mailer) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-offers.C:
+			if _, err := s.SweepOffers(ctx); err != nil && ctx.Err() == nil {
+				logging.Logf("chat", "ERROR: the offers of queue chats: %v", err)
+			}
 		case <-notice.C:
 			if _, err := s.NotifyWaiting(ctx, m); err != nil && ctx.Err() == nil {
 				logging.Logf("chat", "ERROR: the supervisor notices: %v", err)

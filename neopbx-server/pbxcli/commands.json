@@ -8023,6 +8023,20 @@
           "field": "ring_mobiles"
         },
         {
+          "name": "chat-limit",
+          "in": "body",
+          "type": "int",
+          "help": "open chats an agent may hold before the queue offers them no other, 0 for no limit (3 by default)",
+          "field": "chat_limit"
+        },
+        {
+          "name": "chat-during-calls",
+          "in": "body",
+          "type": "bool",
+          "help": "offer chats to agents on a call or in wrap-up too",
+          "field": "chat_during_calls"
+        },
+        {
           "name": "schedule",
           "in": "body",
           "type": "string",
@@ -8326,6 +8340,20 @@
           "type": "bool",
           "help": "ring agents' mobile numbers too, while their status rings the mobile",
           "field": "ring_mobiles"
+        },
+        {
+          "name": "chat-limit",
+          "in": "body",
+          "type": "int",
+          "help": "open chats an agent may hold before the queue offers them no other, 0 for no limit (3 by default)",
+          "field": "chat_limit"
+        },
+        {
+          "name": "chat-during-calls",
+          "in": "body",
+          "type": "bool",
+          "help": "offer chats to agents on a call or in wrap-up too",
+          "field": "chat_during_calls"
         },
         {
           "name": "schedule",
@@ -20232,6 +20260,18 @@
       "name": "chat take",
       "summary": "Take an external conversation that waits.",
       "route": "POST /api/chat/conversations/{id}/take",
+      "permission": "",
+      "args": [
+        {
+          "name": "id",
+          "help": "the conversation's id, from neopbx chat list"
+        }
+      ]
+    },
+    {
+      "name": "chat decline",
+      "summary": "Hand a chat a queue offers you on to the next agent.",
+      "route": "POST /api/chat/conversations/{id}/decline",
       "permission": "",
       "args": [
         {

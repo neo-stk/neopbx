@@ -195,3 +195,38 @@ func TestMusicOnHoldKeepsTheClassAQueuePlays(t *testing.T) {
 		}
 	})
 }
+
+// A queue keeps its chat settings (#523), 3 and off by default, and
+// refuses a chat limit outside 0 to 100.
+func TestAQueueKeepsItsChatSettings(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		x := Defaults()
+		x.Number, x.Name, x.DepartmentID = "801", "Support", f.dept
+		if x.ChatLimit != 3 || x.ChatDuringCalls {
+			t.Fatalf("the defaults %d %v", x.ChatLimit, x.ChatDuringCalls)
+		}
+		var id int64
+		f.tx(func(tx *store.Tx) error {
+			var err error
+			id, err = f.s.Store.Create(f.ctx, tx, x)
+			return err
+		})
+		got, err := Get(f.ctx, db, id)
+		if err != nil || got.ChatLimit != 3 || got.ChatDuringCalls {
+			t.Fatalf("a new queue %d %v %v", got.ChatLimit, got.ChatDuringCalls, err)
+		}
+		got.ChatLimit, got.ChatDuringCalls = 0, true
+		f.tx(func(tx *store.Tx) error { return f.s.Store.Update(f.ctx, tx, got) })
+		if again, err := Get(f.ctx, db, id); err != nil || again.ChatLimit != 0 || !again.ChatDuringCalls {
+			t.Fatalf("after the change %d %v %v", again.ChatLimit, again.ChatDuringCalls, err)
+		}
+		for _, n := range []int{-1, 101} {
+			got.ChatLimit = n
+			err := db.InTx(f.ctx, func(tx *store.Tx) error { return f.s.Store.Update(f.ctx, tx, got) })
+			if !errors.Is(err, ErrChatLimitInvalid) {
+				t.Errorf("a chat limit of %d: %v", n, err)
+			}
+		}
+	})
+}

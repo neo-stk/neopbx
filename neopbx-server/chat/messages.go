@@ -328,7 +328,7 @@ func (s *Service) Send(ctx context.Context, v Viewer, act auditlog.Actor, id int
 				return ErrAttachmentInvalid
 			}
 		}
-		readers, err := audience(ctx, tx, c)
+		readers, err := s.audience(ctx, tx, c)
 		if err != nil {
 			return err
 		}
@@ -494,7 +494,7 @@ func (s *Service) Edit(ctx context.Context, v Viewer, act auditlog.Actor, mid in
 		if _, err := tx.Exec(ctx, `DELETE FROM chat_mentions WHERE message_id = ?`, mid); err != nil {
 			return err
 		}
-		readers, err := audience(ctx, tx, c)
+		readers, err := s.audience(ctx, tx, c)
 		if err != nil {
 			return err
 		}
@@ -690,7 +690,7 @@ func (s *Service) Search(ctx context.Context, v Viewer, q string, limit, offset 
 	if runes(q) < 2 || runes(q) > MaxSearchRunes {
 		return nil, 0, ErrSearchInvalid
 	}
-	cond, args := visibleSQL(v)
+	cond, args := visibleSQL(s.withBusy(ctx, v))
 	like := "%" + store.EscapeLike(strings.ToLower(q)) + "%"
 	where := ` FROM chat_messages m JOIN chat_conversations c ON c.id = m.conversation_id WHERE ` + cond +
 		` AND m.deleted_at IS NULL AND (m.author_kind <> 'system' OR m.system_code = '') AND LOWER(m.body) LIKE ? ESCAPE '\'`

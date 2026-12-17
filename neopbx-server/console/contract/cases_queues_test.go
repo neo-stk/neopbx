@@ -46,6 +46,16 @@ func init() {
 			Body: map[string]any{"name": "Contract queue 2", "sla_seconds": 20, "callback": "offer", "callback_key": "3",
 				"timeout_destination": map[string]any{"kind": "extension", "id": "{ext301}"}},
 		},
+		// How the queue offers its chats (#523): a limit and chats during
+		// calls, and a limit out of bounds.
+		contract.Case{
+			Name: "chat-settings", Method: "PATCH", Path: "/api/queues/{queue}",
+			Body: map[string]any{"chat_limit": 5, "chat_during_calls": true},
+		},
+		contract.Case{
+			Name: "chat-limit-refused", Method: "PATCH", Path: "/api/queues/{queue}", Roles: contract.Roles("owner"),
+			Body: map[string]any{"chat_limit": 101}, BadBody: "a chat limit above 100",
+		},
 		contract.Case{Name: "live", Path: "/api/queues/{queue}/live"},
 		contract.Case{Name: "counters-reset", Method: "POST", Path: "/api/queues/{queue}/counters/reset"},
 		contract.Case{

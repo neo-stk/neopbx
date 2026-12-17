@@ -108,6 +108,11 @@ func Register(d *kit.Deps, a *authn.Service, sends *notifications.Notifier) *Cha
 		o.Hours = d.Calling.Schedules().HoursState
 		o.OpenBetween = d.Calling.Schedules().OpenBetween
 	}
+	// A queue offers its chats by its strategy, skipping agents the call
+	// side has on a call or in wrap-up.
+	if d.Queues != nil && d.Queues.Manager != nil {
+		o.Queues = d.Queues.Manager
+	}
 	s := chat.New(o)
 	h := &handlers{d: d, a: a, s: s, sms: smsSvc, backups: backups}
 
@@ -128,6 +133,7 @@ func Register(d *kit.Deps, a *authn.Service, sends *notifications.Notifier) *Cha
 	r.Post("/api/chat/conversations/{id}/read", h.read, auth)
 	r.Post("/api/chat/conversations/{id}/typing", h.typing, auth)
 	r.Post("/api/chat/conversations/{id}/take", h.take, auth)
+	r.Post("/api/chat/conversations/{id}/decline", h.decline, auth)
 	r.Post("/api/chat/conversations/{id}/transfer", h.transfer, auth)
 	r.Post("/api/chat/conversations/{id}/close", h.close, auth)
 	r.Post("/api/chat/conversations/{id}/reopen", h.reopen, auth)
@@ -540,6 +546,23 @@ func (h *handlers) take(w http.ResponseWriter, r *http.Request) {
 	c, err := h.s.Take(r.Context(), v, authn.Actor(r), id)
 	if err != nil {
 		fail(w, r, "take", err)
+		return
+	}
+	kit.OK(w, r, c)
+}
+
+func (h *handlers) decline(w http.ResponseWriter, r *http.Request) {
+	id, ok := h.id(w, r)
+	if !ok {
+		return
+	}
+	v, ok := h.viewer(w, r)
+	if !ok {
+		return
+	}
+	c, err := h.s.Decline(r.Context(), v, authn.Actor(r), id)
+	if err != nil {
+		fail(w, r, "decline", err)
 		return
 	}
 	kit.OK(w, r, c)

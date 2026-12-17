@@ -357,6 +357,28 @@
 				</Field>
 			</FormSection>
 
+			<FormSection title={t('queues.section_chats')}>
+				<Field
+					label={t('queues.chat_limit')}
+					hint={t('queues.zero_no_limit')}
+					error={form.errors.chat_limit}
+					width="short"
+				>
+					{#snippet children(f)}<Input
+							{...f}
+							type="number"
+							min={0}
+							max={100}
+							bind:value={form.values.chat_limit}
+						/>{/snippet}
+				</Field>
+				<Checkbox
+					label={t('queues.chat_during_calls')}
+					hint={t('queues.chat_during_calls_hint')}
+					bind:checked={form.values.chat_during_calls}
+				/>
+			</FormSection>
+
 			<FormSection title={t('queues.section_waiting')}>
 				<div class="row">
 					<Field label={t('queues.max_wait_seconds')} hint={t('queues.zero_no_limit')} width="short">

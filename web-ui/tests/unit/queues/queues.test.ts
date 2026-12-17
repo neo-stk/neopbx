@@ -77,6 +77,8 @@ const queue: Queue = {
 	leave_prompts: true,
 	followup_days: 7,
 	ring_mobiles: false,
+	chat_limit: 3,
+	chat_during_calls: false,
 	schedule_id: '',
 	supervisor_mails: ['callback_failed'],
 	priority_callers: ['+4930231255*'],
@@ -169,6 +171,8 @@ describe('the queue form', () => {
 		expect(f.strategy).toBe('ring_all');
 		expect(f.ring_seconds).toBe(20);
 		expect(f.stats_reset).toBe('daily');
+		expect(f.chat_limit).toBe(3);
+		expect(f.chat_during_calls).toBe(false);
 		expect(f.agents).toEqual([]);
 	});
 
@@ -182,21 +186,24 @@ describe('the queue form', () => {
 			position_interval_seconds: 5,
 			comfort_interval_seconds: 3601,
 			callback: 'offer',
-			callback_key: '22'
+			callback_key: '22',
+			chat_limit: 101
 		});
 		expect(formProblems(f)).toEqual({
 			number: 'queues.number_invalid',
 			ring_seconds: 'queues.ring_invalid',
 			position_interval_seconds: 'queues.interval_invalid',
 			comfort_interval_seconds: 'queues.interval_invalid',
-			callback_key: 'queues.key_invalid'
+			callback_key: 'queues.key_invalid',
+			chat_limit: 'queues.chat_limit_invalid'
 		});
 		Object.assign(f, {
 			number: '800',
 			ring_seconds: 20,
 			position_interval_seconds: 0,
 			comfort_interval_seconds: 10,
-			callback_key: '#'
+			callback_key: '#',
+			chat_limit: 0
 		});
 		expect(formProblems(f)).toEqual({});
 	});

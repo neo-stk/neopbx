@@ -67,6 +67,7 @@
         "assignee": null,
         "can": {
          "close": false,
+         "decline": false,
          "delete": false,
          "leave": false,
          "manage": false,
@@ -111,6 +112,8 @@
         "last_read_id": "<id>",
         "member_count": 0,
         "muted": false,
+        "offered_to": null,
+        "offered_to_me": false,
         "peer": null,
         "role": "",
         "state": "waiting",
@@ -196,6 +199,7 @@
         "assignee": null,
         "can": {
          "close": true,
+         "decline": false,
          "delete": true,
          "leave": false,
          "manage": false,
@@ -240,6 +244,8 @@
         "last_read_id": "<id>",
         "member_count": 0,
         "muted": false,
+        "offered_to": null,
+        "offered_to_me": false,
         "peer": null,
         "role": "",
         "state": "waiting",
