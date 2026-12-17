@@ -159,9 +159,10 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   keeper that holds its connection, else to a keeper that does not drain, the newest first, and
   to a draining one only while no other answers, which it logs as a warning. A new keeper that
   does not answer leaves the one before taking sockets, and the update says so. A keeper from a
-  release before the second slot cannot say which devices it holds and takes no drain: it keeps
-  taking every socket while it runs, and an update that finds it holding nothing replaces it in
-  place, as before. The native
+  release before the second slot cannot say which devices it holds and takes no drain. In the
+  server's first minute, the reconnects after its restart whose calls it may hold, it takes every
+  socket; later sockets go to the newer keeper, so it empties, and an update that finds it holding
+  nothing replaces it in place. The native
   install runs the slots as `neopbx-sip-keeper.service` and `neopbx-sip-keeper-b.service`, the
   Docker install as the containers `neopbx-sip-keeper` and `neopbx-sip-keeper-b`
   ([install.md](install.md)).

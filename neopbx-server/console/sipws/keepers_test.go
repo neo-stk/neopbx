@@ -151,22 +151,33 @@ func TestADrainingKeeperComesLastEvenWhenNewer(t *testing.T) {
 }
 
 // A keeper from before #2319 names no version and cannot say which devices
-// it holds: it keeps taking every socket while it runs, so a call it holds
-// is not moved to the newer keeper beside it (an update of such an install).
-func TestAKeeperFromBeforeTheSlotsKeepsTakingSockets(t *testing.T) {
+// it holds. In the server's first minute, the reconnects after its restart,
+// it takes every socket, so a call it holds is not moved to the newer
+// keeper; later sockets go to the newer keeper, so it empties and an
+// update replaces it.
+func TestAKeeperFromBeforeTheSlotsTakesTheSocketsOfTheFirstMinute(t *testing.T) {
 	r, base := twoKeeperRig(t)
 	old := keeperAt(t, r.ast, base, "")
 	newer := keeperAt(t, r.ast, base+"-b", "test")
-	for _, d := range []struct{ cookie, device string }{{"account-1", "web1"}, {"account-2", "web2"}} {
-		c, status := r.dial(d.cookie, d.device)
-		if status != 101 {
-			t.Fatalf("status %d", status)
-		}
-		send(t, c, register("dev-"+d.device))
-		r.waitArrived(register("dev-" + d.device))
-		defer func() { _ = c.Close(websocket.StatusNormalClosure, "") }()
+	c, status := r.dial("account-1", "web1")
+	if status != 101 {
+		t.Fatalf("status %d", status)
 	}
-	if old.Held() != 2 || newer.Held() != 0 {
-		t.Fatalf("old %d, newer %d", old.Held(), newer.Held())
+	send(t, c, register("dev-web1"))
+	r.waitArrived(register("dev-web1"))
+	if old.Held() != 1 || newer.Held() != 0 {
+		t.Fatalf("in the first minute: old %d, newer %d", old.Held(), newer.Held())
 	}
+	r.proxy.now = func() time.Time { return time.Now().Add(2 * time.Minute) }
+	c2, status := r.dial("account-2", "web2")
+	if status != 101 {
+		t.Fatalf("status %d", status)
+	}
+	send(t, c2, register("dev-web2"))
+	r.waitArrived(register("dev-web2"))
+	if old.Held() != 1 || newer.Held() != 1 {
+		t.Fatalf("after the first minute: old %d, newer %d", old.Held(), newer.Held())
+	}
+	_ = c.Close(websocket.StatusNormalClosure, "")
+	_ = c2.Close(websocket.StatusNormalClosure, "")
 }

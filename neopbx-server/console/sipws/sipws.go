@@ -158,7 +158,10 @@ type Proxy struct {
 	keeper   string
 	every    time.Duration
 	now      func() time.Time
-	metrics  *metrics.SIPSocketMetrics
+	// started is when the proxy started: a keeper from before #2319 takes
+	// the sockets of its first minute (legacyKeeperFirst)
+	started time.Time
+	metrics *metrics.SIPSocketMetrics
 
 	mu    sync.Mutex
 	open  map[string]*link
@@ -213,6 +216,7 @@ func Register(d *kit.Deps, a *authn.Service, o Options) *Proxy {
 	if p.now == nil {
 		p.now = time.Now
 	}
+	p.started = p.now()
 	if p.upstream == "" && d.Config != nil && d.Config.Asterisk && d.Config.ARIHost != "" {
 		p.upstream = "ws://" + net.JoinHostPort(d.Config.ARIHost, strconv.Itoa(d.Config.ARIPort)) + "/ws"
 	}
@@ -610,6 +614,11 @@ func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*webs
 	return ast, "connected to Asterisk", true
 }
 
+// legacyKeeperFirst is how long after the server's start a keeper from
+// before #2319 takes every socket: the devices that come back after a
+// restart, whose connections it may hold.
+const legacyKeeperFirst = time.Minute
+
 // keeper is a SIP keeper that answered, and what it said.
 type keeper struct {
 	socket string
@@ -636,9 +645,11 @@ func (p *Proxy) keepers(ctx context.Context, deviceID, owner string) []keeper {
 			continue
 		}
 		// A keeper from before #2319 names no version and cannot say what it
-		// holds: it may hold this device, so it comes first, as when it was
-		// the only one
-		if st.Version == "" {
+		// holds. In the server's first minute, the reconnects after its
+		// restart, it may hold the device's call, so it comes first; later
+		// sockets go to the newer keeper, so it empties and an update
+		// replaces it
+		if st.Version == "" && p.now().Sub(p.started) < legacyKeeperFirst {
 			st.Holds = true
 		}
 		out = append(out, keeper{socket, st})
