@@ -75,8 +75,9 @@ until curl -fsS -c "$scratch/jar" -b "$scratch/jar" -o "$scratch/state" http://1
     sleep 1
 done
 csrf=$(jq -r '.data.csrf_token' "$scratch/state")
-for body in '{"username":"intruder","password":"0123456789abcdef01234567"}' \
-    '{"username":"intruder","password":"0123456789abcdef01234567","setup_code":"ACDE-FGHJ"}'; do
+intruder=$(openssl rand -hex 12)
+for body in "{\"username\":\"intruder\",\"password\":\"$intruder\"}" \
+    "{\"username\":\"intruder\",\"password\":\"$intruder\",\"setup_code\":\"ACDE-FGHJ\"}"; do
     code=$(curl -sS -o "$scratch/answer" -w '%{http_code}' -c "$scratch/jar" -b "$scratch/jar" \
         -H 'Content-Type: application/json' -H "X-CSRF-Token: $csrf" --data-binary "$body" \
         http://127.0.0.1:13376/api/setup)

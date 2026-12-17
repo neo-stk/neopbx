@@ -531,17 +531,18 @@ setup() {
 		-H 'Content-Type: application/json' -H "X-CSRF-Token: $csrf" --data-binary "$1" "$BASE/api/setup"
 }
 grep -q '"setup_code_required":true' <<<"$(curl -fsS "$BASE/api/auth/state")" || fail "the server asks for no setup code"
-answer=$(setup '{"username":"intruder","password":"0123456789abcdef01234567"}')
+intruder=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')
+answer=$(setup "{\"username\":\"intruder\",\"password\":\"$intruder\"}")
 if [ "$answer" != 403 ] || ! grep -q '"setup_code_wrong"' "$work/setup-answer"; then
 	fail "a setup without the code answered $answer: $(cat "$work/setup-answer")"
 fi
-answer=$(setup '{"username":"intruder","password":"0123456789abcdef01234567","setup_code":"ACDE-FGHJ"}')
+answer=$(setup "{\"username\":\"intruder\",\"password\":\"$intruder\",\"setup_code\":\"ACDE-FGHJ\"}")
 if [ "$answer" != 403 ] || ! grep -q '"setup_code_wrong"' "$work/setup-answer"; then
 	fail "a setup with a wrong code answered $answer: $(cat "$work/setup-answer")"
 fi
 pass "while the install waits, a setup without the code or with a wrong one is refused"
 code=$(tr -d '[:space:]' <"$code_file")
-[ "$(setup "{\"username\":\"owner\",\"password\":\"0123456789abcdef01234567\",\"setup_code\":\"$code\"}")" = 200 ] ||
+[ "$(setup "{\"username\":\"owner\",\"password\":\"$intruder\",\"setup_code\":\"$code\"}")" = 200 ] ||
 	fail "the setup with the code from the file failed: $(cat "$work/setup-answer")"
 bash "$manager" status >"$work/status3.out" 2>&1 || true
 [ ! -e "$code_file" ] || fail "status left the setup code after the owner was made on the page"
