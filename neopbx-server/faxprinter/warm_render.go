@@ -24,6 +24,8 @@ type WarmRenderer struct {
 	Cold func(pdf, out string) ([]string, error)
 	// Limit is how long one printout may take.
 	Limit time.Duration
+	// Log says which renderer drew a printout, or nil.
+	Log func(string)
 
 	mu     sync.Mutex
 	next   *warmRenderer
@@ -127,6 +129,7 @@ func (w *WarmRenderer) Render(pdf, out string) ([]string, error) {
 	defer w.Start()
 	if r != nil {
 		if result, answered := r.draw(pdf, out, w.Limit); answered {
+			w.log("spool: the waiting renderer drew it")
 			return result.files, result.err
 		}
 		r.end()
@@ -134,7 +137,14 @@ func (w *WarmRenderer) Render(pdf, out string) ([]string, error) {
 		_ = os.RemoveAll(out)
 		_ = os.MkdirAll(out, 0o700)
 	}
+	w.log("spool: a renderer started for it draws it")
 	return w.Cold(pdf, out)
+}
+
+func (w *WarmRenderer) log(line string) {
+	if w.Log != nil {
+		w.Log(line)
+	}
 }
 
 type renderResultOf struct {

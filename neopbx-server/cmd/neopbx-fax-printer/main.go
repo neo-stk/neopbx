@@ -463,12 +463,14 @@ func runCmd(args []string) int {
 		renderer := faxprinter.NewWarmRenderer()
 		renderer.SetReady(!s.Mode().PreviewOff)
 		s.Preview = renderer.SetReady
+		// With milliseconds: the steps from a print to the window are seconds apart
+		spoolLog := func(line string) {
+			fmt.Fprintf(os.Stderr, "%s %s\n", time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), line)
+		}
+		renderer.Log = spoolLog
 		run := func(file string) {
 			sp = &faxprinter.Spool{File: file, Dir: faxprinter.SpoolTaken(file), Jobs: jobs,
-				Render: renderer.Render, Log: func(line string) {
-					// With milliseconds: the steps from a print to the window are seconds apart
-					fmt.Fprintf(os.Stderr, "%s %s\n", time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), line)
-				},
+				Render: renderer.Render, Log: spoolLog,
 				Queue: faxprinter.WindowsQueue(func() string { return name.Load().(string) })}
 			s.Control.AttachSpool(sp)
 			if *background {

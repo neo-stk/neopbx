@@ -567,6 +567,9 @@ func (s *Spool) take(pdf string, work *admission) {
 	}
 	defer os.RemoveAll(out)
 	files, err := s.renderShowingFirst(pdf, out, work)
+	if err == nil {
+		s.log("spool: drew %d pages", len(files))
+	}
 	if err != nil && !errors.Is(err, ErrSpoolTooManyPages) {
 		// Windows' renderer fails now and then on a document it draws the next time: once more before the printout is refused
 		s.log("spool: the PDF was not drawn, drawing it again: %v", err)
@@ -601,6 +604,7 @@ func (s *Spool) take(pdf string, work *admission) {
 		s.log("spool: %v", err)
 		return
 	}
+	s.log("spool: the printout's %d fax pages are ready", len(files))
 	// The files go before the app hears of the printout
 	_ = os.RemoveAll(out)
 	_ = os.Remove(pdf)
@@ -639,6 +643,7 @@ func (s *Spool) renderShowingFirst(pdf, out string, work *admission) ([]string, 
 			looking = false
 			if preview := firstPreview(filepath.Join(out, "page-0000.png")); preview != nil {
 				s.Jobs.firstDrawn(work, preview)
+				s.log("spool: the first page's preview is there")
 			}
 		}
 	}
