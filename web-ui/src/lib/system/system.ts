@@ -157,12 +157,14 @@ export function looksLikeAddress(a: string): boolean {
 
 /**
  * The templates the list names by a title of their own: the texts every
- * mail shares, and the live chat's, which holds two mails (the visitor's
- * message to the company and the transcript to the visitor, #653).
+ * mail shares; the live chat's, which holds two mails (the visitor's
+ * message to the company and the transcript to the visitor, #653); and a
+ * forwarded fax, whose subject is the same as a received fax's.
  */
 const TEMPLATE_TITLE: Readonly<Record<string, string>> = {
 	common: 'system.mail.template_common',
-	live_chat: 'system.mail.template_live_chat'
+	live_chat: 'system.mail.template_live_chat',
+	fax_forwarded: 'system.mail.template_fax_forwarded'
 };
 
 /** A template's name in the list: its own title, else its mail's subject, else its name */

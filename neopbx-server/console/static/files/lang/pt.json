@@ -11292,6 +11292,7 @@
       "reset_title": "Anular todas as alterações?",
       "sheet_subtitle": "Idioma: {lang}",
       "template_common": "Comum a todos os emails",
+      "template_fax_forwarded": "Fax reencaminhado por um colega",
       "template_live_chat": "Chat ao vivo: mensagem do site e transcrição",
       "text_button": "Botão",
       "text_fact": "Dado",

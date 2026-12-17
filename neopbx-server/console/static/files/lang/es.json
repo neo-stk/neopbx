@@ -11292,6 +11292,7 @@
       "reset_title": "¿Deshacer todos los cambios?",
       "sheet_subtitle": "Idioma: {lang}",
       "template_common": "Común a todos los correos",
+      "template_fax_forwarded": "Fax reenviado por un compañero",
       "template_live_chat": "Chat en vivo: mensaje del sitio web y transcripción",
       "text_button": "Botón",
       "text_fact": "Dato",

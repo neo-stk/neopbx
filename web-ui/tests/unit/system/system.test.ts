@@ -173,6 +173,10 @@ describe('mail texts', () => {
 		const t = (key: string) => `<${key}>`;
 		expect(templateTitle({ name: 'live_chat', subject: '' }, t)).toBe('<system.mail.template_live_chat>');
 		expect(templateTitle({ name: 'common', subject: '' }, t)).toBe('<system.mail.template_common>');
+		// A forwarded fax's subject is a received fax's too
+		expect(templateTitle({ name: 'fax_forwarded', subject: 'Fax from {from}' }, t)).toBe(
+			'<system.mail.template_fax_forwarded>'
+		);
 		expect(templateTitle({ name: 'welcome', subject: 'Welcome to Fernhill IT' }, t)).toBe(
 			'Welcome to Fernhill IT'
 		);

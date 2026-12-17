@@ -11292,6 +11292,7 @@
       "reset_title": "すべての変更を元に戻しますか？",
       "sheet_subtitle": "言語：{lang}",
       "template_common": "すべてのメールで共通",
+      "template_fax_forwarded": "同僚が転送したFAX",
       "template_live_chat": "ライブチャット: ウェブサイトからのメッセージと会話の記録",
       "text_button": "ボタン",
       "text_fact": "項目",

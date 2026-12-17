@@ -11292,6 +11292,7 @@
       "reset_title": "Take back all changes?",
       "sheet_subtitle": "Language: {lang}",
       "template_common": "Shared by all mails",
+      "template_fax_forwarded": "Fax forwarded by a colleague",
       "template_live_chat": "Live chat: message from the website and transcript",
       "text_button": "Button",
       "text_fact": "Fact",
