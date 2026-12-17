@@ -132,6 +132,44 @@ func (e *Engine) OnCallEnd(fn func(*Call)) {
 	e.endWatchers = append(e.endWatchers, fn)
 }
 
+// OnBusyChange adds fn to what runs when extensions became busy or free
+// (BusyExtensions): after a loop step in which a leg came or went or a
+// call on an extension's mobile was answered, with the extensions whose
+// state changed and the busy set now. A part that shows who is busy (the
+// queues' agent states) learns it at once, not at its own next change,
+// and looks only at what changed (#541). Loop only, or before Run.
+func (e *Engine) OnBusyChange(fn func(changed []string, busy map[string]bool)) {
+	e.busyWatchers = append(e.busyWatchers, fn)
+}
+
+// busyChanged runs the busy watchers when a leg came or went and the busy
+// set differs from the one they last saw.
+func (e *Engine) busyChanged() {
+	if !e.busyDue || len(e.busyWatchers) == 0 {
+		return
+	}
+	e.busyDue = false
+	now := e.BusyExtensions()
+	var changed []string
+	for ext := range now {
+		if !e.busy[ext] {
+			changed = append(changed, ext)
+		}
+	}
+	for ext := range e.busy {
+		if !now[ext] {
+			changed = append(changed, ext)
+		}
+	}
+	e.busy = now
+	if len(changed) == 0 {
+		return
+	}
+	for _, fn := range e.busyWatchers {
+		fn(changed, now)
+	}
+}
+
 // Adopted reports whether the engine had its first connect to Asterisk,
 // at which it took over the calls a former one left (#2016). Call it
 // from the loop.

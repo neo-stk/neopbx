@@ -610,9 +610,12 @@ func TestReportsMatchTheScriptedMorning(t *testing.T) {
 				"202": {"offered": 3, "answered": 0, "missed": 3, "talk_ms": 0},
 				"204": {"offered": 3, "answered": 1, "missed": 2, "answered_percent": 33.3, "talk_ms": 90000},
 			}})
+			// Calls outside the queue count as busy (#541). Bob: C1 5 s ringing and
+			// 60 s talk, C3 8 s, C8 6 + 30 s, C9 20 s, C12 1 + 30 s = 160 s. Dave:
+			// C5 90 s and his own C10 7 s = 97 s.
 			check(t, run(t, "agent_states"), expect{"extension", map[string]map[string]any{
-				"202": {"ringing_ms": 60000, "busy_ms": 0, "wrap_up_ms": 0, "available_ms": 1140000, "logged_in_ms": 1200000},
-				"204": {"ringing_ms": 41000, "busy_ms": 90000, "wrap_up_ms": 10000, "available_ms": 1059000, "logged_in_ms": 1200000},
+				"202": {"ringing_ms": 60000, "busy_ms": 160000, "wrap_up_ms": 0, "available_ms": 980000, "logged_in_ms": 1200000},
+				"204": {"ringing_ms": 41000, "busy_ms": 97000, "wrap_up_ms": 10000, "available_ms": 1052000, "logged_in_ms": 1200000},
 			}})
 		})
 

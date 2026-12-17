@@ -81,10 +81,10 @@ import { DiagnosticsLog, formatDiagnosticsReport } from './diagnostics.ts';
 import { detectSystemDoNotDisturb, shouldShowIncomingCall } from './dnd.ts';
 import { registerHotkeys, validateHotkeys, type HotkeyAction, type HotkeyError } from './hotkey.ts';
 import { checkEmergency, EmergencyLists, fetchEmergencyList } from './emergency-lists.ts';
-import { decideLinkAction } from './links.ts';
+import { decideLinkAction, inArrivalOrder } from './links.ts';
 import { hasExternalNetwork, networkFingerprint } from './network.ts';
 import { actionFromNotificationIndex, buildIncomingNotification } from './notifications.ts';
-import { formatDisplayNumber, linkInArgs, numberInText, numberOfLink } from './numbers.ts';
+import { formatDisplayNumber, linkInArgs, NO_LIST, numberInText, numberOfLink } from './numbers.ts';
 import { fetchPicture, PICTURE_WAIT_MS, pictureDataUrl } from './pictures.ts';
 import type {
 	HidPickerPayload,
@@ -856,7 +856,9 @@ async function refreshEmergencyList(host: SystemHost, timeoutMs?: number): Promi
 		(u, init) => host.session.fetch(u, init),
 		timeoutMs
 	);
-	if (list) emergencyLists?.set(host.system.id, list);
+	// A list that counts as none drops the kept one, as in the phone app (#1444)
+	if (list === NO_LIST) emergencyLists?.remove(host.system.id);
+	else if (list) emergencyLists?.set(host.system.id, list);
 }
 
 /**
@@ -1138,6 +1140,13 @@ function openSetup(mode: 'first' | 'add' | 'settings', address = ''): void {
 	void setupWin.loadURL(appUrl('setup', query));
 }
 
+/**
+ * Links are decided in the order they arrived (#1444). The list and the
+ * server's reading each catch their own errors, so their checks do not fail;
+ * if they ever did, the link is decided as possibly an emergency number.
+ */
+const decideInOrder = inArrivalOrder<boolean>(true);
+
 function handleIncomingLink(link: string): void {
 	// The lists, and each server's own reading of the number, which knows
 	// the person's outside lines and site (#1916), within the same wait
@@ -1148,15 +1157,11 @@ function handleIncomingLink(link: string): void {
 				checkEmergency(h.system.origin, (u, init) => h.session.fetch(u, init), number, LINK_LIST_WAIT_MS)
 			)
 		: [];
-	void Promise.all([
+	const ready = Promise.all([
 		Promise.all([...hosts.values()].map((h) => refreshEmergencyList(h, LINK_LIST_WAIT_MS))),
 		Promise.all(checks)
-	]).then(([, said]) =>
-		decideIncomingLink(
-			link,
-			said.some((s) => s === true)
-		)
-	);
+	]).then(([, said]) => said.some((s) => s === true));
+	decideInOrder(ready, (serverSaysEmergency) => decideIncomingLink(link, serverSaysEmergency));
 }
 
 function decideIncomingLink(link: string, serverSaysEmergency = false): void {

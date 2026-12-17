@@ -8,7 +8,8 @@ function memoryArea(values: Record<string, unknown> = {}): chrome.storage.Storag
 		setAccessLevel: async () => {},
 		get: async (keys: string[]) =>
 			Object.fromEntries(keys.filter((k) => k in values).map((k) => [k, values[k]])),
-		set: async (v: Record<string, unknown>) => void Object.assign(values, v)
+		set: async (v: Record<string, unknown>) => void Object.assign(values, v),
+		remove: async (key: string) => void delete values[key]
 	};
 	return area as unknown as chrome.storage.StorageArea;
 }
@@ -48,6 +49,23 @@ describe("the paired server's emergency numbers (#1258)", () => {
 		await refreshEmergencyList(answering(503, null), area);
 		expect(await isEmergencyCall('17', area)).toBe(false);
 		values.server = 'https://pbx.other.example';
+		expect(await isEmergencyCall('17', area)).toBe(true);
+	});
+
+	it('a list the server answers that counts as none drops the kept one, as the phone app does (#1444)', async () => {
+		const area = memoryArea({ ...paired });
+		await refreshEmergencyList(answering(200, german), area);
+		expect(await isEmergencyCall('17', area)).toBe(false);
+		// An answer that is no list at all keeps it
+		await refreshEmergencyList(answering(200, { status: 'ok' }), area);
+		expect(await isEmergencyCall('17', area)).toBe(false);
+		// Over the limits: every country's numbers count again
+		const many = Array.from({ length: 65 }, (_, i) => String(100 + i));
+		await refreshEmergencyList(answering(200, { country: 'DE', numbers: many, forms: { '112': '112' } }), area);
+		expect(await isEmergencyCall('17', area)).toBe(true);
+		await refreshEmergencyList(answering(200, german), area);
+		expect(await isEmergencyCall('17', area)).toBe(false);
+		await refreshEmergencyList(answering(200, { country: 'DE', numbers: [], forms: {} }), area);
 		expect(await isEmergencyCall('17', area)).toBe(true);
 	});
 

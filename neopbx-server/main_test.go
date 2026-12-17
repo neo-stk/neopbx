@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/config"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/productversion"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/testports"
@@ -203,6 +205,59 @@ func TestPortsClash(t *testing.T) {
 	}
 }
 
+// The package's tests that start several fresh SQLite servers in a row
+// start them from one database migrated once (startFromMigrated): on CI
+// under -race the whole migration took 24 s of a server's start.
+var (
+	migratedOnce sync.Once
+	migratedFile string
+	migratedErr  error
+)
+
+// startFromMigrated puts a migrated SQLite database into the data folder
+// isolate made, so the next startServer skips the migrations. Without
+// NEOPBX_DATA_DIR, or with another database, it does nothing.
+func startFromMigrated(t *testing.T) {
+	t.Helper()
+	dir := os.Getenv("NEOPBX_DATA_DIR")
+	if dir == "" || os.Getenv("NEOPBX_DATABASE_URL") != "" {
+		return
+	}
+	migratedOnce.Do(func() {
+		var tmp string
+		if tmp, migratedErr = os.MkdirTemp("", "neopbx-main-migrated-"); migratedErr != nil {
+			return
+		}
+		migratedFile = filepath.Join(tmp, "neopbx.db")
+		var db *store.DB
+		if db, migratedErr = store.OpenSQLite(migratedFile); migratedErr != nil {
+			return
+		}
+		_, migratedErr = db.Migrate(context.Background())
+		if err := db.Close(); migratedErr == nil {
+			migratedErr = err
+		}
+	})
+	if migratedErr != nil {
+		t.Fatalf("the migrated database: %v", migratedErr)
+	}
+	b, err := os.ReadFile(migratedFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "neopbx.db"), b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if migratedFile != "" {
+		_ = os.RemoveAll(filepath.Dir(migratedFile))
+	}
+	os.Exit(code)
+}
+
 // startServer runs serve in the background on a free port and returns its
 // address, its restart function, a stop channel and its exit code.
 func startServer(t *testing.T, args ...string) (addr string, restart func(), stop chan struct{}, exit chan int) {
@@ -226,8 +281,11 @@ func startServer(t *testing.T, args ...string) (addr string, restart func(), sto
 	case <-ready:
 	case code := <-exit:
 		t.Fatalf("the server ended at its start with %d: %s", code, errOut.String())
-	case <-time.After(30 * time.Second):
-		t.Fatal("the server did not start")
+	case <-time.After(2 * time.Minute):
+		// A fresh server migrates the whole database before it listens:
+		// on CI under -race, beside the other packages, that took 24 s and
+		// more, past the 30 s this waited before
+		t.Fatalf("the server did not start in two minutes: %s", errOut.String())
 	}
 	return addr, restart, stop, exit
 }

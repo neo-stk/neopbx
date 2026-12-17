@@ -6,7 +6,7 @@
  */
 
 import { emergencyNumbers, type Fetch } from './api.ts';
-import { isEmergencyNumber, parseEmergencyList, type EmergencyList } from '../../desktop/src/numbers.ts';
+import { isEmergencyNumber, NO_LIST, parseEmergencyList, type EmergencyList } from '../../desktop/src/numbers.ts';
 import { load, type Stored } from './storage.ts';
 
 /** The kept list of the server the extension is paired with, null when there is none. */
@@ -30,7 +30,9 @@ export async function refreshEmergencyList(
 	if (!s.server || !s.token || s.token_ended) return;
 	try {
 		const list = await emergencyNumbers(f, s.server, s.token, timeoutMs);
-		await area.set({ emergency_list: JSON.stringify({ server: s.server, list }) });
+		// A list that counts as none drops the kept one, as in the phone app (#1444)
+		if (list === NO_LIST) await area.remove('emergency_list');
+		else await area.set({ emergency_list: JSON.stringify({ server: s.server, list }) });
 	} catch {
 		// Not reachable: the kept list, or every country's numbers
 	}
