@@ -77,6 +77,12 @@ type Device struct {
 	// Country is the own country of the device's site (P156), for the
 	// engine; the failsafe takes the countries of Setup.Configure.
 	Country string
+	// AtSite puts the device at a site of the department SiteDepartment
+	// ("" for a site of no department) whose emergency caller ID is
+	// SiteEmergencyCallerID (#1859), for the engine.
+	AtSite                bool
+	SiteDepartment        string
+	SiteEmergencyCallerID string
 	// Password is the device's SIP password; empty makes one. A test that
 	// writes the configuration from a store (Setup.Configure) sets the
 	// store's.
@@ -672,6 +678,7 @@ func (p *PBX) config(ctx context.Context) (astconf.Config, error) {
 			seen[d.ID] = true
 			p.devices[d.ID] = d
 			p.Directory.AddDevice(engine.Device{ID: d.ID, ExtensionID: u.ID, Name: u.Name, EmergencyCallerID: d.EmergencyCallerID, Country: d.Country,
+				AtSite: d.AtSite, EmergencyDepartment: d.SiteDepartment, SiteEmergencyCallerID: d.SiteEmergencyCallerID,
 				Video: d.WebRTC && d.Video})
 			ad := p.deviceConfig(u, d)
 			if d.Mailbox {

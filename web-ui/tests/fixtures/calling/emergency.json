@@ -24,6 +24,22 @@
 		],
 		"callers": [],
 		"callers_total": 0,
+		"site_caller_ids": [
+			{
+				"site_id": "2",
+				"name": "Leipzig office",
+				"department_id": "3",
+				"caller_id": "+493023125100",
+				"source": "department"
+			},
+			{
+				"site_id": "1",
+				"name": "Potsdam warehouse",
+				"department_id": "",
+				"caller_id": "+493023125000",
+				"source": "server"
+			}
+		],
 		"dial_code_clashes": [],
 		"number_clashes": [],
 		"sites": []

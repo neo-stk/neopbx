@@ -17264,6 +17264,13 @@
           "help": "the country for emergency numbers and tones of every site of the site's department, such as AT; empty for the server's (neopbx sites countries)"
         },
         {
+          "name": "emergency-caller-id",
+          "in": "body",
+          "type": "string",
+          "help": "the number (E.164) emergency calls from phones at the site show, before the department's; empty for none",
+          "field": "emergency_caller_id"
+        },
+        {
           "name": "enabled",
           "in": "body",
           "type": "bool",
@@ -17311,6 +17318,13 @@
           "in": "body",
           "type": "string",
           "help": "the country for emergency numbers and tones of every site of the site's department, such as AT; empty for the server's (neopbx sites countries)"
+        },
+        {
+          "name": "emergency-caller-id",
+          "in": "body",
+          "type": "string",
+          "help": "the number (E.164) emergency calls from phones at the site show, before the department's; empty for none",
+          "field": "emergency_caller_id"
         },
         {
           "name": "enabled",
