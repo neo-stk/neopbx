@@ -80,3 +80,42 @@ func TestCallerWhoHangsUpIsCountedAsAbandoned(t *testing.T) {
 	}
 	h.assertClean()
 }
+
+// A call to an agent's own extension, outside the queue, shows them busy
+// in the queue's published states as it starts and available again as it
+// ends, without waiting for the queue's next change: the agent state
+// report keeps its times from them (#541).
+func TestACallOutsideTheQueuePublishesTheAgentBusyAndFreeAgain(t *testing.T) {
+	h := newHarness(t)
+	h.agents(1, fake.Behaviour{AnswerAfter: 2 * time.Second})
+	k := h.callers(1)
+	h.load(h.queue("q1", "801", RingAll, 1))
+	h.settle()
+	last := func() (AgentState, time.Time) {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		for i := len(h.published) - 1; i >= 0; i-- {
+			if h.published[i].QueueID == "q1" {
+				return h.published[i].Members["a1"], h.published[i].At
+			}
+		}
+		return "", time.Time{}
+	}
+	if got, _ := last(); got != AgentAvailable {
+		t.Fatalf("before the call the agent is %q", got)
+	}
+	k[0].Dial("201")
+	h.settle()
+	got, at := last()
+	if got != AgentBusy || !at.Equal(h.clk.Now()) {
+		t.Fatalf("while their own phone rings the agent is published %q at %s, want busy now (%s)", got, at, h.clk.Now())
+	}
+	h.advance(20 * time.Second)
+	k[0].HangUp()
+	h.settle()
+	got, at = last()
+	if got != AgentAvailable || !at.Equal(h.clk.Now()) {
+		t.Fatalf("after the call the agent is published %q at %s, want available now (%s)", got, at, h.clk.Now())
+	}
+	h.assertClean()
+}

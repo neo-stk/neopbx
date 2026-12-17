@@ -899,6 +899,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		c.legs = append(c.legs, l)
 		e.legs[l.Channel] = l
 		c.syncLeg(l)
+		l.busyChanged()
 		if l.Role == RoleCaller && c.caller == nil {
 			c.caller = l
 		}

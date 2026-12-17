@@ -325,6 +325,7 @@ func (c *Call) StopRecordingLater(name string, done func(err error)) {
 // attaches the companions of calls answered for the first time and tells
 // companions about changed parties.
 func (e *Engine) stepDone() {
+	defer e.busyChanged()
 	if len(e.held) > 0 {
 		// A destination whose configuration a takeover waited for may be
 		// ready now (Destinations.Ready)

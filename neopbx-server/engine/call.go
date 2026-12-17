@@ -199,6 +199,19 @@ func (l *Leg) up(now time.Time) {
 	if l.State != LegUp && !l.Gone {
 		l.State = LegUp
 		l.AnsweredAt = now
+		if l.mobileOf.ID != "" {
+			// A call on an extension's mobile makes it busy once answered
+			l.busyChanged()
+		}
+	}
+}
+
+// busyChanged tells the engine that an extension may have become busy or
+// free. Any leg counts: a caller's leg can come before its device is
+// known, and the watchers find out who changed.
+func (l *Leg) busyChanged() {
+	if l.call != nil && l.call.e != nil {
+		l.call.e.busyDue = true
 	}
 }
 
@@ -208,6 +221,7 @@ func (l *Leg) gone(now time.Time) {
 	}
 	l.Gone = true
 	l.EndedAt = now
+	l.busyChanged()
 	if l.heldBackTimer != nil && l.call != nil && l.call.e != nil {
 		// The phone ended the replaced call first: nothing to wait for
 		l.call.e.cancel(l.heldBackTimer)
@@ -737,6 +751,7 @@ func (c *Call) addLeg(l *Leg) {
 	c.e.legs[l.Channel] = l
 	c.rec.Legs = append(c.rec.Legs, LegRecord{})
 	c.syncLeg(l)
+	l.busyChanged()
 }
 
 // syncLeg copies a leg into the call record.

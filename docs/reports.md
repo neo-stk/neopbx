@@ -73,11 +73,12 @@ otherwise. The wait of an answered call runs from the first member's ring to the
 ### Agent states
 
 The queues publish each agent's state with every change they make (an offer, an answer, the end of
-a wrap-up, a login, a break, the end of a call). The state tracker writes a row of
+a wrap-up, a login, a break, the end of a call), and whenever a call of the agent's own starts or
+ends (the engine's `OnBusyChange`). The state tracker writes a row of
 `queue_agent_states` for each stretch an agent of a queue spends in one state: `available`,
 `ringing`, `busy`, `wrap_up`, `on_break`. A logged-out agent has no row; logged in is the sum of the
-other states. A call of an agent that does not come from the queue shows as busy from the next change
-of that queue on. When the server starts, it ends the stretches a previous run left open at its
+other states. A call of an agent that does not come from the queue (a direct call, one they make,
+one on their mobile) counts as `busy` from its start, ringing included, to its end. When the server starts, it ends the stretches a previous run left open at its
 start, since nothing is known of the time it was down.
 
 ## The reports

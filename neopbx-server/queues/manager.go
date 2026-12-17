@@ -234,6 +234,9 @@ func (m *Manager) Attach(ctx context.Context, eng *engine.Engine) error {
 			m.dispatch()
 			m.republish()
 		})
+		// A call outside the queue makes its agents busy or free too: the
+		// states and the agent state report see it at once (#541)
+		eng.OnBusyChange(m.republish)
 		eng.OnConnect(func() { m.syncLamps(true) })
 		if snap != nil {
 			m.apply(*snap)
