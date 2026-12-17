@@ -10,6 +10,7 @@ import '../../../core/logging/app_log.dart';
 import '../../../core/platform/desktop_platform.dart';
 import '../../calls/call_providers.dart';
 import '../../fax/fax_providers.dart';
+import '../app_image.dart';
 import '../fax_printer/printer_controller.dart';
 import '../policy.dart';
 import '../strip/strip_state.dart';
@@ -24,21 +25,15 @@ import 'windows_install.dart';
 const buildVersion = String.fromEnvironment('NEOPBX_VERSION');
 
 /// The package this install came from, as its installer wrote it next to
-/// the program (`package-kind`: exe, msi, deb, rpm), an AppImage (which
-/// says so in `APPIMAGE`), or the disk image on macOS. Null for a build
-/// that was not installed from a package: it is not updated.
+/// the program (`package-kind`: exe, msi, dmg, deb, rpm, appimage). An
+/// AppImage counts only while it runs from its own image ([ownAppImage]).
+/// Null for a build that was not installed from a package: it is not
+/// updated, and the updater says why.
 String? installKind({String? executable, Map<String, String>? environment}) {
-  final env = environment ?? Platform.environment;
-  if ((env['APPIMAGE'] ?? '').isNotEmpty) return 'appimage';
-  final exe = File(executable ?? Platform.resolvedExecutable);
-  final marker = File('${exe.parent.path}${Platform.pathSeparator}package-kind');
-  try {
-    final kind = marker.readAsStringSync().trim();
-    if (const {'exe', 'msi', 'dmg', 'deb', 'rpm'}.contains(kind)) return kind;
-  } on FileSystemException {
-    // No marker: not installed from a package.
-  }
-  return null;
+  final exe = executable ?? Platform.resolvedExecutable;
+  final kind = packageKindBeside(exe);
+  if (kind == 'appimage') return ownAppImage(executable: exe, environment: environment) == null ? null : kind;
+  return const {'exe', 'msi', 'dmg', 'deb', 'rpm'}.contains(kind) ? kind : null;
 }
 
 /// What an install step answered once it had the package: whether the app
@@ -133,7 +128,7 @@ Future<InstallStart> installPackage(File package, String kind, AppVersion versio
       return InstallStart(quit: true, cancel: () => cancel.writeAsString(''));
     case 'appimage':
       // The new AppImage takes the old one's place; the next start runs it.
-      final target = Platform.environment['APPIMAGE'] ?? '';
+      final target = ownAppImage() ?? '';
       await replaceAppImage(package, target);
       // Started once this app has quit: started before, it would hand its start to the app still running
       final (shell, args) = appImageRestart(pid, target, hidden: hidden);
@@ -450,8 +445,8 @@ final packageInstallerProvider = Provider<PackageInstaller>(
 
 /// Whether the account may replace the running AppImage: its folder takes a
 /// new file (one in /opt or /usr/local/bin that root put there does not).
-Future<bool> appImageReplaceable({Map<String, String>? environment}) async {
-  final target = (environment ?? Platform.environment)['APPIMAGE'] ?? '';
+Future<bool> appImageReplaceable({String? executable, Map<String, String>? environment}) async {
+  final target = ownAppImage(executable: executable, environment: environment) ?? '';
   if (target.isEmpty) return false;
   final probe = File('${File(target).parent.path}/.neopbx-update-${DateTime.now().microsecondsSinceEpoch}');
   try {

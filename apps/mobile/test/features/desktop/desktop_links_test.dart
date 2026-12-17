@@ -190,15 +190,34 @@ void main() {
     });
 
     test('Linux: an AppImage starts itself, not the file inside it', () async {
+      final mount = Directory('${home.path}/.mount_NeoPBX/usr')..createSync(recursive: true);
+      File('${mount.path}/package-kind').writeAsStringSync('appimage\n');
       final d = DesktopIntegration(
         platform: TargetPlatform.linux,
-        environment: {'HOME': home.path, 'APPIMAGE': '/home/clara/Apps/NeoPBX x86_64.AppImage'},
-        executable: '/tmp/.mount_NeoPBX/neopbx',
+        environment: {
+          'HOME': home.path,
+          'APPIMAGE': '/home/clara/Apps/NeoPBX x86_64.AppImage',
+          'APPDIR': mount.parent.path,
+        },
+        executable: '${mount.path}/neopbx',
         run: (_, _) async => (exitCode: 0, stdout: ''),
       );
       await d.setAutostart(true);
       final auto = File('${home.path}/.config/autostart/org.neopbx.app.desktop').readAsStringSync();
       expect(auto, contains(r'Exec="/home/clara/Apps/NeoPBX x86_64.AppImage" --hidden'));
+    });
+
+    test('Linux: a deb install started from inside another AppImage starts itself at sign-in', () async {
+      final d = DesktopIntegration(
+        platform: TargetPlatform.linux,
+        environment: {'HOME': home.path, 'APPIMAGE': '/home/clara/Applications/Editor.AppImage', 'APPDIR': home.path},
+        executable: '/opt/neopbx/neopbx',
+        run: (_, _) async => (exitCode: 0, stdout: ''),
+      );
+      await d.setAutostart(true);
+      final auto = File('${home.path}/.config/autostart/org.neopbx.app.desktop').readAsStringSync();
+      expect(auto, contains('Exec=/opt/neopbx/neopbx --hidden'));
+      expect(auto, isNot(contains('Editor.AppImage')));
     });
 
     test('Windows: the Run key and the classes of the person', () async {
