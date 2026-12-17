@@ -3,12 +3,18 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
 )
+
+// The tests of the takeover of an emergency call that rings at the start
+// (#2358), one per rule of docs/engine.md ("An emergency call that rings
+// at the start").
 
 // restart stops the engine and starts a fresh one over the same Asterisk;
 // between lets the test change things while no engine runs.
@@ -24,8 +30,8 @@ func (h *routingHarness) restart(between func()) {
 	h.settle()
 }
 
-// ringingAt dials 112 from a1 while line 1 (carrier A) rings for an hour
-// and line 2 (carrier B) answers after a second.
+// ringingAt dials 112 from a1 while line 1 (carrier A) behaves as first
+// says and line 2 (carrier B) answers after a second.
 func ringingAt(t *testing.T, h *routingHarness, first fake.Behaviour) {
 	t.Helper()
 	h.carrierA.SetNumber("112", first)
@@ -62,214 +68,71 @@ func reachedLine2(t *testing.T, h *routingHarness, what string) {
 	h.assertClean()
 }
 
-// An emergency call whose line rang when the engine restarted goes on to
-// the next line when that line then fails, refused or busy, or when it
-// never answers at all, as it would have without the restart (#2358).
-func TestAnEmergencyCallTakenOverWhileRingingGoesOnWhenItsLineFails(t *testing.T) {
-	for _, c := range []struct {
-		name  string
-		first fake.Behaviour
-		after func(h *routingHarness)
-	}{
-		{"declined", fake.Behaviour{AnswerAfter: time.Hour}, func(h *routingHarness) { h.carrierA.HangUp() }},
-		{"no answer from the provider", fake.Behaviour{Unreachable: true, UnreachableAfter: 40 * time.Second},
-			func(h *routingHarness) { h.advance(40 * time.Second) }},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			h := newRoutingHarness(t)
-			ringingAt(t, h, c.first)
-			h.restart(nil)
-			h.advance(time.Second)
-			if h.carrierA.Calls() != 1 {
-				t.Fatalf("the takeover ended the ringing line: %v", h.ast.Leftovers())
-			}
-			c.after(h)
-			h.settle()
-			h.advance(2 * time.Second)
-			reachedLine2(t, h, c.name)
-		})
-	}
-}
-
-// The line's second server comes after a line that fails after the
-// takeover; a restart while the second server rings goes on to the next
-// line, never back to the first server.
-func TestAnEmergencyCallTakenOverGoesOnToTheLinesSecondServerAndThenTheNextLine(t *testing.T) {
-	h, second := newSecondHarness(t, nil)
-	second.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
-	ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
-	h.restart(nil)
-	h.carrierA.HangUp()
-	h.settle()
-	h.advance(time.Second)
-	if second.Calls() != 1 || h.carrierB.Calls() != 0 {
-		t.Fatalf("after line 1 failed: second server %d calls, line 2 %d", second.Calls(), h.carrierB.Calls())
-	}
-	h.restart(nil)
-	h.advance(time.Second)
-	second.HangUp()
-	h.settle()
-	h.advance(2 * time.Second)
-	if len(second.Dials()) != 1 {
-		t.Errorf("the second server was dialled %d times", len(second.Dials()))
-	}
-	reachedLine2(t, h, "second server")
-}
-
-// A line removed while the engine was down is not tried again, and the
-// call goes on with the lines its place had not reached yet.
-func TestAnEmergencyCallTakenOverAfterItsLineWasRemovedGoesOnWithTheOthers(t *testing.T) {
-	h := newRoutingHarness(t)
-	ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
-	h.restart(func() {
-		delete(h.r.Trunks, "1")
-		h.r.Outbound[0].TrunkIDs = []string{"2"}
-		h.r.Emergency.TrunkID = "2"
-	})
-	h.carrierA.HangUp()
-	h.settle()
-	h.advance(2 * time.Second)
-	reachedLine2(t, h, "line removed")
-}
-
-// A snapshot without the dial's place (written before #2358), emergency
-// channels with no snapshot at all, and a ringing line that left while
-// the engine was down: each goes on with the next line instead of ending.
-func TestAnEmergencyCallTakenOverWithoutItsPlaceStillGoesOn(t *testing.T) {
+// snapshots reads every snapshot the channels carry.
+func snapshots(h *routingHarness) map[asterisk.ChannelID]string {
 	ctx := context.Background()
-	forEach := func(h *routingHarness, f func(id asterisk.ChannelID, v string) string) {
-		app, err := h.ast.Application(ctx)
-		if err != nil {
+	out := map[asterisk.ChannelID]string{}
+	app, _ := h.ast.Application(ctx)
+	for _, id := range app.Channels {
+		if v, _ := h.ast.GlobalVariable(ctx, SnapshotVar(id)); v != "" {
+			out[id] = v
+		}
+	}
+	return out
+}
+
+// putSnapshots puts snapshots back, and clears those of channels it has
+// none for: the snapshot the engine had written while line 1 rang, behind
+// the dial.
+func putSnapshots(h *routingHarness, old map[asterisk.ChannelID]string) {
+	ctx := context.Background()
+	app, _ := h.ast.Application(ctx)
+	for _, id := range app.Channels {
+		_ = h.ast.SetGlobalVariable(ctx, SnapshotVar(id), old[id])
+	}
+	for id, v := range old {
+		_ = h.ast.SetGlobalVariable(ctx, SnapshotVar(id), v)
+	}
+}
+
+// editSnapshots changes every snapshot's JSON.
+func editSnapshots(t *testing.T, h *routingHarness, f func(m map[string]any)) {
+	t.Helper()
+	ctx := context.Background()
+	for id, v := range snapshots(h) {
+		var m map[string]any
+		if err := json.Unmarshal([]byte(v), &m); err != nil {
 			t.Fatal(err)
 		}
-		for _, id := range app.Channels {
-			v, _ := h.ast.GlobalVariable(ctx, SnapshotVar(id))
-			if v == "" {
-				continue
-			}
-			if err := h.ast.SetGlobalVariable(ctx, SnapshotVar(id), f(id, v)); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	t.Run("old snapshot", func(t *testing.T) {
-		h := newRoutingHarness(t)
-		ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
-		h.restart(func() {
-			forEach(h, func(_ asterisk.ChannelID, v string) string {
-				var m map[string]any
-				if err := json.Unmarshal([]byte(v), &m); err != nil {
-					t.Fatal(err)
-				}
-				if _, ok := m["dial"]; !ok {
-					t.Fatal("the snapshot has no dial to take away")
-				}
-				delete(m, "dial")
-				b, _ := json.Marshal(m)
-				return string(b)
-			})
-		})
-		h.carrierA.HangUp()
-		h.settle()
-		h.advance(2 * time.Second)
-		reachedLine2(t, h, "old snapshot")
-	})
-	t.Run("no snapshot", func(t *testing.T) {
-		h := newRoutingHarness(t)
-		ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
-		h.restart(func() { forEach(h, func(asterisk.ChannelID, string) string { return "" }) })
-		h.advance(emergencyPairWait + time.Second)
-		if h.carrierA.Calls() != 1 {
-			t.Fatalf("the paired call lost its ringing line: %v", h.ast.Leftovers())
-		}
-		h.carrierA.HangUp()
-		h.settle()
-		h.advance(2 * time.Second)
-		reachedLine2(t, h, "no snapshot")
-	})
-	t.Run("line left during the restart", func(t *testing.T) {
-		h := newRoutingHarness(t)
-		ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
-		h.restart(func() { h.carrierA.HangUp() })
-		h.advance(2 * time.Second)
-		reachedLine2(t, h, "line left")
-	})
-}
-
-// The ringing hop keeps the rest of its time across the restart: the call
-// gives up when it would have without the restart (the engine's ring time
-// of an outside call, #2264), not later and not at once.
-func TestAnEmergencyCallTakenOverKeepsTheRestOfItsRingTime(t *testing.T) {
-	h := newRoutingHarness(t)
-	ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
-	h.restart(nil)
-	left := h.eng.cfg.OutboundRingTimeout - 2*time.Second
-	h.advance(left - time.Second)
-	live := h.liveCalls()
-	if len(live) != 1 || h.carrierA.Calls() != 1 {
-		t.Fatalf("a second before its ring time ran out: live %+v, line 1 %d calls", live, h.carrierA.Calls())
-	}
-	h.advance(2 * time.Second)
-	if h.carrierA.Calls() != 0 || len(h.liveCalls()) != 0 {
-		t.Fatalf("after its ring time: line 1 %d calls, live %+v", h.carrierA.Calls(), h.liveCalls())
-	}
-	h.assertClean()
-}
-
-// An emergency call the service was handed on to a phone for (a blind
-// transfer to 202) that rings when the engine restarts is no dial of its
-// lines: when Bob declines, the emergency number is not dialled again,
-// as without the restart (review 97, B1).
-func TestAnEmergencyCallRingingAPhoneAtARestartIsNotDialledAgain(t *testing.T) {
-	for _, restart := range []bool{false, true} {
-		h := newRoutingHarness(t)
-		h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
-		h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
-		h.a1.Dial("112")
-		h.settle()
-		h.advance(2 * time.Second)
-		if !h.a1.TalksTo(h.carrierA) {
-			t.Fatal("no answer from line 1")
-		}
-		if err := h.eng.Transfer(context.Background(), "c1", "alice", "202"); err != nil {
-			t.Fatalf("transfer: %v", err)
-		}
-		h.advance(time.Second)
-		if !h.b1.Ringing() {
-			t.Fatal("Bob's phone does not ring")
-		}
-		if restart {
-			h.restart(nil)
-			h.advance(time.Second)
-		}
-		h.b1.HangUp()
-		h.settle()
-		h.advance(2 * time.Second)
-		if n := len(h.carrierA.Dials()) + len(h.carrierB.Dials()); n != 1 {
-			t.Errorf("restart %v: the emergency number went out %d times, want once", restart, n)
-		}
+		f(m)
+		b, _ := json.Marshal(m)
+		_ = h.ast.SetGlobalVariable(ctx, SnapshotVar(id), string(b))
 	}
 }
 
-// A snapshot behind the dial (the engine stopped after it dialled line 2
-// and before the snapshot naming that leg was written) does not dial line
-// 2 again: the takeover finds the ringing leg in Asterisk, keeps it past
-// the pairing's clean-up, and its answer connects (review 97, B2).
-func TestAnEmergencyCallTakenOverFromASnapshotBehindTheDialKeepsTheRingingHop(t *testing.T) {
+// lineChannel is the live channel of the call on a line.
+func lineChannel(h *routingHarness, trunk string) asterisk.ChannelID {
 	ctx := context.Background()
-	h := newRoutingHarness(t)
+	app, _ := h.ast.Application(ctx)
+	for _, id := range app.Channels {
+		if ch, err := h.ast.Channel(ctx, id); err == nil && trunkOfEndpoint(ch.Endpoint()) == trunk {
+			return id
+		}
+	}
+	return ""
+}
+
+// behindTheDial rings line 1, keeps the snapshot of then, lets line 1
+// fail so line 2 is dialled, and restarts the engine with the snapshot
+// of then: the engine stopped before it wrote the one naming line 2's leg.
+func behindTheDial(t *testing.T, h *routingHarness, between func()) {
+	t.Helper()
 	h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
 	h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
 	h.a1.Dial("112")
 	h.settle()
 	h.advance(2 * time.Second)
-	old := map[asterisk.ChannelID]string{}
-	app, _ := h.ast.Application(ctx)
-	for _, id := range app.Channels {
-		if v, _ := h.ast.GlobalVariable(ctx, SnapshotVar(id)); v != "" {
-			old[id] = v
-		}
-	}
+	old := snapshots(h)
 	h.carrierA.HangUp()
 	h.settle()
 	h.advance(time.Second)
@@ -277,122 +140,453 @@ func TestAnEmergencyCallTakenOverFromASnapshotBehindTheDialKeepsTheRingingHop(t 
 		t.Fatalf("line 2 does not ring: %d", h.carrierB.Calls())
 	}
 	h.restart(func() {
-		app, _ := h.ast.Application(ctx)
-		for _, id := range app.Channels {
-			_ = h.ast.SetGlobalVariable(ctx, SnapshotVar(id), old[id])
-		}
-		for id, v := range old {
-			_ = h.ast.SetGlobalVariable(ctx, SnapshotVar(id), v)
+		putSnapshots(h, old)
+		if between != nil {
+			between()
 		}
 	})
-	h.advance(emergencyPairWait + time.Second)
-	if n := len(h.carrierB.Dials()); n != 1 || h.carrierB.Calls() != 1 {
-		t.Fatalf("line 2 was dialled %d times and has %d calls, want its one ringing call kept", n, h.carrierB.Calls())
-	}
-	h.carrierB.Answer()
-	h.settle()
-	if !h.a1.TalksTo(h.carrierB) {
-		t.Fatalf("the answer on line 2 did not connect: %v", h.ast.Leftovers())
-	}
-	h.a1.HangUp()
-	h.assertClean()
 }
 
-// A ringing line leg Asterisk cannot tell about at the takeover is not
-// taken for gone: nothing else is dialled while it may ring, and once
-// Asterisk answers again the call goes on as the leg is (review 97, B2).
-func TestAnEmergencyCallTakenOverWithAnUnreadableLineLegWaitsForIt(t *testing.T) {
+// strayLeg puts a live line 1 channel of call c1 into Asterisk that no
+// engine knows of: an originate whose answer the former engine missed.
+func strayLeg(t *testing.T, h *routingHarness) {
+	t.Helper()
 	ctx := context.Background()
-	h := newRoutingHarness(t)
-	ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
-	var line asterisk.ChannelID
-	app, _ := h.ast.Application(ctx)
-	for _, id := range app.Channels {
-		if ch, _ := h.ast.Channel(ctx, id); trunkOfEndpoint(ch.Endpoint()) == "1" {
-			line = id
-		}
+	if _, err := h.ast.Originate(ctx, asterisk.OriginateRequest{ID: "c1-9", Endpoint: "PJSIP/112@trk-1",
+		AppArgs: []string{"leg", "c1"}, Variables: map[string]string{EmergencyVar: "c1:callee"}}); err != nil {
+		t.Fatal(err)
 	}
-	if line == "" {
-		t.Fatal("no line channel")
+	for h.ast.Pending() > 0 {
+		<-h.ast.Events()
 	}
-	h.restart(func() { h.ast.FailChannelReads(line, 3) })
-	h.advance(time.Second)
-	if h.carrierB.Calls() != 0 || h.carrierA.Calls() != 1 {
-		t.Fatalf("while line 1 could not be read: line 1 %d calls, line 2 %d", h.carrierA.Calls(), h.carrierB.Calls())
-	}
-	h.advance(2 * recheckEvery)
-	if h.carrierB.Calls() != 0 {
-		t.Fatal("line 2 was dialled while line 1 still rang")
-	}
-	h.carrierA.HangUp()
-	h.settle()
-	h.advance(2 * time.Second)
-	reachedLine2(t, h, "unreadable leg")
 }
 
-// An outside call Bob transferred to 112 keeps Bob's emergency caller ID
-// on the next line after a restart: the route is built again for Bob, not
-// for the outside caller (review 97, B3).
-func TestATransferredEmergencyCallKeepsItsCallerIDAfterARestart(t *testing.T) {
-	for _, restart := range []bool{false, true} {
+// Rule 1: only a call whose own emergency dial wrote the place resumes as
+// a dial; for one release also an older snapshot whose ringing callee is a
+// line leg to the emergency number. A phone or an outside number the
+// emergency service was handed on to, and channels paired without a
+// snapshot, keep the plain ringing takeover and end at the first failure.
+func TestTakeoverRule1ResumesOnlyAnEmergencyDial(t *testing.T) {
+	t.Run("the emergency dial's place", func(t *testing.T) {
 		h := newRoutingHarness(t)
-		h.bob.EmergencyCallerID = "+493023125002"
-		h.dir.AddExtension(h.bob)
-		h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
-		h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
-		h.carrierB.CallIn("+494066969002", asterisk.Party{Number: "+494066969123"}, nil)
+		ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
+		h.restart(nil)
+		h.carrierA.HangUp()
 		h.settle()
-		h.b1.Answer()
-		h.advance(time.Second)
-		if err := h.eng.Transfer(context.Background(), "c1", "bob", "112"); err != nil {
-			t.Fatal(err)
-		}
 		h.advance(2 * time.Second)
-		if restart {
-			h.restart(nil)
+		reachedLine2(t, h, "place")
+	})
+	t.Run("an older snapshot with a line leg to the emergency number", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
+		h.restart(func() { editSnapshots(t, h, func(m map[string]any) { delete(m, "dial") }) })
+		h.carrierA.HangUp()
+		h.settle()
+		h.advance(2 * time.Second)
+		reachedLine2(t, h, "older snapshot")
+	})
+	t.Run("a phone the service was handed on to", func(t *testing.T) {
+		for _, restart := range []bool{false, true} {
+			h := newRoutingHarness(t)
+			h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+			h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+			h.a1.Dial("112")
+			h.settle()
+			h.advance(2 * time.Second)
+			if err := h.eng.Transfer(context.Background(), "c1", "alice", "202"); err != nil {
+				t.Fatalf("transfer: %v", err)
+			}
+			h.advance(time.Second)
+			if !h.b1.Ringing() {
+				t.Fatal("Bob's phone does not ring")
+			}
+			if restart {
+				h.restart(nil)
+				h.advance(time.Second)
+			}
+			h.b1.HangUp()
+			h.settle()
+			h.advance(2 * time.Second)
+			if n := len(h.carrierA.Dials()) + len(h.carrierB.Dials()); n != 1 {
+				t.Errorf("restart %v: the emergency number went out %d times, want once", restart, n)
+			}
+		}
+	})
+	t.Run("an outside number the service was handed on to", func(t *testing.T) {
+		for _, restart := range []bool{false, true} {
+			h := newRoutingHarness(t, func(r *Routing) { r.Outbound[0].TrunkIDs = []string{"2", "1"} })
+			h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Second})
+			h.carrierB.SetNumber("04066969123", fake.Behaviour{AnswerAfter: time.Hour})
+			h.carrierA.SetNumber("+494066969123", fake.Behaviour{AnswerAfter: time.Hour})
+			h.a1.Dial("112")
+			h.settle()
+			h.advance(2 * time.Second)
+			if err := h.eng.Transfer(context.Background(), "c1", "alice", "04066969123"); err != nil {
+				t.Fatalf("transfer: %v", err)
+			}
+			h.advance(time.Second)
+			if h.carrierA.Calls() != 2 {
+				t.Fatal("the outside number does not ring")
+			}
+			if restart {
+				h.restart(nil)
+				h.advance(time.Second)
+			}
+			h.carrierA.HangUp()
+			h.settle()
+			h.advance(2 * time.Second)
+			outside, emergency := 0, 0
+			for _, d := range append(h.carrierA.Dials(), h.carrierB.Dials()...) {
+				if d.Number == "112" {
+					emergency++
+				} else {
+					outside++
+				}
+			}
+			if outside != 1 || emergency != 1 {
+				t.Errorf("restart %v: the outside number went out %d times and 112 %d; want once each", restart, outside, emergency)
+			}
+		}
+	})
+	t.Run("channels paired without a snapshot end at the first failure", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
+		h.restart(func() { putSnapshots(h, nil) })
+		h.advance(emergencyPairWait + time.Second)
+		if h.carrierA.Calls() != 1 {
+			t.Fatalf("the paired call lost its ringing line: %v", h.ast.Leftovers())
 		}
 		h.carrierA.HangUp()
 		h.settle()
-		h.advance(time.Second)
-		db := h.carrierB.Dials()
-		if len(db) != 1 || db[0].CallerID.Number != "03023125002" {
-			t.Errorf("restart %v: line 2 got %+v, want one dial with Bob's emergency caller ID", restart, db)
+		h.advance(2 * time.Second)
+		if len(h.carrierB.Dials()) != 0 || len(h.liveCalls()) != 0 {
+			t.Errorf("a paired call went on: line 2 %d dials, live %d", len(h.carrierB.Dials()), len(h.liveCalls()))
 		}
-	}
+	})
 }
 
-// A line that ran on its second server tried that server first; after a
-// restart the first server is still to try, also from an older snapshot
-// (which server rang is read from the channel) and also when the second
-// server was taken off the line meanwhile (review 97, N2 and N6).
-func TestAnEmergencyCallTakenOverAtTheSecondServerStillTriesTheFirst(t *testing.T) {
-	for _, c := range []struct {
-		name    string
-		between func(h *routingHarness)
-	}{
-		{"place", nil},
-		{"older snapshot", func(h *routingHarness) {
-			ctx := context.Background()
-			app, _ := h.ast.Application(ctx)
-			for _, id := range app.Channels {
-				v, _ := h.ast.GlobalVariable(ctx, SnapshotVar(id))
-				if v == "" {
-					continue
-				}
-				var m map[string]any
-				_ = json.Unmarshal([]byte(v), &m)
-				delete(m, "dial")
-				b, _ := json.Marshal(m)
-				_ = h.ast.SetGlobalVariable(ctx, SnapshotVar(id), string(b))
+// Rule 2: the call's line legs are every live channel marked as its callee
+// on a line endpoint, named in the snapshot or not; one that cannot be read
+// counts as alive. A channel whose mark cannot be read holds the next hop
+// for the pair wait at most, and the engine never hangs it up.
+func TestTakeoverRule2TheCallsLineLegs(t *testing.T) {
+	t.Run("a leg the snapshot does not name", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		behindTheDial(t, h, nil)
+		h.advance(emergencyPairWait + time.Second)
+		if n := len(h.carrierB.Dials()); n != 1 || h.carrierB.Calls() != 1 {
+			t.Fatalf("line 2 was dialled %d times and has %d calls, want its one ringing call kept", n, h.carrierB.Calls())
+		}
+		h.carrierB.Answer()
+		h.settle()
+		if !h.a1.TalksTo(h.carrierB) {
+			t.Fatalf("the answer on line 2 did not connect: %v", h.ast.Leftovers())
+		}
+		h.a1.HangUp()
+		h.assertClean()
+	})
+	t.Run("a named leg that cannot be read", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
+		line := lineChannel(h, "1")
+		h.restart(func() { h.ast.FailChannelReads(line, 3) })
+		h.advance(2 * recheckEvery)
+		if h.carrierB.Calls() != 0 || h.carrierA.Calls() != 1 {
+			t.Fatalf("while line 1 could not be read: line 1 %d calls, line 2 %d", h.carrierA.Calls(), h.carrierB.Calls())
+		}
+		h.carrierA.HangUp()
+		h.settle()
+		h.advance(2 * time.Second)
+		reachedLine2(t, h, "unreadable named leg")
+	})
+	t.Run("a leg the snapshot does not name that cannot be read", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		behindTheDial(t, h, func() { h.ast.FailChannelReads(lineChannel(h, "2"), 1) })
+		h.advance(time.Second)
+		h.advance(emergencyPairWait)
+		if n := len(h.carrierB.Dials()); n != 1 || h.carrierB.Calls() != 1 {
+			t.Fatalf("line 2 was dialled %d times and has %d calls, want its one ringing call kept", n, h.carrierB.Calls())
+		}
+		h.carrierB.Answer()
+		h.settle()
+		if !h.a1.TalksTo(h.carrierB) {
+			t.Fatalf("the answer on line 2 did not connect: %v", h.ast.Leftovers())
+		}
+		h.a1.HangUp()
+		h.assertClean()
+	})
+	t.Run("a channel whose mark cannot be read for a while", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		// Read at the start, at the takeover and at the first recheck
+		behindTheDial(t, h, func() { h.ast.FailVariableReads(lineChannel(h, "2"), 3) })
+		h.advance(recheckEvery)
+		if n := len(h.carrierB.Dials()); n != 1 {
+			t.Fatalf("the next hop went out while a channel's mark could not be read: line 2 %d dials", n)
+		}
+		h.advance(emergencyPairWait)
+		if n := len(h.carrierB.Dials()); n != 1 || h.carrierB.Calls() != 1 {
+			t.Fatalf("line 2 was dialled %d times and has %d calls, want its one ringing call kept", n, h.carrierB.Calls())
+		}
+		h.carrierB.Answer()
+		h.settle()
+		if !h.a1.TalksTo(h.carrierB) {
+			t.Fatalf("the answer on line 2 did not connect: %v", h.ast.Leftovers())
+		}
+		h.a1.HangUp()
+		h.assertClean()
+	})
+	t.Run("a channel whose mark cannot be read past the pair wait", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		var stray asterisk.ChannelID
+		behindTheDial(t, h, func() {
+			stray = lineChannel(h, "2")
+			h.ast.FailVariableReads(stray, 1000)
+		})
+		h.advance(emergencyPairWait + recheckEvery + time.Second)
+		if n := len(h.carrierB.Dials()); n != 2 || h.carrierB.Calls() != 2 {
+			t.Fatalf("after the hold: line 2 %d dials, %d calls; want the next hop out and the doubtful channel kept", n, h.carrierB.Calls())
+		}
+		h.advance(2 * recheckEvery)
+		if _, err := h.ast.Channel(context.Background(), stray); err != nil {
+			t.Fatalf("the doubtful channel was ended: %v", err)
+		}
+		// Its mark can be read again: it is this call's, and joins the dial
+		h.ast.FailVariableReads(stray, 0)
+		h.advance(recheckEvery + time.Second)
+		h.carrierB.Answer()
+		h.settle()
+		h.advance(time.Second)
+		if !h.a1.TalksTo(h.carrierB) || h.carrierB.Calls() != 1 {
+			t.Fatalf("an answer on line 2 did not connect alone: line 2 %d calls; %v", h.carrierB.Calls(), h.ast.Leftovers())
+		}
+		h.a1.HangUp()
+		h.assertClean()
+	})
+	t.Run("a channel whose mark is read only after the caller talks is released", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		var stray asterisk.ChannelID
+		behindTheDial(t, h, func() {
+			stray = lineChannel(h, "2")
+			h.ast.FailVariableReads(stray, 1000)
+		})
+		h.advance(emergencyPairWait + recheckEvery + time.Second)
+		if h.carrierB.Calls() != 2 {
+			t.Fatalf("after the hold: line 2 %d calls", h.carrierB.Calls())
+		}
+		h.carrierB.AnswerNewest()
+		h.settle()
+		h.advance(time.Second)
+		if !h.a1.TalksTo(h.carrierB) || h.carrierB.Calls() != 2 {
+			t.Fatalf("the next hop's answer: talks %v, line 2 %d calls", h.a1.TalksTo(h.carrierB), h.carrierB.Calls())
+		}
+		h.ast.FailVariableReads(stray, 0)
+		h.advance(recheckEvery + time.Second)
+		if h.carrierB.Calls() != 1 || !h.a1.TalksTo(h.carrierB) {
+			t.Fatalf("the late line leg was not released, or the call was touched: line 2 %d calls; %v", h.carrierB.Calls(), h.ast.Leftovers())
+		}
+		if !slices.ContainsFunc(h.ast.Actions(), func(a string) bool {
+			return strings.HasPrefix(a, "hangup "+string(stray)) && strings.Contains(a, "answered_elsewhere")
+		}) {
+			t.Errorf("the late line leg was not released as answered elsewhere: %v", h.ast.Actions())
+		}
+		h.a1.HangUp()
+		h.assertClean()
+	})
+}
+
+// Rule 3: all line legs are taken over; an answer on any of them connects
+// the caller, and the others are ended as answered elsewhere only after
+// that; a leg that cannot be read is asked about again until a read works.
+func TestTakeoverRule3WhatHappensToTheLineLegs(t *testing.T) {
+	answerOn := func(t *testing.T, h *routingHarness, p *fake.Phone, other *fake.Phone) {
+		t.Helper()
+		p.Answer()
+		h.settle()
+		h.advance(time.Second)
+		if !h.a1.TalksTo(p) {
+			t.Fatalf("the answer did not connect: %v", h.ast.Leftovers())
+		}
+		if other.Calls() != 0 {
+			t.Errorf("the other line leg was not ended after the answer: %d calls", other.Calls())
+		}
+		// The others end only after the caller is in the bridge with the
+		// leg that answered
+		acts := h.ast.Actions()
+		added, ended := -1, -1
+		for i, a := range acts {
+			if strings.HasPrefix(a, "bridge-add ") && strings.Contains(a, " c1") && added < 0 && i > len(acts)/2 {
+				added = i
 			}
-		}},
-		{"second server taken off", func(h *routingHarness) {
-			tr := h.r.Trunks["1"]
-			tr.Second = false
-			h.r.Trunks["1"] = tr
-		}},
-	} {
-		t.Run(c.name, func(t *testing.T) {
+			if strings.HasPrefix(a, "hangup ") && strings.Contains(a, "answered_elsewhere") {
+				ended = i
+			}
+		}
+		if ended >= 0 && added >= 0 && ended < added {
+			t.Errorf("another line leg was ended before the caller was connected: %v", acts)
+		}
+		h.a1.HangUp()
+		h.assertClean()
+	}
+	t.Run("two live legs, the one the snapshot names answers", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+		h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+		h.a1.Dial("112")
+		h.settle()
+		h.advance(2 * time.Second)
+		h.carrierA.HangUp()
+		h.settle()
+		h.advance(time.Second)
+		h.restart(func() { strayLeg(t, h) })
+		h.advance(emergencyPairWait + time.Second)
+		if h.carrierA.Calls() != 1 || h.carrierB.Calls() != 1 {
+			t.Fatalf("a live line leg was ended: line 1 %d calls, line 2 %d", h.carrierA.Calls(), h.carrierB.Calls())
+		}
+		answerOn(t, h, h.carrierB, h.carrierA)
+	})
+	t.Run("two live legs no snapshot names, either answers", func(t *testing.T) {
+		// The fake lists the channels in no fixed order: both orders come up
+		for i := range 10 {
+			h := newRoutingHarness(t)
+			behindTheDial(t, h, func() { strayLeg(t, h) })
+			h.advance(emergencyPairWait + time.Second)
+			if h.carrierA.Calls() != 1 || h.carrierB.Calls() != 1 || len(h.carrierB.Dials()) != 1 {
+				t.Fatalf("run %d: line 1 %d calls, line 2 %d calls and %d dials; want both legs kept and nothing dialled",
+					i, h.carrierA.Calls(), h.carrierB.Calls(), len(h.carrierB.Dials()))
+			}
+			if i%2 == 0 {
+				answerOn(t, h, h.carrierB, h.carrierA)
+			} else {
+				answerOn(t, h, h.carrierA, h.carrierB)
+			}
+		}
+	})
+	t.Run("a leg that cannot be read is asked again after a second failed read", func(t *testing.T) {
+		// Line 1's leg ended while no engine ran, so no event will tell;
+		// Asterisk cannot say so for a while: only asking again finds out
+		h := newRoutingHarness(t)
+		ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
+		line := lineChannel(h, "1")
+		h.restart(func() {
+			h.carrierA.HangUp()
+			h.ast.FailChannelReads(line, 1000)
+		})
+		h.advance(3*recheckEvery + time.Second)
+		if len(h.carrierB.Dials()) != 0 {
+			t.Fatal("line 2 was dialled while line 1 could not be read")
+		}
+		h.ast.FailChannelReads(line, 0)
+		h.advance(recheckEvery + 2*time.Second)
+		reachedLine2(t, h, "asked again")
+	})
+}
+
+// Rule 4: a live leg rings for its own start plus the ring time: the
+// place's end for the hop it names, the channel's start for one it does
+// not; then the dial gives up as without the restart (#2264).
+func TestTakeoverRule4ALiveLegsRingTime(t *testing.T) {
+	t.Run("the hop the place names keeps the rest of its time", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
+		h.restart(nil)
+		left := h.eng.cfg.OutboundRingTimeout - 2*time.Second
+		h.advance(left - time.Second)
+		if len(h.liveCalls()) != 1 || h.carrierA.Calls() != 1 {
+			t.Fatalf("a second before its ring time ran out: live %d, line 1 %d calls", len(h.liveCalls()), h.carrierA.Calls())
+		}
+		h.advance(2 * time.Second)
+		if h.carrierA.Calls() != 0 || len(h.liveCalls()) != 0 {
+			t.Fatalf("after its ring time: line 1 %d calls, live %d", h.carrierA.Calls(), len(h.liveCalls()))
+		}
+		h.assertClean()
+	})
+	t.Run("a hop the snapshot does not name rings from its own start", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		var dialled time.Time
+		behindTheDial(t, h, func() {
+			// Line 2 was dialled a second before the engine stopped, and
+			// no engine ran for 30 s
+			dialled = h.clk.Now().Add(-time.Second)
+			h.clk.Advance(30 * time.Second)
+		})
+		ends := dialled.Add(h.eng.cfg.OutboundRingTimeout)
+		h.advance(ends.Sub(h.clk.Now()) - 2*time.Second)
+		if len(h.liveCalls()) != 1 || h.carrierB.Calls() != 1 {
+			t.Fatalf("before line 2's ring time ran out: live %d, line 2 %d calls", len(h.liveCalls()), h.carrierB.Calls())
+		}
+		h.advance(3 * time.Second)
+		if h.carrierB.Calls() != 0 || len(h.liveCalls()) != 0 {
+			t.Fatalf("after line 2's own ring time: line 2 %d calls, live %d", h.carrierB.Calls(), len(h.liveCalls()))
+		}
+		h.assertClean()
+	})
+}
+
+// Rule 5: the next hop goes out only when no line leg is alive: the first
+// hop of the route built again for the place's extension, device and
+// number whose line neither the place nor a live leg has reached, the
+// line's other server first when the place or a leg says it is still to
+// try.
+func TestTakeoverRule5TheNextHop(t *testing.T) {
+	t.Run("after the ringing line fails", func(t *testing.T) {
+		for _, c := range []struct {
+			name  string
+			first fake.Behaviour
+			after func(h *routingHarness)
+		}{
+			{"declined", fake.Behaviour{AnswerAfter: time.Hour}, func(h *routingHarness) { h.carrierA.HangUp() }},
+			{"no answer from the provider", fake.Behaviour{Unreachable: true, UnreachableAfter: 40 * time.Second},
+				func(h *routingHarness) { h.advance(40 * time.Second) }},
+		} {
+			h := newRoutingHarness(t)
+			ringingAt(t, h, c.first)
+			h.restart(nil)
+			h.advance(time.Second)
+			if h.carrierA.Calls() != 1 {
+				t.Fatalf("%s: the takeover ended the ringing line: %v", c.name, h.ast.Leftovers())
+			}
+			c.after(h)
+			h.settle()
+			h.advance(2 * time.Second)
+			reachedLine2(t, h, c.name)
+		}
+	})
+	t.Run("the line's second server, then the next line", func(t *testing.T) {
+		h, second := newSecondHarness(t, nil)
+		second.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+		ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
+		h.restart(nil)
+		h.carrierA.HangUp()
+		h.settle()
+		h.advance(time.Second)
+		if second.Calls() != 1 || h.carrierB.Calls() != 0 {
+			t.Fatalf("after line 1 failed: second server %d calls, line 2 %d", second.Calls(), h.carrierB.Calls())
+		}
+		h.restart(nil)
+		h.advance(time.Second)
+		second.HangUp()
+		h.settle()
+		h.advance(2 * time.Second)
+		if len(second.Dials()) != 1 {
+			t.Errorf("the second server was dialled %d times", len(second.Dials()))
+		}
+		reachedLine2(t, h, "second server")
+	})
+	t.Run("the server the line runs on first, then the other", func(t *testing.T) {
+		for _, c := range []struct {
+			name    string
+			between func(h *routingHarness)
+		}{
+			{"place", nil},
+			{"older snapshot", func(h *routingHarness) {
+				editSnapshots(t, h, func(m map[string]any) { delete(m, "dial") })
+			}},
+			{"second server taken off", func(h *routingHarness) {
+				tr := h.r.Trunks["1"]
+				tr.Second = false
+				h.r.Trunks["1"] = tr
+			}},
+		} {
 			h, second := newSecondHarness(t, nil)
 			h.stopEngine()
 			h.cfg.OnSecondServer = func(id string) bool { return id == "1" }
@@ -404,7 +598,7 @@ func TestAnEmergencyCallTakenOverAtTheSecondServerStillTriesTheFirst(t *testing.
 			h.settle()
 			h.advance(2 * time.Second)
 			if second.Calls() != 1 || len(h.carrierA.Dials()) != 0 {
-				t.Fatalf("the second server does not ring first: second %d, first %d", second.Calls(), len(h.carrierA.Dials()))
+				t.Fatalf("%s: the second server does not ring first", c.name)
 			}
 			h.restart(func() {
 				if c.between != nil {
@@ -415,11 +609,135 @@ func TestAnEmergencyCallTakenOverAtTheSecondServerStillTriesTheFirst(t *testing.
 			h.settle()
 			h.advance(2 * time.Second)
 			if len(second.Dials()) != 1 || len(h.carrierA.Dials()) != 1 || !h.a1.TalksTo(h.carrierA) {
-				t.Fatalf("after the second server failed: second %d dials, first %d; want the first server once",
-					len(second.Dials()), len(h.carrierA.Dials()))
+				t.Fatalf("%s: after the second server failed: second %d dials, first %d; want the first server once",
+					c.name, len(second.Dials()), len(h.carrierA.Dials()))
 			}
 			h.a1.HangUp()
 			h.assertClean()
+		}
+	})
+	t.Run("a line removed meanwhile is not tried again", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
+		h.restart(func() {
+			delete(h.r.Trunks, "1")
+			h.r.Outbound[0].TrunkIDs = []string{"2"}
+			h.r.Emergency.TrunkID = "2"
 		})
+		h.carrierA.HangUp()
+		h.settle()
+		h.advance(2 * time.Second)
+		reachedLine2(t, h, "line removed")
+	})
+	t.Run("built for whom the route was built", func(t *testing.T) {
+		for _, restart := range []bool{false, true} {
+			h := newRoutingHarness(t)
+			h.bob.EmergencyCallerID = "+493023125002"
+			h.dir.AddExtension(h.bob)
+			h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+			h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+			h.carrierB.CallIn("+494066969002", asterisk.Party{Number: "+494066969123"}, nil)
+			h.settle()
+			h.b1.Answer()
+			h.advance(time.Second)
+			if err := h.eng.Transfer(context.Background(), "c1", "bob", "112"); err != nil {
+				t.Fatal(err)
+			}
+			h.advance(2 * time.Second)
+			if restart {
+				h.restart(nil)
+			}
+			h.carrierA.HangUp()
+			h.settle()
+			h.advance(time.Second)
+			db := h.carrierB.Dials()
+			if len(db) != 1 || db[0].CallerID.Number != "03023125002" {
+				t.Errorf("restart %v: line 2 got %+v, want one dial with Bob's emergency caller ID", restart, db)
+			}
+		}
+	})
+	t.Run("the place keeps the number of a call transferred to it", func(t *testing.T) {
+		// The caller's channel dialled the line's number, not 112: only
+		// the place has it
+		h := newRoutingHarness(t)
+		h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+		h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+		h.carrierB.CallIn("+494066969002", asterisk.Party{Number: "+494066969123"}, nil)
+		h.settle()
+		h.b1.Answer()
+		h.advance(time.Second)
+		if err := h.eng.Transfer(context.Background(), "c1", "bob", "112"); err != nil {
+			t.Fatal(err)
+		}
+		h.advance(2 * time.Second)
+		h.restart(func() {
+			editSnapshots(t, h, func(m map[string]any) {
+				for _, l := range m["legs"].([]any) {
+					delete(l.(map[string]any), "number")
+					delete(l.(map[string]any), "e164")
+				}
+				m["head"].(map[string]any)["To"] = map[string]any{}
+			})
+		})
+		h.carrierA.HangUp()
+		h.settle()
+		h.advance(time.Second)
+		if db := h.carrierB.Dials(); len(db) != 1 || db[0].Number != "112" {
+			t.Fatalf("line 2 got %+v, want 112 from the place", db)
+		}
+	})
+	t.Run("the place keeps the number", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
+		h.restart(func() {
+			editSnapshots(t, h, func(m map[string]any) {
+				for _, l := range m["legs"].([]any) {
+					delete(l.(map[string]any), "number")
+					delete(l.(map[string]any), "e164")
+				}
+				head := m["head"].(map[string]any)
+				head["To"] = map[string]any{}
+			})
+		})
+		h.carrierA.HangUp()
+		h.settle()
+		h.advance(2 * time.Second)
+		if db := h.carrierB.Dials(); len(db) != 1 || db[0].Number != "112" {
+			t.Fatalf("line 2 got %+v, want 112 from the place", db)
+		}
+		reachedLine2(t, h, "number from the place")
+	})
+	t.Run("a ringing line that left during the restart", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
+		h.restart(func() { h.carrierA.HangUp() })
+		h.advance(2 * time.Second)
+		reachedLine2(t, h, "line left")
+	})
+}
+
+// Rule 6: the call ends only when no hop is left, or by the hop's ring
+// time (rule 4).
+func TestTakeoverRule6Ending(t *testing.T) {
+	h := newRoutingHarness(t)
+	ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
+	h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+	h.restart(nil)
+	h.carrierA.HangUp()
+	h.settle()
+	h.advance(time.Second)
+	if len(h.liveCalls()) != 1 || h.carrierB.Calls() != 1 {
+		t.Fatalf("with line 2 left the call ended: live %d, line 2 %d calls", len(h.liveCalls()), h.carrierB.Calls())
 	}
+	h.carrierB.HangUp()
+	h.settle()
+	h.advance(5 * time.Second)
+	if len(h.liveCalls()) != 0 {
+		t.Fatalf("with no hop left the call goes on: %+v", h.liveCalls())
+	}
+	rec, ok := h.journal.Get("c1")
+	if !ok || !rec.Emergency || rec.Outcome != OutcomeTrunksFailed {
+		t.Fatalf("record %+v", rec)
+	}
+	h.assertClean()
 }

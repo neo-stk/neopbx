@@ -41,6 +41,44 @@ type OutboundDial struct {
 	// built for (the caller, or who transferred the call to the number),
 	// so a fresh engine builds the same route (#2358).
 	forExtension, forDevice string
+	// others are more live line legs of an emergency call a takeover found
+	// besides leg; any of them may answer. doubtful are channels whose
+	// emergency mark could not be read at the takeover: the next hop waits
+	// for them until holdUntil. winner is the leg that answered (#2358).
+	others    []*Leg
+	doubtful  []asterisk.ChannelID
+	holdUntil time.Time
+	winner    *Leg
+}
+
+// lineLegs are the dial's live line legs: its hop and the others.
+func (o *OutboundDial) lineLegs() []*Leg {
+	var out []*Leg
+	if o.leg != nil && !o.leg.Gone {
+		out = append(out, o.leg)
+	}
+	for _, l := range o.others {
+		if !l.Gone {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// answer connects the caller to the leg that answered, and only then ends
+// the dial's other line legs as answered elsewhere.
+func (o *OutboundDial) answer(c *Call, leg *Leg) {
+	o.winner = leg
+	others := o.lineLegs()
+	c.Connect(leg)
+	if c.ended {
+		return
+	}
+	for _, l := range others {
+		if l != leg && !l.Gone {
+			c.Hangup(l, asterisk.CauseAnsweredElsewhere, LegAnsweredElsewhere)
+		}
+	}
 }
 
 // newEmergencyDial is the dial of an emergency call, with whom its route
@@ -111,6 +149,15 @@ func (e *Engine) heldRefusal(leg *Leg) bool {
 
 // tryNext dials the next usable trunk, or gives up when none is left.
 func (o *OutboundDial) tryNext(c *Call) {
+	if len(o.lineLegs()) > 0 {
+		// A line leg still lives: never a second hop beside it (#2358)
+		return
+	}
+	if len(o.doubtful) > 0 && c.e.now().Before(o.holdUntil) {
+		// Channels that may be this call's line legs: wait for them
+		c.After(recheckTimer, recheckEvery)
+		return
+	}
 	for o.next < len(o.d.Trunks) || o.second != nil {
 		var choice TrunkChoice
 		if o.second != nil {
@@ -188,10 +235,15 @@ func (o *OutboundDial) tryNext(c *Call) {
 	c.GiveUp(outcome, asterisk.CauseCongestion)
 }
 
-// place is where an emergency call's dial is, for its snapshot.
-func (o *OutboundDial) place() *adoptDial {
-	p := &adoptDial{Reached: slices.Clone(o.reached), Second: o.choice.Second, Ends: o.ends,
-		Extension: o.forExtension, Device: o.forDevice, Number: o.d.Number}
+// place is where an emergency call's dial is, for its snapshot. Only an
+// emergency dial writes one, and says so; a help line's number stays out
+// of Asterisk, as everywhere (the caller's channel gives it back).
+func (o *OutboundDial) place(c *Call) *adoptDial {
+	p := &adoptDial{EmergencyDial: true, Reached: slices.Clone(o.reached), Second: o.choice.Second, Ends: o.ends,
+		Extension: o.forExtension, Device: o.forDevice}
+	if !c.helpLine {
+		p.Number = o.d.Number
+	}
 	if o.second != nil {
 		p.Other = "first"
 		if o.second.Second {
@@ -209,10 +261,32 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 		}
 		return
 	}
-	if leg == nil || leg != o.leg {
+	if leg == nil {
+		return
+	}
+	if leg != o.leg {
+		// Another live line leg a takeover found (#2358): its answer
+		// connects; when it is gone, the dial goes on only once no line
+		// leg is left
+		if !slices.Contains(o.others, leg) {
+			return
+		}
+		switch {
+		case leg.State == LegUp && !leg.Gone:
+			o.answer(c, leg)
+		case leg.Gone:
+			o.others = slices.DeleteFunc(o.others, func(l *Leg) bool { return l == leg })
+			if o.leg == nil && len(o.lineLegs()) == 0 {
+				o.tryNext(c)
+			}
+		}
 		return
 	}
 	if leg.State == LegUp && !leg.Gone {
+		if len(o.others) > 0 {
+			o.answer(c, leg)
+			return
+		}
 		c.Connect(leg)
 		if !o.emergency && !c.ended {
 			c.sendTones(leg, o.d.Tones)
@@ -231,6 +305,13 @@ func (o *OutboundDial) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	}
 	// The trunk's leg is gone without an answer.
 	o.leg = nil
+	if live := o.lineLegs(); len(live) > 0 {
+		// Another line leg still rings: it is the hop now, and nothing is
+		// dialled while it lives (#2358)
+		o.leg = live[len(live)-1]
+		o.others = slices.DeleteFunc(o.others, func(l *Leg) bool { return l == o.leg })
+		return
+	}
 	// An emergency call tries every trunk it has, whatever the last one
 	// answered; an outside call tries the next after a refusal on a trunk
 	// a connection test holds.
@@ -300,8 +381,14 @@ func (o *OutboundDial) Timer(c *Call, name string) {
 
 // Leave hangs up the trunk's leg unless it was answered.
 func (o *OutboundDial) Leave(c *Call) {
-	if o.leg != nil && !o.leg.Gone && o.leg.State != LegUp {
-		c.Hangup(o.leg, asterisk.CauseNormal, LegCancelled)
+	if o.winner != nil {
+		// The answer: the others end once the caller is connected (answer)
+		return
+	}
+	for _, l := range o.lineLegs() {
+		if l.State != LegUp {
+			c.Hangup(l, asterisk.CauseNormal, LegCancelled)
+		}
 	}
 }
 

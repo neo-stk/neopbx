@@ -49,6 +49,8 @@ type Fake struct {
 	mu sync.Mutex
 	// failReads counts reads of a channel that fail (FailChannelReads).
 	failReads map[asterisk.ChannelID]int
+	// failVars counts reads of a channel's variables that fail (FailVariableReads).
+	failVars  map[asterisk.ChannelID]int
 	clock     clock.Clock
 	faxScript *FaxScript // plays every fax that enters a fax helper (PlayFaxes)
 	events    chan asterisk.Event

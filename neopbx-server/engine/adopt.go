@@ -130,6 +130,8 @@ type adoptSnapshot struct {
 	Asked     []string `json:"asked,omitempty"`
 	// Dial is where a ringing emergency call is in its route (#2358).
 	Dial *adoptDial `json:"dial,omitempty"`
+	// paired: made from emergency marks without a snapshot (pairEmergency).
+	paired bool
 }
 
 // adoptDial is where a ringing emergency call's dial is in its route: the
@@ -137,10 +139,14 @@ type adoptSnapshot struct {
 // ringing hop is the line's second server, the line's other server still
 // to try ("first", "second" or ""), and when the hop's time runs out.
 type adoptDial struct {
-	Reached []string  `json:"reached"`
-	Second  bool      `json:"second,omitempty"`
-	Other   string    `json:"other,omitempty"`
-	Ends    time.Time `json:"ends,omitzero"`
+	// EmergencyDial: the emergency dial itself wrote the place, the only
+	// one that does (a dial to an outside number on an emergency call
+	// writes none).
+	EmergencyDial bool      `json:"emergency_dial"`
+	Reached       []string  `json:"reached"`
+	Second        bool      `json:"second,omitempty"`
+	Other         string    `json:"other,omitempty"`
+	Ends          time.Time `json:"ends,omitzero"`
 	// Extension, Device and Number are whom the route was built for and
 	// the emergency number, so the fresh engine builds the same route.
 	Extension string `json:"extension,omitempty"`
@@ -334,8 +340,8 @@ func (c *Call) keepForAdoption() {
 			s.HoldBridge = string(c.holdBridge)
 		}
 	}
-	if o, ok := c.app.(*OutboundDial); ok && state == adoptRinging && c.rec.Emergency {
-		s.Dial = o.place()
+	if o, ok := c.app.(*OutboundDial); ok && o.emergency && state == adoptRinging {
+		s.Dial = o.place(c)
 	}
 	if r, ok := c.app.(RingTakeover); ok && state == adoptRinging {
 		_, ends, tones, _ := r.RingingLegs()
@@ -782,6 +788,17 @@ func (e *Engine) endUnpaired(ids []asterisk.ChannelID, bridges []asterisk.Bridge
 		if !e.unknownChannel(id) {
 			continue
 		}
+		// A channel that may be a line leg of an emergency call the engine
+		// has is never ended here (#2358): one whose mark cannot be read
+		// is asked about again, and a line leg of such a call joins it
+		switch call, role, ok := e.emergencyMarkOf(id); {
+		case ok && call == "":
+			again := id
+			e.after(recheckEvery, func() { e.endUnpaired([]asterisk.ChannelID{again}, nil) })
+			continue
+		case ok && role == RoleCallee && e.calls[call] != nil && e.lateLineLeg(e.calls[call], id):
+			continue
+		}
 		ctx, cancel := e.command()
 		err := e.port.Hangup(ctx, id, asterisk.CauseNormal)
 		cancel()
@@ -798,7 +815,7 @@ func (e *Engine) endUnpaired(ids []asterisk.ChannelID, bridges []asterisk.Bridge
 // read from Asterisk. ok is false when there is no caller and line leg to
 // pair.
 func (e *Engine) pairEmergency(call string, ids []asterisk.ChannelID, app asterisk.Application) (adoptSnapshot, bool) {
-	s := adoptSnapshot{V: adoptVersion, Call: call, State: adoptRinging, Seg: -1, Holds: 100}
+	s := adoptSnapshot{V: adoptVersion, Call: call, State: adoptRinging, Seg: -1, Holds: 100, paired: true}
 	s.Head = adoptRecord{ID: call, Direction: DirectionOutbound, Emergency: true, StartedAt: e.now()}
 	var caller *asterisk.Channel
 	for _, id := range ids {
