@@ -66,5 +66,31 @@ check "install.sh carries the server's release key" "$want" "$RELEASE_KEY"
 out=$( (RELEASE_KEY="" NATIVE=false RELEASE=1.0.0 install_release) 2>&1)
 check "without a release key a release is refused" 1 "$(grep -c 'no release key yet' <<<"$out")"
 
+# The release's compose.yml names the server's and Asterisk's images by
+# digest (#121): pin-digests.sh writes them before the workflow signs
+cp "$install/compose.yml" "$work/compose.yml"
+sd=sha256:$(printf server | sha256sum | cut -d' ' -f1)
+ad=sha256:$(printf asterisk | sha256sum | cut -d' ' -f1)
+PIN_SERVER_DIGEST=$sd PIN_ASTERISK_DIGEST=$ad bash "$install/pin-digests.sh" "$work/compose.yml"
+check "pin-digests names both images by digest" "1 1" \
+	"$(grep -c "\${SERVER_DIGEST-@$sd}" "$work/compose.yml") $(grep -c "\${ASTERISK_DIGEST-@$ad}" "$work/compose.yml")"
+if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+	refs=$(docker compose -f "$work/compose.yml" config 2>/dev/null | sed -n 's/^ *image: //p' | sort -u)
+	check "compose takes the release's images by tag and digest" "yes yes" \
+		"$(grep -q "neopbx:.*@$sd\$" <<<"$refs" && echo yes || echo no) $(grep -q "neopbx-asterisk:.*@$ad\$" <<<"$refs" && echo yes || echo no)"
+	refs=$(SERVER_DIGEST="" docker compose -f "$work/compose.yml" config 2>/dev/null | sed -n 's/^ *image: //p' | sort -u)
+	check "an empty SERVER_DIGEST takes the server by tag" "no" "$(grep -q "neopbx:[^@]*@" <<<"$(grep 'neopbx:' <<<"$refs")" && echo yes || echo no)"
+fi
+out=$(PIN_SERVER_DIGEST=$sd PIN_ASTERISK_DIGEST=$ad bash "$install/pin-digests.sh" "$work/compose.yml" 2>&1)
+check "a compose.yml pinned already is refused" "1 yes" "$? $(grep -q 'pinned already' <<<"$out" && echo yes || echo no)"
+cp "$install/compose.yml" "$work/compose.yml"
+out=$(PIN_SERVER_DIGEST=latest PIN_ASTERISK_DIGEST=$ad bash "$install/pin-digests.sh" "$work/compose.yml" 2>&1)
+check "a digest that is no sha256 is refused" "1 yes" "$? $(grep -q 'not sha256' <<<"$out" && echo yes || echo no)"
+# The workflow pins before it signs, so SHA256SUMS covers the digests
+wf=$install/../.github/workflows/release.yml
+pin_line=$(grep -n 'install/pin-digests.sh dist/compose.yml' "$wf" | cut -d: -f1)
+sign_line=$(grep -n '^      - name: Sign$' "$wf" | cut -d: -f1)
+check "release.yml pins the digests before it signs" yes "$([ -n "$pin_line" ] && [ -n "$sign_line" ] && [ "$pin_line" -lt "$sign_line" ] && echo yes || echo no)"
+
 [ "$failures" -eq 0 ] || { printf '%d failed\n' "$failures"; exit 1; }
 printf 'all passed\n'

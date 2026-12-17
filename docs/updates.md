@@ -172,8 +172,9 @@ the installer do.
   accepts the `SHA256SUMS` signature (what the installer runs).
 - `console/sysadmin_updates_routes_test.go`: the routes, the request of a native install, the
   Docker command, a refused signature, the permissions.
-- `install/test/release.sh`: the installer's signature and checksum checks, and that it carries
-  the server's key.
+- `install/test/release.sh`: the installer's signature and checksum checks, that it carries
+  the server's key, and that `install/pin-digests.sh` names the server's and Asterisk's images by
+  digest in a release's `compose.yml` before the workflow signs it.
 
 ## The desktop app
 

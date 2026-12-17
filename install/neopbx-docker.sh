@@ -227,9 +227,11 @@ ask() {
 }
 
 compose() {
-	local files=(-f "$DIR/compose.yml")
+	local files=(-f "$DIR/compose.yml") clears=()
 	[ -f "$DIR/$FIREWALL_FILE" ] && files+=(-f "$DIR/$FIREWALL_FILE")
-	docker compose --project-directory "$DIR" "${files[@]}" --env-file "$DIR/.env" "$@"
+	# The images taken by tag instead of the release's digest (#121)
+	mapfile -t clears < <(digest_clears)
+	env "${clears[@]}" docker compose --project-directory "$DIR" "${files[@]}" --env-file "$DIR/.env" "$@"
 }
 
 # The firewall helper (decision P154b): its own container, only with
@@ -638,6 +640,94 @@ copy_files() {
 	ok "Wrote $DIR/compose.yml and $DIR/neopbx-docker.sh"
 }
 
+# ---- Images by digest (#121) ----
+# compose.yml names each image by tag and, where one is known, by digest:
+# the meetings' images always, the server's and Asterisk's in a release
+# (install/pin-digests.sh writes them). An image is taken by tag instead
+# when .env sets its tag without its digest, when the images come from
+# --images-from (a loaded tarball has no registry digest), or when .env
+# sets its digest empty, as a rollback does; each says so in one line at
+# every install, update and status.
+
+# IMAGE_PAIRS: the tag and digest settings of each image, and its name
+IMAGE_PAIRS="SERVER_TAG:SERVER_DIGEST:server ASTERISK_TAG:ASTERISK_DIGEST:Asterisk
+LIVEKIT_TAG:LIVEKIT_DIGEST:LiveKit VALKEY_TAG:VALKEY_DIGEST:Valkey
+LIVEKIT_SIP_TAG:LIVEKIT_SIP_DIGEST:LiveKit-SIP EGRESS_TAG:EGRESS_DIGEST:Egress"
+
+# ROLLBACK_PIN marks the line a rollback writes into .env
+ROLLBACK_PIN="# Set by neopbx-docker.sh rollback: the image from before the update, by tag. The next update removes it."
+
+# env_sets KEY: .env sets the key (not commented out)
+env_sets() {
+	[ -f "$DIR/.env" ] && grep -Eq "^[[:space:]]*(export[[:space:]]+)?$1=" "$DIR/.env"
+}
+
+# compose_pins: whether compose.yml names a digest for DIGEST_KEY
+compose_pins() {
+	grep -q "\${$1-@sha256:" "$DIR/compose.yml" 2>/dev/null
+}
+
+# digest_clears: the digest settings compose runs with set empty, one
+# KEY= a line
+digest_clears() {
+	local pair tag digest
+	for pair in $IMAGE_PAIRS; do
+		IFS=: read -r tag digest _ <<<"$pair"
+		if [ -n "$IMAGES_FROM" ] && { [ "$digest" = SERVER_DIGEST ] || [ "$digest" = ASTERISK_DIGEST ]; }; then
+			printf '%s=\n' "$digest"
+		elif env_sets "$tag" && ! env_sets "$digest"; then
+			printf '%s=\n' "$digest"
+		fi
+	done
+}
+
+# digest_notes: one line for each image compose.yml names by digest that
+# runs by tag here, and why
+digest_notes() {
+	local pair tag digest name
+	for pair in $IMAGE_PAIRS; do
+		IFS=: read -r tag digest name <<<"$pair"
+		name=${name//-/ }
+		compose_pins "$digest" || continue
+		if [ -n "$IMAGES_FROM" ] && { [ "$digest" = SERVER_DIGEST ] || [ "$digest" = ASTERISK_DIGEST ]; }; then
+			warn "The $name's image is taken from the loaded images (--images-from), not by the release's digest."
+		elif env_sets "$tag" && ! env_sets "$digest"; then
+			warn "The $name's image is taken by tag ($tag=$(env_get "$tag")), not by the release's digest. Remove $tag from $DIR/.env to go back to it."
+		elif env_sets "$digest" && [ -z "$(env_get "$digest")" ]; then
+			warn "The $name's image is taken by tag, not by the release's digest: $digest is empty in $DIR/.env."
+		fi
+	done
+	return 0
+}
+
+# image_tag_of SERVICE: the image compose runs for the service, by tag
+# alone, as docker tag takes it
+image_tag_of() {
+	local ref
+	ref=$(image_of "$1")
+	printf '%s\n' "${ref%@sha256:*}"
+}
+
+# pin_by_tag DIGEST_KEY: .env sets the digest empty, so compose runs the
+# image tagged under the name, as the rollback puts it there
+pin_by_tag() {
+	compose_pins "$1" || return 0
+	env_sets "$1" && [ -z "$(env_get "$1")" ] && return 0
+	printf '\n%s\n%s=\n' "$ROLLBACK_PIN" "$1" >>"$DIR/.env"
+}
+
+# unpin_rollback: the lines a rollback wrote leave .env; the update brings
+# the release's images by digest again
+unpin_rollback() {
+	[ -f "$DIR/.env" ] && grep -qxF "$ROLLBACK_PIN" "$DIR/.env" || return 0
+	local tmp
+	tmp=$(mktemp "$DIR/.env.XXXXXX")
+	awk -v pin="$ROLLBACK_PIN" '$0 == pin { skip = 1; next } skip && /^[A-Z_]+_DIGEST=$/ { skip = 0; next } { skip = 0; print }' "$DIR/.env" >"$tmp"
+	chmod --reference="$DIR/.env" "$tmp" 2>/dev/null || chmod 0640 "$tmp"
+	chown --reference="$DIR/.env" "$tmp" 2>/dev/null || true
+	mv -f "$tmp" "$DIR/.env"
+}
+
 # ---- Images ----
 
 # image_of SERVICE: the image compose runs for the service
@@ -1022,6 +1112,7 @@ cmd_install() {
 	# Before the server listens: the first-run setup asks for this code
 	make_setup_code || true
 	get_images
+	digest_notes
 	step "Starting NeoPBX"
 	compose up -d
 	wait_healthy "$SERVER_CONTAINER" "$ASTERISK_CONTAINER"
@@ -1334,7 +1425,8 @@ rollback_asterisk() {
 		return 0
 	fi
 	[ "$calls" -eq 0 ] || warn "Ending $shown call(s): Asterisk gets its image from before the update (--force)."
-	docker tag "$image" "$(image_of asterisk)"
+	pin_by_tag ASTERISK_DIGEST
+	docker tag "$image" "$(image_tag_of asterisk)"
 	compose up -d --no-deps --force-recreate asterisk
 	WAIT_HINT="Its image is the one from before the update; the next update installs the new one again."
 	wait_healthy "$ASTERISK_CONTAINER"
@@ -1348,7 +1440,7 @@ rollback_asterisk() {
 # server opens it (a migration that failed); it keeps it as it lies in the
 # backup folder instead of a safety backup.
 restore_with() {
-	docker tag "$1" "$(image_of server)"
+	docker tag "$1" "$(image_tag_of server)"
 	compose run --rm --no-deps -T server neopbx-server restore "/var/lib/neopbx/backups/$2" --yes --database-as-is </dev/null
 }
 
@@ -1391,6 +1483,9 @@ cmd_rollback() {
 	ask "Go back to the version from before the update?" || die "Nothing changed."
 	local new
 	new=$(docker image inspect -f '{{.Id}}' "$(image_of server)" 2>/dev/null || true)
+	# The image from before goes under the server's name, which compose
+	# then has to take by tag, not by the release's digest
+	pin_by_tag SERVER_DIGEST
 	step "Stopping the server; Asterisk keeps running"
 	compose stop server
 	# The image from before wrote the backup and restores it without
@@ -1400,7 +1495,7 @@ cmd_rollback() {
 	if ! restore_with "$server" "$file"; then
 		step "Restoring $file with the server of the update"
 		if [ -z "$new" ] || ! restore_with "$new" "$file"; then
-			[ -z "$new" ] || docker tag "$new" "$(image_of server)"
+			[ -z "$new" ] || docker tag "$new" "$(image_tag_of server)"
 			compose up -d --no-deps server
 			if healthy_within "$HEALTH_TIMEOUT" "$SERVER_CONTAINER"; then
 				die "The restore failed, so nothing was put back; the server runs the new version again." \
@@ -1410,7 +1505,7 @@ cmd_rollback() {
 				"What the restore left: cd $DIR && docker compose run --rm --no-deps server neopbx-server restore --status" \
 				"Its log: neopbx-docker.sh logs server"
 		fi
-		docker tag "$server" "$(image_of server)"
+		docker tag "$server" "$(image_tag_of server)"
 	fi
 	local moved
 	moved=$(move_after_update "$at" "$moved_to")
@@ -1445,7 +1540,11 @@ cmd_update() {
 	# Before the server is made again: while it has no owner, its setup
 	# asks for this code
 	make_setup_code || true
+	# A rollback took the images from before by tag; the update brings
+	# the release's images by digest again
+	unpin_rollback
 	get_images
+	digest_notes
 	local old_server
 	old_server=$(docker inspect -f '{{.Image}}' "$SERVER_CONTAINER" 2>/dev/null || true)
 	if [ -n "$old_server" ] && [ "$old_server" != "$(docker image inspect -f '{{.Id}}' "$(image_of server)" 2>/dev/null)" ]; then
@@ -1528,7 +1627,7 @@ running_images() {
 remove_old_images() {
 	local keep repo line ref id removed=0
 	keep=" $(printf '%s\n' "$@" | xargs) $(running_images | xargs) "
-	for repo in "$(image_of server)" "$(image_of asterisk)"; do
+	for repo in "$(image_tag_of server)" "$(image_tag_of asterisk)"; do
 		repo=${repo%:*}
 		[ -n "$repo" ] || continue
 		while read -r line; do
@@ -1550,6 +1649,7 @@ cmd_status() {
 	say ""
 	say "Server:   $(health_of "$SERVER_CONTAINER")  $(image_of server)"
 	say "Asterisk: $(health_of "$ASTERISK_CONTAINER")  $(image_of asterisk)"
+	digest_notes
 	say "Health:   $(api /api/health 2>/dev/null || echo 'no answer')"
 	if running "$ASTERISK_CONTAINER"; then
 		say "Calls:    $(active_calls || echo unknown) up"

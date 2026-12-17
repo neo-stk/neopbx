@@ -148,9 +148,11 @@ jobs:
     name: sign and publish
     needs: [check, build]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Waits up to an hour for docker-publish's images of the tag
+    timeout-minutes: 80
     permissions:
       contents: write
+      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -169,6 +171,34 @@ jobs:
           cp install/install.sh install/neopbx-docker.sh install/neopbx.sh install/compose.yml dist/
           chmod 0755 dist/neopbx-server-linux-*
           ls -l dist
+
+      # The images by digest in the release's compose.yml (#121): the
+      # registry's digests for the file's tags, which docker-publish pushes
+      # for this tag. Before Sign, so SHA256SUMS covers them.
+      - uses: ./.github/actions/ghcr
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Name the server's and Asterisk's images by digest
+        run: |
+          server=$(sed -n 's/.*SERVER_TAG:-\([^}]*\)}.*/\1/p' dist/compose.yml)
+          asterisk=$(sed -n 's/.*ASTERISK_TAG:-\([^}]*\)}.*/\1/p' dist/compose.yml)
+          digest() {
+            local i d
+            for i in $(seq 60); do
+              d=$(docker buildx imagetools inspect "$1" 2>/dev/null | awk '/^Digest:/ {print $2; exit}')
+              if [ -n "$d" ]; then echo "$d"; return 0; fi
+              echo "Waiting for $1 ($i)" >&2
+              sleep 60
+            done
+            echo "::error::$1 was not in the registry after an hour" >&2
+            return 1
+          }
+          PIN_SERVER_DIGEST=$(digest "ghcr.io/neodeskapp/neopbx:$server")
+          PIN_ASTERISK_DIGEST=$(digest "ghcr.io/neodeskapp/neopbx-asterisk:$asterisk")
+          export PIN_SERVER_DIGEST PIN_ASTERISK_DIGEST
+          install/pin-digests.sh dist/compose.yml
+          grep -n '_DIGEST-@sha256:' dist/compose.yml
 
       - name: Sign
         working-directory: neopbx-server

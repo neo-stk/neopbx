@@ -630,6 +630,46 @@ unset -f du df
 ASSUME_YES=false
 unset -f docker running
 
+# --- Images by digest (#121) ---
+
+DIR=$work/digests
+mkdir -p "$DIR"
+cp "$install/compose.yml" "$DIR/compose.yml"
+sd=sha256:$(printf server | sha256sum | cut -d' ' -f1)
+PIN_SERVER_DIGEST=$sd PIN_ASTERISK_DIGEST=sha256:$(printf asterisk | sha256sum | cut -d' ' -f1) bash "$install/pin-digests.sh" "$DIR/compose.yml"
+printf 'NEOPBX_PORT=3376\n' >"$DIR/.env"
+IMAGES_FROM=""
+check "a release install takes every image by digest, and says nothing" "|" "$(digest_clears | xargs)|$(digest_notes 2>&1)"
+printf 'NEOPBX_PORT=3376\nSERVER_TAG=dev\n' >"$DIR/.env"
+check "a tag in .env without its digest takes the server by tag" "SERVER_DIGEST=" "$(digest_clears | xargs)"
+out=$(digest_notes 2>&1)
+check "and says so at install, update and status" yes \
+	"$(grep -q "The server's image is taken by tag (SERVER_TAG=dev), not by the release's digest" <<<"$out" && echo yes || echo no)"
+printf 'NEOPBX_PORT=3376\nSERVER_TAG=dev\nSERVER_DIGEST=@sha256:%s\n' "${sd#sha256:}" >"$DIR/.env"
+check "a tag with its own digest keeps that digest" "" "$(digest_clears | xargs)"
+printf 'NEOPBX_PORT=3376\n' >"$DIR/.env"
+IMAGES_FROM=$work/images
+check "loaded images take the server and Asterisk by tag" "SERVER_DIGEST= ASTERISK_DIGEST=" "$(digest_clears | xargs)"
+check "and say so" 2 "$(digest_notes 2>&1 | grep -c 'taken from the loaded images')"
+IMAGES_FROM=""
+# A rollback takes the image from before by tag until the next update
+pin_by_tag SERVER_DIGEST
+pin_by_tag SERVER_DIGEST
+check "a rollback sets the server's digest empty in .env, once" 1 "$(grep -c '^SERVER_DIGEST=$' "$DIR/.env")"
+check "and the note says the server runs by tag" yes \
+	"$(grep -q 'SERVER_DIGEST is empty' <<<"$(digest_notes 2>&1)" && echo yes || echo no)"
+unpin_rollback
+check "the next update takes the line out again, and only it" "NEOPBX_PORT=3376|" \
+	"$(grep -v '^$' "$DIR/.env" | paste -sd'|')|$(digest_notes 2>&1)"
+# docker tag takes the name without the digest
+image_of() { echo "ghcr.io/x/neopbx:1.0.0@$sd"; }
+check "the name for docker tag drops the digest" ghcr.io/x/neopbx:1.0.0 "$(image_tag_of server)"
+unset -f image_of
+# A repository build names no digest for the server and Asterisk
+cp "$install/compose.yml" "$DIR/compose.yml"
+printf 'SERVER_TAG=dev\n' >"$DIR/.env"
+check "a build from the repository has no release digest to note" "" "$(digest_notes 2>&1)"
+
 if [ "$failures" -gt 0 ]; then
 	printf '\n%d failed\n' "$failures"
 	exit 1
