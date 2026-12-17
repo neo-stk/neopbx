@@ -109,23 +109,45 @@ func (e *Engine) pickup(c *Call, from Extension, dialled, rest string) {
 		return
 	}
 	// The rule may read the store (a role's rights): it is asked beside
-	// the loop, and the pickup goes on in it with the answer (#1053)
+	// the loop, and the pickup goes on in it with the answer (#1053). A
+	// rule that does not answer in pickupRuleWait, whatever it does with
+	// its context, ends the pickup as one that finds nothing; its late
+	// answer is dropped. settled is read and set in the loop only.
 	rule := e.cfg.Pickup
+	settled := false
 	e.writesOut.Add(1)
+	timer := e.after(pickupRuleWait, func() {
+		if settled {
+			return
+		}
+		settled = true
+		e.writesOut.Add(-1)
+		e.log.Warn("the pickup rule did not answer in time", "call", c.ID)
+		if !c.ended {
+			e.pickUp(c, from, directed, nil, nil)
+		}
+	})
 	go func() {
 		ctx, cancel := context.WithTimeout(e.runCtx, e.cfg.CommandTimeout)
 		ok := rule.allowedAll(ctx, from, targets)
 		cancel()
-		if !e.post(func() {
-			defer e.writesOut.Add(-1)
+		e.post(func() {
+			if settled {
+				return
+			}
+			settled = true
+			e.writesOut.Add(-1)
+			e.cancel(timer)
+			// A picker who hung up meanwhile takes nothing over
 			if !c.ended {
 				e.pickUp(c, from, directed, targets, ok)
 			}
-		}) {
-			e.writesOut.Add(-1)
-		}
+		})
 	}()
 }
+
+// pickupRuleWait is how long a pickup waits for the rule's answer.
+const pickupRuleWait = 5 * time.Second
 
 // pickUp ends a pickup once the rule answered: ok says by extension id
 // whether the picker may pick up there.
