@@ -40,6 +40,11 @@ type Behaviour struct {
 	// cause after RespondAfter, the way a provider answers with an error
 	// (34 for SIP 503, 38 for 500, 18 for 408, 17 for 486).
 	FailCause asterisk.Cause
+	// Redirect makes the phone answer every call with a redirect (SIP
+	// 302) to this number after RespondAfter, as a phone's forward key
+	// does: a final Dial event with CANCEL and the number as Forward, then
+	// the hang-up with cause 23. Asterisk follows none (#282).
+	Redirect string
 }
 
 // Phone is a SIP phone registered at an endpoint of the fake.

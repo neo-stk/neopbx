@@ -214,6 +214,9 @@ func (r *RingExtension) Event(c *Call, leg *Leg, ev asterisk.Event) {
 	if !r.owns(leg) {
 		return
 	}
+	if r.winner == nil && !r.declined && c.TakeRedirect(leg, r.Extension) {
+		return
+	}
 	if leg.State == LegUp && !leg.Gone && r.winner == nil {
 		r.winner = leg
 		c.Connect(leg)

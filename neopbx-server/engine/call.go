@@ -127,6 +127,12 @@ type Leg struct {
 	// seat is the seat of the leg this one took the call over from
 	// (Seat, move.go).
 	seat string
+	// forward is where the device asked the call to go instead (its
+	// redirect, SIP 302): the leg ends as declined, and a call that rings
+	// the extension alone is diverted there (#282). redirectSeen: the
+	// ringing application has dealt with it.
+	forward      string
+	redirectSeen bool
 }
 
 // apply updates the leg from an event.
@@ -142,6 +148,10 @@ func (l *Leg) apply(ev asterisk.Event, now time.Time) {
 		}
 	case asterisk.Dial:
 		l.DialStatus = ev.Status
+		if ev.Forward != "" && l.Trunk == "" {
+			// A device's redirect; a line's goes on as before
+			l.forward = ev.Forward
+		}
 		switch ev.Status {
 		case asterisk.DialRinging:
 			l.ringing(now)
@@ -253,6 +263,10 @@ func resultFor(l *Leg) LegResult {
 	}
 	if l.Role == RoleCaller {
 		return LegCancelled
+	}
+	if l.forward != "" {
+		// A redirect the engine did not follow is the device's decline
+		return LegRejected
 	}
 	switch l.DialStatus {
 	case asterisk.DialBusy:

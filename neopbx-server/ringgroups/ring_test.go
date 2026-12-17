@@ -469,3 +469,31 @@ func TestASilentMemberAppRingsAndIsWoken(t *testing.T) {
 	caller.HangUp()
 	h.settle()
 }
+
+// A member's forward key (a redirect, SIP 302) on a group call declines
+// that member's part only: the others ring on, and the call is not sent
+// to the number the phone named (#282).
+func TestAMembersRedirectDeclinesOnlyTheirPart(t *testing.T) {
+	h := newHarness(t)
+	caller := h.user("1", "201", fake.Behaviour{})[0]
+	m2 := h.user("2", "202", fake.Behaviour{RespondAfter: time.Second, Redirect: "205"})[0]
+	m3 := h.user("3", "203", fake.Behaviour{})[0]
+	other := h.user("5", "205", fake.Behaviour{})[0]
+	h.ringGroup(RingGroup{ID: 7, Number: "600", Name: "Support line", Strategy: StrategyRingAll, Members: members(2, 3)})
+	caller.Dial("600")
+	h.advance(2 * time.Second)
+	if m2.Ringing() || !m3.Ringing() || other.Ringing() {
+		t.Fatalf("member 2 rings %v, member 3 %v, the redirect's target %v", m2.Ringing(), m3.Ringing(), other.Ringing())
+	}
+	m3.Answer()
+	h.settle()
+	if !caller.TalksTo(m3) {
+		t.Fatal("the caller does not talk to member 3")
+	}
+	caller.HangUp()
+	h.advance(time.Second)
+	if l := h.legOf(h.call("c1"), "2a"); l.Result != engine.LegRejected {
+		t.Errorf("member 2's leg ended %s, want rejected", l.Result)
+	}
+	h.assertClean()
+}

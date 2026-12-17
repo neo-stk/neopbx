@@ -692,3 +692,67 @@ func TestTheMobilesLegFreesTheTrunkWhenTheDeskPhoneAnswers(t *testing.T) {
 		t.Fatalf("Bob's call did not go out beside Alice's: %+v", d)
 	}
 }
+
+// A device's forward key (a redirect, SIP 302) on a call that rings the
+// extension alone sends the call where the person named, as their divert
+// would: the other devices stop, the record names the divert on the
+// extension's ring (#282).
+func TestADevicesRedirectDivertsACallThatRingsTheExtensionAlone(t *testing.T) {
+	h := newHarness(t)
+	h.device(h.alice, "a2", fake.Behaviour{RespondAfter: time.Second, Redirect: "204"})
+	h.c1.Dial("201")
+	h.advance(2 * time.Second)
+	if h.a1.Ringing() || !h.d1.Ringing() {
+		t.Fatalf("after the redirect alice's a1 rings %v, dave %v", h.a1.Ringing(), h.d1.Ringing())
+	}
+	h.d1.Answer()
+	h.settle()
+	if !h.c1.TalksTo(h.d1) {
+		t.Fatal("the caller does not talk to dave")
+	}
+	h.c1.HangUp()
+	h.settle()
+	rec := h.call("c1")
+	diverted := false
+	for _, s := range rec.Segments {
+		diverted = diverted || s.Result == "diverted" && s.ExtensionID == "alice"
+	}
+	if !diverted || rec.AnsweredBy == nil || rec.AnsweredBy.ExtensionID != "dave" {
+		t.Fatalf("record: answered by %+v, segments %+v", rec.AnsweredBy, rec.Segments)
+	}
+	h.assertClean()
+}
+
+// A redirect the divert refuses (an emergency number, the extension
+// itself, a number nobody has) is the device's decline: declined on every
+// device, and the busy rule takes the call (#282).
+func TestARedirectTheDivertRefusesIsTheDevicesDecline(t *testing.T) {
+	for _, target := range []string{"112", "201", "999"} {
+		h := newHarness(t)
+		h.device(h.alice, "a2", fake.Behaviour{RespondAfter: time.Second, Redirect: target})
+		h.state("alice", func(st *forwarding.State) {
+			profile(st, forwarding.Available, func(p *forwarding.Profile) {
+				p.Forward.Busy.Internal = to("extension", "dave")
+			})
+		})
+		h.c1.Dial("201")
+		h.advance(2 * time.Second)
+		if h.a1.Ringing() || !h.d1.Ringing() {
+			t.Fatalf("%s: a1 rings %v, the busy rule rings dave %v", target, h.a1.Ringing(), h.d1.Ringing())
+		}
+		h.c1.HangUp()
+		h.settle()
+		rec := h.call("c1")
+		for _, l := range rec.Legs {
+			if l.DeviceID == "a2" && l.Result != engine.LegRejected {
+				t.Errorf("%s: the redirecting leg ended %s, want rejected", target, l.Result)
+			}
+		}
+		for _, s := range rec.Segments {
+			if s.Result == "diverted" {
+				t.Errorf("%s: the call was diverted: %+v", target, rec.Segments)
+			}
+		}
+		h.assertClean()
+	}
+}
