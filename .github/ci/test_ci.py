@@ -426,7 +426,9 @@ class Rules(unittest.TestCase):
                 if "NEOPBX_TEST_RELEASE_KEY" in text:
                     self.assertIn(name, (packages, "apps/mobile/tool/fax_printer.sh"))
                 runs = name.endswith((".sh", ".yml", ".yaml", ".ps1", ".py", ".ts"))
-                if runs and "ci_desktop_packages.sh" in text and name != packages:
+                # A comment that names the script runs nothing
+                code = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith(("#", "//")))
+                if runs and "ci_desktop_packages.sh" in code and name != packages:
                     self.assertIn(name, (".github/workflows/ci.yml", ".github/ci/jobs.py"),
                                   "only ci.yml runs the script that builds with the test key")
 
