@@ -39,7 +39,7 @@ type hoursWorld struct {
 func newHoursWorld(t *testing.T, db *store.DB) *hoursWorld {
 	w := &hoursWorld{smsWorld: newSMSWorld(t, db), hours: schedules.New(db)}
 	o := w.s.o
-	o.Hours = w.hours.HoursState
+	o.Hours, o.OpenBetween = w.hours.HoursState, w.hours.OpenBetween
 	w.s = New(o)
 	if err := db.QueryRow(w.ctx, `SELECT id FROM extensions WHERE number = '203'`).Scan(&w.danExt); err != nil {
 		t.Fatal(err)

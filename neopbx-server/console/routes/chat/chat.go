@@ -94,6 +94,7 @@ func Register(d *kit.Deps, a *authn.Service, sends *notifications.Notifier) *Cha
 	// cache, which every change of a schedule refreshes.
 	if d.Calling != nil {
 		o.Hours = d.Calling.Schedules().HoursState
+		o.OpenBetween = d.Calling.Schedules().OpenBetween
 	}
 	s := chat.New(o)
 	h := &handlers{d: d, a: a, s: s, sms: smsSvc}

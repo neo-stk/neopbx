@@ -272,6 +272,8 @@ export const ChatSMSNumber = v.object({
 	schedule_id: v.string(),
 	/** Where a conversation that starts outside the office hours waits; null for the destination */
 	closed_destination: v.nullable(Destination),
+	/** The auto reply a person who writes outside the office hours gets once per closed stretch; '' sends none */
+	closed_reply: v.string(),
 	created_at: v.string(),
 	updated_at: v.string()
 });
@@ -524,6 +526,7 @@ export function createSMSNumber(input: {
 	supervisor_notice_minutes?: number;
 	schedule_id?: string;
 	closed_destination?: Destination | null;
+	closed_reply?: string;
 }): Promise<ChatSMSNumber> {
 	return api(wrapped(ChatSMSNumber), '/api/chat/sms/numbers', { method: 'POST', body: input });
 }
@@ -536,6 +539,7 @@ export function updateSMSNumber(
 		supervisor_notice_minutes?: number;
 		schedule_id?: string;
 		closed_destination?: Destination | null;
+		closed_reply?: string;
 	}
 ): Promise<ChatSMSNumber> {
 	return api(wrapped(ChatSMSNumber), `/api/chat/sms/numbers/${enc(id)}`, { method: 'PATCH', body: input });

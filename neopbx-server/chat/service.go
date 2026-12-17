@@ -49,7 +49,11 @@ type Options struct {
 	// Hours answers the state of office hours (package schedules), which
 	// an SMS number with a schedule follows; nil is always open.
 	Hours func(ctx context.Context, scheduleID string, at time.Time) (engine.HoursState, error)
-	Now   func() time.Time
+	// OpenBetween answers whether office hours were open at some minute
+	// between two moments, which lets an SMS number's auto reply go out
+	// again (autoReply); nil sends no auto reply.
+	OpenBetween func(ctx context.Context, scheduleID string, from, to time.Time) (bool, error)
+	Now         func() time.Time
 }
 
 // Service is the chat of one server.

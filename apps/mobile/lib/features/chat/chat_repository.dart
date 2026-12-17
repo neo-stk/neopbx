@@ -931,6 +931,7 @@ class FakeChatRepository implements ChatRepository {
           enabled: true,
           supervisorNoticeMinutes: 0,
           scheduleId: '',
+          closedReply: '',
           createdAt: '2026-12-06T08:00:00.000Z',
           updatedAt: '2026-12-06T08:00:00.000Z',
         ),

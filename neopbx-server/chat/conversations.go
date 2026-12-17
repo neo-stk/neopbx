@@ -291,7 +291,7 @@ func (s *Service) view(ctx context.Context, q store.Querier, v Viewer, c convers
 		}
 	case KindExternal:
 		if c.ContactID.Valid {
-			ct, err := getContact(ctx, q, c.ContactID.Int64)
+			ct, err := contactIn(ctx, q, c)
 			if err != nil {
 				return cv, err
 			}

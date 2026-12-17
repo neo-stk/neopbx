@@ -187,12 +187,15 @@ func seedChat(ctx context.Context, s *seeder, tx *store.Tx) (string, error) {
 		return "", err
 	}
 	contact := func(number, name string, optedOut bool) (int64, error) {
-		var out any
 		if optedOut {
-			out = at(4 * 24 * time.Hour)
+			// An opt-out belongs to our number and the person's (docs/chat.md).
+			if _, err := tx.Exec(ctx, `INSERT INTO chat_sms_opt_outs (number, address, opted_out_at) VALUES ('+493023125005', ?, ?)`,
+				number, at(4*24*time.Hour)); err != nil {
+				return 0, err
+			}
 		}
-		return tx.Insert(ctx, `INSERT INTO chat_contacts (department_id, channel, address, name, opted_out_at, created_at, updated_at)
-			VALUES (?, 'sms', ?, ?, ?, ?, ?)`, support, number, name, out, at(6*24*time.Hour), at(time.Hour))
+		return tx.Insert(ctx, `INSERT INTO chat_contacts (department_id, channel, address, name, created_at, updated_at)
+			VALUES (?, 'sms', ?, ?, ?, ?)`, support, number, name, at(6*24*time.Hour), at(time.Hour))
 	}
 	external := func(ct int64, state string, assignee any, created time.Duration) (int64, error) {
 		f := map[string]any{"department_id": support, "channel": "sms", "channel_address": "+493023125005", "contact_id": ct, "state": state,

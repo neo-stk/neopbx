@@ -58190,7 +58190,7 @@
                 "0"
               ]
             },
-            "description": "true for only the people who sent STOP."
+            "description": "true for only the people who opted out of a number they have conversations on."
           },
           {
             "name": "limit",
@@ -58257,7 +58257,7 @@
           "chat"
         ],
         "summary": "Change a contact",
-        "description": "name, and opted_out to lift or set an opt-out the person asked for in another way. Writes `chat.contact_updated`. 404 `chat_contact_not_found`.",
+        "description": "name, and opted_out to lift or set an opt-out the person asked for in another way. Writes `chat.contact_updated`. 404 `chat_contact_not_found`; A contact with no SMS conversation left is opted out of every SMS number of its department; 409 `chat_contact_no_number` when that department has none either.",
         "x-permission": "chat.edit",
         "security": [
           {
@@ -58733,7 +58733,7 @@
           "chat"
         ],
         "summary": "Let a number take SMS",
-        "description": "did_id is a number (DID) of a department where the account holds chat.edit; destination is an extension, ring group or queue of that department, or none (only supervisors see its messages). With schedule_id, a conversation that starts while those office hours are not open waits for closed_destination instead. Writes `chat.sms_number_created`. 400 `chat_did_invalid`, `chat_destination_invalid`, `chat_settings_invalid`, `schedule_invalid`; 409 `chat_sms_number_taken`.",
+        "description": "did_id is a number (DID) of a department where the account holds chat.edit; destination is an extension, ring group or queue of that department, or none (only supervisors see its messages). With schedule_id, a conversation that starts while those office hours are not open waits for closed_destination instead, and the person gets closed_reply once per closed stretch. Writes `chat.sms_number_created`. 400 `chat_did_invalid`, `chat_destination_invalid`, `chat_settings_invalid`, `chat_body_too_long`, `schedule_invalid`; 409 `chat_sms_number_taken`.",
         "x-permission": "chat.edit",
         "security": [
           {
@@ -58771,7 +58771,7 @@
                   },
                   "schedule_id": {
                     "type": "string",
-                    "description": "The office hours (a schedule's id) the number follows; empty for none, which is always open. An empty schedule_id clears the closed destination too (else 400 schedule_invalid)."
+                    "description": "The office hours (a schedule's id) the number follows; empty for none, which is always open. An empty schedule_id clears the closed destination and the auto reply too (else 400 schedule_invalid)."
                   },
                   "closed_destination": {
                     "anyOf": [
@@ -58783,6 +58783,11 @@
                       }
                     ],
                     "description": "Where a conversation that starts while the office hours are not open waits: an extension, ring group or queue of the number's department; null for the number's destination. Only with a schedule (else 400 schedule_invalid)."
+                  },
+                  "closed_reply": {
+                    "type": "string",
+                    "maxLength": 1530,
+                    "description": "The auto reply: an SMS a person who writes while the office hours are not open gets, once per closed stretch; empty (the default) sends none. Trimmed, at most 1530 characters (else 400 chat_body_too_long), only with a schedule (else 400 schedule_invalid); an empty schedule_id clears it too."
                   }
                 }
               }
@@ -58844,7 +58849,7 @@
           "chat"
         ],
         "summary": "Change an SMS number",
-        "description": "Where its messages go, enabled, the supervisor notice, or the office hours. A conversation that waits already stays where it waits when the hours change. Writes `chat.sms_number_updated`. 400 `chat_destination_invalid`, `chat_settings_invalid`, `schedule_invalid`; 404 `chat_sms_number_not_found`.",
+        "description": "Where its messages go, enabled, the supervisor notice, or the office hours with their auto reply. A conversation that waits already stays where it waits when the hours change. Writes `chat.sms_number_updated`. 400 `chat_destination_invalid`, `chat_settings_invalid`, `chat_body_too_long`, `schedule_invalid`; 404 `chat_sms_number_not_found`.",
         "x-permission": "chat.edit",
         "security": [
           {
@@ -58889,7 +58894,7 @@
                   },
                   "schedule_id": {
                     "type": "string",
-                    "description": "The office hours (a schedule's id) the number follows; empty for none, which is always open. An empty schedule_id clears the closed destination too (else 400 schedule_invalid)."
+                    "description": "The office hours (a schedule's id) the number follows; empty for none, which is always open. An empty schedule_id clears the closed destination and the auto reply too (else 400 schedule_invalid)."
                   },
                   "closed_destination": {
                     "anyOf": [
@@ -58901,6 +58906,11 @@
                       }
                     ],
                     "description": "Where a conversation that starts while the office hours are not open waits: an extension, ring group or queue of the number's department; null for the number's destination. Only with a schedule (else 400 schedule_invalid)."
+                  },
+                  "closed_reply": {
+                    "type": "string",
+                    "maxLength": 1530,
+                    "description": "The auto reply: an SMS a person who writes while the office hours are not open gets, once per closed stretch; empty (the default) sends none. Trimmed, at most 1530 characters (else 400 chat_body_too_long), only with a schedule (else 400 schedule_invalid); an empty schedule_id clears it too."
                   }
                 }
               }
@@ -90620,7 +90630,7 @@
           },
           "opted_out": {
             "type": "boolean",
-            "description": "The person asked not to get messages (STOP)."
+            "description": "The person asked not to get texts (STOP): in a conversation from its number, in the contacts list from one of the numbers the contact has conversations on. The opt-out belongs to our number and the person's number, so it holds in every department."
           },
           "opted_out_at": {
             "type": [
@@ -91560,6 +91570,7 @@
           "supervisor_notice_minutes",
           "schedule_id",
           "closed_destination",
+          "closed_reply",
           "created_at",
           "updated_at"
         ],
@@ -91620,6 +91631,11 @@
               }
             ],
             "description": "Where a conversation that starts while the office hours are not open (closed, a break or a holiday) waits; null for the number's destination."
+          },
+          "closed_reply": {
+            "type": "string",
+            "maxLength": 1530,
+            "description": "The auto reply a person who writes while the office hours are not open gets as an SMS, once per closed stretch; empty sends none."
           },
           "created_at": {
             "type": "string",

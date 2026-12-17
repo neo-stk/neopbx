@@ -110,6 +110,7 @@ class FakeChatHandler {
       'supervisor_notice_minutes': 0,
       'schedule_id': '',
       'closed_destination': null,
+      'closed_reply': '',
       'created_at': '2026-12-01T08:00:00Z',
       'updated_at': '2026-12-01T08:00:00Z',
     },

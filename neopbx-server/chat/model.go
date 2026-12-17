@@ -167,7 +167,11 @@ type Person struct {
 	ExtensionID string `json:"extension_id"`
 }
 
-// Contact is a person outside the company.
+// Contact is a person outside the company. OptedOut and OptedOutAt are
+// the person's opt-out (STOP) of the conversation's number in a
+// conversation, and of one of the numbers the contact has conversations on
+// in the contacts list: an opt-out belongs to our number and the person's
+// (mayText), not to a department.
 type Contact struct {
 	ID           string      `json:"id"`
 	DepartmentID string      `json:"department_id"`
@@ -311,6 +315,7 @@ var (
 	ErrScanFailed          = problem(http.StatusServiceUnavailable, "chat_scan_failed")
 	ErrUploadMissing       = problem(http.StatusBadRequest, "chat_upload_missing")
 	ErrOptedOut            = problem(http.StatusConflict, "chat_contact_opted_out")
+	ErrNoNumber            = problem(http.StatusConflict, "chat_contact_no_number")
 	ErrNotReachable        = problem(http.StatusConflict, "chat_contact_not_reachable")
 	ErrChannelOff          = problem(http.StatusConflict, "chat_channel_off")
 	ErrNumberInvalid       = problem(http.StatusBadRequest, "chat_number_invalid")

@@ -4,6 +4,7 @@ package contract_test
 
 import (
 	"net/url"
+	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/contract"
 )
@@ -11,8 +12,8 @@ import (
 // The chat: each role's turn lists its conversations and the seeded ones,
 // makes a group of its own, sends, edits, reads, searches, exports and
 // deletes in it, uploads a file, and tries the supervisor's routes (quick
-// replies, contacts, settings, SMS numbers with their supervisor notice
-// and office hours),
+// replies, contacts, settings, SMS numbers with their supervisor notice,
+// office hours and auto reply),
 // which chat.edit decides. The owner then runs an SMS conversation through
 // the seeded test provider: start, transfer to the support line, take,
 // close, reopen and delete.
@@ -117,6 +118,15 @@ func init() {
 			Body: map[string]any{"schedule_id": "999999999"}},
 		contract.Case{Name: "sms-number-hours-bad-kind", Method: "PATCH", Path: "/api/chat/sms/numbers/{number}", Roles: contract.Roles("owner"),
 			Body: map[string]any{"schedule_id": "{office}", "closed_destination": map[string]any{"kind": "voicemail", "id": "{number_dest}"}}},
+		// The auto reply outside the office hours: set, refused when too
+		// long, and cleared before the schedule lets go.
+		contract.Case{Name: "sms-number-auto-reply", Method: "PATCH", Path: "/api/chat/sms/numbers/{number}",
+			Body: map[string]any{"closed_reply": "Thanks for your message. We're closed now and answer from 8:00 tomorrow."}},
+		contract.Case{
+			Name: "sms-number-auto-reply-refused", Method: "PATCH", Path: "/api/chat/sms/numbers/{number}", Roles: contract.Roles("owner"),
+			Body: map[string]any{"closed_reply": strings.Repeat("x", 1531)}, BadBody: "an auto reply longer than 1530 characters",
+		},
+		contract.Case{Name: "sms-number-auto-reply-off", Method: "PATCH", Path: "/api/chat/sms/numbers/{number}", Body: map[string]any{"closed_reply": ""}},
 		contract.Case{Name: "sms-number-hours-off", Method: "PATCH", Path: "/api/chat/sms/numbers/{number}", Body: map[string]any{"schedule_id": ""}},
 		contract.Case{
 			Name: "sms-start", Method: "POST", Path: "/api/chat/conversations", As: "owner",
