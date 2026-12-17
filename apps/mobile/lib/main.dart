@@ -51,9 +51,17 @@ Future<void> main([List<String> args = const []]) async {
     ]).timeout(const Duration(seconds: 3)).catchError((Object _) => <Object?>[]);
   }
   runApp(UncontrolledProviderScope(container: container, child: const NeoPbxApp()));
-  // The fax window's process starts with the app and waits hidden, so a print shows at once
+  // The fax window's process starts with the app and waits hidden, so a print shows at once. A print
+  // that started the app needs it now (#2391); a normal start leaves the main window's first frames
+  // three seconds without a second engine starting beside it.
   if (isDesktopPlatform) {
-    unawaited(Future<void>.delayed(const Duration(seconds: 3), () => container.read(faxWindowProcessProvider).start()));
+    final printStart = args.any((a) => a.toLowerCase().startsWith('neopbx-fax://printouts'));
+    unawaited(
+      Future<void>.delayed(
+        printStart ? Duration.zero : const Duration(seconds: 3),
+        () => container.read(faxWindowProcessProvider).start(),
+      ),
+    );
   }
   if (isDesktopPlatform) {
     // From the value there is already: the systems can load before this.

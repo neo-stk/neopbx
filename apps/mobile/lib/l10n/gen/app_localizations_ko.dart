@@ -1640,10 +1640,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopFaxPopupMore => '추가 옵션';
 
   @override
+  String get desktopFaxPopupNotAllowed => '이 계정은 팩스를 보낼 수 없습니다. 아무것도 보내지 않았습니다.';
+
+  @override
   String get desktopFaxPopupPrintout => '인쇄물';
 
   @override
   String get desktopFaxPopupReceiving => '인쇄물을 받는 중';
+
+  @override
+  String get desktopFaxPopupWaitingServer => '전화 시스템을 기다리는 중입니다.';
 
   @override
   String get desktopFaxPreviewReadyOff => '인쇄물이 약 1초 늦게 표시됩니다.';

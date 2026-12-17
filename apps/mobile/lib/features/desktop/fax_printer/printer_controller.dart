@@ -8,6 +8,7 @@ import '../../../app/providers.dart';
 import '../../../app/router.dart';
 import '../../../core/api/api_caller.dart';
 import '../../../core/logging/app_log.dart';
+import '../../../core/storage/stores.dart';
 import '../../fax/fax_models.dart';
 import '../../fax/fax_providers.dart';
 import '../../fax/fax_repository.dart';
@@ -16,6 +17,7 @@ import '../../settings/app_lock_guard.dart';
 import '../desktop_providers.dart';
 import '../policy.dart';
 import '../strip/strip_state.dart';
+import 'fax_popup.dart';
 import 'fax_popup_session.dart';
 import 'printer_link.dart';
 import 'printout_queue.dart';
@@ -23,6 +25,10 @@ import 'printout_queue.dart';
 typedef PrinterAccess = ({bool? want, bool keep, String? active});
 
 const _unknown = (want: null, keep: false, active: null);
+
+/// The phone system the fax printer last had the server's yes for: a print
+/// that starts the app works from it until the server answers again (#2391).
+const lastFaxAccessKey = 'fax_printer_last_access';
 
 final printerAccessProvider = FutureProvider<PrinterAccess>((ref) async {
   final policy = await ref.watch(desktopPolicyProvider.future);
@@ -214,6 +220,12 @@ class FaxPrinterController extends Notifier<PrinterView> {
   PrintoutQueue _queue = PrintoutQueue();
   final _owners = <String, Object>{};
   PrinterAccess _access = _unknown;
+
+  // The access is the last known yes, not yet the server's answer (#2391)
+  bool _provisional = false;
+
+  // The fax window before its printout is there, after a print started the app (#2391)
+  FaxPopupWindow? _waiting;
   PrinterStatus _status = const PrinterStatus('off');
   PrinterNotice? _notice;
   Future<void> _tail = Future.value();
@@ -255,6 +267,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
     ref.onDispose(() {
       _disposed = true;
       _popup?.close(action: null);
+      _closeWaiting();
       timer.cancel();
       _retry?.cancel();
       _drainRetry?.cancel();
@@ -264,6 +277,13 @@ class FaxPrinterController extends Notifier<PrinterView> {
     });
     ref.listen(printerAccessProvider, (_, next) {
       _generation++;
+      final value = next.value ?? _unknown;
+      // The last known yes holds until the phone system answers; no answer (a network gap) leaves it
+      // standing, still unconfirmed (#2391)
+      if (_provisional && !next.isLoading && value.want == null) return;
+      // The phone system says no after the window came up on the last known yes: nothing is sent, and the
+      // window says so where it stands (#2391)
+      final refused = _provisional && !next.isLoading && value.want == false;
       // A check again that comes back with the same system changes nothing: the window the person
       // fills in stays, and so does what counts as a new print
       if (!next.isLoading && _access.active != next.value?.active) {
@@ -272,19 +292,99 @@ class FaxPrinterController extends Notifier<PrinterView> {
           _offerOnly.addAll(jobs.keys);
           _boundaryNeeded = true;
         }
-        _popup?.close();
+        if (!refused) _popup?.close();
         _queue.pause();
       }
       if (next.isLoading) return;
-      final value = next.value ?? _unknown;
       if (value.keep && !_access.keep) _link?.cancelPending();
+      if (refused) {
+        _popup?.refuse('not_allowed', null);
+        _waitingFor(refused: true);
+      }
+      final confirmed = _provisional && value.want == true;
+      _provisional = false;
       _access = value;
+      _remember(value);
+      if (confirmed) _popup?.accessChanged();
+      if (value.want == true) _waitingFor();
       unawaited(_run(() => _apply(admin: false)));
     }, fireImmediately: true);
+    // Until the server answers, the last known yes starts the printer, so a print that started the app
+    // comes over at once (#2391)
+    unawaited(
+      (_prefs()?.getString(lastFaxAccessKey) ?? Future<String?>.value()).then((String? active) {
+        if (_disposed || active == null || active.isEmpty || _access.want != null) return;
+        // As when the server names the system: what comes from now on is new
+        _generation++;
+        _activeSince = DateTime.now();
+        _access = (want: true, keep: false, active: active);
+        _provisional = true;
+        faxPrinterLog('start', kind: 'last_known');
+        _waitingFor();
+        unawaited(_run(() => _apply(admin: false)));
+      }),
+    );
     return const PrinterView();
   }
 
   void refresh() => ref.invalidate(printerAccessProvider);
+
+  /// The fax permission is the server's answer, not the last known yes (#2391).
+  bool get accessConfirmed => !_provisional;
+
+  /// The app's preferences; none where a test leaves them out.
+  PreferencesStore? _prefs() {
+    try {
+      return ref.read(preferencesProvider);
+    } on Object {
+      return null;
+    }
+  }
+
+  void _remember(PrinterAccess access) {
+    final prefs = _prefs();
+    if (prefs == null) return;
+    if (access.want == true && access.active != null) {
+      unawaited(prefs.setString(lastFaxAccessKey, access.active!));
+    } else if (access.want == false) {
+      unawaited(prefs.remove(lastFaxAccessKey));
+    }
+  }
+
+  /// The fax window at once after a print started the app, before its printout and before the server
+  /// answers: "Receiving the printout", and what it waits for when the app knows no yes (#2391).
+  void _showWaiting() {
+    if (_popup != null || _waiting != null) return;
+    final window = _waiting = ref.read(faxPopupFactoryProvider)();
+    unawaited(
+      window
+          .open((action) {
+            if (action['action'] == 'close' || action['action'] == 'failed') _closeWaiting();
+          })
+          .catchError((Object _) => _closeWaiting()),
+    );
+    _waitingFor();
+  }
+
+  void _waitingFor({bool refused = false}) {
+    final window = _waiting;
+    if (window == null) return;
+    if (refused) _waitingRefused = true;
+    window.update(
+      waitingPopupState(ref, account: _access.active, waitingServer: _access.want != true, notAllowed: _waitingRefused),
+    );
+  }
+
+  // The waiting window says the phone system said no: it stays until the person closes it
+  bool _waitingRefused = false;
+
+  void _closeWaiting({bool evenRefused = true}) {
+    if (_waitingRefused && !evenRefused) return;
+    final window = _waiting;
+    _waiting = null;
+    _waitingRefused = false;
+    window?.close();
+  }
 
   /// The program held for an install of the app that has not started yet:
   /// paused, its waiting printouts let go ([confirmQuit] with stop false).
@@ -655,6 +755,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
       const Duration(seconds: 20),
       onTimeout: () {
         if (identical(_wake, wake)) _wake = null;
+        // Nothing to show: the main window comes up, and the waiting fax window goes, unless it says no
+        _closeWaiting(evenRefused: false);
         return false;
       },
     );
@@ -664,6 +766,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
     final wake = _wake;
     _wake = null;
     if (wake != null && !wake.isCompleted) wake.complete(presented);
+    if (!presented) _closeWaiting(evenRefused: false);
   }
 
   void woken() {
@@ -672,6 +775,7 @@ class FaxPrinterController extends Notifier<PrinterView> {
       kind: _link == null ? 'none' : (_link!.background ? 'background' : 'own'),
       state: _status.state,
     );
+    _showWaiting();
     refresh();
   }
 
@@ -789,6 +893,9 @@ class FaxPrinterController extends Notifier<PrinterView> {
     final times = _announced[id] = (_announced[id] ?? 0) + 1;
     faxPrinterLog('printout', kind: 'announce', state: why, count: times);
     _woke(true);
+    // The waiting window becomes this printout's: no hide and show in between
+    _waiting?.handOver();
+    _waiting = null;
     final popup = FaxPopupSession(ref, this, link, account, id, queued: _jobs?[id]?.queued, name: _jobs?[id]?.name, () {
       _popup = null;
       if (_queue.held == null && !_disposed) scheduleMicrotask(_publish);
@@ -910,6 +1017,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
 
   String? get _active {
     if (_disposed) return null;
+    // Until the phone system answers, the last known yes names the system prints are for (#2391)
+    if (_provisional) return _access.active;
     final current = ref.read(printerAccessProvider);
     // While it checks again, the system it had stays the one prints are for
     return current.value?.active;

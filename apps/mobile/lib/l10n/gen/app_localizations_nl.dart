@@ -1660,10 +1660,16 @@ class AppLocalizationsNl extends AppLocalizations {
   String get desktopFaxPopupMore => 'Meer opties';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'Dit account mag geen faxen versturen. Er is niets verstuurd.';
+
+  @override
   String get desktopFaxPopupPrintout => 'Afdruk';
 
   @override
   String get desktopFaxPopupReceiving => 'Afdruk wordt ontvangen';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'Wachten op het telefoonsysteem.';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Afdrukken verschijnen ongeveer een seconde later.';

@@ -1653,10 +1653,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopFaxPopupMore => 'Diğer seçenekler';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'Bu hesap faks gönderemez. Hiçbir şey gönderilmedi.';
+
+  @override
   String get desktopFaxPopupPrintout => 'Çıktı';
 
   @override
   String get desktopFaxPopupReceiving => 'Çıktı alınıyor';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'Telefon sistemi bekleniyor.';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Çıktılar yaklaşık bir saniye geç görünür.';

@@ -267,4 +267,11 @@ class FaxProcessWindow extends FaxPopupWindow {
     _open = false;
     unawaited(process.hide());
   }
+
+  @override
+  void handOver() {
+    unawaited(_actions?.cancel());
+    _latest = null;
+    _open = false;
+  }
 }

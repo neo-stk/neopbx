@@ -145,6 +145,11 @@ class _Popup extends FaxPopupWindow {
     data.value = {};
   }
 
+  int handedOver = 0;
+
+  @override
+  void handOver() => handedOver++;
+
   void mount(WidgetTester tester) {
     final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
     final entry = OverlayEntry(
@@ -1759,6 +1764,10 @@ void main() {
         popup.mount(tester);
         links.add('neopbx-fax://printouts');
         await _settle(tester);
+        // The fax window is up before the printer link: receiving the printout (#2391)
+        expect(popup.opened, 1);
+        expect(popup.visible, isTrue);
+        expect(find.text('Printout'), findsOneWidget);
         started.complete();
         await _settle(tester);
         expect(printer.applied, isNotEmpty);
@@ -1774,11 +1783,147 @@ void main() {
         await _settle(tester);
         // Without a print the fax window could show, the main window comes up: nothing waits without a word
         expect(await window.visible(), !printed);
-        expect(popup.opened, printed ? 1 : 0);
+        // With the print, its session takes the waiting window over; without one it goes with the main window
+        expect(popup.opened, printed ? 2 : 1);
+        expect(popup.handedOver, printed ? 1 : 0);
+        expect(popup.visible, printed);
       },
       variant: linux,
     );
   }
+
+  testWidgets(
+    'a print that starts the app works from the last known yes, and a no after the window is up sends nothing',
+    (tester) async {
+      final printer = _Printer();
+      final popup = _Popup();
+      final repo = _DelayedSend();
+      final answer = Completer<PrinterAccess>();
+      final links = StreamController<String>.broadcast();
+      addTearDown(links.close);
+      final container = await _desktop(
+        tester,
+        printer,
+        repo,
+        popup: popup,
+        extraPrefs: {lastFaxAccessKey: 'fernhill'},
+        extra: [
+          desktopLinksProvider.overrideWithValue(_WakeLinks(links.stream)),
+          printerAccessProvider.overrideWith((ref) => answer.future),
+        ],
+      );
+      await container.read(desktopWindowProvider).hide();
+      popup.mount(tester);
+      links.add('neopbx-fax://printouts');
+      await _settle(tester);
+      // The window and the printer are up before the phone system answers
+      expect(popup.visible, isTrue);
+      expect(find.text('Printout'), findsOneWidget);
+      expect(find.text('Waiting for the phone system.'), findsNothing);
+      expect(printer.applied, [(want: true, admin: false, keep: false)]);
+      printer.printPage('letter');
+      await _settle(tester);
+      expect(popup.handedOver, 1);
+      expect(find.text('letter'), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('fax-popup-to')), '030 23125999');
+      await _settle(tester);
+      // Send stays off on the old yes, and a send that comes anyway goes nowhere
+      expect(tester.widget<NeoButton>(find.byKey(const ValueKey('fax-popup-send'))).onPressed, isNull);
+      popup.act({'action': 'send', 'number': '030 23125999'});
+      await _settle(tester);
+      expect(repo.sent, isEmpty);
+      // The phone system says no: signed out, or the permission was taken away
+      answer.complete((want: false, keep: true, active: null));
+      await _settle(tester);
+      expect(popup.visible, isTrue);
+      expect(find.text('This account may not send faxes. Nothing was sent.'), findsOneWidget);
+      // A refused printout has no Send at all
+      expect(find.byKey(const ValueKey('fax-popup-send')), findsNothing);
+      popup.act({'action': 'send', 'number': '030 23125999'});
+      await _settle(tester);
+      expect(repo.sent, isEmpty);
+      expect(await container.read(preferencesProvider).getString(lastFaxAccessKey), isNull);
+    },
+    variant: linux,
+  );
+
+  testWidgets('the yes from the phone system turns Send on in the window that came up on the last known yes', (
+    tester,
+  ) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final repo = _DelayedSend();
+    final answer = Completer<PrinterAccess>();
+    final links = StreamController<String>.broadcast();
+    addTearDown(links.close);
+    final container = await _desktop(
+      tester,
+      printer,
+      repo,
+      popup: popup,
+      extraPrefs: {lastFaxAccessKey: 'fernhill'},
+      extra: [
+        desktopLinksProvider.overrideWithValue(_WakeLinks(links.stream)),
+        printerAccessProvider.overrideWith((ref) => answer.future),
+      ],
+    );
+    await container.read(desktopWindowProvider).hide();
+    popup.mount(tester);
+    links.add('neopbx-fax://printouts');
+    await _settle(tester);
+    printer.printPage('letter');
+    await _settle(tester);
+    await tester.enterText(find.byKey(const ValueKey('fax-popup-to')), '030 23125999');
+    await _settle(tester);
+    expect(tester.widget<NeoButton>(find.byKey(const ValueKey('fax-popup-send'))).onPressed, isNull);
+    answer.complete((want: true, keep: false, active: 'fernhill'));
+    await _settle(tester);
+    expect(tester.widget<NeoButton>(find.byKey(const ValueKey('fax-popup-send'))).onPressed, isNotNull);
+    await tester.tap(find.byKey(const ValueKey('fax-popup-send')));
+    await tester.pump();
+    expect(repo.sent.single.documents.single.name, 'letter.tif');
+    repo.reply.complete();
+    await _settle(tester);
+  }, variant: linux);
+
+  testWidgets('a print that starts the app with no known yes shows the window and says what it waits for', (
+    tester,
+  ) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final answer = Completer<PrinterAccess>();
+    final links = StreamController<String>.broadcast();
+    addTearDown(links.close);
+    final container = await _desktop(
+      tester,
+      printer,
+      FakeFaxRepository(),
+      popup: popup,
+      extra: [
+        desktopLinksProvider.overrideWithValue(_WakeLinks(links.stream)),
+        printerAccessProvider.overrideWith((ref) => answer.future),
+      ],
+    );
+    await container.read(desktopWindowProvider).hide();
+    popup.mount(tester);
+    links.add('neopbx-fax://printouts');
+    await _settle(tester);
+    expect(popup.visible, isTrue);
+    expect(find.text('Printout'), findsOneWidget);
+    expect(find.text('Waiting for the phone system.'), findsOneWidget);
+    expect(printer.applied, isEmpty);
+    answer.complete((want: true, keep: false, active: 'fernhill'));
+    await _settle(tester);
+    expect(printer.applied, isNotEmpty);
+    expect(find.text('Waiting for the phone system.'), findsNothing);
+    // What the phone system said yes for is what the next start works from
+    expect(await container.read(preferencesProvider).getString(lastFaxAccessKey), 'fernhill');
+    // No print came: the window goes and the main window comes up
+    await tester.pump(const Duration(seconds: 21));
+    await _settle(tester);
+    expect(popup.visible, isFalse);
+    expect(await container.read(desktopWindowProvider).visible(), isTrue);
+  }, variant: linux);
 
   for (final locked in [true, false]) {
     testWidgets(

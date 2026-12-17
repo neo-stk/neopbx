@@ -61,6 +61,42 @@ String printoutTitle(String? raw, String printout) {
   return name;
 }
 
+/// The fax window before its printout is there, after a print started the
+/// app (#2391): "Receiving the printout", with what it waits for in [error]
+/// and the lines to send from as last known for [account].
+PopupMessage waitingPopupState(Ref ref, {String? account, bool waitingServer = false, bool notAllowed = false}) {
+  final locale = resolveAppLocale([
+    if (ref.read(localeProvider).value case final locale?)
+      locale
+    else
+      ...WidgetsBinding.instance.platformDispatcher.locales,
+  ], appLocales);
+  final l10n = lookupAppLocalizations(locale);
+  final boxes = account == null
+      ? const <FaxBoxInfo>[]
+      : ref.read(lastFaxBoxesProvider)[account] ?? const <FaxBoxInfo>[];
+  return {
+    'locale': localeTag(locale),
+    'theme': (ref.read(themeModeProvider).value ?? ThemeMode.system).index,
+    'image': null,
+    'name': l10n.desktopFaxPopupPrintout,
+    'page': 1,
+    'pages': 0,
+    'ready': false,
+    'sending': false,
+    'busy': false,
+    'another': false,
+    'error': notAllowed ? l10n.desktopFaxPopupNotAllowed : (waitingServer ? l10n.desktopFaxPopupWaitingServer : null),
+    'recipientError': false,
+    'retry': false,
+    'refused': notAllowed,
+    'matches': const <List<String>>[],
+    'boxes': [
+      for (final box in boxes) [box.id, box.name, if (box.faxNumber.isNotEmpty) formatNumber(box.faxNumber) else ''],
+    ],
+  };
+}
+
 class FaxPopupSession {
   FaxPopupSession(this.ref, this.controller, this.link, this.account, this.id, this.onClosed, {this.queued, this.name});
 
@@ -151,11 +187,16 @@ class FaxPopupSession {
     _refused = true;
     _error = switch (reason) {
       'too_many_pages' => _l10n.faxRefuseTooManyPages('${max ?? 200}'),
+      // The phone system said no after the window came up on the last known yes (#2391)
+      'not_allowed' => _l10n.desktopFaxPopupNotAllowed,
       'full' => _l10n.desktopFaxRefusedFull,
       _ => _l10n.desktopFaxUnreadable,
     };
     _render();
   }
+
+  /// The phone system answered on the fax permission: Send may come on.
+  void accessChanged() => _render();
 
   void _locked() {
     if (_lock.isCovered || _lock.isLocked) close();
@@ -232,7 +273,15 @@ class FaxPopupSession {
       'name': printoutTitle((_item?.name.isNotEmpty ?? false) ? _item!.name : name, _l10n.desktopFaxPopupPrintout),
       'page': _page,
       'pages': _item?.pages ?? 0,
-      'ready': _document != null && _image != null && !_retry && _boxesFresh && _boxes.isNotEmpty,
+      // Send stays off on the last known yes until the phone system confirms it (#2391)
+      'ready':
+          _document != null &&
+          _image != null &&
+          !_retry &&
+          !_refused &&
+          controller.accessConfirmed &&
+          _boxesFresh &&
+          _boxes.isNotEmpty,
       'sending': _sending,
       'busy': _busy,
       'another': _another,
@@ -353,7 +402,8 @@ class FaxPopupSession {
         close(action: null);
         ref.read(openPrintoutProvider)(account, id, draft, _done!);
       case 'send':
-        if (number.isNotEmpty) unawaited(_send(draft));
+        // A fax never goes out on an old yes (#2391)
+        if (number.isNotEmpty && !_refused && controller.accessConfirmed) unawaited(_send(draft));
       case 'join':
         if (_another) unawaited(_join());
     }

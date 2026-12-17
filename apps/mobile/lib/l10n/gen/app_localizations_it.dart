@@ -1660,10 +1660,16 @@ class AppLocalizationsIt extends AppLocalizations {
   String get desktopFaxPopupMore => 'Altre opzioni';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'Questo account non può inviare fax. Non è stato inviato nulla.';
+
+  @override
   String get desktopFaxPopupPrintout => 'Stampa';
 
   @override
   String get desktopFaxPopupReceiving => 'Ricezione della stampa';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'In attesa del centralino.';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Le stampe compaiono circa un secondo dopo.';

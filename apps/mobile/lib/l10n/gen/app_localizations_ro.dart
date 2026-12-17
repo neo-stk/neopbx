@@ -1658,10 +1658,16 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopFaxPopupMore => 'Mai multe opțiuni';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'Acest cont nu poate trimite faxuri. Nu s-a trimis nimic.';
+
+  @override
   String get desktopFaxPopupPrintout => 'Document tipărit';
 
   @override
   String get desktopFaxPopupReceiving => 'Se primește documentul tipărit';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'Se așteaptă sistemul telefonic.';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Tipăririle apar cu aproximativ o secundă mai târziu.';

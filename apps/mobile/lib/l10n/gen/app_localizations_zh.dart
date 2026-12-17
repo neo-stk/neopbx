@@ -1640,10 +1640,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopFaxPopupMore => '更多选项';
 
   @override
+  String get desktopFaxPopupNotAllowed => '此账户不能发送传真。未发送任何内容。';
+
+  @override
   String get desktopFaxPopupPrintout => '打印件';
 
   @override
   String get desktopFaxPopupReceiving => '正在接收打印件';
+
+  @override
+  String get desktopFaxPopupWaitingServer => '正在等待电话系统。';
 
   @override
   String get desktopFaxPreviewReadyOff => '打印内容的显示会晚约一秒。';
@@ -6157,10 +6163,16 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get desktopFaxPopupMore => '更多選項';
 
   @override
+  String get desktopFaxPopupNotAllowed => '此帳戶不能傳送傳真。未傳送任何內容。';
+
+  @override
   String get desktopFaxPopupPrintout => '列印文件';
 
   @override
   String get desktopFaxPopupReceiving => '正在接收列印文件';
+
+  @override
+  String get desktopFaxPopupWaitingServer => '正在等待電話系統。';
 
   @override
   String get desktopFaxPreviewReadyOff => '列印內容的顯示會晚約一秒。';

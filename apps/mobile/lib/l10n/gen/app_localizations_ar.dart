@@ -1649,10 +1649,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopFaxPopupMore => 'خيارات إضافية';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'لا يُسمح لهذا الحساب بإرسال الفاكسات. لم يُرسل شيء.';
+
+  @override
   String get desktopFaxPopupPrintout => 'مطبوعة';
 
   @override
   String get desktopFaxPopupReceiving => 'جارٍ استلام المطبوعة';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'في انتظار نظام الهاتف.';
 
   @override
   String get desktopFaxPreviewReadyOff => 'تظهر المطبوعات بعد نحو ثانية.';

@@ -1656,10 +1656,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopFaxPopupMore => 'Opsi lainnya';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'Akun ini tidak boleh mengirim faks. Tidak ada yang dikirim.';
+
+  @override
   String get desktopFaxPopupPrintout => 'Hasil cetak';
 
   @override
   String get desktopFaxPopupReceiving => 'Menerima hasil cetak';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'Menunggu sistem telepon.';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Hasil cetak muncul sekitar satu detik lebih lambat.';
