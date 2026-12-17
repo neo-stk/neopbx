@@ -1010,6 +1010,10 @@ cmd_update() {
 	check_rtp_range update
 	check_sip_ports
 	make_folders
+	# The images the containers run before the update: they stay as the
+	# way back, older ones go once the update is healthy (#160)
+	local replaced
+	replaced=$(running_images)
 	get_images
 
 	if sip_firewall_wanted; then
@@ -1059,8 +1063,37 @@ cmd_update() {
 	wait_healthy "$ASTERISK_CONTAINER"
 	wait_link
 	renew_keeper
+	remove_old_images "$replaced"
 	warn_setup_open
 	ok "Updated. Console: $(console_url)"
+}
+
+# running_images: the image IDs the server, Asterisk and the SIP keeper run
+running_images() {
+	local c
+	for c in "$SERVER_CONTAINER" "$ASTERISK_CONTAINER" "$KEEPER_CONTAINER"; do
+		docker inspect -f '{{.Image}}' "$c" 2>/dev/null || true
+	done
+}
+
+# remove_old_images KEEP...: after a healthy update, the images of the
+# server's and Asterisk's repositories that no container runs and that are
+# not one the update replaced (KEEP, the way back). An image still in use
+# stays: nothing is forced.
+remove_old_images() {
+	local keep repo line ref id removed=0
+	keep=" $(printf '%s\n' "$@" | xargs) $(running_images | xargs) "
+	for repo in "$(image_of server)" "$(image_of asterisk)"; do
+		repo=${repo%:*}
+		[ -n "$repo" ] || continue
+		while read -r line; do
+			ref=${line% *} id=${line##* }
+			case "$keep" in *" $id "*) continue ;; esac
+			case "$ref" in *:\<none\>) ref=$id ;; esac
+			docker image rm "$ref" >/dev/null 2>&1 && removed=$((removed + 1))
+		done < <(docker image ls --no-trunc --format '{{.Repository}}:{{.Tag}} {{.ID}}' "$repo" 2>/dev/null)
+	done
+	[ "$removed" -eq 0 ] || ok "Removed $removed image(s) older than the one the update replaced"
 }
 
 cmd_status() {

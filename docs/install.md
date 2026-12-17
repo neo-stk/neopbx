@@ -386,6 +386,9 @@ checks the folders, loads or pulls the images, and:
    (`neopbx-server sip-keeper status` prints 0). It waits up to a minute for those calls to end;
    otherwise the old keeper keeps running and the next update replaces it. `--force` does not
    change this.
+4. Once all of that is healthy, removes the server's and Asterisk's images that are older than
+   the ones the update replaced. The replaced images stay as the way back, and an image a
+   container still runs (an Asterisk or a SIP keeper that waits for calls) is never removed.
 
 ### From a checkout to another machine
 
