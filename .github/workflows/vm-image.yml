@@ -207,6 +207,7 @@ jobs:
           name: vm-image-qcow2
           path: |
             vm-out/*.qcow2
+            vm-out/*.packages.txt
             vm-out/SHA256SUMS
           retention-days: 3
           compression-level: 0

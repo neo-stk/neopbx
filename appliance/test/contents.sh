@@ -8,9 +8,10 @@
 # No machine id, SSH host keys, setup code, server secret, database,
 # certificate, Asterisk configuration or spool, random seed, cloud-init
 # state, DHCP leases, shell history or log content; root locked, no other
-# account with a password, SSH masked. Every VM made from the image makes
-# its own at its first start. It needs qemu-img, sfdisk and debugfs, and no
-# root: the raw copy is read through debugfs's offset option.
+# account with a password, SSH masked, the apt sources Debian's own. Every
+# VM made from the image makes its own at its first start. It needs
+# qemu-img, sfdisk and debugfs, and no root: the raw copy is read through
+# debugfs's offset option.
 
 set -Eeuo pipefail
 
@@ -107,6 +108,16 @@ if dbg "stat /etc/systemd/system/ssh.socket" | grep 'Fast link dest: "/dev/null"
 	pass "ssh.socket is masked"
 else
 	fail "ssh.socket is not masked"
+fi
+
+# The build took its packages from a snapshot of Debian's archive; the
+# image's updates come from the live archive again
+if exists /etc/apt/sources.list.d/neopbx-snapshot.sources; then
+	fail "the image still takes its packages from the build's snapshot"
+elif ! exists /etc/apt/sources.list.d/debian.sources && ! exists /etc/apt/sources.list; then
+	fail "the image has no apt sources"
+else
+	pass "the image's apt sources are Debian's own, not the build's snapshot"
 fi
 
 if [ "$failures" -gt 0 ]; then

@@ -34,12 +34,41 @@ rootfs=$payload/appliance/rootfs
 work=$(mktemp -d /var/tmp/neopbx-provision.XXXXXX)
 cp -R "$payload/install" "$payload/dist" "$payload/appliance" "$work/"
 
-step "Packages"
+# shellcheck source=appliance/base.env
+. "$payload/appliance/base.env"
+
+step "Packages, from Debian's archive at $DEBIAN_SNAPSHOT"
 # cloud-init may still hold the package lock for a moment
 for _ in $(seq 1 60); do
 	fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || break
 	sleep 2
 done
+# The build takes its packages from the snapshot base.env names; the
+# image's own sources, the live archive for its updates, go back at the
+# end. The snapshot's security archive is past its Valid-Until date a week
+# later, which says nothing about a fixed snapshot: the signatures are
+# still checked.
+sources=$work/apt-sources
+mkdir -p "$sources"
+[ ! -f /etc/apt/sources.list ] || mv /etc/apt/sources.list "$sources/"
+mv /etc/apt/sources.list.d "$sources/"
+mkdir -p /etc/apt/sources.list.d
+cat >/etc/apt/sources.list.d/neopbx-snapshot.sources <<EOF
+Types: deb
+URIs: http://snapshot.debian.org/archive/debian/$DEBIAN_SNAPSHOT/
+Suites: $DEBIAN_RELEASE $DEBIAN_RELEASE-updates
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+Check-Valid-Until: no
+
+Types: deb
+URIs: http://snapshot.debian.org/archive/debian-security/$DEBIAN_SNAPSHOT/
+Suites: $DEBIAN_RELEASE-security
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+Check-Valid-Until: no
+EOF
+APT+=(-o Acquire::Retries=5)
 "${APT[@]}" update
 "${APT[@]}" full-upgrade
 # unattended-upgrades: security updates in the window; cloud-guest-utils:
@@ -107,6 +136,14 @@ for d in /var/lib/neopbx /var/lib/neopbx-media /etc/asterisk /var/lib/asterisk /
 done
 rm -f /etc/neopbx/setup-code
 "${APT[@]}" autoremove --purge
+
+step "The packages in the image"
+echo NEOPBX-PACKAGES-BEGIN
+dpkg-query -W -f '${binary:Package} ${Version}\n' | LC_ALL=C sort
+echo NEOPBX-PACKAGES-END
+rm -rf /etc/apt/sources.list.d
+mv "$sources/sources.list.d" /etc/apt/
+[ ! -f "$sources/sources.list" ] || mv "$sources/sources.list" /etc/apt/
 apt-get clean
 rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* /root/.bash_history /root/.cache /root/.ssh
 rm -f /var/lib/systemd/random-seed /var/lib/systemd/credential.secret /var/lib/dhcp/*
