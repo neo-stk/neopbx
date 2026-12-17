@@ -9,11 +9,12 @@
 	import { fileAddress, type ChatMessage } from '#lib/api/chat.ts';
 	import { formatBytes } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import Avatar from '#lib/ui/Avatar.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
 	import MenuItem from '#lib/ui/MenuItem.svelte';
 	import Time from '#lib/ui/Time.svelte';
-	import { DELIVERY_KEY, isPicture, mentionsMe, systemText } from './logic.ts';
+	import { authorAvatar, DELIVERY_KEY, isPicture, mentionsMe, systemText } from './logic.ts';
 
 	interface Props {
 		message: ChatMessage;
@@ -21,6 +22,8 @@
 		me: string;
 		/** The first message of a group: shows the author and time */
 		head: boolean;
+		/** The author's avatar at the head of a group (not in a direct conversation, whose header shows the person) */
+		avatar?: boolean;
 		edit: boolean;
 		remove: boolean;
 		reply: boolean;
@@ -35,6 +38,7 @@
 		message: m,
 		me,
 		head,
+		avatar = false,
 		edit,
 		remove,
 		reply,
@@ -79,6 +83,7 @@
 	<li class={['msg', own && 'own', head && 'head', named && 'named', pending && 'pending']} data-id={m.id}>
 		{#if head}
 			<div class="msg-head">
+				{#if avatar}<Avatar user={authorAvatar(m.author)} />{/if}
 				<span class="author">{author}</span>
 				<Time value={m.created_at} kind="time" />
 			</div>
@@ -174,7 +179,7 @@
 	.msg-head {
 		grid-column: 1;
 		display: flex;
-		align-items: baseline;
+		align-items: center;
 		gap: var(--space-2);
 		font-size: var(--text-sm);
 		color: var(--text-muted);

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+	authorAvatar,
 	canDelete,
 	canEdit,
 	compareIds,
@@ -179,5 +180,17 @@ describe('withOnline (#524)', () => {
 		expect(withOnline(members, event(5, true))).toBe(members);
 		expect(withOnline(members, event('5', 'yes'))).toBe(members);
 		expect(withOnline(members, null)).toBe(members);
+	});
+});
+
+describe('authorAvatar (#1102)', () => {
+	test('an account by its id, so its picture loads; a contact by name, a number by the person glyph', () => {
+		expect(authorAvatar({ kind: 'account', id: '5', name: 'Ben Schulz' })).toEqual({
+			id: '5',
+			display_name: 'Ben Schulz'
+		});
+		expect(authorAvatar({ kind: 'contact', id: '9', name: 'Greta Lindqvist' })).toBe('Greta Lindqvist');
+		expect(authorAvatar({ kind: 'contact', id: '9', name: '+49 30 23125 821' })).toBe('');
+		expect(authorAvatar({ kind: 'contact', id: '9', name: '030 23125 821' })).toBe('');
 	});
 });

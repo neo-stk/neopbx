@@ -7,6 +7,7 @@
  */
 
 import type { ChatConversation, ChatMessage, ChatSystemLine } from '#lib/api/chat.ts';
+import type { PersonLike } from '#lib/util/display.ts';
 import { formatNumber, formatPhone } from '#lib/i18n/format.ts';
 
 /** The language keys of system lines, by their code (chat.system.<code>). */
@@ -102,6 +103,19 @@ export function withOnline<T extends { id: string; online: boolean }>(list: T[],
 	const online = e.chat.online;
 	if (!list.some((p) => p.id === id && p.online !== online)) return list;
 	return list.map((p) => (p.id === id ? { ...p, online } : p));
+}
+
+/** A phone number written as people write it: +49 30 ..., 0049 ..., 030 ... */
+const PHONE_TEXT = /^(?:\+|00|0\d)[\d\s()./-]{5,}$/;
+
+/**
+ * Who a message's avatar shows (#1102): an account by its id, so its
+ * picture loads; a contact by their name, or by the plain person glyph ('')
+ * when the name is a phone number, never initials made from digits.
+ */
+export function authorAvatar(author: ChatMessage['author']): PersonLike | string {
+	if (author.kind === 'account') return { id: author.id, display_name: author.name };
+	return PHONE_TEXT.test(author.name.trim()) ? '' : author.name;
 }
 
 export function compareIds(a: string, b: string): number {
