@@ -75,7 +75,8 @@ type SIPBlockStatus struct {
 	// ReloadHeld says why a reload of Asterisk's list is held, "" when
 	// none is (pbx.Service.ACLHeldReason): "calls" while a call is up,
 	// "no_answer" when Asterisk has not answered the look for calls in its
-	// failsafe for 10 minutes (P154e).
+	// failsafe for 10 minutes (P154e), "no_engine" when the call engine
+	// has not answered for its calls for 10 minutes (P154f).
 	ReloadHeld string `json:"reload_held"`
 }
 

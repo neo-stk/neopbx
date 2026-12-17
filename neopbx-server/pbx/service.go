@@ -380,11 +380,15 @@ type state struct {
 	// aclStart says that hold was made before the server started: it
 	// waits for calls in the failsafe only (P154e)
 	aclStart bool
-	// lookFailing is when the looks for calls in the failsafe began to
-	// fail, zero while they answer; lookStuck says they failed for
-	// failsafeLookStuck (failsafeUp).
-	lookFailing time.Time
-	lookStuck   bool
+	// engFailing and astFailing are when the looks at the engine's and
+	// at Asterisk's calls began to fail, zero while they answer;
+	// engStuck and astStuck say they failed for failsafeLookStuck
+	// (noteLook).
+	engFailing, astFailing time.Time
+	engStuck, astStuck     bool
+	// aclStartFile is the address list the start hold is for: a later
+	// list follows the ordinary rule (P154f)
+	aclStartFile []byte
 	// aclLoaded is pjsip_acl.conf as Asterisk last loaded it
 	aclLoaded    []byte
 	loginPending int
@@ -954,7 +958,11 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	s.mu.Lock()
 	before := s.st.applied
 	if startHeld {
-		s.st.aclHeld, s.st.aclStart = true, true
+		s.st.aclHeld, s.st.aclStart, s.st.aclStartFile = true, true, files[astconf.FilePJSIPACL]
+	}
+	if s.st.aclStart && !bytes.Equal(s.st.aclStartFile, files[astconf.FilePJSIPACL]) {
+		// The list changed since the start: the ordinary rule decides
+		s.st.aclStart = false
 	}
 	aclOnly := len(model.LoginChanges) == 0 && before != nil && pjsipOthersEqual(before, files) &&
 		(s.st.aclHeld || (!s.st.pending["res_pjsip.so"] && !bytes.Equal(before[astconf.FilePJSIPACL], files[astconf.FilePJSIPACL])))
@@ -966,11 +974,15 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	// Asked only when it decides: it may ask Asterisk (applies run one at
 	// a time, lockFiles)
 	var hold bool
+	var recheck func(context.Context) bool
 	switch {
 	case waitFailsafe:
-		hold = s.failsafeUp(ctx)
+		recheck = func(ctx context.Context) bool { return s.failsafeUp(ctx, true) }
 	case mayHold:
-		hold = s.callsUp(ctx)
+		recheck = s.callsUp
+	}
+	if recheck != nil {
+		hold = recheck(ctx)
 	}
 	s.mu.Lock()
 	var opts astconf.Options
@@ -990,7 +1002,7 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 			}
 		}
 	}
-	rl := &reloader{s: s, holdPJSIP: hold, current: func() bool {
+	rl := &reloader{s: s, holdPJSIP: hold, recheck: recheck, current: func() bool {
 		return model.PublicationsCurrent == nil || model.PublicationsCurrent(ctx, model.LoginChanges)
 	}}
 	if !rl.current() {
@@ -1239,12 +1251,18 @@ type reloader struct {
 	failed  []string
 	skipped []string
 	// holdPJSIP leaves res_pjsip.so's reload out, held tells it was
-	// (holdACL).
+	// (holdACL). recheck, for a reload that could have waited, looks once
+	// more right before it goes out, so a call that came meanwhile holds
+	// it too (P154f).
 	holdPJSIP bool
 	held      bool
+	recheck   func(context.Context) bool
 }
 
 func (r *reloader) ReloadModule(ctx context.Context, name string) error {
+	if name == "res_pjsip.so" && !r.holdPJSIP && r.recheck != nil && r.recheck(ctx) {
+		r.holdPJSIP = true
+	}
 	if name == "res_pjsip.so" && r.holdPJSIP {
 		// It stays owed in Asterisk's configuration folder, so a restart of
 		// the server does not forget it
@@ -1431,6 +1449,9 @@ const (
 	// ACLHeldNoAnswer: Asterisk has not answered the look for calls in
 	// its failsafe for failsafeLookStuck; the reload stays held (P154e).
 	ACLHeldNoAnswer = "no_answer"
+	// ACLHeldNoEngine: the call engine has not answered for its calls for
+	// failsafeLookStuck; the reload stays held (P154f).
+	ACLHeldNoEngine = "no_engine"
 )
 
 // ACLHeldReason says why a reload of Asterisk's address list is held, ""
@@ -1441,7 +1462,9 @@ func (s *Service) ACLHeldReason() string {
 	switch {
 	case !s.st.aclHeld:
 		return ""
-	case s.st.lookStuck:
+	case s.st.engStuck:
+		return ACLHeldNoEngine
+	case s.st.astStuck:
 		return ACLHeldNoAnswer
 	}
 	return ACLHeldForCalls
@@ -1513,18 +1536,21 @@ func aclLists(b []byte) (deny, permit map[string]bool) {
 
 // callsUp reports whether a call is up now: one of the engine's, or one
 // in Asterisk's failsafe, which the engine handed over or which came while
-// the server was away (FailsafeCallsUp).
+// the server was away (FailsafeCallsUp). An engine that cannot be asked
+// may have calls, and so may an Asterisk that does not answer (P154e); an
+// Asterisk that is not running has none (P154f).
 func (s *Service) callsUp(ctx context.Context) bool {
 	if s.busy != nil {
 		return s.busy(ctx)
 	}
 	if s.eng != nil {
-		// An engine that cannot be asked may have calls (P154e)
-		if calls, err := s.eng.Calls(ctx); err != nil || len(calls) > 0 {
+		calls, err := s.eng.Calls(ctx)
+		s.noteLook(&s.st.engFailing, &s.st.engStuck, err, "the call engine cannot be asked for its calls")
+		if err != nil || len(calls) > 0 {
 			return true
 		}
 	}
-	return s.failsafeUp(ctx)
+	return s.failsafeUp(ctx, false)
 }
 
 // failsafeLookTimeout is how long the look for calls in the failsafe may
@@ -1532,35 +1558,56 @@ func (s *Service) callsUp(ctx context.Context) bool {
 const failsafeLookTimeout = 3 * time.Second
 
 // failsafeLookStuck is how long looks may fail before the server says
-// that the reload is held because Asterisk cannot be asked (P154e).
+// that the reload is held because the engine or Asterisk cannot be asked
+// (P154e, P154f).
 const failsafeLookStuck = 10 * time.Minute
 
-// failsafeUp reports whether a call is up in Asterisk's failsafe. A look
-// that fails counts as a call up; after failsafeLookStuck of failing
-// looks the log says so once and ACLHeldReason names it.
-func (s *Service) failsafeUp(ctx context.Context) bool {
+// failsafeUp reports whether a call is up in Asterisk's failsafe; with
+// emergencyOnly, only a call one of the PBX's own phones placed to an
+// emergency number counts, not one that came in on a line (P154f). A look
+// that fails counts as a call up; an Asterisk that is not running has no
+// call.
+func (s *Service) failsafeUp(ctx context.Context, emergencyOnly bool) bool {
 	if s.o.Control == nil {
 		return false
 	}
 	lctx, cancel := context.WithTimeout(ctx, failsafeLookTimeout)
-	up, err := s.FailsafeCallsUp(lctx)
+	any, emergency, err := s.failsafeLook(lctx)
 	cancel()
+	if errors.Is(err, ErrNotRunning) {
+		// Nothing to reload into; Asterisk reads the files at its start
+		s.noteLook(&s.st.astFailing, &s.st.astStuck, nil, "")
+		return false
+	}
+	s.noteLook(&s.st.astFailing, &s.st.astStuck, err, "Asterisk does not answer the look for calls in its failsafe")
+	switch {
+	case err != nil:
+		return true
+	case emergencyOnly:
+		return emergency
+	}
+	return any
+}
+
+// noteLook keeps when looks of one kind began to fail; after
+// failsafeLookStuck the log says once what it is (what) and
+// ACLHeldReason names it.
+func (s *Service) noteLook(failing *time.Time, stuck *bool, err error, what string) {
 	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err == nil {
-		s.st.lookFailing, s.st.lookStuck = time.Time{}, false
-		return up
+		*failing, *stuck = time.Time{}, false
+		return
 	}
-	if s.st.lookFailing.IsZero() {
-		s.st.lookFailing = now
+	if failing.IsZero() {
+		*failing = now
 	}
-	if !s.st.lookStuck && now.Sub(s.st.lookFailing) >= failsafeLookStuck {
-		s.st.lookStuck = true
-		logging.Logf("pbx", "WARN: the address list's reload of res_pjsip.so stays held: Asterisk cannot be asked for calls in its failsafe since %s: %v",
-			s.st.lookFailing.UTC().Format(time.RFC3339), err)
+	if !*stuck && now.Sub(*failing) >= failsafeLookStuck {
+		*stuck = true
+		logging.Logf("pbx", "WARN: the address list's reload of res_pjsip.so stays held: %s since %s: %v",
+			what, failing.UTC().Format(time.RFC3339), err)
 	}
-	return true
 }
 
 // FailsafeCallsUp reports whether Asterisk has a channel in a context of
@@ -1569,26 +1616,49 @@ func (s *Service) failsafeUp(ctx context.Context) bool {
 // no longer has such a call. It asks Asterisk's control socket ("core
 // show channels concise", one channel a line, the context second).
 func (s *Service) FailsafeCallsUp(ctx context.Context) (bool, error) {
+	any, _, err := s.failsafeLook(ctx)
+	return any, err
+}
+
+func (s *Service) failsafeLook(ctx context.Context) (any, emergency bool, err error) {
 	if s == nil || s.o.Control == nil {
-		return false, ErrNotRunning
+		return false, false, ErrNotRunning
 	}
 	out, err := s.o.Control.Command(ctx, "core show channels concise")
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
-	return failsafeChannelIn(out), nil
+	any, emergency = failsafeChannels(out)
+	return any, emergency, nil
 }
 
 // failsafeChannelIn reads "core show channels concise" for a channel in a
 // context of the failsafe.
 func failsafeChannelIn(out string) bool {
+	any, _ := failsafeChannels(out)
+	return any
+}
+
+// inboundFailsafe are the contexts of the failsafe that take calls coming
+// in on a line; every other one serves the PBX's own phones, which reach
+// only emergency numbers there.
+var inboundFailsafe = map[string]bool{astconf.FailsafeInboundContext: true, astconf.FailsafeBlocksContext: true}
+
+// failsafeChannels reads "core show channels concise": whether a channel
+// is in a context of the failsafe, and whether one is in a context of an
+// emergency call from the PBX's own phones (by the context column only).
+func failsafeChannels(out string) (any, emergency bool) {
 	for _, line := range strings.Split(out, "\n") {
 		f := strings.Split(line, "!")
-		if len(f) > 1 && strings.HasPrefix(f[1], astconf.FailsafeContextPrefix) {
-			return true
+		if len(f) < 2 || !strings.HasPrefix(f[1], astconf.FailsafeContextPrefix) {
+			continue
+		}
+		any = true
+		if !inboundFailsafe[f[1]] {
+			emergency = true
 		}
 	}
-	return false
+	return any, emergency
 }
 
 // heldBeforeStart reports whether the server before this one held the

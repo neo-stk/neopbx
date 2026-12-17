@@ -9262,6 +9262,7 @@
     "sip_block_acl_off": "Asterisk 會拒絕來自被封鎖位址的 SIP 封包；記錄只計數，而不逐筆列出。",
     "sip_block_firewall": "防火牆會丟棄來自被封鎖位址的 SIP 封包。",
     "sip_reload_held_no_answer": "Asterisk 位址清單的重新載入已暫緩：Asterisk 已有 10 分鐘未回答其備援模式中是否有通話。待 Asterisk 回答且沒有通話時即會進行。",
+    "sip_reload_held_no_engine": "Asterisk 位址清單的重新載入已暫緩：通話引擎已有 10 分鐘未回答是否有通話。待引擎回答且沒有通話時即會進行。",
     "sip_block_left": "這些被封鎖的網路包含本伺服器自身的位址，所以防火牆略過它們，改由 Asterisk 拒絕：{networks}",
     "sip_events_disconnected": "目前 Asterisk 的安全性事件無法送達伺服器，因此不會封鎖新的 SIP 攻擊者。現有封鎖仍然有效。",
     "sip_events_off": "SIP 自動封鎖已關閉：此伺服器不讀取 Asterisk 的安全性事件。",

@@ -9262,6 +9262,7 @@
     "sip_block_acl_off": "Asterisk torjuu estettyjen osoitteiden SIP-paketit; loki laskee ne sen sijaan, että luettelisi jokaisen.",
     "sip_block_firewall": "Palomuuri hylkää estettyjen osoitteiden SIP-paketit.",
     "sip_reload_held_no_answer": "Asteriskin osoitelistan uudelleenlataus odottaa: Asterisk ei ole 10 minuuttiin vastannut, onko sen varatilassa puhelu käynnissä. Se tehdään heti, kun Asterisk vastaa eikä puhelua ole käynnissä.",
+    "sip_reload_held_no_engine": "Asteriskin osoitelistan uudelleenlataus odottaa: puhelumoottori ei ole 10 minuuttiin vastannut, onko puhelu käynnissä. Se tehdään heti, kun moottori vastaa eikä puhelua ole käynnissä.",
     "sip_block_left": "Palomuuri jättää nämä estetyt verkot pois, koska niissä on tämän palvelimen omia osoitteita; Asterisk hylkää ne sen sijaan: {networks}",
     "sip_events_disconnected": "Asteriskin tietoturvatapahtumat eivät nyt tavoita palvelinta, joten uusia SIP-hyökkääjiä ei estetä. Nykyiset estot ovat yhä voimassa.",
     "sip_events_off": "Automaattiset SIP-estot ovat pois päältä: tämä palvelin ei lue Asteriskin tietoturvatapahtumia.",

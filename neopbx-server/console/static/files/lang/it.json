@@ -9262,6 +9262,7 @@
     "sip_block_acl_off": "Asterisk rifiuta i pacchetti SIP degli indirizzi bloccati; il registro li conta invece di elencarli uno per uno.",
     "sip_block_firewall": "Il firewall scarta i pacchetti SIP degli indirizzi bloccati.",
     "sip_reload_held_no_answer": "Il ricaricamento dell'elenco indirizzi di Asterisk è in attesa: da 10 minuti Asterisk non risponde se è in corso una chiamata nella sua modalità di emergenza. Avviene appena Asterisk risponde e non c'è nessuna chiamata in corso.",
+    "sip_reload_held_no_engine": "Il ricaricamento dell'elenco indirizzi di Asterisk è in attesa: da 10 minuti il motore delle chiamate non risponde se è in corso una chiamata. Avviene appena il motore risponde e non c'è nessuna chiamata in corso.",
     "sip_block_left": "Il firewall tralascia queste reti bloccate perché contengono indirizzi di questo server; al suo posto le rifiuta Asterisk: {networks}",
     "sip_events_disconnected": "Gli eventi di sicurezza di Asterisk ora non raggiungono il server, quindi nessun nuovo attaccante SIP viene bloccato. I blocchi esistenti restano validi.",
     "sip_events_off": "I blocchi SIP automatici sono disattivati: questo server non legge gli eventi di sicurezza di Asterisk.",

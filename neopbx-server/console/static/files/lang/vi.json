@@ -9262,6 +9262,7 @@
     "sip_block_acl_off": "Asterisk từ chối các gói SIP từ địa chỉ bị chặn; nhật ký đếm chúng thay vì ghi từng gói.",
     "sip_block_firewall": "Tường lửa loại bỏ các gói SIP từ địa chỉ bị chặn.",
     "sip_reload_held_no_answer": "Việc tải lại danh sách địa chỉ của Asterisk đang chờ: đã 10 phút Asterisk không trả lời liệu có cuộc gọi nào đang diễn ra trong chế độ dự phòng hay không. Việc này sẽ diễn ra ngay khi Asterisk trả lời và không có cuộc gọi nào.",
+    "sip_reload_held_no_engine": "Việc tải lại danh sách địa chỉ của Asterisk đang chờ: đã 10 phút bộ xử lý cuộc gọi không trả lời liệu có cuộc gọi nào đang diễn ra hay không. Việc này sẽ diễn ra ngay khi bộ xử lý trả lời và không có cuộc gọi nào.",
     "sip_block_left": "Tường lửa bỏ qua các mạng bị chặn này vì chúng chứa địa chỉ của chính máy chủ này; Asterisk từ chối chúng thay cho tường lửa: {networks}",
     "sip_events_disconnected": "Sự kiện bảo mật của Asterisk hiện không tới được máy chủ, nên kẻ tấn công SIP mới sẽ không bị chặn. Các lệnh chặn hiện có vẫn còn hiệu lực.",
     "sip_events_off": "Chặn SIP tự động đang tắt: máy chủ này không đọc sự kiện bảo mật của Asterisk.",

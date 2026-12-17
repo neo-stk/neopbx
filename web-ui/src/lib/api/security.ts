@@ -61,7 +61,7 @@ export const SecurityStatus = v.object({
 		protected: v.number(),
 		applied_at: v.nullable(v.string()),
 		left: v.array(v.string()),
-		reload_held: v.picklist(['', 'calls', 'no_answer'])
+		reload_held: v.picklist(['', 'calls', 'no_answer', 'no_engine'])
 	}),
 	your_address: v.string(),
 	your_address_known: v.boolean()

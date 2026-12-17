@@ -9263,6 +9263,7 @@
     "sip_block_acl_off": "Asterisk respinge pachetele SIP de la adresele blocate; jurnalul le numără în loc să le listeze pe fiecare.",
     "sip_block_firewall": "Firewallul aruncă pachetele SIP de la adresele blocate.",
     "sip_reload_held_no_answer": "Reîncărcarea listei de adrese a Asterisk așteaptă: de 10 minute Asterisk nu răspunde dacă există un apel în curs în modul său de avarie. Are loc imediat ce Asterisk răspunde și nu există niciun apel în curs.",
+    "sip_reload_held_no_engine": "Reîncărcarea listei de adrese a Asterisk așteaptă: de 10 minute motorul de apeluri nu răspunde dacă există un apel în curs. Are loc imediat ce motorul răspunde și nu există niciun apel în curs.",
     "sip_block_left": "Firewall-ul lasă deoparte aceste rețele blocate pentru că ele conțin adrese proprii ale acestui server; Asterisk le respinge în locul lui: {networks}",
     "sip_events_disconnected": "Evenimentele de securitate ale Asterisk nu ajung acum la server, așa că atacatorii SIP noi nu sunt blocați. Blocările existente rămân valabile.",
     "sip_events_off": "Blocările SIP automate sunt oprite: acest server nu citește evenimentele de securitate ale Asterisk.",
