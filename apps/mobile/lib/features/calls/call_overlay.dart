@@ -68,10 +68,10 @@ class CallSessionHost extends ConsumerStatefulWidget {
 }
 
 class _CallSessionHostState extends ConsumerState<CallSessionHost> {
-  // The emergency notice on screen: it stays until closed, and other notices
-  // wait behind it (#2324)
-  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _emergencyBar;
-  CallNoticeKind? _emergencyKind;
+  // The notice on screen and those that wait for it: an emergency notice
+  // goes first, a notice that stays waits until it is closed (#2324)
+  _ShownNotice? _shown;
+  final List<CallNotice> _waiting = <CallNotice>[];
   MobileCallService? _boundService;
   Map<String, String>? _sentLabels;
 
@@ -166,49 +166,92 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
       return;
     }
 
-    // The socket is back: the emergency call that may not have gone out
-    // goes on, and so does its notice
+    _queueNotice(notice);
+  }
+
+  static bool _isEmergency(CallNoticeKind kind) =>
+      kind == CallNoticeKind.emergencyNotPlaced || kind == CallNoticeKind.emergencyMayNotBeOut;
+
+  /// What did not reach the server, an emergency call above all, stays until
+  /// the person closes it, also while the app is off the screen (#2324).
+  static bool _stays(CallNoticeKind kind) => switch (kind) {
+    CallNoticeKind.hangupNotSent ||
+    CallNoticeKind.hangupDropped ||
+    CallNoticeKind.actionNotSent ||
+    CallNoticeKind.emergencyNotPlaced ||
+    CallNoticeKind.emergencyMayNotBeOut => true,
+    _ => false,
+  };
+
+  void _queueNotice(CallNotice notice) {
+    final shown = _shown?.notice;
+    // The socket is back: the emergency call that may not have gone out goes
+    // on, and so does its notice
     if (notice.kind == CallNoticeKind.emergencyBack) {
-      if (_emergencyKind == CallNoticeKind.emergencyMayNotBeOut) _emergencyBar?.close();
+      _waiting.removeWhere((n) => n.kind == CallNoticeKind.emergencyMayNotBeOut);
+      if (shown?.kind == CallNoticeKind.emergencyMayNotBeOut) _closeShown(comesBack: false);
       return;
     }
-    final text = _noticeText(l10n, notice);
-    if (text == null || text.isEmpty) return;
+    // An emergency notice never waits. It replaces an earlier one ("did not
+    // go out" replaces "may not have gone out"); a notice that stays steps
+    // aside for it and comes back after it
+    if (_isEmergency(notice.kind)) {
+      _waiting.removeWhere((n) => _isEmergency(n.kind));
+      if (shown != null) _closeShown(comesBack: !_isEmergency(shown.kind) && _stays(shown.kind));
+      _show(notice);
+      return;
+    }
+    // Anything else waits behind a notice that stays, and replaces a short one
+    if (shown != null && _stays(shown.kind)) {
+      _waiting.add(notice);
+      return;
+    }
+    if (shown != null) _closeShown(comesBack: false);
+    _show(notice);
+  }
+
+  void _closeShown({required bool comesBack}) {
+    final shown = _shown;
+    if (shown == null) return;
+    _shown = null;
+    if (comesBack) _waiting.insert(0, shown.notice);
+    shown.bar.close();
+  }
+
+  void _show(CallNotice notice) {
+    if (!mounted) return;
+    final text = _noticeText(context.l10n, notice);
     final messenger = ScaffoldMessenger.maybeOf(context);
-    final emergency =
-        notice.kind == CallNoticeKind.emergencyNotPlaced || notice.kind == CallNoticeKind.emergencyMayNotBeOut;
-    // An emergency notice is never replaced by another kind: that one waits
-    // behind it until it is closed
-    if (emergency || _emergencyBar == null) messenger?.hideCurrentSnackBar();
-    // What did not reach the server stays until the person closes it, also
-    // while the app is off the screen (#2324)
-    final stays = switch (notice.kind) {
-      CallNoticeKind.hangupNotSent ||
-      CallNoticeKind.hangupDropped ||
-      CallNoticeKind.actionNotSent ||
-      CallNoticeKind.emergencyNotPlaced ||
-      CallNoticeKind.emergencyMayNotBeOut => true,
-      _ => false,
-    };
-    final bar = messenger?.showSnackBar(
+    if (text == null || text.isEmpty || messenger == null) {
+      _next();
+      return;
+    }
+    final stays = _stays(notice.kind);
+    final bar = messenger.showSnackBar(
       SnackBar(
         content: Text(text),
         duration: stays ? const Duration(days: 1) : const Duration(milliseconds: 4000),
         showCloseIcon: stays,
       ),
     );
-    if (emergency && bar != null) {
-      _emergencyBar = bar;
-      _emergencyKind = notice.kind;
-      unawaited(
-        bar.closed.then((_) {
-          if (identical(_emergencyBar, bar)) {
-            _emergencyBar = null;
-            _emergencyKind = null;
-          }
-        }),
-      );
-    }
+    final entry = _ShownNotice(notice, bar);
+    _shown = entry;
+    unawaited(
+      bar.closed.then((_) {
+        // Closed by the person or its time, not stepped aside: the next one
+        if (identical(_shown, entry)) {
+          _shown = null;
+          _next();
+        }
+      }),
+    );
+  }
+
+  /// The next waiting notice, an emergency one first.
+  void _next() {
+    if (_waiting.isEmpty || !mounted) return;
+    final emergency = _waiting.indexWhere((n) => _isEmergency(n.kind));
+    _show(_waiting.removeAt(emergency < 0 ? 0 : emergency));
   }
 
   static String? _noticeText(AppLocalizations l10n, CallNotice notice) => switch (notice.kind) {
@@ -276,3 +319,10 @@ Map<String, String> telecomLabels(AppLocalizations l10n) => <String, String>{
   'channelIncoming': l10n.settingsNotifyCalls,
   'channelOngoing': l10n.settingsNotifyOngoing,
 };
+
+class _ShownNotice {
+  _ShownNotice(this.notice, this.bar);
+
+  final CallNotice notice;
+  final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> bar;
+}
