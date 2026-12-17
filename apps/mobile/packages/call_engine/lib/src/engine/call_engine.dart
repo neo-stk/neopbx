@@ -53,6 +53,8 @@ class CallEngineConfig {
     this.refetchCredentialsAfterFailures = 2,
     this.iceGatheringTimeout = const Duration(seconds: 3),
     this.userAgent = 'NeoPBX mobile',
+    this.restartGrace = const Duration(seconds: 30),
+    this.random,
     DateTime Function()? clock,
   })  : iceServers = List<IceServer>.unmodifiable(iceServers),
         audioRouteController =
@@ -119,6 +121,15 @@ class CallEngineConfig {
   final int refetchCredentialsAfterFailures;
   final Duration iceGatheringTimeout;
   final String userAgent;
+
+  /// How long the phone stays ready after the server said it goes away (a
+  /// restart or an update): the SIP keeper holds Asterisk's side that long
+  /// (#2311). Not registered again by then, it shows as reconnecting.
+  final Duration restartGrace;
+
+  /// The randomness of the SIP client (its tags, branches and retry
+  /// jitter); a secure one when null. Tests pass a seeded one.
+  final Random? random;
   final DateTime Function() clock;
 
   static DateTime _utcNow() => DateTime.now().toUtc();
@@ -202,6 +213,50 @@ class CallEngine {
   Timer? _credentialRefreshTimer;
   Timer? _credentialRetryTimer;
   Timer? _statisticsTimer;
+  // Runs while the server restarts: the phone stays ready meanwhile (#2311)
+  Timer? _restartGraceTimer;
+  bool get _restarting => _restartGraceTimer?.isActive ?? false;
+
+  final StreamController<({SipStep step, int ms, int? status})>
+      _stepController =
+      StreamController<({SipStep step, int ms, int? status})>.broadcast(
+    sync: true,
+  );
+
+  final List<Completer<bool>> _placeableWaiters = <Completer<bool>>[];
+
+  void _settlePlaceable() {
+    if (!canPlaceCalls) return;
+    final waiters = List<Completer<bool>>.of(_placeableWaiters);
+    _placeableWaiters.clear();
+    for (final w in waiters) {
+      if (!w.isCompleted) w.complete(true);
+    }
+  }
+
+  /// True as soon as a call can go out ([canPlaceCalls]), false when that
+  /// does not happen within [limit]: an emergency call waits for a system in
+  /// a server's restart the moment its socket is back (#2311).
+  Future<bool> whenPlaceable(Duration limit) {
+    if (canPlaceCalls) return Future<bool>.value(true);
+    final waiter = Completer<bool>();
+    _placeableWaiters.add(waiter);
+    return waiter.future.timeout(limit, onTimeout: () {
+      _placeableWaiters.remove(waiter);
+      return false;
+    });
+  }
+
+  /// Whether a call can go out now: registered, and not in a server's
+  /// restart with the socket still down (#2311).
+  bool get canPlaceCalls =>
+      _registration == RegistrationState.registered &&
+      (!_restarting || (_ua?.isConnected ?? false));
+
+  /// Each step of a SIP socket's start, for the log: where a connect or a
+  /// registration stalled, and the server's restarts (#2311).
+  Stream<({SipStep step, int ms, int? status})> get sipSteps =>
+      _stepController.stream;
 
   late CallEngineState _state;
 
@@ -267,6 +322,7 @@ class CallEngine {
     }
     await stop();
     await _stateController.close();
+    await _stepController.close();
   }
 
   // ---- Calling controls ----------------------------------------------------
@@ -280,7 +336,15 @@ class CallEngine {
   ///
   /// Throws [ArgumentError] if [input] is not a dialable number, or
   /// [CallEngineException] when not registered.
-  Future<String> dial(String input, {bool microphoneOptional = false}) async {
+  ///
+  /// [waitForSocket] false (an emergency call): during a server's restart a
+  /// call whose socket is down fails at once instead of waiting for it, so
+  /// the caller is told at once (#2311).
+  Future<String> dial(
+    String input, {
+    bool microphoneOptional = false,
+    bool waitForSocket = true,
+  }) async {
     _ensureNotDisposed();
     final target = dialTarget(input);
     if (target == null) {
@@ -321,6 +385,14 @@ class CallEngine {
       );
     }
 
+    if (!waitForSocket && !ua.isConnected) {
+      await pc.close();
+      throw const CallEngineException(
+        CallEngineErrorCode.network,
+        'The socket is down: the call does not wait for it',
+      );
+    }
+
     _ManagedCall? call;
     final SipCallSession session;
     try {
@@ -346,7 +418,13 @@ class CallEngine {
         }
       }
       await pc.close();
-      rethrow;
+      // Every failure to place a call is one the app handles: never a SIP
+      // client's own exception (#2311)
+      if (e is CallEngineException) rethrow;
+      throw CallEngineException(
+        CallEngineErrorCode.network,
+        'The call could not be placed: $e',
+      );
     }
 
     call ??= _registerCall(
@@ -838,7 +916,26 @@ class CallEngine {
       }
       _consecutiveFailures = 0;
       _everConnected = true;
+      // Back after a server restart: still ready while it registers again,
+      // and calls can go out again (#2311)
+      if (_restarting) {
+        _settlePlaceable();
+        return;
+      }
       _setRegistration(RegistrationState.registering, clearError: true);
+    };
+    ua.onStep = (step, ms, status) {
+      if (!isMine()) {
+        return;
+      }
+      // A socket that stalled after a restart is given up: from here it is
+      // a lost connection, and calls recover as after one (#2311)
+      if (step == SipStep.registerStalled) {
+        _endRestartGrace();
+      }
+      if (!_stepController.isClosed) {
+        _stepController.add((step: step, ms: ms, status: status));
+      }
     };
     ua.onDisconnected = (int code, String reason) {
       if (!isMine()) {
@@ -850,7 +947,9 @@ class CallEngine {
       if (!isMine()) {
         return;
       }
+      _endRestartGrace();
       _setRegistration(RegistrationState.registered, clearError: true);
+      _settlePlaceable();
       _recoverReconnectingCalls();
     };
     ua.onUnregistered = () {
@@ -894,6 +993,7 @@ class CallEngine {
       config: config,
       connectSocket: _config.socketConnector ?? IoSipSocket.connect,
       lateSockets: _lateSockets,
+      random: _config.random,
     );
   }
 
@@ -1022,6 +1122,27 @@ class CallEngine {
 
   void _handleSocketLost(int closeCode, [String reason = '']) {
     final fatal = _fatalCloseErrors[closeCode];
+    final authHandshakeRefused =
+        reason.startsWith('HTTP 401:') || reason.startsWith('HTTP 403:');
+    // A final close (replaced, signed out, removed) or a refused sign-in
+    // ends a server's restart at once, with its own state (#2311)
+    if (fatal != null || authHandshakeRefused) {
+      _endRestartGrace();
+    }
+    // The server restarts and the SIP keeper holds this device's connection
+    // and its registration (4012): the socket opens again within seconds, so
+    // the phone stays ready and calls go on (#2311). Any other close,
+    // going away (1001) included, is a lost connection.
+    if (closeCode == sipCloseRestartHeld &&
+        (_registration == RegistrationState.registered || _restarting)) {
+      _restartGraceTimer ??= Timer(_config.restartGrace, _restartTooLong);
+      return;
+    }
+    // A socket that does not open while the server comes back is part of
+    // the restart
+    if (_restarting) {
+      return;
+    }
     if (fatal != null) {
       if (fatal == CallEngineErrorCode.deviceRemoved) {
         _credentials = null;
@@ -1042,16 +1163,30 @@ class CallEngine {
       RegistrationState.reconnecting,
       error: CallEngineErrorCode.network,
     );
-    final authHandshakeRefused =
-        reason.startsWith('HTTP 401:') || reason.startsWith('HTTP 403:');
     if (authHandshakeRefused ||
         _consecutiveFailures >= _config.refetchCredentialsAfterFailures) {
       unawaited(_refreshCredentials(afterRefusal: false));
     }
   }
 
+  /// The server did not come back within [CallEngineConfig.restartGrace]:
+  /// as after a lost network.
+  void _restartTooLong() {
+    _restartGraceTimer = null;
+    if (!_started || _registration != RegistrationState.registered) {
+      return;
+    }
+    _handleSocketLost(1006, 'the server did not come back');
+  }
+
+  void _endRestartGrace() {
+    _restartGraceTimer?.cancel();
+    _restartGraceTimer = null;
+  }
+
   Future<void> _teardown({required bool endLiveCalls}) async {
     _generation++;
+    _endRestartGrace();
     _credentialRefreshTimer?.cancel();
     _credentialRefreshTimer = null;
     _credentialRetryTimer?.cancel();

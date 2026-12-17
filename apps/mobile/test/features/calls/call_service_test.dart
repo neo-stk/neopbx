@@ -155,6 +155,13 @@ class _FakeMediaEngine implements ce.MediaEngine {
   final List<ce.AudioCaptureConfig> openedConfigs = <ce.AudioCaptureConfig>[];
   ce.CallEngineErrorCode? failMicWith;
 
+  /// A peer connection the system's WebRTC cannot make (a raw error, not
+  /// the engine's).
+  bool failPeerConnection = false;
+
+  /// Runs while a peer connection is made (the socket can drop meanwhile).
+  void Function()? whileMakingPeerConnection;
+
   /// The system's microphones, as on a computer; null: none watched.
   _FakeMicWatch? watch;
 
@@ -174,6 +181,8 @@ class _FakeMediaEngine implements ce.MediaEngine {
     required List<ce.IceServer> iceServers,
     Duration? iceGatheringTimeout,
   }) async {
+    if (failPeerConnection) throw StateError('WebRTC could not make a peer connection');
+    whileMakingPeerConnection?.call();
     final pc = _FakePeerConnection();
     peerConnections.add(pc);
     return pc;
@@ -302,6 +311,11 @@ class _FakeSipUa implements ce.SipUserAgent {
   void Function(int statusCode)? onRegistrationFailed;
   @override
   void Function(ce.SipCallSession session)? onIncomingCall;
+  @override
+  void Function(ce.SipStep step, int ms, int? status)? onStep;
+  bool connected = true;
+  @override
+  bool get isConnected => connected;
 
   @override
   void start() {
@@ -371,6 +385,7 @@ class _FakeSipUa implements ce.SipUserAgent {
     String localSdpOffer, {
     void Function(ce.SipCallSession session)? onCreated,
   }) async {
+    if (throwOnInvite) throw const ce.SipTransactionException('SIP WebSocket is not connected');
     dialedTargets.add(target);
     final session = _FakeSipSession(
       id: 'out-${++_seq}',
@@ -405,6 +420,23 @@ class _FakeSipUa implements ce.SipUserAgent {
     onUnregistered?.call();
     onDisconnected?.call(code, reason);
   }
+
+  /// The server restarts and the SIP keeper holds the device (4012): the
+  /// socket is down while the phone stays registered (#2311).
+  void simulateServerRestart() {
+    connected = false;
+    onDisconnected?.call(ce.sipCloseRestartHeld, 'the server restarts');
+  }
+
+  /// The socket is open again after the restart; the registration still
+  /// waits in the keeper.
+  void simulateSocketBack() {
+    connected = true;
+    onConnected?.call();
+  }
+
+  /// An INVITE that fails in the SIP client itself.
+  bool throwOnInvite = false;
 }
 
 class _MutableConnectivity implements ce.ConnectivityMonitor {
@@ -1397,6 +1429,152 @@ void main() {
       await _pumpMicrotasks();
       expect(uas['fernhill']!.dialedTargets, isEmpty);
       expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyNotPlaced]);
+    });
+
+    // While the server restarts the phone shows as ready, but its socket is
+    // down: an emergency number goes as when it is not registered, at once,
+    // never waiting for the reconnect (#2311 review B1).
+    test('in a server restart a phone hands an emergency number to its dialer at once', () async {
+      final s1 = _system('fernhill');
+      callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      await sync([s1]);
+      uas['fernhill']!.simulateServerRestart();
+      await _pumpMicrotasks();
+      final start = DateTime.now();
+      await service.call('112');
+      await _pumpMicrotasks();
+      expect(DateTime.now().difference(start), lessThan(const Duration(seconds: 2)));
+      expect(dialer.openedNumbers, ['112']);
+      expect(uas['fernhill']!.dialedTargets, isEmpty);
+    });
+
+    // A system in a server's restart stays in the emergency call's wait and
+    // takes the call the moment its socket is back (#2311 review 93).
+    test(
+      'in a server restart without a dialer, as on a computer, an emergency number goes out once the socket is back',
+      () async {
+        final s1 = _system('fernhill');
+        callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+        await sync([s1]);
+        dialer.canDialResult = false;
+        uas['fernhill']!.simulateServerRestart();
+        await _pumpMicrotasks();
+        final placed = service.call('112');
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        expect(uas['fernhill']!.dialedTargets, isEmpty, reason: 'placed while the socket was down');
+        uas['fernhill']!.simulateSocketBack();
+        await placed;
+        await _pumpMicrotasks();
+        expect(uas['fernhill']!.dialedTargets, ['112']);
+        expect(notices.map((x) => x.kind), isNot(contains(CallNoticeKind.emergencyNotPlaced)));
+      },
+    );
+
+    test(
+      'in a server restart whose socket does not come back, an emergency number says it was not placed after the wait',
+      () async {
+        final s1 = _system('fernhill');
+        callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+        await sync([s1]);
+        dialer.canDialResult = false;
+        uas['fernhill']!.simulateServerRestart();
+        await _pumpMicrotasks();
+        final start = DateTime.now();
+        await service.call('112');
+        await _pumpMicrotasks();
+        expect(
+          DateTime.now().difference(start),
+          greaterThanOrEqualTo(const Duration(milliseconds: 250)),
+          reason: 'it did not wait for the socket',
+        );
+        expect(uas['fernhill']!.dialedTargets, isEmpty);
+        expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyNotPlaced]);
+        expect(telecom.activeCalls, isEmpty, reason: 'a system call was left open');
+      },
+    );
+
+    // The socket drops between choosing the system and the INVITE: the
+    // emergency call does not wait in the SIP client, the person is told at
+    // once (#2311 review 93).
+    test('an emergency call whose socket drops before its INVITE says it was not placed', () async {
+      final s1 = _system('fernhill');
+      callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      await sync([s1]);
+      dialer.canDialResult = false;
+      media.whileMakingPeerConnection = () => uas['fernhill']!.simulateServerRestart();
+      await service.call('112');
+      await _pumpMicrotasks();
+      expect(uas['fernhill']!.dialedTargets, isEmpty);
+      expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyNotPlaced]);
+      expect(telecom.activeCalls, isEmpty);
+    });
+
+    test(
+      'two systems in trouble: the one in a server restart takes the emergency call when its socket is back first',
+      () async {
+        final s1 = _system('fernhill', host: 'pbx1.fernhill.example', ext: '200');
+        final s2 = _system('branch', host: 'pbx2.fernhill.example', ext: '300');
+        callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+        callers['branch'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+        await sync([s1, s2], activeId: 'fernhill');
+        down.add('branch');
+        uas['branch']!
+          ..registers = false
+          ..simulateSocketDrop();
+        uas['fernhill']!.simulateServerRestart();
+        await _pumpMicrotasks();
+        dialer.canDialResult = false;
+        final placed = service.call('112');
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        uas['fernhill']!.simulateSocketBack();
+        await placed;
+        await _pumpMicrotasks();
+        expect(uas['fernhill']!.dialedTargets, ['112']);
+        expect(uas['branch']!.dialedTargets, isEmpty);
+      },
+    );
+
+    test('a system in a server restart leaves the emergency call to a registered one at once', () async {
+      final s1 = _system('fernhill', host: 'pbx1.fernhill.example', ext: '200');
+      final s2 = _system('branch', host: 'pbx2.fernhill.example', ext: '300');
+      callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      callers['branch'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      await sync([s1, s2], activeId: 'fernhill');
+      uas['fernhill']!.simulateServerRestart();
+      await _pumpMicrotasks();
+      dialer.canDialResult = false;
+      await service.call('112');
+      await _pumpMicrotasks();
+      expect(uas['branch']!.dialedTargets, ['112']);
+      expect(uas['fernhill']!.dialedTargets, isEmpty);
+    });
+
+    // Nothing the SIP client throws escapes the call path: every failure to
+    // place a call ends in "not placed", the emergency notice included
+    // (#2311 review B1).
+    test('a call the SIP client cannot send ends as not placed, never as an exception', () async {
+      final s1 = _system('fernhill');
+      callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+      await sync([s1]);
+      uas['fernhill']!.throwOnInvite = true;
+      await service.call('202');
+      await _pumpMicrotasks();
+      expect(notices, isNotEmpty, reason: 'nothing said the call was not placed');
+      expect(service.current, isNull);
+      notices.clear();
+      // An error of the system's WebRTC before the INVITE
+      uas['fernhill']!.throwOnInvite = false;
+      media.failPeerConnection = true;
+      await service.call('203');
+      await _pumpMicrotasks();
+      expect(notices, isNotEmpty, reason: 'nothing said the call was not placed');
+      expect(service.current, isNull);
+      notices.clear();
+      dialer.canDialResult = false;
+      await service.call('112');
+      await _pumpMicrotasks();
+      expect(notices.map((x) => x.kind), [CallNoticeKind.emergencyNotPlaced]);
+      expect(telecom.activeCalls, isEmpty, reason: 'a system call was left open');
     });
 
     test(

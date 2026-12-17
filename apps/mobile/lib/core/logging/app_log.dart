@@ -63,6 +63,8 @@ const Map<String, Map<String, LogField>> logEvents = {
   'update': {'step': LogField.code, 'problem': LogField.code, 'reason': LogField.code, 'version': LogField.version},
   'phone_systems': {'count': LogField.integer, 'signed_in': LogField.integer},
   'sip_registration': {'system': LogField.integer, 'state': LogField.code, 'error': LogField.code},
+  // Where a SIP socket's start stalled, and the server's restarts (#2311)
+  'sip_step': {'system': LogField.integer, 'step': LogField.code, 'ms': LogField.integer, 'status': LogField.integer},
   'sip_awake': {'system': LogField.integer},
   'sip_asleep': {'system': LogField.integer},
   'call_state': {

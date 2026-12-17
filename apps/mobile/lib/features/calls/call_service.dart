@@ -1151,6 +1151,11 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     _slots[system.id] = slot;
 
     slot.attachSubscription(engine.states.listen((state) => _onEngineState(slot, state)));
+    slot.attachStepSubscription(
+      engine.sipSteps.listen(
+        (s) => diagnostics.sipStep(_slots.keys.toList().indexOf(slot.system.id) + 1, s.step, s.ms, s.status),
+      ),
+    );
     _onEngineState(slot, engine.state);
     slot.attachLiveSubscription(connection.liveEvents().messages.listen((msg) => handleLiveMessage(system.id, msg)));
     if (system.id == _activeSystemId) {
@@ -1493,18 +1498,24 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     final active = _activeSlot();
     final order = [?active, ..._slots.values.where((s) => !identical(s, active))];
     for (final s in order) {
-      if (s.engine.state.registration == ce.RegistrationState.registered) return s;
+      if (s.engine.canPlaceCalls) return s;
     }
     if (order.isEmpty) return null;
     final found = Completer<_SystemSlot?>();
     var left = order.length;
     for (final s in order) {
+      // A system in a server's restart takes the call the moment its socket
+      // is back; the others once they register (#2311)
+      final held = s.engine.state.registration == ce.RegistrationState.registered;
       unawaited(
-        _waitForRegistration(s, timeout: emergencyRegistrationWait).then((ok) {
-          left--;
-          if (ok && !found.isCompleted) found.complete(s);
-          if (left == 0 && !found.isCompleted) found.complete(null);
-        }),
+        (held
+                ? s.engine.whenPlaceable(emergencyRegistrationWait)
+                : _waitForRegistration(s, timeout: emergencyRegistrationWait))
+            .then((ok) {
+              left--;
+              if (ok && !found.isCompleted) found.complete(s);
+              if (left == 0 && !found.isCompleted) found.complete(null);
+            }),
       );
     }
     return found.future;
@@ -1614,7 +1625,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     _clearMovedCall();
     final emergency = emergencyCall || await _matchEmergency(target, slot: slot) != null;
     try {
-      final engineCallId = await slot.engine.dial(target, microphoneOptional: emergency);
+      // An emergency call never waits for a socket that dropped: the person
+      // is told at once (#2311)
+      final engineCallId = await slot.engine.dial(target, microphoneOptional: emergency, waitForSocket: !emergency);
       final key = _callKey(slot.system.id, engineCallId);
       final meta = _callMeta.putIfAbsent(key, () => _CallMeta(systemId: slot.system.id, engineCallId: engineCallId));
       meta.emergency = emergency;
@@ -1661,16 +1674,19 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       }
       unawaited(_lookupAndRefreshParty(slot, key, target));
       return engineCallId;
-    } on ce.CallEngineException catch (e) {
+    } on Object catch (error) {
+      // Every failure to place a call ends here, emergency calls' notice
+      // included: none escapes the call path (#2311)
+      final code = error is ce.CallEngineException ? error.code : ce.CallEngineErrorCode.network;
       if (existingTelecomCallId != null) {
         await _safeEndTelecom(existingTelecomCallId, tc.TelecomEndReason.failed);
       }
       if (emergencyCall) return null;
-      if (e.code == ce.CallEngineErrorCode.microphoneDenied || e.code == ce.CallEngineErrorCode.microphoneUnavailable) {
+      if (code == ce.CallEngineErrorCode.microphoneDenied || code == ce.CallEngineErrorCode.microphoneUnavailable) {
         _microphoneAllowed = false;
         _emitNotice(const CallNotice(kind: CallNoticeKind.microphoneDenied));
       } else {
-        _emitRegistrationError(e.code);
+        _emitRegistrationError(code);
       }
       return null;
     }
@@ -3633,11 +3649,16 @@ class _SystemSlot {
   final ServerConnection connection;
   final ce.CallEngine engine;
   StreamSubscription<ce.CallEngineState>? _stateSub;
+  StreamSubscription<({ce.SipStep step, int ms, int? status})>? _stepSub;
   StreamSubscription<LiveMessage>? _liveSub;
   LiveEventLease? _liveLease;
 
   void attachSubscription(StreamSubscription<ce.CallEngineState> sub) {
     _stateSub = sub;
+  }
+
+  void attachStepSubscription(StreamSubscription<({ce.SipStep step, int ms, int? status})> sub) {
+    _stepSub = sub;
   }
 
   void attachLiveSubscription(StreamSubscription<LiveMessage> sub) {
@@ -3657,6 +3678,8 @@ class _SystemSlot {
   Future<void> cancelSubscription() async {
     await _stateSub?.cancel();
     _stateSub = null;
+    await _stepSub?.cancel();
+    _stepSub = null;
     await _liveSub?.cancel();
     _liveSub = null;
     await releaseLiveLease();
