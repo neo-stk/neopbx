@@ -311,6 +311,11 @@ func (h *handlers) remove(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "delete", err)
 		return
 	}
+	// Its rules, bridges and block lists went with it: the engine and
+	// Asterisk read calling again (#473)
+	if h.d.Calling != nil {
+		h.d.Calling.Changed()
+	}
 	kit.OK(w, r, nil)
 }
 
