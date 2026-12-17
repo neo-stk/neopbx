@@ -148,7 +148,7 @@ the call; the engine cannot follow that and ends the call with `transfer_unsuppo
 
 | Member | Default | What it does |
 |---|---|---|
-| `music_on_hold_class` | `default` | The class a party held through the API hears, and a party that waits for a transfer target. Devices suggest it for holds from the phone, when Asterisk's configuration has the class. 1 to 40 lowercase letters, digits, dashes or underscores. |
+| `music_on_hold_class` | `default` | The class a party held through the API hears, and a party that waits for a transfer target. Devices suggest it for holds from the phone, when Asterisk's configuration has the class. 1 to 40 lowercase letters, digits, dashes or underscores, and a class that exists (`music_class_not_found` otherwise). |
 | `transfer_ring_seconds` | 20 | How long the target of a blind transfer to an extension rings; 0 for the target's own ring time. At most 300. |
 | `transfer_ring_back` | true | Ring the transferring extension again when the target does not take the call. |
 

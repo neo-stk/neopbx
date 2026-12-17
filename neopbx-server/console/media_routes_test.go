@@ -273,3 +273,56 @@ func TestMusicOnHoldThroughTheAPI(t *testing.T) {
 		}
 	})
 }
+
+// A queue, a parking slot and the call handling take only a music on hold
+// class that exists: an unknown one would play the default class without
+// a word (#2297). "" (the default) and the pack's class pass, and an
+// unchanged class is not asked about again.
+func TestAMusicClassThatDoesNotExistIsRefused(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		data := t.TempDir()
+		s := newServerWith(t, db, map[string]string{"NEOPBX_DATA_DIR": data}, func(o *Options) {
+			m, err := media.Open(context.Background(), o.Config, db, prompts.MustLoad())
+			if err != nil {
+				t.Fatal(err)
+			}
+			o.Media = m
+		})
+		owner := s.setup()
+		owner.do("POST", "/api/music/classes", map[string]any{"name": "fernhill-lobby", "sort": "alpha"}).want(t, 201, "class")
+		unknown := func(what string, a answer) {
+			t.Helper()
+			if a.status != 400 || a.code() != "music_class_not_found" {
+				t.Errorf("%s with an unknown class: %d %s", what, a.status, a.raw)
+			}
+		}
+		unknown("a new queue", owner.do("POST", "/api/queues", map[string]any{"number": "801", "name": "Support", "music_class": "jazz-night"}))
+		queue := owner.do("POST", "/api/queues", map[string]any{"number": "801", "name": "Support", "music_class": "fernhill-lobby"}).
+			want(t, 201, "queue").data()["id"].(string)
+		unknown("a changed queue", owner.do("PATCH", "/api/queues/"+queue, map[string]any{"music_class": "jazz-night"}))
+		owner.do("PATCH", "/api/queues/"+queue, map[string]any{"music_class": "default"}).want(t, 200, "the pack's class")
+
+		unknown("a new parking slot", owner.do("POST", "/api/park-slots", map[string]any{"number": "701", "name": "Front desk", "music_class": "jazz-night"}))
+		slot := owner.do("POST", "/api/park-slots", map[string]any{"number": "701", "name": "Front desk", "music_class": "fernhill-lobby"}).
+			want(t, 201, "slot").data()["id"].(string)
+		unknown("a changed parking slot", owner.do("PATCH", "/api/park-slots/"+slot, map[string]any{"music_class": "jazz-night"}))
+		owner.do("PATCH", "/api/park-slots/"+slot, map[string]any{"music_class": ""}).want(t, 200, "the default")
+
+		unknown("the call handling", owner.do("PATCH", "/api/calling/call-handling", map[string]any{"music_on_hold_class": "jazz-night"}))
+		// A name that is no class name says so, not that the class is missing
+		for path, body := range map[string]map[string]any{
+			"/api/queues":                {"number": "802", "name": "Sales", "music_class": "Jazz Night"},
+			"/api/park-slots":            {"number": "702", "name": "Back desk", "music_class": "Jazz Night"},
+			"/api/calling/call-handling": {"music_on_hold_class": "Jazz Night"},
+		} {
+			method := "POST"
+			if path == "/api/calling/call-handling" {
+				method = "PATCH"
+			}
+			if a := owner.do(method, path, body); a.status != 400 || a.code() == "music_class_not_found" {
+				t.Errorf("%s with a bad name: %d %s", path, a.status, a.raw)
+			}
+		}
+		owner.do("PATCH", "/api/calling/call-handling", map[string]any{"music_on_hold_class": "fernhill-lobby"}).want(t, 200, "call handling")
+	})
+}

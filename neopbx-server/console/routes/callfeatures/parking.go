@@ -14,6 +14,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/music"
 	"github.com/neodeskapp/neopbx/neopbx-server/parking"
 )
 
@@ -248,6 +249,9 @@ func (h *handlers) createSlot(w http.ResponseWriter, r *http.Request) {
 	}
 	var id int64
 	if !h.write(w, r, "create", func(tx *store.Tx) error {
+		if err := music.CheckClass(r.Context(), h.d.Store, h.d.Media, tx, x.MusicClass); err != nil {
+			return err
+		}
 		var err error
 		if id, err = h.parking.Create(r.Context(), tx, x); err != nil {
 			return err
@@ -287,6 +291,11 @@ func (h *handlers) updateSlot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.write(w, r, "update", func(tx *store.Tx) error {
+		if x.MusicClass != before.MusicClass {
+			if err := music.CheckClass(r.Context(), h.d.Store, h.d.Media, tx, x.MusicClass); err != nil {
+				return err
+			}
+		}
 		if err := h.parking.Update(r.Context(), tx, x); err != nil {
 			return err
 		}

@@ -35,6 +35,11 @@ func init() {
 			Name: "create-bad-strategy", Method: "POST", Path: "/api/queues", Roles: contract.Roles("owner"),
 			Body: map[string]any{"number": "871", "name": "Bad", "strategy": "loudest"}, BadBody: "strategy is not one of the list",
 		},
+		// A class that does not exist would play the default class without a word (#2297)
+		contract.Case{
+			Name: "create-unknown-music", Method: "POST", Path: "/api/queues", Roles: contract.Roles("owner"),
+			Body: map[string]any{"number": "872", "name": "Jazz", "music_class": "jazz-night"},
+		},
 		contract.Case{Name: "read", Path: "/api/queues/{queue}"},
 		contract.Case{
 			Name: "update", Method: "PATCH", Path: "/api/queues/{queue}",
