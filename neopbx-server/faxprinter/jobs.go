@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"runtime"
 	"slices"
 	"sync"
 	"time"
@@ -300,6 +301,43 @@ func printoutOf(name string, work *admission, read func(each func(GrayPage) erro
 	if err != nil {
 		return nil, err
 	}
+	if p.tiff, err = document.WriteTIFF(p.Pages); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+// printoutOfPages makes a printout of n pages that page(i) makes, as many at
+// a time as the computer has cores and never more than that in memory, in
+// their order.
+func printoutOfPages(name string, work *admission, n int, page func(i int) (*document.Page, error)) (*Printout, error) {
+	if n > MaxPages {
+		return nil, ErrTooManyPages
+	}
+	if work == nil {
+		work = &admission{id: newID(), received: time.Now()}
+	}
+	p := &Printout{ID: work.id, Name: name, Received: work.received, Pages: make([]*document.Page, n)}
+	errs := make([]error, n)
+	step := max(1, min(runtime.NumCPU(), 8))
+	for start := 0; start < n; start += step {
+		end := min(n, start+step)
+		var wg sync.WaitGroup
+		for i := start; i < end; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				p.Pages[i], errs[i] = page(i)
+			}()
+		}
+		wg.Wait()
+		for i := start; i < end; i++ {
+			if errs[i] != nil {
+				return nil, errs[i]
+			}
+		}
+	}
+	var err error
 	if p.tiff, err = document.WriteTIFF(p.Pages); err != nil {
 		return nil, err
 	}
