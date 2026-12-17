@@ -319,7 +319,7 @@ void main() {
       await click(4);
       await click(1); // The state line does nothing.
       await item.callMethod('org.kde.StatusNotifierItem', 'Activate', [const DBusInt32(0), const DBusInt32(0)]);
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await _until(() => clicks.length >= 2, 'the two clicks');
       expect(clicks, ['quit', SystemTray.activate]);
 
       // A new menu: the panel hears of it and reads it again.
@@ -407,9 +407,10 @@ void main() {
         await onLinux(tester, () async {
           final updates = _Updates(outcome);
           container = start(there: true, hidden: true, updates: updates);
-          await Future<void>.delayed(const Duration(milliseconds: 300));
+          await _until(() => tray.sets.isNotEmpty, 'the tray');
           tray.click(TrayAction.quit);
-          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await _until(() => updates.asked == 1, 'the install asked');
+          if (quits) await _until(() => window.events.contains('quit'), 'the quit');
           expect(updates.asked, 1);
           expect(window.events.where((e) => e == 'quit'), quits ? hasLength(1) : isEmpty);
         });
@@ -419,7 +420,7 @@ void main() {
     testWidgets('with a tray: closing hides, a start at sign-in goes to the tray, the menu acts', (tester) async {
       await onLinux(tester, () async {
         container = start(there: true, hidden: true);
-        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await _until(() => tray.sets.isNotEmpty && window.events.isNotEmpty, 'the tray and the hidden window');
         expect(tray.sets, hasLength(1));
         expect(tray.sets.single.tooltip, 'NeoPBX: Ready to call');
         expect(window.closeToTray, isTrue);
@@ -427,21 +428,22 @@ void main() {
 
         tray.click('call:+49 30 23125 202');
         tray.click(SystemTray.activate);
-        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await _until(() => calls.called.isNotEmpty && window.events.contains('show'), 'the call and the window');
         expect(calls.called, ['+49 30 23125 202']);
         expect(window.events, ['hide', 'show']);
         expect(container.read(stripProvider).expanded, isTrue);
 
         tray.click(TrayAction.quit);
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        expect(window.events.last, 'quit');
+        await _until(() => window.events.last == 'quit', 'the quit');
       });
     });
 
     testWidgets('without a tray the window stays and closes as usual', (tester) async {
       await onLinux(tester, () async {
         container = start(there: false, hidden: true);
-        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await _until(() => tray.sets.isNotEmpty, 'the tray');
+        // Nothing hides the window later either
+        await Future<void>.delayed(const Duration(milliseconds: 100));
         expect(tray.sets, hasLength(1));
         expect(window.closeToTray, isFalse);
         expect(window.events, isEmpty);
@@ -459,7 +461,7 @@ void main() {
           count: 0,
         );
         container = start(there: true, hidden: false, shown: ringing);
-        await Future<void>.delayed(const Duration(milliseconds: 1500));
+        await _until(() => tray.sets.length >= 3, 'the lamp blinking');
         final icons = tray.sets.map((s) => s.icon).toSet();
         expect(tray.sets.length, greaterThanOrEqualTo(3));
         expect(icons, hasLength(2), reason: 'lamp on, lamp off, again');
@@ -469,6 +471,17 @@ void main() {
 }
 
 typedef Color = ui.Color;
+
+/// Waits until [done] holds, at most [limit]. What the tray and the window do
+/// runs on its own time, slower on a busy computer: a fixed wait failed there
+/// (#2299).
+Future<void> _until(bool Function() done, String what, {Duration limit = const Duration(seconds: 10)}) async {
+  final end = DateTime.now().add(limit);
+  while (!done()) {
+    if (DateTime.now().isAfter(end)) fail('$what did not happen within ${limit.inSeconds} s');
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+}
 
 /// Updates whose install on Quit ends as given.
 class _Updates extends Updates {
