@@ -890,6 +890,7 @@
     "push_test_rate_limited": "Kamu baru saja mengirim beberapa notifikasi uji. Tunggu satu menit lalu coba lagi.",
     "queue_agent_invalid": "Seorang agen bukan ekstensi departemen antrean, tercantum dua kali, atau tingkat keahliannya di luar 1 sampai 5.",
     "queue_agent_signed_out": "Agen ini keluar dari antrean. Masukkan agen sebelum menjeda atau melanjutkannya di sana.",
+    "queue_break_other_queues": "Istirahat juga akan mengeluarkan agen ini dari antrean yang tidak Anda awasi. Sebagai gantinya, keluarkan agen dari antrean ini.",
     "queue_callback_invalid": "Pengaturan panggilan balik tidak valid: satu tombol, tunggu hingga satu jam, dan awalan hingga empat digit.",
     "queue_closed": "Antrean tutup sesuai jam kerjanya. Kamu bisa masuk saat antrean buka.",
     "queue_language_invalid": "Bahasa pesan suara bukan kode bahasa seperti de atau en.",

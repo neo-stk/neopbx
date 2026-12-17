@@ -94,6 +94,9 @@ type liveBoardAgentQueue struct {
 	// queue's card and the agent's row count with.
 	Free      bool `json:"free"`
 	MayChange bool `json:"may_change"`
+	// MayBreak: the person may start or end the agent's break through
+	// this queue, which holds in every queue of the agent (#567)
+	MayBreak bool `json:"may_break"`
 	// ByStatus is set while the agent's status logged them out of the
 	// queue (the status's queues mode, #321); they come back in when a
 	// status that does not log out follows.
@@ -366,6 +369,10 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		reads.talking, reads.monitored = agentCallsOf(calls)
+		if reads.reach, err = h.breakReachOf(r); err != nil {
+			routeutil.Internal(w, r, "break reach", err)
+			return
+		}
 		slices.SortStableFunc(qList, func(a, b queuestore.Queue) int {
 			if len(a.Number) != len(b.Number) {
 				return len(a.Number) - len(b.Number)
@@ -428,6 +435,7 @@ func (h *handlers) liveBoard(w http.ResponseWriter, r *http.Request) {
 					Answered:    ma.Answered,
 					Free:        isFree,
 					MayChange:   mq.MayChangeAgents,
+					MayBreak:    ma.MayBreak,
 					ByStatus:    !ma.LoggedIn && byStatus[mq.ID+":"+ma.ExtensionID],
 				})
 			}

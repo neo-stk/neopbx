@@ -890,6 +890,7 @@
     "push_test_rate_limited": "Je hebt net meerdere testmeldingen gestuurd. Wacht een minuut en probeer het opnieuw.",
     "queue_agent_invalid": "Een agent is geen toestel van de afdeling van de wachtrij, staat er twee keer in of heeft een vaardigheidsniveau buiten 1 tot 5.",
     "queue_agent_signed_out": "Deze agent is afgemeld bij de wachtrij. Meld de agent aan voordat je hem daar pauzeert of laat hervatten.",
+    "queue_break_other_queues": "Een pauze haalt deze agent ook uit wachtrijen die u niet begeleidt. Meld hem in plaats daarvan af bij deze wachtrij.",
     "queue_callback_invalid": "De instellingen voor terugbellen zijn ongeldig: één toets, een wachttijd van hoogstens een uur en een voorvoegsel van hoogstens vier cijfers.",
     "queue_closed": "De wachtrij is gesloten volgens haar openingstijden. Je kunt je aanmelden zodra ze opengaat.",
     "queue_language_invalid": "De taal van de aankondigingen is geen taalcode zoals de of en.",

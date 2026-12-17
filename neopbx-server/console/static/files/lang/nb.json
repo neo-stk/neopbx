@@ -890,6 +890,7 @@
     "push_test_rate_limited": "Du har nettopp sendt flere testvarsler. Vent ett minutt og prøv igjen.",
     "queue_agent_invalid": "En agent er ikke et internnummer i køens avdeling, står oppført to ganger eller har et ferdighetsnivå utenfor 1 til 5.",
     "queue_agent_signed_out": "Denne agenten er logget ut av køen. Logg agenten inn før du setter på pause eller fortsetter der.",
+    "queue_break_other_queues": "En pause ville også ta agenten ut av køer du ikke har tilsyn med. Logg agenten ut av denne køen i stedet.",
     "queue_callback_invalid": "Innstillingene for tilbakeringing er ugyldige: én tast, ventetid på opptil en time og et prefiks på opptil fire sifre.",
     "queue_closed": "Køen er stengt etter åpningstidene sine. Du kan logge inn når den åpner.",
     "queue_language_invalid": "Språket for meldinger er ikke en språkkode som de eller en.",

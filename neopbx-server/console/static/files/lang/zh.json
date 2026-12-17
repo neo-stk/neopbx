@@ -890,6 +890,7 @@
     "push_test_rate_limited": "你刚刚发送了多条测试通知。请等一分钟后再试。",
     "queue_agent_invalid": "有坐席不是队列所属部门的分机、重复列出，或技能等级不在 1 到 5 之间。",
     "queue_agent_signed_out": "该坐席已从队列登出。请先让其登录，再在该队列中暂停或恢复。",
+    "queue_break_other_queues": "休息会让该坐席也退出你不负责的队列。请改为让其退出此队列。",
     "queue_callback_invalid": "回拨设置无效：只能一个按键、等候最多一小时、前缀最多四位数字。",
     "queue_closed": "队列按其办公时间已关闭。开放后即可登录。",
     "queue_language_invalid": "提示音语言不是像 de 或 en 这样的语言代码。",

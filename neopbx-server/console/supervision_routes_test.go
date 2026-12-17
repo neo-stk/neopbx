@@ -1254,3 +1254,79 @@ func TestSupervisorLiveBoardLiveCallsQueuesParkingAndActionsAcrossRolesAndSessio
 		}
 	})
 }
+
+// A break holds in every queue the agent is signed in to, so a supervisor
+// or admin starts or ends it only when they may change the agents of each
+// of those queues; the live answers say where they may (may_break). The
+// agent's own break and the owner are not limited (#567).
+func TestABreakReachesOnlyQueuesThePersonMayChange(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		q, anna, _ := supervisedQueue(t, s, owner)
+		owner.do("PUT", "/api/queues/"+q+"/supervisors", map[string]any{"extension_ids": []string{anna}}).want(t, 200, "supervisor")
+		// Ben has an account of his own, and is an agent of Support and of
+		// a queue of another department
+		benUser := s.addUser(owner, "ben", "", "user")
+		ben := owner.do("POST", "/api/extensions", map[string]any{"number": "203", "name": "Ben B", "account_id": benUser}).want(t, 201, "ben").data()["id"].(string)
+		owner.do("PATCH", "/api/queues/"+q, map[string]any{"agents": []any{map[string]any{"extension_id": ben}}}).want(t, 200, "agent of Support")
+		sales := s.department(owner, "Sales")
+		q2 := owner.do("POST", "/api/queues", map[string]any{"number": "802", "name": "Sales", "department_id": sales,
+			"agents": []any{map[string]any{"extension_id": ben}}}).want(t, 201, "Sales queue").data()["id"].(string)
+		a := s.login("anna", "anna-password", "192.0.2.182")
+		path := "/api/supervisor/queues/" + q + "/agents/" + ben
+		mayBreak := func(c *client) any {
+			t.Helper()
+			for _, it := range c.do("GET", "/api/supervisor/queues/"+q, nil).want(t, 200, "live").data()["agents"].([]any) {
+				if m := it.(map[string]any); m["extension_id"] == ben {
+					return m["may_break"]
+				}
+			}
+			t.Fatal("Ben is not on the queue")
+			return nil
+		}
+
+		// A supervisor of some of his queues: refused, both ways, with what to do instead
+		r := a.do("PATCH", path, map[string]any{"on_break": true})
+		if r.status != 403 || r.code() != "queue_break_other_queues" || !strings.Contains(string(r.raw), "Log them out of this queue instead") {
+			t.Fatalf("a supervisor of one of his queues started his break: %d %s", r.status, r.raw)
+		}
+		if got := mayBreak(a); got != false {
+			t.Errorf("may_break for a supervisor of one of his queues: %v", got)
+		}
+		owner.do("PATCH", path, map[string]any{"on_break": true}).want(t, 200, "the owner starts the break")
+		if r := a.do("PATCH", path, map[string]any{"on_break": false}); r.status != 403 || r.code() != "queue_break_other_queues" {
+			t.Fatalf("a supervisor of one of his queues ended his break: %d %s", r.status, r.raw)
+		}
+		owner.do("PATCH", path, map[string]any{"on_break": false}).want(t, 200, "the owner ends the break")
+
+		// A manager of Support alone, which Sales is not: refused too
+		s.addUser(owner, "mara", defaultDepartment(t, owner), "manager")
+		mara := s.login("mara", "mara-password", "192.0.2.183")
+		if r := mara.do("PATCH", path, map[string]any{"on_break": true}); r.status != 403 || r.code() != "queue_break_other_queues" {
+			t.Fatalf("a manager of one of his departments started his break: %d %s", r.status, r.raw)
+		}
+
+		// Supervisor of none: the Sales queue stays closed to her
+		if r := a.do("PATCH", "/api/supervisor/queues/"+q2+"/agents/"+ben, map[string]any{"on_break": true}); r.status != 404 {
+			t.Fatalf("a queue she does not supervise: %d %s", r.status, r.raw)
+		}
+
+		// Ben himself takes his own break, whatever his queues
+		b := s.login("ben", "ben-password", "192.0.2.184")
+		b.do("PATCH", "/api/me/agent", map[string]any{"on_break": true}).want(t, 200, "his own break")
+		b.do("PATCH", "/api/me/agent", map[string]any{"on_break": false}).want(t, 200, "his own break ended")
+
+		// A supervisor of all his queues may
+		owner.do("PUT", "/api/queues/"+q2+"/supervisors", map[string]any{"extension_ids": []string{anna}}).want(t, 200, "supervisor of Sales")
+		if got := mayBreak(a); got != true {
+			t.Errorf("may_break for a supervisor of all his queues: %v", got)
+		}
+		a.do("PATCH", path, map[string]any{"on_break": true}).want(t, 200, "a supervisor of all his queues starts the break")
+		a.do("PATCH", path, map[string]any{"on_break": false}).want(t, 200, "and ends it")
+
+		// Signed out of Sales, his break reaches Support alone: the manager of Support may
+		owner.do("PATCH", "/api/supervisor/queues/"+q2+"/agents/"+ben, map[string]any{"logged_in": false}).want(t, 200, "out of Sales")
+		mara.do("PATCH", path, map[string]any{"on_break": true}).want(t, 200, "the manager of Support")
+	})
+}

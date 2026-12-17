@@ -18,7 +18,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="0.0.616"
+VERSION="0.0.621"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -644,6 +644,159 @@ copy_files() {
 	ok "Wrote $DIR/compose.yml and $DIR/neopbx-docker.sh"
 }
 
+# ---- Images by digest (#121) ----
+# compose.yml's defaults name each image by tag and, where one is known, by
+# digest (tag@sha256:...): the meetings' images always, the server's and
+# Asterisk's in a release (install/pin-digests.sh writes them). A tag set in
+# .env replaces the default whole, so that image is taken by tag alone,
+# whoever starts the stack (this script, or docker compose by hand). The
+# script sets such a tag itself, as a marked pair of lines, in two cases:
+# images loaded with --images-from carry no registry digest (the server's
+# and Asterisk's, and each meetings image a tarball brought; an update
+# without --images-from removes the lines), and a rollback runs the image
+# from before the update under its tag (the next update removes them).
+# Every image taken by tag instead of its digest says so in one line at
+# install, update and status.
+
+# IMAGE_TAGS: each image's tag setting and its name
+IMAGE_TAGS="SERVER_TAG:server ASTERISK_TAG:Asterisk LIVEKIT_TAG:LiveKit VALKEY_TAG:Valkey LIVEKIT_SIP_TAG:LiveKit-SIP EGRESS_TAG:Egress"
+
+PIN_LOADED="# Set by neopbx-docker.sh: images loaded with --images-from carry no registry digest, so the next line takes this one by tag. An update without --images-from removes both lines."
+PIN_ROLLBACK="# Set by neopbx-docker.sh rollback: the next line takes the image from before the update by tag. The next update removes both lines."
+
+# compose_default TAG_KEY: the default compose.yml names for the tag
+compose_default() {
+	sed -n "s/.*\${$1:-\([^}]*\)}.*/\1/p" "$DIR/compose.yml" 2>/dev/null | head -n 1
+}
+
+# pinned_default TAG_KEY: compose.yml names the image by digest too
+pinned_default() {
+	case "$(compose_default "$1")" in *@sha256:*) return 0 ;; esac
+	return 1
+}
+
+# tag_set_by TAG_KEY: who set the tag in .env, by its last line: loaded,
+# rollback (the script's marked lines), user, or nothing for none or an
+# empty value, which compose takes as the default
+tag_set_by() {
+	[ -f "$DIR/.env" ] || return 0
+	awk -v key="$1" -v loaded="$PIN_LOADED" -v rollback="$PIN_ROLLBACK" '
+		$0 ~ "^[[:space:]]*(export[[:space:]]+)?" key "=" {
+			value = $0
+			sub(/^[^=]*=/, "", value)
+			gsub(/["\047[:space:]]/, "", value)
+			who = (value == "") ? "" : (prev == loaded ? "loaded" : (prev == rollback ? "rollback" : "user"))
+		}
+		{ prev = $0 }
+		END { print who }' "$DIR/.env"
+}
+
+# unpin_tags MARKER: the pairs of lines the script wrote with that marker
+# leave .env
+unpin_tags() {
+	[ -f "$DIR/.env" ] && grep -qxF "$1" "$DIR/.env" || return 0
+	local tmp
+	tmp=$(mktemp "$DIR/.env.XXXXXX")
+	awk -v pin="$1" '$0 == pin { skip = 1; next } skip { skip = 0; next } { print }' "$DIR/.env" >"$tmp"
+	chmod --reference="$DIR/.env" "$tmp" 2>/dev/null || chmod 0640 "$tmp"
+	chown --reference="$DIR/.env" "$tmp" 2>/dev/null || true
+	mv -f "$tmp" "$DIR/.env"
+}
+
+# pin_tag TAG_KEY MARKER: .env takes the image by its tag alone, as a
+# marked pair of lines; a tag the admin set stays as it is
+pin_tag() {
+	pinned_default "$1" || return 0
+	local by tag
+	by=$(tag_set_by "$1")
+	case "$by:$2" in
+	user:*) return 0 ;;
+	loaded:"$PIN_LOADED" | rollback:"$PIN_ROLLBACK") return 0 ;;
+	esac
+	tag=$(compose_default "$1")
+	if [ -s "$DIR/.env" ] && [ -n "$(tail -c 1 "$DIR/.env")" ]; then
+		printf '\n' >>"$DIR/.env"
+	fi
+	printf '%s\n%s=%s\n' "$2" "$1" "${tag%@sha256:*}" >>"$DIR/.env"
+}
+
+# pin_loaded_images: with --images-from the server's and Asterisk's images
+# are taken by tag, before anything names them; without, the lines an
+# earlier --images-from wrote go
+pin_loaded_images() {
+	if [ -z "$IMAGES_FROM" ]; then
+		unpin_tags "$PIN_LOADED"
+		return 0
+	fi
+	pin_tag SERVER_TAG "$PIN_LOADED"
+	pin_tag ASTERISK_TAG "$PIN_LOADED"
+}
+
+# pin_loaded_others: after the tarballs are loaded, each other image
+# compose.yml names by digest that is now here under its tag is taken by
+# that tag (a loaded tarball has no registry digest); one no tarball
+# brought keeps its digest
+pin_loaded_others() {
+	[ -n "$IMAGES_FROM" ] || return 0
+	local pair key image tag
+	for pair in $IMAGE_TAGS; do
+		key=${pair%%:*}
+		case "$key" in SERVER_TAG | ASTERISK_TAG) continue ;; esac
+		pinned_default "$key" || continue
+		image=$(compose_default "${key%_TAG}_IMAGE")
+		tag=$(compose_default "$key")
+		docker image inspect "$image:${tag%@sha256:*}" >/dev/null 2>&1 || continue
+		pin_tag "$key" "$PIN_LOADED"
+	done
+}
+
+# check_image_tags: a tag in .env that names a digest names a whole one
+check_image_tags() {
+	local pair key value
+	for pair in $IMAGE_TAGS; do
+		key=${pair%%:*}
+		value=$(env_get "$key")
+		case "$value" in
+		*@*)
+			[[ $value =~ @sha256:[0-9a-f]{64}$ ]] || die "$key=$value in $DIR/.env names a digest that is not @sha256: and 64 hex digits." \
+				"Write it as $key=<tag>@sha256:<digest>, or the tag alone."
+			;;
+		esac
+	done
+}
+
+# digest_notes: one line for each image compose.yml names by digest that
+# runs by tag here, and why
+digest_notes() {
+	local pair key name value
+	for pair in $IMAGE_TAGS; do
+		key=${pair%%:*}
+		name=${pair#*:}
+		name=${name//-/ }
+		pinned_default "$key" || continue
+		value=$(env_get "$key")
+		case "$(tag_set_by "$key")" in
+		loaded) warn "The $name's image is taken from the loaded images (--images-from), by tag $value, not by the release's digest." ;;
+		rollback) warn "The $name's image is the one from before the last update (rollback), taken by tag $value, not by the release's digest; the next update takes the release's again." ;;
+		user)
+			case "$value" in
+			*@sha256:*) ;;
+			*) warn "The $name's image is taken by tag ($key=$value), not by the release's digest. Remove $key from $DIR/.env to go back to it." ;;
+			esac
+			;;
+		esac
+	done
+	return 0
+}
+
+# image_tag_of SERVICE: the image compose runs for the service, by tag
+# alone, as docker tag takes it
+image_tag_of() {
+	local ref
+	ref=$(image_of "$1")
+	printf '%s\n' "${ref%@sha256:*}"
+}
+
 # ---- Images ----
 
 # image_of SERVICE: the image compose runs for the service
@@ -670,10 +823,9 @@ get_images() {
 	else
 		step "Pulling $server and $asterisk"
 		if ! compose pull --quiet; then
-			die "The images could not be pulled." \
-				"NeoPBX has no release yet, and its packages on ghcr.io are private." \
-				"Sign in with a token that may read them (docker login ghcr.io), or load" \
-				"images with --images-from DIR (tarballs made by docker save)."
+			die "The images could not be pulled: $server, $asterisk." \
+				"Check this machine's connection to the registry, and any tag or digest .env sets (SERVER_TAG, ASTERISK_TAG)." \
+				"Or load images with --images-from DIR (tarballs made by docker save)."
 		fi
 	fi
 	local image
@@ -1043,11 +1195,15 @@ cmd_install() {
 	# second install refuses them, and update would not make the owner
 	trap 'install_failed $?' EXIT
 	copy_files
+	check_image_tags
+	pin_loaded_images
 	apply_sip_firewall
 	make_folders
 	# Before the server listens: the first-run setup asks for this code
 	make_setup_code || true
 	get_images
+	pin_loaded_others
+	digest_notes
 	step "Starting NeoPBX"
 	compose up -d
 	wait_healthy "$SERVER_CONTAINER" "$ASTERISK_CONTAINER"
@@ -1361,7 +1517,8 @@ rollback_asterisk() {
 		return 0
 	fi
 	[ "$calls" -eq 0 ] || warn "Ending $shown call(s): Asterisk gets its image from before the update (--force)."
-	docker tag "$image" "$(image_of asterisk)"
+	pin_tag ASTERISK_TAG "$PIN_ROLLBACK"
+	docker tag "$image" "$(image_tag_of asterisk)"
 	compose up -d --no-deps --force-recreate asterisk
 	WAIT_HINT="Its image is the one from before the update; the next update installs the new one again."
 	wait_healthy "$ASTERISK_CONTAINER"
@@ -1375,7 +1532,7 @@ rollback_asterisk() {
 # server opens it (a migration that failed); it keeps it as it lies in the
 # backup folder instead of a safety backup.
 restore_with() {
-	docker tag "$1" "$(image_of server)"
+	docker tag "$1" "$(image_tag_of server)"
 	compose run --rm --no-deps -T server neopbx-server restore "/var/lib/neopbx/backups/$2" --yes --database-as-is </dev/null
 }
 
@@ -1418,6 +1575,9 @@ cmd_rollback() {
 	ask "Go back to the version from before the update?" || die "Nothing changed."
 	local new
 	new=$(docker image inspect -f '{{.Id}}' "$(image_of server)" 2>/dev/null || true)
+	# The image from before goes under the server's name, which compose
+	# then has to take by tag, not by the release's digest
+	pin_tag SERVER_TAG "$PIN_ROLLBACK"
 	step "Stopping the server; Asterisk keeps running"
 	compose stop server
 	# The image from before wrote the backup and restores it without
@@ -1427,7 +1587,7 @@ cmd_rollback() {
 	if ! restore_with "$server" "$file"; then
 		step "Restoring $file with the server of the update"
 		if [ -z "$new" ] || ! restore_with "$new" "$file"; then
-			[ -z "$new" ] || docker tag "$new" "$(image_of server)"
+			[ -z "$new" ] || docker tag "$new" "$(image_tag_of server)"
 			compose up -d --no-deps server
 			if healthy_within "$HEALTH_TIMEOUT" "$SERVER_CONTAINER"; then
 				die "The restore failed, so nothing was put back; the server runs the new version again." \
@@ -1437,7 +1597,7 @@ cmd_rollback() {
 				"What the restore left: cd $DIR && docker compose run --rm --no-deps server neopbx-server restore --status" \
 				"Its log: neopbx-docker.sh logs server"
 		fi
-		docker tag "$server" "$(image_of server)"
+		docker tag "$server" "$(image_tag_of server)"
 	fi
 	local moved
 	moved=$(move_after_update "$at" "$moved_to")
@@ -1460,6 +1620,11 @@ cmd_update() {
 	[ -f "$DIR/compose.yml" ] || [ -f "$SCRIPT_DIR/compose.yml" ] || die "NeoPBX is not installed in $DIR."
 	[ -f "$DIR/.env" ] || die "NeoPBX is not installed in $DIR: .env is missing." "Install it: neopbx-docker.sh install"
 	copy_files
+	# The images by tag or digest before anything names them: the firewall
+	# helper's file below takes the server's image (#121)
+	check_image_tags
+	unpin_tags "$PIN_ROLLBACK"
+	pin_loaded_images
 	apply_sip_firewall
 	write_env
 	check_rtp_range update
@@ -1473,6 +1638,8 @@ cmd_update() {
 	# asks for this code
 	make_setup_code || true
 	get_images
+	pin_loaded_others
+	digest_notes
 	local old_server
 	old_server=$(docker inspect -f '{{.Image}}' "$SERVER_CONTAINER" 2>/dev/null || true)
 	if [ -n "$old_server" ] && [ "$old_server" != "$(docker image inspect -f '{{.Id}}' "$(image_of server)" 2>/dev/null)" ]; then
@@ -1556,7 +1723,7 @@ running_images() {
 remove_old_images() {
 	local keep repo line ref id removed=0
 	keep=" $(printf '%s\n' "$@" | xargs) $(running_images | xargs) "
-	for repo in "$(image_of server)" "$(image_of asterisk)"; do
+	for repo in "$(image_tag_of server)" "$(image_tag_of asterisk)"; do
 		repo=${repo%:*}
 		[ -n "$repo" ] || continue
 		while read -r line; do
@@ -1578,6 +1745,7 @@ cmd_status() {
 	say ""
 	say "Server:   $(health_of "$SERVER_CONTAINER")  $(image_of server)"
 	say "Asterisk: $(health_of "$ASTERISK_CONTAINER")  $(image_of asterisk)"
+	digest_notes
 	say "Health:   $(api /api/health 2>/dev/null || echo 'no answer')"
 	if running "$ASTERISK_CONTAINER"; then
 		say "Calls:    $(active_calls || echo unknown) up"

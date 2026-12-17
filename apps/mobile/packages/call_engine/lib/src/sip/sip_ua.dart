@@ -21,6 +21,9 @@ class SipUaConfig {
     this.reconnectMax = const Duration(seconds: 30),
     this.transactionTimeout = const Duration(seconds: 32),
     this.userAgent = 'NeoPBX mobile',
+    this.registerAnswerTimeout = const Duration(seconds: 6),
+    this.restartRetry = const Duration(milliseconds: 500),
+    this.restartRetries = 60,
   }) : socketHeaders = Map<String, String>.unmodifiable(socketHeaders);
 
   final Uri socketUri;
@@ -35,6 +38,49 @@ class SipUaConfig {
   final Duration reconnectMax;
   final Duration transactionTimeout;
   final String userAgent;
+
+  /// How long a new socket waits for the first answer to its REGISTER
+  /// before a fresh socket takes over: a socket that opened but answered
+  /// nothing held the phone back for 19 s (#2311).
+  final Duration registerAnswerTimeout;
+
+  /// After the server said it restarts with the keeper holding the device
+  /// ([sipCloseRestartHeld], a restart or an update), the
+  /// socket opens again every [restartRetry], at most [restartRetries]
+  /// times, instead of backing off as after a network error.
+  final Duration restartRetry;
+  final int restartRetries;
+}
+
+/// The close a server sends when it restarts while the SIP keeper holds the
+/// client's connection to the phone system (4012, docs/web-caller.md): the
+/// registration and the calls wait in the keeper, so the client reconnects
+/// at once and keeps the phone ready (#2311). Every other close, going away
+/// (1001) included, is a lost connection.
+const int sipCloseRestartHeld = 4012;
+
+/// The close a client sends when it gives up a socket that stalled and opens
+/// a new one at once (4010): the server leaves the connection to the phone
+/// system to the keeper for the new socket instead of ending it (#2311).
+const int sipCloseComingBack = 4010;
+
+/// A step of a socket's start, for the log: where a connect or a
+/// registration stalled (#2311).
+enum SipStep {
+  /// The WebSocket opened; ms since the connect began.
+  socketOpen,
+
+  /// The socket's first REGISTER went out; ms since the socket opened.
+  registerSent,
+
+  /// The first answer to it came; ms since it went out, with its status.
+  registerAnswer,
+
+  /// No answer within the registration's timeout: a fresh socket follows.
+  registerStalled,
+
+  /// The server restarts and the SIP keeper holds the connection (4012).
+  serverRestart,
 }
 
 /// Dialog identifiers needed for an RFC 3891 `Replaces` header.
@@ -191,6 +237,14 @@ abstract interface class SipUserAgent {
 
   /// Incoming SIP INVITE arrived.
   set onIncomingCall(void Function(SipCallSession session)? handler);
+
+  /// Each [SipStep] of a socket's start, with its milliseconds and, for an
+  /// answer, its status.
+  set onStep(void Function(SipStep step, int ms, int? status)? handler);
+
+  /// Whether the socket to the server is open: during a server's restart the
+  /// phone stays registered while it is not (#2311).
+  bool get isConnected;
 
   /// Starts connecting and registering.
   void start();

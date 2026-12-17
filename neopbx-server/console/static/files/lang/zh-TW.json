@@ -890,6 +890,7 @@
     "push_test_rate_limited": "你剛剛傳送了多則測試通知。請等一分鐘後再試。",
     "queue_agent_invalid": "有客服人員不是佇列所屬部門的分機、重複列出，或技能等級不在 1 到 5 之間。",
     "queue_agent_signed_out": "此客服人員已登出佇列。請先讓其登入，再在該佇列中暫停或恢復。",
+    "queue_break_other_queues": "休息會讓此客服人員也退出你不負責的佇列。請改為讓其登出此佇列。",
     "queue_callback_invalid": "回撥設定無效：只能一個按鍵、等候最多一小時、字首最多四位數。",
     "queue_closed": "佇列依其辦公時間已關閉。開放後即可登入。",
     "queue_language_invalid": "提示音語言不是像 de 或 en 這樣的語言代碼。",

@@ -890,6 +890,7 @@
     "push_test_rate_limited": "Você acabou de enviar várias notificações de teste. Aguarde um minuto e tente de novo.",
     "queue_agent_invalid": "Um agente não é extensão do departamento da fila, aparece duas vezes ou tem um nível de competência fora de 1 a 5.",
     "queue_agent_signed_out": "Este agente está desconectado da fila. Conecte-o antes de pausá-lo ou retomá-lo nela.",
+    "queue_break_other_queues": "Uma pausa também retiraria este agente de filas que não supervisiona. Em vez disso, desligue-o desta fila.",
     "queue_callback_invalid": "As definições de chamada de retorno não são válidas: uma tecla, uma espera até uma hora e um prefixo até quatro dígitos.",
     "queue_closed": "A fila está fechada pelo seu horário. Pode entrar quando ela abrir.",
     "queue_language_invalid": "O idioma das mensagens não é um código de idioma como de ou en.",
