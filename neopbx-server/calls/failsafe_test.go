@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
@@ -216,22 +217,42 @@ func wantInboundTrunk(t *testing.T, pbx *calls.PBX, trunk string) {
 	}
 }
 
-// noDevices is a directory that cannot answer which device called: the
-// store could not be read yet.
-type noDevices struct{ engine.Directory }
-
-func (noDevices) DeviceByResource(context.Context, string) (engine.Device, error) {
-	return engine.Device{}, errors.New("the store could not be read yet")
+// storeNotRead is the engine's directory and routing data before the
+// server read the store once: both fail until read is set.
+type storeNotRead struct {
+	engine.Directory
+	routing engine.RoutingSource
+	read    *atomic.Bool
 }
 
-// An emergency call the engine hands to the failsafe for want of data
-// reaches the emergency trunk, and the journal keeps it as an emergency
-// call (#329).
-func TestAnEmergencyCallTheEngineHandsToTheFailsafeIsJournalledAsOne(t *testing.T) {
+var errNotRead = errors.New("the store was not read yet")
+
+func (s storeNotRead) DeviceByResource(ctx context.Context, resource string) (engine.Device, error) {
+	if !s.read.Load() {
+		return engine.Device{}, errNotRead
+	}
+	return s.Directory.DeviceByResource(ctx, resource)
+}
+
+func (s storeNotRead) Routing(ctx context.Context) (*engine.Routing, error) {
+	if !s.read.Load() {
+		return nil, errNotRead
+	}
+	return s.routing.Routing(ctx)
+}
+
+// Right after a start, before the server read the store once, the engine
+// hands a call to the failsafe with no routing data to judge it by: 112
+// reaches the emergency trunk, the journal keeps the call open without a
+// number, and once the store was read the record says emergency, 112
+// (#329).
+func TestAnEmergencyCallBeforeTheStoreWasReadIsJournalledAsOneOnceItIs(t *testing.T) {
 	t.Parallel()
+	read := &atomic.Bool{}
 	setup := emergencyFormsSetup(false)
-	setup.Extend = func(_ *calls.PBX, _ *engine.Destinations, dir engine.Directory) engine.Directory {
-		return noDevices{dir}
+	setup.Engine = func(_ *calls.PBX, cfg *engine.Config) {
+		s := storeNotRead{Directory: cfg.Directory, routing: cfg.Routing, read: read}
+		cfg.Directory, cfg.Routing = s, s
 	}
 	pbx := calls.Start(t, setup)
 	ctx := pbx.Context()
@@ -245,6 +266,12 @@ func TestAnEmergencyCallTheEngineHandsToTheFailsafeIsJournalledAsOne(t *testing.
 	if len(recs) != 1 || !recs[0].Emergency() || recs[0].Number != "112" {
 		t.Fatalf("the carrier saw %+v", recs)
 	}
+	for _, rec := range pbx.Journal.All() {
+		if !rec.EndedAt.IsZero() || rec.To.Number != "" || rec.Emergency {
+			t.Fatalf("before the store was read the record says: ended %v, to %q, emergency %v", rec.EndedAt, rec.To.Number, rec.Emergency)
+		}
+	}
+	read.Store(true)
 	rec, err := pbx.WaitEnded(ctx, "c1")
 	must(t, err)
 	if rec.Outcome != engine.OutcomeFailsafe || !rec.Emergency || rec.Direction != engine.DirectionEmergency || rec.To.Number != "112" {

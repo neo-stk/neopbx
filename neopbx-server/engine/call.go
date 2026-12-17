@@ -1595,8 +1595,7 @@ func (c *Call) save() {
 	if c.ended && c.judgeLater != "" {
 		// Handed to the failsafe before any routing data: saved once
 		// judged (#329)
-		c.e.holdUnjudged(rec, c.judgeLater)
-		c.judgeLater = ""
+		c.e.holdUnjudged(c)
 		return
 	}
 	if err := c.e.cfg.Journal.Save(ctx, rec); err != nil {

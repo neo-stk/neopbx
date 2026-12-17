@@ -192,7 +192,7 @@ type Engine struct {
 	// unjudged are the final records of calls handed to the failsafe
 	// before any routing data was read; judgeTimer looks for the data
 	// (helpline.go, #329).
-	unjudged   []unjudged
+	unjudged   []*Call
 	judgeTimer *timer
 
 	inbox   chan func()

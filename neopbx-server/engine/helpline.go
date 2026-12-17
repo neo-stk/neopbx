@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"context"
 	"errors"
 	"slices"
 	"time"
@@ -121,29 +120,25 @@ func judgeFailsafe(rec *CallRecord, number string, r *Routing) (helpLine bool) {
 	return false
 }
 
-// unjudged is the record of a call the engine handed to the failsafe
-// before it had any routing data, with the number it dialled.
-type unjudged struct {
-	rec    CallRecord
-	number string
-}
-
 // unjudgedRetry is how often the engine looks for routing data to judge
-// the records it holds.
+// the calls it holds back.
 const unjudgedRetry = time.Second
 
-// holdUnjudged keeps the final record of a call handed to the failsafe
+// holdUnjudged holds back the record of a call handed to the failsafe
 // before any routing data was read: the journal keeps the call open,
-// without a number, until judgeHeld can judge it (#329).
-func (e *Engine) holdUnjudged(rec CallRecord, number string) {
-	e.unjudged = append(e.unjudged, unjudged{rec: rec, number: number})
+// without a number, until judgeHeld judges it (#329). Every save of the
+// call meanwhile waits too.
+func (e *Engine) holdUnjudged(c *Call) {
+	if !slices.Contains(e.unjudged, c) {
+		e.unjudged = append(e.unjudged, c)
+	}
 	if e.judgeTimer == nil {
 		e.judgeTimer = e.after(unjudgedRetry, e.judgeHeld)
 	}
 }
 
-// judgeHeld judges and saves the records holdUnjudged keeps once routing
-// data is there, and looks again later while it is not.
+// judgeHeld judges and saves the calls holdUnjudged holds back once
+// routing data is there, and looks again later while it is not.
 func (e *Engine) judgeHeld() {
 	e.judgeTimer = nil
 	r := e.lastRouting()
@@ -153,23 +148,18 @@ func (e *Engine) judgeHeld() {
 	}
 	held := e.unjudged
 	e.unjudged = nil
-	for _, u := range held {
-		rec := u.rec
-		if judgeFailsafe(&rec, u.number, r) {
-			for i := range rec.Legs {
-				if rec.Legs[i].ExtensionID == "" && i > 0 {
-					rec.Legs[i].Number = ""
-				}
-			}
+	for _, c := range held {
+		number := c.judgeLater
+		c.judgeLater = ""
+		if judgeFailsafe(&c.rec, number, r) {
+			// Its record leaves out the number, as for every call to a
+			// help line (scrubHelpLine)
+			c.helpLine = true
 		}
-		if rec.Emergency {
-			e.log.Warn("emergency call taken by the failsafe", "call", rec.ID, "number", e.loggable(rec.To.Number))
+		if c.rec.Emergency {
+			c.Logger().Warn("emergency call taken by the failsafe", "number", e.loggable(c.rec.To.Number))
 		}
-		ctx, cancel := context.WithTimeout(e.runCtx, e.cfg.CommandTimeout)
-		if err := e.cfg.Journal.Save(ctx, rec); err != nil {
-			e.log.Error("could not save the call record", "call", rec.ID, "err", err)
-		}
-		cancel()
+		c.save()
 	}
 }
 
