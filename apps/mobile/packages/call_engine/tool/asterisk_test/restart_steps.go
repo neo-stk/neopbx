@@ -30,8 +30,7 @@ func (c *controlServer) addRestartSteps(mux *http.ServeMux) {
 }
 
 // canRestart says whether the restart cases can run. ci.yml sets the restart
-// command on main and nightly only: they take about a minute and a half, too
-// long for every pull request.
+// command in the nightly run and in runs started by hand only.
 func canRestart(w http.ResponseWriter, _ *http.Request) {
 	available := os.Getenv("CALL_ENGINE_RESTART_CMD") != ""
 	if !available {

@@ -37,8 +37,8 @@ CI builds once this way for both runs. Leave it out for screenshots of a product
 `restart` sends the server SIGTERM, as an update does, waits the given seconds (none by default)
 and starts it again with the same settings, data and port, so apps and a SIP keeper find it
 again. The desktop app's calling test uses it with a SIP keeper at `/run/neopbx-sip-keeper/sock`
-to show that calls go on through a restart (#2311). CI runs those cases on main and nightly only,
-since they take about a minute and a half.
+to show that calls go on through a restart (#2311). CI runs those cases in the nightly run and in runs
+started by hand only.
 
 Each instance has a name (lower-case letters, digits and dashes) and a folder
 `${RUNNER_TEMP:-$TMPDIR}/neopbx-stack-<name>` with `data/`, `secrets/` (mode 0700), `mail/` (mode

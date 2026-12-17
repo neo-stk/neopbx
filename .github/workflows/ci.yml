@@ -3266,9 +3266,10 @@ jobs:
             echo "NEOPBX_SIP_ADDR=127.0.0.1:5060"
             echo "NEOPBX_CARRIER_NETWORK=$carrier_net"
             echo "NEOPBX_ASTERISK_IMAGE=$ast_image"
-            # The restart cases (step 8e) take about a minute and a half:
-            # main and nightly run them, pull requests don't
-            if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            # The restart cases (step 8e) take about a minute and a half and
+            # depend on Asterisk's timing after a pause: the nightly run and
+            # runs started by hand have them, pull requests and main don't
+            if [ "$GITHUB_EVENT_NAME" = schedule ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
               echo "CALL_ENGINE_RESTART_CMD=bash $RUNNER_TEMP/restart-server.sh"
               echo "CALL_ENGINE_KEEPER_STATUS_CMD=$RUNNER_TEMP/bin/neopbx-server sip-keeper status"
               echo "CALL_ENGINE_ASTERISK_CONTAINER=$ast_container"

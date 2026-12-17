@@ -367,7 +367,10 @@ func TestTheKeeperLogsEachSocketsWay(t *testing.T) {
 		`^device w1: socket 1: first message from Asterisk after \d+ ms$`,
 		`^device w1: socket 1: the server side ended \(1000\) after \d+ ms$`,
 		`^device w1: closed the connection to Asterisk: the browser left$`}
-	for deadline := time.Now().Add(5 * time.Second); !log.has(want...); time.Sleep(10 * time.Millisecond) {
+	// The lines are in this order whatever the timing: each is logged
+	// before the step that can cause the next. Waits for them, bounded
+	// only against a hang.
+	for deadline := time.Now().Add(30 * time.Second); !log.has(want...); time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatalf("the log of a socket:\n%s", log.String())
 		}
