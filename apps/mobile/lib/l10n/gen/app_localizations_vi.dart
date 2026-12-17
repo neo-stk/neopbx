@@ -1652,10 +1652,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopFaxPopupMore => 'Tùy chọn khác';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'Tài khoản này không được gửi fax. Chưa có gì được gửi.';
+
+  @override
   String get desktopFaxPopupPrintout => 'Bản in';
 
   @override
   String get desktopFaxPopupReceiving => 'Đang nhận bản in';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'Đang chờ hệ thống điện thoại.';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Bản in hiển thị chậm hơn khoảng một giây.';

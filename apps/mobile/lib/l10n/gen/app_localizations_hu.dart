@@ -1659,10 +1659,16 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopFaxPopupMore => 'További lehetőségek';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'Ez a fiók nem küldhet faxot. Semmi sem lett elküldve.';
+
+  @override
   String get desktopFaxPopupPrintout => 'Nyomat';
 
   @override
   String get desktopFaxPopupReceiving => 'A nyomat fogadása';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'Várakozás a telefonrendszerre.';
 
   @override
   String get desktopFaxPreviewReadyOff => 'A nyomatok körülbelül egy másodperccel később jelennek meg.';

@@ -1640,10 +1640,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopFaxPopupMore => 'その他のオプション';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'このアカウントはファクスを送信できません。何も送信されていません。';
+
+  @override
   String get desktopFaxPopupPrintout => '印刷物';
 
   @override
   String get desktopFaxPopupReceiving => '印刷物を受信しています';
+
+  @override
+  String get desktopFaxPopupWaitingServer => '電話システムを待っています。';
 
   @override
   String get desktopFaxPreviewReadyOff => '印刷物の表示が約 1 秒遅くなります。';

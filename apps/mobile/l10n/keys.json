@@ -489,6 +489,8 @@
   "desktopFaxPopupAnother": "mobile.desktop.fax_popup_another",
   "desktopFaxPopupCancelled": "mobile.desktop.fax_popup_cancelled",
   "desktopFaxPopupMore": "mobile.desktop.fax_popup_more",
+  "desktopFaxPopupNotAllowed": "mobile.desktop.fax_popup_not_allowed",
+  "desktopFaxPopupWaitingServer": "mobile.desktop.fax_popup_waiting_server",
   "desktopFaxPopupPrintout": "mobile.desktop.fax_popup_printout",
   "desktopFaxPopupReceiving": "mobile.desktop.fax_popup_receiving",
   "desktopFaxPrintoutsLostOne": "mobile.desktop.fax_printouts_lost_one",

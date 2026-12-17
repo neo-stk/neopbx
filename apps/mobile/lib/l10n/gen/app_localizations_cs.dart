@@ -1652,10 +1652,16 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopFaxPopupMore => 'Další možnosti';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'Tento účet nesmí odesílat faxy. Nic nebylo odesláno.';
+
+  @override
   String get desktopFaxPopupPrintout => 'Výtisk';
 
   @override
   String get desktopFaxPopupReceiving => 'Přijímá se výtisk';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'Čeká se na telefonní systém.';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Výtisky se zobrazí asi o sekundu později.';

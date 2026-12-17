@@ -3067,6 +3067,12 @@ abstract class AppLocalizations {
   /// **'More options'**
   String get desktopFaxPopupMore;
 
+  /// Product key mobile.desktop.fax_popup_not_allowed
+  ///
+  /// In en, this message translates to:
+  /// **'This account may not send faxes. Nothing was sent.'**
+  String get desktopFaxPopupNotAllowed;
+
   /// Product key mobile.desktop.fax_popup_printout
   ///
   /// In en, this message translates to:
@@ -3078,6 +3084,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Receiving the printout'**
   String get desktopFaxPopupReceiving;
+
+  /// Product key mobile.desktop.fax_popup_waiting_server
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the phone system.'**
+  String get desktopFaxPopupWaitingServer;
 
   /// Product key mobile.desktop.fax_preview_ready_off
   ///

@@ -1653,10 +1653,16 @@ class AppLocalizationsDa extends AppLocalizations {
   String get desktopFaxPopupMore => 'Flere muligheder';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'Denne konto må ikke sende faxer. Intet blev sendt.';
+
+  @override
   String get desktopFaxPopupPrintout => 'Udskrift';
 
   @override
   String get desktopFaxPopupReceiving => 'Modtager udskriften';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'Venter på telefonsystemet.';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Udskrifter vises omkring et sekund senere.';

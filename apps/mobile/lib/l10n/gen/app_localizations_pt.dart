@@ -1659,10 +1659,16 @@ class AppLocalizationsPt extends AppLocalizations {
   String get desktopFaxPopupMore => 'Mais opções';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'Esta conta não pode enviar faxes. Nada foi enviado.';
+
+  @override
   String get desktopFaxPopupPrintout => 'Impressão';
 
   @override
   String get desktopFaxPopupReceiving => 'A receber a impressão';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'À espera do sistema telefónico.';
 
   @override
   String get desktopFaxPreviewReadyOff => 'As impressões aparecem cerca de um segundo mais tarde.';

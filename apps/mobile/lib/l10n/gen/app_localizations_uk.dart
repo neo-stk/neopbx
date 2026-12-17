@@ -1655,10 +1655,16 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopFaxPopupMore => 'Інші параметри';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'Цей обліковий запис не може надсилати факси. Нічого не надіслано.';
+
+  @override
   String get desktopFaxPopupPrintout => 'Роздруківка';
 
   @override
   String get desktopFaxPopupReceiving => 'Отримання роздруківки';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'Очікування телефонної системи.';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Роздруківки з’являються приблизно на секунду пізніше.';
