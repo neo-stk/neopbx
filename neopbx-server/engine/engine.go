@@ -265,10 +265,12 @@ type Engine struct {
 	endWatchers []func(*Call)
 	// connectWatchers run after each connect (OnConnect).
 	connectWatchers []func()
-	// busyWatchers run after a step in which an extension may have become
-	// busy or free (OnBusyChange); busyDue says one is due.
-	busyWatchers []func()
+	// busyWatchers run after a step in which an extension became busy or
+	// free (OnBusyChange); busyDue says a leg came or went, and busy is the
+	// busy set they last saw.
+	busyWatchers []func(changed []string, busy map[string]bool)
 	busyDue      bool
+	busy         map[string]bool
 	moveWatchers []func(c *Call, from, to *Leg)
 	// emergencyWatchers run when a call becomes an emergency call
 	// (OnEmergency).

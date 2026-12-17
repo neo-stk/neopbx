@@ -2,7 +2,6 @@ package queues
 
 import (
 	"context"
-	"maps"
 	"sort"
 	"time"
 )
@@ -166,20 +165,61 @@ func (m *Manager) publish(q *queueState) {
 
 // republish sends the numbers of each queue whose agents' states differ
 // from its last summary: after a call ended, an agent who still had a leg
-// on it when the queue last published is free now.
+// on it when the queue last published is free now. It runs after every
+// leg that comes or goes (#541), so it builds a summary only for a queue
+// that changed.
 func (m *Manager) republish() {
 	if m.opts.Publish == nil || m.eng == nil {
 		return
 	}
 	busy, now := m.eng.BusyExtensions(), m.eng.Now()
 	for _, q := range m.queues {
-		s := m.summary(q, busy, now)
-		if maps.Equal(s.Members, q.published) {
+		if !m.changed(q, busy, now) {
 			continue
 		}
+		s := m.summary(q, busy, now)
 		q.published = s.Members
 		m.opts.Publish(s)
 	}
+}
+
+// republishFor sends the numbers of the queues the extensions are agents of
+// whose states changed with busy, the engine's busy set now: what the
+// engine's OnBusyChange hands over after a leg came or went (#541).
+func (m *Manager) republishFor(exts []string, busy map[string]bool) {
+	if m.opts.Publish == nil || m.eng == nil {
+		return
+	}
+	now := m.eng.Now()
+	for _, q := range m.queues {
+		hit := false
+		for _, ext := range exts {
+			if q.byExt[ext] != nil {
+				hit = true
+				break
+			}
+		}
+		if !hit || !m.changed(q, busy, now) {
+			continue
+		}
+		s := m.summary(q, busy, now)
+		q.published = s.Members
+		m.opts.Publish(s)
+	}
+}
+
+// changed reports whether a queue's agents' states differ from its last
+// summary, without building one.
+func (m *Manager) changed(q *queueState, busy map[string]bool, now time.Time) bool {
+	if len(q.published) != len(q.members) {
+		return true
+	}
+	for _, mb := range q.members {
+		if st, ok := q.published[mb.ext]; !ok || st != m.agentState(q, mb, busy, now) {
+			return true
+		}
+	}
+	return false
 }
 
 // publishAgent sends the live numbers of every queue an agent is in.
