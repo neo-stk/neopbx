@@ -189,7 +189,11 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
     // on, and so does its notice
     if (notice.kind == CallNoticeKind.emergencyBack) {
       _waiting.removeWhere((n) => n.kind == CallNoticeKind.emergencyMayNotBeOut);
-      if (shown?.kind == CallNoticeKind.emergencyMayNotBeOut) _closeShown(comesBack: false);
+      if (shown?.kind == CallNoticeKind.emergencyMayNotBeOut) {
+        _closeShown(comesBack: false);
+        // What stepped aside for it or waited behind it comes now
+        _next();
+      }
       return;
     }
     // An emergency notice never waits. It replaces an earlier one ("did not

@@ -434,6 +434,24 @@ void main() {
     expect(find.text(notSentText), findsNothing);
   });
 
+  testWidgets('a notice that stepped aside for "may not have gone out" comes back when the socket is back', (
+    tester,
+  ) async {
+    // Closed by noticeHost's tear-down
+    // ignore: close_sinks
+    final notices = await noticeHost(tester);
+    notices.add(const CallNotice(kind: CallNoticeKind.hangupNotSent));
+    await tester.pumpAndSettle();
+    notices.add(const CallNotice(kind: CallNoticeKind.emergencyMayNotBeOut, number: '112'));
+    await tester.pumpAndSettle();
+    expect(find.text(mayNotText), findsOneWidget);
+    expect(find.text(notSentText), findsNothing);
+    notices.add(const CallNotice(kind: CallNoticeKind.emergencyBack));
+    await tester.pumpAndSettle();
+    expect(find.text(mayNotText), findsNothing);
+    expect(find.text(notSentText), findsOneWidget, reason: 'the notice that stayed was lost');
+  });
+
   testWidgets('ElsewhereCallStrip shows device name and triggers Take it here', (tester) async {
     var took = false;
     await pumpLook(
