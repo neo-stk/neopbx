@@ -617,6 +617,22 @@ type Emergency struct {
 	// reads the widest (P153a). An emergency number after any of them is
 	// an emergency number. At most MaxOutsideLines.
 	OutsideLines []numbering.OutsideLine
+	// Sounds are what the failsafe plays (#232), each a list of sound
+	// files Asterisk plays one after the other: absolute paths without
+	// their extension, from the installed sound pack or a recording of
+	// the server's language. Empty plays nothing.
+	Sounds FailsafeSounds
+}
+
+// FailsafeSounds are the prompts of the failsafe dialplan.
+type FailsafeSounds struct {
+	// Refused plays to a call the failsafe refuses, before it ends:
+	// emergency.failsafe ("The phone system is in emergency mode. Only
+	// emergency calls are possible at the moment.").
+	Refused []string
+	// NoRoute plays to an emergency call no line took, before it ends:
+	// emergency.no_route.
+	NoRoute []string
 }
 
 // MaxOutsideLines caps the different outside lines (Emergency.OutsideLines:

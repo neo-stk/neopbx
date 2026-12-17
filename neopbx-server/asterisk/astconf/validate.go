@@ -102,6 +102,14 @@ func (c *checker) add(field, format string, args ...any) {
 // Validate checks every field of the config. Render refuses a config that
 // does not pass. The store can call it before saving, so a person sees the
 // problem where they made it.
+// reSoundFile is a sound file the failsafe plays: an absolute path that
+// the dialplan's Playback takes as it is (no comma, ampersand, bracket or
+// space).
+var reSoundFile = regexp.MustCompile(`^/[A-Za-z0-9._/-]+$`)
+
+// maxFailsafeSounds bounds the files of one failsafe prompt.
+const maxFailsafeSounds = 20
+
 func Validate(cfg Config) error {
 	c := &checker{}
 	c.system(cfg.System)
@@ -362,6 +370,16 @@ func Validate(cfg Config) error {
 	}
 
 	e := cfg.Emergency
+	for field, files := range map[string][]string{"emergency.sounds.refused": e.Sounds.Refused, "emergency.sounds.no_route": e.Sounds.NoRoute} {
+		if len(files) > maxFailsafeSounds {
+			c.add(field, "names at most %d files", maxFailsafeSounds)
+		}
+		for i, f := range files {
+			if !reSoundFile.MatchString(f) || strings.Contains(f, "..") {
+				c.add(fmt.Sprintf("%s[%d]", field, i), "must be an absolute path of A-Z a-z 0-9 . _ / -")
+			}
+		}
+	}
 	for i, country := range e.Countries {
 		if emergencyPlan(country) == nil {
 			c.add(fmt.Sprintf("emergency.countries[%d]", i), "no number plan with emergency numbers for %q", country)

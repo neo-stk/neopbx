@@ -135,6 +135,8 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	if widgets != nil {
 		source.Add(widget.Part{S: widgets})
 	}
+	// The failsafe's prompts, in the server's language (#232).
+	source.Add(prompts.FailsafePart{Library: voice, Language: cfg.DefaultLanguage})
 	journal := calling.NewJournal(db)
 	registry.Add("call journal", journal.Run)
 	// The directory reads the store again after each change in the
@@ -281,6 +283,10 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 		return nil, err
 	}
 	calls.OnChange(svc.Changed)
+	// New packs or recordings change the failsafe's prompts (#232)
+	if voice != nil {
+		voice.OnChange(svc.Changed)
+	}
 	// A queue's number or department moves its login keys' hints
 	qs.Store.OnChange(svc.Changed)
 	if sec != nil {

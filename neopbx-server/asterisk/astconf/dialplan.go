@@ -526,7 +526,7 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 	}
 	if !lines {
 		codeSteps()
-		w.dialplan(" same => n(refuse),Hangup(34)")
+		failsafeRefusal(w, "refuse", e.Sounds.Refused)
 		if multi {
 			renderOtherCountries(w, false)
 		}
@@ -550,7 +550,7 @@ func renderFailsafeDevices(w *confWriter, e Emergency, numbers []string, emergen
 		w.dialplan(fmt.Sprintf(" same => n,Set(%s=${EXTEN})", lineRestVar))
 	}
 	w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${EXTEN},1)", FailsafeLinesContext))
-	w.dialplan(" same => n(refuse),Hangup(34)")
+	failsafeRefusal(w, "refuse", e.Sounds.Refused)
 	renderOutsideLines(w, e, multi)
 	if multi {
 		renderOtherCountries(w, true)
@@ -679,14 +679,31 @@ func renderOutsideLines(w *confWriter, e Emergency, multi bool) {
 		// The first pass read the device's own country: read again over
 		// every country (P156a).
 		w.dialplan(fmt.Sprintf(` same => n(none),GotoIf($["${%s}" = "own"]?%s,s,1)`, passVar, FailsafeOtherContext))
-		w.dialplan(" same => n,Hangup(34)")
+		failsafeRefusal(w, "", e.Sounds.Refused)
 	} else {
-		w.dialplan(" same => n(none),Hangup(34)")
+		failsafeRefusal(w, "none", e.Sounds.Refused)
 	}
 	for i, c := range codes {
 		w.dialplan(fmt.Sprintf(" same => n(code%d),Set(%s=)", i+1, lineNextVar))
 		w.dialplan(fmt.Sprintf(" same => n,Goto(%s,${EXTEN:%d},1)", FailsafeDeviceContext, len(c)))
 	}
+}
+
+// failsafeRefusal ends a call the failsafe refuses, at label when it is
+// not "": with sounds, as early media (the call is never answered), then
+// with cause 34 (no circuit), as without them (#232).
+func failsafeRefusal(w *confWriter, label string, sounds []string) {
+	step := " same => n"
+	if label != "" {
+		step += "(" + label + ")"
+	}
+	if len(sounds) == 0 {
+		w.dialplan(step + ",Hangup(34)")
+		return
+	}
+	w.dialplan(step + ",Progress()")
+	w.dialplan(" same => n,Playback(" + strings.Join(sounds, "&") + ",noanswer)")
+	w.dialplan(" same => n,Hangup(34)")
 }
 
 func renderFailsafe(w *confWriter, cfg Config) {
@@ -741,7 +758,7 @@ func renderFailsafe(w *confWriter, cfg Config) {
 			w.dialplan(` same => n,GotoIf($["${DIALSTATUS}" = "ANSWER"]?done)`)
 			w.dialplan(" same => n,Set(NPBX_HOP=$[${NPBX_HOP} + 1])")
 			w.dialplan(" same => n,Goto(next)")
-			w.dialplan(" same => n(none),Hangup(34)")
+			failsafeRefusal(w, "none", e.Sounds.NoRoute)
 			w.dialplan(" same => n(done),Hangup()")
 		}
 		if ppi {

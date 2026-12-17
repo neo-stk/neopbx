@@ -17,6 +17,8 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	pbxcontrol "github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
+	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
 )
 
 // The failsafe is static dialplan that works without the engine: emergency
@@ -379,5 +381,61 @@ func TestFailsafeTriesEveryLineOfALongEmergencyRoute(t *testing.T) {
 		t.Errorf("the failsafe tried %d refusing lines, then %q; want 40, then the registration line", refused, via)
 	}
 	must(t, out.Hangup(ctx))
+	pbx.AssertIdle(ctx)
+}
+
+// With the engine stopped, the failsafe plays its prompts before it
+// refuses, as early media through Asterisk: a call it does not put
+// through hears emergency.failsafe, an emergency call no line took hears
+// emergency.no_route; neither is answered, and both end with 503 (#232).
+// The test pack's one prompt stands in for both.
+func TestTheFailsafePlaysItsPromptsAsEarlyMedia(t *testing.T) {
+	t.Parallel()
+	lib, enc, uploads := promptSetup(t)
+	player := prompts.Player{Library: lib, Languages: []string{"de"}}
+	media, err := player.Media(prompts.Say("unavailable.person", nil))
+	must(t, err)
+	var files []string
+	for _, m := range media {
+		files = append(files, strings.TrimPrefix(m, "sound:"))
+	}
+	pbx := calls.Start(t, calls.Setup{
+		Extensions: []calls.Extension{
+			{ID: "alice", Number: "201", Name: "Alice Example", Devices: []calls.Device{{ID: "a1", Codecs: []phonefarm.Codec{phonefarm.PCMU}}}},
+			{ID: "bob", Number: "202", Name: "Bob Example", Devices: []calls.Device{{ID: "b1", Codecs: []phonefarm.Codec{phonefarm.PCMU}}}},
+		},
+		Uploads: uploads,
+		// Every emergency call the line takes is refused
+		Carrier: &carriersim.Options{RefuseEmergency: carriersim.Address},
+		Configure: func(_ *calls.PBX, cfg *astconf.Config) error {
+			cfg.Emergency.Sounds = astconf.FailsafeSounds{Refused: files, NoRoute: files}
+			return nil
+		},
+	})
+	ctx := pbx.WaitRegistered()
+	pbx.StopEngine()
+	for _, c := range []struct{ name, device, number string }{
+		{"refused", "a1", "202"},
+		{"no route", "b1", "112"},
+	} {
+		out, err := pbx.Phone(c.device).Dial(ctx, c.number)
+		must(t, err)
+		must(t, out.WaitRinging(ctx))
+		must(t, out.HearsOtherAudio(ctx))
+		code, err := out.WaitFailed(ctx)
+		must(t, err)
+		if code != 503 {
+			t.Errorf("%s: the call ended with %d, want 503", c.name, code)
+		}
+		var got []float64
+		for _, l := range out.Levels() {
+			got = append(got, l.RMS)
+		}
+		corr, at := bestMatch(expected(enc, "ulaw"), envelope(got))
+		t.Logf("%s: the early media matches the prompt's envelope with %.3f at offset %d of %d", c.name, corr, at, len(got))
+		if corr < 0.85 {
+			t.Errorf("%s: what the phone heard before the refusal does not follow the prompt (correlation %.3f)", c.name, corr)
+		}
+	}
 	pbx.AssertIdle(ctx)
 }
