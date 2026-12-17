@@ -325,13 +325,15 @@ adopts the calls it can rebuild instead of ending them (#2016):
 - An application can hand its call over too (`AppTakeover`): it names the destination that makes
   it again and the little state it needs, and the new engine resolves that destination and lets a
   fresh application `Resume` with the caller (in its holding bridge, which Asterisk kept playing)
-  and the legs it had. A caller waiting in a queue does so ([queues.md](queues.md#across-a-restart)).
+  and the legs it had. A caller waiting in a queue does so ([queues.md](queues.md#across-a-restart)),
+  and so does each person in a conference room ([conferences.md](conferences.md#across-a-restart)),
+  whose call talks in the room's bridge.
   A destination whose configuration comes after the engine connected (the queues, read from the
   database) says so with `Destinations.Wait` and `Ready`: until then the engine holds those
   takeovers and keeps their channels and bridges from the orphan clean-up, for at most 30 seconds.
   The resolver sees `Call.TakingOver` and skips checks meant for new entries.
-- Anything else is an orphan as before: a call that waited in a menu, or was in a transfer,
-  conference or park when the server stopped. A recording that ran keeps writing its
+- Anything else is an orphan as before: a call that waited in a menu, or was in a transfer
+  or park when the server stopped. A recording that ran keeps writing its
   file in Asterisk, which the new server does not know.
 - Emergency calls are never ended as orphans and never left stuck. Their channels carry
   `NPBX_EMERGENCY=<call id>:<role>` from the moment the call becomes one (set on the legs that are

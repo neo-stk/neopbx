@@ -85,6 +85,14 @@ participant, remove a person, lock and unlock the room, end the conference for e
 `conference.ended`), and call an extension into the room: its devices ring with the room's name
 and number, and the first to answer joins without a PIN, as a participant or a moderator.
 
+### Across a restart
+
+A conference goes on when the server restarts or updates (#2016). The people in a room stay in its
+bridge, which Asterisk keeps mixing, and the new engine gives each call back to the room: the room
+keeps its bridge, its start, its lock and its music, and each person their role, name and mute. The
+live state shows them again once the engine is connected. Someone still entering the room (the PIN,
+the name) is ended as before, and so is a call that rings an invited extension.
+
 ## Live state
 
 The engine tells the server after every join, leave, start and end of talking and every

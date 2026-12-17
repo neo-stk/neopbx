@@ -794,6 +794,12 @@ func (e *Engine) confChanged(r *confRoom) {
 	if cf := e.cfg.Conferences; cf != nil && cf.OnChange != nil {
 		cf.OnChange(r.state())
 	}
+	// Each person's snapshot holds the room's state (#2016)
+	for _, m := range r.members {
+		if m.call != nil {
+			m.call.SnapshotChanged()
+		}
+	}
 }
 
 func (r *confRoom) state() ConferenceState {

@@ -611,3 +611,65 @@ func TestAFullRoomRefusesTheNextCaller(t *testing.T) {
 		t.Errorf("inviting into a full room answered %v", err)
 	}
 }
+
+// A conference goes on across a server restart (#2016): the three still
+// talk in the room's bridge, the room keeps its lock, its start and who is
+// muted, the live state shows them again, and a person who leaves after
+// the restart leaves the others in the room.
+func TestAConferenceGoesOnAcrossARestart(t *testing.T) {
+	w := newConfWorld(t, openRoom(), [2]string{}, false)
+	ctx := context.Background()
+	w.a1.Dial("800")
+	w.b1.Dial("800")
+	w.c1.Dial("800")
+	w.settle()
+	b, _ := member(w.room("r1"), "202")
+	if err := w.eng.ConferenceMute(ctx, "r1", b.CallID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.eng.ConferenceLock(ctx, "r1", true); err != nil {
+		t.Fatal(err)
+	}
+	w.settle()
+	before := w.room("r1")
+
+	w.stopEngine()
+	w.startEngine()
+	w.ast.Disconnect()
+	w.ast.Reconnect()
+	w.settle()
+	w.advance(5 * time.Second)
+	if !w.a1.TalksTo(w.c1) || !w.c1.TalksTo(w.a1) {
+		t.Fatalf("the room does not talk after the restart: %v", w.ast.Leftovers())
+	}
+	s := w.room("r1")
+	if len(s.Members) != 3 || !s.Locked || !s.StartedAt.Equal(before.StartedAt) {
+		t.Fatalf("room after the restart %+v, before %+v", s, before)
+	}
+	for i, m := range s.Members {
+		if m.CallID != before.Members[i].CallID || !m.JoinedAt.Equal(before.Members[i].JoinedAt) || m.Muted != before.Members[i].Muted {
+			t.Errorf("member %d after the restart %+v, before %+v", i, m, before.Members[i])
+		}
+	}
+	if !w.last().Locked || len(w.last().Members) != 3 {
+		t.Errorf("the live state after the restart %+v", w.last())
+	}
+	w.d1.Dial("800")
+	w.settle()
+	if w.d1.Calls() != 0 {
+		t.Error("dave got into the locked room after the restart")
+	}
+	w.c1.HangUp()
+	w.settle()
+	if got := len(w.room("r1").Members); got != 2 {
+		t.Errorf("%d left after carol hung up", got)
+	}
+	w.a1.HangUp()
+	w.b1.HangUp()
+	w.settle()
+	if got := len(w.room("r1").Members); got != 0 {
+		t.Errorf("%d in the empty room", got)
+	}
+	wantSegments(t, w.call("c3"), "conference_room:carol:left")
+	w.assertClean()
+}

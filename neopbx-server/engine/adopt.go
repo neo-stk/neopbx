@@ -162,7 +162,7 @@ func (c *Call) snapshotLegs() ([]*Leg, string) {
 	if c.adoptable() {
 		return c.parties, adoptTalking
 	}
-	if c.ended || c.state == CallTalking || c.caller == nil || c.caller.Gone {
+	if c.ended || c.caller == nil || c.caller.Gone {
 		return nil, ""
 	}
 	legs := []*Leg{c.caller}
@@ -177,6 +177,9 @@ func (c *Call) snapshotLegs() ([]*Leg, string) {
 			}
 		}
 		return legs, adoptApp
+	}
+	if c.state == CallTalking {
+		return nil, ""
 	}
 	if r, ok := c.app.(RingTakeover); ok && !c.rec.Emergency {
 		// A call that rings an extension's devices, as it came or after a
