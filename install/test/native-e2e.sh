@@ -608,9 +608,9 @@ bash "$manager" update --from "$work/m" >"$work/update-dial-in-on.out" 2>&1 || {
 	cat "$work/update-dial-in-on.out"
 	fail "the update that turns dial-in on failed"
 }
-grep -q 'LiveKit SIP 1.25.0 and Valkey 9.1.4 checked against their SHA-256' "$work/update-dial-in-on.out" ||
+grep -q 'LiveKit SIP 1.25.0 and Valkey 9.1.4 match the .sha256 beside them (no pin yet)' "$work/update-dial-in-on.out" ||
 	fail "the update did not check LiveKit SIP and Valkey: $(cat "$work/update-dial-in-on.out")"
-grep -q 'Dial-in ports free on the loopback' "$work/update-dial-in-on.out" || fail "the update did not check the dial-in ports: $(cat "$work/update-dial-in-on.out")"
+grep -q 'Dial-in ports free: LiveKit SIP TCP and UDP 5070 (loopback)' "$work/update-dial-in-on.out" || fail "the update did not check the dial-in ports: $(cat "$work/update-dial-in-on.out")"
 unit_pid() { systemctl show -p MainPID --value "$1"; }
 unit_runs() {
 	local p
