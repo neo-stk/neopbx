@@ -114,9 +114,6 @@ func (a *app) trace(c *engine.Call, event, port, detail string) {
 
 func (a *app) Enter(c *engine.Call) {
 	a.call = c
-	// The music of a transfer or a parked call stops: the caller hears the
-	// flow alone
-	c.StopBridgeMusic()
 	visits, _ := strconv.Atoi(c.StringValue(valueVisits))
 	visits++
 	c.SetValue(valueVisits, strconv.Itoa(visits))

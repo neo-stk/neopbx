@@ -63,6 +63,9 @@ func (r *RingExtension) TakeOver(c *Call, legs []*Leg, ends time.Time, tones boo
 // Name returns "ring_extension".
 func (r *RingExtension) Name() string { return "ring_extension" }
 
+// KeepsBridgeMusic: the caller waits here with the music (BridgeMusicKeeper).
+func (r *RingExtension) KeepsBridgeMusic() bool { return true }
+
 // TimedRing is an application that rings for a time its caller may set
 // before it enters: a blind transfer's target rings for
 // Features.TransferRingTimeout, whichever application rings the

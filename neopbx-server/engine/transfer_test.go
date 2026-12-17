@@ -959,3 +959,54 @@ func TestOnlyTheHolderControlsAHeldCallAfterARestart(t *testing.T) {
 	s.settle()
 	s.assertClean()
 }
+
+// prompter plays a prompt to the caller, as a voice menu does, or, when it
+// keeps the music, rings the caller as a ring group or forwarding does.
+type prompter struct{ keeps bool }
+
+func (p *prompter) Name() string           { return "prompter" }
+func (p *prompter) KeepsBridgeMusic() bool { return p.keeps }
+func (p *prompter) Enter(c *Call) {
+	if p.keeps {
+		c.RingCaller()
+		return
+	}
+	_, _ = c.Play(c.Caller(), "sound:welcome")
+}
+func (p *prompter) Event(*Call, *Leg, asterisk.Event) {}
+func (p *prompter) Timer(*Call, string)               {}
+func (p *prompter) Leave(*Call)                       {}
+
+// A caller blind-transferred to an application that talks to them hears it
+// without the transfer's music; one that keeps the music, as ringing does,
+// leaves it on, and the caller hears it instead of the ringing (#1759).
+func TestATransferToAMenuStopsTheTransfersMusic(t *testing.T) {
+	for _, keeps := range []bool{false, true} {
+		t.Run(map[bool]string{false: "talks", true: "keeps"}[keeps], func(t *testing.T) {
+			dests := NewDestinations(30 * time.Second)
+			dests.Register("menu", ResolverFunc(func(c *Call, ref Ref) (Application, error) { return &prompter{keeps: keeps}, nil }))
+			h := newHarness(t, func(c *Config) {
+				c.Features = StaticFeatures{F: defaults()}
+				c.Destinations = dests
+				c.Directory = extraNumbers{Directory: c.Directory, resolve: func(n string) (Ref, bool) {
+					return Ref{Kind: "menu", ID: "1"}, n == "500"
+				}}
+			})
+			s := &threeUsers{harness: h}
+			s.alice = h.user("alice", "201", "Alice Example")
+			s.bob = h.user("bob", "202", "Bob Example")
+			s.a1 = h.device(s.alice, "a1", fake.Behaviour{})
+			s.b1 = h.device(s.bob, "b1", fake.Behaviour{AnswerAfter: time.Second})
+			s.talking()
+			if !s.b1.Transfer("500") {
+				t.Fatal("no call to transfer")
+			}
+			s.settle()
+			if got := s.a1.Hears(); (got == "moh") != keeps {
+				t.Errorf("alice hears %s at the menu", got)
+			}
+			s.a1.HangUp()
+			s.settle()
+		})
+	}
+}

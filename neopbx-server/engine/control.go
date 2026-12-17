@@ -58,6 +58,9 @@ type clickToCall struct {
 
 func (a *clickToCall) Name() string { return "click_to_call" }
 
+// KeepsBridgeMusic: the caller waits here with the music (BridgeMusicKeeper).
+func (a *clickToCall) KeepsBridgeMusic() bool { return true }
+
 func (a *clickToCall) Enter(c *Call) {}
 
 func (a *clickToCall) Event(c *Call, leg *Leg, ev asterisk.Event) {

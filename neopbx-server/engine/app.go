@@ -44,6 +44,14 @@ type Application interface {
 	Leave(c *Call)
 }
 
+// BridgeMusicKeeper is an application that keeps the music on hold a
+// blind transfer or a parked call's return plays into the bridge, because
+// the caller only waits while it rings someone. Every other application
+// starts with the music stopped (Call.Enter).
+type BridgeMusicKeeper interface {
+	KeepsBridgeMusic() bool
+}
+
 // Route picks the application a call enters for a destination. It
 // returns nil when no application handles the destination.
 type Route func(c *Call, dest Destination) Application

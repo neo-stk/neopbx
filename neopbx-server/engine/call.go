@@ -1132,6 +1132,20 @@ func (c *Call) Enter(app Application) {
 		})
 		return
 	}
+	c.startApp(app)
+}
+
+// startApp makes app the call's application. Music on hold the engine
+// plays into the bridge while it routes the call on (a blind transfer, a
+// parked call that comes back) stops first, unless app keeps it: the
+// caller hears a menu, a greeting or a conference without it, and keeps
+// hearing it while a phone rings (#1759).
+func (c *Call) startApp(app Application) {
+	if c.bridgeMOH {
+		if k, ok := app.(BridgeMusicKeeper); !ok || !k.KeepsBridgeMusic() {
+			c.stopBridgeMOH()
+		}
+	}
 	c.app = app
 	app.Enter(c)
 	if !c.ended && c.dirty {
@@ -1152,11 +1166,7 @@ func (c *Call) leftHold() {
 	if app == nil || c.ended {
 		return
 	}
-	c.app = app
-	app.Enter(c)
-	if !c.ended && c.dirty {
-		c.save()
-	}
+	c.startApp(app)
 }
 
 // GiveUp says the application could not place the call. Config.Next may

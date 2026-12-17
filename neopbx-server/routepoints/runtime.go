@@ -122,6 +122,9 @@ const timerName = "route_point_timeout"
 
 func (a *app) Name() string { return "route_point" }
 
+// KeepsBridgeMusic: the caller waits here with the music (BridgeMusicKeeper).
+func (a *app) KeepsBridgeMusic() bool { return true }
+
 func (a *app) Enter(c *engine.Call) {
 	a.c = c
 	a.since = c.Now()

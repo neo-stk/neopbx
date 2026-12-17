@@ -37,6 +37,9 @@ func newOutboundDial(d Decision, emergency bool) *OutboundDial {
 // Name returns "outbound_dial".
 func (o *OutboundDial) Name() string { return "outbound_dial" }
 
+// KeepsBridgeMusic: the caller waits here with the music (BridgeMusicKeeper).
+func (o *OutboundDial) KeepsBridgeMusic() bool { return true }
+
 // Enter tries the first trunk.
 func (o *OutboundDial) Enter(c *Call) {
 	c.helpLineFor(o.d)
