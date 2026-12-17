@@ -1256,10 +1256,10 @@ keeper_drain() {
 # hold connections it waits up to KEEPER_WAIT seconds for one to hold none;
 # else both keep running the binary before, and the next update tries again.
 renew_keeper() {
-	local units=("$KEEPER_UNIT" "$KEEPER_UNIT_B") socks=("$KEEPER_SOCK" "$KEEPER_SOCK_B")
-	local on=(false false) held=("" "") i target="" deadline=$((SECONDS + KEEPER_WAIT))
-	for i in 0 1; do ! active "${units[$i]}" || on[i]=true; done
-	if [ "${on[0]}" = false ] && [ "${on[1]}" = false ]; then
+	local slot_units=("$KEEPER_UNIT" "$KEEPER_UNIT_B") slot_socks=("$KEEPER_SOCK" "$KEEPER_SOCK_B")
+	local slot_on=(false false) slot_held=("" "") i target="" deadline=$((SECONDS + KEEPER_WAIT))
+	for i in 0 1; do ! active "${slot_units[$i]}" || slot_on[i]=true; done
+	if [ "${slot_on[0]}" = false ] && [ "${slot_on[1]}" = false ]; then
 		systemctl enable --now "$KEEPER_UNIT" >/dev/null 2>&1 || warn "Could not start $KEEPER_UNIT."
 		return 0
 	fi
@@ -1268,18 +1268,18 @@ renew_keeper() {
 		# A keeper that holds nothing is replaced in place, as with one slot;
 		# else the new one starts in the slot that does not run
 		for i in 0 1; do
-			held[i]=""
-			[ "${on[$i]}" = false ] || held[i]=$(keeper_calls "${socks[$i]}") || held[i]=""
+			slot_held[i]=""
+			[ "${slot_on[$i]}" = false ] || slot_held[i]=$(keeper_calls "${slot_socks[$i]}") || slot_held[i]=""
 		done
 		for i in 0 1; do
-			if [ "${held[$i]}" = 0 ]; then
+			if [ "${slot_held[$i]}" = 0 ]; then
 				target=$i
 				break
 			fi
 		done
 		if [ -z "$target" ]; then
 			for i in 0 1; do
-				if [ "${on[$i]}" = false ]; then
+				if [ "${slot_on[$i]}" = false ]; then
 					target=$i
 					break
 				fi
@@ -1287,38 +1287,38 @@ renew_keeper() {
 		fi
 		[ -z "$target" ] || break
 		[ "$SECONDS" -lt "$deadline" ] || {
-			warn "Both SIP keepers hold connections of signed-in apps and web callers (${held[0]:-an unknown number} and ${held[1]:-an unknown number}), so they keep running the binary before; the next update replaces one."
+			warn "Both SIP keepers hold connections of signed-in apps and web callers (${slot_held[0]:-an unknown number} and ${slot_held[1]:-an unknown number}), so they keep running the binary before; the next update replaces one."
 			return 0
 		}
 		sleep 2
 	done
 	local other=$((1 - target)) n=""
-	systemctl enable "${units[$target]}" >/dev/null 2>&1 || true
-	if ! systemctl restart "${units[$target]}" >/dev/null 2>&1; then
-		warn "The new SIP keeper (${units[$target]}) did not start, so the one before keeps taking the web callers' connections. Its log: journalctl -u ${units[$target]}"
+	systemctl enable "${slot_units[$target]}" >/dev/null 2>&1 || true
+	if ! systemctl restart "${slot_units[$target]}" >/dev/null 2>&1; then
+		warn "The new SIP keeper (${slot_units[$target]}) did not start, so the one before keeps taking the web callers' connections. Its log: journalctl -u ${slot_units[$target]}"
 		return 0
 	fi
 	deadline=$((SECONDS + KEEPER_ANSWER))
-	until n=$(keeper_calls "${socks[$target]}") && [ -n "$n" ]; do
+	until n=$(keeper_calls "${slot_socks[$target]}") && [ -n "$n" ]; do
 		if [ "$SECONDS" -ge "$deadline" ]; then
-			warn "The new SIP keeper (${units[$target]}) does not answer, so the one before keeps taking the web callers' connections. Its log: journalctl -u ${units[$target]}"
+			warn "The new SIP keeper (${slot_units[$target]}) does not answer, so the one before keeps taking the web callers' connections. Its log: journalctl -u ${slot_units[$target]}"
 			return 0
 		fi
 		sleep 1
 	done
-	if [ "${on[$other]}" = true ]; then
-		n=$(keeper_drain "${socks[$other]}") || n=""
+	if [ "${slot_on[$other]}" = true ]; then
+		n=$(keeper_drain "${slot_socks[$other]}") || n=""
 		if [ -z "$n" ]; then
-			warn "The SIP keeper before (${units[$other]}) did not take the drain (a release before the second slot), so it keeps taking the web callers' connections; the next update that finds it holding none replaces it."
+			warn "The SIP keeper before (${slot_units[$other]}) did not take the drain (a release before the second slot), so it keeps taking the web callers' connections; the next update that finds it holding none replaces it."
 			return 0
 		fi
-		systemctl disable "${units[$other]}" >/dev/null 2>&1 || true
+		systemctl disable "${slot_units[$other]}" >/dev/null 2>&1 || true
 		if [ "$n" != 0 ]; then
-			ok "The SIP keeper runs the new binary (${units[$target]}); the one before (${units[$other]}) ends once its $n connection(s) of signed-in apps and web callers are over"
+			ok "The SIP keeper runs the new binary (${slot_units[$target]}); the one before (${slot_units[$other]}) ends once its $n connection(s) of signed-in apps and web callers are over"
 			return 0
 		fi
 	fi
-	ok "The SIP keeper runs the new binary (${units[$target]})"
+	ok "The SIP keeper runs the new binary (${slot_units[$target]})"
 }
 
 # ---- Meetings: LiveKit (#506) ----

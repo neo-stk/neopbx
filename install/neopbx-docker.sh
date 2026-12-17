@@ -1460,7 +1460,9 @@ keeper_drain() {
 
 # two_keepers: compose has the keeper's second slot
 two_keepers() {
-	compose config --services 2>/dev/null | grep -qx sip-keeper-b
+	local services
+	services=$(compose config --services 2>/dev/null) || return 1
+	grep -qx sip-keeper-b <<<"$services"
 }
 
 # renew_keeper: after the server's update the SIP keeper takes the new
@@ -2035,8 +2037,8 @@ cmd_status() {
 	fi
 	local c service n
 	for c in "$KEEPER_CONTAINER" "$KEEPER_CONTAINER_B"; do
-		service=sip-keeper
-		[ "$c" = "$KEEPER_CONTAINER" ] || service=sip-keeper-b
+		service="sip-keeper"
+		[ "$c" = "$KEEPER_CONTAINER" ] || service="sip-keeper-b"
 		if running "$c"; then
 			if n=$(keeper_held "$service"); then
 				say "Keeper:   running, $n connection(s) of signed-in apps and web callers held  $c"
