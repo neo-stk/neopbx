@@ -1,0 +1,162 @@
+# The VM image a release ships (#821, docs/vm-image.md): built from the
+# release's own amd64 server binary, the Asterisk tarball install/neopbx.sh
+# pins and the locked sound packs (appliance/release-dist.sh), in every
+# format, then checked and booted with a call like CI's image
+# (.github/actions/vm-image). It holds no secret: the release key it trusts
+# is the real one compiled into the binary, and the images are signed later
+# by the release's SHA256SUMS in the publish job, which checks them against
+# the sums this job prints.
+#
+# This image trusts only the real key, so it cannot take the update test's
+# bundles. That test runs on a second image the Release workflow builds
+# from source with a key made for that run (vm-image.yml).
+#
+# Release calls it after its build job. A run by hand builds the server
+# binary of the ref itself, the way the build job does, and keeps the same
+# artifact for three days; nothing is published.
+name: VM release image
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The tag of the release
+        type: string
+        required: true
+      binary-from:
+        description: "artifact: the build job's neopbx-server-linux-amd64; build: build it here"
+        type: string
+        default: artifact
+    outputs:
+      sums:
+        description: The SHA-256 of every file in the artifact vm-release, as sha256sum prints them
+        value: ${{ jobs.vm-release.outputs.sums }}
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: The commit, branch or tag to build
+        type: string
+        default: main
+      binary-from:
+        description: "build: build the server binary of the ref here"
+        type: string
+        default: build
+
+permissions:
+  contents: read
+
+jobs:
+  vm-release:
+    name: VM image of the release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      sums: ${{ steps.sums.outputs.sums }}
+    env:
+      DOCKER_BUILD_RECORD_UPLOAD: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
+          ref: ${{ inputs.ref }}
+          fetch-depth: 1
+
+      - name: Name the build
+        id: meta
+        run: |
+          {
+            echo "version=$(tr -d '[:space:]' < VERSION)"
+            echo "commit=$(git rev-parse --short=12 HEAD)"
+            echo "date=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: The release's server binary
+        if: inputs.binary-from == 'artifact'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: neopbx-server-linux-amd64
+          path: release-bin
+
+      # Otherwise (a run by hand) the binary of the ref, built as the build job does
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        if: inputs.binary-from != 'artifact'
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
+      - name: Build the server binary (a run by hand)
+        if: inputs.binary-from != 'artifact'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: binary
+          platforms: linux/amd64
+          outputs: type=local,dest=release-bin
+          build-args: |
+            COMMIT=${{ steps.meta.outputs.commit }}
+            BUILD_DATE=${{ steps.meta.outputs.date }}
+      - name: Name the binary as the build job does (a run by hand)
+        if: inputs.binary-from != 'artifact'
+        run: mv release-bin/neopbx-server release-bin/neopbx-server-linux-amd64
+
+      - name: Lay out the binary, the pinned Asterisk tarball and the sound packs
+        run: |
+          chmod 0755 release-bin/neopbx-server-linux-amd64
+          appliance/release-dist.sh release-bin/neopbx-server-linux-amd64 vm-dist
+
+      - uses: ./.github/actions/vm-image
+        with:
+          from: vm-dist
+          out: vm-out
+          version: ${{ steps.meta.outputs.version }}
+
+      # What the release gets: the four formats and the package list, and
+      # the layout the publish job makes the appliance bundle from. The
+      # dynamic VHDX holds the disk's blocks uncompressed and passes 2 GiB,
+      # so it goes zipped, which Windows unpacks by itself. Each file stays
+      # under GitHub's 2 GiB for a release asset, checked here so a release
+      # fails before its upload, not after.
+      - name: The release's files, their sizes and their sums
+        id: sums
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          mkdir vm-release
+          for f in qcow2 raw.xz ova packages.txt; do
+            mv "vm-out/neopbx-$VERSION-amd64.$f" vm-release/
+          done
+          (cd vm-out && zip -q -X -6 "../vm-release/neopbx-$VERSION-amd64.vhdx.zip" "neopbx-$VERSION-amd64.vhdx")
+          # The zip holds the VHDX the formats check compared, byte for byte
+          unzip -tq "vm-release/neopbx-$VERSION-amd64.vhdx.zip"
+          [ "$(unzip -p "vm-release/neopbx-$VERSION-amd64.vhdx.zip" | sha256sum)" = "$(sha256sum < "vm-out/neopbx-$VERSION-amd64.vhdx")" ]
+          cp -R vm-dist vm-release/layout
+          ls -l vm-out/*.vhdx
+          (cd vm-release && find . -type f -printf '%s\t%p\n' | sort -k2)
+          too_big=$(find vm-release -type f -size +2147483647c)
+          if [ -n "$too_big" ]; then
+            printf '::error::%s is 2 GiB or more, which a GitHub release does not take\n' $too_big
+            exit 1
+          fi
+          sums=$(cd vm-release && find . -type f | sort | xargs sha256sum)
+          printf '%s\n' "$sums"
+          { echo "sums<<SUMS_END"; printf '%s\n' "$sums"; echo "SUMS_END"; } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: vm-release
+          path: vm-release
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+      - name: Keep the build's log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: vm-release-logs
+          path: vm-out/*.log
+          retention-days: 7

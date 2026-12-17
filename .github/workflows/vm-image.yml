@@ -51,14 +51,12 @@ jobs:
         id: meta
         run: |
           . docker/asterisk/versions.env
-          . appliance/base.env
           {
             echo "version=$(tr -d '[:space:]' < VERSION)"
             echo "commit=$(git rev-parse --short=12 HEAD)"
             echo "date=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)"
             echo "ref=$(docker/asterisk/ref.sh)"
             echo "asterisk=$ASTERISK_VERSION"
-            echo "debian=$DEBIAN_IMAGE"
           } >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
@@ -159,50 +157,11 @@ jobs:
           rm -rf "$RUNNER_TEMP/key" dist-next dist-broken
           ls -l "$RUNNER_TEMP"/*.tar
 
-      - name: QEMU with KVM
-        run: |
-          bash .github/actions/apt/sources.sh
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils mtools dosfstools xz-utils e2fsprogs fdisk dnsmasq-base
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          ls -l /dev/kvm
-
-      - name: Keep Debian's image between runs
-        uses: ./.github/actions/cache
+      - uses: ./.github/actions/vm-image
         with:
-          path: vm-cache
-          key: vm-image-base-${{ steps.meta.outputs.debian }}
-
-      - name: Build the image in every format
-        run: appliance/build.sh --from dist --out vm-out --cache vm-cache --formats qcow2,ova,vhdx,raw
-
-      - name: The formats hold the same disk
-        run: appliance/test/formats.sh vm-out
-
-      - name: The image holds nothing that belongs to one machine
-        run: appliance/test/contents.sh vm-out/neopbx-${{ steps.meta.outputs.version }}-amd64.qcow2
-
-      # The boot test's call (#822): RTP needs addresses the VM and the farm
-      # phones on the runner both reach, which QEMU's user network does not
-      # give. A tap interface does, with dnsmasq handing the VM one address
-      # and no route or DNS, so its own traffic keeps going out the user
-      # network.
-      - name: A tap network for the boot test's call
-        run: |
-          # The log is the runner's file, so the failure artifact can take it
-          touch vm-out/dnsmasq.log
-          sudo ip tuntap add dev neopbxtap0 mode tap user "$(id -un)"
-          sudo ip addr add 192.168.100.1/24 dev neopbxtap0
-          sudo ip link set neopbxtap0 up
-          sudo dnsmasq --interface=neopbxtap0 --bind-interfaces --except-interface=lo --port=0 \
-            --dhcp-range=192.168.100.10,192.168.100.10,12h --dhcp-option=3 --dhcp-option=6 \
-            --pid-file="$RUNNER_TEMP/dnsmasq.pid" --log-dhcp --log-facility="$PWD/vm-out/dnsmasq.log"
-          echo NEOPBX_VM_TAP=neopbxtap0 >> "$GITHUB_ENV"
-
-      - name: Boot the qcow2 and check it from the outside, with a call
-        run: appliance/test/boot.sh vm-out/neopbx-${{ steps.meta.outputs.version }}-amd64.qcow2 ${{ steps.meta.outputs.version }}
+          from: dist
+          out: vm-out
+          version: ${{ steps.meta.outputs.version }}
 
       - name: Update through the console, roll back a broken update by itself, go back
         run: |

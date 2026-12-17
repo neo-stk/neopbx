@@ -261,6 +261,78 @@ else
 	fail "the scripts' texts and en.json differ: $out"
 fi
 
+# release-dist.sh (#821): the release's binary must say this checkout's
+# version, and the Asterisk tarball must have the SHA-256 neopbx.sh pins
+rd=$work/rd
+mkdir -p "$rd"
+version=$(tr -d '[:space:]' <"$here/../../VERSION")
+printf '#!/bin/sh\necho "neopbx-server %s (test)"\n' "$version" >"$rd/good"
+printf '#!/bin/sh\necho "neopbx-server 0.0.1 (test)"\n' >"$rd/old"
+cat >"$rd/registry" <<'EOF'
+#!/bin/sh
+echo "not the pinned tarball" >"$3"
+EOF
+cat >"$rd/sounds" <<'EOF'
+#!/bin/sh
+mkdir -p "$2"
+EOF
+chmod +x "$rd/good" "$rd/old" "$rd/registry" "$rd/sounds"
+# release_dist BINARY: its output, then "exit N"
+release_dist() {
+	REGISTRY_GET=$rd/registry FETCH_SOUNDS=$rd/sounds "$here/../release-dist.sh" "$1" "$rd/out-$(basename "$1")" 2>&1
+	echo "exit $?"
+}
+out=$(release_dist "$rd/old")
+if grep -q 'not version' <<<"$out" && grep -qx 'exit 1' <<<"$out"; then
+	pass "release-dist.sh refuses a binary of another version"
+else
+	fail "release-dist.sh took a binary of another version: $out"
+fi
+out=$(release_dist "$rd/good")
+if grep -q 'does not have the SHA-256 install/neopbx.sh pins' <<<"$out" && grep -qx 'exit 1' <<<"$out"; then
+	pass "release-dist.sh refuses a tarball without the pinned SHA-256"
+else
+	fail "release-dist.sh took a tarball without the pinned SHA-256: $out"
+fi
+
+# release-check.sh (#821): publish takes vm-release's files only as that job
+# printed them, made from the release's own server binary and the pinned
+# Asterisk tarball
+rc=$work/rc
+mkdir -p "$rc/vm/layout" "$rc/dist"
+printf 'qcow2\n' >"$rc/vm/neopbx-1.0.0-amd64.qcow2"
+printf 'server\n' >"$rc/vm/layout/neopbx-server-1.0.0-linux-amd64"
+printf 'asterisk\n' >"$rc/vm/layout/neopbx-asterisk-24-linux-amd64.tar.gz"
+cp "$rc/vm/layout/neopbx-server-1.0.0-linux-amd64" "$rc/dist/neopbx-server-linux-amd64"
+rc_pin=sha256:$(sha256sum <"$rc/vm/layout/neopbx-asterisk-24-linux-amd64.tar.gz" | cut -d' ' -f1)
+rc_sums() { (cd "$rc/vm" && find . -type f | sort | xargs sha256sum); }
+sums=$(rc_sums)
+# release_check [VAR=VALUE...]: its output, then "exit N"
+release_check() {
+	env SUMS="$sums" ASTERISK_PIN="$rc_pin" "$@" "$here/../release-check.sh" "$rc/vm" "$rc/dist/neopbx-server-linux-amd64" 2>&1
+	echo "exit $?"
+}
+expect_rc() {
+	local what=$1 want=$2 out=$3
+	if grep -q -- "$want" <<<"$out" && grep -qx "exit ${4:-1}" <<<"$out"; then pass "$what"; else fail "$what: $out"; fi
+}
+expect_rc "release-check.sh takes vm-release's files as it printed them" "built from the release's server binary" "$(release_check)" 0
+printf 'changed\n' >>"$rc/vm/neopbx-1.0.0-amd64.qcow2"
+expect_rc "release-check.sh refuses a changed file" "is not what vm-release checked" "$(release_check)"
+printf 'qcow2\n' >"$rc/vm/neopbx-1.0.0-amd64.qcow2"
+printf 'extra\n' >"$rc/vm/extra"
+expect_rc "release-check.sh refuses an extra file" "is not what vm-release checked" "$(release_check)"
+rm -f "$rc/vm/extra"
+mv "$rc/vm/neopbx-1.0.0-amd64.qcow2" "$rc/qcow2"
+expect_rc "release-check.sh refuses a missing file" "is not what vm-release checked" "$(release_check)"
+mv "$rc/qcow2" "$rc/vm/neopbx-1.0.0-amd64.qcow2"
+expect_rc "release-check.sh refuses empty sums" "printed no sums" "$(release_check SUMS=)"
+printf 'another build\n' >"$rc/dist/neopbx-server-linux-amd64"
+expect_rc "release-check.sh refuses images made from another server binary than the release's" "is not the release's" "$(release_check)"
+cp "$rc/vm/layout/neopbx-server-1.0.0-linux-amd64" "$rc/dist/neopbx-server-linux-amd64"
+expect_rc "release-check.sh refuses an Asterisk tarball without the pinned SHA-256" "does not have the SHA-256" \
+	"$(release_check ASTERISK_PIN="sha256:$(printf x | sha256sum | cut -d' ' -f1)")"
+
 if [ "$failures" -gt 0 ]; then
 	echo "$failures failed"
 	exit 1
