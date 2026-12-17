@@ -190,6 +190,13 @@ type confRoom struct {
 	moh       bool
 	startedAt time.Time
 	names     int
+	// changes counts the changes of the room's own state (lock, music,
+	// who is in it), so a restart takes the room from its people's latest
+	// snapshot (#2016)
+	changes int
+	// moderated is set while a room is rebuilt after a restart when a
+	// moderator was in it (confRebuilt).
+	moderated bool
 }
 
 func (e *Engine) confs() *confState {
@@ -256,6 +263,8 @@ type confApp struct {
 	joinedAt  time.Time
 	call      *Call
 	left      bool
+	// place orders people who joined at the same moment after a takeover.
+	place int
 }
 
 func (a *confApp) Name() string { return "conference" }
@@ -783,6 +792,8 @@ func (e *Engine) confEnd(r *confRoom) {
 			continue
 		}
 		m.step = "closing"
+		// The room has ended: a restart now must not put anyone back
+		c.SnapshotChanged()
 		m.say(c, func() { c.End(OutcomeAnswered, EndedBySystem, asterisk.CauseNormal) }, Say{Key: "conference.ended"})
 		if !c.ended && c.dirty {
 			c.save()
@@ -791,14 +802,20 @@ func (e *Engine) confEnd(r *confRoom) {
 }
 
 func (e *Engine) confChanged(r *confRoom) {
-	if cf := e.cfg.Conferences; cf != nil && cf.OnChange != nil {
-		cf.OnChange(r.state())
-	}
+	e.confPublish(r)
 	// Each person's snapshot holds the room's state (#2016)
+	r.changes++
 	for _, m := range r.members {
 		if m.call != nil {
 			m.call.SnapshotChanged()
 		}
+	}
+}
+
+// confPublish tells the live state about the room.
+func (e *Engine) confPublish(r *confRoom) {
+	if cf := e.cfg.Conferences; cf != nil && cf.OnChange != nil {
+		cf.OnChange(r.state())
 	}
 }
 
@@ -813,9 +830,11 @@ func (r *confRoom) state() ConferenceState {
 	return s
 }
 
+// changed tells the live state who speaks; nothing of it is in the
+// snapshots.
 func (a *confApp) changed(c *Call) {
 	if r := c.e.confs().rooms[a.room.ID]; r != nil {
-		c.e.confChanged(r)
+		c.e.confPublish(r)
 	}
 }
 

@@ -30,6 +30,14 @@ type confTakeover struct {
 	Locked    bool           `json:"locked,omitempty"`
 	MOH       bool           `json:"moh,omitempty"`
 	StartedAt time.Time      `json:"started_at"`
+	// Changes is the room's change count when this snapshot was written:
+	// the room comes back with the state of its latest one.
+	Changes int `json:"changes"`
+	// Moderated: a moderator was in the room.
+	Moderated bool `json:"moderated,omitempty"`
+	// Place is the person's place among the room's people, in the order
+	// they joined.
+	Place int `json:"place"`
 }
 
 // TakeoverSnapshot hands a person who is in a room over a restart.
@@ -43,7 +51,8 @@ func (a *confApp) TakeoverSnapshot() (Ref, []byte, []*Leg, bool) {
 		return Ref{}, nil, nil, false
 	}
 	b, err := json.Marshal(confTakeover{Bridge: string(r.bridge), Role: a.role, Invited: a.invited, Name: a.name, Muted: a.muted,
-		Forced: a.forced, JoinedAt: a.joinedAt, Locked: r.locked, MOH: r.moh, StartedAt: r.startedAt})
+		Forced: a.forced, JoinedAt: a.joinedAt, Locked: r.locked, MOH: r.moh, StartedAt: r.startedAt, Changes: r.changes,
+		Moderated: r.hasModerator(), Place: slices.Index(r.members, a)})
 	if err != nil {
 		return Ref{}, nil, nil, false
 	}
@@ -75,27 +84,70 @@ func (a *confApp) Resume(c *Call, state []byte, _ []*Leg) {
 	r := st.rooms[a.room.ID]
 	switch {
 	case r == nil:
-		r = &confRoom{room: a.room, bridge: bridge, locked: t.Locked, moh: t.MOH, startedAt: t.StartedAt}
+		r = &confRoom{room: a.room, bridge: bridge, locked: t.Locked, moh: t.MOH, startedAt: t.StartedAt, changes: t.Changes}
 		st.rooms[a.room.ID] = r
 		st.bridges[bridge] = r
+		// Once every person of the takeover is back (they all come in one
+		// step), the room's settings apply to who is there now: the music
+		// of one alone, the end of a room whose moderator left
+		e.after(0, func() { e.confRebuilt(r) })
 	case r.bridge != bridge:
 		c.Logger().Warn("a person of a conference is in another bridge than the room's after the restart", "room", a.room.Number)
 		c.End(OutcomeAnswered, EndedBySystem, asterisk.CauseNormal)
 		return
 	default:
 		r.room = a.room
+		if t.Changes > r.changes {
+			// A later snapshot of the room's state
+			r.locked, r.moh, r.changes = t.Locked, t.MOH, t.Changes
+		}
 	}
+	r.moderated = r.moderated || t.Moderated
 	a.call, a.step = c, "joined"
 	a.role, a.invited, a.name = t.Role, t.Invited, t.Name
-	a.muted, a.forced, a.joinedAt = t.Muted, t.Forced, t.JoinedAt
+	a.muted, a.forced, a.joinedAt, a.place = t.Muted, t.Forced, t.JoinedAt, t.Place
+	if a.muted {
+		// Asterisk may have taken an unmute the snapshot does not know
+		// of; a snapshot never unmutes anyone
+		id := c.caller.Channel
+		_ = c.Do("mute", func(ctx context.Context, p asterisk.Port) error { return p.Mute(ctx, id, asterisk.DirectionIn) })
+	}
 	c.caller.bridge = r.bridge
 	c.state = CallTalking
 	r.members = append(r.members, a)
-	slices.SortStableFunc(r.members, func(x, y *confApp) int { return x.joinedAt.Compare(y.joinedAt) })
+	slices.SortStableFunc(r.members, func(x, y *confApp) int {
+		if n := x.joinedAt.Compare(y.joinedAt); n != 0 {
+			return n
+		}
+		return x.place - y.place
+	})
 	if c.SegmentKind() != "conference_room" {
 		c.openSegment("conference_room", c.caller.Device.ExtensionID, c.caller.Device.ID)
 	}
 	c.Logger().Info("back in a conference after a restart", "room", a.room.Number, "role", a.role)
+	e.confChanged(r)
+}
+
+// confRebuilt applies the room's settings after a takeover brought its
+// people back: the music of one alone or of people waiting for a
+// moderator, and the end of a room whose last moderator left during the
+// restart.
+func (e *Engine) confRebuilt(r *confRoom) {
+	if e.confs().rooms[r.room.ID] != r {
+		return
+	}
+	moderated := r.moderated
+	r.moderated = false
+	if len(r.members) == 0 {
+		e.closeRoom(r)
+		e.confChanged(r)
+		return
+	}
+	if r.room.EndWithModerator && moderated && !r.hasModerator() {
+		e.confEnd(r)
+		return
+	}
+	e.confMusic(r)
 	e.confChanged(r)
 }
 
