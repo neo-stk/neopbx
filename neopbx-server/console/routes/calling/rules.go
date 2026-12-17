@@ -19,6 +19,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/lines"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
+	"github.com/neodeskapp/neopbx/neopbx-server/sites"
 )
 
 func (h *handlers) registerRules() {
@@ -857,6 +858,10 @@ func (h *handlers) emergencyPlan(r *http.Request) (emergencyPlanned, error) {
 	if err != nil {
 		return emergencyPlanned{}, err
 	}
+	siteList, err := emergencySites(ctx, h.d.Store, bothScopes(scope, g.Scope("trunk.view")), routing)
+	if err != nil {
+		return emergencyPlanned{}, err
+	}
 	plan := lines.Plan(lines.PlanInput{
 		Routing:  routing,
 		SeesLine: func(id string) bool { return visible[id] },
@@ -865,10 +870,40 @@ func (h *handlers) emergencyPlan(r *http.Request) (emergencyPlanned, error) {
 			return ok && scope.Contains(n)
 		},
 		Callers: callers,
+		Sites:   siteList,
 	})
 	out := emergencyPlanned{Answer: plan, Routing: routing, CallersTotal: len(plan.Callers)}
 	if len(out.Answer.Callers) > emergencyCallersShown {
 		out.Answer.Callers = out.Answer.Callers[:emergencyCallersShown]
+	}
+	return out, nil
+}
+
+// emergencySites are the sites a scope reaches (the sites page's
+// trunk.view and the plan's route.view), each with a phone there as the
+// directory gives it to the engine: at the site, with the site's
+// department, its own country when that differs from the server's, and
+// the site's emergency caller ID (#1859).
+func emergencySites(ctx context.Context, q store.Querier, scope access.Scope, r *engine.Routing) ([]lines.SiteSource, error) {
+	list, err := sites.List(ctx, q, scope)
+	if err != nil {
+		return nil, err
+	}
+	server := ""
+	if r.Plan != nil {
+		server = r.Plan.Country
+	}
+	out := []lines.SiteSource{}
+	for _, s := range list {
+		dept := ""
+		if s.DepartmentID != nil {
+			dept = idText(*s.DepartmentID)
+		}
+		dev := engine.Device{AtSite: true, EmergencyDepartment: dept, SiteEmergencyCallerID: s.EmergencyCallerID}
+		if s.Country != "" && s.Country != server && dept != "" {
+			dev.Country = s.Country
+		}
+		out = append(out, lines.SiteSource{ID: idText(s.ID), Name: s.Name, DepartmentID: dept, Device: dev})
 	}
 	return out, nil
 }

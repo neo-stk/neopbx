@@ -7,7 +7,13 @@
  * page and the admin home say the same. Unit tested in tests/unit/lines.
  */
 
-import type { Emergency, EmergencyCaller, EmergencyRoute, OutboundRule } from '#lib/api/callrules.ts';
+import type {
+	Emergency,
+	EmergencyCaller,
+	EmergencyRoute,
+	EmergencySiteCallerID,
+	OutboundRule
+} from '#lib/api/callrules.ts';
 import type { LineState } from '#lib/api/trunks.ts';
 import type { Tone } from '#lib/util/display.ts';
 
@@ -295,4 +301,31 @@ export function emergencyStatement(
 					})
 		}))
 	};
+}
+
+/**
+ * What an emergency call from a phone at a site shows, and why: the
+ * site's own number, its department's, the server's, or each line's own
+ * (#1859).
+ */
+export function emergencySiteCallerText(
+	s: EmergencySiteCallerID,
+	departmentName: (id: string) => string,
+	phone: (e164: string) => string,
+	t: Translate
+): string {
+	switch (s.source) {
+		case 'site':
+			return t('lines.emergency_site_caller_site', { site: s.name, number: phone(s.caller_id) });
+		case 'department':
+			return t('lines.emergency_site_caller_department', {
+				site: s.name,
+				number: phone(s.caller_id),
+				department: departmentName(s.department_id)
+			});
+		case 'server':
+			return t('lines.emergency_site_caller_server', { site: s.name, number: phone(s.caller_id) });
+		default:
+			return t('lines.emergency_site_caller_line', { site: s.name });
+	}
 }

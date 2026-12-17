@@ -960,3 +960,101 @@ func TestWebDevicesCarryVideoWhileTheirDepartmentAllowsIt(t *testing.T) {
 		check("switched off", false)
 	})
 }
+
+// A site's own emergency caller ID (#1859): a phone of the main
+// department at the Hamburg site shows it in the failsafe and with the
+// engine up; the extension's own number still comes first; a phone at
+// no site shows the server's.
+func TestAPhoneAtASiteShowsTheSitesEmergencyCallerID(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		f := newFixture(t, db)
+		a := f.genericTrunk("Carrier A")
+		x := f.extension("201", f.main)
+		y := f.extension("202", f.main)
+		devs := map[string]int64{}
+		const site = "+494023125900"
+		if err := f.try(func(tx *store.Tx) error {
+			for name, ext := range map[string]int64{"hamburg": x, "office": x, "own": y} {
+				id, _, err := f.s.CreateDevice(f.ctx, tx, Device{ExtensionID: ext, Name: "Desk", Kind: DeviceDeskPhone, Enabled: true})
+				if err != nil {
+					return err
+				}
+				devs[name] = id
+			}
+			if _, err := tx.Exec(f.ctx, `UPDATE extensions SET emergency_caller_id = '+493023125202' WHERE id = ?`, y); err != nil {
+				return err
+			}
+			if err := f.s.SetServerEmergency(f.ctx, tx, "DE", "30", idText(a), "+493023125000"); err != nil {
+				return err
+			}
+			now := store.TimeValue(time.Now())
+			id, err := tx.Insert(f.ctx, `INSERT INTO sites (name, department_id, country, emergency_caller_id, created_at, updated_at)
+				VALUES ('Hamburg', ?, '', ?, ?, ?)`, f.main, site, now, now)
+			if err != nil {
+				return err
+			}
+			for _, d := range []string{"hamburg", "own"} {
+				if _, err := tx.Exec(f.ctx, `INSERT INTO site_devices (device_id, site_id) VALUES (?, ?)`, devs[d], id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		m := pbx.Model{Asterisk: astconf.Defaults()}
+		m.Asterisk.System.ARIPassword = "test-only-ari-password"
+		m.Asterisk.Modules = pbx.Modules()
+		if err := f.s.Part().Fill(f.ctx, &m); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := astconf.Render(m.Asterisk); err != nil {
+			t.Fatal(err)
+		}
+		shows := func(name string) string {
+			for _, d := range m.Asterisk.Devices {
+				if d.ID == idText(devs[name]) {
+					if len(d.EmergencyRoute) == 0 {
+						return m.Asterisk.Emergency.Route[0].CallerID
+					}
+					return d.EmergencyRoute[0].CallerID
+				}
+			}
+			return "?"
+		}
+		view, err := f.s.Directory().Fresh(f.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := view.Routing(f.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		decided := func(name string, ext int64) string {
+			u, err := view.Extension(f.ctx, idText(ext))
+			if err != nil {
+				t.Fatal(err)
+			}
+			dev, err := view.DeviceByResource(f.ctx, engine.EndpointPrefix+idText(devs[name]))
+			if err != nil {
+				t.Fatal(err)
+			}
+			d, err := engine.Decide(f.ctx, view, r, u, dev, "112", false)
+			if err != nil || len(d.Trunks) == 0 {
+				t.Fatalf("decide %+v %v", d, err)
+			}
+			return d.Trunks[0].CallerIDE164
+		}
+		for name, c := range map[string]struct {
+			ext  int64
+			want string
+		}{"hamburg": {x, site}, "own": {y, "+493023125202"}, "office": {x, "+493023125000"}} {
+			if got := shows(name); got != c.want {
+				t.Errorf("the failsafe shows %s for the %s phone, want %s", got, name, c.want)
+			}
+			if got := decided(name, c.ext); got != c.want {
+				t.Errorf("the engine shows %s for the %s phone, want %s", got, name, c.want)
+			}
+		}
+	})
+}

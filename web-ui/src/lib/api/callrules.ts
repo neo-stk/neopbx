@@ -275,6 +275,16 @@ export const EmergencyCaller = v.object({
 });
 export type EmergencyCaller = v.InferOutput<typeof EmergencyCaller>;
 
+/** The number an emergency call from a phone at a site shows, and where it comes from (#1859) */
+export const EmergencySiteCallerID = v.object({
+	site_id: v.string(),
+	name: v.string(),
+	department_id: v.string(),
+	caller_id: v.string(),
+	source: v.picklist(['site', 'department', 'server', ''])
+});
+export type EmergencySiteCallerID = v.InferOutput<typeof EmergencySiteCallerID>;
+
 export const Emergency = v.object({
 	country: v.string(),
 	area_code: v.string(),
@@ -287,6 +297,8 @@ export const Emergency = v.object({
 	routes: v.array(EmergencyRoute),
 	callers: v.array(EmergencyCaller),
 	callers_total: v.number(),
+	/** Every site the person sees, with the number its phones show and why */
+	site_caller_ids: v.array(EmergencySiteCallerID),
 	/** Saved dial codes that call the emergency services when dialled */
 	dial_code_clashes: v.array(v.object({ feature: v.string(), code: v.string() })),
 	/** Internal numbers that call the emergency services when dialled */

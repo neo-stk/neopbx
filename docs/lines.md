@@ -239,6 +239,9 @@ by `lines.Plan`:
   says, under the route's sentence, that the call takes such lines as a last resort and that the
   emergency service may then see that line's number, or that it takes only other companies'
   lines when no line of the caller's company is on.
+- `site_caller_ids` names, for each site the person sees, the number an emergency call from a
+  phone of the site's department there shows and its `source` (`site`, `department`, `server`, or
+  empty when each line shows its own). The page says it in one sentence per site.
 - `callers` are the extensions and devices whose emergency calls show another number than their
   department's (at most 200, `callers_total` counts them all), in the departments the person sees.
   Only extensions the person may also see with extension.view are named, and their devices only

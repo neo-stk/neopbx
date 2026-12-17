@@ -22,7 +22,7 @@
 	import { formatPhone, formatWords, regionName } from '#lib/i18n/format.ts';
 	import { t, tn } from '#lib/i18n/i18n.svelte.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
-	import { emergencyStatement } from '#lib/lines/lines.ts';
+	import { emergencySiteCallerText, emergencyStatement } from '#lib/lines/lines.ts';
 	import { link } from '#lib/nav.ts';
 	import { dialCodeLabel } from '#lib/dialcodes/dialcodes.ts';
 	import { toE164 } from '#lib/trunks/trunks.ts';
@@ -159,6 +159,13 @@
 		const e = emergency;
 		return e ? e.sites.map((s) => siteRow(s, e)) : [];
 	});
+	// What phones at each site show for emergency calls, and why (#1859)
+	const siteCallers = $derived(
+		(emergency?.site_caller_ids ?? []).map((s) => ({
+			id: s.site_id,
+			text: emergencySiteCallerText(s, deptName, formatPhone, t)
+		}))
+	);
 	// The site rows join the departments' list when the page shows one.
 	const routesShown = $derived(
 		gap !== 'none' && !!statement?.top && (statement.departments.length > 0 || statement.callers.length > 0)
@@ -221,6 +228,9 @@
 			{#if s.down}<p>{s.down}</p>{/if}
 			{#if s.off}<p class="site-off">{s.off}</p>{/if}
 		</li>
+	{/each}
+	{#each siteCallers as s (s.id)}
+		<li><p>{s.text}</p></li>
 	{/each}
 {/snippet}
 
@@ -322,7 +332,7 @@
 				</ul>
 			{/if}
 		{/if}
-		{#if siteRows.length && !routesShown}
+		{#if (siteRows.length || siteCallers.length) && !routesShown}
 			<ul class="routes">
 				{@render sites()}
 			</ul>

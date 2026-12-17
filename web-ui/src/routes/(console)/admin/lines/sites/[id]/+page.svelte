@@ -236,6 +236,11 @@
 				value: s.country ? regionName(s.country, s.country) : '',
 				empty: t('sites.country_server_short')
 			},
+			{
+				label: t('sites.emergency_caller_id'),
+				value: s.emergency_caller_id,
+				empty: t('sites.emergency_caller_id_none')
+			},
 			{ label: t('sites.fact_gateway'), value: gatewayParts(s).join(', '), empty: t('common.none') },
 			{ label: t('sites.fact_seen'), value: seenValue },
 			{ label: t('sites.code_label'), value: s.code_expires_at ? codeValue : '', empty: t('common.none') }

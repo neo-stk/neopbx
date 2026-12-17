@@ -630,10 +630,10 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		id := idText(d.ID)
 		place, at := atSite[d.ID]
 		if !at && deptCountry[idText(x.DepartmentID)] != "" {
-			place = siteEmergency{deptCountry[idText(x.DepartmentID)], idText(x.DepartmentID)}
+			place = siteEmergency{country: deptCountry[idText(x.DepartmentID)], department: idText(x.DepartmentID)}
 		}
 		ed := engine.Device{ID: id, ExtensionID: idText(x.ID), Name: d.Name, EmergencyCallerID: d.EmergencyCallerID,
-			Country: place.country, EmergencyDepartment: place.department, AtSite: at,
+			Country: place.country, EmergencyDepartment: place.department, AtSite: at, SiteEmergencyCallerID: place.callerID,
 			Video: d.Transport == string(astconf.TransportWS) && video[x.DepartmentID]}
 		snap.devices[id] = ed
 		snap.model.engDevs = append(snap.model.engDevs, ed)
@@ -798,7 +798,7 @@ func sortedKeys[V any](m map[string]V) []string {
 
 // siteEmergency is a device's emergency country and the department whose
 // line it takes (P156a).
-type siteEmergency struct{ country, department string }
+type siteEmergency struct{ country, department, callerID string }
 
 // emergencyPlaces works out where each device is for emergency calls
 // (P156a, P156b): a device at a site takes the site's department, and
@@ -807,7 +807,7 @@ type siteEmergency struct{ country, department string }
 // have one. departments maps each department to that country. The
 // server's own country is left out.
 func emergencyPlaces(ctx context.Context, q store.Querier, server string) (atSite map[int64]siteEmergency, departments map[string]string, err error) {
-	rows, err := q.Query(ctx, `SELECT sd.device_id, s.country, s.department_id FROM site_devices sd JOIN sites s ON s.id = sd.site_id`)
+	rows, err := q.Query(ctx, `SELECT sd.device_id, s.country, s.department_id, s.emergency_caller_id FROM site_devices sd JOIN sites s ON s.id = sd.site_id`)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -816,12 +816,12 @@ func emergencyPlaces(ctx context.Context, q store.Querier, server string) (atSit
 	departments = map[string]string{}
 	for rows.Next() {
 		var id int64
-		var c string
+		var c, callerID string
 		var dept *int64
-		if err := rows.Scan(&id, &c, &dept); err != nil {
+		if err := rows.Scan(&id, &c, &dept, &callerID); err != nil {
 			return nil, nil, err
 		}
-		e := siteEmergency{}
+		e := siteEmergency{callerID: callerID}
 		if dept != nil {
 			e.department = idText(*dept)
 		}

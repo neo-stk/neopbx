@@ -602,8 +602,12 @@ A number of the emergency list, dialled from any device in any state:
   when no emergency caller ID is set, the trunk cannot carry it, or the provider replaces it. The
   Emergency calls page says so for each route that ends on such trunks. Every trunk that is on
   stays in the order, so a call has as many ways out as in single-company mode;
-- carries the emergency caller ID of the device, else of the extension, else of the department,
-  else of the server, always shown;
+- carries the emergency caller ID of the device, else of the extension, else of the site the
+  phone is at (#1859), else of the department, else of the server, always shown. At a site with
+  a country of its own the extension's counts only when the extension belongs to the site's
+  department, and the server's never; a visitor from a department that calls from elsewhere
+  shows the site's number before the site department's. Nothing checks that a site's number, or a
+  department's, is one its line may send: both are only checked for E.164 form;
 - is never queued behind anything, and is journalled with `emergency: true` and the direction
   `emergency`. So is one the engine hands to the failsafe because it cannot read the store: it
   judges the number as the failsafe does (every company's outside lines, the countries of the
