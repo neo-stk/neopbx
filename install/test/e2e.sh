@@ -169,6 +169,10 @@ music="$DIR/data/neopbx/media/${music#/var/lib/neopbx/media/}"
 [ "$(mode $DIR/data/asterisk/etc/asterisk.conf)" = "5061:5060 640" ] || fail "asterisk.conf is $(mode $DIR/data/asterisk/etc/asterisk.conf)"
 [ "$(mode $DIR/data/asterisk/etc/custom)" = "5061:5060 2750" ] || fail "custom/ is $(mode $DIR/data/asterisk/etc/custom)"
 [ "$(mode $DIR/data/neopbx/first-owner-password)" = "5061:5061 600" ] || fail "the password file is $(mode $DIR/data/neopbx/first-owner-password)"
+# The first-run setup asked for a code (#135): the install sent it and
+# removed it once the owner existed
+grep -qx 'NEOPBX_SETUP_CODE_FILE=/var/lib/neopbx/setup-code' "$DIR/.env" || fail "the settings do not ask for a setup code"
+[ ! -e "$DIR/data/neopbx/setup-code" ] || fail "the setup code is still there after the owner was made"
 [ "$(mode $DIR/data/neopbx/ari-password)" = "5061:5061 600" ] || fail "ari-password is $(mode $DIR/data/neopbx/ari-password)"
 # The processes: the server as neopbx in Asterisk's group, Asterisk as asterisk
 docker exec "$SERVER" grep -q '^Uid:[[:space:]]*5061' /proc/1/status || fail "the server does not run as uid 5061"

@@ -68,7 +68,7 @@ write_env >/dev/null
 after=$(cat "$env_file")
 check "an existing file keeps every line it had" "$before" "$(head -n "$(wc -l <<<"$before")" <<<"$after")"
 check "the keys it lacks are added once" \
-	"NEOPBX_HOST NEOPBX_PROVISIONING_PORT NEOPBX_PROVISIONING_HTTP_PORT NEOPBX_DATA_DIR NEOPBX_MEDIA_DIR NEOPBX_SOUND_PACKS_DIR NEOPBX_RTP_PORT_START NEOPBX_RTP_PORT_END NEOPBX_LOCAL_NETWORKS NEOPBX_TRUST_PROXY NEOPBX_TIMEZONE NEOPBX_LOG_LEVEL" \
+	"NEOPBX_HOST NEOPBX_SETUP_CODE_FILE NEOPBX_PROVISIONING_PORT NEOPBX_PROVISIONING_HTTP_PORT NEOPBX_DATA_DIR NEOPBX_MEDIA_DIR NEOPBX_SOUND_PACKS_DIR NEOPBX_RTP_PORT_START NEOPBX_RTP_PORT_END NEOPBX_LOCAL_NETWORKS NEOPBX_TRUST_PROXY NEOPBX_TIMEZONE NEOPBX_LOG_LEVEL" \
 	"$(tail -n +"$(($(wc -l <<<"$before") + 1))" <<<"$after" | sed -n 's/^#\{0,1\} \{0,1\}\([A-Z][A-Z0-9_]*\)=.*/\1/p' | xargs)"
 write_env >/dev/null
 check "a second run adds nothing" "$after" "$(cat "$env_file")"
@@ -733,6 +733,23 @@ printf 'user asterisk\ngroup asterisk\nuser neopbx\ngroup neopbx\n' >"$accounts"
 remove_users >/dev/null 2>&1
 check "without notes a purge removes no account" "" "$(cat "$acclog")"
 unset -f getent id id_free groupadd useradd usermod userdel groupdel gpasswd
+
+# --- The first-run setup's code (#135) ---
+
+printf 'NEOPBX_SETUP_CODE_FILE=/etc/neopbx/setup-code\n' >"$env_file"
+make_setup_code
+code=$(cat "$ROOT/etc/neopbx/setup-code")
+check "the setup code is 8 letters and digits in two groups" yes \
+	"$(grep -qxE '[ACDEFGHJKMNPQRTUVWXY34679]{4}-[ACDEFGHJKMNPQRTUVWXY34679]{4}' <<<"$code" && echo yes)"
+check "only root and the server's group read the code" 640 "$(stat -c %a "$ROOT/etc/neopbx/setup-code")"
+make_setup_code
+check "a second run keeps the code" "$code" "$(cat "$ROOT/etc/neopbx/setup-code")"
+check "setup_code_ready sees it" yes "$(setup_code_ready && echo yes)"
+drop_setup_code
+check "the code goes once the owner exists" no "$([ -e "$ROOT/etc/neopbx/setup-code" ] && echo yes || echo no)"
+printf '# NEOPBX_SETUP_CODE_FILE=/etc/neopbx/setup-code\n' >"$env_file"
+check "without the setting there is no code" "failed no" \
+	"$(make_setup_code && echo made || echo failed) $(setup_code_ready && echo yes || echo no)"
 
 if [ "$failures" -gt 0 ]; then
 	printf '\n%d failed\n' "$failures"

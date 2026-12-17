@@ -125,8 +125,17 @@ wait, default 240), `--yes`, `--any-os`. `install.sh --help` lists them.
 
 The server makes no account by itself; its first-run setup (`POST /api/setup` and the setup page)
 makes the owner while no account exists. On a server that listens on every address, whoever
-reaches the page first would become the owner. So the installer runs the setup itself, on the
-host's loopback address, right after the first start:
+reaches the page first would become the owner. So the first-run setup asks for a setup code, as
+on the VM image, and the installer runs the setup itself, on the host's loopback address, right
+after the first start:
+
+- Before the server starts, the installer writes an 8-character code into the file
+  `NEOPBX_SETUP_CODE_FILE` names: `/var/lib/neopbx/setup-code` in the server's data folder for
+  Docker (`/opt/neopbx/data/neopbx/setup-code` on the host, mode 0600), `/etc/neopbx/setup-code`
+  for the native install (mode 0640, root and the server's group). The setup refuses a request
+  without it, so nobody else on the network can make the owner between the start and the setup.
+- The installer sends the code with its own setup request and removes the file once the owner
+  exists.
 
 - The user name is `owner` (or `--owner NAME`), the password 24 random hex characters.
 - The password goes into `/opt/neopbx/data/neopbx/first-owner-password`, mode 0600, owned by the
@@ -137,8 +146,15 @@ host's loopback address, right after the first start:
   exists. The server does not delete it by itself yet (#124).
 
 This is NeoDesk's rule for its first admin password: a random password in a file in the data
-folder, never in the log. With `--no-setup` the installer makes no account, and the console shows
-its first-run page; do that at once.
+folder, never in the log. With `--no-setup` the installer makes no account and keeps the code:
+open the console's first-run page and enter the code `sudo cat` prints from the file above. An
+`status` makes a new code when the owner is still missing. An install from before the
+setup code has the setting commented out in its settings file; set it and run an update to close
+the setup there too.
+
+The Helm chart makes the owner from its owner Secret in the pod's startup probe, and the setup
+asks for that Secret's password as its code, so nobody who reaches the pod first can make the
+owner.
 
 A lost password: `docker exec -it -u neopbx neopbx-server neopbx-server reset-password owner`.
 

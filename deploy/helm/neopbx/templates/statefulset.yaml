@@ -124,6 +124,11 @@ spec:
               value: {{ .Values.sip.rtpEnd | quote }}
             - name: OWNER_USERNAME
               value: {{ .Values.owner.username | quote }}
+            # The first-run setup asks for the owner Secret's password as
+            # its code, so nobody who reaches the pod before the bootstrap
+            # can make the owner (#135)
+            - name: NEOPBX_SETUP_CODE_FILE
+              value: /etc/neopbx/owner/password
           ports:
             - name: console
               containerPort: {{ .Values.console.port }}

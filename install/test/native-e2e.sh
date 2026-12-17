@@ -191,6 +191,10 @@ step "users, folders, owners and modes"
 [ "$(id -u neopbx)" = 5061 ] && [ "$(id -u asterisk)" = 5060 ] || fail "the users have ids $(id -u neopbx) and $(id -u asterisk)"
 grep -qw asterisk <<<"$(id -nG neopbx)" || fail "neopbx is not in the group asterisk"
 [ "$(mode /var/lib/neopbx)" = "neopbx:neopbx 700" ] || fail "/var/lib/neopbx is $(mode /var/lib/neopbx)"
+# The first-run setup asked for a code (#135): the install sent it and
+# removed it once the owner existed
+grep -qx 'NEOPBX_SETUP_CODE_FILE=/etc/neopbx/setup-code' /etc/neopbx/neopbx.env || fail "the settings do not ask for a setup code"
+[ ! -e /etc/neopbx/setup-code ] || fail "the setup code is still there after the owner was made"
 [ "$(mode /etc/asterisk)" = "neopbx:asterisk 2750" ] || fail "/etc/asterisk is $(mode /etc/asterisk)"
 [ "$(mode /var/lib/neopbx-media)" = "neopbx:asterisk 2750" ] || fail "/var/lib/neopbx-media is $(mode /var/lib/neopbx-media)"
 [ "$(mode /usr/share/neopbx/sounds)" = "root:root 755" ] || fail "/usr/share/neopbx/sounds is $(mode /usr/share/neopbx/sounds)"

@@ -27,7 +27,7 @@ csrf=$(sed -n 's/.*"csrf_token":"\([^"]*\)".*/\1/p' "$scratch/state")
 cookie=$(sed -n 's/^[[:space:]]*[Ss]et-[Cc]ookie: \(neopbx_csrf=[^;]*\);.*/\1/p' "$scratch/headers")
 test -n "$csrf"
 test -n "$cookie"
-printf '{"username":"%s","password":"%s"}' "$OWNER_USERNAME" "$password" >"$scratch/setup"
+printf '{"username":"%s","password":"%s","setup_code":"%s"}' "$OWNER_USERNAME" "$password" "$password" >"$scratch/setup"
 if ! wget -q -T 10 -O /dev/null --header="Content-Type: application/json" \
     --header="X-CSRF-Token: $csrf" --header="Cookie: $cookie" \
     --post-file="$scratch/setup" "$base/setup"; then
