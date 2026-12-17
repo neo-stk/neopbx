@@ -206,7 +206,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get callHangUp => '挂断';
 
   @override
+  String get callHangupDropped => '已在此处挂断，但挂断未送达服务器：对方可能仍在通话中。';
+
+  @override
   String get callHangupNotSent => '已在此处挂断，但对方可能仍在通话中。服务器恢复后会立即发送挂断。';
+
+  @override
+  String get callHangupSent => '挂断已送达服务器。';
 
   @override
   String get callHereNow => '此通话现在在这里';
@@ -1855,6 +1861,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String desktopPopupOn(String line) {
     return '$line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting => '挂断尚未送达服务器，因此对方可能仍在通话中。如果 NeoPBX 保持运行，服务器恢复后会立即发送挂断。';
 
   @override
   String get desktopRecoveryText => '如果你无法再使用此电脑，每个代码可让你登录一次。请妥善保存。它们只显示这一次。';
@@ -4711,7 +4720,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get callHangUp => '掛斷';
 
   @override
+  String get callHangupDropped => '已在此處掛斷，但掛斷未送達伺服器：對方可能仍在通話中。';
+
+  @override
   String get callHangupNotSent => '已在此處掛斷，但對方可能仍在通話中。伺服器恢復後會立即送出掛斷。';
+
+  @override
+  String get callHangupSent => '掛斷已送達伺服器。';
 
   @override
   String get callHereNow => '這通電話現在在這裡';
@@ -6360,6 +6375,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String desktopPopupOn(String line) {
     return '$line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting => '掛斷尚未送達伺服器，因此對方可能仍在通話中。如果 NeoPBX 保持執行，伺服器恢復後會立即送出掛斷。';
 
   @override
   String get desktopRecoveryText => '如果你無法再使用此電腦，每個代碼可讓你登入一次。請妥善保存。它們只顯示這一次。';

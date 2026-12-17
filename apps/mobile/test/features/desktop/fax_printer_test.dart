@@ -1920,6 +1920,39 @@ void main() {
     }
   }
 
+  // A hang-up that has not reached its server: Quit gives it a few seconds,
+  // then says the other side may still be connected (#2324 review 96 B1)
+  for (final keep in [true, false]) {
+    testWidgets('Quit with a hang-up still waiting asks first, and ${keep ? 'Keep running' : 'Quit'} decides', (
+      tester,
+    ) async {
+      final hangups = _Hangups(goOut: false);
+      await _desktop(
+        tester,
+        _Printer(),
+        FakeFaxRepository(),
+        extra: [waitingHangupsProvider.overrideWithValue(hangups)],
+      );
+      final quit = tester.binding.handleRequestAppExit();
+      await _settle(tester);
+      expect(hangups.waited, const Duration(seconds: 5));
+      expect(find.textContaining('the other side may still be connected'), findsOneWidget);
+      await tester.tap(find.widgetWithText(NeoButton, keep ? 'Keep running' : 'Quit'));
+      await _settle(tester);
+      expect(await quit, keep ? AppExitResponse.cancel : AppExitResponse.exit);
+    }, variant: linux);
+  }
+
+  testWidgets('Quit with a hang-up that goes out in time quits without asking', (tester) async {
+    final hangups = _Hangups(goOut: true);
+    await _desktop(tester, _Printer(), FakeFaxRepository(), extra: [waitingHangupsProvider.overrideWithValue(hangups)]);
+    final quit = tester.binding.handleRequestAppExit();
+    await _settle(tester);
+    expect(hangups.waited, const Duration(seconds: 5));
+    expect(find.textContaining('the other side may still be connected'), findsNothing);
+    expect(await quit, AppExitResponse.exit);
+  }, variant: linux);
+
   testWidgets('Quit waits briefly for an empty initial list without asking to discard', (tester) async {
     final printer = _Printer()..result = 'needs-admin';
     await _desktop(tester, printer, FakeFaxRepository());
@@ -2937,4 +2970,21 @@ class _WakeLinks implements DesktopLinks {
 
   @override
   Future<String?> startServer() async => null;
+}
+
+/// Hang-ups that wait for the server, for Quit (#2324).
+class _Hangups implements WaitingHangups {
+  _Hangups({required this.goOut});
+
+  final bool goOut;
+  Duration? waited;
+
+  @override
+  bool get hasPendingHangups => waited == null || !goOut;
+
+  @override
+  Future<bool> sendWaitingHangups(Duration limit) async {
+    waited = limit;
+    return goOut;
+  }
 }

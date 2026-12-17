@@ -208,8 +208,15 @@ class AppLocalizationsHi extends AppLocalizations {
   String get callHangUp => 'कॉल काटें';
 
   @override
+  String get callHangupDropped =>
+      'यहाँ कॉल काट दी गई, लेकिन कॉल काटने का संदेश सर्वर तक नहीं पहुँचा: दूसरी ओर का व्यक्ति शायद अब भी जुड़ा है।';
+
+  @override
   String get callHangupNotSent =>
       'यहाँ कॉल काट दी गई, लेकिन दूसरी ओर का व्यक्ति शायद अब भी जुड़ा है। सर्वर वापस आते ही कॉल काटने का संदेश भेजा जाएगा।';
+
+  @override
+  String get callHangupSent => 'कॉल काटने का संदेश सर्वर तक पहुँच गया।';
 
   @override
   String get callHereNow => 'यह कॉल अब यहाँ है';
@@ -1878,6 +1885,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String desktopPopupOn(String line) {
     return '$line पर';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'कॉल काटने का संदेश अभी सर्वर तक नहीं पहुँचा है, इसलिए दूसरी ओर का व्यक्ति शायद अब भी जुड़ा है। अगर NeoPBX चलता रहे, तो सर्वर वापस आते ही वह इसे भेज देगा।';
 
   @override
   String get desktopRecoveryText =>

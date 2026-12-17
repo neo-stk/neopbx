@@ -321,7 +321,30 @@ class _FakeSipUa implements ce.SipUserAgent {
   @override
   void Function(ce.SipStep step, int ms, int? status)? onStep;
   @override
-  void Function(String callId)? onHangupNotSent;
+  void Function(String callId, ce.SipDelivery what)? onDelivery;
+
+  // Hang-ups this fake holds back, as the SIP client does without a socket
+  // (#2324): sent when [sendHangups] runs
+  int heldHangups = 0;
+  final List<Completer<void>> _hangupsGone = <Completer<void>>[];
+  @override
+  int get pendingHangups => heldHangups;
+  @override
+  Future<bool> sendPendingHangups(Duration limit) {
+    if (heldHangups == 0) return Future<bool>.value(true);
+    final gone = Completer<void>();
+    _hangupsGone.add(gone);
+    return gone.future.then((_) => true).timeout(limit, onTimeout: () => heldHangups == 0);
+  }
+
+  void sendHangups() {
+    heldHangups = 0;
+    for (final gone in _hangupsGone) {
+      if (!gone.isCompleted) gone.complete();
+    }
+    _hangupsGone.clear();
+  }
+
   bool connected = true;
   @override
   bool get isConnected => connected;
@@ -342,6 +365,11 @@ class _FakeSipUa implements ce.SipUserAgent {
   @override
   Future<void> stop() async {
     stopped = true;
+    // As the SIP client: a stop gives up the hang-ups that wait, and says so
+    if (heldHangups > 0) {
+      heldHangups = 0;
+      onDelivery?.call('held', ce.SipDelivery.hangupDropped);
+    }
     onUnregistered?.call();
   }
 
@@ -1189,6 +1217,8 @@ void main() {
         tickInterval: const Duration(hours: 1),
         wakeRegistrationTimeout: const Duration(seconds: 2),
         idleUnregisterAfter: const Duration(milliseconds: 40),
+        hangupWaitWhileIdle: const Duration(milliseconds: 400),
+        hangupWaitOnSignOut: const Duration(milliseconds: 300),
         emergencyRegistrationWait: const Duration(milliseconds: 300),
         emergencyCheckWait: const Duration(milliseconds: 200),
         onMissedCall: (sysId, party) async => missedCalls.add((sysId, party)),
@@ -1461,7 +1491,7 @@ void main() {
     // the call shows what it was before (#2324)
     test('a hang-up that could not reach the server says the other side may still be connected', () async {
       await sync([_system('fernhill')]);
-      uas['fernhill']!.onHangupNotSent?.call('out-1');
+      uas['fernhill']!.onDelivery?.call('out-1', ce.SipDelivery.hangupWaiting);
       await _pumpMicrotasks();
       expect(notices.map((x) => x.kind), [CallNoticeKind.hangupNotSent]);
     });
@@ -1477,6 +1507,75 @@ void main() {
       expect(service.current, isNull, reason: 'the call still shows: ${service.current?.phase}');
       expect(notices.map((x) => x.kind), [CallNoticeKind.actionNotSent]);
     });
+
+    test('a resume that could not reach the server stays on hold and says it did not go through', () async {
+      await sync([_system('fernhill')]);
+      final incoming = uas['fernhill']!.simulateIncoming(number: '201', displayName: 'Jonas');
+      await _pumpMicrotasks();
+      service.answer();
+      await _pumpMicrotasks();
+      service.setHeld(true);
+      await _pumpMicrotasks();
+      expect(service.current?.phase, CallPhase.held);
+      incoming.reInviteError = const ce.SipTransactionException('SIP WebSocket is not open', connectionLost: true);
+      service.setHeld(false);
+      await _pumpMicrotasks();
+      expect(service.current?.phase, CallPhase.held);
+      expect(notices.map((x) => x.kind), [CallNoticeKind.actionNotSent]);
+    });
+
+    test('a hang-up told as waiting, then sent, and one given up each say so', () async {
+      await sync([_system('fernhill')]);
+      final ua = uas['fernhill']!;
+      ua.onDelivery?.call('out-1', ce.SipDelivery.hangupSent);
+      ua.onDelivery?.call('out-2', ce.SipDelivery.hangupDropped);
+      ua.onDelivery?.call('in-3', ce.SipDelivery.answerUnconfirmed);
+      await _pumpMicrotasks();
+      expect(notices.map((x) => x.kind), [
+        CallNoticeKind.hangupSent,
+        CallNoticeKind.hangupDropped,
+        CallNoticeKind.actionNotSent,
+      ]);
+    });
+
+    test('a sign-out gives a waiting hang-up a moment, then says it was given up (review 96 B1)', () async {
+      await sync([_system('fernhill')]);
+      final ua = uas['fernhill']!..heldHangups = 1;
+      final removed = sync([]);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(ua.stopped, isFalse, reason: 'the sign-out did not wait for the hang-up');
+      await removed;
+      expect(ua.stopped, isTrue);
+      expect(notices.map((x) => x.kind), contains(CallNoticeKind.hangupDropped));
+    });
+
+    test('a sign-out whose waiting hang-up goes out in time says nothing about it', () async {
+      await sync([_system('fernhill')]);
+      final ua = uas['fernhill']!..heldHangups = 1;
+      final removed = sync([]);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      ua.sendHangups();
+      await removed;
+      expect(ua.stopped, isTrue);
+      expect(notices.map((x) => x.kind), isNot(contains(CallNoticeKind.hangupDropped)));
+    });
+
+    test(
+      'an emergency call the phone system lost before it was answered says it was not placed (review 96 B3)',
+      () async {
+        final s1 = _system('fernhill');
+        callers['fernhill'] = _FakeApiCaller()..emergencyNumbers = const ['110', '112'];
+        await sync([s1]);
+        dialer.canDialResult = false;
+        await service.call('112');
+        await _pumpMicrotasks();
+        expect(uas['fernhill']!.dialedTargets, ['112']);
+        uas['fernhill']!.sessions.last.simulateRemoteEnd(statusCode: 0, cause: 'connection_error');
+        await _pumpMicrotasks();
+        expect(notices.map((x) => x.kind), contains(CallNoticeKind.emergencyNotPlaced));
+        expect(notices.where((x) => x.kind == CallNoticeKind.emergencyNotPlaced).single.number, '112');
+      },
+    );
 
     test('a hold that could not reach the server goes back to the call and says it did not go through', () async {
       await sync([_system('fernhill')]);
@@ -3544,6 +3643,37 @@ void main() {
         service.setScreenShown(true);
         await _pumpMicrotasks(12);
         expect(service.registrationStateOf('fernhill'), ce.RegistrationState.registered);
+      });
+
+      test(
+        'a hang-up that waits keeps the phone system awake off the screen until it went out (review 96 B1)',
+        () async {
+          await sync([_system('fernhill')]);
+          await startPush();
+          service.pushReachable = push.isRegistered;
+          final ua = uas['fernhill']!..heldHangups = 1;
+          service.setScreenShown(false);
+          await Future<void>.delayed(const Duration(milliseconds: 150));
+          expect(ua.stopped, isFalse, reason: 'slept with a hang-up waiting');
+          ua.sendHangups();
+          await _pumpMicrotasks(12);
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          expect(ua.stopped, isTrue);
+          expect(notices.map((x) => x.kind), isNot(contains(CallNoticeKind.hangupDropped)));
+        },
+      );
+
+      test('a hang-up that waits too long off the screen is given up, and the app says so (review 96 B1)', () async {
+        await sync([_system('fernhill')]);
+        await startPush();
+        service.pushReachable = push.isRegistered;
+        final ua = uas['fernhill']!..heldHangups = 1;
+        service.setScreenShown(false);
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        expect(ua.stopped, isFalse);
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        expect(ua.stopped, isTrue);
+        expect(notices.map((x) => x.kind), contains(CallNoticeKind.hangupDropped));
       });
 
       test('without push the app stays registered with no screen open (#868)', () async {

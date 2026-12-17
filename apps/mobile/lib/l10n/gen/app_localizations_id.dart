@@ -210,8 +210,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get callHangUp => 'Tutup telepon';
 
   @override
+  String get callHangupDropped =>
+      'Panggilan ditutup di sini, tetapi penutupan tidak sampai ke server: pihak lain mungkin masih tersambung.';
+
+  @override
   String get callHangupNotSent =>
       'Panggilan ditutup di sini, tetapi pihak lain mungkin masih tersambung. Penutupan dikirim begitu server kembali.';
+
+  @override
+  String get callHangupSent => 'Penutupan panggilan sudah sampai ke server.';
 
   @override
   String get callHereNow => 'Panggilan ini sekarang di sini';
@@ -1880,6 +1887,10 @@ class AppLocalizationsId extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'Di $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'Penutupan panggilan belum sampai ke server, jadi pihak lain mungkin masih tersambung. Jika NeoPBX tetap berjalan, penutupan dikirim begitu server kembali.';
 
   @override
   String get desktopRecoveryText =>

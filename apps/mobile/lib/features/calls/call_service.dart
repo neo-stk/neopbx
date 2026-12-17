@@ -52,7 +52,7 @@ class WakeAnswerResult {
 /// Implements [CallStateSource], [CallActions] and [CallStarter]. All added
 /// signed-in phone systems remain registered for incoming calls; outgoing calls
 /// use the active system.
-class MobileCallService implements CallStateSource, CallActions, CallStarter {
+class MobileCallService implements CallStateSource, CallActions, CallStarter, WaitingHangups {
   MobileCallService({
     required tc.Telecom telecom,
     required this._permissions,
@@ -75,6 +75,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     this.pushCallRingLimit = const Duration(seconds: 90),
     this.testCallRingLimit = const Duration(seconds: 30),
     this.idleUnregisterAfter = const Duration(seconds: 5),
+    this.hangupWaitWhileIdle = const Duration(minutes: 2),
+    this.hangupWaitOnSignOut = const Duration(seconds: 5),
     this._screenShown = true,
     this.endToneHold = Duration.zero,
     this.emergencyToPhoneDialer = true,
@@ -229,6 +231,14 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   /// the screen; a frozen app keeps its socket open but answers nothing, so
   /// the server would ring it there and send no push.
   final Duration idleUnregisterAfter;
+
+  /// How long a hang-up that waits for its server keeps the phone system
+  /// awake off the screen before it is given up (#2324).
+  final Duration hangupWaitWhileIdle;
+
+  /// How long a hang-up that waits gets before a sign-out removes its phone
+  /// system (#2324).
+  final Duration hangupWaitOnSignOut;
 
   /// Whether a push can wake this phone for a phone system; the push service
   /// sets it. Without it the app stays registered, the only way calls arrive.
@@ -677,12 +687,47 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       if (_disposed || !_idle) return;
     }
     for (final slot in _slots.values.where(_canSleep).toList(growable: false)) {
-      slot.sleeping = true;
-      diagnostics.record('sip_asleep', 'system=${_slots.keys.toList().indexOf(slot.system.id) + 1}', {
-        'system': _slots.keys.toList().indexOf(slot.system.id) + 1,
-      });
-      unawaited(slot.engine.stop());
+      if (slot.engine.hasPendingHangups) {
+        unawaited(_sleepAfterHangups(slot));
+        continue;
+      }
+      _sleep(slot);
     }
+  }
+
+  void _sleep(_SystemSlot slot) {
+    slot.sleeping = true;
+    diagnostics.record('sip_asleep', 'system=${_slots.keys.toList().indexOf(slot.system.id) + 1}', {
+      'system': _slots.keys.toList().indexOf(slot.system.id) + 1,
+    });
+    unawaited(slot.engine.stop());
+  }
+
+  /// A hang-up that waits for the server keeps its phone system awake, for
+  /// [hangupWaitWhileIdle] at most; a stop after that says it was given up
+  /// (#2324).
+  Future<void> _sleepAfterHangups(_SystemSlot slot) async {
+    if (slot.sleepAfterHangups) return;
+    slot.sleepAfterHangups = true;
+    try {
+      await slot.engine.sendPendingHangups(hangupWaitWhileIdle);
+    } finally {
+      slot.sleepAfterHangups = false;
+    }
+    if (_disposed || !_idle || !identical(_slots[slot.system.id], slot) || !_canSleep(slot)) return;
+    _sleep(slot);
+  }
+
+  /// Whether a hang-up still waits for a phone system's server (#2324).
+  @override
+  bool get hasPendingHangups => _slots.values.any((s) => s.engine.hasPendingHangups);
+
+  /// Waits at most [limit] for the waiting hang-ups to go out: true when
+  /// none waits any more. Quit asks it first (#2324).
+  @override
+  Future<bool> sendWaitingHangups(Duration limit) async {
+    final sent = await Future.wait([for (final s in _slots.values) s.engine.sendPendingHangups(limit)]);
+    return sent.every((ok) => ok);
   }
 
   /// Notifies the call service of app lifecycle transitions (for example resume
@@ -1156,10 +1201,21 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
         (s) => diagnostics.sipStep(_slots.keys.toList().indexOf(slot.system.id) + 1, s.step, s.ms, s.status),
       ),
     );
-    // A hang-up that could not go out: the call has ended here, the other
-    // side may still be connected until it does (#2324)
-    slot.attachHangupSubscription(
-      engine.hangupsNotSent.listen((_) => _emitNotice(const CallNotice(kind: CallNoticeKind.hangupNotSent))),
+    // A hang-up or an answer that could not go out at once, and what became
+    // of it (#2324)
+    slot.attachDeliverySubscription(
+      engine.deliveries.listen(
+        (d) => _emitNotice(
+          CallNotice(
+            kind: switch (d.what) {
+              ce.SipDelivery.hangupWaiting => CallNoticeKind.hangupNotSent,
+              ce.SipDelivery.hangupSent => CallNoticeKind.hangupSent,
+              ce.SipDelivery.hangupDropped => CallNoticeKind.hangupDropped,
+              ce.SipDelivery.answerUnconfirmed => CallNoticeKind.actionNotSent,
+            },
+          ),
+        ),
+      ),
     );
     _onEngineState(slot, engine.state);
     slot.attachLiveSubscription(connection.liveEvents().messages.listen((msg) => handleLiveMessage(system.id, msg)));
@@ -1175,6 +1231,12 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   Future<void> _removeSlot(String systemId) async {
     final slot = _slots.remove(systemId);
     if (slot == null) return;
+    // A hang-up that still waits gets a few seconds before the phone system
+    // goes; a stop after that says it was given up (#2324)
+    if (!_disposed && slot.engine.hasPendingHangups) {
+      await slot.engine.sendPendingHangups(hangupWaitOnSignOut);
+      await slot.engine.stop();
+    }
     // Cancel all engine timers synchronously on entry before any await.
     final engineDispose = slot.engine.dispose().catchError((Object _) {});
     await slot.cancelSubscription();
@@ -2020,6 +2082,16 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     final wasIncomingUnanswered = snap.direction == ce.CallDirection.incoming && !meta.everAnswered;
     final reason = snap.endReason;
 
+    // An emergency call whose phone system could not be reached before it
+    // was answered, as when a server does not come back from a restart:
+    // the person must use another phone (#2324)
+    if (meta.emergency &&
+        !meta.everAnswered &&
+        snap.direction == ce.CallDirection.outgoing &&
+        reason == ce.CallEndReason.lostNetwork) {
+      _emitNotice(CallNotice(kind: CallNoticeKind.emergencyNotPlaced, number: snap.remote.number));
+    }
+
     // The far side was busy or ended the call: say so with a tone in the
     // call's own audio, then report the end to Telecom.
     final endTone = _endToneFor(snap, meta);
@@ -2155,7 +2227,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       case tc.CallDtmfEvent(:final callId, :final digits):
         final ref = _lookupByTelecomId(callId);
         if (ref != null && digits.isNotEmpty) {
-          unawaited(ref.slot.engine.sendDtmf(ref.engineCallId, digits));
+          unawaited(ref.slot.engine.sendDtmf(ref.engineCallId, digits).catchError(_noticeIfNotSent));
         }
       case tc.CallsSwappedEvent(:final activeCallId, :final heldCallId):
         if (_pendingTelecomSwaps > 0) {
@@ -2386,7 +2458,7 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     // The person hears the key as on the phone's own dialer (Android, when
     // the phone's dial pad tones are on).
     unawaited(_telecom.playDtmf(key).catchError((Object _) {}));
-    unawaited(active.slot.engine.sendDtmf(active.snapshot.id, key));
+    unawaited(active.slot.engine.sendDtmf(active.snapshot.id, key).catchError(_noticeIfNotSent));
   }
 
   @override
@@ -3666,7 +3738,7 @@ class _SystemSlot {
   final ce.CallEngine engine;
   StreamSubscription<ce.CallEngineState>? _stateSub;
   StreamSubscription<({ce.SipStep step, int ms, int? status})>? _stepSub;
-  StreamSubscription<String>? _hangupSub;
+  StreamSubscription<({String callId, ce.SipDelivery what})>? _deliverySub;
   StreamSubscription<LiveMessage>? _liveSub;
   LiveEventLease? _liveLease;
 
@@ -3678,9 +3750,13 @@ class _SystemSlot {
     _stepSub = sub;
   }
 
-  void attachHangupSubscription(StreamSubscription<String> sub) {
-    _hangupSub = sub;
+  void attachDeliverySubscription(StreamSubscription<({String callId, ce.SipDelivery what})> sub) {
+    _deliverySub = sub;
   }
+
+  // The app left the screen while a hang-up waited: the slot sleeps once it
+  // went out (#2324)
+  bool sleepAfterHangups = false;
 
   void attachLiveSubscription(StreamSubscription<LiveMessage> sub) {
     _liveSub = sub;
@@ -3701,8 +3777,8 @@ class _SystemSlot {
     _stateSub = null;
     await _stepSub?.cancel();
     _stepSub = null;
-    await _hangupSub?.cancel();
-    _hangupSub = null;
+    await _deliverySub?.cancel();
+    _deliverySub = null;
     await _liveSub?.cancel();
     _liveSub = null;
     await releaseLiveLease();

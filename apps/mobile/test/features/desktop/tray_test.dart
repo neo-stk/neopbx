@@ -377,6 +377,7 @@ void main() {
           trayMarkToneProvider.overrideWith((ref) async => TrayMarkTone.onDark),
           trayViewProvider.overrideWithValue(shown ?? view),
           callStarterProvider.overrideWithValue(calls),
+          waitingHangupsProvider.overrideWithValue(const _NoHangups()),
           if (updates != null) updatesProvider.overrideWith(() => updates),
         ],
       );
@@ -495,4 +496,15 @@ class _Updates extends Updates {
     asked++;
     return outcome;
   }
+}
+
+/// No hang-up waits for its server (#2324).
+class _NoHangups implements WaitingHangups {
+  const _NoHangups();
+
+  @override
+  bool get hasPendingHangups => false;
+
+  @override
+  Future<bool> sendWaitingHangups(Duration limit) async => true;
 }

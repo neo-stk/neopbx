@@ -190,6 +190,13 @@ enum CallNoticeKind {
   /// what it was before (#2324).
   actionNotSent,
 
+  /// A hang-up told as waiting reached the server (#2324).
+  hangupSent,
+
+  /// A waiting hang-up was given up: the app stopped before the server was
+  /// back, and the other side may still be connected (#2324).
+  hangupDropped,
+
   /// The call went to the person's fax box ("Take as fax").
   faxTaken,
 

@@ -213,8 +213,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get callHangUp => 'Raccrocher';
 
   @override
+  String get callHangupDropped =>
+      'Raccroché ici, mais le raccrochage n\'est pas arrivé au serveur : l\'autre personne est peut-être encore en ligne.';
+
+  @override
   String get callHangupNotSent =>
       'Raccroché ici, mais l\'autre personne est peut-être encore en ligne. Le raccrochage sera envoyé dès que le serveur sera de retour.';
+
+  @override
+  String get callHangupSent => 'Le raccrochage est arrivé au serveur.';
 
   @override
   String get callHereNow => 'Cet appel est ici maintenant';
@@ -1890,6 +1897,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'Sur $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'Un raccrochage n\'est pas encore arrivé au serveur, l\'autre personne est donc peut-être encore en ligne. Si NeoPBX reste ouvert, il l\'envoie dès que le serveur est de retour.';
 
   @override
   String get desktopRecoveryText =>

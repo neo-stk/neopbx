@@ -206,7 +206,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get callHangUp => '通話終了';
 
   @override
+  String get callHangupDropped => 'この端末では通話を終了しましたが、終了はサーバーに届きませんでした。相手はまだ接続中の可能性があります。';
+
+  @override
   String get callHangupNotSent => 'この端末では通話を終了しましたが、相手はまだ接続中の可能性があります。サーバーが復帰しだい終了を送信します。';
+
+  @override
+  String get callHangupSent => '通話の終了がサーバーに届きました。';
 
   @override
   String get callHereNow => 'この通話は今ここにあります';
@@ -1856,6 +1862,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String desktopPopupOn(String line) {
     return '$line へ';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      '通話の終了がまだサーバーに届いていないため、相手はまだ接続中の可能性があります。NeoPBX を実行したままにすると、サーバーが復帰しだい終了を送信します。';
 
   @override
   String get desktopRecoveryText => 'このコンピューターを使えなくなったとき、各コードで 1 回サインインできます。安全な場所に保管してください。表示されるのは今だけです。';

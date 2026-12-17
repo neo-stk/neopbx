@@ -209,8 +209,15 @@ class AppLocalizationsIt extends AppLocalizations {
   String get callHangUp => 'Riaggancia';
 
   @override
+  String get callHangupDropped =>
+      'Hai riagganciato qui, ma la chiusura non è arrivata al server: l\'altra persona potrebbe essere ancora collegata.';
+
+  @override
   String get callHangupNotSent =>
       'Hai riagganciato qui, ma l\'altra persona potrebbe essere ancora collegata. La chiusura viene inviata appena il server torna disponibile.';
+
+  @override
+  String get callHangupSent => 'La chiusura è arrivata al server.';
 
   @override
   String get callHereNow => 'Questa chiamata ora è qui';
@@ -1885,6 +1892,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'Su $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'Una chiusura non è ancora arrivata al server, quindi l\'altra persona potrebbe essere ancora collegata. Se NeoPBX resta in esecuzione, la invia appena il server torna disponibile.';
 
   @override
   String get desktopRecoveryText =>

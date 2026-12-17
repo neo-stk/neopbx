@@ -206,7 +206,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get callHangUp => '통화 종료';
 
   @override
+  String get callHangupDropped => '여기서는 통화를 끊었지만 통화 종료가 서버에 전달되지 않았습니다. 상대방은 아직 연결되어 있을 수 있습니다.';
+
+  @override
   String get callHangupNotSent => '여기서는 통화를 끊었지만 상대방은 아직 연결되어 있을 수 있습니다. 서버가 돌아오는 즉시 통화 종료를 보냅니다.';
+
+  @override
+  String get callHangupSent => '통화 종료가 서버에 전달되었습니다.';
 
   @override
   String get callHereNow => '이 통화는 이제 여기 있습니다';
@@ -1856,6 +1862,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String desktopPopupOn(String line) {
     return '$line(으)로';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      '통화 종료가 아직 서버에 전달되지 않아 상대방은 아직 연결되어 있을 수 있습니다. NeoPBX가 계속 실행되면 서버가 돌아오는 즉시 통화 종료를 보냅니다.';
 
   @override
   String get desktopRecoveryText => '이 컴퓨터를 더 이상 쓸 수 없을 때 각 코드로 한 번 로그인할 수 있습니다. 안전한 곳에 보관하세요. 지금만 볼 수 있습니다.';

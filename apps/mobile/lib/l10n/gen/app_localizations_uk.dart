@@ -210,8 +210,15 @@ class AppLocalizationsUk extends AppLocalizations {
   String get callHangUp => 'Завершити';
 
   @override
+  String get callHangupDropped =>
+      'Тут виклик завершено, але завершення не дійшло до сервера: інша сторона, можливо, ще на зв\'язку.';
+
+  @override
   String get callHangupNotSent =>
       'Тут виклик завершено, але інша сторона, можливо, ще на зв\'язку. Завершення буде надіслано, щойно сервер повернеться.';
+
+  @override
+  String get callHangupSent => 'Завершення дійшло до сервера.';
 
   @override
   String get callHereNow => 'Цей дзвінок тепер тут';
@@ -1879,6 +1886,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'На $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'Завершення ще не дійшло до сервера, тож інша сторона, можливо, ще на зв\'язку. Якщо NeoPBX працюватиме далі, він надішле завершення, щойно сервер повернеться.';
 
   @override
   String get desktopRecoveryText =>

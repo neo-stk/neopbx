@@ -211,8 +211,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get callHangUp => 'Colgar';
 
   @override
+  String get callHangupDropped =>
+      'Colgado aquí, pero el cuelgue no ha llegado al servidor: la otra parte puede seguir conectada.';
+
+  @override
   String get callHangupNotSent =>
       'Colgado aquí, pero la otra parte puede seguir conectada. El cuelgue se envía en cuanto vuelva el servidor.';
+
+  @override
+  String get callHangupSent => 'El cuelgue ha llegado al servidor.';
 
   @override
   String get callHereNow => 'Esta llamada está aquí ahora';
@@ -1884,6 +1891,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'En $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'Un cuelgue aún no ha llegado al servidor, así que la otra parte puede seguir conectada. Si NeoPBX sigue en marcha, lo envía en cuanto vuelva el servidor.';
 
   @override
   String get desktopRecoveryText =>

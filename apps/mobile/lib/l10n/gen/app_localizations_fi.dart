@@ -210,8 +210,15 @@ class AppLocalizationsFi extends AppLocalizations {
   String get callHangUp => 'Lopeta puhelu';
 
   @override
+  String get callHangupDropped =>
+      'Puhelu lopetettu täällä, mutta lopetus ei tavoittanut palvelinta: toinen osapuoli voi olla yhä linjalla.';
+
+  @override
   String get callHangupNotSent =>
       'Puhelu lopetettu täällä, mutta toinen osapuoli voi olla yhä linjalla. Lopetus lähetetään heti, kun palvelin on taas tavoitettavissa.';
+
+  @override
+  String get callHangupSent => 'Puhelun lopetus tavoitti palvelimen.';
 
   @override
   String get callHereNow => 'Tämä puhelu on nyt täällä';
@@ -1879,6 +1886,10 @@ class AppLocalizationsFi extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'Linjalla $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'Puhelun lopetus ei ole vielä tavoittanut palvelinta, joten toinen osapuoli voi olla yhä linjalla. Jos NeoPBX on edelleen käynnissä, se lähettää lopetuksen heti, kun palvelin on taas tavoitettavissa.';
 
   @override
   String get desktopRecoveryText =>

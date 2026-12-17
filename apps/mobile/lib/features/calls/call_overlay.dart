@@ -166,7 +166,19 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
     if (text == null || text.isEmpty) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     messenger?.hideCurrentSnackBar();
-    messenger?.showSnackBar(SnackBar(content: Text(text)));
+    // What did not reach the server stays until the person closes it, also
+    // while the app is off the screen (#2324)
+    final stays = switch (notice.kind) {
+      CallNoticeKind.hangupNotSent || CallNoticeKind.hangupDropped || CallNoticeKind.actionNotSent => true,
+      _ => false,
+    };
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(text),
+        duration: stays ? const Duration(days: 1) : const Duration(milliseconds: 4000),
+        showCloseIcon: stays,
+      ),
+    );
   }
 
   static String? _noticeText(AppLocalizations l10n, CallNotice notice) => switch (notice.kind) {
@@ -192,6 +204,8 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
     CallNoticeKind.faxTakeFailed => notice.detail ?? l10n.faxActionFailed,
     CallNoticeKind.hangupNotSent => l10n.callHangupNotSent,
     CallNoticeKind.actionNotSent => l10n.callActionNotSent,
+    CallNoticeKind.hangupSent => l10n.callHangupSent,
+    CallNoticeKind.hangupDropped => l10n.callHangupDropped,
     CallNoticeKind.transferSent ||
     CallNoticeKind.transferDone ||
     CallNoticeKind.emergencyHandedToDialer ||

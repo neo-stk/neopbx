@@ -208,8 +208,15 @@ class AppLocalizationsNb extends AppLocalizations {
   String get callHangUp => 'Legg på';
 
   @override
+  String get callHangupDropped =>
+      'Lagt på her, men påleggingen kom ikke frem til serveren: den andre parten kan fortsatt være tilkoblet.';
+
+  @override
   String get callHangupNotSent =>
       'Lagt på her, men den andre parten kan fortsatt være tilkoblet. Påleggingen sendes så snart serveren er tilbake.';
+
+  @override
+  String get callHangupSent => 'Påleggingen kom frem til serveren.';
 
   @override
   String get callHereNow => 'Dette anropet er her nå';
@@ -1877,6 +1884,10 @@ class AppLocalizationsNb extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'På $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'En pålegging har ennå ikke kommet frem til serveren, så den andre parten kan fortsatt være tilkoblet. Hvis NeoPBX fortsetter å kjøre, sender den påleggingen så snart serveren er tilbake.';
 
   @override
   String get desktopRecoveryText =>

@@ -213,6 +213,15 @@ final desktopQuitProvider = Provider<Future<bool> Function()>((ref) {
   Future<bool> decide() async {
     var confirmed = false;
     try {
+      // A hang-up that waits for the server gets a few seconds; when it
+      // still waits, the person decides knowing the other side may still be
+      // connected (#2324)
+      final hangups = ref.read(waitingHangupsProvider);
+      if (hangups.hasPendingHangups &&
+          !await hangups.sendWaitingHangups(const Duration(seconds: 5)) &&
+          !await askAboutWaitingHangup(ref, ref.read(desktopWindowProvider))) {
+        return false;
+      }
       confirmed = await ref
           .read(faxPrinterProvider.notifier)
           .confirmQuit((count) => askAboutWaitingPrintouts(ref, ref.read(desktopWindowProvider), count));
@@ -224,6 +233,32 @@ final desktopQuitProvider = Provider<Future<bool> Function()>((ref) {
 
   return () => decision ??= decide();
 });
+
+/// Quit's question when a hang-up has not reached the server: true when the
+/// person quits all the same (#2324).
+Future<bool> askAboutWaitingHangup(Ref ref, DesktopWindow window) async {
+  await window.show();
+  final context = ref.read(trayDialogContextProvider)();
+  if (context == null || !context.mounted) return true;
+  final l10n = AppLocalizations.of(context);
+  final quit = await showNeoSheet<bool>(
+    context: context,
+    builder: (context, bottom) => NeoSheet(
+      title: l10n.desktopTrayQuit,
+      bottom: bottom,
+      body: Text(l10n.desktopQuitHangupWaiting),
+      actions: [
+        NeoButton(
+          label: l10n.desktopTrayKeepRunning,
+          kind: NeoButtonKind.primary,
+          onPressed: () => Navigator.pop(context, false),
+        ),
+        NeoButton(label: l10n.desktopTrayQuit, onPressed: () => Navigator.pop(context, true)),
+      ],
+    ),
+  );
+  return quit == true;
+}
 
 /// Quit's question when printouts wait: true when the person lets them go.
 /// Also asked before an update installs.

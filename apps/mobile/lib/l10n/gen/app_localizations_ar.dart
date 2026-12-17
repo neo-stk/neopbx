@@ -207,8 +207,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get callHangUp => 'إنهاء المكالمة';
 
   @override
+  String get callHangupDropped => 'تم إنهاء المكالمة هنا، لكن الإنهاء لم يصل إلى الخادم: قد يظل الطرف الآخر متصلاً.';
+
+  @override
   String get callHangupNotSent =>
       'تم إنهاء المكالمة هنا، لكن الطرف الآخر قد يظل متصلاً. سيُرسل إنهاء المكالمة فور عودة الخادم.';
+
+  @override
+  String get callHangupSent => 'وصل إنهاء المكالمة إلى الخادم.';
 
   @override
   String get callHereNow => 'هذه المكالمة هنا الآن';
@@ -1867,6 +1873,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'على $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'لم يصل إنهاء مكالمة إلى الخادم بعد، لذا قد يظل الطرف الآخر متصلاً. إذا ظل NeoPBX يعمل، فسيرسل الإنهاء فور عودة الخادم.';
 
   @override
   String get desktopRecoveryText =>

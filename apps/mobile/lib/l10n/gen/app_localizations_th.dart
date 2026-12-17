@@ -207,8 +207,14 @@ class AppLocalizationsTh extends AppLocalizations {
   String get callHangUp => 'วางสาย';
 
   @override
+  String get callHangupDropped => 'วางสายที่นี่แล้ว แต่การวางสายไปไม่ถึงเซิร์ฟเวอร์ อีกฝ่ายอาจยังเชื่อมต่ออยู่';
+
+  @override
   String get callHangupNotSent =>
       'วางสายที่นี่แล้ว แต่อีกฝ่ายอาจยังเชื่อมต่ออยู่ ระบบจะส่งการวางสายทันทีที่เซิร์ฟเวอร์กลับมา';
+
+  @override
+  String get callHangupSent => 'การวางสายไปถึงเซิร์ฟเวอร์แล้ว';
 
   @override
   String get callHereNow => 'สายนี้อยู่ที่นี่แล้ว';
@@ -1867,6 +1873,10 @@ class AppLocalizationsTh extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'ที่ $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'การวางสายยังไปไม่ถึงเซิร์ฟเวอร์ อีกฝ่ายจึงอาจยังเชื่อมต่ออยู่ ถ้า NeoPBX ยังทำงานต่อ ระบบจะส่งการวางสายทันทีที่เซิร์ฟเวอร์กลับมา';
 
   @override
   String get desktopRecoveryText =>

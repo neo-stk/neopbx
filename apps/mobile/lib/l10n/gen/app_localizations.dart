@@ -499,11 +499,23 @@ abstract class AppLocalizations {
   /// **'Hang up'**
   String get callHangUp;
 
+  /// Product key mobile.call.hangup_dropped
+  ///
+  /// In en, this message translates to:
+  /// **'Hung up here, but the hang-up didn\'t reach the server: the other side may still be connected.'**
+  String get callHangupDropped;
+
   /// Product key mobile.call.hangup_not_sent
   ///
   /// In en, this message translates to:
   /// **'Hung up here, but the other side may still be connected. The hang-up goes out as soon as the server is back.'**
   String get callHangupNotSent;
+
+  /// Product key mobile.call.hangup_sent
+  ///
+  /// In en, this message translates to:
+  /// **'The hang-up reached the server.'**
+  String get callHangupSent;
 
   /// Product key mobile.call.here_now
   ///
@@ -3456,6 +3468,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'On {line}'**
   String desktopPopupOn(String line);
+
+  /// Product key mobile.desktop.quit_hangup_waiting
+  ///
+  /// In en, this message translates to:
+  /// **'A hang-up hasn\'t reached the server yet, so the other side may still be connected. If NeoPBX keeps running, it sends the hang-up once the server is back.'**
+  String get desktopQuitHangupWaiting;
 
   /// Product key mobile.desktop.recovery_text
   ///
