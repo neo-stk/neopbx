@@ -19,6 +19,7 @@ import (
 )
 
 func TestScheduleNextRun(t *testing.T) {
+	t.Parallel()
 	berlin, _ := time.LoadLocation("Europe/Berlin")
 	at := time.Date(2026, 12, 5, 14, 10, 0, 0, time.UTC) // a Saturday, 15:10 in Berlin
 	cases := []struct {
@@ -57,6 +58,7 @@ func TestScheduleNextRun(t *testing.T) {
 }
 
 func TestExpiredNamesKeepTheNewestScheduledBackups(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 10, 3, 0, 0, 0, time.UTC)
 	names := []string{
 		"neopbx-20261209-023000-scheduled-aaaaaa.tar",
@@ -99,6 +101,7 @@ func newService(t *testing.T, in *install, c clock.Clock, n *notes) *Service {
 }
 
 func TestTheScheduleRunsBackupsCopiesThemAndKeepsOnlyTheNewest(t *testing.T) {
+	t.Parallel()
 	defer serverzone.Swap(time.UTC)()
 	ctx := context.Background()
 	in := newInstall(t, "sqlite")
@@ -201,6 +204,7 @@ func TestTheScheduleRunsBackupsCopiesThemAndKeepsOnlyTheNewest(t *testing.T) {
 }
 
 func TestAScheduledRunWhileAnotherRunsIsReported(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	in := newInstall(t, "sqlite")
 	n := &notes{}
@@ -215,6 +219,7 @@ func TestAScheduledRunWhileAnotherRunsIsReported(t *testing.T) {
 }
 
 func TestTargetSecretsAreSealedAndKeptWhenLeftEmpty(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	in := newInstall(t, "sqlite")
 	s := newService(t, in, clock.Real(), &notes{})
@@ -251,6 +256,7 @@ func TestTargetSecretsAreSealedAndKeptWhenLeftEmpty(t *testing.T) {
 }
 
 func TestAnSFTPPasswordStaysOnlyWithItsServer(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	in := newInstall(t, "sqlite")
 	s := newService(t, in, clock.Real(), &notes{})
@@ -285,6 +291,7 @@ func TestAnSFTPPasswordStaysOnlyWithItsServer(t *testing.T) {
 // With NEOPBX_BACKUP_SCHEDULE=off the schedule keeps its next run, for the
 // page, but its times pass without a backup.
 func TestAScheduleThatIsOffMakesNoBackup(t *testing.T) {
+	t.Parallel()
 	defer serverzone.Swap(time.UTC)()
 	ctx := context.Background()
 	in := newInstall(t, "sqlite")

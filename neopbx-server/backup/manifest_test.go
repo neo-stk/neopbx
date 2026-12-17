@@ -3,6 +3,7 @@ package backup
 import "testing"
 
 func TestTheClientToolsGetTheAddressWithoutPasswordAndWithTheSchema(t *testing.T) {
+	t.Parallel()
 	c, err := splitPostgresDSN("postgres://neopbx:pa%20ss@db:5432/pbx?sslmode=disable&search_path=t_one")
 	if err != nil {
 		t.Fatal(err)
@@ -16,6 +17,7 @@ func TestTheClientToolsGetTheAddressWithoutPasswordAndWithTheSchema(t *testing.T
 }
 
 func TestVersionsCompare(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		a, b string
 		want int

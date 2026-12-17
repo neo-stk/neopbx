@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
 	"github.com/neodeskapp/neopbx/neopbx-server/recording/storage"
 )
@@ -20,12 +21,19 @@ import (
 func plainTranscripts(t *testing.T, in *install, n int) {
 	t.Helper()
 	const now = "2026-12-05T08:00:00.000Z"
-	for i := range n {
-		if _, err := in.env.Store.Exec(t.Context(), `INSERT INTO recordings
-			(id, call_id, reason, started_at, created_at, state, encrypted, transcript)
-			VALUES (?, 'call', 'rule', ?, ?, 'ready', 1, 'invoice requested')`, fmt.Sprintf("rec-%05d", i), now, now); err != nil {
-			t.Fatal(err)
+	// One transaction: a commit per row took most of the slowest test's time
+	err := in.env.Store.InTx(t.Context(), func(tx *store.Tx) error {
+		for i := range n {
+			if _, err := tx.Exec(t.Context(), `INSERT INTO recordings
+				(id, call_id, reason, started_at, created_at, state, encrypted, transcript)
+				VALUES (?, 'call', 'rule', ?, ?, 'ready', 1, 'invoice requested')`, fmt.Sprintf("rec-%05d", i), now, now); err != nil {
+				return err
+			}
 		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 
