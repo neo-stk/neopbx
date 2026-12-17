@@ -21,7 +21,7 @@ var start = time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 // harness runs the engine with the queue Manager on the fake Asterisk
 // and a manual clock.
 type harness struct {
-	t       *testing.T
+	t       testing.TB
 	clk     *clock.Manual
 	ast     *fake.Fake
 	dir     *engine.MemoryDirectory
@@ -45,7 +45,7 @@ type harness struct {
 	agentDev  map[string]*fake.Phone
 }
 
-func newHarness(t *testing.T, change ...func(*engine.Config)) *harness {
+func newHarness(t testing.TB, change ...func(*engine.Config)) *harness {
 	t.Helper()
 	h := &harness{t: t, breaks: map[string]bool{}, agentDev: map[string]*fake.Phone{}}
 	h.clk = clock.NewManual(start)
@@ -141,7 +141,7 @@ func (h *harness) restart(gap time.Duration, during ...func()) {
 	h.settle()
 }
 
-type testWriter struct{ t *testing.T }
+type testWriter struct{ t testing.TB }
 
 func (w testWriter) Write(p []byte) (int, error) {
 	w.t.Log(strings.TrimRight(string(p), "\n"))
