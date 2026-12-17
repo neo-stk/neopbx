@@ -124,8 +124,12 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   write failed as the server went away. When the server stops, the Asterisk side closes first. The browser's
   reconnect, checked again by the new server, takes the same connection over and gets what waited.
   A browser that does not come back within the 30 seconds ends as before.
-- `neopbx-server sip-keeper status` prints how many connections the keeper holds; an update
-  replaces the keeper only at 0.
+- `neopbx-server sip-keeper status` prints how many connections the keeper holds. An update
+  restarts or recreates the server alone and then replaces the keeper only at 0: it waits up to a
+  minute, and otherwise the old keeper keeps running and the next update tries again. The native
+  install runs it as `neopbx-sip-keeper.service`, the Docker install as the container
+  `neopbx-sip-keeper` ([install.md](install.md)).
+- The Helm chart runs no keeper, so on Kubernetes a server restart ends the web callers' calls.
 - Without a keeper at its socket the server opens Asterisk's transport itself, and a restart ends
   the web callers' calls. Guests of the website widget (`/ws/widget-sip`) always go straight to Asterisk.
 

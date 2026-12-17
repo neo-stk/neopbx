@@ -168,6 +168,35 @@ check "Asterisk does not answer: unknown, not none" failed "$(calls)"
 answer='Unable to connect to remote asterisk\n' code=0
 check "an answer without a count: unknown, not none" failed "$(calls)"
 
+# --- The SIP keeper at an update ---
+
+# renew: renew_keeper with the keeper running or not ($up), holding $holds
+# connections ("x" when it does not say), and the image it runs ($runs) or a
+# new one; prints the compose calls and the warning
+renew() {
+	(
+		KEEPER_WAIT=4
+		running() { [ "$up" = true ]; }
+		keeper_held() { [ "$holds" != x ] && echo "$holds"; }
+		image_of() { echo img; }
+		docker() { case "$*" in "image inspect"*) echo new ;; inspect*) echo "$runs" ;; esac; }
+		compose() { echo "compose $*"; }
+		sleep() { :; }
+		renew_keeper
+	) 2>&1 | sed 's/\x1b\[[0-9;]*m//g'
+}
+up=false holds=0 runs=new
+check "a keeper that does not run is started" yes "$(grep -qx 'compose up -d --no-deps sip-keeper' <<<"$(renew)" && echo yes || echo no)"
+up=true holds=0 runs=old
+check "a keeper that holds no call takes the new image" yes "$(grep -qx 'compose up -d --no-deps sip-keeper' <<<"$(renew)" && echo yes || echo no)"
+up=true holds=2 runs=old
+check "a keeper that holds calls keeps running" no "$(grep -q 'compose up' <<<"$(renew)" && echo yes || echo no)"
+check "and says the next update replaces it" yes "$(grep -q 'holds 2 web caller call(s)' <<<"$(renew)" && echo yes || echo no)"
+up=true holds=x runs=old
+check "a keeper that does not say what it holds keeps running" no "$(grep -q 'compose up' <<<"$(renew)" && echo yes || echo no)"
+up=true holds=2 runs=new
+check "a keeper with the same image and calls is left alone" "OK  The SIP keeper's image is unchanged; it keeps running" "$(renew)"
+
 # --- An install that stops half way says how to start again ---
 
 # half STEP: cmd_install that fails at the port check (ports) or later (images)

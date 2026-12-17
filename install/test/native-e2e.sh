@@ -30,6 +30,7 @@ work=$(mktemp -d /var/tmp/neopbx-e2e.XXXXXX)
 BASE=http://127.0.0.1:3376
 SERVER=neopbx-server.service
 ASTERISK=neopbx-asterisk.service
+KEEPER=neopbx-sip-keeper.service
 since=$(date '+%Y-%m-%d %H:%M:%S')
 
 step() { printf '\n=== %s\n' "$*"; }
@@ -122,6 +123,23 @@ failsafe_loaded() {
 	done
 }
 
+# hold_keeper: one connection of the SIP keeper held, as for a web caller's
+# call, until release_keeper
+hold_keeper() {
+	python3 "$here/keeper-hold.py" /run/neopbx-sip-keeper/sock "$(id -u neopbx)" >"$work/hold.out" 2>&1 &
+	holder=$!
+	for _ in $(seq 1 15); do
+		grep -qx held "$work/hold.out" && return
+		sleep 1
+	done
+	fail "the SIP keeper took no connection: $(cat "$work/hold.out")"
+}
+release_keeper() {
+	kill "$holder"
+	wait "$holder" 2>/dev/null || true
+}
+keeper_held() { runuser -u neopbx -- /opt/neopbx/bin/neopbx-server sip-keeper status; }
+
 # status_of PID FIELD: a line of /proc/PID/status, without its name
 status_of() { sed -n "s/^$2:[[:space:]]*//p" "/proc/$1/status"; }
 
@@ -142,6 +160,10 @@ systemctl is-enabled --quiet "$ASTERISK" || fail "the Asterisk unit is not enabl
 [ "$(systemctl show -p NRestarts --value "$ASTERISK")" = 0 ] || fail "Asterisk restarted on the first start"
 wait_for "the server's link to Asterisk" 60 connected
 pass "both units are active and enabled, started once; GET /api/health says asterisk connected"
+systemctl is-active --quiet "$KEEPER" || fail "the SIP keeper's unit is not active"
+systemctl is-enabled --quiet "$KEEPER" || fail "the SIP keeper's unit is not enabled"
+[ "$(keeper_held)" = 0 ] || fail "the SIP keeper does not say it holds 0 connections: $(keeper_held 2>&1)"
+pass "the SIP keeper runs, is enabled and holds nothing"
 
 step "units"
 for unit in "$SERVER" "$ASTERISK"; do
@@ -156,6 +178,14 @@ done
 grep -q '/opt/neopbx/asterisk/sbin/asterisk ' <<<"$(systemctl show -p ExecStart --value "$ASTERISK")" ||
 	fail "the Asterisk unit does not start Asterisk through the tarball's launcher"
 pass "both units are hardened, restart always, and the server's does not hold on to Asterisk"
+for want in NoNewPrivileges=yes ProtectSystem=strict ProtectHome=yes PrivateTmp=yes Restart=on-failure User=neopbx; do
+	[ "$(systemctl show -p "${want%%=*}" --value "$KEEPER")" = "${want#*=}" ] || fail "$KEEPER: ${want%%=*} is not ${want#*=}"
+done
+for dep in Requires BindsTo PartOf Requisite; do
+	grep -q neopbx-server <<<"$(systemctl show -p "$dep" --value "$KEEPER")" &&
+		fail "the SIP keeper's unit names the server in $dep, so the server's restart could stop it"
+done
+pass "the SIP keeper's unit is hardened, runs as neopbx and does not follow the server"
 
 step "users, folders, owners and modes"
 [ "$(id -u neopbx)" = 5061 ] && [ "$(id -u asterisk)" = 5060 ] || fail "the users have ids $(id -u neopbx) and $(id -u asterisk)"
@@ -273,7 +303,9 @@ step "update to the second server build: Asterisk keeps running"
 build "$work/b" "$server_b" "$tarball_a"
 spid=$(pid "$SERVER")
 apid=$(pid "$ASTERISK")
-bash "$manager" update --from "$work/b" 2>&1 | tee "$work/update-b.out"
+kpid=$(pid "$KEEPER")
+hold_keeper
+KEEPER_WAIT=4 bash "$manager" update --from "$work/b" 2>&1 | tee "$work/update-b.out"
 [ "$(sum /opt/neopbx/bin/neopbx-server)" = "$(sum "$server_b")" ] || fail "the server binary is not the second build"
 [ "$(sum /opt/neopbx/bin/neopbx-server.prev)" = "$(sum "$server_a")" ] || fail "the first build is not kept as .prev"
 [ "$(pid "$SERVER")" != "$spid" ] || fail "the server was not restarted"
@@ -281,6 +313,11 @@ bash "$manager" update --from "$work/b" 2>&1 | tee "$work/update-b.out"
 grep -q "Asterisk's tarball is unchanged" "$work/update-b.out" || fail "the update does not say Asterisk stays"
 wait_for "the link after the update" 60 connected
 pass "the server runs the second build, the first is kept, Asterisk ran on"
+[ "$(pid "$KEEPER")" = "$kpid" ] || fail "the SIP keeper was restarted while it held a connection"
+[ "$(keeper_held)" = 1 ] || fail "the SIP keeper lost the connection it held over the server's update"
+grep -q "The SIP keeper holds 1 web caller call" "$work/update-b.out" || fail "the update does not say the SIP keeper stays"
+release_keeper
+pass "the SIP keeper with a call ran on through the server's update, with the same process"
 
 step "rollback and forward again"
 bash "$manager" rollback --yes
@@ -291,6 +328,11 @@ bash "$manager" rollback --yes
 [ "$(pid "$ASTERISK")" = "$apid" ] || fail "Asterisk was restarted by a rollback"
 wait_for "the link after the second rollback" 60 connected
 pass "rollback swaps the two builds, Asterisk ran on"
+# The connection dropped above waited for its browser for 30 s; the first
+# rollback waited for that and then replaced the keeper
+[ "$(pid "$KEEPER")" != "$kpid" ] || fail "the SIP keeper still runs the first build once it holds nothing"
+systemctl is-active --quiet "$KEEPER" || fail "the SIP keeper does not run after the rollbacks"
+pass "the SIP keeper is replaced once it holds nothing"
 
 step "stop the server only: Asterisk keeps running with the failsafe"
 bash "$manager" stop server
@@ -414,6 +456,7 @@ journalctl -u "$SERVER" -u "$ASTERISK" -u "$FIREWALL" --no-pager --since "$since
 bash "$manager" uninstall --yes
 systemctl cat "$SERVER" >/dev/null 2>&1 && fail "the server unit is still there"
 systemctl cat "$ASTERISK" >/dev/null 2>&1 && fail "the Asterisk unit is still there"
+systemctl cat "$KEEPER" >/dev/null 2>&1 && fail "the SIP keeper's unit is still there"
 systemctl cat "$FIREWALL" >/dev/null 2>&1 && fail "the firewall helper's unit is still there"
 helper_table >/dev/null 2>&1 && fail "the uninstall left the table inet $FW_TABLE"
 pgrep -f /opt/neopbx/ >/dev/null && fail "a NeoPBX process still runs"
@@ -427,7 +470,7 @@ left=$(comm -13 "$work/files-before" "$work/files-after" |
 [ -z "$left" ] || fail "the uninstall left files that are not data: $left"
 gone=$(comm -23 "$work/files-before" "$work/files-after" || true)
 [ -z "$gone" ] || fail "the install or uninstall removed files it did not make: $gone"
-pass "units, binaries, Asterisk, the command line and the logs are gone; data, settings and users stay"
+pass "units, binaries, Asterisk, the SIP keeper, the command line and the logs are gone; data, settings and users stay"
 
 step "install again over the kept data"
 bash "$repo/install/install.sh" --native --from "$work/a" --yes >"$work/install2.out" 2>&1 || {

@@ -73,6 +73,15 @@ CLI=/usr/local/bin/neopbx
 
 SERVER_UNIT=neopbx-server.service
 ASTERISK_UNIT=neopbx-asterisk.service
+# The SIP keeper (#2016): holds the web caller's calls while the server
+# restarts; its socket's folder is kept across its own restarts
+KEEPER_UNIT=neopbx-sip-keeper.service
+KEEPER_RUN=/run/neopbx-sip-keeper
+# How long an update waits for the keeper to hold no call before it
+# leaves the old keeper running
+KEEPER_WAIT=${KEEPER_WAIT:-60}
+# Set when an update or rollback put another server binary in place
+SERVER_CHANGED=false
 # The firewall helper, only with --sip-firewall (decision P154b)
 FIREWALL_UNIT=neopbx-sip-firewall.service
 FIREWALL_SOCKET=/run/neopbx-sip-firewall/sock
@@ -1074,6 +1083,91 @@ WantedBy=multi-user.target
 EOF
 }
 
+# keeper_unit prints neopbx-sip-keeper.service: the SIP keeper (#2016)
+# holds Asterisk's side of the web caller's WebSocket while the server
+# restarts, so a restart of the server alone ends no web caller call. It
+# runs the server's binary as the server's user and depends on nothing of
+# the server: a restart or update of the server leaves it running, and an
+# update replaces it only while it holds no call (renew_keeper).
+keeper_unit() {
+	cat <<EOF
+# Written by neopbx.sh $VERSION; an update writes it again.
+# docs/install.md describes the unit.
+[Unit]
+Description=NeoPBX SIP keeper (the web caller's calls across a server restart)
+Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/web-caller.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=$SERVER_USER
+Group=$SERVER_USER
+Environment=NEOPBX_ENV_FILE=$ENV_FILE
+ExecStart=$OPT/bin/neopbx-server sip-keeper
+RuntimeDirectory=${KEEPER_RUN#/run/}
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=10
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
+EOF
+}
+
+# keeper_calls prints how many web caller connections the keeper holds,
+# asked as the server's user; empty when it does not answer
+keeper_calls() {
+	runuser -u "$SERVER_USER" -- "$(at "$OPT/bin/neopbx-server")" sip-keeper status 2>/dev/null | tr -d '[:space:]'
+}
+
+# renew_keeper: a keeper that does not run starts; one that runs an older
+# binary is replaced only while it holds no call (it says 0), waiting up to
+# KEEPER_WAIT seconds. Else the old keeper keeps running, and the next
+# update tries again.
+renew_keeper() {
+	if ! active "$KEEPER_UNIT"; then
+		systemctl enable --now "$KEEPER_UNIT" >/dev/null 2>&1 || warn "Could not start $KEEPER_UNIT."
+		return 0
+	fi
+	[ "$SERVER_CHANGED" = true ] || return 0
+	local n="" deadline=$((SECONDS + KEEPER_WAIT))
+	while :; do
+		n=$(keeper_calls) || n=""
+		if [ "$n" = 0 ]; then
+			systemctl restart "$KEEPER_UNIT" >/dev/null 2>&1 || warn "Could not start $KEEPER_UNIT again."
+			ok "The SIP keeper runs the new binary"
+			return 0
+		fi
+		[ "$SECONDS" -lt "$deadline" ] || break
+		sleep 2
+	done
+	warn "The SIP keeper holds ${n:-an unknown number of} web caller call(s), so it keeps running the binary before; the next update replaces it."
+}
+
 # asterisk_unit prints neopbx-asterisk.service. It starts Asterisk through
 # the tarball's launcher, which sets the bundled OpenSSL's variables, and
 # keeps it running whatever the server does: no dependency on the server.
@@ -1233,7 +1327,7 @@ Documentation=https://github.com/neodeskapp/neopbx/blob/main/docs/updates.md
 Type=oneshot
 Environment=NEOPBX_ENV_FILE=$ENV_FILE
 Environment=NEOPBX_INSTALL_KIND=native
-ExecStart=$OPT/bin/neopbx-server update install --request --systemd-unit $SERVER_UNIT
+ExecStart=$OPT/bin/neopbx-server update install --request --systemd-unit $SERVER_UNIT --sip-keeper-unit $KEEPER_UNIT
 TimeoutStartSec=20min
 EOF
 }
@@ -1380,6 +1474,7 @@ write_system_files() {
 	fi
 	server_unit | write_file "$UNIT_DIR/$SERVER_UNIT" 0644
 	asterisk_unit | write_file "$UNIT_DIR/$ASTERISK_UNIT" 0644
+	keeper_unit | write_file "$UNIT_DIR/$KEEPER_UNIT" 0644
 	logrotate_conf | write_file "$LOGROTATE" 0644
 	logrotate_service_unit | write_file "$UNIT_DIR/$LOGROTATE_SERVICE" 0644
 	logrotate_timer_unit | write_file "$UNIT_DIR/$LOGROTATE_TIMER" 0644
@@ -1397,7 +1492,7 @@ write_system_files() {
 	if [ "$changed" = true ]; then
 		systemctl try-restart "$SERVER_UNIT" >/dev/null 2>&1 || warn "Could not start $SERVER_UNIT again."
 	fi
-	ok "Wrote $UNIT_DIR/$SERVER_UNIT, $UNIT_DIR/$ASTERISK_UNIT, $LOGROTATE with its timer, and $CLI"
+	ok "Wrote $UNIT_DIR/$SERVER_UNIT, $UNIT_DIR/$ASTERISK_UNIT, $UNIT_DIR/$KEEPER_UNIT, $LOGROTATE with its timer, and $CLI"
 }
 
 # install_server BIN: BIN becomes the server binary; the one before stays
@@ -1736,6 +1831,7 @@ cmd_install() {
 		journal "$SERVER_UNIT"
 		die "The server did not come up." "Its log: sudo bash $OPT/neopbx.sh logs server"
 	}
+	systemctl enable --now "$KEEPER_UNIT" >/dev/null 2>&1 || warn "Could not start $KEEPER_UNIT."
 	step "Starting Asterisk"
 	systemctl enable --now "$ASTERISK_UNIT" >/dev/null 2>&1
 	wait_asterisk || {
@@ -1899,6 +1995,7 @@ update_server() {
 			"Free some disk space (df -h $DATA) and update again."
 	fi
 	install_server "$NEW_SERVER"
+	SERVER_CHANGED=true
 	server_env_missing "$bin"
 	write_system_files
 	systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
@@ -2062,6 +2159,7 @@ cmd_update() {
 	update_asterisk
 	write_system_files
 	wait_link
+	renew_keeper
 	warn_setup_open
 	[ -z "$WORK" ] || rm -rf "$WORK"
 	ok "Updated. Console: $(console_url)"
@@ -2108,6 +2206,8 @@ cmd_rollback() {
 			"Its log: sudo bash $OPT/neopbx.sh logs server"
 	fi
 	wait_link
+	SERVER_CHANGED=true
+	renew_keeper
 	ok "The server runs $before again."
 }
 
@@ -2117,6 +2217,11 @@ cmd_status() {
 	say "NeoPBX native manager $VERSION"
 	say "Server:   $(systemctl is-active "$SERVER_UNIT" 2>/dev/null || true)  $(state_get server_version)  $OPT/bin/neopbx-server"
 	say "Asterisk: $(systemctl is-active "$ASTERISK_UNIT" 2>/dev/null || true)  $(state_get asterisk_ref)  $OPT/asterisk"
+	if active "$KEEPER_UNIT"; then
+		say "Keeper:   active  $(keeper_calls || true) web caller call(s) held"
+	else
+		say "Keeper:   $(systemctl is-active "$KEEPER_UNIT" 2>/dev/null || true)"
+	fi
 	say "Health:   $(api /api/health 2>/dev/null || echo 'no answer')"
 	if active "$ASTERISK_UNIT"; then
 		say "Calls:    $(active_calls || echo unknown) up"
@@ -2163,7 +2268,7 @@ cmd_stop() {
 		ok "Asterisk stopped. No calls until it starts again."
 		;;
 	*)
-		systemctl disable --now "$SERVER_UNIT" "$ASTERISK_UNIT" >/dev/null 2>&1
+		systemctl disable --now "$SERVER_UNIT" "$ASTERISK_UNIT" "$KEEPER_UNIT" >/dev/null 2>&1
 		ok "NeoPBX stopped."
 		;;
 	esac
@@ -2173,6 +2278,9 @@ cmd_start() {
 	need_root
 	need_systemd
 	need_installed
+	if [ -z "$TARGET" ]; then
+		systemctl enable --now "$KEEPER_UNIT" >/dev/null 2>&1 || warn "Could not start $KEEPER_UNIT."
+	fi
 	if [ "$TARGET" != asterisk ]; then
 		systemctl reset-failed "$SERVER_UNIT" 2>/dev/null || true
 		systemctl enable --now "$SERVER_UNIT" >/dev/null 2>&1
@@ -2220,12 +2328,14 @@ cmd_uninstall() {
 	local unit
 	# The helper and its table
 	remove_firewall
-	for unit in "$UPDATE_PATH" "$UPDATE_SERVICE" "$REALNET_TIMER" "$REALNET_SERVICE" "$LOGROTATE_TIMER" "$LOGROTATE_SERVICE" "$SERVER_UNIT" "$ASTERISK_UNIT"; do
+	for unit in "$UPDATE_PATH" "$UPDATE_SERVICE" "$REALNET_TIMER" "$REALNET_SERVICE" "$LOGROTATE_TIMER" "$LOGROTATE_SERVICE" "$SERVER_UNIT" "$ASTERISK_UNIT" "$KEEPER_UNIT"; do
 		systemctl disable --now "$unit" >/dev/null 2>&1 || true
 		rm -f "$(at "$UNIT_DIR/$unit")"
 		systemctl reset-failed "$unit" >/dev/null 2>&1 || true
 	done
 	systemctl daemon-reload
+	# The keeper's socket folder outlives its unit (RuntimeDirectoryPreserve)
+	rm -rf "$(at "$KEEPER_RUN")"
 	# The script runs from $OPT; bash keeps the file it opened
 	rm -rf "$(at "$OPT")" "$(at "$CLI")" "$(at "$LOGROTATE")" "$(at "$LOGROTATE_STATE")" "$(at "$AST_LOG")" "$(at "$AST_CACHE")" "$(at "$SOUNDS")"
 	# /usr/share/neopbx, which the install made for the sound packs
