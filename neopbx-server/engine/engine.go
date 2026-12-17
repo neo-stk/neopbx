@@ -212,15 +212,20 @@ type Engine struct {
 	stopsOut atomic.Int64
 
 	// Owned by the loop.
-	runCtx    context.Context
-	calls     map[string]*Call
-	order     []*Call
-	legs      map[asterisk.ChannelID]*Leg
-	bridges   map[asterisk.BridgeID]*Call
-	media     map[string]*mediaRef
-	snoops    map[asterisk.ChannelID]*snoopRef
-	timers    map[*timer]struct{}
-	connected bool
+	runCtx context.Context
+	calls  map[string]*Call
+	// keeperMoves are the devices the server moves to another SIP keeper,
+	// with the timer that ends their move; keeperWaits are the dials that
+	// wait for it (keepermove.go, #2319)
+	keeperMoves map[string]*timer
+	keeperWaits map[string][]deferredDial
+	order       []*Call
+	legs        map[asterisk.ChannelID]*Leg
+	bridges     map[asterisk.BridgeID]*Call
+	media       map[string]*mediaRef
+	snoops      map[asterisk.ChannelID]*snoopRef
+	timers      map[*timer]struct{}
+	connected   bool
 	// guardAgain and guardWaits belong to the change of parties guarded
 	// runs (companion.go).
 	guardAgain bool

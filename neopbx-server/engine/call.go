@@ -947,6 +947,20 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 	if c.caller != nil && c.caller != l {
 		caller = c.caller.Channel
 	}
+	req := asterisk.OriginateRequest{
+		ID:        l.Channel,
+		Endpoint:  dev.Endpoint(),
+		Caller:    caller,
+		CallerID:  shown,
+		Timeout:   backstop,
+		AppArgs:   []string{"leg", c.ID},
+		Variables: dialVars,
+	}
+	if c.e.deferIfMoving(c, l, dev, req) {
+		// The device moves to another SIP keeper (#2319): the dial waits
+		// for its new contact, at most MoveWait
+		return l, nil
+	}
 	if res := dev.Resource(); c.e.offlineChecked == res && !c.e.waitsForQualify(res) {
 		// Offline with no contact to dial: Asterisk would refuse it with
 		// two errors in its log (#255).
@@ -958,15 +972,7 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 		return l, ErrNotRegistered
 	}
 	err := c.Do("originate", func(ctx context.Context, p asterisk.Port) error {
-		_, err := p.Originate(ctx, asterisk.OriginateRequest{
-			ID:        l.Channel,
-			Endpoint:  dev.Endpoint(),
-			Caller:    caller,
-			CallerID:  shown,
-			Timeout:   backstop,
-			AppArgs:   []string{"leg", c.ID},
-			Variables: dialVars,
-		})
+		_, err := p.Originate(ctx, req)
 		return err
 	})
 	if err != nil {
