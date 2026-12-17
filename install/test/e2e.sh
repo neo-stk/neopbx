@@ -409,8 +409,9 @@ if [ -n "${E2E_MIGRATED_SERVER:-}" ]; then
 		fail "the rollback did not restore with the update's server after the old one refused: $(cat "$work/rollback.out")"
 	pass "the update's migration ran, and the way back still restores and runs the server from before"
 fi
-grep -q "What the way back changes" "$work/rollback.out" && grep -q "Since then:" "$work/rollback.out" ||
+if ! grep -q "What the way back changes" "$work/rollback.out" || ! grep -q "Since then:" "$work/rollback.out"; then
 	fail "the rollback did not say what it changes: $(cat "$work/rollback.out")"
+fi
 pass "rollback puts back the server's and Asterisk's images from before and restores the backup"
 grep -q '^ROLLBACK_SERVER=' "$DIR/rollback.env" && fail "rollback.env still offers the way back"
 out=$(bash "$manager" rollback --yes 2>&1) && fail "a second rollback went through: $out"
