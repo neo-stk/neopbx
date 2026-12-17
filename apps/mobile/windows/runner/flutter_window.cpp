@@ -44,6 +44,9 @@ bool FlutterWindow::OnCreate() {
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
+    // Started by a print: the fax window shows it, and the main window stays
+    // hidden, not even in the taskbar, until the person opens it (#2023)
+    if (StartedByPrint()) return;
     // Started at sign-in: there, but not in the way.
     if (StartedHidden()) {
       ShowWindow(GetHandle(), SW_SHOWMINNOACTIVE);
