@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/httpx"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/diskspace"
+	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
@@ -45,7 +46,10 @@ type Options struct {
 	// DiskSpace measures the disk of a folder: its size and free space.
 	// Nil measures the real disk; tests stand in for it.
 	DiskSpace func(path string) (total, free int64, err error)
-	Now       func() time.Time
+	// Hours answers the state of office hours (package schedules), which
+	// an SMS number with a schedule follows; nil is always open.
+	Hours func(ctx context.Context, scheduleID string, at time.Time) (engine.HoursState, error)
+	Now   func() time.Time
 }
 
 // Service is the chat of one server.

@@ -43,6 +43,10 @@ func init() {
 		RegisterDestinationColumns(DestinationColumns{Table: table, KindColumn: "destination_kind", IDColumn: "destination_id",
 			OnRelease: ReleaseClear, Department: "department_id"})
 	}
+	// An SMS number's closed destination goes the same way: outside its
+	// office hours new conversations then wait for its destination (#517).
+	RegisterDestinationColumns(DestinationColumns{Table: "chat_sms_numbers", KindColumn: "closed_kind", IDColumn: "closed_id",
+		OnRelease: ReleaseClear, Department: "department_id"})
 }
 
 var numberNames = struct {

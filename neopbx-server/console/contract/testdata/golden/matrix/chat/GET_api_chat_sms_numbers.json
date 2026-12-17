@@ -66,6 +66,7 @@
      "data": {
       "items": [
        {
+        "closed_destination": null,
         "created_at": "<time>",
         "department_id": "<id>",
         "destination": {
@@ -78,6 +79,7 @@
         "enabled": true,
         "id": "<id>",
         "number": "+493023125005",
+        "schedule_id": "",
         "supervisor_notice_minutes": 0,
         "updated_at": "<time>"
        }

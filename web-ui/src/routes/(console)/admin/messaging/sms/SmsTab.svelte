@@ -1,9 +1,10 @@
 <!--
   SMS: the provider and its keys (written only, never shown), the webhook
   address to give the provider for incoming messages and delivery reports,
-  and the numbers that take SMS with where their messages go and after how
-  many minutes a conversation nobody takes is mailed to the supervisors
-  (docs/chat.md). The provider
+  and the numbers that take SMS with where their messages go, after how
+  many minutes a conversation nobody takes is mailed to the supervisors,
+  and the office hours that send new conversations elsewhere while they
+  are not open (docs/chat.md). The provider
   is the server's (a system role, after the password again); the numbers
   belong to departments (chat.edit there).
 -->
@@ -19,6 +20,7 @@
 		type ChatSMSNumber,
 		type ChatSMSSettings
 	} from '#lib/api/chat.ts';
+	import { allSchedules, type Schedule } from '#lib/api/schedules.ts';
 	import { listDIDs, type Destination } from '#lib/api/trunks.ts';
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
 	import { NOTICE_BOUNDS, noticeMinutesValue } from '#lib/chat/logic.ts';
@@ -68,6 +70,18 @@
 	let noticeBusy = $state(false);
 	let noticeError = $state('');
 	const noticeBad = $derived(t('chat.sms.notice_bad', { min: NOTICE_BOUNDS[0], max: NOTICE_BOUNDS[1] }));
+	let addSchedule = $state('');
+	let addClosed = $state.raw<Destination | null>(null);
+	let schedules = $state.raw<Schedule[]>([]);
+	let hoursOf = $state.raw<ChatSMSNumber | null>(null);
+	let hoursSchedule = $state('');
+	let hoursClosed = $state.raw<Destination | null>(null);
+	let hoursBusy = $state(false);
+	let hoursError = $state('');
+	const scheduleOptions = $derived([
+		{ value: '', label: t('chat.sms.hours_always') },
+		...schedules.map((s) => ({ value: s.id, label: s.name }))
+	]);
 
 	const providerOptions = $derived(
 		['', ...(sms?.providers ?? [])].map((p) => ({ value: p, label: t(PROVIDER_KEY[p] ?? p) }))
@@ -104,6 +118,11 @@
 		untrack(() => {
 			void load();
 			void loadNumbers();
+			// Without officehours.view there are none to pick: numbers stay always open.
+			allSchedules().then(
+				(list) => (schedules = list),
+				() => (schedules = [])
+			);
 		})
 	);
 
@@ -157,6 +176,8 @@
 		addDid = '';
 		addDest = null;
 		addNotice = '0';
+		addSchedule = '';
+		addClosed = null;
 		try {
 			const page = await listDIDs({ limit: 500, offset: 0 });
 			const taken = new Set(numbers.map((n) => n.did_id));
@@ -185,7 +206,8 @@
 			const n = await createSMSNumber({
 				did_id: addDid,
 				destination: addDest ?? undefined,
-				supervisor_notice_minutes: minutes
+				supervisor_notice_minutes: minutes,
+				...(addSchedule ? { schedule_id: addSchedule, closed_destination: addClosed } : {})
 			});
 			numbers = [...numbers, n];
 			adding = false;
@@ -246,6 +268,38 @@
 		}
 	}
 
+	function openHours(n: ChatSMSNumber) {
+		hoursOf = n;
+		hoursSchedule = n.schedule_id;
+		hoursClosed = n.closed_destination;
+		hoursError = '';
+	}
+
+	async function saveHours() {
+		if (!hoursOf) return;
+		const n = hoursOf;
+		hoursBusy = true;
+		hoursError = '';
+		try {
+			const out = await updateSMSNumber(n.id, {
+				schedule_id: hoursSchedule,
+				closed_destination: hoursSchedule ? hoursClosed : null
+			});
+			numbers = numbers.map((x) => (x.id === n.id ? out : x));
+			hoursOf = null;
+			toast.success(t('chat.sms.number_saved', { number: n.number }));
+		} catch (err) {
+			hoursError = err instanceof Error && err.message ? err.message : t('chat.sms.number_failed');
+		} finally {
+			hoursBusy = false;
+		}
+	}
+
+	function scheduleName(n: ChatSMSNumber): string {
+		if (!n.schedule_id) return t('chat.sms.hours_always');
+		return schedules.find((s) => s.id === n.schedule_id)?.name ?? t('chat.sms.hours_set');
+	}
+
 	async function remove(n: ChatSMSNumber) {
 		const ok = await confirm({
 			title: t('chat.sms.remove_title', { number: n.number }),
@@ -266,6 +320,7 @@
 	const columns = $derived<Column<ChatSMSNumber>[]>([
 		{ id: 'number', label: t('chat.sms.number'), cell: numberCell, primary: true },
 		{ id: 'destination', label: t('chat.sms.destination'), cell: destinationCell },
+		{ id: 'hours', label: t('chat.sms.hours'), cell: hoursCell },
 		{ id: 'notice', label: t('chat.sms.notice_column'), cell: noticeCell },
 		{ id: 'enabled', label: t('chat.sms.enabled'), cell: enabledCell },
 		{
@@ -287,6 +342,7 @@
 		none={t('chat.sms.no_destination')}
 		onchange={(d) => void setDestination(n, d)}
 	/>{/snippet}
+{#snippet hoursCell(n: ChatSMSNumber)}{scheduleName(n)}{/snippet}
 {#snippet noticeCell(n: ChatSMSNumber)}{n.supervisor_notice_minutes
 		? formatDuration(n.supervisor_notice_minutes * 60)
 		: t('common.off')}{/snippet}
@@ -302,7 +358,10 @@
 		kebab
 		align="end"
 	>
-		<MenuItem icon="edit" haspopup="dialog" onselect={() => openNotice(n)}
+		<MenuItem icon="edit" haspopup="dialog" onselect={() => openHours(n)}
+			>{t('chat.sms.hours_ellipsis')}</MenuItem
+		>
+		<MenuItem icon="notifications" haspopup="dialog" onselect={() => openNotice(n)}
 			>{t('chat.sms.notice_ellipsis')}</MenuItem
 		>
 		<MenuItem icon="delete" danger haspopup="dialog" onselect={() => void remove(n)}
@@ -401,6 +460,12 @@
 							bind:value={addDest}
 						/>{/snippet}
 				</Field>
+				{@render hoursFields(
+					addSchedule,
+					(v) => (addSchedule = v),
+					addClosed,
+					(d) => (addClosed = d)
+				)}
 				<Field label={t('chat.sms.notice')} hint={t('chat.sms.notice_hint')} width="short">
 					{#snippet children(f)}<Input {...f} inputmode="numeric" bind:value={addNotice} />{/snippet}
 				</Field>
@@ -441,6 +506,63 @@
 			<Button onclick={() => (noticeOf = null)}>{t('common.cancel')}</Button>
 			<Button variant="primary" type="submit" form="sms-notice" busy={noticeBusy}
 				>{t('chat.sms.notice_save')}</Button
+			>
+		{/snippet}
+	</Dialog>
+{/if}
+
+{#snippet hoursFields(
+	schedule: string,
+	setSchedule: (v: string) => void,
+	closed: Destination | null,
+	setClosed: (d: Destination | null) => void
+)}
+	<Field label={t('chat.sms.hours')} hint={t('chat.sms.hours_hint')} width="medium">
+		{#snippet children(f)}<Select
+				{...f}
+				options={scheduleOptions}
+				bind:value={() => schedule, setSchedule}
+			/>{/snippet}
+	</Field>
+	{#if schedule}
+		<Field label={t('chat.sms.closed')}>
+			{#snippet children(f)}<DestinationPicker
+					id={f.id}
+					describedby={f.describedby}
+					none={t('chat.sms.closed_none')}
+					bind:value={() => closed, setClosed}
+				/>{/snippet}
+		</Field>
+	{/if}
+{/snippet}
+
+{#if hoursOf}
+	<Dialog
+		open
+		title={t('chat.sms.hours_title', { number: formatPhone(hoursOf.number) })}
+		onclose={() => (hoursOf = null)}
+	>
+		<form
+			class="add"
+			id="sms-hours"
+			novalidate
+			onsubmit={(e) => {
+				e.preventDefault();
+				void saveHours();
+			}}
+		>
+			{@render hoursFields(
+				hoursSchedule,
+				(v) => (hoursSchedule = v),
+				hoursClosed,
+				(d) => (hoursClosed = d)
+			)}
+			{#if hoursError}<FormStatus tone="error" message={hoursError} />{/if}
+		</form>
+		{#snippet footer()}
+			<Button onclick={() => (hoursOf = null)}>{t('common.cancel')}</Button>
+			<Button variant="primary" type="submit" form="sms-hours" busy={hoursBusy}
+				>{t('chat.sms.hours_save')}</Button
 			>
 		{/snippet}
 	</Dialog>

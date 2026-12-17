@@ -58733,7 +58733,7 @@
           "chat"
         ],
         "summary": "Let a number take SMS",
-        "description": "did_id is a number (DID) of a department where the account holds chat.edit; destination is an extension, ring group or queue of that department, or none (only supervisors see its messages). Writes `chat.sms_number_created`. 400 `chat_did_invalid`, `chat_destination_invalid`, `chat_settings_invalid`; 409 `chat_sms_number_taken`.",
+        "description": "did_id is a number (DID) of a department where the account holds chat.edit; destination is an extension, ring group or queue of that department, or none (only supervisors see its messages). With schedule_id, a conversation that starts while those office hours are not open waits for closed_destination instead. Writes `chat.sms_number_created`. 400 `chat_did_invalid`, `chat_destination_invalid`, `chat_settings_invalid`, `schedule_invalid`; 409 `chat_sms_number_taken`.",
         "x-permission": "chat.edit",
         "security": [
           {
@@ -58768,6 +58768,21 @@
                     "minimum": 0,
                     "maximum": 1440,
                     "description": "How many minutes an SMS conversation on the number may wait with nobody taking or answering it before the supervisors of its destination get a mail: 1 to 1440, or 0 (the default) for none (else 400 chat_settings_invalid)."
+                  },
+                  "schedule_id": {
+                    "type": "string",
+                    "description": "The office hours (a schedule's id) the number follows; empty for none, which is always open. An empty schedule_id clears the closed destination too (else 400 schedule_invalid)."
+                  },
+                  "closed_destination": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Destination"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Where a conversation that starts while the office hours are not open waits: an extension, ring group or queue of the number's department; null for the number's destination. Only with a schedule (else 400 schedule_invalid)."
                   }
                 }
               }
@@ -58829,7 +58844,7 @@
           "chat"
         ],
         "summary": "Change an SMS number",
-        "description": "Where its messages go, enabled, or the supervisor notice. Writes `chat.sms_number_updated`. 400 `chat_destination_invalid`, `chat_settings_invalid`; 404 `chat_sms_number_not_found`.",
+        "description": "Where its messages go, enabled, the supervisor notice, or the office hours. A conversation that waits already stays where it waits when the hours change. Writes `chat.sms_number_updated`. 400 `chat_destination_invalid`, `chat_settings_invalid`, `schedule_invalid`; 404 `chat_sms_number_not_found`.",
         "x-permission": "chat.edit",
         "security": [
           {
@@ -58871,6 +58886,21 @@
                     "minimum": 0,
                     "maximum": 1440,
                     "description": "How many minutes an SMS conversation on the number may wait with nobody taking or answering it before the supervisors of its destination get a mail: 1 to 1440, or 0 (the default) for none (else 400 chat_settings_invalid)."
+                  },
+                  "schedule_id": {
+                    "type": "string",
+                    "description": "The office hours (a schedule's id) the number follows; empty for none, which is always open. An empty schedule_id clears the closed destination too (else 400 schedule_invalid)."
+                  },
+                  "closed_destination": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/Destination"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Where a conversation that starts while the office hours are not open waits: an extension, ring group or queue of the number's department; null for the number's destination. Only with a schedule (else 400 schedule_invalid)."
                   }
                 }
               }
@@ -77315,7 +77345,7 @@
               "inbound_rule",
               "ivr_menu",
               "live_chat_widget",
-              "queue","ring_group"
+              "queue","ring_group","sms_number"
             ]
           },
           "id": {
@@ -91520,6 +91550,8 @@
           "destination_name",
           "enabled",
           "supervisor_notice_minutes",
+          "schedule_id",
+          "closed_destination",
           "created_at",
           "updated_at"
         ],
@@ -91565,6 +91597,21 @@
             "minimum": 0,
             "maximum": 1440,
             "description": "How many minutes an SMS conversation on the number may wait with nobody taking or answering it before the supervisors of its destination get a mail; 0 sends none."
+          },
+          "schedule_id": {
+            "type": "string",
+            "description": "The office hours (a schedule's id) the number follows; empty for none, which is always open."
+          },
+          "closed_destination": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Destination"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where a conversation that starts while the office hours are not open (closed, a break or a holiday) waits; null for the number's destination."
           },
           "created_at": {
             "type": "string",

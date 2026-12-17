@@ -11,7 +11,8 @@ import (
 // The chat: each role's turn lists its conversations and the seeded ones,
 // makes a group of its own, sends, edits, reads, searches, exports and
 // deletes in it, uploads a file, and tries the supervisor's routes (quick
-// replies, contacts, settings, SMS numbers and their supervisor notice),
+// replies, contacts, settings, SMS numbers with their supervisor notice
+// and office hours),
 // which chat.edit decides. The owner then runs an SMS conversation through
 // the seeded test provider: start, transfer to the support line, take,
 // close, reopen and delete.
@@ -91,7 +92,8 @@ func init() {
 		contract.Case{Name: "sms", Path: "/api/chat/sms", Volatile: []string{"data.webhook_path", "data.webhook_url"}},
 		contract.Case{Name: "sms-set", Method: "PATCH", Path: "/api/chat/sms", Body: map[string]any{"provider": "test"},
 			Volatile: []string{"data.webhook_path", "data.webhook_url"}},
-		contract.Case{Name: "sms-numbers", Path: "/api/chat/sms/numbers", Capture: map[string]string{"number": "data.items[0].id"}},
+		contract.Case{Name: "sms-numbers", Path: "/api/chat/sms/numbers", Capture: map[string]string{"number": "data.items[0].id",
+			"number_dest_kind": "data.items[0].destination.kind", "number_dest": "data.items[0].destination.id"}},
 		contract.Case{Name: "sms-number-add-unknown-did", Method: "POST", Path: "/api/chat/sms/numbers", Body: map[string]any{"did_id": "999999999"}},
 		contract.Case{Name: "sms-number-update-unknown", Method: "PATCH", Path: "/api/chat/sms/numbers/999999999", Body: map[string]any{"enabled": true}},
 		contract.Case{Name: "sms-number-delete-unknown", Method: "DELETE", Path: "/api/chat/sms/numbers/999999999"},
@@ -104,6 +106,18 @@ func init() {
 			Body: map[string]any{"supervisor_notice_minutes": 1441}, BadBody: "more than 1440 minutes",
 		},
 		contract.Case{Name: "sms-number-notice-off", Method: "PATCH", Path: "/api/chat/sms/numbers/{number}", Body: map[string]any{"supervisor_notice_minutes": 0}},
+		// The office hours (#517): the number follows the seeded office
+		// hours with a closed destination, bad hours are refused, and an
+		// empty schedule lets go of both in each role's turn.
+		contract.Case{Name: "sms-hours-schedule", Path: "/api/schedules", As: "owner", Query: url.Values{"limit": {"1"}},
+			Capture: map[string]string{"office": "data.items[0].id"}, Volatile: []string{"data.items[*].state"}},
+		contract.Case{Name: "sms-number-hours", Method: "PATCH", Path: "/api/chat/sms/numbers/{number}", Body: map[string]any{"schedule_id": "{office}",
+			"closed_destination": map[string]any{"kind": "{number_dest_kind}", "id": "{number_dest}"}}},
+		contract.Case{Name: "sms-number-hours-refused", Method: "PATCH", Path: "/api/chat/sms/numbers/{number}", Roles: contract.Roles("owner"),
+			Body: map[string]any{"schedule_id": "999999999"}},
+		contract.Case{Name: "sms-number-hours-bad-kind", Method: "PATCH", Path: "/api/chat/sms/numbers/{number}", Roles: contract.Roles("owner"),
+			Body: map[string]any{"schedule_id": "{office}", "closed_destination": map[string]any{"kind": "voicemail", "id": "{number_dest}"}}},
+		contract.Case{Name: "sms-number-hours-off", Method: "PATCH", Path: "/api/chat/sms/numbers/{number}", Body: map[string]any{"schedule_id": ""}},
 		contract.Case{
 			Name: "sms-start", Method: "POST", Path: "/api/chat/conversations", As: "owner",
 			Body:    map[string]any{"kind": "external", "channel": "sms", "number_id": "{number}", "to": "030 23125829", "body": "Your repair is ready."},
