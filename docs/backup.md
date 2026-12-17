@@ -170,7 +170,11 @@ manager's `rollback` names them before it asks. `neopbx-server restore` refuses 
 data folder; stop the server first, or add `--at-next-start`, which checks and prepares the restore
 and leaves the swap to the server's next start. A server that has accounts needs `--yes`. A backup
 without keys made on another server needs `--secret-file` with that server's `secret`.
-`--passphrase-file -` reads the passphrase from standard input. After a restore it swapped in
+`--passphrase-file -` reads the passphrase from standard input. `--database-as-is` (with `--yes`,
+the server stopped) is for a database the server cannot open, such as one an update's failed
+migration left: the restore does not open it, keeps it as it lies (SQLite with its `-wal` and `-shm`
+files, PostgreSQL by `pg_dump`) in `backups/database-as-is-<time>` instead of a safety backup, and
+puts the backup in its place. After a restore it swapped in
 itself, it says what a PostgreSQL restore left out of the backup's database, by kind.
 
 `neopbx-server restore --status` says how the latest restore ended from the data folder alone, so it

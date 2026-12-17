@@ -1304,7 +1304,7 @@ They leave the lists, and so do the accounts, settings, extensions and API token
 a token revoked or a password changed since then works again, and everyone signs in again.
 The files of voicemail, faxes and recordings since then move to $to, where nothing deletes them.
 Items deleted since then come back in the lists without their files.
-A safety backup of the data as it is now is made first, in the backup folder.
+The database as it is now is kept first, in the backup folder (database-as-is-...).
 EOF
 }
 
@@ -1343,10 +1343,13 @@ rollback_asterisk() {
 }
 
 # restore_with IMAGE FILE: tags IMAGE under the server's name and has it
-# restore FILE, the server stopped
+# restore FILE, the server stopped. --database-as-is: the restore does not
+# open the current database, which the update may have left so that no
+# server opens it (a migration that failed); it keeps it as it lies in the
+# backup folder instead of a safety backup.
 restore_with() {
 	docker tag "$1" "$(image_of server)"
-	compose run --rm --no-deps -T server neopbx-server restore "/var/lib/neopbx/backups/$2" --yes </dev/null
+	compose run --rm --no-deps -T server neopbx-server restore "/var/lib/neopbx/backups/$2" --yes --database-as-is </dev/null
 }
 
 # cmd_rollback: the images from before the last update that replaced the
@@ -1373,12 +1376,12 @@ cmd_rollback() {
 	root=$(data_root)
 	[ -f "$root/neopbx/backups/$file" ] || die "The backup from before the update, $file, is no longer in $root/neopbx/backups."
 	docker image inspect "$server" >/dev/null 2>&1 || die "The server's image from before the update ($server) is no longer on this machine."
-	# The restore's safety backup holds all of the server's data
+	# The restore keeps the database as it lies in the backup folder
 	local need free
-	need=$(du -sk "$root/neopbx" 2>/dev/null | cut -f1)
+	need=$(du -ck "$root/neopbx"/neopbx.db* 2>/dev/null | tail -n 1 | cut -f1)
 	free=$(df -Pk "$root/neopbx/backups" 2>/dev/null | awk 'NR == 2 {print $4}')
 	if [ -n "$need" ] && [ -n "$free" ] && [ "$free" -lt $((need + need / 10)) ]; then
-		die "The restore's safety backup needs about $((need / 1024)) MB, and $root/neopbx/backups has $((free / 1024)) MB free. Nothing changed." \
+		die "The copy of the database the restore keeps needs about $((need / 1024)) MB, and $root/neopbx/backups has $((free / 1024)) MB free. Nothing changed." \
 			"Free some disk space, then run rollback again."
 	fi
 	local moved_to
@@ -1390,9 +1393,9 @@ cmd_rollback() {
 	new=$(docker image inspect -f '{{.Id}}' "$(image_of server)" 2>/dev/null || true)
 	step "Stopping the server; Asterisk keeps running"
 	compose stop server
-	# The image from before wrote the backup and knows its database; when
-	# this database is ahead of it (the update's migrations ran), the new
-	# image restores it
+	# The image from before wrote the backup and restores it without
+	# opening the database the update left; an image from before this
+	# option knew no --database-as-is, and then the update's image does
 	step "Restoring $file with the server from before the update"
 	if ! restore_with "$server" "$file"; then
 		step "Restoring $file with the server of the update"

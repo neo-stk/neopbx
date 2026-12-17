@@ -553,7 +553,7 @@ rm -f "$DIR/rollback.env"
 wb_rollback >/dev/null
 check "without a way back the rollback refuses" "1 yes" "$? $(grep -q 'There is no way back' "$work/wb.out" && echo yes || echo no)"
 ASSUME_YES=true
-restore_old="docker tag sha256:srv-old ghcr.io/x/server:dev|compose run --rm --no-deps -T server neopbx-server restore /var/lib/neopbx/backups/b3.tar --yes"
+restore_old="docker tag sha256:srv-old ghcr.io/x/server:dev|compose run --rm --no-deps -T server neopbx-server restore /var/lib/neopbx/backups/b3.tar --yes --database-as-is"
 start_old="compose up -d --no-deps --force-recreate server"
 ast_back="docker tag sha256:ast-old ghcr.io/x/asterisk:dev|compose up -d --no-deps --force-recreate asterisk"
 
@@ -598,8 +598,8 @@ check "and keeps Asterisk's way back" sha256:ast-old "$(rollback_get ROLLBACK_AS
 # migrations ran: the update's server restores then
 wb_calls="0" wb_restores="1 0"
 wb_way_back
-check "a database ahead of the old server is restored by the new one, then the old one starts" \
-	"compose stop server|$restore_old|docker tag sha256:srv-new ghcr.io/x/server:dev|compose run --rm --no-deps -T server neopbx-server restore /var/lib/neopbx/backups/b3.tar --yes|docker tag sha256:srv-old ghcr.io/x/server:dev|$start_old|$ast_back" \
+check "an old server without --database-as-is leaves the restore to the new one, then the old one starts" \
+	"compose stop server|$restore_old|docker tag sha256:srv-new ghcr.io/x/server:dev|compose run --rm --no-deps -T server neopbx-server restore /var/lib/neopbx/backups/b3.tar --yes --database-as-is|docker tag sha256:srv-old ghcr.io/x/server:dev|$start_old|$ast_back" \
 	"$(wb_rollback)"
 # Both fail: the new server starts again, and the message says how it is
 wb_restores="1 1" wb_healthy=true
@@ -620,12 +620,12 @@ wb_healthy=true
 wb_restores="0"
 wb_way_back
 # shellcheck disable=SC2329 # the stubs run inside cmd_rollback
-du() { printf '1048576\t%s\n' "$2"; }
+du() { printf '1048576\ttotal\n'; }
 # shellcheck disable=SC2329
 df() { printf 'Filesystem 1K-blocks Used Available Use%% Mounted\n/dev/x 2000000 1500000 500000 75%% /\n'; }
 out=$(wb_rollback)
 check "without room for the safety backup nothing changes" "1 yes" \
-	"$? $([ -z "$out" ] && grep -q 'needs about 1024 MB' "$work/wb.out" && echo yes || echo no)"
+	"$? $([ -z "$out" ] && grep -q 'keeps needs about 1024 MB' "$work/wb.out" && echo yes || echo no)"
 unset -f du df
 ASSUME_YES=false
 unset -f docker running

@@ -401,13 +401,15 @@ bash "$manager" rollback --yes >"$work/rollback.out" 2>&1 || {
 wait_for "the link after the rollback" 60 connected
 [ "$(curl -s -o /dev/null -w '%{http_code}' -b "$work/jar" "$BASE/api/pbx/status")" = 401 ] || fail "a session from after the update survived the rollback"
 grep -q "Restored" "$work/rollback.out" || fail "the rollback did not say it restored: $(cat "$work/rollback.out")"
+# The database the update left is kept as it lay, beside the backups
+ls -d "$DIR"/data/neopbx/backups/database-as-is-* >/dev/null 2>&1 || fail "the rollback kept no copy of the database it replaced"
 if [ -n "${E2E_MIGRATED_SERVER:-}" ]; then
-	# The update's migration ran: the image from before refuses the
-	# database, the update's image restores the backup, and the image from
-	# before then runs the backup's database
-	grep -q "with the server of the update" "$work/rollback.out" ||
-		fail "the rollback did not restore with the update's server after the old one refused: $(cat "$work/rollback.out")"
-	pass "the update's migration ran, and the way back still restores and runs the server from before"
+	# The update's migration ran: the image from before restores its
+	# backup without opening the database, which is ahead of it
+	if ! grep -q "with the server from before the update" "$work/rollback.out" || grep -q "with the server of the update" "$work/rollback.out"; then
+		fail "the server from before did not restore its backup over the migrated database: $(cat "$work/rollback.out")"
+	fi
+	pass "the update's migration ran, and the server from before restores its backup over it and runs"
 fi
 if ! grep -q "What the way back changes" "$work/rollback.out" || ! grep -q "Since then:" "$work/rollback.out"; then
 	fail "the rollback did not say what it changes: $(cat "$work/rollback.out")"
@@ -418,6 +420,30 @@ out=$(bash "$manager" rollback --yes 2>&1) && fail "a second rollback went throu
 grep -q 'There is no way back' <<<"$out" || fail "a second rollback says: $out"
 pass "the way back is used once"
 sign_in
+
+if [ -n "${E2E_FAILING_SERVER:-}" ]; then
+	step "the way back from an update whose migration fails (#123)"
+	keep_logs
+	server_image_before=$(docker inspect -f '{{.Image}}' $SERVER)
+	mkdir -p "$work/failing"
+	cp "$E2E_FAILING_SERVER" "$work/failing/server.tar"
+	if bash "$manager" update --timeout 60 --images-from "$work/failing" >"$work/update-failing.out" 2>&1; then
+		fail "an update whose migration fails went through: $(cat "$work/update-failing.out")"
+	fi
+	grep -q "neopbx-docker.sh rollback" "$work/update-failing.out" || fail "the failed update does not name the way back: $(cat "$work/update-failing.out")"
+	pass "an update whose migration fails stops and names the way back"
+	rm -rf "$DIR"/data/neopbx/backups/database-as-is-*
+	bash "$manager" rollback --yes >"$work/rollback-failing.out" 2>&1 || {
+		cat "$work/rollback-failing.out"
+		fail "the rollback after the failed migration failed"
+	}
+	[ "$(docker inspect -f '{{.Image}}' $SERVER)" = "$server_image_before" ] || fail "the server does not run its image from before the failed update"
+	[ "$(health $SERVER)" = healthy ] || fail "the server is not healthy after the rollback"
+	wait_for "the link after the rollback from the failed update" 60 connected
+	ls -d "$DIR"/data/neopbx/backups/database-as-is-* >/dev/null 2>&1 || fail "the rollback kept no copy of the half-migrated database"
+	sign_in
+	pass "rollback brings the server from before back over the half-migrated database, healthy, and keeps that database"
+fi
 
 step "uninstall: the data stays"
 keep_logs
