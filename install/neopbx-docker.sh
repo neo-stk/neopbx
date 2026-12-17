@@ -923,6 +923,26 @@ make_owner() {
 	ok "Made the owner account $OWNER; its password is in $file"
 }
 
+# audio_ports_warn ANSWER: one line when "neopbx-server audio-ports"
+# says the audio port range carries fewer calls at once than the trunks'
+# and bridges' call limits add up to (#1815); nothing for an answer
+# without both numbers
+audio_ports_warn() {
+	local carried limits
+	carried=$(sed -n 's/^carried=\([0-9][0-9]*\)$/\1/p' <<<"$1")
+	limits=$(sed -n 's/^limits=\([0-9][0-9]*\)$/\1/p' <<<"$1")
+	[ -n "$carried" ] && [ -n "$limits" ] && [ "$carried" -lt "$limits" ] || return 0
+	warn "The audio ports carry $carried calls at once, fewer than the trunks' and bridges' call limits add up to ($limits). Make the range larger in the console: Settings, Network, Audio ports."
+}
+
+# audio_ports_note: audio_ports_warn with the running server's answer
+audio_ports_note() {
+	local out
+	running "$SERVER_CONTAINER" || return 0
+	out=$(docker exec -u neopbx "$SERVER_CONTAINER" neopbx-server audio-ports </dev/null 2>/dev/null) || return 0
+	audio_ports_warn "$out"
+}
+
 # warn_setup_open: the server still has no account. With a setup code the
 # first-run page asks for it (one is made when it is missing); without one,
 # whoever reaches the port first can make the owner.
@@ -1040,6 +1060,7 @@ cmd_install() {
 	say "${BOLD}NeoPBX is running.${NC}"
 	say "  Console:  $(console_url)"
 	console_note
+	audio_ports_note
 	if [ "$SETUP" = true ] && [ -f "$(data_root)/neopbx/$FIRST_PASSWORD_FILE" ]; then
 		say "  Sign in:  as $OWNER, with the password in $(data_root)/neopbx/$FIRST_PASSWORD_FILE"
 		say "            (sudo bash $DIR/neopbx-docker.sh owner-password prints it)"
@@ -1516,6 +1537,7 @@ cmd_update() {
 	settle_way_back
 	remove_old_images "$replaced" "$(way_back_images)"
 	warn_setup_open
+	audio_ports_note
 	ok "Updated. Console: $(console_url)"
 }
 
@@ -1568,6 +1590,7 @@ cmd_status() {
 	say "Console:  $(console_url)"
 	console_note
 	warn_setup_open
+	audio_ports_note
 	if [ -f "$(data_root)/neopbx/$FIRST_PASSWORD_FILE" ]; then
 		warn "$(data_root)/neopbx/$FIRST_PASSWORD_FILE still holds the first owner password. Change it in the console, then delete the file."
 	fi

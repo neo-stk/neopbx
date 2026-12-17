@@ -651,6 +651,25 @@ for script in "$install/neopbx-docker.sh" "$install/install.sh"; do
 		"$rc $(grep -q 'ERROR: a reason' <<<"$out" && echo yes || echo no) $(grep -q 'fault in the installer' <<<"$out" && echo yes || echo no)"
 done
 
+# --- The audio ports against the call limits (#1815) ---
+
+# shellcheck disable=SC2329 # the stubs run inside audio_ports_note
+ap() { (running() { [ "$ap_running" = true ]; } && docker() { [ "$1" = exec ] && printf '%b' "$ap_answer" && return "$ap_code"; } && audio_ports_note) 2>&1; }
+ap_running=true ap_answer='carried=5\nlimits=30\n' ap_code=0
+out=$(ap)
+check "a range too small names both numbers" "1 1" \
+	"$(grep -c 'carry 5 calls at once' <<<"$out") $(grep -c '(30)' <<<"$out")"
+ap_answer='carried=30\nlimits=30\n'
+check "a range that carries the limits says nothing" "" "$(ap)"
+ap_answer='carried=2500\nlimits=0\n'
+check "no call limits say nothing" "" "$(ap)"
+ap_answer='' ap_code=1
+check "a server without the command says nothing" "" "$(ap)"
+ap_answer='carried=5\nlimits=30\n' ap_code=0 ap_running=false
+check "a server that does not run is not asked" "" "$(ap)"
+check "update and status say it" "2" "$(declare -f cmd_update cmd_status | grep -c '^ *audio_ports_note;\?$')"
+check "install says it" "1" "$(declare -f cmd_install | grep -c '^ *audio_ports_note;\?$')"
+
 if [ "$failures" -gt 0 ]; then
 	printf '\n%d failed\n' "$failures"
 	exit 1

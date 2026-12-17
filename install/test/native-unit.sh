@@ -1067,6 +1067,27 @@ for script in "$install/neopbx.sh" ""; do
 		"$rc $(grep -q 'ERROR: a reason' <<<"$out" && echo yes || echo no) $(grep -q 'fault in the installer' <<<"$out" && echo yes || echo no)"
 done
 
+# --- The audio ports against the call limits (#1815) ---
+
+ap_bin=$(at "$OPT/bin/neopbx-server")
+mkdir -p "$(dirname "$ap_bin")"
+[ -e "$ap_bin" ] || { printf '#!/bin/sh\n' >"$ap_bin" && chmod +x "$ap_bin" && ap_made=1; }
+# shellcheck disable=SC2329 # the stub runs inside audio_ports_note
+runuser() { case "$*" in *" audio-ports") printf 'carried=5\nlimits=30\n' ;; *) return 1 ;; esac; }
+out=$(audio_ports_note 2>&1)
+check "a range too small names both numbers" "1 1" \
+	"$(grep -c 'carry 5 calls at once' <<<"$out") $(grep -c '(30)' <<<"$out")"
+# shellcheck disable=SC2329
+runuser() { printf 'carried=2500\nlimits=30\n'; }
+check "a range that carries the limits says nothing" "" "$(audio_ports_note 2>&1)"
+# shellcheck disable=SC2329
+runuser() { return 1; }
+check "a server without the command says nothing" "" "$(audio_ports_note 2>&1)"
+unset -f runuser
+[ -z "${ap_made:-}" ] || rm -f "$ap_bin"
+check "update and status say it" "2" "$(declare -f cmd_update cmd_status | grep -c '^ *audio_ports_note;\?$')"
+check "install says it" "1" "$(declare -f cmd_install | grep -c '^ *audio_ports_note;\?$')"
+
 if [ "$failures" -gt 0 ]; then
 	printf '\n%d failed\n' "$failures"
 	exit 1

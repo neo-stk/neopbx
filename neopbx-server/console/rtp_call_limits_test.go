@@ -80,3 +80,35 @@ func TestHomeNamesAnAudioPortRangeTooSmallForTheCallLimits(t *testing.T) {
 		t.Errorf("the row after the range grew: %v", row)
 	}
 }
+
+// The Updates page says it too, with both numbers (#1815): an update is
+// where an admin looks before a busy day.
+func TestTheUpdatesPageNamesAnAudioPortRangeTooSmallForTheCallLimits(t *testing.T) {
+	db := storetest.Migrated(t)
+	ctx := context.Background()
+	for k, v := range map[string]string{"rtp.port_start": "10082", "rtp.port_end": "10101"} {
+		if err := db.SetConfig(ctx, k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := newServer(t, db, nil)
+	owner := s.setup()
+	owner.stepUp(ownerPassword)
+	schema := newSchemaCheck(t)
+	st := owner.do("GET", "/api/system/updates", nil).want(t, 200, "updates").data()
+	schema.want(st, "UpdateStatus")
+	if st["audio_ports_short"] != nil {
+		t.Fatalf("without call limits: %v", st["audio_ports_short"])
+	}
+	id := owner.do("POST", "/api/trunks", map[string]any{"name": "Carrier", "template_id": "generic", "transport": "udp",
+		"settings": map[string]any{"mode": "address", "host": "192.0.2.10"}}).want(t, 201, "trunk").data()["id"].(string)
+	if _, err := db.Exec(ctx, `UPDATE trunks SET call_limit = 30 WHERE id = ?`, id); err != nil {
+		t.Fatal(err)
+	}
+	st = owner.do("GET", "/api/system/updates", nil).want(t, 200, "updates").data()
+	schema.want(st, "UpdateStatus")
+	short, _ := st["audio_ports_short"].(map[string]any)
+	if short == nil || short["calls"] != float64(5) || short["limits"] != float64(30) {
+		t.Fatalf("5 calls against limits of 30: %v", st["audio_ports_short"])
+	}
+}
