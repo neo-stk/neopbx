@@ -241,7 +241,11 @@ spec:
           secret:
             secretName: {{ .Values.owner.secretName | quote }}
             optional: true
-            defaultMode: 0400
+            # Only the server's container mounts it. The server's account
+            # reads it as the first-run setup's code (#135), so it is not
+            # root's alone; the owner changes the password after the first
+            # sign-in.
+            defaultMode: 0444
             items:
               - key: {{ .Values.owner.secretKey | quote }}
                 path: password

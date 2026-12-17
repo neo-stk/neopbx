@@ -45,15 +45,54 @@ docker tag "$server" "$server_next"
 docker image save --platform linux/amd64 -o "$scratch/images.tar" "$server" "$server_next" "$asterisk"
 kind load image-archive --name "$cluster" "$scratch/images.tar"
 kubectl create namespace "$namespace"
-openssl rand -hex 12 | k create secret generic neopbx-owner --from-file=password=/dev/stdin
 
 helm_values=(
     --set-string "nodeHostname=$cluster-control-plane"
     --set-string "serverImage.repository=${server%:*},serverImage.tag=${server##*:},serverImage.pullPolicy=Never"
     --set-string "asteriskImage.repository=${asterisk%:*},asteriskImage.tag=${asterisk##*:},asteriskImage.pullPolicy=Never"
 )
-helm install "$release" "$chart" -n "$namespace" "${helm_values[@]}" --wait --timeout 6m
-k wait --for=create --for=condition=Ready "pod/$pod" --timeout=120s
+# First without the owner Secret: the server runs and waits for its
+# setup, which asks for the Secret's password as its code (#135), so a
+# request without it is refused while the pod is not ready
+helm install "$release" "$chart" -n "$namespace" "${helm_values[@]}"
+deadline=$((SECONDS + 240))
+until k exec "$pod" -c server -- wget -qO- http://127.0.0.1:3376/api/auth/state 2>/dev/null |
+    jq -e '.data.setup_needed == true and .data.setup_code_required == true' >/dev/null; do
+    if (( SECONDS >= deadline )); then
+        echo "Timed out waiting for the server to ask for its setup code." >&2
+        exit 1
+    fi
+    sleep 2
+done
+k port-forward "pod/$pod" 13376:3376 >"$scratch/forward.log" 2>&1 &
+forward=$!
+deadline=$((SECONDS + 30))
+until curl -fsS -c "$scratch/jar" -b "$scratch/jar" -o "$scratch/state" http://127.0.0.1:13376/api/auth/state 2>/dev/null; do
+    if (( SECONDS >= deadline )); then
+        echo "The port-forward to the pod does not answer: $(cat "$scratch/forward.log")" >&2
+        exit 1
+    fi
+    sleep 1
+done
+csrf=$(jq -r '.data.csrf_token' "$scratch/state")
+for body in '{"username":"intruder","password":"0123456789abcdef01234567"}' \
+    '{"username":"intruder","password":"0123456789abcdef01234567","setup_code":"ACDE-FGHJ"}'; do
+    code=$(curl -sS -o "$scratch/answer" -w '%{http_code}' -c "$scratch/jar" -b "$scratch/jar" \
+        -H 'Content-Type: application/json' -H "X-CSRF-Token: $csrf" --data-binary "$body" \
+        http://127.0.0.1:13376/api/setup)
+    if [ "$code" != 403 ] || ! jq -e '.code == "setup_code_wrong"' "$scratch/answer" >/dev/null; then
+        echo "A setup without the owner Secret's password answered $code: $(cat "$scratch/answer")" >&2
+        exit 1
+    fi
+done
+kill "$forward" 2>/dev/null || true
+wait "$forward" 2>/dev/null || true
+echo "A setup without the code, and with a wrong one, is refused while the pod waits."
+
+openssl rand -hex 12 | k create secret generic neopbx-owner --from-file=password=/dev/stdin
+# The kubelet hands the optional Secret to the running pod within a
+# minute or two; the startup probe then makes the owner
+k wait --for=condition=Ready "pod/$pod" --timeout=240s
 
 wait_for_connection() {
     local deadline=$((SECONDS + 120))

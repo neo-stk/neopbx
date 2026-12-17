@@ -135,7 +135,17 @@ after the first start:
   for the native install (mode 0640, root and the server's group). The setup refuses a request
   without it, so nobody else on the network can make the owner between the start and the setup.
 - The installer sends the code with its own setup request and removes the file once the owner
-  exists.
+  exists. When the owner is made on the first-run page instead, the next `status`, `start` or
+  update removes it; the server ignores the code once an owner exists.
+- The data folder belongs to the server's account, so the Docker installer writes, reads and
+  removes the code and the first owner's password there as that account (`setpriv`, package
+  util-linux), never as root.
+- The setup's rate limit (10 tries in 15 minutes per address, as for sign-in) gives the
+  installer's own request, from the loopback address without a proxy's forwarding header, a
+  bucket of its own: behind a reverse proxy on the same host every visitor comes from loopback
+  too, and their tries cannot lock the installer out.
+- `status` and `start` ask the running server whether its setup wants a code, and say so only
+  when it does.
 
 - The user name is `owner` (or `--owner NAME`), the password 24 random hex characters.
 - The password goes into `/opt/neopbx/data/neopbx/first-owner-password`, mode 0600, owned by the
@@ -149,12 +159,13 @@ This is NeoDesk's rule for its first admin password: a random password in a file
 folder, never in the log. With `--no-setup` the installer makes no account and keeps the code:
 open the console's first-run page and enter the code `sudo cat` prints from the file above. While
 the owner is still missing, an update, a start or `status` makes a new code if the file is gone.
-An update of a native install from before the setup code adds the setting; a Docker install's
-update adds it commented out, so set it in `.env` and run an update to close the setup there too.
+An update of an install from before the setup code adds the setting set, for Docker too (where
+an update adds every other new setting commented out): it acts only while no owner exists, so an
+install that has its owner runs as before.
 
 The Helm chart makes the owner from its owner Secret in the pod's startup probe, and the setup
 asks for that Secret's password as its code, so nobody who reaches the pod first can make the
-owner.
+owner ([kubernetes.md](kubernetes.md)).
 
 A lost password: `docker exec -it -u neopbx neopbx-server neopbx-server reset-password owner`.
 

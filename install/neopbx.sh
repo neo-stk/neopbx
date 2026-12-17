@@ -1817,23 +1817,22 @@ make_owner() {
 			-H 'Content-Type: application/json' -H "X-CSRF-Token: $csrf" \
 			--data-binary @- "$base/api/setup"; then
 		rm -rf "$tmp"
+		if setup_code_ready; then
+			die "The server refused to make the owner account $OWNER." \
+				"Make it on the console's first-run page, $(console_url), with the setup code: sudo cat $(setup_code_file)"
+		fi
 		die "The server refused to make the owner account $OWNER." \
 			"Make it on the console's first-run page: $(console_url)"
 	fi
 	rm -rf "$tmp"
-	file=$(at "$DATA/$FIRST_PASSWORD_FILE")
-	# The mode is set before the password goes in: a default ACL on the
-	# folder would otherwise win over the umask
-	rm -f "$file"
-	(umask 077 && : >"$file")
-	chmod 0600 "$file"
-	chown "$SERVER_USER:$SERVER_USER" "$file"
+	# The data folder is the server's: its account writes the file, so a
+	# link the server put there leads root nowhere (#135)
 	printf '%s\n' \
 		"NeoPBX's first owner account, made by neopbx.sh on $(date -u +%Y-%m-%dT%H:%M:%SZ)." \
 		"Sign in, change the password, then delete this file." \
 		"" \
 		"User name: $OWNER" \
-		"Password:  $password" >"$file"
+		"Password:  $password" | write_as_server "$(at "$DATA/$FIRST_PASSWORD_FILE")"
 	drop_setup_code
 	ok "Made the owner account $OWNER; its password is in $DATA/$FIRST_PASSWORD_FILE"
 }
@@ -1842,12 +1841,36 @@ make_owner() {
 # first-run page asks for it (one is made when it is missing); without one,
 # whoever reaches the port first can make the owner.
 warn_setup_open() {
-	grep -q '"setup_needed":true' <<<"$(api /api/auth/state 2>/dev/null)" || return 0
-	if make_setup_code; then
+	local state
+	state=$(api /api/auth/state 2>/dev/null) || return 0
+	if ! grep -q '"setup_needed":true' <<<"$state"; then
+		# The owner was made, maybe on the first-run page: the code has
+		# done its work (the server ignores it from now on)
+		drop_setup_code
+		return 0
+	fi
+	# What the running server asks for, not what the settings file says: a
+	# change there acts only once the server restarts
+	if grep -q '"setup_code_required":true' <<<"$state" && make_setup_code; then
 		warn "The server has no owner account yet. Make it on the console's first-run page, $(console_url), with the setup code: sudo cat $(setup_code_file)"
 		return 0
 	fi
-	warn "The server has no owner account yet, and whoever reaches port $(server_port) first can make it. Make it now on the console's first-run page: $(console_url)"
+	warn "The server has no owner account yet, and whoever reaches port $(server_port) first can make it. Make it now on the console's first-run page: $(console_url)" \
+		"Set NEOPBX_SETUP_CODE_FILE=/etc/neopbx/setup-code in $ENV_FILE and restart the server to make the page ask for a code."
+}
+
+# as_server COMMAND...: runs the command as the server's account, for the
+# files of its data folder: root never writes there by name, where the
+# server could have put a link (#135)
+as_server() {
+	setpriv --reuid="$(id -u "$SERVER_USER")" --regid="$(id -g "$SERVER_USER")" --clear-groups "$@"
+}
+
+# write_as_server FILE: standard input into FILE, as the server's account,
+# mode 0600 before anything goes in, through a new file and a rename
+write_as_server() {
+	# shellcheck disable=SC2016 # the variables are the inner shell's
+	as_server sh -c 'umask 077; rm -f "$1.tmp"; : >"$1.tmp" && chmod 0600 "$1.tmp" && cat >"$1.tmp" && mv -f "$1.tmp" "$1"' sh "$1"
 }
 
 # The first-run setup's code (#135), as the VM image makes it: 8 letters
@@ -1872,7 +1895,14 @@ make_setup_code() {
 		[ "$byte" -lt $((256 / n * n)) ] || continue
 		code+=${SETUP_CODE_ALPHABET:byte%n:1}
 	done
-	install -d -m 0755 "$(dirname "$file")"
+	# A folder that is there keeps its mode
+	[ -d "$(dirname "$file")" ] || install -d -m 0755 "$(dirname "$file")"
+	# In a folder root does not own (a path set by hand in the data
+	# folder), the server's account writes it, not root
+	if [ "$(stat -c %u "$(dirname "$file")")" != 0 ]; then
+		printf '%s-%s\n' "${code:0:4}" "${code:4:4}" | write_as_server "$file"
+		return
+	fi
 	rm -f "$file.tmp"
 	(umask 077 && printf '%s-%s\n' "${code:0:4}" "${code:4:4}" >"$file.tmp")
 	chown "root:$SERVER_USER" "$file.tmp" 2>/dev/null || true

@@ -447,5 +447,40 @@ if [ -n "$found" ]; then
 	exit 1
 fi
 pass "no ERROR in either container's log outside the allow list ($(find "$logs" -name "*.log" | wc -l) logs)"
+
+step "the first-run setup asks for its code while no owner exists (#135)"
+bash "$repo/install/install.sh" --images-from "$images" --no-setup --yes "$@" >"$work/install4.out" 2>&1 || {
+	cat "$work/install4.out"
+	fail "the install with --no-setup failed"
+}
+code_file=$DIR/data/neopbx/setup-code
+grep -q "sudo cat $code_file" "$work/install4.out" || fail "the summary does not say where the setup code is: $(cat "$work/install4.out")"
+[ "$(mode "$code_file")" = "5061:5061 600" ] || fail "the code file is $(mode "$code_file")"
+# setup BODY: POST /api/setup with a fresh session; prints the status
+setup() {
+	local state csrf
+	rm -f "$work/setup-jar"
+	state=$(curl -fsS -c "$work/setup-jar" -b "$work/setup-jar" "$BASE/api/auth/state")
+	csrf=$(sed -n 's/.*"csrf_token":"\([^"]*\)".*/\1/p' <<<"$state")
+	curl -sS -o "$work/setup-answer" -w '%{http_code}' -c "$work/setup-jar" -b "$work/setup-jar" \
+		-H 'Content-Type: application/json' -H "X-CSRF-Token: $csrf" --data-binary "$1" "$BASE/api/setup"
+}
+grep -q '"setup_code_required":true' <<<"$(curl -fsS "$BASE/api/auth/state")" || fail "the server asks for no setup code"
+answer=$(setup '{"username":"intruder","password":"0123456789abcdef01234567"}')
+if [ "$answer" != 403 ] || ! grep -q '"setup_code_wrong"' "$work/setup-answer"; then
+	fail "a setup without the code answered $answer: $(cat "$work/setup-answer")"
+fi
+answer=$(setup '{"username":"intruder","password":"0123456789abcdef01234567","setup_code":"ACDE-FGHJ"}')
+if [ "$answer" != 403 ] || ! grep -q '"setup_code_wrong"' "$work/setup-answer"; then
+	fail "a setup with a wrong code answered $answer: $(cat "$work/setup-answer")"
+fi
+pass "while the install waits, a setup without the code or with a wrong one is refused"
+code=$(tr -d '[:space:]' <"$code_file")
+[ "$(setup "{\"username\":\"owner\",\"password\":\"0123456789abcdef01234567\",\"setup_code\":\"$code\"}")" = 200 ] ||
+	fail "the setup with the code from the file failed: $(cat "$work/setup-answer")"
+bash "$manager" status >"$work/status4.out" 2>&1 || true
+[ ! -e "$code_file" ] || fail "status left the setup code after the owner was made on the page"
+pass "the code from the file opens the setup, and status removes it afterwards"
+bash "$manager" uninstall --purge --yes >/dev/null
 rm -rf "$work"
 printf '\nThe Docker install works from start to end.\n'

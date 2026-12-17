@@ -45,7 +45,7 @@ func Register(d *kit.Deps, a *authn.Service) {
 	login := d.Limits.Login.Middleware
 	second := d.Limits.SecondFactor.Middleware
 	d.Router.Get("/api/auth/state", h.setupState)
-	d.Router.Post("/api/setup", h.setup, login)
+	d.Router.Post("/api/setup", h.setup, d.Limits.Setup.Middleware)
 	d.Router.Post("/api/auth/login", h.login, login)
 	d.Router.Post("/api/auth/login/second-factor", h.secondFactor, second)
 	d.Router.Post("/api/auth/logout", h.logout)
