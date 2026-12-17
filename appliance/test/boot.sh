@@ -279,6 +279,11 @@ sign_in
 c=$(post /api/auth/step-up "{\"password\":\"$password\"}")
 [ "$c" = 200 ] || fail "the step-up after the restart answered $c: $(cat "$work/answer")"
 pass "with no call up the restart unit restarted the VM in the window, and the server is back"
+last_restart() { grep -q '"last_restart":{"at":' <<<"$(os_status)"; }
+wait_for "the System page shows the restart for updates" 300 last_restart
+restart_audited() { grep -q '"action":"system.restarted_for_updates"' <<<"$(curl -fsSk -b "$work/jar" "$HTTPS/api/audit-log?action=system.restarted_for_updates")"; }
+wait_for "the audit log has the restart for updates" 60 restart_audited
+pass "the System page and the audit log show the restart for updates"
 
 step "SSH, switched off in the console"
 c=$(post /api/system/ssh '' DELETE)

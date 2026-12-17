@@ -1,6 +1,7 @@
 package sysadmin
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/routeutil"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater"
 )
 
@@ -43,9 +45,11 @@ type OSStatusView struct {
 	// window last passed without it (#2184), nil when it never held one
 	RestartSince *time.Time             `json:"restart_since"`
 	RestartHold  *updater.OSRestartHold `json:"restart_hold"`
-	ClockSynced  bool                   `json:"clock_synced"`
-	JournalBytes int64                  `json:"journal_bytes"`
-	Error        string                 `json:"error"`
+	// LastRestart is the restart unit's last restart, nil for none
+	LastRestart  *updater.OSRestart `json:"last_restart"`
+	ClockSynced  bool               `json:"clock_synced"`
+	JournalBytes int64              `json:"journal_bytes"`
+	Error        string             `json:"error"`
 }
 
 func (h *handlers) osView() OSView {
@@ -68,7 +72,7 @@ func (h *handlers) osView() OSView {
 	s := &OSStatusView{At: st.At, LastRun: st.LastRun, RestartNeeded: st.RestartNeeded, ClockSynced: st.ClockSynced,
 		JournalBytes: st.JournalBytes, Error: st.Error, Packages: []string{}, RestartPackages: []string{},
 		Updates: st.Updates, SecurityUpdates: st.SecurityUpdates, SecuritySince: st.SecuritySince,
-		RestartSince: st.RestartSince, RestartHold: st.RestartHold}
+		RestartSince: st.RestartSince, RestartHold: st.RestartHold, LastRestart: st.LastRestart}
 	if st.RestartPackages != nil {
 		s.RestartPackages = st.RestartPackages
 	}
@@ -80,6 +84,9 @@ func (h *handlers) osView() OSView {
 }
 
 func (h *handlers) getOS(w http.ResponseWriter, r *http.Request) {
+	if h.updates.Status().Kind == updater.KindAppliance {
+		h.auditOSRestart(r.Context())
+	}
 	kit.OK(w, r, h.osView())
 }
 
@@ -125,4 +132,54 @@ func (h *handlers) saveOS(w http.ResponseWriter, r *http.Request) {
 		Success bool   `json:"success"`
 		Data    OSView `json:"data"`
 	}{true, h.osView()})
+}
+
+// keyOSRestartAudited is the time of the restart unit's last restart the
+// audit log has.
+const keyOSRestartAudited = "os.restart_audited_at"
+
+// auditOSRestarts writes each restart the VM image's restart unit made for
+// an update into the audit log once the server is back and the root timer
+// has recorded it (#2184): system.restarted_for_updates, with the packages
+// that needed it, since when, and since when it waited for calls.
+func (h *handlers) auditOSRestarts(ctx context.Context) {
+	if h.updates.Status().Kind != updater.KindAppliance {
+		return
+	}
+	for {
+		h.auditOSRestart(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(10 * time.Second):
+		}
+	}
+}
+
+func (h *handlers) auditOSRestart(ctx context.Context) {
+	st := updater.ReadOSStatus(h.d.Config.DataDir)
+	if st == nil || st.LastRestart == nil || st.LastRestart.At.IsZero() {
+		return
+	}
+	last := st.LastRestart
+	at := last.At.UTC().Format(time.RFC3339Nano)
+	if getConfig(ctx, h.d.Store, keyOSRestartAudited) == at {
+		return
+	}
+	waited := 0
+	if last.HeldSince != nil && last.At.After(*last.HeldSince) {
+		waited = int(last.At.Sub(*last.HeldSince).Seconds())
+	}
+	entry := auditlog.Entry{Action: "system.restarted_for_updates", TargetType: "server", Details: map[string]any{
+		"restarted_at": last.At.UTC(), "packages": last.Packages, "needed_since": last.NeededSince,
+		"waited_since": last.HeldSince, "waited_seconds": waited}}
+	err := h.d.Store.InTx(ctx, func(tx *store.Tx) error {
+		if err := auditlog.Write(ctx, tx, auditlog.Actor{Name: "the VM's root unit", Via: auditlog.ViaSystem}, entry); err != nil {
+			return err
+		}
+		return setConfig(ctx, tx, keyOSRestartAudited, at)
+	})
+	if err != nil {
+		log.Printf("WARN: the restart for updates in the audit log: %v", err)
+	}
 }

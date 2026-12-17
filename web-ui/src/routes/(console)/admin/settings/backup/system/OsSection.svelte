@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
 	import { getOS, saveOS, type OSView } from '#lib/api/system.ts';
-	import { formatBytes, formatNumber } from '#lib/i18n/format.ts';
+	import { formatBytes, formatDuration, formatNumber } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
@@ -87,6 +87,7 @@
 {#snippet lastRun()}<Time value={os?.status?.last_run} />{/snippet}
 {#snippet checked()}<Time value={os?.status?.at} />{/snippet}
 {#snippet restartSince()}<Time value={os?.status?.restart_since} />{/snippet}
+{#snippet lastRestart()}<Time value={os?.status?.last_restart?.at} />{/snippet}
 
 {#if os?.available}
 	<section class="section" aria-labelledby="os-title">
@@ -123,7 +124,20 @@
 											? t('system.os.restart_held_calls', { calls: formatNumber(st.restart_hold.calls) })
 											: st.restart_hold.reason === 'updates_running'
 												? t('system.os.restart_held_updates')
-												: t('system.os.restart_held_unknown')
+												: st.restart_hold.reason === 'server_update'
+													? t('system.os.restart_held_server_update')
+													: t('system.os.restart_held_unknown')
+								}
+							]
+						: []),
+					...(st.last_restart ? [{ label: t('system.os.restart_last'), value: lastRestart }] : []),
+					...(st.last_restart?.held_since
+						? [
+								{
+									label: t('system.os.restart_last_waited'),
+									value: formatDuration(
+										(Date.parse(st.last_restart.at) - Date.parse(st.last_restart.held_since)) / 1000
+									)
 								}
 							]
 						: []),

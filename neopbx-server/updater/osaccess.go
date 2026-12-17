@@ -54,6 +54,9 @@ type OSAccess struct {
 	// Loc is the VM's time zone, which the window follows; nil for the
 	// process's own
 	Loc *time.Location
+	// Wait waits between the restart unit's two checks; nil for
+	// time.Sleep
+	Wait func(time.Duration)
 }
 
 func (a OSAccess) now() time.Time {

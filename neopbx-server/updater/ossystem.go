@@ -102,9 +102,11 @@ type OSStatus struct {
 	RestartSince    *time.Time `json:"restart_since"`
 	// RestartHold is why the restart unit last let the window pass without
 	// the restart; nil when no restart waits or it never held one
-	RestartHold  *OSRestartHold `json:"restart_hold"`
-	ClockSynced  bool           `json:"clock_synced"`
-	JournalBytes int64          `json:"journal_bytes"`
+	RestartHold *OSRestartHold `json:"restart_hold"`
+	// LastRestart is the restart unit's last restart, nil for none
+	LastRestart  *OSRestart `json:"last_restart"`
+	ClockSynced  bool       `json:"clock_synced"`
+	JournalBytes int64      `json:"journal_bytes"`
 	// Error is what the root timer could not read, in English
 	Error string `json:"error,omitempty"`
 }
@@ -212,6 +214,7 @@ func (a OSAccess) Record(ctx context.Context, ownDir, dataDir string) (OSStatus,
 	if st.RestartNeeded {
 		st.RestartHold = readOSRestartHold(ownDir)
 	}
+	st.LastRestart = readOSRestartLast(ownDir)
 	if err := WriteOSStatusIn(ownDir, st); err != nil {
 		return st, fmt.Errorf("keep the system's state: %w", err)
 	}

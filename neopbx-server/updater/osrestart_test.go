@@ -17,6 +17,10 @@ type restartRun struct {
 	asterisk string // systemctl is-active of Asterisk
 	show     string // core show calls
 	showErr  bool
+	// then answers core show calls from the second time on, when set
+	then   string
+	update string // systemctl is-active of NeoPBX's update
+	shows  int
 }
 
 func (r *restartRun) run(_ context.Context, name string, args ...string) (string, error) {
@@ -27,9 +31,18 @@ func (r *restartRun) run(_ context.Context, name string, args ...string) (string
 		return r.updates, nil
 	case strings.HasPrefix(cmd, "systemctl is-active "+osAsteriskUnit):
 		return r.asterisk, nil
+	case strings.HasPrefix(cmd, "systemctl is-active "+osUpdateUnit):
+		if r.update == "" {
+			return "inactive\n", errors.New("exit status 3")
+		}
+		return r.update, nil
 	case strings.HasSuffix(cmd, "core show calls"):
+		r.shows++
 		if r.showErr {
 			return "Unable to connect to remote asterisk\n", errors.New("exit status 1")
+		}
+		if r.then != "" && r.shows > 1 {
+			return r.then, nil
 		}
 		return r.show, nil
 	}
@@ -107,8 +120,8 @@ func TestARestartWaitsUntilNoCallIsUp(t *testing.T) {
 			}
 			now := time.Date(2026, 12, 18, c.at, 30, 0, 0, berlin)
 			r := c.run
-			a := OSAccess{Run: r.run, Root: root, Now: func() time.Time { return now }, Loc: berlin}
-			did, err := a.RestartIfDue(t.Context(), own)
+			a := OSAccess{Run: r.run, Root: root, Now: func() time.Time { return now }, Loc: berlin, Wait: func(time.Duration) {}}
+			did, err := a.RestartIfDue(t.Context(), own, t.TempDir())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -144,8 +157,8 @@ func TestTheRestartsHoldReachesTheConsole(t *testing.T) {
 	}
 	now := time.Date(2026, 12, 18, 3, 30, 0, 0, time.UTC)
 	r := &restartRun{updates: "inactive\n", asterisk: "active\n", show: "4 active calls\n"}
-	a := OSAccess{Run: r.run, Root: root, Now: func() time.Time { return now }, Loc: time.UTC}
-	if _, err := a.RestartIfDue(t.Context(), own); err != nil {
+	a := OSAccess{Run: r.run, Root: root, Now: func() time.Time { return now }, Loc: time.UTC, Wait: func(time.Duration) {}}
+	if _, err := a.RestartIfDue(t.Context(), own, data); err != nil {
 		t.Fatal(err)
 	}
 	st, err := a.Record(t.Context(), own, data)
@@ -159,10 +172,132 @@ func TestTheRestartsHoldReachesTheConsole(t *testing.T) {
 	if err := os.Remove(root + osRebootFlag); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.RestartIfDue(t.Context(), own); err != nil {
+	if _, err := a.RestartIfDue(t.Context(), own, data); err != nil {
 		t.Fatal(err)
 	}
 	if st, _ := a.Record(t.Context(), own, data); st.RestartHold != nil || st.RestartSince != nil {
 		t.Errorf("after the restart: %+v", st)
+	}
+}
+
+// The restart unit asks twice, a few seconds apart, and restarts only when
+// both checks find no call up; a call that starts between them holds it.
+// An update of NeoPBX that runs or was asked for holds it too; files such
+// an update left behind long ago do not.
+func TestARestartChecksTwiceAndWaitsForNeoPBXsOwnUpdate(t *testing.T) {
+	setup := func(t *testing.T) (OSAccess, *restartRun, string, string, *[]time.Duration) {
+		root, own, data := t.TempDir(), filepath.Join(t.TempDir(), "os"), t.TempDir()
+		for path, content := range map[string]string{
+			OSWindowFile:           "[Timer]\nOnCalendar=\nOnCalendar=*-*-* 03:00\n",
+			osRebootFlag:           "*** System restart required ***\n",
+			osRebootFlag + ".pkgs": "linux-image-amd64\nlibc6\nlinux-image-amd64\n",
+		} {
+			if err := writeRootFile(root+path, content, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.MkdirAll(UpdatesDir(data), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		r := &restartRun{updates: "inactive\ninactive\n", asterisk: "active\n", show: "0 active calls\n"}
+		waits := &[]time.Duration{}
+		now := time.Date(2026, 12, 18, 4, 0, 0, 0, time.UTC)
+		a := OSAccess{Run: r.run, Root: root, Now: func() time.Time { return now }, Loc: time.UTC,
+			Wait: func(d time.Duration) { *waits = append(*waits, d) }}
+		return a, r, own, data, waits
+	}
+
+	t.Run("a call starts between the checks", func(t *testing.T) {
+		a, r, own, data, waits := setup(t)
+		r.then = "1 active call\n"
+		if _, err := a.RestartIfDue(t.Context(), own, data); err != nil {
+			t.Fatal(err)
+		}
+		if r.restarted() || r.shows != 2 || len(*waits) != 1 || (*waits)[0] != OSRestartRecheck {
+			t.Errorf("restarted %v after %d checks and waits %v", r.restarted(), r.shows, *waits)
+		}
+		if h := readOSRestartHold(own); h == nil || h.Reason != RestartHeldByCalls || h.Calls != 1 {
+			t.Errorf("the hold: %+v", h)
+		}
+	})
+
+	t.Run("no call in either check", func(t *testing.T) {
+		a, r, own, data, _ := setup(t)
+		held := time.Date(2026, 12, 17, 3, 5, 0, 0, time.UTC)
+		if err := os.MkdirAll(own, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := writeJSON(filepath.Join(own, osRestartHoldFile), OSRestartHold{At: held.Add(time.Hour), Reason: RestartHeldByCalls, Calls: 3, Since: held}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.RestartIfDue(t.Context(), own, data); err != nil {
+			t.Fatal(err)
+		}
+		if !r.restarted() || r.shows != 2 {
+			t.Fatalf("restarted %v after %d checks", r.restarted(), r.shows)
+		}
+		last := readOSRestartLast(own)
+		if last == nil || strings.Join(last.Packages, ",") != "linux-image-amd64,libc6" || last.NeededSince == nil ||
+			last.HeldSince == nil || !last.HeldSince.Equal(held) || !last.At.Equal(a.Now()) {
+			t.Errorf("the last restart: %+v", last)
+		}
+		if readOSRestartHold(own) != nil {
+			t.Error("the hold stays after the restart")
+		}
+	})
+
+	t.Run("a hold keeps since when it waits", func(t *testing.T) {
+		a, r, own, data, _ := setup(t)
+		r.show = "2 active calls\n"
+		first := a.Now()
+		if _, err := a.RestartIfDue(t.Context(), own, data); err != nil {
+			t.Fatal(err)
+		}
+		later := first.Add(5 * time.Minute)
+		a.Now = func() time.Time { return later }
+		if _, err := a.RestartIfDue(t.Context(), own, data); err != nil {
+			t.Fatal(err)
+		}
+		if h := readOSRestartHold(own); h == nil || !h.Since.Equal(first) || !h.At.Equal(later) {
+			t.Errorf("the hold: %+v", h)
+		}
+	})
+
+	for _, c := range []struct {
+		name  string
+		file  string
+		age   time.Duration
+		unit  string
+		holds bool
+	}{
+		{name: "the update unit runs", unit: "activating\n", holds: true},
+		{name: "an update was asked for", file: requestFile, age: time.Minute, holds: true},
+		{name: "an update shows its progress", file: "progress.json", age: 10 * time.Minute, holds: true},
+		{name: "a request left behind long ago", file: requestFile, age: 3 * time.Hour},
+		{name: "progress left behind long ago", file: "progress.json", age: 3 * time.Hour},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			a, r, own, data, _ := setup(t)
+			r.update = c.unit
+			if c.file != "" {
+				p := filepath.Join(UpdatesDir(data), c.file)
+				if err := os.WriteFile(p, []byte("{}"), 0o640); err != nil {
+					t.Fatal(err)
+				}
+				old := a.Now().Add(-c.age)
+				if err := os.Chtimes(p, old, old); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := a.RestartIfDue(t.Context(), own, data); err != nil {
+				t.Fatal(err)
+			}
+			if r.restarted() == c.holds {
+				t.Errorf("restarted %v, calls %q", r.restarted(), r.calls)
+			}
+			if h := readOSRestartHold(own); c.holds && (h == nil || h.Reason != RestartHeldByServerUpdate) {
+				t.Errorf("the hold: %+v", h)
+			}
+		})
 	}
 }

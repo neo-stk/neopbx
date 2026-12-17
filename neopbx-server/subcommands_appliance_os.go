@@ -30,9 +30,14 @@ func applianceOSAccess() updater.OSAccess {
 // runApplianceOSRestart restarts the VM for an update in the window once no
 // call is up (neopbx-appliance-os-restart.timer runs it every five minutes).
 func runApplianceOSRestart(stdout, stderr io.Writer) int {
+	cfg, err := config.Load(os.Getenv, nil)
+	if err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: the settings do not read:\n%v\n", err)
+		return exitFailed
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	did, err := applianceOSAccess().RestartIfDue(ctx, applianceOSDir)
+	did, err := applianceOSAccess().RestartIfDue(ctx, applianceOSDir, cfg.DataDir)
 	fmt.Fprintf(stdout, "%s.\n", did)
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
