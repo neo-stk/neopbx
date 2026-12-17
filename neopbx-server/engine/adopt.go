@@ -80,10 +80,15 @@ type adoptSnapshot struct {
 	OpenSeg *Segment    `json:"open_seg,omitempty"`
 	// Seq and Holds are the call's counters of channel, playback and
 	// holding bridge ids, so new ones do not take a name in use.
-	Seq       int           `json:"seq"`
-	Holds     int           `json:"holds"`
-	Legs      []adoptLeg    `json:"legs"`
-	Callee    string        `json:"callee,omitempty"`
+	Seq    int        `json:"seq"`
+	Holds  int        `json:"holds"`
+	Legs   []adoptLeg `json:"legs"`
+	Callee string     `json:"callee,omitempty"`
+	// Holder is the channel of the party who holds a talking call through
+	// the API, out of its bridge; MOH says the bridge plays music on hold
+	// (that hold, or a blind transfer whose target rings).
+	Holder    string        `json:"holder,omitempty"`
+	MOH       bool          `json:"moh,omitempty"`
 	Flags     adoptFlags    `json:"flags"`
 	Limit     time.Duration `json:"limit,omitempty"`
 	LimitEnds time.Time     `json:"limit_ends,omitzero"`
@@ -195,7 +200,18 @@ func (c *Call) adoptable() bool {
 		return false
 	}
 	for _, l := range c.parties {
-		if l.Gone || l.State != LegUp || l.bridge != c.bridge || l.bargeInto != "" || l.heldBack || l.expectLeave {
+		if l.Gone || l.State != LegUp || l.bargeInto != "" || l.heldBack || l.expectLeave {
+			return false
+		}
+		// The party who holds the call through the API is out of the
+		// bridge, which plays music to the other (Engine.Hold)
+		if l == c.holder {
+			if l.bridge != "" {
+				return false
+			}
+			continue
+		}
+		if l.bridge != c.bridge {
 			return false
 		}
 	}
@@ -232,7 +248,7 @@ func (c *Call) snapshotLegs() ([]*Leg, string) {
 		// A call that rings an extension's devices, as it came or after a
 		// menu or a flow (#2016)
 		ringing, _, _, ok := r.RingingLegs()
-		if !ok || c.state != CallRinging || c.precall || c.bridgeMOH {
+		if !ok || c.state != CallRinging || c.precall {
 			return nil, ""
 		}
 		for _, l := range ringing {
@@ -280,6 +296,7 @@ func (c *Call) keepForAdoption() {
 	if c.bridgeAlive {
 		s.Bridge = string(c.bridge)
 	}
+	s.MOH = c.bridgeMOH
 	if c.segment >= 0 && c.segment < len(c.rec.Segments) {
 		seg := c.rec.Segments[c.segment]
 		s.OpenSeg = &seg
@@ -320,6 +337,9 @@ func (c *Call) keepForAdoption() {
 		})
 		if t, ok := c.app.(*Talk); ok && t.Callee == l {
 			s.Callee = string(l.Channel)
+		}
+		if l == c.holder && state == adoptTalking {
+			s.Holder = string(l.Channel)
 		}
 	}
 	b, err := json.Marshal(s)
@@ -813,7 +833,12 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		if err != nil {
 			return "the bridge cannot be read"
 		}
-		want := []asterisk.ChannelID{asterisk.ChannelID(s.Legs[0].Channel), asterisk.ChannelID(s.Legs[1].Channel)}
+		var want []asterisk.ChannelID
+		for _, sl := range s.Legs {
+			if sl.Channel != s.Holder {
+				want = append(want, asterisk.ChannelID(sl.Channel))
+			}
+		}
 		got := slices.Clone(br.Channels)
 		slices.Sort(want)
 		slices.Sort(got)
@@ -878,6 +903,8 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		}
 		return ""
 	}
+	// The music a hold or a blind transfer plays into the bridge
+	c.bridgeMOH = s.MOH && c.bridgeAlive
 	if s.State == adoptRinging {
 		c.state = CallRinging
 		if s.Dest != nil {
@@ -936,6 +963,15 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		c.parties = legs
 	}
 	c.app = &Talk{Callee: callee}
+	if s.Holder != "" {
+		// Held through the API: the holder is out of the bridge, which
+		// plays music to the other party
+		for _, l := range c.parties {
+			if string(l.Channel) == s.Holder {
+				c.holder, l.bridge = l, ""
+			}
+		}
+	}
 	// The companions come now, and those that went on across the restart
 	// (a running recording) take their state over before the rules look
 	// at the call again, as at an answer.

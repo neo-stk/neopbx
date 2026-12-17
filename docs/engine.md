@@ -379,8 +379,13 @@ adopts the calls it can rebuild instead of ending them (#2016):
   ringing or app snapshot names the caller first, whatever its role, so a call whose caller left
   by a transfer, or a person invited into a room, is taken over too.
 - A caller in a menu goes on there too ([ivr.md](ivr.md#across-a-restart)).
-- Anything else is an orphan as before: a call that was in a call flow or a transfer when the
-  server stopped.
+- Transfers go on too. A call a party put through blindly whose target still rings at the restart
+  rings on, with the music in its bridge, and the target's answer connects it. A call held through
+  the API (the console's attended transfer: its holder is out of the bridge, which plays music to
+  the other party) stays held, and the holder can take it back or join it with the consultation
+  call after the restart. An attended transfer by the phone (a phone hold and a second call) was
+  already two talking calls that are taken over each.
+- Anything else is an orphan as before: a call that was in a call flow when the server stopped.
 - Emergency calls are never ended as orphans and never left stuck. Their channels carry
   `NPBX_EMERGENCY=<call id>:<role>` from the moment the call becomes one (set on the legs that are
   up, and in the originate of legs dialled later), and an emergency call keeps a snapshot while its

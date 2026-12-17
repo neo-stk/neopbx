@@ -680,3 +680,95 @@ func TestJoinedCallsKeepTheCallersNoToRecording(t *testing.T) {
 	s.settle()
 	s.assertClean()
 }
+
+// restart stops the engine and starts a fresh one that connects.
+func (s *threeUsers) restart() {
+	s.t.Helper()
+	s.stopEngine()
+	s.startEngine()
+	s.ast.Disconnect()
+	s.ast.Reconnect()
+	s.settle()
+}
+
+// A call bob put through blindly to carol, whose phone rings at a restart,
+// rings on: alice hears the music, and carol's answer connects them
+// (#2016).
+func TestABlindTransferThatRingsAtARestartIsAnsweredAfterIt(t *testing.T) {
+	s := newThreeUsers(t, defaults(), fake.Behaviour{})
+	s.talking()
+	if !s.b1.Transfer("203") {
+		t.Fatal("bob could not transfer")
+	}
+	s.advance(time.Second)
+	if !s.c1.Ringing() || s.a1.Hears() != "moh" {
+		t.Fatalf("carol rings %v, alice hears %q", s.c1.Ringing(), s.a1.Hears())
+	}
+	s.restart()
+	s.advance(3 * time.Second)
+	if !s.c1.Ringing() || s.a1.Hears() != "moh" {
+		t.Fatalf("after the restart carol rings %v, alice hears %q: %v", s.c1.Ringing(), s.a1.Hears(), s.ast.Leftovers())
+	}
+	s.c1.Answer()
+	s.settle()
+	if !s.a1.TalksTo(s.c1) || !s.c1.TalksTo(s.a1) {
+		t.Fatalf("alice and carol do not talk: %v", s.ast.Leftovers())
+	}
+	s.a1.HangUp()
+	s.settle()
+	rec := s.call("c1")
+	if rec.Outcome != OutcomeAnswered || rec.AnsweredBy == nil {
+		t.Errorf("record %+v", rec)
+	}
+	s.assertClean()
+}
+
+// A call bob holds through the API while he asks carol on another call (the
+// console's attended transfer) stays on hold across a restart, and bob can
+// join the two calls or take alice back after it (#2016).
+func TestACallHeldThroughTheAPIGoesOnAcrossARestart(t *testing.T) {
+	for _, then := range []string{"join", "resume"} {
+		t.Run(then, func(t *testing.T) {
+			s := newThreeUsers(t, defaults(), fake.Behaviour{AnswerAfter: time.Second})
+			ctx := t.Context()
+			s.talking()
+			if err := s.eng.Hold(ctx, "c1", "bob"); err != nil {
+				t.Fatal(err)
+			}
+			s.settle()
+			s.b1.Dial("203")
+			s.advance(2 * time.Second)
+			if s.a1.Hears() != "moh" || !s.b1.TalksTo(s.c1) {
+				t.Fatalf("alice hears %q, bob talks to carol %v", s.a1.Hears(), s.b1.TalksTo(s.c1))
+			}
+			s.restart()
+			s.advance(3 * time.Second)
+			if s.a1.Calls() != 1 || s.a1.Hears() != "moh" {
+				t.Fatalf("after the restart alice has %d calls and hears %q: %v", s.a1.Calls(), s.a1.Hears(), s.ast.Leftovers())
+			}
+			if then == "join" {
+				if err := s.eng.JoinCalls(ctx, "c1", "c2", "bob"); err != nil {
+					t.Fatal(err)
+				}
+				s.settle()
+				if !s.a1.TalksTo(s.c1) || !s.c1.TalksTo(s.a1) {
+					t.Fatalf("alice and carol do not talk after the join: %v", s.ast.Leftovers())
+				}
+				s.a1.HangUp()
+			} else {
+				s.c1.HangUp()
+				s.settle()
+				if err := s.eng.Resume(ctx, "c1", "bob"); err != nil {
+					t.Fatal(err)
+				}
+				s.settle()
+				if !s.a1.TalksTo(s.b1) || s.a1.Hears() == "moh" {
+					t.Fatalf("alice and bob do not talk after the resume: %v", s.ast.Leftovers())
+				}
+				s.a1.HangUp()
+			}
+			s.advance(time.Minute)
+			s.assertClean()
+		})
+	}
+}
