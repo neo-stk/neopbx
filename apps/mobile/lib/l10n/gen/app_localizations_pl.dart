@@ -1642,6 +1642,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get desktopFaxPopupMore => 'Więcej opcji';
 
   @override
+  String get desktopFaxPopupPrintout => 'Wydruk';
+
+  @override
   String get desktopFaxPreviewReadyOff => 'Wydruki pojawiają się około sekundy później.';
 
   @override

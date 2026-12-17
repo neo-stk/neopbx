@@ -6823,6 +6823,7 @@
       "fax_popup_cancelled": "Imprimarea a fost anulată.",
       "fax_popup_getting": "Se încarcă paginile",
       "fax_popup_more": "Mai multe opțiuni",
+      "fax_popup_printout": "Document tipărit",
       "fax_preview_ready_off": "Tipăririle apar cu aproximativ o secundă mai târziu.",
       "fax_preview_ready_switch": "Păstrează previzualizarea faxului pregătită",
       "fax_printouts_lost_one": "1 imprimare s-a pierdut la închiderea NeoPBX. Imprim-o din nou.",

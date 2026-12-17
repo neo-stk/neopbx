@@ -1634,6 +1634,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopFaxPopupMore => 'Další možnosti';
 
   @override
+  String get desktopFaxPopupPrintout => 'Výtisk';
+
+  @override
   String get desktopFaxPreviewReadyOff => 'Výtisky se zobrazí asi o sekundu později.';
 
   @override

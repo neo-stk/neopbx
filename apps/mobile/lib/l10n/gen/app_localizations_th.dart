@@ -1630,6 +1630,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopFaxPopupMore => 'ตัวเลือกเพิ่มเติม';
 
   @override
+  String get desktopFaxPopupPrintout => 'งานพิมพ์';
+
+  @override
   String get desktopFaxPreviewReadyOff => 'งานพิมพ์จะแสดงช้าลงประมาณหนึ่งวินาที';
 
   @override

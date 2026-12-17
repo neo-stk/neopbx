@@ -44,6 +44,8 @@ final printerAccessProvider = FutureProvider<PrinterAccess>((ref) async {
           repository = ServerFaxRepository(connection);
         }
         final boxes = await repository.sendableBoxes();
+        // The fax window shows the lines to send from in its first frame (#2286)
+        ref.read(lastFaxBoxesProvider)[system.id] = boxes;
         return (id: system.id, allowed: boxes.isNotEmpty);
       } on ApiException catch (error) {
         return (id: system.id, allowed: error.status == 401 || error.status == 403 ? false : null);

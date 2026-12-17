@@ -6823,6 +6823,7 @@
       "fax_popup_cancelled": "印刷がキャンセルされました。",
       "fax_popup_getting": "ページを取得中",
       "fax_popup_more": "その他のオプション",
+      "fax_popup_printout": "印刷物",
       "fax_preview_ready_off": "印刷物の表示が約 1 秒遅くなります。",
       "fax_preview_ready_switch": "FAX のプレビューを準備しておく",
       "fax_printouts_lost_one": "NeoPBX の終了時に印刷物 1 件が失われました。もう一度印刷してください。",

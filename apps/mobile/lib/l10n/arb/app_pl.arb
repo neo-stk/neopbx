@@ -483,6 +483,7 @@
   "desktopFaxPopupCancelled": "Drukowanie zostało anulowane.",
   "desktopFaxPopupGetting": "Pobieranie stron",
   "desktopFaxPopupMore": "Więcej opcji",
+  "desktopFaxPopupPrintout": "Wydruk",
   "desktopFaxPreviewReadyOff": "Wydruki pojawiają się około sekundy później.",
   "desktopFaxPreviewReadySwitch": "Utrzymuj podgląd faksu w gotowości",
   "desktopFaxPrintoutsLostOne": "1 wydruk przepadł po zamknięciu NeoPBX. Wydrukuj go ponownie.",

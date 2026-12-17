@@ -484,6 +484,7 @@
   "desktopFaxPopupCancelled": "mobile.desktop.fax_popup_cancelled",
   "desktopFaxPopupGetting": "mobile.desktop.fax_popup_getting",
   "desktopFaxPopupMore": "mobile.desktop.fax_popup_more",
+  "desktopFaxPopupPrintout": "mobile.desktop.fax_popup_printout",
   "desktopFaxPrintoutsLostOne": "mobile.desktop.fax_printouts_lost_one",
   "desktopFaxPrintoutsLostOther": "mobile.desktop.fax_printouts_lost_other",
   "desktopFaxPrintoutsWaitingOne": "mobile.desktop.fax_printouts_waiting_one",

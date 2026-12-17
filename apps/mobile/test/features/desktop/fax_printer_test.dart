@@ -73,6 +73,26 @@ class _Unreachable extends FakeFaxRepository {
   }
 }
 
+/// Answers the app's access check at once and the fax window only when [gate] opens.
+class _SlowLines extends FakeFaxRepository {
+  _SlowLines()
+    : super(
+        boxes: const [
+          FaxBoxInfo(id: '1', name: 'Clara Fernhill', faxNumber: '+493023125400'),
+          FaxBoxInfo(id: '2', name: 'Head office', faxNumber: '+493023125000'),
+        ],
+      );
+
+  final gate = Completer<void>();
+  int asked = 0;
+
+  @override
+  Future<List<FaxBoxInfo>> sendableBoxes() async {
+    if (asked++ > 0) await gate.future;
+    return [...boxes];
+  }
+}
+
 class _DelayedSend extends FakeFaxRepository {
   final reply = Completer<void>();
 
@@ -431,8 +451,98 @@ void main() {
     expect(popup.visible, isTrue);
     expect(find.text('Getting pages'), findsOneWidget);
     expect(find.byKey(const ValueKey('fax-popup-name')), findsOneWidget);
-    expect(find.text('letter.txt - Notepad'), findsOneWidget);
+    expect(find.text('letter.txt'), findsOneWidget);
   }, variant: linux);
+
+  testWidgets('the fax window opens at its final layout: the To field never moves when lines and pages come', (
+    tester,
+  ) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final repo = _SlowLines();
+    await _desktop(tester, printer, repo, popup: popup);
+    popup.mount(tester);
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('new', 'pending', offerOnly: false)]));
+    await tester.pump();
+    await tester.pump();
+    expect(popup.visible, isTrue);
+    // The first frame: no page yet, the lines still being asked for, From already filled from the last answer
+    final to = find.byKey(const ValueKey('fax-popup-to'));
+    final first = tester.getRect(to);
+    // The page area ends where the name starts: it has its final size before the page comes
+    final name = find.byKey(const ValueKey('fax-popup-name'));
+    final area = tester.getRect(name);
+    expect(find.byKey(const ValueKey('fax-popup-from')), findsOneWidget);
+    expect(find.textContaining('Clara Fernhill', findRichText: true), findsOneWidget);
+    expect(popup.data.value['image'], isNull);
+    // The first page, then the lines, then all three pages
+    printer.changes.add(
+      const PrinterEvent('printouts', jobs: [PrinterJob('new', 'pending', offerOnly: false, preview: true)]),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(popup.data.value['image'], isNotNull);
+    expect(tester.getRect(to), first, reason: 'the To field moved when the first page came');
+    repo.gate.complete();
+    printer.items.add(Printout('new', 'new.tif', 3, DateTime.now(), offerOnly: false));
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('new', 'listed', offerOnly: false)]));
+    await _settle(tester);
+    expect(find.text('Page 1 of 3'), findsOneWidget);
+    expect(popup.data.value['ready'], isTrue);
+    expect(tester.getRect(to), first, reason: 'the To field moved when the lines or the pages came');
+    expect(tester.getRect(name), area, reason: 'the page area changed its size when the pages came');
+  }, variant: linux);
+
+  testWidgets('a name Windows made up never shows; the fax window says Printout, and never the .tif file', (
+    tester,
+  ) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    await _desktop(tester, printer, FakeFaxRepository(), popup: popup);
+    popup.mount(tester);
+    printer.changes.add(
+      const PrinterEvent(
+        'printouts',
+        jobs: [PrinterJob('new', 'pending', offerOnly: false, name: 'Local Downlevel Document')],
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Printout'), findsOneWidget);
+    printer.items.add(Printout('new', 'Local Downlevel Document.tif', 2, DateTime.now(), offerOnly: false));
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('new', 'listed', offerOnly: false)]));
+    await _settle(tester);
+    expect(find.text('Printout'), findsOneWidget);
+    expect(find.textContaining('Downlevel'), findsNothing);
+    expect(find.textContaining('.tif'), findsNothing);
+  }, variant: linux);
+
+  test('printout names: the document without its program, the app\'s word for the names Windows makes up', () {
+    for (final generic in [
+      null,
+      '',
+      '  ',
+      'Local Downlevel Document',
+      'Local Downlevel Document.tif',
+      'Remote Downlevel Document',
+      'Print Document',
+      'print document',
+      'Document',
+      'Untitled',
+      'No Document Name',
+      'Printing',
+      'Print job',
+    ]) {
+      expect(printoutTitle(generic, 'Printout'), 'Printout', reason: '"$generic"');
+    }
+    expect(printoutTitle('letter.txt - Notepad', 'Printout'), 'letter.txt');
+    expect(printoutTitle('letter.txt - Notepad.tif', 'Printout'), 'letter.txt');
+    expect(printoutTitle('Microsoft Word - Offer 2026.docx', 'Printout'), 'Offer 2026.docx');
+    expect(printoutTitle('Invoice 4711.pdf - Adobe Acrobat Reader (64-bit)', 'Printout'), 'Invoice 4711.pdf');
+    expect(printoutTitle('invoice.pdf.TIFF', 'Printout'), 'invoice.pdf');
+    expect(printoutTitle('Quarterly report', 'Printout'), 'Quarterly report');
+    expect(printoutTitle('Smith - Jones contract', 'Printout'), 'Smith - Jones contract');
+  });
 
   testWidgets('a long printout shows its first page while the rest is drawn, and sends only with all pages', (
     tester,
@@ -602,7 +712,9 @@ void main() {
     printer.printPage('invoice');
     await _settle(tester);
     expect(find.text('Getting pages'), findsNothing);
-    expect(find.text('From'), findsNothing);
+    // One line to send from: named, with nothing to choose
+    expect(find.text('From'), findsOneWidget);
+    expect(find.byType(DropdownButton<String>), findsNothing);
     expect(tester.widget<EditableText>(find.byType(EditableText).last).focusNode.hasFocus, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await _settle(tester);

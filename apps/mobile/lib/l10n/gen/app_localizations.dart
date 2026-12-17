@@ -3037,6 +3037,12 @@ abstract class AppLocalizations {
   /// **'More options'**
   String get desktopFaxPopupMore;
 
+  /// Product key mobile.desktop.fax_popup_printout
+  ///
+  /// In en, this message translates to:
+  /// **'Printout'**
+  String get desktopFaxPopupPrintout;
+
   /// Product key mobile.desktop.fax_preview_ready_off
   ///
   /// In en, this message translates to:

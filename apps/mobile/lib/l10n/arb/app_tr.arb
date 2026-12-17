@@ -483,6 +483,7 @@
   "desktopFaxPopupCancelled": "Yazdırma iptal edildi.",
   "desktopFaxPopupGetting": "Sayfalar alınıyor",
   "desktopFaxPopupMore": "Diğer seçenekler",
+  "desktopFaxPopupPrintout": "Çıktı",
   "desktopFaxPreviewReadyOff": "Çıktılar yaklaşık bir saniye geç görünür.",
   "desktopFaxPreviewReadySwitch": "Faks önizlemesini hazır tut",
   "desktopFaxPrintoutsLostOne": "NeoPBX kapandığında 1 çıktı kayboldu. Yeniden yazdır.",

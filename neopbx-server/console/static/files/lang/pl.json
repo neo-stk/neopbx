@@ -6823,6 +6823,7 @@
       "fax_popup_cancelled": "Drukowanie zostało anulowane.",
       "fax_popup_getting": "Pobieranie stron",
       "fax_popup_more": "Więcej opcji",
+      "fax_popup_printout": "Wydruk",
       "fax_preview_ready_off": "Wydruki pojawiają się około sekundy później.",
       "fax_preview_ready_switch": "Utrzymuj podgląd faksu w gotowości",
       "fax_printouts_lost_one": "1 wydruk przepadł po zamknięciu NeoPBX. Wydrukuj go ponownie.",

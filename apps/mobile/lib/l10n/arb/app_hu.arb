@@ -483,6 +483,7 @@
   "desktopFaxPopupCancelled": "A nyomtatás megszakadt.",
   "desktopFaxPopupGetting": "Oldalak betöltése",
   "desktopFaxPopupMore": "További lehetőségek",
+  "desktopFaxPopupPrintout": "Nyomat",
   "desktopFaxPreviewReadyOff": "A nyomatok körülbelül egy másodperccel később jelennek meg.",
   "desktopFaxPreviewReadySwitch": "Faxelőnézet készenlétben tartása",
   "desktopFaxPrintoutsLostOne": "1 nyomat elveszett, amikor a NeoPBX bezárult. Nyomtasd ki újra.",

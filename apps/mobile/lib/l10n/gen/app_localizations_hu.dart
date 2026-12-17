@@ -1641,6 +1641,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopFaxPopupMore => 'További lehetőségek';
 
   @override
+  String get desktopFaxPopupPrintout => 'Nyomat';
+
+  @override
   String get desktopFaxPreviewReadyOff => 'A nyomatok körülbelül egy másodperccel később jelennek meg.';
 
   @override

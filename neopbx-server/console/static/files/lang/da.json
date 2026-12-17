@@ -6823,6 +6823,7 @@
       "fax_popup_cancelled": "Udskrivningen blev annulleret.",
       "fax_popup_getting": "Henter sider",
       "fax_popup_more": "Flere muligheder",
+      "fax_popup_printout": "Udskrift",
       "fax_preview_ready_off": "Udskrifter vises omkring et sekund senere.",
       "fax_preview_ready_switch": "Hold faxeksemplet klar",
       "fax_printouts_lost_one": "1 udskrift gik tabt, da NeoPBX lukkede. Udskriv den igen.",
