@@ -204,6 +204,7 @@ class _FullAppServer {
           'max_file_bytes': 10485760,
           'file_types': ['.png'],
           'sound': true,
+          'team_chats_archived': false,
         });
       case '/api/voicemail/my-boxes':
         voicemailReloads++;

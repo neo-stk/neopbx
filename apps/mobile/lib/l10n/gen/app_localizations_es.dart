@@ -1344,6 +1344,9 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get chatTeamArchived => 'Archivado en un destino de copia';
+
+  @override
   String chatTooLong(String max) {
     return 'El mensaje supera los $max caracteres.';
   }

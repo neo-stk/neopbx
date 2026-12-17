@@ -394,6 +394,7 @@
   "chatTake": "Ambil",
   "chatTakePhoto": "Ambil foto",
   "chatTakenBy": "dengan {name}",
+  "chatTeamArchived": "Diarsipkan ke target cadangan",
   "chatTooLong": "Pesan lebih panjang dari {max} karakter.",
   "chatTranscriptHint": "Biarkan kosong untuk tidak mengirim email.",
   "chatTranscriptTo": "Kirim transkrip lewat email ke",

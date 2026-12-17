@@ -394,6 +394,7 @@
   "chatTake": "Preia",
   "chatTakePhoto": "Fă o fotografie",
   "chatTakenBy": "la {name}",
+  "chatTeamArchived": "Arhivat într-o destinație de backup",
   "chatTooLong": "Mesajul are mai mult de {max} caractere.",
   "chatTranscriptHint": "Lasă gol pentru a nu trimite e-mail.",
   "chatTranscriptTo": "Trimite transcrierea prin e-mail la",

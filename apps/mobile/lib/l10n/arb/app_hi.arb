@@ -394,6 +394,7 @@
   "chatTake": "लें",
   "chatTakePhoto": "फ़ोटो लें",
   "chatTakenBy": "{name} के साथ",
+  "chatTeamArchived": "एक बैकअप लक्ष्य पर संग्रहित",
   "chatTooLong": "संदेश {max} अक्षरों से लंबा है।",
   "chatTranscriptHint": "मेल न भेजने के लिए खाली छोड़ें।",
   "chatTranscriptTo": "प्रतिलेख इस मेल पर भेजें",

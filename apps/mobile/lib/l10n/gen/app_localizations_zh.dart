@@ -1334,6 +1334,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get chatTeamArchived => '已归档到备份目标';
+
+  @override
   String chatTooLong(String max) {
     return '消息超过 $max 个字符。';
   }
@@ -5828,6 +5831,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String chatTakenBy(String name) {
     return '由 $name 負責';
   }
+
+  @override
+  String get chatTeamArchived => '已封存到備份目標';
 
   @override
   String chatTooLong(String max) {

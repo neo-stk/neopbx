@@ -1342,6 +1342,9 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get chatTeamArchived => 'Arkiverad till ett säkerhetskopieringsmål';
+
+  @override
   String chatTooLong(String max) {
     return 'Meddelandet är längre än $max tecken.';
   }

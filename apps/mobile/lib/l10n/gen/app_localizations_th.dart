@@ -1336,6 +1336,9 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String get chatTeamArchived => 'เก็บถาวรไปยังปลายทางสำรองข้อมูล';
+
+  @override
   String chatTooLong(String max) {
     return 'ข้อความยาวเกิน $max อักขระ';
   }

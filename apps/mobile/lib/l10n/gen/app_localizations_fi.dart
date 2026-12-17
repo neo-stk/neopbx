@@ -1342,6 +1342,9 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String get chatTeamArchived => 'Arkistoitu varmuuskopiokohteeseen';
+
+  @override
   String chatTooLong(String max) {
     return 'Viesti on pidempi kuin $max merkkiä.';
   }

@@ -408,7 +408,7 @@ it names exist and pass.
 | CHAT-17 | WhatsApp messaging | deferred by owner | none |  | The message channel interface is built so this becomes an adapter later. |
 | CHAT-18 | Facebook Messenger | deferred by owner | none |  | The message channel interface is built so this becomes an adapter later. |
 | CHAT-19 | SMS/MMS | planned | 8 | `go:TestSevenSendsTheFormAndReadsTheMessageID`<br>`go:TestSevenWebhooksAreSignedFreshAndOnce`<br>`go:TestStopEndsTheMessagesToAContactUntilStart`<br>`go:TestChatRoutesThroughThePipeline` | Two-way SMS through seven.io (untested with an account) or the test provider; STOP and START; MMS is open. |
-| CHAT-20 | Chat retention | planned | 8 |  | Retention by days and closing quiet conversations; a remote archive is open. |
+| CHAT-20 | Chat retention | planned | 8 | `go:TestTheArchiveWritesYesterdaysConversationsWithPeopleOutside`<br>`go:TestMissedDaysAreCaughtUpOldestFirstAndAFailedDayIsTriedAgain`<br>`go:TestTheArchiveIsEncryptedWithTheBackupPassphrase` | Retention by days and closing quiet conversations; a daily archive with files to a backup target, encrypted like the backups (docs/chat.md); retention does not wait for the archive yet (#519). |
 | CHAT-21 | Chat notifications | planned | 8 | `go:TestNotificationsGoToReadersWithoutATabUnlessTheyMuted`<br>`go:TestAChatMessageIsPushedWithItsConversationAndNoText`<br>`go:TestDigestsMailUnreadMessagesOnceAfterTheWait`<br>`web:a message of another conversation counts as unread and tells the reader` | Toast, sound and browser notification in the app, Web Push without a tab, mail digests. |
 | CHAT-22 | RCS channel | deferred by owner | none |  | The message channel interface is built so this becomes an adapter later. |
 

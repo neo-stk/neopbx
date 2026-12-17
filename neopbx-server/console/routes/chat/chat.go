@@ -24,6 +24,8 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
+	"github.com/neodeskapp/neopbx/neopbx-server/backup/target"
+	"github.com/neodeskapp/neopbx/neopbx-server/bridges"
 	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/chat/channel"
 	"github.com/neodeskapp/neopbx/neopbx-server/chat/sms"
@@ -53,11 +55,12 @@ func init() {
 }
 
 type handlers struct {
-	d    *kit.Deps
-	a    *authn.Service
-	s    *chat.Service
-	sms  *sms.Service
-	note *notifier
+	d       *kit.Deps
+	a       *authn.Service
+	s       *chat.Service
+	sms     *sms.Service
+	note    *notifier
+	backups *backup.Service
 }
 
 // Chat is what the console keeps of the group: the service, and where it
@@ -90,6 +93,15 @@ func Register(d *kit.Deps, a *authn.Service, sends *notifications.Notifier) *Cha
 	}
 	note := &notifier{sends: sends}
 	o := chat.Options{DB: d.Store, Bus: d.Bus, FilesDir: dir, Channels: reg, Notifier: note, Now: a.Now}
+	// The archive goes to a backup target, whose settings and sealed
+	// secrets the backup part keeps, encrypted with the backup schedule's
+	// passphrase like the backups.
+	backups := backup.NewService(backup.Options{Env: backup.Env{Config: d.Config, Store: d.Store, Version: d.Version}, Sealer: a.Sealer()})
+	o.Archive = &chat.Archive{Target: archiveTarget(backups), Passphrase: backups.SchedulePassphrase,
+		ServerID: func(ctx context.Context) (string, error) { return bridges.ServerID(ctx, d.Store) }}
+	if d.Config != nil {
+		o.Archive.TempDir = d.Config.DataDir
+	}
 	// SMS numbers follow the office hours the calls follow, from the same
 	// cache, which every change of a schedule refreshes.
 	if d.Calling != nil {
@@ -97,7 +109,7 @@ func Register(d *kit.Deps, a *authn.Service, sends *notifications.Notifier) *Cha
 		o.OpenBetween = d.Calling.Schedules().OpenBetween
 	}
 	s := chat.New(o)
-	h := &handlers{d: d, a: a, s: s, sms: smsSvc}
+	h := &handlers{d: d, a: a, s: s, sms: smsSvc, backups: backups}
 
 	auth := d.RequireAuth
 	supervisor := d.RequirePermission(chat.PermSupervisor)
@@ -161,6 +173,7 @@ func Register(d *kit.Deps, a *authn.Service, sends *notifications.Notifier) *Cha
 	if d.Jobs != nil {
 		d.Jobs.Add("chat outbox", func(ctx context.Context) { s.RunOutbox(ctx, 30*time.Second) })
 		d.Jobs.Add("chat upkeep", func(ctx context.Context) { s.RunUpkeep(ctx, &digestMailer{d: d}) })
+		d.Jobs.Add("chat archive", s.RunArchiveJob)
 	}
 	return &Chat{Service: s, note: note}
 }
@@ -1026,11 +1039,83 @@ type settingsAnswer struct {
 	CanEdit bool `json:"can_edit"`
 	// FileTypes are the file extensions the chat takes.
 	FileTypes []string `json:"file_types"`
+	// CanEditArchive: the archive's target and whether it takes the team
+	// chats also need backup.view from a system role, which shows the
+	// targets (ArchiveTargets, empty without it).
+	CanEditArchive bool            `json:"can_edit_archive"`
+	ArchiveTargets []archiveOption `json:"archive_targets"`
+	Archive        archiveAnswer   `json:"archive"`
+}
+
+// archiveOption is a backup target the archive can go to.
+type archiveOption struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// archiveAnswer is how far the archive got, and whether its files are
+// encrypted: they are when the backup schedule has a passphrase, as the
+// backups are.
+type archiveAnswer struct {
+	chat.ArchiveStatus
+	Encrypted bool `json:"encrypted"`
+}
+
+// archiveFailed is the last error for a reader without backup.view from
+// a system role: the error itself may name the target's path, host or
+// bucket, which only backup.view shows.
+const archiveFailed = "The last archive run failed."
+
+// mayEditArchive: the archive sends conversations to a backup target, so
+// besides the chat's settings it needs backup.view, which sees the targets.
+func mayEditArchive(r *http.Request) bool {
+	g := authn.Grants(r)
+	return g.HasSystem(chat.PermSupervisor) && g.HasSystem("backup.view")
 }
 
 func (h *handlers) settingsOf(r *http.Request) (settingsAnswer, error) {
-	st, err := chat.ReadSettings(r.Context(), h.d.Store)
-	return settingsAnswer{Settings: st, CanEdit: authn.Grants(r).HasSystem(chat.PermSupervisor), FileTypes: chat.AllowedExtensions()}, err
+	ctx := r.Context()
+	st, err := chat.ReadSettings(ctx, h.d.Store)
+	if err != nil {
+		return settingsAnswer{}, err
+	}
+	ans := settingsAnswer{Settings: st, CanEdit: authn.Grants(r).HasSystem(chat.PermSupervisor), FileTypes: chat.AllowedExtensions(),
+		CanEditArchive: mayEditArchive(r), ArchiveTargets: []archiveOption{}}
+	if ans.Archive.ArchiveStatus, err = chat.ReadArchiveStatus(ctx, h.d.Store); err != nil {
+		return ans, err
+	}
+	ans.Archive.Encrypted = h.backups.SchedulePassphraseSet(ctx)
+	if !authn.Grants(r).HasSystem("backup.view") {
+		if ans.Archive.Failed {
+			ans.Archive.LastError = archiveFailed
+		}
+	} else {
+		targets, err := h.backups.Targets(ctx)
+		if err != nil {
+			return ans, err
+		}
+		for _, t := range targets {
+			ans.ArchiveTargets = append(ans.ArchiveTargets, archiveOption{ID: routeutil.IDText(t.ID), Name: t.Name})
+		}
+	}
+	return ans, nil
+}
+
+// archiveTarget reads the archive's target for the chat archive: one that
+// is off or whose secrets do not open is an error, as for the backups.
+func archiveTarget(backups *backup.Service) func(ctx context.Context, id int64) (target.Settings, error) {
+	return func(ctx context.Context, id int64) (target.Settings, error) {
+		t, err := backups.Target(ctx, id)
+		switch {
+		case err != nil:
+			return target.Settings{}, err
+		case !t.Enabled:
+			return target.Settings{}, errors.New("the backup target is off")
+		case t.LastError == "secrets_unreadable":
+			return target.Settings{}, errors.New("the backup target's secrets do not open with this server's secret")
+		}
+		return t.Settings, nil
+	}
 }
 
 func (h *handlers) settings(w http.ResponseWriter, r *http.Request) {
@@ -1051,6 +1136,10 @@ type settingsInput struct {
 	ClamdAddress   *string `json:"clamd_address"`
 	// VisitorRetentionDays is how long website visitors are kept.
 	VisitorRetentionDays *int `json:"visitor_retention_days"`
+	// ArchiveTargetID and ArchiveTeamChats need backup.view too
+	// (mayEditArchive).
+	ArchiveTargetID  *string `json:"archive_target_id"`
+	ArchiveTeamChats *bool   `json:"archive_team_chats"`
 }
 
 func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
@@ -1087,18 +1176,39 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 			st.ClamdAddress = strings.TrimSpace(*in.ClamdAddress)
 			changed["clamd_address"] = st.ClamdAddress
 		}
+		before := st
+		archive, encrypted, err := h.changeArchive(r, tx, &st, in)
+		if err != nil {
+			return err
+		}
 		if err := chat.CheckSettings(st); err != nil {
 			return err
 		}
-		if len(changed) == 0 {
+		if len(changed) == 0 && archive == nil {
 			return nil
 		}
 		if err := chat.WriteSettings(r.Context(), tx, st, time.Now()); err != nil {
 			return err
 		}
+		if archive != nil {
+			if err := h.s.SaveArchive(r.Context(), tx, before, st, encrypted); err != nil {
+				return err
+			}
+			if err := auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: "chat.archive_changed", TargetType: "chat_settings",
+				Details: archive}); err != nil {
+				return err
+			}
+		}
+		if len(changed) == 0 {
+			return nil
+		}
 		return auditlog.Write(r.Context(), tx, authn.Actor(r), auditlog.Entry{Action: "chat.settings_changed", TargetType: "chat_settings",
 			Details: changed})
 	})
+	if errors.Is(err, errArchiveNeedsBackupView) {
+		kit.FailCode(w, r, http.StatusForbidden, kit.T(r, "api_errors.permission_denied", kit.Vars{"permission": "backup.view"}), "permission_denied")
+		return
+	}
 	if err != nil {
 		fail(w, r, "settings", err)
 		return
@@ -1109,6 +1219,67 @@ func (h *handlers) saveSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.OK(w, r, ans)
+}
+
+// errArchiveNeedsBackupView refuses a change of the archive without
+// backup.view.
+var errArchiveNeedsBackupView = errors.New("the chat archive needs backup.view")
+
+// changeArchive applies the archive's members of in to st. It answers
+// the audit details, with the old and the new value of each change, nil
+// when nothing changes, and whether the archive is saved encrypted (the
+// backup schedule has a passphrase). A change needs backup.view too, and
+// a backup target that is on. Saving the archive as it is with backup.view
+// is a save too when the schedule's passphrase came or went since: the
+// archive that stopped because its passphrase is gone goes plain from
+// then on (chat.SaveArchive).
+func (h *handlers) changeArchive(r *http.Request, tx *store.Tx, st *chat.Settings, in settingsInput) (map[string]any, bool, error) {
+	ctx := r.Context()
+	details := map[string]any{}
+	before := *st
+	if in.ArchiveTargetID != nil && strings.TrimSpace(*in.ArchiveTargetID) != st.ArchiveTargetID {
+		next := strings.TrimSpace(*in.ArchiveTargetID)
+		details["previous_target_id"], details["target_id"] = st.ArchiveTargetID, next
+		st.ArchiveTargetID = next
+	}
+	if in.ArchiveTeamChats != nil && *in.ArchiveTeamChats != st.ArchiveTeamChats {
+		details["previous_team_chats"], details["team_chats"] = st.ArchiveTeamChats, *in.ArchiveTeamChats
+		st.ArchiveTeamChats = *in.ArchiveTeamChats
+	}
+	given := in.ArchiveTargetID != nil || in.ArchiveTeamChats != nil
+	if len(details) == 0 && (!given || !mayEditArchive(r) || st.ArchiveTargetID == "") {
+		return nil, false, nil
+	}
+	if !mayEditArchive(r) {
+		return nil, false, errArchiveNeedsBackupView
+	}
+	if st.ArchiveTargetID != "" && st.ArchiveTargetID != before.ArchiveTargetID {
+		id, ok := routeutil.ParseID(st.ArchiveTargetID)
+		if !ok {
+			return nil, false, chat.ErrArchiveTargetInvalid
+		}
+		t, err := h.backups.Target(ctx, id)
+		if errors.Is(err, backup.ErrTargetNotFound) {
+			return nil, false, chat.ErrArchiveTargetInvalid
+		} else if err != nil {
+			return nil, false, err
+		}
+		if !t.Enabled {
+			return nil, false, chat.ErrArchiveTargetOff
+		}
+	}
+	encrypted := h.backups.SchedulePassphraseSet(ctx)
+	if st.ArchiveTargetID != "" {
+		was, err := chat.ReadArchiveStatus(ctx, tx)
+		if err != nil {
+			return nil, false, err
+		}
+		if len(details) == 0 && was.SavedEncrypted == encrypted {
+			return nil, false, nil
+		}
+		details["encrypted"] = encrypted
+	}
+	return details, encrypted, nil
 }
 
 // smsAnswer is the SMS settings with the webhook's whole address.

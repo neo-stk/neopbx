@@ -1339,6 +1339,9 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
+  String get chatTeamArchived => 'Archivováno do cíle záloh';
+
+  @override
   String chatTooLong(String max) {
     return 'Zpráva je delší než $max znaků.';
   }

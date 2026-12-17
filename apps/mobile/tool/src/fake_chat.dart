@@ -360,6 +360,7 @@ class FakeChatHandler {
           'digest_minutes': 15,
           'file_types': ['.png', '.jpg', '.jpeg', '.pdf', '.txt'],
           'max_file_bytes': maxFileBytes,
+          'team_chats_archived': false,
         },
       });
       return true;

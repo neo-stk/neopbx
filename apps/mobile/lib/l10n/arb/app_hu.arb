@@ -394,6 +394,7 @@
   "chatTake": "Átvétel",
   "chatTakePhoto": "Fotó készítése",
   "chatTakenBy": "kezelő: {name}",
+  "chatTeamArchived": "Mentési célra archiválva",
   "chatTooLong": "Az üzenet hosszabb, mint {max} karakter.",
   "chatTranscriptHint": "Hagyd üresen, ha nem szeretnél e-mailt küldeni.",
   "chatTranscriptTo": "Átirat küldése e-mailben ide",

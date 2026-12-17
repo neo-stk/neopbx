@@ -1342,6 +1342,9 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get chatTeamArchived => 'Заархівовано до цілі резервних копій';
+
+  @override
   String chatTooLong(String max) {
     return 'Повідомлення довше за $max символів.';
   }

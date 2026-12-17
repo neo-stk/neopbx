@@ -394,6 +394,7 @@
   "chatTake": "Ota hoitoon",
   "chatTakePhoto": "Ota kuva",
   "chatTakenBy": "hoitaa {name}",
+  "chatTeamArchived": "Arkistoitu varmuuskopiokohteeseen",
   "chatTooLong": "Viesti on pidempi kuin {max} merkkiä.",
   "chatTranscriptHint": "Jätä tyhjäksi, jos et halua lähettää sähköpostia.",
   "chatTranscriptTo": "Lähetä loki sähköpostilla osoitteeseen",

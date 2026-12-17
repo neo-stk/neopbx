@@ -1340,6 +1340,9 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
+  String get chatTeamArchived => 'एक बैकअप लक्ष्य पर संग्रहित';
+
+  @override
   String chatTooLong(String max) {
     return 'संदेश $max अक्षरों से लंबा है।';
   }

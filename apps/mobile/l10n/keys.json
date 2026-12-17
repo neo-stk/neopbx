@@ -393,6 +393,7 @@
   "chatTake": "chat.take",
   "chatTakePhoto": "mobile.chat.take_photo",
   "chatTakenBy": "chat.taken_by",
+  "chatTeamArchived": "chat.team_archived",
   "chatTooLong": "chat.too_long",
   "chatTranscriptHint": "chat.transcript_hint",
   "chatTranscriptTo": "chat.transcript_to",

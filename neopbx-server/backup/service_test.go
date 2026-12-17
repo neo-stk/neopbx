@@ -317,3 +317,31 @@ func TestAScheduleThatIsOffMakesNoBackup(t *testing.T) {
 		t.Fatalf("next run after three days %s", next)
 	}
 }
+
+// The chat archive asks the schedule's passphrase every run and writes
+// plain files when there is none: a passphrase sealed with another
+// server's secret is an error, never "", so the archive stops instead.
+func TestASchedulePassphraseThatDoesNotOpenIsAnError(t *testing.T) {
+	ctx := context.Background()
+	in := newInstall(t, "sqlite")
+	s := newService(t, in, clock.NewManual(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)), &notes{})
+	if got, err := s.SchedulePassphrase(ctx); got != "" || err != nil {
+		t.Errorf("without a passphrase: %q %v", got, err)
+	}
+	pass := testPassphrase
+	if _, err := s.SetSchedule(ctx, Schedule{Frequency: Daily, Time: "02:30", KeepCount: 2}, &pass); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.SchedulePassphrase(ctx); got != testPassphrase || err != nil {
+		t.Errorf("the passphrase: %q %v", got, err)
+	}
+	other, err := auth.NewSealer(strings.Repeat("b", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored := NewService(Options{Env: in.env, Sealer: other, Clock: clock.NewManual(time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC))})
+	t.Cleanup(restored.Stop)
+	if got, err := restored.SchedulePassphrase(ctx); err == nil || got != "" {
+		t.Errorf("a passphrase sealed with another secret: %q %v, want an error", got, err)
+	}
+}

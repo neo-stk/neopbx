@@ -379,7 +379,87 @@ listed in openapi.json). The command line has the group `chat` (`neopbx chat lis
 | `chat.digest_minutes` | 0 | mail unread messages after this long; 0 sends no digests |
 | `chat.clamd_address` | empty | check uploads with clamd |
 | `chat.visitor_retention_days` | 30 | delete a website visitor of the live chat (1 to 3650 days after they were last seen), with the chat with them ([live-chat.md](live-chat.md)) |
+| `chat.archive_target_id` | empty | the backup target the chat is archived to every day; empty archives nothing (below) |
+| `chat.archive_team_chats` | 0 | archive the chats of colleagues with each other too |
 | `sms.provider`, `sms.seven.api_key`, `sms.seven.signing_key`, `sms.webhook_token` | | the SMS provider |
+
+## Archive
+
+Chat settings, Archive chats to, picks one of the backup targets (a folder, SFTP or S3,
+[backup.md](backup.md)); Off is the default. Changing it, and the box for team chats, needs
+`chat.edit` and `backup.view`, both from a system role, and a step-up from a browser: the archive
+sends conversations off the server, and `backup.view` is what shows the targets. Only existing
+targets can be picked; targets are made and changed under Backups. Each change writes
+`chat.archive_changed` with the old and the new value (`previous_target_id`, `target_id`,
+`previous_team_chats`, `team_chats`) and whether the archive is encrypted (`encrypted`). Only a
+backup target that is on can be picked (`chat_archive_target_off` otherwise). The command line:
+`neopbx chat settings-set --archive-target 3`, `--archive-target ""` turns it off,
+`--archive-team-chats`; without a passphrase on the backup schedule the files are written
+unencrypted, which the command line does not ask about first.
+
+**What goes.** Conversations with people outside (SMS, website visitors, every other channel)
+always; the chats of colleagues with each other (direct, group, department) only with
+`chat.archive_team_chats`, off by default. While it is on, every team conversation says so in its
+line (web console and phone app: "Archived to a backup target"), so nobody's chats are archived
+without them seeing it. A conversation that is open when the box is ticked shows the line after it
+is loaded again.
+
+**From when.** The archive starts with the day it is switched on: that day's conversations with
+people outside go, nothing from before. Team chats go from the moment their box is ticked
+(`chat.archive_team_since`), or the archive is switched on with the box ticked: their messages from
+earlier that day stay out. Switched off and on again, the archive starts again with that day, and
+the days it was off are not written; the box off and on again starts the team chats again at that
+moment, also for days not written yet. Another target keeps the mark: it gets the days after it.
+For history from before, export the conversations by hand (Export as JSON in a conversation's
+menu, or `GET /api/chat/conversations/{id}/export?format=json`).
+
+**When.** A job looks a minute after the start and then every hour. It writes each day after the
+last one written up to yesterday (days in the server's time zone), from five past midnight on, so
+yesterday goes out within the first hour after midnight. Days missed while the server was off or
+the target down or failing are caught up, oldest first, at most 30 days per run; the next run goes
+on. A day without messages writes no file. A day is written once: a message edited or deleted
+after its day was written stays on the target as it was. Changing the server's time zone moves
+where a day begins, so the day of the change can hold a few hours twice or miss a few hours.
+
+**What a day's file holds.** `chat-archive/<server id>/chat-YYYY-MM-DD.tar.gz` on the target, next
+to the backups; the server id (`bridges.server_id`) keeps servers that share a target apart. A
+gzip-compressed tar with:
+
+- `transcripts.json`: the day, the time zone and, per conversation, the conversation and the day's
+  messages in the JSON of the transcript export (`GET …/export?format=json`): author, text,
+  reply, mentions, system lines, delivery state, times. A direct conversation is titled with both
+  names; nothing of one reader (read marks, unread counts, mutes) is in it. Deleted messages are
+  there as deleted, without their text. A conversation deleted while the file is made is left out.
+- `files/<file id>/<name>`: the files and pictures of those messages, as people sent them; the
+  transcript names them under `attachments` with the same id.
+
+A complete file of the day on the target already (a standby that took over from a backup whose
+mark was behind, for example) is not overwritten: the day goes in as `chat-YYYY-MM-DD-2.tar.gz`,
+and Chat settings names that file under the status line.
+
+**Encryption.** As the target's backups: when the backup schedule has a passphrase, the file is
+encrypted with it, with age and scrypt like a backup's payload, and named `….tar.gz.age`
+(`age -d chat-2026-12-16.tar.gz.age | tar -xz`). Each day is encrypted with the passphrase of the
+run that wrote it, so after a change of the passphrase older days need the one they were written
+with. Without a passphrase the files are written unencrypted: Chat settings says so under the
+select before saving, and the status line says "not encrypted". An archive saved, or once written,
+while the schedule had a passphrase does not go unencrypted by itself: when the passphrase is
+removed, the run stops with "the backup schedule has no passphrase any more; save Chat settings
+again to archive without encryption", and writes nothing until Chat settings is saved again with
+the warning shown. A sealed passphrase that no longer opens (a database restored without its server
+secret) stops the archive with an error too.
+
+**The mark.** `chat.archive_through` is the last day written; `chat.archive_last_run_at` and
+`chat.archive_last_error` the last run. Chat settings shows "Archived up to 16 December 2026" or
+that the last run failed. The error itself can name the target's path, host or bucket, so only
+`backup.view` from a system role reads it; everyone else who opens Chat settings reads "The last
+archive run failed." A failed day leaves the mark where it was and is written again on the next run.
+Retention does not wait for the archive yet: messages older than `chat.retention_days` are deleted
+whether or not they were archived (#519).
+
+**Deleting.** A conversation or message deleted by hand, and what retention deletes, is deleted on
+the server at once. What is already on the target stays: the archive is the owner's to clean up on
+the target, as the backups are.
 
 ## Tests
 
@@ -431,7 +511,27 @@ and after the number's destination moves, also for a new conversation
 (`TestAStopToOneNumberLeavesAnotherNumberAlone`), and the outbox and call flows ask the same check
 (`TestEverySendPathAsksMayText`), and a contact without a conversation holds for its department's
 numbers or is refused without one (`TestAnOptOutWithoutAConversationHoldsForTheDepartmentsNumbers`);
-`console/store/migration_0096_test.go` carries the earlier opt-outs over, also of a contact with no
+`archive_test.go` the archive:
+yesterday's conversations with people outside go, team chats and today's messages do not
+(`TestTheArchiveWritesYesterdaysConversationsWithPeopleOutside`), team chats and their files only
+with their switch (`TestTeamChatsAndTheirFilesGoOnlyWithTheirSwitch`), nothing from before the
+switch-on (`TestSwitchingTheArchiveOnSendsNothingFromBefore`), no catch-up of days it was off
+(`TestDaysWhileTheArchiveWasOffAreNotCaughtUp`), team messages only from their switch
+(`TestTeamMessagesFromBeforeTheSwitchStayOut`), missed days caught up oldest first and a failed day
+written on the next run (`TestMissedDaysAreCaughtUpOldestFirstAndAFailedDayIsTriedAgain`), at most
+30 days a run (`TestARunWritesAtMostThirtyDays`), from five past midnight
+(`TestYesterdayIsWrittenFromFivePastMidnight`), a second name instead of an overwrite
+(`TestADayOnTheTargetAlreadyGetsASecondNameAndOtherServersAreLeftAlone`), a conversation deleted
+meanwhile left out (`TestAConversationDeletedWhileTheDayIsWrittenStaysOut`), nothing with the
+archive off (`TestNothingIsArchivedWithTheArchiveOff`), the encryption
+(`TestTheArchiveIsEncryptedWithTheBackupPassphrase`) and nothing unencrypted after the passphrase
+is removed until it is saved again (`TestARemovedPassphraseStopsTheArchiveUntilItIsSavedAgain`);
+`backup/service_test.go` a schedule passphrase that does not open is an error
+(`TestASchedulePassphraseThatDoesNotOpenIsAnError`); `console/chat_routes_test.go` (archive,
+archive-run) the permission: backup.view besides chat.edit, only a backup target that is on, the
+audit entries, the wired archive that stops on a passphrase that does not open and the error only
+for backup.view; `web-ui/tests/unit/chat/archive.svelte.test.ts` the settings page and the line
+in team conversations; `console/store/migration_0096_test.go` carries the earlier opt-outs over, also of a contact with no
 conversation left (`TestMigration0096KeepsEveryOptOutPerNumber`); `files_test.go` the
 file types, uploads, the scanner and clamd's protocol; `sms/sms_test.go` seven's sending, its
 signed webhooks and the test provider. The browser tests let two browsers chat through the real
@@ -439,5 +539,6 @@ server, take an SMS that comes in through the webhook, and save the chat setting
 
 ## Not built here
 
-WhatsApp, Facebook Messenger and RCS (deferred by the owner), a remote archive for retention, adding an unknown contact to the phonebook from the chat (CHAT-08; a
+WhatsApp, Facebook Messenger and RCS (deferred by the owner), retention that waits for the
+archive and a Needs attention entry when the archive fails (#519), adding an unknown contact to the phonebook from the chat (CHAT-08; a
 supervisor names contacts under Contacts), MMS, and chat reports. Each has an issue.

@@ -215,7 +215,8 @@ export const ChatPreferences = v.object({
 	digest_mail: v.boolean(),
 	digest_minutes: v.number(),
 	file_types: v.array(v.string()),
-	max_file_bytes: v.number()
+	max_file_bytes: v.number(),
+	team_chats_archived: v.boolean()
 });
 export type ChatPreferences = v.InferOutput<typeof ChatPreferences>;
 
@@ -241,8 +242,20 @@ export const ChatSettings = v.object({
 	digest_minutes: v.number(),
 	clamd_address: v.string(),
 	visitor_retention_days: v.number(),
+	archive_target_id: v.string(),
+	archive_team_chats: v.boolean(),
 	can_edit: v.boolean(),
-	file_types: v.array(v.string())
+	file_types: v.array(v.string()),
+	can_edit_archive: v.boolean(),
+	archive_targets: v.array(v.object({ id: v.string(), name: v.string() })),
+	archive: v.object({
+		archived_through: v.string(),
+		last_run_at: v.nullable(v.string()),
+		last_error: v.string(),
+		failed: v.boolean(),
+		second_name: v.string(),
+		encrypted: v.boolean()
+	})
 });
 export type ChatSettings = v.InferOutput<typeof ChatSettings>;
 
@@ -494,7 +507,9 @@ export function getChatSettings(signal?: AbortSignal): Promise<ChatSettings> {
 	return api(wrapped(ChatSettings), '/api/chat/settings', { signal });
 }
 
-export type ChatSettingsInput = Partial<Omit<ChatSettings, 'can_edit' | 'file_types'>>;
+export type ChatSettingsInput = Partial<
+	Omit<ChatSettings, 'can_edit' | 'file_types' | 'can_edit_archive' | 'archive_targets' | 'archive'>
+>;
 
 export function saveChatSettings(input: ChatSettingsInput): Promise<ChatSettings> {
 	return api(wrapped(ChatSettings), '/api/chat/settings', { method: 'PATCH', body: input });

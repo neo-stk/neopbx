@@ -18,6 +18,10 @@ import (
 // the seeded test provider: start, transfer to the support line, take,
 // close, reopen and delete.
 func init() {
+	archive := map[string]string{"Authorization": "Bearer {secret:archive_token}"}
+	// Switching the archive on starts it with that day: the mark is the
+	// day before the recording.
+	archiveDay := []string{"data.archive.archived_through"}
 	contract.Group("chat",
 		contract.Case{Name: "list", Path: "/api/chat/conversations", Query: url.Values{"limit": {"20"}}},
 		contract.Case{Name: "list-waiting", Path: "/api/chat/conversations", Query: url.Values{"show": {"waiting"}}},
@@ -90,6 +94,46 @@ func init() {
 		contract.Case{Name: "contact-update", Method: "PATCH", Path: "/api/chat/contacts/{contact}", Body: map[string]any{"name": ""}, Roles: contract.Roles("manager", "owner")},
 		contract.Case{Name: "settings", Path: "/api/chat/settings"},
 		contract.Case{Name: "settings-set", Method: "PATCH", Path: "/api/chat/settings", Body: map[string]any{"edit_minutes": 60}},
+		// The daily archive (#519) needs backup.view besides chat.edit, and
+		// a step-up from a browser session, so the owner uses temporary API
+		// tokens (revoked at once): one without backup.view is refused; the
+		// other sets the seeded backup target with the team chats, is
+		// refused a target that is none, and turns the archive off again.
+		contract.Case{Name: "archive-before-step-up", Method: "PATCH", Path: "/api/chat/settings", Body: map[string]any{"archive_target_id": "1"}},
+		contract.Case{
+			Name: "archive-token", Method: "POST", Path: "/api/tokens", Roles: contract.Roles("owner"),
+			Body:    map[string]any{"name": "Chat archive", "permissions": []string{"chat.edit", "backup.view"}},
+			Capture: map[string]string{"archive_token_id": "data.item.id"}, CaptureSecret: map[string]string{"archive_token": "data.token"},
+		},
+		contract.Case{
+			Name: "archive-chat-only-token", Method: "POST", Path: "/api/tokens", Roles: contract.Roles("owner"),
+			Body:    map[string]any{"name": "Chat only", "permissions": []string{"chat.edit"}},
+			Capture: map[string]string{"chat_token_id": "data.item.id"}, CaptureSecret: map[string]string{"chat_token": "data.token"},
+		},
+		contract.Case{Name: "archive-without-backup-view", Method: "PATCH", Path: "/api/chat/settings", Roles: contract.Roles("owner"),
+			Headers: map[string]string{"Authorization": "Bearer {secret:chat_token}"}, NoCookies: true, Body: map[string]any{"archive_target_id": "1"}},
+		contract.Case{Name: "archive-set", Method: "PATCH", Path: "/api/chat/settings", Roles: contract.Roles("owner"), Headers: archive, NoCookies: true,
+			Body: map[string]any{"archive_target_id": "1", "archive_team_chats": true}, Volatile: archiveDay},
+		// A department's manager reads the archive's state while it is on,
+		// never the targets; a failed run's error would read "The last
+		// archive run failed." (TestChatRoutesThroughThePipeline,
+		// archive-run).
+		contract.Case{Name: "archive-manager", Path: "/api/chat/settings", Roles: contract.Roles("owner"), As: "manager", Volatile: archiveDay},
+		// A backup target that is off is refused.
+		contract.Case{
+			Name: "archive-target-off-create", Method: "POST", Path: "/api/backup-targets", Roles: contract.Roles("owner"),
+			Body:    map[string]any{"name": "Chat archive off", "kind": "folder", "path": "/srv/neopbx-chat-off", "enabled": false},
+			Capture: map[string]string{"off_target": "data.id"},
+		},
+		contract.Case{Name: "archive-target-off", Method: "PATCH", Path: "/api/chat/settings", Roles: contract.Roles("owner"), Headers: archive, NoCookies: true,
+			Body: map[string]any{"archive_target_id": "{off_target}"}},
+		contract.Case{Name: "archive-target-off-delete", Method: "DELETE", Path: "/api/backup-targets/{off_target}", Roles: contract.Roles("owner")},
+		contract.Case{Name: "archive-refused", Method: "PATCH", Path: "/api/chat/settings", Roles: contract.Roles("owner"), Headers: archive, NoCookies: true,
+			Body: map[string]any{"archive_target_id": "999999999"}},
+		contract.Case{Name: "archive-off", Method: "PATCH", Path: "/api/chat/settings", Roles: contract.Roles("owner"), Headers: archive, NoCookies: true,
+			Body: map[string]any{"archive_target_id": "", "archive_team_chats": false}, Volatile: archiveDay},
+		contract.Case{Name: "archive-token-revoke", Method: "DELETE", Path: "/api/tokens/{archive_token_id}", Roles: contract.Roles("owner")},
+		contract.Case{Name: "archive-chat-only-token-revoke", Method: "DELETE", Path: "/api/tokens/{chat_token_id}", Roles: contract.Roles("owner")},
 		contract.Case{Name: "sms", Path: "/api/chat/sms", Volatile: []string{"data.webhook_path", "data.webhook_url"}},
 		contract.Case{Name: "sms-set", Method: "PATCH", Path: "/api/chat/sms", Body: map[string]any{"provider": "test"},
 			Volatile: []string{"data.webhook_path", "data.webhook_url"}},

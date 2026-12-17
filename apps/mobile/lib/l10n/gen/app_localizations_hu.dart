@@ -1345,6 +1345,9 @@ class AppLocalizationsHu extends AppLocalizations {
   }
 
   @override
+  String get chatTeamArchived => 'Mentési célra archiválva';
+
+  @override
   String chatTooLong(String max) {
     return 'Az üzenet hosszabb, mint $max karakter.';
   }

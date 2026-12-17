@@ -92,7 +92,19 @@
     "kind": "json",
     "json": {
      "data": {
+      "archive": {
+       "archived_through": "",
+       "encrypted": false,
+       "failed": false,
+       "last_error": "",
+       "last_run_at": null,
+       "second_name": ""
+      },
+      "archive_target_id": "",
+      "archive_targets": [],
+      "archive_team_chats": false,
       "can_edit": false,
+      "can_edit_archive": false,
       "clamd_address": "",
       "close_after_days": 0,
       "digest_minutes": 60,
@@ -151,7 +163,24 @@
     "kind": "json",
     "json": {
      "data": {
+      "archive": {
+       "archived_through": "",
+       "encrypted": false,
+       "failed": false,
+       "last_error": "",
+       "last_run_at": null,
+       "second_name": ""
+      },
+      "archive_target_id": "",
+      "archive_targets": [
+       {
+        "id": "<id>",
+        "name": "Fernhill NAS"
+       }
+      ],
+      "archive_team_chats": false,
       "can_edit": true,
+      "can_edit_archive": true,
       "clamd_address": "",
       "close_after_days": 0,
       "digest_minutes": 60,

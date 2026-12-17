@@ -394,6 +394,7 @@
   "chatTake": "Ta över",
   "chatTakePhoto": "Ta ett foto",
   "chatTakenBy": "hos {name}",
+  "chatTeamArchived": "Arkiverad till ett säkerhetskopieringsmål",
   "chatTooLong": "Meddelandet är längre än {max} tecken.",
   "chatTranscriptHint": "Lämna tomt för att inte skicka något mejl.",
   "chatTranscriptTo": "Mejla konversationsloggen till",

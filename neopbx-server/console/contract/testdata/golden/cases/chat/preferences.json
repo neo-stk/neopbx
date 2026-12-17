@@ -87,7 +87,8 @@
        ".xls",
        ".ppt"
       ],
-      "max_file_bytes": 26214400
+      "max_file_bytes": 26214400,
+      "team_chats_archived": false
      },
      "success": true
     }

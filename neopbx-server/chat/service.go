@@ -54,6 +54,9 @@ type Options struct {
 	// again (autoReply); nil sends no auto reply.
 	OpenBetween func(ctx context.Context, scheduleID string, from, to time.Time) (bool, error)
 	Now         func() time.Time
+	// Archive is where the daily chat archive goes (archive.go); nil
+	// archives nothing.
+	Archive *Archive
 }
 
 // Service is the chat of one server.
@@ -234,6 +237,12 @@ type Settings struct {
 	// said they are, their address, browser and pages) and the chat with
 	// them this long after they were last seen (docs/live-chat.md).
 	VisitorRetentionDays int `json:"visitor_retention_days"`
+	// ArchiveTargetID is the backup target the chat is archived to every
+	// day (archive.go), "" for none. ArchiveTeamChats adds the chats of
+	// colleagues with each other; without it only conversations with
+	// people outside go.
+	ArchiveTargetID  string `json:"archive_target_id"`
+	ArchiveTeamChats bool   `json:"archive_team_chats"`
 }
 
 // The keys of the settings, and their defaults.
@@ -245,6 +254,8 @@ const (
 	keyDigest     = "chat.digest_minutes"
 	keyClamd      = "chat.clamd_address"
 	keyVisitors   = "chat.visitor_retention_days"
+	keyArchive    = "chat.archive_target_id"
+	keyArchiveAll = "chat.archive_team_chats"
 
 	DefaultEditMinutes = 60
 	// DefaultVisitorRetentionDays is how long a website visitor is kept.
@@ -263,8 +274,8 @@ func DefaultSettings() Settings {
 // saved.
 func ReadSettings(ctx context.Context, q store.Querier) (Settings, error) {
 	st := DefaultSettings()
-	rows, err := q.Query(ctx, `SELECT key, value FROM server_config WHERE key IN (?, ?, ?, ?, ?, ?, ?)`,
-		keyRetention, keyCloseAfter, keyEdit, keyMaxFile, keyDigest, keyClamd, keyVisitors)
+	rows, err := q.Query(ctx, `SELECT key, value FROM server_config WHERE key IN (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		keyRetention, keyCloseAfter, keyEdit, keyMaxFile, keyDigest, keyClamd, keyVisitors, keyArchive, keyArchiveAll)
 	if err != nil {
 		return st, err
 	}
@@ -290,6 +301,10 @@ func ReadSettings(ctx context.Context, q store.Querier) (Settings, error) {
 			st.ClamdAddress = v
 		case keyVisitors:
 			st.VisitorRetentionDays = int(n)
+		case keyArchive:
+			st.ArchiveTargetID = v
+		case keyArchiveAll:
+			st.ArchiveTeamChats = v == "1"
 		}
 	}
 	return st, rows.Err()
@@ -307,6 +322,11 @@ func CheckSettings(st Settings) error {
 		len(st.ClamdAddress) > 200:
 		return ErrSettingsInvalid
 	}
+	if st.ArchiveTargetID != "" {
+		if n, err := strconv.ParseInt(st.ArchiveTargetID, 10, 64); err != nil || n <= 0 {
+			return ErrArchiveTargetInvalid
+		}
+	}
 	return nil
 }
 
@@ -317,6 +337,7 @@ func WriteSettings(ctx context.Context, tx *store.Tx, st Settings, now time.Time
 		keyEdit: strconv.Itoa(st.EditMinutes), keyMaxFile: strconv.FormatInt(st.MaxFileBytes, 10),
 		keyDigest: strconv.Itoa(st.DigestMinutes), keyClamd: st.ClamdAddress,
 		keyVisitors: strconv.Itoa(st.VisitorRetentionDays),
+		keyArchive:  st.ArchiveTargetID, keyArchiveAll: boolText(st.ArchiveTeamChats),
 	} {
 		if err := store.PutConfig(ctx, tx, k, v, now); err != nil {
 			return err

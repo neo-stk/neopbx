@@ -394,6 +394,7 @@
   "chatTake": "تولي",
   "chatTakePhoto": "التقاط صورة",
   "chatTakenBy": "مع {name}",
+  "chatTeamArchived": "مؤرشفة في وجهة نسخ احتياطي",
   "chatTooLong": "الرسالة أطول من {max} حرف.",
   "chatTranscriptHint": "اتركه فارغًا لعدم إرسال بريد.",
   "chatTranscriptTo": "إرسال نسخة المحادثة بالبريد إلى",

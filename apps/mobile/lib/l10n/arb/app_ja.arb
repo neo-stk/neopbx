@@ -394,6 +394,7 @@
   "chatTake": "担当する",
   "chatTakePhoto": "写真を撮る",
   "chatTakenBy": "担当: {name}",
+  "chatTeamArchived": "バックアップ先にアーカイブ",
   "chatTooLong": "メッセージが {max} 文字を超えています。",
   "chatTranscriptHint": "メールを送らない場合は空のままにしてください。",
   "chatTranscriptTo": "会話の記録をメール送信する宛先",

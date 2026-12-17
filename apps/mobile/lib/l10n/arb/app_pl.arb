@@ -394,6 +394,7 @@
   "chatTake": "Przejmij",
   "chatTakePhoto": "Zrób zdjęcie",
   "chatTakenBy": "u {name}",
+  "chatTeamArchived": "Archiwizowane w miejscu kopii zapasowych",
   "chatTooLong": "Wiadomość ma więcej niż {max} znaków.",
   "chatTranscriptHint": "Zostaw puste, aby nie wysyłać e-maila.",
   "chatTranscriptTo": "Wyślij zapis rozmowy e-mailem na",

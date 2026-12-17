@@ -576,6 +576,7 @@ class FakeChatRepository implements ChatRepository {
              digestMinutes: 15,
              fileTypes: ['.pdf', '.txt', '.csv', '.png', '.jpg', '.jpeg', '.gif', '.webp'],
              maxFileBytes: 25 * 1024 * 1024,
+             teamChatsArchived: false,
            );
 
   /// An empty phone system with no conversations yet.

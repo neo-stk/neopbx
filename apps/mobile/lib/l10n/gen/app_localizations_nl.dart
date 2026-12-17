@@ -1345,6 +1345,9 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get chatTeamArchived => 'Gearchiveerd naar een back-updoel';
+
+  @override
   String chatTooLong(String max) {
     return 'Het bericht is langer dan $max tekens.';
   }

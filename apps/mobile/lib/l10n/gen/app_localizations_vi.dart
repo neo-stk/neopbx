@@ -1340,6 +1340,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get chatTeamArchived => 'Đã lưu trữ vào một đích sao lưu';
+
+  @override
   String chatTooLong(String max) {
     return 'Tin nhắn dài hơn $max ký tự.';
   }

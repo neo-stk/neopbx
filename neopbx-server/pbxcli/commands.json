@@ -20714,10 +20714,25 @@
           "type": "int",
           "help": "delete website visitors and their chats this long after they were last seen",
           "field": "visitor_retention_days"
+        },
+        {
+          "name": "archive-target",
+          "in": "body",
+          "type": "string",
+          "help": "the backup target the chat is archived to every day; empty for none (needs backup.view). Written unencrypted when the backup schedule has no passphrase",
+          "field": "archive_target_id"
+        },
+        {
+          "name": "archive-team-chats",
+          "in": "body",
+          "type": "bool",
+          "help": "archive the chats of colleagues with each other too (needs backup.view)",
+          "field": "archive_team_chats"
         }
       ],
       "examples": [
-        "neopbx chat settings-set --retention-days 365 --digest-minutes 60"
+        "neopbx chat settings-set --retention-days 365 --digest-minutes 60",
+        "neopbx chat settings-set --archive-target 3"
       ]
     },
     {

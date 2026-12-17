@@ -537,6 +537,21 @@ func (s *Service) SchedulePassphraseSet(ctx context.Context) bool {
 	return err == nil && ok && v != ""
 }
 
+// SchedulePassphrase is the schedule's passphrase, "" when it has none.
+// A sealed passphrase that does not open with this server's secret is an
+// error, never "": what is encrypted with it must not go out in plain.
+func (s *Service) SchedulePassphrase(ctx context.Context) (string, error) {
+	sealed, ok, err := s.env.Store.GetConfig(ctx, keySchedulePassphrase)
+	if err != nil || !ok || sealed == "" {
+		return "", err
+	}
+	plain, err := s.sealer.Open(sealed)
+	if err != nil {
+		return "", fmt.Errorf("the backup schedule's passphrase does not open: %w", err)
+	}
+	return plain, nil
+}
+
 // SetSchedule checks and saves the schedule and arms it again. passphrase
 // nil keeps the saved one, "" removes it.
 func (s *Service) SetSchedule(ctx context.Context, sch Schedule, passphrase *string) (Schedule, error) {

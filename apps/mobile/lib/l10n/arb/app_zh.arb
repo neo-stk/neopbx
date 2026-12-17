@@ -394,6 +394,7 @@
   "chatTake": "接手",
   "chatTakePhoto": "拍照",
   "chatTakenBy": "由 {name} 负责",
+  "chatTeamArchived": "已归档到备份目标",
   "chatTooLong": "消息超过 {max} 个字符。",
   "chatTranscriptHint": "留空则不发送邮件。",
   "chatTranscriptTo": "将聊天记录发送至邮箱",

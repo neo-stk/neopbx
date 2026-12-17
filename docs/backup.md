@@ -153,6 +153,12 @@ addresses are always refused (package `ssrfguard`). An S3 endpoint over plain `h
 with allowed networks. A copy goes to a temporary name first (folder, SFTP) and appears under its
 own name once it is complete.
 
+Other parts write to the same targets, each in a folder of its own that the backups' list and
+retention leave alone: archived call recordings ([recording.md](recording.md)) and the daily chat
+archive in `chat-archive/<server id>/` ([chat.md](chat.md#archive)), which is encrypted with the
+schedule's passphrase like the backups. An archive saved while the schedule had a passphrase stops
+when the passphrase is removed, until Chat settings is saved again.
+
 ## On the server
 
 ```sh
