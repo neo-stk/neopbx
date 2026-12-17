@@ -35,11 +35,14 @@ When the call is answered the recorder applies the rules (below). When they say 
    recorded on this call, `recording.objected` plays, and the journal gets a `recording` segment with
    the result `objected`. With `notice_optin` (queue rules only, #416) it plays `recording.ask_key`
    followed by three seconds of silence, and the call is recorded only when the caller presses the
-   key (`objection_key`, 1 when empty) during it; the agent's keys do not count. The journal gets
-   a `recording` segment with the result `agreed`, and the recording starts at once; without the
-   key it gets `not_agreed` and nothing is recorded. When someone starts a recording by hand
-   later, the caller is asked again, and only their key starts it. Among the rules of a call's
-   parties `notice_optin` is the strictest announcement, before `notice_key` and `notice`.
+   key (`objection_key`, 1 when empty) during it. Only the person who came through the queue
+   agrees: the caller, and on a queue callback the person called back, never the agent or a
+   colleague the call is transferred to. The journal gets a `recording` segment with the result
+   `agreed`, and the recording starts at once; without the key it gets `not_agreed` and nothing
+   is recorded for the rest of the call, also after a transfer or a restart. When someone starts
+   a recording by hand later, the caller is asked again, and only their key starts it. A restart
+   while the question plays asks again. Among the rules of a call's parties `notice_optin` is
+   the strictest announcement, before `notice_key` and `notice`.
 2. It starts a span: a new recording id (16 hex digits) and a journal segment of kind `recording`
    that names it (`recording_id`).
 3. Stereo (the setting, on by default) with two parties: a snoop channel per party that hears what

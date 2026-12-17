@@ -121,6 +121,9 @@ type recorder struct {
 	announced  bool
 	continuing bool
 	objected   bool
+	// calledBack is the channel of the person a queue's callback called
+	// back: on such a call only their key agrees to the recording (#416).
+	calledBack asterisk.ChannelID
 	// stopping are the Asterisk recordings whose stop was asked for and
 	// not answered yet (engine.Call.StopRecordingLater). stuck are those
 	// whose stop failed: their spans ended and their files are cut, but
@@ -386,6 +389,7 @@ func (r *recorder) unstuck(name string) {
 }
 
 func (r *recorder) Changed(c *engine.Call) {
+	r.noteCalledBack(c)
 	r.decision = Decide(r.svc.rules(), r.facts(c))
 	if r.pending != nil && r.pending.parties != partyKey(c) {
 		playback := r.pending.playback
@@ -723,8 +727,8 @@ func (r *recorder) dtmf(c *engine.Call, leg *engine.Leg, e asterisk.ChannelDTMF)
 		r.object(c, leg)
 		return
 	}
-	// Only the caller agrees for themselves (#416)
-	if r.pending != nil && r.pending.consent != "" && e.Digit == r.pending.consent && leg == c.Caller() {
+	// Only the person who came through the queue agrees for themselves (#416)
+	if r.pending != nil && r.pending.consent != "" && e.Digit == r.pending.consent && r.mayAgree(c, leg) {
 		r.agree(c, leg)
 		return
 	}
@@ -1177,3 +1181,61 @@ func consentNumbers(c *engine.Call, parties []*engine.Leg) []string {
 // (engine.ValueRecording): then nothing on the call is recorded, by a rule
 // or on demand.
 func refused(c *engine.Call) bool { return c.StringValue(engine.ValueRecording) == "no" }
+
+// queueCallback is the journal segment of a call a queue placed to call a
+// caller back (queues.SegmentCallback).
+const queueCallback = "queue_callback"
+
+// callbackAgent reports whether the call is a queue's callback and which
+// extension it rang: the engine placed it from that agent's phone, so the
+// agent's leg is the call's caller.
+func callbackAgent(c *engine.Call) (string, bool) {
+	for _, sg := range c.Record().Segments {
+		if sg.Kind == queueCallback {
+			return sg.ExtensionID, true
+		}
+	}
+	return "", false
+}
+
+// noteCalledBack keeps the channel of the person a queue's callback
+// called back, once the agent and they are the call's only parties. No
+// one else can be on it before then; a colleague the call is transferred
+// to later is never them.
+func (r *recorder) noteCalledBack(c *engine.Call) {
+	if r.calledBack != "" {
+		return
+	}
+	agent, callback := callbackAgent(c)
+	if !callback {
+		return
+	}
+	var live []*engine.Leg
+	for _, l := range c.Parties() {
+		if !l.Gone {
+			live = append(live, l)
+		}
+	}
+	if len(live) != 2 {
+		return
+	}
+	for _, l := range live {
+		if l != c.Caller() && (l.Trunk != "" || l.Device.ExtensionID != agent) {
+			r.calledBack = l.Channel
+		}
+	}
+}
+
+// mayAgree reports whether leg's key agrees to the recording: only the
+// person who came through the queue agrees for themselves, never the
+// agent or a colleague (#416). That is the caller, and on a queue's
+// callback the person it called back.
+func (r *recorder) mayAgree(c *engine.Call, leg *engine.Leg) bool {
+	if leg == nil || leg.Gone {
+		return false
+	}
+	if _, callback := callbackAgent(c); callback {
+		return r.calledBack != "" && leg.Channel == r.calledBack
+	}
+	return leg == c.Caller()
+}
