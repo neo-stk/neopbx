@@ -83,6 +83,38 @@ server can read it. The Updates page shows it, and
 the server writes it to the event log (`update.installed`, `update.rolled_back`,
 `update.failed`) once.
 
+## Calls during an update
+
+An update of NeoPBX restarts the server, not Asterisk. Asterisk keeps every call up while the
+server is away, and the new server takes the calls over within seconds of its start, so you can
+update while people are on the phone. What callers notice:
+
+- A call that talks goes on without a break. A held call stays held, and a recording goes on in
+  the same file.
+- A phone that rings keeps ringing. Its ring time counts from when it began, and what follows no
+  answer (voicemail, the status rules) happens as without the update. A blind transfer whose target
+  rings goes on the same way, and rings the transferrer again if nobody answers.
+- A caller waiting in a queue keeps their place ([queues.md](queues.md#across-a-restart)).
+- A parked call stays on its slot and comes back on time ([parking.md](parking.md#across-a-restart)).
+- A conference goes on with everyone in it ([conferences.md](conferences.md#across-a-restart)).
+- A caller in a menu, or in a call flow that plays to them or waits for their keys, hears the
+  prompt again from its start and can press their key then ([ivr.md](ivr.md#across-a-restart),
+  [call-flows.md](call-flows.md#across-a-restart)).
+- A web caller call goes on through the SIP keeper ([web-caller.md](web-caller.md#across-a-server-restart-the-sip-keeper)).
+- Emergency calls are always kept.
+
+While the server is away, for a few seconds, a new call takes the failsafe: emergency calls go
+out, and inbound calls ring the fallback. Keys a caller presses in that time are lost.
+
+A call ends at an update only when it is in a call flow at a step that does something once (a
+request, a lookup, a mail or message, a recording, speech), or in a flow that already holds
+something the caller entered or a request returned.
+
+An update that brings a new Asterisk installs it only while no call is up, and otherwise keeps the
+old one until the next update ([install.md](install.md#update)); `--force` installs it anyway and
+ends the calls. A restart of the machine ends every call, so leave operating system updates that
+need one for a quiet hour.
+
 ## The daily check
 
 With `NEOPBX_UPDATE_CHECK` on (saved `updates.check`), the server looks for a release five minutes
