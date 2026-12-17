@@ -415,38 +415,46 @@ func (e *Engine) adopt() {
 		e.log.Warn("could not list the application's channels to adopt calls", "err", err)
 		return
 	}
-	// The snapshots of channels that ended while no engine ran go first
-	e.snaps.load(app.Channels)
+	e.snaps.begin()
 	var found []adoptSnapshot
 	seen := map[string]bool{}
+	snapshotOf := func(id asterisk.ChannelID) {
+		v := e.snaps.read(id)
+		if v == "" {
+			return
+		}
+		var s adoptSnapshot
+		if json.Unmarshal([]byte(v), &s) != nil || s.V != adoptVersion || seen[s.Call] {
+			return
+		}
+		// A snapshot counts only for a channel it names
+		if !slices.ContainsFunc(s.Legs, func(l adoptLeg) bool { return asterisk.ChannelID(l.Channel) == id }) {
+			return
+		}
+		seen[s.Call] = true
+		found = append(found, s)
+	}
+	// The emergency calls' channels first (rule of #2016): their marks are
+	// channel variables, read per channel; only then the other snapshots
+	// and the index
 	marked := map[string][]asterisk.ChannelID{}
-	var markedAll []asterisk.ChannelID
+	var markedAll, others []asterisk.ChannelID
 	callOf := map[asterisk.ChannelID]string{}
 	for _, id := range app.Channels {
 		if !e.unknownChannel(id) {
 			continue
 		}
-		if call, _, ok := e.emergencyMarkOf(id); ok {
-			markedAll = append(markedAll, id)
-			if call != "" {
-				marked[call] = append(marked[call], id)
-				callOf[id] = call
-			}
-		}
-		v := e.snaps.read(id)
-		if v == "" {
+		call, _, ok := e.emergencyMarkOf(id)
+		if !ok {
+			others = append(others, id)
 			continue
 		}
-		var s adoptSnapshot
-		if json.Unmarshal([]byte(v), &s) != nil || s.V != adoptVersion || seen[s.Call] {
-			continue
+		markedAll = append(markedAll, id)
+		if call != "" {
+			marked[call] = append(marked[call], id)
+			callOf[id] = call
 		}
-		// A snapshot counts only for a channel it names
-		if !slices.ContainsFunc(s.Legs, func(l adoptLeg) bool { return asterisk.ChannelID(l.Channel) == id }) {
-			continue
-		}
-		seen[s.Call] = true
-		found = append(found, s)
+		snapshotOf(id)
 	}
 	// Emergency calls first (rule of #2016), then by start.
 	slices.SortStableFunc(found, func(a, b adoptSnapshot) int {
@@ -496,6 +504,26 @@ func (e *Engine) adopt() {
 	}
 	if len(unpaired) > 0 {
 		e.after(emergencyPairWait, func() { e.endUnpaired(unpaired, bridges) })
+	}
+	// Then the other calls: the index (the snapshots of channels that ended
+	// while no engine ran go), and their snapshots
+	e.snaps.loadShards(app.Channels)
+	var later []adoptSnapshot
+	from := len(found)
+	for _, id := range others {
+		snapshotOf(id)
+	}
+	later = append(later, found[from:]...)
+	slices.SortStableFunc(later, func(a, b adoptSnapshot) int { return a.Head.StartedAt.Compare(b.Head.StartedAt) })
+	for _, s := range later {
+		if s.Head.Emergency {
+			// A snapshot of an emergency call found on an unmarked channel
+			if why := e.adoptCall(s, app); why != "" {
+				e.log.Warn("could not adopt a call that was up at the start", "call", s.Call, "why", why, "emergency", true)
+			}
+			continue
+		}
+		rest = append(rest, s)
 	}
 	for _, s := range rest {
 		if s.State == adoptApp && s.App != nil && e.dests != nil && e.dests.waits(s.App.Kind) {

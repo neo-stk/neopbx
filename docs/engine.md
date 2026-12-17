@@ -313,10 +313,16 @@ adopts the calls it can rebuild instead of ending them (#2016):
   Asterisk, as the channels do not. They do outlive their channels, so the engine removes a
   channel's snapshot when its call leaves the state the snapshot describes or ends, and keeps an
   index of the channels that have one in 32 more globals (`NPBX_ADOPTIDX_00` to `31`), as ARI cannot
-  list global variables. At its first connect the engine reads the index (32 reads), removes the
-  snapshots of channels that are gone, reads one snapshot per channel it does not know (about half
-  a millisecond each, so 500 calls of two channels take about half a second), and after the
-  adoption removes those of channels nothing took over. A snapshot is about 1.5 KB; a value may be
+  list global variables. At its first connect the engine first reads the emergency marks and the
+  snapshots of the marked channels and takes the emergency calls over; only then does it read the
+  index (32 reads), remove the snapshots of channels that are gone, read one snapshot per other
+  channel it does not know (about half a millisecond each, so 500 calls of two channels take about
+  half a second), and after the adoption remove those of channels nothing took over. A channel
+  leaves the index only once its snapshot is gone; a batch writes the index with its new channels
+  before the snapshots. A shard that cannot be read is not written until it has been read, and
+  what Asterisk did not take is tried again after five seconds. The generated `extensions.conf`
+  sets `clearglobalvars = no`, so a dialplan reload (any change of an extension, device or line)
+  keeps the snapshots. A snapshot is about 1.5 KB; a value may be
   up to the body limit of Asterisk's HTTP server (over 16 KB, under 64 KB), and an index shard of
   500 calls holds about 30 channel ids. The ARI client sends variables in the body, since the server
   refuses a request line over 4 KB.
@@ -325,7 +331,9 @@ adopts the calls it can rebuild instead of ending them (#2016):
   names of the parties, times, counters and the application's state.
 - Up to 0.0.531 the snapshot was the channel variable `NPBX_ADOPT`. For one release the engine
   still reads it when a channel has no global one, so an update from such a version keeps its
-  calls, and clears it then. The emergency marks (`NPBX_EMERGENCY`) stay channel variables: they
+  calls, and clears it then. It reads it only while the global `NPBX_ADOPTIDX_V` is not set: the
+  first engine with globals sets it, so after that start an old value left in a channel never
+  comes back. The emergency marks (`NPBX_EMERGENCY`) stay channel variables: they
   are set in the originate or once when a call becomes an emergency call, when no playback runs on
   its channels, and the orphan check reads them per channel without the engine's index.
 - At its first connect, before the orphan check, the engine reads the snapshots of the channels it

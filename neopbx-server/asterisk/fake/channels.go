@@ -355,6 +355,7 @@ func (f *Fake) GlobalVariable(ctx context.Context, name string) (string, error) 
 	if err := f.checkLocked(ctx, "get global variable"); err != nil {
 		return "", err
 	}
+	f.recordLocked("get-global %s", name)
 	return f.globals[name], nil
 }
 
