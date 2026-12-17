@@ -438,8 +438,9 @@ while IFS= read -r line; do
 done <"$here/log-allow.txt"
 found=$(cat "$logs"/*.log | grep -E '(^|[^A-Za-z_])ERROR([^A-Za-z_]|$)' | grep -v -E "${allow[@]}" || true)
 if [ -n "$found" ]; then
-	printf '%s\n' "$found" >&2
-	fail "ERROR lines in the containers' logs that log-allow.txt does not list"
+	# Only the lines it objects to: the containers' tails would bury them
+	printf 'FAIL ERROR lines in the containers'"'"' logs that log-allow.txt does not list:\n%s\n' "$found" >&2
+	exit 1
 fi
 pass "no ERROR in either container's log outside the allow list ($(find "$logs" -name "*.log" | wc -l) logs)"
 rm -rf "$work"
