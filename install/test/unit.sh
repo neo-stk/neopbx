@@ -218,10 +218,10 @@ renew() {
 up=false holds=0 runs=new
 check "a keeper that does not run is started" yes "$(grep -qx 'compose up -d --no-deps sip-keeper' <<<"$(renew)" && echo yes || echo no)"
 up=true holds=0 runs=old
-check "a keeper that holds no call takes the new image" yes "$(grep -qx 'compose up -d --no-deps sip-keeper' <<<"$(renew)" && echo yes || echo no)"
+check "a keeper that holds no connection takes the new image" yes "$(grep -qx 'compose up -d --no-deps sip-keeper' <<<"$(renew)" && echo yes || echo no)"
 up=true holds=2 runs=old
 check "a keeper that holds calls keeps running" no "$(grep -q 'compose up' <<<"$(renew)" && echo yes || echo no)"
-check "and says the next update replaces it" yes "$(grep -q 'holds 2 web caller call(s)' <<<"$(renew)" && echo yes || echo no)"
+check "and says the next update replaces it" yes "$(grep -q 'holds 2 connection(s) of signed-in apps and web callers' <<<"$(renew)" && echo yes || echo no)"
 up=true holds=x runs=old
 check "a keeper that does not say what it holds keeps running" no "$(grep -q 'compose up' <<<"$(renew)" && echo yes || echo no)"
 up=true holds=2 runs=new

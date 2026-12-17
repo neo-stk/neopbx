@@ -328,7 +328,7 @@ wait_for "the link after the update" 60 connected
 pass "the server runs the second build, the first is kept, Asterisk ran on"
 [ "$(pid "$KEEPER")" = "$kpid" ] || fail "the SIP keeper was restarted while it held a connection"
 [ "$(keeper_held)" = 1 ] || fail "the SIP keeper lost the connection it held over the server's update"
-grep -q "The SIP keeper holds 1 web caller call" "$work/update-b.out" || fail "the update does not say the SIP keeper stays"
+grep -q "The SIP keeper holds 1 connection(s) of signed-in apps and web callers" "$work/update-b.out" || fail "the update does not say the SIP keeper stays"
 release_keeper
 pass "the SIP keeper with a call ran on through the server's update, with the same process"
 
