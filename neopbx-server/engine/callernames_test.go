@@ -92,7 +92,8 @@ func TestALateCallerNameReachesTheRingingPhones(t *testing.T) {
 		t.Fatalf("asked %v", asked)
 	}
 	close(names.release)
-	waitFor(h, "the name on a1", func() bool { return h.a1.ConnectedLine() != "" })
+	// Each ringing phone gets the name in its own update
+	waitFor(h, "the name on both phones", func() bool { return h.a1.ConnectedLine() != "" && h.a2.ConnectedLine() != "" })
 	if got := h.a1.ConnectedLine(); got != `"Clara Fernhill" <04066969123>` {
 		t.Errorf("a1 shows %q", got)
 	}
