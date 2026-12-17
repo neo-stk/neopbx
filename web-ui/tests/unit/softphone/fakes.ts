@@ -110,11 +110,15 @@ export class FakeSession implements SipSession {
 		this.did.push('answer');
 		this.answeredWith = stream;
 	}
+	/** Called with each thing the session is told to do, as it happens. */
+	onDid: ((what: string) => void) | null = null;
 	hangup() {
 		this.did.push('hangup');
+		this.onDid?.('hangup');
 	}
 	decline() {
 		this.did.push('decline');
+		this.onDid?.('decline');
 	}
 	hold() {
 		this.did.push('hold');
@@ -196,6 +200,11 @@ export class FakeUA implements SipUA {
 	}
 	connectNow() {
 		this.connectNows++;
+	}
+	/** What waitingHangups() answers: hang-ups the socket holds. */
+	hangupsWaiting = 0;
+	waitingHangups() {
+		return this.hangupsWaiting;
 	}
 	/** The stream each call went out with */
 	streams: MediaStream[] = [];

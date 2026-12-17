@@ -1848,6 +1848,7 @@
       "title": "Adaugă o persoană la apel"
     },
     "call": {
+      "action_not_sent": "Nu a reușit. Serverul nu poate fi contactat.",
       "add": "Adaugă persoană",
       "audio": "Audio",
       "camera": "Cameră",
@@ -1862,6 +1863,7 @@
       "fax_taken": "Faxul ajunge în cutia ta de fax.",
       "good_connection": "Conexiune bună",
       "hangup": "Închide",
+      "hangup_not_sent": "Ai închis aici, dar cealaltă parte poate fi încă conectată. Închiderea se trimite imediat ce serverul revine.",
       "hold": "Așteptare",
       "hold_and_answer": "Pune în așteptare și răspunde",
       "join": "Unește",

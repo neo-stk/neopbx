@@ -9,6 +9,7 @@ import type {
 	EndReason,
 	ErrorCode,
 	MicrophoneState,
+	NoticeCode,
 	QualityLevel,
 	QualityReason,
 	RegistrationState
@@ -63,6 +64,12 @@ export const ERROR_KEY: Record<ErrorCode, string> = {
 	emergency_unavailable: 'softphone.error.emergency_unavailable',
 	device_limit: 'softphone.error.device_limit',
 	server: 'softphone.error.server'
+};
+
+/** What the call screen tells the person for a moment (#2356): the apps' words. */
+export const NOTICE_KEY: Record<NoticeCode, string> = {
+	hangup_not_sent: 'caller.call.hangup_not_sent',
+	action_not_sent: 'caller.call.action_not_sent'
 };
 
 export const END_KEY: Record<EndReason, string> = {

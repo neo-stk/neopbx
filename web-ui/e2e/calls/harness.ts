@@ -164,6 +164,12 @@ export async function restartServer(seconds: number): Promise<number> {
 	return (await step('/server/restart', { seconds })).held as number;
 }
 
+/** What the SIP keeper holds, and how many connections to Asterisk it ended so far. */
+export async function keeper(): Promise<{ held: number; ended: number }> {
+	const out = await step('/keeper', {}, 'GET');
+	return { held: out.held as number, ended: out.ended as number };
+}
+
 /** Pauses the TURN relay of the relay run, or lets it run again. */
 export async function relay(action: 'pause' | 'resume'): Promise<void> {
 	await step(`/relay/${action}`);

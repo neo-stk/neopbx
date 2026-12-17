@@ -1,0 +1,290 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { KeptSocket } from '#lib/softphone/keptsocket.ts';
+
+/**
+ * The web caller's socket for JsSIP (#2356) against a fake WebSocket: a
+ * restart (4012) and a renewal (4010) stay hidden from JsSIP for the
+ * keeper's 30 seconds, what JsSIP sends meanwhile waits and goes out after
+ * the REGISTER in the order hang-ups, answers, the rest, and anything else
+ * is a real disconnect for JsSIP.
+ */
+
+class FakeWS {
+	static all: FakeWS[] = [];
+	readonly CONNECTING = 0;
+	readonly OPEN = 1;
+	readonly CLOSING = 2;
+	readonly CLOSED = 3;
+	readyState = 0;
+	binaryType = 'blob';
+	sent: string[] = [];
+	closedWith: number | null = null;
+	onopen: ((e: Event) => void) | null = null;
+	onclose: ((e: CloseEvent) => void) | null = null;
+	onmessage: ((e: MessageEvent) => void) | null = null;
+	onerror: ((e: Event) => void) | null = null;
+	constructor(
+		readonly url: string,
+		readonly protocol: string
+	) {
+		FakeWS.all.push(this);
+	}
+	send(text: string) {
+		this.sent.push(text);
+	}
+	close(code?: number) {
+		this.closedWith = code ?? 1005;
+		this.readyState = 3;
+	}
+	open() {
+		this.readyState = 1;
+		this.onopen?.(new Event('open'));
+	}
+	/** The other side closes, or the attempt fails (1006 before it opened). */
+	gone(code: number) {
+		this.readyState = 3;
+		this.onclose?.({ code } as CloseEvent);
+	}
+	receive(text: string) {
+		this.onmessage?.({ data: text } as MessageEvent);
+	}
+}
+
+const last = () => FakeWS.all[FakeWS.all.length - 1]!;
+/** The first line of each message sent on a socket. */
+const lines = (ws: FakeWS) => ws.sent.map((t) => t.split('\r\n')[0]);
+
+function request(method: string, branch: string, cseq = method) {
+	return `${method} sip:202@pbx.example.com SIP/2.0\r\nVia: SIP/2.0/WSS x.invalid;branch=${branch}\r\nCSeq: 1 ${cseq}\r\n\r\n`;
+}
+function response(status: number, branch: string, method: string) {
+	return `SIP/2.0 ${status} Something\r\nVia: SIP/2.0/WSS x.invalid;branch=${branch}\r\nCSeq: 1 ${method}\r\n\r\n`;
+}
+
+/** JsSIP's side: what the socket told it. */
+interface Told {
+	connects: number;
+	disconnects: (number | undefined)[];
+	data: string[];
+}
+
+let told: Told;
+let events: string[];
+
+function socket(): KeptSocket {
+	const s = new KeptSocket('wss://pbx.example.com/ws/sip?device=web1', {
+		WebSocket: FakeWS as unknown as typeof WebSocket
+	});
+	s.onconnect = () => told.connects++;
+	s.ondisconnect = (_error, code) => told.disconnects.push(code);
+	s.ondata = (d) => told.data.push(String(d));
+	s.on('reopened', () => events.push('reopened'));
+	s.on('hiddenClose', (code) => events.push(`hidden ${code}`));
+	return s;
+}
+
+/** A socket JsSIP connected and registered on. */
+function up(): KeptSocket {
+	const s = socket();
+	s.connect();
+	last().open();
+	s.release();
+	return s;
+}
+
+beforeEach(() => {
+	vi.useFakeTimers();
+	FakeWS.all = [];
+	told = { connects: 0, disconnects: [], data: [] };
+	events = [];
+});
+
+afterEach(() => {
+	vi.useRealTimers();
+});
+
+describe('a restart the SIP keeper holds (4012)', () => {
+	test('stays hidden from JsSIP, and what it sends waits for the new socket and its REGISTER', async () => {
+		const s = up();
+		const first = last();
+		first.gone(4012);
+		expect(told.disconnects).toEqual([]);
+		expect(s.isConnected()).toBe(true);
+		expect(events).toEqual(['hidden 4012']);
+
+		// JsSIP sends as if nothing happened: a re-INVITE, a BYE, a refusal, an answer, an ACK
+		expect(s.send(request('INVITE', 'b-reinvite'))).toBe(true);
+		expect(s.send(request('BYE', 'b-bye'))).toBe(true);
+		expect(s.send(response(486, 'b-in2', 'INVITE'))).toBe(true);
+		expect(s.send(response(200, 'b-in1', 'INVITE'))).toBe(true);
+		// JsSIP sends its 2xx again until the ACK: it waits once
+		expect(s.send(response(200, 'b-in1', 'INVITE'))).toBe(true);
+		expect(s.send(request('ACK', 'b-ack'))).toBe(true);
+		expect(s.send(request('CANCEL', 'b-out', 'CANCEL'))).toBe(true);
+		// JsSIP's refresh of the registration, open when the socket went
+		expect(s.send(request('REGISTER', 'b-reg-old'))).toBe(true);
+		expect(s.send(request('REGISTER', 'b-reg-open'))).toBe(true);
+		expect(s.waitingHangups).toBe(3);
+
+		// The new socket comes half a second later
+		await vi.advanceTimersByTimeAsync(500);
+		const second = last();
+		expect(second).not.toBe(first);
+		second.open();
+		expect(events).toEqual(['hidden 4012', 'reopened']);
+		expect(told.connects).toBe(1);
+		// Only JsSIP's newest REGISTER goes out before its answer
+		expect(second.sent).toEqual([request('REGISTER', 'b-reg-open')]);
+		s.release();
+		expect(lines(second).slice(1)).toEqual([
+			'BYE sip:202@pbx.example.com SIP/2.0',
+			'SIP/2.0 486 Something',
+			'CANCEL sip:202@pbx.example.com SIP/2.0',
+			'SIP/2.0 200 Something',
+			'INVITE sip:202@pbx.example.com SIP/2.0',
+			'ACK sip:202@pbx.example.com SIP/2.0'
+		]);
+		expect(s.waitingHangups).toBe(0);
+		// Afterwards messages go straight out
+		s.send(request('INFO', 'b-info'));
+		expect(lines(second)).toHaveLength(8);
+	});
+
+	test('what waits goes out without the REGISTER answer after three seconds', async () => {
+		const s = up();
+		last().gone(4012);
+		s.send(request('BYE', 'b-bye'));
+		await vi.advanceTimersByTimeAsync(500);
+		last().open();
+		expect(last().sent).toEqual([]);
+		await vi.advanceTimersByTimeAsync(3000);
+		expect(lines(last())).toEqual(['BYE sip:202@pbx.example.com SIP/2.0']);
+	});
+
+	test('a BYE or INVITE without an answer on the socket that went is sent again first; answered ones are not', async () => {
+		const s = up();
+		const first = last();
+		s.send(request('BYE', 'b-bye-lost'));
+		s.send(request('BYE', 'b-bye-done'));
+		s.send(request('INVITE', 'b-inv-lost'));
+		s.send(request('INVITE', 'b-inv-trying'));
+		s.send(request('OPTIONS', 'b-opt'));
+		first.receive(response(200, 'b-bye-done', 'BYE'));
+		first.receive(response(100, 'b-inv-trying', 'INVITE'));
+		expect(told.data).toHaveLength(2);
+		first.gone(4012);
+		await vi.advanceTimersByTimeAsync(500);
+		last().open();
+		s.release();
+		expect(last().sent).toEqual([request('BYE', 'b-bye-lost'), request('INVITE', 'b-inv-lost')]);
+	});
+
+	test('a socket that keeps failing is tried every half second, still hidden', async () => {
+		const s = up();
+		last().gone(4012);
+		for (let i = 0; i < 10; i++) {
+			await vi.advanceTimersByTimeAsync(500);
+			last().gone(1006);
+		}
+		expect(FakeWS.all).toHaveLength(11);
+		expect(told.disconnects).toEqual([]);
+		expect(s.isConnected()).toBe(true);
+	});
+
+	test('past the keeper’s 30 seconds JsSIP is told; hang-ups still wait and go out on its next socket', async () => {
+		const s = up();
+		last().gone(4012);
+		s.send(request('BYE', 'b-bye'));
+		s.send(request('INVITE', 'b-reinvite'));
+		expect(s.waitingHangups).toBe(1);
+		await vi.advanceTimersByTimeAsync(29_500);
+		expect(told.disconnects).toEqual([]);
+		await vi.advanceTimersByTimeAsync(500);
+		expect(told.disconnects).toEqual([1006]);
+		expect(s.isConnected()).toBe(false);
+		expect(s.waitingHangups).toBe(1);
+		// Nothing is tried until JsSIP connects again (its own pause)
+		const sockets = FakeWS.all.length;
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(FakeWS.all).toHaveLength(sockets);
+		// The adapter's reconnect goes through JsSIP's Transport: disconnect, then connect
+		s.disconnect();
+		expect(s.waitingHangups).toBe(1);
+		s.connect();
+		last().open();
+		expect(told.connects).toBe(2);
+		expect(last().sent).toEqual([]);
+		s.release();
+		expect(last().sent).toEqual([request('BYE', 'b-bye')]);
+	});
+});
+
+describe('a renewal the web caller asks for', () => {
+	test('closes with 4010 and opens a new socket at once, without telling JsSIP', () => {
+		const s = up();
+		const first = last();
+		s.send(request('BYE', 'b-bye'));
+		expect(s.renew()).toBe(true);
+		expect(first.closedWith).toBe(4010);
+		expect(events).toEqual(['hidden 4010']);
+		const second = last();
+		expect(second).not.toBe(first);
+		second.open();
+		s.release();
+		// The BYE had no answer on the old socket: it goes out again
+		expect(second.sent).toEqual([request('BYE', 'b-bye')]);
+		expect(told.disconnects).toEqual([]);
+		expect(told.connects).toBe(1);
+	});
+
+	test('is refused while JsSIP knows the socket gone', () => {
+		const s = up();
+		last().gone(1006);
+		expect(s.renew()).toBe(false);
+	});
+});
+
+describe('every other close', () => {
+	test('a socket that breaks without 4012 is a disconnect for JsSIP at once', () => {
+		const s = up();
+		s.send(request('INVITE', 'b-reinvite'));
+		last().gone(1006);
+		expect(told.disconnects).toEqual([1006]);
+		expect(s.isConnected()).toBe(false);
+		expect(s.send(request('INFO', 'b-info'))).toBe(false);
+		// JsSIP connects again after its own pause; nothing reconnects by itself
+		expect(FakeWS.all).toHaveLength(1);
+	});
+
+	test('a fatal close is passed on with its code, and nothing reconnects', async () => {
+		up();
+		last().gone(4401);
+		expect(told.disconnects).toEqual([4401]);
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(FakeWS.all).toHaveLength(1);
+	});
+
+	test('a first attempt that fails is a disconnect for JsSIP, as with its own socket', () => {
+		const s = socket();
+		s.connect();
+		last().gone(1006);
+		expect(told.disconnects).toEqual([1006]);
+		expect(told.connects).toBe(0);
+	});
+});
+
+describe('what waits', () => {
+	test('anything but a hang-up older than JsSIP’s 32 seconds is dropped', async () => {
+		const s = up();
+		last().gone(4012);
+		s.send(request('BYE', 'b-bye'));
+		s.send(request('INFO', 'b-info'));
+		// Hidden for 29 s, then the socket opens and the REGISTER takes a while
+		await vi.advanceTimersByTimeAsync(29_000);
+		last().gone(1006);
+		await vi.advanceTimersByTimeAsync(500);
+		last().open();
+		await vi.advanceTimersByTimeAsync(3000);
+		expect(last().sent).toEqual([request('BYE', 'b-bye')]);
+	});
+});

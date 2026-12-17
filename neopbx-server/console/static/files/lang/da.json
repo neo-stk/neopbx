@@ -1848,6 +1848,7 @@
       "title": "Føj en person til opkaldet"
     },
     "call": {
+      "action_not_sent": "Det gik ikke igennem. Serveren kan ikke nås.",
       "add": "Tilføj person",
       "audio": "Lyd",
       "camera": "Kamera",
@@ -1862,6 +1863,7 @@
       "fax_taken": "Faxen går til din faxboks.",
       "good_connection": "God forbindelse",
       "hangup": "Læg på",
+      "hangup_not_sent": "Lagt på her, men den anden part kan stadig være forbundet. Pålægningen sendes, så snart serveren er tilbage.",
       "hold": "Parkér",
       "hold_and_answer": "Parkér og besvar",
       "join": "Saml",

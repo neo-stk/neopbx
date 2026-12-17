@@ -1848,6 +1848,7 @@
       "title": "Adicionar uma pessoa à chamada"
     },
     "call": {
+      "action_not_sent": "A ação falhou. Não é possível contactar o servidor.",
       "add": "Adicionar pessoa",
       "audio": "Áudio",
       "camera": "Câmara",
@@ -1862,6 +1863,7 @@
       "fax_taken": "O fax vai para sua caixa de fax.",
       "good_connection": "Boa conexão",
       "hangup": "Desligar",
+      "hangup_not_sent": "Desligaste aqui, mas a outra pessoa pode continuar em linha. O fim da chamada é enviado assim que o servidor voltar.",
       "hold": "Em espera",
       "hold_and_answer": "Colocar em espera e atender",
       "join": "Juntar",

@@ -1848,6 +1848,7 @@
       "title": "Thêm một người vào cuộc gọi"
     },
     "call": {
+      "action_not_sent": "Không thực hiện được. Không thể kết nối tới máy chủ.",
       "add": "Thêm người",
       "audio": "Âm thanh",
       "camera": "Camera",
@@ -1862,6 +1863,7 @@
       "fax_taken": "Fax sẽ vào hộp fax của bạn.",
       "good_connection": "Kết nối tốt",
       "hangup": "Gác máy",
+      "hangup_not_sent": "Đã gác máy ở đây, nhưng bên kia có thể vẫn còn kết nối. Lệnh gác máy sẽ được gửi ngay khi máy chủ hoạt động lại.",
       "hold": "Giữ máy",
       "hold_and_answer": "Giữ máy và trả lời",
       "join": "Gộp",

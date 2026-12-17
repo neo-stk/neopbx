@@ -1848,6 +1848,7 @@
       "title": "Een persoon aan het gesprek toevoegen"
     },
     "call": {
+      "action_not_sent": "Dat is niet gelukt. De server is niet bereikbaar.",
       "add": "Persoon toevoegen",
       "audio": "Audio",
       "camera": "Camera",
@@ -1862,6 +1863,7 @@
       "fax_taken": "De fax gaat naar je faxbox.",
       "good_connection": "Goede verbinding",
       "hangup": "Ophangen",
+      "hangup_not_sent": "Hier opgehangen, maar de andere kant is misschien nog verbonden. Het ophangen wordt verstuurd zodra de server terug is.",
       "hold": "In de wacht",
       "hold_and_answer": "In de wacht zetten en opnemen",
       "join": "Samenvoegen",

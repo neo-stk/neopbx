@@ -53,6 +53,12 @@ export interface SipUA {
 	 */
 	connectNow(): void;
 	/**
+	 * Hang-ups (BYE, CANCEL, a refusal) that wait for a socket: the
+	 * server restarts or the socket is gone (#2356). They go out first
+	 * once a new socket has registered.
+	 */
+	waitingHangups(): number;
+	/**
 	 * Places a call; headers go on the INVITE ("Name: value"), such as the
 	 * number to show. Every call offers a video line that only receives,
 	 * which Asterisk takes between web devices that may carry video and

@@ -6,19 +6,7 @@ import { EventEmitter } from 'node:events';
  * configures, and how it turns JsSIP's events into the port's.
  */
 
-const made: { ua: FakeJsUA[]; sockets: FakeSocket[] } = { ua: [], sockets: [] };
-
-class FakeSocket {
-	url: string;
-	disconnected = 0;
-	constructor(url: string) {
-		this.url = url;
-		made.sockets.push(this);
-	}
-	disconnect() {
-		this.disconnected++;
-	}
-}
+const made: { ua: FakeJsUA[] } = { ua: [] };
 
 class FakeRTC extends EventEmitter {
 	id = 'rtc1';
@@ -136,7 +124,10 @@ class FakeJsUA extends EventEmitter {
 		this.started = true;
 	}
 	stop() {}
-	register() {}
+	registers = 0;
+	register() {
+		this.registers++;
+	}
 	set(k: string, v: unknown) {
 		this.set_.push([k, v]);
 	}
@@ -147,10 +138,11 @@ class FakeJsUA extends EventEmitter {
 	}
 }
 
-vi.mock('jssip', () => ({ UA: FakeJsUA, WebSocketInterface: FakeSocket }));
+vi.mock('jssip', () => ({ UA: FakeJsUA }));
 
 const { createJsSIPUA, hasRelay, pcConfig, setICEServers, setRelayOnly, withConnectionAddress } =
 	await import('#lib/softphone/jssip.ts');
+const { KeptSocket } = await import('#lib/softphone/keptsocket.ts');
 
 const config = {
 	socketUrl: 'wss://pbx.example.com/ws/sip?device=web1',
@@ -164,14 +156,41 @@ const config = {
 
 beforeEach(() => {
 	made.ua = [];
-	made.sockets = [];
 });
 
 describe('the JsSIP adapter', () => {
+	test('after a restart JsSIP did not see, registers on the new socket and says registered at its refresh (#2356)', () => {
+		const ua = createJsSIPUA(config);
+		const js = made.ua[0]!;
+		const seen: string[] = [];
+		ua.on('connected', () => seen.push('connected'));
+		ua.on('registered', () => seen.push('registered'));
+		ua.on('disconnected', (code) => seen.push(`disconnected ${code}`));
+		const socket = (js.config.sockets as unknown[])[0] as {
+			events: { reopened(): void; hiddenClose(code: number): void };
+		};
+		// The restart: the softphone hears 4012, a renewal it asked for says nothing
+		socket.events.hiddenClose(4012);
+		socket.events.hiddenClose(4010);
+		socket.events.reopened();
+		expect(seen).toEqual(['disconnected 4012', 'connected']);
+		expect(js.registers).toBe(1);
+		// JsSIP still counts itself registered: the answer is a refresh
+		js.emit('registrationRefreshed', {});
+		expect(seen).toEqual(['disconnected 4012', 'connected', 'registered']);
+		// A plain refresh later says nothing
+		js.emit('registrationRefreshed', {});
+		expect(seen).toHaveLength(3);
+	});
+
 	test('configures JsSIP with the device, its socket and no session timers', () => {
 		const ua = createJsSIPUA(config);
 		const js = made.ua[0]!;
-		expect(made.sockets[0]!.url).toBe(config.socketUrl);
+		// The socket that keeps a restart from JsSIP (#2356)
+		const [socket] = js.config.sockets as unknown[];
+		expect(socket).toBeInstanceOf(KeptSocket);
+		expect((socket as InstanceType<typeof KeptSocket>).url).toBe(config.socketUrl);
+		expect((socket as InstanceType<typeof KeptSocket>).via_transport).toBe('WSS');
 		expect(js.config).toMatchObject({
 			uri: config.uri,
 			authorization_user: 'dev-web1',

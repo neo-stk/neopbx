@@ -1848,6 +1848,7 @@
       "title": "Személy hozzáadása a híváshoz"
     },
     "call": {
+      "action_not_sent": "Ez nem sikerült. A szerver nem érhető el.",
       "add": "Személy hozzáadása",
       "audio": "Hang",
       "camera": "Kamera",
@@ -1862,6 +1863,7 @@
       "fax_taken": "A fax a faxfiókodba kerül.",
       "good_connection": "Jó kapcsolat",
       "hangup": "Bontás",
+      "hangup_not_sent": "Itt letetted, de a másik fél talán még kapcsolódik. A bontás elmegy, amint a szerver újra elérhető.",
       "hold": "Tartás",
       "hold_and_answer": "Tartás és fogadás",
       "join": "Összekapcsolás",

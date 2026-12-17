@@ -1848,6 +1848,7 @@
       "title": "Aramaya bir kişi ekle"
     },
     "call": {
+      "action_not_sent": "Bu gerçekleşmedi. Sunucuya ulaşılamıyor.",
       "add": "Kişi ekle",
       "audio": "Ses",
       "camera": "Kamera",
@@ -1862,6 +1863,7 @@
       "fax_taken": "Faks, faks kutuna gidiyor.",
       "good_connection": "İyi bağlantı",
       "hangup": "Kapat",
+      "hangup_not_sent": "Burada kapattın ama karşı taraf hâlâ bağlı olabilir. Kapatma, sunucu geri gelir gelmez gönderilecek.",
       "hold": "Beklet",
       "hold_and_answer": "Beklet ve cevapla",
       "join": "Birleştir",

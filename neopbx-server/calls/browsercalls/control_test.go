@@ -84,6 +84,7 @@ func startControl(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, live *liveC
 	mux.HandleFunc("POST /sockets/drop", c.drop)
 	mux.HandleFunc("POST /sockets/cut", c.cut)
 	mux.HandleFunc("POST /server/restart", c.restart)
+	mux.HandleFunc("GET /keeper", c.keeper)
 	mux.HandleFunc("GET /calls/latest", c.latest)
 	mux.HandleFunc("POST /relay/{action}", c.relayAction)
 	mux.HandleFunc("GET /devices/{dev}/state", c.deviceState)
@@ -617,4 +618,18 @@ func (c *control) restart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer(w, map[string]int{"held": held})
+}
+
+// keeper answers what the SIP keeper holds and how many connections to
+// Asterisk it ended so far: a socket the browser renews must leave its
+// connection to the keeper (4010, #2356).
+func (c *control) keeper(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	held, err := sipkeep.Status(ctx, c.console.keeper)
+	if err != nil {
+		fail(w, fmt.Errorf("the SIP keeper: %w", err))
+		return
+	}
+	answer(w, map[string]int64{"held": int64(held), "ended": c.console.keeperEnds.Load()})
 }

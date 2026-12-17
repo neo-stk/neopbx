@@ -1848,6 +1848,7 @@
       "title": "Añadir una persona a la llamada"
     },
     "call": {
+      "action_not_sent": "No se ha podido hacer. No se puede contactar con el servidor.",
       "add": "Añadir persona",
       "audio": "Audio",
       "camera": "Cámara",
@@ -1862,6 +1863,7 @@
       "fax_taken": "El fax va a tu buzón de fax.",
       "good_connection": "Buena conexión",
       "hangup": "Colgar",
+      "hangup_not_sent": "Colgado aquí, pero la otra parte puede seguir conectada. El cuelgue se envía en cuanto vuelva el servidor.",
       "hold": "Retener",
       "hold_and_answer": "Retener y contestar",
       "join": "Unir",

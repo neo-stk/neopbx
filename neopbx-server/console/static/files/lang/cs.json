@@ -1848,6 +1848,7 @@
       "title": "Přidat osobu do hovoru"
     },
     "call": {
+      "action_not_sent": "Nepodařilo se to. Server není dostupný.",
       "add": "Přidat osobu",
       "audio": "Zvuk",
       "camera": "Kamera",
@@ -1862,6 +1863,7 @@
       "fax_taken": "Fax půjde do tvé faxové schránky.",
       "good_connection": "Dobré spojení",
       "hangup": "Zavěsit",
+      "hangup_not_sent": "Zavěšeno zde, ale druhá strana může být stále spojená. Zavěšení se odešle, jakmile bude server opět dostupný.",
       "hold": "Podržet",
       "hold_and_answer": "Podržet a přijmout",
       "join": "Spojit",

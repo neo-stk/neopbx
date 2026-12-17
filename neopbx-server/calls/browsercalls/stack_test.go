@@ -37,6 +37,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -267,8 +268,10 @@ type consoleServer struct {
 // address, with the same store and keeper (#2356).
 type liveConsole struct {
 	make func() (*console.Server, error)
-	// keeper is the SIP keeper's socket
-	keeper string
+	// keeper is the SIP keeper's socket; keeperEnds counts the
+	// connections to Asterisk it ended
+	keeper     string
+	keeperEnds *atomic.Int64
 
 	mu  sync.Mutex
 	srv *console.Server // nil while down
@@ -353,7 +356,8 @@ func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, 
 	upstream := "ws://" + net.JoinHostPort(pbx.Asterisk.IP, "8088") + "/ws"
 	// The SIP keeper holds the web caller's connections to Asterisk, as
 	// on a server the installers set up: the sockets attach to it
-	live := &liveConsole{keeper: startKeeper(t, upstream)}
+	ends := new(atomic.Int64)
+	live := &liveConsole{keeper: startKeeper(t, upstream, ends), keeperEnds: ends}
 	live.make = func() (*console.Server, error) {
 		return console.New(console.Options{
 			Config: cfg, Store: db, Bus: events.NewBus(), I18n: bundle, WebUI: ui2, Jobs: jobs.New(),
@@ -395,8 +399,8 @@ func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, 
 
 // startKeeper runs a SIP keeper in the test process and returns its
 // socket. Its connections to Asterisk come from the test process, as the
-// console's direct ones did.
-func startKeeper(t *testing.T, upstream string) string {
+// console's direct ones did. ends counts the connections it closed.
+func startKeeper(t *testing.T, upstream string, ends *atomic.Int64) string {
 	t.Helper()
 	// A short folder: a Unix socket's path has room for about 100 bytes
 	dir, err := os.MkdirTemp("", "keeper")
@@ -408,7 +412,14 @@ func startKeeper(t *testing.T, upstream string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	k := &sipkeep.Keeper{Upstream: upstream, PeerUID: os.Getuid(), Logf: t.Logf}
+	logf := func(format string, args ...any) {
+		line := fmt.Sprintf(format, args...)
+		if strings.Contains(line, "closed the connection to Asterisk") {
+			ends.Add(1)
+		}
+		t.Log(line)
+	}
+	k := &sipkeep.Keeper{Upstream: upstream, PeerUID: os.Getuid(), Logf: logf}
 	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { _ = k.Serve(ctx, ln); close(done) }()

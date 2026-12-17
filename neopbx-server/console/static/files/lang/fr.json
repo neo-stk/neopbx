@@ -1848,6 +1848,7 @@
       "title": "Ajouter une personne à l’appel"
     },
     "call": {
+      "action_not_sent": "Cela n'a pas abouti. Le serveur est injoignable.",
       "add": "Ajouter une personne",
       "audio": "Audio",
       "camera": "Caméra",
@@ -1862,6 +1863,7 @@
       "fax_taken": "Le fax va dans votre boîte de fax.",
       "good_connection": "Bonne connexion",
       "hangup": "Raccrocher",
+      "hangup_not_sent": "Raccroché ici, mais l'autre personne est peut-être encore en ligne. Le raccrochage sera envoyé dès que le serveur sera de retour.",
       "hold": "Attente",
       "hold_and_answer": "Mettre en attente et répondre",
       "join": "Réunir",

@@ -16,7 +16,7 @@ import type { MoveTarget } from '#lib/api/owndevices.ts';
 import type { Message } from '#lib/api/voicemail.ts';
 import { t } from '#lib/i18n/i18n.svelte.ts';
 import { formatClock } from '#lib/i18n/format.ts';
-import { END_KEY, ERROR_KEY } from '#lib/softphone/labels.ts';
+import { END_KEY, ERROR_KEY, NOTICE_KEY } from '#lib/softphone/labels.ts';
 import { SoftphoneError, type CallSnapshot, type EndReason, type Snapshot } from '#lib/softphone/types.ts';
 import { readPref, writePref } from '#lib/util/storage.ts';
 import { caller } from '#lib/webcaller/caller.svelte.ts';
@@ -96,6 +96,8 @@ class CallerUi {
 	private noticeTimer: ReturnType<typeof setTimeout> | null = null;
 	private pressTimer: ReturnType<typeof setTimeout> | null = null;
 	private seen = new Map<string, string>();
+	/** The softphone's last notice this screen saw, null before the first snapshot. */
+	private noticeSeq: number | null = null;
 
 	/** Shows the short notice near the bottom, gone after 2.8 seconds */
 	say(text: string): void {
@@ -431,6 +433,11 @@ class CallerUi {
 	 * layout subscribes it to the softphone.
 	 */
 	follow(s: Snapshot): void {
+		// A notice of the softphone (#2356) shows once; one from before
+		// this screen followed stays unsaid
+		const seq = s.notice?.seq ?? 0;
+		if (this.noticeSeq !== null && seq > this.noticeSeq && s.notice) this.say(t(NOTICE_KEY[s.notice.code]));
+		this.noticeSeq = seq;
 		const now = Date.now();
 		let held = this.heldSince;
 		let recovering = this.recoveringSince;

@@ -287,4 +287,17 @@ export interface Snapshot {
 	ringer_id: string;
 	/** The browser can choose the speaker (setSinkId). */
 	can_choose_speaker: boolean;
+	/** The last thing the call screen tells the person; seq grows with each. */
+	notice: { seq: number; code: NoticeCode } | null;
+	/** Hang-ups that wait for the socket (#2356): the page should not close before they went out. */
+	hangups_waiting: number;
 }
+
+/** What the call screen tells the person for a moment: `caller.call.<code>`. */
+export const NOTICE_CODES = [
+	/** A hang-up waits for the server: the other side may still be connected. */
+	'hangup_not_sent',
+	/** An answer, hold or resume could not go out in time; the call is as it was. */
+	'action_not_sent'
+] as const;
+export type NoticeCode = (typeof NOTICE_CODES)[number];

@@ -1848,6 +1848,7 @@
       "title": "Lägg till en person i samtalet"
     },
     "call": {
+      "action_not_sent": "Det gick inte igenom. Servern kan inte nås.",
       "add": "Lägg till person",
       "audio": "Ljud",
       "camera": "Kamera",
@@ -1862,6 +1863,7 @@
       "fax_taken": "Faxet går till din faxlåda.",
       "good_connection": "Bra anslutning",
       "hangup": "Lägg på",
+      "hangup_not_sent": "Lagt på här, men den andra parten kan fortfarande vara ansluten. Avslutet skickas så snart servern är tillbaka.",
       "hold": "Parkera",
       "hold_and_answer": "Parkera och svara",
       "join": "Koppla ihop",

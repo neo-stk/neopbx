@@ -178,6 +178,9 @@ export class DemoUA implements SipUA {
 	setPassword() {}
 	reconnect() {}
 	connectNow() {}
+	waitingHangups() {
+		return 0;
+	}
 	call(target: string): SipSession {
 		const s = new DemoSession('outgoing', { number: target, name: '' });
 		this.sessions.push(s);

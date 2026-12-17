@@ -1848,6 +1848,7 @@
       "title": "Tambahkan orang ke panggilan"
     },
     "call": {
+      "action_not_sent": "Tidak berhasil. Server tidak dapat dihubungi.",
       "add": "Tambah orang",
       "audio": "Audio",
       "camera": "Kamera",
@@ -1862,6 +1863,7 @@
       "fax_taken": "Faks masuk ke kotak faksmu.",
       "good_connection": "Koneksi bagus",
       "hangup": "Tutup",
+      "hangup_not_sent": "Panggilan ditutup di sini, tetapi pihak lain mungkin masih tersambung. Penutupan dikirim begitu server kembali.",
       "hold": "Tahan",
       "hold_and_answer": "Tahan dan jawab",
       "join": "Gabungkan",

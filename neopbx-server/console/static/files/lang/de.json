@@ -1848,6 +1848,7 @@
       "title": "Eine Person zum Anruf hinzufügen"
     },
     "call": {
+      "action_not_sent": "Das hat nicht geklappt. Der Server ist nicht erreichbar.",
       "add": "Person hinzufügen",
       "audio": "Audio",
       "camera": "Kamera",
@@ -1862,6 +1863,7 @@
       "fax_taken": "Das Fax geht in dein Faxpostfach.",
       "good_connection": "Gute Verbindung",
       "hangup": "Auflegen",
+      "hangup_not_sent": "Hier aufgelegt, aber die andere Seite ist vielleicht noch verbunden. Das Auflegen geht raus, sobald der Server wieder da ist.",
       "hold": "Halten",
       "hold_and_answer": "Halten und annehmen",
       "join": "Verbinden",

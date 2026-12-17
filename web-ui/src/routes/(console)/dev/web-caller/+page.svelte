@@ -17,6 +17,7 @@
 		CALL_LABEL,
 		END_KEY,
 		ERROR_KEY,
+		NOTICE_KEY,
 		MICROPHONE_LABEL,
 		REGISTRATION_LABEL
 	} from '#lib/softphone/labels.ts';
@@ -147,6 +148,7 @@
 			data-testid="registration"
 			data-state={s.registration}
 			data-since={s.reconnecting_since ?? ''}
+			data-hangups-waiting={s.hangups_waiting}
 		>
 			<Status tone={reg.tone} label={t(reg.key)} />
 			{#if s.extension}<span class="muted"
@@ -154,6 +156,9 @@
 				>{/if}
 		</p>
 		{#if s.error}<p class="note" data-testid="registration-error">{t(ERROR_KEY[s.error])}</p>{/if}
+		{#if s.notice}<p class="note" data-testid="notice" data-code={s.notice.code} data-seq={s.notice.seq}>
+				{t(NOTICE_KEY[s.notice.code])}
+			</p>{/if}
 		<div class="actions">
 			{#if s.registration === 'other_tab'}
 				<Button icon="swap_horiz" onclick={() => sp.phone.takeOver()}>{t('web_caller_dev.take_over')}</Button>

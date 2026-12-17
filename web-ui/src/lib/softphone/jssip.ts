@@ -4,10 +4,11 @@
  * only the interfaces of sip.ts.
  */
 
-import { UA, WebSocketInterface } from 'jssip';
+import { UA } from 'jssip';
 import type { RTCSession } from 'jssip/lib/RTCSession';
 import type { CreateUA, SessionEnd, SessionEvents, SipConfig, SipSession, SipUA, UAEvents } from './sip.ts';
 import type { Party } from './types.ts';
+import { CLOSE_COMING_BACK, KeptSocket } from './keptsocket.ts';
 
 /**
  * The STUN and TURN servers of every call, from GET /api/media/ice-servers.
@@ -111,6 +112,19 @@ export function takeIdOf(request: Message | undefined): string | null {
 	return /^[a-z0-9-]{1,64}$/.test(v) ? v : null;
 }
 
+/**
+ * What a session knows of its UA's connection: a hang-up while JsSIP knows
+ * the socket is gone waits for the next one, since JsSIP would send its
+ * BYE nowhere (#2356).
+ */
+interface Link {
+	connected(): boolean;
+	/** Runs fn once the UA is connected and registered again. */
+	whenBack(fn: () => void): void;
+}
+
+const ALWAYS: Link = { connected: () => true, whenBack: (fn) => fn() };
+
 class JsSIPSession implements SipSession {
 	readonly id: string;
 	readonly direction: 'incoming' | 'outgoing';
@@ -119,9 +133,11 @@ class JsSIPSession implements SipSession {
 	readonly rtc: RTCSession;
 	private on_ = new Listeners<SessionEvents>();
 	private trackSeen = false;
+	private link: Link;
 
-	constructor(rtc: RTCSession, request?: Message) {
+	constructor(rtc: RTCSession, request?: Message, link: Link = ALWAYS) {
 		this.rtc = rtc;
+		this.link = link;
 		this.takeId = takeIdOf(request);
 		this.id = rtc.id;
 		this.direction = rtc.direction === 'incoming' ? 'incoming' : 'outgoing';
@@ -238,7 +254,14 @@ class JsSIPSession implements SipSession {
 	}
 
 	hangup() {
-		if (!this.rtc.isEnded()) this.rtc.terminate();
+		if (this.rtc.isEnded()) return;
+		if (!this.link.connected()) {
+			this.link.whenBack(() => {
+				if (!this.rtc.isEnded()) this.rtc.terminate();
+			});
+			return;
+		}
+		this.rtc.terminate();
 	}
 
 	decline() {
@@ -333,14 +356,37 @@ interface Transport {
 
 class JsSIPUA implements SipUA {
 	private ua: UA;
+	private socket: KeptSocket;
 	private on_ = new Listeners<UAEvents>();
 	/** Set while the adapter drops the socket itself. */
 	private quiet = false;
 	private attemptAt = 0;
+	/** Hang-ups made while JsSIP knew the socket gone, sent once registered again. */
+	private afterRegister: (() => void)[] = [];
+	/** A new socket opened without JsSIP's knowledge and has not registered yet. */
+	private reopened = false;
+	private readonly link: Link = {
+		connected: () => this.socket.isConnected(),
+		whenBack: (fn) => this.afterRegister.push(fn)
+	};
 
 	constructor(config: SipConfig) {
+		this.socket = new KeptSocket(config.socketUrl);
+		// A restart (4012) JsSIP does not see: the softphone says it
+		// reconnects; a renewal the softphone asked for says nothing
+		this.socket.on('hiddenClose', (code) => {
+			if (code !== CLOSE_COMING_BACK) this.on_.get('disconnected')?.(code);
+		});
+		// The new socket registers before anything that waited goes out.
+		// JsSIP still counts itself registered, so the answer comes as a
+		// refresh, which says registered again here.
+		this.socket.on('reopened', () => {
+			this.reopened = true;
+			this.on_.get('connected')?.();
+			this.ua.register();
+		});
 		this.ua = new UA({
-			sockets: [new WebSocketInterface(config.socketUrl)],
+			sockets: [this.socket],
 			uri: config.uri,
 			authorization_user: config.username,
 			password: config.password,
@@ -357,13 +403,29 @@ class JsSIPUA implements SipUA {
 		this.ua.on('disconnected', (e: { code?: number }) => {
 			if (!this.quiet) this.on_.get('disconnected')?.(e.code ?? 1006);
 		});
-		this.ua.on('registered', () => this.on_.get('registered')?.());
+		this.ua.on('registered', () => {
+			this.reopened = false;
+			this.socket.release();
+			this.sendWaitingHangups();
+			this.on_.get('registered')?.();
+		});
+		this.ua.on('registrationRefreshed', () => {
+			this.socket.release();
+			this.sendWaitingHangups();
+			if (!this.reopened) return;
+			this.reopened = false;
+			this.on_.get('registered')?.();
+		});
 		this.ua.on('unregistered', () => this.on_.get('unregistered')?.());
-		this.ua.on('registrationFailed', (e: { response?: Message }) =>
-			this.on_.get('registrationFailed')?.(e.response?.status_code ?? 0)
-		);
+		this.ua.on('registrationFailed', (e: { response?: Message }) => {
+			// Hang-ups do not wait on a refused or unanswered REGISTER
+			this.socket.release();
+			if (this.socket.isConnected()) this.sendWaitingHangups();
+			this.on_.get('registrationFailed')?.(e.response?.status_code ?? 0);
+		});
 		this.ua.on('newRTCSession', (e: { originator: string; session: RTCSession; request?: Message }) => {
-			if (e.originator === 'remote') this.on_.get('incoming')?.(new JsSIPSession(e.session, e.request));
+			if (e.originator === 'remote')
+				this.on_.get('incoming')?.(new JsSIPSession(e.session, e.request, this.link));
 		});
 	}
 
@@ -372,7 +434,18 @@ class JsSIPUA implements SipUA {
 	}
 
 	stop() {
+		this.afterRegister = [];
 		this.ua.stop();
+	}
+
+	waitingHangups(): number {
+		return this.socket.waitingHangups + this.afterRegister.length;
+	}
+
+	private sendWaitingHangups() {
+		const fns = this.afterRegister;
+		this.afterRegister = [];
+		for (const fn of fns) fn();
 	}
 
 	register() {
@@ -388,6 +461,9 @@ class JsSIPUA implements SipUA {
 	}
 
 	reconnect() {
+		// While JsSIP believes the socket up, the socket renews itself with
+		// 4010 and JsSIP keeps its sessions and transactions
+		if (this.socket.renew()) return;
 		const t = this.transport;
 		if (!t) return;
 		// Transport.disconnect() stops JsSIP's own retry timer and tells
@@ -403,6 +479,7 @@ class JsSIPUA implements SipUA {
 	}
 
 	connectNow() {
+		if (this.socket.connectNow()) return;
 		const t = this.transport;
 		if (!t || t.isConnected()) return;
 		if (t.isConnecting() && Date.now() - this.attemptAt < CONNECT_ATTEMPT_MS) return;
@@ -418,7 +495,7 @@ class JsSIPUA implements SipUA {
 			rtcOfferConstraints: { offerToReceiveAudio: true, offerToReceiveVideo: true },
 			...(headers?.length ? { extraHeaders: headers } : {})
 		});
-		return new JsSIPSession(rtc);
+		return new JsSIPSession(rtc, undefined, this.link);
 	}
 
 	on<K extends keyof UAEvents>(event: K, fn: UAEvents[K]) {

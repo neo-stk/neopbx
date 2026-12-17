@@ -1848,6 +1848,7 @@
       "title": "Lisää henkilö puheluun"
     },
     "call": {
+      "action_not_sent": "Se ei mennyt läpi. Palvelimeen ei saada yhteyttä.",
       "add": "Lisää henkilö",
       "audio": "Ääni",
       "camera": "Kamera",
@@ -1862,6 +1863,7 @@
       "fax_taken": "Faksi menee faksilaatikkoosi.",
       "good_connection": "Hyvä yhteys",
       "hangup": "Lopeta puhelu",
+      "hangup_not_sent": "Puhelu lopetettu täällä, mutta toinen osapuoli voi olla yhä linjalla. Lopetus lähetetään heti, kun palvelin on taas tavoitettavissa.",
       "hold": "Pito",
       "hold_and_answer": "Laita pitoon ja vastaa",
       "join": "Yhdistä",
