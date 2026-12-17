@@ -239,6 +239,9 @@ server_before=$(cid $SERVER)
 asterisk_before=$(cid $ASTERISK)
 asterisk_started=$(started $ASTERISK)
 keeper_before=$(cid $KEEPER)
+# The images the way back puts back (#123)
+server_image_before=$(docker inspect -f '{{.Image}}' $SERVER)
+asterisk_image_before=$(docker inspect -f '{{.Image}}' $ASTERISK)
 keeper_pid=$(docker inspect -f '{{.State.Pid}}' $KEEPER)
 mkdir -p "$work/update1"
 rebuilt "$(docker inspect -f '{{.Config.Image}}' $SERVER)" "$work/update1/server.tar"
@@ -250,6 +253,16 @@ KEEPER_WAIT=4 bash "$manager" update --images-from "$work/update1" 2>&1 | tee "$
 grep -q "Asterisk's image is unchanged" "$work/update1.out" || fail "the update does not say Asterisk stays"
 wait_for "the link after the server's update" 60 connected
 pass "the server runs its new image, Asterisk ran on"
+# The backup before the update, kept as the way back with the images it
+# replaced
+update_backup=$(sed -n 's/^UPDATE_BACKUP=//p' "$DIR/rollback.env")
+[ -n "$update_backup" ] && [ -f "$DIR/data/neopbx/backups/$update_backup" ] || fail "the update kept no backup: $(cat "$DIR/rollback.env" 2>&1)"
+[ "$(sed -n 's/^ROLLBACK_SERVER=//p' "$DIR/rollback.env")" = "$server_image_before" ] || fail "rollback.env does not name the server's image from before"
+[ "$(stat -c %a "$DIR/rollback.env")" = 600 ] || fail "rollback.env is $(stat -c %a "$DIR/rollback.env")"
+manifest=$(tar -xOf "$DIR/data/neopbx/backups/$update_backup" manifest.json | tr -d " \n\t")
+grep -q '"database"' <<<"$manifest" || fail "the backup before the update holds no database: $manifest"
+grep -q '"contents":\[[^]]*"keys"' <<<"$manifest" && fail "the backup before the update holds the keys: $manifest"
+pass "the update made a backup first and keeps it, with the images it replaced, as the way back"
 [ "$(cid $KEEPER)" = "$keeper_before" ] || fail "the SIP keeper was recreated while it held a connection"
 [ "$(docker inspect -f '{{.State.Pid}}' $KEEPER)" = "$keeper_pid" ] || fail "the SIP keeper was restarted while it held a connection"
 [ "$(keeper_held)" = 1 ] || fail "the SIP keeper lost the connection it held over the server's update"
@@ -365,6 +378,29 @@ helper_start() { docker start $HELPER >/dev/null; }
 server_started=$(docker inspect -f '{{.State.StartedAt}}' $SERVER)
 fw_stop_check helper_stop helper_start helper_table
 [ "$(docker inspect -f '{{.State.StartedAt}}' $SERVER)" = "$server_started" ] || fail "the server was restarted with the helper"
+
+step "the way back from the last update that replaced the server (#123)"
+keep_logs
+# A session from after the update: the restore of the backup from before
+# ends it
+sign_in
+curl -fsS -b "$work/jar" "$BASE/api/pbx/status" >/dev/null || fail "no session after the update"
+bash "$manager" rollback --yes >"$work/rollback.out" 2>&1 || {
+	cat "$work/rollback.out"
+	fail "the rollback failed"
+}
+[ "$(docker inspect -f '{{.Image}}' $SERVER)" = "$server_image_before" ] || fail "the server does not run its image from before the update"
+[ "$(docker inspect -f '{{.Image}}' $ASTERISK)" = "$asterisk_image_before" ] || fail "Asterisk does not run its image from before the update"
+[ "$(health $SERVER)" = healthy ] && [ "$(health $ASTERISK)" = healthy ] || fail "not healthy after the rollback"
+wait_for "the link after the rollback" 60 connected
+[ "$(curl -s -o /dev/null -w '%{http_code}' -b "$work/jar" "$BASE/api/pbx/status")" = 401 ] || fail "a session from after the update survived the rollback"
+grep -q "Restored" "$work/rollback.out" || fail "the rollback did not say it restored: $(cat "$work/rollback.out")"
+pass "rollback puts back the server's and Asterisk's images from before and restores the backup"
+grep -q '^ROLLBACK_SERVER=' "$DIR/rollback.env" && fail "rollback.env still offers the way back"
+out=$(bash "$manager" rollback --yes 2>&1) && fail "a second rollback went through: $out"
+grep -q 'There is no way back' <<<"$out" || fail "a second rollback says: $out"
+pass "the way back is used once"
+sign_in
 
 step "uninstall: the data stays"
 keep_logs
