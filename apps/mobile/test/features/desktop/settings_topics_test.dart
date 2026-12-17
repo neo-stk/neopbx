@@ -240,7 +240,11 @@ void main() {
     ]) {
       await _search(tester, words);
       expect(_topic('fax'), findsOneWidget, reason: words);
-      expect(find.descendant(of: _topic('fax'), matching: find.text(row)), findsOneWidget, reason: words);
+      expect(
+        find.descendant(of: _topic('fax'), matching: find.text(row)),
+        findsOneWidget,
+        reason: words,
+      );
     }
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
