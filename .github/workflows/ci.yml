@@ -3258,6 +3258,24 @@ jobs:
           [ -S /run/neopbx-sip-keeper/sock ] || { cat "$RUNNER_TEMP/sip-keeper.log" >&2; exit 1; }
           printf '#!/usr/bin/env bash\n# Restarts the server as an update does; $1 is the seconds it stays down\nsg neopbx-asterisk -c "cd %q && .github/test-stack/up.sh restart %q ${1:-0}"\n' \
             "$PWD" "$stack_name" >"$RUNNER_TEMP/restart-server.sh"
+          # An update as install/neopbx.sh does it (#2319): a newer SIP keeper
+          # at the second slot, the old one drained, the server restarted
+          cat >"$RUNNER_TEMP/update-server.sh" <<UPDATE
+          #!/usr/bin/env bash
+          set -euo pipefail
+          (
+            set -a
+            . "$RUNNER_TEMP/neopbx-stack-$stack_name/env"
+            set +a
+            nohup setsid "$RUNNER_TEMP/bin/neopbx-server" sip-keeper --socket /run/neopbx-sip-keeper/sock-b >"$RUNNER_TEMP/sip-keeper-b.log" 2>&1 </dev/null &
+          )
+          for _ in \$(seq 1 40); do
+            [ -S /run/neopbx-sip-keeper/sock-b ] && break
+            sleep 0.25
+          done
+          "$RUNNER_TEMP/bin/neopbx-server" sip-keeper drain
+          bash "$RUNNER_TEMP/restart-server.sh" 2
+          UPDATE
           pw="$(cat "$secrets_dir/e2e_password")"
           echo "::add-mask::$pw"
           {
@@ -3273,6 +3291,8 @@ jobs:
               echo "CALL_ENGINE_RESTART_CMD=bash $RUNNER_TEMP/restart-server.sh"
               echo "CALL_ENGINE_KEEPER_STATUS_CMD=$RUNNER_TEMP/bin/neopbx-server sip-keeper status"
               echo "CALL_ENGINE_ASTERISK_CONTAINER=$ast_container"
+              echo "CALL_ENGINE_UPDATE_CMD=bash $RUNNER_TEMP/update-server.sh"
+              echo "CALL_ENGINE_SERVER_LOG=$RUNNER_TEMP/neopbx-stack-$stack_name/logs/server.log"
             fi
           } >> "$GITHUB_ENV"
 
@@ -3287,7 +3307,9 @@ jobs:
 
       - name: The SIP keeper's log
         if: failure() && matrix.part == 'linux'
-        run: tail -n 80 "$RUNNER_TEMP/sip-keeper.log" || true
+        run: |
+          tail -n 80 "$RUNNER_TEMP/sip-keeper.log" || true
+          tail -n 40 "$RUNNER_TEMP/sip-keeper-b.log" 2>/dev/null || true
 
       # Fax against a second server with the simulated Asterisk, which plays
       # a sent fax page by page (integration_test/fax_test.dart).

@@ -569,6 +569,53 @@ void main() {
       await tester.tap(find.text('Hang up'));
       await waitUntil(tester, () => callService.current == null, label: 'call after the stall ended');
       await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
+
+      // 8f. An update (#2319): a newer SIP keeper starts beside the old one,
+      // the old one drains, and the server restarts. The app's call stays on
+      // the old keeper; once the call is over, the server moves the idle app
+      // to the newer keeper. The app takes the move's close (4013) as a lost
+      // connection and comes back; a call from B half a second after the
+      // close waits in the phone system until the app registered there, and
+      // rings here. The old keeper ends once the app's parked connection on
+      // it ran out.
+      if ((await control.get('/step/update-server'))['available'] == true) {
+        final answeredThrough = control.post('/step/ring-answer-b');
+        await typeAndCall('201');
+        await pumpWhileWaiting(tester, answeredThrough);
+        await waitUntil(tester, () => callService.current?.phase == CallPhase.active, label: 'call before the update');
+        debugPrint('desktop calling: update ${await pumpWhileWaiting(tester, control.post('/step/update-server'))}');
+        // The server moves nothing in its first minute, then looks every 10 s
+        await watchFor(const Duration(seconds: 80));
+        expect(callService.current?.phase, CallPhase.active, reason: 'the update ended the call');
+        expect(notReady, isEmpty, reason: 'the phone showed as not ready with a call up during the update');
+        await pumpWhileWaiting(tester, control.post('/step/verify-not-moved'));
+        await pumpWhileWaiting(tester, control.post('/step/verify-two-way'));
+        await tester.tap(find.text('Hang up'));
+        await waitUntil(tester, () => callService.current == null, label: 'call through the update ended');
+        await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
+        final opensBefore = steps('socketOpen');
+        final moved = control.post('/step/call-b-after-move', const <String, Object?>{
+          'target': '200',
+          'after_ms': 500,
+        });
+        debugPrint('desktop calling: moved ${await pumpWhileWaiting(tester, moved)}');
+        await waitUntil(
+          tester,
+          () => callService.current?.phase == CallPhase.incoming,
+          label: 'ringing right after the move',
+          timeout: const Duration(seconds: 20),
+        );
+        expect(steps('socketOpen'), greaterThan(opensBefore), reason: 'the app rang on its old socket');
+        await tester.tap(find.text('Answer'));
+        await waitUntil(tester, () => callService.current?.phase == CallPhase.active, label: 'answered after the move');
+        await pumpWhileWaiting(tester, control.post('/step/wait-b-answered'));
+        await pumpWhileWaiting(tester, control.post('/step/verify-two-way'));
+        await tester.tap(find.text('Hang up'));
+        await waitUntil(tester, () => callService.current == null, label: 'call after the move ended');
+        await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
+        final ended = control.post('/step/verify-old-keeper-ended');
+        debugPrint('desktop calling: old keeper ${await pumpWhileWaiting(tester, ended)}');
+      }
     }
 
     // 9. On a computer an emergency number goes through the phone system, as
