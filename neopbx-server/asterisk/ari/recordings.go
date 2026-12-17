@@ -3,6 +3,7 @@ package ari
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 
@@ -73,4 +74,14 @@ func (c *Client) DeleteStoredRecording(ctx context.Context, name string) error {
 		return asterisk.NewError("delete stored recording", asterisk.ErrInvalid, "a name is required")
 	}
 	return c.do(ctx, "delete stored recording", http.MethodDelete, "recordings/stored/"+seg(name), nil, nil, nil, nil)
+}
+
+// LiveRecording reports whether Asterisk still writes a recording (GET
+// /recordings/live/{name}).
+func (c *Client) LiveRecording(ctx context.Context, name string) (bool, error) {
+	err := c.do(ctx, "get live recording", http.MethodGet, "recordings/live/"+seg(name), nil, nil, nil, nil)
+	if errors.Is(err, asterisk.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
 }

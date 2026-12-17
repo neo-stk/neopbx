@@ -330,9 +330,13 @@ adopts the calls it can rebuild instead of ending them (#2016):
   database) says so with `Destinations.Wait` and `Ready`: until then the engine holds those
   takeovers and keeps their channels and bridges from the orphan clean-up, for at most 30 seconds.
   The resolver sees `Call.TakingOver` and skips checks meant for new entries.
+- A companion can hand its work over too (`CompanionTakeover`): its state rides in the snapshot
+  (rewritten with every save, or at once with `Call.SnapshotChanged`), and the new engine attaches
+  the companions of an adopted call at once and lets them `Resume` before their first `Changed`.
+  They claim what runs on in Asterisk with `AdoptRecordingFor` and `AdoptSnoopFor`. The recorder
+  does so with a running recording ([recording.md](recording.md#across-a-restart)).
 - Anything else is an orphan as before: a call that waited in a menu, or was in a transfer,
-  conference or park when the server stopped. A recording that ran keeps writing its
-  file in Asterisk, which the new server does not know.
+  conference or park when the server stopped.
 - Emergency calls are never ended as orphans and never left stuck. Their channels carry
   `NPBX_EMERGENCY=<call id>:<role>` from the moment the call becomes one (set on the legs that are
   up, and in the originate of legs dialled later), and an emergency call keeps a snapshot while its

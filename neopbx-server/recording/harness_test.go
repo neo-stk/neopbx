@@ -39,6 +39,7 @@ type harness struct {
 	done    chan struct{}
 	ids     int
 	alerts  []bool
+	cfg     engine.Config
 }
 
 func newHarness(t *testing.T, rules []Rule, change ...func(*Settings)) *harness {
@@ -92,15 +93,65 @@ func newEngineHarness(t *testing.T, rules []Rule, engineChange func(*engine.Conf
 	if engineChange != nil {
 		engineChange(&cfg)
 	}
-	h.eng, err = engine.New(cfg)
+	h.cfg = cfg
+	h.runEngine()
+	t.Cleanup(func() { h.stop(); <-h.done })
+	return h
+}
+
+func (h *harness) runEngine() {
+	h.t.Helper()
+	eng, err := engine.New(h.cfg)
 	if err != nil {
-		t.Fatal(err)
+		h.t.Fatal(err)
 	}
+	h.eng = eng
 	ctx, cancel := context.WithCancel(context.Background())
 	h.stop = cancel
-	go func() { _ = h.eng.Run(ctx); close(h.done) }()
-	t.Cleanup(func() { cancel(); <-h.done })
-	return h
+	done := make(chan struct{})
+	h.done = done
+	go func() { _ = eng.Run(ctx); close(done) }()
+}
+
+// restart stops the engine and the recording service as a server restart
+// does and starts fresh ones on the same Asterisk, store and media folder
+// (#2016).
+func (h *harness) restart() {
+	h.t.Helper()
+	h.stop()
+	<-h.done
+	h.startWith(h.newService())
+}
+
+// newService makes the recording service of a restarted server, with the
+// rules the running one has.
+func (h *harness) newService() *Service {
+	h.t.Helper()
+	svc, err := New(Options{Store: h.db, MediaDir: h.media, Secret: testSecret, Now: h.clk.Now,
+		Notice: func(key, objection string) ([]string, error) { return []string{"sound:" + key}, nil },
+		Logger: slog.New(slog.NewTextHandler(testLog{h.t}, nil))})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	rules := h.svc.rules()
+	svc.Sync(context.Background())
+	svc.rulesV.Store(&rules)
+	svc.CheckStorage(context.Background())
+	svc.SetPort(h.ast)
+	h.ast.SetObserver(svc.Observe)
+	return svc
+}
+
+// startWith starts a new engine with svc as the recording service; the
+// engine connects to Asterisk and takes the calls over.
+func (h *harness) startWith(svc *Service) {
+	h.t.Helper()
+	h.svc = svc
+	h.cfg.Companions = svc.Companions
+	h.runEngine()
+	h.ast.Disconnect()
+	h.ast.Reconnect()
+	h.settle()
 }
 
 func (h *harness) settle() {
