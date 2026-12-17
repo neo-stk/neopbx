@@ -1545,7 +1545,7 @@ func (s *Service) failsafeUp(ctx context.Context) bool {
 	lctx, cancel := context.WithTimeout(ctx, failsafeLookTimeout)
 	up, err := s.FailsafeCallsUp(lctx)
 	cancel()
-	now := s.clock.Now()
+	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err == nil {

@@ -671,3 +671,18 @@ func TestATableRemovedWhileAReloadIsHeldIsSeenWithinSeconds(t *testing.T) {
 		t.Error("nobody heard that the table was gone")
 	}
 }
+
+// The status says why a reload of Asterisk's list is held, as the link to
+// Asterisk reports it, so the Security page can name an Asterisk that does
+// not answer (P154e).
+func TestTheStatusSaysWhyAReloadIsHeld(t *testing.T) {
+	for _, reason := range []string{"", "calls", "no_answer"} {
+		b := &SIPBlocker{Reason: FirewallOff, HeldReason: func() string { return reason }}
+		if got := b.Status().ReloadHeld; got != reason {
+			t.Errorf("held for %q, the status says %q", reason, got)
+		}
+	}
+	if got := (&SIPBlocker{Reason: FirewallOff}).Status().ReloadHeld; got != "" {
+		t.Errorf("without a link to Asterisk the status says %q", got)
+	}
+}
