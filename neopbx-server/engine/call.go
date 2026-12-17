@@ -371,6 +371,10 @@ type Call struct {
 	// channels, adoptFailed set once a write failed (adopt.go).
 	adoptWritten string
 	adoptFailed  bool
+	// adoptQueued is the snapshot write that waits while adoptWriting is
+	// out (writeSnapshot).
+	adoptQueued  *snapshotWrite
+	adoptWriting bool
 	// adoptOn are the channels the last snapshot was written on.
 	adoptOn []asterisk.ChannelID
 	// takingOver is set while the application of an adopted call is made

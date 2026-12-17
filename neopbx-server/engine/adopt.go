@@ -332,29 +332,7 @@ func (c *Call) keepForAdoption() {
 	for _, l := range legs {
 		c.adoptOn = append(c.adoptOn, l.Channel)
 	}
-	var failed error
-	for _, l := range legs {
-		id := l.Channel
-		if err := c.Do("write the adoption snapshot", func(ctx context.Context, p asterisk.Port) error {
-			return p.SetVariable(ctx, id, AdoptVar, string(b))
-		}); err != nil && !errors.Is(err, asterisk.ErrNotFound) {
-			failed = err
-		}
-	}
-	if failed == nil {
-		return
-	}
-	c.adoptWritten = ""
-	for _, l := range legs {
-		id := l.Channel
-		_ = c.Do("clear the adoption snapshot", func(ctx context.Context, p asterisk.Port) error {
-			return p.SetVariable(ctx, id, AdoptVar, "")
-		})
-	}
-	if !c.adoptFailed {
-		c.adoptFailed = true
-		c.Logger().Warn("could not keep the call's adoption snapshot; a restart now ends the call", "bytes", len(b), "err", failed)
-	}
+	c.writeSnapshot(string(b), slices.Clone(c.adoptOn))
 }
 
 // clearSnapshot takes the last snapshot off the channels it was written
@@ -364,19 +342,75 @@ func (c *Call) clearSnapshot() {
 		return
 	}
 	c.adoptWritten = ""
+	var on []asterisk.ChannelID
 	for _, id := range c.adoptOn {
-		if l := c.e.legs[id]; l == nil || l.Gone {
-			continue
+		if l := c.e.legs[id]; l != nil && !l.Gone {
+			on = append(on, id)
 		}
-		_ = c.Do("clear the adoption snapshot", func(ctx context.Context, p asterisk.Port) error {
-			err := p.SetVariable(ctx, id, AdoptVar, "")
-			if errors.Is(err, asterisk.ErrNotFound) {
-				return nil
-			}
-			return err
-		})
 	}
 	c.adoptOn = nil
+	if len(on) > 0 {
+		c.writeSnapshot("", on)
+	}
+}
+
+// snapshotWrite is a value of AdoptVar for some of the call's channels.
+type snapshotWrite struct {
+	value string
+	on    []asterisk.ChannelID
+}
+
+// writeSnapshot sets AdoptVar on channels outside the engine's loop, as
+// StopRecordingLater does: Asterisk carries out a channel's variable
+// writes in the channel's own queue, after a playback on it ends (a menu's
+// greeting, a queue's prompt), and no other call may wait for that. The writes of a call go out one after the other; while
+// one is out only the latest of those that wait is sent. A snapshot that
+// cannot be written is taken off again, and the next save writes anew.
+func (c *Call) writeSnapshot(value string, on []asterisk.ChannelID) {
+	c.adoptQueued = &snapshotWrite{value: value, on: on}
+	if !c.adoptWriting {
+		c.nextSnapshotWrite()
+	}
+}
+
+func (c *Call) nextSnapshotWrite() {
+	w := c.adoptQueued
+	if w == nil {
+		return
+	}
+	c.adoptQueued, c.adoptWriting = nil, true
+	e := c.e
+	e.writesOut.Add(1)
+	port, parent, timeout := e.port, e.runCtx, e.cfg.CommandTimeout
+	go func() {
+		var failed error
+		for _, id := range w.on {
+			ctx, cancel := context.WithTimeout(parent, timeout)
+			err := port.SetVariable(ctx, id, AdoptVar, w.value)
+			cancel()
+			if err != nil && !errors.Is(err, asterisk.ErrNotFound) {
+				failed = err
+			}
+		}
+		if !e.post(func() {
+			defer e.writesOut.Add(-1)
+			c.adoptWriting = false
+			if failed != nil && w.value != "" && c.adoptWritten == w.value && c.adoptQueued == nil {
+				// The snapshot may be on some of the channels: off again,
+				// so a fresh engine never takes an old one; the next save
+				// writes anew
+				c.adoptWritten = ""
+				c.adoptQueued = &snapshotWrite{on: w.on}
+				if !c.adoptFailed {
+					c.adoptFailed = true
+					c.Logger().Warn("could not keep the call's adoption snapshot; a restart now ends the call", "bytes", len(w.value), "err", failed)
+				}
+			}
+			c.nextSnapshotWrite()
+		}) {
+			e.writesOut.Add(-1)
+		}
+	}()
 }
 
 // emergencyMark is a leg's EmergencyVar value.

@@ -228,6 +228,7 @@ func TestACallersNoHoldsAcrossARestart(t *testing.T) {
 				t.Fatal(err)
 			}
 			// The no is in the call's snapshot at once
+			h.settle()
 			app, _ := h.ast.Application(t.Context())
 			kept := false
 			for _, id := range app.Channels {

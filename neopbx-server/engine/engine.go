@@ -193,6 +193,8 @@ type Engine struct {
 	inbox   chan func()
 	done    chan struct{}
 	started atomic.Bool
+	// writesOut counts the snapshot writes out (writeSnapshot), for Sync.
+	writesOut atomic.Int64
 	// stopsOut counts the Asterisk requests sent outside the loop
 	// (recording stops, the SIP Call-ID reads) whose answer has not been
 	// handled (Sync waits for them).
@@ -431,7 +433,7 @@ func (e *Engine) Sync(ctx context.Context) error {
 		case <-e.done:
 			return ErrStopped
 		}
-		if e.stopsOut.Load() == 0 {
+		if e.stopsOut.Load() == 0 && e.writesOut.Load() == 0 {
 			return nil
 		}
 		// A request is out: wait for its answer to be handled.
