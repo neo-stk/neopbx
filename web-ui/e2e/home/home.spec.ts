@@ -269,20 +269,21 @@ test.describe('Setup guide advances from real server state', () => {
 			await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 			await expect(page).toHaveURL(/\/admin$/);
 
-			// Setup guide is shown with 1 of 4 done (shared trunk exists), Add numbers is the primary action
+			// Setup guide is shown with 0 of 4 done: the seeded line is switched on but never
+			// comes up on the test stack, and only a line that is up counts as connected (#833)
 			const main = page.getByRole('main');
-			await expect(main.getByText('1 of 4 steps done')).toBeVisible();
+			await expect(main.getByText('0 of 4 steps done')).toBeVisible();
 			await expect(main.locator('.btn-primary')).toHaveCount(1);
-			await expect(main.locator('.btn-primary')).toHaveText('Add numbers');
+			await expect(main.locator('.btn-primary')).toHaveText('Connect a line');
 			await expectNoAxeViolations(page);
 
 			// Clicking Add numbers navigates to Incoming calls, and going back without adding a number leaves step 2 undone
 			await main.getByRole('link', { name: 'Add numbers' }).click();
 			await expect(page).toHaveURL(/\/admin\/incoming-calls$/);
 			await page.goto(`${UI}/admin`);
-			await expect(main.getByText('1 of 4 steps done')).toBeVisible();
+			await expect(main.getByText('0 of 4 steps done')).toBeVisible();
 
-			// Create a real DID in the server for this department -> step 2 becomes done and primary moves to Add a person
+			// Create a real DID in the server for this department -> step 2 becomes done; the line stays the next step
 			const trunks = (await (await owner.ctx.get('/api/trunks')).json()) as {
 				data: { items: { id: string }[] };
 			};
@@ -295,10 +296,10 @@ test.describe('Setup guide advances from real server state', () => {
 			didId = did.id;
 
 			await page.reload();
-			await expect(main.getByText('2 of 4 steps done')).toBeVisible();
+			await expect(main.getByText('1 of 4 steps done')).toBeVisible();
 			await expect(main.getByText('1 number added.')).toBeVisible();
 			await expect(main.locator('.btn-primary')).toHaveCount(1);
-			await expect(main.locator('.btn-primary')).toHaveText('Add a person');
+			await expect(main.locator('.btn-primary')).toHaveText('Connect a line');
 		} finally {
 			if (didId) await write(owner, 'DELETE', `/api/dids/${didId}`).catch(() => {});
 			if (userId) await write(owner, 'DELETE', `/api/users/${userId}`).catch(() => {});
