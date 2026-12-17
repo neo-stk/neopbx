@@ -6559,6 +6559,7 @@
     "delete_title": "Vergadering verwijderen?",
     "deleted_done": "Vergadering {name} verwijderd.",
     "dial_in_bus_down": "Aan, maar de vergaderbus (Valkey) antwoordt niet: bellers horen dat vergaderingen niet beschikbaar zijn",
+    "dial_in_fence_down": "Aan, maar de audiopoorten van LiveKit SIP zijn niet tot deze machine beperkt (neopbx-meetings-fence heeft nftables nodig): bellers horen dat vergaderingen niet beschikbaar zijn",
     "dial_in_sip_down": "Aan, maar LiveKit SIP antwoordt niet: bellers horen dat vergaderingen niet beschikbaar zijn",
     "download_ics": "Uitnodiging downloaden",
     "edit_menu": "Bewerken…",

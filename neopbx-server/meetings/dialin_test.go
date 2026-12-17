@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -491,6 +493,18 @@ func TestDialInIsOfferedOnlyWhileLiveKitSIPAndTheBusAnswer(t *testing.T) {
 	}
 	if got := state(); got != DialInOK {
 		t.Fatalf("with both up: %s", got)
+	}
+	// The Docker install's fence (#2407): without its mark LiveKit SIP's
+	// RTP ports are not kept to this machine
+	w.svc.settings.FenceMark = filepath.Join(t.TempDir(), "ready")
+	if got := state(); got != DialInFenceDown {
+		t.Errorf("without the fence's mark: %s", got)
+	}
+	if err := os.WriteFile(w.svc.settings.FenceMark, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := state(); got != DialInOK {
+		t.Errorf("with the fence's mark: %s", got)
 	}
 	w.sfu.SetBusDown(true)
 	if got := state(); got != DialInBusUnreachable {

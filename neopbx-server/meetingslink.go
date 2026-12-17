@@ -18,8 +18,10 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/ivr"
 	"github.com/neodeskapp/neopbx/neopbx-server/meetings"
+	"github.com/neodeskapp/neopbx/neopbx-server/meetingsfence"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/prompts"
+	"github.com/neodeskapp/neopbx/neopbx-server/updater"
 )
 
 // meetingSettings are the process settings of meetings from the
@@ -33,7 +35,17 @@ func meetingSettings(cfg *config.Config) meetings.Settings {
 		DialIn: m.DialIn, SIPPort: m.SIPPort, SIPRTPStart: m.SIPRTPStart, SIPRTPEnd: m.SIPRTPEnd, BusAddress: m.BusAddress,
 		Recording: m.Recording, RecordingsDir: m.RecordingsDir,
 		WebhookURL: "http://" + net.JoinHostPort("127.0.0.1", strconv.Itoa(m.EventsPort)) + "/sfu-events",
+		FenceMark:  fenceMark(cfg),
 	}
+}
+
+// fenceMark: the Docker install keeps LiveKit SIP's RTP ports to this
+// machine with the meetings fence; the native install with its unit
+func fenceMark(cfg *config.Config) string {
+	if updater.ResolveKind(cfg.InstallKind, updater.InContainer) == updater.KindDocker {
+		return meetingsfence.Mark
+	}
+	return ""
 }
 
 // startMeetings makes the meetings service: the SFU's keys (made and

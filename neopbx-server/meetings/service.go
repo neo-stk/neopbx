@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -1442,23 +1443,35 @@ type Status struct {
 	On     bool   `json:"on"`
 	SFU    string `json:"sfu"`
 	DialIn bool   `json:"dial_in"`
-	// DialInState is DialInState's answer: off, ok, sip_unreachable or
-	// bus_unreachable
+	// DialInState is DialInState's answer: off, ok, fence_down,
+	// sip_unreachable or bus_unreachable
 	DialInState string `json:"dial_in_state"`
 	Recording   bool   `json:"recording"`
 	Live        int    `json:"live_meetings"`
+}
+
+// fenced: the meetings fence's mark is there, where the install has one
+func (s *Service) fenced() bool {
+	if s.settings.FenceMark == "" {
+		return true
+	}
+	_, err := os.Stat(s.settings.FenceMark)
+	return err == nil
 }
 
 // The answers of DialInState.
 const (
 	DialInOff            = "off"
 	DialInOK             = "ok"
+	DialInFenceDown      = "fence_down"
 	DialInSIPUnreachable = "sip_unreachable"
 	DialInBusUnreachable = "bus_unreachable"
 )
 
 // DialInState says whether dial-in by phone works now (#2257): off when
-// it is not set up; sip_unreachable when LiveKit SIP takes no connection
+// it is not set up; fence_down when the meetings fence has not written
+// its table (the Docker install's, #2407), so LiveKit SIP does not start;
+// sip_unreachable when LiveKit SIP takes no connection
 // on its SIP port; bus_unreachable when LiveKit cannot answer for SIP,
 // which it does over the bus (Valkey), or does not answer at all. The
 // answer is kept for ten seconds.
@@ -1487,7 +1500,9 @@ func (s *Service) DialInState(ctx context.Context) string {
 			return err
 		}
 	}
-	if err := check(cctx); err != nil {
+	if !s.fenced() {
+		state = DialInFenceDown
+	} else if err := check(cctx); err != nil {
 		state = DialInSIPUnreachable
 	} else if err := s.sfu.SIPReady(cctx); err != nil {
 		state = DialInBusUnreachable

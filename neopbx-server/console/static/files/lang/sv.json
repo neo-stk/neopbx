@@ -6559,6 +6559,7 @@
     "delete_title": "Ta bort mötet?",
     "deleted_done": "Mötet {name} har tagits bort.",
     "dial_in_bus_down": "På, men mötesbussen (Valkey) svarar inte: den som ringer hör att möten inte är tillgängliga",
+    "dial_in_fence_down": "På, men LiveKit SIP:s ljudportar är inte begränsade till den här maskinen (neopbx-meetings-fence behöver nftables): den som ringer hör att möten inte är tillgängliga",
     "dial_in_sip_down": "På, men LiveKit SIP svarar inte: den som ringer hör att möten inte är tillgängliga",
     "download_ics": "Ladda ned inbjudan",
     "edit_menu": "Redigera…",

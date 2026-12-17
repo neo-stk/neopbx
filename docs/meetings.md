@@ -278,6 +278,24 @@ COMPOSE_PROFILES=meetings
 in `.env` and `neopbx-docker.sh update`. Open the media ports (UDP 50000 to 50999, TCP 7881) in the
 firewall. The installer checks that they are free when meetings are on.
 
+LiveKit SIP opens each call's RTP socket on every address, on the 200 UDP ports after the media
+range. With `meetings-dial-in` the service `meetings-fence` keeps those ports to this machine
+(#2407):
+
+- It runs the server's image as root with `NET_ADMIN` alone, a read-only root and the host's
+  network. From `.env` it takes `NEOPBX_MEETINGS_RTC_PORT_START` and `_END`, read as two numbers,
+  and works out the ports as the server does.
+- It writes the table `inet neopbx_meetings_neopbx` with one rule: UDP to those ports that does not
+  come in on the loopback is dropped. Every ten seconds it checks the table is there and writes it
+  again if not, as after a firewall reload that flushed the ruleset. The table stays when the fence
+  stops; an update without the profile removes the fence and its table once LiveKit SIP is gone, and
+  so does `uninstall`.
+- Once the table is in it writes a mark into a folder in memory. LiveKit SIP's container starts its
+  program only after the mark, also after a reboot, when Docker starts the containers in no order.
+- `install` and `update` with the profile check first that nftables takes the table and stop with the
+  reason when it does not. The meetings page says when the fence is down (`dial_in_state`
+  `fence_down`), and callers hear that meetings are unavailable.
+
 ### The native install
 
 With `NEOPBX_MEETINGS=on` in `/etc/neopbx/neopbx.env`, `neopbx.sh install` and `update` fetch

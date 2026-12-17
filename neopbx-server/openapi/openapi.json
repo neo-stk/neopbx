@@ -90045,10 +90045,11 @@
             "enum": [
               "off",
               "ok",
+              "fence_down",
               "sip_unreachable",
               "bus_unreachable"
             ],
-            "description": "Whether dial-in by phone works now: off when it is not set up; sip_unreachable when LiveKit SIP takes no connection; bus_unreachable when LiveKit cannot answer for SIP over the bus (Valkey). Callers and dial-out are refused unless it is ok."
+            "description": "Whether dial-in by phone works now: off when it is not set up; fence_down when the Docker install's meetings fence has not kept LiveKit SIP's audio ports to this machine, so LiveKit SIP does not start; sip_unreachable when LiveKit SIP takes no connection; bus_unreachable when LiveKit cannot answer for SIP over the bus (Valkey). Callers and dial-out are refused unless it is ok."
           },
           "recording": {
             "type": "boolean"

@@ -6559,6 +6559,7 @@
     "delete_title": "Toplantı silinsin mi?",
     "deleted_done": "{name} toplantısı silindi.",
     "dial_in_bus_down": "Açık, ancak toplantı veri yolu (Valkey) yanıt vermiyor: arayanlar toplantıların kullanılamadığını duyar",
+    "dial_in_fence_down": "Açık, ancak LiveKit SIP'in ses bağlantı noktaları bu makineyle sınırlı değil (neopbx-meetings-fence için nftables gerekir): arayanlar toplantıların kullanılamadığını duyar",
     "dial_in_sip_down": "Açık, ancak LiveKit SIP yanıt vermiyor: arayanlar toplantıların kullanılamadığını duyar",
     "download_ics": "Daveti indir",
     "edit_menu": "Düzenle…",

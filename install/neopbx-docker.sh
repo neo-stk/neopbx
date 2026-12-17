@@ -343,6 +343,64 @@ remove_firewall_table() {
 		'nft list table inet neopbx_sip_neopbx >/dev/null 2>&1 && nft delete table inet neopbx_sip_neopbx || true' >/dev/null 2>&1 || true
 }
 
+# The meetings fence (#2407): with the profile meetings-dial-in, its own
+# container with NET_ADMIN alone keeps LiveKit SIP's RTP ports to this
+# machine with the table inet neopbx_meetings_neopbx, which it keeps when
+# it stops. LiveKit SIP starts only once it is in.
+FENCE_CONTAINER=neopbx-meetings-fence
+FENCE_TABLE=neopbx_meetings_neopbx
+
+# dial_in_profile: .env turns on the profile meetings-dial-in
+dial_in_profile() {
+	local p
+	p=$(env_get COMPOSE_PROFILES)
+	grep -qx meetings-dial-in <<<"$(tr -d ' ' <<<"$p" | tr , '\n')"
+}
+
+# check_meetings_fence: with dial-in, nftables must take the fence's table
+# (checked, not written), else the install or update stops before it
+# changes anything: LiveKit SIP would not start without it
+check_meetings_fence() {
+	dial_in_profile || return 0
+	local image out
+	image=$(image_of server)
+	[ -n "$image" ] || die "compose.yml names no server image."
+	if ! out=$(docker run --rm --network host --cap-drop ALL --cap-add NET_ADMIN \
+		-e NEOPBX_MEETINGS_RTC_PORT_START="$(env_get NEOPBX_MEETINGS_RTC_PORT_START)" \
+		-e NEOPBX_MEETINGS_RTC_PORT_END="$(env_get NEOPBX_MEETINGS_RTC_PORT_END)" \
+		--entrypoint /usr/local/bin/neopbx-server "$image" meetings-fence --try 2>&1); then
+		die "Dial-in by phone needs nftables on this host, which keeps LiveKit SIP's RTP ports to this machine: ${out:-no answer}" \
+			"Use a kernel with nf_tables, or remove meetings-dial-in from COMPOSE_PROFILES in $DIR/.env."
+	fi
+	ok "nftables takes the meetings fence's table"
+}
+
+# apply_meetings_fence: an update starts the fence with dial-in, and
+# removes it and its table without, once LiveKit SIP no longer runs
+apply_meetings_fence() {
+	if dial_in_profile; then
+		step "Updating the meetings fence"
+		compose up -d --no-deps meetings-fence
+		wait_healthy "$FENCE_CONTAINER"
+		return
+	fi
+	running neopbx-livekit-sip && return 0
+	if docker inspect "$FENCE_CONTAINER" >/dev/null 2>&1; then
+		step "Removing the meetings fence"
+		docker rm -f "$FENCE_CONTAINER" >/dev/null 2>&1 || true
+	fi
+	remove_fence_table
+}
+
+# remove_fence_table removes the fence's table like remove_firewall_table
+remove_fence_table() {
+	local image
+	image=$(image_of server)
+	[ -n "$image" ] || return 0
+	docker run --rm --network host --cap-drop ALL --cap-add NET_ADMIN --entrypoint /bin/sh "$image" -c \
+		"nft list table inet $FENCE_TABLE >/dev/null 2>&1 && nft delete table inet $FENCE_TABLE || true" >/dev/null 2>&1 || true
+}
+
 need_docker() {
 	command -v docker >/dev/null 2>&1 || die "Docker is not installed." "install.sh installs it from Docker's repository."
 	command -v setpriv >/dev/null 2>&1 || die "setpriv is missing." "Install the package util-linux."
@@ -1385,6 +1443,7 @@ cmd_install() {
 	get_images
 	pin_loaded_others
 	digest_notes
+	check_meetings_fence
 	step "Starting NeoPBX"
 	compose up -d
 	wait_healthy "$SERVER_CONTAINER" "$ASTERISK_CONTAINER"
@@ -2023,6 +2082,7 @@ cmd_update() {
 	get_images
 	pin_loaded_others
 	digest_notes
+	check_meetings_fence
 	local old_server
 	old_server=$(docker inspect -f '{{.Image}}' "$SERVER_CONTAINER" 2>/dev/null || true)
 	if [ -n "$old_server" ] && [ "$old_server" != "$(docker image inspect -f '{{.Id}}' "$(image_of server)" 2>/dev/null)" ]; then
@@ -2033,6 +2093,7 @@ cmd_update() {
 		step "Updating the firewall helper"
 		compose up -d --no-deps sip-firewall
 	fi
+	apply_meetings_fence
 	step "Updating the server"
 	if [ "$FIREWALL_CHANGED" = true ]; then
 		compose up -d --no-deps --force-recreate server
@@ -2242,8 +2303,10 @@ cmd_uninstall() {
 		# The firewall helper keeps its table when it stops: removed after it
 		compose down --volumes --remove-orphans
 		[ -f "$DIR/$FIREWALL_FILE" ] && remove_firewall_table
+		docker rm -f "$FENCE_CONTAINER" >/dev/null 2>&1 || true
+		remove_fence_table
 	else
-		docker rm -f "$SERVER_CONTAINER" "$ASTERISK_CONTAINER" "$KEEPER_CONTAINER" "$KEEPER_CONTAINER_B" "$FIREWALL_CONTAINER" >/dev/null 2>&1 || true
+		docker rm -f "$SERVER_CONTAINER" "$ASTERISK_CONTAINER" "$KEEPER_CONTAINER" "$KEEPER_CONTAINER_B" "$FIREWALL_CONTAINER" "$FENCE_CONTAINER" >/dev/null 2>&1 || true
 	fi
 	rm -f "$DIR/compose.yml" "$DIR/compose.yml.prev" "$DIR/neopbx-docker.sh" "$DIR/$FIREWALL_FILE" "$DIR/$ROLLBACK_FILE" "$DIR/$KEEPER_DRAINED_FILE"
 	if [ "$PURGE" = true ]; then

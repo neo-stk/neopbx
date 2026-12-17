@@ -6559,6 +6559,7 @@
     "delete_title": "Eliminar a reunião?",
     "deleted_done": "Reunião {name} eliminada.",
     "dial_in_bus_down": "Ativado, mas o barramento das reuniões (Valkey) não responde: quem liga ouve que as reuniões estão indisponíveis",
+    "dial_in_fence_down": "Ativado, mas as portas de áudio do LiveKit SIP não estão restritas a esta máquina (o neopbx-meetings-fence precisa de nftables): quem liga ouve que as reuniões estão indisponíveis",
     "dial_in_sip_down": "Ativado, mas o LiveKit SIP não responde: quem liga ouve que as reuniões estão indisponíveis",
     "download_ics": "Transferir convite",
     "edit_menu": "Editar…",

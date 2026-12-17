@@ -443,6 +443,106 @@ server_started=$(docker inspect -f '{{.State.StartedAt}}' $SERVER)
 fw_stop_check helper_stop helper_start helper_table
 [ "$(docker inspect -f '{{.State.StartedAt}}' $SERVER)" = "$server_started" ] || fail "the server was restarted with the helper"
 
+step "dial-in by phone: the meetings fence keeps LiveKit SIP's RTP ports to this machine (#2407)"
+keep_logs
+FENCE=neopbx-meetings-fence
+SIP=neopbx-livekit-sip
+FENCE_TABLE=neopbx_meetings_neopbx
+fence_table() {
+	docker run --rm --network host --cap-drop ALL --cap-add NET_ADMIN --entrypoint nft \
+		"$(docker inspect -f '{{.Config.Image}}' $SERVER)" list table inet "$FENCE_TABLE"
+}
+# set_env KEY VALUE: the one line that sets the key in .env
+set_env() {
+	sed -i -E "/^#? ?$1=/d" "$DIR/.env"
+	printf '%s=%s\n' "$1" "$2" >>"$DIR/.env"
+}
+set_env NEOPBX_MEETINGS on
+set_env NEOPBX_MEETINGS_DIAL_IN on
+set_env COMPOSE_PROFILES meetings,meetings-dial-in
+bash "$manager" update --images-from "$work/update1" --load-unchecked-images >"$work/update-dial-in.out" 2>&1 || {
+	cat "$work/update-dial-in.out"
+	fail "the update that turns dial-in on failed"
+}
+grep -q "nftables takes the meetings fence's table" "$work/update-dial-in.out" || fail "the update did not check nftables: $(cat "$work/update-dial-in.out")"
+[ "$(health $FENCE)" = healthy ] || fail "the fence is $(health $FENCE)"
+[ "$(caps $FENCE CapEff)" = 0000000000001000 ] && [ "$(caps $FENCE CapBnd)" = 0000000000001000 ] ||
+	fail "the fence holds $(caps $FENCE CapEff) (bounding $(caps $FENCE CapBnd)), not NET_ADMIN alone"
+[ "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}} {{.HostConfig.NetworkMode}}' $FENCE)" = "true host" ] ||
+	fail "the fence's root or network: $(docker inspect -f '{{.HostConfig.ReadonlyRootfs}} {{.HostConfig.NetworkMode}}' $FENCE)"
+[ "$(docker inspect -f '{{range .Mounts}}{{.Destination}} {{end}}' $FENCE)" = "/run/neopbx-meetings-fence " ] ||
+	fail "the fence mounts $(docker inspect -f '{{range .Mounts}}{{.Destination}} {{end}}' $FENCE)"
+grep -qF 'iifname != "lo" udp dport 51000-51199 drop' <<<"$(fence_table)" || fail "the fence's table: $(fence_table 2>&1)"
+pass "an update with dial-in starts the fence, which holds NET_ADMIN alone and drops UDP to 51000-51199 that does not come in on the loopback"
+(cd "$DIR" && docker compose up -d) >"$work/up-dial-in.out" 2>&1 || {
+	cat "$work/up-dial-in.out"
+	fail "docker compose up with dial-in failed"
+}
+sip_runs() { [ "$(docker exec $SIP cat /proc/1/comm 2>/dev/null)" = livekit-sip ]; }
+sip_waits() { [ "$(docker exec $SIP cat /proc/1/comm 2>/dev/null)" = sh ]; }
+wait_for "LiveKit SIP runs" 120 sip_runs
+sign_in
+dial_in_is() { grep -q "\"dial_in_state\":\"$1\"" <<<"$(curl -fsS -b "$work/jar" "$BASE/api/meetings/status")"; }
+wait_for "dial-in offered" 90 dial_in_is ok
+pass "LiveKit SIP runs once the fence is in, and the server offers dial-in"
+# A packet that comes in on another interface than the loopback: from a
+# container on Docker's bridge to the host's address there. A listener on
+# every address of the host, in LiveKit SIP's RTP ports and just after
+# them, gets what reaches it; the loopback is the control.
+gw=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
+[ -n "$gw" ] || fail "Docker's bridge has no gateway address"
+fence_got() {
+	local port=$1
+	rm -f "$work/fence-got"
+	python3 -c '
+import socket, sys
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.bind(("0.0.0.0", int(sys.argv[1])))
+s.settimeout(6)
+got = []
+try:
+    while True:
+        got.append(s.recvfrom(100)[0].decode().strip())
+except socket.timeout:
+    pass
+open(sys.argv[2], "w").write(" ".join(sorted(got)))' "$port" "$work/fence-got" &
+	local listener=$!
+	sleep 1
+	docker run --rm --network bridge --entrypoint /bin/sh "$(docker inspect -f '{{.Config.Image}}' $SERVER)" \
+		-c 'echo bridge | nc -u -w1 "$1" "$2"' _ "$gw" "$port" >/dev/null 2>&1 || true
+	python3 -c 'import socket, sys; socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"loopback", ("127.0.0.1", int(sys.argv[1])))' "$port"
+	wait "$listener" || true
+	cat "$work/fence-got" 2>/dev/null || echo "no log"
+}
+[ "$(fence_got 51200)" = "bridge loopback" ] || fail "past LiveKit SIP's RTP ports the listener did not get both packets: $(fence_got 51200)"
+[ "$(fence_got 51150)" = "loopback" ] || fail "the fence let UDP from $gw reach LiveKit SIP's RTP ports: $(fence_got 51150)"
+pass "UDP from Docker's bridge reaches port 51200 but not 51150, among LiveKit SIP's RTP ports; the loopback reaches both"
+# As after a reboot: no mark and no fence. LiveKit SIP waits for it, and
+# the server says why dial-in is not offered
+docker stop $FENCE >/dev/null
+rm -f "$(docker volume inspect -f '{{.Mountpoint}}' neopbx_meetings-fence)/ready"
+docker restart $SIP >/dev/null
+wait_for "LiveKit SIP waiting for the fence" 30 sip_waits
+grep -q "Waiting for the meetings fence" <<<"$(docker logs --since 1m $SIP 2>&1)" || fail "LiveKit SIP does not say what it waits for"
+wait_for "dial-in refused with the fence down" 60 dial_in_is fence_down
+docker start $FENCE >/dev/null
+wait_for "LiveKit SIP runs once the fence is back" 60 sip_runs
+wait_for "dial-in offered again" 60 dial_in_is ok
+pass "without the fence's mark LiveKit SIP waits and the server says fence_down; with the fence back both go on"
+# Dial-in off: the fence and its table go once LiveKit SIP is gone
+set_env NEOPBX_MEETINGS off
+set_env NEOPBX_MEETINGS_DIAL_IN off
+set_env COMPOSE_PROFILES ""
+docker rm -f $SIP neopbx-livekit neopbx-valkey >/dev/null
+bash "$manager" update --images-from "$work/update1" --load-unchecked-images >"$work/update-dial-in-off.out" 2>&1 || {
+	cat "$work/update-dial-in-off.out"
+	fail "the update that turns dial-in off failed"
+}
+docker inspect $FENCE >/dev/null 2>&1 && fail "the fence's container is still there"
+fence_table >/dev/null 2>&1 && fail "the table inet $FENCE_TABLE is still there"
+wait_for "the link after dial-in went" 60 connected
+pass "an update without dial-in removes the fence and its table"
+
 step "the way back from the last update that replaced the server (#123)"
 keep_logs
 # A session from after the update: the restore of the backup from before

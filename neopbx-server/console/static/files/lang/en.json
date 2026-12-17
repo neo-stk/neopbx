@@ -6559,6 +6559,7 @@
     "delete_title": "Delete the meeting?",
     "deleted_done": "Meeting {name} deleted.",
     "dial_in_bus_down": "On, but the meetings bus (Valkey) does not answer: callers hear that meetings are unavailable",
+    "dial_in_fence_down": "On, but LiveKit SIP's audio ports are not fenced to this machine (neopbx-meetings-fence needs nftables): callers hear that meetings are unavailable",
     "dial_in_sip_down": "On, but LiveKit SIP does not answer: callers hear that meetings are unavailable",
     "download_ics": "Download invitation",
     "edit_menu": "Edit…",

@@ -39,6 +39,10 @@ type Settings struct {
 	// SIPPort is LiveKit SIP's port on 127.0.0.1; SIPRTPStart to
 	// SIPRTPEnd its RTP ports, also on 127.0.0.1.
 	SIPPort, SIPRTPStart, SIPRTPEnd int
+	// FenceMark is the file the meetings fence writes once LiveKit SIP's
+	// RTP ports are kept to this machine (the Docker install's, #2407);
+	// empty where the install fences them otherwise
+	FenceMark string
 	// BusAddress is Valkey's address on 127.0.0.1, which LiveKit SIP and
 	// Egress need.
 	BusAddress string

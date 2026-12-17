@@ -6559,6 +6559,7 @@
     "delete_title": "Ștergi întâlnirea?",
     "deleted_done": "Întâlnirea {name} a fost ștearsă.",
     "dial_in_bus_down": "Activat, dar magistrala întâlnirilor (Valkey) nu răspunde: apelanții aud că întâlnirile nu sunt disponibile",
+    "dial_in_fence_down": "Activat, dar porturile audio ale LiveKit SIP nu sunt limitate la această mașină (neopbx-meetings-fence are nevoie de nftables): apelanții aud că întâlnirile nu sunt disponibile",
     "dial_in_sip_down": "Activat, dar LiveKit SIP nu răspunde: apelanții aud că întâlnirile nu sunt disponibile",
     "download_ics": "Descarcă invitația",
     "edit_menu": "Editează…",

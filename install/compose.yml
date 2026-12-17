@@ -67,6 +67,9 @@ services:
       # The SIP keeper's socket (#2016): the server hands the web caller's
       # calls to it, so they stay up while the server restarts
       - sip-keeper:/run/neopbx-sip-keeper
+      # The meetings fence's mark (#2407): with dial-in on, the server
+      # offers it only once the mark is there
+      - meetings-fence:/run/neopbx-meetings-fence:ro
     # The entrypoint starts as root only to give the folders above their
     # owner and mode (CHOWN, FOWNER, FSETID for the setgid bit), then runs
     # the server as neopbx (SETUID, SETGID) with one capability left:
@@ -207,6 +210,42 @@ services:
     read_only: true
     logging: *logging
 
+  # The meetings fence (#2407): LiveKit SIP opens each call's RTP socket
+  # on every address, so under the host network a firewall table keeps its
+  # RTP ports to this machine: UDP to them that does not come in on the
+  # loopback is dropped. The server's image runs it as root with
+  # NET_ADMIN alone, and it takes only the two media ports from .env. It
+  # writes a mark once the table is in; LiveKit SIP starts only after the
+  # mark, also after a reboot, and the server offers dial-in only while it
+  # is there. The table stays when the fence stops; neopbx-docker.sh
+  # removes it with dial-in.
+  meetings-fence:
+    image: *server-image
+    container_name: neopbx-meetings-fence
+    profiles: [meetings-dial-in]
+    network_mode: host
+    restart: unless-stopped
+    user: "0:0"
+    entrypoint: [/usr/local/bin/neopbx-server, meetings-fence, --instance, neopbx]
+    environment:
+      NEOPBX_MEETINGS_RTC_PORT_START: ${NEOPBX_MEETINGS_RTC_PORT_START:-}
+      NEOPBX_MEETINGS_RTC_PORT_END: ${NEOPBX_MEETINGS_RTC_PORT_END:-}
+    volumes:
+      - meetings-fence:/run/neopbx-meetings-fence
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    healthcheck:
+      test: [CMD, /usr/local/bin/neopbx-server, meetings-fence, --instance, neopbx, --check]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+    stop_grace_period: 15s
+    logging: *logging
+
   livekit-sip:
     image: ${LIVEKIT_SIP_IMAGE:-livekit/sip}:${LIVEKIT_SIP_TAG:-v1.25.0@sha256:92361877818f865ece21c171b9703a4c68b133136a3e721f86dda42984c9c400}
     container_name: neopbx-livekit-sip
@@ -214,11 +253,32 @@ services:
     network_mode: host
     restart: unless-stopped
     user: "5061:5061"
-    depends_on: [valkey, livekit]
+    depends_on:
+      valkey:
+        condition: service_started
+      livekit:
+        condition: service_started
+      meetings-fence:
+        condition: service_healthy
+    # The image's own command, once the fence's mark is there: Docker
+    # starts containers after a reboot in no order
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        if [ ! -f /run/neopbx-meetings-fence/ready ]; then
+          echo "Waiting for the meetings fence (neopbx-meetings-fence) to keep the RTP ports to this machine"
+          until [ -f /run/neopbx-meetings-fence/ready ]; do sleep 1; done
+        fi
+        exec "$$@"
+      - livekit-sip
+      - livekit-sip
+      - --config=/sip/config.yaml
     environment:
       SIP_CONFIG_FILE: /var/lib/neopbx/meetings/sip.yaml
     volumes:
       - ${DATA_ROOT:-./data}/neopbx/meetings:/var/lib/neopbx/meetings:ro
+      - meetings-fence:/run/neopbx-meetings-fence:ro
     tmpfs:
       - /tmp
     cap_drop: [ALL]
@@ -271,3 +331,11 @@ volumes:
       type: tmpfs
       device: tmpfs
       o: uid=0,gid=5061,mode=0750,size=1m
+  # The meetings fence's mark: in memory, so gone after a reboot until the
+  # fence has written its table again
+  meetings-fence:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: uid=0,gid=0,mode=0755,size=1m
