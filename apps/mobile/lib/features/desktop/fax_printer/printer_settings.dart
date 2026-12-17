@@ -112,7 +112,7 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
         if (enabled && fixed != false && defaultTargetPlatform == TargetPlatform.windows)
           LineRow(
             key: const ValueKey('desktop-fax-preview-ready'),
-            icon: FaxIcons.fax,
+            icon: NeoIcons.clock,
             label: l10n.desktopFaxPreviewReadySwitch,
             subtitle: previewReady ? null : l10n.desktopFaxPreviewReadyOff,
             switchValue: previewReady,
