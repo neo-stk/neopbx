@@ -75186,6 +75186,11 @@
           "outgoing_off": {
             "type": "boolean",
             "description": "True for a trunk of an emergency call whose outgoing calls are off and that nobody chose for emergency calls: it is tried only after every trunk with outgoing calls on. Left out when false."
+          },
+          "second_server": {
+            "type": "string",
+            "enum": ["after", "first"],
+            "description": "What the call does with the line's second server: after, right after the line; first, first while the line runs on it (emergency calls), the line right after. Left out for a line without one, and outside trunk.view."
           }
         }
       },
@@ -75455,6 +75460,11 @@
           "hides_caller_id": {
             "type": "boolean",
             "description": "True for a line that cannot send the emergency caller ID (chosen before that was refused): its calls show the line's own number, whatever caller_id says. Left out when false."
+          },
+          "second_server": {
+            "type": "string",
+            "enum": ["after", "first"],
+            "description": "What the call does with the line's second server: after, right after the line; first, first while the line runs on it, the line right after. Left out for a line without one, and for a line the person may not see."
           }
         }
       },

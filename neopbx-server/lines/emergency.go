@@ -81,6 +81,12 @@ type EmergencyHop struct {
 	// (a line chosen before the check of #921): its calls show the line's
 	// own number, whatever CallerID says (P42a (3)). Left out when false.
 	HidesCallerID bool `json:"hides_caller_id,omitempty"`
+	// SecondServer says what the call does with the line's second server
+	// (#213, #2359): SecondAfter tries it right after the line,
+	// SecondFirst first (the line runs on it), and the line's first
+	// right after. Left out for a line without one, and for a line the
+	// person may not see.
+	SecondServer string `json:"second_server,omitempty"`
 }
 
 // EmergencyRoute is what an emergency call of one kind of caller does:
@@ -150,6 +156,30 @@ type PlanInput struct {
 	Callers []CallerSource
 	// Sites are the sites the person may see.
 	Sites []SiteSource
+	// OnSecond reports a line that runs on its second server; nil for
+	// none.
+	OnSecond func(trunkID string) bool
+}
+
+// What an emergency call does with a line's second server
+// (EmergencyHop.SecondServer).
+const (
+	SecondAfter = "after"
+	SecondFirst = "first"
+)
+
+// SecondServerOf says what an emergency call does with a line's second
+// server: "" for a line without one, SecondFirst while the line runs on
+// it (onSecond, nil for none), else SecondAfter. The engine tries them so
+// (engine.OutboundDial).
+func SecondServerOf(r *engine.Routing, trunkID string, onSecond func(string) bool) string {
+	if r == nil || !r.Trunks[trunkID].Second {
+		return ""
+	}
+	if onSecond != nil && onSecond(trunkID) {
+		return SecondFirst
+	}
+	return SecondAfter
 }
 
 // CallerSource is an extension, and its devices, as the engine knows
@@ -188,7 +218,8 @@ func Plan(in PlanInput) EmergencyPlanAnswer {
 		for _, c := range r.EmergencyTrunks(u, dev, "") {
 			if in.SeesLine(c.TrunkID) {
 				er.Lines = append(er.Lines, EmergencyHop{TrunkID: c.TrunkID, CallerID: c.CallerIDE164, LastResort: c.LastResort,
-					OutgoingOff: c.OutgoingOff, HidesCallerID: r.Trunks[c.TrunkID].HidesCallerID})
+					SecondServer: SecondServerOf(r, c.TrunkID, in.OnSecond),
+					OutgoingOff:  c.OutgoingOff, HidesCallerID: r.Trunks[c.TrunkID].HidesCallerID})
 				continue
 			}
 			er.HiddenLines++

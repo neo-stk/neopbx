@@ -177,7 +177,16 @@ export function emergencyLinesText(
 			continue;
 		}
 		flush();
-		parts.push(lineName(hop.trunk_id));
+		const line = lineName(hop.trunk_id);
+		// The line's second server (#213): right after it, or first while
+		// the line runs on it
+		parts.push(
+			hop.second_server === 'first'
+				? t('lines.emergency_second_first', { line })
+				: hop.second_server === 'after'
+					? t('lines.emergency_second_after', { line })
+					: line
+		);
 	}
 	flush();
 	return parts.join(t('lines.rule_then'));
