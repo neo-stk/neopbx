@@ -196,6 +196,10 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	}
 	logging.Setup(cfg.LogFormat, cfg.LogLevel)
 	serverzone.Set(cfg.TimeZone)
+	if err := sipws.CheckMoveCalm(os.Getenv, cfg.MailSinkDir); err != nil {
+		log.Printf("FATAL: %v", err)
+		return exitFailed
+	}
 	if err := checkPorts(startListeners(cfg)); err != nil {
 		log.Printf("FATAL: %v", err)
 		return exitFailed

@@ -863,3 +863,29 @@ func TestAnEmergencyCallFromAnotherDeviceOfTheExtensionKeepsTheDevice(t *testing
 		t.Fatalf("after the hour the app did not move: close %d", code)
 	}
 }
+
+// The calm's override is a test stack's only: a server without a mail sink
+// refuses to start with it, since it shortens the hour after anything the
+// failsafe may have done.
+func TestOnlyATestStackMayShortenTheCalm(t *testing.T) {
+	env := func(v string) func(string) string {
+		return func(k string) string {
+			if k == MoveCalmEnv {
+				return v
+			}
+			return ""
+		}
+	}
+	if err := CheckMoveCalm(env(""), ""); err != nil {
+		t.Errorf("refused without the variable: %v", err)
+	}
+	if err := CheckMoveCalm(env("20s"), ""); err == nil {
+		t.Error("a server that is no test stack may shorten the calm")
+	}
+	if err := CheckMoveCalm(env("20s"), "/tmp/mail"); err != nil {
+		t.Errorf("the test stack may not shorten the calm: %v", err)
+	}
+	if err := CheckMoveCalm(env("soon"), "/tmp/mail"); err == nil {
+		t.Error("a value that is no duration was taken")
+	}
+}

@@ -3,6 +3,7 @@ package sipws
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"sort"
 	"strconv"
@@ -152,8 +153,27 @@ func (m *keeperMove) over() bool {
 
 // MoveCalmEnv shortens the hour of calm before moves (calm) on a test
 // stack, whose update test cannot wait an hour: a Go duration. Never set
-// on a server people call from.
+// on a server people call from; CheckMoveCalm refuses it there.
 const MoveCalmEnv = "NEOPBX_TEST_KEEPER_MOVE_CALM"
+
+// CheckMoveCalm refuses MoveCalmEnv on a server that is not a test stack:
+// it shortens the hour that keeps a device in place after anything the
+// server could not see, emergency calls in the failsafe among them. A
+// test stack writes its mails into a folder (NEOPBX_MAIL_SINK_DIR, given
+// as mailSink) instead of sending them, which no server people use does.
+func CheckMoveCalm(getenv func(string) string, mailSink string) error {
+	v := getenv(MoveCalmEnv)
+	if v == "" {
+		return nil
+	}
+	if mailSink == "" {
+		return fmt.Errorf("%s is set, which only a test stack may use (it shortens the hour moves off an old SIP keeper wait after the start); remove it, or run as a test stack with NEOPBX_MAIL_SINK_DIR", MoveCalmEnv)
+	}
+	if d, err := time.ParseDuration(v); err != nil || d <= 0 {
+		return fmt.Errorf("%s=%q is no positive Go duration", MoveCalmEnv, v)
+	}
+	return nil
+}
 
 // MoveFromOldKeepers moves idle devices off old SIP keepers until ctx
 // ends. calls nil moves nothing.
