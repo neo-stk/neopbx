@@ -31,6 +31,13 @@ final class FaxWakeLink extends DesktopLink {
   const FaxWakeLink();
 }
 
+/// The uninstaller asks the running app to quit (`neopbx.exe --quit`,
+/// #2351). Only a program on this computer can start the app with it: it is
+/// no link a web page can open.
+final class QuitRequest extends DesktopLink {
+  const QuitRequest();
+}
+
 /// A phone link from another program: `tel:`, `callto:` or `sip:`. It never
 /// calls by itself: the app asks first.
 final class PhoneLink extends DesktopLink {
@@ -59,6 +66,7 @@ final _phoneScheme = RegExp(r'^(tel|callto|sips?):(?://)?([^?;#]*)', caseSensiti
 DesktopLink? classifyDesktopLink(String raw) {
   final text = raw.trim();
   if (text.isEmpty || text.length > 4096) return null;
+  if (text == '--quit') return const QuitRequest();
   final lower = text.toLowerCase();
   if (lower == 'neopbx-fax://printouts' || lower == 'neopbx-fax://printouts/') return const FaxWakeLink();
   if (lower.startsWith('neopbx://enrol') || lower.startsWith('neopbx://invite')) return SetupLink(text);

@@ -17,6 +17,7 @@ import '../../../design/design.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../calls/call_providers.dart';
 import '../../chat/chat_providers.dart';
+import '../../fax/fax_providers.dart';
 import '../../push/push_providers.dart';
 import '../../recent/recent_providers.dart';
 import '../../settings/settings_providers.dart';
@@ -233,6 +234,21 @@ final desktopQuitProvider = Provider<Future<bool> Function()>((ref) {
 
   return () => decision ??= decide();
 });
+
+/// The uninstaller asks the app to quit (`neopbx.exe --quit`, #2351): it
+/// quits as Quit does, and asks nothing. During a call, while a fax is being
+/// sent, or while a hang-up has not reached its server after a few seconds,
+/// it stays: the uninstaller then removes nothing and says why. True when it
+/// quit.
+final quitForUninstallProvider = Provider<Future<bool> Function()>(
+  (ref) => () async {
+    if (ref.read(callStateSourceProvider).current != null || ref.read(faxUploadsProvider) > 0) return false;
+    final hangups = ref.read(waitingHangupsProvider);
+    if (hangups.hasPendingHangups && !await hangups.sendWaitingHangups(const Duration(seconds: 5))) return false;
+    await ref.read(desktopWindowProvider).quit();
+    return true;
+  },
+);
 
 /// Quit's question when a hang-up has not reached the server: true when the
 /// person quits all the same (#2324).

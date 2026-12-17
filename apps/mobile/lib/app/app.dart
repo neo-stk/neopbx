@@ -83,6 +83,8 @@ class _NeoPbxAppState extends ConsumerState<NeoPbxApp> {
           }),
         );
         printer.woken();
+      case QuitRequest():
+        unawaited(ref.read(quitForUninstallProvider)());
       case final PhoneLink link:
         // Phone links off (the person's choice or the administrator's): a
         // link the system still hands over is not taken.
