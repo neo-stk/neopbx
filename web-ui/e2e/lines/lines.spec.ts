@@ -100,7 +100,9 @@ test.describe('Providers', () => {
 			reason: 'registered',
 			since: new Date().toISOString(),
 			since_at_least: false,
-			calls_up: 0
+			calls_up: 0,
+			server: '',
+			server_since: null
 		};
 		await page.route('**/api/trunks/states*', async (route) => {
 			const res = await route.fetch();

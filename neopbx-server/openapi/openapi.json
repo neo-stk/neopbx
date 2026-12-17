@@ -73873,7 +73873,8 @@
           "outbound_proxy",
           "outbound_proxy_port",
           "inbound_source",
-          "inbound_header"
+          "inbound_header",
+          "second_server"
         ],
         "additionalProperties": false,
         "properties": {
@@ -73900,7 +73901,8 @@
           "outbound_proxy": { "type": "string", "description": "A host every request of the trunk goes through, for a registrar that is a SIP domain reached through a proxy. Empty for none." },
           "outbound_proxy_port": { "type": "integer", "description": "The proxy's port; 0 leaves it to DNS." },
           "inbound_source": { "type": "string", "description": "Where the provider puts the dialled number: request_uri (also when empty), to, or header." },
-          "inbound_header": { "type": "string", "description": "The SIP header that holds the dialled number when inbound_source is header, such as P-Called-Party-ID." }
+          "inbound_header": { "type": "string", "description": "The SIP header that holds the dialled number when inbound_source is header, such as P-Called-Party-ID." },
+          "second_server": { "anyOf": [{ "$ref": "#/components/schemas/SecondServer" }, { "type": "null" }], "description": "The line's second server; null for none." }
         },
         "description": "The fields of a trunk made by hand."
       },
@@ -73931,7 +73933,33 @@
           "outbound_proxy": { "type": "string", "description": "A host every request of the trunk goes through, for a registrar that is a SIP domain reached through a proxy. Empty for none." },
           "outbound_proxy_port": { "type": "integer", "description": "The proxy's port; 0 leaves it to DNS." },
           "inbound_source": { "type": "string", "description": "Where the provider puts the dialled number: request_uri (also when empty), to, or header." },
-          "inbound_header": { "type": "string", "description": "The SIP header that holds the dialled number when inbound_source is header, such as P-Called-Party-ID." }
+          "inbound_header": { "type": "string", "description": "The SIP header that holds the dialled number when inbound_source is header, such as P-Called-Party-ID." },
+          "second_server": { "anyOf": [{ "$ref": "#/components/schemas/SecondServerIn" }, { "type": "null" }], "description": "The line's second server; null or missing for none." }
+        }
+      },
+      "SecondServer": {
+        "type": "object",
+        "required": ["host", "port", "outbound_proxy", "outbound_proxy_port", "register"],
+        "additionalProperties": false,
+        "properties": {
+          "host": { "type": "string", "description": "The second server's host name or address." },
+          "port": { "type": "integer", "description": "Its port; 0 for the transport's default or DNS SRV." },
+          "outbound_proxy": { "type": "string", "description": "A host every request to the second server goes through. Empty for none." },
+          "outbound_proxy_port": { "type": "integer", "description": "The proxy's port; 0 leaves it to DNS." },
+          "register": { "type": "string", "enum": ["on_failure", "always"], "description": "When a line that signs in registers at the second server: on_failure only while the first fails, always at both all the time. A line that does not sign in ignores it." }
+        },
+        "description": "A line's second server at the same provider, with the line's own sign-in: calls from its address are the line's, and a line that signs in registers there too, always or while the first fails."
+      },
+      "SecondServerIn": {
+        "type": "object",
+        "required": ["host"],
+        "additionalProperties": false,
+        "properties": {
+          "host": { "type": "string", "description": "The second server's host name or address." },
+          "port": { "type": "integer", "description": "Its port; 0 for the transport's default or DNS SRV." },
+          "outbound_proxy": { "type": "string", "description": "A host every request to the second server goes through. Empty for none." },
+          "outbound_proxy_port": { "type": "integer", "description": "The proxy's port; 0 leaves it to DNS." },
+          "register": { "type": "string", "enum": ["", "on_failure", "always"], "description": "When a line that signs in registers at the second server: on_failure only while the first fails, always at both all the time (also when empty). A line that does not sign in ignores it." }
         }
       },
       "TrunkInputsIn": {
@@ -74042,6 +74070,8 @@
           "reason",
           "since",
           "since_at_least",
+          "server",
+          "server_since",
           "host",
           "port",
           "transport",
@@ -74106,6 +74136,16 @@
             "type": "boolean",
             "description": "True when nothing tells when the state began: since is then when the server first saw it, and the state began then or earlier."
           },
+          "server": {
+            "type": "string",
+            "enum": ["", "first", "second"],
+            "description": "For a line with a second server, the server it is on: first or second. Empty for a line without one, and while the line is off or the phone engine is off or not connected."
+          },
+          "server_since": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the line moved to the server it is on; null when it has not moved since the server started, and for a line without a second server."
+          },
           "host": {
             "type": "string",
             "description": "The provider's address the line uses (a template's own address, or the host given by hand)."
@@ -74131,7 +74171,9 @@
           "reason",
           "since",
           "since_at_least",
-          "calls_up"
+          "calls_up",
+          "server",
+          "server_since"
         ],
         "additionalProperties": false,
         "properties": {
@@ -74181,6 +74223,16 @@
           "calls_up": {
             "type": "integer",
             "description": "The live calls on the line."
+          },
+          "server": {
+            "type": "string",
+            "enum": ["", "first", "second"],
+            "description": "For a line with a second server, the server it is on: first or second. Empty for a line without one, and while the line is off or the phone engine is off or not connected."
+          },
+          "server_since": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the line moved to the server it is on; null when it has not moved since the server started, and for a line without a second server."
           }
         }
       },
@@ -79411,6 +79463,7 @@
               "phone_engine_off",
               "phone_login_pending",
               "lines_down",
+              "lines_on_second_server",
               "emergency",
               "people_unreachable",
               "voicemail_full",

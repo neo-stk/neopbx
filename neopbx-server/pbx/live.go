@@ -59,12 +59,16 @@ func (s *Service) liveTrunks() {
 	}
 	out := map[string]live.Registration{}
 	if m := s.regs.Load(); m != nil {
-		for name, status := range *m {
+		// A line registered at its second server is registered (#213)
+		for name, status := range lineRegistrations(*m) {
 			out[name] = live.Registration{Status: status}
 		}
 	}
 	s.mu.Lock()
 	for name, up := range s.st.trunkReach {
+		if _, second := secondOf(name); second {
+			continue
+		}
 		reg := out[name]
 		reach := up
 		reg.Reachable = &reach

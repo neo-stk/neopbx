@@ -98,6 +98,10 @@ const (
 	// what needs the newer one stays off until it is updated.
 	AttentionAsteriskOutdated = "asterisk_outdated"
 	AttentionLinesDown        = "lines_down"
+	// AttentionLinesOnSecondServer: lines that registered at their second
+	// server because the first failed (#213); details names, and name and
+	// since for one.
+	AttentionLinesOnSecondServer = "lines_on_second_server"
 	// AttentionEmergency: emergency calls have no line (critical) or no
 	// chosen line (warning); details gap is lines.EmergencyGap's word.
 	AttentionEmergency         = "emergency"
@@ -459,6 +463,9 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		var downIDs []int64
 		var downNames []string
 		var downStates []lines.State
+		var secondIDs []int64
+		var secondNames []string
+		var secondStates []lines.State
 		registeredCount := 0
 		enabledCount := 0
 		firstEnabledID := int64(0)
@@ -474,6 +481,11 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			if firstEnabledID == 0 {
 				firstEnabledID = t.ID
 				firstEnabledName = t.Name
+			}
+			if states[i].Server == pbx.ServerSecond && states[i].State != lines.StateOff {
+				secondIDs = append(secondIDs, t.ID)
+				secondNames = append(secondNames, t.Name)
+				secondStates = append(secondStates, states[i])
 			}
 			switch states[i].State {
 			case lines.StateUp:
@@ -511,6 +523,23 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 			}
 			attention = append(attention, AttentionItem{
 				Kind: AttentionLinesDown, Severity: SeverityCritical, Count: len(downIDs),
+				Href: href, Details: details,
+			})
+		}
+		if len(secondIDs) > 0 {
+			href := "/admin/lines"
+			if len(secondIDs) == 1 {
+				href = "/admin/lines/providers/" + idText(secondIDs[0])
+			}
+			details := map[string]string{"names": joinTop(secondNames, 3)}
+			if len(secondNames) == 1 {
+				details["name"] = secondNames[0]
+				if secondStates[0].ServerSince != nil {
+					details["since"] = httpx.ISOTime(secondStates[0].ServerSince.Time)
+				}
+			}
+			attention = append(attention, AttentionItem{
+				Kind: AttentionLinesOnSecondServer, Severity: SeverityWarning, Count: len(secondIDs),
 				Href: href, Details: details,
 			})
 		}
@@ -776,7 +805,7 @@ func kindRank(kind string) int {
 	switch kind {
 	case AttentionPhoneEngineDown, AttentionPhoneEngineOff, AttentionPhoneConfigNotLoaded:
 		return 0
-	case AttentionLinesDown, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort,
+	case AttentionLinesDown, AttentionLinesOnSecondServer, AttentionEmergency, AttentionNumberEmergency, AttentionDialCodeEmergency, AttentionSiteEmergencyLine, AttentionRTPBlockedPort,
 		AttentionRTPTooSmall, AttentionMusicUnreadable, AttentionPhoneLoginPending, AttentionAsteriskOutdated:
 		return 1
 	case AttentionPeopleUnreachable:

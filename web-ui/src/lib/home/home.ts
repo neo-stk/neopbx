@@ -157,6 +157,20 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 					: t('home.att_lines_down_detail_generic');
 			return { title, detail, actionLabel: t('home.att_lines_action') };
 		}
+		case 'lines_on_second_server': {
+			const name = d.name ?? '';
+			const title =
+				item.count === 1 && name
+					? t('home.att_lines_second_named', { name })
+					: tn('home.att_lines_second_one', 'home.att_lines_second_other', item.count);
+			const since =
+				item.count === 1 && d.since ? ` ${t('lines.on_second_since')} ${formatDateTime(d.since)}.` : '';
+			return {
+				title,
+				detail: t('home.att_lines_second_detail') + since,
+				actionLabel: t('home.att_lines_action')
+			};
+		}
 		case 'emergency': {
 			// What an emergency call does, as the server reads the engine's order
 			const gap = d.gap ?? '';

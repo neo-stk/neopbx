@@ -788,6 +788,14 @@ func CheckTrunkHosts(cfg astconf.Config, allowed []string) error {
 				return fmt.Errorf("calls: trunk %s registers at %q, which is no address of the sandbox and no name under .invalid; call tests never reach a real provider", tr.ID, tr.Host)
 			}
 		}
+		if sec := tr.Second; sec != nil {
+			// A line's second server (#213), or its proxy, is the
+			// simulator too
+			hosts = append(hosts, sec.Host)
+			if sec.OutboundProxy != "" {
+				hosts[len(hosts)-1] = sec.OutboundProxy
+			}
+		}
 		for _, h := range hosts {
 			ip, err := netip.ParseAddr(h)
 			if err != nil || !ok[ip.String()] {

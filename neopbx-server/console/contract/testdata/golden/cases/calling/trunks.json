@@ -131,6 +131,7 @@
          "outbound_proxy": "",
          "outbound_proxy_port": 0,
          "port": 5060,
+         "second_server": null,
          "srtp": false,
          "t38": false,
          "username": ""
@@ -180,6 +181,7 @@
          "outbound_proxy": "",
          "outbound_proxy_port": 0,
          "port": 0,
+         "second_server": null,
          "srtp": false,
          "t38": false,
          "username": ""
@@ -263,6 +265,7 @@
          "outbound_proxy": "",
          "outbound_proxy_port": 0,
          "port": 5060,
+         "second_server": null,
          "srtp": false,
          "t38": false,
          "username": ""
@@ -320,6 +323,7 @@
          "outbound_proxy": "",
          "outbound_proxy_port": 0,
          "port": 0,
+         "second_server": null,
          "srtp": false,
          "t38": false,
          "username": ""
@@ -404,6 +408,7 @@
          "outbound_proxy": "",
          "outbound_proxy_port": 0,
          "port": 5060,
+         "second_server": null,
          "srtp": false,
          "t38": false,
          "username": ""
@@ -461,6 +466,7 @@
          "outbound_proxy": "",
          "outbound_proxy_port": 0,
          "port": 0,
+         "second_server": null,
          "srtp": false,
          "t38": false,
          "username": ""
@@ -510,6 +516,7 @@
          "outbound_proxy": "",
          "outbound_proxy_port": 0,
          "port": 0,
+         "second_server": null,
          "srtp": false,
          "t38": false,
          "username": ""

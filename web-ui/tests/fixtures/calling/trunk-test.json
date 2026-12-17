@@ -14,7 +14,9 @@
 			"reason": "",
 			"since": null,
 			"since_at_least": false,
-			"calls_up": 0
+			"calls_up": 0,
+			"server": "",
+			"server_since": null
 		}
 	}
 }

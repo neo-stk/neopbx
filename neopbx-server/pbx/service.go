@@ -320,6 +320,10 @@ type Service struct {
 	regMu sync.Mutex
 	// regs holds the outbound registrations' states, by endpoint name.
 	regs atomic.Pointer[map[string]string]
+	// seconds holds the lines with a second server, by trunk id, under
+	// secMu (second.go, #213).
+	secMu   sync.Mutex
+	seconds map[string]*secondServer
 	// leftOut holds the trunks the last written apply left out, with the
 	// refused address their host name led to (#112).
 	leftOut atomic.Pointer[map[string]netip.Addr]
@@ -933,6 +937,8 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 		}
 		model.Asterisk = astconf.WithoutTrunks(model.Asterisk, out)
 	}
+	// A line on its second server registers there (#213)
+	model.Asterisk.Trunks = s.noteSecondServers(model.Asterisk.Trunks)
 	files, err := astconf.Render(model.Asterisk)
 	if err != nil {
 		return fail(ErrCodeInvalid, err)
