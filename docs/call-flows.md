@@ -251,6 +251,25 @@ most 50) and `callflow.allow_http` open more; they need `server.config` and a st
 sessions (`GET` and `PATCH /api/call-flows/settings`). Answers are read up to the node's byte limit
 and cut there.
 
+### Across a restart
+
+A call in a flow goes on when the server restarts or updates (#2016) while the flow plays to the
+caller or waits for their keys, at these steps:
+
+| Step | After the restart |
+|---|---|
+| play | its prompts play again from their start |
+| menu | it asks again, with all its tries |
+| input | it asks again for the whole entry |
+| disconnect | the goodbye plays again, then the call ends |
+| transfer | the destination's own takeover applies (an extension that rings, a queue, a park slot, a menu) |
+
+The flow keeps its variables, its rounds of loops, its path and its time limit. A call at any
+other step ends at a restart as before: a request, a lookup, a mail, a message, a recording,
+speech, a consent question, a step that sets variables, or a flow run by another one (a sub-flow)
+or going on after a call it put through. When the flows cannot be read from the database at the
+start, the engine keeps the callers and tries again every two seconds, for up to 30 seconds.
+
 ### Messages across calls
 
 The limit per call above bounds one call. Across calls, the texts, mails, team chat posts and

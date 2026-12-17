@@ -4,6 +4,7 @@ package calls_test
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
@@ -745,6 +747,72 @@ func TestACallerInAMenuStaysInItAcrossARestart(t *testing.T) {
 	must(t, err)
 	if seg := ivrSegment(t, rec); seg.Result != ivr.ResultKey || seg.Detail != "1" {
 		t.Errorf("segment %+v", seg)
+	}
+	pbx.AssertIdle(ctx)
+}
+
+// A caller in a call flow stays in it across a server restart (#2016),
+// with the server's destinations (flows and extensions rung by their
+// status, made again on each engine start): the caller is asked for the
+// order number again, the flow asks the shop and puts the caller through
+// to bob, and the flow's path holds the step once.
+func TestACallerInAFlowStaysInItAcrossARestart(t *testing.T) {
+	t.Parallel()
+	sh := startShop(t)
+	flows := flowStore{1: {Flow: callflows.Flow{ID: 1, Number: "700", DepartmentID: 1, PublishedVersion: 1},
+		Program: orderLine(t, sh.addr), Secrets: map[string]string{"shop_key": "shop-test-key"},
+		Hosts: map[string]string{"shop_key": callflows.HostOf("http://" + sh.addr)}}}
+	speaker := callflows.ToneSpeaker{Dir: flowToneDir, Tones: map[string]float64{"ivr.welcome": flowMenuTone,
+		"flow.enter_digits": flowInputTone, "general.goodbye": flowByeTone}}
+	rt := &callflows.Runtime{Flows: flows, Speaker: speaker, Requests: callflows.HTTPRequester{
+		Settings: func(context.Context) (callflows.Settings, error) {
+			return callflows.Settings{AllowedNetworks: []string{"127.0.0.1"}, AllowHTTP: true}, nil
+		}}}
+	s := flowOutsideSetup("")
+	s.Engine = func(p *calls.PBX, cfg *engine.Config) {
+		dests := engine.NewDestinations(20 * time.Second)
+		forwarding.Register(dests, forwarding.Options{Source: forwarding.NewMemorySource()})
+		dests.Register(callflows.Kind, rt)
+		cfg.Destinations = dests
+	}
+	pbx := calls.Start(t, s)
+	t.Cleanup(rt.Wait)
+	files := map[string][]byte{}
+	for _, hz := range speaker.Frequencies() {
+		files[fmt.Sprintf("neopbx/flow-test/%d.wav", int(hz))] = sandbox.ToneWAV([]float64{hz}, 4*time.Second)
+	}
+	must(t, pbx.Asterisk.Put(pbx.Context(), sandbox.Upload{Dir: "/var/lib", Files: files}))
+	ctx := pbx.WaitRegistered()
+	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
+	must(t, err)
+	out, err := outside.Dial(ctx, flowDID)
+	must(t, err)
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.Hears(ctx, flowMenuTone))
+	must(t, out.SendDTMF(ctx, "1"))
+	must(t, out.Hears(ctx, flowInputTone))
+	time.Sleep(time.Second)
+
+	pbx.StopEngine()
+	pbx.StartEngine()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	// The prompt for the order number plays again from its start
+	must(t, out.Hears(ctx, flowInputTone))
+	must(t, out.SendDTMF(ctx, "4711#"))
+	in, err := pbx.Phone("b1").WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.HearsOnly(ctx, pbx.Phone("b1").Tone()))
+	must(t, in.HearsOnly(ctx, outside.Tone()))
+	must(t, out.Hangup(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	if seg := flowSegment(t, rec); seg.Result != callflows.ResultTransfer || seg.Detail != "start,menu,pin,shop,known,bob" {
+		t.Errorf("segment %+v", seg)
+	}
+	if got := sh.requests(); len(got) != 1 {
+		t.Errorf("the shop got %v", got)
 	}
 	pbx.AssertIdle(ctx)
 }

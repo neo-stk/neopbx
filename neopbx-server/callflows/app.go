@@ -79,6 +79,8 @@ type app struct {
 	// record, for the path of steps that ran after the call ended.
 	segment   int
 	afterCall string
+	// call is the call in the flow, for its takeover snapshot.
+	call *engine.Call
 }
 
 func (a *app) Name() string { return "call_flow" }
@@ -95,6 +97,7 @@ func (a *app) trace(c *engine.Call, event, port, detail string) {
 }
 
 func (a *app) Enter(c *engine.Call) {
+	a.call = c
 	// The music of a transfer or a parked call stops: the caller hears the
 	// flow alone
 	c.StopBridgeMusic()
@@ -821,6 +824,8 @@ func safeName(s string) string {
 }
 
 func (a *app) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
+	// Where the call is in the flow holds across a restart (#2016)
+	defer c.SnapshotChanged()
 	if (a.st == stDone && a.next == nil) || a.expire(c) {
 		return
 	}
@@ -1009,6 +1014,7 @@ func (a *app) expire(c *engine.Call) bool {
 }
 
 func (a *app) Timer(c *engine.Call, name string) {
+	defer c.SnapshotChanged()
 	if a.st == stDone || a.expire(c) {
 		return
 	}
