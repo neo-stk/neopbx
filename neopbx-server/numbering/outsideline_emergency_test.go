@@ -1,6 +1,7 @@
 package numbering
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -228,4 +229,50 @@ func lineDigits(p *Plan, l OutsideLine) []string {
 		}
 	}
 	return out
+}
+
+// On a server whose departments are in several countries the failsafe
+// takes every country's codes off before any country's emergency number
+// (asterisk/astconf, through PresentationCodesOf), and EmergencyReadingOf,
+// with which the engine's journal judges a call the failsafe took, reads
+// the same (#329): France's 3651 before Germany's 110, Germany's codes
+// before France's 15, and the forms of every country with the first
+// country's number where two share a form.
+func TestASeveralCountriesReadingTakesEveryCountrysCodes(t *testing.T) {
+	for _, pair := range [][2]string{{"DE", "FR"}, {"FR", "DE"}, {"CH", "FR"}, {"AT", "DE"}} {
+		var plans []*Plan
+		for _, c := range pair {
+			p, err := Get(c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			plans = append(plans, p)
+		}
+		read := EmergencyReadingOf(plans, []OutsideLine{{Prefix: "9"}})
+		codes := PresentationCodesOf(plans)
+		for i, p := range plans {
+			for _, code := range append([]string{""}, codes...) {
+				for _, n := range p.EmergencyPlan.Numbers {
+					want := n
+					if i > 0 {
+						if first, ok := plans[0].EmergencyForms()[n]; ok {
+							want = first
+						}
+					}
+					for _, in := range []string{code + n, code + "9" + n} {
+						if got, ok := read(in); !ok || got != want {
+							t.Errorf("%v: %q reads as %q %v, want %q", pair, in, got, ok, want)
+						}
+					}
+				}
+			}
+		}
+		for _, p := range plans {
+			for _, code := range p.PresentationCodes() {
+				if !slices.Contains(codes, code) {
+					t.Errorf("%v: %s's code %q is not among %v", pair, p.Country, code, codes)
+				}
+			}
+		}
+	}
 }

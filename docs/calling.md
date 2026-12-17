@@ -605,7 +605,17 @@ A number of the emergency list, dialled from any device in any state:
 - carries the emergency caller ID of the device, else of the extension, else of the department,
   else of the server, always shown;
 - is never queued behind anything, and is journalled with `emergency: true` and the direction
-  `emergency`.
+  `emergency`. So is one the engine hands to the failsafe because it cannot read the store: it
+  judges the number as the failsafe does (every company's outside lines, the countries of the
+  server and of its departments, and every one of those countries' codes that hide or show the
+  number, `numbering.EmergencyReadingOf`, which the failsafe's codes come from too). A help line is
+  one as dialled or as it goes out ("9147" through an outside-line 9 is 147), and its record leaves
+  out the number. Right after a start, before the server read the store once, the engine has no
+  routing data to judge by: the journal then keeps the call open, as one still under way, with no
+  number and no direction, and judges it within a second of the first routing data, also when
+  the call has ended by then. Meanwhile no report or filter counts it under a direction, as an
+  ordinary call or as an emergency call. A server that stops before it read the store leaves the
+  record open, and the next start closes it as interrupted, still without a number or direction.
 
 The same data generates the failsafe (asterisk-config.md): the server's emergency route and, for a
 device whose route differs (its department's trunk first, or a caller ID of its own), a route of

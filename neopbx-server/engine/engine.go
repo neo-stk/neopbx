@@ -58,7 +58,6 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/internal/clock"
-	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // Config is what the engine is made of. Asterisk, Directory and Journal
@@ -187,8 +186,14 @@ type Engine struct {
 	clock clock.Clock
 	log   *slog.Logger
 	sink  Sink
-	// plan is the number plan of the last routing data read (helpline.go).
-	plan atomic.Pointer[numbering.Plan]
+	// seen is the last routing data read with a number plan
+	// (helpline.go): calls the failsafe takes are judged by it.
+	seen atomic.Pointer[Routing]
+	// unjudged are the final records of calls handed to the failsafe
+	// before any routing data was read; judgeTimer looks for the data
+	// (helpline.go, #329).
+	unjudged   []*Call
+	judgeTimer *timer
 
 	inbox   chan func()
 	done    chan struct{}

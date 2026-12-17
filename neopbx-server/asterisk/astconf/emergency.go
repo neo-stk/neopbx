@@ -76,18 +76,13 @@ func emergencyAliases(e Emergency) map[string]string {
 // presentationCodes are the codes that hide or show the caller's number
 // in the countries' plans, longest first, without repeats.
 func presentationCodes(countries []string) []string {
-	seen := map[string]bool{}
-	var out []string
+	var plans []*numbering.Plan
 	for _, c := range countries {
 		if p := emergencyPlan(c); p != nil {
-			for _, code := range p.PresentationCodes() {
-				if !seen[code] {
-					seen[code] = true
-					out = append(out, code)
-				}
-			}
+			plans = append(plans, p)
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return len(out[i]) > len(out[j]) })
-	return out
+	// The same codes the engine's journal reads a failsafe call with
+	// (numbering.EmergencyReadingOf, #329)
+	return numbering.PresentationCodesOf(plans)
 }

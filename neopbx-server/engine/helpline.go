@@ -2,6 +2,8 @@ package engine
 
 import (
 	"errors"
+	"slices"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
@@ -55,13 +57,110 @@ func (e *Engine) isHelpLine(number string) bool {
 // lastPlan returns the number plan of the current routing data, else of
 // the last routing data read.
 func (e *Engine) lastPlan() *numbering.Plan {
+	if r := e.lastRouting(); r != nil {
+		return r.Plan
+	}
+	return nil
+}
+
+// lastRouting returns the current routing data, else the last read; nil
+// when none with a number plan was ever read.
+func (e *Engine) lastRouting() *Routing {
 	ctx, cancel := e.command()
 	defer cancel()
 	if r, err := e.routing(ctx); err == nil && r != nil && r.Plan != nil {
-		e.plan.Store(r.Plan)
-		return r.Plan
+		e.seen.Store(r)
+		return r
 	}
-	return e.plan.Load()
+	return e.seen.Load()
+}
+
+// failsafeReading reads a dialled number as the failsafe does on a
+// server with these routing data: the plans of the server's country and
+// of the departments' own, every company's outside lines (P153a) and the
+// codes of every country before the number (numbering.EmergencyReadingOf,
+// which the failsafe's codes come from too).
+func failsafeReading(r *Routing) func(string) (string, bool) {
+	plans := []*numbering.Plan{r.Plan}
+	countries := make([]string, 0, len(r.DepartmentCountry))
+	for _, c := range r.DepartmentCountry {
+		if c != r.Plan.Country && !slices.Contains(countries, c) {
+			countries = append(countries, c)
+		}
+	}
+	slices.Sort(countries)
+	for _, c := range countries {
+		if p, err := numbering.Get(c); err == nil {
+			plans = append(plans, p)
+		}
+	}
+	return numbering.EmergencyReadingOf(plans, AllOutsideLines(r.Outbound))
+}
+
+// judgeFailsafe sets in rec what the failsafe made of the number a call
+// handed to it dialled, with routing data r (#329): an emergency call
+// with the number that went out, a help line without its number, else
+// the number as dialled. It reports whether it is a help line.
+func judgeFailsafe(rec *CallRecord, number string, r *Routing) (helpLine bool) {
+	to := number
+	if n, ok := failsafeReading(r)(number); ok {
+		// The failsafe passes it out as an emergency call: the journal
+		// says so, as for one the engine placed
+		rec.Emergency, rec.Direction, rec.Anonymous = true, DirectionEmergency, false
+		to = n
+	}
+	// A help line is one as dialled or as it goes out ("9147", P86)
+	for _, n := range []string{number, to} {
+		if _, ok := r.Plan.HelpLine(n); ok {
+			rec.HelpLine, rec.To = true, Party{}
+			return true
+		}
+	}
+	rec.To = Party{Number: to}
+	return false
+}
+
+// unjudgedRetry is how often the engine looks for routing data to judge
+// the calls it holds back.
+const unjudgedRetry = time.Second
+
+// holdUnjudged holds back the record of a call handed to the failsafe
+// before any routing data was read: the journal keeps the call open,
+// without a number, until judgeHeld judges it (#329). Every save of the
+// call meanwhile waits too.
+func (e *Engine) holdUnjudged(c *Call) {
+	if !slices.Contains(e.unjudged, c) {
+		e.unjudged = append(e.unjudged, c)
+	}
+	if e.judgeTimer == nil {
+		e.judgeTimer = e.after(unjudgedRetry, e.judgeHeld)
+	}
+}
+
+// judgeHeld judges and saves the calls holdUnjudged holds back once
+// routing data is there, and looks again later while it is not.
+func (e *Engine) judgeHeld() {
+	e.judgeTimer = nil
+	r := e.lastRouting()
+	if r == nil {
+		e.judgeTimer = e.after(unjudgedRetry, e.judgeHeld)
+		return
+	}
+	held := e.unjudged
+	e.unjudged = nil
+	for _, c := range held {
+		number := c.judgeLater
+		c.judgeLater = ""
+		if judgeFailsafe(&c.rec, number, r) {
+			// Its record leaves out the number, as for every call to a
+			// help line (scrubHelpLine)
+			c.helpLine = true
+		}
+		if c.rec.Emergency {
+			c.Logger().Warn("emergency call taken by the failsafe", "number", e.loggable(c.rec.To.Number))
+		}
+		c.save()
+	}
 }
 
 // loggable is number as the engine's log may write it: "help_line" for a
