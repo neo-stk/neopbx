@@ -1,5 +1,5 @@
 <!--
-  Add or change a backup target (backup.run): its name and kind, then the
+  Add or change a backup target (backup.restore): its name and kind, then the
   fields of the kind (a folder's path; an SFTP server's host, port, user,
   password or key, folder and trusted host key; S3 storage's endpoint,
   region, bucket, prefix and keys), and the private networks it may reach.

@@ -476,6 +476,8 @@
   "desktopEnrolReplaceNote": "mobile.desktop.enrol_replace_note",
   "desktopFaxBackgroundOff": "mobile.desktop.fax_background_off",
   "desktopFaxBackgroundSwitch": "mobile.desktop.fax_background_switch",
+  "desktopFaxPreviewReadyOff": "mobile.desktop.fax_preview_ready_off",
+  "desktopFaxPreviewReadySwitch": "mobile.desktop.fax_preview_ready_switch",
   "desktopFaxNotSaved": "mobile.desktop.fax_not_saved",
   "desktopFaxPopupAdd": "mobile.desktop.fax_popup_add",
   "desktopFaxPopupAnother": "mobile.desktop.fax_popup_another",

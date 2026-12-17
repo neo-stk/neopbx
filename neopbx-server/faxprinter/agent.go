@@ -17,9 +17,12 @@ import (
 //   - SignedOut: the person signed out of every phone system and the queue
 //     stays for prints that wait in it. The print waits in the system's
 //     queue, and nothing opens the app.
+//   - PreviewOff ("Keep the fax preview ready" off): no renderer waits for
+//     the next print on Windows (WarmRenderer); each print starts its own.
 type AgentMode struct {
-	OpenApp   bool `json:"open_app"`
-	SignedOut bool `json:"signed_out"`
+	OpenApp    bool `json:"open_app"`
+	SignedOut  bool `json:"signed_out"`
+	PreviewOff bool `json:"preview_off,omitempty"`
 }
 
 const agentModeFile = "agent-mode.json"

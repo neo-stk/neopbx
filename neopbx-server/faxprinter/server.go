@@ -59,6 +59,9 @@ type Server struct {
 	WakeEvery time.Duration
 	// Quit ends the program at sign-in (POST /app/agent/quit); nil where the app's end ends it.
 	Quit func()
+	// Preview turns the renderer that waits for the next print on or off (POST /app/preview); nil where
+	// nothing waits.
+	Preview func(ready bool)
 	// Dir is the printer's folder: where the program at sign-in keeps its
 	// AgentMode, and where jobs held in CUPS are noted (P145).
 	Dir string
@@ -603,6 +606,23 @@ func (s *Server) app(w http.ResponseWriter, r *http.Request) {
 		if err := s.setMode(func(m *AgentMode) { m.OpenApp = *in.OpenApp }); err != nil {
 			plain(w, 500, "The mode was not saved.")
 			return
+		}
+		w.WriteHeader(204)
+	case path == "/preview" && r.Method == http.MethodPost:
+		// The app's setting "Keep the fax preview ready": a renderer waits loaded for the next print, or none
+		var in struct {
+			Ready *bool `json:"ready"`
+		}
+		if json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&in) != nil || in.Ready == nil {
+			plain(w, 400, "Bad request.")
+			return
+		}
+		if err := s.setMode(func(m *AgentMode) { m.PreviewOff = !*in.Ready }); err != nil {
+			plain(w, 500, "The setting was not saved.")
+			return
+		}
+		if s.Preview != nil {
+			s.Preview(*in.Ready)
 		}
 		w.WriteHeader(204)
 	case path == "/agent/quit" && r.Method == http.MethodPost && s.Quit != nil:

@@ -56,6 +56,11 @@ class _Link implements PrinterLink {
   @override
   Future<void> setMode({required bool openApp}) async => modes.add(openApp);
 
+  final previewReady = <bool>[];
+
+  @override
+  Future<void> setPreviewReady(bool ready) async => previewReady.add(ready);
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

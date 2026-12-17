@@ -151,6 +151,11 @@ class _Printer implements PrinterLink {
   @override
   Future<void> setMode({required bool openApp}) async => modes.add(openApp);
 
+  final previewReady = <bool>[];
+
+  @override
+  Future<void> setPreviewReady(bool ready) async => previewReady.add(ready);
+
   @override
   Future<bool> proven() async => true;
 
@@ -1416,6 +1421,49 @@ void main() {
     await tester.tap(background);
     await _settle(tester);
     expect(container.read(desktopSettingsProvider).value?.faxBackground, isFalse);
+  }, variant: linux);
+
+  testWidgets('Windows: "Keep the fax preview ready" reaches the printer at its start and when it changes', (
+    tester,
+  ) async {
+    final printer = _Printer();
+    final container = await _desktop(tester, printer, FakeFaxRepository());
+    await _settle(tester);
+    // Each printer the app follows hears the setting: on by default
+    expect(printer.previewReady, [true]);
+    container.read(stripProvider.notifier).show(StripSection.settings);
+    await _settle(tester);
+    await openSettingsTopic(tester, 'fax');
+    final ready = find.byKey(const ValueKey('desktop-fax-preview-ready'));
+    await tester.dragUntilVisible(ready, find.byType(SettingsScreen), const Offset(0, -200));
+    await _settle(tester);
+    expect(find.descendant(of: ready, matching: find.text('Keep the fax preview ready')), findsOneWidget);
+    await tester.tap(ready);
+    await _settle(tester);
+    expect(container.read(desktopSettingsProvider).value?.faxPreviewReady, isFalse);
+    expect(printer.previewReady, [true, false]);
+    expect(
+      find.descendant(of: ready, matching: find.text('Printouts take about a second longer to show.')),
+      findsOneWidget,
+    );
+    await tester.tap(ready);
+    await _settle(tester);
+    expect(printer.previewReady, [true, false, true]);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('elsewhere no renderer waits, so the preview setting is not offered', (tester) async {
+    final printer = _Printer();
+    final container = await _desktop(tester, printer, FakeFaxRepository());
+    container.read(stripProvider.notifier).show(StripSection.settings);
+    await _settle(tester);
+    await openSettingsTopic(tester, 'fax');
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('desktop-fax-printer')),
+      find.byType(SettingsScreen),
+      const Offset(0, -200),
+    );
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('desktop-fax-preview-ready')), findsNothing);
   }, variant: linux);
 
   testWidgets('with the printer at sign-in Settings no longer say printouts wait while the app is closed', (

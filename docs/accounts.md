@@ -159,8 +159,8 @@ add new ones to the list, a role's defaults and this table in the same change.
 | `audit.view` | audit | department | Read the audit log. |
 | `log.view` | logs | system | Read the event and activity logs. |
 | `backup.view` | backup | system | See backups and their schedule. |
-| `backup.run` | backup | system | Make backups, download them without keys, and manage the schedule and targets. |
-| `backup.restore` | backup | system | Download backups with keys, upload backups and restore them. Only the owner holds it by default (#263). |
+| `backup.run` | backup | system | Make backups and download them without keys, and change the schedule. |
+| `backup.restore` | backup | system | Make and download backups with keys, upload backups and restore them, and manage backup targets. Only the owner holds it by default (#263). |
 | `server.config` | settings | system | Change the server's settings, security and updates. |
 | `metrics.view` | - | system | Read GET /metrics. |
 
