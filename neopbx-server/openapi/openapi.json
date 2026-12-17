@@ -78544,7 +78544,8 @@
               "phone_config_not_loaded",
               "site_emergency_line",
               "asterisk_outdated",
-              "emergency_line_caller_id"
+              "emergency_line_caller_id",
+              "plain_http_open"
             ]
           },
           "severity": {
