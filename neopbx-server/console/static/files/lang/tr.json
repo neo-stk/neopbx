@@ -3136,6 +3136,8 @@
     "try_anonymous": "Arayanın numarasını gizle",
     "try_caller_id": "gösterilen numara {number}",
     "try_caller_id_own_line": "gösterilen numara: hattın kendi numarası, başka numara gönderemez",
+    "try_device": "Telefon",
+    "try_device_any": "Belirli bir telefon yok",
     "try_dials": "{number} arar",
     "try_emergency_note": "Bir acil aramanın hangi hattı ve arayan numarasını kullanacağını gösterir. Hiçbir numara aranmaz.",
     "try_emergency_title": "Acil aramayı dene",

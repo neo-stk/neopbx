@@ -101,6 +101,45 @@ describe('DestinationPicker', () => {
 });
 
 describe('TryNumber', () => {
+	test('a phone picked sends its id, and the page says where the emergency caller ID comes from', async () => {
+		const phone = {
+			id: '41',
+			extension_id: destinations.data.items[0]!.id,
+			department_id: '1',
+			name: 'Hamburg desk',
+			kind: 'desk_phone',
+			transport: 'udp',
+			sip_username: 'dev-41',
+			emergency_caller_id: '',
+			enabled: true,
+			credential_expires_at: null,
+			client_kind: '',
+			last_seen_at: null,
+			created_at: '2026-12-01T08:00:00.000Z',
+			updated_at: '2026-12-01T08:00:00.000Z'
+		};
+		const calls = serve(
+			at('GET', '/api/destinations', () => destinations),
+			at('GET', '/api/devices', () => ({
+				success: true,
+				data: { items: [phone], total: 1, limit: 500, offset: 0 }
+			})),
+			at('POST', '/api/emergency/dry-run', () => ({
+				success: true,
+				data: { ...dryRun.data, kind: 'emergency', emergency: true, number: '112', caller_id_source: 'site' }
+			}))
+		);
+		render(TryNumber, { emergency: true, number: '112' });
+		await screen.findByRole('option', { name: 'Hamburg desk' });
+		await fireEvent.change(screen.getByRole('combobox', { name: en.callrules.try_device }), {
+			target: { value: '41' }
+		});
+		await fireEvent.click(screen.getByRole('button', { name: 'Try' }));
+		expect(await screen.findByText(en.callrules.try_source_site)).toBeInTheDocument();
+		const sent = calls.find((c) => c.method === 'POST')?.body as Record<string, unknown>;
+		expect(sent.device_id).toBe('41');
+	});
+
 	test('keeps two hidden lines in order without inventing a caller ID', async () => {
 		const visible = dryRun.data.trunks[0]!;
 		const hidden = { ...visible, trunk_id: '', trunk_name: '', carries_caller_id: false };

@@ -3136,6 +3136,8 @@
     "try_anonymous": "Ukryj numer dzwoniącego",
     "try_caller_id": "prezentowany numer {number}",
     "try_caller_id_own_line": "prezentowany numer: własny numer linii, innego nie może wysłać",
+    "try_device": "Telefon",
+    "try_device_any": "Bez konkretnego",
     "try_dials": "wybiera {number}",
     "try_emergency_note": "Pokazuje, którą linię i numer dzwoniącego wybrałoby połączenie alarmowe. Nic nie jest wybierane.",
     "try_emergency_title": "Sprawdź połączenie alarmowe",

@@ -3136,6 +3136,8 @@
     "try_anonymous": "Piilota soittajan numero",
     "try_caller_id": "näytettävä numero {number}",
     "try_caller_id_own_line": "näytettävä numero: linjan oma numero, se ei voi lähettää muuta",
+    "try_device": "Puhelin",
+    "try_device_any": "Ei tiettyä",
     "try_dials": "valitsee {number}",
     "try_emergency_note": "Näyttää, minkä linjan ja soittajan numeron hätäpuhelu käyttäisi. Mitään ei soiteta.",
     "try_emergency_title": "Kokeile hätäpuhelua",

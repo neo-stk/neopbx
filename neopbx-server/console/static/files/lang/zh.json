@@ -3136,6 +3136,8 @@
     "try_anonymous": "隐藏来电号码",
     "try_caller_id": "显示号码 {number}",
     "try_caller_id_own_line": "显示号码：线路自己的号码，无法发送其他号码",
+    "try_device": "电话",
+    "try_device_any": "不指定",
     "try_dials": "拨打 {number}",
     "try_emergency_note": "显示紧急呼叫会使用哪条线路和主叫号码。不会拨出任何号码。",
     "try_emergency_title": "试拨紧急呼叫",

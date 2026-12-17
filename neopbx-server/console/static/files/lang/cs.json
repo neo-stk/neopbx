@@ -3136,6 +3136,8 @@
     "try_anonymous": "Skrýt číslo volajícího",
     "try_caller_id": "zobrazované číslo {number}",
     "try_caller_id_own_line": "zobrazované číslo: vlastní číslo linky, jiné poslat nemůže",
+    "try_device": "Telefon",
+    "try_device_any": "Žádný konkrétní",
     "try_dials": "volí {number}",
     "try_emergency_note": "Ukáže, kterou linku a číslo volajícího by tísňové volání použilo. Nic se nevytáčí.",
     "try_emergency_title": "Vyzkoušet tísňové volání",

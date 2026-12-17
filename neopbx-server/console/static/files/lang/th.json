@@ -3136,6 +3136,8 @@
     "try_anonymous": "ซ่อนหมายเลขผู้โทร",
     "try_caller_id": "หมายเลขที่แสดง {number}",
     "try_caller_id_own_line": "หมายเลขที่แสดง: หมายเลขของสายเอง ส่งหมายเลขอื่นไม่ได้",
+    "try_device": "โทรศัพท์",
+    "try_device_any": "ไม่ระบุ",
     "try_dials": "กด {number}",
     "try_emergency_note": "แสดงว่าการโทรฉุกเฉินจะใช้สายใดและหมายเลขผู้โทรใด ไม่มีการโทรออก",
     "try_emergency_title": "ลองสายฉุกเฉิน",

@@ -3136,6 +3136,8 @@
     "try_anonymous": "A hívó számának elrejtése",
     "try_caller_id": "kijelzett szám: {number}",
     "try_caller_id_own_line": "kijelzett szám: a vonal saját száma, mást nem tud küldeni",
+    "try_device": "Telefon",
+    "try_device_any": "Nincs megadva",
     "try_dials": "tárcsázza: {number}",
     "try_emergency_note": "Megmutatja, melyik vonalat és hívóazonosítót használná egy segélyhívás. Semmi nem lesz tárcsázva.",
     "try_emergency_title": "Segélyhívás kipróbálása",

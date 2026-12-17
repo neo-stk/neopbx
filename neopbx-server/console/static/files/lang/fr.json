@@ -3136,6 +3136,8 @@
     "try_anonymous": "Masquer le numéro de l'appelant",
     "try_caller_id": "numéro présenté {number}",
     "try_caller_id_own_line": "numéro présenté : le numéro propre de la ligne, elle ne peut pas en envoyer un autre",
+    "try_device": "Téléphone",
+    "try_device_any": "Aucun en particulier",
     "try_dials": "compose {number}",
     "try_emergency_note": "Indique quelle ligne et quel numéro d'appelant un appel d'urgence prendrait. Rien n'est composé.",
     "try_emergency_title": "Essayer un appel d'urgence",

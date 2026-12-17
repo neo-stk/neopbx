@@ -3136,6 +3136,8 @@
     "try_anonymous": "Skjul innringerens nummer",
     "try_caller_id": "vist nummer {number}",
     "try_caller_id_own_line": "vist nummer: linjens eget nummer, den kan ikke sende et annet",
+    "try_device": "Telefon",
+    "try_device_any": "Ingen bestemt",
     "try_dials": "ringer {number}",
     "try_emergency_note": "Viser hvilken linje og anrops-ID et nødanrop ville tatt. Ingenting blir ringt.",
     "try_emergency_title": "Prøv et nødanrop",
