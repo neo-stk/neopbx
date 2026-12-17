@@ -6,8 +6,10 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"io"
+	"io/fs"
 	"mime/multipart"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -155,6 +157,46 @@ func (c *client) uploadWAV(method, path, field string, content []byte) answer {
 	res := rec.Result()
 	raw, _ := io.ReadAll(res.Body)
 	return answer{status: res.StatusCode, header: res.Header, raw: raw}
+}
+
+// A greeting upload whose change cannot be saved keeps the greeting the
+// menu had: the new file waits under a temporary name until the change is
+// saved, and only that file goes (#385).
+func TestAFailedGreetingUploadKeepsTheGreetingThereWas(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		spool := t.TempDir()
+		s := newServer(t, db, map[string]string{"NEOPBX_ASTERISK_SPOOL_DIR": spool})
+		owner := s.setup()
+		id := owner.do("POST", "/api/ivr-menus", map[string]any{"number": "500", "name": "Main menu"}).want(t, 201, "menu").data()["id"].(string)
+		path := "/api/ivr-menus/" + id + "/greetings/de/recording"
+		if up := owner.uploadWAV("PUT", path, "file", wav()); up.status != 200 {
+			t.Fatalf("upload: %d %s", up.status, up.raw)
+		}
+		before := owner.do("GET", path, nil)
+		if before.status != 200 {
+			t.Fatalf("listen: %d", before.status)
+		}
+		// The change's audit entry cannot be written: the change fails
+		if _, err := db.Exec(t.Context(), `DROP TABLE audit_log`); err != nil {
+			t.Fatal(err)
+		}
+		other := wav()
+		other = other[:len(other)-8000]
+		binary.LittleEndian.PutUint32(other[4:], uint32(len(other)-8))
+		binary.LittleEndian.PutUint32(other[40:], uint32(len(other)-44))
+		if up := owner.uploadWAV("PUT", path, "file", other); up.status != 500 {
+			t.Fatalf("an upload whose change fails: %d %s", up.status, up.raw)
+		}
+		if got := owner.do("GET", path, nil); got.status != 200 || !bytes.Equal(got.raw, before.raw) {
+			t.Fatalf("after the failed upload: %d, %d bytes, want the %d there were", got.status, len(got.raw), len(before.raw))
+		}
+		_ = filepath.WalkDir(spool, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && strings.HasPrefix(d.Name(), ".upload-") {
+				t.Errorf("a temporary file is left: %s", p)
+			}
+			return nil
+		})
+	})
 }
 
 func TestIVRMenuRoutesKeepGreetingsAndReleaseWhatSendsCallsToADeletedMenu(t *testing.T) {

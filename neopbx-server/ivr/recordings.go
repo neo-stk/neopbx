@@ -45,37 +45,68 @@ func (r *Recordings) Path(menu int64, language string) string {
 }
 
 // Save converts an uploaded WAV file and keeps it, replacing the
-// recording there was. It writes through a temporary file, so Asterisk
-// never plays half a file.
+// recording there was (Stage, then Commit).
 func (r *Recordings) Save(menu int64, language string, upload []byte) error {
+	st, err := r.Stage(menu, language, upload)
+	if err != nil {
+		return err
+	}
+	if err := st.Commit(); err != nil {
+		st.Discard()
+		return err
+	}
+	return nil
+}
+
+// Staged is a converted upload waiting next to the recording it replaces,
+// under a temporary name: Commit puts it in place, Discard removes it and
+// leaves the recording there was. So a change that fails after the upload
+// (its database write) keeps the greeting the menu had (#385), and
+// Asterisk never plays half a file.
+type Staged struct {
+	tmp, path string
+}
+
+// Stage converts an uploaded WAV file and writes it under a temporary
+// name in the recordings' folder.
+func (r *Recordings) Stage(menu int64, language string, upload []byte) (*Staged, error) {
 	if len(upload) > MaxUploadBytes {
-		return ErrAudioTooLarge
+		return nil, ErrAudioTooLarge
 	}
 	out, err := Convert(upload)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := os.MkdirAll(r.Dir, 0o750); err != nil {
-		return err
+		return nil, err
 	}
 	tmp, err := os.CreateTemp(r.Dir, ".upload-*")
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer os.Remove(tmp.Name())
+	st := &Staged{tmp: tmp.Name(), path: r.Path(menu, language)}
 	if _, err := tmp.Write(out); err != nil {
 		tmp.Close()
-		return err
+		st.Discard()
+		return nil, err
 	}
 	if err := tmp.Chmod(0o640); err != nil {
 		tmp.Close()
-		return err
+		st.Discard()
+		return nil, err
 	}
 	if err := tmp.Close(); err != nil {
-		return err
+		st.Discard()
+		return nil, err
 	}
-	return os.Rename(tmp.Name(), r.Path(menu, language))
+	return st, nil
 }
+
+// Commit puts the staged file in place of the recording.
+func (s *Staged) Commit() error { return os.Rename(s.tmp, s.path) }
+
+// Discard removes the staged file; the recording stays as it was.
+func (s *Staged) Discard() { _ = os.Remove(s.tmp) }
 
 // Read returns a recording's file.
 func (r *Recordings) Read(menu int64, language string) ([]byte, error) {

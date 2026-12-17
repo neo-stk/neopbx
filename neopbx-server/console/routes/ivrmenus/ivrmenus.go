@@ -353,7 +353,10 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "", ivr.ErrAudioInvalid)
 		return
 	}
-	if err := h.recordings.Save(m.ID, lang, raw); err != nil {
+	// The new file waits under a temporary name until the change is
+	// saved: a change that fails keeps the greeting there was (#385)
+	staged, err := h.recordings.Stage(m.ID, lang, raw)
+	if err != nil {
 		fail(w, r, "save", err)
 		return
 	}
@@ -365,7 +368,12 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request) {
 			TargetID: routeutil.IDText(m.ID), DepartmentID: m.DepartmentID,
 			Details: map[string]any{"language": r.PathValue("language"), "bytes": len(raw)}})
 	}) {
-		_ = h.recordings.Remove(m.ID, lang)
+		staged.Discard()
+		return
+	}
+	if err := staged.Commit(); err != nil {
+		staged.Discard()
+		routeutil.Internal(w, r, "upload", err)
 		return
 	}
 	h.answer(w, r, m.ID, false)
