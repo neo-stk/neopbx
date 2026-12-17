@@ -223,13 +223,24 @@ class CallEngine {
     sync: true,
   );
 
-  final StreamController<String> _hangupsNotSent =
-      StreamController<String>.broadcast(sync: true);
+  final StreamController<({String callId, SipDelivery what})> _deliveries =
+      StreamController<({String callId, SipDelivery what})>.broadcast(
+    sync: true,
+  );
 
-  /// The SIP Call-ID of each call whose hang-up could not go out: it has
-  /// ended here, the other side may still be connected, and the hang-up goes
-  /// out once a socket is back (#2324).
-  Stream<String> get hangupsNotSent => _hangupsNotSent.stream;
+  /// What became of a call's hang-up or answer that could not go out at
+  /// once, by the call's SIP Call-ID (#2324).
+  Stream<({String callId, SipDelivery what})> get deliveries =>
+      _deliveries.stream;
+
+  /// Whether a hang-up waits for a socket: the engine must not stop then
+  /// unless it has to (#2324).
+  bool get hasPendingHangups => (_ua?.pendingHangups ?? 0) > 0;
+
+  /// Waits at most [limit] for the waiting hang-ups to go out: true when
+  /// none waits any more.
+  Future<bool> sendPendingHangups(Duration limit) =>
+      _ua?.sendPendingHangups(limit) ?? Future<bool>.value(true);
 
   final List<Completer<bool>> _placeableWaiters = <Completer<bool>>[];
 
@@ -331,7 +342,7 @@ class CallEngine {
     await stop();
     await _stateController.close();
     await _stepController.close();
-    await _hangupsNotSent.close();
+    await _deliveries.close();
   }
 
   // ---- Calling controls ----------------------------------------------------
@@ -945,9 +956,11 @@ class CallEngine {
       }
       _setRegistration(RegistrationState.registering, clearError: true);
     };
-    ua.onHangupNotSent = (callId) {
-      if (isMine() && !_hangupsNotSent.isClosed) {
-        _hangupsNotSent.add(callId);
+    ua.onDelivery = (callId, what) {
+      // A hang-up dropped at a stop comes after the engine let go of its UA
+      if ((isMine() || what == SipDelivery.hangupDropped) &&
+          !_deliveries.isClosed) {
+        _deliveries.add((callId: callId, what: what));
       }
     };
     ua.onStep = (step, ms, status) {
