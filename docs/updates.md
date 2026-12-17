@@ -156,7 +156,17 @@ and on the VM image `update.uploaded` and `update.go_back_requested`).
    `RELEASE_KEY` in `install/install.sh`, in one pull request.
 2. A tag `vX.Y.Z` that names the version in `VERSION` starts the workflow Release. It refuses to
    go on without the secret or without the public key, builds both binaries with the Docker
-   image's build, signs with `releasesign sign`, checks with `releasesign verify` and publishes.
+   image's build, names the Docker images by digest in the release's `compose.yml`, signs with
+   `releasesign sign`, checks with `releasesign verify` and publishes.
+
+How to cut a release: merge the pull request that sets `VERSION` to `X.Y.Z`, titled
+`chore: release X.Y.Z` (Version bump leaves such a commit as it is). While that commit is main's
+head, run Docker publish on main (`gh workflow run docker-publish.yml --ref main`) and wait until it
+has ended: it pushes `ghcr.io/neodeskapp/neopbx:X.Y.Z` for both platforms, built from that commit.
+Then tag that commit `vX.Y.Z` and push the tag. Release checks that the server's image carries the
+tag's commit as its revision on both platforms (`install/release-images.sh`), and that Asterisk's
+image for the recipe is there, within ten minutes; otherwise it stops and says which commit the
+image was built from. Asterisk's image follows the recipe, which Asterisk build publishes on main.
 
 `releasesign verify -dir DIST -key release-key.pub` checks a release folder the way the server and
 the installer do.
@@ -172,8 +182,10 @@ the installer do.
   accepts the `SHA256SUMS` signature (what the installer runs).
 - `console/sysadmin_updates_routes_test.go`: the routes, the request of a native install, the
   Docker command, a refused signature, the permissions.
-- `install/test/release.sh`: the installer's signature and checksum checks, and that it carries
-  the server's key.
+- `install/test/release.sh`: the installer's signature and checksum checks, that it carries
+  the server's key, that `install/release-images.sh` takes only images built from the tag's commit
+  for both platforms, and that `install/pin-digests.sh` names the server's and Asterisk's images by
+  digest in a release's `compose.yml` in a step that runs before the workflow signs it.
 
 ## The desktop app
 

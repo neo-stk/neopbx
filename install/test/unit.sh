@@ -651,6 +651,94 @@ for script in "$install/neopbx-docker.sh" "$install/install.sh"; do
 		"$rc $(grep -q 'ERROR: a reason' <<<"$out" && echo yes || echo no) $(grep -q 'fault in the installer' <<<"$out" && echo yes || echo no)"
 done
 
+# --- Images by digest (#121) ---
+
+DIR=$work/digests
+mkdir -p "$DIR"
+cp "$install/compose.yml" "$DIR/compose.yml"
+sd=sha256:$(printf server | sha256sum | cut -d' ' -f1)
+PIN_SERVER_DIGEST=$sd PIN_ASTERISK_DIGEST=sha256:$(printf asterisk | sha256sum | cut -d' ' -f1) bash "$install/pin-digests.sh" "$DIR/compose.yml"
+# rendered: the images plain docker compose takes, as an admin's hand-run
+# compose in /opt/neopbx would
+rendered() {
+	(cd "$DIR" && docker compose -f compose.yml --env-file .env --profile meetings --profile meetings-dial-in --profile meetings-recording config 2>/dev/null |
+		sed -n 's/^ *image: //p' | sort -u)
+}
+has_compose=false
+command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1 && has_compose=true
+printf 'NEOPBX_PORT=3376\n' >"$DIR/.env"
+IMAGES_FROM=""
+check "a release install takes every image by digest, and says nothing" "" "$(digest_notes 2>&1)"
+# A tag the admin sets replaces the default whole
+printf 'NEOPBX_PORT=3376\nSERVER_TAG=dev\n' >"$DIR/.env"
+out=$(digest_notes 2>&1)
+check "a tag in .env says the server is taken by it, at install, update and status" yes \
+	"$(grep -q "The server's image is taken by tag (SERVER_TAG=dev), not by the release's digest" <<<"$out" && echo yes || echo no)"
+if [ "$has_compose" = true ]; then
+	check "and a plain docker compose takes that tag alone" "yes" \
+		"$(grep -qx 'ghcr.io/neodeskapp/neopbx:dev' <<<"$(rendered)" && echo yes || echo no)"
+fi
+printf 'NEOPBX_PORT=3376\nSERVER_TAG=\n' >"$DIR/.env"
+check "an empty tag is no tag: the release's image, no note" "" "$(digest_notes 2>&1)"
+printf 'NEOPBX_PORT=3376\nSERVER_TAG=dev@%s\n' "$sd" >"$DIR/.env"
+check "a tag with its own digest gets no note" "" "$(digest_notes 2>&1)"
+printf 'NEOPBX_PORT=3376\nSERVER_TAG=dev@sha256:abc\n' >"$DIR/.env"
+out=$( (check_image_tags) 2>&1)
+check "a digest that is no whole sha256 stops, naming the setting" "1 yes" "$? $(grep -q 'SERVER_TAG=dev@sha256:abc' <<<"$out" && echo yes || echo no)"
+# Loaded images: marked lines, so every later command and a plain compose
+# take them by tag; an update without --images-from takes them out
+printf 'NEOPBX_PORT=3376\nLIVEKIT_TAG=v9\n' >"$DIR/.env"
+before=$(cat "$DIR/.env")
+IMAGES_FROM=$work/images
+pin_loaded_images
+pin_loaded_images
+check "--images-from marks the server's and Asterisk's tags at once" 2 "$(grep -cxF "$PIN_LOADED" "$DIR/.env")"
+# After the load: the meetings images a tarball brought (Valkey here), not
+# those it did not (SIP, Egress); the admin's LiveKit tag stays as it is
+# shellcheck disable=SC2329 # runs inside pin_loaded_others
+docker() { [ "$1 $2" = "image inspect" ] && [[ $3 == valkey/valkey:* ]]; }
+pin_loaded_others
+pin_loaded_others
+unset -f docker
+check "after the load, only a meetings image that was loaded is marked, the admin's own tag kept" "3 1 1 v9" \
+	"$(grep -cxF "$PIN_LOADED" "$DIR/.env") $(grep -c '^VALKEY_TAG=' "$DIR/.env") $(grep -c '^LIVEKIT_TAG=' "$DIR/.env") $(env_get LIVEKIT_TAG)"
+IMAGES_FROM=""
+out=$(digest_notes 2>&1)
+check "status without the flag still says the images are the loaded ones" 3 "$(grep -c 'taken from the loaded images' <<<"$out")"
+if [ "$has_compose" = true ]; then
+	check "and a plain docker compose takes them by tag, the others by digest" "no no yes" \
+		"$(grep -q 'neopbx:[^@]*@' <<<"$(rendered)" && echo yes || echo no) $(grep -q 'valkey:[^@]*@' <<<"$(rendered)" && echo yes || echo no) $(grep -q 'egress:[^@]*@' <<<"$(rendered)" && echo yes || echo no)"
+fi
+pin_loaded_images
+check "an update without --images-from takes the lines out, and only them" "$before" "$(cat "$DIR/.env")"
+# A rollback takes the image from before by tag until the next update
+pin_tag SERVER_TAG "$PIN_ROLLBACK"
+pin_tag SERVER_TAG "$PIN_ROLLBACK"
+check "a rollback writes the server's tag without its digest, once" "1 ${PIN_ROLLBACK:0:20}" \
+	"$(grep -c '^SERVER_TAG=' "$DIR/.env") $(grep -F "$PIN_ROLLBACK" "$DIR/.env" | cut -c1-20)"
+check "it is the tag of compose.yml's default" "$(compose_default SERVER_TAG | sed 's/@.*//')" "$(env_get SERVER_TAG)"
+check "and the note says it is the image from before" yes \
+	"$(grep -q "the one from before the last update (rollback)" <<<"$(digest_notes 2>&1)" && echo yes || echo no)"
+unpin_tags "$PIN_ROLLBACK"
+check "the next update takes the lines out, and .env is as it was" "$before" "$(cat "$DIR/.env")"
+# The update takes these out before the firewall helper's file names the
+# server's image (review 94, B4)
+body=$(declare -f cmd_update)
+# shellcheck disable=SC2016 # a pattern, not an expansion
+pins=$(grep -n 'unpin_tags "\$PIN_ROLLBACK"' <<<"$body" | head -n 1 | cut -d: -f1)
+loaded=$(grep -n 'pin_loaded_images' <<<"$body" | head -n 1 | cut -d: -f1)
+helper=$(grep -n 'apply_sip_firewall' <<<"$body" | head -n 1 | cut -d: -f1)
+check "an update settles the tags before the firewall helper's file is written" yes \
+	"$([ -n "$pins" ] && [ -n "$loaded" ] && [ -n "$helper" ] && [ "$pins" -lt "$helper" ] && [ "$loaded" -lt "$helper" ] && echo yes || echo no)"
+# docker tag takes the name without the digest
+image_of() { echo "ghcr.io/x/neopbx:1.0.0@$sd"; }
+check "the name for docker tag drops the digest" ghcr.io/x/neopbx:1.0.0 "$(image_tag_of server)"
+unset -f image_of
+# A repository build names no digest for the server and Asterisk
+cp "$install/compose.yml" "$DIR/compose.yml"
+printf 'SERVER_TAG=dev\n' >"$DIR/.env"
+check "a build from the repository has no release digest to note" "" "$(digest_notes 2>&1)"
+
 if [ "$failures" -gt 0 ]; then
 	printf '\n%d failed\n' "$failures"
 	exit 1
