@@ -52,6 +52,10 @@ companies. Blocking and lifting a block need a step-up for browser sessions; API
 `live_chat.visitor_ended`, `live_chat.visitor_blocked`, `live_chat.waiting_blocked`,
 `live_chat.block_removed`).
 
+A visitor's first message and each later one are the webhook events `chat.conversation_started`
+and `chat.message_received`, without the text, files or who the visitor said they are
+([webhooks.md](webhooks.md)).
+
 ## The script
 
 The website embeds one tag, which the Embed code dialog shows with a copy button:
