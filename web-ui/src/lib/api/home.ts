@@ -19,6 +19,7 @@ export const ATTENTION_KINDS = [
 	'phone_engine_off',
 	'phone_login_pending',
 	'lines_down',
+	'lines_on_second_server',
 	'emergency',
 	'people_unreachable',
 	'voicemail_full',
