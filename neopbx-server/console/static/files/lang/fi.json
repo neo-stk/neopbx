@@ -7939,7 +7939,7 @@
     "account_sessions": "Nähdä ja lopettaa muiden istuntoja",
     "account_view": "Nähdä tilit",
     "audit_view": "Lukea tarkastuslokia",
-    "backup_restore": "Ladata varmuuskopioita avaimineen, lähettää ja palauttaa niitä",
+    "backup_restore": "Tehdä ja ladata varmuuskopioita avaimineen, lähettää ja palauttaa niitä sekä hallita kohteita",
     "backup_run": "Tehdä varmuuskopioita ja ladata niitä ilman avaimia",
     "backup_view": "Nähdä varmuuskopiot",
     "call_control": "Vastata, siirtää, pysäköidä ja lopettaa muiden puheluita",

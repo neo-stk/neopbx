@@ -554,13 +554,13 @@
         "system": true
        },
        {
-        "about": "Make backups, download them without keys, and manage the schedule and targets.",
+        "about": "Make backups and download them without keys, and change the schedule.",
         "name": "backup.run",
         "section": "backup",
         "system": true
        },
        {
-        "about": "Download backups with keys, upload backups and restore them.",
+        "about": "Make and download backups with keys, upload backups and restore them, and manage backup targets.",
         "name": "backup.restore",
         "section": "backup",
         "system": true

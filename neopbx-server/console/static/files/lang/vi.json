@@ -7939,7 +7939,7 @@
     "account_sessions": "Xem và kết thúc phiên của người khác",
     "account_view": "Xem tài khoản",
     "audit_view": "Đọc nhật ký kiểm tra",
-    "backup_restore": "Tải xuống bản sao lưu có khóa, tải lên và khôi phục",
+    "backup_restore": "Tạo và tải xuống bản sao lưu có khóa, tải lên và khôi phục, và quản lý đích sao lưu",
     "backup_run": "Tạo bản sao lưu và tải xuống không kèm khóa",
     "backup_view": "Xem bản sao lưu",
     "call_control": "Nhận, chuyển, giữ chỗ và kết thúc cuộc gọi của người khác",

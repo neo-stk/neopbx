@@ -7939,7 +7939,7 @@
     "account_sessions": "Se og avslutte andres økter",
     "account_view": "Se kontoer",
     "audit_view": "Lese revisjonsloggen",
-    "backup_restore": "Last ned sikkerhetskopier med nøkler, last opp og gjenopprett dem",
+    "backup_restore": "Ta og last ned sikkerhetskopier med nøkler, last opp og gjenopprett dem, og administrer mål",
     "backup_run": "Ta sikkerhetskopier og last dem ned uten nøkler",
     "backup_view": "Se sikkerhetskopier",
     "call_control": "Svare, overføre, parkere og avslutte andres samtaler",

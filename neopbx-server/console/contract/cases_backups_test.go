@@ -101,6 +101,17 @@ func init() {
 			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "weekday": 1,
 				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{"1"}, "passphrase": "a long passphrase for keys"},
 		},
+		// While the passphrase is saved, the targets are the owner's to change
+		contract.Case{
+			Name: "schedule-targets-refused", Method: "PUT", Path: "/api/backups/schedule", Roles: admin,
+			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "weekday": 1,
+				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{}},
+		},
+		contract.Case{
+			Name: "schedule-targets", Method: "PUT", Path: "/api/backups/schedule", As: "owner",
+			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "weekday": 1,
+				"keep_count": 7, "keep_days": 30, "leave_out": []string{}, "target_ids": []string{}},
+		},
 		contract.Case{
 			Name: "schedule-passphrase-removed", Method: "PUT", Path: "/api/backups/schedule", As: "owner",
 			Body: map[string]any{"enabled": true, "frequency": "daily", "time": "02:30", "weekday": 1,

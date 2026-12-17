@@ -7939,7 +7939,7 @@
     "account_sessions": "查看并结束他人的会话",
     "account_view": "查看账户",
     "audit_view": "阅读审计日志",
-    "backup_restore": "下载含密钥的备份、上传并恢复备份",
+    "backup_restore": "创建并下载含密钥的备份、上传并恢复备份，以及管理目标",
     "backup_run": "创建备份并下载不含密钥的备份",
     "backup_view": "查看备份",
     "call_control": "代接、转接、驻留和挂断他人的通话",

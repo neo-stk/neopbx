@@ -7939,7 +7939,7 @@
     "account_sessions": "Sitzungen anderer sehen und beenden",
     "account_view": "Konten sehen",
     "audit_view": "Prüfprotokoll lesen",
-    "backup_restore": "Sicherungen mit Schlüsseln herunterladen, hochladen und wiederherstellen",
+    "backup_restore": "Sicherungen mit Schlüsseln erstellen und herunterladen, hochladen und wiederherstellen, und Ziele verwalten",
     "backup_run": "Sicherungen erstellen und ohne Schlüssel herunterladen",
     "backup_view": "Sicherungen sehen",
     "call_control": "Anrufe anderer annehmen, weiterleiten, parken und beenden",

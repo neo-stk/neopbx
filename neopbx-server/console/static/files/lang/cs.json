@@ -7939,7 +7939,7 @@
     "account_sessions": "Vidět a ukončovat relace ostatních",
     "account_view": "Vidět účty",
     "audit_view": "Číst auditní protokol",
-    "backup_restore": "Stahovat zálohy s klíči, nahrávat je a obnovovat",
+    "backup_restore": "Vytvářet a stahovat zálohy s klíči, nahrávat je a obnovovat a spravovat cíle",
     "backup_run": "Vytvářet zálohy a stahovat je bez klíčů",
     "backup_view": "Vidět zálohy",
     "call_control": "Přijímat, přepojovat, parkovat a ukončovat hovory ostatních",

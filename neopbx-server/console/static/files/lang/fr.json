@@ -7939,7 +7939,7 @@
     "account_sessions": "Voir et terminer les sessions des autres",
     "account_view": "Voir les comptes",
     "audit_view": "Lire le journal d'audit",
-    "backup_restore": "Télécharger des sauvegardes avec clés, les téléverser et les restaurer",
+    "backup_restore": "Créer et télécharger des sauvegardes avec clés, les téléverser et les restaurer, et gérer les cibles",
     "backup_run": "Créer des sauvegardes et les télécharger sans clés",
     "backup_view": "Voir les sauvegardes",
     "call_control": "Prendre, transférer, parquer et terminer les appels des autres",

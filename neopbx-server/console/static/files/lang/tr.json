@@ -7939,7 +7939,7 @@
     "account_sessions": "Başkalarının oturumlarını görmek ve sonlandırmak",
     "account_view": "Hesapları görmek",
     "audit_view": "Denetim günlüğünü okumak",
-    "backup_restore": "Anahtarlı yedekleri indirmek, yüklemek ve geri yüklemek",
+    "backup_restore": "Anahtarlı yedek almak ve indirmek, yüklemek ve geri yüklemek, hedefleri yönetmek",
     "backup_run": "Yedek almak ve anahtarsız indirmek",
     "backup_view": "Yedekleri görmek",
     "call_control": "Başkalarının aramalarını yanıtlamak, aktarmak, park etmek ve sonlandırmak",

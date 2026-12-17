@@ -1,6 +1,7 @@
 package console
 
 import (
+	"context"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -52,8 +53,40 @@ func TestABackupWithKeysAndTheTargetsNeedBackupRestore(t *testing.T) {
 		allowed(admin, "POST", "/api/backups", map[string]any{"name": "Without keys", "target_ids": []string{tgt}}, "the admin makes a backup without keys for the owner's target")
 
 		allowed(owner, "PUT", "/api/backups/schedule", map[string]any{"enabled": true, "frequency": "daily", "time": "02:00",
-			"keep_count": 7, "passphrase": "a long passphrase for keys"}, "the owner gives the schedule a passphrase")
+			"keep_count": 7, "target_ids": []string{tgt}, "passphrase": "a long passphrase for keys"}, "the owner gives the schedule a passphrase")
 		allowed(owner, "POST", "/api/backups", map[string]any{"passphrase": "a long passphrase for keys"}, "the owner makes a backup with keys")
 		allowed(owner, "PATCH", "/api/backup-targets/"+tgt, map[string]any{"name": "Archive 2"}, "the owner changes the target")
+
+		// With the passphrase saved, the scheduled backups hold the keys:
+		// the admin may change the schedule but not where it sends them
+		other := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Other", "kind": "folder", "path": t.TempDir()}).
+			want(t, 201, "a second target").data()["id"].(string)
+		schedule := func(targets ...string) map[string]any {
+			return map[string]any{"enabled": true, "frequency": "daily", "time": "03:00", "keep_count": 7, "target_ids": targets}
+		}
+		refused(admin, "PUT", "/api/backups/schedule", schedule(tgt, other), "the admin adds a target while a passphrase is saved")
+		refused(admin, "PUT", "/api/backups/schedule", schedule(), "the admin takes the targets away while a passphrase is saved")
+		allowed(admin, "PUT", "/api/backups/schedule", schedule(tgt), "the admin changes the time and keeps the targets")
+		allowed(owner, "PUT", "/api/backups/schedule", schedule(other), "the owner changes the targets while a passphrase is saved")
+
+		// Removing the passphrase needs nothing more, and the log tells it
+		// apart from setting one
+		body := schedule(other)
+		body["passphrase"] = ""
+		allowed(admin, "PUT", "/api/backups/schedule", body, "the admin removes the passphrase")
+		if n := auditCountBy(t, db, "backup.schedule_passphrase_removed", "sam"); n != 1 {
+			t.Errorf("%d backup.schedule_passphrase_removed entries by sam, want 1", n)
+		}
+		allowed(admin, "PUT", "/api/backups/schedule", schedule(tgt), "the admin changes the targets once the passphrase is gone")
 	})
+}
+
+// auditCountBy counts the audit entries of one action by one account.
+func auditCountBy(t *testing.T, db *store.DB, action, actor string) int {
+	t.Helper()
+	var n int
+	if err := db.QueryRow(context.Background(), `SELECT COUNT(*) FROM audit_log WHERE action = ? AND actor_name = ?`, action, actor).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
 }

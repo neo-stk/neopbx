@@ -7939,7 +7939,7 @@
     "account_sessions": "See and end other people's sessions",
     "account_view": "See accounts",
     "audit_view": "Read the audit log",
-    "backup_restore": "Download backups with keys, upload and restore them",
+    "backup_restore": "Make and download backups with keys, upload and restore them, and manage targets",
     "backup_run": "Make backups and download them without keys",
     "backup_view": "See backups",
     "call_control": "Pick up, transfer, park and end calls of others",

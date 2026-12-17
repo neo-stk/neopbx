@@ -633,8 +633,7 @@ func (h *handlers) setSchedule(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
-	// Setting a passphrase makes every scheduled backup one with keys;
-	// keeping or removing the saved one needs nothing more
+	// Setting a passphrase makes every scheduled backup one with keys
 	if in.Passphrase != nil && *in.Passphrase != "" && !needsRestore(w, r) {
 		return
 	}
@@ -643,6 +642,19 @@ func (h *handlers) setSchedule(w http.ResponseWriter, r *http.Request) {
 		routeutil.Fail(w, r, http.StatusNotFound, "api_errors.backup_target_not_found", "backup_target_not_found")
 		return
 	}
+	// While a saved passphrase stays, the scheduled backups hold the keys:
+	// where they go then needs backup.restore too. Removing the passphrase
+	// needs nothing more.
+	if in.Passphrase == nil && h.svc.SchedulePassphraseSet(r.Context()) {
+		cur, err := h.svc.Schedule(r.Context())
+		if err != nil {
+			routeutil.Internal(w, r, "read the schedule", err)
+			return
+		}
+		if !sameIDs(cur.TargetIDs, ids) && !needsRestore(w, r) {
+			return
+		}
+	}
 	s, err := h.svc.SetSchedule(r.Context(), backup.Schedule{Enabled: in.Enabled, Frequency: in.Frequency, Time: in.Time,
 		Weekday: in.Weekday, KeepCount: in.KeepCount, KeepDays: in.KeepDays, LeaveOut: in.LeaveOut, TargetIDs: ids}, in.Passphrase)
 	if err != nil {
@@ -650,11 +662,37 @@ func (h *handlers) setSchedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	details := map[string]any{"enabled": s.Enabled, "frequency": s.Frequency, "targets": len(s.TargetIDs)}
-	if in.Passphrase != nil {
+	switch {
+	case in.Passphrase == nil:
+		h.audit(r, "backup.schedule_changed", "settings", "backup.schedule", details)
+	case *in.Passphrase == "":
+		h.audit(r, "backup.schedule_passphrase_removed", "settings", "backup.schedule", details)
+	default:
 		details["passphrase_changed"] = true
+		h.audit(r, "backup.schedule_changed", "settings", "backup.schedule", details)
 	}
-	h.audit(r, "backup.schedule_changed", "settings", "backup.schedule", details)
 	kit.OK(w, r, h.scheduleOf(r, s))
+}
+
+// sameIDs reports whether a and b name the same targets, in any order.
+func sameIDs(a, b []int64) bool {
+	set := func(ids []int64) map[int64]bool {
+		m := map[int64]bool{}
+		for _, id := range ids {
+			m[id] = true
+		}
+		return m
+	}
+	sa, sb := set(a), set(b)
+	if len(sa) != len(sb) {
+		return false
+	}
+	for id := range sb {
+		if !sa[id] {
+			return false
+		}
+	}
+	return true
 }
 
 // Target is a target as the API answers it; its secrets are never in it.

@@ -7939,7 +7939,7 @@
     "account_sessions": "Podgląd i kończenie sesji innych",
     "account_view": "Podgląd kont",
     "audit_view": "Odczyt dziennika audytu",
-    "backup_restore": "Pobieranie kopii zapasowych z kluczami, przesyłanie i przywracanie ich",
+    "backup_restore": "Tworzenie i pobieranie kopii zapasowych z kluczami, przesyłanie i przywracanie ich oraz zarządzanie celami",
     "backup_run": "Tworzenie kopii zapasowych i pobieranie ich bez kluczy",
     "backup_view": "Podgląd kopii zapasowych",
     "call_control": "Odbieranie, przekazywanie, parkowanie i kończenie połączeń innych",

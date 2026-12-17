@@ -7939,7 +7939,7 @@
     "account_sessions": "Melihat dan mengakhiri sesi orang lain",
     "account_view": "Melihat akun",
     "audit_view": "Membaca log audit",
-    "backup_restore": "Mengunduh cadangan beserta kunci, mengunggah, dan memulihkannya",
+    "backup_restore": "Membuat dan mengunduh cadangan beserta kunci, mengunggah dan memulihkannya, serta mengelola tujuan",
     "backup_run": "Membuat cadangan dan mengunduhnya tanpa kunci",
     "backup_view": "Melihat cadangan",
     "call_control": "Mengangkat, mentransfer, memarkir, dan mengakhiri panggilan orang lain",

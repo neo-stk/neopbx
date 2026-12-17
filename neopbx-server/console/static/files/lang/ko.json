@@ -7939,7 +7939,7 @@
     "account_sessions": "다른 사람의 세션 보기 및 종료",
     "account_view": "계정 보기",
     "audit_view": "감사 로그 읽기",
-    "backup_restore": "키가 포함된 백업 다운로드, 업로드 및 복원",
+    "backup_restore": "키가 포함된 백업 만들기 및 다운로드, 업로드, 복원 및 대상 관리",
     "backup_run": "백업 만들기 및 키 없이 다운로드",
     "backup_view": "백업 보기",
     "call_control": "다른 사람의 통화 받기, 돌려주기, 대기, 종료",

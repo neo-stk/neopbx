@@ -7939,7 +7939,7 @@
     "account_sessions": "Mások munkameneteinek megtekintése és befejezése",
     "account_view": "Fiókok megtekintése",
     "audit_view": "A napló olvasása",
-    "backup_restore": "Mentések letöltése kulcsokkal, feltöltése és visszaállítása",
+    "backup_restore": "Mentések készítése és letöltése kulcsokkal, feltöltése és visszaállítása, valamint a célok kezelése",
     "backup_run": "Mentések készítése és letöltése kulcsok nélkül",
     "backup_view": "Biztonsági mentések megtekintése",
     "call_control": "Mások hívásainak fogadása, átadása, parkoltatása és bontása",

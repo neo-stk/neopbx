@@ -7939,7 +7939,7 @@
     "account_sessions": "Vizualizare și încheiere sesiuni ale altora",
     "account_view": "Vizualizare conturi",
     "audit_view": "Citire jurnal de audit",
-    "backup_restore": "Descarcă copii de siguranță cu chei, le încarcă și le restaurează",
+    "backup_restore": "Creează și descarcă copii de siguranță cu chei, le încarcă și le restaurează și gestionează destinațiile",
     "backup_run": "Creează copii de siguranță și le descarcă fără chei",
     "backup_view": "Vizualizare copii de siguranță",
     "call_control": "Preluare, transfer, parcare și încheiere apeluri ale altora",
