@@ -342,6 +342,46 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_plain_http_detail', { port: d.port ?? '' }),
 				actionLabel: t('home.att_plain_http_action')
 			};
+		case 'appliance_security_updates':
+			return {
+				title: tn(
+					'home.att_appliance_security_title_one',
+					'home.att_appliance_security_title_other',
+					item.count,
+					{
+						since: formatDateTime(d.since)
+					}
+				),
+				detail: t('home.att_appliance_security_detail'),
+				actionLabel: t('home.att_appliance_updates_action')
+			};
+		case 'appliance_restart_waiting':
+			return {
+				title: t('home.att_appliance_restart_title', { packages: d.packages ?? '' }),
+				detail:
+					d.allowed === 'true'
+						? t('home.att_appliance_restart_detail_waited', { since: formatDateTime(d.since) })
+						: t('home.att_appliance_restart_detail_off'),
+				actionLabel: t('home.att_appliance_updates_action')
+			};
+		case 'appliance_clock_not_synced':
+			return {
+				title: t('home.att_appliance_clock_title'),
+				detail: t('home.att_appliance_clock_detail'),
+				actionLabel: t('home.att_appliance_updates_action')
+			};
+		case 'appliance_backup_on_vm_only':
+			return {
+				title: t('home.att_appliance_backup_title'),
+				detail: t('home.att_appliance_backup_detail'),
+				actionLabel: t('home.att_appliance_backup_action')
+			};
+		case 'appliance_update_rolled_back':
+			return {
+				title: t('home.att_appliance_rolled_back_title', { to: d.to ?? '' }),
+				detail: t('home.att_appliance_rolled_back_detail', { from: d.from ?? '' }),
+				actionLabel: t('home.att_appliance_updates_action')
+			};
 		case 'music_unreadable':
 			return {
 				title: t('home.att_music_title'),

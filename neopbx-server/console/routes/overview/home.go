@@ -122,6 +122,20 @@ const (
 	// answers on the network, so a sign-in there goes without TLS (#857);
 	// details port.
 	AttentionPlainHTTPOpen = "plain_http_open"
+	// The VM image's own items (#819), from what its root timer read
+	// (updater.OSStatus) and the update service's last result:
+	// security updates waiting longer than ApplianceSecurityGrace (details
+	// count, since), a restart an update needs that waits because the VM
+	// may not restart by itself, or that waited through more than
+	// ApplianceRestartWindows windows for calls to end (details packages,
+	// since, allowed "true" or "false"), the clock not synced, no backup
+	// target outside the VM, and an update that rolled back (details from,
+	// to).
+	AttentionApplianceSecurityUpdates = "appliance_security_updates"
+	AttentionApplianceRestart         = "appliance_restart_waiting"
+	AttentionApplianceClock           = "appliance_clock_not_synced"
+	AttentionApplianceBackupLocal     = "appliance_backup_on_vm_only"
+	AttentionApplianceRolledBack      = "appliance_update_rolled_back"
 	// AttentionRTPTooSmall: the audio ports carry fewer calls at once than
 	// the trunks' and bridges' call limits add up to (decision P96).
 	AttentionRTPTooSmall = "rtp_too_small"
@@ -405,6 +419,14 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 					Details: map[string]string{"current": h.d.Version, "available": v},
 				})
 			}
+		}
+		if h.updates != nil && h.updates.Status().Kind == updater.KindAppliance {
+			items, err := h.applianceAttention(ctx, now)
+			if err != nil {
+				routeutil.Internal(w, r, "home appliance", err)
+				return
+			}
+			attention = append(attention, items...)
 		}
 		out.Figures.Version = &VersionFigure{
 			Current:   h.d.Version,
@@ -934,6 +956,55 @@ func (h *homeHandlers) plainHTTPAttention() (AttentionItem, bool) {
 		Href:    "/admin/settings/network#certificate-in-use",
 		Details: map[string]string{"port": strconv.Itoa(h.d.Config.Port)},
 	}, true
+}
+
+// ApplianceSecurityGrace is how long a security update may wait on the VM
+// image before Home names it: the window installs it the next night, so a
+// few days mean the window does not run or the install fails.
+const ApplianceSecurityGrace = 3 * 24 * time.Hour
+
+// ApplianceRestartWindows is how many nightly windows a restart may wait
+// for calls to end before Home names it (#2184).
+const ApplianceRestartWindows = 3
+
+// applianceAttention is what the VM image needs attention for (#819).
+func (h *homeHandlers) applianceAttention(ctx context.Context, now time.Time) ([]AttentionItem, error) {
+	var out []AttentionItem
+	const updatesHref = "/admin/settings/backup#system-updates"
+	dir := h.d.Config.DataDir
+	if st := updater.ReadOSStatus(dir); st != nil && !st.At.IsZero() {
+		if count := st.SecurityUpdates; count > 0 && st.SecuritySince != nil && now.Sub(*st.SecuritySince) > ApplianceSecurityGrace {
+			out = append(out, AttentionItem{Kind: AttentionApplianceSecurityUpdates, Severity: SeverityWarning, Count: count, Href: updatesHref,
+				Details: map[string]string{"count": strconv.Itoa(count), "since": httpx.ISOTime(*st.SecuritySince)}})
+		}
+		// The window comes once a day: more than three days since the
+		// restart became needed is more than three windows
+		waitedLong := st.RestartSince != nil && now.Sub(*st.RestartSince) > ApplianceRestartWindows*24*time.Hour
+		if st.RestartNeeded && (!st.Settings.Restart || waitedLong) {
+			d := map[string]string{"packages": joinTop(st.RestartPackages, 3), "allowed": strconv.FormatBool(st.Settings.Restart), "since": ""}
+			if st.RestartSince != nil {
+				d["since"] = httpx.ISOTime(*st.RestartSince)
+			}
+			out = append(out, AttentionItem{Kind: AttentionApplianceRestart, Severity: SeverityWarning, Count: 1, Href: updatesHref, Details: d})
+		}
+		if !st.ClockSynced {
+			out = append(out, AttentionItem{Kind: AttentionApplianceClock, Severity: SeverityWarning, Count: 1, Href: updatesHref,
+				Details: map[string]string{}})
+		}
+	}
+	var targets int
+	if err := h.d.Store.QueryRow(ctx, `SELECT COUNT(*) FROM backup_targets WHERE enabled = 1`).Scan(&targets); err != nil {
+		return nil, err
+	}
+	if targets == 0 {
+		out = append(out, AttentionItem{Kind: AttentionApplianceBackupLocal, Severity: SeverityWarning, Count: 1,
+			Href: "/admin/settings/backup", Details: map[string]string{}})
+	}
+	if r := updater.LastResult(dir); r != nil && r.Outcome == updater.OutcomeRolledBack {
+		out = append(out, AttentionItem{Kind: AttentionApplianceRolledBack, Severity: SeverityWarning, Count: 1, Href: updatesHref,
+			Details: map[string]string{"from": r.From, "to": r.To}})
+	}
+	return out, nil
 }
 
 // musicAttention names the default music on hold when Asterisk cannot
