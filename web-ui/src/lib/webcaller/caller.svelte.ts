@@ -460,25 +460,40 @@ class Caller {
 	}
 
 	/**
+	 * Whether input is an emergency number. When the softphone cannot tell,
+	 * it counts as one: no choice may stand between an emergency number, in
+	 * any of its forms, and the call.
+	 */
+	private emergency(input: string): boolean {
+		try {
+			return this.phone?.phone.emergencyNumberOf(input) !== null;
+		} catch {
+			return true;
+		}
+	}
+
+	/**
 	 * Places a call in this browser, showing the chosen number on an
-	 * outside call; the softphone's errors come through.
+	 * outside call; the softphone's errors come through. An emergency call
+	 * shows what the emergency rules say.
 	 */
 	async dial(input: string): Promise<string> {
 		if (!this.phone) throw new Error('webcaller: not started');
-		const emergency = this.phone.phone.emergencyNumberOf(input) !== null;
-		return this.phone.phone.call(input, emergency ? '' : this.choice.number);
+		return this.phone.phone.call(input, this.emergency(input) ? '' : this.choice.number);
 	}
 
 	/**
 	 * Places a call the person starts: from the device of Call from, which
 	 * rings first and then dials (resolves with null), else in this browser
-	 * (resolves with the softphone's call id). An emergency call always goes
-	 * out here at once.
+	 * (resolves with the softphone's call id). An emergency call goes out
+	 * here at once: it is told apart before any choice is read and nothing
+	 * is asked of the server first.
 	 */
 	async place(input: string): Promise<string | null> {
 		if (!this.phone) throw new Error('webcaller: not started');
+		if (this.emergency(input)) return this.dial(input);
 		const { device, number } = this.choice;
-		if (!device || this.phone.phone.emergencyNumberOf(input) !== null) return this.dial(input);
+		if (!device) return this.dial(input);
 		await callFromDevice(input, device, number);
 		this.refreshOwnSoon();
 		return null;
