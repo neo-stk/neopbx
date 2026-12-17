@@ -9,10 +9,14 @@ import (
 	"image/color"
 	"image/png"
 	"io"
+	"log"
 	"net"
 	"os"
+	"slices"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store/storetest"
@@ -273,12 +277,16 @@ func TestVisitorUploadsPassTheChatsChecksAndOnlyTheirSessionSendsThem(t *testing
 			_, err := w.s.UploadWeb(w.ctx, pia, w.main, name, data)
 			wantErr(t, name, err, ErrFileType)
 		}
+		// Visitors' own list: no Office formats with macros, which the
+		// team chat takes.
+		_, err := w.s.UploadWeb(w.ctx, pia, w.main, "offer.doc", append(append([]byte{}, oleMagic...), 1, 2, 3))
+		wantErr(t, "a visitor's .doc", err, ErrFileType)
 		w.tx(func(tx *store.Tx) error {
 			st := DefaultSettings()
 			st.MaxFileBytes = 2048
 			return WriteSettings(w.ctx, tx, st, w.clock.now())
 		})
-		_, err := w.s.UploadWeb(w.ctx, pia, w.main, "big.txt", bytes.Repeat([]byte("a"), 2049))
+		_, err = w.s.UploadWeb(w.ctx, pia, w.main, "big.txt", bytes.Repeat([]byte("a"), 2049))
 		wantErr(t, "a file above the limit", err, ErrFileTooLarge)
 		w.s.o.Scanner = fakeScanner{infected: true}
 		_, err = w.s.UploadWeb(w.ctx, pia, w.main, "eicar.txt", []byte("X5O!P%@AP"))
@@ -356,6 +364,132 @@ func TestVisitorUploadsPassTheChatsChecksAndOnlyTheirSessionSendsThem(t *testing
 		}
 		if _, err := w.s.ReadFile(w.ctx, bv, mustID(f.ID)); err != nil {
 			t.Errorf("the sent file after the session went: %v", err)
+		}
+	})
+}
+
+// The team chat takes exactly its list; website visitors take a stricter
+// one, without the Office formats that carry macros.
+func TestVisitorsSendFewerKindsOfFilesThanTheTeam(t *testing.T) {
+	team := []string{".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".txt", ".log", ".csv", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp",
+		".doc", ".xls", ".ppt"}
+	if got := AllowedExtensions(); !slices.Equal(got, team) {
+		t.Errorf("the team chat takes %v, want %v", got, team)
+	}
+	visitors := []string{".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".txt", ".csv", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp"}
+	if got := VisitorFiles.Extensions(); !slices.Equal(got, visitors) {
+		t.Errorf("visitors send %v, want %v", got, visitors)
+	}
+	zipHead := []byte("PK\x03\x04\x14\x00\x06\x00rest of an office file")
+	oleFile := append(append([]byte{}, oleMagic...), 1, 2, 3)
+	for name, data := range map[string][]byte{
+		"offer.doc": oleFile, "sheet.xls": oleFile, "slides.ppt": oleFile,
+		"offer.docm": zipHead, "sheet.xlsm": zipHead, "slides.pptm": zipHead, "offer.dotm": zipHead, "sheet.xltm": zipHead,
+		"slides.potm": zipHead, "show.ppsm": zipHead, "files.zip": zipHead, "tool.exe": []byte("MZ\x90\x00"),
+		"run.sh": []byte("#!/bin/sh\n"), "page.html": []byte("<html></html>"), "logo.svg": []byte("<svg></svg>"), "server.log": []byte("started"),
+	} {
+		if _, err := VisitorFiles.TypeOf(name, data); !errors.Is(err, ErrFileType) {
+			t.Errorf("a visitor's %s was taken: %v", name, err)
+		}
+	}
+	for name, data := range map[string][]byte{"offer.docx": zipHead, "list.csv": []byte("a;b\n"), "notes.txt": []byte("Hello"), "scan.pdf": []byte("%PDF-1.7\n")} {
+		if _, err := VisitorFiles.TypeOf(name, data); err != nil {
+			t.Errorf("a visitor's %s: %v", name, err)
+		}
+	}
+	if _, err := TypeOf("old.doc", oleFile); err != nil {
+		t.Errorf("the team chat's .doc: %v", err)
+	}
+}
+
+// A file name keeps no invalid UTF-8, control characters or format
+// characters that turn the text around.
+func TestFileNamesLoseDirectionOverridesAndInvalidBytes(t *testing.T) {
+	for in, want := range map[string]string{
+		"photo‮gnp.doc":          "photognp.doc",
+		"a⁦b⁩c‎؜.txt":            "abc.txt",
+		"zero​width.txt":         "zerowidth.txt",
+		"bad\xff\xfebytes.txt":   "badbytes.txt",
+		"tab\tand\u0085next.txt": "tabandnext.txt",
+		"Grüße.txt":              "Grüße.txt",
+	} {
+		if got := cleanName(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+	if got := cleanName(strings.Repeat("ä", 200) + ".pdf"); utf8.RuneCountInString(got) != 104 || !strings.HasSuffix(got, ".pdf") {
+		t.Errorf("a long name: %d runes", utf8.RuneCountInString(got))
+	}
+}
+
+// Website visitors' uploads stop while the disk of the chat's files has
+// less free space than 10 % of its size or 5 GB, whichever is more; the
+// log says so once an hour.
+func TestVisitorFilesNeedRoomOnTheDisk(t *testing.T) {
+	var buf bytes.Buffer
+	old := log.Writer()
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(old) })
+	now := time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)
+	var total, free int64
+	s := New(Options{FilesDir: t.TempDir(), Now: func() time.Time { return now },
+		DiskSpace: func(string) (int64, int64, error) { return total, free, nil }})
+	const gb = int64(1) << 30
+	for _, c := range []struct {
+		total, free int64
+		room        bool
+	}{
+		{100 * gb, 11 * gb, true},
+		{100 * gb, 9 * gb, false},
+		{20 * gb, 5*gb + 1, true},
+		{20 * gb, 4 * gb, false},
+	} {
+		total, free = c.total, c.free
+		if got := s.VisitorRoom(); got != c.room {
+			t.Errorf("%d GB free of %d: room %v", c.free/gb, c.total/gb, got)
+		}
+	}
+	now = now.Add(30 * time.Minute)
+	s.VisitorRoom()
+	if n := strings.Count(buf.String(), "files from website visitors are refused"); n != 1 {
+		t.Errorf("the log says it %d times within the hour:\n%s", n, buf.String())
+	}
+	now = now.Add(time.Hour)
+	s.VisitorRoom()
+	if n := strings.Count(buf.String(), "files from website visitors are refused"); n != 2 {
+		t.Errorf("the log says it %d times after the hour", n)
+	}
+}
+
+// A visitor's unsent upload is swept after 30 minutes; the team chat's
+// keeps its day.
+func TestVisitorUploadsAreSweptAfterHalfAnHour(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newWebWorld(t, db)
+		pia := w.webSession("pia")
+		visitor := must(w.s.UploadWeb(w.ctx, pia, w.main, "notes.txt", []byte("Router serial 4711")))
+		team := must(w.s.Upload(w.ctx, w.viewer(w.ben), act, "draft.txt", []byte("Draft")))
+		w.clock.add(UnusedVisitorFileAge - time.Minute)
+		if n := must(w.s.SweepFiles(w.ctx)); n != 0 {
+			t.Errorf("swept %d before half an hour", n)
+		}
+		w.clock.add(2 * time.Minute)
+		if n := must(w.s.SweepFiles(w.ctx)); n != 1 {
+			t.Errorf("swept %d after half an hour, want the visitor's", n)
+		}
+		var left []string
+		rows, err := db.Query(w.ctx, `SELECT id FROM chat_files ORDER BY id`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for rows.Next() {
+			var id int64
+			_ = rows.Scan(&id)
+			left = append(left, idText(id))
+		}
+		rows.Close()
+		if !slices.Equal(left, []string{team.ID}) || visitor.ID == team.ID {
+			t.Errorf("left %v, want the team chat's %s", left, team.ID)
 		}
 	})
 }

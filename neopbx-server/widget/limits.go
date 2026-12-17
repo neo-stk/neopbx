@@ -19,9 +19,11 @@ const (
 	// MaxFilesPerMessage is how many files one visitor message may carry.
 	MaxFilesPerMessage = 5
 	// UploadsAtOnce is how many visitor uploads the server reads at once,
-	// for all widgets; each is held in memory up to the chat's largest
-	// file.
-	UploadsAtOnce = 4
+	// for all widgets. Each is held in memory up to the chat's largest
+	// file, so 16 hold at most 400 MB with the default 25 MB. A sender
+	// that falls behind the slowest line the server allows for is cut off
+	// as it falls behind, so a few addresses cannot keep the slots.
+	UploadsAtOnce = 16
 	// UploadsPerAddressAtOnce is how many of those one client address may
 	// hold, so a few slow senders cannot take every slot (with the read
 	// time the route allows for the announced length).

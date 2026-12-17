@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
@@ -60,10 +61,14 @@ func plainText(data []byte) bool {
 	return utf8.Valid(data) && !bytes.ContainsRune(data, 0) && strings.HasPrefix(http.DetectContentType(data), "text/plain")
 }
 
-// fileKinds are the files the chat takes (inventory CHAT-09): PDF, Office
-// and OpenDocument files, plain text and CSV, and the common pictures.
-// SVG and HTML are refused: a browser would run their scripts.
-var fileKinds = []fileKind{
+// FileTypes is a set of files an upload may be: the team chat's, or the
+// stricter set of website visitors.
+type FileTypes []fileKind
+
+// TeamFiles are the files the team chat takes (inventory CHAT-09): PDF,
+// Office and OpenDocument files, plain text and CSV, and the common
+// pictures. SVG and HTML are refused: a browser would run their scripts.
+var TeamFiles = FileTypes{
 	{[]string{".pdf"}, "application/pdf", detected("application/pdf")},
 	{[]string{".png"}, "image/png", detected("image/png")},
 	{[]string{".jpg", ".jpeg"}, "image/jpeg", detected("image/jpeg")},
@@ -82,20 +87,49 @@ var fileKinds = []fileKind{
 	{[]string{".ppt"}, "application/vnd.ms-powerpoint", ole},
 }
 
-// AllowedExtensions lists the file extensions the chat takes.
-func AllowedExtensions() []string {
+// VisitorFiles are the files a website visitor of the live chat may send:
+// pictures, PDF, plain text and CSV, and the Office and OpenDocument
+// formats without macros. The older Office formats (.doc, .xls, .ppt),
+// which carry macros, are the team chat's only; the macro-enabled formats
+// (.docm, .xlsm and the like), archives, programs, scripts, HTML and SVG
+// are no one's.
+var VisitorFiles = FileTypes{
+	{[]string{".pdf"}, "application/pdf", detected("application/pdf")},
+	{[]string{".png"}, "image/png", detected("image/png")},
+	{[]string{".jpg", ".jpeg"}, "image/jpeg", detected("image/jpeg")},
+	{[]string{".gif"}, "image/gif", detected("image/gif")},
+	{[]string{".webp"}, "image/webp", detected("image/webp")},
+	{[]string{".txt"}, "text/plain; charset=utf-8", plainText},
+	{[]string{".csv"}, "text/csv; charset=utf-8", plainText},
+	{[]string{".docx"}, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", detected("application/zip")},
+	{[]string{".xlsx"}, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", detected("application/zip")},
+	{[]string{".pptx"}, "application/vnd.openxmlformats-officedocument.presentationml.presentation", detected("application/zip")},
+	{[]string{".odt"}, "application/vnd.oasis.opendocument.text", detected("application/zip")},
+	{[]string{".ods"}, "application/vnd.oasis.opendocument.spreadsheet", detected("application/zip")},
+	{[]string{".odp"}, "application/vnd.oasis.opendocument.presentation", detected("application/zip")},
+}
+
+// Extensions lists the file extensions of the set.
+func (t FileTypes) Extensions() []string {
 	var out []string
-	for _, k := range fileKinds {
+	for _, k := range t {
 		out = append(out, k.exts...)
 	}
 	return out
 }
 
-// TypeOf decides the media type of a file by its name and checks that its
-// content is of that type. It answers ErrFileType for anything else.
-func TypeOf(name string, data []byte) (string, error) {
+// AllowedExtensions lists the file extensions the team chat takes.
+func AllowedExtensions() []string { return TeamFiles.Extensions() }
+
+// TypeOf decides the media type of a file of the team chat by its name and
+// checks that its content is of that type. It answers ErrFileType for
+// anything else.
+func TypeOf(name string, data []byte) (string, error) { return TeamFiles.TypeOf(name, data) }
+
+// TypeOf is TypeOf for the files of the set.
+func (t FileTypes) TypeOf(name string, data []byte) (string, error) {
 	ext := strings.ToLower(filepath.Ext(name))
-	for _, k := range fileKinds {
+	for _, k := range t {
 		for _, e := range k.exts {
 			if e == ext {
 				if len(data) == 0 || !k.sniff(data) {
@@ -111,11 +145,14 @@ func TypeOf(name string, data []byte) (string, error) {
 // IsImage reports a media type the browsers show inline.
 func IsImage(mediaType string) bool { return strings.HasPrefix(mediaType, "image/") }
 
-// cleanName keeps a file name people can read and no path.
+// cleanName keeps a file name people can read and no path: valid UTF-8
+// without control characters and without format characters, so a
+// direction override cannot show "photo<U+202E>gnp.doc" as a picture.
 func cleanName(name string) string {
+	name = strings.ToValidUTF8(name, "")
 	name = filepath.Base(strings.ReplaceAll(name, "\\", "/"))
 	name = strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f || r == '"' || r == '/' {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == '"' || r == '/' {
 			return -1
 		}
 		return r
@@ -255,11 +292,11 @@ func randomToken() (string, error) {
 // size and, with a scanner, for malware. A message takes it within a day,
 // or it is swept.
 func (s *Service) Upload(ctx context.Context, v Viewer, act auditlog.Actor, name string, data []byte) (File, error) {
-	return s.upload(ctx, act, fileOwner{account: v.AccountID}, name, data)
+	return s.upload(ctx, act, fileOwner{account: v.AccountID}, TeamFiles, name, data)
 }
 
 // UploadWeb keeps a file a website visitor will send in the live chat,
-// with the checks of Upload. The file belongs to the visitor session: no
+// with the checks of Upload for the VisitorFiles. The file belongs to the visitor session: no
 // account uploaded it, so before a message of the session takes it
 // (ReceiveWeb) nobody opens it. departmentID is the widget's, for the
 // audit entry.
@@ -267,7 +304,7 @@ func (s *Service) UploadWeb(ctx context.Context, sessionID, departmentID int64, 
 	if sessionID <= 0 {
 		return File{}, ErrUploadMissing
 	}
-	return s.upload(ctx, webActor(sessionID), fileOwner{session: sessionID, department: departmentID}, name, data)
+	return s.upload(ctx, webActor(sessionID), fileOwner{session: sessionID, department: departmentID}, VisitorFiles, name, data)
 }
 
 // webActor is who writes the audit entries of a website visitor: the
@@ -284,9 +321,9 @@ type fileOwner struct {
 	department int64
 }
 
-// upload is Upload and UploadWeb: every upload passes the same checks
-// and is kept the same way.
-func (s *Service) upload(ctx context.Context, act auditlog.Actor, owner fileOwner, name string, data []byte) (File, error) {
+// upload is Upload and UploadWeb: every upload passes the same checks,
+// for the file types the sender may send, and is kept the same way.
+func (s *Service) upload(ctx context.Context, act auditlog.Actor, owner fileOwner, types FileTypes, name string, data []byte) (File, error) {
 	st, err := ReadSettings(ctx, s.o.DB)
 	if err != nil {
 		return File{}, err
@@ -298,7 +335,7 @@ func (s *Service) upload(ctx context.Context, act auditlog.Actor, owner fileOwne
 		return File{}, ErrUploadMissing
 	}
 	name = cleanName(name)
-	mediaType, err := TypeOf(name, data)
+	mediaType, err := types.TypeOf(name, data)
 	if err != nil {
 		return File{}, err
 	}
@@ -356,6 +393,62 @@ func (s *Service) upload(ctx context.Context, act auditlog.Actor, owner fileOwne
 		return File{}, err
 	}
 	return File{ID: idText(id), Name: name, MediaType: mediaType, SizeBytes: int64(len(data)), Width: w, Height: h, URL: fileURL(id)}, nil
+}
+
+// The free space the disk of the chat's files keeps from visitors: their
+// uploads stop while it has less than VisitorFloorPercent of its size or
+// VisitorFloorBytes, whichever is more. Recordings, voicemail and, on
+// SQLite, the database share that disk.
+const (
+	VisitorFloorPercent = 10
+	VisitorFloorBytes   = 5 << 30
+)
+
+// fullLogEvery is how often the server log repeats that visitors' files
+// are refused for want of disk space.
+const fullLogEvery = time.Hour
+
+// SetDiskSpace replaces how the disk of the chat's files is measured; the
+// console's tests give their server a roomy disk. Call it before the
+// server serves.
+func (s *Service) SetDiskSpace(fn func(path string) (total, free int64, err error)) {
+	s.o.DiskSpace = fn
+}
+
+// VisitorRoom reports whether the disk of the chat's files has room for a
+// website visitor's upload: more free space than the floor. A disk that
+// cannot be measured has room; the team chat's uploads never wait for it.
+func (s *Service) VisitorRoom() bool {
+	dir := s.o.FilesDir
+	for dir != "" && filepath.Dir(dir) != dir {
+		if _, err := os.Stat(dir); err == nil {
+			break
+		}
+		dir = filepath.Dir(dir)
+	}
+	if dir == "" {
+		return true
+	}
+	total, free, err := s.o.DiskSpace(dir)
+	if err != nil || total <= 0 {
+		return true
+	}
+	floor := max(total/100*VisitorFloorPercent, VisitorFloorBytes)
+	if free >= floor {
+		return true
+	}
+	now := s.now()
+	s.mu.Lock()
+	logIt := s.fullLogged.IsZero() || now.Sub(s.fullLogged) >= fullLogEvery
+	if logIt {
+		s.fullLogged = now
+	}
+	s.mu.Unlock()
+	if logIt {
+		logging.Logf("chat", "WARN: the disk of the chat's files has %d MB free, under the floor of %d MB; files from website visitors are refused",
+			free>>20, floor>>20)
+	}
+	return false
 }
 
 func writeFile(path string, data []byte) error {
@@ -465,22 +558,32 @@ func (s *Service) removeFiles(tokens []string) {
 	}
 }
 
-// UnusedFileAge is how long an upload waits for a message.
+// UnusedFileAge is how long an upload of the team chat waits for a
+// message.
 const UnusedFileAge = 24 * time.Hour
 
-// SweepFiles removes uploads no message took within UnusedFileAge, and
-// the files of messages that are gone (retention deletes messages and
-// leaves their files without a message). It answers how many went.
+// UnusedVisitorFileAge is how long a website visitor's upload waits for a
+// message. A file without an uploader account is a visitor's.
+const UnusedVisitorFileAge = 30 * time.Minute
+
+// unusedFiles are the uploads SweepFiles removes.
+const unusedFiles = `message_id IS NULL AND (created_at < ? OR (uploader_id IS NULL AND created_at < ?))`
+
+// SweepFiles removes uploads no message took within UnusedFileAge, or
+// UnusedVisitorFileAge for a visitor's, and the files of messages that
+// are gone (retention deletes messages and leaves their files without a
+// message). It answers how many went.
 func (s *Service) SweepFiles(ctx context.Context) (int, error) {
-	before := store.TimeValue(s.now().Add(-UnusedFileAge))
-	tokens, err := fileTokens(ctx, s.o.DB, `SELECT token FROM chat_files WHERE message_id IS NULL AND created_at < ?`, before)
+	now := s.now()
+	day, visitor := store.TimeValue(now.Add(-UnusedFileAge)), store.TimeValue(now.Add(-UnusedVisitorFileAge))
+	tokens, err := fileTokens(ctx, s.o.DB, `SELECT token FROM chat_files WHERE `+unusedFiles, day, visitor)
 	if err != nil {
 		return 0, err
 	}
 	if len(tokens) == 0 {
 		return 0, nil
 	}
-	if _, err := s.o.DB.Exec(ctx, `DELETE FROM chat_files WHERE message_id IS NULL AND created_at < ?`, before); err != nil {
+	if _, err := s.o.DB.Exec(ctx, `DELETE FROM chat_files WHERE `+unusedFiles, day, visitor); err != nil {
 		return 0, err
 	}
 	s.removeFiles(tokens)

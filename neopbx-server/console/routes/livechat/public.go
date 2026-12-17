@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"io"
 	"io/fs"
 	"mime"
@@ -293,9 +292,11 @@ const uploadOverhead = 16 << 10
 
 // upload takes one file of a visitor for a message of the session: a
 // multipart form with the field token first, then one file part named
-// file. The body is read under the chat's file size; the file passes the
-// team chat's checks (chat.UploadWeb) and the visitor limits
-// (widget.Service.Upload).
+// file. Until the token's session is accepted and an upload slot is held,
+// the request may send only tokenBytes within TokenWait; then the file is
+// read under the chat's file size, at least at uploadRate. The file
+// passes the visitor checks of the chat (chat.UploadWeb) and the visitor
+// limits (widget.Service.Upload).
 func (p *public) upload(w http.ResponseWriter, r *http.Request) {
 	x, ok := p.widgetOf(w, r)
 	if !ok {
@@ -313,8 +314,7 @@ func (p *public) upload(w http.ResponseWriter, r *http.Request) {
 	}
 	limit := st.MaxFileBytes + uploadOverhead
 	// A browser's form always says its length; the read may take as long
-	// as that length needs at a slow line, so a sender that announces a
-	// small file cannot hold an upload slot long.
+	// as that length needs at a slow line.
 	if r.ContentLength <= 0 {
 		fail(w, r, "", widget.ErrBodyInvalid)
 		return
@@ -323,9 +323,10 @@ func (p *public) upload(w http.ResponseWriter, r *http.Request) {
 		fail(w, r, "", widget.ErrBodyTooLarge)
 		return
 	}
-	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(uploadTime(r.ContentLength)))
-	r.Body = http.MaxBytesReader(w, r.Body, limit)
-	mr := multipart.NewReader(r.Body, params["boundary"])
+	rc := http.NewResponseController(w)
+	_ = rc.SetReadDeadline(time.Now().Add(TokenWait))
+	body := newVisitorBody(http.MaxBytesReader(w, r.Body, limit), tokenBytes, time.Now)
+	mr := multipart.NewReader(body, params["boundary"])
 	// The token comes first, so a request without a session is refused
 	// before its file is read.
 	part, err := mr.NextPart()
@@ -347,6 +348,10 @@ func (p *public) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f, err := p.s.Upload(r.Context(), x, sess, p.visitor(r), func() (string, []byte, error) {
+		// The session is accepted and the slot held: the file may come,
+		// in the time its announced length needs at uploadRate.
+		_ = rc.SetReadDeadline(time.Now().Add(uploadTime(r.ContentLength)))
+		body.open(limit)
 		part, err := mr.NextPart()
 		if err != nil {
 			return "", nil, readError(err)
@@ -376,26 +381,6 @@ func (p *public) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.Created(w, r, f)
-}
-
-// uploadRate is the slowest line an upload's read time is reckoned for.
-const uploadRate = 128 << 10
-
-// uploadTime is how long reading an upload of n bytes may take: 15
-// seconds and the time n needs at uploadRate, at most 5 minutes.
-func uploadTime(n int64) time.Duration {
-	d := 15*time.Second + time.Duration(n/uploadRate)*time.Second
-	return min(d, 5*time.Minute)
-}
-
-// readError is the refusal of a body that could not be read: too large
-// past the limit, else not a form the widget sends.
-func readError(err error) error {
-	var tooLarge *http.MaxBytesError
-	if errors.As(err, &tooLarge) {
-		return widget.ErrBodyTooLarge
-	}
-	return widget.ErrBodyInvalid
 }
 
 // Done is the answer of a route that only did something.

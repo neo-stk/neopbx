@@ -34,6 +34,7 @@ country). What one holds:
 | `ratings_enabled`, `transcript_enabled` | Ask for a rating at the end; let the visitor have the chat mailed once, after an agent answered. |
 | `challenge` | `proof_of_work` (default) or `off`; see below. |
 | `limits` | New chats per address and hour (1 to 120), messages per chat and minute (1 to 60), calls per address and hour (1 to 30), calls at once (1 to 50), the longest call (60 to 14400 seconds), chats nobody answered yet that the widget holds at once (`waiting_chats`, 1 to 500, 20 by default) and the minutes until such a chat ends (`answer_minutes`, 1 to 1440, 30 by default); see [A flood of chats](#a-flood-of-chats). |
+| `visitor_files_mb_per_day` | Files from visitors per day: how many MB of files all the widget's visitors may upload in 24 hours together, 0 to 10000, 200 by default; 0 takes no files ([Files](#files)). |
 
 `public_key` names the widget on the website. Giving it a new key (`POST .../key`) stops the old
 embed code at once.
@@ -145,24 +146,40 @@ A visitor sends a file in two steps, like an agent in the team chat: the upload,
 that names it.
 
 - **Upload.** `POST w/{key}/files` takes a `multipart/form-data` form: the field `token` first, then
-  one file part `file`, nothing after it. The route checks the widget, the origin, the department's
-  blocks and the session before it reads the file, and reads no more than the chat's largest file
-  (`chat.max_file_bytes`) and a few KB for the form (413 `widget_body_too_large`). It answers the
-  file's `id`, `name`, `media_type` and `size_bytes`.
-- **Checks.** The file passes the team chat's checks ([chat.md](chat.md#files)) in the same
-  function (`chat.UploadWeb`): the types the chat takes, each only when its content matches its
-  name, so SVG, HTML and anything else a browser would run stay refused
-  (415 `chat_file_type_refused`); the size; and clamd when it is set (422 `chat_file_infected`,
+  one file part `file`, nothing after it. The form must say its length (a browser's always does;
+  400 `widget_body_invalid` otherwise). Until the token's session is accepted the request may send
+  8 KB, part headers included, within 5 seconds (413 `widget_body_too_large`, 408
+  `widget_files_too_slow`): the route checks the widget, the origin, the department's blocks and the
+  session, then the limits below, and takes an upload slot before it reads the file. The file may
+  be as large as the chat's largest file (`chat.max_file_bytes`) and must come at 128 KB a second
+  or faster after 15 seconds; a sender that falls behind is cut off as it falls behind (408
+  `widget_files_too_slow`). The route answers the file's `id`, `name`, `media_type` and
+  `size_bytes`.
+- **Kinds.** Visitors send fewer kinds of files than the team: pictures (PNG, JPEG, GIF, WebP), PDF,
+  plain text (`.txt`) and CSV, and Word, Excel, PowerPoint and OpenDocument files without macros
+  (`.docx`, `.xlsx`, `.pptx`, `.odt`, `.ods`, `.odp`). The older Office formats (`.doc`, `.xls`,
+  `.ppt`), which carry macros, stay with the team chat; the macro-enabled formats (`.docm`, `.xlsm`
+  and the like), archives, programs, scripts, HTML and SVG are refused (415
+  `chat_file_type_refused`). Each file must match its name in content, and its name keeps no
+  control or direction characters. CSV is plain text to the check, as in the team chat.
+- **Checks.** Otherwise the file passes the team chat's checks ([chat.md](chat.md#files)) in the
+  same function (`chat.UploadWeb`): the size, and clamd when it is set (422 `chat_file_infected`,
   503 `chat_scan_failed`). Each upload writes the audit entry `chat.file_uploaded`, malware
   `chat.file_refused`, by the system with the session's contact address (`session-<id>`) as the
   actor's name and the widget's department.
 - **Limits.** A session uploads at most 10 files in all (429 `widget_files_too_many`) and 5 a
   minute, and an address at most 30 an hour across its sessions and the server's widgets
-  (429 `widget_files_rate_limited`, IPv6 per `/64`). The server reads at most 4 visitor uploads at
-  once, one of them per address. A form must say its length (a browser's always does; 400
-  `widget_body_invalid` otherwise), and its read may take 15 seconds plus the time that length
-  needs at 128 KB/s, at most 5 minutes, so a slow sender cannot hold a slot long. Refused files
-  count too. The numbers are constants in `widget/limits.go` and the route.
+  (429 `widget_files_rate_limited`, IPv6 per `/64`). All visitors of a widget together upload at
+  most its `visitor_files_mb_per_day` in 24 hours, counted with the file (429
+  `widget_files_day_full`; with 0, 409 `widget_files_off`). The server reads at most 16 visitor
+  uploads at once, one of them per address; each is held in memory up to the chat's largest file.
+  Refused files count too. The numbers are constants in `widget/limits.go` and the route. When a
+  limit refuses a file, the server log says so once an hour per limit, widget and address (`widget
+  <id> (<name>) refuses files from <address>: the limit <name> is reached`).
+- **Disk.** While the disk of the chat's files (the media folder, which also holds recordings,
+  voicemail and, on SQLite, the database) has less free space than 10 % of its size or 5 GB,
+  whichever is more, every visitor file is refused (409 `widget_files_disk_full`) and the server
+  log says so once an hour. The team chat's uploads do not wait for it.
 - **Sending.** `POST w/{key}/messages` takes `files`, at most 5 ids of the session's uploads; a
   message with files may have no text, and the visitor's own copy then names the files. Each file
   must be an upload of the same session that no message took yet, or the whole message is refused
@@ -170,9 +187,9 @@ that names it.
 - **The agents.** The file is a file of the visitor's message in the chat (`chat_files` with the
   session in `widget_session_id` and no uploader), opened through `GET /api/chat/files/{id}` by
   whoever reads the conversation, pictures inline and everything else as a download. Until a
-  message takes it nobody opens it. An upload no message takes within a day is deleted with the
-  chat's other unused uploads; when the session is deleted, sent files stay with their messages
-  until the chat's retention deletes those.
+  message takes it nobody opens it. An upload no message takes within 30 minutes is deleted (the
+  chat sweeps unused uploads every five minutes; the team chat's wait a day); when the session is
+  deleted, sent files stay with their messages until the chat's retention deletes those.
 
 The widget does not offer files yet, and the visitor does not get the files back to read; both
 follow.
@@ -369,7 +386,12 @@ cd ../web-ui && npx vitest run tests/unit/livechat tests/unit/widget
 - `chat/files_test.go`: a visitor's uploads pass the team chat's checks, go into a message of their
   session once, are opened only by the conversation's readers and are swept unsent.
 - `console/livechat_files_test.go`: the file route through the server: refused bodies, files and
-  sessions, the limits per session and address, and what the agents open.
+  sessions, the token's few KB and seconds (on a real connection), the limits per session, address
+  and widget, and what the agents open.
+- `widget/visitor_files_test.go`: the widget's day of files, a widget without files, a full disk,
+  and the log that says so once.
+- `console/routes/livechat/upload_time_test.go`: the read time of an upload, and a trickle cut off
+  as it falls behind.
 - `console/livechat_inbox_test.go`: the whole path through the server with the real chat, the
   visitor's facts by department, nobody to answer, the retention, office hours in use and a call
   destination that goes.

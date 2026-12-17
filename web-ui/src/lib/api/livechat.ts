@@ -79,6 +79,7 @@ export const Widget = v.object({
 	transcript_enabled: v.boolean(),
 	challenge: v.picklist(CHALLENGES),
 	limits: Limits,
+	visitor_files_mb_per_day: v.number(),
 	created_at: v.string(),
 	updated_at: v.string()
 });

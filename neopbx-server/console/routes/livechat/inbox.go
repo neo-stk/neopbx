@@ -40,6 +40,13 @@ func (in inbox) Upload(ctx context.Context, u widget.FileUpload) (widget.File, e
 	return widget.File{ID: f.ID, Name: f.Name, MediaType: f.MediaType, SizeBytes: f.SizeBytes}, nil
 }
 
+func (in inbox) Room(context.Context) error {
+	if !in.c.VisitorRoom() {
+		return widget.ErrFilesDiskFull
+	}
+	return nil
+}
+
 func (in inbox) Ended(ctx context.Context, conversationID, sessionID int64, how string) error {
 	code := chat.WebEndedByVisitor
 	switch how {

@@ -79,6 +79,18 @@ export const LIMIT_BOUNDS: Record<keyof Limits, [number, number]> = {
 
 export const LIMIT_KEYS = Object.keys(LIMIT_BOUNDS) as (keyof Limits)[];
 
+/** The bounds of the MB of files a widget's visitors may upload a day; 0 takes none */
+export const VISITOR_FILES_BOUNDS: [number, number] = [0, 10000];
+export const DEFAULT_VISITOR_FILES_MB = 200;
+
+/** The MB of visitor files a day as a number within its bounds, or null */
+export function visitorFilesValue(text: string): number | null {
+	const t = text.trim();
+	if (!/^\d+$/.test(t)) return null;
+	const n = Number(t);
+	return n >= VISITOR_FILES_BOUNDS[0] && n <= VISITOR_FILES_BOUNDS[1] ? n : null;
+}
+
 export interface WidgetForm {
 	name: string;
 	department_id: string;
@@ -100,6 +112,8 @@ export interface WidgetForm {
 	transcript_enabled: boolean;
 	challenge: Widget['challenge'];
 	limits: Record<keyof Limits, string>;
+	/** The MB of files the widget's visitors may upload a day, as typed */
+	visitor_files: string;
 }
 
 export function formFromWidget(w: Widget | null, department: string, language: string): WidgetForm {
@@ -125,7 +139,8 @@ export function formFromWidget(w: Widget | null, department: string, language: s
 		ratings_enabled: w?.ratings_enabled ?? true,
 		transcript_enabled: w?.transcript_enabled ?? true,
 		challenge: w?.challenge ?? 'proof_of_work',
-		limits: Object.fromEntries(LIMIT_KEYS.map((k) => [k, String(limits[k])])) as Record<keyof Limits, string>
+		limits: Object.fromEntries(LIMIT_KEYS.map((k) => [k, String(limits[k])])) as Record<keyof Limits, string>,
+		visitor_files: String(w?.visitor_files_mb_per_day ?? DEFAULT_VISITOR_FILES_MB)
 	};
 }
 
@@ -174,7 +189,8 @@ export function bodyOf(f: WidgetForm): WidgetFields & { name: string } {
 		ratings_enabled: f.ratings_enabled,
 		transcript_enabled: f.transcript_enabled,
 		challenge: f.challenge,
-		limits
+		limits,
+		visitor_files_mb_per_day: visitorFilesValue(f.visitor_files) ?? 0
 	};
 }
 

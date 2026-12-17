@@ -46,6 +46,9 @@ type Inbox interface {
 	// size, type and malware. A message of the same session takes it
 	// (Delivery.Files) or it is swept.
 	Upload(ctx context.Context, u FileUpload) (File, error)
+	// Room answers ErrFilesDiskFull while the disk of the chat's files
+	// keeps its free space from visitors' uploads.
+	Room(ctx context.Context) error
 }
 
 // FileUpload is a visitor's file for the agents.
@@ -925,10 +928,12 @@ func (s *Service) fileNames(ctx context.Context, sid int64, files []int64) strin
 }
 
 // Upload keeps a file a visitor will send. The session must still be
-// open, and the file within the visitor limits: MaxFilesPerSession in
-// all, FilesPerMinute per session, FilesPerHourPerAddress per client
-// address across sessions and widgets. read reads the file; it is called
-// only once the limits let the file in, so a refused upload is not read.
+// open, the widget must take files, and the file must be within the
+// visitor limits: MaxFilesPerSession in all, FilesPerMinute per session,
+// FilesPerHourPerAddress per client address across sessions and widgets,
+// the widget's VisitorFilesMBPerDay, and room on the chat's disk. read
+// reads the file; it is called only once the limits let the file in and
+// an upload slot is held, so a refused upload is not read.
 func (s *Service) Upload(ctx context.Context, w Widget, x Session, v Visitor, read func() (name string, data []byte, err error)) (File, error) {
 	if x.EndedAt != nil {
 		return File{}, ErrSessionEnded
@@ -936,26 +941,56 @@ func (s *Service) Upload(ctx context.Context, w Widget, x Session, v Visitor, re
 	if s.o.Inbox == nil {
 		return File{}, ErrChatUnavailable
 	}
+	if w.VisitorFilesMBPerDay <= 0 {
+		return File{}, ErrFilesOff
+	}
 	sid, _ := ParseID(x.ID)
+	wid, _ := ParseID(w.ID)
+	addr := addressKey(v.Address)
 	var n int
 	if err := s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM chat_files WHERE widget_session_id = ?`, sid).Scan(&n); err != nil {
 		return File{}, err
 	}
 	if n >= MaxFilesPerSession {
+		s.tripped("files_per_session", w, addr)
 		return File{}, ErrFilesTooMany
 	}
-	if !s.limits.take("file|"+x.ID, FilesPerMinute, time.Minute) ||
-		!s.limits.take("file-address|"+addressKey(v.Address), FilesPerHourPerAddress, time.Hour) {
+	if !s.limits.take("file|"+x.ID, FilesPerMinute, time.Minute) {
+		s.tripped("files_per_minute", w, addr)
 		return File{}, ErrFilesRateLimited
+	}
+	if !s.limits.take("file-address|"+addr, FilesPerHourPerAddress, time.Hour) {
+		s.tripped("files_per_hour_per_address", w, addr)
+		return File{}, ErrFilesRateLimited
+	}
+	if err := s.o.Inbox.Room(ctx); err != nil {
+		s.tripped("disk", w, addr)
+		return File{}, err
+	}
+	ceiling := int64(w.VisitorFilesMBPerDay) << 20
+	if used, err := s.visitorBytes(ctx, wid); err != nil {
+		return File{}, err
+	} else if used >= ceiling {
+		s.tripped("files_per_day", w, addr)
+		return File{}, ErrFilesDayFull
 	}
 	release, err := s.uploadSlot(v)
 	if err != nil {
+		s.tripped("uploads_at_once", w, addr)
 		return File{}, err
 	}
 	defer release()
 	name, data, err := read()
 	if err != nil {
 		return File{}, err
+	}
+	// Counted again with the file: other uploads of the widget may have
+	// come in while it was read.
+	if used, err := s.visitorBytes(ctx, wid); err != nil {
+		return File{}, err
+	} else if used+int64(len(data)) > ceiling {
+		s.tripped("files_per_day", w, addr)
+		return File{}, ErrFilesDayFull
 	}
 	dept, _ := ParseID(w.DepartmentID)
 	f, err := s.o.Inbox.Upload(ctx, FileUpload{SessionID: sid, DepartmentID: dept, Name: name, Data: data})
@@ -964,6 +999,24 @@ func (s *Service) Upload(ctx context.Context, w Widget, x Session, v Visitor, re
 	}
 	s.touch(ctx, sid, "", "")
 	return f, nil
+}
+
+// visitorBytes is the size of the files the widget's visitors uploaded in
+// the last 24 hours, sent or not.
+func (s *Service) visitorBytes(ctx context.Context, widgetID int64) (int64, error) {
+	var n sql.NullInt64
+	err := s.o.DB.QueryRow(ctx, `SELECT SUM(f.size_bytes) FROM chat_files f JOIN chat_widget_sessions x ON x.id = f.widget_session_id
+		WHERE x.widget_id = ? AND f.created_at >= ?`, widgetID, store.TimeValue(s.now().Add(-24*time.Hour))).Scan(&n)
+	return n.Int64, err
+}
+
+// tripped tells the server log that a visitor limit refused a file: once
+// an hour per limit, widget and address, however many requests it refuses.
+func (s *Service) tripped(limit string, w Widget, addr string) {
+	if !s.limits.take("tripped|"+limit+"|"+w.ID+"|"+addr, 1, time.Hour) {
+		return
+	}
+	logging.Logf("widget", "WARN: widget %s (%s) refuses files from %s: the limit %s is reached; said once an hour", w.ID, w.Name, addr, limit)
 }
 
 // uploadSlot holds one of the UploadsAtOnce reads of the server and one of

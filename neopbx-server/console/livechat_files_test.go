@@ -1,11 +1,14 @@
 package console
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
+	"io"
 	"mime/multipart"
 	"net"
 	"net/http/httptest"
@@ -13,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/livechat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/widget"
 )
@@ -104,6 +108,8 @@ func newLiveChatFiles(t *testing.T, db *store.DB) *liveChatFiles {
 	ext := lc.owner.do("POST", "/api/extensions", map[string]any{"number": "205", "name": "Ben", "department_id": head, "account_id": benID}).
 		want(t, 201, "ben's extension").data()["id"].(string)
 	_, key := lc.widget(t, map[string]any{"destination": map[string]any{"kind": "extension", "id": ext}})
+	// A disk with room, whatever the machine's.
+	lc.srv.Chat().SetDiskSpace(func(string) (int64, int64, error) { return 100 << 30, 50 << 30, nil })
 	return &liveChatFiles{liveChat: lc, key: key, ben: lc.login("ben", "ben-password", "192.0.2.181"), ulf: lc.login("ulf", "ulf-password", "192.0.2.182")}
 }
 
@@ -316,5 +322,138 @@ func TestLiveChatVisitorFilesKeepTheirLimits(t *testing.T) {
 		if err := db.QueryRow(t.Context(), `SELECT COUNT(*) FROM chat_files WHERE widget_session_id IS NOT NULL`).Scan(&n); err != nil || n != widget.FilesPerHourPerAddress+1 {
 			t.Errorf("%d visitor files kept, %v", n, err)
 		}
+	})
+}
+
+// countedBody counts what the server reads of a body.
+type countedBody struct {
+	r io.Reader
+	n int64
+}
+
+func (c *countedBody) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += int64(n)
+	return n, err
+}
+
+// tokenWithHeaders is an upload whose token part carries pad bytes of
+// header lines before the token.
+func tokenWithHeaders(token string, pad int) (string, []byte) {
+	const boundary = "fernhillboundary"
+	var b bytes.Buffer
+	b.WriteString("--" + boundary + "\r\nContent-Disposition: form-data; name=\"token\"\r\n")
+	line := "X-Pad: " + strings.Repeat("a", 990) + "\r\n"
+	for b.Len() < pad {
+		b.WriteString(line)
+	}
+	b.WriteString("\r\n" + token + "\r\n--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"notes.txt\"\r\n\r\n")
+	b.WriteString("Serial number 4711\r\n--" + boundary + "--\r\n")
+	return "multipart/form-data; boundary=" + boundary, b.Bytes()
+}
+
+// Until the token's session is accepted an upload may send only a few KB
+// in a few seconds: a token part with long headers is refused unread, and
+// a sender that stalls before the token is cut off.
+func TestLiveChatVisitorUploadsSendTheirTokenFirstAndFast(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		lf := newLiveChatFiles(t, db)
+		path := "/widget/v1/w/" + lf.key + "/files"
+		v := lf.visitor("198.51.100.67")
+		token := lf.session(t, v, lf.key, map[string]any{"name": "Pia"})
+		seen := func() string {
+			var at string
+			if err := db.QueryRow(t.Context(), `SELECT last_seen_at FROM chat_widget_sessions`).Scan(&at); err != nil {
+				t.Fatal(err)
+			}
+			return at
+		}
+		before := seen()
+		lf.clock.Add(time.Minute)
+		ctype, raw := tokenWithHeaders(token, 600<<10)
+		body := &countedBody{r: bytes.NewReader(raw)}
+		r := httptest.NewRequest("POST", path, body)
+		r.ContentLength = int64(len(raw))
+		r.RemoteAddr = net.JoinHostPort(v.ip, "40000")
+		r.Header.Set("Content-Type", ctype)
+		r.Header.Set("Origin", sitePage)
+		rec := httptest.NewRecorder()
+		lf.srv.ServeHTTP(rec, r)
+		if rec.Code != 413 || !strings.Contains(rec.Body.String(), "widget_body_too_large") {
+			t.Errorf("a token part with 600 KB of headers: %d %s", rec.Code, rec.Body.String())
+		}
+		if body.n > 16<<10 {
+			t.Errorf("the server read %d bytes before the token", body.n)
+		}
+		if after := seen(); after != before {
+			t.Errorf("the refused upload touched the session: %s, then %s", before, after)
+		}
+		// Short headers pass, and no slot was kept.
+		ctype, raw = tokenWithHeaders(token, 0)
+		r = httptest.NewRequest("POST", path, bytes.NewReader(raw))
+		r.RemoteAddr = net.JoinHostPort(v.ip, "40000")
+		r.Header.Set("Content-Type", ctype)
+		r.Header.Set("Origin", sitePage)
+		rec = httptest.NewRecorder()
+		lf.srv.ServeHTTP(rec, r)
+		if rec.Code != 201 {
+			t.Errorf("the upload after it: %d %s", rec.Code, rec.Body.String())
+		}
+
+		// A sender that stalls before its token, on a real connection.
+		old := livechat.TokenWait
+		livechat.TokenWait = 300 * time.Millisecond
+		t.Cleanup(func() { livechat.TokenWait = old })
+		ts := httptest.NewServer(lf.srv)
+		t.Cleanup(ts.Close)
+		conn, err := net.Dial("tcp", ts.Listener.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		start := time.Now()
+		_, _ = fmt.Fprintf(conn, "POST %s HTTP/1.1\r\nHost: pbx.fernhill.example\r\nOrigin: %s\r\nContent-Type: multipart/form-data; boundary=b\r\nContent-Length: 1000000\r\n\r\n--b\r\nContent-Disposition: form-data; name=\"token\"\r\n",
+			path, sitePage)
+		_ = conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+		status, err := bufio.NewReader(conn).ReadString('\n')
+		if took := time.Since(start); err != nil || !strings.Contains(status, "408") || took > 5*time.Second {
+			t.Errorf("a sender that stalls before its token: %q %v after %v", status, err, took)
+		}
+	})
+}
+
+// The widget's "Files from visitors per day": 200 MB for a new widget,
+// 0 to 10000, 0 takes no files, and the widget's visitors upload no more
+// than it in 24 hours together.
+func TestLiveChatWidgetsLimitTheFilesOfTheirVisitorsADay(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		lf := newLiveChatFiles(t, db)
+		list := lf.owner.do("GET", "/api/live-chat/widgets", nil).want(t, 200, "widgets").items()
+		id := list[0].(map[string]any)["id"].(string)
+		if got := list[0].(map[string]any)["visitor_files_mb_per_day"]; got != float64(200) {
+			t.Errorf("a new widget takes %v MB a day", got)
+		}
+		for _, bad := range []any{-1, 10001} {
+			if a := lf.owner.do("PATCH", "/api/live-chat/widgets/"+id, map[string]any{"visitor_files_mb_per_day": bad}); a.code() != "widget_limits_invalid" {
+				t.Errorf("%v MB a day: %d %s", bad, a.status, a.raw)
+			}
+		}
+		lf.owner.do("PATCH", "/api/live-chat/widgets/"+id, map[string]any{"visitor_files_mb_per_day": 0}).want(t, 200, "no files")
+		v := lf.visitor("198.51.100.68")
+		token := lf.session(t, v, lf.key, map[string]any{"name": "Pia"})
+		big := bytes.Repeat([]byte("Order 4711 is packed.\n"), 30_000) // 660 KB
+		if a := lf.upload(v, token, "notes.txt", big); a.status != 409 || a.code() != "widget_files_off" {
+			t.Errorf("a widget without files: %d %s", a.status, a.raw)
+		}
+		w := lf.owner.do("PATCH", "/api/live-chat/widgets/"+id, map[string]any{"visitor_files_mb_per_day": 1}).want(t, 200, "1 MB").data()
+		if w["visitor_files_mb_per_day"] != float64(1) {
+			t.Errorf("the widget after the change %v", w["visitor_files_mb_per_day"])
+		}
+		lf.upload(v, token, "notes.txt", big).want(t, 201, "the first 660 KB")
+		other := lf.visitor("198.51.100.69")
+		if a := lf.upload(other, lf.session(t, other, lf.key, map[string]any{"name": "Ola"}), "notes.txt", big); a.status != 429 || a.code() != "widget_files_day_full" {
+			t.Errorf("another visitor's 660 KB on the same day: %d %s", a.status, a.raw)
+		}
+		lf.upload(v, token, "small.txt", []byte("Serial number 4711")).want(t, 201, "a small file within the day")
 	})
 }

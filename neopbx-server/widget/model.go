@@ -88,11 +88,22 @@ var (
 	// ErrFilesRateLimited: more files than FilesPerMinute (the session),
 	// FilesPerHourPerAddress (the address) or UploadsAtOnce (the server).
 	ErrFilesRateLimited = &Problem{Status: http.StatusTooManyRequests, Code: "widget_files_rate_limited"}
+	// ErrFilesOff: the widget takes no files (VisitorFilesMBPerDay 0).
+	ErrFilesOff = conflict("widget_files_off")
+	// ErrFilesDayFull: the widget's visitors uploaded its
+	// VisitorFilesMBPerDay in the last 24 hours.
+	ErrFilesDayFull = &Problem{Status: http.StatusTooManyRequests, Code: "widget_files_day_full"}
+	// ErrFilesDiskFull: the disk of the chat's files is under the free
+	// space it keeps from visitors.
+	ErrFilesDiskFull = conflict("widget_files_disk_full")
+	// ErrFilesTooSlow: an upload arrived slower than the server reads at
+	// least.
+	ErrFilesTooSlow = &Problem{Status: http.StatusRequestTimeout, Code: "widget_files_too_slow"}
 )
 
 // Refusals lists every refusal of the package, for the check that each
 // has a text in the language files.
-var Refusals = []error{ErrNotFound, ErrNameInvalid, ErrDestinationInvalid, ErrOriginInvalid, ErrLookInvalid, ErrTextsInvalid, ErrPrechatInvalid, ErrLimitsInvalid, ErrLanguageInvalid, ErrMailInvalid, ErrChallengeInvalid, ErrScheduleInvalid, ErrBlockInvalid, ErrBlockExists, ErrBlockNotFound, ErrBlocked, ErrSessionNotFound, ErrVisitorNotFound, ErrFieldInvalid, ErrMessageInvalid, ErrRatingInvalid, ErrSessionEnded, ErrOffline, ErrCallsOff, ErrTranscriptOff, ErrRatingsOff, ErrChallengeFailed, ErrOriginRefused, ErrBusy, ErrChatUnavailable, ErrRateLimited, ErrFilesInvalid, ErrFilesTooMany, ErrFilesRateLimited, ErrBodyInvalid, ErrBodyTooLarge}
+var Refusals = []error{ErrNotFound, ErrNameInvalid, ErrDestinationInvalid, ErrOriginInvalid, ErrLookInvalid, ErrTextsInvalid, ErrPrechatInvalid, ErrLimitsInvalid, ErrLanguageInvalid, ErrMailInvalid, ErrChallengeInvalid, ErrScheduleInvalid, ErrBlockInvalid, ErrBlockExists, ErrBlockNotFound, ErrBlocked, ErrSessionNotFound, ErrVisitorNotFound, ErrFieldInvalid, ErrMessageInvalid, ErrRatingInvalid, ErrSessionEnded, ErrOffline, ErrCallsOff, ErrTranscriptOff, ErrRatingsOff, ErrChallengeFailed, ErrOriginRefused, ErrBusy, ErrChatUnavailable, ErrRateLimited, ErrFilesInvalid, ErrFilesTooMany, ErrFilesRateLimited, ErrFilesOff, ErrFilesDayFull, ErrFilesDiskFull, ErrFilesTooSlow, ErrBodyInvalid, ErrBodyTooLarge}
 
 // The refusals of the public routes' bodies.
 var (
@@ -172,8 +183,11 @@ type Widget struct {
 	TranscriptEnabled bool             `json:"transcript_enabled"`
 	Challenge         string           `json:"challenge"`
 	Limits            Limits           `json:"limits"`
-	CreatedAt         httpx.Time       `json:"created_at"`
-	UpdatedAt         httpx.Time       `json:"updated_at"`
+	// VisitorFilesMBPerDay is how many MB of files the widget's visitors
+	// may upload in 24 hours together; 0 takes no files.
+	VisitorFilesMBPerDay int        `json:"visitor_files_mb_per_day"`
+	CreatedAt            httpx.Time `json:"created_at"`
+	UpdatedAt            httpx.Time `json:"updated_at"`
 }
 
 // Look is how the widget shows on the page (inventory CHAT-12).
@@ -248,6 +262,10 @@ const (
 	MaxTextRunes         = 500
 	MaxMessageRunes      = 2000
 	MaxNameRunes         = 80
+	// MaxVisitorFilesMBPerDay bounds VisitorFilesMBPerDay.
+	MaxVisitorFilesMBPerDay = 10000
+	// DefaultVisitorFilesMBPerDay is VisitorFilesMBPerDay of a new widget.
+	DefaultVisitorFilesMBPerDay = 200
 )
 
 // DefaultLimits are the limits of a new widget.
@@ -298,6 +316,7 @@ func New() Widget {
 		Enabled: true, AllowedOrigins: []string{}, Look: DefaultLook(), Texts: map[string]Texts{},
 		Prechat: Prechat{Name: FieldOptional, Email: FieldOptional, Phone: FieldOff}, OfflineForm: true,
 		RatingsEnabled: true, TranscriptEnabled: true, Challenge: ChallengeProofOfWork, Limits: DefaultLimits(),
+		VisitorFilesMBPerDay: DefaultVisitorFilesMBPerDay,
 	}
 }
 
@@ -409,6 +428,9 @@ func (w *Widget) Check() error {
 	if m.SessionsPerHour < 1 || m.SessionsPerHour > MaxSessionsPerHour || m.MessagesPerMinute < 1 || m.MessagesPerMinute > MaxMessagesPerMinute ||
 		m.CallsPerHour < 1 || m.CallsPerHour > MaxCallsPerHour || m.CallsAtOnce < 1 || m.CallsAtOnce > MaxCallsAtOnce ||
 		m.MaxCallSeconds < 60 || m.MaxCallSeconds > MaxCallSecondsLimit {
+		return ErrLimitsInvalid
+	}
+	if w.VisitorFilesMBPerDay < 0 || w.VisitorFilesMBPerDay > MaxVisitorFilesMBPerDay {
 		return ErrLimitsInvalid
 	}
 	for _, d := range []*calling.Destination{w.Destination, w.CallDestination} {
