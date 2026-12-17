@@ -23,6 +23,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -147,11 +148,13 @@ type Service struct {
 	DB    *store.DB
 	Media *consolemedia.Service
 	now   func() time.Time
+	// rename is os.Rename; a test fails it on purpose.
+	rename func(from, to string) error
 }
 
 // New returns the service.
 func New(db *store.DB, m *consolemedia.Service) *Service {
-	return &Service{DB: db, Media: m, now: time.Now}
+	return &Service{DB: db, Media: m, now: time.Now, rename: os.Rename}
 }
 
 func (s *Service) classDir(id int64) string {
@@ -542,7 +545,12 @@ func (s *Service) Reorder(ctx context.Context, name string, ids []int64, write f
 	if err != nil {
 		return err
 	}
-	return s.DB.InTx(ctx, func(tx *store.Tx) error {
+	// The renames done so far, undone in reverse when the reorder fails
+	// half way or its commit does, so no file is left under a temporary
+	// name Asterisk skips, or under a position the database doesn't have
+	// (#474).
+	var done [][2]string
+	err = s.DB.InTx(ctx, func(tx *store.Tx) error {
 		files, err := s.files(ctx, tx, id)
 		if err != nil {
 			return err
@@ -582,18 +590,36 @@ func (s *Service) Reorder(ctx context.Context, name string, ids []int64, write f
 		if err := write(tx); err != nil {
 			return err
 		}
-		for _, m := range moves {
-			if err := os.Rename(m.from, m.tmp); err != nil && !errors.Is(err, os.ErrNotExist) {
+		step := func(from, to string) error {
+			err := s.rename(from, to)
+			switch {
+			case err == nil:
+				done = append(done, [2]string{from, to})
+			case !errors.Is(err, os.ErrNotExist):
 				return fmt.Errorf("%w: %v", ErrUnavailable, err)
+			}
+			return nil
+		}
+		for _, m := range moves {
+			if err := step(m.from, m.tmp); err != nil {
+				return err
 			}
 		}
 		for _, m := range moves {
-			if err := os.Rename(m.tmp, m.to); err != nil && !errors.Is(err, os.ErrNotExist) {
-				return fmt.Errorf("%w: %v", ErrUnavailable, err)
+			if err := step(m.tmp, m.to); err != nil {
+				return err
 			}
 		}
 		return nil
 	})
+	if err != nil {
+		for i := len(done) - 1; i >= 0; i-- {
+			if uerr := s.rename(done[i][1], done[i][0]); uerr != nil {
+				slog.Warn("music on hold: a file of a failed reorder could not get its name back", "file", done[i][0], "err", uerr)
+			}
+		}
+	}
+	return err
 }
 
 // Listen returns a file as a 16 kHz WAV.
