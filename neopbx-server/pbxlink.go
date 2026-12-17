@@ -324,6 +324,15 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	if folder != nil && folder.Repaired() > 0 {
 		svc.OweReload("res_musiconhold.so")
 	}
+	if flows != nil {
+		// The flows' kept variables are read before the engine takes calls
+		// over, not in its loop (#2016); on failure the takeover reads them
+		pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		if err := flows.PreloadVars(pctx); err != nil {
+			log.Printf("WARN: call flows: the kept variables could not be read before the start: %v", err)
+		}
+		cancel()
+	}
 	svc.Start(ctx)
 	if sec != nil {
 		blocker := startSIPBlocker(ctx, cfg, sec, svc.ContactAddresses, svc.ACLHeld, registry)
@@ -336,6 +345,11 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	}
 	if err := qs.Manager.Attach(ctx, svc.Engine()); err != nil {
 		log.Printf("WARN: the queues could not start in the call engine: %v", err)
+	}
+	if flows != nil {
+		if err := flows.SweepVarsAfterStart(ctx, svc.Engine(), callflows.VarsSweepDelay); err != nil {
+			log.Printf("WARN: call flows: the sweep of ended calls' variables could not be set up: %v", err)
+		}
 	}
 	if !cfg.AsteriskSimulated {
 		log.Printf("Asterisk: configuration in %s, ARI at %s, control socket %s", cfg.AsteriskConfigDir, cfg.AsteriskARIURL, cfg.AsteriskControl)

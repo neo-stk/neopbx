@@ -132,6 +132,10 @@ type Speech interface {
 type Runtime struct {
 	Flows   Flows
 	Speaker Speaker
+	// Vars keeps the variables of the calls in flows for a restart
+	// (#2016); nil keeps them in the snapshot, which then holds nothing
+	// from the caller or from outside.
+	Vars VarStore
 	// Requests sends HTTP requests; nil makes every request take "error".
 	Requests Requester
 	// Lookups are the lookup providers by name.
@@ -190,6 +194,9 @@ type Runtime struct {
 	// recordings reads and deletes finished recordings (SetRecordings).
 	recordings asterisk.Recordings
 	pending    sync.WaitGroup
+	// vs are the rows of Vars read at the start and the writes beside the
+	// engine loop (vars.go).
+	vs varsState
 }
 
 // SetRecordings sets where finished recordings are read and deleted (the
@@ -285,7 +292,7 @@ func (r *Runtime) mailer() Mailer {
 
 // Wait returns when every request, lookup and mail a flow started has
 // come back into the engine's loop.
-func (r *Runtime) Wait() { r.pending.Wait() }
+func (r *Runtime) Wait() { r.pending.Wait(); r.waitVars() }
 
 // WaitAtMost is Wait for at most d, at the server's stop: a flow's mail,
 // request or lookup still out goes on into the mail queue or its next step
@@ -293,7 +300,7 @@ func (r *Runtime) Wait() { r.pending.Wait() }
 func (r *Runtime) WaitAtMost(d time.Duration) bool {
 	done := make(chan struct{})
 	go func() {
-		r.pending.Wait()
+		r.Wait()
 		close(done)
 	}()
 	select {
@@ -425,6 +432,10 @@ func (r *Runtime) resolve(c *engine.Call, ref engine.Ref) (*app, error) {
 	id, err := strconv.ParseInt(ref.ID, 10, 64)
 	if err != nil {
 		return nil, ErrNotFound
+	}
+	if c != nil && c.TakingOver() && !r.varsReady() {
+		// The kept variables are read beside the loop first (#2016)
+		return nil, engine.ErrNotReady
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

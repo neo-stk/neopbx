@@ -107,8 +107,7 @@ While the server is away, for a few seconds, a new call takes the failsafe: emer
 out, and inbound calls ring the fallback. Keys a caller presses in that time are lost.
 
 A call ends at an update only when it is in a call flow at a step that does something once (a
-request, a lookup, a mail or message, a recording, speech), or in a flow that already holds
-something the caller entered or a request returned.
+request, a lookup, a mail or message, a recording, speech).
 
 An update that brings a new Asterisk installs it only while no call is up, and otherwise keeps the
 old one until the next update ([install.md](install.md#update)); `--force` installs it anyway and

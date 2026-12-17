@@ -40,6 +40,10 @@ func newFlowRuntime(db *store.DB, secret string, voice *prompts.Library, hub *li
 			return "offline"
 		},
 	}
+	// The variables of calls in flows, for a restart (#2016)
+	if rt.Vars, err = callflows.NewDBVars(db, secret); err != nil {
+		return nil, nil, err
+	}
 	if voice != nil {
 		rt.Speaker = callflows.PromptSpeaker{Library: voice}
 	}
