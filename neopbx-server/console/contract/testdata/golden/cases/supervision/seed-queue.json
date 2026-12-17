@@ -109,6 +109,7 @@
         "priority_callers": [
          "+4930231255*"
         ],
+        "ring_mobiles": false,
         "ring_seconds": 20,
         "schedule_id": "",
         "sla_seconds": 30,

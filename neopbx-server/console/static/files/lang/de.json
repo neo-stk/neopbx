@@ -8497,6 +8497,8 @@
     "reset_title": "Zähler zurücksetzen",
     "reset_weekly": "Jede Woche",
     "ring_invalid": "Nutze 5 bis 600 Sekunden.",
+    "ring_mobiles": "Mobilnummern der Agenten klingeln lassen",
+    "ring_mobiles_hint": "Nur bei Agenten, deren Status ihr Handy klingeln lässt. Der Agent nimmt den Anruf dort mit der 1 an; eine Mailbox, die rangeht, nimmt nichts an.",
     "ring_seconds": "Jedes Angebot klingeln lassen für (Sekunden)",
     "save": "Speichern",
     "saved_done": "Warteschlange {name} gespeichert.",

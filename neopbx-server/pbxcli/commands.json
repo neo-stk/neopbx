@@ -7979,6 +7979,13 @@
           "field": "followup_days"
         },
         {
+          "name": "ring-mobiles",
+          "in": "body",
+          "type": "bool",
+          "help": "ring agents' mobile numbers too, while their status rings the mobile",
+          "field": "ring_mobiles"
+        },
+        {
           "name": "schedule",
           "in": "body",
           "type": "string",
@@ -8275,6 +8282,13 @@
           "type": "int",
           "help": "days abandoned calls stay on the follow-up list, 0 for none (7 by default)",
           "field": "followup_days"
+        },
+        {
+          "name": "ring-mobiles",
+          "in": "body",
+          "type": "bool",
+          "help": "ring agents' mobile numbers too, while their status rings the mobile",
+          "field": "ring_mobiles"
         },
         {
           "name": "schedule",

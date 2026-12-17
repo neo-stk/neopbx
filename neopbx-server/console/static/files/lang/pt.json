@@ -8497,6 +8497,8 @@
     "reset_title": "Repor contadores",
     "reset_weekly": "Todas as semanas",
     "ring_invalid": "Use 5 a 600 segundos.",
+    "ring_mobiles": "Tocar os telemóveis dos agentes",
+    "ring_mobiles_hint": "Só para agentes cujo estado faz tocar o telemóvel. O agente atende premindo 1; uma caixa de correio que atenda não atende nada.",
     "ring_seconds": "Tocar cada oferta durante (segundos)",
     "save": "Guardar",
     "saved_done": "Fila {name} guardada.",

@@ -196,6 +196,10 @@ type Queue struct {
 	// CallbackPrefix is dialled before the caller's number, as an outside
 	// line prefix.
 	CallbackPrefix string
+	// RingMobiles rings an agent's mobile number together with their
+	// devices, while the agent's status rings the mobile (#313). The agent
+	// takes the call there with 1 after an announcement.
+	RingMobiles bool
 	// Closed is set while the queue's office hours are closed (#308): no
 	// agent logs in to it until they open.
 	Closed bool

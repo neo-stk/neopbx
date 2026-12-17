@@ -49,14 +49,21 @@ func (e *Engine) AfterFunc(d time.Duration, fn func()) (cancel func()) {
 func (e *Engine) Now() time.Time { return e.now() }
 
 // BusyExtensions returns the extensions that have a leg on a call that is
-// not over: talking, ringing or calling. Loop only.
+// not over: talking, ringing or calling, or talking on their own mobile.
+// Loop only.
 func (e *Engine) BusyExtensions() map[string]bool {
 	out := map[string]bool{}
 	for _, l := range e.legs {
-		if l.Gone || l.Device.ExtensionID == "" || l.call.ended {
+		if l.Gone || l.call.ended {
 			continue
 		}
-		out[l.Device.ExtensionID] = true
+		switch {
+		case l.Device.ExtensionID != "":
+			out[l.Device.ExtensionID] = true
+		case l.mobileOf.ID != "" && l.State == LegUp:
+			// The extension talks on its mobile (#313)
+			out[l.mobileOf.ID] = true
+		}
 	}
 	return out
 }

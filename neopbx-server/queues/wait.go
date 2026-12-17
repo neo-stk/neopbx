@@ -2,6 +2,7 @@ package queues
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -79,7 +80,7 @@ func (a *waitApp) Enter(c *engine.Call) {
 	cl := &caller{
 		seq: m.seq, q: q, call: c, app: a, arrived: now,
 		number: number, internal: internal, name: rec.From.Name,
-		ringers: map[string]*engine.Ringer{}, tried: map[string]bool{},
+		ringers: map[string]*engine.Ringer{}, mobiles: map[string]*mobileOffer{}, tried: map[string]bool{},
 		start: m.opts.Rand.IntN(max(1, len(q.members))),
 	}
 	if rec.Anonymous {
@@ -204,6 +205,7 @@ func (a *waitApp) timeOut(c *engine.Call) {
 	}
 	a.why = "timeout"
 	m.remove(cl, "timeout")
+	m.dropMobiles(c, cl, engine.LegCancelled)
 	for ext, r := range cl.ringers {
 		r.Stop(c, nil, asterisk.CauseNormal, engine.LegCancelled)
 		c.Cancel(offerTimer + ext)
@@ -313,6 +315,10 @@ func (a *waitApp) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 	if leg == nil || a.booked {
 		return
 	}
+	if ext, mo := cl.mobileOf(leg); mo != nil {
+		a.mobileEvent(c, ext, mo, leg, ev)
+		return
+	}
 	for ext, r := range cl.ringers {
 		if !r.Owns(leg) {
 			continue
@@ -387,6 +393,7 @@ func (a *waitApp) book(c *engine.Call) {
 	a.booked = true
 	a.why = "callback"
 	q.stats.CallbacksBooked++
+	m.dropMobiles(c, cl, engine.LegCancelled)
 	for ext, r := range cl.ringers {
 		r.Stop(c, nil, asterisk.CauseNormal, engine.LegCancelled)
 		c.Cancel(offerTimer + ext)
@@ -420,6 +427,11 @@ func (a *waitApp) Timer(c *engine.Call, name string) {
 	m := a.m
 	cl := a.cl
 	q := cl.q
+	if ext, ok := strings.CutPrefix(name, mobileTimer); ok {
+		// No key in time: the mobile leg goes, the devices ring on
+		m.dropMobile(c, cl, ext, engine.LegNoAnswer)
+		return
+	}
 	if len(name) > len(offerTimer) && name[:len(offerTimer)] == offerTimer {
 		ext := name[len(offerTimer):]
 		r := cl.ringers[ext]
@@ -527,6 +539,11 @@ func (a *waitApp) Leave(c *engine.Call) {
 	cl := a.cl
 	if cl == nil {
 		return
+	}
+	if a.winner != nil {
+		m.dropMobiles(c, cl, engine.LegAnsweredElsewhere)
+	} else {
+		m.dropMobiles(c, cl, engine.LegCancelled)
 	}
 	for ext, r := range cl.ringers {
 		if a.winner != nil {

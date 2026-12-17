@@ -8497,6 +8497,8 @@
     "reset_title": "Wyzeruj liczniki",
     "reset_weekly": "Co tydzień",
     "ring_invalid": "Użyj od 5 do 600 sekund.",
+    "ring_mobiles": "Dzwoń na komórki agentów",
+    "ring_mobiles_hint": "Tylko u agentów, których status włącza dzwonienie komórki. Agent odbiera tam połączenie klawiszem 1; poczta głosowa, która odbierze, nic nie przejmuje.",
     "ring_seconds": "Dzwoń przy każdej ofercie przez (sekundy)",
     "save": "Zapisz",
     "saved_done": "Zapisano kolejkę {name}.",

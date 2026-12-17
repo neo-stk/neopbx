@@ -146,6 +146,9 @@ type Queue struct {
 	// SupervisorMails are the events the queue's supervisors are mailed
 	// about (#307), of queues.NoticeKinds.
 	SupervisorMails []string `json:"supervisor_mails"`
+	// RingMobiles rings an agent's mobile number with their devices while
+	// the agent's status rings it (#313).
+	RingMobiles bool `json:"ring_mobiles"`
 
 	TimeoutDestination  *calling.Destination `json:"timeout_destination"`
 	FullDestination     *calling.Destination `json:"full_destination"`
@@ -294,24 +297,24 @@ const columns = `q.id, q.number, q.department_id, q.name, q.strategy, q.escalati
 	q.music_class, q.language, q.intro_prompt, q.intro_full, q.position_interval_seconds, q.announce_wait,
 	q.comfort_prompts, q.comfort_interval_seconds, q.comfort_random, q.callback, q.callback_after_seconds,
 	q.callback_key, q.callback_on_timeout, q.callback_prefix, q.priority_callers, q.timeout_kind, q.timeout_id,
-	q.full_kind, q.full_id, q.no_agents_kind, q.no_agents_id, q.leave_prompts, q.followup_days, q.schedule_id, q.hours_closed, q.supervisor_mails, q.stats_reset, q.created_at, q.updated_at`
+	q.full_kind, q.full_id, q.no_agents_kind, q.no_agents_id, q.leave_prompts, q.followup_days, q.schedule_id, q.hours_closed, q.supervisor_mails, q.ring_mobiles, q.stats_reset, q.created_at, q.updated_at`
 
 func scan(r interface{ Scan(...any) error }) (Queue, error) {
 	var x Queue
-	var introFull, announce, random, onTimeout, leave, closed int
+	var introFull, announce, random, onTimeout, leave, closed, mobiles int
 	var comfort, prio, mails string
 	var tk, ti, fk, fi, nk, ni string
 	err := r.Scan(&x.ID, &x.Number, &x.DepartmentID, &x.Name, &x.Strategy, &x.Escalation, &x.EscalationSeconds,
 		&x.RingSeconds, &x.MaxWaitSeconds, &x.MaxCallers, &x.WrapUpSeconds, &x.Priority, &x.SLASeconds,
 		&x.MissedCallsLogout, &x.MusicClass, &x.Language, &x.IntroPrompt, &introFull, &x.PositionIntervalSeconds,
 		&announce, &comfort, &x.ComfortIntervalSeconds, &random, &x.Callback, &x.CallbackAfterSeconds,
-		&x.CallbackKey, &onTimeout, &x.CallbackPrefix, &prio, &tk, &ti, &fk, &fi, &nk, &ni, &leave, &x.FollowupDays, &x.ScheduleID, &closed, &mails, &x.StatsReset,
+		&x.CallbackKey, &onTimeout, &x.CallbackPrefix, &prio, &tk, &ti, &fk, &fi, &nk, &ni, &leave, &x.FollowupDays, &x.ScheduleID, &closed, &mails, &mobiles, &x.StatsReset,
 		&x.CreatedAt, &x.UpdatedAt)
 	if err != nil {
 		return x, err
 	}
 	x.IntroFull, x.AnnounceWait, x.ComfortRandom, x.CallbackOnTimeout = introFull == 1, announce == 1, random == 1, onTimeout == 1
-	x.LeavePrompts, x.HoursClosed = leave == 1, closed == 1
+	x.LeavePrompts, x.HoursClosed, x.RingMobiles = leave == 1, closed == 1, mobiles == 1
 	x.ComfortPrompts, x.PriorityCallers = []string{}, []string{}
 	_ = json.Unmarshal([]byte(comfort), &x.ComfortPrompts)
 	_ = json.Unmarshal([]byte(prio), &x.PriorityCallers)
@@ -574,14 +577,14 @@ func (s *Store) Create(ctx context.Context, tx *store.Tx, x Queue) (int64, error
 		music_class, language, intro_prompt, intro_full, position_interval_seconds, announce_wait, comfort_prompts,
 		comfort_interval_seconds, comfort_random, callback, callback_after_seconds, callback_key, callback_on_timeout,
 		callback_prefix, priority_callers, timeout_kind, timeout_id, full_kind, full_id, no_agents_kind, no_agents_id,
-		leave_prompts, followup_days, schedule_id, supervisor_mails, stats_reset, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		leave_prompts, followup_days, schedule_id, supervisor_mails, ring_mobiles, stats_reset, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.Number, x.DepartmentID, x.Name, x.Strategy, x.Escalation, x.EscalationSeconds, x.RingSeconds,
 		x.MaxWaitSeconds, x.MaxCallers, x.WrapUpSeconds, x.Priority, x.SLASeconds, x.MissedCallsLogout,
 		x.MusicClass, x.Language, x.IntroPrompt, boolInt(x.IntroFull), x.PositionIntervalSeconds,
 		boolInt(x.AnnounceWait), jsonList(x.ComfortPrompts), x.ComfortIntervalSeconds, boolInt(x.ComfortRandom),
 		x.Callback, x.CallbackAfterSeconds, x.CallbackKey, boolInt(x.CallbackOnTimeout), x.CallbackPrefix,
-		jsonList(x.PriorityCallers), tk, ti, fk, fi, nk, ni, boolInt(x.LeavePrompts), x.FollowupDays, x.ScheduleID, jsonList(x.SupervisorMails), x.StatsReset, now, now)
+		jsonList(x.PriorityCallers), tk, ti, fk, fi, nk, ni, boolInt(x.LeavePrompts), x.FollowupDays, x.ScheduleID, jsonList(x.SupervisorMails), boolInt(x.RingMobiles), x.StatsReset, now, now)
 	if err != nil {
 		return 0, err
 	}
@@ -612,14 +615,14 @@ func (s *Store) Update(ctx context.Context, tx *store.Tx, x Queue) error {
 		intro_full = ?, position_interval_seconds = ?, announce_wait = ?, comfort_prompts = ?,
 		comfort_interval_seconds = ?, comfort_random = ?, callback = ?, callback_after_seconds = ?, callback_key = ?,
 		callback_on_timeout = ?, callback_prefix = ?, priority_callers = ?, timeout_kind = ?, timeout_id = ?,
-		full_kind = ?, full_id = ?, no_agents_kind = ?, no_agents_id = ?, leave_prompts = ?, followup_days = ?, schedule_id = ?, supervisor_mails = ?, stats_reset = ?, updated_at = ?
+		full_kind = ?, full_id = ?, no_agents_kind = ?, no_agents_id = ?, leave_prompts = ?, followup_days = ?, schedule_id = ?, supervisor_mails = ?, ring_mobiles = ?, stats_reset = ?, updated_at = ?
 		WHERE id = ?`,
 		x.Number, x.DepartmentID, x.Name, x.Strategy, x.Escalation, x.EscalationSeconds, x.RingSeconds,
 		x.MaxWaitSeconds, x.MaxCallers, x.WrapUpSeconds, x.Priority, x.SLASeconds, x.MissedCallsLogout,
 		x.MusicClass, x.Language, x.IntroPrompt, boolInt(x.IntroFull), x.PositionIntervalSeconds,
 		boolInt(x.AnnounceWait), jsonList(x.ComfortPrompts), x.ComfortIntervalSeconds, boolInt(x.ComfortRandom),
 		x.Callback, x.CallbackAfterSeconds, x.CallbackKey, boolInt(x.CallbackOnTimeout), x.CallbackPrefix,
-		jsonList(x.PriorityCallers), tk, ti, fk, fi, nk, ni, boolInt(x.LeavePrompts), x.FollowupDays, x.ScheduleID, jsonList(x.SupervisorMails), x.StatsReset, store.TimeValue(s.now()), x.ID); err != nil {
+		jsonList(x.PriorityCallers), tk, ti, fk, fi, nk, ni, boolInt(x.LeavePrompts), x.FollowupDays, x.ScheduleID, jsonList(x.SupervisorMails), boolInt(x.RingMobiles), x.StatsReset, store.TimeValue(s.now()), x.ID); err != nil {
 		return err
 	}
 	if old.Number != x.Number || old.DepartmentID != x.DepartmentID {
@@ -970,7 +973,7 @@ func Engine(x Queue) queues.Queue {
 		Callback: queues.CallbackMode(x.Callback), CallbackAfter: secs(x.CallbackAfterSeconds), CallbackKey: x.CallbackKey,
 		CallbackOnTimeout: x.CallbackOnTimeout, CallbackPrefix: x.CallbackPrefix, PriorityCallers: x.PriorityCallers,
 		Timeout: ref(x.TimeoutDestination), Full: ref(x.FullDestination), NoAgents: ref(x.NoAgentsDestination),
-		LeavePrompts: x.LeavePrompts, Closed: x.HoursClosed, StatsReset: queues.Reset(x.StatsReset),
+		LeavePrompts: x.LeavePrompts, Closed: x.HoursClosed, RingMobiles: x.RingMobiles, StatsReset: queues.Reset(x.StatsReset),
 	}
 	for _, a := range x.Agents {
 		q.Agents = append(q.Agents, queues.Agent{ExtensionID: strconv.FormatInt(a.ExtensionID, 10), Skill: a.Skill, LoggedIn: a.LoggedIn})

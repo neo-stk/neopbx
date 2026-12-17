@@ -8497,6 +8497,8 @@
     "reset_title": "Reset counters",
     "reset_weekly": "Every week",
     "ring_invalid": "Use 5 to 600 seconds.",
+    "ring_mobiles": "Ring agents' mobile numbers",
+    "ring_mobiles_hint": "Only for agents whose status rings their mobile. The agent takes the call there by pressing 1; a mailbox that answers takes nothing.",
     "ring_seconds": "Ring each offer for (seconds)",
     "save": "Save",
     "saved_done": "Queue {name} saved.",

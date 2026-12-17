@@ -8497,6 +8497,8 @@
     "reset_title": "Sayaçları sıfırla",
     "reset_weekly": "Her hafta",
     "ring_invalid": "5–600 saniye kullanın.",
+    "ring_mobiles": "Temsilcilerin cep numaralarını çaldır",
+    "ring_mobiles_hint": "Yalnızca durumu cep telefonunu çaldıran temsilciler için. Temsilci aramayı 1'e basarak alır; yanıt veren bir sesli mesaj kutusu hiçbir şey almaz.",
     "ring_seconds": "Her sunuyu çaldırma süresi (saniye)",
     "save": "Kaydet",
     "saved_done": "{name} kuyruğu kaydedildi.",

@@ -65,7 +65,7 @@ func (a *waitApp) Resume(c *engine.Call, state []byte, legs []*engine.Leg) {
 	cl := &caller{
 		seq: m.seq, q: q, call: c, app: a, arrived: st.Arrived, priority: st.Priority,
 		number: number, internal: internal, name: rec.From.Name,
-		ringers: map[string]*engine.Ringer{}, tried: map[string]bool{},
+		ringers: map[string]*engine.Ringer{}, mobiles: map[string]*mobileOffer{}, tried: map[string]bool{},
 		start: m.opts.Rand.IntN(max(1, len(q.members))), slaBreached: st.SLA,
 	}
 	if rec.Anonymous {

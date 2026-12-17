@@ -186,6 +186,8 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	// Queues add their destination kinds and numbers, and run inside the
 	// engine.
 	qs.Manager.Register(dests)
+	// A queue that rings agents' mobiles asks their status (#313)
+	qs.Manager.SetMobile(forwarding.QueueMobile(statuses))
 	// Voicemail adds its destinations (a box, the dial-in menu) and dial
 	// codes (the menu, leaving a message directly), and takes the calls
 	// nobody answered and no forwarding rule took.

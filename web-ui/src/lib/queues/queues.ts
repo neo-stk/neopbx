@@ -171,6 +171,7 @@ export interface QueueForm {
 	callback_prefix: string;
 	leave_prompts: boolean;
 	followup_days: number;
+	ring_mobiles: boolean;
 	schedule_id: string;
 	supervisor_mails: string[];
 	priority_callers: string;
@@ -230,6 +231,7 @@ export function formFrom(q: Queue | null): QueueForm {
 		callback_prefix: q?.callback_prefix ?? '',
 		leave_prompts: q?.leave_prompts ?? true,
 		followup_days: q?.followup_days ?? 7,
+		ring_mobiles: q?.ring_mobiles ?? false,
 		schedule_id: q?.schedule_id ?? '',
 		supervisor_mails: [...(q?.supervisor_mails ?? ['callback_failed', 'agent_logged_out'])],
 		priority_callers: (q?.priority_callers ?? []).join(', '),
@@ -296,6 +298,7 @@ export function bodyFrom(f: QueueForm): QueueBody {
 		callback_prefix: f.callback_prefix.trim(),
 		leave_prompts: f.leave_prompts,
 		followup_days: f.followup_days,
+		ring_mobiles: f.ring_mobiles,
 		schedule_id: f.schedule_id,
 		supervisor_mails: SUPERVISOR_MAILS.filter((k) => f.supervisor_mails.includes(k)),
 		priority_callers: splitList(f.priority_callers),

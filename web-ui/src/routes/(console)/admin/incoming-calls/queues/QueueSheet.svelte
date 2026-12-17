@@ -327,6 +327,11 @@
 					>
 				</div>
 				<p class="note">{t('queues.agents_note')}</p>
+				<Checkbox
+					label={t('queues.ring_mobiles')}
+					hint={t('queues.ring_mobiles_hint')}
+					bind:checked={form.values.ring_mobiles}
+				/>
 				<Field label={t('queues.schedule')} hint={t('queues.schedule_hint')} width="medium">
 					{#snippet children(f)}<Select
 							{...f}

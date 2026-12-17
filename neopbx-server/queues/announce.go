@@ -19,10 +19,13 @@ const (
 	PromptCallbackOffer    = "queue.callback_offer"
 	PromptCallbackBooked   = "queue.callback_registered"
 	PromptCallbackAnnounce = "queue.callback_announce"
-	PromptFull             = "queue.full"
-	PromptNoAgents         = "queue.no_agents"
-	PromptAgentLoggedIn    = "queue.agent_logged_in"
-	PromptAgentLoggedOut   = "queue.agent_logged_out"
+	// PromptMobileOffer tells an agent on their mobile which queue calls
+	// and which key takes the call (#313)
+	PromptMobileOffer    = "queue.mobile_offer"
+	PromptFull           = "queue.full"
+	PromptNoAgents       = "queue.no_agents"
+	PromptAgentLoggedIn  = "queue.agent_logged_in"
+	PromptAgentLoggedOut = "queue.agent_logged_out"
 	// PromptHoursClosed tells an agent that logs in to a queue closed by
 	// its office hours why it does not take (#308).
 	PromptHoursClosed = "hours.closed"
@@ -71,6 +74,7 @@ var DefaultTones = Tones{
 	PromptAgentLoggedIn:    1350,
 	PromptAgentLoggedOut:   1050,
 	PromptHoursClosed:      1025,
+	PromptMobileOffer:      1075,
 }
 
 // Media returns the media URIs Tones plays for prompts: one tone of a

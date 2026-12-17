@@ -8497,6 +8497,8 @@
     "reset_title": "Đặt lại bộ đếm",
     "reset_weekly": "Mỗi tuần",
     "ring_invalid": "Dùng 5 đến 600 giây.",
+    "ring_mobiles": "Đổ chuông số di động của nhân viên",
+    "ring_mobiles_hint": "Chỉ với nhân viên có trạng thái đổ chuông di động. Nhân viên nhận cuộc gọi ở đó bằng cách nhấn 1; hộp thư thoại trả lời sẽ không nhận gì.",
     "ring_seconds": "Đổ chuông mỗi lượt trong (giây)",
     "save": "Lưu",
     "saved_done": "Đã lưu hàng đợi {name}.",

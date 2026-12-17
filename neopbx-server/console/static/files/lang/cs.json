@@ -8497,6 +8497,8 @@
     "reset_title": "Vynulovat počítadla",
     "reset_weekly": "Každý týden",
     "ring_invalid": "Použijte 5 až 600 sekund.",
+    "ring_mobiles": "Vyzvánět na mobilech agentů",
+    "ring_mobiles_hint": "Jen u agentů, jejichž stav nechává zvonit mobil. Agent tam hovor přijme klávesou 1; hlasová schránka, která to vezme, nepřijme nic.",
     "ring_seconds": "Vyzvánět každou nabídku (sekundy)",
     "save": "Uložit",
     "saved_done": "Fronta {name} uložena.",

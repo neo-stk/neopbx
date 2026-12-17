@@ -492,6 +492,15 @@
    "about": "To the caller when the callback reaches them."
   },
   {
+   "id": "queue.mobile_offer",
+   "group": "queue",
+   "about": "To an agent on their mobile: a queue call they take with a key.",
+   "vars": {
+    "queue": "number",
+    "key": "key"
+   }
+  },
+  {
    "id": "queue.full",
    "group": "queue",
    "about": "The queue takes no more callers."

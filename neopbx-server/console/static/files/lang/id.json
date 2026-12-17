@@ -8497,6 +8497,8 @@
     "reset_title": "Atur ulang penghitung",
     "reset_weekly": "Setiap minggu",
     "ring_invalid": "Gunakan 5 sampai 600 detik.",
+    "ring_mobiles": "Bunyikan nomor ponsel agen",
+    "ring_mobiles_hint": "Hanya untuk agen yang statusnya membunyikan ponsel mereka. Agen mengambil panggilan di sana dengan menekan 1; kotak suara yang menjawab tidak mengambil apa pun.",
     "ring_seconds": "Deringkan setiap tawaran selama (detik)",
     "save": "Simpan",
     "saved_done": "Antrean {name} disimpan.",

@@ -8497,6 +8497,8 @@
     "reset_title": "Nulstil tællere",
     "reset_weekly": "Hver uge",
     "ring_invalid": "Brug 5 til 600 sekunder.",
+    "ring_mobiles": "Ring til agenternes mobilnumre",
+    "ring_mobiles_hint": "Kun for agenter, hvis status får mobilen til at ringe. Agenten tager opkaldet der ved at trykke 1; en telefonsvarer, der svarer, tager intet.",
     "ring_seconds": "Lad hvert tilbud ringe i (sekunder)",
     "save": "Gem",
     "saved_done": "Køen {name} er gemt.",
