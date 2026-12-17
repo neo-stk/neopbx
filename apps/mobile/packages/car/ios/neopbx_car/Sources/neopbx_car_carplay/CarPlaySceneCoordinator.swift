@@ -216,7 +216,7 @@ final class CarPlaySceneCoordinator {
     }
 
     /// The scale pictures are drawn at: the connected car screen's.
-    private var pictureScale: CGFloat {
+    var pictureScale: CGFloat {
         return interfaceController?.displayScale ?? 2
     }
 

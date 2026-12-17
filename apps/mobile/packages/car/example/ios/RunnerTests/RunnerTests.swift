@@ -255,37 +255,31 @@ struct RunnerTests {
         let items = CarPlayTemplateBuilder.sections(screen, maxItems: 6, scale: 3, onRow: { _ in }).flatMap(\.items)
         let firstItem = try #require(items.first as? CPListItem)
         let withPicture = try #require(firstItem.image)
-        // The item's whole image slot in points, at the car screen's scale: CarPlay scales nothing
+        // The item's whole image slot in points; CPListItem hands its image back at the
+        // phone screen's scale, so the scale is checked on the drawing below
         let slot = CPListItem.maximumImageSize
         let side = min(slot.width, slot.height)
         #expect(withPicture.size == CGSize(width: side, height: side))
-        #expect(withPicture.scale == 3)
+        // Drawn at the car screen's scale: that many pixels for each point
+        let atTwo = try #require(CarPlayTemplateBuilder.roundPicture(png, scale: 2))
+        #expect(atTwo.size == CGSize(width: side, height: side))
+        #expect(atTwo.scale == 2)
+        #expect(atTwo.cgImage?.width == Int(side * 2))
         // A picture that does not decode: the symbol as before.
         #expect((items.last as? CPListItem)?.image != nil)
         #expect(CarPlayTemplateBuilder.roundPicture(Data([1, 2, 3]), scale: 3) == nil)
         #expect(CarPlayTemplateBuilder.roundPicture(Data(count: 300 * 1024), scale: 3) == nil)
-        // The car's own scale reaches the lists: the coordinator draws with the controller's
-        let store = CarDataStore()
-        store.updateModel(CarModelItem(
-            tabs: [CarTabItem(title: "Favourites", icon: .favourite, screenId: "favourites")],
-            rootScreenId: "favourites",
-            screens: [screen]
-        ))
-        let controller = FakeCarPlayInterfaceController()
-        controller.displayScale = 2
+        // The coordinator draws at the connected car screen's scale, not the phone's
         let coordinator = CarPlaySceneCoordinator(
             configuration: .enabled,
-            store: store,
+            store: CarDataStore(),
             maxItemsProvider: { 6 },
             maxTabsProvider: { 5 }
         )
+        let controller = FakeCarPlayInterfaceController()
+        controller.displayScale = 2
         coordinator.connect(interfaceController: controller, initialDrivingRestricted: false)
-        let root = try #require(controller.rootTemplate)
-        let tab: CPTemplate = (root as? CPTabBarTemplate)?.templates.first ?? root
-        let list = try #require(tab as? CPListTemplate)
-        let firstShown = try #require(list.sections.first?.items.first as? CPListItem)
-        let shown = try #require(firstShown.image)
-        #expect(shown.scale == 2)
+        #expect(coordinator.pictureScale == 2)
     }
 
     @Test func rowsSendTheirActionOrOpenTheirScreenWithinTheDepth() {
