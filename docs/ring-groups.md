@@ -44,9 +44,10 @@ stops after eight ring groups in a row, so groups that point at each other throu
 cannot ring forever.
 
 The journal: the call has the usual `ring` segment for the whole time it rang and one segment
-`ring_group_member` per member, with the member's extension and its result: `answered`,
-`answered_elsewhere`, `no_answer`, `busy`, `unavailable`, `cancelled`, `in_call` (left out, in a
-call) or `status` (left out by its status). A member left out has a segment of no length.
+`ring_group_member` per member, whose target is the group (`{kind: "ring_group", id}`), with the
+member's extension and its result: `answered`, `answered_elsewhere`, `no_answer`, `busy`,
+`unavailable`, `cancelled`, `in_call` (left out, in a call) or `status` (left out by its status). A
+member left out has a segment of no length. The reports per ring group (REP-19, REP-20) read them.
 
 ## Paging groups
 
@@ -66,7 +67,8 @@ answered when the first device answers.
 - The page ends when the caller hangs up, when every paged device hung up, or after `max_seconds`
   (300 by default, 0 for no limit).
 
-The journal has a `page` segment from the first answer, and every paged device is a leg.
+The journal has a `page` segment from the first answer, whose target is the paging group
+(`{kind: "paging_group", id}`), and every paged device is a leg.
 
 Multicast paging, where the phones listen to a multicast address themselves (CALL-15, PHN-33), is
 provisioning's part: the phones are configured, not called.
@@ -192,7 +194,5 @@ npx playwright test e2e/ringgroups --project chromium   # against a seeded stack
   ring group calls.
 - Department office hours, out-of-office, break and holiday destinations of a ring group (QUE-01)
   come with office hours.
-- The journal does not name the ring group a call went through; reports per ring group (REP-19,
-  REP-20) need it.
 - Multicast paging is provisioning's.
 - Rights per person for intercom beyond the scope (3CX's "intercom" call operation right).
