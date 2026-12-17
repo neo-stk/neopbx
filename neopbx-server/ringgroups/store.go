@@ -225,15 +225,19 @@ func departmentOf(table string) func(ctx context.Context, q store.Querier, id in
 
 // Ring groups.
 
-const ringGroupColumns = `g.id, g.department_id, g.number, g.name, g.strategy, g.ring_seconds, g.no_answer_destination_kind, g.no_answer_destination_id, g.created_at, g.updated_at`
+var ringGroupColumns = `g.id, g.department_id, g.number, g.name, g.strategy, g.ring_seconds, g.no_answer_destination_kind, g.no_answer_destination_id, ` +
+	calling.HoursColumns("g") + `, g.created_at, g.updated_at`
 
 func scanRingGroup(sc interface{ Scan(...any) error }) (RingGroup, error) {
 	var g RingGroup
 	var kind, id string
-	err := sc.Scan(&g.ID, &g.DepartmentID, &g.Number, &g.Name, &g.Strategy, &g.RingSeconds, &kind, &id, &g.CreatedAt, &g.UpdatedAt)
+	var h calling.ScanHours
+	err := sc.Scan(append(append([]any{&g.ID, &g.DepartmentID, &g.Number, &g.Name, &g.Strategy, &g.RingSeconds, &kind, &id},
+		h.Targets()...), &g.CreatedAt, &g.UpdatedAt)...)
 	if kind != "" {
 		g.NoAnswer = &calling.Destination{Kind: kind, ID: id}
 	}
+	g.OfficeHours = h.Hours()
 	g.Members = []Member{}
 	return g, err
 }
@@ -348,6 +352,14 @@ func checkRingGroup(ctx context.Context, q store.Querier, g RingGroup) ([]int64,
 	if g.NoAnswer != nil && g.NoAnswer.Kind == KindRingGroup && g.NoAnswer.ID == idText(g.ID) && g.ID != 0 {
 		return nil, ErrDestinationLoop
 	}
+	if err := g.OfficeHours.Check(ctx, q, g.DepartmentID); err != nil {
+		return nil, err
+	}
+	for _, d := range []*calling.Destination{g.ClosedDestination, g.BreakDestination, g.HolidayDestination} {
+		if d != nil && d.Kind == KindRingGroup && d.ID == idText(g.ID) && g.ID != 0 {
+			return nil, ErrDestinationLoop
+		}
+	}
 	if err := calling.CheckDestination(ctx, q, g.NoAnswer, g.DepartmentID); err != nil {
 		return nil, err
 	}
@@ -409,8 +421,10 @@ func (s *Store) CreateRingGroup(ctx context.Context, tx *store.Tx, g RingGroup) 
 	now := s.now()
 	kind, dest := noAnswerColumns(g.NoAnswer)
 	id, err := tx.Insert(ctx, `INSERT INTO ring_groups (department_id, number, name, strategy, ring_seconds, no_answer_destination_kind,
-		no_answer_destination_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		g.DepartmentID, g.Number, g.Name, g.Strategy, g.RingSeconds, kind, dest, store.TimeValue(now), store.TimeValue(now))
+		no_answer_destination_id, schedule_id, closed_kind, closed_id, break_kind, break_id, holiday_kind, holiday_id, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		append(append([]any{g.DepartmentID, g.Number, g.Name, g.Strategy, g.RingSeconds, kind, dest}, g.OfficeHours.Values()...),
+			store.TimeValue(now), store.TimeValue(now))...)
 	if err != nil {
 		return 0, err
 	}
@@ -430,8 +444,10 @@ func (s *Store) UpdateRingGroup(ctx context.Context, tx *store.Tx, g RingGroup) 
 	}
 	kind, dest := noAnswerColumns(g.NoAnswer)
 	res, err := tx.Exec(ctx, `UPDATE ring_groups SET department_id = ?, number = ?, name = ?, strategy = ?, ring_seconds = ?,
-		no_answer_destination_kind = ?, no_answer_destination_id = ?, updated_at = ? WHERE id = ?`,
-		g.DepartmentID, g.Number, g.Name, g.Strategy, g.RingSeconds, kind, dest, store.TimeValue(s.now()), g.ID)
+		no_answer_destination_kind = ?, no_answer_destination_id = ?, schedule_id = ?, closed_kind = ?, closed_id = ?, break_kind = ?,
+		break_id = ?, holiday_kind = ?, holiday_id = ?, updated_at = ? WHERE id = ?`,
+		append(append([]any{g.DepartmentID, g.Number, g.Name, g.Strategy, g.RingSeconds, kind, dest}, g.OfficeHours.Values()...),
+			store.TimeValue(s.now()), g.ID)...)
 	if err != nil {
 		return err
 	}

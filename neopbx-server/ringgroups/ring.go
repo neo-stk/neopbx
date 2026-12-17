@@ -147,6 +147,12 @@ func (a *ringGroupApp) ref() engine.Ref {
 func (a *ringGroupApp) ringTime() time.Duration { return time.Duration(a.g.RingSeconds) * time.Second }
 
 func (a *ringGroupApp) Enter(c *engine.Call) {
+	// The group's office hours come first: outside them the call goes
+	// where they say without ringing a member (#316)
+	if _, other := c.Hours(a.g.OfficeHours.Engine()); !other.IsZero() {
+		c.SendToFrom(idText(a.g.DepartmentID), other)
+		return
+	}
 	c.NameCallee(a.g.Name)
 	a.leaving = resultCancelled
 	caller := c.From().ExtensionID

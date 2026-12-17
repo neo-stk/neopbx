@@ -212,7 +212,8 @@
 		inbound_rule: 'officehours.use_rule',
 		ivr_menu: 'officehours.use_menu',
 		live_chat_widget: 'officehours.use_widget',
-		queue: 'officehours.use_queue'
+		queue: 'officehours.use_queue',
+		ring_group: 'officehours.use_ring_group'
 	};
 
 	async function removeSchedule() {

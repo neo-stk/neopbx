@@ -43,6 +43,14 @@ ring group cannot name itself or a chain of ring groups that leads back to it; a
 stops after eight ring groups in a row, so groups that point at each other through other kinds
 cannot ring forever.
 
+A ring group may follow office hours (`schedule_id`, none by default; **Office hours** in the
+group's sheet), as an IVR menu does: outside them its calls go to the destination of the state
+(`closed_destination`, `break_destination` and `holiday_destination`; a break or a holiday without
+its own takes the closed one) without ringing a member, and the journal has an `hours` segment with
+the state. A state without a destination rings the members as usual. The destinations let go like
+the no-answer destination when what they name goes, and the office hours list the group among their
+uses (`ring_group`).
+
 The journal: the call has the usual `ring` segment for the whole time it rang and one segment
 `ring_group_member` per member, whose target is the group (`{kind: "ring_group", id}`), with the
 member's extension and its result: `answered`, `answered_elsewhere`, `no_answer`, `busy`,
@@ -190,9 +198,5 @@ npx playwright test e2e/ringgroups --project chromium   # against a seeded stack
 
 ## Left open
 
-- Statuses and forwarding are another part: until it implements `Availability`, every member takes
-  ring group calls.
-- Department office hours, out-of-office, break and holiday destinations of a ring group (QUE-01)
-  come with office hours.
 - Multicast paging is provisioning's.
 - Rights per person for intercom beyond the scope (3CX's "intercom" call operation right).

@@ -36,6 +36,12 @@ export const RingGroup = v.object({
 	ring_seconds: v.number(),
 	/** Where unanswered calls go; null ends them */
 	no_answer_destination: v.nullable(Destination),
+	/** The group's office hours (a schedule's id); "" for none */
+	schedule_id: v.string(),
+	/** Where calls go while the hours are closed, on a break and on a holiday */
+	closed_destination: v.nullable(Destination),
+	break_destination: v.nullable(Destination),
+	holiday_destination: v.nullable(Destination),
 	/** In the order they ring */
 	members: v.array(GroupMember),
 	created_at: v.string(),
@@ -144,6 +150,10 @@ export interface RingGroupFields {
 	ring_seconds?: number;
 	no_answer_destination?: Destination | null;
 	member_ids?: string[];
+	schedule_id?: string;
+	closed_destination?: Destination | null;
+	break_destination?: Destination | null;
+	holiday_destination?: Destination | null;
 }
 
 export function createRingGroup(

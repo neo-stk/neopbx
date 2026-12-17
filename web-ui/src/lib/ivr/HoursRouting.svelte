@@ -25,6 +25,10 @@
 		closedRequired?: boolean;
 		closedError?: string;
 		disabled?: boolean;
+		/** What happens without a closed destination; the menu's wording by default */
+		closedNone?: string;
+		/** The hint under the choice of office hours; the menu's by default */
+		scheduleHint?: string;
 	}
 
 	let {
@@ -37,7 +41,9 @@
 		fixedSchedule = false,
 		closedRequired = false,
 		closedError,
-		disabled = false
+		disabled = false,
+		closedNone,
+		scheduleHint
 	}: Props = $props();
 
 	const scheduleOptions = $derived([
@@ -47,7 +53,7 @@
 </script>
 
 {#if !fixedSchedule}
-	<Field label={t('ivr.hours_schedule')} hint={t('ivr.hours_schedule_hint')} width="host">
+	<Field label={t('ivr.hours_schedule')} hint={scheduleHint ?? t('ivr.hours_schedule_hint')} width="host">
 		{#snippet children(f)}<Select
 				{...f}
 				class="hours-schedule"
@@ -69,7 +75,7 @@
 				{...f}
 				class="hours-closed"
 				{targets}
-				none={closedRequired ? '' : t('ivr.hours_closed_none')}
+				none={closedRequired ? '' : (closedNone ?? t('ivr.hours_closed_none'))}
 				bind:value={closed}
 				{disabled}
 			/>{/snippet}
