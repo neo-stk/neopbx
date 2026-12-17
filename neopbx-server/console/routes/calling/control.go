@@ -11,6 +11,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/fax"
+	"github.com/neodeskapp/neopbx/neopbx-server/music"
 )
 
 // Call control: hold, resume, transfer and merge, and the call handling
@@ -251,6 +252,7 @@ func (h *handlers) setCallHandling(w http.ResponseWriter, r *http.Request) {
 		routeutil.Internal(w, r, "read", err)
 		return
 	}
+	old := c.MusicClass
 	if in.MusicClass != nil {
 		c.MusicClass = *in.MusicClass
 	}
@@ -261,6 +263,11 @@ func (h *handlers) setCallHandling(w http.ResponseWriter, r *http.Request) {
 		c.TransferRingBack = *in.TransferRingBack
 	}
 	if !h.write(w, r, "call handling", func(tx *store.Tx) error {
+		if c.MusicClass != old {
+			if err := music.CheckClass(r.Context(), h.d.Store, h.d.Media, tx, c.MusicClass); err != nil {
+				return err
+			}
+		}
 		if err := h.s.SetCallHandling(r.Context(), tx, c); err != nil {
 			return err
 		}
