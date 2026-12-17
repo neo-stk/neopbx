@@ -17,10 +17,10 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/docker"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
-	"github.com/neodeskapp/neopbx/neopbx-server/console/sipws"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
+	"github.com/neodeskapp/neopbx/neopbx-server/sipkeep"
 )
 
 // control is the small HTTP API the specs use for what happens outside
@@ -33,7 +33,7 @@ type control struct {
 	// emergency sink rings it, so a spec checks an emergency call's audio
 	// (#1883).
 	operator *phonefarm.Phone
-	proxy    *sipws.Proxy
+	console  *liveConsole
 	db       *store.DB
 	sb       *sandbox.Sandbox
 
@@ -58,16 +58,16 @@ type controlServer struct {
 
 const stepTimeout = 20 * time.Second
 
-func startControl(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, proxy *sipws.Proxy, db *store.DB) controlServer {
+func startControl(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, live *liveConsole, db *store.DB) controlServer {
 	t.Helper()
 	c := &control{
-		pbx:    pbx,
-		proxy:  proxy,
-		db:     db,
-		sb:     sb,
-		calls:  map[string]*phonefarm.Call{},
-		joined: map[string]bool{},
-		lossy:  map[string]func(){},
+		pbx:     pbx,
+		console: live,
+		db:      db,
+		sb:      sb,
+		calls:   map[string]*phonefarm.Call{},
+		joined:  map[string]bool{},
+		lossy:   map[string]func(){},
 	}
 	if pbx.Carrier != nil {
 		op, err := pbx.Carrier.RegisterPhone(pbx.Context(), pbx.Farm, emergencyOperator)
@@ -83,6 +83,7 @@ func startControl(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, proxy *sipw
 	mux.HandleFunc("POST /calls/{call}/{action}", c.act)
 	mux.HandleFunc("POST /sockets/drop", c.drop)
 	mux.HandleFunc("POST /sockets/cut", c.cut)
+	mux.HandleFunc("POST /server/restart", c.restart)
 	mux.HandleFunc("GET /calls/latest", c.latest)
 	mux.HandleFunc("POST /relay/{action}", c.relayAction)
 	mux.HandleFunc("GET /devices/{dev}/state", c.deviceState)
@@ -379,8 +380,13 @@ func (c *control) act(w http.ResponseWriter, r *http.Request) {
 }
 
 func (c *control) drop(w http.ResponseWriter, r *http.Request) {
-	n := c.proxy.Open()
-	c.proxy.DropAll()
+	p := c.console.proxy()
+	if p == nil {
+		fail(w, errors.New("the server restarts"))
+		return
+	}
+	n := p.Open()
+	p.DropAll()
 	answer(w, map[string]int{"dropped": n})
 }
 
@@ -436,7 +442,12 @@ func (c *control) stopLoss(id string) {
 // the socket and keeps its path.
 func (c *control) cut(w http.ResponseWriter, r *http.Request) {
 	d := time.Duration(body(r).Seconds * float64(time.Second))
-	answer(w, map[string]int{"dropped": c.proxy.RefuseFor(d)})
+	p := c.console.proxy()
+	if p == nil {
+		fail(w, errors.New("the server restarts"))
+		return
+	}
+	answer(w, map[string]int{"dropped": p.RefuseFor(d)})
 }
 
 // latest answers the newest call of the browser's device as the console's
@@ -587,4 +598,23 @@ func (c *control) cli(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer(w, map[string]string{"output": out})
+}
+
+// restart stops the console as an update does, keeps it down for the
+// seconds given and starts it again (#2356). It answers once the new
+// console serves, with how many connections the SIP keeper held before.
+func (c *control) restart(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	held, err := sipkeep.Status(ctx, c.console.keeper)
+	cancel()
+	if err != nil {
+		fail(w, fmt.Errorf("the SIP keeper: %w", err))
+		return
+	}
+	d := time.Duration(body(r).Seconds * float64(time.Second))
+	if err := c.console.restart(d); err != nil {
+		fail(w, err)
+		return
+	}
+	answer(w, map[string]int{"held": held})
 }

@@ -154,6 +154,16 @@ export async function cutSockets(seconds: number): Promise<number> {
 	return (await step('/sockets/cut', { seconds })).dropped as number;
 }
 
+/**
+ * Restarts the console as an update does: the web caller's socket closes
+ * with 4012 while the SIP keeper holds its connection to Asterisk, nothing
+ * answers for the seconds given, then the new console serves. Resolves
+ * once it does, with how many connections the keeper held before.
+ */
+export async function restartServer(seconds: number): Promise<number> {
+	return (await step('/server/restart', { seconds })).held as number;
+}
+
 /** Pauses the TURN relay of the relay run, or lets it run again. */
 export async function relay(action: 'pause' | 'resume'): Promise<void> {
 	await step(`/relay/${action}`);
