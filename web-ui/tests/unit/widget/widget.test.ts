@@ -77,15 +77,22 @@ describe('the language', () => {
 
 type Reply = { status?: number; body: unknown };
 
-// server answers the widget's requests from a table of paths.
-function server(routes: Record<string, (body: Record<string, unknown>) => Reply>) {
-	const calls: { path: string; body: Record<string, unknown>; init?: RequestInit }[] = [];
+// server answers the widget's requests from a table of paths. A form
+// (a file) comes as its entries in order.
+function server(routes: Record<string, (body: Record<string, unknown>) => Reply | Promise<Reply>>) {
+	const calls: {
+		path: string;
+		body: Record<string, unknown>;
+		init?: RequestInit;
+		form?: [string, FormDataEntryValue][];
+	}[] = [];
 	const fetch = vi.fn(async (url: string, init?: RequestInit) => {
 		const path = new URL(url).pathname;
-		const body = init?.body ? JSON.parse(String(init.body)) : {};
-		calls.push({ path, body, init });
+		const form = init?.body instanceof FormData ? [...init.body.entries()] : undefined;
+		const body = init?.body && !form ? JSON.parse(String(init.body)) : {};
+		calls.push({ path, body, init, form });
 		const key = Object.keys(routes).find((k) => path.endsWith(k));
-		const r = key ? routes[key]!(body) : { status: 404, body: { success: false, code: 'not_found' } };
+		const r = key ? await routes[key]!(body) : { status: 404, body: { success: false, code: 'not_found' } };
 		return new Response(JSON.stringify(r.body), { status: r.status ?? 200 });
 	});
 	vi.stubGlobal('fetch', fetch);
@@ -306,6 +313,166 @@ describe('the widget', () => {
 		(form.querySelector('textarea') as HTMLTextAreaElement).value = 'Hello';
 		form.dispatchEvent(new Event('submit', { cancelable: true }));
 		await vi.waitFor(() => expect(root().querySelector('[role=alert]')?.textContent).toBe(en.error_rate));
+	});
+});
+
+describe('the visitor’s files', () => {
+	const files = { enabled: true, types: ['.png', '.txt'], max_bytes: 2048, max_per_message: 5 };
+	const ok = (data: unknown, status = 200): Reply => ({ status, body: { success: true, data } });
+
+	// A running chat: the token is in the tab, the poll waits.
+	async function chat(
+		routes: Record<string, (body: Record<string, unknown>) => Reply | Promise<Reply>>,
+		cfg = {}
+	) {
+		sessionStorage.setItem('neopbx-widget:k1', 'npv_t');
+		const calls = server({
+			'/config': () => ({ body: config({ files, ...cfg }) }),
+			'/lang/en.json': () => ({ body: en }),
+			'/poll': () => new Promise<Reply>(() => {}),
+			...routes
+		});
+		const m = await mounted();
+		return { calls, root: m.root };
+	}
+
+	function choose(root: ShadowRoot, list: File[]) {
+		const pick = root.querySelector('input[type=file]') as HTMLInputElement;
+		Object.defineProperty(pick, 'files', { value: list, configurable: true });
+		pick.dispatchEvent(new Event('change'));
+	}
+	const lines = (root: ShadowRoot) => [...root.querySelectorAll('ul.fl li')].map((li) => li.textContent);
+
+	test('checks the files in the browser, uploads them one at a time with the token first, and sends a message of files alone by name', async () => {
+		let n = 0;
+		let open = 0;
+		let most = 0;
+		const { calls, root } = await chat({
+			// The server reads one upload of an address at a time.
+			'/files': async () => {
+				n++;
+				most = Math.max(most, ++open);
+				await new Promise((done) => setTimeout(done, 20));
+				open--;
+				return ok(
+					{
+						id: String(40 + n),
+						name: n === 1 ? 'router.png' : 'notes.txt',
+						media_type: 'x',
+						size_bytes: n === 1 ? 70 : 1536
+					},
+					201
+				);
+			},
+			'/messages': (b) =>
+				ok(
+					{
+						id: '9',
+						direction: 'in',
+						author: '',
+						text: b.text,
+						code: '',
+						created_at: '',
+						files: [
+							{ name: 'router.png', size_bytes: 70 },
+							{ name: 'notes.txt', size_bytes: 1536 }
+						]
+					},
+					201
+				)
+		});
+		const r = root();
+		const attach = r.querySelector('button.at') as HTMLButtonElement;
+		expect(attach.getAttribute('aria-label')).toBe(en.file_attach);
+		expect((r.querySelector('input[type=file]') as HTMLInputElement).accept).toBe('.png,.txt');
+		expect(r.querySelector('ul.fl')?.getAttribute('aria-label')).toBe(en.file_list);
+		choose(r, [
+			new File([new Uint8Array(70)], 'router.png', { type: 'image/png' }),
+			new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' }),
+			new File([new Uint8Array(4096)], 'scan.png', { type: 'image/png' }),
+			new File(['The router blinks.'], 'notes.TXT')
+		]);
+		expect(lines(r)[1]).toContain(en.file_type);
+		expect(lines(r)[2]).toContain('Files can be up to 2 KB.');
+		expect(r.querySelectorAll('ul.fl [role=alert]')).toHaveLength(2);
+		await vi.waitFor(() => expect(lines(r)[0]).toBe('router.png70 B×'));
+		await vi.waitFor(() => expect(lines(r)[3]).toBe('notes.TXT1.5 KB×'));
+		const uploads = calls.filter((c) => c.path.endsWith('/files'));
+		expect(uploads).toHaveLength(2);
+		expect(most).toBe(1);
+		expect(uploads[0]!.form!.map(([k]) => k)).toEqual(['token', 'file']);
+		expect(uploads[0]!.form![0]![1]).toBe('npv_t');
+		expect(uploads[0]!.init?.headers).toBeUndefined();
+		expect(uploads[0]!.init?.credentials).toBe('omit');
+		const remove = r.querySelectorAll('ul.fl button')[0] as HTMLButtonElement;
+		expect(remove.getAttribute('aria-label')).toBe('Remove router.png');
+		// Without text: the files alone.
+		const form = r.querySelector('form.f') as HTMLFormElement;
+		form.dispatchEvent(new Event('submit', { cancelable: true }));
+		await vi.waitFor(() =>
+			expect(r.querySelector('.m.in')?.textContent).toBe('Yourouter.png 70 Bnotes.txt 1.5 KB')
+		);
+		expect(calls.find((c) => c.path.endsWith('/messages'))!.body).toEqual({
+			token: 'npv_t',
+			text: '',
+			files: ['41', '42']
+		});
+		expect(r.querySelectorAll('ul.fl li')).toHaveLength(0);
+		expect((r.querySelector('ul.fl') as HTMLElement).hidden).toBe(true);
+		expect(r.querySelector('a, img')).toBeNull();
+	});
+
+	test('takes five files a message, removes one before sending, and says why the server refused one', async () => {
+		let n = 0;
+		const { calls, root } = await chat({
+			'/files': () => {
+				n++;
+				return n === 2
+					? { status: 409, body: { success: false, code: 'widget_files_off', error: 'x' } }
+					: ok({ id: String(n), name: 'a.txt', media_type: 'x', size_bytes: 1 }, 201);
+			},
+			'/messages': (b) =>
+				ok({ id: '9', direction: 'in', author: '', text: b.text, code: '', created_at: '', files: [] }, 201)
+		});
+		const r = root();
+		choose(r, [new File(['a'], 'a.txt'), new File(['b'], 'b.txt')]);
+		await vi.waitFor(() => expect(lines(r)[1]).toContain(en.file_off));
+		await vi.waitFor(() => expect(lines(r)[0]).toBe('a.txt1 B×'));
+		// A new choice drops the refused line; the sixth file is refused.
+		choose(
+			r,
+			['c', 'd', 'e', 'f', 'g'].map((x) => new File([x], `${x}.txt`))
+		);
+		expect(lines(r)).toHaveLength(6);
+		expect(lines(r)[5]).toContain('Up to 5 files a message.');
+		await vi.waitFor(() => expect(r.querySelectorAll('ul.fl li[aria-busy]')).toHaveLength(0));
+		(r.querySelectorAll('ul.fl button')[0] as HTMLButtonElement).click();
+		expect(lines(r)).toHaveLength(5);
+		(r.querySelector('textarea') as HTMLTextAreaElement).value = 'Two of them';
+		(r.querySelector('form.f') as HTMLFormElement).dispatchEvent(new Event('submit', { cancelable: true }));
+		await vi.waitFor(() => expect(calls.some((c) => c.path.endsWith('/messages'))).toBe(true));
+		expect(calls.find((c) => c.path.endsWith('/messages'))!.body.files).toEqual(['3', '4', '5', '6']);
+	});
+
+	test('a message the server refuses for a file says so', async () => {
+		const { root } = await chat({
+			'/files': () => ok({ id: '5', name: 'a.txt', media_type: 'x', size_bytes: 1 }, 201),
+			'/messages': () => ({ status: 404, body: { success: false, code: 'chat_file_not_found', error: 'x' } })
+		});
+		const r = root();
+		choose(r, [new File(['a'], 'a.txt')]);
+		await vi.waitFor(() => expect(lines(r)[0]).toBe('a.txt1 B×'));
+		(r.querySelector('form.f') as HTMLFormElement).dispatchEvent(new Event('submit', { cancelable: true }));
+		await vi.waitFor(() => expect(r.querySelector('p.e[role=alert]')?.textContent).toBe(en.file_gone));
+	});
+
+	test('a widget without files offers none', async () => {
+		const { root } = await chat(
+			{},
+			{ files: { enabled: false, types: [], max_bytes: 0, max_per_message: 0 } }
+		);
+		expect(root().querySelector('textarea')).not.toBeNull();
+		expect(root().querySelector('button.at, input[type=file]')).toBeNull();
 	});
 });
 

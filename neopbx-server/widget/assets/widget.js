@@ -115,11 +115,22 @@
 		'label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu)}',
 		'input,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--bd);border-radius:4px;padding:8px;min-height:44px}',
 		'textarea{resize:none}',
-		'.f{border-top:1px solid var(--bd);padding:8px;display:flex;gap:8px;align-items:flex-end}',
+		'.f{border-top:1px solid var(--bd);padding:8px;display:flex;flex-direction:row;gap:8px;align-items:flex-end}',
 		'.f textarea{flex:1;height:44px;max-height:120px}',
 		'.pr{background:var(--c);color:#fff;border:0;padding:0 16px}',
 		'.se{background:transparent;color:var(--fg);border:1px solid var(--bd);padding:0 12px}',
 		'.row{display:flex;gap:8px;flex-wrap:wrap}',
+		'.at{background:transparent;border:0;color:var(--mu);width:44px;padding:0;display:flex;align-items:center;justify-content:center}',
+		'.at svg{width:22px;height:22px;fill:currentColor}',
+		'.fl{list-style:none;margin:0;padding:4px 8px 0 16px;border-top:1px solid var(--bd)}',
+		'.fl:not([hidden])+.f{border-top:0}',
+		'.fl li{display:flex;align-items:center;gap:8px;min-height:44px;font-size:13px}',
+		'.fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+		'.fs{color:var(--mu);font-size:13px;white-space:nowrap}',
+		'.fl .x{color:var(--mu);font-size:20px}',
+		'.mf{display:block;font-size:13px}',
+		'.mf svg{width:14px;height:14px;fill:currentColor;vertical-align:-2px;margin-inline-end:4px}',
+		'.m.in .fs{color:#e8eefb}',
 		'.e{color:#b3261e;font-size:13px}',
 		'.dark .e,.auto .e{color:#f2b8b5}',
 		'@media (prefers-color-scheme:light){.auto .e{color:#b3261e}}',
@@ -131,6 +142,25 @@
 	].join('');
 
 	var CHAT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2z"/></svg>';
+	var CLIP = 'M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z';
+
+	// The texts of the server's refusals of a visitor's file.
+	var FILE_ERRORS = {
+		widget_files_too_many: 'file_too_many', widget_files_rate_limited: 'file_rate', widget_files_day_full: 'file_day',
+		widget_files_off: 'file_off', widget_files_disk_full: 'file_later', widget_files_too_slow: 'file_later',
+		chat_scan_failed: 'file_later', widget_body_too_large: 'file_too_large', chat_file_too_large: 'file_too_large',
+		chat_file_type_refused: 'file_type', chat_file_infected: 'file_harmful', chat_file_not_found: 'file_gone'
+	};
+
+	// svg draws an icon of one path, without markup from a string.
+	function svg(d) {
+		var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path');
+		s.setAttribute('viewBox', '0 0 24 24');
+		s.setAttribute('aria-hidden', 'true');
+		p.setAttribute('d', d);
+		s.appendChild(p);
+		return s;
+	}
 
 	function el(tag, cls, text) {
 		var e = document.createElement(tag);
@@ -168,13 +198,26 @@
 		return (this.texts && this.texts[k]) || k;
 	};
 
-	// post sends a "simple" request: text/plain JSON, no cookie, so the
-	// browser sends no preflight.
-	Widget.prototype.post = function (path, body) {
-		return fetch(this.api + path, {
-			method: 'POST', mode: 'cors', credentials: 'omit', cache: 'no-store',
-			headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(body || {})
-		}).then(function (r) {
+	// tf is t with the file limits filled in: {size}, {n}, {name}.
+	Widget.prototype.tf = function (k, name) {
+		var f = this.cfg.files || {}, v = { size: this.size(f.max_bytes || 0), n: f.max_per_message, name: name };
+		return this.t(k).replace(/\{(\w+)\}/g, function (m, x) { return v[x] != null ? v[x] : m; });
+	};
+
+	// size says a number of bytes in B, KB or MB.
+	Widget.prototype.size = function (n) {
+		var u = n < 1024 ? ['B', 1] : n < 1048576 ? ['KB', 1024] : ['MB', 1048576];
+		return (n / u[1]).toLocaleString(this.cfg.language, { maximumFractionDigits: n < 10 * u[1] && u[1] > 1 ? 1 : 0 }) + ' ' + u[0];
+	};
+
+	// send makes a "simple" request without a cookie, so the browser
+	// sends no preflight, and reads the answer.
+	Widget.prototype.send = function (path, init) {
+		init.method = 'POST';
+		init.mode = 'cors';
+		init.credentials = 'omit';
+		init.cache = 'no-store';
+		return fetch(this.api + path, init).then(function (r) {
 			return r.json().catch(function () { return {}; }).then(function (j) {
 				if (!r.ok || !j.success) {
 					var err = new Error(j.code || 'http_' + r.status);
@@ -185,6 +228,11 @@
 				return j.data;
 			});
 		});
+	};
+
+	// post sends JSON as text/plain.
+	Widget.prototype.post = function (path, body) {
+		return this.send(path, { headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(body || {}) });
 	};
 
 	Widget.prototype.start = function () {
@@ -332,15 +380,18 @@
 		return input;
 	};
 
-	Widget.prototype.error = function (where, err) {
+	Widget.prototype.reason = function (err) {
 		var code = (err && err.code) || '';
-		var key = code === 'widget_rate_limited' ? 'error_rate' : code === 'widget_busy' ? 'busy' :
-			code === 'widget_offline' ? 'error_offline' : code === 'widget_session_not_found' ? 'error_ended' : 'error_generic';
+		return FILE_ERRORS[code] || (code === 'widget_rate_limited' ? 'error_rate' : code === 'widget_busy' ? 'busy' :
+			code === 'widget_offline' ? 'error_offline' : code === 'widget_session_not_found' ? 'error_ended' : 'error_generic');
+	};
+
+	Widget.prototype.error = function (where, err) {
 		var p = where.querySelector('.e') || el('p', 'e');
 		p.setAttribute('role', 'alert');
-		p.textContent = this.t(key);
+		p.textContent = this.tf(this.reason(err));
 		where.appendChild(p);
-		if (code === 'widget_session_not_found') this.reset();
+		if (err && err.code === 'widget_session_not_found') this.reset();
 	};
 
 	Widget.prototype.page = function () {
@@ -394,11 +445,12 @@
 		});
 	};
 
-	// composer is the box for the next message, with the call and end
-	// buttons.
+	// composer is the box for the next message, with its files and the
+	// call and end buttons.
 	Widget.prototype.composer = function () {
-		var self = this;
+		var self = this, files = this.cfg.files || {};
 		this.foot.textContent = '';
+		this.uploads = [];
 		var actions = el('div', 'row');
 		actions.style.padding = '0 8px';
 		if (this.cfg.call_online) {
@@ -422,8 +474,35 @@
 		box.setAttribute('aria-label', this.t('message'));
 		var send = el('button', 'pr', this.t('send'));
 		send.type = 'submit';
+		this.box = box;
+		this.sendButton = send;
+		this.fileList = el('ul', 'fl');
+		this.fileList.hidden = true;
+		this.fileList.setAttribute('aria-label', this.t('file_list'));
+		if (files.enabled) {
+			var attach = el('button', 'at');
+			attach.type = 'button';
+			attach.setAttribute('aria-label', this.t('file_attach'));
+			attach.appendChild(svg(CLIP));
+			form.appendChild(attach);
+		}
 		form.appendChild(box);
 		form.appendChild(send);
+		if (files.enabled) {
+			// After the box, so opening the panel focuses the box.
+			var pick = el('input');
+			pick.type = 'file';
+			pick.multiple = true;
+			pick.hidden = true;
+			pick.tabIndex = -1;
+			pick.accept = files.types.join(',');
+			form.appendChild(pick);
+			attach.addEventListener('click', function () { pick.click(); });
+			pick.addEventListener('change', function () {
+				self.attach(pick.files);
+				pick.value = '';
+			});
+		}
 		box.addEventListener('keydown', function (e) {
 			if (e.key === 'Enter' && !e.shiftKey) {
 				e.preventDefault();
@@ -432,22 +511,133 @@
 		});
 		form.addEventListener('submit', function (e) {
 			e.preventDefault();
-			var text = box.value.trim();
-			if (!text) return;
-			send.disabled = true;
-			self.post('messages', { token: self.token, text: text }).then(function (m) {
+			var text = box.value.trim(), ids = [];
+			self.uploads.forEach(function (u) { if (u.state === 'ok') ids.push(u.id); });
+			if ((!text && !ids.length) || self.sending || self.busy()) return;
+			var body = { token: self.token, text: text };
+			if (ids.length) body.files = ids;
+			self.sending = true;
+			self.sync();
+			self.post('messages', body).then(function (m) {
 				box.value = '';
-				send.disabled = false;
+				self.sending = false;
+				self.uploads.forEach(function (u) { u.li.remove(); });
+				self.uploads = [];
+				self.sync();
+				var p = self.foot.querySelector('.e');
+				if (p) p.remove();
 				self.show([m]);
 				box.focus();
 			}, function (err) {
-				send.disabled = false;
+				self.sending = false;
+				self.sync();
 				self.error(self.foot, err);
 			});
 		});
 		this.foot.appendChild(actions);
+		this.foot.appendChild(this.fileList);
 		this.foot.appendChild(form);
 		if (this.body.lastChild !== this.log && !this.log.parentNode) this.body.appendChild(this.log);
+	};
+
+	// busy reports a file that is still uploading.
+	Widget.prototype.busy = function () {
+		return this.uploads.some(function (u) { return u.state === 'up'; });
+	};
+
+	Widget.prototype.sync = function () {
+		this.sendButton.disabled = !!this.sending || this.busy();
+		this.fileList.hidden = !this.uploads.length;
+	};
+
+	// attach checks the files the visitor chose and uploads those the
+	// chat takes; each shows as a line with its state until it is sent or
+	// removed. Refused ones say why.
+	Widget.prototype.attach = function (list) {
+		var f = this.cfg.files;
+		this.uploads = this.uploads.filter(function (u) {
+			if (u.state !== 'bad') return true;
+			u.li.remove();
+			return false;
+		});
+		for (var i = 0; i < list.length; i++) {
+			var file = list[i], dot = file.name.lastIndexOf('.'), ext = dot > 0 ? file.name.slice(dot).toLowerCase() : '';
+			var taken = this.uploads.filter(function (x) { return x.state !== 'bad'; }).length, u = this.line(file);
+			if (f.types.indexOf(ext) < 0) this.fail(u, 'file_type');
+			else if (file.size > f.max_bytes) this.fail(u, 'file_too_large');
+			else if (taken >= f.max_per_message) this.fail(u, 'file_max');
+			else this.upload(u, file);
+		}
+		this.sync();
+	};
+
+	// line shows a file the visitor chose, with a button that removes it.
+	Widget.prototype.line = function (file) {
+		var self = this, u = { name: file.name, state: 'up', li: el('li') };
+		u.st = el('span', 'fs', this.t('file_uploading'));
+		var rm = el('button', 'x', '×');
+		rm.type = 'button';
+		rm.setAttribute('aria-label', this.tf('file_remove', file.name));
+		rm.addEventListener('click', function () {
+			if (u.ctl) u.ctl.abort();
+			u.li.remove();
+			self.uploads.splice(self.uploads.indexOf(u), 1);
+			self.sync();
+			self.box.focus();
+		});
+		u.li.appendChild(el('span', 'fn', file.name));
+		u.li.appendChild(u.st);
+		u.li.appendChild(rm);
+		this.uploads.push(u);
+		this.fileList.appendChild(u.li);
+		return u;
+	};
+
+	Widget.prototype.fail = function (u, key) {
+		u.state = 'bad';
+		u.li.removeAttribute('aria-busy');
+		u.st.className = 'e';
+		u.st.setAttribute('role', 'alert');
+		u.st.textContent = this.tf(key);
+	};
+
+	// upload queues a file: the server reads one upload of an address at
+	// a time.
+	Widget.prototype.upload = function (u, file) {
+		u.file = file;
+		u.li.setAttribute('aria-busy', 'true');
+		this.next();
+	};
+
+	// next sends the next queued file: the token first, then the file, as
+	// a form the browser sends without a preflight.
+	Widget.prototype.next = function () {
+		var self = this, u = null;
+		for (var i = 0; i < this.uploads.length; i++) {
+			if (this.uploads[i].run) return;
+			if (!u && this.uploads[i].state === 'up') u = this.uploads[i];
+		}
+		if (!u) return;
+		var form = new FormData();
+		form.append('token', this.token);
+		form.append('file', u.file, u.file.name);
+		u.run = true;
+		u.ctl = typeof AbortController === 'function' ? new AbortController() : null;
+		this.send('files', { body: form, signal: u.ctl && u.ctl.signal }).then(function (d) {
+			u.state = 'ok';
+			u.id = d.id;
+			u.li.removeAttribute('aria-busy');
+			u.st.textContent = self.size(d.size_bytes);
+		}, function (err) {
+			if (u.ctl && u.ctl.signal.aborted) return;
+			self.fail(u, self.reason(err));
+			if (err.code === 'widget_session_not_found') self.reset();
+		}).then(function () {
+			u.run = false;
+			u.file = null;
+			self.sync();
+			self.next();
+		});
 	};
 
 	// show adds messages to the log, as text.
@@ -465,7 +655,15 @@
 			if (m.direction === 'out') this.answered = true;
 			var b = el('div', 'm ' + m.direction);
 			b.appendChild(el('span', 'a', m.direction === 'in' ? this.t('you') : m.author || this.t('agent')));
-			b.appendChild(document.createTextNode(m.text));
+			if (m.text) b.appendChild(document.createTextNode(m.text));
+			// The visitor's own files, by name: nothing opens them here.
+			for (var j = 0; m.files && j < m.files.length; j++) {
+				var line = el('span', 'mf');
+				line.appendChild(svg(CLIP));
+				line.appendChild(document.createTextNode(m.files[j].name + ' '));
+				line.appendChild(el('span', 'fs', this.size(m.files[j].size_bytes)));
+				b.appendChild(line);
+			}
 			this.log.appendChild(b);
 		}
 		this.body.scrollTop = this.body.scrollHeight;
