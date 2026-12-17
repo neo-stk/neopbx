@@ -13,6 +13,12 @@
 //	releasesign verify -dir DIST -key FILE
 //	    checks both signatures and every sum, as the server and the
 //	    installers do
+//	releasesign desktop -dir DIST -version X.Y.Z -commit SHA [-prerelease]
+//	    reads the key from RELEASE_SIGNING_KEY and the desktop app's
+//	    packages neopbx-desktop-X.Y.Z-<os>-<arch>.<kind> in DIST, and writes
+//	    manifest.json and manifest.json.sig for the app's updater (#1519)
+//	releasesign desktop-verify -dir DIST -key FILE -version X.Y.Z
+//	    checks the desktop release as the app's updater does
 //	releasesign bundle -dir STAGE -version X.Y.Z -commit SHA -arch amd64 -out FILE
 //	    reads the key from RELEASE_SIGNING_KEY and writes the appliance
 //	    bundle of the files under STAGE (docs/vm-image.md)
@@ -43,7 +49,7 @@ func main() {
 
 func run(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: releasesign keygen|sign|verify|bundle ...")
+		fmt.Fprintln(stderr, "usage: releasesign keygen|sign|verify|desktop|desktop-verify|bundle ...")
 		return 2
 	}
 	var err error
@@ -56,6 +62,10 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		err = verify(args[1:], stdout)
 	case "bundle":
 		err = bundle(args[1:], getenv, stdout)
+	case "desktop":
+		err = desktop(args[1:], getenv, stdout)
+	case "desktop-verify":
+		err = desktopVerify(args[1:], stdout)
 	default:
 		err = fmt.Errorf("unknown command %q", args[0])
 	}
