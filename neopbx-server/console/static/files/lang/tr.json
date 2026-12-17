@@ -1864,6 +1864,7 @@
       "record": "Kaydet",
       "resume": "Sürdür",
       "second_call": "İkinci arama",
+      "shown": "Görünen: {number}",
       "swap": "Değiştir",
       "take_fax": "Faks olarak al",
       "transfer": "Aktar",

@@ -1,6 +1,7 @@
 package console
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -43,5 +44,60 @@ func TestACallShowsOnlyANumberFromThePersonsList(t *testing.T) {
 		if a := b.do("POST", "/api/calls", map[string]any{"number": "04066969123", "caller_id": "+493023125030"}); a.code() == "caller_id_not_allowed" {
 			t.Fatalf("a number from the list was refused: %d %s", a.status, a.code())
 		}
+	})
+}
+
+// Another department's number on a shared line is not in the list and is
+// refused when sent by hand; with two companies on one line neither
+// company gets the other's numbers (review 78 of #2189). Numbers of no
+// department on a shared line are left out too (engine test).
+func TestACallMayNotShowAnotherDepartmentsOrCompanysNumber(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		owner.stepUp(ownerPassword)
+		main := defaultDepartment(t, owner)
+		sales := s.department(owner, "Sales")
+		ben := s.addUser(owner, "ben", main, "user")
+		owner.do("POST", "/api/extensions", map[string]any{"number": "201", "name": "Ben", "account_id": ben}).want(t, 201, "extension")
+		sara := s.addUser(owner, "sara", sales, "user")
+		owner.do("POST", "/api/extensions", map[string]any{"number": "301", "name": "Sara", "account_id": sara, "department_id": sales}).
+			want(t, 201, "extension")
+		trunk := owner.do("POST", "/api/trunks", map[string]any{"name": "Carrier", "template_id": "generic", "transport": "udp",
+			"main_number": "+493023125000", "numbers": []string{"+493023125000"},
+			"settings": map[string]any{"mode": "address", "host": "198.51.100.7"}}).want(t, 201, "trunk").data()["id"].(string)
+		owner.do("POST", "/api/dids", map[string]any{"number": "+493023125030", "trunk_id": trunk}).want(t, 201, "head office did")
+		owner.do("POST", "/api/dids", map[string]any{"number": "+493023125040", "trunk_id": trunk, "department_id": sales}).
+			want(t, 201, "sales did")
+		b := s.login("ben", "ben-password", "192.0.2.73")
+		sa := s.login("sara", "sara-password", "192.0.2.74")
+		list := func(c *client) []string {
+			var out []string
+			for _, it := range c.do("GET", "/api/me/caller-ids", nil).want(t, 200, "caller ids").data()["items"].([]any) {
+				out = append(out, it.(map[string]any)["number"].(string))
+			}
+			return out
+		}
+		refused := func(c *client, n string) bool {
+			a := c.do("POST", "/api/calls", map[string]any{"number": "04066969123", "caller_id": n})
+			return a.status == 400 && a.code() == "caller_id_not_allowed"
+		}
+		check := func(mode string) {
+			t.Helper()
+			if got := list(b); slices.Contains(got, "+493023125040") || !slices.Contains(got, "+493023125030") {
+				t.Errorf("%s: Ben's list is %v, want the head office's numbers and not Sales'", mode, got)
+			}
+			if got := list(sa); !slices.Equal(got, []string{"+493023125040"}) {
+				t.Errorf("%s: Sara's list is %v, want Sales' number only", mode, got)
+			}
+			if !refused(b, "+493023125040") || !refused(sa, "+493023125030") || !refused(sa, "+493023125000") {
+				t.Errorf("%s: a number of the other department was not refused", mode)
+			}
+		}
+		check("one company")
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"multi_company": true}).want(t, 200, "multi-company on")
+		owner.do("PUT", "/api/trunks/"+trunk+"/departments", map[string]any{"departments": []any{
+			map[string]any{"department_id": main}, map[string]any{"department_id": sales}}}).want(t, 200, "share the line")
+		check("two companies")
 	})
 }

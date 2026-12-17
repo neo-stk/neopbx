@@ -1864,6 +1864,7 @@
       "record": "Record",
       "resume": "Resume",
       "second_call": "Second call",
+      "shown": "Shown: {number}",
       "swap": "Swap",
       "take_fax": "Take as fax",
       "transfer": "Transfer",

@@ -1864,6 +1864,7 @@
       "record": "Opnemen",
       "resume": "Hervatten",
       "second_call": "Tweede gesprek",
+      "shown": "Getoond: {number}",
       "swap": "Wisselen",
       "take_fax": "Als fax aannemen",
       "transfer": "Doorverbinden",

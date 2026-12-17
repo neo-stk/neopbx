@@ -1864,6 +1864,7 @@
       "record": "録音",
       "resume": "再開",
       "second_call": "2 件目の通話",
+      "shown": "通知番号: {number}",
       "swap": "切り替え",
       "take_fax": "ファクスとして受ける",
       "transfer": "転送",

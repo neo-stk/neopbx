@@ -1864,6 +1864,7 @@
       "record": "녹음",
       "resume": "재개",
       "second_call": "두 번째 통화",
+      "shown": "표시 번호: {number}",
       "swap": "전환",
       "take_fax": "팩스로 받기",
       "transfer": "돌려주기",

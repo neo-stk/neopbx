@@ -467,14 +467,25 @@ one number it offers Number shown. Each select shows only when there is a choice
 choice stays as the default for the next call, per extension in that browser
 (`lib/webcaller/callfrom.ts`). A call from another device goes through `POST /api/calls` with its
 `device_id`: that device rings first and dials once it is picked up. A call in the browser asks for
-the number in the INVITE (`X-NeoPBX-Caller-ID`). The list comes from `GET /api/me/caller-ids`: the
-person's own number first, then the main number and numbers of the outside lines the extension's
-outbound rules may use. The server checks the number again when the call is placed: `POST
-/api/calls` refuses a number not on the list (`caller_id_not_allowed`), and the engine shows only a
-listed number on an outside call and ignores the header otherwise. An emergency call ignores both
-choices: it goes out from the browser at once and shows what the emergency rules say. Calls the
-dial pad, the phonebook and the desktop app's phone links start follow the choice; Pick up and Ask
-first stay in the browser.
+the number in the INVITE (`X-NeoPBX-Caller-ID`). Any of the person's own SIP devices may send that
+header, not only the web caller: the list decides what it may show.
+
+The list comes from `GET /api/me/caller-ids` (`engine.Routing.CallerIDs`): the person's own number
+first, then the main numbers and numbers of the outside lines their department may use that belong
+to their department, or to no department within their company. Another department's number on a
+shared line is never on it, and with two companies on one line neither company gets the other's
+numbers. The server checks the number again when the call is placed: `POST /api/calls` refuses a
+number not on the list (`caller_id_not_allowed`), and the engine shows only a listed number on an
+outside call and ignores the header otherwise. An emergency call ignores both choices: it goes out
+from the browser at once and shows what the emergency rules say, also through `POST /api/calls`.
+
+A choice never picks a line: the outbound rule of the dialled number does. Within the rule the line
+that owns the chosen number goes first; when no line of the rule owns it, the call shows that line's
+main number. The call screen then says which number the call really shows ("Shown: ...", the
+`shown_number` of `GET /api/me/calls`), whenever the person has more than one number. The call log
+keeps it as `caller_id_presented`, and the audit entry `call.started` names the chosen `caller_id`
+and, for Call from, the `device_id`. Calls the dial pad, the phonebook and the desktop app's phone
+links start follow the choice; Pick up and Ask first stay in the browser.
 
 `/phone?dial=<number>` puts a number on the dial pad, ready to call with Enter. In the desktop
 app the web caller connects to the app's bridge (`lib/desktop/bridge.ts` and

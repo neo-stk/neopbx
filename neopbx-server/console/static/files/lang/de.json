@@ -1864,6 +1864,7 @@
       "record": "Aufnehmen",
       "resume": "Fortsetzen",
       "second_call": "Zweiter Anruf",
+      "shown": "Angezeigt: {number}",
       "swap": "Wechseln",
       "take_fax": "Als Fax annehmen",
       "transfer": "Weiterleiten",

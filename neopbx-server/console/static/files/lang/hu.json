@@ -1864,6 +1864,7 @@
       "record": "Felvétel",
       "resume": "Folytatás",
       "second_call": "Második hívás",
+      "shown": "Megjelenik: {number}",
       "swap": "Váltás",
       "take_fax": "Átvétel faxként",
       "transfer": "Átkapcsolás",

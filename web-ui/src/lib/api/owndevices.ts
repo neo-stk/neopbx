@@ -82,6 +82,8 @@ export const OwnCall = v.object({
 	emergency: v.boolean(),
 	/** A call to a help line (decision P86): the server sends no number; show "Help line" */
 	help_line: v.boolean(),
+	/** The number an outside call you placed shows, as its line sends it ('anonymous' for a hidden one); '' until a line took it */
+	shown_number: v.optional(v.string()),
 	movable: v.boolean(),
 	move: v.nullable(CallMove),
 	started_at: v.string(),

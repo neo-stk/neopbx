@@ -430,9 +430,23 @@ func (h *handlers) makeCall(w http.ResponseWriter, r *http.Request) {
 	}
 	routeutil.AuditAfter(r, h.d, "call.started", id, func(tx *store.Tx) error {
 		return audit(r, tx, auditlog.Entry{Action: "call.started", TargetType: "call", TargetID: id, DepartmentID: x.DepartmentID,
-			Details: calling.AuditNumber(r.Context(), tx, map[string]any{"extension": x.Number}, in.Number)})
+			Details: calling.AuditNumber(r.Context(), tx, startedDetails(x.Number, in.CallerID, in.DeviceID), in.Number)})
 	})
 	kit.Created(w, r, callStarted{ID: id})
+}
+
+// startedDetails are the audit details of a started call: the extension,
+// and the number it shows and the device it is placed from when the
+// person chose them (#402).
+func startedDetails(extension, callerID, deviceID string) map[string]any {
+	d := map[string]any{"extension": extension}
+	if callerID != "" {
+		d["caller_id"] = callerID
+	}
+	if deviceID != "" {
+		d["device_id"] = deviceID
+	}
+	return d
 }
 
 // hangUp ends a live call: one of the person's own, or any call of a

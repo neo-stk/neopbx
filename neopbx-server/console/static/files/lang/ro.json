@@ -1864,6 +1864,7 @@
       "record": "Înregistrează",
       "resume": "Reia",
       "second_call": "Al doilea apel",
+      "shown": "Afișat: {number}",
       "swap": "Comută",
       "take_fax": "Preia ca fax",
       "transfer": "Transferă",

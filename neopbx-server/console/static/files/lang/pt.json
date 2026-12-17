@@ -1864,6 +1864,7 @@
       "record": "Gravar",
       "resume": "Retomar",
       "second_call": "Segunda chamada",
+      "shown": "Mostrado: {number}",
       "swap": "Trocar",
       "take_fax": "Receber como fax",
       "transfer": "Transferir",

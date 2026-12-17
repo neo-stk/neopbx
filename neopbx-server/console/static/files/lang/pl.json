@@ -1864,6 +1864,7 @@
       "record": "Nagrywaj",
       "resume": "Wznów",
       "second_call": "Druga rozmowa",
+      "shown": "Wyświetlany: {number}",
       "swap": "Przełącz",
       "take_fax": "Odbierz jako faks",
       "transfer": "Przekaż",

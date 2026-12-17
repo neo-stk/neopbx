@@ -1864,6 +1864,7 @@
       "record": "Spela in",
       "resume": "Återuppta",
       "second_call": "Andra samtalet",
+      "shown": "Visas: {number}",
       "swap": "Växla",
       "take_fax": "Ta emot som fax",
       "transfer": "Koppla vidare",

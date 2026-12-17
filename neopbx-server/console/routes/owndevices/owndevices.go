@@ -273,6 +273,10 @@ type ownCall struct {
 	Emergency bool        `json:"emergency"`
 	// HelpLine marks a call to a help line: Remote has no number.
 	HelpLine bool `json:"help_line"`
+	// ShownNumber is the number an outside call the person placed shows,
+	// as the line it went out on sends it ("anonymous" for a hidden one),
+	// once a line took it (#402); "" otherwise.
+	ShownNumber string `json:"shown_number"`
 	// Movable: the person may move it now.
 	Movable    bool        `json:"movable"`
 	Move       *live.Move  `json:"move"`
@@ -347,6 +351,9 @@ func (h *handlers) calls(w http.ResponseWriter, r *http.Request) {
 			DeviceName: names[oc.DeviceID], SIPCallID: oc.SIPCallID, RingingDeviceIDs: oc.RingingDeviceIDs, Remote: remoteOf(c, ext), Called: calledOf(c, ext), OnHold: c.Held,
 			Emergency: c.Emergency, HelpLine: c.HelpLine, Movable: oc.Movable, StartedAt: httpx.TimeOf(c.StartedAt), AnsweredAt: routeutil.TimeOrNil(c.AnsweredAt),
 			Kind: live.KindOf(c.Fax), Fax: live.CallFaxOf(c.Fax)}
+		if c.From.ExtensionID == ext {
+			v.ShownNumber = c.CallerIDPresented
+		}
 		if v.RingingDeviceIDs == nil {
 			v.RingingDeviceIDs = []string{}
 		}

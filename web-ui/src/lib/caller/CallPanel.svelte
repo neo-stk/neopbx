@@ -12,7 +12,7 @@
 -->
 <script lang="ts">
 	import type { LookupContact } from '#lib/api/lookup.ts';
-	import { formatClock, formatNumber } from '#lib/i18n/format.ts';
+	import { formatClock, formatNumber, formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Avatar from './Avatar.svelte';
 	import Btn from './Btn.svelte';
@@ -159,6 +159,9 @@
 					: t(call.fax.direction === 'in' ? 'caller.fax.received' : 'caller.fax.sent')}
 			</p>
 		{:else if call.meta}<p class="meta">{call.meta}</p>{/if}
+		{#if call.shown && !call.fax}<p class="meta">
+				{t('caller.call.shown', { number: formatPhone(call.shown) })}
+			</p>{/if}
 		{#if call.fax && call.fax.page !== null}
 			<p class="time">
 				{call.fax.pages

@@ -1864,6 +1864,7 @@
       "record": "录音",
       "resume": "恢复",
       "second_call": "第二个通话",
+      "shown": "显示号码：{number}",
       "swap": "切换",
       "take_fax": "作为传真接收",
       "transfer": "转接",

@@ -72538,6 +72538,10 @@
             "type": "boolean"
           },
           "help_line": { "type": "boolean", "description": "Set for a call to a help line of the server's country (decision P86): the dialled number is stored and shown nowhere, people see \"Help line\"." },
+          "shown_number": {
+            "type": "string",
+            "description": "The number an outside call you placed shows, as the line it went out on sends it (anonymous for a hidden call), once a line took it; empty otherwise."
+          },
           "movable": {
             "type": "boolean",
             "description": "You may move it now."

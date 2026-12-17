@@ -37,6 +37,8 @@ export interface CallView {
 	movedTo: string | null;
 	/** The call is a fax: the box, the direction and the pages so far; null for a voice call (#1451) */
 	fax?: FaxCallView | null;
+	/** The number your outside call really shows, when you can show more than one; '' otherwise (#402) */
+	shown?: string;
 }
 
 /** A fax call on the call screen */

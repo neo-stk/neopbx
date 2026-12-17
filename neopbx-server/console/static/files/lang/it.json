@@ -1864,6 +1864,7 @@
       "record": "Registra",
       "resume": "Riprendi",
       "second_call": "Seconda chiamata",
+      "shown": "Mostrato: {number}",
       "swap": "Scambia",
       "take_fax": "Ricevi come fax",
       "transfer": "Trasferisci",

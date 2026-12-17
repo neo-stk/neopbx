@@ -1864,6 +1864,7 @@
       "record": "Nauhoita",
       "resume": "Jatka",
       "second_call": "Toinen puhelu",
+      "shown": "Näkyy: {number}",
       "swap": "Vaihda",
       "take_fax": "Ota vastaan faksina",
       "transfer": "Siirrä",

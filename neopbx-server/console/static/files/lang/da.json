@@ -1864,6 +1864,7 @@
       "record": "Optag",
       "resume": "Genoptag",
       "second_call": "Andet opkald",
+      "shown": "Vises: {number}",
       "swap": "Skift",
       "take_fax": "Tag som fax",
       "transfer": "Viderestil",
