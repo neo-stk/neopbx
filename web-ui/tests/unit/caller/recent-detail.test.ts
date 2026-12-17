@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import { setStrings } from '#lib/i18n/i18n.svelte.ts';
 import type { HistoryRow } from '../../../src/lib/webcaller/history.ts';
+import RecentDetail from '../../../src/lib/caller/RecentDetail.svelte';
 
 let state = 'ready';
 vi.mock('../../../src/lib/api/recordings.ts', async (orig) => ({
@@ -40,25 +41,24 @@ const row: HistoryRow = {
 	extension_id: ''
 };
 
-async function show(s: string) {
+function show(s: string) {
 	state = s;
-	const RecentDetail = (await import('../../../src/lib/caller/RecentDetail.svelte')).default;
 	render(RecentDetail, { props: { row, side: true } });
 }
 
 test('a ready recording plays', async () => {
-	await show('ready');
+	show('ready');
 	expect(await screen.findByRole('button', { name: 'Play' })).toBeInTheDocument();
 	expect(screen.queryByText('The recording of this call could not be saved.')).toBeNull();
 });
 
 test('a failed recording says so instead of an empty place', async () => {
-	await show('failed');
+	show('failed');
 	expect(await screen.findByText('The recording of this call could not be saved.')).toBeInTheDocument();
 	expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
 });
 
 test('a recording still being prepared says so', async () => {
-	await show('processing');
+	show('processing');
 	expect(await screen.findByText('The recording is still being prepared.')).toBeInTheDocument();
 });
