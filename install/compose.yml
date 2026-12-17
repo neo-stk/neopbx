@@ -96,12 +96,15 @@ services:
 
   # The SIP keeper (#2016): the server's image, as the server's user, holds
   # Asterisk's side of the web caller's calls while the server restarts or
-  # is updated. neopbx-docker.sh update recreates it only while it holds no
-  # call; its tag moves with the server's.
-  sip-keeper:
+  # is updated. It has two slots (#2319): neopbx-docker.sh update recreates
+  # the free one with the new image and drains the other, which then waits
+  # without its socket once its calls are over (an exit would bring it
+  # back as a fresh keeper of the old image). Its tag moves with the
+  # server's.
+  sip-keeper: &sip-keeper
     image: *server-image
     container_name: neopbx-sip-keeper
-    command: [neopbx-server, sip-keeper]
+    command: [neopbx-server, sip-keeper, --when-drained, idle]
     user: "5061:5061"
     network_mode: host
     restart: unless-stopped
@@ -118,6 +121,13 @@ services:
       disable: true
     stop_grace_period: 10s
     logging: *logging
+
+  # The SIP keeper's second slot (#2319): the same keeper on its own socket
+  # in the same folder
+  sip-keeper-b:
+    <<: *sip-keeper
+    container_name: neopbx-sip-keeper-b
+    command: [neopbx-server, sip-keeper, --socket, /run/neopbx-sip-keeper/sock-b, --when-drained, idle]
 
   asterisk:
     image: ${ASTERISK_IMAGE:-ghcr.io/neodeskapp/neopbx-asterisk}:${ASTERISK_TAG:-24.0.0-4b9ae9a1162c}

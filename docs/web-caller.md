@@ -149,11 +149,22 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   write failed as the server went away. When the server stops, the Asterisk side closes first. The browser's
   reconnect, checked again by the new server, takes the same connection over and gets what waited.
   A browser that does not come back within the 30 seconds ends as before.
-- `neopbx-server sip-keeper status` prints how many connections the keeper holds. An update
-  restarts or recreates the server alone and then replaces the keeper only at 0: it waits up to a
-  minute, and otherwise the old keeper keeps running and the next update tries again. The native
-  install runs it as `neopbx-sip-keeper.service`, the Docker install as the container
-  `neopbx-sip-keeper` ([install.md](install.md)).
+- `neopbx-server sip-keeper status` prints how many connections the keeper holds (`--json`: also
+  its version, its start and whether it drains). An install has two keeper slots, `sock` and
+  `sock-b` in the same folder ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)). An
+  update restarts or recreates the server alone, then starts the new keeper in the free slot and,
+  once it answers, drains the keeper in the other (`sip-keeper drain`): that one takes no new
+  device and ends once it holds nothing (in Docker it closes its socket and waits idle instead,
+  so its restart policy does not bring it back). The server attaches a device's socket to the
+  keeper that holds its connection, else to a keeper that does not drain, the newest first, and
+  to a draining one only while no other answers, which it logs as a warning. A new keeper that
+  does not answer leaves the one before taking sockets, and the update says so. A keeper from a
+  release before the second slot cannot say which devices it holds and takes no drain: it keeps
+  taking every socket while it runs, and an update that finds it holding nothing replaces it in
+  place, as before. The native
+  install runs the slots as `neopbx-sip-keeper.service` and `neopbx-sip-keeper-b.service`, the
+  Docker install as the containers `neopbx-sip-keeper` and `neopbx-sip-keeper-b`
+  ([install.md](install.md)).
 - Both sides log each socket under a number, so one that hangs shows where. The keeper logs
   `device <id>: socket <n> attached`, then how long Asterisk took (`connected to Asterisk` or
   `took over the held connection`), the first message to and from Asterisk, a write to Asterisk

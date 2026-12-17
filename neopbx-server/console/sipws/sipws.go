@@ -618,9 +618,10 @@ type keeper struct {
 
 // keepers are the SIP keepers that answer, in the order a device's socket
 // tries them (#2319): the one that holds the device's connection for this
-// owner, so a call or registration stays where it is; then those an
-// update does not drain, newest first; then a draining one, which takes
-// sockets while the newer keeper does not answer.
+// owner, so a call or registration stays where it is (a keeper from before
+// #2319 counts as that, since it cannot say); then those an update does
+// not drain, newest first; then a draining one, which takes sockets while
+// the newer keeper does not answer.
 func (p *Proxy) keepers(ctx context.Context, deviceID, owner string) []keeper {
 	var out []keeper
 	for _, socket := range sipkeep.Sockets(p.keeper) {
@@ -633,6 +634,12 @@ func (p *Proxy) keepers(ctx context.Context, deviceID, owner string) []keeper {
 		if err != nil {
 			logging.Logf("sipws", "WARN: device %s: the SIP keeper at %s does not answer: %v", deviceID, socket, err)
 			continue
+		}
+		// A keeper from before #2319 names no version and cannot say what it
+		// holds: it may hold this device, so it comes first, as when it was
+		// the only one
+		if st.Version == "" {
+			st.Holds = true
 		}
 		out = append(out, keeper{socket, st})
 	}

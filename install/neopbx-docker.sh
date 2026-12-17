@@ -31,7 +31,11 @@ ASTERISK_CONTAINER=neopbx-asterisk
 # The SIP keeper (#2016) holds the web caller's calls while the server
 # restarts; an update waits this long for it to hold none
 KEEPER_CONTAINER=neopbx-sip-keeper
+# Its second slot (#2319): an update recreates the free slot with the new
+# image and drains the keeper in the other
+KEEPER_CONTAINER_B=neopbx-sip-keeper-b
 KEEPER_WAIT=${KEEPER_WAIT:-60}
+KEEPER_ANSWER=${KEEPER_ANSWER:-15}
 FIRST_PASSWORD_FILE=first-owner-password
 # The real-network smoke test (docs/real-network-test.md), off until
 # realnet-timer on. Tests point UNIT_DIR at a scratch folder.
@@ -1434,21 +1438,121 @@ wait_link() {
 	warn "The server is not connected to Asterisk yet: ${health:-no answer}"
 }
 
-# keeper_held: how many web caller connections the SIP keeper holds. It
-# fails when the keeper does not say: callers must then assume some.
+# keeper_held [SERVICE]: how many web caller connections the SIP keeper of
+# SERVICE (sip-keeper or sip-keeper-b) holds. It fails when the keeper does
+# not say: callers must then assume some, or a drained keeper that waits
+# without its socket.
 keeper_held() {
-	local n
-	n=$(compose exec -T sip-keeper neopbx-server sip-keeper status 2>/dev/null | tr -d '[:space:]') || return 1
+	local n service=${1:-sip-keeper} sock=/run/neopbx-sip-keeper/sock
+	[ "$service" = sip-keeper ] || sock=/run/neopbx-sip-keeper/sock-b
+	n=$(compose exec -T "$service" neopbx-server sip-keeper status --socket "$sock" 2>/dev/null | tr -d '[:space:]') || return 1
 	[[ "$n" =~ ^[0-9]+$ ]] || return 1
 	echo "$n"
 }
 
-# renew_keeper: after the server's update the SIP keeper takes the new image
-# only while it holds no connection of a signed-in app or web caller, since
-# recreating it ends them. It
-# waits up to KEEPER_WAIT seconds for them to end; otherwise the old keeper
-# keeps running and the next update tries again.
+# keeper_drain SERVICE: the keeper there takes no new device and waits
+# without its socket once it holds no connection; prints how many it holds
+keeper_drain() {
+	local sock=/run/neopbx-sip-keeper/sock
+	[ "$1" = sip-keeper ] || sock=/run/neopbx-sip-keeper/sock-b
+	compose exec -T "$1" neopbx-server sip-keeper drain --socket "$sock" 2>/dev/null | tr -d '[:space:]'
+}
+
+# two_keepers: compose has the keeper's second slot
+two_keepers() {
+	compose config --services 2>/dev/null | grep -qx sip-keeper-b
+}
+
+# renew_keeper: after the server's update the SIP keeper takes the new
+# image. With the keeper's two slots (#2319) the free slot is recreated
+# with it: one whose container does not run, whose keeper does not answer
+# (drained by the update before), or which holds nothing. Once the new
+# keeper answers, the keeper in the other slot is drained: it takes no new
+# device and waits without its socket once its calls are over. A new
+# keeper that does not answer leaves the one before taking connections.
+# When both hold calls it waits up to KEEPER_WAIT seconds for one to hold
+# none; else both keep the old image and the next update tries again.
 renew_keeper() {
+	if ! two_keepers; then
+		renew_one_keeper
+		return
+	fi
+	local services=(sip-keeper sip-keeper-b) containers=("$KEEPER_CONTAINER" "$KEEPER_CONTAINER_B")
+	local held=("" "") i target="" want have answering=0 stale=0 deadline=$((SECONDS + KEEPER_WAIT))
+	if ! running "$KEEPER_CONTAINER" && ! running "$KEEPER_CONTAINER_B"; then
+		step "Starting the SIP keeper"
+		compose up -d --no-deps sip-keeper sip-keeper-b
+		return
+	fi
+	# Every keeper that answers runs the image already: nothing to do
+	want=$(docker image inspect -f '{{.Id}}' "$(image_of sip-keeper)" 2>/dev/null || true)
+	for i in 0 1; do
+		running "${containers[$i]}" && held[i]=$(keeper_held "${services[$i]}") || held[i]=""
+		[ -n "${held[$i]}" ] || continue
+		answering=$((answering + 1))
+		have=$(docker inspect -f '{{.Image}}' "${containers[$i]}" 2>/dev/null || true)
+		[ -n "$want" ] && [ "$want" = "$have" ] || stale=$((stale + 1))
+	done
+	if [ "$answering" -gt 0 ] && [ "$stale" = 0 ]; then
+		ok "The SIP keeper's image is unchanged; it keeps running"
+		return
+	fi
+	while :; do
+		# A keeper that holds nothing is recreated in place, else the slot
+		# whose keeper does not answer (drained, or not running)
+		for i in 0 1; do
+			if [ "${held[$i]}" = 0 ]; then
+				target=$i
+				break
+			fi
+		done
+		if [ -z "$target" ]; then
+			for i in 0 1; do
+				if [ -z "${held[$i]}" ]; then
+					target=$i
+					break
+				fi
+			done
+		fi
+		[ -z "$target" ] || break
+		if [ "$SECONDS" -ge "$deadline" ]; then
+			warn "Both SIP keepers hold connections of signed-in apps and web callers (${held[0]} and ${held[1]}), so they keep running the old image; the next update replaces one."
+			return
+		fi
+		sleep 2
+		for i in 0 1; do held[i]=$(keeper_held "${services[$i]}") || held[i]=""; done
+	done
+	local other=$((1 - target)) n=""
+	step "Starting the new SIP keeper (${services[$target]})"
+	compose up -d --no-deps --force-recreate "${services[$target]}"
+	deadline=$((SECONDS + KEEPER_ANSWER))
+	until n=$(keeper_held "${services[$target]}"); do
+		if [ "$SECONDS" -ge "$deadline" ]; then
+			warn "The new SIP keeper (${containers[$target]}) does not answer, so the one before keeps taking the web callers' connections. Its log: docker logs ${containers[$target]}"
+			return
+		fi
+		sleep 1
+	done
+	if [ -n "${held[$other]}" ]; then
+		n=$(keeper_drain "${services[$other]}") || n=""
+		if [ -z "$n" ]; then
+			warn "The SIP keeper before (${containers[$other]}) did not take the drain (a release before the second slot), so it keeps taking the web callers' connections; the next update that finds it holding none replaces it."
+			return
+		fi
+		if [ "$n" != 0 ]; then
+			ok "The SIP keeper runs the new image (${containers[$target]}); the one before (${containers[$other]}) waits idle once its $n connection(s) of signed-in apps and web callers are over"
+			return
+		fi
+	fi
+	ok "The SIP keeper runs the new image (${containers[$target]})"
+}
+
+# renew_one_keeper: the keeper of a compose file without the second slot
+# takes the new image only while it holds no connection of a signed-in app
+# or web caller, since recreating it ends them. It waits up to KEEPER_WAIT
+# seconds for them to end; otherwise the old keeper keeps running and the
+# next update tries again.
+renew_one_keeper() {
 	local want have held i
 	if ! running "$KEEPER_CONTAINER"; then
 		step "Starting the SIP keeper"
@@ -1890,7 +1994,7 @@ cmd_update() {
 # running_images: the image IDs the server, Asterisk and the SIP keeper run
 running_images() {
 	local c
-	for c in "$SERVER_CONTAINER" "$ASTERISK_CONTAINER" "$KEEPER_CONTAINER"; do
+	for c in "$SERVER_CONTAINER" "$ASTERISK_CONTAINER" "$KEEPER_CONTAINER" "$KEEPER_CONTAINER_B"; do
 		docker inspect -f '{{.Image}}' "$c" 2>/dev/null || true
 	done
 }
@@ -1929,11 +2033,20 @@ cmd_status() {
 	if running "$ASTERISK_CONTAINER"; then
 		say "Calls:    $(active_calls || echo unknown) up"
 	fi
-	if running "$KEEPER_CONTAINER"; then
-		say "Keeper:   running, $(keeper_held || echo unknown) connection(s) of signed-in apps and web callers held"
-	else
-		say "Keeper:   $(health_of "$KEEPER_CONTAINER")"
-	fi
+	local c service n
+	for c in "$KEEPER_CONTAINER" "$KEEPER_CONTAINER_B"; do
+		service=sip-keeper
+		[ "$c" = "$KEEPER_CONTAINER" ] || service=sip-keeper-b
+		if running "$c"; then
+			if n=$(keeper_held "$service"); then
+				say "Keeper:   running, $n connection(s) of signed-in apps and web callers held  $c"
+			else
+				say "Keeper:   running, drained or not answering  $c"
+			fi
+		elif [ "$c" = "$KEEPER_CONTAINER" ] || docker inspect "$c" >/dev/null 2>&1; then
+			say "Keeper:   $(health_of "$c")  $c"
+		fi
+	done
 	say "Console:  $(console_url)"
 	console_note
 	warn_setup_open

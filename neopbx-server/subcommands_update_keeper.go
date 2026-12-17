@@ -18,8 +18,8 @@ import (
 //
 // An install has two keeper units side by side (#2319), the second named
 // like the first with -b, on the socket sipkeep.Sockets names. The new
-// binary goes into the slot that does not run, or else one that holds
-// nothing; once that keeper answers, the other is drained: it ends once
+// binary goes into a slot whose keeper holds nothing, or else the one that
+// does not run; once that keeper answers, the other is drained: it ends once
 // it holds nothing, and its unit is disabled. If the new keeper does not
 // answer, the one before keeps taking the web callers' sockets. An
 // install without the second unit is renewed as before: only while its
@@ -123,15 +123,16 @@ func (k keeperRenewal) Do(ctx context.Context) {
 			}
 		}
 	}
-	// The new binary goes where no keeper runs, else where one holds nothing
+	// The new binary goes where a keeper holds nothing (it is replaced in
+	// place, as with one slot), else where no keeper runs
 	free := func() int {
 		for i, s := range slots {
-			if !s.active {
+			if s.active && s.held == 0 {
 				return i
 			}
 		}
 		for i, s := range slots {
-			if s.held == 0 {
+			if !s.active {
 				return i
 			}
 		}
@@ -180,7 +181,7 @@ func (k keeperRenewal) Do(ctx context.Context) {
 	// disabled, it does not come back at the next boot
 	st, err := k.run(ctx, "runuser", "-u", user, "--", k.Binary, "sip-keeper", "drain", "--socket", other.socket)
 	if err != nil {
-		k.Logf("WARN: The SIP keeper before (%s) did not take the drain, so it keeps running beside the new one: %v", other.unit, err)
+		k.Logf("WARN: The SIP keeper before (%s) did not take the drain (a release before the second slot, #2319), so it keeps taking the web callers' connections; the next update that finds it holding none replaces it: %v", other.unit, err)
 		return
 	}
 	_, _ = k.run(ctx, "systemctl", "disable", other.unit)

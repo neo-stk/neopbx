@@ -13,14 +13,15 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/sipkeep"
 )
 
-// keeperAt starts a SIP keeper for ast at socket.
-func keeperAt(t *testing.T, ast *fakeAsterisk, socket string) *sipkeep.Keeper {
+// keeperAt starts a SIP keeper of version for ast at socket; "" is a
+// keeper from before #2319.
+func keeperAt(t *testing.T, ast *fakeAsterisk, socket, version string) *sipkeep.Keeper {
 	t.Helper()
 	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: socket, Net: "unix"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	k := &sipkeep.Keeper{Upstream: ast.url(), PeerUID: os.Getuid(), Logf: t.Logf}
+	k := &sipkeep.Keeper{Upstream: ast.url(), PeerUID: os.Getuid(), Logf: t.Logf, Version: version}
 	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { _ = k.Serve(ctx, ln); close(done) }()
@@ -49,7 +50,7 @@ func twoKeeperRig(t *testing.T) (*rig, string) {
 // where they are; a device the keepers hold nothing of goes to the newest.
 func TestADeviceGoesBackToTheKeeperThatHoldsIt(t *testing.T) {
 	r, base := twoKeeperRig(t)
-	old := keeperAt(t, r.ast, base)
+	old := keeperAt(t, r.ast, base, "test")
 	c, status := r.dial("account-1", "web1")
 	if status != 101 {
 		t.Fatalf("status %d", status)
@@ -58,7 +59,7 @@ func TestADeviceGoesBackToTheKeeperThatHoldsIt(t *testing.T) {
 	r.waitArrived(register("dev-web1"))
 	// An update starts the newer keeper; the browser gives its socket up
 	// for a new one (4010), so the old keeper keeps the connection
-	newer := keeperAt(t, r.ast, base+"-b")
+	newer := keeperAt(t, r.ast, base+"-b", "test")
 	_ = c.Close(CloseComingBack, "")
 	waitFor(t, func() bool { return r.proxy.Open() == 0 })
 	waitFor(t, func() bool { return old.Held() == 1 })
@@ -91,7 +92,7 @@ func TestADeviceGoesBackToTheKeeperThatHoldsIt(t *testing.T) {
 // no keeper.
 func TestADrainingKeeperTakesNewDevicesOnlyWhileNoNewerOneAnswers(t *testing.T) {
 	r, base := twoKeeperRig(t)
-	old := keeperAt(t, r.ast, base)
+	old := keeperAt(t, r.ast, base, "test")
 	c, _ := r.dial("account-1", "web1")
 	send(t, c, register("dev-web1"))
 	r.waitArrived(register("dev-web1"))
@@ -113,7 +114,7 @@ func TestADrainingKeeperTakesNewDevicesOnlyWhileNoNewerOneAnswers(t *testing.T) 
 	waitFor(t, func() bool { return old.Held() == 1 })
 
 	// Once the newer keeper runs, web2 goes there
-	newer := keeperAt(t, r.ast, base+"-b")
+	newer := keeperAt(t, r.ast, base+"-b", "test")
 	c2, _ = r.dial("account-2", "web2")
 	send(t, c2, register("dev-web2"))
 	r.waitArrived(register("dev-web2"))
@@ -128,8 +129,8 @@ func TestADrainingKeeperTakesNewDevicesOnlyWhileNoNewerOneAnswers(t *testing.T) 
 // (an update rolled back to the older slot).
 func TestADrainingKeeperComesLastEvenWhenNewer(t *testing.T) {
 	r, base := twoKeeperRig(t)
-	older := keeperAt(t, r.ast, base)
-	newer := keeperAt(t, r.ast, base+"-b")
+	older := keeperAt(t, r.ast, base, "test")
+	newer := keeperAt(t, r.ast, base+"-b", "test")
 	c, _ := r.dial("account-1", "web1")
 	send(t, c, register("dev-web1"))
 	r.waitArrived(register("dev-web1"))
@@ -147,4 +148,25 @@ func TestADrainingKeeperComesLastEvenWhenNewer(t *testing.T) {
 	}
 	_ = c.Close(websocket.StatusNormalClosure, "")
 	_ = c2.Close(websocket.StatusNormalClosure, "")
+}
+
+// A keeper from before #2319 names no version and cannot say which devices
+// it holds: it keeps taking every socket while it runs, so a call it holds
+// is not moved to the newer keeper beside it (an update of such an install).
+func TestAKeeperFromBeforeTheSlotsKeepsTakingSockets(t *testing.T) {
+	r, base := twoKeeperRig(t)
+	old := keeperAt(t, r.ast, base, "")
+	newer := keeperAt(t, r.ast, base+"-b", "test")
+	for _, d := range []struct{ cookie, device string }{{"account-1", "web1"}, {"account-2", "web2"}} {
+		c, status := r.dial(d.cookie, d.device)
+		if status != 101 {
+			t.Fatalf("status %d", status)
+		}
+		send(t, c, register("dev-"+d.device))
+		r.waitArrived(register("dev-" + d.device))
+		defer func() { _ = c.Close(websocket.StatusNormalClosure, "") }()
+	}
+	if old.Held() != 2 || newer.Held() != 0 {
+		t.Fatalf("old %d, newer %d", old.Held(), newer.Held())
+	}
 }

@@ -227,6 +227,73 @@ check "a keeper that does not say what it holds keeps running" no "$(grep -q 'co
 up=true holds=2 runs=new
 check "a keeper with the same image and calls is left alone" "OK  The SIP keeper's image is unchanged; it keeps running" "$(renew)"
 
+# The keeper's two slots (#2319): renew2 with slot a and b running or not
+# ($run_a, $run_b), what each holds ("" when it does not answer: drained or
+# stopped), the image they run ($runs), and whether a recreated keeper
+# answers ($answers); prints the compose calls and what the update says
+renew2() {
+	(
+		KEEPER_WAIT=0 KEEPER_ANSWER=0
+		recreated=""
+		two_keepers() { :; }
+		running() { { [ "$1" = neopbx-sip-keeper ] && [ "$run_a" = true ]; } || { [ "$1" = neopbx-sip-keeper-b ] && [ "$run_b" = true ]; }; }
+		keeper_held() {
+			if [ "$1" = "$recreated" ]; then
+				[ "$answers" = no ] || echo 0
+				[ "$answers" = no ] && return 1
+				return 0
+			fi
+			local h=$held_a
+			[ "$1" = sip-keeper ] || h=$held_b
+			[ -n "$h" ] && echo "$h"
+		}
+		keeper_drain() {
+			echo "drain $1" >&2
+			# A keeper from before the second slot has no drain
+			[ "${drains:-yes}" = yes ] || return 1
+			if [ "$1" = sip-keeper ]; then echo "$held_a"; else echo "$held_b"; fi
+		}
+		image_of() { echo img; }
+		docker() { case "$*" in "image inspect"*) echo new ;; inspect*) echo "$runs" ;; esac; }
+		compose() {
+			echo "compose $*"
+			case "$*" in *--force-recreate*) recreated=${*: -1} ;; esac
+		}
+		sleep() { :; }
+		renew_keeper
+	) 2>&1 | sed 's/\x1b\[[0-9;]*m//g'
+}
+run_a=true held_a=2 run_b=true held_b="" runs=old answers=yes
+out=$(renew2)
+check "calls held, the second slot drained: the second slot takes the new image" yes \
+	"$(grep -qx 'compose up -d --no-deps --force-recreate sip-keeper-b' <<<"$out" && echo yes || echo no)"
+check "and the keeper before is drained" yes "$(grep -q 'drain sip-keeper$' <<<"$out" && echo yes || echo no)"
+check "and the keeper before is not recreated" no "$(grep -q 'force-recreate sip-keeper$' <<<"$out" && echo yes || echo no)"
+run_a=true held_a="" run_b=true held_b=3 runs=old answers=yes
+out=$(renew2)
+check "the next update swaps back" yes "$(grep -qx 'compose up -d --no-deps --force-recreate sip-keeper' <<<"$out" && grep -q 'drain sip-keeper-b' <<<"$out" && echo yes || echo no)"
+run_a=true held_a=2 run_b=true held_b="" runs=old answers=no
+out=$(renew2)
+check "a new keeper that does not answer: the one before is not drained" no "$(grep -q 'drain' <<<"$out" && echo yes || echo no)"
+check "and the update says the one before keeps taking connections" yes "$(grep -q 'does not answer, so the one before keeps taking' <<<"$out" && echo yes || echo no)"
+run_a=true held_a=1 run_b=true held_b=2 runs=old answers=yes
+out=$(renew2)
+check "both hold calls: neither is recreated" no "$(grep -q 'force-recreate' <<<"$out" && echo yes || echo no)"
+check "and the update says so" yes "$(grep -q 'Both SIP keepers hold connections of signed-in apps and web callers (1 and 2)' <<<"$out" && echo yes || echo no)"
+run_a=true held_a=2 run_b=true held_b="" runs=new answers=yes
+check "the keeper that answers runs the image already: nothing changes" "OK  The SIP keeper's image is unchanged; it keeps running" "$(renew2)"
+run_a=true held_a=0 run_b=true held_b="" runs=old answers=yes
+out=$(renew2)
+check "a keeper that holds nothing is recreated in place" yes \
+	"$(grep -qx 'compose up -d --no-deps --force-recreate sip-keeper' <<<"$out" && ! grep -q 'drain' <<<"$out" && echo yes || echo no)"
+run_a=true held_a=2 run_b=true held_b=0 runs=old answers=yes drains=no
+out=$(renew2)
+check "a keeper from before the second slot takes no drain, and the update says so" yes \
+	"$(grep -q 'did not take the drain (a release before the second slot)' <<<"$out" && echo yes || echo no)"
+drains=yes
+run_a=false held_a="" run_b=false held_b="" runs=new answers=yes
+check "no keeper runs: both slots start" yes "$(grep -qx 'compose up -d --no-deps sip-keeper sip-keeper-b' <<<"$(renew2)" && echo yes || echo no)"
+
 # --- An install that stops half way says how to start again ---
 
 # half STEP: cmd_install that fails at the port check (ports) or later (images)

@@ -106,9 +106,11 @@ type fakeKeepers struct {
 	held            map[string]int
 	// newAnswers says whether a keeper the update starts answers
 	newAnswers bool
-	restarted  map[string]bool
-	commands   []string
-	logged     []string
+	// noDrain is a keeper from before #2319, which has no drain
+	noDrain   bool
+	restarted map[string]bool
+	commands  []string
+	logged    []string
 }
 
 const (
@@ -151,6 +153,9 @@ func (f *fakeKeepers) renewal() keeperRenewal {
 				}
 				return fmt.Appendf(nil, `{"held":%d}`+"\n", f.held[u]), nil
 			case strings.Contains(cmd, "sip-keeper drain"):
+				if f.noDrain {
+					return nil, errors.New("sip keeper: POST /drain answered 404")
+				}
 				u := f.unitOf(last)
 				f.drained[u] = true
 				return fmt.Appendf(nil, "%d\n", f.held[u]), nil
@@ -240,5 +245,26 @@ func TestTwoBusyKeepersKeepTheBinaryBefore(t *testing.T) {
 	f.renewal().Do(t.Context())
 	if !f.ran("systemctl enable --now " + unitA) {
 		t.Fatalf("no keeper started: %q", f.commands)
+	}
+}
+
+// A keeper that holds nothing is replaced in place, as with one slot, and
+// a keeper from before #2319, which has no drain, keeps running beside the
+// new one until an update finds it holding nothing (#2319).
+func TestTheUpdateReplacesAnIdleKeeperInPlaceAndLeavesAnOldOneThatTakesNoDrain(t *testing.T) {
+	f := newFakeKeepers(true, false, 0, 0, true)
+	f.renewal().Do(t.Context())
+	if !f.ran("systemctl restart "+unitA) || f.ran("systemctl restart "+unitB) || f.ran("systemctl disable "+unitA) {
+		t.Fatalf("the idle keeper was not replaced in place: %q", f.commands)
+	}
+
+	f = newFakeKeepers(true, false, 2, 0, true)
+	f.noDrain = true
+	f.renewal().Do(t.Context())
+	if !f.ran("systemctl restart "+unitB) || f.ran("systemctl disable "+unitA) {
+		t.Fatalf("the old keeper was disabled although it took no drain: %q", f.commands)
+	}
+	if log := strings.Join(f.logged, "\n"); !strings.Contains(log, "did not take the drain (a release before the second slot, #2319)") {
+		t.Errorf("log: %s", log)
 	}
 }

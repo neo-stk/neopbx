@@ -126,6 +126,9 @@ release_keeper() {
 	wait "$holder" 2>/dev/null || true
 }
 keeper_held() { docker exec "$KEEPER" neopbx-server sip-keeper status; }
+# The keeper's second slot (#2319)
+KEEPER_B=neopbx-sip-keeper-b
+keeper_held_b() { docker exec "$KEEPER_B" neopbx-server sip-keeper status --socket /run/neopbx-sip-keeper/sock-b; }
 
 # rebuilt IMAGE OUT: the image with one more label, under the same name, saved to OUT
 rebuilt() {
@@ -168,7 +171,10 @@ pass "first start without restarts"
 	fail "the SIP keeper does not run the server's image"
 [ "$(docker inspect -f '{{.Config.User}}' $KEEPER)" = 5061:5061 ] || fail "the SIP keeper does not run as the server's user"
 [ "$(keeper_held)" = 0 ] || fail "the SIP keeper does not say it holds 0 connections: $(keeper_held 2>&1)"
-pass "the SIP keeper runs the server's image as its user and holds nothing"
+[ "$(docker inspect -f '{{.State.Running}}' $KEEPER_B)" = true ] || fail "the SIP keeper's second slot does not run after the install"
+[ "$(docker inspect -f '{{.Config.User}}' $KEEPER_B)" = 5061:5061 ] || fail "the SIP keeper's second slot does not run as the server's user"
+[ "$(keeper_held_b)" = 0 ] || fail "the SIP keeper's second slot does not say it holds 0 connections: $(keeper_held_b 2>&1)"
+pass "the SIP keeper runs the server's image as its user in both slots and holds nothing"
 
 wait_for "the server's link to Asterisk" 60 connected
 pass "GET /api/health says asterisk connected"
@@ -297,9 +303,27 @@ pass "the update made a backup first and keeps it, with the images it replaced, 
 [ "$(cid $KEEPER)" = "$keeper_before" ] || fail "the SIP keeper was recreated while it held a connection"
 [ "$(docker inspect -f '{{.State.Pid}}' $KEEPER)" = "$keeper_pid" ] || fail "the SIP keeper was restarted while it held a connection"
 [ "$(keeper_held)" = 1 ] || fail "the SIP keeper lost the connection it held over the server's update"
-grep -q "The SIP keeper holds 1 connection(s) of signed-in apps and web callers" "$work/update1.out" || fail "the update does not say the SIP keeper stays"
+# Two keepers side by side (#2319): the second slot runs the new image, the
+# keeper before drains with its connection
+[ "$(docker inspect -f '{{.Image}}' $KEEPER_B)" = "$(docker inspect -f '{{.Image}}' $SERVER)" ] ||
+	fail "the second slot does not run the server's new image"
+[ "$(keeper_held_b)" = 0 ] || fail "the new keeper does not answer: $(keeper_held_b 2>&1)"
+grep -q '"draining":true' <<<"$(docker exec "$KEEPER" neopbx-server sip-keeper status --json)" || fail "the keeper before does not say it drains"
+grep -q "The SIP keeper runs the new image ($KEEPER_B); the one before ($KEEPER) waits idle once its 1 connection(s)" "$work/update1.out" ||
+	fail "the update does not say the keeper before ends with its connection"
+pass "the SIP keeper with a call ran on through the server's update with the same process, the new keeper beside it"
 release_keeper
-pass "the SIP keeper with a call ran on through the server's update, with the same process"
+# The dropped connection waits 30 s for its browser; then the keeper before
+# closes its socket and waits idle, its container still up so it does not
+# come back as a fresh keeper of the old image
+for _ in $(seq 1 45); do
+	keeper_held >/dev/null 2>&1 || break
+	sleep 1
+done
+keeper_held >/dev/null 2>&1 && fail "the keeper before still answers once it holds nothing"
+[ "$(docker inspect -f '{{.State.Running}}' $KEEPER)" = true ] || fail "the drained keeper's container stopped, so its restart policy brings it back"
+[ "$(docker inspect -f '{{.RestartCount}}' $KEEPER)" = 0 ] || fail "the drained keeper's container restarted"
+pass "the keeper before closed its socket once it held nothing; the new one runs"
 # The server's start gave the folder Asterisk's group back and had Asterisk
 # load the music again
 [ "$(mode "$music")" = "5061:5060 2750" ] || fail "the music folder after the start is $(mode "$music")"
@@ -316,12 +340,11 @@ bash "$manager" update --images-from "$work/update2" --load-unchecked-images 2>&
 [ "$(health $ASTERISK)" = healthy ] || fail "Asterisk is not healthy after its update"
 wait_for "the link after Asterisk's update" 60 connected
 pass "Asterisk runs its new image and the server is connected again"
-# The connection dropped above waited for its browser for 30 s; this update
-# waited for that and then gave the keeper the server's new image
-[ "$(cid $KEEPER)" != "$keeper_before" ] || fail "the SIP keeper still runs the old image once it holds nothing"
-[ "$(docker inspect -f '{{.Image}}' $KEEPER)" = "$(docker inspect -f '{{.Image}}' $SERVER)" ] ||
-	fail "the SIP keeper does not run the server's new image"
-pass "the SIP keeper takes the server's new image once it holds nothing"
+# The keeper that answers runs the server's image already: an update of
+# Asterisk alone leaves the keepers as they are
+grep -q "The SIP keeper's image is unchanged" "$work/update2.out" || fail "the update touched the SIP keepers"
+[ "$(keeper_held_b)" = 0 ] || fail "the SIP keeper's second slot does not answer after Asterisk's update"
+pass "the SIP keepers stay through an update of Asterisk alone"
 
 step "stop the server only: Asterisk keeps running with the failsafe"
 keep_logs
