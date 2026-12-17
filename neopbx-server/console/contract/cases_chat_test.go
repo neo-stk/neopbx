@@ -119,6 +119,15 @@ func init() {
 		// archive run failed." (TestChatRoutesThroughThePipeline,
 		// archive-run).
 		contract.Case{Name: "archive-manager", Path: "/api/chat/settings", Roles: contract.Roles("owner"), As: "manager", Volatile: archiveDay},
+		// Archive without encryption from now on (#519) needs backup.view
+		// as the other archive members do; on an archive that is plain
+		// already it changes nothing. An archive that falls behind, the
+		// days not archived and Admin home's entry need days to pass, which
+		// the stack cannot (TestChatArchiveBehindIsOnAdminHome).
+		contract.Case{Name: "archive-plain-without-backup-view", Method: "PATCH", Path: "/api/chat/settings", Roles: contract.Roles("owner"),
+			Headers: map[string]string{"Authorization": "Bearer {secret:chat_token}"}, NoCookies: true, Body: map[string]any{"archive_without_encryption": true}},
+		contract.Case{Name: "archive-plain", Method: "PATCH", Path: "/api/chat/settings", Roles: contract.Roles("owner"), Headers: archive, NoCookies: true,
+			Body: map[string]any{"archive_without_encryption": true}, Volatile: archiveDay},
 		// A backup target that is off is refused.
 		contract.Case{
 			Name: "archive-target-off-create", Method: "POST", Path: "/api/backup-targets", Roles: contract.Roles("owner"),

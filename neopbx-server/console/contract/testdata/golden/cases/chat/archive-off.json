@@ -47,7 +47,9 @@
        "failed": false,
        "last_error": "",
        "last_run_at": null,
-       "second_name": ""
+       "not_archived_days": 0,
+       "second_name": "",
+       "stays_encrypted": false
       },
       "archive_target_id": "",
       "archive_targets": [

@@ -254,7 +254,9 @@ export const ChatSettings = v.object({
 		last_error: v.string(),
 		failed: v.boolean(),
 		second_name: v.string(),
-		encrypted: v.boolean()
+		encrypted: v.boolean(),
+		stays_encrypted: v.boolean(),
+		not_archived_days: v.number()
 	})
 });
 export type ChatSettings = v.InferOutput<typeof ChatSettings>;
@@ -508,7 +510,10 @@ export function getChatSettings(signal?: AbortSignal): Promise<ChatSettings> {
 }
 
 export type ChatSettingsInput = Partial<
-	Omit<ChatSettings, 'can_edit' | 'file_types' | 'can_edit_archive' | 'archive_targets' | 'archive'>
+	Omit<ChatSettings, 'can_edit' | 'file_types' | 'can_edit_archive' | 'archive_targets' | 'archive'> & {
+		/** Confirms that an archive saved encrypted goes on unencrypted */
+		archive_without_encryption: boolean;
+	}
 >;
 
 export function saveChatSettings(input: ChatSettingsInput): Promise<ChatSettings> {

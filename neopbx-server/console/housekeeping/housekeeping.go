@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -45,6 +46,11 @@ type Rule struct {
 	// rule, for whoever must hear that rows went (Asterisk's endpoints of
 	// expired app sessions).
 	Removed func()
+	// Unless, when set, is a condition on the table's columns that keeps
+	// a row past Keep: rows that meet it stay (the chat's messages the
+	// archive has not written yet, #519). It is read at every run; ""
+	// keeps nothing back.
+	Unless func(ctx context.Context) (string, []any, error)
 
 	keyRow string
 }
@@ -68,6 +74,12 @@ type Service struct {
 // New returns a service without rules.
 func New(db *store.DB) *Service {
 	return &Service{db: db, now: time.Now}
+}
+
+// NewAt returns a service without rules on the clock now, for the tests
+// of a part's rule.
+func NewAt(db *store.DB, now func() time.Time) *Service {
+	return &Service{db: db, now: now}
 }
 
 // Add registers a rule. It panics on a rule with a name that is not plain,
@@ -129,11 +141,24 @@ func (s *Service) RunOnce(ctx context.Context) ([]Result, error) {
 		}
 		cutoff := s.now().Add(-keep)
 		var deleted int64
+		where, args := ` WHERE `+r.Column+` < ?`, []any{store.TimeValue(cutoff)}
 		var err error
+		if r.Unless != nil {
+			var unless string
+			var more []any
+			if unless, more, err = r.Unless(ctx); err != nil {
+				errs = append(errs, fmt.Errorf("housekeeping %s: %w", r.Name, err))
+				continue
+			}
+			if unless != "" {
+				where += ` AND NOT (` + unless + `)`
+				args = append(args, more...)
+			}
+		}
 		for {
 			var res sql.Result
 			res, err = s.db.Exec(ctx, `DELETE FROM `+r.Table+` WHERE `+r.keyRow+` IN (SELECT `+r.Key+` FROM `+r.Table+
-				` WHERE `+r.Column+` < ? LIMIT ?)`, store.TimeValue(cutoff), BatchSize)
+				where+` LIMIT ?)`, append(slices.Clone(args), BatchSize)...)
 			if err != nil {
 				break
 			}

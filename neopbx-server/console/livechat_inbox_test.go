@@ -10,6 +10,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/routes/livechat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 	"github.com/neodeskapp/neopbx/neopbx-server/widget"
 )
 
@@ -359,6 +360,57 @@ func TestLiveChatVisitorsAreDeletedAfterTheRetention(t *testing.T) {
 		if !strings.Contains(details, `"sessions":1`) || !strings.Contains(details, `"chat_contacts":2`) ||
 			strings.Contains(details, "Old") || strings.Contains(details, "Hello") || strings.Contains(details, "198.51.100") {
 			t.Errorf("the audit entry %s", details)
+		}
+	})
+}
+
+// #519: while the chat archive is on, a website visitor whose chat it has
+// not written yet stays past the visitor retention, also one whose widget
+// is gone; once the archive wrote their day, they go.
+func TestLiveChatVisitorsWaitForTheChatArchive(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		ctx := context.Background()
+		lc := newLiveChatWithChat(t, db)
+		head := defaultDepartment(t, lc.owner)
+		benID := lc.addUser(lc.owner, "ben", head, "user")
+		ext := lc.owner.do("POST", "/api/extensions", map[string]any{"number": "205", "name": "Ben", "department_id": head, "account_id": benID}).
+			want(t, 201, "ben's extension").data()["id"].(string)
+		ben := lc.login("ben", "ben-password", "192.0.2.181")
+		ben.do("GET", "/api/chat/conversations?show=waiting", nil).want(t, 200, "ben is there")
+		lc.owner.stepUp(ownerPassword)
+		tgt := lc.owner.do("POST", "/api/backup-targets", map[string]any{"name": "Chat archive", "kind": "folder", "path": t.TempDir()}).
+			want(t, 201, "target").data()["id"].(string)
+		lc.owner.do("PATCH", "/api/chat/settings", map[string]any{"archive_target_id": tgt}).want(t, 200, "archive on")
+		_, key := lc.widget(t, map[string]any{"destination": map[string]any{"kind": "extension", "id": ext}})
+		lc.session(t, lc.visitor("198.51.100.44"), key, map[string]any{"name": "Kept", "text": "Hello"})
+		gone, goneKey := lc.widget(t, map[string]any{"name": "Old site", "destination": map[string]any{"kind": "extension", "id": ext}})
+		lc.session(t, lc.visitor("198.51.100.45"), goneKey, map[string]any{"name": "Gone", "text": "Anyone?"})
+		lc.owner.do("DELETE", "/api/live-chat/widgets/"+gone, nil).want(t, 200, "delete the widget")
+		svc := chat.New(chat.Options{DB: db})
+		web := func() int {
+			var n int
+			if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM chat_contacts WHERE channel = 'web'`).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		purge := func() int {
+			n, err := livechat.PurgeVisitors(ctx, db, svc, lc.clock.Now().Add(31*24*time.Hour))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		if n := purge(); n != 0 || web() != 2 {
+			t.Errorf("with their day not archived %d sessions went and %d visitors are left, want 0 and 2", n, web())
+		}
+		// The archive wrote their day.
+		day := lc.clock.Now().In(serverzone.Location()).Format("2006-01-02")
+		if _, err := db.Exec(ctx, `UPDATE server_config SET value = ? WHERE key = 'chat.archive_through'`, day); err != nil {
+			t.Fatal(err)
+		}
+		if n := purge(); n != 1 || web() != 0 {
+			t.Errorf("with their day archived %d sessions went and %d visitors are left, want 1 and 0", n, web())
 		}
 	})
 }

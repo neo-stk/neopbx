@@ -20,6 +20,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/backup"
 	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/certs"
+	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/access"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/auditlog"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
@@ -37,6 +38,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
 	"github.com/neodeskapp/neopbx/neopbx-server/logging"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neodeskapp/neopbx/neopbx-server/serverzone"
 	"github.com/neodeskapp/neopbx/neopbx-server/storage"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater"
 	"github.com/neodeskapp/neopbx/neopbx-server/voicemail"
@@ -178,6 +180,12 @@ const (
 	// AttentionLiveChatFull: live chat widgets that took no new chats for
 	// LiveChatFullFor or longer (#1069).
 	AttentionLiveChatFull = "live_chat_widget_full"
+	// AttentionChatArchiveBehind: the chat archive has not written a day
+	// that is due (chat.ArchiveLag), so retention keeps the chats it has
+	// not written (#519). Count is the days behind; details days,
+	// through (the last day written), failed, and error, the last run's
+	// error, only for backup.view from a system role.
+	AttentionChatArchiveBehind = "chat_archive_behind"
 )
 
 // Setup step keys.
@@ -732,6 +740,16 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// 7d. The chat archive behind (chat.edit, which reads Chat settings)
+	if !g.Scope(chat.PermSupervisor).None() {
+		if item, ok, err := h.chatArchiveAttention(ctx, now, g.HasSystem("backup.view")); err != nil {
+			routeutil.Internal(w, r, "home chat archive", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
+	}
+
 	// 8. Live calls figure (call.view)
 	if callScope := g.Scope("call.view"); !callScope.None() {
 		liveCount := 0
@@ -812,7 +830,7 @@ func kindRank(kind string) int {
 		return 2
 	case AttentionVoicemailFull:
 		return 3
-	case AttentionBackupFailed, AttentionBackupOverdue:
+	case AttentionBackupFailed, AttentionBackupOverdue, AttentionChatArchiveBehind:
 		return 4
 	case AttentionCertificateExpired, AttentionCertificateExpiring:
 		return 5
@@ -2051,6 +2069,26 @@ func (h *homeHandlers) liveChatFullAttention(ctx context.Context, scope access.S
 		details["name"] = names[0]
 	}
 	return AttentionItem{Kind: AttentionLiveChatFull, Severity: SeverityWarning, Count: len(names), Href: "/admin/messaging/live-chat",
+		Details: details}, true, nil
+}
+
+// chatArchiveAttention names the chat archive when it fell behind
+// (chat.ReadArchiveLag): a run failed with a day due, or yesterday is not
+// written two hours after its time. The last run's error can name the
+// target's path, host or bucket, so only a reader with backup.view from a
+// system role gets it, as on Chat settings; the others read that the run
+// failed.
+func (h *homeHandlers) chatArchiveAttention(ctx context.Context, now time.Time, withError bool) (AttentionItem, bool, error) {
+	lag, err := chat.ReadArchiveLag(ctx, h.d.Store, now, serverzone.Location())
+	if err != nil || !lag.Late {
+		return AttentionItem{}, false, err
+	}
+	details := map[string]string{"days": strconv.Itoa(lag.Days), "through": lag.Status.ArchivedThrough,
+		"failed": strconv.FormatBool(lag.Status.Failed)}
+	if withError && lag.Status.LastError != "" {
+		details["error"] = lag.Status.LastError
+	}
+	return AttentionItem{Kind: AttentionChatArchiveBehind, Severity: SeverityWarning, Count: lag.Days, Href: "/admin/messaging",
 		Details: details}, true, nil
 }
 

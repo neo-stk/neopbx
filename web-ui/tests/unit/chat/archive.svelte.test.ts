@@ -2,8 +2,10 @@
  * The chat archive with the real English strings: Chat settings offers Off
  * and the backup targets, says before saving that an unencrypted target
  * writes plain files, shows how far the archive got, and stays read only
- * without backup.view; a team conversation says in its line that it is
- * archived, a conversation with someone outside does not.
+ * without backup.view; turning it off asks first with the days not
+ * archived yet, and an archive that stopped for a lost passphrase goes
+ * plain only with its box ticked (#519); a team conversation says in its
+ * line that it is archived, a conversation with someone outside does not.
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -20,6 +22,11 @@ const api = vi.hoisted(() => ({ getChatSettings: vi.fn(), saveChatSettings: vi.f
 vi.mock('../../../src/lib/api/chat.ts', async (orig) => ({
 	...(await orig<typeof import('../../../src/lib/api/chat.ts')>()),
 	...api
+}));
+const dialogs = vi.hoisted(() => ({ confirm: vi.fn() }));
+vi.mock('#lib/ui/dialogs.svelte.ts', async (orig) => ({
+	...(await orig<typeof import('#lib/ui/dialogs.svelte.ts')>()),
+	...dialogs
 }));
 
 function settings(fields: Partial<ChatSettings> = {}): ChatSettings {
@@ -46,7 +53,9 @@ function settings(fields: Partial<ChatSettings> = {}): ChatSettings {
 			last_error: '',
 			failed: false,
 			second_name: '',
-			encrypted: false
+			encrypted: false,
+			stays_encrypted: false,
+			not_archived_days: 0
 		},
 		...fields
 	};
@@ -55,6 +64,7 @@ function settings(fields: Partial<ChatSettings> = {}): ChatSettings {
 beforeEach(() => {
 	setStrings('en', 'ltr', en as unknown as Strings);
 	for (const f of Object.values(api)) f.mockReset();
+	dialogs.confirm.mockReset();
 });
 afterEach(() => cleanup());
 
@@ -84,7 +94,9 @@ describe('Chat settings: the archive', () => {
 					last_error: '',
 					failed: false,
 					second_name: '',
-					encrypted: true
+					encrypted: true,
+					stays_encrypted: false,
+					not_archived_days: 0
 				}
 			})
 		);
@@ -103,7 +115,9 @@ describe('Chat settings: the archive', () => {
 					last_error: '2026-12-16: disk full',
 					failed: true,
 					second_name: '',
-					encrypted: true
+					encrypted: true,
+					stays_encrypted: false,
+					not_archived_days: 0
 				}
 			})
 		);
@@ -121,7 +135,9 @@ describe('Chat settings: the archive', () => {
 					last_error: '',
 					failed: false,
 					second_name: 'chat-2026-12-16-2.tar.gz',
-					encrypted: false
+					encrypted: false,
+					stays_encrypted: false,
+					not_archived_days: 0
 				}
 			})
 		);
@@ -146,7 +162,9 @@ describe('Chat settings: the archive', () => {
 					last_error: 'The last archive run failed.',
 					failed: true,
 					second_name: '',
-					encrypted: true
+					encrypted: true,
+					stays_encrypted: false,
+					not_archived_days: 0
 				}
 			})
 		);
@@ -169,6 +187,84 @@ describe('Chat settings: the archive', () => {
 		const sent = api.saveChatSettings.mock.calls[0]![0];
 		expect(sent).not.toHaveProperty('archive_target_id');
 		expect(sent).not.toHaveProperty('archive_team_chats');
+	});
+
+	test('turning it off asks first, naming the days not archived yet, and a cancel keeps it on', async () => {
+		const on = settings({
+			archive_target_id: '3',
+			archive: {
+				archived_through: '2026-12-14',
+				last_run_at: '2026-12-17T00:05:00.000Z',
+				last_error: 'disk full',
+				failed: true,
+				second_name: '',
+				encrypted: true,
+				stays_encrypted: true,
+				not_archived_days: 2
+			}
+		});
+		api.getChatSettings.mockResolvedValue(on);
+		api.saveChatSettings.mockResolvedValue(settings());
+		dialogs.confirm.mockResolvedValue(false);
+		render(GeneralTab);
+		const select = (await screen.findByLabelText(en.chat.settings.archive)) as HTMLSelectElement;
+		await fireEvent.change(select, { target: { value: '' } });
+		await fireEvent.click(screen.getByRole('button', { name: en.chat.settings.save }));
+		await vi.waitFor(() => expect(dialogs.confirm).toHaveBeenCalledTimes(1));
+		const asked = dialogs.confirm.mock.calls[0]![0];
+		expect(asked.title).toBe(en.chat.settings.archive_off_title);
+		expect(asked.message).toBe(
+			'2 days of chats were not archived yet. Retention may delete them once the archive is off.'
+		);
+		expect(asked.confirmLabel).toBe(en.chat.settings.archive_off_confirm);
+		expect(api.saveChatSettings).not.toHaveBeenCalled();
+		dialogs.confirm.mockResolvedValue(true);
+		await fireEvent.click(screen.getByRole('button', { name: en.chat.settings.save }));
+		await vi.waitFor(() => expect(api.saveChatSettings).toHaveBeenCalledTimes(1));
+		expect(api.saveChatSettings.mock.calls[0]![0]).toMatchObject({ archive_target_id: '' });
+	});
+
+	test('turning it off without days behind does not ask', async () => {
+		api.getChatSettings.mockResolvedValue(settings({ archive_target_id: '3' }));
+		api.saveChatSettings.mockResolvedValue(settings());
+		render(GeneralTab);
+		const select = (await screen.findByLabelText(en.chat.settings.archive)) as HTMLSelectElement;
+		await fireEvent.change(select, { target: { value: '' } });
+		await fireEvent.click(screen.getByRole('button', { name: en.chat.settings.save }));
+		await vi.waitFor(() => expect(api.saveChatSettings).toHaveBeenCalledTimes(1));
+		expect(dialogs.confirm).not.toHaveBeenCalled();
+	});
+
+	test('an archive stopped for a lost passphrase goes plain only with its box ticked', async () => {
+		const stopped = settings({
+			archive_target_id: '3',
+			archive: {
+				archived_through: '2026-12-15',
+				last_run_at: '2026-12-17T00:05:00.000Z',
+				last_error: 'the backup schedule has no passphrase any more',
+				failed: true,
+				second_name: '',
+				encrypted: false,
+				stays_encrypted: true,
+				not_archived_days: 1
+			}
+		});
+		api.getChatSettings.mockResolvedValue(stopped);
+		api.saveChatSettings.mockResolvedValue(stopped);
+		render(GeneralTab);
+		expect(await screen.findByText(en.chat.settings.archive_stopped_plain)).toBeTruthy();
+		expect(screen.queryByText(/^The last archive run failed/)).toBeNull();
+		await fireEvent.click(screen.getByRole('button', { name: en.chat.settings.save }));
+		await vi.waitFor(() => expect(api.saveChatSettings).toHaveBeenCalledTimes(1));
+		expect(api.saveChatSettings.mock.calls[0]![0]).not.toHaveProperty('archive_without_encryption');
+		const box = screen.getByLabelText(en.chat.settings.archive_plain_confirm) as HTMLInputElement;
+		await fireEvent.click(box);
+		await fireEvent.click(screen.getByRole('button', { name: en.chat.settings.save }));
+		await vi.waitFor(() => expect(api.saveChatSettings).toHaveBeenCalledTimes(2));
+		expect(api.saveChatSettings.mock.calls[1]![0]).toMatchObject({
+			archive_target_id: '3',
+			archive_without_encryption: true
+		});
 	});
 });
 

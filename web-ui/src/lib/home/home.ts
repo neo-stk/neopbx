@@ -15,6 +15,7 @@ import type {
 import {
 	LANGUAGE_FORMATS,
 	formatBytes,
+	formatDate,
 	formatDateTime,
 	formatLocale,
 	formatNumber,
@@ -256,6 +257,22 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 					? t('home.att_live_chat_full_detail_names', { names: d.names })
 					: t('home.att_live_chat_full_detail');
 			return { title, detail, actionLabel: t('home.att_live_chat_full_action') };
+		}
+		case 'chat_archive_behind': {
+			// Days behind; the last run's error only for readers with
+			// backup.view, as on Chat settings (#519)
+			const date = d.through ? formatDate(d.through, { style: 'long' }) : '';
+			const detail =
+				d.failed !== 'true'
+					? t('home.att_chat_archive_detail', { date })
+					: d.error
+						? t('home.att_chat_archive_failed', { date, error: d.error })
+						: t('home.att_chat_archive_failed_hidden', { date });
+			return {
+				title: tn('home.att_chat_archive_title_one', 'home.att_chat_archive_title_other', item.count),
+				detail,
+				actionLabel: t('home.att_chat_archive_action')
+			};
 		}
 		case 'call_flow_messages_capped':
 			return {
