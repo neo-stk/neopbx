@@ -208,11 +208,15 @@ func (e *Engine) routeBridgeCall(c *Call, ch asterisk.Channel, t Trunk, routing 
 		c.End(OutcomeUnknownNumber, EndedBySystem, asterisk.CauseUnallocated)
 		return
 	}
+	// The department of whatever the number reaches: an extension, a ring
+	// group, a queue, a menu, a flow (#472)
 	dept := ""
 	if dest.Kind == DestinationExtension {
 		dept = dest.Extension.DepartmentID
+	} else if routing != nil {
+		dept = routing.Departments[Ref{Kind: dest.Kind, ID: dest.ID}]
 	}
-	// A bridge limited to departments reaches only their extensions.
+	// A bridge limited to departments reaches only their numbers.
 	if len(t.Departments) > 0 {
 		if _, ok := t.Departments[dept]; !ok {
 			c.End(OutcomeUnknownNumber, EndedBySystem, asterisk.CauseUnallocated)
