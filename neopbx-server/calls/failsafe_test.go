@@ -460,3 +460,100 @@ func TestTheFailsafePlaysItsPromptsAsEarlyMedia(t *testing.T) {
 	}
 	pbx.AssertIdle(ctx)
 }
+
+// While the engine is away for a moment (an update, the seconds after
+// Asterisk came back), a call between two phones rings and waits for it
+// instead of being refused at once: back within the wait, the engine
+// takes the call and it connects; away longer, the failsafe refuses it
+// after about ServerWaitTries seconds (#2357).
+func TestADeviceCallWaitsForTheServerBeforeTheFailsafeRefusesIt(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, calls.Setup{
+		Extensions: []calls.Extension{
+			{ID: "alice", Number: "201", Name: "Alice Example", Devices: []calls.Device{{ID: "a1"}}},
+			{ID: "bob", Number: "202", Name: "Bob Example", Devices: []calls.Device{{ID: "b1"}}},
+		},
+	})
+	ctx := pbx.Context()
+	alice, bob := pbx.Phone("a1"), pbx.Phone("b1")
+
+	// The engine comes back 2 s after the call was placed
+	pbx.StopEngine()
+	placed := time.Now()
+	out, err := alice.Dial(ctx, "202")
+	must(t, err)
+	must(t, out.WaitRinging(ctx))
+	time.Sleep(2*time.Second - time.Since(placed))
+	pbx.StartEngine()
+	in, err := bob.WaitCall(ctx)
+	must(t, err)
+	t.Logf("back after 2 s: Bob's phone rang %s after the call was placed", time.Since(placed).Round(100*time.Millisecond))
+	must(t, in.Answer(ctx))
+	talk(t, pbx, out, in, alice.Tone(), bob.Tone(), 2*time.Second)
+	must(t, out.Hangup(ctx))
+	must(t, in.WaitEnded(ctx))
+	pbx.AssertIdle(ctx)
+
+	// The engine stays away past the wait: the call rings and is refused
+	// after about five tries, a second apart
+	ctx = pbx.Context()
+	pbx.StopEngine()
+	placed = time.Now()
+	out, err = alice.Dial(ctx, "202")
+	must(t, err)
+	must(t, out.WaitRinging(ctx))
+	code, err := out.WaitFailed(ctx)
+	must(t, err)
+	took := time.Since(placed)
+	t.Logf("away: refused with %d after %s", code, took.Round(100*time.Millisecond))
+	if code != 503 {
+		t.Errorf("away: the call ended with %d, want 503", code)
+	}
+	if want := time.Duration(astconf.ServerWaitTries) * time.Second; took < want-500*time.Millisecond || took > want+2500*time.Millisecond {
+		t.Errorf("away: refused after %s, want about %s", took, want)
+	}
+	wctx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+	if _, err := bob.WaitCall(wctx); err == nil {
+		t.Error("away: Bob's phone rang")
+	}
+	cancel()
+	pbx.StartEngine()
+	pbx.AssertIdle(pbx.Context())
+}
+
+// Without an emergency route, an emergency number and its forms are
+// refused at once while the engine is away, as before: they never wait
+// for the server (#2357), so the caller learns at once to use another
+// phone.
+func TestWithoutAnEmergencyRouteTheFailsafeRefusesEmergencyFormsAtOnce(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, calls.Setup{
+		Extensions: []calls.Extension{
+			{ID: "alice", Number: "201", Name: "Alice Example", Devices: []calls.Device{{ID: "a1"}}},
+		},
+		Configure: func(_ *calls.PBX, cfg *astconf.Config) error {
+			cfg.Emergency.Countries = []string{"DE"}
+			cfg.Emergency.Route = nil
+			for i := range cfg.Devices {
+				cfg.Devices[i].EmergencyRoute = nil
+			}
+			return nil
+		},
+	})
+	ctx := pbx.Context()
+	pbx.StopEngine()
+	for _, dialled := range []string{"112", "+49112", "0049112", "110"} {
+		placed := time.Now()
+		out, err := pbx.Phone("a1").Dial(ctx, dialled)
+		must(t, err)
+		code, err := out.WaitFailed(ctx)
+		must(t, err)
+		took := time.Since(placed)
+		t.Logf("%s: refused with %d after %s", dialled, code, took.Round(10*time.Millisecond))
+		if code != 503 || took > time.Second {
+			t.Errorf("%s: refused with %d after %s, want 503 within a second", dialled, code, took)
+		}
+	}
+	pbx.StartEngine()
+	pbx.AssertIdle(pbx.Context())
+}

@@ -13,6 +13,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 )
 
 // Every form a phone, an app, a link or a redial can carry Germany's
@@ -169,13 +170,27 @@ func TestNumbersThatOnlyLookLikeAnEmergencyNumberAreNotOne(t *testing.T) {
 			pbx := calls.Start(t, setup)
 			ctx := pbx.Context()
 			a1 := pbx.Phone("a1")
-			for i, dialled := range lookalikes {
-				out, err := a1.Dial(ctx, dialled)
-				must(t, err)
-				if _, err := out.WaitFailed(ctx); err != nil {
-					t.Errorf("%s: %v", dialled, err)
+			if mode == "failsafe" {
+				// Each waits for the server a few seconds before the
+				// refusal (#2357): all at once
+				var outs []*phonefarm.Call
+				for _, dialled := range lookalikes {
+					out, err := a1.Dial(ctx, dialled)
+					must(t, err)
+					outs = append(outs, out)
 				}
-				if mode == "engine" {
+				for i, out := range outs {
+					if _, err := out.WaitFailed(ctx); err != nil {
+						t.Errorf("%s: %v", lookalikes[i], err)
+					}
+				}
+			} else {
+				for i, dialled := range lookalikes {
+					out, err := a1.Dial(ctx, dialled)
+					must(t, err)
+					if _, err := out.WaitFailed(ctx); err != nil {
+						t.Errorf("%s: %v", dialled, err)
+					}
 					rec, err := pbx.WaitEnded(ctx, fmt.Sprintf("c%d", i+1))
 					must(t, err)
 					if rec.Emergency || rec.Direction == engine.DirectionEmergency {
