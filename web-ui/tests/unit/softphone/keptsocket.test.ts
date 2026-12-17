@@ -321,6 +321,78 @@ describe('what waits', () => {
 	});
 });
 
+describe('a CANCEL and its INVITE share the Via branch', () => {
+	test('a 200 to the INVITE while its CANCEL waits ends both: the CANCEL does not go out', async () => {
+		const s = up();
+		const first = last();
+		s.send(request('INVITE', 'b-call'));
+		first.receive(response(180, 'b-call', 'INVITE'));
+		first.gone(4012);
+		// The person hangs up while the server is away
+		s.send(request('CANCEL', 'b-call', 'CANCEL'));
+		await vi.advanceTimersByTimeAsync(500);
+		const second = last();
+		second.open();
+		// The callee answered meanwhile: the keeper hands the 200 over
+		second.receive(response(200, 'b-call', 'INVITE'));
+		expect(told.data.at(-1)).toBe(response(200, 'b-call', 'INVITE'));
+		expect(s.waitingHangups).toBe(0);
+		s.release();
+		expect(second.sent).toEqual([]);
+	});
+
+	test('a 200 to the CANCEL while its INVITE waits ends both: the INVITE does not go out again', async () => {
+		const s = up();
+		const first = last();
+		s.send(request('INVITE', 'b-call'));
+		first.gone(4012);
+		s.send(request('CANCEL', 'b-call', 'CANCEL'));
+		await vi.advanceTimersByTimeAsync(500);
+		const second = last();
+		second.open();
+		// Asterisk had the INVITE: it answers the CANCEL, then the INVITE with 487
+		second.receive(response(200, 'b-call', 'CANCEL'));
+		expect(s.waitingHangups).toBe(0);
+		s.release();
+		expect(second.sent).toEqual([]);
+	});
+});
+
+describe('a move to another SIP keeper (4013)', () => {
+	test('stays hidden from JsSIP, and the new socket opens at once and registers first', async () => {
+		const s = up();
+		const first = last();
+		first.gone(4013);
+		expect(told.disconnects).toEqual([]);
+		expect(s.isConnected()).toBe(true);
+		expect(events).toEqual(['hidden 4013']);
+		s.send(request('REGISTER', 'b-reg'));
+		s.send(request('OPTIONS', 'b-opt'));
+		await vi.advanceTimersByTimeAsync(0);
+		const second = last();
+		expect(second).not.toBe(first);
+		second.open();
+		expect(events).toEqual(['hidden 4013', 'reopened']);
+		expect(second.sent).toEqual([request('REGISTER', 'b-reg')]);
+		s.release();
+		expect(lines(second)).toEqual([
+			'REGISTER sip:202@pbx.example.com SIP/2.0',
+			'OPTIONS sip:202@pbx.example.com SIP/2.0'
+		]);
+	});
+
+	test('a move with no socket in the window is a disconnect for JsSIP', async () => {
+		const s = up();
+		last().gone(4013);
+		for (let t = 0; t < 28_000; t += 500) {
+			if (last().readyState === 0) last().gone(1006);
+			await vi.advanceTimersByTimeAsync(500);
+		}
+		expect(told.disconnects).toEqual([1006]);
+		expect(s.isConnected()).toBe(false);
+	});
+});
+
 describe('a stopped UA', () => {
 	test('opens no new socket: a hidden change after the stop is a disconnect, and nothing retries', async () => {
 		const s = up();

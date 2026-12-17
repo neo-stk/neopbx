@@ -8,7 +8,7 @@ import { UA } from 'jssip';
 import type { RTCSession } from 'jssip/lib/RTCSession';
 import type { CreateUA, SessionEnd, SessionEvents, SipConfig, SipSession, SipUA, UAEvents } from './sip.ts';
 import type { Party } from './types.ts';
-import { CLOSE_COMING_BACK, KeptSocket } from './keptsocket.ts';
+import { CLOSE_COMING_BACK, CLOSE_MOVED, KeptSocket } from './keptsocket.ts';
 
 /**
  * The STUN and TURN servers of every call, from GET /api/media/ice-servers.
@@ -375,10 +375,12 @@ class JsSIPUA implements SipUA {
 	constructor(config: SipConfig) {
 		this.socket = new KeptSocket(config.socketUrl);
 		// A restart (4012) JsSIP does not see: the softphone says it
-		// reconnects; a renewal the softphone asked for says nothing
+		// reconnects; a renewal the softphone asked for says nothing, and
+		// nor does a move to another keeper (4013, #2319), which takes a
+		// moment and has no call to keep
 		this.socket.on('givingUp', () => this.on_.get('restartOver')?.());
 		this.socket.on('hiddenClose', (code) => {
-			if (code !== CLOSE_COMING_BACK) this.on_.get('disconnected')?.(code);
+			if (code !== CLOSE_COMING_BACK && code !== CLOSE_MOVED) this.on_.get('disconnected')?.(code);
 		});
 		// The new socket registers before anything that waited goes out.
 		// JsSIP still counts itself registered, so the answer comes as a
