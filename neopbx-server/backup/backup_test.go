@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -67,9 +68,70 @@ func newInstall(t *testing.T, dialect string) *install {
 		t.Fatal(err)
 	}
 	writeFile(t, filepath.Join(cfg.DataDir, "ari-password"), randomHex(t))
+	if dialect != "postgres" {
+		copyMigratedSQLite(t, cfg.DatabasePath)
+	}
 	in := &install{t: t, dir: dir, env: Env{Config: cfg, Version: "1.2.3"}}
 	in.open()
 	return in
+}
+
+// The package's SQLite installs start from one database migrated once:
+// migrating a fresh file for every install took most of the package's
+// time, over ten minutes on a CI runner. open still runs Migrate, which
+// finds every migration applied.
+var (
+	migratedOnce sync.Once
+	migratedDir  string
+	migratedErr  error
+)
+
+// copyMigratedSQLite puts a copy of the migrated database at path.
+func copyMigratedSQLite(t *testing.T, path string) {
+	t.Helper()
+	migratedOnce.Do(func() {
+		migratedDir, migratedErr = os.MkdirTemp("", "neopbx-backup-migrated-")
+		if migratedErr != nil {
+			return
+		}
+		cfg, err := config.Load(func(k string) string {
+			if k == "NEOPBX_DATA_DIR" {
+				return migratedDir
+			}
+			return ""
+		}, nil)
+		if err != nil {
+			migratedErr = err
+			return
+		}
+		db, err := store.Open(context.Background(), cfg.Database, filepath.Join(migratedDir, "neopbx.db"))
+		if err != nil {
+			migratedErr = err
+			return
+		}
+		_, migratedErr = db.Migrate(context.Background())
+		if err := db.Close(); migratedErr == nil {
+			migratedErr = err
+		}
+	})
+	if migratedErr != nil {
+		t.Fatalf("the migrated database: %v", migratedErr)
+	}
+	b, err := os.ReadFile(filepath.Join(migratedDir, "neopbx.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if migratedDir != "" {
+		_ = os.RemoveAll(migratedDir)
+	}
+	os.Exit(code)
 }
 
 func (in *install) open() {
@@ -189,6 +251,7 @@ func (in *install) restore(path string, o StageOptions) (*Result, error) {
 }
 
 func TestARestoreBringsBackTheDatabaseKeysAndFiles(t *testing.T) {
+	t.Parallel()
 	eachDialect(t, func(t *testing.T, dialect string) {
 		ctx := context.Background()
 		a := newInstall(t, dialect)
@@ -253,6 +316,7 @@ func TestARestoreBringsBackTheDatabaseKeysAndFiles(t *testing.T) {
 }
 
 func TestBackupProtectsExistingRecordingSpeechBeforeCopying(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []string{KindManual, KindScheduled, KindSafety} {
 		t.Run(kind, func(t *testing.T) {
 			ctx := t.Context()
@@ -307,6 +371,7 @@ func TestBackupProtectsExistingRecordingSpeechBeforeCopying(t *testing.T) {
 // through while it holds no plain transcript of an encrypted recording,
 // and is refused, with nothing marked as done, while it does.
 func TestBackupOfADatabaseFromBeforeSpeechResults(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	in := newInstall(t, "sqlite")
 	if _, err := in.env.Store.Exec(ctx, `DROP TABLE speech_results`); err != nil {
@@ -336,6 +401,7 @@ func TestBackupOfADatabaseFromBeforeSpeechResults(t *testing.T) {
 }
 
 func TestABackupWithoutPassphraseHoldsNoKeys(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	a := newInstall(t, "sqlite")
 	writeFile(t, filepath.Join(a.dir, "data/certs/acme/key.pem"), "a key")
@@ -396,6 +462,7 @@ func payloadNames(t *testing.T, path string) []string {
 }
 
 func TestRestoreRefusesAWrongPassphraseADamagedFileAndANewerVersion(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	a := newInstall(t, "sqlite")
 	info, err := Create(ctx, a.env, CreateOptions{Passphrase: testPassphrase})
@@ -604,6 +671,7 @@ func TestARestoreInterruptedAfterThePostgresCommitIsFinished(t *testing.T) {
 }
 
 func TestAPsqlCommandInADumpIsRefused(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	a := newInstall(t, "postgres")
 	a.setConfig("timezone", "Europe/Berlin")
@@ -686,6 +754,7 @@ func rewritePayload(t *testing.T, path string, change func(dir string)) string {
 // A crafted payload whose entries point outside the restore folder, or
 // are links, is refused before anything lands outside it.
 func TestAPayloadThatLeavesItsFolderIsRefused(t *testing.T) {
+	t.Parallel()
 	cases := map[string]tar.Header{
 		"a parent path":    {Name: "files/../../escaped", Typeflag: tar.TypeReg, Size: 2, Mode: 0o600},
 		"an absolute path": {Name: "/tmp/escaped", Typeflag: tar.TypeReg, Size: 2, Mode: 0o600},
@@ -742,6 +811,7 @@ func TestAPayloadThatLeavesItsFolderIsRefused(t *testing.T) {
 }
 
 func TestBackupsAreListedNewestFirstAndRetentionPicksTheOldOnes(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	a := newInstall(t, "sqlite")
 	at := time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
@@ -786,6 +856,7 @@ func TestBackupsAreListedNewestFirstAndRetentionPicksTheOldOnes(t *testing.T) {
 }
 
 func TestAnUploadIsCheckedAndKeptUnderItsID(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	a := newInstall(t, "sqlite")
 	info, err := Create(ctx, a.env, CreateOptions{})
@@ -847,6 +918,7 @@ func TestLeavingOutAGroupOnlyWorksForOptionalOnes(t *testing.T) {
 // The VM image's backups before an update stay the newest few, whatever
 // else the folder holds (#840).
 func TestOnlyTheNewestBackupsOfANameStay(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	a := newInstall(t, "sqlite")
 	at := time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
@@ -883,6 +955,7 @@ func TestOnlyTheNewestBackupsOfANameStay(t *testing.T) {
 // The settings file a restore puts beside is always 0600, whatever was
 // there before, and a later restore without one removes it (review 85).
 func TestTheRestoredSettingsFileIsPrivateAndBelongsToItsRestore(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	a := newInstall(t, "sqlite")
 	own := filepath.Join(t.TempDir(), "neopbx.env")
@@ -934,6 +1007,7 @@ func TestTheRestoredSettingsFileIsPrivateAndBelongsToItsRestore(t *testing.T) {
 // A backup whose file list gives the settings file 0644 still puts it
 // beside the data as 0600 (review 87 of #2268).
 func TestTheRestoredSettingsFileIsAlways0600(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	a := newInstall(t, "sqlite")
 	own := filepath.Join(t.TempDir(), "neopbx.env")
@@ -966,6 +1040,7 @@ func TestTheRestoredSettingsFileIsAlways0600(t *testing.T) {
 // A leftover .tmp that cannot be removed stops the restore with that
 // error instead of being written through.
 func TestALeftoverTmpThatStaysStopsTheSettingsFile(t *testing.T) {
+	t.Parallel()
 	src := filepath.Join(t.TempDir(), "neopbx.env")
 	writeFile(t, src, "NEOPBX_PORT=4000\n")
 	data := t.TempDir()
@@ -982,6 +1057,7 @@ func TestALeftoverTmpThatStaysStopsTheSettingsFile(t *testing.T) {
 // passphrase holds it and a restore puts it beside the data. NEOPBX_ENV_FILE
 // wins when both are set (#254).
 func TestABackupHoldsTheSettingsFileTheServerNamesForBackups(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	a := newInstall(t, "sqlite")
 	settings := filepath.Join(t.TempDir(), "docker.env")
@@ -1023,6 +1099,7 @@ func TestABackupHoldsTheSettingsFileTheServerNamesForBackups(t *testing.T) {
 // read it is left out as unreadable, the rest of the backup made (#254).
 // Sizes lists it, so the backup sheet names it.
 func TestAnUnreadableSettingsFileIsLeftOutNotFatal(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	a := newInstall(t, "sqlite")
 	settings := filepath.Join(t.TempDir(), "docker.env")
