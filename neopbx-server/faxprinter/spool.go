@@ -656,27 +656,29 @@ func firstPreview(file string) []byte {
 	return Preview(FaxPage(GrayPage{grayOfImage(img), SpoolDPI, SpoolDPI}), document.FaxWidth)
 }
 
-// WindowsRenderScript draws a PDF's pages as PNG files with Windows' own
-// PDF renderer (Windows.Data.Pdf, in every Windows 10 and 11) at SpoolDPI;
-// it prints PAGES and their number, TOOMANY, or FAILED and the reason.
-func WindowsRenderScript(pdf, out string, maxPages int) string {
-	return strings.Join([]string{
-		"$ErrorActionPreference = 'Stop'",
-		"try {",
-		"  Add-Type -AssemblyName System.Runtime.WindowsRuntime",
-		"  $ext = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 }",
-		"  $op = $ext | Where-Object { $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1",
-		"  $act = $ext | Where-Object { $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' } | Select-Object -First 1",
-		"  function Await($o, [Type]$t) { $task = $op.MakeGenericMethod($t).Invoke($null, @($o)); $task.Wait() | Out-Null; $task.Result }",
-		"  function Done($a) { $act.Invoke($null, @($a)).Wait() | Out-Null }",
-		"  [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime] | Out-Null",
-		"  [Windows.Storage.StorageFolder, Windows.Storage, ContentType = WindowsRuntime] | Out-Null",
-		"  [Windows.Data.Pdf.PdfDocument, Windows.Data.Pdf, ContentType = WindowsRuntime] | Out-Null",
-		"  [Windows.Storage.Streams.IRandomAccessStream, Windows.Storage.Streams, ContentType = WindowsRuntime] | Out-Null",
-		"  $file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync(" + PSQuote(pdf) + ")) ([Windows.Storage.StorageFile])",
+// windowsRenderSetup loads what Windows' PDF renderer needs: the part of a
+// renderer's start that takes the longest.
+var windowsRenderSetup = []string{
+	"  Add-Type -AssemblyName System.Runtime.WindowsRuntime",
+	"  $ext = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 }",
+	"  $op = $ext | Where-Object { $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1",
+	"  $act = $ext | Where-Object { $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' } | Select-Object -First 1",
+	"  function Await($o, [Type]$t) { $task = $op.MakeGenericMethod($t).Invoke($null, @($o)); $task.Wait() | Out-Null; $task.Result }",
+	"  function Done($a) { $act.Invoke($null, @($a)).Wait() | Out-Null }",
+	"  [Windows.Storage.StorageFile, Windows.Storage, ContentType = WindowsRuntime] | Out-Null",
+	"  [Windows.Storage.StorageFolder, Windows.Storage, ContentType = WindowsRuntime] | Out-Null",
+	"  [Windows.Data.Pdf.PdfDocument, Windows.Data.Pdf, ContentType = WindowsRuntime] | Out-Null",
+	"  [Windows.Storage.Streams.IRandomAccessStream, Windows.Storage.Streams, ContentType = WindowsRuntime] | Out-Null",
+}
+
+// windowsRenderDraw draws the PDF at the PowerShell expression pdf into the
+// folder at out.
+func windowsRenderDraw(pdf, out string, maxPages int) []string {
+	return []string{
+		"  $file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync(" + pdf + ")) ([Windows.Storage.StorageFile])",
 		"  $doc = Await ([Windows.Data.Pdf.PdfDocument]::LoadFromFileAsync($file)) ([Windows.Data.Pdf.PdfDocument])",
 		"  if ($doc.PageCount -gt " + strconv.Itoa(maxPages) + ") { Write-Output 'TOOMANY'; exit 0 }",
-		"  $folder = Await ([Windows.Storage.StorageFolder]::GetFolderFromPathAsync(" + PSQuote(out) + ")) ([Windows.Storage.StorageFolder])",
+		"  $folder = Await ([Windows.Storage.StorageFolder]::GetFolderFromPathAsync(" + out + ")) ([Windows.Storage.StorageFolder])",
 		"  for ($i = 0; $i -lt $doc.PageCount; $i++) {",
 		"    $page = $doc.GetPage($i)",
 		"    $opts = New-Object Windows.Data.Pdf.PdfPageRenderOptions",
@@ -689,14 +691,45 @@ func WindowsRenderScript(pdf, out string, maxPages int) string {
 		"    $page.Dispose()",
 		"  }",
 		"  Write-Output ('PAGES ' + $doc.PageCount)",
-		// The innermost exception says why: the outer ones only that a call failed
-		"} catch { Write-Output ('FAILED ' + $_.Exception.GetBaseException().Message) }",
-	}, "\n")
+	}
+}
+
+// The innermost exception says why: the outer ones only that a call failed
+const windowsRenderFailed = "} catch { Write-Output ('FAILED ' + $_.Exception.GetBaseException().Message) }"
+
+// WindowsRenderScript draws a PDF's pages as PNG files with Windows' own
+// PDF renderer (Windows.Data.Pdf, in every Windows 10 and 11) at SpoolDPI;
+// it prints PAGES and their number, TOOMANY, or FAILED and the reason.
+func WindowsRenderScript(pdf, out string, maxPages int) string {
+	lines := append([]string{"$ErrorActionPreference = 'Stop'", "try {"}, windowsRenderSetup...)
+	lines = append(lines, windowsRenderDraw(PSQuote(pdf), PSQuote(out), maxPages)...)
+	return strings.Join(append(lines, windowsRenderFailed), "\n")
+}
+
+// WindowsWarmRenderScript loads the renderer, says READY, and draws the one
+// printout the next line of its input names ({"pdf": ..., "out": ...}), as
+// WindowsRenderScript does. Without a line it ends.
+func WindowsWarmRenderScript(maxPages int) string {
+	lines := append([]string{"$ErrorActionPreference = 'Stop'", "try {"}, windowsRenderSetup...)
+	lines = append(lines,
+		"  [Console]::Out.WriteLine('READY'); [Console]::Out.Flush()",
+		"  $line = [Console]::In.ReadLine()",
+		"  if ($null -eq $line) { exit 0 }",
+		"  $req = ConvertFrom-Json $line",
+	)
+	lines = append(lines, windowsRenderDraw("$req.pdf", "$req.out", maxPages)...)
+	return strings.Join(append(lines, windowsRenderFailed), "\n")
 }
 
 // RenderWithWindows draws a PDF's pages with Windows' own PDF renderer.
 func RenderWithWindows(pdf, out string) ([]string, error) {
 	stdout, errOut, _ := powershell(WindowsRenderScript(pdf, out, MaxPages), 5*time.Minute)
+	return renderResult(stdout, errOut, out)
+}
+
+// renderResult reads what a renderer printed: the drawn pages in their
+// order, or why there are none.
+func renderResult(stdout, errOut, out string) ([]string, error) {
 	lines := strings.Split(strings.TrimSpace(stdout), "\n")
 	last := strings.TrimSpace(lines[len(lines)-1])
 	switch {
