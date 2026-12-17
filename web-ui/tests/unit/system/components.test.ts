@@ -241,6 +241,57 @@ describe('UpdatesTab on the VM image', () => {
 	});
 });
 
+describe("the VM image's own system on the updates tab", () => {
+	const appliance = { ...updates.data, install_kind: 'appliance', key_configured: true };
+	const os = {
+		available: true,
+		settings: { window_start: 3, restart: true },
+		waiting: false,
+		status: {
+			at: '2026-12-17T03:20:00Z',
+			updates: 3,
+			security_updates: 2,
+			security_since: '2026-12-10T03:00:00Z',
+			packages: ['base-files', 'libc6', 'openssl'],
+			last_run: '2026-12-17T03:12:00Z',
+			restart_needed: true,
+			restart_packages: ['linux-image-amd64'],
+			clock_synced: false,
+			journal_bytes: 1048576,
+			error: ''
+		}
+	};
+
+	test('shows what the root timer saw and sends only the changed window', async () => {
+		server.reply('GET /api/system/updates', ok(appliance));
+		server.reply('GET /api/system/os', ok(os));
+		server.reply('PUT /api/system/os', {
+			status: 202,
+			body: { success: true, data: { ...os, waiting: true, settings: { window_start: 1, restart: false } } }
+		});
+		render(UpdatesTab);
+		expect(await screen.findByText('3, 2 of them security updates')).toBeInTheDocument();
+		expect(screen.getByText('Needed for linux-image-amd64')).toBeInTheDocument();
+		expect(screen.getByText('Not synced')).toBeInTheDocument();
+		const save = screen.getByRole('button', { name: 'Save' });
+		expect(save).toBeDisabled();
+		await fireEvent.change(screen.getByLabelText(/^Update window/), { target: { value: '1' } });
+		await userEvent.click(screen.getByLabelText(/^Restart the VM in the window/));
+		await userEvent.click(save);
+		await waitFor(() =>
+			expect(server.posted('PUT /api/system/os')).toEqual([{ window_start: 1, restart: false }])
+		);
+		expect(await screen.findByText('The VM carries the change out within seconds.')).toBeInTheDocument();
+	});
+
+	test('says when the VM has not checked its system yet', async () => {
+		server.reply('GET /api/system/updates', ok(appliance));
+		server.reply('GET /api/system/os', ok({ ...os, status: null }));
+		render(UpdatesTab);
+		expect(await screen.findByText('The VM has not checked its system yet.')).toBeInTheDocument();
+	});
+});
+
 describe('MailTemplateSheet', () => {
 	test('a variable the default does not have blocks the save; a good change sends only that text', async () => {
 		server.reply('GET /api/mail-templates/voicemail_quota', { body: mailTemplate });

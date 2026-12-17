@@ -1,0 +1,10 @@
+# The NeoPBX appliance (docs/vm-image.md): record the system's updates,
+# a waiting restart, the clock and the journal for the console.
+[Unit]
+Description=NeoPBX appliance: record the system's updates
+
+[Service]
+Type=oneshot
+Environment=NEOPBX_ENV_FILE=/etc/neopbx/neopbx.env
+ExecStart=/opt/neopbx/bin/neopbx-server appliance os-status
+TimeoutStartSec=5min

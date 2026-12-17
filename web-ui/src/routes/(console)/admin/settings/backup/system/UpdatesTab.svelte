@@ -6,8 +6,9 @@
   not replace show the command to run instead. On the VM image (docs/vm-image.md) the page also
   shows the update service's step, which it reads again after the server's
   restart, goes back to the version before the last update, and takes an
-  update file for a server without internet access, and switches SSH on
-  and off (SshSection).
+  update file for a server without internet access, switches SSH on and
+  off (SshSection), and shows the VM's own system's updates and their
+  window (OsSection).
   The channel and the daily look are settings of the section: the page
   that holds this part shows and saves them with its Save bar. `status`
   is bindable, so that page can hand in the answer it already loaded
@@ -40,6 +41,7 @@
 	import Time from '#lib/ui/Time.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import SshSection from './SshSection.svelte';
+	import OsSection from './OsSection.svelte';
 
 	let { status = $bindable(null) }: { status?: UpdateStatus | null } = $props();
 	let error = $state<string | null>(null);
@@ -311,6 +313,7 @@
 	</section>
 	{#if status.install_kind === 'appliance'}
 		<SshSection />
+		<OsSection />
 	{/if}
 {/if}
 

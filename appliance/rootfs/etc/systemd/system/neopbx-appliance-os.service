@@ -1,0 +1,11 @@
+# The NeoPBX appliance (docs/vm-image.md): carry out the update window the
+# console asked for, and record the system's updates. It checks the request
+# again: the server's account wrote it.
+[Unit]
+Description=NeoPBX appliance: set the update window
+
+[Service]
+Type=oneshot
+Environment=NEOPBX_ENV_FILE=/etc/neopbx/neopbx.env
+ExecStart=/opt/neopbx/bin/neopbx-server appliance os-apply
+TimeoutStartSec=5min

@@ -1,0 +1,10 @@
+# The NeoPBX appliance (docs/vm-image.md): the console asked for another
+# update window.
+[Unit]
+Description=NeoPBX appliance: an update window the console asked for
+
+[Path]
+PathExists=/var/lib/neopbx/updates/os-request.json
+
+[Install]
+WantedBy=multi-user.target

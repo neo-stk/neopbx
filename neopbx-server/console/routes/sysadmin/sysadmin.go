@@ -52,6 +52,8 @@ func Register(d *kit.Deps, a *authn.Service) *updater.Service {
 	// SSH on gives root on the machine: server.ssh, the owner's by default
 	d.Router.Put("/api/system/ssh", h.switchSSHOn, d.RequirePermission("server.ssh"), step)
 	d.Router.Delete("/api/system/ssh", h.switchSSHOff, view, step)
+	d.Router.Get("/api/system/os", h.getOS, view)
+	d.Router.Put("/api/system/os", h.saveOS, view, step)
 	d.Router.Get("/api/settings/updates", h.getUpdateSettings, view)
 	d.Router.Put("/api/settings/updates", h.saveUpdateSettings, view, step)
 

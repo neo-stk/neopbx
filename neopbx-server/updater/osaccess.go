@@ -1,0 +1,199 @@
+package updater
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// The files the window's settings go into. They are the root unit's own,
+// next to the image's (apt-daily-upgrade.timer.d/neopbx-window.conf and
+// 52neopbx-unattended-upgrades), which an update writes again: these come
+// later and win, and an update leaves them alone.
+const (
+	OSWindowFile  = "/etc/systemd/system/apt-daily-upgrade.timer.d/neopbx-window-set.conf"
+	OSRestartFile = "/etc/apt/apt.conf.d/53neopbx-restart"
+	osUpgradeLog  = "/var/log/unattended-upgrades/unattended-upgrades.log"
+	osRebootFlag  = "/run/reboot-required"
+	osJournal     = "/var/log/journal"
+)
+
+var (
+	reOSWindow  = regexp.MustCompile(`(?m)^OnCalendar=\*-\*-\* (\d{2}):00$`)
+	reOSRestart = regexp.MustCompile(`Automatic-Reboot "(true|false)"`)
+	// An "Inst" line of apt-get -s: name, [installed version], (new
+	// version and the archives it comes from [arch])
+	reOSInst = regexp.MustCompile(`^Inst (\S+) (?:\[[^\]]*\] )?\((\S+) ([^\[)]*)`)
+)
+
+// OSAccess carries out the window's settings and reads the system's state,
+// as root on the VM image.
+type OSAccess struct {
+	// Run runs a command and returns what it printed.
+	Run func(ctx context.Context, name string, args ...string) (string, error)
+	// Root is prefixed to the files it reads and writes; "" on the VM.
+	Root string
+	Now  func() time.Time
+}
+
+func (a OSAccess) now() time.Time {
+	if a.Now != nil {
+		return a.Now().UTC()
+	}
+	return time.Now().UTC()
+}
+
+// Apply writes the settings and has systemd take the new window.
+func (a OSAccess) Apply(ctx context.Context, s OSSettings) error {
+	if err := s.Check(); err != nil {
+		return err
+	}
+	window := fmt.Sprintf(`# Written by the NeoPBX appliance from the console's settings
+# (docs/vm-image.md): the update window starts at this hour.
+[Timer]
+OnCalendar=
+OnCalendar=*-*-* %02d:00
+`, s.WindowStart)
+	restart := fmt.Sprintf(`// Written by the NeoPBX appliance from the console's settings
+// (docs/vm-image.md): whether the VM restarts in the window when an update
+// needs it.
+Unattended-Upgrade::Automatic-Reboot "%t";
+`, s.Restart)
+	if err := writeRootFile(a.Root+OSWindowFile, window, 0o644); err != nil {
+		return fmt.Errorf("write the window: %w", err)
+	}
+	if err := writeRootFile(a.Root+OSRestartFile, restart, 0o644); err != nil {
+		return fmt.Errorf("write the restart setting: %w", err)
+	}
+	if _, err := a.Run(ctx, "systemctl", "daemon-reload"); err != nil {
+		return err
+	}
+	if _, err := a.Run(ctx, "systemctl", "restart", "apt-daily-upgrade.timer"); err != nil {
+		return fmt.Errorf("take the new window: %w", err)
+	}
+	return nil
+}
+
+// Settings are the settings as the files hold them; the image's defaults
+// for a file that is not there.
+func (a OSAccess) Settings() OSSettings {
+	s := DefaultOSSettings
+	if b, err := os.ReadFile(a.Root + OSWindowFile); err == nil {
+		if m := reOSWindow.FindSubmatch(b); m != nil {
+			if h, err := strconv.Atoi(string(m[1])); err == nil && h >= 0 && h <= 23 {
+				s.WindowStart = h
+			}
+		}
+	}
+	if b, err := os.ReadFile(a.Root + OSRestartFile); err == nil {
+		if m := reOSRestart.FindSubmatch(b); m != nil {
+			s.Restart = string(m[1]) == "true"
+		}
+	}
+	return s
+}
+
+// Status reads what the system says. prev is the status before, for how
+// long an update has waited. What it cannot read goes into Error; the rest
+// is still there.
+func (a OSAccess) Status(ctx context.Context, prev *OSStatus) OSStatus {
+	now := a.now()
+	st := OSStatus{At: now, Settings: a.Settings(), Waiting: []OSPackage{}, RestartPackages: []string{}}
+	var errs []error
+
+	since := map[string]time.Time{}
+	if prev != nil {
+		for _, p := range prev.Waiting {
+			since[p.Name+" "+p.Version] = p.Since
+		}
+	}
+	out, err := a.Run(ctx, "apt-get", "-s", "-q", "-o", "Debug::NoLocking=1", "dist-upgrade")
+	if err != nil {
+		errs = append(errs, fmt.Errorf("the waiting updates: %w", err))
+	}
+	for _, line := range strings.Split(out, "\n") {
+		m := reOSInst.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		p := OSPackage{Name: m[1], Version: m[2], Security: strings.Contains(m[3], "-security"), Since: now}
+		if t, ok := since[p.Name+" "+p.Version]; ok && !t.IsZero() {
+			p.Since = t
+		}
+		st.Waiting = append(st.Waiting, p)
+	}
+	sort.Slice(st.Waiting, func(i, j int) bool { return st.Waiting[i].Name < st.Waiting[j].Name })
+
+	if info, err := os.Stat(a.Root + osUpgradeLog); err == nil {
+		t := info.ModTime().UTC()
+		st.LastRun = &t
+	}
+	if _, err := os.Stat(a.Root + osRebootFlag); err == nil {
+		st.RestartNeeded = true
+		if f, err := os.Open(a.Root + osRebootFlag + ".pkgs"); err == nil {
+			seen := map[string]bool{}
+			sc := bufio.NewScanner(f)
+			for sc.Scan() {
+				if p := strings.TrimSpace(sc.Text()); p != "" && !seen[p] {
+					seen[p] = true
+					st.RestartPackages = append(st.RestartPackages, p)
+				}
+			}
+			f.Close()
+		}
+	}
+	synced, err := a.Run(ctx, "timedatectl", "show", "-p", "NTPSynchronized", "--value")
+	if err != nil {
+		errs = append(errs, fmt.Errorf("the clock: %w", err))
+	}
+	st.ClockSynced = strings.TrimSpace(synced) == "yes"
+	_ = filepath.WalkDir(a.Root+osJournal, func(_ string, d fs.DirEntry, err error) error {
+		if err == nil && d.Type().IsRegular() {
+			if info, err := d.Info(); err == nil {
+				st.JournalBytes += info.Size()
+			}
+		}
+		return nil
+	})
+	if err := errors.Join(errs...); err != nil {
+		st.Error = err.Error()
+	}
+	return st
+}
+
+// writeRootFile writes a root-owned file through a new file and a rename,
+// making its folder when it is missing.
+func writeRootFile(path, content string, mode os.FileMode) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	_ = os.Remove(tmp)
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString(content)
+	if err == nil {
+		err = f.Chmod(mode)
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(tmp, path)
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
+	}
+	return err
+}

@@ -6,11 +6,13 @@
  * system notifications (GET and PUT /api/settings/alerts, POST .../test),
  * the texts of the mails (/api/mail-templates), the advanced settings (GET
  * /api/system/parameters), the standby server (/api/system/standby) and
- * SSH on the VM image (GET, PUT and DELETE /api/system/ssh).
+ * SSH on the VM image (GET, PUT and DELETE /api/system/ssh) and the VM
+ * image's own system (GET and PUT /api/system/os).
  * Every route needs server.config; the standby's changes need
  * backup.restore. Shapes as in openapi.json (UpdateStatus, UpdateSettings,
  * StorageReport, StorageThresholds, AlertSettings, MailTemplateItemPage,
- * MailTemplate, MailPreview, ParameterPage, Standby, SSHStatus, SSHKey).
+ * MailTemplate, MailPreview, ParameterPage, Standby, SSHStatus, SSHKey,
+ * OSView, OSStatusView, OSSettings).
  */
 
 import * as v from 'valibot';
@@ -121,6 +123,37 @@ export function switchSSHOn(keys: string): Promise<SSHStatus> {
 }
 export function switchSSHOff(): Promise<SSHStatus> {
 	return api(wrapped(SSHStatus), '/api/system/ssh', { method: 'DELETE' });
+}
+/** The VM image's own system (docs/vm-image.md): Debian's updates and the update window */
+export const OSSettings = v.object({ window_start: v.number(), restart: v.boolean() });
+export type OSSettings = v.InferOutput<typeof OSSettings>;
+export const OSStatusView = v.object({
+	at: v.string(),
+	updates: v.number(),
+	security_updates: v.number(),
+	security_since: v.nullable(v.string()),
+	packages: v.array(v.string()),
+	last_run: v.nullable(v.string()),
+	restart_needed: v.boolean(),
+	restart_packages: v.array(v.string()),
+	clock_synced: v.boolean(),
+	journal_bytes: v.number(),
+	error: v.string()
+});
+export type OSStatusView = v.InferOutput<typeof OSStatusView>;
+export const OSView = v.object({
+	available: v.boolean(),
+	settings: OSSettings,
+	waiting: v.boolean(),
+	status: v.nullable(OSStatusView)
+});
+export type OSView = v.InferOutput<typeof OSView>;
+export function getOS(signal?: AbortSignal): Promise<OSView> {
+	return api(wrapped(OSView), '/api/system/os', { signal });
+}
+/** The update window: only what changes; the VM's root unit carries it out */
+export function saveOS(body: Partial<OSSettings>): Promise<OSView> {
+	return api(wrapped(OSView), '/api/system/os', { method: 'PUT', body });
 }
 export function cancelUpdate(): Promise<UpdateStatus> {
 	return api(wrapped(UpdateStatus), '/api/system/updates/request', { method: 'DELETE' });

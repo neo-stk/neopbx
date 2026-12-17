@@ -23,6 +23,8 @@
 #     only with NEOPBX_VM_TAP, a tap interface whose network gives the VM
 #     192.168.100.10 by DHCP and the runner 192.168.100.1, as the VM image
 #     workflow sets up: RTP needs addresses both sides reach
+#   - the console shows the system's updates as the root timer read them,
+#     and the root unit sets the update window the console asks for
 #   - after a clean shutdown and a new start the owner still signs in, the
 #     server is connected to Asterisk again and the setup code is gone
 #
@@ -215,7 +217,7 @@ else
 	echo "skipped: no tap network (NEOPBX_VM_TAP), so no call"
 fi
 
-step "SSH, switched on and off in the console"
+step "SSH, switched on in the console"
 ssh-keygen -q -t ed25519 -N '' -C boot-test -f "$work/id"
 ssh-keygen -q -t ed25519 -N '' -C other -f "$work/other"
 c=$(post /api/auth/step-up "{\"password\":\"$password\"}")
@@ -234,6 +236,20 @@ pass "the key gets in as admin, and admin has sudo"
 guest root "$work/id" true 2>/dev/null && fail "the key gets in as root"
 guest admin "$work/other" true 2>/dev/null && fail "another key gets in"
 pass "neither root nor another key gets in"
+
+step "the system's updates and their window, in the console"
+os_status() { curl -fsSk -b "$work/jar" "$HTTPS/api/system/os"; }
+os_read() { grep -q '"status":{' <<<"$(os_status)"; }
+wait_for "the root timer reads the system's updates" 240 os_read
+grep -q '"clock_synced":' <<<"$(os_status)" || fail "the system's state: $(os_status)"
+pass "the console shows the system's updates as the root timer read them"
+c=$(post /api/system/os '{"window_start":5,"restart":false}' PUT)
+[ "$c" = 202 ] || fail "the update window answered $c: $(cat "$work/answer")"
+os_set() { grep -q '"settings":{"window_start":5,"restart":false},"waiting":false' <<<"$(os_status)"; }
+wait_for "the root unit sets the update window" 60 os_set
+pass "the root unit set the update window the console asked for"
+
+step "SSH, switched off in the console"
 c=$(post /api/system/ssh '' DELETE)
 [ "$c" = 202 ] || fail "switching SSH off answered $c: $(cat "$work/answer")"
 wait_for "the root unit switches SSH off" 60 ssh_off
