@@ -114,6 +114,7 @@
 		g_host: string;
 		g_port: string;
 		g_username: string;
+		g_from_domain: string;
 		/** The second server (#213): '' for none */
 		g_second_host: string;
 		g_second_port: string;
@@ -148,6 +149,7 @@
 			g_host: tr.settings.host,
 			g_port: tr.settings.port ? String(tr.settings.port) : '',
 			g_username: tr.settings.username,
+			g_from_domain: tr.settings.from_domain ?? '',
 			g_second_host: tr.settings.second_server?.host ?? '',
 			g_second_port: tr.settings.second_server?.port ? String(tr.settings.second_server.port) : '',
 			g_second_register: tr.settings.second_server?.register || 'on_failure',
@@ -218,6 +220,7 @@
 					v.g_host !== before.g_host ||
 					v.g_port !== before.g_port ||
 					v.g_username !== before.g_username ||
+					v.g_from_domain !== before.g_from_domain ||
 					v.called_from !== before.called_from ||
 					v.g_second_host !== before.g_second_host ||
 					v.g_second_port !== before.g_second_port ||
@@ -246,6 +249,7 @@
 						host: v.g_host.trim(),
 						port: Number(v.g_port) || 0,
 						username: v.g_username.trim(),
+						from_domain: v.g_from_domain.trim(),
 						second_server: second,
 						...place
 					};
@@ -698,6 +702,16 @@
 								/>
 							</div>
 						{/if}
+						<div class="row">
+							<label for="pr-g_from_domain">{t('trunks.from_domain')}</label>
+							<Input
+								id="pr-g_from_domain"
+								class="mono"
+								autocomplete="off"
+								readonly={!canEdit}
+								bind:value={form.values.g_from_domain}
+							/>
+						</div>
 						<div class="row">
 							<label for="pr-g_second_host"
 								>{t('lines.second_server')}<span class="hint">{t('lines.second_server_hint')}</span></label

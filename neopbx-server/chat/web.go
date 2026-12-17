@@ -78,6 +78,7 @@ func (s *Service) ReceiveWeb(ctx context.Context, m WebMessage) (int64, error) {
 	}
 	name := cut(strings.TrimSpace(m.VisitorName), 120)
 	var evs []event
+	var hooks []hookEvent
 	var notify []int64
 	var conv conversationRow
 	err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
@@ -144,6 +145,7 @@ func (s *Service) ReceiveWeb(ctx context.Context, m WebMessage) (int64, error) {
 			return err
 		}
 		evs = append([]event{conversationEvent(c)}, append(evs, messageEvent(c, msg))...)
+		hooks = externalHooks(c, !ok, mid, SenderVisitor, "", now)
 		readers, err := audience(ctx, tx, c)
 		if err != nil {
 			return err
@@ -168,6 +170,7 @@ func (s *Service) ReceiveWeb(ctx context.Context, m WebMessage) (int64, error) {
 		return 0, err
 	}
 	s.publish(ctx, evs)
+	s.emitHooks(ctx, hooks)
 	s.notify(ctx, conv, notify, nil)
 	return conv.ID, nil
 }

@@ -663,6 +663,7 @@ func (s *Service) createExternal(ctx context.Context, v Viewer, act auditlog.Act
 	}
 	var id int64
 	var evs []event
+	var hooks []hookEvent
 	err = s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 		n, err := getSMSNumber(ctx, tx, nid)
 		if err != nil {
@@ -708,6 +709,7 @@ func (s *Service) createExternal(ctx context.Context, v Viewer, act auditlog.Act
 			return err
 		}
 		evs = append(evs, conversationEvent(c))
+		hooks = externalHooks(c, true, 0, SenderAccount, "", now)
 		return auditlog.Write(ctx, tx, act, auditlog.Entry{Action: "chat.conversation_created", TargetType: "chat_conversation",
 			TargetID: idText(id), DepartmentID: dept, Details: map[string]any{"kind": KindExternal, "channel": ChannelSMS}})
 	})
@@ -715,6 +717,7 @@ func (s *Service) createExternal(ctx context.Context, v Viewer, act auditlog.Act
 		return Conversation{}, err
 	}
 	s.publish(ctx, evs)
+	s.emitHooks(ctx, hooks)
 	if strings.TrimSpace(in.Body) != "" {
 		if _, err := s.Send(ctx, v, act, id, SendInput{Body: in.Body}); err != nil {
 			return Conversation{}, err
@@ -748,6 +751,7 @@ func (s *Service) Receive(ctx context.Context, in channel.Inbound) error {
 		text = cut(text, MaxSMSRunes*2)
 	}
 	var evs []event
+	var hooks []hookEvent
 	var notify []int64
 	var conv conversationRow
 	replied := false
@@ -777,7 +781,8 @@ func (s *Service) Receive(ctx context.Context, in channel.Inbound) error {
 		err := tx.QueryRow(ctx, `SELECT c.id, c.contact_id FROM chat_conversations c JOIN chat_contacts ct ON ct.id = c.contact_id
 			WHERE c.kind = 'external' AND c.channel_address = ? AND c.state <> 'closed' AND ct.channel = ? AND ct.address = ?
 			AND ct.department_id IN (?, ?) ORDER BY c.id DESC LIMIT 1`, n.Number, ChannelSMS, from, depts[0], depts[len(depts)-1]).Scan(&id, &contact)
-		if errors.Is(err, sql.ErrNoRows) {
+		started := errors.Is(err, sql.ErrNoRows)
+		if started {
 			// A new conversation waits where the number sends it now.
 			r := s.routed(ctx, n)
 			dept := handlingDepartment(ctx, tx, r)
@@ -825,6 +830,7 @@ func (s *Service) Receive(ctx context.Context, in channel.Inbound) error {
 			return err
 		}
 		evs = append(evs, conversationEvent(c), messageEvent(c, m))
+		hooks = externalHooks(c, started, mid, SenderContact, from, now)
 		switch {
 		case IsOptOut(text) && !ct.OptedOut:
 			if err := setOptOut(ctx, tx, []string{n.Number}, ct.Address, &now); err != nil {
@@ -881,6 +887,7 @@ func (s *Service) Receive(ctx context.Context, in channel.Inbound) error {
 		return err
 	}
 	s.publish(ctx, evs)
+	s.emitHooks(ctx, hooks)
 	s.notify(ctx, conv, notify, nil)
 	if replied {
 		s.Wake()

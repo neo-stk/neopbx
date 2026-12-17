@@ -53,7 +53,10 @@ type Options struct {
 	// between two moments, which lets an SMS number's auto reply go out
 	// again (autoReply); nil sends no auto reply.
 	OpenBetween func(ctx context.Context, scheduleID string, from, to time.Time) (bool, error)
-	Now         func() time.Time
+	// Webhooks gets the events of external conversations (webhook.go);
+	// nil sends none.
+	Webhooks Emitter
+	Now      func() time.Time
 	// Archive is where the daily chat archive goes (archive.go); nil
 	// archives nothing.
 	Archive *Archive

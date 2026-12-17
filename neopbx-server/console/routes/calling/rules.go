@@ -19,6 +19,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
 	"github.com/neodeskapp/neopbx/neopbx-server/lines"
 	"github.com/neodeskapp/neopbx/neopbx-server/live"
+	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
 	"github.com/neodeskapp/neopbx/neopbx-server/sites"
 )
 
@@ -429,6 +430,22 @@ type dryRunTrunk struct {
 	// OutgoingOff marks an emergency call's trunk whose outgoing calls are
 	// off: tried only after every trunk with outgoing calls on (#1997).
 	OutgoingOff bool `json:"outgoing_off,omitempty"`
+	// SecondServer says what the call does with the line's second server,
+	// as lines.EmergencyHop says it: "after", "first" (emergency calls,
+	// while the line runs on it) or left out for a line without one.
+	SecondServer string `json:"second_server,omitempty"`
+}
+
+// onSecond reports a line that runs on its second server, from the phone
+// engine; nil when the engine is off.
+func (h *handlers) onSecond() func(string) bool {
+	if h.d.PBX == nil {
+		return nil
+	}
+	return func(id string) bool {
+		server, _ := h.d.PBX.ServerOf(id)
+		return server == pbx.ServerSecond
+	}
 }
 
 type dryRunDestination struct {
@@ -536,6 +553,8 @@ func (h *handlers) decide(w http.ResponseWriter, r *http.Request, emergencyOnly 
 		}
 	}
 	grants := authn.Grants(r)
+	onSecond := h.onSecond()
+	emergency := out.Emergency
 	rows := func(choices []engine.TrunkChoice) []dryRunTrunk {
 		out := []dryRunTrunk{}
 		for _, candidate := range choices {
@@ -544,6 +563,13 @@ func (h *handlers) decide(w http.ResponseWriter, r *http.Request, emergencyOnly 
 				row.TrunkID, row.TrunkName, row.Number = candidate.TrunkID, trunk.Name, candidate.Number
 				row.CallerID, row.CallerIDE164 = candidate.CallerID, candidate.CallerIDE164
 				row.CarriesCallerID = !trunk.HidesCallerID
+				// An outside call tries the second server after the line;
+				// an emergency call first while the line runs on it
+				var on func(string) bool
+				if emergency {
+					on = onSecond
+				}
+				row.SecondServer = lines.SecondServerOf(routing, candidate.TrunkID, on)
 			}
 			out = append(out, row)
 		}
@@ -883,8 +909,9 @@ func (h *handlers) emergencyPlan(r *http.Request) (emergencyPlanned, error) {
 			n, ok := routeutil.ParseID(id)
 			return ok && scope.Contains(n)
 		},
-		Callers: callers,
-		Sites:   siteList,
+		Callers:  callers,
+		Sites:    siteList,
+		OnSecond: h.onSecond(),
 	})
 	out := emergencyPlanned{Answer: plan, Routing: routing, CallersTotal: len(plan.Callers)}
 	if len(out.Answer.Callers) > emergencyCallersShown {

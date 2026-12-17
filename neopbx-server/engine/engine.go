@@ -121,6 +121,10 @@ type Config struct {
 	// calls skip it (emergency calls try it all the same). Nil treats
 	// every trunk as up.
 	TrunkDown func(trunkID string) bool
+	// OnSecondServer reports a line that runs on its second server
+	// (#213): an emergency call tries that server first and the line's
+	// first right after it. Nil for none.
+	OnSecondServer func(trunkID string) bool
 	// TrunkHeld reports a trunk a connection test holds while it sends
 	// the trunk's sign-in again (pbx.Service.HoldTrunk): the provider may
 	// refuse calls on it for a few seconds, so an outside call refused on

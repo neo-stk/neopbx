@@ -580,6 +580,10 @@ func New(o Options) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	if chatGroup != nil && o.Webhooks != nil {
+		// New conversations with people outside and their messages
+		chatGroup.Service.SetWebhooks(o.Webhooks)
+	}
 	if auth != nil {
 		if lp := startLivePush(d, auth); lp != nil {
 			chatGroup.SetOnline(lp.Connected)

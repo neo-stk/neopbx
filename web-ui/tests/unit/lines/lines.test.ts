@@ -8,6 +8,7 @@ import en from '../../../../neopbx-server/console/static/files/lang/en.json';
 import type { EmergencyCaller, EmergencyRoute } from '../../../src/lib/api/callrules.ts';
 import type { LineState } from '../../../src/lib/api/trunks.ts';
 import {
+	emergencyLinesText,
 	TEST_RESULT,
 	changesState,
 	emergencySiteCallerText,
@@ -211,6 +212,30 @@ describe('what an emergency call does', () => {
 		device_name: '',
 		caller_id: '+493023125005',
 		...c
+	});
+
+	test("names a line's second server after it, or first while the line runs on it (#2359)", () => {
+		const text = emergencyLinesText(
+			{
+				lines: [
+					{ trunk_id: '1', caller_id: '', last_resort: false, second_server: 'after' },
+					{ trunk_id: '2', caller_id: '', last_resort: false, second_server: 'first' },
+					{ trunk_id: '3', caller_id: '', last_resort: false }
+				]
+			},
+			lineName,
+			t,
+			tn
+		);
+		expect(text).toBe(
+			[
+				t('lines.emergency_second_after', { line: 'Main line' }),
+				t('lines.emergency_second_first', { line: 'Backup line' }),
+				'Sales line'
+			].join(t('lines.rule_then'))
+		);
+		expect(text).toContain('Main line and its second server');
+		expect(text).toContain('Backup line (its second server first)');
 	});
 
 	test('the server route alone is one plain sentence', () => {

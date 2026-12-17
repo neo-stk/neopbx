@@ -511,6 +511,38 @@ test.describe("A line's page", () => {
 		}
 	});
 
+	test('a line made by hand changes its From domain on its page, as set when it was added', async ({
+		page,
+		baseURL
+	}) => {
+		const name = 'From domain e2e';
+		const api = await ownerApi(baseURL!);
+		await removeTrunk(api, name);
+		const t = await write<{ id: string }>(api, 'POST', '/api/trunks', {
+			name,
+			template_id: 'generic',
+			transport: 'udp',
+			settings: { mode: 'address', host: '192.0.2.46', from_domain: 'sip.provider.example' }
+		});
+		try {
+			await open(page, `/admin/lines/providers/${t.id}`, name);
+			const field = page.getByLabel('From domain');
+			await expect(field).toHaveValue('sip.provider.example');
+			await field.fill('voice.provider.example');
+			const sent = nextRequest(page, 'PATCH', /\/api\/trunks\/\d+$/);
+			await page.getByRole('button', { name: 'Save changes' }).click();
+			expect(bodyOf(await sent)).toMatchObject({
+				settings: { host: '192.0.2.46', from_domain: 'voice.provider.example' }
+			});
+			await expect(toast(page, `${name} saved.`)).toBeVisible();
+			await page.reload();
+			await expect(page.getByLabel('From domain')).toHaveValue('voice.provider.example');
+			await expectNoAxeViolations(page);
+		} finally {
+			await removeTrunk(api, name);
+		}
+	});
+
 	test('departments and their limits are saved and shown', async ({ page, baseURL }) => {
 		const api = await ownerApi(baseURL!);
 		const id = await trunkId(api, 'Fernhill backup line');

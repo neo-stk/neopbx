@@ -636,6 +636,17 @@ type EmergencyHop struct {
 	// cannot carry the caller ID; the trunks a route adds by itself may
 	// (decision P42).
 	Chosen bool
+	// Second is the line's second server (Trunk.Second, #213): the hop
+	// dials SecondEndpoint. It comes right after the line's own hop.
+	Second bool
+}
+
+// Endpoint is the PJSIP endpoint the hop dials.
+func (h EmergencyHop) Endpoint() string {
+	if h.Second {
+		return SecondEndpoint(h.TrunkID)
+	}
+	return TrunkEndpoint(h.TrunkID)
 }
 
 // CarriesCallerID reports whether the trunk can send the caller ID a call

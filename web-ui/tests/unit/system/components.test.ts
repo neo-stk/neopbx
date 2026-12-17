@@ -68,6 +68,31 @@ describe('UpdatesTab', () => {
 		expect(await screen.findByRole('button', { name: 'Install 9.0.0…' })).toBeInTheDocument();
 		expect(screen.getByText('NeoPBX 9.0.0 is available.')).toBeInTheDocument();
 	});
+
+	test('says when the audio ports carry fewer calls than the call limits, and links to them', async () => {
+		server.reply(
+			'GET /api/system/updates',
+			ok({ ...updates.data, audio_ports_short: { calls: 5, limits: 30 } })
+		);
+		render(UpdatesTab);
+		expect(await screen.findByText('The audio ports are too few for the call limits')).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				/The audio ports carry 5 calls at once; the trunks' and bridges' call limits add up to 30\./
+			)
+		).toBeInTheDocument();
+		expect(screen.getByRole('link', { name: 'Change the audio ports' })).toHaveAttribute(
+			'href',
+			'/admin/settings/network#rtp-group'
+		);
+	});
+
+	test('says nothing about the audio ports when they carry the call limits', async () => {
+		server.reply('GET /api/system/updates', { body: updates });
+		render(UpdatesTab);
+		await screen.findByText(updates.data.version);
+		expect(screen.queryByText('The audio ports are too few for the call limits')).toBeNull();
+	});
 });
 
 describe('UpdatesTab on the VM image', () => {

@@ -161,6 +161,27 @@ describe('TryNumber', () => {
 		expect(rows[2]).not.toHaveTextContent(en.callrules.try_no_caller_id);
 	});
 
+	test("says when a line's second server comes, after it or first (#2359)", async () => {
+		const visible = dryRun.data.trunks[0]!;
+		const trunks = [
+			{ ...visible, skipped: '', second_server: 'first' },
+			{ ...visible, skipped: '', second_server: 'after' },
+			{ ...visible, skipped: '' }
+		];
+		serve(
+			at('GET', '/api/destinations', () => destinations),
+			at('POST', '/api/outbound-rules/dry-run', () => ({ ...dryRun, data: { ...dryRun.data, trunks } }))
+		);
+		render(TryNumber, { number: '03023125999' });
+		await screen.findByRole('option', { name: /200/ });
+		await fireEvent.click(screen.getByRole('button', { name: 'Try' }));
+		const rows = await screen.findAllByRole('listitem');
+		expect(rows[0]).toHaveTextContent(en.callrules.try_second_first);
+		expect(rows[1]).toHaveTextContent(en.callrules.try_second_after);
+		expect(rows[2]).not.toHaveTextContent(en.callrules.try_second_after);
+		expect(rows[2]).not.toHaveTextContent(en.callrules.try_second_first);
+	});
+
 	test('says a line that cannot send the caller ID shows its own number (P42a)', async () => {
 		const visible = dryRun.data.trunks[0]!;
 		const hiding = { ...visible, skipped: '', carries_caller_id: false, caller_id: '+493023125099' };

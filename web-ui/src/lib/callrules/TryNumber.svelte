@@ -204,6 +204,10 @@
 							{/if}
 							{#if tr.last_resort}<span class="muted">{t('callrules.try_last_resort')}</span>{/if}
 							{#if tr.outgoing_off}<span class="muted">{t('callrules.try_outgoing_off')}</span>{/if}
+							{#if tr.second_server === 'first'}<span class="muted">{t('callrules.try_second_first')}</span
+								>{:else if tr.second_server === 'after'}<span class="muted"
+									>{t('callrules.try_second_after')}</span
+								>{/if}
 						</li>
 					{/each}
 				</ol>

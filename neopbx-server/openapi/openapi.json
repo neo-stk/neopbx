@@ -75186,6 +75186,11 @@
           "outgoing_off": {
             "type": "boolean",
             "description": "True for a trunk of an emergency call whose outgoing calls are off and that nobody chose for emergency calls: it is tried only after every trunk with outgoing calls on. Left out when false."
+          },
+          "second_server": {
+            "type": "string",
+            "enum": ["after", "first"],
+            "description": "What the call does with the line's second server: after, right after the line; first, first while the line runs on it (emergency calls), the line right after. Left out for a line without one, and outside trunk.view."
           }
         }
       },
@@ -75455,6 +75460,11 @@
           "hides_caller_id": {
             "type": "boolean",
             "description": "True for a line that cannot send the emergency caller ID (chosen before that was refused): its calls show the line's own number, whatever caller_id says. Left out when false."
+          },
+          "second_server": {
+            "type": "string",
+            "enum": ["after", "first"],
+            "description": "What the call does with the line's second server: after, right after the line; first, first while the line runs on it, the line right after. Left out for a line without one, and for a line the person may not see."
           }
         }
       },
@@ -86166,6 +86176,7 @@
               "route_points",
               "voicemail",
               "fax",
+              "chat",
               "reports",
               "accounts",
               "security",
@@ -94229,7 +94240,8 @@
           "last_result",
           "progress",
           "previous_version",
-          "can_upload"
+          "can_upload",
+          "audio_ports_short"
         ],
         "additionalProperties": false,
         "properties": {
@@ -94334,9 +94346,39 @@
           "can_upload": {
             "type": "boolean",
             "description": "The VM image only: the server takes an update file (upload)."
+          },
+          "audio_ports_short": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AudioPortsShort"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The audio port range carries fewer calls at once than the enabled trunks' and bridges' call limits add up to (decision P96); null when it carries them all. Admin Home names the same state (rtp_too_small)."
           }
         },
         "description": "The running version, what is available and how it gets installed."
+      },
+      "AudioPortsShort": {
+        "type": "object",
+        "required": [
+          "calls",
+          "limits"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "calls": {
+            "type": "integer",
+            "description": "How many calls the audio port range carries at once."
+          },
+          "limits": {
+            "type": "integer",
+            "description": "What the enabled trunks' and bridges' call limits add up to."
+          }
+        },
+        "description": "An audio port range too small for the call limits."
       },
       "UpdateProgress": {
         "type": "object",
