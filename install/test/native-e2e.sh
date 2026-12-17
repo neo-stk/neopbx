@@ -601,8 +601,8 @@ meetings_update on
 wait_for "neopbx-livekit.service runs again" 60 livekit_active
 bash "$manager" uninstall --purge --yes >/dev/null
 ! livekit_active && [ ! -e /etc/systemd/system/neopbx-livekit.service ] && [ ! -e /opt/neopbx/livekit ] &&
-	[ ! -e /run/credentials/neopbx-livekit.service ] || fail "uninstall --purge left LiveKit behind"
-pass "uninstall --purge stops LiveKit and removes its unit, binary and credentials"
+	[ ! -e /run/neopbx-livekit ] || fail "uninstall --purge left LiveKit behind"
+pass "uninstall --purge stops LiveKit and removes its unit, binary and runtime folder with the copy of its configuration"
 
 step "the first-run setup asks for its code while no owner exists (#135)"
 bash "$repo/install/install.sh" --native --from "$work/a" --no-setup --yes >"$work/install3.out" 2>&1 || {

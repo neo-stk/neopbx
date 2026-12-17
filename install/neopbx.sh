@@ -1251,8 +1251,12 @@ renew_keeper() {
 # SFU, from its release binary, pinned here by version and SHA-256. Dial-in
 # by phone (LiveKit SIP) and recordings (Egress) need the Docker install
 # for now (#2257). The unit runs as a user systemd makes for each start
-# (DynamicUser), which cannot read the server's data or settings; systemd
-# hands it livekit.yaml, which the server writes, as a credential.
+# (DynamicUser), which cannot read the server's data or settings. Before
+# each start a step of the unit that runs as root copies livekit.yaml,
+# which the server writes, into the unit's own runtime folder, which only
+# that user enters and which goes when the unit stops. No credentials:
+# systemd cannot hand them over in a container (Docker; a Proxmox LXC
+# install is common for a PBX), and this works there too.
 #
 # What LiveKit runs is in the state file: livekit_started holds the SHA-256
 # of the binary and of livekit.yaml the script last started it with,
@@ -1269,6 +1273,8 @@ LIVEKIT_RELEASES=https://github.com/livekit/livekit/releases/download
 LIVEKIT_DIR=$OPT/livekit
 LIVEKIT_UNIT=neopbx-livekit.service
 LIVEKIT_CONFIG=$DATA/meetings/livekit.yaml
+# The unit's runtime folder, under /run
+LIVEKIT_RUN=neopbx-livekit
 NEW_LIVEKIT=""
 
 # on_off KEY: the setting is on in the settings file
@@ -1447,11 +1453,14 @@ Wants=network-online.target
 [Service]
 Type=simple
 # A user of its own for each start: it reaches neither the server's data
-# nor its settings. systemd reads the configuration the server writes and
-# hands it over.
+# nor its settings. The step with "+" runs as root, outside the sandbox,
+# and copies the configuration the server writes into the unit's runtime
+# folder (0700, the unit's user's; gone when it stops).
 DynamicUser=yes
-LoadCredential=livekit.yaml:$LIVEKIT_CONFIG
-ExecStart=$LIVEKIT_DIR/livekit-server --config /run/credentials/$LIVEKIT_UNIT/livekit.yaml
+RuntimeDirectory=$LIVEKIT_RUN
+RuntimeDirectoryMode=0700
+ExecStartPre=+/usr/bin/install -m 0644 $LIVEKIT_CONFIG %t/$LIVEKIT_RUN/livekit.yaml
+ExecStart=$LIVEKIT_DIR/livekit-server --config %t/$LIVEKIT_RUN/livekit.yaml
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=20

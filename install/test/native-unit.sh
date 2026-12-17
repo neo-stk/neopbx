@@ -797,9 +797,10 @@ check "meetings alone pass" "0 " "$? $out"
 unit=$(livekit_unit)
 check "LiveKit runs as a user of its own start, not the server's" "yes no" \
 	"$(grep -qx 'DynamicUser=yes' <<<"$unit" && echo yes || echo no) $(grep -qE '^(User|Group|SupplementaryGroups)=' <<<"$unit" && echo yes || echo no)"
-check "systemd hands it the server's configuration as a credential" \
-	"LoadCredential=livekit.yaml:/var/lib/neopbx/meetings/livekit.yaml|ExecStart=/opt/neopbx/livekit/livekit-server --config /run/credentials/neopbx-livekit.service/livekit.yaml" \
-	"$(grep -E '^(LoadCredential|ExecStart)=' <<<"$unit" | paste -sd '|')"
+check "a step as root copies the server's configuration into the unit's own runtime folder" \
+	"RuntimeDirectory=neopbx-livekit|RuntimeDirectoryMode=0700|ExecStartPre=+/usr/bin/install -m 0644 /var/lib/neopbx/meetings/livekit.yaml %t/neopbx-livekit/livekit.yaml|ExecStart=/opt/neopbx/livekit/livekit-server --config %t/neopbx-livekit/livekit.yaml" \
+	"$(grep -E '^(RuntimeDirectory|RuntimeDirectoryMode|ExecStartPre|ExecStart)=' <<<"$unit" | paste -sd '|')"
+check "and no credentials, which systemd cannot hand over in a container" "" "$(grep -E '^(LoadCredential|SetCredential|ImportCredential)' <<<"$unit")"
 check "LiveKit holds no capability" "CapabilityBoundingSet=" "$(grep '^CapabilityBoundingSet' <<<"$unit")"
 
 # The release tarball from --from, checked against the pin

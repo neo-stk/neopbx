@@ -289,9 +289,11 @@ update starts it again when they changed (that ends no call), and LiveKit then r
 configuration the server writes.
 
 - The unit runs as a user systemd makes for each start (`DynamicUser=yes`), not the server's: it
-  cannot read the server's database, settings or data folder. systemd reads the `livekit.yaml` the
-  server writes into `/var/lib/neopbx/meetings` and hands it over as a credential
-  (`LoadCredential=`). LiveKit writes no files. `NEOPBX_MEETINGS_CONFIG_DIR` stays at that folder.
+  cannot read the server's database, settings or data folder. Before each start a step of the unit
+  that runs as root copies the `livekit.yaml` the server writes into `/var/lib/neopbx/meetings` to
+  the unit's runtime folder `/run/neopbx-livekit` (0700, the unit's user's; gone when it stops).
+  This works in a container too, where systemd cannot hand over credentials. LiveKit writes no
+  files. `NEOPBX_MEETINGS_CONFIG_DIR` stays at that folder.
 - It holds no capability, and its API listens on 127.0.0.1:7880 only, behind the server; its media
   use UDP 50000 to 50999 and TCP 7881 on every address (open them in the firewall). Without a
   capability it cannot take a port below 1024, so the install refuses such a
