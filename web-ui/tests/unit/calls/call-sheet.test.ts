@@ -84,3 +84,46 @@ test('a call without a summary has no quality section', async () => {
 	await screen.findByText('Not answered');
 	expect(screen.queryByTestId('leg-quality')).toBeNull();
 });
+
+test('a queue call that asked the caller to agree shows its recording and queue steps in words', async () => {
+	const en = JSON.parse(
+		fs.readFileSync(
+			path.resolve(__dirname, '../../../../neopbx-server/console/static/files/lang/en.json'),
+			'utf8'
+		)
+	);
+	setStrings('en', 'ltr', en);
+	const seg = (kind: string, result: string, from: string, to: string) => ({
+		...answered.segments[0],
+		kind,
+		result,
+		started_at: `2026-12-04T08:${from}.000Z`,
+		ended_at: `2026-12-04T08:${to}.000Z`
+	});
+	await show({
+		...answered,
+		segments: [
+			seg('queue', 'answered', '01:13', '01:15'),
+			seg('queue_offer', 'answered', '01:15', '01:17'),
+			seg('recording', 'agreed', '01:17', '01:23'),
+			seg('recording', 'not_agreed', '01:17', '01:23'),
+			seg('recording_paused', 'resumed', '02:00', '02:10')
+		]
+	});
+	const list = await screen.findByRole('list', { name: 'Steps' });
+	const text = list.textContent ?? '';
+	for (const words of [
+		'Queue',
+		'Offered to an agent',
+		'Recording',
+		'caller agreed',
+		'caller did not agree',
+		'Recording paused',
+		'resumed'
+	]) {
+		expect(text).toContain(words);
+	}
+	for (const raw of ['queue_offer', 'not_agreed', 'recording_paused']) {
+		expect(text).not.toContain(raw);
+	}
+});
