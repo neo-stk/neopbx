@@ -337,6 +337,11 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	if err := qs.Manager.Attach(ctx, svc.Engine()); err != nil {
 		log.Printf("WARN: the queues could not start in the call engine: %v", err)
 	}
+	if flows != nil {
+		if err := flows.SweepVarsAfterStart(ctx, svc.Engine(), callflows.VarsSweepDelay); err != nil {
+			log.Printf("WARN: call flows: the sweep of ended calls' variables could not be set up: %v", err)
+		}
+	}
 	if !cfg.AsteriskSimulated {
 		log.Printf("Asterisk: configuration in %s, ARI at %s, control socket %s", cfg.AsteriskConfigDir, cfg.AsteriskARIURL, cfg.AsteriskControl)
 	}

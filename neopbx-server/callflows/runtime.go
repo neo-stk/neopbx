@@ -132,6 +132,10 @@ type Speech interface {
 type Runtime struct {
 	Flows   Flows
 	Speaker Speaker
+	// Vars keeps the variables of the calls in flows for a restart
+	// (#2016); nil keeps them in the snapshot, which then holds nothing
+	// from the caller or from outside.
+	Vars VarStore
 	// Requests sends HTTP requests; nil makes every request take "error".
 	Requests Requester
 	// Lookups are the lookup providers by name.

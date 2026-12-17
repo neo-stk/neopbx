@@ -4,6 +4,7 @@ package calls_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/callflows"
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls/sandbox"
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
@@ -948,5 +950,95 @@ func TestACallHeldThroughTheAPIGoesOnAcrossARestart(t *testing.T) {
 	must(t, target.HearsOnly(ctx, a1.Tone()))
 	must(t, out.Hangup(ctx))
 	must(t, target.WaitEnded(ctx))
+	pbx.AssertIdle(ctx)
+}
+
+// A caller who entered a number in a call flow and waits in its menu at a
+// server restart goes on in it (#2016) with what they entered, which the
+// server kept sealed in its database (the server's variable store): the
+// menu plays again, and the flow's condition on the number puts the caller
+// through to bob.
+func TestACallerInAFlowKeepsWhatTheyEnteredAcrossARestart(t *testing.T) {
+	t.Parallel()
+	cfg := func(v any) json.RawMessage { b, _ := json.Marshal(v); return b }
+	d := callflows.Document{Format: callflows.Format, Version: callflows.FormatVersion,
+		Variables: []callflows.Variable{{Name: "code", Type: "string"}},
+		Nodes: []callflows.Node{
+			{ID: "start", Type: callflows.TypeStart, Config: cfg(callflows.StartConfig{})},
+			{ID: "pin", Type: callflows.TypeInput, Config: cfg(callflows.InputConfig{Prompts: []callflows.Item{{Prompt: "flow.enter_digits"}},
+				Variable: "code", MinDigits: 4, MaxDigits: 8, StopKey: "#", TimeoutSeconds: 10, DigitTimeoutSeconds: 5})},
+			{ID: "menu", Type: callflows.TypeMenu, Config: cfg(callflows.MenuConfig{Prompts: []callflows.Item{{Prompt: "ivr.welcome"}},
+				Options: []string{"1"}, TimeoutSeconds: 20, Repeats: 1, MaxInvalid: 2})},
+			{ID: "known", Type: callflows.TypeCondition, Config: cfg(callflows.ConditionConfig{Branches: []callflows.Branch{
+				{ID: "yes", When: "code == '4711'"}}})},
+			{ID: "bob", Type: callflows.TypeTransfer, Config: cfg(callflows.TransferConfig{Target: "destination",
+				Destination: &calling.Destination{Kind: calling.KindExtension, ID: "bob"}})},
+			{ID: "bye", Type: callflows.TypeDisconnect, Config: cfg(callflows.DisconnectConfig{Prompts: []callflows.Item{{Prompt: "general.goodbye"}}})},
+		},
+		Edges: []callflows.Edge{
+			{From: "start", Port: "next", To: "pin"},
+			{From: "pin", Port: "valid", To: "menu"}, {From: "pin", Port: "invalid", To: "bye"}, {From: "pin", Port: "timeout", To: "bye"},
+			{From: "menu", Port: "1", To: "known"}, {From: "menu", Port: "timeout", To: "bye"}, {From: "menu", Port: "invalid", To: "bye"},
+			{From: "known", Port: "yes", To: "bob"}, {From: "known", Port: "else", To: "bye"},
+		}}
+	prog, fs := callflows.Check(d, callflows.Env{})
+	if callflows.HasErrors(fs) {
+		t.Fatalf("the flow has problems: %+v", fs)
+	}
+	flows := flowStore{1: {Flow: callflows.Flow{ID: 1, Number: "700", DepartmentID: 1, PublishedVersion: 1}, Program: prog}}
+	speaker := callflows.ToneSpeaker{Dir: flowToneDir, Tones: map[string]float64{"ivr.welcome": flowMenuTone,
+		"flow.enter_digits": flowInputTone, "general.goodbye": flowByeTone}}
+	db := storetest.Migrated(t)
+	vars, err := callflows.NewDBVars(db, "server secret of the farm test")
+	must(t, err)
+	rt := &callflows.Runtime{Flows: flows, Speaker: speaker, Vars: vars}
+	s := flowOutsideSetup("")
+	s.Engine = func(p *calls.PBX, cfg *engine.Config) {
+		dests := engine.NewDestinations(20 * time.Second)
+		forwarding.Register(dests, forwarding.Options{Source: forwarding.NewMemorySource()})
+		dests.Register(callflows.Kind, rt)
+		cfg.Destinations = dests
+	}
+	pbx := calls.Start(t, s)
+	t.Cleanup(rt.Wait)
+	files := map[string][]byte{}
+	for _, hz := range speaker.Frequencies() {
+		files[fmt.Sprintf("neopbx/flow-test/%d.wav", int(hz))] = sandbox.ToneWAV([]float64{hz}, 4*time.Second)
+	}
+	must(t, pbx.Asterisk.Put(pbx.Context(), sandbox.Upload{Dir: "/var/lib", Files: files}))
+	ctx := pbx.WaitRegistered()
+	outside, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "outside")
+	must(t, err)
+	out, err := outside.Dial(ctx, flowDID)
+	must(t, err)
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.Hears(ctx, flowInputTone))
+	must(t, out.SendDTMF(ctx, "4711#"))
+	must(t, out.Hears(ctx, flowMenuTone))
+	time.Sleep(time.Second)
+
+	pbx.StopEngine()
+	pbx.StartEngine()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	// The new engine plays the menu again; the key reaches it
+	time.Sleep(4 * time.Second)
+	must(t, out.Hears(ctx, flowMenuTone))
+	must(t, out.SendDTMF(ctx, "1"))
+	in, err := pbx.Phone("b1").WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.HearsOnly(ctx, pbx.Phone("b1").Tone()))
+	must(t, in.HearsOnly(ctx, outside.Tone()))
+	// Once the call left the flow its variables are gone
+	if ids, err := vars.CallsWithVars(ctx); err != nil || len(ids) != 0 {
+		t.Errorf("variables kept after the flow: %v %v", ids, err)
+	}
+	must(t, out.Hangup(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	if seg := flowSegment(t, rec); seg.Result != callflows.ResultTransfer || seg.Detail != "start,pin,menu,known,bob" {
+		t.Errorf("segment %+v", seg)
+	}
 	pbx.AssertIdle(ctx)
 }

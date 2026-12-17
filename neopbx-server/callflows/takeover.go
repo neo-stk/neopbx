@@ -19,11 +19,12 @@ import (
 // starts again: its prompts play from their start, and its keys are asked
 // for anew. A step that does something only once (a request, a lookup, a
 // mail, a recording, speech recognition), a flow run by another one or
-// one going on after a call it put through is not handed over, and neither
-// is a flow that holds anything the caller entered or that came from
-// outside (app.outside): the snapshot is an Asterisk global any dialplan
-// could read, and holds no such value. A test call of a draft is not
-// handed over either.
+// one going on after a call it put through is not handed over. The
+// variables live in the server's database (Runtime.Vars, sealed), never in
+// the snapshot, which is an Asterisk global any dialplan could read.
+// Without that store the snapshot carries them, and a flow that holds
+// anything the caller entered or that came from outside (app.outside) is
+// not handed over. A test call of a draft is not handed over either.
 
 // takeoverMaxVars is the most the variables may take in a snapshot: a
 // flow that keeps more (a long answer of a request) is not handed over.
@@ -31,17 +32,19 @@ const takeoverMaxVars = 8 << 10
 
 // takeoverState is what a call in a flow needs to go on.
 type takeoverState struct {
-	Node      string                     `json:"node"`
-	Playback  string                     `json:"playback,omitempty"`
-	Vars      map[string]json.RawMessage `json:"vars,omitempty"`
-	Loops     map[string]int             `json:"loops,omitempty"`
-	Path      []string                   `json:"path,omitempty"`
-	Steps     int                        `json:"steps"`
-	Languages []string                   `json:"languages,omitempty"`
-	Entered   time.Time                  `json:"entered"`
-	Duration  time.Duration              `json:"duration"`
-	Used      time.Duration              `json:"used,omitempty"`
-	Limit     time.Duration              `json:"limit,omitempty"`
+	Node     string                     `json:"node"`
+	Playback string                     `json:"playback,omitempty"`
+	Vars     map[string]json.RawMessage `json:"vars,omitempty"`
+	// Kept: the variables are in Runtime.Vars, not here.
+	Kept      bool           `json:"kept,omitempty"`
+	Loops     map[string]int `json:"loops,omitempty"`
+	Path      []string       `json:"path,omitempty"`
+	Steps     int            `json:"steps"`
+	Languages []string       `json:"languages,omitempty"`
+	Entered   time.Time      `json:"entered"`
+	Duration  time.Duration  `json:"duration"`
+	Used      time.Duration  `json:"used,omitempty"`
+	Limit     time.Duration  `json:"limit,omitempty"`
 	// Visits, CallSteps, Draft and Language are the call's values of the
 	// flows.
 	Visits    string `json:"visits,omitempty"`
@@ -71,27 +74,35 @@ func (a *app) takeoverSafe() bool {
 // over a restart.
 func (a *app) TakeoverSnapshot() (engine.Ref, []byte, []*engine.Leg, bool) {
 	c := a.call
-	if c == nil || c.Ended() || a.afterCall != "" || a.p == nil || a.outside || !a.takeoverSafe() ||
+	if c == nil || c.Ended() || a.afterCall != "" || a.p == nil || (a.outside && a.r.Vars == nil) || !a.takeoverSafe() ||
 		len(stackOf(c)) > 0 || c.Value(valueInputs) != nil || c.Value(valueResume) != nil || c.Value(valueDraft) != nil {
 		return engine.Ref{}, nil, nil, false
 	}
 	st := takeoverState{Node: a.node.ID, Playback: string(a.playback), Loops: a.loops, Path: a.path, Steps: a.steps,
 		Languages: a.languages, Entered: a.entered, Duration: a.duration, Used: a.budget.used, Limit: a.budget.limit,
 		Visits: c.StringValue(valueVisits), CallSteps: c.StringValue(valueCallSteps), Language: c.StringValue(engine.ValueLanguage)}
-	size := 0
-	for name, v := range a.vars {
-		b, err := json.Marshal(v)
-		if err != nil {
+	if a.r.Vars != nil {
+		// In the server's database; the snapshot names no variable
+		if !a.keepVars(c) {
 			return engine.Ref{}, nil, nil, false
 		}
-		size += len(name) + len(b)
-		if size > takeoverMaxVars {
-			return engine.Ref{}, nil, nil, false
+		st.Kept = true
+	} else {
+		size := 0
+		for name, v := range a.vars {
+			b, err := json.Marshal(v)
+			if err != nil {
+				return engine.Ref{}, nil, nil, false
+			}
+			size += len(name) + len(b)
+			if size > takeoverMaxVars {
+				return engine.Ref{}, nil, nil, false
+			}
+			if st.Vars == nil {
+				st.Vars = map[string]json.RawMessage{}
+			}
+			st.Vars[name] = b
 		}
-		if st.Vars == nil {
-			st.Vars = map[string]json.RawMessage{}
-		}
-		st.Vars[name] = b
 	}
 	b, err := json.Marshal(st)
 	if err != nil {
@@ -139,7 +150,15 @@ func (a *app) Resume(c *engine.Call, state []byte, _ []*engine.Leg) {
 	for k, v := range a.p.Defaults {
 		a.vars[k] = v
 	}
-	for name, raw := range st.Vars {
+	raws := st.Vars
+	if st.Kept {
+		var ok bool
+		if raws, ok = a.loadVars(c); !ok {
+			a.stop(c, ResultError, "restart: the variables cannot be read")
+			return
+		}
+	}
+	for name, raw := range raws {
 		var x any
 		if json.Unmarshal(raw, &x) != nil {
 			continue
@@ -177,6 +196,65 @@ func (a *app) Resume(c *engine.Call, state []byte, _ []*engine.Leg) {
 	}
 	a.trace(c, "entered", "restart", "")
 	a.goTo(c, st.Node)
+}
+
+// keepVars writes the flow's variables to Runtime.Vars when they changed
+// since the last write, and once that the call leaves the flow they go.
+// It reports false when they could not be written: the call is not handed
+// over then.
+func (a *app) keepVars(c *engine.Call) bool {
+	b, err := json.Marshal(a.vars)
+	if err != nil {
+		return false
+	}
+	if string(b) == a.varsKept {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), varsTimeout)
+	defer cancel()
+	if err := a.r.Vars.SaveVars(ctx, c.ID, b); err != nil {
+		c.Logger().Warn("could not keep the flow's variables for a restart", "err", err)
+		return false
+	}
+	if a.varsKept == "" {
+		c.OnEnd(func(c *engine.Call) { a.dropVars(c) })
+	}
+	a.varsKept = string(b)
+	return true
+}
+
+// dropVars removes the variables Runtime.Vars keeps for the call.
+func (a *app) dropVars(c *engine.Call) {
+	if a.r.Vars == nil || a.varsKept == "" {
+		return
+	}
+	a.varsKept = ""
+	ctx, cancel := context.WithTimeout(context.Background(), varsTimeout)
+	defer cancel()
+	if err := a.r.Vars.DeleteVars(ctx, c.ID); err != nil {
+		c.Logger().Warn("could not remove the flow's variables; the sweep after the next start does", "err", err)
+	}
+}
+
+// loadVars reads the variables Runtime.Vars kept for the call.
+func (a *app) loadVars(c *engine.Call) (map[string]json.RawMessage, bool) {
+	if a.r.Vars == nil {
+		return nil, false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), varsTimeout)
+	defer cancel()
+	b, ok, err := a.r.Vars.LoadVars(ctx, c.ID)
+	if err != nil {
+		c.Logger().Warn("could not read the flow's variables after a restart", "err", err)
+		return nil, false
+	}
+	out := map[string]json.RawMessage{}
+	if ok && json.Unmarshal(b, &out) != nil {
+		return nil, false
+	}
+	a.varsKept = string(b)
+	c.OnEnd(func(c *engine.Call) { a.dropVars(c) })
+	return out, true
 }
 
 var _ engine.AppTakeover = (*app)(nil)

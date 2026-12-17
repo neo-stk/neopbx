@@ -86,6 +86,8 @@ type app struct {
 	outside bool
 	// call is the call in the flow, for its takeover snapshot.
 	call *engine.Call
+	// varsKept is the JSON of the variables last written to Runtime.Vars.
+	varsKept string
 }
 
 func (a *app) Name() string { return "call_flow" }
@@ -1081,6 +1083,8 @@ func (a *app) stopRecording(c *engine.Call, keep bool) (string, time.Duration) {
 }
 
 func (a *app) Leave(c *engine.Call) {
+	// The variables kept for a restart go with the flow (#2016)
+	a.dropVars(c)
 	if a.question {
 		a.consent(c, "no_answer")
 	}

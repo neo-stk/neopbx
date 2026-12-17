@@ -181,6 +181,50 @@ type harness struct {
 	done  chan struct{}
 	// down makes the flows unreadable, as a database that does not answer.
 	down atomic.Bool
+	vars *memVars
+}
+
+// memVars keeps the flows' variables in memory, as the server's table.
+type memVars struct {
+	mu   sync.Mutex
+	rows map[string][]byte
+}
+
+func (m *memVars) SaveVars(_ context.Context, id string, vars []byte) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.rows[id] = append([]byte(nil), vars...)
+	return nil
+}
+
+func (m *memVars) LoadVars(_ context.Context, id string) ([]byte, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	b, ok := m.rows[id]
+	return b, ok, nil
+}
+
+func (m *memVars) DeleteVars(_ context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.rows, id)
+	return nil
+}
+
+func (m *memVars) CallsWithVars(context.Context) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var ids []string
+	for id := range m.rows {
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+func (m *memVars) count() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return len(m.rows)
 }
 
 // flakyFlows are the test's flows, unreadable while down is set.
@@ -241,7 +285,8 @@ func newHarness(t *testing.T, docs ...Document) *harness {
 			Destination: engine.Ref{Kind: Kind, ID: "1"}}},
 	}
 	h.routing = routing
-	h.rt = &Runtime{Flows: flakyFlows{h}, Speaker: ToneSpeaker{Dir: "/t", Tones: tones}, Requests: h.requests,
+	h.vars = &memVars{rows: map[string][]byte{}}
+	h.rt = &Runtime{Flows: flakyFlows{h}, Vars: h.vars, Speaker: ToneSpeaker{Dir: "/t", Tones: tones}, Requests: h.requests,
 		Lookups: map[string]LookupProvider{"phonebook": phonebook{"+493023125017": {Name: "Ben Schulz", Company: "Fernhill IT"}}},
 		Mailer:  h.mailer,
 		Outbox:  &scriptMessages{},

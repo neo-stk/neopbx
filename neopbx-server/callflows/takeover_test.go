@@ -121,11 +121,16 @@ func outsideFlow(typ string, cfg any, ports ...string) Document {
 	return f.Document
 }
 
-// A flow that holds anything the caller entered or that came from outside
-// (an input, a request, a lookup, speech) is not handed over a restart:
-// no snapshot holds such a value (#2016).
-func TestAFlowWithTheCallersOrOutsideDataIsNotHandedOver(t *testing.T) {
-	for _, tc := range []struct {
+// outsideCases are flows that take something from the caller or from
+// outside (an input, a request, a lookup, speech) and then wait in a menu.
+func outsideCases() []struct {
+	name   string
+	doc    Document
+	secret string
+	before func(h *harness)
+	after  func(h *harness)
+} {
+	return []struct {
 		name   string
 		doc    Document
 		secret string
@@ -143,11 +148,19 @@ func TestAFlowWithTheCallersOrOutsideDataIsNotHandedOver(t *testing.T) {
 				h.requests.mu.Unlock()
 			}, nil},
 		{"lookup", outsideFlow(TypeLookup, LookupConfig{Provider: "phonebook", Number: "caller.number", NameVariable: "customer"},
-			"found", "not_found"), "Ben Schulz", nil, nil},
+			"found", "not_found"), "Fernhill IT", nil, nil},
 		{"speech", outsideFlow(TypeSpeechInput, SpeechInputConfig{Variable: "said", TimeoutSeconds: 5}, "recognized", "no_match", "error"),
 			"my account number", func(h *harness) { h.rt.Speech = speech{heard: "my account number"} },
 			func(h *harness) { h.advance(20 * time.Second) }},
-	} {
+	}
+}
+
+// A flow that took something from the caller or from outside goes on
+// across a restart with its variables kept in the server's database: no
+// snapshot holds such a value, and they are gone once the call ends
+// (#2016).
+func TestAFlowWithTheCallersOrOutsideDataKeepsItOutOfTheSnapshot(t *testing.T) {
+	for _, tc := range outsideCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t, tc.doc)
 			if tc.before != nil {
@@ -158,9 +171,52 @@ func TestAFlowWithTheCallersOrOutsideDataIsNotHandedOver(t *testing.T) {
 				tc.after(h)
 			}
 			h.advance(time.Second)
-			if !strings.HasSuffix(h.ports(), "menu") && !strings.Contains(h.ports(), "step.") {
-				t.Fatalf("the flow did not reach the menu: %s", h.ports())
+			snapshot := false
+			for name, v := range h.ast.Globals("NPBX_ADOPT") {
+				if strings.Contains(v, tc.secret) {
+					t.Fatalf("%s holds %q: %.200s", name, tc.secret, v)
+				}
+				if strings.HasPrefix(name, engine.SnapshotVar("")) {
+					snapshot = true
+					if strings.Contains(v, `"vars"`) {
+						t.Fatalf("the snapshot names variables: %.300s", v)
+					}
+				}
 			}
+			if !snapshot || h.vars.count() != 1 {
+				t.Fatalf("snapshot %v, %d calls with kept variables", snapshot, h.vars.count())
+			}
+			before := len(h.plays())
+			h.restart()
+			if got := h.plays(); len(got) != before+1 {
+				t.Fatalf("the menu does not ask again after the restart: %v", got)
+			}
+			h.trunk.HangUp()
+			h.settle()
+			if n := h.vars.count(); n != 0 {
+				t.Errorf("%d calls keep variables after the end", n)
+			}
+			h.clean()
+		})
+	}
+}
+
+// Without a store for the variables a flow that took something from the
+// caller or from outside is not handed over: the snapshot would carry it
+// (#2016).
+func TestWithoutAVariableStoreAFlowWithOutsideDataIsNotHandedOver(t *testing.T) {
+	for _, tc := range outsideCases() {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t, tc.doc)
+			h.rt.Vars = nil
+			if tc.before != nil {
+				tc.before(h)
+			}
+			h.callIn()
+			if tc.after != nil {
+				tc.after(h)
+			}
+			h.advance(time.Second)
 			for name, v := range h.ast.Globals("NPBX_ADOPT") {
 				if strings.Contains(v, tc.secret) {
 					t.Fatalf("%s holds %q: %.200s", name, tc.secret, v)
@@ -176,6 +232,40 @@ func TestAFlowWithTheCallersOrOutsideDataIsNotHandedOver(t *testing.T) {
 			}
 		})
 	}
+}
+
+// What the caller entered is still there after a restart: the input's
+// digits decide a later condition (#2016).
+func TestAnInputHoldsAcrossARestart(t *testing.T) {
+	f := newFlow().variable("pin", "string", "").
+		node("start", TypeStart, StartConfig{}).
+		node("in", TypeInput, InputConfig{Prompts: prompt("flow.enter_digits"), Variable: "pin", MinDigits: 4, MaxDigits: 6,
+			StopKey: "#", TimeoutSeconds: 5}).
+		node("menu", TypeMenu, MenuConfig{Prompts: prompt("ivr.option_sales"), Options: []string{"1", "2"}, TimeoutSeconds: 30, MaxInvalid: 2}).
+		node("known", TypeCondition, ConditionConfig{Branches: []Branch{{ID: "yes", When: "pin == '4711'"}}}).
+		node("bob", TypeTransfer, TransferConfig{Target: "number", Number: "202"}).
+		node("bye", TypeDisconnect, bye()).
+		edge("start", "next", "in").edge("in", "valid", "menu").edge("in", "invalid", "bye").edge("in", "timeout", "bye").
+		edge("menu", "1", "known").edge("menu", "2", "bye").edge("menu", "timeout", "bye").edge("menu", "invalid", "bye").
+		edge("known", "yes", "bob").edge("known", "else", "bye")
+	h := newHarness(t, f.Document)
+	h.callIn()
+	h.advance(time.Second)
+	h.trunk.SendDTMF("4711#")
+	h.advance(time.Second)
+	h.restart()
+	h.advance(time.Second)
+	h.trunk.SendDTMF("1")
+	h.settle()
+	if !h.bob.Ringing() {
+		t.Fatalf("the pin was lost across the restart: %s", h.ports())
+	}
+	h.trunk.HangUp()
+	h.settle()
+	if n := h.vars.count(); n != 0 {
+		t.Errorf("%d calls keep variables after the call left the flow", n)
+	}
+	h.clean()
 }
 
 // A flow deleted while the server was away tells the caller at once that
