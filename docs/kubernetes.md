@@ -142,9 +142,12 @@ kubectl -n neopbx port-forward svc/neopbx 3376:console
 ```
 
 Open `http://127.0.0.1:3376`. The output from Helm gives the command to read the first
-password. The startup probe reads the Secret from its private mount and submits setup over
-loopback. The password stays out of Helm values and logs. Sign in as `owner`, change the
-password, then delete the Secret. An existing account is left alone at the next start.
+password. The startup probe reads the Secret from its mount and submits setup over loopback.
+The first-run setup asks for the same password as its setup code (`NEOPBX_SETUP_CODE_FILE`), so
+nobody who reaches the Pod before the probe can make the owner; the server's account reads the
+Secret for that, so it is mounted readable (0444) into the server's container only. The password
+stays out of Helm values and logs. Sign in as `owner`, change the password, then delete the
+Secret. An existing account is left alone at the next start.
 
 ### HTTPS
 

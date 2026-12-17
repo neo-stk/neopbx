@@ -24,7 +24,7 @@ name: neopbx
 # The server's image, which the services that run it name by its anchor.
 # The tag is on this line alone, away from the services, so the version
 # bump on main does not touch lines a change to a service edits.
-x-server-image: &server-image ${SERVER_IMAGE:-ghcr.io/neodeskapp/neopbx}:${SERVER_TAG:-0.0.581}
+x-server-image: &server-image ${SERVER_IMAGE:-ghcr.io/neodeskapp/neopbx}:${SERVER_TAG:-0.0.590}
 
 services:
   server:
@@ -32,10 +32,25 @@ services:
     container_name: neopbx-server
     network_mode: host
     restart: unless-stopped
+    # The server takes its settings from .env. The installer always writes
+    # it, and the mount below needs it to start the container; it stays
+    # optional here so that `docker compose config` checks the file without
+    # one.
     env_file:
       - path: .env
         required: false
+    # The settings file, read-only and only for backups: a backup with a
+    # passphrase holds it, as it holds the database (#254). The server
+    # takes its settings from the environment above, never from it.
+    environment:
+      NEOPBX_SETTINGS_FILE: /etc/neopbx/settings.env
     volumes:
+      - type: bind
+        source: ./.env
+        target: /etc/neopbx/settings.env
+        read_only: true
+        bind:
+          create_host_path: false
       - ${DATA_ROOT:-./data}/neopbx:/var/lib/neopbx
       - ${DATA_ROOT:-./data}/asterisk/etc:/etc/asterisk
       - ${DATA_ROOT:-./data}/asterisk/spool:/var/spool/asterisk

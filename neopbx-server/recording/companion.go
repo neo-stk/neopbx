@@ -95,6 +95,10 @@ type span struct {
 	retention int
 }
 
+// consentPause follows the question for the caller's key: three seconds of
+// silence in which the key still counts.
+const consentPause = "tone:!0/3000"
+
 // pendingStart waits for an announcement before a span starts.
 type pendingStart struct {
 	parties   string
@@ -103,6 +107,9 @@ type pendingStart struct {
 	account   int64
 	playback  asterisk.PlaybackID
 	objection string
+	// consent is the key the caller agrees with (AnnounceNoticeOptIn):
+	// the span starts only once they pressed it during the question.
+	consent string
 }
 
 // recorder is the companion that records one call.
@@ -114,6 +121,9 @@ type recorder struct {
 	announced  bool
 	continuing bool
 	objected   bool
+	// calledBack is the channel of the person a queue's callback called
+	// back: on such a call only their key agrees to the recording (#416).
+	calledBack asterisk.ChannelID
 	// stopping are the Asterisk recordings whose stop was asked for and
 	// not answered yet (engine.Call.StopRecordingLater). stuck are those
 	// whose stop failed: their spans ended and their files are cut, but
@@ -379,6 +389,7 @@ func (r *recorder) unstuck(name string) {
 }
 
 func (r *recorder) Changed(c *engine.Call) {
+	r.noteCalledBack(c)
 	r.decision = Decide(r.svc.rules(), r.facts(c))
 	if r.pending != nil && r.pending.parties != partyKey(c) {
 		playback := r.pending.playback
@@ -488,6 +499,9 @@ func (r *recorder) begin(c *engine.Call, reason, by string, account int64, ruleI
 	}
 	key := ""
 	switch {
+	case r.decision.Announcement == AnnounceNoticeOptIn && !r.announced:
+		// Also when someone starts it by hand: the caller is asked again
+		key = "recording.ask_key"
 	case r.decision.Announcement == AnnounceNoticeKey && !r.announced:
 		key = "recording.notice_key"
 	case r.decision.Announcement == AnnounceNotice && !r.announced:
@@ -510,6 +524,11 @@ func (r *recorder) begin(c *engine.Call, reason, by string, account int64, ruleI
 		c.AddSpan(engine.Segment{Kind: "recording", Result: "notice_failed", EndedAt: c.Now()})
 		return
 	}
+	if key == "recording.ask_key" {
+		// A moment after the question for the key: it counts until the
+		// playback ends
+		media = append(media, consentPause)
+	}
 	id, err := c.PlayFor(r, nil, media...)
 	if err != nil {
 		c.AddSpan(engine.Segment{Kind: "recording", Result: "notice_failed", EndedAt: c.Now()})
@@ -518,6 +537,9 @@ func (r *recorder) begin(c *engine.Call, reason, by string, account int64, ruleI
 	r.pending = &pendingStart{reason: reason, by: by, account: account, playback: id, parties: partyKey(c)}
 	if key == "recording.notice_key" {
 		r.pending.objection = r.decision.ObjectionKey
+	}
+	if key == "recording.ask_key" {
+		r.pending.consent = r.decision.ObjectionKey
 	}
 }
 
@@ -629,6 +651,13 @@ func (r *recorder) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 		if r.pending != nil && e.Playback.ID == r.pending.playback {
 			p := r.pending
 			r.pending = nil
+			if p.consent != "" {
+				// The question ended without the caller's key: nothing is
+				// recorded unless someone asks them again
+				r.objected = true
+				c.AddSpan(engine.Segment{Kind: "recording", Result: "not_agreed", EndedAt: c.Now()})
+				return
+			}
 			if r.objected || p.parties != partyKey(c) || (p.reason == ReasonFlow && !r.decision.MayStart("")) {
 				return
 			}
@@ -698,6 +727,11 @@ func (r *recorder) dtmf(c *engine.Call, leg *engine.Leg, e asterisk.ChannelDTMF)
 		r.object(c, leg)
 		return
 	}
+	// Only the person who came through the queue agrees for themselves (#416)
+	if r.pending != nil && r.pending.consent != "" && e.Digit == r.pending.consent && r.mayAgree(c, leg) {
+		r.agree(c, leg)
+		return
+	}
 	b.keys += e.Digit
 	if len(b.keys) > 8 {
 		b.keys = b.keys[len(b.keys)-8:]
@@ -727,6 +761,23 @@ func (r *recorder) dtmf(c *engine.Call, leg *engine.Leg, e asterisk.ChannelDTMF)
 		} else {
 			_ = r.control(c, ActionPause, ext, 0)
 		}
+	}
+}
+
+// agree ends the question after the caller pressed the key: the journal
+// says they agreed, and the recording starts.
+func (r *recorder) agree(c *engine.Call, leg *engine.Leg) {
+	p := r.pending
+	r.pending = nil
+	_ = c.StopPlaybackFor(p.playback)
+	c.AddSpan(engine.Segment{Kind: "recording", Result: "agreed", ExtensionID: leg.Device.ExtensionID,
+		TrunkID: leg.Trunk, EndedAt: c.Now()})
+	if p.parties != partyKey(c) {
+		return
+	}
+	r.announced = true
+	if c.State() == engine.CallTalking && !c.Ended() {
+		r.startSpan(c)
 	}
 }
 
@@ -1130,3 +1181,61 @@ func consentNumbers(c *engine.Call, parties []*engine.Leg) []string {
 // (engine.ValueRecording): then nothing on the call is recorded, by a rule
 // or on demand.
 func refused(c *engine.Call) bool { return c.StringValue(engine.ValueRecording) == "no" }
+
+// queueCallback is the journal segment of a call a queue placed to call a
+// caller back (queues.SegmentCallback).
+const queueCallback = "queue_callback"
+
+// callbackAgent reports whether the call is a queue's callback and which
+// extension it rang: the engine placed it from that agent's phone, so the
+// agent's leg is the call's caller.
+func callbackAgent(c *engine.Call) (string, bool) {
+	for _, sg := range c.Record().Segments {
+		if sg.Kind == queueCallback {
+			return sg.ExtensionID, true
+		}
+	}
+	return "", false
+}
+
+// noteCalledBack keeps the channel of the person a queue's callback
+// called back, once the agent and they are the call's only parties. No
+// one else can be on it before then; a colleague the call is transferred
+// to later is never them.
+func (r *recorder) noteCalledBack(c *engine.Call) {
+	if r.calledBack != "" {
+		return
+	}
+	agent, callback := callbackAgent(c)
+	if !callback {
+		return
+	}
+	var live []*engine.Leg
+	for _, l := range c.Parties() {
+		if !l.Gone {
+			live = append(live, l)
+		}
+	}
+	if len(live) != 2 {
+		return
+	}
+	for _, l := range live {
+		if l != c.Caller() && (l.Trunk != "" || l.Device.ExtensionID != agent) {
+			r.calledBack = l.Channel
+		}
+	}
+}
+
+// mayAgree reports whether leg's key agrees to the recording: only the
+// person who came through the queue agrees for themselves, never the
+// agent or a colleague (#416). That is the caller, and on a queue's
+// callback the person it called back.
+func (r *recorder) mayAgree(c *engine.Call, leg *engine.Leg) bool {
+	if leg == nil || leg.Gone {
+		return false
+	}
+	if _, callback := callbackAgent(c); callback {
+		return r.calledBack != "" && leg.Channel == r.calledBack
+	}
+	return leg == c.Caller()
+}

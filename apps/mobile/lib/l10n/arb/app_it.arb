@@ -483,6 +483,8 @@
   "desktopFaxPopupCancelled": "La stampa è stata annullata.",
   "desktopFaxPopupGetting": "Caricamento delle pagine",
   "desktopFaxPopupMore": "Altre opzioni",
+  "desktopFaxPreviewReadyOff": "Le stampe compaiono circa un secondo dopo.",
+  "desktopFaxPreviewReadySwitch": "Tieni pronta l’anteprima del fax",
   "desktopFaxPrintoutsLostOne": "1 stampa è andata persa alla chiusura di NeoPBX. Stampala di nuovo.",
   "desktopFaxPrintoutsLostOther": "{count} stampe sono andate perse alla chiusura di NeoPBX. Stampale di nuovo.",
   "desktopFaxPrintoutsWaitingOne": "1 stampa in attesa",

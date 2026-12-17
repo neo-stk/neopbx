@@ -151,10 +151,12 @@
        "answer_minutes": 30,
        "calls_at_once": 5,
        "calls_per_hour": 3,
+       "chats_per_day": 10,
        "max_call_seconds": 1800,
        "messages_per_minute": 20,
        "sessions_per_hour": 10,
-       "waiting_chats": 20
+       "waiting_chats": 20,
+       "widget_chats_per_day": 500
       },
       "look": {
        "agent_display": "first",

@@ -893,12 +893,31 @@ func (s *Service) Receive(ctx context.Context, in channel.Inbound) error {
 // three to six.
 const MinNumberDigits = 7
 
+// AutoRepliesPerHour is how many auto replies one SMS number sends in an
+// hour at most, to however many senders: each costs like any SMS.
+const AutoRepliesPerHour = 60
+
 // answerable reports whether a sender as Receive has it is a person's
 // number the auto reply may answer: E.164 with at least MinNumberDigits
 // digits. An alphanumeric sender ("Fernhill") and a short code
 // ("+33333", which NormalizeAddress makes of "33333") are not.
 func answerable(address string) bool {
 	return numbering.ValidE164(address) && len(address)-1 >= MinNumberDigits
+}
+
+// logCapped says once an hour per SMS number that its auto replies are
+// held back.
+func (s *Service) logCapped(number string, now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.capLogged == nil {
+		s.capLogged = map[string]time.Time{}
+	}
+	if at, ok := s.capLogged[number]; ok && now.Sub(at) < time.Hour {
+		return
+	}
+	s.capLogged[number] = now
+	logging.Logf("chat", "the SMS number %s sent %d auto replies in the last hour, so it holds further ones back", number, AutoRepliesPerHour)
 }
 
 // autoReply queues an SMS number's auto reply (#517) to a message that came
@@ -922,7 +941,8 @@ func answerable(address string) bool {
 // supervisor notice (stretchStart counts messages of accounts only). A
 // reply the rules for texts refuse (checkOutbound: the opt-out, a
 // switched-off number or channel, a refused country or number) is left
-// out with a log line.
+// out with a log line. A number sends at most AutoRepliesPerHour of them in
+// an hour, to however many senders.
 func (s *Service) autoReply(ctx context.Context, tx *store.Tx, n smsNumber, c *conversationRow, from, text string, now time.Time) (*Message, error) {
 	if n.ClosedReply == "" || n.ScheduleID == "" || s.o.Hours == nil || s.o.OpenBetween == nil ||
 		IsOptOut(text) || IsOptIn(text) || !answerable(from) {
@@ -949,6 +969,15 @@ func (s *Service) autoReply(ctx context.Context, tx *store.Tx, n smsNumber, c *c
 			return nil, nil
 		}
 		return nil, err
+	}
+	var sent int
+	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM chat_sms_auto_replies WHERE number = ? AND replied_at > ?`,
+		n.Number, store.TimeValue(now.Add(-time.Hour))).Scan(&sent); err != nil {
+		return nil, err
+	}
+	if sent >= AutoRepliesPerHour {
+		s.logCapped(n.Number, now)
+		return nil, nil
 	}
 	var last httpx.Time
 	var res sql.Result

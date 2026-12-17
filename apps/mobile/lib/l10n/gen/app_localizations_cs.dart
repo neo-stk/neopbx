@@ -1634,6 +1634,12 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopFaxPopupMore => 'Další možnosti';
 
   @override
+  String get desktopFaxPreviewReadyOff => 'Výtisky se zobrazí asi o sekundu později.';
+
+  @override
+  String get desktopFaxPreviewReadySwitch => 'Udržovat náhled faxu připravený';
+
+  @override
   String get desktopFaxPrintoutsLostOne => 'Při zavření NeoPBX se ztratil 1 výtisk. Vytiskněte ho znovu.';
 
   @override

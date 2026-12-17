@@ -1634,6 +1634,12 @@ class AppLocalizationsNb extends AppLocalizations {
   String get desktopFaxPopupMore => 'Flere valg';
 
   @override
+  String get desktopFaxPreviewReadyOff => 'Utskrifter vises omtrent ett sekund senere.';
+
+  @override
+  String get desktopFaxPreviewReadySwitch => 'Hold forhåndsvisningen av faks klar';
+
+  @override
   String get desktopFaxPrintoutsLostOne => '1 utskrift gikk tapt da NeoPBX ble lukket. Skriv den ut igjen.';
 
   @override

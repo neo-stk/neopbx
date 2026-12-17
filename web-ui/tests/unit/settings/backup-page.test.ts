@@ -88,6 +88,19 @@ describe('Backup and updates lists', () => {
 		expect(document.querySelector('.is-wide-group')).toBeNull();
 	});
 
+	test('says when a backup lacks the settings file because the server could not read it', async () => {
+		const items = backups.data.items.map((b, i) =>
+			i === 0 ? { ...b, left_out: [{ group: 'settings_file', reason: 'unreadable' }] } : b
+		);
+		serve({ backups: { body: { ...backups, data: { ...backups.data, items } } } });
+		render(BackupPage);
+		const list = await screen.findByRole('list', { name: 'Backups' });
+		await waitFor(() => expect(list).toHaveTextContent('Before the phone rollout'));
+		expect(
+			within(list).getAllByText(/without the settings file, which the server could not read/)
+		).toHaveLength(1);
+	});
+
 	test('says so when there is none, and offers no buttons without backup.run', async () => {
 		session.isOwner = false;
 		session.permissions = ['backup.view'];

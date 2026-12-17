@@ -216,6 +216,11 @@ func CheckRule(ctx context.Context, q store.Querier, r *RuleRow) error {
 	case "":
 		r.Announcement = AnnounceNone
 	case AnnounceNone, AnnounceNotice, AnnounceNoticeKey:
+	case AnnounceNoticeOptIn:
+		// Only a queue's caller is asked to agree (#416)
+		if r.AppliesTo != AppliesQueue {
+			return &RuleField{"announcement"}
+		}
 	default:
 		return &RuleField{"announcement"}
 	}

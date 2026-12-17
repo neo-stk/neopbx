@@ -35,7 +35,9 @@
 
 	let { level = 2, onchanged }: { level?: 2 | 3; onchanged?: (targets: BackupTarget[]) => void } = $props();
 
-	const canRun = $derived(canWritePanel('backup.run', 'backup'));
+	// Targets are where backups leave the server: setting them up needs
+	// backup.restore, as a backup with keys does
+	const canRun = $derived(canWritePanel('backup.restore', 'backup'));
 
 	let rows = $state.raw<BackupTarget[]>([]);
 	let loading = $state(true);

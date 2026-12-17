@@ -73,6 +73,10 @@ type TrunkChoice struct {
 	// the caller's company may use, and the emergency service may see its
 	// number (decision P71).
 	LastResort bool
+	// OutgoingOff marks a trunk of an emergency call whose outgoing calls
+	// are off and that nobody chose for emergency calls: it is tried only
+	// after every trunk with outgoing calls on (#1997).
+	OutgoingOff bool
 	// MobileOf is the extension whose own mobile the leg rings ("my
 	// mobile"): flows, voicemail and webhooks name that extension as the
 	// party, never the private number (Call.LineCaller).
@@ -482,7 +486,7 @@ func (r *Routing) EmergencyTrunks(u Extension, dev Device, number string) []Trun
 			cid = t.MainNumber
 		}
 		c := TrunkChoice{TrunkID: id, Number: number, CallerIDE164: cid, For: u, E164: number, Emergency: true,
-			LastResort: r.lastResort(dept, id)}
+			LastResort: r.lastResort(dept, id), OutgoingOff: r.outgoingOff(dept, id)}
 		if r.Plan != nil {
 			c.CallerID = r.Plan.Format(cid, t.CallerIDFormat)
 		}
@@ -498,9 +502,11 @@ func (r *Routing) EmergencyTrunks(u Extension, dev Device, number string) []Trun
 // mode the other trunks come in three groups, each in that order: the
 // trunks the department's company may use, the trunks no company is
 // assigned to, and last the trunks of other companies (decision P71).
-// Every trunk that is on is in the order once, so an emergency call has
-// every way out. A bridge is never one. Department "" is the server's
-// route.
+// Trunks with outgoing calls off come after all of those, in the same
+// groups, as a last resort (#1997); a chosen emergency trunk keeps its
+// place first. Every trunk that is on is in the order once, so an
+// emergency call has every way out. A bridge is never one. Department ""
+// is the server's route.
 func (r *Routing) EmergencyOrder(department string) []string {
 	route := r.emergencyRoute(department)
 	var out []string
@@ -526,15 +532,17 @@ func (r *Routing) EmergencyOrder(department string) []string {
 			func(Trunk) bool { return true },
 		}
 	}
-	for _, in := range groups {
-		for _, id := range ids {
-			if t := r.Trunks[id]; in(t) && !t.HidesCallerID {
-				add(id)
+	for _, outbound := range []bool{true, false} {
+		for _, in := range groups {
+			for _, id := range ids {
+				if t := r.Trunks[id]; t.Outbound == outbound && in(t) && !t.HidesCallerID {
+					add(id)
+				}
 			}
-		}
-		for _, id := range ids {
-			if in(r.Trunks[id]) {
-				add(id)
+			for _, id := range ids {
+				if t := r.Trunks[id]; t.Outbound == outbound && in(t) {
+					add(id)
+				}
 			}
 		}
 	}
@@ -562,6 +570,13 @@ func (r *Routing) lastResort(department, trunkID string) bool {
 		return false
 	}
 	return !r.EmergencyChosen(department)[trunkID]
+}
+
+// outgoingOff reports whether an emergency call of a department takes a
+// trunk only after every trunk with outgoing calls on: one nobody chose
+// for emergency calls whose outgoing calls are off (#1997).
+func (r *Routing) outgoingOff(department, trunkID string) bool {
+	return !r.Trunks[trunkID].Outbound && !r.EmergencyChosen(department)[trunkID]
 }
 
 // cannotHideOnly reports whether every trunk of a rule was skipped and at

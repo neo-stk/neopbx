@@ -19,6 +19,7 @@ func TestMain(m *testing.M) { os.Exit(sandbox.Main(m)) }
 func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
+		calls.Explain(t)
 		t.Fatal(err)
 	}
 }

@@ -602,6 +602,10 @@ A number of the emergency list, dialled from any device in any state:
   when no emergency caller ID is set, the trunk cannot carry it, or the provider replaces it. The
   Emergency calls page says so for each route that ends on such trunks. Every trunk that is on
   stays in the order, so a call has as many ways out as in single-company mode;
+- tries the trunks with outgoing calls off that nobody chose after all of those, in the same
+  groups and order, only when every other trunk failed (#1997). A chosen emergency trunk keeps its
+  place first whatever its outgoing setting, and a server whose only trunk takes no outgoing calls
+  still places the call over it;
 - carries the emergency caller ID of the device, else of the extension, else of the department,
   else of the server, always shown;
 - is never queued behind anything, and is journalled with `emergency: true` and the direction

@@ -68,7 +68,8 @@ through Docker's port mapping.
 
 Open 80, 443, 5060, 5061 and the RTP range in the firewall for phones, trunks and browsers, and
 3377 for desk phones that provision from outside the local network. Keep 3376 closed to the
-internet. An update leaves `NEOPBX_PROVISIONING_PORT` commented out in an existing settings file;
+internet: with HTTPS off, `install` and `status` print the console at the machine's LAN address on
+3376 with a note saying so, never at the external address. An update leaves `NEOPBX_PROVISIONING_PORT` commented out in an existing settings file;
 set it to turn the phones' port on. SIP and RTP values saved in the console win over the settings file.
 
 ## Install
@@ -106,7 +107,8 @@ The installer:
    settings it lacks are added at its end, commented out, so an update never changes how the server
    runs (an install from before HTTPS stays on plain HTTP). To start with your own values, write
    `.env` before the
-   install.
+   install. Each install and update sets `.env` to mode 0640, owner root, group 5061 (the server's):
+   the server's container mounts it read-only for its backups ([backup.md](backup.md)).
 4. Checks the ports, copies `compose.yml` and `neopbx-docker.sh` into `/opt/neopbx`, and makes the
    data folders with their owners (see [Folders and owners](#folders-and-owners)).
 5. Loads or pulls the images, starts the stack, and waits until both containers are healthy and
@@ -125,8 +127,27 @@ wait, default 240), `--yes`, `--any-os`. `install.sh --help` lists them.
 
 The server makes no account by itself; its first-run setup (`POST /api/setup` and the setup page)
 makes the owner while no account exists. On a server that listens on every address, whoever
-reaches the page first would become the owner. So the installer runs the setup itself, on the
-host's loopback address, right after the first start:
+reaches the page first would become the owner. So the first-run setup asks for a setup code, as
+on the VM image, and the installer runs the setup itself, on the host's loopback address, right
+after the first start:
+
+- Before the server starts, the installer writes an 8-character code into the file
+  `NEOPBX_SETUP_CODE_FILE` names: `/var/lib/neopbx/setup-code` in the server's data folder for
+  Docker (`/opt/neopbx/data/neopbx/setup-code` on the host, mode 0600), `/etc/neopbx/setup-code`
+  for the native install (mode 0640, root and the server's group). The setup refuses a request
+  without it, so nobody else on the network can make the owner between the start and the setup.
+- The installer sends the code with its own setup request and removes the file once the owner
+  exists. When the owner is made on the first-run page instead, the next `status`, `start` or
+  update removes it; the server ignores the code once an owner exists.
+- The data folder belongs to the server's account, so the Docker installer writes, reads and
+  removes the code and the first owner's password there as that account (`setpriv`, package
+  util-linux), never as root.
+- The setup's rate limit (10 tries in 15 minutes per address, as for sign-in) gives the
+  installer's own request, from the loopback address without a proxy's forwarding header, a
+  bucket of its own: behind a reverse proxy on the same host every visitor comes from loopback
+  too, and their tries cannot lock the installer out.
+- `status` and `start` ask the running server whether its setup wants a code, and say so only
+  when it does.
 
 - The user name is `owner` (or `--owner NAME`), the password 24 random hex characters.
 - The password goes into `/opt/neopbx/data/neopbx/first-owner-password`, mode 0600, owned by the
@@ -137,8 +158,16 @@ host's loopback address, right after the first start:
   exists. The server does not delete it by itself yet (#124).
 
 This is NeoDesk's rule for its first admin password: a random password in a file in the data
-folder, never in the log. With `--no-setup` the installer makes no account, and the console shows
-its first-run page; do that at once.
+folder, never in the log. With `--no-setup` the installer makes no account and keeps the code:
+open the console's first-run page and enter the code `sudo cat` prints from the file above. While
+the owner is still missing, an update, a start or `status` makes a new code if the file is gone.
+An update of an install from before the setup code adds the setting set, for Docker too (where
+an update adds every other new setting commented out): it acts only while no owner exists, so an
+install that has its owner runs as before.
+
+The Helm chart makes the owner from its owner Secret in the pod's startup probe, and the setup
+asks for that Secret's password as its code, so nobody who reaches the pod first can make the
+owner ([kubernetes.md](kubernetes.md)).
 
 A lost password: `docker exec -it -u neopbx neopbx-server neopbx-server reset-password owner`.
 

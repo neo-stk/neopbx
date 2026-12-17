@@ -32,6 +32,7 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
     final fixed = policy.value?.faxPrinter;
     final enabled = ref.watch(desktopSettingsProvider).value?.faxPrinter ?? false;
     final background = ref.watch(desktopSettingsProvider).value?.faxBackground ?? true;
+    final previewReady = ref.watch(desktopSettingsProvider).value?.faxPreviewReady ?? true;
     final view = ref.watch(faxPrinterProvider);
     final controller = ref.read(faxPrinterProvider.notifier);
     final state = view.status.state;
@@ -106,6 +107,19 @@ class _PrinterSettingsState extends ConsumerState<PrinterSettings> {
                     await ref.read(desktopSettingsProvider.notifier).setFaxBackground(!background);
                     await controller.backgroundChanged();
                   },
+          ),
+        // Windows draws each print with a renderer that waits loaded for it, at about 100 MB (#2168)
+        if (enabled && fixed != false && defaultTargetPlatform == TargetPlatform.windows)
+          LineRow(
+            key: const ValueKey('desktop-fax-preview-ready'),
+            icon: NeoIcons.clock,
+            label: l10n.desktopFaxPreviewReadySwitch,
+            subtitle: previewReady ? null : l10n.desktopFaxPreviewReadyOff,
+            switchValue: previewReady,
+            onPressed: () async {
+              await ref.read(desktopSettingsProvider.notifier).setFaxPreviewReady(!previewReady);
+              await controller.previewReadyChanged();
+            },
           ),
         if (!view.busy && admin)
           NeoButton(

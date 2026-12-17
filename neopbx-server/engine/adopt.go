@@ -723,6 +723,13 @@ func (e *Engine) endHeld(s adoptSnapshot) {
 // went through) do not apply.
 func (c *Call) TakingOver() bool { return c.takingOver }
 
+// adoptSeqGap is how far an adopted call's numbering of its channels and
+// playbacks moves on from its snapshot. The snapshot can be older than the
+// last id the former server handed out (a question that still plays, a
+// channel it dialled since), and Asterisk refuses a second channel or
+// playback of the same id.
+const adoptSeqGap = 1000
+
 // SnapshotChanged tells the engine that the application's or a
 // companion's takeover state changed outside a save: the call's adoption
 // snapshot is written again.
@@ -874,7 +881,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 		return "no line leg left"
 	}
 
-	c := &Call{ID: s.Call, e: e, state: CallTalking, timers: map[string]*timer{}, segment: s.Seg, seq: s.Seq, holds: s.Holds,
+	c := &Call{ID: s.Call, e: e, state: CallTalking, timers: map[string]*timer{}, segment: s.Seg, seq: s.Seq + adoptSeqGap, holds: s.Holds,
 		personal: s.Flags.Personal, handedOn: s.Flags.HandedOn, helpLine: s.Flags.HelpLine, nameShown: s.Flags.NameShown,
 		callerFor: s.Flags.CallerFor, shownNumber: s.Flags.ShownNumber, limitFor: s.Limit, emergencyFrom: s.EmergFrom}
 	if s.Bridge != "" && slices.Contains(app.Bridges, asterisk.BridgeID(s.Bridge)) {

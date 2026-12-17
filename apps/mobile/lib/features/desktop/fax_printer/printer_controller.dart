@@ -459,6 +459,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
       _otherBuild = own.isNotEmpty && started.version.isNotEmpty && started.version != own;
       if (_otherBuild) faxPrinterLog('start', kind: 'other_build');
       _link = started;
+      // The program knows the setting from its own start only at sign-in; each link hears it
+      unawaited(_tellPreviewReady(started));
       // Printouts the program before held when the app went away without a decision: said once, by count
       if (started.lost > 0) _notice = (reason: 'lost', max: started.lost);
       _activating = true;
@@ -604,6 +606,20 @@ class FaxPrinterController extends Notifier<PrinterView> {
   /// and macOS the program at sign-in stays and only stops or starts
   /// opening the app (P149); on Windows the app changes program once
   /// nothing waits, and not before.
+  /// "Keep the fax preview ready" changed: the program hears it at once.
+  Future<void> previewReadyChanged() async {
+    final link = _link;
+    if (link != null) await _tellPreviewReady(link);
+  }
+
+  Future<void> _tellPreviewReady(PrinterLink link) async {
+    try {
+      await link.setPreviewReady((await ref.read(desktopSettingsProvider.future)).faxPreviewReady);
+    } on Object {
+      // A program that does not know the setting draws each print as before
+    }
+  }
+
   Future<void> backgroundChanged() => _run(() async {
     final link = _link;
     if (link == null || _disposed) return;

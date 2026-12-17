@@ -5,6 +5,7 @@ package calls_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"sync/atomic"
@@ -324,5 +325,59 @@ func TestACallInTheFailsafeCountsAsACallUp(t *testing.T) {
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
+	pbx.AssertIdle(ctx)
+}
+
+// The failsafe walks an emergency route of 41 lines, far past the old cap
+// of 16 (#1997): 39 more lines to the simulator's address-based trunk and
+// that trunk itself refuse the call, and the registration line, the 41st,
+// takes it. Asterisk loads the configuration without a warning.
+func TestFailsafeTriesEveryLineOfALongEmergencyRoute(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, calls.Setup{
+		Extensions: failsafeUsers(),
+		Carrier:    &carriersim.Options{RefuseEmergency: carriersim.Address},
+		Configure: func(p *calls.PBX, cfg *astconf.Config) error {
+			var addr astconf.Trunk
+			for _, tr := range cfg.Trunks {
+				if tr.ID == calls.TrunkAddress {
+					addr = tr
+				}
+			}
+			var route []astconf.EmergencyHop
+			for i := 1; i <= 39; i++ {
+				tr := addr
+				tr.ID = fmt.Sprintf("x%02d", i)
+				cfg.Trunks = append(cfg.Trunks, tr)
+				route = append(route, astconf.EmergencyHop{TrunkID: tr.ID})
+			}
+			cfg.Emergency.Route = append(route, astconf.EmergencyHop{TrunkID: calls.TrunkAddress},
+				astconf.EmergencyHop{TrunkID: calls.TrunkRegistration})
+			return nil
+		},
+	})
+	ctx := pbx.WaitRegistered()
+	pbx.StopEngine()
+	out, err := pbx.Phone("b1").Dial(ctx, "112")
+	must(t, err)
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
+	recs, err := pbx.Carrier.Records(ctx)
+	must(t, err)
+	refused, via := 0, carriersim.Trunk("")
+	for _, r := range recs {
+		if !r.Emergency() {
+			continue
+		}
+		if r.Trunk == carriersim.Address {
+			refused++
+		} else {
+			via = r.Trunk
+		}
+	}
+	if refused != 40 || via != carriersim.Registration {
+		t.Errorf("the failsafe tried %d refusing lines, then %q; want 40, then the registration line", refused, via)
+	}
+	must(t, out.Hangup(ctx))
 	pbx.AssertIdle(ctx)
 }

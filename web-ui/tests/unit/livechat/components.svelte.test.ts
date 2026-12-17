@@ -1,8 +1,9 @@
 /**
  * The live chat page's parts with the real English strings: what an agent
  * sees of a visitor (text only, a link only to the widget's own sites),
- * the embed code, the block of an address and the checks of the widget
- * sheet before it sends anything.
+ * the embed code, the block of an address, the block of a full widget's
+ * waiting visitors and the checks of the widget sheet before it sends
+ * anything.
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -16,6 +17,8 @@ type Strings = Parameters<typeof setStrings>[2];
 const api = vi.hoisted(() => ({
 	getEmbed: vi.fn(),
 	blockVisitor: vi.fn(),
+	blockWaitingVisitors: vi.fn(),
+	listBusyWidgets: vi.fn(),
 	createWidget: vi.fn(),
 	updateWidget: vi.fn()
 }));
@@ -167,6 +170,57 @@ describe('BlockDialog', () => {
 		api.blockVisitor.mockRejectedValueOnce(new Error('This address is blocked already.'));
 		await fireEvent.click(screen.getByRole('button', { name: en.live_chat.block_confirm }));
 		expect(await screen.findByText('This address is blocked already.')).toBeInTheDocument();
+	});
+});
+
+describe('Block waiting visitors', () => {
+	const busy = { widget_id: '4', widget_name: 'Website', waiting: 20, waiting_chats: 20 };
+
+	test('the busy line offers it only to who may block, and the dialog sends the hours and the reason', async () => {
+		api.listBusyWidgets.mockResolvedValue({
+			items: [
+				{ ...busy, can_block: true },
+				{ ...busy, widget_id: '5', widget_name: 'Shop', can_block: false }
+			],
+			total: 2,
+			limit: 50,
+			offset: 0
+		});
+		api.blockWaitingVisitors.mockResolvedValueOnce({ blocked: 18, skipped: 2 });
+		const BusyWidgets = (await import('../../../src/lib/livechat/BusyWidgets.svelte')).default;
+		const onblocked = vi.fn();
+		render(BusyWidgets, { props: { stepUpHost: false, onblocked } });
+		const lines = await screen.findAllByRole('status');
+		expect(lines).toHaveLength(2);
+		expect(
+			within(lines[0]!).getByRole('button', { name: en.live_chat.block_waiting_menu })
+		).toBeInTheDocument();
+		expect(within(lines[1]!).queryByRole('button')).toBeNull();
+		await fireEvent.click(within(lines[0]!).getByRole('button', { name: en.live_chat.block_waiting_menu }));
+		expect(
+			screen.getByText(en.live_chat.block_waiting_message_other.replace('{count}', '20'))
+		).toBeInTheDocument();
+		await fireEvent.change(screen.getByLabelText(en.live_chat.block_for), { target: { value: '720' } });
+		await fireEvent.input(screen.getByLabelText(en.live_chat.block_reason), { target: { value: ' flood ' } });
+		await fireEvent.click(screen.getByRole('button', { name: en.live_chat.block_waiting_confirm }));
+		await vi.waitFor(() => expect(onblocked).toHaveBeenCalled());
+		expect(api.blockWaitingVisitors).toHaveBeenCalledWith('4', { hours: 720, reason: 'flood' });
+	});
+
+	test('the dialog says the server’s refusal next to the form', async () => {
+		api.blockWaitingVisitors.mockRejectedValueOnce(new Error('Choose 1 to 720 hours.'));
+		const BlockWaitingDialog = (await import('../../../src/lib/livechat/BlockWaitingDialog.svelte')).default;
+		const ondone = vi.fn();
+		render(BlockWaitingDialog, {
+			props: { widget: { ...busy, can_block: true }, onclose: () => {}, ondone }
+		});
+		expect(
+			screen.getByText(en.live_chat.block_waiting_title.replace('{widget}', 'Website'))
+		).toBeInTheDocument();
+		await fireEvent.click(screen.getByRole('button', { name: en.live_chat.block_waiting_confirm }));
+		expect(await screen.findByText('Choose 1 to 720 hours.')).toBeInTheDocument();
+		expect(api.blockWaitingVisitors).toHaveBeenCalledWith('4', { hours: 24, reason: '' });
+		expect(ondone).not.toHaveBeenCalled();
 	});
 });
 

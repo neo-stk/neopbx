@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -876,5 +877,190 @@ func TestOnlyTheNewestBackupsOfANameStay(t *testing.T) {
 	}
 	if want := "5 before-update-from-1.3.0, 4 , 3 before-update-from-1.2.0, 2 before-update-from-1.1.0, 1 mine"; strings.Join(left, ", ") != want {
 		t.Errorf("left %q, want %q", strings.Join(left, ", "), want)
+	}
+}
+
+// The settings file a restore puts beside is always 0600, whatever was
+// there before, and a later restore without one removes it (review 85).
+func TestTheRestoredSettingsFileIsPrivateAndBelongsToItsRestore(t *testing.T) {
+	ctx := context.Background()
+	a := newInstall(t, "sqlite")
+	own := filepath.Join(t.TempDir(), "neopbx.env")
+	writeFile(t, own, "NEOPBX_PORT=4000\n")
+	a.env.Config.EnvFile = own
+	withSettings, err := Create(ctx, a.env, CreateOptions{Passphrase: testPassphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.env.Config.EnvFile = ""
+	withoutSettings, err := Create(ctx, a.env, CreateOptions{Passphrase: testPassphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	b := newInstall(t, "sqlite")
+	restored := filepath.Join(b.env.Config.DataDir, RestoredEnvFile)
+	// A file left from an interrupted restore, readable by all
+	writeFile(t, restored+".tmp", "old\n")
+	if err := os.Chmod(restored+".tmp", 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.restore(withSettings.Path, StageOptions{Passphrase: testPassphrase}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(restored)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("the restored settings file: %v %v", info, err)
+	}
+	// A restore that fails, and one staged but never prepared, leave the
+	// file of the restore that finished
+	if _, err := b.restore(withoutSettings.Path, StageOptions{Passphrase: "not the passphrase"}); err == nil {
+		t.Fatal("a restore with the wrong passphrase went through")
+	}
+	if _, err := Stage(ctx, b.env, withoutSettings.Path, StageOptions{Passphrase: testPassphrase}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(restored); err != nil {
+		t.Errorf("a failed or only staged restore took the earlier settings file: %v", err)
+	}
+	if _, err := b.restore(withoutSettings.Path, StageOptions{Passphrase: testPassphrase}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(restored); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a restore without a settings file left the earlier one: %v", err)
+	}
+}
+
+// A backup whose file list gives the settings file 0644 still puts it
+// beside the data as 0600 (review 87 of #2268).
+func TestTheRestoredSettingsFileIsAlways0600(t *testing.T) {
+	ctx := context.Background()
+	a := newInstall(t, "sqlite")
+	own := filepath.Join(t.TempDir(), "neopbx.env")
+	writeFile(t, own, "NEOPBX_PORT=4000\n")
+	a.env.Config.EnvFile = own
+	bk, err := Create(ctx, a.env, CreateOptions{Passphrase: testPassphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := newInstall(t, "sqlite")
+	s, err := Stage(ctx, b.env, bk.Path, StageOptions{Passphrase: testPassphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Extraction gives each file the mode the backup's file list names:
+	// this is the file as a list saying 0644 leaves it
+	staged := filepath.Join(s.Dir, "settings", "neopbx.env")
+	if err := os.Chmod(staged, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Prepare(ctx, b.env, s, ""); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(filepath.Join(b.env.Config.DataDir, RestoredEnvFile))
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("the restored settings file: %v %v", info, err)
+	}
+}
+
+// A leftover .tmp that cannot be removed stops the restore with that
+// error instead of being written through.
+func TestALeftoverTmpThatStaysStopsTheSettingsFile(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "neopbx.env")
+	writeFile(t, src, "NEOPBX_PORT=4000\n")
+	data := t.TempDir()
+	writeFile(t, filepath.Join(data, RestoredEnvFile+".tmp", "inside"), "x\n")
+	err := putRestoredEnv(src, data)
+	var pe *fs.PathError
+	if !errors.As(err, &pe) || pe.Op != "remove" {
+		t.Fatalf("putRestoredEnv with a .tmp folder in the way: %v", err)
+	}
+}
+
+// A server that gets its settings another way (the Docker install's .env,
+// mounted read-only) names the file NEOPBX_SETTINGS_FILE; a backup with a
+// passphrase holds it and a restore puts it beside the data. NEOPBX_ENV_FILE
+// wins when both are set (#254).
+func TestABackupHoldsTheSettingsFileTheServerNamesForBackups(t *testing.T) {
+	ctx := context.Background()
+	a := newInstall(t, "sqlite")
+	settings := filepath.Join(t.TempDir(), "docker.env")
+	writeFile(t, settings, "NEOPBX_PORT=3376\nSERVER_TAG=dev\n")
+	a.env.Config.SettingsFile = settings
+	info, err := Create(ctx, a.env, CreateOptions{Passphrase: testPassphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info.Manifest.Has(ContentSettings) {
+		t.Fatalf("the backup lacks the settings file: %v, left out %+v", info.Manifest.Contents, info.Manifest.LeftOut)
+	}
+	b := newInstall(t, "sqlite")
+	if _, err := b.restore(info.Path, StageOptions{Passphrase: testPassphrase}); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.read("data/" + RestoredEnvFile); got != "NEOPBX_PORT=3376\nSERVER_TAG=dev\n" {
+		t.Errorf("the restored settings file: %q", got)
+	}
+
+	own := filepath.Join(t.TempDir(), "neopbx.env")
+	writeFile(t, own, "NEOPBX_PORT=4000\n")
+	a.env.Config.EnvFile = own
+	info, err = Create(ctx, a.env, CreateOptions{Passphrase: testPassphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := newInstall(t, "sqlite")
+	if _, err := c.restore(info.Path, StageOptions{Passphrase: testPassphrase}); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.read("data/" + RestoredEnvFile); got != "NEOPBX_PORT=4000\n" {
+		t.Errorf("NEOPBX_ENV_FILE does not win: %q", got)
+	}
+}
+
+// The settings file a server names only for its backups never fails a
+// backup: without a passphrase it is not even read, and when it does not
+// read it is left out as unreadable, the rest of the backup made (#254).
+// Sizes lists it, so the backup sheet names it.
+func TestAnUnreadableSettingsFileIsLeftOutNotFatal(t *testing.T) {
+	ctx := context.Background()
+	a := newInstall(t, "sqlite")
+	settings := filepath.Join(t.TempDir(), "docker.env")
+	writeFile(t, settings, "X=1\n")
+	a.env.Config.SettingsFile = settings
+	listed := false
+	for _, g := range Sizes(a.env.Config) {
+		listed = listed || g.Group == ContentSettings
+	}
+	if !listed {
+		t.Errorf("Sizes does not list the settings file: %+v", Sizes(a.env.Config))
+	}
+	if err := os.Chmod(settings, 0); err != nil {
+		t.Fatal(err)
+	}
+	if f, err := os.Open(settings); err == nil {
+		f.Close()
+		t.Skip("the file still reads (root)")
+	}
+	reason := func(m *Manifest) string {
+		for _, l := range m.LeftOut {
+			if l.Group == ContentSettings {
+				return l.Reason
+			}
+		}
+		return ""
+	}
+	for _, pass := range []string{"", testPassphrase} {
+		info, err := Create(ctx, a.env, CreateOptions{Passphrase: pass})
+		if err != nil {
+			t.Fatalf("passphrase %q: the backup failed: %v", pass, err)
+		}
+		want := "unreadable"
+		if pass == "" {
+			want = "passphrase"
+		}
+		if got := reason(info.Manifest); got != want || info.Manifest.Has(ContentSettings) || !info.Manifest.Has(ContentDatabase) {
+			t.Errorf("passphrase %q: left out %q (want %q), contents %v", pass, got, want, info.Manifest.Contents)
+		}
 	}
 }

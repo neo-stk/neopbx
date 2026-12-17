@@ -49,6 +49,8 @@ rules, which the catalogue's check enforces:
 The recording notices follow what German law expects (section 201 of the Criminal Code, the
 GDPR): the caller hears that the call is recorded, why, and how to object, before the recording
 starts. `recording.notice_key` lets them object with a key, `recording.objected` confirms it.
+`recording.ask_key` asks a queue's caller to agree with a key instead; without it nothing is
+recorded (`notice_optin`, #416).
 
 `emergency.failsafe` and `emergency.no_route` are meant for the failsafe dialplan, which plays
 while the server is down. The dialplan does not play them yet (see "What is not there yet").

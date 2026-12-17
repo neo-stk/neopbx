@@ -287,7 +287,9 @@
 					<ListRow title={formatDateTime(b.created_at)}>
 						{#snippet sub()}{b.name || t('backups.unnamed')}, {t(KIND_KEY[b.kind])}, {formatBytes(
 								b.size_bytes
-							)}{/snippet}
+							)}{#if b.left_out.some((l) => l.group === 'settings_file' && l.reason === 'unreadable')}, {t(
+									'backups.settings_unreadable'
+								)}{/if}{/snippet}
 						{#snippet end()}<Status
 								tone={b.encrypted ? 'good' : 'neutral'}
 								label={b.encrypted ? t('backups.with_keys') : t('backups.without_keys')}

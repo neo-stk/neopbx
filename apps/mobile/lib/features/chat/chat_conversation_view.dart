@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../core/api/api_caller.dart';
 import '../../core/api/generated/neopbx_api.g.dart' hide Provider;
+import '../../core/platform/desktop_platform.dart';
 import '../../design/design.dart';
 import '../../l10n/l10n.dart';
 import '../calls/call_providers.dart';
@@ -544,13 +545,16 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
                   ref.read(chatThreadProvider(widget.conversationId).notifier).retryUpload(localId),
               onRemoveUpload: (localId) =>
                   ref.read(chatThreadProvider(widget.conversationId).notifier).removeUpload(localId),
-              onAttach: (anchor) => showAttachmentPickerSheet(
-                context: context,
-                anchor: anchor,
-                onTakePhoto: _handleTakePhoto,
-                onChoosePhoto: _handlePickPhoto,
-                onChooseFile: _handlePickFile,
-              ),
+              // A computer has no camera or photo picker here: its file dialog opens at once
+              onAttach: (anchor) => isDesktopPlatform
+                  ? _handlePickFile()
+                  : showAttachmentPickerSheet(
+                      context: context,
+                      anchor: anchor,
+                      onTakePhoto: _handleTakePhoto,
+                      onChoosePhoto: _handlePickPhoto,
+                      onChooseFile: _handlePickFile,
+                    ),
               onQuickReply: (anchor) async {
                 final picked = await showQuickRepliesSheet(context, listState.quickReplies, anchor: anchor);
                 if (picked != null && mounted) {

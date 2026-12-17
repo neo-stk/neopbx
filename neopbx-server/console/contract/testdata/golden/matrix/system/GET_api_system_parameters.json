@@ -127,6 +127,17 @@
         "value": "<volatile>"
        },
        {
+        "about": "Settings file a backup with a passphrase holds, when the server gets its settings another way (the Docker install's .env, mounted read-only); NEOPBX_ENV_FILE wins.",
+        "default": "",
+        "name": "NEOPBX_SETTINGS_FILE",
+        "restart": true,
+        "saved_key": "",
+        "secret": false,
+        "set": false,
+        "source": "<volatile>",
+        "value": "<volatile>"
+       },
+       {
         "about": "Address the console, API and web caller listen on.",
         "default": "<client-ip>",
         "name": "NEOPBX_HOST",

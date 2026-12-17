@@ -18,8 +18,8 @@ import (
 // offline message waits in the chat for the supervisors. Blocking and
 // lifting a department block need a step-up from a browser session, so the
 // owner uses a temporary API token (revoked at the end) to create, list,
-// verify and lift a department block without leaking a step-up or leaving a
-// block behind.
+// verify and lift a department block, and to block the widget's waiting
+// visitors, without leaking a step-up or leaving a block behind.
 func init() {
 	owner := contract.Roles("owner")
 	bearer := map[string]string{"Authorization": "Bearer {secret:block_token}"}
@@ -170,6 +170,14 @@ func init() {
 			Roles: owner, Headers: bearer, NoCookies: true},
 		contract.Case{Name: "block-delete-missing", Method: "DELETE", Path: "/api/live-chat/blocks/999999999",
 			Roles: owner, Headers: bearer, NoCookies: true},
+		// Block waiting visitors (#1069): the widget has no destination, so
+		// nothing waits on it and nothing is blocked.
+		contract.Case{Name: "block-waiting-before-step-up", Method: "POST", Path: "/api/live-chat/widgets/{widget}/block-waiting",
+			Body: map[string]any{"hours": 2, "reason": "flood"}},
+		contract.Case{Name: "block-waiting-bad-hours", Method: "POST", Path: "/api/live-chat/widgets/{widget}/block-waiting",
+			Body: map[string]any{"hours": 721}, BadBody: "a block of more than 30 days", Roles: owner, Headers: bearer, NoCookies: true},
+		contract.Case{Name: "block-waiting", Method: "POST", Path: "/api/live-chat/widgets/{widget}/block-waiting",
+			Body: map[string]any{"hours": 2, "reason": "flood"}, Roles: owner, Headers: bearer, NoCookies: true},
 		contract.Case{Name: "block-token-revoke", Method: "DELETE", Path: "/api/tokens/{block_token_id}", Roles: owner},
 		contract.Case{Name: "teardown", Method: "DELETE", Path: "/api/live-chat/widgets/{widget}", As: "owner"},
 	)

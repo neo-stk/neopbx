@@ -118,6 +118,16 @@ type GroupSize struct {
 	Key bool `json:"key"`
 }
 
+// SettingsFilePath is the settings file a backup holds: the one
+// NEOPBX_ENV_FILE names, else the one NEOPBX_SETTINGS_FILE names for
+// backups only (backupOnly), "" for none. Create and Sizes both use it.
+func SettingsFilePath(cfg *config.Config) (file string, backupOnly bool) {
+	if cfg.EnvFile != "" {
+		return cfg.EnvFile, false
+	}
+	return cfg.SettingsFile, cfg.SettingsFile != ""
+}
+
 // Sizes measures the groups a backup would hold on this server, sorted by
 // name, so the console can say what leaving one out saves. The database's
 // size is its file on SQLite and -1 (unknown) on PostgreSQL.
@@ -149,8 +159,8 @@ func Sizes(cfg *config.Config) []GroupSize {
 		}
 	}
 	add(ContentDatabase, dbSize, false, false)
-	if cfg.EnvFile != "" {
-		if info, err := os.Stat(cfg.EnvFile); err == nil {
+	if file, _ := SettingsFilePath(cfg); file != "" {
+		if info, err := os.Stat(file); err == nil {
 			add(ContentSettings, info.Size(), false, true)
 		}
 	}

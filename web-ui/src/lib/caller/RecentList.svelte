@@ -1,6 +1,7 @@
 <!--
-  Recent calls: a quiet filter (All, Missed, Incoming, Outgoing, and
-  Queues while one's queues have abandoned calls to follow up, #309), the
+  Recent calls: a quiet filter (All, Missed, Incoming, Outgoing, Recorded
+  while one has recorded calls, #417, and Queues while one's queues have
+  abandoned calls to follow up, #309), the
   calls grouped by day, each a row with its kind, the name, a line that
   says what kind and the number ("Missed, 030 23125 234") and the time. A
   row opens its detail: in place of the list on the phone, in the side
@@ -29,15 +30,20 @@
 	import { inSentence } from './views.ts';
 	import { dayWord } from './when.ts';
 
-	type Filter = 'all' | HistoryKind | 'queues';
+	type Filter = 'all' | HistoryKind | 'recorded' | 'queues';
 	let filter = $state<Filter>('all');
 	/** The follow-up entry whose actions show */
 	let openCall = $state('');
 
-	const rows = $derived(
-		recent.rows((id) => caller.colleagues.find((c) => c.extension_id === id)?.number ?? '')
+	const extNumber = (id: string) => caller.colleagues.find((c) => c.extension_id === id)?.number ?? '';
+	const rows = $derived(recent.rows(extNumber));
+	const shown = $derived(
+		filter === 'all'
+			? rows
+			: filter === 'recorded'
+				? recent.recordedRows(extNumber)
+				: rows.filter((r) => r.kind === filter)
 	);
-	const shown = $derived(filter === 'all' ? rows : rows.filter((r) => r.kind === filter));
 	const followUp = $derived(queueMissed.items);
 	const followUpDays = $derived.by(() => {
 		const out: { day: string; items: QueueMissedCall[] }[] = [];
@@ -81,6 +87,7 @@
 		missed: 'caller.recent.none_missed',
 		incoming: 'caller.recent.none_incoming',
 		outgoing: 'caller.recent.none_outgoing',
+		recorded: 'caller.recent.none_recorded',
 		queues: 'caller.recent.none_queues'
 	};
 
@@ -146,6 +153,9 @@
 				{ value: 'missed', label: t('webcaller.history.missed') },
 				{ value: 'incoming', label: t('webcaller.history.incoming') },
 				{ value: 'outgoing', label: t('webcaller.history.outgoing') },
+				...(recent.recorded.length > 0 || filter === 'recorded'
+					? [{ value: 'recorded' as const, label: t('caller.recent.recorded') }]
+					: []),
 				...(followUp.length > 0 || filter === 'queues'
 					? [
 							{

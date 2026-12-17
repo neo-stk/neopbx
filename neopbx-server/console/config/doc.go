@@ -8,6 +8,10 @@
 //	                                                 that is set keeps its value. A start adds the settings of a newer
 //	                                                 release the file lacks, as commented-out lines. A file that is
 //	                                                 named but cannot be read ends the start and every command.
+//	NEOPBX_SETTINGS_FILE         (none)              The settings file a backup with a passphrase holds, for a server
+//	                                                 that gets its settings another way: the Docker install mounts its
+//	                                                 .env read-only and names it here. The server never reads it for
+//	                                                 its settings. NEOPBX_ENV_FILE wins.
 //	NEOPBX_HOST                  127.0.0.1           Address of the one listener for the console, the API and the web
 //	                                                 caller. The installers set 0.0.0.0.
 //	NEOPBX_PORT                  3376                Its port.

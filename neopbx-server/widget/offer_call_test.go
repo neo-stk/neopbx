@@ -117,25 +117,25 @@ func theConfigOffersACall(t *testing.T, db *store.DB) {
 	w := New()
 	w.Name, w.ID, w.DepartmentID, w.ScheduleID = "Fernhill IT", "1", "1", "3"
 	w.CallEnabled, w.CallDestination, w.OfferCallAfterSeconds = true, &calling.Destination{Kind: "ring_group", ID: "1"}, 90
-	if got := s.Config(ctx, w, "en"); got.OfferCallAfterSeconds != 90 || !got.CallOnline {
+	if got := s.Config(ctx, w, "192.0.2.1", "en"); got.OfferCallAfterSeconds != 90 || !got.CallOnline {
 		t.Errorf("with calls on: offer %d, calls %v", got.OfferCallAfterSeconds, got.CallOnline)
 	}
 	hours = engine.HoursClosed
-	if got := s.Config(ctx, w, "en").OfferCallAfterSeconds; got != 0 {
+	if got := s.Config(ctx, w, "192.0.2.1", "en").OfferCallAfterSeconds; got != 0 {
 		t.Errorf("outside the office hours: offer %d", got)
 	}
 	hours = engine.HoursOpen
 	ready = false
-	if got := s.Config(ctx, w, "en").OfferCallAfterSeconds; got != 0 {
+	if got := s.Config(ctx, w, "192.0.2.1", "en").OfferCallAfterSeconds; got != 0 {
 		t.Errorf("without the call engine: offer %d", got)
 	}
 	ready = true
 	w.CallEnabled = false
-	if got := s.Config(ctx, w, "en").OfferCallAfterSeconds; got != 0 {
+	if got := s.Config(ctx, w, "192.0.2.1", "en").OfferCallAfterSeconds; got != 0 {
 		t.Errorf("with calls off: offer %d", got)
 	}
 	w.CallEnabled, w.OfferCallAfterSeconds = true, 0
-	if got := s.Config(ctx, w, "en").OfferCallAfterSeconds; got != 0 {
+	if got := s.Config(ctx, w, "192.0.2.1", "en").OfferCallAfterSeconds; got != 0 {
 		t.Errorf("with no offer set: offer %d", got)
 	}
 }

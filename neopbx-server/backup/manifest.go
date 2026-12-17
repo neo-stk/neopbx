@@ -79,7 +79,8 @@ type Database struct {
 
 // LeftOut is a group that is not in the backup, and why: "passphrase"
 // (keys and the settings file need one), "not_found" (no such file on
-// this server), "asked" (left out on request).
+// this server), "unreadable" (the settings file a server names only for
+// its backups does not read), "asked" (left out on request).
 type LeftOut struct {
 	Group  string `json:"group"`
 	Reason string `json:"reason"`

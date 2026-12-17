@@ -158,6 +158,7 @@
 								>
 							{/if}
 							{#if tr.last_resort}<span class="muted">{t('callrules.try_last_resort')}</span>{/if}
+							{#if tr.outgoing_off}<span class="muted">{t('callrules.try_outgoing_off')}</span>{/if}
 						</li>
 					{/each}
 				</ol>
