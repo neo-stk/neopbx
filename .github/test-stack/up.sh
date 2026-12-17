@@ -8,6 +8,10 @@
 #                          start a server seeded with Fernhill IT on a free
 #                          port of 127.0.0.1 and print its address
 #   up.sh stop <name>      stop it and remove its folder and database
+#   up.sh restart <name> [seconds]
+#                          stop the server as an update does (SIGTERM),
+#                          wait the seconds (0), start it again on the same
+#                          port and data, and print its address
 #   up.sh url <name>       print its address
 #   up.sh secrets <name>   print its secrets folder
 #   up.sh mail <name>      print the folder its mails go to
@@ -40,7 +44,7 @@ set -euo pipefail
 cmd="${1:-}"
 name="${2:-}"
 if [ -z "$cmd" ] || [ -z "$name" ]; then
-    sed -n '2,36p' "$0"
+    sed -n '2,40p' "$0"
     exit 2
 fi
 if ! [[ "$name" =~ ^[a-z0-9][a-z0-9-]{0,40}$ ]]; then
@@ -286,6 +290,7 @@ case "$cmd" in
                 "$bin/devseed" seed "$dir/secrets" >>"$dir/logs/seed.log" 2>&1
             fi
             cd "$dir"
+            echo "$bin" >"$dir/bin"
             nohup setsid "$bin/neopbx-server" >>"$dir/logs/server.log" 2>&1 </dev/null &
             echo $! >"$dir/pid"
         ) || {
@@ -317,6 +322,46 @@ case "$cmd" in
     stop)
         stop
         ;;
+    restart)
+        # An update's restart (#2311): the same server, data and port, so the
+        # apps and the SIP keeper find it again
+        if ! running; then
+            echo "up.sh: $name does not run" >&2
+            exit 1
+        fi
+        pid="$(cat "$dir/pid")"
+        kill -TERM "$pid"
+        for _ in $(seq 1 120); do
+            kill -0 "$pid" 2>/dev/null || break
+            sleep 0.25
+        done
+        if kill -0 "$pid" 2>/dev/null; then
+            echo "up.sh: the server did not stop in 30 seconds" >&2
+            exit 1
+        fi
+        sleep "${3:-0}"
+        (
+            set -a
+            # shellcheck disable=SC1091
+            . "$dir/env"
+            set +a
+            cd "$dir"
+            nohup setsid "$(cat "$dir/bin")/neopbx-server" >>"$dir/logs/server.log" 2>&1 </dev/null &
+            echo $! >"$dir/pid"
+        )
+        url="$(cat "$dir/url")"
+        for _ in $(seq 1 120); do
+            if curl -sf -o /dev/null "$url/api/health"; then
+                echo "$url"
+                exit 0
+            fi
+            running || break
+            sleep 0.25
+        done
+        echo "up.sh: the server did not start again:" >&2
+        tail -n 30 "$dir/logs/server.log" >&2 || true
+        exit 1
+        ;;
     url)
         cat "$dir/url"
         ;;
@@ -334,7 +379,7 @@ case "$cmd" in
         done
         ;;
     *)
-        sed -n '2,36p' "$0"
+        sed -n '2,40p' "$0"
         exit 2
         ;;
 esac

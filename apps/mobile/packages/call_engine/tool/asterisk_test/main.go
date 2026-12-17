@@ -319,6 +319,7 @@ func (c *controlServer) start(listenAddr string) (string, int, func(), error) {
 	c.addPushSteps(mux)
 	c.addCarSteps(mux)
 	c.addDesktopSteps(mux)
+	c.addRestartSteps(mux)
 	c.addCarrierSteps(mux)
 
 	ln, err := net.Listen("tcp", listenAddr)

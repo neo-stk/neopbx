@@ -61,6 +61,14 @@ class _ControlApi {
     return (jsonDecode(raw) as Map<String, Object?>?) ?? const <String, Object?>{};
   }
 
+  Future<Map<String, Object?>> get(String path) async {
+    final req = await _http.getUrl(_base.resolve(path));
+    final resp = await req.close();
+    final raw = await utf8.decodeStream(resp);
+    if (resp.statusCode != 200) throw StateError('Control API GET $path failed (${resp.statusCode}): $raw');
+    return jsonDecode(raw) as Map<String, Object?>;
+  }
+
   /// What the carrier simulator's emergency sink saw of the call to
   /// [number], or null when the harness runs without the simulator.
   Future<Map<String, Object?>?> carrierEmergency(String number) async {
@@ -326,6 +334,160 @@ void main() {
     await waitUntil(tester, () => callService.current == null, label: 'call window call ended');
     await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
     inFront = true;
+
+    // 8e runs on main and nightly (about a minute and a half): ci.yml sets
+    // the restart command there only
+    final restartable = (await control.get('/step/restart-server'))['available'] == true;
+    if (!restartable) {
+      debugPrint('desktop calling: 8e skipped, the server restart cases run on main and nightly');
+    } else {
+      // 8e. The server restarts as an update does it (#2311). The SIP keeper
+      // holds Asterisk's side of the app's connection, so a call goes on with
+      // its audio and the phone shows as ready all along; a call that rings
+      // through the restart is answered after it, and one placed the moment the
+      // server is back rings. While the server is down, Asterisk's failsafe
+      // refuses calls between devices: nothing can ring then.
+      await waitForFinder(tester, find.byKey(const ValueKey('strip-call')), timeout: const Duration(seconds: 10));
+      final notReady = <ce.RegistrationState>{};
+      Future<void> watchFor(Duration time) async {
+        final end = DateTime.now().add(time);
+        while (DateTime.now().isBefore(end)) {
+          final state = callService.registrationStateOf(systemId);
+          if (state != ce.RegistrationState.registered) notReady.add(state ?? ce.RegistrationState.off);
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      Future<void> restart({String? callFromBWhenBack, int? asteriskLate}) async {
+        final restarted = control.post('/step/restart-server', <String, Object?>{
+          'down_seconds': asteriskLate == null ? 2 : 3,
+          'call_from_b_when_back': ?callFromBWhenBack,
+          'pause_asterisk_seconds': ?asteriskLate,
+        });
+        var done = false;
+        unawaited(restarted.whenComplete(() => done = true));
+        while (!done) {
+          final state = callService.registrationStateOf(systemId);
+          if (state != ce.RegistrationState.registered) notReady.add(state ?? ce.RegistrationState.off);
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        final answer = await restarted;
+        debugPrint('desktop calling: server restart $answer');
+        final held = answer['keeper_held']! as int;
+        if (held >= 0) expect(held, greaterThanOrEqualTo(1), reason: 'the SIP keeper held the app\'s connection');
+      }
+
+      // A call in progress
+      final answeredAcross = control.post('/step/ring-answer-b');
+      await typeAndCall('201');
+      await pumpWhileWaiting(tester, answeredAcross);
+      await waitUntil(tester, () => callService.current?.phase == CallPhase.active, label: 'call before the restart');
+      await pumpWhileWaiting(tester, control.post('/step/verify-two-way'));
+      await restart();
+      await watchFor(const Duration(seconds: 5));
+      expect(notReady, isEmpty, reason: 'the phone showed as not ready during the restart');
+      expect(callService.current?.phase, CallPhase.active, reason: 'the call ended with the restart');
+      await pumpWhileWaiting(tester, control.post('/step/verify-two-way'));
+      await shot('desktop-call-after-restart');
+      // The hang-up goes through the new server to the same Asterisk connection
+      await tester.tap(find.text('Hang up'));
+      await waitUntil(tester, () => callService.current == null, label: 'call after the restart ended');
+      await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
+
+      // A call that rings through the restart
+      await control.post('/step/call-from-b', const <String, Object?>{'target': '200'});
+      await waitUntil(
+        tester,
+        () => callService.current?.phase == CallPhase.incoming,
+        label: 'ringing before the restart',
+      );
+      await restart();
+      await watchFor(const Duration(seconds: 2));
+      expect(callService.current?.phase, CallPhase.incoming, reason: 'the ringing call ended with the restart');
+      await tester.tap(find.text('Answer'));
+      await waitUntil(
+        tester,
+        () => callService.current?.phase == CallPhase.active,
+        label: 'answered after the restart',
+      );
+      await pumpWhileWaiting(tester, control.post('/step/wait-b-answered'));
+      await pumpWhileWaiting(tester, control.post('/step/verify-two-way'));
+      await tester.tap(find.text('Hang up'));
+      await waitUntil(tester, () => callService.current == null, label: 'ringing-through call ended');
+      await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
+
+      // A call the moment the server is back, before the app's socket is
+      await restart(callFromBWhenBack: '200');
+      await waitUntil(
+        tester,
+        () => callService.current?.phase == CallPhase.incoming,
+        label: 'ringing right after the restart',
+      );
+      await tester.tap(find.text('Answer'));
+      await waitUntil(tester, () => callService.current?.phase == CallPhase.active, label: 'answered right after');
+      await pumpWhileWaiting(tester, control.post('/step/wait-b-answered'));
+      await pumpWhileWaiting(tester, control.post('/step/verify-two-way'));
+      await tester.tap(find.text('Hang up'));
+      await waitUntil(tester, () => callService.current == null, label: 'call right after the restart ended');
+      await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
+      expect(notReady, isEmpty, reason: 'the phone showed as not ready during a restart');
+
+      // A call that is up while Asterisk answers the new socket's REGISTER
+      // late (#2311 review B3): the socket with the call's dialog on it is
+      // never given up, and the call goes on
+      int stalls() => callService.diagnostics.lines.where((l) => l.contains('step=registerStalled')).length;
+      final stalledBefore = stalls();
+      final answeredLate = control.post('/step/ring-answer-b');
+      await typeAndCall('201');
+      await pumpWhileWaiting(tester, answeredLate);
+      await waitUntil(
+        tester,
+        () => callService.current?.phase == CallPhase.active,
+        label: 'call before a late Asterisk',
+      );
+      await restart(asteriskLate: 16);
+      // The server answers about 9 s in (its start waits for Asterisk), Asterisk
+      // the new socket's REGISTER only at 16 s: past the 6 s rule
+      await watchFor(const Duration(seconds: 20));
+      expect(stalls(), stalledBefore, reason: 'the socket with the call on it was given up');
+      expect(callService.current?.phase, CallPhase.active, reason: 'the call ended while Asterisk answered late');
+      await waitUntil(
+        tester,
+        () => callService.registrationStateOf(systemId) == ce.RegistrationState.registered,
+        label: 'registered once Asterisk answers',
+      );
+      await pumpWhileWaiting(tester, control.post('/step/verify-two-way'));
+      await tester.tap(find.text('Hang up'));
+      await waitUntil(tester, () => callService.current == null, label: 'late-Asterisk call ended');
+      await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
+      expect(notReady, isEmpty, reason: 'the phone showed as not ready with a call up');
+
+      // Without a call the stalled socket is given up after 6 s and the next
+      // one registers once Asterisk answers; the keeper kept the device's
+      // connection, so a call rings as before
+      await restart(asteriskLate: 16);
+      await waitUntil(
+        tester,
+        () => stalls() > stalledBefore,
+        label: 'the stalled socket given up',
+        timeout: const Duration(seconds: 30),
+      );
+      await waitUntil(
+        tester,
+        () => callService.registrationStateOf(systemId) == ce.RegistrationState.registered,
+        label: 'registered after the stall',
+        timeout: const Duration(seconds: 40),
+      );
+      await control.post('/step/call-from-b', const <String, Object?>{'target': '200'});
+      await waitUntil(tester, () => callService.current?.phase == CallPhase.incoming, label: 'ringing after the stall');
+      await tester.tap(find.text('Answer'));
+      await waitUntil(tester, () => callService.current?.phase == CallPhase.active, label: 'answered after the stall');
+      await pumpWhileWaiting(tester, control.post('/step/wait-b-answered'));
+      await pumpWhileWaiting(tester, control.post('/step/verify-two-way'));
+      await tester.tap(find.text('Hang up'));
+      await waitUntil(tester, () => callService.current == null, label: 'call after the stall ended');
+      await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
+    }
 
     // 9. On a computer an emergency number goes through the phone system, as
     // in the web caller (#1098), and no phone dialer is offered. The

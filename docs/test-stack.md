@@ -30,8 +30,15 @@ CI builds once this way for both runs. Leave it out for screenshots of a product
 .github/test-stack/up.sh secrets main                     # the secrets folder
 .github/test-stack/up.sh mail main                        # the folder its mails go to
 .github/test-stack/up.sh logs main                        # the end of the logs, without secrets
+.github/test-stack/up.sh restart main 3                   # stops the server as an update does, 3 s down
 .github/test-stack/up.sh stop main                        # stops it and removes its data
 ```
+
+`restart` sends the server SIGTERM, as an update does, waits the given seconds (none by default)
+and starts it again with the same settings, data and port, so apps and a SIP keeper find it
+again. The desktop app's calling test uses it with a SIP keeper at `/run/neopbx-sip-keeper/sock`
+to show that calls go on through a restart (#2311). CI runs those cases on main and nightly only,
+since they take about a minute and a half.
 
 Each instance has a name (lower-case letters, digits and dashes) and a folder
 `${RUNNER_TEMP:-$TMPDIR}/neopbx-stack-<name>` with `data/`, `secrets/` (mode 0700), `mail/` (mode
