@@ -2133,10 +2133,14 @@
       "none_missed": "Žádné zmeškané hovory.",
       "none_outgoing": "Žádné odchozí hovory.",
       "none_queues": "Žádné hovory z front k vyřízení.",
+      "none_recorded": "Žádné nahrané hovory.",
       "open_dial_pad": "Otevřít číselník",
       "queue_waited": "{queue}, čekal(a) {time}",
       "queues": "Fronty",
+      "recorded": "Nahrané",
       "recording": "Nahrávka",
+      "recording_failed": "Nahrávku tohoto hovoru se nepodařilo uložit.",
+      "recording_pending": "Nahrávka se ještě připravuje.",
       "unseen": "nové zmeškané hovory"
     },
     "search": {

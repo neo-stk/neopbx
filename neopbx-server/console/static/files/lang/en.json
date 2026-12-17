@@ -2133,10 +2133,14 @@
       "none_missed": "No missed calls.",
       "none_outgoing": "No outgoing calls.",
       "none_queues": "No queue calls to follow up.",
+      "none_recorded": "No recorded calls.",
       "open_dial_pad": "Open the dial pad",
       "queue_waited": "{queue}, waited {time}",
       "queues": "Queues",
+      "recorded": "Recorded",
       "recording": "Recording",
+      "recording_failed": "The recording of this call could not be saved.",
+      "recording_pending": "The recording is still being prepared.",
       "unseen": "new missed calls"
     },
     "search": {

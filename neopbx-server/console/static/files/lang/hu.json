@@ -2133,10 +2133,14 @@
       "none_missed": "Nincsenek nem fogadott hívások.",
       "none_outgoing": "Nincsenek kimenő hívások.",
       "none_queues": "Nincs utánkövetendő sorhívás.",
+      "none_recorded": "Nincs rögzített hívás.",
       "open_dial_pad": "Tárcsázó megnyitása",
       "queue_waited": "{queue}, várt {time}",
       "queues": "Sorok",
+      "recorded": "Rögzített",
       "recording": "Felvétel",
+      "recording_failed": "A hívás felvételét nem sikerült menteni.",
+      "recording_pending": "A felvétel előkészítése még folyamatban van.",
       "unseen": "új nem fogadott hívás"
     },
     "search": {

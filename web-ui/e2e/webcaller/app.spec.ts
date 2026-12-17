@@ -162,6 +162,25 @@ async function openDemo(page: Page, scenario: string): Promise<void> {
 	test.skip(!has, 'the demo line needs a build with the component kit (NEOPBX_KIT=1)');
 }
 
+test.describe('the recorded calls (#417)', () => {
+	// Mira Novak (300) has the seeded recordings of the support line
+	test.use({ role: 'manager' });
+
+	test('Recorded lists only the recorded calls, and one plays its recording', async ({ page }) => {
+		await openCaller(page, '/phone/recent');
+		const chips = page.getByRole('group', { name: 'Show calls' });
+		const all = await page.locator('.np-row').count();
+		await chips.getByRole('button', { name: 'Recorded' }).click();
+		const berlin = page.locator('.np-row', { hasText: 'Caller from Berlin' });
+		await expect(berlin).toBeVisible();
+		expect(await page.locator('.np-row').count()).toBeLessThan(all);
+		await berlin.click();
+		await expect(page.getByRole('heading', { name: 'Recording' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
+		await expectNoAxeViolations(page);
+	});
+});
+
 test.describe('on a phone', () => {
 	test.use({ viewport: PHONE });
 

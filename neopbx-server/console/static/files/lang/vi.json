@@ -2133,10 +2133,14 @@
       "none_missed": "Không có cuộc gọi nhỡ.",
       "none_outgoing": "Không có cuộc gọi đi.",
       "none_queues": "Không có cuộc gọi hàng chờ cần theo dõi.",
+      "none_recorded": "Không có cuộc gọi nào được ghi âm.",
       "open_dial_pad": "Mở bàn phím quay số",
       "queue_waited": "{queue}, đã chờ {time}",
       "queues": "Hàng chờ",
+      "recorded": "Đã ghi âm",
       "recording": "Bản ghi âm",
+      "recording_failed": "Không thể lưu bản ghi âm của cuộc gọi này.",
+      "recording_pending": "Bản ghi âm vẫn đang được chuẩn bị.",
       "unseen": "cuộc gọi nhỡ mới"
     },
     "search": {

@@ -2133,10 +2133,14 @@
       "none_missed": "No hay llamadas perdidas.",
       "none_outgoing": "No hay llamadas salientes.",
       "none_queues": "No hay llamadas de cola pendientes.",
+      "none_recorded": "No hay llamadas grabadas.",
       "open_dial_pad": "Abrir el teclado",
       "queue_waited": "{queue}, esperó {time}",
       "queues": "Colas",
+      "recorded": "Grabadas",
       "recording": "Grabación",
+      "recording_failed": "No se pudo guardar la grabación de esta llamada.",
+      "recording_pending": "La grabación aún se está preparando.",
       "unseen": "llamadas perdidas nuevas"
     },
     "search": {

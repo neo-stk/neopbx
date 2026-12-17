@@ -2133,10 +2133,14 @@
       "none_missed": "Niciun apel pierdut.",
       "none_outgoing": "Niciun apel efectuat.",
       "none_queues": "Niciun apel din coadă de urmărit.",
+      "none_recorded": "Niciun apel înregistrat.",
       "open_dial_pad": "Deschide tastatura",
       "queue_waited": "{queue}, a așteptat {time}",
       "queues": "Cozi",
+      "recorded": "Înregistrate",
       "recording": "Înregistrare",
+      "recording_failed": "Înregistrarea acestui apel nu a putut fi salvată.",
+      "recording_pending": "Înregistrarea este încă în pregătire.",
       "unseen": "apeluri pierdute noi"
     },
     "search": {

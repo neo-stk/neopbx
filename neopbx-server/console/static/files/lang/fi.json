@@ -2133,10 +2133,14 @@
       "none_missed": "Ei vastaamattomia puheluita.",
       "none_outgoing": "Ei lähteviä puheluita.",
       "none_queues": "Ei jonopuheluita seurattavana.",
+      "none_recorded": "Ei tallennettuja puheluita.",
       "open_dial_pad": "Avaa numeronäppäimistö",
       "queue_waited": "{queue}, odotti {time}",
       "queues": "Jonot",
+      "recorded": "Tallennetut",
       "recording": "Nauhoitus",
+      "recording_failed": "Puhelun tallennetta ei voitu tallentaa.",
+      "recording_pending": "Tallennetta valmistellaan vielä.",
       "unseen": "uutta vastaamatonta puhelua"
     },
     "search": {

@@ -2133,10 +2133,14 @@
       "none_missed": "Ingen ubesvarede opkald.",
       "none_outgoing": "Ingen udgående opkald.",
       "none_queues": "Ingen køopkald at følge op på.",
+      "none_recorded": "Ingen optagede opkald.",
       "open_dial_pad": "Åbn taltastaturet",
       "queue_waited": "{queue}, ventede {time}",
       "queues": "Køer",
+      "recorded": "Optaget",
       "recording": "Optagelse",
+      "recording_failed": "Optagelsen af dette opkald kunne ikke gemmes.",
+      "recording_pending": "Optagelsen er ved at blive klargjort.",
       "unseen": "nye ubesvarede opkald"
     },
     "search": {

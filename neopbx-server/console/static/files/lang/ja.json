@@ -2133,10 +2133,14 @@
       "none_missed": "不在着信はありません。",
       "none_outgoing": "発信はありません。",
       "none_queues": "フォローするキュー着信はありません。",
+      "none_recorded": "録音された通話はありません。",
       "open_dial_pad": "ダイヤルパッドを開く",
       "queue_waited": "{queue}、待ち時間 {time}",
       "queues": "キュー",
+      "recorded": "録音あり",
       "recording": "録音",
+      "recording_failed": "この通話の録音を保存できませんでした。",
+      "recording_pending": "録音はまだ準備中です。",
       "unseen": "件の新しい不在着信"
     },
     "search": {

@@ -2133,10 +2133,14 @@
       "none_missed": "Ingen tapte samtaler.",
       "none_outgoing": "Ingen utgående samtaler.",
       "none_queues": "Ingen køanrop å følge opp.",
+      "none_recorded": "Ingen innspilte samtaler.",
       "open_dial_pad": "Åpne talltastaturet",
       "queue_waited": "{queue}, ventet {time}",
       "queues": "Køer",
+      "recorded": "Tatt opp",
       "recording": "Opptak",
+      "recording_failed": "Opptaket av samtalen kunne ikke lagres.",
+      "recording_pending": "Opptaket blir fortsatt klargjort.",
       "unseen": "nye tapte anrop"
     },
     "search": {

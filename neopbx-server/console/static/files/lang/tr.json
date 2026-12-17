@@ -2133,10 +2133,14 @@
       "none_missed": "Cevapsız arama yok.",
       "none_outgoing": "Giden arama yok.",
       "none_queues": "Takip edilecek kuyruk çağrısı yok.",
+      "none_recorded": "Kaydedilmiş arama yok.",
       "open_dial_pad": "Tuş takımını aç",
       "queue_waited": "{queue}, bekledi {time}",
       "queues": "Kuyruklar",
+      "recorded": "Kaydedilen",
       "recording": "Kayıt",
+      "recording_failed": "Bu aramanın kaydı kaydedilemedi.",
+      "recording_pending": "Kayıt hâlâ hazırlanıyor.",
       "unseen": "yeni cevapsız arama"
     },
     "search": {

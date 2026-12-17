@@ -2133,10 +2133,14 @@
       "none_missed": "ไม่มีสายที่ไม่ได้รับ",
       "none_outgoing": "ไม่มีสายโทรออก",
       "none_queues": "ไม่มีสายในคิวที่ต้องติดตาม",
+      "none_recorded": "ไม่มีสายที่บันทึกไว้",
       "open_dial_pad": "เปิดแป้นหมุนหมายเลข",
       "queue_waited": "{queue} รอ {time}",
       "queues": "คิว",
+      "recorded": "ที่บันทึกไว้",
       "recording": "การบันทึก",
+      "recording_failed": "บันทึกเสียงของสายนี้ไม่สำเร็จ",
+      "recording_pending": "กำลังเตรียมบันทึกเสียงอยู่",
       "unseen": "สายที่ไม่ได้รับใหม่"
     },
     "search": {

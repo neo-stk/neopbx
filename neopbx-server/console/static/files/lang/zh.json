@@ -2133,10 +2133,14 @@
       "none_missed": "没有未接来电。",
       "none_outgoing": "没有去电。",
       "none_queues": "没有需要跟进的队列来电。",
+      "none_recorded": "没有录音的通话。",
       "open_dial_pad": "打开拨号盘",
       "queue_waited": "{queue}，等待 {time}",
       "queues": "队列",
+      "recorded": "已录音",
       "recording": "录音",
+      "recording_failed": "此通话的录音无法保存。",
+      "recording_pending": "录音仍在准备中。",
       "unseen": "个新的未接来电"
     },
     "search": {

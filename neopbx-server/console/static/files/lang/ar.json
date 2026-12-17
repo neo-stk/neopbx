@@ -2133,10 +2133,14 @@
       "none_missed": "لا توجد مكالمات فائتة.",
       "none_outgoing": "لا توجد مكالمات صادرة.",
       "none_queues": "لا توجد مكالمات قائمة انتظار للمتابعة.",
+      "none_recorded": "لا توجد مكالمات مسجلة.",
       "open_dial_pad": "فتح لوحة الاتصال",
       "queue_waited": "{queue}، انتظر {time}",
       "queues": "قوائم الانتظار",
+      "recorded": "المسجلة",
       "recording": "التسجيل",
+      "recording_failed": "تعذّر حفظ تسجيل هذه المكالمة.",
+      "recording_pending": "لا يزال التسجيل قيد التجهيز.",
       "unseen": "مكالمات فائتة جديدة"
     },
     "search": {

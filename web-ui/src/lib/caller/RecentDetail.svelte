@@ -50,6 +50,7 @@
 	);
 
 	let recordings = $state.raw<Recording[]>([]);
+	const ready = $derived(recordings.find((r) => r.state === 'ready') ?? null);
 	let chatPeer = $state.raw<ChatPersonResult | null>(null);
 	let openingChat = $state(false);
 	let bookChecked = $state(false);
@@ -62,7 +63,7 @@
 		savedName = '';
 		recordings = [];
 		listRecordings({ call_id: id, limit: 5, offset: 0 })
-			.then((p) => id === row.id && (recordings = p.items.filter((r) => r.state === 'ready')))
+			.then((p) => id === row.id && (recordings = p.items))
 			.catch(() => undefined);
 	});
 
@@ -176,10 +177,20 @@
 			}}
 		/>
 	{/if}
-	{#each recordings.slice(0, 1) as r (r.id)}
+	{#if ready}
 		<h3 class="group">{t('caller.recent.recording')}</h3>
-		<PlayBar src={audioHref(r.id)} length={Math.round(r.duration_ms / 1000)} />
-	{/each}
+		<PlayBar src={audioHref(ready.id)} length={Math.round(ready.duration_ms / 1000)} />
+	{:else if recordings.length}
+		<!-- A recording that is not ready says why instead of leaving the place empty -->
+		<h3 class="group">{t('caller.recent.recording')}</h3>
+		<p class="note">
+			{t(
+				recordings.some((r) => r.state === 'failed')
+					? 'caller.recent.recording_failed'
+					: 'caller.recent.recording_pending'
+			)}
+		</p>
+	{/if}
 </section>
 
 <ContactSheet
@@ -200,6 +211,11 @@
 		flex-wrap: wrap;
 		gap: var(--np-space-2);
 		margin: var(--np-space-5) 0;
+	}
+	.note {
+		margin: 0;
+		padding: 0 var(--np-space-1);
+		color: var(--np-ink-2);
 	}
 	.group {
 		margin: 0;

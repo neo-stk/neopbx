@@ -2133,10 +2133,14 @@
       "none_missed": "Keine verpassten Anrufe.",
       "none_outgoing": "Keine ausgehenden Anrufe.",
       "none_queues": "Keine Warteschlangenanrufe zum Nachfassen.",
+      "none_recorded": "Keine aufgenommenen Anrufe.",
       "open_dial_pad": "Wähltastatur öffnen",
       "queue_waited": "{queue}, wartete {time}",
       "queues": "Warteschlangen",
+      "recorded": "Aufgenommen",
       "recording": "Aufnahme",
+      "recording_failed": "Die Aufnahme dieses Anrufs konnte nicht gespeichert werden.",
+      "recording_pending": "Die Aufnahme wird noch vorbereitet.",
       "unseen": "neue verpasste Anrufe"
     },
     "search": {

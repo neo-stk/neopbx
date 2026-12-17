@@ -2133,10 +2133,14 @@
       "none_missed": "Nessuna chiamata persa.",
       "none_outgoing": "Nessuna chiamata in uscita.",
       "none_queues": "Nessuna chiamata in coda da seguire.",
+      "none_recorded": "Nessuna chiamata registrata.",
       "open_dial_pad": "Apri la tastiera",
       "queue_waited": "{queue}, ha atteso {time}",
       "queues": "Code",
+      "recorded": "Registrate",
       "recording": "Registrazione",
+      "recording_failed": "Non è stato possibile salvare la registrazione di questa chiamata.",
+      "recording_pending": "La registrazione è ancora in preparazione.",
       "unseen": "nuove chiamate perse"
     },
     "search": {
