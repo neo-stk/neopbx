@@ -251,7 +251,9 @@ func renderExtensions(cfg Config) *confWriter {
 	w.setBool("static", true)
 	w.setBool("writeprotect", true)
 	w.setBool("autofallthrough", true)
-	w.setBool("clearglobalvars", true)
+	// A reload keeps the global variables: the engine keeps the calls'
+	// adoption snapshots there (#2016). The [globals] section is empty.
+	w.setBool("clearglobalvars", false)
 
 	w.section("globals")
 

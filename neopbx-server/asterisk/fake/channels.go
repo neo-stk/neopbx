@@ -348,6 +348,49 @@ func (f *Fake) SetVariable(ctx context.Context, id asterisk.ChannelID, name, val
 	return nil
 }
 
+// GlobalVariable reads a global variable; "" when it is not set.
+func (f *Fake) GlobalVariable(ctx context.Context, name string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.checkLocked(ctx, "get global variable"); err != nil {
+		return "", err
+	}
+	f.recordLocked("get-global %s", name)
+	return f.globals[name], nil
+}
+
+// SetGlobalVariable sets a global variable; "" removes it.
+func (f *Fake) SetGlobalVariable(ctx context.Context, name, value string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.checkLocked(ctx, "set global variable"); err != nil {
+		return err
+	}
+	f.recordLocked("set-global %s=%s", name, value)
+	if f.globals == nil {
+		f.globals = map[string]string{}
+	}
+	if value == "" {
+		delete(f.globals, name)
+		return nil
+	}
+	f.globals[name] = value
+	return nil
+}
+
+// Globals returns the global variables whose names start with prefix.
+func (f *Fake) Globals(prefix string) map[string]string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := map[string]string{}
+	for k, v := range f.globals {
+		if strings.HasPrefix(k, prefix) {
+			out[k] = v
+		}
+	}
+	return out
+}
+
 // Redirect is not modelled by the fake.
 func (f *Fake) Redirect(ctx context.Context, id asterisk.ChannelID, endpoint string) error {
 	return asterisk.NotImplemented("redirect channel")

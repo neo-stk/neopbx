@@ -13,7 +13,8 @@ if [ "$(id -u)" = 0 ]; then
 	exec su-exec neopbx "$0" "$@"
 fi
 
-host=${NEOPBX_HOST:-127.0.0.1}
+# The plain HTTP port, on NEOPBX_PLAIN_HOST when that names its own address
+host=${NEOPBX_PLAIN_HOST:-${NEOPBX_HOST:-127.0.0.1}}
 case "$host" in
 '' | 0.0.0.0 | :: | '[::]') host=127.0.0.1 ;;
 *:*) host="[$host]" ;;

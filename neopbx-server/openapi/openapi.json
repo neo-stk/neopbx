@@ -78457,6 +78457,7 @@
         "required": [
           "mode",
           "server_name",
+          "company",
           "attention",
           "figures",
           "recent_activity",
@@ -78473,6 +78474,10 @@
           },
           "server_name": {
             "type": "string"
+          },
+          "company": {
+            "type": "string",
+            "description": "The default department's name: the company the first run asked for, which the setup guide's heading names. Empty without a default department."
           },
           "attention": {
             "type": "array",
@@ -78544,7 +78549,8 @@
               "phone_config_not_loaded",
               "site_emergency_line",
               "asterisk_outdated",
-              "emergency_line_caller_id"
+              "emergency_line_caller_id",
+              "plain_http_open"
             ]
           },
           "severity": {

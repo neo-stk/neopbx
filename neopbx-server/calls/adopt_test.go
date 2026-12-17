@@ -127,7 +127,7 @@ func TestANewEngineStillEndsACallItCannotAdopt(t *testing.T) {
 	app, err := cl.Application(ctx)
 	must(t, err)
 	for _, id := range app.Channels {
-		must(t, cl.SetVariable(ctx, id, engine.AdoptVar, ""))
+		must(t, cl.SetGlobalVariable(ctx, engine.SnapshotVar(id), ""))
 	}
 	pbx.StartEngine()
 	must(t, out.WaitEnded(ctx))
@@ -665,5 +665,39 @@ func TestAConferenceGoesOnAcrossARestart(t *testing.T) {
 	must(t, legs[0].Hangup(ctx))
 	must(t, legs[1].Hangup(ctx))
 	must(t, waitState(ctx, src, func(s engine.ConferenceState) bool { return len(s.Members) == 0 }))
+	pbx.AssertIdle(ctx)
+}
+
+// A dialplan reload, as any change of an extension, device or line makes,
+// keeps the snapshots: a talking call is still taken over at a restart
+// after it (#2016).
+func TestACallIsTakenOverAfterADialplanReload(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, forwardingSetup(t, forwarding.NewMemorySource()))
+	ctx := pbx.WaitRegistered()
+	a1, b1 := pbx.Phone("a1"), pbx.Phone("b1")
+	out, err := a1.Dial(ctx, "202")
+	must(t, err)
+	in, err := b1.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.HearsOnly(ctx, b1.Tone()))
+	if _, err := pbx.WaitRecord(ctx, "c1", func(r engine.CallRecord) bool { return !r.AnsweredAt.IsZero() }); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(time.Second)
+	must(t, pbx.ARI().ReloadModule(ctx, "pbx_config.so"))
+	time.Sleep(time.Second)
+
+	pbx.StopEngine()
+	pbx.StartEngine()
+	time.Sleep(3 * time.Second)
+	must(t, out.HearsOnly(ctx, b1.Tone()))
+	must(t, in.HearsOnly(ctx, a1.Tone()))
+	must(t, in.Hangup(ctx))
+	must(t, out.WaitEnded(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	wantOutcome(t, rec, engine.OutcomeAnswered, engine.EndedByCallee)
 	pbx.AssertIdle(ctx)
 }

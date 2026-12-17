@@ -57,7 +57,7 @@ test.describe('Queues', () => {
 
 		await queueMenu(page, 'Field service', 'Edit');
 		const edit = sheet(page, 'Edit Field service');
-		await expect(edit.getByLabel('Name')).toHaveValue('Field service');
+		await expect(edit.getByLabel('Name', { exact: true })).toHaveValue('Field service');
 		await expect(edit.getByRole('list', { name: 'Agents' }).getByText(/Lukas Meyer/)).toBeVisible();
 		await edit.getByLabel('SLA time (seconds)').fill('25');
 		const changed = nextRequest(page, 'PATCH', /^\/api\/queues\/\d+$/);

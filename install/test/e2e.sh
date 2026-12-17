@@ -215,6 +215,13 @@ redirect=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: pbx
 [ "$redirect" = "301 https://pbx.example.com/users" ] || fail "port 80 answers $redirect"
 ast "pjsip show transports" | grep 'transport-tls' >/dev/null || fail "Asterisk has no TLS transport"
 pass "HTTPS on 443 and the redirect on 80; Asterisk's TLS transport with the certificate the server wrote"
+# With HTTPS on, the plain port answers on this machine only (#857)
+lan=$(hostname -I 2>/dev/null | awk '{print $1}')
+if [ -n "$lan" ]; then
+	curl -fsS --max-time 5 "http://$lan:3376/api/health" >/dev/null 2>&1 &&
+		fail "the plain HTTP port answers on $lan with HTTPS on"
+	pass "the plain HTTP port answers on this machine only, not on $lan"
+fi
 
 step "update with a new server image: the server is recreated, Asterisk keeps running"
 # A music folder as a sound pack unpacked before #359 left it: the server's

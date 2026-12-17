@@ -131,7 +131,7 @@ func TestTheSnapshotStaysSmallAndTheHistoryComesFromTheJournal(t *testing.T) {
 		t.Fatalf("channels %v %v", app.Channels, err)
 	}
 	size := func() int {
-		v, _ := s.ast.Variable(context.Background(), app.Channels[0], AdoptVar)
+		v, _ := s.ast.GlobalVariable(context.Background(), SnapshotVar(app.Channels[0]))
 		return len(v)
 	}
 	first := size()
@@ -201,11 +201,11 @@ func TestAPhoneHoldShowsAfterARestart(t *testing.T) {
 func TestASnapshotThatNamesAnotherDeviceIsNotAdopted(t *testing.T) {
 	s := talkThenRestart(t, func(s *twoUsers, chans []asterisk.ChannelID) {
 		for _, id := range chans {
-			v, _ := s.ast.Variable(context.Background(), id, AdoptVar)
+			v, _ := s.ast.GlobalVariable(context.Background(), SnapshotVar(id))
 			if !strings.Contains(v, `"device":"b1"`) {
 				t.Fatalf("snapshot %s", v)
 			}
-			if err := s.ast.SetVariable(context.Background(), id, AdoptVar, strings.ReplaceAll(v, `"device":"b1"`, `"device":"b2"`)); err != nil {
+			if err := s.ast.SetGlobalVariable(context.Background(), SnapshotVar(id), strings.ReplaceAll(v, `"device":"b1"`, `"device":"b2"`)); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -235,7 +235,7 @@ func TestAFailedSnapshotWriteClearsItAndTheNextSaveWritesAgain(t *testing.T) {
 		t.Fatal("call does not talk")
 	}
 	// The phone's hold changes the snapshot; its write fails.
-	h.ast.Stall("set channel variable", 1)
+	h.ast.Stall("set global variable", 1)
 	s.a1.Hold()
 	s.settle()
 	app, err := h.ast.Application(context.Background())
@@ -244,7 +244,7 @@ func TestAFailedSnapshotWriteClearsItAndTheNextSaveWritesAgain(t *testing.T) {
 	}
 	snapshots := func() (n int) {
 		for _, id := range app.Channels {
-			if v, _ := h.ast.Variable(context.Background(), id, AdoptVar); v != "" {
+			if v, _ := h.ast.GlobalVariable(context.Background(), SnapshotVar(id)); v != "" {
 				n++
 			}
 		}
@@ -394,7 +394,7 @@ func TestEmergencyCallsAreTakenOverBeforeOtherCalls(t *testing.T) {
 	// The emergency call's snapshot is lost; its marks stay
 	for _, id := range app.Channels {
 		if v, _ := h.ast.Variable(context.Background(), id, EmergencyVar); v != "" {
-			if err := h.ast.SetVariable(context.Background(), id, AdoptVar, ""); err != nil {
+			if err := h.ast.SetGlobalVariable(context.Background(), SnapshotVar(id), ""); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -435,7 +435,7 @@ func TestASlowSnapshotWriteDoesNotHoldUpTheEngine(t *testing.T) {
 		t.Fatal("call does not talk")
 	}
 	// The hold changes the snapshot; Asterisk holds its write back
-	h.ast.Stall("set channel variable", 1)
+	h.ast.Stall("set global variable", 1)
 	s.a1.Hold()
 	time.Sleep(100 * time.Millisecond)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -467,21 +467,24 @@ func TestAWaitingClearOfAChannelIsNotDroppedForAWriteThatDoesNotNameIt(t *testin
 		t.Fatal("call does not talk")
 	}
 	var a, b asterisk.ChannelID
-	h.ast.Stall("set channel variable", 1)
+	h.ast.Stall("set global variable", 1)
 	if err := h.eng.WithCall(context.Background(), "c1", func(c *Call) error {
 		a, b = c.caller.Channel, c.parties[1].Channel
-		c.writeSnapshot("first", []asterisk.ChannelID{a})  // out, held back
-		c.writeSnapshot("", []asterisk.ChannelID{a, b})    // waits: the call left the snapshot's state
-		c.writeSnapshot("second", []asterisk.ChannelID{a}) // waits: a new state names a alone
+		h.eng.snaps.put(c, a, "first") // out, held back
+		h.eng.snaps.next()
+		h.eng.snaps.put(c, a, "") // waits: the call left the snapshot's state
+		h.eng.snaps.put(c, b, "")
+		h.eng.snaps.put(c, a, "second") // waits: a new state names a alone
+		h.eng.snaps.next()
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	s.settle()
-	if v, _ := h.ast.Variable(context.Background(), a, AdoptVar); v != "second" {
+	if v, _ := h.ast.GlobalVariable(context.Background(), SnapshotVar(a)); v != "second" {
 		t.Errorf("a's snapshot %q, want the latest", v)
 	}
-	if v, _ := h.ast.Variable(context.Background(), b, AdoptVar); v != "" {
+	if v, _ := h.ast.GlobalVariable(context.Background(), SnapshotVar(b)); v != "" {
 		t.Errorf("b keeps a snapshot after it was cleared: %.80s", v)
 	}
 	s.a1.HangUp()

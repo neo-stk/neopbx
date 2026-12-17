@@ -35,7 +35,10 @@ import (
 // after the start is ended, so the caller can dial again; the orphan check
 // and the orphan scan leave marked channels to that.
 
-// AdoptVar is the channel variable that holds a call's adoption snapshot.
+// AdoptVar is the channel variable that held a call's adoption snapshot
+// up to 0.0.531. A started engine still reads it for one release, so an
+// update from such a version keeps its calls; it writes the global
+// variables of snapstore.go.
 const AdoptVar = "NPBX_ADOPT"
 
 // EmergencyVar marks a channel of an emergency call: "<call id>:<role>".
@@ -328,114 +331,36 @@ func (c *Call) keepForAdoption() {
 		return
 	}
 	c.adoptWritten = string(b)
-	c.adoptOn = c.adoptOn[:0]
+	old := c.adoptOn
+	c.adoptOn = make([]asterisk.ChannelID, 0, len(legs))
 	for _, l := range legs {
 		c.adoptOn = append(c.adoptOn, l.Channel)
 	}
-	c.writeSnapshot(string(b), slices.Clone(c.adoptOn))
+	// A channel the last snapshot named and this one does not loses it
+	for _, id := range old {
+		if !slices.Contains(c.adoptOn, id) {
+			c.e.snaps.put(c, id, "")
+		}
+	}
+	for _, id := range c.adoptOn {
+		c.e.snaps.put(c, id, string(b))
+	}
+	c.e.snaps.next()
 }
 
 // clearSnapshot takes the last snapshot off the channels it was written
-// on.
+// for, also those that are gone: a global variable outlives its channel.
 func (c *Call) clearSnapshot() {
-	if c.adoptWritten == "" {
+	if len(c.adoptOn) == 0 {
+		c.adoptWritten = ""
 		return
 	}
 	c.adoptWritten = ""
-	var on []asterisk.ChannelID
 	for _, id := range c.adoptOn {
-		if l := c.e.legs[id]; l != nil && !l.Gone {
-			on = append(on, id)
-		}
+		c.e.snaps.put(c, id, "")
 	}
 	c.adoptOn = nil
-	if len(on) > 0 {
-		c.writeSnapshot("", on)
-	}
-}
-
-// writeSnapshot sets AdoptVar on channels outside the engine's loop, as
-// StopRecordingLater does: Asterisk carries out a channel's variable
-// writes in the channel's own queue, after a playback on it ends (a menu's
-// greeting, a queue's prompt), and no other call may wait for that. The
-// writes of a call go out one batch after the other. While one is out the
-// others wait per channel, the latest value of each channel winning, so a
-// clear of a channel is never dropped for a write that does not name it. A
-// snapshot that cannot be written is taken off again, and the next save
-// writes anew.
-func (c *Call) writeSnapshot(value string, on []asterisk.ChannelID) {
-	if c.adoptQueued == nil {
-		c.adoptQueued = map[asterisk.ChannelID]string{}
-	}
-	for _, id := range on {
-		if _, waits := c.adoptQueued[id]; !waits {
-			c.adoptOrder = append(c.adoptOrder, id)
-		}
-		c.adoptQueued[id] = value
-	}
-	if !c.adoptWriting {
-		c.nextSnapshotWrite()
-	}
-}
-
-// snapshotWrite is a value of AdoptVar for one channel.
-type snapshotWrite struct {
-	id    asterisk.ChannelID
-	value string
-}
-
-func (c *Call) nextSnapshotWrite() {
-	if len(c.adoptOrder) == 0 {
-		return
-	}
-	batch := make([]snapshotWrite, 0, len(c.adoptOrder))
-	for _, id := range c.adoptOrder {
-		batch = append(batch, snapshotWrite{id: id, value: c.adoptQueued[id]})
-	}
-	c.adoptOrder, c.adoptQueued, c.adoptWriting = nil, nil, true
-	e := c.e
-	e.writesOut.Add(1)
-	port, parent, timeout := e.port, e.runCtx, e.cfg.CommandTimeout
-	go func() {
-		var failed []snapshotWrite
-		var last error
-		for _, w := range batch {
-			ctx, cancel := context.WithTimeout(parent, timeout)
-			err := port.SetVariable(ctx, w.id, AdoptVar, w.value)
-			cancel()
-			if err != nil && !errors.Is(err, asterisk.ErrNotFound) && w.value != "" {
-				failed, last = append(failed, w), err
-			}
-		}
-		if !e.post(func() {
-			defer e.writesOut.Add(-1)
-			c.adoptWriting = false
-			// Every channel the failed value went to, unless a newer value
-			// waits for it
-			var off []asterisk.ChannelID
-			for _, w := range batch {
-				if _, newer := c.adoptQueued[w.id]; len(failed) > 0 && w.value == failed[0].value && !newer {
-					off = append(off, w.id)
-				}
-			}
-			if len(failed) > 0 && c.adoptWritten == failed[0].value {
-				// The snapshot may be on some of the channels: off again,
-				// so a fresh engine never takes an old one; the next save
-				// writes anew
-				c.adoptWritten = ""
-				if !c.adoptFailed {
-					c.adoptFailed = true
-					c.Logger().Warn("could not keep the call's adoption snapshot; a restart now ends the call", "bytes", len(failed[0].value), "err", last)
-				}
-			}
-			if len(off) > 0 {
-				c.writeSnapshot("", off)
-			}
-			c.nextSnapshotWrite()
-		}) {
-			e.writesOut.Add(-1)
-		}
-	}()
+	c.e.snaps.next()
 }
 
 // emergencyMark is a leg's EmergencyVar value.
@@ -490,34 +415,46 @@ func (e *Engine) adopt() {
 		e.log.Warn("could not list the application's channels to adopt calls", "err", err)
 		return
 	}
+	e.snaps.begin()
 	var found []adoptSnapshot
 	seen := map[string]bool{}
+	snapshotOf := func(id asterisk.ChannelID) {
+		v := e.snaps.read(id)
+		if v == "" {
+			return
+		}
+		var s adoptSnapshot
+		if json.Unmarshal([]byte(v), &s) != nil || s.V != adoptVersion || seen[s.Call] {
+			return
+		}
+		// A snapshot counts only for a channel it names
+		if !slices.ContainsFunc(s.Legs, func(l adoptLeg) bool { return asterisk.ChannelID(l.Channel) == id }) {
+			return
+		}
+		seen[s.Call] = true
+		found = append(found, s)
+	}
+	// The emergency calls' channels first (rule of #2016): their marks are
+	// channel variables, read per channel; only then the other snapshots
+	// and the index
 	marked := map[string][]asterisk.ChannelID{}
-	var markedAll []asterisk.ChannelID
+	var markedAll, others []asterisk.ChannelID
 	callOf := map[asterisk.ChannelID]string{}
 	for _, id := range app.Channels {
 		if !e.unknownChannel(id) {
 			continue
 		}
-		if call, _, ok := e.emergencyMarkOf(id); ok {
-			markedAll = append(markedAll, id)
-			if call != "" {
-				marked[call] = append(marked[call], id)
-				callOf[id] = call
-			}
-		}
-		ctx, cancel := e.command()
-		v, err := e.port.Variable(ctx, id, AdoptVar)
-		cancel()
-		if err != nil || v == "" {
+		call, _, ok := e.emergencyMarkOf(id)
+		if !ok {
+			others = append(others, id)
 			continue
 		}
-		var s adoptSnapshot
-		if json.Unmarshal([]byte(v), &s) != nil || s.V != adoptVersion || seen[s.Call] {
-			continue
+		markedAll = append(markedAll, id)
+		if call != "" {
+			marked[call] = append(marked[call], id)
+			callOf[id] = call
 		}
-		seen[s.Call] = true
-		found = append(found, s)
+		snapshotOf(id)
 	}
 	// Emergency calls first (rule of #2016), then by start.
 	slices.SortStableFunc(found, func(a, b adoptSnapshot) int {
@@ -568,6 +505,26 @@ func (e *Engine) adopt() {
 	if len(unpaired) > 0 {
 		e.after(emergencyPairWait, func() { e.endUnpaired(unpaired, bridges) })
 	}
+	// Then the other calls: the index (the snapshots of channels that ended
+	// while no engine ran go), and their snapshots
+	e.snaps.loadShards(app.Channels)
+	var later []adoptSnapshot
+	from := len(found)
+	for _, id := range others {
+		snapshotOf(id)
+	}
+	later = append(later, found[from:]...)
+	slices.SortStableFunc(later, func(a, b adoptSnapshot) int { return a.Head.StartedAt.Compare(b.Head.StartedAt) })
+	for _, s := range later {
+		if s.Head.Emergency {
+			// A snapshot of an emergency call found on an unmarked channel
+			if why := e.adoptCall(s, app); why != "" {
+				e.log.Warn("could not adopt a call that was up at the start", "call", s.Call, "why", why, "emergency", true)
+			}
+			continue
+		}
+		rest = append(rest, s)
+	}
 	for _, s := range rest {
 		if s.State == adoptApp && s.App != nil && e.dests != nil && e.dests.waits(s.App.Kind) {
 			e.hold(s, false)
@@ -581,6 +538,8 @@ func (e *Engine) adopt() {
 			e.log.Warn("could not adopt a call that was up at the start", "call", s.Call, "why", why, "emergency", false)
 		}
 	}
+	// What no call took over loses its snapshot
+	e.snaps.sweep()
 	if len(e.held) > 0 {
 		e.heldTimer = e.after(adoptHoldMax, func() {
 			e.heldTimer = nil
@@ -693,7 +652,12 @@ func (e *Engine) adoptHeld(all, retries bool) {
 func (e *Engine) endHeld(s adoptSnapshot) {
 	for _, l := range s.Legs {
 		id := asterisk.ChannelID(l.Channel)
-		if !e.unknownChannel(id) || e.isEmergencyChannel(id) {
+		if !e.unknownChannel(id) {
+			continue
+		}
+		e.snaps.put(nil, id, "")
+		e.snaps.next()
+		if e.isEmergencyChannel(id) {
 			continue
 		}
 		ctx, cancel := e.command()

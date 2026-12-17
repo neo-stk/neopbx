@@ -141,6 +141,8 @@ func (p *pageApp) join(c *engine.Call, leg *engine.Leg) {
 		}
 		p.started = true
 		c.MarkAnswered(leg, segmentPage)
+		// The journal names the paging group the call went through (#317)
+		c.SetSegmentTarget(engine.Ref{Kind: engine.DestinationKind(KindPagingGroup), ID: idText(p.g.ID)}, "")
 		if p.g.MaxSeconds > 0 {
 			c.After("max", time.Duration(p.g.MaxSeconds)*time.Second)
 		}

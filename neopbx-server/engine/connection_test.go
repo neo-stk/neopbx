@@ -182,7 +182,7 @@ func TestRestartedEngineAdoptsATalkingCall(t *testing.T) {
 func TestRestartedEngineClearsACallItCannotAdopt(t *testing.T) {
 	s := talkThenRestart(t, func(s *twoUsers, chans []asterisk.ChannelID) {
 		for _, id := range chans {
-			if err := s.ast.SetVariable(context.Background(), id, AdoptVar, ""); err != nil {
+			if err := s.ast.SetGlobalVariable(context.Background(), SnapshotVar(id), ""); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -203,7 +203,7 @@ func TestRestartedEngineClearsACallItCannotAdopt(t *testing.T) {
 func markAsEmergency(t *testing.T, s *twoUsers, chans []asterisk.ChannelID, only asterisk.ChannelID) {
 	t.Helper()
 	for _, id := range chans {
-		if err := s.ast.SetVariable(context.Background(), id, AdoptVar, ""); err != nil {
+		if err := s.ast.SetGlobalVariable(context.Background(), SnapshotVar(id), ""); err != nil {
 			t.Fatal(err)
 		}
 		if only != "" && id != only {

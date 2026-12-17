@@ -38,7 +38,7 @@ describe('Admin Home API schema and fixtures', () => {
 		['healthy', healthyFixture]
 	])('%s fixture validates against ConsoleHome schema', (_name, raw) => {
 		const parsed = v.parse(wrapped(ConsoleHome), raw);
-		expect(parsed.server_name).toBe('Fernhill IT');
+		expect(parsed.company).toBe('Fernhill IT');
 	});
 
 	test('ConsoleHome schema matches openapi.json member-for-member', () => {
@@ -47,7 +47,7 @@ describe('Admin Home API schema and fixtures', () => {
 		) as { components: { schemas: Record<string, { properties?: Record<string, unknown> }> } };
 		const apiHome = spec.components.schemas.ConsoleHome?.properties ?? {};
 		expect(Object.keys(apiHome).sort()).toEqual(
-			['attention', 'figures', 'mode', 'recent_activity', 'server_name', 'setup'].sort()
+			['attention', 'company', 'figures', 'mode', 'recent_activity', 'server_name', 'setup'].sort()
 		);
 		const apiItem = spec.components.schemas.HomeAttentionItem?.properties as {
 			kind?: { enum?: string[] };
@@ -452,6 +452,19 @@ describe('attentionCopy describes each condition', () => {
 			title: 'Some browser calls have no sound',
 			detail: 'The audio ports 10000 to 12000 include port 10080, which browsers never send to.',
 			action: 'Change the audio ports'
+		},
+		{
+			item: {
+				kind: 'plain_http_open',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/network#certificate-in-use',
+				details: { port: '3376' }
+			},
+			title: 'The console also answers without TLS',
+			detail:
+				'With HTTPS on, port 3376 still answers plain HTTP on the network, so a sign-in there is not encrypted. NEOPBX_PLAIN_HOST=127.0.0.1 in the settings file keeps it on this machine.',
+			action: 'Open HTTPS settings'
 		},
 		{
 			item: {

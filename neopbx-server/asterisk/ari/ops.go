@@ -240,6 +240,28 @@ func (c *Client) SetVariable(ctx context.Context, id asterisk.ChannelID, name, v
 	return c.do(ctx, "set channel variable", http.MethodPost, ch(id)+"/variable", nil, body, nil, nil)
 }
 
+// GlobalVariable reads a global variable (GET /asterisk/variable); ""
+// when it is not set.
+func (c *Client) GlobalVariable(ctx context.Context, name string) (string, error) {
+	var w struct {
+		Value string `json:"value"`
+	}
+	if err := c.do(ctx, "get global variable", http.MethodGet, "asterisk/variable", url.Values{"variable": {name}}, nil, &w, nil); err != nil {
+		return "", err
+	}
+	return w.Value, nil
+}
+
+// SetGlobalVariable sets a global variable (POST /asterisk/variable), in
+// the body as a channel's; "" removes it (no value at all).
+func (c *Client) SetGlobalVariable(ctx context.Context, name, value string) error {
+	body := map[string]string{"variable": name}
+	if value != "" {
+		body["value"] = value
+	}
+	return c.do(ctx, "set global variable", http.MethodPost, "asterisk/variable", nil, body, nil, nil)
+}
+
 // Redirect sends an unanswered channel to another endpoint.
 func (c *Client) Redirect(ctx context.Context, id asterisk.ChannelID, endpoint string) error {
 	return c.channelCall(ctx, "redirect channel", http.MethodPost, id, "redirect", url.Values{"endpoint": {endpoint}})

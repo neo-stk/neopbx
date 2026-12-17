@@ -63,6 +63,12 @@ type Port interface {
 	Variable(ctx context.Context, id ChannelID, name string) (string, error)
 	// SetVariable sets a channel variable or dialplan function.
 	SetVariable(ctx context.Context, id ChannelID, name, value string) error
+	// GlobalVariable reads a global variable; "" when it is not set.
+	// Unlike a channel's, a global variable is read and written at once,
+	// also while a playback runs on a channel.
+	GlobalVariable(ctx context.Context, name string) (string, error)
+	// SetGlobalVariable sets a global variable; "" removes it.
+	SetGlobalVariable(ctx context.Context, name, value string) error
 	// Redirect sends a channel that has not been answered to another
 	// endpoint of the same technology (a SIP 302).
 	Redirect(ctx context.Context, id ChannelID, endpoint string) error

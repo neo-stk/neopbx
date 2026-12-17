@@ -336,6 +336,12 @@ export function attentionCopy(item: HomeAttentionItem): AttentionCopy {
 				detail: t('home.att_rtp_blocked_detail', { start: d.start ?? '', end: d.end ?? '' }),
 				actionLabel: t('home.att_rtp_blocked_action')
 			};
+		case 'plain_http_open':
+			return {
+				title: t('home.att_plain_http_title'),
+				detail: t('home.att_plain_http_detail', { port: d.port ?? '' }),
+				actionLabel: t('home.att_plain_http_action')
+			};
 		case 'music_unreadable':
 			return {
 				title: t('home.att_music_title'),

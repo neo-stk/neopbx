@@ -639,5 +639,7 @@ no additions.
 
 Asterisk reads these files when the module that owns them reloads, for
 example "module reload res_pjsip.so" for pjsip*.conf. NeoPBX reloads a
-module only when one of its own files changed.
+module only when one of its own files changed. A reload of the dialplan
+keeps the global variables: one removed from a [globals] section here
+stays until Asterisk restarts.
 `
