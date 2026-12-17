@@ -53,6 +53,7 @@ class CallEngineConfig {
     this.refetchCredentialsAfterFailures = 2,
     this.iceGatheringTimeout = const Duration(seconds: 3),
     this.userAgent = 'NeoPBX mobile',
+    this.restartGrace = const Duration(seconds: 30),
     DateTime Function()? clock,
   })  : iceServers = List<IceServer>.unmodifiable(iceServers),
         audioRouteController =
@@ -119,6 +120,11 @@ class CallEngineConfig {
   final int refetchCredentialsAfterFailures;
   final Duration iceGatheringTimeout;
   final String userAgent;
+
+  /// How long the phone stays ready after the server said it goes away (a
+  /// restart or an update): the SIP keeper holds Asterisk's side that long
+  /// (#2311). Not registered again by then, it shows as reconnecting.
+  final Duration restartGrace;
   final DateTime Function() clock;
 
   static DateTime _utcNow() => DateTime.now().toUtc();
@@ -202,6 +208,20 @@ class CallEngine {
   Timer? _credentialRefreshTimer;
   Timer? _credentialRetryTimer;
   Timer? _statisticsTimer;
+  // Runs while the server restarts: the phone stays ready meanwhile (#2311)
+  Timer? _restartGraceTimer;
+  bool get _restarting => _restartGraceTimer?.isActive ?? false;
+
+  final StreamController<({SipStep step, int ms, int? status})>
+      _stepController =
+      StreamController<({SipStep step, int ms, int? status})>.broadcast(
+    sync: true,
+  );
+
+  /// Each step of a SIP socket's start, for the log: where a connect or a
+  /// registration stalled, and the server's restarts (#2311).
+  Stream<({SipStep step, int ms, int? status})> get sipSteps =>
+      _stepController.stream;
 
   late CallEngineState _state;
 
@@ -267,6 +287,7 @@ class CallEngine {
     }
     await stop();
     await _stateController.close();
+    await _stepController.close();
   }
 
   // ---- Calling controls ----------------------------------------------------
@@ -838,7 +859,16 @@ class CallEngine {
       }
       _consecutiveFailures = 0;
       _everConnected = true;
+      // Back after a server restart: still ready while it registers again
+      if (_restarting) {
+        return;
+      }
       _setRegistration(RegistrationState.registering, clearError: true);
+    };
+    ua.onStep = (step, ms, status) {
+      if (isMine() && !_stepController.isClosed) {
+        _stepController.add((step: step, ms: ms, status: status));
+      }
     };
     ua.onDisconnected = (int code, String reason) {
       if (!isMine()) {
@@ -850,6 +880,7 @@ class CallEngine {
       if (!isMine()) {
         return;
       }
+      _endRestartGrace();
       _setRegistration(RegistrationState.registered, clearError: true);
       _recoverReconnectingCalls();
     };
@@ -1021,6 +1052,19 @@ class CallEngine {
   }
 
   void _handleSocketLost(int closeCode, [String reason = '']) {
+    // The server goes away (1001): a restart or an update. The SIP keeper
+    // holds Asterisk's side and the registration, and the socket opens again
+    // within seconds: the phone stays ready, and calls go on (#2311).
+    if (closeCode == 1001 &&
+        (_registration == RegistrationState.registered || _restarting)) {
+      _restartGraceTimer ??= Timer(_config.restartGrace, _restartTooLong);
+      return;
+    }
+    // A socket that does not open while the server comes back is part of
+    // the restart
+    if (_restarting) {
+      return;
+    }
     final fatal = _fatalCloseErrors[closeCode];
     if (fatal != null) {
       if (fatal == CallEngineErrorCode.deviceRemoved) {
@@ -1050,8 +1094,24 @@ class CallEngine {
     }
   }
 
+  /// The server did not come back within [CallEngineConfig.restartGrace]:
+  /// as after a lost network.
+  void _restartTooLong() {
+    _restartGraceTimer = null;
+    if (!_started || _registration != RegistrationState.registered) {
+      return;
+    }
+    _handleSocketLost(1006, 'the server did not come back');
+  }
+
+  void _endRestartGrace() {
+    _restartGraceTimer?.cancel();
+    _restartGraceTimer = null;
+  }
+
   Future<void> _teardown({required bool endLiveCalls}) async {
     _generation++;
+    _endRestartGrace();
     _credentialRefreshTimer?.cancel();
     _credentialRefreshTimer = null;
     _credentialRetryTimer?.cancel();

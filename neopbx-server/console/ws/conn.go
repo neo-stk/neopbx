@@ -49,10 +49,14 @@ var ErrInvalidText = errors.New("ws: text message that is not UTF-8")
 // given, through a queue, so a client that reads slowly holds up nobody
 // else. Every goroutine of the socket ends when it ends.
 type Conn struct {
-	ws         *websocket.Conn
-	server     context.Context
-	ctx        context.Context
-	cancel     context.CancelFunc
+	ws     *websocket.Conn
+	server context.Context
+	ctx    context.Context
+	cancel context.CancelFunc
+	// reads end only once the writer is done: a read ended with the
+	// server's context would drop the socket before its close goes out
+	readCtx    context.Context
+	readCancel context.CancelFunc
 	out        chan outgoing
 	maxPayload int64
 	protocol   string
@@ -83,8 +87,10 @@ func newConn(parent context.Context, c *websocket.Conn, maxPayload int64, protoc
 	}
 	c.SetReadLimit(-1)
 	ctx, cancel := context.WithCancel(parent)
+	readCtx, readCancel := context.WithCancel(context.Background())
 	conn := &Conn{
-		ws: c, server: parent, ctx: ctx, cancel: cancel, out: make(chan outgoing, sendQueue),
+		ws: c, server: parent, ctx: ctx, cancel: cancel, readCtx: readCtx, readCancel: readCancel,
+		out:        make(chan outgoing, sendQueue),
 		maxPayload: maxPayload, protocol: protocol, ended: make(chan struct{}),
 		room: make(chan struct{}, 1),
 	}
@@ -112,6 +118,7 @@ func (c *Conn) Subprotocol() string { return c.protocol }
 func (c *Conn) writer() {
 	defer c.wg.Done()
 	defer close(c.ended)
+	defer c.readCancel()
 	defer c.cancel()
 	for {
 		select {
@@ -135,6 +142,10 @@ func (c *Conn) writer() {
 				return
 			}
 		case <-c.ctx.Done():
+			if c.server.Err() != nil {
+				c.goingAway()
+				return
+			}
 			_ = c.ws.CloseNow()
 			return
 		}
@@ -235,6 +246,34 @@ func (c *Conn) Close(code int, reason string) {
 	}
 }
 
+// goingAwayWait is how long a socket waits for its client to answer the
+// close when the server stops: the server's stop waits for every socket.
+const goingAwayWait = 500 * time.Millisecond
+
+// goingAway tells the client that the server stops (1001): the desktop and
+// phone apps then reconnect within half a second and keep the phone ready,
+// as after a restart, instead of taking it for a lost network (#2311). A
+// client that does not answer the close within goingAwayWait is dropped:
+// its read ends, and with it the connection.
+func (c *Conn) goingAway() {
+	done := make(chan struct{})
+	go func() {
+		_ = c.ws.Close(websocket.StatusGoingAway, "the server stops")
+		close(done)
+	}()
+	select {
+	case <-done:
+		return
+	case <-time.After(goingAwayWait):
+	}
+	c.readCancel()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		_ = c.ws.CloseNow()
+	}
+}
+
 // CloseNow ends the socket without a closing handshake.
 func (c *Conn) CloseNow() {
 	c.mu.Lock()
@@ -255,7 +294,7 @@ func (c *Conn) Read() (binary bool, data []byte, err error) {
 
 func (c *Conn) ReadLimit(limit int64) (binary bool, data []byte, err error) {
 	limit = min(c.maxPayload, max(0, limit))
-	typ, r, err := c.ws.Reader(c.ctx)
+	typ, r, err := c.ws.Reader(c.readCtx)
 	if err != nil {
 		return false, nil, err
 	}

@@ -653,6 +653,105 @@ void main() {
       });
     });
 
+    test(
+        'a server restart (1001) keeps the phone ready and registers again '
+        'within seconds, without a backoff (#2311)', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 17, 13)).now(),
+        );
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        expect(h.engine.state.registration, RegistrationState.registered);
+        final seen = <RegistrationState>[];
+        final steps = <SipStep>[];
+        final sub = h.engine.states.listen((s) => seen.add(s.registration));
+        final stepSub = h.engine.sipSteps.listen((s) => steps.add(s.step));
+
+        // The server stops for an update and is back after about two seconds
+        h.server.failNextConnects = 3;
+        h.server.activeSocket!.closeFromServer(1001, 'the server stops');
+        async.flushMicrotasks();
+        async.elapse(const Duration(milliseconds: 1600));
+        expect(h.engine.state.registration, RegistrationState.registered);
+        expect(h.server.connectCount, 4);
+        async.elapse(const Duration(milliseconds: 500));
+        expect(h.server.connectCount, 5);
+        expect(h.engine.state.registration, RegistrationState.registered);
+        expect(h.server.registerSuccessCount, 2);
+        expect(seen, everyElement(RegistrationState.registered),
+            reason: 'the phone showed as not ready during the restart');
+        expect(steps, contains(SipStep.serverRestart));
+
+        unawaited(sub.cancel());
+        unawaited(stepSub.cancel());
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a server that does not come back within 30 seconds shows the phone '
+        'as reconnecting', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 17, 13)).now(),
+        );
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        h.server.failNextConnects = 1000;
+        h.server.activeSocket!.closeFromServer(1001, 'the server stops');
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 29));
+        expect(h.engine.state.registration, RegistrationState.registered);
+        async.elapse(const Duration(seconds: 2));
+        expect(h.engine.state.registration, RegistrationState.reconnecting);
+        expect(h.engine.state.error, CallEngineErrorCode.network);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a socket that opens but never answers the REGISTER gives way to a '
+        'fresh one after 6 seconds, not 19 (#2311)', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 17, 13)).now(),
+        );
+        final steps = <({SipStep step, int ms, int? status})>[];
+        final stepSub = h.engine.sipSteps.listen(steps.add);
+        h.server.silentNextSockets = 1;
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        expect(h.server.connectCount, 1);
+        async.elapse(const Duration(milliseconds: 5900));
+        expect(h.server.connectCount, 1);
+        expect(h.engine.state.registration, isNot(RegistrationState.registered));
+        async.elapse(const Duration(milliseconds: 200));
+        expect(h.server.connectCount, 2);
+        async.flushMicrotasks();
+        expect(h.engine.state.registration, RegistrationState.registered);
+        expect(
+          steps.map((s) => s.step),
+          containsAllInOrder(<SipStep>[
+            SipStep.socketOpen,
+            SipStep.registerSent,
+            SipStep.registerStalled,
+            SipStep.socketOpen,
+            SipStep.registerSent,
+            SipStep.registerAnswer,
+          ]),
+        );
+        expect(steps.last.status, 401, reason: 'the first answer is the challenge');
+
+        unawaited(stepSub.cancel());
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
     test('a reconnect waits at most 3 seconds for a stuck handshake', () {
       fakeAsync((async) {
         final h = _TestHarness(

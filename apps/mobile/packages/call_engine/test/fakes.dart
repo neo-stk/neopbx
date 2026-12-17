@@ -217,6 +217,10 @@ class FakeSipServer {
   /// flow): the client still sees them open.
   final Set<FakeSipSocket> halfOpen = <FakeSipSocket>{};
 
+  /// The next N sockets open but nothing the client sends on them arrives:
+  /// a socket the server took and never answered on (#2311).
+  int silentNextSockets = 0;
+
   /// Whether outgoing INVITEs auto-respond with 180 + 200 (or custom status).
   bool autoAnswerOutgoing = true;
 
@@ -308,6 +312,10 @@ class FakeSipServer {
       older.closeFromServer(4000, 'replaced');
     }
     sockets.add(socket);
+    if (silentNextSockets > 0) {
+      silentNextSockets--;
+      halfOpen.add(socket);
+    }
     return socket;
   }
 

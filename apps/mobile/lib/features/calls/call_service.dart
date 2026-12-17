@@ -1151,6 +1151,11 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
     _slots[system.id] = slot;
 
     slot.attachSubscription(engine.states.listen((state) => _onEngineState(slot, state)));
+    slot.attachStepSubscription(
+      engine.sipSteps.listen(
+        (s) => diagnostics.sipStep(_slots.keys.toList().indexOf(slot.system.id) + 1, s.step, s.ms, s.status),
+      ),
+    );
     _onEngineState(slot, engine.state);
     slot.attachLiveSubscription(connection.liveEvents().messages.listen((msg) => handleLiveMessage(system.id, msg)));
     if (system.id == _activeSystemId) {
@@ -3633,11 +3638,16 @@ class _SystemSlot {
   final ServerConnection connection;
   final ce.CallEngine engine;
   StreamSubscription<ce.CallEngineState>? _stateSub;
+  StreamSubscription<({ce.SipStep step, int ms, int? status})>? _stepSub;
   StreamSubscription<LiveMessage>? _liveSub;
   LiveEventLease? _liveLease;
 
   void attachSubscription(StreamSubscription<ce.CallEngineState> sub) {
     _stateSub = sub;
+  }
+
+  void attachStepSubscription(StreamSubscription<({ce.SipStep step, int ms, int? status})> sub) {
+    _stepSub = sub;
   }
 
   void attachLiveSubscription(StreamSubscription<LiveMessage> sub) {
@@ -3657,6 +3667,8 @@ class _SystemSlot {
   Future<void> cancelSubscription() async {
     await _stateSub?.cancel();
     _stateSub = null;
+    await _stepSub?.cancel();
+    _stepSub = null;
     await _liveSub?.cancel();
     _liveSub = null;
     await releaseLiveLease();

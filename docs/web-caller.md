@@ -137,6 +137,11 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   close that the keeper or Asterisk took over a second to answer. An attach with `attached` and
   nothing after it waits for Asterisk's transport; one without its first message from Asterisk
   waits for Asterisk's answer.
+- A server that stops closes every socket with "going away" (1001) and waits at most half a
+  second for each answer. The desktop and phone apps take that as a restart: they open their
+  socket again every half second, keep the phone shown as ready for up to 30 seconds (the
+  keeper's time), and only then show it as reconnecting. Their log says `sip_step serverRestart`
+  ([#2311](https://github.com/neodeskapp/neopbx/issues/2311)).
 - The Helm chart runs no keeper, so on Kubernetes a server restart ends the web callers' calls.
 - Without a keeper at its socket the server opens Asterisk's transport itself, and a restart ends
   the web callers' calls. Guests of the website widget (`/ws/widget-sip`) always go straight to Asterisk.

@@ -80,6 +80,16 @@ class SipClient implements SipUserAgent {
   int _registerRetryAttempt = 0;
   int _connectGeneration = 0;
 
+  // Where the socket's start is, for the log (#2311): since the connect
+  // began, then since the socket opened, then since the first REGISTER.
+  final Stopwatch _stepWatch = Stopwatch();
+  // The socket's first REGISTER still waits for its first answer
+  bool _awaitingFirstAnswer = false;
+  bool _firstRegisterSent = false;
+  Timer? _firstAnswerTimer;
+  // Quick reconnects left after the server said it goes away (1001)
+  int _restartRetriesLeft = 0;
+
   final Map<String, _ClientTransaction> _transactions =
       <String, _ClientTransaction>{};
   final Map<String, _SipClientSession> _sessionsByCallId =
@@ -102,6 +112,17 @@ class SipClient implements SipUserAgent {
 
   @override
   void Function(SipCallSession session)? onIncomingCall;
+
+  @override
+  void Function(SipStep step, int ms, int? status)? onStep;
+
+  void _step(SipStep step, [int? status]) {
+    final ms = _stepWatch.elapsedMilliseconds;
+    _stepWatch
+      ..reset()
+      ..start();
+    onStep?.call(step, ms, status);
+  }
 
   String get _contactUri =>
       'sip:${_config.username}@$_instanceHost;transport=ws;ob';
@@ -345,6 +366,9 @@ class SipClient implements SipUserAgent {
     }
     _connecting = true;
     final generation = ++_connectGeneration;
+    _stepWatch
+      ..reset()
+      ..start();
     final attempt = LateSocketAttempt();
     _attempt = attempt;
     try {
@@ -378,6 +402,15 @@ class SipClient implements SipUserAgent {
       _socket = socket;
       _connecting = false;
       _reconnectAttempt = 0;
+      _restartRetriesLeft = 0;
+      _step(SipStep.socketOpen);
+      _awaitingFirstAnswer = true;
+      _firstRegisterSent = false;
+      _firstAnswerTimer?.cancel();
+      _firstAnswerTimer = Timer(
+        _config.registerAnswerTimeout,
+        () => _registerStalled(socket),
+      );
       _messageSub = socket.messages.listen(_handleRawFrame);
       _startKeepAlive();
       onConnected?.call();
@@ -439,7 +472,16 @@ class SipClient implements SipUserAgent {
     if (_stopped) {
       return;
     }
-    if (wasRegistered) {
+    // The server goes away (1001): it restarts or updates. Asterisk's side
+    // of the connection waits in the SIP keeper, and the registration with
+    // it: the socket opens again at once and often, without a backoff
+    // (#2311).
+    final restart = event.code == 1001;
+    if (restart) {
+      _step(SipStep.serverRestart);
+      _restartRetriesLeft = _config.restartRetries;
+    }
+    if (wasRegistered && !restart) {
       onUnregistered?.call();
     }
     onDisconnected?.call(event.code, event.reason);
@@ -450,13 +492,31 @@ class SipClient implements SipUserAgent {
     _scheduleReconnect();
   }
 
+  /// The socket opened but its first REGISTER had no answer in time: a
+  /// fresh socket takes over instead of waiting on one that answers nothing
+  /// (#2311).
+  void _registerStalled(SipSocket socket) {
+    if (_stopped || !identical(_socket, socket) || !_awaitingFirstAnswer) {
+      return;
+    }
+    _awaitingFirstAnswer = false;
+    _step(SipStep.registerStalled);
+    _reconnect(waitForClose: false);
+  }
+
   void _scheduleReconnect() {
     _reconnectTimer?.cancel();
     final minMs = _config.reconnectMin.inMilliseconds;
     final maxMs = _config.reconnectMax.inMilliseconds;
     final exponent = min(_reconnectAttempt, 10);
-    final delayMs = min(minMs * (1 << exponent), maxMs);
-    _reconnectAttempt++;
+    var delayMs = min(minMs * (1 << exponent), maxMs);
+    if (_restartRetriesLeft > 0) {
+      // The server comes back within seconds: look every half second
+      _restartRetriesLeft--;
+      delayMs = _config.restartRetry.inMilliseconds;
+    } else {
+      _reconnectAttempt++;
+    }
     _reconnectTimer = Timer(Duration(milliseconds: delayMs), () {
       if (!_stopped && _started) {
         unawaited(_openSocket());
@@ -496,6 +556,9 @@ class SipClient implements SipUserAgent {
   void _cancelSocketTimers() {
     _keepAliveTimer?.cancel();
     _keepAliveTimer = null;
+    _firstAnswerTimer?.cancel();
+    _firstAnswerTimer = null;
+    _awaitingFirstAnswer = false;
     _registerRefreshTimer?.cancel();
     _registerRefreshTimer = null;
   }
@@ -513,9 +576,21 @@ class SipClient implements SipUserAgent {
   }
 
   Future<void> _performRegister() async {
+    if (_awaitingFirstAnswer && !_firstRegisterSent) {
+      _firstRegisterSent = true;
+      _step(SipStep.registerSent);
+    }
     try {
       final response = await _sendRegister(
         expiresSeconds: _config.registerExpires.inSeconds,
+        onResponse: (response) {
+          if (_awaitingFirstAnswer) {
+            _awaitingFirstAnswer = false;
+            _firstAnswerTimer?.cancel();
+            _firstAnswerTimer = null;
+            _step(SipStep.registerAnswer, response.statusCode);
+          }
+        },
       );
       if (_stopped) {
         return;

@@ -21,6 +21,9 @@ class SipUaConfig {
     this.reconnectMax = const Duration(seconds: 30),
     this.transactionTimeout = const Duration(seconds: 32),
     this.userAgent = 'NeoPBX mobile',
+    this.registerAnswerTimeout = const Duration(seconds: 6),
+    this.restartRetry = const Duration(milliseconds: 500),
+    this.restartRetries = 60,
   }) : socketHeaders = Map<String, String>.unmodifiable(socketHeaders);
 
   final Uri socketUri;
@@ -35,6 +38,36 @@ class SipUaConfig {
   final Duration reconnectMax;
   final Duration transactionTimeout;
   final String userAgent;
+
+  /// How long a new socket waits for the first answer to its REGISTER
+  /// before a fresh socket takes over: a socket that opened but answered
+  /// nothing held the phone back for 19 s (#2311).
+  final Duration registerAnswerTimeout;
+
+  /// After the server said it goes away (1001, a restart or an update), the
+  /// socket opens again every [restartRetry], at most [restartRetries]
+  /// times, instead of backing off as after a network error.
+  final Duration restartRetry;
+  final int restartRetries;
+}
+
+/// A step of a socket's start, for the log: where a connect or a
+/// registration stalled (#2311).
+enum SipStep {
+  /// The WebSocket opened; ms since the connect began.
+  socketOpen,
+
+  /// The socket's first REGISTER went out; ms since the socket opened.
+  registerSent,
+
+  /// The first answer to it came; ms since it went out, with its status.
+  registerAnswer,
+
+  /// No answer within the registration's timeout: a fresh socket follows.
+  registerStalled,
+
+  /// The server closed the socket as going away (1001): it restarts.
+  serverRestart,
 }
 
 /// Dialog identifiers needed for an RFC 3891 `Replaces` header.
@@ -191,6 +224,10 @@ abstract interface class SipUserAgent {
 
   /// Incoming SIP INVITE arrived.
   set onIncomingCall(void Function(SipCallSession session)? handler);
+
+  /// Each [SipStep] of a socket's start, with its milliseconds and, for an
+  /// answer, its status.
+  set onStep(void Function(SipStep step, int ms, int? status)? handler);
 
   /// Starts connecting and registering.
   void start();

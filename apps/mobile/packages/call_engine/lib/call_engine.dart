@@ -70,6 +70,7 @@ export 'src/sip/sip_ua.dart'
         SipEndOriginator,
         SipReplacesTarget,
         SipSessionEnd,
+        SipStep,
         SipTransactionException,
         SipUaConfig,
         SipUserAgent,

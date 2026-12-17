@@ -302,6 +302,8 @@ class _FakeSipUa implements ce.SipUserAgent {
   void Function(int statusCode)? onRegistrationFailed;
   @override
   void Function(ce.SipCallSession session)? onIncomingCall;
+  @override
+  void Function(ce.SipStep step, int ms, int? status)? onStep;
 
   @override
   void start() {

@@ -33,6 +33,23 @@ void main() {
     expect(merged[1], '2026-12-07T10:00:00.500Z telecom_endpoint type=speaker');
   });
 
+  test('says where a SIP socket\'s start stalled, with its milliseconds and answer (#2311)', () {
+    final log = CallDiagnosticsLog(clock: () => DateTime.utc(2026, 12, 17, 11, 49, 13, 239));
+    log
+      ..sipStep(1, ce.SipStep.socketOpen, 712, null)
+      ..sipStep(1, ce.SipStep.registerSent, 3, null)
+      ..sipStep(1, ce.SipStep.registerStalled, 6001, null)
+      ..sipStep(1, ce.SipStep.registerAnswer, 41, 401)
+      ..sipStep(1, ce.SipStep.serverRestart, 0, null);
+    expect(log.lines, [
+      '2026-12-17T11:49:13.239Z sip_step system=1 step=socketOpen ms=712',
+      '2026-12-17T11:49:13.239Z sip_step system=1 step=registerSent ms=3',
+      '2026-12-17T11:49:13.239Z sip_step system=1 step=registerStalled ms=6001',
+      '2026-12-17T11:49:13.239Z sip_step system=1 step=registerAnswer ms=41 status=401',
+      '2026-12-17T11:49:13.239Z sip_step system=1 step=serverRestart ms=0',
+    ]);
+  });
+
   test('keeps only the newest lines', () {
     final log = CallDiagnosticsLog(clock: () => DateTime.utc(2026, 12, 7), capacity: 2);
     for (var i = 0; i < 5; i++) {
