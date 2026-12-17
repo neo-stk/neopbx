@@ -101,18 +101,27 @@ account can sign in, and SSH is off.
 
 ### SSH
 
-SSH stays off until someone with `server.config` switches it on under Admin > Settings > Backup
-and updates, on the System page (tab Updates, section SSH), after a step-up. Paste one or more public keys, one per
-line as in `authorized_keys`. SSH then lets in the account `admin` with those keys, and `admin`
-may use `sudo` without a password: whoever holds one of the keys has root on the VM. Root itself
-and passwords never get in. The audit log records each change with the keys' fingerprints.
+SSH stays off until someone switches it on under Admin > Settings > Backup and updates, on the
+System page (tab Updates, section SSH). Paste one or more public keys, one per line as in
+`authorized_keys`. SSH then lets in the account `admin` with those keys, and `admin` may use
+`sudo` without a password: whoever holds one of the keys has root on the VM. Root itself and
+passwords never get in.
+
+Switching on takes the permission `server.ssh`, which only the owner holds by default (a role can
+be given it in the role editor), and a browser session with a step-up: an API token or an app
+sign-in cannot switch SSH on. Switching off takes `server.config` and works with a token too
+(`neopbx ssh off`). The audit log records each request with the keys' fingerprints, and no
+request goes out without its entry; the root unit's result is recorded too (`system.ssh_applied`
+or `system.ssh_failed`).
 
 The server only writes the request. The root unit `neopbx-appliance-ssh.service` checks the keys
 again and makes `admin`. It writes the keys to `/etc/ssh/neopbx-authorized-keys/admin`, which only
 root may change, and starts `ssh.service`. The page shows the result within seconds. Keys with
 options (`command=`, `from=`), DSA keys, RSA keys below 2048 bits and more than 10 keys are
-refused. Switching off, on the page or on the VM's screen (menu, Switch SSH off), stops SSH,
-removes the keys and the sudo rule, locks `admin` and ends its sessions.
+refused. Switching off, on the page or on the VM's screen (menu, Switch SSH off, always there),
+stops SSH, removes the keys and the sudo rule, locks `admin` and ends its sessions. It does not
+undo what was done as root while SSH was on. The screen asks the system whether SSH is on (sshd
+running, or keys in root's file), not a file the server could write.
 
 ### The VM's screen
 
@@ -124,7 +133,7 @@ screen controls the VM anyway.
 | Network | DHCP, or a fixed address with prefix length, gateway and DNS servers. The change applies at once. |
 | Time zone | The system's time zone, such as `Europe/Berlin`. The window for security updates follows it. The time zone NeoPBX shows in the console is its own setting (Settings > Server). |
 | New password for an account | A new random password for the user name you enter, shown once on the screen. Every session of the account ends. Use it when the owner is locked out. |
-| Switch SSH off | Only while SSH is on; the screen then says so. Switching it on again happens in the console. |
+| Switch SSH off | Always there; the screen says when SSH is on. Switching it on again happens in the console. |
 | Restart, Shut down | After asking. Calls that are up end. |
 
 The screen refreshes every 30 seconds, so an address that arrives later shows by itself.

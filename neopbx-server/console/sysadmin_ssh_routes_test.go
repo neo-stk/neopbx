@@ -40,7 +40,7 @@ func TestTheVMImageSwitchesSSHOnWithAKeyFromTheConsole(t *testing.T) {
 			t.Fatalf("before any change: %v", st)
 		}
 		key, fp := publicSSHKey(t, "anna@laptop")
-		on := map[string]any{"enabled": true, "keys": key}
+		on := map[string]any{"keys": key}
 		if a := owner.do("PUT", "/api/system/ssh", on); a.status != 403 || a.code() != "step_up_required" {
 			t.Fatalf("on without a step-up: %d %s", a.status, a.raw)
 		}
@@ -51,10 +51,9 @@ func TestTheVMImageSwitchesSSHOnWithAKeyFromTheConsole(t *testing.T) {
 
 		owner.stepUp(ownerPassword)
 		for what, body := range map[string]map[string]any{
-			"no key":               {"enabled": true, "keys": "  \n"},
-			"a key with a command": {"enabled": true, "keys": `command="/bin/sh" ` + key},
-			"something else":       {"enabled": true, "keys": "hello"},
-			"neither on nor off":   {"keys": key},
+			"no key":               {"keys": "  \n"},
+			"a key with a command": {"keys": `command="/bin/sh" ` + key},
+			"something else":       {"keys": "hello"},
 		} {
 			if a := owner.do("PUT", "/api/system/ssh", body); a.status < 400 || a.status >= 500 {
 				t.Errorf("%s is taken: %d %s", what, a.status, a.raw)
@@ -92,12 +91,86 @@ func TestTheVMImageSwitchesSSHOnWithAKeyFromTheConsole(t *testing.T) {
 			t.Fatalf("after the root unit: %v", st)
 		}
 
-		owner.do("PUT", "/api/system/ssh", map[string]any{"enabled": false}).want(t, 202, "ssh off")
+		owner.do("DELETE", "/api/system/ssh", nil).want(t, 202, "ssh off")
 		if req, err := updater.TakeSSHRequest(data); err != nil || req.Enabled || len(req.Keys) != 0 {
 			t.Fatalf("the off request: %+v %v", req, err)
 		}
 		if n := auditCount(t, db, "system.ssh_off"); n != 1 {
 			t.Fatalf("audit entries for off: %d", n)
+		}
+	})
+}
+
+// Switching SSH on gives root, so it takes server.ssh, which only the
+// owner holds by default, and a browser session: an API token or an app
+// sign-in is refused for on and taken for off. No request goes out without
+// its audit entry, and the root unit's result is audited when the server
+// learns it.
+func TestOnlyTheOwnersBrowserSessionSwitchesSSHOn(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		data := t.TempDir()
+		s := newServer(t, db, map[string]string{"NEOPBX_INSTALL_KIND": "appliance", "NEOPBX_DATA_DIR": data, "NEOPBX_UPDATE_CHECK": "off"})
+		owner := s.setup()
+		key, fp := publicSSHKey(t, "anna")
+		on := map[string]any{"keys": key}
+
+		token := s.client("192.0.2.40")
+		token.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "script", "full": true}).want(t, 201, "token").data()["token"].(string)
+		if a := token.do("PUT", "/api/system/ssh", on); a.status != 403 || a.code() != "ssh_needs_console" {
+			t.Errorf("the owner's full token switches SSH on: %d %s", a.status, a.raw)
+		}
+		if updater.SSHRequestWaits(data) {
+			t.Fatal("a refused token left a request")
+		}
+		token.do("DELETE", "/api/system/ssh", nil).want(t, 202, "off with a token")
+		if _, err := updater.TakeSSHRequest(data); err != nil {
+			t.Fatal(err)
+		}
+
+		owner.stepUp(ownerPassword)
+		sid := s.addUser(owner, "sam", defaultDepartment(t, owner), "user")
+		owner.do("PUT", "/api/users/"+sid+"/system-role", map[string]any{"role": "system_admin"}).want(t, 200, "system admin")
+		sam := s.login("sam", "sam-password", "192.0.2.41")
+		sam.stepUp("sam-password")
+		if a := sam.do("PUT", "/api/system/ssh", on); a.status != 403 || a.code() != "permission_denied" {
+			t.Errorf("a system admin switches SSH on: %d %s", a.status, a.raw)
+		}
+		if updater.SSHRequestWaits(data) {
+			t.Fatal("a refused system admin left a request")
+		}
+		sam.do("DELETE", "/api/system/ssh", nil).want(t, 202, "off by a system admin")
+		if _, err := updater.TakeSSHRequest(data); err != nil {
+			t.Fatal(err)
+		}
+
+		// The root unit's result goes into the audit log once
+		if err := updater.WriteSSHState(data, updater.SSHState{Enabled: true, User: updater.SSHUser, By: "olivia", At: time.Now().UTC(),
+			Keys: []updater.SSHKey{{Type: "ssh-ed25519", Fingerprint: fp}}}); err != nil {
+			t.Fatal(err)
+		}
+		owner.do("GET", "/api/system/ssh", nil).want(t, 200, "ssh status")
+		owner.do("GET", "/api/system/ssh", nil).want(t, 200, "ssh status again")
+		if n := auditCount(t, db, "system.ssh_applied"); n != 1 {
+			t.Errorf("the root unit's result in the audit log %d times", n)
+		}
+		if err := updater.WriteSSHState(data, updater.SSHState{By: "olivia", At: time.Now().UTC().Add(time.Second), Error: "start SSH: failed"}); err != nil {
+			t.Fatal(err)
+		}
+		owner.do("GET", "/api/system/ssh", nil).want(t, 200, "ssh status after a failure")
+		if n := auditCount(t, db, "system.ssh_failed"); n != 1 {
+			t.Errorf("the root unit's failure in the audit log %d times", n)
+		}
+
+		// No audit entry, no request
+		owner.stepUp(ownerPassword)
+		if _, err := db.Exec(t.Context(), `DROP TABLE audit_log`); err != nil {
+			t.Fatal(err)
+		}
+		if a := owner.do("PUT", "/api/system/ssh", on); a.status != 500 {
+			t.Errorf("on without its audit entry: %d %s", a.status, a.raw)
+		}
+		if updater.SSHRequestWaits(data) {
+			t.Error("a request went out without its audit entry")
 		}
 	})
 }
@@ -113,7 +186,7 @@ func TestOnlyTheVMImageSwitchesSSH(t *testing.T) {
 		}
 		owner.stepUp(ownerPassword)
 		key, _ := publicSSHKey(t, "x")
-		if a := owner.do("PUT", "/api/system/ssh", map[string]any{"enabled": true, "keys": key}); a.status != 409 || a.code() != "ssh_not_here" {
+		if a := owner.do("PUT", "/api/system/ssh", map[string]any{"keys": key}); a.status != 409 || a.code() != "ssh_not_here" {
 			t.Fatalf("a native install takes SSH: %d %s", a.status, a.raw)
 		}
 		if updater.SSHRequestWaits(data) {

@@ -1,10 +1,10 @@
 {
- "id": "sysadmin/ssh-not-here",
+ "id": "sysadmin/ssh-on-not-here",
  "request": {
   "method": "PUT",
   "path": "/api/system/ssh",
   "body": {
-   "enabled": false
+   "keys": ""
   },
   "notes": [
    "header Authorization: Bearer {secret:sysadmin_token}",
@@ -16,7 +16,7 @@
    "roles": [
     "system_admin"
    ],
-   "status": 409,
+   "status": 403,
    "headers": {
     "cache-control": "no-store",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -36,8 +36,8 @@
    "body": {
     "kind": "json",
     "json": {
-     "code": "ssh_not_here",
-     "error": "SSH is switched here on the VM image only.",
+     "code": "permission_denied",
+     "error": "You do not have the permission server.ssh.",
      "success": false
     }
    }

@@ -2,11 +2,12 @@
   System › Updates on the VM image (docs/vm-image.md): SSH for the account
   admin, which may use sudo, with the public keys pasted here. The VM's
   root unit carries a change out within seconds; while one waits the part
-  asks again every three seconds. Switching on hands out root, so it asks
-  first and needs a step-up. Outside the VM image it shows nothing.
+  asks again every three seconds. Switching on hands out root, so it takes
+  server.ssh (the owner's by default), asks first and needs a step-up; off
+  takes server.config. Outside the VM image it shows nothing.
 -->
 <script lang="ts">
-	import { getSSH, saveSSH, type SSHStatus } from '#lib/api/system.ts';
+	import { getSSH, switchSSHOff, switchSSHOn, type SSHStatus } from '#lib/api/system.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import { canWrite } from '#lib/state/session.svelte.ts';
@@ -24,6 +25,8 @@
 	let busy = $state<'' | 'on' | 'off'>('');
 	let line = $state<{ message: string; tone: 'ok' | 'error' }>({ message: '', tone: 'ok' });
 	const writable = $derived(canWrite('server.config'));
+	// Switching on gives root: server.ssh, the owner's by default
+	const mayTurnOn = $derived(writable && canWrite('server.ssh'));
 
 	$effect(() => {
 		getSSH()
@@ -59,7 +62,7 @@
 		busy = enabled ? 'on' : 'off';
 		line = { message: '', tone: 'ok' };
 		try {
-			ssh = await withStepUp(() => saveSSH(enabled ? { enabled, keys } : { enabled }));
+			ssh = await withStepUp(() => (enabled ? switchSSHOn(keys) : switchSSHOff()));
 			keys = '';
 		} catch (err) {
 			const text = failureText(err, t('system.ssh.save_failed'));
@@ -100,7 +103,7 @@
 		{:else if ssh.error}
 			<Notice tone="danger" message={t('system.ssh.failed', { error: ssh.error })} />
 		{/if}
-		{#if writable}
+		{#if mayTurnOn}
 			<Field label={t('system.ssh.keys_label')} hint={t('system.ssh.keys_hint')}>
 				{#snippet children(f)}<Textarea
 						{...f}
@@ -111,10 +114,14 @@
 						bind:value={keys}
 					/>{/snippet}
 			</Field>
+		{/if}
+		{#if mayTurnOn || (writable && ssh.enabled)}
 			<div class="actions">
-				<Button busy={busy === 'on'} disabled={!keys.trim() || ssh.waiting} onclick={() => void save(true)}
-					>{t(ssh.enabled ? 'system.ssh.save_keys' : 'system.ssh.switch_on')}</Button
-				>
+				{#if mayTurnOn}
+					<Button busy={busy === 'on'} disabled={!keys.trim() || ssh.waiting} onclick={() => void save(true)}
+						>{t(ssh.enabled ? 'system.ssh.save_keys' : 'system.ssh.switch_on')}</Button
+					>
+				{/if}
 				{#if ssh.enabled}
 					<Button
 						variant="danger-quiet"
@@ -124,6 +131,7 @@
 					>
 				{/if}
 			</div>
+			<p class="note">{t('system.ssh.off_note')}</p>
 		{/if}
 		<FormStatus message={line.message} tone={line.tone} />
 	</section>

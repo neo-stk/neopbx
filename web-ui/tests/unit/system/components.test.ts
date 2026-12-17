@@ -31,7 +31,7 @@ beforeEach(() => {
 	setStrings('en', 'ltr', en as unknown as Strings);
 	setCsrfToken('t0k');
 	session.isOwner = true;
-	session.permissions = ['server.config', 'backup.restore'];
+	session.permissions = ['server.config', 'backup.restore', 'server.ssh'];
 	server = fakeServer();
 });
 
@@ -187,7 +187,7 @@ describe('UpdatesTab on the VM image', () => {
 		await userEvent.click(
 			within(await screen.findByRole('dialog')).getByRole('button', { name: 'Switch on' })
 		);
-		await waitFor(() => expect(server.posted('PUT /api/system/ssh')).toEqual([{ enabled: true, keys: key }]));
+		await waitFor(() => expect(server.posted('PUT /api/system/ssh')).toEqual([{ keys: key }]));
 		expect(await screen.findByText('The VM carries the change out within seconds.')).toBeInTheDocument();
 	});
 
@@ -214,7 +214,22 @@ describe('UpdatesTab on the VM image', () => {
 		await userEvent.click(
 			within(await screen.findByRole('dialog')).getByRole('button', { name: 'Switch off' })
 		);
-		await waitFor(() => expect(server.posted('PUT /api/system/ssh')).toEqual([{ enabled: false }]));
+		await waitFor(() => expect(server.posted('DELETE /api/system/ssh')).toHaveLength(1));
+		expect(server.posted('PUT /api/system/ssh')).toHaveLength(0);
+	});
+
+	test('without server.ssh offers off but not on', async () => {
+		session.isOwner = false;
+		session.permissions = ['server.config'];
+		server.reply('GET /api/system/updates', ok(appliance));
+		server.reply('GET /api/system/ssh', ok({ ...sshOff, enabled: true, user: 'admin' }));
+		render(UpdatesTab);
+		expect(await screen.findByRole('button', { name: 'Switch SSH off' })).toBeInTheDocument();
+		expect(screen.queryByLabelText(/^Public keys/)).toBeNull();
+		expect(screen.queryByRole('button', { name: 'Save keys' })).toBeNull();
+		expect(
+			screen.getByText('Switching off closes SSH; what was changed as root while it was on stays.')
+		).toBeInTheDocument();
 	});
 
 	test('shows no SSH outside the VM image', async () => {

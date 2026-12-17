@@ -62440,9 +62440,9 @@
         "tags": [
           "system"
         ],
-        "summary": "Switch SSH on or off (VM image)",
-        "description": "On the VM image: asks the root unit to switch SSH on for the account `admin` with these public keys, or off. `admin` may use sudo without a password, so this hands out root. The root unit carries it out within seconds; GET says when. Audited with the keys' fingerprints. A browser session needs a step-up first.",
-        "x-permission": "server.config",
+        "summary": "Switch SSH on (VM image)",
+        "description": "On the VM image: asks the root unit to switch SSH on for the account `admin` with these public keys. `admin` may use sudo without a password, so this hands out root: it takes `server.ssh` (the owner's by default) and a browser session with a step-up: an API token or an app sign-in gets 403 `ssh_needs_console`, an account without `server.ssh` 403 `permission_denied`. The root unit carries it out within seconds; GET says when. Audited with the keys' fingerprints; no request goes out without its audit entry.",
+        "x-permission": "server.ssh",
         "security": [
           {
             "session": []
@@ -62458,16 +62458,13 @@
               "schema": {
                 "type": "object",
                 "required": [
-                  "enabled"
+                  "keys"
                 ],
                 "additionalProperties": false,
                 "properties": {
-                  "enabled": {
-                    "type": "boolean"
-                  },
                   "keys": {
                     "type": "string",
-                    "description": "The public keys, one per line as in authorized_keys; needed for on. No options, no DSA, no RSA below 2048 bits, at most 10."
+                    "description": "The public keys, one per line as in authorized_keys. No options, no DSA, no RSA below 2048 bits, at most 10."
                   }
                 }
               }
@@ -62498,16 +62495,6 @@
               }
             }
           },
-          "400": {
-            "description": "`ssh_enabled_missing`, or the body does not read.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "401": {
             "$ref": "#/components/responses/SignInRequired"
           },
@@ -62532,6 +62519,77 @@
           },
           "422": {
             "description": "`ssh_key_needed` (on without a key), `ssh_bad_key` (a line that is no plain public key SSH takes).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "400": {
+            "description": "The body does not read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "switchSSHOff",
+        "tags": [
+          "system"
+        ],
+        "summary": "Switch SSH off (VM image)",
+        "description": "On the VM image: asks the root unit to switch SSH off: it stops sshd, removes the keys and the sudo rule and ends the account's sessions. What was changed as root while SSH was on stays. A browser session needs a step-up; an API token with `server.config` may. Audited.",
+        "x-permission": "server.config",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Requested: the root unit takes over.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SSHStatus"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "`ssh_not_here`: not the VM image.",
             "content": {
               "application/json": {
                 "schema": {

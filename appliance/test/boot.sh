@@ -220,7 +220,7 @@ ssh-keygen -q -t ed25519 -N '' -C boot-test -f "$work/id"
 ssh-keygen -q -t ed25519 -N '' -C other -f "$work/other"
 c=$(post /api/auth/step-up "{\"password\":\"$password\"}")
 [ "$c" = 200 ] || fail "the step-up answered $c: $(cat "$work/answer")"
-c=$(post /api/system/ssh "$(python3 -c 'import json, sys; print(json.dumps({"enabled": True, "keys": open(sys.argv[1]).read()}))' "$work/id.pub")" PUT)
+c=$(post /api/system/ssh "$(python3 -c 'import json, sys; print(json.dumps({"keys": open(sys.argv[1]).read()}))' "$work/id.pub")" PUT)
 [ "$c" = 202 ] || fail "switching SSH on answered $c: $(cat "$work/answer")"
 ssh_on_or_say() {
 	ssh_on && return 0
@@ -234,7 +234,7 @@ pass "the key gets in as admin, and admin has sudo"
 guest root "$work/id" true 2>/dev/null && fail "the key gets in as root"
 guest admin "$work/other" true 2>/dev/null && fail "another key gets in"
 pass "neither root nor another key gets in"
-c=$(post /api/system/ssh '{"enabled":false}' PUT)
+c=$(post /api/system/ssh '' DELETE)
 [ "$c" = 202 ] || fail "switching SSH off answered $c: $(cat "$work/answer")"
 wait_for "the root unit switches SSH off" 60 ssh_off
 wait_for "port 22 closes" 30 ssh_closed

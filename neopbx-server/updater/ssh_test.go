@@ -206,3 +206,21 @@ func TestSSHOnTheVMImageIsSwitchedOnAndOffByRoot(t *testing.T) {
 		t.Errorf("SSH starts without a key: %+v", st)
 	}
 }
+
+// The keys file holds the lines the parser wrote, never the text that came
+// in, whoever calls Apply (#820).
+func TestSSHApplyWritesTheParsedKeysNotTheGivenText(t *testing.T) {
+	root := t.TempDir()
+	clean := sshLine(t, "anna")
+	fields := strings.Fields(clean)
+	given := "  " + fields[0] + "\t" + fields[1] + "   an\x01na  "
+	r := &sshRun{user: true}
+	st := SSHAccess{Run: r.run, Root: root}.Apply(t.Context(), SSHRequest{Enabled: true, Keys: []string{given}})
+	if !st.Enabled {
+		t.Fatalf("on: %+v", st)
+	}
+	got, err := os.ReadFile(filepath.Join(root, SSHKeysDir, SSHUser))
+	if err != nil || string(got) != clean+"\n" {
+		t.Errorf("the keys file holds %q, want %q", got, clean+"\n")
+	}
+}

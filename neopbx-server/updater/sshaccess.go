@@ -47,12 +47,13 @@ func (a SSHAccess) Apply(ctx context.Context, r SSHRequest) SSHState {
 		}
 		return st
 	}
-	_, keys, err := ParseSSHKeys(strings.Join(r.Keys, "\n"))
+	// The keys file holds the parsed, re-written lines, never what came in
+	lines, keys, err := ParseSSHKeys(strings.Join(r.Keys, "\n"))
 	if err == nil && len(keys) == 0 {
 		err = fmt.Errorf("%w: no key", ErrSSHBadKey)
 	}
 	if err == nil {
-		err = a.on(ctx, r.Keys)
+		err = a.on(ctx, lines)
 	}
 	if err != nil {
 		st.Error = err.Error()

@@ -477,6 +477,12 @@
 				"about": "Change the server's settings, security and updates."
 			},
 			{
+				"name": "server.ssh",
+				"section": "settings",
+				"system": true,
+				"about": "Switch SSH on the VM image on, which gives root on the machine."
+			},
+			{
 				"name": "metrics.view",
 				"section": "",
 				"system": true,

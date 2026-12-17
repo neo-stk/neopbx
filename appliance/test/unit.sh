@@ -155,18 +155,48 @@ fi
 
 # SSH, which the console switches on (#820): the screen says it is on and
 # switches it off through the server's root command
+# ssh show asks the system, never a file the server's account writes:
+# sshd running, or keys in root's file
 state=$work/root/var/lib/neopbx/updates/ssh-state.json
-mkdir -p "$(dirname "$state")"
-if [ "$(run ssh show)" = off ]; then
-	pass "SSH counts as off before the root unit ever ran"
+keys=$work/root/etc/ssh/neopbx-authorized-keys/admin
+mkdir -p "$(dirname "$state")" "$work/sshd-off" "$(dirname "$keys")"
+printf '#!/bin/sh\nexit 3\n' >"$work/sshd-off/systemctl"
+chmod +x "$work/sshd-off/systemctl"
+show() { PATH=$work/sshd-off:$work/bin:$PATH NEOPBX_APPLIANCE_ROOT=$work/root NEOPBX_APPLIANCE_CLI=$cli bash "$agent" ssh show; }
+if [ "$(show)" = off ]; then
+	pass "SSH counts as off while sshd does not run and root's key file is not there"
 else
-	fail "ssh show without a state: $(run ssh show)"
+	fail "ssh show with nothing on: $(show)"
 fi
-printf '{\n  "enabled": true,\n  "user": "admin"\n}\n' >"$state"
-if [ "$(run ssh show)" = on ]; then
-	pass "SSH shows as on once the root unit switched it on"
+printf '{\n  "enabled": false\n}\n' >"$state"
+: >"$keys"
+if [ "$(show)" = on ]; then
+	pass "SSH shows as on while root's key file is there, whatever the state file says"
 else
-	fail "ssh show with SSH on: $(run ssh show)"
+	fail "ssh show with the key file there: $(show)"
+fi
+rm -f "$keys"
+if [ "$(run ssh show)" = on ]; then
+	pass "SSH shows as on while sshd runs"
+else
+	fail "ssh show with sshd running: $(run ssh show)"
+fi
+# The screen's menu offers Switch SSH off whatever SSH seems to be
+# shellcheck disable=SC2329,SC2034 # the sourced menu calls the stubs and reads the names
+menu_entries() {
+	(
+		# shellcheck disable=SC1090 # the screen's menu alone, without its loop
+		. <(sed -n '/^menu() {/,/^}/p' "$here/../rootfs/usr/lib/neopbx-appliance/neopbx-console")
+		t() { printf '%s' "$2"; }
+		box() { printf '%s\n' "$@"; return 1; }
+		AGENT=/bin/false TITLE=NeoPBX
+		menu
+	) 2>&1
+}
+if grep -qx 'Switch SSH off' <<<"$(menu_entries)"; then
+	pass "the screen's menu offers Switch SSH off also while SSH seems off"
+else
+	fail "the screen's menu: $(menu_entries)"
 fi
 # shellcheck disable=SC2016 # the stub expands them when it runs
 printf '#!/bin/sh\necho "$NEOPBX_ENV_FILE $*" >"%s/server-args"\n' "$work" >"$work/bin/server"

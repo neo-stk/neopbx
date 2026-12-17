@@ -6,7 +6,7 @@
  * system notifications (GET and PUT /api/settings/alerts, POST .../test),
  * the texts of the mails (/api/mail-templates), the advanced settings (GET
  * /api/system/parameters), the standby server (/api/system/standby) and
- * SSH on the VM image (GET and PUT /api/system/ssh).
+ * SSH on the VM image (GET, PUT and DELETE /api/system/ssh).
  * Every route needs server.config; the standby's changes need
  * backup.restore. Shapes as in openapi.json (UpdateStatus, UpdateSettings,
  * StorageReport, StorageThresholds, AlertSettings, MailTemplateItemPage,
@@ -115,9 +115,12 @@ export type SSHStatus = v.InferOutput<typeof SSHStatus>;
 export function getSSH(signal?: AbortSignal): Promise<SSHStatus> {
 	return api(wrapped(SSHStatus), '/api/system/ssh', { signal });
 }
-/** On needs the public keys, one per line; the VM's root unit carries it out */
-export function saveSSH(body: { enabled: boolean; keys?: string }): Promise<SSHStatus> {
-	return api(wrapped(SSHStatus), '/api/system/ssh', { method: 'PUT', body });
+/** On with the public keys, one per line: server.ssh and a browser session; the VM's root unit carries it out */
+export function switchSSHOn(keys: string): Promise<SSHStatus> {
+	return api(wrapped(SSHStatus), '/api/system/ssh', { method: 'PUT', body: { keys } });
+}
+export function switchSSHOff(): Promise<SSHStatus> {
+	return api(wrapped(SSHStatus), '/api/system/ssh', { method: 'DELETE' });
 }
 export function cancelUpdate(): Promise<UpdateStatus> {
 	return api(wrapped(UpdateStatus), '/api/system/updates/request', { method: 'DELETE' });

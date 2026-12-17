@@ -49,7 +49,9 @@ func Register(d *kit.Deps, a *authn.Service) *updater.Service {
 	d.Router.Post("/api/system/updates/go-back", h.goBack, view, step)
 	d.Router.Post("/api/system/updates/upload", h.uploadUpdate, view, step, kit.TakesUpload(updateUploadTypes...))
 	d.Router.Get("/api/system/ssh", h.getSSH, view)
-	d.Router.Put("/api/system/ssh", h.saveSSH, view, step)
+	// SSH on gives root on the machine: server.ssh, the owner's by default
+	d.Router.Put("/api/system/ssh", h.switchSSHOn, d.RequirePermission("server.ssh"), step)
+	d.Router.Delete("/api/system/ssh", h.switchSSHOff, view, step)
 	d.Router.Get("/api/settings/updates", h.getUpdateSettings, view)
 	d.Router.Put("/api/settings/updates", h.saveUpdateSettings, view, step)
 
@@ -90,6 +92,7 @@ func Register(d *kit.Deps, a *authn.Service) *updater.Service {
 		}
 	}
 	d.Job("update check", h.runUpdateChecks)
+	d.Job("ssh results", h.auditSSHResults)
 	d.Job("storage", h.storage.Run)
 	d.Job("standby", h.standby.Run)
 	if d.Mail != nil && d.I18n != nil {

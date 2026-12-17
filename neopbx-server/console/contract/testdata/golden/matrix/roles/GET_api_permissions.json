@@ -572,6 +572,12 @@
         "system": true
        },
        {
+        "about": "Switch SSH on the VM image on, which gives root on the machine.",
+        "name": "server.ssh",
+        "section": "settings",
+        "system": true
+       },
+       {
         "about": "Read GET /metrics.",
         "name": "metrics.view",
         "section": "",

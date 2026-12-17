@@ -133,15 +133,13 @@ ssh_off() {
 }
 
 menu() {
+	# Switch SSH off is always there: whether SSH is on is the system's
+	# word, and switching off what is off does no harm
 	local choice entries=(
 		network "$(t menu_network "Network")"
 		timezone "$(t menu_timezone "Time zone")"
 		password "$(t menu_password "New password for an account")"
-	)
-	if [ "$("$AGENT" ssh show 2>/dev/null)" = on ]; then
-		entries+=(ssh "$(t menu_ssh_off "Switch SSH off")")
-	fi
-	entries+=(
+		ssh "$(t menu_ssh_off "Switch SSH off")"
 		restart "$(t menu_restart "Restart")"
 		shutdown "$(t menu_shutdown "Shut down")"
 		back "$(t back "Back")"

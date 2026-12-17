@@ -41,7 +41,8 @@
     "user",
     "receptionist",
     "group_admin",
-    "manager"
+    "manager",
+    "system_admin"
    ],
    "status": 403,
    "headers": {
@@ -64,14 +65,13 @@
     "kind": "json",
     "json": {
      "code": "permission_denied",
-     "error": "You do not have the permission server.config.",
+     "error": "You do not have the permission server.ssh.",
      "success": false
     }
    }
   },
   {
    "roles": [
-    "system_admin",
     "owner"
    ],
    "status": 403,
