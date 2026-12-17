@@ -120,6 +120,16 @@ describe('the offer of a call', () => {
 		expect(offerCallValue('')).toBeNull();
 	});
 
+	test('unchanged limits in the server’s order stay out, and only a limit changed sends only limits', () => {
+		// The server writes the limits in its own order, not the sheet's
+		const limits = Object.fromEntries(Object.entries(DEFAULT_LIMITS).reverse()) as typeof DEFAULT_LIMITS;
+		const served = { ...widget, limits };
+		const f = formFromWidget(served, '1', 'en');
+		expect(changesOf(served, f)).toEqual({});
+		f.limits.chats_per_day = '9';
+		expect(changesOf(served, f)).toEqual({ limits: { ...DEFAULT_LIMITS, chats_per_day: 9 } });
+	});
+
 	test('a new widget offers none; with calls on a change sends the seconds, and calls turned off take it along', () => {
 		expect(formFromWidget(null, '3', 'de').offer_call).toBe('0');
 		const f = formFromWidget(widget, '1', 'en');
