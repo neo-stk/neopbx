@@ -8,9 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/neodeskapp/neopbx/neopbx-server/calling"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/forwarding"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 	"github.com/neodeskapp/neopbx/neopbx-server/ringgroups"
 )
 
@@ -40,6 +42,12 @@ func withGroups(t *testing.T, src *ringgroups.MemorySource) *calls.PBX {
 // withGroupsAndStatuses is withGroups with the members' statuses, which
 // may leave a member out (#314).
 func withGroupsAndStatuses(t *testing.T, src *ringgroups.MemorySource, statuses ringgroups.Availability) *calls.PBX {
+	return withGroupsSetup(t, src, statuses, nil)
+}
+
+// withGroupsSetup is withGroupsAndStatuses with the office hours the
+// engine reads (#316); nil reads none.
+func withGroupsSetup(t *testing.T, src *ringgroups.MemorySource, statuses ringgroups.Availability, hours engine.HoursSource) *calls.PBX {
 	numbers := map[string]engine.Ref{}
 	for id, g := range src.Ring {
 		numbers[g.Number] = engine.Ref{Kind: ringgroups.KindRingGroup, ID: id}
@@ -47,7 +55,18 @@ func withGroupsAndStatuses(t *testing.T, src *ringgroups.MemorySource, statuses 
 	for id, g := range src.Paging {
 		numbers[g.Number] = engine.Ref{Kind: ringgroups.KindPagingGroup, ID: id}
 	}
+	var routing func(p *calls.PBX) *engine.Routing
+	if hours != nil {
+		routing = func(*calls.PBX) *engine.Routing {
+			plan, err := numbering.Get("DE")
+			if err != nil {
+				t.Fatal(err)
+			}
+			return &engine.Routing{Plan: plan, Hours: hours}
+		}
+	}
 	return calls.Start(t, calls.Setup{
+		Routing:      routing,
 		PhoneTimeout: 30 * time.Second,
 		Extensions: []calls.Extension{
 			{ID: "1", Number: "201", Name: "Alice", DepartmentID: "1", Devices: []calls.Device{{ID: "a1"}}},
@@ -170,6 +189,41 @@ func TestRingAllGroupLeavesOutAMemberInDoNotDisturb(t *testing.T) {
 		t.Error("Carol's phone rang while she is in do not disturb")
 	}
 	wantOutcome(t, rec, engine.OutcomeAnswered, engine.EndedByCallee)
+	pbx.AssertIdle(ctx)
+}
+
+// closedHours answers every schedule as closed.
+type closedHours struct{}
+
+func (closedHours) HoursState(context.Context, string, time.Time) (engine.HoursState, error) {
+	return engine.HoursClosed, nil
+}
+
+// A call to a ring group outside its office hours reaches the closed
+// destination, Carol, without any member ringing (#316).
+func TestARingGroupOutsideItsHoursSendsTheCallToTheClosedDestination(t *testing.T) {
+	t.Parallel()
+	pbx := withGroupsSetup(t, &ringgroups.MemorySource{Ring: map[string]ringgroups.RingGroup{
+		"7": {ID: 7, Number: "600", Name: "Support line", Strategy: ringgroups.StrategyRingAll, RingSeconds: 20, Members: members(2),
+			OfficeHours: calling.OfficeHours{ScheduleID: "5", ClosedDestination: &calling.Destination{Kind: calling.KindExtension, ID: "3"}}},
+	}}, nil, closedHours{})
+	ctx := pbx.Context()
+	out, err := pbx.Phone("a1").Dial(ctx, "600")
+	must(t, err)
+	in, err := pbx.Phone("c1").WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, pbx.Phone("c1").Tone()))
+	must(t, out.Hangup(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	if rang(rec, "b1") {
+		t.Error("Bob's phone rang while the group is closed")
+	}
+	if len(rec.Segments) == 0 || rec.Segments[0].Kind != engine.SegmentHours || rec.Segments[0].Result != string(engine.HoursClosed) {
+		t.Errorf("segments %+v", rec.Segments)
+	}
 	pbx.AssertIdle(ctx)
 }
 

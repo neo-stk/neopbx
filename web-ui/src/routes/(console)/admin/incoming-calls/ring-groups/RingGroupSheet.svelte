@@ -7,6 +7,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { Department } from '#lib/api/departments.ts';
+	import { allSchedules, type Schedule } from '#lib/api/schedules.ts';
 	import {
 		STRATEGIES,
 		createRingGroup,
@@ -17,6 +18,9 @@
 		type Strategy
 	} from '#lib/api/ringgroups.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import HoursRouting from '#lib/ivr/HoursRouting.svelte';
+	import { destOf, destValue, type Target } from '#lib/ivr/menu.ts';
+	import { can } from '#lib/state/session.svelte.ts';
 	import DestinationPicker from '#lib/ringgroups/DestinationPicker.svelte';
 	import MemberList from '#lib/ringgroups/MemberList.svelte';
 	import {
@@ -61,6 +65,32 @@
 	);
 	const departmentOptions = $derived(departments.map((d) => ({ value: d.id, label: d.name })));
 
+	// Office hours (#316): where calls go while they are not open
+	const showHours = can('officehours.view');
+	let schedules = $state.raw<Schedule[]>([]);
+	$effect(() => {
+		if (!showHours) return;
+		const ctrl = new AbortController();
+		allSchedules(ctrl.signal).then(
+			(s) => (schedules = s),
+			() => (schedules = [])
+		);
+		return () => ctrl.abort();
+	});
+	const places = $derived<Target[]>(
+		[
+			...extensions.map((x) => ({
+				value: `extension:${x.id}`,
+				kind: 'extension',
+				number: x.number,
+				name: x.name
+			})),
+			...ringGroups
+				.filter((g) => g.id !== group?.id)
+				.map((g) => ({ value: `ring_group:${g.id}`, kind: 'ring_group', number: g.number, name: g.name }))
+		].sort((a, b) => a.number.length - b.number.length || a.number.localeCompare(b.number))
+	);
+
 	const form = createForm({
 		initial: untrack(() => ({
 			name: group?.name ?? '',
@@ -69,7 +99,11 @@
 			strategy: (group?.strategy ?? 'ring_all') as Strategy,
 			ring_seconds: String(group?.ring_seconds ?? 20),
 			destination: fromDestination(group?.no_answer_destination ?? null),
-			members: fromGroupMembers(group?.members ?? [])
+			members: fromGroupMembers(group?.members ?? []),
+			schedule_id: group?.schedule_id ?? '',
+			closed: destValue(group?.closed_destination ?? null),
+			breakTo: destValue(group?.break_destination ?? null),
+			holiday: destValue(group?.holiday_destination ?? null)
 		})),
 		validate: (v) => ({
 			name: v.name.trim() ? undefined : t('ring_groups.name_required'),
@@ -85,7 +119,11 @@
 				strategy: v.strategy,
 				ring_seconds: seconds(v.ring_seconds, 5, 600) ?? 20,
 				no_answer_destination: toDestination(v.destination),
-				member_ids: v.members.map((m) => m.id)
+				member_ids: v.members.map((m) => m.id),
+				schedule_id: v.schedule_id,
+				closed_destination: v.schedule_id ? destOf(v.closed) : null,
+				break_destination: v.schedule_id ? destOf(v.breakTo) : null,
+				holiday_destination: v.schedule_id ? destOf(v.holiday) : null
 			};
 			if (departments.length > 1 && v.department_id) body.department_id = v.department_id;
 			let saved: RingGroup;
@@ -106,6 +144,10 @@
 					)
 				)
 					changes.member_ids = body.member_ids ?? [];
+				if (body.schedule_id !== group.schedule_id) changes.schedule_id = body.schedule_id;
+				for (const k of ['closed_destination', 'break_destination', 'holiday_destination'] as const) {
+					if (!sameDestination(body[k] ?? null, group[k])) changes[k] = body[k] ?? null;
+				}
 				saved = await updateRingGroup(group.id, changes);
 			} else {
 				saved = await createRingGroup({ ...body, name: body.name ?? '', number: body.number ?? '' });
@@ -199,6 +241,21 @@
 			hint={t('ring_groups.no_answer_hint')}
 			error={form.errors.destination}
 		/>
+		{#if showHours}
+			<FormSection title={t('ring_groups.hours_title')}>
+				<p class="note">{t('ring_groups.hours_note')}</p>
+				<HoursRouting
+					bind:schedule={form.values.schedule_id}
+					bind:closed={form.values.closed}
+					bind:breakTo={form.values.breakTo}
+					bind:holiday={form.values.holiday}
+					{schedules}
+					targets={places}
+					closedNone={t('ring_groups.hours_closed_none')}
+					scheduleHint={t('ring_groups.hours_schedule_hint')}
+				/>
+			</FormSection>
+		{/if}
 	</form>
 	{#snippet footer()}
 		<Button class="sheet-footer-start" onclick={onclose}>{t('common.cancel')}</Button>
@@ -207,3 +264,12 @@
 		>
 	{/snippet}
 </Sheet>
+
+<style>
+	.note {
+		margin: 0 0 var(--space-3);
+		color: var(--text-muted);
+		font-size: var(--text-sm);
+		max-width: var(--measure);
+	}
+</style>

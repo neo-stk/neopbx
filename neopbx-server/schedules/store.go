@@ -296,6 +296,7 @@ func checkMove(ctx context.Context, tx *store.Tx, id, dept int64) error {
 		`SELECT COUNT(*) FROM ivr_menus WHERE schedule_id = ? AND department_id <> ?`,
 		`SELECT COUNT(*) FROM chat_widgets WHERE schedule_id = ? AND department_id <> ?`,
 		`SELECT COUNT(*) FROM queues WHERE schedule_id = ? AND department_id <> ?`,
+		`SELECT COUNT(*) FROM ring_groups WHERE schedule_id = ? AND department_id <> ?`,
 	} {
 		var n int
 		if err := tx.QueryRow(ctx, q, text, dept).Scan(&n); err != nil {
@@ -318,6 +319,7 @@ func Uses(ctx context.Context, q store.Querier, id int64) ([]Use, error) {
 		{UseIVRMenu, `SELECT id, name FROM ivr_menus WHERE schedule_id = ? ORDER BY number`},
 		{UseLiveChatWidget, `SELECT id, name FROM chat_widgets WHERE schedule_id = ? ORDER BY name, id`},
 		{UseQueue, `SELECT id, name FROM queues WHERE schedule_id = ? ORDER BY number`},
+		{UseRingGroup, `SELECT id, name FROM ring_groups WHERE schedule_id = ? ORDER BY number`},
 	} {
 		rows, err := q.Query(ctx, u.query, text)
 		if err != nil {

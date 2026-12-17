@@ -191,6 +191,8 @@ type ringGroupFields struct {
 	RingSeconds  *int                `json:"ring_seconds"`
 	NoAnswer     optionalDestination `json:"no_answer_destination"`
 	MemberIDs    *[]string           `json:"member_ids"`
+	// The group's office hours (#316)
+	calling.HoursPatch
 }
 
 // optionalDestination tells a destination that was sent, null included,
@@ -250,6 +252,12 @@ func (h *handlers) applyRingGroup(w http.ResponseWriter, r *http.Request, in rin
 			g.NoAnswer = nil
 		}
 		if !h.seesDestination(w, r, g.NoAnswer) {
+			return false
+		}
+	}
+	in.HoursPatch.Apply(&g.OfficeHours)
+	for _, d := range []calling.DestPatch{in.ClosedDestination, in.BreakDestination, in.HolidayDestination} {
+		if d.Set && !h.seesDestination(w, r, d.Value) {
 			return false
 		}
 	}

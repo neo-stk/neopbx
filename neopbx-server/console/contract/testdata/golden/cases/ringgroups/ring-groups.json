@@ -127,8 +127,11 @@
      "data": {
       "items": [
        {
+        "break_destination": null,
+        "closed_destination": null,
         "created_at": "<time>",
         "department_id": "<id>",
+        "holiday_destination": null,
         "id": "{ext200}",
         "members": [
          {
@@ -157,6 +160,7 @@
         },
         "number": "600",
         "ring_seconds": 20,
+        "schedule_id": "",
         "strategy": "ring_all",
         "updated_at": "<time>"
        }
@@ -199,8 +203,11 @@
      "data": {
       "items": [
        {
+        "break_destination": null,
+        "closed_destination": null,
         "created_at": "<time>",
         "department_id": "<id>",
+        "holiday_destination": null,
         "id": "{ext200}",
         "members": [
          {
@@ -229,12 +236,16 @@
         },
         "number": "600",
         "ring_seconds": 20,
+        "schedule_id": "",
         "strategy": "ring_all",
         "updated_at": "<time>"
        },
        {
+        "break_destination": null,
+        "closed_destination": null,
         "created_at": "<time>",
         "department_id": "{ext200}",
+        "holiday_destination": null,
         "id": "<id>",
         "members": [
          {
@@ -263,6 +274,7 @@
         },
         "number": "601",
         "ring_seconds": 15,
+        "schedule_id": "",
         "strategy": "prioritised_hunt",
         "updated_at": "<time>"
        }

@@ -19,6 +19,12 @@ func init() {
 	RegisterDestinationColumns(DestinationColumns{Table: "ring_groups",
 		KindColumn: "no_answer_destination_kind", IDColumn: "no_answer_destination_id", OnRelease: ReleaseClear,
 		Department: "department_id", Owner: "ring_group"})
+	// A ring group's office hours let their destinations go the same way
+	// (#316).
+	for _, c := range []string{"closed", "break", "holiday"} {
+		RegisterDestinationColumns(DestinationColumns{Table: "ring_groups", KindColumn: c + "_kind", IDColumn: c + "_id",
+			OnRelease: ReleaseClear, Department: "department_id", Owner: "ring_group"})
+	}
 	// A route point whose fallback goes ends the calls nobody routed
 	// (package routepoints).
 	RegisterDestinationColumns(DestinationColumns{Table: "route_points",

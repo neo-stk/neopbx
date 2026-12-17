@@ -48,7 +48,7 @@ export const ScheduleState = v.object({
 export type ScheduleState = v.InferOutput<typeof ScheduleState>;
 
 export const ScheduleUse = v.object({
-	kind: v.picklist(['did', 'inbound_rule', 'ivr_menu', 'live_chat_widget', 'queue']),
+	kind: v.picklist(['did', 'inbound_rule', 'ivr_menu', 'live_chat_widget', 'queue', 'ring_group']),
 	id: v.string(),
 	name: v.string()
 });

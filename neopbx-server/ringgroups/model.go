@@ -100,10 +100,13 @@ type RingGroup struct {
 	// member for the hunts.
 	RingSeconds int `json:"ring_seconds"`
 	// NoAnswer is where the call goes when nobody answers; nil ends it.
-	NoAnswer  *calling.Destination `json:"no_answer_destination"`
-	Members   []Member             `json:"members"`
-	CreatedAt httpx.Time           `json:"created_at"`
-	UpdatedAt httpx.Time           `json:"updated_at"`
+	NoAnswer *calling.Destination `json:"no_answer_destination"`
+	// OfficeHours send the group's calls elsewhere while they are not
+	// open, without ringing a member (#316).
+	calling.OfficeHours
+	Members   []Member   `json:"members"`
+	CreatedAt httpx.Time `json:"created_at"`
+	UpdatedAt httpx.Time `json:"updated_at"`
 }
 
 // PagingGroup is a row of paging_groups with its members and senders.

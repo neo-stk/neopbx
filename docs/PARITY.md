@@ -12,8 +12,8 @@ it names exist and pass.
 
 | Status | Rows |
 |---|---:|
-| planned | 394 |
-| done | 86 |
+| planned | 393 |
+| done | 87 |
 | deferred by owner | 27 |
 | not applicable | 11 |
 | total | 518 |
@@ -23,7 +23,7 @@ it names exist and pass.
 | 0 | Foundation | 20 | 0 |
 | 1 | Core calling | 78 | 20 |
 | 2 | Web caller | 22 | 1 |
-| 3 | Groups and call centre | 73 | 23 |
+| 3 | Groups and call centre | 73 | 24 |
 | 4 | Voicemail, recording, fax | 31 | 0 |
 | 5 | Desk phones | 34 | 1 |
 | 6 | Reports and logs | 29 | 20 |
@@ -237,7 +237,7 @@ it names exist and pass.
 
 | ID | Feature | Status | Phase | Tests | Note |
 |---|---|---|---|---|---|
-| QUE-01 | Ring group | planned | 3 | `go:TestRingGroupsInTheStore`<br>`go:TestUnansweredRingGroupCallGoesToTheNoAnswerDestination`<br>`go:TestRingGroupRoutes`<br>`go:TestRingAllGroupTheFirstMemberToAnswerTakesTheCall`<br>`e2e:adds a ring group: members ordered with the keyboard, a no-answer destination` | Ring groups with number, department, members, ring time and no-answer destination: API, CLI, console, engine (docs/ring-groups.md); office hours, out-of-office, break and holiday destinations come with office hours. |
+| QUE-01 | Ring group | done | 3 | `go:TestRingGroupsInTheStore`<br>`go:TestUnansweredRingGroupCallGoesToTheNoAnswerDestination`<br>`go:TestRingGroupRoutes`<br>`go:TestRingAllGroupTheFirstMemberToAnswerTakesTheCall`<br>`e2e:adds a ring group: members ordered with the keyboard, a no-answer destination`<br>`go:TestARingGroupOutsideItsOfficeHoursSendsItsCallsOn`<br>`go:TestARingGroupKeepsItsOfficeHours` | Ring groups with number, department, members, ring time, no-answer destination and office hours with closed, break and holiday destinations: API, CLI, console, engine (docs/ring-groups.md). |
 | QUE-02 | Ring group strategies | planned | 3 | `go:TestRingAllRingsEveryMemberAndTheFirstAnswerWins`<br>`go:TestPrioritisedHuntRingsMembersInTheirOrder`<br>`go:TestHuntStartsAtAMemberPickedAtRandomAndWrapsAround`<br>`go:TestRingGroupHuntRingsTheNextMemberWithAudio` | Ring all, hunt (random start) and prioritised hunt as ring group strategies; paging is its own kind of group (paging groups); multicast paging is provisioning's. |
 | QUE-03 | Queue basics | planned | 3 |  | Queue, number, department, ring time, maximum wait and its destinations are built (docs/queues.md); destinations per office-hours mode wait for office hours. |
 | QUE-04 | Polling strategies | done | 3 | `go:TestEveryStrategyOffersInItsOrder`<br>`go:TestRoundRobinGoesOnAfterTheLastAgentOffered`<br>`go:TestLoad200CallersAnd50Agents`<br>`go:TestQueueCallerHearsMusicUntilTheNextAgentAnswers`<br>`web:reads a queue and sends it back unchanged`<br>`e2e:a new queue is made with its agent, changed and deleted` |  |

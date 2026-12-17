@@ -130,8 +130,11 @@
     "kind": "json",
     "json": {
      "data": {
+      "break_destination": null,
+      "closed_destination": null,
       "created_at": "<time>",
       "department_id": "{ext200}",
+      "holiday_destination": null,
       "id": "{rg}",
       "members": [
        {
@@ -148,6 +151,7 @@
       },
       "number": "660",
       "ring_seconds": 15,
+      "schedule_id": "",
       "strategy": "prioritised_hunt",
       "updated_at": "<time>"
      },

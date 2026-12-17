@@ -8705,6 +8705,34 @@
           "field": "no_answer_destination"
         },
         {
+          "name": "schedule",
+          "in": "body",
+          "type": "string",
+          "help": "the office hours calls follow (a schedule's id); empty for none",
+          "field": "schedule_id"
+        },
+        {
+          "name": "closed-destination",
+          "in": "body",
+          "type": "json",
+          "help": "where calls go while the office hours are not open, as JSON: {\"kind\":\"extension\",\"id\":\"5\"}, or null for none",
+          "field": "closed_destination"
+        },
+        {
+          "name": "break-destination",
+          "in": "body",
+          "type": "json",
+          "help": "where calls go during a break, as JSON: {\"kind\":\"extension\",\"id\":\"5\"}, or null for none",
+          "field": "break_destination"
+        },
+        {
+          "name": "holiday-destination",
+          "in": "body",
+          "type": "json",
+          "help": "where calls go on a holiday, as JSON: {\"kind\":\"extension\",\"id\":\"5\"}, or null for none",
+          "field": "holiday_destination"
+        },
+        {
           "name": "members",
           "in": "body",
           "type": "list",
@@ -8788,6 +8816,34 @@
           "type": "json",
           "help": "where unanswered calls go, as JSON: {\"kind\":\"extension\",\"id\":\"5\"}, or null",
           "field": "no_answer_destination"
+        },
+        {
+          "name": "schedule",
+          "in": "body",
+          "type": "string",
+          "help": "the office hours calls follow (a schedule's id); empty for none",
+          "field": "schedule_id"
+        },
+        {
+          "name": "closed-destination",
+          "in": "body",
+          "type": "json",
+          "help": "where calls go while the office hours are not open, as JSON: {\"kind\":\"extension\",\"id\":\"5\"}, or null for none",
+          "field": "closed_destination"
+        },
+        {
+          "name": "break-destination",
+          "in": "body",
+          "type": "json",
+          "help": "where calls go during a break, as JSON: {\"kind\":\"extension\",\"id\":\"5\"}, or null for none",
+          "field": "break_destination"
+        },
+        {
+          "name": "holiday-destination",
+          "in": "body",
+          "type": "json",
+          "help": "where calls go on a holiday, as JSON: {\"kind\":\"extension\",\"id\":\"5\"}, or null for none",
+          "field": "holiday_destination"
         },
         {
           "name": "members",

@@ -139,4 +139,7 @@ const (
 	// UseQueue is a call queue whose agents follow the hours (#308):
 	// logged out while closed.
 	UseQueue = "queue"
+	// UseRingGroup is a ring group whose calls go elsewhere outside the
+	// hours (#316).
+	UseRingGroup = "ring_group"
 )

@@ -26626,6 +26626,43 @@
                     ],
                     "description": "Where unanswered calls go; null ends them."
                   },
+                  "schedule_id": {
+                    "type": "string",
+                    "description": "The group's office hours (a schedule's id); empty for none. Outside them its calls go to the destination of the state without ringing a member."
+                  },
+                  "closed_destination": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/Destination"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Where calls go while the office hours are not open; null keeps ringing the members."
+                  },
+                  "break_destination": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/Destination"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Where calls go during a break; null takes the closed destination."
+                  },
+                  "holiday_destination": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/Destination"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Where calls go on a holiday; null takes the closed destination."
+                  },
                   "member_ids": {
                     "type": "array",
                     "items": {
@@ -26821,6 +26858,43 @@
                       }
                     ],
                     "description": "Where unanswered calls go; null ends them."
+                  },
+                  "schedule_id": {
+                    "type": "string",
+                    "description": "The group's office hours (a schedule's id); empty for none. Outside them its calls go to the destination of the state without ringing a member."
+                  },
+                  "closed_destination": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/Destination"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Where calls go while the office hours are not open; null keeps ringing the members."
+                  },
+                  "break_destination": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/Destination"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Where calls go during a break; null takes the closed destination."
+                  },
+                  "holiday_destination": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/Destination"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Where calls go on a holiday; null takes the closed destination."
                   },
                   "member_ids": {
                     "type": "array",
@@ -76238,6 +76312,10 @@
           "strategy",
           "ring_seconds",
           "no_answer_destination",
+          "schedule_id",
+          "closed_destination",
+          "break_destination",
+          "holiday_destination",
           "members",
           "created_at",
           "updated_at"
@@ -76282,6 +76360,43 @@
               }
             ],
             "description": "Where unanswered calls go; null ends them."
+          },
+          "schedule_id": {
+            "type": "string",
+            "description": "The group's office hours (a schedule's id); empty for none. Outside them its calls go to the destination of the state without ringing a member."
+          },
+          "closed_destination": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Destination"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where calls go while the office hours are not open; null keeps ringing the members."
+          },
+          "break_destination": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Destination"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where calls go during a break; null takes the closed destination."
+          },
+          "holiday_destination": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Destination"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where calls go on a holiday; null takes the closed destination."
           },
           "members": {
             "type": "array",
@@ -76601,7 +76716,7 @@
               "inbound_rule",
               "ivr_menu",
               "live_chat_widget",
-              "queue"
+              "queue","ring_group"
             ]
           },
           "id": {
