@@ -330,7 +330,13 @@ adopts the calls it can rebuild instead of ending them (#2016):
   A destination whose configuration comes after the engine connected (the queues, read from the
   database) says so with `Destinations.Wait` and `Ready`: until then the engine holds those
   takeovers and keeps their channels and bridges from the orphan clean-up, for at most 30 seconds.
-  The resolver sees `Call.TakingOver` and skips checks meant for new entries.
+  The resolver sees `Call.TakingOver` and skips checks meant for new entries; one that cannot read
+  its configuration right now answers `ErrNotReady`, and the engine holds the takeover the same
+  way and tries again every two seconds.
+- A snapshot lives only while the call is in the state it describes: once the call leaves it (a
+  parked call that comes back, a talking call put on hold), the engine takes the snapshot off the
+  channels, so a fresh engine never takes a call over as it was. A ringing or app snapshot names
+  the caller first, whatever its role, so a call whose caller left by a transfer is taken over too.
 - Anything else is an orphan as before: a call that waited in a menu, or was in a transfer or
   conference when the server stopped. A recording that ran keeps writing its
   file in Asterisk, which the new server does not know.

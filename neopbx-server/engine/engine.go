@@ -222,8 +222,12 @@ type Engine struct {
 	// held are the takeovers that wait for their destination's
 	// configuration (Destinations.Wait), heldChans and heldBridges what
 	// they keep from the orphan clean-up meanwhile.
-	held        []adoptSnapshot
-	heldTimer   *timer
+	held      []adoptSnapshot
+	heldTimer *timer
+	// retrying are the held takeovers whose resolver could not read its
+	// configuration (ErrNotReady); retryTimer tries them again.
+	retrying    map[string]bool
+	retryTimer  *timer
 	heldChans   map[asterisk.ChannelID]bool
 	heldBridges map[asterisk.BridgeID]bool
 	// contacts are the registered contacts of PJSIP endpoints as the

@@ -229,7 +229,14 @@ func (c *Call) freshDeviceCall() bool {
 func (e *Engine) resolvePark(c *Call, ref Ref) (Application, error) {
 	switch {
 	case c.TakingOver() && ref.Kind == DestinationParkSlot:
-		// A call parked at a restart goes back on its slot (#2016)
+		// A call parked at a restart goes back on its slot (#2016). Slots
+		// that cannot be read yet make the takeover wait.
+		ctx, cancel := e.command()
+		_, err := e.cfg.Parking.Source.ParkSlots(ctx)
+		cancel()
+		if err != nil {
+			return nil, ErrNotReady
+		}
 		s, ok := e.parkSlot(ref.ID)
 		if !ok || !c.bridgeAlive {
 			return nil, ErrUnknown
@@ -475,8 +482,15 @@ func (a *parkApp) Resume(c *Call, state []byte, _ []*Leg) {
 	}
 	ps := c.e.parking()
 	ps.bySlot[a.slot.ID] = append(ps.bySlot[a.slot.ID], a)
-	slices.SortStableFunc(ps.bySlot[a.slot.ID], func(x, y *parkApp) int { return x.parkedAt.Compare(y.parkedAt) })
+	list := ps.bySlot[a.slot.ID]
+	slices.SortStableFunc(list, func(x, y *parkApp) int { return x.parkedAt.Compare(y.parkedAt) })
 	c.After("park", max(a.slot.timeout()-c.e.now().Sub(a.parkedAt), 0))
+	// A slot holds no more calls than it takes: the calls parked last
+	// keep it, the earlier ones come back now as their time would
+	for _, old := range list[:max(len(list)-a.slot.capacity(), 0)] {
+		old.call.Logger().Warn("a parked call found its slot taken after a restart; it comes back", "slot", a.slot.Number)
+		old.call.After("park", 0)
+	}
 	c.Logger().Info("a parked call is parked again after a restart", "slot", a.slot.Number, "parker", a.parker.Number)
 	c.e.parkChanged(a.slot)
 }
