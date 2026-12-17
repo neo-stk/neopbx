@@ -3207,6 +3207,7 @@ jobs:
             NEOPBX_ASTERISK_CONTROL='$ast_dir/run/asterisk.ctl' \
             NEOPBX_MEDIA_DIR='$ast_dir/media' \
             NEOPBX_EXTERNAL_ADDRESS=192.0.2.10 \
+            NEOPBX_TEST_KEEPER_MOVE_CALM=20s \
             NEOPBX_LOCAL_NETWORKS=127.0.0.0/8,$carrier_subnet"
           for _ in $(seq 1 60); do
             [ -f "$ast_dir/etc/pjsip_transports.conf" ] && break

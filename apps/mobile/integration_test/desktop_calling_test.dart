@@ -577,15 +577,18 @@ void main() {
       // connection and comes back; a call from B half a second after the
       // close waits in the phone system until the app registered there, and
       // rings here. The old keeper ends once the app's parked connection on
-      // it ran out.
+      // it ran out, and a call after that rings too: the new contact
+      // replaced the old one and did not go with the old connection.
       if ((await control.get('/step/update-server'))['available'] == true) {
         final answeredThrough = control.post('/step/ring-answer-b');
         await typeAndCall('201');
         await pumpWhileWaiting(tester, answeredThrough);
         await waitUntil(tester, () => callService.current?.phase == CallPhase.active, label: 'call before the update');
         debugPrint('desktop calling: update ${await pumpWhileWaiting(tester, control.post('/step/update-server'))}');
-        // The server moves nothing in its first minute, then looks every 10 s
-        await watchFor(const Duration(seconds: 80));
+        // On this stack the server moves nothing for 20 s after its start
+        // (NEOPBX_TEST_KEEPER_MOVE_CALM, an hour on a real server), then
+        // looks every 10 s
+        await watchFor(const Duration(seconds: 40));
         expect(callService.current?.phase, CallPhase.active, reason: 'the update ended the call');
         expect(notReady, isEmpty, reason: 'the phone showed as not ready with a call up during the update');
         await pumpWhileWaiting(tester, control.post('/step/verify-not-moved'));
@@ -599,6 +602,7 @@ void main() {
           'after_ms': 500,
         });
         debugPrint('desktop calling: moved ${await pumpWhileWaiting(tester, moved)}');
+        final movedAt = DateTime.now();
         await waitUntil(
           tester,
           () => callService.current?.phase == CallPhase.incoming,
@@ -615,6 +619,25 @@ void main() {
         await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
         final ended = control.post('/step/verify-old-keeper-ended');
         debugPrint('desktop calling: old keeper ${await pumpWhileWaiting(tester, ended)}');
+        final left = movedAt.add(const Duration(seconds: 35)).difference(DateTime.now());
+        if (left > Duration.zero) await watchFor(left);
+        await control.post('/step/call-from-b', const <String, Object?>{'target': '200'});
+        await waitUntil(
+          tester,
+          () => callService.current?.phase == CallPhase.incoming,
+          label: 'ringing after the old keeper ended',
+        );
+        await tester.tap(find.text('Answer'));
+        await waitUntil(
+          tester,
+          () => callService.current?.phase == CallPhase.active,
+          label: 'answered after the old keeper ended',
+        );
+        await pumpWhileWaiting(tester, control.post('/step/wait-b-answered'));
+        await pumpWhileWaiting(tester, control.post('/step/verify-two-way'));
+        await tester.tap(find.text('Hang up'));
+        await waitUntil(tester, () => callService.current == null, label: 'call after the old keeper ended');
+        await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
       }
     }
 
