@@ -451,3 +451,113 @@ func TestAGroupPickupAsksTheRuleOnceForEveryExtension(t *testing.T) {
 	o.settle()
 	o.assertClean()
 }
+
+// heldRule is a pickup rule that answers allowed once released, and says
+// when it is asked.
+func heldRule() (rule func(context.Context, Extension, Extension) bool, asked chan struct{}, release chan struct{}) {
+	asked, release = make(chan struct{}, 1), make(chan struct{})
+	return func(context.Context, Extension, Extension) bool {
+		select {
+		case asked <- struct{}{}:
+		default:
+		}
+		<-release
+		return true
+	}, asked, release
+}
+
+func waitAsked(t *testing.T, asked chan struct{}) {
+	t.Helper()
+	select {
+	case <-asked:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the rule was not asked")
+	}
+}
+
+// A rule that never answers, whatever it does with its context, holds the
+// picker for pickupRuleWait at most: the pickup then ends as one that
+// finds nothing, and the call that rings goes on ringing.
+func TestAPickupRuleThatDoesNotAnswerEndsThePickupInTime(t *testing.T) {
+	rule, asked, release := heldRule()
+	defer close(release)
+	o := newPickupOffice(t, func(c *Config) { c.Pickup.Allowed = rule })
+	o.a1.Dial("202")
+	o.advance(2 * time.Second)
+	o.c1.Dial("*20*202")
+	waitAsked(t, asked)
+	o.clk.Advance(pickupRuleWait + time.Second)
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		calls, err := o.eng.Calls(ctx)
+		cancel()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(calls) == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the picker still waits for the rule: %d calls", len(calls))
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if rec := o.call("c2"); rec.Outcome != OutcomeNothingToPickUp {
+		t.Errorf("the picker's call ended %s", rec.Outcome)
+	}
+	if !o.b1.Ringing() {
+		t.Error("bob's phone stopped ringing")
+	}
+}
+
+// A call answered while the rule is asked is no longer there to pick up:
+// the picker does not get it and hears the usual notice.
+func TestACallAnsweredWhileTheRuleIsAskedIsNotPickedUp(t *testing.T) {
+	rule, asked, release := heldRule()
+	o := newPickupOffice(t, func(c *Config) { c.Pickup.Allowed = rule })
+	o.a1.Dial("202")
+	o.advance(2 * time.Second)
+	o.c1.Dial("*20*202")
+	waitAsked(t, asked)
+	o.b1.Answer()
+	close(release)
+	o.settle()
+	if !o.a1.TalksTo(o.b1) || o.c1.Calls() != 0 {
+		t.Fatalf("alice talks to bob %v, carol has %d calls", o.a1.TalksTo(o.b1), o.c1.Calls())
+	}
+	if rec := o.call("c2"); rec.Outcome != OutcomeNothingToPickUp {
+		t.Errorf("the picker's call ended %s", rec.Outcome)
+	}
+	o.a1.HangUp()
+	o.settle()
+	o.assertClean()
+}
+
+// A picker who hangs up while the rule is asked takes nothing over: the
+// call goes on ringing at bob.
+func TestAPickerWhoHangsUpDuringTheWaitTakesNothingOver(t *testing.T) {
+	rule, asked, release := heldRule()
+	o := newPickupOffice(t, func(c *Config) { c.Pickup.Allowed = rule })
+	o.a1.Dial("202")
+	o.advance(2 * time.Second)
+	o.c1.Dial("*20*202")
+	waitAsked(t, asked)
+	o.c1.HangUp()
+	close(release)
+	o.settle()
+	if !o.b1.Ringing() || o.a1.Hears() != "ringback" {
+		t.Fatalf("after the picker hung up: bob rings %v, alice hears %s", o.b1.Ringing(), o.a1.Hears())
+	}
+	if rec := o.call("c1"); !rec.EndedAt.IsZero() {
+		t.Fatalf("alice's call ended: %s", rec.Outcome)
+	}
+	o.b1.Answer()
+	o.settle()
+	if !o.a1.TalksTo(o.b1) {
+		t.Fatal("bob's answer does not connect alice")
+	}
+	o.a1.HangUp()
+	o.settle()
+	o.assertClean()
+}
