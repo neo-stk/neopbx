@@ -87,6 +87,9 @@ import {
 } from '../../src/lib/api/fax.ts';
 import {
 	Block,
+	BlockedWaiting,
+	BusyWidget,
+	BusyWidgetPage,
 	Embed,
 	Limits,
 	Look,
@@ -807,7 +810,10 @@ const PAIRS: [string, unknown, string][] = [
 	['LiveChatEmbed', Embed, 'LiveChatEmbed'],
 	['LiveChatVisitor', Visitor, 'LiveChatVisitor'],
 	['LiveChatVisitorPage', VisitorPage, 'LiveChatVisitorPage'],
-	['LiveChatBlock', Block, 'LiveChatBlock']
+	['LiveChatBlock', Block, 'LiveChatBlock'],
+	['LiveChatBusyWidget', BusyWidget, 'LiveChatBusyWidget'],
+	['LiveChatBusyWidgetPage', BusyWidgetPage, 'LiveChatBusyWidgetPage'],
+	['LiveChatBlockedWaiting', BlockedWaiting, 'LiveChatBlockedWaiting']
 ];
 
 describe('the console schemas against openapi.json', () => {

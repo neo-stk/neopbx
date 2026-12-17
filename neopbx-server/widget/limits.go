@@ -46,6 +46,8 @@ type window struct {
 	start time.Time
 	size  time.Duration
 	n     int
+	// full is when n reached the max of the take that filled it.
+	full time.Time
 }
 
 func newCounters(now func() time.Time) *counters {
@@ -68,6 +70,9 @@ func (c *counters) take(key string, max int, size time.Duration) bool {
 		return false
 	}
 	w.n++
+	if w.n >= max {
+		w.full = now
+	}
 	return true
 }
 
@@ -79,6 +84,23 @@ func (c *counters) room(key string, max int) bool {
 	defer c.mu.Unlock()
 	w := c.windows[key]
 	return w == nil || now.Sub(w.start) >= w.size || w.n < max
+}
+
+// fullSince is when the window under key had max in it, while it does;
+// ok is false while it has room. A window that is over a lowered max
+// counts as full from the first time it is asked.
+func (c *counters) fullSince(key string, max int) (since time.Time, ok bool) {
+	now := c.now()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	w := c.windows[key]
+	if w == nil || now.Sub(w.start) >= w.size || w.n < max {
+		return time.Time{}, false
+	}
+	if w.full.IsZero() {
+		w.full = now
+	}
+	return w.full, true
 }
 
 // sweep drops windows that ended, at most once a minute.

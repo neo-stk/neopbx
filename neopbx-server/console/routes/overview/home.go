@@ -171,6 +171,9 @@ const (
 	// their emergency calls take the server's lines, which may not reach
 	// that country's emergency services. Details site names the first.
 	AttentionSiteEmergencyLine = "site_emergency_line"
+	// AttentionLiveChatFull: live chat widgets that took no new chats for
+	// LiveChatFullFor or longer (#1069).
+	AttentionLiveChatFull = "live_chat_widget_full"
 )
 
 // Setup step keys.
@@ -683,6 +686,17 @@ func (h *homeHandlers) get(w http.ResponseWriter, r *http.Request) {
 	if flowScope := g.Scope("callflow.view"); !flowScope.None() {
 		if item, ok, err := h.flowMessagesAttention(ctx, flowScope, now); err != nil {
 			routeutil.Internal(w, r, "home call flow messages", err)
+			return
+		} else if ok {
+			attention = append(attention, item)
+		}
+	}
+
+	// 7c. Live chat widgets full for a while (chat.edit, which the Live
+	// chat page needs)
+	if chatScope := g.Scope("chat.edit"); !chatScope.None() && h.d.Widgets != nil {
+		if item, ok, err := h.liveChatFullAttention(ctx, chatScope, now); err != nil {
+			routeutil.Internal(w, r, "home live chat widgets", err)
 			return
 		} else if ok {
 			attention = append(attention, item)
@@ -1972,6 +1986,43 @@ func (h *homeHandlers) flowMessagesAttention(ctx context.Context, scope access.S
 	}
 	return AttentionItem{Kind: AttentionFlowMessagesCapped, Severity: SeverityWarning, Count: len(ids), Href: href,
 		Details: map[string]string{"names": joinTop(names, 3), "refused": strconv.Itoa(refused)}}, true, nil
+}
+
+// LiveChatFullFor is how long a live chat widget stays full before Admin
+// Home names it: a widget fills up for a few minutes on a busy morning,
+// and a flood keeps it full.
+const LiveChatFullFor = 15 * time.Minute
+
+// liveChatFullAttention names the live chat widgets of scope that are
+// full now and were for LiveChatFullFor (widget.FullWidgets): their
+// waiting chats or the day's new chats are used up, so new visitors are
+// asked to try later or get the offline form. Details: name (one
+// widget), names, and seconds, how long the longest is full.
+func (h *homeHandlers) liveChatFullAttention(ctx context.Context, scope access.Scope, now time.Time) (AttentionItem, bool, error) {
+	full, err := h.d.Widgets.FullWidgets(ctx)
+	if err != nil {
+		return AttentionItem{}, false, err
+	}
+	var names []string
+	var longest time.Duration
+	for _, f := range full {
+		dept, _ := strconv.ParseInt(f.Widget.DepartmentID, 10, 64)
+		d := now.Sub(f.Since)
+		if !scope.Contains(dept) || d < LiveChatFullFor {
+			continue
+		}
+		names = append(names, f.Widget.Name)
+		longest = max(longest, d)
+	}
+	if len(names) == 0 {
+		return AttentionItem{}, false, nil
+	}
+	details := map[string]string{"names": joinTop(names, 3), "seconds": strconv.Itoa(int(longest/time.Minute) * 60)}
+	if len(names) == 1 {
+		details["name"] = names[0]
+	}
+	return AttentionItem{Kind: AttentionLiveChatFull, Severity: SeverityWarning, Count: len(names), Href: "/admin/messaging/live-chat",
+		Details: details}, true, nil
 }
 
 // firstThree names up to three items and how many more ("9112, 9110,

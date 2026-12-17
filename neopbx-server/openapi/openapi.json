@@ -60343,6 +60343,99 @@
         }
       }
     },
+    "/api/live-chat/widgets/{id}/block-waiting": {
+      "post": {
+        "operationId": "blockLiveChatWaitingVisitors",
+        "tags": [
+          "live_chat"
+        ],
+        "summary": "Block the visitors waiting on a widget",
+        "description": "Blocks the address of every visitor whose chat waits on the widget (open and nobody answered it: the chats limits.waiting_chats counts) from the widget's department's live chat widgets for some hours, as a block of one visitor does: IPv6 addresses by their /64 prefix, each once, and ends active sessions and guest call grants from those addresses in the department, so their chats end. Addresses with an active block already are skipped. A browser session needs a step-up; an API token with chat.edit does not. Audit: live_chat.waiting_blocked, one entry with the addresses.",
+        "x-permission": "chat.edit",
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The record's id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "description": "At most 200 characters."
+                  },
+                  "hours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 720,
+                    "description": "24 when left out."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "success": {
+                      "const": true
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/LiveChatBlockedWaiting"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/SignInRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        }
+      }
+    },
     "/api/live-chat/busy": {
       "get": {
         "operationId": "listLiveChatBusyWidgets",
@@ -79319,7 +79412,8 @@
               "appliance_restart_waiting",
               "appliance_clock_not_synced",
               "appliance_backup_on_vm_only",
-              "appliance_update_rolled_back"
+              "appliance_update_rolled_back",
+              "live_chat_widget_full"
             ]
           },
           "severity": {
@@ -92620,7 +92714,8 @@
           "widget_id",
           "widget_name",
           "waiting",
-          "waiting_chats"
+          "waiting_chats",
+          "can_block"
         ],
         "description": "A live chat widget that holds as many chats nobody answered as it may.",
         "properties": {
@@ -92640,6 +92735,10 @@
             "type": "integer",
             "minimum": 1,
             "description": "Its limit (limits.waiting_chats)."
+          },
+          "can_block": {
+            "type": "boolean",
+            "description": "Whether the account may block the waiting visitors (chat.edit in the widget's department; POST /api/live-chat/widgets/{id}/block-waiting)."
           }
         }
       },
@@ -92674,6 +92773,27 @@
           }
         },
         "unevaluatedProperties": false
+      },
+      "LiveChatBlockedWaiting": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "blocked",
+          "skipped"
+        ],
+        "description": "What a block of a widget's waiting visitors did.",
+        "properties": {
+          "blocked": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Addresses blocked now; an IPv6 /64 counts once."
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Addresses that had an active block already."
+          }
+        }
       },
       "LiveChatBlock": {
         "type": "object",
