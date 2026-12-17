@@ -1822,6 +1822,50 @@ void main() {
     }
 
     test(
+        'a ringing call goes on through a network change: the old socket '
+        'says it comes back, and the answer on the new one is taken (#2370)',
+        () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = ringingCall(h, async);
+        final old = h.server.activeSocket!;
+        h.connectivity
+            .setStatus(const NetworkStatus.online(NetworkType.mobile));
+        async.elapse(const Duration(seconds: 3));
+        expect(old.clientCloseCode, sipCloseComingBack);
+        expect(h.engine.state.callById(callId)?.isEnded, isFalse);
+        h.server.respondToOutgoingInvite(callId,
+            statusCode: 200, sdp: buildTestSdp());
+        async.elapse(const Duration(seconds: 1));
+        expect(h.engine.state.callById(callId)?.state, CallState.answered);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a ringing call that hears nothing after a network change ends '
+        'after 3 minutes with its CANCEL, never rings for good (#2370)', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = ringingCall(h, async);
+        h.connectivity
+            .setStatus(const NetworkStatus.online(NetworkType.mobile));
+        async.elapse(const Duration(minutes: 2));
+        expect(h.engine.state.callById(callId)?.isEnded, isFalse);
+        expect(h.server.cancelCount, 0);
+        async.elapse(const Duration(minutes: 1, seconds: 5));
+        final ended = h.engine.state.callById(callId);
+        expect(ended == null || ended.isEnded, isTrue, reason: '$ended');
+        expect(h.server.cancelCount, 1);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
         'a cancelled call acknowledges its 487 and sends no BYE: the answer '
         'to the CANCEL is no answer to the call (#2371)', () {
       fakeAsync((async) {
