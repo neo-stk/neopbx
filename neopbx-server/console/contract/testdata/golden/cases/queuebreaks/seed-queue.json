@@ -1,0 +1,139 @@
+{
+ "id": "queuebreaks/seed-queue",
+ "request": {
+  "method": "GET",
+  "path": "/api/queues?q=700",
+  "notes": [
+   "sent as owner in every role's turn"
+  ]
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out",
+    "user",
+    "receptionist",
+    "group_admin",
+    "manager",
+    "system_admin",
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "items": [
+       {
+        "agents": [
+         {
+          "extension_id": "<id>",
+          "logged_in": true,
+          "name": "Lea Brandt",
+          "number": "202",
+          "skill": 1
+         },
+         {
+          "extension_id": "<id>",
+          "logged_in": true,
+          "name": "Lukas Meyer",
+          "number": "203",
+          "skill": 1
+         },
+         {
+          "extension_id": "{q700}",
+          "logged_in": true,
+          "name": "Clara Fernhill",
+          "number": "200",
+          "skill": 2
+         },
+         {
+          "extension_id": "<id>",
+          "logged_in": false,
+          "name": "Jonas Weber",
+          "number": "201",
+          "skill": 2
+         }
+        ],
+        "announce_wait": true,
+        "callback": "offer",
+        "callback_after_seconds": 120,
+        "callback_key": "2",
+        "callback_on_timeout": false,
+        "callback_prefix": "",
+        "comfort_interval_seconds": 45,
+        "comfort_prompts": [
+         "queue.still_busy",
+         "queue.thanks_for_waiting"
+        ],
+        "comfort_random": false,
+        "created_at": "<time>",
+        "department_id": "{q700}",
+        "escalation": "availability",
+        "escalation_seconds": 30,
+        "followup_days": 7,
+        "full_destination": null,
+        "id": "{q700}",
+        "intro_full": false,
+        "intro_prompt": "",
+        "language": "",
+        "leave_prompts": true,
+        "live": null,
+        "max_callers": 20,
+        "max_wait_seconds": 600,
+        "missed_calls_logout": 0,
+        "music_class": "",
+        "name": "Support line",
+        "no_agents_destination": null,
+        "number": "700",
+        "position_interval_seconds": 60,
+        "priority": 5,
+        "priority_callers": [
+         "+4930231255*"
+        ],
+        "ring_mobiles": false,
+        "ring_seconds": 20,
+        "schedule_id": "",
+        "sla_seconds": 30,
+        "stats_reset": "daily",
+        "strategy": "round_robin",
+        "supervisor_mails": [
+         "callback_failed",
+         "agent_logged_out"
+        ],
+        "timeout_destination": {
+         "id": "<id>",
+         "kind": "extension"
+        },
+        "updated_at": "<time>",
+        "wrap_up_seconds": 15
+       }
+      ],
+      "limit": 50,
+      "offset": 0,
+      "total": 1
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}

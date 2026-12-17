@@ -890,6 +890,7 @@
     "push_test_rate_limited": "Bạn vừa gửi nhiều thông báo thử. Hãy đợi một phút rồi thử lại.",
     "queue_agent_invalid": "Một nhân viên không phải máy nhánh của phòng ban của hàng đợi, bị liệt kê hai lần hoặc có mức kỹ năng ngoài 1 đến 5.",
     "queue_agent_signed_out": "Nhân viên này đã đăng xuất khỏi hàng đợi. Hãy đăng nhập cho họ trước khi tạm dừng hoặc tiếp tục ở đó.",
+    "queue_break_other_queues": "Tạm nghỉ cũng sẽ đưa nhân viên này ra khỏi các hàng đợi bạn không giám sát. Thay vào đó, hãy đăng xuất họ khỏi hàng đợi này.",
     "queue_callback_invalid": "Cài đặt gọi lại không hợp lệ: một phím, thời gian chờ tối đa một giờ và tiền tố tối đa bốn chữ số.",
     "queue_closed": "Hàng đợi đang đóng theo giờ làm việc. Bạn có thể đăng nhập khi nó mở.",
     "queue_language_invalid": "Ngôn ngữ lời nhắn không phải mã ngôn ngữ như de hoặc en.",

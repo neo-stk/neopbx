@@ -890,6 +890,7 @@
     "push_test_rate_limited": "Właśnie wysłano kilka powiadomień testowych. Odczekaj minutę i spróbuj ponownie.",
     "queue_agent_invalid": "Agent nie jest numerem wewnętrznym działu kolejki, występuje dwa razy lub ma poziom umiejętności spoza zakresu 1–5.",
     "queue_agent_signed_out": "Ten agent jest wylogowany z kolejki. Zaloguj go, zanim go w niej wstrzymasz lub wznowisz.",
+    "queue_break_other_queues": "Przerwa wyłączyłaby tego agenta także z kolejek, których nie nadzorujesz. Zamiast tego wyloguj go z tej kolejki.",
     "queue_callback_invalid": "Ustawienia oddzwaniania są nieprawidłowe: jeden klawisz, czekanie do godziny i prefiks do czterech cyfr.",
     "queue_closed": "Kolejka jest zamknięta zgodnie z godzinami pracy. Możesz się zalogować, gdy zostanie otwarta.",
     "queue_language_invalid": "Język komunikatów nie jest kodem języka, takim jak de lub en.",

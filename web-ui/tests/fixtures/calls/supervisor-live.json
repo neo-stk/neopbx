@@ -89,6 +89,7 @@
 						"state": "available",
 						"answered": 5,
 						"may_change": true,
+						"may_break": true,
 						"by_status": false,
 						"wrap_up_until": null,
 						"free": true
@@ -117,6 +118,7 @@
 						"state": "available",
 						"answered": 7,
 						"may_change": true,
+						"may_break": true,
 						"by_status": false,
 						"wrap_up_until": null,
 						"free": true

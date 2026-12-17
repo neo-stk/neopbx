@@ -86,13 +86,16 @@ var (
 	// ErrSupervisorMailsInvalid: supervisor_mails names an event twice or
 	// one that does not exist (#307)
 	ErrSupervisorMailsInvalid = problem(http.StatusBadRequest, "queue_supervisor_mails_invalid")
+	// ErrBreakOtherQueues: a break holds in every queue of the agent, and
+	// the person may not change the agents of one of them (#567)
+	ErrBreakOtherQueues = problem(http.StatusForbidden, "queue_break_other_queues")
 )
 
 // Refusals lists the refusals, so a test can check each has its text.
 var Refusals = []error{
 	ErrQueueNotFound, ErrStrategyInvalid, ErrTimingInvalid, ErrPromptInvalid, ErrCallbackInvalid,
 	ErrPatternInvalid, ErrAgentInvalid, ErrNotAnAgent, ErrQueueLoop, ErrMusicInvalid, ErrLanguageInvalid,
-	ErrNoExtension, ErrQueueClosed, ErrSupervisorMailsInvalid,
+	ErrNoExtension, ErrQueueClosed, ErrSupervisorMailsInvalid, ErrBreakOtherQueues,
 }
 
 // Queue is a row of queues with its agents, as the API answers it.

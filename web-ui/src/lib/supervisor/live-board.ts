@@ -595,18 +595,21 @@ export type AgentRowAction = { kind: 'pause' | 'resume' | 'log_in'; queueId: str
 
 /**
  * The one button an agent row offers. Pause and Resume only for an agent
- * signed in to a queue the person may manage (a break of someone who takes
- * no queue calls changes nothing); Log in for one signed out of the
- * selected queue; nothing when the person may manage none of the queues.
+ * signed in to a queue the person may manage, and only where the break
+ * reaches no queue the person may not change (may_break, #567; a break of
+ * someone who takes no queue calls changes nothing); Log in for one signed
+ * out of the selected queue; nothing when the person may manage none of
+ * the queues.
  */
 export function agentRowAction(agent: SupervisorLiveAgent, queueFilter: string): AgentRowAction | null {
 	if (queueFilter !== 'all') {
 		const m = agent.queues.find((q) => q.queue_id === queueFilter);
 		if (!m?.may_change) return null;
 		if (!m.logged_in) return { kind: 'log_in', queueId: m.queue_id };
+		if (!m.may_break) return null;
 		return { kind: m.on_break ? 'resume' : 'pause', queueId: m.queue_id };
 	}
-	const m = agent.queues.find((q) => q.may_change && q.logged_in);
+	const m = agent.queues.find((q) => q.may_change && q.logged_in && q.may_break);
 	if (!m) return null;
 	return { kind: m.on_break ? 'resume' : 'pause', queueId: m.queue_id };
 }

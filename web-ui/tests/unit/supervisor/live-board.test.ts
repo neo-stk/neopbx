@@ -46,6 +46,7 @@ function member(over: Partial<SupervisorLiveAgentQueue> = {}): SupervisorLiveAge
 		answered: 0,
 		free: false,
 		may_change: true,
+		may_break: true,
 		by_status: false,
 		...over
 	};
@@ -516,6 +517,21 @@ describe('live-board helpers', () => {
 			queues: [member({ queue_id: '7', logged_in: false, state: 'logged_out' }), member({ queue_id: '8' })]
 		};
 		expect(agentRowAction(two, 'all')).toEqual({ kind: 'pause', queueId: '8' });
+		// A break that would reach queues the person may not change is not
+		// offered, also not to end it; logging in to their own queue still is (#567)
+		const elsewhere = { ...a, queues: [member({ may_break: false })] };
+		expect(agentRowAction(elsewhere, '7')).toBeNull();
+		expect(agentRowAction(elsewhere, 'all')).toBeNull();
+		const elsewherePaused = {
+			...a,
+			queues: [member({ may_break: false, on_break: true, state: 'on_break' })]
+		};
+		expect(agentRowAction(elsewherePaused, '7')).toBeNull();
+		const elsewhereOut = {
+			...a,
+			queues: [member({ may_break: false, logged_in: false, state: 'logged_out' })]
+		};
+		expect(agentRowAction(elsewhereOut, '7')).toEqual({ kind: 'log_in', queueId: '7' });
 	});
 
 	test("waiting callers carry the queue monitor's marks and wrap-up counts down", () => {

@@ -890,6 +890,7 @@
     "push_test_rate_limited": "Du har lige sendt flere testnotifikationer. Vent et minut, og prøv igen.",
     "queue_agent_invalid": "En agent er ikke et lokalnummer i køens afdeling, står der to gange eller har et færdighedsniveau uden for 1 til 5.",
     "queue_agent_signed_out": "Denne agent er logget ud af køen. Log agenten ind, før du sætter på pause eller genoptager der.",
+    "queue_break_other_queues": "En pause ville også tage denne agent ud af køer, du ikke overvåger. Log agenten ud af denne kø i stedet.",
     "queue_callback_invalid": "Indstillingerne for tilbagekald er ugyldige: én tast, en ventetid på op til en time og et præfiks på op til fire cifre.",
     "queue_closed": "Køen er lukket efter sine åbningstider. Du kan logge ind, når den åbner.",
     "queue_language_invalid": "Sproget for beskeder er ikke en sprogkode som de eller en.",
