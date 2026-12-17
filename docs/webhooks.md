@@ -52,6 +52,7 @@ the webhook is in now.
 | Devices, trunks, presence, queues | `device.view`, `trunk.view`, `presence.view`, `queue.view` |
 | Voicemail, fax | `voicemail.view`, `fax.view` |
 | Listen in (`supervision.started`) | `call.listen` |
+| Chat (`chat.conversation_started`, `chat.message_received`) | `chat.edit` |
 | Reports (`report.sent`) | `report.schedule` |
 | Accounts | `account.view` |
 | Security (sign-ins, tokens), audit entries | `audit.view` |
@@ -293,6 +294,24 @@ whisper or barge that started, through the console, the API or a dial code
 ([supervisor.md](supervisor.md)), with the members of `GET /api/monitor/sessions`. A change of
 mode or the end of a session sends none. A report's event belongs to the schedule's department, a
 listen-in's to the department of the call listened to.
+
+The chat events come from the chat itself, once the message or the conversation is saved, and only
+for conversations with people outside ([chat.md](chat.md)). `chat.conversation_started` is a new
+external conversation: the first SMS from a number without an open conversation, a website
+visitor's first message ([live-chat.md](live-chat.md)), or an agent who starts an SMS conversation.
+`chat.message_received` is each message a person outside sends, by SMS or from the website. Team
+chat (direct, group and department conversations) sends nothing, since it is private between its
+members. An agent's answer, an auto reply and a call flow's text send nothing either. An event
+belongs to the conversation's department and needs `chat.edit` there, the permission that reads
+every conversation with people outside in that department.
+
+A chat event never carries what was written. It has no text, no file and no file name, no preview,
+no name, e-mail address or IP address of the person: only the conversation's ID, its kind
+(`external`) and channel (`sms` or `web`), the department, the message's ID, who sent it
+(`contact` for an SMS, `visitor` for the website, `account` for an agent who started the
+conversation), for an SMS the sender's number with only its last three digits (`...017`), and the
+time. A receiver that needs the text reads it through the API
+(`GET /api/chat/conversations/{id}/messages`) as an account that may read the conversation.
 
 A change to an account writes one audit entry for each department the person belongs to
 ([accounts.md](accounts.md)). A department's webhook gets the entry of its own department; a webhook
@@ -1341,6 +1360,41 @@ A fax started its next page.
 }
 ```
 
+### Chat
+
+#### `chat.conversation_started`
+
+A conversation with someone outside started, by SMS or on the website.
+
+```json
+{
+  "conversation_id": "57",
+  "conversation_kind": "external",
+  "channel": "sms",
+  "department_id": "2",
+  "sender_kind": "contact",
+  "sender": "...017",
+  "occurred_at": "2026-12-05T09:14:03.120Z"
+}
+```
+
+#### `chat.message_received`
+
+Someone outside sent a message, by SMS or on the website.
+
+```json
+{
+  "conversation_id": "57",
+  "conversation_kind": "external",
+  "channel": "sms",
+  "department_id": "2",
+  "message_id": "412",
+  "sender_kind": "contact",
+  "sender": "...017",
+  "occurred_at": "2026-12-05T09:14:03.120Z"
+}
+```
+
 ### Reports
 
 #### `report.sent`
@@ -1656,7 +1710,9 @@ npx playwright test e2e/integrations --project chromium   # with the stacks of t
   not stored, backoff 30 s, 1 min, ..., pausing after 20 failures over 6 hours and not after a burst,
   410 pauses at once, a loopback receiver is refused without an allowed network, the test button and
   sending again, the input checks, the audit feed starting at the newest entry, each on SQLite and
-  PostgreSQL.
+  PostgreSQL. `console` also sends SMS and visitor messages through the chat and checks that the
+  chat events carry only their members and nothing of what was written
+  (`TestChatWebhooksCarryNothingOfWhatWasWritten`).
 - `console`: the routes through the whole pipeline, the step-up for sessions and none for a token,
   the secret answered once, no access for a manager, the catalogue's descriptions in the request's
   language, every audit entry.

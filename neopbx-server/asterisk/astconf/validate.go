@@ -1019,10 +1019,12 @@ func checkRoute(c *checker, field string, route []EmergencyHop, trunks map[strin
 		f := fmt.Sprintf("%s[%d]", field, i)
 		if !trunks[hop.TrunkID] {
 			c.add(f+".trunk_id", "no trunk %q", hop.TrunkID)
-		} else if seen[hop.TrunkID] {
-			c.add(f+".trunk_id", "%q is listed twice", hop.TrunkID)
+		} else if seen[hop.Endpoint()] {
+			c.add(f+".trunk_id", "%q is listed twice", hop.Endpoint())
+		} else if t := byID[hop.TrunkID]; hop.Second && (t.Second == nil || t.Mode == TrunkPeer) {
+			c.add(f+".second", "trunk %q has no second server", hop.TrunkID)
 		}
-		seen[hop.TrunkID] = true
+		seen[hop.Endpoint()] = true
 		if hop.CallerID != "" && !reNumber.MatchString(hop.CallerID) {
 			c.add(f+".caller_id", "must be digits with an optional leading +")
 		}

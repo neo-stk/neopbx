@@ -19,7 +19,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="0.0.623"
+VERSION="0.0.625"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -28,10 +28,10 @@ SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 # and the Asterisk tarball, each by the SHA-256 of its blob in the public
 # registry packages. .github/workflows/native-pins.yml writes these lines on
 # main after a build is published; repotool native-pins checks them.
-PIN_VERSION="0.0.622"
-PIN_COMMIT="cab949e31f39eeb809a29eaf2e7ac4a83d9bdd17"
-PIN_SERVER_AMD64="sha256:92f5dc93e4efc90fbdd64da649682b035eb9d3155ae488d7509f7b3612888ded"
-PIN_SERVER_ARM64="sha256:2e2462cda2ae4d008669e852b37df4f38e1f8609c10a2bc238a9eba057bd13d5"
+PIN_VERSION="0.0.624"
+PIN_COMMIT="736096a1f306f9b010b7604dd9e0513388c5b404"
+PIN_SERVER_AMD64="sha256:dc8b66ebbfd0225c27af67dcfc6f09769955f22c7a27f4b75878d9ae1f0f110b"
+PIN_SERVER_ARM64="sha256:6e768ec7394057d75a57403428483eb6cade4f5e643ca22d0c9f70c1bfc563f8"
 PIN_ASTERISK_REF="24.0.0-4b9ae9a1162c"
 PIN_ASTERISK_AMD64="sha256:5743b7b6c35edb7c18d5914579531337690537d050bae2d2f3e44f7e178a0777"
 PIN_ASTERISK_ARM64="sha256:694f39159a2da8d843bd902853f789dc90c593c5481e4283d99c4e5ceee18bb9"
@@ -2289,6 +2289,27 @@ make_owner() {
 	ok "Made the owner account $OWNER; its password is in $DATA/$FIRST_PASSWORD_FILE"
 }
 
+# audio_ports_warn ANSWER: one line when "neopbx-server audio-ports"
+# says the audio port range carries fewer calls at once than the trunks'
+# and bridges' call limits add up to (#1815); nothing for an answer
+# without both numbers
+audio_ports_warn() {
+	local carried limits
+	carried=$(sed -n 's/^carried=\([0-9][0-9]*\)$/\1/p' <<<"$1")
+	limits=$(sed -n 's/^limits=\([0-9][0-9]*\)$/\1/p' <<<"$1")
+	[ -n "$carried" ] && [ -n "$limits" ] && [ "$carried" -lt "$limits" ] || return 0
+	warn "The audio ports carry $carried calls at once, fewer than the trunks' and bridges' call limits add up to ($limits). Make the range larger in the console: Settings, Network, Audio ports."
+}
+
+# audio_ports_note: audio_ports_warn with the server's answer from its
+# database
+audio_ports_note() {
+	local out
+	[ -x "$(at "$OPT/bin/neopbx-server")" ] || return 0
+	out=$(runuser -u "$SERVER_USER" -- env NEOPBX_ENV_FILE="$ENV_FILE" "$(at "$OPT/bin/neopbx-server")" audio-ports </dev/null 2>/dev/null) || return 0
+	audio_ports_warn "$out"
+}
+
 # warn_setup_open: the server still has no account. With a setup code the
 # first-run page asks for it (one is made when it is missing); without one,
 # whoever reaches the port first can make the owner.
@@ -2435,6 +2456,7 @@ cmd_install() {
 	say "${BOLD}NeoPBX is running.${NC}"
 	say "  Console:  $(console_url)"
 	console_note
+	audio_ports_note
 	if [ "$SETUP" = true ] && [ -f "$(at "$DATA/$FIRST_PASSWORD_FILE")" ]; then
 		say "  Sign in:  as $OWNER, with the password in $DATA/$FIRST_PASSWORD_FILE"
 		say "            (sudo bash $OPT/neopbx.sh owner-password prints it)"
@@ -2761,6 +2783,7 @@ cmd_update() {
 	renew_keeper
 	renew_livekit || warn "Meetings are on, and LiveKit does not run. Its log: journalctl -u $LIVEKIT_UNIT"
 	warn_setup_open
+	audio_ports_note
 	[ -z "$WORK" ] || rm -rf "$WORK"
 	ok "Updated. Console: $(console_url)"
 }
@@ -2839,6 +2862,7 @@ cmd_status() {
 	console_note
 	say "Settings: $ENV_FILE"
 	warn_setup_open
+	audio_ports_note
 	if [ -f "$(at "$DATA/$FIRST_PASSWORD_FILE")" ]; then
 		warn "$DATA/$FIRST_PASSWORD_FILE still holds the first owner password. Change it in the console, then delete the file."
 	fi
