@@ -212,7 +212,14 @@ a second registrar.
   null when it has not moved since the server started); the line's page says "On the second
   server since ...". Admin home shows "Main line runs on its second server" under Needs attention
   (`lines_on_second_server`, a warning) while a line is there.
-- Calls out still go to the first server's address.
+- Calls out: an outside call goes to the line's second server when the first could not take it
+  (no answer, 408, 5xx, as for the next line) and before the next line; while the first counts as
+  down it goes to the second at once. A line that signs in counts each server down by its own
+  registration; a line that does not counts its first down while it does not answer Asterisk's
+  checks (OPTIONS) and the second does, and then runs on the second (`server` says so). The
+  second server's calls use the endpoint `trk-<id>-2` with the line's login, and count on the
+  line's call limits. A busy or refused number goes to no other server. Emergency calls keep
+  their own route.
 
 ## Where the called number arrives
 

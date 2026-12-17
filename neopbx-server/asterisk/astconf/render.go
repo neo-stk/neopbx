@@ -608,6 +608,9 @@ func renderTrunks(cfg Config) *confWriter {
 		if t.OutboundProxy != "" {
 			w.set("outbound_proxy", proxyURI(t))
 		}
+		if t.Second != nil && !peer {
+			renderSecondEndpoint(w, cfg, t)
+		}
 
 		if peer {
 			w.section(name)
@@ -660,9 +663,11 @@ func renderTrunks(cfg Config) *confWriter {
 				// The same sign-in at the second server, for the same
 				// endpoint (#213)
 				sec := *t.Second
+				at := t
+				at.Host, at.Port, at.OutboundProxy, at.OutboundProxyPort = sec.Host, sec.Port, sec.OutboundProxy, sec.OutboundProxyPort
 				w.section(SecondRegistration(t.ID))
 				w.set("type", "registration")
-				w.set("transport", trunkTransport(cfg.System, t))
+				w.set("transport", trunkTransport(cfg.System, at))
 				w.set("outbound_auth", name)
 				w.set("server_uri", sipURI(t.ServerUser, sec.Host, sec.Port, t.Transport))
 				w.set("client_uri", sipURI(t.Username, orDefault(t.ClientDomain, orDefault(t.FromDomain, t.Host)), t.ClientPort, ""))
@@ -712,6 +717,88 @@ func renderTrunks(cfg Config) *confWriter {
 		}
 	}
 	return w
+}
+
+// renderSecondEndpoint writes the endpoint and AOR calls out to a line's
+// second server take (#213), SecondEndpoint(id): the line's endpoint with
+// the second server's address and proxy and the line's own login. Calls
+// in from the second server stay the line's own endpoint's (identify).
+func renderSecondEndpoint(w *confWriter, cfg Config, t Trunk) {
+	sec := *t.Second
+	name := SecondEndpoint(t.ID)
+	at := t
+	at.Host, at.Port, at.OutboundProxy, at.OutboundProxyPort = sec.Host, sec.Port, sec.OutboundProxy, sec.OutboundProxyPort
+	w.section(name)
+	w.set("type", "endpoint")
+	w.set("context", TrunkContext)
+	w.set("message_context", MessageContext)
+	w.set("transport", trunkTransport(cfg.System, at))
+	w.set("aors", name)
+	if t.Password != "" {
+		w.set("outbound_auth", TrunkEndpoint(t.ID))
+	}
+	// Nothing comes in on it: identify points the second server's
+	// requests at the line's own endpoint
+	w.set("identify_by", "ip")
+	w.set("disallow", "all")
+	w.set("allow", strings.Join(t.Codecs, ","))
+	w.set("dtmf_mode", orDefault(t.DTMF, "rfc4733"))
+	w.setBool("direct_media", false)
+	w.setBool("allow_overlap", false)
+	w.setBool("rtp_symmetric", !t.NATOff)
+	mediaAddress(w, cfg.System)
+	if at.IPv6() {
+		w.setBool("rtp_ipv6", true)
+	}
+	w.setBool("force_rport", !t.NATOff)
+	w.setBool("rewrite_contact", !t.NATOff)
+	w.setBool("trust_id_inbound", true)
+	if at.OutboundProxy != "" {
+		w.set("outbound_proxy", proxyURI(at))
+	}
+	if t.SendPAI {
+		w.setBool("send_pai", true)
+		w.setBool("trust_id_outbound", true)
+	}
+	if t.FromUser != "" {
+		w.set("from_user", t.FromUser)
+	}
+	if t.FromDomain != "" {
+		w.set("from_domain", t.FromDomain)
+	}
+	if t.SRTP || t.SRTPOptional {
+		w.set("media_encryption", "sdes")
+		w.setBool("media_encryption_optimistic", t.SRTPOptional)
+	}
+	if t.T38 {
+		w.setBool("t38_udptl", true)
+		w.set("t38_udptl_ec", "redundancy")
+		w.setBool("t38_udptl_nat", !t.NATOff)
+	}
+	if t.SessionTimers != "" {
+		w.set("timers", t.SessionTimers)
+	}
+	if t.SessionMinSeconds != 0 {
+		w.setInt("timers_min_se", t.SessionMinSeconds)
+	}
+	if t.SessionExpiresSeconds != 0 {
+		w.setInt("timers_sess_expires", t.SessionExpiresSeconds)
+	}
+
+	w.section(name)
+	w.set("type", "aor")
+	w.set("contact", sipURI("", at.Host, at.Port, at.Transport))
+	switch {
+	case t.QualifySeconds < 0:
+		w.setInt("qualify_frequency", 0)
+	case t.QualifySeconds > 0:
+		w.setInt("qualify_frequency", t.QualifySeconds)
+	default:
+		w.setInt("qualify_frequency", 60)
+	}
+	if at.OutboundProxy != "" {
+		w.set("outbound_proxy", proxyURI(at))
+	}
 }
 
 // trunkTransport names the transport a trunk's requests leave on: the

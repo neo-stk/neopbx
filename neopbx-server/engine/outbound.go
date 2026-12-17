@@ -28,6 +28,9 @@ type OutboundDial struct {
 	next      int
 	leg       *Leg
 	choice    TrunkChoice
+	// second is the current line's second server, to try before the next
+	// line (#213); nil when there is none to try.
+	second *TrunkChoice
 }
 
 func newOutboundDial(d Decision, emergency bool) *OutboundDial {
@@ -90,15 +93,31 @@ func (e *Engine) heldRefusal(leg *Leg) bool {
 
 // tryNext dials the next usable trunk, or gives up when none is left.
 func (o *OutboundDial) tryNext(c *Call) {
-	for o.next < len(o.d.Trunks) {
-		choice := o.d.Trunks[o.next]
-		o.next++
-		if choice.Skipped != "" {
-			continue
+	for o.next < len(o.d.Trunks) || o.second != nil {
+		var choice TrunkChoice
+		if o.second != nil {
+			// The line's second server, after its first could not take
+			// the call
+			choice, o.second = *o.second, nil
+		} else {
+			choice = o.d.Trunks[o.next]
+			o.next++
+			if choice.Skipped != "" {
+				continue
+			}
+			if c.e.hasSecond(choice.TrunkID, o.emergency) {
+				second := choice
+				second.Second = true
+				o.second = &second
+			}
 		}
-		if reason := c.e.trunkUnusable(c, choice.TrunkID, o.emergency); reason != "" {
-			c.Logger().Info("trunk skipped", "trunk", choice.TrunkID, "reason", reason)
+		if reason := c.e.trunkUnusableAt(c, choice.TrunkID, o.emergency, nil, choice.Second); reason != "" {
+			c.Logger().Info("trunk skipped", "trunk", choice.TrunkID, "second_server", choice.Second, "reason", reason)
 			c.e.noteTrunkFailure(choice.TrunkID, reason)
+			if reason != "not_registered" {
+				// A limit is the line's: its second server is full too
+				o.second = nil
+			}
 			continue
 		}
 		o.choice = choice
@@ -111,6 +130,9 @@ func (o *OutboundDial) tryNext(c *Call) {
 		if err != nil {
 			c.e.noteTrunkFailure(choice.TrunkID, "dial_failed")
 			continue
+		}
+		if choice.Second {
+			c.Logger().Info("outside call goes to the line's second server", "trunk", choice.TrunkID)
 		}
 		o.leg = leg
 		if c.caller == nil || c.caller.Trunk == "" {
@@ -347,7 +369,7 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 	err := c.Do("originate", func(ctx context.Context, p asterisk.Port) error {
 		_, err := p.Originate(ctx, asterisk.OriginateRequest{
 			ID:        l.Channel,
-			Endpoint:  "PJSIP/" + choice.Number + "@" + TrunkEndpointPrefix + choice.TrunkID,
+			Endpoint:  "PJSIP/" + choice.Number + "@" + choice.endpoint(),
 			CallerID:  shown,
 			Timeout:   timeout + 5*time.Second,
 			AppArgs:   []string{"leg", c.ID},
@@ -367,6 +389,15 @@ func (c *Call) dialTrunk(choice TrunkChoice, anonymous bool, into *asterisk.Dial
 	return l, nil
 }
 
+// endpoint is the PJSIP endpoint the choice dials: the line's, or its
+// second server's.
+func (ch TrunkChoice) endpoint() string {
+	if ch.Second {
+		return TrunkEndpointPrefix + ch.TrunkID + SecondServerSuffix
+	}
+	return TrunkEndpointPrefix + ch.TrunkID
+}
+
 // trunkUnusable says why a call cannot use a trunk now: its call limit or
 // its department's is reached, or it is not registered. An emergency call
 // ignores both.
@@ -378,6 +409,13 @@ func (e *Engine) trunkUnusable(c *Call, trunkID string, emergency bool) string {
 // except: the ringing consultation call a transfer ends before it dials
 // (#1237).
 func (e *Engine) trunkUnusableExcept(c *Call, trunkID string, emergency bool, except *Call) string {
+	return e.trunkUnusableAt(c, trunkID, emergency, except, false)
+}
+
+// trunkUnusableAt is trunkUnusableExcept for the line's first server, or
+// with second for its second: the line's limits count for both, the
+// registration is each server's own (#213).
+func (e *Engine) trunkUnusableAt(c *Call, trunkID string, emergency bool, except *Call, second bool) string {
 	if emergency {
 		return ""
 	}
@@ -397,10 +435,31 @@ func (e *Engine) trunkUnusableExcept(c *Call, trunkID string, emergency bool, ex
 	if limit := t.Departments[c.rec.DepartmentID]; limit > 0 && e.trunkCallsExcept(trunkID, c.rec.DepartmentID, except) >= limit {
 		return "department_call_limit"
 	}
-	if e.cfg.TrunkDown != nil && e.cfg.TrunkDown(trunkID) {
+	down := trunkID
+	if second {
+		down += SecondServerSuffix
+	}
+	if e.cfg.TrunkDown != nil && e.cfg.TrunkDown(down) {
 		return "not_registered"
 	}
 	return ""
+}
+
+// hasSecond reports whether an outside call that cannot use a line's
+// first server may try its second: the line has one, and the call is no
+// emergency call (the emergency route lists servers of its own).
+func (e *Engine) hasSecond(trunkID string, emergency bool) bool {
+	if emergency {
+		return false
+	}
+	ctx, cancel := e.command()
+	routing, err := e.routing(ctx)
+	cancel()
+	if err != nil || routing == nil {
+		return false
+	}
+	t, ok := routing.Trunks[trunkID]
+	return ok && t.Second
 }
 
 // trunkCalls counts the legs that use a trunk now, of one department

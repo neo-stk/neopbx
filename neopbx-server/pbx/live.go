@@ -1,6 +1,7 @@
 package pbx
 
 import (
+	"maps"
 	"strings"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
@@ -54,6 +55,10 @@ func (s *Service) liveDevices(online map[string]bool) {
 // liveTrunks passes on what is known of every trunk: the polled
 // registrations and the endpoints' reachability.
 func (s *Service) liveTrunks() {
+	s.mu.Lock()
+	reach := maps.Clone(s.st.trunkReach)
+	s.mu.Unlock()
+	s.followAddressLines(reach)
 	if s.o.Live == nil {
 		return
 	}
@@ -64,17 +69,23 @@ func (s *Service) liveTrunks() {
 			out[name] = live.Registration{Status: status}
 		}
 	}
-	s.mu.Lock()
-	for name, up := range s.st.trunkReach {
+	for name, up := range reach {
 		if _, second := secondOf(name); second {
 			continue
 		}
+		if s.onSecond(strings.TrimPrefix(name, engine.TrunkEndpointPrefix)) {
+			// A line on its second server reaches its provider as that
+			// server answers (#213)
+			if other, ok := reach[name+engine.SecondServerSuffix]; ok {
+				up = other
+			} else {
+				up = true
+			}
+		}
 		reg := out[name]
-		reach := up
-		reg.Reachable = &reach
+		reg.Reachable = &up
 		out[name] = reg
 	}
-	s.mu.Unlock()
 	// A trunk under a connection test keeps the state it had: the test's
 	// own sign-in drops the registration for a moment, which is no outage.
 	for name := range out {

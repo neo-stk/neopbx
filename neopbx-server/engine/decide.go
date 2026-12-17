@@ -81,6 +81,9 @@ type TrunkChoice struct {
 	// mobile"): flows, voicemail and webhooks name that extension as the
 	// party, never the private number (Call.LineCaller).
 	MobileOf Extension
+	// Second dials the line's second server (Trunk.Second) instead of its
+	// first; OutboundDial sets it.
+	Second bool
 }
 
 // Decision is what happens to a number one extension dials.

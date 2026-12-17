@@ -29,6 +29,9 @@ const (
 
 // secondServer is what the service keeps of a line with a second server.
 type secondServer struct {
+	// address says the line does not sign in: it is on the server that
+	// answers Asterisk's checks (followAddressLines), first while both do.
+	address bool
 	// always says the line registers at both servers all the time.
 	always bool
 	// firstDown is when the poll first found the first server not
@@ -50,16 +53,17 @@ func (s *Service) noteSecondServers(trunks []astconf.Trunk) []astconf.Trunk {
 	seen := map[string]bool{}
 	var out []astconf.Trunk
 	for i, t := range trunks {
-		if t.Second == nil || t.Mode != astconf.TrunkRegister {
+		if t.Second == nil || t.Mode == astconf.TrunkPeer {
 			continue
 		}
 		seen[t.ID] = true
 		if s.seconds == nil {
 			s.seconds = map[string]*secondServer{}
 		}
+		address := t.Mode != astconf.TrunkRegister
 		st := s.seconds[t.ID]
-		if st == nil || st.always != t.SecondRegisters {
-			st = &secondServer{always: t.SecondRegisters}
+		if st == nil || st.always != t.SecondRegisters || st.address != address {
+			st = &secondServer{always: t.SecondRegisters, address: address}
 			s.seconds[t.ID] = st
 		}
 		if st.onSecond && !t.SecondRegisters {
@@ -84,6 +88,9 @@ func (s *Service) followSecondServers(regs map[string]string) {
 	moved := false
 	s.secMu.Lock()
 	for id, st := range s.seconds {
+		if st.address {
+			continue
+		}
 		first := regs[engine.TrunkEndpointPrefix+id]
 		if st.always {
 			// Both register: the line is on the second only while that
@@ -115,6 +122,62 @@ func (s *Service) followSecondServers(regs map[string]string) {
 	}
 }
 
+// followAddressLines puts each line that does not sign in on the server
+// that answers Asterisk's checks, by endpoint name (reach): the second
+// while the first does not answer and the second does, else the first.
+func (s *Service) followAddressLines(reach map[string]bool) {
+	now := s.now()
+	s.secMu.Lock()
+	defer s.secMu.Unlock()
+	for id, st := range s.seconds {
+		if !st.address {
+			continue
+		}
+		first, firstKnown := reach[engine.TrunkEndpointPrefix+id]
+		second := reach[engine.TrunkEndpointPrefix+id+engine.SecondServerSuffix]
+		on := firstKnown && !first && second
+		if on != st.onSecond {
+			st.onSecond, st.since = on, now
+		}
+	}
+}
+
+// secondDown reports, for a line with a second server, whether the engine
+// counts one of its servers out: the first (second false) or the second.
+// A line that signs in counts a server out by its registration, the first
+// always (trunkDown) and the second while it registers there; a line that
+// does not sign in counts out a server that does not answer Asterisk's
+// checks, the first only while the second does. known is false for a line
+// without a second server.
+func (s *Service) secondDown(trunkID string, second bool, regs map[string]string, reach map[string]bool) (down, known bool) {
+	s.secMu.Lock()
+	st := s.seconds[trunkID]
+	s.secMu.Unlock()
+	if st == nil {
+		return false, false
+	}
+	first := engine.TrunkEndpointPrefix + trunkID
+	other := first + engine.SecondServerSuffix
+	if !st.address {
+		name := first
+		if second {
+			name = other
+		}
+		switch regs[name] {
+		case "Rejected", "Unregistered":
+			return true, true
+		}
+		return false, true
+	}
+	if second {
+		up, ok := reach[other]
+		return ok && !up, true
+	}
+	up, ok := reach[first]
+	otherUp, otherOK := reach[other]
+	return ok && !up && (!otherOK || otherUp), true
+}
+
 // ServerOf says which server a line with a second server is on (ServerFirst
 // or ServerSecond) and since when, zero when it has not moved since the
 // server started; "" for a line without one.
@@ -132,6 +195,12 @@ func (s *Service) ServerOf(trunkID string) (server string, since time.Time) {
 		return ServerSecond, st.since
 	}
 	return ServerFirst, st.since
+}
+
+// onSecond reports whether a line runs on its second server.
+func (s *Service) onSecond(trunkID string) bool {
+	server, _ := s.ServerOf(trunkID)
+	return server == ServerSecond
 }
 
 // lineRegistrations is regs as the line sees it: a line registered at

@@ -162,3 +162,68 @@ func TestALineRegisteredAtItsSecondServerIsRegistered(t *testing.T) {
 		}
 	}
 }
+
+// A line that does not sign in runs on its second server while the first
+// does not answer Asterisk's checks and the second does, at once and back
+// at once; the engine counts its first server out only then, and its
+// second while that one does not answer. A line that signs in counts
+// each server out by its own registration (#213).
+func TestTheEngineCountsOutTheServerThatDoesNotAnswer(t *testing.T) {
+	manual := clock.NewManual(time.Date(2027, 3, 3, 10, 0, 0, 0, time.UTC))
+	s := &Service{clock: manual}
+	sec := &astconf.TrunkServer{Host: "sip2.example.net"}
+	s.noteSecondServers([]astconf.Trunk{
+		{ID: "5", Mode: astconf.TrunkRegister, Host: "sip1.example.net", Second: sec},
+		{ID: "8", Mode: astconf.TrunkAddress, Host: "sip1.example.net", Second: sec},
+		{ID: "9", Mode: astconf.TrunkAddress, Host: "sip1.example.net"},
+	})
+	reach := func(m map[string]bool) {
+		s.mu.Lock()
+		s.st.trunkReach = m
+		s.mu.Unlock()
+		s.liveTrunks()
+	}
+	down := func(id string) bool {
+		t.Helper()
+		return s.trunkDown(id)
+	}
+
+	reach(map[string]bool{"trk-8": true, "trk-8-2": true, "trk-9": false})
+	if server, _ := s.ServerOf("8"); server != ServerFirst || down("8") || down("8-2") {
+		t.Errorf("both answer: line 8 on %q, first down %v, second down %v", server, down("8"), down("8-2"))
+	}
+	if down("9") {
+		t.Error("a line without a second server that does not answer is counted out, as it never was")
+	}
+	manual.Advance(time.Minute)
+	reach(map[string]bool{"trk-8": false, "trk-8-2": true})
+	server, since := s.ServerOf("8")
+	if server != ServerSecond || !since.Equal(manual.Now()) || !down("8") || down("8-2") {
+		t.Errorf("first silent: line 8 on %q since %s, first down %v, second down %v", server, since, down("8"), down("8-2"))
+	}
+	if secondDirty(s) {
+		t.Error("a line that does not sign in needs an apply to move")
+	}
+	// Neither answers: the first is not counted out for the second's sake
+	reach(map[string]bool{"trk-8": false, "trk-8-2": false})
+	if server, _ := s.ServerOf("8"); server != ServerFirst || down("8") || !down("8-2") {
+		t.Errorf("neither answers: line 8 on %q, first down %v, second down %v", server, down("8"), down("8-2"))
+	}
+	reach(map[string]bool{"trk-8": true, "trk-8-2": false})
+	if server, _ := s.ServerOf("8"); server != ServerFirst || down("8") {
+		t.Errorf("first back: line 8 on %q, first down %v", server, down("8"))
+	}
+
+	// Line 5 signs in: its registrations decide, not the checks
+	m := map[string]string{"trk-5": "Rejected", "trk-5-2": "Registered"}
+	s.regs.Store(&m)
+	reach(map[string]bool{"trk-5": true, "trk-5-2": false})
+	if !down("5") || down("5-2") {
+		t.Errorf("line 5: first down %v, second down %v, want the first out by its refused sign-in", down("5"), down("5-2"))
+	}
+	m2 := map[string]string{"trk-5": "Registered", "trk-5-2": "Unregistered"}
+	s.regs.Store(&m2)
+	if down("5") || !down("5-2") {
+		t.Errorf("line 5: first down %v, second down %v", down("5"), down("5-2"))
+	}
+}

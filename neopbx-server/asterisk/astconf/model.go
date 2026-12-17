@@ -466,6 +466,10 @@ type TrunkServer struct {
 // SecondRegistration names the registration of a line's second server.
 func SecondRegistration(id string) string { return TrunkEndpoint(id) + "-2" }
 
+// SecondEndpoint names the endpoint calls out to a line's second server
+// take; it is the second registration's name too.
+func SecondEndpoint(id string) string { return TrunkEndpoint(id) + "-2" }
+
 // The trunk modes.
 const (
 	// TrunkRegister registers with the provider's registrar.

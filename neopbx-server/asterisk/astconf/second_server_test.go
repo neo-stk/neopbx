@@ -33,17 +33,35 @@ func TestALinesSecondServerTakesItsCallsAndRegistersOnlyWhenAsked(t *testing.T) 
 		if first == nil {
 			t.Fatal("the line's own registration is gone")
 		}
+		byType := map[string]map[string][]string{}
+		for _, sec := range sectionsNamed(t, tr, SecondEndpoint("t1")) {
+			byType[sec["type"][0]] = sec
+		}
+		// Calls out to the second server: the line's endpoint with the
+		// second's address and proxy and the line's login
+		ep, aor := byType["endpoint"], byType["aor"]
+		if ep == nil || aor == nil {
+			t.Fatalf("registers %v: no endpoint or AOR of the second server: %v", registers, byType)
+		}
+		for k, v := range map[string]string{"aors": SecondEndpoint("t1"), "outbound_auth": first["outbound_auth"][0],
+			"outbound_proxy": `sip:proxy2.example.net:5080\;lr`, "from_user": "5550100", "send_pai": "yes"} {
+			if !reflect.DeepEqual(ep[k], []string{v}) {
+				t.Errorf("second endpoint %s = %v, want %s", k, ep[k], v)
+			}
+		}
+		if !reflect.DeepEqual(aor["contact"], []string{"sip:sip2.example.net:5070"}) {
+			t.Errorf("second AOR contact %v", aor["contact"])
+		}
+		r := byType["registration"]
 		if !registers {
-			if strings.Contains(string(tr), "["+SecondRegistration("t1")+"]") {
+			if r != nil {
 				t.Error("the line registers at its second server without being asked")
 			}
 			continue
 		}
-		regs := sectionsNamed(t, tr, SecondRegistration("t1"))
-		if len(regs) != 1 {
-			t.Fatalf("second registrations: %v", regs)
+		if r == nil {
+			t.Fatal("no registration at the second server")
 		}
-		r := regs[0]
 		want := map[string]string{
 			"type": "registration", "endpoint": TrunkEndpoint("t1"), "outbound_auth": first["outbound_auth"][0],
 			"client_uri": first["client_uri"][0], "transport": first["transport"][0], "line": "yes",

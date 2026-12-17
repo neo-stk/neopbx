@@ -12,6 +12,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/pbx"
+	"github.com/neodeskapp/neopbx/neopbx-server/phonefarm"
 )
 
 // Both lines' first server is an address where nothing answers and their
@@ -106,4 +107,53 @@ func TestALineTakesCallsFromItsSecondServerAndSignsInThere(t *testing.T) {
 		t.Fatal("a call from the carrier reached bob over the address line without its second server")
 	}
 	_ = out.Hangup(ctx)
+}
+
+// An outside call over a line whose first server does not answer goes to
+// the line's second server, the carrier, before any other line, and is
+// the line's call there (#213).
+func TestAnOutsideCallGoesToTheLinesSecondServerWhenTheFirstDoesNotAnswer(t *testing.T) {
+	t.Parallel()
+	p := calls.Start(t, outsideSetup(func(r *engine.Routing) {
+		tr := r.Trunks[calls.TrunkAddress]
+		tr.Second = true
+		r.Trunks[calls.TrunkAddress] = tr
+		r.Outbound = []engine.OutboundRule{{ID: "r1", TrunkIDs: []string{calls.TrunkAddress}}}
+	}))
+	ctx := p.WaitRegistered()
+	silent, err := p.Sandbox.NewIP(ctx)
+	must(t, err)
+	carrier := p.Carrier.IP()
+	if _, err := p.Reconfigure(ctx, func(cfg *astconf.Config) {
+		for i := range cfg.Trunks {
+			if tr := &cfg.Trunks[i]; tr.ID == calls.TrunkAddress {
+				tr.Host, tr.Second = silent, &astconf.TrunkServer{Host: carrier, Port: 5060}
+			}
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	must(t, calls.CheckTrunkHosts(p.Config, []string{carrier, silent}))
+
+	// The first server's INVITE ends after Asterisk's transaction timeout
+	// (32 s) without an answer
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	tone := phonefarm.Tones[4]
+	out, err := p.Phone("a1").Dial(ctx, carriersim.National(carriersim.ToneNumber(tone)))
+	must(t, err)
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, tone))
+	sim, err := p.Carrier.WaitRecord(ctx, func(r carriersim.Record) bool { return r.Source == "pbx" })
+	must(t, err)
+	if sim.Trunk != carriersim.Address || sim.CallerNumber != carriersim.AddressDID(1) {
+		t.Errorf("the carrier saw %+v, want the call over the address line with Alice's number", sim)
+	}
+	must(t, out.Hangup(ctx))
+	rec, err := p.WaitEnded(ctx, "c1")
+	must(t, err)
+	if rec.TrunkID != calls.TrunkAddress || rec.Outcome != engine.OutcomeAnswered {
+		t.Errorf("record: line %q, %s; want the address line, answered", rec.TrunkID, rec.Outcome)
+	}
+	p.AssertIdle(ctx)
 }
