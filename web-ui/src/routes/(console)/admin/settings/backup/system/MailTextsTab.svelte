@@ -12,6 +12,7 @@
 	import { listMailTemplates, type MailTemplateItem } from '#lib/api/system.ts';
 	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText } from '#lib/people/step-up.svelte.ts';
+	import { templateTitle } from '#lib/system/system.ts';
 	import Field from '#lib/ui/Field.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
@@ -58,8 +59,7 @@
 	}
 
 	let open = $state<MailTemplateItem | null>(null);
-	const name = (m: MailTemplateItem) =>
-		m.name === 'common' ? t('system.mail.template_common') : m.subject || m.name;
+	const name = (m: MailTemplateItem) => templateTitle(m, (key) => t(key));
 </script>
 
 <section class="section" aria-labelledby="mail-texts-title">

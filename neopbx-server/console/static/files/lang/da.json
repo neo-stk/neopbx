@@ -11292,6 +11292,8 @@
       "reset_title": "Fortryd alle ændringer?",
       "sheet_subtitle": "Sprog: {lang}",
       "template_common": "Fælles for alle mails",
+      "template_fax_forwarded": "Fax videresendt af en kollega",
+      "template_live_chat": "Livechat: besked fra websitet og udskrift",
       "text_button": "Knap",
       "text_fact": "Oplysning",
       "text_footer": "Sidefod",

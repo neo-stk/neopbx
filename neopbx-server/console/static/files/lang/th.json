@@ -11292,6 +11292,8 @@
       "reset_title": "ยกเลิกการเปลี่ยนแปลงทั้งหมดไหม",
       "sheet_subtitle": "ภาษา: {lang}",
       "template_common": "ใช้ร่วมกันทุกอีเมล",
+      "template_fax_forwarded": "แฟกซ์ที่เพื่อนร่วมงานส่งต่อ",
+      "template_live_chat": "แชทสด: ข้อความจากเว็บไซต์และบันทึกการสนทนา",
       "text_button": "ปุ่ม",
       "text_fact": "ข้อมูล",
       "text_footer": "ส่วนท้าย",

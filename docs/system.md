@@ -82,7 +82,10 @@ mail and language:
 
 - A template is a group of keys: `server.mail.<name>.*` for one mail (`welcome`, `voicemail`,
   `system_alert` and the others), and `common` for the keys every mail shares (the greeting, the
-  footers, the labels of facts).
+  footers, the labels of facts). The list names a template by its mail's subject in the chosen
+  language; `common`, `live_chat` (two mails: the visitor's message to the company and the
+  transcript to the visitor) and `fax_forwarded` (whose subject is a received fax's) have a title
+  of their own.
 - A changed text may use only the `{variables}` its default text uses (in that language or in
   English), so a mail never shows a placeholder nothing fills. An empty text goes back to the
   default.

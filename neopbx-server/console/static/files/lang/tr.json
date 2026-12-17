@@ -11292,6 +11292,8 @@
       "reset_title": "Tüm değişiklikler geri alınsın mı?",
       "sheet_subtitle": "Dil: {lang}",
       "template_common": "Tüm e-postalarda ortak",
+      "template_fax_forwarded": "Bir iş arkadaşının ilettiği faks",
+      "template_live_chat": "Canlı sohbet: web sitesinden mesaj ve döküm",
       "text_button": "Düğme",
       "text_fact": "Bilgi",
       "text_footer": "Alt bilgi",

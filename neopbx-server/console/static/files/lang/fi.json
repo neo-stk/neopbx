@@ -11292,6 +11292,8 @@
       "reset_title": "Perutaanko kaikki muutokset?",
       "sheet_subtitle": "Kieli: {lang}",
       "template_common": "Yhteiset kaikille viesteille",
+      "template_fax_forwarded": "Kollegan välittämä faksi",
+      "template_live_chat": "Live-chat: viesti verkkosivustolta ja keskustelun tallenne",
       "text_button": "Painike",
       "text_fact": "Tieto",
       "text_footer": "Alatunniste",

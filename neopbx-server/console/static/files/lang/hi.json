@@ -11292,6 +11292,8 @@
       "reset_title": "सभी बदलाव वापस लें?",
       "sheet_subtitle": "भाषा: {lang}",
       "template_common": "सभी मेल में साझा",
+      "template_fax_forwarded": "किसी सहकर्मी द्वारा आगे भेजा गया फ़ैक्स",
+      "template_live_chat": "लाइव चैट: वेबसाइट से संदेश और बातचीत का लिखित रूप",
       "text_button": "बटन",
       "text_fact": "जानकारी",
       "text_footer": "फ़ुटर",

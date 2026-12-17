@@ -11292,6 +11292,8 @@
       "reset_title": "復原所有修改？",
       "sheet_subtitle": "語言：{lang}",
       "template_common": "所有郵件共用",
+      "template_fax_forwarded": "同事轉寄的傳真",
+      "template_live_chat": "線上聊天：來自網站的訊息和聊天紀錄",
       "text_button": "按鈕",
       "text_fact": "資訊項",
       "text_footer": "頁尾",

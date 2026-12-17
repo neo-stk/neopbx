@@ -11292,6 +11292,8 @@
       "reset_title": "Alle Änderungen zurücknehmen?",
       "sheet_subtitle": "Sprache: {lang}",
       "template_common": "Gemeinsam für alle Mails",
+      "template_fax_forwarded": "Weitergeleitetes Fax",
+      "template_live_chat": "Live-Chat: Nachricht von der Website und Verlauf",
       "text_button": "Schaltfläche",
       "text_fact": "Angabe",
       "text_footer": "Fußzeile",

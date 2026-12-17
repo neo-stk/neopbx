@@ -11298,6 +11298,8 @@
       "reset_title": "التراجع عن كل التغييرات؟",
       "sheet_subtitle": "اللغة: {lang}",
       "template_common": "مشتركة بين كل الرسائل",
+      "template_fax_forwarded": "فاكس أعاد زميل توجيهه",
+      "template_live_chat": "الدردشة المباشرة: رسالة من الموقع ونص المحادثة",
       "text_button": "زر",
       "text_fact": "معلومة",
       "text_footer": "التذييل",
