@@ -1793,6 +1793,52 @@ void main() {
     );
   }
 
+  testWidgets("the phone system's yes coming while a print that started the app waits in the queue still opens it", (
+    tester,
+  ) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    final answer = Completer<PrinterAccess>();
+    final links = StreamController<String>.broadcast();
+    addTearDown(links.close);
+    final container = await _desktop(
+      tester,
+      printer,
+      FakeFaxRepository(),
+      popup: popup,
+      extraPrefs: {lastFaxAccessKey: 'fernhill'},
+      extra: [
+        desktopLinksProvider.overrideWithValue(_WakeLinks(links.stream)),
+        printerAccessProvider.overrideWith((ref) => answer.future),
+      ],
+    );
+    await container.read(desktopWindowProvider).hide();
+    popup.mount(tester);
+    links.add('neopbx-fax://printouts');
+    await _settle(tester);
+    expect(printer.applied, [(want: true, admin: false, keep: false)]);
+    // Something holds the printer's queue: a list read that does not come back yet
+    final held = printer.listing = Completer<void>();
+    printer.items.add(Printout('other', 'other.tif', 1, DateTime.now(), offerOnly: true));
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('other', 'listed', offerOnly: true)]));
+    await tester.pump();
+    // The print that started the app comes, and waits behind it
+    printer.changes.add(
+      const PrinterEvent(
+        'printouts',
+        jobs: [PrinterJob('other', 'listed', offerOnly: true), PrinterJob('letter', 'pending', offerOnly: false)],
+      ),
+    );
+    await tester.pump();
+    // Meanwhile the phone system confirms the last known yes: the same system, nothing changed (#2401)
+    answer.complete((want: true, keep: false, active: 'fernhill'));
+    await tester.pump();
+    held.complete();
+    await _settle(tester);
+    expect(popup.handedOver, 1, reason: 'the printout was only offered, not opened');
+    expect(popup.visible, isTrue);
+  }, variant: linux);
+
   testWidgets(
     'a print that starts the app works from the last known yes, and a no after the window is up sends nothing',
     (tester) async {
