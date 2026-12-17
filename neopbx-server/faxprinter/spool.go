@@ -707,17 +707,18 @@ func WindowsRenderScript(pdf, out string, maxPages int) string {
 }
 
 // WindowsWarmRenderScript loads the renderer, says READY, and draws the one
-// printout the next line of its input names ({"pdf": ..., "out": ...}), as
-// WindowsRenderScript does. Without a line it ends.
+// printout the next line of its input names (the PDF and the folder, split
+// by a tab, which no Windows path has), as WindowsRenderScript does. Without
+// a line it ends.
 func WindowsWarmRenderScript(maxPages int) string {
 	lines := append([]string{"$ErrorActionPreference = 'Stop'", "try {"}, windowsRenderSetup...)
 	lines = append(lines,
 		"  [Console]::Out.WriteLine('READY'); [Console]::Out.Flush()",
 		"  $line = [Console]::In.ReadLine()",
 		"  if ($null -eq $line) { exit 0 }",
-		"  $req = ConvertFrom-Json $line",
+		"  $req = $line.Split([char]9)",
 	)
-	lines = append(lines, windowsRenderDraw("$req.pdf", "$req.out", maxPages)...)
+	lines = append(lines, windowsRenderDraw("$req[0]", "$req[1]", maxPages)...)
 	return strings.Join(append(lines, windowsRenderFailed), "\n")
 }
 

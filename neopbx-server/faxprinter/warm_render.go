@@ -2,7 +2,6 @@ package faxprinter
 
 import (
 	"bufio"
-	"encoding/json"
 	"io"
 	"os"
 	"os/exec"
@@ -143,11 +142,11 @@ func (r *warmRenderer) draw(pdf, out string, limit time.Duration) (renderResultO
 			return renderResultOf{}, false
 		}
 	}
-	request, err := json.Marshal(map[string]string{"pdf": pdf, "out": out})
-	if err != nil {
+	// A tab or a line break in a path (no Windows path has one) would split the request: left to a cold renderer
+	if strings.ContainsAny(pdf+out, "\t\r\n") {
 		return renderResultOf{}, false
 	}
-	if _, err := r.in.Write(append(request, '\n')); err != nil {
+	if _, err := io.WriteString(r.in, pdf+"\t"+out+"\n"); err != nil {
 		return renderResultOf{}, false
 	}
 	var said []string

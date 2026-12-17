@@ -17,7 +17,7 @@ import (
 // request, and draws pages files into the request's folder.
 const fakeRenderer = `echo READY
 read line
-out=$(printf '%s' "$line" | sed -n 's/.*"out":"\([^"]*\)".*/\1/p')
+out=$(printf '%s' "$line" | cut -f2)
 : > "$out/page-0000.png"; : > "$out/page-0001.png"
 echo "PAGES 2"`
 
@@ -136,5 +136,17 @@ func TestAClosedWarmRendererEndsTheOneThatWaits(t *testing.T) {
 	w.Start()
 	if n := r.started.Load(); n != 1 {
 		t.Errorf("%d renderers started, want none after Close", n)
+	}
+}
+
+// A path the request line cannot carry is drawn by a renderer started for it.
+func TestAPathWithATabIsDrawnCold(t *testing.T) {
+	var r renderers
+	w := r.warm(fakeRenderer)
+	defer w.Close()
+	w.Start()
+	files, err := w.Render(filepath.Join(t.TempDir(), "a\tb.pdf"), folder(t))
+	if err != nil || len(files) != 1 || r.cold.Load() != 1 {
+		t.Errorf("%v %v, %d cold", files, err, r.cold.Load())
 	}
 }
