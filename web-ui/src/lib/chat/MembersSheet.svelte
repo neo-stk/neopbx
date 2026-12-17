@@ -17,6 +17,7 @@
 		type ChatPersonResult
 	} from '#lib/api/chat.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { onConsoleEvents } from '#lib/shell/live-events.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import { confirm } from '#lib/ui/dialogs.svelte.ts';
 	import ListRow from '#lib/ui/ListRow.svelte';
@@ -27,6 +28,7 @@
 	import SearchField from '#lib/ui/SearchField.svelte';
 	import Sheet from '#lib/ui/Sheet.svelte';
 	import States from '#lib/ui/States.svelte';
+	import { withOnline } from './logic.ts';
 
 	interface Props {
 		conversation: ChatConversation;
@@ -61,6 +63,12 @@
 		}
 	}
 	$effect(() => untrack(() => void load()));
+	// A member's app or browser coming online or going shows at once (#524)
+	$effect(() =>
+		onConsoleEvents((e) => {
+			members = withOnline(members, e);
+		})
+	);
 
 	$effect(() => {
 		const q = search.trim();

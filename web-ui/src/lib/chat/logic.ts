@@ -83,6 +83,27 @@ export function previewText(c: ChatConversation, t: T): string {
 }
 
 /** Ids are digits as text; a higher id is newer. */
+/**
+ * Applies a `chat.online` event to a list of people or members (#524): the
+ * person's first socket opened (online) or their last one closed. Any other
+ * event, or one for nobody in the list, gives the list back unchanged.
+ */
+export function withOnline<T extends { id: string; online: boolean }>(list: T[], event: unknown): T[] {
+	if (!event || typeof event !== 'object') return list;
+	const e = event as { type?: unknown; chat?: { account_id?: unknown; online?: unknown } };
+	if (
+		e.type !== 'chat.online' ||
+		typeof e.chat?.account_id !== 'string' ||
+		typeof e.chat.online !== 'boolean'
+	) {
+		return list;
+	}
+	const id = e.chat.account_id;
+	const online = e.chat.online;
+	if (!list.some((p) => p.id === id && p.online !== online)) return list;
+	return list.map((p) => (p.id === id ? { ...p, online } : p));
+}
+
 export function compareIds(a: string, b: string): number {
 	if (a.length !== b.length) return a.length - b.length;
 	return a < b ? -1 : a > b ? 1 : 0;

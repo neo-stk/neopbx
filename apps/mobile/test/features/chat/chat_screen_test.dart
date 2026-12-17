@@ -639,6 +639,52 @@ void main() {
     expect(await cache.readSnapshot('north'), isNotNull);
   });
 
+  testWidgets("the members list shows a colleague's app or browser coming online without a reload (#524)", (
+    tester,
+  ) async {
+    final repo = FakeChatRepository.fernhill(referenceNow: fixedNow);
+    addTearDown(repo.dispose);
+    await pumpApp(
+      tester,
+      chatRepositoryFor: (_) => repo,
+      overrides: [chatClockProvider.overrideWithValue(() => fixedNow)],
+    );
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Support team'));
+    await tester.pumpAndSettle();
+    // The group's title opens its members
+    await tester.tap(find.text('Support team').last);
+    await tester.pumpAndSettle();
+
+    PresenceKind benMark() => tester
+        .widget<PresenceMark>(
+          find.descendant(of: find.widgetWithText(NeoRow, 'Ben Schulz'), matching: find.byType(PresenceMark)),
+        )
+        .kind;
+    expect(benMark(), PresenceKind.offline);
+
+    repo.emitLive(
+      LiveMessage('chat.online', fixedNow, {
+        'type': 'chat.online',
+        'chat': {'account_id': '5', 'online': true},
+      }),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(benMark(), PresenceKind.available);
+
+    repo.emitLive(
+      LiveMessage('chat.online', fixedNow, {
+        'type': 'chat.online',
+        'chat': {'account_id': '5', 'online': false},
+      }),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(benMark(), PresenceKind.offline);
+  });
+
   testWidgets('shows local notification when a live message arrives in background and handles typing indicator', (
     tester,
   ) async {
