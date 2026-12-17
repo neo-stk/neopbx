@@ -1636,13 +1636,13 @@ class AppLocalizationsNl extends AppLocalizations {
   String get desktopFaxPopupCancelled => 'Het afdrukken is geannuleerd.';
 
   @override
-  String get desktopFaxPopupGetting => 'Pagina’s ophalen';
-
-  @override
   String get desktopFaxPopupMore => 'Meer opties';
 
   @override
   String get desktopFaxPopupPrintout => 'Afdruk';
+
+  @override
+  String get desktopFaxPopupReceiving => 'Afdruk wordt ontvangen';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Afdrukken verschijnen ongeveer een seconde later.';

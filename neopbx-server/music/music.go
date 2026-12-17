@@ -268,6 +268,29 @@ func (s *Service) Exists(ctx context.Context, q store.Querier, name string) (boo
 	return n > 0, err
 }
 
+// ErrUnknownClass refuses a class that a queue, a parking slot or the
+// call handling names and that does not exist: it would play the default
+// class without a word (#2297).
+var ErrUnknownClass = &Problem{Status: http.StatusBadRequest, Code: "music_class_not_found"}
+
+// CheckClass refuses a class name that is neither "" (the default) nor a
+// class that exists. A name that is no class name at all is left to the
+// part's own check, which says so; without a media folder (no music) every
+// name passes, as before.
+func CheckClass(ctx context.Context, db *store.DB, m *consolemedia.Service, q store.Querier, name string) error {
+	if name == "" || m == nil || !reName.MatchString(name) {
+		return nil
+	}
+	ok, err := New(db, m).Exists(ctx, q, name)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrUnknownClass
+	}
+	return nil
+}
+
 // Class reads one class with its files (none for a pack's).
 func (s *Service) Class(ctx context.Context, name string) (Class, []File, error) {
 	for _, c := range s.packClasses() {

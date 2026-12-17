@@ -2,11 +2,13 @@ package sipkeep
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -66,12 +68,17 @@ func (f *fakeAsterisk) say(t *testing.T, msg string) {
 
 func startKeeper(t *testing.T, ast *fakeAsterisk, peer int, park time.Duration) (*Keeper, string) {
 	t.Helper()
+	return startKeeperLogging(t, ast, peer, park, t.Logf)
+}
+
+func startKeeperLogging(t *testing.T, ast *fakeAsterisk, peer int, park time.Duration, logf func(string, ...any)) (*Keeper, string) {
+	t.Helper()
 	sock := filepath.Join(t.TempDir(), "sock")
 	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: sock, Net: "unix"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	k := &Keeper{Upstream: ast.url(), PeerUID: peer, ParkFor: park, Logf: t.Logf}
+	k := &Keeper{Upstream: ast.url(), PeerUID: peer, ParkFor: park, Logf: logf}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { _ = k.Serve(ctx, ln); close(done) }()
@@ -300,5 +307,103 @@ func TestASecondKeeperLeavesALiveSocketAlone(t *testing.T) {
 	_ = ln.Close()
 	if Answering(dead) {
 		t.Fatal("a dead socket file answers")
+	}
+}
+
+// logLines collects a keeper's log lines for a test.
+type logLines struct {
+	mu    sync.Mutex
+	lines []string
+}
+
+func (l *logLines) logf(format string, args ...any) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.lines = append(l.lines, fmt.Sprintf(format, args...))
+}
+
+// has reports whether a line matches each pattern, in that order.
+func (l *logLines) has(patterns ...string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	i := 0
+	for _, line := range l.lines {
+		if i < len(patterns) && regexp.MustCompile(patterns[i]).MatchString(line) {
+			i++
+		}
+	}
+	return i == len(patterns)
+}
+
+func (l *logLines) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return strings.Join(l.lines, "\n")
+}
+
+// The keeper names each of the server's sockets in its log: when it came,
+// how long Asterisk took, its first message each way and how it ended, so
+// a socket that hangs shows where (#2311).
+func TestTheKeeperLogsEachSocketsWay(t *testing.T) {
+	ast := newFakeAsterisk(t)
+	var log logLines
+	k, sock := startKeeperLogging(t, ast, os.Getuid(), time.Minute, log.logf)
+	ctx := context.Background()
+	c, err := Dial(ctx, sock, "w1", "1:s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Write(ctx, websocket.MessageText, []byte("REGISTER")); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, c); got != "ack REGISTER" {
+		t.Fatalf("got %q", got)
+	}
+	_ = c.Close(websocket.StatusNormalClosure, "")
+	waitFor(t, "the keeper to forget the device", func() bool { return k.Held() == 0 })
+	want := []string{`^device w1: socket 1 attached$`,
+		`^device w1: socket 1: connected to Asterisk in \d+ ms$`,
+		`^device w1: socket 1: first message to Asterisk after \d+ ms$`,
+		`^device w1: socket 1: first message from Asterisk after \d+ ms$`,
+		`^device w1: socket 1: the server side ended \(1000\) after \d+ ms$`,
+		`^device w1: closed the connection to Asterisk: the browser left$`}
+	for deadline := time.Now().Add(5 * time.Second); !log.has(want...); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("the log of a socket:\n%s", log.String())
+		}
+	}
+}
+
+// An Asterisk that takes the connection but never answers the dial shows
+// as such: the socket's "attached" line, then the give-up after the dial's
+// time, never a silent wait (#2311).
+func TestTheKeeperLogsADialThatHangs(t *testing.T) {
+	stuck := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	t.Cleanup(stuck.Close)
+	var log logLines
+	_, sock := startKeeperLogging(t, &fakeAsterisk{srv: stuck}, os.Getuid(), time.Minute, log.logf)
+	c, err := Dial(context.Background(), sock, "w1", "1:s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := closeStatusOf(t, c); code != CloseAsterisk {
+		t.Fatalf("the socket ended with %d", code)
+	}
+	if !log.has(`^device w1: socket 1 attached$`,
+		`^WARN: device w1: socket 1: Asterisk's WebSocket transport does not answer after \d+ ms: `) {
+		t.Errorf("the log of a hanging dial:\n%s", log.String())
+	}
+}
+
+func closeStatusOf(t *testing.T, c *websocket.Conn) websocket.StatusCode {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	for {
+		if _, _, err := c.Read(ctx); err != nil {
+			return websocket.CloseStatus(err)
+		}
 	}
 }

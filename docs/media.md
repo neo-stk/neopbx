@@ -177,7 +177,10 @@ What plays when an extension holds a call: its department's class, else the defa
 `default`. A class in use (the default, a department's, a queue's `music_class`) cannot be
 deleted; the class answer lists its uses in `in_use` (`default`, `department:<id>`,
 `queue:<name>`). Another part adds its uses with `music.RegisterUse` in an init function, as
-`queues/queuestore` does.
+`queues/queuestore` does. The call handling's class, a queue's and a parking slot's take only a
+class that exists: `music.CheckClass` refuses any other with `music_class_not_found` (400), since
+it would play the default class without a word. The console picks them from a list
+(`lib/media/MusicClassPicker`).
 
 Music on hold uses the prompt permissions: `prompt.view` to read, `prompt.edit` to change. Classes
 belong to the whole server, so changing them needs `prompt.edit` over every department; a

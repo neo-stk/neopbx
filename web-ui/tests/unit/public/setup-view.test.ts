@@ -55,7 +55,10 @@ describe('first-run setup', () => {
 				if (address) await userEvent.type(input, address);
 			}
 			await fill();
+			const saved = server.request('POST /api/setup');
 			await userEvent.click(screen.getByRole('button', { name: 'setup.save' }));
+			// The save is out before the console opens, however long the page took
+			await saved;
 			await waitFor(() => expect(go).toHaveBeenCalledWith('/'));
 			expect(server.sent.find((request) => request.url === '/api/setup')?.body).toMatchObject({
 				public_url: address

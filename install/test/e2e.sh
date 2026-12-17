@@ -6,7 +6,9 @@
 # restored on a fresh install, purge.
 # It takes the host's ports 80, 443, 3376, 3377, 5060, 5061, 8088 and 10000-10999: run it on
 # a CI runner or inside a container with its own network (docker-in-docker),
-# never on a machine where other stacks use those ports.
+# never on a machine where other stacks use those ports. E2E_HTTPS_PORT and
+# E2E_HTTP_PORT move HTTPS and HTTP off 443 and 80, for a runner that holds
+# them: every install then starts from a settings file with those ports.
 #
 #   sudo install/test/e2e.sh IMAGES [installer options]
 #
@@ -28,6 +30,8 @@ SERVER=neopbx-server
 ASTERISK=neopbx-asterisk
 KEEPER=neopbx-sip-keeper
 BASE=http://127.0.0.1:3376
+HTTPS_PORT=${E2E_HTTPS_PORT:-443}
+HTTP_PORT=${E2E_HTTP_PORT:-80}
 
 step() { printf '\n=== %s\n' "$*"; }
 pass() { printf 'ok   %s\n' "$*"; }
@@ -130,7 +134,26 @@ rebuilt() {
 	docker save -o "$2" "$1"
 }
 
+# seed_env: with other ports than 443 and 80, the settings file a new
+# install starts from: the template with those ports (docs/install.md: an
+# existing .env is kept)
+seed_env() {
+	[ "$HTTPS_PORT" != 443 ] || [ "$HTTP_PORT" != 80 ] || return 0
+	[ ! -f "$DIR/.env" ] || return 0
+	mkdir -p "$DIR"
+	# The manager's template, from a shell of its own: sourcing it here
+	# would set this script's DIR and the rest
+	bash -c '. "$1" && env_template' _ "$repo/install/neopbx-docker.sh" |
+		sed -e "s/^NEOPBX_HTTPS_PORT=443$/NEOPBX_HTTPS_PORT=$HTTPS_PORT/" -e "s/^NEOPBX_HTTP_PORT=80$/NEOPBX_HTTP_PORT=$HTTP_PORT/" >"$DIR/.env"
+	if ! grep -qx "NEOPBX_HTTPS_PORT=$HTTPS_PORT" "$DIR/.env" || ! grep -qx "NEOPBX_HTTP_PORT=$HTTP_PORT" "$DIR/.env"; then
+		fail "the template no longer sets the HTTPS ports this test moves"
+	fi
+	chmod 0640 "$DIR/.env"
+	printf 'note HTTPS on %s and HTTP on %s, not 443 and 80\n' "$HTTPS_PORT" "$HTTP_PORT"
+}
+
 step "install"
+seed_env
 bash "$repo/install/install.sh" --images-from "$images" --yes "$@" 2>&1 | tee "$work/install.out"
 [ "$(health $SERVER)" = healthy ] || fail "the server is not healthy after the install"
 [ "$(health $ASTERISK)" = healthy ] || fail "Asterisk is not healthy after the install"
@@ -215,11 +238,13 @@ step "HTTPS and SIP over TLS with the server's certificate"
 	fail "Asterisk's copy of the certificate is $(mode $DIR/data/asterisk/etc/keys/neopbx-tls.pem)"
 docker exec "$SERVER" grep -Eq '^CapAmb:[[:space:]]*0000000000000400$' /proc/1/status ||
 	fail "the server does not hold NET_BIND_SERVICE alone: $(docker exec "$SERVER" grep '^Cap' /proc/1/status)"
-curl -fsSk https://127.0.0.1/api/health | grep '"status":"ok"' >/dev/null || fail "HTTPS on port 443 does not answer"
-redirect=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: pbx.example.com' http://127.0.0.1/users)
-[ "$redirect" = "301 https://pbx.example.com/users" ] || fail "port 80 answers $redirect"
+curl -fsSk "https://127.0.0.1:$HTTPS_PORT/api/health" | grep '"status":"ok"' >/dev/null || fail "HTTPS on port $HTTPS_PORT does not answer"
+redirect=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: pbx.example.com' "http://127.0.0.1:$HTTP_PORT/users")
+want_redirect="301 https://pbx.example.com/users"
+[ "$HTTPS_PORT" = 443 ] || want_redirect="301 https://pbx.example.com:$HTTPS_PORT/users"
+[ "$redirect" = "$want_redirect" ] || fail "port $HTTP_PORT answers $redirect"
 ast "pjsip show transports" | grep 'transport-tls' >/dev/null || fail "Asterisk has no TLS transport"
-pass "HTTPS on 443 and the redirect on 80; Asterisk's TLS transport with the certificate the server wrote"
+pass "HTTPS on $HTTPS_PORT and the redirect on $HTTP_PORT; Asterisk's TLS transport with the certificate the server wrote"
 # With HTTPS on, the plain port answers on this machine only (#857)
 lan=$(hostname -I 2>/dev/null | awk '{print $1}')
 if [ -n "$lan" ]; then
@@ -239,9 +264,18 @@ server_before=$(cid $SERVER)
 asterisk_before=$(cid $ASTERISK)
 asterisk_started=$(started $ASTERISK)
 keeper_before=$(cid $KEEPER)
+# The images the way back puts back (#123)
+server_image_before=$(docker inspect -f '{{.Image}}' $SERVER)
+asterisk_image_before=$(docker inspect -f '{{.Image}}' $ASTERISK)
 keeper_pid=$(docker inspect -f '{{.State.Pid}}' $KEEPER)
 mkdir -p "$work/update1"
-rebuilt "$(docker inspect -f '{{.Config.Image}}' $SERVER)" "$work/update1/server.tar"
+# CI's update brings a server with one more migration (E2E_MIGRATED_SERVER),
+# so the way back below meets a database the image from before cannot open
+if [ -n "${E2E_MIGRATED_SERVER:-}" ]; then
+	cp "$E2E_MIGRATED_SERVER" "$work/update1/server.tar"
+else
+	rebuilt "$(docker inspect -f '{{.Config.Image}}' $SERVER)" "$work/update1/server.tar"
+fi
 hold_keeper
 KEEPER_WAIT=4 bash "$manager" update --images-from "$work/update1" 2>&1 | tee "$work/update1.out"
 [ "$(cid $SERVER)" != "$server_before" ] || fail "the server was not recreated with its new image"
@@ -250,6 +284,16 @@ KEEPER_WAIT=4 bash "$manager" update --images-from "$work/update1" 2>&1 | tee "$
 grep -q "Asterisk's image is unchanged" "$work/update1.out" || fail "the update does not say Asterisk stays"
 wait_for "the link after the server's update" 60 connected
 pass "the server runs its new image, Asterisk ran on"
+# The backup before the update, kept as the way back with the images it
+# replaced
+update_backup=$(sed -n 's/^UPDATE_BACKUP=//p' "$DIR/rollback.env")
+[ -n "$update_backup" ] && [ -f "$DIR/data/neopbx/backups/$update_backup" ] || fail "the update kept no backup: $(cat "$DIR/rollback.env" 2>&1)"
+[ "$(sed -n 's/^ROLLBACK_SERVER=//p' "$DIR/rollback.env")" = "$server_image_before" ] || fail "rollback.env does not name the server's image from before"
+[ "$(stat -c %a "$DIR/rollback.env")" = 600 ] || fail "rollback.env is $(stat -c %a "$DIR/rollback.env")"
+manifest=$(tar -xOf "$DIR/data/neopbx/backups/$update_backup" manifest.json | tr -d " \n\t")
+grep -q '"database"' <<<"$manifest" || fail "the backup before the update holds no database: $manifest"
+grep -q '"contents":\[[^]]*"keys"' <<<"$manifest" && fail "the backup before the update holds the keys: $manifest"
+pass "the update made a backup first and keeps it, with the images it replaced, as the way back"
 [ "$(cid $KEEPER)" = "$keeper_before" ] || fail "the SIP keeper was recreated while it held a connection"
 [ "$(docker inspect -f '{{.State.Pid}}' $KEEPER)" = "$keeper_pid" ] || fail "the SIP keeper was restarted while it held a connection"
 [ "$(keeper_held)" = 1 ] || fail "the SIP keeper lost the connection it held over the server's update"
@@ -366,6 +410,66 @@ server_started=$(docker inspect -f '{{.State.StartedAt}}' $SERVER)
 fw_stop_check helper_stop helper_start helper_table
 [ "$(docker inspect -f '{{.State.StartedAt}}' $SERVER)" = "$server_started" ] || fail "the server was restarted with the helper"
 
+step "the way back from the last update that replaced the server (#123)"
+keep_logs
+# A session from after the update: the restore of the backup from before
+# ends it
+sign_in
+curl -fsS -b "$work/jar" "$BASE/api/pbx/status" >/dev/null || fail "no session after the update"
+bash "$manager" rollback --yes >"$work/rollback.out" 2>&1 || {
+	cat "$work/rollback.out"
+	fail "the rollback failed"
+}
+[ "$(docker inspect -f '{{.Image}}' $SERVER)" = "$server_image_before" ] || fail "the server does not run its image from before the update"
+[ "$(docker inspect -f '{{.Image}}' $ASTERISK)" = "$asterisk_image_before" ] || fail "Asterisk does not run its image from before the update"
+[ "$(health $SERVER)" = healthy ] && [ "$(health $ASTERISK)" = healthy ] || fail "not healthy after the rollback"
+wait_for "the link after the rollback" 60 connected
+[ "$(curl -s -o /dev/null -w '%{http_code}' -b "$work/jar" "$BASE/api/pbx/status")" = 401 ] || fail "a session from after the update survived the rollback"
+grep -q "Restored" "$work/rollback.out" || fail "the rollback did not say it restored: $(cat "$work/rollback.out")"
+# The database the update left is kept as it lay, beside the backups
+ls -d "$DIR"/data/neopbx/backups/database-as-is-* >/dev/null 2>&1 || fail "the rollback kept no copy of the database it replaced"
+if [ -n "${E2E_MIGRATED_SERVER:-}" ]; then
+	# The update's migration ran: the image from before restores its
+	# backup without opening the database, which is ahead of it
+	if ! grep -q "with the server from before the update" "$work/rollback.out" || grep -q "with the server of the update" "$work/rollback.out"; then
+		fail "the server from before did not restore its backup over the migrated database: $(cat "$work/rollback.out")"
+	fi
+	pass "the update's migration ran, and the server from before restores its backup over it and runs"
+fi
+if ! grep -q "What the way back changes" "$work/rollback.out" || ! grep -q "Since then:" "$work/rollback.out"; then
+	fail "the rollback did not say what it changes: $(cat "$work/rollback.out")"
+fi
+pass "rollback puts back the server's and Asterisk's images from before and restores the backup"
+grep -q '^ROLLBACK_SERVER=' "$DIR/rollback.env" && fail "rollback.env still offers the way back"
+out=$(bash "$manager" rollback --yes 2>&1) && fail "a second rollback went through: $out"
+grep -q 'There is no way back' <<<"$out" || fail "a second rollback says: $out"
+pass "the way back is used once"
+sign_in
+
+if [ -n "${E2E_FAILING_SERVER:-}" ]; then
+	step "the way back from an update whose migration fails (#123)"
+	keep_logs
+	server_image_before=$(docker inspect -f '{{.Image}}' $SERVER)
+	mkdir -p "$work/failing"
+	cp "$E2E_FAILING_SERVER" "$work/failing/server.tar"
+	if bash "$manager" update --timeout 60 --images-from "$work/failing" >"$work/update-failing.out" 2>&1; then
+		fail "an update whose migration fails went through: $(cat "$work/update-failing.out")"
+	fi
+	grep -q "neopbx-docker.sh rollback" "$work/update-failing.out" || fail "the failed update does not name the way back: $(cat "$work/update-failing.out")"
+	pass "an update whose migration fails stops and names the way back"
+	rm -rf "$DIR"/data/neopbx/backups/database-as-is-*
+	bash "$manager" rollback --yes >"$work/rollback-failing.out" 2>&1 || {
+		cat "$work/rollback-failing.out"
+		fail "the rollback after the failed migration failed"
+	}
+	[ "$(docker inspect -f '{{.Image}}' $SERVER)" = "$server_image_before" ] || fail "the server does not run its image from before the failed update"
+	[ "$(health $SERVER)" = healthy ] || fail "the server is not healthy after the rollback"
+	wait_for "the link after the rollback from the failed update" 60 connected
+	ls -d "$DIR"/data/neopbx/backups/database-as-is-* >/dev/null 2>&1 || fail "the rollback kept no copy of the half-migrated database"
+	sign_in
+	pass "rollback brings the server from before back over the half-migrated database, healthy, and keeps that database"
+fi
+
 step "uninstall: the data stays"
 keep_logs
 server_image=$(docker inspect -f '{{.Config.Image}}' $SERVER)
@@ -385,6 +489,7 @@ fi
 pass "containers gone, data and settings kept"
 
 step "install again over the kept data"
+seed_env
 bash "$repo/install/install.sh" --images-from "$images" --yes "$@" >"$work/install2.out" 2>&1 || {
 	cat "$work/install2.out"
 	fail "the second install failed"
@@ -397,11 +502,14 @@ pass "the second install uses the kept data: the owner signs in with the first p
 step "a backup restored on another install"
 printf 'Fernhill passphrase\n' >"$work/passphrase"
 old_password=$(owner_password)
+# The backups the updates above made stay in the kept data: this step's
+# file is the one that was not there before
+before_e2e=$(find "$DIR/data/neopbx/backups" -name 'neopbx-*.tar' | sort)
 bash "$manager" backup --passphrase-file "$work/passphrase" --name "e2e" >"$work/backup.out" 2>&1 || {
 	cat "$work/backup.out"
 	fail "the backup failed"
 }
-backup_file=$(find "$DIR/data/neopbx/backups" -name 'neopbx-*-manual-*.tar' | head -n 1)
+backup_file=$(comm -13 <(printf '%s\n' "$before_e2e") <(find "$DIR/data/neopbx/backups" -name 'neopbx-*.tar' | sort) | head -n 1)
 [ -n "$backup_file" ] || fail "no backup file in $DIR/data/neopbx/backups"
 cp "$backup_file" "$work/backup.tar"
 grep -qx 'payload.tar.gz.age' <<<"$(tar -tf "$work/backup.tar")" || fail "the backup is not encrypted: $(tar -tf "$work/backup.tar")"
@@ -422,6 +530,7 @@ docker exec "$SERVER" sh -c ': >>/etc/neopbx/settings.env' 2>/dev/null && fail "
 pass "a backup the server makes by itself holds the settings file, which the container cannot change"
 keep_logs
 bash "$manager" uninstall --purge --yes
+seed_env
 bash "$repo/install/install.sh" --images-from "$images" --yes "$@" >"$work/install3.out" 2>&1 || {
 	cat "$work/install3.out"
 	fail "the fresh install failed"
@@ -463,6 +572,7 @@ fi
 pass "no ERROR in either container's log outside the allow list ($(find "$logs" -name "*.log" | wc -l) logs)"
 
 step "the first-run setup asks for its code while no owner exists (#135)"
+seed_env
 bash "$repo/install/install.sh" --images-from "$images" --no-setup --yes "$@" >"$work/install4.out" 2>&1 || {
 	cat "$work/install4.out"
 	fail "the install with --no-setup failed"

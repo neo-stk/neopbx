@@ -388,6 +388,7 @@ healthy again once there is space.
 | `stop [server\|asterisk]` | Stops both, or one. With calls up it asks before Asterisk stops. |
 | `start [server\|asterisk]` | Starts both, or one, and waits for health |
 | `update` | See below |
+| `rollback [--force]` | The way back from the last update that replaced the server ([The way back](#the-way-back)) |
 | `uninstall [--purge]` | See below |
 | `owner-password` | Prints the first owner password file |
 | `realnet-timer on\|off\|status` | Runs the real-network smoke test every night, stops that, or shows the timer and the last result ([real-network-test.md](real-network-test.md)) |
@@ -404,20 +405,63 @@ Run from a newer checkout, the script first copies that checkout's `compose.yml`
 as `compose.yml.prev`) and itself into `/opt/neopbx`. Then it adds the settings `.env` lacks,
 checks the folders, loads or pulls the images, and:
 
-1. Recreates the server when its image or configuration changed, and waits until it is healthy.
+1. When the server's image changed, first makes a backup with the running server (without keys,
+   recordings, voicemail and faxes), and notes it with the images it replaces in
+   `/opt/neopbx/rollback.env` (see [The way back](#the-way-back)). When the backup fails, or the
+   server does not run, the update stops before it changes anything; `--no-backup` updates
+   without it, and without a way back.
+2. Recreates the server when its image or configuration changed, and waits until it is healthy.
    Calls that are up go on ([updates.md](updates.md#calls-during-an-update)); new calls take the
    failsafe for those seconds.
-2. Recreates Asterisk only when its image changed and no call is up. Asterisk counts the calls
+3. Recreates Asterisk only when its image changed and no call is up. Asterisk counts the calls
    itself (`core show calls`), so the script needs no sign-in. With calls up, or when Asterisk
    does not answer the question, it keeps the old Asterisk and says so; `update --force`
    recreates it anyway and ends those calls.
-3. Recreates the SIP keeper with the server's new image only while it holds no web caller call
+4. Recreates the SIP keeper with the server's new image only while it holds no web caller call
    (`neopbx-server sip-keeper status` prints 0). It waits up to a minute for those calls to end;
    otherwise the old keeper keeps running and the next update replaces it. `--force` does not
    change this.
-4. Once all of that is healthy, removes the server's and Asterisk's images that are older than
-   the ones the update replaced. The replaced images stay as the way back, and an image a
-   container still runs (an Asterisk or a SIP keeper that waits for calls) is never removed.
+5. Once all of that is healthy, removes the server's and Asterisk's images that are older than
+   the ones the update replaced, and the backup of the update before. The replaced images, the
+   way back's images and an image a container still runs (an Asterisk or a SIP keeper that waits
+   for calls) are never removed.
+
+### The way back
+
+```sh
+sudo bash /opt/neopbx/neopbx-docker.sh rollback
+```
+
+`rollback` goes back to the version before the last update that replaced the server, only when you
+run it: after an update that does not come up, or one you do not want.
+
+1. It says what changes, also with `--yes`. It counts what came since the update (calls in the
+   journal, voicemail, faxes, recordings and chat messages), all of which leaves the lists, and so do
+   accounts, settings, extensions and API tokens changed since then. A token revoked or a password
+   changed since then works again, and everyone signs in again. Then it asks.
+2. It checks that the backup folder has room for a copy of the database, and stops the server.
+   Asterisk keeps running.
+3. The server's image from before the update restores the backup it made, with
+   `neopbx-server restore --database-as-is`: it does not open the database the update left, which
+   may be ahead of it or half migrated, and keeps it as it lies in
+   `DATA_ROOT/neopbx/backups/database-as-is-<time>` instead of a safety backup. An image from
+   before that option leaves the restore to the update's image. If neither can, the update's server
+   starts again, and the output says whether it is healthy.
+4. The files of voicemail, faxes and recordings made since the update move to
+   `DATA_ROOT/after-update-<time of the update>` beside the data folder, so the server's
+   housekeeping, which removes files no row names, cannot delete them. Items deleted since the
+   update come back in the lists without their files.
+5. The server's image from before the update starts; then Asterisk's, if the update replaced it.
+   That ends Asterisk's calls, so with calls up, or when Asterisk cannot say how many, it keeps its
+   image from after the update until `rollback` runs again with none up, or with `--force`.
+
+The backup holds no keys, so the way back needs no passphrase: the update leaves the keys in the
+data folder, and a restore there keeps them. It holds no recordings, voicemail or faxes either;
+step 4 keeps their newer files. It is a backup like any other in Settings › Backups, named "Before
+the update", and the next update that replaces the server removes it; so does an update after one
+that did not end healthy. The way back can be used once; the next update installs the new version
+again (pin `SERVER_TAG` and `ASTERISK_TAG` in `.env` to stay). When the server from before does not
+come up after the restore, `update` goes forward again.
 
 ### From a checkout to another machine
 
@@ -772,12 +816,12 @@ stage. `.node-version` and the Dockerfile's `ARG NODE_VERSION` must agree; CI ch
 
 | What | Where it runs | What it proves |
 |---|---|---|
-| `install/test/unit.sh` | CI (install-checks), anywhere | The settings file (written once, missing keys added once, values kept), versions, the supported systems, the update's plan for Asterisk (start, keep, recreate, wait for calls), the SIP keeper at an update (started, replaced at 0, kept with calls or without an answer), the arguments, refusal to install a release without a key |
+| `install/test/unit.sh` | CI (install-checks), anywhere | The settings file (written once, missing keys added once, values kept), versions, the supported systems, the update's plan for Asterisk (start, keep, recreate, wait for calls), the SIP keeper at an update (started, replaced at 0, kept with calls or without an answer), the backup before an update (without keys and the optional groups, a failure or a stopped server stopping the update, `--no-backup`) and the backup of the update before removed after a healthy one, `rollback` (refused without a way back or without room for the safety backup; the question with what came since and where its files go; the restore as-is with the image from before, else the update's, else the update's server started again and said as it is; the files since the update moved beside the data; Asterisk kept while calls are up or uncounted, put back by the next rollback; used once), the arguments, refusal to install a release without a key |
 | `install/test/remote-update.sh` | CI (install-checks), anywhere | `remote-update.sh`: the arguments (hosts, folders and numbers it refuses), the quoting of commands for the remote shell, the upload folder (made for the ssh user alone, links refused), the host check (sudo, architecture), when Asterisk's image is copied, the health check, and a dry run that prints the whole update and calls no ssh, scp or Docker |
 | `install/test/native-unit.sh` | CI (install-checks), anywhere | The native manager: the settings file, the fixed folders, the database file, `--from` (one file per kind, copies checked and used, the folder left as it is, `.sha256` checked, a binary that is no server refused), a tarball with files outside `opt/neopbx/asterisk` refused, `--download` (refused without pins, both files fetched and read, a blob with another digest refused, the sound packs of the pinned commit's lock fetched and checked), the sound packs of `--from DIR/sounds` and their replacement, both units (no dependency on each other, hardening, the capability only below port 1024, also for the HTTPS ports, the launcher), the SIP keeper's unit and its restart only while it holds no call, meetings (dial-in and recordings refused naming Docker, an ICE TCP port below 1024 refused, the meetings folder fixed, LiveKit's unit as a user of its own with a root step copying the configuration into its runtime folder, no credentials and no capability, its tarball checked against the pin, its restart decided from what it was started with: held while meetings are live or the count fails, done at the next update with none or with `--force`, meetings off held the same way, changed meetings settings restarting the server once), the update's plan for Asterisk, the calls count, the binary and tree swaps with `.prev`, the database copy, the arguments, `install.sh --native` |
 | `install/test/livekit-pins.sh` | CI (install-checks), with the network | LiveKit's pins in `install/neopbx.sh`, amd64 and arm64, against the `checksums.txt` of LiveKit's release |
 | ShellCheck | CI (install-checks) | Every script |
-| `install/test/e2e.sh IMAGES` | CI (install), or a container with its own network | Install, owners and modes, first start without restarts, the owner's password in no log, sign-in, `GET /api/pbx/status` connected and matching the disk, the failsafe loaded, the SIP keeper running the server's image as its user, an update of the server that leaves Asterisk running and the SIP keeper with a held connection in the same process, an update of Asterisk that gives the keeper the new image once it holds nothing, the server stopped alone with Asterisk running on with the failsafe, start, uninstall keeping data and removing the keeper with its volume, a second install over it, purge, and no `ERROR` in either log outside `install/test/log-allow.txt` |
+| `install/test/e2e.sh IMAGES` | CI (install), or a container with its own network | Install, owners and modes, first start without restarts, the owner's password in no log, sign-in, `GET /api/pbx/status` connected and matching the disk, the failsafe loaded, the SIP keeper running the server's image as its user, an update of the server that leaves Asterisk running and the SIP keeper with a held connection in the same process and keeps a backup without keys with the images it replaced as the way back, an update of Asterisk that gives the keeper the new image once it holds nothing, the server stopped alone with Asterisk running on with the failsafe, start, `rollback` across a real migration (CI's update image has one more): the image from before restores its backup over the migrated database and keeps that database, both images from before run again, the sessions made after the update end, and a second rollback is refused; then an update whose extra migration fails stops naming the way back, and `rollback` brings the server from before back healthy over the half-migrated database, uninstall keeping data and removing the keeper with its volume, a second install over it, purge, and no `ERROR` in either log outside `install/test/log-allow.txt` |
 | `install/test/native-container.sh SYSTEM FIRST SECOND` | CI (native install, on Debian 12 and 13 and Ubuntu 22.04 and 24.04) | Runs `install/test/native-e2e.sh` in a container of that system that boots systemd: install from the files in FIRST, both units active and started once, their sandbox and that the server's does not name Asterisk, users, owners and modes, the processes' users, groups and capabilities, Asterisk started through the launcher, the owner's password in no log, sign-in, `neopbx local` as `neopbx`, `GET /api/pbx/status` connected and matching the disk, the failsafe loaded, `core restart now` in the same process through the launcher, no log files by default and Asterisk's output in the journal with a rate limit, the log files and their rotation (timer and logrotate) with `NEOPBX_ASTERISK_LOG_FILES=on`, the SIP keeper's unit running and hardened, an update to the server build in SECOND with Asterisk running on and the SIP keeper with a held connection in the same process, rollback and forward with the keeper replaced once it holds nothing, the server stopped alone with Asterisk answering with the failsafe, an update to a broken binary rolled back, an update of Asterisk to a changed tarball, uninstall keeping only the data, a second install over it, purge leaving no file, no `ERROR` in the journal outside `install/test/log-allow.txt`, then an install with meetings off and an update that turns them on: LiveKit's tarball checked, the server started again, LiveKit's unit running as neither root nor `neopbx` with no capability and reading neither the database, the settings nor its configuration file (against a file it can read), its sockets only the API on 127.0.0.1:7880, ICE on 7881 and UDP in the media range, the server's meetings status reaching it, an update that turns meetings off removing it, and a purge stopping it and leaving no unit, binary or runtime folder |
 
 `e2e.sh` takes the host's ports; run it only on a machine where nothing else uses them. On a

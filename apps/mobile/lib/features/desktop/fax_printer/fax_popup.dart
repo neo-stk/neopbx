@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -59,21 +57,10 @@ class _FaxPopupState extends State<_FaxPopup> {
   final _to = TextEditingController();
   String _name = '';
   String? _box;
-  bool _getting = false;
   int? _shown;
-  Timer? _delay;
-
-  @override
-  void initState() {
-    super.initState();
-    _delay = Timer(const Duration(milliseconds: 300), () {
-      if (widget.data['image'] == null) setState(() => _getting = true);
-    });
-  }
 
   @override
   void dispose() {
-    _delay?.cancel();
     _to.dispose();
     super.dispose();
   }
@@ -87,8 +74,13 @@ class _FaxPopupState extends State<_FaxPopup> {
     final page = data['page']! as int;
     final l10n = context.l10n;
     if (image == null) {
+      // From the first frame: the spooler holds the printout a second or two after Print (#2286)
       return Center(
-        child: Text(_getting ? l10n.desktopFaxPopupGetting : '', style: NeoText.body.copyWith(color: context.neo.ink2)),
+        child: Text(
+          l10n.desktopFaxPopupReceiving,
+          key: const ValueKey('fax-popup-receiving'),
+          style: NeoText.body.copyWith(color: context.neo.ink2),
+        ),
       );
     }
     return SingleChildScrollView(
@@ -98,6 +90,8 @@ class _FaxPopupState extends State<_FaxPopup> {
         key: const ValueKey('fax-popup-preview'),
         width: double.infinity,
         fit: BoxFit.fitWidth,
+        // The quick first page and the fax page that replaces it swap in place, without a fade
+        gaplessPlayback: true,
         semanticLabel: l10n.faxPage('$page'),
         frameBuilder: (context, child, frame, _) {
           if (frame != null && _shown != page) {

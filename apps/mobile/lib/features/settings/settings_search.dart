@@ -172,7 +172,12 @@ List<Widget> _searchableTopics(_Menu menu, TextEditingController query, VoidCall
   if (rows.faxAlert != null) {
     index(
       SettingsTopic.fax,
-      [text.desktopFaxSettingsTitle, text.settingsNotifications],
+      [
+        text.desktopFaxSettingsTitle,
+        text.desktopFaxBackgroundSwitch,
+        if (defaultTargetPlatform == TargetPlatform.windows) text.desktopFaxPreviewReadySwitch,
+        text.settingsNotifications,
+      ],
       aliases: {
         text.desktopSearchPrinter: text.desktopFaxSettingsTitle,
         text.desktopFaxSetup: text.desktopFaxSettingsTitle,

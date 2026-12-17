@@ -18,7 +18,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="0.0.599"
+VERSION="0.0.608"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -57,6 +57,8 @@ TAIL=200
 HEALTH_TIMEOUT=240
 PASSPHRASE_FILE=""
 BACKUP_NAME=""
+NO_BACKUP=false
+WAIT_HINT=""
 RESTORE_FILE=""
 REALNET_ACTION=""
 
@@ -90,7 +92,11 @@ Usage: neopbx-docker.sh COMMAND [options]
 Commands:
   install                 Write $DIR, get the images, start NeoPBX, make the owner account
   update                  Get the images again; recreate the server, and Asterisk when its
-                          image changed and no call is up
+                          image changed and no call is up. A new server image gets a backup
+                          first (without keys, recordings, voicemail and faxes), kept as the
+                          way back until the next such update
+  rollback                The way back from the last update that replaced the server: its
+                          images from before and the data of the backup it made
   status                  Containers, health, calls, where the console is
   logs [server|asterisk]  The containers' logs (--follow, --tail N)
   stop [server|asterisk]  Stop both, or one; Asterisk keeps running when only the server stops
@@ -112,7 +118,8 @@ Options:
   --pull                  Pull the images from the registry (the default for install and update)
   --no-setup              Leave the owner account to the console's first-run page
   --owner NAME            User name of the owner account the install makes (default owner)
-  --force                 update: recreate Asterisk even while calls are up
+  --force                 update, rollback: recreate Asterisk even while calls are up
+  --no-backup             update: no backup before it, and so no way back
   --purge                 uninstall: also delete the data, the settings and the images
   --sip-firewall          install, update: drop blocked addresses' SIP packets in the
                           firewall (nftables) through a helper container of its own, the
@@ -130,7 +137,7 @@ EOF
 parse_args() {
 	while [ $# -gt 0 ]; do
 		case "$1" in
-		install | update | status | logs | stop | start | uninstall | owner-password | backup | restore | realnet-timer | version | help)
+		install | update | rollback | status | logs | stop | start | uninstall | owner-password | backup | restore | realnet-timer | version | help)
 			[ -z "$COMMAND" ] || die "Name one command, not \"$COMMAND\" and \"$1\"."
 			COMMAND=$1
 			if [ "$1" = restore ] && [ $# -gt 1 ] && [ "${2#-}" = "$2" ]; then
@@ -160,6 +167,7 @@ parse_args() {
 		--timeout) HEALTH_TIMEOUT=${2:?--timeout needs seconds}; shift ;;
 		--passphrase-file) PASSPHRASE_FILE=${2:?--passphrase-file needs a file}; shift ;;
 		--name) BACKUP_NAME=${2:?--name needs a name}; shift ;;
+		--no-backup) NO_BACKUP=true ;;
 		--help | -h) COMMAND=help ;;
 		*) die "Unknown argument: $1" "neopbx-docker.sh help lists the commands and options." ;;
 		esac
@@ -184,6 +192,9 @@ parse_args() {
 	fi
 	if [ "$COMMAND" = restore ] && [ -z "$RESTORE_FILE" ]; then
 		die "restore needs the backup file: neopbx-docker.sh restore FILE"
+	fi
+	if [ "$NO_BACKUP" = true ] && [ "$COMMAND" != update ]; then
+		die "--no-backup goes with update only."
 	fi
 	if [ -n "$PASSPHRASE_FILE" ] && [ "$COMMAND" != backup ] && [ "$COMMAND" != restore ]; then
 		die "--passphrase-file goes with backup and restore only."
@@ -685,7 +696,7 @@ wait_healthy() {
 				# reach the terminal
 				docker logs --tail 40 "$c" 2>&1 | LC_ALL=C tr -d '\000-\010\013-\037\177' | sed 's/^/  | /' >&2 || true
 				die "$c is not healthy after $HEALTH_TIMEOUT seconds (state: $state)." \
-					"Its log: neopbx-docker.sh logs ${c#neopbx-}"
+					"Its log: neopbx-docker.sh logs ${c#neopbx-}" ${WAIT_HINT:+"$WAIT_HINT"}
 			fi
 			sleep 2
 		done
@@ -1124,6 +1135,298 @@ asterisk_plan() {
 	fi
 }
 
+# ---- The way back from an update (#123) ----
+# Before an update replaces the server's image it makes a backup, and it
+# notes that backup with the images it replaces in $DIR/rollback.env. Until
+# the next update that replaces the server again, neopbx-docker.sh rollback
+# puts those images back and restores that backup; only on the admin's
+# command, never by itself. The backup holds no keys, because an update
+# needs no passphrase: the keys stay in the data folder, which an update
+# does not change and a restore there keeps. It leaves out recordings,
+# voicemail and faxes too, which an update does not change either, and
+# which a restore without them leaves as they are.
+ROLLBACK_FILE=rollback.env
+UPDATE_LEAVE_OUT=recordings,voicemail,fax
+
+# rollback_get KEY: a value of rollback.env, empty without one
+rollback_get() {
+	[ -f "$DIR/$ROLLBACK_FILE" ] || return 0
+	sed -n "s/^$1=//p" "$DIR/$ROLLBACK_FILE" | tail -n 1
+}
+
+# rollback_set KEY=VALUE...: rollback.env with these values; an empty
+# value removes its key
+rollback_set() {
+	local file=$DIR/$ROLLBACK_FILE tmp kv
+	tmp=$(mktemp "$DIR/.rollback.XXXXXX")
+	[ -f "$file" ] && cat "$file" >"$tmp"
+	for kv in "$@"; do
+		grep -v "^${kv%%=*}=" "$tmp" >"$tmp.k" || true
+		mv -f "$tmp.k" "$tmp"
+		[ -z "${kv#*=}" ] || printf '%s\n' "$kv" >>"$tmp"
+	done
+	chmod 0600 "$tmp"
+	mv -f "$tmp" "$file"
+}
+
+# drop_update_backup NAME: removes a backup an earlier update made
+drop_update_backup() {
+	[ -n "$1" ] || return 0
+	case "$1" in */* | .*) return 0 ;; esac
+	rm -f "$(data_root)/neopbx/backups/$1"
+}
+
+# update_backup: the backup before an update, made by the running server;
+# prints its file name
+update_backup() {
+	local out file errs
+	errs=$(mktemp)
+	# What the server says while it works (the conversion of transcripts
+	# can take long) shows as it comes; its answer is read afterwards
+	if ! out=$(docker exec -u neopbx "$SERVER_CONTAINER" neopbx-server backup --name "Before the update" \
+		--leave-out "$UPDATE_LEAVE_OUT" 2> >(tee "$errs" | LC_ALL=C tr -d '\000-\010\013-\037\177' | sed 's/^/  | /' >&2)); then
+		if grep -q 'can be left out' "$errs"; then
+			# A server that knows other optional groups: the whole backup
+			warn "The server does not take the groups this script leaves out ($UPDATE_LEAVE_OUT); the backup holds them."
+			out=$(docker exec -u neopbx "$SERVER_CONTAINER" neopbx-server backup --name "Before the update" \
+				2> >(LC_ALL=C tr -d '\000-\010\013-\037\177' | sed 's/^/  | /' >&2)) || out=""
+		else
+			out=""
+		fi
+	fi
+	rm -f "$errs"
+	if [ -z "$out" ]; then
+		die "The backup before the update failed, so nothing was updated." \
+			"Free disk space in $(data_root)/neopbx/backups if it is full, or update without a way back: --no-backup"
+	fi
+	file=$(sed -n 's/^Wrote \([^ ]*\.tar\) .*/\1/p' <<<"$out" | head -n 1)
+	file=${file##*/}
+	[ -n "$file" ] || die "The backup before the update did not name its file, so nothing was updated." \
+		"Update without a way back: --no-backup"
+	printf '%s\n' "$file"
+}
+
+# keep_way_back SERVER_IMAGE: before an update replaces the server's
+# image, the backup and the note of the images it replaces. --no-backup
+# updates without them.
+keep_way_back() {
+	local old_server=$1 old_asterisk backup
+	if [ "$NO_BACKUP" = true ]; then
+		warn "No backup before this update (--no-backup): there is no way back from it."
+		rollback_set "PREVIOUS_BACKUP=$(rollback_get UPDATE_BACKUP)" ROLLBACK_SERVER= ROLLBACK_ASTERISK= UPDATE_BACKUP=
+		return 0
+	fi
+	running "$SERVER_CONTAINER" || die "The server does not run, so the update cannot make the backup it keeps as the way back." \
+		"Start it (neopbx-docker.sh start server), or update without a way back: --no-backup"
+	step "Backing up before the update (without keys, recordings, voicemail and faxes; this takes a while on a large install)"
+	local at
+	at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+	backup=$(update_backup)
+	old_asterisk=$(docker inspect -f '{{.Image}}' "$ASTERISK_CONTAINER" 2>/dev/null || true)
+	# A backup an update that did not end healthy kept as the one before
+	# is no way back any more
+	drop_update_backup "$(rollback_get PREVIOUS_BACKUP)"
+	rollback_set "PREVIOUS_BACKUP=$(rollback_get UPDATE_BACKUP)" "ROLLBACK_SERVER=$old_server" \
+		"ROLLBACK_ASTERISK=$old_asterisk" "UPDATE_BACKUP=$backup" "ROLLBACK_AT=$at"
+	ok "Backup $backup; the way back while this update is the last: neopbx-docker.sh rollback"
+}
+
+# settle_way_back: after a healthy update the backup of the update before
+# goes; this update's stays until the next one replaces the server
+settle_way_back() {
+	drop_update_backup "$(rollback_get PREVIOUS_BACKUP)"
+	rollback_set PREVIOUS_BACKUP=
+}
+
+# way_back_images: the images the way back puts back, for the old images'
+# cleanup to keep
+way_back_images() {
+	rollback_get ROLLBACK_SERVER
+	rollback_get ROLLBACK_ASTERISK
+}
+
+# healthy_within SECONDS CONTAINER: the container is healthy within that
+# time (no exit, unlike wait_healthy)
+healthy_within() {
+	local deadline=$((SECONDS + $1))
+	while [ "$SECONDS" -lt "$deadline" ]; do
+		[ "$(health_of "$2")" = healthy ] && return 0
+		sleep 2
+	done
+	[ "$(health_of "$2")" = healthy ]
+}
+
+# MEDIA_KINDS are the folders of the server's media folder whose files a
+# rollback's restore leaves as they are: recordings, voicemail, faxes
+MEDIA_KINDS="recordings voicemail fax"
+
+# move_after_update AT TO: the files of recordings, voicemail and faxes
+# made after AT go to TO, with their folders, so that the server's
+# housekeeping, which removes files no row names, cannot delete them;
+# prints how many moved
+move_after_update() {
+	local at=$1 to=$2 media kind f rel n=0
+	media=$(data_root)/neopbx/media
+	for kind in $MEDIA_KINDS; do
+		[ -d "$media/$kind" ] || continue
+		while IFS= read -r -d '' f; do
+			rel=${f#"$media"/}
+			mkdir -p "$to/$(dirname "$rel")"
+			mv "$f" "$to/$rel" && n=$((n + 1))
+		done < <(find "$media/$kind" -type f -newermt "$at" -print0 2>/dev/null)
+	done
+	printf '%s\n' "$n"
+}
+
+# rollback_question FILE AT MOVED_TO: what the way back changes, in plain
+# words, with what the server counts since the backup
+rollback_question() {
+	local file=$1 at=$2 to=$3 counts line="" k v
+	if counts=$(docker exec -u neopbx "$SERVER_CONTAINER" neopbx-server backup changes "/var/lib/neopbx/backups/$file" 2>/dev/null) &&
+		[ -n "$counts" ]; then
+		while IFS='=' read -r k v; do
+			case $k in
+			calls) line+="$v call(s) in the journal, " ;;
+			voicemails) line+="$v voicemail(s), " ;;
+			faxes) line+="$v fax(es), " ;;
+			recordings) line+="$v recording(s), " ;;
+			chat_messages) line+="$v chat message(s), " ;;
+			esac
+		done <<<"$counts"
+		line="Since then: ${line%, }."
+	else
+		line="The server did not say what came since then."
+	fi
+	cat <<EOF
+The way back puts back the version from before the update of $at and the data of the backup $file from then.
+$line
+They leave the lists, and so do the accounts, settings, extensions and API tokens changed since then:
+a token revoked or a password changed since then works again, and everyone signs in again.
+The files of voicemail, faxes and recordings since then move to $to, where nothing deletes them.
+Items deleted since then come back in the lists without their files.
+The database as it is now is kept first, in the backup folder (database-as-is-...).
+EOF
+}
+
+# rollback_asterisk IMAGE: Asterisk's image from before the update back,
+# which ends its calls: only while none is up (a count that fails counts
+# as calls up), unless --force; else it keeps its new image and the next
+# rollback or update tries again
+rollback_asterisk() {
+	local image=$1 calls=0 shown
+	if [ -z "$image" ] || [ "$image" = "$(docker inspect -f '{{.Image}}' "$ASTERISK_CONTAINER" 2>/dev/null || true)" ]; then
+		rollback_set ROLLBACK_ASTERISK=
+		return 0
+	fi
+	if ! docker image inspect "$image" >/dev/null 2>&1; then
+		warn "Asterisk's image from before the update ($image) is no longer on this machine; Asterisk keeps the one it runs."
+		rollback_set ROLLBACK_ASTERISK=
+		return 0
+	fi
+	if running "$ASTERISK_CONTAINER"; then
+		calls=$(active_calls) || calls=unknown
+	fi
+	shown=$calls
+	[ "$calls" = unknown ] && calls=1
+	if [ "$calls" -gt 0 ] && [ "$FORCE" != true ]; then
+		warn "Asterisk keeps its image from after the update while $shown call(s) are up." \
+			"Put the one from before back when they are over: neopbx-docker.sh rollback; or end them now: neopbx-docker.sh rollback --force"
+		return 0
+	fi
+	[ "$calls" -eq 0 ] || warn "Ending $shown call(s): Asterisk gets its image from before the update (--force)."
+	docker tag "$image" "$(image_of asterisk)"
+	compose up -d --no-deps --force-recreate asterisk
+	WAIT_HINT="Its image is the one from before the update; the next update installs the new one again."
+	wait_healthy "$ASTERISK_CONTAINER"
+	WAIT_HINT=""
+	rollback_set ROLLBACK_ASTERISK=
+}
+
+# restore_with IMAGE FILE: tags IMAGE under the server's name and has it
+# restore FILE, the server stopped. --database-as-is: the restore does not
+# open the current database, which the update may have left so that no
+# server opens it (a migration that failed); it keeps it as it lies in the
+# backup folder instead of a safety backup.
+restore_with() {
+	docker tag "$1" "$(image_of server)"
+	compose run --rm --no-deps -T server neopbx-server restore "/var/lib/neopbx/backups/$2" --yes --database-as-is </dev/null
+}
+
+# cmd_rollback: the images from before the last update that replaced the
+# server, and the data from the backup it made then. Only on the admin's
+# command; the server part and Asterisk's are noted done each on its own.
+cmd_rollback() {
+	need_root
+	need_docker
+	[ -f "$DIR/compose.yml" ] || die "NeoPBX is not installed in $DIR."
+	local server asterisk file root at
+	server=$(rollback_get ROLLBACK_SERVER)
+	asterisk=$(rollback_get ROLLBACK_ASTERISK)
+	file=$(rollback_get UPDATE_BACKUP)
+	at=$(rollback_get ROLLBACK_AT)
+	# The server went back already; Asterisk waited for its calls
+	if [ -z "$server" ] && [ -n "$asterisk" ]; then
+		step "Asterisk's image from before the update"
+		rollback_asterisk "$asterisk"
+		wait_link
+		renew_keeper
+		return 0
+	fi
+	[ -n "$server" ] && [ -n "$file" ] || die "There is no way back: no update replaced the server since the last rollback, or it ran with --no-backup."
+	root=$(data_root)
+	[ -f "$root/neopbx/backups/$file" ] || die "The backup from before the update, $file, is no longer in $root/neopbx/backups."
+	docker image inspect "$server" >/dev/null 2>&1 || die "The server's image from before the update ($server) is no longer on this machine."
+	# The restore keeps the database as it lies in the backup folder
+	local need free
+	need=$(du -ck "$root/neopbx"/neopbx.db* 2>/dev/null | tail -n 1 | cut -f1)
+	free=$(df -Pk "$root/neopbx/backups" 2>/dev/null | awk 'NR == 2 {print $4}')
+	if [ -n "$need" ] && [ -n "$free" ] && [ "$free" -lt $((need + need / 10)) ]; then
+		die "The copy of the database the restore keeps needs about $((need / 1024)) MB, and $root/neopbx/backups has $((free / 1024)) MB free. Nothing changed." \
+			"Free some disk space, then run rollback again."
+	fi
+	local moved_to
+	moved_to=$root/after-update-$(tr -d ':' <<<"${at:-unknown}")
+	step "What the way back changes"
+	rollback_question "$file" "$at" "$moved_to" | sed 's/^/  /'
+	ask "Go back to the version from before the update?" || die "Nothing changed."
+	local new
+	new=$(docker image inspect -f '{{.Id}}' "$(image_of server)" 2>/dev/null || true)
+	step "Stopping the server; Asterisk keeps running"
+	compose stop server
+	# The image from before wrote the backup and restores it without
+	# opening the database the update left; an image from before this
+	# option knew no --database-as-is, and then the update's image does
+	step "Restoring $file with the server from before the update"
+	if ! restore_with "$server" "$file"; then
+		step "Restoring $file with the server of the update"
+		if [ -z "$new" ] || ! restore_with "$new" "$file"; then
+			[ -z "$new" ] || docker tag "$new" "$(image_of server)"
+			compose up -d --no-deps server
+			if healthy_within "$HEALTH_TIMEOUT" "$SERVER_CONTAINER"; then
+				die "The restore failed, so nothing was put back; the server runs the new version again." \
+					"Its log: neopbx-docker.sh logs server"
+			fi
+			die "The restore failed, and the server of the update does not come up either." \
+				"What the restore left: cd $DIR && docker compose run --rm --no-deps server neopbx-server restore --status" \
+				"Its log: neopbx-docker.sh logs server"
+		fi
+		docker tag "$server" "$(image_of server)"
+	fi
+	local moved
+	moved=$(move_after_update "$at" "$moved_to")
+	[ "$moved" = 0 ] || ok "Moved $moved file(s) of voicemail, faxes and recordings since the update to $moved_to"
+	step "Starting the server from before the update"
+	compose up -d --no-deps --force-recreate server
+	WAIT_HINT="Its data is the backup's and its image the one from before the update. To go forward again: neopbx-docker.sh update"
+	wait_healthy "$SERVER_CONTAINER"
+	WAIT_HINT=""
+	rollback_set ROLLBACK_SERVER=
+	rollback_asterisk "$asterisk"
+	wait_link
+	renew_keeper
+	ok "Back on the version from before the update, with the data of $file. The next update installs the new version again."
+}
+
 cmd_update() {
 	need_root
 	need_docker
@@ -1143,6 +1446,11 @@ cmd_update() {
 	# asks for this code
 	make_setup_code || true
 	get_images
+	local old_server
+	old_server=$(docker inspect -f '{{.Image}}' "$SERVER_CONTAINER" 2>/dev/null || true)
+	if [ -n "$old_server" ] && [ "$old_server" != "$(docker image inspect -f '{{.Id}}' "$(image_of server)" 2>/dev/null)" ]; then
+		keep_way_back "$old_server"
+	fi
 
 	if sip_firewall_wanted; then
 		step "Updating the firewall helper"
@@ -1154,7 +1462,11 @@ cmd_update() {
 	else
 		compose up -d --no-deps server
 	fi
+	if [ -n "$(rollback_get ROLLBACK_SERVER)" ]; then
+		WAIT_HINT="The way back to the version before: neopbx-docker.sh rollback"
+	fi
 	wait_healthy "$SERVER_CONTAINER"
+	WAIT_HINT=""
 
 	local want have is_running=false calls=0 shown
 	want=$(docker image inspect -f '{{.Id}}' "$(image_of asterisk)")
@@ -1188,10 +1500,15 @@ cmd_update() {
 		ok "Asterisk's image is unchanged; it keeps running"
 		;;
 	esac
+	if [ -n "$(rollback_get ROLLBACK_SERVER)" ]; then
+		WAIT_HINT="The way back to the version before: neopbx-docker.sh rollback"
+	fi
 	wait_healthy "$ASTERISK_CONTAINER"
+	WAIT_HINT=""
 	wait_link
 	renew_keeper
-	remove_old_images "$replaced"
+	settle_way_back
+	remove_old_images "$replaced" "$(way_back_images)"
 	warn_setup_open
 	ok "Updated. Console: $(console_url)"
 }
@@ -1326,7 +1643,7 @@ cmd_uninstall() {
 	else
 		docker rm -f "$SERVER_CONTAINER" "$ASTERISK_CONTAINER" "$KEEPER_CONTAINER" "$FIREWALL_CONTAINER" >/dev/null 2>&1 || true
 	fi
-	rm -f "$DIR/compose.yml" "$DIR/compose.yml.prev" "$DIR/neopbx-docker.sh" "$DIR/$FIREWALL_FILE"
+	rm -f "$DIR/compose.yml" "$DIR/compose.yml.prev" "$DIR/neopbx-docker.sh" "$DIR/$FIREWALL_FILE" "$DIR/$ROLLBACK_FILE"
 	if [ "$PURGE" = true ]; then
 		# Only the folders the install made: DATA_ROOT may name a folder that
 		# holds other things too
@@ -1514,6 +1831,7 @@ main() {
 	case "$COMMAND" in
 	install) cmd_install ;;
 	update) cmd_update ;;
+	rollback) cmd_rollback ;;
 	status) cmd_status ;;
 	logs) cmd_logs ;;
 	stop) cmd_stop ;;

@@ -21,6 +21,7 @@ export interface Reply {
 export function fakeServer() {
 	const replies: Record<string, Reply[]> = {};
 	const sent: Sent[] = [];
+	const waiting: { method: string; path: string; done: () => void }[] = [];
 	vi.stubGlobal(
 		'fetch',
 		vi.fn(async (input: string, init?: RequestInit) => {
@@ -37,6 +38,10 @@ export function fakeServer() {
 				...(init?.body instanceof File ? { file: init.body } : {}),
 				csrf: headers['X-CSRF-Token']
 			});
+			for (const w of waiting.splice(0)) {
+				if (w.method === method && url.pathname.startsWith(w.path)) w.done();
+				else waiting.push(w);
+			}
 			const next = replies[`${method} ${url.pathname}`]?.shift() ?? {
 				status: 404,
 				body: { success: false, error: 'not found', code: 'not_found' }
@@ -52,6 +57,12 @@ export function fakeServer() {
 		/** Queue answers for "METHOD /path" */
 		reply(route: string, ...r: Reply[]) {
 			replies[route] = [...(replies[route] ?? []), ...r];
+		},
+		/** Settles once a request to "METHOD /path" was sent, at once if one was */
+		request(route: string): Promise<void> {
+			const [method = '', path = ''] = route.split(' ');
+			if (sent.some((s) => s.method === method && s.url.startsWith(path))) return Promise.resolve();
+			return new Promise((done) => waiting.push({ method, path, done }));
 		},
 		/** The bodies sent to "METHOD /path" */
 		posted(route: string) {

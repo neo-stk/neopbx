@@ -8,3 +8,7 @@ ERROR\[[0-9]+\]: file\.c:[0-9]+ __ast_file_read_dirs: Error opening directory - 
 # Both tests make the default music folder unreadable on purpose, to see the
 # server's start put it right (#1885); Asterisk's reload then cannot open it
 ERROR\[[0-9]+\]: file\.c:[0-9]+ __ast_file_read_dirs: Error opening directory - /var/lib/neopbx(-media|/media)/moh/default: Permission denied
+
+# The way back's test brings an update whose extra migration fails on
+# purpose, so its server never comes up (#123); this stays with that test
+e2e_update_marker

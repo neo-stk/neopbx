@@ -166,16 +166,28 @@ test.describe('the recorded calls (#417)', () => {
 	// Mira Novak (300) has the seeded recordings of the support line
 	test.use({ role: 'manager' });
 
-	test('Recorded lists only the recorded calls, and one plays its recording', async ({ page }) => {
+	test('Recorded lists only the recorded calls, each opens with its recording, and one plays', async ({
+		page
+	}) => {
 		await openCaller(page, '/phone/recent');
-		const chips = page.getByRole('group', { name: 'Show calls' });
-		const all = await page.locator('.np-row').count();
-		await chips.getByRole('button', { name: 'Recorded' }).click();
-		const berlin = page.locator('.np-row', { hasText: 'Caller from Berlin' });
+		const rows = page.locator('.np-row');
+		// The recent calls are in before anything is counted
+		await expect(rows.first()).toBeVisible();
+		const all = await rows.count();
+		await page.getByRole('group', { name: 'Show calls' }).getByRole('button', { name: 'Recorded' }).click();
+		const berlin = rows.filter({ hasText: 'Caller from Berlin' });
 		await expect(berlin).toBeVisible();
-		expect(await page.locator('.np-row').count()).toBeLessThan(all);
+		const recorded = await rows.count();
+		expect(recorded).toBeLessThan(all);
+		// Every row under Recorded has a recording: its own detail shows the Recording part
+		for (let i = 0; i < recorded; i++) {
+			const title = (await rows.nth(i).locator('strong').textContent())?.trim() ?? '';
+			await rows.nth(i).click();
+			await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible();
+			await expect(page.getByRole('heading', { name: 'Recording' })).toBeVisible();
+		}
 		await berlin.click();
-		await expect(page.getByRole('heading', { name: 'Recording' })).toBeVisible();
+		await expect(page.getByRole('heading', { level: 2, name: 'Caller from Berlin' })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
 		await expectNoAxeViolations(page);
 	});

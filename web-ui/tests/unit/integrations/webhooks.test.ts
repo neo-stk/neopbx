@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import type { EventType } from '#lib/api/webhooks.ts';
+import { component, type Schema } from '../helpers/openapi.ts';
 import {
+	GROUP_KEY,
 	apiURL,
 	eventsSocketURL,
 	formatNetworks,
@@ -22,6 +24,11 @@ const ev = (type: string, group: string, subscribable = true): EventType => ({
 });
 
 describe('webhooks', () => {
+	test('every group of the catalogue has a name, in the order the server lists them', () => {
+		const group = (component('EventType').properties as Schema).group as Schema;
+		expect(Object.keys(GROUP_KEY)).toEqual(group.enum);
+	});
+
 	test('a delivery whose body the server hid offers no redelivery', () => {
 		expect(mayRedeliver(true, { body_hidden: false })).toBe(true);
 		expect(mayRedeliver(true, { body_hidden: true })).toBe(false);

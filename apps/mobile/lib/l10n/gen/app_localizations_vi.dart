@@ -1628,13 +1628,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get desktopFaxPopupCancelled => 'Đã hủy in.';
 
   @override
-  String get desktopFaxPopupGetting => 'Đang tải trang';
-
-  @override
   String get desktopFaxPopupMore => 'Tùy chọn khác';
 
   @override
   String get desktopFaxPopupPrintout => 'Bản in';
+
+  @override
+  String get desktopFaxPopupReceiving => 'Đang nhận bản in';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Bản in hiển thị chậm hơn khoảng một giây.';

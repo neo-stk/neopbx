@@ -141,6 +141,7 @@ class FaxPopupSession {
   }
 
   void attach(Printout item, void Function(PrintoutAction) done) {
+    _since('listed');
     _item = item;
     _done = done;
     unawaited(_load());
@@ -188,17 +189,27 @@ class FaxPopupSession {
   void firstPage() {
     if (_firstAsked || _item != null || _image != null || _closed) return;
     _firstAsked = true;
+    _since('first_asked');
     unawaited(
       link
           .preview(id, 1)
           .then((image) {
             if (_closed || _item != null || _image != null) return;
+            _since('first_fetched');
             _image = image;
             _render();
           })
           .catchError((Object _) {}),
     );
   }
+
+  /// A step between the print and its first page on screen, logged against the time the print came into the queue.
+  void _since(String kind) {
+    final since = queued;
+    faxPrinterLog('window', kind: kind, ms: since == null ? null : DateTime.now().difference(since).inMilliseconds);
+  }
+
+  bool _displayed = false;
 
   void another(bool value) {
     if (_another == value) return;
@@ -247,6 +258,7 @@ class FaxPopupSession {
     try {
       await Future.wait([
         link.preview(item.id, _page).then((image) {
+          if (_image == null) _since('pages_fetched');
           _image = image;
           _render();
         }),
@@ -288,6 +300,11 @@ class FaxPopupSession {
   void _action(PopupMessage message) {
     if (_closed) return;
     final action = message['action'];
+    if (action == 'displayed') {
+      if (!_displayed) _since('first_displayed');
+      _displayed = true;
+      return;
+    }
     if (action == 'close') return close();
     if (action == 'failed') return _failed();
     if (_busy || _sending) return;

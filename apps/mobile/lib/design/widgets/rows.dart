@@ -229,11 +229,19 @@ class LineRow extends StatelessWidget {
     this.onPressed,
     this.switchValue,
     this.opens = true,
+    this.subtitleWidget,
+    this.trailing,
   });
 
   final IconData icon;
   final String label;
   final String? subtitle;
+
+  /// The line under the label when it is more than plain words (a warning in red).
+  final Widget? subtitleWidget;
+
+  /// What the row ends with instead of the chevron (a shortcut's keys).
+  final Widget? trailing;
   final VoidCallback? onPressed;
 
   /// A switch at the end instead of the chevron.
@@ -251,7 +259,7 @@ class LineRow extends StatelessWidget {
       onPressed: onPressed,
       toggled: switchValue,
       builder: (context, state) => Opacity(
-        opacity: state.enabled || subtitle != null ? 1 : 0.38,
+        opacity: state.enabled || subtitle != null || subtitleWidget != null ? 1 : 0.38,
         child: Container(
           constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsetsDirectional.symmetric(horizontal: NeoSpace.s1),
@@ -264,7 +272,7 @@ class LineRow extends StatelessWidget {
               Icon(icon, size: 24, color: c.ink2),
               const SizedBox(width: NeoSpace.s3),
               Expanded(
-                child: subtitle == null
+                child: subtitle == null && subtitleWidget == null
                     ? title
                     : Padding(
                         padding: const EdgeInsetsDirectional.fromSTEB(0, NeoSpace.s2, NeoSpace.s3, NeoSpace.s2),
@@ -272,12 +280,14 @@ class LineRow extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             title,
-                            Text(subtitle!, style: NeoText.body.copyWith(color: c.ink2)),
+                            subtitleWidget ?? Text(subtitle!, style: NeoText.body.copyWith(color: c.ink2)),
                           ],
                         ),
                       ),
               ),
-              if (switchValue != null)
+              if (trailing case final trailing?)
+                trailing
+              else if (switchValue != null)
                 Opacity(
                   opacity: state.enabled || subtitle == null ? 1 : 0.38,
                   child: NeoSwitch(value: switchValue!),
