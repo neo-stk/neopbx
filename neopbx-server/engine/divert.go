@@ -53,6 +53,54 @@ func (e *Engine) Divert(ctx context.Context, callID, number, byExtensionID strin
 }
 
 func (c *Call) divert(number, byExtensionID string) error {
+	return c.divertChecked(number, byExtensionID, nil)
+}
+
+// divertByPhone sends a call that rings x alone to number because one of
+// x's devices asked for it with a redirect (SIP 302, its forward key):
+// the divert x would make through the API, with x's rights (#282). It
+// counts as a forward of the call, so it never goes back to x, to a place
+// the call was at, or past MaxForwards. An error leaves the call as it
+// was, and the redirect is the device's decline.
+func (c *Call) divertByPhone(number string, x Extension) error {
+	self := Ref{Kind: DestinationExtension, ID: x.ID}
+	return c.divertChecked(number, x.ID, func(d Decision) error {
+		to := Ref{Kind: "number", ID: d.Number}
+		if d.Kind == DecideInternal {
+			to = Ref{Kind: d.Destination.Kind, ID: d.Destination.ID}
+		}
+		if to == self {
+			return fmt.Errorf("%w: back to the extension itself", ErrTransferRefused)
+		}
+		if why := c.Forward(self, to); why != "" {
+			return fmt.Errorf("%w: %s", ErrTransferRefused, why)
+		}
+		return nil
+	})
+}
+
+// TakeRedirect deals with a device's redirect (SIP 302, its forward key)
+// on a call that rings x alone; the application that rings x calls it
+// for each of x's legs while nobody answered or declined (#282). It
+// reports true when the call left for the number the device named, as
+// x's divert would send it; false leaves the leg to end as the device's
+// decline. Each redirect is dealt with once.
+func (c *Call) TakeRedirect(leg *Leg, x Extension) bool {
+	if leg == nil || leg.forward == "" || leg.redirectSeen {
+		return false
+	}
+	leg.redirectSeen = true
+	if err := c.divertByPhone(leg.forward, x); err != nil {
+		c.Logger().Info("a device's redirect is taken as its decline", "extension", x.ID,
+			"number", c.e.loggable(leg.forward), "err", err)
+		return false
+	}
+	return true
+}
+
+// divertChecked is divert; check, when set, may refuse the resolved
+// decision before anything changes.
+func (c *Call) divertChecked(number, byExtensionID string, check func(Decision) error) error {
 	if !c.waiting() {
 		return ErrNotWaiting
 	}
@@ -92,6 +140,11 @@ func (c *Call) divert(number, byExtensionID string) error {
 	}
 	if app == nil {
 		return ErrTransferRefused
+	}
+	if check != nil {
+		if err := check(d); err != nil {
+			return err
+		}
 	}
 	c.closeSegment("diverted")
 	c.state = CallRouting

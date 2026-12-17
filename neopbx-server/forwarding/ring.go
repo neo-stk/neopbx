@@ -275,6 +275,10 @@ func (r *ringer) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
 	if !r.owns(leg) {
 		return
 	}
+	if r.winner == nil && !r.declined && c.TakeRedirect(leg, r.ext) {
+		// The device's forward key sent the call on (#282)
+		return
+	}
 	if leg.State == engine.LegUp && !leg.Gone && r.winner == nil {
 		r.winner = leg
 		c.Connect(leg)

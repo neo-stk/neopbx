@@ -83,14 +83,17 @@ type Cause int
 
 // The causes the engine uses.
 const (
-	CauseUnallocated         Cause = 1
-	CauseNoRoute             Cause = 3
-	CauseNormal              Cause = 16
-	CauseBusy                Cause = 17
-	CauseNoUserResponse      Cause = 18
-	CauseNoAnswer            Cause = 19
-	CauseSubscriberAbsent    Cause = 20
-	CauseRejected            Cause = 21
+	CauseUnallocated      Cause = 1
+	CauseNoRoute          Cause = 3
+	CauseNormal           Cause = 16
+	CauseBusy             Cause = 17
+	CauseNoUserResponse   Cause = 18
+	CauseNoAnswer         Cause = 19
+	CauseSubscriberAbsent Cause = 20
+	CauseRejected         Cause = 21
+	// CauseRedirected: the far end asked for the call to go elsewhere
+	// (SIP 302); the Dial event's Forward names where.
+	CauseRedirected          Cause = 23
 	CauseAnsweredElsewhere   Cause = 26
 	CauseDestinationOutOrder Cause = 27
 	CauseNumberIncomplete    Cause = 28

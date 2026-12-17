@@ -82,6 +82,17 @@ A call for the person rings every device of the extension that their status and 
   or busy). The web caller's Decline sends 603. A device that is busy (486) or cannot be reached is
   not a decline: the others go on ringing. Desk phones decline with whatever code they are set to;
   set them to answer a rejected call with 603 for this to hold on them too.
+- **Forwarded with the phone's forward key**: a device that answers the INVITE with a redirect
+  (302, the forward or deflect key) names a number. Asterisk never follows it. When the call rings
+  the person's extension alone (it was dialled or sent there), the engine diverts it to that number
+  as the person's own divert (`POST /api/calls/{id}/divert`) would, with the person's rights: their
+  outbound rules and caller ID rules apply, the other devices stop with cause 26, and the call
+  record's ring segment of the extension ends `diverted`. It counts as a forward, so it never goes
+  back to the extension, to a place the call was at, or past five forwards. A number the divert
+  refuses (an emergency number, the extension itself, one nobody has), an emergency call, and a
+  redirect from a member of a ring group, a queue or any call that rings several people are the
+  device's decline as above: for a group or queue call only that member's part ends, and a queue
+  counts it as a missed offer like any decline.
 - **Sent to voicemail or answered with a message**: while a direct call rings at the person's
   extension, `POST /api/me/calls/{id}/voicemail` stops the person's devices with cause 26, diverts
   the caller straight to the person's own enabled voicemail box, and writes the audit entry
