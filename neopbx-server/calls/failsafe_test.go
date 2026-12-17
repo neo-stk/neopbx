@@ -403,12 +403,17 @@ func TestTheFailsafePlaysItsPromptsAsEarlyMedia(t *testing.T) {
 		Extensions: []calls.Extension{
 			{ID: "alice", Number: "201", Name: "Alice Example", Devices: []calls.Device{{ID: "a1", Codecs: []phonefarm.Codec{phonefarm.PCMU}}}},
 			{ID: "bob", Number: "202", Name: "Bob Example", Devices: []calls.Device{{ID: "b1", Codecs: []phonefarm.Codec{phonefarm.PCMU}}}},
+			{ID: "carol", Number: "203", Name: "Carol Example", Devices: []calls.Device{{ID: "c1", Codecs: []phonefarm.Codec{phonefarm.PCMU}}}},
 		},
 		Uploads: uploads,
 		// Every emergency call the line takes is refused
 		Carrier: &carriersim.Options{RefuseEmergency: carriersim.Address},
 		Configure: func(_ *calls.PBX, cfg *astconf.Config) error {
 			cfg.Emergency.Sounds = astconf.FailsafeSounds{Refused: files, NoRoute: files}
+			for i := range cfg.Devices {
+				// c1 may only make emergency calls
+				cfg.Devices[i].EmergencyOnly = cfg.Devices[i].ID == "c1"
+			}
 			return nil
 		},
 	})
@@ -435,6 +440,22 @@ func TestTheFailsafePlaysItsPromptsAsEarlyMedia(t *testing.T) {
 		t.Logf("%s: the early media matches the prompt's envelope with %.3f at offset %d of %d", c.name, corr, at, len(got))
 		if corr < 0.85 {
 			t.Errorf("%s: what the phone heard before the refusal does not follow the prompt (correlation %.3f)", c.name, corr)
+		}
+	}
+	// A phone that may only make emergency calls is refused at once,
+	// without the emergency mode prompt: it runs in the failsafe while the
+	// server runs too
+	out, err := pbx.Phone("c1").Dial(ctx, "202")
+	must(t, err)
+	code, err := out.WaitFailed(ctx)
+	must(t, err)
+	if code != 503 {
+		t.Errorf("emergency only: the call ended with %d, want 503", code)
+	}
+	for _, l := range out.Levels() {
+		if l.RMS > 0.001 {
+			t.Errorf("emergency only: the phone heard sound (RMS %.4f) before the refusal", l.RMS)
+			break
 		}
 	}
 	pbx.AssertIdle(ctx)
