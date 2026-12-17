@@ -470,7 +470,7 @@ func TestAWaitingClearOfAChannelIsNotDroppedForAWriteThatDoesNotNameIt(t *testin
 	h.ast.Stall("set channel variable", 1)
 	if err := h.eng.WithCall(context.Background(), "c1", func(c *Call) error {
 		a, b = c.caller.Channel, c.parties[1].Channel
-		c.writeSnapshot("first", []asterisk.ChannelID{a}) // out, held back
+		c.writeSnapshot("first", []asterisk.ChannelID{a})  // out, held back
 		c.writeSnapshot("", []asterisk.ChannelID{a, b})    // waits: the call left the snapshot's state
 		c.writeSnapshot("second", []asterisk.ChannelID{a}) // waits: a new state names a alone
 		return nil
