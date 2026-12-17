@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -360,12 +361,17 @@ func TestPBXRestartNowWithAToken(t *testing.T) {
 	made := owner.do("POST", "/api/tokens", map[string]any{"name": "restarts", "permissions": []string{"server.config"}}).want(t, 201, "token").data()
 	script := s.client("192.0.2.70")
 	script.bearer = made["token"].(string)
+	control.mu.Lock()
+	before := len(control.sent)
+	control.mu.Unlock()
 	if a := script.do("POST", "/api/pbx/restart", map[string]any{"when": "now"}); a.status != 202 {
 		t.Fatalf("token restart now: %d %s", a.status, a.raw)
 	}
 	control.mu.Lock()
 	defer control.mu.Unlock()
-	if len(control.sent) == 0 || control.sent[len(control.sent)-1] != "core restart now" {
+	// The service's own polls go on beside the request (#2280): the restart
+	// is among what was sent after it, not always the last command
+	if !slices.Contains(control.sent[before:], "core restart now") {
 		t.Errorf("sent %v", control.sent)
 	}
 }
