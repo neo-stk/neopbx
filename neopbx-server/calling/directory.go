@@ -532,6 +532,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			HidesCallerID:  !at.CarriesCallerID(),
 			HideMode:       hideMode(profile),
 			HidesOnPrivacy: profile.HidesOnPrivacy,
+			Second:         at.Second != nil && at.Mode != astconf.TrunkPeer,
 		}
 		for _, u := range []string{at.Username, at.AuthUsername, at.FromUser, at.ContactUser} {
 			if u != "" && !slices.Contains(et.AccountUsers, u) {

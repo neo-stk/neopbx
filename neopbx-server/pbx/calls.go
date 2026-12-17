@@ -286,10 +286,17 @@ func (s *Service) trunkDown(trunkID string) bool {
 		return false
 	}
 	m := s.regs.Load()
-	if m == nil {
-		return false
+	regs := map[string]string{}
+	if m != nil {
+		regs = *m
 	}
-	switch (*m)[engine.TrunkEndpointPrefix+trunkID] {
+	// A line with a second server (#213): trunkID names its first server,
+	// or its second with engine.SecondServerSuffix
+	line, second := strings.CutSuffix(trunkID, engine.SecondServerSuffix)
+	if down, known := s.secondDown(line, second, regs); known {
+		return down
+	}
+	switch regs[engine.TrunkEndpointPrefix+trunkID] {
 	case "Rejected", "Unregistered":
 		return true
 	}

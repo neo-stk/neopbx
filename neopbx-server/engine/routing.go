@@ -98,10 +98,22 @@ type Trunk struct {
 	// Bridge makes the trunk a bridge to another phone system (bridge.go);
 	// nil for a provider's trunk.
 	Bridge *BridgeLink
+	// Second says the line has a second server (#213): an outside call
+	// the first server could not take, or one while the first is not
+	// registered, goes there before the next line.
+	Second bool
 }
 
 // Resource is the trunk's PJSIP endpoint name.
 func (t Trunk) Resource() string { return TrunkEndpointPrefix + t.ID }
+
+// SecondServerSuffix ends the PJSIP endpoint and the registration of a
+// line's second server: trk-<id>-2 (#213).
+const SecondServerSuffix = "-2"
+
+// SecondResource is the PJSIP endpoint calls out to the line's second
+// server take.
+func (t Trunk) SecondResource() string { return t.Resource() + SecondServerSuffix }
 
 // DID is a provider's number, owned by a department, pointing at a
 // destination.
