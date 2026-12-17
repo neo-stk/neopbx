@@ -337,6 +337,16 @@ func (h *handlers) updateForwarding(w http.ResponseWriter, r *http.Request) {
 	if !kit.Bind(w, r, &in) {
 		return
 	}
+	// A change made on a copy loaded before someone else's save is refused
+	// (If-Match, #890)
+	cur, err := forwarding.GetForwarding(r.Context(), h.d.Store, x.ID)
+	if err != nil {
+		fail(w, r, "read", err)
+		return
+	}
+	if !routeutil.Unchanged(w, r, cur.UpdatedAt) {
+		return
+	}
 	ch := forwarding.ForwardingChange{MobileNumber: in.MobileNumber, MobileConfirm: in.MobileConfirm,
 		Custom1Name: in.Custom1Name, Custom2Name: in.Custom2Name, Profiles: in.Profiles}
 	if !h.write(w, r, "update forwarding", func(tx *store.Tx) error {

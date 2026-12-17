@@ -194,6 +194,13 @@ dial-codes set`.
 | `GET /api/feature-codes`, `GET /api/status-settings` | any signed-in account |
 | `PATCH /api/feature-codes/{id}`, `PATCH /api/status-settings` | server.config; a browser session needs a step-up first, an API token does not (#370) |
 
+The forwarding settings carry `updated_at`, their version: when they were last saved (the mobile
+number, the status names or a profile), the extension's creation before the first save. A status
+change does not move it. `PATCH /api/extensions/{id}/forwarding` with `If-Match` set to that
+version is refused with 412 `changed_meanwhile` when someone saved the settings since, an admin
+or the person in the web caller; the person page sends it and names what changed (#890). Without
+the header a change goes through.
+
 An extension the account may not see answers 404; one it sees but may not change answers 403. Every
 change writes an audit entry: `extension.status_changed`, `extension.forwarding_updated`,
 `extension.forward_exception_created`, `_updated`, `_deleted`,

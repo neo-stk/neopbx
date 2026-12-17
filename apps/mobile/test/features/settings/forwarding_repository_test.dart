@@ -33,6 +33,7 @@ class _LocalForwardingServer {
     'custom_1_name': 'Lunch',
     'custom_2_name': '',
     'profiles': [for (final p in FakeStatusRepository.defaultProfiles()) p.toJson()],
+    'updated_at': '2026-12-01T08:00:00.000Z',
   };
 
   List<Map<String, Object?>> exceptions = [
@@ -127,7 +128,7 @@ class _LocalForwardingServer {
           });
           continue;
         }
-        forwardingData = {...forwardingData, ...body};
+        forwardingData = {...forwardingData, ...body, 'updated_at': '2026-12-07T08:00:00.000Z'};
         _reply(req, 200, {'success': true, 'data': forwardingData});
         continue;
       }

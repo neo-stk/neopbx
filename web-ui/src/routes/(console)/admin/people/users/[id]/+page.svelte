@@ -378,7 +378,14 @@
 		if (ext && forwarding && v.profile && JSON.stringify(v.profile) !== JSON.stringify(before.profile)) {
 			// Only the profile this page edits: the other statuses' rules stay as they are
 			const profiles = [profileOf(v.profile)];
-			await step(['profile'], () => updateForwarding(ext.id, { profiles }));
+			const f = forwarding;
+			// On the version it was loaded at: a change someone made since,
+			// another admin or the person in the web caller, is not overwritten
+			await step(['profile'], () =>
+				updateForwarding(ext.id, { profiles }, f.updated_at).then((next) => {
+					forwarding = next;
+				})
+			);
 		}
 		if (box && (v.box_enabled !== before.box_enabled || v.box_mail !== before.box_mail)) {
 			const b = box;

@@ -545,6 +545,7 @@ class _FakeApiCaller implements ApiCaller {
         'custom_1_name': '',
         'custom_2_name': '',
         'profiles': <Object?>[],
+        'updated_at': '2026-12-01T08:00:00.000Z',
       };
     }
     if (method == 'GET' && path == '/api/emergency/numbers') {
@@ -5405,6 +5406,7 @@ class _RealDpopSipServer {
         'custom_1_name': '',
         'custom_2_name': '',
         'profiles': <Object?>[],
+        'updated_at': '2026-12-01T08:00:00.000Z',
       });
     }
     if (req.method == 'GET' && path == '/api/emergency/numbers') {

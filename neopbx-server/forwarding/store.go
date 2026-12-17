@@ -683,19 +683,26 @@ type Forwarding struct {
 	Custom1Name   string    `json:"custom_1_name"`
 	Custom2Name   string    `json:"custom_2_name"`
 	Profiles      []Profile `json:"profiles"`
+	// UpdatedAt is the settings' version for If-Match: when they were
+	// last saved, the extension's creation before the first save (#890).
+	UpdatedAt httpx.Time `json:"updated_at"`
 }
 
 // GetForwarding reads the forwarding settings of an extension, with a
 // profile for every status.
 func GetForwarding(ctx context.Context, q store.Querier, extensionID int64) (Forwarding, error) {
 	f := Forwarding{ExtensionID: extensionID}
-	if _, err := calling.GetExtension(ctx, q, extensionID); err != nil {
+	x, err := calling.GetExtension(ctx, q, extensionID)
+	if err != nil {
 		return f, err
 	}
-	err := q.QueryRow(ctx, `SELECT mobile_number, mobile_confirm, custom_1_name, custom_2_name FROM extension_status WHERE extension_id = ?`,
-		extensionID).Scan(&f.MobileNumber, &f.MobileConfirm, &f.Custom1Name, &f.Custom2Name)
+	err = q.QueryRow(ctx, `SELECT mobile_number, mobile_confirm, custom_1_name, custom_2_name, forwarding_updated_at FROM extension_status
+		WHERE extension_id = ?`, extensionID).Scan(&f.MobileNumber, &f.MobileConfirm, &f.Custom1Name, &f.Custom2Name, &f.UpdatedAt)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return f, err
+	}
+	if f.UpdatedAt.IsZero() {
+		f.UpdatedAt = x.CreatedAt
 	}
 	saved, err := readProfiles(ctx, q, extensionID)
 	if err != nil {
@@ -783,6 +790,10 @@ func (s *Store) UpdateForwarding(ctx context.Context, tx *store.Tx, extensionID 
 		if err := set("mobile_confirm", boolInt(*ch.MobileConfirm)); err != nil {
 			return err
 		}
+	}
+	// The settings' new version (#890)
+	if err := set("forwarding_updated_at", store.TimeValue(now)); err != nil {
+		return err
 	}
 	for _, p := range ch.Profiles {
 		if _, err := tx.Exec(ctx, `DELETE FROM status_profiles WHERE extension_id = ? AND status = ?`, extensionID, string(p.Status)); err != nil {
