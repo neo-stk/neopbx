@@ -138,7 +138,7 @@ void Undock() {
 
 // The smallest the window may be made while it is a window (logical).
 constexpr int kMinWidth = 416;
-constexpr int kMinHeight = 480;
+constexpr int kMinHeight = 560;
 
 EncodableValue RectList(const RECT& r) {
   return EncodableValue(flutter::EncodableList{EncodableValue(static_cast<int32_t>(r.left)),

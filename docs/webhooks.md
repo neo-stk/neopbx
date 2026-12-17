@@ -51,6 +51,8 @@ the webhook is in now.
 | Calls (`call.*`), route points (`route_point.offered`) | `call.view` |
 | Devices, trunks, presence, queues | `device.view`, `trunk.view`, `presence.view`, `queue.view` |
 | Voicemail, fax | `voicemail.view`, `fax.view` |
+| Listen in (`supervision.started`) | `call.listen` |
+| Reports (`report.sent`) | `report.schedule` |
 | Accounts | `account.view` |
 | Security (sign-ins, tokens), audit entries | `audit.view` |
 | The link to Asterisk, `webhook.paused`, `webhook.test` | none |
@@ -281,6 +283,16 @@ The account and security events come from the audit log: every entry is an `audi
 `token.created_locally` are `token.created`; `token.revoked` and `token.revoked_locally` are
 `token.revoked`; `voicemail.message_received` (a new message, with its box and call) is
 `voicemail.received`. Entries written before the server started are not sent.
+
+Two more come from the audit log with a payload of their own. `report_schedule.sent` with the status
+`sent` is `report.sent`: the run of a schedule, at its time or by **Send now**, whose mails went to
+the mail queue, as the schedule's runs list it. A run that failed or was skipped sends none. It
+names the schedule, the report, the days it covers and how many recipients it went to, never their
+addresses or what the report holds. `call.monitor_started` is `supervision.started`: a listen-in,
+whisper or barge that started, through the console, the API or a dial code
+([supervisor.md](supervisor.md)), with the members of `GET /api/monitor/sessions`. A change of
+mode or the end of a session sends none. A report's event belongs to the schedule's department, a
+listen-in's to the department of the call listened to.
 
 A change to an account writes one audit entry for each department the person belongs to
 ([accounts.md](accounts.md)). A department's webhook gets the entry of its own department; a webhook
@@ -979,6 +991,34 @@ A queue's waiting callers or agents changed.
 }
 ```
 
+### Listen in
+
+#### `supervision.started`
+
+Someone started to listen in on a call, to whisper to the agent or to barge in.
+
+```json
+{
+  "call_id": "c41a07d2e9b85f13",
+  "mode": "listen",
+  "supervisor": {
+    "extension_id": "1",
+    "number": "200",
+    "name": "Clara Fernhill",
+    "account_id": "1",
+    "username": "clara"
+  },
+  "target_call_id": "8b77f6ec61610162",
+  "party": {
+    "extension_id": "6",
+    "number": "301",
+    "name": "Ben Schulz"
+  },
+  "source": "api",
+  "started_at": "2026-12-05T09:14:03.120Z"
+}
+```
+
 ### Route points
 
 #### `route_point.call_offered`
@@ -1298,6 +1338,28 @@ A fax started its next page.
   "stage": "sending",
   "pages_done": 2,
   "page": 3
+}
+```
+
+### Reports
+
+#### `report.sent`
+
+A scheduled report was made and mailed to its recipients.
+
+```json
+{
+  "schedule_id": "3",
+  "name": "Support line, daily",
+  "report_id": "calls_by_extension",
+  "format": "pdf",
+  "kind": "schedule",
+  "run_id": "57",
+  "period_from": "2026-12-04T00:00:00.000Z",
+  "period_to": "2026-12-05T00:00:00.000Z",
+  "row_count": 24,
+  "recipient_count": 3,
+  "sent_at": "2026-12-05T09:14:03.120Z"
 }
 ```
 

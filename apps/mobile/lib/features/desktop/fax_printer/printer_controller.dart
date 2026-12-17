@@ -779,7 +779,9 @@ class FaxPrinterController extends Notifier<PrinterView> {
       }
       // Each printout is announced once on its way; opening it later goes through _open
       if (_announced.containsKey(job.id)) continue;
-      _announce(link, arrival.account!, job.id, why: 'printed');
+      final popup = _announce(link, arrival.account!, job.id, why: 'printed');
+      // Its first page may be drawn already when the app first hears of it
+      if (job.preview) popup.firstPage();
     }
   }
 

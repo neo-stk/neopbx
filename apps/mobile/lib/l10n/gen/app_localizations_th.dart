@@ -1624,13 +1624,13 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopFaxPopupCancelled => 'ยกเลิกการพิมพ์แล้ว';
 
   @override
-  String get desktopFaxPopupGetting => 'กำลังโหลดหน้า';
-
-  @override
   String get desktopFaxPopupMore => 'ตัวเลือกเพิ่มเติม';
 
   @override
   String get desktopFaxPopupPrintout => 'งานพิมพ์';
+
+  @override
+  String get desktopFaxPopupReceiving => 'กำลังรับงานพิมพ์';
 
   @override
   String get desktopFaxPreviewReadyOff => 'งานพิมพ์จะแสดงช้าลงประมาณหนึ่งวินาที';

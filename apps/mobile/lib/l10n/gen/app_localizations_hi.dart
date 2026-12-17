@@ -1630,13 +1630,13 @@ class AppLocalizationsHi extends AppLocalizations {
   String get desktopFaxPopupCancelled => 'प्रिंट रद्द कर दिया गया।';
 
   @override
-  String get desktopFaxPopupGetting => 'पृष्ठ लाए जा रहे हैं';
-
-  @override
   String get desktopFaxPopupMore => 'और विकल्प';
 
   @override
   String get desktopFaxPopupPrintout => 'प्रिंटआउट';
+
+  @override
+  String get desktopFaxPopupReceiving => 'प्रिंटआउट प्राप्त हो रहा है';
 
   @override
   String get desktopFaxPreviewReadyOff => 'प्रिंटआउट लगभग एक सेकंड बाद दिखते हैं।';

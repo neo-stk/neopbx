@@ -1628,13 +1628,13 @@ class AppLocalizationsCs extends AppLocalizations {
   String get desktopFaxPopupCancelled => 'Tisk byl zrušen.';
 
   @override
-  String get desktopFaxPopupGetting => 'Načítání stránek';
-
-  @override
   String get desktopFaxPopupMore => 'Další možnosti';
 
   @override
   String get desktopFaxPopupPrintout => 'Výtisk';
+
+  @override
+  String get desktopFaxPopupReceiving => 'Přijímá se výtisk';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Výtisky se zobrazí asi o sekundu později.';

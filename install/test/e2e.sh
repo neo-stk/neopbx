@@ -6,7 +6,9 @@
 # restored on a fresh install, purge.
 # It takes the host's ports 80, 443, 3376, 3377, 5060, 5061, 8088 and 10000-10999: run it on
 # a CI runner or inside a container with its own network (docker-in-docker),
-# never on a machine where other stacks use those ports.
+# never on a machine where other stacks use those ports. E2E_HTTPS_PORT and
+# E2E_HTTP_PORT move HTTPS and HTTP off 443 and 80, for a runner that holds
+# them: every install then starts from a settings file with those ports.
 #
 #   sudo install/test/e2e.sh IMAGES [installer options]
 #
@@ -28,6 +30,8 @@ SERVER=neopbx-server
 ASTERISK=neopbx-asterisk
 KEEPER=neopbx-sip-keeper
 BASE=http://127.0.0.1:3376
+HTTPS_PORT=${E2E_HTTPS_PORT:-443}
+HTTP_PORT=${E2E_HTTP_PORT:-80}
 
 step() { printf '\n=== %s\n' "$*"; }
 pass() { printf 'ok   %s\n' "$*"; }
@@ -130,7 +134,26 @@ rebuilt() {
 	docker save -o "$2" "$1"
 }
 
+# seed_env: with other ports than 443 and 80, the settings file a new
+# install starts from: the template with those ports (docs/install.md: an
+# existing .env is kept)
+seed_env() {
+	[ "$HTTPS_PORT" != 443 ] || [ "$HTTP_PORT" != 80 ] || return 0
+	[ ! -f "$DIR/.env" ] || return 0
+	mkdir -p "$DIR"
+	# The manager's template, from a shell of its own: sourcing it here
+	# would set this script's DIR and the rest
+	bash -c '. "$1" && env_template' _ "$repo/install/neopbx-docker.sh" |
+		sed -e "s/^NEOPBX_HTTPS_PORT=443$/NEOPBX_HTTPS_PORT=$HTTPS_PORT/" -e "s/^NEOPBX_HTTP_PORT=80$/NEOPBX_HTTP_PORT=$HTTP_PORT/" >"$DIR/.env"
+	if ! grep -qx "NEOPBX_HTTPS_PORT=$HTTPS_PORT" "$DIR/.env" || ! grep -qx "NEOPBX_HTTP_PORT=$HTTP_PORT" "$DIR/.env"; then
+		fail "the template no longer sets the HTTPS ports this test moves"
+	fi
+	chmod 0640 "$DIR/.env"
+	printf 'note HTTPS on %s and HTTP on %s, not 443 and 80\n' "$HTTPS_PORT" "$HTTP_PORT"
+}
+
 step "install"
+seed_env
 bash "$repo/install/install.sh" --images-from "$images" --yes "$@" 2>&1 | tee "$work/install.out"
 [ "$(health $SERVER)" = healthy ] || fail "the server is not healthy after the install"
 [ "$(health $ASTERISK)" = healthy ] || fail "Asterisk is not healthy after the install"
@@ -215,11 +238,13 @@ step "HTTPS and SIP over TLS with the server's certificate"
 	fail "Asterisk's copy of the certificate is $(mode $DIR/data/asterisk/etc/keys/neopbx-tls.pem)"
 docker exec "$SERVER" grep -Eq '^CapAmb:[[:space:]]*0000000000000400$' /proc/1/status ||
 	fail "the server does not hold NET_BIND_SERVICE alone: $(docker exec "$SERVER" grep '^Cap' /proc/1/status)"
-curl -fsSk https://127.0.0.1/api/health | grep '"status":"ok"' >/dev/null || fail "HTTPS on port 443 does not answer"
-redirect=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: pbx.example.com' http://127.0.0.1/users)
-[ "$redirect" = "301 https://pbx.example.com/users" ] || fail "port 80 answers $redirect"
+curl -fsSk "https://127.0.0.1:$HTTPS_PORT/api/health" | grep '"status":"ok"' >/dev/null || fail "HTTPS on port $HTTPS_PORT does not answer"
+redirect=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: pbx.example.com' "http://127.0.0.1:$HTTP_PORT/users")
+want_redirect="301 https://pbx.example.com/users"
+[ "$HTTPS_PORT" = 443 ] || want_redirect="301 https://pbx.example.com:$HTTPS_PORT/users"
+[ "$redirect" = "$want_redirect" ] || fail "port $HTTP_PORT answers $redirect"
 ast "pjsip show transports" | grep 'transport-tls' >/dev/null || fail "Asterisk has no TLS transport"
-pass "HTTPS on 443 and the redirect on 80; Asterisk's TLS transport with the certificate the server wrote"
+pass "HTTPS on $HTTPS_PORT and the redirect on $HTTP_PORT; Asterisk's TLS transport with the certificate the server wrote"
 # With HTTPS on, the plain port answers on this machine only (#857)
 lan=$(hostname -I 2>/dev/null | awk '{print $1}')
 if [ -n "$lan" ]; then
@@ -464,6 +489,7 @@ fi
 pass "containers gone, data and settings kept"
 
 step "install again over the kept data"
+seed_env
 bash "$repo/install/install.sh" --images-from "$images" --yes "$@" >"$work/install2.out" 2>&1 || {
 	cat "$work/install2.out"
 	fail "the second install failed"
@@ -501,6 +527,7 @@ docker exec "$SERVER" sh -c ': >>/etc/neopbx/settings.env' 2>/dev/null && fail "
 pass "a backup the server makes by itself holds the settings file, which the container cannot change"
 keep_logs
 bash "$manager" uninstall --purge --yes
+seed_env
 bash "$repo/install/install.sh" --images-from "$images" --yes "$@" >"$work/install3.out" 2>&1 || {
 	cat "$work/install3.out"
 	fail "the fresh install failed"
@@ -542,6 +569,7 @@ fi
 pass "no ERROR in either container's log outside the allow list ($(find "$logs" -name "*.log" | wc -l) logs)"
 
 step "the first-run setup asks for its code while no owner exists (#135)"
+seed_env
 bash "$repo/install/install.sh" --images-from "$images" --no-setup --yes "$@" >"$work/install4.out" 2>&1 || {
 	cat "$work/install4.out"
 	fail "the install with --no-setup failed"

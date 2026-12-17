@@ -1626,13 +1626,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopFaxPopupCancelled => 'أُلغيت الطباعة.';
 
   @override
-  String get desktopFaxPopupGetting => 'جارٍ جلب الصفحات';
-
-  @override
   String get desktopFaxPopupMore => 'خيارات إضافية';
 
   @override
   String get desktopFaxPopupPrintout => 'مطبوعة';
+
+  @override
+  String get desktopFaxPopupReceiving => 'جارٍ استلام المطبوعة';
 
   @override
   String get desktopFaxPreviewReadyOff => 'تظهر المطبوعات بعد نحو ثانية.';

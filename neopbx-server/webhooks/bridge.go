@@ -207,6 +207,88 @@ func AuditType(action string) string {
 	return ""
 }
 
+// The audit actions auditEvent turns into events of their own.
+const (
+	// auditReportSent is a scheduled report's run, whatever its status
+	// (reports.Scheduler.Send).
+	auditReportSent = "report_schedule.sent"
+	// auditMonitorStarted is a listen-in that started
+	// (supervisor.Service).
+	auditMonitorStarted = "call.monitor_started"
+	// reportRunSent is the status of a run whose mails were queued
+	// (reports.RunSent).
+	reportRunSent = "sent"
+)
+
+// auditEvent is the event with a payload of its own an audit entry makes,
+// "" for none: report.sent for a report's run that was sent (not one that
+// failed or was skipped), supervision.started for a listen-in, whisper or
+// barge that started.
+func (s *Service) auditEvent(ctx context.Context, r auditlog.Row) (string, any) {
+	switch r.Action {
+	case auditReportSent:
+		if text(r.Details["status"]) != reportRunSent {
+			return "", nil
+		}
+		return TypeReportSent, ReportSent{ScheduleID: r.TargetID, Name: text(r.Details["name"]), ReportID: text(r.Details["report_id"]),
+			Format: text(r.Details["format"]), Kind: text(r.Details["kind"]), RunID: text(r.Details["run_id"]),
+			PeriodFrom: detailTime(r.Details["period_from"]), PeriodTo: detailTime(r.Details["period_to"]),
+			RowCount: number(r.Details["rows"]), RecipientCount: number(r.Details["recipients"]), SentAt: r.At}
+	case auditMonitorStarted:
+		if !s.wants(ctx, TypeSupervisionStarted) {
+			return "", nil
+		}
+		started := detailTime(r.Details["at"])
+		if started.IsZero() {
+			started = r.At
+		}
+		sup := SupervisionAccount{SupervisionParty: s.extensionParty(ctx, text(r.Details["supervisor_extension_id"]))}
+		if r.ActorID != nil {
+			sup.AccountID, sup.Username = *r.ActorID, r.ActorName
+		}
+		return TypeSupervisionStarted, SupervisionStarted{CallID: text(r.Details["monitor_call_id"]), Mode: text(r.Details["mode"]),
+			Supervisor: sup, TargetCallID: r.TargetID, Party: s.extensionParty(ctx, text(r.Details["extension_id"])),
+			Source: text(r.Details["source"]), StartedAt: started}
+	}
+	return "", nil
+}
+
+// extensionParty names an extension by its id: its number and name now,
+// only the id when it is gone.
+func (s *Service) extensionParty(ctx context.Context, id string) SupervisionParty {
+	p := SupervisionParty{ExtensionID: id}
+	if n, ok := ParseID(id); ok {
+		_ = s.o.DB.QueryRow(ctx, `SELECT number, name FROM extensions WHERE id = ?`, n).Scan(&p.Number, &p.Name)
+	}
+	return p
+}
+
+// text is a detail of an audit entry as text.
+func text(v any) string {
+	switch v := v.(type) {
+	case string:
+		return v
+	case float64:
+		return strconv.FormatFloat(v, 'f', -1, 64)
+	}
+	return ""
+}
+
+// number is a detail of an audit entry as a whole number.
+func number(v any) int {
+	f, _ := v.(float64)
+	return int(f)
+}
+
+// detailTime is a time an audit entry's details hold, zero for none.
+func detailTime(v any) httpx.Time {
+	t, err := httpx.ParseTime(text(v))
+	if err != nil {
+		return httpx.Time{}
+	}
+	return httpx.TimeOf(t)
+}
+
 // FollowAudit hands out the audit entries written since the last call:
 // each as audit.entry, and the account and security ones also as their
 // own type. The first call starts at the newest entry, so the history is
@@ -248,6 +330,9 @@ func (s *Service) FollowAudit(ctx context.Context) {
 			s.Emit(ctx, TypeAuditEntry, dept, r)
 			if t := AuditType(r.Action); t != "" {
 				s.Emit(ctx, t, dept, r)
+			}
+			if t, data := s.auditEvent(ctx, r); t != "" {
+				s.Emit(ctx, t, dept, data)
 			}
 		}
 		cursor = last

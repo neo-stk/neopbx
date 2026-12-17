@@ -730,6 +730,31 @@
         "type": "queue.changed"
        },
        {
+        "description": "Someone started to listen in on a call, to whisper to the agent or to barge in.",
+        "example": {
+         "call_id": "<id>",
+         "mode": "listen",
+         "party": {
+          "extension_id": "<id>",
+          "name": "Ben Schulz",
+          "number": "301"
+         },
+         "source": "api",
+         "started_at": "<time>",
+         "supervisor": {
+          "account_id": "<id>",
+          "extension_id": "<id>",
+          "name": "Clara Fernhill",
+          "number": "200",
+          "username": "clara"
+         },
+         "target_call_id": "<id>"
+        },
+        "group": "supervision",
+        "subscribable": true,
+        "type": "supervision.started"
+       },
+       {
         "description": "A call waits at a route point for an application.",
         "example": {
          "call": {
@@ -1038,6 +1063,25 @@
         "type": "fax.page"
        },
        {
+        "description": "A scheduled report was made and mailed to its recipients.",
+        "example": {
+         "format": "pdf",
+         "kind": "schedule",
+         "name": "Support line, daily",
+         "period_from": "<time>",
+         "period_to": "<time>",
+         "recipient_count": 3,
+         "report_id": "<id>",
+         "row_count": 24,
+         "run_id": "<id>",
+         "schedule_id": "<id>",
+         "sent_at": "<time>"
+        },
+        "group": "reports",
+        "subscribable": true,
+        "type": "report.sent"
+       },
+       {
         "description": "An account was created.",
         "example": {
          "action": "account.created",
@@ -1293,9 +1337,9 @@
         "type": "webhook.test"
        }
       ],
-      "limit": 35,
+      "limit": 37,
       "offset": 0,
-      "total": 35
+      "total": 37
      },
      "success": true
     }

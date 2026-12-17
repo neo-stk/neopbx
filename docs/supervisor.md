@@ -105,7 +105,8 @@ Every session writes `call.monitor_started`, `call.monitor_mode_changed`, `call.
 supervisor's account as the actor, the call listened to as the target and the supervisor's
 extension, the party, the mode and the source (`dial_code`, `api`) in the details. The API adds
 `call.monitor_requested`, `call.monitor_mode_set` and `call.monitor_stopped` with the person who
-asked. `settings.monitor_updated` records the tone setting.
+asked. `settings.monitor_updated` records the tone setting. A session that started is also the
+webhook event `supervision.started` ([webhooks.md](webhooks.md)).
 
 ## Queue supervisors
 

@@ -534,7 +534,7 @@ final class DesktopWindowPlugin: NSObject, FlutterPlugin {
   }
 
   /// The smallest the window may be made while it is a window.
-  static let minimum = NSSize(width: 416, height: 480)
+  static let minimum = NSSize(width: 416, height: 560)
 
   /// macOS counts from the bottom of the menu bar screen; the app's frames
   /// are [left, top, right, bottom] from its top.

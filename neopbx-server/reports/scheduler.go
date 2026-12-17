@@ -227,7 +227,8 @@ func (s *Scheduler) Send(ctx context.Context, sched Schedule, kind string) (Sche
 		return auditlog.Write(ctx, tx, auditlog.Actor{Via: auditlog.ViaSystem}, auditlog.Entry{Action: "report_schedule.sent",
 			TargetType: "report_schedule", TargetID: strconv.FormatInt(sched.ID, 10), DepartmentID: sched.DepartmentID,
 			Details: map[string]any{"kind": kind, "status": run.Status, "error": run.Error, "recipients": run.RecipientCount, "rows": run.RowCount,
-				"report_id": sched.ReportID}})
+				"report_id": sched.ReportID, "name": sched.Name, "format": sched.Format, "run_id": strconv.FormatInt(id, 10),
+				"period_from": httpx.ISOTime(run.PeriodFrom.Time), "period_to": httpx.ISOTime(run.PeriodTo.Time)}})
 	})
 	if err != nil {
 		return run, err

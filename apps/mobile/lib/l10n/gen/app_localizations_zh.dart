@@ -1619,13 +1619,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopFaxPopupCancelled => '打印已取消。';
 
   @override
-  String get desktopFaxPopupGetting => '正在获取页面';
-
-  @override
   String get desktopFaxPopupMore => '更多选项';
 
   @override
   String get desktopFaxPopupPrintout => '打印件';
+
+  @override
+  String get desktopFaxPopupReceiving => '正在接收打印件';
 
   @override
   String get desktopFaxPreviewReadyOff => '打印内容的显示会晚约一秒。';
@@ -6115,13 +6115,13 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get desktopFaxPopupCancelled => '已取消列印。';
 
   @override
-  String get desktopFaxPopupGetting => '正在取得頁面';
-
-  @override
   String get desktopFaxPopupMore => '更多選項';
 
   @override
   String get desktopFaxPopupPrintout => '列印文件';
+
+  @override
+  String get desktopFaxPopupReceiving => '正在接收列印文件';
 
   @override
   String get desktopFaxPreviewReadyOff => '列印內容的顯示會晚約一秒。';
