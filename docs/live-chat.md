@@ -159,7 +159,10 @@ that names it.
 - **Limits.** A session uploads at most 10 files in all (429 `widget_files_too_many`) and 5 a
   minute, and an address at most 30 an hour across its sessions and the server's widgets
   (429 `widget_files_rate_limited`, IPv6 per `/64`). The server reads at most 4 visitor uploads at
-  once. Refused files count too. The numbers are constants in `widget/limits.go`.
+  once, one of them per address. A form must say its length (a browser's always does; 400
+  `widget_body_invalid` otherwise), and its read may take 15 seconds plus the time that length
+  needs at 128 KB/s, at most 5 minutes, so a slow sender cannot hold a slot long. Refused files
+  count too. The numbers are constants in `widget/limits.go` and the route.
 - **Sending.** `POST w/{key}/messages` takes `files`, at most 5 ids of the session's uploads; a
   message with files may have no text, and the visitor's own copy then names the files. Each file
   must be an upload of the same session that no message took yet, or the whole message is refused

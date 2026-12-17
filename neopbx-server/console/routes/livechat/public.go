@@ -312,10 +312,18 @@ func (p *public) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	limit := st.MaxFileBytes + uploadOverhead
+	// A browser's form always says its length; the read may take as long
+	// as that length needs at a slow line, so a sender that announces a
+	// small file cannot hold an upload slot long.
+	if r.ContentLength <= 0 {
+		fail(w, r, "", widget.ErrBodyInvalid)
+		return
+	}
 	if r.ContentLength > limit {
 		fail(w, r, "", widget.ErrBodyTooLarge)
 		return
 	}
+	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(uploadTime(r.ContentLength)))
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	mr := multipart.NewReader(r.Body, params["boundary"])
 	// The token comes first, so a request without a session is refused
@@ -347,8 +355,6 @@ func (p *public) upload(w http.ResponseWriter, r *http.Request) {
 		if part.FormName() != "file" || name == "" {
 			return "", nil, widget.ErrBodyInvalid
 		}
-		// A large file may take longer than the pipeline's 30 seconds.
-		_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(5 * time.Minute))
 		data, err := io.ReadAll(io.LimitReader(part, st.MaxFileBytes+1))
 		if err != nil {
 			return "", nil, readError(err)
@@ -370,6 +376,16 @@ func (p *public) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kit.Created(w, r, f)
+}
+
+// uploadRate is the slowest line an upload's read time is reckoned for.
+const uploadRate = 128 << 10
+
+// uploadTime is how long reading an upload of n bytes may take: 15
+// seconds and the time n needs at uploadRate, at most 5 minutes.
+func uploadTime(n int64) time.Duration {
+	d := 15*time.Second + time.Duration(n/uploadRate)*time.Second
+	return min(d, 5*time.Minute)
 }
 
 // readError is the refusal of a body that could not be read: too large

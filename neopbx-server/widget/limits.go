@@ -22,6 +22,10 @@ const (
 	// for all widgets; each is held in memory up to the chat's largest
 	// file.
 	UploadsAtOnce = 4
+	// UploadsPerAddressAtOnce is how many of those one client address may
+	// hold, so a few slow senders cannot take every slot (with the read
+	// time the route allows for the announced length).
+	UploadsPerAddressAtOnce = 1
 )
 
 // counters are the widget's limits: fixed windows per key ("session|<widget>|<address>")

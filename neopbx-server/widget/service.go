@@ -948,10 +948,11 @@ func (s *Service) Upload(ctx context.Context, w Widget, x Session, v Visitor, re
 		!s.limits.take("file-address|"+addressKey(v.Address), FilesPerHourPerAddress, time.Hour) {
 		return File{}, ErrFilesRateLimited
 	}
-	if !s.limits.hold("uploads", UploadsAtOnce) {
-		return File{}, ErrFilesRateLimited
+	release, err := s.uploadSlot(v)
+	if err != nil {
+		return File{}, err
 	}
-	defer s.limits.release("uploads")
+	defer release()
 	name, data, err := read()
 	if err != nil {
 		return File{}, err
@@ -963,6 +964,23 @@ func (s *Service) Upload(ctx context.Context, w Widget, x Session, v Visitor, re
 	}
 	s.touch(ctx, sid, "", "")
 	return f, nil
+}
+
+// uploadSlot holds one of the UploadsAtOnce reads of the server and one of
+// the visitor's address; release gives both back.
+func (s *Service) uploadSlot(v Visitor) (release func(), err error) {
+	key := "upload-address|" + addressKey(v.Address)
+	if !s.limits.hold(key, UploadsPerAddressAtOnce) {
+		return nil, ErrFilesRateLimited
+	}
+	if !s.limits.hold("uploads", UploadsAtOnce) {
+		s.limits.release(key)
+		return nil, ErrFilesRateLimited
+	}
+	return func() {
+		s.limits.release("uploads")
+		s.limits.release(key)
+	}, nil
 }
 
 func (s *Service) message(ctx context.Context, id int64) (Message, error) {

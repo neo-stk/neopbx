@@ -31,6 +31,13 @@ type formPart struct {
 // header, the page's Origin, no cookie.
 func (c *client) form(path string, parts ...formPart) answer {
 	c.t.Helper()
+	return c.formSized(path, true, parts...)
+}
+
+// formSized is form; unsized sends it without its length, as a chunked
+// body would come.
+func (c *client) formSized(path string, sized bool, parts ...formPart) answer {
+	c.t.Helper()
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	for _, p := range parts {
@@ -48,6 +55,9 @@ func (c *client) form(path string, parts ...formPart) answer {
 	r := httptest.NewRequest("POST", path, &body)
 	r.RemoteAddr = net.JoinHostPort(c.ip, "40000")
 	r.Header.Set("Content-Type", mw.FormDataContentType())
+	if !sized {
+		r.ContentLength = -1
+	}
 	for k, v := range c.headers {
 		r.Header.Set(k, v)
 	}
@@ -197,6 +207,8 @@ func TestLiveChatVisitorUploadsAreRefused(t *testing.T) {
 		}{
 			{"a guessed token", lf.upload(v, strings.Repeat("A", len(token)), "a.png", pic), 404, "widget_session_not_found"},
 			{"no token", v.form(path, filePart("a.png", pic)), 400, "widget_body_invalid"},
+			// A browser's form says its length; one without it gets no upload slot
+			{"no length", v.formSized(path, false, tokenPart(token), filePart("a.png", pic)), 400, "widget_body_invalid"},
 			{"the file before the token", v.form(path, filePart("a.png", pic), tokenPart(token)), 400, "widget_body_invalid"},
 			{"two files", v.form(path, tokenPart(token), filePart("a.png", pic), filePart("b.png", pic)), 400, "widget_body_invalid"},
 			{"a field for the file", v.form(path, tokenPart(token), formPart{field: "file", data: pic}), 400, "widget_body_invalid"},
