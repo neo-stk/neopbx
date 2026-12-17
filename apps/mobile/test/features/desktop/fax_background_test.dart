@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,9 +10,11 @@ import 'package:neopbx/features/desktop/desktop_link.dart';
 import 'package:neopbx/features/desktop/fax_printer/printer_link.dart';
 
 class _Commands implements BackgroundCommands {
-  _Commands(this.result);
+  _Commands(this.result, {this.known = 'b2'});
 
   final BackgroundStart result;
+  final String? known;
+  final hashed = Completer<String>();
   final calls = <String>[];
 
   @override
@@ -30,7 +33,10 @@ class _Commands implements BackgroundCommands {
   }
 
   @override
-  Future<String> version() async => 'b2';
+  Future<String> version() => known != null ? Future.value(known) : hashed.future;
+
+  @override
+  String? knownVersion() => known;
 }
 
 class _Link implements PrinterLink {
@@ -114,6 +120,23 @@ void main() {
       elevated = link?.backgroundElevated;
       return (link: link, calls: commands.calls, elevated: elevated);
     }
+
+    test("follows a running program of another build at once while this build's version is not known yet", () async {
+      final commands = _Commands(BackgroundStart.started, known: null);
+      final running = _Link()..version = 'old-build';
+      // The hash of this build's copy never comes during the start: the start does not wait for it (#2401)
+      final link = await choosePrinter(
+        wanted: true,
+        backgroundOn: true,
+        hasState: true,
+        background: commands,
+        attach: () async => (link: running, version: 'old-build'),
+        start: ({required elevated}) async => fail('started its own'),
+      );
+      expect(link, same(running));
+      expect(running.quits, 0);
+      expect(commands.calls, isEmpty);
+    });
 
     test('starts the printer at sign-in and follows it', () async {
       final agent = _Link();

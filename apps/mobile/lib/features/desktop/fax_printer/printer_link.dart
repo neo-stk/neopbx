@@ -704,6 +704,9 @@ abstract interface class BackgroundCommands {
   String get elsewhereHost;
   Future<bool> off();
   Future<String> version();
+
+  /// [version] once it is known, else null: the printer's start does not wait for it (#2401).
+  String? knownVersion();
 }
 
 /// Which printer program the app uses (#1720, docs/desktop-fax.md): the
@@ -731,7 +734,9 @@ Future<PrinterLink?> choosePrinter({
 
   final attached = await attach();
   if (attached != null) {
-    final own = await background.version();
+    // A program of another build goes when it holds nothing. Its version is not waited for: until it is
+    // known the app follows the program, and replaces it once that holds nothing (#2401)
+    final own = background.knownVersion() ?? '';
     final replace = !atSignIn || (wanted && own.isNotEmpty && attached.version != own);
     if (!replace || !await attached.link.quitAgent()) return follow(attached.link);
     if (!atSignIn) await background.off();
@@ -847,9 +852,13 @@ class BackgroundPrinter implements BackgroundCommands {
   /// This app's build of the program, as agent.json names it: hashed once per start, off the app's
   /// thread, so a print that started the app is not held up by it (#2401).
   @override
-  Future<String> version() => _versions[program] ??= _hash(program);
+  Future<String> version() => _versions[program] ??= _hash(program).then((v) => _known[program] = v);
+
+  @override
+  String? knownVersion() => _known[program];
 
   static final _versions = <String, Future<String>>{};
+  static final _known = <String, String>{};
 
   static Future<String> _hash(String program) => Isolate.run(() {
     try {

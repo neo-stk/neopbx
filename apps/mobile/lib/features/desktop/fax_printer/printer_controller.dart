@@ -609,10 +609,20 @@ class FaxPrinterController extends Notifier<PrinterView> {
         return;
       }
       faxPrinterLog('start', kind: started.background ? 'background' : 'own');
-      final own = started.background ? (await ref.read(backgroundPrinterProvider)()?.version() ?? '') : '';
-      _otherBuild = own.isNotEmpty && started.version.isNotEmpty && started.version != own;
-      if (_otherBuild) faxPrinterLog('start', kind: 'other_build');
+      _otherBuild = false;
       _link = started;
+      // Whether the program at sign-in is another build: known once this build's copy is hashed, off the
+      // printer's start (#2401); after the printer's next event, one that holds nothing makes way for this build's
+      final version = started.background ? ref.read(backgroundPrinterProvider)()?.version() : null;
+      if (version != null && started.version.isNotEmpty) {
+        unawaited(
+          version.then((own) {
+            if (_disposed || _link != started || own.isEmpty || own == started.version) return;
+            _otherBuild = true;
+            faxPrinterLog('start', kind: 'other_build');
+          }),
+        );
+      }
       // The program knows the setting from its own start only at sign-in; each link hears it
       unawaited(_tellPreviewReady(started));
       // Printouts the program before held when the app went away without a decision: said once, by count

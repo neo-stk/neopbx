@@ -3200,6 +3200,9 @@ class _Background implements BackgroundCommands {
 
   @override
   Future<String> version() async => build;
+
+  @override
+  String? knownVersion() => build;
 }
 
 class _Locked extends AppLockGuard {
