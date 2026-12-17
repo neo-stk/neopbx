@@ -335,11 +335,11 @@ void main() {
     await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
     inFront = true;
 
-    // 8e runs on main and nightly (about a minute and a half): ci.yml sets
-    // the restart command there only
+    // 8e runs nightly and in runs started by hand: ci.yml sets the restart
+    // command there only
     final restartable = (await control.get('/step/restart-server'))['available'] == true;
     if (!restartable) {
-      debugPrint('desktop calling: 8e skipped, the server restart cases run on main and nightly');
+      debugPrint('desktop calling: 8e skipped, the server restart cases run nightly');
     } else {
       // 8e. The server restarts as an update does it (#2311). The SIP keeper
       // holds Asterisk's side of the app's connection, so a call goes on with
@@ -478,6 +478,10 @@ void main() {
         label: 'registered after the stall',
         timeout: const Duration(seconds: 40),
       );
+      // The app shows as registered through the whole restart; B calls once
+      // Asterisk itself has the device online again, or Asterisk, just back
+      // from its pause, answers B with 503
+      await pumpWhileWaiting(tester, control.post('/verify/registered', <String, Object?>{'device_id': deviceId}));
       await control.post('/step/call-from-b', const <String, Object?>{'target': '200'});
       await waitUntil(tester, () => callService.current?.phase == CallPhase.incoming, label: 'ringing after the stall');
       await tester.tap(find.text('Answer'));
