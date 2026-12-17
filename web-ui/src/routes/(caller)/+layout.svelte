@@ -272,6 +272,11 @@
 	}
 
 	onMount(() => {
+		// The narrow layout shows the logo only once the window narrows,
+		// maybe while the server restarts (#2372): both files load now, so
+		// the browser has them then
+		for (const background of ['light', 'dark'])
+			new Image().src = link(`/img/brand/logo-on-${background}.svg`);
 		let offDesktop: () => void = () => undefined;
 		let offFollow: () => void = () => undefined;
 		const offViewport = viewport.watch();
