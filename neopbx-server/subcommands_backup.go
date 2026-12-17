@@ -28,11 +28,11 @@ import (
 
 func init() {
 	subcommands["backup"] = subcommand{
-		usage: "backup [--passphrase-file FILE] [--name NAME] [--leave-out GROUPS] [--env-file FILE] [--out DIR] | backup list   make a backup, or list them",
+		usage: "backup [--passphrase-file FILE] [--name NAME] [--leave-out GROUPS] [--env-file FILE] [--out DIR] | backup list | backup changes FILE   make a backup, list them, or count what a restore of FILE takes out",
 		run:   func(args []string, stdout, stderr io.Writer) int { return runBackup(args, os.Stdin, stdout, stderr) },
 	}
 	subcommands["restore"] = subcommand{
-		usage: "restore FILE [--passphrase-file FILE] [--secret-file FILE] [--yes] [--at-next-start] | restore --status   restore a backup, or say how the latest restore ended",
+		usage: "restore FILE [--passphrase-file FILE] [--secret-file FILE] [--yes] [--at-next-start] [--database-as-is] | restore --status   restore a backup, or say how the latest restore ended",
 		run:   func(args []string, stdout, stderr io.Writer) int { return runRestore(args, os.Stdin, stdout, stderr) },
 	}
 }
@@ -60,6 +60,9 @@ func readSecretArg(path string, stdin io.Reader) (string, error) {
 func runBackup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "list" {
 		return runBackupList(args[1:], stdout, stderr)
+	}
+	if len(args) > 0 && args[0] == "changes" {
+		return runBackupChanges(args[1:], stdout, stderr)
 	}
 	fs := flag.NewFlagSet("backup", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -213,6 +216,76 @@ func runBackupList(args []string, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
+// restoreAsIs restores file without opening the current database: it may
+// not open (a migration that failed, a database from a newer release, a
+// damaged file). Instead of a safety backup the database is kept as it
+// lies, copied as files or by pg_dump.
+func restoreAsIs(ctx context.Context, cfg *config.Config, file, pass, secret string, stdout, stderr io.Writer) int {
+	env := backup.Env{Config: cfg, Version: version()}
+	staged, err := backup.Stage(ctx, env, file, backup.StageOptions{Passphrase: pass, Secret: secret})
+	if err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", restoreHint(err))
+		return exitFailed
+	}
+	kept, err := backup.CopyDatabaseAsIs(ctx, env)
+	if err != nil {
+		_ = backup.Cancel(cfg.DataDir)
+		fmt.Fprintf(stderr, "neopbx-server: %v; nothing was restored\n", err)
+		return exitFailed
+	}
+	fmt.Fprintf(stdout, "Kept the database as it was in %s.\n", kept)
+	plan, err := backup.Prepare(ctx, env, staged, "")
+	if err == nil {
+		plan.RequestedBy = localActor().Name
+		err = backup.SavePlan(cfg.DataDir, plan)
+	}
+	if err != nil {
+		_ = backup.Cancel(cfg.DataDir)
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+		return exitFailed
+	}
+	res, err := backup.Apply(ctx, env)
+	if err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+		return exitFailed
+	}
+	fmt.Fprintf(stdout, "Restored %s from %s. Start the server: it updates the database, ends every session and writes Asterisk's configuration.\n",
+		res.Backup.ID, res.Backup.CreatedAt.UTC().Format("2006-01-02T15:04:05.000Z"))
+	printLeftOut(stdout, res.Backup.SkippedPostgresLines, res.Backup.AdjustedPostgresSequences)
+	return exitOK
+}
+
+// runBackupChanges prints, a line each as KEY=COUNT, what the database
+// holds from after the backup FILE was made: what a restore of it takes
+// out. The Docker manager's rollback names it before it asks.
+func runBackupChanges(args []string, stdout, stderr io.Writer) int {
+	if len(args) != 1 {
+		fmt.Fprintln(stderr, "usage: neopbx-server "+subcommands["backup"].usage)
+		return exitUsage
+	}
+	m, err := backup.ReadManifest(args[0])
+	if err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+		return exitFailed
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	_, db, ok := backupStore(ctx, stderr)
+	if !ok {
+		return exitFailed
+	}
+	defer db.Close()
+	changes, err := backup.ChangesSince(ctx, db, m.CreatedAt)
+	if err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+		return exitFailed
+	}
+	for _, c := range changes {
+		fmt.Fprintf(stdout, "%s=%d\n", c.Key, c.Count)
+	}
+	return exitOK
+}
+
 func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("restore", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -220,6 +293,7 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	secretFile := fs.String("secret-file", "", "the old server's secret file, for a backup without keys made by another server")
 	yes := fs.Bool("yes", false, "replace a server that has accounts (a safety backup is made first)")
 	later := fs.Bool("at-next-start", false, "prepare the restore while the server runs; it swaps it in at its next start")
+	asIs := fs.Bool("database-as-is", false, "for a database the server cannot open (an update whose migration failed): keep it as it lies, copied as files or by pg_dump, instead of a safety backup; needs --yes and a stopped server")
 	if len(args) == 1 && (args[0] == "--status" || args[0] == "-status") {
 		return restoreStatus(stdout, stderr)
 	}
@@ -264,6 +338,17 @@ func runRestore(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return exitFailed
 	}
 	defer lock.Release()
+	if *asIs {
+		switch {
+		case lock == nil || *later:
+			fmt.Fprintln(stderr, "neopbx-server: --database-as-is restores into a stopped server only, not with --at-next-start.")
+			return exitFailed
+		case !*yes:
+			fmt.Fprintln(stderr, "neopbx-server: --database-as-is replaces the database without opening it to count its accounts; add --yes to do it.")
+			return exitUsage
+		}
+		return restoreAsIs(ctx, cfg, file, pass, secret, stdout, stderr)
+	}
 
 	cfg, db, ok := backupStore(ctx, stderr)
 	if !ok {
