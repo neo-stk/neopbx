@@ -217,15 +217,24 @@ a key, a signature that does not check, a manifest for another version or a down
 not match, it installs nothing. It installs only when no call runs (docs/mobile.md).
 
 
-A tag `desktop-vX.Y.Z` starts the workflow Desktop
-release (`.github/workflows/desktop-release.yml`). It builds the packages on Windows (installer and
-MSI), macOS (disk image) and Linux (deb, rpm, AppImage) with that version as build name and
-`NEOPBX_VERSION` (`apps/mobile/tool/desktop_release_build.sh`), writes and signs the manifest with
-`releasesign desktop`, checks it with `releasesign desktop-verify` against the public key the app
-carries, and publishes the release. It refuses to go on without the secret `RELEASE_SIGNING_KEY`.
-Each installer writes the package's kind next to the program (`package-kind`), which tells the app
-which package of the release to take. The deb, rpm and MSI take no pre-release versions, so there are no
-pre-release desktop releases yet; the manifest says `prerelease: false`.
+A tag `desktop-vX.Y.Z` on a commit of main starts the workflow Desktop release
+(`.github/workflows/desktop-release.yml`); a tag on any other commit is refused. Each system builds in
+a job of its own (`.github/workflows/desktop-release-build.yml`, no secrets): Windows (installer and
+MSI), macOS (disk image) and Linux (deb, rpm, AppImage), with that version as build name and
+`NEOPBX_VERSION` (`apps/mobile/tool/desktop_release_build.sh`). Each job prints its packages' SHA-256
+sums as its output. The sign job takes each system's artifact by its name and checks it with
+`apps/mobile/tool/desktop_release_check.sh`: exactly that system's packages (`releasesign
+desktop-names`), with the sums its job printed. Only then does it write and sign the manifest with
+`releasesign desktop`, which needs the full set of six packages and nothing else, check it with
+`releasesign desktop-verify` against the public key the app carries, and publish the release. The
+release is not marked as the repo's latest; that stays the server's. The workflow refuses to go on
+without the secret `RELEASE_SIGNING_KEY`, which only the key test and the signing step read, on a tag
+push. `.github/ci/test_ci.py` keeps these rules.
+
+Each installer writes the package's kind next to the program (`package-kind`, `appimage` inside the
+AppImage), which tells the app which package of the release to take. An AppImage replaces its own file
+(`APPIMAGE`) only while the program runs from that image. The deb, rpm and MSI take no pre-release
+versions, so there are no pre-release desktop releases yet; the manifest says `prerelease: false`.
 
 Started by hand (Run workflow, a version to try), the same workflow is a dry run: the same build,
 signed with a key made for the run and checked with it, kept as the artifact `desktop-release`.

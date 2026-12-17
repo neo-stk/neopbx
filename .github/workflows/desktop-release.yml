@@ -1,9 +1,14 @@
-# The desktop app's release (#1519, docs/updates.md): on a tag desktop-vX.Y.Z,
-# the packages for Windows, macOS and Linux built with that version, the
+# The desktop app's release (#1519, docs/updates.md): on a tag desktop-vX.Y.Z
+# of a commit on main, the packages for Windows, macOS and Linux built with
+# that version, each system in a job of its own (desktop-release-build.yml)
+# that prints its packages' sums; the sign job takes each system's artifact by
+# its name, checks it holds that system's full set with those sums
+# (apps/mobile/tool/desktop_release_check.sh), and only then writes the
 # manifest.json and manifest.json.sig the app's updater reads, signed with the
-# release key (the secret RELEASE_SIGNING_KEY) and checked against
-# neopbx-server/updater/release-key.pub as the app checks them, and the
-# release published with all of it. A release is never published unsigned.
+# release key (the secret RELEASE_SIGNING_KEY, in the signing step alone) and
+# checked against neopbx-server/updater/release-key.pub as the app checks them.
+# The release is published with all of it, not as the repo's latest release
+# (that stays the server's). A release is never published unsigned.
 #
 # Started by hand it is a dry run: the same build and manifest, signed with a
 # key made for the run and checked with it, kept as the artifact
@@ -37,9 +42,10 @@ jobs:
       publish: ${{ steps.v.outputs.publish }}
       commit: ${{ steps.v.outputs.commit }}
     steps:
+      # The whole history: a tag's commit must be on main
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          fetch-depth: 1
+          fetch-depth: 0
 
       - name: The version
         id: v
@@ -55,8 +61,14 @@ jobs:
             echo "::error::$v is no version X.Y.Z"
             exit 1
           fi
+          commit=$(git rev-parse HEAD)
+          # A release is built from reviewed code only: the tag's commit is on main
+          if [ "$publish" = true ] && ! git merge-base --is-ancestor "$commit" origin/main; then
+            echo "::error::$REF names $commit, which is not on main."
+            exit 1
+          fi
           pre=false
-          { echo "version=$v"; echo "prerelease=$pre"; echo "publish=$publish"; echo "commit=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
+          { echo "version=$v"; echo "prerelease=$pre"; echo "publish=$publish"; echo "commit=$commit"; } >> "$GITHUB_OUTPUT"
 
       - name: The signing key exists
         if: steps.v.outputs.publish == 'true'
@@ -72,94 +84,36 @@ jobs:
             exit 1
           fi
 
-  packages:
+  # Each system in a job of its own: its sums are its output alone
+  linux:
     needs: check
-    name: packages (${{ matrix.part }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - part: linux
-            os: ubuntu-latest
-          - part: windows
-            os: windows-latest
-          - part: macos
-            os: macos-latest
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ needs.check.outputs.commit }}
+    uses: ./.github/workflows/desktop-release-build.yml
+    with:
+      part: linux
+      runner: ubuntu-latest
+      version: ${{ needs.check.outputs.version }}
+      commit: ${{ needs.check.outputs.commit }}
 
-      - uses: ./.github/actions/go
+  windows:
+    needs: check
+    uses: ./.github/workflows/desktop-release-build.yml
+    with:
+      part: windows
+      runner: windows-latest
+      version: ${{ needs.check.outputs.version }}
+      commit: ${{ needs.check.outputs.commit }}
 
-      - uses: ./.github/actions/flutter
-        with:
-          flutter-version-file: apps/mobile/pubspec.yaml
-          cache: true
-          pub-cache: true
-
-      - name: Build tools and packaging tools
-        if: matrix.part == 'linux'
-        uses: ./.github/actions/apt
-        with:
-          packages: >-
-            clang cmake ninja-build pkg-config
-            libgtk-3-dev libsecret-1-dev libpulse-dev libblkid-dev liblzma-dev
-            rpm libfuse2t64
-
-      # appimagetool and the AppImage runtime, pinned by their SHA-256 (as in CI)
-      - name: appimagetool
-        if: matrix.part == 'linux'
-        run: |
-          bin="$RUNNER_TEMP/appimage"
-          mkdir -p "$bin"
-          curl -fsSL -o "$bin/appimagetool" \
-            https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
-          curl -fsSL -o "$bin/runtime" \
-            https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
-          sha256sum -c - <<EOF
-          ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $bin/appimagetool
-          2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  $bin/runtime
-          EOF
-          chmod +x "$bin/appimagetool"
-          {
-            echo "APPIMAGETOOL=$bin/appimagetool"
-            echo "APPIMAGE_RUNTIME=$bin/runtime"
-          } >> "$GITHUB_ENV"
-
-      - name: NSIS and WiX
-        if: matrix.part == 'windows'
-        run: |
-          if ! command -v makensis >/dev/null && [ ! -f "/c/Program Files (x86)/NSIS/makensis.exe" ]; then
-            choco install nsis --version=3.11 --no-progress -y
-          fi
-          dotnet tool install --global wix --version 5.0.2
-          echo "$USERPROFILE/.dotnet/tools" >> "$GITHUB_PATH"
-
-      - name: Packages
-        working-directory: apps/mobile
-        run: flutter pub get --enforce-lockfile
-
-      - name: The release build, packaged
-        working-directory: apps/mobile
-        env:
-          VERSION: ${{ needs.check.outputs.version }}
-        run: bash tool/desktop_release_build.sh "$VERSION"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: desktop-release-${{ matrix.part }}
-          path: apps/mobile/build/packages/
-          if-no-files-found: error
-          retention-days: 7
+  macos:
+    needs: check
+    uses: ./.github/workflows/desktop-release-build.yml
+    with:
+      part: macos
+      runner: macos-latest
+      version: ${{ needs.check.outputs.version }}
+      commit: ${{ needs.check.outputs.commit }}
 
   sign:
-    needs: [check, packages]
+    needs: [check, linux, windows, macos]
     name: sign, check and publish
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -172,11 +126,41 @@ jobs:
 
       - uses: ./.github/actions/go
 
+      # Built and its modules checked before any key is in reach; the signing steps run this binary
+      - name: releasesign
+        working-directory: neopbx-server
+        run: go mod verify && go build -o "$RUNNER_TEMP/releasesign" ./cmd/releasesign
+
+      # Each system's artifact by its exact name, into a folder of its own
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          pattern: desktop-release-*
-          path: dist
-          merge-multiple: true
+          name: desktop-release-linux
+          path: parts/linux
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: desktop-release-windows
+          path: parts/windows
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: desktop-release-macos
+          path: parts/macos
+
+      # Before anything is signed: each folder holds its system's full set and nothing else, with the
+      # sums its build job printed (apps/mobile/tool/desktop_release_check.sh)
+      - name: Each system's packages, as its build job made them
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          SUMS_LINUX: ${{ needs.linux.outputs.sums }}
+          SUMS_WINDOWS: ${{ needs.windows.outputs.sums }}
+          SUMS_MACOS: ${{ needs.macos.outputs.sums }}
+        run: |
+          for part in linux windows macos; do
+            var="SUMS_${part^^}"
+            SUMS="${!var}" NAMES="$("$RUNNER_TEMP/releasesign" desktop-names -version "$VERSION" -os "$part")" \
+              bash apps/mobile/tool/desktop_release_check.sh "parts/$part" "$part"
+          done
+          mkdir dist
+          mv parts/linux/* parts/windows/* parts/macos/* dist/
 
       - name: Signed with the release key, and checked as the app checks it
         if: needs.check.outputs.publish == 'true'
@@ -189,8 +173,8 @@ jobs:
         run: |
           flags=()
           if [ "$PRE" = true ]; then flags+=(-prerelease); fi
-          go run ./cmd/releasesign desktop -dir ../dist -version "$VERSION" -commit "$COMMIT" "${flags[@]}"
-          go run ./cmd/releasesign desktop-verify -dir ../dist -key updater/release-key.pub -version "$VERSION"
+          "$RUNNER_TEMP/releasesign" desktop -dir ../dist -version "$VERSION" -commit "$COMMIT" "${flags[@]}"
+          "$RUNNER_TEMP/releasesign" desktop-verify -dir ../dist -key updater/release-key.pub -version "$VERSION"
 
       # A dry run: a key of the run's own, never the release key
       - name: Signed with a key of this run, and checked with it
@@ -203,12 +187,12 @@ jobs:
         run: |
           keys="$RUNNER_TEMP/dry-run-key"
           mkdir -p "$keys"
-          go run ./cmd/releasesign keygen -out "$keys"
+          "$RUNNER_TEMP/releasesign" keygen -out "$keys"
           flags=()
           if [ "$PRE" = true ]; then flags+=(-prerelease); fi
           RELEASE_SIGNING_KEY="$(cat "$keys/release-signing-key.pem")" \
-            go run ./cmd/releasesign desktop -dir ../dist -version "$VERSION" -commit "$COMMIT" "${flags[@]}"
-          go run ./cmd/releasesign desktop-verify -dir ../dist -key "$keys/release-key.pub" -version "$VERSION"
+            "$RUNNER_TEMP/releasesign" desktop -dir ../dist -version "$VERSION" -commit "$COMMIT" "${flags[@]}"
+          "$RUNNER_TEMP/releasesign" desktop-verify -dir ../dist -key "$keys/release-key.pub" -version "$VERSION"
           cat ../dist/manifest.json
 
       - name: Keep the dry run
@@ -234,6 +218,7 @@ jobs:
             echo "::error::The tag $TAG names ${now:-nothing} now; this run built $COMMIT."
             exit 1
           fi
-          flags=(--verify-tag --title "NeoPBX Desktop $VERSION" --notes "See CHANGELOG.md for what changed.")
+          # Not the repo's latest release: that stays the server's, which servers look for among the newest
+          flags=(--verify-tag --latest=false --title "NeoPBX Desktop $VERSION" --notes "See CHANGELOG.md for what changed.")
           if [ "$PRE" = true ]; then flags+=(--prerelease); fi
           gh release create "$TAG" "${flags[@]}" dist/*

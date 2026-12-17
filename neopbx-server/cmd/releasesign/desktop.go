@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -22,11 +23,35 @@ import (
 // release tagged desktop-vX.Y.Z (#1519).
 const desktopProduct = "neopbx-desktop"
 
+// desktopPackages is a desktop release's full set, per system: the processor and the kind after the
+// name's version and system, as the package scripts write them (apps/mobile/tool/package_*.sh). Each
+// one must be there, and nothing else.
+var desktopPackages = map[string][]string{
+	"linux":   {"amd64.deb", "x86_64.AppImage", "x86_64.rpm"},
+	"macos":   {"universal.dmg"},
+	"windows": {"x64.exe", "x64.msi"},
+}
+
 var (
-	desktopSystems = map[string]bool{"windows": true, "macos": true, "linux": true}
 	desktopVersion = regexp.MustCompile(`^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$`)
 	desktopName    = regexp.MustCompile(`^neopbx-desktop-[A-Za-z0-9._-]{1,120}$`)
+	desktopCommit  = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
+
+// desktopNames is the full set's file names for version, of one system or of all ("").
+func desktopNames(version, system string) []string {
+	var names []string
+	for goos, packages := range desktopPackages {
+		if system != "" && goos != system {
+			continue
+		}
+		for _, p := range packages {
+			names = append(names, desktopProduct+"-"+version+"-"+goos+"-"+p)
+		}
+	}
+	sort.Strings(names)
+	return names
+}
 
 // desktopFile reads the system and the processor from a desktop package's
 // name, as the package scripts write it:
@@ -40,14 +65,43 @@ func desktopFile(name, version string) (goos, arch string, ok bool) {
 		return "", "", false
 	}
 	goos, rest, ok = strings.Cut(rest, "-")
-	if !ok || !desktopSystems[goos] {
+	if !ok || !slices.Contains(desktopPackages[goos], rest) {
 		return "", "", false
 	}
-	arch, kind, ok := strings.Cut(rest, ".")
-	if !ok || arch == "" || kind == "" {
-		return "", "", false
-	}
+	arch, _, _ = strings.Cut(rest, ".")
 	return goos, arch, true
+}
+
+// desktopFullSet says what of the full set is missing from names.
+func desktopFullSet(names []string, version string) error {
+	var missing []string
+	for _, want := range desktopNames(version, "") {
+		if !slices.Contains(names, want) {
+			missing = append(missing, want)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("the desktop app %s is not complete without %s", version, strings.Join(missing, ", "))
+	}
+	return nil
+}
+
+// desktopNamesCommand prints the full set's names, of one system with -os: the release workflow checks
+// each build job's packages against it.
+func desktopNamesCommand(args []string, stdout io.Writer) error {
+	fs := flag.NewFlagSet("desktop-names", flag.ContinueOnError)
+	version := fs.String("version", "", "the release's version")
+	system := fs.String("os", "", "one system: linux, macos or windows")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if !desktopVersion.MatchString(*version) || (*system != "" && desktopPackages[*system] == nil) {
+		return errors.New("a -version X.Y.Z and an -os linux, macos or windows are needed")
+	}
+	for _, name := range desktopNames(*version, *system) {
+		fmt.Fprintln(stdout, name)
+	}
+	return nil
 }
 
 // desktop writes manifest.json and manifest.json.sig for the desktop app's
@@ -70,8 +124,8 @@ func desktop(args []string, getenv func(string) string, stdout io.Writer) error 
 	if err != nil {
 		return fmt.Errorf("RELEASE_SIGNING_KEY: %w", err)
 	}
-	if *dir == "" || !desktopVersion.MatchString(*version) {
-		return errors.New("-dir and a -version X.Y.Z are needed")
+	if *dir == "" || !desktopVersion.MatchString(*version) || !desktopCommit.MatchString(*commit) {
+		return errors.New("-dir, a -version X.Y.Z and the -commit's 40 hex characters are needed")
 	}
 	entries, err := os.ReadDir(*dir)
 	if err != nil {
@@ -94,8 +148,12 @@ func desktop(args []string, getenv func(string) string, stdout io.Writer) error 
 		}
 		m.Files = append(m.Files, updater.File{Name: name, OS: goos, Arch: arch, SizeBytes: size, SHA256: sum})
 	}
-	if len(m.Files) == 0 {
-		return fmt.Errorf("no packages of the desktop app %s in %s", *version, *dir)
+	names := make([]string, 0, len(m.Files))
+	for _, f := range m.Files {
+		names = append(names, f.Name)
+	}
+	if err := desktopFullSet(names, *version); err != nil {
+		return err
 	}
 	sort.Slice(m.Files, func(i, j int) bool { return m.Files[i].Name < m.Files[j].Name })
 	data, err := json.MarshalIndent(m, "", "  ")
@@ -148,8 +206,15 @@ func desktopVerify(args []string, stdout io.Writer) error {
 	if err := json.Unmarshal(data, &m); err != nil {
 		return err
 	}
-	if m.SchemaVersion != 1 || m.Product != desktopProduct || m.Version != *version || len(m.Files) == 0 {
+	if m.SchemaVersion != 1 || m.Product != desktopProduct || m.Version != *version || !desktopCommit.MatchString(m.Commit) {
 		return fmt.Errorf("the manifest is not of the desktop app %s: %s %s", *version, m.Product, m.Version)
+	}
+	names := make([]string, 0, len(m.Files))
+	for _, f := range m.Files {
+		names = append(names, f.Name)
+	}
+	if err := desktopFullSet(names, m.Version); err != nil {
+		return err
 	}
 	for _, f := range m.Files {
 		goos, arch, ok := desktopFile(f.Name, m.Version)
