@@ -434,6 +434,83 @@ test.describe("A line's page", () => {
 		}
 	});
 
+	test('a line made by hand gets a second server, and its page and Home say when it runs there (#213)', async ({
+		page,
+		baseURL
+	}) => {
+		const name = 'Second server e2e';
+		const api = await ownerApi(baseURL!);
+		await removeTrunk(api, name);
+		const t = await write<{ id: string }>(api, 'POST', '/api/trunks', {
+			name,
+			template_id: 'generic',
+			transport: 'udp',
+			password: crypto.randomUUID(),
+			settings: { mode: 'register', host: '192.0.2.44', username: '493023125044' }
+		});
+		try {
+			await open(page, `/admin/lines/providers/${t.id}`, name);
+			await expect(page.getByLabel('Register at the second server')).toHaveCount(0);
+			await page.getByLabel(/^Second server/).fill('192.0.2.45');
+			await page.getByLabel('Port of the second server').fill('5070');
+			await page.getByLabel('Register at the second server').selectOption({ label: 'Always' });
+			const sent = nextRequest(page, 'PATCH', /\/api\/trunks\/\d+$/);
+			await page.getByRole('button', { name: 'Save changes' }).click();
+			expect(bodyOf(await sent)).toMatchObject({
+				settings: {
+					host: '192.0.2.44',
+					second_server: { host: '192.0.2.45', port: 5070, register: 'always' }
+				}
+			});
+			await expect(toast(page, `${name} saved.`)).toBeVisible();
+			await page.reload();
+			await expect(page.getByLabel(/^Second server/)).toHaveValue('192.0.2.45');
+			await expect(page.getByLabel('Register at the second server')).toHaveValue('always');
+
+			// The stack has no phone engine: the state of a line that moved,
+			// as the server answers it
+			const since = '2027-03-03T09:02:00.000Z';
+			await page.route(/\/api\/trunks\/\d+\/status$/, async (route) => {
+				const res = await route.fetch();
+				const body = (await res.json()) as { data: Record<string, unknown> };
+				Object.assign(body.data, {
+					state: 'up',
+					reason: 'registered',
+					since,
+					since_at_least: false,
+					server: 'second',
+					server_since: since
+				});
+				await route.fulfill({ response: res, body: JSON.stringify(body) });
+			});
+			await page.reload();
+			await expect(page.getByRole('status').filter({ hasText: 'On the second server since' })).toBeVisible();
+			await expectNoAxeViolations(page);
+
+			await page.route('**/api/console/home', async (route) => {
+				const res = await route.fetch();
+				const body = (await res.json()) as { data: { attention: unknown[] } };
+				body.data.attention.unshift({
+					kind: 'lines_on_second_server',
+					severity: 'warning',
+					count: 1,
+					href: `/admin/lines/providers/${t.id}`,
+					details: { name, names: name, since }
+				});
+				await route.fulfill({ response: res, body: JSON.stringify(body) });
+			});
+			await open(page, '/admin', 'Home');
+			const item = page.getByRole('main').getByText(`${name} runs on its second server`);
+			await expect(item).toBeVisible();
+			await expect(page.getByRole('main')).toContainText(
+				'The first server stopped taking the sign-in. The line moves back once it takes it again. On the second server since'
+			);
+			await expectNoAxeViolations(page);
+		} finally {
+			await removeTrunk(api, name);
+		}
+	});
+
 	test('departments and their limits are saved and shown', async ({ page, baseURL }) => {
 		const api = await ownerApi(baseURL!);
 		const id = await trunkId(api, 'Fernhill backup line');
