@@ -401,6 +401,12 @@ class SipClient implements SipUserAgent {
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _reconnectAttempt = 0;
+    // A ringing call's dialog stays with the SIP keeper for the new socket:
+    // its answer can still come (#2370)
+    if (code == 1000 && _sessionsByCallId.values.any((s) => s._ringingOut)) {
+      code = sipCloseComingBack;
+      reason = 'a new socket follows';
+    }
     if (_connecting) {
       // Never two sockets at once: the server keeps only the device's newest
       // one and closes the other as replaced, which ends the registration.
@@ -795,6 +801,11 @@ class SipClient implements SipUserAgent {
     }
     final socket = _socket;
     _socket = null;
+    // A ringing call on a socket this client gives up never rings for good:
+    // without any answer for a while it ends with its CANCEL (#2370)
+    for (final session in _sessionsByCallId.values.toList()) {
+      if (session._ringingOut) session._watchRinging();
+    }
     // What waits for an answer on a socket this client gives up goes again
     // on the next one: a BYE above all (#2324). INVITEs keep their
     // transaction, a REGISTER is sent again anyway.
@@ -1682,6 +1693,7 @@ class _SipClientSession implements SipCallSession {
         },
         onProvisional: (SipResponse resp) {
           _provisionalSeen = true;
+          if (_ringingWatch != null) _watchRinging();
           _updateDialogFromResponse(resp);
           if (_cancelPending && !_cancelSent) {
             _sendCancel();
@@ -1912,6 +1924,26 @@ class _SipClientSession implements SipCallSession {
       final left = giveUp - _answerWaited;
       if (next > left) next = left;
       _resendAnswerAfter(next);
+    });
+  }
+
+  /// Placed from here, not answered, not ended: it rings there.
+  bool get _ringingOut =>
+      !_ended && direction == CallDirection.outgoing && !_answered;
+
+  Timer? _ringingWatch;
+
+  /// How long a ringing call whose socket the client replaced waits for any
+  /// answer before it gives up (#2370).
+  static const Duration ringingAfterReplaceLimit = Duration(minutes: 3);
+
+  /// Watches a ringing call after its socket was replaced: each response
+  /// starts the time again.
+  void _watchRinging() {
+    _ringingWatch?.cancel();
+    _ringingWatch = Timer(ringingAfterReplaceLimit, () {
+      _ringingWatch = null;
+      _giveUpRinging();
     });
   }
 
@@ -2334,6 +2366,7 @@ class _SipClientSession implements SipCallSession {
     }
     _ended = true;
     _answerTimer?.cancel();
+    _ringingWatch?.cancel();
     _client._removeSession(_callId);
     onEnded?.call(end);
   }
