@@ -538,6 +538,21 @@ meetings_update on
 grep -q 'LiveKit 1.13.11 checked against its SHA-256' "$work/update-meetings-on.out" || fail "the update did not check LiveKit: $(cat "$work/update-meetings-on.out")"
 grep -q 'Restarting the server for the new meetings settings' "$work/update-meetings-on.out" || fail "the update did not restart the server for meetings: $(cat "$work/update-meetings-on.out")"
 wait_for "neopbx-livekit.service runs" 60 livekit_active
+# A simple unit is active from the fork: until systemd has set up the
+# dynamic user and run ExecStart, its main process is systemd's, as root
+livekit_execd() {
+	local p
+	p=$(systemctl show -p MainPID --value neopbx-livekit.service)
+	[ "${p:-0}" != 0 ] && [ "$(readlink "/proc/$p/exe")" = /opt/neopbx/livekit/livekit-server ]
+}
+for ((i = 0; i < 30; i++)); do
+	livekit_execd && break
+	sleep 1
+done
+livekit_execd || {
+	journalctl -u neopbx-livekit.service -n 60 --no-pager >&2 || true
+	fail "LiveKit's process does not run its binary after 30 s (its journal is above)"
+}
 pass "meetings turned on by an update: the server starts again, writes livekit.yaml, and LiveKit runs"
 lk_pid=$(systemctl show -p MainPID --value neopbx-livekit.service)
 lk_uid=$(ps -o uid= -p "$lk_pid" | tr -d ' ')
