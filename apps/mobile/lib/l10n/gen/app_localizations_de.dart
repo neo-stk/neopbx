@@ -1638,13 +1638,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get desktopFaxPopupCancelled => 'Der Druck wurde abgebrochen.';
 
   @override
-  String get desktopFaxPopupGetting => 'Seiten werden geladen';
-
-  @override
   String get desktopFaxPopupMore => 'Weitere Optionen';
 
   @override
   String get desktopFaxPopupPrintout => 'Ausdruck';
+
+  @override
+  String get desktopFaxPopupReceiving => 'Ausdruck wird empfangen';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Ausdrucke erscheinen etwa eine Sekunde später.';

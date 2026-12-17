@@ -73,6 +73,19 @@ class _Unreachable extends FakeFaxRepository {
   }
 }
 
+/// A printer whose printouts each have a page of their own.
+class _PagesOfTheirOwn extends _Printer {
+  final _pages = <String, Uint8List>{};
+
+  Uint8List pageOf(String id) => _pages.putIfAbsent(id, () => Uint8List.fromList([...utf8.encode(id), _pages.length]));
+
+  @override
+  Future<Uint8List> preview(String id, int page) async {
+    previews.add((id, page));
+    return pageOf(id);
+  }
+}
+
 /// Answers the app's access check at once and the fax window only when [gate] opens.
 class _SlowLines extends FakeFaxRepository {
   _SlowLines()
@@ -369,7 +382,9 @@ Future<void> _reopen(WidgetTester tester, ProviderContainer container) async {
 void main() {
   const linux = TargetPlatformVariant(<TargetPlatform>{TargetPlatform.linux});
 
-  testWidgets('popup waits 300 ms and fills only the matching accepted job', (tester) async {
+  testWidgets('popup says it receives the printout from its first frame and fills only the matching accepted job', (
+    tester,
+  ) async {
     final printer = _Printer();
     final popup = _Popup();
     final container = await _desktop(tester, printer, FakeFaxRepository(), popup: popup);
@@ -384,10 +399,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(popup.visible, isTrue);
-    await tester.pump(const Duration(milliseconds: 299));
-    expect(find.text('Getting pages'), findsNothing);
-    await tester.pump(const Duration(milliseconds: 1));
-    expect(find.text('Getting pages'), findsOneWidget);
+    expect(find.text('Receiving the printout'), findsOneWidget);
     expect(await container.read(desktopWindowProvider).visible(), isFalse);
     printer.items.add(Printout('old', 'old.tif', 1, DateTime.now(), offerOnly: true));
     printer.items.add(Printout('new', 'new.tif', 2, DateTime.now(), offerOnly: false));
@@ -401,7 +413,7 @@ void main() {
     await _settle(tester);
     expect(popup.opened, 1);
     expect(printer.previews, [('new', 1)]);
-    expect(find.text('Getting pages'), findsNothing);
+    expect(find.text('Receiving the printout'), findsNothing);
     expect(find.text('Page 1 of 2'), findsOneWidget);
     await tester.tap(find.byIcon(NeoIcons.next).last);
     await _settle(tester);
@@ -449,9 +461,40 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(popup.visible, isTrue);
-    expect(find.text('Getting pages'), findsOneWidget);
+    expect(find.text('Receiving the printout'), findsOneWidget);
     expect(find.byKey(const ValueKey('fax-popup-name')), findsOneWidget);
     expect(find.text('letter.txt'), findsOneWidget);
+  }, variant: linux);
+
+  testWidgets('a second print never shows the first print\'s page, also when it comes right after it', (tester) async {
+    final printer = _PagesOfTheirOwn();
+    final popup = _Popup();
+    await _desktop(tester, printer, FakeFaxRepository(), popup: popup);
+    popup.mount(tester);
+    printer.changes.add(
+      const PrinterEvent('printouts', jobs: [PrinterJob('first', 'pending', offerOnly: false, preview: true)]),
+    );
+    await _settle(tester);
+    expect(popup.data.value['image'], printer.pageOf('first'));
+    printer.items.add(Printout('first', 'first.tif', 1, DateTime.now(), offerOnly: false));
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('first', 'listed', offerOnly: false)]));
+    await _settle(tester);
+    popup.act({'action': 'discard'});
+    await _settle(tester);
+    expect(popup.visible, isFalse);
+    // The next print: its window has no page until its own is drawn
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('second', 'pending', offerOnly: false)]));
+    await tester.pump();
+    await tester.pump();
+    expect(popup.visible, isTrue);
+    expect(popup.data.value['image'], isNull);
+    expect(find.text('Receiving the printout'), findsOneWidget);
+    printer.changes.add(
+      const PrinterEvent('printouts', jobs: [PrinterJob('second', 'pending', offerOnly: false, preview: true)]),
+    );
+    await _settle(tester);
+    expect(popup.data.value['image'], printer.pageOf('second'));
+    expect(printer.previews.where((p) => p.$1 == 'second').map((p) => p.$2), [1]);
   }, variant: linux);
 
   testWidgets('the fax window opens at its final layout: the To field never moves when lines and pages come', (
@@ -654,7 +697,7 @@ void main() {
     await _settle(tester);
     expect(popup.visible, isTrue);
     expect(find.textContaining('at most 12 pages'), findsOneWidget);
-    expect(find.text('Getting pages'), findsNothing);
+    expect(find.text('Receiving the printout'), findsNothing);
     popup.act({'action': 'close'});
     printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('two', 'pending', offerOnly: false)]));
     await _settle(tester);
@@ -711,7 +754,7 @@ void main() {
     popup.mount(tester);
     printer.printPage('invoice');
     await _settle(tester);
-    expect(find.text('Getting pages'), findsNothing);
+    expect(find.text('Receiving the printout'), findsNothing);
     // One line to send from: named, with nothing to choose
     expect(find.text('From'), findsOneWidget);
     expect(find.byType(DropdownButton<String>), findsNothing);

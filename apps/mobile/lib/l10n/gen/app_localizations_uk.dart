@@ -1631,13 +1631,13 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopFaxPopupCancelled => 'Друк скасовано.';
 
   @override
-  String get desktopFaxPopupGetting => 'Завантаження сторінок';
-
-  @override
   String get desktopFaxPopupMore => 'Інші параметри';
 
   @override
   String get desktopFaxPopupPrintout => 'Роздруківка';
+
+  @override
+  String get desktopFaxPopupReceiving => 'Отримання роздруківки';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Роздруківки з’являються приблизно на секунду пізніше.';

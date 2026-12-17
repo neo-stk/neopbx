@@ -1619,13 +1619,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopFaxPopupCancelled => '印刷がキャンセルされました。';
 
   @override
-  String get desktopFaxPopupGetting => 'ページを取得中';
-
-  @override
   String get desktopFaxPopupMore => 'その他のオプション';
 
   @override
   String get desktopFaxPopupPrintout => '印刷物';
+
+  @override
+  String get desktopFaxPopupReceiving => '印刷物を受信しています';
 
   @override
   String get desktopFaxPreviewReadyOff => '印刷物の表示が約 1 秒遅くなります。';

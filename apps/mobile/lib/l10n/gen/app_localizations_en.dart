@@ -1628,13 +1628,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopFaxPopupCancelled => 'The print was cancelled.';
 
   @override
-  String get desktopFaxPopupGetting => 'Getting pages';
-
-  @override
   String get desktopFaxPopupMore => 'More options';
 
   @override
   String get desktopFaxPopupPrintout => 'Printout';
+
+  @override
+  String get desktopFaxPopupReceiving => 'Receiving the printout';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Printouts take about a second longer to show.';

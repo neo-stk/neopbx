@@ -1634,13 +1634,13 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopFaxPopupCancelled => 'Imprimarea a fost anulată.';
 
   @override
-  String get desktopFaxPopupGetting => 'Se încarcă paginile';
-
-  @override
   String get desktopFaxPopupMore => 'Mai multe opțiuni';
 
   @override
   String get desktopFaxPopupPrintout => 'Document tipărit';
+
+  @override
+  String get desktopFaxPopupReceiving => 'Se primește documentul tipărit';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Tipăririle apar cu aproximativ o secundă mai târziu.';

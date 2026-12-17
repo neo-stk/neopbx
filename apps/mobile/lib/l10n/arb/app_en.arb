@@ -2387,10 +2387,6 @@
   "@desktopFaxPopupCancelled": {
     "description": "Product key mobile.desktop.fax_popup_cancelled"
   },
-  "desktopFaxPopupGetting": "Getting pages",
-  "@desktopFaxPopupGetting": {
-    "description": "Product key mobile.desktop.fax_popup_getting"
-  },
   "desktopFaxPopupMore": "More options",
   "@desktopFaxPopupMore": {
     "description": "Product key mobile.desktop.fax_popup_more"
@@ -2398,6 +2394,10 @@
   "desktopFaxPopupPrintout": "Printout",
   "@desktopFaxPopupPrintout": {
     "description": "Product key mobile.desktop.fax_popup_printout"
+  },
+  "desktopFaxPopupReceiving": "Receiving the printout",
+  "@desktopFaxPopupReceiving": {
+    "description": "Product key mobile.desktop.fax_popup_receiving"
   },
   "desktopFaxPreviewReadyOff": "Printouts take about a second longer to show.",
   "@desktopFaxPreviewReadyOff": {

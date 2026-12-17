@@ -1628,13 +1628,13 @@ class AppLocalizationsNb extends AppLocalizations {
   String get desktopFaxPopupCancelled => 'Utskriften ble avbrutt.';
 
   @override
-  String get desktopFaxPopupGetting => 'Henter sider';
-
-  @override
   String get desktopFaxPopupMore => 'Flere valg';
 
   @override
   String get desktopFaxPopupPrintout => 'Utskrift';
+
+  @override
+  String get desktopFaxPopupReceiving => 'Tar imot utskriften';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Utskrifter vises omtrent ett sekund senere.';

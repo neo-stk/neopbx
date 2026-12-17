@@ -53,6 +53,11 @@ func init() {
 			Name: "update-bad-timeout", Method: "PATCH", Path: "/api/park-slots/{made}", Roles: contract.Roles("owner"),
 			Body: map[string]any{"timeout_seconds": 5},
 		},
+		// A class that does not exist would play the default class without a word (#2297)
+		contract.Case{
+			Name: "update-unknown-music", Method: "PATCH", Path: "/api/park-slots/{made}", Roles: contract.Roles("owner"),
+			Body: map[string]any{"music_class": "jazz-night"},
+		},
 		contract.Case{
 			Name: "create-number-taken", Method: "POST", Path: "/api/park-slots", Roles: contract.Roles("owner"),
 			Body: map[string]any{"number": "300", "name": "Clash"},
