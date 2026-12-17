@@ -458,9 +458,11 @@ func runCmd(args []string) int {
 		var mu sync.Mutex
 		var sp *faxprinter.Spool
 		var stop, done chan struct{}
-		// One renderer waits loaded for the next print, from the program's start on
+		// One renderer waits loaded for the next print, from the program's start on, unless the person
+		// turned "Keep the fax preview ready" off
 		renderer := faxprinter.NewWarmRenderer()
-		renderer.Start()
+		renderer.SetReady(!s.Mode().PreviewOff)
+		s.Preview = renderer.SetReady
 		run := func(file string) {
 			sp = &faxprinter.Spool{File: file, Dir: faxprinter.SpoolTaken(file), Jobs: jobs,
 				Render: renderer.Render, Log: func(line string) {

@@ -483,6 +483,8 @@
   "desktopFaxPopupCancelled": "ยกเลิกการพิมพ์แล้ว",
   "desktopFaxPopupGetting": "กำลังโหลดหน้า",
   "desktopFaxPopupMore": "ตัวเลือกเพิ่มเติม",
+  "desktopFaxPreviewReadyOff": "งานพิมพ์จะแสดงช้าลงประมาณหนึ่งวินาที",
+  "desktopFaxPreviewReadySwitch": "เตรียมตัวอย่างแฟกซ์ไว้ล่วงหน้า",
   "desktopFaxPrintoutsLostOne": "งานพิมพ์ 1 รายการหายไปเมื่อ NeoPBX ปิด พิมพ์อีกครั้ง",
   "desktopFaxPrintoutsLostOther": "งานพิมพ์ {count} รายการหายไปเมื่อ NeoPBX ปิด พิมพ์อีกครั้ง",
   "desktopFaxPrintoutsWaitingOne": "งานพิมพ์ 1 รายการรออยู่",

@@ -6820,6 +6820,8 @@
       "fax_popup_cancelled": "प्रिंट रद्द कर दिया गया।",
       "fax_popup_getting": "पृष्ठ लाए जा रहे हैं",
       "fax_popup_more": "और विकल्प",
+      "fax_preview_ready_off": "प्रिंटआउट लगभग एक सेकंड बाद दिखते हैं।",
+      "fax_preview_ready_switch": "फ़ैक्स पूर्वावलोकन तैयार रखें",
       "fax_printouts_lost_one": "NeoPBX बंद होने पर 1 प्रिंटआउट खो गया। इसे फिर से प्रिंट करें।",
       "fax_printouts_lost_other": "NeoPBX बंद होने पर {count} प्रिंटआउट खो गए। इन्हें फिर से प्रिंट करें।",
       "fax_printouts_waiting_one": "1 प्रिंटआउट इंतज़ार में",

@@ -6820,6 +6820,8 @@
       "fax_popup_cancelled": "Tulostus peruttiin.",
       "fax_popup_getting": "Haetaan sivuja",
       "fax_popup_more": "Lisää vaihtoehtoja",
+      "fax_preview_ready_off": "Tulosteet näkyvät noin sekuntia myöhemmin.",
+      "fax_preview_ready_switch": "Pidä faksin esikatselu valmiina",
       "fax_printouts_lost_one": "1 tuloste katosi, kun NeoPBX suljettiin. Tulosta se uudelleen.",
       "fax_printouts_lost_other": "{count} tulostetta katosi, kun NeoPBX suljettiin. Tulosta ne uudelleen.",
       "fax_printouts_waiting_one": "1 tuloste odottaa",

@@ -6820,6 +6820,8 @@
       "fax_popup_cancelled": "La stampa è stata annullata.",
       "fax_popup_getting": "Caricamento delle pagine",
       "fax_popup_more": "Altre opzioni",
+      "fax_preview_ready_off": "Le stampe compaiono circa un secondo dopo.",
+      "fax_preview_ready_switch": "Tieni pronta l’anteprima del fax",
       "fax_printouts_lost_one": "1 stampa è andata persa alla chiusura di NeoPBX. Stampala di nuovo.",
       "fax_printouts_lost_other": "{count} stampe sono andate perse alla chiusura di NeoPBX. Stampale di nuovo.",
       "fax_printouts_waiting_one": "1 stampa in attesa",

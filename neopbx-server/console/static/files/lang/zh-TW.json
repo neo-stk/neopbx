@@ -6820,6 +6820,8 @@
       "fax_popup_cancelled": "已取消列印。",
       "fax_popup_getting": "正在取得頁面",
       "fax_popup_more": "更多選項",
+      "fax_preview_ready_off": "列印內容的顯示會晚約一秒。",
+      "fax_preview_ready_switch": "保持傳真預覽就緒",
       "fax_printouts_lost_one": "NeoPBX 關閉時遺失了 1 份列印文件。請重新列印。",
       "fax_printouts_lost_other": "NeoPBX 關閉時遺失了 {count} 份列印文件。請重新列印。",
       "fax_printouts_waiting_one": "1 份列印文件等待中",

@@ -1641,6 +1641,12 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopFaxPopupMore => 'További lehetőségek';
 
   @override
+  String get desktopFaxPreviewReadyOff => 'A nyomatok körülbelül egy másodperccel később jelennek meg.';
+
+  @override
+  String get desktopFaxPreviewReadySwitch => 'Faxelőnézet készenlétben tartása';
+
+  @override
   String get desktopFaxPrintoutsLostOne => '1 nyomat elveszett, amikor a NeoPBX bezárult. Nyomtasd ki újra.';
 
   @override

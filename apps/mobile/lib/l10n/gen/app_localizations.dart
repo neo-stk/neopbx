@@ -3037,6 +3037,18 @@ abstract class AppLocalizations {
   /// **'More options'**
   String get desktopFaxPopupMore;
 
+  /// Product key mobile.desktop.fax_preview_ready_off
+  ///
+  /// In en, this message translates to:
+  /// **'Printouts take about a second longer to show.'**
+  String get desktopFaxPreviewReadyOff;
+
+  /// Product key mobile.desktop.fax_preview_ready_switch
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the fax preview ready'**
+  String get desktopFaxPreviewReadySwitch;
+
   /// Product key mobile.desktop.fax_printouts_lost_one
   ///
   /// In en, this message translates to:

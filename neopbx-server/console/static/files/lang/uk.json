@@ -6820,6 +6820,8 @@
       "fax_popup_cancelled": "Друк скасовано.",
       "fax_popup_getting": "Завантаження сторінок",
       "fax_popup_more": "Інші параметри",
+      "fax_preview_ready_off": "Роздруківки з’являються приблизно на секунду пізніше.",
+      "fax_preview_ready_switch": "Тримати попередній перегляд факсу напоготові",
       "fax_printouts_lost_one": "Під час закриття NeoPBX втрачено 1 роздруківку. Надрукуйте її ще раз.",
       "fax_printouts_lost_other": "Роздруківок втрачено під час закриття NeoPBX: {count}. Надрукуйте їх ще раз.",
       "fax_printouts_waiting_one": "1 роздруківка чекає",

@@ -6820,6 +6820,8 @@
       "fax_popup_cancelled": "The print was cancelled.",
       "fax_popup_getting": "Getting pages",
       "fax_popup_more": "More options",
+      "fax_preview_ready_off": "Printouts take about a second longer to show.",
+      "fax_preview_ready_switch": "Keep the fax preview ready",
       "fax_printouts_lost_one": "A printout was lost when NeoPBX closed. Print it again.",
       "fax_printouts_lost_other": "{count} printouts were lost when NeoPBX closed. Print them again.",
       "fax_printouts_waiting_one": "1 printout waiting",
