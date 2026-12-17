@@ -386,8 +386,15 @@ the messages the poll answers). The poll's `waiting` is true while the visitor w
 answered in the chat; the first agent message arrives as a message with `direction` `out`. An
 agent who took the chat but has not written yet still counts as waiting.
 
-The widget's script does not read the setting yet: whenever calls are offered, it adds the line
-"Nobody has answered yet. You can call us instead." after one minute without an answer.
+The widget's script shows the offer as one line, "Nobody has answered yet. You can call us
+instead.", with a Call us button that starts the same call as the one under the chat. It comes
+once per chat, `offer_call_after_seconds` after the first message, while the poll says `waiting`,
+and goes away as soon as an agent writes, the chat ends or the visitor calls. The browser's clock
+may be off from the server's, and the poll answers no server time, so the script counts in the
+server's time: it takes the newest `created_at` in the poll's first answer as now, turns the first
+message's time into the browser's clock with it, and keeps that in `sessionStorage` next to the
+chat's token. A reload reads that time back instead of starting the wait again, and once the line was
+shown it is not shown again for this chat. Both go with the token when the chat ends.
 
 ## Command line
 
@@ -423,7 +430,8 @@ cd ../web-ui && npx vitest run tests/unit/livechat tests/unit/widget
   as it falls behind.
 - `console/livechat_inbox_test.go`: the whole path through the server with the real chat, the
   visitor's facts by department, nobody to answer, the retention, office hours in use and a call
-  destination that goes.
+  destination that goes; a chat an agent read without writing still waits, an answered one does
+  not.
 - `console/livechat_routes_test.go`: origins faked without a browser, floods of sessions and
   messages, oversized and wrong-typed bodies, HTML and script in messages, guessed tokens, the
   offline form and office hours, per-department visitor blocks (with step-up, listing, lifting,
@@ -438,7 +446,11 @@ cd ../web-ui && npx vitest run tests/unit/livechat tests/unit/widget
   with the placeholders of English.
 - `web-ui/tests/unit/widget`: the script in a page: shadow root, languages, right to left, the
   offline form, the proof of work, files checked in the browser, uploaded one at a time, removed,
-  refused and sent, and the SIP parser of the call script.
+  refused and sent, and the SIP parser of the call script. The offer of a call: the line comes
+  after the widget's seconds and its button calls, not with 0 seconds or without calls, not once
+  an agent wrote or the visitor called; it goes away when an agent writes and when the chat ends,
+  comes once per chat across a reload, counts from the first message across a reload, and counts
+  in the server's time when the browser's clock is an hour off.
 - `web-ui/tests/unit/livechat`: the console page's logic and parts.
 - `web-ui/e2e/livechat/caller-chat.spec.ts`: a visitor on a page of its own and Ben in the web
   caller chat both ways in Chromium and Firefox; Ben sees the visitor, closes the chat, and the

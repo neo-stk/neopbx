@@ -136,6 +136,9 @@
 		'@media (prefers-color-scheme:light){.auto .e{color:#b3261e}}',
 		'.cb{display:flex;align-items:center;gap:8px;padding:8px 16px;border-top:1px solid var(--bd)}',
 		'.cb .st{flex:1}',
+		'.o{display:flex;align-items:center;gap:8px;color:var(--mu);font-size:13px}',
+		'.o span{flex:1}',
+		'.o .se{font-size:15px;white-space:nowrap}',
 		'@media (prefers-reduced-motion:no-preference){.p{transition:opacity .15s}}',
 		'[hidden]{display:none!important}',
 		'.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'
@@ -652,7 +655,10 @@
 				this.log.appendChild(el('p', 's', this.t(m.code)));
 				continue;
 			}
-			if (m.direction === 'out') this.answered = true;
+			if (m.direction === 'out') {
+				this.answered = true;
+				this.unoffer();
+			}
 			var b = el('div', 'm ' + m.direction);
 			b.appendChild(el('span', 'a', m.direction === 'in' ? this.t('you') : m.author || this.t('agent')));
 			if (m.text) b.appendChild(document.createTextNode(m.text));
@@ -685,7 +691,7 @@
 			self.post('poll', body).then(function (p) {
 				delay = 1000;
 				self.show(p.messages);
-				if (p.waiting && !self.offered && self.cfg.call_online && !self.answered) self.offerCall();
+				self.offer(p.messages, p.waiting);
 				if (p.ended) {
 					self.polling = false;
 					self.finish();
@@ -705,19 +711,61 @@
 		next();
 	};
 
-	// offerCall says, after a minute without an answer, that a call works
-	// too (inventory CHAT-15).
-	Widget.prototype.offerCall = function () {
-		var self = this;
-		if (this.offerTimer) return;
+	// The offer of a call (#516) keeps, per chat and in this tab like the
+	// token, when the visitor's first message was sent, in this browser's
+	// clock, or that the offer was shown: "<token> <ms>" or "<token> shown".
+	Widget.prototype.offerMark = function (value) {
+		var k = this.tokenKey + ':offer';
+		if (value !== undefined) return store(k, value === null ? null : this.token + ' ' + value);
+		var v = (store(k) || '').split(' ');
+		return v[0] === this.token ? v[1] || '' : '';
+	};
+
+	// offer shows, offer_call_after_seconds after the visitor's first
+	// message and while no agent wrote, one line with a call button, once
+	// per chat. The first message's server time becomes a time of this
+	// browser through the newest server time at hand (the newest message
+	// stands for now), so a browser clock that is off does not count; a
+	// reload reads the time back.
+	Widget.prototype.offer = function (list, waiting) {
+		var self = this, secs = this.cfg.offer_call_after_seconds || 0, mark = this.offerMark();
+		if (!mark) {
+			var first = 0, newest = 0;
+			for (var i = 0; i < list.length; i++) {
+				var t = Date.parse(list[i].created_at) || 0;
+				if (!first && list[i].direction === 'in') first = t;
+				if (t > newest) newest = t;
+			}
+			if (first) this.offerMark(mark = String(Date.now() - (newest - first)));
+		}
+		if (!secs || !this.cfg.call_online || !waiting || this.answered || this.ended || this.offerTimer || !+mark) return;
 		this.offerTimer = setTimeout(function () {
+			self.offerTimer = null;
 			if (self.answered || self.ended) return;
-			self.offered = true;
-			self.log.appendChild(el('p', 's', self.t('offer_call')));
-		}, 60000);
+			self.offerMark('shown');
+			var line = el('div', 'o');
+			line.appendChild(el('span', '', self.t('offer_call')));
+			var call = el('button', 'se', self.t('call'));
+			call.type = 'button';
+			call.addEventListener('click', function () { self.call(); });
+			line.appendChild(call);
+			self.offerLine = line;
+			self.log.appendChild(line);
+			self.body.scrollTop = self.body.scrollHeight;
+		}, Math.max(0, +mark + secs * 1000 - Date.now()));
+	};
+
+	// unoffer takes the offer back: an agent wrote, the chat ended or the
+	// visitor called.
+	Widget.prototype.unoffer = function () {
+		clearTimeout(this.offerTimer);
+		this.offerTimer = null;
+		if (this.offerLine) this.offerLine.remove();
+		this.offerLine = null;
 	};
 
 	Widget.prototype.reset = function () {
+		this.offerMark(null);
 		this.token = '';
 		store(this.tokenKey, null);
 	};
@@ -727,6 +775,7 @@
 		var self = this;
 		if (this.ended) return;
 		this.ended = true;
+		this.unoffer();
 		var token = this.token;
 		this.reset();
 		if (this.hangup) this.hangup();
@@ -849,6 +898,9 @@
 		var self = this;
 		if (this.inCall) return;
 		this.inCall = true;
+		// A visitor who called needs no offer of a call any more.
+		this.unoffer();
+		this.offerMark('shown');
 		if (this.callButton) this.callButton.disabled = true;
 		var bar = this.callBar;
 		bar.textContent = '';

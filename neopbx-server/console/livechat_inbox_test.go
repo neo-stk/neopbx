@@ -87,13 +87,24 @@ func TestLiveChatVisitorsChatWithTheAgentsInTheTeamChat(t *testing.T) {
 				t.Errorf("%s lists %v", name, items)
 			}
 		}
-		// The answer reaches the visitor live.
+		// Ben opened and read it without writing: the chat still waits,
+		// so the widget may still offer a call (#516).
+		ben.do("POST", "/api/chat/conversations/"+id+"/read", nil).want(t, 200, "read")
+		if a := v.plain("POST", "/widget/v1/w/"+key+"/poll", map[string]any{"token": token}).want(t, 200, "poll").data(); a["waiting"] != true {
+			t.Errorf("a chat an agent read but did not answer: %v", a)
+		}
+		// The answer reaches the visitor live, and the chat waits no more.
 		ben.do("POST", "/api/chat/conversations/"+id+"/messages", map[string]any{"body": "Yes, it ran at two."}).want(t, 201, "answer")
 		var got []any
+		var waiting any
 		waitFor(t, func() bool {
-			got = v.plain("POST", "/widget/v1/w/"+key+"/poll", map[string]any{"token": token}).want(t, 200, "poll").data()["messages"].([]any)
+			a := v.plain("POST", "/widget/v1/w/"+key+"/poll", map[string]any{"token": token}).want(t, 200, "poll").data()
+			got, waiting = a["messages"].([]any), a["waiting"]
 			return len(got) == 2
 		})
+		if waiting != false {
+			t.Errorf("an answered chat still waits")
+		}
 		if m := got[1].(map[string]any); m["direction"] != "out" || m["text"] != "Yes, it ran at two." || m["author"] != "ben" {
 			t.Errorf("the visitor got %v", m)
 		}
