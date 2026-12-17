@@ -7,8 +7,9 @@
 -->
 <script lang="ts">
 	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import AvatarPicture from '#lib/people/AvatarPicture.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
-	import type { Peer } from './room.ts';
+	import { pictureAccountOf, type Peer } from './room.ts';
 	import type { MeetingSession } from './session.svelte.ts';
 
 	interface Props {
@@ -36,6 +37,9 @@
 			.join('')
 	);
 	const label = $derived(peer.local ? t('meet.you', { name: peer.name }) : peer.name);
+	// A participant with an account shows their picture to a viewer who is signed in (#1102):
+	// guests have no session to load pictures with
+	const pictureId = $derived(pictureAccountOf(session.me, session.roster, peer.participantId));
 </script>
 
 <figure
@@ -50,7 +54,11 @@
 		<video bind:this={video} autoplay playsinline muted class:mirror={peer.local && source === 'camera'}
 		></video>
 	{:else}
-		<div class="initials" aria-hidden="true">{initials}</div>
+		<div class="initials" aria-hidden="true">
+			<span class="face"
+				>{initials}{#if pictureId}<AvatarPicture id={pictureId} small={!large} />{/if}</span
+			>
+		</div>
 	{/if}
 	<figcaption>
 		{#if peer.phone}<Icon name="call" />{/if}
@@ -96,6 +104,19 @@
 		font-size: var(--text-xl);
 		font-weight: 600;
 		color: var(--text-muted);
+	}
+	.face {
+		position: relative;
+		display: grid;
+		place-items: center;
+		width: 5rem;
+		height: 5rem;
+		overflow: hidden;
+		border-radius: 50%;
+	}
+	.large .face {
+		width: 8rem;
+		height: 8rem;
 	}
 	figcaption {
 		position: absolute;
