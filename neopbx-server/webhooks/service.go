@@ -98,6 +98,8 @@ type Service struct {
 	o      Options
 	nudge  chan struct{}
 	jitter func() float64
+	// poked, when set (tests), runs after every nudge of the worker.
+	poked func()
 
 	mu     sync.RWMutex
 	wanted map[string]bool
@@ -144,6 +146,9 @@ func (s *Service) poke() {
 	select {
 	case s.nudge <- struct{}{}:
 	default:
+	}
+	if s.poked != nil {
+		s.poked()
 	}
 }
 
@@ -785,10 +790,11 @@ func (s *Service) pause(ctx context.Context, id int64, reason string) {
 
 var errNothing = errors.New("nothing to do")
 
-// Redeliver queues a delivery again, due now, as if it were new. It sends
-// the delivery's event again: only for g that may read it, by its type and
-// the department it came from (P151b), or it answers ErrEventsNotAllowed.
-// The webhook sends it only while it still reaches the event (Reaches).
+// Redeliver queues a delivery again, due now, as if it were new, and
+// answers it as queued: pending, no attempts, due now. It sends the
+// delivery's event again: only for g that may read it, by its type and the
+// department it came from (P151b), or it answers ErrEventsNotAllowed. The
+// webhook sends it only while it still reaches the event (Reaches).
 func (s *Service) Redeliver(ctx context.Context, g *access.Grants, webhookID, id int64) (Delivery, error) {
 	d, err := getDelivery(ctx, s.o.DB, webhookID, id)
 	if err != nil {
@@ -802,8 +808,13 @@ func (s *Service) Redeliver(ctx context.Context, g *access.Grants, webhookID, id
 		locked_until = NULL, updated_at = ? WHERE id = ?`, now, now, id); err != nil {
 		return Delivery{}, err
 	}
+	// Read before the worker is woken, which may send it at once.
+	d, err = GetDelivery(ctx, s.o.DB, g, webhookID, id)
+	if err != nil {
+		return Delivery{}, err
+	}
 	s.poke()
-	return GetDelivery(ctx, s.o.DB, g, webhookID, id)
+	return d, nil
 }
 
 // Test sends a webhook.test event to one webhook at once, whether it is

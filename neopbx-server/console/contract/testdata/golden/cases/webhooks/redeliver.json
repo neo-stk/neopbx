@@ -33,13 +33,10 @@
     "x-frame-options": "DENY"
    },
    "volatile": [
-    "data.attempts",
     "data.duration_ms",
     "data.error",
-    "data.next_attempt_at",
     "data.request",
     "data.response",
-    "data.status",
     "data.updated_at"
    ],
    "body": {
@@ -54,10 +51,10 @@
       "event_id": "{test_delivery}",
       "event_type": "webhook.test",
       "id": "{test_delivery}",
-      "next_attempt_at": "<volatile>",
+      "next_attempt_at": "<time>",
       "request": {},
       "response": null,
-      "status": "<volatile>",
+      "status": "pending",
       "test": true,
       "updated_at": "<volatile>",
       "webhook_id": "{hook}"

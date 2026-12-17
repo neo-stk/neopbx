@@ -374,6 +374,29 @@ func TestTheTestButtonSendsOnceAndRedeliverQueuesAgain(t *testing.T) {
 	}
 }
 
+// Redeliver answers the delivery as queued, also when the worker sends it
+// the moment it is woken (#2219).
+func TestRedeliverAnswersTheQueuedDelivery(t *testing.T) {
+	r := newRig(t, storetest.Migrated(t))
+	recv := newReceiver(t, 500, 200)
+	w, _ := r.create("Test", recv.URL, []string{TypeCallStarted}, 0)
+	d, err := r.s.Test(context.Background(), owner, w.id(), "clara")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.s.poked = r.step
+	got, err := r.s.Redeliver(context.Background(), owner, w.id(), mustID(d.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != StatusPending || got.Attempts != 0 || got.NextAttemptAt == nil {
+		t.Fatalf("redeliver answered %+v", got)
+	}
+	if d, _ = GetDelivery(context.Background(), r.db, owner, w.id(), mustID(d.ID)); d.Status != StatusSucceeded {
+		t.Fatalf("the woken worker did not send it: %+v", d)
+	}
+}
+
 func TestInputIsChecked(t *testing.T) {
 	r := newRig(t, storetest.Migrated(t))
 	cases := map[string]struct {
