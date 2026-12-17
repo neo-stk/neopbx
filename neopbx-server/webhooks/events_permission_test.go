@@ -12,7 +12,7 @@ func TestEveryEventGroupNamesThePermissionOverItsData(t *testing.T) {
 		}
 	}
 	for typ, want := range map[string]string{TypeFaxReceived: "fax.view", TypeCallRecord: "call.view", TypeRoutePointOffered: "call.view",
-		TypeSignInFailed: "audit.view", TypeLink: "", "no.such": ""} {
+		TypeSignInFailed: "audit.view", TypeReportSent: "report.schedule", TypeSupervisionStarted: "call.listen", TypeLink: "", "no.such": ""} {
 		if got := ViewPermission(typ); got != want {
 			t.Errorf("%s: %q, want %q", typ, got, want)
 		}

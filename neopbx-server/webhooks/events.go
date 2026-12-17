@@ -64,6 +64,12 @@ const (
 	TypeFaxCancelled = fax.EventCancelled
 	TypeFaxProgress  = fax.EventProgress
 	TypeFaxPage      = fax.EventPage
+	// TypeReportSent is a scheduled report that was made and mailed to
+	// its recipients: the run of report_schedule.sent with status sent.
+	TypeReportSent = "report.sent"
+	// TypeSupervisionStarted is a listen-in, whisper or barge that
+	// started: the audit entry call.monitor_started.
+	TypeSupervisionStarted = "supervision.started"
 	// TypeWebhookPaused tells the other webhooks that one was paused.
 	TypeWebhookPaused = "webhook.paused"
 	// TypeWebhookTest is what the test button sends, to one webhook.
@@ -77,9 +83,11 @@ const (
 	groupPresence    = "presence"
 	groupSystem      = "system"
 	groupQueues      = "queues"
+	groupSupervision = "supervision"
 	groupRoutePoints = "route_points"
 	groupVoicemail   = "voicemail"
 	groupFax         = "fax"
+	groupReports     = "reports"
 	groupAccounts    = "accounts"
 	groupSecurity    = "security"
 	groupAudit       = "audit"
@@ -98,8 +106,8 @@ const PayloadVersion = 1
 type EventType struct {
 	Type string
 	// Group sorts the catalogue: calls, devices, trunks, presence,
-	// system, queues, route_points, voicemail, accounts, security, audit,
-	// webhooks.
+	// system, queues, supervision, route_points, voicemail, fax, reports,
+	// accounts, security, audit, webhooks.
 	Group string
 	// Subscribable is false for the events a webhook gets without
 	// asking (webhook.test).
@@ -145,6 +153,7 @@ var Catalogue = []EventType{
 		return QueueState{QueueID: "3", DepartmentID: "2", Waiting: 2, LongestWaitingSince: &since,
 			Agents: map[string]int{"available": 1, "busy": 2, "logged_out": 1}}
 	}},
+	{TypeSupervisionStarted, groupSupervision, true, func() any { return exampleSupervision() }},
 	{TypeRoutePointOffered, groupRoutePoints, true, func() any { return exampleOffer() }},
 	{TypeVoicemailReceived, groupVoicemail, true, func() any { return exampleAudit("voicemail.message_received", "voicemail_box", "6") }},
 	{TypeFaxReceived, groupFax, true, func() any { return exampleFax(fax.DirectionIn, fax.StatusReceived, fax.StageDone, 0) }},
@@ -153,6 +162,7 @@ var Catalogue = []EventType{
 	{TypeFaxCancelled, groupFax, true, func() any { return exampleFax(fax.DirectionOut, fax.StatusCancelled, fax.StageCancelled, 0) }},
 	{TypeFaxProgress, groupFax, true, func() any { return exampleFax(fax.DirectionOut, fax.StatusQueued, fax.StageRetryWait, 0) }},
 	{TypeFaxPage, groupFax, true, func() any { return exampleFax(fax.DirectionOut, fax.StatusSending, fax.StageSending, 3) }},
+	{TypeReportSent, groupReports, true, func() any { return exampleReport() }},
 	{TypeAccountCreated, groupAccounts, true, func() any { return exampleAudit("account.created", "account", "14") }},
 	{TypeAccountUpdated, groupAccounts, true, func() any { return exampleAudit("account.updated", "account", "14") }},
 	{TypeAccountDisabled, groupAccounts, true, func() any { return exampleAudit("account.disabled", "account", "14") }},
@@ -190,11 +200,15 @@ func Subscribable(name string) bool {
 // groupPermission is the permission over the data each group's events
 // carry (decision P130): the calls' and route points' callers and numbers
 // are the call journal's, the fax events name who faxed whom, and so on.
-// The system and webhooks groups carry no one's data.
+// A listen-in is seen by whoever may listen in the call's department
+// (GET /api/monitor/sessions), a report's run by whoever may schedule
+// reports in its department (GET /api/report-schedules/{id}/runs). The
+// system and webhooks groups carry no one's data.
 var groupPermission = map[string]string{
 	groupCalls: "call.view", groupDevices: "device.view", groupTrunks: "trunk.view", groupPresence: "presence.view",
-	groupQueues: "queue.view", groupRoutePoints: "call.view", groupVoicemail: "voicemail.view", groupFax: "fax.view",
-	groupAccounts: "account.view", groupSecurity: "audit.view", groupAudit: "audit.view",
+	groupQueues: "queue.view", groupSupervision: "call.listen", groupRoutePoints: "call.view", groupVoicemail: "voicemail.view",
+	groupFax: "fax.view", groupReports: "report.schedule", groupAccounts: "account.view", groupSecurity: "audit.view",
+	groupAudit: "audit.view",
 }
 
 // ViewPermission is what a person needs, besides the integration
@@ -278,6 +292,63 @@ type RoutePointCall struct {
 	// application routed it.
 	TimeoutAt httpx.Time `json:"timeout_at"`
 	Call      live.Call  `json:"call"`
+}
+
+// ReportSent is a scheduled report's run that was made and handed to the
+// mail queue for its recipients (report.sent), as the schedule's runs
+// list it. It names the report and how many it went to, never the
+// recipients' addresses or what the report holds.
+type ReportSent struct {
+	ScheduleID string `json:"schedule_id"`
+	// Name is the schedule's name.
+	Name string `json:"name"`
+	// ReportID is the report the schedule runs (GET /api/reports).
+	ReportID string `json:"report_id"`
+	// Format is the file's format: pdf or csv.
+	Format string `json:"format"`
+	// Kind is schedule for a run at its time, manual for Send now.
+	Kind  string `json:"kind"`
+	RunID string `json:"run_id"`
+	// PeriodFrom and PeriodTo are the days the report covers, in the
+	// server's time zone: PeriodTo is the start of the day after the last.
+	PeriodFrom     httpx.Time `json:"period_from"`
+	PeriodTo       httpx.Time `json:"period_to"`
+	RowCount       int        `json:"row_count"`
+	RecipientCount int        `json:"recipient_count"`
+	SentAt         httpx.Time `json:"sent_at"`
+}
+
+// SupervisionStarted is a listen-in, whisper or barge that started
+// (supervision.started), with the members of GET /api/monitor/sessions.
+type SupervisionStarted struct {
+	// CallID is the supervisor's monitoring call; TargetCallID the call
+	// listened to.
+	CallID string `json:"call_id"`
+	// Mode is listen, whisper or barge.
+	Mode         string             `json:"mode"`
+	Supervisor   SupervisionAccount `json:"supervisor"`
+	TargetCallID string             `json:"target_call_id"`
+	// Party is the extension listened to.
+	Party SupervisionParty `json:"party"`
+	// Source is api for the console and the API, dial_code for a dial
+	// code on a phone.
+	Source    string     `json:"source"`
+	StartedAt httpx.Time `json:"started_at"`
+}
+
+// SupervisionParty is an extension of a listen-in.
+type SupervisionParty struct {
+	ExtensionID string `json:"extension_id"`
+	Number      string `json:"number"`
+	Name        string `json:"name"`
+}
+
+// SupervisionAccount is the supervisor: their extension and the account
+// it belongs to, "" for an extension without one.
+type SupervisionAccount struct {
+	SupervisionParty
+	AccountID string `json:"account_id"`
+	Username  string `json:"username"`
 }
 
 // WebhookPaused says a webhook was paused (webhook.paused): after
@@ -368,6 +439,20 @@ func exampleOffer() RoutePointCall {
 	c.To = live.Party{Number: "250"}
 	c.State = "ringing"
 	return RoutePointCall{RoutePointID: "1", RoutePointNumber: "250", TimeoutAt: httpx.TimeOf(exampleTime.Add(10 * time.Second)), Call: c}
+}
+
+func exampleSupervision() SupervisionStarted {
+	return SupervisionStarted{CallID: "c41a07d2e9b85f13", Mode: "listen", TargetCallID: exampleCallID,
+		Supervisor: SupervisionAccount{SupervisionParty: SupervisionParty{ExtensionID: "1", Number: "200", Name: "Clara Fernhill"},
+			AccountID: "1", Username: "clara"},
+		Party: SupervisionParty{ExtensionID: "6", Number: "301", Name: "Ben Schulz"}, Source: "api", StartedAt: httpx.TimeOf(exampleTime)}
+}
+
+func exampleReport() ReportSent {
+	from := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
+	return ReportSent{ScheduleID: "3", Name: "Support line, daily", ReportID: "calls_by_extension", Format: "pdf", Kind: "schedule", RunID: "57",
+		PeriodFrom: httpx.TimeOf(from), PeriodTo: httpx.TimeOf(from.AddDate(0, 0, 1)), RowCount: 24, RecipientCount: 3,
+		SentAt: httpx.TimeOf(exampleTime)}
 }
 
 // exampleFax is a fax of the Fernhill office's box in a stage.
