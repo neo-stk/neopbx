@@ -2133,10 +2133,14 @@
       "none_missed": "Aucun appel manqué.",
       "none_outgoing": "Aucun appel sortant.",
       "none_queues": "Aucun appel de file à rappeler.",
+      "none_recorded": "Aucun appel enregistré.",
       "open_dial_pad": "Ouvrir le clavier",
       "queue_waited": "{queue}, a attendu {time}",
       "queues": "Files",
+      "recorded": "Enregistrés",
       "recording": "Enregistrement",
+      "recording_failed": "L'enregistrement de cet appel n'a pas pu être sauvegardé.",
+      "recording_pending": "L'enregistrement est encore en préparation.",
       "unseen": "nouveaux appels manqués"
     },
     "search": {

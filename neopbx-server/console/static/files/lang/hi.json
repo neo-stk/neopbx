@@ -2133,10 +2133,14 @@
       "none_missed": "कोई छूटी हुई कॉल नहीं।",
       "none_outgoing": "कोई जाने वाली कॉल नहीं।",
       "none_queues": "फ़ॉलो-अप के लिए कोई कतार कॉल नहीं।",
+      "none_recorded": "कोई रिकॉर्ड की गई कॉल नहीं।",
       "open_dial_pad": "डायल पैड खोलें",
       "queue_waited": "{queue}, {time} प्रतीक्षा की",
       "queues": "कतारें",
+      "recorded": "रिकॉर्ड किए गए",
       "recording": "रिकॉर्डिंग",
+      "recording_failed": "इस कॉल की रिकॉर्डिंग सहेजी नहीं जा सकी।",
+      "recording_pending": "रिकॉर्डिंग अभी तैयार हो रही है।",
       "unseen": "नई छूटी हुई कॉल"
     },
     "search": {

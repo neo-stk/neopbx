@@ -2133,10 +2133,14 @@
       "none_missed": "부재중 통화가 없습니다.",
       "none_outgoing": "발신 통화가 없습니다.",
       "none_queues": "후속 조치할 대기열 통화가 없습니다.",
+      "none_recorded": "녹음된 통화가 없습니다.",
       "open_dial_pad": "다이얼 패드 열기",
       "queue_waited": "{queue}, 대기 {time}",
       "queues": "대기열",
+      "recorded": "녹음됨",
       "recording": "녹음",
+      "recording_failed": "이 통화의 녹음을 저장하지 못했습니다.",
+      "recording_pending": "녹음을 아직 준비하는 중입니다.",
       "unseen": "개의 새 부재중 전화"
     },
     "search": {

@@ -2133,10 +2133,14 @@
       "none_missed": "沒有未接來電。",
       "none_outgoing": "沒有撥出電話。",
       "none_queues": "沒有需要跟進的佇列來電。",
+      "none_recorded": "沒有錄音的通話。",
       "open_dial_pad": "開啟撥號鍵盤",
       "queue_waited": "{queue}，等候 {time}",
       "queues": "佇列",
+      "recorded": "已錄音",
       "recording": "錄音",
+      "recording_failed": "此通話的錄音無法儲存。",
+      "recording_pending": "錄音仍在準備中。",
       "unseen": "通新的未接來電"
     },
     "search": {

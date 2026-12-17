@@ -2133,10 +2133,14 @@
       "none_missed": "Geen gemiste gesprekken.",
       "none_outgoing": "Geen uitgaande gesprekken.",
       "none_queues": "Geen wachtrijoproepen om op te volgen.",
+      "none_recorded": "Geen opgenomen gesprekken.",
       "open_dial_pad": "Kiesblok openen",
       "queue_waited": "{queue}, wachtte {time}",
       "queues": "Wachtrijen",
+      "recorded": "Opgenomen",
       "recording": "Opname",
+      "recording_failed": "De opname van dit gesprek kon niet worden opgeslagen.",
+      "recording_pending": "De opname wordt nog voorbereid.",
       "unseen": "nieuwe gemiste oproepen"
     },
     "search": {

@@ -2133,10 +2133,14 @@
       "none_missed": "Brak nieodebranych połączeń.",
       "none_outgoing": "Brak połączeń wychodzących.",
       "none_queues": "Brak połączeń z kolejek do obsłużenia.",
+      "none_recorded": "Brak nagranych połączeń.",
       "open_dial_pad": "Otwórz klawiaturę",
       "queue_waited": "{queue}, czekał(a) {time}",
       "queues": "Kolejki",
+      "recorded": "Nagrane",
       "recording": "Nagranie",
+      "recording_failed": "Nie udało się zapisać nagrania tego połączenia.",
+      "recording_pending": "Nagranie jest jeszcze przygotowywane.",
       "unseen": "nowe nieodebrane połączenia"
     },
     "search": {

@@ -2133,10 +2133,14 @@
       "none_missed": "Inga missade samtal.",
       "none_outgoing": "Inga utgående samtal.",
       "none_queues": "Inga kösamtal att följa upp.",
+      "none_recorded": "Inga inspelade samtal.",
       "open_dial_pad": "Öppna knappsatsen",
       "queue_waited": "{queue}, väntade {time}",
       "queues": "Köer",
+      "recorded": "Inspelade",
       "recording": "Inspelning",
+      "recording_failed": "Inspelningen av samtalet kunde inte sparas.",
+      "recording_pending": "Inspelningen förbereds fortfarande.",
       "unseen": "nya missade samtal"
     },
     "search": {

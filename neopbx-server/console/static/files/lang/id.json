@@ -2133,10 +2133,14 @@
       "none_missed": "Tidak ada panggilan tak terjawab.",
       "none_outgoing": "Tidak ada panggilan keluar.",
       "none_queues": "Tidak ada panggilan antrean untuk ditindaklanjuti.",
+      "none_recorded": "Tidak ada panggilan yang direkam.",
       "open_dial_pad": "Buka papan panggil",
       "queue_waited": "{queue}, menunggu {time}",
       "queues": "Antrean",
+      "recorded": "Direkam",
       "recording": "Rekaman",
+      "recording_failed": "Rekaman panggilan ini tidak dapat disimpan.",
+      "recording_pending": "Rekaman masih disiapkan.",
       "unseen": "panggilan tak terjawab baru"
     },
     "search": {
