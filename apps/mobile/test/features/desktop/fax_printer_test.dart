@@ -429,6 +429,39 @@ void main() {
     expect(find.text('letter.txt - Notepad'), findsOneWidget);
   }, variant: linux);
 
+  testWidgets('a long printout shows its first page while the rest is drawn, and sends only with all pages', (
+    tester,
+  ) async {
+    final printer = _Printer();
+    final popup = _Popup();
+    await _desktop(tester, printer, FakeFaxRepository(), popup: popup);
+    popup.mount(tester);
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('long', 'pending', offerOnly: false)]));
+    await _settle(tester);
+    expect(popup.visible, isTrue);
+    expect(printer.previews, isEmpty);
+    // The program has drawn the first page; the others are still on their way
+    printer.changes.add(
+      const PrinterEvent('printouts', jobs: [PrinterJob('long', 'pending', offerOnly: false, preview: true)]),
+    );
+    await _settle(tester);
+    expect(printer.previews, [('long', 1)]);
+    expect(popup.data.value['image'], isNotNull);
+    expect(popup.data.value['ready'], isFalse);
+    expect(popup.data.value['pages'], 0);
+    // Asked once, also when the program says it again
+    printer.changes.add(
+      const PrinterEvent('printouts', jobs: [PrinterJob('long', 'pending', offerOnly: false, preview: true)]),
+    );
+    await _settle(tester);
+    expect(printer.previews, [('long', 1)]);
+    printer.items.add(Printout('long', 'long.tif', 72, DateTime.now(), offerOnly: false));
+    printer.changes.add(const PrinterEvent('printouts', jobs: [PrinterJob('long', 'listed', offerOnly: false)]));
+    await _settle(tester);
+    expect(popup.data.value['pages'], 72);
+    expect(popup.data.value['ready'], isTrue);
+  }, variant: linux);
+
   testWidgets('popup ignores replay, unknown freshness, waiting jobs and their listing', (tester) async {
     final printer = _Printer();
     final popup = _Popup();

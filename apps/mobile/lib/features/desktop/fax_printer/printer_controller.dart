@@ -744,6 +744,8 @@ class FaxPrinterController extends Notifier<PrinterView> {
         _notice = (reason: 'cancelled', max: null);
       }
     }
+    // A long printout's first page while the program still draws the rest
+    if (popup != null && current[popup.id]?.preview == true) popup.firstPage();
     if (event.replay || _boundaryNeeded || !_fresh(arrival)) {
       _offerOnly.addAll(current.keys);
       return;

@@ -488,9 +488,11 @@ type printoutView struct {
 }
 
 type jobView struct {
-	ID       string `json:"id"`
-	State    string `json:"state"`
-	Name     string `json:"name,omitempty"`
+	ID    string `json:"id"`
+	State string `json:"state"`
+	Name  string `json:"name,omitempty"`
+	// Preview: its first page can be shown while the rest is still drawn
+	Preview  bool   `json:"preview,omitempty"`
 	Received string `json:"received_at"`
 	*Delivery
 }
@@ -505,7 +507,7 @@ func (j *Jobs) viewsLocked() []jobView {
 		if work.queued {
 			state = "pending"
 		}
-		views = append(views, jobView{ID: work.id, State: state, Name: work.name, Received: work.received.UTC().Format(StampLayout), Delivery: work.marker()})
+		views = append(views, jobView{ID: work.id, State: state, Name: work.name, Preview: work.first != nil, Received: work.received.UTC().Format(StampLayout), Delivery: work.marker()})
 	}
 	return views
 }
@@ -676,6 +678,13 @@ func (s *Server) printout(w http.ResponseWriter, r *http.Request, path string) {
 	}
 	p := s.Jobs.Get(m[1])
 	if p == nil {
+		// A printout on its way has its first page once it is drawn
+		if first := s.Jobs.PendingPreview(m[1]); first != nil && m[3] == "1" && r.Method == http.MethodGet {
+			w.Header().Set("Content-Type", "image/png")
+			w.Header().Set("Cache-Control", "no-store")
+			_, _ = w.Write(first)
+			return
+		}
 		plain(w, 404, "No such printout.")
 		return
 	}

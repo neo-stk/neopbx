@@ -1,9 +1,14 @@
 package faxprinter
 
 import (
+	"bytes"
 	"errors"
+	"fmt"
 	"image"
+	"image/png"
 	"math/rand/v2"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -75,5 +80,62 @@ func TestAPrintoutsPagesMadeSeveralAtATimeKeepTheirOrder(t *testing.T) {
 	}
 	if _, err := printoutOfPages("letter", nil, MaxPages+1, page); !errors.Is(err, ErrTooManyPages) {
 		t.Errorf("too many pages gave %v", err)
+	}
+}
+
+// A long printout's first page is there for the fax window while the
+// renderer still draws the rest (#2157).
+func TestAPrintoutsFirstPageShowsWhileTheRestIsDrawn(t *testing.T) {
+	dir := t.TempDir()
+	page := pngPage(t, framedPage(1, 1, SpoolDPI, 1))
+	jobs := NewJobs()
+	drawing, finish := make(chan struct{}), make(chan struct{})
+	spool := &Spool{Dir: dir, Jobs: jobs, Render: func(pdf, out string) ([]string, error) {
+		var files []string
+		for i := range 3 {
+			f := filepath.Join(out, fmt.Sprintf("page-%04d.png", i))
+			if err := os.WriteFile(f, page, 0o600); err != nil {
+				return nil, err
+			}
+			files = append(files, f)
+			if i == 1 {
+				close(drawing)
+				<-finish
+			}
+		}
+		return files, nil
+	}}
+	pdf := filepath.Join(dir, "printout-1-1.pdf")
+	if err := os.WriteFile(pdf, []byte("%PDF"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	work := jobs.begin()
+	jobs.accept(work, nil)
+	taken := make(chan struct{})
+	go func() { spool.take(pdf, work); close(taken) }()
+	<-drawing
+	var first []byte
+	for deadline := time.Now().Add(5 * time.Second); first == nil; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("no first page while the rest was drawn")
+		}
+		first = jobs.PendingPreview(work.id)
+	}
+	if _, err := png.Decode(bytes.NewReader(first)); err != nil {
+		t.Fatalf("the first page is no PNG: %v", err)
+	}
+	jobs.mu.Lock()
+	views := jobs.viewsLocked()
+	jobs.mu.Unlock()
+	if len(views) != 1 || views[0].State != "pending" || !views[0].Preview {
+		t.Fatalf("views while drawing: %+v", views)
+	}
+	close(finish)
+	<-taken
+	if list := jobs.List(); len(list) != 1 || len(list[0].Pages) != 3 {
+		t.Fatalf("printouts after the drawing: %v", list)
+	}
+	if jobs.PendingPreview(work.id) != nil {
+		t.Error("a listed printout still has a first page on its way")
 	}
 }

@@ -133,6 +133,25 @@ class FaxPopupSession {
     }
   }
 
+  bool _firstAsked = false;
+
+  /// The first page of a printout still on its way, shown until all its pages are there (#2157). Send waits for
+  /// them.
+  void firstPage() {
+    if (_firstAsked || _item != null || _image != null || _closed) return;
+    _firstAsked = true;
+    unawaited(
+      link
+          .preview(id, 1)
+          .then((image) {
+            if (_closed || _item != null || _image != null) return;
+            _image = image;
+            _render();
+          })
+          .catchError((Object _) {}),
+    );
+  }
+
   void another(bool value) {
     if (_another == value) return;
     _another = value;
