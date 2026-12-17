@@ -890,6 +890,7 @@
     "push_test_rate_limited": "Az imént több tesztértesítést küldtél. Várj egy percet, és próbáld újra.",
     "queue_agent_invalid": "Egy ügynök nem a várólista osztályának mellékállomása, kétszer szerepel, vagy a képzettségi szintje nem 1 és 5 között van.",
     "queue_agent_signed_out": "Ez az ügynök ki van jelentkezve a várólistából. Jelentkeztesd be, mielőtt ott szüneteltetnéd vagy folytatnád.",
+    "queue_break_other_queues": "A szünet olyan sorokból is kivenné ezt az ügyintézőt, amelyeket nem felügyel. Inkább jelentkeztesse ki ebből a sorból.",
     "queue_callback_invalid": "A visszahívás beállításai érvénytelenek: egy gomb, legfeljebb egy óra várakozás és legfeljebb négy számjegyű előtag.",
     "queue_closed": "A sor a nyitvatartása szerint zárva van. Nyitáskor jelentkezhetsz be.",
     "queue_language_invalid": "A bemondások nyelve nem nyelvkód, például de vagy en.",

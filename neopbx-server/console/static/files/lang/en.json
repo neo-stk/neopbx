@@ -890,6 +890,7 @@
     "push_test_rate_limited": "You sent several test notifications just now. Wait a minute and try again.",
     "queue_agent_invalid": "An agent is no extension of the queue's department, is listed twice, or has a skill level outside 1 to 5.",
     "queue_agent_signed_out": "This agent is logged out of the queue. Log them in before you pause or resume them there.",
+    "queue_break_other_queues": "A break would also take this agent out of queues you don't supervise. Log them out of this queue instead.",
     "queue_callback_invalid": "The callback settings are not valid: one key, a wait of up to an hour and a prefix of up to four digits.",
     "queue_closed": "The queue is closed by its office hours. You can log in when it opens.",
     "queue_language_invalid": "The prompt language is not a language code such as de or en.",

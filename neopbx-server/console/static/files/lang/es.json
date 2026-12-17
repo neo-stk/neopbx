@@ -890,6 +890,7 @@
     "push_test_rate_limited": "Acabas de enviar varias notificaciones de prueba. Espera un minuto y vuelve a intentarlo.",
     "queue_agent_invalid": "Un agente no es una extensión del departamento de la cola, aparece dos veces o tiene un nivel de habilidad fuera de 1 a 5.",
     "queue_agent_signed_out": "Este agente no tiene sesión en la cola. Inicia su sesión antes de pausarlo o reanudarlo en ella.",
+    "queue_break_other_queues": "Una pausa también sacaría a este agente de colas que no supervisa. En su lugar, desconéctelo de esta cola.",
     "queue_callback_invalid": "Los ajustes de devolución de llamada no son válidos: una tecla, una espera de hasta una hora y un prefijo de hasta cuatro dígitos.",
     "queue_closed": "La cola está cerrada según su horario. Podrás conectarte cuando abra.",
     "queue_language_invalid": "El idioma de los mensajes no es un código de idioma como de o en.",

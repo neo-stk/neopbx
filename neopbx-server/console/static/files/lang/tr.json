@@ -890,6 +890,7 @@
     "push_test_rate_limited": "Az önce birkaç test bildirimi gönderdin. Bir dakika bekle ve yeniden dene.",
     "queue_agent_invalid": "Bir temsilci kuyruğun departmanının dahili numarası değil, iki kez listelenmiş ya da yetenek düzeyi 1 ile 5 arasında değil.",
     "queue_agent_signed_out": "Bu temsilci kuyruktan çıkış yapmış. Orada duraklatmadan veya devam ettirmeden önce oturum açtırın.",
+    "queue_break_other_queues": "Mola bu temsilciyi yönetmediğiniz kuyruklardan da çıkarır. Bunun yerine temsilcinin bu kuyruktaki oturumunu kapatın.",
     "queue_callback_invalid": "Geri arama ayarları geçersiz: tek tuş, en fazla bir saat bekleme ve en fazla dört haneli önek.",
     "queue_closed": "Kuyruk çalışma saatlerine göre kapalı. Açıldığında oturum açabilirsin.",
     "queue_language_invalid": "Anons dili de veya en gibi bir dil kodu değil.",

@@ -890,6 +890,7 @@
     "push_test_rate_limited": "Lähetit juuri useita testi-ilmoituksia. Odota minuutti ja yritä uudelleen.",
     "queue_agent_invalid": "Agentti ei ole jonon osaston alanumero, on listalla kahdesti tai sen taitotaso ei ole 1–5.",
     "queue_agent_signed_out": "Tämä agentti on kirjautunut ulos jonosta. Kirjaa agentti sisään ennen kuin keskeytät tai jatkat sitä siellä.",
+    "queue_break_other_queues": "Tauko poistaisi agentin myös jonoista, joita et valvo. Kirjaa agentti sen sijaan ulos tästä jonosta.",
     "queue_callback_invalid": "Takaisinsoiton asetukset eivät kelpaa: yksi näppäin, odotus enintään tunti ja enintään neljän numeron etuliite.",
     "queue_closed": "Jono on suljettu aukioloaikojensa mukaan. Voit kirjautua sisään, kun se aukeaa.",
     "queue_language_invalid": "Tiedotteiden kieli ei ole kielikoodi, kuten de tai en.",

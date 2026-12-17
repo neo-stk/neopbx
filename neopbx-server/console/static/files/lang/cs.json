@@ -890,6 +890,7 @@
     "push_test_rate_limited": "Právě jsi poslal několik zkušebních oznámení. Počkej minutu a zkus to znovu.",
     "queue_agent_invalid": "Agent není linka oddělení fronty, je uveden dvakrát nebo má úroveň dovedností mimo 1 až 5.",
     "queue_agent_signed_out": "Tento agent je z fronty odhlášený. Než ho v ní pozastavíte nebo obnovíte, přihlaste ho.",
+    "queue_break_other_queues": "Přestávka by tohoto agenta vyřadila i z front, které nedohlížíte. Místo toho ho z této fronty odhlaste.",
     "queue_callback_invalid": "Nastavení zpětného volání není platné: jedna klávesa, čekání nejvýše hodinu a předvolba nejvýše čtyři číslice.",
     "queue_closed": "Fronta je podle své pracovní doby zavřená. Přihlásit se můžeš, až se otevře.",
     "queue_language_invalid": "Jazyk hlášení není kód jazyka jako de nebo en.",

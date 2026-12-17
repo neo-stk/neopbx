@@ -130,6 +130,7 @@
       "call_id": null,
       "extension_id": "{ext201}",
       "logged_in": false,
+      "may_break": false,
       "monitor_call_id": null,
       "name": "Jonas Weber",
       "number": "201",

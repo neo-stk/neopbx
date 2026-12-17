@@ -1,0 +1,470 @@
+{
+ "id": "queuebreaks/monitor-queue",
+ "request": {
+  "method": "GET",
+  "path": "/api/supervisor/queues/{q700}"
+ },
+ "answers": [
+  {
+   "roles": [
+    "signed-out"
+   ],
+   "status": 401,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "session_required",
+     "error": "Sign in to continue.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "user",
+    "group_admin"
+   ],
+   "status": 404,
+   "headers": {
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "code": "queue_not_found",
+     "error": "This queue does not exist.",
+     "success": false
+    }
+   }
+  },
+  {
+   "roles": [
+    "receptionist"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "abandoned": 0,
+      "agents": [
+       {
+        "answered": 0,
+        "call_id": null,
+        "extension_id": "{ext202}",
+        "logged_in": true,
+        "may_break": false,
+        "monitor_call_id": null,
+        "name": "Lea Brandt",
+        "number": "202",
+        "on_break": false,
+        "state": null,
+        "wrap_up_until": null
+       },
+       {
+        "answered": 0,
+        "call_id": null,
+        "extension_id": "<id>",
+        "logged_in": true,
+        "may_break": false,
+        "monitor_call_id": null,
+        "name": "Lukas Meyer",
+        "number": "203",
+        "on_break": false,
+        "state": null,
+        "wrap_up_until": null
+       },
+       {
+        "answered": 0,
+        "call_id": null,
+        "extension_id": "{q700}",
+        "logged_in": true,
+        "may_break": false,
+        "monitor_call_id": null,
+        "name": "Clara Fernhill",
+        "number": "200",
+        "on_break": false,
+        "state": null,
+        "wrap_up_until": null
+       },
+       {
+        "answered": 0,
+        "call_id": null,
+        "extension_id": "{q710}",
+        "logged_in": false,
+        "may_break": false,
+        "monitor_call_id": null,
+        "name": "Jonas Weber",
+        "number": "201",
+        "on_break": false,
+        "state": null,
+        "wrap_up_until": null
+       }
+      ],
+      "answered": 0,
+      "callers": [],
+      "id": "{q700}",
+      "live": false,
+      "longest_waiting_since": null,
+      "may_change_agents": false,
+      "may_listen": false,
+      "name": "Support line",
+      "number": "700",
+      "service_level_percent": null,
+      "sla_seconds": 30,
+      "supervised": false,
+      "waiting": 0
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "manager"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "abandoned": 0,
+      "agents": [
+       {
+        "answered": 0,
+        "call_id": null,
+        "extension_id": "{ext202}",
+        "logged_in": true,
+        "may_break": false,
+        "monitor_call_id": null,
+        "name": "Lea Brandt",
+        "number": "202",
+        "on_break": false,
+        "state": null,
+        "wrap_up_until": null
+       },
+       {
+        "answered": 0,
+        "call_id": null,
+        "extension_id": "<id>",
+        "logged_in": true,
+        "may_break": true,
+        "monitor_call_id": null,
+        "name": "Lukas Meyer",
+        "number": "203",
+        "on_break": false,
+        "state": null,
+        "wrap_up_until": null
+       },
+       {
+        "answered": 0,
+        "call_id": null,
+        "extension_id": "{q700}",
+        "logged_in": true,
+        "may_break": true,
+        "monitor_call_id": null,
+        "name": "Clara Fernhill",
+        "number": "200",
+        "on_break": false,
+        "state": null,
+        "wrap_up_until": null
+       },
+       {
+        "answered": 0,
+        "call_id": null,
+        "extension_id": "{q710}",
+        "logged_in": false,
+        "may_break": false,
+        "monitor_call_id": null,
+        "name": "Jonas Weber",
+        "number": "201",
+        "on_break": false,
+        "state": null,
+        "wrap_up_until": null
+       }
+      ],
+      "answered": 0,
+      "callers": [],
+      "id": "{q700}",
+      "live": false,
+      "longest_waiting_since": null,
+      "may_change_agents": true,
+      "may_listen": true,
+      "name": "Support line",
+      "number": "700",
+      "service_level_percent": null,
+      "sla_seconds": 30,
+      "supervised": true,
+      "waiting": 0
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "system_admin"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "abandoned": 0,
+      "agents": [
+       {
+        "answered": 0,
+        "call_id": null,
+        "extension_id": "{ext202}",
+        "logged_in": true,
+        "may_break": true,
+        "monitor_call_id": null,
+        "name": "Lea Brandt",
+        "number": "202",
+        "on_break": false,
+        "state": null,
+        "wrap_up_until": null
+       },
+       {
+        "answered": 0,
+        "call_id": null,
+        "extension_id": "<id>",
+        "logged_in": true,
+        "may_break": true,
+        "monitor_call_id": null,
+        "name": "Lukas Meyer",
+        "number": "203",
+        "on_break": false,
+        "state": null,
+        "wrap_up_until": null
+       },
+       {
+        "answered": 0,
+        "call_id": null,
+        "extension_id": "{q700}",
+        "logged_in": true,
+        "may_break": true,
+        "monitor_call_id": null,
+        "name": "Clara Fernhill",
+        "number": "200",
+        "on_break": false,
+        "state": null,
+        "wrap_up_until": null
+       },
+       {
+        "answered": 0,
+        "call_id": null,
+        "extension_id": "{q710}",
+        "logged_in": false,
+        "may_break": false,
+        "monitor_call_id": null,
+        "name": "Jonas Weber",
+        "number": "201",
+        "on_break": false,
+        "state": null,
+        "wrap_up_until": null
+       }
+      ],
+      "answered": 0,
+      "callers": [],
+      "id": "{q700}",
+      "live": false,
+      "longest_waiting_since": null,
+      "may_change_agents": true,
+      "may_listen": false,
+      "name": "Support line",
+      "number": "700",
+      "service_level_percent": null,
+      "sla_seconds": 30,
+      "supervised": false,
+      "waiting": 0
+     },
+     "success": true
+    }
+   }
+  },
+  {
+   "roles": [
+    "owner"
+   ],
+   "status": 200,
+   "headers": {
+    "cache-control": "no-store",
+    "content-encoding": "gzip",
+    "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-type": "application/json; charset=utf-8",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "etag": "<present>",
+    "permissions-policy": "geolocation=(), microphone=(self), camera=(self), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=()",
+    "ratelimit-limit": "1000000",
+    "ratelimit-policy": "1000000;w=60",
+    "ratelimit-remaining": "<n>",
+    "ratelimit-reset": "<n>",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "vary": "Accept-Encoding",
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY"
+   },
+   "body": {
+    "kind": "json",
+    "json": {
+     "data": {
+      "abandoned": 0,
+      "agents": [
+       {
+        "answered": 0,
+        "call_id": null,
+        "extension_id": "{ext202}",
+        "logged_in": true,
+        "may_break": true,
+        "monitor_call_id": null,
+        "name": "Lea Brandt",
+        "number": "202",
+        "on_break": false,
+        "state": null,
+        "wrap_up_until": null
+       },
+       {
+        "answered": 0,
+        "call_id": null,
+        "extension_id": "<id>",
+        "logged_in": true,
+        "may_break": true,
+        "monitor_call_id": null,
+        "name": "Lukas Meyer",
+        "number": "203",
+        "on_break": false,
+        "state": null,
+        "wrap_up_until": null
+       },
+       {
+        "answered": 0,
+        "call_id": null,
+        "extension_id": "{q700}",
+        "logged_in": true,
+        "may_break": true,
+        "monitor_call_id": null,
+        "name": "Clara Fernhill",
+        "number": "200",
+        "on_break": false,
+        "state": null,
+        "wrap_up_until": null
+       },
+       {
+        "answered": 0,
+        "call_id": null,
+        "extension_id": "{q710}",
+        "logged_in": false,
+        "may_break": false,
+        "monitor_call_id": null,
+        "name": "Jonas Weber",
+        "number": "201",
+        "on_break": false,
+        "state": null,
+        "wrap_up_until": null
+       }
+      ],
+      "answered": 0,
+      "callers": [],
+      "id": "{q700}",
+      "live": false,
+      "longest_waiting_since": null,
+      "may_change_agents": true,
+      "may_listen": true,
+      "name": "Support line",
+      "number": "700",
+      "service_level_percent": null,
+      "sla_seconds": 30,
+      "supervised": false,
+      "waiting": 0
+     },
+     "success": true
+    }
+   }
+  }
+ ]
+}
