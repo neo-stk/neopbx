@@ -6715,6 +6715,8 @@
       "fax_popup_cancelled": "Tisk byl zrušen.",
       "fax_popup_getting": "Načítání stránek",
       "fax_popup_more": "Další možnosti",
+      "fax_preview_ready_off": "Výtisky se zobrazí asi o sekundu později.",
+      "fax_preview_ready_switch": "Udržovat náhled faxu připravený",
       "fax_printouts_lost_one": "Při zavření NeoPBX se ztratil 1 výtisk. Vytiskněte ho znovu.",
       "fax_printouts_lost_other": "Výtisky ztracené při zavření NeoPBX: {count}. Vytiskněte je znovu.",
       "fax_printouts_waiting_one": "1 výtisk čeká",

@@ -6715,6 +6715,8 @@
       "fax_popup_cancelled": "Se canceló la impresión.",
       "fax_popup_getting": "Cargando páginas",
       "fax_popup_more": "Más opciones",
+      "fax_preview_ready_off": "Las impresiones tardan aproximadamente un segundo más en mostrarse.",
+      "fax_preview_ready_switch": "Mantener lista la vista previa del fax",
       "fax_printouts_lost_one": "Se perdió 1 impresión al cerrarse NeoPBX. Vuelve a imprimirla.",
       "fax_printouts_lost_other": "Se perdieron {count} impresiones al cerrarse NeoPBX. Vuelve a imprimirlas.",
       "fax_printouts_waiting_one": "1 impresión en espera",

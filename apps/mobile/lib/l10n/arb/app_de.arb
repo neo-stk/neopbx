@@ -483,6 +483,8 @@
   "desktopFaxPopupCancelled": "Der Druck wurde abgebrochen.",
   "desktopFaxPopupGetting": "Seiten werden geladen",
   "desktopFaxPopupMore": "Weitere Optionen",
+  "desktopFaxPreviewReadyOff": "Ausdrucke erscheinen etwa eine Sekunde später.",
+  "desktopFaxPreviewReadySwitch": "Fax-Vorschau bereithalten",
   "desktopFaxPrintoutsLostOne": "1 Ausdruck ging verloren, als NeoPBX beendet wurde. Drucke ihn noch einmal.",
   "desktopFaxPrintoutsLostOther": "{count} Ausdrucke gingen verloren, als NeoPBX beendet wurde. Drucke sie noch einmal.",
   "desktopFaxPrintoutsWaitingOne": "1 Ausdruck wartet",

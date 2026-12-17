@@ -1637,6 +1637,12 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopFaxPopupMore => 'Інші параметри';
 
   @override
+  String get desktopFaxPreviewReadyOff => 'Роздруківки з’являються приблизно на секунду пізніше.';
+
+  @override
+  String get desktopFaxPreviewReadySwitch => 'Тримати попередній перегляд факсу напоготові';
+
+  @override
   String get desktopFaxPrintoutsLostOne => 'Під час закриття NeoPBX втрачено 1 роздруківку. Надрукуйте її ще раз.';
 
   @override

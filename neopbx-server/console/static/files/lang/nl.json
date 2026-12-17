@@ -6715,6 +6715,8 @@
       "fax_popup_cancelled": "Het afdrukken is geannuleerd.",
       "fax_popup_getting": "Pagina’s ophalen",
       "fax_popup_more": "Meer opties",
+      "fax_preview_ready_off": "Afdrukken verschijnen ongeveer een seconde later.",
+      "fax_preview_ready_switch": "Faxvoorbeeld gereed houden",
       "fax_printouts_lost_one": "1 afdruk ging verloren toen NeoPBX sloot. Druk hem opnieuw af.",
       "fax_printouts_lost_other": "{count} afdrukken gingen verloren toen NeoPBX sloot. Druk ze opnieuw af.",
       "fax_printouts_waiting_one": "1 afdruk wacht",

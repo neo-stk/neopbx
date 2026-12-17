@@ -116,3 +116,42 @@ func TestTheModeGoesWithThePrinter(t *testing.T) {
 		t.Fatal("the mode stayed after Forget")
 	}
 }
+
+// The app's "Keep the fax preview ready" reaches the renderer and is kept
+// for the program's next start at sign-in.
+func TestThePreviewSettingReachesTheRendererAndIsKept(t *testing.T) {
+	dir := t.TempDir()
+	s, _ := startServer(t, 10<<20)
+	s.Background, s.Dir = true, dir
+	var got []bool
+	s.Preview = func(ready bool) { got = append(got, ready) }
+	set := func(body string) int {
+		t.Helper()
+		req, _ := http.NewRequest(http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d/app/preview", s.Port()), bytes.NewReader([]byte(body)))
+		req.Header.Set("Authorization", "Bearer "+s.AppToken)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	if code := set(`{"ready":false}`); code != http.StatusNoContent {
+		t.Fatalf("off: HTTP %d", code)
+	}
+	if !LoadAgentMode(dir).PreviewOff || !LoadAgentMode(dir).OpenApp {
+		t.Errorf("kept mode after off: %+v", LoadAgentMode(dir))
+	}
+	if code := set(`{"ready":true}`); code != http.StatusNoContent {
+		t.Fatalf("on: HTTP %d", code)
+	}
+	if LoadAgentMode(dir).PreviewOff {
+		t.Error("the setting stayed off")
+	}
+	if code := set(`{}`); code != http.StatusBadRequest {
+		t.Errorf("without ready: HTTP %d", code)
+	}
+	if len(got) != 2 || got[0] || !got[1] {
+		t.Errorf("the renderer heard %v", got)
+	}
+}

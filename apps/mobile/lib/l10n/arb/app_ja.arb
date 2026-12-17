@@ -483,6 +483,8 @@
   "desktopFaxPopupCancelled": "印刷がキャンセルされました。",
   "desktopFaxPopupGetting": "ページを取得中",
   "desktopFaxPopupMore": "その他のオプション",
+  "desktopFaxPreviewReadyOff": "印刷物の表示が約 1 秒遅くなります。",
+  "desktopFaxPreviewReadySwitch": "FAX のプレビューを準備しておく",
   "desktopFaxPrintoutsLostOne": "NeoPBX の終了時に印刷物 1 件が失われました。もう一度印刷してください。",
   "desktopFaxPrintoutsLostOther": "NeoPBX の終了時に印刷物 {count} 件が失われました。もう一度印刷してください。",
   "desktopFaxPrintoutsWaitingOne": "印刷物 1 件が待機中",

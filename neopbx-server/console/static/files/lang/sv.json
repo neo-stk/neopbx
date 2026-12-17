@@ -6715,6 +6715,8 @@
       "fax_popup_cancelled": "Utskriften avbröts.",
       "fax_popup_getting": "Hämtar sidor",
       "fax_popup_more": "Fler alternativ",
+      "fax_preview_ready_off": "Utskrifter visas ungefär en sekund senare.",
+      "fax_preview_ready_switch": "Håll faxförhandsvisningen redo",
       "fax_printouts_lost_one": "1 utskrift gick förlorad när NeoPBX stängdes. Skriv ut den igen.",
       "fax_printouts_lost_other": "{count} utskrifter gick förlorade när NeoPBX stängdes. Skriv ut dem igen.",
       "fax_printouts_waiting_one": "1 utskrift väntar",

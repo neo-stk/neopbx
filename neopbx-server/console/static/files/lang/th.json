@@ -6715,6 +6715,8 @@
       "fax_popup_cancelled": "ยกเลิกการพิมพ์แล้ว",
       "fax_popup_getting": "กำลังโหลดหน้า",
       "fax_popup_more": "ตัวเลือกเพิ่มเติม",
+      "fax_preview_ready_off": "งานพิมพ์จะแสดงช้าลงประมาณหนึ่งวินาที",
+      "fax_preview_ready_switch": "เตรียมตัวอย่างแฟกซ์ไว้ล่วงหน้า",
       "fax_printouts_lost_one": "งานพิมพ์ 1 รายการหายไปเมื่อ NeoPBX ปิด พิมพ์อีกครั้ง",
       "fax_printouts_lost_other": "งานพิมพ์ {count} รายการหายไปเมื่อ NeoPBX ปิด พิมพ์อีกครั้ง",
       "fax_printouts_waiting_one": "งานพิมพ์ 1 รายการรออยู่",

@@ -1625,6 +1625,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get desktopFaxPopupMore => '更多选项';
 
   @override
+  String get desktopFaxPreviewReadyOff => '打印内容的显示会晚约一秒。';
+
+  @override
+  String get desktopFaxPreviewReadySwitch => '保持传真预览就绪';
+
+  @override
   String get desktopFaxPrintoutsLostOne => 'NeoPBX 关闭时丢失了 1 份打印件。请重新打印。';
 
   @override
@@ -6110,6 +6116,12 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get desktopFaxPopupMore => '更多選項';
+
+  @override
+  String get desktopFaxPreviewReadyOff => '列印內容的顯示會晚約一秒。';
+
+  @override
+  String get desktopFaxPreviewReadySwitch => '保持傳真預覽就緒';
 
   @override
   String get desktopFaxPrintoutsLostOne => 'NeoPBX 關閉時遺失了 1 份列印文件。請重新列印。';

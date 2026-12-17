@@ -6715,6 +6715,8 @@
       "fax_popup_cancelled": "Yazdırma iptal edildi.",
       "fax_popup_getting": "Sayfalar alınıyor",
       "fax_popup_more": "Diğer seçenekler",
+      "fax_preview_ready_off": "Çıktılar yaklaşık bir saniye geç görünür.",
+      "fax_preview_ready_switch": "Faks önizlemesini hazır tut",
       "fax_printouts_lost_one": "NeoPBX kapandığında 1 çıktı kayboldu. Yeniden yazdır.",
       "fax_printouts_lost_other": "NeoPBX kapandığında {count} çıktı kayboldu. Yeniden yazdır.",
       "fax_printouts_waiting_one": "1 çıktı bekliyor",
