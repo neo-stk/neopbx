@@ -5,7 +5,9 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"image"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -630,7 +632,8 @@ func (s *Spool) renderShowingFirst(pdf, out string, work *admission) ([]string, 
 	tick := time.NewTicker(20 * time.Millisecond)
 	defer tick.Stop()
 	looking := work != nil
-	first := filepath.Join(out, "page-0000.png")
+	// Windows' warm renderer draws the first page small before the pages (first.png); others only the pages
+	small, first := filepath.Join(out, firstPageFile), filepath.Join(out, "page-0000.png")
 	for {
 		select {
 		case r := <-done:
@@ -639,11 +642,17 @@ func (s *Spool) renderShowingFirst(pdf, out string, work *admission) ([]string, 
 			if !looking {
 				continue
 			}
+			if preview := firstPreview(small, firstPageDPI); preview != nil {
+				looking = false
+				s.Jobs.firstDrawn(work, preview)
+				s.log("spool: the first page's preview is there")
+				continue
+			}
 			if _, err := os.Stat(first); err != nil {
 				continue
 			}
 			_, next := os.Stat(filepath.Join(out, "page-0001.png"))
-			preview := firstPreview(first)
+			preview := firstPreview(first, SpoolDPI)
 			if preview == nil {
 				// Still being written, or never readable once the next page is there: the pages show when all are drawn
 				looking = next != nil
@@ -656,8 +665,24 @@ func (s *Spool) renderShowingFirst(pdf, out string, work *admission) ([]string, 
 	}
 }
 
-// firstPreview is a drawn page's preview as the fax window shows it.
-func firstPreview(file string) []byte {
+// firstPageFile is the first page Windows' warm renderer draws small
+// before it draws the pages.
+const firstPageFile = "first.png"
+
+// firstPreviewWidth is the width of the first page's preview: sharp in
+// the fax window, and quick to make.
+const firstPreviewWidth = document.FaxWidth / 2
+
+// firstPageDPI is the resolution Windows' warm renderer draws the small
+// first page at.
+const firstPageDPI = 100
+
+// firstPreview is a drawn page's preview for the fax window while the
+// printout is on its way: the page in gray, made in a fraction of the time
+// the fax page and its preview take (#2286). It has the fax preview's shape
+// and the page sits where FaxPage puts it, so the fax preview takes its
+// place without the page moving.
+func firstPreview(file string, dpi float64) []byte {
 	b, err := os.ReadFile(file)
 	if err != nil {
 		return nil
@@ -666,7 +691,50 @@ func firstPreview(file string) []byte {
 	if err != nil {
 		return nil
 	}
-	return Preview(FaxPage(GrayPage{grayOfImage(img), SpoolDPI, SpoolDPI}), document.FaxWidth)
+	return quickPreview(grayOfImage(img), dpi, firstPreviewWidth)
+}
+
+// quickPreview draws a page drawn at dpi on a fax page width pixels wide,
+// as FaxPage and Preview do: turned on its side when wider than high,
+// shrunk to fit, centred across and at the top, each pixel the average of
+// the ones it covers.
+func quickPreview(g *document.Gray, dpi float64, width int) []byte {
+	if g.Width > g.Height {
+		g = rotateLeft(GrayPage{g, dpi, dpi}).Gray
+	}
+	pageW := float64(document.FaxWidth) / document.FaxXRes
+	pageH := float64(document.A4Rows(document.FineYRes)) / document.FineYRes
+	height := max(1, int(math.Round(float64(width)*pageH/pageW)))
+	ppi := float64(width) / pageW
+	wIn, hIn := float64(g.Width)/dpi, float64(g.Height)/dpi
+	scale := math.Min(1, math.Min(pageW/wIn, pageH/hIn))
+	tw := max(1, min(width, int(math.Round(wIn*scale*ppi))))
+	th := max(1, min(height, int(math.Round(hIn*scale*ppi))))
+	left := (width - tw) / 2
+	img := image.NewGray(image.Rect(0, 0, width, height))
+	for i := range img.Pix {
+		img.Pix[i] = 255
+	}
+	for ty := 0; ty < th; ty++ {
+		y0 := ty * g.Height / th
+		y1 := max(y0+1, (ty+1)*g.Height/th)
+		for tx := 0; tx < tw; tx++ {
+			x0 := tx * g.Width / tw
+			x1 := max(x0+1, (tx+1)*g.Width/tw)
+			sum := 0
+			for y := y0; y < y1; y++ {
+				row := g.Pix[y*g.Width:]
+				for x := x0; x < x1; x++ {
+					sum += int(row[x])
+				}
+			}
+			img.Pix[ty*img.Stride+left+tx] = uint8(sum / ((y1 - y0) * (x1 - x0)))
+		}
+	}
+	var b bytes.Buffer
+	enc := png.Encoder{CompressionLevel: png.BestSpeed}
+	_ = enc.Encode(&b, img)
+	return b.Bytes()
 }
 
 // windowsRenderSetup loads what Windows' PDF renderer needs: the part of a
@@ -725,6 +793,17 @@ func windowsRenderDrawFiles(pdf, out string, maxPages int) []string {
 	return []string{
 		"  $doc = Await ([Windows.Data.Pdf.PdfDocument]::LoadFromStreamAsync([System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream([System.IO.File]::OpenRead(" + pdf + ")))) ([Windows.Data.Pdf.PdfDocument])",
 		"  if ($doc.PageCount -gt " + strconv.Itoa(maxPages) + ") { Write-Output 'TOOMANY'; exit 0 }",
+		// The first page small, for the fax window, before the pages: drawn and named in a fraction of a page's time
+		"  $page = $doc.GetPage(0)",
+		"  $opts = New-Object Windows.Data.Pdf.PdfPageRenderOptions",
+		"  $opts.DestinationWidth = [uint32][math]::Max(1, [math]::Round($page.Size.Width / 96 * " + strconv.Itoa(firstPageDPI) + "))",
+		"  $opts.DestinationHeight = [uint32][math]::Max(1, [math]::Round($page.Size.Height / 96 * " + strconv.Itoa(firstPageDPI) + "))",
+		"  $part = [System.IO.Path]::Combine(" + out + ", 'first.part')",
+		"  $stream = [System.IO.WindowsRuntimeStreamExtensions]::AsRandomAccessStream([System.IO.File]::Create($part))",
+		"  Done ($page.RenderToStreamAsync($stream, $opts))",
+		"  $stream.Dispose()",
+		"  [System.IO.File]::Move($part, [System.IO.Path]::Combine(" + out + ", '" + firstPageFile + "'))",
+		"  $page.Dispose()",
 		"  for ($i = 0; $i -lt $doc.PageCount; $i++) {",
 		"    $page = $doc.GetPage($i)",
 		"    $opts = New-Object Windows.Data.Pdf.PdfPageRenderOptions",
