@@ -44,6 +44,17 @@ func TestASiteKeepsItsEmergencyCallerID(t *testing.T) {
 		if e := bySite(); e["caller_id"] != "+493023125000" || e["source"] != "server" {
 			t.Errorf("without the site's number: %v", e)
 		}
+
+		// A role with route.view and no trunk.view sees no site, as on
+		// the Sites page (review 89)
+		owner.do("POST", "/api/sites", map[string]any{"name": "Potsdam", "emergency_caller_id": "+493312312500"}).want(t, 201, "a site of no department")
+		owner.do("POST", "/api/roles", map[string]any{"key": "routes", "name": "Routes", "base_role": "group_admin",
+			"permissions": []string{"route.view"}}).want(t, 201, "route.view role")
+		s.addUser(owner, "rita", main, "routes")
+		rita := s.login("rita", "rita-password", "192.0.2.175")
+		if got := rita.do("GET", "/api/emergency", nil).want(t, 200, "emergency as rita").data()["site_caller_ids"].([]any); len(got) != 0 {
+			t.Errorf("a role without trunk.view sees the sites %v", got)
+		}
 	})
 }
 

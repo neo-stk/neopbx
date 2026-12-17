@@ -861,9 +861,13 @@ func (h *handlers) emergencyPlan(r *http.Request) (emergencyPlanned, error) {
 	if err != nil {
 		return emergencyPlanned{}, err
 	}
-	siteList, err := emergencySites(ctx, h.d.Store, bothScopes(scope, g.Scope("trunk.view")), routing)
-	if err != nil {
-		return emergencyPlanned{}, err
+	// The sites as the Sites page shows them: only to someone with
+	// trunk.view, whose sites of no department are listed for any scope
+	siteList := []lines.SiteSource{}
+	if g.Has("trunk.view") {
+		if siteList, err = emergencySites(ctx, h.d.Store, bothScopes(scope, g.Scope("trunk.view")), routing); err != nil {
+			return emergencyPlanned{}, err
+		}
 	}
 	plan := lines.Plan(lines.PlanInput{
 		Routing:  routing,
