@@ -324,6 +324,9 @@ type Service struct {
 	// secMu (second.go, #213).
 	secMu   sync.Mutex
 	seconds map[string]*secondServer
+	// written holds the lines on their second server in the configuration
+	// found at the start, read once (writtenSeconds), under secMu.
+	written map[string]time.Time
 	// leftOut holds the trunks the last written apply left out, with the
 	// refused address their host name led to (#112).
 	leftOut atomic.Pointer[map[string]netip.Addr]

@@ -205,6 +205,8 @@ a second registrar.
   first go on meanwhile), and goes back once the first is registered again and the line has been
   on the second for at least 15 minutes (`pbx.SecondServerStay`), so a first server that comes and
   goes does not move the line every few minutes. Each move applies Asterisk's configuration again.
+  The configuration notes since when the line runs on its second server, so after a restart of the
+  server the line stays there and registers there at once, and goes back once the stay is over.
 - Always: the line signs in at both all the time and is on the second while only that sign-in
   holds.
 - A line is `registered` while either sign-in holds. Its state carries `server` (`first` or

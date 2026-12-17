@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 )
 
 // The files Render writes. They are all of NeoPBX's files in Asterisk's
@@ -665,7 +666,11 @@ func renderTrunks(cfg Config) *confWriter {
 				sec := *t.Second
 				at := t
 				at.Host, at.Port, at.OutboundProxy, at.OutboundProxyPort = sec.Host, sec.Port, sec.OutboundProxy, sec.OutboundProxyPort
-				w.section(SecondRegistration(t.ID))
+				var since []string
+				if !t.SecondSince.IsZero() {
+					since = []string{secondSinceComment + t.SecondSince.UTC().Format(time.RFC3339)}
+				}
+				w.section(SecondRegistration(t.ID), since...)
 				w.set("type", "registration")
 				w.set("transport", trunkTransport(cfg.System, at))
 				w.set("outbound_auth", name)
@@ -717,6 +722,36 @@ func renderTrunks(cfg Config) *confWriter {
 		}
 	}
 	return w
+}
+
+// secondSinceComment starts the comment over a second registration that
+// says since when the line runs on its second server.
+const secondSinceComment = "on the second server since "
+
+// SecondServersSince reads, from a written pjsip_trunks.conf, the lines
+// that run on their second server because the first failed, with since
+// when (Trunk.SecondSince), by trunk id.
+func SecondServersSince(conf []byte) map[string]time.Time {
+	out := map[string]time.Time{}
+	var since time.Time
+	for _, line := range strings.Split(string(conf), "\n") {
+		line = strings.TrimSpace(line)
+		switch {
+		case strings.HasPrefix(line, "; "+secondSinceComment):
+			since, _ = time.Parse(time.RFC3339, strings.TrimPrefix(line, "; "+secondSinceComment))
+		case strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]"):
+			name := line[1 : len(line)-1]
+			if id, ok := strings.CutPrefix(name, "trk-"); ok && !since.IsZero() {
+				if id, ok = strings.CutSuffix(id, "-2"); ok {
+					out[id] = since
+				}
+			}
+			since = time.Time{}
+		case line != "" && !strings.HasPrefix(line, ";"):
+			since = time.Time{}
+		}
+	}
+	return out
 }
 
 // renderSecondEndpoint writes the endpoint and AOR calls out to a line's

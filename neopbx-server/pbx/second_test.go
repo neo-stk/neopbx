@@ -1,6 +1,8 @@
 package pbx
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -225,5 +227,63 @@ func TestTheEngineCountsOutTheServerThatDoesNotAnswer(t *testing.T) {
 	s.regs.Store(&m2)
 	if down("5") || !down("5-2") {
 		t.Errorf("line 5: first down %v, second down %v", down("5"), down("5-2"))
+	}
+}
+
+// A server that restarts while a line runs on its second server keeps the
+// line there, since the time it moved, from the configuration it wrote:
+// it registers there at once instead of waiting SecondServerAfter again,
+// and goes back once the first is registered and the stay is over (#213).
+func TestALineStaysOnItsSecondServerAcrossARestart(t *testing.T) {
+	dir := t.TempDir()
+	manual := clock.NewManual(time.Date(2027, 3, 3, 10, 0, 0, 0, time.UTC))
+	before := &Service{clock: manual, o: Options{ConfigDir: dir}}
+	before.noteSecondServers(secondTrunks())
+	before.followSecondServers(map[string]string{"trk-5": "Rejected"})
+	manual.Advance(SecondServerAfter)
+	before.followSecondServers(map[string]string{"trk-5": "Rejected"})
+	moved := manual.Now()
+	cfg := astconf.Defaults()
+	cfg.Modules, cfg.System.ARIPassword = Modules(), "test-only-ari-password-213"
+	cfg.Trunks = before.noteSecondServers(secondTrunks())
+	for i := range cfg.Trunks {
+		tr := &cfg.Trunks[i]
+		tr.Transport, tr.Codecs, tr.Username, tr.Password = astconf.TransportUDP, []string{"alaw"}, "493023125005", "test-only-trunk-password-213"
+	}
+	files, err := astconf.Render(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, astconf.FilePJSIPTrunks), files[astconf.FilePJSIPTrunks], 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	manual.Advance(5 * time.Minute)
+	after := &Service{clock: manual, o: Options{ConfigDir: dir}}
+	got := after.noteSecondServers(secondTrunks())
+	if !got[0].SecondRegisters || !got[0].SecondSince.Equal(moved) || got[1].SecondSince != (time.Time{}) || got[2].SecondRegisters {
+		t.Errorf("after the restart: line 5 registers at its second %v since %s, want since %s; line 6 since %s; line 7 %v",
+			got[0].SecondRegisters, got[0].SecondSince, moved, got[1].SecondSince, got[2].SecondRegisters)
+	}
+	if server, since := after.ServerOf("5"); server != ServerSecond || !since.Equal(moved) {
+		t.Errorf("after the restart line 5 is on %q since %s, want the second since %s", server, since, moved)
+	}
+	after.followSecondServers(map[string]string{"trk-5": "Registered"})
+	if server, _ := after.ServerOf("5"); server != ServerSecond {
+		t.Error("the line went back before its stay was over")
+	}
+	manual.Advance(SecondServerStay - 5*time.Minute)
+	after.followSecondServers(map[string]string{"trk-5": "Registered"})
+	if server, _ := after.ServerOf("5"); server != ServerFirst {
+		t.Error("the line did not go back after its stay")
+	}
+	if got := after.noteSecondServers(secondTrunks()); got[0].SecondRegisters || !got[0].SecondSince.IsZero() {
+		t.Errorf("back on the first, the configuration still registers at the second: %v %s", got[0].SecondRegisters, got[0].SecondSince)
+	}
+
+	// A configuration without the comment, or none at all, starts on the first
+	fresh := &Service{clock: manual, o: Options{ConfigDir: t.TempDir()}}
+	if got := fresh.noteSecondServers(secondTrunks()); got[0].SecondRegisters {
+		t.Error("a server without a written configuration starts on the second server")
 	}
 }

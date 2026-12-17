@@ -15,6 +15,7 @@ package astconf
 
 import (
 	"net/netip"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
@@ -542,6 +543,11 @@ type Trunk struct {
 	// line's setting "always", or the first server failing (package pbx
 	// sets it then).
 	SecondRegisters bool
+	// SecondSince is when a line that registers at its second server only
+	// while the first fails moved there, zero otherwise. It is written
+	// into the configuration with the registration, so a restarted server
+	// finds the line there again (SecondServersSince).
+	SecondSince time.Time
 	// ServerUser is the user part of the REGISTER request URI, for a
 	// provider that wants one.
 	ServerUser string

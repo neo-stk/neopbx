@@ -2,6 +2,8 @@ package pbx
 
 import (
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -65,12 +67,18 @@ func (s *Service) noteSecondServers(trunks []astconf.Trunk) []astconf.Trunk {
 		if st == nil || st.always != t.SecondRegisters || st.address != address {
 			st = &secondServer{always: t.SecondRegisters, address: address}
 			s.seconds[t.ID] = st
+			// A line the server ran on its second server before it
+			// restarted stays there, with its time: the configuration it
+			// wrote says so, and Asterisk keeps that registration
+			if since, ok := s.writtenSeconds()[t.ID]; ok && !address && !t.SecondRegisters {
+				st.onSecond, st.since = true, since
+			}
 		}
 		if st.onSecond && !t.SecondRegisters {
 			if out == nil {
 				out = slices.Clone(trunks)
 			}
-			out[i].SecondRegisters = true
+			out[i].SecondRegisters, out[i].SecondSince = true, st.since
 		}
 	}
 	maps.DeleteFunc(s.seconds, func(id string, _ *secondServer) bool { return !seen[id] })
@@ -78,6 +86,20 @@ func (s *Service) noteSecondServers(trunks []astconf.Trunk) []astconf.Trunk {
 		return trunks
 	}
 	return out
+}
+
+// writtenSeconds reads, once per start, the lines that ran on their
+// second server in the configuration the server last wrote.
+func (s *Service) writtenSeconds() map[string]time.Time {
+	if s.written == nil {
+		s.written = map[string]time.Time{}
+		if s.o.ConfigDir != "" {
+			if b, err := os.ReadFile(filepath.Join(s.o.ConfigDir, astconf.FilePJSIPTrunks)); err == nil {
+				s.written = astconf.SecondServersSince(b)
+			}
+		}
+	}
+	return s.written
 }
 
 // followSecondServers moves the lines between their servers by the
