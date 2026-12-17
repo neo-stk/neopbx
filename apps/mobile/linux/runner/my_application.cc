@@ -6,6 +6,7 @@
 
 #include "desktop_shortcuts.h"
 #include "desktop_window.h"
+#include "fax_window.h"
 #include "flutter/generated_plugin_registrant.h"
 
 // One NeoPBX per session: GApplication registers APPLICATION_ID on the
@@ -24,6 +25,8 @@ struct _MyApplication {
   gboolean dart_listens;
   // --server=https://... : the phone system to set up on the first start.
   gchar* server;
+  // The fax window's own process (--fax-window): hidden until a printout.
+  gboolean fax_window;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -80,6 +83,8 @@ static void links_method_cb(FlMethodChannel* channel, FlMethodCall* call,
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
+  // The fax window shows only when the app says so
+  if (self->fax_window) return;
   GtkWidget* toplevel = gtk_widget_get_toplevel(GTK_WIDGET(view));
   gtk_widget_show(toplevel);
   // Started at sign-in: there, but not in the way.
@@ -97,9 +102,15 @@ static void my_application_activate(GApplication* application) {
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   self->window = window;
-  gtk_window_set_default_size(window, 416, 720);
-  gtk_window_set_title(window, "NeoPBX");
-  desktop_window_prepare(window);
+  if (self->fax_window) {
+    gtk_window_set_default_size(window, 392, 720);
+    gtk_window_set_title(window, "NeoPBX Fax");
+    gtk_window_set_position(window, GTK_WIN_POS_CENTER);
+  } else {
+    gtk_window_set_default_size(window, 416, 720);
+    gtk_window_set_title(window, "NeoPBX");
+    desktop_window_prepare(window);
+  }
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
@@ -121,6 +132,11 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  if (self->fax_window) {
+    fax_window_register(window, fl_engine_get_binary_messenger(fl_view_get_engine(view)));
+    return;
+  }
 
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   self->links_channel = fl_method_channel_new(
@@ -147,6 +163,7 @@ static int my_application_command_line(GApplication* application,
     self->dart_entrypoint_arguments = g_strdupv(args);
     for (char** a = args; a != nullptr && *a != nullptr; a++) {
       if (g_strcmp0(*a, "--hidden") == 0) self->hidden = TRUE;
+      if (g_strcmp0(*a, "--fax-window") == 0) self->fax_window = TRUE;
       if (g_str_has_prefix(*a, "--server=")) {
         g_free(self->server);
         self->server = g_strdup(*a + strlen("--server="));
@@ -195,7 +212,7 @@ static void my_application_init(MyApplication* self) {
   self->start_links = g_ptr_array_new_with_free_func(g_free);
 }
 
-MyApplication* my_application_new() {
+MyApplication* my_application_new(gboolean fax_window) {
   // Set the program name to the application ID, which helps various systems
   // like GTK and desktop environments map this running application to its
   // corresponding .desktop file. This ensures better integration by allowing
@@ -204,8 +221,9 @@ MyApplication* my_application_new() {
 
   // Unique on the session bus; without a bus, GLib runs it as a normal
   // program.
+  GApplicationFlags flags = G_APPLICATION_HANDLES_COMMAND_LINE;
+  if (fax_window) flags = static_cast<GApplicationFlags>(flags | G_APPLICATION_NON_UNIQUE);
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_HANDLES_COMMAND_LINE,
-                                     nullptr));
+                                     flags, nullptr));
 }
