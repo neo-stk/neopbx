@@ -8,7 +8,7 @@ update leaves a keeper with a call alone.
 Started as root, it enters the socket's folder and then runs as UID, the
 server's user and the only one the keeper answers: the folder of a Docker
 volume is closed to that user. It prints "held" once the keeper took the
-connection and reads whatever comes after.
+connection and sent Asterisk one SIP request, and reads whatever comes after.
 """
 import base64
 import os
@@ -49,6 +49,22 @@ while b"\r\n\r\n" not in head:
     head += chunk
 if not head.startswith(b"HTTP/1.1 101"):
     sys.exit("the keeper answered: %r" % head.split(b"\r\n", 1)[0])
+# One SIP request, as a web caller's REGISTER is: Asterisk shuts a
+# WebSocket transport down when no request came within 32 seconds
+call = base64.b16encode(os.urandom(8)).decode().lower()
+options = (
+    "OPTIONS sip:keeper@127.0.0.1 SIP/2.0\r\n"
+    f"Via: SIP/2.0/WS keeper-test.invalid;branch=z9hG4bK{call}\r\n"
+    "Max-Forwards: 70\r\n"
+    f"From: <sip:keeper-test@keeper-test.invalid>;tag={call}\r\n"
+    "To: <sip:keeper@127.0.0.1>\r\n"
+    f"Call-ID: {call}\r\n"
+    "CSeq: 1 OPTIONS\r\n"
+    "Content-Length: 0\r\n\r\n"
+).encode()
+mask = os.urandom(4)
+header = bytes([0x81, 0x80 | 126]) + len(options).to_bytes(2, "big") + mask
+sock.sendall(header + bytes(b ^ mask[i % 4] for i, b in enumerate(options)))
 print("held", flush=True)
 while sock.recv(65536):
     pass
