@@ -832,6 +832,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get chatDayYesterday => 'أمس';
 
   @override
+  String get chatDecline => 'رفض';
+
+  @override
   String get chatDelete => 'حذف';
 
   @override
@@ -1075,6 +1078,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get chatNumbersFailed => 'تعذّر تحميل أرقام SMS.';
+
+  @override
+  String chatOfferedTo(String name) {
+    return 'معروضة على $name';
+  }
+
+  @override
+  String get chatOfferedToYou => 'معروضة عليك';
 
   @override
   String get chatOffline => 'غير متصل';
@@ -1649,10 +1660,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get desktopFaxPopupMore => 'خيارات إضافية';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'لا يُسمح لهذا الحساب بإرسال الفاكسات. لم يُرسل شيء.';
+
+  @override
   String get desktopFaxPopupPrintout => 'مطبوعة';
 
   @override
   String get desktopFaxPopupReceiving => 'جارٍ استلام المطبوعة';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'في انتظار نظام الهاتف.';
 
   @override
   String get desktopFaxPreviewReadyOff => 'تظهر المطبوعات بعد نحو ثانية.';

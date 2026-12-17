@@ -1639,6 +1639,12 @@ abstract class AppLocalizations {
   /// **'Yesterday'**
   String get chatDayYesterday;
 
+  /// Product key chat.decline
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get chatDecline;
+
   /// Product key chat.delete
   ///
   /// In en, this message translates to:
@@ -2076,6 +2082,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The SMS numbers could not be loaded.'**
   String get chatNumbersFailed;
+
+  /// Product key chat.offered_to
+  ///
+  /// In en, this message translates to:
+  /// **'offered to {name}'**
+  String chatOfferedTo(String name);
+
+  /// Product key chat.offered_to_you
+  ///
+  /// In en, this message translates to:
+  /// **'offered to you'**
+  String get chatOfferedToYou;
 
   /// Product key chat.presence_offline
   ///
@@ -3067,6 +3085,12 @@ abstract class AppLocalizations {
   /// **'More options'**
   String get desktopFaxPopupMore;
 
+  /// Product key mobile.desktop.fax_popup_not_allowed
+  ///
+  /// In en, this message translates to:
+  /// **'This account may not send faxes. Nothing was sent.'**
+  String get desktopFaxPopupNotAllowed;
+
   /// Product key mobile.desktop.fax_popup_printout
   ///
   /// In en, this message translates to:
@@ -3078,6 +3102,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Receiving the printout'**
   String get desktopFaxPopupReceiving;
+
+  /// Product key mobile.desktop.fax_popup_waiting_server
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the phone system.'**
+  String get desktopFaxPopupWaitingServer;
 
   /// Product key mobile.desktop.fax_preview_ready_off
   ///

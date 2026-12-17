@@ -86,7 +86,7 @@
 	import { signOut } from '#lib/shell/sign-out.ts';
 	import ViewingAs from '#lib/shell/ViewingAs.svelte';
 	import { viewedName, viewingTitle } from '#lib/shell/viewing-as.ts';
-	import { ERROR_KEY } from '#lib/softphone/labels.ts';
+	import { EMERGENCY_NOTICE_KEY, ERROR_KEY } from '#lib/softphone/labels.ts';
 	import type { CallSnapshot } from '#lib/softphone/types.ts';
 	import { poll } from '#lib/state/live.ts';
 	import { session, startRefusedFor, startSession } from '#lib/state/session.svelte.ts';
@@ -914,7 +914,18 @@
 			{/if}
 		</div>
 	</div>
-	{#if ui.notice}<div class="np-notice" role="status">{ui.notice}</div>{/if}
+	{#if phone?.snapshot.emergency_notice}
+		<!-- An emergency call whose signalling waits: it stays until closed, other notices wait behind it -->
+		<div class="np-notice np-notice-stays" role="alert" data-testid="emergency-notice">
+			<span>{t(EMERGENCY_NOTICE_KEY[phone.snapshot.emergency_notice.code])}</span>
+			<button
+				type="button"
+				class="np-notice-close"
+				aria-label={t('caller.close')}
+				onclick={() => phone?.phone.dismissEmergencyNotice()}><Glyph name="close" size={16} /></button
+			>
+		</div>
+	{:else if ui.notice}<div class="np-notice" role="status">{ui.notice}</div>{/if}
 	<HelpPanel
 		bind:open={helpOpen}
 		docked={false}
@@ -1214,6 +1225,28 @@
 	.tab:focus-visible {
 		outline: 2px solid var(--np-focus);
 		outline-offset: -2px;
+	}
+	.np-notice-stays {
+		display: flex;
+		align-items: center;
+		gap: var(--np-space-3);
+		pointer-events: auto;
+	}
+	.np-notice-close {
+		display: inline-grid;
+		place-items: center;
+		min-width: 32px;
+		min-height: 32px;
+		margin-inline-end: calc(-1 * var(--np-space-2));
+		border: 0;
+		border-radius: var(--np-radius-s);
+		background: transparent;
+		color: inherit;
+		cursor: pointer;
+	}
+	.np-notice-close:focus-visible {
+		outline: 2px solid currentColor;
+		outline-offset: 2px;
 	}
 	.np-notice {
 		position: fixed;

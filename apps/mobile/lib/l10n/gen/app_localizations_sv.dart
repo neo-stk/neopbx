@@ -836,6 +836,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get chatDayYesterday => 'Igår';
 
   @override
+  String get chatDecline => 'Avböj';
+
+  @override
   String get chatDelete => 'Ta bort';
 
   @override
@@ -1080,6 +1083,14 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get chatNumbersFailed => 'SMS-numren kunde inte läsas in.';
+
+  @override
+  String chatOfferedTo(String name) {
+    return 'erbjuden $name';
+  }
+
+  @override
+  String get chatOfferedToYou => 'erbjuden dig';
 
   @override
   String get chatOffline => 'Offline';
@@ -1656,10 +1667,16 @@ class AppLocalizationsSv extends AppLocalizations {
   String get desktopFaxPopupMore => 'Fler alternativ';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'Det här kontot får inte skicka fax. Inget skickades.';
+
+  @override
   String get desktopFaxPopupPrintout => 'Utskrift';
 
   @override
   String get desktopFaxPopupReceiving => 'Tar emot utskriften';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'Väntar på telefonsystemet.';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Utskrifter visas ungefär en sekund senare.';

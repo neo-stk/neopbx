@@ -29,7 +29,10 @@ export const EMPTY_SNAPSHOT: Snapshot = {
 	microphone_id: '',
 	speaker_id: '',
 	ringer_id: '',
-	can_choose_speaker: false
+	can_choose_speaker: false,
+	notice: null,
+	emergency_notice: null,
+	hangups_waiting: 0
 };
 
 export class SoftphoneState {
@@ -45,7 +48,28 @@ export class SoftphoneState {
 			this.snapshot = s;
 			if (s.calls.some((c) => c.state !== 'ended')) this.release ??= keepPage();
 			else this.letGo();
+			this.guardHangups(s.hangups_waiting > 0);
 		});
+	}
+
+	/** Set while hang-ups wait for the socket. */
+	private unguard: (() => void) | null = null;
+
+	/**
+	 * While a hang-up waits for the server (#2356), closing or reloading
+	 * the tab would drop it and leave the other side connected: the
+	 * browser asks the person first.
+	 */
+	private guardHangups(on: boolean) {
+		if (on === (this.unguard !== null) || typeof window === 'undefined') return;
+		if (!on) {
+			this.unguard?.();
+			this.unguard = null;
+			return;
+		}
+		const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+		window.addEventListener('beforeunload', ask);
+		this.unguard = () => window.removeEventListener('beforeunload', ask);
 	}
 
 	private letGo() {
@@ -73,6 +97,7 @@ export class SoftphoneState {
 		this.phone.stop();
 		this.unsubscribe?.();
 		this.unsubscribe = null;
+		this.guardHangups(false);
 		this.letGo();
 	}
 }

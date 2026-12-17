@@ -101,6 +101,8 @@
       "callback_key": "2",
       "callback_on_timeout": false,
       "callback_prefix": "",
+      "chat_during_calls": false,
+      "chat_limit": 3,
       "comfort_interval_seconds": 0,
       "comfort_prompts": [],
       "comfort_random": false,

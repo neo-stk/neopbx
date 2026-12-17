@@ -79,6 +79,8 @@
         "callback_key": "2",
         "callback_on_timeout": false,
         "callback_prefix": "",
+        "chat_during_calls": false,
+        "chat_limit": 3,
         "comfort_interval_seconds": 45,
         "comfort_prompts": [
          "queue.still_busy",

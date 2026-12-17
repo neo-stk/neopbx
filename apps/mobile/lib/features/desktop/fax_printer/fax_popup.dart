@@ -21,6 +21,10 @@ abstract class FaxPopupWindow {
   void update(PopupMessage data);
 
   void close();
+
+  /// Lets go of the window without hiding it: a printout's session takes it
+  /// over (#2391).
+  void handOver() => close();
 }
 
 class FaxPopupApp extends StatelessWidget {

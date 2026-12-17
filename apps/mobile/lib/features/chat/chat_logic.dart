@@ -613,6 +613,14 @@ String _conversationLine(ChatConversation c, ChatPeerInfo? peerInfo, AppLocaliza
       } else if (c.assignee != null) {
         parts.add(l10n.chatTakenBy(c.assignee!.name));
       }
+      // The agent a queue offers the waiting chat to, as in the console.
+      if (c.state == 'waiting') {
+        if (c.offeredToMe) {
+          parts.add(l10n.chatOfferedToYou);
+        } else if (c.offeredTo != null) {
+          parts.add(l10n.chatOfferedTo(c.offeredTo!.name));
+        }
+      }
       if (c.contact?.optedOut ?? false) {
         parts.add(l10n.chatContactOptedOut);
       }

@@ -243,7 +243,14 @@ export function conversationSub(c: ChatConversation, t: T): string {
 			return t('chat.department_conversation');
 		case 'external': {
 			const where = c.channel_address ? t('chat.sms_via', { number: formatPhone(c.channel_address) }) : '';
-			if (c.state === 'waiting') return [where, c.destination_name].filter(Boolean).join(', ');
+			if (c.state === 'waiting') {
+				const offer = c.offered_to_me
+					? t('chat.offered_to_you')
+					: c.offered_to
+						? t('chat.offered_to', { name: c.offered_to.name })
+						: '';
+				return [where, c.destination_name, offer].filter(Boolean).join(', ');
+			}
 			if (c.assignee)
 				return [where, t('chat.taken_by', { name: c.assignee.name })].filter(Boolean).join(', ');
 			return where;

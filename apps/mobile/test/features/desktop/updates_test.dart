@@ -14,6 +14,7 @@ import 'package:neopbx/core/storage/stores.dart';
 import 'package:neopbx/features/calls/call_providers.dart';
 import 'package:neopbx/features/calls/call_samples.dart';
 import 'package:neopbx/features/calls/call_state.dart';
+import 'package:neopbx/features/desktop/app_image.dart';
 import 'package:neopbx/features/desktop/policy.dart';
 import 'package:neopbx/features/desktop/strip/strip_state.dart';
 import 'package:neopbx/features/desktop/updates/desktop_updater.dart';
@@ -1063,8 +1064,22 @@ void main() {
     expect(looks(), 3);
   });
 
-  test('the package kind: an AppImage says so; else the installer\'s marker next to the program', () async {
-    expect(installKind(environment: const {'APPIMAGE': '/home/clara/NeoPBX.AppImage'}), 'appimage');
+  test('the package kind: the installer\'s marker next to the program; an AppImage from its own image only', () async {
+    // Resolved as the program's own path is (macOS keeps temp behind a link)
+    final made = await Directory.systemTemp.createTemp('neopbx-appimage-kind');
+    addTearDown(() => made.delete(recursive: true));
+    final root = Directory(made.resolveSymbolicLinksSync());
+    // NeoPBX's AppImage, mounted where its runtime put it, with its marker beside the program
+    final mount = Directory('${root.path}/.mount_NeoPBX/usr')..createSync(recursive: true);
+    File('${mount.path}/package-kind').writeAsStringSync('appimage\n');
+    final own = {'APPIMAGE': '/home/clara/NeoPBX.AppImage', 'APPDIR': mount.parent.path};
+    expect(installKind(executable: '${mount.path}/neopbx', environment: own), 'appimage');
+    expect(ownAppImage(executable: '${mount.path}/neopbx', environment: own), '/home/clara/NeoPBX.AppImage');
+    expect(
+      installKind(executable: '${mount.path}/neopbx', environment: const {'APPIMAGE': '/home/clara/NeoPBX.AppImage'}),
+      isNull,
+      reason: 'without the mount it runs from, APPIMAGE names no file known to be this app',
+    );
     final dir = await Directory.systemTemp.createTemp('neopbx-kind');
     addTearDown(() => dir.delete(recursive: true));
     final exe = '${dir.path}/neopbx';
@@ -1077,7 +1092,26 @@ void main() {
     expect(installKind(executable: exe, environment: const {}), 'msi');
     File('${dir.path}/package-kind').writeAsStringSync('zip');
     expect(installKind(executable: exe, environment: const {}), isNull);
-  });
+  }, skip: Platform.isWindows ? 'AppImages are Linux only' : false);
+
+  test('a deb install started from inside another AppImage keeps its kind and leaves that AppImage alone', () async {
+    final made = await Directory.systemTemp.createTemp('neopbx-foreign-appimage');
+    addTearDown(() => made.delete(recursive: true));
+    final root = Directory(made.resolveSymbolicLinksSync());
+    // The editor's AppImage, whose terminal started NeoPBX: its runtime's values are inherited
+    final apps = Directory('${root.path}/Applications')..createSync();
+    final editor = File('${apps.path}/Editor.AppImage')..writeAsStringSync('the editor');
+    final editorMount = Directory('${root.path}/.mount_Editor')..createSync();
+    final inherited = {'APPIMAGE': editor.path, 'APPDIR': editorMount.path};
+    final opt = Directory('${root.path}/opt/neopbx')..createSync(recursive: true);
+    File('${opt.path}/package-kind').writeAsStringSync('deb\n');
+    final exe = '${opt.path}/neopbx';
+    expect(installKind(executable: exe, environment: inherited), 'deb');
+    expect(ownAppImage(executable: exe, environment: inherited), isNull);
+    expect(await appImageReplaceable(executable: exe, environment: inherited), isFalse);
+    expect(apps.listSync().map((e) => e.path), [editor.path], reason: 'not even a probe in its folder');
+    expect(editor.readAsStringSync(), 'the editor');
+  }, skip: Platform.isWindows ? 'AppImages are Linux only' : false);
 
   test('the new AppImage replaces a plain file only, and is made executable', () async {
     final dir = await Directory.systemTemp.createTemp('neopbx-appimage-replace');

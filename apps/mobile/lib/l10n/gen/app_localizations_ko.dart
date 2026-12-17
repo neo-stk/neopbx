@@ -826,6 +826,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get chatDayYesterday => '어제';
 
   @override
+  String get chatDecline => '거절';
+
+  @override
   String get chatDelete => '삭제';
 
   @override
@@ -1069,6 +1072,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get chatNumbersFailed => 'SMS 번호를 불러오지 못했습니다.';
+
+  @override
+  String chatOfferedTo(String name) {
+    return '$name에게 제안됨';
+  }
+
+  @override
+  String get chatOfferedToYou => '나에게 제안됨';
 
   @override
   String get chatOffline => '오프라인';
@@ -1640,10 +1651,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopFaxPopupMore => '추가 옵션';
 
   @override
+  String get desktopFaxPopupNotAllowed => '이 계정은 팩스를 보낼 수 없습니다. 아무것도 보내지 않았습니다.';
+
+  @override
   String get desktopFaxPopupPrintout => '인쇄물';
 
   @override
   String get desktopFaxPopupReceiving => '인쇄물을 받는 중';
+
+  @override
+  String get desktopFaxPopupWaitingServer => '전화 시스템을 기다리는 중입니다.';
 
   @override
   String get desktopFaxPreviewReadyOff => '인쇄물이 약 1초 늦게 표시됩니다.';

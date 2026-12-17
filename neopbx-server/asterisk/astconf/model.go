@@ -80,6 +80,11 @@ const (
 	// EmergencyCountryVar is the channel variable of a device's
 	// Device.EmergencyCountry.
 	EmergencyCountryVar = "NPBX_EMERGENCY_COUNTRY"
+	// EmergencyOnlyVar is set on the endpoint of a device that may only
+	// make emergency calls (Device.EmergencyOnly). Its calls run in the
+	// failsafe's context while the server runs too, so a call it refuses
+	// does not hear that the phone system is in emergency mode.
+	EmergencyOnlyVar = "NPBX_EMERGENCY_ONLY"
 	// MaxEmergencyHops is how many trunks an emergency route may name: far
 	// more than any server has lines (lines have no limit of their own),
 	// so the failsafe keeps every line the engine's order has (#1997).
@@ -617,6 +622,24 @@ type Emergency struct {
 	// reads the widest (P153a). An emergency number after any of them is
 	// an emergency number. At most MaxOutsideLines.
 	OutsideLines []numbering.OutsideLine
+	// Sounds are what the failsafe plays (#232), each a list of sound
+	// files Asterisk plays one after the other: absolute paths without
+	// their extension, from the installed sound pack or a recording of
+	// the server's language. Empty plays nothing. Whoever fills them keeps
+	// each list short (a minute at most): a refused call hears all of it
+	// before it ends.
+	Sounds FailsafeSounds
+}
+
+// FailsafeSounds are the prompts of the failsafe dialplan.
+type FailsafeSounds struct {
+	// Refused plays to a call the failsafe refuses, before it ends:
+	// emergency.failsafe ("The phone system is in emergency mode. Only
+	// emergency calls are possible at the moment.").
+	Refused []string
+	// NoRoute plays to an emergency call no line took, before it ends:
+	// emergency.no_route.
+	NoRoute []string
 }
 
 // MaxOutsideLines caps the different outside lines (Emergency.OutsideLines:

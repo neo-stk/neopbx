@@ -839,6 +839,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get chatDayYesterday => 'Tegnap';
 
   @override
+  String get chatDecline => 'Elutasítás';
+
+  @override
   String get chatDelete => 'Törlés';
 
   @override
@@ -1083,6 +1086,14 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get chatNumbersFailed => 'Az SMS-számokat nem sikerült betölteni.';
+
+  @override
+  String chatOfferedTo(String name) {
+    return 'felajánlva: $name';
+  }
+
+  @override
+  String get chatOfferedToYou => 'neked felajánlva';
 
   @override
   String get chatOffline => 'Nem elérhető';
@@ -1659,10 +1670,16 @@ class AppLocalizationsHu extends AppLocalizations {
   String get desktopFaxPopupMore => 'További lehetőségek';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'Ez a fiók nem küldhet faxot. Semmi sem lett elküldve.';
+
+  @override
   String get desktopFaxPopupPrintout => 'Nyomat';
 
   @override
   String get desktopFaxPopupReceiving => 'A nyomat fogadása';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'Várakozás a telefonrendszerre.';
 
   @override
   String get desktopFaxPreviewReadyOff => 'A nyomatok körülbelül egy másodperccel később jelennek meg.';

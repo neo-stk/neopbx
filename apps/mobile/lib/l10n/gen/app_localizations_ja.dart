@@ -826,6 +826,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatDayYesterday => '昨日';
 
   @override
+  String get chatDecline => '辞退する';
+
+  @override
   String get chatDelete => '削除';
 
   @override
@@ -1069,6 +1072,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatNumbersFailed => 'SMS 番号を読み込めませんでした。';
+
+  @override
+  String chatOfferedTo(String name) {
+    return '$name に提示中';
+  }
+
+  @override
+  String get chatOfferedToYou => 'あなたに提示中';
 
   @override
   String get chatOffline => 'オフライン';
@@ -1640,10 +1651,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get desktopFaxPopupMore => 'その他のオプション';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'このアカウントはファクスを送信できません。何も送信されていません。';
+
+  @override
   String get desktopFaxPopupPrintout => '印刷物';
 
   @override
   String get desktopFaxPopupReceiving => '印刷物を受信しています';
+
+  @override
+  String get desktopFaxPopupWaitingServer => '電話システムを待っています。';
 
   @override
   String get desktopFaxPreviewReadyOff => '印刷物の表示が約 1 秒遅くなります。';

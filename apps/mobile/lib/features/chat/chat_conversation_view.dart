@@ -122,6 +122,12 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
     _stageFiles(files, l10n);
   }
 
+  /// Declines the queue's offer; the chat leaves the list, so the thread closes.
+  Future<void> _decline() async {
+    final left = await ref.read(chatThreadProvider(widget.conversationId).notifier).decline();
+    if (left && mounted) widget.onBack?.call();
+  }
+
   Future<void> _handlePickPhoto() async {
     final l10n = context.l10n;
     try {
@@ -364,6 +370,8 @@ class _ChatConversationViewState extends ConsumerState<ChatConversationView> {
               text: l10n.chatReadOnlyNotice,
               actionLabel: l10n.chatTake,
               onAction: () => ref.read(chatThreadProvider(widget.conversationId).notifier).take(),
+              secondLabel: conv.can.decline ? l10n.chatDecline : null,
+              onSecond: conv.can.decline ? _decline : null,
             ),
           if (conv != null && conv.state == 'closed')
             _StatusActionBanner(
@@ -723,11 +731,15 @@ class _ConversationHeader extends StatelessWidget {
 }
 
 class _StatusActionBanner extends StatelessWidget {
-  const _StatusActionBanner({required this.text, this.actionLabel, this.onAction});
+  const _StatusActionBanner({required this.text, this.actionLabel, this.onAction, this.secondLabel, this.onSecond});
 
   final String text;
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// A second action after the primary one, as a plain button (Decline).
+  final String? secondLabel;
+  final VoidCallback? onSecond;
 
   @override
   Widget build(BuildContext context) {
@@ -745,6 +757,10 @@ class _StatusActionBanner extends StatelessWidget {
           if (actionLabel != null && onAction != null) ...[
             const SizedBox(width: NeoSpace.s2),
             NeoButton(label: actionLabel!, kind: NeoButtonKind.primary, onPressed: onAction),
+          ],
+          if (secondLabel != null && onSecond != null) ...[
+            const SizedBox(width: NeoSpace.s2),
+            NeoButton(label: secondLabel!, kind: NeoButtonKind.fill, onPressed: onSecond),
           ],
         ],
       ),

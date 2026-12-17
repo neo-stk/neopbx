@@ -175,6 +175,7 @@ func (s *Service) List(ctx context.Context, v Viewer, f Filter, limit, offset in
 	if err := s.ensureDepartments(ctx, v); err != nil {
 		return nil, 0, err
 	}
+	v = s.withBusy(ctx, v)
 	cond, args := visibleSQL(v)
 	switch f.Show {
 	case "":
@@ -238,7 +239,9 @@ func (s *Service) List(ctx context.Context, v Viewer, f Filter, limit, offset in
 	return out, total, nil
 }
 
-// Get reads one conversation as the viewer sees it.
+// Get reads one conversation as the viewer sees it. Being busy keeps a
+// ring-all chat out of the list, not out of reach: an agent on a call
+// opens it by its id as they answer and take it (#2400).
 func (s *Service) Get(ctx context.Context, v Viewer, id int64) (Conversation, error) {
 	c, a, err := readable(ctx, s.o.DB, v, id)
 	if err != nil {
@@ -313,6 +316,16 @@ func (s *Service) view(ctx context.Context, q store.Querier, v Viewer, c convers
 			if err == nil {
 				cv.Assignee = &p
 			}
+		}
+		if c.OfferedTo.Valid && c.State == StateWaiting && !c.AssigneeID.Valid && (a.Supervisor || c.OfferedTo.Int64 == v.AccountID) {
+			p, err := personOf(ctx, q, c.OfferedTo.Int64)
+			if err != nil && err != ErrPersonNotFound {
+				return cv, err
+			}
+			if err == nil {
+				cv.OfferedTo = &p
+			}
+			cv.OfferedToMe = c.OfferedTo.Int64 == v.AccountID
 		}
 		if c.DestinationKind != "" {
 			cv.Destination = &calling.Destination{Kind: c.DestinationKind, ID: c.DestinationID}
@@ -634,7 +647,7 @@ func (s *Service) Delete(ctx context.Context, v Viewer, act auditlog.Actor, id i
 		if !abilities(c, a).Delete {
 			return ErrForbidden
 		}
-		if lost, err = audience(ctx, tx, c); err != nil {
+		if lost, err = s.audience(ctx, tx, c); err != nil {
 			return err
 		}
 		if tokens, err = fileTokens(ctx, tx, `SELECT f.token FROM chat_files f JOIN chat_messages m ON m.id = f.message_id WHERE m.conversation_id = ?`, c.ID); err != nil {
@@ -738,7 +751,7 @@ func (s *Service) AddMember(ctx context.Context, v Viewer, act auditlog.Actor, i
 		if err := reachable(ctx, tx, v, account); err != nil {
 			return err
 		}
-		members, err := audience(ctx, tx, c)
+		members, err := s.audience(ctx, tx, c)
 		if err != nil {
 			return err
 		}
@@ -915,12 +928,14 @@ type Unread struct {
 }
 
 // UnreadOf counts what the viewer has not read, and the external
-// conversations that wait for someone to take them.
+// conversations that wait for someone to take them: a queue's chat
+// counts for each of its agents, also while it is offered to another.
 func (s *Service) UnreadOf(ctx context.Context, v Viewer) (Unread, error) {
 	var u Unread
 	if err := s.ensureDepartments(ctx, v); err != nil {
 		return u, err
 	}
+	v = s.withBusy(ctx, v)
 	cond, args := visibleSQL(v)
 	err := s.o.DB.QueryRow(ctx, `SELECT COUNT(DISTINCT m.conversation_id), COUNT(*) FROM chat_messages m
 		JOIN chat_conversations c ON c.id = m.conversation_id
@@ -931,7 +946,9 @@ func (s *Service) UnreadOf(ctx context.Context, v Viewer) (Unread, error) {
 	if err != nil {
 		return u, err
 	}
-	err = s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM chat_conversations c WHERE `+cond+` AND c.kind = 'external' AND c.state = 'waiting' AND c.assignee_id IS NULL`, args...).Scan(&u.Waiting)
+	wc, wa := waitingSQL(v)
+	err = s.o.DB.QueryRow(ctx, `SELECT COUNT(*) FROM chat_conversations c WHERE c.kind = 'external' AND c.state = 'waiting' AND c.assignee_id IS NULL AND `+wc,
+		wa...).Scan(&u.Waiting)
 	return u, err
 }
 

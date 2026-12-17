@@ -142,6 +142,8 @@ class FakeChatHandler {
       'contact': null,
       'peer': {'id': '2', 'username': 'e2e_system_admin', 'name': 'Jonas Weber'},
       'assignee': null,
+      'offered_to': null,
+      'offered_to_me': false,
       'destination': null,
       'destination_name': '',
       'member_count': 2,
@@ -166,6 +168,7 @@ class FakeChatHandler {
         'leave': false,
         'delete': false,
         'take': false,
+        'decline': false,
         'transfer': false,
         'close': false,
         'reopen': false,
@@ -253,6 +256,8 @@ class FakeChatHandler {
       },
       'peer': null,
       'assignee': null,
+      'offered_to': null,
+      'offered_to_me': true,
       'destination': null,
       'destination_name': 'Reception',
       'member_count': 0,
@@ -277,6 +282,7 @@ class FakeChatHandler {
         'leave': false,
         'delete': true,
         'take': true,
+        'decline': true,
         'transfer': true,
         'close': true,
         'reopen': false,
@@ -505,6 +511,8 @@ class FakeChatHandler {
             : null,
         'peer': null,
         'assignee': kind == 'external' ? {'id': '1', 'username': username, 'name': displayName} : null,
+        'offered_to': null,
+        'offered_to_me': false,
         'destination': null,
         'destination_name': '',
         'member_count': kind == 'group' ? ((body['account_ids'] as List<Object?>?)?.length ?? 1) + 1 : 2,
@@ -521,6 +529,7 @@ class FakeChatHandler {
           'leave': kind == 'group',
           'delete': true,
           'take': false,
+          'decline': false,
           'transfer': kind == 'external',
           'close': kind == 'external',
           'reopen': false,
@@ -688,8 +697,9 @@ class FakeChatHandler {
       }
     }
 
-    final actionMatch = RegExp(r'^/api/chat/conversations/([^/]+)/(read|typing|members|take|transfer|close|reopen)$')
-        .firstMatch(path);
+    final actionMatch = RegExp(
+      r'^/api/chat/conversations/([^/]+)/(read|typing|members|take|decline|transfer|close|reopen)$',
+    ).firstMatch(path);
     if (actionMatch != null) {
       final id = actionMatch.group(1)!;
       final action = actionMatch.group(2)!;
@@ -729,6 +739,20 @@ class FakeChatHandler {
           conv['assignee'] = {'id': '1', 'username': username, 'name': displayName};
           (conv['can']! as Map<String, Object?>)['write'] = true;
           (conv['can']! as Map<String, Object?>)['take'] = false;
+          send(r, 200, {'success': true, 'data': conv});
+          return true;
+        case 'decline':
+          final can = conv['can']! as Map<String, Object?>;
+          if (can['decline'] != true) {
+            fail(r, 409, 'chat_not_offered', 'This chat is not offered to you.');
+            return true;
+          }
+          // The chat moves on to the next agent and leaves this one's list
+          can['write'] = false;
+          can['take'] = false;
+          can['decline'] = false;
+          conv['offered_to_me'] = false;
+          _conversations.remove(id);
           send(r, 200, {'success': true, 'data': conv});
           return true;
         case 'transfer':

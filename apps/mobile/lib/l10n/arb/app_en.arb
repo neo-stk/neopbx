@@ -1180,6 +1180,10 @@
   "@chatDayYesterday": {
     "description": "Product key mobile.chat.day_yesterday"
   },
+  "chatDecline": "Decline",
+  "@chatDecline": {
+    "description": "Product key chat.decline"
+  },
   "chatDelete": "Delete",
   "@chatDelete": {
     "description": "Product key chat.delete"
@@ -1536,6 +1540,19 @@
   "chatNumbersFailed": "The SMS numbers could not be loaded.",
   "@chatNumbersFailed": {
     "description": "Product key chat.numbers_failed"
+  },
+  "chatOfferedTo": "offered to {name}",
+  "@chatOfferedTo": {
+    "description": "Product key chat.offered_to",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatOfferedToYou": "offered to you",
+  "@chatOfferedToYou": {
+    "description": "Product key chat.offered_to_you"
   },
   "chatOffline": "Offline",
   "@chatOffline": {
@@ -2415,6 +2432,10 @@
   "@desktopFaxPopupMore": {
     "description": "Product key mobile.desktop.fax_popup_more"
   },
+  "desktopFaxPopupNotAllowed": "This account may not send faxes. Nothing was sent.",
+  "@desktopFaxPopupNotAllowed": {
+    "description": "Product key mobile.desktop.fax_popup_not_allowed"
+  },
   "desktopFaxPopupPrintout": "Printout",
   "@desktopFaxPopupPrintout": {
     "description": "Product key mobile.desktop.fax_popup_printout"
@@ -2422,6 +2443,10 @@
   "desktopFaxPopupReceiving": "Receiving the printout",
   "@desktopFaxPopupReceiving": {
     "description": "Product key mobile.desktop.fax_popup_receiving"
+  },
+  "desktopFaxPopupWaitingServer": "Waiting for the phone system.",
+  "@desktopFaxPopupWaitingServer": {
+    "description": "Product key mobile.desktop.fax_popup_waiting_server"
   },
   "desktopFaxPreviewReadyOff": "Printouts take about a second longer to show.",
   "@desktopFaxPreviewReadyOff": {

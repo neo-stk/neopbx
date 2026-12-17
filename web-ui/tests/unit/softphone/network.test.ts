@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { Softphone } from '#lib/softphone/softphone.ts';
-import type { CallSnapshot, QualitySummary } from '#lib/softphone/types.ts';
+import { SoftphoneError, type CallSnapshot, type QualitySummary } from '#lib/softphone/types.ts';
 import { FakePC, rig, type FakeSession, type Rig } from './fakes.ts';
 
 /**
@@ -310,5 +310,248 @@ describe('the summary of a call', () => {
 		await phone.call('202');
 		r.ua().sessions[0]!.emit('ended', { by: 'remote', status: 486, cause: 'busy' });
 		expect(reports).toHaveLength(0);
+	});
+});
+
+describe('a server restart the SIP keeper holds (4012, #2356)', () => {
+	const mic = () => r.media.opened[0]!.stream.tracks[0]!.clones[0]!;
+	const notices = () => phone.snapshot().notice?.code ?? null;
+
+	test('keeps the call as it is: no recovery, and no re-INVITE once registered again', async () => {
+		const { s, pc } = await inCall();
+		r.ua().emit('disconnected', 4012);
+		expect(phone.snapshot().registration).toBe('reconnecting');
+		expect(call().state).toBe('active');
+		await flowing(pc, 5);
+		r.ua().up();
+		expect(call().state).toBe('active');
+		expect(s.did).not.toContain('renegotiate');
+	});
+
+	test('a hold waits for the new socket, with the microphone off at once', async () => {
+		const { s } = await inCall();
+		r.ua().emit('disconnected', 4012);
+		phone.hold(call().id);
+		expect(call().state).toBe('held');
+		expect(s.did).not.toContain('hold');
+		expect(mic().enabled).toBe(false);
+		r.ua().up();
+		expect(s.did).toContain('hold');
+	});
+
+	test('a hold that cannot go out in 30 seconds goes back and the person is told', async () => {
+		const { s, pc } = await inCall();
+		r.ua().emit('disconnected', 4012);
+		phone.hold(call().id);
+		await flowing(pc, 29);
+		expect(call().state).toBe('held');
+		await flowing(pc, 1);
+		expect(call().state).toBe('active');
+		expect(mic().enabled).toBe(true);
+		expect(notices()).toBe('action_not_sent');
+		r.ua().up();
+		expect(s.did).not.toContain('hold');
+	});
+
+	test('a resume waits too, and a hold and a resume that wait cancel each other', async () => {
+		const { s } = await inCall();
+		phone.hold(call().id);
+		expect(s.did).toEqual(['hold']);
+		r.ua().emit('disconnected', 4012);
+		phone.resume(call().id);
+		expect(call().state).toBe('active');
+		phone.hold(call().id);
+		phone.resume(call().id);
+		r.ua().up();
+		expect(s.did).toEqual(['hold', 'unhold']);
+	});
+
+	test('a resume that cannot go out leaves the call held and says so', async () => {
+		const { pc } = await inCall();
+		phone.hold(call().id);
+		r.ua().emit('disconnected', 4012);
+		phone.resume(call().id);
+		await flowing(pc, 30);
+		expect(call().state).toBe('held');
+		expect(notices()).toBe('action_not_sent');
+	});
+
+	test('an answer waits as connecting and goes out once registered', async () => {
+		phone = new Softphone(r.deps);
+		phone.start();
+		await settle();
+		r.ua().up();
+		const s = r.ua().ring();
+		r.ua().emit('disconnected', 4012);
+		await phone.answer(call().id);
+		expect(call().state).toBe('connecting');
+		expect(s.did).not.toContain('answer');
+		r.ua().up();
+		expect(s.did).toContain('answer');
+	});
+
+	test('an answer that cannot go out ends the call here only, never connected, and says so', async () => {
+		phone = new Softphone(r.deps);
+		phone.start();
+		await settle();
+		r.ua().up();
+		const s = r.ua().ring();
+		r.ua().emit('disconnected', 4012);
+		await phone.answer(call().id);
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect(call()).toMatchObject({ state: 'ended', end: 'network', answered_at: null });
+		// The refusal of this device, not the 603 that declines every device of the person
+		expect(s.did).toEqual(['hangup']);
+		expect(notices()).toBe('action_not_sent');
+	});
+
+	test('a hang-up says nothing while the keeper may hold, and is told once the restart outlasts it', async () => {
+		const { s } = await inCall();
+		r.ua().emit('disconnected', 4012);
+		// The socket holds the BYE as soon as the session sends it
+		s.onDid = (what) => {
+			if (what === 'hangup') r.ua().hangupsWaiting = 1;
+		};
+		phone.hangup(call().id);
+		expect(s.did).toContain('hangup');
+		expect(phone.snapshot().hangups_waiting).toBe(1);
+		await vi.advanceTimersByTimeAsync(20_000);
+		expect(notices()).toBe(null);
+		// The socket's window ran out: JsSIP is told the socket is gone
+		r.ua().emit('disconnected', 1006);
+		expect(notices()).toBe('hangup_not_sent');
+		expect(phone.snapshot().hangups_waiting).toBe(1);
+		// The softphone keeps trying, so the hang-up goes out soon after the server
+		await vi.advanceTimersByTimeAsync(6000);
+		expect(r.ua().connectNows).toBe(3);
+	});
+
+	test('once a hang-up that was said to wait went out, the person is told', async () => {
+		const { s } = await inCall();
+		r.ua().emit('disconnected', 1006);
+		s.onDid = (what) => {
+			if (what === 'hangup') r.ua().hangupsWaiting = 1;
+		};
+		phone.hangup(call().id);
+		expect(notices()).toBe('hangup_not_sent');
+		// The library sends what waited before it says registered
+		r.ua().hangupsWaiting = 0;
+		r.ua().up();
+		expect(notices()).toBe('hangup_sent');
+		// Only once
+		const seq = phone.snapshot().notice!.seq;
+		r.ua().up();
+		expect(phone.snapshot().notice!.seq).toBe(seq);
+	});
+
+	test('a call ringing out ends when the restart outlasts the keeper, and its CANCEL waits', async () => {
+		phone = new Softphone(r.deps);
+		phone.start();
+		await settle();
+		r.ua().up();
+		await phone.call('202');
+		const s = r.ua().sessions[0]!;
+		s.emit('progress', false);
+		expect(call().state).toBe('ringing_out');
+		r.ua().emit('disconnected', 4012);
+		expect(call().state).toBe('ringing_out');
+		r.ua().emit('restartOver');
+		expect(call()).toMatchObject({ state: 'ended', end: 'network' });
+		expect(s.did).toEqual(['hangup']);
+		// Its CANCEL waits, but the person hung up nothing: no "may still be connected"
+		r.ua().hangupsWaiting = 1;
+		r.ua().emit('disconnected', 1006);
+		expect(notices()).toBe(null);
+	});
+
+	test('a resume that waits leaves the microphone off, also when it is given up (review 104)', async () => {
+		const { pc } = await inCall();
+		phone.hold(call().id);
+		mic().enabled = false;
+		r.ua().emit('disconnected', 4012);
+		phone.resume(call().id);
+		expect(call().state).toBe('active');
+		expect(mic().enabled).toBe(false);
+		await flowing(pc, 30);
+		expect(call().state).toBe('held');
+		expect(mic().enabled).toBe(false);
+	});
+
+	describe('an emergency call while the socket is down (as the apps, #2350)', () => {
+		const DE = { country: 'DE', numbers: ['110', '112'], forms: { '112': '112', '110': '110' } };
+		const said = () => phone.snapshot().emergency_notice?.code ?? null;
+		async function emergencyCall(ringing: boolean): Promise<FakeSession> {
+			phone = new Softphone(r.deps);
+			phone.start();
+			await settle();
+			r.ua().up();
+			phone.setEmergencyList(DE);
+			await phone.call('112');
+			const s = r.ua().sessions[0]!;
+			if (ringing) s.emit('progress', false);
+			return s;
+		}
+
+		test('says after 5 seconds that it may not have gone out, dialling or ringing', async () => {
+			for (const ringing of [false, true]) {
+				await emergencyCall(ringing);
+				r.ua().emit('disconnected', 4012);
+				await vi.advanceTimersByTimeAsync(4900);
+				expect(said()).toBe(null);
+				await vi.advanceTimersByTimeAsync(100);
+				expect(said(), String(ringing)).toBe('emergency_may_not_be_out');
+				phone.stop();
+				r = rig();
+				r.deps.now = () => Date.now();
+			}
+		});
+
+		test('says nothing when the socket is back within the 5 seconds', async () => {
+			await emergencyCall(true);
+			r.ua().emit('disconnected', 4012);
+			await vi.advanceTimersByTimeAsync(3000);
+			r.ua().up();
+			await vi.advanceTimersByTimeAsync(5000);
+			expect(said()).toBe(null);
+		});
+
+		test('the notice goes once the socket is back', async () => {
+			await emergencyCall(true);
+			r.ua().emit('disconnected', 4012);
+			await vi.advanceTimersByTimeAsync(5000);
+			expect(said()).toBe('emergency_may_not_be_out');
+			r.ua().up();
+			expect(said()).toBe(null);
+		});
+
+		test('"did not go out" replaces it when the restart outlasts the keeper, and stays until closed', async () => {
+			await emergencyCall(true);
+			r.ua().emit('disconnected', 4012);
+			await vi.advanceTimersByTimeAsync(5000);
+			r.ua().emit('restartOver');
+			expect(said()).toBe('emergency_not_placed');
+			expect(call()).toMatchObject({ state: 'ended', end: 'network' });
+			r.ua().up();
+			expect(said()).toBe('emergency_not_placed');
+			phone.dismissEmergencyNotice();
+			expect(said()).toBe(null);
+		});
+	});
+
+	test('a hang-up while the connection is lost is told at once', async () => {
+		const { s } = await inCall();
+		r.ua().emit('disconnected', 1006);
+		s.onDid = (what) => {
+			if (what === 'hangup') r.ua().hangupsWaiting = 1;
+		};
+		phone.hangup(call().id);
+		expect(s.did).toContain('hangup');
+		expect(notices()).toBe('hangup_not_sent');
+	});
+
+	test('a transfer does not wait: it is refused with the network error', async () => {
+		await inCall();
+		r.ua().emit('disconnected', 4012);
+		expect(() => phone.blindTransfer(call().id, '203')).toThrow(SoftphoneError);
 	});
 });

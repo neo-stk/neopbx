@@ -169,7 +169,7 @@ make_appimage() {
   local dir="$work/NeoPBX.AppDir"
   mkdir -p "$dir/usr"
   cp -a "$bundle/." "$dir/usr/"
-  # The updater tells an AppImage by APPIMAGE, which its runtime sets.
+  # The kind the updater reads; it takes APPIMAGE as this file only while the program runs from its image.
   printf '%s\n' appimage >"$dir/usr/package-kind"
   entry >"$dir/org.neopbx.app.desktop"
   cp "$icons/app_icon_256.png" "$dir/org.neopbx.app.png"

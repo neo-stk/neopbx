@@ -838,6 +838,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get chatDayYesterday => 'Ieri';
 
   @override
+  String get chatDecline => 'Refuză';
+
+  @override
   String get chatDelete => 'Șterge';
 
   @override
@@ -1082,6 +1085,14 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get chatNumbersFailed => 'Numerele SMS nu au putut fi încărcate.';
+
+  @override
+  String chatOfferedTo(String name) {
+    return 'oferit lui $name';
+  }
+
+  @override
+  String get chatOfferedToYou => 'oferit ție';
 
   @override
   String get chatOffline => 'Offline';
@@ -1658,10 +1669,16 @@ class AppLocalizationsRo extends AppLocalizations {
   String get desktopFaxPopupMore => 'Mai multe opțiuni';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'Acest cont nu poate trimite faxuri. Nu s-a trimis nimic.';
+
+  @override
   String get desktopFaxPopupPrintout => 'Document tipărit';
 
   @override
   String get desktopFaxPopupReceiving => 'Se primește documentul tipărit';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'Se așteaptă sistemul telefonic.';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Tipăririle apar cu aproximativ o secundă mai târziu.';

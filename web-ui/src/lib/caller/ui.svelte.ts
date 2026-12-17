@@ -16,7 +16,7 @@ import type { MoveTarget } from '#lib/api/owndevices.ts';
 import type { Message } from '#lib/api/voicemail.ts';
 import { t } from '#lib/i18n/i18n.svelte.ts';
 import { formatClock } from '#lib/i18n/format.ts';
-import { END_KEY, ERROR_KEY } from '#lib/softphone/labels.ts';
+import { END_KEY, ERROR_KEY, NOTICE_KEY } from '#lib/softphone/labels.ts';
 import { SoftphoneError, type CallSnapshot, type EndReason, type Snapshot } from '#lib/softphone/types.ts';
 import { readPref, writePref } from '#lib/util/storage.ts';
 import { caller } from '#lib/webcaller/caller.svelte.ts';
@@ -96,9 +96,19 @@ class CallerUi {
 	private noticeTimer: ReturnType<typeof setTimeout> | null = null;
 	private pressTimer: ReturnType<typeof setTimeout> | null = null;
 	private seen = new Map<string, string>();
+	/** The softphone's last notice this screen saw, null before the first snapshot. */
+	private noticeSeq: number | null = null;
+	/** The softphone shows an emergency notice, and what was said meanwhile. */
+	private emergencyShown = false;
+	private noticeBehind = '';
 
 	/** Shows the short notice near the bottom, gone after 2.8 seconds */
 	say(text: string): void {
+		// An emergency notice stays until closed; the last other one waits behind it
+		if (this.emergencyShown) {
+			this.noticeBehind = text;
+			return;
+		}
 		this.notice = text;
 		if (this.noticeTimer) clearTimeout(this.noticeTimer);
 		this.noticeTimer = setTimeout(() => (this.notice = ''), 2800);
@@ -431,6 +441,20 @@ class CallerUi {
 	 * layout subscribes it to the softphone.
 	 */
 	follow(s: Snapshot): void {
+		// A notice of the softphone (#2356) shows once; one from before
+		// this screen followed stays unsaid
+		const seq = s.notice?.seq ?? 0;
+		if (this.noticeSeq !== null && seq > this.noticeSeq && s.notice) this.say(t(NOTICE_KEY[s.notice.code]));
+		this.noticeSeq = seq;
+		const emergency = s.emergency_notice !== null;
+		if (emergency !== this.emergencyShown) {
+			this.emergencyShown = emergency;
+			if (!emergency && this.noticeBehind) {
+				const text = this.noticeBehind;
+				this.noticeBehind = '';
+				this.say(text);
+			}
+		}
 		const now = Date.now();
 		let held = this.heldSince;
 		let recovering = this.recoveringSince;

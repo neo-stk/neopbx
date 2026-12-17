@@ -197,7 +197,9 @@ type Preview struct {
 
 // Conversation is a conversation as one viewer sees it: the title of a
 // direct conversation is the other person's name, the counts and the
-// abilities are the viewer's.
+// abilities are the viewer's. OfferedTo is the agent a queue offers the
+// waiting chat to now (#523), shown to supervisors and to that agent,
+// for whom OfferedToMe is set.
 type Conversation struct {
 	ID              string               `json:"id"`
 	Kind            string               `json:"kind"`
@@ -209,6 +211,8 @@ type Conversation struct {
 	Contact         *Contact             `json:"contact"`
 	Peer            *Person              `json:"peer"`
 	Assignee        *Person              `json:"assignee"`
+	OfferedTo       *Person              `json:"offered_to"`
+	OfferedToMe     bool                 `json:"offered_to_me"`
 	Destination     *calling.Destination `json:"destination"`
 	DestinationName string               `json:"destination_name"`
 	MemberCount     int                  `json:"member_count"`
@@ -226,11 +230,13 @@ type Conversation struct {
 	access          Access               `json:"-"`
 }
 
-// Abilities say what the viewer may do with a conversation.
+// Abilities say what the viewer may do with a conversation. Decline
+// hands a chat the queue offers the viewer on to the next agent (#523).
 type Abilities struct {
 	Write    bool `json:"write"`
 	Manage   bool `json:"manage"`
 	Take     bool `json:"take"`
+	Decline  bool `json:"decline"`
 	Transfer bool `json:"transfer"`
 	Close    bool `json:"close"`
 	Reopen   bool `json:"reopen"`
@@ -337,6 +343,10 @@ var (
 // ErrArchiveTargetInvalid refuses an archive target that is no backup
 // target.
 var ErrArchiveTargetInvalid = problem(http.StatusBadRequest, "chat_archive_target_invalid")
+
+// ErrNotOffered refuses to decline a chat the queue does not offer the
+// viewer now (#523).
+var ErrNotOffered = problem(http.StatusConflict, "chat_not_offered")
 
 // ErrArchiveTargetOff refuses a backup target that is turned off.
 var ErrArchiveTargetOff = problem(http.StatusBadRequest, "chat_archive_target_off")

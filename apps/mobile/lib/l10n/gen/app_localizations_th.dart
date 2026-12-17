@@ -830,6 +830,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get chatDayYesterday => 'เมื่อวาน';
 
   @override
+  String get chatDecline => 'ปฏิเสธ';
+
+  @override
   String get chatDelete => 'ลบ';
 
   @override
@@ -1073,6 +1076,14 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get chatNumbersFailed => 'โหลดหมายเลข SMS ไม่ได้';
+
+  @override
+  String chatOfferedTo(String name) {
+    return 'เสนอให้ $name';
+  }
+
+  @override
+  String get chatOfferedToYou => 'เสนอให้คุณ';
 
   @override
   String get chatOffline => 'ออฟไลน์';
@@ -1647,10 +1658,16 @@ class AppLocalizationsTh extends AppLocalizations {
   String get desktopFaxPopupMore => 'ตัวเลือกเพิ่มเติม';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'บัญชีนี้ส่งแฟกซ์ไม่ได้ ไม่มีสิ่งใดถูกส่ง';
+
+  @override
   String get desktopFaxPopupPrintout => 'งานพิมพ์';
 
   @override
   String get desktopFaxPopupReceiving => 'กำลังรับงานพิมพ์';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'กำลังรอระบบโทรศัพท์';
 
   @override
   String get desktopFaxPreviewReadyOff => 'งานพิมพ์จะแสดงช้าลงประมาณหนึ่งวินาที';

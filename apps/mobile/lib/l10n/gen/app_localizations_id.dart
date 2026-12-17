@@ -838,6 +838,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get chatDayYesterday => 'Kemarin';
 
   @override
+  String get chatDecline => 'Tolak';
+
+  @override
   String get chatDelete => 'Hapus';
 
   @override
@@ -1081,6 +1084,14 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get chatNumbersFailed => 'Nomor SMS tidak dapat dimuat.';
+
+  @override
+  String chatOfferedTo(String name) {
+    return 'ditawarkan ke $name';
+  }
+
+  @override
+  String get chatOfferedToYou => 'ditawarkan kepada Anda';
 
   @override
   String get chatOffline => 'Luring';
@@ -1656,10 +1667,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopFaxPopupMore => 'Opsi lainnya';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'Akun ini tidak boleh mengirim faks. Tidak ada yang dikirim.';
+
+  @override
   String get desktopFaxPopupPrintout => 'Hasil cetak';
 
   @override
   String get desktopFaxPopupReceiving => 'Menerima hasil cetak';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'Menunggu sistem telepon.';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Hasil cetak muncul sekitar satu detik lebih lambat.';

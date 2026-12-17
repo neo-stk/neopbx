@@ -836,6 +836,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get chatDayYesterday => 'Eilen';
 
   @override
+  String get chatDecline => 'Hylkää';
+
+  @override
   String get chatDelete => 'Poista';
 
   @override
@@ -1080,6 +1083,14 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get chatNumbersFailed => 'SMS-numeroita ei voitu ladata.';
+
+  @override
+  String chatOfferedTo(String name) {
+    return 'tarjottu: $name';
+  }
+
+  @override
+  String get chatOfferedToYou => 'tarjottu sinulle';
 
   @override
   String get chatOffline => 'Ei verkossa';
@@ -1655,10 +1666,16 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopFaxPopupMore => 'Lisää vaihtoehtoja';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'Tämä tili ei saa lähettää fakseja. Mitään ei lähetetty.';
+
+  @override
   String get desktopFaxPopupPrintout => 'Tuloste';
 
   @override
   String get desktopFaxPopupReceiving => 'Vastaanotetaan tulostetta';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'Odotetaan puhelinjärjestelmää.';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Tulosteet näkyvät noin sekuntia myöhemmin.';

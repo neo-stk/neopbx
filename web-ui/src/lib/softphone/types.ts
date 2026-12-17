@@ -287,4 +287,30 @@ export interface Snapshot {
 	ringer_id: string;
 	/** The browser can choose the speaker (setSinkId). */
 	can_choose_speaker: boolean;
+	/** The last thing the call screen tells the person; seq grows with each. */
+	notice: { seq: number; code: NoticeCode } | null;
+	/** What the call screen says of an emergency call while its signalling waits; it stays until closed. */
+	emergency_notice: { seq: number; code: EmergencyNoticeCode } | null;
+	/** Hang-ups that wait for the socket (#2356): the page should not close before they went out. */
+	hangups_waiting: number;
 }
+
+/** What the call screen tells the person for a moment: `caller.call.<code>`. */
+export const NOTICE_CODES = [
+	/** A hang-up waits for the server: the other side may still be connected. */
+	'hangup_not_sent',
+	/** A hang-up that waited went out once the server was back. */
+	'hangup_sent',
+	/** An answer, hold or resume could not go out in time; the call is as it was. */
+	'action_not_sent'
+] as const;
+export type NoticeCode = (typeof NOTICE_CODES)[number];
+
+/** What the call screen says of an emergency call while the socket is down: `caller.call.<code>`. */
+export const EMERGENCY_NOTICE_CODES = [
+	/** Dialling or ringing out for 5 seconds without the socket. */
+	'emergency_may_not_be_out',
+	/** It ended because the socket did not come back. */
+	'emergency_not_placed'
+] as const;
+export type EmergencyNoticeCode = (typeof EMERGENCY_NOTICE_CODES)[number];

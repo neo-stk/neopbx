@@ -139,6 +139,14 @@ describe('the words of a list', () => {
 			destination_name: '600 Support line'
 		});
 		expect(conversationSub(ext, t)).toBe('chat.sms_via(number=+49 30 23125 005), 600 Support line');
+		// A queue's chat says whom it is offered to (#523).
+		const ben = { id: '2', username: 'ben', name: 'Ben Schulz' };
+		expect(conversationSub({ ...ext, offered_to: ben, offered_to_me: true }, t)).toBe(
+			'chat.sms_via(number=+49 30 23125 005), 600 Support line, chat.offered_to_you'
+		);
+		expect(conversationSub({ ...ext, offered_to: ben }, t)).toBe(
+			'chat.sms_via(number=+49 30 23125 005), 600 Support line, chat.offered_to(name=Ben Schulz)'
+		);
 		expect(
 			conversationSub(
 				{ ...ext, state: 'active', assignee: { id: '2', username: 'ben', name: 'Ben Schulz' } },

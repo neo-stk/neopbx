@@ -298,7 +298,7 @@ func checkTextDepartment(ctx context.Context, q store.Querier, department int64,
 // assign gives an external conversation to the viewer and writes the
 // line that says so (code: taken or transferred_to).
 func (s *Service) assign(ctx context.Context, tx *store.Tx, c *conversationRow, v Viewer, act auditlog.Actor, evs *[]event, code string) error {
-	before, err := audience(ctx, tx, *c)
+	before, err := s.audience(ctx, tx, *c)
 	if err != nil {
 		return err
 	}
@@ -308,6 +308,9 @@ func (s *Service) assign(ctx context.Context, tx *store.Tx, c *conversationRow, 
 		return err
 	}
 	c.AssigneeID, c.State = sql.NullInt64{Int64: v.AccountID, Valid: true}, StateActive
+	if err := s.clearOffer(ctx, tx, c); err != nil {
+		return err
+	}
 	m, err := s.systemLine(ctx, tx, *c, code, map[string]string{"name": v.Name})
 	if err != nil {
 		return err
@@ -375,6 +378,8 @@ func (s *Service) Transfer(ctx context.Context, v Viewer, act auditlog.Actor, id
 		return Conversation{}, ErrTransferTarget
 	}
 	var evs []event
+	var push []int64
+	var conv conversationRow
 	stillSees := true
 	err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 		c, a, err := readable(ctx, tx, v, id)
@@ -390,7 +395,7 @@ func (s *Service) Transfer(ctx context.Context, v Viewer, act auditlog.Actor, id
 		if !abilities(c, a).Transfer {
 			return ErrForbidden
 		}
-		before, err := audience(ctx, tx, c)
+		before, err := s.audience(ctx, tx, c)
 		if err != nil {
 			return err
 		}
@@ -424,6 +429,9 @@ func (s *Service) Transfer(ctx context.Context, v Viewer, act auditlog.Actor, id
 				return err
 			}
 			c.AssigneeID, c.State = sql.NullInt64{Int64: to, Valid: true}, StateActive
+			if err := s.clearOffer(ctx, tx, &c); err != nil {
+				return err
+			}
 			code, vars["to"] = "transferred_to_person", p.Name
 			details["account_id"] = idText(to)
 		} else {
@@ -445,6 +453,17 @@ func (s *Service) Transfer(ctx context.Context, v Viewer, act auditlog.Actor, id
 			}
 			c.AssigneeID, c.State, c.DestinationKind, c.DestinationID = sql.NullInt64{}, StateWaiting, d.Kind, d.ID
 			c.DepartmentID = sql.NullInt64{Int64: dd, Valid: true}
+			// A queue offers it anew by its strategy.
+			if err := s.clearOffer(ctx, tx, &c); err != nil {
+				return err
+			}
+			mv, err := s.offerIn(ctx, tx, &c, offerFresh)
+			if err != nil {
+				return err
+			}
+			if mv.to != 0 {
+				push = []int64{mv.to}
+			}
 			code, vars["to"] = "transferred_to_destination", destinationName(ctx, tx, d.Kind, d.ID)
 			details["destination_kind"], details["destination_id"] = d.Kind, d.ID
 		}
@@ -459,6 +478,7 @@ func (s *Service) Transfer(ctx context.Context, v Viewer, act auditlog.Actor, id
 			return err
 		}
 		stillSees = after.Read
+		conv = c
 		return auditlog.Write(ctx, tx, act, auditlog.Entry{Action: "chat.conversation_transferred", TargetType: "chat_conversation",
 			TargetID: idText(c.ID), DepartmentID: dept, Details: details})
 	})
@@ -466,10 +486,22 @@ func (s *Service) Transfer(ctx context.Context, v Viewer, act auditlog.Actor, id
 		return Conversation{}, err
 	}
 	s.publish(ctx, evs)
+	s.notify(ctx, conv, push, nil)
 	if !stillSees {
-		return Conversation{ID: idText(id), Kind: KindExternal, State: StateActive}, nil
+		return s.stub(ctx, id, StateActive)
 	}
 	return s.Get(ctx, v, id)
+}
+
+// stub is the answer about a conversation the viewer no longer reads
+// after handing it on: its id, kind, state and times, nothing else.
+func (s *Service) stub(ctx context.Context, id int64, state string) (Conversation, error) {
+	cv := Conversation{ID: idText(id), Kind: KindExternal, State: state}
+	err := s.o.DB.QueryRow(ctx, `SELECT created_at, updated_at FROM chat_conversations WHERE id = ?`, id).Scan(&cv.CreatedAt, &cv.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Conversation{}, ErrNotFound
+	}
+	return cv, err
 }
 
 // Close marks an external conversation dealt with: it leaves the open
@@ -491,7 +523,7 @@ func (s *Service) Close(ctx context.Context, v Viewer, act auditlog.Actor, id in
 		if !abilities(c, a).Close {
 			return ErrForbidden
 		}
-		before, err := audience(ctx, tx, c)
+		before, err := s.audience(ctx, tx, c)
 		if err != nil {
 			return err
 		}
@@ -522,6 +554,9 @@ func (s *Service) closeRow(ctx context.Context, tx *store.Tx, c *conversationRow
 		return err
 	}
 	c.State = StateClosed
+	if err := s.clearOffer(ctx, tx, c); err != nil {
+		return err
+	}
 	m, err := s.systemLine(ctx, tx, *c, code, vars)
 	if err != nil {
 		return err
@@ -535,6 +570,8 @@ func (s *Service) closeRow(ctx context.Context, tx *store.Tx, c *conversationRow
 // when it had one, else waiting for its destination.
 func (s *Service) Reopen(ctx context.Context, v Viewer, act auditlog.Actor, id int64) (Conversation, error) {
 	var evs []event
+	var push []int64
+	var conv conversationRow
 	err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 		c, a, err := readable(ctx, tx, v, id)
 		if err != nil {
@@ -553,9 +590,10 @@ func (s *Service) Reopen(ctx context.Context, v Viewer, act auditlog.Actor, id i
 		if c.AssigneeID.Valid {
 			state = StateActive
 		}
-		if err := s.reopenRow(ctx, tx, &c, state, "reopened", map[string]string{"name": v.Name}, &evs); err != nil {
+		if push, err = s.reopenRow(ctx, tx, &c, state, "reopened", map[string]string{"name": v.Name}, &evs); err != nil {
 			return err
 		}
+		conv = c
 		return auditlog.Write(ctx, tx, act, auditlog.Entry{Action: "chat.conversation_reopened", TargetType: "chat_conversation",
 			TargetID: idText(c.ID), DepartmentID: c.DepartmentID.Int64})
 	})
@@ -563,22 +601,34 @@ func (s *Service) Reopen(ctx context.Context, v Viewer, act auditlog.Actor, id i
 		return Conversation{}, err
 	}
 	s.publish(ctx, evs)
+	s.notify(ctx, conv, push, nil)
 	return s.Get(ctx, v, id)
 }
 
-func (s *Service) reopenRow(ctx context.Context, tx *store.Tx, c *conversationRow, state, code string, vars map[string]string, evs *[]event) error {
+// reopenRow opens a closed conversation again. It answers whom to push:
+// the agent a queue offers the chat to anew, as for a new chat.
+func (s *Service) reopenRow(ctx context.Context, tx *store.Tx, c *conversationRow, state, code string, vars map[string]string, evs *[]event) ([]int64, error) {
 	if _, err := tx.Exec(ctx, `UPDATE chat_conversations SET state = ?, closed_at = NULL, closed_by = NULL, updated_at = ? WHERE id = ?`,
 		state, store.TimeValue(s.now()), c.ID); err != nil {
-		return err
+		return nil, err
 	}
 	c.State = state
+	// A chat that waits for a queue again is offered anew.
+	mv, err := s.offerIn(ctx, tx, c, offerFresh)
+	if err != nil {
+		return nil, err
+	}
+	var push []int64
+	if mv.to != 0 {
+		push = []int64{mv.to}
+	}
 	m, err := s.systemLine(ctx, tx, *c, code, vars)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	c.LastMessageID = mustID(m.ID)
 	*evs = append(*evs, conversationEvent(*c), messageEvent(*c, m))
-	return nil
+	return push, nil
 }
 
 // smsNumber is an SMS number with its DID.
@@ -808,6 +858,10 @@ func (s *Service) Receive(ctx context.Context, in channel.Inbound) error {
 		if err != nil {
 			return err
 		}
+		// A queue offers a new chat by its strategy (offers.go).
+		if _, err := s.offerIn(ctx, tx, &c, offerFresh); err != nil {
+			return err
+		}
 		ct, err := contactIn(ctx, tx, c)
 		if err != nil {
 			return err
@@ -865,7 +919,7 @@ func (s *Service) Receive(ctx context.Context, in channel.Inbound) error {
 				return err
 			}
 		}
-		if notify, err = audience(ctx, tx, c); err != nil {
+		if notify, err = s.audience(ctx, tx, c); err != nil {
 			return err
 		}
 		reply, err := s.autoReply(ctx, tx, n, &c, from, text, now)
@@ -1277,7 +1331,7 @@ func (s *Service) CloseIdle(ctx context.Context) (int, error) {
 			if err != nil {
 				return err
 			}
-			before, err := audience(ctx, tx, c)
+			before, err := s.audience(ctx, tx, c)
 			if err != nil {
 				return err
 			}

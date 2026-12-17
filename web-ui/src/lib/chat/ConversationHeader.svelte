@@ -1,7 +1,8 @@
 <!--
   The head of the open conversation: its title and line, the state of a
   conversation with a contact, Take as the one primary action while it
-  waits, and the menu with what the reader may do: members, rename, mute,
+  waits (with Decline beside it while a queue offers it to the reader),
+  and the menu with what the reader may do: members, rename, mute,
   hand on, close or open again, export, leave and delete (apart, asking
   first). A website visitor's conversation also shows who the visitor is. Each action says near here that it worked or why not.
   While the server archives the chats of colleagues (archived), a team
@@ -10,6 +11,7 @@
 <script lang="ts">
 	import {
 		closeConversation,
+		declineConversation,
 		deleteConversation,
 		exportAddress,
 		removeMember,
@@ -65,6 +67,21 @@
 			const out = await action();
 			if (out) onchange(out);
 			toast.success(done);
+		} catch (err) {
+			toast.error(err instanceof Error && err.message ? err.message : t('chat.action_failed'));
+		} finally {
+			busy = false;
+		}
+	}
+
+	/** Hands a chat the queue offers on to the next agent; it leaves this list */
+	async function decline() {
+		busy = true;
+		try {
+			const out = await declineConversation(c.id);
+			toast.success(t('chat.declined'));
+			if (out.can.write) onchange(out);
+			else ongone();
 		} catch (err) {
 			toast.error(err instanceof Error && err.message ? err.message : t('chat.action_failed'));
 		} finally {
@@ -169,6 +186,11 @@
 				icon="check"
 				{busy}
 				onclick={() => void run(() => takeConversation(c.id), t('chat.taken'))}>{t('chat.take')}</Button
+			>
+		{/if}
+		{#if c.can.decline}
+			<Button variant="secondary" icon="close" {busy} onclick={() => void decline()}
+				>{t('chat.decline')}</Button
 			>
 		{/if}
 		{#if true}

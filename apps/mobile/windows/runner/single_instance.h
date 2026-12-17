@@ -19,8 +19,12 @@ bool ForwardToRunningInstance(const std::vector<std::string>& arguments);
 // Keeps the start's arguments for the channel's "start".
 void SetStartArguments(const std::vector<std::string>& arguments);
 
-// Whether the app was started with --hidden (at sign-in).
+// Whether the app was started with --hidden (at sign-in) or by a print.
 bool StartedHidden();
+
+// Whether a print started the app (the fax printer's link): the fax window
+// shows the printout, and the main window stays hidden in the tray (#2023).
+bool StartedByPrint();
 
 // Whether [arguments] ask the running app to quit: the uninstaller starts
 // neopbx.exe --quit (#2351). A start with it never opens the app.

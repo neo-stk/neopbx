@@ -75,6 +75,28 @@ void main() {
     });
   }
 
+  for (final dark in [false, true]) {
+    testWidgets('chat offered by a queue, ${dark ? 'dark' : 'light'}', (tester) async {
+      final repo = FakeChatRepository.fernhill(referenceNow: fixedNow, offered: true);
+      addTearDown(repo.dispose);
+      await pumpApp(
+        tester,
+        pixelRatio: 1,
+        dark: dark,
+        chatRepositoryFor: (_) => repo,
+        overrides: [chatClockProvider.overrideWithValue(() => fixedNow)],
+      );
+      await tester.tap(find.text('Chat'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nordlicht Bäckerei'));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/chat-offered-${dark ? 'dark' : 'light'}.png'),
+      );
+    });
+  }
+
   testWidgets('chat conversation right to left, Arabic', (tester) async {
     final repo = FakeChatRepository.fernhill(referenceNow: fixedNow);
     addTearDown(repo.dispose);

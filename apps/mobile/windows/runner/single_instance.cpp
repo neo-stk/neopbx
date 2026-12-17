@@ -126,15 +126,21 @@ bool QuitRequested(const std::vector<std::string>& arguments) {
   return false;
 }
 
-bool StartedHidden() {
+bool StartedByPrint() {
   for (const auto& a : g_start_arguments) {
-    if (a == "--hidden") return true;
-    // Started by a print: the fax window shows it, the app stays in the tray (#2023)
     std::string lower(a);
     for (auto& c : lower) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
     if (lower == "neopbx-fax://printouts" || lower == "neopbx-fax://printouts/") return true;
   }
   return false;
+}
+
+bool StartedHidden() {
+  for (const auto& a : g_start_arguments) {
+    if (a == "--hidden") return true;
+  }
+  // Started by a print: the fax window shows it, the app stays in the tray (#2023)
+  return StartedByPrint();
 }
 
 void RegisterDesktopLinksChannel(flutter::BinaryMessenger* messenger) {

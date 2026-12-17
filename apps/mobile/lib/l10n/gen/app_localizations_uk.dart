@@ -837,6 +837,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get chatDayYesterday => 'Учора';
 
   @override
+  String get chatDecline => 'Відхилити';
+
+  @override
   String get chatDelete => 'Видалити';
 
   @override
@@ -1080,6 +1083,14 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chatNumbersFailed => 'Не вдалося завантажити номери SMS.';
+
+  @override
+  String chatOfferedTo(String name) {
+    return 'запропоновано: $name';
+  }
+
+  @override
+  String get chatOfferedToYou => 'запропоновано вам';
 
   @override
   String get chatOffline => 'Не в мережі';
@@ -1655,10 +1666,16 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopFaxPopupMore => 'Інші параметри';
 
   @override
+  String get desktopFaxPopupNotAllowed => 'Цей обліковий запис не може надсилати факси. Нічого не надіслано.';
+
+  @override
   String get desktopFaxPopupPrintout => 'Роздруківка';
 
   @override
   String get desktopFaxPopupReceiving => 'Отримання роздруківки';
+
+  @override
+  String get desktopFaxPopupWaitingServer => 'Очікування телефонної системи.';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Роздруківки з’являються приблизно на секунду пізніше.';
