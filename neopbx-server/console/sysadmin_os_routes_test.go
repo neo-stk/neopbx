@@ -20,7 +20,7 @@ func TestTheVMImageShowsTheSystemsUpdatesAndSetsTheWindow(t *testing.T) {
 		if v["available"] != true || v["status"] != nil || v["waiting"] != false {
 			t.Fatalf("before the root timer: %v", v)
 		}
-		if set := v["settings"].(map[string]any); set["window_start"] != float64(3) || set["restart"] != true {
+		if set := v["settings"].(map[string]any); set["window_start"] != float64(3) || set["window_hours"] != float64(3) || set["restart"] != true {
 			t.Errorf("the image's window: %v", set)
 		}
 
@@ -34,7 +34,8 @@ func TestTheVMImageShowsTheSystemsUpdatesAndSetsTheWindow(t *testing.T) {
 				{Name: "openssl", Version: "3.5.1-1+deb13u2", Security: true, Since: old},
 				{Name: "base-files", Version: "13.8+deb13u8", Since: old},
 			},
-			LastRun: &ran, RestartNeeded: true, RestartPackages: []string{"linux-image-amd64"}, ClockSynced: true, JournalBytes: 1 << 20}); err != nil {
+			LastRun: &ran, RestartNeeded: true, RestartPackages: []string{"linux-image-amd64"}, RestartSince: &newer,
+			RestartHold: &updater.OSRestartHold{At: ran, Reason: updater.RestartHeldByCalls, Calls: 2}, ClockSynced: true, JournalBytes: 1 << 20}); err != nil {
 			t.Fatal(err)
 		}
 		v = owner.do("GET", "/api/system/os", nil).want(t, 200, "os").data()
@@ -43,7 +44,10 @@ func TestTheVMImageShowsTheSystemsUpdatesAndSetsTheWindow(t *testing.T) {
 			st["restart_needed"] != true || st["clock_synced"] != true || st["journal_bytes"] != float64(1<<20) {
 			t.Errorf("the status: %v", st)
 		}
-		if set := v["settings"].(map[string]any); set["window_start"] != float64(2) || set["restart"] != false {
+		if hold, _ := st["restart_hold"].(map[string]any); st["restart_since"] != "2026-12-16T03:00:00Z" || hold["reason"] != "calls" || hold["calls"] != float64(2) {
+			t.Errorf("the waiting restart: %v %v", st["restart_since"], st["restart_hold"])
+		}
+		if set := v["settings"].(map[string]any); set["window_start"] != float64(2) || set["window_hours"] != float64(3) || set["restart"] != false {
 			t.Errorf("the window as the root timer read it: %v", set)
 		}
 
@@ -57,16 +61,19 @@ func TestTheVMImageShowsTheSystemsUpdatesAndSetsTheWindow(t *testing.T) {
 		if a := owner.do("PUT", "/api/system/os", map[string]any{"window_start": 24}); a.status != 400 || a.code() != "os_window_invalid" {
 			t.Errorf("hour 24: %d %s", a.status, a.raw)
 		}
+		if a := owner.do("PUT", "/api/system/os", map[string]any{"window_hours": 9}); a.status != 400 || a.code() != "os_window_invalid" {
+			t.Errorf("nine hours: %d %s", a.status, a.raw)
+		}
 		if updater.OSRequestWaits(data) {
 			t.Fatal("a refused window left a request")
 		}
 		// Only what changes: the restart stays as the root timer read it
-		v = owner.do("PUT", "/api/system/os", map[string]any{"window_start": 23}).want(t, 202, "a window").data()
+		v = owner.do("PUT", "/api/system/os", map[string]any{"window_start": 23, "window_hours": 4}).want(t, 202, "a window").data()
 		if v["waiting"] != true {
 			t.Errorf("after the change: %v", v)
 		}
 		req, err := updater.TakeOSRequest(data)
-		if err != nil || req.WindowStart != 23 || req.Restart || req.By != "olivia" {
+		if err != nil || req.WindowStart != 23 || req.WindowHours != 4 || req.Restart || req.By != "olivia" {
 			t.Fatalf("the request: %+v %v", req, err)
 		}
 		if n := auditCount(t, db, "system.update_window_changed"); n != 1 {

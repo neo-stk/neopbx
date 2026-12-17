@@ -21927,8 +21927,8 @@
     },
     {
       "name": "os set",
-      "summary": "On the VM image: the hour the update window starts and whether the VM may restart in it. Give only what changes.",
-      "description": "Security updates install in the hour from the window's start, in the VM's time zone; with restart on, the VM restarts in the window when an update needs it, and calls that are up end. The VM's root unit carries the change out within seconds. Other installs answer os_not_here.",
+      "summary": "On the VM image: when the update window starts, how long it lasts and whether the VM may restart in it. Give only what changes.",
+      "description": "Security updates start in the window's first hour, in the VM's time zone; with restart on, the VM restarts in the window when an update needs it, once no call is up. When calls stay up the whole window, the restart waits for the next one. The VM's root unit carries the change out within seconds. Other installs answer os_not_here.",
       "route": "PUT /api/system/os",
       "permission": "server.config",
       "flags": [
@@ -21940,6 +21940,13 @@
           "field": "window_start"
         },
         {
+          "name": "window-hours",
+          "in": "body",
+          "type": "int",
+          "help": "how many hours the window lasts, 1 to 8",
+          "field": "window_hours"
+        },
+        {
           "name": "restart",
           "in": "body",
           "type": "bool",
@@ -21948,6 +21955,7 @@
       ],
       "examples": [
         "neopbx os set --window-start 2",
+        "neopbx os set --window-hours 4",
         "neopbx os set --restart=false"
       ]
     },

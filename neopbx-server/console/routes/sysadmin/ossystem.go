@@ -39,9 +39,13 @@ type OSStatusView struct {
 	LastRun         *time.Time `json:"last_run"`
 	RestartNeeded   bool       `json:"restart_needed"`
 	RestartPackages []string   `json:"restart_packages"`
-	ClockSynced     bool       `json:"clock_synced"`
-	JournalBytes    int64      `json:"journal_bytes"`
-	Error           string     `json:"error"`
+	// RestartSince is since when the restart waits; RestartHold is why the
+	// window last passed without it (#2184), nil when it never held one
+	RestartSince *time.Time             `json:"restart_since"`
+	RestartHold  *updater.OSRestartHold `json:"restart_hold"`
+	ClockSynced  bool                   `json:"clock_synced"`
+	JournalBytes int64                  `json:"journal_bytes"`
+	Error        string                 `json:"error"`
 }
 
 func (h *handlers) osView() OSView {
@@ -57,10 +61,14 @@ func (h *handlers) osView() OSView {
 	}
 	if !st.At.IsZero() {
 		v.Settings = st.Settings
+		if v.Settings.WindowHours == 0 {
+			v.Settings.WindowHours = updater.DefaultOSSettings.WindowHours
+		}
 	}
 	s := &OSStatusView{At: st.At, LastRun: st.LastRun, RestartNeeded: st.RestartNeeded, ClockSynced: st.ClockSynced,
 		JournalBytes: st.JournalBytes, Error: st.Error, Packages: []string{}, RestartPackages: []string{},
-		Updates: st.Updates, SecurityUpdates: st.SecurityUpdates, SecuritySince: st.SecuritySince}
+		Updates: st.Updates, SecurityUpdates: st.SecurityUpdates, SecuritySince: st.SecuritySince,
+		RestartSince: st.RestartSince, RestartHold: st.RestartHold}
 	if st.RestartPackages != nil {
 		s.RestartPackages = st.RestartPackages
 	}
@@ -80,6 +88,7 @@ func (h *handlers) getOS(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) saveOS(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		WindowStart *int  `json:"window_start"`
+		WindowHours *int  `json:"window_hours"`
 		Restart     *bool `json:"restart"`
 	}
 	if !kit.Bind(w, r, &in) {
@@ -92,6 +101,9 @@ func (h *handlers) saveOS(w http.ResponseWriter, r *http.Request) {
 	next := h.osView().Settings
 	if in.WindowStart != nil {
 		next.WindowStart = *in.WindowStart
+	}
+	if in.WindowHours != nil {
+		next.WindowHours = *in.WindowHours
 	}
 	if in.Restart != nil {
 		next.Restart = *in.Restart
@@ -106,7 +118,7 @@ func (h *handlers) saveOS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := auditlog.Write(r.Context(), h.d.Store, authn.Actor(r), auditlog.Entry{Action: "system.update_window_changed", TargetType: "server",
-		Details: map[string]any{"window_start": next.WindowStart, "restart": next.Restart}}); err != nil {
+		Details: map[string]any{"window_start": next.WindowStart, "window_hours": next.WindowHours, "restart": next.Restart}}); err != nil {
 		log.Printf("WARN: update window: audit entry: %v", err)
 	}
 	kit.JSON(w, r, http.StatusAccepted, struct {

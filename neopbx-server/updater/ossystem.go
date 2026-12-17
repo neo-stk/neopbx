@@ -28,24 +28,37 @@ const (
 // OSSettings are the update window's settings.
 type OSSettings struct {
 	// WindowStart is the hour, 0 to 23 in the VM's time zone, the
-	// window starts at; it lasts an hour.
+	// window starts at. Security updates start in its first hour.
 	WindowStart int `json:"window_start"`
+	// WindowHours is how long the window lasts, 1 to MaxOSWindowHours: a
+	// restart an update needs waits in it until no call is up.
+	WindowHours int `json:"window_hours"`
 	// Restart lets the VM restart in the window when an update needs it.
 	Restart bool `json:"restart"`
 }
 
-// DefaultOSSettings are the image's: 03:00, restart allowed.
-var DefaultOSSettings = OSSettings{WindowStart: 3, Restart: true}
+// MaxOSWindowHours is the longest window.
+const MaxOSWindowHours = 8
 
-// ErrOSSettings is a window outside 0 to 23.
-var ErrOSSettings = errors.New("the window starts at a full hour from 0 to 23")
+// DefaultOSSettings are the image's: 03:00 to 06:00, restart allowed.
+var DefaultOSSettings = OSSettings{WindowStart: 3, WindowHours: 3, Restart: true}
+
+// ErrOSSettings is a window that does not start at an hour from 0 to 23 or
+// does not last 1 to 8 hours.
+var ErrOSSettings = errors.New("the window starts at a full hour from 0 to 23 and lasts 1 to 8 hours")
 
 // Check refuses settings the root unit would not write.
 func (s OSSettings) Check() error {
-	if s.WindowStart < 0 || s.WindowStart > 23 {
+	if s.WindowStart < 0 || s.WindowStart > 23 || s.WindowHours < 1 || s.WindowHours > MaxOSWindowHours {
 		return ErrOSSettings
 	}
 	return nil
+}
+
+// InWindow reports whether t, in the VM's time zone, is in the window; a
+// window may run past midnight.
+func (s OSSettings) InWindow(t time.Time) bool {
+	return (t.Hour()-s.WindowStart+24)%24 < s.WindowHours
 }
 
 // OSRequest is what the console asked for.
@@ -83,11 +96,15 @@ type OSStatus struct {
 	// LastRun is when unattended-upgrades last ran; nil for never
 	LastRun *time.Time `json:"last_run"`
 	// RestartNeeded is an installed update that takes effect at the next
-	// start; RestartPackages names them
-	RestartNeeded   bool     `json:"restart_needed"`
-	RestartPackages []string `json:"restart_packages"`
-	ClockSynced     bool     `json:"clock_synced"`
-	JournalBytes    int64    `json:"journal_bytes"`
+	// start; RestartPackages names them, RestartSince is since when
+	RestartNeeded   bool       `json:"restart_needed"`
+	RestartPackages []string   `json:"restart_packages"`
+	RestartSince    *time.Time `json:"restart_since"`
+	// RestartHold is why the restart unit last let the window pass without
+	// the restart; nil when no restart waits or it never held one
+	RestartHold  *OSRestartHold `json:"restart_hold"`
+	ClockSynced  bool           `json:"clock_synced"`
+	JournalBytes int64          `json:"journal_bytes"`
 	// Error is what the root timer could not read, in English
 	Error string `json:"error,omitempty"`
 }
@@ -192,6 +209,9 @@ func WriteOSStatusIn(dir string, s OSStatus) error {
 // never reaches root's own state.
 func (a OSAccess) Record(ctx context.Context, ownDir, dataDir string) (OSStatus, error) {
 	st := a.Status(ctx, ReadOSStatusIn(ownDir))
+	if st.RestartNeeded {
+		st.RestartHold = readOSRestartHold(ownDir)
+	}
 	if err := WriteOSStatusIn(ownDir, st); err != nil {
 		return st, fmt.Errorf("keep the system's state: %w", err)
 	}

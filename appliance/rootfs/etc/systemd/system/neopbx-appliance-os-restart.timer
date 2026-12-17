@@ -1,0 +1,11 @@
+# The NeoPBX appliance (docs/vm-image.md): a restart an update needs, in the
+# update window once no call is up. It asks every five minutes.
+[Unit]
+Description=NeoPBX appliance: restart for an update once no call is up
+
+[Timer]
+OnCalendar=*:0/5
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

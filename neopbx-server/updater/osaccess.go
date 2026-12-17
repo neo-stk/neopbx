@@ -16,15 +16,17 @@ import (
 )
 
 // The files the window's settings go into. They are the root unit's own,
-// next to the image's (apt-daily-upgrade.timer.d/neopbx-window.conf and
-// 52neopbx-unattended-upgrades), which an update writes again: these come
-// later and win, and an update leaves them alone.
+// next to the image's (apt-daily-upgrade.timer.d/neopbx-window.conf), which
+// an update writes again: this one comes later and wins, and an update
+// leaves them alone. unattended-upgrades never restarts the VM itself
+// (52neopbx-unattended-upgrades): the restart unit does, in the window, once
+// no call is up (RestartIfDue).
 const (
 	// The image's own drop-in is neopbx-window.conf; systemd reads drop-ins
 	// in the order of their names and the last one wins, so this one's
 	// name must sort after it
 	OSWindowFile  = "/etc/systemd/system/apt-daily-upgrade.timer.d/zz-neopbx-window-set.conf"
-	OSRestartFile = "/etc/apt/apt.conf.d/53neopbx-restart"
+	OSRestartFile = "/etc/neopbx-appliance/os-restart.conf"
 	osUpgradeLog  = "/var/log/unattended-upgrades/unattended-upgrades.log"
 	osRebootFlag  = "/run/reboot-required"
 	osJournal     = "/var/log/journal"
@@ -34,7 +36,8 @@ var (
 	reOSWindow = regexp.MustCompile(`(?m)^OnCalendar=\*-\*-\* (\d{2}):00$`)
 	// systemctl show -p TimersCalendar: "{ OnCalendar=*-*-* 05:00:00 ; next_elapse=... }"
 	reOSTimer   = regexp.MustCompile(`OnCalendar=\*-\*-\* (\d{2}):00:00`)
-	reOSRestart = regexp.MustCompile(`Automatic-Reboot "(true|false)"`)
+	reOSRestart = regexp.MustCompile(`(?m)^restart=(true|false)$`)
+	reOSHours   = regexp.MustCompile(`(?m)^hours=(\d)$`)
 	// An "Inst" line of apt-get -s: name, [installed version], (new
 	// version and the archives it comes from [arch])
 	reOSInst = regexp.MustCompile(`^Inst (\S+) (?:\[[^\]]*\] )?\((\S+) ([^\[)]*)`)
@@ -48,6 +51,9 @@ type OSAccess struct {
 	// Root is prefixed to the files it reads and writes; "" on the VM.
 	Root string
 	Now  func() time.Time
+	// Loc is the VM's time zone, which the window follows; nil for the
+	// process's own
+	Loc *time.Location
 }
 
 func (a OSAccess) now() time.Time {
@@ -68,11 +74,13 @@ func (a OSAccess) Apply(ctx context.Context, s OSSettings) error {
 OnCalendar=
 OnCalendar=*-*-* %02d:00
 `, s.WindowStart)
-	restart := fmt.Sprintf(`// Written by the NeoPBX appliance from the console's settings
-// (docs/vm-image.md): whether the VM restarts in the window when an update
-// needs it.
-Unattended-Upgrade::Automatic-Reboot "%t";
-`, s.Restart)
+	restart := fmt.Sprintf(`# Written by the NeoPBX appliance from the console's settings
+# (docs/vm-image.md): whether the VM restarts in the window when an update
+# needs it, and how many hours the window lasts. The restart waits in the
+# window until no call is up.
+restart=%t
+hours=%d
+`, s.Restart, s.WindowHours)
 	if err := writeRootFile(a.Root+OSWindowFile, window, 0o644); err != nil {
 		return fmt.Errorf("write the window: %w", err)
 	}
@@ -88,9 +96,10 @@ Unattended-Upgrade::Automatic-Reboot "%t";
 	return nil
 }
 
-// Settings are the settings in effect, as systemd and apt say them: the
-// timer's calendar and apt's configuration. Where they do not answer, the
-// files say it, and the image's defaults for a file that is not there.
+// Settings are the settings in effect: the window's start as systemd's
+// timer has it; where systemd does not answer, the file says it. The
+// restart and the window's length are the restart unit's file, which it
+// reads itself. The image's defaults for a file that is not there.
 func (a OSAccess) Settings(ctx context.Context) OSSettings {
 	s := a.fileSettings()
 	if out, err := a.Run(ctx, "systemctl", "show", "-p", "TimersCalendar", "--value", "apt-daily-upgrade.timer"); err == nil {
@@ -98,11 +107,6 @@ func (a OSAccess) Settings(ctx context.Context) OSSettings {
 			if h, err := strconv.Atoi(m[0][1]); err == nil && h >= 0 && h <= 23 {
 				s.WindowStart = h
 			}
-		}
-	}
-	if out, err := a.Run(ctx, "apt-config", "dump", "Unattended-Upgrade::Automatic-Reboot"); err == nil {
-		if m := reOSRestart.FindStringSubmatch(out); m != nil {
-			s.Restart = m[1] == "true"
 		}
 	}
 	return s
@@ -120,6 +124,11 @@ func (a OSAccess) fileSettings() OSSettings {
 	if b, err := os.ReadFile(a.Root + OSRestartFile); err == nil {
 		if m := reOSRestart.FindSubmatch(b); m != nil {
 			s.Restart = string(m[1]) == "true"
+		}
+		if m := reOSHours.FindSubmatch(b); m != nil {
+			if h, err := strconv.Atoi(string(m[1])); err == nil && h >= 1 && h <= MaxOSWindowHours {
+				s.WindowHours = h
+			}
 		}
 	}
 	return s
@@ -181,8 +190,10 @@ func (a OSAccess) Status(ctx context.Context, prev *OSStatus) OSStatus {
 		t := info.ModTime().UTC()
 		st.LastRun = &t
 	}
-	if _, err := os.Stat(a.Root + osRebootFlag); err == nil {
+	if info, err := os.Stat(a.Root + osRebootFlag); err == nil {
 		st.RestartNeeded = true
+		since := info.ModTime().UTC()
+		st.RestartSince = &since
 		if f, err := os.Open(a.Root + osRebootFlag + ".pkgs"); err == nil {
 			seen := map[string]bool{}
 			sc := bufio.NewScanner(f)
