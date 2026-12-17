@@ -243,9 +243,19 @@ change is in the audit log.
 | Logs | The journal keeps at most 10 % of the file system; Asterisk writes no log files ([install.md](install.md#the-units)). |
 | Security updates | See above. |
 
-Each of these will show under "what needs attention" on the Admin home page once that page lists
-the appliance's items (#819); the disk, certificates and backups show there through the server
-already.
+Admin Home names what the VM's own system needs, under what needs attention, linking to the
+System page:
+
+| Item | When |
+|---|---|
+| `appliance_security_updates` | Security updates have waited more than three days: the window does not run or the install fails |
+| `appliance_restart_waiting` | An update needs a restart and the VM may not restart by itself, or it has waited through more than three windows because calls were up |
+| `appliance_clock_not_synced` | The clock is not synced to a time server |
+| `appliance_backup_on_vm_only` | No backup target is set up outside the VM |
+| `appliance_update_rolled_back` | The last update of NeoPBX rolled back |
+
+Each goes once its cause does. The disk, certificates and failed or overdue backups show there
+through the server's own items.
 
 ### Moving, resizing, restoring
 
@@ -278,7 +288,6 @@ already.
 
 - The release itself: the Release workflow building, signing and attaching the images and the
   update bundle (#821).
-- The appliance's items on the Admin home page (#819).
 
 ## For developers
 
@@ -407,6 +416,7 @@ starts with the chime for music on hold.
 | `appliance/test/contents.sh IMAGE` | CI (VM image) | Reads the image's root file system without booting it (debugfs): the machine id is empty; no SSH host keys, setup code, random seed, systemd credential secret, cloud-init state, shell history or root's SSH folder; no files under the server's data folders, Asterisk's configuration and spool, the DHCP and network state and /home; no journal and every log file empty; root locked, no account with a password, ssh.socket masked |
 | The formats | CI (VM image) | `qemu-img compare` finds each of OVA's VMDK, VHDX and the unpacked raw image identical to the qcow2; the OVA lists descriptor, manifest and disk in that order, and the manifest's SHA-256 match |
 | `TestTheVMImagesSystemStatusReadsWhatTheSystemSays`, `TestTheVMImagesUpdateWindowIsWrittenAndReadBack`, `TestTheSystemSettingsRequestIsTakenOnceAndChecked`, `TestRootReadsNoLinkAndNoFIFOFromTheServersFolders`, `TestRootKeepsItsOwnCopyOfTheSystemsState`, `TestTheWindowIsReadFromSystemd`, `TestTheWindowDropInSortsAfterTheImages`, `TestTheSystemStatusIsBounded`, `TestARestartWaitsUntilNoCallIsUp`, `TestARestartChecksTwiceAndWaitsForNeoPBXsOwnUpdate`, `TestTheRestartsHoldReachesTheConsole`, `TestTheVMImageShowsTheSystemsUpdatesAndSetsTheWindow`, `TestOnlyTheVMImageSetsTheUpdateWindow` | CI (go) | The system's status from `apt-get -s` (the security updates apart, since when each waits, at most 300 named, all counted), the last run, a waiting restart, the clock and the journal; root's own copy, which the console's copy does not reach; the status file and an upload refused through a link and as a FIFO; the window written to the root unit's own files, its drop-in read after the image's, and read back from systemd; a restart only in the window (also past midnight), only when allowed and needed, never while calls are up (asked twice), the updates or NeoPBX's own update run or Asterisk does not answer, why it waits shown in the console, and the restart audited once; a request taken once, never through a link, checked again; the routes need server.config and a step-up, show the status, write the request, audit it, and refuse outside the VM image |
+| `TestHomeNamesWhatTheVMImagesSystemNeeds`, `TestHomeNamesNoVMImageItemsElsewhere` | CI (go) | Admin Home on the VM image names security updates waiting more than three days (counted over all of them, not only the named ones), a restart the VM may not make by itself or one that waited through more than three windows, a clock not synced, backups only on the VM and a rolled-back update, each gone once its cause is; a native install names none of them |
 | `TestSetupAsksForTheCodeOfTheFile` | CI (go) | The setup with the setting: refused while the file is missing, without a code and with a wrong one; the code as people type it opens it |
 
 For the call, RTP needs addresses that the VM and the farm phones on the runner both reach, which

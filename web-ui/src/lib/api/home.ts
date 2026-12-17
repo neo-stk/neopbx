@@ -45,7 +45,12 @@ export const ATTENTION_KINDS = [
 	'site_emergency_line',
 	'asterisk_outdated',
 	'emergency_line_caller_id',
-	'plain_http_open'
+	'plain_http_open',
+	'appliance_security_updates',
+	'appliance_restart_waiting',
+	'appliance_clock_not_synced',
+	'appliance_backup_on_vm_only',
+	'appliance_update_rolled_back'
 ] as const;
 export type AttentionKind = (typeof ATTENTION_KINDS)[number];
 

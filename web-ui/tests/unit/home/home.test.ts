@@ -21,6 +21,7 @@ import {
 	setupStepCopy,
 	visibleFigureCount
 } from '../../../src/lib/home/home.ts';
+import { formatDateTime } from '#lib/i18n/format.ts';
 import { i18n } from '#lib/i18n/i18n.svelte.ts';
 import healthyFixture from '../../fixtures/home/healthy.json';
 import runningFixture from '../../fixtures/home/running.json';
@@ -574,6 +575,68 @@ describe('attentionCopy describes each condition', () => {
 			title: 'The directory check held back',
 			detail: 'The directory says 40 of 42 entries are gone at once',
 			action: 'Open the directory settings'
+		},
+		{
+			// The VM may not restart by itself
+			item: {
+				kind: 'appliance_restart_waiting',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/backup#system-updates',
+				details: { packages: 'linux-image-amd64', allowed: 'false', since: '2026-12-10T03:20:00.000Z' }
+			},
+			title: 'The VM needs a restart for linux-image-amd64',
+			detail: 'The VM may not restart by itself in the update window.',
+			action: 'Open system updates'
+		},
+		{
+			// It may, but calls were up in every window
+			item: {
+				kind: 'appliance_restart_waiting',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/backup#system-updates',
+				details: { packages: 'linux-image-amd64', allowed: 'true', since: '2026-12-10T03:20:00.000Z' }
+			},
+			title: 'The VM needs a restart for linux-image-amd64',
+			detail: 'The restart has waited since ',
+			action: 'Open system updates'
+		},
+		{
+			item: {
+				kind: 'appliance_clock_not_synced',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/backup#system-updates',
+				details: {}
+			},
+			title: "The VM's clock is not synced",
+			detail: 'Check that the VM reaches a time server (NTP).',
+			action: 'Open system updates'
+		},
+		{
+			item: {
+				kind: 'appliance_backup_on_vm_only',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/backup',
+				details: {}
+			},
+			title: 'Backups stay on the VM',
+			detail: "A backup on the VM's own disk is lost with the VM.",
+			action: 'Add a backup target'
+		},
+		{
+			item: {
+				kind: 'appliance_update_rolled_back',
+				severity: 'warning',
+				count: 1,
+				href: '/admin/settings/backup#system-updates',
+				details: { from: '9.8.0', to: '9.9.0' }
+			},
+			title: 'The update to 9.9.0 rolled back',
+			detail: 'The VM went back to 9.8.0.',
+			action: 'Open system updates'
 		}
 	];
 
@@ -582,6 +645,22 @@ describe('attentionCopy describes each condition', () => {
 		expect(c.title).toBe(title);
 		expect(c.detail).toContain(detail);
 		expect(c.actionLabel).toBe(action);
+	});
+
+	test('the waiting security updates say how many and since when', () => {
+		const since = '2026-12-10T03:12:00.000Z';
+		const item = {
+			kind: 'appliance_security_updates' as const,
+			severity: 'warning' as const,
+			href: '/admin/settings/backup#system-updates',
+			details: { count: '2', since }
+		};
+		expect(attentionCopy({ ...item, count: 2 }).title).toBe(
+			`2 security updates of the VM's system have waited since ${formatDateTime(since)}`
+		);
+		expect(attentionCopy({ ...item, count: 1 }).title).toBe(
+			`A security update of the VM's system has waited since ${formatDateTime(since)}`
+		);
 	});
 });
 
