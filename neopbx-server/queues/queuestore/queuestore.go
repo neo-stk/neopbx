@@ -169,6 +169,8 @@ type Agent struct {
 	Name        string `json:"name"`
 	Skill       int    `json:"skill"`
 	LoggedIn    bool   `json:"logged_in"`
+	// changedAt is when the login last changed, for the engine (#362).
+	changedAt httpx.Time
 }
 
 // Defaults returns a new queue's settings.
@@ -440,7 +442,7 @@ func agentsOf(ctx context.Context, q store.Querier, ids []int64) (map[int64][]Ag
 		out[id] = []Agent{}
 	}
 	in, args := store.In(ids)
-	rows, err := q.Query(ctx, `SELECT a.queue_id, a.extension_id, e.number, e.name, a.skill, a.logged_in FROM queue_agents a
+	rows, err := q.Query(ctx, `SELECT a.queue_id, a.extension_id, e.number, e.name, a.skill, a.logged_in, a.login_changed_at FROM queue_agents a
 		JOIN extensions e ON e.id = a.extension_id WHERE a.queue_id IN `+in+` ORDER BY a.queue_id, a.position`, args...)
 	if err != nil {
 		return nil, err
@@ -450,7 +452,7 @@ func agentsOf(ctx context.Context, q store.Querier, ids []int64) (map[int64][]Ag
 		var queue int64
 		var a Agent
 		var loggedIn int
-		if err := rows.Scan(&queue, &a.ExtensionID, &a.Number, &a.Name, &a.Skill, &loggedIn); err != nil {
+		if err := rows.Scan(&queue, &a.ExtensionID, &a.Number, &a.Name, &a.Skill, &loggedIn, &a.changedAt); err != nil {
 			return nil, err
 		}
 		a.LoggedIn = loggedIn == 1
@@ -690,26 +692,39 @@ func (s *Store) Delete(ctx context.Context, tx *store.Tx, id int64) error {
 // every queue it is an agent of. It answers ErrNotAnAgent when there is no
 // such membership, and reports which queues changed.
 func (s *Store) SetLogin(ctx context.Context, tx *store.Tx, queueID, extensionID int64, in bool) ([]int64, error) {
+	return s.SetLoginAt(ctx, tx, queueID, extensionID, in, time.Time{})
+}
+
+// SetLoginAt is SetLogin for a change the engine made at a time (#362): a
+// queue whose login changed after it (the person's own login or logout
+// meanwhile) keeps that change. A zero time changes every queue.
+func (s *Store) SetLoginAt(ctx context.Context, tx *store.Tx, queueID, extensionID int64, in bool, at time.Time) ([]int64, error) {
 	cond, args := `extension_id = ?`, []any{extensionID}
 	if queueID > 0 {
 		cond += ` AND queue_id = ?`
 		args = append(args, queueID)
 	}
-	rows, err := tx.Query(ctx, `SELECT a.queue_id, a.logged_in, q.hours_closed FROM queue_agents a JOIN queues q ON q.id = a.queue_id
+	rows, err := tx.Query(ctx, `SELECT a.queue_id, a.logged_in, q.hours_closed, a.login_changed_at FROM queue_agents a JOIN queues q ON q.id = a.queue_id
 		WHERE a.`+strings.ReplaceAll(cond, "AND queue_id", "AND a.queue_id")+` ORDER BY a.queue_id`, args...)
 	if err != nil {
 		return nil, err
 	}
 	var changed []int64
-	found, open := false, false
+	found, open, later := false, false, 0
 	for rows.Next() {
 		var q int64
 		var v, closed int
-		if err := rows.Scan(&q, &v, &closed); err != nil {
+		var changedAt httpx.Time
+		if err := rows.Scan(&q, &v, &closed, &changedAt); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		found = true
+		if !at.IsZero() && changedAt.Time.After(at) {
+			later++
+			open = true
+			continue
+		}
 		// A queue closed by its office hours takes no login (#308)
 		if in && closed == 1 {
 			continue
@@ -728,6 +743,10 @@ func (s *Store) SetLogin(ctx context.Context, tx *store.Tx, queueID, extensionID
 	}
 	if !open {
 		return nil, ErrQueueClosed
+	}
+	if later > 0 && len(changed) == 0 {
+		// Every queue changed after the engine did: nothing of it stays
+		return nil, nil
 	}
 	for _, q := range changed {
 		if _, err := tx.Exec(ctx, `UPDATE queue_agents SET logged_in = ?, status_out = 0, login_changed_at = ? WHERE queue_id = ? AND extension_id = ?`,
@@ -976,7 +995,8 @@ func Engine(x Queue) queues.Queue {
 		LeavePrompts: x.LeavePrompts, Closed: x.HoursClosed, RingMobiles: x.RingMobiles, StatsReset: queues.Reset(x.StatsReset),
 	}
 	for _, a := range x.Agents {
-		q.Agents = append(q.Agents, queues.Agent{ExtensionID: strconv.FormatInt(a.ExtensionID, 10), Skill: a.Skill, LoggedIn: a.LoggedIn})
+		q.Agents = append(q.Agents, queues.Agent{ExtensionID: strconv.FormatInt(a.ExtensionID, 10), Skill: a.Skill, LoggedIn: a.LoggedIn,
+			ChangedAt: a.changedAt.Time})
 	}
 	return q
 }

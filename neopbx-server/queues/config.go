@@ -231,6 +231,8 @@ type Agent struct {
 	// strategies.
 	Skill    int
 	LoggedIn bool
+	// ChangedAt is when the store last changed the login; zero for never.
+	ChangedAt time.Time
 }
 
 // Validate checks a queue's settings.
