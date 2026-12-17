@@ -680,3 +680,282 @@ func TestJoinedCallsKeepTheCallersNoToRecording(t *testing.T) {
 	s.settle()
 	s.assertClean()
 }
+
+// restart stops the engine and starts a fresh one that connects.
+func (s *threeUsers) restart() {
+	s.t.Helper()
+	s.stopEngine()
+	s.startEngine()
+	s.ast.Disconnect()
+	s.ast.Reconnect()
+	s.settle()
+}
+
+// A call bob put through blindly to carol, whose phone rings at a restart,
+// rings on: alice hears the music, and carol's answer connects them
+// (#2016).
+func TestABlindTransferThatRingsAtARestartIsAnsweredAfterIt(t *testing.T) {
+	s := newThreeUsers(t, defaults(), fake.Behaviour{})
+	s.talking()
+	if !s.b1.Transfer("203") {
+		t.Fatal("bob could not transfer")
+	}
+	s.advance(time.Second)
+	if !s.c1.Ringing() || s.a1.Hears() != "moh" {
+		t.Fatalf("carol rings %v, alice hears %q", s.c1.Ringing(), s.a1.Hears())
+	}
+	s.restart()
+	s.advance(3 * time.Second)
+	if !s.c1.Ringing() || s.a1.Hears() != "moh" {
+		t.Fatalf("after the restart carol rings %v, alice hears %q: %v", s.c1.Ringing(), s.a1.Hears(), s.ast.Leftovers())
+	}
+	s.c1.Answer()
+	s.settle()
+	if !s.a1.TalksTo(s.c1) || !s.c1.TalksTo(s.a1) {
+		t.Fatalf("alice and carol do not talk: %v", s.ast.Leftovers())
+	}
+	s.a1.HangUp()
+	s.settle()
+	rec := s.call("c1")
+	if rec.Outcome != OutcomeAnswered || rec.AnsweredBy == nil {
+		t.Errorf("record %+v", rec)
+	}
+	s.assertClean()
+}
+
+// A call bob holds through the API while he asks carol on another call (the
+// console's attended transfer) stays on hold across a restart, and bob can
+// join the two calls or take alice back after it (#2016).
+func TestACallHeldThroughTheAPIGoesOnAcrossARestart(t *testing.T) {
+	for _, then := range []string{"join", "resume"} {
+		t.Run(then, func(t *testing.T) {
+			s := newThreeUsers(t, defaults(), fake.Behaviour{AnswerAfter: time.Second})
+			ctx := t.Context()
+			s.talking()
+			if err := s.eng.Hold(ctx, "c1", "bob"); err != nil {
+				t.Fatal(err)
+			}
+			s.settle()
+			s.b1.Dial("203")
+			s.advance(2 * time.Second)
+			if s.a1.Hears() != "moh" || !s.b1.TalksTo(s.c1) {
+				t.Fatalf("alice hears %q, bob talks to carol %v", s.a1.Hears(), s.b1.TalksTo(s.c1))
+			}
+			s.restart()
+			s.advance(3 * time.Second)
+			if s.a1.Calls() != 1 || s.a1.Hears() != "moh" {
+				t.Fatalf("after the restart alice has %d calls and hears %q: %v", s.a1.Calls(), s.a1.Hears(), s.ast.Leftovers())
+			}
+			if then == "join" {
+				if err := s.eng.JoinCalls(ctx, "c1", "c2", "bob"); err != nil {
+					t.Fatal(err)
+				}
+				s.settle()
+				if !s.a1.TalksTo(s.c1) || !s.c1.TalksTo(s.a1) {
+					t.Fatalf("alice and carol do not talk after the join: %v", s.ast.Leftovers())
+				}
+				s.a1.HangUp()
+			} else {
+				s.c1.HangUp()
+				s.settle()
+				if err := s.eng.Resume(ctx, "c1", "bob"); err != nil {
+					t.Fatal(err)
+				}
+				s.settle()
+				if !s.a1.TalksTo(s.b1) || s.a1.Hears() == "moh" {
+					t.Fatalf("alice and bob do not talk after the resume: %v", s.ast.Leftovers())
+				}
+				s.a1.HangUp()
+			}
+			s.advance(time.Minute)
+			s.assertClean()
+		})
+	}
+}
+
+// A blind transfer whose target does not answer rings the transferrer
+// again also after a restart, once the ring time that began before the
+// restart is up, and the transferrer sees the transferred party (#2016).
+func TestABlindTransferNotAnsweredRingsTheTransferrerAgainAfterARestart(t *testing.T) {
+	s := newThreeUsers(t, defaults(), noAnswer())
+	s.talking()
+	s.b1.SetBehaviour(fake.Behaviour{})
+	if !s.b1.Transfer("203") {
+		t.Fatal("bob could not transfer")
+	}
+	s.settle()
+	ringing := s.clk.Now()
+	s.advance(time.Second)
+	s.restart()
+	s.advance(defaults().TransferRingTimeout - 2*time.Second - s.clk.Now().Sub(ringing))
+	if s.b1.Ringing() {
+		t.Fatal("bob is rung again before carol's ring time is up")
+	}
+	// The ring time counts from when carol's phone began to ring, not
+	// from the restart
+	s.advance(2*time.Second + 100*time.Millisecond)
+	if !s.b1.Ringing() {
+		t.Fatalf("bob is not rung again after carol did not answer: %v", s.ast.Leftovers())
+	}
+	if got := s.b1.ShownCaller(); got.Number != "201" {
+		t.Errorf("bob sees %+v, want alice", got)
+	}
+	s.b1.Answer()
+	s.settle()
+	if !s.a1.TalksTo(s.b1) {
+		t.Fatalf("alice and bob do not talk: %v", s.ast.Leftovers())
+	}
+	s.a1.HangUp()
+	s.settle()
+	s.assertClean()
+}
+
+// When the caller transferred and the target does not answer, the caller
+// is rung again after a restart and sees the party it transferred, not
+// itself (#2016).
+func TestARingBackAfterARestartShowsTheTransferredParty(t *testing.T) {
+	s := newThreeUsers(t, defaults(), noAnswer())
+	s.talking()
+	s.a1.SetBehaviour(fake.Behaviour{})
+	if !s.a1.Transfer("203") {
+		t.Fatal("alice could not transfer")
+	}
+	s.settle()
+	s.advance(time.Second)
+	s.restart()
+	s.advance(defaults().TransferRingTimeout)
+	if !s.a1.Ringing() {
+		t.Fatalf("alice is not rung again after carol did not answer: %v", s.ast.Leftovers())
+	}
+	if got := s.a1.ShownCaller(); got.Number != "202" || got.Name != "Bob Example" {
+		t.Errorf("alice sees %+v, want bob", got)
+	}
+	s.a1.Answer()
+	s.settle()
+	if !s.b1.TalksTo(s.a1) {
+		t.Fatalf("bob and alice do not talk: %v", s.ast.Leftovers())
+	}
+	s.b1.HangUp()
+	s.settle()
+	s.assertClean()
+}
+
+// routedRinger is what a test's Route gives for an extension: the
+// destination's own ringer, which a parked call that comes back must not
+// get after a restart.
+type routedRinger struct{ *RingExtension }
+
+func (routedRinger) Name() string { return "routed" }
+
+// A parked call that comes back to its parker rings through the engine's
+// own ringer after a restart, as before it: not through the extension's
+// destination (its status rules) (#2016).
+func TestAParkedCallComingBackKeepsItsRingerAcrossARestart(t *testing.T) {
+	w := newParkWorld(t, twoSlots())
+	w.cfg.Route = func(c *Call, d Destination) Application {
+		if d.Kind == DestinationExtension {
+			return routedRinger{NewRingExtension(d.Extension, 30*time.Second)}
+		}
+		id := d.ID
+		if id == "" {
+			id = d.Extension.ID
+		}
+		app, _ := c.e.dests.Application(c, Ref{Kind: d.Kind, ID: id})
+		return app
+	}
+	w.restart()
+	w.talking()
+	if !w.a1.Transfer("701") {
+		t.Fatal("alice could not transfer")
+	}
+	w.settle()
+	w.advance(61 * time.Second)
+	if !w.a1.Ringing() {
+		t.Fatalf("the call does not come back to alice: %v", w.ast.Leftovers())
+	}
+	w.restart()
+	var app string
+	if err := w.eng.WithCall(t.Context(), "c1", func(c *Call) error { app = c.App().Name(); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, plain := map[string]bool{"ring_extension": true}[app]; !plain || !w.a1.Ringing() {
+		t.Fatalf("after the restart the call rings through %q, alice rings %v", app, w.a1.Ringing())
+	}
+	w.a1.Answer()
+	w.settle()
+	if !w.a1.TalksTo(w.b1) {
+		t.Fatalf("alice and bob do not talk: %v", w.ast.Leftovers())
+	}
+	w.b1.HangUp()
+	w.settle()
+	w.assertClean()
+}
+
+// A restart while the transferrer's phone rings again leaves it ringing
+// through the engine's own ringer, not the extension's routing, and its
+// answer connects the transferred party (#2016).
+func TestARestartDuringTheRingBackKeepsItRinging(t *testing.T) {
+	s := newThreeUsers(t, defaults(), noAnswer())
+	s.cfg.Route = func(c *Call, d Destination) Application {
+		if d.Kind == DestinationExtension {
+			return routedRinger{NewRingExtension(d.Extension, 30*time.Second)}
+		}
+		return nil
+	}
+	s.talking()
+	s.b1.SetBehaviour(fake.Behaviour{})
+	if !s.b1.Transfer("203") {
+		t.Fatal("bob could not transfer")
+	}
+	s.settle()
+	s.advance(defaults().TransferRingTimeout + time.Second)
+	if !s.b1.Ringing() {
+		t.Fatalf("bob is not rung again: %v", s.ast.Leftovers())
+	}
+	s.restart()
+	var app string
+	if err := s.eng.WithCall(t.Context(), "c1", func(c *Call) error { app = c.App().Name(); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if app != "ring_extension" || !s.b1.Ringing() {
+		t.Fatalf("after the restart the call rings through %q, bob rings %v", app, s.b1.Ringing())
+	}
+	s.b1.Answer()
+	s.settle()
+	if !s.a1.TalksTo(s.b1) {
+		t.Fatalf("alice and bob do not talk: %v", s.ast.Leftovers())
+	}
+	s.a1.HangUp()
+	s.settle()
+	s.assertClean()
+}
+
+// After a restart only the party who held the call through the API can
+// resume it or join it: another extension cannot (#2016).
+func TestOnlyTheHolderControlsAHeldCallAfterARestart(t *testing.T) {
+	s := newThreeUsers(t, defaults(), fake.Behaviour{AnswerAfter: time.Second})
+	ctx := t.Context()
+	s.talking()
+	if err := s.eng.Hold(ctx, "c1", "bob"); err != nil {
+		t.Fatal(err)
+	}
+	s.settle()
+	s.restart()
+	s.advance(2 * time.Second)
+	if err := s.eng.Resume(ctx, "c1", "carol"); err == nil {
+		t.Error("carol resumed bob's held call")
+	}
+	if err := s.eng.Resume(ctx, "c1", "alice"); err == nil {
+		t.Error("alice resumed bob's hold")
+	}
+	if err := s.eng.Resume(ctx, "c1", "bob"); err != nil {
+		t.Fatalf("bob cannot resume: %v", err)
+	}
+	s.settle()
+	if !s.a1.TalksTo(s.b1) {
+		t.Fatalf("alice and bob do not talk: %v", s.ast.Leftovers())
+	}
+	s.a1.HangUp()
+	s.settle()
+	s.assertClean()
+}

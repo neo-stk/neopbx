@@ -816,3 +816,137 @@ func TestACallerInAFlowStaysInItAcrossARestart(t *testing.T) {
 	}
 	pbx.AssertIdle(ctx)
 }
+
+// A call bob put through blindly to carol, whose phone rings at a server
+// restart, rings on: alice hears the music, and carol's answer connects
+// them (#2016).
+func TestABlindTransferThatRingsAtARestartIsAnsweredAfterIt(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, forwardingSetup(t, forwarding.NewMemorySource()))
+	ctx := pbx.WaitRegistered()
+	a1, b1, c1 := pbx.Phone("a1"), pbx.Phone("b1"), pbx.Phone("c1")
+	out, err := a1.Dial(ctx, "202")
+	must(t, err)
+	in, err := b1.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.HearsOnly(ctx, b1.Tone()))
+	must(t, in.Transfer(ctx, "203"))
+	must(t, in.WaitEnded(ctx))
+	target, err := c1.WaitCall(ctx)
+	must(t, err)
+	must(t, target.Ring(ctx))
+	must(t, out.HearsOtherAudio(ctx))
+	time.Sleep(time.Second)
+
+	pbx.StopEngine()
+	pbx.StartEngine()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	time.Sleep(3 * time.Second)
+	must(t, out.HearsOtherAudio(ctx))
+	must(t, target.Answer(ctx))
+	must(t, out.HearsOnly(ctx, c1.Tone()))
+	must(t, target.HearsOnly(ctx, a1.Tone()))
+	must(t, out.Hangup(ctx))
+	must(t, target.WaitEnded(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	if rec.AnsweredBy == nil || rec.Outcome != engine.OutcomeAnswered {
+		t.Errorf("record %+v", rec)
+	}
+	pbx.AssertIdle(ctx)
+}
+
+// A call bob put through blindly to carol, who does not answer, rings bob
+// again after a server restart once carol's ring time is up, counted from
+// when her phone began to ring, and bob's answer connects alice (#2016).
+func TestABlindTransferNotAnsweredRingsTheTransferrerAgainAfterARestart(t *testing.T) {
+	t.Parallel()
+	s := forwardingSetup(t, forwarding.NewMemorySource())
+	f := engine.DefaultFeatures()
+	f.TransferRingTimeout = 12 * time.Second
+	s.Features = &f
+	pbx := calls.Start(t, s)
+	ctx := pbx.WaitRegistered()
+	a1, b1, c1 := pbx.Phone("a1"), pbx.Phone("b1"), pbx.Phone("c1")
+	out, err := a1.Dial(ctx, "202")
+	must(t, err)
+	in, err := b1.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.HearsOnly(ctx, b1.Tone()))
+	must(t, in.Transfer(ctx, "203"))
+	must(t, in.WaitEnded(ctx))
+	target, err := c1.WaitCall(ctx)
+	must(t, err)
+	must(t, target.Ring(ctx))
+	ringing := time.Now()
+	time.Sleep(4 * time.Second)
+
+	pbx.StopEngine()
+	pbx.StartEngine()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	must(t, out.HearsOtherAudio(ctx))
+	must(t, target.WaitEnded(ctx))
+	// A ring time that started again at the restart would end 4 s later
+	if rang := time.Since(ringing); rang < f.TransferRingTimeout-time.Second || rang > f.TransferRingTimeout+2*time.Second {
+		t.Errorf("carol's phone rang %s, want %s from when it began", rang, f.TransferRingTimeout)
+	}
+	back, err := b1.WaitCall(ctx)
+	must(t, err)
+	if got := back.Remote(); got.User != "201" {
+		t.Errorf("bob's phone shows %+v when it rings again, want alice", got)
+	}
+	must(t, back.Answer(ctx))
+	must(t, out.HearsOnly(ctx, b1.Tone()))
+	must(t, back.HearsOnly(ctx, a1.Tone()))
+	must(t, out.Hangup(ctx))
+	must(t, back.WaitEnded(ctx))
+	rec, err := pbx.WaitEnded(ctx, "c1")
+	must(t, err)
+	if rec.AnsweredBy == nil || rec.Outcome != engine.OutcomeAnswered {
+		t.Errorf("record %+v", rec)
+	}
+	pbx.AssertIdle(ctx)
+}
+
+// A call bob holds through the API while he asks carol on another call (the
+// console's attended transfer) stays on hold across a server restart, and
+// bob joins the two calls after it (#2016).
+func TestACallHeldThroughTheAPIGoesOnAcrossARestart(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, forwardingSetup(t, forwarding.NewMemorySource()))
+	ctx := pbx.WaitRegistered()
+	a1, b1, c1 := pbx.Phone("a1"), pbx.Phone("b1"), pbx.Phone("c1")
+	out, err := a1.Dial(ctx, "202")
+	must(t, err)
+	in, err := b1.WaitCall(ctx)
+	must(t, err)
+	must(t, in.Answer(ctx))
+	must(t, out.HearsOnly(ctx, b1.Tone()))
+	must(t, pbx.Engine().Hold(ctx, "c1", "bob"))
+	must(t, out.HearsOtherAudio(ctx))
+	consult, err := b1.Dial(ctx, "203")
+	must(t, err)
+	target, err := c1.WaitCall(ctx)
+	must(t, err)
+	must(t, target.Answer(ctx))
+	must(t, consult.HearsOnly(ctx, c1.Tone()))
+	time.Sleep(time.Second)
+
+	pbx.StopEngine()
+	pbx.StartEngine()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	time.Sleep(3 * time.Second)
+	must(t, out.HearsOtherAudio(ctx))
+	must(t, consult.HearsOnly(ctx, c1.Tone()))
+	must(t, pbx.Engine().JoinCalls(ctx, "c1", "c2", "bob"))
+	must(t, out.HearsOnly(ctx, c1.Tone()))
+	must(t, target.HearsOnly(ctx, a1.Tone()))
+	must(t, out.Hangup(ctx))
+	must(t, target.WaitEnded(ctx))
+	pbx.AssertIdle(ctx)
+}
