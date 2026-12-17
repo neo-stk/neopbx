@@ -2,6 +2,7 @@ package queues
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -406,6 +407,19 @@ func TestNoAgentLoggedInSendsCallersToTheNoAgentsDestination(t *testing.T) {
 
 func TestQueuesThatOverflowIntoEachOtherStop(t *testing.T) {
 	h := newHarness(t)
+	// The queues are resolved through a counter: should the runtime guard
+	// break, the call would bounce between the two queues inside one turn
+	// of the engine and this test would hang until go test's timeout. Past
+	// a bound the counter refuses the queue, so the test ends and fails at
+	// once (#363).
+	resolves := 0
+	h.dests.Register(Kind, engine.ResolverFunc(func(c *engine.Call, ref engine.Ref) (engine.Application, error) {
+		resolves++
+		if resolves > 4*maxQueueHops {
+			return nil, errors.New("test: the queues resolved too often")
+		}
+		return h.m.resolveQueue(c, ref)
+	}))
 	k := h.callers(1)
 	a := h.queue("q1", "801", RingAll, 0, func(q *Queue) {
 		q.NoAgents = engine.Ref{Kind: Kind, ID: "q2"}
@@ -421,6 +435,9 @@ func TestQueuesThatOverflowIntoEachOtherStop(t *testing.T) {
 	}
 	if c := h.counters("q1"); c.NoAgents < 2 || c.NoAgents > maxQueueHops {
 		t.Fatalf("q1 saw the call %d times", c.NoAgents)
+	}
+	if resolves > maxQueueHops+1 {
+		t.Fatalf("the queues were resolved %d times; the guard allows %d entries", resolves, maxQueueHops)
 	}
 	h.assertClean()
 }
