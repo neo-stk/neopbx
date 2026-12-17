@@ -979,6 +979,60 @@ func TestTheAddressListDoesNotReloadTheSIPModuleWhileCallsAreUp(t *testing.T) {
 	}
 }
 
+// A call in Asterisk's failsafe is a call up too: the engine handed it
+// over, or it came while the server was away, and the engine's own list
+// does not have it. A new block's reload of the SIP module waits for it
+// as for the engine's calls, and comes once it ended. A look at Asterisk
+// that fails counts as a call up.
+func TestTheAddressListWaitsForACallInTheFailsafe(t *testing.T) {
+	h := newHarness(t)
+	var inFailsafe atomic.Bool
+	h.control.mu.Lock()
+	h.control.reply = func(command string) string {
+		if command == "core show channels concise" && inFailsafe.Load() {
+			return "PJSIP/dev-a1-00000001!" + astconf.FailsafeEmergencyContext + "!112!3!Up!Dial!PJSIP/112@trk-7!201!!!3!42!!1797474855.1\n"
+		}
+		return ""
+	}
+	h.control.mu.Unlock()
+	h.svc.SetFirewallCovers(func(netip.Prefix) bool { return true })
+	h.start()
+	h.connect(time.Now())
+	reloads := func() int {
+		n := 0
+		for _, m := range h.link.Reloads() {
+			if m == "res_pjsip.so" {
+				n++
+			}
+		}
+		return n
+	}
+	inFailsafe.Store(true)
+	h.change(func(m *Model) { m.Asterisk.ACL = astconf.ACL{Deny: []string{"192.0.2.66/32"}} })
+	if n := reloads(); n != 0 {
+		t.Fatalf("res_pjsip.so reloaded %d times while a call was up in the failsafe", n)
+	}
+	inFailsafe.Store(false)
+	h.control.mu.Lock()
+	h.control.down = true
+	h.control.mu.Unlock()
+	n := h.svc.applies.Load()
+	h.clk.Advance(aclRecheck)
+	h.waitApplies(n + 1)
+	if n := reloads(); n != 0 {
+		t.Fatalf("res_pjsip.so reloaded %d times while Asterisk could not be asked", n)
+	}
+	h.control.mu.Lock()
+	h.control.down = false
+	h.control.mu.Unlock()
+	n = h.svc.applies.Load()
+	h.clk.Advance(aclRecheck)
+	h.waitApplies(n + 1)
+	if n := reloads(); n != 1 {
+		t.Fatalf("res_pjsip.so reloaded %d times after the call ended, want 1", n)
+	}
+}
+
 // A reload held for the firewall reaches Asterisk when the server
 // restarts with Asterisk still running and calls still up, whether the
 // firewall still drops the block then or not: the new server does not take

@@ -936,12 +936,16 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	// already drops the new blocks and the change adds blocks and nothing
 	// else. A removed block, a new allowed network, or a block the
 	// firewall does not drop yet reloads at once (decisions P154, P154a).
-	busy := s.callsUp(ctx)
 	s.mu.Lock()
 	before := s.st.applied
 	aclOnly := len(model.LoginChanges) == 0 && before != nil && pjsipOthersEqual(before, files) &&
 		(s.st.aclHeld || (!s.st.pending["res_pjsip.so"] && !bytes.Equal(before[astconf.FilePJSIPACL], files[astconf.FilePJSIPACL])))
-	hold := aclOnly && busy && s.onlyDropped(s.st.aclLoaded, files[astconf.FilePJSIPACL])
+	mayHold := aclOnly && s.onlyDropped(s.st.aclLoaded, files[astconf.FilePJSIPACL])
+	s.mu.Unlock()
+	// Asked only when it decides: it may ask Asterisk (applies run one at
+	// a time, lockFiles)
+	hold := mayHold && s.callsUp(ctx)
+	s.mu.Lock()
 	var opts astconf.Options
 	if (s.st.pending["res_pjsip.so"] && !(s.st.aclHeld && hold)) || len(model.LoginChanges) > 0 {
 		opts.Reload = append(opts.Reload, "res_pjsip.so")
@@ -1459,16 +1463,52 @@ func aclLists(b []byte) (deny, permit map[string]bool) {
 	return deny, permit
 }
 
-// callsUp reports whether the engine has a call now.
+// callsUp reports whether a call is up now: one of the engine's, or one
+// in Asterisk's failsafe, which the engine handed over or which came while
+// the server was away (FailsafeCallsUp).
 func (s *Service) callsUp(ctx context.Context) bool {
 	if s.busy != nil {
 		return s.busy(ctx)
 	}
-	if s.eng == nil {
+	if s.eng != nil {
+		if calls, err := s.eng.Calls(ctx); err == nil && len(calls) > 0 {
+			return true
+		}
+	}
+	if s.o.Control == nil {
 		return false
 	}
-	calls, err := s.eng.Calls(ctx)
-	return err == nil && len(calls) > 0
+	up, err := s.FailsafeCallsUp(ctx)
+	// Asterisk could not be asked: a call may be up
+	return up || err != nil
+}
+
+// FailsafeCallsUp reports whether Asterisk has a channel in a context of
+// the failsafe: a call the engine handed to the failsafe, or one that
+// came in or was dialled while the server was away. The engine's own list
+// no longer has such a call. It asks Asterisk's control socket ("core
+// show channels concise", one channel a line, the context second).
+func (s *Service) FailsafeCallsUp(ctx context.Context) (bool, error) {
+	if s == nil || s.o.Control == nil {
+		return false, ErrNotRunning
+	}
+	out, err := s.o.Control.Command(ctx, "core show channels concise")
+	if err != nil {
+		return false, err
+	}
+	return failsafeChannelIn(out), nil
+}
+
+// failsafeChannelIn reads "core show channels concise" for a channel in a
+// context of the failsafe.
+func failsafeChannelIn(out string) bool {
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Split(line, "!")
+		if len(f) > 1 && strings.HasPrefix(f[1], astconf.FailsafeContextPrefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // pjsipOthersEqual reports whether the files res_pjsip.so reads, but for
