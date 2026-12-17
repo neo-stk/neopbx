@@ -96,7 +96,10 @@
 			</Field>
 		</FormSection>
 		<FormSection title={t('backups.section_passphrase')}>
-			<p class="note">{t('backups.passphrase_note', { min })}</p>
+			<p class="note">
+				{t('backups.passphrase_note', { min })}
+				{t('backups.settings_file_note')}
+			</p>
 			<Field label={t('backups.passphrase')} error={form.errors.passphrase}>
 				{#snippet children(f)}<Input
 						{...f}

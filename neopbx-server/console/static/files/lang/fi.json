@@ -1674,6 +1674,7 @@
     "section_s3": "S3-yhteensopiva tallennustila",
     "section_sftp": "SFTP-palvelin",
     "section_target": "Kohde",
+    "settings_file_note": "Tietokannan tavoin asetustiedosto sisältää palvelimen salasanat ja avaimet.",
     "sheet_title": "Varmuuskopioi nyt",
     "someone": "Joku",
     "start": "Aloita varmuuskopiointi",

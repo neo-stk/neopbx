@@ -1674,6 +1674,7 @@
     "section_s3": "Storage compatibile S3",
     "section_sftp": "Server SFTP",
     "section_target": "Destinazione",
+    "settings_file_note": "Come il database, il file delle impostazioni contiene le password e le chiavi del server.",
     "sheet_title": "Esegui backup ora",
     "someone": "Qualcuno",
     "start": "Avvia backup",

@@ -1674,6 +1674,7 @@
     "section_s3": "Lưu trữ tương thích S3",
     "section_sftp": "Máy chủ SFTP",
     "section_target": "Đích",
+    "settings_file_note": "Giống như cơ sở dữ liệu, tệp cài đặt chứa mật khẩu và khóa của máy chủ.",
     "sheet_title": "Sao lưu ngay",
     "someone": "Ai đó",
     "start": "Bắt đầu sao lưu",

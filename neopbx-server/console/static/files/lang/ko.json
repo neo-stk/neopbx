@@ -1674,6 +1674,7 @@
     "section_s3": "S3 호환 저장소",
     "section_sftp": "SFTP 서버",
     "section_target": "대상",
+    "settings_file_note": "데이터베이스와 마찬가지로 설정 파일에는 서버의 비밀번호와 키가 들어 있습니다.",
     "sheet_title": "지금 백업",
     "someone": "알 수 없는 사용자",
     "start": "백업 시작",

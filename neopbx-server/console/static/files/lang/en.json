@@ -1674,6 +1674,7 @@
     "section_s3": "S3-compatible storage",
     "section_sftp": "SFTP server",
     "section_target": "Target",
+    "settings_file_note": "Like the database, the settings file holds the server's passwords and keys.",
     "sheet_title": "Back up now",
     "someone": "Someone",
     "start": "Start backup",

@@ -178,8 +178,14 @@ func Create(ctx context.Context, env Env, o CreateOptions) (*Info, error) {
 
 	// The settings file, with a passphrase only
 	envData := o.EnvFile
-	if envData == nil && cfg.EnvFile != "" {
-		if b, err := os.ReadFile(cfg.EnvFile); err == nil {
+	envFile := cfg.EnvFile
+	if envFile == "" {
+		// A server that gets its settings another way (Docker): the
+		// file it names only for backups
+		envFile = cfg.SettingsFile
+	}
+	if envData == nil && envFile != "" {
+		if b, err := os.ReadFile(envFile); err == nil {
 			envData = b
 		} else if !errors.Is(err, fs.ErrNotExist) {
 			return nil, fmt.Errorf("read the settings file: %w", err)

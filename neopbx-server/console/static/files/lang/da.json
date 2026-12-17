@@ -1674,6 +1674,7 @@
     "section_s3": "S3-kompatibelt lager",
     "section_sftp": "SFTP-server",
     "section_target": "Mål",
+    "settings_file_note": "Ligesom databasen indeholder indstillingsfilen serverens adgangskoder og nøgler.",
     "sheet_title": "Sikkerhedskopiér nu",
     "someone": "Nogen",
     "start": "Start sikkerhedskopiering",

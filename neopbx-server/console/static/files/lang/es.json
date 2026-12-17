@@ -1674,6 +1674,7 @@
     "section_s3": "Almacenamiento compatible con S3",
     "section_sftp": "Servidor SFTP",
     "section_target": "Destino",
+    "settings_file_note": "Como la base de datos, el archivo de ajustes contiene las contraseñas y claves del servidor.",
     "sheet_title": "Hacer copia ahora",
     "someone": "Alguien",
     "start": "Iniciar copia",

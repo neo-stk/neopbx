@@ -1674,6 +1674,7 @@
     "section_s3": "S3-kompatibler Speicher",
     "section_sftp": "SFTP-Server",
     "section_target": "Ziel",
+    "settings_file_note": "Wie die Datenbank enthält die Einstellungsdatei die Passwörter und Schlüssel des Servers.",
     "sheet_title": "Jetzt sichern",
     "someone": "Jemand",
     "start": "Sicherung starten",

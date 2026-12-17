@@ -1674,6 +1674,7 @@
     "section_s3": "S3 兼容存储",
     "section_sftp": "SFTP 服务器",
     "section_target": "目标",
+    "settings_file_note": "与数据库一样，设置文件包含服务器的密码和密钥。",
     "sheet_title": "立即备份",
     "someone": "某人",
     "start": "开始备份",

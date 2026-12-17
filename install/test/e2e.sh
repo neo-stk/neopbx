@@ -402,6 +402,19 @@ cp "$backup_file" "$work/backup.tar"
 grep -qx 'payload.tar.gz.age' <<<"$(tar -tf "$work/backup.tar")" || fail "the backup is not encrypted: $(tar -tf "$work/backup.tar")"
 grep -q '"settings_file"' <(tar -xOf "$work/backup.tar" manifest.json) || fail "the backup lacks the settings file"
 pass "the backup holds the settings file and is encrypted"
+# A backup the server makes by itself, as the console's and the schedule's
+# do, holds .env too: the container mounts it read-only for that (#254)
+before_backups=$(find "$DIR/data/neopbx/backups" -name 'neopbx-*.tar' | sort)
+docker exec -i -u neopbx "$SERVER" neopbx-server backup --passphrase-file - --name server-made <"$work/passphrase" >"$work/backup-server.out" 2>&1 || {
+	cat "$work/backup-server.out"
+	fail "the server's own backup failed"
+}
+server_made=$(comm -13 <(printf '%s\n' "$before_backups") <(find "$DIR/data/neopbx/backups" -name 'neopbx-*.tar' | sort) | head -n 1)
+[ -n "$server_made" ] || fail "the server's own backup made no file"
+tar -xOf "$server_made" manifest.json | python3 -c 'import json, sys; sys.exit(0 if "settings_file" in json.load(sys.stdin)["contents"] else 1)' ||
+	fail "the server's own backup lacks the settings file: $(tar -xOf "$server_made" manifest.json)"
+docker exec "$SERVER" sh -c ': >>/etc/neopbx/settings.env' 2>/dev/null && fail "the server's container can write the settings file"
+pass "a backup the server makes by itself holds the settings file, which the container cannot change"
 keep_logs
 bash "$manager" uninstall --purge --yes
 bash "$repo/install/install.sh" --images-from "$images" --yes "$@" >"$work/install3.out" 2>&1 || {

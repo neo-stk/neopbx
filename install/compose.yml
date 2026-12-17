@@ -35,7 +35,18 @@ services:
     env_file:
       - path: .env
         required: false
+    # The settings file, read-only and only for backups: a backup with a
+    # passphrase holds it, as it holds the database (#254). The server
+    # takes its settings from the environment above, never from it.
+    environment:
+      NEOPBX_SETTINGS_FILE: /etc/neopbx/settings.env
     volumes:
+      - type: bind
+        source: ./.env
+        target: /etc/neopbx/settings.env
+        read_only: true
+        bind:
+          create_host_path: false
       - ${DATA_ROOT:-./data}/neopbx:/var/lib/neopbx
       - ${DATA_ROOT:-./data}/asterisk/etc:/etc/asterisk
       - ${DATA_ROOT:-./data}/asterisk/spool:/var/spool/asterisk

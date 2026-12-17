@@ -40,6 +40,7 @@ type Setting struct {
 // step; the env file template is made from it.
 var Settings = []Setting{
 	{Env: "NEOPBX_ENV_FILE", About: "File of KEY=value lines read at the start; set variables win."},
+	{Env: "NEOPBX_SETTINGS_FILE", About: "Settings file a backup with a passphrase holds, when the server gets its settings another way (the Docker install's .env, mounted read-only); NEOPBX_ENV_FILE wins."},
 	{Env: "NEOPBX_HOST", Default: "127.0.0.1", About: "Address the console, API and web caller listen on."},
 	{Env: "NEOPBX_PORT", Default: "3376", About: "Port of that listener."},
 	{Env: "NEOPBX_PLAIN_HOST", About: "Address of the plain HTTP listener on NEOPBX_PORT when it is not NEOPBX_HOST."},
@@ -317,6 +318,9 @@ type Config struct {
 	// EnvFile is NEOPBX_ENV_FILE, "" for none. A backup with a passphrase
 	// holds it.
 	EnvFile string
+	// SettingsFile is NEOPBX_SETTINGS_FILE: the settings file a backup
+	// holds when EnvFile is "" (#254)
+	SettingsFile string
 	// BackupDir holds the server's backups; PostgresBinDir has pg_dump, "" to find it on PATH.
 	BackupDir            string
 	PostgresBinDir       string
@@ -678,6 +682,7 @@ func Load(getenv func(string) string, saved map[string]string) (*Config, error) 
 		MailSinkDir:             r.text("NEOPBX_MAIL_SINK_DIR"),
 
 		EnvFile:              r.text("NEOPBX_ENV_FILE"),
+		SettingsFile:         r.text("NEOPBX_SETTINGS_FILE"),
 		BackupUploadMaxBytes: r.number("NEOPBX_BACKUP_UPLOAD_MAX_BYTES", 1<<20, 1<<42),
 		UpdateSource:         r.text("NEOPBX_UPDATE_SOURCE"),
 		UpdateChannel:        r.oneOf("NEOPBX_UPDATE_CHANNEL", "stable", "prerelease"),

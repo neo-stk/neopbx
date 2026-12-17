@@ -1674,6 +1674,7 @@
     "section_s3": "S3 uyumlu depolama",
     "section_sftp": "SFTP sunucusu",
     "section_target": "Hedef",
+    "settings_file_note": "Veritabanı gibi ayar dosyası da sunucunun parolalarını ve anahtarlarını içerir.",
     "sheet_title": "Şimdi yedekle",
     "someone": "Biri",
     "start": "Yedeklemeyi başlat",

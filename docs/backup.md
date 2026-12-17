@@ -13,7 +13,7 @@ server itself. A restore puts the whole install back, on the same server or on a
 | `asterisk_custom` | `NEOPBX_ASTERISK_CONFIG_DIR/custom/`, the files people add to Asterisk's configuration | Always, when Asterisk is on |
 | `prompts` | `NEOPBX_MEDIA_DIR/custom/`, the recordings admins uploaded for prompt sets; the sound packs come back from the packs at the next start | Always |
 | `keys` | The server secret (`DATA_DIR/secret`, or `NEOPBX_SECRET`), the ARI password, the certificates in `DATA_DIR/certs` | Only with a passphrase |
-| `settings_file` | The env file `NEOPBX_ENV_FILE` names; in the Docker install `.env`, handed in by `neopbx-docker.sh backup` | Only with a passphrase |
+| `settings_file` | The env file `NEOPBX_ENV_FILE` names, else the one `NEOPBX_SETTINGS_FILE` names: in the Docker install `.env`, which the server's container mounts read-only for backups. It holds the server's passwords and keys, as the database does | Only with a passphrase |
 | later groups | Folders that features register (`backup.Register`): recordings, voicemail. Groups marked optional can be left out. | As registered |
 
 The server secret seals the second factors and the stored passwords in the database (SMTP,
@@ -181,8 +181,11 @@ sudo bash /opt/neopbx/neopbx-docker.sh restore /root/neopbx-20261205-023000-manu
 ```
 
 `backup` hands `.env` to the running server for the backup, which keeps it only with a passphrase.
-Backups made in the console of a Docker install hold no settings file, since the server cannot read
-`.env`. `restore` stops the server (Asterisk keeps running with the failsafe), restores with a
+Backups made in the console or by the schedule hold it too: the server's container mounts `.env`
+read-only at `/etc/neopbx/settings.env` (`NEOPBX_SETTINGS_FILE`), readable by the server's group,
+and the server reads it only for backups, never for its settings. Like the database, the settings
+file holds the server's passwords and keys, so it goes only into a backup with a passphrase.
+`restore` stops the server (Asterisk keeps running with the failsafe), restores with a
 one-off container of the server's image and starts the server again.
 
 ### PostgreSQL

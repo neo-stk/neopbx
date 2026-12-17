@@ -1674,6 +1674,7 @@
     "section_s3": "Stockage compatible S3",
     "section_sftp": "Serveur SFTP",
     "section_target": "Cible",
+    "settings_file_note": "Comme la base de données, le fichier de réglages contient les mots de passe et les clés du serveur.",
     "sheet_title": "Sauvegarder maintenant",
     "someone": "Quelqu'un",
     "start": "Lancer la sauvegarde",

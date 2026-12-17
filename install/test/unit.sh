@@ -34,9 +34,18 @@ check() {
 
 DIR=$work/opt
 mkdir -p "$DIR"
+# The server's container mounts .env read-only for its backups, so its
+# group reads it (#254); the test cannot chgrp, so it notes the call
+chgrp() { echo "$1" >>"$work/chgrp.log"; }
 write_env >/dev/null
 check "a new settings file has the template's content" "$(env_template)" "$(cat "$DIR/.env")"
 check "a new settings file is not readable by others" 640 "$(stat -c %a "$DIR/.env")"
+check "the server's group reads it" 5061 "$(cat "$work/chgrp.log")"
+chmod 0604 "$DIR/.env"
+write_env >/dev/null
+check "an update gives an existing file to the server's group and takes others' rights" "640 5061 5061" \
+	"$(stat -c %a "$DIR/.env") $(xargs <"$work/chgrp.log")"
+unset -f chgrp
 check "env_get reads a set key" 3376 "$(env_get NEOPBX_PORT)"
 check "env_get takes the default for a commented-out key" fallback "$(env_get NEOPBX_EXTERNAL_ADDRESS fallback)"
 

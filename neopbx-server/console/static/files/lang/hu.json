@@ -1674,6 +1674,7 @@
     "section_s3": "S3-kompatibilis tárhely",
     "section_sftp": "SFTP-szerver",
     "section_target": "Cél",
+    "settings_file_note": "Az adatbázishoz hasonlóan a beállításfájl is tartalmazza a szerver jelszavait és kulcsait.",
     "sheet_title": "Mentés most",
     "someone": "Valaki",
     "start": "Mentés indítása",

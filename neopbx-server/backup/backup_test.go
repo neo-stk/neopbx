@@ -878,3 +878,44 @@ func TestOnlyTheNewestBackupsOfANameStay(t *testing.T) {
 		t.Errorf("left %q, want %q", strings.Join(left, ", "), want)
 	}
 }
+
+// A server that gets its settings another way (the Docker install's .env,
+// mounted read-only) names the file NEOPBX_SETTINGS_FILE; a backup with a
+// passphrase holds it and a restore puts it beside the data. NEOPBX_ENV_FILE
+// wins when both are set (#254).
+func TestABackupHoldsTheSettingsFileTheServerNamesForBackups(t *testing.T) {
+	ctx := context.Background()
+	a := newInstall(t, "sqlite")
+	settings := filepath.Join(t.TempDir(), "docker.env")
+	writeFile(t, settings, "NEOPBX_PORT=3376\nSERVER_TAG=dev\n")
+	a.env.Config.SettingsFile = settings
+	info, err := Create(ctx, a.env, CreateOptions{Passphrase: testPassphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info.Manifest.Has(ContentSettings) {
+		t.Fatalf("the backup lacks the settings file: %v, left out %+v", info.Manifest.Contents, info.Manifest.LeftOut)
+	}
+	b := newInstall(t, "sqlite")
+	if _, err := b.restore(info.Path, StageOptions{Passphrase: testPassphrase}); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.read("data/" + RestoredEnvFile); got != "NEOPBX_PORT=3376\nSERVER_TAG=dev\n" {
+		t.Errorf("the restored settings file: %q", got)
+	}
+
+	own := filepath.Join(t.TempDir(), "neopbx.env")
+	writeFile(t, own, "NEOPBX_PORT=4000\n")
+	a.env.Config.EnvFile = own
+	info, err = Create(ctx, a.env, CreateOptions{Passphrase: testPassphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := newInstall(t, "sqlite")
+	if _, err := c.restore(info.Path, StageOptions{Passphrase: testPassphrase}); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.read("data/" + RestoredEnvFile); got != "NEOPBX_PORT=4000\n" {
+		t.Errorf("NEOPBX_ENV_FILE does not win: %q", got)
+	}
+}

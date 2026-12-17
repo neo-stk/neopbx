@@ -52,6 +52,9 @@ describe('BackupSheet', () => {
 		const user = userEvent.setup();
 		await user.type(screen.getByLabelText('Name'), 'Before the update');
 		expect(screen.getByText(/Without a passphrase the backup holds no keys/)).toBeInTheDocument();
+		expect(
+			screen.getByText(/Like the database, the settings file holds the server's passwords and keys\./)
+		).toBeInTheDocument();
 		await user.type(screen.getByLabelText('Passphrase', { selector: 'input' }), 'correct horse battery');
 		await user.type(screen.getByLabelText('Passphrase again', { selector: 'input' }), 'correct horse batery');
 		await user.click(screen.getByRole('button', { name: 'Start backup' }));
