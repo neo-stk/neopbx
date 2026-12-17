@@ -16,6 +16,7 @@
 	import Btn from './Btn.svelte';
 	import Chips from './Chips.svelte';
 	import Glyph from './Glyph.svelte';
+	import RecentMark from './RecentMark.svelte';
 	import ListState from './ListState.svelte';
 	import RecentDetail from './RecentDetail.svelte';
 	import { queueMissed } from './queuemissed.svelte.ts';
@@ -200,7 +201,10 @@
 							selected={viewport.layout === 'wide' && selected?.id === r.id}
 							onclick={() => open(r)}
 						>
-							{#snippet start()}<Glyph name={r.kind} />{/snippet}
+							{#snippet start()}<RecentMark
+									kind={r.kind}
+									number={r.extension_id && !r.asFax ? r.number : ''}
+								/>{/snippet}
 							{#snippet end()}{formatTime(r.at)}{/snippet}
 						</Row>
 					{/each}

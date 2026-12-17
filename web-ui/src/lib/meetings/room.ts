@@ -58,6 +58,20 @@ export const ATTR_HAND = 'neopbx.hand';
 export const UPDATE_TOPIC = 'neopbx.update';
 
 /** The server's participant id of an SFU participant */
+/**
+ * The account whose profile picture a tile shows for a participant (#1102):
+ * theirs when they joined with an account and the viewer did too. A guest's
+ * browser has no session to load pictures with, and a guest has no picture.
+ */
+export function pictureAccountOf(
+	me: { account_id: string | null } | null,
+	roster: readonly { id: string; account_id: string | null }[],
+	participantId: string
+): string | null {
+	if (!me?.account_id || !participantId) return null;
+	return roster.find((p) => p.id === participantId)?.account_id ?? null;
+}
+
 export function participantIdOf(identity: string, attributes: Record<string, string>): string {
 	const attr = attributes[ATTR_PARTICIPANT];
 	if (attr) return attr;
