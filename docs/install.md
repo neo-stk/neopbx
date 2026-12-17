@@ -177,6 +177,14 @@ For a certificate browsers and phones trust:
 You can also upload a certificate and key, or name files another tool renews.
 [certificates.md](certificates.md) describes the sources, the checks and the renewal.
 
+With HTTPS on, the plain HTTP port 3376 answers on the machine itself only
+(`NEOPBX_PLAIN_HOST=127.0.0.1`), so nobody signs in from the network without TLS; the health
+check and `neopbx` on the machine use it. A reverse proxy on another machine needs the port on the
+network: set `NEOPBX_PLAIN_HOST` to the address the proxy reaches, then
+`neopbx-docker.sh update`. Installs made before this setting keep the port open on every address
+(an update adds the line commented out), and Admin Home warns "The console also answers without
+TLS" until the line is in.
+
 The server container keeps one capability, `NET_BIND_SERVICE`, so it can open 80 and 443 as its
 own user (`compose.yml` adds it, the entrypoint passes it on as an ambient capability). To drop
 blocked addresses' SIP packets in the firewall, run `neopbx-docker.sh install --sip-firewall` or
@@ -186,7 +194,8 @@ blocked addresses' SIP packets in the firewall, run `neopbx-docker.sh install --
 ### Behind your own reverse proxy
 
 Set `NEOPBX_HTTPS=off`, let the server listen on the loopback address only and trust the proxy, in
-`/opt/neopbx/.env`:
+`/opt/neopbx/.env` (for a proxy on another machine, `NEOPBX_HOST` and `NEOPBX_PLAIN_HOST` name the
+address it reaches instead):
 
 ```sh
 NEOPBX_HTTPS=off

@@ -64,6 +64,16 @@ func TestPagePutsEveryDeviceIntoOneBridgeListenOnly(t *testing.T) {
 	if rec.Outcome != engine.OutcomeAnswered || rec.EndedBy != engine.EndedByCaller {
 		t.Fatalf("outcome %s ended by %s", rec.Outcome, rec.EndedBy)
 	}
+	// The journal names the paging group (#317)
+	var page *engine.Segment
+	for i := range rec.Segments {
+		if rec.Segments[i].Kind == segmentPage {
+			page = &rec.Segments[i]
+		}
+	}
+	if page == nil || page.Target != (engine.Ref{Kind: KindPagingGroup, ID: "5"}) {
+		t.Fatalf("the page's segment %+v does not name paging group 5", page)
+	}
 	h.assertClean()
 }
 

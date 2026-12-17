@@ -3,7 +3,8 @@
 How the console says what state a line to a provider (a trunk) is in, and what Test connection
 tries. Package `lines` (`neopbx-server/lines`) decides both. A trunk's status, the Lines pages and
 Admin home read it from there, so they say the same thing. The pages are described in
-[trunks-and-call-rules.md](trunks-and-call-rules.md).
+[trunks-and-call-rules.md](trunks-and-call-rules.md). Admin home's setup guide counts its step
+Connect a line done once a line is `up`; a line that is only switched on is not connected yet.
 
 ## States
 

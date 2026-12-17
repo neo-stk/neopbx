@@ -89,6 +89,20 @@ class FaxPopupSession {
           })
           .catchError((Object _) => _failed()),
     );
+    // Where to send it from shows with the window, not only once the pages are there
+    final repository = ref.read(faxRepositoryProvider);
+    if (repository != null) {
+      unawaited(
+        repository
+            .sendableBoxes()
+            .then((boxes) {
+              if (_closed || _boxes.isNotEmpty) return;
+              _boxes = boxes;
+              _render();
+            })
+            .catchError((Object _) {}),
+      );
+    }
     _render();
   }
 
@@ -131,6 +145,25 @@ class FaxPopupSession {
     } else if (action != null) {
       _done?.call(action);
     }
+  }
+
+  bool _firstAsked = false;
+
+  /// The first page of a printout still on its way, shown until all its pages are there (#2157). Send waits for
+  /// them.
+  void firstPage() {
+    if (_firstAsked || _item != null || _image != null || _closed) return;
+    _firstAsked = true;
+    unawaited(
+      link
+          .preview(id, 1)
+          .then((image) {
+            if (_closed || _item != null || _image != null) return;
+            _image = image;
+            _render();
+          })
+          .catchError((Object _) {}),
+    );
   }
 
   void another(bool value) {

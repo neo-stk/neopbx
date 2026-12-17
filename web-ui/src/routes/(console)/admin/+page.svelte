@@ -163,7 +163,9 @@
 			<NewEntries {held} focus={() => pageBox} />
 			<section class="home-section" aria-labelledby="home-setup-heading">
 				<div class="home-section-head">
-					<h2 id="home-setup-heading">{t('home.setup_heading', { name: home.server_name })}</h2>
+					<h2 id="home-setup-heading">
+						{t('home.setup_heading', { name: home.company || home.server_name })}
+					</h2>
 					<p class="home-section-meta num">
 						{t('home.setup_progress', {
 							done: formatNumber(home.setup.done),

@@ -24,7 +24,7 @@ String? printerDirectory({Map<String, String>? environment, TargetPlatform? plat
 const _letter = {'US', 'CA', 'MX', 'PH', 'CL', 'CO', 'VE', 'GT', 'CR', 'PA', 'DO', 'PR', 'SV', 'NI', 'HN', 'BZ'};
 
 class PrinterJob {
-  const PrinterJob(this.id, this.state, {this.offerOnly, this.queued, this.name});
+  const PrinterJob(this.id, this.state, {this.offerOnly, this.queued, this.name, this.preview = false});
 
   final String id;
   final String state;
@@ -36,6 +36,9 @@ class PrinterJob {
   /// The document's name as the printing program gave it, while its pages come in
   final String? name;
 
+  /// Its first page can be shown while the program still draws the rest (#2157)
+  final bool preview;
+
   static List<PrinterJob> parse(List<Object?> values) => [
     for (final job in values.cast<Map<String, Object?>>())
       PrinterJob(
@@ -44,6 +47,7 @@ class PrinterJob {
         offerOnly: job['offer_only'] as bool?,
         queued: DateTime.tryParse(job['queued_at'] as String? ?? ''),
         name: job['name'] as String?,
+        preview: job['preview'] == true,
       ),
   ];
 }

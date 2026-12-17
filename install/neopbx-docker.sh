@@ -18,7 +18,7 @@ fi
 
 set -Eeuo pipefail
 
-VERSION="0.0.535"
+VERSION="0.0.536"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SCRIPT_PATH="$SCRIPT_DIR/$(basename "${BASH_SOURCE[0]}")"
 
@@ -380,6 +380,11 @@ NEOPBX_HTTPS=on
 NEOPBX_HTTPS_PORT=443
 NEOPBX_HTTP_PORT=80
 # NEOPBX_PUBLIC_HOST=pbx.example.com
+
+# The plain HTTP port (NEOPBX_PORT) answers on this machine only, so nobody
+# signs in from the network without TLS. For a reverse proxy on another
+# machine name the address it reaches here instead (docs/install.md#https).
+NEOPBX_PLAIN_HOST=127.0.0.1
 
 # HTTPS for desk phones only, with the same certificate. It asks the phones
 # for their device certificates, which the console's port must not do.
