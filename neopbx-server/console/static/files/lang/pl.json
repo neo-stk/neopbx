@@ -5892,6 +5892,8 @@
     "field_name": "Nazwa",
     "field_name_hint": "Dla Ciebie; odwiedzający widzą tytuł.",
     "field_off": "Wyłączone",
+    "field_offer_call": "Zaproponuj połączenie po (sekundach)",
+    "field_offer_call_hint": "0 wyłącza.",
     "field_offline_form": "Formularz wiadomości, gdy nikogo nie ma",
     "field_offline_form_hint": "Odwiedzający zostawiają imię, adres e-mail i wiadomość; czeka ona w czacie.",
     "field_offline_mail": "Wysyłaj te wiadomości na adres",

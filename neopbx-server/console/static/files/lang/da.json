@@ -5892,6 +5892,8 @@
     "field_name": "Navn",
     "field_name_hint": "Til dig; besøgende ser titlen.",
     "field_off": "Fra",
+    "field_offer_call": "Tilbyd et opkald efter (sekunder)",
+    "field_offer_call_hint": "0 slår det fra.",
     "field_offline_form": "Formular til en besked, når ingen er til stede",
     "field_offline_form_hint": "Besøgende efterlader navn, mailadresse og en besked; den venter i chatten.",
     "field_offline_mail": "Send disse beskeder på mail til",

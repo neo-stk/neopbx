@@ -5892,6 +5892,8 @@
     "field_name": "名稱",
     "field_name_hint": "供你辨識;訪客看到的是標題。",
     "field_off": "關閉",
+    "field_offer_call": "多久後提供通話（秒）",
+    "field_offer_call_hint": "0 表示關閉。",
     "field_offline_form": "無人在線時的留言表單",
     "field_offline_form_hint": "訪客留下姓名、電子郵件地址和留言;留言會在聊天中等候處理。",
     "field_offline_mail": "將這些留言寄到",

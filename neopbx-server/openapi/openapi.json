@@ -91895,6 +91895,7 @@
           "challenge",
           "limits",
           "visitor_files_mb_per_day",
+          "offer_call_after_seconds",
           "created_at",
           "updated_at"
         ],
@@ -92006,6 +92007,12 @@
             "minimum": 0,
             "maximum": 10000,
             "description": "How many MB of files the widget's visitors may upload in 24 hours together (200 by default); 0 takes no files."
+          },
+          "offer_call_after_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1800,
+            "description": "How many seconds a visitor's chat waits for an agent before the widget offers a call instead: 30 to 1800, or 0 (the default) for no offer. A value other than 0 needs call_enabled (else 400 widget_limits_invalid); when the call destination is deleted it goes back to 0 with the calls."
           },
           "created_at": {
             "type": "string",
@@ -92137,6 +92144,12 @@
             "minimum": 0,
             "maximum": 10000,
             "description": "How many MB of files the widget's visitors may upload in 24 hours together (200 by default); 0 takes no files."
+          },
+          "offer_call_after_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1800,
+            "description": "How many seconds a visitor's chat waits for an agent before the widget offers a call instead: 30 to 1800, or 0 (the default) for no offer. A value other than 0 needs call_enabled (else 400 widget_limits_invalid); when the call destination is deleted it goes back to 0 with the calls."
           }
         },
         "description": "The members of a widget to set; a member left out keeps its value (on create: the default)."
@@ -92446,7 +92459,8 @@
           "transcript_enabled",
           "challenge",
           "max_message_runes",
-          "files"
+          "files",
+          "offer_call_after_seconds"
         ],
         "description": "What the widget's script reads before it shows anything.",
         "properties": {
@@ -92527,6 +92541,10 @@
                 "description": "How many files one message may take."
               }
             }
+          },
+          "offer_call_after_seconds": {
+            "type": "integer",
+            "description": "How many seconds the visitor's first message waits for an agent before the widget offers a call: the widget's offer_call_after_seconds while a call can be made now (call_online), else 0 for no offer."
           }
         }
       },

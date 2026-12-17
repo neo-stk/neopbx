@@ -5892,6 +5892,8 @@
     "field_name": "名前",
     "field_name_hint": "管理用です。訪問者にはタイトルが表示されます。",
     "field_off": "オフ",
+    "field_offer_call": "通話を提案するまでの時間（秒）",
+    "field_offer_call_hint": "0 でオフ。",
     "field_offline_form": "誰もいないときのメッセージ用フォーム",
     "field_offline_form_hint": "訪問者は名前、メールアドレス、メッセージを残します。メッセージはチャットで待機します。",
     "field_offline_mail": "これらのメッセージの送信先",

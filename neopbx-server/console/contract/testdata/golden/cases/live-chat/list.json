@@ -138,6 +138,7 @@
          "theme": "auto"
         },
         "name": "Shop",
+        "offer_call_after_seconds": 0,
         "offline_form": true,
         "offline_mail_to": "",
         "prechat": {
@@ -248,11 +249,11 @@
         "created_at": "<time>",
         "department_id": "<id>",
         "destination": {
-         "id": "<id>",
+         "id": "{front_desk}",
          "kind": "queue"
         },
         "enabled": true,
-        "id": "<id>",
+        "id": "{front_desk}",
         "language": "de",
         "limits": {
          "answer_minutes": 30,
@@ -273,6 +274,7 @@
          "theme": "auto"
         },
         "name": "Shop",
+        "offer_call_after_seconds": 0,
         "offline_form": true,
         "offline_mail_to": "",
         "prechat": {
@@ -301,7 +303,7 @@
          "https://www.fernhill.example"
         ],
         "call_destination": {
-         "id": "<id>",
+         "id": "{front_desk}",
          "kind": "ring_group"
         },
         "call_enabled": true,
@@ -334,6 +336,7 @@
          "theme": "auto"
         },
         "name": "Website",
+        "offer_call_after_seconds": 0,
         "offline_form": true,
         "offline_mail_to": "support@fernhill.example",
         "prechat": {

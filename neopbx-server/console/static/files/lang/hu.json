@@ -5892,6 +5892,8 @@
     "field_name": "Név",
     "field_name_hint": "Neked; a látogatók a címet látják.",
     "field_off": "Ki",
+    "field_offer_call": "Hívás felajánlása ennyi idő után (másodperc)",
+    "field_offer_call_hint": "A 0 kikapcsolja.",
     "field_offline_form": "Üzenetküldő űrlap, ha senki sincs ott",
     "field_offline_form_hint": "A látogatók nevet, e-mail-címet és üzenetet hagynak; ez a chatben vár.",
     "field_offline_mail": "Ezeket az üzeneteket ide küldd",

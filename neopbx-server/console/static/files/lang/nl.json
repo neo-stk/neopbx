@@ -5892,6 +5892,8 @@
     "field_name": "Naam",
     "field_name_hint": "Voor jou; bezoekers zien de titel.",
     "field_off": "Uit",
+    "field_offer_call": "Gesprek aanbieden na (seconden)",
+    "field_offer_call_hint": "0 zet het uit.",
     "field_offline_form": "Formulier voor een bericht als er niemand is",
     "field_offline_form_hint": "Bezoekers laten naam, e-mailadres en een bericht achter; het wacht in de chat.",
     "field_offline_mail": "Deze berichten mailen naar",

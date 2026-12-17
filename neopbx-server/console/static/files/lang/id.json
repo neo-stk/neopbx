@@ -5892,6 +5892,8 @@
     "field_name": "Nama",
     "field_name_hint": "Untuk Anda; pengunjung melihat judulnya.",
     "field_off": "Mati",
+    "field_offer_call": "Tawarkan panggilan setelah (detik)",
+    "field_offer_call_hint": "0 mematikannya.",
     "field_offline_form": "Formulir pesan saat tidak ada orang",
     "field_offline_form_hint": "Pengunjung meninggalkan nama, alamat email, dan pesan; pesan itu menunggu di obrolan.",
     "field_offline_mail": "Kirim pesan ini ke",

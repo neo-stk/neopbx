@@ -5892,6 +5892,8 @@
     "field_name": "Name",
     "field_name_hint": "For you; visitors see the title.",
     "field_off": "Off",
+    "field_offer_call": "Offer a call after (seconds)",
+    "field_offer_call_hint": "0 turns it off.",
     "field_offline_form": "Form for a message when nobody is there",
     "field_offline_form_hint": "Visitors leave name, mail address and a message; it waits in the chat.",
     "field_offline_mail": "Mail these messages to",

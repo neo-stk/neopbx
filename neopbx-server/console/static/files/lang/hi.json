@@ -5892,6 +5892,8 @@
     "field_name": "नाम",
     "field_name_hint": "आपके लिए; आगंतुक शीर्षक देखते हैं।",
     "field_off": "बंद",
+    "field_offer_call": "इतने समय बाद कॉल की पेशकश करें (सेकंड)",
+    "field_offer_call_hint": "0 इसे बंद करता है।",
     "field_offline_form": "जब कोई न हो तब संदेश का फ़ॉर्म",
     "field_offline_form_hint": "आगंतुक नाम, ईमेल पता और संदेश छोड़ते हैं; वह चैट में इंतज़ार करता है।",
     "field_offline_mail": "ये संदेश इस पते पर भेजें",

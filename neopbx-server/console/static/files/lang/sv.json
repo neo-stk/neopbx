@@ -5892,6 +5892,8 @@
     "field_name": "Namn",
     "field_name_hint": "För dig; besökare ser rubriken.",
     "field_off": "Av",
+    "field_offer_call": "Erbjud ett samtal efter (sekunder)",
+    "field_offer_call_hint": "0 stänger av det.",
     "field_offline_form": "Formulär för ett meddelande när ingen är där",
     "field_offline_form_hint": "Besökare lämnar namn, e-postadress och ett meddelande; det väntar i chatten.",
     "field_offline_mail": "Skicka dessa meddelanden till",

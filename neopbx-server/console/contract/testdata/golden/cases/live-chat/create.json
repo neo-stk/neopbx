@@ -172,6 +172,7 @@
        "theme": "auto"
       },
       "name": "Second site",
+      "offer_call_after_seconds": 0,
       "offline_form": true,
       "offline_mail_to": "",
       "prechat": {

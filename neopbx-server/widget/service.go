@@ -482,6 +482,10 @@ type PublicConfig struct {
 	MaxMessageRunes   int     `json:"max_message_runes"`
 	// Files are what the visitor may attach to a message.
 	Files PublicFiles `json:"files"`
+	// OfferCallAfterSeconds is how long the visitor's first message waits
+	// for an agent before the widget offers a call (#516): the widget's
+	// setting while it offers calls now (CallOnline), else 0, no offer.
+	OfferCallAfterSeconds int `json:"offer_call_after_seconds"`
 }
 
 // PublicFiles are the files a visitor may attach, for the widget's file
@@ -509,10 +513,16 @@ func (s *Service) Config(ctx context.Context, w Widget, lang string) PublicConfi
 	if look.AgentDisplay != AgentOneName {
 		look.AgentName = ""
 	}
+	calls := s.CallOnline(ctx, w)
+	offer := 0
+	if calls {
+		offer = w.OfferCallAfterSeconds
+	}
 	return PublicConfig{
-		Name: w.Name, Language: lang, Online: s.Online(ctx, w), Busy: s.Full(ctx, w), CallOnline: s.CallOnline(ctx, w), Texts: w.TextsFor(lang),
+		Name: w.Name, Language: lang, Online: s.Online(ctx, w), Busy: s.Full(ctx, w), CallOnline: calls, Texts: w.TextsFor(lang),
 		Look: look, Prechat: w.Prechat, OfflineForm: w.OfflineForm, RatingsEnabled: w.RatingsEnabled,
 		TranscriptEnabled: w.TranscriptEnabled, Challenge: w.Challenge, MaxMessageRunes: MaxMessageRunes, Files: s.publicFiles(ctx, w),
+		OfferCallAfterSeconds: offer,
 	}
 }
 

@@ -74,6 +74,7 @@
       },
       "max_message_runes": 2000,
       "name": "Contract widget",
+      "offer_call_after_seconds": 0,
       "offline_form": true,
       "online": false,
       "prechat": {

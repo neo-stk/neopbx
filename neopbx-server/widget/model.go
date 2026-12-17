@@ -185,9 +185,13 @@ type Widget struct {
 	Limits            Limits           `json:"limits"`
 	// VisitorFilesMBPerDay is how many MB of files the widget's visitors
 	// may upload in 24 hours together; 0 takes no files.
-	VisitorFilesMBPerDay int        `json:"visitor_files_mb_per_day"`
-	CreatedAt            httpx.Time `json:"created_at"`
-	UpdatedAt            httpx.Time `json:"updated_at"`
+	VisitorFilesMBPerDay int `json:"visitor_files_mb_per_day"`
+	// OfferCallAfterSeconds is how long a visitor's chat waits for an agent
+	// before the widget offers a call instead (#516); 0 offers none. It
+	// needs the widget's calls on.
+	OfferCallAfterSeconds int        `json:"offer_call_after_seconds"`
+	CreatedAt             httpx.Time `json:"created_at"`
+	UpdatedAt             httpx.Time `json:"updated_at"`
 }
 
 // Look is how the widget shows on the page (inventory CHAT-12).
@@ -266,6 +270,10 @@ const (
 	MaxVisitorFilesMBPerDay = 10000
 	// DefaultVisitorFilesMBPerDay is VisitorFilesMBPerDay of a new widget.
 	DefaultVisitorFilesMBPerDay = 200
+	// MinOfferCallAfterSeconds and MaxOfferCallAfterSeconds bound
+	// OfferCallAfterSeconds when it is not 0.
+	MinOfferCallAfterSeconds = 30
+	MaxOfferCallAfterSeconds = 1800
 )
 
 // DefaultLimits are the limits of a new widget.
@@ -440,6 +448,11 @@ func (w *Widget) Check() error {
 	}
 	if w.CallEnabled && w.CallDestination == nil {
 		return ErrDestinationInvalid
+	}
+	// The offer of a call is 0 (off) or within its bounds, and only with
+	// the widget's calls on.
+	if o := w.OfferCallAfterSeconds; o != 0 && (o < MinOfferCallAfterSeconds || o > MaxOfferCallAfterSeconds || !w.CallEnabled) {
+		return ErrLimitsInvalid
 	}
 	return nil
 }

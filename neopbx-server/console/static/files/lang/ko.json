@@ -5892,6 +5892,8 @@
     "field_name": "이름",
     "field_name_hint": "관리용입니다. 방문자는 제목을 봅니다.",
     "field_off": "끔",
+    "field_offer_call": "통화 제안까지의 시간(초)",
+    "field_offer_call_hint": "0이면 꺼집니다.",
     "field_offline_form": "아무도 없을 때 메시지 양식",
     "field_offline_form_hint": "방문자가 이름, 메일 주소, 메시지를 남기면 채팅에서 기다립니다.",
     "field_offline_mail": "이 메시지를 보낼 주소",

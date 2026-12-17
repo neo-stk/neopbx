@@ -91,6 +91,17 @@ export function visitorFilesValue(text: string): number | null {
 	return n >= VISITOR_FILES_BOUNDS[0] && n <= VISITOR_FILES_BOUNDS[1] ? n : null;
 }
 
+/** The bounds of the seconds before a widget offers a call, when it offers one; 0 offers none */
+export const OFFER_CALL_BOUNDS: [number, number] = [30, 1800];
+
+/** The seconds before a call is offered: 0 or a number within its bounds, else null */
+export function offerCallValue(text: string): number | null {
+	const t = text.trim();
+	if (!/^\d+$/.test(t)) return null;
+	const n = Number(t);
+	return n === 0 || (n >= OFFER_CALL_BOUNDS[0] && n <= OFFER_CALL_BOUNDS[1]) ? n : null;
+}
+
 export interface WidgetForm {
 	name: string;
 	department_id: string;
@@ -114,6 +125,8 @@ export interface WidgetForm {
 	limits: Record<keyof Limits, string>;
 	/** The MB of files the widget's visitors may upload a day, as typed */
 	visitor_files: string;
+	/** The seconds before the widget offers a call, as typed */
+	offer_call: string;
 }
 
 export function formFromWidget(w: Widget | null, department: string, language: string): WidgetForm {
@@ -140,7 +153,8 @@ export function formFromWidget(w: Widget | null, department: string, language: s
 		transcript_enabled: w?.transcript_enabled ?? true,
 		challenge: w?.challenge ?? 'proof_of_work',
 		limits: Object.fromEntries(LIMIT_KEYS.map((k) => [k, String(limits[k])])) as Record<keyof Limits, string>,
-		visitor_files: String(w?.visitor_files_mb_per_day ?? DEFAULT_VISITOR_FILES_MB)
+		visitor_files: String(w?.visitor_files_mb_per_day ?? DEFAULT_VISITOR_FILES_MB),
+		offer_call: String(w?.offer_call_after_seconds ?? 0)
 	};
 }
 
@@ -190,7 +204,9 @@ export function bodyOf(f: WidgetForm): WidgetFields & { name: string } {
 		transcript_enabled: f.transcript_enabled,
 		challenge: f.challenge,
 		limits,
-		visitor_files_mb_per_day: visitorFilesValue(f.visitor_files) ?? 0
+		visitor_files_mb_per_day: visitorFilesValue(f.visitor_files) ?? 0,
+		// The offer needs calls on: calls turned off take it with them.
+		offer_call_after_seconds: f.call_enabled ? (offerCallValue(f.offer_call) ?? 0) : 0
 	};
 }
 

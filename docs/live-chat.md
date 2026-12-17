@@ -25,6 +25,7 @@ country). What one holds:
 | `allowed_origins` | The sites the widget answers, up to 20, as origins (`https://www.example.com`, a port if not 443). https only; http only for `localhost`, `127.0.0.1` and `[::1]`. No wildcards: each site is listed. |
 | `destination` | Where chats go: `{kind, id}` of an extension, a ring group or a queue of the department. None: the widget shows only the form for a message. |
 | `call_enabled`, `call_destination` | The call button and the one destination its calls reach. Deleting that destination turns the calls off. |
+| `offer_call_after_seconds` | Offer a call after: how many seconds a visitor's chat waits for an agent before the widget offers a call instead, 30 to 1800, or 0 (the default) for no offer. Needs `call_enabled`; a value other than 0 without it is refused (400 `widget_limits_invalid`). Turning the calls off without naming it sets it back to 0, and so does deleting the call destination ([The offer of a call](#the-offer-of-a-call)). |
 | `schedule_id` | Office hours ([office-hours.md](office-hours.md)). Outside them the widget shows the form for a message and offers no call. Empty is always open. Office hours a widget follows cannot be deleted. |
 | `language` | A fixed language, or empty for the visitor's browser language. |
 | `look` | Colour, side of the page (`end` or `start`, mirrored on right-to-left pages), `bubble` or `bar`, theme `auto`, `light` or `dark`, on phones or not, and what visitors see of the agent who answers: the first name (`first`, what new widgets show), the full name (`real`) or one name for everyone (`default` with `agent_name`) (inventory CHAT-12, CHAT-14). |
@@ -89,7 +90,7 @@ internet:
 | Route | What it does |
 |---|---|
 | `GET widget.js`, `GET call.js`, `GET lang/{code}` | The scripts and texts, the same for every widget, with an ETag |
-| `GET w/{key}/config` | The widget's look and texts in the visitor's language, whether agents are there and whether calls are offered |
+| `GET w/{key}/config` | The widget's look and texts in the visitor's language, whether agents are there, whether calls are offered and after how many seconds a waiting chat offers one |
 | `POST w/{key}/challenge` | A challenge before a new chat or an offline message |
 | `POST w/{key}/sessions` | A new chat with the pre-chat fields and the answer to the challenge; answers the token |
 | `POST w/{key}/poll` | Messages after an id; waits up to 25 seconds for one, and keeps the visitor's page and title |
@@ -375,6 +376,19 @@ A grant needs a visitor session, which the pre-chat form opens with the visitor'
 after that first message or later (elevation from chat to call). The agent sees the call as an
 inbound call from the visitor's name.
 
+### The offer of a call
+
+When nobody takes a visitor's chat, the widget can offer a call to its call destination instead
+(#516). The public config's `offer_call_after_seconds` says after how many seconds of waiting: the
+widget's setting while a call can be made now (`call_online`: calls on, the call engine ready, the
+office hours open), else 0. The wait starts with the visitor's first message (its `created_at` in
+the messages the poll answers). The poll's `waiting` is true while the visitor wrote and no agent
+answered in the chat; the first agent message arrives as a message with `direction` `out`. An
+agent who took the chat but has not written yet still counts as waiting.
+
+The widget's script does not read the setting yet: whenever calls are offered, it adds the line
+"Nobody has answered yet. You can call us instead." after one minute without an answer.
+
 ## Command line
 
 `neopbx live-chat` lists, shows, adds, changes and deletes widgets, prints the embed code, makes a
@@ -398,6 +412,10 @@ cd ../web-ui && npx vitest run tests/unit/livechat tests/unit/widget
 - `console/livechat_files_test.go`: the file route through the server: refused bodies, files and
   sessions, the token's few KB and seconds (on a real connection), the limits per session, address
   and widget, and what the agents open.
+- `widget/offer_call_test.go`: the offer of a call is 0 or 30 to 1800 seconds and needs calls on,
+  goes into the store and back, goes to 0 with a deleted call destination, and reaches the config
+  only while calls are offered (calls on, the call engine ready, office hours open).
+- `console/livechat_offer_call_test.go`: the offer through the admin routes and the public config.
 - `widget/visitor_files_test.go`: the widget's day of files, a widget without files, a full disk,
   and the log that says so once; the files a config offers, and the visitor's copies that list
   their files by name and size.

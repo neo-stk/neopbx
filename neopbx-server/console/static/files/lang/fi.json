@@ -5892,6 +5892,8 @@
     "field_name": "Nimi",
     "field_name_hint": "Sinua varten; kävijät näkevät otsikon.",
     "field_off": "Pois",
+    "field_offer_call": "Tarjoa puhelua tämän jälkeen (sekuntia)",
+    "field_offer_call_hint": "0 poistaa sen käytöstä.",
     "field_offline_form": "Viestilomake, kun ketään ei ole paikalla",
     "field_offline_form_hint": "Kävijät jättävät nimen, sähköpostiosoitteen ja viestin; se odottaa chatissa.",
     "field_offline_mail": "Lähetä nämä viestit sähköpostiin",

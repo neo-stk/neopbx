@@ -5892,6 +5892,8 @@
     "field_name": "Nom",
     "field_name_hint": "Pour vous ; les visiteurs voient le titre.",
     "field_off": "Désactivé",
+    "field_offer_call": "Proposer un appel après (secondes)",
+    "field_offer_call_hint": "0 le désactive.",
     "field_offline_form": "Formulaire de message quand personne n'est là",
     "field_offline_form_hint": "Les visiteurs laissent nom, adresse e-mail et un message ; il attend dans le chat.",
     "field_offline_mail": "Envoyer ces messages par e-mail à",
