@@ -83,6 +83,10 @@ func TestATransferToARingingOutsideCallFollowsTheCallLimits(t *testing.T) {
 			}
 
 			err = in.AttendedTransferTo(ctx, consult, national)
+			// What follows gets a budget of its own: the two calls before
+			// the transfer take most of one on a busy runner, and the
+			// last step ran out of it (#1270).
+			ctx = pbx.Context()
 			if tc.refused {
 				if err == nil {
 					code, werr := in.WaitTransferResult(ctx)
