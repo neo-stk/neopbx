@@ -703,6 +703,7 @@ func TestAnEndedConferenceStaysEndedAcrossARestart(t *testing.T) {
 	if err := w.eng.ConferenceEnd(context.Background(), "r1"); err != nil {
 		t.Fatal(err)
 	}
+	w.settle()
 	w.restart()
 	w.advance(5 * time.Second)
 	if s := w.room("r1"); len(s.Members) != 0 || w.a1.TalksTo(w.b1) {

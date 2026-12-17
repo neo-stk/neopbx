@@ -399,31 +399,15 @@ func TestEmergencyCallsAreTakenOverBeforeOtherCalls(t *testing.T) {
 			}
 		}
 	}
-	before := len(h.ast.Actions())
-
 	h.stopEngine()
 	h.startEngine()
 	h.ast.Disconnect()
 	h.ast.Reconnect()
 	h.settle()
-	first := map[string]int{}
-	for i, a := range h.ast.Actions()[before:] {
-		if !strings.HasPrefix(a, "set ") || !strings.Contains(a, " "+AdoptVar+"={") {
-			continue
-		}
-		id := strings.Fields(a)[1]
-		call := "c2"
-		if v, _ := h.ast.Variable(context.Background(), asterisk.ChannelID(id), EmergencyVar); v != "" {
-			call = "c1"
-		}
-		if _, ok := first[call]; !ok {
-			first[call] = i
-		}
-	}
-	e, okE := first["c1"]
-	r, okR := first["c2"]
-	if !okE || !okR || e > r {
-		t.Fatalf("snapshots written after the restart: emergency call at %d (%v), ringing call at %d (%v); want the emergency call first", e, okE, r, okR)
+	// The engine lists its calls in the order it took them over
+	live := h.liveCalls()
+	if len(live) != 2 || !live[0].Emergency || live[0].ID != "c1" {
+		t.Fatalf("calls after the restart in the order taken over: %+v; want the emergency call first", live)
 	}
 	if !h.a2.TalksTo(h.carrierA) || !h.b1.Ringing() {
 		t.Fatalf("the calls did not survive the restart: %v", h.ast.Leftovers())
@@ -432,4 +416,36 @@ func TestEmergencyCallsAreTakenOverBeforeOtherCalls(t *testing.T) {
 	h.a1.HangUp()
 	h.settle()
 	h.assertClean()
+}
+
+// A snapshot write that Asterisk holds back, as it does behind a playback
+// on the channel, does not hold up the engine: other work goes on while it
+// waits (#2016).
+func TestASlowSnapshotWriteDoesNotHoldUpTheEngine(t *testing.T) {
+	h := newHarness(t, func(c *Config) { c.CommandTimeout = 3 * time.Second })
+	s := &twoUsers{harness: h}
+	s.alice = h.user("alice", "201", "Alice Example")
+	s.bob = h.user("bob", "202", "Bob Example")
+	s.a1 = h.device(s.alice, "a1", fake.Behaviour{})
+	s.b1 = h.device(s.bob, "b1", fake.Behaviour{AnswerAfter: time.Second})
+	s.a1.Dial("202")
+	s.settle()
+	s.advance(time.Second)
+	if !s.a1.TalksTo(s.b1) {
+		t.Fatal("call does not talk")
+	}
+	// The hold changes the snapshot; Asterisk holds its write back
+	h.ast.Stall("set channel variable", 1)
+	s.a1.Hold()
+	time.Sleep(100 * time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	start := time.Now()
+	if err := h.eng.Exec(ctx, func() {}); err != nil {
+		t.Fatalf("the engine was held up by the snapshot write: %v after %s", err, time.Since(start))
+	}
+	s.settle()
+	s.a1.HangUp()
+	s.settle()
+	s.assertClean()
 }
