@@ -75,6 +75,30 @@ describe('MessageItem', () => {
 	});
 });
 
+describe('MessageItem avatars (#1102)', () => {
+	test('the head of a group shows the author: an account by initials until its picture, a number by the person glyph', () => {
+		const ben = item({
+			message: msg('1', { author: { kind: 'account', id: '5', name: 'Ben Schulz' } }),
+			avatar: true
+		});
+		expect(ben.container.querySelector('.avatar')?.textContent?.trim()).toBe('BS');
+		ben.unmount();
+		const number = item({
+			message: msg('2', { author: { kind: 'contact', id: '9', name: '+49 30 23125 821' } }),
+			avatar: true
+		});
+		const box = number.container.querySelector('.avatar');
+		// The person glyph, no initials made from the number's digits
+		expect(box?.querySelector('.material-icons')).not.toBeNull();
+		expect(
+			box?.textContent?.replace(box.querySelector('.material-icons')?.textContent ?? '', '').trim()
+		).toBe('');
+		number.unmount();
+		const direct = item({ message: msg('3', { author: { kind: 'account', id: '5', name: 'Ben Schulz' } }) });
+		expect(direct.container.querySelector('.avatar')).toBeNull();
+	});
+});
+
 describe('Composer', () => {
 	function composer(onsend = vi.fn().mockResolvedValue(undefined), maxRunes = 4000) {
 		render(Composer, { label: 'Message to Ben Schulz', files: true, maxRunes, onsend });

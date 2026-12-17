@@ -178,6 +178,7 @@
 				message={m}
 				{me}
 				head={breaks.has(m.id) || startsGroup(chat.messages[i - 1], m)}
+				avatar={c?.kind !== 'direct'}
 				reply={!!c?.can.write}
 				edit={!!c?.can.write && canEdit(m, me, now)}
 				remove={canDelete(m, me, moderator)}

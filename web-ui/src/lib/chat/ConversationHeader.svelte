@@ -19,6 +19,7 @@
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import { confirm, prompt } from '#lib/ui/dialogs.svelte.ts';
+	import Avatar from '#lib/ui/Avatar.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import MenuButton from '#lib/ui/MenuButton.svelte';
 	import MenuDivider from '#lib/ui/MenuDivider.svelte';
@@ -132,6 +133,10 @@
 
 <header class="conversation-head">
 	{#if back}<IconButton icon="arrow_back" label={t('chat.back_to_list')} onclick={back} />{/if}
+	{#if c.kind === 'direct' && c.peer}<Avatar
+			user={{ id: c.peer.id, display_name: c.peer.name }}
+			size="md"
+		/>{/if}
 	<div class="titles">
 		<h2 id="conversation-title">{conversationTitle(c)}</h2>
 		<p class="sub">
