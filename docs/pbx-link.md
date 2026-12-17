@@ -78,8 +78,10 @@ At the start, in the background, while the console already serves:
 1. It builds the model: `astconf.Config` from the settings, plus the data of every part (see
    below). It renders the files, writes those that differ from the ones on disk and reloads the
    modules that read them (`docs/asterisk-config.md`).
-2. It connects to ARI and keeps trying with a growing pause (0.5 s to 30 s) while Asterisk is not
-   there.
+2. It connects to ARI and keeps trying while Asterisk is not there, with a pause that grows from
+   0.5 s to 2 s. Until it is connected, Asterisk sends calls between devices to its failsafe,
+   which refuses them while the devices register and show as ready, so the server is back within
+   2 s of Asterisk. The log says the first failure, then once a minute how long it has lasted.
 3. It runs the call engine on the connection, with a directory made from the same model.
 
 After that it follows changes. A part calls `Service.Changed`, and a change of the saved settings

@@ -22,8 +22,10 @@
 // # Connection rule
 //
 // Run keeps the WebSocket open. When it breaks, the stream gets
-// ConnectionLost and Run dials again with a growing pause (MinBackoff to
-// MaxBackoff). After each successful dial it subscribes the application
+// ConnectionLost and Run dials again with a growing pause: from MinBackoff
+// to MaxBackoff, but at most ConnectPauseMax while Asterisk does not take
+// the connection at all, so the server is back within seconds of Asterisk
+// (#2357). After each successful dial it subscribes the application
 // to the configured event sources again and sends ConnectionRestored. When
 // Asterisk refuses the subscription (it refuses endpoint:PJSIP while there
 // is no PJSIP endpoint), Run tries again with a growing pause while the
@@ -103,7 +105,8 @@ type Config struct {
 	// clock.
 	Clock clock.Clock
 	// MinBackoff and MaxBackoff bound the pause between reconnects. The
-	// defaults are 500 ms and 30 s.
+	// defaults are 500 ms and 30 s. A dial Asterisk does not take waits at
+	// most ConnectPauseMax.
 	MinBackoff time.Duration
 	MaxBackoff time.Duration
 	// PingInterval is how often the client pings Asterisk over the
@@ -205,6 +208,9 @@ func (c *Client) Run(ctx context.Context) error {
 
 	up := true // as the stream's reader assumes before the first event
 	backoff := c.cfg.MinBackoff
+	// failingSince is when the dials began to fail, and logged when that
+	// was last logged
+	var failingSince, logged time.Time
 	for {
 		conn, err := c.dial(ctx)
 		if ctx.Err() != nil {
@@ -214,19 +220,29 @@ func (c *Client) Run(ctx context.Context) error {
 			return nil
 		}
 		if err != nil {
-			c.log.Warn("could not connect to Asterisk", "err", err, "retry_ms", backoff.Milliseconds())
+			pause := min(backoff, ConnectPauseMax)
+			now := c.clock.Now()
+			switch {
+			case failingSince.IsZero():
+				failingSince, logged = now, now
+				c.log.Warn("could not connect to Asterisk", "err", err, "retry_ms", pause.Milliseconds())
+			case now.Sub(logged) >= connectLogEvery:
+				logged = now
+				c.log.Warn("still cannot connect to Asterisk", "err", err, "for_s", int(now.Sub(failingSince).Seconds()), "retry_ms", pause.Milliseconds())
+			}
 			if up {
 				up = false
 				if !c.emit(ctx, asterisk.ConnectionLost{At: c.at(), Err: err}) {
 					return nil
 				}
 			}
-			if !c.sleep(ctx, backoff) {
+			if !c.sleep(ctx, pause) {
 				return nil
 			}
 			backoff = min(backoff*2, c.cfg.MaxBackoff)
 			continue
 		}
+		failingSince = time.Time{}
 		connectedAt := c.clock.Now()
 		subscribed := c.subscribe(ctx, true)
 		up = true
@@ -313,6 +329,16 @@ func (c *Client) dial(ctx context.Context) (*websocket.Conn, error) {
 	conn.SetReadLimit(4 << 20)
 	return conn, nil
 }
+
+// ConnectPauseMax is the longest pause between two dials Asterisk does not
+// take. While the engine is not connected, Asterisk sends every call between
+// devices to its failsafe, which refuses it, although the devices register
+// and show as ready: an Asterisk that is back must not wait for a pause that
+// grew while it was away.
+const ConnectPauseMax = 2 * time.Second
+
+// connectLogEvery is how often a dial that keeps failing is logged again.
+const connectLogEvery = time.Minute
 
 // appWait is how long the client waits for Asterisk to register the
 // application of a new event connection.
