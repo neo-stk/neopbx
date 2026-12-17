@@ -9261,6 +9261,7 @@
     "sip_block_acl_no_permission": "Asterisk weigert SIP-pakketten van geblokkeerde adressen: de firewallhelper mag de firewall niet wijzigen. Voer het installatieprogramma opnieuw uit met --sip-firewall.",
     "sip_block_acl_off": "Asterisk weigert SIP-pakketten van geblokkeerde adressen; het logboek telt ze in plaats van elk apart te tonen.",
     "sip_block_firewall": "De firewall gooit SIP-pakketten van geblokkeerde adressen weg.",
+    "sip_reload_held_no_answer": "Het herladen van de adreslijst van Asterisk wacht: Asterisk antwoordt al 10 minuten niet of er een gesprek loopt in zijn noodmodus. Het gebeurt zodra Asterisk antwoordt en er geen gesprek loopt.",
     "sip_block_left": "De firewall laat deze geblokkeerde netwerken weg omdat ze eigen adressen van deze server bevatten; Asterisk weigert ze in plaats daarvan: {networks}",
     "sip_events_disconnected": "De beveiligingsgebeurtenissen van Asterisk bereiken de server nu niet, dus er worden geen nieuwe SIP-aanvallers geblokkeerd. Bestaande blokkades blijven gelden.",
     "sip_events_off": "Automatische SIP-blokkades staan uit: deze server leest de beveiligingsgebeurtenissen van Asterisk niet.",

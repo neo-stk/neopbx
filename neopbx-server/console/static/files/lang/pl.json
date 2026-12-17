@@ -9263,6 +9263,7 @@
     "sip_block_acl_no_permission": "Asterisk odrzuca pakiety SIP z zablokowanych adresów: pomocnik zapory nie może zmieniać zapory. Uruchom instalator ponownie z --sip-firewall.",
     "sip_block_acl_off": "Asterisk odrzuca pakiety SIP z zablokowanych adresów; dziennik je liczy zamiast wypisywać każdy osobno.",
     "sip_block_firewall": "Zapora odrzuca pakiety SIP z zablokowanych adresów.",
+    "sip_reload_held_no_answer": "Ponowne wczytanie listy adresów Asteriska czeka: od 10 minut Asterisk nie odpowiada, czy w jego trybie awaryjnym trwa połączenie. Nastąpi, gdy tylko Asterisk odpowie i nie będzie żadnego połączenia.",
     "sip_block_left": "Zapora pomija te zablokowane sieci, bo zawierają własne adresy tego serwera; zamiast niej odrzuca je Asterisk: {networks}",
     "sip_events_disconnected": "Zdarzenia bezpieczeństwa Asteriska nie docierają teraz do serwera, więc nowi napastnicy SIP nie są blokowani. Istniejące blokady nadal działają.",
     "sip_events_off": "Automatyczne blokady SIP są wyłączone: ten serwer nie czyta zdarzeń bezpieczeństwa Asteriska.",

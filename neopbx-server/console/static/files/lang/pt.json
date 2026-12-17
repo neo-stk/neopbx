@@ -9261,6 +9261,7 @@
     "sip_block_acl_no_permission": "O Asterisk rejeita pacotes SIP de endereços bloqueados: o assistente da firewall não pode alterar a firewall. Execute de novo o instalador com --sip-firewall.",
     "sip_block_acl_off": "O Asterisk rejeita os pacotes SIP de endereços bloqueados; o registo conta-os em vez de listar cada um.",
     "sip_block_firewall": "A firewall descarta os pacotes SIP de endereços bloqueados.",
+    "sip_reload_held_no_answer": "O recarregamento da lista de endereços do Asterisk está em espera: há 10 minutos o Asterisk não responde se há uma chamada em curso no seu modo de emergência. Acontece assim que o Asterisk responder e não houver nenhuma chamada em curso.",
     "sip_block_left": "A firewall deixa de fora estas redes bloqueadas porque contêm endereços deste servidor; o Asterisk rejeita-as em vez dela: {networks}",
     "sip_events_disconnected": "Os eventos de segurança do Asterisk não chegam ao servidor agora, então nenhum novo atacante SIP é bloqueado. Os bloqueios existentes continuam valendo.",
     "sip_events_off": "Os bloqueios SIP automáticos estão desligados: este servidor não lê os eventos de segurança do Asterisk.",

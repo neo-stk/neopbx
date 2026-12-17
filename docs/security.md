@@ -196,9 +196,16 @@ once, the reload of a change that only adds blocks the table holds already waits
 up and comes within 30 seconds of the last call's end, so such a block never touches running
 calls. The calls are the call engine's and those in Asterisk's failsafe (a call the engine handed
 over when it could not read its data, or one that came while the server was away), which the
-server asks Asterisk for (`core show channels concise`, a channel in a `neopbx-failsafe-` context);
-when Asterisk cannot be asked, the reload waits too. A removed block, a new allowed address, or a
-block the table does not hold yet reloads at once, calls or not.
+server asks Asterisk for (`core show channels concise`, a channel in a `neopbx-failsafe-` context,
+asked only when the reload could wait, with 3 seconds to answer). When the engine or Asterisk cannot
+be asked, the reload waits too; after 10 minutes of failed looks at Asterisk the log and the
+Security page say that the reload is held because Asterisk does not answer, and it stays held. A
+reload held when the server stops is marked so in Asterisk's configuration folder (`held` in the
+pending file): the next server sends it at its start, as before, unless a call is up in the
+failsafe then, the moment calls are there. It then waits for that call alone, with the firewall
+or without it: an emergency call is not disturbed to refresh a block list (decision P154e). A
+removed block, a new allowed address, or a block the table does not hold yet reloads at once,
+calls or not.
 
 ### The admin's own address
 

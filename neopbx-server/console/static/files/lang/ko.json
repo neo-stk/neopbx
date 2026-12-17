@@ -9261,6 +9261,7 @@
     "sip_block_acl_no_permission": "Asterisk가 차단된 주소의 SIP 패킷을 거부합니다. 방화벽 도우미가 방화벽을 변경할 수 없습니다. 설치 프로그램을 --sip-firewall로 다시 실행하세요.",
     "sip_block_acl_off": "Asterisk가 차단된 주소의 SIP 패킷을 거부하며, 로그에는 하나씩 적지 않고 개수만 남깁니다.",
     "sip_block_firewall": "방화벽이 차단된 주소의 SIP 패킷을 버립니다.",
+    "sip_reload_held_no_answer": "Asterisk 주소 목록 다시 불러오기가 보류되었습니다. Asterisk가 10분 동안 비상 모드에서 통화 중인지 응답하지 않습니다. Asterisk가 응답하고 진행 중인 통화가 없으면 바로 실행됩니다.",
     "sip_block_left": "이 차단된 네트워크에는 이 서버의 주소가 포함되어 방화벽이 제외하며, 대신 Asterisk가 거부합니다: {networks}",
     "sip_events_disconnected": "지금은 Asterisk의 보안 이벤트가 서버에 도착하지 않아 새 SIP 공격자를 차단하지 않습니다. 기존 차단은 계속 유지됩니다.",
     "sip_events_off": "SIP 자동 차단이 꺼져 있습니다. 이 서버는 Asterisk의 보안 이벤트를 읽지 않습니다.",

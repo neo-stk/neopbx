@@ -9262,6 +9262,7 @@
     "sip_block_acl_no_permission": "Asterisk odmítá pakety SIP z blokovaných adres: pomocník firewallu nesmí firewall měnit. Spusťte instalátor znovu s --sip-firewall.",
     "sip_block_acl_off": "Asterisk odmítá pakety SIP z blokovaných adres; protokol je počítá, místo aby vypisoval každý zvlášť.",
     "sip_block_firewall": "Firewall zahazuje pakety SIP z blokovaných adres.",
+    "sip_reload_held_no_answer": "Opětovné načtení seznamu adres Asterisku čeká: Asterisk už 10 minut neodpovídá, zda v jeho nouzovém režimu probíhá hovor. Proběhne, jakmile Asterisk odpoví a nebude probíhat žádný hovor.",
     "sip_block_left": "Firewall vynechává tyto blokované sítě, protože obsahují vlastní adresy tohoto serveru; místo něj je odmítá Asterisk: {networks}",
     "sip_events_disconnected": "Bezpečnostní události Asterisku se teď nedostávají na server, takže noví útočníci SIP se neblokují. Stávající blokace platí dál.",
     "sip_events_off": "Automatické blokace SIP jsou vypnuté: tento server nečte bezpečnostní události Asterisku.",

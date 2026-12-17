@@ -432,7 +432,7 @@ func applyWith(ctx context.Context, fsys fileSystem, dir string, files Files, r 
 	// Apply writes are unfinished until every file is in place (#127); a
 	// restart owed for files written earlier keeps its own time.
 	owe := Pending{Reload: append([]string(nil), res.Reloaded...), RestartFiles: append([]string(nil), res.RestartFiles...),
-		WrittenAt: owed.WrittenAt, RestartWrittenAt: owed.restartAt()}
+		Held: append([]string(nil), owed.Held...), WrittenAt: owed.WrittenAt, RestartWrittenAt: owed.restartAt()}
 	writesRestart := false
 	for _, p := range todo {
 		writesRestart = writesRestart || fileOwners[p.name].restart || startOnlyChanged(p.name, p.old, p.data)
@@ -523,7 +523,7 @@ func applyWith(ctx context.Context, fsys fileSystem, dir string, files Files, r 
 	// Reload. Every module gets its reload even when one fails, so as much
 	// as possible of the new set is live. What fails stays owed.
 	var reloadErrs []error
-	var left []string
+	var left, held []string
 	for i, m := range res.Reloaded {
 		if err := ctx.Err(); err != nil {
 			reloadErrs = append(reloadErrs, err)
@@ -533,6 +533,7 @@ func applyWith(ctx context.Context, fsys fileSystem, dir string, files Files, r 
 		err := r.ReloadModule(ctx, m)
 		if errors.Is(err, ErrReloadHeld) {
 			left = append(left, m)
+			held = append(held, m)
 			continue
 		}
 		if l, ok := r.(EndpointLister); ok && err == nil && m == "res_pjsip.so" {
@@ -545,7 +546,7 @@ func applyWith(ctx context.Context, fsys fileSystem, dir string, files Files, r 
 	}
 	res.Pending = nonNil(left)
 	still := owe
-	still.Reload = left
+	still.Reload, still.Held = left, held
 	if !samePending(still, owe) {
 		if err := writePending(fsys, dir, still); err != nil {
 			reloadErrs = append(reloadErrs, err)
@@ -559,7 +560,7 @@ func applyWith(ctx context.Context, fsys fileSystem, dir string, files Files, r 
 
 // samePending reports whether two records owe the same.
 func samePending(a, b Pending) bool {
-	return strings.Join(a.Reload, ",") == strings.Join(b.Reload, ",") &&
+	return strings.Join(a.Reload, ",") == strings.Join(b.Reload, ",") && strings.Join(a.Held, ",") == strings.Join(b.Held, ",") &&
 		strings.Join(a.RestartFiles, ",") == strings.Join(b.RestartFiles, ",") &&
 		(a.Empty() || (a.WrittenAt.Equal(b.WrittenAt) && a.restartAt().Equal(b.restartAt())))
 }

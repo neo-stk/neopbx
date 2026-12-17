@@ -9261,6 +9261,7 @@
     "sip_block_acl_no_permission": "Az Asterisk elutasítja a letiltott címek SIP-csomagjait: a tűzfalsegéd nem módosíthatja a tűzfalat. Futtasd újra a telepítőt a --sip-firewall kapcsolóval.",
     "sip_block_acl_off": "Az Asterisk elutasítja a letiltott címek SIP-csomagjait; a napló megszámolja őket ahelyett, hogy mindegyiket felsorolná.",
     "sip_block_firewall": "A tűzfal eldobja a letiltott címek SIP-csomagjait.",
+    "sip_reload_held_no_answer": "Az Asterisk címlistájának újratöltése vár: az Asterisk 10 perce nem válaszol arra, hogy folyik-e hívás a vészüzemében. Akkor történik meg, amikor az Asterisk válaszol, és nincs folyamatban hívás.",
     "sip_block_left": "A tűzfal kihagyja ezeket a letiltott hálózatokat, mert e kiszolgáló saját címeit tartalmazzák; helyette az Asterisk utasítja el őket: {networks}",
     "sip_events_disconnected": "Az Asterisk biztonsági eseményei most nem érik el a szervert, így új SIP-támadók nem kerülnek tiltásra. A meglévő tiltások érvényesek maradnak.",
     "sip_events_off": "Az automatikus SIP-tiltások ki vannak kapcsolva: ez a szerver nem olvassa az Asterisk biztonsági eseményeit.",

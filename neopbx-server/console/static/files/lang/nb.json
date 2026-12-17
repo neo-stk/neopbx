@@ -9261,6 +9261,7 @@
     "sip_block_acl_no_permission": "Asterisk avviser SIP-pakker fra blokkerte adresser: brannmurhjelperen får ikke endre brannmuren. Kjør installasjonsprogrammet på nytt med --sip-firewall.",
     "sip_block_acl_off": "Asterisk avviser SIP-pakker fra blokkerte adresser; loggen teller dem i stedet for å vise hver enkelt.",
     "sip_block_firewall": "Brannmuren forkaster SIP-pakker fra blokkerte adresser.",
+    "sip_reload_held_no_answer": "Omlastingen av Asterisks adresseliste venter: Asterisk har på 10 minutter ikke svart på om en samtale pågår i nødmodusen. Den skjer så snart Asterisk svarer og ingen samtale pågår.",
     "sip_block_left": "Brannmuren utelater disse blokkerte nettene fordi de inneholder denne serverens egne adresser; Asterisk avviser dem i stedet: {networks}",
     "sip_events_disconnected": "Sikkerhetshendelsene fra Asterisk når ikke serveren akkurat nå, så ingen nye SIP-angripere blir blokkert. Eksisterende blokkeringer gjelder fortsatt.",
     "sip_events_off": "Automatiske SIP-blokkeringer er av: denne serveren leser ikke sikkerhetshendelsene fra Asterisk.",

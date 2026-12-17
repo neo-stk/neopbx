@@ -377,6 +377,14 @@ type state struct {
 	// aclHeld says the pending res_pjsip.so reload is one the address
 	// list alone asked for, held while calls are up (holdACL).
 	aclHeld bool
+	// aclStart says that hold was made before the server started: it
+	// waits for calls in the failsafe only (P154e)
+	aclStart bool
+	// lookFailing is when the looks for calls in the failsafe began to
+	// fail, zero while they answer; lookStuck says they failed for
+	// failsafeLookStuck (failsafeUp).
+	lookFailing time.Time
+	lookStuck   bool
 	// aclLoaded is pjsip_acl.conf as Asterisk last loaded it
 	aclLoaded    []byte
 	loginPending int
@@ -937,14 +945,33 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	// else. A removed block, a new allowed network, or a block the
 	// firewall does not drop yet reloads at once (decisions P154, P154a).
 	s.mu.Lock()
+	first := s.st.applied == nil
+	s.mu.Unlock()
+	// A reload the server held for calls before it restarted waits, at
+	// its first apply, while a call is up in the failsafe (P154e): the
+	// moment the server starts is the moment calls are there
+	startHeld := first && s.heldBeforeStart(files)
+	s.mu.Lock()
 	before := s.st.applied
+	if startHeld {
+		s.st.aclHeld, s.st.aclStart = true, true
+	}
 	aclOnly := len(model.LoginChanges) == 0 && before != nil && pjsipOthersEqual(before, files) &&
 		(s.st.aclHeld || (!s.st.pending["res_pjsip.so"] && !bytes.Equal(before[astconf.FilePJSIPACL], files[astconf.FilePJSIPACL])))
-	mayHold := aclOnly && s.onlyDropped(s.st.aclLoaded, files[astconf.FilePJSIPACL])
+	// Held since the start: only for calls in the failsafe, whether the
+	// firewall drops the blocks or not
+	waitFailsafe := s.st.aclStart && len(model.LoginChanges) == 0 && (startHeld || aclOnly)
+	mayHold := !s.st.aclStart && aclOnly && s.onlyDropped(s.st.aclLoaded, files[astconf.FilePJSIPACL])
 	s.mu.Unlock()
 	// Asked only when it decides: it may ask Asterisk (applies run one at
 	// a time, lockFiles)
-	hold := mayHold && s.callsUp(ctx)
+	var hold bool
+	switch {
+	case waitFailsafe:
+		hold = s.failsafeUp(ctx)
+	case mayHold:
+		hold = s.callsUp(ctx)
+	}
 	s.mu.Lock()
 	var opts astconf.Options
 	if (s.st.pending["res_pjsip.so"] && !(s.st.aclHeld && hold)) || len(model.LoginChanges) > 0 {
@@ -1013,13 +1040,11 @@ func (s *Service) applyModel(ctx context.Context, why string, model Model, sourc
 	if err == nil {
 		for _, module := range res.Reloaded {
 			delete(s.st.pending, module)
-			if module == "res_pjsip.so" {
-				s.st.aclHeld = false
-				// A held reload counts as done for astconf; Asterisk
-				// still has the list it had
-				if !rl.held {
-					s.st.aclLoaded = files[astconf.FilePJSIPACL]
-				}
+			// A held reload counts as done for astconf; Asterisk still
+			// has the list it had, and the hold goes on
+			if module == "res_pjsip.so" && !rl.held {
+				s.st.aclHeld, s.st.aclStart = false, false
+				s.st.aclLoaded = files[astconf.FilePJSIPACL]
 			}
 		}
 	}
@@ -1132,7 +1157,7 @@ func (s *Service) onConnect(ctx context.Context) {
 			// Asterisk started after the files were written and read
 			// them then, the address list too: nothing is held any more
 			s.st.pending = map[string]bool{}
-			s.st.aclHeld = false
+			s.st.aclHeld, s.st.aclStart = false, false
 			s.st.aclLoaded = s.st.applied[astconf.FilePJSIPACL]
 		} else {
 			pending = sortedKeys(s.st.pending)
@@ -1399,6 +1424,29 @@ func (s *Service) ACLHeld() bool {
 	return s.st.aclHeld
 }
 
+// The reasons ACLHeldReason gives.
+const (
+	// ACLHeldForCalls: a call is up, the engine's or one in the failsafe.
+	ACLHeldForCalls = "calls"
+	// ACLHeldNoAnswer: Asterisk has not answered the look for calls in
+	// its failsafe for failsafeLookStuck; the reload stays held (P154e).
+	ACLHeldNoAnswer = "no_answer"
+)
+
+// ACLHeldReason says why a reload of Asterisk's address list is held, ""
+// when none is.
+func (s *Service) ACLHeldReason() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch {
+	case !s.st.aclHeld:
+		return ""
+	case s.st.lookStuck:
+		return ACLHeldNoAnswer
+	}
+	return ACLHeldForCalls
+}
+
 // SetFirewallCovers tells the service whether the firewall drops every
 // SIP packet from a network now (security.SIPBlocker.Covers).
 func (s *Service) SetFirewallCovers(covers func(netip.Prefix) bool) {
@@ -1471,16 +1519,48 @@ func (s *Service) callsUp(ctx context.Context) bool {
 		return s.busy(ctx)
 	}
 	if s.eng != nil {
-		if calls, err := s.eng.Calls(ctx); err == nil && len(calls) > 0 {
+		// An engine that cannot be asked may have calls (P154e)
+		if calls, err := s.eng.Calls(ctx); err != nil || len(calls) > 0 {
 			return true
 		}
 	}
+	return s.failsafeUp(ctx)
+}
+
+// failsafeLookTimeout is how long the look for calls in the failsafe may
+// take: it runs while the configuration's files are locked.
+const failsafeLookTimeout = 3 * time.Second
+
+// failsafeLookStuck is how long looks may fail before the server says
+// that the reload is held because Asterisk cannot be asked (P154e).
+const failsafeLookStuck = 10 * time.Minute
+
+// failsafeUp reports whether a call is up in Asterisk's failsafe. A look
+// that fails counts as a call up; after failsafeLookStuck of failing
+// looks the log says so once and ACLHeldReason names it.
+func (s *Service) failsafeUp(ctx context.Context) bool {
 	if s.o.Control == nil {
 		return false
 	}
-	up, err := s.FailsafeCallsUp(ctx)
-	// Asterisk could not be asked: a call may be up
-	return up || err != nil
+	lctx, cancel := context.WithTimeout(ctx, failsafeLookTimeout)
+	up, err := s.FailsafeCallsUp(lctx)
+	cancel()
+	now := s.clock.Now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err == nil {
+		s.st.lookFailing, s.st.lookStuck = time.Time{}, false
+		return up
+	}
+	if s.st.lookFailing.IsZero() {
+		s.st.lookFailing = now
+	}
+	if !s.st.lookStuck && now.Sub(s.st.lookFailing) >= failsafeLookStuck {
+		s.st.lookStuck = true
+		logging.Logf("pbx", "WARN: the address list's reload of res_pjsip.so stays held: Asterisk cannot be asked for calls in its failsafe since %s: %v",
+			s.st.lookFailing.UTC().Format(time.RFC3339), err)
+	}
+	return true
 }
 
 // FailsafeCallsUp reports whether Asterisk has a channel in a context of
@@ -1509,6 +1589,28 @@ func failsafeChannelIn(out string) bool {
 		}
 	}
 	return false
+}
+
+// heldBeforeStart reports whether the server before this one held the
+// res_pjsip.so reload for calls (the pending file's Held) and the SIP files
+// but the address list are as Asterisk has them: the reload then still
+// only refreshes the address list.
+func (s *Service) heldBeforeStart(files astconf.Files) bool {
+	p, err := astconf.ReadPending(s.o.ConfigDir)
+	if err != nil || !slices.Contains(p.Held, "res_pjsip.so") || !slices.Contains(p.Reload, "res_pjsip.so") {
+		return false
+	}
+	plan, err := astconf.Plan(s.o.ConfigDir, files)
+	if err != nil {
+		return false
+	}
+	for _, c := range plan.Changes {
+		switch c.File {
+		case astconf.FilePJSIP, astconf.FilePJSIPDevices, astconf.FilePJSIPTrunks:
+			return false
+		}
+	}
+	return true
 }
 
 // pjsipOthersEqual reports whether the files res_pjsip.so reads, but for

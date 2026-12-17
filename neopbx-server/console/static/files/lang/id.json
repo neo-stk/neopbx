@@ -9261,6 +9261,7 @@
     "sip_block_acl_no_permission": "Asterisk menolak paket SIP dari alamat yang diblokir: pembantu firewall tidak boleh mengubah firewall. Jalankan lagi penginstal dengan --sip-firewall.",
     "sip_block_acl_off": "Asterisk menolak paket SIP dari alamat yang diblokir; log menghitungnya alih-alih mencantumkan satu per satu.",
     "sip_block_firewall": "Firewall membuang paket SIP dari alamat yang diblokir.",
+    "sip_reload_held_no_answer": "Pemuatan ulang daftar alamat Asterisk ditahan: sudah 10 menit Asterisk tidak menjawab apakah ada panggilan berlangsung dalam mode daruratnya. Pemuatan ulang terjadi begitu Asterisk menjawab dan tidak ada panggilan berlangsung.",
     "sip_block_left": "Firewall melewatkan jaringan yang diblokir ini karena memuat alamat server ini sendiri; Asterisk menolaknya sebagai gantinya: {networks}",
     "sip_events_disconnected": "Peristiwa keamanan Asterisk saat ini tidak sampai ke server, jadi penyerang SIP baru tidak diblokir. Blokir yang ada tetap berlaku.",
     "sip_events_off": "Blokir SIP otomatis nonaktif: server ini tidak membaca peristiwa keamanan Asterisk.",
