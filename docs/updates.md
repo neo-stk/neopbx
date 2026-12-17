@@ -217,14 +217,15 @@ a key, a signature that does not check, a manifest for another version or a down
 not match, it installs nothing. It installs only when no call runs (docs/mobile.md).
 
 
-A tag `desktop-vX.Y.Z` (or `desktop-vX.Y.Z-rc.N`, a pre-release) starts the workflow Desktop
+A tag `desktop-vX.Y.Z` starts the workflow Desktop
 release (`.github/workflows/desktop-release.yml`). It builds the packages on Windows (installer and
 MSI), macOS (disk image) and Linux (deb, rpm, AppImage) with that version as build name and
 `NEOPBX_VERSION` (`apps/mobile/tool/desktop_release_build.sh`), writes and signs the manifest with
 `releasesign desktop`, checks it with `releasesign desktop-verify` against the public key the app
 carries, and publishes the release. It refuses to go on without the secret `RELEASE_SIGNING_KEY`.
 Each installer writes the package's kind next to the program (`package-kind`), which tells the app
-which package of the release to take.
+which package of the release to take. The deb, rpm and MSI take no pre-release versions, so there are no
+pre-release desktop releases yet; the manifest says `prerelease: false`.
 
 Started by hand (Run workflow, a version to try), the same workflow is a dry run: the same build,
 signed with a key made for the run and checked with it, kept as the artifact `desktop-release`.

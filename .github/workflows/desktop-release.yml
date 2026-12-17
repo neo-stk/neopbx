@@ -12,7 +12,7 @@ name: Desktop release
 
 on:
   push:
-    tags: ["desktop-v[0-9]+.[0-9]+.[0-9]+", "desktop-v[0-9]+.[0-9]+.[0-9]+-*"]
+    tags: ["desktop-v[0-9]+.[0-9]+.[0-9]+"]
   workflow_dispatch:
     inputs:
       version:
@@ -49,12 +49,13 @@ jobs:
           INPUT: ${{ inputs.version }}
         run: |
           if [ "$EVENT" = push ]; then v="${REF#desktop-v}"; publish=true; else v="$INPUT"; publish=false; fi
-          if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+          # X.Y.Z only: the deb, rpm and MSI take no pre-release versions
+          # (tool/package_*.sh), so there is no pre-release desktop release yet
+          if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::$v is no version X.Y.Z"
             exit 1
           fi
           pre=false
-          case "$v" in *-*) pre=true ;; esac
           { echo "version=$v"; echo "prerelease=$pre"; echo "publish=$publish"; echo "commit=$(git rev-parse HEAD)"; } >> "$GITHUB_OUTPUT"
 
       - name: The signing key exists

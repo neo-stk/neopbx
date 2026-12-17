@@ -6,7 +6,7 @@
 #   tool/desktop_release_build.sh <version>      (in apps/mobile)
 set -euo pipefail
 version=${1:?the version X.Y.Z}
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "desktop_release_build.sh: $version is no version X.Y.Z" >&2; exit 2; }
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "desktop_release_build.sh: $version is no version X.Y.Z" >&2; exit 2; }
 case "$(uname -s)" in
   Linux) system=linux ;;
   MINGW* | MSYS* | CYGWIN*) system=windows ;;
