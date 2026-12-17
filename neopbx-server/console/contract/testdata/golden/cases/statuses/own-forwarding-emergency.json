@@ -12,10 +12,9 @@
    "roles": [
     "owner"
    ],
-   "status": 200,
+   "status": 400,
    "headers": {
     "cache-control": "no-store",
-    "content-encoding": "gzip",
     "content-security-policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "content-type": "application/json; charset=utf-8",
     "cross-origin-opener-policy": "same-origin",
@@ -27,174 +26,15 @@
     "ratelimit-remaining": "<n>",
     "ratelimit-reset": "<n>",
     "referrer-policy": "strict-origin-when-cross-origin",
-    "vary": "Accept-Encoding",
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY"
    },
    "body": {
     "kind": "json",
     "json": {
-     "data": {
-      "custom_1_name": "",
-      "custom_2_name": "At a customer",
-      "extension_id": "{ext200}",
-      "mobile_confirm": true,
-      "mobile_number": "+4930112",
-      "profiles": [
-       {
-        "accept_multiple_calls": true,
-        "forward": {
-         "busy": {
-          "external": {
-           "id": "<id>",
-           "kind": "extension"
-          },
-          "internal": {
-           "id": "",
-           "kind": "busy"
-          }
-         },
-         "no_answer": {
-          "external": {
-           "id": "{ext200}",
-           "kind": "my_mobile"
-          },
-          "internal": {
-           "id": "<id>",
-           "kind": "extension"
-          }
-         },
-         "unregistered": {
-          "external": {
-           "id": "{ext200}",
-           "kind": "my_mobile"
-          },
-          "internal": {
-           "id": "{ext200}",
-           "kind": "my_mobile"
-          }
-         }
-        },
-        "ignore_ring_group_calls": false,
-        "no_answer_seconds": 20,
-        "push": true,
-        "queues": "keep",
-        "ring_devices": true,
-        "ring_mobile": true,
-        "status": "available"
-       },
-       {
-        "accept_multiple_calls": true,
-        "forward": {
-         "busy": {
-          "external": null,
-          "internal": null
-         },
-         "no_answer": {
-          "external": null,
-          "internal": null
-         },
-         "unregistered": {
-          "external": null,
-          "internal": null
-         }
-        },
-        "ignore_ring_group_calls": false,
-        "no_answer_seconds": 0,
-        "push": true,
-        "queues": "log_out",
-        "ring_devices": true,
-        "ring_mobile": false,
-        "status": "away"
-       },
-       {
-        "accept_multiple_calls": false,
-        "forward": {
-         "busy": {
-          "external": null,
-          "internal": null
-         },
-         "no_answer": {
-          "external": {
-           "id": "<id>",
-           "kind": "extension"
-          },
-          "internal": {
-           "id": "",
-           "kind": "busy"
-          }
-         },
-         "unregistered": {
-          "external": null,
-          "internal": null
-         }
-        },
-        "ignore_ring_group_calls": false,
-        "no_answer_seconds": 0,
-        "push": false,
-        "queues": "log_out",
-        "ring_devices": false,
-        "ring_mobile": false,
-        "status": "dnd"
-       },
-       {
-        "accept_multiple_calls": true,
-        "forward": {
-         "busy": {
-          "external": null,
-          "internal": null
-         },
-         "no_answer": {
-          "external": {
-           "id": "<id>",
-           "kind": "extension"
-          },
-          "internal": {
-           "id": "<id>",
-           "kind": "extension"
-          }
-         },
-         "unregistered": {
-          "external": null,
-          "internal": null
-         }
-        },
-        "ignore_ring_group_calls": false,
-        "no_answer_seconds": 0,
-        "push": true,
-        "queues": "keep",
-        "ring_devices": false,
-        "ring_mobile": false,
-        "status": "custom_1"
-       },
-       {
-        "accept_multiple_calls": true,
-        "forward": {
-         "busy": {
-          "external": null,
-          "internal": null
-         },
-         "no_answer": {
-          "external": null,
-          "internal": null
-         },
-         "unregistered": {
-          "external": null,
-          "internal": null
-         }
-        },
-        "ignore_ring_group_calls": false,
-        "no_answer_seconds": 0,
-        "push": true,
-        "queues": "keep",
-        "ring_devices": true,
-        "ring_mobile": false,
-        "status": "custom_2"
-       }
-      ],
-      "updated_at": "<time>"
-     },
-     "success": true
+     "code": "forward_target_emergency",
+     "error": "Calls are never forwarded to emergency numbers. Pick another number.",
+     "success": false
     }
    }
   }
