@@ -215,9 +215,9 @@ type link struct {
 	owner  string
 	// sip follows the SIP each way, for moves (move.go)
 	sip sipState
-	// fwd is held while a message of the client goes to Asterisk, and
-	// while a move decides (moveAway): moved is set under it, and no
-	// message of the client goes to Asterisk after that. ending says the
+	// fwd is held while a message is noted (sipState.saw) and while a
+	// move decides (moveAway): moved is set under it, and no message of
+	// the client goes to Asterisk after that. ending says the
 	// server ends the Asterisk side itself; over that the link ended
 	fwd    sync.Mutex
 	moved  atomic.Bool
@@ -966,6 +966,8 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 		if binary {
 			typ = websocket.MessageBinary
 		}
+		// Under the lock only the check and the note: once the message is
+		// noted the socket is not idle, and a move leaves it alone
 		l.fwd.Lock()
 		if l.moved.Load() {
 			// The move took the socket after its last check: a client that
@@ -974,10 +976,10 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 			break
 		}
 		l.sip.saw(data, true, p.now())
+		l.fwd.Unlock()
 		wctx, wcancel := context.WithTimeout(ctx, 10*time.Second)
 		err = l.ast.Write(wctx, typ, data)
 		wcancel()
-		l.fwd.Unlock()
 		if err != nil {
 			if !l.moved.Load() {
 				l.setReason("asterisk")

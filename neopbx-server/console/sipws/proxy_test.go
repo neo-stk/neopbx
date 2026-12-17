@@ -94,6 +94,8 @@ func (s *fakeSessions) SessionOfSocket(r *http.Request) (authn.SocketSession, st
 		return authn.SocketSession{AccountID: 1, SessionID: 11}, "", true
 	case "account-2":
 		return authn.SocketSession{AccountID: 2, SessionID: 22}, "", true
+	case "account-3":
+		return authn.SocketSession{AccountID: 3, SessionID: 33}, "", true
 	case "impersonating":
 		return authn.SocketSession{}, authn.SocketImpersonating, false
 	}

@@ -272,3 +272,41 @@ func TestAWaitingDialTakesNothingFromTheRingTime(t *testing.T) {
 	}
 	s.assertClean()
 }
+
+// A call that becomes an emergency call sends its dials that wait for a
+// move out at once (review 111).
+func TestACallThatBecomesAnEmergencyReleasesItsWaitingDials(t *testing.T) {
+	s := newTwoUsers(t, fake.Behaviour{}, fake.Behaviour{})
+	carol := s.user("carol", "203", "Carol Example")
+	c1 := s.device(carol, "c1", fake.Behaviour{})
+	startMove(t, s.harness, "c1")
+	s.a1.Dial("202")
+	s.settle()
+	err := s.eng.inLoop(context.Background(), func() error {
+		c := s.eng.calls["c1"]
+		if _, err := c.Dial(Device{ID: "c1", ExtensionID: carol.ID, Name: "c1"}, 30*time.Second); err != nil {
+			return err
+		}
+		if in := s.eng.deviceInCall("c1") || len(s.eng.keeperWaits["c1"]) > 0; !in {
+			t.Error("the dial does not wait for the move")
+		}
+		c.becomeEmergency()
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.settle()
+	if n := originates(s.harness, c1); n != 1 {
+		t.Fatalf("the waiting dial did not go out when the call became an emergency call: %v", s.ast.Actions())
+	}
+	if in, err := s.eng.DeviceInCall(context.Background(), "c1"); err != nil || !in {
+		t.Fatalf("the engine does not report the dialled device in a call: %v %v", in, err)
+	}
+	if err := s.eng.DeviceMoved(context.Background(), "c1"); err != nil {
+		t.Fatal(err)
+	}
+	s.a1.HangUp()
+	s.advance(MoveWait)
+	s.assertClean()
+}

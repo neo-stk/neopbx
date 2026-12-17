@@ -336,3 +336,11 @@ func (s *Service) DeviceMoved(ctx context.Context, deviceID string) error {
 	}
 	return s.eng.DeviceMoved(ctx, deviceID)
 }
+
+// DeviceInCall reports whether the engine has the device in a call.
+func (s *Service) DeviceInCall(ctx context.Context, deviceID string) (bool, error) {
+	if s == nil {
+		return false, ErrOff
+	}
+	return s.eng.DeviceInCall(ctx, deviceID)
+}

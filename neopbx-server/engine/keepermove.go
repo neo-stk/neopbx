@@ -61,6 +61,43 @@ func (e *Engine) DeviceMoving(ctx context.Context, deviceID string) (bool, error
 	return ok, err
 }
 
+// DeviceInCall reports whether the device has a leg in a call (up,
+// ringing, or dialled), a dial that waits for its move included. It
+// changes nothing.
+func (e *Engine) DeviceInCall(ctx context.Context, deviceID string) (bool, error) {
+	var in bool
+	err := e.inLoop(ctx, func() error {
+		in = e.deviceInCall(deviceID) || len(e.keeperWaits[deviceID]) > 0
+		return nil
+	})
+	return in, err
+}
+
+// releaseHeld sends the call's dials that wait for a move out at once: the
+// call became an emergency call, whose dials never wait.
+func (e *Engine) releaseHeld(c *Call) {
+	for device, waits := range e.keeperWaits {
+		kept := waits[:0]
+		var out []deferredDial
+		for _, d := range waits {
+			if d.c == c {
+				out = append(out, d)
+				continue
+			}
+			kept = append(kept, d)
+		}
+		if len(kept) == 0 {
+			delete(e.keeperWaits, device)
+		} else {
+			e.keeperWaits[device] = kept
+		}
+		for _, d := range out {
+			e.cancel(d.tm)
+			c.originateDeferred(d)
+		}
+	}
+}
+
 // DeviceMoved tells the engine the device's move ended: its new contact
 // is registered, or the move gave up. Dials that waited go out now.
 func (e *Engine) DeviceMoved(ctx context.Context, deviceID string) error {

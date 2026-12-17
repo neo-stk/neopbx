@@ -88,6 +88,12 @@ func readyToMove(r *rig, clk *clock) *fakeCalls {
 	return &fakeCalls{inCall: map[string]bool{}, upSince: clk.now().Add(-2 * time.Hour)}
 }
 
+func (f *fakeCalls) DeviceInCall(_ context.Context, id string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.inCall[id], nil
+}
+
 func (f *fakeCalls) set(fn func(*fakeCalls)) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -761,4 +767,99 @@ func TestARegisterWithoutAnswerSendsTheDeviceBackToItsCall(t *testing.T) {
 func linkOwner(t *testing.T) string {
 	t.Helper()
 	return "1:web:11"
+}
+
+// A REGISTER on the new keeper without an answer still fails the move,
+// but a socket that carries a call stays: the client placed it right after
+// the move, and an INVITE needs no registration. An emergency call too
+// (review 111).
+func TestAFailedMoveKeepsASocketThatCarriesACall(t *testing.T) {
+	for _, number := range []string{"203", "112"} {
+		t.Run(number, func(t *testing.T) {
+			m := newMoveRig(t, time.Minute)
+			m.quiet()
+			m.start()
+			if code := closeCode(t, m.c); code != CloseMoved {
+				t.Fatalf("close %d", code)
+			}
+			waitFor(t, func() bool { return m.proxy.Open() == 0 && m.old.Held() == 1 })
+			c := dialWeb1(t, m.rig)
+			invite := "INVITE sip:" + number + "@pbx.example SIP/2.0\r\nFrom: <sip:dev-web1@pbx.example>;tag=a\r\nTo: <sip:" + number + "@pbx.example>\r\nCall-ID: call-" + number + "\r\nCSeq: 1 INVITE\r\n\r\n"
+			send(t, c, invite)
+			m.waitArrived(invite)
+			l := linkOf(t, m.proxy, "web1")
+			waitFor(t, func() bool {
+				m.proxy.moveMu.Lock()
+				defer m.proxy.moveMu.Unlock()
+				return m.proxy.fails["web1\x00"+linkOwner(t)].n == 1
+			})
+			time.Sleep(200 * time.Millisecond)
+			if l.serverClosed.Load() || l.over.Load() || m.proxy.Open() != 1 || m.newer.Held() != 1 {
+				t.Fatalf("the failed move ended the socket with the call to %s: open %d, newer %d", number, m.proxy.Open(), m.newer.Held())
+			}
+			if _, moved := m.calls.counts(); moved == 0 {
+				t.Fatal("the engine did not hear that the move ended")
+			}
+			_ = c.Close(websocket.StatusNormalClosure, "")
+		})
+	}
+}
+
+// The emergency services call the number back, which rings every device
+// of the extension: an emergency call from another device of the same
+// extension keeps the device in place for the hour (review 111).
+func TestAnEmergencyCallFromAnotherDeviceOfTheExtensionKeepsTheDevice(t *testing.T) {
+	r, base, clk := twoKeeperRigWithClock(t)
+	r.devices.Add(3, "41", "203", "Carol Example", "pw-3")
+	if _, err := r.devices.Issue(context.Background(), 3, Client{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	keeperAt(t, r.ast, base, "test")
+	clk.advance(2 * time.Minute)
+	c, status := r.dial("account-3", "41")
+	if status != 101 {
+		t.Fatalf("status %d", status)
+	}
+	send(t, c, register("dev-41"))
+	r.waitArrived(register("dev-41"))
+	ctx := context.Background()
+	if err := r.ast.last().Write(ctx, websocket.MessageText, []byte(registeredFor("dev-41"))); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := c.Read(ctx); err != nil {
+		t.Fatal(err)
+	}
+	keeperAt(t, r.ast, base+"-b", "test")
+	if _, err := sipkeep.Drain(ctx, base); err != nil {
+		t.Fatal(err)
+	}
+	db := storetest.Migrated(t)
+	now := clk.now()
+	for _, q := range []string{
+		`INSERT INTO extensions (id, number, department_id, name, created_at, updated_at) VALUES (7, '203', 1, 'Carol Example', ?, ?)`,
+		`INSERT INTO devices (id, extension_id, name, kind, sip_password, created_at, updated_at) VALUES (41, 7, 'App', 'app', 'x', ?, ?)`,
+		`INSERT INTO devices (id, extension_id, name, kind, sip_password, created_at, updated_at) VALUES (42, 7, 'Desk', 'phone', 'x', ?, ?)`,
+	} {
+		if _, err := db.Exec(ctx, q, store.TimeValue(now), store.TimeValue(now)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 112 from the desk phone, over 59 minutes ago
+	ended := now.Add(-59 * time.Minute)
+	if _, err := db.Exec(ctx, `INSERT INTO calls (id, department_id, direction, from_extension_id, from_device_id, emergency, started_at, ended_at)
+		VALUES ('c-112', 1, 'outbound', '7', '42', 1, ?, ?)`, store.TimeValue(ended.Add(-time.Minute)), store.TimeValue(ended)); err != nil {
+		t.Fatal(err)
+	}
+	r.proxy.d.Store = db
+	clk.advance(moveQuiet + time.Second)
+	calls := readyToMove(r, clk)
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go r.proxy.MoveFromOldKeepers(runCtx, calls)
+	stays(t, r.proxy, "41", "the app moved within the hour after its extension's emergency call from the desk phone")
+	// An hour after that call it moves
+	clk.advance(2 * time.Minute)
+	if code := closeCode(t, c); code != CloseMoved {
+		t.Fatalf("after the hour the app did not move: close %d", code)
+	}
 }

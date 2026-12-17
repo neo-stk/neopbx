@@ -187,8 +187,9 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
     SIP request waits for its answer either way (one older than 32 seconds is over), the socket
     carried nothing for 2 seconds, Asterisk accepted the device's REGISTER on this socket, and
     the refresh cannot be due within 5 seconds. Only the first half of the time Asterisk granted
-    counts, as JsSIP refreshes at a random point after it. The device's last emergency call
-    must have ended over an hour ago.
+    counts, as JsSIP refreshes at a random point after it. The last emergency call of the
+    device, or of any device of its extension, must have ended over an hour ago: the emergency
+    services call the number back, which rings every device of the extension.
   - **The move:** the engine hears of it first. Then, under the socket's lock, the server checks
     that the socket is still idle and marks it moved, so no message of the client reaches
     Asterisk after that check. A request that came in between stops the move. It closes the
@@ -203,11 +204,14 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
     finish. The wait takes nothing from a ring group's, a queue's or an extension's ring time:
     their timer starts when the dial goes out. A dial of an emergency call never waits: it goes
     to the old contact at once, and the client goes back to the old keeper, which hands it over.
+    A call that becomes an emergency call sends its waiting dials out at once.
   - **A move that fails:** a client that comes back late still goes to the newer keeper within the
     old keeper's 30 seconds, unless a call went to its old contact meanwhile; then it goes back to
     the old keeper, which hands the call over. When Asterisk does not accept the REGISTER on the
     new keeper within 5 seconds, the server closes that socket with 4013 too, so the client comes
-    back to the old keeper while its connection is parked there. Either counts as a failed move,
+    back to the old keeper while its connection is parked there, unless the socket carries a call
+    (an INVITE went either way, a request other than the REGISTER waits, or the engine has the
+    device in a call): an INVITE needs no registration, and such a call stays. Either counts as a failed move,
     tried again after 10 minutes, then after 30, and then not until the server's next start,
     which the log says once.
   - Nothing on the socket dies with the move: the web caller and the apps keep no subscription or

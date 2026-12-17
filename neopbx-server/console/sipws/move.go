@@ -79,6 +79,9 @@ type MoveCalls interface {
 	FailsafeCallsUp(ctx context.Context) (bool, error)
 	DeviceMoving(ctx context.Context, deviceID string) (bool, error)
 	DeviceMoved(ctx context.Context, deviceID string) error
+	// DeviceInCall reports whether the engine has the device in a call; it
+	// changes nothing
+	DeviceInCall(ctx context.Context, deviceID string) (bool, error)
 }
 
 // PBXCalls is MoveCalls of the server's link to Asterisk; nil without one.
@@ -111,6 +114,10 @@ func (c pbxCalls) DeviceMoving(ctx context.Context, id string) (bool, error) {
 
 func (c pbxCalls) DeviceMoved(ctx context.Context, id string) error {
 	return c.s.DeviceMoved(ctx, id)
+}
+
+func (c pbxCalls) DeviceInCall(ctx context.Context, id string) (bool, error) {
+	return c.s.DeviceInCall(ctx, id)
 }
 
 // keeperMove is a device's move that may still end: until the old
@@ -234,6 +241,8 @@ func (p *Proxy) calmFor() time.Duration {
 func (p *Proxy) calm(ctx context.Context, calls MoveCalls) bool {
 	now := p.now()
 	calm := p.calmFor()
+	// Connected is the cheap first look; the hour after the last connect
+	// below covers it too
 	if now.Sub(p.started) < calm || !calls.Connected() {
 		return false
 	}
@@ -379,16 +388,19 @@ func (p *Proxy) moveAway(device string, l *link) bool {
 	return true
 }
 
-// emergencyRecently reports whether the device's last emergency call is
-// not over or ended within emergencyCallback. A failed look counts as
-// one.
+// emergencyRecently reports whether an emergency call of the device, or of
+// any device of its extension, is not over or ended within
+// emergencyCallback: the emergency services call the number back, which
+// rings every device of the extension. A failed look counts as one.
 func (p *Proxy) emergencyRecently(ctx context.Context, device string, now time.Time) bool {
 	if p.d == nil || p.d.Store == nil {
 		return false
 	}
 	var n int
-	err := p.d.Store.QueryRow(ctx, `SELECT COUNT(*) FROM calls WHERE emergency = 1 AND from_device_id = ?
-		AND (ended_at IS NULL OR ended_at > ?)`, device, store.TimeValue(now.Add(-emergencyCallback))).Scan(&n)
+	err := p.d.Store.QueryRow(ctx, `SELECT COUNT(*) FROM calls WHERE emergency = 1
+		AND (ended_at IS NULL OR ended_at > ?)
+		AND (from_device_id = ? OR from_extension_id IN (SELECT CAST(extension_id AS TEXT) FROM devices WHERE CAST(id AS TEXT) = ?))`,
+		store.TimeValue(now.Add(-emergencyCallback)), device, device).Scan(&n)
 	if err != nil {
 		logging.Logf("sipws", "WARN: device %s: could not look for its emergency calls, so it does not move: %v", device, err)
 		return true
@@ -411,7 +423,10 @@ func (p *Proxy) moveOf(deviceID, owner string) *keeperMove {
 // next socket goes back to the old keeper while its park lasts, where a
 // call that went to its old contact meanwhile is handed over. The next
 // try waits (moveRetries).
-func (p *Proxy) moveFailed(m *keeperMove, why string) {
+//
+// A device whose new socket carries a call stays there (back is false):
+// its call's dialog is on the new keeper.
+func (p *Proxy) moveFailed(m *keeperMove, why string, back bool) {
 	key := m.device + "\x00" + m.owner
 	p.moveMu.Lock()
 	if p.moves[key] == m {
@@ -431,12 +446,14 @@ func (p *Proxy) moveFailed(m *keeperMove, why string) {
 	m.finish()
 	// A keeper from before #2319 cannot say it parks the connection: the
 	// server remembers it for the device's return
-	p.keeperMu.Lock()
-	if p.attachedTo == nil {
-		p.attachedTo = map[string]keeperEntry{}
+	if back {
+		p.keeperMu.Lock()
+		if p.attachedTo == nil {
+			p.attachedTo = map[string]keeperEntry{}
+		}
+		p.attachedTo[key] = keeperEntry{socket: m.from, n: -1, parkedUntil: m.parkUntil}
+		p.keeperMu.Unlock()
 	}
-	p.attachedTo[key] = keeperEntry{socket: m.from, n: -1, parkedUntil: m.parkUntil}
-	p.keeperMu.Unlock()
 	if calls != nil {
 		_ = calls.DeviceMoved(context.Background(), m.device)
 	}
@@ -456,7 +473,7 @@ func (p *Proxy) moveAttached(m *keeperMove, socket string) bool {
 	if socket != m.from {
 		return true
 	}
-	p.moveFailed(m, "it came back to the old keeper")
+	p.moveFailed(m, "it came back to the old keeper", true)
 	return false
 }
 
@@ -472,19 +489,46 @@ func (p *Proxy) registerWaitFor() time.Duration {
 // watchRegister fails the move when Asterisk does not accept the REGISTER
 // on the new socket l in time: the device's contact is still the old one,
 // where its calls go. The new socket is closed with CloseMoved, so the
-// client comes back at once to the old keeper, inside the park.
+// client comes back at once to the old keeper, inside the park. A socket
+// that carries a call stays: an INVITE needs no registration, and a call
+// the client placed right after the move, an emergency call too, would
+// end with it.
 func (p *Proxy) watchRegister(m *keeperMove, device string, l *link) {
 	time.AfterFunc(p.registerWaitFor(), func() {
 		if m.over() {
 			return
 		}
-		p.moveFailed(m, "Asterisk did not accept its REGISTER on the new keeper in time")
+		why := "Asterisk did not accept its REGISTER on the new keeper in time"
+		if p.carriesCall(device, l) {
+			p.moveFailed(m, why+"; its call keeps the new socket", false)
+			return
+		}
+		p.moveFailed(m, why, true)
 		if !p.isOpen(device, l) {
 			return
 		}
 		l.setReason("moved")
 		l.closeBrowser(CloseMoved, "back to the connection before")
 	})
+}
+
+// carriesCall reports whether the socket carries a call: an INVITE went
+// either way on it, a request waits for its answer, or the engine has the
+// device in a call. A failed look counts as a call.
+func (p *Proxy) carriesCall(device string, l *link) bool {
+	if l.sip.busy(p.now()) {
+		return true
+	}
+	p.moveMu.Lock()
+	calls := p.calls
+	p.moveMu.Unlock()
+	if calls == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	in, err := calls.DeviceInCall(ctx, device)
+	return in || err != nil
 }
 
 // moveRegistered: Asterisk accepted the REGISTER of the device's socket l,
@@ -522,6 +566,41 @@ type sipState struct {
 	// registered is when Asterisk last accepted a REGISTER, for expires
 	registered time.Time
 	expires    time.Duration
+	// invite: an INVITE went either way on the socket
+	invite bool
+}
+
+// busy reports whether the socket carries a call or a request: an INVITE
+// went either way, or a request other than a REGISTER waits for its
+// answer.
+func (s *sipState) busy(now time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.pruneLocked(now)
+	if s.invite {
+		return true
+	}
+	for _, open := range []map[string]time.Time{s.fromClient, s.fromServer} {
+		for key := range open {
+			if !strings.HasSuffix(key, " REGISTER") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// pruneLocked drops requests older than SIP's timer B: their sender gave
+// them up, so one the client never answers (an OPTIONS it ignores) does
+// not keep the device in place for good.
+func (s *sipState) pruneLocked(now time.Time) {
+	for _, open := range []map[string]time.Time{s.fromClient, s.fromServer} {
+		for k, at := range open {
+			if now.Sub(at) > timerB {
+				delete(open, k)
+			}
+		}
+	}
 }
 
 // idle reports whether the socket's device may move at now: no request
@@ -532,16 +611,7 @@ type sipState struct {
 func (s *sipState) idle(now time.Time) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	// A request without an answer after SIP's timer B is given up by its
-	// sender: one the client never answers (an OPTIONS it ignores) does
-	// not keep the device in place for good
-	for _, open := range []map[string]time.Time{s.fromClient, s.fromServer} {
-		for k, at := range open {
-			if now.Sub(at) > timerB {
-				delete(open, k)
-			}
-		}
-	}
+	s.pruneLocked(now)
 	if len(s.fromClient) > 0 || len(s.fromServer) > 0 || now.Sub(s.last) < moveQuiet {
 		return false
 	}
@@ -564,6 +634,9 @@ func (s *sipState) saw(msg []byte, fromClient bool, now time.Time) bool {
 		s.fromClient, s.fromServer = map[string]time.Time{}, map[string]time.Time{}
 	}
 	s.last = now
+	if h.method == "INVITE" || h.cseqMethod == "INVITE" {
+		s.invite = true
+	}
 	key := h.callID + " " + h.cseq
 	if h.status == 0 {
 		if h.method == "ACK" {
