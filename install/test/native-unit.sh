@@ -937,6 +937,41 @@ SERVER_CHANGED=true
 check "a server the update started anyway is not started twice" "" "$(lk_apply)"
 SERVER_CHANGED=false
 
+# The meetings' ports: TCP held by another program stops, the UDP range
+# only warns (it overlaps the ports Linux gives outgoing sockets), and
+# NeoPBX's own processes count as free
+printf 'NEOPBX_MEETINGS=on\n' >"$env_file"
+mp_run() {
+	# shellcheck disable=SC2329 # the stubs run inside check_meeting_ports
+	(
+		main_pid() { case "$1" in "$ASTERISK_UNIT") echo 300 ;; *) echo 0 ;; esac; }
+		ss() {
+			case "$*" in
+			-Hltnp) printf '%s\n' "$mp_tcp" ;;
+			-Hlunp) printf '%s\n' "$mp_udp" ;;
+			-Hltnp*sport*|-Hlunp*sport*)
+				local q="$*"
+				printf '%s\n' "$mp_tcp" "$mp_udp" | grep -F ":${q##*:} "
+				;;
+			esac
+		}
+		check_meeting_ports
+	) 2>&1
+}
+mp_tcp="" mp_udp='UNCONN 0 0 0.0.0.0:50386 0.0.0.0:* users:(("resolver",pid=77,fd=3))'
+out=$(mp_run)
+check "another program's UDP port inside the media range warns and goes on" "0 yes" \
+	"$? $(grep -q 'other programs hold UDP 50386 (resolver)' <<<"$out" && echo yes || echo no)"
+mp_udp='UNCONN 0 0 0.0.0.0:50111 0.0.0.0:* users:(("asterisk",pid=300,fd=9))'
+out=$(mp_run)
+check "Asterisk's own UDP port in the range is no warning" "0 no" \
+	"$? $(grep -q 'other programs hold' <<<"$out" && echo yes || echo no)"
+mp_tcp='LISTEN 0 511 0.0.0.0:7881 0.0.0.0:* users:(("nginx",pid=12,fd=6))' mp_udp=""
+out=$(mp_run)
+check "another program on ICE's TCP port stops, naming it" "1 yes" \
+	"$? $(grep -q 'TCP 7881 (nginx)' <<<"$out" && echo yes || echo no)"
+printf '%s\n' "$kept_env" >"$env_file"
+
 # The count of live meetings
 # shellcheck disable=SC2329 # the stub runs inside meetings_live
 runuser() { echo " 3 "; }

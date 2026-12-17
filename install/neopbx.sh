@@ -1348,13 +1348,16 @@ check_meetings() {
 	fi
 }
 
-# check_meeting_ports: with meetings on, the ports LiveKit and the server's
-# listener for its events take are free; those NeoPBX's own LiveKit and
-# server hold already count as free
+# check_meeting_ports: with meetings on, the TCP ports LiveKit and the
+# server's listener for its events take are free; the processes of
+# NeoPBX's own units count as free. The UDP media range lies inside the
+# range Linux gives outgoing sockets (32768-60999), so a port another
+# program holds there for a moment only warns: LiveKit takes its media
+# ports per call within the range.
 check_meeting_ports() {
 	meetings_on || return 0
 	command -v ss >/dev/null 2>&1 || return 0
-	local sfu tcp_port events start end p tcp udp busy=() filter=(cat)
+	local sfu tcp_port events start end p tcp udp busy=() held=() filter=(cat) unit
 	sfu=$(env_get NEOPBX_MEETINGS_SFU_URL http://127.0.0.1:7880)
 	sfu=${sfu%/}
 	sfu=${sfu##*:}
@@ -1362,7 +1365,8 @@ check_meeting_ports() {
 	events=$(env_get NEOPBX_MEETINGS_EVENTS_PORT 3378)
 	start=$(env_get NEOPBX_MEETINGS_RTC_PORT_START 50000)
 	end=$(env_get NEOPBX_MEETINGS_RTC_PORT_END 50999)
-	for p in "$(main_pid "$LIVEKIT_UNIT")" "$(main_pid "$SERVER_UNIT")"; do
+	for unit in "$LIVEKIT_UNIT" "$SERVER_UNIT" "$ASTERISK_UNIT" "$KEEPER_UNIT"; do
+		p=$(main_pid "$unit")
 		[ "${p:-0}" = 0 ] && continue
 		[ "${filter[0]}" = cat ] && filter=(grep -vF)
 		filter+=(-e "pid=$p,")
@@ -1375,14 +1379,20 @@ check_meeting_ports() {
 	while read -r p; do
 		[ -n "$p" ] || continue
 		if [ "$p" -ge "$start" ] && [ "$p" -le "$end" ]; then
-			busy+=("UDP $p")
+			held+=("UDP $p$(port_holder UDP "$p")")
 		fi
 	done <<<"$udp"
 	if [ ${#busy[@]} -gt 0 ]; then
-		die "Another program uses ports the meetings need: ${busy[*]}." \
+		local named=() b
+		for b in "${busy[@]}"; do
+			# shellcheck disable=SC2086
+			named+=("$b$(port_holder $b)")
+		done
+		die "Another program uses ports the meetings need: ${named[*]}." \
 			"See which: ss -ltnup" \
 			"Or give the meetings other ports in $ENV_FILE (docs/meetings.md)."
 	fi
+	[ ${#held[@]} -eq 0 ] || warn "Inside the meetings' UDP range $start-$end other programs hold ${held[*]}; LiveKit uses the rest."
 	ok "Meeting ports free: TCP $sfu, $events (loopback), $tcp_port; UDP $start-$end"
 }
 
