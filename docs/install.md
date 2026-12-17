@@ -550,7 +550,10 @@ The installer:
    `/var/lib/neopbx/first-owner-password`, mode 0600, and nowhere else.
 
 A failed install says how to start again: `sudo bash /opt/neopbx/neopbx.sh uninstall --yes`, which
-keeps the data and the settings, then the install once more. Options: `--owner NAME`,
+keeps the data and the settings, then the install once more. When a command fails where the scripts
+(`install.sh`, `neopbx.sh`, `neopbx-docker.sh`) expect no failure, they stop with the line and the
+command and say that the fault is the installer's, not your system's: report those lines as an
+issue. Options: `--owner NAME`,
 `--no-setup`, `--timeout SECONDS`, `--yes`, `--any-os`. `--dir` is for Docker only: the native
 folders are fixed.
 

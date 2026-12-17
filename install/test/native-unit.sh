@@ -835,6 +835,28 @@ check "a refused setup names the code's file" yes "$(grep -q "with the setup cod
 unset -f curl
 
 
+# --- A command that fails where no check expects it (set -e) ---
+
+# fault_run SCRIPT BODY: BODY under the script's own settings and trap
+# shellcheck disable=SC2016 # the bodies run in that shell
+fault_run() {
+	bash -c 'set -Eeuo pipefail; . "$1"; trap_faults; eval "$2"' _ "$1" "$2" 2>&1
+}
+for script in "$install/neopbx.sh" ""; do
+	[ -n "$script" ] || continue
+	# shellcheck disable=SC2016
+	out=$(fault_run "$script" 'probe() { local x; x=$(false); echo "$x"; }; probe')
+	rc=$?
+	# shellcheck disable=SC2016 # the text the script prints
+	check "$(basename "$script"): an unexpected failure says the line and that the installer is at fault" "1 yes" \
+		"$rc $(grep -q 'stopped at line [0-9]*: x=$(false) failed' <<<"$out" && grep -q 'This is a fault in the installer, not in your system' <<<"$out" && echo yes || echo no)"
+	# shellcheck disable=SC2016
+	out=$(fault_run "$script" 'told() { die "a reason"; }; x=$(told)')
+	rc=$?
+	check "$(basename "$script"): an error the script told inside \$(...) gets no fault report on top" "1 yes no" \
+		"$rc $(grep -q 'ERROR: a reason' <<<"$out" && echo yes || echo no) $(grep -q 'fault in the installer' <<<"$out" && echo yes || echo no)"
+done
+
 if [ "$failures" -gt 0 ]; then
 	printf '\n%d failed\n' "$failures"
 	exit 1
