@@ -87,11 +87,19 @@ type adoptSnapshot struct {
 	// Holder is the channel of the party who holds a talking call through
 	// the API, out of its bridge; MOH says the bridge plays music on hold
 	// (that hold, or a blind transfer whose target rings).
-	Holder    string        `json:"holder,omitempty"`
-	MOH       bool          `json:"moh,omitempty"`
-	Flags     adoptFlags    `json:"flags"`
-	Limit     time.Duration `json:"limit,omitempty"`
-	LimitEnds time.Time     `json:"limit_ends,omitzero"`
+	Holder string `json:"holder,omitempty"`
+	MOH    bool   `json:"moh,omitempty"`
+	// Plain: the call rings through the engine's own ringer, not the
+	// destination's (a parked call that comes back, the ring-back after a
+	// blind transfer), and is rebuilt so. RingBack is the extension a blind
+	// transfer rings again when its target does not answer; Shown is who
+	// the transferred party shows as on phones dialled later.
+	Plain     bool            `json:"plain,omitempty"`
+	RingBack  string          `json:"ring_back,omitempty"`
+	Shown     *asterisk.Party `json:"shown,omitempty"`
+	Flags     adoptFlags      `json:"flags"`
+	Limit     time.Duration   `json:"limit,omitempty"`
+	LimitEnds time.Time       `json:"limit_ends,omitzero"`
 	// Dest is where a ringing call goes, and RingEnds when its ring time
 	// runs out: a call nobody answered goes on as it would have (to
 	// voicemail).
@@ -312,6 +320,11 @@ func (c *Call) keepForAdoption() {
 		_, ends, tones, _ := r.RingingLegs()
 		dest := c.dest
 		s.Dest, s.RingEnds, s.Tones = &dest, ends, tones
+		_, s.Plain = r.(*RingExtension)
+		if c.afterGiveUp != nil {
+			s.RingBack = c.ringBackTo
+		}
+		s.Shown = c.shown
 	}
 	if state == adoptTalking {
 		for _, comp := range c.companions {
@@ -912,18 +925,43 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 			// The destination's own ringer takes the ringing legs over, so
 			// a decline, the ring time and what follows no answer (the
 			// status rules, voicemail) go as without the restart
-			if !c.rec.Emergency && e.cfg.Route != nil {
-				if r, ok := e.cfg.Route(c, c.dest).(RingTakeover); ok {
-					c.app = r
-					c.Logger().Info("took over a call that rang at the start", "legs", len(legs)-1, "app", r.Name())
-					r.TakeOver(c, legs[1:], s.RingEnds, s.Tones)
-					if !c.ended {
-						c.dirty = true
-						c.publish(LiveCallChanged)
-						c.save()
-					}
-					return ""
+			c.shown = s.Shown
+			if s.RingBack != "" {
+				// The transferrer is rung again when the target does not
+				// answer, as without the restart
+				ctx, cancel := e.command()
+				u, err := c.Directory().Extension(ctx, s.RingBack)
+				cancel()
+				if err == nil {
+					r := c.caller
+					c.ringBackTo = u.ID
+					c.afterGiveUp = func(Outcome) Application { return c.ringBack(u, r) }
 				}
+			}
+			var ringer RingTakeover
+			switch {
+			case s.Plain:
+				// The engine's own ringer, as before the restart: not the
+				// extension's status rules
+				t := c.dest.Extension.RingTimeout
+				if t <= 0 {
+					t = e.cfg.RingTimeout
+				}
+				ringer = NewRingExtension(c.dest.Extension, t)
+			case e.cfg.Route != nil:
+				ringer, _ = e.cfg.Route(c, c.dest).(RingTakeover)
+			}
+			if !c.rec.Emergency && ringer != nil {
+				r := ringer
+				c.app = r
+				c.Logger().Info("took over a call that rang at the start", "legs", len(legs)-1, "app", r.Name())
+				r.TakeOver(c, legs[1:], s.RingEnds, s.Tones)
+				if !c.ended {
+					c.dirty = true
+					c.publish(LiveCallChanged)
+					c.save()
+				}
+				return ""
 			}
 		}
 		ring := &adoptedRing{}

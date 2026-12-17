@@ -396,6 +396,9 @@ type Call struct {
 	// afterGiveUp is asked when an application gives up after a blind
 	// transfer, before the call ends: it rings the transferrer again.
 	afterGiveUp func(outcome Outcome) Application
+	// ringBackTo is the extension afterGiveUp rings again, for the
+	// adoption snapshot.
+	ringBackTo string
 	// bridgePath holds the ids of the servers a call that came in over a
 	// bridge passed (bridge.go).
 	bridgePath []string
