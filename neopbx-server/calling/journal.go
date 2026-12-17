@@ -85,6 +85,13 @@ func NewJournal(db *store.DB) *Journal {
 // full.
 func (j *Journal) Dropped() int64 { return j.dropped.Load() }
 
+// Pending is how many calls wait in the queue to be written.
+func (j *Journal) Pending() int {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return len(j.order)
+}
+
 // Refused is how many call versions were skipped because the database
 // refused them.
 func (j *Journal) Refused() int64 { return j.refused.Load() }

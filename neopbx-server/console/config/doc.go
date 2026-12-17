@@ -57,7 +57,8 @@
 //	NEOPBX_METRICS_TOKEN         (none)              Bearer token that may read GET /metrics without signing in.
 //	NEOPBX_METRICS_RUNTIME       on                  go_* and process_* metrics.
 //	NEOPBX_METRICS_HTTP          on                  neopbx_http_*: requests by route pattern and status class.
-//	NEOPBX_METRICS_DB            on                  neopbx_db_*: the store's connections.
+//	NEOPBX_METRICS_DB            on                  neopbx_db_* and neopbx_call_journal_*: the store's
+//	                                                 connections and the call journal.
 //	NEOPBX_METRICS_AUTH          on                  neopbx_auth_*: sign-ins.
 //	NEOPBX_METRICS_EVENTS        on                  neopbx_events_*: the event bus.
 //	NEOPBX_METRICS_JOBS          on                  neopbx_job_*: background jobs.

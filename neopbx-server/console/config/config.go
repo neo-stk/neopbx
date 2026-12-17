@@ -67,7 +67,7 @@ var Settings = []Setting{
 	{Env: "NEOPBX_METRICS_TOKEN", About: "Bearer token that may read GET /metrics without signing in."},
 	{Env: "NEOPBX_METRICS_RUNTIME", Default: "on", About: "Go runtime and process metrics (go_*, process_*)."},
 	{Env: "NEOPBX_METRICS_HTTP", Default: "on", About: "Requests by route and status (neopbx_http_*)."},
-	{Env: "NEOPBX_METRICS_DB", Default: "on", About: "The store's connections (neopbx_db_*)."},
+	{Env: "NEOPBX_METRICS_DB", Default: "on", About: "The store's connections and the call journal (neopbx_db_*, neopbx_call_journal_*)."},
 	{Env: "NEOPBX_METRICS_AUTH", Default: "on", About: "Sign-ins (neopbx_auth_*)."},
 	{Env: "NEOPBX_METRICS_EVENTS", Default: "on", About: "The event bus (neopbx_events_*)."},
 	{Env: "NEOPBX_METRICS_JOBS", Default: "on", About: "Background jobs (neopbx_job_*)."},

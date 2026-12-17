@@ -180,6 +180,48 @@ func (c *Collector) SetEventSource(src EventSource) {
 	c.reg.MustRegister(eventsCollector{src})
 }
 
+// JournalSource is the call journal's counts (calling.Journal): the call
+// versions it dropped while its queue was full, those the database
+// refused, and the calls that wait to be written (#286).
+type JournalSource interface {
+	Dropped() int64
+	Refused() int64
+	Pending() int
+}
+
+var (
+	journalDroppedDesc = prometheus.NewDesc("neopbx_call_journal_dropped_total",
+		"Call versions the call journal dropped because its queue was full", nil, nil)
+	journalRefusedDesc = prometheus.NewDesc("neopbx_call_journal_refused_total",
+		"Call versions the call journal skipped because the database refused them", nil, nil)
+	journalPendingDesc = prometheus.NewDesc("neopbx_call_journal_pending",
+		"Calls that wait in the call journal's queue to be written", nil, nil)
+)
+
+type journalCollector struct{ src JournalSource }
+
+func (c journalCollector) Describe(ch chan<- *prometheus.Desc) {
+	ch <- journalDroppedDesc
+	ch <- journalRefusedDesc
+	ch <- journalPendingDesc
+}
+
+func (c journalCollector) Collect(ch chan<- prometheus.Metric) {
+	ch <- prometheus.MustNewConstMetric(journalDroppedDesc, prometheus.CounterValue, float64(c.src.Dropped()))
+	ch <- prometheus.MustNewConstMetric(journalRefusedDesc, prometheus.CounterValue, float64(c.src.Refused()))
+	ch <- prometheus.MustNewConstMetric(journalPendingDesc, prometheus.GaugeValue, float64(c.src.Pending()))
+}
+
+// SetJournalSource adds the call journal's counts to the database group
+// (NEOPBX_METRICS_DB): what it writes goes to the database. A no-op while
+// the group is off. Call it once.
+func (c *Collector) SetJournalSource(src JournalSource) {
+	if c == nil || !c.settings.DB || src == nil {
+		return
+	}
+	c.reg.MustRegister(journalCollector{src})
+}
+
 // JobMetrics are the background jobs' runs.
 type JobMetrics struct {
 	runs        *prometheus.CounterVec
