@@ -51,6 +51,18 @@ class SipUaConfig {
   final int restartRetries;
 }
 
+/// The close a server sends when it restarts while the SIP keeper holds the
+/// client's connection to the phone system (4012, docs/web-caller.md): the
+/// registration and the calls wait in the keeper, so the client reconnects
+/// at once and keeps the phone ready (#2311). Every other close, going away
+/// (1001) included, is a lost connection.
+const int sipCloseRestartHeld = 4012;
+
+/// The close a client sends when it gives up a socket that stalled and opens
+/// a new one at once (4010): the server leaves the connection to the phone
+/// system to the keeper for the new socket instead of ending it (#2311).
+const int sipCloseComingBack = 4010;
+
 /// A step of a socket's start, for the log: where a connect or a
 /// registration stalled (#2311).
 enum SipStep {
@@ -66,7 +78,7 @@ enum SipStep {
   /// No answer within the registration's timeout: a fresh socket follows.
   registerStalled,
 
-  /// The server closed the socket as going away (1001): it restarts.
+  /// The server restarts and the SIP keeper holds the connection (4012).
   serverRestart,
 }
 
@@ -228,6 +240,10 @@ abstract interface class SipUserAgent {
   /// Each [SipStep] of a socket's start, with its milliseconds and, for an
   /// answer, its status.
   set onStep(void Function(SipStep step, int ms, int? status)? handler);
+
+  /// Whether the socket to the server is open: during a server's restart the
+  /// phone stays registered while it is not (#2311).
+  bool get isConnected;
 
   /// Starts connecting and registering.
   void start();

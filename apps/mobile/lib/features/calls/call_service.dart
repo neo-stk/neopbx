@@ -1496,9 +1496,15 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
   /// none can (P158d (3)).
   Future<_SystemSlot?> _slotForEmergency() async {
     final active = _activeSlot();
-    final order = [?active, ..._slots.values.where((s) => !identical(s, active))];
+    // A phone system in a server's restart whose socket is still down counts
+    // as not registered, at once: an emergency call never waits for the
+    // reconnect (#2311)
+    final order = [
+      ?active,
+      ..._slots.values.where((s) => !identical(s, active)),
+    ].where((s) => s.engine.canPlaceCalls || s.engine.state.registration != ce.RegistrationState.registered).toList();
     for (final s in order) {
-      if (s.engine.state.registration == ce.RegistrationState.registered) return s;
+      if (s.engine.canPlaceCalls) return s;
     }
     if (order.isEmpty) return null;
     final found = Completer<_SystemSlot?>();
@@ -1666,16 +1672,19 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       }
       unawaited(_lookupAndRefreshParty(slot, key, target));
       return engineCallId;
-    } on ce.CallEngineException catch (e) {
+    } on Object catch (error) {
+      // Every failure to place a call ends here, emergency calls' notice
+      // included: none escapes the call path (#2311)
+      final code = error is ce.CallEngineException ? error.code : ce.CallEngineErrorCode.network;
       if (existingTelecomCallId != null) {
         await _safeEndTelecom(existingTelecomCallId, tc.TelecomEndReason.failed);
       }
       if (emergencyCall) return null;
-      if (e.code == ce.CallEngineErrorCode.microphoneDenied || e.code == ce.CallEngineErrorCode.microphoneUnavailable) {
+      if (code == ce.CallEngineErrorCode.microphoneDenied || code == ce.CallEngineErrorCode.microphoneUnavailable) {
         _microphoneAllowed = false;
         _emitNotice(const CallNotice(kind: CallNoticeKind.microphoneDenied));
       } else {
-        _emitRegistrationError(e.code);
+        _emitRegistrationError(code);
       }
       return null;
     }

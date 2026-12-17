@@ -218,6 +218,13 @@ class CallEngine {
     sync: true,
   );
 
+  /// Whether a call can go out now: registered, and not in a server's
+  /// restart with the socket still down. An emergency call never waits for
+  /// the socket (#2311).
+  bool get canPlaceCalls =>
+      _registration == RegistrationState.registered &&
+      (!_restarting || (_ua?.isConnected ?? false));
+
   /// Each step of a SIP socket's start, for the log: where a connect or a
   /// registration stalled, and the server's restarts (#2311).
   Stream<({SipStep step, int ms, int? status})> get sipSteps =>
@@ -367,7 +374,13 @@ class CallEngine {
         }
       }
       await pc.close();
-      rethrow;
+      // Every failure to place a call is one the app handles: never a SIP
+      // client's own exception (#2311)
+      if (e is CallEngineException) rethrow;
+      throw CallEngineException(
+        CallEngineErrorCode.network,
+        'The call could not be placed: $e',
+      );
     }
 
     call ??= _registerCall(
@@ -866,7 +879,15 @@ class CallEngine {
       _setRegistration(RegistrationState.registering, clearError: true);
     };
     ua.onStep = (step, ms, status) {
-      if (isMine() && !_stepController.isClosed) {
+      if (!isMine()) {
+        return;
+      }
+      // A socket that stalled after a restart is given up: from here it is
+      // a lost connection, and calls recover as after one (#2311)
+      if (step == SipStep.registerStalled) {
+        _endRestartGrace();
+      }
+      if (!_stepController.isClosed) {
         _stepController.add((step: step, ms: ms, status: status));
       }
     };
@@ -1052,10 +1073,19 @@ class CallEngine {
   }
 
   void _handleSocketLost(int closeCode, [String reason = '']) {
-    // The server goes away (1001): a restart or an update. The SIP keeper
-    // holds Asterisk's side and the registration, and the socket opens again
-    // within seconds: the phone stays ready, and calls go on (#2311).
-    if (closeCode == 1001 &&
+    final fatal = _fatalCloseErrors[closeCode];
+    final authHandshakeRefused =
+        reason.startsWith('HTTP 401:') || reason.startsWith('HTTP 403:');
+    // A final close (replaced, signed out, removed) or a refused sign-in
+    // ends a server's restart at once, with its own state (#2311)
+    if (fatal != null || authHandshakeRefused) {
+      _endRestartGrace();
+    }
+    // The server restarts and the SIP keeper holds this device's connection
+    // and its registration (4012): the socket opens again within seconds, so
+    // the phone stays ready and calls go on (#2311). Any other close,
+    // going away (1001) included, is a lost connection.
+    if (closeCode == sipCloseRestartHeld &&
         (_registration == RegistrationState.registered || _restarting)) {
       _restartGraceTimer ??= Timer(_config.restartGrace, _restartTooLong);
       return;
@@ -1065,7 +1095,6 @@ class CallEngine {
     if (_restarting) {
       return;
     }
-    final fatal = _fatalCloseErrors[closeCode];
     if (fatal != null) {
       if (fatal == CallEngineErrorCode.deviceRemoved) {
         _credentials = null;
@@ -1086,8 +1115,6 @@ class CallEngine {
       RegistrationState.reconnecting,
       error: CallEngineErrorCode.network,
     );
-    final authHandshakeRefused =
-        reason.startsWith('HTTP 401:') || reason.startsWith('HTTP 403:');
     if (authHandshakeRefused ||
         _consecutiveFailures >= _config.refetchCredentialsAfterFailures) {
       unawaited(_refreshCredentials(afterRefusal: false));

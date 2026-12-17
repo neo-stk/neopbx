@@ -76,6 +76,9 @@ class FakeSipSocket implements SipSocket {
 
   final List<String> sentFrames = <String>[];
 
+  /// The code the client closed the socket with, if it did.
+  int? clientCloseCode;
+
   @override
   bool get isOpen => _open;
 
@@ -125,6 +128,7 @@ class FakeSipSocket implements SipSocket {
       }
     }
     _open = false;
+    clientCloseCode = code;
     _onClientClose?.call(this, code, reason);
     if (!_done.isCompleted) {
       _done.complete(SipSocketCloseEvent(code: code, reason: reason));

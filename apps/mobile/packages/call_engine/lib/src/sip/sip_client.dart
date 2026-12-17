@@ -87,8 +87,15 @@ class SipClient implements SipUserAgent {
   bool _awaitingFirstAnswer = false;
   bool _firstRegisterSent = false;
   Timer? _firstAnswerTimer;
-  // Quick reconnects left after the server said it goes away (1001)
+  // Quick reconnects left after the server restarted with the keeper (4012)
   int _restartRetriesLeft = 0;
+  // The server restarts and the keeper holds this device: calls placed
+  // meanwhile wait for the socket (#2311)
+  bool _restarting = false;
+  final List<Completer<bool>> _socketWaiters = <Completer<bool>>[];
+  // How long the next socket waits for its REGISTER's first answer: doubled
+  // after each stall, so a slow link still registers (#2311)
+  late Duration _stallTimeout = _config.registerAnswerTimeout;
 
   final Map<String, _ClientTransaction> _transactions =
       <String, _ClientTransaction>{};
@@ -115,6 +122,32 @@ class SipClient implements SipUserAgent {
 
   @override
   void Function(SipStep step, int ms, int? status)? onStep;
+
+  @override
+  bool get isConnected => _socket?.isOpen ?? false;
+
+  /// Settles every call waiting for the socket during a restart.
+  void _settleSocketWaiters(bool open) {
+    final waiters = List<Completer<bool>>.of(_socketWaiters);
+    _socketWaiters.clear();
+    for (final w in waiters) {
+      if (!w.isCompleted) w.complete(open);
+    }
+  }
+
+  /// Waits at most [limit] for the socket during a server's restart: true
+  /// once it is open, false when it did not open in time or the restart
+  /// ended without it.
+  Future<bool> _waitForSocket(Duration limit) {
+    if (isConnected) return Future<bool>.value(true);
+    if (!_restarting || _stopped) return Future<bool>.value(false);
+    final waiter = Completer<bool>();
+    _socketWaiters.add(waiter);
+    return waiter.future.timeout(limit, onTimeout: () {
+      _socketWaiters.remove(waiter);
+      return false;
+    });
+  }
 
   void _step(SipStep step, [int? status]) {
     final ms = _stepWatch.elapsedMilliseconds;
@@ -166,6 +199,7 @@ class SipClient implements SipUserAgent {
     _abandonIfSlow = false;
     _connectGeneration++;
     _cancelTimers();
+    _endRestart();
 
     // Terminate any open call sessions cleanly before closing the socket.
     final sessions = _sessionsByCallId.values.toList();
@@ -226,7 +260,11 @@ class SipClient implements SipUserAgent {
   /// [waitForClose] false: the old socket is dead, so the next one opens
   /// without waiting for a close handshake its peer cannot answer (dart:io
   /// waits up to 5 seconds for it, #1436).
-  void _reconnect({bool waitForClose = true}) {
+  void _reconnect({
+    bool waitForClose = true,
+    int code = 1000,
+    String reason = 'network changed',
+  }) {
     if (_stopped || !_started) {
       return;
     }
@@ -241,7 +279,14 @@ class SipClient implements SipUserAgent {
       return;
     }
     _connectGeneration++;
-    unawaited(_reconnectSequence(_connectGeneration, waitForClose: waitForClose));
+    unawaited(
+      _reconnectSequence(
+        _connectGeneration,
+        waitForClose: waitForClose,
+        code: code,
+        reason: reason,
+      ),
+    );
   }
 
   @override
@@ -309,9 +354,14 @@ class SipClient implements SipUserAgent {
     unawaited(_openSocket());
   }
 
-  Future<void> _reconnectSequence(int generation, {bool waitForClose = true}) async {
+  Future<void> _reconnectSequence(
+    int generation, {
+    bool waitForClose = true,
+    int code = 1000,
+    String reason = 'network changed',
+  }) async {
     final hadSocket = _socket != null;
-    final closing = _closeCurrentSocket(1000, 'network changed');
+    final closing = _closeCurrentSocket(code, reason);
     if (waitForClose) {
       await closing;
     } else {
@@ -336,7 +386,10 @@ class SipClient implements SipUserAgent {
     String localSdpOffer, {
     void Function(SipCallSession session)? onCreated,
   }) async {
-    if (_stopped || _socket == null || !_socket!.isOpen) {
+    // During a server's restart the call waits for the socket (#2311); else a
+    // closed socket fails it at once
+    final waitForSocket = !_stopped && !isConnected && _restarting;
+    if (_stopped || (!isConnected && !waitForSocket)) {
       throw const SipTransactionException('SIP WebSocket is not connected');
     }
     final callId = _randomToken(20);
@@ -356,7 +409,11 @@ class SipClient implements SipUserAgent {
     );
     _sessionsByCallId[callId] = session;
     onCreated?.call(session);
-    session._sendInitialInvite(localSdpOffer);
+    if (waitForSocket) {
+      unawaited(_inviteWhenBack(session, localSdpOffer));
+    } else {
+      session._sendInitialInvite(localSdpOffer);
+    }
     return session;
   }
 
@@ -403,14 +460,13 @@ class SipClient implements SipUserAgent {
       _connecting = false;
       _reconnectAttempt = 0;
       _restartRetriesLeft = 0;
+      _restarting = false;
       _step(SipStep.socketOpen);
       _awaitingFirstAnswer = true;
       _firstRegisterSent = false;
       _firstAnswerTimer?.cancel();
-      _firstAnswerTimer = Timer(
-        _config.registerAnswerTimeout,
-        () => _registerStalled(socket),
-      );
+      _firstAnswerTimer = Timer(_stallTimeout, () => _registerStalled(socket));
+      _settleSocketWaiters(true);
       _messageSub = socket.messages.listen(_handleRawFrame);
       _startKeepAlive();
       onConnected?.call();
@@ -472,14 +528,17 @@ class SipClient implements SipUserAgent {
     if (_stopped) {
       return;
     }
-    // The server goes away (1001): it restarts or updates. Asterisk's side
-    // of the connection waits in the SIP keeper, and the registration with
-    // it: the socket opens again at once and often, without a backoff
-    // (#2311).
-    final restart = event.code == 1001;
+    // The server restarts and the SIP keeper holds this device's
+    // connection to Asterisk (4012), and the registration with it: the
+    // socket opens again at once and often, without a backoff (#2311). Any
+    // other close is a lost connection.
+    final restart = event.code == sipCloseRestartHeld;
     if (restart) {
       _step(SipStep.serverRestart);
       _restartRetriesLeft = _config.restartRetries;
+      _restarting = true;
+    } else if (_fatalCloseCodes.contains(event.code)) {
+      _endRestart();
     }
     if (wasRegistered && !restart) {
       onUnregistered?.call();
@@ -492,16 +551,58 @@ class SipClient implements SipUserAgent {
     _scheduleReconnect();
   }
 
+  /// How long a call placed during a server's restart waits for the socket
+  /// before it fails (#2311).
+  static const Duration callWaitsForSocket = Duration(seconds: 5);
+
+  /// Sends a call's INVITE once the socket is back after a server's restart,
+  /// or ends the call as a connection error when it does not come in time.
+  Future<void> _inviteWhenBack(_SipClientSession session, String offer) async {
+    final open = await _waitForSocket(callWaitsForSocket);
+    if (session._ended) {
+      return;
+    }
+    if (open) {
+      session._sendInitialInvite(offer);
+      return;
+    }
+    session._finish(
+      const SipSessionEnd(
+        originator: SipEndOriginator.system,
+        cause: 'connection_error',
+      ),
+    );
+  }
+
+  /// The restart is over without the socket: calls that waited for it fail.
+  void _endRestart() {
+    _restarting = false;
+    _restartRetriesLeft = 0;
+    _settleSocketWaiters(false);
+  }
+
   /// The socket opened but its first REGISTER had no answer in time: a
   /// fresh socket takes over instead of waiting on one that answers nothing
-  /// (#2311).
+  /// (#2311). Never while a call is up: its dialog is on this socket. The
+  /// socket is given up with [sipCloseComingBack], so the server leaves the
+  /// connection to Asterisk to the SIP keeper for the new socket.
   void _registerStalled(SipSocket socket) {
     if (_stopped || !identical(_socket, socket) || !_awaitingFirstAnswer) {
       return;
     }
+    if (_sessionsByCallId.values.any((s) => !s._ended)) {
+      return;
+    }
     _awaitingFirstAnswer = false;
     _step(SipStep.registerStalled);
-    _reconnect(waitForClose: false);
+    final doubled = _stallTimeout * 2;
+    const cap = Duration(seconds: 48);
+    _stallTimeout = doubled > cap ? cap : doubled;
+    _reconnect(
+      waitForClose: false,
+      code: sipCloseComingBack,
+      reason: 'a new socket follows',
+    );
   }
 
   void _scheduleReconnect() {
@@ -511,10 +612,14 @@ class SipClient implements SipUserAgent {
     final exponent = min(_reconnectAttempt, 10);
     var delayMs = min(minMs * (1 << exponent), maxMs);
     if (_restartRetriesLeft > 0) {
-      // The server comes back within seconds: look every half second
+      // The server comes back within seconds: look every half second, a
+      // little apart for each app so they do not all knock at once
       _restartRetriesLeft--;
-      delayMs = _config.restartRetry.inMilliseconds;
+      delayMs = (_config.restartRetry.inMilliseconds *
+              (0.75 + 0.5 * _random.nextDouble()))
+          .round();
     } else {
+      if (_restarting) _endRestart();
       _reconnectAttempt++;
     }
     _reconnectTimer = Timer(Duration(milliseconds: delayMs), () {
@@ -598,6 +703,7 @@ class SipClient implements SipUserAgent {
       if (response.isSuccess) {
         _registered = true;
         _registerRetryAttempt = 0;
+        _stallTimeout = _config.registerAnswerTimeout;
         final granted = _parseRegisterExpires(
           response,
           fallbackSeconds: _config.registerExpires.inSeconds,

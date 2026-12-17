@@ -654,7 +654,7 @@ void main() {
     });
 
     test(
-        'a server restart (1001) keeps the phone ready and registers again '
+        'a server restart (4012, the keeper holds it) keeps the phone ready and registers again '
         'within seconds, without a backoff (#2311)', () {
       fakeAsync((async) {
         final h = _TestHarness(
@@ -670,7 +670,7 @@ void main() {
 
         // The server stops for an update and is back after about two seconds
         h.server.failNextConnects = 3;
-        h.server.activeSocket!.closeFromServer(1001, 'the server stops');
+        h.server.activeSocket!.closeFromServer(sipCloseRestartHeld, 'the server restarts');
         async.flushMicrotasks();
         async.elapse(const Duration(milliseconds: 1600));
         expect(h.engine.state.registration, RegistrationState.registered);
@@ -700,13 +700,178 @@ void main() {
         unawaited(h.engine.start());
         async.flushMicrotasks();
         h.server.failNextConnects = 1000;
-        h.server.activeSocket!.closeFromServer(1001, 'the server stops');
+        h.server.activeSocket!.closeFromServer(sipCloseRestartHeld, 'the server restarts');
         async.flushMicrotasks();
         async.elapse(const Duration(seconds: 29));
         expect(h.engine.state.registration, RegistrationState.registered);
         async.elapse(const Duration(seconds: 2));
         expect(h.engine.state.registration, RegistrationState.reconnecting);
         expect(h.engine.state.error, CallEngineErrorCode.network);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a plain going away (1001, no keeper) is a lost connection: the phone '
+        'shows reconnecting and a live call recovers (#2311 review B4)', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 17, 13)).now(),
+        );
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        late String callId;
+        unawaited(h.engine.dial('201').then((id) => callId = id));
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 4));
+        expect(h.engine.state.callById(callId)?.state, CallState.answered);
+        h.server.failNextConnects = 1000;
+        h.server.activeSocket!.closeFromServer(1001, 'the server stops');
+        async.flushMicrotasks();
+        expect(h.engine.state.registration, RegistrationState.reconnecting);
+        expect(h.engine.state.callById(callId)?.state, CallState.reconnecting);
+        expect(h.engine.canPlaceCalls, isFalse);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a final close in a restart ends it at once with its own state: '
+        'replaced (4000) is not left as reconnecting (#2311 review B2)', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 17, 13)).now(),
+        );
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        // The server is back, but its first answer does not come
+        h.server.silentNextSockets = 1;
+        h.server.activeSocket!.closeFromServer(sipCloseRestartHeld, 'the server restarts');
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 1));
+        expect(h.engine.state.registration, RegistrationState.registered);
+        // Another app of the device takes over
+        h.server.activeSocket!.closeFromServer(4000, 'replaced');
+        async.flushMicrotasks();
+        expect(h.engine.state.registration, RegistrationState.failed);
+        expect(h.engine.state.error, CallEngineErrorCode.replaced);
+        async.elapse(const Duration(seconds: 40));
+        expect(h.engine.state.registration, RegistrationState.failed);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a sign-in refused at the handshake in a restart ends it and asks '
+        'for credentials again (#2311 review B2)', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 17, 13)).now(),
+        );
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        final fetched = h.credentials.fetchCount;
+        h.server.nextConnectError = const SipSocketConnectException(
+          'not upgraded',
+          httpStatus: 401,
+        );
+        h.server.failNextConnects = 0;
+        h.server.activeSocket!.closeFromServer(sipCloseRestartHeld, 'the server restarts');
+        async.flushMicrotasks();
+        async.elapse(const Duration(milliseconds: 700));
+        expect(h.engine.state.registration, isNot(RegistrationState.registered),
+            reason: 'a refused device showed as ready');
+        expect(h.credentials.fetchCount, greaterThan(fetched));
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a call placed in a restart waits for the socket and goes out once it '
+        'is back (#2311 review B1)', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 17, 13)).now(),
+        );
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        h.server.failNextConnects = 2;
+        h.server.activeSocket!.closeFromServer(sipCloseRestartHeld, 'the server restarts');
+        async.flushMicrotasks();
+        expect(h.engine.canPlaceCalls, isFalse);
+        String? callId;
+        Object? failed;
+        unawaited(h.engine.dial('201').then((id) => callId = id, onError: (Object e) => failed = e));
+        async.elapse(const Duration(seconds: 4));
+        expect(failed, isNull);
+        expect(h.engine.canPlaceCalls, isTrue);
+        expect(h.engine.state.callById(callId!)?.state, CallState.answered);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a call placed in a restart that does not come back in 5 seconds '
+        'ends as not placed, never as an exception (#2311 review B1)', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 17, 13)).now(),
+        );
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        h.server.failNextConnects = 1000;
+        h.server.activeSocket!.closeFromServer(sipCloseRestartHeld, 'the server restarts');
+        async.flushMicrotasks();
+        String? callId;
+        Object? failed;
+        unawaited(h.engine.dial('201').then((id) => callId = id, onError: (Object e) => failed = e));
+        async.elapse(const Duration(seconds: 3));
+        expect(failed, isNull);
+        expect(h.engine.state.callById(callId!)?.state, CallState.dialing,
+            reason: 'the call shows as calling while it waits');
+        async.elapse(const Duration(seconds: 6));
+        expect(failed, isNull, reason: 'an exception escaped: $failed');
+        final snap = h.engine.state.callById(callId!);
+        expect(snap == null || snap.isEnded, isTrue, reason: 'the call still waits: $snap');
+        expect(h.server.receivedMessages.where((m) => m is SipRequest && m.method == 'INVITE'), isEmpty);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'the 6 second rule waits while a call is up, so a call that came '
+        'through a restart is not cut (#2311 review B3)', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 17, 13)).now(),
+        );
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        late String callId;
+        unawaited(h.engine.dial('201').then((id) => callId = id));
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 4));
+        expect(h.engine.state.callById(callId)?.state, CallState.answered);
+        h.server.silentNextSockets = 1;
+        h.server.activeSocket!.closeFromServer(sipCloseRestartHeld, 'the server restarts');
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 1));
+        final connects = h.server.connectCount;
+        async.elapse(const Duration(seconds: 10));
+        expect(h.server.connectCount, connects, reason: 'the socket with the call on it was given up');
+        expect(h.engine.state.callById(callId)?.state, CallState.answered);
 
         unawaited(h.dispose());
         async.flushMicrotasks();
@@ -745,6 +910,9 @@ void main() {
           ]),
         );
         expect(steps.last.status, 401, reason: 'the first answer is the challenge');
+        // Given up as coming back, so the keeper keeps its connection for the
+        // new socket (review B3)
+        expect(h.server.sockets.first.clientCloseCode, sipCloseComingBack);
 
         unawaited(stepSub.cancel());
         unawaited(h.dispose());

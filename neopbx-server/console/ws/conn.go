@@ -57,6 +57,10 @@ type Conn struct {
 	// server's context would drop the socket before its close goes out
 	readCtx    context.Context
 	readCancel context.CancelFunc
+	// stopCode and stopReason are the close the client gets when the server
+	// stops: going away (1001) unless the handler named another (SetStopClose)
+	stopCode   int
+	stopReason string
 	out        chan outgoing
 	maxPayload int64
 	protocol   string
@@ -246,6 +250,15 @@ func (c *Conn) Close(code int, reason string) {
 	}
 }
 
+// SetStopClose names the close the client gets when the server stops,
+// instead of going away (1001): the SIP socket says when the SIP keeper
+// holds the client's connection to the phone system (#2311).
+func (c *Conn) SetStopClose(code int, reason string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.stopCode, c.stopReason = code, reason
+}
+
 // goingAwayWait is how long a socket waits for its client to answer the
 // close when the server stops: the server's stop waits for every socket.
 const goingAwayWait = 500 * time.Millisecond
@@ -256,9 +269,15 @@ const goingAwayWait = 500 * time.Millisecond
 // client that does not answer the close within goingAwayWait is dropped:
 // its read ends, and with it the connection.
 func (c *Conn) goingAway() {
+	c.mu.Lock()
+	code, reason := websocket.StatusCode(c.stopCode), c.stopReason
+	c.mu.Unlock()
+	if code == 0 {
+		code, reason = websocket.StatusGoingAway, "the server stops"
+	}
 	done := make(chan struct{})
 	go func() {
-		_ = c.ws.Close(websocket.StatusGoingAway, "the server stops")
+		_ = c.ws.Close(code, reason)
 		close(done)
 	}()
 	select {

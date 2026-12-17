@@ -72,6 +72,8 @@ export 'src/sip/sip_ua.dart'
         SipSessionEnd,
         SipStep,
         SipTransactionException,
+        sipCloseComingBack,
+        sipCloseRestartHeld,
         SipUaConfig,
         SipUserAgent,
         SipUserAgentFactory;

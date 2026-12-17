@@ -106,7 +106,22 @@ const (
 	// CloseAsterisk: Asterisk closed its side or went away (1013, try
 	// again later). The web caller reconnects.
 	CloseAsterisk = 1013
+	// CloseRestartHeld: the server restarts and the SIP keeper holds the
+	// client's connection to Asterisk (4012). Sent only on a link through
+	// the keeper; the apps reconnect at once and keep the phone ready
+	// (#2311). Every other stop is going away (1001), a lost connection.
+	CloseRestartHeld = 4012
 )
+
+// viaKeeper is how a socket reaches Asterisk when the SIP keeper holds its
+// connection.
+const viaKeeper = "attached to the SIP keeper"
+
+// CloseComingBack is the close a client sends when it gives up a socket
+// that stalled and opens a new one at once (4010, #2311): the server then
+// leaves the connection to Asterisk to the SIP keeper, as at its own stop,
+// instead of ending it.
+const CloseComingBack = 4010
 
 // Sessions is the part of the sign-in service the socket uses.
 type Sessions interface {
@@ -494,6 +509,7 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 	}
 	dialed := time.Now()
 	ast, via, ok := p.dialAsterisk(r.Context(), dev.ID, keeperOwner(ss))
+	held := via == viaKeeper
 	if !ok {
 		p.refuse(u, http.StatusServiceUnavailable, "unavailable")
 		return
@@ -505,6 +521,9 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 		return
 	}
 	defer conn.Wait()
+	if held {
+		conn.SetStopClose(CloseRestartHeld, "the server restarts; the phone system connection is held")
+	}
 	l := p.add(dev.ID, conn, ast)
 	p.devices.Seen(r.Context(), dev.ID)
 	p.metrics.Opened()
@@ -546,7 +565,7 @@ func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*webs
 		c, err := sipkeep.Dial(kctx, p.keeper, deviceID, owner)
 		cancel()
 		if err == nil {
-			return c, "attached to the SIP keeper", true
+			return c, viaKeeper, true
 		}
 		logging.Logf("sipws", "WARN: device %s: the SIP keeper does not answer, so a restart ends its calls: %v", deviceID, err)
 	}
@@ -711,12 +730,14 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 	// The browser to Asterisk, here
 	bucket := newBucket(p.now(), MessagesPerSecond, Burst)
 	sent := false
+	comingBack := false
 	for {
 		binary, data, err := l.browser.Read()
 		if err == nil {
 			l.heard.Store(p.now().UnixNano())
 		}
 		if err != nil {
+			comingBack = websocket.CloseStatus(err) == CloseComingBack
 			switch {
 			case errors.Is(err, ws.ErrTooBig):
 				l.setReason("too_big")
@@ -761,10 +782,13 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 	// Close waits for Asterisk's answer (at most five seconds); the reader
 	// above takes it. When the server stops, the SIP keeper keeps the
 	// Asterisk side for the browser's reconnect: a normal close would
-	// tell it the browser left (#2016).
+	// tell it the browser left (#2016). A client that gave up a stalled
+	// socket and opens a new one is coming back too (#2311).
 	closing := time.Now()
 	if l.browser.ServerStopping() {
 		_ = l.ast.Close(websocket.StatusGoingAway, "the server stops")
+	} else if comingBack {
+		_ = l.ast.Close(websocket.StatusGoingAway, "the client comes back on a new socket")
 	} else {
 		_ = l.ast.Close(websocket.StatusNormalClosure, "")
 	}
