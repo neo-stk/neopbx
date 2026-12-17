@@ -37,7 +37,7 @@
     "kind": "json",
     "json": {
      "code": "ssh_not_here",
-     "error": "api_errors.ssh_not_here",
+     "error": "SSH is switched here on the VM image only.",
      "success": false
     }
    }
