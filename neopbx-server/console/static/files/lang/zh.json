@@ -1855,6 +1855,8 @@
       "camera_own": "你的摄像头",
       "controls": "通话控制",
       "duration": "通话时长",
+      "emergency_may_not_be_out": "紧急呼叫可能没有拨出。如有可能，请使用另一部电话。仍在尝试。",
+      "emergency_not_placed": "紧急电话没有拨出。请改用其他电话。",
       "ended_after": "通话已结束，时长 {time}",
       "escape_again": "再按一次 Escape 挂断",
       "fax_in": "来电传真，{box}",

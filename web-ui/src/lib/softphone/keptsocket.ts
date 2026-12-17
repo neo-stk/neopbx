@@ -8,9 +8,9 @@
  * - The server closes with 4012 at a restart (the keeper holds), and the
  *   web caller renews a stalled socket itself, closing with 4010 so the
  *   server leaves the connection to the keeper. In both cases JsSIP still
- *   sees a connected socket for up to `windowMs`, the keeper's 30 seconds,
- *   and keeps its sessions and transactions. Whatever it sends meanwhile
- *   waits here.
+ *   sees a connected socket for up to `windowMs`, a little less than the
+ *   keeper's 30 seconds, and keeps its sessions and transactions.
+ *   Whatever it sends meanwhile waits here.
  * - Any other close, a fatal one included, and a window that runs out
  *   without a socket are a real disconnect for JsSIP, as before.
  * - On a new socket the REGISTER goes out first. What waited goes out once
@@ -18,9 +18,17 @@
  *   `releaseMs`: hang-ups (BYE, CANCEL, the refusal of a ringing call)
  *   first, then answers (2xx to an INVITE), then the rest in order.
  * - A BYE, CANCEL, INVITE or REGISTER that got no answer before its socket
- *   went goes out again on the next one; JsSIP's open REGISTER goes first. A hang-up waits without a time limit, also
- *   after JsSIP's own transaction gave up on it; anything else older than
- *   JsSIP's transaction timers (32 seconds) is dropped.
+ *   went goes out again on the next one; JsSIP's open REGISTER goes first.
+ *   So does the refusal of a ringing call (a final answer of 300 or more
+ *   to an INVITE) until its ACK came. A request whose answer arrives on the
+ *   new socket before it went out again (the keeper hands over what
+ *   Asterisk sent meanwhile) is dropped.
+ * - A hang-up waits without a time limit, also after JsSIP's own
+ *   transaction gave up on it. Anything else goes out at most about 31
+ *   seconds late (the window and the release), so its JsSIP transaction
+ *   (32 seconds) still runs; at a real disconnect it is dropped, since
+ *   JsSIP fails those transactions itself.
+ * - Once the UA stops, no new socket opens (halt()).
  */
 
 import type { Socket } from 'jssip/lib/Socket';
@@ -32,14 +40,17 @@ export const CLOSE_RESTART_HELD = 4012;
 /** Closes after which no new socket helps; JsSIP is told at once. */
 export const FATAL_CLOSES = new Set([4000, 4401, 4403, 4404, 1008, 1009]);
 
-/** How long a hidden change may last: the keeper keeps a connection 30 seconds. */
-const WINDOW_MS = 30_000;
+/**
+ * How long a hidden change may last: the keeper keeps a connection 30
+ * seconds, counted from its own side's close, which the server makes just
+ * before it sends 4012. Two seconds less, so a socket in time here still
+ * finds the keeper's connection.
+ */
+const WINDOW_MS = 28_000;
 /** Between the tries for a new socket while the change is hidden. */
 const RETRY_MS = 500;
 /** How long what waits holds for the REGISTER's answer on a new socket. */
 const RELEASE_MS = 3000;
-/** JsSIP's transaction timers B and F (64 * T1): older waiting messages are dropped. */
-const STALE_MS = 32_000;
 /** At most this many waiting messages; the oldest that are no hang-up go first. */
 const MAX_WAITING = 500;
 
@@ -48,7 +59,6 @@ type Kind = 'register' | 'hangup' | 'answer' | 'other';
 interface Waiting {
 	text: string;
 	kind: Kind;
-	at: number;
 }
 
 export interface KeptSocketEvents {
@@ -64,7 +74,6 @@ export interface KeptSocketOptions {
 	windowMs?: number;
 	retryMs?: number;
 	releaseMs?: number;
-	now?: () => number;
 	/** The WebSocket class, for tests. */
 	WebSocket?: typeof WebSocket;
 }
@@ -99,11 +108,24 @@ function kindOf(text: string): Kind {
 	return 'other';
 }
 
-/** Requests that go out again when their socket went before an answer. */
+function isResponse(text: string): boolean {
+	return firstLine(text).startsWith('SIP/2.0 ');
+}
+
+/** A final answer of 300 or more to an INVITE: the refusal of a ringing call. */
+function isRefusal(text: string): boolean {
+	return isResponse(text) && Number(firstLine(text).split(' ')[1]) >= 300 && cseqMethod(text) === 'INVITE';
+}
+
+/** What goes out again when its socket went before an answer (a refusal: before its ACK). */
 function resent(text: string): boolean {
+	if (isResponse(text)) return isRefusal(text);
 	const method = firstLine(text).split(' ')[0]?.toUpperCase();
 	return method === 'BYE' || method === 'CANCEL' || method === 'INVITE' || method === 'REGISTER';
 }
+
+/** The key of a refusal in `unanswered`: its ACK carries the INVITE's branch. */
+const ACKED = 'ack:';
 
 export class KeptSocket implements Socket {
 	readonly url: string;
@@ -126,6 +148,8 @@ export class KeptSocket implements Socket {
 	private fatal = false;
 	/** The new socket holds what waits until the REGISTER was answered. */
 	private holding = false;
+	/** The UA stopped: no new socket opens again; one that is open may still send. */
+	private halted = false;
 	private waiting: Waiting[] = [];
 	/** Requests sent on the current socket that had no answer yet, by Via branch. */
 	private unanswered = new Map<string, string>();
@@ -143,7 +167,6 @@ export class KeptSocket implements Socket {
 			windowMs: opts.windowMs ?? WINDOW_MS,
 			retryMs: opts.retryMs ?? RETRY_MS,
 			releaseMs: opts.releaseMs ?? RELEASE_MS,
-			now: opts.now ?? Date.now,
 			WebSocket: opts.WebSocket ?? globalThis.WebSocket
 		};
 	}
@@ -163,10 +186,25 @@ export class KeptSocket implements Socket {
 	// ---- JsSIP's side -------------------------------------------------
 
 	connect(): void {
+		if (this.halted) return;
 		this.stopped = false;
 		this.fatal = false;
 		if (this.ws) return;
 		this.open();
+	}
+
+	/**
+	 * The UA stops (another tab took over, a sign-out, a final close): no
+	 * new socket opens, so a stopped tab never attaches for its device
+	 * again. A socket that is open stays for JsSIP's last messages until
+	 * JsSIP closes it.
+	 */
+	halt(): void {
+		this.halted = true;
+		if (this.windowTimer) clearTimeout(this.windowTimer);
+		if (this.retryTimer) clearTimeout(this.retryTimer);
+		this.windowTimer = this.retryTimer = null;
+		if (this.ws && this.ws.readyState !== this.ws.OPEN) this.drop(1000, '');
 	}
 
 	/**
@@ -196,7 +234,7 @@ export class KeptSocket implements Socket {
 		// socket, since JsSIP sends no other while that one is open
 		if (kind === 'register') this.waiting = this.waiting.filter((w) => w.kind !== 'register');
 		// JsSIP sends a 2xx again until its ACK comes: one waits
-		if (!this.waiting.some((w) => w.text === text)) this.waiting.push({ text, kind, at: this.opts.now() });
+		if (!this.waiting.some((w) => w.text === text)) this.waiting.push({ text, kind });
 		this.trim();
 		return true;
 	}
@@ -228,7 +266,7 @@ export class KeptSocket implements Socket {
 	 * reconnects through JsSIP then.
 	 */
 	renew(): boolean {
-		if (!this.up || this.stopped) return false;
+		if (!this.up || this.stopped || this.halted) return false;
 		// A socket still opening in a hidden change is only dropped
 		if (this.ws !== null && this.ws.readyState === this.ws.OPEN) this.lost(CLOSE_COMING_BACK);
 		this.drop(CLOSE_COMING_BACK, 'stalled; a new socket comes');
@@ -251,10 +289,9 @@ export class KeptSocket implements Socket {
 		this.releaseTimer = null;
 		const ws = this.ws;
 		if (!ws || ws.readyState !== ws.OPEN) return;
-		const now = this.opts.now();
 		const order: Kind[] = ['hangup', 'answer', 'other'];
 		const out = this.waiting
-			.filter((w) => w.kind === 'hangup' || (w.kind !== 'register' && now - w.at < STALE_MS))
+			.filter((w) => w.kind !== 'register')
 			.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 		this.waiting = [];
 		for (const w of out) this.write(ws, w.text);
@@ -303,10 +340,8 @@ export class KeptSocket implements Socket {
 		this.windowTimer = null;
 		// JsSIP's REGISTER that was open when the socket went: its answer
 		// comes on the new socket, and JsSIP sends no other meanwhile
-		const now = this.opts.now();
 		const ws = this.ws;
-		for (const w of this.waiting)
-			if (ws && w.kind === 'register' && now - w.at < STALE_MS) this.write(ws, w.text);
+		for (const w of this.waiting) if (ws && w.kind === 'register') this.write(ws, w.text);
 		this.waiting = this.waiting.filter((w) => w.kind !== 'register');
 		this.events.reopened?.();
 	}
@@ -314,12 +349,21 @@ export class KeptSocket implements Socket {
 	private received(data: string | ArrayBuffer): void {
 		if (typeof data === 'string') {
 			const line = firstLine(data);
+			const branch = branchOf(data);
 			if (line.startsWith('SIP/2.0 ')) {
+				// An INVITE that got anything arrived; other requests wait for a
+				// final answer. One that still waits to go out again is done.
 				const status = Number(line.split(' ')[1]);
-				const branch = branchOf(data);
+				const answered = (text: string) => status >= 200 || firstLine(text).startsWith('INVITE ');
 				const text = this.unanswered.get(branch);
-				// An INVITE that got anything arrived; other requests wait for a final answer
-				if (text && (status >= 200 || firstLine(text).startsWith('INVITE '))) this.unanswered.delete(branch);
+				if (text && answered(text)) this.unanswered.delete(branch);
+				this.waiting = this.waiting.filter(
+					(w) => isResponse(w.text) || !resent(w.text) || branchOf(w.text) !== branch || !answered(w.text)
+				);
+			} else if (line.toUpperCase().startsWith('ACK ')) {
+				// The ACK of a refusal carries the INVITE's branch
+				this.unanswered.delete(ACKED + branch);
+				this.waiting = this.waiting.filter((w) => !isRefusal(w.text) || branchOf(w.text) !== branch);
 			}
 		}
 		this.ondata(data);
@@ -332,7 +376,7 @@ export class KeptSocket implements Socket {
 			this.real(code);
 			return;
 		}
-		if (code === CLOSE_RESTART_HELD && this.up) {
+		if (code === CLOSE_RESTART_HELD && this.up && !this.halted) {
 			this.lost(code);
 			this.retryTimer = setTimeout(() => this.retryNow(), this.opts.retryMs);
 			return;
@@ -347,8 +391,7 @@ export class KeptSocket implements Socket {
 		this.releaseTimer = null;
 		const again: Waiting[] = [...this.unanswered.values()].map((text) => ({
 			text,
-			kind: kindOf(text),
-			at: this.opts.now()
+			kind: kindOf(text)
 		}));
 		this.unanswered.clear();
 		this.waiting = [...again.filter((w) => !this.waiting.some((x) => x.text === w.text)), ...this.waiting];
@@ -358,7 +401,7 @@ export class KeptSocket implements Socket {
 
 	private attemptFailed(): void {
 		this.ws = null;
-		if (this.stopped || this.fatal) return;
+		if (this.stopped || this.fatal || this.halted) return;
 		if (this.hidden) {
 			this.retryTimer = setTimeout(() => this.retryNow(), this.opts.retryMs);
 			return;
@@ -370,7 +413,7 @@ export class KeptSocket implements Socket {
 	private retryNow(): void {
 		if (this.retryTimer) clearTimeout(this.retryTimer);
 		this.retryTimer = null;
-		if (this.stopped || this.ws) return;
+		if (this.stopped || this.halted || this.ws) return;
 		this.open();
 	}
 
@@ -404,7 +447,7 @@ export class KeptSocket implements Socket {
 		this.waiting = [
 			...again
 				.filter((text) => !this.waiting.some((w) => w.text === text))
-				.map((text) => ({ text, kind: 'hangup' as const, at: this.opts.now() })),
+				.map((text) => ({ text, kind: 'hangup' as const })),
 			...this.waiting.filter((w) => w.kind === 'hangup')
 		];
 	}
@@ -413,7 +456,7 @@ export class KeptSocket implements Socket {
 		ws.send(text);
 		if (resent(text)) {
 			const branch = branchOf(text);
-			if (branch) this.unanswered.set(branch, text);
+			if (branch) this.unanswered.set(isResponse(text) ? ACKED + branch : branch, text);
 		}
 	}
 

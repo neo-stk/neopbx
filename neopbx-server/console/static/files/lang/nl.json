@@ -1855,6 +1855,8 @@
       "camera_own": "Je camera",
       "controls": "Gespreksknoppen",
       "duration": "Gespreksduur",
+      "emergency_may_not_be_out": "De noodoproep is misschien niet uitgegaan. Gebruik een andere telefoon als dat kan. Er wordt nog geprobeerd.",
+      "emergency_not_placed": "De noodoproep is niet uitgegaan. Gebruik een andere telefoon.",
       "ended_after": "Gesprek beëindigd na {time}",
       "escape_again": "Druk nog eens op Escape om op te hangen",
       "fax_in": "Inkomende fax, {box}",

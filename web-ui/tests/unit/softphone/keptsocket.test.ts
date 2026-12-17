@@ -191,13 +191,13 @@ describe('a restart the SIP keeper holds (4012)', () => {
 		expect(s.isConnected()).toBe(true);
 	});
 
-	test('past the keeper’s 30 seconds JsSIP is told; hang-ups still wait and go out on its next socket', async () => {
+	test('past the window (28 s, inside the keeper’s 30) JsSIP is told; hang-ups still wait and go out on its next socket', async () => {
 		const s = up();
 		last().gone(4012);
 		s.send(request('BYE', 'b-bye'));
 		s.send(request('INVITE', 'b-reinvite'));
 		expect(s.waitingHangups).toBe(1);
-		await vi.advanceTimersByTimeAsync(29_500);
+		await vi.advanceTimersByTimeAsync(27_500);
 		expect(told.disconnects).toEqual([]);
 		await vi.advanceTimersByTimeAsync(500);
 		expect(told.disconnects).toEqual([1006]);
@@ -274,17 +274,71 @@ describe('every other close', () => {
 });
 
 describe('what waits', () => {
-	test('anything but a hang-up older than JsSIP’s 32 seconds is dropped', async () => {
+	test('a request answered on the new socket before it went out again stays answered (review 104)', async () => {
+		for (const method of ['INVITE', 'BYE']) {
+			FakeWS.all = [];
+			const s = up();
+			const first = last();
+			s.send(request(method, 'b-' + method));
+			first.gone(4012);
+			await vi.advanceTimersByTimeAsync(500);
+			const second = last();
+			second.open();
+			// The keeper hands over what Asterisk sent while the browser was away
+			if (method === 'INVITE') second.receive(response(100, 'b-INVITE', 'INVITE'));
+			second.receive(response(200, 'b-' + method, method));
+			expect(s.waitingHangups).toBe(0);
+			s.release();
+			expect(second.sent, method).toEqual([]);
+		}
+	});
+
+	test('a REGISTER sent after the new socket opened goes out before what waits', async () => {
 		const s = up();
 		last().gone(4012);
 		s.send(request('BYE', 'b-bye'));
-		s.send(request('INFO', 'b-info'));
-		// Hidden for 29 s, then the socket opens and the REGISTER takes a while
-		await vi.advanceTimersByTimeAsync(29_000);
-		last().gone(1006);
+		await vi.advanceTimersByTimeAsync(500);
+		const second = last();
+		second.open();
+		// What the adapter does on reopened: JsSIP had no REGISTER open
+		s.send(request('REGISTER', 'b-reg'));
+		expect(second.sent).toEqual([request('REGISTER', 'b-reg')]);
+		s.release();
+		expect(second.sent).toEqual([request('REGISTER', 'b-reg'), request('BYE', 'b-bye')]);
+	});
+
+	test('a refusal written as the socket closes goes out again until its ACK comes', async () => {
+		const s = up();
+		const first = last();
+		s.send(response(603, 'b-ring', 'INVITE'));
+		s.send(response(486, 'b-acked', 'INVITE'));
+		first.receive(request('ACK', 'b-acked'));
+		first.gone(4012);
 		await vi.advanceTimersByTimeAsync(500);
 		last().open();
-		await vi.advanceTimersByTimeAsync(3000);
+		s.release();
+		expect(last().sent).toEqual([response(603, 'b-ring', 'INVITE')]);
+	});
+});
+
+describe('a stopped UA', () => {
+	test('opens no new socket: a hidden change after the stop is a disconnect, and nothing retries', async () => {
+		const s = up();
+		last().gone(4012);
+		s.halt();
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(FakeWS.all).toHaveLength(1);
+		s.connect();
+		expect(FakeWS.all).toHaveLength(1);
+	});
+
+	test('an open socket stays for JsSIP’s last messages; its close is no longer hidden', () => {
+		const s = up();
+		s.halt();
+		s.send(request('BYE', 'b-bye'));
 		expect(last().sent).toEqual([request('BYE', 'b-bye')]);
+		last().gone(4012);
+		expect(told.disconnects).toEqual([4012]);
+		expect(FakeWS.all).toHaveLength(1);
 	});
 });

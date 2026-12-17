@@ -1855,6 +1855,8 @@
       "camera_own": "Camera của bạn",
       "controls": "Điều khiển cuộc gọi",
       "duration": "Thời lượng cuộc gọi",
+      "emergency_may_not_be_out": "Cuộc gọi khẩn cấp có thể chưa đi. Hãy dùng điện thoại khác nếu có thể. Vẫn đang thử.",
+      "emergency_not_placed": "Cuộc gọi khẩn cấp chưa được thực hiện. Hãy dùng điện thoại khác.",
       "ended_after": "Cuộc gọi kết thúc sau {time}",
       "escape_again": "Nhấn Escape lần nữa để gác máy",
       "fax_in": "Fax đến, {box}",

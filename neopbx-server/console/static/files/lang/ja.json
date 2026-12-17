@@ -1855,6 +1855,8 @@
       "camera_own": "自分のカメラ",
       "controls": "通話の操作",
       "duration": "通話時間",
+      "emergency_may_not_be_out": "緊急通報が発信されていない可能性があります。できれば別の電話を使ってください。引き続き試行しています。",
+      "emergency_not_placed": "緊急通報は発信されませんでした。別の電話を使ってください。",
       "ended_after": "{time} で通話を終了しました",
       "escape_again": "もう一度 Escape を押すと通話を終了します",
       "fax_in": "着信ファクス、{box}",

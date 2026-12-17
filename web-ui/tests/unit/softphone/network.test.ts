@@ -458,6 +458,84 @@ describe('a server restart the SIP keeper holds (4012, #2356)', () => {
 		r.ua().emit('restartOver');
 		expect(call()).toMatchObject({ state: 'ended', end: 'network' });
 		expect(s.did).toEqual(['hangup']);
+		// Its CANCEL waits, but the person hung up nothing: no "may still be connected"
+		r.ua().hangupsWaiting = 1;
+		r.ua().emit('disconnected', 1006);
+		expect(notices()).toBe(null);
+	});
+
+	test('a resume that waits leaves the microphone off, also when it is given up (review 104)', async () => {
+		const { pc } = await inCall();
+		phone.hold(call().id);
+		mic().enabled = false;
+		r.ua().emit('disconnected', 4012);
+		phone.resume(call().id);
+		expect(call().state).toBe('active');
+		expect(mic().enabled).toBe(false);
+		await flowing(pc, 30);
+		expect(call().state).toBe('held');
+		expect(mic().enabled).toBe(false);
+	});
+
+	describe('an emergency call while the socket is down (as the apps, #2350)', () => {
+		const DE = { country: 'DE', numbers: ['110', '112'], forms: { '112': '112', '110': '110' } };
+		const said = () => phone.snapshot().emergency_notice?.code ?? null;
+		async function emergencyCall(ringing: boolean): Promise<FakeSession> {
+			phone = new Softphone(r.deps);
+			phone.start();
+			await settle();
+			r.ua().up();
+			phone.setEmergencyList(DE);
+			await phone.call('112');
+			const s = r.ua().sessions[0]!;
+			if (ringing) s.emit('progress', false);
+			return s;
+		}
+
+		test('says after 5 seconds that it may not have gone out, dialling or ringing', async () => {
+			for (const ringing of [false, true]) {
+				await emergencyCall(ringing);
+				r.ua().emit('disconnected', 4012);
+				await vi.advanceTimersByTimeAsync(4900);
+				expect(said()).toBe(null);
+				await vi.advanceTimersByTimeAsync(100);
+				expect(said(), String(ringing)).toBe('emergency_may_not_be_out');
+				phone.stop();
+				r = rig();
+				r.deps.now = () => Date.now();
+			}
+		});
+
+		test('says nothing when the socket is back within the 5 seconds', async () => {
+			await emergencyCall(true);
+			r.ua().emit('disconnected', 4012);
+			await vi.advanceTimersByTimeAsync(3000);
+			r.ua().up();
+			await vi.advanceTimersByTimeAsync(5000);
+			expect(said()).toBe(null);
+		});
+
+		test('the notice goes once the socket is back', async () => {
+			await emergencyCall(true);
+			r.ua().emit('disconnected', 4012);
+			await vi.advanceTimersByTimeAsync(5000);
+			expect(said()).toBe('emergency_may_not_be_out');
+			r.ua().up();
+			expect(said()).toBe(null);
+		});
+
+		test('"did not go out" replaces it when the restart outlasts the keeper, and stays until closed', async () => {
+			await emergencyCall(true);
+			r.ua().emit('disconnected', 4012);
+			await vi.advanceTimersByTimeAsync(5000);
+			r.ua().emit('restartOver');
+			expect(said()).toBe('emergency_not_placed');
+			expect(call()).toMatchObject({ state: 'ended', end: 'network' });
+			r.ua().up();
+			expect(said()).toBe('emergency_not_placed');
+			phone.dismissEmergencyNotice();
+			expect(said()).toBe(null);
+		});
 	});
 
 	test('a hang-up while the connection is lost is told at once', async () => {

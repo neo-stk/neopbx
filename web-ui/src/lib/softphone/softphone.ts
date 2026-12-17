@@ -27,6 +27,7 @@ import {
 	type CallState,
 	type EndReason,
 	type ErrorCode,
+	type EmergencyNoticeCode,
 	type MicrophoneState,
 	type NoticeCode,
 	type QualitySummary,
@@ -81,6 +82,8 @@ export interface SoftphoneDeps {
 	retryEveryMs?: number;
 	/** How long an answer, hold or resume waits for the socket before it is given up (#2356). */
 	actionWaitMs?: number;
+	/** How long an emergency call waits for the socket before the person is told it may not have gone out. */
+	emergencyNoticeMs?: number;
 	/** Whether a TURN relay is there to fall back on. */
 	relayAvailable?: () => boolean;
 	/** Diagnostics for the browser's console: recoveries, ICE and DTLS states. */
@@ -177,6 +180,8 @@ interface Call {
 	quality: CallSnapshot['quality'];
 	/** The call moves to another device of the person (markMoving). */
 	moving: boolean;
+	/** An emergency number (#2356: told when its signalling waits). */
+	emergency: boolean;
 }
 
 /**
@@ -268,8 +273,13 @@ export class Softphone {
 	/** Actions that wait for the socket, by call (#2356). */
 	private pending = new Map<string, Pending>();
 	private notice: { seq: number; code: NoticeCode } | null = null;
+	/** What the call screen says about an emergency call while its signalling waits; it stays until closed. */
+	private emergencyNotice: { seq: number; code: EmergencyNoticeCode } | null = null;
+	private emergencyTimer: ReturnType<typeof setTimeout> | null = null;
 	/** The person was told a hang-up waits: once none waits, they are told it went out. */
 	private toldHangupWaits = false;
+	/** The person hung up while the socket was down: only then a waiting hang-up is theirs to be told of. */
+	private hangupByPerson = false;
 
 	constructor(deps: SoftphoneDeps) {
 		this.deps = deps;
@@ -315,6 +325,7 @@ export class Softphone {
 			ringer_id: this.ringerId,
 			can_choose_speaker: this.deps.media.canChooseSpeaker(),
 			notice: this.notice,
+			emergency_notice: this.emergencyNotice,
 			hangups_waiting: this.ua?.waitingHangups() ?? 0
 		};
 	}
@@ -358,6 +369,36 @@ export class Softphone {
 
 	private log(event: string, detail: Record<string, unknown> = {}) {
 		this.deps.log?.(event, detail);
+	}
+
+	/**
+	 * An emergency call still dialling or ringing out while its signalling
+	 * waits for the socket: after 5 seconds the person is told it may not
+	 * have gone out (as the apps, #2350). The notice goes once the socket is
+	 * back, "did not go out" replaces it if the call ends for the socket.
+	 */
+	private watchEmergency() {
+		if (this.emergencyTimer) return;
+		if (!this.liveCalls().some((c) => c.emergency && (c.state === 'dialing' || c.state === 'ringing_out')))
+			return;
+		this.emergencyTimer = setTimeout(() => {
+			this.emergencyTimer = null;
+			if (this.registration === 'registered') return;
+			if (!this.liveCalls().some((c) => c.emergency && (c.state === 'dialing' || c.state === 'ringing_out')))
+				return;
+			this.log('emergency_may_not_be_out');
+			this.sayEmergency('emergency_may_not_be_out');
+		}, this.deps.emergencyNoticeMs ?? 5000);
+	}
+
+	private sayEmergency(code: EmergencyNoticeCode | null) {
+		this.emergencyNotice = code ? { seq: (this.emergencyNotice?.seq ?? 0) + 1, code } : null;
+		this.emit();
+	}
+
+	/** The person closed the emergency notice. */
+	dismissEmergencyNotice(): void {
+		if (this.emergencyNotice) this.sayEmergency(null);
 	}
 
 	/** Tells the person something the call screen shows for a moment. */
@@ -522,10 +563,14 @@ export class Softphone {
 		ua.on('registered', () => {
 			if (!mine()) return;
 			this.restartSince = null;
+			if (this.emergencyTimer) clearTimeout(this.emergencyTimer);
+			this.emergencyTimer = null;
+			if (this.emergencyNotice?.code === 'emergency_may_not_be_out') this.emergencyNotice = null;
 			this.setRegistration('registered', null);
 			this.recoverCalls();
 			this.runPending();
 			// The SIP library sent what waited before it said registered
+			if ((this.ua?.waitingHangups() ?? 0) === 0) this.hangupByPerson = false;
 			if (this.toldHangupWaits && (this.ua?.waitingHangups() ?? 0) === 0) {
 				this.toldHangupWaits = false;
 				this.say('hangup_sent');
@@ -558,6 +603,7 @@ export class Softphone {
 				// Ended first: the library reports the cancel at once, as a local end
 				this.finish(c, 'network');
 				c.session.hangup();
+				if (c.emergency) this.sayEmergency('emergency_not_placed');
 			}
 		});
 		this.setRegistration('connecting', null);
@@ -584,12 +630,13 @@ export class Softphone {
 			this.log('socket_lost', { code });
 			this.restartSince ??= this.now();
 			this.setRegistration('reconnecting', 'network');
+			this.watchEmergency();
 			return;
 		}
 		// A lost connection, or a restart whose socket did not come back
 		// in time: a hang-up that waits now waits for longer
 		this.restartSince = null;
-		if ((this.ua?.waitingHangups() ?? 0) > 0) this.say('hangup_not_sent');
+		if (this.hangupByPerson && (this.ua?.waitingHangups() ?? 0) > 0) this.say('hangup_not_sent');
 		this.log('socket_lost', { code });
 		this.markCallsRecovering();
 		this.failures++;
@@ -932,7 +979,8 @@ export class Softphone {
 			output,
 			tone: null,
 			quality: null,
-			moving: false
+			moving: false,
+			emergency: false
 		};
 		this.calls.set(c.id, c);
 		this.order.push(c.id);
@@ -1161,6 +1209,7 @@ export class Softphone {
 		]);
 		let stream: MediaStream | null = null;
 		let late: Promise<MediaStream> | null = null;
+		let isEmergency = emergencyNumber(target, this.emergencyList) !== null;
 		if (first?.s) {
 			stream = first.s;
 			asked.abort();
@@ -1169,6 +1218,7 @@ export class Softphone {
 			// softphone reads the number itself (P90)
 			const server = await asked.answer;
 			const emergency = server ?? emergencyNumber(target, this.emergencyList) !== null;
+			isEmergency = emergency;
 			if (!emergency) stream = await opening;
 			else if (first === null) late = opening;
 			else void opening.catch(() => undefined);
@@ -1188,6 +1238,7 @@ export class Softphone {
 			callerId ? [`X-NeoPBX-Caller-ID: ${callerId}`] : undefined
 		);
 		const c = this.add(session, 'dialing');
+		c.emergency = isEmergency;
 		c.micTrack = own;
 		c.silence = silence;
 		c.startedSilent = silence !== null;
@@ -1342,6 +1393,7 @@ export class Softphone {
 		else c.session.hangup();
 		this.finish(c, 'local');
 		const waiting = this.ua?.waitingHangups() ?? 0;
+		if (this.registration !== 'registered') this.hangupByPerson = true;
 		if (this.registration !== 'registered')
 			this.log('hangup_waits', { call: c.id, waiting, restart: this.restartSince !== null });
 		// With no socket the hang-up waits. During a restart the person is
@@ -1412,11 +1464,16 @@ export class Softphone {
 		this.syncMic(c);
 	}
 
-	/** The microphone of a call whose hold waits is off; the SIP library sets it otherwise. */
+	/**
+	 * The microphone of a call whose hold or resume waits, or that is held,
+	 * is off: a resume turns it on only once it went out (the SIP library
+	 * does then). Otherwise it is on unless muted or held by the far end.
+	 */
 	private syncMic(c: Call) {
 		if (!c.micTrack) return;
-		if (this.pending.get(c.id)?.kind === 'hold') c.micTrack.enabled = false;
-		else if (!c.localHold && !c.remoteHold && !this.muted) c.micTrack.enabled = true;
+		const waits = this.pending.get(c.id)?.kind;
+		if (waits === 'hold' || waits === 'resume' || c.localHold) c.micTrack.enabled = false;
+		else if (!c.remoteHold && !this.muted) c.micTrack.enabled = true;
 	}
 
 	/** What waited goes out now where it can. */
@@ -1466,6 +1523,7 @@ export class Softphone {
 		} else if (p.kind === 'resume') {
 			c.localHold = true;
 			if (c.state !== 'recovering') c.state = 'held';
+			this.syncMic(c);
 		} else {
 			// Never shown as connected: the call ends here, and the refusal
 			// of this device (not of the person's other devices) waits

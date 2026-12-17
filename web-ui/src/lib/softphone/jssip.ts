@@ -365,6 +365,8 @@ class JsSIPUA implements SipUA {
 	private afterRegister: (() => void)[] = [];
 	/** A new socket opened without JsSIP's knowledge and has not registered yet. */
 	private reopened = false;
+	/** stop() was called: the UA never connects or registers again. */
+	private stopped = false;
 	private readonly link: Link = {
 		connected: () => this.socket.isConnected(),
 		whenBack: (fn) => this.afterRegister.push(fn)
@@ -382,6 +384,8 @@ class JsSIPUA implements SipUA {
 		// JsSIP still counts itself registered, so the answer comes as a
 		// refresh, which says registered again here.
 		this.socket.on('reopened', () => {
+			// A stopped UA registers nothing: the tab was told to stop
+			if (this.stopped) return;
 			this.reopened = true;
 			this.on_.get('connected')?.();
 			this.ua.register();
@@ -435,7 +439,11 @@ class JsSIPUA implements SipUA {
 	}
 
 	stop() {
+		this.stopped = true;
 		this.afterRegister = [];
+		// No new socket for this UA: it could take the device's connection
+		// from the tab that took over
+		this.socket.halt();
 		this.ua.stop();
 	}
 

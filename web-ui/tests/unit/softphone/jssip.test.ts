@@ -159,6 +159,39 @@ beforeEach(() => {
 });
 
 describe('the JsSIP adapter', () => {
+	test('a hang-up while JsSIP knows the socket gone is sent once registered again, once (review 104)', () => {
+		const ua = createJsSIPUA(config);
+		const js = made.ua[0]!;
+		const s = ua.call('202', {} as MediaStream);
+		const rtc = (s as unknown as { rtc: FakeRTC }).rtc;
+		const terminates = () => rtc.calls.filter(([what]) => what === 'terminate').length;
+		// The socket never came up here: JsSIP would send the BYE into nothing
+		s.hangup();
+		expect(terminates()).toBe(0);
+		expect(ua.waitingHangups()).toBe(1);
+		js.emit('registered', {});
+		expect(terminates()).toBe(1);
+		expect(ua.waitingHangups()).toBe(0);
+		js.emit('registered', {});
+		expect(terminates()).toBe(1);
+	});
+
+	test('a stopped UA neither registers nor says it is connected on a new socket (review 104)', () => {
+		const ua = createJsSIPUA(config);
+		const js = made.ua[0]!;
+		const seen: string[] = [];
+		ua.on('connected', () => seen.push('connected'));
+		const socket = (js.config.sockets as unknown[])[0] as {
+			events: { reopened(): void };
+			halted: boolean;
+		};
+		ua.stop();
+		expect(socket.halted).toBe(true);
+		socket.events.reopened();
+		expect(seen).toEqual([]);
+		expect(js.registers).toBe(0);
+	});
+
 	test('after a restart JsSIP did not see, registers on the new socket and says registered at its refresh (#2356)', () => {
 		const ua = createJsSIPUA(config);
 		const js = made.ua[0]!;

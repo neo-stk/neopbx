@@ -98,9 +98,17 @@ class CallerUi {
 	private seen = new Map<string, string>();
 	/** The softphone's last notice this screen saw, null before the first snapshot. */
 	private noticeSeq: number | null = null;
+	/** The softphone shows an emergency notice, and what was said meanwhile. */
+	private emergencyShown = false;
+	private noticeBehind = '';
 
 	/** Shows the short notice near the bottom, gone after 2.8 seconds */
 	say(text: string): void {
+		// An emergency notice stays until closed; the last other one waits behind it
+		if (this.emergencyShown) {
+			this.noticeBehind = text;
+			return;
+		}
 		this.notice = text;
 		if (this.noticeTimer) clearTimeout(this.noticeTimer);
 		this.noticeTimer = setTimeout(() => (this.notice = ''), 2800);
@@ -438,6 +446,15 @@ class CallerUi {
 		const seq = s.notice?.seq ?? 0;
 		if (this.noticeSeq !== null && seq > this.noticeSeq && s.notice) this.say(t(NOTICE_KEY[s.notice.code]));
 		this.noticeSeq = seq;
+		const emergency = s.emergency_notice !== null;
+		if (emergency !== this.emergencyShown) {
+			this.emergencyShown = emergency;
+			if (!emergency && this.noticeBehind) {
+				const text = this.noticeBehind;
+				this.noticeBehind = '';
+				this.say(text);
+			}
+		}
 		const now = Date.now();
 		let held = this.heldSince;
 		let recovering = this.recoveringSince;

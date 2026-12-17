@@ -31,6 +31,7 @@ export const EMPTY_SNAPSHOT: Snapshot = {
 	ringer_id: '',
 	can_choose_speaker: false,
 	notice: null,
+	emergency_notice: null,
 	hangups_waiting: 0
 };
 

@@ -1855,6 +1855,8 @@
       "camera_own": "Din kamera",
       "controls": "Samtalsknappar",
       "duration": "Samtalets längd",
+      "emergency_may_not_be_out": "Nödsamtalet kanske inte gick ut. Använd en annan telefon om du kan. Försöker fortfarande.",
+      "emergency_not_placed": "Nödsamtalet gick inte ut. Använd en annan telefon.",
       "ended_after": "Samtalet avslutades efter {time}",
       "escape_again": "Tryck Escape igen för att lägga på",
       "fax_in": "Inkommande fax, {box}",

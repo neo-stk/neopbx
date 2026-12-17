@@ -15,6 +15,7 @@
 	import { browserSoftphoneDeps } from '#lib/softphone/browser.ts';
 	import {
 		CALL_LABEL,
+		EMERGENCY_NOTICE_KEY,
 		END_KEY,
 		ERROR_KEY,
 		NOTICE_KEY,
@@ -156,6 +157,14 @@
 				>{/if}
 		</p>
 		{#if s.error}<p class="note" data-testid="registration-error">{t(ERROR_KEY[s.error])}</p>{/if}
+		{#if s.emergency_notice}<p
+				class="note"
+				data-testid="emergency-notice"
+				data-code={s.emergency_notice.code}
+				role="alert"
+			>
+				{t(EMERGENCY_NOTICE_KEY[s.emergency_notice.code])}
+			</p>{/if}
 		{#if s.notice}<p class="note" data-testid="notice" data-code={s.notice.code} data-seq={s.notice.seq}>
 				{t(NOTICE_KEY[s.notice.code])}
 			</p>{/if}

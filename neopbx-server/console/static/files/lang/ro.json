@@ -1855,6 +1855,8 @@
       "camera_own": "Camera ta",
       "controls": "Comenzile apelului",
       "duration": "Durata apelului",
+      "emergency_may_not_be_out": "Apelul de urgență poate nu a plecat. Folosește alt telefon dacă poți. Se încearcă în continuare.",
+      "emergency_not_placed": "Apelul de urgență nu a plecat. Folosește alt telefon.",
       "ended_after": "Apel încheiat după {time}",
       "escape_again": "Apasă din nou Escape ca să închizi",
       "fax_in": "Fax primit, {box}",

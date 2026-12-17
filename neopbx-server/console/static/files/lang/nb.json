@@ -1855,6 +1855,8 @@
       "camera_own": "Kameraet ditt",
       "controls": "Samtaleknapper",
       "duration": "Samtalens varighet",
+      "emergency_may_not_be_out": "Nødanropet har kanskje ikke gått ut. Bruk en annen telefon hvis du kan. Prøver fortsatt.",
+      "emergency_not_placed": "Nødanropet gikk ikke ut. Bruk en annen telefon.",
       "ended_after": "Samtalen ble avsluttet etter {time}",
       "escape_again": "Trykk Escape igjen for å legge på",
       "fax_in": "Innkommende faks, {box}",

@@ -1855,6 +1855,8 @@
       "camera_own": "Votre caméra",
       "controls": "Commandes de l’appel",
       "duration": "Durée de l’appel",
+      "emergency_may_not_be_out": "L'appel d'urgence n'est peut-être pas parti. Utilisez un autre téléphone si vous le pouvez. Nouvel essai en cours.",
+      "emergency_not_placed": "L'appel d'urgence n'est pas parti. Utilisez un autre téléphone.",
       "ended_after": "Appel terminé après {time}",
       "escape_again": "Appuyez encore sur Échap pour raccrocher",
       "fax_in": "Fax entrant, {box}",

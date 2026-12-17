@@ -1855,6 +1855,8 @@
       "camera_own": "Dit kamera",
       "controls": "Opkaldsknapper",
       "duration": "Opkaldets varighed",
+      "emergency_may_not_be_out": "Nødopkaldet er måske ikke gået ud. Brug en anden telefon, hvis du kan. Prøver stadig.",
+      "emergency_not_placed": "Nødopkaldet gik ikke igennem. Brug en anden telefon.",
       "ended_after": "Opkald afsluttet efter {time}",
       "escape_again": "Tryk Escape igen for at lægge på",
       "fax_in": "Indgående fax, {box}",

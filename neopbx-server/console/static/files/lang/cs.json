@@ -1855,6 +1855,8 @@
       "camera_own": "Vaše kamera",
       "controls": "Ovládání hovoru",
       "duration": "Délka hovoru",
+      "emergency_may_not_be_out": "Tísňové volání možná neodešlo. Pokud můžeš, použij jiný telefon. Stále se zkouší.",
+      "emergency_not_placed": "Tísňové volání se neuskutečnilo. Použijte jiný telefon.",
       "ended_after": "Hovor skončil po {time}",
       "escape_again": "Stiskněte znovu Escape a zavěsíte",
       "fax_in": "Příchozí fax, {box}",

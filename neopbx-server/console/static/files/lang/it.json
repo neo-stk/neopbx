@@ -1855,6 +1855,8 @@
       "camera_own": "La tua fotocamera",
       "controls": "Comandi della chiamata",
       "duration": "Durata della chiamata",
+      "emergency_may_not_be_out": "La chiamata di emergenza potrebbe non essere partita. Usa un altro telefono se puoi. Si sta ancora provando.",
+      "emergency_not_placed": "La chiamata di emergenza non è partita. Usa un altro telefono.",
       "ended_after": "Chiamata terminata dopo {time}",
       "escape_again": "Premi di nuovo Esc per riagganciare",
       "fax_in": "Fax in arrivo, {box}",

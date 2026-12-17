@@ -8,6 +8,7 @@ import type {
 	CallState,
 	EndReason,
 	ErrorCode,
+	EmergencyNoticeCode,
 	MicrophoneState,
 	NoticeCode,
 	QualityLevel,
@@ -71,6 +72,11 @@ export const NOTICE_KEY: Record<NoticeCode, string> = {
 	hangup_not_sent: 'caller.call.hangup_not_sent',
 	hangup_sent: 'caller.call.hangup_sent',
 	action_not_sent: 'caller.call.action_not_sent'
+};
+
+export const EMERGENCY_NOTICE_KEY: Record<EmergencyNoticeCode, string> = {
+	emergency_may_not_be_out: 'caller.call.emergency_may_not_be_out',
+	emergency_not_placed: 'caller.call.emergency_not_placed'
 };
 
 export const END_KEY: Record<EndReason, string> = {

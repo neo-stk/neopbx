@@ -1855,6 +1855,8 @@
       "camera_own": "A sua câmara",
       "controls": "Controles da chamada",
       "duration": "Duração da chamada",
+      "emergency_may_not_be_out": "A chamada de emergência pode não ter saído. Usa outro telefone se puderes. Ainda a tentar.",
+      "emergency_not_placed": "A chamada de emergência não saiu. Use outro telefone.",
       "ended_after": "Chamada encerrada após {time}",
       "escape_again": "Pressione Esc de novo para desligar",
       "fax_in": "Fax recebido, {box}",

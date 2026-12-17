@@ -1855,6 +1855,8 @@
       "camera_own": "Oma kamerasi",
       "controls": "Puhelun painikkeet",
       "duration": "Puhelun kesto",
+      "emergency_may_not_be_out": "Hätäpuhelu ei ehkä lähtenyt. Käytä toista puhelinta, jos voit. Yritetään yhä.",
+      "emergency_not_placed": "Hätäpuhelu ei lähtenyt. Käytä toista puhelinta.",
       "ended_after": "Puhelu päättyi, kesto {time}",
       "escape_again": "Paina Esc uudelleen lopettaaksesi puhelun",
       "fax_in": "Saapuva faksi, {box}",

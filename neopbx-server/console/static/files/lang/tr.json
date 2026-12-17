@@ -1855,6 +1855,8 @@
       "camera_own": "Kameranız",
       "controls": "Arama denetimleri",
       "duration": "Arama süresi",
+      "emergency_may_not_be_out": "Acil arama gitmemiş olabilir. Yapabiliyorsan başka bir telefon kullan. Hâlâ deneniyor.",
+      "emergency_not_placed": "Acil arama yapılamadı. Başka bir telefon kullanın.",
       "ended_after": "Arama {time} sonra bitti",
       "escape_again": "Kapatmak için Escape tuşuna yeniden bas",
       "fax_in": "Gelen faks, {box}",

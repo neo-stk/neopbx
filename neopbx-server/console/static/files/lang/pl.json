@@ -1855,6 +1855,8 @@
       "camera_own": "Twoja kamera",
       "controls": "Przyciski rozmowy",
       "duration": "Czas rozmowy",
+      "emergency_may_not_be_out": "Połączenie alarmowe mogło nie wyjść. Jeśli możesz, użyj innego telefonu. Wciąż próbujemy.",
+      "emergency_not_placed": "Połączenie alarmowe nie zostało wykonane. Użyj innego telefonu.",
       "ended_after": "Rozmowa zakończona po {time}",
       "escape_again": "Naciśnij Escape jeszcze raz, aby się rozłączyć",
       "fax_in": "Faks przychodzący, {box}",
