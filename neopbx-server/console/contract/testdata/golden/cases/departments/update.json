@@ -140,7 +140,8 @@
       "number_range_start": "700",
       "published": false,
       "time_zone": "Europe/Berlin",
-      "updated_at": "<time>"
+      "updated_at": "<time>",
+      "video_calls": true
      },
      "success": true
     }

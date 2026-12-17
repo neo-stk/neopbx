@@ -465,9 +465,9 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	hides := map[int64]bool{}
+	hides, video := map[int64]bool{}, map[int64]bool{}
 	for _, d := range depts {
-		hides[d.ID] = d.HideNumber
+		hides[d.ID], video[d.ID] = d.HideNumber, d.VideoCallsOn()
 	}
 	extByID := map[int64]Extension{}
 	for _, x := range exts {
@@ -633,7 +633,8 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 			place = siteEmergency{deptCountry[idText(x.DepartmentID)], idText(x.DepartmentID)}
 		}
 		ed := engine.Device{ID: id, ExtensionID: idText(x.ID), Name: d.Name, EmergencyCallerID: d.EmergencyCallerID,
-			Country: place.country, EmergencyDepartment: place.department, AtSite: at}
+			Country: place.country, EmergencyDepartment: place.department, AtSite: at,
+			Video: d.Transport == string(astconf.TransportWS) && video[x.DepartmentID]}
 		snap.devices[id] = ed
 		snap.model.engDevs = append(snap.model.engDevs, ed)
 		password, err := s.RevealPassword(d)
@@ -655,6 +656,7 @@ func (s *Store) read(ctx context.Context, q store.Querier) (*snapshot, error) {
 		if d.Transport == string(astconf.TransportWS) {
 			ad.WebRTC = true
 			ad.Codecs = []string{"opus", "g722", "alaw", "ulaw"}
+			ad.Video = ed.Video
 		}
 		// The caller ID and route the engine gives the device's emergency
 		// calls: its own caller ID, else its extension's, its department's

@@ -83,6 +83,11 @@ type CallSnapshot struct {
 	// it went out on (E.164, "anonymous" for a hidden one), once a line
 	// took it; "" before and for other calls.
 	CallerIDPresented string
+	// Video is set while the call may carry video (#396): it talks, is not
+	// held, and its two parties are on devices that may (Device.Video).
+	// An emergency call, a fax, a monitor, a third party or a party on a
+	// line or a desk phone clears it, and the web caller drops to audio.
+	Video bool
 }
 
 // OnCall lists the extensions that are in the call now: its caller until

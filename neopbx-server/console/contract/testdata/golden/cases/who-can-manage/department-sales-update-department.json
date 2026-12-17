@@ -45,7 +45,8 @@
       "number_range_start": "",
       "published": true,
       "time_zone": "",
-      "updated_at": "<time>"
+      "updated_at": "<time>",
+      "video_calls": true
      },
      "success": true
     }

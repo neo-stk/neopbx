@@ -71,3 +71,31 @@ func TestCompanySettingsNeedServerWideDepartmentEdit(t *testing.T) {
 		}
 	})
 }
+
+// Video calls between colleagues are on for a new department and its own
+// administrator switches them, also in multi-company mode (#396).
+func TestADepartmentsVideoCallsAreOnUntilItsAdministratorSwitchesThemOff(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		server := newServer(t, db, nil)
+		owner := server.setup()
+		owner.stepUp(ownerPassword)
+		owner.do("PATCH", "/api/settings/accounts", map[string]any{"multi_company": true}).want(t, 200, "companies")
+		sales := server.department(owner, "Sales")
+		if got := owner.do("GET", "/api/departments/"+sales, nil).want(t, 200, "read").data()["video_calls"]; got != true {
+			t.Fatalf("a new department's video_calls is %v, want true", got)
+		}
+		server.addUser(owner, "gina", sales, "group_admin")
+		gina := server.login("gina", "gina-password", "192.0.2.35")
+		if got := gina.do("PATCH", "/api/departments/"+sales, map[string]any{"video_calls": false}).want(t, 200, "switch off").
+			data()["video_calls"]; got != false {
+			t.Fatalf("after switching off video_calls is %v", got)
+		}
+		if got := owner.do("GET", "/api/departments/"+sales, nil).want(t, 200, "read again").data()["video_calls"]; got != false {
+			t.Errorf("the switch did not stay off: %v", got)
+		}
+		created := owner.do("POST", "/api/departments", map[string]any{"name": "Support", "video_calls": false}).want(t, 201, "create off")
+		if got := created.data()["video_calls"]; got != false {
+			t.Errorf("a department made with video_calls false has %v", got)
+		}
+	})
+}

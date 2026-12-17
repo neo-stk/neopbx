@@ -495,6 +495,26 @@ calls, status, unread counts and recent numbers to the tray, silences local ring
 Not Disturb is on, recovers signalling after sleep or network changes, and lists all configured
 phone systems in the phone system switcher and settings ([apps.md](apps.md)).
 
+### Video between colleagues
+
+A call can carry video only between two web devices (browsers and the apps) whose departments allow
+it (#396). The department's switch is "Video calls between colleagues" (`video_calls` on
+`/api/departments/{id}`, on by default; in multi-company mode it is the company's own switch,
+which its administrator changes like `hide_number`). The endpoint of such a device offers VP8 and
+H.264 after its audio codecs and takes one video stream; other devices and departments with the
+switch off offer audio only, so Asterisk refuses video there too.
+
+The engine marks a call that may carry video (`video` on `GET /api/me/calls`): it talks, it is not
+on hold, and both parties are on such devices. An emergency call, a fax, a third party, a party
+on a line or a desk phone (after a transfer, or a queue that hands it on) clears it, and the web
+caller drops to audio while the call goes on. A video call is taken over at a server restart like
+an audio one and keeps its mark.
+
+Video uses the same media path and security as audio: DTLS-SRTP between each browser and Asterisk,
+which passes the video through without transcoding it. There is no direct path between the two
+browsers, so neither learns the other's address. A recorded call records audio only; the video is
+never recorded. Listen-in and whisper by a supervisor get the audio only.
+
 Accessibility: every control is a button with a name, toggles carry `aria-pressed`, the call timer
 is a `timer`, touch targets are at least 44 px (the keys 72 px), presence marks have their word
 next to them, the keyboard map is in [caller-design.md](caller-design.md), and the layout uses
@@ -599,6 +619,7 @@ states in the test's output.
 
 ## Not built yet
 
-- Video calls between users (#396) and QR sign-in for the phone apps (#397).
+- The camera on the call screen (#396; the server side above is in) and QR sign-in for the phone
+  apps (#397).
 - Banners and branding (#402). The mini window covers the pop-out dialer.
 - Push per status for the statuses part (#400).

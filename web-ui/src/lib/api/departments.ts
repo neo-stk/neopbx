@@ -28,6 +28,8 @@ export const Department = v.object({
 	number_range_end: v.string(),
 	/** Its extensions that take its default hide their number on outside calls */
 	hide_number: v.boolean(),
+	/** Video calls between colleagues in the web caller (#396) */
+	video_calls: v.boolean(),
 	/** How many accounts belong to it */
 	members: v.number(),
 	created_at: v.string(),
@@ -84,6 +86,7 @@ export interface DepartmentFields {
 	number_range_start?: string;
 	number_range_end?: string;
 	hide_number?: boolean;
+	video_calls?: boolean;
 }
 
 export function createDepartment(body: DepartmentFields & { name: string }): Promise<Department> {

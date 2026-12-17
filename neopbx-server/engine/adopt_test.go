@@ -491,3 +491,29 @@ func TestAWaitingClearOfAChannelIsNotDroppedForAWriteThatDoesNotNameIt(t *testin
 	s.settle()
 	s.assertClean()
 }
+
+// A talking video call between two web devices is taken over at a restart
+// like an audio one and still carries video (#396): its devices come from
+// the directory again, with their video flag.
+func TestAVideoCallIsTakenOverAcrossARestart(t *testing.T) {
+	s := newTwoUsers(t, fake.Behaviour{AnswerAfter: time.Second}, fake.Behaviour{})
+	s.dir.AddDevice(Device{ID: "a1", ExtensionID: s.alice.ID, Name: "a1", Video: true})
+	s.dir.AddDevice(Device{ID: "b1", ExtensionID: s.bob.ID, Name: "b1", Video: true})
+	s.a1.Dial("202")
+	s.advance(time.Second)
+	if live := s.liveCalls(); len(live) != 1 || !live[0].Video {
+		t.Fatalf("before the restart the call shows as %+v", live)
+	}
+	s.stopEngine()
+	s.startEngine()
+	s.ast.Disconnect()
+	s.ast.Reconnect()
+	s.settle()
+	s.advance(3 * time.Second)
+	if live := s.liveCalls(); len(live) != 1 || live[0].State != CallTalking || !live[0].Video {
+		t.Fatalf("after the restart the call shows as %+v", live)
+	}
+	s.a1.HangUp()
+	s.settle()
+	s.assertClean()
+}
