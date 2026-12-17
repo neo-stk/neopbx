@@ -55,7 +55,7 @@ var placeholder = regexp.MustCompile(`\{([a-z_]+)\}`)
 // notSignIn are the templates whose mails have nothing to do with signing
 // in. Every other template, those added later included, is a sign-in
 // mail's.
-var notSignIn = []string{"backup_failed", "fax_failed", "fax_forwarded", "fax_mail_refused", "fax_received", "fax_sent",
+var notSignIn = []string{"backup_failed", "chat_waiting", "fax_failed", "fax_forwarded", "fax_mail_refused", "fax_received", "fax_sent",
 	"live_chat", "queue_agent_logout", "queue_callback_booked", "queue_callback_failed", "queue_digest", "recording_storage",
 	"system_alert", "test", "voicemail", "voicemail_quota"}
 
@@ -297,6 +297,7 @@ var sample = map[string]string{
 	"email": "mia.weber@fernhill-it.example", "provider": "Fernhill Login", "admin": "Olivia Berg", "subject": "Order 4711",
 	"setting": "directory connection", "cause": "Fernhill Login",
 	"queue": "700 Support", "agent": "Lukas Meyer (203)", "wait": "2:15", "seconds": "60",
+	"number": "+493023125005", "sender": "...831", "destination": "600 Support line", "waited": "15 min",
 }
 
 // Sample is a variable's value in a preview.

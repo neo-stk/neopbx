@@ -3620,6 +3620,13 @@
       "no_destination": "감독자만",
       "no_free_dids": "관리 중인 모든 번호가 이미 SMS를 수신하고 있습니다.",
       "no_numbers": "아직 SMS를 받는 번호가 없습니다.",
+      "notice": "감독자에게 알릴 시간(분)",
+      "notice_bad": "0 또는 {min}~{max}분을 입력하세요.",
+      "notice_column": "감독자 알림",
+      "notice_ellipsis": "감독자에게 알리기…",
+      "notice_hint": "이 시간 동안 아무도 SMS를 맡거나 답하지 않으면 감독자에게 메일이 갑니다. 0이면 꺼집니다.",
+      "notice_save": "저장",
+      "notice_title": "{number} 감독자 메일",
       "number": "번호",
       "number_actions": "{number} 작업",
       "number_added": "{number}에서 이제 SMS를 수신합니다.",
@@ -9497,6 +9504,17 @@
         "reason": "이유",
         "subject": "백업에 실패했습니다",
         "targets": "사본이 없는 대상"
+      },
+      "chat_waiting": {
+        "action": "대화 열기",
+        "fact_destination": "대기 대상",
+        "fact_from": "보낸 사람",
+        "fact_number": "받는 번호",
+        "fact_since": "대기 시작",
+        "lead": "{number}(으)로 온 SMS가 {waited} 동안 기다렸지만 아직 아무도 맡거나 답하지 않았습니다.",
+        "no_destination": "감독자만",
+        "subject": "SMS가 답변을 기다리고 있습니다: {destination}",
+        "why": "이 SMS가 기다리는 채팅의 감독자이므로 이 메일을 보냅니다. 채팅의 알림 설정에서 끌 수 있습니다."
       },
       "email_changed": {
         "lead": "{username}의 이메일 주소는 이제 {email}입니다. 계정에 관한 메일은 더 이상 이 주소로 오지 않습니다.",

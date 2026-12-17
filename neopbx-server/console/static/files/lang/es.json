@@ -3620,6 +3620,13 @@
       "no_destination": "Solo supervisores",
       "no_free_dids": "Todos los números que gestionas ya reciben SMS.",
       "no_numbers": "Ningún número recibe SMS todavía.",
+      "notice": "Avisar a los supervisores tras (minutos)",
+      "notice_bad": "Escribe 0, o de {min} a {max} minutos.",
+      "notice_column": "Aviso a supervisores tras",
+      "notice_ellipsis": "Avisar a los supervisores…",
+      "notice_hint": "Si nadie atiende ni responde un SMS durante ese tiempo, los supervisores reciben un correo. 0 lo desactiva.",
+      "notice_save": "Guardar",
+      "notice_title": "Correo a los supervisores para {number}",
       "number": "Número",
       "number_actions": "Acciones para {number}",
       "number_added": "{number} ya recibe SMS.",
@@ -9497,6 +9504,17 @@
         "reason": "Motivo",
         "subject": "Una copia de seguridad falló",
         "targets": "Destinos sin copia"
+      },
+      "chat_waiting": {
+        "action": "Abrir la conversación",
+        "fact_destination": "Espera a",
+        "fact_from": "De",
+        "fact_number": "Para",
+        "fact_since": "Esperando desde",
+        "lead": "Un SMS a {number} lleva {waited} esperando y nadie lo ha atendido ni respondido todavía.",
+        "no_destination": "Solo supervisores",
+        "subject": "Un SMS espera respuesta: {destination}",
+        "why": "Recibes este correo porque supervisas el chat donde espera este SMS. Desactívalo en el chat en Notificaciones."
       },
       "email_changed": {
         "lead": "La dirección de correo de {username} ahora es {email}. Los correos sobre la cuenta ya no llegan a esta dirección.",

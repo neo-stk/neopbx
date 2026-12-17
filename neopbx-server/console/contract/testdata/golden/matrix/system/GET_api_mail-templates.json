@@ -123,6 +123,12 @@
        },
        {
         "changed": 0,
+        "keys": 9,
+        "name": "chat_waiting",
+        "subject": "An SMS waits for an answer: {destination}"
+       },
+       {
+        "changed": 0,
         "keys": 2,
         "name": "email_changed",
         "subject": "Your email address changed"
@@ -304,7 +310,7 @@
       ],
       "limit": 100,
       "offset": 0,
-      "total": 34
+      "total": 35
      },
      "success": true
     }

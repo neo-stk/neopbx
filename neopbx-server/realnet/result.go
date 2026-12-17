@@ -9,22 +9,9 @@ import (
 	"sort"
 	"strings"
 	"time"
-)
 
-// Mask writes a number with only its last three digits: "...010". Other
-// text comes back as "...".
-func Mask(n string) string {
-	var digits []rune
-	for _, r := range n {
-		if r >= '0' && r <= '9' {
-			digits = append(digits, r)
-		}
-	}
-	if len(digits) <= 3 {
-		return "..." + string(digits)
-	}
-	return "..." + string(digits[len(digits)-3:])
-}
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
+)
 
 // reDigitRun finds runs of digits with the separators numbers are written
 // with (a dash, dot, slash or one space between digits): what might be a
@@ -68,7 +55,7 @@ func (s *Scrubber) Clean(text string) string {
 		if digits < 5 {
 			return m
 		}
-		return Mask(m)
+		return numbering.Mask(m)
 	})
 }
 

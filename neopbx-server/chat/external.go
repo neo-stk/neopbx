@@ -1109,18 +1109,23 @@ type SMSNumber struct {
 	Destination     *calling.Destination `json:"destination"`
 	DestinationName string               `json:"destination_name"`
 	Enabled         bool                 `json:"enabled"`
-	CreatedAt       httpx.Time           `json:"created_at"`
-	UpdatedAt       httpx.Time           `json:"updated_at"`
+	// SupervisorNoticeMinutes is how long an SMS conversation on the
+	// number waits with nobody taking or answering it before its
+	// supervisors get a mail (notice.go); 0 sends none.
+	SupervisorNoticeMinutes int        `json:"supervisor_notice_minutes"`
+	CreatedAt               httpx.Time `json:"created_at"`
+	UpdatedAt               httpx.Time `json:"updated_at"`
 }
 
-const smsNumberColumns = `n.id, n.did_id, d.number, d.name, n.department_id, n.destination_kind, n.destination_id, n.enabled, n.created_at, n.updated_at`
+const smsNumberColumns = `n.id, n.did_id, d.number, d.name, n.department_id, n.destination_kind, n.destination_id, n.enabled,
+	n.supervisor_notice_minutes, n.created_at, n.updated_at`
 
 func scanSMSNumber(sc interface{ Scan(...any) error }) (SMSNumber, error) {
 	var n SMSNumber
 	var id, did, dept int64
 	var kind, dest string
 	var enabled int
-	if err := sc.Scan(&id, &did, &n.Number, &n.DIDName, &dept, &kind, &dest, &enabled, &n.CreatedAt, &n.UpdatedAt); err != nil {
+	if err := sc.Scan(&id, &did, &n.Number, &n.DIDName, &dept, &kind, &dest, &enabled, &n.SupervisorNoticeMinutes, &n.CreatedAt, &n.UpdatedAt); err != nil {
 		return n, err
 	}
 	n.ID, n.DIDID, n.DepartmentID, n.Enabled = idText(id), idText(did), idText(dept), enabled == 1
@@ -1205,9 +1210,24 @@ func (s *Service) SMSNumbers(ctx context.Context, v Viewer, limit, offset int) (
 
 // SMSNumberInput makes or changes an SMS number.
 type SMSNumberInput struct {
-	DIDID       *string              `json:"did_id"`
-	Destination *calling.Destination `json:"destination"`
-	Enabled     *bool                `json:"enabled"`
+	DIDID                   *string              `json:"did_id"`
+	Destination             *calling.Destination `json:"destination"`
+	Enabled                 *bool                `json:"enabled"`
+	SupervisorNoticeMinutes *int                 `json:"supervisor_notice_minutes"`
+}
+
+// The bounds of an SMS number's supervisor notice, in minutes; 0 is off.
+const (
+	MinSupervisorNoticeMinutes = 1
+	MaxSupervisorNoticeMinutes = 1440
+)
+
+// checkNoticeMinutes refuses a supervisor notice out of its bounds.
+func checkNoticeMinutes(m *int) error {
+	if m != nil && *m != 0 && (*m < MinSupervisorNoticeMinutes || *m > MaxSupervisorNoticeMinutes) {
+		return ErrSettingsInvalid
+	}
+	return nil
 }
 
 func checkSMSDestination(ctx context.Context, q store.Querier, d *calling.Destination, dept int64) error {
@@ -1258,6 +1278,9 @@ func (s *Service) CreateSMSNumber(ctx context.Context, v Viewer, act auditlog.Ac
 	if !ok {
 		return SMSNumber{}, ErrDIDNotFound
 	}
+	if err := checkNoticeMinutes(in.SupervisorNoticeMinutes); err != nil {
+		return SMSNumber{}, err
+	}
 	var out SMSNumber
 	err := s.o.DB.InTx(ctx, func(tx *store.Tx) error {
 		var dept int64
@@ -1287,9 +1310,13 @@ func (s *Service) CreateSMSNumber(ctx context.Context, v Viewer, act auditlog.Ac
 		if in.Enabled != nil && !*in.Enabled {
 			enabled = 0
 		}
+		notice := 0
+		if in.SupervisorNoticeMinutes != nil {
+			notice = *in.SupervisorNoticeMinutes
+		}
 		now := store.TimeValue(s.now())
-		id, err := tx.Insert(ctx, `INSERT INTO chat_sms_numbers (did_id, department_id, destination_kind, destination_id, enabled, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?)`, did, dept, kind, dest, enabled, now, now)
+		id, err := tx.Insert(ctx, `INSERT INTO chat_sms_numbers (did_id, department_id, destination_kind, destination_id, enabled,
+			supervisor_notice_minutes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, did, dept, kind, dest, enabled, notice, now, now)
 		if err != nil {
 			return err
 		}
@@ -1297,7 +1324,8 @@ func (s *Service) CreateSMSNumber(ctx context.Context, v Viewer, act auditlog.Ac
 			return err
 		}
 		return auditlog.Write(ctx, tx, act, auditlog.Entry{Action: "chat.sms_number_created", TargetType: "chat_sms_number",
-			TargetID: out.ID, DepartmentID: dept, Details: map[string]any{"number": number, "destination_kind": kind, "destination_id": dest}})
+			TargetID: out.ID, DepartmentID: dept, Details: map[string]any{"number": number, "destination_kind": kind, "destination_id": dest,
+				"supervisor_notice_minutes": notice}})
 	})
 	return out, err
 }
@@ -1316,6 +1344,9 @@ func (s *Service) UpdateSMSNumber(ctx context.Context, v Viewer, act auditlog.Ac
 		}
 		if in.DIDID != nil && *in.DIDID != idText(n.DIDID) {
 			return ErrDIDNotFound
+		}
+		if err := checkNoticeMinutes(in.SupervisorNoticeMinutes); err != nil {
+			return err
 		}
 		details := map[string]any{}
 		if in.Destination != nil {
@@ -1337,6 +1368,12 @@ func (s *Service) UpdateSMSNumber(ctx context.Context, v Viewer, act auditlog.Ac
 				return err
 			}
 			details["enabled"] = *in.Enabled
+		}
+		if in.SupervisorNoticeMinutes != nil {
+			if _, err := tx.Exec(ctx, `UPDATE chat_sms_numbers SET supervisor_notice_minutes = ? WHERE id = ?`, *in.SupervisorNoticeMinutes, id); err != nil {
+				return err
+			}
+			details["supervisor_notice_minutes"] = *in.SupervisorNoticeMinutes
 		}
 		if _, err := tx.Exec(ctx, `UPDATE chat_sms_numbers SET updated_at = ? WHERE id = ?`, store.TimeValue(s.now()), id); err != nil {
 			return err

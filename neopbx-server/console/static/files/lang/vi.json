@@ -3620,6 +3620,13 @@
       "no_destination": "Chỉ người giám sát",
       "no_free_dids": "Tất cả các số bạn quản lý đều đã bật nhận SMS.",
       "no_numbers": "Chưa có số nào nhận SMS.",
+      "notice": "Báo cho người giám sát sau (phút)",
+      "notice_bad": "Nhập 0, hoặc từ {min} đến {max} phút.",
+      "notice_column": "Báo người giám sát sau",
+      "notice_ellipsis": "Báo cho người giám sát…",
+      "notice_hint": "Khi không ai nhận hoặc trả lời một SMS trong khoảng thời gian này, người giám sát sẽ nhận email. 0 để tắt.",
+      "notice_save": "Lưu",
+      "notice_title": "Email cho người giám sát về {number}",
       "number": "Số",
       "number_actions": "Thao tác cho {number}",
       "number_added": "{number} hiện đã nhận SMS.",
@@ -9497,6 +9504,17 @@
         "reason": "Lý do",
         "subject": "Sao lưu không thành công",
         "targets": "Đích chưa nhận được bản sao"
+      },
+      "chat_waiting": {
+        "action": "Mở cuộc trò chuyện",
+        "fact_destination": "Chờ tại",
+        "fact_from": "Từ",
+        "fact_number": "Đến",
+        "fact_since": "Chờ từ",
+        "lead": "Một SMS gửi tới {number} đã chờ {waited} và chưa ai nhận hoặc trả lời.",
+        "no_destination": "Chỉ người giám sát",
+        "subject": "Một SMS đang chờ trả lời: {destination}",
+        "why": "Bạn nhận email này vì bạn giám sát cuộc trò chuyện nơi SMS này đang chờ. Tắt trong phần Trò chuyện tại mục Thông báo."
       },
       "email_changed": {
         "lead": "Địa chỉ email của {username} giờ là {email}. Thư về tài khoản không còn gửi đến địa chỉ này nữa.",

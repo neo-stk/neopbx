@@ -5,8 +5,10 @@ import (
 	"crypto/subtle"
 	"net/http"
 	netmail "net/mail"
+	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/chat"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/authn"
@@ -15,6 +17,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/kit"
 	pbxmail "github.com/neodeskapp/neopbx/neopbx-server/console/mail"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
+	"github.com/neodeskapp/neopbx/neopbx-server/humanize"
 )
 
 func validAddress(s string) bool {
@@ -73,7 +76,8 @@ func (h *handlers) mailTranscript(r *http.Request, v chat.Viewer, id int64, to s
 	return h.s.AuditExport(ctx, authn.Actor(r), t.Conversation, "mailed", chat.FormatText, to)
 }
 
-// digestMailer queues the chat's digest mails in each account's language.
+// digestMailer queues the chat's mails, digests and supervisor notices, in
+// each account's language.
 type digestMailer struct{ d *kit.Deps }
 
 func (m *digestMailer) Ready(ctx context.Context, q store.Querier) bool {
@@ -91,10 +95,7 @@ func (m *digestMailer) Wake() {
 }
 
 func (m *digestMailer) QueueDigest(ctx context.Context, tx *store.Tx, a chat.DigestAccount, items []chat.DigestItem) error {
-	lang := a.Language
-	if lang == "" || m.d.I18n == nil || !m.d.I18n.Has(lang) {
-		lang = m.d.DefaultLanguage()
-	}
+	lang := m.language(a.Language)
 	t := func(key string, vars i18n.Vars) string { return m.d.I18n.T(lang, key, vars) }
 	total := 0
 	var facts []brandmail.Fact
@@ -115,4 +116,47 @@ func (m *digestMailer) QueueDigest(ctx context.Context, tx *store.Tx, a chat.Dig
 		return err
 	}
 	return m.d.Mail.Enqueue(ctx, tx, pbxmail.Mail{Kind: "chat_digest", AccountID: a.ID, To: a.Email, Lang: lang, Subject: subject, Text: text, HTML: html})
+}
+
+func (m *digestMailer) language(code string) string {
+	if code == "" || m.d.I18n == nil || !m.d.I18n.Has(code) {
+		return m.d.DefaultLanguage()
+	}
+	return code
+}
+
+// QueueWaitNotice queues the mail that tells a supervisor an SMS
+// conversation waits (#516): the number it came in on, the sender's number
+// masked, the destination and how long it waits, never a message's text.
+// The button opens the conversation, which the supervisor reads under their
+// own permissions.
+func (m *digestMailer) QueueWaitNotice(ctx context.Context, tx *store.Tx, a chat.NoticeAccount, n chat.WaitNotice) error {
+	lang := m.language(a.Language)
+	t := func(key string, vars i18n.Vars) string { return m.d.I18n.T(lang, key, vars) }
+	h := humanize.ForAccount(humanize.Account{Language: lang, TimeZone: a.TimeZone, Formats: a.Formats, Clock: a.Clock})
+	destination := n.Destination
+	if destination == "" {
+		destination = t("server.mail.chat_waiting.no_destination", nil)
+	}
+	vars := i18n.Vars{"number": n.Number, "sender": n.Sender, "destination": destination, "waited": h.Duration(n.Waited.Truncate(time.Minute))}
+	subject := t("server.mail.chat_waiting.subject", vars)
+	lead := t("server.mail.chat_waiting.lead", vars)
+	c := brandmail.Content{Lang: lang, RTL: rtl(lang), Heading: subject, Preheader: lead,
+		Greeting: t("server.mail.greeting", i18n.Vars{"name": a.Name}), Paragraphs: []string{lead},
+		Facts: []brandmail.Fact{
+			{Label: t("server.mail.chat_waiting.fact_from", nil), Value: n.Sender},
+			{Label: t("server.mail.chat_waiting.fact_number", nil), Value: n.Number},
+			{Label: t("server.mail.chat_waiting.fact_destination", nil), Value: destination},
+			{Label: t("server.mail.chat_waiting.fact_since", nil), Value: h.DateTimeZone(n.Since)},
+		},
+		Note: []string{t("server.mail.chat_waiting.why", nil)}}
+	if m.d.Config != nil && m.d.Config.PublicURL != "" {
+		c.Button, c.LinkHint = t("server.mail.chat_waiting.action", nil), t("server.mail.link_hint", nil)
+		c.URL = strings.TrimRight(m.d.Config.PublicURL, "/") + "/phone/chat/manage?c=" + url.QueryEscape(n.ConversationID)
+	}
+	text, html, err := brandmail.Render(c)
+	if err != nil {
+		return err
+	}
+	return m.d.Mail.Enqueue(ctx, tx, pbxmail.Mail{Kind: "chat_waiting", AccountID: a.ID, To: a.Email, Lang: lang, Subject: subject, Text: text, HTML: html})
 }

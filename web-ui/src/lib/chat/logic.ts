@@ -34,6 +34,17 @@ export const SYSTEM_KEY: Readonly<Record<string, string>> = {
 	visitor_missed: 'chat.system.visitor_missed'
 };
 
+/** The bounds of an SMS number's supervisor notice, in minutes; 0 is off. */
+export const NOTICE_BOUNDS: [number, number] = [1, 1440];
+
+/** The minutes of a supervisor notice as typed: 0 or a number within its bounds, else null */
+export function noticeMinutesValue(text: string): number | null {
+	const t = text.trim();
+	if (!/^\d+$/.test(t)) return null;
+	const n = Number(t);
+	return n === 0 || (n >= NOTICE_BOUNDS[0] && n <= NOTICE_BOUNDS[1]) ? n : null;
+}
+
 /** The keys of a message's delivery to a contact. */
 export const DELIVERY_KEY: Readonly<Record<string, string>> = {
 	queued: 'chat.delivery.queued',

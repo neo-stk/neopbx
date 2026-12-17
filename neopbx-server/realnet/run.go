@@ -135,14 +135,14 @@ func (r *run) steps(ctx context.Context) (refused bool) {
 		r.dial = r.o.Call
 	}
 	if err := r.guard.Check(r.dial); err != nil {
-		r.res.add("number on the list", Failed, "%s is not one of the listed numbers; nothing was dialled", Mask(r.dial))
+		r.res.add("number on the list", Failed, "%s is not one of the listed numbers; nothing was dialled", numbering.Mask(r.dial))
 		return true
 	}
 	if r.o.Probe && !r.guard.Own(r.dial) {
 		r.res.add("number on the list", Failed, "the probe calls the trunk's own numbers only")
 		return true
 	}
-	r.res.add("number on the list", Passed, "%s", Mask(r.dial))
+	r.res.add("number on the list", Passed, "%s", numbering.Mask(r.dial))
 
 	token, err := ReadToken(s.TokenFile)
 	if err != nil {
@@ -250,7 +250,7 @@ func (r *run) checkTrunk(ctx context.Context) bool {
 	}
 	for _, n := range r.s.OwnNumbers {
 		if !have[n] {
-			r.res.add("trunk", Failed, "%s of own_numbers is no DID of the trunk", Mask(n))
+			r.res.add("trunk", Failed, "%s of own_numbers is no DID of the trunk", numbering.Mask(n))
 			return false
 		}
 	}
@@ -361,7 +361,7 @@ func (r *run) setUp(ctx context.Context) bool {
 		}
 		i := slices.IndexFunc(dids.Items, func(d did) bool { return d.Number == r.dial })
 		if i < 0 {
-			return fail("%s is no DID of the trunk", Mask(r.dial))
+			return fail("%s is no DID of the trunk", numbering.Mask(r.dial))
 		}
 		d := dids.Items[i]
 		var rules page[map[string]any]
@@ -369,7 +369,7 @@ func (r *run) setUp(ctx context.Context) bool {
 			return fail("the DID's inbound rules: %v", err)
 		}
 		if rules.Total > 0 {
-			return fail("the DID %s has inbound rules, which would take the test call; give the test a DID without them", Mask(r.dial))
+			return fail("the DID %s has inbound rules, which would take the test call; give the test a DID without them", numbering.Mask(r.dial))
 		}
 		before := d.Destination
 		if err := r.api.patch(c, "/api/dids/"+d.ID, map[string]any{"destination": destination{Kind: "extension", ID: r.extB.ID}}, nil); err != nil {
@@ -452,7 +452,7 @@ func (r *run) checkRoute(ctx context.Context) bool {
 		r.res.add("route of the test call", Failed, "the dry run says %s; nothing was dialled", d.Kind)
 		return false
 	case d.Number != r.dial:
-		r.res.add("route of the test call", Failed, "the call would go to %s instead; nothing was dialled", Mask(d.Number))
+		r.res.add("route of the test call", Failed, "the call would go to %s instead; nothing was dialled", numbering.Mask(d.Number))
 		return false
 	case first == nil || first.TrunkID != r.s.TrunkID:
 		r.res.add("route of the test call", Failed, "the call would not go out on the trunk under test; nothing was dialled")
@@ -463,10 +463,10 @@ func (r *run) checkRoute(ctx context.Context) bool {
 		return false
 	}
 	if r.guard.Own(r.s.PresentNumber) && first.CallerIDE164 != r.s.PresentNumber {
-		r.res.add("route of the test call", Failed, "the call would present %s instead of %s", Mask(first.CallerIDE164), Mask(r.s.PresentNumber))
+		r.res.add("route of the test call", Failed, "the call would present %s instead of %s", numbering.Mask(first.CallerIDE164), numbering.Mask(r.s.PresentNumber))
 		return false
 	}
-	r.res.add("route of the test call", Passed, "out on trunk %s to %s, presenting %s", first.TrunkID, Mask(r.dial), Mask(first.CallerIDE164))
+	r.res.add("route of the test call", Passed, "out on trunk %s to %s, presenting %s", first.TrunkID, numbering.Mask(r.dial), numbering.Mask(first.CallerIDE164))
 	return true
 }
 
@@ -680,11 +680,11 @@ func (r *run) smoke(ctx context.Context) bool {
 		r.res.add("call", Failed, "%v", ob.err)
 		return false
 	case !own:
-		r.res.add("call", Passed, "answered at %s", Mask(r.dial))
+		r.res.add("call", Passed, "answered at %s", numbering.Mask(r.dial))
 		r.res.add("audio", Skipped, "no test phone at the far end of an allowed number")
 		return false
 	}
-	r.res.add("call", Passed, "came back on %s to the other test phone and was answered", Mask(r.dial))
+	r.res.add("call", Passed, "came back on %s to the other test phone and was answered", numbering.Mask(r.dial))
 	for _, a := range []struct {
 		name string
 		err  error
@@ -696,9 +696,9 @@ func (r *run) smoke(ctx context.Context) bool {
 		}
 	}
 	if ob.callerAtB == r.s.PresentNumber {
-		r.res.add("caller ID", Passed, "%s arrived as presented", Mask(ob.callerAtB))
+		r.res.add("caller ID", Passed, "%s arrived as presented", numbering.Mask(ob.callerAtB))
 	} else {
-		r.res.add("caller ID", Failed, "%s arrived; %s was presented", Mask(ob.callerAtB), Mask(r.s.PresentNumber))
+		r.res.add("caller ID", Failed, "%s arrived; %s was presented", numbering.Mask(ob.callerAtB), numbering.Mask(r.s.PresentNumber))
 	}
 	r.checkJournal(ob)
 	return false
@@ -709,9 +709,9 @@ func (r *run) checkJournal(ob observation) {
 	case ob.out == nil || ob.in == nil:
 		r.res.add("journal", Failed, "the journal does not hold both calls")
 	case ob.out.TrunkID != r.s.TrunkID || ob.out.AnsweredAt == nil || ob.out.CallerIDPresented != r.s.PresentNumber:
-		r.res.add("journal", Failed, "the outbound call: trunk %s, outcome %s, presented %s", ob.out.TrunkID, ob.out.Outcome, Mask(ob.out.CallerIDPresented))
+		r.res.add("journal", Failed, "the outbound call: trunk %s, outcome %s, presented %s", ob.out.TrunkID, ob.out.Outcome, numbering.Mask(ob.out.CallerIDPresented))
 	case ob.in.TrunkID != r.s.TrunkID || ob.in.DID != r.dial || ob.in.AnsweredExtensionID != r.extB.ID:
-		r.res.add("journal", Failed, "the inbound call: trunk %s, DID %s, outcome %s", ob.in.TrunkID, Mask(ob.in.DID), ob.in.Outcome)
+		r.res.add("journal", Failed, "the inbound call: trunk %s, DID %s, outcome %s", ob.in.TrunkID, numbering.Mask(ob.in.DID), ob.in.Outcome)
 	default:
 		r.res.add("journal", Passed, "both calls, answered, on trunk %s", r.s.TrunkID)
 	}
@@ -760,7 +760,7 @@ func (r *run) probe(ctx context.Context) bool {
 		case ob.callerAtB == r.s.PresentNumber:
 			a.Outcome = "accepted"
 		default:
-			a.Outcome, a.Detail = "replaced", fmt.Sprintf("%s arrived", Mask(ob.callerAtB))
+			a.Outcome, a.Detail = "replaced", fmt.Sprintf("%s arrived", numbering.Mask(ob.callerAtB))
 		}
 		if ob.arrived && (ob.audioToA != nil || ob.audioToB != nil) {
 			a.Detail = strings.TrimSpace(a.Detail + " audio: " + errText(ob.audioToA, ob.audioToB))

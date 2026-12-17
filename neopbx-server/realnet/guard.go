@@ -23,23 +23,23 @@ var reListed = regexp.MustCompile(`^\+[1-9][0-9]{6,14}$`)
 // default (premium rate, mass traffic, directory enquiry and the like).
 func checkListed(plan *numbering.Plan, n string) error {
 	if !reListed.MatchString(n) {
-		return fmt.Errorf("%q must be written in E.164 with its plus and nothing else, such as +493023125000", Mask(n))
+		return fmt.Errorf("%q must be written in E.164 with its plus and nothing else, such as +493023125000", numbering.Mask(n))
 	}
 	if !plan.Domestic(n) {
-		return fmt.Errorf("%s is a number of another country; test calls stay in %s", Mask(n), plan.Country)
+		return fmt.Errorf("%s is a number of another country; test calls stay in %s", numbering.Mask(n), plan.Country)
 	}
 	nsn := n[1+len(plan.CountryCode):]
 	for _, form := range []string{n, nsn, plan.NationalPrefix + nsn} {
 		if _, emergency := plan.Emergency(form); emergency {
-			return fmt.Errorf("%s is an emergency number", Mask(n))
+			return fmt.Errorf("%s is an emergency number", numbering.Mask(n))
 		}
 	}
 	if e, err := plan.Dialled(n, ""); err != nil || e != n {
-		return fmt.Errorf("%s is no full number of %s", Mask(n), plan.Country)
+		return fmt.Errorf("%s is no full number of %s", numbering.Mask(n), plan.Country)
 	}
 	for _, r := range plan.RefusedByDefault {
 		if strings.HasPrefix(n, r.Prefix) {
-			return fmt.Errorf("%s lies in a refused range (%s)", Mask(n), r.Note)
+			return fmt.Errorf("%s lies in a refused range (%s)", numbering.Mask(n), r.Note)
 		}
 	}
 	return nil
@@ -74,7 +74,7 @@ func NewGuard(plan *numbering.Plan, own, allowed []string) (*Guard, error) {
 		// number can end abroad; the trunk's own numbers are its DIDs and
 		// never in such a range (#411, decided by the owner).
 		if c := plan.Class(n); refusedClasses[c] {
-			return nil, fmt.Errorf("%s is a %s number; test calls go to geographic, mobile, freephone or national numbers only", Mask(n), strings.ReplaceAll(c, "_", "-"))
+			return nil, fmt.Errorf("%s is a %s number; test calls go to geographic, mobile, freephone or national numbers only", numbering.Mask(n), strings.ReplaceAll(c, "_", "-"))
 		}
 		g.allowed[n] = true
 	}
@@ -84,7 +84,7 @@ func NewGuard(plan *numbering.Plan, own, allowed []string) (*Guard, error) {
 // Check returns nil only for a string that is exactly a listed number.
 func (g *Guard) Check(dial string) error {
 	if g == nil || !reListed.MatchString(dial) || !(g.own[dial] || g.allowed[dial]) {
-		return fmt.Errorf("%w: %s", ErrNotListed, Mask(dial))
+		return fmt.Errorf("%w: %s", ErrNotListed, numbering.Mask(dial))
 	}
 	return nil
 }

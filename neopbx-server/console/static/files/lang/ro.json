@@ -3620,6 +3620,13 @@
       "no_destination": "Doar supervizorii",
       "no_free_dids": "Toate numerele pe care le gestionezi primesc deja SMS.",
       "no_numbers": "Niciun număr nu primește încă SMS.",
+      "notice": "Anunță supervizorii după (minute)",
+      "notice_bad": "Introdu 0 sau între {min} și {max} minute.",
+      "notice_column": "Supervizori anunțați după",
+      "notice_ellipsis": "Anunță supervizorii…",
+      "notice_hint": "Dacă nimeni nu preia un SMS și nu răspunde la el atâta timp, supervizorii primesc un e-mail. 0 dezactivează.",
+      "notice_save": "Salvează",
+      "notice_title": "E-mail către supervizori pentru {number}",
       "number": "Număr",
       "number_actions": "Acțiuni pentru {number}",
       "number_added": "{number} primește acum SMS.",
@@ -9498,6 +9505,17 @@
         "reason": "Motiv",
         "subject": "O copie de siguranță a eșuat",
         "targets": "Destinații fără copie"
+      },
+      "chat_waiting": {
+        "action": "Deschide conversația",
+        "fact_destination": "Așteaptă la",
+        "fact_from": "De la",
+        "fact_number": "Către",
+        "fact_since": "Așteaptă din",
+        "lead": "Un SMS către {number} așteaptă de {waited} și nimeni nu l-a preluat și nu a răspuns încă.",
+        "no_destination": "Doar supervizorii",
+        "subject": "Un SMS așteaptă răspuns: {destination}",
+        "why": "Primești acest e-mail deoarece supervizezi chatul în care așteaptă acest SMS. Îl poți opri în chat la Notificări."
       },
       "email_changed": {
         "lead": "Adresa de e-mail a contului {username} este acum {email}. E-mailurile despre cont nu mai vin la această adresă.",

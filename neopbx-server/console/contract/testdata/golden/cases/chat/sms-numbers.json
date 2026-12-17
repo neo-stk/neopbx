@@ -74,6 +74,7 @@
         "enabled": true,
         "id": "{file}",
         "number": "+493023125005",
+        "supervisor_notice_minutes": 0,
         "updated_at": "<time>"
        }
       ],
@@ -124,6 +125,7 @@
         "enabled": true,
         "id": "{number}",
         "number": "+493023125005",
+        "supervisor_notice_minutes": 0,
         "updated_at": "<time>"
        }
       ],
@@ -210,6 +212,7 @@
         "enabled": true,
         "id": "{number}",
         "number": "+493023125005",
+        "supervisor_notice_minutes": 0,
         "updated_at": "<time>"
        }
       ],

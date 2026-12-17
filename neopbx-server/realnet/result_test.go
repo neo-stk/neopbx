@@ -13,14 +13,6 @@ import (
 	"testing"
 )
 
-func TestMaskKeepsTheLastThreeDigits(t *testing.T) {
-	for in, want := range map[string]string{"+493023125010": "...010", "030 231 250 11": "...011", "12": "...12", "": "..."} {
-		if got := Mask(in); got != want {
-			t.Errorf("Mask(%q) = %q", in, got)
-		}
-	}
-}
-
 func TestTheScrubberHidesLoginsHostsAndNumbers(t *testing.T) {
 	var s Scrubber
 	s.Add("proxy07.sip.carrier.example", "sip.carrier.example", "03023125000", "npt_abcdefghijkm_"+strings.Repeat("Q", 40), "", "ab")

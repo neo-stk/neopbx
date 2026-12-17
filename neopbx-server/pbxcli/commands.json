@@ -20794,6 +20794,13 @@
           "in": "body",
           "type": "bool",
           "help": "the number takes SMS"
+        },
+        {
+          "name": "notice-after",
+          "in": "body",
+          "type": "int",
+          "help": "minutes an SMS conversation waits with nobody taking or answering it before its supervisors get a mail, 1 to 1440; 0 sends none (the default)",
+          "field": "supervisor_notice_minutes"
         }
       ],
       "examples": [
@@ -20823,6 +20830,13 @@
           "in": "body",
           "type": "bool",
           "help": "the number takes SMS"
+        },
+        {
+          "name": "notice-after",
+          "in": "body",
+          "type": "int",
+          "help": "minutes an SMS conversation waits with nobody taking or answering it before its supervisors get a mail, 1 to 1440; 0 sends none (the default)",
+          "field": "supervisor_notice_minutes"
         }
       ]
     },

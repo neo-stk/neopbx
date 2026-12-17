@@ -3620,6 +3620,13 @@
       "no_destination": "Bara arbetsledare",
       "no_free_dids": "Alla nummer du hanterar tar redan emot SMS.",
       "no_numbers": "Inget nummer tar emot SMS ännu.",
+      "notice": "Meddela arbetsledare efter (minuter)",
+      "notice_bad": "Skriv 0 eller {min} till {max} minuter.",
+      "notice_column": "Arbetsledare meddelas efter",
+      "notice_ellipsis": "Meddela arbetsledare…",
+      "notice_hint": "När ingen tar över eller svarar på ett SMS så länge får arbetsledarna ett mejl. 0 stänger av det.",
+      "notice_save": "Spara",
+      "notice_title": "Mejl till arbetsledare för {number}",
       "number": "Nummer",
       "number_actions": "Åtgärder för {number}",
       "number_added": "{number} tar nu emot SMS.",
@@ -9497,6 +9504,17 @@
         "reason": "Orsak",
         "subject": "En säkerhetskopia misslyckades",
         "targets": "Mål utan kopia"
+      },
+      "chat_waiting": {
+        "action": "Öppna konversationen",
+        "fact_destination": "Väntar på",
+        "fact_from": "Från",
+        "fact_number": "Till",
+        "fact_since": "Väntar sedan",
+        "lead": "Ett SMS till {number} har väntat {waited} och ingen har tagit över eller svarat på det än.",
+        "no_destination": "Bara arbetsledare",
+        "subject": "Ett SMS väntar på svar: {destination}",
+        "why": "Du får det här mejlet eftersom du är arbetsledare för chatten där detta SMS väntar. Stäng av det i chatten under Aviseringar."
       },
       "email_changed": {
         "lead": "E-postadressen för {username} är nu {email}. Mejl om kontot kommer inte längre till den här adressen.",

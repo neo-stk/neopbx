@@ -3620,6 +3620,13 @@
       "no_destination": "Vain valvojat",
       "no_free_dids": "Jokainen hallinnoimasi numero ottaa jo vastaan tekstiviestejä.",
       "no_numbers": "Mikään numero ei vielä vastaanota tekstiviestejä.",
+      "notice": "Ilmoita valvojille tämän jälkeen (minuuttia)",
+      "notice_bad": "Anna 0 tai {min}–{max} minuuttia.",
+      "notice_column": "Valvojille ilmoitetaan",
+      "notice_ellipsis": "Ilmoita valvojille…",
+      "notice_hint": "Kun kukaan ei ota tekstiviestiä hoitoon tai vastaa siihen näin pitkään aikaan, valvojat saavat sähköpostin. 0 poistaa sen käytöstä.",
+      "notice_save": "Tallenna",
+      "notice_title": "Sähköposti valvojille numerosta {number}",
       "number": "Numero",
       "number_actions": "Toiminnot numerolle {number}",
       "number_added": "{number} vastaanottaa nyt tekstiviestejä.",
@@ -9497,6 +9504,17 @@
         "reason": "Syy",
         "subject": "Varmuuskopiointi epäonnistui",
         "targets": "Kohteet ilman kopiota"
+      },
+      "chat_waiting": {
+        "action": "Avaa keskustelu",
+        "fact_destination": "Odottaa kohdetta",
+        "fact_from": "Lähettäjä",
+        "fact_number": "Vastaanottaja",
+        "fact_since": "Odottanut alkaen",
+        "lead": "Tekstiviesti numeroon {number} on odottanut {waited}, eikä kukaan ole vielä ottanut sitä hoitoon tai vastannut siihen.",
+        "no_destination": "Vain valvojat",
+        "subject": "Tekstiviesti odottaa vastausta: {destination}",
+        "why": "Saat tämän sähköpostin, koska valvot chattia, jossa tämä tekstiviesti odottaa. Poista se käytöstä chatissa kohdassa Ilmoitukset."
       },
       "email_changed": {
         "lead": "Tilin {username} sähköpostiosoite on nyt {email}. Tiliä koskevat viestit eivät enää tule tähän osoitteeseen.",

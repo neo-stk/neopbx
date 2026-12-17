@@ -3620,6 +3620,13 @@
       "no_destination": "スーパーバイザーのみ",
       "no_free_dids": "管理しているすべての番号がすでに SMS を受信しています。",
       "no_numbers": "SMS を受信する番号はまだありません。",
+      "notice": "スーパーバイザーに知らせるまでの時間（分）",
+      "notice_bad": "0 または {min}〜{max} 分を入力してください。",
+      "notice_column": "スーパーバイザーへの通知",
+      "notice_ellipsis": "スーパーバイザーに知らせる…",
+      "notice_hint": "この時間、誰も SMS を担当せず返信もしない場合、スーパーバイザーにメールが届きます。0 でオフ。",
+      "notice_save": "保存",
+      "notice_title": "{number} のスーパーバイザーへのメール",
       "number": "番号",
       "number_actions": "{number} の操作",
       "number_added": "{number} で SMS の受信を開始しました。",
@@ -9497,6 +9504,17 @@
         "reason": "理由",
         "subject": "バックアップに失敗しました",
         "targets": "コピーできなかった保存先"
+      },
+      "chat_waiting": {
+        "action": "会話を開く",
+        "fact_destination": "振り分け先",
+        "fact_from": "差出人",
+        "fact_number": "宛先",
+        "fact_since": "待機開始",
+        "lead": "{number} 宛ての SMS が {waited} 待っていますが、まだ誰も担当も返信もしていません。",
+        "no_destination": "スーパーバイザーのみ",
+        "subject": "SMS が返信を待っています: {destination}",
+        "why": "この SMS が待っているチャットのスーパーバイザーであるため、このメールをお送りしています。不要な場合はチャットの通知設定でオフにしてください。"
       },
       "email_changed": {
         "lead": "{username} のメールアドレスは {email} になりました。アカウントに関するメールはこのアドレスには届かなくなります。",

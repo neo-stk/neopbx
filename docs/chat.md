@@ -116,8 +116,42 @@ person's message.
 `docs/queues.md` leaves chat in queues to this part. A conversation that waits for a queue is
 offered to the queue's logged-in agents who are not on a break, by the same rule as above; it does
 not take a place in the queue's call order, ring an agent or count in the queue's numbers. A
-conversation with no agent stays waiting and supervisors see it. The issues of this part name
-what is still open (offering a call when no agent answers, department hours).
+conversation with no agent stays waiting and supervisors see it, and an SMS number can mail them
+about it ([When nobody takes an SMS](#when-nobody-takes-an-sms)). Department hours are still open.
+
+### When nobody takes an SMS
+
+An SMS number's **Tell supervisors after (minutes)** (`supervisor_notice_minutes`, 1 to 1440, 0 by
+default for none; 400 `chat_settings_invalid` outside) mails the supervisors when a conversation on
+the number has waited that long with nobody taking or answering it (inventory CHAT-15, #516). The
+setting is in the number's row under Messaging, SMS (Tell supervisors… in its menu, and in the
+dialog that adds a number), on the API, and in `neopbx chat sms-number-add` and
+`sms-number-update` as `--notice-after`. Changing it writes `supervisor_notice_minutes` into the
+audit entry of the change.
+
+- **Waiting.** The conversation waits (state `waiting`, nobody holds it) and has a message of the
+  contact that no agent answered: an inbound message after the last message an account sent. The
+  wait starts at the first such message, or at the latest hand-on to a destination or reopening
+  when that came later, since the conversation then waits for its new destination. Taking it
+  (Take, a transfer to a person, or the first answer, which takes it) ends the wait. A message of
+  the contact after an agent answered starts a new wait once the conversation waits again.
+- **Once per wait.** Each wait is mailed once. The message that started it goes into
+  `chat_conversations.supervisor_notice_id` in the transaction that queues the mails, so a second
+  sweep, another server or a restart does not mail it again. The chat's upkeep job checks every
+  minute and works everything out from the stored messages, so a restart neither loses nor repeats
+  a notice. A number that is off sends none, and nothing is marked while the server has no mail
+  settings.
+- **Who.** For a queue: the queue's supervisors (`queue_supervisors`) who hold `chat.edit` in the
+  conversation's department, so they can open it. For a ring group, an extension, no destination,
+  or a queue without such a supervisor: everyone with `chat.edit` in the conversation's department,
+  the chat's supervisors. Agents of the destination get nothing. Each one is active, has a mail
+  address and did not turn the chat's mails off (Chat, Notifications, the same switch as the
+  digest).
+- **What.** The mail `chat_waiting` (a mail template, [system.md](system.md)) in the supervisor's language
+  and time zone names the SMS number it came in on, the sender's number with only its last three
+  digits ("...831"), the extension, ring group or queue it waits for, since when and how long, and
+  a button to the conversation (`/phone/chat/manage?c=<id>`). It holds no text of a message and no
+  file; the supervisor opens the conversation under their own permissions.
 
 ## The message channel interface
 
@@ -190,8 +224,9 @@ tests and screenshots have SMS without a provider.
 
 ### Numbers, formats and opt-outs
 
-- An SMS number is a DID that takes SMS (`/api/chat/sms/numbers`), with a destination and an on
-  switch; one per DID. An SMS to a number without one is dropped with a log line.
+- An SMS number is a DID that takes SMS (`/api/chat/sms/numbers`), with a destination, an on
+  switch and the minutes before a waiting conversation is mailed to the supervisors
+  ([When nobody takes an SMS](#when-nobody-takes-an-sms)); one per DID. An SMS to a number without one is dropped with a log line.
 - Numbers are E.164. A sender a provider writes as `4930…` or `004930…` becomes `+4930…`; an
   alphanumeric sender stays as it is and cannot get an answer (`chat_contact_not_reachable`). A
   number a person types to start a conversation is read with the server's number plan and area
@@ -255,7 +290,7 @@ supervisors get them by `chat.edit` in the department too.
 | `POST`, `PATCH`, `DELETE /api/chat/quick-replies…` | chat.edit | change quick replies |
 | `GET /api/chat/contacts`, `PATCH /api/chat/contacts/{id}` | chat.edit | contacts and opt-outs |
 | `GET`, `PATCH /api/chat/settings`, `GET`, `PATCH /api/chat/sms` | chat.edit (writes from a system role, step-up from a browser) | the chat's settings, the SMS provider |
-| `GET /api/chat/sms/numbers`, `POST`, `PATCH`, `DELETE …` | signed in to read, chat.edit to change | SMS numbers |
+| `GET /api/chat/sms/numbers`, `POST`, `PATCH`, `DELETE …` | signed in to read, chat.edit to change | SMS numbers, with their destination, on switch and supervisor notice |
 | `POST /api/chat/sms/webhook/{token}` | none: the token and the provider's signature | incoming SMS and delivery reports |
 
 The webhook is a `kit.MachineCall`: a write without cookies passes the CSRF gate, because a
@@ -281,7 +316,7 @@ listed in openapi.json). The command line has the group `chat` (`neopbx chat lis
 
 ```sh
 cd neopbx-server
-go test ./chat/... ./webpush/ ./console/livepush/
+go test ./chat/... ./webpush/ ./console/livepush/ ./console/routes/chat/
 go test ./console/ -run 'TestChat|TestAnSMS'
 cd ../web-ui && npx vitest run tests/unit/chat
 npx playwright test e2e/chat --project chromium    # against a seeded stack (docs/test-stack.md)
@@ -290,13 +325,21 @@ npx playwright test e2e/chat --project chromium    # against a seeded stack (doc
 `chat/chat_test.go` covers privacy of team conversations and companies, group roles, the
 department conversation, edits and deletes, notifications and mutes, live events and their
 audience, the external workflow (ring group, take, transfer, close, reopen, gone), opt-outs, the
-outbox's retries, search, transcripts, digests and closing idle conversations; `files_test.go` the
+outbox's retries, search, transcripts, digests and closing idle conversations; `notice_test.go`
+the supervisor notice: it goes out after the minutes and not before
+(`TestASupervisorNoticeGoesOutOnceAfterTheMinutes`, also once per wait and again after an answer),
+not with the setting at 0 or without mail (`TestNoSupervisorNoticeWithTheSettingOff`), not when
+someone takes or answers first (`TestNoSupervisorNoticeWhenSomeoneTakesOrAnswersFirst`), across a
+restart (`TestTheSupervisorNoticeSurvivesARestart`), to the right people
+(`TestTheSupervisorNoticeGoesToTheSupervisorsOfTheDestination`) and with its bounds
+(`TestTheSupervisorNoticeBoundsAreChecked`); `console/routes/chat/notice_test.go` the mail itself
+(`TestTheSupervisorNoticeMailCarriesNoTextAndAMaskedNumber`); `files_test.go` the
 file types, uploads, the scanner and clamd's protocol; `sms/sms_test.go` seven's sending, its
 signed webhooks and the test provider. The browser tests let two browsers chat through the real
 server, take an SMS that comes in through the webhook, and save the chat settings.
 
 ## Not built here
 
-WhatsApp, Facebook Messenger and RCS (deferred by the owner), offering a call when no agent takes a chat (CHAT-15), following department hours, a remote
+WhatsApp, Facebook Messenger and RCS (deferred by the owner), following department hours, a remote
 archive for retention, adding an unknown contact to the phonebook from the chat (CHAT-08; a
 supervisor names contacts under Contacts), MMS, and chat reports. Each has an issue.

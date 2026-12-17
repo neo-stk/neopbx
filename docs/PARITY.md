@@ -403,7 +403,7 @@ it names exist and pass.
 | CHAT-12 | Widget styling | planned | 8 |  | Colour, side, bubble or bar, theme and phones on or off per widget; no custom icon, font or animation. |
 | CHAT-13 | Widget texts | planned | 8 |  | Own texts per language, the visitor's browser language, greetings, privacy notice and the offline form; widget texts in all 26 languages. |
 | CHAT-14 | Widget agent display | planned | 8 |  | The agent's own name or one name per widget; no avatar. |
-| CHAT-15 | Call queue when no chat agent | planned | 8 |  |  |
+| CHAT-15 | Call queue when no chat agent | planned | 8 | `go:TestLiveChatAWidgetOffersACallAfterItsSeconds`<br>`go:TestASupervisorNoticeGoesOutOnceAfterTheMinutes`<br>`go:TestTheSupervisorNoticeGoesToTheSupervisorsOfTheDestination` | A widget offers the visitor a call after its seconds (docs/live-chat.md); an SMS number mails the supervisors when a conversation waits its minutes with nobody taking it (docs/chat.md). |
 | CHAT-16 | WordPress plugin and embed code | planned | 8 |  | The embed tag with copy in the console; the WordPress plugin is described in docs/live-chat.md and not built. |
 | CHAT-17 | WhatsApp messaging | deferred by owner | none |  | The message channel interface is built so this becomes an adapter later. |
 | CHAT-18 | Facebook Messenger | deferred by owner | none |  | The message channel interface is built so this becomes an adapter later. |

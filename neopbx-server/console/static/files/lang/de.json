@@ -3620,6 +3620,13 @@
       "no_destination": "Nur Aufsichten",
       "no_free_dids": "Alle Nummern, die du verwaltest, nehmen schon SMS an.",
       "no_numbers": "Noch keine Nummer nimmt SMS an.",
+      "notice": "Aufsichten informieren nach (Minuten)",
+      "notice_bad": "Gib 0 oder {min} bis {max} Minuten ein.",
+      "notice_column": "Aufsichten informiert nach",
+      "notice_ellipsis": "Aufsichten informieren…",
+      "notice_hint": "Übernimmt oder beantwortet niemand eine SMS so lange, bekommen die Aufsichten eine Mail. 0 schaltet es aus.",
+      "notice_save": "Speichern",
+      "notice_title": "Mail an die Aufsichten für {number}",
       "number": "Nummer",
       "number_actions": "Aktionen für {number}",
       "number_added": "{number} nimmt jetzt SMS an.",
@@ -9497,6 +9504,17 @@
         "reason": "Grund",
         "subject": "Eine Sicherung hat nicht geklappt",
         "targets": "Ziele ohne Kopie"
+      },
+      "chat_waiting": {
+        "action": "Unterhaltung öffnen",
+        "fact_destination": "Wartet auf",
+        "fact_from": "Von",
+        "fact_number": "An",
+        "fact_since": "Wartet seit",
+        "lead": "Eine SMS an {number} wartet seit {waited}, und niemand hat sie bisher übernommen oder beantwortet.",
+        "no_destination": "Nur Aufsichten",
+        "subject": "Eine SMS wartet auf Antwort: {destination}",
+        "why": "Du bekommst diese Mail, weil du den Chat beaufsichtigst, in dem diese SMS wartet. Schalte sie im Chat unter Benachrichtigungen aus."
       },
       "email_changed": {
         "lead": "Die E-Mail-Adresse von {username} ist jetzt {email}. Mails zum Konto gehen nicht mehr an diese Adresse.",

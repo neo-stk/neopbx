@@ -78,6 +78,7 @@
         "enabled": true,
         "id": "<id>",
         "number": "+493023125005",
+        "supervisor_notice_minutes": 0,
         "updated_at": "<time>"
        }
       ],

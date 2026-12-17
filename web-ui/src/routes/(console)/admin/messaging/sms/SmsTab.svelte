@@ -1,7 +1,9 @@
 <!--
   SMS: the provider and its keys (written only, never shown), the webhook
   address to give the provider for incoming messages and delivery reports,
-  and the numbers that take SMS with where their messages go. The provider
+  and the numbers that take SMS with where their messages go and after how
+  many minutes a conversation nobody takes is mailed to the supervisors
+  (docs/chat.md). The provider
   is the server's (a system role, after the password again); the numbers
   belong to departments (chat.edit there).
 -->
@@ -19,7 +21,8 @@
 	} from '#lib/api/chat.ts';
 	import { listDIDs, type Destination } from '#lib/api/trunks.ts';
 	import DestinationPicker from '#lib/callrules/DestinationPicker.svelte';
-	import { formatPhone } from '#lib/i18n/format.ts';
+	import { NOTICE_BOUNDS, noticeMinutesValue } from '#lib/chat/logic.ts';
+	import { formatDuration, formatPhone } from '#lib/i18n/format.ts';
 	import { t } from '#lib/i18n/i18n.svelte.ts';
 	import { failureText, withStepUp } from '#lib/people/step-up.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -59,6 +62,12 @@
 	let addDest = $state.raw<Destination | null>(null);
 	let addBusy = $state(false);
 	let addError = $state('');
+	let addNotice = $state('0');
+	let noticeOf = $state.raw<ChatSMSNumber | null>(null);
+	let notice = $state('0');
+	let noticeBusy = $state(false);
+	let noticeError = $state('');
+	const noticeBad = $derived(t('chat.sms.notice_bad', { min: NOTICE_BOUNDS[0], max: NOTICE_BOUNDS[1] }));
 
 	const providerOptions = $derived(
 		['', ...(sms?.providers ?? [])].map((p) => ({ value: p, label: t(PROVIDER_KEY[p] ?? p) }))
@@ -147,6 +156,7 @@
 		addError = '';
 		addDid = '';
 		addDest = null;
+		addNotice = '0';
 		try {
 			const page = await listDIDs({ limit: 500, offset: 0 });
 			const taken = new Set(numbers.map((n) => n.did_id));
@@ -164,10 +174,19 @@
 
 	async function add() {
 		if (!addDid) return;
+		const minutes = noticeMinutesValue(addNotice);
+		if (minutes === null) {
+			addError = noticeBad;
+			return;
+		}
 		addBusy = true;
 		addError = '';
 		try {
-			const n = await createSMSNumber({ did_id: addDid, destination: addDest ?? undefined });
+			const n = await createSMSNumber({
+				did_id: addDid,
+				destination: addDest ?? undefined,
+				supervisor_notice_minutes: minutes
+			});
 			numbers = [...numbers, n];
 			adding = false;
 			toast.success(t('chat.sms.number_added', { number: n.number }));
@@ -199,6 +218,34 @@
 		}
 	}
 
+	function openNotice(n: ChatSMSNumber) {
+		noticeOf = n;
+		notice = String(n.supervisor_notice_minutes);
+		noticeError = '';
+	}
+
+	async function saveNotice() {
+		if (!noticeOf) return;
+		const minutes = noticeMinutesValue(notice);
+		if (minutes === null) {
+			noticeError = noticeBad;
+			return;
+		}
+		const n = noticeOf;
+		noticeBusy = true;
+		noticeError = '';
+		try {
+			const out = await updateSMSNumber(n.id, { supervisor_notice_minutes: minutes });
+			numbers = numbers.map((x) => (x.id === n.id ? out : x));
+			noticeOf = null;
+			toast.success(t('chat.sms.number_saved', { number: n.number }));
+		} catch (err) {
+			noticeError = err instanceof Error && err.message ? err.message : t('chat.sms.number_failed');
+		} finally {
+			noticeBusy = false;
+		}
+	}
+
 	async function remove(n: ChatSMSNumber) {
 		const ok = await confirm({
 			title: t('chat.sms.remove_title', { number: n.number }),
@@ -219,6 +266,7 @@
 	const columns = $derived<Column<ChatSMSNumber>[]>([
 		{ id: 'number', label: t('chat.sms.number'), cell: numberCell, primary: true },
 		{ id: 'destination', label: t('chat.sms.destination'), cell: destinationCell },
+		{ id: 'notice', label: t('chat.sms.notice_column'), cell: noticeCell },
 		{ id: 'enabled', label: t('chat.sms.enabled'), cell: enabledCell },
 		{
 			id: 'actions',
@@ -239,6 +287,9 @@
 		none={t('chat.sms.no_destination')}
 		onchange={(d) => void setDestination(n, d)}
 	/>{/snippet}
+{#snippet noticeCell(n: ChatSMSNumber)}{n.supervisor_notice_minutes
+		? formatDuration(n.supervisor_notice_minutes * 60)
+		: t('common.off')}{/snippet}
 {#snippet enabledCell(n: ChatSMSNumber)}<Switch
 		inline
 		label={t('chat.sms.enabled')}
@@ -251,6 +302,9 @@
 		kebab
 		align="end"
 	>
+		<MenuItem icon="edit" haspopup="dialog" onselect={() => openNotice(n)}
+			>{t('chat.sms.notice_ellipsis')}</MenuItem
+		>
 		<MenuItem icon="delete" danger haspopup="dialog" onselect={() => void remove(n)}
 			>{t('chat.sms.remove_ellipsis')}</MenuItem
 		>
@@ -347,6 +401,9 @@
 							bind:value={addDest}
 						/>{/snippet}
 				</Field>
+				<Field label={t('chat.sms.notice')} hint={t('chat.sms.notice_hint')} width="short">
+					{#snippet children(f)}<Input {...f} inputmode="numeric" bind:value={addNotice} />{/snippet}
+				</Field>
 			{:else if !addError}
 				<States kind="empty" message={t('chat.sms.no_free_dids')} />
 			{/if}
@@ -356,6 +413,34 @@
 			<Button onclick={() => (adding = false)}>{t('common.cancel')}</Button>
 			<Button variant="primary" busy={addBusy} disabled={!addDid} onclick={() => void add()}
 				>{t('chat.sms.add')}</Button
+			>
+		{/snippet}
+	</Dialog>
+{/if}
+
+{#if noticeOf}
+	<Dialog
+		open
+		title={t('chat.sms.notice_title', { number: formatPhone(noticeOf.number) })}
+		onclose={() => (noticeOf = null)}
+	>
+		<form
+			class="add"
+			id="sms-notice"
+			novalidate
+			onsubmit={(e) => {
+				e.preventDefault();
+				void saveNotice();
+			}}
+		>
+			<Field label={t('chat.sms.notice')} hint={t('chat.sms.notice_hint')} error={noticeError} width="short">
+				{#snippet children(f)}<Input {...f} inputmode="numeric" bind:value={notice} />{/snippet}
+			</Field>
+		</form>
+		{#snippet footer()}
+			<Button onclick={() => (noticeOf = null)}>{t('common.cancel')}</Button>
+			<Button variant="primary" type="submit" form="sms-notice" busy={noticeBusy}
+				>{t('chat.sms.notice_save')}</Button
 			>
 		{/snippet}
 	</Dialog>
