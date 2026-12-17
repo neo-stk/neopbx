@@ -303,7 +303,7 @@ func TestATokenChangesAppSignInAndTheStandbysTargetOnlyWithTheSetting(t *testing
 		}
 		script := s.client("192.0.2.145")
 		script.bearer = owner.do("POST", "/api/tokens", map[string]any{"name": "provisioning",
-			"permissions": []string{"server.config", "backup.view", "backup.run"}}).want(t, 201, "token").data()["token"].(string)
+			"permissions": []string{"server.config", "backup.view", "backup.run", "backup.restore"}}).want(t, 201, "token").data()["token"].(string)
 		apps := map[string]any{"return_urls": []string{"org.neopbx.app:/sign-in", "https://elsewhere.example/app/return"}}
 		standbyTarget := owner.do("POST", "/api/backup-targets", map[string]any{"name": "Standby", "kind": "folder", "path": t.TempDir()}).
 			want(t, 201, "standby target").data()["id"].(string)

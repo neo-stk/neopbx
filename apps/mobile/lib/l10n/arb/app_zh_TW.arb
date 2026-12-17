@@ -483,6 +483,8 @@
   "desktopFaxPopupCancelled": "已取消列印。",
   "desktopFaxPopupGetting": "正在取得頁面",
   "desktopFaxPopupMore": "更多選項",
+  "desktopFaxPreviewReadyOff": "列印內容的顯示會晚約一秒。",
+  "desktopFaxPreviewReadySwitch": "保持傳真預覽就緒",
   "desktopFaxPrintoutsLostOne": "NeoPBX 關閉時遺失了 1 份列印文件。請重新列印。",
   "desktopFaxPrintoutsLostOther": "NeoPBX 關閉時遺失了 {count} 份列印文件。請重新列印。",
   "desktopFaxPrintoutsWaitingOne": "1 份列印文件等待中",

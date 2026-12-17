@@ -692,6 +692,24 @@ describe('team favourites and recent call details (#739)', () => {
 		expect(rows[1]!.querySelector('.copy span')).toHaveTextContent('Incoming on Support line');
 		unmount();
 	});
+
+	test('RecentList offers Recorded only while there are recorded calls, and it lists just them (#417)', async () => {
+		// The calls of the test before stay in recent
+		recent.recorded = [];
+		const before = render(RecentList);
+		const chips = () => screen.getByRole('group', { name: 'Show calls' });
+		expect(within(chips()).queryByRole('button', { name: 'Recorded' })).toBeNull();
+		before.unmount();
+
+		recent.recorded = [recent.calls[1]!];
+		const { container, unmount } = render(RecentList);
+		await fireEvent.click(within(chips()).getByRole('button', { name: 'Recorded' }));
+		const rows = [...container.querySelectorAll('.np-row')];
+		expect(rows).toHaveLength(1);
+		expect(rows[0]!.querySelector('strong')).toHaveTextContent('+49 30 23125 417');
+		unmount();
+		recent.recorded = [];
+	});
 });
 
 describe('IncomingPanel voicemail and reply actions (#668)', () => {

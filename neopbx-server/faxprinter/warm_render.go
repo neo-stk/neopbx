@@ -28,6 +28,8 @@ type WarmRenderer struct {
 	mu     sync.Mutex
 	next   *warmRenderer
 	closed bool
+	// off: no renderer waits ("Keep the fax preview ready" off); each print starts its own
+	off bool
 }
 
 type warmRenderer struct {
@@ -53,7 +55,7 @@ func NewWarmRenderer() *WarmRenderer {
 func (w *WarmRenderer) Start() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if w.closed || w.next != nil {
+	if w.closed || w.off || w.next != nil {
 		return
 	}
 	cmd := w.Command()
@@ -80,6 +82,21 @@ func (w *WarmRenderer) Start() {
 		_ = cmd.Wait()
 	}()
 	w.next = &warmRenderer{cmd: cmd, in: in, lines: lines}
+}
+
+// SetReady turns the renderer that waits for the next print on or off. Off,
+// the one that waits ends and each print starts its own, as before.
+func (w *WarmRenderer) SetReady(on bool) {
+	w.mu.Lock()
+	w.off = !on
+	if !on && w.next != nil {
+		w.next.end()
+		w.next = nil
+	}
+	w.mu.Unlock()
+	if on {
+		w.Start()
+	}
 }
 
 // Close ends the renderer that waits; none starts after it.

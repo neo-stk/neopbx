@@ -647,6 +647,28 @@ describe('attentionCopy describes each condition', () => {
 		expect(c.actionLabel).toBe(action);
 	});
 
+	test('a full live chat widget says its name and how long, several say how many', () => {
+		const item = {
+			kind: 'live_chat_widget_full' as const,
+			severity: 'warning' as const,
+			href: '/admin/messaging/live-chat'
+		};
+		const one = attentionCopy({
+			...item,
+			count: 1,
+			details: { name: 'Website', names: 'Website', seconds: '4500' }
+		});
+		expect(one.title).toBe('Website has been full for 1 hour 15 minutes');
+		expect(attentionCopy({ ...item, count: 1, details: { name: 'Website', seconds: '1620' } }).title).toBe(
+			'Website has been full for 27 minutes'
+		);
+		expect(one.detail).toBe("New visitors can't start a chat now.");
+		expect(one.actionLabel).toBe('Open Live chat');
+		const two = attentionCopy({ ...item, count: 2, details: { names: 'Website, Shop', seconds: '900' } });
+		expect(two.title).toBe('2 chat widgets have been full for a while');
+		expect(two.detail).toBe("Website, Shop: new visitors can't start a chat now.");
+	});
+
 	test('the waiting security updates say how many and since when', () => {
 		const since = '2026-12-10T03:12:00.000Z';
 		const item = {

@@ -210,8 +210,22 @@ func (s *Service) IsBlocked(ctx context.Context, departmentID int64, rawAddress 
 // EndBlockedAddress ends every active visitor session and active or pending
 // guest call grant of rawAddress in departmentID.
 func (s *Service) EndBlockedAddress(ctx context.Context, departmentID int64, rawAddress string) {
-	addr, ok := BlockAddress(rawAddress)
-	if !ok || departmentID <= 0 {
+	s.EndBlockedAddresses(ctx, departmentID, []string{rawAddress})
+}
+
+// EndBlockedAddresses is EndBlockedAddress for several addresses, with one
+// read of the department's sessions.
+func (s *Service) EndBlockedAddresses(ctx context.Context, departmentID int64, rawAddresses []string) {
+	if departmentID <= 0 {
+		return
+	}
+	blocked := map[string]bool{}
+	for _, raw := range rawAddresses {
+		if addr, ok := BlockAddress(raw); ok {
+			blocked[addr] = true
+		}
+	}
+	if len(blocked) == 0 {
 		return
 	}
 	cols := "s." + strings.ReplaceAll(sessionColumns, ", ", ", s.")
@@ -225,7 +239,7 @@ func (s *Service) EndBlockedAddress(ctx context.Context, departmentID int64, raw
 			if scanErr != nil {
 				break
 			}
-			if key, ok := BlockAddress(x.Address); ok && key == addr {
+			if key, ok := BlockAddress(x.Address); ok && blocked[key] {
 				matches = append(matches, x)
 			}
 		}
@@ -234,5 +248,7 @@ func (s *Service) EndBlockedAddress(ctx context.Context, departmentID int64, raw
 			_ = s.AgentEnd(ctx, x)
 		}
 	}
-	s.calls.endDepartmentAddress(departmentID, addr)
+	for addr := range blocked {
+		s.calls.endDepartmentAddress(departmentID, addr)
+	}
 }

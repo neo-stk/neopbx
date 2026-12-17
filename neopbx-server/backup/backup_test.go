@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -876,6 +877,103 @@ func TestOnlyTheNewestBackupsOfANameStay(t *testing.T) {
 	}
 	if want := "5 before-update-from-1.3.0, 4 , 3 before-update-from-1.2.0, 2 before-update-from-1.1.0, 1 mine"; strings.Join(left, ", ") != want {
 		t.Errorf("left %q, want %q", strings.Join(left, ", "), want)
+	}
+}
+
+// The settings file a restore puts beside is always 0600, whatever was
+// there before, and a later restore without one removes it (review 85).
+func TestTheRestoredSettingsFileIsPrivateAndBelongsToItsRestore(t *testing.T) {
+	ctx := context.Background()
+	a := newInstall(t, "sqlite")
+	own := filepath.Join(t.TempDir(), "neopbx.env")
+	writeFile(t, own, "NEOPBX_PORT=4000\n")
+	a.env.Config.EnvFile = own
+	withSettings, err := Create(ctx, a.env, CreateOptions{Passphrase: testPassphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.env.Config.EnvFile = ""
+	withoutSettings, err := Create(ctx, a.env, CreateOptions{Passphrase: testPassphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	b := newInstall(t, "sqlite")
+	restored := filepath.Join(b.env.Config.DataDir, RestoredEnvFile)
+	// A file left from an interrupted restore, readable by all
+	writeFile(t, restored+".tmp", "old\n")
+	if err := os.Chmod(restored+".tmp", 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.restore(withSettings.Path, StageOptions{Passphrase: testPassphrase}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(restored)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("the restored settings file: %v %v", info, err)
+	}
+	// A restore that fails, and one staged but never prepared, leave the
+	// file of the restore that finished
+	if _, err := b.restore(withoutSettings.Path, StageOptions{Passphrase: "not the passphrase"}); err == nil {
+		t.Fatal("a restore with the wrong passphrase went through")
+	}
+	if _, err := Stage(ctx, b.env, withoutSettings.Path, StageOptions{Passphrase: testPassphrase}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(restored); err != nil {
+		t.Errorf("a failed or only staged restore took the earlier settings file: %v", err)
+	}
+	if _, err := b.restore(withoutSettings.Path, StageOptions{Passphrase: testPassphrase}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(restored); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a restore without a settings file left the earlier one: %v", err)
+	}
+}
+
+// A backup whose file list gives the settings file 0644 still puts it
+// beside the data as 0600 (review 87 of #2268).
+func TestTheRestoredSettingsFileIsAlways0600(t *testing.T) {
+	ctx := context.Background()
+	a := newInstall(t, "sqlite")
+	own := filepath.Join(t.TempDir(), "neopbx.env")
+	writeFile(t, own, "NEOPBX_PORT=4000\n")
+	a.env.Config.EnvFile = own
+	bk, err := Create(ctx, a.env, CreateOptions{Passphrase: testPassphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := newInstall(t, "sqlite")
+	s, err := Stage(ctx, b.env, bk.Path, StageOptions{Passphrase: testPassphrase})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Extraction gives each file the mode the backup's file list names:
+	// this is the file as a list saying 0644 leaves it
+	staged := filepath.Join(s.Dir, "settings", "neopbx.env")
+	if err := os.Chmod(staged, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Prepare(ctx, b.env, s, ""); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(filepath.Join(b.env.Config.DataDir, RestoredEnvFile))
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("the restored settings file: %v %v", info, err)
+	}
+}
+
+// A leftover .tmp that cannot be removed stops the restore with that
+// error instead of being written through.
+func TestALeftoverTmpThatStaysStopsTheSettingsFile(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "neopbx.env")
+	writeFile(t, src, "NEOPBX_PORT=4000\n")
+	data := t.TempDir()
+	writeFile(t, filepath.Join(data, RestoredEnvFile+".tmp", "inside"), "x\n")
+	err := putRestoredEnv(src, data)
+	var pe *fs.PathError
+	if !errors.As(err, &pe) || pe.Op != "remove" {
+		t.Fatalf("putRestoredEnv with a .tmp folder in the way: %v", err)
 	}
 }
 

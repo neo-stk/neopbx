@@ -126,6 +126,29 @@ describe('RestoreDialog', () => {
 	});
 });
 
+describe('without backup.restore', () => {
+	// A system admin holds backup.run but not backup.restore: a backup with
+	// keys and the targets are the owner's (review 85 of #2254)
+	beforeEach(() => {
+		session.isOwner = false;
+		session.permissions = ['backup.view', 'backup.run'];
+	});
+
+	test('the sheet offers no passphrase and says why', () => {
+		render(BackupSheet, { status: status.data as BackupStatus, onclose: vi.fn(), onstarted: vi.fn() });
+		expect(screen.getByText(/Your backups hold no keys and no settings file\./)).toBeInTheDocument();
+		expect(screen.queryByLabelText('Passphrase', { selector: 'input' })).toBeNull();
+	});
+
+	test('the targets can be read but not set up', async () => {
+		server.reply('GET /api/backup-targets', { body: targets });
+		render(TargetsGroup);
+		expect(await screen.findByText('Fernhill NAS')).toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: /add/i })).toBeNull();
+		expect(screen.queryByRole('button', { name: /actions for/i })).toBeNull();
+	});
+});
+
 describe('TargetsGroup', () => {
 	test('a test that meets an unknown host key asks to trust it and saves it', async () => {
 		const sftp: BackupTarget = {
