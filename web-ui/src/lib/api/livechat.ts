@@ -54,7 +54,9 @@ export const Limits = v.object({
 	calls_at_once: v.number(),
 	max_call_seconds: v.number(),
 	waiting_chats: v.number(),
-	answer_minutes: v.number()
+	answer_minutes: v.number(),
+	chats_per_day: v.number(),
+	widget_chats_per_day: v.number()
 });
 export type Limits = v.InferOutput<typeof Limits>;
 

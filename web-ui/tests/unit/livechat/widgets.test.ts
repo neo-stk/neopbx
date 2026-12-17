@@ -83,6 +83,10 @@ describe('limits', () => {
 		expect(limitValue('max_call_seconds', '59')).toBeNull();
 		expect(limitValue('calls_per_hour', '2.5')).toBeNull();
 		expect(limitValue('calls_per_hour', '')).toBeNull();
+		expect(limitValue('chats_per_day', '1000')).toBe(1000);
+		expect(limitValue('chats_per_day', '1001')).toBeNull();
+		expect(limitValue('widget_chats_per_day', '10000')).toBe(10000);
+		expect(limitValue('widget_chats_per_day', '0')).toBeNull();
 	});
 });
 

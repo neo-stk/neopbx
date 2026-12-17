@@ -142,7 +142,7 @@ func TestAFloodOfChatsReachesTheStaffOnlyUpToTheWidgetsLimit(t *testing.T) {
 		if n := f.waitingInChat(t); n != limit {
 			t.Errorf("%d chats wait for the staff, want %d", n, limit)
 		}
-		if cfg := f.widgets.Config(f.ctx, f.w, "en"); !cfg.Busy {
+		if cfg := f.widgets.Config(f.ctx, f.w, "192.0.2.1", "en"); !cfg.Busy {
 			t.Error("the widget's config does not say busy")
 		}
 		for _, a := range f.agents {
@@ -195,11 +195,11 @@ func TestAWidgetTakesNewChatsSlowlyAfterABurst(t *testing.T) {
 			t.Errorf("a fifth chat right after the burst: %v", err)
 		}
 		// The config says busy before a visitor types.
-		if cfg := f.widgets.Config(f.ctx, f.w, "en"); !cfg.Busy {
+		if cfg := f.widgets.Config(f.ctx, f.w, "192.0.2.1", "en"); !cfg.Busy {
 			t.Error("the config of a widget with an empty bucket does not say busy")
 		}
 		f.now = f.now.Add(widget.BucketRefill / 4)
-		if cfg := f.widgets.Config(f.ctx, f.w, "en"); cfg.Busy {
+		if cfg := f.widgets.Config(f.ctx, f.w, "192.0.2.1", "en"); cfg.Busy {
 			t.Error("the config says busy after the refill")
 		}
 		if err := f.start("2001:db8:4::1"); err != nil {
