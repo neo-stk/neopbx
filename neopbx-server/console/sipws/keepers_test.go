@@ -2,9 +2,14 @@ package sipws
 
 import (
 	"context"
+	"encoding/json"
 	"net"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -35,14 +40,40 @@ func keeperAt(t *testing.T, ast *fakeAsterisk, socket, version string) *sipkeep.
 // (#2319): the first at base, the other at base-b, for Ada's device web1
 // and Ben's web2.
 func twoKeeperRig(t *testing.T) (*rig, string) {
+	r, base, _ := twoKeeperRigWithClock(t)
+	return r, base
+}
+
+// clock is a test clock the proxy reads while sockets run: it only moves
+// forward under its lock.
+type clock struct {
+	mu     sync.Mutex
+	offset time.Duration
+}
+
+func (c *clock) now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return time.Now().Add(c.offset)
+}
+
+func (c *clock) advance(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.offset += d
+}
+
+// twoKeeperRigWithClock is twoKeeperRig with the proxy's clock.
+func twoKeeperRigWithClock(t *testing.T) (*rig, string, *clock) {
 	t.Helper()
 	base := filepath.Join(t.TempDir(), "keeper")
-	r := rigWithKeeper(t, base)
+	clk := &clock{}
+	r := rigWithKeeper(t, base, clk.now)
 	r.devices.Add(2, "web2", "202", "Ben Kohl", "pw-2")
 	if _, err := r.devices.Issue(context.Background(), 2, Client{}, nil); err != nil {
 		t.Fatal(err)
 	}
-	return r, base
+	return r, base, clk
 }
 
 // A device whose connection a keeper holds goes back to that keeper, even
@@ -150,14 +181,42 @@ func TestADrainingKeeperComesLastEvenWhenNewer(t *testing.T) {
 	_ = c2.Close(websocket.StatusNormalClosure, "")
 }
 
-// A keeper from before #2319 names no version and cannot say which devices
-// it holds. In the server's first minute, the reconnects after its restart,
-// it takes every socket, so a call it holds is not moved to the newer
-// keeper; later sockets go to the newer keeper, so it empties and an
-// update replaces it.
-func TestAKeeperFromBeforeTheSlotsTakesTheSocketsOfTheFirstMinute(t *testing.T) {
-	r, base := twoKeeperRig(t)
-	old := keeperAt(t, r.ast, base, "")
+// legacyKeeperAt is a keeper as releases before #2319 have it: GET /status
+// answers only {"held":N}, whatever the query; /attach is a real keeper's
+// (review 107).
+func legacyKeeperAt(t *testing.T, ast *fakeAsterisk, socket string) *sipkeep.Keeper {
+	t.Helper()
+	inner := socket + "-inner"
+	k := keeperAt(t, ast, inner, "")
+	ln, err := net.Listen("unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rp := httputil.NewSingleHostReverseProxy(&url.URL{Scheme: "http", Host: "keeper"})
+	rp.Transport = &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		var d net.Dialer
+		return d.DialContext(ctx, "unix", inner)
+	}}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]int{"held": k.Held()})
+	})
+	mux.Handle("GET /attach", rp)
+	srv := &http.Server{Handler: mux}
+	go func() { _ = srv.Serve(ln) }()
+	t.Cleanup(func() { _ = srv.Close() })
+	time.Sleep(5 * time.Millisecond)
+	return k
+}
+
+// A keeper from before #2319 cannot say which devices it holds. In the
+// server's first minute, the reconnects after its restart, it takes every
+// socket, so a call it holds is not moved; later, a device this process
+// attached to it goes back there (its call is there), and other sockets
+// go to the newer keeper, so it empties and an update replaces it.
+func TestAKeeperFromBeforeTheSlotsKeepsItsDevicesAndEmpties(t *testing.T) {
+	r, base, clk := twoKeeperRigWithClock(t)
+	old := legacyKeeperAt(t, r.ast, base)
 	newer := keeperAt(t, r.ast, base+"-b", "test")
 	c, status := r.dial("account-1", "web1")
 	if status != 101 {
@@ -168,7 +227,23 @@ func TestAKeeperFromBeforeTheSlotsTakesTheSocketsOfTheFirstMinute(t *testing.T) 
 	if old.Held() != 1 || newer.Held() != 0 {
 		t.Fatalf("in the first minute: old %d, newer %d", old.Held(), newer.Held())
 	}
-	r.proxy.now = func() time.Time { return time.Now().Add(2 * time.Minute) }
+	clk.advance(2 * time.Minute)
+
+	// web1 gives a stalled socket up for a new one (4010, #2311): it goes
+	// back to the keeper that holds its connection
+	_ = c.Close(CloseComingBack, "")
+	waitFor(t, func() bool { return r.proxy.Open() == 0 })
+	c, status = r.dial("account-1", "web1")
+	if status != 101 {
+		t.Fatalf("status %d", status)
+	}
+	send(t, c, register("dev-web1"))
+	r.waitArrived(register("dev-web1"))
+	if old.Held() != 1 || newer.Held() != 0 {
+		t.Fatalf("web1 came back to the newer keeper; its call stays parked on the old one: old %d, newer %d", old.Held(), newer.Held())
+	}
+
+	// A device the old keeper never had goes to the newer one
 	c2, status := r.dial("account-2", "web2")
 	if status != 101 {
 		t.Fatalf("status %d", status)

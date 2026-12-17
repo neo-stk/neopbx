@@ -105,7 +105,9 @@ type Keeper struct {
 	// keeper to end once it holds nothing (#2319), and stop ends Serve.
 	started  time.Time
 	draining bool
-	stop     context.CancelFunc
+	// drained: the keeper drained and held nothing, so Serve ends
+	drained bool
+	stop    context.CancelFunc
 	// attaches numbers the server's sockets in the log
 	attaches atomic.Int64
 	// handlers counts the attaches being served, so Serve returns after
@@ -205,6 +207,9 @@ func (k *Keeper) stopIfDrained() {
 	k.mu.Lock()
 	done := k.draining && len(k.held) == 0 && k.stop != nil
 	stop := k.stop
+	if done {
+		k.drained = true
+	}
 	k.mu.Unlock()
 	if done {
 		k.logf("drained: no connection is left, the keeper ends")
@@ -240,7 +245,20 @@ func (k *Keeper) Serve(ctx context.Context, ln *net.UnixListener) error {
 		BaseContext: func(net.Listener) context.Context { return ctx }}
 	go func() {
 		<-ctx.Done()
-		_ = srv.Close()
+		k.mu.Lock()
+		drained := k.drained
+		k.mu.Unlock()
+		if !drained {
+			_ = srv.Close()
+			return
+		}
+		// Drained: the drain's answer may still be on its way, and a
+		// lost answer makes the update leave the unit enabled (review
+		// 107). Shutdown lets running requests finish; a connection a
+		// keeper holds is hijacked and none is left anyway.
+		sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(sctx)
 	}()
 	err := srv.Serve(peerListener{ln, k})
 	// Serve ends only when every connection is closed and its handler

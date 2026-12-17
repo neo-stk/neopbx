@@ -161,6 +161,11 @@ type Proxy struct {
 	// started is when the proxy started: a keeper from before #2319 takes
 	// the sockets of its first minute (legacyKeeperFirst)
 	started time.Time
+	// attachedTo is the keeper socket each device and owner was last
+	// attached to by this process: a keeper from before #2319 cannot say
+	// what it holds, so a returning device goes back to it (review 107)
+	keeperMu   sync.Mutex
+	attachedTo map[string]string
 	metrics *metrics.SIPSocketMetrics
 
 	mu    sync.Mutex
@@ -588,6 +593,7 @@ func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*webs
 		if k.state.Draining && !k.state.Holds {
 			logging.Logf("sipws", "WARN: device %s: the newer SIP keeper does not answer; attached to the one an update drains", deviceID)
 		}
+		p.rememberKeeper(deviceID, owner, k.socket)
 		return c, viaKeeper, true
 	}
 	if len(keepers) > 0 {
@@ -616,8 +622,29 @@ func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*webs
 
 // legacyKeeperFirst is how long after the server's start a keeper from
 // before #2319 takes every socket: the devices that come back after a
-// restart, whose connections it may hold.
+// restart, whose connections it may hold. A keeper parks a connection 30
+// seconds from the old server's stop, so counted from this server's start
+// that covers every parked connection, with a margin for a slow start. A
+// device that comes back later lost its parked connection already.
 const legacyKeeperFirst = time.Minute
+
+// rememberKeeper notes the keeper socket a device was attached to.
+func (p *Proxy) rememberKeeper(deviceID, owner, socket string) {
+	p.keeperMu.Lock()
+	defer p.keeperMu.Unlock()
+	if p.attachedTo == nil {
+		p.attachedTo = map[string]string{}
+	}
+	p.attachedTo[deviceID+"\x00"+owner] = socket
+}
+
+// keeperOf is the keeper socket this process last attached the device to
+// for owner, "" for none.
+func (p *Proxy) keeperOf(deviceID, owner string) string {
+	p.keeperMu.Lock()
+	defer p.keeperMu.Unlock()
+	return p.attachedTo[deviceID+"\x00"+owner]
+}
 
 // keeper is a SIP keeper that answered, and what it said.
 type keeper struct {
@@ -628,7 +655,8 @@ type keeper struct {
 // keepers are the SIP keepers that answer, in the order a device's socket
 // tries them (#2319): the one that holds the device's connection for this
 // owner, so a call or registration stays where it is (a keeper from before
-// #2319 counts as that, since it cannot say); then those an update does
+// #2319 cannot say: it counts as that in the server's first minute and for
+// a device this process last attached to it); then those an update does
 // not drain, newest first; then a draining one, which takes sockets while
 // the newer keeper does not answer.
 func (p *Proxy) keepers(ctx context.Context, deviceID, owner string) []keeper {
@@ -649,7 +677,7 @@ func (p *Proxy) keepers(ctx context.Context, deviceID, owner string) []keeper {
 		// restart, it may hold the device's call, so it comes first; later
 		// sockets go to the newer keeper, so it empties and an update
 		// replaces it
-		if st.Version == "" && p.now().Sub(p.started) < legacyKeeperFirst {
+		if st.Version == "" && (p.now().Sub(p.started) < legacyKeeperFirst || p.keeperOf(deviceID, owner) == socket) {
 			st.Holds = true
 		}
 		out = append(out, keeper{socket, st})
