@@ -28,8 +28,10 @@ test('the event log filters by level and source and searches the values', async 
 	await page.getByRole('button', { name: 'Clear filters' }).click();
 	await expect(page).toHaveURL(/\/admin\/settings\/logs\?log=events$/);
 
-	await page.getByRole('searchbox', { name: 'Search the events' }).fill('0.0.60');
-	await expect(page).toHaveURL(/search=0\.0\.60/);
+	// A value only the seeded failed backup has: a version number would also
+	// match the running server's own start (0.0.60 is part of 0.0.605)
+	await page.getByRole('searchbox', { name: 'Search the events' }).fill('backup_upload_failed');
+	await expect(page).toHaveURL(/search=backup_upload_failed/);
 	await expect(rows(page)).toHaveCount(1);
 });
 
