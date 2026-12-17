@@ -68,7 +68,8 @@ through Docker's port mapping.
 
 Open 80, 443, 5060, 5061 and the RTP range in the firewall for phones, trunks and browsers, and
 3377 for desk phones that provision from outside the local network. Keep 3376 closed to the
-internet. An update leaves `NEOPBX_PROVISIONING_PORT` commented out in an existing settings file;
+internet: with HTTPS off, `install` and `status` print the console at the machine's LAN address on
+3376 with a note saying so, never at the external address. An update leaves `NEOPBX_PROVISIONING_PORT` commented out in an existing settings file;
 set it to turn the phones' port on. SIP and RTP values saved in the console win over the settings file.
 
 ## Install

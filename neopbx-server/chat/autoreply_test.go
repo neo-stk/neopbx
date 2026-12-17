@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -287,5 +288,30 @@ func TestTheAutoReplyIsChecked(t *testing.T) {
 		if n := must(update(SMSNumberInput{ScheduleID: &empty})); n.ClosedReply != "" {
 			t.Errorf("the reply stayed without the schedule: %q", n.ClosedReply)
 		}
+	})
+}
+
+// One SMS number sends at most AutoRepliesPerHour auto replies an hour,
+// however many people write; the hour after, it replies again.
+func TestAnSMSNumbersAutoRepliesAreCappedPerHour(t *testing.T) {
+	storetest.EachMigrated(t, func(t *testing.T, db *store.DB) {
+		w := newHoursWorld(t, db)
+		w.withReply(closedText)
+		w.at(mondayEvening)
+		sender := func(i int) string { return fmt.Sprintf("+493023125%03d", 100+i) }
+		for i := 0; i <= AutoRepliesPerHour; i++ {
+			w.inbound(sender(i), "Closed?")
+		}
+		sent := 0
+		for i := 0; i <= AutoRepliesPerHour; i++ {
+			sent += len(w.replies(sender(i)))
+		}
+		if sent != AutoRepliesPerHour {
+			t.Errorf("%d auto replies in the hour, want %d", sent, AutoRepliesPerHour)
+		}
+		w.wantReplies(sender(AutoRepliesPerHour), 0)
+		w.at(mondayEvening.Add(61 * time.Minute))
+		w.inbound(sender(AutoRepliesPerHour+1), "Still closed?")
+		w.wantReplies(sender(AutoRepliesPerHour+1), 1)
 	})
 }

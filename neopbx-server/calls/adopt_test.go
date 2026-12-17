@@ -9,7 +9,9 @@ import (
 	"io"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -993,6 +995,20 @@ func TestACallerInAFlowKeepsWhatTheyEnteredAcrossARestart(t *testing.T) {
 	must(t, err)
 	rt := &callflows.Runtime{Flows: flows, Speaker: speaker, Vars: vars}
 	s := flowOutsideSetup("")
+	// The menu playbacks the engine after the restart started: the one the
+	// old engine started may still play when the new one takes over, and
+	// must not count as the menu playing again.
+	var restarted atomic.Bool
+	replayed := make(chan struct{}, 1)
+	menu := fmt.Sprintf("/%d", int(flowMenuTone))
+	s.Observe = func(ev asterisk.Event) {
+		if p, ok := ev.(asterisk.PlaybackStarted); ok && restarted.Load() && strings.HasSuffix(p.Playback.MediaURI, menu) {
+			select {
+			case replayed <- struct{}{}:
+			default:
+			}
+		}
+	}
 	s.Engine = func(p *calls.PBX, cfg *engine.Config) {
 		dests := engine.NewDestinations(20 * time.Second)
 		forwarding.Register(dests, forwarding.Options{Source: forwarding.NewMemorySource()})
@@ -1021,11 +1037,16 @@ func TestACallerInAFlowKeepsWhatTheyEnteredAcrossARestart(t *testing.T) {
 	time.Sleep(time.Second)
 
 	pbx.StopEngine()
+	restarted.Store(true)
 	pbx.StartEngine()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	// The new engine plays the menu again; the key reaches it
-	time.Sleep(4 * time.Second)
+	select {
+	case <-replayed:
+	case <-ctx.Done():
+		t.Fatal("the new engine did not play the menu again")
+	}
 	must(t, out.Hears(ctx, flowMenuTone))
 	must(t, out.SendDTMF(ctx, "1"))
 	in, err := pbx.Phone("b1").WaitCall(ctx)
