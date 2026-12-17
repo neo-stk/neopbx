@@ -66,6 +66,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get call => 'اتصال';
 
   @override
+  String get callActionNotSent => 'لم يتم ذلك. لا يمكن الوصول إلى الخادم.';
+
+  @override
   String get callAddNow => 'إضافة إلى المكالمة';
 
   @override
@@ -202,6 +205,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get callHangUp => 'إنهاء المكالمة';
+
+  @override
+  String get callHangupNotSent =>
+      'تم إنهاء المكالمة هنا، لكن الطرف الآخر قد يظل متصلاً. سيُرسل إنهاء المكالمة فور عودة الخادم.';
 
   @override
   String get callHereNow => 'هذه المكالمة هنا الآن';

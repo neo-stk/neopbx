@@ -47,6 +47,8 @@
   "callErrorDeviceDisabled": "softphone.error.device_disabled",
   "callErrorDeviceLimit": "softphone.error.device_limit",
   "callErrorNetwork": "softphone.error.network",
+  "callHangupNotSent": "mobile.call.hangup_not_sent",
+  "callActionNotSent": "mobile.call.action_not_sent",
   "callErrorNoExtension": "softphone.error.no_extension",
   "callErrorRegistrationRefused": "softphone.error.registration_refused",
   "callErrorSignedOut": "softphone.error.signed_out",

@@ -190,6 +190,8 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
     CallNoticeKind.emergencyThroughPhoneSystem => l10n.callEmergencyThroughPbx,
     CallNoticeKind.emergencyNotPlaced => l10n.callEmergencyNotPlaced,
     CallNoticeKind.faxTakeFailed => notice.detail ?? l10n.faxActionFailed,
+    CallNoticeKind.hangupNotSent => l10n.callHangupNotSent,
+    CallNoticeKind.actionNotSent => l10n.callActionNotSent,
     CallNoticeKind.transferSent ||
     CallNoticeKind.transferDone ||
     CallNoticeKind.emergencyHandedToDialer ||

@@ -68,6 +68,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get call => 'Bellen';
 
   @override
+  String get callActionNotSent => 'Dat is niet gelukt. De server is niet bereikbaar.';
+
+  @override
   String get callAddNow => 'Aan gesprek toevoegen';
 
   @override
@@ -205,6 +208,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get callHangUp => 'Ophangen';
+
+  @override
+  String get callHangupNotSent =>
+      'Hier opgehangen, maar de andere kant is misschien nog verbonden. Het ophangen wordt verstuurd zodra de server terug is.';
 
   @override
   String get callHereNow => 'Dit gesprek is nu hier';

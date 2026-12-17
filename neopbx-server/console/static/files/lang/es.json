@@ -6636,6 +6636,7 @@
       "system": "Centralita: {name}. Cambiar"
     },
     "call": {
+      "action_not_sent": "No se ha podido hacer. No se puede contactar con el servidor.",
       "add_now": "Añadir a la llamada",
       "add_person": "Añadir persona",
       "add_title": "Añadir una persona a la llamada",
@@ -6649,6 +6650,7 @@
       "hand_over": "Pasar",
       "hand_over_to": "Pasar {name} a {target}",
       "hang_up": "Colgar",
+      "hangup_not_sent": "Colgado aquí, pero la otra parte puede seguir conectada. El cuelgue se envía en cuanto vuelva el servidor.",
       "here_now": "Esta llamada está aquí ahora",
       "hold_answer": "Poner en espera y responder",
       "incoming_from": "Llamada entrante de {name}",

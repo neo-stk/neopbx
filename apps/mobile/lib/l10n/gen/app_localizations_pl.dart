@@ -68,6 +68,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get call => 'Zadzwoń';
 
   @override
+  String get callActionNotSent => 'Nie udało się. Nie można połączyć się z serwerem.';
+
+  @override
   String get callAddNow => 'Dodaj do połączenia';
 
   @override
@@ -207,6 +210,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get callHangUp => 'Rozłącz';
+
+  @override
+  String get callHangupNotSent =>
+      'Rozłączono tutaj, ale druga strona może być nadal połączona. Rozłączenie zostanie wysłane, gdy tylko serwer wróci.';
 
   @override
   String get callHereNow => 'To połączenie jest teraz tutaj';

@@ -182,6 +182,14 @@ enum CallNoticeKind {
   recordingRefused,
   callEnded,
 
+  /// A hang-up could not reach the server: the call has ended here, the
+  /// other side may still be connected until it does (#2324).
+  hangupNotSent,
+
+  /// An answer, hold or resume could not reach the server; the call shows
+  /// what it was before (#2324).
+  actionNotSent,
+
   /// The call went to the person's fax box ("Take as fax").
   faxTaken,
 

@@ -6636,6 +6636,7 @@
       "system": "Hệ thống điện thoại: {name}. Chuyển"
     },
     "call": {
+      "action_not_sent": "Không thực hiện được. Không thể kết nối tới máy chủ.",
       "add_now": "Thêm vào cuộc gọi",
       "add_person": "Thêm người",
       "add_title": "Thêm người vào cuộc gọi",
@@ -6649,6 +6650,7 @@
       "hand_over": "Bàn giao",
       "hand_over_to": "Bàn giao {name} cho {target}",
       "hang_up": "Gác máy",
+      "hangup_not_sent": "Đã gác máy ở đây, nhưng bên kia có thể vẫn còn kết nối. Lệnh gác máy sẽ được gửi ngay khi máy chủ hoạt động lại.",
       "here_now": "Cuộc gọi này hiện ở đây",
       "hold_answer": "Giữ và trả lời",
       "incoming_from": "Cuộc gọi đến từ {name}",

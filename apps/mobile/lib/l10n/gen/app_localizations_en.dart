@@ -66,6 +66,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get call => 'Call';
 
   @override
+  String get callActionNotSent => 'That didn\'t go through. The server cannot be reached.';
+
+  @override
   String get callAddNow => 'Add to call';
 
   @override
@@ -202,6 +205,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get callHangUp => 'Hang up';
+
+  @override
+  String get callHangupNotSent =>
+      'Hung up here, but the other side may still be connected. The hang-up goes out as soon as the server is back.';
 
   @override
   String get callHereNow => 'This call is here now';

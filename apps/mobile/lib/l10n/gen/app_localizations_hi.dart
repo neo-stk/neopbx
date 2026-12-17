@@ -67,6 +67,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get call => 'कॉल करें';
 
   @override
+  String get callActionNotSent => 'यह नहीं हो सका। सर्वर तक नहीं पहुँचा जा सकता।';
+
+  @override
   String get callAddNow => 'कॉल में जोड़ें';
 
   @override
@@ -203,6 +206,10 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get callHangUp => 'कॉल काटें';
+
+  @override
+  String get callHangupNotSent =>
+      'यहाँ कॉल काट दी गई, लेकिन दूसरी ओर का व्यक्ति शायद अब भी जुड़ा है। सर्वर वापस आते ही कॉल काटने का संदेश भेजा जाएगा।';
 
   @override
   String get callHereNow => 'यह कॉल अब यहाँ है';

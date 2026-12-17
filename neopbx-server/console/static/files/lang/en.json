@@ -6636,6 +6636,7 @@
       "system": "Phone system: {name}. Switch"
     },
     "call": {
+      "action_not_sent": "That didn't go through. The server cannot be reached.",
       "add_now": "Add to call",
       "add_person": "Add person",
       "add_title": "Add a person to the call",
@@ -6649,6 +6650,7 @@
       "hand_over": "Hand over",
       "hand_over_to": "Hand {name} over to {target}",
       "hang_up": "Hang up",
+      "hangup_not_sent": "Hung up here, but the other side may still be connected. The hang-up goes out as soon as the server is back.",
       "here_now": "This call is here now",
       "hold_answer": "Hold and answer",
       "incoming_from": "Incoming call from {name}",

@@ -239,8 +239,14 @@ class _FakeSipSession implements ce.SipCallSession {
   final List<String> sentReInvites = <String>[];
   final List<String> sentDtmfInfo = <String>[];
 
+  // What answer and sendReInvite throw, as the SIP client does when the
+  // socket is down (#2324)
+  Object? answerError;
+  Object? reInviteError;
+
   @override
   Future<void> answer(String localSdpAnswer) async {
+    if (answerError != null) throw answerError!;
     answered = true;
     onConfirmed?.call();
   }
@@ -253,6 +259,7 @@ class _FakeSipSession implements ce.SipCallSession {
 
   @override
   Future<String> sendReInvite(String localSdpOffer) async {
+    if (reInviteError != null) throw reInviteError!;
     sentReInvites.add(localSdpOffer);
     return 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=sendrecv\r\n';
   }
@@ -313,6 +320,8 @@ class _FakeSipUa implements ce.SipUserAgent {
   void Function(ce.SipCallSession session)? onIncomingCall;
   @override
   void Function(ce.SipStep step, int ms, int? status)? onStep;
+  @override
+  void Function(String callId)? onHangupNotSent;
   bool connected = true;
   @override
   bool get isConnected => connected;
@@ -1446,6 +1455,46 @@ void main() {
       expect(DateTime.now().difference(start), lessThan(const Duration(seconds: 2)));
       expect(dialer.openedNumbers, ['112']);
       expect(uas['fernhill']!.dialedTargets, isEmpty);
+    });
+
+    // A hang-up, answer or hold that could not reach the server says so, and
+    // the call shows what it was before (#2324)
+    test('a hang-up that could not reach the server says the other side may still be connected', () async {
+      await sync([_system('fernhill')]);
+      uas['fernhill']!.onHangupNotSent?.call('out-1');
+      await _pumpMicrotasks();
+      expect(notices.map((x) => x.kind), [CallNoticeKind.hangupNotSent]);
+    });
+
+    test('an answer that could not reach the server ends the call and says it did not go through', () async {
+      await sync([_system('fernhill')]);
+      final incoming = uas['fernhill']!.simulateIncoming(number: '201', displayName: 'Jonas')
+        ..answerError = const ce.SipTransactionException('SIP WebSocket is not open', connectionLost: true);
+      await _pumpMicrotasks();
+      service.answer();
+      await _pumpMicrotasks();
+      expect(incoming.answered, isFalse);
+      expect(service.current, isNull, reason: 'the call still shows: ${service.current?.phase}');
+      expect(notices.map((x) => x.kind), [CallNoticeKind.actionNotSent]);
+    });
+
+    test('a hold that could not reach the server goes back to the call and says it did not go through', () async {
+      await sync([_system('fernhill')]);
+      final incoming = uas['fernhill']!.simulateIncoming(number: '201', displayName: 'Jonas');
+      await _pumpMicrotasks();
+      service.answer();
+      await _pumpMicrotasks();
+      expect(service.current?.phase, CallPhase.active);
+      incoming.reInviteError = const ce.SipTransactionException('re-INVITE rejected', statusCode: 488);
+      service.setHeld(true);
+      await _pumpMicrotasks();
+      expect(service.current?.phase, CallPhase.active);
+      expect(notices, isEmpty, reason: 'a refusal from the server is no lost connection');
+      incoming.reInviteError = const ce.SipTransactionException('SIP WebSocket is not open', connectionLost: true);
+      service.setHeld(true);
+      await _pumpMicrotasks();
+      expect(service.current?.phase, CallPhase.active);
+      expect(notices.map((x) => x.kind), [CallNoticeKind.actionNotSent]);
     });
 
     // A system in a server's restart stays in the emergency call's wait and

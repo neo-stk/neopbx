@@ -67,6 +67,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get call => 'Panggil';
 
   @override
+  String get callActionNotSent => 'Tidak berhasil. Server tidak dapat dihubungi.';
+
+  @override
   String get callAddNow => 'Tambahkan ke panggilan';
 
   @override
@@ -205,6 +208,10 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get callHangUp => 'Tutup telepon';
+
+  @override
+  String get callHangupNotSent =>
+      'Panggilan ditutup di sini, tetapi pihak lain mungkin masih tersambung. Penutupan dikirim begitu server kembali.';
 
   @override
   String get callHereNow => 'Panggilan ini sekarang di sini';

@@ -6636,6 +6636,7 @@
       "system": "Telefon sistemi: {name}. Değiştir"
     },
     "call": {
+      "action_not_sent": "Bu gerçekleşmedi. Sunucuya ulaşılamıyor.",
       "add_now": "Aramaya ekle",
       "add_person": "Kişi ekle",
       "add_title": "Aramaya bir kişi ekle",
@@ -6649,6 +6650,7 @@
       "hand_over": "Devret",
       "hand_over_to": "{name} kişisini {target} kişisine devret",
       "hang_up": "Kapat",
+      "hangup_not_sent": "Burada kapattın ama karşı taraf hâlâ bağlı olabilir. Kapatma, sunucu geri gelir gelmez gönderilecek.",
       "here_now": "Bu arama artık burada",
       "hold_answer": "Beklet ve yanıtla",
       "incoming_from": "{name} gelen arama",

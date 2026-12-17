@@ -67,6 +67,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get call => 'Ring';
 
   @override
+  String get callActionNotSent => 'Det gick inte igenom. Servern kan inte nås.';
+
+  @override
   String get callAddNow => 'Lägg till i samtalet';
 
   @override
@@ -203,6 +206,10 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get callHangUp => 'Lägg på';
+
+  @override
+  String get callHangupNotSent =>
+      'Lagt på här, men den andra parten kan fortfarande vara ansluten. Avslutet skickas så snart servern är tillbaka.';
 
   @override
   String get callHereNow => 'Det här samtalet är här nu';

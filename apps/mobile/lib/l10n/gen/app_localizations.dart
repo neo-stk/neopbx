@@ -247,6 +247,12 @@ abstract class AppLocalizations {
   /// **'Call'**
   String get call;
 
+  /// Product key mobile.call.action_not_sent
+  ///
+  /// In en, this message translates to:
+  /// **'That didn\'t go through. The server cannot be reached.'**
+  String get callActionNotSent;
+
   /// Product key mobile.call.add_now
   ///
   /// In en, this message translates to:
@@ -492,6 +498,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hang up'**
   String get callHangUp;
+
+  /// Product key mobile.call.hangup_not_sent
+  ///
+  /// In en, this message translates to:
+  /// **'Hung up here, but the other side may still be connected. The hang-up goes out as soon as the server is back.'**
+  String get callHangupNotSent;
 
   /// Product key mobile.call.here_now
   ///

@@ -6636,6 +6636,7 @@
       "system": "Telefooncentrale: {name}. Wisselen"
     },
     "call": {
+      "action_not_sent": "Dat is niet gelukt. De server is niet bereikbaar.",
       "add_now": "Aan gesprek toevoegen",
       "add_person": "Persoon toevoegen",
       "add_title": "Een persoon aan het gesprek toevoegen",
@@ -6649,6 +6650,7 @@
       "hand_over": "Overdragen",
       "hand_over_to": "{name} overdragen aan {target}",
       "hang_up": "Ophangen",
+      "hangup_not_sent": "Hier opgehangen, maar de andere kant is misschien nog verbonden. Het ophangen wordt verstuurd zodra de server terug is.",
       "here_now": "Dit gesprek is nu hier",
       "hold_answer": "In de wacht zetten en opnemen",
       "incoming_from": "Inkomend gesprek van {name}",

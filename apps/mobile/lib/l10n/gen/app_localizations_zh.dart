@@ -66,6 +66,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get call => '呼叫';
 
   @override
+  String get callActionNotSent => '未能完成。无法连接到服务器。';
+
+  @override
   String get callAddNow => '添加到通话';
 
   @override
@@ -201,6 +204,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get callHangUp => '挂断';
+
+  @override
+  String get callHangupNotSent => '已在此处挂断，但对方可能仍在通话中。服务器恢复后会立即发送挂断。';
 
   @override
   String get callHereNow => '此通话现在在这里';
@@ -4565,6 +4571,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   String get call => '撥打';
 
   @override
+  String get callActionNotSent => '未能完成。無法連線到伺服器。';
+
+  @override
   String get callAddNow => '新增到通話';
 
   @override
@@ -4700,6 +4709,9 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
 
   @override
   String get callHangUp => '掛斷';
+
+  @override
+  String get callHangupNotSent => '已在此處掛斷，但對方可能仍在通話中。伺服器恢復後會立即送出掛斷。';
 
   @override
   String get callHereNow => '這通電話現在在這裡';

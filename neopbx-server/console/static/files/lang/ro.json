@@ -6636,6 +6636,7 @@
       "system": "Centrală telefonică: {name}. Schimbă"
     },
     "call": {
+      "action_not_sent": "Nu a reușit. Serverul nu poate fi contactat.",
       "add_now": "Adaugă la apel",
       "add_person": "Adaugă o persoană",
       "add_title": "Adaugă o persoană la apel",
@@ -6649,6 +6650,7 @@
       "hand_over": "Predă",
       "hand_over_to": "Predă pe {name} către {target}",
       "hang_up": "Închide",
+      "hangup_not_sent": "Ai închis aici, dar cealaltă parte poate fi încă conectată. Închiderea se trimite imediat ce serverul revine.",
       "here_now": "Acest apel este acum aici",
       "hold_answer": "Pune în așteptare și răspunde",
       "incoming_from": "Apel de intrare de la {name}",

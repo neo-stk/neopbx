@@ -66,6 +66,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get call => 'Подзвонити';
 
   @override
+  String get callActionNotSent => 'Не вдалося. Сервер недоступний.';
+
+  @override
   String get callAddNow => 'Додати до дзвінка';
 
   @override
@@ -205,6 +208,10 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get callHangUp => 'Завершити';
+
+  @override
+  String get callHangupNotSent =>
+      'Тут виклик завершено, але інша сторона, можливо, ще на зв\'язку. Завершення буде надіслано, щойно сервер повернеться.';
 
   @override
   String get callHereNow => 'Цей дзвінок тепер тут';

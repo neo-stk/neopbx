@@ -66,6 +66,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get call => '発信';
 
   @override
+  String get callActionNotSent => '実行できませんでした。サーバーに接続できません。';
+
+  @override
   String get callAddNow => '通話に追加';
 
   @override
@@ -201,6 +204,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get callHangUp => '通話終了';
+
+  @override
+  String get callHangupNotSent => 'この端末では通話を終了しましたが、相手はまだ接続中の可能性があります。サーバーが復帰しだい終了を送信します。';
 
   @override
   String get callHereNow => 'この通話は今ここにあります';

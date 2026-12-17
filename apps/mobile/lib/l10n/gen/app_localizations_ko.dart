@@ -66,6 +66,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get call => '전화 걸기';
 
   @override
+  String get callActionNotSent => '처리되지 않았습니다. 서버에 연결할 수 없습니다.';
+
+  @override
   String get callAddNow => '통화에 추가';
 
   @override
@@ -201,6 +204,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get callHangUp => '통화 종료';
+
+  @override
+  String get callHangupNotSent => '여기서는 통화를 끊었지만 상대방은 아직 연결되어 있을 수 있습니다. 서버가 돌아오는 즉시 통화 종료를 보냅니다.';
 
   @override
   String get callHereNow => '이 통화는 이제 여기 있습니다';

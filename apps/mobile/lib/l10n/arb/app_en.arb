@@ -77,6 +77,10 @@
   "@call": {
     "description": "Product key webcaller.call_button"
   },
+  "callActionNotSent": "That didn't go through. The server cannot be reached.",
+  "@callActionNotSent": {
+    "description": "Product key mobile.call.action_not_sent"
+  },
   "callAddNow": "Add to call",
   "@callAddNow": {
     "description": "Product key mobile.call.add_now"
@@ -281,6 +285,10 @@
   "callHangUp": "Hang up",
   "@callHangUp": {
     "description": "Product key mobile.call.hang_up"
+  },
+  "callHangupNotSent": "Hung up here, but the other side may still be connected. The hang-up goes out as soon as the server is back.",
+  "@callHangupNotSent": {
+    "description": "Product key mobile.call.hangup_not_sent"
   },
   "callHereNow": "This call is here now",
   "@callHereNow": {

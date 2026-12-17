@@ -136,11 +136,16 @@ class SipTransactionException implements Exception {
     this.message, {
     this.statusCode = 0,
     this.reasonPhrase = '',
+    this.connectionLost = false,
   });
 
   final String message;
   final int statusCode;
   final String reasonPhrase;
+
+  /// No answer came because the socket was not open or closed under the
+  /// request: it may never have reached the server (#2324).
+  final bool connectionLost;
 
   @override
   String toString() =>
@@ -245,6 +250,11 @@ abstract interface class SipUserAgent {
   /// Whether the socket to the server is open: during a server's restart the
   /// phone stays registered while it is not (#2311).
   bool get isConnected;
+
+  /// A call's hang-up could not go out: no socket is open, and none is
+  /// expected soon. The call has ended here, the other side may still be
+  /// connected; the hang-up goes out on the next socket (#2324).
+  set onHangupNotSent(void Function(String callId)? handler);
 
   /// Starts connecting and registering.
   void start();

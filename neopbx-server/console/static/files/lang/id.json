@@ -6636,6 +6636,7 @@
       "system": "Sistem telepon: {name}. Ganti"
     },
     "call": {
+      "action_not_sent": "Tidak berhasil. Server tidak dapat dihubungi.",
       "add_now": "Tambahkan ke panggilan",
       "add_person": "Tambah orang",
       "add_title": "Tambahkan orang ke panggilan",
@@ -6649,6 +6650,7 @@
       "hand_over": "Serahkan",
       "hand_over_to": "Serahkan {name} ke {target}",
       "hang_up": "Tutup telepon",
+      "hangup_not_sent": "Panggilan ditutup di sini, tetapi pihak lain mungkin masih tersambung. Penutupan dikirim begitu server kembali.",
       "here_now": "Panggilan ini sekarang di sini",
       "hold_answer": "Tahan dan jawab",
       "incoming_from": "Panggilan masuk dari {name}",

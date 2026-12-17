@@ -67,6 +67,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get call => 'Ligar';
 
   @override
+  String get callActionNotSent => 'A ação falhou. Não é possível contactar o servidor.';
+
+  @override
   String get callAddNow => 'Adicionar à chamada';
 
   @override
@@ -205,6 +208,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get callHangUp => 'Desligar';
+
+  @override
+  String get callHangupNotSent =>
+      'Desligaste aqui, mas a outra pessoa pode continuar em linha. O fim da chamada é enviado assim que o servidor voltar.';
 
   @override
   String get callHereNow => 'Esta chamada está agora aqui';

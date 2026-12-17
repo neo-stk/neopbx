@@ -69,6 +69,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get call => 'Anrufen';
 
   @override
+  String get callActionNotSent => 'Das hat nicht geklappt. Der Server ist nicht erreichbar.';
+
+  @override
   String get callAddNow => 'Zum Anruf hinzufügen';
 
   @override
@@ -206,6 +209,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get callHangUp => 'Auflegen';
+
+  @override
+  String get callHangupNotSent =>
+      'Hier aufgelegt, aber die andere Seite ist vielleicht noch verbunden. Das Auflegen geht raus, sobald der Server wieder da ist.';
 
   @override
   String get callHereNow => 'Dieser Anruf ist jetzt hier';

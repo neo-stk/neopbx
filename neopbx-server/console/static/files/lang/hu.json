@@ -6636,6 +6636,7 @@
       "system": "Telefonrendszer: {name}. Váltás"
     },
     "call": {
+      "action_not_sent": "Ez nem sikerült. A szerver nem érhető el.",
       "add_now": "Hozzáadás a híváshoz",
       "add_person": "Személy hozzáadása",
       "add_title": "Személy hozzáadása a híváshoz",
@@ -6649,6 +6650,7 @@
       "hand_over": "Átkapcsolás",
       "hand_over_to": "{name} átkapcsolása: {target}",
       "hang_up": "Hívás bontása",
+      "hangup_not_sent": "Itt letetted, de a másik fél talán még kapcsolódik. A bontás elmegy, amint a szerver újra elérhető.",
       "here_now": "Ez a hívás most itt van",
       "hold_answer": "Tartás és fogadás",
       "incoming_from": "Bejövő hívás tőle: {name}",

@@ -66,6 +66,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get call => 'Gọi';
 
   @override
+  String get callActionNotSent => 'Không thực hiện được. Không thể kết nối tới máy chủ.';
+
+  @override
   String get callAddNow => 'Thêm vào cuộc gọi';
 
   @override
@@ -203,6 +206,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get callHangUp => 'Gác máy';
+
+  @override
+  String get callHangupNotSent =>
+      'Đã gác máy ở đây, nhưng bên kia có thể vẫn còn kết nối. Lệnh gác máy sẽ được gửi ngay khi máy chủ hoạt động lại.';
 
   @override
   String get callHereNow => 'Cuộc gọi này hiện ở đây';

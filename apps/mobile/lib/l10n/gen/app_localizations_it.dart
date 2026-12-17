@@ -67,6 +67,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get call => 'Chiama';
 
   @override
+  String get callActionNotSent => 'Non è andato a buon fine. Il server non è raggiungibile.';
+
+  @override
   String get callAddNow => 'Aggiungi alla chiamata';
 
   @override
@@ -204,6 +207,10 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get callHangUp => 'Riaggancia';
+
+  @override
+  String get callHangupNotSent =>
+      'Hai riagganciato qui, ma l\'altra persona potrebbe essere ancora collegata. La chiusura viene inviata appena il server torna disponibile.';
 
   @override
   String get callHereNow => 'Questa chiamata ora è qui';

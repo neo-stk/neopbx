@@ -6636,6 +6636,7 @@
       "system": "Telefonsystem: {name}. Skift"
     },
     "call": {
+      "action_not_sent": "Det gik ikke igennem. Serveren kan ikke nås.",
       "add_now": "Tilføj til opkaldet",
       "add_person": "Tilføj person",
       "add_title": "Tilføj en person til opkaldet",
@@ -6649,6 +6650,7 @@
       "hand_over": "Overdrag",
       "hand_over_to": "Overdrag {name} til {target}",
       "hang_up": "Læg på",
+      "hangup_not_sent": "Lagt på her, men den anden part kan stadig være forbundet. Pålægningen sendes, så snart serveren er tilbage.",
       "here_now": "Dette opkald er her nu",
       "hold_answer": "Parkér og besvar",
       "incoming_from": "Indgående opkald fra {name}",

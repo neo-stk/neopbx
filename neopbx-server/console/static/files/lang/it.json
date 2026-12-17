@@ -6636,6 +6636,7 @@
       "system": "Centralino: {name}. Cambia"
     },
     "call": {
+      "action_not_sent": "Non è andato a buon fine. Il server non è raggiungibile.",
       "add_now": "Aggiungi alla chiamata",
       "add_person": "Aggiungi persona",
       "add_title": "Aggiungi una persona alla chiamata",
@@ -6649,6 +6650,7 @@
       "hand_over": "Passa",
       "hand_over_to": "Passa {name} a {target}",
       "hang_up": "Riaggancia",
+      "hangup_not_sent": "Hai riagganciato qui, ma l'altra persona potrebbe essere ancora collegata. La chiusura viene inviata appena il server torna disponibile.",
       "here_now": "Questa chiamata ora è qui",
       "hold_answer": "Metti in attesa e rispondi",
       "incoming_from": "Chiamata in arrivo da {name}",

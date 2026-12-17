@@ -223,6 +223,14 @@ class CallEngine {
     sync: true,
   );
 
+  final StreamController<String> _hangupsNotSent =
+      StreamController<String>.broadcast(sync: true);
+
+  /// The SIP Call-ID of each call whose hang-up could not go out: it has
+  /// ended here, the other side may still be connected, and the hang-up goes
+  /// out once a socket is back (#2324).
+  Stream<String> get hangupsNotSent => _hangupsNotSent.stream;
+
   final List<Completer<bool>> _placeableWaiters = <Completer<bool>>[];
 
   void _settlePlaceable() {
@@ -323,6 +331,7 @@ class CallEngine {
     await stop();
     await _stateController.close();
     await _stepController.close();
+    await _hangupsNotSent.close();
   }
 
   // ---- Calling controls ----------------------------------------------------
@@ -519,6 +528,8 @@ class CallEngine {
       if (!call.isEnded) {
         await _finishCall(call, CallEndReason.failed, sipStatusCode: 500);
         unawaited(call.session.hangup(rejectStatusCode: 500));
+        // The answer could not go out: never shown as connected (#2324)
+        _throwIfConnectionLost(e, 'The answer did not reach the server');
         rethrow;
       }
       // The call ended while it was being answered (cancelled, answered
@@ -587,7 +598,7 @@ class CallEngine {
       if (!call.isEnded && answer.isNotEmpty) {
         await pc.setRemoteAnswer(answer);
       }
-    } catch (_) {
+    } catch (e) {
       if (!call.isEnded) {
         call.localHold = false;
         call.state = previousState;
@@ -597,6 +608,7 @@ class CallEngine {
         }
         _emit();
       }
+      _throwIfConnectionLost(e, 'The hold did not reach the server');
       rethrow;
     }
   }
@@ -637,7 +649,7 @@ class CallEngine {
       if (!call.isEnded && answer.isNotEmpty) {
         await pc.setRemoteAnswer(answer);
       }
-    } catch (_) {
+    } catch (e) {
       if (!call.isEnded) {
         call.localHold = true;
         call.state = CallState.heldByMe;
@@ -645,7 +657,16 @@ class CallEngine {
         await pc.setRemoteAudioEnabled(enabled: false);
         _emit();
       }
+      _throwIfConnectionLost(e, 'The resume did not reach the server');
       rethrow;
+    }
+  }
+
+  /// A request that could not reach the server, as a network error: the app
+  /// says so instead of failing silently (#2324).
+  static void _throwIfConnectionLost(Object e, String message) {
+    if (e is SipTransactionException && e.connectionLost) {
+      throw CallEngineException(CallEngineErrorCode.network, message);
     }
   }
 
@@ -923,6 +944,11 @@ class CallEngine {
         return;
       }
       _setRegistration(RegistrationState.registering, clearError: true);
+    };
+    ua.onHangupNotSent = (callId) {
+      if (isMine() && !_hangupsNotSent.isClosed) {
+        _hangupsNotSent.add(callId);
+      }
     };
     ua.onStep = (step, ms, status) {
       if (!isMine()) {

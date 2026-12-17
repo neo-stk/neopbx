@@ -6636,6 +6636,7 @@
       "system": "Telefonanlage: {name}. Wechseln"
     },
     "call": {
+      "action_not_sent": "Das hat nicht geklappt. Der Server ist nicht erreichbar.",
       "add_now": "Zum Anruf hinzufügen",
       "add_person": "Person hinzufügen",
       "add_title": "Eine Person zum Anruf hinzufügen",
@@ -6649,6 +6650,7 @@
       "hand_over": "Übergeben",
       "hand_over_to": "{name} an {target} übergeben",
       "hang_up": "Auflegen",
+      "hangup_not_sent": "Hier aufgelegt, aber die andere Seite ist vielleicht noch verbunden. Das Auflegen geht raus, sobald der Server wieder da ist.",
       "here_now": "Dieser Anruf ist jetzt hier",
       "hold_answer": "Halten und annehmen",
       "incoming_from": "Eingehender Anruf von {name}",

@@ -6636,6 +6636,7 @@
       "system": "Standard téléphonique : {name}. Changer"
     },
     "call": {
+      "action_not_sent": "Cela n'a pas abouti. Le serveur est injoignable.",
       "add_now": "Ajouter à l’appel",
       "add_person": "Ajouter une personne",
       "add_title": "Ajouter une personne à l’appel",
@@ -6649,6 +6650,7 @@
       "hand_over": "Passer",
       "hand_over_to": "Passer {name} à {target}",
       "hang_up": "Raccrocher",
+      "hangup_not_sent": "Raccroché ici, mais l'autre personne est peut-être encore en ligne. Le raccrochage sera envoyé dès que le serveur sera de retour.",
       "here_now": "Cet appel est ici maintenant",
       "hold_answer": "Mettre en attente et répondre",
       "incoming_from": "Appel entrant de {name}",

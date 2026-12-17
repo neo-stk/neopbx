@@ -66,6 +66,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get call => 'Ara';
 
   @override
+  String get callActionNotSent => 'Bu gerçekleşmedi. Sunucuya ulaşılamıyor.';
+
+  @override
   String get callAddNow => 'Aramaya ekle';
 
   @override
@@ -204,6 +207,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get callHangUp => 'Kapat';
+
+  @override
+  String get callHangupNotSent =>
+      'Burada kapattın ama karşı taraf hâlâ bağlı olabilir. Kapatma, sunucu geri gelir gelmez gönderilecek.';
 
   @override
   String get callHereNow => 'Bu arama artık burada';

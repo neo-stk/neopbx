@@ -1156,6 +1156,11 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
         (s) => diagnostics.sipStep(_slots.keys.toList().indexOf(slot.system.id) + 1, s.step, s.ms, s.status),
       ),
     );
+    // A hang-up that could not go out: the call has ended here, the other
+    // side may still be connected until it does (#2324)
+    slot.attachHangupSubscription(
+      engine.hangupsNotSent.listen((_) => _emitNotice(const CallNotice(kind: CallNoticeKind.hangupNotSent))),
+    );
     _onEngineState(slot, engine.state);
     slot.attachLiveSubscription(connection.liveEvents().messages.listen((msg) => handleLiveMessage(system.id, msg)));
     if (system.id == _activeSystemId) {
@@ -2194,6 +2199,15 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
         _microphoneAllowed = false;
         _emitNotice(const CallNotice(kind: CallNoticeKind.microphoneDenied));
       }
+      _noticeIfNotSent(e);
+    }
+  }
+
+  /// An answer, hold or resume that could not reach the server: the call
+  /// shows what it was before, and the person is told (#2324).
+  void _noticeIfNotSent(Object e) {
+    if (e is ce.CallEngineException && e.code == ce.CallEngineErrorCode.network) {
+      _emitNotice(const CallNotice(kind: CallNoticeKind.actionNotSent));
     }
   }
 
@@ -2325,8 +2339,9 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       if (telecomId != null) {
         await _safeSetTelecomHeld(telecomId, held);
       }
-    } on Object {
+    } on Object catch (e) {
       // Engine reverted hold/resume; keep Telecom aligned with engine state.
+      _noticeIfNotSent(e);
     } finally {
       if (_inFlightEngineHold[active.key] == held) {
         _inFlightEngineHold.remove(active.key);
@@ -2352,7 +2367,8 @@ class MobileCallService implements CallStateSource, CallActions, CallStarter {
       } else {
         await ref.slot.engine.resume(ref.engineCallId);
       }
-    } on Object {
+    } on Object catch (e) {
+      _noticeIfNotSent(e);
       if (revertTelecomIdOnFailure != null) {
         await _safeSetTelecomHeld(revertTelecomIdOnFailure, !held);
       }
@@ -3650,6 +3666,7 @@ class _SystemSlot {
   final ce.CallEngine engine;
   StreamSubscription<ce.CallEngineState>? _stateSub;
   StreamSubscription<({ce.SipStep step, int ms, int? status})>? _stepSub;
+  StreamSubscription<String>? _hangupSub;
   StreamSubscription<LiveMessage>? _liveSub;
   LiveEventLease? _liveLease;
 
@@ -3659,6 +3676,10 @@ class _SystemSlot {
 
   void attachStepSubscription(StreamSubscription<({ce.SipStep step, int ms, int? status})> sub) {
     _stepSub = sub;
+  }
+
+  void attachHangupSubscription(StreamSubscription<String> sub) {
+    _hangupSub = sub;
   }
 
   void attachLiveSubscription(StreamSubscription<LiveMessage> sub) {
@@ -3680,6 +3701,8 @@ class _SystemSlot {
     _stateSub = null;
     await _stepSub?.cancel();
     _stepSub = null;
+    await _hangupSub?.cancel();
+    _hangupSub = null;
     await _liveSub?.cancel();
     _liveSub = null;
     await releaseLiveLease();

@@ -6636,6 +6636,7 @@
       "system": "Telefonsystem: {name}. Bytt"
     },
     "call": {
+      "action_not_sent": "Det gikk ikke gjennom. Serveren kan ikke nås.",
       "add_now": "Legg til i anropet",
       "add_person": "Legg til person",
       "add_title": "Legg til en person i anropet",
@@ -6649,6 +6650,7 @@
       "hand_over": "Overlever",
       "hand_over_to": "Overlever {name} til {target}",
       "hang_up": "Legg på",
+      "hangup_not_sent": "Lagt på her, men den andre parten kan fortsatt være tilkoblet. Påleggingen sendes så snart serveren er tilbake.",
       "here_now": "Dette anropet er her nå",
       "hold_answer": "Parker og svar",
       "incoming_from": "Innkommende anrop fra {name}",

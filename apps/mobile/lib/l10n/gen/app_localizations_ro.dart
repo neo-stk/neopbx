@@ -68,6 +68,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get call => 'Sună';
 
   @override
+  String get callActionNotSent => 'Nu a reușit. Serverul nu poate fi contactat.';
+
+  @override
   String get callAddNow => 'Adaugă la apel';
 
   @override
@@ -206,6 +209,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get callHangUp => 'Închide';
+
+  @override
+  String get callHangupNotSent =>
+      'Ai închis aici, dar cealaltă parte poate fi încă conectată. Închiderea se trimite imediat ce serverul revine.';
 
   @override
   String get callHereNow => 'Acest apel este acum aici';

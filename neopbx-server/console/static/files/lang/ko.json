@@ -6636,6 +6636,7 @@
       "system": "전화 시스템: {name}. 전환"
     },
     "call": {
+      "action_not_sent": "처리되지 않았습니다. 서버에 연결할 수 없습니다.",
       "add_now": "통화에 추가",
       "add_person": "사람 추가",
       "add_title": "통화에 사람 추가",
@@ -6649,6 +6650,7 @@
       "hand_over": "넘기기",
       "hand_over_to": "{name}을(를) {target}에게 넘기기",
       "hang_up": "통화 종료",
+      "hangup_not_sent": "여기서는 통화를 끊었지만 상대방은 아직 연결되어 있을 수 있습니다. 서버가 돌아오는 즉시 통화 종료를 보냅니다.",
       "here_now": "이 통화는 이제 여기 있습니다",
       "hold_answer": "보류하고 받기",
       "incoming_from": "{name}의 수신 전화",

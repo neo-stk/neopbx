@@ -6636,6 +6636,7 @@
       "system": "Puhelinjärjestelmä: {name}. Vaihda"
     },
     "call": {
+      "action_not_sent": "Se ei mennyt läpi. Palvelimeen ei saada yhteyttä.",
       "add_now": "Lisää puheluun",
       "add_person": "Lisää henkilö",
       "add_title": "Lisää henkilö puheluun",
@@ -6649,6 +6650,7 @@
       "hand_over": "Yhdistä",
       "hand_over_to": "Yhdistä {name} ja {target}",
       "hang_up": "Lopeta puhelu",
+      "hangup_not_sent": "Puhelu lopetettu täällä, mutta toinen osapuoli voi olla yhä linjalla. Lopetus lähetetään heti, kun palvelin on taas tavoitettavissa.",
       "here_now": "Tämä puhelu on nyt täällä",
       "hold_answer": "Pito ja vastaa",
       "incoming_from": "Saapuva puhelu: {name}",

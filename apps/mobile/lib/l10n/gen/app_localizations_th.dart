@@ -66,6 +66,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get call => 'โทร';
 
   @override
+  String get callActionNotSent => 'ดำเนินการไม่สำเร็จ ติดต่อเซิร์ฟเวอร์ไม่ได้';
+
+  @override
   String get callAddNow => 'เพิ่มเข้าสาย';
 
   @override
@@ -202,6 +205,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get callHangUp => 'วางสาย';
+
+  @override
+  String get callHangupNotSent =>
+      'วางสายที่นี่แล้ว แต่อีกฝ่ายอาจยังเชื่อมต่ออยู่ ระบบจะส่งการวางสายทันทีที่เซิร์ฟเวอร์กลับมา';
 
   @override
   String get callHereNow => 'สายนี้อยู่ที่นี่แล้ว';

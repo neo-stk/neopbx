@@ -6636,6 +6636,7 @@
       "system": "电话系统：{name}。切换"
     },
     "call": {
+      "action_not_sent": "未能完成。无法连接到服务器。",
       "add_now": "添加到通话",
       "add_person": "添加人员",
       "add_title": "向通话添加人员",
@@ -6649,6 +6650,7 @@
       "hand_over": "交接",
       "hand_over_to": "将 {name} 交给 {target}",
       "hang_up": "挂断",
+      "hangup_not_sent": "已在此处挂断，但对方可能仍在通话中。服务器恢复后会立即发送挂断。",
       "here_now": "此通话现在在这里",
       "hold_answer": "保持并接听",
       "incoming_from": "{name} 的来电",

@@ -67,6 +67,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get call => 'Soita';
 
   @override
+  String get callActionNotSent => 'Se ei mennyt läpi. Palvelimeen ei saada yhteyttä.';
+
+  @override
   String get callAddNow => 'Lisää puheluun';
 
   @override
@@ -205,6 +208,10 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get callHangUp => 'Lopeta puhelu';
+
+  @override
+  String get callHangupNotSent =>
+      'Puhelu lopetettu täällä, mutta toinen osapuoli voi olla yhä linjalla. Lopetus lähetetään heti, kun palvelin on taas tavoitettavissa.';
 
   @override
   String get callHereNow => 'Tämä puhelu on nyt täällä';

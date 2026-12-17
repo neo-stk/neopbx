@@ -6636,6 +6636,7 @@
       "system": "Telefonní ústředna: {name}. Přepnout"
     },
     "call": {
+      "action_not_sent": "Nepodařilo se to. Server není dostupný.",
       "add_now": "Přidat do hovoru",
       "add_person": "Přidat osobu",
       "add_title": "Přidat osobu do hovoru",
@@ -6649,6 +6650,7 @@
       "hand_over": "Předat",
       "hand_over_to": "Předat {name} k {target}",
       "hang_up": "Zavěsit",
+      "hangup_not_sent": "Zavěšeno zde, ale druhá strana může být stále spojená. Zavěšení se odešle, jakmile bude server opět dostupný.",
       "here_now": "Tento hovor je teď tady",
       "hold_answer": "Podržet a přijmout",
       "incoming_from": "Příchozí hovor od {name}",

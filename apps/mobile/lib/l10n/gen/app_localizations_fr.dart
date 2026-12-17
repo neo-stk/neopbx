@@ -69,6 +69,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get call => 'Appeler';
 
   @override
+  String get callActionNotSent => 'Cela n\'a pas abouti. Le serveur est injoignable.';
+
+  @override
   String get callAddNow => 'Ajouter à l’appel';
 
   @override
@@ -208,6 +211,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get callHangUp => 'Raccrocher';
+
+  @override
+  String get callHangupNotSent =>
+      'Raccroché ici, mais l\'autre personne est peut-être encore en ligne. Le raccrochage sera envoyé dès que le serveur sera de retour.';
 
   @override
   String get callHereNow => 'Cet appel est ici maintenant';

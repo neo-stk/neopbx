@@ -6636,6 +6636,7 @@
       "system": "電話システム: {name}。切り替え"
     },
     "call": {
+      "action_not_sent": "実行できませんでした。サーバーに接続できません。",
       "add_now": "通話に追加",
       "add_person": "人を追加",
       "add_title": "通話に人を追加",
@@ -6649,6 +6650,7 @@
       "hand_over": "引き渡す",
       "hand_over_to": "{name} を {target} に引き渡す",
       "hang_up": "通話終了",
+      "hangup_not_sent": "この端末では通話を終了しましたが、相手はまだ接続中の可能性があります。サーバーが復帰しだい終了を送信します。",
       "here_now": "この通話は今ここにあります",
       "hold_answer": "保留して応答",
       "incoming_from": "{name} からの着信",

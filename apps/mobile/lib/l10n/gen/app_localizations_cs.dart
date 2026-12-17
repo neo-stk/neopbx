@@ -66,6 +66,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get call => 'Volat';
 
   @override
+  String get callActionNotSent => 'Nepodařilo se to. Server není dostupný.';
+
+  @override
   String get callAddNow => 'Přidat do hovoru';
 
   @override
@@ -202,6 +205,10 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get callHangUp => 'Zavěsit';
+
+  @override
+  String get callHangupNotSent =>
+      'Zavěšeno zde, ale druhá strana může být stále spojená. Zavěšení se odešle, jakmile bude server opět dostupný.';
 
   @override
   String get callHereNow => 'Tento hovor je teď tady';

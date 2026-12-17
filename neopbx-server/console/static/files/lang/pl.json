@@ -6636,6 +6636,7 @@
       "system": "Centrala telefoniczna: {name}. Zmień"
     },
     "call": {
+      "action_not_sent": "Nie udało się. Nie można połączyć się z serwerem.",
       "add_now": "Dodaj do połączenia",
       "add_person": "Dodaj osobę",
       "add_title": "Dodaj osobę do połączenia",
@@ -6649,6 +6650,7 @@
       "hand_over": "Połącz",
       "hand_over_to": "Połącz {name} z {target}",
       "hang_up": "Rozłącz",
+      "hangup_not_sent": "Rozłączono tutaj, ale druga strona może być nadal połączona. Rozłączenie zostanie wysłane, gdy tylko serwer wróci.",
       "here_now": "To połączenie jest teraz tutaj",
       "hold_answer": "Wstrzymaj i odbierz",
       "incoming_from": "Połączenie przychodzące od {name}",

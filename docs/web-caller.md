@@ -170,6 +170,14 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
 - An app whose new socket gets no answer to its first REGISTER within 6 seconds (12, 24, then 48
   after each such stall) gives it up with 4010 and opens another at once, so the keeper keeps the
   device's connection to Asterisk for it. It never does while a call is up.
+- What a person does in a call while the apps' socket is down waits for the new socket and goes
+  out on it, a hang-up first. A hang-up ends the call in the app at once and its BYE never times
+  out: if no socket comes back within the restart's 30 seconds, or the connection was lost
+  without a restart, the app says the other side may still be connected and sends the BYE on the
+  next socket. An answer, hold or resume waits at most those 30 seconds; one that cannot go out
+  leaves the call as it was and the app says it did not go through. A call whose answer could not
+  go out ends; it never shows as connected. A 200 OK not acknowledged yet is sent again on the new socket
+  ([#2324](https://github.com/neodeskapp/neopbx/issues/2324)).
 - The Helm chart runs no keeper, so on Kubernetes a server restart ends the web callers' calls.
 - Without a keeper at its socket the server opens Asterisk's transport itself, and a restart ends
   the web callers' calls. Guests of the website widget (`/ws/widget-sip`) always go straight to Asterisk.
