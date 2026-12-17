@@ -256,6 +256,12 @@ func (k *Keeper) attach(w http.ResponseWriter, r *http.Request) {
 			h.detach(c, websocket.CloseStatus(err))
 			return
 		}
+		// Logged before the write: Asterisk's answer, and its line, can
+		// come before the write returns
+		if !sent {
+			sent = true
+			k.logf("device %s: socket %d: first message to Asterisk after %s", device, n, ms(time.Since(start)))
+		}
 		wctx, cancel := context.WithTimeout(ctx, writeTimeout)
 		began := time.Now()
 		err = h.ast.Write(wctx, typ, data)
@@ -266,10 +272,6 @@ func (k *Keeper) attach(w http.ResponseWriter, r *http.Request) {
 		}
 		if d := time.Since(began); d > slowWrite {
 			k.logf("WARN: device %s: socket %d: Asterisk took %s to take a message", device, n, ms(d))
-		}
-		if !sent {
-			sent = true
-			k.logf("device %s: socket %d: first message to Asterisk after %s", device, n, ms(time.Since(start)))
 		}
 	}
 }
@@ -405,11 +407,13 @@ func (h *held) fromAsterisk() {
 			return
 		}
 		h.mu.Lock()
+		// Logged before the send: the server may answer it, or close,
+		// and log that before the send returns
+		if h.server != nil && !h.heard {
+			h.heard = true
+			h.k.logf("device %s: socket %d: first message from Asterisk after %s", h.device, h.serverN, ms(time.Since(h.attachedAt)))
+		}
 		if h.server != nil && h.send(h.server, message{typ, data}) == nil {
-			if !h.heard {
-				h.heard = true
-				h.k.logf("device %s: socket %d: first message from Asterisk after %s", h.device, h.serverN, ms(time.Since(h.attachedAt)))
-			}
 			h.mu.Unlock()
 			continue
 		}
