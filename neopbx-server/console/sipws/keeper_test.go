@@ -204,3 +204,55 @@ func TestAKeeperThatDoesNotAnswerFallsBackToAsterisk(t *testing.T) {
 	send(t, c, register("dev-web1"))
 	r.waitArrived(register("dev-web1"))
 }
+
+// A socket that opens after the browser left (the desktop app closed for
+// an install and started again) gets a new connection to Asterisk through
+// the keeper and its REGISTER's answer at once, whatever the gap (#2311).
+func TestASocketAfterTheBrowserLeftRegistersThroughTheKeeper(t *testing.T) {
+	// The keeper has no timer for a closed connection; the longer gaps
+	// (17 and 30 s, and a qualify of the left contact in between) are in
+	// the farm test against the real Asterisk (calls/keeper_reopen_test.go)
+	for _, gap := range []time.Duration{time.Second, 5 * time.Second} {
+		t.Run(gap.String(), func(t *testing.T) {
+			t.Parallel()
+			r := rigWithKeeper(t, "")
+			first, status := r.dial("account-1", "web1")
+			if status != 101 {
+				t.Fatalf("status %d", status)
+			}
+			send(t, first, register("dev-web1"))
+			r.waitArrived(register("dev-web1"))
+			_ = first.Close(websocket.StatusNormalClosure, "")
+			waitFor(t, func() bool { return r.proxy.Open() == 0 })
+			time.Sleep(gap)
+
+			c, status := r.dial("account-1", "web1")
+			if status != 101 {
+				t.Fatalf("status %d after %s", status, gap)
+			}
+			start := time.Now()
+			send(t, c, register("dev-web1"))
+			r.waitArrived(register("dev-web1"))
+			r.ast.mu.Lock()
+			conns := len(r.ast.conns)
+			r.ast.mu.Unlock()
+			if conns != 2 {
+				t.Fatalf("Asterisk saw %d connections, want a new one for the new socket", conns)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			reply := "SIP/2.0 200 OK\r\nFrom: <sip:dev-web1@pbx.example>;tag=a\r\nTo: <sip:dev-web1@pbx.example>;tag=b\r\n\r\n"
+			if err := r.ast.last().Write(ctx, websocket.MessageText, []byte(reply)); err != nil {
+				t.Fatal(err)
+			}
+			_, got, err := c.Read(ctx)
+			if err != nil || string(got) != reply {
+				t.Fatalf("after %s the answer did not come: %q, %v", gap, got, err)
+			}
+			if d := time.Since(start); d > time.Second {
+				t.Errorf("after %s the REGISTER took %s", gap, d)
+			}
+			_ = c.Close(websocket.StatusNormalClosure, "")
+		})
+	}
+}
