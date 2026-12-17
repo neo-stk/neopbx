@@ -92382,7 +92382,8 @@
           "ratings_enabled",
           "transcript_enabled",
           "challenge",
-          "max_message_runes"
+          "max_message_runes",
+          "files"
         ],
         "description": "What the widget's script reads before it shows anything.",
         "properties": {
@@ -92432,6 +92433,37 @@
           },
           "max_message_runes": {
             "type": "integer"
+          },
+          "files": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "enabled",
+              "types",
+              "max_bytes",
+              "max_per_message"
+            ],
+            "description": "The files a visitor may attach to a message (POST /widget/v1/w/{key}/files). Off, with no types and 0 bytes, on a widget whose visitor_files_mb_per_day is 0.",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "types": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The extensions of the names the chat takes from visitors, like .pdf."
+              },
+              "max_bytes": {
+                "type": "integer",
+                "description": "The largest file: the chat's largest file (chat.max_file_bytes), at most the widget's visitor_files_mb_per_day."
+              },
+              "max_per_message": {
+                "type": "integer",
+                "description": "How many files one message may take."
+              }
+            }
           }
         }
       },
@@ -92554,6 +92586,7 @@
           "author",
           "text",
           "code",
+          "files",
           "created_at"
         ],
         "description": "A line of the conversation as the visitor sees it.",
@@ -92579,6 +92612,27 @@
           "code": {
             "type": "string",
             "description": "For a system line: ended_by_visitor, ended_by_agent, call_started."
+          },
+          "files": {
+            "type": "array",
+            "maxItems": 5,
+            "description": "The files of the visitor's own message, by name and size; empty for other lines. Nothing here opens a file: the visitor's browser gets no file back.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "size_bytes"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "size_bytes": {
+                  "type": "integer"
+                }
+              }
+            }
           },
           "created_at": {
             "type": "string",

@@ -65,7 +65,7 @@ func TestTheWidgetTextsAreInEveryLanguage(t *testing.T) {
 	// Every key the script asks for is there.
 	used := map[string]bool{}
 	for _, re := range []*regexp.Regexp{regexp.MustCompile(`\bt\('([a-z_]+)'\)`), regexp.MustCompile(`field\([a-z]+, '([a-z_]+)'`),
-		regexp.MustCompile(`done\('([a-z_]+)'\)`), regexp.MustCompile(`'(error_[a-z]+)'`)} {
+		regexp.MustCompile(`done\('([a-z_]+)'\)`), regexp.MustCompile(`'(error_[a-z]+)'`), regexp.MustCompile(`'(file_[a-z_]+)'`)} {
 		for _, m := range re.FindAllStringSubmatch(script, -1) {
 			used[m[1]] = true
 		}
@@ -102,9 +102,15 @@ func TestTheWidgetTextsAreInEveryLanguage(t *testing.T) {
 		if !slices.Equal(keys(texts), keys(en)) {
 			t.Errorf("%s has other keys than en", lang)
 		}
+		// The script fills in {size}, {n} and {name}: every language
+		// keeps the ones of English.
+		holes := regexp.MustCompile(`\{\w+\}`)
 		for k, v := range texts {
 			if strings.TrimSpace(v) == "" {
 				t.Errorf("%s.%s is empty", lang, k)
+			}
+			if got, want := holes.FindAllString(v, -1), holes.FindAllString(en[k], -1); !slices.Equal(got, want) {
+				t.Errorf("%s.%s fills in %v, en %v", lang, k, got, want)
 			}
 		}
 		if lang == "de" {

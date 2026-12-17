@@ -35,8 +35,8 @@
    "body": {
     "kind": "bytes",
     "type": "text/javascript",
-    "length": 27561,
-    "sha256": "ffd2e590d4e320b6a3b2e8e7fde19144c7b999cd774343d36adc225819280032",
+    "length": 35346,
+    "sha256": "0528a842918958453750a7333fadac18f4ba3e7e1fdbd1f1ceafe498bb30a1d4",
     "head": "/*! NeoPBX live chat widget. AGPL-3.0. docs/live-chat.md */\n(function () {\n\t'use strict';\n\n\t// The widget a page embeds with one tag:\n\t//   <script src=\"https://pbx.example.com/widget/v1/widget.js\" data-neopbx-widget=\"KEY\" async></script>\n\t// It draws itself in a closed shadow root, so the page's st"
    }
   }

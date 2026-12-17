@@ -181,9 +181,10 @@ that names it.
   whichever is smaller, every visitor file is refused (409 `widget_files_disk_full`) and the server
   log says so once an hour. The team chat's uploads do not wait for it.
 - **Sending.** `POST w/{key}/messages` takes `files`, at most 5 ids of the session's uploads; a
-  message with files may have no text, and the visitor's own copy then names the files. Each file
-  must be an upload of the same session that no message took yet, or the whole message is refused
-  (404 `chat_file_not_found`); a file goes into one message only.
+  message with files may have no text. Each file must be an upload of the same session that no
+  message took yet, or the whole message is refused (404 `chat_file_not_found`); a file goes into
+  one message only. The visitor's own copy of the message (`chat_widget_messages.files`) lists the
+  files as `{name, size_bytes}`, in the answer and in every poll; nothing in it opens a file.
 - **The agents.** The file is a file of the visitor's message in the chat (`chat_files` with the
   session in `widget_session_id` and no uploader), opened through `GET /api/chat/files/{id}` by
   whoever reads the conversation, pictures inline and everything else as a download. Until a
@@ -191,8 +192,17 @@ that names it.
   chat sweeps unused uploads every five minutes; the team chat's wait a day); when the session is
   deleted, sent files stay with their messages until the chat's retention deletes those.
 
-The widget does not offer files yet, and the visitor does not get the files back to read; both
-follow.
+- **The widget.** The public config's `files` says what the widget offers: `enabled` (off while
+  `visitor_files_mb_per_day` is 0), `types` (the extensions above), `max_bytes` (the chat's largest
+  file, at most the widget's MB a day) and `max_per_message` (5). With files on, an attach button
+  sits by the message field. The browser checks each chosen file's extension and size first and
+  says why it refuses one; the others upload one after another (the server reads one upload of an
+  address at a time) and show as lines in a list with their name and state: uploading, their size
+  once ready, or the reason the server refused them. Each line has a remove button until the
+  message is sent. A sent message shows its files by name and size.
+- **Nothing comes back.** No public route answers a file's bytes or a link to one: the visitor
+  sees their own files by name, and agents cannot send files into a website conversation (the
+  chat refuses files on external channels).
 
 ### The challenge
 
@@ -389,7 +399,8 @@ cd ../web-ui && npx vitest run tests/unit/livechat tests/unit/widget
   sessions, the token's few KB and seconds (on a real connection), the limits per session, address
   and widget, and what the agents open.
 - `widget/visitor_files_test.go`: the widget's day of files, a widget without files, a full disk,
-  and the log that says so once.
+  and the log that says so once; the files a config offers, and the visitor's copies that list
+  their files by name and size.
 - `console/routes/livechat/upload_time_test.go`: the read time of an upload, and a trickle cut off
   as it falls behind.
 - `console/livechat_inbox_test.go`: the whole path through the server with the real chat, the
@@ -405,10 +416,16 @@ cd ../web-ui && npx vitest run tests/unit/livechat tests/unit/widget
 - `engine/guest_test.go`: a guest call reaches only its grant's destination; without a grant or
   without a source it is refused.
 - `asterisk/astconf/guests_test.go`: guest endpoints reach only `call` and only from loopback.
-- `widget/assets_test.go`: the size budgets, no markup from strings, the texts in every language.
+- `widget/assets_test.go`: the size budgets, no markup from strings, the texts in every language
+  with the placeholders of English.
 - `web-ui/tests/unit/widget`: the script in a page: shadow root, languages, right to left, the
-  offline form, the proof of work and the SIP parser of the call script.
+  offline form, the proof of work, files checked in the browser, uploaded one at a time, removed,
+  refused and sent, and the SIP parser of the call script.
 - `web-ui/tests/unit/livechat`: the console page's logic and parts.
 - `web-ui/e2e/livechat/caller-chat.spec.ts`: a visitor on a page of its own and Ben in the web
   caller chat both ways in Chromium and Firefox; Ben sees the visitor, closes the chat, and the
   visitor's End chat closes Ben's conversation.
+- `web-ui/e2e/livechat/visitor-files.spec.ts`: a visitor attaches files, removes one, sends the
+  rest and sees them by name after a reload, while Ben's conversation has them; an SVG and a file
+  over the limit are refused in the browser and a widget switched to no files refuses on the
+  server.

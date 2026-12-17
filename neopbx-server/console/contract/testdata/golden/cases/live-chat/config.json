@@ -41,6 +41,27 @@
       "busy": false,
       "call_online": false,
       "challenge": "off",
+      "files": {
+       "enabled": true,
+       "max_bytes": 26214400,
+       "max_per_message": 5,
+       "types": [
+        ".pdf",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".webp",
+        ".txt",
+        ".csv",
+        ".docx",
+        ".xlsx",
+        ".pptx",
+        ".odt",
+        ".ods",
+        ".odp"
+       ]
+      },
       "language": "de",
       "look": {
        "agent_display": "first",

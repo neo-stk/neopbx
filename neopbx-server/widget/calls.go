@@ -199,7 +199,7 @@ func (s *Service) StartCall(ctx context.Context, w Widget, x Session, v Visitor)
 	s.calls.bySlot[slot] = g
 	s.calls.byHash[g.hash] = g
 	s.calls.mu.Unlock()
-	if _, err := s.addMessage(ctx, s.o.DB, sid, DirectionSystem, "", "", CodeCallStarted, 0); err == nil {
+	if _, err := s.addMessage(ctx, s.o.DB, sid, DirectionSystem, "", "", CodeCallStarted, nil, 0); err == nil {
 		s.notify(sid)
 	}
 	return Grant{Token: token, User: slot, Target: engine.GuestTarget, SocketPath: GuestSocketPath,
