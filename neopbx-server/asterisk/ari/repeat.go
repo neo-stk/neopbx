@@ -1,6 +1,7 @@
 package ari
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -32,8 +33,14 @@ func newTransport() *http.Transport {
 // twice goes out again; repeatOf says which, by operation.
 type repeat struct {
 	// done is the status a repeated request answers when the first one
-	// went through: the repeat counts as success then.
+	// went through: the repeat counts as success then. It holds only for
+	// the repeat after a connection failure; the same status on a first
+	// request is an error as always.
 	done int
+	// doneMessage, when set, must also be in Asterisk's message: a dial's
+	// 409 means done only as "not in the 'Down' state", never as "not in
+	// Stasis application", which dialChannel waits out.
+	doneMessage string
 	// get, with done 409, reads the object the first request made
 	// (bridges/<id>, channels/<channelId>) into the answer.
 	get bool
@@ -54,7 +61,9 @@ type repeat struct {
 //     answers 409 "already exists" when the first went through, and the
 //     answer is read from the object.
 //   - Dialling a channel made with channels/create: a second dial finds it
-//     out of the Down state and answers 409.
+//     out of the Down state and answers 409 "Channel is not in the 'Down'
+//     state". Its other 409, "Channel not in Stasis application", goes to
+//     dialChannel's wait as before.
 //   - Never again: playing media (Asterisk does not refuse a playback id
 //     twice and would play it twice), DTMF, redirect, continue, transfer
 //     progress, recording, snooping (a snoop id that exists fails as 500,
@@ -76,11 +85,32 @@ func repeatOf(op, method string) (repeat, bool) {
 	case "remove channel from bridge":
 		return repeat{done: http.StatusUnprocessableEntity}, true
 	case "create bridge", "originate channel", "create channel", "external media":
+		// Also for an emergency call's leg: with the engine's own channel id
+		// a repeat cannot place a second call while the first channel
+		// exists (409), and when the first request never reached Asterisk
+		// the repeat is what places the call. Not repeating would fail an
+		// emergency call that could have gone out.
 		return repeat{done: http.StatusConflict, get: true}, true
 	case "dial channel":
-		return repeat{done: http.StatusConflict}, true
+		return repeat{done: http.StatusConflict, doneMessage: "not in the 'down' state"}, true
 	}
 	return repeat{}, false
+}
+
+// isDone reports whether a repeated request's answer says the first one
+// went through.
+func (r repeat) isDone(status int, body []byte) bool {
+	if r.done == 0 || status != r.done {
+		return false
+	}
+	if r.doneMessage == "" {
+		return true
+	}
+	var msg struct {
+		Message string `json:"message"`
+	}
+	_ = json.Unmarshal(body, &msg)
+	return strings.Contains(strings.ToLower(msg.Message), r.doneMessage)
 }
 
 // createdAt is where the object a POST of ours made can be read: the

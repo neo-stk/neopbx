@@ -30,17 +30,25 @@ type closingARI struct {
 	// short its pause (the race); with carryOut the request is carried out
 	// first and only its answer is lost
 	closeNext, carryOut bool
-	served              map[net.Conn]int
-	idleSince           map[net.Conn]time.Time
-	arrived             []string
-	bridges             map[string]bool
-	plays, tones        int
+	// closeOn closes the next request that is exactly "METHOD path"
+	closeOn        string
+	channels       map[string]bool
+	created, dials int
+	// dialAnswers are the answers of the dials carried out, in order;
+	// after them a dial answers 204
+	dialAnswers  []dialAnswer
+	served       map[net.Conn]int
+	idleSince    map[net.Conn]time.Time
+	arrived      []string
+	bridges      map[string]bool
+	plays, tones int
 }
 
 type connKey struct{}
 
 func newClosingARI(t *testing.T) *closingARI {
-	s := &closingARI{served: map[net.Conn]int{}, idleSince: map[net.Conn]time.Time{}, bridges: map[string]bool{}}
+	s := &closingARI{served: map[net.Conn]int{}, idleSince: map[net.Conn]time.Time{}, bridges: map[string]bool{},
+		channels: map[string]bool{}}
 	s.srv = httptest.NewUnstartedServer(http.HandlerFunc(s.serve))
 	s.srv.Config.ConnContext = func(ctx context.Context, c net.Conn) context.Context {
 		return context.WithValue(ctx, connKey{}, c)
@@ -69,14 +77,16 @@ func (s *closingARI) client(t *testing.T, cfg Config) *Client {
 func (s *closingARI) serve(w http.ResponseWriter, r *http.Request) {
 	conn := r.Context().Value(connKey{}).(net.Conn)
 	s.mu.Lock()
-	s.arrived = append(s.arrived, r.Method+" "+strings.TrimPrefix(r.URL.Path, "/ari/"))
+	req := r.Method + " " + strings.TrimPrefix(r.URL.Path, "/ari/")
+	s.arrived = append(s.arrived, req)
 	used := s.served[conn] > 0
 	s.served[conn]++
 	idle := time.Since(s.idleSince[conn])
-	closing := used && (s.closeNext || (s.keepAlive > 0 && idle >= s.keepAlive))
+	named := s.closeOn != "" && req == s.closeOn
+	closing := used && (s.closeNext || named || (s.keepAlive > 0 && idle >= s.keepAlive))
 	carry := !closing || s.carryOut
-	if closing && s.closeNext {
-		s.closeNext, s.carryOut = false, false
+	if closing && (s.closeNext || named) {
+		s.closeNext, s.closeOn, s.carryOut = false, "", false
 	}
 	status, body := http.StatusNoContent, any(nil)
 	if carry {
@@ -118,6 +128,32 @@ func (s *closingARI) carryOutLocked(r *http.Request) (int, any) {
 		}
 		s.bridges[id] = true
 		return http.StatusOK, bridge
+	case path == "channels" || path == "channels/create":
+		id := r.URL.Query().Get("channelId")
+		if s.channels[id] {
+			return http.StatusConflict, map[string]string{"message": "Channel with given unique ID already exists"}
+		}
+		s.channels[id] = true
+		s.created++
+		return http.StatusOK, map[string]any{"id": id, "name": "PJSIP/" + id, "state": "Down"}
+	case strings.HasSuffix(path, "/dial"):
+		if len(s.dialAnswers) > 0 {
+			a := s.dialAnswers[0]
+			s.dialAnswers = s.dialAnswers[1:]
+			return a.status, map[string]string{"message": a.message}
+		}
+		s.dials++
+		return http.StatusNoContent, nil
+	case strings.HasPrefix(path, "channels/") && strings.Count(path, "/") == 1:
+		id := strings.TrimPrefix(path, "channels/")
+		if !s.channels[id] {
+			return http.StatusNotFound, map[string]string{"message": "Channel not found"}
+		}
+		if r.Method == http.MethodDelete {
+			delete(s.channels, id)
+			return http.StatusNoContent, nil
+		}
+		return http.StatusOK, map[string]any{"id": id, "name": "PJSIP/" + id, "state": "Down"}
 	case strings.Contains(path, "/play/"):
 		s.plays++
 		return http.StatusCreated, map[string]any{"id": path[strings.LastIndex(path, "/")+1:], "state": "queued"}
@@ -126,6 +162,11 @@ func (s *closingARI) carryOutLocked(r *http.Request) (int, any) {
 		return http.StatusNoContent, nil
 	}
 	return http.StatusNotFound, map[string]string{"message": "Not found"}
+}
+
+type dialAnswer struct {
+	status  int
+	message string
 }
 
 func (s *closingARI) set(f func()) {
@@ -239,4 +280,88 @@ func TestACommandWhoseConnectionClosesUnderItGoesOutOnceMoreWhenThatCannotActTwi
 			t.Errorf("Asterisk got %v and %d tones, want the one DTMF request and none carried out", arrived, tones)
 		}
 	})
+}
+
+func TestARepeatedDialThatFindsTheChannelOutsideTheApplicationKeepsDialling(t *testing.T) {
+	// The first dial closes under its request; the repeat comes before the
+	// channel entered the application and gets 409 "not in Stasis"; the
+	// dial is tried again until it goes out (review 77)
+	s := newClosingARI(t)
+	c := s.client(t, Config{})
+	warm(t, c)
+	s.set(func() {
+		s.closeOn = "POST channels/c1-1/dial"
+		s.dialAnswers = []dialAnswer{{http.StatusConflict, "Channel not in Stasis application"}}
+	})
+	if _, err := c.Originate(context.Background(), asterisk.OriginateRequest{ID: "c1-1", Endpoint: "PJSIP/dev-b1", AppArgs: []string{"leg", "c1"}}); err != nil {
+		t.Fatalf("originate: %v", err)
+	}
+	arrived, _, _ := s.seen()
+	dials := 0
+	for _, a := range arrived {
+		if a == "POST channels/c1-1/dial" {
+			dials++
+		}
+	}
+	s.mu.Lock()
+	done := s.dials
+	s.mu.Unlock()
+	if dials != 3 || done != 1 {
+		t.Errorf("Asterisk got %d dial requests and dialled %d times, want 3 and 1: %v", dials, done, arrived)
+	}
+}
+
+func TestARepeatedDialOfAChannelTheFirstDialledCountsAsDone(t *testing.T) {
+	s := newClosingARI(t)
+	c := s.client(t, Config{})
+	warm(t, c)
+	s.set(func() {
+		s.closeOn, s.carryOut = "POST channels/c1-1/dial", true
+		s.dialAnswers = []dialAnswer{{http.StatusNoContent, ""}, {http.StatusConflict, "Channel is not in the 'Down' state"}}
+	})
+	if _, err := c.Originate(context.Background(), asterisk.OriginateRequest{ID: "c1-1", Endpoint: "PJSIP/dev-b1"}); err != nil {
+		t.Fatalf("originate: %v", err)
+	}
+}
+
+func TestAnOriginateWhoseAnswerIsLostMakesOneChannel(t *testing.T) {
+	for _, tc := range []struct {
+		name, closeOn string
+		req           asterisk.OriginateRequest
+	}{
+		{"an emergency call's trunk leg", "POST channels/create", asterisk.OriginateRequest{
+			ID: "c7-2", Endpoint: "PJSIP/112@trk-1", AppArgs: []string{"leg", "c7"}, Variables: map[string]string{"CALLERID(pres)": "allowed"}}},
+		{"an originate into the dialplan", "POST channels", asterisk.OriginateRequest{
+			ID: "c8-2", Endpoint: "PJSIP/+493023125999@trk-1", Dialplan: &asterisk.DialplanTarget{Context: "neopbx-out", Extension: "s"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newClosingARI(t)
+			c := s.client(t, Config{})
+			warm(t, c)
+			s.set(func() { s.closeOn, s.carryOut = tc.closeOn, true })
+			ch, err := c.Originate(context.Background(), tc.req)
+			if err != nil {
+				t.Fatalf("originate: %v", err)
+			}
+			if string(ch.ID) != string(tc.req.ID) {
+				t.Errorf("channel %q, want %q read back", ch.ID, tc.req.ID)
+			}
+			s.mu.Lock()
+			created, channels := s.created, len(s.channels)
+			s.mu.Unlock()
+			if created != 1 || channels != 1 {
+				t.Errorf("Asterisk made %d channels (%d alive), want 1", created, channels)
+			}
+		})
+	}
+}
+
+func TestAFirstRequestsNotFoundStaysAnError(t *testing.T) {
+	// 404 counts as done only on the repeat after a connection failure
+	s := newClosingARI(t)
+	c := s.client(t, Config{})
+	warm(t, c)
+	if err := c.Hangup(context.Background(), "gone-1", asterisk.CauseNormal); !errors.Is(err, asterisk.ErrNotFound) {
+		t.Errorf("hang up of an unknown channel: %v, want not found", err)
+	}
 }

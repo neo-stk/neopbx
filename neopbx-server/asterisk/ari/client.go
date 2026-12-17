@@ -60,6 +60,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -574,10 +575,11 @@ func (c *Client) do(ctx context.Context, op, method, path string, q url.Values, 
 		// Whether the connection served a request before and whether any
 		// of the answer came: a reused connection that closes before the
 		// answer is Asterisk closing it as idle (repeat.go)
-		var reused, answered bool
+		// The trace runs on the transport's goroutines
+		var reused, answered atomic.Bool
 		trace := &httptrace.ClientTrace{
-			GotConn:              func(i httptrace.GotConnInfo) { reused = i.Reused },
-			GotFirstResponseByte: func() { answered = true },
+			GotConn:              func(i httptrace.GotConnInfo) { reused.Store(i.Reused) },
+			GotFirstResponseByte: func() { answered.Store(true) },
 		}
 		req, err := http.NewRequestWithContext(httptrace.WithClientTrace(ctx, trace), method, target, rd)
 		if err != nil {
@@ -591,7 +593,7 @@ func (c *Client) do(ctx context.Context, op, method, path string, q url.Values, 
 		if err == nil {
 			break
 		}
-		if again && !repeated && reused && !answered && ctx.Err() == nil && closedUnder(err) {
+		if again && !repeated && reused.Load() && !answered.Load() && ctx.Err() == nil && closedUnder(err) {
 			// Once more, on a new connection
 			repeated = true
 			c.http.CloseIdleConnections()
@@ -605,8 +607,10 @@ func (c *Client) do(ctx context.Context, op, method, path string, q url.Values, 
 	if err != nil {
 		return &asterisk.Error{Op: op, Kind: asterisk.ErrUnavailable, Err: err}
 	}
-	if repeated && rule.done != 0 && resp.StatusCode == rule.done {
-		// The first request went through before its connection closed
+	if repeated && rule.isDone(resp.StatusCode, data) {
+		// Only on the repeat after a connection failure: the first request
+		// went through before its connection closed. A first request's
+		// 404 or 422 stays an error below.
 		if rule.get && out != nil {
 			if at := createdAt(path, q); at != "" {
 				return c.do(ctx, op, http.MethodGet, at, nil, nil, out, nil)

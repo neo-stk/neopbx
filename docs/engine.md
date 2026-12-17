@@ -76,13 +76,16 @@ request once more on a new connection, but only where a second request cannot ac
 (`asterisk/ari/repeat.go`):
 
 - GET, PUT and DELETE, and the POSTs that set a state (answer, ring, progress, hold, mute, music on
-  hold, variables, presence, the subscription). A second DELETE of something the first removed
-  answers 404, which counts as done; so do 404 for stopping a recording and 422 for taking a
-  channel out of a bridge.
+  hold, variables, presence, the subscription). On that repeat only, a 404 for a DELETE or for
+  stopping a recording and a 422 for taking a channel out of a bridge count as done, since the first
+  request may have removed it; the same status on a first request is an error as always.
 - The POSTs that make something with an id of ours: a bridge, an originated or created channel and
   an external media channel. When the first went through, Asterisk answers 409 "already exists" and
-  the client reads the object instead. A second dial of a created channel answers 409, since the
-  channel left the Down state, and counts as done.
+  the client reads the object instead. This holds for an emergency call's leg too: with the
+  engine's own channel id a repeat can't place a second call while the first channel exists, and
+  when the first request never reached Asterisk the repeat is what places the call. A second dial
+  of a created channel that answers 409 "Channel is not in the 'Down' state" counts as done; its
+  other 409, "Channel not in Stasis application", goes to the dial's wait as before.
 - Never again: playing media (Asterisk takes the same playback id twice and would play it twice),
   DTMF, redirect, continue, transfer progress, recording, snooping (an existing snoop id fails as
   500, not as "exists") and adding a channel to a bridge. Those fail as `ErrUnavailable`.
