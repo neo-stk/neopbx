@@ -89,6 +89,19 @@ describe('DepartmentSheet', () => {
 		);
 	});
 
+	test("the company's own administrator switches video calls between colleagues off (#396)", async () => {
+		const { fetchMock, onsaved, save } = await edit(false, json(department));
+		const video = screen.getByRole('checkbox', { name: /Video calls between colleagues/ });
+		expect(video).toBeChecked();
+		expect(video).toBeEnabled();
+		await fireEvent.click(video);
+		await fireEvent.click(save);
+		await waitFor(() => expect(onsaved).toHaveBeenCalledOnce());
+		expect(JSON.parse(String(fetchMock.mock.calls.find((c) => c[1]?.method === 'PATCH')?.[1]?.body))).toEqual(
+			{ video_calls: false }
+		);
+	});
+
 	test('a server administrator can change the range and publication', async () => {
 		const { fetchMock, onsaved, published, start, end, save } = await edit(true, json(department));
 		expect(published).toBeEnabled();

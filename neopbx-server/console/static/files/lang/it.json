@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Aggiungi persona",
       "audio": "Audio",
+      "camera": "Fotocamera",
+      "camera_own": "La tua fotocamera",
       "controls": "Comandi della chiamata",
       "duration": "Durata della chiamata",
       "ended_after": "Chiamata terminata dopo {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Impossibile cercare gli account.",
     "time_zone": "Fuso orario",
     "time_zone_hint": "Per gli orari di apertura e i report di questo reparto.",
+    "video_calls": "Videochiamate tra colleghi",
+    "video_calls_hint": "Le sue persone possono accendere la fotocamera in una chiamata tra due telefoni web o app.",
     "zone_default": "Fuso orario del server"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Non è stato possibile raggiungere nessuno."
     },
     "error": {
+      "camera_denied": "Il browser blocca la fotocamera. Consentila nella barra degli indirizzi per accenderla.",
+      "camera_unavailable": "Non è stato possibile accendere la fotocamera. Forse la sta usando un altro programma.",
       "device_disabled": "Il tuo telefono web è disattivato. Chiedi a un amministratore di attivarlo.",
       "device_limit": "Usi già tutti i dispositivi consentiti. Rimuovine uno in I tuoi dispositivi nelle impostazioni.",
       "device_removed": "Questo dispositivo è stato rimosso. Riconnettiti per effettuare e ricevere chiamate qui.",

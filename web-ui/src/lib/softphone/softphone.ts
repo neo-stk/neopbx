@@ -160,6 +160,14 @@ interface Call {
 	 * no microphone audio while the person talks on another).
 	 */
 	micTrack: MediaStreamTrack | null;
+	/**
+	 * The camera, only after the person's click in this call (#396): hold,
+	 * a move, a transfer or the end of the call turns it off, and only a
+	 * new click turns it on again.
+	 */
+	camTrack: MediaStreamTrack | null;
+	/** The far side's pictures while they come. */
+	farVideo: MediaStream | null;
 	output: AudioOutput;
 	tone: { stop(): void } | null;
 	quality: CallSnapshot['quality'];
@@ -303,7 +311,9 @@ export class Softphone {
 			// Until the far end can hear the person: the microphone is on
 			// the call, and the call is neither muted nor on hold
 			microphone_off: c.silence !== null || (c.startedSilent && (this.muted || c.localHold || c.remoteHold)),
-			microphone_missing: c.silence !== null
+			microphone_missing: c.silence !== null,
+			camera: c.camTrack !== null,
+			far_video: c.farVideo !== null
 		};
 	}
 
@@ -846,6 +856,8 @@ export class Softphone {
 			silence: null,
 			startedSilent: false,
 			micTrack: null,
+			camTrack: null,
+			farVideo: null,
 			output,
 			tone: null,
 			quality: null,
@@ -855,6 +867,10 @@ export class Softphone {
 		this.order.push(c.id);
 		session.setMuted(this.muted);
 		session.on('track', (stream) => c.output.play(stream));
+		session.on('video', (stream) => {
+			c.farVideo = c.state === 'ended' ? null : stream;
+			this.emit();
+		});
 		session.on('progress', (early) => {
 			if (c.state !== 'dialing' && c.state !== 'ringing_out') return;
 			c.state = 'ringing_out';
@@ -882,6 +898,7 @@ export class Softphone {
 		session.on('ended', (e) => this.finish(c, endReason(e, c)));
 		session.on('remoteHold', (held) => {
 			c.remoteHold = held;
+			if (held) this.stopCamera(c);
 			if (c.state !== 'ended' && c.state !== 'recovering') c.state = this.talkingState(c);
 			this.emit();
 		});
@@ -934,6 +951,8 @@ export class Softphone {
 		c.output.stop();
 		c.micTrack?.stop();
 		c.micTrack = null;
+		this.stopCamera(c);
+		c.farVideo = null;
 		c.silence?.stop();
 		c.silence = null;
 		this.sendSummary(c);
@@ -960,6 +979,7 @@ export class Softphone {
 			if (o.id === except || o.localHold) continue;
 			if (o.state === 'active' || o.state === 'remote_held') {
 				o.tracker.restart(null);
+				this.stopCamera(o);
 				o.localHold = true;
 				o.session.hold();
 				o.state = 'held';
@@ -1005,6 +1025,7 @@ export class Softphone {
 	markMoving(id: string, moving: boolean): void {
 		const c = this.calls.get(id);
 		if (c && c.state !== 'ended') c.moving = moving;
+		if (c && moving) this.stopCamera(c);
 	}
 
 	/**
@@ -1185,6 +1206,63 @@ export class Softphone {
 	 * Declines a ringing call (603, which declines it on every device of
 	 * the person), cancels a call that rings out, or hangs up.
 	 */
+	/**
+	 * Turns the person's camera on in a talking call (#396), asking the
+	 * browser for it now. The server says when a call may carry video; the
+	 * call screen offers the camera only then.
+	 */
+	async turnOnCamera(id: string): Promise<void> {
+		const c = this.get(id);
+		if (c.camTrack || c.state !== 'active') return;
+		let stream: MediaStream;
+		try {
+			stream = await this.deps.media.camera();
+		} catch (err) {
+			throw new SoftphoneError(microphoneState(err) === 'denied' ? 'camera_denied' : 'camera_unavailable');
+		}
+		const track = stream.getVideoTracks()[0];
+		if (!track) throw new SoftphoneError('camera_unavailable');
+		// Hung up, held or moved while the browser asked
+		if (this.calls.get(id) !== c || c.state !== 'active') {
+			track.stop();
+			return;
+		}
+		c.camTrack = track;
+		this.emit();
+		if (!(await c.session.setVideo(track))) {
+			if (c.camTrack === track) {
+				track.stop();
+				c.camTrack = null;
+				this.emit();
+			}
+			throw new SoftphoneError('camera_unavailable');
+		}
+	}
+
+	/** Turns the person's camera off; the call goes on with audio. */
+	turnOffCamera(id: string): void {
+		const c = this.get(id);
+		if (!c.camTrack) return;
+		this.stopCamera(c);
+		this.emit();
+		void c.session.setVideo(null).catch(() => undefined);
+	}
+
+	/** The pictures of a call: the person's own camera and the far side's. */
+	videoOf(id: string): { own: MediaStream | null; far: MediaStream | null } {
+		const c = this.calls.get(id);
+		return {
+			own: c?.camTrack ? this.deps.media.streamOf(c.camTrack) : null,
+			far: c?.farVideo ?? null
+		};
+	}
+
+	/** Stops the camera without a re-INVITE: hold, a move or the end send one of their own. */
+	private stopCamera(c: Call) {
+		c.camTrack?.stop();
+		c.camTrack = null;
+	}
+
 	hangup(id: string): void {
 		const c = this.get(id);
 		if (c.state === 'ringing_in') c.session.decline();
@@ -1196,6 +1274,7 @@ export class Softphone {
 		const c = this.get(id);
 		if (c.localHold || !['active', 'remote_held'].includes(c.state)) return;
 		c.tracker.restart(null);
+		this.stopCamera(c);
 		c.localHold = true;
 		c.session.hold();
 		c.state = 'held';

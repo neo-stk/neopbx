@@ -1,0 +1,217 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import {
+	ADA,
+	BROWSER_TONE,
+	DANA,
+	ERIK,
+	browserHearsOnly,
+	deviceState,
+	expectCallState,
+	logConsole,
+	newestCallId,
+	offerSDP,
+	phone,
+	phoneDo,
+	serveColleague,
+	showsPictures,
+	signIn,
+	waitIdle,
+	type Colleague
+} from './harness.ts';
+
+/**
+ * Video between colleagues (#396), with Chromium's fake camera, through
+ * NeoPBX's Asterisk and call engine. Ada (201) and Dana (204) are web
+ * devices that may carry video; Erik (205) is a web device whose
+ * department has video calls between colleagues off, so his endpoint
+ * offers audio only; Ben (202) is a desk phone of the phone farm.
+ */
+
+test.beforeEach(async () => {
+	await waitIdle();
+});
+
+test.afterEach(async () => {
+	await waitIdle();
+});
+
+/** Signs the colleague in on the page and opens the web caller until it is registered. */
+async function open(page: Page, who: Colleague): Promise<void> {
+	logConsole(page, who.user);
+	await signIn(page, who.user, who.password);
+	await serveColleague(page, who);
+	await page.addInitScript(() => localStorage.setItem('neopbx_caller_first_run', 'done'));
+	await page.goto('/phone');
+	await expect(page.getByRole('group', { name: 'Keys' })).toBeVisible();
+	await expect
+		.poll(
+			() =>
+				page.evaluate(() => {
+					const w = window as unknown as { neopbxWebCaller?: { snapshot: { registration: string } } };
+					return w.neopbxWebCaller?.snapshot.registration ?? 'none';
+				}),
+			{ timeout: 30_000, message: `${who.user}'s web caller registers` }
+		)
+		.toBe('registered');
+	await expect
+		.poll(() => deviceState(who.device), { timeout: 20_000, message: `${who.user}'s web device is online` })
+		.toBe('online');
+}
+
+/** A second browser for a colleague: its own context. */
+async function colleague(browser: Browser, who: Colleague): Promise<Page> {
+	const page = await (await browser.newContext({ baseURL: test.info().project.use.baseURL })).newPage();
+	await open(page, who);
+	return page;
+}
+
+/** Ada dials a number on the pad and presses Call. */
+async function dial(page: Page, number: string): Promise<string> {
+	const pad = page.getByRole('group', { name: 'Keys' });
+	for (const key of number) await pad.getByRole('button', { name: key, exact: true }).click();
+	await page.locator('.np-call-button').click();
+	return newestCallId(page);
+}
+
+/** The colleague answers the ringing call on their page. */
+async function answer(page: Page): Promise<string> {
+	await expect(page.locator('.np-incoming')).toBeVisible({ timeout: 20_000 });
+	await page.getByRole('button', { name: 'Answer' }).click();
+	const id = await newestCallId(page);
+	await expectCallState(page, id, 'active');
+	return id;
+}
+
+const camera = (page: Page) => page.getByRole('button', { name: 'Camera' });
+
+/**
+ * The call screen with both pictures in light and dark, on a phone and a
+ * desktop, once the far picture moves after each change of layout (with
+ * -calls.shots).
+ */
+async function videoShots(page: Page, name: string): Promise<void> {
+	const dir = process.env.CALLS_SHOTS;
+	if (!dir) return;
+	const size = page.viewportSize();
+	for (const theme of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme: theme });
+		for (const [width, height] of [
+			[390, 844],
+			[1440, 900]
+		] as const) {
+			await page.setViewportSize({ width, height });
+			await expect.poll(() => showsPictures(page, 'video.far'), { timeout: 10_000 }).toBe(true);
+			await page.screenshot({ path: `${dir}/${name}-${width}-${theme}.png` });
+		}
+	}
+	await page.emulateMedia({ colorScheme: null });
+	if (size) await page.setViewportSize(size);
+}
+
+test('two colleagues see each other, each camera only by its own click', async ({ page, browser }) => {
+	await open(page, ADA);
+	const dana = await colleague(browser, DANA);
+	const id = await dial(page, '204');
+	const danaId = await answer(dana);
+	await expectCallState(page, id, 'active');
+	await browserHearsOnly(page, id, BROWSER_TONE);
+
+	// The server marks the call: both get the camera toggle, nobody's camera is on
+	await expect(camera(page)).toBeVisible({ timeout: 40_000 });
+	await expect(camera(dana)).toBeVisible({ timeout: 40_000 });
+	await expect(camera(page)).toHaveAttribute('aria-pressed', 'false');
+	await expect(page.locator('video')).toHaveCount(0);
+	await expect(dana.locator('video')).toHaveCount(0);
+
+	// Ada's click: Ada sees herself small, Dana sees Ada large; Dana's camera stays off
+	await camera(page).click();
+	await expect(camera(page)).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.locator('video.own')).toBeVisible();
+	await expect.poll(() => showsPictures(dana, 'video.far'), { timeout: 20_000 }).toBe(true);
+	await expect(dana.locator('video.own')).toHaveCount(0);
+	await expect(camera(dana)).toHaveAttribute('aria-pressed', 'false');
+
+	// Dana's click: Ada sees Dana
+	await camera(dana).click();
+	await expect.poll(() => showsPictures(page, 'video.far'), { timeout: 20_000 }).toBe(true);
+	await videoShots(page, 'video-call');
+	// On a phone the pictures leave Hang up above both tab bars
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect.poll(() => showsPictures(page, 'video.far'), { timeout: 10_000 }).toBe(true);
+	const end = await page.getByRole('button', { name: 'Hang up' }).boundingBox();
+	const tabs = await page.getByRole('navigation', { name: 'Sections' }).boundingBox();
+	expect(end && tabs).toBeTruthy();
+	expect(end!.y + end!.height).toBeLessThanOrEqual(tabs!.y);
+	await page.setViewportSize({ width: 1280, height: 900 });
+	// The pictures keep coming, also after the screen changed its layout
+	await page.waitForTimeout(5000);
+	await expect.poll(() => showsPictures(page, 'video.far'), { timeout: 10_000 }).toBe(true);
+	await expect.poll(() => showsPictures(dana, 'video.far'), { timeout: 10_000 }).toBe(true);
+
+	// Hold turns Ada's camera off; resuming leaves it off until she clicks again
+	await page.getByRole('button', { name: 'Hold' }).click();
+	await expectCallState(page, id, 'held');
+	await page.getByRole('button', { name: 'Resume' }).first().click();
+	await expectCallState(page, id, 'active');
+	await expect(camera(page)).toHaveAttribute('aria-pressed', 'false');
+	await expect(page.locator('video.own')).toHaveCount(0);
+
+	await page.getByRole('button', { name: 'Hang up' }).click();
+	await expectCallState(page, id, 'ended');
+	await expectCallState(dana, danaId, 'ended');
+	await dana.context().close();
+});
+
+test('with its camera on, a call to a desk phone stays audio both ways and offers the phone no video', async ({
+	page
+}) => {
+	await open(page, ADA);
+	const ben = phone('b1');
+	const benTone = await ben.tone();
+	const id = await dial(page, '202');
+	const incoming = await ben.waitCall();
+	expect(await offerSDP(incoming)).not.toContain('m=video');
+	await incoming.do('answer');
+	await expectCallState(page, id, 'active');
+	// The camera goes on anyway, as a page could do it by itself
+	await phoneDo(page, 'turnOnCamera', id);
+	await browserHearsOnly(page, id, benTone);
+	await incoming.do('hears-only', { hz: BROWSER_TONE });
+	// No toggle and no pictures: the server does not mark the call
+	await expect(camera(page)).toHaveCount(0);
+	await expect(page.locator('video')).toHaveCount(0);
+	await incoming.do('hangup');
+	await expectCallState(page, id, 'ended');
+});
+
+test('a call with a colleague whose department has video calls off stays audio', async ({
+	page,
+	browser
+}) => {
+	await open(page, ADA);
+	const erik = await colleague(browser, ERIK);
+	const id = await dial(page, '205');
+	const erikId = await answer(erik);
+	await expectCallState(page, id, 'active');
+	await browserHearsOnly(page, id, BROWSER_TONE);
+	// Erik's endpoint offers no video, so his call has no video line that works
+	const erikCamera = await erik.evaluate(async (callId) => {
+		const w = window as unknown as {
+			neopbxWebCaller: { phone: { turnOnCamera(id: string): Promise<void> } };
+		};
+		try {
+			await w.neopbxWebCaller.phone.turnOnCamera(callId);
+			return 'on';
+		} catch (err) {
+			return (err as { code?: string }).code ?? 'error';
+		}
+	}, erikId);
+	expect(erikCamera).toBe('camera_unavailable');
+	await page.waitForTimeout(3000);
+	await expect(camera(page)).toHaveCount(0);
+	await expect(camera(erik)).toHaveCount(0);
+	await expect(page.locator('video')).toHaveCount(0);
+	await page.getByRole('button', { name: 'Hang up' }).click();
+	await expectCallState(page, id, 'ended');
+	await erik.context().close();
+});

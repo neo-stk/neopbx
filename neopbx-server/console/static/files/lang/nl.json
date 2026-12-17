@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Persoon toevoegen",
       "audio": "Audio",
+      "camera": "Camera",
+      "camera_own": "Je camera",
       "controls": "Gespreksknoppen",
       "duration": "Gespreksduur",
       "ended_after": "Gesprek beëindigd na {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "De accounts konden niet worden doorzocht.",
     "time_zone": "Tijdzone",
     "time_zone_hint": "Voor openingstijden en rapporten van deze afdeling.",
+    "video_calls": "Videogesprekken tussen collega's",
+    "video_calls_hint": "De mensen ervan kunnen hun camera aanzetten in een gesprek tussen twee webtelefoons of apps.",
     "zone_default": "Tijdzone van de server"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Niemand was bereikbaar."
     },
     "error": {
+      "camera_denied": "De browser blokkeert de camera. Sta hem toe in de adresbalk om hem aan te zetten.",
+      "camera_unavailable": "De camera kon niet aan. Misschien gebruikt een ander programma hem.",
       "device_disabled": "Je webtelefoon staat uit. Vraag een beheerder om hem aan te zetten.",
       "device_limit": "Je gebruikt al zoveel apparaten als mag. Verwijder er een onder Jouw apparaten in de instellingen.",
       "device_removed": "Dit apparaat is verwijderd. Maak opnieuw verbinding om hier te bellen en gebeld te worden.",

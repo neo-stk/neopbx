@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Dodaj osobę",
       "audio": "Dźwięk",
+      "camera": "Kamera",
+      "camera_own": "Twoja kamera",
       "controls": "Przyciski rozmowy",
       "duration": "Czas rozmowy",
       "ended_after": "Rozmowa zakończona po {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Nie udało się przeszukać kont.",
     "time_zone": "Strefa czasowa",
     "time_zone_hint": "Dla godzin pracy i raportów tego działu.",
+    "video_calls": "Rozmowy wideo między współpracownikami",
+    "video_calls_hint": "Jego osoby mogą włączyć kamerę podczas rozmowy między dwoma telefonami w przeglądarce lub aplikacjami.",
     "zone_default": "Strefa czasowa serwera"
   },
   "desktop": {
@@ -10887,6 +10891,8 @@
       "unavailable": "Nie udało się nikogo osiągnąć."
     },
     "error": {
+      "camera_denied": "Przeglądarka blokuje kamerę. Zezwól na nią na pasku adresu, aby ją włączyć.",
+      "camera_unavailable": "Nie udało się włączyć kamery. Być może używa jej inny program.",
       "device_disabled": "Twój telefon w przeglądarce jest wyłączony. Poproś administratora o jego włączenie.",
       "device_limit": "Używasz już tylu urządzeń, ile możesz. Usuń jedno w sekcji Twoje urządzenia w ustawieniach.",
       "device_removed": "To urządzenie zostało usunięte. Połącz ponownie, aby dzwonić i odbierać połączenia tutaj.",

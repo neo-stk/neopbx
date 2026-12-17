@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Kişi ekle",
       "audio": "Ses",
+      "camera": "Kamera",
+      "camera_own": "Kameranız",
       "controls": "Arama denetimleri",
       "duration": "Arama süresi",
       "ended_after": "Arama {time} sonra bitti",
@@ -3990,6 +3992,8 @@
     "search_failed": "Hesaplarda arama yapılamadı.",
     "time_zone": "Saat dilimi",
     "time_zone_hint": "Bu departmanın çalışma saatleri ve raporları için.",
+    "video_calls": "İş arkadaşları arasında görüntülü aramalar",
+    "video_calls_hint": "Kişileri, iki web telefonu veya uygulama arasındaki bir aramada kameralarını açabilir.",
     "zone_default": "Sunucunun saat dilimi"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Kimseye ulaşılamadı."
     },
     "error": {
+      "camera_denied": "Tarayıcı kamerayı engelliyor. Açmak için adres çubuğunda izin verin.",
+      "camera_unavailable": "Kamera açılamadı. Başka bir program kullanıyor olabilir.",
       "device_disabled": "Web telefonunuz kapalı. Bir yöneticiden açmasını isteyin.",
       "device_limit": "İzin verilen sayıda cihazı zaten kullanıyorsun. Ayarlardaki Cihazların bölümünden birini kaldır.",
       "device_removed": "Bu cihaz kaldırıldı. Burada arama yapmak ve almak için yeniden bağlanın.",

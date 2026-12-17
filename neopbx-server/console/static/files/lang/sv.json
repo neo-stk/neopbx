@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Lägg till person",
       "audio": "Ljud",
+      "camera": "Kamera",
+      "camera_own": "Din kamera",
       "controls": "Samtalsknappar",
       "duration": "Samtalets längd",
       "ended_after": "Samtalet avslutades efter {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Det gick inte att söka bland kontona.",
     "time_zone": "Tidszon",
     "time_zone_hint": "För öppettider och rapporter för avdelningen.",
+    "video_calls": "Videosamtal mellan kollegor",
+    "video_calls_hint": "Dess personer kan slå på kameran i ett samtal mellan två webbtelefoner eller appar.",
     "zone_default": "Serverns tidszon"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Ingen kunde nås."
     },
     "error": {
+      "camera_denied": "Webbläsaren blockerar kameran. Tillåt den i adressfältet för att slå på den.",
+      "camera_unavailable": "Kameran kunde inte slås på. Ett annat program kanske använder den.",
       "device_disabled": "Din webbtelefon är avstängd. Be en administratör att slå på den.",
       "device_limit": "Du använder redan så många enheter som du får. Ta bort en under Dina enheter i inställningarna.",
       "device_removed": "Den här enheten togs bort. Anslut igen för att ringa och ta emot samtal här.",

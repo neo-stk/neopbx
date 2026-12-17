@@ -407,7 +407,7 @@ is on hold or reconnecting.
 | Page | What it does |
 |---|---|
 | Dial pad (`/phone`) | The typed number, large, written as people read it. Up to three matches from the colleagues (with their presence), both phonebooks (searched on the server) and the recent calls, the best first: digits match numbers, extensions and names spelled on the keys, letters typed on a desktop keyboard match names; Enter calls the best match. With nothing typed the last number dialled waits as a redial row. The status at the top on a phone. A pasted "+49 (0)30 231 25-000" becomes `+493023125000` (Ctrl+V anywhere outside a field). Smart paste: where the browser lets the page read the clipboard without asking (Chromium once the person allowed it, the desktop app), a number on it waits as a row "Number from clipboard" that calls it; elsewhere the word Paste reads the clipboard on a click, which also works on a phone without a keyboard. Both follow the phone app's rules (`lib/caller/smartpaste.ts`, cases in `tests/fixtures/smart-paste.json`): Paste takes a number from a sentence, a `tel:` or `sip:` link, an emergency number or an extension; the offer is only a clear phone number of six digits and more, never a date, a link, or a sign-in code or TAN (four to eight digits that do not start with 0 or +, also written in groups such as "482 913"). On a desktop `/phone` shows the recent calls next to the dial pad. |
-| The call | The name, the number under it when a name is known, the time since the answer; the quality bars and their sentence only when the call goes bad. Mute, Hold, Keypad (on a phone; the desktop's dial pad is on the screen and sends the keys), Transfer, Add person, Record, Audio, Move this call and Mini window as round keys with their words, four to a row; a key that works again in a moment (ringing out, reconnecting, Transfer and Add person during a second call) stays dimmed in its place, one the server or the browser cannot do is not drawn; Hang up at the bottom. On hold the time says "On hold 00:42" and Resume is the action. A second call: the one on hold is a row at the top with Swap, Join where the engine can join, and Transfer after Ask first as pills; a call that rings during another is a row with Decline and Hold and answer. After Join the call is named by everyone in it ("Jonas Weber and Lukas Meyer"), read again from the engine on each call event while it lasts; a call moved here from another browser is named by its far party. A call that never came about or was cut short says why on the dial pad ("This number does not exist.", "The line was busy.", "The connection was lost.") until the next key, call or click. |
+| The call | The name, the number under it when a name is known, the time since the answer; the quality bars and their sentence only when the call goes bad. Mute, Camera (on a call between two web devices that may carry video), Hold, Keypad (on a phone; the desktop's dial pad is on the screen and sends the keys), Transfer, Add person, Record, Audio, Move this call and Mini window as round keys with their words, four to a row; a key that works again in a moment (ringing out, reconnecting, Transfer and Add person during a second call) stays dimmed in its place, one the server or the browser cannot do is not drawn; Hang up at the bottom. On hold the time says "On hold 00:42" and Resume is the action. A second call: the one on hold is a row at the top with Swap, Join where the engine can join, and Transfer after Ask first as pills; a call that rings during another is a row with Decline and Hold and answer. After Join the call is named by everyone in it ("Jonas Weber and Lukas Meyer"), read again from the engine on each call event while it lasts; a call moved here from another browser is named by its far party. A call that never came about or was cut short says why on the dial pad ("This number does not exist.", "The line was busy.", "The connection was lost.") until the next key, call or click. |
 | Recent (`/phone/recent`) | The journal of one's own extension (`GET /api/calls?extension_id=`) by day, filtered All, Missed, Incoming or Outgoing; a call's detail with Call back, what kind of call, when, how long, and its recording when there is one (`GET /api/recordings?call_id=`). `/phone/history` leads here. |
 | Team (`/phone/team`) | Colleagues with their presence, favourites first, search and favourites only; a person with Call (Pick up while a call rings there), Chat and the favourite switch. The phonebook (`/phone/contacts`) sits under the search as a Quiet screen for colleagues, personal and company contacts (add, edit, delete, CSV/vCard import and export). |
 | Chat (`/phone/chat`) | Built in the Quiet design over the shared `ChatState` (`lib/caller/chat.svelte.ts`): conversation list in the middle column (search, filter chips for agents, New conversation sheet) and the open thread in the right column on desktop (or full column on phones / during a call) with day-grouped bubbles, live presence, Call button, attachments and conversation actions. |
@@ -510,6 +510,17 @@ on a line or a desk phone (after a transfer, or a queue that hands it on) clears
 caller drops to audio while the call goes on. A video call is taken over at a server restart like
 an audio one and keeps its mark.
 
+On the call screen such a call has Camera next to Mute. The camera goes on only by the person's
+own click, and the browser asks for it then, not before; nothing the other side does turns it on.
+Hold, a transfer, parking or a move to another device turns it off, and only a new click turns it
+on again. While pictures come from the far side they fill the room the call screen has left above
+the controls, so Mute and Hang up stay where they are on a phone; the person's own picture is
+small in a corner, as in a mirror. When the call stops carrying video the camera goes off and the
+call goes on with audio. Every call of the web caller offers a video line that only receives, so
+no camera is asked for; turning the camera on sends its picture on that line and changes the
+line's direction with one re-INVITE, so Asterisk never has to add a stream to the other leg
+(`lib/softphone/jssip.ts`). The department page has the switch Video calls between colleagues.
+
 Video uses the same media path and security as audio: DTLS-SRTP between each browser and Asterisk,
 which passes the video through without transcoding it. There is no direct path between the two
 browsers, so neither learns the other's address. A recorded call records audio only; the video is
@@ -558,6 +569,14 @@ sandbox network (internal: no route out)
   TURN relay, the console's call journal, Asterisk's endpoint state).
 - The engine writes its call journal into the console's store too, so the quality summaries the
   browser sends find their leg.
+- Video between colleagues (`video.spec.ts`, #396) adds two people with a browser of their own:
+  Dana (204), whose web device may carry video like Ada's, and Erik (205), whose endpoint offers
+  audio only, as a department with video calls off does. Chromium's camera is its fake one. The
+  specs: Ada and Dana see each other, each camera only by its own click, Hold turns Ada's off, and
+  on a phone the pictures leave Hang up above the tab bars; a browser with its camera on calls Ben's
+  desk phone, both hear each other, and the INVITE to the phone has no video line; a call with
+  Erik stays audio and his camera cannot go on. With `-calls.shots` it saves the call screen with
+  both pictures in light and dark.
 - After these specs a second run puts Chromium on a network of its own: the test process (console
   and control API) and a coturn container (`coturn/coturn:4.7.0`, a test tool only) stand in both
   networks, Asterisk only in the first. The console hands out the relay with credentials from its
@@ -619,7 +638,6 @@ states in the test's output.
 
 ## Not built yet
 
-- The camera on the call screen (#396; the server side above is in) and QR sign-in for the phone
-  apps (#397).
+- QR sign-in for the phone apps (#397).
 - Banners and branding (#402). The mini window covers the pop-out dialer.
 - Push per status for the statuses part (#400).

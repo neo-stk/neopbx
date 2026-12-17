@@ -1157,3 +1157,69 @@ describe('own devices', () => {
 		expect(phone.snapshot().registration).toBe('reconnecting');
 	});
 });
+
+describe('the camera (#396)', () => {
+	async function talking() {
+		await registered();
+		const id = await phone.call('202');
+		const s = r.ua().sessions[0]!;
+		s.emit('accepted');
+		s.emit('confirmed');
+		await settle();
+		return { id, s };
+	}
+
+	test('only a click turns it on; it goes on the call and off again without ending it', async () => {
+		const { id, s } = await talking();
+		expect(phone.snapshot().calls[0]!.camera).toBe(false);
+		expect(r.media.cameras).toHaveLength(0);
+		await phone.turnOnCamera(id);
+		const cam = r.media.cameras[0]!;
+		expect(s.video).toEqual([cam]);
+		expect(phone.snapshot().calls[0]!.camera).toBe(true);
+		phone.turnOffCamera(id);
+		await settle();
+		expect(cam.readyState).toBe('ended');
+		expect(s.video).toEqual([cam, null]);
+		expect(phone.snapshot().calls[0]).toMatchObject({ camera: false, state: 'active' });
+	});
+
+	test('hold, the far side holding and a move turn it off; resuming does not turn it on', async () => {
+		const { id, s } = await talking();
+		await phone.turnOnCamera(id);
+		phone.hold(id);
+		expect(r.media.cameras[0]!.readyState).toBe('ended');
+		phone.resume(id);
+		expect(phone.snapshot().calls[0]!.camera).toBe(false);
+		await phone.turnOnCamera(id);
+		s.emit('remoteHold', true);
+		expect(r.media.cameras[1]!.readyState).toBe('ended');
+		s.emit('remoteHold', false);
+		await phone.turnOnCamera(id);
+		phone.markMoving(id, true);
+		expect(r.media.cameras[2]!.readyState).toBe('ended');
+		expect(phone.snapshot().calls[0]!.camera).toBe(false);
+	});
+
+	test('a blocked camera, and a call without a video line, say why and leave the call as it was', async () => {
+		const { id, s } = await talking();
+		r.media.nextCamera = 'NotAllowedError';
+		await expect(phone.turnOnCamera(id)).rejects.toMatchObject({ code: 'camera_denied' });
+		r.media.nextCamera = 'ok';
+		s.videoLine = false;
+		await expect(phone.turnOnCamera(id)).rejects.toMatchObject({ code: 'camera_unavailable' });
+		expect(r.media.cameras[0]!.readyState).toBe('ended');
+		expect(phone.snapshot().calls[0]).toMatchObject({ camera: false, state: 'active' });
+	});
+
+	test("the far side's pictures show while they come and the audio stays on the speaker", async () => {
+		const { id, s } = await talking();
+		const far = { far: true } as unknown as MediaStream;
+		s.emit('video', far);
+		expect(phone.snapshot().calls[0]!.far_video).toBe(true);
+		expect(phone.videoOf(id).far).toBe(far);
+		expect(r.media.outputs[0]!.played).toEqual([]);
+		s.emit('video', null);
+		expect(phone.snapshot().calls[0]!.far_video).toBe(false);
+	});
+});

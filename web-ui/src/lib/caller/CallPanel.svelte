@@ -23,7 +23,7 @@
 	import QualityBars from './QualityBars.svelte';
 	import ContactPanel from '#lib/webcaller/ContactPanel.svelte';
 	import { hasDetails } from '#lib/webcaller/contact.ts';
-	import type { CallFeatures, CallView, ParkedView, RingingView } from './types.ts';
+	import type { CallFeatures, CallView, ParkedView, RingingView, VideoView } from './types.ts';
 
 	interface Props {
 		call: CallView;
@@ -48,8 +48,12 @@
 		 * that turns it on.
 		 */
 		microphone?: { off: boolean; missing: boolean; turnOn: () => void; busy: boolean } | null;
+		/** The call may carry video now (#396): the camera toggle and the pictures; null for an audio call */
+		video?: VideoView | null;
 		on: {
 			mute: () => void;
+			/** Turns the camera on or off (video) */
+			camera?: () => void;
 			hold: () => void;
 			keypad: (anchor: HTMLElement) => void;
 			audio: (anchor: HTMLElement) => void;
@@ -85,9 +89,23 @@
 		moveBusy = false,
 		moveNote = null,
 		microphone = null,
+		video = null,
 		on,
 		takingFax = false
 	}: Props = $props();
+
+	/** Shows a stream in a video element and follows it when it changes */
+	function showStream(el: HTMLVideoElement, stream: MediaStream) {
+		el.srcObject = stream;
+		return {
+			update(next: MediaStream) {
+				if (el.srcObject !== next) el.srcObject = next;
+			},
+			destroy() {
+				el.srcObject = null;
+			}
+		};
+	}
 
 	const reconnecting = $derived(call.reconnectingSeconds !== null);
 	/** Answered (talking, on hold or reconnecting): the controls belong to it */
@@ -143,9 +161,29 @@
 		</div>
 	{/if}
 
-	<div class={['party', call.held && 'held', call.fax && 'fax']}>
+	<div class={['party', call.held && 'held', call.fax && 'fax', video?.far && 'has-pictures']}>
 		{#if call.fax}
 			<span class="fax-mark" aria-hidden="true"><Glyph name="fax" size={40} /></span>
+		{:else if video?.far || video?.own}
+			<!-- The far picture large, the own small in a corner; the sound plays on the speaker -->
+			<div class={['pictures', !video.far && 'own-only']}>
+				{#if video.far}
+					<video class="far" use:showStream={video.far} autoplay playsinline muted aria-label={call.name}
+					></video>
+				{:else}
+					<Avatar name={call.name} number={call.number} size="l" pictureOnly />
+				{/if}
+				{#if video.own}
+					<video
+						class="own"
+						use:showStream={video.own}
+						autoplay
+						playsinline
+						muted
+						aria-label={t('caller.call.camera_own')}
+					></video>
+				{/if}
+			</div>
 		{:else}
 			<Avatar name={call.name} number={call.number} size="l" pictureOnly />
 		{/if}
@@ -222,6 +260,15 @@
 				tip={tip('mute', 'M')}
 				onclick={on.mute}
 			/>
+			{#if video && on.camera}
+				<Control
+					label={t('caller.call.camera')}
+					glyph={video.on ? 'camera' : 'camera_off'}
+					pressed={video.on}
+					disabled={video.busy || off}
+					onclick={on.camera}
+				/>
+			{/if}
 			<Control
 				label={t('caller.call.hold')}
 				glyph="pause"
@@ -357,6 +404,60 @@
 	}
 	.party > :global(.np-avatar) {
 		margin: 0 auto var(--np-space-4);
+	}
+	.pictures {
+		position: relative;
+		margin: 0 auto var(--np-space-4);
+		width: 100%;
+	}
+	/*
+	 * The far picture takes the height the call screen has left, so Mute
+	 * and Hang up stay where they are on a phone (above the tab bars)
+	 */
+	.party.has-pictures {
+		display: flex;
+		flex: 1 1 0;
+		flex-direction: column;
+		align-items: center;
+		min-height: 0;
+	}
+	.has-pictures .pictures {
+		flex: 1 1 0;
+		align-self: stretch;
+		min-height: 140px;
+		max-height: 480px;
+	}
+	.pictures.own-only {
+		width: fit-content;
+	}
+	.pictures.own-only > :global(.np-avatar) {
+		margin: 0 auto;
+	}
+	.far {
+		display: block;
+		width: 100%;
+		height: 100%;
+		border-radius: var(--np-radius-m);
+		background: var(--np-fill);
+		object-fit: cover;
+	}
+	.own {
+		position: absolute;
+		inset-inline-end: var(--np-space-2);
+		bottom: var(--np-space-2);
+		width: 28%;
+		min-width: 72px;
+		max-width: 160px;
+		aspect-ratio: 3 / 4;
+		border-radius: var(--np-radius-s);
+		background: var(--np-fill);
+		object-fit: cover;
+		/* The person sees themselves as in a mirror */
+		transform: scaleX(-1);
+	}
+	.own-only .own {
+		inset-inline-end: calc(var(--np-space-2) * -6);
+		width: 72px;
 	}
 	.column .party,
 	.two .party {

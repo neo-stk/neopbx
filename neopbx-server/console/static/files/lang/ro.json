@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Adaugă persoană",
       "audio": "Audio",
+      "camera": "Cameră",
+      "camera_own": "Camera ta",
       "controls": "Comenzile apelului",
       "duration": "Durata apelului",
       "ended_after": "Apel încheiat după {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Conturile nu au putut fi căutate.",
     "time_zone": "Fus orar",
     "time_zone_hint": "Pentru programul și rapoartele acestui departament.",
+    "video_calls": "Apeluri video între colegi",
+    "video_calls_hint": "Persoanele sale își pot porni camera într-un apel între două telefoane web sau aplicații.",
     "zone_default": "Fusul orar al serverului"
   },
   "desktop": {
@@ -10885,6 +10889,8 @@
       "unavailable": "Nu a putut fi contactat nimeni."
     },
     "error": {
+      "camera_denied": "Browserul blochează camera. Permite-o în bara de adrese pentru a o porni.",
+      "camera_unavailable": "Camera nu a putut fi pornită. Poate o folosește alt program.",
       "device_disabled": "Telefonul tău web este oprit. Cere unui administrator să îl pornească.",
       "device_limit": "Folosești deja câte dispozitive ai voie. Elimină unul din Dispozitivele tale, în setări.",
       "device_removed": "Acest dispozitiv a fost eliminat. Conectează-te din nou pentru a efectua și primi apeluri aici.",

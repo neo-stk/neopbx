@@ -1841,6 +1841,8 @@
     "call": {
       "add": "사람 추가",
       "audio": "오디오",
+      "camera": "카메라",
+      "camera_own": "내 카메라",
       "controls": "통화 조작",
       "duration": "통화 시간",
       "ended_after": "{time} 후 통화 종료",
@@ -3990,6 +3992,8 @@
     "search_failed": "계정을 검색하지 못했습니다.",
     "time_zone": "시간대",
     "time_zone_hint": "이 부서의 근무 시간과 보고서에 사용됩니다.",
+    "video_calls": "동료 간 영상 통화",
+    "video_calls_hint": "소속된 사람은 두 웹 전화나 앱 사이의 통화에서 카메라를 켤 수 있습니다.",
     "zone_default": "서버 시간대"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "아무에게도 연결되지 않았습니다."
     },
     "error": {
+      "camera_denied": "브라우저가 카메라를 차단하고 있습니다. 켜려면 주소 표시줄에서 허용하세요.",
+      "camera_unavailable": "카메라를 켤 수 없습니다. 다른 프로그램이 사용 중일 수 있습니다.",
       "device_disabled": "웹 전화가 꺼져 있습니다. 관리자에게 켜 달라고 요청하세요.",
       "device_limit": "허용된 만큼의 기기를 이미 사용하고 있습니다. 설정의 내 기기에서 하나를 제거하세요.",
       "device_removed": "이 기기가 제거되었습니다. 여기서 전화를 걸고 받으려면 다시 연결하세요.",

@@ -1841,6 +1841,8 @@
     "call": {
       "add": "添加人员",
       "audio": "音频",
+      "camera": "摄像头",
+      "camera_own": "你的摄像头",
       "controls": "通话控制",
       "duration": "通话时长",
       "ended_after": "通话已结束，时长 {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "无法搜索账户。",
     "time_zone": "时区",
     "time_zone_hint": "用于此部门的工作时间和报告。",
+    "video_calls": "同事之间的视频通话",
+    "video_calls_hint": "其成员可以在两个网页电话或应用之间的通话中打开摄像头。",
     "zone_default": "服务器时区"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "无法联系到任何人。"
     },
     "error": {
+      "camera_denied": "浏览器阻止了摄像头。请在地址栏中允许后再打开。",
+      "camera_unavailable": "无法打开摄像头。可能有其他程序正在使用它。",
       "device_disabled": "你的网页电话已关闭。请让管理员将其开启。",
       "device_limit": "你使用的设备已达上限。请在设置的“你的设备”中移除一台。",
       "device_removed": "此设备已被移除。重新连接后即可在此拨打和接听电话。",
