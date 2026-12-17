@@ -691,14 +691,18 @@ new owner.
 
 ```sh
 sudo bash /opt/neopbx/neopbx.sh uninstall           # asks first
-sudo bash /opt/neopbx/neopbx.sh uninstall --purge   # also deletes data, settings and users
+sudo bash /opt/neopbx/neopbx.sh uninstall --purge   # also deletes data, settings and the users it made
 ```
 
 Without `--purge` the units, `/opt/neopbx`, the command `neopbx`, the log rotation, the sound
 packs in `/usr/share/neopbx/sounds`, `/var/log/asterisk` and `/var/cache/asterisk` go. The data
 (`/var/lib/neopbx`, `/var/lib/neopbx-media`, `/etc/asterisk`, `/var/lib/asterisk`,
 `/var/spool/asterisk`), the settings in `/etc/neopbx` and the two users
-stay; an install uses them again, with the same owner account. `--purge` deletes those too.
+stay; an install uses them again, with the same owner account. `--purge` deletes those too, but
+only the users, groups and group memberships the install made: it notes them in
+`/etc/neopbx/accounts-made`, so an `asterisk` user or group that was there before, for example of a
+removed distribution package, stays. An install from before that note keeps both users at a purge
+and says so.
 
 ## Images and tags
 

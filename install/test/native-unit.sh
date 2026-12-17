@@ -689,6 +689,51 @@ check "a held UDP port names its program" " (kamailio)" "$(port_holder UDP 5060)
 check "a port ss names no program for adds nothing" "" "$(port_holder TCP 3376)"
 unset -f ss
 
+# --- The accounts a purge removes (#219) ---
+
+# A fake account database: "user NAME", "group NAME", "member USER GROUP",
+# and the commands that change it as a log
+accounts=$work/accounts
+acclog=$work/accounts.log
+has() { grep -qxF "$*" "$accounts"; }
+getent() { [ "$1" = group ] && has group "$2"; }
+id() {
+	case "$1" in
+	-u) has user "$2" && echo 900 ;;
+	-nG) printf '%s' "$2"; sed -n "s/^member $2 //p" "$accounts" | while read -r g; do printf ' %s' "$g"; done; echo ;;
+	esac
+}
+id_free() { return 0; }
+groupadd() { echo "group ${*: -1}" >>"$accounts"; echo "groupadd ${*: -1}" >>"$acclog"; }
+useradd() { echo "user ${*: -1}" >>"$accounts"; echo "useradd ${*: -1}" >>"$acclog"; }
+usermod() { echo "member $4 $3" >>"$accounts"; echo "usermod $4 $3" >>"$acclog"; }
+userdel() { sed -i "/^user $1\$/d" "$accounts"; echo "userdel $1" >>"$acclog"; }
+groupdel() { sed -i "/^group $1\$/d" "$accounts"; echo "groupdel $1" >>"$acclog"; }
+gpasswd() { sed -i "/^member $2 $3\$/d" "$accounts"; echo "gpasswd $1 $2 $3" >>"$acclog"; }
+
+# Another package's asterisk user and group were there before
+printf 'user asterisk\ngroup asterisk\n' >"$accounts"
+: >"$acclog"
+rm -f "$ROOT$ACCOUNTS_FILE"
+make_users >/dev/null
+check "the install notes only what it made" "group neopbx|user neopbx|member neopbx asterisk" \
+	"$(paste -sd '|' "$ROOT$ACCOUNTS_FILE")"
+make_users >/dev/null
+check "an update notes nothing twice" 3 "$(wc -l <"$ROOT$ACCOUNTS_FILE")"
+: >"$acclog"
+remove_users >/dev/null
+check "a purge removes what the install made, the membership first" "gpasswd -d neopbx asterisk|userdel neopbx|groupdel neopbx" \
+	"$(paste -sd '|' "$acclog")"
+check "the asterisk user and group that were there before stay" "user asterisk|group asterisk" "$(paste -sd '|' "$accounts")"
+check "the notes go with them" no "$([ -e "$ROOT$ACCOUNTS_FILE" ] && echo yes || echo no)"
+
+# An install from before the notes: nothing is removed
+printf 'user asterisk\ngroup asterisk\nuser neopbx\ngroup neopbx\n' >"$accounts"
+: >"$acclog"
+remove_users >/dev/null 2>&1
+check "without notes a purge removes no account" "" "$(cat "$acclog")"
+unset -f getent id id_free groupadd useradd usermod userdel groupdel gpasswd
+
 if [ "$failures" -gt 0 ]; then
 	printf '\n%d failed\n' "$failures"
 	exit 1
