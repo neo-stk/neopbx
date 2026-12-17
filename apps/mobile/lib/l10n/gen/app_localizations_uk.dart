@@ -1637,6 +1637,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get desktopFaxPopupMore => 'Інші параметри';
 
   @override
+  String get desktopFaxPopupPrintout => 'Роздруківка';
+
+  @override
   String get desktopFaxPreviewReadyOff => 'Роздруківки з’являються приблизно на секунду пізніше.';
 
   @override

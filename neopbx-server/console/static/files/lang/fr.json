@@ -6823,6 +6823,7 @@
       "fax_popup_cancelled": "L’impression a été annulée.",
       "fax_popup_getting": "Chargement des pages",
       "fax_popup_more": "Plus d’options",
+      "fax_popup_printout": "Impression",
       "fax_preview_ready_off": "Les impressions s’affichent environ une seconde plus tard.",
       "fax_preview_ready_switch": "Garder l’aperçu du fax prêt",
       "fax_printouts_lost_one": "1 impression a été perdue à la fermeture de NeoPBX. Imprimez-la à nouveau.",

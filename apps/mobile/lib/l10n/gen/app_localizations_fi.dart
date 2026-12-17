@@ -1637,6 +1637,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get desktopFaxPopupMore => 'Lisää vaihtoehtoja';
 
   @override
+  String get desktopFaxPopupPrintout => 'Tuloste';
+
+  @override
   String get desktopFaxPreviewReadyOff => 'Tulosteet näkyvät noin sekuntia myöhemmin.';
 
   @override

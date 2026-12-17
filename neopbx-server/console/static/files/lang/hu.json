@@ -6823,6 +6823,7 @@
       "fax_popup_cancelled": "A nyomtatás megszakadt.",
       "fax_popup_getting": "Oldalak betöltése",
       "fax_popup_more": "További lehetőségek",
+      "fax_popup_printout": "Nyomat",
       "fax_preview_ready_off": "A nyomatok körülbelül egy másodperccel később jelennek meg.",
       "fax_preview_ready_switch": "Faxelőnézet készenlétben tartása",
       "fax_printouts_lost_one": "1 nyomat elveszett, amikor a NeoPBX bezárult. Nyomtasd ki újra.",

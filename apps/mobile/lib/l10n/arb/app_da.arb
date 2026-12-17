@@ -483,6 +483,7 @@
   "desktopFaxPopupCancelled": "Udskrivningen blev annulleret.",
   "desktopFaxPopupGetting": "Henter sider",
   "desktopFaxPopupMore": "Flere muligheder",
+  "desktopFaxPopupPrintout": "Udskrift",
   "desktopFaxPreviewReadyOff": "Udskrifter vises omkring et sekund senere.",
   "desktopFaxPreviewReadySwitch": "Hold faxeksemplet klar",
   "desktopFaxPrintoutsLostOne": "1 udskrift gik tabt, da NeoPBX lukkede. Udskriv den igen.",

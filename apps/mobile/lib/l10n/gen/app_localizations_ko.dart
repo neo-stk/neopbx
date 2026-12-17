@@ -1625,6 +1625,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get desktopFaxPopupMore => '추가 옵션';
 
   @override
+  String get desktopFaxPopupPrintout => '인쇄물';
+
+  @override
   String get desktopFaxPreviewReadyOff => '인쇄물이 약 1초 늦게 표시됩니다.';
 
   @override

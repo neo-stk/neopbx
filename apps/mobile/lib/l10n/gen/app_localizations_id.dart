@@ -1638,6 +1638,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopFaxPopupMore => 'Opsi lainnya';
 
   @override
+  String get desktopFaxPopupPrintout => 'Hasil cetak';
+
+  @override
   String get desktopFaxPreviewReadyOff => 'Hasil cetak muncul sekitar satu detik lebih lambat.';
 
   @override

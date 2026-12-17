@@ -483,6 +483,7 @@
   "desktopFaxPopupCancelled": "Pencetakan dibatalkan.",
   "desktopFaxPopupGetting": "Memuat halaman",
   "desktopFaxPopupMore": "Opsi lainnya",
+  "desktopFaxPopupPrintout": "Hasil cetak",
   "desktopFaxPreviewReadyOff": "Hasil cetak muncul sekitar satu detik lebih lambat.",
   "desktopFaxPreviewReadySwitch": "Siapkan pratinjau faks",
   "desktopFaxPrintoutsLostOne": "1 cetakan hilang saat NeoPBX ditutup. Cetak lagi.",

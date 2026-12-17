@@ -483,6 +483,7 @@
   "desktopFaxPopupCancelled": "Tisk byl zrušen.",
   "desktopFaxPopupGetting": "Načítání stránek",
   "desktopFaxPopupMore": "Další možnosti",
+  "desktopFaxPopupPrintout": "Výtisk",
   "desktopFaxPreviewReadyOff": "Výtisky se zobrazí asi o sekundu později.",
   "desktopFaxPreviewReadySwitch": "Udržovat náhled faxu připravený",
   "desktopFaxPrintoutsLostOne": "Při zavření NeoPBX se ztratil 1 výtisk. Vytiskněte ho znovu.",
