@@ -297,7 +297,7 @@ pass "the update made a backup first and keeps it, with the images it replaced, 
 [ "$(cid $KEEPER)" = "$keeper_before" ] || fail "the SIP keeper was recreated while it held a connection"
 [ "$(docker inspect -f '{{.State.Pid}}' $KEEPER)" = "$keeper_pid" ] || fail "the SIP keeper was restarted while it held a connection"
 [ "$(keeper_held)" = 1 ] || fail "the SIP keeper lost the connection it held over the server's update"
-grep -q "The SIP keeper holds 1 web caller call" "$work/update1.out" || fail "the update does not say the SIP keeper stays"
+grep -q "The SIP keeper holds 1 connection(s) of signed-in apps and web callers" "$work/update1.out" || fail "the update does not say the SIP keeper stays"
 release_keeper
 pass "the SIP keeper with a call ran on through the server's update, with the same process"
 # The server's start gave the folder Asterisk's group back and had Asterisk

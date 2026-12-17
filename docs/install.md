@@ -383,7 +383,7 @@ healthy again once there is space.
 
 | Command | What it does |
 |---|---|
-| `status` | Both containers, their health, `GET /api/health`, the calls Asterisk has up, the web caller calls the SIP keeper holds, where the console is |
+| `status` | Both containers, their health, `GET /api/health`, the calls Asterisk has up, the connections of signed-in apps and web callers the SIP keeper holds, where the console is |
 | `logs [server\|asterisk] [--follow] [--tail N]` | The logs |
 | `stop [server\|asterisk]` | Stops both, or one. With calls up it asks before Asterisk stops. |
 | `start [server\|asterisk]` | Starts both, or one, and waits for health |
@@ -417,8 +417,9 @@ checks the folders, loads or pulls the images, and:
    itself (`core show calls`), so the script needs no sign-in. With calls up, or when Asterisk
    does not answer the question, it keeps the old Asterisk and says so; `update --force`
    recreates it anyway and ends those calls.
-4. Recreates the SIP keeper with the server's new image only while it holds no web caller call
-   (`neopbx-server sip-keeper status` prints 0). It waits up to a minute for those calls to end;
+4. Recreates the SIP keeper with the server's new image only while it holds no connection of a
+   signed-in app or web caller (`neopbx-server sip-keeper status` prints 0). It waits up to a
+   minute for those connections to end;
    otherwise the old keeper keeps running and the next update replaces it. `--force` does not
    change this.
 5. Once all of that is healthy, removes the server's and Asterisk's images that are older than

@@ -72,8 +72,8 @@ request once, downloads and checks the release itself next to the binary (it nev
 the server wrote, and never lets the server's account reach the download between its check and
 the swap), swaps the binary the same way, restarts the unit and waits two minutes for `/api/health` to name
 the new version. When it does not, it puts the old binary back and restarts again. After an
-install it restarts the SIP keeper's unit too, only while the keeper holds no web caller call; it
-waits up to a minute for that, and otherwise the keeper keeps the binary before until the next update. A request for
+install it restarts the SIP keeper's unit too, only while the keeper holds no connection of a
+signed-in app or web caller; it waits up to a minute for that, and otherwise the keeper keeps the binary before until the next update. A request for
 a version that is not newer is refused. The request must be a regular file in the updates
 folder. Neither the file nor that folder can be a symbolic link.
 

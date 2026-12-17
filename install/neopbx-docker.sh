@@ -1267,7 +1267,8 @@ keeper_held() {
 }
 
 # renew_keeper: after the server's update the SIP keeper takes the new image
-# only while it holds no web caller call, since recreating it ends them. It
+# only while it holds no connection of a signed-in app or web caller, since
+# recreating it ends them. It
 # waits up to KEEPER_WAIT seconds for them to end; otherwise the old keeper
 # keeps running and the next update tries again.
 renew_keeper() {
@@ -1294,7 +1295,7 @@ renew_keeper() {
 		step "Updating the SIP keeper"
 		compose up -d --no-deps sip-keeper
 	else
-		warn "The SIP keeper holds $held web caller call(s), so it keeps running the old image; the next update replaces it."
+		warn "The SIP keeper holds $held connection(s) of signed-in apps and web callers, so it keeps running the old image; the next update replaces it."
 	fi
 }
 
@@ -1751,7 +1752,7 @@ cmd_status() {
 		say "Calls:    $(active_calls || echo unknown) up"
 	fi
 	if running "$KEEPER_CONTAINER"; then
-		say "Keeper:   running, $(keeper_held || echo unknown) web caller call(s) held"
+		say "Keeper:   running, $(keeper_held || echo unknown) connection(s) of signed-in apps and web callers held"
 	else
 		say "Keeper:   $(health_of "$KEEPER_CONTAINER")"
 	fi

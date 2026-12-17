@@ -410,7 +410,7 @@ check "the keeper holds no capability and restarts when it fails" "Restart=on-fa
 check "the keeper has the server's hardening" yes "$(keeper_unit | grep -x 'ProtectSystem=strict' >/dev/null && keeper_unit | grep -x 'NoNewPrivileges=yes' >/dev/null && echo yes || echo no)"
 check "the keeper starts with the machine" "WantedBy=multi-user.target" "$(keeper_unit | grep '^WantedBy=')"
 
-# An update replaces the keeper only while it holds no call
+# An update replaces the keeper only while it holds no connection
 keeper_run() {
 	# shellcheck disable=SC2329 # the stubs run inside renew_keeper
 	(
@@ -429,7 +429,7 @@ check "a new binary and no call held: the keeper starts again" "restart neopbx-s
 running=yes held=2 changed=true
 out=$(keeper_run)
 check "a call held: the old keeper keeps running" "" "$(tail -n 1 <<<"$out" | grep restart)"
-check "and the update says so" yes "$(grep -q 'holds 2 web caller call' <<<"$out" && echo yes || echo no)"
+check "and the update says so" yes "$(grep -q 'holds 2 connection(s) of signed-in apps and web callers' <<<"$out" && echo yes || echo no)"
 running=yes held=0 changed=false
 check "the same binary: the keeper is left alone" "" "$(keeper_run | grep -E 'restart|start')"
 running=no held="" changed=false

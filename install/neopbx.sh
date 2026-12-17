@@ -1172,7 +1172,8 @@ EOF
 # restarts, so a restart of the server alone ends no web caller call. It
 # runs the server's binary as the server's user and depends on nothing of
 # the server: a restart or update of the server leaves it running, and an
-# update replaces it only while it holds no call (renew_keeper).
+# update replaces it only while it holds no connection of a signed-in app or
+# web caller (renew_keeper).
 keeper_unit() {
 	cat <<EOF
 # Written by neopbx.sh $VERSION; an update writes it again.
@@ -1222,14 +1223,15 @@ WantedBy=multi-user.target
 EOF
 }
 
-# keeper_calls prints how many web caller connections the keeper holds,
+# keeper_calls prints how many connections of signed-in apps and web
+# callers the keeper holds,
 # asked as the server's user; empty when it does not answer
 keeper_calls() {
 	runuser -u "$SERVER_USER" -- "$(at "$OPT/bin/neopbx-server")" sip-keeper status 2>/dev/null | tr -d '[:space:]'
 }
 
 # renew_keeper: a keeper that does not run starts; one that runs an older
-# binary is replaced only while it holds no call (it says 0), waiting up to
+# binary is replaced only while it holds no connection (it says 0), waiting up to
 # KEEPER_WAIT seconds. Else the old keeper keeps running, and the next
 # update tries again.
 renew_keeper() {
@@ -1249,7 +1251,7 @@ renew_keeper() {
 		[ "$SECONDS" -lt "$deadline" ] || break
 		sleep 2
 	done
-	warn "The SIP keeper holds ${n:-an unknown number of} web caller call(s), so it keeps running the binary before; the next update replaces it."
+	warn "The SIP keeper holds ${n:-an unknown number of} connection(s) of signed-in apps and web callers, so it keeps running the binary before; the next update replaces it."
 }
 
 # ---- Meetings: LiveKit (#506) ----
@@ -2841,7 +2843,7 @@ cmd_status() {
 	say "Server:   $(systemctl is-active "$SERVER_UNIT" 2>/dev/null || true)  $(state_get server_version)  $OPT/bin/neopbx-server"
 	say "Asterisk: $(systemctl is-active "$ASTERISK_UNIT" 2>/dev/null || true)  $(state_get asterisk_ref)  $OPT/asterisk"
 	if active "$KEEPER_UNIT"; then
-		say "Keeper:   active  $(keeper_calls || true) web caller call(s) held"
+		say "Keeper:   active  $(keeper_calls || true) connection(s) of signed-in apps and web callers held"
 	else
 		say "Keeper:   $(systemctl is-active "$KEEPER_UNIT" 2>/dev/null || true)"
 	fi
