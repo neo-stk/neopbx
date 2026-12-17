@@ -32,6 +32,7 @@ type takeoverState struct {
 	AutoTried  bool          `json:"auto_tried,omitempty"`
 	FlowTried  bool          `json:"flow_tried,omitempty"`
 	CarryPause bool          `json:"carry_pause,omitempty"`
+	CalledBack string        `json:"called_back,omitempty"`
 	Held       *heldState    `json:"held,omitempty"`
 	// Stopping are the recordings whose stop is out or failed: the new
 	// server asks again, as for a stuck one.
@@ -86,7 +87,8 @@ func (r *recorder) TakeoverSnapshot(c *engine.Call) (json.RawMessage, bool) {
 		return nil, false
 	}
 	s := takeoverState{Reason: r.reason, RuleID: r.ruleID, By: r.by, Account: r.account, Announced: r.announced,
-		Stopped: r.stopped, Objected: r.objected, AutoTried: r.autoTried, FlowTried: r.flowTried, CarryPause: r.carryPause}
+		Stopped: r.stopped, Objected: r.objected, AutoTried: r.autoTried, FlowTried: r.flowTried, CarryPause: r.carryPause,
+		CalledBack: string(r.calledBack)}
 	if r.restart != nil {
 		// New parties wait for the old recording's stop: the new server
 		// decides about them as at an answer
@@ -132,6 +134,7 @@ func (r *recorder) Resume(c *engine.Call, state json.RawMessage) {
 	r.reason, r.ruleID, r.by, r.account = s.Reason, s.RuleID, s.By, s.Account
 	r.announced, r.stopped, r.objected = s.Announced, s.Stopped, s.Objected
 	r.autoTried, r.flowTried, r.carryPause = s.AutoTried, s.FlowTried, s.CarryPause
+	r.calledBack = asterisk.ChannelID(s.CalledBack)
 	if h := s.Held; h != nil {
 		r.held = &heldStart{reason: h.Reason, by: h.By, ruleID: h.RuleID, account: h.Account}
 	}

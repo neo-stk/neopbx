@@ -2,7 +2,9 @@
  * The recent calls of one's own extension from the call journal
  * (GET /api/calls?extension_id=), newest first: the Recent tab, the dial
  * pad's redial row and its matches, and the search read them. Loaded when
- * the caller starts and again after each call.
+ * the caller starts and again after each call, together with the calls of
+ * the extension that have a recording (recorded=true), newest first: the
+ * Recorded filter of the Recent tab, whose detail plays the recording.
  */
 
 import { ApiError } from '#lib/api/client.ts';
@@ -14,6 +16,8 @@ export const RECENT_PAGE = 50;
 
 class Recent {
 	calls = $state.raw<Call[]>([]);
+	/** The extension's recorded calls; a failed load leaves the last ones */
+	recorded = $state.raw<Call[]>([]);
 	total = $state(0);
 	state = $state<'loading' | 'ready' | 'error'>('loading');
 	error = $state('');
@@ -25,6 +29,11 @@ class Recent {
 		this.extension = extensionId;
 		const my = ++this.gen;
 		if (!this.calls.length) this.state = 'loading';
+		void listCalls({ extension_id: extensionId, recorded: 'true', limit: RECENT_PAGE, offset: 0 })
+			.then((page) => {
+				if (my === this.gen) this.recorded = page.items;
+			})
+			.catch(() => undefined);
 		try {
 			const page = await listCalls({ extension_id: extensionId, limit: RECENT_PAGE, offset: 0 });
 			if (my !== this.gen) return;
@@ -45,6 +54,11 @@ class Recent {
 	/** The rows as seen from the extension; numbers of colleagues the journal names by id come from `extNumber` */
 	rows(extNumber: (id: string) => string = () => ''): HistoryRow[] {
 		return this.calls.map((c) => historyRow(c, this.extension, extNumber, t('calls.help_line')));
+	}
+
+	/** The recorded calls' rows, as `rows` */
+	recordedRows(extNumber: (id: string) => string = () => ''): HistoryRow[] {
+		return this.recorded.map((c) => historyRow(c, this.extension, extNumber, t('calls.help_line')));
 	}
 }
 

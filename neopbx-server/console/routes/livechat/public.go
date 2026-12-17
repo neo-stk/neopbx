@@ -177,7 +177,7 @@ func (p *public) config(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	kit.OK(w, r, p.s.Config(r.Context(), x, r.URL.Query().Get("lang")))
+	kit.OK(w, r, p.s.Config(r.Context(), x, kit.ClientIP(r), r.URL.Query().Get("lang")))
 }
 
 func (p *public) challenge(w http.ResponseWriter, r *http.Request) {

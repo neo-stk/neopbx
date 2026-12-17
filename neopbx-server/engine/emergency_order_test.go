@@ -11,7 +11,9 @@ import (
 // singleCompanyEmergencyOrder is the order every emergency call had
 // before multi-company mode sorted the trunks by company (decision P71):
 // the department's emergency trunk, the server's, then every trunk that
-// is on, those that can carry the caller ID first, each part by id.
+// is on, those that can carry the caller ID first, each part by id; the
+// trunks with outgoing calls off after all others, in the same two parts
+// (#1997).
 func singleCompanyEmergencyOrder(r *Routing, department string) []string {
 	var out []string
 	seen := map[string]bool{}
@@ -26,13 +28,17 @@ func singleCompanyEmergencyOrder(r *Routing, department string) []string {
 	add(r.emergencyRoute(department).TrunkID)
 	add(r.Emergency.TrunkID)
 	ids := sortedKeys(r.Trunks)
-	for _, id := range ids {
-		if !r.Trunks[id].HidesCallerID {
-			add(id)
+	for _, outbound := range []bool{true, false} {
+		for _, id := range ids {
+			if t := r.Trunks[id]; t.Outbound == outbound && !t.HidesCallerID {
+				add(id)
+			}
 		}
-	}
-	for _, id := range ids {
-		add(id)
+		for _, id := range ids {
+			if r.Trunks[id].Outbound == outbound {
+				add(id)
+			}
+		}
 	}
 	return out
 }
@@ -52,7 +58,7 @@ func randomRouting(rng *rand.Rand) *Routing {
 		return fmt.Sprint(1 + rng.Intn(n))
 	}
 	for i := 1; i <= n; i++ {
-		t := Trunk{ID: fmt.Sprint(i), Enabled: rng.Intn(4) != 0, Outbound: true, MainNumber: "+493023125000",
+		t := Trunk{ID: fmt.Sprint(i), Enabled: rng.Intn(4) != 0, Outbound: rng.Intn(4) != 0, MainNumber: "+493023125000",
 			HidesCallerID: rng.Intn(3) == 0, Departments: map[string]int{}}
 		if rng.Intn(8) == 0 {
 			t.Bridge = &BridgeLink{Prefix: "95"}
@@ -77,8 +83,10 @@ func randomRouting(rng *rand.Rand) *Routing {
 // keeps the order it had, and multi-company mode tries exactly the same
 // trunks, the chosen ones first as before, then the company's own, then
 // those of no company, then other companies', each group with the trunks
-// that hide the caller ID at its end. Only other companies' trunks nobody
-// chose are a last resort.
+// that hide the caller ID at its end, and the trunks with outgoing calls
+// off after all of those in the same groups. Only other companies' trunks
+// nobody chose are a last resort; trunks with outgoing calls off nobody
+// chose are marked as such.
 func TestEmergencyOrderKeepsEveryTrunkOverRandomServers(t *testing.T) {
 	rng := rand.New(rand.NewSource(911))
 	plan := germany(t)
@@ -117,7 +125,11 @@ func TestEmergencyOrderKeepsEveryTrunkOverRandomServers(t *testing.T) {
 				if tr.HidesCallerID {
 					h = 1
 				}
-				return g*2 + h
+				o := 0
+				if !tr.Outbound {
+					o = 1
+				}
+				return o*6 + g*2 + h
 			}
 			for j := k + 1; j < len(got); j++ {
 				a, b := got[j-1], got[j]
@@ -138,10 +150,59 @@ func TestEmergencyOrderKeepsEveryTrunkOverRandomServers(t *testing.T) {
 				if c.LastResort != last {
 					t.Fatalf("server %d, %q: trunk %s last resort %v, want %v", i, dept, c.TrunkID, c.LastResort, last)
 				}
+				if off := !tr.Outbound && !chosen[c.TrunkID]; c.OutgoingOff != off {
+					t.Fatalf("server %d, %q: trunk %s outgoing off %v, want %v", i, dept, c.TrunkID, c.OutgoingOff, off)
+				}
 			}
 			if !slices.Equal(ids, got) {
 				t.Fatalf("server %d, %q: Decide tries %v, EmergencyOrder %v", i, dept, ids, got)
 			}
 		}
+	}
+}
+
+// The five groups of the order (#1997): the chosen emergency line as
+// chosen, also with outgoing calls off; lines with outgoing calls on that
+// carry the caller ID, those that cannot; then the lines with outgoing
+// calls off in the same two parts, as a last resort. A line that cannot
+// carry the caller ID is never dropped. A last-resort line sends the
+// emergency caller ID the rules give, not its own number, and a line with
+// outgoing calls off that is the only one still takes the call.
+func TestEmergencyCallsTryLinesWithOutgoingCallsOffLast(t *testing.T) {
+	line := func(id string, outbound, hides bool) Trunk {
+		return Trunk{ID: id, Enabled: true, Outbound: outbound, HidesCallerID: hides, MainNumber: "+49302312510" + id}
+	}
+	r := &Routing{Plan: germany(t), Trunks: map[string]Trunk{
+		"1": line("1", false, false), // off, carries
+		"2": line("2", false, true),  // off, hides
+		"3": line("3", true, true),   // on, hides
+		"4": line("4", true, false),  // on, carries
+		"5": line("5", false, false), // off, carries, chosen
+	}, Emergency: EmergencyRoute{TrunkID: "5", CallerID: "+493023125099"}}
+	if got := r.EmergencyOrder(""); !slices.Equal(got, []string{"5", "4", "3", "1", "2"}) {
+		t.Fatalf("order %v, want 5 (chosen), 4, 3, then 1, 2", got)
+	}
+	u := Extension{ID: "x", Number: "201"}
+	d, err := Decide(context.Background(), NewMemoryDirectory(), r, u, Device{}, "112", false)
+	if err != nil || d.Kind != DecideEmergency || len(d.Trunks) != 5 {
+		t.Fatalf("decide %+v %v", d, err)
+	}
+	for _, c := range d.Trunks {
+		off := c.TrunkID == "1" || c.TrunkID == "2"
+		if c.OutgoingOff != off || c.LastResort {
+			t.Errorf("line %s outgoing off %v (last resort %v), want %v", c.TrunkID, c.OutgoingOff, c.LastResort, off)
+		}
+		if c.CallerIDE164 != "+493023125099" {
+			t.Errorf("line %s sends %s, want the emergency caller ID", c.TrunkID, c.CallerIDE164)
+		}
+	}
+
+	only := &Routing{Plan: germany(t), Trunks: map[string]Trunk{"1": line("1", false, false)}}
+	d, err = Decide(context.Background(), NewMemoryDirectory(), only, u, Device{}, "112", false)
+	if err != nil || d.Kind != DecideEmergency || len(d.Trunks) != 1 || d.Trunks[0].TrunkID != "1" {
+		t.Fatalf("the only line, with outgoing calls off: %+v %v", d, err)
+	}
+	if d.Trunks[0].CallerIDE164 != "+493023125101" {
+		t.Errorf("without an emergency caller ID the line sends %s, want its own number", d.Trunks[0].CallerIDE164)
 	}
 }

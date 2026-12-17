@@ -42146,12 +42146,13 @@
                     "enum": [
                       "none",
                       "notice",
-                      "notice_key"
+                      "notice_key",
+                      "notice_optin"
                     ]
                   },
                   "objection_key": {
                     "type": "string",
-                    "description": "The key that objects to the recording with the announcement notice_key; empty means 5."
+                    "description": "The key that objects to the recording with the announcement notice_key (empty means 5), or that a queue's caller agrees with under notice_optin (empty means 1)."
                   },
                   "allow_control": {
                     "type": "boolean",
@@ -42369,12 +42370,13 @@
                     "enum": [
                       "none",
                       "notice",
-                      "notice_key"
+                      "notice_key",
+                      "notice_optin"
                     ]
                   },
                   "objection_key": {
                     "type": "string",
-                    "description": "The key that objects to the recording with the announcement notice_key; empty means 5."
+                    "description": "The key that objects to the recording with the announcement notice_key (empty means 5), or that a queue's caller agrees with under notice_optin (empty means 1)."
                   },
                   "allow_control": {
                     "type": "boolean",
@@ -75020,6 +75022,10 @@
           "last_resort": {
             "type": "boolean",
             "description": "True for a trunk of an emergency call that only other companies may use (multi-company mode): it is tried after every trunk the caller's company may use, and the emergency service may then see its number."
+          },
+          "outgoing_off": {
+            "type": "boolean",
+            "description": "True for a trunk of an emergency call whose outgoing calls are off and that nobody chose for emergency calls: it is tried only after every trunk with outgoing calls on. Left out when false."
           }
         }
       },
@@ -75271,6 +75277,10 @@
           "last_resort": {
             "type": "boolean",
             "description": "True in multi-company mode for a line only other companies may use: the call takes it after every line its company may use, and the emergency service may then see that line's number. Lines the person may not see carry it too."
+          },
+          "outgoing_off": {
+            "type": "boolean",
+            "description": "True for a line whose outgoing calls are off and that nobody chose for emergency calls: the call takes it only when every line with outgoing calls on failed. Lines the person may not see carry it too. Left out when false."
           },
           "hides_caller_id": {
             "type": "boolean",
@@ -84517,12 +84527,13 @@
             "enum": [
               "none",
               "notice",
-              "notice_key"
+              "notice_key",
+              "notice_optin"
             ]
           },
           "objection_key": {
             "type": "string",
-            "description": "The key that objects to the recording with the announcement notice_key; empty means 5."
+            "description": "The key that objects to the recording with the announcement notice_key (empty means 5), or that a queue's caller agrees with under notice_optin (empty means 1)."
           },
           "allow_control": {
             "type": "boolean",
@@ -84932,7 +84943,8 @@
             "enum": [
               "none",
               "notice",
-              "notice_key"
+              "notice_key",
+              "notice_optin"
             ]
           }
         }
@@ -92100,7 +92112,9 @@
           "calls_at_once",
           "max_call_seconds",
           "waiting_chats",
-          "answer_minutes"
+          "answer_minutes",
+          "chats_per_day",
+          "widget_chats_per_day"
         ],
         "description": "What one address or the widget may do.",
         "properties": {
@@ -92138,13 +92152,25 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 500,
-            "description": "Open chats nobody answered yet (no agent wrote in them or took them) that the widget holds at once, offline messages included (20 by default). Over it a new chat or offline message is refused with 429 widget_busy. The widget takes this many new chats at once, then this many every ten minutes. A change that leaves it out keeps 20."
+            "description": "Open chats nobody answered yet (no agent wrote in them or took them) that the widget holds at once (20 by default). Over it a new chat is refused with 429 widget_busy. Offline messages have as much room of their own, counted the same way, and over it the offline form is refused with widget_busy. The widget takes this many new chats at once, then this many every ten minutes. A change that leaves it out keeps 20."
           },
           "answer_minutes": {
             "type": "integer",
             "minimum": 1,
             "maximum": 1440,
             "description": "A chat nobody answered ends after this long (30 by default): the visitor is offered the offline form and the conversation closes as missed. A change that leaves it out keeps 30."
+          },
+          "chats_per_day": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "New chats one address may start on the widget in 24 hours, counted from its first (10 by default); an IPv6 address counts with its /64. Over it the widget's config says online false to that address, a new chat is refused with 409 widget_offline, and the offline form still takes messages. A change that leaves it out keeps 10."
+          },
+          "widget_chats_per_day": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "New chats the widget takes in 24 hours from every address together, counted from its first (500 by default). Over it the widget offers everyone its offline form, as with chats_per_day, until the 24 hours are over. A change that leaves it out keeps 500."
           }
         }
       },

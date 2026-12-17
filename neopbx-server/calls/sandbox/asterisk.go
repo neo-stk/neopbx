@@ -341,6 +341,48 @@ func (a *Asterisk) Report(ctx context.Context) string {
 	return b.String()
 }
 
+// CallState is what a running Asterisk holds now, for a failing test to
+// print before its phones hang up, so a failure about what a phone hears
+// names the source: every channel with its application, bridge and
+// generator, every bridge with its members, and the engine's adoption
+// snapshots (NPBX_ADOPT_*).
+func (a *Asterisk) CallState(ctx context.Context) string {
+	var b strings.Builder
+	cli := func(title, command string, max int) string {
+		out, err := a.CLI(ctx, command)
+		if err != nil {
+			fmt.Fprintf(&b, "--- %s: %v\n", title, err)
+			return ""
+		}
+		fmt.Fprintf(&b, "--- %s\n%s\n", title, lastLines(out, max))
+		return out
+	}
+	concise := cli("channels", "core show channels concise", 100)
+	for _, line := range strings.Split(concise, "\n") {
+		if name, _, ok := strings.Cut(line, "!"); ok && name != "" {
+			cli("channel "+name, "core show channel "+name, 80)
+		}
+	}
+	bridges := cli("bridges", "bridge show all", 50)
+	for _, line := range strings.Split(bridges, "\n") {
+		fields := strings.Fields(line)
+		// Rows start with the bridge's id; the header starts with "Bridge-ID"
+		if len(fields) > 0 && fields[0] != "Bridge-ID" && !strings.HasPrefix(fields[0], "=") {
+			cli("bridge "+fields[0], "bridge show "+fields[0], 40)
+		}
+	}
+	if out, err := a.CLI(ctx, "dialplan show globals"); err == nil {
+		var adopt []string
+		for _, line := range strings.Split(out, "\n") {
+			if strings.Contains(line, "NPBX_ADOPT") {
+				adopt = append(adopt, line)
+			}
+		}
+		fmt.Fprintf(&b, "--- adoption snapshots\n%s\n", strings.Join(adopt, "\n"))
+	}
+	return b.String()
+}
+
 // State says in one line whether the container runs, or how and when it
 // stopped (describeState).
 func (a *Asterisk) State(ctx context.Context) (running bool, line string) {
