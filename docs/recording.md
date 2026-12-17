@@ -248,6 +248,9 @@ writes an audit entry: `recording.played`, `recording.downloaded`, `recording.de
   job copies older recordings to the target's folder `recordings/`, or moves them (the file leaves
   the server, and playing fetches it back). The backup part's target interface is used through
   `target.OpenFiles`, which takes recordings' names and never touches the backups on the target.
+  The archive's target cannot be deleted while the setting names it (409
+  `backup_target_used_by_recordings_archive`) or while recordings moved there are kept only there
+  (409 `backup_target_holds_recordings`); copied recordings do not keep it.
 - **Encryption.** With `encrypt` on, new files are encrypted with AES-256-GCM under a key made from
   the server secret, in chunks of 64 KiB, each chunk sealed with the file's header as additional
   data, so a player can jump into the middle (HTTP ranges) and a changed or cut file fails. Older

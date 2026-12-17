@@ -138,6 +138,20 @@ func init() {
 		contract.Case{Name: "archive-target-off", Method: "PATCH", Path: "/api/chat/settings", Roles: contract.Roles("owner"), Headers: archive, NoCookies: true,
 			Body: map[string]any{"archive_target_id": "{off_target}"}},
 		contract.Case{Name: "archive-target-off-delete", Method: "DELETE", Path: "/api/backup-targets/{off_target}", Roles: contract.Roles("owner")},
+		// The archive's target is not deleted while the archive writes to
+		// it (#2296): the archive moves to a spare target, whose delete is
+		// refused, and back, after which the spare goes.
+		contract.Case{
+			Name: "archive-spare-create", Method: "POST", Path: "/api/backup-targets", Roles: contract.Roles("owner"),
+			Body:    map[string]any{"name": "Chat archive spare", "kind": "folder", "path": "/srv/neopbx-chat-spare"},
+			Capture: map[string]string{"spare_target": "data.id"},
+		},
+		contract.Case{Name: "archive-move", Method: "PATCH", Path: "/api/chat/settings", Roles: contract.Roles("owner"), Headers: archive, NoCookies: true,
+			Body: map[string]any{"archive_target_id": "{spare_target}"}, Volatile: archiveDay},
+		contract.Case{Name: "archive-target-in-use", Method: "DELETE", Path: "/api/backup-targets/{spare_target}", Roles: contract.Roles("owner")},
+		contract.Case{Name: "archive-move-back", Method: "PATCH", Path: "/api/chat/settings", Roles: contract.Roles("owner"), Headers: archive, NoCookies: true,
+			Body: map[string]any{"archive_target_id": "1"}, Volatile: archiveDay},
+		contract.Case{Name: "archive-spare-delete", Method: "DELETE", Path: "/api/backup-targets/{spare_target}", Roles: contract.Roles("owner")},
 		contract.Case{Name: "archive-refused", Method: "PATCH", Path: "/api/chat/settings", Roles: contract.Roles("owner"), Headers: archive, NoCookies: true,
 			Body: map[string]any{"archive_target_id": "999999999"}},
 		contract.Case{Name: "archive-off", Method: "PATCH", Path: "/api/chat/settings", Roles: contract.Roles("owner"), Headers: archive, NoCookies: true,

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/signinproof"
+	"strconv"
 	"strings"
 	"time"
 
@@ -230,16 +231,56 @@ func samePlace(have, next target.Settings) bool {
 	return true
 }
 
-// DeleteTarget removes a target; the files on it stay. A target the
-// schedule copies to is refused. The standby's target needs proof, as in
-// UpdateTarget.
-func (s *Service) DeleteTarget(ctx context.Context, proof signinproof.Proof, id int64) error {
-	if err := s.provedForStandby(ctx, proof, id); err != nil {
-		return err
+// A TargetUser is something besides the schedule that writes to or reads
+// from a backup target: the chat archive, the recordings archive, the
+// standby server. Its package registers it with RegisterTargetUser when it
+// is loaded, so the backup service needs to know none of their settings;
+// DeleteTarget refuses a target while one of them uses it (#2296).
+type TargetUser struct {
+	// Code is the API error code of the refusal, its sentence
+	// api_errors.<Code>.
+	Code string
+	// Uses reports whether the user needs the target with this id.
+	Uses func(ctx context.Context, q store.Querier, id int64) (bool, error)
+}
+
+var targetUsers []TargetUser
+
+// RegisterTargetUser adds a user of targets; call it from an init
+// function. Users are asked in the order of their codes.
+func RegisterTargetUser(u TargetUser) {
+	if u.Code == "" || u.Uses == nil {
+		panic("backup: a target user needs a code and a check")
 	}
-	if _, err := s.Target(ctx, id); err != nil {
-		return err
+	i := len(targetUsers)
+	for i > 0 && targetUsers[i-1].Code > u.Code {
+		i--
 	}
+	targetUsers = append(targetUsers[:i], append([]TargetUser{u}, targetUsers[i:]...)...)
+}
+
+// SettingNamesTarget is the Uses of a user whose server_config row key
+// holds the id of the target it uses, "" for none.
+func SettingNamesTarget(key string) func(ctx context.Context, q store.Querier, id int64) (bool, error) {
+	return func(ctx context.Context, q store.Querier, id int64) (bool, error) {
+		var n int
+		err := q.QueryRow(ctx, `SELECT COUNT(*) FROM server_config WHERE key = ? AND value = ?`, key, strconv.FormatInt(id, 10)).Scan(&n)
+		return n > 0, err
+	}
+}
+
+// TargetUsedError refuses deleting a target that a TargetUser needs.
+type TargetUsedError struct {
+	// Code is the user's API error code.
+	Code string
+}
+
+func (e *TargetUsedError) Error() string { return "backup: the target is in use (" + e.Code + ")" }
+
+// TargetFree returns ErrTargetInUse while the schedule copies to the
+// target and a *TargetUsedError while another user needs it, nil when it
+// may be deleted.
+func (s *Service) TargetFree(ctx context.Context, id int64) error {
 	sch, err := s.Schedule(ctx)
 	if err != nil {
 		return err
@@ -249,7 +290,32 @@ func (s *Service) DeleteTarget(ctx context.Context, proof signinproof.Proof, id 
 			return ErrTargetInUse
 		}
 	}
-	_, err = s.env.Store.Exec(ctx, `DELETE FROM backup_targets WHERE id = ?`, id)
+	for _, u := range targetUsers {
+		used, err := u.Uses(ctx, s.env.Store, id)
+		if err != nil {
+			return fmt.Errorf("backup: %s: %w", u.Code, err)
+		}
+		if used {
+			return &TargetUsedError{Code: u.Code}
+		}
+	}
+	return nil
+}
+
+// DeleteTarget removes a target; the files on it stay. A target the
+// schedule or another user needs is refused (TargetFree). The standby's
+// target needs proof, as in UpdateTarget.
+func (s *Service) DeleteTarget(ctx context.Context, proof signinproof.Proof, id int64) error {
+	if _, err := s.Target(ctx, id); err != nil {
+		return err
+	}
+	if err := s.TargetFree(ctx, id); err != nil {
+		return err
+	}
+	if err := s.provedForStandby(ctx, proof, id); err != nil {
+		return err
+	}
+	_, err := s.env.Store.Exec(ctx, `DELETE FROM backup_targets WHERE id = ?`, id)
 	return err
 }
 
