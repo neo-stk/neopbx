@@ -5,12 +5,15 @@
 # setup code while no owner exists, and whether the server and Asterisk
 # run. Enter opens a menu: network, time zone, a new password, restart,
 # shut down. It asks for nothing secret; neopbx-appliance checks every
-# value.
+# value. It speaks the default language the owner chose (texts.sh).
 
 set -uo pipefail
 
-AGENT=/usr/lib/neopbx-appliance/neopbx-appliance
+LIB=$(dirname "$(readlink -f "$0")")
+AGENT=$LIB/neopbx-appliance
 TITLE="NeoPBX"
+# shellcheck source=appliance/rootfs/usr/lib/neopbx-appliance/texts.sh
+. "$LIB/texts.sh"
 export NEWT_COLORS='root=,black window=,black border=white,black textbox=white,black button=black,white'
 
 version() {
@@ -19,60 +22,74 @@ version() {
 
 unit_state() {
 	if systemctl is-active -q "$1"; then
-		echo "running"
+		t running "running"
 	else
-		echo "not running"
+		t not_running "not running"
 	fi
+}
+
+# box KIND TITLE ...: whiptail with its buttons in the screen's language
+box() {
+	local kind=$1 title=$2
+	shift 2
+	whiptail --title "$title" --ok-button "$(t button_ok "OK")" --cancel-button "$(t button_cancel "Cancel")" \
+		--yes-button "$(t button_yes "Yes")" --no-button "$(t button_no "No")" "--$kind" "$@"
 }
 
 screen() {
 	local addresses code
+	load_texts
 	addresses=$("$AGENT" address 2>/dev/null)
 	code=$("$AGENT" setup-code 2>/dev/null)
 	clear
 	printf '\n  NeoPBX %s\n\n' "$(version)"
 	if [ -n "$addresses" ]; then
-		printf '  Open NeoPBX in a browser:\n\n'
+		printf '  %s\n\n' "$(t open "Open NeoPBX in a browser:")"
 		while read -r a; do
 			printf '    %s\n' "$a"
 		done <<<"$addresses"
 	else
-		printf '  This machine has no network address yet.\n'
-		printf '  Press Enter and choose Network to set one.\n'
+		printf '  %s\n' "$(t no_address "This machine has no network address yet.")"
+		printf '  %s\n' "$(t no_address_hint "Press Enter and choose Network to set one.")"
 	fi
 	if [ -n "$code" ]; then
-		printf '\n  Setup code for the first owner:  %s\n' "$code"
+		printf '\n  %s  %s\n' "$(t setup_code "Setup code for the first owner:")" "$code"
 	fi
-	printf '\n  Server: %s    Asterisk: %s\n' "$(unit_state neopbx-server.service)" "$(unit_state neopbx-asterisk.service)"
-	printf '  Time zone: %s    Host name: %s\n' "$("$AGENT" timezone show 2>/dev/null)" "$(hostname)"
-	printf '\n  Press Enter for the menu.\n'
+	printf '\n  %s\n' "$(t status "Server: {server}    Asterisk: {asterisk}" \
+		server="$(unit_state neopbx-server.service)" asterisk="$(unit_state neopbx-asterisk.service)")"
+	printf '  %s\n' "$(t zone_host "Time zone: {zone}    Host name: {host}" \
+		zone="$("$AGENT" timezone show 2>/dev/null)" host="$(hostname)")"
+	printf '\n  %s\n' "$(t press_enter "Press Enter for the menu.")"
 }
 
 message() {
-	whiptail --title "$TITLE" --msgbox "$1" 12 70
+	box msgbox "$TITLE" "$1" 12 70
 }
 
 network_menu() {
 	local choice current addr gw dns out
+	local title
+	title="$TITLE: $(t menu_network "Network")"
 	current=$("$AGENT" network show 2>/dev/null | sed 's/^/  /')
-	choice=$(whiptail --title "$TITLE: network" --menu "Now:\n$current" 18 70 3 \
-		dhcp "Get the address by DHCP" \
-		static "Set a fixed address" \
-		back "Back" 3>&1 1>&2 2>&3) || return
+	choice=$(box menu "$title" "$(t network_now "Now:")\n$current" 18 70 3 \
+		dhcp "$(t network_dhcp "Get the address by DHCP")" \
+		static "$(t network_static "Set a fixed address")" \
+		back "$(t back "Back")" 3>&1 1>&2 2>&3) || return
 	case "$choice" in
 	dhcp)
 		if out=$("$AGENT" network dhcp 2>&1); then
-			message "The network asks for its address by DHCP."
+			message "$(t network_dhcp_done "The network asks for its address by DHCP.")"
 		else
 			message "$out"
 		fi
 		;;
 	static)
-		addr=$(whiptail --title "$TITLE: fixed address" --inputbox "Address with prefix length, such as 192.168.1.20/24" 10 70 3>&1 1>&2 2>&3) || return
-		gw=$(whiptail --title "$TITLE: fixed address" --inputbox "Gateway, such as 192.168.1.1" 10 70 3>&1 1>&2 2>&3) || return
-		dns=$(whiptail --title "$TITLE: fixed address" --inputbox "DNS servers, separated by commas" 10 70 "$gw" 3>&1 1>&2 2>&3) || return
+		title="$TITLE: $(t static_title "Fixed address")"
+		addr=$(box inputbox "$title" "$(t static_address "Address with prefix length, such as 192.168.1.20/24")" 10 70 3>&1 1>&2 2>&3) || return
+		gw=$(box inputbox "$title" "$(t static_gateway "Gateway, such as 192.168.1.1")" 10 70 3>&1 1>&2 2>&3) || return
+		dns=$(box inputbox "$title" "$(t static_dns "DNS servers, separated by commas")" 10 70 "$gw" 3>&1 1>&2 2>&3) || return
 		if out=$("$AGENT" network static "$addr" "$gw" "$dns" 2>&1); then
-			message "The network uses $addr now."
+			message "$(t static_done "The network uses {address} now." address="$addr")"
 		else
 			message "$out"
 		fi
@@ -82,10 +99,10 @@ network_menu() {
 
 timezone_menu() {
 	local zone out
-	zone=$(whiptail --title "$TITLE: time zone" --inputbox "Time zone, such as Europe/Berlin. The update window follows it." 10 70 \
+	zone=$(box inputbox "$TITLE: $(t menu_timezone "Time zone")" "$(t timezone_ask "Time zone, such as Europe/Berlin. The update window follows it.")" 10 70 \
 		"$("$AGENT" timezone show 2>/dev/null)" 3>&1 1>&2 2>&3) || return
 	if out=$("$AGENT" timezone set "$zone" 2>&1); then
-		message "The time zone is $zone now."
+		message "$(t timezone_done "The time zone is {zone} now." zone="$zone")"
 	else
 		message "$out"
 	fi
@@ -93,9 +110,9 @@ timezone_menu() {
 
 password_menu() {
 	local user pw
-	user=$(whiptail --title "$TITLE: new password" --inputbox "User name of the account that gets a new password. Its sessions end." 10 70 owner 3>&1 1>&2 2>&3) || return
+	user=$(box inputbox "$TITLE: $(t password_title "New password")" "$(t password_ask "User name of the account that gets a new password. Its sessions end.")" 10 70 owner 3>&1 1>&2 2>&3) || return
 	if pw=$("$AGENT" new-password "$user" 2>&1); then
-		message "The new password of $user:\n\n    $pw\n\nSign in with it and change it at once. It is shown only here."
+		message "$(t password_done "The new password of {user}:\n\n    {password}\n\nSign in with it and change it at once. It is shown only here." user="$user" password="$pw")"
 	else
 		message "$pw"
 	fi
@@ -103,19 +120,19 @@ password_menu() {
 
 menu() {
 	local choice
-	choice=$(whiptail --title "$TITLE" --menu "" 16 60 6 \
-		network "Network" \
-		timezone "Time zone" \
-		password "New password for an account" \
-		restart "Restart" \
-		shutdown "Shut down" \
-		back "Back" 3>&1 1>&2 2>&3) || return
+	choice=$(box menu "$TITLE" "" 16 60 6 \
+		network "$(t menu_network "Network")" \
+		timezone "$(t menu_timezone "Time zone")" \
+		password "$(t menu_password "New password for an account")" \
+		restart "$(t menu_restart "Restart")" \
+		shutdown "$(t menu_shutdown "Shut down")" \
+		back "$(t back "Back")" 3>&1 1>&2 2>&3) || return
 	case "$choice" in
 	network) network_menu ;;
 	timezone) timezone_menu ;;
 	password) password_menu ;;
-	restart) whiptail --title "$TITLE" --yesno "Restart now? Calls that are up end." 8 60 && systemctl reboot ;;
-	shutdown) whiptail --title "$TITLE" --yesno "Shut down now? Calls that are up end, and NeoPBX stays off until the VM is started." 9 60 && systemctl poweroff ;;
+	restart) box yesno "$TITLE" "$(t restart_ask "Restart now? Calls that are up end.")" 8 60 && systemctl reboot ;;
+	shutdown) box yesno "$TITLE" "$(t shutdown_ask "Shut down now? Calls that are up end, and NeoPBX stays off until the VM is started.")" 9 60 && systemctl poweroff ;;
 	esac
 }
 

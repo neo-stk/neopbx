@@ -17,6 +17,8 @@ TTYReset=yes
 TTYVHangup=yes
 TTYVTDisallocate=yes
 Environment=TERM=linux
+# whiptail draws the screen's languages only in a UTF-8 locale
+Environment=LANG=C.UTF-8
 Restart=always
 RestartSec=1
 

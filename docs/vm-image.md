@@ -13,8 +13,8 @@ work on it. The image is not a fourth way to run NeoPBX: inside is the native in
 
 ### The files
 
-Each release will carry the image in four formats, built from the same disk, and `SHA256SUMS`
-with the SHA-256 of each:
+Each release will carry the image in four formats, built from the same disk, the list of the
+Debian packages in it, and `SHA256SUMS` with the SHA-256 of each:
 
 | File | For |
 |---|---|
@@ -22,6 +22,7 @@ with the SHA-256 of each:
 | `neopbx-VERSION-amd64.ova` | VMware ESXi and Workstation, VirtualBox |
 | `neopbx-VERSION-amd64.vhdx` | Hyper-V, generation 2 |
 | `neopbx-VERSION-amd64.raw.xz` | Anything that takes a raw disk; unpack it with `xz -d` |
+| `neopbx-VERSION-amd64.packages.txt` | Each Debian package in the image with its version, one per line |
 
 There is no release yet, so there is no download either: until there is, build the image from a
 checkout (see [Building the image](#building-the-image)).
@@ -111,6 +112,12 @@ screen controls the VM anyway.
 | Restart, Shut down | After asking. Calls that are up end. |
 
 The screen refreshes every 30 seconds, so an address that arrives later shows by itself.
+
+The screen speaks the console's default language (Settings > General), which it reads again at
+each refresh. Its texts come from the console's language files through `neopbx local texts`. The
+VM's text console draws Latin, Cyrillic and Greek letters (the font Uni2), so in Arabic, Hindi,
+Japanese, Korean, Thai, Vietnamese and both Chinese the screen stays English. Before the server
+has started once, it is English too.
 
 ### Updates of NeoPBX
 
@@ -224,7 +231,6 @@ already.
   update bundle (#821).
 - The console's page for the system's security updates and their window (#818), the appliance's
   items on the Admin home page (#819), and switching SSH on with a key from the console (#820).
-- A call placed through the test tools in the boot test (#822).
 
 ## For developers
 
@@ -232,7 +238,7 @@ already.
 
 | Topic | Chosen | Not chosen, and why |
 |---|---|---|
-| Base | Debian 13's generic cloud image, pinned by build and SHA-512 (`appliance/base.env`) | Ubuntu 24.04 LTS: also supported by the native install, but larger, with snap and cloud tooling the appliance removes. Debian's image is what the Asterisk image builds on. The "generic" image over "genericcloud": its kernel drives the disks and cards of VMware, Hyper-V and VirtualBox. |
+| Base | Debian 13's generic cloud image, pinned by build and SHA-512, and its packages from Debian's archive as snapshot.debian.org kept it at a set time, so two builds of one commit hold the same packages (`appliance/base.env`); the VM's own updates come from the live archive | Ubuntu 24.04 LTS: also supported by the native install, but larger, with snap and cloud tooling the appliance removes. Debian's image is what the Asterisk image builds on. The "generic" image over "genericcloud": its kernel drives the disks and cards of VMware, Hyper-V and VirtualBox. |
 | What runs inside | The native install (`install/neopbx.sh`) | The Docker install: its updates and rollbacks are image swaps, but in a VM it adds an engine to patch, a second copy of every layer on the disk, and the console cannot update it today (the page only shows the command). The native install has the console's update path through a root unit, a rollback with the database copy, journald, the units' sandbox and the same server and Asterisk builds. |
 | Build | QEMU boots Debian's image once with a seed disk; cloud-init runs `appliance/provision.sh`, which runs the native installer and removes everything of one machine, then cloud-init itself; `qemu-img` converts | Packer: its licence is no longer open source, and it adds a plugin download. mkosi: builds from packages without booting, but its configuration changes between versions and the runners ship an old one. debootstrap by hand: we would own the partitions and the boot loader. |
 | Formats | qcow2, OVA (streamOptimized VMDK, LSI Logic, E1000, BIOS), VHDX (dynamic), raw.xz | VMDK alone (VirtualBox and VMware take the OVA), a Vagrant box (not for this audience). |
@@ -273,8 +279,8 @@ the next start, and a step that began more than an hour ago blocks no new reques
 
 ```
 appliance/
-  base.env               Debian's image, its SHA-512, the disk size, CPUs and memory
-  build.sh               the build: seed disk, QEMU, conversions, SHA256SUMS
+  base.env               Debian's image, its SHA-512, the archive snapshot, the disk size, CPUs and memory
+  build.sh               the build: seed disk, QEMU, conversions, the package list, SHA256SUMS
   bundle.sh              the update bundle of one version, signed
   apply.sh               installs a bundle (and the appliance's files at the build)
   ova.sh                 the OVA from a disk
@@ -291,6 +297,8 @@ appliance/
     etc/ssh/                                              keys only, host keys made at the first SSH start
     usr/lib/neopbx-appliance/neopbx-appliance             the root tasks
     usr/lib/neopbx-appliance/neopbx-console               the screen
+    usr/lib/neopbx-appliance/texts.sh                     the screen's texts in the owner's language
+    etc/default/console-setup                             the console font that draws them
     usr/share/doc/neopbx-appliance/NOTICE                 what the image holds and its licences
   test/boot.sh           boots an image and checks it from the outside
   test/update.sh         updates an image through the console, a rollback, go back
@@ -338,13 +346,20 @@ starts with the chime for music on hold.
 
 | What | Where it runs | What it proves |
 |---|---|---|
-| `appliance/test/unit.sh` | CI (install-checks) | The root tasks refuse addresses, prefixes, gateways, DNS servers, time zones and user names that do not read; the network file for DHCP and for a fixed address; the setup code's form and alphabet; ShellCheck covers the scripts |
+| `appliance/test/unit.sh` | CI (install-checks) | The root tasks refuse addresses, prefixes, gateways, DNS servers, time zones and user names that do not read; the network file for DHCP and for a fixed address; the setup code's form and alphabet; a refusal in English without the server and in the server's language with it; the scripts' English texts are en.json's; ShellCheck covers the scripts |
+| `TestTheTextsCommandPrintsTheConsoleScreensTextsInTheOwnersLanguage` | CI (go) | `texts` prints the screen's texts in the language saved in Settings > General, else the environment's, in English for a language outside `--within` or unknown, and never makes a database |
 | `appliance/test/update.sh IMAGE OLD NEW GOOD BROKEN` | CI (VM image) | Through the console's routes, with the owner signed in and stepped up: a bundle whose server never starts is uploaded, installed and rolled back by itself (the page says rolled_back, OLD answers, the owner signs in with the same password); the good bundle of NEW installs (the page shows the steps download, backup and install, NEW answers and is connected to Asterisk, the owner signs in with the same password, the page offers to go back); Go back puts OLD back (went_back). The image trusts a key made for the run alone |
 | `updater/appliance_test.go`, `console/sysadmin_updates_routes_test.go` | CI (go) | The bundle: a changed file, another key, another processor, a file not listed, a path out of the folder, a missing file and a cut-off file are refused and leave nothing behind. The root unit's run downloads the release's bundle from a fake of GitHub's API, makes the backup before the install, records installed, rolled_back and went_back by what the installed binary says, refuses a version that is not newer and a bundle that does not check before its backup, installs an upload. The routes: upload and go back need a step-up, only the VM image takes them, a file that is no bundle is refused and not kept, the progress shows while the root unit works |
-| `appliance/test/boot.sh IMAGE VERSION` | CI (VM image) | Boots the qcow2 in QEMU with a disk 8 GB bigger: the server answers on HTTPS with its own certificate and names the version, the plain HTTP port 3376 does not answer from outside the VM, it is connected to Asterisk, the serial port shows the address and a setup code, SSH is closed, the setup refuses no code and a wrong one and makes the owner with the code, the owner signs in, `GET /api/pbx/status` is connected, the file system grew; after a clean shutdown and a new start the owner signs in again and the code is gone |
+| `appliance/test/boot.sh IMAGE VERSION` | CI (VM image) | Boots the qcow2 in QEMU with a disk 8 GB bigger: the server answers on HTTPS with its own certificate and names the version, the plain HTTP port 3376 does not answer from outside the VM, it is connected to Asterisk, the serial port shows the address and a setup code, SSH is closed, the setup refuses no code and a wrong one and makes the owner with the code, the owner signs in, `GET /api/pbx/status` is connected, the file system grew; two farm phones register on the VM's Asterisk over a tap network and call each other, with ringing, audio both ways checked by frequency, DTMF and the hang-up (`phonefarm/vmcall`); after a clean shutdown and a new start the owner signs in again and the code is gone |
 | `appliance/test/contents.sh IMAGE` | CI (VM image) | Reads the image's root file system without booting it (debugfs): the machine id is empty; no SSH host keys, setup code, random seed, systemd credential secret, cloud-init state, shell history or root's SSH folder; no files under the server's data folders, Asterisk's configuration and spool, the DHCP and network state and /home; no journal and every log file empty; root locked, no account with a password, ssh.socket masked |
 | The formats | CI (VM image) | `qemu-img compare` finds each of OVA's VMDK, VHDX and the unpacked raw image identical to the qcow2; the OVA lists descriptor, manifest and disk in that order, and the manifest's SHA-256 match |
 | `TestSetupAsksForTheCodeOfTheFile` | CI (go) | The setup with the setting: refused while the file is missing, without a code and with a wrong one; the code as people type it opens it |
+
+For the call, RTP needs addresses that the VM and the farm phones on the runner both reach, which
+QEMU's user network does not give. The workflow adds a tap interface: the runner is 192.168.100.1,
+and dnsmasq gives the VM 192.168.100.10 with no route and no DNS, so the VM's own traffic keeps
+using the user network. `boot.sh` adds the VM's second card and the call only when
+`NEOPBX_VM_TAP` names that interface, and says it skipped the call otherwise.
 
 The workflow `.github/workflows/vm-image.yml` runs the tests: CI calls it for a pull request
 that changes `appliance/`, `install/`, the updater's code or that workflow, every night and on a

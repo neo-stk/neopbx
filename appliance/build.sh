@@ -17,6 +17,7 @@
 #   neopbx-VERSION-amd64.raw.xz     any hypervisor or a cloud that takes a raw disk
 #   neopbx-VERSION-amd64.ova        VMware and VirtualBox
 #   neopbx-VERSION-amd64.vhdx       Hyper-V (generation 2)
+#   neopbx-VERSION-amd64.packages.txt  the Debian packages in the image, with their versions
 #   SHA256SUMS                      the SHA-256 of each
 #
 # It needs qemu-system-x86_64, qemu-img, mkfs.vfat, mcopy, xz and curl. With
@@ -104,7 +105,7 @@ payload=$work/payload
 mkdir -p "$payload/appliance" "$payload/dist/sounds"
 cp -RL "$repo/install" "$payload/"
 rm -rf "$payload/install/test"
-cp -RL "$here/provision.sh" "$here/apply.sh" "$here/rootfs" "$payload/appliance/"
+cp -RL "$here/provision.sh" "$here/apply.sh" "$here/base.env" "$here/rootfs" "$payload/appliance/"
 for f in "$FROM"/neopbx-server-*-linux-amd64 "$FROM"/neopbx-server-*-linux-amd64.sha256 \
 	"$FROM"/neopbx-asterisk-*-linux-amd64.tar.gz "$FROM"/neopbx-asterisk-*-linux-amd64.tar.gz.sha256; do
 	cp "$f" "$payload/dist/"
@@ -142,7 +143,12 @@ if ! grep -a -q '^NEOPBX-PROVISION-OK' "$log"; then
 fi
 grep -a '^NEOPBX-PROVISION-OK' "$log"
 
-out_files=()
+step "The packages in the image"
+sed -n '/^NEOPBX-PACKAGES-BEGIN/,/^NEOPBX-PACKAGES-END/{//!p}' "$log" | tr -d '\r' >"$OUT/$name.packages.txt"
+[ -s "$OUT/$name.packages.txt" ] || die "provision.sh listed no packages; its output is $log."
+echo "$(wc -l <"$OUT/$name.packages.txt") packages, from Debian's archive at $DEBIAN_SNAPSHOT"
+
+out_files=("$name.packages.txt")
 for f in "${formats[@]}"; do
 	case "$f" in
 	qcow2)

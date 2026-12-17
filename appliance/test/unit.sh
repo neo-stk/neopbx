@@ -33,8 +33,13 @@ done
 printf '#!/bin/sh\nexit 7\n' >"$work/bin/curl"
 chmod +x "$work/bin/curl"
 
+# No server answers for the texts either, unless a test names a stub
+cli=$work/bin/no-server
+printf '#!/bin/sh\nexit 1\n' >"$cli"
+chmod +x "$cli"
+
 run() {
-	PATH=$work/bin:$PATH NEOPBX_APPLIANCE_ROOT=$work/root bash "$agent" "$@"
+	PATH=$work/bin:$PATH NEOPBX_APPLIANCE_ROOT=$work/root NEOPBX_APPLIANCE_CLI=$cli bash "$agent" "$@"
 }
 
 net=$work/root/etc/systemd/network/10-neopbx.network
@@ -146,6 +151,54 @@ if [ -e "$work/root/var/lib/neopbx/updates/progress.json" ]; then
 	fail "the step of an update that ended with the power stays after a start"
 else
 	pass "the step of an update that ended with the power goes at the next start"
+fi
+
+# The texts the console screen shows: the server's, in the owner's
+# language; English while the server does not answer
+if [ "$(run timezone set Mars/Olympus 2>&1)" = "neopbx-appliance: Mars/Olympus is no time zone this system knows." ]; then
+	pass "a refusal is in English while the server does not answer"
+else
+	fail "a refusal without the server: $(run timezone set Mars/Olympus 2>&1)"
+fi
+cli=$work/bin/texts
+printf '#!/bin/sh\necho "$*" >"%s/texts-args"\nprintf '"'"'error_zone_unknown\\tDie Zeitzone {value} kennt dieses System nicht.\\n'"'"'\n' "$work" >"$cli"
+chmod +x "$cli"
+if [ "$(run timezone set Mars/Olympus 2>&1)" = "neopbx-appliance: Die Zeitzone Mars/Olympus kennt dieses System nicht." ]; then
+	pass "a refusal is in the server's language, with its value"
+else
+	fail "a refusal with the server's texts: $(run timezone set Mars/Olympus 2>&1)"
+fi
+if [ "$(cat "$work/texts-args")" = "local texts --within cs,da,de,en,es,fi,fr,hu,id,it,nb,nl,pl,pt,ro,sv,tr,uk appliance.console" ]; then
+	pass "the texts are asked for in the languages the console font draws"
+else
+	fail "the texts were asked for with: $(cat "$work/texts-args")"
+fi
+cli=$work/bin/no-server
+
+# Each English text in the scripts is the one of en.json, which the other
+# languages translate
+lib=$here/../rootfs/usr/lib/neopbx-appliance
+if out=$(python3 - "$lib/neopbx-console" "$lib/neopbx-appliance" "$here/../../neopbx-server/console/static/files/lang/en.json" <<'PY'
+import json, re, sys
+en = json.load(open(sys.argv[-1]))["appliance"]["console"]
+calls = []
+for path in sys.argv[1:-1]:
+    calls += re.findall(r'\b(?:t|refuse) ([a-z_]+) "((?:[^"\\]|\\.)*)"', open(path).read())
+used = set()
+for key, text in calls:
+    used.add(key)
+    want = en.get(key)
+    if want is None:
+        print("%s is not in en.json" % key)
+    elif text.replace("\\n", "\n") != want:
+        print("%s: %r in the script, %r in en.json" % (key, text, want))
+for key in sorted(set(en) - used):
+    print("%s is in en.json but no script shows it" % key)
+PY
+) && [ -z "$out" ]; then
+	pass "the scripts' English texts are en.json's, and en.json has no others"
+else
+	fail "the scripts' texts and en.json differ: $out"
 fi
 
 if [ "$failures" -gt 0 ]; then

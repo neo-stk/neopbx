@@ -58,13 +58,14 @@ const DYNAMIC: readonly RegExp[] = [
 	/^errors\.(forbidden|not_found|server_error)_(title|message)$/
 ];
 
-/** Texts the server writes into its own answers (api_errors.*, server.* for navigation and role names, app_sign_in.return_* for the static /app/return page and app_sign_in.confirm_* for the app sign-in confirmation page); the server's i18n check covers them */
+/** Texts the server writes into its own answers (api_errors.*, server.* for navigation and role names, app_sign_in.return_* for the static /app/return page and app_sign_in.confirm_* for the app sign-in confirmation page, appliance.console.* for the VM image's console screen, which reads them through neopbx-server texts); the server's i18n check covers them */
 const SERVER: readonly RegExp[] = [
 	/^api_errors\./,
 	/^server\./,
 	/^app_sign_in\.return_/,
 	/^app_sign_in\.confirm_/,
-	/^discord\.nick_/
+	/^discord\.nick_/,
+	/^appliance\.console\./
 ];
 
 function sources(): { file: string; code: string }[] {
