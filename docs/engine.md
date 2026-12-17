@@ -298,14 +298,44 @@ and `Z`, `ring_ms` and `talk_ms` in whole milliseconds, null for what has not ha
 Asterisk keeps a call's channels and bridge while the server restarts or updates. A fresh engine
 adopts the calls it can rebuild instead of ending them (#2016):
 
-- While a call talks between two parties in its own bridge, the engine keeps a snapshot on both
-  channels (`NPBX_ADOPT`): the record's fixed fields, the live legs with their device or line,
+- While a call talks between two parties in its own bridge, the engine keeps a snapshot for both
+  channels: the record's fixed fields, the live legs with their device or line,
   results and hold state, the open segment, the counters of ids, and the end of a maximum duration.
   It does not grow with the call: the history (every leg and segment so far) comes back from the
   journal by the call's id (`JournalReader`), from its queue or the database. The engine writes the
-  snapshot again when it changes. A write that fails clears it on both channels, so a restart never
-  adopts an old one, and logs one line; the next save tries again. The ARI client sends channel
-  variables in the body, since Asterisk's HTTP server refuses a request line over 4 KB.
+  snapshot again when it changes. A write that fails takes it off every channel it went to, so a
+  restart never adopts an old one, and logs one line; the next save tries again.
+- The snapshots live in Asterisk's global variables, one per channel: `NPBX_ADOPT_<channel id>`
+  (`engine.SnapshotVar`). Asterisk writes a channel's own variables only after a playback on that
+  channel ends (a menu's greeting, a queue's prompt), a global one at once. The name comes from the
+  channel id alone, as Asterisk or the engine gave it, never from caller ID or a header, and a
+  snapshot counts only for a channel it names. Global variables do not survive a restart of
+  Asterisk, as the channels do not. They do outlive their channels, so the engine removes a
+  channel's snapshot when its call leaves the state the snapshot describes or ends, and keeps an
+  index of the channels that have one in 32 more globals (`NPBX_ADOPTIDX_00` to `31`), as ARI cannot
+  list global variables. At its first connect the engine first reads the emergency marks and the
+  snapshots of the marked channels and takes the emergency calls over; only then does it read the
+  index (32 reads), remove the snapshots of channels that are gone, read one snapshot per other
+  channel it does not know (about half a millisecond each, so 500 calls of two channels take about
+  half a second), and after the adoption remove those of channels nothing took over. A channel
+  leaves the index only once its snapshot is gone; a batch writes the index with its new channels
+  before the snapshots. A shard that cannot be read is not written until it has been read, and
+  what Asterisk did not take is tried again after five seconds. The generated `extensions.conf`
+  sets `clearglobalvars = no`, so a dialplan reload (any change of an extension, device or line)
+  keeps the snapshots. A snapshot is about 1.5 KB; a value may be
+  up to the body limit of Asterisk's HTTP server (over 16 KB, under 64 KB), and an index shard of
+  500 calls holds about 30 channel ids. The ARI client sends variables in the body, since the server
+  refuses a request line over 4 KB.
+- Every dialplan context could read a snapshot with `GLOBAL()`. The generated dialplan reads none,
+  phones run no dialplan functions of their own, and a snapshot holds no secret: ids, numbers and
+  names of the parties, times, counters and the application's state.
+- Up to 0.0.531 the snapshot was the channel variable `NPBX_ADOPT`. For one release the engine
+  still reads it when a channel has no global one, so an update from such a version keeps its
+  calls, and clears it then. It reads it only while the global `NPBX_ADOPTIDX_V` is not set: the
+  first engine with globals sets it, so after that start an old value left in a channel never
+  comes back. The emergency marks (`NPBX_EMERGENCY`) stay channel variables: they
+  are set in the originate or once when a call becomes an emergency call, when no playback runs on
+  its channels, and the orphan check reads them per channel without the engine's index.
 - At its first connect, before the orphan check, the engine reads the snapshots of the channels it
   does not know. It adopts a call when its bridge holds exactly the two channels, both are up, each
   channel's endpoint is the device or line the snapshot names, and every device is still known. It
@@ -340,9 +370,9 @@ adopts the calls it can rebuild instead of ending them (#2016):
   the companions of an adopted call at once and lets them `Resume` before their first `Changed`.
   They claim what runs on in Asterisk with `AdoptRecordingFor` and `AdoptSnoopFor`. The recorder
   does so with a running recording ([recording.md](recording.md#across-a-restart)).
-- The engine writes the snapshots outside its loop, one batch at a time per call; the writes that
-  wait meanwhile wait per channel, the latest value of each channel winning: Asterisk carries out a channel's variable writes after a playback on
-  that channel ends (a menu's greeting, a queue's prompt), and no other call waits for that.
+- The engine writes the snapshots outside its loop, one batch at a time; the writes that wait
+  meanwhile wait per channel, the latest value of each channel winning, so a removal is never
+  dropped for a write that does not name that channel.
 - A snapshot lives only while the call is in the state it describes: once the call leaves it (a
   parked call that comes back, a conference that ended, a talking call put on hold), the engine
   takes the snapshot off the channels, so a fresh engine never takes a call over as it was. A

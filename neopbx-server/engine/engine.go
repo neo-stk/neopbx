@@ -193,7 +193,9 @@ type Engine struct {
 	inbox   chan func()
 	done    chan struct{}
 	started atomic.Bool
-	// writesOut counts the snapshot writes out (writeSnapshot), for Sync.
+	// snaps keeps the calls' adoption snapshots (snapstore.go); writesOut
+	// counts its writes out, for Sync.
+	snaps     snapStore
 	writesOut atomic.Int64
 	// stopsOut counts the Asterisk requests sent outside the loop
 	// (recording stops, the SIP Call-ID reads) whose answer has not been
@@ -358,6 +360,7 @@ func New(cfg Config) (*Engine, error) {
 		runCtx:        context.Background(),
 	}
 	e.registerParking()
+	e.snaps.e = e
 	e.registerConferences()
 	e.registerDiscord()
 	return e, nil
@@ -604,6 +607,8 @@ func (e *Engine) handle(ev asterisk.Event) {
 		e.discordReconcile()
 		e.replaced = false
 		e.syncParkLamps()
+		// Snapshot writes that waited for the connection
+		e.snaps.next()
 		for _, fn := range e.connectWatchers {
 			fn()
 		}

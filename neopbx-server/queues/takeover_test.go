@@ -29,7 +29,7 @@ func (h *harness) snapshot(p *fake.Phone) string {
 		h.t.Fatal(err)
 	}
 	for _, id := range app.Channels {
-		if v, _ := h.ast.Variable(context.Background(), id, engine.AdoptVar); v != "" && strings.Contains(v, `"role":"caller"`) {
+		if v, _ := h.ast.GlobalVariable(context.Background(), engine.SnapshotVar(id)); v != "" && strings.Contains(v, `"role":"caller"`) {
 			return v
 		}
 	}
