@@ -103,8 +103,8 @@ func TestEmergencyGapFollowsTheEnginesOrder(t *testing.T) {
 func TestPlanLeavesOutWhatThePersonMayNotSee(t *testing.T) {
 	r := &engine.Routing{
 		Trunks: map[string]engine.Trunk{
-			"1": {ID: "1", Enabled: true, MainNumber: "+493023125000"},
-			"2": {ID: "2", Enabled: true, MainNumber: "+493023125200"},
+			"1": {ID: "1", Enabled: true, Outbound: true, MainNumber: "+493023125000"},
+			"2": {ID: "2", Enabled: true, Outbound: true, MainNumber: "+493023125200"},
 		},
 		Emergency: engine.EmergencyRoute{TrunkID: "1"},
 		DepartmentEmergency: map[string]engine.EmergencyRoute{
@@ -142,9 +142,9 @@ func TestPlanMarksOtherCompaniesLinesAsALastResort(t *testing.T) {
 	r := &engine.Routing{
 		MultiCompany: true,
 		Trunks: map[string]engine.Trunk{
-			"1": {ID: "1", Enabled: true, MainNumber: "+493023125100", Departments: map[string]int{"20": 0}},
-			"2": {ID: "2", Enabled: true, MainNumber: "+493023125200", Departments: map[string]int{"10": 0}},
-			"3": {ID: "3", Enabled: true, MainNumber: "+493023125300"},
+			"1": {ID: "1", Enabled: true, Outbound: true, MainNumber: "+493023125100", Departments: map[string]int{"20": 0}},
+			"2": {ID: "2", Enabled: true, Outbound: true, MainNumber: "+493023125200", Departments: map[string]int{"10": 0}},
+			"3": {ID: "3", Enabled: true, Outbound: true, MainNumber: "+493023125300"},
 		},
 		DepartmentEmergency: map[string]engine.EmergencyRoute{},
 	}

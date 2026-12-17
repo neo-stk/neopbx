@@ -198,6 +198,23 @@ export function emergencyLastResortText(
 }
 
 /**
+ * The lines of a route with outgoing calls off: the call takes them only
+ * when every other line failed (#1997). '' when there are none.
+ */
+export function emergencyOutgoingOffText(
+	route: Pick<EmergencyRoute, 'lines'>,
+	lineName: (id: string) => string,
+	t: Translate,
+	tn: TranslateCount
+): string {
+	const off = route.lines.filter((h) => h.outgoing_off);
+	if (!off.length) return '';
+	return tn('lines.emergency_outgoing_off_one', 'lines.emergency_outgoing_off_other', off.length, {
+		lines: emergencyLinesText({ lines: off }, lineName, t, tn)
+	});
+}
+
+/**
  * The lines of a route that cannot send the emergency caller ID, chosen
  * before that was refused: their calls show the line's own number (P42a).
  * '' when every line sends it.
@@ -221,10 +238,20 @@ export interface EmergencyStatement {
 	top: string;
 	/** What the top route says about other companies' lines; '' for none */
 	topLastResort: string;
+	/** The top route's lines with outgoing calls off, tried last; '' for none */
+	topOutgoingOff: string;
 	/** The top route's lines that show their own number; '' for none */
 	topHiding: string;
 	/** One sentence per department that has its own line or number, with what is missing */
-	departments: { id: string; name: string; text: string; lastResort: string; hiding: string; off: string }[];
+	departments: {
+		id: string;
+		name: string;
+		text: string;
+		lastResort: string;
+		outgoingOff: string;
+		hiding: string;
+		off: string;
+	}[];
 	/** The callers with a number of their own, one sentence each */
 	callers: { caller: EmergencyCaller; text: string }[];
 }
@@ -262,6 +289,7 @@ export function emergencyStatement(
 	return {
 		top,
 		topLastResort: top && server ? emergencyLastResortText(server, lineName, t, tn) : '',
+		topOutgoingOff: top && server ? emergencyOutgoingOffText(server, lineName, t, tn) : '',
 		topHiding: top && server ? emergencyHidingText(server, lineName, t, tn) : '',
 		departments: own
 			.filter((r) => r.lines.length)
@@ -275,6 +303,7 @@ export function emergencyStatement(
 						? t('lines.emergency_dept_number', { department: name, lines, number: phone(r.caller_id) })
 						: t('lines.emergency_dept_own', { department: name, lines }),
 					lastResort: emergencyLastResortText(r, lineName, t, tn),
+					outgoingOff: emergencyOutgoingOffText(r, lineName, t, tn),
 					hiding: emergencyHidingText(r, lineName, t, tn),
 					off: r.gap === 'trunk_off' ? t('lines.emergency_dept_off', { department: name }) : ''
 				};

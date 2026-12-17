@@ -371,6 +371,26 @@ func TestEmergencyRoutesTryTrunksThatHideTheCallerIDLast(t *testing.T) {
 			t.Errorf("engine order %q, want %q", got, want)
 		}
 
+		// With its outgoing calls off the carrying line is a last resort:
+		// it comes after the PPI line with outgoing calls on, with the
+		// engine up and in the failsafe alike (#1997).
+		f.tx(func(tx *store.Tx) error {
+			tr, err := GetTrunk(f.ctx, tx, carrying)
+			if err != nil {
+				return err
+			}
+			tr.Outbound = false
+			return f.s.UpdateTrunk(f.ctx, tx, tr, nil)
+		})
+		f.s.Changed()
+		want = idText(hidden) + "," + idText(carrying)
+		if got := ids(fill().Asterisk.Emergency.Route); got != want {
+			t.Errorf("failsafe route with the PAI line's outgoing calls off %q, want %q", got, want)
+		}
+		if got := decide(); got != want {
+			t.Errorf("engine order with the PAI line's outgoing calls off %q, want %q", got, want)
+		}
+
 		// A trunk switched off is left out before the order is made.
 		f.tx(func(tx *store.Tx) error {
 			tr, err := GetTrunk(f.ctx, tx, carrying)

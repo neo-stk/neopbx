@@ -75010,6 +75010,10 @@
           "last_resort": {
             "type": "boolean",
             "description": "True for a trunk of an emergency call that only other companies may use (multi-company mode): it is tried after every trunk the caller's company may use, and the emergency service may then see its number."
+          },
+          "outgoing_off": {
+            "type": "boolean",
+            "description": "True for a trunk of an emergency call whose outgoing calls are off and that nobody chose for emergency calls: it is tried only after every trunk with outgoing calls on. Left out when false."
           }
         }
       },
@@ -75261,6 +75265,10 @@
           "last_resort": {
             "type": "boolean",
             "description": "True in multi-company mode for a line only other companies may use: the call takes it after every line its company may use, and the emergency service may then see that line's number. Lines the person may not see carry it too."
+          },
+          "outgoing_off": {
+            "type": "boolean",
+            "description": "True for a line whose outgoing calls are off and that nobody chose for emergency calls: the call takes it only when every line with outgoing calls on failed. Lines the person may not see carry it too. Left out when false."
           },
           "hides_caller_id": {
             "type": "boolean",
