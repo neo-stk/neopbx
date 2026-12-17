@@ -122,7 +122,8 @@ its department's outbound rules and the trunks its department may use, and the c
 an extension called, that caller must be allowed to reach the number too, so a forward never opens
 what barring or a block closes. A meeting's dial-out counts as a call of the extension it dials for
 (`engine.Call.CallerExtensionID`). A forward never makes an emergency call, and the store refuses an
-emergency number as target or mobile number. A forward that may not go out ends the call:
+emergency number as target or mobile number with `forward_target_emergency`, and a help line with
+`forward_target_help_line`. A forward that may not go out ends the call:
 `barred`, `blocked` or `no_route`.
 
 ### Loops and depth

@@ -32,6 +32,8 @@ var (
 	ErrMessageInvalid     = &calling.Problem{Status: http.StatusBadRequest, Code: "status_message_invalid"}
 	ErrUntilInvalid       = &calling.Problem{Status: http.StatusBadRequest, Code: "status_until_invalid"}
 	ErrTargetInvalid      = &calling.Problem{Status: http.StatusBadRequest, Code: "forward_target_invalid"}
+	ErrTargetEmergency    = &calling.Problem{Status: http.StatusBadRequest, Code: "forward_target_emergency"}
+	ErrTargetHelpLine     = &calling.Problem{Status: http.StatusBadRequest, Code: "forward_target_help_line"}
 	ErrProfileInvalid     = &calling.Problem{Status: http.StatusBadRequest, Code: "status_profile_invalid"}
 	ErrHoursInvalid       = &calling.Problem{Status: http.StatusBadRequest, Code: "hours_invalid"}
 	ErrExceptionNotFound  = &calling.Problem{Status: http.StatusNotFound, Code: "forward_exception_not_found"}
@@ -742,7 +744,7 @@ func (s *Store) UpdateForwarding(ctx context.Context, tx *store.Tx, extensionID 
 	if ch.MobileNumber != nil {
 		n, err := normalNumber(ctx, tx, *ch.MobileNumber)
 		if err != nil {
-			return calling.ErrPhoneNumberInvalid
+			return refusedNumber(err, calling.ErrPhoneNumberInvalid)
 		}
 		ch.MobileNumber = &n
 	}
@@ -824,8 +826,18 @@ func (s *Store) UpdateForwarding(ctx context.Context, tx *store.Tx, extensionID 
 	return nil
 }
 
+// refusedNumber says why normalNumber refused a number: an emergency
+// number or a help line by name (#1402), anything else as other.
+func refusedNumber(err, other error) error {
+	if errors.Is(err, ErrTargetEmergency) || errors.Is(err, ErrTargetHelpLine) {
+		return err
+	}
+	return other
+}
+
 // normalNumber turns an outside number as people type it into E.164; ""
-// stays "".
+// stays "". An emergency number or a help line is refused with
+// ErrTargetEmergency or ErrTargetHelpLine.
 func normalNumber(ctx context.Context, q store.Querier, n string) (string, error) {
 	n = strings.TrimSpace(n)
 	if n == "" {
@@ -839,17 +851,28 @@ func normalNumber(ctx context.Context, q store.Querier, n string) (string, error
 	if err != nil {
 		return "", err
 	}
+	// A short emergency number ("112") is no E.164 number: it is named
+	// before the conversion would refuse it as just invalid.
+	dialled := strings.Map(func(r rune) rune {
+		if r == '+' || r == '*' || r == '#' || (r >= '0' && r <= '9') {
+			return r
+		}
+		return -1
+	}, n)
+	if _, ok := plan.Emergency(dialled); ok {
+		return "", ErrTargetEmergency
+	}
 	e, err := plan.Dialled(n, area)
 	if err != nil {
 		return "", err
 	}
 	if _, ok := plan.Emergency(plan.Format(e, numbering.FormatNational)); ok {
-		return "", errors.New("an emergency number")
+		return "", ErrTargetEmergency
 	}
 	if _, ok := plan.HelpLine(e); ok {
 		// A forwarding rule keeps its number where the console shows it;
 		// a help line's number is kept nowhere (decision P86).
-		return "", errors.New("a help line")
+		return "", ErrTargetHelpLine
 	}
 	return e, nil
 }
@@ -871,7 +894,7 @@ func checkTarget(ctx context.Context, q store.Querier, x calling.Extension, t *T
 	case KindExternal:
 		n, err := normalNumber(ctx, q, t.ID)
 		if err != nil || n == "" {
-			return ErrTargetInvalid
+			return refusedNumber(err, ErrTargetInvalid)
 		}
 		t.ID = n
 		return nil

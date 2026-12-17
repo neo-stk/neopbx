@@ -1172,7 +1172,7 @@ class _ExceptionSheetState extends ConsumerState<_ExceptionSheet> {
             _didError = msg;
           case 'hours_invalid':
             _hoursError = msg;
-          case 'forward_target_invalid':
+          case 'forward_target_invalid' || 'forward_target_emergency' || 'forward_target_help_line':
             _targetError = msg;
           default:
             _formError = msg;
