@@ -24,15 +24,23 @@ enum CarPlayTemplateBuilder {
         model: CarModelItem,
         maxItems: Int,
         maxTabs: Int,
+        scale: CGFloat = 2,
         onRow: @escaping (CarRowItem) -> Void,
         onButton: @escaping (CarButtonItem) -> Void
     ) -> CPTemplate {
         if model.tabs.isEmpty {
             let root = model.screen(model.rootScreenId) ?? CarModelItem.starting.screens[0]
-            return buildScreen(root, maxItems: maxItems, onRow: onRow, onButton: onButton)
+            return buildScreen(root, maxItems: maxItems, scale: scale, onRow: onRow, onButton: onButton)
         }
         return CPTabBarTemplate(
-            templates: buildTabs(model: model, maxItems: maxItems, maxTabs: maxTabs, onRow: onRow, onButton: onButton)
+            templates: buildTabs(
+                model: model,
+                maxItems: maxItems,
+                maxTabs: maxTabs,
+                scale: scale,
+                onRow: onRow,
+                onButton: onButton
+            )
         )
     }
 
@@ -40,12 +48,13 @@ enum CarPlayTemplateBuilder {
         model: CarModelItem,
         maxItems: Int,
         maxTabs: Int,
+        scale: CGFloat = 2,
         onRow: @escaping (CarRowItem) -> Void,
         onButton: @escaping (CarButtonItem) -> Void
     ) -> [CPTemplate] {
         return model.tabs.prefix(CarFormatting.clampTabCount(maxTabs)).map { tab in
             let screen = model.screen(tab.screenId) ?? CarScreenItem(id: tab.screenId, title: tab.title)
-            let template = buildScreen(screen, maxItems: maxItems, onRow: onRow, onButton: onButton)
+            let template = buildScreen(screen, maxItems: maxItems, scale: scale, onRow: onRow, onButton: onButton)
             template.tabTitle = tab.title
             template.tabImage = symbol(tab.icon)
             template.showsTabBadge = tab.badge
@@ -56,12 +65,16 @@ enum CarPlayTemplateBuilder {
     static func buildScreen(
         _ screen: CarScreenItem,
         maxItems: Int,
+        scale: CGFloat = 2,
         onRow: @escaping (CarRowItem) -> Void,
         onButton: @escaping (CarButtonItem) -> Void
     ) -> CPTemplate {
         switch screen.kind {
         case .list:
-            let list = CPListTemplate(title: screen.title, sections: sections(screen, maxItems: maxItems, onRow: onRow))
+            let list = CPListTemplate(
+                title: screen.title,
+                sections: sections(screen, maxItems: maxItems, scale: scale, onRow: onRow)
+            )
             list.emptyViewTitleVariants = [screen.emptyText]
             return list
         case .message:
@@ -95,6 +108,7 @@ enum CarPlayTemplateBuilder {
     static func sections(
         _ screen: CarScreenItem,
         maxItems: Int,
+        scale: CGFloat = 2,
         onRow: @escaping (CarRowItem) -> Void
     ) -> [CPListSection] {
         var left = CarFormatting.clampListLimit(maxItems)
@@ -107,7 +121,7 @@ enum CarPlayTemplateBuilder {
                 let item = CPListItem(
                     text: row.title,
                     detailText: row.texts.isEmpty ? nil : row.texts.joined(separator: ", "),
-                    image: symbol(row.icon)
+                    image: roundPicture(row.picture, scale: scale) ?? symbol(row.icon)
                 )
                 if row.screenId != nil {
                     item.accessoryType = .disclosureIndicator
@@ -123,6 +137,34 @@ enum CarPlayTemplateBuilder {
             out.append(CPListSection(items: items, header: section.title, sectionIndexTitle: nil))
         }
         return out
+    }
+
+    /// A colleague's picture cut round like the phone app's, filling a list item's image slot
+    /// (`CPListItem.maximumImageSize`, in points) at the car screen's [scale], so CarPlay need
+    /// not scale it; nil for none, one over 256 KB or one that does not decode.
+    static func roundPicture(_ data: Data?, scale: CGFloat) -> UIImage? {
+        guard let data, !data.isEmpty, data.count <= 256 * 1024, let image = UIImage(data: data) else { return nil }
+        let source = image.size
+        guard source.width > 0, source.height > 0 else { return nil }
+        let slot = CPListItem.maximumImageSize
+        let side = min(slot.width, slot.height)
+        guard side > 0 else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale > 0 ? scale : 2
+        format.opaque = false
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format)
+        return renderer.image { _ in
+            UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: side, height: side)).addClip()
+            // Fill the circle: the shorter side meets it, the longer one is cut off evenly.
+            let fill = side / min(source.width, source.height)
+            let drawn = CGSize(width: source.width * fill, height: source.height * fill)
+            image.draw(in: CGRect(
+                x: (side - drawn.width) / 2,
+                y: (side - drawn.height) / 2,
+                width: drawn.width,
+                height: drawn.height
+            ))
+        }
     }
 
     static func symbol(_ icon: CarIconKind) -> UIImage? {

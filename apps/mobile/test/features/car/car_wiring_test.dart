@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neopbx/app/router.dart';
@@ -13,6 +15,7 @@ import 'package:neopbx/features/recent/recent_providers.dart';
 import 'package:neopbx/features/recent/recent_repository.dart';
 import 'package:neopbx/features/settings/app_lock_guard.dart';
 import 'package:neopbx/features/status/status_repository.dart';
+import 'package:neopbx/features/team/pictures.dart';
 import 'package:neopbx/features/team/team_providers.dart';
 import 'package:neopbx/features/team/team_repository.dart';
 import 'package:neopbx/features/voicemail/voicemail_player.dart';
@@ -74,7 +77,7 @@ void main() {
   late _Source source;
   late FakeStatusRepository status;
 
-  Future<ProviderContainer> start(WidgetTester tester, {Locale? locale}) async {
+  Future<ProviderContainer> start(WidgetTester tester, {Locale? locale, List<Override> more = const []}) async {
     car = FakeCarBridge();
     calls = _Calls();
     source = _Source();
@@ -95,6 +98,7 @@ void main() {
           ref.onDispose(() => unawaited(repo.dispose()));
           return repo;
         }),
+        ...more,
       ],
     );
     container.listen(carServiceProvider, (_, _) {});
@@ -124,6 +128,37 @@ void main() {
     expect(s.status, isNotNull);
     expect(car.model!.tabs.map((t) => t.title), ['Favourites', 'Recent', 'Voicemail', 'More']);
     expect(car.donations.last.map((c) => c.name), contains('Jonas Weber'));
+  });
+
+  testWidgets("colleagues' pictures show on the car's rows (#1101)", (tester) async {
+    final asked = <String>[];
+    await start(
+      tester,
+      more: [
+        pictureDirectoryProvider.overrideWith(
+          (ref) async => const PictureDirectory(
+            systemId: 'fernhill',
+            versions: {'a201': 'v1', 'a202': 'v1', 'a300': 'v1'},
+            byNumber: {'201': 'a201', '202': 'a202', '300': 'a300'},
+          ),
+        ),
+        pictureBytesProvider.overrideWith((ref, r) async {
+          asked.add(r.accountId);
+          return Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]);
+        }),
+      ],
+    );
+    await connect(tester);
+    final recent = car.model!.screen(CarScreenIds.recent)!.items;
+    expect(recent.firstWhere((i) => i.title == 'Lea Brandt').picture, isNotNull);
+    expect(recent.firstWhere((i) => i.title == 'Nordlicht Bäckerei').picture, isNull);
+    final team = car.model!.screen(CarScreenIds.team)!.items;
+    expect(team.firstWhere((i) => i.title == 'Lea Brandt').picture, isNotNull);
+    final favourites = car.model!.screen(CarScreenIds.favourites)!.items;
+    expect(favourites.firstWhere((i) => i.title == 'Jonas Weber').picture, isNotNull);
+    // Only what the car shows first loads: Mira is in no favourite and no recent call.
+    expect(team.firstWhere((i) => i.title == 'Mira Novak').picture, isNull);
+    expect(asked, isNot(contains('a300')));
   });
 
   testWidgets('a person tapped on the car is called through the app', (tester) async {

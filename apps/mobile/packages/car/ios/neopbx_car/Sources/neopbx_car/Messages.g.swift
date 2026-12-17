@@ -267,6 +267,9 @@ struct WireCarItem: Hashable, CustomStringConvertible {
   var screenId: String? = nil
   /// Shown as chosen (the current status, the phone system in use).
   var selected: Bool
+  /// A person's picture (PNG or JPEG, 96 px), drawn round in place of the
+  /// icon; null for none.
+  var picture: FlutterStandardTypedData? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -278,6 +281,7 @@ struct WireCarItem: Hashable, CustomStringConvertible {
     let actionId: String? = nilOrValue(pigeonVar_list[4])
     let screenId: String? = nilOrValue(pigeonVar_list[5])
     let selected = pigeonVar_list[6] as! Bool
+    let picture: FlutterStandardTypedData? = nilOrValue(pigeonVar_list[7])
 
     return WireCarItem(
       id: id,
@@ -286,7 +290,8 @@ struct WireCarItem: Hashable, CustomStringConvertible {
       icon: icon,
       actionId: actionId,
       screenId: screenId,
-      selected: selected
+      selected: selected,
+      picture: picture
     )
   }
   func toList() -> [Any?] {
@@ -298,13 +303,14 @@ struct WireCarItem: Hashable, CustomStringConvertible {
       actionId,
       screenId,
       selected,
+      picture,
     ]
   }
   static func == (lhs: WireCarItem, rhs: WireCarItem) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.id, rhs.id) && MessagesPigeonInternal.deepEquals(lhs.title, rhs.title) && MessagesPigeonInternal.deepEquals(lhs.texts, rhs.texts) && MessagesPigeonInternal.deepEquals(lhs.icon, rhs.icon) && MessagesPigeonInternal.deepEquals(lhs.actionId, rhs.actionId) && MessagesPigeonInternal.deepEquals(lhs.screenId, rhs.screenId) && MessagesPigeonInternal.deepEquals(lhs.selected, rhs.selected)
+    return MessagesPigeonInternal.deepEquals(lhs.id, rhs.id) && MessagesPigeonInternal.deepEquals(lhs.title, rhs.title) && MessagesPigeonInternal.deepEquals(lhs.texts, rhs.texts) && MessagesPigeonInternal.deepEquals(lhs.icon, rhs.icon) && MessagesPigeonInternal.deepEquals(lhs.actionId, rhs.actionId) && MessagesPigeonInternal.deepEquals(lhs.screenId, rhs.screenId) && MessagesPigeonInternal.deepEquals(lhs.selected, rhs.selected) && MessagesPigeonInternal.deepEquals(lhs.picture, rhs.picture)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -316,10 +322,11 @@ struct WireCarItem: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: actionId, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: screenId, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: selected, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: picture, hasher: &hasher)
   }
 
   public var description: String {
-    return "WireCarItem(id: \(String(describing: id)), title: \(String(describing: title)), texts: \(String(describing: texts)), icon: \(String(describing: icon)), actionId: \(String(describing: actionId)), screenId: \(String(describing: screenId)), selected: \(String(describing: selected)))"
+    return "WireCarItem(id: \(String(describing: id)), title: \(String(describing: title)), texts: \(String(describing: texts)), icon: \(String(describing: icon)), actionId: \(String(describing: actionId)), screenId: \(String(describing: screenId)), selected: \(String(describing: selected)), picture: \(String(describing: picture)))"
   }
 }
 

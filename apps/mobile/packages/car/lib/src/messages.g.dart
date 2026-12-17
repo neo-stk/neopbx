@@ -164,6 +164,7 @@ class WireCarItem {
     this.actionId,
     this.screenId,
     required this.selected,
+    this.picture,
   });
 
   String id;
@@ -184,8 +185,12 @@ class WireCarItem {
   /// Shown as chosen (the current status, the phone system in use).
   bool selected;
 
+  /// A person's picture (PNG or JPEG, 96 px), drawn round in place of the
+  /// icon; null for none.
+  Uint8List? picture;
+
   List<Object?> _toList() {
-    return <Object?>[id, title, texts, icon, actionId, screenId, selected];
+    return <Object?>[id, title, texts, icon, actionId, screenId, selected, picture];
   }
 
   Object encode() {
@@ -202,6 +207,7 @@ class WireCarItem {
       actionId: result[4] as String?,
       screenId: result[5] as String?,
       selected: result[6]! as bool,
+      picture: result[7] as Uint8List?,
     );
   }
 
@@ -220,7 +226,8 @@ class WireCarItem {
         _deepEquals(icon, other.icon) &&
         _deepEquals(actionId, other.actionId) &&
         _deepEquals(screenId, other.screenId) &&
-        _deepEquals(selected, other.selected);
+        _deepEquals(selected, other.selected) &&
+        _deepEquals(picture, other.picture);
   }
 
   @override
@@ -229,7 +236,7 @@ class WireCarItem {
 
   @override
   String toString() {
-    return 'WireCarItem(id: $id, title: $title, texts: $texts, icon: $icon, actionId: $actionId, screenId: $screenId, selected: $selected)';
+    return 'WireCarItem(id: $id, title: $title, texts: $texts, icon: $icon, actionId: $actionId, screenId: $screenId, selected: $selected, picture: $picture)';
   }
 }
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx_car/neopbx_car.dart';
@@ -102,6 +103,25 @@ void main() {
       wire.screens.firstWhere((s) => s.id == 'favourites').sections.expand((s) => s.items).first.title,
       'Weekly team call',
     );
+  });
+
+  test("a colleague's picture goes to the car with their row (#1101)", () async {
+    final picture = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]);
+    bridge.update(
+      withState(
+        sampleState,
+        favourites: [CarPerson(id: '201', name: 'Jonas Weber', number: '201', picture: picture)],
+        meetings: const [],
+      ),
+    );
+    await bridge.start();
+    await bridge.flush();
+    final row = host.models.single.screens
+        .firstWhere((s) => s.id == 'favourites')
+        .sections
+        .expand((s) => s.items)
+        .single;
+    expect(row.picture, same(picture));
   });
 
   test('only actions the car was given come through, as commands', () async {

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neopbx_car/neopbx_car.dart';
 
@@ -70,6 +72,47 @@ void main() {
       expect(s.items, isEmpty);
       expect(s.emptyText, 'No favourites yet');
     });
+  });
+
+  test("a colleague's picture goes with their rows in favourites, team and recent (#1101)", () {
+    final picture = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]);
+    final jonasWithPicture = CarPerson(
+      id: jonas.id,
+      name: jonas.name,
+      number: jonas.number,
+      presence: jonas.presence,
+      picture: picture,
+    );
+    final s = CarState(
+      favourites: [jonasWithPicture, lea],
+      team: [jonasWithPicture],
+      recent: [
+        CarRecentCall(
+          id: 'c1',
+          name: 'Jonas Weber',
+          number: '201',
+          kind: CarCallKind.outgoing,
+          time: '09:12',
+          picture: picture,
+        ),
+        sampleState.recent[1],
+      ],
+    );
+    final m = build(s);
+    expect(m.screen(CarScreenIds.favourites)!.item('f:201')!.picture, same(picture));
+    expect(m.screen(CarScreenIds.favourites)!.item('f:202')!.picture, isNull);
+    expect(m.screen(CarScreenIds.team)!.item('c:201')!.picture, same(picture));
+    expect(m.screen(CarScreenIds.team)!.item('c:201')!.texts, [
+      'Free, 201',
+    ], reason: 'the text still says the presence');
+    expect(m.screen(CarScreenIds.recent)!.items.firstWhere((i) => i.id == 'r:c1').picture, same(picture));
+    expect(m.screen(CarScreenIds.recent)!.items.firstWhere((i) => i.id == 'r:c2').picture, isNull);
+    // A picture that comes later is a change the car is sent again.
+    final row = m.screen(CarScreenIds.favourites)!.item('f:201')!;
+    expect(
+      row == CarItem(id: row.id, title: row.title, texts: row.texts, icon: row.icon, actionId: row.actionId),
+      isFalse,
+    );
   });
 
   group('recent', () {

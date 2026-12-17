@@ -50,7 +50,8 @@ class CarScreensTest {
         action: String? = null,
         screen: String? = null,
         icon: WireCarIcon = WireCarIcon.CALL,
-    ) = WireCarItem(id = id, title = title, texts = texts, icon = icon, actionId = action, screenId = screen, selected = false)
+        picture: ByteArray? = null,
+    ) = WireCarItem(id = id, title = title, texts = texts, icon = icon, actionId = action, screenId = screen, selected = false, picture = picture)
 
     private fun list(id: String, title: String, vararg sections: WireCarSection, empty: String = "Nothing") = WireCarScreen(
         id = id,
@@ -172,6 +173,31 @@ class CarScreensTest {
         assertEquals("Free, 201", rows[0].texts.single().toString())
         assertTrue(rows[1].isBrowsable)
         assertEquals(Action.APP_ICON, template.headerAction)
+    }
+
+    @Test
+    fun aColleaguesPictureShowsRoundInPlaceOfTheIcon() {
+        val png = java.io.ByteArrayOutputStream().also {
+            android.graphics.Bitmap.createBitmap(12, 8, android.graphics.Bitmap.Config.ARGB_8888)
+                .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }.toByteArray()
+        store.updateModel(
+            model(
+                favourites = listOf(
+                    item("f:201", "Jonas Weber", action = "call|201|", picture = png),
+                    item("f:203", "Mia Kraus", action = "call|203|"),
+                ),
+            ),
+        )
+        val rows = rows(tabContent(root()))
+        assertEquals(Row.IMAGE_TYPE_SMALL, rows[0].rowImageType)
+        assertNotNull(rows[0].image)
+        // No picture: the icon as before. (Robolectric's bitmap decoder takes any bytes, so a
+        // picture that does not decode is left to the device.)
+        assertEquals(Row.IMAGE_TYPE_ICON, rows[1].rowImageType)
+        assertNotNull(CarPictures.round(png))
+        assertNull(CarPictures.round(ByteArray(300 * 1024)))
+        assertNull(CarPictures.round(ByteArray(0)))
     }
 
     @Test

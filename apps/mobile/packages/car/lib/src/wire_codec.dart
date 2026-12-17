@@ -32,6 +32,7 @@ WireCarScreen _screen(CarScreen s) => WireCarScreen(
               actionId: i.actionId,
               screenId: i.screenId,
               selected: i.selected,
+              picture: i.picture,
             ),
         ],
       ),

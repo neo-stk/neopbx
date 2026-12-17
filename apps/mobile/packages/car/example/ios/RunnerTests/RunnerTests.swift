@@ -18,6 +18,8 @@ private final class FakeCarPlayInterfaceController: CarPlayInterfaceControlling 
         return (rootTemplate == nil ? 0 : 1) + pushedTemplates.count
     }
 
+    var displayScale: CGFloat = 3
+
     func setRoot(_ template: CPTemplate, animated: Bool) {
         rootTemplate = template
         pushedTemplates.removeAll()
@@ -237,6 +239,47 @@ struct RunnerTests {
         #expect(state.maxListItems == 6)
         coordinator.updateDrivingRestriction(false)
         #expect(store.currentDrivingState().driving == false)
+    }
+
+    @Test func aColleaguesPictureShowsRoundInPlaceOfTheSymbol() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let png = try #require(UIGraphicsImageRenderer(size: CGSize(width: 12, height: 8), format: format).image { context in
+            UIColor.systemBlue.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 12, height: 8))
+        }.pngData())
+        let screen = CarScreenItem(id: "favourites", title: "Favourites", sections: [CarSectionItem(rows: [
+            CarRowItem(id: "f:201", title: "Jonas Weber", icon: .person, actionId: "call|201|", picture: png),
+            CarRowItem(id: "f:202", title: "Lea Brandt", icon: .person, actionId: "call|202|", picture: Data([1, 2, 3])),
+        ])])
+        let items = CarPlayTemplateBuilder.sections(screen, maxItems: 6, scale: 3, onRow: { _ in }).flatMap(\.items)
+        let firstItem = try #require(items.first as? CPListItem)
+        let withPicture = try #require(firstItem.image)
+        // The item's whole image slot in points; CPListItem hands its image back at the
+        // phone screen's scale, so the scale is checked on the drawing below
+        let slot = CPListItem.maximumImageSize
+        let side = min(slot.width, slot.height)
+        #expect(withPicture.size == CGSize(width: side, height: side))
+        // Drawn at the car screen's scale: that many pixels for each point
+        let atTwo = try #require(CarPlayTemplateBuilder.roundPicture(png, scale: 2))
+        #expect(atTwo.size == CGSize(width: side, height: side))
+        #expect(atTwo.scale == 2)
+        #expect(atTwo.cgImage?.width == Int(side * 2))
+        // A picture that does not decode: the symbol as before.
+        #expect((items.last as? CPListItem)?.image != nil)
+        #expect(CarPlayTemplateBuilder.roundPicture(Data([1, 2, 3]), scale: 3) == nil)
+        #expect(CarPlayTemplateBuilder.roundPicture(Data(count: 300 * 1024), scale: 3) == nil)
+        // The coordinator draws at the connected car screen's scale, not the phone's
+        let coordinator = CarPlaySceneCoordinator(
+            configuration: .enabled,
+            store: CarDataStore(),
+            maxItemsProvider: { 6 },
+            maxTabsProvider: { 5 }
+        )
+        let controller = FakeCarPlayInterfaceController()
+        controller.displayScale = 2
+        coordinator.connect(interfaceController: controller, initialDrivingRestricted: false)
+        #expect(coordinator.pictureScale == 2)
     }
 
     @Test func rowsSendTheirActionOrOpenTheirScreenWithinTheDepth() {

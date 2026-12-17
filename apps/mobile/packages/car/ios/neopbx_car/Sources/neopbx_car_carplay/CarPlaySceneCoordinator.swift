@@ -10,6 +10,8 @@ import neopbx_car
 /// without a CarPlay screen.
 protocol CarPlayInterfaceControlling: AnyObject {
     var templateDepth: Int { get }
+    /// The car screen's scale, which pictures are drawn at (not the phone's).
+    var displayScale: CGFloat { get }
     func setRoot(_ template: CPTemplate, animated: Bool)
     func push(_ template: CPTemplate, animated: Bool)
     func popToRoot(animated: Bool)
@@ -25,6 +27,11 @@ final class LiveCarPlayInterfaceController: CarPlayInterfaceControlling {
 
     var templateDepth: Int {
         return controller.templates.count
+    }
+
+    var displayScale: CGFloat {
+        let scale = controller.carTraitCollection.displayScale
+        return scale > 0 ? scale : 2
     }
 
     func setRoot(_ template: CPTemplate, animated: Bool) {
@@ -159,6 +166,7 @@ final class CarPlaySceneCoordinator {
         let template = CarPlayTemplateBuilder.buildScreen(
             screen,
             maxItems: maxItemsProvider(),
+            scale: pictureScale,
             onRow: { [weak self] row in self?.tap(row) },
             onButton: { [weak self] button in self?.store.dispatchAction(button.actionId, origin: .carPlay) }
         )
@@ -185,6 +193,7 @@ final class CarPlaySceneCoordinator {
             model: model,
             maxItems: maxItemsProvider(),
             maxTabs: maxTabsProvider(),
+            scale: pictureScale,
             onRow: { [weak self] row in self?.tap(row) },
             onButton: { [weak self] button in self?.store.dispatchAction(button.actionId, origin: .carPlay) }
         )
@@ -200,17 +209,26 @@ final class CarPlaySceneCoordinator {
             model: model,
             maxItems: maxItemsProvider(),
             maxTabs: maxTabsProvider(),
+            scale: pictureScale,
             onRow: { [weak self] row in self?.tap(row) },
             onButton: { [weak self] button in self?.store.dispatchAction(button.actionId, origin: .carPlay) }
         )
     }
 
+    /// The scale pictures are drawn at: the connected car screen's.
+    var pictureScale: CGFloat {
+        return interfaceController?.displayScale ?? 2
+    }
+
     private func update(_ template: CPTemplate, with screen: CarScreenItem) {
         if let list = template as? CPListTemplate, screen.kind == .list {
             list.updateSections(
-                CarPlayTemplateBuilder.sections(screen, maxItems: maxItemsProvider(), onRow: { [weak self] row in
-                    self?.tap(row)
-                })
+                CarPlayTemplateBuilder.sections(
+                    screen,
+                    maxItems: maxItemsProvider(),
+                    scale: pictureScale,
+                    onRow: { [weak self] row in self?.tap(row) }
+                )
             )
         } else if let info = template as? CPInformationTemplate, screen.kind == .pane {
             info.items = CarPlayTemplateBuilder.informationItems(screen)

@@ -206,6 +206,7 @@ class _Builder {
         texts: texts,
         icon: _presenceIcon(p.presence, fallback: CarIcon.person),
         screenId: CarScreenIds.person(key),
+        picture: p.picture,
       );
     }
     return CarItem(
@@ -214,6 +215,7 @@ class _Builder {
       texts: texts,
       icon: _presenceIcon(p.presence, fallback: CarIcon.call),
       actionId: p.number.isEmpty ? null : CallNumber(p.number, name: p.name).id,
+      picture: p.picture,
     );
   }
 
@@ -277,6 +279,7 @@ class _Builder {
         CarCallKind.outgoing => CarIcon.callOutgoing,
       },
       actionId: c.number.isEmpty ? null : CallNumber(c.number, name: c.name).id,
+      picture: c.picture,
     );
   }
 

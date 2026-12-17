@@ -3,6 +3,7 @@
 // and does what the driver asks from the car's screen or by voice. Everything
 // else of the car is in packages/car.
 import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:audio_session/audio_session.dart';
@@ -31,6 +32,7 @@ import '../settings/app_lock_guard.dart';
 import '../settings/settings_providers.dart';
 import '../status/status_repository.dart';
 import '../status/status_view.dart';
+import '../team/pictures.dart';
 import '../team/team_models.dart';
 import '../team/team_providers.dart';
 import '../voicemail/voicemail_models.dart';
@@ -209,9 +211,21 @@ final carStateProvider = Provider<CarState>((ref) {
   final time = _Clock(language);
   final team = ref.watch(teamProvider).value?.snapshot;
   final colleagues = team?.colleagues ?? const <TeamColleague>[];
+  // Colleagues' pictures (#1101) for the rows the car shows first, the
+  // favourites and the latest calls; the team list takes those in hand.
+  final pictures = <String, Uint8List>{};
+  Uint8List? pictureOf(String number) {
+    if (number.isEmpty) return null;
+    final p = ref.watch(personPictureProvider((accountId: null, number: number, small: true)));
+    if (p != null) pictures[number] = p;
+    return p;
+  }
+
+  var favouriteCount = 0;
   final favourites = [
     for (final c in colleagues)
-      if (team!.favouriteIds.contains(c.extensionId)) _person(c),
+      if (team!.favouriteIds.contains(c.extensionId))
+        _person(c, picture: favouriteCount++ < CarLimits.maxListItems ? pictureOf(c.number) : null),
   ];
   final recent = ref.watch(recentListProvider).value?.items ?? const <RecentCallItem>[];
   final seen = ref.watch(missedCallsSeenProvider).value;
@@ -221,6 +235,22 @@ final carStateProvider = Provider<CarState>((ref) {
   final notes = ref.watch(_meetingNotesProvider);
   final status = ref.watch(myStatusProvider).value;
   final contacts = ref.watch(_contactsProvider).value ?? const <ContactRecord>[];
+  final carRecent = [
+    for (final (i, c) in recent.take(40).indexed)
+      CarRecentCall(
+        id: c.id,
+        name: c.name.isNotEmpty ? c.name : formatNumber(c.number),
+        number: c.canCallBack ? c.callbackNumber : '',
+        kind: switch (c.kind) {
+          RecentCallKind.missed => CarCallKind.missed,
+          RecentCallKind.incoming => CarCallKind.incoming,
+          RecentCallKind.outgoing => CarCallKind.outgoing,
+        },
+        time: time.when(c.startedAt),
+        unseen: c.kind == RecentCallKind.missed && (seen == null || c.startedAt.isAfter(seen)),
+        picture: i < CarLimits.maxListItems && !c.fax ? pictureOf(c.number) : null,
+      ),
+  ];
   final appL10n = lookupAppLocalizations(Locale(language.split('_').first));
 
   return CarState(
@@ -228,7 +258,7 @@ final carStateProvider = Provider<CarState>((ref) {
     systems: carSystems,
     notice: notice,
     favourites: favourites,
-    team: [for (final c in colleagues.take(100)) _person(c)],
+    team: [for (final c in colleagues.take(100)) _person(c, picture: pictures[c.number])],
     contacts: [
       for (final c in contacts.take(100))
         if (c.numbers.isNotEmpty)
@@ -240,21 +270,7 @@ final carStateProvider = Provider<CarState>((ref) {
             detail: c.company.isEmpty ? null : c.company,
           ),
     ],
-    recent: [
-      for (final c in recent.take(40))
-        CarRecentCall(
-          id: c.id,
-          name: c.name.isNotEmpty ? c.name : formatNumber(c.number),
-          number: c.canCallBack ? c.callbackNumber : '',
-          kind: switch (c.kind) {
-            RecentCallKind.missed => CarCallKind.missed,
-            RecentCallKind.incoming => CarCallKind.incoming,
-            RecentCallKind.outgoing => CarCallKind.outgoing,
-          },
-          time: time.when(c.startedAt),
-          unseen: c.kind == RecentCallKind.missed && (seen == null || c.startedAt.isAfter(seen)),
-        ),
-    ],
+    recent: carRecent,
     voicemails: [
       for (final m in vm?.messages ?? const <VoicemailEntry>[])
         CarVoicemail(
@@ -398,13 +414,14 @@ CarCall? _carCall(CallViewState? s) {
   );
 }
 
-CarPerson _person(TeamColleague c) => CarPerson(
+CarPerson _person(TeamColleague c, {Uint8List? picture}) => CarPerson(
   id: c.extensionId,
   name: c.name,
   number: c.number,
   otherNumbers: [for (final n in c.extraNumbers) CarNumber(label: n.label, number: formatNumber(n.number))],
   presence: c.ringing ? CarPresence.ringing : _presence(c.presenceKind),
   detail: c.departmentName.isEmpty ? null : c.departmentName,
+  picture: picture,
 );
 
 CarPresence _presence(PresenceKind kind) => switch (kind) {
