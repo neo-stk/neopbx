@@ -79,6 +79,13 @@ type app struct {
 	// record, for the path of steps that ran after the call ended.
 	segment   int
 	afterCall string
+	// outside is set once the flow holds anything the caller entered or
+	// that came from outside (an input, a request, a lookup, speech), or
+	// anything computed from it: such a flow is not handed over a restart
+	// (#2016).
+	outside bool
+	// call is the call in the flow, for its takeover snapshot.
+	call *engine.Call
 }
 
 func (a *app) Name() string { return "call_flow" }
@@ -95,6 +102,7 @@ func (a *app) trace(c *engine.Call, event, port, detail string) {
 }
 
 func (a *app) Enter(c *engine.Call) {
+	a.call = c
 	// The music of a transfer or a parked call stops: the caller hears the
 	// flow alone
 	c.StopBridgeMusic()
@@ -821,6 +829,8 @@ func safeName(s string) string {
 }
 
 func (a *app) Event(c *engine.Call, leg *engine.Leg, ev asterisk.Event) {
+	// Where the call is in the flow holds across a restart (#2016)
+	defer c.SnapshotChanged()
 	if (a.st == stDone && a.next == nil) || a.expire(c) {
 		return
 	}
@@ -953,6 +963,7 @@ func (a *app) finishInput(c *engine.Call, cfg *InputConfig) {
 		a.leave(c, "invalid", digits)
 		return
 	}
+	a.outside = true
 	if err := a.set(c, cfg.Variable, expr.Str(digits)); err != nil {
 		// A number variable that cannot take the digits (too many for a
 		// number) counts as an invalid entry.
@@ -1009,6 +1020,7 @@ func (a *app) expire(c *engine.Call) bool {
 }
 
 func (a *app) Timer(c *engine.Call, name string) {
+	defer c.SnapshotChanged()
 	if a.st == stDone || a.expire(c) {
 		return
 	}
@@ -1553,6 +1565,7 @@ func (a *app) httpDone(c *engine.Call, cfg *HTTPConfig, res Response) {
 		return
 	}
 	a.trace(c, "request", "", "status "+strconv.Itoa(res.Status))
+	a.outside = true
 	if err := a.set(c, cfg.Status, expr.Num(float64(res.Status))); err != nil {
 		a.fail(c, err)
 		return
@@ -1637,6 +1650,7 @@ func (a *app) lookup(c *engine.Call, cfg *LookupConfig) {
 			a.leave(c, "not_found", number)
 			return
 		}
+		a.outside = true
 		if err := a.set(c, cfg.NameVariable, expr.Str(out.r.Name)); err != nil {
 			a.fail(c, err)
 			return
@@ -2083,6 +2097,7 @@ func (a *app) recordingDone(c *engine.Call, name string, d time.Duration) {
 					a.leave(c, "no_match", "")
 					return
 				}
+				a.outside = true
 				if err := a.set(c, cfg.Variable, expr.Str(x)); err != nil {
 					a.fail(c, err)
 					return
