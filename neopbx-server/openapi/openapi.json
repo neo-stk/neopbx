@@ -86166,6 +86166,7 @@
               "route_points",
               "voicemail",
               "fax",
+              "chat",
               "reports",
               "accounts",
               "security",
