@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "Nazwa komunikatu jest nieprawidłowa lub komunikatów oczekiwania jest więcej niż 15.",
     "queue_strategy_invalid": "Wybierz strategię, eskalację i zerowanie liczników z list.",
     "queue_supervisor_invalid": "Każdy nadzorca musi być numerem wewnętrznym, w trybie wielu firm z działu kolejki.",
+    "queue_supervisor_mails_invalid": "Wybierz każdy e-mail najwyżej raz, z listy.",
     "queue_timing_invalid": "Czas lub limit kolejki jest poza zakresem.",
     "reason_required": "Podaj powód o długości do 200 znaków.",
     "recording_action_invalid": "Podaj start, pause, resume lub stop.",
@@ -8451,6 +8452,13 @@
     "log_out_all": "Wyloguj wszędzie",
     "logged_in": "Zalogowany",
     "logged_in_to": "Zalogowany w {name}",
+    "mails_abandoned": "Dzwoniącym, który rozłączył się podczas oczekiwania",
+    "mails_agent_logged_out": "Agencie wylogowanym po nieodebranych połączeniach",
+    "mails_callback_booked": "Zarezerwowanym oddzwonieniu",
+    "mails_callback_failed": "Nieudanym oddzwonieniu",
+    "mails_hint": "Oczekujący dzwoniący są wysyłani co 15 minut w jednym e-mailu. Nadzorcy bez adresu e-mail nie dostają żadnego.",
+    "mails_sla_breached": "Dzwoniącym czekającym dłużej niż SLA",
+    "mails_title": "Wysyłaj e-mail do nadzorców o",
     "max_callers": "Najwięcej czekających",
     "max_wait_seconds": "Najdłuższe oczekiwanie (sekundy)",
     "mine_empty": "Twój numer wewnętrzny nie jest agentem żadnej kolejki.",
@@ -9514,6 +9522,29 @@
         "ignore": "Jeśli to nie Ty, zignoruj tę wiadomość. Twoje hasło pozostaje bez zmian.",
         "lead": "Ktoś poprosił o zresetowanie hasła dla {username}. Jeśli to Ty, wybierz nowe hasło za pomocą tego linku.",
         "subject": "Zresetuj hasło"
+      },
+      "queue_agent_logout": {
+        "action": "Otwórz widok na żywo",
+        "lead": "{agent} przegapił zbyt wiele połączeń z {queue} z rzędu i został wylogowany o {time}. Limit kolejki to {count}.",
+        "subject": "{agent} został wylogowany z {queue}"
+      },
+      "queue_callback_booked": {
+        "action": "Otwórz widok na żywo",
+        "lead": "{caller} poprosił o oddzwonienie zamiast czekać w {queue} ({time}). Kolejka oddzwoni, gdy nadejdzie jego kolej.",
+        "subject": "Zarezerwowano oddzwonienie w {queue}"
+      },
+      "queue_callback_failed": {
+        "action": "Otwórz widok na żywo",
+        "lead": "Agent kolejki {queue} odebrał oddzwonienie, ale {caller} nie odebrał ({time}). Oddzwoń samodzielnie.",
+        "subject": "Oddzwonienie do {caller} nie powiodło się"
+      },
+      "queue_digest": {
+        "abandoned": "Rozłączyli się podczas oczekiwania:",
+        "action": "Otwórz widok na żywo",
+        "line": "{caller}, czekał {wait}, {time}",
+        "sla": "Czekali dłużej niż {seconds} s:",
+        "subject": "Dzwoniący do sprawdzenia w {queue}",
+        "withheld": "Numer zastrzeżony"
       },
       "recording_storage": {
         "action": "Otwórz ustawienia nagrywania",

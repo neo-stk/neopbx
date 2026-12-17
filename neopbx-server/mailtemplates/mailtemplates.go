@@ -56,7 +56,8 @@ var placeholder = regexp.MustCompile(`\{([a-z_]+)\}`)
 // in. Every other template, those added later included, is a sign-in
 // mail's.
 var notSignIn = []string{"backup_failed", "fax_failed", "fax_forwarded", "fax_mail_refused", "fax_received", "fax_sent",
-	"live_chat", "recording_storage", "system_alert", "test", "voicemail", "voicemail_quota"}
+	"live_chat", "queue_agent_logout", "queue_callback_booked", "queue_callback_failed", "queue_digest", "recording_storage",
+	"system_alert", "test", "voicemail", "voicemail_quota"}
 
 // SignIn reports whether the template's texts go into the mails of
 // signing in (decision P148a); "common" does, as every mail uses it.
@@ -295,6 +296,7 @@ var sample = map[string]string{
 	"host": "pbx.fernhill-it.example", "version": "1.2.0", "address": "203.0.113.7",
 	"email": "mia.weber@fernhill-it.example", "provider": "Fernhill Login", "admin": "Olivia Berg", "subject": "Order 4711",
 	"setting": "directory connection", "cause": "Fernhill Login",
+	"queue": "700 Support", "agent": "Lukas Meyer (203)", "wait": "2:15", "seconds": "60",
 }
 
 // Sample is a variable's value in a preview.

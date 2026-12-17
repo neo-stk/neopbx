@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "アナウンス名が無効か、待機中アナウンスが15件を超えています。",
     "queue_strategy_invalid": "一覧から戦略、エスカレーション、カウンターのリセットを選んでください。",
     "queue_supervisor_invalid": "スーパーバイザーは内線である必要があります。マルチカンパニーモードではキューの部署の内線です。",
+    "queue_supervisor_mails_invalid": "各メールはリストから1回まで選んでください。",
     "queue_timing_invalid": "キューの時間または上限が範囲外です。",
     "reason_required": "理由を200文字以内で入力してください。",
     "recording_action_invalid": "start、pause、resume、stop のいずれかを指定してください。",
@@ -8451,6 +8452,13 @@
     "log_out_all": "すべてからログアウト",
     "logged_in": "ログイン中",
     "logged_in_to": "{name} にログイン中",
+    "mails_abandoned": "待機中に電話を切る発信者",
+    "mails_agent_logged_out": "不在着信の後にログアウトされたエージェント",
+    "mails_callback_booked": "予約されたコールバック",
+    "mails_callback_failed": "失敗したコールバック",
+    "mails_hint": "待機中の発信者は15分ごとに1通のメールで送られます。メールアドレスのないスーパーバイザーには届きません。",
+    "mails_sla_breached": "SLAより長く待つ発信者",
+    "mails_title": "スーパーバイザーにメールする内容",
     "max_callers": "最大待機発信者数",
     "max_wait_seconds": "最大待ち時間（秒）",
     "mine_empty": "あなたの内線はどのキューのエージェントでもありません。",
@@ -9512,6 +9520,29 @@
         "ignore": "心当たりがない場合は、このメールを無視してください。パスワードは変わりません。",
         "lead": "{username} のパスワードのリセットが依頼されました。ご自身の依頼であれば、このリンクで新しいパスワードを決めてください。",
         "subject": "パスワードのリセット"
+      },
+      "queue_agent_logout": {
+        "action": "ライブボードを開く",
+        "lead": "{agent}は{queue}の通話を続けて取り損ねたため、{time}にログアウトされました。キューの上限は{count}です。",
+        "subject": "{agent}が{queue}からログアウトされました"
+      },
+      "queue_callback_booked": {
+        "action": "ライブボードを開く",
+        "lead": "{caller}は{queue}で待つ代わりにコールバックを希望しました（{time}）。順番が来たらキューが折り返します。",
+        "subject": "{queue}でコールバックが予約されました"
+      },
+      "queue_callback_failed": {
+        "action": "ライブボードを開く",
+        "lead": "{queue}のエージェントがコールバックを受けましたが、{caller}は応答しませんでした（{time}）。ご自身で折り返してください。",
+        "subject": "{caller}へのコールバックに失敗しました"
+      },
+      "queue_digest": {
+        "abandoned": "待機中に切った発信者:",
+        "action": "ライブボードを開く",
+        "line": "{caller}、待ち時間 {wait}、{time}",
+        "sla": "{seconds}秒より長く待った発信者:",
+        "subject": "{queue}で確認が必要な発信者",
+        "withheld": "非通知"
       },
       "recording_storage": {
         "action": "録音設定を開く",

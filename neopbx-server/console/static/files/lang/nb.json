@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "Et navn på en melding er ugyldig, eller det er mer enn 15 ventemeldinger.",
     "queue_strategy_invalid": "Velg en strategi, en eskalering og en nullstilling av tellere fra listene.",
     "queue_supervisor_invalid": "Hver veileder må være et internnummer, i flerfirmamodus et fra køens avdeling.",
+    "queue_supervisor_mails_invalid": "Velg hver e-post høyst én gang, fra listen.",
     "queue_timing_invalid": "En tid eller grense for køen er utenfor området.",
     "reason_required": "Oppgi en begrunnelse på maksimalt 200 tegn.",
     "recording_action_invalid": "Angi start, pause, resume eller stop.",
@@ -8451,6 +8452,13 @@
     "log_out_all": "Logg ut av alle",
     "logged_in": "Logget inn",
     "logged_in_to": "Logget inn i {name}",
+    "mails_abandoned": "En innringer som legger på mens de venter",
+    "mails_agent_logged_out": "En agent logget ut etter tapte anrop",
+    "mails_callback_booked": "En booket tilbakeringing",
+    "mails_callback_failed": "En mislykket tilbakeringing",
+    "mails_hint": "Ventende innringere sendes hvert 15. minutt i én e-post. Veiledere uten e-postadresse får ingen.",
+    "mails_sla_breached": "En innringer som venter lenger enn SLA",
+    "mails_title": "Send e-post til veiledere om",
     "max_callers": "Flest ventende innringere",
     "max_wait_seconds": "Lengste ventetid (sekunder)",
     "mine_empty": "Internnummeret ditt er ikke agent i noen kø.",
@@ -9512,6 +9520,29 @@
         "ignore": "Hvis det ikke var deg, kan du se bort fra denne e-posten. Passordet ditt forblir som det er.",
         "lead": "Noen har bedt om å tilbakestille passordet for {username}. Hvis det var deg, velg et nytt passord med denne lenken.",
         "subject": "Tilbakestill passordet ditt"
+      },
+      "queue_agent_logout": {
+        "action": "Åpne live-visningen",
+        "lead": "{agent} gikk glipp av for mange anrop fra {queue} på rad og ble logget ut kl. {time}. Køens grense er {count}.",
+        "subject": "{agent} ble logget ut av {queue}"
+      },
+      "queue_callback_booked": {
+        "action": "Åpne live-visningen",
+        "lead": "{caller} ba om å bli ringt opp i stedet for å vente i {queue} ({time}). Køen ringer tilbake når det er deres tur.",
+        "subject": "Tilbakeringing booket i {queue}"
+      },
+      "queue_callback_failed": {
+        "action": "Åpne live-visningen",
+        "lead": "En agent i {queue} tok tilbakeringingen, men {caller} svarte ikke ({time}). Ring tilbake selv.",
+        "subject": "Tilbakeringing til {caller} mislyktes"
+      },
+      "queue_digest": {
+        "abandoned": "La på mens de ventet:",
+        "action": "Åpne live-visningen",
+        "line": "{caller}, ventet {wait}, {time}",
+        "sla": "Ventet lenger enn {seconds} sekunder:",
+        "subject": "Innringere å se på i {queue}",
+        "withheld": "Skjult nummer"
       },
       "recording_storage": {
         "action": "Åpne opptaksinnstillingene",

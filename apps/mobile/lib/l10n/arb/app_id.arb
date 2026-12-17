@@ -848,7 +848,7 @@
   "forwardingNoExtension": "Akun Anda tidak punya ekstensi, jadi tidak punya status atau penerusan. Minta satu kepada administrator.",
   "forwardingPush": "Beri tahu aplikasi tentang panggilan masuk",
   "forwardingQueues": "Antrean",
-  "forwardingQueuesHint": "Apa yang dilakukan status ini pada login antrean Anda.",
+  "forwardingQueuesHint": "Apa yang dilakukan status ini pada login antreanmu. Keluar mengeluarkanmu dari antrean dan memasukkanmu lagi saat kamu memilih status yang tidak mengeluarkan.",
   "forwardingQueuesKeep": "Biarkan seperti apa adanya",
   "forwardingQueuesLogIn": "Masuk ke antrean saya",
   "forwardingQueuesLogOut": "Keluar dari antrean saya",

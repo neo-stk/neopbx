@@ -185,6 +185,49 @@ test.describe('Chat', () => {
 			await expectNoAxeViolations(page);
 		});
 
+		test('an SMS number that is in no phonebook is added from the web caller, which then names it (#518)', async ({
+			page,
+			baseURL
+		}) => {
+			const owner = await keptSession(baseURL ?? '', authFile('owner'));
+			const { webhook_path } = await (
+				await owner.ctx.get('/api/chat/sms')
+			)
+				.json()
+				.then((b) => b.data as { webhook_path: string });
+			// Another number of the reserved Berlin range than the test above
+			const from = '+493023125' + String(950 + (Date.now() % 50));
+			const shown = from.replace(/^\+49(30)(23125)(\d{3})$/, '+49 $1 $2 $3');
+			const hook = await request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+			const res = await hook.post(webhook_path, {
+				data: { event: 'inbound', from, to: '+493023125005', text: 'Do you also repair tablets?' }
+			});
+			expect(res.status(), await res.text()).toBe(200);
+			await hook.dispose();
+			await owner.ctx.dispose();
+
+			await page.addInitScript(() => localStorage.setItem('neopbx_caller_first_run', 'done'));
+			await page.goto(UI + '/phone/chat');
+			await expect(page.getByRole('list', { name: 'Conversations' })).toBeVisible();
+			await openConversation(page, shown);
+			await page.getByRole('button', { name: 'Conversation actions' }).click();
+			await page.getByRole('button', { name: 'Add to contacts' }).click();
+			const sheet = page.getByRole('dialog', { name: 'Add contact' });
+			await sheet.getByLabel('First name').fill('Greta');
+			await sheet.getByLabel('Last name').fill('Lindqvist');
+			await sheet.getByRole('button', { name: 'Add contact' }).click();
+			await expect(page.getByText('Greta Lindqvist was added.').first()).toBeVisible();
+			// The conversation takes the phonebook's name, and the action is gone
+			await expect(
+				page.getByRole('heading', { level: 2, name: 'Greta Lindqvist', exact: true })
+			).toBeVisible();
+			await page.getByRole('button', { name: 'Conversation actions' }).click();
+			await expect(
+				page.getByRole('button', { name: 'Mute' }).or(page.getByRole('button', { name: 'Unmute' }))
+			).toBeVisible();
+			await expect(page.getByRole('button', { name: 'Add to contacts' })).toHaveCount(0);
+		});
+
 		test('a conversation that was dealt with can only be read', async ({ page }) => {
 			await openChat(page, '/chat?show=closed');
 			await openConversation(page, 'Henrik Paulsen');

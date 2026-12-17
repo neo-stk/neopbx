@@ -848,7 +848,7 @@
   "forwardingNoExtension": "あなたのアカウントには内線がないため、ステータスも転送もありません。管理者に内線を頼んでください。",
   "forwardingPush": "着信をアプリに通知する",
   "forwardingQueues": "キュー",
-  "forwardingQueuesHint": "このステータスでキューへのログインをどうするか。",
+  "forwardingQueuesHint": "このステータスがキューへのログインに何をするか。ログアウトはキューから外し、ログアウトしないステータスを選ぶと再びログインします。",
   "forwardingQueuesKeep": "そのままにする",
   "forwardingQueuesLogIn": "自分のキューにログイン",
   "forwardingQueuesLogOut": "自分のキューからログアウト",

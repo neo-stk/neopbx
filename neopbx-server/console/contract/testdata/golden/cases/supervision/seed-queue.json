@@ -114,6 +114,10 @@
         "sla_seconds": 30,
         "stats_reset": "daily",
         "strategy": "round_robin",
+        "supervisor_mails": [
+         "callback_failed",
+         "agent_logged_out"
+        ],
         "timeout_destination": {
          "id": "<id>",
          "kind": "extension"

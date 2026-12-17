@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "A prompt name is not valid, or there are more than 15 comfort prompts.",
     "queue_strategy_invalid": "Choose a strategy, an escalation and a counter reset from the lists.",
     "queue_supervisor_invalid": "Every supervisor must be an extension, in multi-company mode one of the queue's department.",
+    "queue_supervisor_mails_invalid": "Choose each mail at most once, from the list.",
     "queue_timing_invalid": "A time or limit of the queue is outside its range.",
     "reason_required": "Give a reason of up to 200 characters.",
     "recording_action_invalid": "Say start, pause, resume or stop.",
@@ -8451,6 +8452,13 @@
     "log_out_all": "Log out of all",
     "logged_in": "Logged in",
     "logged_in_to": "Logged into {name}",
+    "mails_abandoned": "A caller hanging up while waiting",
+    "mails_agent_logged_out": "An agent logged out after missed calls",
+    "mails_callback_booked": "A booked callback",
+    "mails_callback_failed": "A failed callback",
+    "mails_hint": "Waiting callers go out every 15 minutes in one mail. Supervisors without an email address get none.",
+    "mails_sla_breached": "A caller waiting longer than the SLA",
+    "mails_title": "Mail supervisors about",
     "max_callers": "Most callers waiting",
     "max_wait_seconds": "Longest wait (seconds)",
     "mine_empty": "Your extension is no agent of any queue.",
@@ -9512,6 +9520,29 @@
         "ignore": "If it was not you, ignore this mail. Your password stays as it is.",
         "lead": "Someone asked to reset the password of {username}. If it was you, choose a new password with this link.",
         "subject": "Reset your password"
+      },
+      "queue_agent_logout": {
+        "action": "Open the live board",
+        "lead": "{agent} missed too many calls of {queue} in a row and was logged out at {time}. The queue's limit is {count}.",
+        "subject": "{agent} was logged out of {queue}"
+      },
+      "queue_callback_booked": {
+        "action": "Open the live board",
+        "lead": "{caller} asked to be called back instead of waiting in {queue} ({time}). The queue calls them back when it is their turn.",
+        "subject": "Callback booked in {queue}"
+      },
+      "queue_callback_failed": {
+        "action": "Open the live board",
+        "lead": "An agent of {queue} took the callback, but {caller} did not answer ({time}). Call them back yourself.",
+        "subject": "Callback to {caller} failed"
+      },
+      "queue_digest": {
+        "abandoned": "Hung up while waiting:",
+        "action": "Open the live board",
+        "line": "{caller}, waited {wait}, {time}",
+        "sla": "Waited longer than {seconds} seconds:",
+        "subject": "Callers to look at in {queue}",
+        "withheld": "Withheld number"
       },
       "recording_storage": {
         "action": "Open the recording settings",

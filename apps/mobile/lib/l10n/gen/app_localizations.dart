@@ -5230,7 +5230,7 @@ abstract class AppLocalizations {
   /// Product key forwarding.queues_hint
   ///
   /// In en, this message translates to:
-  /// **'What this status does to your queue logins.'**
+  /// **'What this status does to your queue logins. Log out takes you out of your queues and back in once you pick a status that does not log out.'**
   String get forwardingQueuesHint;
 
   /// Product key forwarding.queues_keep

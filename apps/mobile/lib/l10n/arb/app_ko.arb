@@ -848,7 +848,7 @@
   "forwardingNoExtension": "계정에 내선이 없어서 상태와 착신 전환도 없습니다. 관리자에게 내선을 요청하세요.",
   "forwardingPush": "걸려 오는 전화를 앱에 알리기",
   "forwardingQueues": "대기열",
-  "forwardingQueuesHint": "이 상태가 대기열 로그인에 하는 일입니다.",
+  "forwardingQueuesHint": "이 상태가 대기열 로그인에 하는 일. 로그아웃은 대기열에서 빼고, 로그아웃하지 않는 상태를 고르면 다시 로그인합니다.",
   "forwardingQueuesKeep": "그대로 두기",
   "forwardingQueuesLogIn": "내 대기열에 로그인",
   "forwardingQueuesLogOut": "내 대기열에서 로그아웃",

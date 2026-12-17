@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "Een naam van een aankondiging is ongeldig, of er zijn meer dan 15 wachtaankondigingen.",
     "queue_strategy_invalid": "Kies een strategie, een escalatie en een tellerreset uit de lijsten.",
     "queue_supervisor_invalid": "Elke supervisor moet een toestel zijn, in multibedrijfsmodus een van de afdeling van de wachtrij.",
+    "queue_supervisor_mails_invalid": "Kies elke mail hoogstens één keer, uit de lijst.",
     "queue_timing_invalid": "Een tijd of limiet van de wachtrij valt buiten het bereik.",
     "reason_required": "Geef een reden van maximaal 200 tekens.",
     "recording_action_invalid": "Geef start, pause, resume of stop op.",
@@ -8451,6 +8452,13 @@
     "log_out_all": "Overal afmelden",
     "logged_in": "Aangemeld",
     "logged_in_to": "Aangemeld bij {name}",
+    "mails_abandoned": "Een beller die ophangt tijdens het wachten",
+    "mails_agent_logged_out": "Een agent die na gemiste gesprekken is afgemeld",
+    "mails_callback_booked": "Een terugbelverzoek",
+    "mails_callback_failed": "Een mislukt terugbelgesprek",
+    "mails_hint": "Wachtende bellers gaan elke 15 minuten in één mail weg. Supervisors zonder e-mailadres krijgen er geen.",
+    "mails_sla_breached": "Een beller die langer wacht dan de SLA",
+    "mails_title": "Supervisors mailen bij",
     "max_callers": "Meeste wachtende bellers",
     "max_wait_seconds": "Langste wachttijd (seconden)",
     "mine_empty": "Je toestel is in geen enkele wachtrij agent.",
@@ -9512,6 +9520,29 @@
         "ignore": "Was jij het niet? Negeer deze mail dan. Je wachtwoord blijft zoals het is.",
         "lead": "Iemand heeft gevraagd het wachtwoord van {username} opnieuw in te stellen. Was jij dat, kies dan met deze link een nieuw wachtwoord.",
         "subject": "Stel je wachtwoord opnieuw in"
+      },
+      "queue_agent_logout": {
+        "action": "Live-overzicht openen",
+        "lead": "{agent} heeft te veel gesprekken van {queue} achter elkaar gemist en is om {time} afgemeld. De grens van de wachtrij is {count}.",
+        "subject": "{agent} is afgemeld bij {queue}"
+      },
+      "queue_callback_booked": {
+        "action": "Live-overzicht openen",
+        "lead": "{caller} wil teruggebeld worden in plaats van te wachten in {queue} ({time}). De wachtrij belt terug als die aan de beurt is.",
+        "subject": "Terugbelverzoek in {queue}"
+      },
+      "queue_callback_failed": {
+        "action": "Live-overzicht openen",
+        "lead": "Een agent van {queue} nam het terugbelgesprek aan, maar {caller} nam niet op ({time}). Bel zelf terug.",
+        "subject": "Terugbellen naar {caller} mislukt"
+      },
+      "queue_digest": {
+        "abandoned": "Opgehangen tijdens het wachten:",
+        "action": "Live-overzicht openen",
+        "line": "{caller}, wachtte {wait}, {time}",
+        "sla": "Langer dan {seconds} seconden gewacht:",
+        "subject": "Bellers om na te kijken in {queue}",
+        "withheld": "Afgeschermd nummer"
       },
       "recording_storage": {
         "action": "Opname-instellingen openen",

@@ -7,6 +7,7 @@
 package queues
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -30,11 +31,24 @@ type handlers struct {
 }
 
 // Register adds the group's routes.
-func Register(d *kit.Deps, _ *authn.Service) {
+func Register(d *kit.Deps, a *authn.Service) {
 	if d.Queues == nil {
 		return
 	}
 	h := &handlers{d: d, s: d.Queues}
+	if d.Mail != nil {
+		d.Queues.SetMailer(&queuestore.MailSender{Mail: d.Mail, I18n: d.I18n, DefaultLanguage: d.DefaultLanguage,
+			BaseURL: func(ctx context.Context) string {
+				if a == nil {
+					return ""
+				}
+				set, err := a.Settings(ctx)
+				if err != nil {
+					return ""
+				}
+				return set.PublicURL
+			}})
+	}
 	d.Router.Get("/api/queues", h.list, d.RequirePermission("queue.view"))
 	d.Router.Post("/api/queues", h.create, d.RequirePermission("queue.edit"))
 	d.Router.Get("/api/queues/break-reasons", h.listBreakReasons, d.RequirePermission("queue.view"))
@@ -234,6 +248,7 @@ type fields struct {
 	LeavePrompts            *bool      `json:"leave_prompts"`
 	FollowupDays            *int       `json:"followup_days"`
 	ScheduleID              *string    `json:"schedule_id"`
+	SupervisorMails         *[]string  `json:"supervisor_mails"`
 	CallbackPrefix          *string    `json:"callback_prefix"`
 	PriorityCallers         *[]string  `json:"priority_callers"`
 	TimeoutDestination      optDest    `json:"timeout_destination"`
@@ -287,6 +302,7 @@ func (f fields) apply(x *queuestore.Queue) error {
 	set(&x.LeavePrompts, f.LeavePrompts)
 	set(&x.FollowupDays, f.FollowupDays)
 	set(&x.ScheduleID, f.ScheduleID)
+	set(&x.SupervisorMails, f.SupervisorMails)
 	set(&x.CallbackPrefix, f.CallbackPrefix)
 	set(&x.PriorityCallers, f.PriorityCallers)
 	set(&x.StatsReset, f.StatsReset)

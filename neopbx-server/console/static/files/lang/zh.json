@@ -894,6 +894,7 @@
     "queue_prompt_invalid": "提示音名称无效，或等候提示音超过 15 个。",
     "queue_strategy_invalid": "请从列表中选择策略、升级方式和计数器重置。",
     "queue_supervisor_invalid": "每位主管都必须是分机，多公司模式下须为队列所属部门的分机。",
+    "queue_supervisor_mails_invalid": "请从列表中选择每种邮件，最多一次。",
     "queue_timing_invalid": "队列的某个时间或限制超出范围。",
     "reason_required": "请输入原因，最多 200 个字符。",
     "recording_action_invalid": "请指定 start、pause、resume 或 stop。",
@@ -8451,6 +8452,13 @@
     "log_out_all": "全部登出",
     "logged_in": "已登录",
     "logged_in_to": "已登录 {name}",
+    "mails_abandoned": "等待时挂断的来电者",
+    "mails_agent_logged_out": "因漏接来电被登出的坐席",
+    "mails_callback_booked": "已预约的回拨",
+    "mails_callback_failed": "失败的回拨",
+    "mails_hint": "等待的来电者每 15 分钟汇总在一封邮件中发出。没有邮箱地址的主管收不到。",
+    "mails_sla_breached": "等待超过 SLA 的来电者",
+    "mails_title": "向主管发送邮件的事件",
     "max_callers": "最多等待来电者数",
     "max_wait_seconds": "最长等待时间（秒）",
     "mine_empty": "你的分机不是任何队列的坐席。",
@@ -9512,6 +9520,29 @@
         "ignore": "如果不是你本人，请忽略此邮件。你的密码保持不变。",
         "lead": "有人请求重置 {username} 的密码。如果是你本人，请用此链接设置新密码。",
         "subject": "重置密码"
+      },
+      "queue_agent_logout": {
+        "action": "打开实时看板",
+        "lead": "{agent} 连续错过了 {queue} 太多来电，已于 {time} 被登出。队列的上限是 {count}。",
+        "subject": "{agent} 已从 {queue} 登出"
+      },
+      "queue_callback_booked": {
+        "action": "打开实时看板",
+        "lead": "{caller} 请求回拨，而不是在 {queue} 中等待（{time}）。轮到时队列会回拨。",
+        "subject": "{queue} 中已预约回拨"
+      },
+      "queue_callback_failed": {
+        "action": "打开实时看板",
+        "lead": "{queue} 的坐席接听了回拨，但 {caller} 未接听（{time}）。请亲自回拨。",
+        "subject": "回拨 {caller} 失败"
+      },
+      "queue_digest": {
+        "abandoned": "等待时挂断：",
+        "action": "打开实时看板",
+        "line": "{caller}，等待 {wait}，{time}",
+        "sla": "等待超过 {seconds} 秒：",
+        "subject": "{queue} 中需要查看的来电者",
+        "withheld": "隐藏号码"
       },
       "recording_storage": {
         "action": "打开录音设置",

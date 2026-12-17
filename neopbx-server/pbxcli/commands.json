@@ -7986,6 +7986,13 @@
           "field": "schedule_id"
         },
         {
+          "name": "supervisor-mails",
+          "in": "body",
+          "type": "list",
+          "help": "events mailed to the supervisors: callback_booked, callback_failed, sla_breached, abandoned, agent_logged_out",
+          "field": "supervisor_mails"
+        },
+        {
           "name": "callback-prefix",
           "in": "body",
           "type": "string",
@@ -8275,6 +8282,13 @@
           "type": "string",
           "help": "id of the office hours the queue follows, \"\" for none",
           "field": "schedule_id"
+        },
+        {
+          "name": "supervisor-mails",
+          "in": "body",
+          "type": "list",
+          "help": "events mailed to the supervisors: callback_booked, callback_failed, sla_breached, abandoned, agent_logged_out",
+          "field": "supervisor_mails"
         },
         {
           "name": "callback-prefix",

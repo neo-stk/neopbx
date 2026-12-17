@@ -848,7 +848,7 @@
   "forwardingNoExtension": "Tililläsi ei ole alanumeroa, joten sillä ei ole tilaa eikä siirtoja. Pyydä sellaista ylläpitäjältä.",
   "forwardingPush": "Ilmoita sovelluksille saapuvista puheluista",
   "forwardingQueues": "Jonot",
-  "forwardingQueuesHint": "Mitä tämä tila tekee jonokirjautumisillesi.",
+  "forwardingQueuesHint": "Mitä tämä tila tekee jonokirjautumisillesi. Uloskirjaus vie sinut pois jonoistasi ja takaisin, kun valitset tilan, joka ei kirjaa ulos.",
   "forwardingQueuesKeep": "Pidä ennallaan",
   "forwardingQueuesLogIn": "Kirjaa minut jonoihini",
   "forwardingQueuesLogOut": "Kirjaa minut ulos jonoistani",

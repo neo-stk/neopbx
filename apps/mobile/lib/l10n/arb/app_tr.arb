@@ -848,7 +848,7 @@
   "forwardingNoExtension": "Hesabınızın dahilisi yok, bu yüzden durumu ve yönlendirmesi de yok. Bir yöneticiden isteyin.",
   "forwardingPush": "Gelen aramaları uygulamalara bildir",
   "forwardingQueues": "Kuyruklar",
-  "forwardingQueuesHint": "Bu durumun kuyruk oturumlarınıza ne yaptığı.",
+  "forwardingQueuesHint": "Bu durumun kuyruk girişlerine ne yaptığı. Çıkış seni kuyruklardan çıkarır ve çıkış yapmayan bir durum seçtiğinde yeniden giriş yaptırır.",
   "forwardingQueuesKeep": "Olduğu gibi bırak",
   "forwardingQueuesLogIn": "Kuyruklarıma giriş yap",
   "forwardingQueuesLogOut": "Kuyruklarımdan çıkış yap",

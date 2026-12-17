@@ -2881,7 +2881,8 @@ class AppLocalizationsHi extends AppLocalizations {
   String get forwardingQueues => 'कतारें';
 
   @override
-  String get forwardingQueuesHint => 'यह स्थिति आपकी कतार लॉगिन के साथ क्या करती है।';
+  String get forwardingQueuesHint =>
+      'यह स्थिति आपके कतार लॉगिन के साथ क्या करती है। लॉग आउट आपको कतारों से हटाता है और ऐसी स्थिति चुनने पर वापस जोड़ता है जो लॉग आउट नहीं करती।';
 
   @override
   String get forwardingQueuesKeep => 'जैसे हैं वैसे रखें';
