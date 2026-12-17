@@ -69,9 +69,28 @@ test.describe('Queues', () => {
 			'fernhill-sales'
 		]);
 		await music.selectOption('fernhill-lobby');
+		// The intro and comfort prompts are picked by what they say (#2301)
+		await edit.getByRole('combobox', { name: 'Intro prompt' }).selectOption({
+			label:
+				'Thank you for calling. All of our staff are busy at the moment. Please hold, you will be connected as soon as possible.'
+		});
+		await edit
+			.getByRole('list', { name: 'More prompts' })
+			.getByRole('checkbox', { name: 'All of our staff are still busy. Please stay on the line.' })
+			.click();
+		await expect(
+			edit
+				.getByRole('list', { name: 'Comfort prompts in order' })
+				.getByRole('checkbox', { name: 'All of our staff are still busy. Please stay on the line.' })
+		).toBeChecked();
 		const changed = nextRequest(page, 'PATCH', /^\/api\/queues\/\d+$/);
 		await edit.getByRole('button', { name: 'Save' }).click();
-		expect((await changed).postDataJSON()).toEqual({ sla_seconds: 25, music_class: 'fernhill-lobby' });
+		expect((await changed).postDataJSON()).toEqual({
+			sla_seconds: 25,
+			music_class: 'fernhill-lobby',
+			intro_prompt: 'queue.welcome',
+			comfort_prompts: ['queue.still_busy']
+		});
 		await expect(page.getByText('Queue Field service saved.').first()).toBeVisible();
 
 		await queueMenu(page, 'Field service', 'Delete…');

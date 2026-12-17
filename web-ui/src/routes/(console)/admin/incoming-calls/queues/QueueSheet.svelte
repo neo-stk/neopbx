@@ -22,7 +22,10 @@
 	} from '#lib/api/queues.ts';
 	import { allSchedules, type Schedule } from '#lib/api/schedules.ts';
 	import { formatNumber } from '#lib/i18n/format.ts';
-	import { t } from '#lib/i18n/i18n.svelte.ts';
+	import { i18n, t } from '#lib/i18n/i18n.svelte.ts';
+	import { loadPrompts, type Prompt } from '#lib/callflows/names.ts';
+	import PromptOrder from '#lib/media/PromptOrder.svelte';
+	import { queuePromptChoices } from '#lib/media/prompts.ts';
 	import {
 		ESCALATION_KEY,
 		RESET_KEY,
@@ -34,9 +37,10 @@
 		formFrom,
 		formProblems,
 		moveAgent,
+		splitList,
 		usesSkills
 	} from '#lib/queues/queues.ts';
-	import { session } from '#lib/state/session.svelte.ts';
+	import { can, session } from '#lib/state/session.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -70,6 +74,17 @@
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let adding_ext = $state('');
+	/** The catalogue's prompts for the pickers; null shows the text boxes (no prompt.view, or they did not load) */
+	let prompts = $state.raw<Prompt[] | null>(null);
+	$effect(() => {
+		if (!can('prompt.view')) return;
+		const ctrl = new AbortController();
+		loadPrompts(i18n.lang || 'en', ctrl.signal).then(
+			(list) => (prompts = list),
+			() => undefined
+		);
+		return () => ctrl.abort();
+	});
 
 	const form = createForm({
 		initial: formFrom(null),
@@ -408,8 +423,25 @@
 							/>{/snippet}
 					</Field>
 				</div>
-				<Field label={t('queues.intro_prompt')} hint={t('queues.prompt_hint')} width="medium">
-					{#snippet children(f)}<Input {...f} bind:value={form.values.intro_prompt} />{/snippet}
+				<Field
+					label={t('queues.intro_prompt')}
+					hint={prompts ? undefined : t('queues.prompt_hint')}
+					width="medium"
+				>
+					{#snippet children(f)}
+						{#if prompts}
+							<Select
+								{...f}
+								options={[
+									{ value: '', label: t('common.none') },
+									...queuePromptChoices(prompts, [form.values.intro_prompt])
+								]}
+								bind:value={form.values.intro_prompt}
+							/>
+						{:else}
+							<Input {...f} bind:value={form.values.intro_prompt} />
+						{/if}
+					{/snippet}
 				</Field>
 				<Checkbox label={t('queues.intro_full')} bind:checked={form.values.intro_full} />
 				<Field
@@ -427,8 +459,20 @@
 						/>{/snippet}
 				</Field>
 				<Checkbox label={t('queues.announce_wait')} bind:checked={form.values.announce_wait} />
-				<Field label={t('queues.comfort_prompts')} hint={t('queues.comfort_hint')}>
-					{#snippet children(f)}<Input {...f} bind:value={form.values.comfort_prompts} />{/snippet}
+				<Field label={t('queues.comfort_prompts')} hint={prompts ? undefined : t('queues.comfort_hint')}>
+					{#snippet children(f)}
+						{#if prompts}
+							<PromptOrder
+								id={f.id}
+								describedby={f.describedby}
+								value={splitList(form.values.comfort_prompts)}
+								choices={queuePromptChoices(prompts, splitList(form.values.comfort_prompts))}
+								onchange={(next) => (form.values.comfort_prompts = next.join(', '))}
+							/>
+						{:else}
+							<Input {...f} bind:value={form.values.comfort_prompts} />
+						{/if}
+					{/snippet}
 				</Field>
 				<Field
 					label={t('queues.comfort_interval_seconds')}
