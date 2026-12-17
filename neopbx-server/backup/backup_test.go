@@ -178,12 +178,34 @@ func (in *install) read(rel string) string {
 
 // freshSchemaDSN makes a schema on the test server and returns an address
 // whose connections use it, for pgx and the client tools alike.
+// The tests run in parallel, but at most two of them use the test
+// PostgreSQL server at a time: each migrates and restores whole schemas,
+// and more at once ran it out of lock memory on CI ("out of shared memory",
+// SQLSTATE 53200). A test takes its slot once, for all its schemas, and
+// gives it back when it ends.
+var (
+	postgresSlots = make(chan struct{}, 2)
+	postgresHeld  sync.Map
+)
+
+func postgresSlot(t *testing.T) {
+	if _, held := postgresHeld.LoadOrStore(t, true); held {
+		return
+	}
+	postgresSlots <- struct{}{}
+	t.Cleanup(func() {
+		postgresHeld.Delete(t)
+		<-postgresSlots
+	})
+}
+
 func freshSchemaDSN(t *testing.T) string {
 	t.Helper()
 	dsn := os.Getenv(storetest.PostgresEnv)
 	if dsn == "" {
 		t.Skipf("%s is not set", storetest.PostgresEnv)
 	}
+	postgresSlot(t)
 	schema := "t_" + randomHex(t)[:12]
 	ctx := context.Background()
 	admin, err := pgxpool.New(ctx, dsn)
