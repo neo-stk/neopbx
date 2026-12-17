@@ -10,6 +10,7 @@ import (
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/fake"
+	"github.com/neodeskapp/neopbx/neopbx-server/numbering"
 )
 
 // The tests of the takeover of an emergency call that rings at the start
@@ -159,6 +160,20 @@ func strayLeg(t *testing.T, h *routingHarness) {
 	for h.ast.Pending() > 0 {
 		<-h.ast.Events()
 	}
+}
+
+// withLine3 adds a third line (carrier C) to the routing; the phone
+// behind it rings for an hour on 112.
+func withLine3(t *testing.T) (*routingHarness, *fake.Phone) {
+	t.Helper()
+	h := newRoutingHarness(t, func(r *Routing) {
+		r.Trunks["3"] = Trunk{ID: "3", Name: "Carrier C", Enabled: true, Outbound: true, MainNumber: "+493023125900",
+			Numbers: []string{"+493023125900"}, Domain: "carrier-c.example", NetworkHeader: "pai",
+			CallerIDFormat: numbering.FormatE164, DialFormat: numbering.FormatE164}
+	})
+	third := h.ast.AddPhone("trk-3", asterisk.Party{}, fake.Behaviour{AnswerAfter: time.Hour})
+	third.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+	return h, third
 }
 
 // Rule 1: only a call whose own emergency dial wrote the place resumes as
@@ -398,8 +413,16 @@ func TestTakeoverRule2TheCallsLineLegs(t *testing.T) {
 // the caller, and the others are ended as answered elsewhere only after
 // that; a leg that cannot be read is asked about again until a read works.
 func TestTakeoverRule3WhatHappensToTheLineLegs(t *testing.T) {
-	answerOn := func(t *testing.T, h *routingHarness, p *fake.Phone, other *fake.Phone) {
+	// answerOn answers on line pt (its phone p) while line ot (phone
+	// other) rings too: the caller is connected to pt, and the other leg
+	// is hung up, in any way, only after the caller is in the bridge with
+	// the leg that answered
+	answerOn := func(t *testing.T, h *routingHarness, p *fake.Phone, pt string, other *fake.Phone, ot string) {
 		t.Helper()
+		winner, loser := lineChannel(h, pt), lineChannel(h, ot)
+		if winner == "" || loser == "" {
+			t.Fatalf("no live legs on lines %s and %s", pt, ot)
+		}
 		p.Answer()
 		h.settle()
 		h.advance(time.Second)
@@ -409,20 +432,19 @@ func TestTakeoverRule3WhatHappensToTheLineLegs(t *testing.T) {
 		if other.Calls() != 0 {
 			t.Errorf("the other line leg was not ended after the answer: %d calls", other.Calls())
 		}
-		// The others end only after the caller is in the bridge with the
-		// leg that answered
 		acts := h.ast.Actions()
 		added, ended := -1, -1
 		for i, a := range acts {
-			if strings.HasPrefix(a, "bridge-add ") && strings.Contains(a, " c1") && added < 0 && i > len(acts)/2 {
+			f := strings.Fields(a)
+			switch {
+			case len(f) == 3 && f[0] == "bridge-add" && f[2] == string(winner) && added < 0:
 				added = i
-			}
-			if strings.HasPrefix(a, "hangup ") && strings.Contains(a, "answered_elsewhere") {
+			case len(f) >= 2 && (f[0] == "hangup" || f[0] == "request-hangup") && f[1] == string(loser) && ended < 0:
 				ended = i
 			}
 		}
-		if ended >= 0 && added >= 0 && ended < added {
-			t.Errorf("another line leg was ended before the caller was connected: %v", acts)
+		if added < 0 || ended < 0 || ended < added {
+			t.Errorf("the other line leg was hung up before the caller was connected (bridge-add at %d, hang-up at %d): %v", added, ended, acts)
 		}
 		h.a1.HangUp()
 		h.assertClean()
@@ -442,22 +464,28 @@ func TestTakeoverRule3WhatHappensToTheLineLegs(t *testing.T) {
 		if h.carrierA.Calls() != 1 || h.carrierB.Calls() != 1 {
 			t.Fatalf("a live line leg was ended: line 1 %d calls, line 2 %d", h.carrierA.Calls(), h.carrierB.Calls())
 		}
-		answerOn(t, h, h.carrierB, h.carrierA)
+		answerOn(t, h, h.carrierB, "2", h.carrierA, "1")
 	})
 	t.Run("two live legs no snapshot names, either answers", func(t *testing.T) {
 		// The fake lists the channels in no fixed order: both orders come up
 		for i := range 10 {
 			h := newRoutingHarness(t)
 			behindTheDial(t, h, func() { strayLeg(t, h) })
-			h.advance(emergencyPairWait + time.Second)
+			if i < 2 {
+				// Within the pair wait: every leg is the call's from the
+				// takeover on, not only once the clean-up has run
+				h.advance(time.Second)
+			} else {
+				h.advance(emergencyPairWait + time.Second)
+			}
 			if h.carrierA.Calls() != 1 || h.carrierB.Calls() != 1 || len(h.carrierB.Dials()) != 1 {
 				t.Fatalf("run %d: line 1 %d calls, line 2 %d calls and %d dials; want both legs kept and nothing dialled",
 					i, h.carrierA.Calls(), h.carrierB.Calls(), len(h.carrierB.Dials()))
 			}
 			if i%2 == 0 {
-				answerOn(t, h, h.carrierB, h.carrierA)
+				answerOn(t, h, h.carrierB, "2", h.carrierA, "1")
 			} else {
-				answerOn(t, h, h.carrierA, h.carrierB)
+				answerOn(t, h, h.carrierA, "1", h.carrierB, "2")
 			}
 		}
 	})
@@ -497,6 +525,35 @@ func TestTakeoverRule4ALiveLegsRingTime(t *testing.T) {
 		h.advance(2 * time.Second)
 		if h.carrierA.Calls() != 0 || len(h.liveCalls()) != 0 {
 			t.Fatalf("after its ring time: line 1 %d calls, live %d", h.carrierA.Calls(), len(h.liveCalls()))
+		}
+		h.assertClean()
+	})
+	t.Run("the hop of an older snapshot rings from its own start", func(t *testing.T) {
+		h := newRoutingHarness(t)
+		ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
+		var hopStart time.Time
+		h.restart(func() {
+			// A line 1 leg the former engine missed, dialled 10 s before
+			// the hop the older snapshot names
+			strayLeg(t, h)
+			hopStart = h.clk.Now().Add(10 * time.Second)
+			editSnapshots(t, h, func(m map[string]any) {
+				delete(m, "dial")
+				for _, l := range m["legs"].([]any) {
+					if l := l.(map[string]any); l["role"] == string(RoleCallee) {
+						l["started"] = hopStart
+					}
+				}
+			})
+		})
+		ends := hopStart.Add(h.eng.cfg.OutboundRingTimeout)
+		h.advance(ends.Sub(h.clk.Now()) - time.Second)
+		if len(h.liveCalls()) != 1 || h.carrierA.Calls() == 0 {
+			t.Fatalf("a second before the hop's ring time ran out: live %d, line 1 %d calls", len(h.liveCalls()), h.carrierA.Calls())
+		}
+		h.advance(2 * time.Second)
+		if n := len(h.liveCalls()); n != 0 {
+			t.Fatalf("the dial outlived the hop's ring time: live %d; %v", n, h.ast.Leftovers())
 		}
 		h.assertClean()
 	})
@@ -707,6 +764,77 @@ func TestTakeoverRule5TheNextHop(t *testing.T) {
 		}
 		reachedLine2(t, h, "number from the place")
 	})
+	t.Run("a hop that fails beside another live line leg leaves the call alone", func(t *testing.T) {
+		h, third := withLine3(t)
+		h.carrierA.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+		h.carrierB.SetNumber("112", fake.Behaviour{AnswerAfter: time.Hour})
+		h.a1.Dial("112")
+		h.settle()
+		h.advance(2 * time.Second)
+		h.carrierA.HangUp()
+		h.settle()
+		h.advance(time.Second)
+		// Line 2 rings; the restart finds a line 1 leg the former engine
+		// missed beside it
+		h.restart(func() { strayLeg(t, h) })
+		h.advance(time.Second)
+		h.carrierB.HangUp()
+		h.settle()
+		h.advance(2 * time.Second)
+		if len(h.liveCalls()) != 1 || h.carrierA.Calls() != 1 {
+			t.Fatalf("line 2's failure ended the call or line 1's leg: %d live, line 1 %d calls; %v",
+				len(h.liveCalls()), h.carrierA.Calls(), h.ast.Leftovers())
+		}
+		if n := len(third.Dials()); n != 0 {
+			t.Fatalf("line 3 was dialled %d times while line 1 still rang", n)
+		}
+		h.carrierA.Answer()
+		h.settle()
+		if !h.a1.TalksTo(h.carrierA) {
+			t.Fatalf("line 1's answer did not connect: %v", h.ast.Leftovers())
+		}
+		h.a1.HangUp()
+		h.assertClean()
+	})
+	t.Run("a line learned after the takeover is tried after the untried ones", func(t *testing.T) {
+		h, third := withLine3(t)
+		// Line 2's leg cannot be read at the takeover: its line is learned
+		// at the recheck
+		behindTheDial(t, h, func() { h.ast.FailChannelReads(lineChannel(h, "2"), 1) })
+		h.advance(2 * recheckEvery)
+		var order []string
+		dials := func() {
+			for len(order) < len(h.carrierA.Dials())+len(h.carrierB.Dials())+len(third.Dials()) {
+				switch {
+				case len(h.carrierA.Dials()) > count(order, "1"):
+					order = append(order, "1")
+				case len(h.carrierB.Dials()) > count(order, "2"):
+					order = append(order, "2")
+				default:
+					order = append(order, "3")
+				}
+			}
+		}
+		dials()
+		for _, p := range []*fake.Phone{h.carrierB, third, h.carrierB} {
+			if p.Calls() != 1 {
+				t.Fatalf("no ringing leg where one was expected; dials %v; %v", order, h.ast.Leftovers())
+			}
+			p.HangUp()
+			h.settle()
+			h.advance(2 * time.Second)
+			dials()
+		}
+		// Line 1, reached before the takeover, is not in the remaining hops
+		// (rule 5); line 2 stays in them as the last resort
+		if !slices.Equal(order, []string{"1", "2", "3", "2"}) {
+			t.Errorf("dials %v, want line 1, line 2, line 3, then line 2 again", order)
+		}
+		if n := len(h.liveCalls()); n != 0 {
+			t.Fatalf("%d calls live after the last hop failed", n)
+		}
+		h.assertClean()
+	})
 	t.Run("a ringing line that left during the restart", func(t *testing.T) {
 		h := newRoutingHarness(t)
 		ringingAt(t, h, fake.Behaviour{AnswerAfter: time.Hour})
@@ -740,4 +868,14 @@ func TestTakeoverRule6Ending(t *testing.T) {
 		t.Fatalf("record %+v", rec)
 	}
 	h.assertClean()
+}
+
+func count(s []string, v string) int {
+	n := 0
+	for _, x := range s {
+		if x == v {
+			n++
+		}
+	}
+	return n
 }

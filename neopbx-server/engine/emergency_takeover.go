@@ -198,7 +198,9 @@ func (e *Engine) resumeEmergencyDial(c *Call, s adoptSnapshot, legs []*Leg, app 
 		switch {
 		case l == hop && !fresh && s.Dial != nil:
 			end = s.Dial.Ends
-		case l != hop || fresh:
+		default:
+			// A leg the snapshot does not name, or the hop of an older
+			// snapshot: its own start
 			if !l.StartedAt.IsZero() {
 				end = l.StartedAt.Add(e.cfg.OutboundRingTimeout)
 			}
@@ -425,9 +427,7 @@ func (o *OutboundDial) recheck(c *Call) {
 			l.unread = false
 			if l.Trunk == "" {
 				l.Trunk = trunkOfEndpoint(ch.Endpoint())
-				if l.Trunk != "" && !slices.Contains(o.reached, l.Trunk) {
-					o.reached = append(o.reached, l.Trunk)
-				}
+				o.lineLearned(l.Trunk)
 				c.syncLeg(l)
 			}
 			if ch.State == asterisk.StateUp && l.State != LegUp {
@@ -498,6 +498,7 @@ func (e *Engine) lateLineLeg(c *Call, id asterisk.ChannelID) bool {
 	if o, ok := c.app.(*OutboundDial); ok && o.emergency && o.winner == nil {
 		c.Logger().Info("a line leg of an emergency call turned up after the start; it joins the dial", "line", trunk)
 		o.others = append(o.others, l)
+		o.lineLearned(trunk)
 		if l.State == LegUp {
 			o.answer(c, l)
 		}
@@ -508,11 +509,33 @@ func (e *Engine) lateLineLeg(c *Call, id asterisk.ChannelID) bool {
 	return true
 }
 
-// attachLeg makes a leg the takeover found the call's.
+// attachLeg makes a leg the takeover found the call's. No snapshot names
+// it, so it gets a record of its own after the legs the record has.
 func (e *Engine) attachLeg(c *Call, l *Leg) {
-	l.call = c
-	c.legs = append(c.legs, l)
-	e.legs[l.Channel] = l
-	c.syncLeg(l)
-	l.busyChanged()
+	c.addLeg(l)
+}
+
+// lineLearned counts a line the dial learned only after the takeover (a
+// leg read late, a channel whose mark was read late) as reached (rule 5):
+// its hops still to try move behind the lines nobody tried yet, a last
+// resort, never dropped (P42).
+func (o *OutboundDial) lineLearned(trunk string) {
+	if trunk == "" {
+		return
+	}
+	if !slices.Contains(o.reached, trunk) {
+		o.reached = append(o.reached, trunk)
+	}
+	var keep, last []TrunkChoice
+	for _, ch := range o.d.Trunks[o.next:] {
+		if ch.TrunkID == trunk {
+			last = append(last, ch)
+		} else {
+			keep = append(keep, ch)
+		}
+	}
+	if len(last) == 0 {
+		return
+	}
+	o.d.Trunks = append(append(slices.Clone(o.d.Trunks[:o.next]), keep...), last...)
 }
