@@ -74,6 +74,8 @@ export 'src/sip/sip_ua.dart'
         SipStep,
         SipTransactionException,
         sipCloseComingBack,
+        sipCloseKeepsDevice,
+        sipCloseMoved,
         sipCloseRestartHeld,
         SipUaConfig,
         SipUserAgent,

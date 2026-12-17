@@ -1181,10 +1181,11 @@ class CallEngine {
       _endRestartGrace();
     }
     // The server restarts and the SIP keeper holds this device's connection
-    // and its registration (4012): the socket opens again within seconds, so
+    // and its registration (4012), or moves it to a newer keeper (4013): the
+    // socket opens again within seconds, so
     // the phone stays ready and calls go on (#2311). Any other close,
     // going away (1001) included, is a lost connection.
-    if (closeCode == sipCloseRestartHeld &&
+    if (sipCloseKeepsDevice(closeCode) &&
         (_registration == RegistrationState.registered || _restarting)) {
       _restartGraceTimer ??= Timer(_config.restartGrace, _restartTooLong);
       return;
