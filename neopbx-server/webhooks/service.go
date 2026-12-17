@@ -808,13 +808,14 @@ func (s *Service) Redeliver(ctx context.Context, g *access.Grants, webhookID, id
 		locked_until = NULL, updated_at = ? WHERE id = ?`, now, now, id); err != nil {
 		return Delivery{}, err
 	}
-	// Read before the worker is woken, which may send it at once.
-	d, err = GetDelivery(ctx, s.o.DB, g, webhookID, id)
+	// Read for the reader before the worker is woken, which may send it at
+	// once.
+	queued, err := GetDelivery(ctx, s.o.DB, g, webhookID, id)
 	if err != nil {
 		return Delivery{}, err
 	}
 	s.poke()
-	return d, nil
+	return queued, nil
 }
 
 // Test sends a webhook.test event to one webhook at once, whether it is
