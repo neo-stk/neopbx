@@ -17,6 +17,7 @@ import '../../../design/design.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../calls/call_providers.dart';
 import '../../chat/chat_providers.dart';
+import '../../fax/fax_providers.dart';
 import '../../push/push_providers.dart';
 import '../../recent/recent_providers.dart';
 import '../../settings/settings_providers.dart';
@@ -213,6 +214,15 @@ final desktopQuitProvider = Provider<Future<bool> Function()>((ref) {
   Future<bool> decide() async {
     var confirmed = false;
     try {
+      // A hang-up that waits for the server gets a few seconds; when it
+      // still waits, the person decides knowing the other side may still be
+      // connected (#2324)
+      final hangups = ref.read(waitingHangupsProvider);
+      if (hangups.hasPendingHangups &&
+          !await hangups.sendWaitingHangups(const Duration(seconds: 5)) &&
+          !await askAboutWaitingHangup(ref, ref.read(desktopWindowProvider))) {
+        return false;
+      }
       confirmed = await ref
           .read(faxPrinterProvider.notifier)
           .confirmQuit((count) => askAboutWaitingPrintouts(ref, ref.read(desktopWindowProvider), count));
@@ -224,6 +234,47 @@ final desktopQuitProvider = Provider<Future<bool> Function()>((ref) {
 
   return () => decision ??= decide();
 });
+
+/// The uninstaller asks the app to quit (`neopbx.exe --quit`, #2351): it
+/// quits as Quit does, and asks nothing. During a call, while a fax is being
+/// sent, or while a hang-up has not reached its server after a few seconds,
+/// it stays: the uninstaller then removes nothing and says why. True when it
+/// quit.
+final quitForUninstallProvider = Provider<Future<bool> Function()>(
+  (ref) => () async {
+    if (ref.read(callStateSourceProvider).current != null || ref.read(faxUploadsProvider) > 0) return false;
+    final hangups = ref.read(waitingHangupsProvider);
+    if (hangups.hasPendingHangups && !await hangups.sendWaitingHangups(const Duration(seconds: 5))) return false;
+    await ref.read(desktopWindowProvider).quit();
+    return true;
+  },
+);
+
+/// Quit's question when a hang-up has not reached the server: true when the
+/// person quits all the same (#2324).
+Future<bool> askAboutWaitingHangup(Ref ref, DesktopWindow window) async {
+  await window.show();
+  final context = ref.read(trayDialogContextProvider)();
+  if (context == null || !context.mounted) return true;
+  final l10n = AppLocalizations.of(context);
+  final quit = await showNeoSheet<bool>(
+    context: context,
+    builder: (context, bottom) => NeoSheet(
+      title: l10n.desktopTrayQuit,
+      bottom: bottom,
+      body: Text(l10n.desktopQuitHangupWaiting),
+      actions: [
+        NeoButton(
+          label: l10n.desktopTrayKeepRunning,
+          kind: NeoButtonKind.primary,
+          onPressed: () => Navigator.pop(context, false),
+        ),
+        NeoButton(label: l10n.desktopTrayQuit, onPressed: () => Navigator.pop(context, true)),
+      ],
+    ),
+  );
+  return quit == true;
+}
 
 /// Quit's question when printouts wait: true when the person lets them go.
 /// Also asked before an update installs.
@@ -284,7 +335,12 @@ Future<void> _quit(Ref ref, DesktopWindow window) async {
 /// person's answer becomes the setting; after that the setting decides
 /// (P87: keep running, on by default).
 Future<void> _closeWindow(Ref ref, DesktopWindow window) async {
-  if (!ref.read(trayShownProvider) && ref.read(faxPrinterProvider).mayHavePrintouts) return _quit(ref, window);
+  // Without the tray a close quits: Quit's questions first, for waiting
+  // printouts and for a hang-up that has not reached its server (#2324)
+  if (!ref.read(trayShownProvider) &&
+      (ref.read(faxPrinterProvider).mayHavePrintouts || ref.read(waitingHangupsProvider).hasPendingHangups)) {
+    return _quit(ref, window);
+  }
   final prefs = ref.read(preferencesProvider);
   final controller = ref.read(desktopSettingsProvider.notifier);
   if (await prefs.getString(trayCloseToldKey) != 'true') {
@@ -331,6 +387,11 @@ final trayProvider = Provider<void>((ref) {
   Future<void> pending = Future.value();
   Timer? blink;
 
+  // Without the tray a close must go through Dart while printouts or a
+  // hang-up wait: Quit asks about them (#2324)
+  bool closeNeedsAsking() =>
+      ref.read(faxPrinterProvider).mayHavePrintouts || ref.read(waitingHangupsProvider).hasPendingHangups;
+
   Future<void> push() async {
     final view = ref.read(trayViewProvider);
     mark ??= await loadTrayMark(await ref.read(trayMarkToneProvider.future));
@@ -347,7 +408,7 @@ final trayProvider = Provider<void>((ref) {
     if (ok == shown) return;
     shown = ok;
     ref.read(trayShownProvider.notifier).set(ok);
-    await window.setCloseToTray(ok || ref.read(faxPrinterProvider).mayHavePrintouts);
+    await window.setCloseToTray(ok || closeNeedsAsking());
     if (ok && !startChecked) {
       startChecked = true;
       if (await ref.read(desktopLinksProvider).startedHidden()) await window.hide();
@@ -378,7 +439,10 @@ final trayProvider = Provider<void>((ref) {
   }, fireImmediately: true);
 
   ref.listen(faxPrinterProvider.select((view) => view.mayHavePrintouts), (_, pending) {
-    if (!shown) unawaited(window.setCloseToTray(pending));
+    if (!shown) unawaited(window.setCloseToTray(closeNeedsAsking()));
+  });
+  final hangups = ref.read(waitingHangupsProvider).pendingChanges.listen((_) {
+    if (!shown) unawaited(window.setCloseToTray(closeNeedsAsking()));
   });
 
   final clicks = tray.clicks.listen((id) {
@@ -421,6 +485,7 @@ final trayProvider = Provider<void>((ref) {
     blink?.cancel();
     unawaited(clicks.cancel());
     unawaited(closes.cancel());
+    unawaited(hangups.cancel());
     mark?.dispose();
     unawaited(tray.remove());
   });

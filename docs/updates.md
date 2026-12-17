@@ -21,6 +21,7 @@ by the workflow Release. What an admin has to do after an update is in
 | `install.sh`, `neopbx-docker.sh`, `neopbx.sh`, `compose.yml` | The install files |
 | `neopbx-VERSION-amd64.qcow2`, `.ova`, `.vhdx.zip`, `.raw.xz`, `.packages.txt` | The VM image in four formats and its Debian packages ([vm-image.md](vm-image.md)) |
 | `neopbx-appliance-VERSION-linux-amd64.tar` | The VM image's update bundle, signed, which its update service installs |
+| `neopbx-image-linux-amd64.tar.gz`, `neopbx-image-linux-arm64.tar.gz`, `neopbx-asterisk-image-linux-amd64.tar.gz`, `neopbx-asterisk-image-linux-arm64.tar.gz` | The server's and Asterisk's images for `docker load`, by the digests `compose.yml` names, for an install without the registry |
 | `SHA256SUMS`, `SHA256SUMS.sig` | The SHA-256 of every file and its ed25519 signature, for the installers |
 
 The public key is compiled into the server: `neopbx-server/updater/release-key.pub`, a PEM
@@ -195,7 +196,15 @@ the installer do.
 - `install/test/release.sh`: the installer's signature and checksum checks, that it carries
   the server's key, that `install/release-images.sh` takes only images built from the tag's commit
   for both platforms, and that `install/pin-digests.sh` names the server's and Asterisk's images by
-  digest in a release's `compose.yml` in a step that runs before the workflow signs it.
+  digest in a release's `compose.yml`, and that `install/release-tarballs.sh` saves both images
+  for both architectures by those digests and refuses a tarball that holds another image, another
+  tag or nothing, in steps that run before the workflow signs; skopeo runs by digest and sees
+  only an empty folder of its own.
+- `install/test/unit.sh`: `--images-from` checks the tarballs against a release's signed
+  `SHA256SUMS` and loads only the copies it checked, so a file changed or added afterwards does
+  not load. It stops on a tarball the sums don't name or that doesn't match them, on a bad or
+  missing signature, on another release's `compose.yml`, and without `SHA256SUMS` unless
+  `--load-unchecked-images` is given.
 
 ## The desktop app
 

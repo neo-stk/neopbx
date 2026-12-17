@@ -66,6 +66,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get call => 'Volat';
 
   @override
+  String get callActionNotSent => 'Nepodařilo se to. Server není dostupný.';
+
+  @override
   String get callAddNow => 'Přidat do hovoru';
 
   @override
@@ -97,6 +100,10 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get callElsewhereTaking => 'Přebírání hovoru…';
+
+  @override
+  String get callEmergencyMayNotBeOut =>
+      'Tísňové volání možná neodešlo. Pokud můžeš, použij jiný telefon. Stále se zkouší.';
 
   @override
   String get callEmergencyNotPlaced => 'Tísňové volání se neuskutečnilo. Použijte jiný telefon.';
@@ -202,6 +209,17 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get callHangUp => 'Zavěsit';
+
+  @override
+  String get callHangupDropped =>
+      'Zavěšeno zde, ale zavěšení nedorazilo na server: druhá strana může být stále spojená.';
+
+  @override
+  String get callHangupNotSent =>
+      'Zavěšeno zde, ale druhá strana může být stále spojená. Zavěšení se odešle, jakmile bude server opět dostupný.';
+
+  @override
+  String get callHangupSent => 'Zavěšení dorazilo na server.';
 
   @override
   String get callHereNow => 'Tento hovor je teď tady';
@@ -1867,6 +1885,10 @@ class AppLocalizationsCs extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'Na $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'Zavěšení ještě nedorazilo na server, takže druhá strana může být stále spojená. Pokud NeoPBX poběží dál, odešle zavěšení, jakmile bude server opět dostupný.';
 
   @override
   String get desktopRecoveryText =>

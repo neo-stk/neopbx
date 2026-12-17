@@ -67,6 +67,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get call => 'Ring';
 
   @override
+  String get callActionNotSent => 'Det gick inte igenom. Servern kan inte nås.';
+
+  @override
   String get callAddNow => 'Lägg till i samtalet';
 
   @override
@@ -98,6 +101,10 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get callElsewhereTaking => 'Tar över samtalet…';
+
+  @override
+  String get callEmergencyMayNotBeOut =>
+      'Nödsamtalet kanske inte gick ut. Använd en annan telefon om du kan. Försöker fortfarande.';
 
   @override
   String get callEmergencyNotPlaced => 'Nödsamtalet gick inte ut. Använd en annan telefon.';
@@ -203,6 +210,17 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get callHangUp => 'Lägg på';
+
+  @override
+  String get callHangupDropped =>
+      'Lagt på här, men avslutet nådde inte servern: den andra parten kan fortfarande vara ansluten.';
+
+  @override
+  String get callHangupNotSent =>
+      'Lagt på här, men den andra parten kan fortfarande vara ansluten. Avslutet skickas så snart servern är tillbaka.';
+
+  @override
+  String get callHangupSent => 'Avslutet nådde servern.';
 
   @override
   String get callHereNow => 'Det här samtalet är här nu';
@@ -1873,6 +1891,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'På $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'Ett avslut har inte nått servern än, så den andra parten kan fortfarande vara ansluten. Om NeoPBX fortsätter att köra skickar det avslutet så snart servern är tillbaka.';
 
   @override
   String get desktopRecoveryText =>

@@ -17,6 +17,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('classifyDesktopLink', () {
+    test("the uninstaller's --quit asks the app to quit, and no link does (#2351)", () {
+      expect(classifyDesktopLink('--quit'), isA<QuitRequest>());
+      expect(classifyDesktopLink('neopbx://quit'), isNull);
+      expect(classifyDesktopLink('--quit-now'), isNull);
+    });
+
     test('phone links of each scheme give the number', () {
       expect(classifyDesktopLink('tel:+49-30-23125417'), const PhoneLink(number: '+493023125417', scheme: 'tel'));
       expect(

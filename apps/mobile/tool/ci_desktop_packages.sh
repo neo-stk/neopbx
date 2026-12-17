@@ -319,12 +319,30 @@ windows() {
   [ "${refused//[$'\r\n ']/}" = 1603 ] || fail "the MSI installed next to the installer's install: $refused"
   [ ! -e "$(cygpath -u "$PROGRAMFILES")/NeoPBX/neopbx.exe" ] || fail "the refused MSI left files in Program Files"
   echo "installer: the MSI refuses to install next to it"
-  MSYS_NO_PATHCONV=1 "$dir/uninstall.exe" /S
+  # The uninstall as Apps & features runs it quietly, with the app running: the app quits first, as Quit
+  # does, and the uninstaller's exit code is its own (#2351)
+  local apphome app quiet code=0
+  apphome="$(mktemp -d)"
+  LOCALAPPDATA="$(cygpath -w "$apphome")" "$dir/neopbx.exe" --hidden >"$apphome/out.log" 2>&1 &
+  app=$!
+  for _ in $(seq 1 60); do grep -rqs '"event":"start"' "$apphome/NeoPBX/logs" && break; sleep 1; done
+  grep -rqs '"event":"start"' "$apphome/NeoPBX/logs" || { cat "$apphome/out.log" >&2; fail "the app did not start before the uninstall"; }
+  sleep 5
+  quiet="$(reg query "$uninstall_key" //v QuietUninstallString | sed -n 's/.*REG_SZ *//p' | tr -d '\r')"
+  case "$quiet" in *'_?='*) ;; *) fail "the quiet uninstall does not run in place: $quiet" ;; esac
+  # "C:\...\uninstall.exe" /S _?=C:\...: the program, then its arguments as Windows passes them
+  local program="${quiet#\"}"
+  program="${program%%\"*}"
+  MSYS_NO_PATHCONV=1 "$(cygpath -u "$program")" /S "_?=${quiet##*_?=}" || code=$?
+  [ "$code" = 0 ] || fail "the uninstall ended with $code"
   for _ in $(seq 1 60); do [ ! -e "$dir" ] && break; sleep 1; done
-  [ ! -e "$dir" ] || fail "$dir is still there after uninstalling"
+  [ ! -e "$dir" ] || fail "$dir is still there after uninstalling: $(ls "$dir" 2>&1)"
+  if kill -0 "$app" 2>/dev/null; then fail "the app runs on after the uninstall"; fi
+  [ "$(ask_windows "@(Get-Process -Name neopbx -ErrorAction SilentlyContinue).Count" | tr -d '\r\n ')" = 0 ] ||
+    fail "a NeoPBX process runs on after the uninstall"
   printer_removed installer
   if reg query "$uninstall_key" >/dev/null 2>&1; then fail "Apps & features still lists NeoPBX"; fi
-  echo "installer: installed, started and removed"
+  echo "installer: installed, started and removed; the uninstall quit the running app first and ended with 0"
 
   # The MSI for every person, with a preset server, as an administrator
   # rolls it out.

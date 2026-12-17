@@ -36,7 +36,7 @@ docker build -f docker/Dockerfile -t ghcr.io/neodeskapp/neopbx:$(cat VERSION) .
 mkdir -p images
 docker save -o images/server.tar ghcr.io/neodeskapp/neopbx:$(cat VERSION)
 docker save -o images/asterisk.tar "$(docker/asterisk/get.sh)"
-sudo install/install.sh --images-from images
+sudo install/install.sh --images-from images --load-unchecked-images
 ```
 
 Without Docker, the native install runs the server and Asterisk as two systemd units:

@@ -66,6 +66,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get call => 'Call';
 
   @override
+  String get callActionNotSent => 'That didn\'t go through. The server cannot be reached.';
+
+  @override
   String get callAddNow => 'Add to call';
 
   @override
@@ -97,6 +100,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get callElsewhereTaking => 'Taking the call…';
+
+  @override
+  String get callEmergencyMayNotBeOut =>
+      'The emergency call may not have gone out. Use another phone if you can. Still trying.';
 
   @override
   String get callEmergencyNotPlaced => 'The emergency call did not go out. Use another phone.';
@@ -202,6 +209,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get callHangUp => 'Hang up';
+
+  @override
+  String get callHangupDropped =>
+      'Hung up here, but the hang-up didn\'t reach the server: the other side may still be connected.';
+
+  @override
+  String get callHangupNotSent =>
+      'Hung up here, but the other side may still be connected. The hang-up goes out as soon as the server is back.';
+
+  @override
+  String get callHangupSent => 'The hang-up reached the server.';
 
   @override
   String get callHereNow => 'This call is here now';
@@ -1867,6 +1885,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'On $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'A hang-up hasn\'t reached the server yet, so the other side may still be connected. If NeoPBX keeps running, it sends the hang-up once the server is back.';
 
   @override
   String get desktopRecoveryText =>

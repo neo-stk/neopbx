@@ -130,17 +130,39 @@ class SipSessionEnd {
       'cause: $cause, answeredElsewhere: $answeredElsewhere)';
 }
 
+/// What became of a call's hang-up or answer that could not go out at once
+/// (#2324).
+enum SipDelivery {
+  /// The call has ended here, its BYE waits for a socket with none expected
+  /// soon: the other side may still be connected.
+  hangupWaiting,
+
+  /// A BYE reported as waiting went out.
+  hangupSent,
+
+  /// A BYE that waited was given up: the client stopped.
+  hangupDropped,
+
+  /// An answer had no ACK within 32 seconds: the call ended with a BYE.
+  answerUnconfirmed,
+}
+
 /// Exception thrown when an in-dialog SIP transaction (such as re-INVITE) fails.
 class SipTransactionException implements Exception {
   const SipTransactionException(
     this.message, {
     this.statusCode = 0,
     this.reasonPhrase = '',
+    this.connectionLost = false,
   });
 
   final String message;
   final int statusCode;
   final String reasonPhrase;
+
+  /// No answer came because the socket was not open or closed under the
+  /// request: it may never have reached the server (#2324).
+  final bool connectionLost;
 
   @override
   String toString() =>
@@ -245,6 +267,21 @@ abstract interface class SipUserAgent {
   /// Whether the socket to the server is open: during a server's restart the
   /// phone stays registered while it is not (#2311).
   bool get isConnected;
+
+  /// What became of a call's hang-up or answer that could not go out at
+  /// once (#2324).
+  set onDelivery(void Function(String callId, SipDelivery what)? handler);
+
+  /// Hang-ups (BYE, CANCEL, the refusal of a ringing call) that wait for a
+  /// socket.
+  int get pendingHangups;
+
+  /// Called with [pendingHangups] each time it changes.
+  set onPendingHangups(void Function(int count)? handler);
+
+  /// Waits at most [limit] for the waiting hang-ups to go out: true when
+  /// none waits any more.
+  Future<bool> sendPendingHangups(Duration limit);
 
   /// Starts connecting and registering.
   void start();

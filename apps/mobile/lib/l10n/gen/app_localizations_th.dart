@@ -66,6 +66,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get call => 'โทร';
 
   @override
+  String get callActionNotSent => 'ดำเนินการไม่สำเร็จ ติดต่อเซิร์ฟเวอร์ไม่ได้';
+
+  @override
   String get callAddNow => 'เพิ่มเข้าสาย';
 
   @override
@@ -97,6 +100,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get callElsewhereTaking => 'กำลังรับสายต่อ…';
+
+  @override
+  String get callEmergencyMayNotBeOut =>
+      'การโทรฉุกเฉินอาจยังไม่ได้ออกไป ใช้โทรศัพท์เครื่องอื่นถ้าทำได้ ระบบยังพยายามอยู่';
 
   @override
   String get callEmergencyNotPlaced => 'การโทรฉุกเฉินไม่ได้ออกไป โปรดใช้โทรศัพท์เครื่องอื่น';
@@ -202,6 +209,16 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get callHangUp => 'วางสาย';
+
+  @override
+  String get callHangupDropped => 'วางสายที่นี่แล้ว แต่การวางสายไปไม่ถึงเซิร์ฟเวอร์ อีกฝ่ายอาจยังเชื่อมต่ออยู่';
+
+  @override
+  String get callHangupNotSent =>
+      'วางสายที่นี่แล้ว แต่อีกฝ่ายอาจยังเชื่อมต่ออยู่ ระบบจะส่งการวางสายทันทีที่เซิร์ฟเวอร์กลับมา';
+
+  @override
+  String get callHangupSent => 'การวางสายไปถึงเซิร์ฟเวอร์แล้ว';
 
   @override
   String get callHereNow => 'สายนี้อยู่ที่นี่แล้ว';
@@ -1860,6 +1877,10 @@ class AppLocalizationsTh extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'ที่ $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'การวางสายยังไปไม่ถึงเซิร์ฟเวอร์ อีกฝ่ายจึงอาจยังเชื่อมต่ออยู่ ถ้า NeoPBX ยังทำงานต่อ ระบบจะส่งการวางสายทันทีที่เซิร์ฟเวอร์กลับมา';
 
   @override
   String get desktopRecoveryText =>

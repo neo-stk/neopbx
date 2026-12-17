@@ -263,6 +263,9 @@ class FakeSipServer {
   int registerSuccessCount = 0;
   int unregisterCount = 0;
   int cancelCount = 0;
+
+  /// Leaves a CANCEL unanswered: the call's own answer can still come.
+  bool ignoreCancel = false;
   int byeCount = 0;
   int optionsOkCount = 0;
 
@@ -806,6 +809,8 @@ class FakeSipServer {
         _handleClientInvite(socket, req);
       case 'CANCEL':
         cancelCount++;
+        // As a server whose answer to the call crossed the CANCEL
+        if (ignoreCancel) return;
         _sendResponse(socket, req, 200, 'OK');
         final callId = req.callId;
         final dialog = callId == null ? null : _dialogs[callId];

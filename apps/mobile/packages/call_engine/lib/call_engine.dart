@@ -67,6 +67,7 @@ export 'src/sip/sip_socket.dart'
 export 'src/sip/sip_ua.dart'
     show
         SipCallSession,
+        SipDelivery,
         SipEndOriginator,
         SipReplacesTarget,
         SipSessionEnd,

@@ -67,6 +67,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get call => 'Chiama';
 
   @override
+  String get callActionNotSent => 'Non è andato a buon fine. Il server non è raggiungibile.';
+
+  @override
   String get callAddNow => 'Aggiungi alla chiamata';
 
   @override
@@ -98,6 +101,10 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get callElsewhereTaking => 'Presa della chiamata…';
+
+  @override
+  String get callEmergencyMayNotBeOut =>
+      'La chiamata di emergenza potrebbe non essere partita. Usa un altro telefono se puoi. Si sta ancora provando.';
 
   @override
   String get callEmergencyNotPlaced => 'La chiamata di emergenza non è partita. Usa un altro telefono.';
@@ -204,6 +211,17 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get callHangUp => 'Riaggancia';
+
+  @override
+  String get callHangupDropped =>
+      'Hai riagganciato qui, ma la chiusura non è arrivata al server: l\'altra persona potrebbe essere ancora collegata.';
+
+  @override
+  String get callHangupNotSent =>
+      'Hai riagganciato qui, ma l\'altra persona potrebbe essere ancora collegata. La chiusura viene inviata appena il server torna disponibile.';
+
+  @override
+  String get callHangupSent => 'La chiusura è arrivata al server.';
 
   @override
   String get callHereNow => 'Questa chiamata ora è qui';
@@ -1878,6 +1896,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'Su $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'Una chiusura non è ancora arrivata al server, quindi l\'altra persona potrebbe essere ancora collegata. Se NeoPBX resta in esecuzione, la invia appena il server torna disponibile.';
 
   @override
   String get desktopRecoveryText =>

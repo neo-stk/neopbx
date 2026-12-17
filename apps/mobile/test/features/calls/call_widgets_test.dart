@@ -317,6 +317,141 @@ void main() {
     expect(permissions.requestedMicrophoneCount, 1);
   });
 
+  // An emergency notice stays until it is closed, and a later notice of
+  // another kind waits behind it (#2324 review 99)
+  testWidgets('an emergency notice stays until closed and is not replaced by a later notice', (tester) async {
+    final notices = StreamController<CallNotice>.broadcast();
+    addTearDown(notices.close);
+    await pumpLook(
+      tester,
+      ProviderScope(
+        overrides: [
+          callStateSourceProvider.overrideWithValue(const _NoCalls()),
+          callNoticesProvider.overrideWith((ref) => notices.stream),
+        ],
+        child: const CallSessionHost(child: Center(child: Text('Body'))),
+      ),
+      look: Look.light,
+      height: 780,
+    );
+    const mayNot = 'The emergency call may not have gone out. Use another phone if you can. Still trying.';
+    const notPlaced = 'The emergency call did not go out. Use another phone.';
+    notices.add(const CallNotice(kind: CallNoticeKind.emergencyMayNotBeOut, number: '112'));
+    await tester.pumpAndSettle();
+    expect(find.text(mayNot), findsOneWidget);
+    // The socket is back: it goes
+    notices.add(const CallNotice(kind: CallNoticeKind.emergencyBack));
+    await tester.pumpAndSettle();
+    expect(find.text(mayNot), findsNothing);
+
+    notices.add(const CallNotice(kind: CallNoticeKind.emergencyMayNotBeOut, number: '112'));
+    await tester.pumpAndSettle();
+    // The restart ended without a socket: "not placed" replaces it
+    notices.add(const CallNotice(kind: CallNoticeKind.emergencyNotPlaced, number: '112'));
+    await tester.pumpAndSettle();
+    expect(find.text(mayNot), findsNothing);
+    expect(find.text(notPlaced), findsOneWidget);
+    // A later notice of another kind waits behind it, also past the 4 s a notice shows
+    notices.add(const CallNotice(kind: CallNoticeKind.hangupSent));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(find.text(notPlaced), findsOneWidget);
+    expect(find.text('The hang-up reached the server.'), findsNothing);
+    // Closed by the person: the waiting one shows
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(find.text(notPlaced), findsNothing);
+    expect(find.text('The hang-up reached the server.'), findsOneWidget);
+  });
+
+  // An emergency notice comes before every waiting notice, and a notice
+  // that stays and steps aside for it comes back after it (#2324)
+  Future<StreamController<CallNotice>> noticeHost(WidgetTester tester) async {
+    final notices = StreamController<CallNotice>.broadcast();
+    addTearDown(notices.close);
+    await pumpLook(
+      tester,
+      ProviderScope(
+        overrides: [
+          callStateSourceProvider.overrideWithValue(const _NoCalls()),
+          callNoticesProvider.overrideWith((ref) => notices.stream),
+        ],
+        child: const CallSessionHost(child: Center(child: Text('Body'))),
+      ),
+      look: Look.light,
+      height: 780,
+    );
+    return notices;
+  }
+
+  const mayNotText = 'The emergency call may not have gone out. Use another phone if you can. Still trying.';
+  const notPlacedText = 'The emergency call did not go out. Use another phone.';
+  const notSentText =
+      'Hung up here, but the other side may still be connected. The hang-up goes out as soon as the server is back.';
+
+  Future<void> closeNotice(WidgetTester tester) async {
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('"did not go out" comes before a notice that waited behind "may not have gone out"', (tester) async {
+    // Closed by noticeHost's tear-down
+    // ignore: close_sinks
+    final notices = await noticeHost(tester);
+    notices.add(const CallNotice(kind: CallNoticeKind.emergencyMayNotBeOut, number: '112'));
+    await tester.pumpAndSettle();
+    notices.add(const CallNotice(kind: CallNoticeKind.hangupNotSent));
+    await tester.pumpAndSettle();
+    expect(find.text(mayNotText), findsOneWidget);
+    expect(find.text(notSentText), findsNothing);
+    notices.add(const CallNotice(kind: CallNoticeKind.emergencyNotPlaced, number: '112'));
+    await tester.pumpAndSettle();
+    expect(find.text(notPlacedText), findsOneWidget);
+    expect(find.text(mayNotText), findsNothing);
+    expect(find.text(notSentText), findsNothing);
+    await closeNotice(tester);
+    expect(find.text(notSentText), findsOneWidget);
+    await closeNotice(tester);
+    expect(find.text(notSentText), findsNothing);
+    expect(find.text(mayNotText), findsNothing, reason: 'the replaced notice came back');
+  });
+
+  testWidgets('a notice that stays steps aside for an emergency notice and comes back after it', (tester) async {
+    // Closed by noticeHost's tear-down
+    // ignore: close_sinks
+    final notices = await noticeHost(tester);
+    notices.add(const CallNotice(kind: CallNoticeKind.hangupNotSent));
+    await tester.pumpAndSettle();
+    expect(find.text(notSentText), findsOneWidget);
+    notices.add(const CallNotice(kind: CallNoticeKind.emergencyNotPlaced, number: '112'));
+    await tester.pumpAndSettle();
+    expect(find.text(notPlacedText), findsOneWidget);
+    expect(find.text(notSentText), findsNothing);
+    await closeNotice(tester);
+    expect(find.text(notSentText), findsOneWidget, reason: 'the notice that stayed was lost');
+    await closeNotice(tester);
+    expect(find.text(notSentText), findsNothing);
+  });
+
+  testWidgets('a notice that stepped aside for "may not have gone out" comes back when the socket is back', (
+    tester,
+  ) async {
+    // Closed by noticeHost's tear-down
+    // ignore: close_sinks
+    final notices = await noticeHost(tester);
+    notices.add(const CallNotice(kind: CallNoticeKind.hangupNotSent));
+    await tester.pumpAndSettle();
+    notices.add(const CallNotice(kind: CallNoticeKind.emergencyMayNotBeOut, number: '112'));
+    await tester.pumpAndSettle();
+    expect(find.text(mayNotText), findsOneWidget);
+    expect(find.text(notSentText), findsNothing);
+    notices.add(const CallNotice(kind: CallNoticeKind.emergencyBack));
+    await tester.pumpAndSettle();
+    expect(find.text(mayNotText), findsNothing);
+    expect(find.text(notSentText), findsOneWidget, reason: 'the notice that stayed was lost');
+  });
+
   testWidgets('ElsewhereCallStrip shows device name and triggers Take it here', (tester) async {
     var took = false;
     await pumpLook(
@@ -334,4 +469,20 @@ void main() {
     await tester.tap(find.text('Take it here'));
     expect(took, isTrue);
   });
+}
+
+class _NoCalls implements CallStateSource {
+  const _NoCalls();
+
+  @override
+  CallViewState? get current => null;
+
+  @override
+  Stream<CallViewState?> get changes => const Stream.empty();
+
+  @override
+  CallActions get actions => CallActions.none;
+
+  @override
+  bool get microphoneAllowed => true;
 }

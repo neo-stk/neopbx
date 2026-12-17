@@ -68,6 +68,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get call => 'Sună';
 
   @override
+  String get callActionNotSent => 'Nu a reușit. Serverul nu poate fi contactat.';
+
+  @override
   String get callAddNow => 'Adaugă la apel';
 
   @override
@@ -99,6 +102,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get callElsewhereTaking => 'Se preia apelul…';
+
+  @override
+  String get callEmergencyMayNotBeOut =>
+      'Apelul de urgență poate nu a plecat. Folosește alt telefon dacă poți. Se încearcă în continuare.';
 
   @override
   String get callEmergencyNotPlaced => 'Apelul de urgență nu a plecat. Folosește alt telefon.';
@@ -206,6 +213,17 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get callHangUp => 'Închide';
+
+  @override
+  String get callHangupDropped =>
+      'Ai închis aici, dar închiderea nu a ajuns la server: cealaltă parte poate fi încă conectată.';
+
+  @override
+  String get callHangupNotSent =>
+      'Ai închis aici, dar cealaltă parte poate fi încă conectată. Închiderea se trimite imediat ce serverul revine.';
+
+  @override
+  String get callHangupSent => 'Închiderea a ajuns la server.';
 
   @override
   String get callHereNow => 'Acest apel este acum aici';
@@ -1877,6 +1895,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'Pe $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'O închidere nu a ajuns încă la server, așa că cealaltă parte poate fi încă conectată. Dacă NeoPBX rămâne pornit, trimite închiderea imediat ce serverul revine.';
 
   @override
   String get desktopRecoveryText =>

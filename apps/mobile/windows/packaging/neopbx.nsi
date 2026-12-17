@@ -72,13 +72,36 @@ Section "NeoPBX"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "NeoPBX"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\neopbx.exe"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
+  ; The uninstaller runs in place (_?=): only then does the one who started it get its exit code; a copy in
+  ; the temp folder always ends with 0 (#2351)
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\uninstall.exe" _?=$INSTDIR'
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S _?=$INSTDIR'
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
 SectionEnd
 
 Section "Uninstall"
+  ; A running app quits first, as Quit does, and asks nothing. During a call, a fax being sent or a hang-up
+  ; that has not reached its server it stays: then nothing is removed, the person is told why and the exit
+  ; code is 5 (#2351)
+  FindWindow $1 "FLUTTER_RUNNER_WIN32_WINDOW" "NeoPBX"
+  StrCmp $1 0 app_closed
+    ExecWait '"$INSTDIR\neopbx.exe" --quit'
+    StrCpy $2 0
+    app_waits:
+      Sleep 500
+      FindWindow $1 "FLUTTER_RUNNER_WIN32_WINDOW" "NeoPBX"
+      StrCmp $1 0 app_quit
+      IntOp $2 $2 + 1
+      IntCmp $2 30 0 app_waits
+    IfSilent +2
+      MessageBox MB_OK|MB_ICONSTOP "NeoPBX is in a call, sending a fax or still sending a hang-up, so it was not removed. When that is done, quit NeoPBX in the tray and remove it again."
+    SetErrorLevel 5
+    Quit
+  app_quit:
+    ; The app's processes end a moment after its window
+    Sleep 2000
+  app_closed:
   Delete "$SMPROGRAMS\NeoPBX.lnk"
   ; The app's own entries (start at sign-in, phone links) go with it.
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "NeoPBX"
@@ -95,5 +118,29 @@ Section "Uninstall"
   StrCmp $0 0 +2
     SetErrorLevel 4
   RMDir /r "$INSTDIR"
+  ; A file that could not go (one in use) makes the exit code 6, and Apps & features keeps the entry. Run in
+  ; place, the uninstaller itself stays: it is no such file
+  StrCpy $5 0
+  FindFirst $3 $4 "$INSTDIR\*.*"
+  left_files:
+    StrCmp $4 "" left_done
+    StrCmp $4 "." left_next
+    StrCmp $4 ".." left_next
+    StrCmp $4 "uninstall.exe" left_next
+    StrCpy $5 1
+  left_next:
+    FindNext $3 $4
+    Goto left_files
+  left_done:
+  FindClose $3
+  StrCmp $5 0 all_gone
+    DetailPrint "Some files in $INSTDIR are in use and stayed."
+    SetErrorLevel 6
+    Goto uninstalled
+  all_gone:
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
+  ; The uninstaller and its folder go a moment after it ended, from the temp folder
+  SetOutPath "$TEMP"
+  ExecShell "open" "$SYSDIR\cmd.exe" '/c cd /d "$TEMP" & ping -n 3 127.0.0.1 >nul & del /f /q "$INSTDIR\uninstall.exe" & rmdir "$INSTDIR"' SW_HIDE
+  uninstalled:
 SectionEnd

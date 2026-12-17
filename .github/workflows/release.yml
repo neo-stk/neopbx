@@ -212,6 +212,20 @@ jobs:
           grep -qx "[^ ]*/neopbx-asterisk:[^@]*@$PIN_ASTERISK_DIGEST" <<<"$refs"
           printf '%s\n' "$refs"
 
+      # The same images as tarballs for an install without the registry
+      # (#2332): one per image and architecture, copied by the digests the
+      # step before pinned. skopeo runs by digest and sees only an empty
+      # folder of its own; release-tarballs.sh then checks each tarball's
+      # image against the pinned index, and only then do they go into dist,
+      # before Sign, so SHA256SUMS names each one and neopbx-docker.sh
+      # --images-from checks them against it.
+      - name: Save the server's and Asterisk's images as tarballs
+        run: |
+          out=$(mktemp -d)
+          export SKOPEO="docker run --rm --user $(id -u):$(id -g) -e HOME=/tmp -v $out:$out quay.io/skopeo/stable:v1.18.0@sha256:c4c8a9d6fc95e331fa92fc31de3f6c9b5fe4761c82f0acb99669eef067fb7c33"
+          install/release-tarballs.sh dist/compose.yml "$out"
+          mv "$out"/neopbx-image-linux-*.tar.gz "$out"/neopbx-asterisk-image-linux-*.tar.gz dist/
+
       # The images vm-release booted and checked, byte for byte (every file
       # of its artifact has the SHA-256 that job printed), built from the
       # release's own server binary and the pinned Asterisk tarball

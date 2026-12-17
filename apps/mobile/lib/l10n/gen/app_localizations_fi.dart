@@ -67,6 +67,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get call => 'Soita';
 
   @override
+  String get callActionNotSent => 'Se ei mennyt läpi. Palvelimeen ei saada yhteyttä.';
+
+  @override
   String get callAddNow => 'Lisää puheluun';
 
   @override
@@ -98,6 +101,10 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get callElsewhereTaking => 'Otetaan puhelua…';
+
+  @override
+  String get callEmergencyMayNotBeOut =>
+      'Hätäpuhelu ei ehkä lähtenyt. Käytä toista puhelinta, jos voit. Yritetään yhä.';
 
   @override
   String get callEmergencyNotPlaced => 'Hätäpuhelu ei lähtenyt. Käytä toista puhelinta.';
@@ -205,6 +212,17 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get callHangUp => 'Lopeta puhelu';
+
+  @override
+  String get callHangupDropped =>
+      'Puhelu lopetettu täällä, mutta lopetus ei tavoittanut palvelinta: toinen osapuoli voi olla yhä linjalla.';
+
+  @override
+  String get callHangupNotSent =>
+      'Puhelu lopetettu täällä, mutta toinen osapuoli voi olla yhä linjalla. Lopetus lähetetään heti, kun palvelin on taas tavoitettavissa.';
+
+  @override
+  String get callHangupSent => 'Puhelun lopetus tavoitti palvelimen.';
 
   @override
   String get callHereNow => 'Tämä puhelu on nyt täällä';
@@ -1872,6 +1890,10 @@ class AppLocalizationsFi extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'Linjalla $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'Puhelun lopetus ei ole vielä tavoittanut palvelinta, joten toinen osapuoli voi olla yhä linjalla. Jos NeoPBX on edelleen käynnissä, se lähettää lopetuksen heti, kun palvelin on taas tavoitettavissa.';
 
   @override
   String get desktopRecoveryText =>

@@ -140,6 +140,19 @@ final callEngineBuilderProvider = Provider<CallEngineBuilder?>((ref) => null);
 
 /// The app's single call service owning [ce.CallEngine] per phone system and
 /// bridging [tc.Telecom].
+/// Hang-ups that wait for their phone system's server, for Quit (#2324).
+abstract interface class WaitingHangups {
+  bool get hasPendingHangups;
+
+  /// [hasPendingHangups] each time it may have changed.
+  Stream<bool> get pendingChanges;
+
+  /// Waits at most [limit]: true when no hang-up waits any more.
+  Future<bool> sendWaitingHangups(Duration limit);
+}
+
+final waitingHangupsProvider = Provider<WaitingHangups>((ref) => ref.watch(mobileCallServiceProvider));
+
 final mobileCallServiceProvider = Provider<MobileCallService>((ref) {
   final service = MobileCallService(
     telecom: ref.watch(telecomProvider),

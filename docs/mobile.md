@@ -1567,6 +1567,14 @@ turn the printer off in Settings.
   `C:\Program Files\NeoPBX` for every person. A computer has one kind: the installer for one person
   stops with exit code 3 while the MSI is installed, and the MSI stops (1603) while the account
   that runs it has the installer's install; each says to remove the other in Settings first.
+  The uninstaller of the installer for one person first asks a running app to quit (`neopbx.exe
+  --quit`, which only quits a running app and never opens one): it quits as Quit does and asks
+  nothing. During a call, a fax being sent or a hang-up that has not reached its server, the app
+  stays and the uninstaller removes nothing. Apps & features runs the uninstaller in place (`_?=`),
+  so its exit code reaches whoever started it: 0 removed, 4 the fax printer could not be removed,
+  5 the app stayed (nothing removed; it says why unless `/S`), 6 files in use stayed (Apps &
+  features keeps the entry). A copy NSIS starts from the temp folder always ends with 0
+  ([#2351](https://github.com/neodeskapp/neopbx/issues/2351)).
   `msiexec /i neopbx-desktop-<version>-windows-x64.msi
   /qn SERVER=https://pbx.example.com` keeps that phone system under `HKLM\SOFTWARE\NeoPBX`
   (`Server`), which only administrators can write. The app reads it at every start through the
@@ -1589,7 +1597,8 @@ turn the printer off in Settings.
   start line for the version, and removes it again, nothing left behind. The AppImage is started
   the same way; the rpm is installed and removed with dnf on Fedora. On Windows it installs the
   installer silently, checks Apps & features and starts the app with a folder of its own, then
-  uninstalls it; it installs the MSI with a preset server, checks the value in `HKLM`, starts the
+  uninstalls it as Apps & features does quietly while the app runs (the app ends, the exit code is
+  0, nothing stays); it installs the MSI with a preset server, checks the value in `HKLM`, starts the
   app, upgrades to an MSI one version newer without `SERVER=` and checks the value stayed, and
   removes the MSI, the value too, nothing left behind.
   The macOS job `desktop-app-macos` does the same with the disk image: copies its app to

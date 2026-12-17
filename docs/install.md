@@ -85,8 +85,11 @@ asterisk=$(docker/asterisk/get.sh)          # pulls or builds the Asterisk image
 mkdir -p images
 docker save -o images/server.tar ghcr.io/neodeskapp/neopbx:$version
 docker save -o images/asterisk.tar "$asterisk"
-sudo install/install.sh --images-from images
+sudo install/install.sh --images-from images --load-unchecked-images
 ```
+
+`--load-unchecked-images` says that these tarballs have no release's `SHA256SUMS` to be checked
+against, because you built them yourself.
 
 Or from the registry:
 
@@ -96,6 +99,31 @@ sudo install/install.sh --pull
 
 The images can be built on another machine: copy the tarballs and the checkout's `install/`
 folder over and run the last line there.
+
+A release has the same images as tarballs, for a machine that can't reach the registry. Download
+the release's `install.sh`, `neopbx-docker.sh` and `compose.yml` from GitHub, and put these into
+one folder beside them:
+
+- `neopbx-image-linux-<arch>.tar.gz` and `neopbx-asterisk-image-linux-<arch>.tar.gz`, where
+  `<arch>` is `amd64` or `arm64`;
+- `SHA256SUMS` and `SHA256SUMS.sig`.
+
+Then run `sudo bash install.sh --images-from .` there. Before it changes anything, the installer
+checks the signature of `SHA256SUMS` with the release key, that `compose.yml` is that release's,
+and that each tarball matches its line. It loads copies it checked in a folder only root can enter,
+so a file changed in the download folder afterwards is not what loads. A tarball the sums don't
+name, one that doesn't match, or tarballs from another release stop the install and name the file.
+From a folder with both architectures it loads this machine's.
+
+The check covers the tarballs; the scripts that run it are only as trustworthy as where they came
+from. Take them from the release on GitHub, or check them first:
+`openssl pkeyutl -verify -pubin -inkey release-key.pub -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig`
+with the [release key](updates.md), then `sha256sum -c --ignore-missing SHA256SUMS`.
+
+Without `SHA256SUMS` beside them, tarballs load only with `--load-unchecked-images`. A folder that
+looks like a release's download (a `SHA256SUMS.sig`, or a release's tarball names) without
+`SHA256SUMS` says the file is missing. `status` says for each image whether it came from checked or
+unchecked tarballs.
 
 The installer:
 
@@ -397,8 +425,8 @@ healthy again once there is space.
 
 ```sh
 sudo bash /opt/neopbx/neopbx-docker.sh update                     # pull the images again
-sudo bash /opt/neopbx/neopbx-docker.sh update --images-from DIR   # load new tarballs
-sudo bash install/neopbx-docker.sh update --images-from DIR       # from a newer checkout
+sudo bash /opt/neopbx/neopbx-docker.sh update --images-from DIR   # a release's tarballs and sums
+sudo bash install/neopbx-docker.sh update --images-from DIR --load-unchecked-images  # your own build
 ```
 
 Run from a newer checkout, the script first copies that checkout's `compose.yml` (the old one stays
@@ -473,9 +501,10 @@ so a test instance can follow main. It runs on the machine with the checkout and
 2. Saves them with `docker save` and copies them with `scp`, together with the checkout's
    `compose.yml`, `neopbx-docker.sh` and `install.sh`. Asterisk's image goes only when the host
    does not have the same build already.
-3. Runs `neopbx-docker.sh update --images-from` from the copied files on the host (or
-   `install.sh --images-from --yes` with `--install`), which first copies the new `compose.yml`
-   and manager script into the install folder.
+3. Runs `neopbx-docker.sh update --images-from --load-unchecked-images` from the copied files on
+   the host (or `install.sh` with the same options and `--yes` with `--install`): the images are
+   its own build, with no release's sums. The manager first copies the new `compose.yml` and
+   itself into the install folder.
 4. Asks `GET /api/health` on the host's loopback address until the server answers with the
    checkout's version and `"asterisk":"connected"`, then removes the copied files.
 

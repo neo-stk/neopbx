@@ -117,7 +117,88 @@ out=$(ri env FAKE_SERVER="" FAKE_AMD=$c FAKE_ARM=$c)
 check "a missing image stops with what the registry said" "1 yes" \
 	"$? $(grep -q 'not found' <<<"$out" && echo yes || echo no)"
 
-# The workflow's step pins, runs (no condition), and comes before Sign
+# release-tarballs.sh saves both images for both architectures by the
+# digests compose.yml names, under their tags, and checks each tarball's
+# image against the pinned index before it counts (#2332)
+cp "$install/compose.yml" "$work/compose.yml"
+PIN_SERVER_DIGEST=$sd PIN_ASTERISK_DIGEST=$ad bash "$install/pin-digests.sh" "$work/compose.yml"
+# The fake copier writes a docker-archive: manifest.json and a config
+# whose bytes name the source and architecture (FAKE_CONFIG changes it,
+# FAKE_TAG the tag, FAKE_EMPTY leaves the file empty)
+cat >"$work/skopeo" <<'EOF'
+#!/bin/bash
+# copy --quiet --override-os linux --override-arch ARCH docker://SRC docker-archive:PATH:REF
+printf '%s\n' "$*" >>"$FAKE_LOG"
+[ -z "${FAKE_FAIL:-}" ] || [[ $* != *"$FAKE_FAIL"* ]] || { echo "manifest unknown" >&2; exit 1; }
+arch=$6 src=${7#docker://} dest=${8#docker-archive:}
+path=${dest%%:*} ref=${dest#*:}
+if [ -n "${FAKE_EMPTY:-}" ] && [[ $* == *"$FAKE_EMPTY"* ]]; then : >"$path"; exit 0; fi
+[ -z "${FAKE_TAG:-}" ] || [[ $* != *"$FAKE_TAG"* ]] || ref=$ref-other
+d=$(mktemp -d)
+config="config of ${src%@*} for $arch"
+[ -z "${FAKE_CONFIG:-}" ] || [[ $* != *"$FAKE_CONFIG"* ]] || config="another image"
+printf '%s' "$config" >"$d/config.json"
+printf '[{"Config":"config.json","RepoTags":["%s"],"Layers":[]}]' "$ref" >"$d/manifest.json"
+tar -cf "$path" -C "$d" manifest.json config.json
+rm -rf "$d"
+EOF
+# The fake registry: the index names a manifest per architecture, and each
+# manifest the config the fake copier writes for it
+cat >"$work/imagetools-raw" <<'EOF'
+#!/bin/bash
+[ "$1" = --raw ] || exit 2
+ref=$2 repo=${2%@*}
+case "$ref" in
+*@sha256:*-amd64 | *@sha256:*-arm64)
+	arch=${ref##*-}
+	printf '{"config":{"digest":"sha256:%s"}}\n' "$(printf '%s' "config of $repo for $arch" | sha256sum | cut -d' ' -f1)"
+	;;
+*)
+	printf '{"manifests":[{"digest":"%s-amd64","platform":{"os":"linux","architecture":"amd64"}},{"digest":"%s-arm64","platform":{"os":"linux","architecture":"arm64"}}]}\n' "${ref#*@}" "${ref#*@}"
+	;;
+esac
+EOF
+chmod +x "$work/skopeo" "$work/imagetools-raw"
+rt() {
+	local out=$work/out-$RANDOM
+	mkdir "$out"
+	FAKE_LOG=$work/skopeo.log SKOPEO=$work/skopeo IMAGETOOLS=$work/imagetools-raw \
+		bash "$install/release-tarballs.sh" "$work/compose.yml" "$out" 2>&1
+	echo "exit $?"
+	printf 'files:'
+	(cd "$out" && printf ' %s' *)
+	echo
+}
+: >"$work/skopeo.log"
+out=$(rt)
+check "release-tarballs.sh writes one checked tarball per image and architecture" \
+	"exit 0|files: neopbx-asterisk-image-linux-amd64.tar.gz neopbx-asterisk-image-linux-arm64.tar.gz neopbx-image-linux-amd64.tar.gz neopbx-image-linux-arm64.tar.gz" \
+	"$(grep '^exit' <<<"$out")|$(grep '^files:' <<<"$out")"
+check "each is copied by the pinned digest for its architecture, under the image's tag" "1 1 1 1" \
+	"$(grep -c "override-arch amd64 docker://ghcr.io/neodeskapp/neopbx@$sd docker-archive:[^ ]*neopbx-image-linux-amd64.tar:ghcr.io/neodeskapp/neopbx:[0-9.]*\$" "$work/skopeo.log") $(grep -c "override-arch arm64 docker://ghcr.io/neodeskapp/neopbx@$sd .*:ghcr.io/neodeskapp/neopbx:[0-9.]*\$" "$work/skopeo.log") $(grep -c "override-arch amd64 docker://ghcr.io/neodeskapp/neopbx-asterisk@$ad " "$work/skopeo.log") $(grep -c "override-arch arm64 docker://ghcr.io/neodeskapp/neopbx-asterisk@$ad " "$work/skopeo.log")"
+out=$(FAKE_CONFIG="arm64 docker://ghcr.io/neodeskapp/neopbx@" rt)
+check "a tarball holding another image than the index names stops the release, naming it" "exit 1 1" \
+	"$(grep '^exit' <<<"$out") $(grep -c 'neopbx-image-linux-arm64.tar holds sha256:.*, not sha256:' <<<"$out")"
+out=$(FAKE_TAG="amd64 docker://ghcr.io/neodeskapp/neopbx-asterisk" rt)
+check "a tarball under another tag stops the release" "exit 1 1" \
+	"$(grep '^exit' <<<"$out") $(grep -c 'neopbx-asterisk-image-linux-amd64.tar holds' <<<"$out")"
+out=$(FAKE_EMPTY="amd64 docker://ghcr.io/neodeskapp/neopbx@" rt)
+check "an empty tarball stops the release" "exit 1 1" "$(grep '^exit' <<<"$out") $(grep -c 'neopbx-image-linux-amd64.tar is empty' <<<"$out")"
+out=$(FAKE_FAIL="arm64 docker://ghcr.io/neodeskapp/neopbx-asterisk" rt)
+check "a copy that fails stops the release and names the image" "exit 1 1" \
+	"$(grep '^exit' <<<"$out") $(grep -c "neopbx-asterisk@$ad for linux/arm64 could not be saved" <<<"$out")"
+out=$(FAKE_LOG=/dev/null SKOPEO=$work/skopeo IMAGETOOLS=$work/imagetools-raw bash "$install/release-tarballs.sh" "$install/compose.yml" "$work" 2>&1)
+check "a compose.yml without digests is refused" "1 1" "$? $(grep -c 'run install/pin-digests.sh first' <<<"$out")"
+
+# The workflow's tarball step: skopeo by digest, given only an empty folder
+# of its own, the tarballs into dist only after release-tarballs.sh
+step=$(awk '/- name: Save the server.s and Asterisk.s images as tarballs/ { on = 1 } on && /^      - name: / && !/tarballs/ { exit } on' "$install/../.github/workflows/release.yml")
+# shellcheck disable=SC2016 # the workflow's text, not expansions
+check "release.yml runs skopeo by digest, with only its own empty folder, and moves the checked tarballs into dist" "1 1 0 1 1" \
+	"$(grep -cE 'quay\.io/skopeo/stable:v[0-9.]+@sha256:[0-9a-f]{64}"' <<<"$step") $(grep -c -- '-v \$out:\$out ' <<<"$step") $(grep -c 'dist:' <<<"$step") $(grep -cx '          install/release-tarballs.sh dist/compose.yml "\$out"' <<<"$step") $(grep -c 'mv "\$out"/neopbx-image-linux-\*.tar.gz "\$out"/neopbx-asterisk-image-linux-\*.tar.gz dist/' <<<"$step")"
+
+# The workflow's steps pin and save the tarballs, run (no condition), and
+# come before Sign, in that order
 wf=$install/../.github/workflows/release.yml
 order=$(python3 - "$wf" <<'PY'
 import re, sys
@@ -130,11 +211,12 @@ def runs(step, cmd):
     lines = [l.strip() for l in step.splitlines()]
     return not any(l.startswith("if:") for l in lines) and cmd in lines
 pin = [i for i, s in enumerate(steps) if runs(s, "install/pin-digests.sh dist/compose.yml")]
+save = [i for i, s in enumerate(steps) if runs(s, 'install/release-tarballs.sh dist/compose.yml "$out"')]
 sign = [i for i, s in enumerate(steps) if s.startswith("name: Sign\n")]
-print("yes" if len(pin) == 1 and len(sign) == 1 and pin[0] < sign[0] else "no")
+print("yes" if len(pin) == 1 and len(save) == 1 and len(sign) == 1 and pin[0] < save[0] < sign[0] else "no")
 PY
 )
-check "release.yml runs pin-digests in a step before Sign" yes "$order"
+check "release.yml runs pin-digests, then release-tarballs, in steps before Sign" yes "$order"
 
 # The VM image the release ships (#821): vm-release builds and boots it on
 # the build job's binary without a secret; publish checks its files and
