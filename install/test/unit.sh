@@ -488,28 +488,51 @@ check "and its healthy end removes the earlier way back's backup" no "$([ -e "$b
 NO_BACKUP=false
 
 # The way back itself, on the admin's command
-# wb_rollback: cmd_rollback with docker and compose stubbed; prints their
-# calls, keeps its output in $work/wb.out
-wb_calls=0
+# wb_rollback: cmd_rollback with docker, compose and the counts stubbed;
+# prints their calls, keeps its output in $work/wb.out. wb_calls is what
+# Asterisk counts at each ask (space separated; "fail" for no answer),
+# wb_restores what each restore returns, wb_healthy whether the server
+# comes up after a failed restore.
+wb_calls="0" wb_restores="0" wb_healthy=true
 wb_rollback() {
 	# shellcheck disable=SC2329 # the stubs run inside cmd_rollback
 	(
 		need_root() { :; }
 		need_docker() { :; }
 		running() { true; }
-		active_calls() { echo "$wb_calls"; }
+		active_calls() {
+			local c
+			c=$(cut -d' ' -f1 <"$work/wb.calls")
+			cut -s -d' ' -f2- <"$work/wb.calls" >"$work/wb.calls.n"
+			[ -s "$work/wb.calls.n" ] && mv "$work/wb.calls.n" "$work/wb.calls"
+			[ "$c" != fail ] && echo "$c"
+		}
 		wait_healthy() { :; }
+		healthy_within() { [ "$wb_healthy" = true ]; }
 		wait_link() { :; }
 		renew_keeper() { :; }
 		image_of() { echo "ghcr.io/x/$1:dev"; }
 		docker() {
 			case "$1 $2" in
 			"inspect -f") echo sha256:ast-new ;;
-			"image inspect") return 0 ;;
+			"image inspect")
+				[ "$3" = -f ] && echo sha256:srv-new
+				return 0
+				;;
+			"exec -u") printf 'calls=3\nvoicemails=1\nfaxes=0\nrecordings=2\nchat_messages=5\n' ;;
 			*) echo "docker $*" >>"$work/wb.log" ;;
 			esac
 		}
-		compose() { echo "compose $*" >>"$work/wb.log"; }
+		compose() {
+			echo "compose $*" >>"$work/wb.log"
+			if [ "$1" = run ]; then
+				local rc
+				rc=$(cut -d' ' -f1 <"$work/wb.restores")
+				cut -s -d' ' -f2- <"$work/wb.restores" >"$work/wb.restores.n"
+				[ -s "$work/wb.restores.n" ] && mv "$work/wb.restores.n" "$work/wb.restores"
+				return "$rc"
+			fi
+		}
 		cmd_rollback
 	) >"$work/wb.out" 2>&1
 	local rc=$?
@@ -517,22 +540,91 @@ wb_rollback() {
 	: >"$work/wb.log"
 	return $rc
 }
+# wb_way_back: a way back from an update at 2026-12-17T10:00:00Z
+wb_way_back() {
+	: >"$backups/b3.tar"
+	rollback_set ROLLBACK_SERVER=sha256:srv-old ROLLBACK_ASTERISK=sha256:ast-old UPDATE_BACKUP=b3.tar ROLLBACK_AT=2026-12-17T10:00:00Z
+	printf '%s\n' "$wb_calls" >"$work/wb.calls"
+	printf '%s\n' "$wb_restores" >"$work/wb.restores"
+}
 touch "$DIR/compose.yml"
 : >"$work/wb.log"
 rm -f "$DIR/rollback.env"
 wb_rollback >/dev/null
 check "without a way back the rollback refuses" "1 yes" "$? $(grep -q 'There is no way back' "$work/wb.out" && echo yes || echo no)"
-: >"$backups/b3.tar"
-rollback_set ROLLBACK_SERVER=sha256:srv-old ROLLBACK_ASTERISK=sha256:ast-old UPDATE_BACKUP=b3.tar
-ASSUME_YES=true wb_calls=2
-check "with calls up and Asterisk to go back, the rollback changes nothing" "" "$(wb_rollback)"
-check "and says why and names --force" yes "$(grep -q '2 call(s) are up' "$work/wb.out" && grep -q -- 'rollback --force' "$work/wb.out" && echo yes || echo no)"
-wb_calls=0
-check "the rollback restores the backup with the new server, then runs the old images" \
-	"compose stop server|compose run --rm --no-deps -T server neopbx-server restore /var/lib/neopbx/backups/b3.tar --yes|docker tag sha256:srv-old ghcr.io/x/server:dev|compose up -d --no-deps --force-recreate server|docker tag sha256:ast-old ghcr.io/x/asterisk:dev|compose up -d --no-deps --force-recreate asterisk" \
+ASSUME_YES=true
+restore_old="docker tag sha256:srv-old ghcr.io/x/server:dev|compose run --rm --no-deps -T server neopbx-server restore /var/lib/neopbx/backups/b3.tar --yes"
+start_old="compose up -d --no-deps --force-recreate server"
+ast_back="docker tag sha256:ast-old ghcr.io/x/asterisk:dev|compose up -d --no-deps --force-recreate asterisk"
+
+# The question says what goes and what is kept where, also with --yes
+media=$work/wayback-data/neopbx/media
+mkdir -p "$media/voicemail/1" "$media/fax/7" "$media/recordings/2026"
+: >"$media/voicemail/1/old.wav"
+touch -d 2026-12-17T09:00:00Z "$media/voicemail/1/old.wav"
+: >"$media/voicemail/1/new.wav"
+touch -d 2026-12-17T11:00:00Z "$media/voicemail/1/new.wav"
+: >"$media/recordings/2026/new.ogg"
+touch -d 2026-12-17T12:00:00Z "$media/recordings/2026/new.ogg"
+wb_calls="0" wb_restores="0"
+wb_way_back
+check "the rollback restores with the server from before, starts it, then puts Asterisk back" \
+	"compose stop server|$restore_old|$start_old|$ast_back" "$(wb_rollback)"
+check "the question counts what came since the update" yes \
+	"$(grep -q 'Since then: 3 call(s) in the journal, 1 voicemail(s), 0 fax(es), 2 recording(s), 5 chat message(s).' "$work/wb.out" && echo yes || echo no)"
+check "and says revoked tokens work again and where the files go" yes \
+	"$(grep -q 'a token revoked or a password changed since then works again' "$work/wb.out" && grep -q "move to $work/wayback-data/after-update-2026-12-17T100000Z, where nothing deletes them" "$work/wb.out" && echo yes || echo no)"
+check "the files made since the update moved beside the data, the older one stayed" "yes yes no yes" \
+	"$([ -f "$work/wayback-data/after-update-2026-12-17T100000Z/voicemail/1/new.wav" ] && echo yes || echo no) $([ -f "$work/wayback-data/after-update-2026-12-17T100000Z/recordings/2026/new.ogg" ] && echo yes || echo no) $([ -e "$media/voicemail/1/new.wav" ] && echo yes || echo no) $([ -f "$media/voicemail/1/old.wav" ] && echo yes || echo no)"
+check "and the way back is used up, the backup kept" "||b3.tar yes" \
+	"$(rollback_get ROLLBACK_SERVER)|$(rollback_get ROLLBACK_ASTERISK)|$(rollback_get UPDATE_BACKUP) $([ -e "$backups/b3.tar" ] && echo yes || echo no)"
+
+# Calls that start while the server goes back keep Asterisk as it is
+wb_calls="0" wb_restores="0"
+wb_way_back
+printf '2\n' >"$work/wb.calls"
+check "calls up at Asterisk's step: the server goes back, Asterisk stays" "compose stop server|$restore_old|$start_old" "$(wb_rollback)"
+check "and says how to finish, keeping Asterisk's way back" "yes |sha256:ast-old" \
+	"$(grep -q 'keeps its image from after the update while 2 call(s) are up' "$work/wb.out" && echo yes || echo no) $(rollback_get ROLLBACK_SERVER)|$(rollback_get ROLLBACK_ASTERISK)"
+printf '0\n' >"$work/wb.calls"
+check "the next rollback, with no call up, puts Asterisk back alone" "$ast_back" "$(wb_rollback)"
+check "and Asterisk's way back is used up" "" "$(rollback_get ROLLBACK_ASTERISK)"
+wb_way_back
+printf 'fail\n' >"$work/wb.calls"
+check "a count that fails counts as calls up" "compose stop server|$restore_old|$start_old" "$(wb_rollback)"
+check "and keeps Asterisk's way back" sha256:ast-old "$(rollback_get ROLLBACK_ASTERISK)"
+
+# The restore with the server from before fails when the update's
+# migrations ran: the update's server restores then
+wb_calls="0" wb_restores="1 0"
+wb_way_back
+check "a database ahead of the old server is restored by the new one, then the old one starts" \
+	"compose stop server|$restore_old|docker tag sha256:srv-new ghcr.io/x/server:dev|compose run --rm --no-deps -T server neopbx-server restore /var/lib/neopbx/backups/b3.tar --yes|docker tag sha256:srv-old ghcr.io/x/server:dev|$start_old|$ast_back" \
 	"$(wb_rollback)"
-check "and the way back is used up, the backup kept" "|b3.tar yes" \
-	"$(rollback_get ROLLBACK_SERVER)|$(rollback_get UPDATE_BACKUP) $([ -e "$backups/b3.tar" ] && echo yes || echo no)"
+# Both fail: the new server starts again, and the message says how it is
+wb_restores="1 1" wb_healthy=true
+wb_way_back
+out=$(wb_rollback)
+check "both restores failing start the server of the update again and stop" "1 yes" \
+	"$? $(grep -q 'docker tag sha256:srv-new ghcr.io/x/server:dev|compose up -d --no-deps server$' <<<"$out" && echo yes || echo no)"
+check "and say it runs, with the way back kept" "yes sha256:srv-old" \
+	"$(grep -q 'the server runs the new version again' "$work/wb.out" && echo yes || echo no) $(rollback_get ROLLBACK_SERVER)"
+wb_restores="1 1" wb_healthy=false
+wb_way_back
+wb_rollback >/dev/null
+check "a server that does not come up after them is said as it is" "1 yes no" \
+	"$? $(grep -q 'does not come up either' "$work/wb.out" && echo yes || echo no) $(grep -q 'runs the new version again' "$work/wb.out" && echo yes || echo no)"
+wb_healthy=true
+
+# The safety backup needs room
+wb_restores="0"
+wb_way_back
+du() { printf '1048576\t%s\n' "$2"; }
+df() { printf 'Filesystem 1K-blocks Used Available Use%% Mounted\n/dev/x 2000000 1500000 500000 75%% /\n'; }
+out=$(wb_rollback)
+check "without room for the safety backup nothing changes" "1 yes" \
+	"$? $([ -z "$out" ] && grep -q 'needs about 1024 MB' "$work/wb.out" && echo yes || echo no)"
+unset -f du df
 ASSUME_YES=false
 unset -f docker running
 

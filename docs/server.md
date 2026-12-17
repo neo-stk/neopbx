@@ -136,7 +136,7 @@ Commands: `neopbx-server version`, `help`, `migrate [--status]`, `config check`,
 `forget-directory-entry USERNAME [--dn DN]` ([identity.md](identity.md)),
 `api-token create|revoke` ([accounts.md](accounts.md)),
 `realnet run|probe|status` ([real-network-test.md](real-network-test.md)),
-`backup`, `backup list`, `restore FILE`, `security list|show|unblock`,
+`backup`, `backup list`, `backup changes FILE`, `restore FILE`, `security list|show|unblock`,
 `update check|install|status` ([updates.md](updates.md)),
 and `cli ...`, the command line, which also runs when the binary is started as `neopbx`
 ([cli.md](cli.md)).

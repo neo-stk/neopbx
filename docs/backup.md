@@ -158,11 +158,15 @@ own name once it is complete.
 ```sh
 neopbx-server backup --passphrase-file /root/neopbx-passphrase --name "Before the update"
 neopbx-server backup list
+neopbx-server backup changes /var/lib/neopbx/backups/neopbx-20261205-023000-scheduled-1a2b3c.tar
 neopbx-server restore /var/lib/neopbx/backups/neopbx-20261205-023000-scheduled-1a2b3c.tar --passphrase-file /root/neopbx-passphrase --yes
 neopbx-server restore --status
 ```
 
-`neopbx-server backup` runs while the server runs. `neopbx-server restore` refuses while the server runs, since it swaps the
+`neopbx-server backup` runs while the server runs. `backup changes FILE` counts, a line each as
+`KEY=COUNT`, what the database holds from after FILE was made, which a restore of it takes out:
+`calls` in the journal, `voicemails`, `faxes`, `recordings` and `chat_messages`. The Docker
+manager's `rollback` names them before it asks. `neopbx-server restore` refuses while the server runs, since it swaps the
 data folder; stop the server first, or add `--at-next-start`, which checks and prepares the restore
 and leaves the swap to the server's next start. A server that has accounts needs `--yes`. A backup
 without keys made on another server needs `--secret-file` with that server's `secret`.

@@ -28,7 +28,7 @@ import (
 
 func init() {
 	subcommands["backup"] = subcommand{
-		usage: "backup [--passphrase-file FILE] [--name NAME] [--leave-out GROUPS] [--env-file FILE] [--out DIR] | backup list   make a backup, or list them",
+		usage: "backup [--passphrase-file FILE] [--name NAME] [--leave-out GROUPS] [--env-file FILE] [--out DIR] | backup list | backup changes FILE   make a backup, list them, or count what a restore of FILE takes out",
 		run:   func(args []string, stdout, stderr io.Writer) int { return runBackup(args, os.Stdin, stdout, stderr) },
 	}
 	subcommands["restore"] = subcommand{
@@ -60,6 +60,9 @@ func readSecretArg(path string, stdin io.Reader) (string, error) {
 func runBackup(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "list" {
 		return runBackupList(args[1:], stdout, stderr)
+	}
+	if len(args) > 0 && args[0] == "changes" {
+		return runBackupChanges(args[1:], stdout, stderr)
 	}
 	fs := flag.NewFlagSet("backup", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -209,6 +212,37 @@ func runBackupList(args []string, stdout, stderr io.Writer) int {
 	}
 	if len(list) == 0 {
 		fmt.Fprintf(stdout, "No backups in %s.\n", cfg.BackupDir)
+	}
+	return exitOK
+}
+
+// runBackupChanges prints, a line each as KEY=COUNT, what the database
+// holds from after the backup FILE was made: what a restore of it takes
+// out. The Docker manager's rollback names it before it asks.
+func runBackupChanges(args []string, stdout, stderr io.Writer) int {
+	if len(args) != 1 {
+		fmt.Fprintln(stderr, "usage: neopbx-server "+subcommands["backup"].usage)
+		return exitUsage
+	}
+	m, err := backup.ReadManifest(args[0])
+	if err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+		return exitFailed
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	_, db, ok := backupStore(ctx, stderr)
+	if !ok {
+		return exitFailed
+	}
+	defer db.Close()
+	changes, err := backup.ChangesSince(ctx, db, m.CreatedAt)
+	if err != nil {
+		fmt.Fprintf(stderr, "neopbx-server: %v\n", err)
+		return exitFailed
+	}
+	for _, c := range changes {
+		fmt.Fprintf(stdout, "%s=%d\n", c.Key, c.Count)
 	}
 	return exitOK
 }

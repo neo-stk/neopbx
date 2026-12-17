@@ -244,7 +244,13 @@ server_image_before=$(docker inspect -f '{{.Image}}' $SERVER)
 asterisk_image_before=$(docker inspect -f '{{.Image}}' $ASTERISK)
 keeper_pid=$(docker inspect -f '{{.State.Pid}}' $KEEPER)
 mkdir -p "$work/update1"
-rebuilt "$(docker inspect -f '{{.Config.Image}}' $SERVER)" "$work/update1/server.tar"
+# CI's update brings a server with one more migration (E2E_MIGRATED_SERVER),
+# so the way back below meets a database the image from before cannot open
+if [ -n "${E2E_MIGRATED_SERVER:-}" ]; then
+	cp "$E2E_MIGRATED_SERVER" "$work/update1/server.tar"
+else
+	rebuilt "$(docker inspect -f '{{.Config.Image}}' $SERVER)" "$work/update1/server.tar"
+fi
 hold_keeper
 KEEPER_WAIT=4 bash "$manager" update --images-from "$work/update1" 2>&1 | tee "$work/update1.out"
 [ "$(cid $SERVER)" != "$server_before" ] || fail "the server was not recreated with its new image"
@@ -395,6 +401,16 @@ bash "$manager" rollback --yes >"$work/rollback.out" 2>&1 || {
 wait_for "the link after the rollback" 60 connected
 [ "$(curl -s -o /dev/null -w '%{http_code}' -b "$work/jar" "$BASE/api/pbx/status")" = 401 ] || fail "a session from after the update survived the rollback"
 grep -q "Restored" "$work/rollback.out" || fail "the rollback did not say it restored: $(cat "$work/rollback.out")"
+if [ -n "${E2E_MIGRATED_SERVER:-}" ]; then
+	# The update's migration ran: the image from before refuses the
+	# database, the update's image restores the backup, and the image from
+	# before then runs the backup's database
+	grep -q "with the server of the update" "$work/rollback.out" ||
+		fail "the rollback did not restore with the update's server after the old one refused: $(cat "$work/rollback.out")"
+	pass "the update's migration ran, and the way back still restores and runs the server from before"
+fi
+grep -q "What the way back changes" "$work/rollback.out" && grep -q "Since then:" "$work/rollback.out" ||
+	fail "the rollback did not say what it changes: $(cat "$work/rollback.out")"
 pass "rollback puts back the server's and Asterisk's images from before and restores the backup"
 grep -q '^ROLLBACK_SERVER=' "$DIR/rollback.env" && fail "rollback.env still offers the way back"
 out=$(bash "$manager" rollback --yes 2>&1) && fail "a second rollback went through: $out"
