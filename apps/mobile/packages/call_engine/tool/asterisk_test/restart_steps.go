@@ -24,7 +24,18 @@ import (
 //	CALL_ENGINE_ASTERISK_CONTAINER the Asterisk container, paused while the
 //	                              server comes back so that Asterisk answers
 //	                              the app's first REGISTER late
+//	CALL_ENGINE_UPDATE_CMD        updates the server as install/neopbx.sh
+//	                              does: a newer SIP keeper beside the old one,
+//	                              the old one drained, the server restarted
+//	                              (#2319)
+//	CALL_ENGINE_SERVER_LOG        the server's log, where it says it moves a
+//	                              device off the old keeper
 func (c *controlServer) addRestartSteps(mux *http.ServeMux) {
+	mux.HandleFunc("GET /step/update-server", canUpdate)
+	mux.HandleFunc("POST /step/update-server", c.updateServer)
+	mux.HandleFunc("POST /step/verify-not-moved", c.verifyNotMoved)
+	mux.HandleFunc("POST /step/call-b-after-move", c.callBAfterMove)
+	mux.HandleFunc("POST /step/verify-old-keeper-ended", verifyOldKeeperEnded)
 	mux.HandleFunc("GET /step/restart-server", canRestart)
 	mux.HandleFunc("POST /step/restart-server", c.restartServer)
 	mux.HandleFunc("POST /step/ring-b", c.ringB)
@@ -204,4 +215,155 @@ func keeperHeld() int {
 		return -1
 	}
 	return n
+}
+
+// movedLine is what the server logs as it moves a device off an old SIP
+// keeper, just before it closes the device's socket (#2319).
+const movedLine = "moving it off the SIP keeper"
+
+// canUpdate says whether the update case can run: ci.yml sets the update
+// command where it sets the restart command.
+func canUpdate(w http.ResponseWriter, _ *http.Request) {
+	available := os.Getenv("CALL_ENGINE_UPDATE_CMD") != "" && os.Getenv("CALL_ENGINE_SERVER_LOG") != ""
+	if !available {
+		fmt.Println("asterisk_test: the update case is skipped, CALL_ENGINE_UPDATE_CMD or CALL_ENGINE_SERVER_LOG is not set")
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"available": available})
+}
+
+// updateServer updates the server and answers once it answers again. The
+// server's log from here on is what the move steps read.
+func (c *controlServer) updateServer(w http.ResponseWriter, r *http.Request) {
+	cmd := os.Getenv("CALL_ENGINE_UPDATE_CMD")
+	if cmd == "" {
+		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "CALL_ENGINE_UPDATE_CMD is not set"})
+		return
+	}
+	st, err := os.Stat(os.Getenv("CALL_ENGINE_SERVER_LOG"))
+	if err != nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": fmt.Sprintf("the server's log: %v", err)})
+		return
+	}
+	c.mu.Lock()
+	c.logFrom = st.Size()
+	c.mu.Unlock()
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
+	defer cancel()
+	start := time.Now()
+	out, err := exec.CommandContext(ctx, "bash", "-c", cmd).CombinedOutput()
+	if err != nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": fmt.Sprintf("update: %v: %s", err, strings.TrimSpace(string(out)))})
+		return
+	}
+	fmt.Printf("asterisk_test: the server updated in %v\n", time.Since(start).Round(time.Millisecond))
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "took_ms": time.Since(start).Milliseconds()})
+}
+
+// logSinceUpdate is the server's log since update-server.
+func (c *controlServer) logSinceUpdate() (string, error) {
+	data, err := os.ReadFile(os.Getenv("CALL_ENGINE_SERVER_LOG"))
+	if err != nil {
+		return "", err
+	}
+	c.mu.Lock()
+	from := c.logFrom
+	c.mu.Unlock()
+	if from > int64(len(data)) {
+		from = 0
+	}
+	return string(data[from:]), nil
+}
+
+// verifyNotMoved checks that the server moved no device since the update:
+// the app is in a call, so it stays on the old keeper.
+func (c *controlServer) verifyNotMoved(w http.ResponseWriter, _ *http.Request) {
+	text, err := c.logSinceUpdate()
+	if err != nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+		return
+	}
+	for _, line := range strings.Split(text, "\n") {
+		if strings.Contains(line, movedLine) {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "the server moved a device in a call: " + line})
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// callBAfterMove waits until the server moves a device off the old keeper,
+// then has phone B call target after_ms later, while the app's socket is
+// still away: the call rings once the app registered on the newer keeper.
+func (c *controlServer) callBAfterMove(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Target  string `json:"target"`
+		AfterMs int    `json:"after_ms"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&in)
+	if in.Target == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "target is required"})
+		return
+	}
+	if in.AfterMs <= 0 {
+		in.AfterMs = 500
+	}
+	// The server looks every 10 s and moves a device only between its
+	// REGISTER refreshes: within the first half of what Asterisk granted
+	start := time.Now()
+	deadline := start.Add(3 * time.Minute)
+	for {
+		text, err := c.logSinceUpdate()
+		if err != nil {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
+			return
+		}
+		if strings.Contains(text, movedLine) {
+			break
+		}
+		if time.Now().After(deadline) {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "the server moved no device in 3 minutes"})
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	waited := time.Since(start)
+	time.Sleep(time.Duration(in.AfterMs) * time.Millisecond)
+	done := make(chan error, 1)
+	c.mu.Lock()
+	c.activeCallB = nil
+	c.pendingDialDone = done
+	c.mu.Unlock()
+	go func() {
+		dialCtx, cancel := context.WithTimeout(c.runCtx, stepTimeout)
+		defer cancel()
+		call, err := c.phoneB.Dial(dialCtx, in.Target)
+		if err == nil {
+			c.mu.Lock()
+			c.activeCallB = call
+			c.mu.Unlock()
+		}
+		done <- err
+		close(done)
+	}()
+	fmt.Printf("asterisk_test: the server moved the app %v after the update's end; B calls %s %d ms later\n", waited.Round(time.Millisecond), in.Target, in.AfterMs)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "moved_after_ms": waited.Milliseconds()})
+}
+
+// verifyOldKeeperEnded waits until the old keeper no longer answers: it
+// drained, and its last connection, the moved app's parked one, ran out.
+func verifyOldKeeperEnded(w http.ResponseWriter, r *http.Request) {
+	cmd := os.Getenv("CALL_ENGINE_KEEPER_STATUS_CMD")
+	if cmd == "" {
+		writeJSON(w, http.StatusNotImplemented, map[string]string{"error": "CALL_ENGINE_KEEPER_STATUS_CMD is not set"})
+		return
+	}
+	start := time.Now()
+	for time.Since(start) < time.Minute {
+		if err := exec.CommandContext(r.Context(), "bash", "-c", cmd).Run(); err != nil {
+			writeJSON(w, http.StatusOK, map[string]any{"ok": true, "took_ms": time.Since(start).Milliseconds()})
+			return
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	writeJSON(w, http.StatusConflict, map[string]string{"error": "the old SIP keeper still answers a minute after the move"})
 }

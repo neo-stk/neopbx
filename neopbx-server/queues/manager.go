@@ -808,7 +808,7 @@ func (m *Manager) offer(cl *caller, mb *member) bool {
 	cl.ringers[mb.ext] = r
 	m.ringMobile(cl, mb.ext)
 	m.agents[mb.ext].offer = cl
-	c.After(offerTimer+mb.ext, cl.q.cfg.Ring)
+	c.AfterDials(offerTimer+mb.ext, cl.q.cfg.Ring)
 	cl.app.segment(c)
 	m.publish(cl.q)
 	return true

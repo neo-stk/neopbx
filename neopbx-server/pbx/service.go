@@ -699,6 +699,21 @@ func (s *Service) Connected() bool {
 	return s.st.connected
 }
 
+// ConnectedSince is when the ARI connection came up the last time, zero
+// while it is down: the web caller's socket moves no device for an hour
+// after it (#2319).
+func (s *Service) ConnectedSince() time.Time {
+	if s == nil {
+		return time.Time{}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.st.connected {
+		return time.Time{}
+	}
+	return s.st.since
+}
+
 // Status reports the state of the link. A nil service reports Enabled
 // false.
 func (s *Service) Status(ctx context.Context) Status {

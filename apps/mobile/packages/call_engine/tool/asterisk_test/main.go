@@ -294,6 +294,8 @@ type controlServer struct {
 	// ringingB is phone B's call that rings unanswered (ring-b)
 	ringingB        *phonefarm.Call
 	pendingDialDone <-chan error
+	// logFrom is where the server's log stood when update-server began
+	logFrom int64
 
 	// push is the relay with the fake Google service (push_steps.go), nil
 	// without NEOPBX_PUSH_RELAY_ADDR; appDeviceID is the app's calling device.

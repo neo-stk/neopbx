@@ -295,13 +295,18 @@ type Call struct {
 	bridgeAlive    bool
 	app            Application
 	timers         map[string]*timer
-	ended          bool
-	dirty          bool
-	seq            int
-	rec            CallRecord
-	segment        int // index of the open segment, or -1
-	dest           Destination
-	endCause       asterisk.Cause
+	// held counts the call's dials that wait for a device's move to another
+	// SIP keeper; afterHeld are the AfterDials timers that start once
+	// they went out (keepermove.go)
+	held      int
+	afterHeld map[string]time.Duration
+	ended     bool
+	dirty     bool
+	seq       int
+	rec       CallRecord
+	segment   int // index of the open segment, or -1
+	dest      Destination
+	endCause  asterisk.Cause
 	// shownNumber is the caller's number as devices show it, for calls
 	// from the outside world (the national form of the country).
 	shownNumber string
@@ -947,6 +952,22 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 	if c.caller != nil && c.caller != l {
 		caller = c.caller.Channel
 	}
+	req := asterisk.OriginateRequest{
+		ID:        l.Channel,
+		Endpoint:  dev.Endpoint(),
+		Caller:    caller,
+		CallerID:  shown,
+		Timeout:   backstop,
+		AppArgs:   []string{"leg", c.ID},
+		Variables: dialVars,
+	}
+	if !c.rec.Emergency && c.e.deferIfMoving(c, l, dev, req) {
+		// The device moves to another SIP keeper (#2319): the dial waits
+		// for its new contact, at most MoveWait. An emergency call's dial
+		// never waits: on the old contact, the keeper hands it to the
+		// client, which goes back there since the device has a call
+		return l, nil
+	}
 	if res := dev.Resource(); c.e.offlineChecked == res && !c.e.waitsForQualify(res) {
 		// Offline with no contact to dial: Asterisk would refuse it with
 		// two errors in its log (#255).
@@ -958,15 +979,7 @@ func (c *Call) dialAs(dev Device, timeout time.Duration, vars map[string]string,
 		return l, ErrNotRegistered
 	}
 	err := c.Do("originate", func(ctx context.Context, p asterisk.Port) error {
-		_, err := p.Originate(ctx, asterisk.OriginateRequest{
-			ID:        l.Channel,
-			Endpoint:  dev.Endpoint(),
-			Caller:    caller,
-			CallerID:  shown,
-			Timeout:   backstop,
-			AppArgs:   []string{"leg", c.ID},
-			Variables: dialVars,
-		})
+		_, err := p.Originate(ctx, req)
 		return err
 	})
 	if err != nil {
@@ -1109,8 +1122,41 @@ func (c *Call) After(name string, d time.Duration) {
 	})
 }
 
-// Cancel stops a timer set with After.
+// AfterDials is After for a ring time: while a dial of the call waits for
+// its device's move to another SIP keeper (#2319), the timer starts once
+// the call's waiting dials went out, so the wait takes nothing from the
+// ring time.
+func (c *Call) AfterDials(name string, d time.Duration) {
+	if c.held == 0 {
+		c.After(name, d)
+		return
+	}
+	c.Cancel(name)
+	if c.afterHeld == nil {
+		c.afterHeld = map[string]time.Duration{}
+	}
+	c.afterHeld[name] = d
+}
+
+// dialWent: one of the call's waiting dials went out, or was dropped. Once
+// none waits, the AfterDials timers start.
+func (c *Call) dialWent() {
+	if c.held > 0 {
+		c.held--
+	}
+	if c.held > 0 || c.ended {
+		return
+	}
+	timers := c.afterHeld
+	c.afterHeld = nil
+	for name, d := range timers {
+		c.After(name, d)
+	}
+}
+
+// Cancel stops a timer set with After or AfterDials.
 func (c *Call) Cancel(name string) {
+	delete(c.afterHeld, name)
 	if t, ok := c.timers[name]; ok {
 		c.e.cancel(t)
 		delete(c.timers, name)
@@ -1118,6 +1164,7 @@ func (c *Call) Cancel(name string) {
 }
 
 func (c *Call) cancelTimers() {
+	c.afterHeld = nil
 	for name := range c.timers {
 		c.Cancel(name)
 	}

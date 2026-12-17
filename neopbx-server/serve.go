@@ -31,6 +31,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/i18n"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/jobs"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/media"
+	"github.com/neodeskapp/neopbx/neopbx-server/console/sipws"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/ssrfguard"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/static"
 	"github.com/neodeskapp/neopbx/neopbx-server/console/store"
@@ -195,6 +196,10 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 	}
 	logging.Setup(cfg.LogFormat, cfg.LogLevel)
 	serverzone.Set(cfg.TimeZone)
+	if err := sipws.CheckMoveCalm(os.Getenv, cfg.MailSinkDir); err != nil {
+		log.Printf("FATAL: %v", err)
+		return exitFailed
+	}
 	if err := checkPorts(startListeners(cfg)); err != nil {
 		log.Printf("FATAL: %v", err)
 		return exitFailed
@@ -491,6 +496,8 @@ func serve(args []string, stdout, stderr io.Writer, hooks serveHooks) int {
 		return exitFailed
 	}
 	notifier.SetConnected(srv.WebCaller().Connected)
+	// Idle web callers and apps move off a SIP keeper an update drains (#2319)
+	go srv.WebCaller().MoveFromOldKeepers(ctx, sipws.PBXCalls(link))
 	siteSrv.setHandler(certManager, srv, srv.Phones())
 	flowRuntime.SetOutbox(&callflows.MessageLimits{DB: db, Countries: func(departmentID int64) []string {
 		return callLimits.AllowedCountries(strconv.FormatInt(departmentID, 10))

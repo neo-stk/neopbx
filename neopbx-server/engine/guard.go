@@ -91,6 +91,8 @@ func (c *Call) becomeEmergency() {
 	}
 	c.rec.Emergency = true
 	c.emergencyFrom = c.e.now()
+	// Its dials never wait for a device's move to another SIP keeper (#2319)
+	c.e.releaseHeld(c)
 	c.stopDurationLimit()
 	c.markEmergency()
 	c.dirty = true

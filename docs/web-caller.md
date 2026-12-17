@@ -102,7 +102,7 @@ reconnecting and connects again.
 | 4000 | server | replaced: a newer socket of the device took over | stop |
 | 4010 | client | coming back: the client gives up a socket that stalled and opens a new one at once | the server leaves the connection to Asterisk to the keeper, as at its own stop, for the new socket; without one within 30 seconds the keeper ends it |
 | 4012 | server | the server restarts and the SIP keeper holds this device's connection to Asterisk and its registration | reconnect every half second, keep the phone shown as ready for up to 30 seconds, calls stay as they are; a call placed meanwhile waits up to 5 seconds for the socket; an emergency call goes out on a system whose socket is up at once, else waits up to 20 seconds for the first system that can place it, this one included the moment its socket is back |
-| 4013 | server | moved: reserved for the keeper's update ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)) | defined there |
+| 4013 | server | moved: the device had no call, and the server moves it off a SIP keeper an update drains ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)) | reconnect at once and register; the keeper parks the old connection meanwhile. A client that takes it as a lost connection comes back later, which works too |
 | 4401 | server | signed out | stop, signed out |
 | 4403 | server | the device is disabled | stop |
 | 4404 | server | the device was removed | stop |
@@ -156,9 +156,8 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   update restarts or recreates the server alone, then starts the new keeper in the free slot and,
   once it answers, drains the keeper in the other (`sip-keeper drain`): that one takes no new
   device and ends once it holds no connection (in Docker it closes its socket and waits idle
-  instead, and stays drained across restarts, [install.md](install.md)). A signed-in app keeps
-  its connection as long as it runs, so a keeper with such an app ends only when the app's
-  socket moves; moving it is the next stage of #2319. The server attaches a device's socket to the
+  instead, and stays drained across restarts, [install.md](install.md)). The server moves idle
+  devices off it (below), so it ends once the last call on it is over. The server attaches a device's socket to the
   keeper that holds its connection, else to a keeper that does not drain, the newest first, and
   to a draining one only while no other answers, which it logs as a warning. A new keeper that
   does not answer leaves the one before taking sockets, and the update says so. A keeper from a
@@ -169,12 +168,57 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   while this server process has the device's socket attached there or parked there within the
   keeper's 30 seconds (a socket the client renews keeps its call). A device that left for real
   (its app quit, the tab closed) or whose park ran out has nothing there and goes to the newer
-  keeper. So a signed-in app stays on the old keeper until it quits or its connection is gone
-  for longer than the park, and at its next start it moves; the old keeper empties, and an update
-  that finds it holding nothing replaces it in place. The native
+  keeper. An update that finds a keeper from before the second slot holding nothing replaces it in
+  place; the server moves its idle devices once the newer keeper runs (below). The native
   install runs the slots as `neopbx-sip-keeper.service` and `neopbx-sip-keeper-b.service`, the
   Docker install as the containers `neopbx-sip-keeper` and `neopbx-sip-keeper-b`
   ([install.md](install.md)).
+- The server moves idle devices off a keeper an update drains, and off a keeper from before the
+  second slot while a newer one runs, so the old keeper empties without anyone signing out
+  ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)). It looks every 10 seconds and moves
+  one device at a time, a second apart.
+  - **Calm first:** nothing moves within an hour of the server's start, of the engine's last
+    connect to Asterisk, or of a call seen in Asterisk's failsafe, nor while the engine is not
+    connected. Asterisk's failsafe rings devices with a plain Dial the engine does not see, and an
+    emergency call placed in the failsafe is in no journal while the emergency services may call
+    back. These checks run again before each single move.
+  - **Only an idle device:** the socket is still the device's, no call of the device is up,
+    ringing or being set up (the call engine says so, and refuses while it is not connected), no
+    SIP request waits for its answer either way (one older than 32 seconds is over), the socket
+    carried nothing for 2 seconds, Asterisk accepted the device's REGISTER on this socket, and
+    the refresh cannot be due within 5 seconds. Only the first half of the time Asterisk granted
+    counts, as JsSIP refreshes at a random point after it. The last emergency call of the
+    device, or of any device of its extension, must have ended over an hour ago: the emergency
+    services call the number back, which rings every device of the extension.
+  - **The move:** the engine hears of it first. Then, under the socket's lock, the server checks
+    that the socket is still idle and marks it moved, so no message of the client reaches
+    Asterisk after that check. A request that came in between stops the move. It closes the
+    device's side of the old keeper as going away (1001), so the keeper parks the connection and
+    the registration stays, and the client's socket with 4013. A client that knows 4013 (the web
+    caller, the apps since #2416) opens its next socket at once and sends a request it had no
+    answer to again on it, as after 4012. The next socket goes to the newer keeper and registers
+    there, which replaces the old contact (one contact per device). Asterisk's answer reaches the
+    client first, then the engine hears the move ended.
+  - **Calls meanwhile:** a call to the device waits in the engine until then, at most 5 seconds
+    for each call, and then rings on the new contact, or on the old one when the move did not
+    finish. The wait takes nothing from a ring group's, a queue's or an extension's ring time:
+    their timer starts when the dial goes out. A dial of an emergency call never waits: it goes
+    to the old contact at once, and the client goes back to the old keeper, which hands it over.
+    A call that becomes an emergency call sends its waiting dials out at once.
+  - **A move that fails:** a client that comes back late still goes to the newer keeper within the
+    old keeper's 30 seconds, unless a call went to its old contact meanwhile; then it goes back to
+    the old keeper, which hands the call over. When Asterisk does not accept the REGISTER on the
+    new keeper within 5 seconds, the server closes that socket with 4013 too, so the client comes
+    back to the old keeper while its connection is parked there, unless the socket carries a call
+    (an INVITE went either way, a request other than the REGISTER waits, or the engine has the
+    device in a call): an INVITE needs no registration, and such a call stays. Either counts as a failed move,
+    tried again after 10 minutes, then after 30, and then not until the server's next start,
+    which the log says once.
+  - Nothing on the socket dies with the move: the web caller and the apps keep no subscription or
+    session timer on it, the keep-alives and Asterisk's OPTIONS go on the new socket, and a
+    transfer's NOTIFY only comes during a call, which does not move. The server logs `moving it
+    off the SIP keeper at <socket>`, then `moved to the SIP keeper at <socket>` or `moving it off
+    the SIP keeper at <socket> failed (<why>)`.
 - Both sides log each socket under a number, so one that hangs shows where. The keeper logs
   `device <id>: socket <n> attached`, then how long Asterisk took (`connected to Asterisk` or
   `took over the held connection`), the first message to and from Asterisk, a write to Asterisk

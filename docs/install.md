@@ -450,8 +450,10 @@ checks the folders, loads or pulls the images, and:
 4. Gives the SIP keeper the server's new image in its free slot: the one whose keeper does not
    answer (drained by an update before) or holds no connection of a signed-in app or web caller.
    Once the new keeper answers, the keeper in the other slot is drained: it takes no new device,
-   and once its connections are over (a signed-in app's connection lasts as long as the app runs)
-   it closes its socket and waits idle in its container until the next update recreates it. It
+   the server moves its idle signed-in apps and web callers to the new keeper one after the other
+   (one in a call stays until the call is over, [web-caller.md](web-caller.md#across-a-server-restart-the-sip-keeper)),
+   and once its connections are over it closes its socket and waits idle in its container until
+   the next update recreates it. It
    stays drained: its restart policy is off, so a reboot does not start it; `start` leaves its
    slot out (noted in `sip-keeper-drained` in the install folder); and a restart of its
    container finds the mark it left beside its socket and comes back idle. A new keeper that does
@@ -785,9 +787,9 @@ settings the file lacks, checks the folders and:
 3. The units are written again; a change to the Asterisk unit applies at its next start.
 4. The SIP keeper, after a new server binary, starts with it in its free slot: the one whose
    keeper holds no connection (restarted in place), else the unit that does not run. Once the new
-   keeper answers, the one in the other slot is drained: it takes no new device, ends once its
-   connections are over (a signed-in app's connection lasts as long as the app runs), and its unit
-   is disabled. A new keeper that does not answer leaves the one before taking connections, and
+   keeper answers, the one in the other slot is drained: it takes no new device, the server moves
+   its idle signed-in apps and web callers to the new keeper (one in a call stays until the call is
+   over), it ends once its connections are over, and its unit is disabled. A new keeper that does not answer leaves the one before taking connections, and
    the update says so. When both slots hold connections it waits up to a minute for one to hold
    none; otherwise both keep running the binary before and the next update tries again. The
    update from the console does the same once `neopbx.sh update` has written the second slot's

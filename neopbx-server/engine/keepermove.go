@@ -1,0 +1,191 @@
+package engine
+
+import (
+	"context"
+	"time"
+
+	"github.com/neodeskapp/neopbx/neopbx-server/asterisk"
+)
+
+// A web caller's or app's device that the server moves to another SIP
+// keeper (#2319): it gets a new connection to Asterisk and registers its
+// contact there. Until the new REGISTER is answered, its contact still
+// points at the connection the old keeper parked, where nobody listens. So
+// a dial to a moving device waits for the move to end, at most MoveWait,
+// and then goes to whatever contact Asterisk has: the new one, or the old
+// one when the move failed and the device went back to its parked
+// connection, whose keeper hands the call over on its return.
+
+// MoveWait is the longest a dial to a moving device waits, and how long a
+// move lasts that DeviceMoved does not end.
+const MoveWait = 5 * time.Second
+
+// deferredDial is a leg Dial made for a moving device that is not
+// originated yet; tm originates it when it waited MoveWait.
+type deferredDial struct {
+	c   *Call
+	l   *Leg
+	req asterisk.OriginateRequest
+	tm  *timer
+}
+
+// DeviceMoving tells the engine the server is about to move the device's
+// connection, or that the device came back on its new connection and
+// registers there. It answers false, and nothing changes, while the
+// device has a leg in a call (up, ringing, or dialled), not counting a
+// dial that waits for this move, and while the engine has no connection to
+// Asterisk, whose failsafe rings devices without it: a move must not start then, and a device
+// whose call went to its old connection goes back there. A move that
+// DeviceMoved does not end ends after MoveWait; calling DeviceMoving again
+// starts that time anew, while each dial still waits at most MoveWait.
+func (e *Engine) DeviceMoving(ctx context.Context, deviceID string) (bool, error) {
+	var ok bool
+	err := e.inLoop(ctx, func() error {
+		// Without its connection the engine does not see the failsafe's
+		// calls, which ring devices with a plain Dial
+		if !e.connected || e.deviceInCall(deviceID) {
+			return nil
+		}
+		if e.keeperMoves == nil {
+			e.keeperMoves = map[string]*timer{}
+		}
+		e.cancel(e.keeperMoves[deviceID])
+		e.keeperMoves[deviceID] = e.after(MoveWait, func() {
+			delete(e.keeperMoves, deviceID)
+			e.log.Info("a moving device is not back on its new keeper in time; its dials go to the contact Asterisk has", "device", deviceID)
+			e.endMove(deviceID)
+		})
+		ok = true
+		return nil
+	})
+	return ok, err
+}
+
+// DeviceInCall reports whether the device has a leg in a call (up,
+// ringing, or dialled), a dial that waits for its move included. It
+// changes nothing.
+func (e *Engine) DeviceInCall(ctx context.Context, deviceID string) (bool, error) {
+	var in bool
+	err := e.inLoop(ctx, func() error {
+		in = e.deviceInCall(deviceID) || len(e.keeperWaits[deviceID]) > 0
+		return nil
+	})
+	return in, err
+}
+
+// releaseHeld sends the call's dials that wait for a move out at once: the
+// call became an emergency call, whose dials never wait.
+func (e *Engine) releaseHeld(c *Call) {
+	for device, waits := range e.keeperWaits {
+		kept := waits[:0]
+		var out []deferredDial
+		for _, d := range waits {
+			if d.c == c {
+				out = append(out, d)
+				continue
+			}
+			kept = append(kept, d)
+		}
+		if len(kept) == 0 {
+			delete(e.keeperWaits, device)
+		} else {
+			e.keeperWaits[device] = kept
+		}
+		for _, d := range out {
+			e.cancel(d.tm)
+			c.originateDeferred(d)
+		}
+	}
+}
+
+// DeviceMoved tells the engine the device's move ended: its new contact
+// is registered, or the move gave up. Dials that waited go out now.
+func (e *Engine) DeviceMoved(ctx context.Context, deviceID string) error {
+	return e.inLoop(ctx, func() error {
+		e.endMove(deviceID)
+		return nil
+	})
+}
+
+func (e *Engine) endMove(deviceID string) {
+	e.cancel(e.keeperMoves[deviceID])
+	delete(e.keeperMoves, deviceID)
+	waits := e.keeperWaits[deviceID]
+	delete(e.keeperWaits, deviceID)
+	for _, d := range waits {
+		e.cancel(d.tm)
+		d.c.originateDeferred(d)
+	}
+}
+
+// deferIfMoving keeps a dial to a moving device until its move ends.
+func (e *Engine) deferIfMoving(c *Call, l *Leg, dev Device, req asterisk.OriginateRequest) bool {
+	if _, ok := e.keeperMoves[dev.ID]; !ok {
+		return false
+	}
+	if e.keeperWaits == nil {
+		e.keeperWaits = map[string][]deferredDial{}
+	}
+	c.held++
+	d := deferredDial{c: c, l: l, req: req}
+	d.tm = e.after(MoveWait, func() {
+		waits := e.keeperWaits[dev.ID]
+		for i := range waits {
+			if waits[i].l == l {
+				e.keeperWaits[dev.ID] = append(waits[:i:i], waits[i+1:]...)
+				break
+			}
+		}
+		if len(e.keeperWaits[dev.ID]) == 0 {
+			delete(e.keeperWaits, dev.ID)
+		}
+		c.originateDeferred(d)
+	})
+	e.keeperWaits[dev.ID] = append(e.keeperWaits[dev.ID], d)
+	c.Logger().Info("the device moves to another SIP keeper; its dial waits for its new contact", "device", dev.ID)
+	return true
+}
+
+// originateDeferred dials a leg that waited for its device's move. A call
+// that ended or a leg hung up meanwhile is left alone; a dial Asterisk
+// refuses ends the leg as unavailable, as the application learns from
+// the destroyed channel.
+func (c *Call) originateDeferred(d deferredDial) {
+	if c.ended || d.l.Gone {
+		c.dialWent()
+		return
+	}
+	err := c.Do("originate", func(ctx context.Context, p asterisk.Port) error {
+		_, err := p.Originate(ctx, d.req)
+		return err
+	})
+	c.dialWent()
+	if err != nil {
+		d.l.Result = LegUnavailable
+		c.e.dispatch(d.l, asterisk.ChannelDestroyed{At: asterisk.At{At: c.e.now()}, Channel: asterisk.Channel{ID: d.l.Channel}, Cause: asterisk.CauseSubscriberAbsent})
+	}
+	if c.dirty && !c.ended {
+		c.save()
+	}
+}
+
+// deviceInCall reports whether a call has a leg of the device that is not
+// gone: up, ringing, or dialled. A dial that waits for the device's move
+// does not count.
+func (e *Engine) deviceInCall(deviceID string) bool {
+	waiting := map[*Leg]bool{}
+	for _, d := range e.keeperWaits[deviceID] {
+		waiting[d.l] = true
+	}
+	for _, c := range e.calls {
+		if c.ended {
+			continue
+		}
+		for _, l := range c.legs {
+			if !l.Gone && l.Device.ID == deviceID && !waiting[l] {
+				return true
+			}
+		}
+	}
+	return false
+}
