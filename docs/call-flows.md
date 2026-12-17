@@ -267,15 +267,22 @@ caller or waits for their keys, at these steps:
 The flow keeps its variables, its rounds of loops, its path and its time limit. The variables stay
 in the server's database (table `callflow_vars`, sealed with the server secret like the flows'
 secrets), never in Asterisk, so what a caller entered or a request returned goes on across the
-restart too. The row goes when the call leaves the flow or ends; the rows of calls the new server
-did not take over go a minute after its first connection to Asterisk. A call at any other step
-ends at a restart: a request, a lookup, a mail, a message, a recording, speech, a consent question, a step
-that sets variables, a flow run by another one (a sub-flow) or going on after a call it put
-through, and a test call of a draft. A flow deleted or switched off meanwhile tells the caller at
-once that it is not available; a step an edit removed sends the call to the flow's fallback, or
-tells the caller. A variable an edit removed or gave another type takes the flow's default. When
-the flows cannot be read from the database at the start, the engine keeps the callers and tries
-again every two seconds, for up to 30 seconds.
+restart too. A flow that holds only its defaults writes no row. The server writes the row beside
+the call engine, so a slow database holds up no call, and the call's snapshot names the row's
+version only once it is written. A flow whose variables take more than 64 KB is not handed over.
+At the start the server reads the rows before it takes calls over. A row that is missing, cannot
+be opened or is from another step ends the flow as a failed read: the call goes to the flow's
+fallback, or the caller hears that it is not available. The row goes when the call leaves the flow
+or ends; the rows of calls the new server did not take over go a minute after its first connection
+to Asterisk.
+
+A call at any other step ends at a restart: a request, a lookup, a mail, a message, a recording,
+speech, a consent question, a step that sets variables, a flow run by another one (a sub-flow) or
+going on after a call it put through, and a test call of a draft. A flow deleted or switched off
+meanwhile tells the caller at once that it is not available; a step an edit removed sends the call
+to the flow's fallback, or tells the caller. A variable an edit removed or gave another type takes
+the flow's default. When the flows or the kept variables cannot be read from the database at the
+start, the engine keeps the callers and tries again every two seconds, for up to 30 seconds.
 
 ### Messages across calls
 

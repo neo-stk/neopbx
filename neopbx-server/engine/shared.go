@@ -132,6 +132,11 @@ func (e *Engine) OnCallEnd(fn func(*Call)) {
 	e.endWatchers = append(e.endWatchers, fn)
 }
 
+// Adopted reports whether the engine had its first connect to Asterisk,
+// at which it took over the calls a former one left (#2016). Call it
+// from the loop.
+func (e *Engine) Adopted() bool { return e.adopted }
+
 // OnConnect adds fn to what runs in the loop each time the link to
 // Asterisk is up again, after the park lamps: lamps of the server's own
 // go out again then. Call it from the loop.

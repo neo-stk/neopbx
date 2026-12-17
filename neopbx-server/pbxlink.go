@@ -324,6 +324,15 @@ func startPBX(ctx context.Context, cfg *config.Config, db *store.DB, bus *events
 	if folder != nil && folder.Repaired() > 0 {
 		svc.OweReload("res_musiconhold.so")
 	}
+	if flows != nil {
+		// The flows' kept variables are read before the engine takes calls
+		// over, not in its loop (#2016); on failure the takeover reads them
+		pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		if err := flows.PreloadVars(pctx); err != nil {
+			log.Printf("WARN: call flows: the kept variables could not be read before the start: %v", err)
+		}
+		cancel()
+	}
 	svc.Start(ctx)
 	if sec != nil {
 		blocker := startSIPBlocker(ctx, cfg, sec, svc.ContactAddresses, svc.ACLHeld, registry)

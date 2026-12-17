@@ -21,7 +21,12 @@ import (
 // mail, a recording, speech recognition), a flow run by another one or
 // one going on after a call it put through is not handed over. The
 // variables live in the server's database (Runtime.Vars, sealed), never in
-// the snapshot, which is an Asterisk global any dialplan could read.
+// the snapshot, which is an Asterisk global any dialplan could read. The
+// row is written beside the engine loop, and the snapshot names its
+// version only once the write came back; a row that is missing, cannot
+// be opened or has another version at the takeover ends the flow as a
+// failed read (the fallback, or the notice). A flow that holds only its
+// defaults needs no row.
 // Without that store the snapshot carries them, and a flow that holds
 // anything the caller entered or that came from outside (app.outside) is
 // not handed over. A test call of a draft is not handed over either.
@@ -35,8 +40,10 @@ type takeoverState struct {
 	Node     string                     `json:"node"`
 	Playback string                     `json:"playback,omitempty"`
 	Vars     map[string]json.RawMessage `json:"vars,omitempty"`
-	// Kept: the variables are in Runtime.Vars, not here.
+	// Kept: the variables are in Runtime.Vars, not here, in the row of
+	// version VarsSeq.
 	Kept      bool           `json:"kept,omitempty"`
+	VarsSeq   int            `json:"vars_seq,omitempty"`
 	Loops     map[string]int `json:"loops,omitempty"`
 	Path      []string       `json:"path,omitempty"`
 	Steps     int            `json:"steps"`
@@ -82,11 +89,13 @@ func (a *app) TakeoverSnapshot() (engine.Ref, []byte, []*engine.Leg, bool) {
 		Languages: a.languages, Entered: a.entered, Duration: a.duration, Used: a.budget.used, Limit: a.budget.limit,
 		Visits: c.StringValue(valueVisits), CallSteps: c.StringValue(valueCallSteps), Language: c.StringValue(engine.ValueLanguage)}
 	if a.r.Vars != nil {
-		// In the server's database; the snapshot names no variable
-		if !a.keepVars(c) {
+		// In the server's database; the snapshot names no variable,
+		// only the version of the row, once it is written
+		seq, ok := a.keepVars(c)
+		if !ok {
 			return engine.Ref{}, nil, nil, false
 		}
-		st.Kept = true
+		st.Kept, st.VarsSeq = seq > 0, seq
 	} else {
 		size := 0
 		for name, v := range a.vars {
@@ -120,6 +129,15 @@ func (a *app) Resume(c *engine.Call, state []byte, _ []*engine.Leg) {
 		c.End(engine.OutcomeAnswered, engine.EndedBySystem, asterisk.CauseNormal)
 		return
 	}
+	var row varsRow
+	rowFound := false
+	if st.Kept && a.r.Vars != nil {
+		// The row read at the start; whatever becomes of the call, it
+		// goes when the call leaves the flow or ends
+		row, rowFound = a.r.takeVars(c.ID)
+		a.varsRow = true
+		a.removeOnEnd(c)
+	}
 	if c.SegmentKind() != SegmentCallFlow {
 		c.OpenSegment(SegmentCallFlow, a.ref)
 	}
@@ -152,11 +170,26 @@ func (a *app) Resume(c *engine.Call, state []byte, _ []*engine.Leg) {
 	}
 	raws := st.Vars
 	if st.Kept {
-		var ok bool
-		if raws, ok = a.loadVars(c); !ok {
+		// A row that is missing, cannot be opened or is from another
+		// step is a failed read: the flow does not go on with defaults
+		switch {
+		case a.r.Vars == nil || !rowFound:
+			a.stop(c, ResultError, "restart: the variables are missing")
+			return
+		case row.err != nil:
+			c.Logger().Warn("the flow's kept variables cannot be read", "err", row.err)
+			a.stop(c, ResultError, "restart: the variables cannot be read")
+			return
+		case row.kept.Seq != st.VarsSeq:
+			a.stop(c, ResultError, "restart: the variables are from another step")
+			return
+		}
+		raws = nil
+		if json.Unmarshal(row.kept.Vars, &raws) != nil {
 			a.stop(c, ResultError, "restart: the variables cannot be read")
 			return
 		}
+		a.varsSeq, a.varsDurable = row.kept.Seq, row.kept.Seq
 	}
 	for name, raw := range raws {
 		var x any
@@ -170,6 +203,12 @@ func (a *app) Resume(c *engine.Call, state []byte, _ []*engine.Leg) {
 			continue
 		}
 		a.vars[name] = expr.FromJSON(x)
+	}
+	if st.Kept {
+		// The row holds these variables unless an edit changed them
+		if b, err := json.Marshal(a.vars); err == nil && string(b) == string(row.kept.Vars) {
+			a.varsDurableJSON, a.varsQueued = string(b), string(b)
+		}
 	}
 	a.loops = st.Loops
 	if a.loops == nil {
@@ -198,63 +237,85 @@ func (a *app) Resume(c *engine.Call, state []byte, _ []*engine.Leg) {
 	a.goTo(c, st.Node)
 }
 
-// keepVars writes the flow's variables to Runtime.Vars when they changed
-// since the last write, and once that the call leaves the flow they go.
-// It reports false when they could not be written: the call is not handed
-// over then.
-func (a *app) keepVars(c *engine.Call) bool {
+// keepVars keeps the flow's variables in Runtime.Vars for a restart. It
+// answers the version of the row a snapshot may name: 0 when the flow
+// holds only its defaults (no row is needed), and false while the row
+// for the variables as they are is not written yet (the write runs
+// beside the loop, and the snapshot names it once it came back) or the
+// variables are too large to keep.
+func (a *app) keepVars(c *engine.Call) (int, bool) {
 	b, err := json.Marshal(a.vars)
+	if err != nil || len(b) > takeoverMaxStored {
+		return 0, false
+	}
+	if a.onlyDefaults(b) {
+		a.dropVars(c)
+		return 0, true
+	}
+	if string(b) == a.varsDurableJSON {
+		return a.varsDurable, true
+	}
+	if string(b) == a.varsQueued {
+		return 0, false
+	}
+	a.varsSeq++
+	seq := a.varsSeq
+	row, err := json.Marshal(keptVars{Seq: seq, Vars: b})
 	if err != nil {
+		return 0, false
+	}
+	a.varsQueued = string(b)
+	a.varsRow = true
+	a.removeOnEnd(c)
+	a.r.queueVars(c.Engine(), c.ID, row, func(err error) {
+		// Only the latest write, while the row is still wanted
+		if c.Ended() || a.call != c || a.varsSeq != seq || !a.varsRow || a.varsQueued != string(b) {
+			return
+		}
+		if err != nil {
+			c.Logger().Warn("could not keep the flow's variables for a restart", "err", err)
+			a.varsQueued = ""
+			return
+		}
+		a.varsDurable, a.varsDurableJSON = seq, string(b)
+		// The snapshot may name the row now
+		c.SnapshotChanged()
+	})
+	return 0, false
+}
+
+// onlyDefaults reports whether b, the variables' JSON, is the flow's
+// defaults: a restart gives those back without a row.
+func (a *app) onlyDefaults(b []byte) bool {
+	if a.p == nil {
 		return false
 	}
-	if string(b) == a.varsKept {
-		return true
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), varsTimeout)
-	defer cancel()
-	if err := a.r.Vars.SaveVars(ctx, c.ID, b); err != nil {
-		c.Logger().Warn("could not keep the flow's variables for a restart", "err", err)
-		return false
-	}
-	if a.varsKept == "" {
+	d, err := json.Marshal(a.p.Defaults)
+	return err == nil && string(d) == string(b)
+}
+
+// removeOnEnd removes the call's row when the call ends.
+func (a *app) removeOnEnd(c *engine.Call) {
+	if !a.varsOnEnd {
+		a.varsOnEnd = true
 		c.OnEnd(func(c *engine.Call) { a.dropVars(c) })
 	}
-	a.varsKept = string(b)
-	return true
 }
 
-// dropVars removes the variables Runtime.Vars keeps for the call.
+// dropVars removes the variables Runtime.Vars keeps for the call, beside
+// the loop. The version goes on counting, so a row written later is
+// never taken for one an older snapshot names.
 func (a *app) dropVars(c *engine.Call) {
-	if a.r.Vars == nil || a.varsKept == "" {
+	if a.r.Vars == nil || !a.varsRow {
 		return
 	}
-	a.varsKept = ""
-	ctx, cancel := context.WithTimeout(context.Background(), varsTimeout)
-	defer cancel()
-	if err := a.r.Vars.DeleteVars(ctx, c.ID); err != nil {
-		c.Logger().Warn("could not remove the flow's variables; the sweep after the next start does", "err", err)
-	}
-}
-
-// loadVars reads the variables Runtime.Vars kept for the call.
-func (a *app) loadVars(c *engine.Call) (map[string]json.RawMessage, bool) {
-	if a.r.Vars == nil {
-		return nil, false
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), varsTimeout)
-	defer cancel()
-	b, ok, err := a.r.Vars.LoadVars(ctx, c.ID)
-	if err != nil {
-		c.Logger().Warn("could not read the flow's variables after a restart", "err", err)
-		return nil, false
-	}
-	out := map[string]json.RawMessage{}
-	if ok && json.Unmarshal(b, &out) != nil {
-		return nil, false
-	}
-	a.varsKept = string(b)
-	c.OnEnd(func(c *engine.Call) { a.dropVars(c) })
-	return out, true
+	a.varsRow = false
+	a.varsQueued, a.varsDurableJSON, a.varsDurable = "", "", 0
+	a.r.queueVars(c.Engine(), c.ID, nil, func(err error) {
+		if err != nil {
+			c.Logger().Warn("could not remove the flow's variables; the sweep after the next start does", "err", err)
+		}
+	})
 }
 
 var _ engine.AppTakeover = (*app)(nil)

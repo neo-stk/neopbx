@@ -2,6 +2,7 @@ package callflows
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -45,8 +46,15 @@ func TestTheKeptVariablesAreSealedAndSwept(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := other.LoadVars(ctx, "live"); err == nil {
-			t.Error("another secret opened the variables")
+		if _, _, err := other.LoadVars(ctx, "live"); !errors.Is(err, ErrVarsUnreadable) {
+			t.Errorf("another secret: %v", err)
+		}
+		// A row someone changed is unreadable, not empty
+		if _, err := db.Exec(ctx, `UPDATE callflow_vars SET sealed = ? WHERE call_id = ?`, sealed[:len(sealed)-4]+"AAAA", "gone"); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := vars.LoadVars(ctx, "gone"); !errors.Is(err, ErrVarsUnreadable) {
+			t.Errorf("a changed row: %v", err)
 		}
 
 		r := &Runtime{Vars: vars}

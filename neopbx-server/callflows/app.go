@@ -86,8 +86,17 @@ type app struct {
 	outside bool
 	// call is the call in the flow, for its takeover snapshot.
 	call *engine.Call
-	// varsKept is the JSON of the variables last written to Runtime.Vars.
-	varsKept string
+	// The variables' row in Runtime.Vars (#2016): varsSeq is the version
+	// last queued (varsQueued its JSON), varsDurable the version whose
+	// write came back (varsDurableJSON its JSON); only that one may be
+	// named by a snapshot. varsRow: a row may exist. varsOnEnd: the call's
+	// end removes it.
+	varsSeq         int
+	varsQueued      string
+	varsDurable     int
+	varsDurableJSON string
+	varsRow         bool
+	varsOnEnd       bool
 }
 
 func (a *app) Name() string { return "call_flow" }

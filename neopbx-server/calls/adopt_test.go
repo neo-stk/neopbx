@@ -998,6 +998,9 @@ func TestACallerInAFlowKeepsWhatTheyEnteredAcrossARestart(t *testing.T) {
 		forwarding.Register(dests, forwarding.Options{Source: forwarding.NewMemorySource()})
 		dests.Register(callflows.Kind, rt)
 		cfg.Destinations = dests
+		// As the server: the kept variables are read before the engine
+		// starts
+		must(t, rt.PreloadVars(context.Background()))
 	}
 	pbx := calls.Start(t, s)
 	t.Cleanup(rt.Wait)
