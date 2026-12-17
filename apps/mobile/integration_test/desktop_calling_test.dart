@@ -462,6 +462,84 @@ void main() {
       await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
       expect(notReady, isEmpty, reason: 'the phone showed as not ready with a call up');
 
+      // A hang-up while the server is down ends the call here at once, and
+      // its BYE goes out on the new socket: B is hung up within seconds of
+      // the socket being back, not by Asterisk's 45 s media timeout, and the
+      // app says nothing about it (#2324)
+      int steps(String step) => callService.diagnostics.lines.where((l) => l.contains('step=$step')).length;
+      final notices = <CallNoticeKind>[];
+      final noticeSub = callService.notices.listen((n) => notices.add(n.kind));
+      addTearDown(noticeSub.cancel);
+      Future<Future<Map<String, Object?>>> restartWhenDown() async {
+        final restartsBefore = steps('serverRestart');
+        final opensBefore = steps('socketOpen');
+        final restarting = control.post('/step/restart-server', const <String, Object?>{'down_seconds': 3});
+        await waitUntil(tester, () => steps('serverRestart') > restartsBefore, label: 'the server stopping');
+        expect(steps('socketOpen'), opensBefore, reason: 'the socket was back before the tap');
+        return restarting;
+      }
+
+      Future<void> hangUpNow(String label) async {
+        await tester.tap(find.text('Hang up'));
+        await waitUntil(tester, () => callService.current == null, label: label, timeout: const Duration(seconds: 2));
+      }
+
+      final answeredBeforeDown = control.post('/step/ring-answer-b');
+      await typeAndCall('201');
+      await pumpWhileWaiting(tester, answeredBeforeDown);
+      await waitUntil(
+        tester,
+        () => callService.current?.phase == CallPhase.active,
+        label: 'call before the server stops',
+      );
+      var restarting = await restartWhenDown();
+      await hangUpNow('hung up while the server is down');
+      debugPrint('desktop calling: server restart ${await pumpWhileWaiting(tester, restarting)}');
+      var back = DateTime.now();
+      await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
+      expect(
+        DateTime.now().difference(back),
+        lessThan(const Duration(seconds: 8)),
+        reason: 'B was not hung up by the BYE',
+      );
+      expect(notices, isNot(contains(CallNoticeKind.hangupNotSent)));
+
+      // A call that rings there through the restart: B answers after it and
+      // they talk (#2324 review 96 B3)
+      final ringingThere = control.post('/step/ring-b');
+      await typeAndCall('201');
+      await pumpWhileWaiting(tester, ringingThere);
+      expect(callService.current?.phase, CallPhase.outgoing);
+      await restart();
+      expect(callService.current?.phase, CallPhase.outgoing, reason: 'the restart ended the ringing call');
+      await pumpWhileWaiting(tester, control.post('/step/answer-ringing-b'));
+      await waitUntil(
+        tester,
+        () => callService.current?.phase == CallPhase.active,
+        label: 'answered there after the restart',
+      );
+      await pumpWhileWaiting(tester, control.post('/step/verify-two-way'));
+      await hangUpNow('call answered after the restart ended');
+      await pumpWhileWaiting(tester, control.post('/step/verify-b-ended'));
+
+      // The same call cancelled while the server is down: B stops ringing
+      // within seconds of A's socket being back, not at a timeout
+      final ringingAgain = control.post('/step/ring-b');
+      await typeAndCall('201');
+      await pumpWhileWaiting(tester, ringingAgain);
+      restarting = await restartWhenDown();
+      await hangUpNow('cancelled while the server is down');
+      debugPrint('desktop calling: server restart ${await pumpWhileWaiting(tester, restarting)}');
+      back = DateTime.now();
+      debugPrint(
+        'desktop calling: B stopped ringing ${await pumpWhileWaiting(tester, control.post('/step/verify-b-stopped-ringing'))}',
+      );
+      expect(
+        DateTime.now().difference(back),
+        lessThan(const Duration(seconds: 8)),
+        reason: 'B rang on until a timeout',
+      );
+
       // Without a call the stalled socket is given up after 6 s and the next
       // one registers once Asterisk answers; the keeper kept the device's
       // connection, so a call rings as before

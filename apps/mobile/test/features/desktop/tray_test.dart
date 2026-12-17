@@ -365,7 +365,13 @@ void main() {
       count: 0,
     );
 
-    ProviderContainer start({required bool there, required bool hidden, TrayView? shown, _Updates? updates}) {
+    ProviderContainer start({
+      required bool there,
+      required bool hidden,
+      TrayView? shown,
+      _Updates? updates,
+      WaitingHangups? hangups,
+    }) {
       tray = _Tray(there: there);
       window = FixedDesktopWindow();
       calls = _Calls();
@@ -377,6 +383,7 @@ void main() {
           trayMarkToneProvider.overrideWith((ref) async => TrayMarkTone.onDark),
           trayViewProvider.overrideWithValue(shown ?? view),
           callStarterProvider.overrideWithValue(calls),
+          waitingHangupsProvider.overrideWithValue(hangups ?? const _NoHangups()),
           if (updates != null) updatesProvider.overrideWith(() => updates),
         ],
       );
@@ -450,6 +457,24 @@ void main() {
       });
     });
 
+    // Without a tray a close quits; while a hang-up waits for its server it
+    // goes through Quit and its question instead (#2324)
+    testWidgets('without a tray a close with a hang-up waiting goes through Quit', (tester) async {
+      await onLinux(tester, () async {
+        final hangups = _WaitingHangups();
+        container = start(there: false, hidden: true, hangups: hangups);
+        await _until(() => tray.sets.isNotEmpty, 'the tray');
+        expect(window.closeToTray, isFalse);
+        hangups.set(true);
+        await _until(() => window.closeToTray, 'the close going to the app');
+        window.close();
+        await _until(() => hangups.waited != null, "Quit's wait for the hang-up");
+        expect(hangups.waited, const Duration(seconds: 5));
+        hangups.set(false);
+        await _until(() => !window.closeToTray, 'the close quitting again');
+      });
+    });
+
     testWidgets('a ringing call blinks the lamp', (tester) async {
       await onLinux(tester, () async {
         final ringing = trayView(
@@ -494,5 +519,43 @@ class _Updates extends Updates {
   Future<InstallOutcome> installOnQuit() async {
     asked++;
     return outcome;
+  }
+}
+
+/// No hang-up waits for its server (#2324).
+class _NoHangups implements WaitingHangups {
+  const _NoHangups();
+
+  @override
+  bool get hasPendingHangups => false;
+
+  @override
+  Stream<bool> get pendingChanges => const Stream.empty();
+
+  @override
+  Future<bool> sendWaitingHangups(Duration limit) async => true;
+}
+
+/// Hang-ups a test lets wait for their server (#2324).
+class _WaitingHangups implements WaitingHangups {
+  bool waiting = false;
+  Duration? waited;
+  final _changes = StreamController<bool>.broadcast();
+
+  void set(bool now) {
+    waiting = now;
+    _changes.add(now);
+  }
+
+  @override
+  bool get hasPendingHangups => waiting;
+
+  @override
+  Stream<bool> get pendingChanges => _changes.stream;
+
+  @override
+  Future<bool> sendWaitingHangups(Duration limit) async {
+    waited = limit;
+    return !waiting;
   }
 }

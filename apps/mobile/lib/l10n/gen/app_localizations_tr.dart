@@ -66,6 +66,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get call => 'Ara';
 
   @override
+  String get callActionNotSent => 'Bu gerçekleşmedi. Sunucuya ulaşılamıyor.';
+
+  @override
   String get callAddNow => 'Aramaya ekle';
 
   @override
@@ -97,6 +100,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get callElsewhereTaking => 'Çağrı devralınıyor…';
+
+  @override
+  String get callEmergencyMayNotBeOut =>
+      'Acil arama gitmemiş olabilir. Yapabiliyorsan başka bir telefon kullan. Hâlâ deneniyor.';
 
   @override
   String get callEmergencyNotPlaced => 'Acil arama yapılamadı. Başka bir telefon kullanın.';
@@ -204,6 +211,16 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get callHangUp => 'Kapat';
+
+  @override
+  String get callHangupDropped => 'Burada kapattın ama kapatma sunucuya ulaşmadı: karşı taraf hâlâ bağlı olabilir.';
+
+  @override
+  String get callHangupNotSent =>
+      'Burada kapattın ama karşı taraf hâlâ bağlı olabilir. Kapatma, sunucu geri gelir gelmez gönderilecek.';
+
+  @override
+  String get callHangupSent => 'Kapatma sunucuya ulaştı.';
 
   @override
   String get callHereNow => 'Bu arama artık burada';
@@ -1870,6 +1887,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String desktopPopupOn(String line) {
     return '$line hattında';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'Bir kapatma henüz sunucuya ulaşmadı, bu yüzden karşı taraf hâlâ bağlı olabilir. NeoPBX çalışmaya devam ederse kapatmayı sunucu geri gelir gelmez gönderir.';
 
   @override
   String get desktopRecoveryText =>

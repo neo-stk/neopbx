@@ -67,6 +67,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get call => 'कॉल करें';
 
   @override
+  String get callActionNotSent => 'यह नहीं हो सका। सर्वर तक नहीं पहुँचा जा सकता।';
+
+  @override
   String get callAddNow => 'कॉल में जोड़ें';
 
   @override
@@ -98,6 +101,10 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get callElsewhereTaking => 'कॉल ली जा रही है…';
+
+  @override
+  String get callEmergencyMayNotBeOut =>
+      'आपातकालीन कॉल शायद नहीं गई। हो सके तो दूसरा फ़ोन इस्तेमाल करें। कोशिश जारी है।';
 
   @override
   String get callEmergencyNotPlaced => 'आपातकालीन कॉल नहीं गई। किसी दूसरे फ़ोन का इस्तेमाल करें।';
@@ -203,6 +210,17 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get callHangUp => 'कॉल काटें';
+
+  @override
+  String get callHangupDropped =>
+      'यहाँ कॉल काट दी गई, लेकिन कॉल काटने का संदेश सर्वर तक नहीं पहुँचा: दूसरी ओर का व्यक्ति शायद अब भी जुड़ा है।';
+
+  @override
+  String get callHangupNotSent =>
+      'यहाँ कॉल काट दी गई, लेकिन दूसरी ओर का व्यक्ति शायद अब भी जुड़ा है। सर्वर वापस आते ही कॉल काटने का संदेश भेजा जाएगा।';
+
+  @override
+  String get callHangupSent => 'कॉल काटने का संदेश सर्वर तक पहुँच गया।';
 
   @override
   String get callHereNow => 'यह कॉल अब यहाँ है';
@@ -1871,6 +1889,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String desktopPopupOn(String line) {
     return '$line पर';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'कॉल काटने का संदेश अभी सर्वर तक नहीं पहुँचा है, इसलिए दूसरी ओर का व्यक्ति शायद अब भी जुड़ा है। अगर NeoPBX चलता रहे, तो सर्वर वापस आते ही वह इसे भेज देगा।';
 
   @override
   String get desktopRecoveryText =>

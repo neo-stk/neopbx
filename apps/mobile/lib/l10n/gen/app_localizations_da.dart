@@ -67,6 +67,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String get call => 'Ring op';
 
   @override
+  String get callActionNotSent => 'Det gik ikke igennem. Serveren kan ikke nås.';
+
+  @override
   String get callAddNow => 'Tilføj til opkaldet';
 
   @override
@@ -98,6 +101,10 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get callElsewhereTaking => 'Overtager opkaldet…';
+
+  @override
+  String get callEmergencyMayNotBeOut =>
+      'Nødopkaldet er måske ikke gået ud. Brug en anden telefon, hvis du kan. Prøver stadig.';
 
   @override
   String get callEmergencyNotPlaced => 'Nødopkaldet gik ikke igennem. Brug en anden telefon.';
@@ -203,6 +210,17 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get callHangUp => 'Læg på';
+
+  @override
+  String get callHangupDropped =>
+      'Lagt på her, men pålægningen nåede ikke frem til serveren: den anden part kan stadig være forbundet.';
+
+  @override
+  String get callHangupNotSent =>
+      'Lagt på her, men den anden part kan stadig være forbundet. Pålægningen sendes, så snart serveren er tilbage.';
+
+  @override
+  String get callHangupSent => 'Pålægningen nåede frem til serveren.';
 
   @override
   String get callHereNow => 'Dette opkald er her nu';
@@ -1871,6 +1889,10 @@ class AppLocalizationsDa extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'På $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'En pålægning er endnu ikke nået frem til serveren, så den anden part kan stadig være forbundet. Hvis NeoPBX bliver ved med at køre, sender den pålægningen, så snart serveren er tilbage.';
 
   @override
   String get desktopRecoveryText =>

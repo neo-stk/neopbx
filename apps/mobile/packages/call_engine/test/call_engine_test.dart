@@ -1328,6 +1328,549 @@ void main() {
     });
   });
 
+  group('What a call sends while the server restarts (#2324)', () {
+    _TestHarness started(FakeAsync async) {
+      final h = _TestHarness(
+        clock: () => async.getClock(DateTime.utc(2026, 12, 17, 16)).now(),
+      );
+      unawaited(h.engine.start());
+      async.flushMicrotasks();
+      return h;
+    }
+
+    String answeredCall(_TestHarness h, FakeAsync async) {
+      late String callId;
+      unawaited(h.engine.dial('201').then((id) => callId = id));
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 4));
+      expect(h.engine.state.callById(callId)?.state, CallState.answered);
+      return callId;
+    }
+
+    void restart(_TestHarness h, FakeAsync async, {required int failures}) {
+      h.server.failNextConnects = failures;
+      h.server.activeSocket!
+          .closeFromServer(sipCloseRestartHeld, 'the server restarts');
+      async.flushMicrotasks();
+    }
+
+    List<SipMessage> sentAfter(_TestHarness h, int from) => h
+        .server.receivedMessages
+        .sublist(from)
+        .where((m) => !(m is SipRequest && m.method == 'REGISTER'))
+        .toList();
+
+    bool isOkFor(SipMessage m, String callId) =>
+        m is SipResponse &&
+        m.statusCode == 200 &&
+        m.cseq?.method == 'INVITE' &&
+        m.callId == callId;
+
+    test(
+        'a hang-up and an answer in a restart go out on the new socket, the '
+        'hang-up first, and nothing tells the person the hang-up failed', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final notSent = <String>[];
+        final sub = h.engine.deliveries
+            .where((d) => d.what == SipDelivery.hangupWaiting)
+            .listen((d) => notSent.add(d.callId));
+        final first = answeredCall(h, async);
+        final second = h.server.sendIncomingInvite(callId: 'in-2324');
+        async.flushMicrotasks();
+        restart(h, async, failures: 2);
+        final from = h.server.receivedMessages.length;
+
+        var hungUp = false;
+        unawaited(h.engine.hangup(first).then((_) => hungUp = true));
+        async.flushMicrotasks();
+        expect(hungUp, isTrue, reason: 'the hang-up waited for the socket');
+        final ended = h.engine.state.callById(first);
+        expect(ended == null || ended.isEnded, isTrue,
+            reason: 'the call is still up here: $ended');
+        unawaited(h.engine.answer(second));
+        async.flushMicrotasks();
+        expect(h.engine.state.callById(second)?.state, CallState.connecting,
+            reason: 'an answer not sent yet shows as connecting');
+        expect(h.server.byeCount, 0);
+
+        async.elapse(const Duration(seconds: 3));
+        final sent = sentAfter(h, from);
+        final bye = sent
+            .indexWhere((m) => m is SipRequest && m.method == 'BYE');
+        final ok = sent.indexWhere((m) => isOkFor(m, second));
+        expect(bye, greaterThanOrEqualTo(0), reason: 'no BYE: $sent');
+        expect(ok, greaterThan(bye), reason: 'the hang-up did not go first');
+        expect(h.server.byeCount, 1);
+        h.server.sendAckForIncoming(second);
+        async.flushMicrotasks();
+        expect(h.engine.state.callById(second)?.state, CallState.answered);
+        expect(notSent, isEmpty);
+
+        unawaited(sub.cancel());
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a hang-up whose restart ends without a socket is told to the '
+        'person and still goes out once a socket is back', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final notSent = <String>[];
+        final sub = h.engine.deliveries
+            .where((d) => d.what == SipDelivery.hangupWaiting)
+            .listen((d) => notSent.add(d.callId));
+        final callId = answeredCall(h, async);
+        restart(h, async, failures: 100000);
+        unawaited(h.engine.hangup(callId));
+        async.elapse(const Duration(seconds: 20));
+        expect(notSent, isEmpty, reason: 'told while the restart still ran');
+        async.elapse(const Duration(seconds: 20));
+        expect(notSent, <String>[callId]);
+        expect(h.server.byeCount, 0);
+
+        h.server.failNextConnects = 0;
+        async.elapse(const Duration(seconds: 60));
+        expect(h.server.byeCount, 1, reason: 'the hang-up was dropped');
+        expect(notSent, hasLength(1));
+
+        unawaited(sub.cancel());
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a hang-up after a lost connection is told at once and goes out on '
+        'the next socket', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final notSent = <String>[];
+        final sub = h.engine.deliveries
+            .where((d) => d.what == SipDelivery.hangupWaiting)
+            .listen((d) => notSent.add(d.callId));
+        final callId = answeredCall(h, async);
+        h.server.failNextConnects = 1;
+        h.server.activeSocket!.closeFromServer(1006, 'lost');
+        async.flushMicrotasks();
+        unawaited(h.engine.hangup(callId));
+        async.flushMicrotasks();
+        expect(notSent, <String>[callId]);
+        async.elapse(const Duration(seconds: 10));
+        expect(h.server.byeCount, 1);
+
+        unawaited(sub.cancel());
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a BYE lost with the socket that closed under it goes out again on '
+        'the new one', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = answeredCall(h, async);
+        // What the app sends from here reaches nobody, as when the server
+        // stops reading
+        h.server.halfOpen.add(h.server.activeSocket!);
+        unawaited(h.engine.hangup(callId));
+        async.flushMicrotasks();
+        expect(h.server.byeCount, 0);
+        restart(h, async, failures: 0);
+        async.elapse(const Duration(seconds: 2));
+        expect(h.server.byeCount, 1);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'an answer the server never got is sent again on the new socket '
+        'until the ACK comes', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = h.server.sendIncomingInvite(callId: 'in-resend');
+        async.flushMicrotasks();
+        h.server.halfOpen.add(h.server.activeSocket!);
+        unawaited(h.engine.answer(callId));
+        async.flushMicrotasks();
+        final from = h.server.receivedMessages.length;
+        restart(h, async, failures: 0);
+        async.elapse(const Duration(seconds: 2));
+        expect(sentAfter(h, from).where((m) => isOkFor(m, callId)),
+            isNotEmpty);
+        h.server.sendAckForIncoming(callId);
+        async.flushMicrotasks();
+        expect(h.engine.state.callById(callId)?.state, CallState.answered);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'an answer whose socket does not come back is never shown as '
+        'connected and ends as a network error', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final states = <CallState>[];
+        final callId = h.server.sendIncomingInvite(callId: 'in-lost');
+        async.flushMicrotasks();
+        final sub = h.engine.states.listen((s) {
+          final call = s.callById(callId);
+          if (call != null) states.add(call.state);
+        });
+        restart(h, async, failures: 100000);
+        Object? failed;
+        unawaited(h.engine.answer(callId).catchError((Object e) {
+          failed = e;
+        }));
+        async.elapse(const Duration(seconds: 40));
+        expect(
+          failed,
+          isA<CallEngineException>().having(
+              (e) => e.code, 'code', CallEngineErrorCode.network),
+        );
+        final call = h.engine.state.callById(callId);
+        expect(call == null || call.isEnded, isTrue, reason: '$call');
+        expect(states, isNot(contains(CallState.answered)));
+        expect(
+            h.server.receivedMessages.where((m) => isOkFor(m, callId)),
+            isEmpty);
+
+        unawaited(sub.cancel());
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    String ringingCall(_TestHarness h, FakeAsync async) {
+      h.server.autoAnswerOutgoing = false;
+      late String callId;
+      unawaited(h.engine.dial('201').then((id) => callId = id));
+      async.flushMicrotasks();
+      async.elapse(const Duration(milliseconds: 100));
+      h.server.respondToOutgoingInvite(callId,
+          statusCode: 180, reasonPhrase: 'Ringing');
+      async.flushMicrotasks();
+      expect(h.engine.state.callById(callId)?.isEnded, isFalse);
+      return callId;
+    }
+
+    List<SipDelivery> deliveriesOf(_TestHarness h) {
+      final seen = <SipDelivery>[];
+      h.engine.deliveries.listen((d) => seen.add(d.what));
+      return seen;
+    }
+
+    test(
+        'a ringing call goes on through a restart and is answered on the new '
+        'socket with its ACK (review 96 B3)', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = ringingCall(h, async);
+        restart(h, async, failures: 2);
+        expect(h.engine.state.callById(callId)?.isEnded, isFalse,
+            reason: 'the 4012 ended the ringing call');
+        async.elapse(const Duration(seconds: 3));
+        final from = h.server.receivedMessages.length;
+        h.server.respondToOutgoingInvite(callId,
+            statusCode: 200, sdp: buildTestSdp());
+        async.elapse(const Duration(seconds: 1));
+        expect(h.engine.state.callById(callId)?.state, CallState.answered);
+        expect(
+            sentAfter(h, from)
+                .where((m) => m is SipRequest && m.method == 'ACK'),
+            hasLength(1));
+        expect(h.server.byeCount, 0);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a ringing call cancelled in a restart sends its CANCEL on the new '
+        'socket (review 96 B3)', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = ringingCall(h, async);
+        restart(h, async, failures: 2);
+        unawaited(h.engine.hangup(callId));
+        async.flushMicrotasks();
+        expect(h.server.cancelCount, 0);
+        final ended = h.engine.state.callById(callId);
+        expect(ended == null || ended.isEnded, isTrue);
+        async.elapse(const Duration(seconds: 3));
+        expect(h.server.cancelCount, 1);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a ringing call whose server does not come back ends as a failure '
+        'when the restart is over, and its CANCEL goes out on the next '
+        'socket (review 96 B3)', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = ringingCall(h, async);
+        restart(h, async, failures: 100000);
+        async.elapse(const Duration(seconds: 20));
+        expect(h.engine.state.callById(callId)?.isEnded, isFalse,
+            reason: 'ended while the restart still ran');
+        async.elapse(const Duration(seconds: 20));
+        final ended = h.engine.state.callById(callId);
+        expect(ended == null || ended.isEnded, isTrue,
+            reason: 'still ringing after the restart: $ended');
+        expect(h.server.cancelCount, 0);
+        h.server.failNextConnects = 0;
+        async.elapse(const Duration(seconds: 60));
+        expect(h.server.cancelCount, 1);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a BYE on a socket the app gives up for a new network goes out on '
+        'the new socket (review 96 B2)', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = answeredCall(h, async);
+        h.server.halfOpen.add(h.server.activeSocket!);
+        unawaited(h.engine.hangup(callId));
+        async.flushMicrotasks();
+        h.connectivity
+            .setStatus(const NetworkStatus.online(NetworkType.mobile));
+        async.elapse(const Duration(seconds: 10));
+        expect(h.server.byeCount, 1);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a stop drops a waiting hang-up and says so, and the engine knows '
+        'while one waits (review 96 B1)', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final seen = deliveriesOf(h);
+        final callId = answeredCall(h, async);
+        restart(h, async, failures: 100000);
+        expect(h.engine.hasPendingHangups, isFalse);
+        unawaited(h.engine.hangup(callId));
+        async.flushMicrotasks();
+        expect(h.engine.hasPendingHangups, isTrue);
+        bool? sent;
+        unawaited(h.engine
+            .sendPendingHangups(const Duration(seconds: 5))
+            .then((v) => sent = v));
+        async.elapse(const Duration(seconds: 6));
+        expect(sent, isFalse);
+        unawaited(h.engine.stop());
+        async.flushMicrotasks();
+        expect(seen, contains(SipDelivery.hangupDropped));
+        expect(h.engine.hasPendingHangups, isFalse);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'waiting for the hang-ups ends as soon as they went out, and a '
+        'hang-up told as waiting is told as sent', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final seen = deliveriesOf(h);
+        final callId = answeredCall(h, async);
+        h.server.failNextConnects = 3;
+        h.server.activeSocket!.closeFromServer(1006, 'lost');
+        async.flushMicrotasks();
+        unawaited(h.engine.hangup(callId));
+        async.flushMicrotasks();
+        bool? sent;
+        unawaited(h.engine
+            .sendPendingHangups(const Duration(minutes: 2))
+            .then((v) => sent = v));
+        async.elapse(const Duration(seconds: 20));
+        expect(sent, isTrue);
+        expect(h.server.byeCount, 1);
+        expect(seen,
+            <SipDelivery>[SipDelivery.hangupWaiting, SipDelivery.hangupSent]);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'an answer with no ACK is sent again and ends the call with a BYE '
+        'after 32 seconds (review 96 N1)', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final seen = deliveriesOf(h);
+        final callId = h.server.sendIncomingInvite(callId: 'in-noack');
+        async.flushMicrotasks();
+        unawaited(h.engine.answer(callId));
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 10));
+        expect(h.server.receivedMessages.where((m) => isOkFor(m, callId)).length,
+            greaterThan(2),
+            reason: 'the 200 OK was not sent again');
+        expect(h.engine.state.callById(callId)?.state, CallState.connecting);
+        async.elapse(const Duration(seconds: 25));
+        final call = h.engine.state.callById(callId);
+        expect(call == null || call.isEnded, isTrue, reason: '$call');
+        expect(h.server.byeCount, 1);
+        expect(seen, <SipDelivery>[SipDelivery.answerUnconfirmed]);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a hold that waits for the socket is dropped when the call is hung '
+        'up meanwhile: only the BYE goes out (review 96 N2)', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = answeredCall(h, async);
+        restart(h, async, failures: 2);
+        final from = h.server.receivedMessages.length;
+        unawaited(h.engine.hold(callId).catchError((Object _) {}));
+        async.flushMicrotasks();
+        unawaited(h.engine.hangup(callId));
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 3));
+        final requests = sentAfter(h, from)
+            .whereType<SipRequest>()
+            .map((r) => r.method)
+            .toList();
+        expect(requests, <String>['BYE']);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a call declined in a restart sends its refusal on the new socket',
+        () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = h.server.sendIncomingInvite(callId: 'in-decline');
+        async.flushMicrotasks();
+        restart(h, async, failures: 2);
+        final from = h.server.receivedMessages.length;
+        unawaited(h.engine.decline(callId));
+        async.flushMicrotasks();
+        bool refused() => h.server.receivedMessages
+            .skip(from)
+            .any((m) => m is SipResponse && m.statusCode == 603);
+        expect(refused(), isFalse);
+        async.elapse(const Duration(seconds: 3));
+        expect(refused(), isTrue);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    for (final cancelled in [false, true]) {
+      test(
+          'a late answer to a ringing call ${cancelled ? 'cancelled in a restart' : 'given up after a restart'} '
+          'gets its ACK and BYE on the next socket, past failed attempts '
+          '(review 99 N2)', () {
+        fakeAsync((async) {
+          final h = started(async);
+          final callId = ringingCall(h, async);
+          h.server.ignoreCancel = true;
+          restart(h, async, failures: 100000);
+          if (cancelled) {
+            unawaited(h.engine.hangup(callId));
+            async.flushMicrotasks();
+          }
+          // The restart is over, and more attempts fail after it
+          async.elapse(const Duration(seconds: 50));
+          final ended = h.engine.state.callById(callId);
+          expect(ended == null || ended.isEnded, isTrue);
+          h.server.failNextConnects = 0;
+          async.elapse(const Duration(seconds: 60));
+          expect(h.server.cancelCount, 1);
+          final from = h.server.receivedMessages.length;
+          h.server.respondToOutgoingInvite(callId,
+              statusCode: 200, sdp: buildTestSdp());
+          async.elapse(const Duration(seconds: 2));
+          final requests = sentAfter(h, from)
+              .whereType<SipRequest>()
+              .map((r) => r.method)
+              .toList();
+          expect(requests, containsAllInOrder(<String>['ACK', 'BYE']));
+
+          unawaited(h.dispose());
+          async.flushMicrotasks();
+        });
+      });
+    }
+
+    test('a hold in a restart waits for the new socket and goes out on it',
+        () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = answeredCall(h, async);
+        restart(h, async, failures: 2);
+        Object? failed;
+        var held = false;
+        unawaited(h.engine.hold(callId).then((_) => held = true,
+            onError: (Object e) => failed = e));
+        async.flushMicrotasks();
+        expect(held, isFalse);
+        expect(h.engine.state.callById(callId)?.state, CallState.heldByMe);
+        async.elapse(const Duration(seconds: 3));
+        expect(failed, isNull);
+        expect(held, isTrue);
+        expect(h.server.clientReInvites, hasLength(1));
+        expect(h.engine.state.callById(callId)?.state, CallState.heldByMe);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a hold that cannot go out goes back to the call and fails as a '
+        'network error', () {
+      fakeAsync((async) {
+        final h = started(async);
+        final callId = answeredCall(h, async);
+        restart(h, async, failures: 100000);
+        Object? failed;
+        unawaited(h.engine.hold(callId).catchError((Object e) {
+          failed = e;
+        }));
+        async.elapse(const Duration(seconds: 40));
+        expect(
+          failed,
+          isA<CallEngineException>().having(
+              (e) => e.code, 'code', CallEngineErrorCode.network),
+        );
+        expect(h.engine.state.callById(callId)?.state, CallState.answered);
+        expect(h.server.clientReInvites, isEmpty);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+  });
+
   group('Hold, resume, remote hold and multiple calls', () {
     test('local hold/resume uses re-INVITE (never UPDATE) and remote hold keeps MOH audio',
         () {

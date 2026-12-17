@@ -650,8 +650,9 @@ class Updates extends Notifier<UpdateState> {
 
   bool _callRuns() => ref.read(callStateSourceProvider).current != null;
 
-  /// A call runs, or a fax is being handed to the phone system.
-  bool _busy() => _callRuns() || ref.read(faxUploadsProvider) > 0;
+  /// A call runs, a fax is being handed to the phone system, or a hang-up
+  /// has not reached its server (#2324): Quit asks about that one first.
+  bool _busy() => _callRuns() || ref.read(faxUploadsProvider) > 0 || ref.read(waitingHangupsProvider).hasPendingHangups;
 
   void _log(String step, {UpdateProblem? problem, AppVersion? version, String? reason}) => appLog?.log('update', {
     'step': step,

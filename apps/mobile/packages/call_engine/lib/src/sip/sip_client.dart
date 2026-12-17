@@ -93,6 +93,12 @@ class SipClient implements SipUserAgent {
   // meanwhile wait for the socket (#2311)
   bool _restarting = false;
   final List<Completer<bool>> _socketWaiters = <Completer<bool>>[];
+  // Hang-ups waiting for a socket: they never time out (#2324)
+  final List<Completer<bool>> _hangupWaiters = <Completer<bool>>[];
+  // The calls whose hang-up waits for a socket
+  final Map<String, _PendingHangup> _pendingHangups =
+      <String, _PendingHangup>{};
+  final List<Completer<void>> _hangupsGoneWaiters = <Completer<void>>[];
   // How long the next socket waits for its REGISTER's first answer: doubled
   // after each stall, so a slow link still registers (#2311)
   late Duration _stallTimeout = _config.registerAnswerTimeout;
@@ -124,6 +130,26 @@ class SipClient implements SipUserAgent {
   void Function(SipStep step, int ms, int? status)? onStep;
 
   @override
+  void Function(String callId, SipDelivery what)? onDelivery;
+
+  @override
+  int get pendingHangups => _pendingHangups.length;
+
+  @override
+  void Function(int count)? onPendingHangups;
+
+  @override
+  Future<bool> sendPendingHangups(Duration limit) {
+    if (_pendingHangups.isEmpty) return Future<bool>.value(true);
+    final gone = Completer<void>();
+    _hangupsGoneWaiters.add(gone);
+    return gone.future.then((_) => true).timeout(limit, onTimeout: () {
+      _hangupsGoneWaiters.remove(gone);
+      return _pendingHangups.isEmpty;
+    });
+  }
+
+  @override
   bool get isConnected => _socket?.isOpen ?? false;
 
   /// Settles every call waiting for the socket during a restart.
@@ -147,6 +173,108 @@ class SipClient implements SipUserAgent {
       _socketWaiters.remove(waiter);
       return false;
     });
+  }
+
+  /// How long an answer or a request in a call waits for the socket during
+  /// a server's restart: the SIP keeper's time (#2324). The restart's end
+  /// settles it sooner.
+  static const Duration dialogWaitsForSocket = Duration(seconds: 30);
+
+  /// Waits for a socket to send a hang-up on: true once one is open, false
+  /// when the client stops. No limit: a hang-up is never dropped while the
+  /// client runs (#2324). A [bye] is told to the app as waiting when no
+  /// restart is under way, or when the restart ends without a socket.
+  Future<bool> _socketForHangup(String callId, {bool bye = false}) {
+    if (isConnected) return Future<bool>.value(true);
+    if (_stopped) return Future<bool>.value(false);
+    if (!_pendingHangups.containsKey(callId)) {
+      _pendingHangups[callId] = _PendingHangup(bye: bye);
+      onPendingHangups?.call(_pendingHangups.length);
+    }
+    if (!_restarting) _reportHangups();
+    final waiter = Completer<bool>();
+    _hangupWaiters.add(waiter);
+    return waiter.future;
+  }
+
+  /// A call's hang-up went out ([sent]) or is over: a BYE told as waiting is
+  /// told as sent.
+  void _hangupDone(String callId, {required bool sent}) {
+    final pending = _pendingHangups.remove(callId);
+    if (pending == null) return;
+    onPendingHangups?.call(_pendingHangups.length);
+    if (sent && pending.bye && pending.reported) {
+      onDelivery?.call(callId, SipDelivery.hangupSent);
+    }
+    if (_pendingHangups.isEmpty) {
+      final waiters = List<Completer<void>>.of(_hangupsGoneWaiters);
+      _hangupsGoneWaiters.clear();
+      for (final w in waiters) {
+        if (!w.isCompleted) w.complete();
+      }
+    }
+  }
+
+  /// Sends a CANCEL or the refusal of a ringing call now, or on the next
+  /// socket.
+  void _sendHangupFrame(String callId, String frame) {
+    if (isConnected) {
+      _sendRaw(frame);
+      return;
+    }
+    unawaited(_socketForHangup(callId).then((open) {
+      if (!open) return;
+      _sendRaw(frame);
+      _hangupDone(callId, sent: true);
+    }));
+  }
+
+  /// Tells the app about each BYE that waits with no restart to wait for.
+  void _reportHangups() {
+    if (_stopped) return;
+    for (final entry in _pendingHangups.entries.toList()) {
+      final pending = entry.value;
+      if (!pending.bye || pending.reported) continue;
+      pending.reported = true;
+      onDelivery?.call(entry.key, SipDelivery.hangupWaiting);
+    }
+  }
+
+  /// The client stops: each BYE still waiting is given up, and told so.
+  void _dropHangups() {
+    final dropped = Map<String, _PendingHangup>.of(_pendingHangups);
+    for (final entry in dropped.entries) {
+      _hangupDone(entry.key, sent: false);
+      if (entry.value.bye) {
+        onDelivery?.call(entry.key, SipDelivery.hangupDropped);
+      }
+    }
+  }
+
+  /// Keeps the INVITE transaction of [branch] until its answer comes or the
+  /// client stops (#2324).
+  void _keepInvite(String? branch) {
+    final tx = branch == null ? null : _transactions[branch];
+    if (tx != null && tx.method == 'INVITE') tx.kept = true;
+  }
+
+  void _settleHangupWaiters(bool open) {
+    final waiters = List<Completer<bool>>.of(_hangupWaiters);
+    _hangupWaiters.clear();
+    for (final w in waiters) {
+      if (!w.isCompleted) w.complete(open);
+    }
+  }
+
+  /// Sends again each 200 OK not acknowledged yet: one sent as the old
+  /// socket closed may never have arrived (RFC 3261 13.3.1.4, #2324).
+  void _resendUnconfirmedAnswers() {
+    for (final session in _sessionsByCallId.values.toList()) {
+      final frame = session._answerFrame;
+      if (frame != null && !session._ended && !session._confirmed) {
+        _sendRaw(frame);
+      }
+    }
   }
 
   void _step(SipStep step, [int? status]) {
@@ -200,6 +328,8 @@ class SipClient implements SipUserAgent {
     _connectGeneration++;
     _cancelTimers();
     _endRestart();
+    _dropHangups();
+    _settleHangupWaiters(false);
 
     // Terminate any open call sessions cleanly before closing the socket.
     final sessions = _sessionsByCallId.values.toList();
@@ -223,7 +353,7 @@ class SipClient implements SipUserAgent {
     }
 
     _registered = false;
-    _failAllTransactions('UA stopped');
+    _failAllTransactions('UA stopped', stopping: true);
     await _closeCurrentSocket(1000, 'stopped');
   }
 
@@ -466,6 +596,9 @@ class SipClient implements SipUserAgent {
       _firstRegisterSent = false;
       _firstAnswerTimer?.cancel();
       _firstAnswerTimer = Timer(_stallTimeout, () => _registerStalled(socket));
+      // Hang-ups go out first, then answers and what else waited (#2324)
+      _settleHangupWaiters(true);
+      scheduleMicrotask(_resendUnconfirmedAnswers);
       _settleSocketWaiters(true);
       _messageSub = socket.messages.listen(_handleRawFrame);
       _startKeepAlive();
@@ -523,7 +656,16 @@ class SipClient implements SipUserAgent {
     _socket = null;
     final wasRegistered = _registered;
     _registered = false;
-    _failAllTransactions('WebSocket closed (${event.code})');
+    // In a server's restart the SIP keeper holds the calls' dialogs: an
+    // INVITE's answer comes on the new socket, so a ringing call goes on
+    // through the restart and the attempts to reach the server again
+    // (#2324)
+    final keepInvites =
+        (event.code == sipCloseRestartHeld || _restarting) && !_stopped;
+    _failAllTransactions(
+      'WebSocket closed (${event.code})',
+      keep: keepInvites ? (tx) => tx.method == 'INVITE' : null,
+    );
 
     if (_stopped) {
       return;
@@ -576,9 +718,25 @@ class SipClient implements SipUserAgent {
 
   /// The restart is over without the socket: calls that waited for it fail.
   void _endRestart() {
+    final wasRestarting = _restarting;
     _restarting = false;
     _restartRetriesLeft = 0;
     _settleSocketWaiters(false);
+    if (wasRestarting && !_stopped) {
+      // The INVITEs the restart kept: a ringing call ends as a failure, its
+      // CANCEL waits for the next socket and a late answer still gets its
+      // ACK and BYE; a re-INVITE fails as lost
+      final ringing = <String>{};
+      for (final session in _sessionsByCallId.values.toList()) {
+        final branch = session._activeInitialInvite?.topViaBranch;
+        if (session._giveUpRinging() && branch != null) ringing.add(branch);
+      }
+      _failAllTransactions(
+        'The server did not come back',
+        keep: (tx) => tx.method != 'INVITE' || ringing.contains(tx.branch),
+      );
+    }
+    _reportHangups();
   }
 
   /// The socket opened but its first REGISTER had no answer in time: a
@@ -637,6 +795,13 @@ class SipClient implements SipUserAgent {
     }
     final socket = _socket;
     _socket = null;
+    // What waits for an answer on a socket this client gives up goes again
+    // on the next one: a BYE above all (#2324). INVITEs keep their
+    // transaction, a REGISTER is sent again anyway.
+    _failAllTransactions(
+      'WebSocket replaced',
+      keep: (tx) => tx.method == 'INVITE' || tx.method == 'REGISTER',
+    );
     if (socket != null) {
       await socket.close(code, reason);
     }
@@ -829,6 +994,7 @@ class SipClient implements SipUserAgent {
     void Function(SipResponse response)? onProvisional,
     void Function(SipResponse response)? onResponse,
     bool sendAckOnFailure = false,
+    bool Function()? stillWanted,
   }) async {
     var attempts = 0;
     String? authHeaderName;
@@ -841,6 +1007,7 @@ class SipClient implements SipUserAgent {
         branch: branch,
         request: request,
         onProvisional: onProvisional,
+        stillWanted: stillWanted,
       );
       onResponse?.call(response);
 
@@ -887,11 +1054,26 @@ class SipClient implements SipUserAgent {
     required String branch,
     required SipRequest request,
     void Function(SipResponse response)? onProvisional,
+    bool Function()? stillWanted,
   }) {
     if (_socket == null || !_socket!.isOpen) {
-      return Future<SipResponse>.error(
-        const SipTransactionException('SIP WebSocket is not open'),
-      );
+      if (!_restarting || _stopped) {
+        return Future<SipResponse>.error(_notOpen);
+      }
+      // The server restarts: the request waits for the new socket (#2324)
+      return _waitForSocket(dialogWaitsForSocket).then((open) {
+        if (!open) throw _notOpen;
+        // A hold or a key of a call hung up meanwhile never goes out
+        if (stillWanted != null && !stillWanted()) {
+          throw const SipTransactionException('Session already ended');
+        }
+        return _sendTransaction(
+          branch: branch,
+          request: request,
+          onProvisional: onProvisional,
+          stillWanted: stillWanted,
+        );
+      });
     }
     final completer = Completer<SipResponse>();
     final tx = _ClientTransaction(
@@ -914,6 +1096,11 @@ class SipClient implements SipUserAgent {
     _sendRaw(request.serialize());
     return completer.future;
   }
+
+  static const SipTransactionException _notOpen = SipTransactionException(
+    'SIP WebSocket is not open',
+    connectionLost: true,
+  );
 
   void _sendNon2xxAck(SipRequest original, SipResponse failure) {
     final headers = <SipHeader>[
@@ -954,13 +1141,22 @@ class SipClient implements SipUserAgent {
     }
   }
 
-  void _failAllTransactions(String reason) {
-    final pending = _transactions.values.toList();
-    _transactions.clear();
+  void _failAllTransactions(
+    String reason, {
+    bool Function(_ClientTransaction tx)? keep,
+    bool stopping = false,
+  }) {
+    final pending = _transactions.values
+        .where((tx) => stopping || !tx.kept)
+        .where((tx) => keep == null || !keep(tx))
+        .toList();
     for (final tx in pending) {
+      _transactions.remove(tx.branch);
       tx.timer?.cancel();
       if (!tx.completer.isCompleted) {
-        tx.completer.completeError(SipTransactionException(reason));
+        tx.completer.completeError(
+          SipTransactionException(reason, connectionLost: true),
+        );
       }
     }
   }
@@ -1230,6 +1426,30 @@ class SipClient implements SipUserAgent {
     String? contentType,
     String body = '',
   }) {
+    _sendRaw(
+      _responseFrame(
+        request,
+        statusCode,
+        reasonPhrase,
+        localTag: localTag,
+        includeContact: includeContact,
+        includeAllow: includeAllow,
+        contentType: contentType,
+        body: body,
+      ),
+    );
+  }
+
+  String _responseFrame(
+    SipRequest request,
+    int statusCode,
+    String reasonPhrase, {
+    String? localTag,
+    bool includeContact = false,
+    bool includeAllow = false,
+    String? contentType,
+    String body = '',
+  }) {
     var toValue = request.header('To') ?? '';
     if (localTag != null && statusCode > 100) {
       final parsedTo = SipNameAddr.tryParse(toValue);
@@ -1257,14 +1477,12 @@ class SipClient implements SipUserAgent {
       if (contentType != null) SipHeader('Content-Type', contentType),
     ];
 
-    _sendRaw(
-      SipResponse(
-        statusCode: statusCode,
-        reasonPhrase: reasonPhrase,
-        headers: headers,
-        body: body,
-      ).serialize(),
-    );
+    return SipResponse(
+      statusCode: statusCode,
+      reasonPhrase: reasonPhrase,
+      headers: headers,
+      body: body,
+    ).serialize();
   }
 
   void _removeSession(String callId) {
@@ -1283,6 +1501,13 @@ class SipClient implements SipUserAgent {
   }
 }
 
+class _PendingHangup {
+  _PendingHangup({required this.bye});
+
+  final bool bye;
+  bool reported = false;
+}
+
 class _ClientTransaction {
   _ClientTransaction({
     required this.branch,
@@ -1296,6 +1521,11 @@ class _ClientTransaction {
   final Completer<SipResponse> completer;
   final void Function(SipResponse response)? onProvisional;
   Timer? timer;
+
+  // The INVITE of a call given up or cancelled while the socket was down:
+  // its answer, however late, still gets its ACK and BYE (#2324). Only a
+  // stop ends it.
+  bool kept = false;
 }
 
 class _SipClientSession implements SipCallSession {
@@ -1354,6 +1584,11 @@ class _SipClientSession implements SipCallSession {
   bool _cancelSent = false;
   bool _awaitingAckAnswer = false;
   int? _last2xxCSeq;
+  // The 200 OK that answered this call, sent again on a new socket until
+  // the ACK comes (#2324)
+  String? _answerFrame;
+  Timer? _answerTimer;
+  Duration _answerWaited = Duration.zero;
 
   @override
   String get id => _callId;
@@ -1612,7 +1847,7 @@ class _SipClientSession implements SipCallSession {
         SipHeader('User-Agent', _client._config.userAgent),
       ],
     );
-    _client._sendRaw(cancelReq.serialize());
+    _client._sendHangupFrame(_callId, cancelReq.serialize());
   }
 
   @override
@@ -1624,8 +1859,20 @@ class _SipClientSession implements SipCallSession {
     if (invite == null) {
       return;
     }
+    if (!_client.isConnected) {
+      // The server restarts: the answer waits for the new socket, and fails
+      // when it does not come (#2324)
+      final open =
+          await _client._waitForSocket(SipClient.dialogWaitsForSocket);
+      if (_ended) {
+        return;
+      }
+      if (!open) {
+        throw SipClient._notOpen;
+      }
+    }
     _answered = true;
-    _client._replyToRequest(
+    final frame = _client._responseFrame(
       invite,
       200,
       'OK',
@@ -1635,6 +1882,56 @@ class _SipClientSession implements SipCallSession {
       contentType: 'application/sdp',
       body: localSdpAnswer,
     );
+    _answerFrame = frame;
+    _client._sendRaw(frame);
+    _resendAnswerAfter(const Duration(milliseconds: 500));
+  }
+
+  /// Sends the 200 OK again until the ACK comes, every T1 doubling up to
+  /// T2, and gives up after 64*T1 with a BYE (RFC 3261 13.3.1.4, #2324).
+  void _resendAnswerAfter(Duration wait) {
+    _answerTimer?.cancel();
+    _answerTimer = Timer(wait, () {
+      if (_ended || _confirmed) return;
+      _answerWaited += wait;
+      const giveUp = Duration(seconds: 32);
+      if (_answerWaited >= giveUp) {
+        _finish(
+          const SipSessionEnd(
+            originator: SipEndOriginator.system,
+            cause: 'connection_error',
+          ),
+        );
+        unawaited(_sendBye());
+        _client.onDelivery?.call(_callId, SipDelivery.answerUnconfirmed);
+        return;
+      }
+      if (_client.isConnected) _client._sendRaw(_answerFrame!);
+      const t2 = Duration(seconds: 4);
+      var next = wait * 2 > t2 ? t2 : wait * 2;
+      final left = giveUp - _answerWaited;
+      if (next > left) next = left;
+      _resendAnswerAfter(next);
+    });
+  }
+
+  /// A ringing outgoing call whose server did not come back: it ends as a
+  /// failure, and its CANCEL waits for the next socket. True when it was
+  /// one.
+  bool _giveUpRinging() {
+    if (_ended || direction != CallDirection.outgoing || _answered) {
+      return false;
+    }
+    _cancelPending = true;
+    _client._keepInvite(_activeInitialInvite?.topViaBranch);
+    if (_provisionalSeen) _sendCancel();
+    _finish(
+      const SipSessionEnd(
+        originator: SipEndOriginator.system,
+        cause: 'connection_error',
+      ),
+    );
+    return true;
   }
 
   @override
@@ -1649,11 +1946,15 @@ class _SipClientSession implements SipCallSession {
     if (direction == CallDirection.incoming && !_answered) {
       final invite = _initialInvite;
       if (invite != null) {
-        _client._replyToRequest(
-          invite,
-          rejectStatusCode,
-          rejectReason ?? (rejectStatusCode == 603 ? 'Decline' : 'Busy Here'),
-          localTag: _localTag,
+        _client._sendHangupFrame(
+          _callId,
+          _client._responseFrame(
+            invite,
+            rejectStatusCode,
+            rejectReason ??
+                (rejectStatusCode == 603 ? 'Decline' : 'Busy Here'),
+            localTag: _localTag,
+          ),
         );
       }
       _finish(
@@ -1668,6 +1969,8 @@ class _SipClientSession implements SipCallSession {
 
     if (direction == CallDirection.outgoing && !_answered) {
       _cancelPending = true;
+      // An answer that crosses the CANCEL, however late, gets its ACK and BYE
+      _client._keepInvite(_activeInitialInvite?.topViaBranch);
       if (_provisionalSeen) {
         _sendCancel();
       } else {
@@ -1692,17 +1995,42 @@ class _SipClientSession implements SipCallSession {
         cause: 'terminated',
       ),
     );
-    await _sendBye();
+    // Without a socket the call has ended here at once, and its BYE waits
+    // for the next one (#2324)
+    final bye = _sendBye();
+    if (_client.isConnected) {
+      await bye;
+    } else {
+      unawaited(bye);
+    }
   }
 
+  /// Sends the BYE until an answer comes: on the next socket when none is
+  /// open or the socket closes under it. Never dropped while the client
+  /// runs (#2324).
   Future<void> _sendBye() async {
     if (_remoteTag == null || _remoteTag!.isEmpty) {
       return;
     }
+    var sent = false;
     try {
-      await _sendInDialogRequest(method: 'BYE');
+      while (await _client._socketForHangup(_callId, bye: true)) {
+        try {
+          await _sendInDialogRequest(method: 'BYE');
+          sent = true;
+          return;
+        } on SipTransactionException catch (e) {
+          if (!e.connectionLost) {
+            // A refusal or a timeout: it reached the server or never will
+            sent = e.statusCode != 0;
+            return;
+          }
+        }
+      }
     } catch (_) {
-      // Best-effort BYE.
+      // Best effort from here
+    } finally {
+      _client._hangupDone(_callId, sent: sent);
     }
   }
 
@@ -1793,6 +2121,8 @@ class _SipClientSession implements SipCallSession {
       method: method,
       requestUri: _remoteTarget,
       sendAckOnFailure: sendAckOnFailure,
+      // Only a BYE goes out for a call that ended while its request waited
+      stillWanted: method == 'BYE' ? null : () => !_ended,
       buildRequest:
           (String branch, String? authHeaderName, String? authValue) {
         _cseq++;
@@ -2003,6 +2333,7 @@ class _SipClientSession implements SipCallSession {
       return;
     }
     _ended = true;
+    _answerTimer?.cancel();
     _client._removeSession(_callId);
     onEnded?.call(end);
   }

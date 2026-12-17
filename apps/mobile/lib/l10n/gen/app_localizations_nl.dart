@@ -68,6 +68,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get call => 'Bellen';
 
   @override
+  String get callActionNotSent => 'Dat is niet gelukt. De server is niet bereikbaar.';
+
+  @override
   String get callAddNow => 'Aan gesprek toevoegen';
 
   @override
@@ -99,6 +102,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get callElsewhereTaking => 'Gesprek wordt overgenomen…';
+
+  @override
+  String get callEmergencyMayNotBeOut =>
+      'De noodoproep is misschien niet uitgegaan. Gebruik een andere telefoon als dat kan. Er wordt nog geprobeerd.';
 
   @override
   String get callEmergencyNotPlaced => 'De noodoproep is niet uitgegaan. Gebruik een andere telefoon.';
@@ -205,6 +212,17 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get callHangUp => 'Ophangen';
+
+  @override
+  String get callHangupDropped =>
+      'Hier opgehangen, maar het ophangen is niet bij de server aangekomen: de andere kant is misschien nog verbonden.';
+
+  @override
+  String get callHangupNotSent =>
+      'Hier opgehangen, maar de andere kant is misschien nog verbonden. Het ophangen wordt verstuurd zodra de server terug is.';
+
+  @override
+  String get callHangupSent => 'Het ophangen is bij de server aangekomen.';
 
   @override
   String get callHereNow => 'Dit gesprek is nu hier';
@@ -1879,6 +1897,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'Op $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'Een ophangen is nog niet bij de server aangekomen, dus de andere kant is misschien nog verbonden. Als NeoPBX blijft draaien, verstuurt het het ophangen zodra de server terug is.';
 
   @override
   String get desktopRecoveryText =>

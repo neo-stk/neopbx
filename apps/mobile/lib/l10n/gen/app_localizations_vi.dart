@@ -66,6 +66,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get call => 'Gọi';
 
   @override
+  String get callActionNotSent => 'Không thực hiện được. Không thể kết nối tới máy chủ.';
+
+  @override
   String get callAddNow => 'Thêm vào cuộc gọi';
 
   @override
@@ -97,6 +100,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get callElsewhereTaking => 'Đang nhận cuộc gọi…';
+
+  @override
+  String get callEmergencyMayNotBeOut =>
+      'Cuộc gọi khẩn cấp có thể chưa đi. Hãy dùng điện thoại khác nếu có thể. Vẫn đang thử.';
 
   @override
   String get callEmergencyNotPlaced => 'Cuộc gọi khẩn cấp chưa được thực hiện. Hãy dùng điện thoại khác.';
@@ -203,6 +210,17 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get callHangUp => 'Gác máy';
+
+  @override
+  String get callHangupDropped =>
+      'Đã gác máy ở đây, nhưng lệnh gác máy không đến được máy chủ: bên kia có thể vẫn còn kết nối.';
+
+  @override
+  String get callHangupNotSent =>
+      'Đã gác máy ở đây, nhưng bên kia có thể vẫn còn kết nối. Lệnh gác máy sẽ được gửi ngay khi máy chủ hoạt động lại.';
+
+  @override
+  String get callHangupSent => 'Lệnh gác máy đã đến máy chủ.';
 
   @override
   String get callHereNow => 'Cuộc gọi này hiện ở đây';
@@ -1869,6 +1887,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'Trên $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'Lệnh gác máy chưa đến được máy chủ, nên bên kia có thể vẫn còn kết nối. Nếu NeoPBX tiếp tục chạy, ứng dụng sẽ gửi lệnh gác máy ngay khi máy chủ hoạt động lại.';
 
   @override
   String get desktopRecoveryText =>

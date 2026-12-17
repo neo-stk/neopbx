@@ -68,6 +68,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get call => 'Hívás';
 
   @override
+  String get callActionNotSent => 'Ez nem sikerült. A szerver nem érhető el.';
+
+  @override
   String get callAddNow => 'Hozzáadás a híváshoz';
 
   @override
@@ -99,6 +102,10 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get callElsewhereTaking => 'Hívás átvétele…';
+
+  @override
+  String get callEmergencyMayNotBeOut =>
+      'Lehet, hogy a segélyhívás nem ment ki. Ha tudsz, használj másik telefont. A próbálkozás folytatódik.';
 
   @override
   String get callEmergencyNotPlaced => 'A segélyhívás nem ment ki. Használj másik telefont.';
@@ -207,6 +214,17 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get callHangUp => 'Hívás bontása';
+
+  @override
+  String get callHangupDropped =>
+      'Itt letetted, de a bontás nem érkezett meg a szerverre: a másik fél talán még kapcsolódik.';
+
+  @override
+  String get callHangupNotSent =>
+      'Itt letetted, de a másik fél talán még kapcsolódik. A bontás elmegy, amint a szerver újra elérhető.';
+
+  @override
+  String get callHangupSent => 'A bontás megérkezett a szerverre.';
 
   @override
   String get callHereNow => 'Ez a hívás most itt van';
@@ -1876,6 +1894,10 @@ class AppLocalizationsHu extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'Vonal: $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'Egy bontás még nem érkezett meg a szerverre, így a másik fél talán még kapcsolódik. Ha a NeoPBX tovább fut, elküldi a bontást, amint a szerver újra elérhető.';
 
   @override
   String get desktopRecoveryText =>

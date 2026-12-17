@@ -68,6 +68,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get call => 'Zadzwoń';
 
   @override
+  String get callActionNotSent => 'Nie udało się. Nie można połączyć się z serwerem.';
+
+  @override
   String get callAddNow => 'Dodaj do połączenia';
 
   @override
@@ -99,6 +102,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get callElsewhereTaking => 'Przejmowanie połączenia…';
+
+  @override
+  String get callEmergencyMayNotBeOut =>
+      'Połączenie alarmowe mogło nie wyjść. Jeśli możesz, użyj innego telefonu. Wciąż próbujemy.';
 
   @override
   String get callEmergencyNotPlaced => 'Połączenie alarmowe nie zostało wykonane. Użyj innego telefonu.';
@@ -207,6 +214,17 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get callHangUp => 'Rozłącz';
+
+  @override
+  String get callHangupDropped =>
+      'Rozłączono tutaj, ale rozłączenie nie dotarło do serwera: druga strona może być nadal połączona.';
+
+  @override
+  String get callHangupNotSent =>
+      'Rozłączono tutaj, ale druga strona może być nadal połączona. Rozłączenie zostanie wysłane, gdy tylko serwer wróci.';
+
+  @override
+  String get callHangupSent => 'Rozłączenie dotarło do serwera.';
 
   @override
   String get callHereNow => 'To połączenie jest teraz tutaj';
@@ -1878,6 +1896,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String desktopPopupOn(String line) {
     return 'Na $line';
   }
+
+  @override
+  String get desktopQuitHangupWaiting =>
+      'Rozłączenie jeszcze nie dotarło do serwera, więc druga strona może być nadal połączona. Jeśli NeoPBX będzie dalej działać, wyśle rozłączenie, gdy tylko serwer wróci.';
 
   @override
   String get desktopRecoveryText =>

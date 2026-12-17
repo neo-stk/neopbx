@@ -170,6 +170,33 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
 - An app whose new socket gets no answer to its first REGISTER within 6 seconds (12, 24, then 48
   after each such stall) gives it up with 4010 and opens another at once, so the keeper keeps the
   device's connection to Asterisk for it. It never does while a call is up.
+- In the desktop and phone apps, a call goes on while their socket is down in a restart, a
+  ringing one too: its answer comes on the new socket. What the person does meanwhile waits for
+  that socket and goes out on it, hang-ups first
+  ([#2324](https://github.com/neodeskapp/neopbx/issues/2324)):
+  - A hang-up ends the call in the app at once. Its BYE (a ringing call's CANCEL, a declined
+    call's refusal) has no time limit while the app runs, and moves to any new socket, also one
+    the app opens itself after a network change. When the restart's 30 seconds pass without a
+    socket, or the connection was lost without a restart, the app says the other side may still
+    be connected, and once the hang-up goes out it says so.
+  - The app does not stop while a hang-up waits: off the screen it stays awake for up to two
+    minutes (on a phone the system may suspend it sooner; the hang-up then goes out when the app
+    runs again), and a sign-out waits up to 5 seconds. On a computer, every way to quit waits up
+    to 5 seconds and then asks, saying the other side may still be connected: Quit in the tray,
+    closing the window (also without a tray) and quitting for an update, which waits. A hang-up
+    given up at a stop is said as such.
+  - An answer, hold, resume, key or transfer waits at most those 30 seconds. One that cannot go
+    out leaves the call as it was and the app says it did not go through; a call whose answer
+    could not go out ends and never shows as connected. One of a call hung up meanwhile is dropped.
+  - A ringing outgoing call whose server does not come back within 30 seconds ends as a failure
+    (an emergency number says it was not placed), and its CANCEL goes out on the next socket. An
+    answer that still comes, also after a later failed attempt or for a call cancelled in the
+    restart, gets its ACK and BYE.
+  - An emergency number that rings while its socket is down says after 5 seconds that it may not
+    have gone out and to use another phone if possible, until the socket is back or "not placed"
+    replaces it. Emergency notices stay until closed; other notices wait behind them.
+  - An answer's 200 OK is sent again until its ACK comes, and after 32 seconds without one the
+    call ends with a BYE and the app says the answer did not go through.
 - The Helm chart runs no keeper, so on Kubernetes a server restart ends the web callers' calls.
 - Without a keeper at its socket the server opens Asterisk's transport itself, and a restart ends
   the web callers' calls. Guests of the website widget (`/ws/widget-sip`) always go straight to Asterisk.

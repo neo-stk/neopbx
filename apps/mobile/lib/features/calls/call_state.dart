@@ -182,6 +182,28 @@ enum CallNoticeKind {
   recordingRefused,
   callEnded,
 
+  /// A hang-up could not reach the server: the call has ended here, the
+  /// other side may still be connected until it does (#2324).
+  hangupNotSent,
+
+  /// An answer, hold or resume could not reach the server; the call shows
+  /// what it was before (#2324).
+  actionNotSent,
+
+  /// A hang-up told as waiting reached the server (#2324).
+  hangupSent,
+
+  /// A waiting hang-up was given up: the app stopped before the server was
+  /// back, and the other side may still be connected (#2324).
+  hangupDropped,
+
+  /// An emergency call rings while its server restarts and the socket has
+  /// been down a few seconds: it may not have gone out (#2324).
+  emergencyMayNotBeOut,
+
+  /// The socket of that emergency call is back: its notice goes (#2324).
+  emergencyBack,
+
   /// The call went to the person's fax box ("Take as fax").
   faxTaken,
 

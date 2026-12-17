@@ -68,6 +68,10 @@ class CallSessionHost extends ConsumerStatefulWidget {
 }
 
 class _CallSessionHostState extends ConsumerState<CallSessionHost> {
+  // The emergency notice on screen: it stays until closed, and other notices
+  // wait behind it (#2324)
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _emergencyBar;
+  CallNoticeKind? _emergencyKind;
   MobileCallService? _boundService;
   Map<String, String>? _sentLabels;
 
@@ -162,11 +166,49 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
       return;
     }
 
+    // The socket is back: the emergency call that may not have gone out
+    // goes on, and so does its notice
+    if (notice.kind == CallNoticeKind.emergencyBack) {
+      if (_emergencyKind == CallNoticeKind.emergencyMayNotBeOut) _emergencyBar?.close();
+      return;
+    }
     final text = _noticeText(l10n, notice);
     if (text == null || text.isEmpty) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
-    messenger?.hideCurrentSnackBar();
-    messenger?.showSnackBar(SnackBar(content: Text(text)));
+    final emergency =
+        notice.kind == CallNoticeKind.emergencyNotPlaced || notice.kind == CallNoticeKind.emergencyMayNotBeOut;
+    // An emergency notice is never replaced by another kind: that one waits
+    // behind it until it is closed
+    if (emergency || _emergencyBar == null) messenger?.hideCurrentSnackBar();
+    // What did not reach the server stays until the person closes it, also
+    // while the app is off the screen (#2324)
+    final stays = switch (notice.kind) {
+      CallNoticeKind.hangupNotSent ||
+      CallNoticeKind.hangupDropped ||
+      CallNoticeKind.actionNotSent ||
+      CallNoticeKind.emergencyNotPlaced ||
+      CallNoticeKind.emergencyMayNotBeOut => true,
+      _ => false,
+    };
+    final bar = messenger?.showSnackBar(
+      SnackBar(
+        content: Text(text),
+        duration: stays ? const Duration(days: 1) : const Duration(milliseconds: 4000),
+        showCloseIcon: stays,
+      ),
+    );
+    if (emergency && bar != null) {
+      _emergencyBar = bar;
+      _emergencyKind = notice.kind;
+      unawaited(
+        bar.closed.then((_) {
+          if (identical(_emergencyBar, bar)) {
+            _emergencyBar = null;
+            _emergencyKind = null;
+          }
+        }),
+      );
+    }
   }
 
   static String? _noticeText(AppLocalizations l10n, CallNotice notice) => switch (notice.kind) {
@@ -190,6 +232,12 @@ class _CallSessionHostState extends ConsumerState<CallSessionHost> {
     CallNoticeKind.emergencyThroughPhoneSystem => l10n.callEmergencyThroughPbx,
     CallNoticeKind.emergencyNotPlaced => l10n.callEmergencyNotPlaced,
     CallNoticeKind.faxTakeFailed => notice.detail ?? l10n.faxActionFailed,
+    CallNoticeKind.hangupNotSent => l10n.callHangupNotSent,
+    CallNoticeKind.actionNotSent => l10n.callActionNotSent,
+    CallNoticeKind.hangupSent => l10n.callHangupSent,
+    CallNoticeKind.hangupDropped => l10n.callHangupDropped,
+    CallNoticeKind.emergencyMayNotBeOut => l10n.callEmergencyMayNotBeOut,
+    CallNoticeKind.emergencyBack => null,
     CallNoticeKind.transferSent ||
     CallNoticeKind.transferDone ||
     CallNoticeKind.emergencyHandedToDialer ||
