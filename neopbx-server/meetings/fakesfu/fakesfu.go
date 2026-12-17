@@ -6,6 +6,7 @@ package fakesfu
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -54,13 +55,58 @@ type SFU struct {
 	trunks  []map[string]any
 	rules   []map[string]any
 	Created []string
+	busDown bool
+	// SIP is a TCP listener in LiveKit SIP's place: the meetings service
+	// checks its SIP port (SIPPort) before it offers dial-in
+	SIP net.Listener
 }
 
 // New starts the fake.
 func New() *SFU {
 	f := &SFU{rooms: map[string]map[string]*Participant{}}
 	f.Server = httptest.NewServer(http.HandlerFunc(f.serve))
+	if l, err := net.Listen("tcp", "127.0.0.1:0"); err == nil {
+		f.SIP = l
+		go func() {
+			for {
+				c, err := l.Accept()
+				if err != nil {
+					return
+				}
+				_ = c.Close()
+			}
+		}()
+	}
 	return f
+}
+
+// SIPPort is the port of the listener in LiveKit SIP's place.
+func (f *SFU) SIPPort() int {
+	if f.SIP == nil {
+		return 0
+	}
+	return f.SIP.Addr().(*net.TCPAddr).Port
+}
+
+// Close stops the fake and the listener in LiveKit SIP's place.
+func (f *SFU) Close() {
+	f.Server.Close()
+	f.SetSIPDown()
+}
+
+// SetSIPDown closes the listener in LiveKit SIP's place.
+func (f *SFU) SetSIPDown() {
+	if f.SIP != nil {
+		_ = f.SIP.Close()
+	}
+}
+
+// SetBusDown makes LiveKit's SIP API fail, as it does when the bus
+// (Valkey) does not answer.
+func (f *SFU) SetBusDown(down bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.busDown = down
 }
 
 // SetDown makes every request fail as if LiveKit did not run.
@@ -216,6 +262,10 @@ func (f *SFU) serve(w http.ResponseWriter, r *http.Request) {
 	case "StopEgress":
 		answer(map[string]any{})
 	case "ListSIPInboundTrunk":
+		if f.busDown {
+			http.Error(w, `{"code":"unavailable","msg":"redis: connection refused"}`, http.StatusServiceUnavailable)
+			return
+		}
 		answer(map[string]any{"items": f.trunks})
 	case "CreateSIPInboundTrunk":
 		t, _ := body["trunk"].(map[string]any)

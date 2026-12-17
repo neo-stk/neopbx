@@ -51,10 +51,11 @@ func (r *reader) meetings(c *Config) {
 		SIPPort:      int(r.number("NEOPBX_MEETINGS_SIP_PORT", 1024, 65535)),
 		Recording:    r.on("NEOPBX_MEETINGS_RECORDING"),
 	}
-	// The native install runs LiveKit alone: no LiveKit SIP, no Egress (#2257)
+	// The native install runs LiveKit, and LiveKit SIP and Valkey only when
+	// neopbx.sh has installed them (#2257); Egress never
 	if c.InstallKind == "native" {
-		if m.On && m.DialIn {
-			r.fail("NEOPBX_MEETINGS_DIAL_IN", "dial-in by phone needs the Docker install for now (#2257); set it off")
+		if m.On && m.DialIn && !r.on("NEOPBX_MEETINGS_NATIVE_DIAL_IN") {
+			r.fail("NEOPBX_MEETINGS_DIAL_IN", "dial-in by phone needs the Docker install, or a native install with LiveKit SIP and Valkey (#2257); set it off")
 		}
 		if m.On && m.Recording {
 			r.fail("NEOPBX_MEETINGS_RECORDING", "recordings need the Docker install for now (#2257); set it off")
@@ -85,21 +86,57 @@ func (r *reader) meetings(c *Config) {
 			m.NodeIP = ""
 		}
 	}
-	// LiveKit SIP's RTP ports follow its SIP port, on the loopback only.
-	m.SIPRTPStart, m.SIPRTPEnd = m.RTCPortEnd+1, m.RTCPortEnd+200
-	if m.SIPRTPEnd > 65535 {
-		m.SIPRTPStart, m.SIPRTPEnd = m.RTCPortStart-200, m.RTCPortStart-1
+	// LiveKit SIP's RTP ports: the 200 after the media range, or the 200
+	// before it when they would pass 65535. They must neither go below 1024
+	// (LiveKit SIP holds no capability) nor meet Asterisk's RTP ports.
+	m.SIPRTPStart, m.SIPRTPEnd = SIPRTPRange(m.RTCPortStart, m.RTCPortEnd)
+	if m.On && m.DialIn {
+		if m.SIPRTPStart < 1024 {
+			r.fail("NEOPBX_MEETINGS_RTC_PORT_START", "LiveKit SIP's RTP ports would be %d-%d, below 1024; move the meetings' media ports", m.SIPRTPStart, m.SIPRTPEnd)
+		}
+		if m.SIPRTPStart <= c.RTPPortEnd && c.RTPPortStart <= m.SIPRTPEnd {
+			r.fail("NEOPBX_MEETINGS_RTC_PORT_START", "LiveKit SIP's RTP ports %d-%d overlap Asterisk's RTP ports %d-%d", m.SIPRTPStart, m.SIPRTPEnd, c.RTPPortStart, c.RTPPortEnd)
+		}
 	}
+	// The bus: <loopback address>:<port>, or the absolute path of Valkey's
+	// socket (the native install's)
 	bus := strings.TrimSpace(r.text("NEOPBX_MEETINGS_BUS_ADDRESS"))
-	host, port, err := net.SplitHostPort(bus)
-	if ip, perr := netip.ParseAddr(host); err != nil || perr != nil || !ip.IsLoopback() || port == "" {
-		r.fail("NEOPBX_MEETINGS_BUS_ADDRESS", "%q is not <loopback address>:<port>", bus)
+	if !busAddressOK(bus) {
+		r.fail("NEOPBX_MEETINGS_BUS_ADDRESS", "%q is not <loopback address>:<port> or the absolute path of a socket", bus)
 		bus = "127.0.0.1:6390"
 	}
 	m.BusAddress = bus
 	m.ConfigDir = r.dataPath(c, "NEOPBX_MEETINGS_CONFIG_DIR", "meetings")
 	m.RecordingsDir = r.dataPath(c, "NEOPBX_MEETINGS_RECORDINGS_DIR", filepath.Join("meetings", "recordings"))
 	c.Meetings = m
+}
+
+// SIPRTPRange is LiveKit SIP's RTP ports for the meetings' media range.
+func SIPRTPRange(rtcStart, rtcEnd int) (int, int) {
+	if rtcEnd+200 > 65535 {
+		return rtcStart - 200, rtcStart - 1
+	}
+	return rtcEnd + 1, rtcEnd + 200
+}
+
+// busAddressOK: a loopback address with a port from 1 to 65535, or an
+// absolute socket path of plain characters
+func busAddressOK(bus string) bool {
+	if strings.HasPrefix(bus, "/") {
+		return bus == filepath.Clean(bus) && strings.IndexFunc(bus, func(r rune) bool {
+			return !(r == '/' || r == '.' || r == '-' || r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9')
+		}) < 0
+	}
+	host, port, err := net.SplitHostPort(bus)
+	if err != nil {
+		return false
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil || !ip.IsLoopback() {
+		return false
+	}
+	n, err := strconv.Atoi(port)
+	return err == nil && n >= 1 && n <= 65535
 }
 
 // dataPath reads a folder setting whose default lies in the data folder

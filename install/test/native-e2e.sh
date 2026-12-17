@@ -557,6 +557,10 @@ pass "no ERROR in the journal outside the allow list"
 
 step "meetings: turned on by an update, LiveKit as a unit of its own (#506)"
 cp -R "$work/a" "$work/m"
+# LiveKit SIP's and Valkey's tarballs, for the dial-in part below
+for f in "$first"/neopbx-livekit-sip-*-linux-*.tar.gz* "$first"/neopbx-valkey-*-linux-*.tar.gz*; do
+	[ ! -f "$f" ] || cp "$f" "$work/m/"
+done
 lk=livekit_1.13.11_linux_$(dpkg --print-architecture 2>/dev/null || echo amd64).tar.gz
 curl -fsSL -o "$work/m/$lk" "https://github.com/livekit/livekit/releases/download/v1.13.11/$lk" || fail "LiveKit's release tarball could not be downloaded"
 install -d -m 0750 /etc/neopbx
@@ -626,16 +630,202 @@ while read -r proto addr; do
 done <<<"$socks"
 grep -qx 'tcp 127.0.0.1:7880' <<<"$socks" || fail "LiveKit's API is not on 127.0.0.1:7880: $socks"
 pass "LiveKit listens on its API on 127.0.0.1:7880, ICE on 7881 and UDP in the media range alone, and the server reaches it"
+
+step "dial-in by phone: LiveKit SIP and Valkey as units of their own (#2257)"
+for f in "neopbx-livekit-sip-1.25.0-linux-$(dpkg --print-architecture).tar.gz" "neopbx-valkey-9.1.4-linux-$(dpkg --print-architecture).tar.gz"; do
+	[ -f "$work/m/$f" ] && [ -f "$work/m/$f.sha256" ] || fail "the build folder has no $f with its .sha256 (install/bundled/build.sh makes them)"
+done
+sed -i '/^NEOPBX_MEETINGS_DIAL_IN=/d' /etc/neopbx/neopbx.env
+printf 'NEOPBX_MEETINGS_DIAL_IN=on\n' >>/etc/neopbx/neopbx.env
+bash "$manager" update --from "$work/m" >"$work/update-dial-in-on.out" 2>&1 || {
+	cat "$work/update-dial-in-on.out"
+	fail "the update that turns dial-in on failed"
+}
+grep -q 'LiveKit SIP 1.25.0 and Valkey 9.1.4 match the .sha256 beside them (no pin yet)' "$work/update-dial-in-on.out" ||
+	fail "the update did not check LiveKit SIP and Valkey: $(cat "$work/update-dial-in-on.out")"
+grep -q 'Dial-in ports free: LiveKit SIP TCP and UDP 5070 (loopback)' "$work/update-dial-in-on.out" || fail "the update did not check the dial-in ports: $(cat "$work/update-dial-in-on.out")"
+unit_pid() { systemctl show -p MainPID --value "$1"; }
+unit_runs() {
+	local p
+	systemctl is-active -q "$1" || return 1
+	p=$(unit_pid "$1")
+	[ "${p:-0}" != 0 ] && [ "$(readlink "/proc/$p/exe")" = "$2" ]
+}
+wait_for "Valkey runs its binary" 60 unit_runs neopbx-valkey.service /opt/neopbx/valkey/bin/valkey-server
+wait_for "LiveKit SIP runs its binary" 60 unit_runs neopbx-livekit-sip.service /opt/neopbx/livekit-sip/bin/livekit-sip
+wait_for "LiveKit runs" 60 livekit_active
+pass "dial-in turned on by an update: the server starts again, writes sip.yaml and valkey.conf, and Valkey, LiveKit and LiveKit SIP run"
+[ "$(stat -c '%U:%G %a' /var/lib/neopbx/meetings/valkey.conf)" = "neopbx:neopbx 640" ] &&
+	[ "$(stat -c '%U:%G %a' /var/lib/neopbx/meetings/sip.yaml)" = "neopbx:neopbx 640" ] ||
+	fail "the files with Valkey's password are $(stat -c '%n %U:%G %a' /var/lib/neopbx/meetings/valkey.conf /var/lib/neopbx/meetings/sip.yaml)"
+! grep -rq "$(sed -n 's/^requirepass "\(.*\)"$/\1/p' /var/lib/neopbx/meetings/valkey.conf)" /etc/systemd/system/neopbx-*.service /etc/neopbx/neopbx.env ||
+	fail "Valkey's password is in a unit file or the settings"
+pass "Valkey's password is only in the server's files under /var/lib/neopbx/meetings (neopbx:neopbx 0640), not in a unit or the settings"
+for unit in neopbx-valkey.service neopbx-livekit-sip.service; do
+	p=$(unit_pid "$unit")
+	uid=$(awk '/^Uid:/ {print $2}' "/proc/$p/status")
+	gid=$(awk '/^Gid:/ {print $2}' "/proc/$p/status")
+	[ "$uid" != 0 ] && [ "$uid" != "$(id -u neopbx)" ] && [ "$uid" != "$lk_uid" ] || fail "$unit runs as uid $uid, not a user of its own"
+	[ "$(awk '/^CapEff/ {print $2}' "/proc/$p/status")" = 0000000000000000 ] || fail "$unit holds capabilities: $(grep Cap "/proc/$p/status")"
+	for f in /var/lib/neopbx/neopbx.db /etc/neopbx/neopbx.env /var/lib/neopbx/meetings/valkey.conf /var/lib/neopbx/meetings/sip.yaml /var/lib/neopbx/meetings/livekit.yaml; do
+		setpriv --reuid="$uid" --regid="$gid" --clear-groups cat "$f" >/dev/null 2>&1 && fail "$unit's user reads $f"
+	done
+done
+setpriv --reuid="$(awk '/^Uid:/ {print $2}' "/proc/$(unit_pid neopbx-valkey.service)/status")" --regid=65534 --clear-groups \
+	cat "/run/neopbx-livekit-sip/sip.yaml" >/dev/null 2>&1 && fail "Valkey's user reads LiveKit SIP's copy of its configuration"
+pass "Valkey and LiveKit SIP run as users of their own, with no capability, and read neither the server's database, its settings, the server's configuration files nor each other's copy"
+# The sockets: Valkey on its socket alone (no TCP or UDP port), in a folder
+# only root and the bus group reach; LiveKit SIP's SIP port on 127.0.0.1
+# only
+socks_of() { ss -Htunlp 2>/dev/null | awk -v p="pid=$1," 'index($0, p) {print $1, $5}' | sort -u; }
+vsocks=$(socks_of "$(unit_pid neopbx-valkey.service)")
+[ -z "$vsocks" ] || fail "Valkey listens on a port: $vsocks"
+[ "$(stat -c '%U:%G %a' /run/neopbx-bus)" = "root:neopbx-bus 770" ] && [ -S /run/neopbx-bus/valkey.sock ] ||
+	fail "the bus folder is $(stat -c '%U:%G %a' /run/neopbx-bus 2>&1), its socket $(ls -l /run/neopbx-bus 2>&1)"
+# bus_ask: Valkey's first answer to PING on its socket, or the error
+bus_ask() {
+	python3 -c '
+import socket, sys
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.settimeout(5)
+try:
+    s.connect("/run/neopbx-bus/valkey.sock")
+    s.sendall(b"PING\r\n")
+    print(s.recv(200).decode().split("\r\n")[0])
+except OSError as e:
+    print("error:", e.strerror)'
+}
+[ "$(bus_ask)" = "-NOAUTH Authentication required." ] || fail "Valkey answers without the password: $(bus_ask)"
+[ "$(setpriv --reuid=65534 --regid=65534 --clear-groups bash -c "$(declare -f bus_ask); bus_ask")" = "error: Permission denied" ] ||
+	fail "a user outside the bus group reaches Valkey's socket"
+ssocks=$(socks_of "$(unit_pid neopbx-livekit-sip.service)")
+if ! grep -qx 'tcp 127.0.0.1:5070' <<<"$ssocks" || ! grep -qx 'udp 127.0.0.1:5070' <<<"$ssocks"; then
+	fail "LiveKit SIP does not listen on 127.0.0.1:5070: $ssocks"
+fi
+pass "Valkey takes no port: its socket is in /run/neopbx-bus (root:neopbx-bus 0770), which another user cannot reach, and it answers nothing without its password; LiveKit SIP's SIP port is 127.0.0.1:5070"
+# LiveKit SIP opens each call's RTP socket on every address. systemd keeps
+# every address but the loopback away from its sockets: the unit says so,
+# and this systemd holds such a fence for UDP (a listener on every address
+# behind the same two lines gets a packet from 127.0.0.1 but none from the
+# machine's other address; without them it gets both)
+fence_deny=$(systemctl show -p IPAddressDeny --value neopbx-livekit-sip.service)
+fence_allow=$(systemctl show -p IPAddressAllow --value neopbx-livekit-sip.service)
+if ! grep -q '0.0.0.0/0' <<<"$fence_deny" || ! grep -q '127.0.0.0/8' <<<"$fence_allow"; then
+	fail "LiveKit SIP's unit is not fenced to the loopback: IPAddressDeny=$fence_deny IPAddressAllow=$fence_allow"
+fi
+other=$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -n 1)
+[ -n "$other" ] || fail "the machine has no address but the loopback to send from"
+# fence_got PROPERTIES...: what a UDP listener on every address in a unit
+# with these properties receives from 127.0.0.1 and from the other address
+fence_got() {
+	rm -f /run/neopbx-e2e-fence.log
+	systemd-run --quiet --unit=neopbx-e2e-fence "$@" python3 -c '
+import socket
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.bind(("0.0.0.0", 51150))
+s.settimeout(8)
+got = []
+try:
+    while True:
+        data, src = s.recvfrom(100)
+        got.append(data.decode())
+except socket.timeout:
+    pass
+open("/run/neopbx-e2e-fence.log", "w").write(" ".join(sorted(got)))'
+	sleep 1
+	python3 -c '
+import socket, sys
+for src, word in ((sys.argv[1], "other"), ("127.0.0.1", "loopback")):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind((src, 0))
+    s.sendto(word.encode(), (src, 51150))' "$other"
+	for _ in $(seq 1 12); do
+		[ -f /run/neopbx-e2e-fence.log ] && break
+		sleep 1
+	done
+	cat /run/neopbx-e2e-fence.log 2>/dev/null || echo "no log"
+	systemctl stop neopbx-e2e-fence.service >/dev/null 2>&1 || true
+}
+[ "$(fence_got)" = "loopback other" ] || fail "without the fence the listener did not get both packets: $(fence_got)"
+[ "$(fence_got -p IPAddressDeny=any -p IPAddressAllow=localhost)" = "loopback" ] ||
+	fail "this systemd does not keep UDP from $other out of a fenced unit: $(fence_got -p IPAddressDeny=any -p IPAddressAllow=localhost)"
+pass "LiveKit SIP's unit lets the loopback alone reach its sockets, and this systemd drops UDP from $other at such a fence (proven with a listener on every address)"
+# A link the server's user puts in place of sip.yaml stops LiveKit SIP's
+# start: the root step copies only a plain file of the server's user
+cp -a /var/lib/neopbx/meetings/sip.yaml "$work/sip.yaml.keep"
+runuser -u neopbx -- sh -c 'rm -f /var/lib/neopbx/meetings/sip.yaml && ln -s /etc/shadow /var/lib/neopbx/meetings/sip.yaml'
+if systemctl restart neopbx-livekit-sip.service >/dev/null 2>&1; then
+	fail "LiveKit SIP started with a link in place of sip.yaml"
+fi
+grep -q 'sip.yaml is not a plain file; the meetings unit does not start' <<<"$(journalctl -u neopbx-livekit-sip.service --no-pager 2>/dev/null)" ||
+	fail "the refused start does not say why"
+! grep -rqs ':' /run/neopbx-livekit-sip/ || fail "something landed in LiveKit SIP's runtime folder"
+rm -f /var/lib/neopbx/meetings/sip.yaml
+cp -a "$work/sip.yaml.keep" /var/lib/neopbx/meetings/sip.yaml
+systemctl reset-failed neopbx-livekit-sip.service 2>/dev/null || true
+systemctl restart neopbx-livekit-sip.service || fail "LiveKit SIP did not start again with its sip.yaml back"
+wait_for "LiveKit SIP runs again" 30 unit_runs neopbx-livekit-sip.service /opt/neopbx/livekit-sip/bin/livekit-sip
+pass "a link in place of sip.yaml stops LiveKit SIP's start, says why and copies nothing; with the file back it starts"
+# A call from Asterisk to LiveKit SIP, placed through ARI (NeoPBX's
+# Asterisk has no "channel originate"): LiveKit SIP matches the server's
+# dispatch rule and asks LiveKit over Valkey to put it into the room,
+# which does not exist, so it ends the call
+ari_password=$(sed -n 's/^password *= *//p' /etc/asterisk/ari.conf)
+code=$(curl -sS -o "$work/originate.out" -w '%{http_code}' -u "neopbx:$ari_password" -X POST \
+	"http://127.0.0.1:8088/ari/channels?endpoint=PJSIP/meet-sfu/sip:e2e-room@127.0.0.1:5070&context=neopbx-meetings&extension=s&timeout=5")
+[ "$code" = 200 ] || fail "Asterisk did not place the call to LiveKit SIP (ARI answered $code: $(cat "$work/originate.out"))"
+sip_decided() {
+	grep -q 'Closing inbound call.*"toUser": "e2e-room"' <<<"$(journalctl -u neopbx-livekit-sip.service --no-pager 2>/dev/null)"
+}
+for _ in $(seq 1 30); do
+	sip_decided && break
+	sleep 1
+done
+sip_decided || {
+	journalctl -u neopbx-livekit-sip.service -n 40 --no-pager >&2 || true
+	fail "LiveKit SIP did not decide Asterisk's call within 30 s (its journal is above)"
+}
+pass "a call from Asterisk reaches LiveKit SIP, which decides it with LiveKit over Valkey"
+bash "$manager" status >"$work/status-dial-in.out" 2>&1 || true
+grep -q '^Dial-in:  LiveKit SIP active 1.25.0, Valkey active 9.1.4' "$work/status-dial-in.out" || fail "status does not show dial-in: $(cat "$work/status-dial-in.out")"
+pass "status shows LiveKit SIP and Valkey with their versions"
+# Off again: both units and their programs go, LiveKit stays
+sed -i 's/^NEOPBX_MEETINGS_DIAL_IN=.*/NEOPBX_MEETINGS_DIAL_IN=off/' /etc/neopbx/neopbx.env
+bash "$manager" update --from "$work/m" >"$work/update-dial-in-off.out" 2>&1 || {
+	cat "$work/update-dial-in-off.out"
+	fail "the update that turns dial-in off failed"
+}
+! systemctl is-active -q neopbx-valkey.service && ! systemctl is-active -q neopbx-livekit-sip.service &&
+	[ ! -e /etc/systemd/system/neopbx-valkey.service ] && [ ! -e /etc/systemd/system/neopbx-livekit-sip.service ] &&
+	[ ! -e /opt/neopbx/valkey ] && [ ! -e /opt/neopbx/livekit-sip ] && [ ! -e /var/lib/neopbx/meetings/valkey.conf ] ||
+	fail "an update with dial-in turned off left LiveKit SIP or Valkey: $(cat "$work/update-dial-in-off.out")"
+wait_for "LiveKit runs on without them" 60 livekit_active
+pass "dial-in turned off by an update: LiveKit SIP's and Valkey's units, programs and Valkey's configuration are gone, LiveKit runs on"
+# On again: the units come back, and the purge below must remove them too
+sed -i 's/^NEOPBX_MEETINGS_DIAL_IN=.*/NEOPBX_MEETINGS_DIAL_IN=on/' /etc/neopbx/neopbx.env
+bash "$manager" update --from "$work/m" >"$work/update-dial-in-on2.out" 2>&1 || {
+	cat "$work/update-dial-in-on2.out"
+	fail "the second update that turns dial-in on failed"
+}
+wait_for "LiveKit SIP runs again" 60 unit_runs neopbx-livekit-sip.service /opt/neopbx/livekit-sip/bin/livekit-sip
 meetings_update off
 ! livekit_active && [ ! -e /etc/systemd/system/neopbx-livekit.service ] && [ ! -e /opt/neopbx/livekit ] ||
 	fail "an update with meetings turned off left LiveKit: $(cat "$work/update-meetings-off.out")"
-pass "meetings turned off by an update with none live: LiveKit's unit and binary are gone"
+! systemctl is-active -q neopbx-livekit-sip.service && ! systemctl is-active -q neopbx-valkey.service &&
+	[ ! -e /etc/systemd/system/neopbx-livekit-sip.service ] && [ ! -e /etc/systemd/system/neopbx-valkey.service ] ||
+	fail "an update with meetings turned off left LiveKit SIP or Valkey: $(cat "$work/update-meetings-off.out")"
+pass "meetings turned off by an update with none live: LiveKit's, LiveKit SIP's and Valkey's units and programs are gone"
 meetings_update on
 wait_for "neopbx-livekit.service runs again" 60 livekit_active
+wait_for "neopbx-livekit-sip.service runs again" 60 systemctl is-active -q neopbx-livekit-sip.service
 bash "$manager" uninstall --purge --yes >/dev/null
 ! livekit_active && [ ! -e /etc/systemd/system/neopbx-livekit.service ] && [ ! -e /opt/neopbx/livekit ] &&
 	[ ! -e /run/neopbx-livekit ] || fail "uninstall --purge left LiveKit behind"
-pass "uninstall --purge stops LiveKit and removes its unit, binary and runtime folder with the copy of its configuration"
+! systemctl is-active -q neopbx-livekit-sip.service && ! systemctl is-active -q neopbx-valkey.service &&
+	[ ! -e /etc/systemd/system/neopbx-livekit-sip.service ] && [ ! -e /etc/systemd/system/neopbx-valkey.service ] &&
+	[ ! -e /opt/neopbx/livekit-sip ] && [ ! -e /opt/neopbx/valkey ] && [ ! -e /run/neopbx-livekit-sip ] && [ ! -e /run/neopbx-valkey ] ||
+	fail "uninstall --purge left LiveKit SIP or Valkey behind"
+pass "uninstall --purge stops LiveKit, LiveKit SIP and Valkey and removes their units, programs and runtime folders with the copies of their configuration"
 
 step "the first-run setup asks for its code while no owner exists (#135)"
 bash "$repo/install/install.sh" --native --from "$work/a" --no-setup --yes >"$work/install3.out" 2>&1 || {

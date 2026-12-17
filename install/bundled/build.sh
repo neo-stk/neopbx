@@ -38,6 +38,8 @@ stage_licence() {
 	mkdir -p "$2"
 	for f in "$1"/LICENSE* "$1"/LICENCE* "$1"/COPYING* "$1"/NOTICE* "$1"/License* "$1"/license*; do
 		[ -f "$f" ] || continue
+		# Licence texts only, not a source file named like one (license_test.go)
+		case "$f" in *.go | *.c | *.h | *.sh | *.py) continue ;; esac
 		cp "$f" "$2/"
 		n=$((n + 1))
 	done

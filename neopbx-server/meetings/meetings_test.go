@@ -7,8 +7,10 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -46,6 +48,15 @@ func newWorld(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	svc.SetSFU(&SFU{URL: f.URL, Key: fakesfu.Key, Secret: fakesfu.Secret, Now: func() time.Time { return w.now }})
+	// LiveKit SIP's port is the fake's listener, whatever 5070 holds here
+	svc.sipCheck = func(ctx context.Context) error {
+		var d net.Dialer
+		c, err := d.DialContext(ctx, "tcp", f.SIP.Addr().String())
+		if err == nil {
+			_ = c.Close()
+		}
+		return err
+	}
 	w.svc = svc
 	return w
 }
@@ -741,6 +752,33 @@ func TestConfigsKeepTheSFUOnTheLoopbackAndWriteOnlyWhatIsOn(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, FileLiveKit)); !os.IsNotExist(err) {
 		t.Error("livekit.yaml stays with meetings off")
+	}
+}
+
+// valkey.conf whole: on the loopback (Docker) or on a socket alone (the
+// native install, #2257), always with the password, nothing on disk and a
+// memory limit
+func TestValkeyConfIsWhatTheBusNeedsAndNothingMore(t *testing.T) {
+	k := Keys{Secret: strings.Repeat("s", 64), BusPassword: strings.Repeat("b", 64)}
+	tail := "protected-mode yes\nrequirepass \"" + k.BusPassword + "\"\nsave \"\"\nappendonly no\nmaxmemory 64mb\nmaxmemory-policy noeviction\n"
+	for _, c := range []struct{ bus, head string }{
+		{"127.0.0.1:6390", "bind 127.0.0.1\nport 6390\n"},
+		{"/run/neopbx-bus/valkey.sock", "port 0\nunixsocket \"/run/neopbx-bus/valkey.sock\"\nunixsocketperm 770\n"},
+	} {
+		s := Settings{On: true, DialIn: true, SFUURL: "http://127.0.0.1:7880", ConfigDir: t.TempDir(), RTCPortStart: 50000, RTCPortEnd: 50999,
+			RTCTCPPort: 7881, SIPPort: 5070, SIPRTPStart: 51000, SIPRTPEnd: 51199, BusAddress: c.bus}
+		files, err := Configs(s, k)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := string(files[FileValkey]), header+c.head+tail; got != want {
+			t.Errorf("valkey.conf for %s:\n%s\nwant:\n%s", c.bus, got, want)
+		}
+		for _, name := range []string{FileLiveKit, FileSIP} {
+			if want := "redis:\n  address: " + strconv.Quote(c.bus) + "\n"; !strings.Contains(string(files[name]), want) {
+				t.Errorf("%s does not name the bus %s:\n%s", name, c.bus, files[name])
+			}
+		}
 	}
 }
 

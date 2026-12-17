@@ -1315,6 +1315,17 @@
         "value": "<volatile>"
        },
        {
+        "about": "On: the native install runs LiveKit SIP and Valkey as units; neopbx.sh sets it in the server's unit.",
+        "default": "off",
+        "name": "NEOPBX_MEETINGS_NATIVE_DIAL_IN",
+        "restart": true,
+        "saved_key": "",
+        "secret": false,
+        "set": false,
+        "source": "<volatile>",
+        "value": "<volatile>"
+       },
+       {
         "about": "LiveKit SIP's port on <client-ip>.",
         "default": "5070",
         "name": "NEOPBX_MEETINGS_SIP_PORT",

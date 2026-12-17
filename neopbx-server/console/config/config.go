@@ -148,6 +148,7 @@ var Settings = []Setting{
 	{Env: "NEOPBX_MEETINGS_RTC_TCP_PORT", Default: "7881", About: "TCP port of the meetings' media for networks that block UDP."},
 	{Env: "NEOPBX_MEETINGS_NODE_IP", About: "IP address browsers reach the meetings' media ports by; empty offers every address of the machine."},
 	{Env: "NEOPBX_MEETINGS_DIAL_IN", Default: "off", About: "On runs LiveKit SIP, for dial-in and dial-out by phone."},
+	{Env: "NEOPBX_MEETINGS_NATIVE_DIAL_IN", Default: "off", About: "On: the native install runs LiveKit SIP and Valkey as units; neopbx.sh sets it in the server's unit."},
 	{Env: "NEOPBX_MEETINGS_SIP_PORT", Default: "5070", About: "LiveKit SIP's port on 127.0.0.1."},
 	{Env: "NEOPBX_MEETINGS_BUS_ADDRESS", Default: "127.0.0.1:6390", About: "Valkey's address on the loopback, for LiveKit SIP and Egress."},
 	{Env: "NEOPBX_MEETINGS_RECORDING", Default: "off", About: "On runs Egress, which records meetings."},

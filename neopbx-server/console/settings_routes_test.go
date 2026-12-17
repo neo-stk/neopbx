@@ -251,6 +251,25 @@ func TestNetworkSettingsKeepARangeThatHoldsTheBlockedPort(t *testing.T) {
 	owner.do("PATCH", "/api/settings/network", map[string]any{"rtp_port_start": 10082}).want(t, 200, "the range above 10080")
 }
 
+// A new RTP range stays apart from the meetings' media ports and, with
+// dial-in, LiveKit SIP's RTP ports, which the server would refuse at its
+// next start (#2257).
+func TestNetworkSettingsKeepTheRTPRangeApartFromTheMeetingsPorts(t *testing.T) {
+	// The route reads the settings from the process's environment
+	t.Setenv("NEOPBX_MEETINGS", "on")
+	t.Setenv("NEOPBX_MEETINGS_DIAL_IN", "on")
+	db := storetest.Migrated(t)
+	owner := newServer(t, db, map[string]string{"NEOPBX_MEETINGS": "on", "NEOPBX_MEETINGS_DIAL_IN": "on"}).setup()
+	owner.stepUp(ownerPassword)
+	for _, rg := range [][2]int{{50500, 50600}, {51100, 51300}} {
+		a := owner.do("PATCH", "/api/settings/network", map[string]any{"rtp_port_start": rg[0], "rtp_port_end": rg[1]})
+		if a.status != 400 || a.code() != "rtp_range_meetings_overlap" {
+			t.Errorf("%d-%d: %d %s", rg[0], rg[1], a.status, a.raw)
+		}
+	}
+	owner.do("PATCH", "/api/settings/network", map[string]any{"rtp_port_start": 20000, "rtp_port_end": 20999}).want(t, 200, "a range apart from them")
+}
+
 // The old default saved as such loads as 10082 to 10999. Changing only the
 // range's end must not bring the saved start of 10000 back, which would make
 // a range that holds 10080 without the refusal seeing it (#1201).
