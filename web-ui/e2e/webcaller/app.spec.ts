@@ -615,9 +615,12 @@ test.describe('on a desktop', () => {
 		await pop.getByRole('button', { name: 'Hang up' }).click();
 		// The pop-out stays open with its dial pad after the call
 		await expect(pop.getByRole('group', { name: 'Keys' })).toBeVisible();
-		// Closed by the person: Playwright's own close of a pop-up hangs in Firefox
+		// Closed by the person: Playwright's own close of a pop-up hangs in
+		// Firefox, and a close inside the evaluate can take the page before
+		// the evaluate's answer is back. The page closes itself a moment
+		// after answering.
 		const closed = pop.waitForEvent('close');
-		await pop.evaluate(() => window.close());
+		await pop.evaluate(() => void setTimeout(() => window.close(), 50));
 		await closed;
 		await page.getByRole('button', { name: 'More' }).click();
 		await expect(page.getByRole('menuitem', { name: 'Pop out the phone' })).toBeVisible();
