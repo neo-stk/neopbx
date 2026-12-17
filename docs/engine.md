@@ -420,16 +420,24 @@ adopts the calls it can rebuild instead of ending them (#2016):
   up, and in the originate of legs dialled later), and an emergency call keeps a snapshot while its
   lines ring too. The adoption takes emergency calls first, before any other call is taken over
   (other takeovers ring agents and devices): a talking one as any call, one whose
-  line still rings by resuming its dial where it was (#2358). The snapshot of a ringing emergency
-  call keeps the dial's place: the lines it reached, whether the ringing hop is the line's second
-  server and whether the line's other server is still to try, and when the hop's ring time ends.
-  The fresh engine builds the route again from the routing, leaves out the lines the call reached,
-  and goes on as without the restart: an answer connects, a failure goes to the line's other
-  server or the next line, and the hop keeps the rest of its ring time. A line removed meanwhile
-  is not tried again. A snapshot without the place (an older server's) or channels paired without
-  one leave out the lines up to the ringing line in the route built again; a ringing line that
-  left during the restart is followed by the next hop at once, and the caller's phone is told to
-  ring again. The caller hears their phone's ringing tone throughout. Without a usable snapshot it
+  line still rings by resuming its dial where it was (#2358). The snapshot of an emergency call
+  that dials its lines keeps the dial's place: the lines it reached, whether the ringing hop is the
+  line's second server and whether the line's other server is still to try, when the hop's ring
+  time ends, and the extension, device and number the route was built for (the caller, or who
+  transferred the call to the number). The fresh engine builds the route again for them, leaves
+  out the lines the call reached, and goes on as without the restart: an answer connects, a
+  failure goes to the line's other server or the next line, and the hop keeps the rest of its ring
+  time. Before it dials anything it takes over every live line channel of the call in Asterisk,
+  also one the snapshot does not name (a snapshot written before the last hop's leg reached
+  Asterisk), so a ringing hop is never dialled twice nor left to the clean-up; a line leg Asterisk
+  cannot tell about is kept and asked about again every 3 seconds. A line removed meanwhile is
+  not tried again. A snapshot without the place (an older server's) or channels paired without one
+  leave out the lines up to the ringing line in the route built again, and read which server rang
+  from the channel; a ringing line that left during the restart is followed by the next hop at
+  once. An emergency call that rang a phone (the service handed on by a transfer) is no dial of its
+  lines: it rings as a ringing call that connects when the phone answers (`adoptedRing`). The
+  caller's phone stays unanswered with its own ringing tone throughout; no audio is sent to it
+  before an answer. Without a usable snapshot it
   pairs the marked channels of one call, the caller's and the line legs, from the marks, and
   reads the number the caller dialled again. A marked channel it cannot pair is ended 10 seconds after the start, with its call's
   bridge, so the caller can dial again; the orphan check and the orphan scan leave marked channels

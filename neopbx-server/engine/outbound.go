@@ -37,6 +37,18 @@ type OutboundDial struct {
 	// them in its snapshot, so a fresh engine goes on from there (#2358).
 	reached []string
 	ends    time.Time
+	// forExtension and forDevice are whom an emergency call's route was
+	// built for (the caller, or who transferred the call to the number),
+	// so a fresh engine builds the same route (#2358).
+	forExtension, forDevice string
+}
+
+// newEmergencyDial is the dial of an emergency call, with whom its route
+// was built for.
+func newEmergencyDial(d Decision, u Extension, dev Device) *OutboundDial {
+	o := newOutboundDial(d, true)
+	o.forExtension, o.forDevice = u.ID, dev.ID
+	return o
 }
 
 func newOutboundDial(d Decision, emergency bool) *OutboundDial {
@@ -178,7 +190,8 @@ func (o *OutboundDial) tryNext(c *Call) {
 
 // place is where an emergency call's dial is, for its snapshot.
 func (o *OutboundDial) place() *adoptDial {
-	p := &adoptDial{Reached: slices.Clone(o.reached), Second: o.choice.Second, Ends: o.ends}
+	p := &adoptDial{Reached: slices.Clone(o.reached), Second: o.choice.Second, Ends: o.ends,
+		Extension: o.forExtension, Device: o.forDevice, Number: o.d.Number}
 	if o.second != nil {
 		p.Other = "first"
 		if o.second.Second {
@@ -277,8 +290,11 @@ func (c *Call) sendTones(leg *Leg, tones string) {
 
 // Timer ends the ringing when the outbound ring time is up.
 func (o *OutboundDial) Timer(c *Call, name string) {
-	if name == "outbound" {
+	switch name {
+	case "outbound":
 		c.GiveUp(OutcomeNoAnswer, asterisk.CauseNoAnswer)
+	case recheckTimer:
+		o.recheck(c)
 	}
 }
 

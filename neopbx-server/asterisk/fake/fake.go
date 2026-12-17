@@ -46,7 +46,9 @@ const EventBuffer = 4096
 
 // Fake is an Asterisk in memory. Make one with New.
 type Fake struct {
-	mu        sync.Mutex
+	mu sync.Mutex
+	// failReads counts reads of a channel that fail (FailChannelReads).
+	failReads map[asterisk.ChannelID]int
 	clock     clock.Clock
 	faxScript *FaxScript // plays every fax that enters a fax helper (PlayFaxes)
 	events    chan asterisk.Event

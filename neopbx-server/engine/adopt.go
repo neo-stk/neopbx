@@ -141,6 +141,11 @@ type adoptDial struct {
 	Second  bool      `json:"second,omitempty"`
 	Other   string    `json:"other,omitempty"`
 	Ends    time.Time `json:"ends,omitzero"`
+	// Extension, Device and Number are whom the route was built for and
+	// the emergency number, so the fresh engine builds the same route.
+	Extension string `json:"extension,omitempty"`
+	Device    string `json:"device,omitempty"`
+	Number    string `json:"number,omitempty"`
 }
 
 // CompanionTakeover is an optional part of a Companion whose work goes on
@@ -991,8 +996,7 @@ func (e *Engine) adoptCall(s adoptSnapshot, app asterisk.Application) string {
 				return ""
 			}
 		}
-		if c.rec.Emergency {
-			e.resumeEmergencyDial(c, s, legs)
+		if c.rec.Emergency && e.resumeEmergencyDial(c, s, legs, app) {
 			if !c.ended {
 				c.dirty = true
 				c.publish(LiveCallChanged)
@@ -1092,6 +1096,14 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string) (*Leg, string) {
 	ch, err := e.port.Channel(ctx, id)
 	cancel()
 	if err != nil {
+		if !errors.Is(err, asterisk.ErrNotFound) && state == adoptRinging && sl.Emergency && sl.Trunk != "" {
+			// An emergency call's line leg Asterisk could not tell about
+			// is not taken for gone: the takeover asks again and never
+			// dials past a hop that may still ring (#2358)
+			l := legOfSnapshot(sl)
+			l.unread = true
+			return l, ""
+		}
 		return nil, "a channel is gone"
 	}
 	if state == adoptTalking && ch.State != asterisk.StateUp {
@@ -1109,12 +1121,7 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string) (*Leg, string) {
 			return nil, "a channel is not the line's"
 		}
 	}
-	l := &Leg{
-		Channel: id, Role: sl.Role, Trunk: sl.Trunk, Number: sl.Number, State: sl.State, Result: sl.Result, Cause: sl.Cause,
-		StartedAt: sl.Started, RingingAt: sl.Ringing, AnsweredAt: sl.Answered,
-		e164: sl.E164, anonymous: sl.Anonymous, emergency: sl.Emergency, onTrunk: sl.OnTrunk, trunkDept: sl.TrunkDept,
-		seat: sl.Seat, held: sl.Held, index: sl.Index,
-	}
+	l := legOfSnapshot(sl)
 	if ch.State == asterisk.StateUp && l.State != LegUp {
 		l.State = LegUp
 		if l.AnsweredAt.IsZero() {
@@ -1131,6 +1138,17 @@ func (e *Engine) adoptLegOf(sl adoptLeg, state string) (*Leg, string) {
 		l.Device = dev
 	}
 	return l, ""
+}
+
+// legOfSnapshot is the leg a snapshot describes, before it is checked
+// against its channel.
+func legOfSnapshot(sl adoptLeg) *Leg {
+	return &Leg{
+		Channel: asterisk.ChannelID(sl.Channel), Role: sl.Role, Trunk: sl.Trunk, Number: sl.Number, State: sl.State, Result: sl.Result, Cause: sl.Cause,
+		StartedAt: sl.Started, RingingAt: sl.Ringing, AnsweredAt: sl.Answered,
+		e164: sl.E164, anonymous: sl.Anonymous, emergency: sl.Emergency, onTrunk: sl.OnTrunk, trunkDept: sl.TrunkDept,
+		seat: sl.Seat, held: sl.Held, index: sl.Index,
+	}
 }
 
 // adoptRecordOf rebuilds the call's record: the snapshot's fixed fields,

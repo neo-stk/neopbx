@@ -1078,7 +1078,10 @@ func TestAnEmergencyCallThatRingsAtARestartGoesOnToTheNextLineWhenItsLineFails(t
 	setup := outsideSetup(nil)
 	setup.Carrier = &carriersim.Options{Phones: []carriersim.Phone{{User: "operator", Number: "112"}}, EmergencyNumbers: []string{"110"}}
 	pbx := calls.Start(t, setup)
-	ctx := pbx.WaitRegistered()
+	pbx.WaitRegistered()
+	// Two 10 s windows of the caller's side need more than the start's time
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
 	operator, err := pbx.Carrier.RegisterPhone(ctx, pbx.Farm, "operator")
 	must(t, err)
 	a1 := pbx.Phone("a1")
@@ -1091,15 +1094,27 @@ func TestAnEmergencyCallThatRingsAtARestartGoesOnToTheNextLineWhenItsLineFails(t
 	if _, err := pbx.WaitRecord(ctx, "c1", func(r engine.CallRecord) bool { return len(r.Legs) >= 2 }); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(500 * time.Millisecond)
+	// What the caller's phone carries while the line rings, over 10 s
+	// before the restart and over 10 s from the restart on: the call
+	// stays unanswered and no audio reaches it either time (no early
+	// media; the phone plays its own ringing tone for the 180)
+	before := watchCaller(t, out, 10*time.Second)
 
 	pbx.StopEngine()
 	pbx.StartEngine()
-	time.Sleep(3 * time.Second)
+	after := watchCaller(t, out, 10*time.Second)
 
 	must(t, in.Reject(ctx, 603))
 	again, err := operator.WaitCall(ctx)
 	must(t, err)
+	until := watchCaller(t, out, 0)
+	t.Logf("the caller's side: before the restart %s; from the restart %s; until the next line rang %s", before, after, until)
+	for _, w := range []callerWindow{before, after, until} {
+		if w.answered || w.ended || w.packets != before.packets {
+			t.Errorf("the caller's side changed: before the restart %s; from the restart %s; until the next line rang %s", before, after, until)
+			break
+		}
+	}
 	must(t, again.Answer(ctx))
 	must(t, out.WaitAnswered(ctx))
 	must(t, out.HearsOnly(ctx, operator.Tone()))
@@ -1121,4 +1136,39 @@ func TestAnEmergencyCallThatRingsAtARestartGoesOnToTheNextLineWhenItsLineFails(t
 		t.Errorf("record: emergency %v, line %q, %s; want the registration line, answered", rec.Emergency, rec.TrunkID, rec.Outcome)
 	}
 	pbx.AssertIdle(ctx)
+}
+
+// callerWindow is what a calling phone carried over a time: whether the
+// call was answered or ended, and how many RTP packets it had received
+// by the end.
+type callerWindow struct {
+	took             time.Duration
+	answered, ended  bool
+	packets, samples int
+}
+
+func (w callerWindow) String() string {
+	return fmt.Sprintf("%s: answered %v, ended %v, %d RTP packets received", w.took.Round(100*time.Millisecond), w.answered, w.ended, w.packets)
+}
+
+// watchCaller samples a calling phone every 100 ms for d (once for 0).
+func watchCaller(t *testing.T, out *phonefarm.Call, d time.Duration) callerWindow {
+	t.Helper()
+	start := time.Now()
+	var w callerWindow
+	for {
+		switch out.State() {
+		case phonefarm.Established:
+			w.answered = true
+		case phonefarm.Ended:
+			w.ended = true
+		}
+		w.packets = out.Stats().PacketsReceived
+		if time.Since(start) >= d {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	w.took = time.Since(start)
+	return w
 }

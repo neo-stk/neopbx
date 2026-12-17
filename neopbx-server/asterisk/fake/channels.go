@@ -182,11 +182,26 @@ func (f *Fake) Channel(ctx context.Context, id asterisk.ChannelID) (asterisk.Cha
 	if err := f.checkLocked(ctx, "get channel"); err != nil {
 		return asterisk.Channel{}, err
 	}
+	if f.failReads[id] > 0 {
+		f.failReads[id]--
+		return asterisk.Channel{}, &asterisk.Error{Op: "get channel", Kind: asterisk.ErrFailed, Status: 500, Message: "Internal Server Error"}
+	}
 	c, ok := f.channels[id]
 	if !ok {
 		return asterisk.Channel{}, &asterisk.Error{Op: "get channel", Kind: asterisk.ErrNotFound, Status: 404, Message: "Channel not found"}
 	}
 	return c.Channel, nil
+}
+
+// FailChannelReads makes the next n reads of a channel fail with an error
+// that is not "not found", as a busy Asterisk answers.
+func (f *Fake) FailChannelReads(id asterisk.ChannelID, n int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.failReads == nil {
+		f.failReads = map[asterisk.ChannelID]int{}
+	}
+	f.failReads[id] = n
 }
 
 // Answer answers a channel.
