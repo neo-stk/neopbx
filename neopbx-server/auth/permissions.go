@@ -106,6 +106,7 @@ var Permissions = []Permission{
 	{"backup.run", "backup", true, "Make backups, download them without keys, and manage the schedule and targets."},
 	{"backup.restore", "backup", true, "Download backups with keys, upload backups and restore them."},
 	{"server.config", "settings", true, "Change the server's settings, security and updates."},
+	{"server.ssh", "settings", true, "Switch SSH on the VM image on, which gives root on the machine."},
 	{"metrics.view", "", true, "Read GET /metrics."},
 }
 

@@ -27,7 +27,7 @@ const (
 
 func init() {
 	subcommands["appliance"] = subcommand{
-		usage: "appliance apply-request   on the VM image, as root: carry out the update the console asked for (docs/vm-image.md)",
+		usage: "appliance apply-request|ssh-apply|ssh-off   on the VM image, as root: carry out the update or the SSH change the console asked for, or switch SSH off (docs/vm-image.md)",
 		run:   runAppliance,
 	}
 }
@@ -36,7 +36,7 @@ func init() {
 // neopbx-update.service of the VM image runs it when the console wrote a
 // request. The request is taken once, whatever happens.
 func runAppliance(args []string, stdout, stderr io.Writer) int {
-	if len(args) != 1 || args[0] != "apply-request" {
+	if len(args) != 1 || (args[0] != "apply-request" && args[0] != "ssh-apply" && args[0] != "ssh-off") {
 		fmt.Fprintln(stderr, "usage: neopbx-server "+subcommands["appliance"].usage)
 		return exitUsage
 	}
@@ -44,6 +44,9 @@ func runAppliance(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintf(stderr, "neopbx-server: the settings do not read:\n%v\n", err)
 		return exitFailed
+	}
+	if args[0] != "apply-request" {
+		return runApplianceSSH(cfg.DataDir, args[0] == "ssh-off", stdout, stderr)
 	}
 	req, err := updater.ReadRequest(cfg.DataDir)
 	if errors.Is(err, fsNotExist) {

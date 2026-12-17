@@ -99,6 +99,30 @@ exists.
 There is no default password anywhere. The system's `root` account has no password, no other
 account can sign in, and SSH is off.
 
+### SSH
+
+SSH stays off until someone switches it on under Admin > Settings > Backup and updates, on the
+System page (tab Updates, section SSH). Paste one or more public keys, one per line as in
+`authorized_keys`. SSH then lets in the account `admin` with those keys, and `admin` may use
+`sudo` without a password: whoever holds one of the keys has root on the VM. Root itself and
+passwords never get in.
+
+Switching on takes the permission `server.ssh`, which only the owner holds by default (a role can
+be given it in the role editor), and a browser session with a step-up: an API token or an app
+sign-in cannot switch SSH on. Switching off takes `server.config` and works with a token too
+(`neopbx ssh off`). The audit log records each request with the keys' fingerprints, and no
+request goes out without its entry; the root unit's result is recorded too (`system.ssh_applied`
+or `system.ssh_failed`).
+
+The server only writes the request. The root unit `neopbx-appliance-ssh.service` checks the keys
+again and makes `admin`. It writes the keys to `/etc/ssh/neopbx-authorized-keys/admin`, which only
+root may change, and starts `ssh.service`. The page shows the result within seconds. Keys with
+options (`command=`, `from=`), DSA keys, RSA keys below 2048 bits and more than 10 keys are
+refused. Switching off, on the page or on the VM's screen (menu, Switch SSH off, always there),
+stops SSH, removes the keys and the sudo rule, locks `admin` and ends its sessions. It does not
+undo what was done as root while SSH was on. The screen asks the system whether SSH is on (sshd
+running, or keys in root's file), not a file the server could write.
+
 ### The VM's screen
 
 Enter on the VM's screen opens a menu. It asks for nothing secret, and whoever sees the VM's
@@ -109,6 +133,7 @@ screen controls the VM anyway.
 | Network | DHCP, or a fixed address with prefix length, gateway and DNS servers. The change applies at once. |
 | Time zone | The system's time zone, such as `Europe/Berlin`. The window for security updates follows it. The time zone NeoPBX shows in the console is its own setting (Settings > Server). |
 | New password for an account | A new random password for the user name you enter, shown once on the screen. Every session of the account ends. Use it when the owner is locked out. |
+| Switch SSH off | Always there; the screen says when SSH is on. Switching it on again happens in the console. |
 | Restart, Shut down | After asking. Calls that are up end. |
 
 The screen refreshes every 30 seconds, so an address that arrives later shows by itself.
@@ -221,8 +246,8 @@ already.
 - **VirtualBox or VMware shows nothing after GRUB.** Use the OVA's settings as they are
   (BIOS firmware, LSI Logic controller).
 - **Locked out of the console.** Menu, New password for an account, with the owner's user name.
-- **Anything else.** Switch SSH on in the console (once that is there, #820) or boot the
-  VM's rescue mode from the hypervisor's console, and read the logs:
+- **Anything else.** Switch [SSH](#ssh) on in the console, or boot the VM's rescue mode from the
+  hypervisor's console, and read the logs:
   `journalctl -u neopbx-server -u neopbx-asterisk -u neopbx-update`.
 
 ### Not there yet
@@ -230,7 +255,7 @@ already.
 - The release itself: the Release workflow building, signing and attaching the images and the
   update bundle (#821).
 - The console's page for the system's security updates and their window (#818), the appliance's
-  items on the Admin home page (#819), and switching SSH on with a key from the console (#820).
+  items on the Admin home page (#819).
 
 ## For developers
 
@@ -244,7 +269,7 @@ already.
 | Formats | qcow2, OVA (streamOptimized VMDK, LSI Logic, E1000, BIOS), VHDX (dynamic), raw.xz | VMDK alone (VirtualBox and VMware take the OVA), a Vagrant box (not for this audience). |
 | Checks of a download | `SHA256SUMS`, signed with the release key (P60) | A second key for images: one key is easier to keep. |
 | First start | DHCP on every Ethernet port (systemd-networkd), the screen on tty1 with the address and a setup code, the first-run page in the browser asks for the code | An open first-run page (whoever comes first becomes owner), a default password (forbidden), cloud-init at every start (it would own the network and SSH keys; admins of Proxmox's cloud-init drive set the network on the screen instead). |
-| Root access | `root` locked, no user, SSH off and masked, keys only once switched on | A console login with a password shown on the screen. |
+| Root access | `root` locked, no user, SSH off and masked; the console switches it on for `admin` with sudo and the keys pasted there, root writes the keys outside the account's home | A console login with a password shown on the screen; root over SSH; keys in `~/.ssh`, which the account itself could change. |
 | NeoPBX updates | The root unit installs a signed appliance bundle through the native manager, after a backup; rollback by the manager's health wait; progress in a file | The server updating itself (it may not write its binary), apt packages of NeoPBX (we would run a repository and sign it, and lose the manager's rollback). |
 | The channel | The GitHub releases the server checks already (`NEOPBX_UPDATE_SOURCE`, channels stable and prerelease) | A separate update server: it would need a domain, hosting and its own signing. |
 | Offline updates | Upload of the same bundle in the console | A second virtual disk with the update: harder to explain than an upload. |
@@ -294,7 +319,8 @@ appliance/
     etc/systemd/system/neopbx-console.service             the screen on tty1
     etc/systemd/system/apt-daily-upgrade.timer.d/         the update window
     etc/apt/apt.conf.d/52neopbx-unattended-upgrades       security updates, restart when needed
-    etc/ssh/                                              keys only, host keys made at the first SSH start
+    etc/ssh/                                              keys only, for admin from root's folder, host keys made at the first SSH start
+    etc/systemd/system/neopbx-appliance-ssh.path, .service  switch SSH on or off as the console asked
     usr/lib/neopbx-appliance/neopbx-appliance             the root tasks
     usr/lib/neopbx-appliance/neopbx-console               the screen
     usr/lib/neopbx-appliance/texts.sh                     the screen's texts in the owner's language
@@ -346,11 +372,12 @@ starts with the chime for music on hold.
 
 | What | Where it runs | What it proves |
 |---|---|---|
-| `appliance/test/unit.sh` | CI (install-checks) | The root tasks refuse addresses, prefixes, gateways, DNS servers, time zones and user names that do not read; the network file for DHCP and for a fixed address; the setup code's form and alphabet; a refusal in English without the server and in the server's language with it; the scripts' English texts are en.json's; ShellCheck covers the scripts |
+| `appliance/test/unit.sh` | CI (install-checks) | The root tasks refuse addresses, prefixes, gateways, DNS servers, time zones and user names that do not read; the network file for DHCP and for a fixed address; the setup code's form and alphabet; a refusal in English without the server and in the server's language with it; `ssh show` and `ssh off`; the scripts' English texts are en.json's; ShellCheck covers the scripts |
+| `TestSSHKeysAreOnlyPlainStrongPublicKeys`, `TestTheSSHRequestIsTakenOnceAndCheckedAgain`, `TestSSHOnTheVMImageIsSwitchedOnAndOffByRoot`, `TestTheVMImageSwitchesSSHOnWithAKeyFromTheConsole`, `TestOnlyTheVMImageSwitchesSSH` | CI (go) | SSH takes only plain public keys (no options, no weak RSA, no second key on a line, at most 10); the root unit takes a request once, never through a link, and checks its keys again; on makes admin with sudo, its keys in root's folder and starts SSH, off takes all of it away, a failed step leaves SSH off; the routes need server.config and a step-up, write the request, audit the fingerprints, and refuse outside the VM image |
 | `TestTheTextsCommandPrintsTheConsoleScreensTextsInTheOwnersLanguage` | CI (go) | `texts` prints the screen's texts in the language saved in Settings > General, else the environment's, in English for a language outside `--within` or unknown, and never makes a database |
 | `appliance/test/update.sh IMAGE OLD NEW GOOD BROKEN` | CI (VM image) | Through the console's routes, with the owner signed in and stepped up: a bundle whose server never starts is uploaded, installed and rolled back by itself (the page says rolled_back, OLD answers, the owner signs in with the same password); the good bundle of NEW installs (the page shows the steps download, backup and install, NEW answers and is connected to Asterisk, the owner signs in with the same password, the page offers to go back); Go back puts OLD back (went_back). The image trusts a key made for the run alone |
 | `updater/appliance_test.go`, `console/sysadmin_updates_routes_test.go` | CI (go) | The bundle: a changed file, another key, another processor, a file not listed, a path out of the folder, a missing file and a cut-off file are refused and leave nothing behind. The root unit's run downloads the release's bundle from a fake of GitHub's API, makes the backup before the install, records installed, rolled_back and went_back by what the installed binary says, refuses a version that is not newer and a bundle that does not check before its backup, installs an upload. The routes: upload and go back need a step-up, only the VM image takes them, a file that is no bundle is refused and not kept, the progress shows while the root unit works |
-| `appliance/test/boot.sh IMAGE VERSION` | CI (VM image) | Boots the qcow2 in QEMU with a disk 8 GB bigger: the server answers on HTTPS with its own certificate and names the version, the plain HTTP port 3376 does not answer from outside the VM, it is connected to Asterisk, the serial port shows the address and a setup code, SSH is closed, the setup refuses no code and a wrong one and makes the owner with the code, the owner signs in, `GET /api/pbx/status` is connected, the file system grew; two farm phones register on the VM's Asterisk over a tap network and call each other, with ringing, audio both ways checked by frequency, DTMF and the hang-up (`phonefarm/vmcall`); after a clean shutdown and a new start the owner signs in again and the code is gone |
+| `appliance/test/boot.sh IMAGE VERSION` | CI (VM image) | Boots the qcow2 in QEMU with a disk 8 GB bigger: the server answers on HTTPS with its own certificate and names the version, the plain HTTP port 3376 does not answer from outside the VM, it is connected to Asterisk, the serial port shows the address and a setup code, SSH is closed, SSH switched on through the console lets a key in as `admin` with sudo and neither root nor another key, and off closes it, the setup refuses no code and a wrong one and makes the owner with the code, the owner signs in, `GET /api/pbx/status` is connected, the file system grew; two farm phones register on the VM's Asterisk over a tap network and call each other, with ringing, audio both ways checked by frequency, DTMF and the hang-up (`phonefarm/vmcall`); after a clean shutdown and a new start the owner signs in again and the code is gone |
 | `appliance/test/contents.sh IMAGE` | CI (VM image) | Reads the image's root file system without booting it (debugfs): the machine id is empty; no SSH host keys, setup code, random seed, systemd credential secret, cloud-init state, shell history or root's SSH folder; no files under the server's data folders, Asterisk's configuration and spool, the DHCP and network state and /home; no journal and every log file empty; root locked, no account with a password, ssh.socket masked |
 | The formats | CI (VM image) | `qemu-img compare` finds each of OVA's VMDK, VHDX and the unpacked raw image identical to the qcow2; the OVA lists descriptor, manifest and disk in that order, and the manifest's SHA-256 match |
 | `TestSetupAsksForTheCodeOfTheFile` | CI (go) | The setup with the setting: refused while the file is missing, without a code and with a wrong one; the code as people type it opens it |
