@@ -348,6 +348,11 @@ jobs:
       - name: LiveKit's pins
         run: install/test/livekit-pins.sh
 
+      # The images compose.yml names by digest: each digest is the
+      # registry's for the tag next to it
+      - name: The images' digests in compose.yml
+        run: install/test/image-digests.sh
+
       # The mobile push relay (relay, its own Go module)
       - name: Build and test the relay
         working-directory: relay

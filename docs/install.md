@@ -806,18 +806,27 @@ and says so.
 `install/compose.yml` names the version of its own commit and the Asterisk ref of its own recipe,
 so a checkout installs the images that belong to it.
 
-Images by digest: the meetings' images (LiveKit, Valkey, LiveKit SIP, Egress) are named by tag and
-digest in `compose.yml` itself. A release's `compose.yml` also names the server's and Asterisk's
-images by digest: the release workflow reads the digests the registry has for the file's tags and
-writes them in with `install/pin-digests.sh` before it signs `SHA256SUMS`, so a release install
-pulls exactly the images the signature covers. An image is taken by tag instead, and
-`neopbx-docker.sh` says so in one line at every install, update and `status`, when:
+Images by digest: each image's default in `compose.yml` names it by tag and, where one is known, by
+digest (`tag@sha256:...`). The meetings' images (LiveKit, Valkey, LiveKit SIP, Egress) always;
+`install/test/image-digests.sh` checks that each digest is still the one the registry has for the
+tag next to it. A release's `compose.yml` also names the server's and Asterisk's images by digest:
+the release workflow takes the digests of the images Docker publish built from the tag's own commit
+and writes them in with `install/pin-digests.sh` before it signs `SHA256SUMS`, so a release install
+pulls exactly the images the signature covers. A tag set in `.env` (`SERVER_TAG`, `ASTERISK_TAG`,
+`LIVEKIT_TAG`, ...) replaces the default whole and takes its image by that tag alone, also for a
+`docker compose` run by hand; `SERVER_TAG=<tag>@sha256:<digest>` names a digest of your own.
+`neopbx-docker.sh` sets such a tag itself, as two marked lines in `.env`:
 
-- `.env` sets its tag (`SERVER_TAG`, `ASTERISK_TAG`, `LIVEKIT_TAG`, ...) without its digest
-  (`SERVER_DIGEST=@sha256:...`); remove the tag line to go back to the release's image;
-- the images come from `--images-from`, since a loaded tarball carries no registry digest;
-- `.env` sets the digest empty (`SERVER_DIGEST=`), as `rollback` does to run the image from before
-  the update by tag. The next update removes the line rollback wrote. `repotool bump-version` moves the server tag
+- with `--images-from`, for the server, Asterisk and each meetings image a tarball brought, since a
+  loaded tarball carries no registry digest; a meetings image no tarball brought keeps its digest;
+  an update without `--images-from` removes the lines;
+- at `rollback`, which runs the image from before the update under its tag; the next update removes
+  the lines.
+
+An image taken by tag instead of the release's digest says so in one line at every install, update
+and `status`.
+
+`repotool bump-version` moves the server tag
 with every version; CI fails when the Asterisk tag is not what `docker/asterisk/ref.sh` prints,
 so a recipe change updates `compose.yml` in the same pull request.
 

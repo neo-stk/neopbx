@@ -15,15 +15,14 @@
 # data/asterisk/etc/keys, which Asterisk reads through its group.
 #
 # The image tags below are the ones this file was made with; .env may name
-# others (SERVER_TAG, ASTERISK_TAG). Each image is also named by digest
-# where one is known: the meetings' images always, the server's and
-# Asterisk's in a release, whose workflow writes the digests the registry
-# has for its tags into SERVER_DIGEST and ASTERISK_DIGEST below
-# (install/pin-digests.sh). An empty *_DIGEST in .env takes an image by tag;
-# neopbx-docker.sh does that for a tag set in .env without a digest, and for
-# images loaded with --images-from, and says so. repotool bump-version keeps the server's
-# tag at the version in VERSION, and CI checks that the Asterisk tag is what
-# docker/asterisk/ref.sh prints.
+# others (SERVER_TAG, ASTERISK_TAG). Each default names its image by tag
+# and, where one is known, by digest (tag@sha256:...): the meetings'
+# images always (each digest is the multi-arch index of the tag next to it;
+# install/test/image-digests.sh checks that), the server's and Asterisk's
+# in a release, whose workflow writes the digests of the tag's own images
+# in (install/pin-digests.sh). A tag set in .env replaces the default
+# whole, so the image is then taken by that tag alone, whoever starts the
+# stack; neopbx-docker.sh says so.
 
 name: neopbx
 
@@ -121,7 +120,7 @@ services:
     logging: *logging
 
   asterisk:
-    image: ${ASTERISK_IMAGE:-ghcr.io/neodeskapp/neopbx-asterisk}:${ASTERISK_TAG:-24.0.0-4b9ae9a1162c}${ASTERISK_DIGEST-}
+    image: ${ASTERISK_IMAGE:-ghcr.io/neodeskapp/neopbx-asterisk}:${ASTERISK_TAG:-24.0.0-4b9ae9a1162c}
     container_name: neopbx-asterisk
     network_mode: host
     # Asterisk keeps running when the server stops, restarts or is updated:
@@ -159,7 +158,7 @@ services:
   # the server serves. All four use the host's network: the SFU's media
   # ports for browsers, the rest on 127.0.0.1 only.
   livekit:
-    image: ${LIVEKIT_IMAGE:-livekit/livekit-server}:${LIVEKIT_TAG:-v1.13.11}${LIVEKIT_DIGEST-@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20}
+    image: ${LIVEKIT_IMAGE:-livekit/livekit-server}:${LIVEKIT_TAG:-v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20}
     container_name: neopbx-livekit
     profiles: [meetings]
     network_mode: host
@@ -178,7 +177,7 @@ services:
     logging: *logging
 
   valkey:
-    image: ${VALKEY_IMAGE:-valkey/valkey}:${VALKEY_TAG:-9.1.4-alpine}${VALKEY_DIGEST-@sha256:b5ad35cc4be7a7a7188cbcc76dbd319dfa1b1d65b7bca00dbf67b1b6ca31aeff}
+    image: ${VALKEY_IMAGE:-valkey/valkey}:${VALKEY_TAG:-9.1.4-alpine@sha256:b5ad35cc4be7a7a7188cbcc76dbd319dfa1b1d65b7bca00dbf67b1b6ca31aeff}
     container_name: neopbx-valkey
     profiles: [meetings-dial-in, meetings-recording]
     network_mode: host
@@ -199,7 +198,7 @@ services:
     logging: *logging
 
   livekit-sip:
-    image: ${LIVEKIT_SIP_IMAGE:-livekit/sip}:${LIVEKIT_SIP_TAG:-v1.25.0}${LIVEKIT_SIP_DIGEST-@sha256:92361877818f865ece21c171b9703a4c68b133136a3e721f86dda42984c9c400}
+    image: ${LIVEKIT_SIP_IMAGE:-livekit/sip}:${LIVEKIT_SIP_TAG:-v1.25.0@sha256:92361877818f865ece21c171b9703a4c68b133136a3e721f86dda42984c9c400}
     container_name: neopbx-livekit-sip
     profiles: [meetings-dial-in]
     network_mode: host
@@ -218,7 +217,7 @@ services:
     logging: *logging
 
   egress:
-    image: ${EGRESS_IMAGE:-livekit/egress}:${EGRESS_TAG:-v1.15.0}${EGRESS_DIGEST-@sha256:ac244a40268ce1dd1510fbff6eb529609ec68aceff1602343f79be8ca08c355b}
+    image: ${EGRESS_IMAGE:-livekit/egress}:${EGRESS_TAG:-v1.15.0@sha256:ac244a40268ce1dd1510fbff6eb529609ec68aceff1602343f79be8ca08c355b}
     container_name: neopbx-egress
     profiles: [meetings-recording]
     network_mode: host

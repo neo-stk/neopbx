@@ -148,8 +148,7 @@ jobs:
     name: sign and publish
     needs: [check, build]
     runs-on: ubuntu-latest
-    # Waits up to an hour for docker-publish's images of the tag
-    timeout-minutes: 80
+    timeout-minutes: 25
     permissions:
       contents: write
       packages: read
@@ -172,33 +171,23 @@ jobs:
           chmod 0755 dist/neopbx-server-linux-*
           ls -l dist
 
-      # The images by digest in the release's compose.yml (#121): the
-      # registry's digests for the file's tags, which docker-publish pushes
-      # for this tag. Before Sign, so SHA256SUMS covers them.
-      - uses: ./.github/actions/ghcr
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-
+      # The images by digest in the release's compose.yml (#121). The tag
+      # must sit on a commit Docker publish built the server's image from
+      # (docs/updates.md, Making a release): release-images.sh checks the
+      # image's revision on both platforms and stops at once otherwise.
+      # Before Sign, so SHA256SUMS covers the digests. The packages read
+      # without signing in.
       - name: Name the server's and Asterisk's images by digest
         run: |
-          server=$(sed -n 's/.*SERVER_TAG:-\([^}]*\)}.*/\1/p' dist/compose.yml)
-          asterisk=$(sed -n 's/.*ASTERISK_TAG:-\([^}]*\)}.*/\1/p' dist/compose.yml)
-          digest() {
-            local i d
-            for i in $(seq 60); do
-              d=$(docker buildx imagetools inspect "$1" 2>/dev/null | awk '/^Digest:/ {print $2; exit}')
-              if [ -n "$d" ]; then echo "$d"; return 0; fi
-              echo "Waiting for $1 ($i)" >&2
-              sleep 60
-            done
-            echo "::error::$1 was not in the registry after an hour" >&2
-            return 1
-          }
-          PIN_SERVER_DIGEST=$(digest "ghcr.io/neodeskapp/neopbx:$server")
-          PIN_ASTERISK_DIGEST=$(digest "ghcr.io/neodeskapp/neopbx-asterisk:$asterisk")
+          out=$(install/release-images.sh dist/compose.yml "$(git rev-parse HEAD)")
+          PIN_SERVER_DIGEST=$(sed -n 's/^server=//p' <<<"$out")
+          PIN_ASTERISK_DIGEST=$(sed -n 's/^asterisk=//p' <<<"$out")
           export PIN_SERVER_DIGEST PIN_ASTERISK_DIGEST
           install/pin-digests.sh dist/compose.yml
-          grep -n '_DIGEST-@sha256:' dist/compose.yml
+          refs=$(docker compose -f dist/compose.yml config | sed -n 's/^ *image: //p' | sort -u)
+          grep -qx "[^ ]*/neopbx:[^@]*@$PIN_SERVER_DIGEST" <<<"$refs"
+          grep -qx "[^ ]*/neopbx-asterisk:[^@]*@$PIN_ASTERISK_DIGEST" <<<"$refs"
+          printf '%s\n' "$refs"
 
       - name: Sign
         working-directory: neopbx-server
