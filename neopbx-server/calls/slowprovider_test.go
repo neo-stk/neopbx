@@ -317,6 +317,33 @@ func TestAnExplicitUnregisterCancelsTheDeferredSignIn(t *testing.T) {
 	}
 }
 
+// TestAServerStartedAfterADroppedSignInSendsItAgain: the line's sign-in is
+// gone with nothing scheduled, as Asterisk leaves it after the drop of
+// #898, and no watch follows it, as after a server restart. The new
+// server's background poll sends it again and the line is registered
+// (#923).
+func TestAServerStartedAfterADroppedSignInSendsItAgain(t *testing.T) {
+	t.Parallel()
+	l := startSlowLine(t, 12*time.Second)
+	l.sendRegisterAndWaitForTheChallenge(t)
+	_, err := l.p.Asterisk.CLI(l.ctx, "pjsip send unregister "+l.resource)
+	must(t, err)
+	for limit := time.Now().Add(45 * time.Second); ; {
+		reg, err := l.svc.RegistrationNow(l.ctx, l.resource)
+		must(t, err)
+		if reg.Status == "Unregistered" && reg.Next < -6 {
+			break
+		}
+		if time.Now().After(limit) {
+			t.Fatalf("the sign-in is not overdue: %+v", reg)
+		}
+		time.Sleep(time.Second)
+	}
+	restarted := pbx.NewControlOnly(cliControl{ast: l.p.Asterisk}, l.heard)
+	must(t, restarted.PollSignIns(l.ctx))
+	l.waitRegistered(t, 60*time.Second)
+}
+
 // TestChangingThePasswordWhileTheUnregisterWaits: a reload while the
 // sign-in waits for the unregister lets go of it; the new settings decide
 // (#1314).
