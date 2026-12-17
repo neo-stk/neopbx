@@ -59,6 +59,15 @@ class SipUaConfig {
 /// (1001) included, is a lost connection.
 const int sipCloseRestartHeld = 4012;
 
+/// The close a server sends when it moves an idle device to a newer SIP
+/// keeper (4013, docs/web-caller.md, #2319): taken as [sipCloseRestartHeld],
+/// with the new socket at once, since the server is up.
+const int sipCloseMoved = 4013;
+
+/// Whether a close leaves the device's registration and calls with the SIP
+/// keeper: a restart (4012) or a move to a newer keeper (4013).
+bool sipCloseKeepsDevice(int? code) => code == sipCloseRestartHeld || code == sipCloseMoved;
+
 /// The close a client sends when it gives up a socket that stalled and opens
 /// a new one at once (4010): the server leaves the connection to the phone
 /// system to the keeper for the new socket instead of ending it (#2311).

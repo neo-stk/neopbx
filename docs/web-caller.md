@@ -189,6 +189,8 @@ hold) would no longer reach the browser. The SIP keeper (`neopbx-server sip-keep
   then show it as reconnecting. A 1001 is a lost connection to them. A final close (4000, 4401,
   4403, 4404) or a refused sign-in during those seconds ends the wait at once. Their log says
   `sip_step serverRestart` ([#2311](https://github.com/neodeskapp/neopbx/issues/2311)).
+  They take 4013 (moved to a newer keeper) the same way, with the first new socket at once, so
+  the person sees nothing ([#2319](https://github.com/neodeskapp/neopbx/issues/2319)).
 - An app whose new socket gets no answer to its first REGISTER within 6 seconds (12, 24, then 48
   after each such stall) gives it up with 4010 and opens another at once, so the keeper keeps the
   device's connection to Asterisk for it. It never does while a call is up.

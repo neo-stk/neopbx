@@ -87,6 +87,9 @@ class SipClient implements SipUserAgent {
   bool _awaitingFirstAnswer = false;
   bool _firstRegisterSent = false;
   Timer? _firstAnswerTimer;
+  // The next socket opens at once: the device moved to a newer keeper (4013)
+  bool _reconnectNow = false;
+
   // Quick reconnects left after the server restarted with the keeper (4012)
   int _restartRetriesLeft = 0;
   // The server restarts and the keeper holds this device: calls placed
@@ -667,7 +670,7 @@ class SipClient implements SipUserAgent {
     // through the restart and the attempts to reach the server again
     // (#2324)
     final keepInvites =
-        (event.code == sipCloseRestartHeld || _restarting) && !_stopped;
+        (sipCloseKeepsDevice(event.code) || _restarting) && !_stopped;
     _failAllTransactions(
       'WebSocket closed (${event.code})',
       keep: keepInvites ? (tx) => tx.method == 'INVITE' : null,
@@ -678,9 +681,11 @@ class SipClient implements SipUserAgent {
     }
     // The server restarts and the SIP keeper holds this device's
     // connection to Asterisk (4012), and the registration with it: the
-    // socket opens again at once and often, without a backoff (#2311). Any
-    // other close is a lost connection.
-    final restart = event.code == sipCloseRestartHeld;
+    // socket opens again at once and often, without a backoff (#2311). A
+    // move to a newer keeper (4013) is the same, with the first socket at
+    // once. Any other close is a lost connection.
+    final restart = sipCloseKeepsDevice(event.code);
+    _reconnectNow = event.code == sipCloseMoved;
     if (restart) {
       _step(SipStep.serverRestart);
       _restartRetriesLeft = _config.restartRetries;
@@ -775,7 +780,11 @@ class SipClient implements SipUserAgent {
     final maxMs = _config.reconnectMax.inMilliseconds;
     final exponent = min(_reconnectAttempt, 10);
     var delayMs = min(minMs * (1 << exponent), maxMs);
-    if (_restartRetriesLeft > 0) {
+    if (_reconnectNow) {
+      // Moved to a newer keeper: the server is up, the new socket opens now
+      _reconnectNow = false;
+      delayMs = 0;
+    } else if (_restartRetriesLeft > 0) {
       // The server comes back within seconds: look every half second, a
       // little apart for each app so they do not all knock at once
       _restartRetriesLeft--;

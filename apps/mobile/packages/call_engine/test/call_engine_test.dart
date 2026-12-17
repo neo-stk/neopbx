@@ -694,6 +694,61 @@ void main() {
     });
 
     test(
+        'a move to a newer keeper (4013) opens the new socket at once, keeps '
+        'the phone ready and registers on it, with nothing said (#2319)', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 17, 13)).now(),
+        );
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        expect(h.engine.state.registration, RegistrationState.registered);
+        final seen = <RegistrationState>[];
+        final sub = h.engine.states.listen((s) => seen.add(s.registration));
+        final connects = h.server.connectCount;
+
+        h.server.activeSocket!.closeFromServer(sipCloseMoved, 'moved');
+        async.flushMicrotasks();
+        async.elapse(const Duration(milliseconds: 1));
+        expect(h.server.connectCount, connects + 1, reason: 'the new socket opens at once');
+        expect(h.engine.state.registration, RegistrationState.registered);
+        expect(h.server.registerSuccessCount, 2, reason: 'REGISTER on the new socket');
+        expect(seen, everyElement(RegistrationState.registered),
+            reason: 'the phone showed as not ready during the move');
+        expect(h.engine.state.error, isNull);
+
+        unawaited(sub.cancel());
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+        'a move to a newer keeper (4013) whose first socket fails goes on '
+        'as a restart: every half second, the phone ready', () {
+      fakeAsync((async) {
+        final h = _TestHarness(
+          clock: () => async.getClock(DateTime.utc(2026, 12, 17, 13)).now(),
+        );
+        unawaited(h.engine.start());
+        async.flushMicrotasks();
+        final connects = h.server.connectCount;
+        h.server.failNextConnects = 2;
+        h.server.activeSocket!.closeFromServer(sipCloseMoved, 'moved');
+        async.flushMicrotasks();
+        async.elapse(const Duration(milliseconds: 1));
+        expect(h.server.connectCount, connects + 1);
+        async.elapse(const Duration(milliseconds: 1300));
+        expect(h.server.connectCount, connects + 3);
+        expect(h.engine.state.registration, RegistrationState.registered);
+        expect(h.server.registerSuccessCount, 2);
+
+        unawaited(h.dispose());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
         'a server that does not come back within 30 seconds shows the phone '
         'as reconnecting', () {
       fakeAsync((async) {
