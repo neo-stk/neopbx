@@ -3025,12 +3025,6 @@ abstract class AppLocalizations {
   /// **'The print was cancelled.'**
   String get desktopFaxPopupCancelled;
 
-  /// Product key mobile.desktop.fax_popup_getting
-  ///
-  /// In en, this message translates to:
-  /// **'Getting pages'**
-  String get desktopFaxPopupGetting;
-
   /// Product key mobile.desktop.fax_popup_more
   ///
   /// In en, this message translates to:
@@ -3042,6 +3036,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Printout'**
   String get desktopFaxPopupPrintout;
+
+  /// Product key mobile.desktop.fax_popup_receiving
+  ///
+  /// In en, this message translates to:
+  /// **'Receiving the printout'**
+  String get desktopFaxPopupReceiving;
 
   /// Product key mobile.desktop.fax_preview_ready_off
   ///

@@ -315,3 +315,64 @@ func TestTheSmallFirstPageShowsBeforeThePages(t *testing.T) {
 		t.Fatalf("printouts after the drawing: %v", list)
 	}
 }
+
+// Two prints in a row: the second's window never gets the first's page,
+// only its own once it is drawn (#2286).
+func TestTheNextPrintoutNeverShowsTheLastOnesPage(t *testing.T) {
+	dir := t.TempDir()
+	jobs := NewJobs()
+	pages := map[string][]byte{
+		"first":  pngPage(t, framedPage(8.5, 11, firstPageDPI, 1)),
+		"second": pngPage(t, framedPage(4, 6, firstPageDPI, 2)),
+	}
+	gate := make(chan struct{})
+	var printing string
+	spool := &Spool{Dir: dir, Jobs: jobs, Render: func(pdf, out string) ([]string, error) {
+		if printing == "second" {
+			<-gate
+		}
+		if err := os.WriteFile(filepath.Join(out, firstPageFile), pages[printing], 0o600); err != nil {
+			return nil, err
+		}
+		time.Sleep(100 * time.Millisecond)
+		f := filepath.Join(out, "page-0000.png")
+		return []string{f}, os.WriteFile(f, pngPage(t, framedPage(1, 1, SpoolDPI, 1)), 0o600)
+	}}
+	take := func(name string) (*admission, chan struct{}) {
+		printing = name
+		pdf := filepath.Join(dir, "printout-"+name+".pdf")
+		if err := os.WriteFile(pdf, []byte("%PDF"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		work := jobs.begin()
+		jobs.accept(work, nil)
+		done := make(chan struct{})
+		go func() { spool.take(pdf, work); close(done) }()
+		return work, done
+	}
+	_, done := take("first")
+	<-done
+	second, done := take("second")
+	time.Sleep(150 * time.Millisecond)
+	if got := jobs.PendingPreview(second.id); got != nil {
+		t.Fatal("the second printout has a page before its own is drawn")
+	}
+	close(gate)
+	var got []byte
+	for deadline := time.Now().Add(2 * time.Second); got == nil; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the second printout's page did not show")
+		}
+		got = jobs.PendingPreview(second.id)
+	}
+	own, err := png.Decode(bytes.NewReader(got))
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, _ := png.Decode(bytes.NewReader(pages["second"]))
+	want, _ := png.Decode(bytes.NewReader(quickPreview(grayOfImage(img), firstPageDPI, firstPreviewWidth)))
+	if !bytes.Equal(own.(*image.Gray).Pix, want.(*image.Gray).Pix) {
+		t.Error("the second printout shows another page than its own")
+	}
+	<-done
+}

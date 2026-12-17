@@ -1630,13 +1630,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get desktopFaxPopupCancelled => 'Yazdırma iptal edildi.';
 
   @override
-  String get desktopFaxPopupGetting => 'Sayfalar alınıyor';
-
-  @override
   String get desktopFaxPopupMore => 'Diğer seçenekler';
 
   @override
   String get desktopFaxPopupPrintout => 'Çıktı';
+
+  @override
+  String get desktopFaxPopupReceiving => 'Çıktı alınıyor';
 
   @override
   String get desktopFaxPreviewReadyOff => 'Çıktılar yaklaşık bir saniye geç görünür.';
