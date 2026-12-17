@@ -225,12 +225,15 @@ func TestThePollSendsADroppedSignInAgain(t *testing.T) {
 			if err := s.PollSignIns(ctx); err != nil {
 				t.Fatal(err)
 			}
-			deadline := time.Now().Add(5 * time.Second)
+			// A sign-in that is due comes within testWait; one that is not
+			// due has a second to show that it does not
+			begin := time.Now()
+			deadline := begin.Add(testWait)
 			for {
 				ctrl.mu.Lock()
 				sent := ctrl.sent
 				ctrl.mu.Unlock()
-				if sent > 0 || !c.watch && time.Now().After(deadline.Add(-4*time.Second)) {
+				if sent > 0 || !c.watch && time.Now().After(begin.Add(time.Second)) {
 					if (sent > 0) != c.watch {
 						t.Fatalf("%d sign-ins sent", sent)
 					}
@@ -286,7 +289,7 @@ func TestWatchRegistrationRunsOncePerTrunk(t *testing.T) {
 		t.Errorf("%d watches", n)
 	}
 	cancel()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(testWait)
 	for {
 		s.testMu.Lock()
 		n = len(s.watching)

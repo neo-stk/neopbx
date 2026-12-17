@@ -235,7 +235,7 @@ func TestATrunkDoesNotWaitForAnother(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), testWait)
 	defer cancel()
 	if err := s.RefreshRegistration(ctx, "trk-2"); err != nil {
 		t.Errorf("trk-2 while trk-1's sign-in goes out: %v", err)
