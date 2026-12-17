@@ -76,7 +76,7 @@ write_env >/dev/null
 after=$(cat "$env_file")
 check "an existing file keeps every line it had" "$before" "$(head -n "$(wc -l <<<"$before")" <<<"$after")"
 check "the keys it lacks are added once" \
-	"NEOPBX_HOST NEOPBX_HTTPS NEOPBX_HTTPS_PORT NEOPBX_HTTP_PORT NEOPBX_PUBLIC_HOST NEOPBX_PLAIN_HOST NEOPBX_SETUP_CODE_FILE NEOPBX_PROVISIONING_PORT NEOPBX_PROVISIONING_HTTP_PORT NEOPBX_DATA_DIR NEOPBX_MEDIA_DIR NEOPBX_SOUND_PACKS_DIR NEOPBX_RTP_PORT_START NEOPBX_RTP_PORT_END NEOPBX_LOCAL_NETWORKS NEOPBX_TRUST_PROXY NEOPBX_TIMEZONE NEOPBX_LOG_LEVEL" \
+	"NEOPBX_HOST NEOPBX_HTTPS NEOPBX_HTTPS_PORT NEOPBX_HTTP_PORT NEOPBX_PUBLIC_HOST NEOPBX_PLAIN_HOST NEOPBX_SETUP_CODE_FILE NEOPBX_PROVISIONING_PORT NEOPBX_PROVISIONING_HTTP_PORT NEOPBX_DATA_DIR NEOPBX_MEDIA_DIR NEOPBX_SOUND_PACKS_DIR NEOPBX_RTP_PORT_START NEOPBX_RTP_PORT_END NEOPBX_LOCAL_NETWORKS NEOPBX_TRUST_PROXY NEOPBX_TIMEZONE NEOPBX_LOG_LEVEL NEOPBX_MEETINGS NEOPBX_MEETINGS_RTC_PORT_START NEOPBX_MEETINGS_RTC_PORT_END NEOPBX_MEETINGS_RTC_TCP_PORT NEOPBX_MEETINGS_NODE_IP" \
 	"$(tail -n +"$(($(wc -l <<<"$before") + 1))" <<<"$after" | sed -n 's/^#\{0,1\} \{0,1\}\([A-Z][A-Z0-9_]*\)=.*/\1/p' | xargs)"
 check "an existing file gets the HTTPS keys commented out, so an update does not turn HTTPS on" \
 	"# NEOPBX_HTTPS=on|# NEOPBX_HTTPS_PORT=443|# NEOPBX_HTTP_PORT=80|# NEOPBX_PLAIN_HOST=127.0.0.1|off" \
@@ -780,6 +780,216 @@ remove_users >/dev/null 2>&1
 check "without notes a purge removes no account" "" "$(cat "$acclog")"
 unset -f getent id id_free groupadd useradd usermod userdel groupdel gpasswd
 
+# --- Meetings: LiveKit (#506) ---
+
+kept_env=$(cat "$env_file")
+printf 'NEOPBX_MEETINGS=on\nNEOPBX_MEETINGS_DIAL_IN=on\n' >"$env_file"
+out=$( (check_meetings) 2>&1)
+check "dial-in by phone stops a native install and names Docker" "1 yes" \
+	"$? $(grep -q 'NEOPBX_MEETINGS_DIAL_IN is on' <<<"$out" && grep -q 'with Docker' <<<"$out" && echo yes || echo no)"
+printf 'NEOPBX_MEETINGS=on\nNEOPBX_MEETINGS_RECORDING=true\n' >"$env_file"
+out=$( (check_meetings) 2>&1)
+check "so do recordings" "1 yes" "$? $(grep -q 'NEOPBX_MEETINGS_RECORDING is on' <<<"$out" && echo yes || echo no)"
+printf 'NEOPBX_MEETINGS=on\n' >"$env_file"
+out=$( (check_meetings) 2>&1)
+check "meetings alone pass" "0 " "$? $out"
+
+unit=$(livekit_unit)
+check "LiveKit runs as a user of its own start, not the server's" "yes no" \
+	"$(grep -qx 'DynamicUser=yes' <<<"$unit" && echo yes || echo no) $(grep -qE '^(User|Group|SupplementaryGroups)=' <<<"$unit" && echo yes || echo no)"
+check "a step as root copies the server's configuration into the unit's own runtime folder" \
+	"RuntimeDirectory=neopbx-livekit|RuntimeDirectoryMode=0700|ExecStartPre=+/usr/bin/install -m 0644 /var/lib/neopbx/meetings/livekit.yaml %t/neopbx-livekit/livekit.yaml|ExecStart=/opt/neopbx/livekit/livekit-server --config %t/neopbx-livekit/livekit.yaml" \
+	"$(grep -E '^(RuntimeDirectory|RuntimeDirectoryMode|ExecStartPre|ExecStart)=' <<<"$unit" | paste -sd '|')"
+check "and no credentials, which systemd cannot hand over in a container" "" "$(grep -E '^(LoadCredential|SetCredential|ImportCredential)' <<<"$unit")"
+check "LiveKit holds no capability" "CapabilityBoundingSet=" "$(grep '^CapabilityBoundingSet' <<<"$unit")"
+
+# The release tarball from --from, checked against the pin
+lk=$work/lkfrom
+mkdir -p "$lk/x"
+printf '#!/bin/sh\necho livekit\n' >"$lk/x/livekit-server"
+chmod 0755 "$lk/x/livekit-server"
+tar -czf "$lk/$(livekit_file)" -C "$lk/x" livekit-server
+saved_amd=$LIVEKIT_AMD64 saved_arm=$LIVEKIT_ARM64
+LIVEKIT_AMD64="sha256:$(sha256sum "$lk/$(livekit_file)" | cut -d' ' -f1)" LIVEKIT_ARM64=$LIVEKIT_AMD64
+FROM=$lk
+get_livekit >/dev/null
+check "a tarball that matches the pin gives the binary" "livekit" "$("$NEW_LIVEKIT")"
+LIVEKIT_AMD64="sha256:$(printf '0%.0s' $(seq 64))" LIVEKIT_ARM64=$LIVEKIT_AMD64
+out=$( (get_livekit) 2>&1)
+check "a tarball that does not match the pin is refused" "1 yes" "$? $(grep -q 'does not match the SHA-256' <<<"$out" && echo yes || echo no)"
+LIVEKIT_AMD64=$saved_amd LIVEKIT_ARM64=$saved_arm
+FROM=""
+printf '%s\n' "$kept_env" >"$env_file"
+NEW_LIVEKIT=""
+check "with meetings off nothing is fetched" "" "$(get_livekit; echo "$NEW_LIVEKIT")"
+
+# --- LiveKit's restart rule: decided from what runs, not from the disk ---
+
+printf 'NEOPBX_MEETINGS=on\n' >"$env_file"
+lkbin=$ROOT$LIVEKIT_DIR/livekit-server
+lkconf=$ROOT$LIVEKIT_CONFIG
+mkdir -p "$(dirname "$lkbin")" "$(dirname "$lkconf")"
+printf 'binary 1\n' >"$lkbin"
+printf 'keys: 1\n' >"$lkconf"
+state_set livekit_version 1.0.0
+FORCE=false
+lk_active=false lk_live=0
+# lk_run: renew_livekit with systemd and the count stubbed; prints the
+# systemctl calls, keeps its output in $work/lk.out
+lk_run() {
+	# shellcheck disable=SC2329 # the stubs run inside renew_livekit
+	(
+		systemctl() { echo "$*" >>"$work/lk.log"; }
+		active() { [ "$1" = "$LIVEKIT_UNIT" ] && [ "$lk_active" = true ]; }
+		meetings_live() { [ "$lk_live" != fail ] && echo "$lk_live"; }
+		renew_livekit
+	) >"$work/lk.out" 2>&1
+	grep -v reset-failed "$work/lk.log" 2>/dev/null | paste -sd'|'
+	rm -f "$work/lk.log"
+}
+check "a LiveKit that does not run starts" "enable --now neopbx-livekit.service" "$(lk_run)"
+check "and the state says what it started with" "$(livekit_want) 1.0.0" "$(state_get livekit_started) $(state_get livekit_running)"
+lk_active=true
+check "the same binary and configuration: LiveKit is left alone" "" "$(lk_run)"
+# An update brings a new binary while two meetings are live
+printf 'binary 2\n' >"$lkbin"
+state_set livekit_version 2.0.0
+lk_live=2
+check "a new binary with meetings live: LiveKit keeps running" "" "$(lk_run)"
+check "and says why" yes "$(grep -q '2 meeting(s) are live' "$work/lk.out" && echo yes || echo no)"
+check "the state still names the binary that runs" "1.0.0" "$(state_get livekit_running)"
+check "status says a new one waits" yes "$( (active() { true; }; livekit_waits) && echo yes || echo no)"
+# The next update or start finds the same binary on disk and no meeting
+lk_live=0
+check "the held binary replaces the running one at the next update with no meeting" "restart neopbx-livekit.service" "$(lk_run)"
+check "and the state follows" "$(livekit_want) 2.0.0" "$(state_get livekit_started) $(state_get livekit_running)"
+printf 'keys: 2\n' >"$lkconf"
+lk_live=fail
+check "a count that fails holds the restart" "" "$(lk_run)"
+check "and says so" yes "$(grep -q 'could not be counted' "$work/lk.out" && echo yes || echo no)"
+lk_live=1 FORCE=true
+check "--force restarts with a meeting live" "restart neopbx-livekit.service" "$(lk_run)"
+check "and says it ends the meeting" yes "$(grep -q 'Ending 1 live meeting' "$work/lk.out" && echo yes || echo no)"
+FORCE=false
+
+# Turning meetings off follows the same rule
+printf 'NEOPBX_MEETINGS=off\n' >"$env_file"
+lk_off() {
+	# shellcheck disable=SC2329 # the stubs run inside check_meetings
+	(
+		active() { [ "$1" = "$LIVEKIT_UNIT" ]; }
+		meetings_live() { [ "$lk_live" != fail ] && echo "$lk_live"; }
+		check_meetings
+	) 2>&1
+}
+lk_live=1
+out=$(lk_off)
+check "meetings off with one live: the update stops before anything changes" "1 yes" "$? $(grep -q '1 meeting(s) are live' <<<"$out" && echo yes || echo no)"
+lk_live=fail
+out=$(lk_off)
+check "meetings off and the count fails: it stops too" 1 "$?"
+lk_live=0
+out=$(lk_off)
+check "meetings off and none live: it goes on" 0 "$?"
+lk_live=1 FORCE=true
+out=$(lk_off)
+check "meetings off with --force: it goes on" 0 "$?"
+FORCE=false
+
+# A TCP port for ICE that LiveKit cannot bind without a capability
+printf 'NEOPBX_MEETINGS=on\nNEOPBX_MEETINGS_RTC_TCP_PORT=443\n' >"$env_file"
+out=$( (check_meetings) 2>&1)
+check "an ICE TCP port below 1024 is refused and says why" "1 yes" "$? $(grep -q 'without the capability for ports below 1024' <<<"$out" && echo yes || echo no)"
+
+# The meetings' folder stays where the unit reads livekit.yaml
+printf 'NEOPBX_MEETINGS_CONFIG_DIR=/srv/meetings\n' >"$env_file"
+out=$( (check_paths) 2>&1)
+check "a moved meetings folder is refused" "1 yes" "$? $(grep -q 'NEOPBX_MEETINGS_CONFIG_DIR=/srv/meetings' <<<"$out" && echo yes || echo no)"
+printf 'NEOPBX_MEETINGS_CONFIG_DIR=DATA_DIR/meetings\n' >"$env_file"
+out=$( (check_paths) 2>&1)
+check "DATA_DIR/meetings is the same folder" "0" "$?"
+
+# An update applies changed meetings settings: the server starts again
+# and writes livekit.yaml anew
+printf 'NEOPBX_MEETINGS=on\n' >"$env_file"
+state_set meetings_settings "$(meetings_settings)"
+# lk_apply: apply_meetings with systemd stubbed; prints the systemctl calls
+lk_apply() {
+	# shellcheck disable=SC2329 # the stubs run inside apply_meetings
+	(
+		systemctl() { echo "$*" >>"$work/lk.log"; }
+		active() { true; }
+		restarts() { echo 0; }
+		wait_server() { return 0; }
+		apply_meetings
+	) >"$work/lk.out" 2>&1
+	paste -sd'|' "$work/lk.log" 2>/dev/null
+	rm -f "$work/lk.log"
+}
+check "unchanged settings: the server is left alone" "" "$(lk_apply)"
+printf 'NEOPBX_MEETINGS=on\nNEOPBX_MEETINGS_RTC_TCP_PORT=7882\n' >"$env_file"
+check "changed settings: the server starts again" "restart neopbx-server.service" "$(lk_apply)"
+check "after the old livekit.yaml went, so LiveKit waits for the new one" no "$([ -e "$lkconf" ] && echo yes || echo no)"
+check "and the state takes the new settings" "$(meetings_settings)" "$(state_get meetings_settings)"
+check "a second update leaves the server alone" "" "$(printf 'keys: 3\n' >"$lkconf"; lk_apply)"
+printf 'NEOPBX_MEETINGS=off\n' >"$env_file"
+SERVER_CHANGED=true
+check "a server the update started anyway is not started twice" "" "$(lk_apply)"
+SERVER_CHANGED=false
+
+# The meetings' ports: TCP held by another program stops, the UDP range
+# only warns (it overlaps the ports Linux gives outgoing sockets), and
+# NeoPBX's own processes count as free
+printf 'NEOPBX_MEETINGS=on\n' >"$env_file"
+mp_run() {
+	# shellcheck disable=SC2329 # the stubs run inside check_meeting_ports
+	(
+		# As neopbx.sh runs: a command that fails ends it
+		set -eo pipefail
+		main_pid() { case "$1" in "$ASTERISK_UNIT") echo 300 ;; *) echo 0 ;; esac; }
+		ss() {
+			case "$*" in
+			-Hltnp) printf '%s\n' "$mp_tcp" ;;
+			-Hlunp) printf '%s\n' "$mp_udp" ;;
+			-Hltnp*sport*|-Hlunp*sport*)
+				local q="$*"
+				printf '%s\n' "$mp_tcp" "$mp_udp" | grep -F ":${q##*:} "
+				;;
+			esac
+		}
+		check_meeting_ports
+	) 2>&1
+}
+mp_tcp="" mp_udp='UNCONN 0 0 0.0.0.0:50386 0.0.0.0:* users:(("resolver",pid=77,fd=3))'
+out=$(mp_run)
+check "another program's UDP port inside the media range warns and goes on" "0 yes" \
+	"$? $(grep -q 'other programs hold UDP 50386 (resolver)' <<<"$out" && echo yes || echo no)"
+mp_udp='UNCONN 0 0 0.0.0.0:50111 0.0.0.0:* users:(("asterisk",pid=300,fd=9))'
+out=$(mp_run)
+check "Asterisk's own UDP port in the range is no warning" "0 no" \
+	"$? $(grep -q 'other programs hold' <<<"$out" && echo yes || echo no)"
+mp_tcp='LISTEN 0 4096 127.0.0.1:7880 0.0.0.0:* users:(("neopbx-server",pid=300,fd=7))' mp_udp=""
+out=$(mp_run)
+check "only NeoPBX's own ports, under set -e and pipefail: the check goes on and says so" "0 yes" \
+	"$? $(grep -q 'Meeting ports free' <<<"$out" && echo yes || echo no)"
+mp_tcp='LISTEN 0 511 0.0.0.0:7881 0.0.0.0:* users:(("nginx",pid=12,fd=6))' mp_udp=""
+out=$(mp_run)
+check "another program on ICE's TCP port stops, naming it" "1 yes" \
+	"$? $(grep -q 'TCP 7881 (nginx)' <<<"$out" && echo yes || echo no)"
+printf '%s\n' "$kept_env" >"$env_file"
+
+# The count of live meetings
+# shellcheck disable=SC2329 # the stub runs inside meetings_live
+runuser() { echo " 3 "; }
+check "the count of live meetings" 3 "$(meetings_live)"
+# shellcheck disable=SC2329
+runuser() { return 1; }
+check "a count that fails says unknown in status" unknown "$(meetings_live || echo unknown)"
+# shellcheck disable=SC2329
+runuser() { echo "Error"; }
+check "an answer that is no number is no count" unknown "$(meetings_live || echo unknown)"
+unset -f runuser
+printf '%s\n' "$kept_env" >"$env_file"
 # --- The first-run setup's code (#135) ---
 
 # The test runs without root: its own account stands in for the server's,
