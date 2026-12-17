@@ -147,6 +147,8 @@ type Options struct {
 	// sipkeep.DefaultSocket. Without a keeper there the socket dials
 	// Asterisk itself, and a server restart ends the browser's calls.
 	Keeper string
+	// MoveEvery overrides DefaultMoveEvery, for tests.
+	MoveEvery time.Duration
 }
 
 // Proxy is the web caller's socket and route.
@@ -170,6 +172,16 @@ type Proxy struct {
 	attachedTo map[string]keeperEntry
 	metrics    *metrics.SIPSocketMetrics
 
+	// The moves off old keepers (move.go): the ones that may still end
+	// and the failed ones, by device and owner
+	moveMu    sync.Mutex
+	calls     MoveCalls
+	moves     map[string]*keeperMove
+	fails     map[string]moveFails
+	moveEvery time.Duration
+	// moveApart overrides moveApart, for tests
+	moveApart time.Duration
+
 	mu    sync.Mutex
 	open  map[string]*link
 	nextN int64
@@ -192,6 +204,17 @@ type link struct {
 	// client's "coming back" (4010) in answer to that close does not keep
 	// its connection to Asterisk (#2311)
 	serverClosed atomic.Bool
+	// keeper is the SIP keeper socket the link goes through ("" straight
+	// to Asterisk), and owner the owner it attached as
+	keeper string
+	owner  string
+	// sip follows the SIP each way, for moves (move.go)
+	sip sipState
+	// move asks the link to end for a move to another keeper; moved is
+	// set once it does
+	move     chan struct{}
+	moveOnce sync.Once
+	moved    atomic.Bool
 }
 
 // closeBrowser closes the browser's socket from the server's side.
@@ -207,7 +230,7 @@ func (l *link) setReason(reason string) {
 // Register adds the credentials route and the socket. a is the sign-in
 // service (nil on a server without a store: nothing is registered).
 func Register(d *kit.Deps, a *authn.Service, o Options) *Proxy {
-	p := &Proxy{d: d, devices: o.Devices, sessions: o.Sessions, upstream: o.Upstream, keeper: o.Keeper, every: o.CheckEvery, now: o.Now, open: map[string]*link{}}
+	p := &Proxy{d: d, devices: o.Devices, sessions: o.Sessions, upstream: o.Upstream, keeper: o.Keeper, every: o.CheckEvery, now: o.Now, open: map[string]*link{}, moveEvery: o.MoveEvery}
 	if p.keeper == "" {
 		p.keeper = sipkeep.DefaultSocket
 	}
@@ -546,7 +569,7 @@ func (p *Proxy) socket(u *ws.Upgrade) {
 	if held {
 		conn.SetStopClose(CloseRestartHeld, "the server restarts; the phone system connection is held")
 	}
-	l := p.add(dev.ID, conn, ast)
+	l := p.add(dev.ID, conn, ast, keeperSocket, keeperOwner(ss))
 	if keeperSocket != "" {
 		p.rememberKeeper(dev.ID, keeperOwner(ss), keeperSocket, l.n)
 	}
@@ -586,6 +609,12 @@ const keeperTimeout = time.Second
 // WebSocket transport.
 func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*websocket.Conn, string, string, bool) {
 	keepers := p.keepers(ctx, deviceID, owner)
+	// A device the server moves goes to another keeper than its old one,
+	// unless a call went to its old contact meanwhile (move.go)
+	m := p.moveOf(deviceID, owner)
+	if m != nil && p.movesOn(ctx, deviceID) {
+		keepers = movedOff(keepers, m.from)
+	}
 	for _, k := range keepers {
 		kctx, cancel := context.WithTimeout(ctx, keeperTimeout)
 		c, err := sipkeep.Dial(kctx, k.socket, deviceID, owner)
@@ -597,6 +626,9 @@ func (p *Proxy) dialAsterisk(ctx context.Context, deviceID, owner string) (*webs
 		// A new connection goes to a draining keeper only while no newer one answers
 		if k.state.Draining && !k.state.Holds {
 			logging.Logf("sipws", "WARN: device %s: the newer SIP keeper does not answer; attached to the one an update drains", deviceID)
+		}
+		if m != nil {
+			p.moveAttached(m, owner, k.socket)
 		}
 		return c, viaKeeper, k.socket, true
 	}
@@ -743,10 +775,10 @@ func (p *Proxy) refuse(u *ws.Upgrade, status int, reason string) {
 }
 
 // add makes l the device's socket and closes the one it replaces.
-func (p *Proxy) add(deviceID string, browser *ws.Conn, ast *websocket.Conn) *link {
+func (p *Proxy) add(deviceID string, browser *ws.Conn, ast *websocket.Conn, keeper, owner string) *link {
 	p.mu.Lock()
 	p.nextN++
-	l := &link{n: p.nextN, browser: browser, ast: ast, recheck: make(chan struct{}, 1)}
+	l := &link{n: p.nextN, browser: browser, ast: ast, recheck: make(chan struct{}, 1), keeper: keeper, owner: owner, move: make(chan struct{})}
 	l.heard.Store(p.now().UnixNano())
 	old := p.open[deviceID]
 	p.open[deviceID] = l
@@ -787,6 +819,16 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 		select {
 		case <-l.browser.ServerDone():
 		case <-ctx.Done():
+		case <-l.move:
+			// The device moves to another keeper (move.go): the old one
+			// parks the connection, so its registration stays until the
+			// client registered on the new one
+			ending.Store(true)
+			l.moved.Store(true)
+			l.setReason("moved")
+			_ = l.ast.Close(websocket.StatusGoingAway, "the device moves to another SIP keeper")
+			l.closeBrowser(CloseMoved, "moved to another connection")
+			return
 		}
 		if l.browser.ServerStopping() {
 			ending.Store(true)
@@ -820,6 +862,9 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 				return
 			}
 			p.metrics.Message("to_browser", len(data))
+			if l.sip.saw(data, false, p.now()) {
+				p.moveRegistered(dev.ID, l)
+			}
 			if !l.browser.SendWait(typ == websocket.MessageBinary, data) {
 				return
 			}
@@ -912,12 +957,15 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 		if binary {
 			typ = websocket.MessageBinary
 		}
+		l.sip.saw(data, true, p.now())
 		wctx, wcancel := context.WithTimeout(ctx, 10*time.Second)
 		err = l.ast.Write(wctx, typ, data)
 		wcancel()
 		if err != nil {
-			l.setReason("asterisk")
-			l.closeBrowser(CloseAsterisk, "the phone system closed the connection")
+			if !l.moved.Load() {
+				l.setReason("asterisk")
+				l.closeBrowser(CloseAsterisk, "the phone system closed the connection")
+			}
 			break
 		}
 		if !sent {
@@ -933,7 +981,7 @@ func (p *Proxy) run(l *link, ss authn.SocketSession, dev Device) {
 	// tell it the browser left (#2016). A client that gave up a stalled
 	// socket and opens a new one is coming back too (#2311).
 	closing := time.Now()
-	if l.browser.ServerStopping() {
+	if l.browser.ServerStopping() || l.moved.Load() {
 		_ = l.ast.Close(websocket.StatusGoingAway, "the server stops")
 		p.keeperParked(dev.ID, keeperOwner(ss), l.n)
 	} else if comingBack {

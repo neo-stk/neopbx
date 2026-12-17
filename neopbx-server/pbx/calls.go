@@ -318,3 +318,21 @@ func (s *Service) Registered(resources []string) (online map[string]bool, connec
 	}
 	return online, s.st.connected, nil
 }
+
+// DeviceMoving tells the engine the web caller's socket moves the
+// device to another SIP keeper; false while the device is in a call
+// (engine.DeviceMoving, #2319).
+func (s *Service) DeviceMoving(ctx context.Context, deviceID string) (bool, error) {
+	if s == nil {
+		return false, ErrOff
+	}
+	return s.eng.DeviceMoving(ctx, deviceID)
+}
+
+// DeviceMoved tells the engine the device's move ended.
+func (s *Service) DeviceMoved(ctx context.Context, deviceID string) error {
+	if s == nil {
+		return ErrOff
+	}
+	return s.eng.DeviceMoved(ctx, deviceID)
+}
