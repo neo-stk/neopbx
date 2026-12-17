@@ -8,11 +8,13 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/neodeskapp/neopbx/neopbx-server/asterisk/astconf"
 	"github.com/neodeskapp/neopbx/neopbx-server/calls"
 	"github.com/neodeskapp/neopbx/neopbx-server/carriersim"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
+	pbxcontrol "github.com/neodeskapp/neopbx/neopbx-server/pbx"
 )
 
 // The failsafe is static dialplan that works without the engine: emergency
@@ -276,6 +278,50 @@ func TestAnEmergencyCallBeforeTheStoreWasReadIsJournalledAsOneOnceItIs(t *testin
 	must(t, err)
 	if rec.Outcome != engine.OutcomeFailsafe || !rec.Emergency || rec.Direction != engine.DirectionEmergency || rec.To.Number != "112" {
 		t.Errorf("record: outcome %s, emergency %v, direction %s, to %q", rec.Outcome, rec.Emergency, rec.Direction, rec.To.Number)
+	}
+	pbx.AssertIdle(ctx)
+}
+
+// A call in the failsafe is a call up for everything that waits for none:
+// the server sees it in Asterisk (pbx.Service.FailsafeCallsUp, which holds
+// a SIP reload for it) while it lasts and not after, and Asterisk's own
+// count, which an update and the appliance's restart ask, has it too.
+func TestACallInTheFailsafeCountsAsACallUp(t *testing.T) {
+	t.Parallel()
+	pbx := calls.Start(t, emergencyFormsSetup(true))
+	ctx := pbx.Context()
+	svc := pbxcontrol.NewControlOnly(cliControl{ast: pbx.Asterisk}, nil)
+	up, err := svc.FailsafeCallsUp(ctx)
+	must(t, err)
+	if up {
+		t.Fatal("a call in the failsafe before any call")
+	}
+	out, err := pbx.Phone("a1").Dial(ctx, "112")
+	must(t, err)
+	must(t, out.WaitAnswered(ctx))
+	must(t, out.HearsOnly(ctx, carriersim.EmergencyTone))
+	up, err = svc.FailsafeCallsUp(ctx)
+	must(t, err)
+	if !up {
+		t.Error("the server does not see the call in the failsafe")
+	}
+	calls, err := pbx.Asterisk.CLI(ctx, "core show calls")
+	must(t, err)
+	if strings.Contains(calls, "0 active calls") {
+		t.Errorf("Asterisk counts no call: %q", calls)
+	}
+	must(t, out.Hangup(ctx))
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		up, err = svc.FailsafeCallsUp(ctx)
+		must(t, err)
+		if !up {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the call in the failsafe is still seen after its end")
+		}
+		time.Sleep(200 * time.Millisecond)
 	}
 	pbx.AssertIdle(ctx)
 }
