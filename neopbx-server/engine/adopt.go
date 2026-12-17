@@ -100,6 +100,9 @@ type adoptSnapshot struct {
 	// (a menu answered it), so it stops when the ringing does.
 	Tones     bool      `json:"tones,omitempty"`
 	EmergFrom time.Time `json:"emergency_from,omitzero"`
+	// Bridges are other bridges the legs are in, such as a conference
+	// room's: a takeover that waits keeps them from the orphan clean-up.
+	Bridges []string `json:"bridges,omitempty"`
 	// Comps is what the companions that go on across a restart need
 	// (CompanionTakeover), by name.
 	Comps map[string]json.RawMessage `json:"comps,omitempty"`
@@ -303,6 +306,9 @@ func (c *Call) keepForAdoption() {
 		}
 	}
 	for _, l := range legs {
+		if l.bridge != "" && l.bridge != c.bridge && l.bridge != c.holdBridge && !slices.Contains(s.Bridges, string(l.bridge)) {
+			s.Bridges = append(s.Bridges, string(l.bridge))
+		}
 		s.Legs = append(s.Legs, adoptLeg{
 			Channel: string(l.Channel), Role: l.Role, Index: l.index, DeviceID: l.Device.ID, Trunk: l.Trunk,
 			Number: l.Number, E164: l.e164, Anonymous: l.anonymous, Emergency: l.emergency, OnTrunk: l.onTrunk,
@@ -562,7 +568,7 @@ func (e *Engine) hold(s adoptSnapshot, retry bool) {
 	for _, l := range s.Legs {
 		e.heldChans[asterisk.ChannelID(l.Channel)] = true
 	}
-	for _, b := range []string{s.Bridge, s.HoldBridge} {
+	for _, b := range append([]string{s.Bridge, s.HoldBridge}, s.Bridges...) {
 		if b != "" {
 			e.heldBridges[asterisk.BridgeID(b)] = true
 		}
@@ -599,7 +605,7 @@ func (e *Engine) adoptHeld(all, retries bool) {
 		for _, l := range s.Legs {
 			delete(e.heldChans, asterisk.ChannelID(l.Channel))
 		}
-		for _, b := range []string{s.Bridge, s.HoldBridge} {
+		for _, b := range append([]string{s.Bridge, s.HoldBridge}, s.Bridges...) {
 			delete(e.heldBridges, asterisk.BridgeID(b))
 		}
 	}

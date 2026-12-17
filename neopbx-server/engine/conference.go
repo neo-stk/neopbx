@@ -222,6 +222,10 @@ func (e *Engine) registerConferences() {
 	}
 	e.dests.Register(DestinationConferenceRoom, ResolverFunc(func(c *Call, ref Ref) (Application, error) {
 		room, err := e.conferenceRoom(ref.ID)
+		if err != nil && !errors.Is(err, ErrUnknown) && c != nil && c.TakingOver() {
+			// The rooms cannot be read now: the takeover waits (#2016)
+			return nil, ErrNotReady
+		}
 		if err != nil {
 			return nil, err
 		}
