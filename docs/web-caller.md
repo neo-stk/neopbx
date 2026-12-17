@@ -86,8 +86,10 @@ What the socket holds a browser to:
 ### Close codes
 
 Every close code of `/ws/sip` in one place. The last column is what the desktop and phone apps do.
-The web caller stops on 4000, 4401, 4403, 4404 and 1008 with their error and handles every other
-close, 4012 included, as a lost connection: it shows reconnecting and connects again.
+The web caller stops on 4000, 4401, 4403, 4404, 1008 and 1009 with their error, takes 4012 as a
+server restart ([A call across the network](#a-call-across-the-network)), closes its own socket
+with 4010 when it renews it, and handles every other close as a lost connection: it shows
+reconnecting and connects again.
 
 | Code | Who sends it | Meaning | What the client does |
 |---|---|---|---|
@@ -441,13 +443,45 @@ cable or mobile, a VPN that goes up or down, sleep and wake) and a transport tha
   relay in its ICE servers uses the relay only (`iceTransportPolicy` relay).
 - **It gives up.** A call that has not recovered after 30 seconds is hung up and ends as `network`.
   The registration keeps trying, so the phone comes back by itself.
+- **The server restarts** (4012: the SIP keeper holds the connection to Asterisk,
+  [#2356](https://github.com/neodeskapp/neopbx/issues/2356)). The web caller's socket for JsSIP
+  (`keptsocket.ts`) keeps the change of WebSocket from JsSIP for up to 28 seconds: two less than
+  the keeper's 30, which it counts from its own side's close, just before the 4012. JsSIP keeps
+  every session and transaction, ringing calls both ways included. Calls stay as they are, with
+  no recovery and no re-INVITE. It tries for a new socket every half second. What JsSIP sends
+  meanwhile waits in the socket. On the new socket the REGISTER goes first, then hang-ups (BYE,
+  CANCEL, the refusal of a ringing call), then answers, then the rest. A BYE, CANCEL, INVITE or
+  REGISTER that had no answer when its socket went is sent again, and so is a refusal that saw
+  no ACK. One whose answer the keeper hands over on the new socket first is not: Asterisk takes
+  an INVITE sent again after its 200 OK as a new call and rings the callee a second time. A
+  socket the web caller renews itself (a stall, a network change) closes with 4010 and is kept
+  from JsSIP the same way, so the keeper keeps the connection for it. After the 28 seconds
+  without a socket JsSIP is told the socket is gone, as for any lost connection. A tab told to
+  stop (another tab took over, a sign-out, a final close) opens no socket again.
+- **What the person does while the socket is down.** A hang-up ends the call at once, and its
+  BYE, CANCEL or refusal waits for the next socket without a time limit. When the restart outlasts
+  the 28 seconds, or the connection was lost without a restart, the web caller says the other
+  side may still be connected, tries for a socket every two seconds, and says so once the
+  hang-up went out. While a hang-up waits, the browser asks before the tab closes or reloads. A
+  call ringing out when the 28 seconds run out ends as a lost connection, and its CANCEL goes out
+  on the next socket. An answer (shown as connecting), a hold (the microphone goes off at once)
+  and a resume (the microphone stays off until it went out) wait up to 30 seconds; one that
+  cannot go out puts the call back as it was and says it did not go through. An answer that
+  could not go out ends the call here only, never shown as connected. A transfer does not wait:
+  it says the network error. The words are the apps'
+  ([#2324](https://github.com/neodeskapp/neopbx/issues/2324)).
+- **An emergency call while the socket is down.** One still dialling or ringing out says after 5
+  seconds that it may not have gone out and to use another phone if possible. The notice goes
+  once the socket is back; when the 28 seconds end, "The emergency call did not go out" replaces
+  it. Both stay until closed, and other notices wait behind them.
 - A socket closed for a message over 64 KiB (1009) stops with the error `server` like a refused
   message (1008); trying again would send the same message (#272).
 
 Diagnostics go to the browser's console as warnings that start with `[web caller]`:
 `socket_lost`, `network_changed`, `call_stalled` (with the connection), `call_recovering`,
-`call_renegotiating`, `call_relay_only`, `call_recovered`, `call_lost`, and ICE or connection
-states that fail or drop.
+`call_renegotiating`, `call_relay_only`, `call_recovered`, `call_lost`, `action_waits`,
+`action_sent`, `action_not_sent`, `hangup_waits`, `call_not_placed`, `emergency_may_not_be_out`,
+and ICE or connection states that fail or drop.
 
 The desktop app runs this same code. The phone apps use the same routes: the ICE servers with TURN
 credentials (`GET /api/media/ice-servers`, sessions and API tokens) and the quality summary
@@ -455,7 +489,7 @@ credentials (`GET /api/media/ice-servers`, sessions and API tokens) and the qual
 
 Unit tests are in `web-ui/tests/unit/softphone`, with fakes of the SIP port, the media, the peer
 connection's statistics and the tab lock (`fakes.ts`); `network.test.ts` plays the recovery with a
-fake clock.
+fake clock, and `keptsocket.test.ts` the socket for JsSIP with a fake WebSocket.
 
 ## The app
 
@@ -628,7 +662,7 @@ sandbox network (internal: no route out)
   test process (Go, package calls/browsercalls)          Asterisk (neopbx-asterisk image)
     call engine, phone farm phones b1 and c1,              PJSIP, ws transport, RTP, Opus
     console server on HTTPS with its own certificate
-    and the SIP socket, control API for the specs
+    and the SIP socket, a SIP keeper, control API for the specs
   Chromium (Playwright image of the pinned version)
     web-ui/e2e/calls specs, fake microphone playing 2700 Hz
 ```
@@ -639,14 +673,18 @@ sandbox network (internal: no route out)
   ICE can only pair Chromium's host candidate with Asterisk's, and RTP flows between the two
   containers. The test checks Chromium's container for a default route too.
 - The console runs in the test process on HTTPS with a certificate the test makes, because the
-  microphone needs a secure context; Chromium is told to accept it.
+  microphone needs a secure context; Chromium is told to accept it. The browser's socket goes to
+  Asterisk through a SIP keeper in the test process, as on an installed server, and the control
+  API restarts the console as an update does: the sockets close with 4012, nothing answers for the
+  seconds asked, then a new console takes the same address, store and keeper.
 - Chromium's microphone is a WAV file with a 2700 Hz tone (`--use-file-for-fake-audio-capture`),
   a tone of the phone farm's table that no phone of the test plays. In the page a ScriptProcessor
   taps the received audio and measures the table's tones with Goertzel filters in 20 ms blocks,
   with the phone farm's thresholds; DTMF keys in the audio are detected the same way.
 - The specs drive the phones through a small control API of the Go test (dial, answer, hold,
-  keys, audio checks, breaking or refusing the browser's socket, loss on a phone's audio, the
-  TURN relay, the console's call journal, Asterisk's endpoint state).
+  keys, audio checks, breaking or refusing the browser's socket, restarting the console, what the
+  keeper holds and ended, loss on a phone's audio, the TURN relay, the console's call journal,
+  Asterisk's endpoint state).
 - The engine writes its call journal into the console's store too, so the quality summaries the
   browser sends find their leg.
 - Video between colleagues (`video.spec.ts`, #396) adds two people with a browser of their own:
@@ -685,6 +723,9 @@ sandbox network (internal: no route out)
 | two browsers of one person (`devices.spec.ts`) | both ring; the one that answers takes the call and the other ends as answered elsewhere; a decline in one declines in both |
 | Move this call, Take it here (`devices.spec.ts`) | the browser's call moves to Ada's desk phone, and a call on the desk phone comes to the browser, which answers by itself; audio checked both ways. The page's own calls and devices are answered by the spec, because the harness's console has no store of Ada's devices; the moves go through the harness's engine |
 | (the first spec) | axe finds no violation on the test page during a call |
+| the server restarts during a call (`restart.spec.ts`, [#2356](https://github.com/neodeskapp/neopbx/issues/2356)) | a hold, a resume and a hang-up made while the console is down go out once it is back; a call that rang through the restart is answered in the browser; a call ringing out through it is answered by the phone or cancelled from the browser; after the restart the call stays as it is and the keeper keeps its connection to Asterisk |
+| the server is down longer than the keeper waits | a hang-up says nothing for the window's 28 seconds, then says the other side may still be connected, and the BYE ends the phone's call well before Asterisk's 45 second audio timeout would, which the web caller says once it went out; a call ringing out ends after the 28 seconds and its CANCEL stops the phone ringing once the server is back |
+| the web caller renews its socket | the old socket closes with 4010 and the keeper ends no connection to Asterisk; the call goes on and both hear each other |
 
 `e2e/calls/app.spec.ts` runs the app (`/phone`, at 1280 px) the same way, through its buttons: a
 call from the dial pad with Mute, Hold and Hang up; an incoming call answered with Enter on the

@@ -24,6 +24,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -35,6 +36,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -54,6 +57,7 @@ import (
 	"github.com/neodeskapp/neopbx/neopbx-server/console/webui"
 	"github.com/neodeskapp/neopbx/neopbx-server/engine"
 	"github.com/neodeskapp/neopbx/neopbx-server/events"
+	"github.com/neodeskapp/neopbx/neopbx-server/sipkeep"
 	"github.com/neodeskapp/neopbx/neopbx-server/updater/updatertest"
 )
 
@@ -213,7 +217,7 @@ func startStack(t *testing.T, s calls.Setup) stack {
 	pbx := calls.Start(t, s)
 	sb := pbx.Sandbox
 	srv := startConsole(t, sb, pbx, ui, db, dir)
-	ctl := startControl(t, sb, pbx, srv.proxy, db)
+	ctl := startControl(t, sb, pbx, srv.live, db)
 	env := map[string]string{
 		"CALLS_URL":      srv.url,
 		"CALLS_CONTROL":  ctl.url,
@@ -250,10 +254,69 @@ func openStore(t *testing.T, dir string) *store.DB {
 }
 
 type consoleServer struct {
-	url     string
-	proxy   *sipws.Proxy
+	url string
+	// live is the console that runs now: a restart replaces it
+	live    *liveConsole
 	handler http.Handler
 	ip      string
+}
+
+// liveConsole serves the console that runs now. Its restart stops it as
+// the server stops for an update: the web caller's sockets close with 4012
+// while the SIP keeper holds their connections to Asterisk, and nothing
+// answers for the down time. Then a new console takes over on the same
+// address, with the same store and keeper (#2356).
+type liveConsole struct {
+	make func() (*console.Server, error)
+	// keeper is the SIP keeper's socket; keeperEnds counts the
+	// connections to Asterisk it ended
+	keeper     string
+	keeperEnds *atomic.Int64
+
+	mu  sync.Mutex
+	srv *console.Server // nil while down
+}
+
+func (l *liveConsole) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	l.mu.Lock()
+	srv := l.srv
+	l.mu.Unlock()
+	if srv == nil {
+		http.Error(w, "the server restarts", http.StatusServiceUnavailable)
+		return
+	}
+	srv.ServeHTTP(w, r)
+}
+
+// proxy is the web caller's socket of the console that runs now.
+func (l *liveConsole) proxy() *sipws.Proxy {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.srv == nil {
+		return nil
+	}
+	return l.srv.WebCaller()
+}
+
+// restart stops the console, waits for down and starts a new one.
+func (l *liveConsole) restart(down time.Duration) error {
+	l.mu.Lock()
+	old := l.srv
+	l.srv = nil
+	l.mu.Unlock()
+	if old == nil {
+		return errors.New("the console restarts already")
+	}
+	old.Sockets().Close(console.ShutdownTimeout)
+	time.Sleep(down)
+	srv, err := l.make()
+	if err != nil {
+		return err
+	}
+	l.mu.Lock()
+	l.srv = srv
+	l.mu.Unlock()
+	return nil
 }
 
 // startConsole runs the console in the test process on the sandbox
@@ -290,20 +353,37 @@ func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, 
 		t.Fatal(err)
 	}
 	devices := sipws.NewMemoryDevices(nil)
-	srv, err := console.New(console.Options{
-		Config: cfg, Store: db, Bus: events.NewBus(), I18n: bundle, WebUI: ui2, Jobs: jobs.New(),
-		Secret: consoleSecret, Version: "0.0.0",
-		WebCaller: sipws.Options{
-			Devices:    devices,
-			Upstream:   "ws://" + net.JoinHostPort(pbx.Asterisk.IP, "8088") + "/ws",
-			CheckEvery: 500 * time.Millisecond,
-		},
-	})
+	upstream := "ws://" + net.JoinHostPort(pbx.Asterisk.IP, "8088") + "/ws"
+	// The SIP keeper holds the web caller's connections to Asterisk, as
+	// on a server the installers set up: the sockets attach to it
+	ends := new(atomic.Int64)
+	live := &liveConsole{keeper: startKeeper(t, upstream, ends), keeperEnds: ends}
+	live.make = func() (*console.Server, error) {
+		return console.New(console.Options{
+			Config: cfg, Store: db, Bus: events.NewBus(), I18n: bundle, WebUI: ui2, Jobs: jobs.New(),
+			Secret: consoleSecret, Version: "0.0.0",
+			WebCaller: sipws.Options{
+				Devices:    devices,
+				Upstream:   upstream,
+				Keeper:     live.keeper,
+				CheckEvery: 500 * time.Millisecond,
+			},
+		})
+	}
+	srv, err := live.make()
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { srv.Sockets().Close(5 * time.Second) })
-	base, pool := serveTLS(t, srv, sb.IP)
+	live.srv = srv
+	t.Cleanup(func() {
+		live.mu.Lock()
+		s := live.srv
+		live.mu.Unlock()
+		if s != nil {
+			s.Sockets().Close(5 * time.Second)
+		}
+	})
+	base, pool := serveTLS(t, live, sb.IP)
 	id, c := setupOwner(t, base, pool)
 	seedAdasPhone(t, c, base, db, id)
 	devices.Add(id, browserDevice, "201", "Ada Lang", pbx.DevicePassword(browserDevice))
@@ -314,7 +394,37 @@ func startConsole(t *testing.T, sb *sandbox.Sandbox, pbx *calls.PBX, ui string, 
 		devices.Add(addColleague(t, c, base, u.user, u.password), u.device, u.number, u.name, pbx.DevicePassword(u.device))
 	}
 	devices.AddClient(id, secondClient, secondDevice, "201", "Ada Lang", pbx.DevicePassword(secondDevice))
-	return consoleServer{url: base, proxy: srv.WebCaller(), handler: srv, ip: sb.IP}
+	return consoleServer{url: base, live: live, handler: live, ip: sb.IP}
+}
+
+// startKeeper runs a SIP keeper in the test process and returns its
+// socket. Its connections to Asterisk come from the test process, as the
+// console's direct ones did. ends counts the connections it closed.
+func startKeeper(t *testing.T, upstream string, ends *atomic.Int64) string {
+	t.Helper()
+	// A short folder: a Unix socket's path has room for about 100 bytes
+	dir, err := os.MkdirTemp("", "keeper")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sock := filepath.Join(dir, "sock")
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: sock, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	logf := func(format string, args ...any) {
+		line := fmt.Sprintf(format, args...)
+		if strings.Contains(line, "closed the connection to Asterisk") {
+			ends.Add(1)
+		}
+		t.Log(line)
+	}
+	k := &sipkeep.Keeper{Upstream: upstream, PeerUID: os.Getuid(), Logf: logf}
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { _ = k.Serve(ctx, ln); close(done) }()
+	t.Cleanup(func() { stop(); <-done; _ = os.RemoveAll(dir) })
+	return sock
 }
 
 // consoleSecret is the browser calls' server secret; the TURN settings are

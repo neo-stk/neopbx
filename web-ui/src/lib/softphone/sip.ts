@@ -31,6 +31,12 @@ export interface UAEvents {
 	registrationFailed(status: number): void;
 	/** A call came in. */
 	incoming(session: SipSession): void;
+	/**
+	 * The server's restart outlasts the SIP keeper's 30 seconds: the
+	 * library is told the socket is gone right after. A hang-up sent now
+	 * still waits for the next socket (#2356).
+	 */
+	restartOver(): void;
 }
 
 export interface SipUA {
@@ -52,6 +58,12 @@ export interface SipUA {
 	 * retries while a call waits for its signalling.
 	 */
 	connectNow(): void;
+	/**
+	 * Hang-ups (BYE, CANCEL, a refusal) that wait for a socket: the
+	 * server restarts or the socket is gone (#2356). They go out first
+	 * once a new socket has registered.
+	 */
+	waitingHangups(): number;
 	/**
 	 * Places a call; headers go on the INVITE ("Name: value"), such as the
 	 * number to show. Every call offers a video line that only receives,
