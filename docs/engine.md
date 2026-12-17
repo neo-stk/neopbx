@@ -378,8 +378,9 @@ adopts the calls it can rebuild instead of ending them (#2016):
   takes the snapshot off the channels, so a fresh engine never takes a call over as it was. A
   ringing or app snapshot names the caller first, whatever its role, so a call whose caller left
   by a transfer, or a person invited into a room, is taken over too.
-- Anything else is an orphan as before: a call that waited in a menu, or was in a transfer when
-  the server stopped.
+- A caller in a menu goes on there too ([ivr.md](ivr.md#across-a-restart)).
+- Anything else is an orphan as before: a call that was in a call flow or a transfer when the
+  server stopped.
 - Emergency calls are never ended as orphans and never left stuck. Their channels carry
   `NPBX_EMERGENCY=<call id>:<role>` from the moment the call becomes one (set on the legs that are
   up, and in the originate of legs dialled later), and an emergency call keeps a snapshot while its
