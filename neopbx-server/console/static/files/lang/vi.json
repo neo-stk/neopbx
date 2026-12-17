@@ -759,7 +759,7 @@
     "one_department": "Ở chế độ nhiều công ty, mỗi tài khoản chỉ thuộc một phòng ban.",
     "only_owner_assigns": "Chỉ chủ sở hữu mới có thể gán và thu hồi vai trò hệ thống.",
     "os_not_here": "Ở đây chỉ đặt được cập nhật hệ thống trên image VM.",
-    "os_window_invalid": "Khung giờ bắt đầu vào giờ chẵn từ 0 đến 23.",
+    "os_window_invalid": "Khung giờ cập nhật bắt đầu vào một giờ chẵn từ 0 đến 23 và kéo dài 1 đến 8 giờ.",
     "outbound_calls_invalid": "Cuộc gọi đi là all, national hoặc internal.",
     "outside_lines_full": "Máy chủ nhận tối đa 32 đường ngoài khác nhau (một tiền tố, các chữ số quy tắc bỏ đi và phần thêm vào trước), để vẫn gọi khẩn cấp được khi bị ngừng. Hãy dùng đường ngoài của một quy tắc có sẵn.",
     "own_membership": "Bạn không thể thay đổi tư cách thành viên phòng ban của chính mình.",
@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Thêm người",
       "audio": "Âm thanh",
+      "camera": "Camera",
+      "camera_own": "Camera của bạn",
       "controls": "Điều khiển cuộc gọi",
       "duration": "Thời lượng cuộc gọi",
       "ended_after": "Cuộc gọi kết thúc sau {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Không tìm được tài khoản.",
     "time_zone": "Múi giờ",
     "time_zone_hint": "Cho giờ làm việc và báo cáo của phòng ban này.",
+    "video_calls": "Gọi video giữa đồng nghiệp",
+    "video_calls_hint": "Người của bộ phận có thể bật camera trong cuộc gọi giữa hai điện thoại web hoặc ứng dụng.",
     "zone_default": "Múi giờ của máy chủ"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Không liên lạc được với ai."
     },
     "error": {
+      "camera_denied": "Trình duyệt đang chặn camera. Hãy cho phép trên thanh địa chỉ để bật camera.",
+      "camera_unavailable": "Không thể bật camera. Có thể một chương trình khác đang dùng nó.",
       "device_disabled": "Điện thoại web của bạn đang tắt. Hãy nhờ quản trị viên bật lên.",
       "device_limit": "Bạn đã dùng số thiết bị tối đa được phép. Hãy gỡ một thiết bị trong Thiết bị của bạn ở phần cài đặt.",
       "device_removed": "Thiết bị này đã bị xóa. Hãy kết nối lại để thực hiện và nhận cuộc gọi tại đây.",
@@ -11425,10 +11431,18 @@
       "not_yet": "VM chưa kiểm tra hệ thống của nó.",
       "read_error": "Lần kiểm tra gần nhất không đọc được mọi thứ: {error}",
       "restart": "Khởi động lại",
+      "restart_held_calls": "Cho đến khi không còn cuộc gọi nào ({calls} ở lần kiểm tra gần nhất)",
+      "restart_held_server_update": "Cho đến khi NeoPBX tự cập nhật xong",
+      "restart_held_unknown": "Asterisk không cho biết có cuộc gọi nào đang diễn ra hay không",
+      "restart_held_updates": "Cho đến khi cập nhật xong",
+      "restart_hold": "Khởi động lại đang chờ",
+      "restart_last": "Lần khởi động lại gần nhất để cập nhật",
+      "restart_last_waited": "Đã chờ",
       "restart_needed": "Cần cho {packages}",
       "restart_none": "Không cần",
+      "restart_since": "Cần khởi động lại từ",
       "restart_switch": "Khởi động lại VM trong khung giờ khi bản cập nhật cần",
-      "restart_switch_hint": "Các cuộc gọi đang diễn ra sẽ kết thúc khi đó.",
+      "restart_switch_hint": "Chỉ khi không còn cuộc gọi nào. Nếu có cuộc gọi suốt khung giờ, lần khởi động lại chờ đến khung giờ sau.",
       "save": "Lưu",
       "save_failed": "Khung giờ cập nhật không đổi.",
       "since": "Bản cập nhật bảo mật cũ nhất chờ từ",
@@ -11437,7 +11451,10 @@
       "waiting_note": "VM thực hiện thay đổi trong vài giây.",
       "waiting_value": "{all}, trong đó {security} bản bảo mật",
       "window": "Khung giờ cập nhật",
-      "window_hint": "Bản cập nhật bảo mật được cài trong một giờ kể từ thời điểm này, theo múi giờ của VM."
+      "window_hint": "Bản cập nhật bảo mật bắt đầu trong giờ đầu tiên kể từ thời điểm này, theo múi giờ của VM.",
+      "window_hours": "Thời lượng",
+      "window_hours_hint": "Lần khởi động lại mà bản cập nhật cần sẽ chờ trong khung giờ cho đến khi không còn cuộc gọi nào.",
+      "window_hours_value": "{hours} giờ"
     },
     "save": "Lưu",
     "save_failed": "Không lưu được. Hãy thử lại.",

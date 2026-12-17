@@ -759,7 +759,7 @@
     "one_department": "În modul cu mai multe firme, fiecare cont aparține unui singur departament.",
     "only_owner_assigns": "Numai proprietarul poate atribui și retrage roluri de sistem.",
     "os_not_here": "Actualizările de sistem se setează aici doar pe imaginea VM.",
-    "os_window_invalid": "Fereastra începe la o oră fixă de la 0 la 23.",
+    "os_window_invalid": "Fereastra de actualizare începe la o oră fixă de la 0 la 23 și durează între 1 și 8 ore.",
     "outbound_calls_invalid": "Apelurile de ieșire sunt all, national sau internal.",
     "outside_lines_full": "Serverul acceptă cel mult 32 de linii externe diferite (un prefix, cifrele pe care le elimină o regulă și ce pune în față), ca să poată face apeluri de urgență și când este căzut. Folosiți linia unei reguli existente.",
     "own_membership": "Nu îți poți schimba propria apartenență la departament.",
@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Adaugă persoană",
       "audio": "Audio",
+      "camera": "Cameră",
+      "camera_own": "Camera ta",
       "controls": "Comenzile apelului",
       "duration": "Durata apelului",
       "ended_after": "Apel încheiat după {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Conturile nu au putut fi căutate.",
     "time_zone": "Fus orar",
     "time_zone_hint": "Pentru programul și rapoartele acestui departament.",
+    "video_calls": "Apeluri video între colegi",
+    "video_calls_hint": "Persoanele sale își pot porni camera într-un apel între două telefoane web sau aplicații.",
     "zone_default": "Fusul orar al serverului"
   },
   "desktop": {
@@ -10885,6 +10889,8 @@
       "unavailable": "Nu a putut fi contactat nimeni."
     },
     "error": {
+      "camera_denied": "Browserul blochează camera. Permite-o în bara de adrese pentru a o porni.",
+      "camera_unavailable": "Camera nu a putut fi pornită. Poate o folosește alt program.",
       "device_disabled": "Telefonul tău web este oprit. Cere unui administrator să îl pornească.",
       "device_limit": "Folosești deja câte dispozitive ai voie. Elimină unul din Dispozitivele tale, în setări.",
       "device_removed": "Acest dispozitiv a fost eliminat. Conectează-te din nou pentru a efectua și primi apeluri aici.",
@@ -11427,10 +11433,18 @@
       "not_yet": "VM-ul nu și-a verificat încă sistemul.",
       "read_error": "Ultima verificare nu a putut citi tot: {error}",
       "restart": "Repornire",
+      "restart_held_calls": "Până când nu mai este niciun apel în curs ({calls} la ultima verificare)",
+      "restart_held_server_update": "Până când NeoPBX s-a actualizat",
+      "restart_held_unknown": "Asterisk nu a spus dacă sunt apeluri în curs",
+      "restart_held_updates": "Până se termină actualizările",
+      "restart_hold": "Repornirea așteaptă",
+      "restart_last": "Ultima repornire pentru actualizări",
+      "restart_last_waited": "A așteptat",
       "restart_needed": "Necesară pentru {packages}",
       "restart_none": "Nu e necesară",
+      "restart_since": "Repornire necesară din",
       "restart_switch": "Repornește VM-ul în fereastră când o actualizare o cere",
-      "restart_switch_hint": "Apelurile în curs se încheie atunci.",
+      "restart_switch_hint": "Doar când nu este niciun apel în curs. Dacă apelurile durează toată fereastra, repornirea așteaptă următoarea.",
       "save": "Salvează",
       "save_failed": "Fereastra de actualizare nu s-a schimbat.",
       "since": "Cea mai veche actualizare de securitate așteaptă din",
@@ -11439,7 +11453,10 @@
       "waiting_note": "VM-ul aplică modificarea în câteva secunde.",
       "waiting_value": "{all}, dintre care {security} de securitate",
       "window": "Fereastra de actualizare",
-      "window_hint": "Actualizările de securitate se instalează în ora de la această oră, în fusul orar al VM-ului."
+      "window_hint": "Actualizările de securitate pornesc în prima oră de la această oră, în fusul orar al VM-ului.",
+      "window_hours": "Durată",
+      "window_hours_hint": "O repornire de care are nevoie o actualizare așteaptă în fereastră până când nu mai este niciun apel în curs.",
+      "window_hours_value": "{hours} h"
     },
     "save": "Salvează",
     "save_failed": "Nu s-a putut salva. Încearcă din nou.",

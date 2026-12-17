@@ -759,7 +759,7 @@
     "one_department": "다중 회사 모드에서는 각 계정이 한 부서에만 속합니다.",
     "only_owner_assigns": "소유자만 시스템 역할을 할당하거나 회수할 수 있습니다.",
     "os_not_here": "여기서 시스템 업데이트는 VM 이미지에서만 설정합니다.",
-    "os_window_invalid": "시간대는 0시부터 23시 사이 정각에 시작합니다.",
+    "os_window_invalid": "업데이트 창은 0~23시 정각에 시작하고 1~8시간 동안 이어집니다.",
     "outbound_calls_invalid": "발신 통화는 all, national, internal 중 하나입니다.",
     "outside_lines_full": "서버가 멈춰도 긴급 전화를 걸 수 있도록 서로 다른 외부 회선(접두사, 규칙이 지우는 자릿수, 앞에 붙이는 번호)은 최대 32개까지입니다. 기존 규칙의 외부 회선을 사용하세요.",
     "own_membership": "자신의 부서 소속을 변경할 수 없습니다.",
@@ -1841,6 +1841,8 @@
     "call": {
       "add": "사람 추가",
       "audio": "오디오",
+      "camera": "카메라",
+      "camera_own": "내 카메라",
       "controls": "통화 조작",
       "duration": "통화 시간",
       "ended_after": "{time} 후 통화 종료",
@@ -3990,6 +3992,8 @@
     "search_failed": "계정을 검색하지 못했습니다.",
     "time_zone": "시간대",
     "time_zone_hint": "이 부서의 근무 시간과 보고서에 사용됩니다.",
+    "video_calls": "동료 간 영상 통화",
+    "video_calls_hint": "소속된 사람은 두 웹 전화나 앱 사이의 통화에서 카메라를 켤 수 있습니다.",
     "zone_default": "서버 시간대"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "아무에게도 연결되지 않았습니다."
     },
     "error": {
+      "camera_denied": "브라우저가 카메라를 차단하고 있습니다. 켜려면 주소 표시줄에서 허용하세요.",
+      "camera_unavailable": "카메라를 켤 수 없습니다. 다른 프로그램이 사용 중일 수 있습니다.",
       "device_disabled": "웹 전화가 꺼져 있습니다. 관리자에게 켜 달라고 요청하세요.",
       "device_limit": "허용된 만큼의 기기를 이미 사용하고 있습니다. 설정의 내 기기에서 하나를 제거하세요.",
       "device_removed": "이 기기가 제거되었습니다. 여기서 전화를 걸고 받으려면 다시 연결하세요.",
@@ -11425,10 +11431,18 @@
       "not_yet": "VM이 아직 시스템을 확인하지 않았습니다.",
       "read_error": "마지막 확인에서 모두 읽지 못했습니다: {error}",
       "restart": "다시 시작",
+      "restart_held_calls": "통화가 없을 때까지 (마지막 확인 시 {calls}건)",
+      "restart_held_server_update": "NeoPBX가 스스로 업데이트를 마칠 때까지",
+      "restart_held_unknown": "Asterisk가 통화 여부를 알려 주지 않았습니다",
+      "restart_held_updates": "업데이트가 끝날 때까지",
+      "restart_hold": "재시작 대기",
+      "restart_last": "업데이트를 위한 마지막 재시작",
+      "restart_last_waited": "대기 시간",
       "restart_needed": "{packages}에 필요",
       "restart_none": "필요 없음",
+      "restart_since": "재시작 필요 시점",
       "restart_switch": "업데이트에 필요하면 시간대 안에 VM 다시 시작",
-      "restart_switch_hint": "그때 진행 중인 통화가 끝납니다.",
+      "restart_switch_hint": "통화가 없을 때만 재시작합니다. 창 내내 통화가 이어지면 재시작은 다음 창까지 기다립니다.",
       "save": "저장",
       "save_failed": "업데이트 시간대가 바뀌지 않았습니다.",
       "since": "가장 오래된 보안 업데이트 대기 시작",
@@ -11437,7 +11451,10 @@
       "waiting_note": "VM이 몇 초 안에 변경을 적용합니다.",
       "waiting_value": "{all}개, 그중 보안 업데이트 {security}개",
       "window": "업데이트 시간대",
-      "window_hint": "보안 업데이트는 VM 시간대 기준으로 이 시각부터 한 시간 안에 설치됩니다."
+      "window_hint": "보안 업데이트는 이 시각부터 첫 1시간 안에 VM의 시간대로 시작됩니다.",
+      "window_hours": "길이",
+      "window_hours_hint": "업데이트에 필요한 재시작은 통화가 없을 때까지 창 안에서 기다립니다.",
+      "window_hours_value": "{hours}시간"
     },
     "save": "저장",
     "save_failed": "저장하지 못했습니다. 다시 시도하세요.",

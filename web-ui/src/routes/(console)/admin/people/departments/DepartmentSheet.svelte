@@ -67,7 +67,8 @@
 			published: department?.published ?? true,
 			number_range_start: department?.number_range_start ?? '',
 			number_range_end: department?.number_range_end ?? '',
-			hide_number: department?.hide_number ?? false
+			hide_number: department?.hide_number ?? false,
+			video_calls: department?.video_calls ?? true
 		})),
 		validate: (v) => {
 			const problem = rangeProblem(v.number_range_start, v.number_range_end);
@@ -171,6 +172,12 @@
 			bind:checked={form.values.hide_number}
 		/>
 		<LinesThatCannotHide lines={linesThatCannotHide} />
+		<Checkbox
+			label={t('departments.video_calls')}
+			hint={t('departments.video_calls_hint')}
+			error={form.errors.video_calls}
+			bind:checked={form.values.video_calls}
+		/>
 		<FormSection title={t('departments.range_title')}>
 			<p class="note">
 				{multiCompany || locked ? t('departments.range_note_companies') : t('departments.range_note')}

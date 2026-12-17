@@ -85,6 +85,11 @@ type Device struct {
 	// webrtc on and Opus first. No phone of the farm registers there; a
 	// browser does (the browser call tests in calls/browsercalls).
 	WebRTC bool
+	// Video lets a WebRTC device carry video, as a web device of a
+	// department with video calls between colleagues on (#396): its
+	// endpoint offers VP8 and H.264, and the engine marks a call between
+	// two such devices.
+	Video bool
 	// Codecs are the codecs the phone offers, best first, and its
 	// endpoint allows; empty means PCMU and PCMA.
 	Codecs []phonefarm.Codec
@@ -570,6 +575,7 @@ func (p *PBX) deviceConfig(u Extension, d Device) astconf.Device {
 		// phones' G.711 with its Opus module.
 		dev.Transport, dev.WebRTC = astconf.TransportWS, true
 		dev.Codecs = []string{"opus", "ulaw", "alaw"}
+		dev.Video = d.Video
 	}
 	return dev
 }
@@ -632,7 +638,8 @@ func (p *PBX) config(ctx context.Context) (astconf.Config, error) {
 			}
 			seen[d.ID] = true
 			p.devices[d.ID] = d
-			p.Directory.AddDevice(engine.Device{ID: d.ID, ExtensionID: u.ID, Name: u.Name, EmergencyCallerID: d.EmergencyCallerID, Country: d.Country})
+			p.Directory.AddDevice(engine.Device{ID: d.ID, ExtensionID: u.ID, Name: u.Name, EmergencyCallerID: d.EmergencyCallerID, Country: d.Country,
+				Video: d.WebRTC && d.Video})
 			ad := p.deviceConfig(u, d)
 			if d.Mailbox {
 				ad.Mailbox = u.Number + "@" + astconf.MailboxContext

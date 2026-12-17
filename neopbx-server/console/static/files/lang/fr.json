@@ -759,7 +759,7 @@
     "one_department": "En mode multi-entreprise, chaque compte appartient à un seul service.",
     "only_owner_assigns": "Seul le propriétaire peut attribuer et retirer les rôles système.",
     "os_not_here": "Les mises à jour du système ne se règlent ici que sur l'image VM.",
-    "os_window_invalid": "La plage commence à une heure pleine de 0 à 23.",
+    "os_window_invalid": "La fenêtre de mise à jour commence à une heure pile de 0 à 23 et dure de 1 à 8 heures.",
     "outbound_calls_invalid": "Les appels sortants sont all, national ou internal.",
     "outside_lines_full": "Le serveur accepte au plus 32 lignes extérieures différentes (un préfixe, les chiffres qu'une règle retire et ce qu'elle met devant), pour pouvoir passer des appels d'urgence même en panne. Utilisez la ligne d'une règle existante.",
     "own_membership": "Vous ne pouvez pas modifier votre propre appartenance au service.",
@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Ajouter une personne",
       "audio": "Audio",
+      "camera": "Caméra",
+      "camera_own": "Votre caméra",
       "controls": "Commandes de l’appel",
       "duration": "Durée de l’appel",
       "ended_after": "Appel terminé après {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Impossible de rechercher les comptes.",
     "time_zone": "Fuseau horaire",
     "time_zone_hint": "Pour les horaires d'ouverture et les rapports de ce service.",
+    "video_calls": "Appels vidéo entre collègues",
+    "video_calls_hint": "Ses membres peuvent allumer leur caméra lors d'un appel entre deux téléphones web ou applications.",
     "zone_default": "Fuseau horaire du serveur"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Personne n'a pu être joint."
     },
     "error": {
+      "camera_denied": "Le navigateur bloque la caméra. Autorisez-la dans la barre d'adresse pour l'allumer.",
+      "camera_unavailable": "La caméra n'a pas pu être allumée. Un autre programme l'utilise peut-être.",
       "device_disabled": "Votre téléphone web est désactivé. Demandez à un administrateur de l'activer.",
       "device_limit": "Vous utilisez déjà autant d'appareils que permis. Retirez-en un sous Vos appareils dans les réglages.",
       "device_removed": "Cet appareil a été supprimé. Reconnectez-vous pour passer et recevoir des appels ici.",
@@ -11425,10 +11431,18 @@
       "not_yet": "La VM n'a pas encore vérifié son système.",
       "read_error": "La dernière vérification n'a pas pu tout lire : {error}",
       "restart": "Redémarrage",
+      "restart_held_calls": "Jusqu'à ce qu'aucun appel ne soit en cours ({calls} au dernier contrôle)",
+      "restart_held_server_update": "Jusqu'à ce que NeoPBX se soit mis à jour",
+      "restart_held_unknown": "Asterisk n'a pas indiqué si des appels sont en cours",
+      "restart_held_updates": "Jusqu'à la fin des mises à jour",
+      "restart_hold": "Le redémarrage attend",
+      "restart_last": "Dernier redémarrage pour les mises à jour",
+      "restart_last_waited": "A attendu",
       "restart_needed": "Nécessaire pour {packages}",
       "restart_none": "Pas nécessaire",
+      "restart_since": "Redémarrage nécessaire depuis",
       "restart_switch": "Redémarrer la VM dans la plage quand une mise à jour le demande",
-      "restart_switch_hint": "Les appels en cours se terminent alors.",
+      "restart_switch_hint": "Seulement quand aucun appel n'est en cours. Si des appels durent toute la fenêtre, le redémarrage attend la suivante.",
       "save": "Enregistrer",
       "save_failed": "La plage de mise à jour n'a pas changé.",
       "since": "Plus ancienne mise à jour de sécurité en attente depuis",
@@ -11437,7 +11451,10 @@
       "waiting_note": "La VM applique la modification en quelques secondes.",
       "waiting_value": "{all}, dont {security} de sécurité",
       "window": "Plage de mise à jour",
-      "window_hint": "Les mises à jour de sécurité s'installent dans l'heure qui suit cette heure, dans le fuseau horaire de la VM."
+      "window_hint": "Les mises à jour de sécurité démarrent dans la première heure à partir de cette heure, dans le fuseau horaire de la VM.",
+      "window_hours": "Durée",
+      "window_hours_hint": "Un redémarrage requis par une mise à jour attend dans la fenêtre jusqu'à ce qu'aucun appel ne soit en cours.",
+      "window_hours_value": "{hours} h"
     },
     "save": "Enregistrer",
     "save_failed": "Impossible d'enregistrer. Réessayez.",

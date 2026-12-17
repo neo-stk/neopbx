@@ -759,7 +759,7 @@
     "one_department": "Moniyritystilassa kukin tili kuuluu yhteen osastoon.",
     "only_owner_assigns": "Vain omistaja voi myöntää ja poistaa järjestelmärooleja.",
     "os_not_here": "Järjestelmäpäivitykset asetetaan täällä vain VM-levykuvassa.",
-    "os_window_invalid": "Ikkuna alkaa tasatunnilta 0–23.",
+    "os_window_invalid": "Päivitysikkuna alkaa tasatunnilla 0–23 ja kestää 1–8 tuntia.",
     "outbound_calls_invalid": "Lähtevät puhelut ovat all, national tai internal.",
     "outside_lines_full": "Palvelin hyväksyy enintään 32 eri ulkolinjaa (etuliite, säännön poistamat numerot ja mitä se lisää eteen), jotta se voi soittaa hätäpuheluita myös vikatilassa. Käytä olemassa olevan säännön linjaa.",
     "own_membership": "Et voi muuttaa omaa osastojäsenyyttäsi.",
@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Lisää henkilö",
       "audio": "Ääni",
+      "camera": "Kamera",
+      "camera_own": "Oma kamerasi",
       "controls": "Puhelun painikkeet",
       "duration": "Puhelun kesto",
       "ended_after": "Puhelu päättyi, kesto {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Tilejä ei voitu hakea.",
     "time_zone": "Aikavyöhyke",
     "time_zone_hint": "Osaston aukioloaikoja ja raportteja varten.",
+    "video_calls": "Videopuhelut kollegoiden kesken",
+    "video_calls_hint": "Sen henkilöt voivat laittaa kameran päälle kahden verkkopuhelimen tai sovelluksen välisessä puhelussa.",
     "zone_default": "Palvelimen aikavyöhyke"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Ketään ei tavoitettu."
     },
     "error": {
+      "camera_denied": "Selain estää kameran. Salli se osoiterivillä, jotta voit laittaa sen päälle.",
+      "camera_unavailable": "Kameraa ei voitu laittaa päälle. Ehkä toinen ohjelma käyttää sitä.",
       "device_disabled": "Selainpuhelimesi on pois päältä. Pyydä ylläpitäjää kytkemään se päälle.",
       "device_limit": "Käytät jo niin monta laitetta kuin saat. Poista yksi asetusten kohdassa Omat laitteet.",
       "device_removed": "Tämä laite poistettiin. Yhdistä uudelleen, jotta voit soittaa ja vastata puheluihin täällä.",
@@ -11425,10 +11431,18 @@
       "not_yet": "VM ei ole vielä tarkistanut järjestelmäänsä.",
       "read_error": "Viimeisin tarkistus ei voinut lukea kaikkea: {error}",
       "restart": "Uudelleenkäynnistys",
+      "restart_held_calls": "Kunnes yhtään puhelua ei ole käynnissä ({calls} viimeisimmässä tarkistuksessa)",
+      "restart_held_server_update": "Kunnes NeoPBX on päivittänyt itsensä",
+      "restart_held_unknown": "Asterisk ei kertonut, onko puheluita käynnissä",
+      "restart_held_updates": "Kunnes päivitykset ovat valmiit",
+      "restart_hold": "Uudelleenkäynnistys odottaa",
+      "restart_last": "Viimeisin uudelleenkäynnistys päivityksiä varten",
+      "restart_last_waited": "Odotti",
       "restart_needed": "Tarvitaan: {packages}",
       "restart_none": "Ei tarvita",
+      "restart_since": "Uudelleenkäynnistys tarpeen alkaen",
       "restart_switch": "Käynnistä VM uudelleen ikkunassa, kun päivitys sitä vaatii",
-      "restart_switch_hint": "Käynnissä olevat puhelut päättyvät silloin.",
+      "restart_switch_hint": "Vasta kun yhtään puhelua ei ole käynnissä. Jos puheluita on koko ikkunan ajan, uudelleenkäynnistys odottaa seuraavaa.",
       "save": "Tallenna",
       "save_failed": "Päivitysikkuna ei muuttunut.",
       "since": "Vanhin tietoturvapäivitys odottanut alkaen",
@@ -11437,7 +11451,10 @@
       "waiting_note": "VM tekee muutoksen muutamassa sekunnissa.",
       "waiting_value": "{all}, joista {security} tietoturvapäivityksiä",
       "window": "Päivitysikkuna",
-      "window_hint": "Tietoturvapäivitykset asennetaan tästä ajasta alkavan tunnin aikana VM:n aikavyöhykkeellä."
+      "window_hint": "Tietoturvapäivitykset alkavat ensimmäisen tunnin aikana tästä ajasta, VM:n aikavyöhykkeellä.",
+      "window_hours": "Kesto",
+      "window_hours_hint": "Päivityksen vaatima uudelleenkäynnistys odottaa ikkunassa, kunnes yhtään puhelua ei ole käynnissä.",
+      "window_hours_value": "{hours} t"
     },
     "save": "Tallenna",
     "save_failed": "Tallennus ei onnistunut. Yritä uudelleen.",

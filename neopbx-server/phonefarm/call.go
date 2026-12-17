@@ -807,6 +807,18 @@ func (c *Call) CancelReason() string {
 	return c.cancelReason
 }
 
+// OfferSDP is the SDP of the INVITE an incoming call came with: what the
+// server offered this phone, every media line included. "" for a call the
+// phone placed.
+func (c *Call) OfferSDP() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.invite == nil || !c.incoming {
+		return ""
+	}
+	return string(c.invite.Body())
+}
+
 // Header returns the first value of a SIP header: from the INVITE for an
 // incoming call, from the newest response for an outgoing call.
 func (c *Call) Header(name string) string {

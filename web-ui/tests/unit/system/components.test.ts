@@ -245,7 +245,7 @@ describe("the VM image's own system on the updates tab", () => {
 	const appliance = { ...updates.data, install_kind: 'appliance', key_configured: true };
 	const os = {
 		available: true,
-		settings: { window_start: 3, restart: true },
+		settings: { window_start: 3, window_hours: 3, restart: true },
 		waiting: false,
 		status: {
 			at: '2026-12-17T03:20:00Z',
@@ -256,6 +256,14 @@ describe("the VM image's own system on the updates tab", () => {
 			last_run: '2026-12-17T03:12:00Z',
 			restart_needed: true,
 			restart_packages: ['linux-image-amd64'],
+			restart_since: '2026-12-16T03:40:00Z',
+			restart_hold: { at: '2026-12-17T05:55:00Z', reason: 'calls', calls: 2, since: '2026-12-17T03:30:00Z' },
+			last_restart: {
+				at: '2026-12-12T05:30:00Z',
+				packages: ['linux-image-amd64'],
+				needed_since: '2026-12-11T03:20:00Z',
+				held_since: '2026-12-11T03:30:00Z'
+			},
 			clock_synced: false,
 			journal_bytes: 1048576,
 			error: ''
@@ -267,11 +275,17 @@ describe("the VM image's own system on the updates tab", () => {
 		server.reply('GET /api/system/os', ok(os));
 		server.reply('PUT /api/system/os', {
 			status: 202,
-			body: { success: true, data: { ...os, waiting: true, settings: { window_start: 1, restart: false } } }
+			body: {
+				success: true,
+				data: { ...os, waiting: true, settings: { window_start: 1, window_hours: 3, restart: false } }
+			}
 		});
 		render(UpdatesTab);
 		expect(await screen.findByText('3, 2 of them security updates')).toBeInTheDocument();
 		expect(screen.getByText('Needed for linux-image-amd64')).toBeInTheDocument();
+		expect(screen.getByText('Until no call is up (2 at the last check)')).toBeInTheDocument();
+		expect(screen.getByText('Waited for')).toBeInTheDocument();
+		expect(screen.getByText('1 day 2 hr')).toBeInTheDocument();
 		expect(screen.getByText('Not synced')).toBeInTheDocument();
 		const save = screen.getByRole('button', { name: 'Save' });
 		expect(save).toBeDisabled();
@@ -282,6 +296,31 @@ describe("the VM image's own system on the updates tab", () => {
 			expect(server.posted('PUT /api/system/os')).toEqual([{ window_start: 1, restart: false }])
 		);
 		expect(await screen.findByText('The VM carries the change out within seconds.')).toBeInTheDocument();
+	});
+
+	test('sends a longer window alone, and says when a restart waits for NeoPBX to update itself', async () => {
+		const held = {
+			...os.status,
+			last_restart: null,
+			restart_hold: {
+				at: '2026-12-17T03:10:00Z',
+				reason: 'server_update',
+				calls: 0,
+				since: '2026-12-17T03:10:00Z'
+			}
+		};
+		server.reply('GET /api/system/updates', ok(appliance));
+		server.reply('GET /api/system/os', ok({ ...os, status: held }));
+		server.reply('PUT /api/system/os', {
+			status: 202,
+			body: { success: true, data: { ...os, waiting: true } }
+		});
+		render(UpdatesTab);
+		expect(await screen.findByText('Until NeoPBX has updated itself')).toBeInTheDocument();
+		expect(screen.queryByText('Last restart for updates')).not.toBeInTheDocument();
+		await fireEvent.change(screen.getByLabelText(/^Length/), { target: { value: '5' } });
+		await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+		await waitFor(() => expect(server.posted('PUT /api/system/os')).toEqual([{ window_hours: 5 }]));
 	});
 
 	test('says when the VM has not checked its system yet', async () => {

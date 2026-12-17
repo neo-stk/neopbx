@@ -88,3 +88,17 @@ export interface CallFeatures {
 	/** Take as fax: an answered call from outside, for a person with a fax box of their own */
 	takeFax?: boolean;
 }
+
+/**
+ * The pictures of a call between two web devices that may carry video
+ * (#396): the camera toggle next to Mute, the far picture large and the
+ * own small in a corner.
+ */
+export interface VideoView {
+	/** The person's camera is on */
+	on: boolean;
+	/** The camera is being turned on or off */
+	busy: boolean;
+	own: MediaStream | null;
+	far: MediaStream | null;
+}

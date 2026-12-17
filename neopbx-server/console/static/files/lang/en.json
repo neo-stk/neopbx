@@ -759,7 +759,7 @@
     "one_department": "In multi-company mode an account belongs to one department.",
     "only_owner_assigns": "Only the owner gives and takes system roles.",
     "os_not_here": "The system's updates are set here on the VM image only.",
-    "os_window_invalid": "The update window starts at a full hour from 0 to 23.",
+    "os_window_invalid": "The update window starts at a full hour from 0 to 23 and lasts 1 to 8 hours.",
     "outbound_calls_invalid": "Outbound calls are all, national or internal.",
     "outside_lines_full": "The server takes at most 32 different outside lines (a prefix, the digits a rule takes off and what it puts in front), so it can still place emergency calls when it is down. Use the line of an existing rule.",
     "own_membership": "You cannot change your own membership.",
@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Add person",
       "audio": "Audio",
+      "camera": "Camera",
+      "camera_own": "Your camera",
       "controls": "Call controls",
       "duration": "Call duration",
       "ended_after": "Call ended after {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Could not search the accounts.",
     "time_zone": "Time zone",
     "time_zone_hint": "For office hours and reports of this department.",
+    "video_calls": "Video calls between colleagues",
+    "video_calls_hint": "Its people may turn their camera on in a call between two web callers or apps.",
     "zone_default": "Server time zone"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Nobody could be reached."
     },
     "error": {
+      "camera_denied": "The browser blocks the camera. Allow it in the address bar to turn it on.",
+      "camera_unavailable": "The camera could not be turned on. Another program may be using it.",
       "device_disabled": "Your web caller is switched off. Ask an administrator to switch it on.",
       "device_limit": "You already use as many devices as you may. Remove one under Your devices in the settings.",
       "device_removed": "This device was removed. Connect again to make and take calls here.",
@@ -11425,10 +11431,18 @@
       "not_yet": "The VM has not checked its system yet.",
       "read_error": "The last check could not read everything: {error}",
       "restart": "Restart",
+      "restart_held_calls": "Until no call is up ({calls} at the last check)",
+      "restart_held_server_update": "Until NeoPBX has updated itself",
+      "restart_held_unknown": "Asterisk did not say whether calls are up",
+      "restart_held_updates": "Until the updates finish",
+      "restart_hold": "Restart waits",
+      "restart_last": "Last restart for updates",
+      "restart_last_waited": "Waited for",
       "restart_needed": "Needed for {packages}",
       "restart_none": "Not needed",
+      "restart_since": "Restart needed since",
       "restart_switch": "Restart the VM in the window when an update needs it",
-      "restart_switch_hint": "Calls that are up end then.",
+      "restart_switch_hint": "Only once no call is up. When calls stay up the whole window, the restart waits for the next one.",
       "save": "Save",
       "save_failed": "The update window did not change.",
       "since": "Oldest security update waiting since",
@@ -11437,7 +11451,10 @@
       "waiting_note": "The VM carries the change out within seconds.",
       "waiting_value": "{all}, {security} of them security updates",
       "window": "Update window",
-      "window_hint": "Security updates install in the hour from this time, in the VM's time zone."
+      "window_hint": "Security updates start in the first hour from this time, in the VM's time zone.",
+      "window_hours": "Length",
+      "window_hours_hint": "A restart an update needs waits in the window until no call is up.",
+      "window_hours_value": "{hours} h"
     },
     "save": "Save",
     "save_failed": "Could not save. Try again.",

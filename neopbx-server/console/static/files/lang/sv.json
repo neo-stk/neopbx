@@ -759,7 +759,7 @@
     "one_department": "I flerföretagsläget tillhör varje konto en enda avdelning.",
     "only_owner_assigns": "Bara ägaren kan tilldela och ta bort systemroller.",
     "os_not_here": "Systemuppdateringar ställs här bara in på VM-avbildningen.",
-    "os_window_invalid": "Fönstret börjar på en hel timme från 0 till 23.",
+    "os_window_invalid": "Uppdateringsfönstret börjar på en hel timme från 0 till 23 och varar 1 till 8 timmar.",
     "outbound_calls_invalid": "Utgående samtal är all, national eller internal.",
     "outside_lines_full": "Servern tar högst 32 olika linjeprefix (ett prefix, siffrorna en regel tar bort och det den sätter framför), så att den kan ringa nödsamtal även när den är nere. Använd linjen från en befintlig regel.",
     "own_membership": "Du kan inte ändra ditt eget medlemskap i avdelningen.",
@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Lägg till person",
       "audio": "Ljud",
+      "camera": "Kamera",
+      "camera_own": "Din kamera",
       "controls": "Samtalsknappar",
       "duration": "Samtalets längd",
       "ended_after": "Samtalet avslutades efter {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Det gick inte att söka bland kontona.",
     "time_zone": "Tidszon",
     "time_zone_hint": "För öppettider och rapporter för avdelningen.",
+    "video_calls": "Videosamtal mellan kollegor",
+    "video_calls_hint": "Dess personer kan slå på kameran i ett samtal mellan två webbtelefoner eller appar.",
     "zone_default": "Serverns tidszon"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Ingen kunde nås."
     },
     "error": {
+      "camera_denied": "Webbläsaren blockerar kameran. Tillåt den i adressfältet för att slå på den.",
+      "camera_unavailable": "Kameran kunde inte slås på. Ett annat program kanske använder den.",
       "device_disabled": "Din webbtelefon är avstängd. Be en administratör att slå på den.",
       "device_limit": "Du använder redan så många enheter som du får. Ta bort en under Dina enheter i inställningarna.",
       "device_removed": "Den här enheten togs bort. Anslut igen för att ringa och ta emot samtal här.",
@@ -11425,10 +11431,18 @@
       "not_yet": "VM:en har inte kontrollerat sitt system än.",
       "read_error": "Den senaste kontrollen kunde inte läsa allt: {error}",
       "restart": "Omstart",
+      "restart_held_calls": "Tills inget samtal pågår ({calls} vid senaste kontrollen)",
+      "restart_held_server_update": "Tills NeoPBX har uppdaterat sig själv",
+      "restart_held_unknown": "Asterisk sa inte om samtal pågår",
+      "restart_held_updates": "Tills uppdateringarna är klara",
+      "restart_hold": "Omstart väntar",
+      "restart_last": "Senaste omstart för uppdateringar",
+      "restart_last_waited": "Väntade",
       "restart_needed": "Behövs för {packages}",
       "restart_none": "Behövs inte",
+      "restart_since": "Omstart behövs sedan",
       "restart_switch": "Starta om VM:en i fönstret när en uppdatering behöver det",
-      "restart_switch_hint": "Pågående samtal avslutas då.",
+      "restart_switch_hint": "Bara när inget samtal pågår. Pågår samtal hela fönstret väntar omstarten till nästa.",
       "save": "Spara",
       "save_failed": "Uppdateringsfönstret ändrades inte.",
       "since": "Äldsta säkerhetsuppdatering väntar sedan",
@@ -11437,7 +11451,10 @@
       "waiting_note": "VM:en genomför ändringen inom några sekunder.",
       "waiting_value": "{all}, varav {security} säkerhetsuppdateringar",
       "window": "Uppdateringsfönster",
-      "window_hint": "Säkerhetsuppdateringar installeras under timmen från den här tiden, i VM:ens tidszon."
+      "window_hint": "Säkerhetsuppdateringar startar under den första timmen från den här tiden, i VM:ens tidszon.",
+      "window_hours": "Längd",
+      "window_hours_hint": "En omstart som en uppdatering behöver väntar i fönstret tills inget samtal pågår.",
+      "window_hours_value": "{hours} h"
     },
     "save": "Spara",
     "save_failed": "Det gick inte att spara. Försök igen.",

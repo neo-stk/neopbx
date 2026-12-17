@@ -12,7 +12,7 @@
  * backup.restore. Shapes as in openapi.json (UpdateStatus, UpdateSettings,
  * StorageReport, StorageThresholds, AlertSettings, MailTemplateItemPage,
  * MailTemplate, MailPreview, ParameterPage, Standby, SSHStatus, SSHKey,
- * OSView, OSStatusView, OSSettings).
+ * OSView, OSStatusView, OSSettings, OSRestartHold, OSRestart).
  */
 
 import * as v from 'valibot';
@@ -125,8 +125,28 @@ export function switchSSHOff(): Promise<SSHStatus> {
 	return api(wrapped(SSHStatus), '/api/system/ssh', { method: 'DELETE' });
 }
 /** The VM image's own system (docs/vm-image.md): Debian's updates and the update window */
-export const OSSettings = v.object({ window_start: v.number(), restart: v.boolean() });
+export const OSSettings = v.object({
+	window_start: v.number(),
+	window_hours: v.number(),
+	restart: v.boolean()
+});
 export type OSSettings = v.InferOutput<typeof OSSettings>;
+/** Why the restart an update needs let the window pass: calls up, Asterisk did not say, the updates still ran */
+export const OSRestartHold = v.object({
+	at: v.string(),
+	reason: v.picklist(['calls', 'calls_unknown', 'updates_running', 'server_update']),
+	calls: v.number(),
+	since: v.string()
+});
+export type OSRestartHold = v.InferOutput<typeof OSRestartHold>;
+/** The VM image's last restart for updates */
+export const OSRestart = v.object({
+	at: v.string(),
+	packages: v.array(v.string()),
+	needed_since: v.nullable(v.string()),
+	held_since: v.nullable(v.string())
+});
+export type OSRestart = v.InferOutput<typeof OSRestart>;
 export const OSStatusView = v.object({
 	at: v.string(),
 	updates: v.number(),
@@ -136,6 +156,9 @@ export const OSStatusView = v.object({
 	last_run: v.nullable(v.string()),
 	restart_needed: v.boolean(),
 	restart_packages: v.array(v.string()),
+	restart_since: v.nullable(v.string()),
+	restart_hold: v.nullable(OSRestartHold),
+	last_restart: v.nullable(OSRestart),
 	clock_synced: v.boolean(),
 	journal_bytes: v.number(),
 	error: v.string()

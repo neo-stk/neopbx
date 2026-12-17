@@ -759,7 +759,7 @@
     "one_department": "V režimu více firem patří každý účet do jediného oddělení.",
     "only_owner_assigns": "Systémové role může přidělovat a odebírat pouze vlastník.",
     "os_not_here": "Aktualizace systému se zde nastavují jen na obrazu VM.",
-    "os_window_invalid": "Okno začíná v celou hodinu od 0 do 23.",
+    "os_window_invalid": "Okno aktualizací začíná v celou hodinu od 0 do 23 a trvá 1 až 8 hodin.",
     "outbound_calls_invalid": "Odchozí hovory jsou all, national nebo internal.",
     "outside_lines_full": "Server přijme nejvýše 32 různých předvoleb linky (předvolba, číslice, které pravidlo odebere, a co předřadí), aby i při výpadku mohl volat tísňové služby. Použijte linku existujícího pravidla.",
     "own_membership": "Vlastní členství v oddělení nemůžete změnit.",
@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Přidat osobu",
       "audio": "Zvuk",
+      "camera": "Kamera",
+      "camera_own": "Vaše kamera",
       "controls": "Ovládání hovoru",
       "duration": "Délka hovoru",
       "ended_after": "Hovor skončil po {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Účty se nepodařilo prohledat.",
     "time_zone": "Časové pásmo",
     "time_zone_hint": "Pro otevírací dobu a přehledy tohoto oddělení.",
+    "video_calls": "Videohovory mezi kolegy",
+    "video_calls_hint": "Jeho lidé mohou zapnout kameru při hovoru mezi dvěma webovými telefony nebo aplikacemi.",
     "zone_default": "Časové pásmo serveru"
   },
   "desktop": {
@@ -10885,6 +10889,8 @@
       "unavailable": "Nikoho se nepodařilo zastihnout."
     },
     "error": {
+      "camera_denied": "Prohlížeč blokuje kameru. Povolte ji v adresním řádku, abyste ji mohli zapnout.",
+      "camera_unavailable": "Kameru se nepodařilo zapnout. Možná ji používá jiný program.",
       "device_disabled": "Tvůj webový telefon je vypnutý. Požádej správce, aby ho zapnul.",
       "device_limit": "Už používáte tolik zařízení, kolik smíte. Odeberte jedno v nastavení v části Vaše zařízení.",
       "device_removed": "Toto zařízení bylo odebráno. Připojte se znovu, abyste zde mohli volat a přijímat hovory.",
@@ -11427,10 +11433,18 @@
       "not_yet": "VM svůj systém ještě nezkontrolovala.",
       "read_error": "Poslední kontrola nemohla vše přečíst: {error}",
       "restart": "Restart",
+      "restart_held_calls": "Dokud neprobíhá žádný hovor (při poslední kontrole {calls})",
+      "restart_held_server_update": "Dokud se NeoPBX neaktualizuje",
+      "restart_held_unknown": "Asterisk neuvedl, zda probíhají hovory",
+      "restart_held_updates": "Dokud aktualizace neskončí",
+      "restart_hold": "Restart čeká",
+      "restart_last": "Poslední restart kvůli aktualizacím",
+      "restart_last_waited": "Čekal",
       "restart_needed": "Nutný kvůli {packages}",
       "restart_none": "Není nutný",
+      "restart_since": "Restart potřeba od",
       "restart_switch": "Restartovat VM v okně, když to aktualizace potřebuje",
-      "restart_switch_hint": "Probíhající hovory pak skončí.",
+      "restart_switch_hint": "Až když neprobíhá žádný hovor. Pokud hovory trvají celé okno, restart počká na další.",
       "save": "Uložit",
       "save_failed": "Okno aktualizací se nezměnilo.",
       "since": "Nejstarší bezpečnostní aktualizace čeká od",
@@ -11439,7 +11453,10 @@
       "waiting_note": "VM změnu provede během několika sekund.",
       "waiting_value": "{all}, z toho {security} bezpečnostních",
       "window": "Okno aktualizací",
-      "window_hint": "Bezpečnostní aktualizace se instalují v hodině od tohoto času, v časovém pásmu VM."
+      "window_hint": "Bezpečnostní aktualizace začínají v první hodině od tohoto času, v časovém pásmu VM.",
+      "window_hours": "Délka",
+      "window_hours_hint": "Restart, který aktualizace potřebuje, čeká v okně, dokud neprobíhá žádný hovor.",
+      "window_hours_value": "{hours} h"
     },
     "save": "Uložit",
     "save_failed": "Uložení se nezdařilo. Zkuste to znovu.",

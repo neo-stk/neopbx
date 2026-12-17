@@ -103,6 +103,11 @@ export class DemoSession implements SipSession {
 	async replaceTrack() {
 		this.did.push('replace-track');
 	}
+	/** The stand-in call takes the camera like a real one between two web devices */
+	async setVideo(track: MediaStreamTrack | null) {
+		this.did.push(track ? 'video-on' : 'video-off');
+		return true;
+	}
 	peerConnection() {
 		return {
 			iceConnectionState: 'connected',
@@ -208,6 +213,10 @@ class DemoMedia implements Media {
 	}
 	streamOf() {
 		return new DemoStream() as unknown as MediaStream;
+	}
+	/** The stand-in camera: the real one where the browser lets the page have it */
+	camera() {
+		return navigator.mediaDevices.getUserMedia({ audio: false, video: true });
 	}
 	async devices() {
 		return {

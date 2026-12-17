@@ -759,7 +759,7 @@
     "one_department": "Több cég módban egy fiók csak egy részleghez tartozhat.",
     "only_owner_assigns": "Rendszerszerepkört csak a tulajdonos adhat vagy vonhat vissza.",
     "os_not_here": "A rendszerfrissítések itt csak a VM-lemezképen állíthatók.",
-    "os_window_invalid": "Az ablak egész órakor kezdődik 0 és 23 között.",
+    "os_window_invalid": "A frissítési ablak egész órakor kezdődik 0 és 23 között, és 1–8 óráig tart.",
     "outbound_calls_invalid": "A kimenő hívások all, national vagy internal.",
     "outside_lines_full": "A szerver legfeljebb 32 különböző külső vonalat fogad el (előtag, a szabály által levágott számjegyek és amit elé tesz), hogy leállás közben is tudjon segélyhívást indítani. Használja egy meglévő szabály vonalát.",
     "own_membership": "Nem módosíthatod a saját részlegtagságodat.",
@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Személy hozzáadása",
       "audio": "Hang",
+      "camera": "Kamera",
+      "camera_own": "A kamerád",
       "controls": "Hívásvezérlők",
       "duration": "Hívás hossza",
       "ended_after": "A hívás véget ért, időtartam: {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "A fiókokban nem sikerült keresni.",
     "time_zone": "Időzóna",
     "time_zone_hint": "A részleg nyitvatartásához és jelentéseihez.",
+    "video_calls": "Videohívások a kollégák között",
+    "video_calls_hint": "Az emberei bekapcsolhatják a kamerájukat két webes telefon vagy alkalmazás közötti hívásban.",
     "zone_default": "A szerver időzónája"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Senkit sem lehetett elérni."
     },
     "error": {
+      "camera_denied": "A böngésző letiltja a kamerát. Engedélyezd a címsorban a bekapcsoláshoz.",
+      "camera_unavailable": "A kamerát nem sikerült bekapcsolni. Lehet, hogy egy másik program használja.",
       "device_disabled": "A webes telefonod ki van kapcsolva. Kérd meg egy rendszergazdát, hogy kapcsolja be.",
       "device_limit": "Már annyi eszközt használsz, amennyit szabad. Távolíts el egyet a beállítások Saját eszközök részében.",
       "device_removed": "Ez az eszköz el lett távolítva. Csatlakozzon újra, ha innen szeretne hívásokat indítani és fogadni.",
@@ -11425,10 +11431,18 @@
       "not_yet": "A VM még nem ellenőrizte a rendszerét.",
       "read_error": "Az utolsó ellenőrzés nem tudott mindent elolvasni: {error}",
       "restart": "Újraindítás",
+      "restart_held_calls": "Amíg nincs folyamatban hívás (a legutóbbi ellenőrzéskor {calls})",
+      "restart_held_server_update": "Amíg a NeoPBX frissíti magát",
+      "restart_held_unknown": "Az Asterisk nem jelezte, hogy vannak-e folyamatban hívások",
+      "restart_held_updates": "Amíg a frissítések be nem fejeződnek",
+      "restart_hold": "Újraindítás vár",
+      "restart_last": "Legutóbbi újraindítás frissítések miatt",
+      "restart_last_waited": "Várakozott",
       "restart_needed": "Szükséges ehhez: {packages}",
       "restart_none": "Nem szükséges",
+      "restart_since": "Újraindítás szükséges ekkor óta",
       "restart_switch": "A VM újraindítása az ablakban, ha egy frissítés megkívánja",
-      "restart_switch_hint": "A folyamatban lévő hívások ekkor véget érnek.",
+      "restart_switch_hint": "Csak ha nincs folyamatban hívás. Ha az egész ablak alatt vannak hívások, az újraindítás a következőre vár.",
       "save": "Mentés",
       "save_failed": "A frissítési ablak nem változott.",
       "since": "A legrégebbi biztonsági frissítés vár ekkor óta",
@@ -11437,7 +11451,10 @@
       "waiting_note": "A VM néhány másodpercen belül végrehajtja a módosítást.",
       "waiting_value": "{all}, ebből {security} biztonsági",
       "window": "Frissítési ablak",
-      "window_hint": "A biztonsági frissítések az ettől az időponttól számított órában települnek, a VM időzónájában."
+      "window_hint": "A biztonsági frissítések ettől az időponttól számított első órában indulnak, a VM időzónájában.",
+      "window_hours": "Időtartam",
+      "window_hours_hint": "A frissítéshez szükséges újraindítás az ablakban vár, amíg nincs folyamatban hívás.",
+      "window_hours_value": "{hours} óra"
     },
     "save": "Mentés",
     "save_failed": "Nem sikerült menteni. Próbáld újra.",

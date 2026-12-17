@@ -759,7 +759,7 @@
     "one_department": "Dalam mode multi-perusahaan, setiap akun tergabung dalam satu departemen.",
     "only_owner_assigns": "Hanya pemilik yang dapat menetapkan dan mencabut peran sistem.",
     "os_not_here": "Pembaruan sistem diatur di sini hanya pada image VM.",
-    "os_window_invalid": "Jendela dimulai pada jam penuh dari 0 sampai 23.",
+    "os_window_invalid": "Jendela pembaruan dimulai pada jam penuh dari 0 sampai 23 dan berlangsung 1 sampai 8 jam.",
     "outbound_calls_invalid": "Panggilan keluar adalah all, national, atau internal.",
     "outside_lines_full": "Server menerima paling banyak 32 saluran luar yang berbeda (awalan, digit yang dihapus aturan, dan yang ditambahkan di depannya), agar tetap bisa melakukan panggilan darurat saat mati. Gunakan saluran aturan yang sudah ada.",
     "own_membership": "Anda tidak dapat mengubah keanggotaan departemen Anda sendiri.",
@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Tambah orang",
       "audio": "Audio",
+      "camera": "Kamera",
+      "camera_own": "Kamera Anda",
       "controls": "Kontrol panggilan",
       "duration": "Durasi panggilan",
       "ended_after": "Panggilan berakhir setelah {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Akun tidak dapat dicari.",
     "time_zone": "Zona waktu",
     "time_zone_hint": "Untuk jam kerja dan laporan departemen ini.",
+    "video_calls": "Panggilan video antar rekan kerja",
+    "video_calls_hint": "Orang-orangnya dapat menyalakan kamera dalam panggilan antara dua telepon web atau aplikasi.",
     "zone_default": "Zona waktu server"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Tidak ada yang bisa dihubungi."
     },
     "error": {
+      "camera_denied": "Browser memblokir kamera. Izinkan di bilah alamat untuk menyalakannya.",
+      "camera_unavailable": "Kamera tidak dapat dinyalakan. Mungkin program lain sedang menggunakannya.",
       "device_disabled": "Telepon web Anda dimatikan. Minta administrator untuk menyalakannya.",
       "device_limit": "Anda sudah memakai perangkat sebanyak yang diizinkan. Hapus satu di Perangkat Anda pada pengaturan.",
       "device_removed": "Perangkat ini telah dihapus. Hubungkan kembali untuk melakukan dan menerima panggilan di sini.",
@@ -11425,10 +11431,18 @@
       "not_yet": "VM belum memeriksa sistemnya.",
       "read_error": "Pemeriksaan terakhir tidak bisa membaca semuanya: {error}",
       "restart": "Mulai ulang",
+      "restart_held_calls": "Sampai tidak ada panggilan yang berlangsung ({calls} saat pemeriksaan terakhir)",
+      "restart_held_server_update": "Sampai NeoPBX selesai memperbarui dirinya",
+      "restart_held_unknown": "Asterisk tidak memberi tahu apakah ada panggilan yang berlangsung",
+      "restart_held_updates": "Sampai pembaruan selesai",
+      "restart_hold": "Mulai ulang menunggu",
+      "restart_last": "Mulai ulang terakhir untuk pembaruan",
+      "restart_last_waited": "Menunggu",
       "restart_needed": "Diperlukan untuk {packages}",
       "restart_none": "Tidak diperlukan",
+      "restart_since": "Perlu mulai ulang sejak",
       "restart_switch": "Mulai ulang VM di jendela saat pembaruan memerlukannya",
-      "restart_switch_hint": "Panggilan yang berlangsung berakhir saat itu.",
+      "restart_switch_hint": "Hanya saat tidak ada panggilan yang berlangsung. Jika panggilan berlangsung sepanjang jendela, mulai ulang menunggu jendela berikutnya.",
       "save": "Simpan",
       "save_failed": "Jendela pembaruan tidak berubah.",
       "since": "Pembaruan keamanan tertua menunggu sejak",
@@ -11437,7 +11451,10 @@
       "waiting_note": "VM menjalankan perubahan dalam beberapa detik.",
       "waiting_value": "{all}, {security} di antaranya pembaruan keamanan",
       "window": "Jendela pembaruan",
-      "window_hint": "Pembaruan keamanan dipasang dalam satu jam sejak waktu ini, di zona waktu VM."
+      "window_hint": "Pembaruan keamanan dimulai pada jam pertama sejak waktu ini, dalam zona waktu VM.",
+      "window_hours": "Durasi",
+      "window_hours_hint": "Mulai ulang yang dibutuhkan pembaruan menunggu di jendela sampai tidak ada panggilan yang berlangsung.",
+      "window_hours_value": "{hours} jam"
     },
     "save": "Simpan",
     "save_failed": "Tidak bisa menyimpan. Coba lagi.",

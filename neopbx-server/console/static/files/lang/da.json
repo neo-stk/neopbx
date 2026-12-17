@@ -759,7 +759,7 @@
     "one_department": "I flervirksomhedstilstand tilhører hver konto én afdeling.",
     "only_owner_assigns": "Kun ejeren kan tildele og fjerne systemroller.",
     "os_not_here": "Systemopdateringer indstilles her kun på VM-imaget.",
-    "os_window_invalid": "Vinduet starter på en hel time fra 0 til 23.",
+    "os_window_invalid": "Opdateringsvinduet starter på en hel time fra 0 til 23 og varer 1 til 8 timer.",
     "outbound_calls_invalid": "Udgående opkald er all, national eller internal.",
     "outside_lines_full": "Serveren tager højst 32 forskellige udgangskoder (et præfiks, de cifre en regel fjerner, og det den sætter foran), så den stadig kan foretage nødopkald, når den er nede. Brug udgangskoden fra en eksisterende regel.",
     "own_membership": "Du kan ikke ændre dit eget medlemskab af afdelingen.",
@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Tilføj person",
       "audio": "Lyd",
+      "camera": "Kamera",
+      "camera_own": "Dit kamera",
       "controls": "Opkaldsknapper",
       "duration": "Opkaldets varighed",
       "ended_after": "Opkald afsluttet efter {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Kontiene kunne ikke gennemsøges.",
     "time_zone": "Tidszone",
     "time_zone_hint": "Til åbningstider og rapporter for afdelingen.",
+    "video_calls": "Videoopkald mellem kolleger",
+    "video_calls_hint": "Dens personer kan tænde kameraet i et opkald mellem to webtelefoner eller apps.",
     "zone_default": "Serverens tidszone"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Ingen kunne nås."
     },
     "error": {
+      "camera_denied": "Browseren blokerer kameraet. Tillad det i adresselinjen for at tænde det.",
+      "camera_unavailable": "Kameraet kunne ikke tændes. Måske bruger et andet program det.",
       "device_disabled": "Din webtelefon er slået fra. Bed en administrator om at slå den til.",
       "device_limit": "Du bruger allerede så mange enheder, som du må. Fjern en under Dine enheder i indstillingerne.",
       "device_removed": "Denne enhed blev fjernet. Opret forbindelse igen for at foretage og modtage opkald her.",
@@ -11425,10 +11431,18 @@
       "not_yet": "VM'en har endnu ikke kontrolleret sit system.",
       "read_error": "Den seneste kontrol kunne ikke læse alt: {error}",
       "restart": "Genstart",
+      "restart_held_calls": "Til der ikke er noget opkald i gang ({calls} ved sidste kontrol)",
+      "restart_held_server_update": "Til NeoPBX har opdateret sig selv",
+      "restart_held_unknown": "Asterisk oplyste ikke, om der er opkald i gang",
+      "restart_held_updates": "Til opdateringerne er færdige",
+      "restart_hold": "Genstart venter",
+      "restart_last": "Seneste genstart for opdateringer",
+      "restart_last_waited": "Ventede",
       "restart_needed": "Nødvendig for {packages}",
       "restart_none": "Ikke nødvendig",
+      "restart_since": "Genstart nødvendig siden",
       "restart_switch": "Genstart VM'en i vinduet, når en opdatering kræver det",
-      "restart_switch_hint": "Igangværende opkald slutter da.",
+      "restart_switch_hint": "Kun når der ikke er noget opkald i gang. Er der opkald hele vinduet, venter genstarten til det næste.",
       "save": "Gem",
       "save_failed": "Opdateringsvinduet blev ikke ændret.",
       "since": "Ældste sikkerhedsopdatering venter siden",
@@ -11437,7 +11451,10 @@
       "waiting_note": "VM'en udfører ændringen inden for få sekunder.",
       "waiting_value": "{all}, heraf {security} sikkerhedsopdateringer",
       "window": "Opdateringsvindue",
-      "window_hint": "Sikkerhedsopdateringer installeres i timen fra dette tidspunkt, i VM'ens tidszone."
+      "window_hint": "Sikkerhedsopdateringer starter i den første time fra dette tidspunkt, i VM'ens tidszone.",
+      "window_hours": "Længde",
+      "window_hours_hint": "En genstart, som en opdatering kræver, venter i vinduet, til der ikke er noget opkald i gang.",
+      "window_hours_value": "{hours} t"
     },
     "save": "Gem",
     "save_failed": "Kunne ikke gemme. Prøv igen.",

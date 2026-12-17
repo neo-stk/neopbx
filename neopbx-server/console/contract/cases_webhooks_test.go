@@ -71,10 +71,10 @@ func init() {
 			CaptureSecret: map[string]string{"hook_secret2": "data.secret"}},
 		contract.Case{Name: "test", Method: "POST", Path: "/api/webhooks/{hook}/test", Roles: owner, Headers: bearer, NoCookies: true,
 			Volatile: attempt, Capture: map[string]string{"test_delivery": "data.id"}},
-		// the attempt it queues may already have run when the answer is read
+		// the answer is the queued delivery (pending, no attempts, due now);
+		// what the earlier attempt left stays until the next one runs
 		contract.Case{Name: "redeliver", Method: "POST", Path: "/api/webhooks/{hook}/deliveries/{test_delivery}/redeliver", Roles: owner,
-			Headers: bearer, NoCookies: true, Volatile: append(attempt, "data.status", "data.attempts", "data.response", "data.error",
-				"data.next_attempt_at", "data.updated_at")},
+			Headers: bearer, NoCookies: true, Volatile: append(attempt, "data.response", "data.error", "data.updated_at")},
 		contract.Case{Name: "delete", Method: "DELETE", Path: "/api/webhooks/{hook}"},
 		contract.Case{Name: "delete-by-token", Method: "DELETE", Path: "/api/webhooks/{hook}", Roles: owner, Headers: bearer, NoCookies: true},
 		contract.Case{Name: "revoke-token", Method: "DELETE", Path: "/api/tokens/{token_id}", Roles: owner},

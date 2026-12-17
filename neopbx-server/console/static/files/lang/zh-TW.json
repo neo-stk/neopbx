@@ -759,7 +759,7 @@
     "one_department": "在多公司模式下，每個帳號只屬於一個部門。",
     "only_owner_assigns": "只有擁有者可以指派及撤銷系統角色。",
     "os_not_here": "這裡只能在虛擬機器映像上設定系統更新。",
-    "os_window_invalid": "時段從 0 到 23 的整點開始。",
+    "os_window_invalid": "更新時段從 0 到 23 的整點開始，持續 1 到 8 小時。",
     "outbound_calls_invalid": "撥出為 all、national 或 internal。",
     "outside_lines_full": "伺服器最多接受 32 種不同的外線（前碼、規則去掉的位數以及在前面加上的內容），以便在停機時仍能撥打緊急電話。請使用既有規則的外線。",
     "own_membership": "您無法變更自己的部門歸屬。",
@@ -1841,6 +1841,8 @@
     "call": {
       "add": "新增人員",
       "audio": "音訊",
+      "camera": "攝影機",
+      "camera_own": "你的攝影機",
       "controls": "通話控制",
       "duration": "通話時間",
       "ended_after": "通話已結束，時間 {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "無法搜尋帳戶。",
     "time_zone": "時區",
     "time_zone_hint": "用於此部門的工作時間和報告。",
+    "video_calls": "同事之間的視訊通話",
+    "video_calls_hint": "其成員可以在兩個網頁電話或應用程式之間的通話中開啟攝影機。",
     "zone_default": "伺服器時區"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "無法聯絡到任何人。"
     },
     "error": {
+      "camera_denied": "瀏覽器封鎖了攝影機。請在網址列中允許後再開啟。",
+      "camera_unavailable": "無法開啟攝影機。可能有其他程式正在使用它。",
       "device_disabled": "你的網頁電話已關閉。請管理員將它開啟。",
       "device_limit": "你使用的裝置已達上限。請在設定的「你的裝置」中移除一台。",
       "device_removed": "此裝置已被移除。重新連線後即可在此撥打和接聽電話。",
@@ -11425,10 +11431,18 @@
       "not_yet": "虛擬機器尚未檢查其系統。",
       "read_error": "上次檢查未能讀取全部內容：{error}",
       "restart": "重新啟動",
+      "restart_held_calls": "直到沒有通話進行（上次檢查時 {calls} 通）",
+      "restart_held_server_update": "直到 NeoPBX 完成自我更新",
+      "restart_held_unknown": "Asterisk 未回報是否有通話進行",
+      "restart_held_updates": "直到更新完成",
+      "restart_hold": "重新啟動等待中",
+      "restart_last": "上次為更新重新啟動",
+      "restart_last_waited": "等待時間",
       "restart_needed": "{packages} 需要",
       "restart_none": "不需要",
+      "restart_since": "需要重新啟動的時間",
       "restart_switch": "更新需要時在時段內重新啟動虛擬機器",
-      "restart_switch_hint": "屆時進行中的通話會結束。",
+      "restart_switch_hint": "只在沒有通話進行時。若整個時段都有通話，重新啟動會等到下一個時段。",
       "save": "儲存",
       "save_failed": "更新時段沒有變更。",
       "since": "最早的安全性更新自此等待",
@@ -11437,7 +11451,10 @@
       "waiting_note": "虛擬機器會在幾秒內執行變更。",
       "waiting_value": "{all} 個，其中 {security} 個安全性更新",
       "window": "更新時段",
-      "window_hint": "安全性更新在虛擬機器時區中從此時起的一小時內安裝。"
+      "window_hint": "安全性更新會在此時間起的第一個小時內開始，依虛擬機器的時區。",
+      "window_hours": "長度",
+      "window_hours_hint": "更新需要的重新啟動會在時段內等待，直到沒有通話進行。",
+      "window_hours_value": "{hours} 小時"
     },
     "save": "儲存",
     "save_failed": "無法儲存。請再試一次。",

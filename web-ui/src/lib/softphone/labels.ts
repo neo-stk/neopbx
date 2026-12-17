@@ -57,6 +57,8 @@ export const ERROR_KEY: Record<ErrorCode, string> = {
 	unsupported_browser: 'softphone.error.unsupported_browser',
 	microphone_denied: 'softphone.error.microphone_denied',
 	microphone_unavailable: 'softphone.error.microphone_unavailable',
+	camera_denied: 'softphone.error.camera_denied',
+	camera_unavailable: 'softphone.error.camera_unavailable',
 	network: 'softphone.error.network',
 	emergency_unavailable: 'softphone.error.emergency_unavailable',
 	device_limit: 'softphone.error.device_limit',

@@ -52,7 +52,12 @@ export interface SipUA {
 	 * retries while a call waits for its signalling.
 	 */
 	connectNow(): void;
-	/** Places a call; headers go on the INVITE ("Name: value"), such as the number to show. */
+	/**
+	 * Places a call; headers go on the INVITE ("Name: value"), such as the
+	 * number to show. Every call offers a video line that only receives,
+	 * which Asterisk takes between web devices that may carry video and
+	 * turns down elsewhere (#396).
+	 */
 	call(target: string, stream: MediaStream, headers?: string[]): SipSession;
 	on<K extends keyof UAEvents>(event: K, fn: UAEvents[K]): void;
 }
@@ -79,6 +84,8 @@ export interface SessionEvents {
 	remoteHold(held: boolean): void;
 	/** The audio from the far end. */
 	track(stream: MediaStream): void;
+	/** The far side's video: a stream while it sends pictures, null when it stops (#396). */
+	video(stream: MediaStream | null): void;
 	/** A re-INVITE we sent failed or succeeded. */
 	renegotiated(ok: boolean): void;
 	/** The connection's ICE or overall state changed. */
@@ -124,6 +131,13 @@ export interface SipSession {
 	setRelayOnly(): void;
 	/** Swaps the microphone track without a re-INVITE. */
 	replaceTrack(track: MediaStreamTrack): Promise<void>;
+	/**
+	 * Sends a camera track on the call's video line, or stops sending
+	 * video with null, with a re-INVITE that changes only the line's
+	 * direction (#396). False when the call has no video line Asterisk
+	 * took, or no re-INVITE can go out now.
+	 */
+	setVideo(track: MediaStreamTrack | null): Promise<boolean>;
 	peerConnection(): RTCPeerConnection | null;
 	on<K extends keyof SessionEvents>(event: K, fn: SessionEvents[K]): void;
 }

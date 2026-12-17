@@ -278,6 +278,41 @@ func TestEveryCallingRefusalHasAText(t *testing.T) {
 	}
 }
 
+// Deleting a department takes what went with it (its outbound rules, its
+// bridges) out of the engine's routing at once, not at the next change of
+// something else (#473).
+func TestDeletingADepartmentReloadsCalling(t *testing.T) {
+	eachDB(t, func(t *testing.T, db *store.DB) {
+		s := newServer(t, db, nil)
+		owner := s.setup()
+		branch := s.department(owner, "Branch")
+		trunk := owner.do("POST", "/api/trunks", map[string]any{"name": "Carrier", "template_id": "generic", "transport": "udp",
+			"settings": map[string]any{"mode": "address", "host": "192.0.2.10", "caller_id_mode": "pai"}}).want(t, 201, "trunk").data()["id"].(string)
+		rule := owner.do("POST", "/api/outbound-rules", map[string]any{"name": "Branch out", "department_id": branch, "trunk_ids": []string{trunk}}).
+			want(t, 201, "rule").data()["id"].(string)
+		dir := s.srv.Deps().Calling.Directory()
+		has := func() bool {
+			r, err := dir.Routing(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, o := range r.Outbound {
+				if o.ID == rule {
+					return true
+				}
+			}
+			return false
+		}
+		if !has() {
+			t.Fatal("the engine does not have the department's rule")
+		}
+		owner.do("DELETE", "/api/departments/"+branch, nil).want(t, 200, "delete the department")
+		if has() {
+			t.Error("the engine still routes with the deleted department's rule")
+		}
+	})
+}
+
 // PATCH with null clears a DID's destination and a trunk's default
 // destination; a PATCH that leaves the member out keeps it (#390).
 func TestPatchWithNullClearsADestination(t *testing.T) {

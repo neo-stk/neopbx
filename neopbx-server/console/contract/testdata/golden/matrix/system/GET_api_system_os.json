@@ -97,6 +97,7 @@
       "available": false,
       "settings": {
        "restart": true,
+       "window_hours": 3,
        "window_start": 3
       },
       "status": null,

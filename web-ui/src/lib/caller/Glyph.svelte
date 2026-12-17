@@ -44,6 +44,8 @@
 		star: 'star',
 		mic: 'mic',
 		mic_off: 'mic_off',
+		camera: 'videocam',
+		camera_off: 'videocam_off',
 		pause: 'pause',
 		play: 'play_arrow',
 		audio: 'volume_up',

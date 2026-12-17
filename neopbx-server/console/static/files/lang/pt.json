@@ -759,7 +759,7 @@
     "one_department": "No modo multiempresa, cada conta pertence a um único departamento.",
     "only_owner_assigns": "Só o proprietário pode atribuir e retirar funções de sistema.",
     "os_not_here": "As atualizações do sistema só são ajustadas aqui na imagem de VM.",
-    "os_window_invalid": "A janela começa numa hora cheia de 0 a 23.",
+    "os_window_invalid": "A janela de atualização começa numa hora certa de 0 a 23 e dura de 1 a 8 horas.",
     "outbound_calls_invalid": "As chamadas de saída são all, national ou internal.",
     "outside_lines_full": "O servidor aceita no máximo 32 linhas exteriores diferentes (um prefixo, os dígitos que uma regra retira e o que põe à frente), para conseguir fazer chamadas de emergência mesmo em falha. Use a linha de uma regra existente.",
     "own_membership": "Não pode alterar a sua própria associação ao departamento.",
@@ -1841,6 +1841,8 @@
     "call": {
       "add": "Adicionar pessoa",
       "audio": "Áudio",
+      "camera": "Câmara",
+      "camera_own": "A sua câmara",
       "controls": "Controles da chamada",
       "duration": "Duração da chamada",
       "ended_after": "Chamada encerrada após {time}",
@@ -3990,6 +3992,8 @@
     "search_failed": "Não foi possível procurar as contas.",
     "time_zone": "Fuso horário",
     "time_zone_hint": "Para o horário e os relatórios deste departamento.",
+    "video_calls": "Videochamadas entre colegas",
+    "video_calls_hint": "As suas pessoas podem ligar a câmara numa chamada entre dois telefones web ou aplicações.",
     "zone_default": "Fuso horário do servidor"
   },
   "desktop": {
@@ -10883,6 +10887,8 @@
       "unavailable": "Não foi possível contactar ninguém."
     },
     "error": {
+      "camera_denied": "O navegador bloqueia a câmara. Permita-a na barra de endereço para a ligar.",
+      "camera_unavailable": "Não foi possível ligar a câmara. Talvez outro programa a esteja a usar.",
       "device_disabled": "O seu telefone web está desligado. Peça a um administrador que o ligue.",
       "device_limit": "Você já usa todos os dispositivos permitidos. Remova um em Seus dispositivos, nas configurações.",
       "device_removed": "Este dispositivo foi removido. Ligue-se novamente para fazer e receber chamadas aqui.",
@@ -11425,10 +11431,18 @@
       "not_yet": "A VM ainda não verificou o seu sistema.",
       "read_error": "A última verificação não conseguiu ler tudo: {error}",
       "restart": "Reinício",
+      "restart_held_calls": "Até não haver nenhuma chamada em curso ({calls} na última verificação)",
+      "restart_held_server_update": "Até o NeoPBX se ter atualizado",
+      "restart_held_unknown": "O Asterisk não informou se há chamadas em curso",
+      "restart_held_updates": "Até as atualizações terminarem",
+      "restart_hold": "O reinício espera",
+      "restart_last": "Último reinício por atualizações",
+      "restart_last_waited": "Esperou",
       "restart_needed": "Necessário para {packages}",
       "restart_none": "Não necessário",
+      "restart_since": "Reinício necessário desde",
       "restart_switch": "Reiniciar a VM na janela quando uma atualização precisar",
-      "restart_switch_hint": "As chamadas em andamento terminam então.",
+      "restart_switch_hint": "Só quando não houver nenhuma chamada em curso. Se houver chamadas durante toda a janela, o reinício espera pela próxima.",
       "save": "Salvar",
       "save_failed": "A janela de atualização não mudou.",
       "since": "A atualização de segurança mais antiga espera desde",
@@ -11437,7 +11451,10 @@
       "waiting_note": "A VM aplica a alteração em poucos segundos.",
       "waiting_value": "{all}, {security} delas de segurança",
       "window": "Janela de atualização",
-      "window_hint": "As atualizações de segurança são instaladas na hora a partir deste horário, no fuso horário da VM."
+      "window_hint": "As atualizações de segurança começam na primeira hora a partir deste horário, no fuso horário da VM.",
+      "window_hours": "Duração",
+      "window_hours_hint": "Um reinício que uma atualização precisa espera na janela até não haver nenhuma chamada em curso.",
+      "window_hours_value": "{hours} h"
     },
     "save": "Guardar",
     "save_failed": "Não foi possível guardar. Tente novamente.",

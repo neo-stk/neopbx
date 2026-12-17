@@ -109,6 +109,10 @@ export const ERROR_CODES = [
 	'unsupported_browser',
 	'microphone_denied',
 	'microphone_unavailable',
+	/** The browser blocks the camera (#396). */
+	'camera_denied',
+	/** No camera, another program holds it, or the call cannot carry video now. */
+	'camera_unavailable',
 	/** The server could not be reached. */
 	'network',
 	/**
@@ -247,6 +251,10 @@ export interface CallSnapshot {
 	microphone_off: boolean;
 	/** The call sends silence: the microphone is not on it yet. */
 	microphone_missing: boolean;
+	/** The person's camera is on in this call (#396). */
+	camera: boolean;
+	/** Pictures come from the far side's camera. */
+	far_video: boolean;
 }
 
 export interface AudioDevice {

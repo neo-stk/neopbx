@@ -1,0 +1,11 @@
+# The NeoPBX appliance (docs/vm-image.md): restart the VM for an update when
+# the console allows it, the update window is on, no update runs and
+# Asterisk has no call up. Otherwise it records why the restart waits.
+[Unit]
+Description=NeoPBX appliance: restart for an update once no call is up
+
+[Service]
+Type=oneshot
+Environment=NEOPBX_ENV_FILE=/etc/neopbx/neopbx.env
+ExecStart=/opt/neopbx/bin/neopbx-server appliance os-restart
+TimeoutStartSec=2min
